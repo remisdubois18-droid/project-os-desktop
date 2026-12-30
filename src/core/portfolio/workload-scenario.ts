@@ -48,7 +48,7 @@ import type {
   WorkloadScenarioWrite,
 } from '../contracts/api/portfolio';
 import { formatDateFr, isIsoDate } from '../domain/dates';
-import { WHOLE_DAYS, type DayHalves } from '../domain/day-halves';
+import { halvesChange, halvesOf, WHOLE_DAYS, type DayHalves } from '../domain/day-halves';
 import { dayAfter, isMilestoneType, lastWorkdayAtOrBefore, shifted } from '../domain/link-timing';
 import { findType } from '../domain/method-model';
 import { shiftTree } from '../domain/parent-links';
@@ -519,7 +519,8 @@ function scenarioWrites(order: readonly { w: Working; itemId: string }[], canoni
     const partsBefore = (w.input.assignments?.get(itemId) ?? []).map((p) => ({ resource: p.resource, percent: p.percent }));
     const partsAfter = mergedParts(w.assignments.get(itemId) ?? [], canonical);
     const partsChanged = partsKey(mergedParts(partsBefore, canonical)) !== partsKey(partsAfter);
-    if (Object.keys(fields).length === 0 && !partsChanged) continue;
+    const halved = halvesChange(original, halvesOf(copy) ?? WHOLE_DAYS);
+    if (Object.keys(fields).length === 0 && !partsChanged && !halved.halves) continue;
     writes.push({
       projectId: w.input.project.id,
       projectName: w.input.project.name,
@@ -530,6 +531,7 @@ function scenarioWrites(order: readonly { w: Working; itemId: string }[], canoni
       rev: original.rev,
       fields,
       before,
+      ...halved,
       ...(partsChanged ? { parts: { before: partsBefore, after: partsAfter } } : {}),
     });
   }

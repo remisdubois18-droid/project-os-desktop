@@ -9,7 +9,7 @@ import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { dueKeyOf, startKeyOf } from '../../../../core/domain/automation-dates';
 import { isIsoDate } from '../../../../core/domain/dates';
-import { countedHalves, fromHalves, halfAt, halfCalendar, halvesChange, halvesOf, parseDuration } from '../../../../core/domain/day-halves';
+import { countedHalves, fitsHours, fromHalves, halfAt, halfCalendar, halvesChange, halvesOf, parseDuration } from '../../../../core/domain/day-halves';
 import { shiftWorkdays } from '../../../../core/domain/link-timing';
 import { findType } from '../../../../core/domain/method-model';
 import { countWorkdays, isWorkday, MAX_DATE, MIN_DATE, type WorkCalendar } from '../../../../core/domain/workdays';
@@ -17,6 +17,7 @@ import { planResizeEnd, planResizeStart, planSpan, type DatePlan } from '../gant
 
 export const DATE_REFUSED = 'Cette date n’existe pas, ou elle est hors de 2000 à 2999.';
 export const DURATION_REFUSED = 'La durée se compte en jours de travail, de 0,5 à 2000 : « 3 », « 1,5 » ou « 4 h » pour une demi-journée.';
+export const HOURS_REFUSED = 'Avec les horaires de cette personne, cette durée ne tient pas à ces dates : ajoutez ou ôtez une demi-journée.';
 export const NO_WORKDAYS = 'Les jours de travail ne sont pas lus : changez plutôt la fin.';
 
 /** En demi-journées. */
@@ -78,19 +79,23 @@ export function planDuration(def: MethodDefinition, item: Item, span: { start: s
 function planHalves(def: MethodDefinition, item: Item, span: { start: string; end: string }, count: number, cal: WorkCalendar): DatePlan {
   const counted = countedHalves(cal, { ...span, halves: halvesOf(item) });
   const half = halfCalendar(cal);
-  const place = (start: string | null, end: string | null) => (start === null || end === null ? null : fromHalves(cal, { start, end, milestone: false }));
-  if (startWritten(def, item) !== null) {
-    const first = isWorkday(cal, span.start) ? span.start : shiftWorkdays(cal, span.start, 1);
-    const start = first && halfAt(first, counted.start ? 1 : 0);
-    const to = place(start, start && (count === 1 ? start : shiftWorkdays(half, start, count - 1)));
-    const plan = planResizeEnd(def, item, span.end, () => to?.end ?? null);
-    return plan.ok ? { ...plan, ...halvesChange(item, to!.halves) } : plan;
-  }
-  const last = isWorkday(cal, span.end) ? span.end : shiftWorkdays(cal, span.end, -1);
-  const end = last && halfAt(last, counted.end ? 0 : 1);
-  const to = place(end && (count === 1 ? end : shiftWorkdays(half, end, -(count - 1))), end);
-  const plan = planResizeStart(def, item, span.start, span.end, () => to?.start ?? null);
-  return plan.ok ? { ...plan, ...halvesChange(item, to!.halves) } : plan;
+  const fromStart = startWritten(def, item) !== null;
+  const edge = fromStart ? span.start : span.end;
+  const day = isWorkday(cal, edge) ? edge : shiftWorkdays(cal, edge, fromStart ? 1 : -1);
+  const own = (fromStart ? counted.start : !counted.end) ? 1 : 0;
+  // Le bout qui reste garde sa demi-journée, ou prend l'autre si la durée ne tient pas dans les heures de la personne (elle ne travaille que l'après-midi).
+  const places = day === null ? [] : ([own, own === 1 ? 0 : 1] as const).flatMap((h) => {
+    const kept = halfAt(day, h);
+    const other = count === 1 ? kept : shiftWorkdays(half, kept, fromStart ? count - 1 : 1 - count);
+    return other === null ? [] : [fromStart ? { start: kept, end: other } : { start: other, end: kept }];
+  });
+  const place = places.find((x) => fitsHours(half, x));
+  if (places.length > 0 && !place) return { ok: false, why: HOURS_REFUSED };
+  const to = place && fromHalves(cal, { ...place, milestone: false });
+  const plan = fromStart ? planResizeEnd(def, item, span.end, () => to?.end ?? null) : planResizeStart(def, item, span.start, span.end, () => to?.start ?? null);
+  if (!plan.ok) return plan;
+  const { halves: _whole, ...dates } = plan;
+  return { ...dates, ...halvesChange(item, to!.halves) };
 }
 
 /** Dates données à un élément qui n'en a pas : du premier jour de travail à partir d'aujourd'hui, un jour. `null` : aucun champ de date. */

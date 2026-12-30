@@ -4,7 +4,7 @@ import type { WorkcalProjectDays, WorkcalState, WorkcalTeam } from '../../src/co
 import { calendarsForProject, LentCopyError, projectsWithDays } from '../../src/core/domain/workcal-lent';
 import { canonicalProjectDays, followsTeam, NO_PROJECT_DAYS, projectDayLines, readProjectDays } from '../../src/core/domain/workcal-project';
 import { calendarFor } from '../../src/core/domain/workcal-resolve';
-import { countWorkdays, isWorkday } from '../../src/core/domain/workdays';
+import { countWorkdays, isWorkday, workParts } from '../../src/core/domain/workdays';
 
 const span = (from: string, to = from, part: 'day' | 'am' | 'pm' = 'day') => ({ from, to, part });
 const week = (...days: number[]) => ({ weeks: [days.map((day) => ({ day, part: 'day' as const }))], anchor: null });
@@ -34,6 +34,14 @@ describe('jours propres à un projet', () => {
     expect(worked({}, '2027-05-15')).toBe(true);
     expect(worked({ closed: [span('2027-05-10', '2027-05-16')] }, '2027-05-15')).toBe(false);
     expect(worked({ closed: [span('2027-05-10', '2027-05-16')], worked: [span('2027-05-12')] }, '2027-05-12')).toBe(true);
+  });
+
+  it('une demi-journée fermée par le projet laisse l’autre moitié d’un jour que l’équipe rattrape', () => {
+    const parts = (closed: WorkcalProjectDays['closed'], iso = '2027-05-15') => workParts(calOf({ closed }), iso);
+    expect(parts([span('2027-05-15', '2027-05-15', 'am')])).toEqual({ am: false, pm: true });
+    expect(parts([span('2027-05-10', '2027-05-16', 'pm')])).toEqual({ am: true, pm: false });
+    expect(parts([span('2027-05-15', '2027-05-15', 'am'), span('2027-05-14', '2027-05-15', 'pm')])).toEqual({ am: false, pm: false });
+    expect(parts([span('2027-05-14', '2027-05-14', 'pm')])).toEqual({ am: true, pm: true });
   });
 
   it('laisse à une personne son rythme, sauf si la semaine vaut pour tous ; ses absences comptent toujours', () => {

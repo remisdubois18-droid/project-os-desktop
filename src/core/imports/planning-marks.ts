@@ -112,8 +112,12 @@ function placeOf(t: MarkedTask, days: number, day: PlanningDay, perDay: number):
   const taken = Math.round(exact);
   const civil = Math.round((Date.parse(t.finish) - Date.parse(t.start)) / 86_400_000) + 1;
   if (Math.abs(exact - taken) > 0.05 || taken > civil || taken < 1) return null;
+  // Une moitié est libre quand tout ce qui précède (ou suit) la pause de midi l'est, même si le matin et l'après-midi n'ont pas la même durée. Un horaire
+  // d'un seul tenant, avant ou après midi, n'a pas de moitiés.
+  const morning = passed(NOON);
+  const cut = morning > 0.2 && morning < 0.8;
+  const halves = { start: cut && before > morning - 0.05, end: cut && after > 1 - morning - 0.05 };
   // Deux moitiés libres sur un même jour (de 11 h à 14 h) : la tâche tient la journée.
-  const halves = { start: before > 0.45, end: after > 0.45 };
   return { taken, halves: taken === 1 && halves.start && halves.end ? WHOLE_DAYS : halves };
 }
 

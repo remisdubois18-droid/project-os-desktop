@@ -41,12 +41,14 @@ function grainOf(cal: WorkCalendar, t: Halvable): { grain?: number } {
 }
 
 /** Date d'une contrainte : au matin pour un début, au soir pour une fin ; un jalon, ou la tâche déjà placée ce jour-là, garde sa demi-journée. */
-function constraintAt(c: TaskConstraint | null | undefined, cal: WorkCalendar, t: Halvable): TaskConstraint | null {
+function constraintAt(c: TaskConstraint | null | undefined, cal: WorkCalendar, t: Halvable, margins = false): TaskConstraint | null {
   if (!c || c.date === null) return c ?? null;
   const at = placed(cal, t);
   const own = (edge: string | null): string | null => (edge !== null && dayOfHalf(edge) === c.date ? edge : null);
   if (c.type === 'snet') return { ...c, date: halfAt(c.date, 0) };
-  if (c.type === 'fnlt') return { ...c, date: halfAt(c.date, 1) };
+  // Un plafond porte sur le jour : commencer ce jour-là l'après-midi, c'est encore commencer au plus tard ce jour-là. La marge d'une tâche en jours entiers
+  // se compte en jours entiers.
+  if (c.type === 'fnlt' || (c.type === 'snlt' && !t.milestone && !(margins && grainOf(cal, t).grain))) return { ...c, date: halfAt(c.date, 1) };
   if (t.milestone) {
     // « Exactement le » un jour chômé : le jour de travail suivant, comme en jours entiers.
     const day = c.type === 'mso' && !isWorkday(cal, c.date) ? shiftWorkdays(cal, c.date, 1) : c.date;
@@ -74,7 +76,7 @@ export function criticalPathInHalves(a: CriticalPathInput, run: (a: CriticalPath
     links: twice(a.links),
     tasks: a.tasks.map((t) => {
       const cal = t.calendar ?? team;
-      return { ...t, ...placed(cal, t), ...grainOf(cal, t), halves: undefined, calendar: halfCalendar(cal), deadline: halfAt(t.deadline, 1), constraint: constraintAt(t.constraint, cal, t) };
+      return { ...t, ...placed(cal, t), ...grainOf(cal, t), halves: undefined, calendar: halfCalendar(cal), deadline: halfAt(t.deadline, 1), constraint: constraintAt(t.constraint, cal, t, true) };
     }),
   });
   return {
@@ -111,6 +113,8 @@ export function rescheduleInHalves(a: RescheduleInput, run: (a: RescheduleInput)
       calendar: halfCalendar(cal),
       notBefore: here(t.notBefore, anchor, 0),
       constraint: constraintAt(t.constraint, cal, t),
+      // « Ne pas finir avant le » un jour chômé : la fin écrite tient déjà ce jour-là ; déplacée, la tâche ira au soir du jour de travail suivant.
+      endHeld: t.constraint?.type === 'fnet' && t.constraint.date !== null && at.end !== null && at.end >= halfAt(t.constraint.date, 1),
       deadline: halfAt(t.deadline, 1),
       actualStart: here(t.actualStart, anchor, t.milestone ? 1 : 0),
       actualEnd: here(t.actualEnd, at.end, 1),
@@ -162,7 +166,9 @@ export function successorShiftInHalves(a: ShiftInput, run: (a: ShiftInput) => Sh
       const cal = t.calendar ?? team;
       const was = spanOf(t)!;
       const now = fromHalves(cal, { start: s.start, end: s.end, milestone: t.milestone });
-      return { ...s, days: daysBetween(cal, was, now) ?? s.days / 2, start: now.start, end: now.end, halves: now.halves };
+      const places = halfCalendar(cal);
+      const [from, to] = [toHalves(cal, was), s].map((x) => (t.milestone ? x.end : x.start)) as [string, string];
+      return { ...s, days: daysBetween(cal, was, now) ?? (workdayGap(places, from, to) ?? s.days) / 2, start: now.start, end: now.end, halves: now.halves };
     }),
   };
 }

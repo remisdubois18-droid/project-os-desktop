@@ -356,7 +356,7 @@ export const EXPORT_MSP = 'Exporter vers MS Project…';
 export const EXPORT_MSP_TITLE = 'Exporter le planning en XML de projet (Microsoft Project)';
 export const EXPORT_MSP_HINT =
   'Fichier XML de projet que Microsoft Project ouvre (Fichier > Ouvrir, type « Format XML ») : tâches, sous-tâches, liens, avancement réel et, si une référence est montrée, ses dates.';
-export function exportMspDone(r: { tasks: number; unplanned: number; links: number; withReference: number; replaced: boolean; path: string }, referenceNumber: number | null): string {
+export function exportMspDone(r: { tasks: number; unplanned: number; links: number; withReference: number; replaced: boolean; path: string; withoutWorkdays?: true }, referenceNumber: number | null): string {
   const parts = [
     `${r.tasks} ${r.tasks > 1 ? 'tâches exportées' : 'tâche exportée'} vers Microsoft Project`,
     `${r.links} ${r.links > 1 ? 'liens' : 'lien'}`,
@@ -364,7 +364,7 @@ export function exportMspDone(r: { tasks: number; unplanned: number; links: numb
     r.unplanned > 0 ? `${r.unplanned} sans date non ${r.unplanned > 1 ? 'exportées' : 'exportée'}` : null,
     r.replaced ? 'fichier existant remplacé' : null,
   ].filter((x): x is string => x !== null);
-  return `${parts.join(', ')} — ${r.path}`;
+  return `${parts.join(', ')} — ${r.path}${r.withoutWorkdays ? '. Les jours de travail ne se lisent pas : les durées ne sont pas dans le fichier.' : ''}`;
 }
 
 /** F1 (UX-R01) : l'aide du planning (calcul des marges, gestes du Gantt, légendes) reste repliée derrière ce bouton. */

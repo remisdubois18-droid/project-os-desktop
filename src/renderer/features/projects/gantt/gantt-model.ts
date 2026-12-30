@@ -21,7 +21,7 @@ import { dueKeyOf, startKeyOf } from '../../../../core/domain/automation-dates';
 import type { CriticalPathLink, CriticalPathTask } from '../../../../core/domain/critical-path';
 import { isMilestoneType, type DependencyType } from '../../../../core/domain/link-timing';
 import { isIsoDate } from '../../../../core/domain/dates';
-import { halvesOf, type DayHalves, type HalvesChange } from '../../../../core/domain/day-halves';
+import { halvesChange, halvesOf, shownOn, WHOLE_DAYS, type DayHalves, type HalvesChange } from '../../../../core/domain/day-halves';
 import { findType, stateCategory } from '../../../../core/domain/method-model';
 import { DEPENDENCY_KIND } from '../../../../core/portfolio/dependencies';
 import { assigneeOf } from '../../../../core/reminders/compute';
@@ -145,7 +145,7 @@ export function buildGanttModel(a: GanttModelInput): GanttModel {
   const unplanned: Item[] = [];
   const marked = a.viewItems.some((i) => halvesOf(i) !== undefined);
   const halvesAt = (item: Item, span: { start: string; end: string }): { halves?: DayHalves } => {
-    const h = marked ? shownHalves(a.def, tree.byId.get(item.id), item, span) : undefined;
+    const h = marked ? shownOn(span, shownHalves(a.def, tree.byId.get(item.id), item, span)) : undefined;
     return h ? { halves: h } : {};
   };
   const rowOf = (item: Item, span: { start: string; end: string }, milestone: boolean): GanttRow => ({
@@ -317,6 +317,9 @@ export function planSpan(def: MethodDefinition, item: Item, to: { start: string;
   return { ok: true, fields, before, start: one ?? to.start, end: one ?? to.end };
 }
 
+/** Ramené à un seul jour, un élément qui commençait l'après-midi et finissait à midi le prend en entier : ses deux marques n'y laisseraient rien. */
+const wholeDay = (item: Item, span: { start: string; end: string }): { halves?: HalvesChange } => (halvesOf(item) && !shownOn(span, halvesOf(item)) ? halvesChange(item, WHOLE_DAYS) : {});
+
 /** Allonger ou raccourcir par la fin : le type doit avoir un début, et le début doit être écrit. La fin ne passe jamais avant le début. */
 export function planResizeEnd(def: MethodDefinition, item: Item, shownEnd: string, shift: (iso: string) => string | null): DatePlan {
   const { startKey, endKey, realStart, realEnd } = keysOf(def, item);
@@ -326,7 +329,7 @@ export function planResizeEnd(def: MethodDefinition, item: Item, shownEnd: strin
   const next = shift(shownEnd);
   if (next === null) return { ok: false, why: 'date hors de 2000 à 2999' };
   if (next < realStart) return { ok: false, why: END_BEFORE_START };
-  return { ok: true, fields: { [endKey]: next }, before: { [endKey]: realEnd }, start: realStart, end: next };
+  return { ok: true, fields: { [endKey]: next }, before: { [endKey]: realEnd }, start: realStart, end: next, ...wholeDay(item, { start: realStart, end: next }) };
 }
 
 /** Changer le début (bord gauche à la souris) : le type doit avoir un début ; le début ne passe jamais après la fin. */
@@ -336,5 +339,5 @@ export function planResizeStart(def: MethodDefinition, item: Item, shownStart: s
   const next = shift(shownStart);
   if (next === null) return { ok: false, why: 'date hors de 2000 à 2999' };
   if (next > shownEnd) return { ok: false, why: END_BEFORE_START };
-  return { ok: true, fields: { [startKey]: next }, before: { [startKey]: realStart }, start: next, end: shownEnd };
+  return { ok: true, fields: { [startKey]: next }, before: { [startKey]: realStart }, start: next, end: shownEnd, ...wholeDay(item, { start: next, end: shownEnd }) };
 }

@@ -38,10 +38,10 @@
 import type { StateCategory } from '../contracts/method';
 import { cycleMembers } from './critical-path';
 import { isIsoDate } from './dates';
-import type { DayHalves } from './day-halves';
+import { barPart, closedPlace, dayOfHalf, halfAt, halfOfPlace, type DayHalves } from './day-halves';
 import { rescheduleInHalves } from './half-plan';
-import { effectiveTiming, lastWorkdayAtOrBefore, linkCalendar, linkGap, shiftWorkdays, spanFrom, spanUntil, workedMorning, type DependencyType, type TimedTask } from './link-timing';
-import { constraintBreach, isCeiling, type TaskConstraint } from './task-constraint';
+import { effectiveTiming, lagged, lastWorkdayAtOrBefore, linkCalendar, linkGap, shiftWorkdays, spanFrom, spanUntil, workedMorning, type DependencyType, type TimedTask } from './link-timing';
+import { constraintBreach, heldDate, isCeiling, type TaskConstraint } from './task-constraint';
 import { workdayGap } from './workday-spans';
 import { countWorkdays, isWorkday, MAX_DATE, MIN_DATE, type WorkCalendar } from './workdays';
 
@@ -76,6 +76,8 @@ export interface RescheduleTask {
   halves?: DayHalves | undefined;
   /** Calcul en demi-journées (`half-plan.ts`) : une tâche comptée en jours dure au moins ce nombre de places, son reste s'arrondit à son multiple, un jalon avance d'autant ; absent : 1. */
   grain?: number;
+  /** Calcul en demi-journées : la fin écrite tient déjà la contrainte « ne pas finir avant le », tombée un jour chômé. */
+  endHeld?: boolean;
 }
 
 export interface RescheduleLink {
@@ -194,10 +196,12 @@ const ordered = (t: RescheduleTask): TimedTask | null => {
 };
 
 /** Début le plus tôt, fin la plus tardive ; `null` sans période. */
-const rollup = (spans: readonly TimedTask[]): TimedTask | null =>
-  spans.length === 0
+const rollup = (cal: WorkCalendar, below: readonly TimedTask[]): TimedTask | null => {
+  const spans = below.map((x) => barPart(cal, x));
+  return spans.length === 0
     ? null
     : { start: spans.reduce((m, x) => (x.start < m ? x.start : m), spans[0]!.start), end: spans.reduce((m, x) => (x.end > m ? x.end : m), spans[0]!.end), milestone: false };
+};
 
 const fixedReason = (t: RescheduleTask): FixedReason | null =>
   t.hasChildren ? 'parent' : t.locked ? 'locked' : t.category === 'done' ? 'done' : t.category === 'active' ? 'started' : null;
@@ -218,16 +222,23 @@ function actualSpan(t: RescheduleTask, d: TimedTask, cal: WorkCalendar, days: nu
   // Le jour réel est gardé tel quel (même un jour non travaillé : c'est ce qui s'est passé) ; la fin compte les jours de travail qui suivent.
   const first = isWorkday(cal, s) ? s : shiftWorkdays(cal, s, 1);
   const end = first === null ? null : days <= 1 ? first : shiftWorkdays(cal, first, days - 1);
-  return end === null ? null : { start: s, end, milestone: false };
+  return end === null ? null : { start: s, end: closedPlace(cal, end), milestone: false };
 }
 
 /** Période qui respecte juste un plafond ou une date exacte (D-555). */
 function hardSpan(cal: WorkCalendar, c: TaskConstraint, days: number, milestone: boolean): TimedTask | null {
   if (c.date === null) return null;
-  if (c.type === 'mso') return spanFrom(cal, c.date, days, milestone);
-  if (c.type === 'mfo' || c.type === 'fnlt' || milestone) return spanUntil(cal, c.date, days, milestone);
+  const at = c.date;
+  if (c.type === 'mso' || c.type === 'mfo') {
+    const placed = (n: number) => (c.type === 'mso' ? spanFrom : spanUntil)(cal, at, n, milestone);
+    const span = placed(days);
+    // Ce jour-là ne se prête pas à sa demi-journée (l'autre bout tomberait hors des heures de la personne) : la date compte plus, la tâche la prend en entier.
+    const day = heldDate(c, cal);
+    return span && day && cal.halfOf && dayOfHalf(c.type === 'mso' ? span.start : span.end) !== dayOfHalf(day) ? placed(days + 1) : span;
+  }
+  if (c.type === 'fnlt' || milestone) return spanUntil(cal, at, days, milestone);
   // « Commencer au plus tard le » : le dernier jour de travail qui ne dépasse pas la date.
-  const start = lastWorkdayAtOrBefore(cal, workedMorning(cal, c.date));
+  const start = lastWorkdayAtOrBefore(cal, workedMorning(cal, cal.halfOf ? halfAt(dayOfHalf(at), 0) : at));
   return start === null ? null : spanFrom(cal, start, days, milestone);
 }
 
@@ -268,7 +279,7 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
   for (const [id, d] of own) for (const anc of ancestors.get(id)!) datedBelow.set(anc, [...(datedBelow.get(anc) ?? []), d]);
   for (const [id, t] of byId) {
     if (t.category === 'cancelled') continue;
-    const d = own.get(id) ?? rollup(datedBelow.get(id) ?? []);
+    const d = own.get(id) ?? rollup(team, datedBelow.get(id) ?? []);
     if (d) {
       dates.set(id, d);
       order.push(id);
@@ -355,7 +366,7 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
     if (children.length > 0) {
       // Tâche récapitulative calculée (D-329 (2)) : sa barre va du début le plus tôt à la fin la plus tardive de ses sous-tâches, jamais écrite. Un lien
       // « fin → fin » ou « début → fin » posé sur elle, qui ne contraint pas ses sous-tâches, est dit s'il n'est pas tenu.
-      const roll = rollup(children.map((k) => dates.get(k)!))!;
+      const roll = rollup(team, children.map((k) => dates.get(k)!))!;
       dates.set(id, roll);
       let worst = 0;
       // Seuls « fin → fin » et « début → fin » : les autres liens sont portés par les sous-tâches (dites elles-mêmes si elles ne bougent pas).
@@ -380,7 +391,7 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
       // Seulement si la fin est passée : une fin à venir a pu être posée par un report d'avant, et la durée ainsi allongée ne dit plus le reste à faire.
       // Sans cette borne, chaque recalcul repousserait encore la même tâche.
       if (end !== null && resume >= real.end) {
-        real = { start: real.start, end, milestone: false };
+        real = { start: real.start, end: closedPlace(cal, end), milestone: false };
         late = true;
       }
     }
@@ -433,7 +444,7 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
         if (g === null) return null;
         if (g < 0) return false;
       }
-      return floors.every((f) => anchorOf(t) >= f) && (endFloor === null || t.end >= endFloor);
+      return floors.every((f) => anchorOf(t) >= f) && (endFloor === null || t.end >= endFloor || (t === d && task.endHeld === true));
     };
     // Placement à k jours de travail de la tâche : le jour qui la porte est calé sur un jour de travail, puis sa durée en jours de travail est gardée
     // (comme Microsoft Project : une tâche écrite à partir d'un samedi garde ses 5 jours de travail).
@@ -496,7 +507,7 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
   const leaves = (id: string): string[] => (kids.has(id) ? kids.get(id)!.flatMap(leaves) : [id]);
   /** Période d'une tâche si `moved` prenait la période `t` (une tâche récapitulative suit ses sous-tâches). */
   const spanIf = (id: string, moved: string, t: TimedTask): TimedTask =>
-    id === moved ? t : kids.has(id) ? rollup(kids.get(id)!.map((x) => spanIf(x, moved, t)))! : dates.get(id)!;
+    id === moved ? t : kids.has(id) ? rollup(team, kids.get(id)!.map((x) => spanIf(x, moved, t)))! : dates.get(id)!;
   const latest = finishOf();
   for (const id of [...topo].reverse()) {
     const task = byId.get(id)!;
@@ -514,10 +525,11 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
         return { gap, floor: Math.min(0, gap(now) ?? 0) };
       }),
     );
-    const step = task.grain ?? 1;
-    const days = now.milestone ? 0 : Math.max(step, countWorkdays(cal, now.start, now.end));
+    // Une tâche en jours entiers y reste, sauf si ce qui la précède l'a déjà mise à l'après-midi.
+    const step = cal.halfOf && !now.milestone && halfOfPlace(now.start) === 1 ? 1 : (task.grain ?? 1);
+    const days = now.milestone ? 0 : Math.max(task.grain ?? 1, countWorkdays(cal, now.start, now.end));
     const at = (k: number): TimedTask | null => {
-      const s = k === 0 ? now.start : shiftWorkdays(cal, now.start, now.milestone ? k * step : k);
+      const s = k === 0 ? now.start : lagged(cal, now.start, k * step);
       return k === 0 ? now : s === null ? null : spanFrom(cal, s, days, now.milestone);
     };
     // Plus petit recul qui ne convient plus, moins un.
@@ -537,6 +549,6 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
   }
   const rank = new Map(topo.map((id, i) => [id, i]));
   moves.sort((x, y) => rank.get(x.id)! - rank.get(y.id)!);
-  for (const id of topo) if (kids.has(id)) dates.set(id, rollup(kids.get(id)!.map((k) => dates.get(k)!))!);
+  for (const id of topo) if (kids.has(id)) dates.set(id, rollup(team, kids.get(id)!.map((k) => dates.get(k)!))!);
   return { status: 'ok', moves, fixed, ignoredLinks, finishBefore, finishAfter: finishOf() };
 }

@@ -32,7 +32,7 @@ import type { ChangeNotice, Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { criticalPath, type ScheduledTask } from '../../../../core/domain/critical-path';
 import { formatDateFr, toIsoDate } from '../../../../core/domain/dates';
-import { halvesOf } from '../../../../core/domain/day-halves';
+import { halvesOf, type DayHalves } from '../../../../core/domain/day-halves';
 import { decimalText } from '../../../../core/domain/text';
 import { itemNames } from '../../../../core/domain/fields';
 import { planningSpan } from '../../../../core/domain/workday-spans';
@@ -308,14 +308,16 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
   };
 
   /** Applique un plan de dates (souris ou clavier), puis repousse les successeurs. */
-  const applyPlan = (row: GanttRow, plan: DatePlan, kind: 'move' | 'resize', agreed = false) => {
+  const applyPlan = (row: GanttRow, plan: DatePlan, kind: 'move' | 'resize', asked?: { rev: number }) => {
     if (!plan.ok) return say(plan.why);
     const item = currentItem(row.id);
     const blocked = gestureBlocked(busyRef.current, !!item);
     if (blocked || !item) return say(blocked ?? M.ITEM_GONE);
+    // Le plan date d'avant la question : l'élément a changé pendant ce temps, ses nouvelles valeurs ne sont pas écrasées.
+    if (asked && asked.rev !== item.rev) return say(M.announceFailed(M.CHANGED_SINCE));
     const w = successorWrites(shiftCtx(), { id: row.id, start: plan.start, end: plan.end, halves: plan.halves?.after });
     if (!w.ok) return say(w.why);
-    if (isBigMove(1 + w.writes.length) && !agreed) return askBigMove(1 + w.writes.length, say, () => live.current.applyPlan(row, plan, kind, true));
+    if (isBigMove(1 + w.writes.length) && !asked) return askBigMove(1 + w.writes.length, say, () => live.current.applyPlan(row, plan, kind, { rev: item.rev }));
     const halves = plan.halves?.after ?? halvesOf(item);
     const moved = (row.milestone ? M.announceMilestone(row.ref, plan.end) : kind === 'move' ? M.announceMoved(row.ref, plan.start, plan.end, halves) : M.announceResized(row.ref, plan.start, plan.end, halves));
     const base = [moved, ...limitWarnings(row.ref, schedulingOf(item), { start: plan.start, end: plan.end }, calOf(row.id))].join(' ');
@@ -401,16 +403,18 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
   };
 
   /** Période d'un élément relue sur l'élément le plus récent (relance 1 : jamais la ligne du modèle, peut-être périmée). */
-  const freshSpan = (id: string): { start: string; end: string } | null => {
+  const freshSpan = (id: string): { start: string; end: string; halves: DayHalves | undefined } | null => {
     const it = currentItem(id);
-    // Un parent va du premier au dernier jour de ses sous-éléments, comme sa barre.
-    return it ? shownSpans(def, ctx.items.map((i) => currentItem(i.id) ?? i), view.typeKeys).of(it) : null;
+    // Un parent va du premier au dernier jour de ses sous-éléments, comme sa barre, demi-journées comprises.
+    const shown = it && shownSpans(def, ctx.items.map((i) => currentItem(i.id) ?? i), view.typeKeys);
+    const span = shown?.of(it!);
+    return span ? { ...span, halves: shown!.halves(it!) } : null;
   };
   /** Successeurs à repousser après un lien ajouté ou changé : seul ce lien est suivi depuis le prédécesseur, à ses dates actuelles. */
   const linkShift = (pred: string, succ: string, timing: Timing): ReturnType<typeof successorWrites> => {
     const p = freshSpan(pred);
     if (!p) return { ok: true, writes: [], kept: [], note: null };
-    return successorWrites(shiftCtx(), { id: pred, start: p.start, end: p.end }, withLink(model.cpmLinks, pred, succ, timing), { pred, succ });
+    return successorWrites(shiftCtx(), { id: pred, ...p }, withLink(model.cpmLinks, pred, succ, timing), { pred, succ });
   };
 
   // Recalcul du planning (D-323) : proposé d'abord, écrit en un seul lot sur « Appliquer », un seul « Annuler ».

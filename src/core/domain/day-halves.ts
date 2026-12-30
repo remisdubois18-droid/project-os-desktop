@@ -5,7 +5,7 @@
  * - Un jour travaillé compte un jour, même si la personne ne le travaille qu'à moitié, comme partout au planning ; une marque y ôte une moitié. Elle ne
  *   compte pas là où la personne n'est pas : commencer l'après-midi d'un jour travaillé le matin seulement. Les deux marques sur un même jour ne
  *   laisseraient rien : elles ne comptent pas.
- * - Un jalon est au soir de sa date ; marqué « à midi », il est au milieu de sa journée.
+ * - Un jalon est au soir de sa date ; marqué « à midi », il est au milieu de sa journée, quels que soient les horaires de la personne : il ne dure rien.
  *
  * ## Calcul
  *
@@ -14,7 +14,7 @@
  * travaillé vaut toujours deux places, donc une tâche sans marque se place exactement comme avant.
  */
 import { dayNumber, fromDayNumber, isIsoDate } from './dates';
-import { addWorkdays, countWorkdays, MAX_DATE, MIN_DATE, workParts, type WorkCalendar } from './workdays';
+import { countWorkdays, MAX_DATE, MIN_DATE, workParts, type WorkCalendar } from './workdays';
 
 export interface DayHalves {
   /** Commence l'après-midi. */
@@ -44,6 +44,8 @@ export function halvesChange(item: Parameters<typeof halvesOf>[0], after: DayHal
   const before = halvesOf(item);
   return after === undefined || sameHalves(before, after) ? {} : { halves: { before: before ?? WHOLE_DAYS, after } };
 }
+/** Demi-journées à montrer sur ces dates : l'après-midi et midi d'un même jour ne laisseraient rien, elles ne comptent pas. */
+export const shownOn = (span: { start: string; end: string }, h: DayHalves | undefined): DayHalves | undefined => (h?.start && h.end && span.start === span.end ? undefined : h);
 /** « commence l'après-midi, finit à midi ». */
 export const halvesText = (h: DayHalves): string => [h.start ? 'commence l’après-midi' : null, h.end ? 'finit à midi' : null].filter(Boolean).join(', ');
 
@@ -65,9 +67,10 @@ export interface HalvedSpan {
 /** Demi-journées d'une barre qui couvre ces tâches (un parent) : il ne commence l'après-midi que si rien n'y commence le matin ; de même à midi. */
 export function halvesOver(spans: readonly HalvedSpan[], bar: { start: string; end: string }): DayHalves | undefined {
   if (!spans.some((s) => s.halves)) return undefined;
-  const first = spans.filter((s) => s.start === bar.start && !s.milestone);
+  // Un jalon n'a que sa date : au début du parent, sa journée compte dès le matin, comme en jours entiers.
+  const first = spans.filter((s) => s.start === bar.start);
   const last = spans.filter((s) => s.end === bar.end);
-  const h = { start: first.length > 0 && first.every((s) => s.halves?.start), end: last.length > 0 && last.every((s) => s.halves?.end) };
+  const h = { start: first.length > 0 && first.every((s) => !s.milestone && s.halves?.start), end: last.length > 0 && last.every((s) => s.halves?.end) };
   return h.start || h.end ? { start: !!h.start, end: !!h.end } : undefined;
 }
 
@@ -79,7 +82,7 @@ const partsOf = (cal: WorkCalendar, iso: string): { am: boolean; pm: boolean } =
 export function countedHalves(cal: WorkCalendar, t: HalvedSpan): DayHalves {
   if (!t.halves) return WHOLE_DAYS;
   const start = t.halves.start && !t.milestone && partsOf(cal, t.start).pm;
-  const end = t.halves.end && partsOf(cal, t.end).am;
+  const end = t.halves.end && (t.milestone === true || partsOf(cal, t.end).am);
   return start && end && t.start === t.end ? WHOLE_DAYS : { start, end };
 }
 /** Celles qui laissent du temps libre à la personne : un jour qu'elle ne travaille qu'à moitié est pris en entier (charge). */
@@ -147,16 +150,21 @@ export function toHalves(cal: WorkCalendar, t: HalvedSpan): { start: string; end
   return { start: t.milestone ? end : halfAt(t.start, h.start ? 1 : 0), end, milestone: t.milestone === true };
 }
 
-/**
- * Première place où une tâche peut commencer, à partir de celle-ci : jamais l'après-midi d'un jour travaillé le matin seulement, la personne est partie.
- * Rien à faire en jours entiers.
- */
-export function openPlace(cal: WorkCalendar, at: string): string {
-  if (!cal.halfOf) return at;
-  const { iso, half } = placeOf(at);
-  const parts = partsOf(cal.halfOf, iso);
-  return half === 1 && parts.am && !parts.pm ? addWorkdays(cal, at, 1) : at;
+/** La personne travaille ce jour-là, mais pas cette moitié. Toujours faux en jours entiers. */
+function awayAt(cal: WorkCalendar, at: string, half: 0 | 1): boolean {
+  if (!cal.halfOf) return false;
+  const place = placeOf(at);
+  if (place.half !== half) return false;
+  const parts = partsOf(cal.halfOf, place.iso);
+  return half === 1 ? parts.am && !parts.pm : parts.pm && !parts.am;
 }
+/** Une tâche ne commence pas l'après-midi d'un jour travaillé le matin seulement, et ne finit pas à midi d'un jour travaillé l'après-midi seulement. */
+export const fitsHours = (cal: WorkCalendar, t: { start: string; end: string }): boolean => !awayAt(cal, t.start, 1) && !awayAt(cal, t.end, 0);
+/** Fin d'une tâche dont le début ne bouge pas : le soir d'un jour travaillé l'après-midi seulement. */
+export const closedPlace = (cal: WorkCalendar, end: string): string => (awayAt(cal, end, 0) ? halfAt(placeOf(end).iso, 1) : end);
+
+/** Période lue par la barre d'un parent : la journée d'un jalon y compte dès le matin. */
+export const barPart = <T extends { start: string; milestone: boolean }>(cal: WorkCalendar, t: T): T => (cal.halfOf && t.milestone ? { ...t, start: halfAt(placeOf(t.start).iso, 0) } : t);
 
 /** Retour en jours, sur les jours de travail de la tâche. */
 export function fromHalves(cal: WorkCalendar, t: { start: string; end: string; milestone: boolean }): { start: string; end: string; milestone: boolean; halves: DayHalves } {
