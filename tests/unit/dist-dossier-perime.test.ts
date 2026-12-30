@@ -49,7 +49,7 @@ type RmOptions = { recursive?: boolean; force?: boolean };
  * avec `builder`, il sort avec ce statut sans rien écrire, ou après avoir écrit si `writes` (PKG-1). L'inspection factice
  * refuse, comme la vraie, un dossier sans `resources/app.asar` et note ce qu'elle a lu.
  */
-function scene(initial: string[], opts: { builder?: Status; writes?: boolean; check?: Status; build?: Status } = {}) {
+function scene(initial: string[], opts: { builder?: Status; writes?: boolean; check?: Status; installer?: Status; build?: Status } = {}) {
   const disk = new Set(initial);
   const calls: string[] = [];
   const inspected: string[][] = [];
@@ -79,6 +79,8 @@ function scene(initial: string[], opts: { builder?: Status; writes?: boolean; ch
       if (!seen.includes('resources/app.asar')) return { status: 1 };
       return opts.check ?? { status: 0 };
     }
+    // Intérieur de l'installateur (RGL-06) : relu après le paquet, s'il est là.
+    if (args[0] === 'scripts/check-installer.mjs') return disk.has(args[1] ?? '') ? (opts.installer ?? { status: 0 }) : { status: 1 };
     return opts.build ?? { status: 0 };
   };
   const copy = (from: string, to: string) => {
@@ -94,6 +96,7 @@ const RM_DIR = '{"recursive":true,"force":true}';
 /** Installateur, son `.blockmap` et sa liste de composants (EFC-06) : posés et retirés ensemble. */
 const SETUP = ['release/Project-OS-Setup-9.9.9.exe', 'release/Project-OS-Setup-9.9.9.exe.blockmap', 'release/Project-OS-Setup-9.9.9.cdx.json'] as const;
 const COPY = `copie release/win-unpacked/resources/composants.cdx.json ${SETUP[2]}`;
+const CHECK_SETUP = `node scripts/check-installer.mjs ${SETUP[0]}`;
 const RM_SETUP = SETUP.map((f) => `rm ${f} {"force":true}`);
 const setupOn = (disk: Iterable<string>) => [...disk].filter((p) => p.includes('Setup')).sort();
 const REFUS = 'Installateur retiré : le paquet a été refusé par l’inspection.';
@@ -168,6 +171,7 @@ describe('MC26-COORD-P-13, PKG-1 : dist:win supprime le dossier dépaqueté et l
       'sonde wine --version',
       'xvfb-run -a npx electron-builder --win nsis --publish never',
       'node scripts/check-package.mjs release/win-unpacked',
+      CHECK_SETUP,
       COPY,
     ]);
     expect(s.inspected).toEqual([['neuf', 'resources/app.asar']]);
@@ -198,6 +202,17 @@ describe('MC26-COORD-P-13, PKG-1 : dist:win supprime le dossier dépaqueté et l
     expect(s.calls.slice(-RM_SETUP.length)).toEqual(RM_SETUP);
     expect(setupOn(s.disk)).toEqual([]);
     expect(f.errors).toEqual([REFUS]);
+  });
+
+  it('contenu de l’installateur refusé, ou contrôle interrompu (RGL-06) : installateur et .blockmap retirés, sortie 1', () => {
+    for (const installer of [{ status: 1 }, { status: 0, signal: 'SIGKILL' }] as Status[]) {
+      const s = scene(STALE_WIN, { installer });
+      const f = fx(s);
+      expect(distWin(f.args)).toBe(1);
+      expect(s.calls.slice(-1 - RM_SETUP.length)).toEqual([CHECK_SETUP, ...RM_SETUP]);
+      expect(setupOn(s.disk)).toEqual([]);
+      expect(f.errors).toEqual(['Installateur retiré : son contenu a été refusé (module non déclaré, ou fichier illisible).']);
+    }
   });
 
   it('installateur d’une construction précédente retiré avant Wine et electron-builder : electron-builder ne le trouve pas (PKG-1)', () => {
@@ -254,7 +269,7 @@ describe('MC26-COORD-P-13, PKG-1 : dist:win supprime le dossier dépaqueté et l
     const win = scene(STALE_WIN);
     const fw = fx(win, { platform: 'win32' });
     expect(distWin(fw.args)).toBe(0);
-    expect(win.calls).toEqual(['node scripts/build.mjs', `rm release/win-unpacked ${RM_DIR}`, ...RM_SETUP, 'npx electron-builder --win nsis --publish never', 'node scripts/check-package.mjs release/win-unpacked', COPY]);
+    expect(win.calls).toEqual(['node scripts/build.mjs', `rm release/win-unpacked ${RM_DIR}`, ...RM_SETUP, 'npx electron-builder --win nsis --publish never', 'node scripts/check-package.mjs release/win-unpacked', CHECK_SETUP, COPY]);
     expect(fw.envs).toEqual([{ FOO: 'bar' }]);
 
     const display = scene(STALE_WIN);

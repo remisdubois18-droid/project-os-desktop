@@ -9,6 +9,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { inspectInstaller, installerPrograms } from '../../scripts/check-installer.mjs';
 
 const nsh = readFileSync(resolve('build/installer.nsh'), 'utf8');
 const scratch = mkdtempSync(join(tmpdir(), 'd341-nsis-'));
@@ -89,5 +90,9 @@ describe('installateur Windows : LibreOffice plus livré, ancienne copie retiré
     const setup = readdirSync(out).find((n) => /^Project-OS-Setup-.*\.exe$/.test(n));
     expect(setup, readdirSync(out).join(', ')).toBeDefined();
     expect(statSync(join(out, setup!)).size).toBeGreaterThan(100_000);
+    // RGL-06 : l'installateur d'electron-builder, désinstallateur compris, ne contient que les modules déclarés.
+    const exe = readFileSync(join(out, setup!));
+    expect(inspectInstaller(exe)).toEqual([]);
+    expect(installerPrograms(exe).filter((p) => p.nested)).toHaveLength(1);
   }, 320_000);
 });

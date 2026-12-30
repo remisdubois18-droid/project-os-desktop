@@ -12,6 +12,11 @@ Fichiers repris sans modification :
 Ce sont les dictionnaires Hunspell de Chromium (dépôt chromium/deps/hunspell_dictionaries) convertis au format .bdic :
   - fr-FR : dictionnaire français de Dicollecte (Grammalecte) — MPL-2.0 ;
   - en-US : dictionnaire anglais américain issu de SCOWL — licence permissive SCOWL (type BSD/MIT).
-Textes des licences de l'archive : LICENSES-hunspell_dictionaries.txt (copie du fichier LICENSE de l'archive).
+Avis des auteurs et licences, livrés à côté des dictionnaires :
+  README_fr_FR.txt     avis du dictionnaire français (Dicollecte)
+  LICENSE-MPL-2.0.txt  texte de sa licence, la Mozilla Public License 2.0
+  README_en_US.txt     avis du dictionnaire anglais (Kevin Atkinson, SCOWL), qui doit accompagner toute copie
+  LICENSES-hunspell_dictionaries.txt  autres licences de l'archive (copie de son fichier LICENSE ; MPL 1.1 seulement)
+Les deux README sont ceux du dépôt chromium/deps/hunspell_dictionaries (révision cccf64a8), copiés sans modification.
 Les fichiers sont redistribués tels quels ; la MPL-2.0 n'impose rien au reste de l'application (copyleft limité aux
 fichiers couverts). Détail et revue : docs/DEPENDENCIES.md, section « Dictionnaires du correcteur ».

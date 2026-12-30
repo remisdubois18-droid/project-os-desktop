@@ -30,7 +30,7 @@ export const PATH_PROPERTY = 'project-os:chemin';
 
 /**
  * Versions contenues dans des binaires livrés, que le dépôt ne tenait nulle part : relevées dans les binaires eux-mêmes.
- * Node, SQLite et NSIS sont relus par `tests/unit/composants-livres.test.ts` à chaque montée. Celles d'ONNX Runtime et des
+ * Node, SQLite, NSIS et ses modules sont relus par `tests/unit/composants-livres.test.ts` à chaque montée. Celles d'ONNX Runtime et des
  * bibliothèques de sherpa-onnx ne le sont pas : une montée de sherpa-onnx arrête la construction tant qu'elles n'ont pas été relevées.
  */
 export const NODE_VERSION = '24.24.0';
@@ -41,6 +41,29 @@ export const SHERPA_VERSION = '1.13.8';
 export const ONNXRUNTIME_VERSION = '1.28.2';
 /** NSIS d'electron-builder (`app-builder-lib/out/toolsets/windows.js`) : programme d'installation et de désinstallation. */
 export const NSIS_VERSION = '3.0.4.1';
+const github = (repo, ref, sha256, name = `https://github.com/${repo}/archive/${ref}`) => ({ url: name, sha256 });
+
+/** Archive des compléments de NSIS d'electron-builder (même fichier), d'où viennent les quatre modules ci-dessous. */
+export const NSIS_RESOURCES_VERSION = '3.4.1';
+
+/**
+ * Modules contenus dans le programme d'installation, dont une partie reste dans le désinstallateur (RGL-06, audit du
+ * 30/12/2026) : version, licence et empreinte relevées dans les fichiers d'electron-builder (variante « x86-unicode »).
+ * `scripts/check-installer.mjs` ouvre chaque installateur construit et refuse tout programme absent de cette liste.
+ */
+const NSIS_MODULES = [
+  { file: 'System.dll', sha256: '3eb38ae99653a7dbc724132ee240f6e5c4af4bfe7c01d31d23faf373f9f2eaca' },
+  { file: 'nsDialogs.dll', sha256: '1e40211af65923c2f4fd02ce021458a7745d28e2f383835e3015e96575632172' },
+  { file: 'nsExec.dll', sha256: '5d9ceb1ce5f35aea5f9e5a0c0edeeec04dfefe0c77890c80c70e98209b58b962' },
+];
+const ADDED_NSIS_MODULES = [
+  { file: 'StdUtils.dll', name: 'StdUtils (module NSIS)', version: '1.14', license: 'LGPL-2.1-or-later', notice: ['stdutils.txt', 'lgpl-2.1.txt'], sha256: 'b72e9013a6204e9f01076dc38dabbf30870d44dfc66962adbf73619d4331601e', source: github('lordmulder/stdutils', 'refs/tags/1.14.tar.gz', '4fb469e7e962ddf9cc83bc22fcca71d34009ae5ff6efdaef37591b771ef8f0ca'), role: 'Lecture des options de lancement, dans l’installateur et le désinstallateur.' },
+  { file: 'nsis7z.dll', name: 'Nsis7z (module NSIS, 7-Zip)', version: '19.00', license: 'LGPL-2.1-or-later', notice: 'nsis7z.txt', sha256: 'b393f05e8ff919ef071181050e1873c9a776e1a0ae8329aefff7007d0cadf592', source: { url: 'https://nsis.sourceforge.io/Nsis7z_plug-in' }, role: 'Copie des fichiers de l’application, dans l’installateur.' },
+  { file: 'UAC.dll', name: 'UAC (module NSIS)', version: '0.2.4c', license: 'Zlib', notice: 'uac.txt', sha256: '2f7f8fc05dc4fd0d5cda501b47e4433357e887bbfed7292c028d99c73b52dc08', source: { url: 'https://nsis.sourceforge.io/UAC_plug-in' }, role: 'Demande des droits d’administrateur, dans l’installateur et le désinstallateur.' },
+  { file: 'WinShell.dll', name: 'WinShell (module NSIS)', version: '20121005', licenseName: 'Freeware', notice: 'winshell.txt', sha256: '9be85b986ea66a6997dde658abe82b3147ed2a1a3dcb784bb5176f41d22815a6', source: { url: 'https://nsis.sourceforge.io/WinShell_plug-in' }, role: 'Raccourcis du menu Démarrer, dans l’installateur et le désinstallateur.' },
+];
+/** Tous les programmes attendus à l'intérieur de l'installateur, désinstallateur à part (fichier et empreinte). */
+export const INSTALLER_PROGRAMS = [...NSIS_MODULES, ...ADDED_NSIS_MODULES].map(({ file, sha256 }) => ({ file, sha256 }));
 
 /** Paquets npm livrés sans être regroupés : binaires et modules chargés à l'exécution, avec leur emplacement. */
 const RUNTIME_PACKAGES = {
@@ -51,7 +74,6 @@ const RUNTIME_PACKAGES = {
   'sherpa-onnx-win-x64': ['resources/engine/node_modules/sherpa-onnx-win-x64'],
 };
 
-const github = (repo, ref, sha256, name = `https://github.com/${repo}/archive/${ref}`) => ({ url: name, sha256 });
 /**
  * Bibliothèques liées dans `sherpa-onnx-c-api.dll` (construction sans synthèse de la parole, donc sans eSpeak NG ni
  * piper-phonemize, `SHERPA_WINDOWS`) : versions et empreintes des archives de sources lues dans `cmake/` de sherpa-onnx v1.13.8 (et de kaldi-decoder, kaldifst et kaldi-native-fbank aux versions qu'il épingle).
@@ -164,7 +186,8 @@ export function nativeComponents({ complet = false, root = ROOT } = {}) {
     ...SCAN_COMPONENTS,
     { type: 'data', name: 'Dictionnaire français (Dicollecte)', version: '3-0', license: 'MPL-2.0', sha256: '6cffc13b549c33d44180a3a7b13943fe0eadfbe80bcdbccc76f67c55c2012968', role: 'Correcteur d’orthographe.', chemins: ['resources/dictionaries/fr-FR-3-0.bdic'] },
     { type: 'data', name: 'Dictionnaire anglais (SCOWL)', version: '10-1', licenseName: 'SCOWL', sha256: 'a075b01d9b015c616511a9e87da77da3d9881621db32f584e4606ddabf1c1100', role: 'Correcteur d’orthographe.', chemins: ['resources/dictionaries/en-US-10-1.bdic'] },
-    { type: 'application', name: 'NSIS', version: NSIS_VERSION, license: 'Zlib', role: 'Programme d’installation et de désinstallation.' },
+    { type: 'application', name: 'NSIS', version: NSIS_VERSION, license: 'Zlib', notice: 'nsis.txt', role: 'Programme d’installation et de désinstallation.', parts: NSIS_MODULES.map((m) => ({ type: 'file', name: m.file, version: null, sha256: m.sha256 })) },
+    ...ADDED_NSIS_MODULES.map(({ file: _file, ...m }) => ({ type: 'library', ...m })),
   ];
 }
 
@@ -207,7 +230,7 @@ function toCycloneDx(c) {
     ...(c.license ? { licenses: [{ expression: c.license }] } : c.licenseName ? { licenses: [{ license: { name: c.licenseName } }] } : {}),
     ...(c.cpe ? { cpe: c.cpe } : {}),
     ...(c.purl ? { purl: c.purl } : {}),
-    ...(c.source ? { externalReferences: [{ type: 'source-distribution', url: c.source.url ?? c.source.path, hashes: [c.source.sha1 ? { alg: 'SHA-1', content: c.source.sha1 } : { alg: 'SHA-256', content: c.source.sha256 }] }] } : {}),
+    ...(c.source ? { externalReferences: [{ type: 'source-distribution', url: c.source.url ?? c.source.path, ...(c.source.sha1 ? { hashes: [{ alg: 'SHA-1', content: c.source.sha1 }] } : c.source.sha256 ? { hashes: [{ alg: 'SHA-256', content: c.source.sha256 }] } : {}) }] } : {}),
     ...(c.parts?.length ? { components: c.parts.map((p) => toCycloneDx({ ...p, ref: p.ref ?? `${ref}/${p.name}@${p.version ?? 'fichier'}` })) } : {}),
     ...(properties.length ? { properties } : {}),
   };
@@ -278,6 +301,6 @@ export function nativeNotices({ complet = false, root = ROOT } = {}) {
   const parts = SHERPA_PARTS.map((p) => (p.notice ? p : { ...p, sameAs: 'sherpa-onnx' }));
   // koffi (D-749) : seul son module natif est livré, sans son dossier npm ni sa licence.
   const koffi = { name: 'koffi', version: JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8')).packages['node_modules/koffi'].version, license: 'MIT', notice: 'koffi.txt' };
-  const blocks = [koffi, ...direct.filter((c) => c.notice || c.sameAs), ...parts].map((c) => `${c.name} ${c.version} — ${c.license}\n${c.source?.url ? `Sources : ${c.source.url}\n` : ''}\n${c.notice ? [c.notice].flat().map(read).join('\n\n') : `Texte de la licence : le même que pour ${c.sameAs}, ci-dessus.`}`);
+  const blocks = [koffi, ...direct.filter((c) => c.notice || c.sameAs), ...parts].map((c) => `${c.name} ${c.version} — ${c.license ?? c.licenseName}\n${c.source?.url ? `Sources : ${c.source.url}\n` : ''}\n${c.notice ? [c.notice].flat().map(read).join('\n\n') : `Texte de la licence : le même que pour ${c.sameAs}, ci-dessus.`}`);
   return `${RULE}\n\nComposants natifs livrés hors du regroupement\n\nLes autres composants ont leurs textes dans leur dossier (resources\\java\\legal, resources\\mpp, resources\\access,\nresources\\one, resources\\sheetjs, resources\\dictionaries). Liste complète : ${COMPONENTS_FILE}.\n\n${RULE}\n\n${blocks.join(`\n\n${RULE}\n\n`)}\n`;
 }
