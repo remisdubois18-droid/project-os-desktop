@@ -111,12 +111,17 @@ describe('contact d’une connexion réservé au poste qui l’a choisie', () =>
     const health = await app.call('connectors.health', { projectId });
     const row = health.find((h) => h.id === c.id)!;
     expect(row.lastError).toBeNull();
+    // La personne le sait, et sait quoi faire (D-1271).
+    const todo = 'Pas encore enregistrée sur cet ordinateur : vérifiez son adresse dans « Modifier », puis enregistrez-la.';
+    expect(row).toMatchObject({ state: 'blocked', todo: `${todo} Les changements ne sont plus annoncés d’ici là.` });
+    expect(await app.call('connectors.healthChanges', {})).toMatchObject([{ id: c.id, stopped: todo }]);
 
     // Choisie de nouveau ici : la surveillance la relit.
     await app.call('connectors.update', { id: c.id, rev: c.rev, label: 'Suivi sur le serveur' });
     dav.log.length = 0;
     await look();
     expect(getsOf()).toBeGreaterThan(0);
+    expect(await app.call('connectors.healthChanges', {})).toEqual([]);
   });
 
   it('un fichier local d’une connexion pas choisie ici n’est pas touché', async () => {

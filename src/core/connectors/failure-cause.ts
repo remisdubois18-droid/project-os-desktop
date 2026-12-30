@@ -14,6 +14,7 @@ const RULES: Rule[] = [
   // Limites (avant les règles de connexion : « espace insuffisant (507) » n'est pas une erreur passagère du serveur).
   [/espace insuffisant sur le serveur \(507\)/, 'limit', false],
   [/Quota de l’outil atteint/, 'limit', true],
+  [/trop d’essais ou de demandes en peu de temps \(429\)/, 'limit', true],
   [/dépasse la taille maximale/, 'limit', false],
   [/Le classeur est trop volumineux une fois décompressé/, 'limit', false],
   [/La feuille est trop volumineuse pour un connecteur/, 'limit', false],

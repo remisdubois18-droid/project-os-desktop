@@ -114,10 +114,11 @@ describe('parties prenantes et envoi à une IA en ligne', () => {
     expect(body).toContain('Point mensuel avec Personne 1');
   });
 
-  it('LIMITE : sans personne choisie, un nom écrit seulement dans le titre part en clair', async () => {
+  it('sans personne choisie, un nom écrit seulement dans le titre est masqué aussi (D-1265)', async () => {
     await app.call('items.create', { projectId, typeKey: 'partie_prenante', title: NOMS.octave, fields: { influence: 'forte', interet: 'fort' } });
     const text = await sentText('Qui est concerné ?');
-    expect(text).toContain(NOMS.octave);
+    expect(text).toContain('Personne 1');
+    expect(text).not.toContain(NOMS.octave);
   });
 
   it('le même nom, une fois inscrit dans la liste des personnes, est masqué même dans un titre seul', async () => {
