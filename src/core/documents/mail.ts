@@ -62,16 +62,30 @@ function bytesOf(binary: string): Uint8Array {
   return out;
 }
 
-function decodeCharset(bytes: Uint8Array, charset: string | undefined): string {
-  const label = (charset ?? 'utf-8').trim().toLowerCase().replace(/^"|"$/g, '');
+/** Texte dont le jeu de caractères n'est pas dit : UTF-8 s'il en est, sinon celui de Windows en Europe. La fin peut être coupée au milieu d'un signe. */
+export function decodeUnnamed(bytes: Uint8Array, otherwise = 'windows-1252'): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes, { stream: true });
+  } catch {
+    return decodeNamed(bytes, otherwise);
+  }
+}
+
+/** Texte dans le jeu nommé, ou celui de Windows en Europe quand ce poste ne connaît pas ce nom. */
+export function decodeNamed(bytes: Uint8Array, label: string): string {
   for (const l of [label, 'windows-1252']) {
     try {
-      return new TextDecoder(l === 'us-ascii' ? 'windows-1252' : l).decode(bytes);
+      return new TextDecoder(l).decode(bytes);
     } catch {
       /* page de code inconnue : repli */
     }
   }
   return binaryString(bytes);
+}
+
+function decodeCharset(bytes: Uint8Array, charset: string | undefined): string {
+  const label = (charset ?? '').trim().toLowerCase().replace(/^"|"$/g, '');
+  return label === '' || label === 'us-ascii' ? decodeUnnamed(bytes) : decodeNamed(bytes, label);
 }
 
 function base64(binary: string): Uint8Array {
@@ -88,6 +102,10 @@ function quotedPrintable(binary: string): Uint8Array {
   const s = binary.replace(/=\r?\n/g, '').replace(/=([0-9A-Fa-f]{2})/g, (_, h: string) => String.fromCharCode(parseInt(h, 16)));
   return bytesOf(s);
 }
+
+/** En-têtes tels que reçus, un signe par octet : une ligne accentuée écrite sans codage est lue en UTF-8, sinon en Windows-1252 (D-1269). */
+export const headerText = (binary: string): string =>
+  /[\x80-\xff]/.test(binary) ? binary.split('\n').map((l) => (/[\x80-\xff]/.test(l) ? decodeUnnamed(bytesOf(l)) : l)).join('\n') : binary;
 
 /** Mots encodés (RFC 2047) d'une valeur d'en-tête, espaces entre deux mots encodés retirés. */
 export function decodeHeader(value: string): string {
@@ -107,7 +125,7 @@ interface Headers {
 
 function splitMessage(raw: string): { headers: Headers; body: string } {
   const m = /\r?\n\r?\n/.exec(raw);
-  const head = m ? raw.slice(0, m.index) : raw;
+  const head = headerText(m ? raw.slice(0, m.index) : raw);
   const body = m ? raw.slice(m.index + m[0].length) : '';
   const map = new Map<string, string>();
   for (const line of head.replace(/\r?\n[ \t]+/g, ' ').split(/\r?\n/)) {
@@ -340,9 +358,11 @@ export function parseMail(bytes: Uint8Array, collect: MailCollector = {}): MailS
   };
   visit(top.headers, top.body, 0);
   const h = (n: string) => decodeHeader(top.headers.get(n) ?? '');
-  const text = plain !== null ? (plain as string) : html !== null ? htmlText(html) : '';
-  if (plain === null && html !== null) collect.html?.(html);
-  return { from: h('from'), to: h('to'), cc: h('cc'), date: h('date'), subject: h('subject'), text: text.replace(/\r\n?/g, '\n'), fromHtml: plain === null && html !== null, attachments };
+  // Partie texte absente, ou laissée vide par l'expéditeur : le HTML porte le message.
+  const fromHtml = html !== null && !(plain as string | null)?.trim();
+  const text = fromHtml ? htmlText(html!) : (plain ?? '');
+  if (fromHtml) collect.html?.(html!);
+  return { from: h('from'), to: h('to'), cc: h('cc'), date: h('date'), subject: h('subject'), text: text.replace(/\r\n?/g, '\n'), fromHtml, attachments };
 }
 
 /** Paragraphes d'aperçu d'un message : en-têtes, texte, pièces jointes. */

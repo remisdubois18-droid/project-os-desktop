@@ -24,6 +24,8 @@ export interface SourceReadContext {
   remote: RemoteConfig;
   /** Valeur du coffre (`null` : aucune authentification). */
   secret: string | null;
+  /** Autre jeton, quand l'outil refuse celui-ci avant son échéance (connexion par la page de l'outil, D-1267). */
+  renew?: (refused: string) => Promise<string>;
   /** Descripteur jugé par la règle d'usage (règles 5 et 6) : le même objet que celui que la règle a contrôlé. */
   descriptor: RestSourceDescriptor;
   /** Valeurs rangées de la source (`remote.source`). */

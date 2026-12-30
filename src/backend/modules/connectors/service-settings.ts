@@ -323,20 +323,19 @@ export abstract class ConnectorSettings extends ConnectorServiceBase {
     calendar?: CalendarConfig | undefined;
   }, twin: string | null = null): ConnectorSummary {
     const id = newId();
-    const remote = p.remote ?? null;
+    const remote = this.enteredRemote(p.remote);
     if (remote && p.filePath) throw new PosError('VALIDATION', 'Une connexion utilise un fichier local ou un serveur, pas les deux.');
     if (!remote && !p.filePath) throw new PosError('VALIDATION', 'Choisissez le fichier d’échange, ou décrivez le serveur.');
     // Seul un connecteur testé est choisi (R-26) et seule une forme traitée par la version est rangée : règle d'usage
     // (tranche CF0, `usable.ts`), qui remplace le seul contrôle de l'entrée du catalogue ; motif précis rendu.
     const problem = usageProblem(p.kind, remote, { ...(p.spreadsheet ? { spreadsheet: p.spreadsheet } : {}), ...(p.calendar ? { calendar: p.calendar } : {}) }, this.usage);
     if (problem) throw new PosError('VALIDATION', problem);
-    const filePath = remote ? remote.url.trim() : p.filePath!;
-    const storedRemote = remote ? { ...remote, url: remote.url.trim() } : null;
+    const filePath = remote ? remote.url : p.filePath!;
     this.s.tx(() => {
       const project = this.s.projects.get(p.projectId);
       this.s.projects.assertWritable(project);
-      const cfg = this.withSheet(this.configOf(p.kind, p), filePath, storedRemote);
-      this.validate(project, p.kind, filePath, cfg, null, storedRemote, { twin });
+      const cfg = this.withSheet(this.configOf(p.kind, p), filePath, remote);
+      this.validate(project, p.kind, filePath, cfg, null, remote, { twin });
       const now = this.s.now();
       const who = this.s.actor.name;
       this.s.db.run(
@@ -352,8 +351,8 @@ export abstract class ConnectorSettings extends ConnectorServiceBase {
         who,
         now,
         who,
-        storedRemote ? 'webdav' : 'file',
-        storedRemote ? JSON.stringify(storedRemote) : null,
+        remote ? 'webdav' : 'file',
+        remote ? JSON.stringify(remote) : null,
       );
       this.s.record({
         projectId: project.id,
@@ -363,7 +362,7 @@ export abstract class ConnectorSettings extends ConnectorServiceBase {
         data: {
           ref: 'Connecteur',
           title: p.label.trim(),
-          summary: `Connexion « ${p.label.trim()} » créée (${p.kind === 'spreadsheet' ? 'tableur d’échange' : 'agenda'} : ${fileNameOf(filePath)}${storedRemote ? ` sur le serveur ${hostOf(filePath)}` : ''})`,
+          summary: `Connexion « ${p.label.trim()} » créée (${p.kind === 'spreadsheet' ? 'tableur d’échange' : 'agenda'} : ${fileNameOf(filePath)}${remote ? ` sur le serveur ${hostOf(filePath)}` : ''})`,
           config: cfg,
           // Nom du fichier seulement : le chemin complet est propre au poste et l'historique est commun (MC88-M-3).
           fileName: fileNameOf(filePath),
@@ -415,7 +414,7 @@ export abstract class ConnectorSettings extends ConnectorServiceBase {
       if ('spreadsheet' in cfg && 'spreadsheet' in before && cfg.spreadsheet.typeKey !== before.spreadsheet.typeKey && !(broken && before.spreadsheet.typeKey === '') && this.lastSync(r.id, 'applied')) {
         throw new PosError('VALIDATION', 'Le type d’objet d’une connexion déjà synchronisée ne change pas : créez une nouvelle connexion.');
       }
-      const remote = p.remote ? { ...p.remote, url: p.remote.url.trim() } : this.remoteOf(r);
+      const remote = this.enteredRemote(p.remote) ?? this.remoteOf(r);
       const previousRemote = this.remoteOf(r);
       // Genre d'une connexion déjà synchronisée (D-CF-12 ; CF-Ta, relecture 2 de la construction, défaut 1) : une source garde
       // ses bases en empreinte, un fichier en clair ; passer de l'un à l'autre ferait comparer des valeurs à des empreintes
