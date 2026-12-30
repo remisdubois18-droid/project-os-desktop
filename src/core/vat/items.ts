@@ -5,7 +5,7 @@
 import { BUDGET_LINE_TOOL_FIELDS } from '../contracts/api/finance';
 import type { ProcurementPieceTypeConfig } from '../contracts/api/procurement';
 import type { FieldValues, Item } from '../contracts/entities';
-import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
+import type { FieldDef, MethodDefinition } from '../contracts/method';
 import { resolveFinanceConfig } from '../finance/config';
 import { roundAmount } from '../finance/format';
 import { invoiceAmounts } from '../procurement/amounts';
@@ -111,13 +111,6 @@ export function projectSheetFields(def: MethodDefinition): FieldDef[] {
   }
   return money ? [...def.projectFields, ...undeclared(def.projectFields, PROJECT_VAT_DEFS)] : def.projectFields;
 }
-
-/** Types de la méthode avec la TVA de leurs éléments : une copie ou un déplacement l'emporte. */
-export const typesWithVat = (def: MethodDefinition): ObjectTypeDef[] =>
-  def.objectTypes.map((t) => {
-    const more = vatToolFields(def, t.key);
-    return more.length > 0 ? { ...t, fields: [...t.fields, ...more] } : t;
-  });
 
 /* ------------------------------------------------------------------ Conversion */
 

@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ProjectSummary } from '../../../../core/contracts/entities';
 import type { ObjectTypeDef } from '../../../../core/contracts/method';
 import { PROJECT_NAME_MAX } from '../../../../core/domain/board-copy';
+import { leftByDefault } from '../../../../core/domain/happened-fields';
 import { copyProjectName, shiftProblem, type DateChoice } from '../../../../core/domain/project-copy';
 import { Button, FormField, Modal } from '../../../components/ui';
 import {
@@ -39,6 +40,7 @@ import {
   PROJECT_COPY_TITLE,
   PROJECT_COPY_TYPES,
   PROJECT_COPY_TYPES_HELP,
+  projectCopyLeft,
   projectCopyOutcome,
   projectCopyProgress,
 } from './project-copy-messages';
@@ -86,6 +88,8 @@ export interface ProjectCopyFormProps {
   onName: (v: string) => void;
   types: readonly ObjectTypeDef[];
   unchecked: ReadonlySet<string>;
+  /** Types décochés au départ (factures) : dit sous le choix. */
+  left?: ReadonlySet<string>;
   onUnchecked: (next: ReadonlySet<string>) => void;
   mode: DateChoice['mode'];
   onMode: (m: DateChoice['mode']) => void;
@@ -96,7 +100,7 @@ export interface ProjectCopyFormProps {
 }
 
 /** Le formulaire (sans état) : rendu statique dans les essais d'écran. */
-export function ProjectCopyForm({ candidates, sourceId, onChoose, problem, loading, showOptions, name, onName, types, unchecked, onUnchecked, mode, onMode, days, onDays, startOn, onStartOn }: ProjectCopyFormProps) {
+export function ProjectCopyForm({ candidates, sourceId, onChoose, problem, loading, showOptions, name, onName, types, unchecked, left, onUnchecked, mode, onMode, days, onDays, startOn, onStartOn }: ProjectCopyFormProps) {
   return (
     <>
       <p className="small muted">{PROJECT_COPY_MODEL_HELP}</p>
@@ -159,6 +163,11 @@ export function ProjectCopyForm({ candidates, sourceId, onChoose, problem, loadi
                 {t.pluralLabel}
               </label>
             ))}
+            {types.some((t) => left?.has(t.key)) && (
+              <p className="small muted" data-testid="project-copy-left">
+                {projectCopyLeft(types.filter((t) => left!.has(t.key)).map((t) => t.pluralLabel))}
+              </p>
+            )}
           </fieldset>
           <fieldset className="board-copy-choices" role="radiogroup" aria-describedby="project-copy-dates-help">
             <legend>{PROJECT_COPY_DATES}</legend>
@@ -214,13 +223,16 @@ export function ProjectCopyDialog({ projects, onClose, onOpen }: { projects: rea
   const candidates = useMemo(() => copyCandidates(projects), [projects]);
   const [sourceId, setSourceId] = useState<string | null>(null);
   const [name, setName] = useState('');
-  const [unchecked, setUnchecked] = useState<ReadonlySet<string>>(new Set());
+  // `null` : la personne n'y a pas touché ; les factures sont alors décochées (D-1222).
+  const [chosen, setUnchecked] = useState<ReadonlySet<string> | null>(null);
   const [mode, setMode] = useState<DateChoice['mode']>('keep');
   const [days, setDays] = useState('0');
   const [startOn, setStartOn] = useState('');
   const [problem, setProblem] = useState('');
   const source = useCopySource(sourceId);
   const types = typesOf(source.detail);
+  const left = useMemo(() => (source.detail ? leftByDefault(source.detail.method.definition) : new Set<string>()), [source.detail]);
+  const unchecked = chosen ?? left;
   const run = useProjectCopyRun();
 
   // Le focus suit la fenêtre : « Arrêter » pendant la duplication, « Ouvrir le projet » (sinon « Fermer ») à la fin.
@@ -233,7 +245,7 @@ export function ProjectCopyDialog({ projects, onClose, onOpen }: { projects: rea
     const p = candidates.find((c) => c.id === id);
     setSourceId(p ? p.id : null);
     setName(p ? copyProjectName(p.name) : '');
-    setUnchecked(new Set());
+    setUnchecked(null);
     setProblem('');
   };
   const dates = (): DateChoice => (mode === 'shift' ? { mode, days: Number(days) } : mode === 'start' ? { mode, on: startOn } : { mode });
@@ -311,6 +323,7 @@ export function ProjectCopyDialog({ projects, onClose, onOpen }: { projects: rea
             }}
             types={types}
             unchecked={unchecked}
+            left={left}
             onUnchecked={setUnchecked}
             mode={mode}
             onMode={setMode}

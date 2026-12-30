@@ -13,14 +13,14 @@ import { Money } from '../../components/money';
 import { FormField } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
 import { Dialog, NOT_PASSED } from '../../components/gesture-dialog';
+import { NOT_A_NUMBER, readNumber, writtenNumber } from '../../components/number-text';
 import type { ProjectContext } from '../types';
 
-/** « 1 250,50 » → 1250.5 ; vide ou illisible → `null`. */
-export function readAmount(text: string): number | null {
-  const t = text.replace(/[\s\u00a0\u202f]/g, '').replace('−', '-').replace(',', '.');
-  return /^-?\d+(\.\d+)?$/.test(t) ? roundAmount(Number(t)) : null;
+/** « 1 250,50 € » → 1250.5, au centime ; vide ou illisible → `null`. */
+function readAmount(text: string): number | null {
+  const n = readNumber(text);
+  return n === null ? null : roundAmount(n);
 }
-const written = (n: number) => String(n).replace('.', ',');
 
 interface Common {
   ctx: ProjectContext;
@@ -33,7 +33,7 @@ interface Common {
 export function ReceiveDialog({ ctx, config, currency, today, row, item, onClose }: Common & { row: PaymentRow; item: Item }) {
   const id = useId();
   const runner = useRunner({ once: true });
-  const [sum, setSum] = useState(row.remaining !== 0 ? written(row.remaining) : '');
+  const [sum, setSum] = useState(row.remaining !== 0 ? writtenNumber(row.remaining) : '');
   const [date, setDate] = useState(today);
   const [last, setLast] = useState(false);
   const amount = readAmount(sum);
@@ -59,7 +59,7 @@ export function ReceiveDialog({ ctx, config, currency, today, row, item, onClose
           </>
         )}
       </p>
-      <FormField label={`Somme reçue (${currency})`} htmlFor={`${id}-sum`} required error={sum.trim() !== '' && amount === null ? 'Écrivez un nombre, par exemple 1 250,50.' : undefined}>
+      <FormField label={`Somme reçue (${currency})`} htmlFor={`${id}-sum`} required error={sum.trim() !== '' && amount === null ? NOT_A_NUMBER : undefined}>
         <input id={`${id}-sum`} inputMode="decimal" value={sum} onChange={(e) => setSum(e.target.value)} data-autofocus="" />
       </FormField>
       {dated && (
@@ -136,7 +136,7 @@ export function InvoiceDaysDialog({ ctx, config, currency, today, overview, row,
   // Le temps passé ne se propose qu'en jours : aucune conversion d'heures n'est devinée.
   const spent = q.data?.configured && /^j(ours?)?$/i.test(q.data.unit?.trim() ?? '') ? q.data.totals.actual : null;
   const proposed = spent === null ? null : daysToBill(overview, spent);
-  const days = typed ?? (proposed ? written(proposed) : '');
+  const days = typed ?? (proposed ? writtenNumber(proposed) : '');
   const count = readAmount(days);
   const price = row.dayPrice!;
   const save = async () => {

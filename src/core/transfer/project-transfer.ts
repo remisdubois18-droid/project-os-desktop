@@ -14,6 +14,7 @@ import { isEmpty } from '../domain/empty';
 import { dependentIssues, isRequiredNow } from '../domain/field-rules';
 import { normalizeFieldValue } from '../domain/fields';
 import { findState, findType, findWorkflow } from '../domain/method-model';
+import { definitionsFor } from '../domain/signed-amount';
 import { copyableTypes, planProjectCopy, PROJECT_COPY_ITEMS_MAX, type PlanItem, type ProjectCopyInput, type ProjectCopyPlan } from '../domain/project-copy';
 import { isLinkField, linkedIds } from '../domain/link-fields';
 
@@ -172,6 +173,8 @@ export function planTransfer(input: TransferInput): { ok: true; transfer: Transf
     const place = places.get(item.typeKey)!;
     const fields: FieldValues = {};
     const laterRefs: Record<string, string | string[]> = {};
+    // Le montant d'un avoir est négatif là-bas aussi (D-1215).
+    const there = new Map(definitionsFor(place.target.fields, item.fields).map((f) => [f.key, f]));
     for (const def of place.source.fields) {
       const later = item.laterRefs[def.key];
       const value = later ?? item.fields[def.key];
@@ -195,7 +198,7 @@ export function planTransfer(input: TransferInput): { ok: true; transfer: Transf
         else fields[spot.key] = value as string;
         continue;
       }
-      const next = spot ? translated(def, spot, value as FieldValue) : null;
+      const next = spot ? translated(def, there.get(spot.key)!, value as FieldValue) : null;
       if (spot && next !== null) fields[spot.key] = next;
       else lost.add(def.label);
     }

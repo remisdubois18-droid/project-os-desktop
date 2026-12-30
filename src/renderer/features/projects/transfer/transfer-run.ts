@@ -4,7 +4,8 @@
  * ensuite le statut, puis met les éléments d'ici à la corbeille ; « Annuler » fait l'inverse, si rien n'a changé là-bas depuis.
  */
 import type { MethodDefinition } from '../../../../core/contracts/method';
-import { parentsIn, typesWithVat, withOwnVat } from '../../../../core/vat';
+import { typesWithTools } from '../../../../core/domain/tool-fields';
+import { parentsIn, withOwnVat } from '../../../../core/vat';
 import type { BoardDoneState } from '../../../../core/contracts/api/boards';
 import type { LabelState } from '../../../../core/contracts/api/labels';
 import type { HistoryEvent, Item, ProjectDetail } from '../../../../core/contracts/entities';
@@ -62,7 +63,8 @@ export function transferPlan(source: TransferSource, target: ProjectDetail, r: T
   return planTransfer({
     mode: r.mode,
     // La saisie HT ou TTC part avec l'élément : l'autre projet peut avoir un autre réglage (D-1152).
-    source: { ...source.input, items: source.input.items.map((i) => withOwnVat(source.detail.method.definition, source.detail.project.fields, i, parentsIn(source.items))) },
+    // Un déplacement emporte aussi ce qui est arrivé : paiements partiels, dépassement expliqué (D-1217). Une copie en repart sans (D-860).
+    source: { ...source.input, ...(r.mode === 'move' ? { types: typesWithTools(source.detail.method.definition) } : {}), items: source.input.items.map((i) => withOwnVat(source.detail.method.definition, source.detail.project.fields, i, parentsIn(source.items))) },
     done: source.done,
     bookings: source.bookings,
     canPilot: hasTeamRight(target.project, 'pilotage'),
@@ -74,8 +76,8 @@ export function transferPlan(source: TransferSource, target: ProjectDetail, r: T
   });
 }
 
-/** La TVA d'un élément est une donnée de l'outil : elle passe comme un champ de la méthode. */
-const carrying = (def: MethodDefinition): MethodDefinition => ({ ...def, objectTypes: typesWithVat(def) });
+/** Les données de l'outil passent comme des champs de la méthode ; celle qui n'a pas de place là-bas est dite avant le clic, par son nom. */
+const carrying = (def: MethodDefinition): MethodDefinition => ({ ...def, objectTypes: typesWithTools(def) });
 
 export interface TransferDone {
   mode: TransferMode;
@@ -121,7 +123,7 @@ export async function performTransfer(call: CopyCall, atomic: Atomic<CopyCall>, 
     const def = target.method.definition;
     const written = await runProjectCopy(
       inBatch,
-      { name: target.project.name, methodKey: target.project.methodKey, methodVersion: target.project.methodVersion, types: typesWithVat(def), projectFields: [], into: { project: target.project, labels }, onMade: (sourceId, made) => newIds.set(sourceId, made.id) },
+      { name: target.project.name, methodKey: target.project.methodKey, methodVersion: target.project.methodVersion, types: typesWithTools(def), projectFields: [], into: { project: target.project, labels }, onMade: (sourceId, made) => newIds.set(sourceId, made.id) },
       // Les déroulés après les statuts : un passage qui pose une date emmènerait celui qu'on vient d'écrire.
       { ...transfer.plan, runsheets: [] },
     );

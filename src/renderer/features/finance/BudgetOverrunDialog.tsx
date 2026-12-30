@@ -21,6 +21,7 @@ import { countedFromLine, itemPaidOverrun, paidOverrunAlertKind, paidOverrunGest
 import { PAID_OVERRUN_COST_SOURCE, PAID_OVERRUN_OLD_CAUSE_HINT, paidOverrunLabel } from '../../../core/finance/budget-export';
 import { formatMoney } from '../../../core/finance/format';
 import { ApiError, call } from '../../api/client';
+import { readNumber, unreadable } from '../../components/number-text';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 
 /** Message dit quand la ligne a changé entre la lecture et l'écriture (refus de version). */
@@ -160,8 +161,8 @@ export function BudgetOverrunDialog({ line, currency, deps, onClose, onSaved }: 
   }, [line.id]);
 
   const paid = fresh?.paid ?? null;
-  const costValue = cost.trim() === '' ? null : Number(cost.replace(/\s/g, '').replace(',', '.'));
-  const costInvalid = costValue !== null && (!Number.isFinite(costValue) || costValue < 0);
+  const costValue = readNumber(cost);
+  const costInvalid = unreadable(cost) || (costValue !== null && costValue < 0);
 
   const save = async () => {
     if (!fresh) return;

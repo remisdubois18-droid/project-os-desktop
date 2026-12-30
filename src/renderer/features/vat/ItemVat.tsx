@@ -12,7 +12,8 @@ import { Dialog } from '../../components/gesture-dialog';
 import { Money } from '../../components/money';
 import { Button, FormField } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
-import { rateText, typedNumber } from '../../components/vat/text';
+import { readNumber } from '../../components/number-text';
+import { rateText } from '../../components/vat/text';
 
 interface ItemVatProps {
   projectId: string;
@@ -92,9 +93,9 @@ function ItemVatDialog({ item, vat, plan, parent, mainLabel, currency, onClose }
   const [amount, setAmount] = useState(text(item.fields[ITEM_VAT.amount]));
   // Ce que la fiche reprend si elle ne dit rien : sa commande ou son marché, sinon le projet.
   const usual = itemVat(vat, {}, undefined, parent);
-  const typedRate = typedNumber(rate);
+  const typedRate = readNumber(rate);
   const rateError = rate.trim() !== '' && (typedRate === null || typedRate < 0 || typedRate > VAT_RATE_MAX) ? `Écrivez un nombre entre 0 et ${VAT_RATE_MAX}.` : undefined;
-  const typedAmount = typedNumber(amount);
+  const typedAmount = readNumber(amount);
   const fields = { [ITEM_VAT.entered]: entered === '' ? null : entered, [ITEM_VAT.rate]: rateError ? null : typedRate, ...(plan.main ? { [ITEM_VAT.amount]: typedAmount } : {}) };
   const amountError = amount.trim() === '' ? undefined : typedAmount === null ? 'Écrivez un nombre.' : itemVat(vat, { ...item.fields, ...fields }, plan.main, parent).wrongAmount ? 'Cette TVA ne va pas avec le montant de la fiche.' : undefined;
   const save = async () => {

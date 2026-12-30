@@ -2,11 +2,13 @@
  * Données de l'outil portées par un élément, que la méthode ne déclare pas : dépassement d'une ligne de budget (D-271), paiements partiels
  * d'une facture (D-818), TVA d'un montant (D-1150), avoir (D-1215). Une seule liste pour l'écriture, la lecture, l'équipe, le changement de méthode et les libellés de l'historique.
  */
+import type { FieldValue, FieldValues } from '../contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { budgetToolFieldDef, budgetToolFields, budgetToolReadFields } from '../finance/budget-outlook';
-import { creditToolFieldDef, creditToolFields } from '../procurement/credit-notes';
-import { paymentToolFieldDef, paymentToolFields } from '../procurement/payments';
-import { vatToolFieldDef, vatToolFields } from '../vat';
+import { displayValue, type ItemNames } from './fields';
+import { CREDIT_FIELD, creditToolFieldDef, creditToolFields, isCreditNote } from '../procurement/credit-notes';
+import { paymentsShown, paymentToolFieldDef, paymentToolFields } from '../procurement/payments';
+import { vatMarks, vatToolFieldDef, vatToolFields } from '../vat';
 
 const moneyFields = (def: MethodDefinition | undefined, typeKey: string): FieldDef[] => [...paymentToolFields(def, typeKey), ...creditToolFields(def, typeKey), ...vatToolFields(def, typeKey)];
 
@@ -20,3 +22,9 @@ const withFields = (t: ObjectTypeDef, more: FieldDef[]): ObjectTypeDef => (more.
 export const typesWithTools = (def: MethodDefinition): ObjectTypeDef[] => def.objectTypes.map((t) => withFields(t, toolFields(def, t.key)));
 /** Avec celles qui décrivent l'élément (TVA, avoir), sans ce qui lui est arrivé (paiements, dépassement traité) : pour une copie. */
 export const typesForCopy = (def: MethodDefinition): ObjectTypeDef[] => def.objectTypes.map((t) => withFields(t, [...creditToolFields(def, t.key), ...vatToolFields(def, t.key)]));
+/** Les mêmes, lues sur un élément : ce que sa copie dans le même projet garde. */
+export const marksForCopy = (fields: FieldValues): FieldValues => ({ ...vatMarks(fields), ...(isCreditNote(fields) ? { [CREDIT_FIELD]: true } : {}) });
+
+/** Valeur d'un champ de la méthode ou de l'outil, dans l'historique : les paiements s'y lisent avec leurs dates et leurs sommes (AR-11). */
+export const historyValue = (def: FieldDef | undefined, value: FieldValue | undefined, names?: ItemNames): string =>
+  def && typeof value === 'string' && paymentToolFieldDef(def.key) ? paymentsShown(value) : displayValue(def, value, names);
