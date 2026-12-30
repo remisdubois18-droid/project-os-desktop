@@ -83,6 +83,8 @@ describe('D-1245 : une demande d’accès complète', () => {
     const r = await app.call('people.everything', { name: NAME });
     for (const said of ['Société Q', '0600000001', 'accueil@exemple.test', '3 rue des Lilas', 'Joindre le matin', '0600000003', `Remplace ${NAME}`]) expect(texts(r)).toContain(said);
     expect(texts(r)).not.toContain('0600000002');
+    // Une rubrique vide ne laisse pas son nom seul (« Autres écritures : »).
+    expect(texts(r)).not.toContain('Autres écritures');
     expect(flat(r).filter((t) => t.group === 'journal').map((t) => t.label)).toEqual(['Fournisseur ajouté à l’annuaire']);
   });
 

@@ -96,7 +96,7 @@ export function RemoveRecordingDialog({ recs, title, onClose, onRemoved }: { rec
       )}
       <p>Rien ne pourra être récupéré dans Project OS.</p>
       <ul className="small">
-        <li>Les citations des actions tirées du texte partent avec lui. Les actions, elles, restent.</li>
+        {what !== 'audio' && <li>Les citations des actions tirées du texte partent avec lui. Les actions, elles, restent.</li>}
         <li>Vos notes et le compte rendu restent. Relisez-les si une personne demande l’effacement de ses paroles.</li>
         <li>Le nom du fichier, sa date et l’auteur de la suppression restent affichés.</li>
       </ul>
@@ -162,15 +162,18 @@ export function LeftAfterWithdrawal({ state, onChanged }: { state: Pick<MeetingR
   const decided = state.consents.filter((c) => c.kind === 'recording');
   if (state.recordingConsent || !recs.length || !decided.some((c) => c.decision !== 'granted')) return null;
   return (
-    <div className="banner banner-warning" role="status" data-left-after-withdrawal>
-      <p>
-        L’accord d’enregistrement n’est plus donné. {recs.length > 1 ? `${recs.length} enregistrements de cette réunion restent` : 'Un enregistrement de cette réunion reste'} sur ce poste. Rien n’est envoyé, mais les paroles y sont toujours.
-      </p>
-      <div className="recordings-actions">
-        <Button size="sm" onClick={() => setAsking(true)}>
-          {recs.length > 1 ? 'Supprimer ces enregistrements…' : 'Supprimer cet enregistrement…'}
-        </Button>
+    <>
+      <div className="banner banner-warning" role="status" data-left-after-withdrawal>
+        <p>
+          L’accord d’enregistrement n’est plus donné. {recs.length > 1 ? `${recs.length} enregistrements de cette réunion restent` : 'Un enregistrement de cette réunion reste'} sur ce poste. Rien n’est envoyé, mais les paroles y sont toujours.
+        </p>
+        <div className="recordings-actions">
+          <Button size="sm" onClick={() => setAsking(true)}>
+            {recs.length > 1 ? 'Supprimer ces enregistrements…' : 'Supprimer cet enregistrement…'}
+          </Button>
+        </div>
       </div>
+      {/* Hors de l’encadré : la fenêtre en prendrait les couleurs, et un lecteur d’écran l’annoncerait comme un message. */}
       {asking && (
         <RemoveRecordingDialog
           recs={recs}
@@ -182,6 +185,6 @@ export function LeftAfterWithdrawal({ state, onChanged }: { state: Pick<MeetingR
           }}
         />
       )}
-    </div>
+    </>
   );
 }
