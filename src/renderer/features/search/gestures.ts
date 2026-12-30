@@ -195,6 +195,10 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Analyser le planning', words: 'analyser analyse verifier charge chance jalon planning', tab: viewIn('planning') },
   { label: 'Disposer automatiquement un schéma', words: 'disposer automatiquement ranger aligner schema procedure fleche', tab: hasTab('tab:diagrams') },
   { label: 'Importer dans ce projet', words: 'importer import excel csv tableur fichier', tab: hasTab('tab:imports') },
+  // Fonctions de la 0.10.12.
+  { label: 'Accueillir des invités avec un téléphone', words: 'accueil accueillir telephone mobile invite arrivee cocher porte accompagnant evenement', tab: hasTab('tab:guests'), space: 'guests' },
+  { label: 'Réunir plusieurs enregistrements d’une réunion', words: 'reunir enregistrement son transcription texte parle compte rendu plusieurs partie', tab: hasTab('tab:meetings'), space: 'meetings' },
+  { label: 'Écrire un compte rendu en PDF', words: 'compte rendu pdf reunion exporter enregistrer envoyer', tab: hasTab('tab:meetings'), space: 'meetings' },
 ];
 
 /** Geste d'un projet qui ouvre une fenêtre et non une rubrique : seulement dans le projet affiché, quand la personne peut changer sa méthode. */
