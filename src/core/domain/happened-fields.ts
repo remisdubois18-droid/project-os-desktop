@@ -31,7 +31,7 @@ function writtenByPassage(def: MethodDefinition, type: ObjectTypeDef): string[] 
     .map((s) => s.field);
 }
 
-const known = new WeakMap<MethodDefinition, { fields: Map<string, ReadonlySet<string>>; events: ReadonlySet<string> }>();
+const known = new WeakMap<MethodDefinition, { fields: Map<string, ReadonlySet<string>>; events: ReadonlySet<string>; invoices: ReadonlySet<string> }>();
 
 function read(def: MethodDefinition) {
   const cached = known.get(def);
@@ -68,13 +68,20 @@ function read(def: MethodDefinition) {
   add(requirements?.typeKey, requirements?.lastCheckField);
   for (const r of resolveRaidConfig(def).config?.riskReviews ?? []) add(r.typeKey, r.lastReviewField);
 
-  const out = { fields, events: new Set([...(procurement?.receipts ?? []), ...(procurement?.receiptLines ?? [])].map((r) => r.typeKey)) };
+  const invoices = new Set((procurement?.pieces ?? []).filter((p) => p.kind === 'invoice').map((p) => p.typeKey));
+  const out = { fields, invoices, events: new Set([...(procurement?.receipts ?? []), ...(procurement?.receiptLines ?? [])].map((r) => r.typeKey)) };
   known.set(def, out);
   return out;
 }
 
 /** Clés des informations d'un type qui disent ce qui est arrivé. */
 export const happenedFields = (def: MethodDefinition, typeKey: string): ReadonlySet<string> => read(def).fields.get(typeKey) ?? NONE;
+
+/**
+ * Types décochés au départ quand on duplique un projet (D-1222) : une facture a été reçue pour le projet d'origine. Copiée sans son paiement, elle
+ * serait à payer dans le projet neuf. La personne peut la cocher.
+ */
+export const leftByDefault = (def: MethodDefinition): ReadonlySet<string> => read(def).invoices;
 
 /** Types dont chaque élément est lui-même un fait (une livraison reçue et ses lignes) : une copie n'en a pas. */
 export const happenedTypes = (def: MethodDefinition): ReadonlySet<string> => read(def).events;

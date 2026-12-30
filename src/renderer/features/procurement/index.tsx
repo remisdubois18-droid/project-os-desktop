@@ -7,6 +7,7 @@
 import type { FeatureModule } from '../types';
 // Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
 const ProcurementCockpitCard = lazyScreen(() => import('./ProcurementCockpitCard'), 'ProcurementCockpitCard');
+import { ItemPayments } from './ItemPayments';
 import { ProcurementStudioInsert } from './ProcurementStudioInsert';
 const ProcurementTab = lazyScreen(() => import('./ProcurementTab'), 'ProcurementTab');
 import './procurement.css';
@@ -28,5 +29,13 @@ export const procurementFeature: FeatureModule = {
     },
   ],
   cockpitCards: [{ key: 'procurement', order: 34, isAvailable: (ctx) => hasBlock(ctx.method.definition.modules), render: (ctx) => <ProcurementCockpitCard ctx={ctx} /> }],
+  itemFieldMarks: [
+    {
+      key: 'procurement-payments',
+      order: 35,
+      placement: 'status',
+      render: ({ projectId, item, sheet }) => (item.deletedAt || !sheet ? null : <ItemPayments key={item.id} projectId={projectId} item={item} def={sheet.method.definition} />),
+    },
+  ],
   studioInserts: [{ key: 'procurement-block', target: 'types', order: 40, render: (ctx) => <ProcurementStudioInsert {...ctx} /> }],
 };
