@@ -132,10 +132,11 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
       {(engineQ.data || engineQ.error) && <EngineStatusView view={engineView(engineQ.data ?? null)} />}
       <NoticeStepView
         notice={s.notice}
+        duration={s.noticeDuration}
         consentInForce={consentInForce}
         informed={informed}
         onInformed={setInformed}
-        form={<NoticeForm key="draft" notice={null} draft={DEFAULT_NOTICE} onSaved={() => state.reload()} />}
+        form={<NoticeForm key="draft" notice={null} draft={DEFAULT_NOTICE} duration={s.noticeDuration} onSaved={() => state.reload()} />}
       />
       {/* D-421 (SEC-N15) : à la mise en route, une durée de conservation est proposée (12 mois), jamais imposée. */}
       {s.notice && <RetentionFirstChoice />}

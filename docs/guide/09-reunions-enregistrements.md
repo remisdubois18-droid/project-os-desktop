@@ -796,7 +796,8 @@ Si le projet est clôturé ou la réunion annulée, vous pouvez seulement consul
 
 ### Prévenir les participants et donner l’accord
 
-La notice dit aux participants pourquoi vous enregistrez et à qui s’adresser. Une seule notice sert à tout l’Espace de travail.
+La notice dit aux participants pourquoi vous enregistrez, combien de temps le son est gardé, quels sont leurs droits et à qui s’adresser. Une seule
+notice sert à tout l’Espace de travail.
 
 1. Dans **Prévenir les participants**, complétez la notice proposée. Remplacez les passages entre crochets dans
    **Finalité**, **Responsable** et **À qui s’adresser**.
@@ -812,7 +813,12 @@ Pour revenir sur l’accord, ouvrez la rubrique **Enregistrements** et choisisse
 
 **À savoir :**
 
-- L’application ne fournit pas de texte juridique. Faites relire la notice par votre organisation avant de vous en servir.
+- Le texte proposé est un point de départ. Faites-le relire par votre organisation, surtout la **Base légale** : votre organisation peut s’appuyer
+  sur autre chose que l’accord des participants.
+- La **durée de conservation** suit vos règles et s’ajoute seule à la notice. Changez la règle, la phrase change.
+- Une notice enregistrée avant la version 0.10.11 ne parle ni de base légale ni de droits. L’écran vous le dit : ouvrez-la, les textes manquants sont
+  proposés, puis enregistrez.
+- Pour un texte à joindre à l’invitation, voir les [modèles pour la protection des données](MODELES-RGPD.md#information-des-participants).
 - La notice se modifie ensuite dans la rubrique **Enregistrements**, sous **Réglages : notice et conservation**.
 - L’accord vaut pour une seule réunion. Il est aussi demandé pour un fichier que vous possédez déjà.
 - Retirer ou refuser l’accord arrête l’enregistrement en cours, et rien n’en est gardé.

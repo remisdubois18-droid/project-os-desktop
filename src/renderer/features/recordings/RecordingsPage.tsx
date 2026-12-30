@@ -26,7 +26,8 @@ import { plural } from '../../components/text';
 import { DATA_KIND_LABELS, type DataKind } from '../../../core/providers/consent';
 import { gapSentences } from '../../../core/recordings/collection-gaps';
 import { formatDateFr } from '../../../core/domain/dates';
-import { RECORDING_NOTES, RETENTION_DEFAULT_DAYS, retentionChoicePending, retentionDueSentence } from '../../../core/recordings/retention';
+import { NOTICE_FIELD_LABELS, noticeToReview } from '../../../core/recordings/notice-default';
+import { RECORDING_NOTES, RETENTION_DEFAULT_DAYS, noticeDurationSentence, retentionChoicePending, retentionDueSentence } from '../../../core/recordings/retention';
 import { ErasedCopiesNotice } from '../../components/erased-copies';
 import { RetentionFirstChoice } from './RetentionFirstChoice';
 import { useRunner } from '../../components/use-runner';
@@ -47,14 +48,14 @@ function ConsentState({ st }: { st: RecordingConsentState }) {
 const RETENTION_TITLES: Record<RetentionKind, string> = { audio: 'Audio des enregistrements', transcript: 'Transcriptions' };
 
 /** `draft` : valeur de départ proposée quand aucune notice n'est enregistrée (brouillon de `notice-default.ts`). */
-export function NoticeForm({ notice, draft, onSaved }: { notice: RecordingNotice | null; draft?: RecordingNotice | undefined; onSaved: () => void }) {
+export function NoticeForm({ notice, draft, duration, onSaved }: { notice: RecordingNotice | null; draft?: RecordingNotice | undefined; duration?: string | undefined; onSaved: () => void }) {
   const uid = useId();
-  const [n, setN] = useState<RecordingNotice>(notice ?? draft ?? { purpose: '', controller: '', recipients: '', contact: '', other: '' });
+  const [n, setN] = useState<RecordingNotice>((notice && noticeToReview(notice)) ?? draft ?? { purpose: '', controller: '', recipients: '', contact: '', other: '' });
   const todo = placeholdersSentence(n);
   const { busy, error, run } = useRunner();
-  const field = (key: keyof RecordingNotice, label: string, rows = 2) => (
-    <FormField label={label} htmlFor={`${uid}-${key}`}>
-      <textarea id={`${uid}-${key}`} rows={rows} value={n[key]} onChange={(e) => setN({ ...n, [key]: e.target.value })} />
+  const field = (key: keyof RecordingNotice, label: string, rows = 2, hint?: string) => (
+    <FormField label={label} htmlFor={`${uid}-${key}`} hint={hint}>
+      <textarea id={`${uid}-${key}`} rows={rows} value={n[key] ?? ''} onChange={(e) => setN({ ...n, [key]: e.target.value })} />
     </FormField>
   );
   return (
@@ -63,9 +64,16 @@ export function NoticeForm({ notice, draft, onSaved }: { notice: RecordingNotice
       <p className="muted small">Rédigée par votre organisation (Project OS ne fournit aucun texte juridique) ; affichée avant chaque accord d’enregistrement.</p>
       <ErrorBanner error={error} />
       {field('purpose', 'Finalité')}
+      {field('legalBasis', NOTICE_FIELD_LABELS.legalBasis, 2, 'À vérifier avec votre délégué à la protection des données. Ce peut être aussi une mission d’intérêt public ou un intérêt légitime.')}
       {field('controller', 'Responsable', 1)}
       {field('recipients', 'Destinataires (dont un moteur de transcription externe, s’il est utilisé)')}
+      {duration && (
+        <p className="small" data-notice-duration>
+          <strong>Durée de conservation :</strong> {duration} Cette phrase suit vos règles de conservation et s’ajoute seule à la notice.
+        </p>
+      )}
       {field('contact', 'À qui s’adresser', 2)}
+      {field('rights', NOTICE_FIELD_LABELS.rights, 3)}
       {field('other', 'Autres informations', 2)}
       {todo && (
         <p className="small transcription-warning" role="status">
@@ -601,7 +609,7 @@ function MeetingPanel({ meetingId }: { meetingId: string }) {
       <fieldset className="recordings-box">
         <legend>Accord d’enregistrement</legend>
         {s.notice ? (
-          <NoticeSummary notice={s.notice} />
+          <NoticeSummary notice={s.notice} duration={s.noticeDuration} />
         ) : (
           <p className="recordings-warning">Aucune notice : renseignez-la dans les réglages ci-dessus avant tout accord.</p>
         )}
@@ -753,7 +761,7 @@ export function RecordingsPage() {
         <OtherActions label="Réglages : notice et conservation" testId="recordings-settings" openWhen={retentionChoicePending(settings.data.retention)}>
         <section className="card recordings-settings" aria-label="Réglages">
           <SettingsNotes notes={settings.data.notes} />
-          <NoticeForm key={JSON.stringify(settings.data.notice)} notice={settings.data.notice} draft={DEFAULT_NOTICE} onSaved={() => settings.reload()} />
+          <NoticeForm key={JSON.stringify(settings.data.notice)} notice={settings.data.notice} draft={DEFAULT_NOTICE} duration={noticeDurationSentence(settings.data.retention)} onSaved={() => settings.reload()} />
           <RetentionFirstChoice settings={settings.data} onSaved={() => settings.reload()} />
           {(['audio', 'transcript'] as const).map((k) => (
             <RetentionBlock

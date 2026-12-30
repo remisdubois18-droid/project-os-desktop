@@ -100,7 +100,8 @@ describe('C2 — notice et accord', () => {
     expect(todo).toContain('Les participants ont reçu l’information ci-dessus');
     expect(todo).toContain('premier geste');
     // G-reunions-16 : la case dit « l’information ci-dessus », donc les cinq champs de la notice sont montrés.
-    expect(todo.match(/<dt>/g)).toHaveLength(5);
+    // Base légale et droits compris (D-1247) ; la durée s'y ajoute quand l'écran la connaît.
+    expect(todo.match(/<dt>/g)).toHaveLength(7);
     const done = renderToStaticMarkup(h(NoticeStepView, { notice, consentInForce: true, informed: false, onInformed: noop, form: null }));
     expect(done).not.toContain('type="checkbox"');
   });

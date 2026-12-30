@@ -6,7 +6,7 @@ import { PosError } from '../../../core/contracts/errors';
 import { plural } from '../../../core/domain/text';
 import { newId } from '../../../core/domain/ids';
 import { TRANSCRIPTION_MAX_UPLOAD_BYTES } from '../../../core/providers/transcription';
-import { RECORDING_NOTES, RETENTION_DEFAULT_DAYS, RETENTION_LABELS, retentionCandidates, retentionChoicePending, retentionDueAt, retentionRuleProblems } from '../../../core/recordings/retention';
+import { RECORDING_NOTES, RETENTION_DEFAULT_DAYS, RETENTION_LABELS, noticeDurationSentence, retentionCandidates, retentionChoicePending, retentionDueAt, retentionRuleProblems } from '../../../core/recordings/retention';
 import { parseGaps } from '../../../core/recordings/collection-gaps';
 import type { MediaGate } from '../../app/media-gate';
 import type { AppendWriter } from '../../util/files';
@@ -82,6 +82,11 @@ export abstract class RecordingServiceBase {
 
   protected notice(): RecordingNotice | null {
     return this.setting<RecordingNotice>('notice')?.value ?? null;
+  }
+
+  /** Durée dite aux participants, d'après les règles en vigueur (D-1247). */
+  protected noticeDuration(): string {
+    return noticeDurationSentence({ audio: this.rule('audio'), transcript: this.rule('transcript') });
   }
 
   settings(): RecordingSettings {

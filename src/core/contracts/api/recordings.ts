@@ -88,6 +88,10 @@ export const noticeSchema = z.strictObject({
   contact: text(500),
   /** Autres informations utiles, rédigées par l'organisation. */
   other: text(4000),
+  /** Base légale (D-1247). Absente d'une notice enregistrée avant : elle reste valable, l'écran propose de la compléter. */
+  legalBasis: text(1000).optional(),
+  /** Droits de la personne et recours (D-1247) ; absents d'une notice enregistrée avant. */
+  rights: text(2000).optional(),
 });
 export type RecordingNotice = z.infer<typeof noticeSchema>;
 
@@ -470,6 +474,8 @@ export interface MeetingRecordingState {
   meeting: { id: string; title: string; projectId: string; date: string | null };
   participants: { name: string; role: string | null }[];
   notice: RecordingNotice | null;
+  /** Durée de conservation dite aux participants (D-1247) : lue dans les règles réglées, jamais tapée dans la notice. */
+  noticeDuration?: string;
   /** Accord d'enregistrement en vigueur (dernière décision « accordé »), sinon `null`. */
   recordingConsent: RecordingConsent | null;
   consents: RecordingConsent[];

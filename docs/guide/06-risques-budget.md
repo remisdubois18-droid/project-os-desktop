@@ -1057,6 +1057,15 @@ Une personne peut demander quelles données vous avez sur elle. Le bouton **Tout
 4. Pour en faire une page à lire et à imprimer, dépliez **Ouvrir un export déjà enregistré**. Tapez le mot de passe de l’export, puis cliquez
    sur **Enregistrer la page lisible…**.
 
+**La personne n’est pas dans la liste ?** Un invité, une personne inscrite à une formation ou le contact d’un fournisseur n’y sont pas toujours.
+Dépliez **Répondre à une personne qui n’est pas dans la liste…**, écrivez son prénom et son nom, puis cliquez sur **Tout ce qui la concerne**.
+
+**Ce que vous voyez :**
+
+- La fiche entière, avec son courriel ou son téléphone, quand la fiche décrit cette personne : invité, inscrit, partie prenante, fournisseur.
+- Tout ce qu’elle a dit dans une transcription, si son nom est donné à sa voix.
+- Ailleurs, le passage qui cite son nom.
+
 **À savoir :**
 
 - La recherche se fait par le nom et ses autres écritures. Un surnom, une faute de frappe, un prénom seul ou des initiales ne sont pas trouvés.

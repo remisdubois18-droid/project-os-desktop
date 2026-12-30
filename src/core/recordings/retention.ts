@@ -59,6 +59,20 @@ export function retentionDueSentence(due: RetentionDue, now: Date): string {
   return past ? `durée de conservation dépassée depuis le ${day} : ${manual}` : `durée de conservation atteinte le ${day} (${due.days} jours) : ${manual}`;
 }
 
+/**
+ * Durée de conservation dite aux participants (D-1247) : tirée des règles en vigueur, elle ne peut pas les contredire. Sans règle, la
+ * phrase le dit au lieu de promettre une durée.
+ */
+export function noticeDurationSentence(retention: Record<RetentionKind, { days: number | null; auto: unknown }>): string {
+  const { audio, transcript } = retention;
+  const length = (days: number) => (days === RETENTION_DEFAULT_DAYS ? RETENTION_DEFAULT_LABEL : days % RETENTION_DEFAULT_DAYS === 0 ? `${days / RETENTION_DEFAULT_DAYS} ans` : days === 1 ? '1 jour' : `${days} jours`);
+  const one = (what: string, r: { days: number | null; auto: unknown }) =>
+    r.days === null ? `Aucune durée n’est fixée pour ${what.toLowerCase()} : il est gardé jusqu’à ce que le responsable le supprime.` : `${what} est gardé ${length(r.days)}, puis effacé${r.auto ? '' : ' par le responsable'}.`;
+  if (audio.days === null && transcript.days === null) return 'Aucune durée n’est fixée : le son et le texte sont gardés jusqu’à ce que le responsable les supprime.';
+  if (audio.days !== null && audio.days === transcript.days && !audio.auto === !transcript.auto) return `Le son et le texte sont gardés ${length(audio.days)}, puis effacés${audio.auto ? '' : ' par le responsable'}.`;
+  return `${one('Le son', audio)} ${one('Le texte', transcript)}`;
+}
+
 /** Date limite : un élément créé strictement avant elle serait supprimé ; `null` sans règle (rien n'est supprimé). */
 export function retentionCutoff(days: number | null, now: Date): Date | null {
   if (days === null) return null;
