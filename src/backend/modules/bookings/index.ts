@@ -37,6 +37,8 @@ function createBookingsHandlers(ctx: ModuleContext): Handlers<keyof BookingsApi 
     'bookings.cancelledForMe': () => svc().cancelledForMe(),
     'bookings.dismissCancelNotice': (p) => svc().dismissCancelNotice(p.id),
     'bookings.inRetired': () => svc().inRetired(),
+    'bookings.hiddenFromTeam': () => svc().hiddenFromTeam(),
+    'bookings.showToTeam': (p) => svc().showToTeam(p.busy),
   };
 }
 

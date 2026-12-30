@@ -36,7 +36,8 @@ export async function buildTeamServer(out) {
   net.checkMetafile({ inputs: Object.fromEntries(Object.entries(metafile.inputs).map(([path, info]) => [join(root, path), { imports: info.imports.map((i) => (i.external ? i : { ...i, path: join(root, i.path) })) }])) });
   if (net.problems.size > 0) throw new Error(`Paquets regroupés refusés :\n- ${[...net.problems].join('\n- ')}`);
   const [, ...notices] = noticesText(net.bundled.values()).split('\n\n').filter((part) => !part.startsWith('Electron et Chromium'));
-  writeFileSync(join(out, 'LICENCES.txt'), `Petit serveur d’équipe de Project OS : avis des composants tiers regroupés dans serveur.js\n\n${notices.join('\n\n')}`);
+  // La licence de Project OS d'abord : le petit serveur en fait partie (D-1252).
+  writeFileSync(join(out, 'LICENCES.txt'), `${readFileSync(join(root, 'LICENSE'), 'utf8').trimEnd()}\n\n---\n\nPetit serveur d’équipe de Project OS : avis des composants tiers regroupés dans serveur.js\n\n${notices.join('\n\n')}`);
   copyFileSync(join(SOURCES, 'Dockerfile'), join(out, 'Dockerfile'));
   return out;
 }

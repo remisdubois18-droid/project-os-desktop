@@ -14,6 +14,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Le téléchargement d’une mise à jour montre son avancement et peut être annulé.
 - « Exporter les données » prend tout au même instant, même si vous continuez à travailler pendant l’export.
 - Une restauration n’est annoncée finie qu’une fois écrite sur le disque : une coupure de courant juste après ne la fait plus disparaître.
+- Après une restauration depuis les Paramètres, l’Espace de travail restauré s’ouvre vraiment.
 - Le petit fichier project-os-workspace.json a disparu ou est abîmé ? L’accueil propose de le refaire d’après vos données, sans passer par une sauvegarde.
 - Disque trop plein : le message dit combien de place il faut, et si votre mot de passe a changé ou non.
 
@@ -38,6 +39,10 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Effacer définitivement un gros projet prend une à deux secondes au lieu de plusieurs minutes.
 - Copier une colonne qui finit par une case vide colle maintenant chaque valeur dans la bonne case.
 - Après minuit, les documents et les messages portent la date du jour, et non celle de la veille.
+- La page des projets les range par dernière activité, la date affichée à côté.
+- Au clavier et au lecteur d’écran, le clavier suit l’écran qui s’ouvre, et une demande de confirmation est lue avec sa conséquence.
+- Le guide est relu d’un bout à l’autre : chaque geste mène au bon endroit du menu d’aujourd’hui.
+- Import : un onglet renommé ne bloque plus une correspondance enregistrée, et un nombre écrit en texte avec un point est signalé.
 
 ### Tâches et modèles de projet
 
@@ -50,6 +55,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Tableau libre, Kanban et Management de projet refusent une fin placée avant le début, dans leur nouvelle version.
 - Cycle en V : préparez une campagne et déroulez ses tests un par un. Chaque cas de test prend le résultat noté.
 - Recette : cliquez un nombre d’anomalies ouvertes pour voir lesquelles.
+- Le procès-verbal de recette reprend tout seul les tests, les anomalies et les réserves de la campagne, et vous demande la décision et les signataires.
 - Estimer une charge sans deviner : créez un abaque dans « Modèles » (une charge par taille et par complexité), puis cliquez sur « Estimer avec un abaque… » dans la fiche d’une tâche.
 - Tenez un journal de chantier : météo, effectifs, livraisons et incidents de chaque jour, à exporter en PDF ou en Excel. La méthode « Travaux et aménagement » le contient ; ailleurs, passez par « Ajouter une rubrique ».
 - Ma journée : « Mon plan du jour » et « Mes temps de la semaine » peuvent être masqués. Le nombre de retards dit combien sont à valider.
@@ -69,6 +75,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Un menu « Analyser » réunit, dans tous les affichages, la vérification du planning, la charge, la chance de tenir la date et les jalons qui glissent.
 - Une année mal tapée ne ralentit plus le planning, et la fiche vous dit de vérifier une date à plus de vingt ans.
 - « Chance de tenir la date » : la date à tenir se tape sans attendre un calcul à chaque touche.
+- Charge d’un projet : sous le tableau, le détail montre les tâches qui composent chaque case.
 
 ### Budget et achats
 
@@ -109,13 +116,24 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 ### Équipe
 
 - L’application reste utilisable pendant l’envoi ou la réception de nombreux changements.
+- Deux personnes peuvent prendre les notes d’une même réunion : tout est gardé, et vous voyez qui écrit en même temps que vous.
+- Après une mise à jour, tous les ordinateurs de l’équipe montrent le même contenu, même ceux qui arrivent plus tard.
+- L’annuaire des fournisseurs se change avec un droit à part, qu’un administrateur donne depuis la liste des membres.
+- À faire par un administrateur après la mise à jour : donner ce droit aux personnes qui tiennent l’annuaire. Personne ne le reçoit d’office.
+- Une fiche de fournisseur changée par un collègue s’annonce dans vos rappels, avec ce qui a changé et par qui.
+- Vos réservations faites avant d’entrer dans l’équipe restent à vous. Vous pouvez les montrer à l’équipe, avec leur motif ou seulement comme occupées.
+- Un fichier d’échange abîmé dans le dossier partagé est repéré et remis tout seul par l’ordinateur qui l’a écrit.
+- Une même réponse de formulaire classée par deux personnes est signalée, et les deux éléments se fusionnent.
+- Prendre le nom d’un autre membre de l’équipe demande une confirmation.
 
 ### Vie privée
 
 - « Tout ce qui la concerne » montre la fiche entière de la personne et ce qu’elle a dit en réunion. Vous pouvez aussi chercher une personne qui n’est pas dans la liste.
 - Un enregistrement se supprime à la main : le son, les transcriptions, ou les deux. Vous pouvez aussi enregistrer une copie du son.
+- Le son d’une réunion est proposé pour 6 mois, comptés à partir du compte rendu. Rien ne s’efface tant que vous n’avez pas activé l’effacement. Une durée déjà réglée ne change pas.
 - La notice lue aux participants d’une réunion enregistrée dit leurs droits et la durée de conservation que vous avez réglée.
 - L’Aide contient des modèles RGPD à jour : fiche du registre, analyse d’impact et information des participants.
+- L’Aide a un onglet pour les licences : les droits sur Project OS et la liste des logiciels libres qu’il contient.
 - Un fichier Word, Excel, PowerPoint, OpenDocument ou PDF qui contient du texte écrit par une IA le dit dans ses propriétés.
 - Dans une copie sans noms, le responsable écrit dans la notice des réunions est remplacé aussi.
 

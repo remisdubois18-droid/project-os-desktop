@@ -35,9 +35,9 @@ Aucun encadré « Bloquant » ? Il reste une case à cocher : voir « Approuver 
 
 ### Se servir de ce qu’elle apporte
 
-- **Une méthode** : choisissez-la dans l’assistant **Nouveau projet**, comme les autres. Elle porte la mention « issue de l’extension ».
+- **Une méthode** : dans l’assistant **Nouveau projet**, dépliez **Choisir une autre méthode**, puis choisissez-la. Elle porte la mention « issue de l’extension ».
 - **Un modèle** : ouvrez **Studio**, **Modèles**, puis **Modèles de documents**. Pour l’utiliser dans vos projets, cliquez sur **Copier…** et
-  choisissez une méthode. Voir [Documents et modèles](08-documents-modeles.md).
+  choisissez une méthode. Reliez ensuite ses champs à ceux de la méthode, puis cliquez sur **Publier la version 1**. Voir [Documents et modèles](08-documents-modeles.md).
 - **Un ensemble d’éléments réutilisables** : ouvrez **Studio**, rubrique **Méthodes**. En bas, dépliez **Autres gestes**, puis cliquez
   sur **Éléments réutilisables**. Voir [Méthodes et Studio](03-methodes-studio.md).
 
@@ -140,7 +140,8 @@ Pour remettre plus tard une version corrigée, gardez le même **Identifiant** e
 - Le fichier ne contient aucune donnée de projet, ni votre nom de profil.
 - L’auteur et la société inscrits dans un modèle sont retirés, sauf si vous décochez la case.
 - Ce retrait **ne rend pas un modèle anonyme** : son texte, ses logos et ses images sont copiés tels quels.
-- Ne se partagent pas : un brouillon, une méthode fournie avec Project OS, un modèle à macros.
+- Ne se partagent pas : un brouillon, un modèle à macros, et quatre méthodes que chaque poste a déjà (**Méthode simple**, **Méthode par
+  phases**, **Méthode vierge** et **Tableau libre**).
 - Un ensemble d’éléments réutilisables s’exporte à part, depuis **Éléments réutilisables** dans le **Studio**.
 - La personne qui reçoit le fichier doit avoir la même version de Project OS que vous, ou une plus récente. Elle suit d’abord
   « Autoriser une extension non signée ».

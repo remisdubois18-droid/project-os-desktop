@@ -179,7 +179,8 @@ test('projet à étapes : colonnes de départ, ajouter, renommer, déplacer, ret
   await expect(dialog).toBeHidden();
   await expect.poll(() => cardsIn(page, 'Terminée')).toEqual(['A-1']);
   await expect(step(page, 'A-1')).toHaveText('Statut « En cours »');
-  await expect(page.locator('.kanban-card[data-item-ref="A-1"] .kanban-card-open')).toHaveAttribute('aria-describedby', (await step(page, 'A-1').getAttribute('id'))!);
+  // Le statut est lu en premier après le titre ; l'échéance, le retard et la priorité suivent (D-1316).
+  await expect(page.locator('.kanban-card[data-item-ref="A-1"] .kanban-card-open')).toHaveAttribute('aria-describedby', new RegExp(`^${(await step(page, 'A-1').getAttribute('id'))!}(?: |$)`));
 
   // 5. Alt + → : colonne voisine, étape inchangée, focus gardé, annonce lue.
   const open = page.locator('.kanban-card[data-item-ref="A-3"] .kanban-card-open');

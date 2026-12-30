@@ -157,7 +157,7 @@ Une fois le risque relu :
 2. Vérifiez la date proposée pour la prochaine revue. La Méthode simple et la Méthode par phases proposent 30 jours plus tard.
 3. Cliquez sur **Confirmer la revue**. La date du jour devient celle de la dernière revue.
 
-La colonne **Résiduel** donne la criticité et le niveau après traitement. Elle écrit « non coté » s’il manque une valeur.
+La colonne **Après traitement** donne la criticité et le niveau après traitement. Elle écrit « non coté » s’il manque une valeur.
 
 **À savoir :**
 
@@ -251,7 +251,7 @@ Chaque décision concernée porte une mention sous son titre :
 
 | Mention | Ce que cela veut dire |
 |---|---|
-| « En retard de 3 jours de travail » | La date limite est passée |
+| « 3 jours de travail de retard » | La date limite est passée |
 | « À prendre dans 2 jours » | La date limite est dans 3 jours ou moins |
 | « À relire » | La date de relecture est arrivée |
 
@@ -289,8 +289,8 @@ Un registre s’exporte en PDF ou en Excel, pour un comité ou pour vos archives
 |---|---|
 | **RAID** | Les risques seulement, avec leur niveau et leur traitement |
 | **Registre des décisions** | Les décisions, leur raison et leur suite |
-| **Suivi des changements** | Les demandes de changement, leur effet sur le coût et le délai |
-| **Suivi des livrables** | Les livrables, leur statut et leurs réserves |
+| **Changements** (ou **Suivi des changements**) | Les demandes de changement, leur effet sur le coût et le délai |
+| **Livrables** (ou **Suivi des livrables**) | Les livrables, leur statut et leurs réserves |
 | **Temps** | Le prévu et le passé par élément et par personne. Choisissez un mois pour avoir aussi son détail |
 | **Parties prenantes** | Les personnes concernées, leur influence et leur rôle |
 | **Communications** | Les actions du plan de communication, leur public et leur date |
@@ -308,7 +308,8 @@ Un registre s’exporte en PDF ou en Excel, pour un comité ou pour vos archives
 **À savoir :**
 
 - Le fichier contient tout le registre, même si l’écran est filtré. Les risques clos y sont donc aussi.
-- Dans le fichier Excel, les montants et les dates sont écrits en texte.
+- Dans le fichier Excel des risques, décisions, changements, livrables et parties prenantes, les montants et les dates sont écrits en texte.
+  Dans les autres, ce sont de vrais nombres et de vraies dates.
 - Une rubrique paraît seulement si la méthode du projet la suit. Voir le [chapitre 5](05-phases-jalons.md).
 
 ## Régler les risques et le RAID dans le Studio
@@ -636,7 +637,7 @@ et les restes sont dans « Année non connue ».
 
 Une [demande de changement](05-phases-jalons.md) approuvée peut ajouter sa propre ligne au budget. Elle peut aussi expliquer un écart.
 
-1. Dans le volet **Risques et décisions**, ouvrez **Suivi des changements**.
+1. Dans le volet **Risques et décisions**, ouvrez **Changements**, ou **Suivi des changements** selon le menu et la méthode.
 2. Descendez au bloc **Écarts au budget et décisions**. Il compare le budget d’aujourd’hui à celui de la première référence du projet.
 3. Lisez la colonne **Reste sans décision** : c’est la part de l’écart qu’aucun changement approuvé n’explique.
 
@@ -892,7 +893,7 @@ sous-éléments ».
 
 ### Suivre la charge avec votre méthode
 
-**Méthode simple**, **Méthode par phases** et les dix **Méthodes prêtes à l’emploi** suivent déjà la charge. Écrivez-la dans le champ
+**Méthode simple**, **Méthode par phases** et les **Méthodes prêtes à l’emploi** suivent déjà la charge. Écrivez-la dans le champ
 **Charge (j)** de chaque action. Un projet plus ancien garde sa version : passez-le à la nouvelle pour l’avoir.
 
 Pour l’ajouter à une méthode à vous, ouvrez-la dans le Studio, puis **Réglages avancés** :
@@ -993,16 +994,19 @@ accès au projet, la rubrique signale son travail encore ouvert. **Choisir qui r
 ## Liste des personnes
 
 La liste garde toutes les personnes que vous citez dans vos projets : une personne, une fiche. Ouvrez-la par la partie **Portefeuille**, groupe
-**Projets**, rubrique **Liste des personnes**. Le lien **Liste des personnes…**, au-dessus de la charge, y mène aussi.
+**Personnes et moyens**, rubrique **Liste des personnes**. Le lien **Liste des personnes…**, au-dessus de la charge, y mène aussi.
 
 - **+ Personne** ajoute une personne, par exemple un prestataire.
 - **Compétences** garde des mots séparés par des virgules, comme « Java, base de données ». Il n’y a ni niveau ni note.
 - **Capacité (tous les projets)** se déplie pour lire, ajouter ou retirer la capacité de la personne.
-- **Renommer** remplace le nom partout : champs, rôles, listes de contrôle, boutons, automatismes et affichages gardés du Kanban.
+- **Renommer** remplace le nom partout : champs, rôles, listes de contrôle, boutons, automatismes et vues enregistrées du Kanban.
   L’ancien nom reste sous **Autres façons d’écrire le nom**.
+
+Le menu **…**, au bout de la ligne d’une personne, contient d’autres gestes :
+
 - **C’est moi** marque votre propre fiche. Mon travail, vos temps passés et vos jours de travail la suivent. Sans marque, c’est la fiche qui
   porte le nom de votre profil.
-- **Retirer** enlève la personne de la liste, après confirmation. Si elle est encore choisie quelque part, le retrait est refusé et l’écran dit où.
+- **Retirer de la liste…** enlève la personne, après confirmation. Si elle est encore choisie quelque part, le retrait est refusé et l’écran dit où.
   Il dit aussi sous quel nom, si c’est un ancien. Un projet que vous avez rendu n’empêche pas le retrait.
   Le Journal note le retrait, sans le nom.
 - **Tout ce qui la concerne** cherche une personne dans tout l’Espace de travail (voir plus bas).
@@ -1086,9 +1090,9 @@ deux noms écrits ainsi : si l’un change, une nouvelle proposition peut paraî
 
 ### Répondre à une demande d’accès
 
-Une personne peut demander quelles données vous avez sur elle. Le bouton **Tout ce qui la concerne** les rassemble, sans rien modifier.
+Une personne peut demander quelles données vous avez sur elle. **Tout ce qui la concerne** les rassemble, sans rien modifier.
 
-1. Dans la liste, cliquez sur **Tout ce qui la concerne**, sur la ligne de la personne.
+1. Dans la liste, ouvrez le menu **…** de la personne, puis cliquez sur **Tout ce qui la concerne**.
 2. Relisez les données trouvées, rangées par famille : champs, commentaires, réunions, documents, temps passés, Journal…
 3. Tapez deux fois un mot de passe d’au moins 12 caractères, puis cliquez sur **Enregistrer l’export chiffré…**.
 4. Pour en faire une page à lire et à imprimer, dépliez **Ouvrir un export déjà enregistré**. Tapez le mot de passe de l’export, puis cliquez
@@ -1248,7 +1252,7 @@ Exemple : une tâche prévue pour 10 h est annulée après 3 h. La charge totale
 - Les temps d’une personne retirée de la liste restent comptés, sans nom. **Effacer ces temps**, puis **Confirmer l’effacement**, les supprime
   avec leurs visas.
 - Si la méthode change d’unité de charge, les anciens temps ne sont ni comptés ni convertis. L’écran le dit : saisissez-les de nouveau.
-- La rubrique **Temps** n’a pas d’export.
+- **Exporter…** écrit les temps en PDF ou en Excel : voir [Exporter un registre ou une liste](#exporter-un-registre-ou-une-liste).
 
 ### Ce que les temps changent dans la charge
 
@@ -1424,7 +1428,6 @@ La rubrique a six onglets dans la Méthode par phases :
 **À savoir :**
 
 - Un avenant change un marché en cours. S’il est négatif, il diminue le montant du marché.
-- Dans le suivi, le fournisseur du marché est appelé **Titulaire**.
 - Sur une commande, **Devis suivi** dit quel devis elle accepte. Sur une facture, **Commande facturée** dit quelle commande elle règle.
 - Écrivez la **Date de paiement** d’une facture une fois qu’elle est payée. Le tableau des pièces affiche alors « Payée le… », sinon « Non payée ».
 - Les choix de **Procédure** (« Procédure 1 », « Procédure 2 »…) sont des exemples. Donnez-leur vos propres noms dans le Studio.
@@ -1614,7 +1617,7 @@ condition ». La Méthode par phases l’a déjà.
 
 | Réglage | À quoi il sert |
 |---|---|
-| **Champs du type de marché** | Dire quel champ porte le montant initial, le plafond, le numéro, le titulaire, le préavis et la procédure |
+| **Champs du type de marché** | Dire quel champ porte le montant initial, le plafond, le numéro, le fournisseur, le préavis et la procédure |
 | **Date de paiement** | Choisir le champ qui dit qu’une facture est payée. Vide, aucune facture n’est dite payée. |
 | **Seuil d’alerte du plafond (%)** | Prévenir avant que le plafond soit atteint |
 | **Préavis proche : horizon (jours du calendrier)** | Prévenir avant la date limite de préavis. Les rappels gardent leur propre délai. |
@@ -1712,7 +1715,7 @@ Le tableau **Score pondéré et rang proposé** classe les options, de la meille
 - Une note 1 vaut 0 et une note 5 vaut 1, ou l’inverse si « plus haut = moins bien ». Le score est la moyenne de ces valeurs, selon les poids.
 - C’est le même calcul que les priorités du portefeuille, au [chapitre 7](07-portefeuille.md).
 - Deux scores égaux partagent le même rang et portent la mention « à égalité ».
-- Une option à qui il manque une note n’a ni score ni rang. L’écran le dit : « Incomplète : 1 note sur 2 ».
+- Une option à laquelle il manque une note n’a ni score ni rang. L’écran le dit : « Incomplète : 1 note sur 2 ».
 - Renommer un critère garde ses notes. Le retirer les efface.
 - Ce score aide à comparer ; il ne décide pas. Écrivez votre décision dans le **Registre des décisions**.
 
