@@ -285,12 +285,12 @@ export function JoinedRecordings({ source, joined, busy, onJoin }: { source: Min
           <li key={id}>
             {nameOf(id)}{' '}
             {i > 0 && (
-              <Button size="sm" variant="ghost" disabled={busy} aria-label={`Placer « ${nameOf(id)} » avant`} onClick={() => onJoin([...joined.slice(0, i - 1), id, joined[i - 1]!, ...joined.slice(i + 1)])}>
+              <Button size="sm" variant="ghost" disabled={busy} aria-label={`Placer avant : ${nameOf(id)}`} onClick={() => onJoin([...joined.slice(0, i - 1), id, joined[i - 1]!, ...joined.slice(i + 1)])}>
                 Placer avant
               </Button>
             )}
             {joined.length > 2 && (
-              <Button size="sm" variant="ghost" disabled={busy} aria-label={`Ne pas reprendre « ${nameOf(id)} »`} onClick={() => onJoin(joined.filter((x) => x !== id))}>
+              <Button size="sm" variant="ghost" disabled={busy} aria-label={`Ne pas reprendre : ${nameOf(id)}`} onClick={() => onJoin(joined.filter((x) => x !== id))}>
                 Ne pas reprendre
               </Button>
             )}

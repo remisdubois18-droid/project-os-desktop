@@ -160,7 +160,7 @@ describe('RD-1e — import d’une transcription fournie par un tiers', () => {
     await expect(importVtt({ authorizedBy: '  ' })).rejects.toMatchObject({ code: 'VALIDATION' });
     await expect(importVtt({ platform: '' })).rejects.toMatchObject({ code: 'VALIDATION' });
     await expect(importVtt({ authorizedOn: '2026-13-45' })).rejects.toMatchObject({ code: 'VALIDATION' });
-    await expect(importVtt({ sourcePath: join(FIX, 'mal-forme.vtt') })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Ligne 8 : horodatage illisible/) });
+    await expect(importVtt({ sourcePath: join(FIX, 'trop-abime.vtt') })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Ligne 8 : horodatage illisible/) });
     expect(db().all('SELECT id FROM recordings')).toEqual([]);
   });
 
