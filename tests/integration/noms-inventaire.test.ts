@@ -221,7 +221,8 @@ recording_settings value
 recording_transcripts text provider_label model destination
 recordings file_name mime_type source_platform
 ref_counters prefix
-resources_project_rates sealed
+resources_project_rates later sealed
+resources_rates later
 retention_holds reason
 retention_reports copy_name
 retention_rule station_token blocked_message

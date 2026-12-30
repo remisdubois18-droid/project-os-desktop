@@ -20,7 +20,7 @@
 import { PosError } from '../../../core/contracts/errors';
 import type { Item, Project } from '../../../core/contracts/entities';
 import type { FinanceConfigState, WorkloadPeriodKind } from '../../../core/contracts/api/finance';
-import type { AssignmentPart, LeftoverWork, PersonAssignment, PersonCapacity, PersonLoad, PersonProject, PersonRate, ProjectResources, ResourceCard, ResourceItem } from '../../../core/contracts/api/resources';
+import type { AssignmentPart, LeftoverWork, PersonAssignment, PersonCapacity, PersonLoad, PersonProject, PersonRate, ProjectResources, RateEffect, ResourceCard, ResourceItem } from '../../../core/contracts/api/resources';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { projectWriteRefusal } from '../../../core/domain/project-trash';
 import { findType, stateCategory } from '../../../core/domain/method-model';
@@ -28,16 +28,20 @@ import { normalizeName } from '../../../core/domain/workcal-resolve';
 import { formatAmount, resolveFinanceConfig, roundAmount } from '../../../core/finance';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, keeperOf, personResolver, type PeopleDirectory, type PeopleDirectorySource } from '../../../core/people';
 import { NO_TEAM_PEOPLE, TEAM_PEOPLE_SERVICE, type TeamPeople } from '../../../core/people/team';
-import { type ListedRate, NO_ASSIGNMENTS, personIdResolver, type StoredPersonCapacity, REMOVED_PERSON_LABEL, resolveParts, restOf, validateParts, type KnownPerson, type StoredPart, type StoredRate, type StoredRatesView, type WorkloadAssignments, type WorkloadPart } from '../../../core/resources';
+import { chooseRate, type ListedRate, NO_ASSIGNMENTS, orderSteps, stepsFit, personIdResolver, type RateStep, type RateValue, type StoredPersonCapacity, REMOVED_PERSON_LABEL, resolveParts, restOf, validateParts, type KnownPerson, type StoredPart, type StoredRate, type StoredRatesView, type WorkloadAssignments, type WorkloadPart } from '../../../core/resources';
 import { budgetCurrencyOf, computeResourceCost, rateContextOf, type CostParts } from '../../../core/resources/cost';
 import type { WorkspaceSession } from '../../workspace/session';
 import { sha256 } from '../../util/hash';
+import { readJson } from '../../util/json';
+import { readCalendars } from '../workcal/read';
 
 interface RateRow {
   person_id: string;
   amount: number;
   currency: string;
   unit: string;
+  /** Changements datés, dans l'ordre (`RateStep[]`). */
+  later: string;
   updated_at: string;
   updated_by: string;
   /** D'un projet partagé (`resources_project_rates`). */
@@ -60,7 +64,27 @@ interface AssignmentRow {
 
 const UNKNOWN_PERSON = 'Cette personne n’est plus dans la liste des personnes : rouvrez l’onglet et recommencez.';
 const RATES_OF_OWNERS = 'Les taux de ce projet se voient et se changent par ses responsables seulement.';
+const BAD_STEPS = 'Les dates d’un taux sont des dates du calendrier, chacune une seule fois. Rien n’est enregistré.';
+const TOO_MANY_STEPS = 'Ce taux a trop de changements datés : retirez-en un ancien, puis recommencez. Rien n’est enregistré.';
 const UNKNOWN_ITEM = 'Élément introuvable dans ce projet.';
+
+/** Un taux voulu : celui du début (`amount: null` : aucun) et ses changements datés. */
+export interface WantedRate {
+  amount: number | null;
+  currency: string;
+  unit: string;
+  later?: readonly RateStep[] | undefined;
+}
+/** Changements datés tels qu'ils s'enregistrent ; refusés en entier si une date ne va pas. */
+function stepsOf(wanted: WantedRate): RateStep[] {
+  if (wanted.amount === null) return [];
+  const first = { amount: wanted.amount, currency: wanted.currency, unit: wanted.unit };
+  const steps = orderSteps(first, wanted.later ?? []);
+  if (!steps) throw new PosError('VALIDATION', BAD_STEPS);
+  if (!stepsFit(first, steps)) throw new PosError('VALIDATION', TOO_MANY_STEPS);
+  return steps;
+}
+const laterOf = (r: Pick<RateRow, 'later'>): RateStep[] => (readJson(r.later) as RateStep[] | null) ?? [];
 
 /** Empreinte du nom d'une personne (espaces de bord retirés) : un condensat tronqué, jamais le nom. */
 export const nameKeyOf = (name: string): string => sha256(normalizeName(name)).slice(0, 32);
@@ -90,7 +114,7 @@ export class ResourcesService {
   }
 
   private rateRows(): RateRow[] {
-    return this.s.db.all<RateRow>('SELECT person_id, amount, currency, unit, updated_at, updated_by FROM resources_rates ORDER BY updated_at, person_id');
+    return this.s.db.all<RateRow>('SELECT person_id, amount, currency, unit, later, updated_at, updated_by FROM resources_rates ORDER BY updated_at, person_id');
   }
 
   /** Taux qui valent dans un projet : les siens s'il est partagé (D-544), et seulement pour qui en est responsable ; sinon ceux de la liste d'ici. */
@@ -98,7 +122,7 @@ export class ResourcesService {
     const rights = this.s.teamRightsOf?.(this.s, projectId) ?? null;
     if (!rights) return { shared: false, hidden: false, rows: this.rateRows() };
     const rows = rights.owner
-      ? this.s.db.all<RateRow>('SELECT person_id, amount, currency, unit, updated_at, updated_by, 1 AS of_project FROM resources_project_rates WHERE project_id = ? AND amount IS NOT NULL ORDER BY updated_at, person_id', projectId)
+      ? this.s.db.all<RateRow>('SELECT person_id, amount, currency, unit, later, updated_at, updated_by, 1 AS of_project FROM resources_project_rates WHERE project_id = ? AND amount IS NOT NULL ORDER BY updated_at, person_id', projectId)
       : [];
     return { shared: true, hidden: !rights.owner, rows };
   }
@@ -130,13 +154,13 @@ export class ResourcesService {
 
   /** Taux par personne d'aujourd'hui, à plat (forme des aides pures). */
   private static storedOf(rates: ReadonlyMap<string, readonly RateRow[]>): StoredRate[] {
-    return [...rates].flatMap(([personId, rows]) => rows.map((r) => ({ personId, amount: r.amount, currency: r.currency, unit: r.unit })));
+    return [...rates].flatMap(([personId, rows]) => rows.map((r) => ({ personId, amount: r.amount, currency: r.currency, unit: r.unit, later: laterOf(r) })));
   }
 
   private static toPersonRate(personId: string, rows: readonly RateRow[]): PersonRate {
     return {
       personId,
-      entries: rows.map((r) => ({ sourcePersonId: r.person_id, amount: r.amount, currency: r.currency, unit: r.unit, updatedAt: r.updated_at, updatedBy: r.updated_by })),
+      entries: rows.map((r) => ({ sourcePersonId: r.person_id, amount: r.amount, currency: r.currency, unit: r.unit, later: laterOf(r), updatedAt: r.updated_at, updatedBy: r.updated_by })),
       conflict: rows.length > 1,
     };
   }
@@ -219,7 +243,7 @@ export class ResourcesService {
       const [r, other] = rows;
       const person = dir.people.find((p) => p.id === personId);
       if (!r || other || !person || seen.has(personId) || !(cited.has(personId) || isNamed([person.name, ...person.aliases]))) return [];
-      return [{ personId, amount: r.amount, currency: r.currency, unit: r.unit, updatedAt: r.updated_at, updatedBy: r.updated_by, cards: this.cardsOf(projectId, personId, resolve), isCard: (id) => resolve(id) === personId }];
+      return [{ personId, amount: r.amount, currency: r.currency, unit: r.unit, later: laterOf(r), updatedAt: r.updated_at, updatedBy: r.updated_by, cards: this.cardsOf(projectId, personId, resolve), isCard: (id) => resolve(id) === personId }];
     });
   }
 
@@ -230,11 +254,11 @@ export class ResourcesService {
     // Une fiche absorbée suit la personne gardée ; de deux taux, le dernier saisi. Une personne retirée de la liste n'y ramène pas le
     // sien : aucun écran ne le montrerait ni ne l'effacerait (`personRemoved`).
     const listed = new Set(this.rateRows().map((r) => resolve(r.person_id) ?? r.person_id));
-    for (const r of this.s.db.all<RateRow>('SELECT person_id, amount, currency, unit, updated_at, updated_by FROM resources_project_rates WHERE project_id = ? AND amount IS NOT NULL ORDER BY updated_at DESC, person_id', projectId)) {
+    for (const r of this.s.db.all<RateRow>('SELECT person_id, amount, currency, unit, later, updated_at, updated_by FROM resources_project_rates WHERE project_id = ? AND amount IS NOT NULL ORDER BY updated_at DESC, person_id', projectId)) {
       const id = resolve(r.person_id);
       if (id === null || listed.has(id)) continue;
       listed.add(id);
-      this.s.db.run('INSERT INTO resources_rates (person_id, amount, currency, unit, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)', id, r.amount, r.currency, r.unit, r.updated_at, r.updated_by);
+      this.s.db.run('INSERT INTO resources_rates (person_id, amount, currency, unit, later, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?)', id, r.amount, r.currency, r.unit, r.later, r.updated_at, r.updated_by);
     }
     this.syncKnown(dir, resolve);
   }
@@ -296,8 +320,17 @@ export class ResourcesService {
   }
 
   /** Coût d'un projet sur des éléments donnés : aide pure. */
-  private costOf(def: MethodDefinition, state: FinanceConfigState, items: readonly Item[], dir: PeopleDirectory, parts: CostParts, rates: ReadonlyMap<string, readonly RateRow[]>) {
-    return computeResourceCost(def, state, items, { people: dir, parts, rates: ResourcesService.storedOf(rates) });
+  private costOf(projectId: string, def: MethodDefinition, state: FinanceConfigState, items: readonly Item[], dir: PeopleDirectory, parts: CostParts, rates: ReadonlyMap<string, readonly RateRow[]>) {
+    return computeResourceCost(def, state, items, { people: dir, parts, rates: ResourcesService.storedOf(rates), today: this.s.today(), days: () => this.workDays(projectId) });
+  }
+
+  /** Jours de travail d'un projet, comme pour sa charge ; illisibles : jours du calendrier. */
+  private workDays(projectId: string) {
+    try {
+      return { calendars: readCalendars(this.s.db, { projectId }), asOf: this.s.today() };
+    } catch {
+      return null;
+    }
   }
 
   project(projectId: string): ProjectResources {
@@ -318,7 +351,7 @@ export class ResourcesService {
     const parts = this.partsOf(projectId, resolve);
     const items = read.filter((i) => stateCategory(def, i.typeKey, i.state) !== 'cancelled').map((i) => ResourcesService.resourceItem(def, state, i, parts.get(i.id) ?? [], names));
     // Un seul calcul de la charge, celui du coût (`computeResourceCost`).
-    const computed = this.costOf(def, state, read, dir, parts, byPerson);
+    const computed = this.costOf(projectId, def, state, read, dir, parts, byPerson);
     const loads = computed.people.map((p): PersonLoad => ({ personId: p.personId, name: p.name, load: p.load }));
     return {
       configured: true,
@@ -353,7 +386,7 @@ export class ResourcesService {
       const parts = this.partsOf(project.id, resolve);
       const read = this.readItems(project, state);
       const { hidden, rows } = this.ratesIn(project.id);
-      const cost = this.costOf(def, state, read, dir, parts, this.ratesByPerson(resolve, rows));
+      const cost = this.costOf(project.id, def, state, read, dir, parts, this.ratesByPerson(resolve, rows));
       const line = cost.people.find((p) => p.personId === personId);
       const assignments: PersonAssignment[] = read.flatMap((i) => {
         const part = (parts.get(i.id) ?? []).find((p) => p.personId === personId);
@@ -477,10 +510,12 @@ export class ResourcesService {
 
   /**
    * Taux d'une personne de la liste ; `null` le retire. Il **remplace tout taux** de la personne : après une fusion qui en laisse
-   * deux, saisir (ou reprendre) un taux est le choix explicite d'un seul. Journal : qui, pour qui — jamais le montant, ni avant ni après.
+   * deux, saisir (ou reprendre) un taux est le choix explicite d'un seul. `later` : ses changements datés (D-1335), remplacés eux aussi. Journal : qui, pour qui — jamais le montant, ni avant ni après.
    * `projectId` d'un projet partagé : le taux de ce projet, que ses responsables lisent (D-544) ; sinon celui de la liste d'ici.
    */
-  setRate(personId: string, amount: number | null, currency: string, unit: string, projectId?: string): PersonRate {
+  setRate(personId: string, wanted: WantedRate, projectId?: string): PersonRate {
+    const { amount, currency, unit } = wanted;
+    const later = JSON.stringify(stepsOf(wanted));
     return this.s.tx(() => {
       if (projectId !== undefined && this.ratesIn(projectId).shared) {
         this.s.projects.assertWritable(this.s.projects.get(projectId));
@@ -495,14 +530,14 @@ export class ResourcesService {
       const resolve = this.resolver(dir);
       const shared = at?.shared ? projectId! : null;
       const before = this.ratesByPerson(resolve, at?.rows).get(personId) ?? [];
-      const same = before.length === 1 && amount !== null && before[0]!.amount === amount && before[0]!.currency === currency && before[0]!.unit === unit;
+      const same = before.length === 1 && amount !== null && before[0]!.amount === amount && before[0]!.currency === currency && before[0]!.unit === unit && before[0]!.later === later;
       // Dans un projet partagé, chaque fiche encore citée le porte (`writeProjectRate`).
-      const everywhere = shared === null || this.cardsOf(shared, personId, resolve).every((id) => at!.rows.some((r) => r.person_id === id && r.amount === amount && r.currency === currency && r.unit === unit));
+      const everywhere = shared === null || this.cardsOf(shared, personId, resolve).every((id) => at!.rows.some((r) => r.person_id === id && r.amount === amount && r.currency === currency && r.unit === unit && r.later === later));
       if ((same && everywhere) || (amount === null && before.length === 0)) return ResourcesService.toPersonRate(personId, before);
-      if (shared !== null) this.writeProjectRate(shared, personId, resolve, amount, currency, unit);
+      if (shared !== null) this.writeProjectRate(shared, personId, resolve, amount, currency, unit, later);
       else for (const r of before) this.s.db.run('DELETE FROM resources_rates WHERE person_id = ?', r.person_id);
       if (shared === null && amount !== null) {
-        this.s.db.run('INSERT INTO resources_rates (person_id, amount, currency, unit, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)', personId, amount, currency, unit, this.s.now(), this.s.actor.name);
+        this.s.db.run('INSERT INTO resources_rates (person_id, amount, currency, unit, later, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?)', personId, amount, currency, unit, later, this.s.now(), this.s.actor.name);
       }
       this.syncKnown(dir, this.resolver(dir));
       const name = normalizeName(person.name);
@@ -517,16 +552,48 @@ export class ResourcesService {
    * `sealed` vide : l'équipe reçoit ces lignes fermées (`team/sealed`). Un taux retiré reste écrit, vide : celui de la liste d'un responsable ne revient pas.
    * Une fusion n'est connue que d'ici : le taux s'écrit aussi sous chaque fiche absorbée que le projet cite encore, pour les autres responsables.
    */
-  private writeProjectRate(projectId: string, personId: string, resolve: (id: string) => string | null, amount: number | null, currency: string, unit: string): void {
+  private writeProjectRate(projectId: string, personId: string, resolve: (id: string) => string | null, amount: number | null, currency: string, unit: string, later: string): void {
     const rated = this.s.db.all<{ p: string }>('SELECT person_id AS p FROM resources_project_rates WHERE project_id = ?', projectId).map((r) => r.p);
     for (const id of new Set([...this.cardsOf(projectId, personId, resolve), ...rated.filter((p) => resolve(p) === personId)])) {
       this.s.db.run(
-        `INSERT INTO resources_project_rates (project_id, person_id, amount, currency, unit, updated_at, updated_by, sealed) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)
-         ON CONFLICT (project_id, person_id) DO UPDATE SET amount = excluded.amount, currency = excluded.currency, unit = excluded.unit, updated_at = excluded.updated_at,
+        `INSERT INTO resources_project_rates (project_id, person_id, amount, currency, unit, later, updated_at, updated_by, sealed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)
+         ON CONFLICT (project_id, person_id) DO UPDATE SET amount = excluded.amount, currency = excluded.currency, unit = excluded.unit, later = excluded.later, updated_at = excluded.updated_at,
            updated_by = excluded.updated_by, sealed = NULL, due_at = NULL`,
-        projectId, id, amount, currency, unit, this.s.now(), this.s.actor.name,
+        projectId, id, amount, currency, unit, later, this.s.now(), this.s.actor.name,
       );
     }
+  }
+
+  /**
+   * D-1336 — ce qu'un taux voulu changerait au coût des temps **déjà notés** de cette personne, sans rien écrire : seuls les temps qui ont aujourd'hui un taux
+   * appliqué, et qui en auraient un autre, comptent. Projets où ce taux vaut (`ratesIn`), corbeille écartée ; une ligne par unité et devise.
+   */
+  rateEffect(personId: string, wanted: WantedRate, projectId?: string): RateEffect[] {
+    const later = stepsOf(wanted);
+    const at = projectId === undefined ? null : this.ratesIn(projectId);
+    if (at?.hidden) throw new PosError('FORBIDDEN', RATES_OF_OWNERS);
+    const dir = this.directory();
+    const resolve = this.resolver(dir);
+    const before = ResourcesService.storedOf(new Map([[personId, this.ratesByPerson(resolve, at?.rows).get(personId) ?? []]]));
+    const after: StoredRate[] = wanted.amount === null ? [] : [{ personId, amount: wanted.amount, currency: wanted.currency, unit: wanted.unit, later }];
+    const keeper = keeperOf(dir);
+    const out = new Map<string, RateEffect>();
+    for (const { id, deletedAt } of at?.shared ? [{ id: projectId!, deletedAt: undefined }] : this.s.projects.list()) {
+      if (deletedAt || (!at?.shared && this.s.teamRightsOf?.(this.s, id))) continue;
+      const ctx = rateContextOf(resolveFinanceConfig(this.s.projects.methodOf(this.s.projects.get(id))));
+      if (!ctx) continue;
+      const costs = (rate: RateValue | null, quantity: number): number => (rate ? rate.amount * quantity : 0);
+      for (const e of this.s.db.all<{ person_id: string; day: string; quantity: number }>(
+        'SELECT t.person_id, t.day, sum(t.quantity) AS quantity FROM timesheets_entries t JOIN items i ON i.id = t.item_id AND i.deleted_at IS NULL WHERE t.project_id = ? AND t.unit = ? GROUP BY t.person_id, t.day', id, ctx.unit)) {
+        if (keeper(e.person_id) !== personId) continue;
+        const [was, will] = [before, after].map((rates) => chooseRate(rates, ctx, e.day).applied) as [StoredRate | null, StoredRate | null];
+        if (!was || was.amount === will?.amount) continue;
+        const key = `${ctx.unit} ${ctx.currency}`;
+        const sum = out.get(key) ?? { unit: ctx.unit, currency: ctx.currency, quantity: 0, before: 0, after: 0 };
+        out.set(key, { ...sum, quantity: sum.quantity + e.quantity, before: sum.before + costs(was, e.quantity), after: sum.after + costs(will, e.quantity) });
+      }
+    }
+    return [...out.values()].map((x) => ({ ...x, quantity: roundAmount(x.quantity), before: roundAmount(x.before), after: roundAmount(x.after) }));
   }
 
   /**

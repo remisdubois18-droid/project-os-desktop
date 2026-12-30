@@ -5,6 +5,8 @@
  * Principes :
  * - un taux et une affectation visent une **personne de la liste des personnes**, par son identifiant (`person_id`), jamais par un
  *   nom : les éléments gardent le nom saisi dans leur champ « personne », rien n'y est réécrit ;
+ * - un taux peut **changer à une date** (D-1335) : « 500 € par j, puis 600 € par j à partir du 01/01/2027 ». Chaque coût prend le taux en
+ *   vigueur le jour du travail (`rateOn`) : un nouveau taux daté ne change pas le coût du travail d'avant ;
  * - un **taux** est saisi avec sa devise et son unité de charge (« 450 € par j ») et vaut pour tous les projets ; il n'est
  *   **appliqué** à un projet que si l'unité de charge de la méthode du projet et la devise de son budget sont les mêmes. Sinon il
  *   n'est ni appliqué ni converti, et c'est dit (même règle que les capacités, écart EC-26, `splitCapacities`) ;
@@ -18,6 +20,7 @@
  * Données personnelles : le taux d'une personne dit sa rémunération ou le prix d'un prestataire, et tout coût le révèle
  * (coût ÷ charge). Ces fonctions sont pures ; l'appelant ne les envoie ni à une IA ni au journal.
  */
+import { formatDateFr, isIsoDate } from '../domain/dates';
 import { normalizeName } from '../domain/workcal-resolve';
 import { formatAmount } from '../finance/format';
 import type { PeopleDirectory } from '../people';
@@ -29,6 +32,9 @@ export const RATE_AMOUNT_MAX = 1_000_000_000;
 /** Longueurs de la devise et de l'unité d'un taux : celles du budget (`currency`) et de la charge (`unit`) d'une méthode. */
 export const RATE_CURRENCY_MAX = 8;
 export const RATE_UNIT_MAX = 20;
+/** Nombre maximal de changements datés d'un taux, et leur taille une fois rangés (`packSteps`) : un taux entier tient dans une valeur fermée (`SEALED_BYTES`, D-544). */
+export const RATE_STEPS_MAX = 24;
+export const RATE_STEPS_BYTES = 700;
 /** Nombre maximal de personnes affectées à un élément. */
 export const ASSIGNMENT_PARTS_MAX = 20;
 
@@ -139,13 +145,69 @@ export const CAPACITY_MAX = 1_000_000;
 
 /* ------------------------------------------------------------------------------------------------ Taux */
 
-/** Taux enregistré d'une personne : un montant par unité de charge, dans une devise. */
-export interface StoredRate {
-  readonly personId: string;
+/** Un montant par unité de charge, dans une devise. */
+export interface RateValue {
   readonly amount: number;
   readonly currency: string;
   readonly unit: string;
 }
+/** Taux qui remplace le précédent à partir de ce jour, compris (AAAA-MM-JJ). */
+export interface RateStep extends RateValue {
+  readonly from: string;
+}
+/** Taux enregistré d'une personne : celui du début, puis ses changements datés, dans l'ordre des dates (absent ou vide : un seul taux). */
+export interface StoredRate extends RateValue {
+  readonly personId: string;
+  readonly later?: readonly RateStep[] | undefined;
+}
+
+export const sameRateValue = (a: RateValue, b: RateValue): boolean => a.amount === b.amount && a.currency === b.currency && a.unit === b.unit;
+
+/** Le taux en vigueur ce jour-là. */
+export function rateOn(rate: RateValue & { readonly later?: readonly RateStep[] | undefined }, day: string): RateValue {
+  const { amount, currency, unit } = (rate.later ?? []).findLast((s) => s.from <= day) ?? rate;
+  return { amount, currency, unit };
+}
+
+/** Changements datés mis en ordre ; un changement qui ne change rien est retiré. `null` : date illisible, ou deux taux le même jour. */
+export function orderSteps(first: RateValue, steps: readonly RateStep[]): RateStep[] | null {
+  if (steps.some((s) => !isIsoDate(s.from)) || new Set(steps.map((s) => s.from)).size !== steps.length) return null;
+  const out: RateStep[] = [];
+  for (const { from, amount, currency, unit } of [...steps].sort((a, b) => (a.from < b.from ? -1 : 1))) {
+    if (!sameRateValue(out.at(-1) ?? first, { amount, currency, unit })) out.push({ from, amount, currency, unit });
+  }
+  return out;
+}
+
+/** Changements rangés pour une valeur fermée : la devise et l'unité ne sont écrites que si elles changent. */
+export function packSteps(first: RateValue, steps: readonly RateStep[]): unknown[][] {
+  return steps.map((s, i) => {
+    const before = steps[i - 1] ?? first;
+    return s.currency === before.currency && s.unit === before.unit ? [s.from, s.amount] : [s.from, s.amount, s.currency, s.unit];
+  });
+}
+/** L'inverse ; `null` : écrit autrement, ou hors des bornes d'un taux. */
+export function unpackSteps(first: RateValue, packed: unknown): RateStep[] | null {
+  if (!Array.isArray(packed) || packed.length > RATE_STEPS_MAX) return null;
+  const out: RateStep[] = [];
+  for (const p of packed as unknown[]) {
+    if (!Array.isArray(p)) return null;
+    const before = out.at(-1) ?? first;
+    const [from, amount, currency = before.currency, unit = before.unit] = p as unknown[];
+    if (typeof from !== 'string' || typeof amount !== 'number' || !(amount >= 0 && amount <= RATE_AMOUNT_MAX)) return null;
+    if (typeof currency !== 'string' || currency.length > RATE_CURRENCY_MAX || typeof unit !== 'string' || unit.length > RATE_UNIT_MAX) return null;
+    out.push({ from, amount, currency, unit });
+  }
+  return orderSteps(first, out);
+}
+export const stepsFit = (first: RateValue, steps: readonly RateStep[]): boolean =>
+  steps.length <= RATE_STEPS_MAX && new TextEncoder().encode(JSON.stringify(packSteps(first, steps))).length <= RATE_STEPS_BYTES;
+
+/** « 600 € par j à partir du 01/01/2027, puis 650 € par j à partir du 01/01/2028 ». */
+export const rateStepsText = (steps: readonly RateStep[]): string => steps.map((s) => `${rateText(s)} à partir du ${formatDateFr(s.from)}`).join(', puis ');
+/** « 500 € par j, puis 600 € par j à partir du 01/01/2027 ». */
+export const rateHistoryText = (rate: RateValue & { readonly later?: readonly RateStep[] | undefined }): string =>
+  rate.later?.length ? `${rateText(rate)}, puis ${rateStepsText(rate.later)}` : rateText(rate);
 
 /** Ce qu'un projet demande à un taux : l'unité de charge de sa méthode et la devise de son budget. */
 export interface RateContext {
@@ -157,24 +219,28 @@ export interface RateContext {
 export type RateReason = 'several' | 'unit' | 'currency';
 
 export interface RateChoice {
-  /** Taux appliqué au projet ; `null` : aucun. */
+  /** Taux appliqué au projet, celui du jour demandé ; `null` : aucun. */
   readonly applied: StoredRate | null;
   /** Raison quand des taux existent et qu'aucun n'est appliqué ; `null` : un taux est appliqué, ou la personne n'en a pas. */
   readonly reason: RateReason | null;
-  /** Les taux de la personne, tels qu'ils sont enregistrés. */
+  /** Le taux en vigueur ce jour-là ; plusieurs depuis une fusion : tous, avec leurs changements. */
   readonly entries: readonly StoredRate[];
+  /** Jour demandé, quand le taux change à une date. */
+  readonly day?: string;
 }
 
 /**
  * Le taux d'une personne appliqué à un projet. `entries` : tous les taux qui visent la personne (plusieurs seulement après une
- * fusion). Jamais d'addition, de moyenne ni de conversion.
+ * fusion). Jamais d'addition, de moyenne ni de conversion. `day` : le jour du travail, qui dit le taux en vigueur.
  */
-export function chooseRate(entries: readonly StoredRate[], ctx: RateContext): RateChoice {
+export function chooseRate(stored: readonly StoredRate[], ctx: RateContext, day: string): RateChoice {
+  const entries = stored.map((r): StoredRate => (r.later?.length ? { personId: r.personId, ...rateOn(r, day) } : r));
   if (entries.length === 0) return { applied: null, reason: null, entries };
-  if (entries.length > 1) return { applied: null, reason: 'several', entries };
+  if (entries.length > 1) return { applied: null, reason: 'several', entries: stored };
   const only = entries[0]!;
-  if (only.unit !== ctx.unit) return { applied: null, reason: 'unit', entries };
-  if (only.currency !== ctx.currency) return { applied: null, reason: 'currency', entries };
+  const dated = stored[0]!.later?.length ? { day } : {};
+  if (only.unit !== ctx.unit) return { applied: null, reason: 'unit', entries, ...dated };
+  if (only.currency !== ctx.currency) return { applied: null, reason: 'currency', entries, ...dated };
   return { applied: only, reason: null, entries };
 }
 
@@ -188,13 +254,13 @@ export function rateNotAppliedText(name: string, choice: RateChoice, ctx: RateCo
   if (choice.reason === null) return null;
   if (choice.reason === 'several') {
     const count = choice.entries.length === 2 ? 'deux' : String(choice.entries.length);
-    return `« ${name} » a ${count} taux depuis une fusion (${choice.entries.map(rateText).join(', ')}) : aucun n’est appliqué tant qu’un seul n’est pas choisi.`;
+    return `« ${name} » a ${count} taux depuis une fusion (${choice.entries.map(rateHistoryText).join(', ')}) : aucun n’est appliqué tant qu’un seul n’est pas choisi.`;
   }
   const only = choice.entries[0]!;
   const unit = only.unit !== ctx.unit;
   const currency = only.currency !== ctx.currency;
   const why = unit && currency ? `Le projet compte la charge en ${ctx.unit} et son budget est en ${ctx.currency}` : unit ? `Le projet compte la charge en ${ctx.unit}` : `Le budget du projet est en ${ctx.currency}`;
-  return `Taux de « ${name} » : ${rateText(only)}. ${why} : ce taux n’est ni appliqué ni converti.`;
+  return `Taux de « ${name} »${choice.day ? ` au ${formatDateFr(choice.day)}` : ''} : ${rateText(only)}. ${why} : ce taux n’est ni appliqué ni converti.`;
 }
 
 /* ------------------------------------------------------------------------------------------------ Affectations */

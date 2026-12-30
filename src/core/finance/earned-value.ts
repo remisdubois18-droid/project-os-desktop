@@ -62,6 +62,13 @@ export interface EarnedValueTaskInput {
   /** Bornes de la tâche employées pour la répartition (facultatives) : elles limitent le prorata de la période en cours. */
   start?: string | null;
   end?: string | null;
+  /**
+   * D-1335 : tronçons du travail quand un taux change pendant la tâche. La VP suit chaque tronçon jusqu'à la date d'état, et l'avancement vaut le coût du
+   * travail prévu jusque-là, dans l'ordre des dates, au lieu d'une part égale du coût total. Absents : un seul taux.
+   */
+  spans?: readonly { start: string; end: string; load: number; cost: number }[] | null;
+  /** La tâche a d'autres dates dans la référence : ses tronçons ne donnent que la VA ; la VP suit `shares`. */
+  moved?: boolean;
   /** Calendrier propre à la tâche pour le prorata ; absent : celui du calcul ; `null` : jours du calendrier. */
   calendar?: WorkCalendar | null;
   /** État de catégorie « terminé » ; `null` : état inconnu. */
@@ -243,6 +250,27 @@ function rawProgressOf(t: EarnedValueTaskInput): number | null {
   return t.done === false ? 0 : null;
 }
 
+type Span = NonNullable<EarnedValueTaskInput['spans']>[number];
+
+/** Part (0 à 1) d'un tronçon prévue au plus tard le jour `day`. */
+const spanElapsed = (s: Span, day: number, cal: WorkCalendar | null): number => elapsedShare({ key: '', label: '', start: s.start, end: s.end }, day, cal, null, null);
+
+/** Coût du travail fait à cet avancement : la charge prévue est suivie dans l'ordre des dates, chaque jour à son coût. */
+function spanEarned(spans: readonly Span[], progress: number, cal: WorkCalendar | null): number {
+  const at = (day: number, of: 'load' | 'cost'): number => spans.reduce((acc, s) => acc + s[of] * spanElapsed(s, day, cal), 0);
+  const target = progress * spans.reduce((acc, s) => acc + s.load, 0);
+  // Entre deux de ces jours, les mêmes tronçons avancent ensemble : le coût y suit la charge en ligne droite.
+  const stops = [...new Set(spans.flatMap((s) => [dayNumber(s.start) - 1, dayNumber(s.end)]))].sort((a, b) => a - b);
+  let load = 0;
+  let cost = 0;
+  for (const day of stops) {
+    const [nextLoad, nextCost] = [at(day, 'load'), at(day, 'cost')];
+    if (nextLoad >= target && nextLoad > load) return cost + ((nextCost - cost) * (target - load)) / (nextLoad - load);
+    [load, cost] = [nextLoad, nextCost];
+  }
+  return cost;
+}
+
 const REASON_TEXT: Record<EarnedValueExclusionReason, { task: [string, string]; line: [string, string]; actual: [string, string] }> = {
   cancelled: {
     task: ['tâche annulée', 'tâches annulées'],
@@ -275,6 +303,8 @@ interface CountedTask {
   end: string | null;
   calendar: WorkCalendar | null;
   progress: number;
+  spans: readonly Span[] | null;
+  moved: boolean;
   actuals: { day: number; amount: number }[];
 }
 
@@ -349,6 +379,7 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
       continue;
     }
     const factor = t.cost / rawTotal;
+    const spanned = (t.spans ?? []).reduce((acc, s) => acc + s.cost, 0);
     const actuals: CountedTask['actuals'] = [];
     for (const a of t.actuals) {
       if (!finite(a.amount)) continue;
@@ -362,6 +393,8 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
       end: t.end ?? null,
       calendar: t.calendar === undefined ? input.calendar : t.calendar,
       progress,
+      spans: spanned > 0 ? t.spans!.map((s) => ({ ...s, cost: (s.cost * t.cost!) / spanned })) : null,
+      moved: t.moved === true,
       actuals,
     });
   }
@@ -390,8 +423,9 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
   let latePaid = 0;
   for (const t of tasks) {
     bac += t.cost;
-    ev += t.progress * t.cost;
-    for (const s of t.shares) {
+    ev += t.spans ? spanEarned(t.spans, t.progress, t.calendar) : t.progress * t.cost;
+    if (t.spans && !t.moved) for (const s of t.spans) pv += s.cost * spanElapsed(s, asOf, t.calendar);
+    else for (const s of t.shares) {
       if (dayNumber(s.period.end) < asOf) pv += s.amount;
       else if (dayNumber(s.period.start) <= asOf) pv += s.amount * elapsedShare(s.period, asOf, t.calendar, t.start, t.end);
     }

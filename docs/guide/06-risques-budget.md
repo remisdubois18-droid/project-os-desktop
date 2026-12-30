@@ -768,9 +768,11 @@ les mêmes cumuls. La valeur acquise n’est connue qu’à la date d’état : 
 
 **À savoir :**
 
-- À la date du jour, le temps passé, le reste à faire, la charge et les taux sont ceux d’aujourd’hui, même avec une référence.
+- À la date du jour, le temps passé, le reste à faire et la charge sont ceux d’aujourd’hui, même avec une référence.
 - À un jour passé, le statut et le reste à faire réestimé sont ceux de ce jour-là, relus dans le Journal. Le temps passé s’arrête à ce jour. La charge
-  prévue, les montants du budget et les taux restent ceux d’aujourd’hui.
+  prévue et les montants du budget restent ceux d’aujourd’hui.
+- Chaque travail est compté au taux de son jour (« Changer un taux à une date », plus bas).
+- Une tâche à cheval sur deux taux a changé de dates depuis la référence ? Sa valeur planifiée est approchée : son coût est réparti également sur les dates de la référence.
 - Un élément saisi dans l’application après ce jour garde son avancement d’aujourd’hui, sauf s’il a une fin réelle. La section en donne le nombre.
 - Un élément ajouté après la référence, ou qui n’y avait pas de date, compte à ses dates actuelles. La section en donne le nombre.
 - Un indice impossible à calculer s’affiche « — ». L’explication dit « non calculable ».
@@ -930,7 +932,32 @@ s’y modifie.
 
 Un taux vaut pour tous vos projets non partagés. Un projet partagé a ses propres taux. Un taux s’applique si son unité est celle de la
 charge du projet et sa devise celle du budget. Sinon, il est
-listé sous **Taux non appliqués**, avec la raison. Il n’est jamais converti. Le calcul prend toujours le taux actuel : il n’a pas de date.
+listé sous **Taux non appliqués**, avec la raison. Il n’est jamais converti.
+
+### Changer un taux à une date
+
+Un tarif augmente le 1er janvier ? Donnez sa date au nouveau taux : le travail déjà fait garde son coût.
+
+1. Ouvrez la fiche ressource de la personne. Sous **Nouveau taux**, écrivez le montant.
+2. Dans **À partir du**, choisissez le premier jour du nouveau taux. Aujourd’hui est proposé.
+3. Cliquez sur **Enregistrer le taux**.
+
+La fiche liste alors chaque taux avec ses jours : « 500 € par j, jusqu’au 31/12/2026 », puis « 600 € par j, à partir du 01/01/2027 ».
+
+- **Corriger** change un taux mal saisi, ou sa date. **Retirer** enlève un taux daté : le précédent se prolonge.
+- **Retirer tous les taux** efface tout.
+- Si votre saisie change le coût de temps déjà notés, l’écran le dit avant d’enregistrer : « 2 j déjà notés seront recomptés », avec les deux
+  montants. **Revenir à la saisie** n’enregistre rien.
+
+**Quel taux compte ?**
+
+| Travail | Taux pris |
+|---|---|
+| Un temps passé | Celui du jour noté |
+| Un élément avec un début et une fin | Celui de chaque jour de travail prévu, entre les deux |
+| Un élément avec une seule date | Celui de cette date |
+| Un élément sans date | Celui d’aujourd’hui ; terminé, celui de sa fin réelle ou, sans elle, de sa dernière modification |
+
 
 ### Lire le coût prévu
 
