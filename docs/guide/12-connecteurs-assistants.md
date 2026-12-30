@@ -114,6 +114,9 @@ Le tableau s’ouvre seul quand une connexion demande un geste.
 - **Fin du jeton** garde la date de fin du jeton ou du mot de passe : Project OS vous prévient quatorze jours avant.
 - **Me prévenir d’un changement** relit la connexion à l’ouverture de Project OS, puis environ toutes les trente minutes, coffre
   déverrouillé. Si elle a changé, un avis s’affiche dans **Rappels**. Rien n’est appliqué : c’est vous qui comparez, ou cliquez **J’ai vu**.
+- **Pas encore enregistrée sur cet ordinateur** : Project OS ne contacte un fichier ou un serveur que si vous l’avez choisi sur ce poste. C’est le
+  cas d’un Espace de travail venu d’un autre ordinateur, et de vos connexions d’avant la version 0.10.11. Cliquez **Modifier**, vérifiez que
+  l’adresse est bien la vôtre, puis **Enregistrer la connexion**.
 - **Agendas et outils à reconnecter**, dans **Rappels** : le mot de passe ou le jeton est refusé. Project OS ne le redonne plus tout seul, pour
   ne pas bloquer votre compte. Saisissez le nouveau : la surveillance reprend, et ce qui a changé entre-temps est annoncé. **Ne plus surveiller**
   écarte l’avis.
