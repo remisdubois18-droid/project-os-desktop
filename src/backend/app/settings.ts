@@ -132,6 +132,13 @@ const SettingsSchema = z.object({
    * ses choix. Jamais dans la base : un Espace de travail reçu d'une autre personne ne fait écrire nulle part. Illisible = aucune page.
    */
   followPages: z.record(z.string(), z.record(z.string(), z.object({ path: z.string(), sha256: z.string(), writtenAt: z.string(), options: followOptionsSchema, shown: z.array(z.string()) }))).catch({}),
+  /**
+   * Connexions dont le fichier d'échange ou le serveur a été choisi sur ce poste (SEC-N11 étendu aux connecteurs, D-1200), par
+   * Espace de travail puis connexion, avec l'origine retenue (chemin du fichier local, ou adresse du serveur) et l'heure du choix.
+   * Jamais dans la base : une connexion écrite dans une base reçue d'une autre personne, absente d'ici, n'est jamais contactée
+   * (ni par la surveillance, ni par une lecture, un essai ou une écriture). Illisible = aucune.
+   */
+  connectorPlaces: z.record(z.string(), z.record(z.string(), z.object({ origin: z.string(), at: z.string() }))).catch({}),
   /** Dossier marqué pour une équipe neuve, tant que sa création n'a pas abouti (D-532) : le même geste la reprend, sinon ce dossier serait celui d'une autre. */
   teamStarting: z.record(z.string(), z.object({ teamId: z.string(), folder: z.string() })).catch({}),
   /**
@@ -168,7 +175,7 @@ const SettingsSchema = z.object({
 });
 export type AppSettings = z.infer<typeof SettingsSchema>;
 
-const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null, desktopReminders: true, reminderFrequency: 'daily', reminderHour: 9, backgroundMode: true, backgroundNoticeShown: false, lockAfterMinutes: LOCK_AFTER_DEFAULT, reminderDays: {}, boardReminderDays: {}, documentsFolders: {}, projectFolders: {}, teamPlaces: {}, teamStarting: {}, followPages: {}, assistantReading: {}, teamPresence: true, profileNameLock: null, nameHistory: [], endNoticesClosed: {}, mountPermits: {} };
+const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null, desktopReminders: true, reminderFrequency: 'daily', reminderHour: 9, backgroundMode: true, backgroundNoticeShown: false, lockAfterMinutes: LOCK_AFTER_DEFAULT, reminderDays: {}, boardReminderDays: {}, documentsFolders: {}, projectFolders: {}, teamPlaces: {}, teamStarting: {}, followPages: {}, connectorPlaces: {}, assistantReading: {}, teamPresence: true, profileNameLock: null, nameHistory: [], endNoticesClosed: {}, mountPermits: {} };
 export const MAX_RECENT = 10;
 /** FSE-09 (audit du 21/12/2026) : copie de secours des réglages, réécrite après chaque enregistrement réussi. */
 export const SETTINGS_COPY_FILE = 'settings.copie.json';
