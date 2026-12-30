@@ -578,7 +578,44 @@ export interface ProcurementBudgetFeed {
 /** Forme du paramètre `extra` de `computeBudget` : celle du contrat du budget, reprise telle quelle (une seule forme, CH-12 ; D-274). */
 export type { BudgetExtra } from './finance';
 
+/* ------------------------------------------------------------------ Facture électronique (D-1330) */
+
+export type EInvoiceKind = 'invoice' | 'credit' | 'deposit' | 'corrected';
+
+/** Ce que dit une facture électronique reçue. Rien n'est enregistré ; `null` : absent ou illisible. Un avoir porte des sommes positives. */
+export interface EInvoice {
+  kind: EInvoiceKind;
+  number: string;
+  date: string | null;
+  /** Première échéance de paiement. */
+  due: string | null;
+  /** Code à trois lettres, « EUR ». */
+  currency: string;
+  seller: string | null;
+  /** Autre nom du vendeur : son enseigne. */
+  sellerOther: string | null;
+  /** SIREN, SIRET ou autre numéro d'entreprise. */
+  sellerId: string | null;
+  buyer: string | null;
+  /** Commande, marché et facture d'origine, tels que le vendeur les cite. */
+  order: string | null;
+  contract: string | null;
+  previous: string | null;
+  net: number | null;
+  tax: number | null;
+  gross: number;
+  /** Déjà versé d'après le vendeur, et ce qu'il demande encore. */
+  prepaid: number;
+  toPay: number;
+  /** Taux de TVA cités, en pour cent, sans double. */
+  rates: number[];
+  /** Faux : HT et TVA ne font pas le TTC. */
+  coherent: boolean;
+}
+
 /* ------------------------------------------------------------------ Méthodes */
+
+const pathParam = z.string().min(1).max(4096);
 
 export const procurementParams = {
   /** Configuration effective du module pour la méthode du projet. */
@@ -592,6 +629,8 @@ export const procurementParams = {
   'procurement.summary': z.strictObject({ projectId: idSchema }),
   /** Redonne l'accord pour le montant d'aujourd'hui (D-817) ; `amount` : le montant que la personne a sous les yeux. */
   'procurement.confirmAmount': z.strictObject({ itemId: idSchema, rev: revSchema, amount: z.number().nullable() }),
+  /** Lit une facture électronique reçue, PDF Factur-X ou son fichier XML (D-1330). Rien n'est enregistré. */
+  'procurement.readInvoice': z.strictObject({ sourcePath: pathParam }),
 } as const;
 
 export interface ProcurementResults {
@@ -600,6 +639,7 @@ export interface ProcurementResults {
   'procurement.summary': ProcurementSummary;
   /** `reserve` : l'accord revient à quelqu'un d'autre ; il est gardé avec cette réserve sur un ordinateur seul. */
   'procurement.confirmAmount': { item: Item; reserve: string | null };
+  'procurement.readInvoice': EInvoice;
 }
 
 export type ProcurementApi = ModuleApi<typeof procurementParams, ProcurementResults>;

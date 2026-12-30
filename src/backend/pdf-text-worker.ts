@@ -7,6 +7,8 @@
  *
  * Entrée : argument 1, chemin du PDF (copie privée de l'appelant). Sortie : une ligne JSON
  * `{"ok":true,"pages":[["ligne", …], …],"cut":false}` ou `{"ok":false,"error":"<code>"}` ; code de sortie 0 ou 2.
+ * Argument 2 « xml » (D-1330) : les fichiers « .xml » joints au PDF, `{"ok":true,"files":[{"name":…,"base64":…}]}` ; mêmes bornes que
+ * `src/core/documents/pdf-xml-extract.ts`, dont ce processus garde sa propre copie.
  * Lecture bornée : `MAX_PAGES` pages et `MAX_CHARS` signes au plus (`cut` le dit) ; un PDF protégé par mot de passe est refusé
  * (`password`), jamais forcé.
  */
@@ -16,6 +18,9 @@ import * as pdfjsWorker from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 
 const MAX_PAGES = 2000;
 const MAX_CHARS = 5_000_000;
+const XML_FILES = 10;
+const XML_BYTES = 5 * 1024 * 1024;
+const XML_NAME = 200;
 
 interface TextItemLike {
   str?: unknown;
@@ -26,6 +31,21 @@ function finish(payload: unknown, code: number): void {
   process.stdout.write(`${JSON.stringify(payload)}\n`, () => {
     process.exitCode = code;
   });
+}
+
+async function xmlFiles(doc: Awaited<ReturnType<typeof pdfjs.getDocument>['promise']>): Promise<{ name: string; base64: string }[]> {
+  const files: { name: string; base64: string }[] = [];
+  let left = XML_BYTES;
+  for (const [id, about] of (await doc.getAttachments()) ?? []) {
+    const name = about.filename || id;
+    if (!/\.xml$/i.test(name) || name.length > XML_NAME) continue;
+    const bytes = await doc.getAttachmentContent(id);
+    if (!bytes || bytes.length === 0 || bytes.length > left) continue;
+    left -= bytes.length;
+    files.push({ name, base64: Buffer.from(bytes).toString('base64') });
+    if (files.length === XML_FILES) break;
+  }
+  return files;
 }
 
 async function main(): Promise<void> {
@@ -48,6 +68,11 @@ async function main(): Promise<void> {
   } catch (e) {
     const name = e instanceof Error ? e.name : '';
     return finish({ ok: false, error: name === 'PasswordException' ? 'password' : 'unreadable' }, 2);
+  }
+  if (process.argv[3] === 'xml') {
+    const files = await xmlFiles(doc);
+    await task.destroy();
+    return finish({ ok: true, files }, 0);
   }
   const pages: string[][] = [];
   let chars = 0;

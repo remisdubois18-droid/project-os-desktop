@@ -154,6 +154,7 @@ export const GUARDED_PATH_PARAMS: Readonly<Record<string, Readonly<Record<string
   'imports.recordDocuments': { directory: RD },
   // Autres lectures et exports
   'cardfile.add': { sourcePath: R },
+  'procurement.readInvoice': { sourcePath: R },
   'meetings.addAttachment': { sourcePath: R },
   'meetings.exportMinutes': { targetPath: W },
   'meetings.exportBriefing': { targetPath: W },
