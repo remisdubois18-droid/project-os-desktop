@@ -43,6 +43,8 @@ const day = (offset: number) => {
 const fr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 /** « du 10/12 au 20/12 » ; années différentes : dates entières. */
 const period = (from: string, to: string) => (from.slice(0, 4) === to.slice(0, 4) ? `du ${fr(from).slice(0, 5)} au ${fr(to).slice(0, 5)}` : `du ${fr(from)} au ${fr(to)}`);
+/** Jour du visa dit près d'une absence : l'année s'écrit si ce n'est pas celle de l'absence (fin décembre). */
+const near = (iso: string, other: string) => (iso.slice(0, 4) === other.slice(0, 4) ? fr(iso).slice(0, 5) : fr(iso));
 const esc = (t: string) => t.replace(/[()[\]?.*+^$|\\]/g, '\\$&');
 
 const roles = (page: Page) => page.locator('[data-phases="roles"]');
@@ -141,7 +143,7 @@ test('visa par délégation : pannes dites, relance, absence corrigée, visa cha
   // Le jalon refuse : hors de l'absence (Luc), délégataire non prévu (Paul).
   await expect(document(page)).toHaveAttribute('data-expected-document', 'missing');
   const manques = document(page).locator('[data-evidence-gaps]');
-  await expect(manques).toContainText(`visa de Luc Petit (« Suppléant ») du ${fr(day(0)).slice(0, 5)}, hors de l’absence de Marie Martin (${period(faux1, faux2)}) : il ne vaut pas pour « Responsable du budget »`);
+  await expect(manques).toContainText(`visa de Luc Petit (« Suppléant ») du ${near(day(0), faux1)}, hors de l’absence de Marie Martin (${period(faux1, faux2)}) : il ne vaut pas pour « Responsable du budget »`);
   await expect(manques).toContainText('visa de Paul Durand : cette personne ne tient aucun rôle délégataire prévu par la méthode pour « Responsable du budget »');
   await expect(manques).toContainText('vérifiez l’absence du titulaire et ses délégataires prévus dans « Rôles du projet »');
 
