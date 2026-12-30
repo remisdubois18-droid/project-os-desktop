@@ -1,6 +1,6 @@
 /** D-1391 — affichage « Heures » : place des lignes, colonnes, chevauchements, heures montrées, et ce que la personne règle. */
 import { describe, expect, it } from 'vitest';
-import { endOf, hourText, lanesOf, minuteOf, overlapsOf, shownHours, snapped, spanText, stepped, stretched, workHours } from '../../src/core/domain/day-hours';
+import { endOf, hourText, lanesOf, minuteOf, moved, overlapsOf, shownHours, snapped, spanText, stepped, stretched, workHours } from '../../src/core/domain/day-hours';
 import { dayDocument, DayLengthSchema, dayPrefsOf } from '../../src/core/ui/layout';
 
 const at = (text: string) => minuteOf(text);
@@ -20,6 +20,10 @@ describe('D-1391 — place d’une ligne', () => {
   });
   it('s’allonge et se raccourcit d’un cran, un quart d’heure au moins, minuit au plus', () => {
     expect([stretched(at('09:00'), 50, 1), stretched(at('09:00'), 60, -1), stretched(at('09:00'), 15, -1), stretched(at('23:30'), 30, 1)]).toEqual([60, 45, 15, 30]);
+  });
+  it('au bout du jour, un cran ne ramène jamais en arrière', () => {
+    expect([moved(at('09:10'), 30, 1), moved(at('09:10'), 30, -1), moved(at('23:30'), 60, 1), moved(at('23:30'), 60, -1), moved(0, 30, -1)].map(hourText)).toEqual(['09 h 15', '09 h 00', '23 h 30', '23 h 00', '00 h 00']);
+    expect([stretched(at('23:30'), 60, 1), stretched(at('09:00'), 10, -1)]).toEqual([60, 10]);
   });
   it('sans durée prévue, montre une demi-heure sans l’écrire', () => {
     expect(endOf(at('14:00'), null)).toBe(at('14:30'));

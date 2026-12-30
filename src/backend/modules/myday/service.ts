@@ -143,9 +143,11 @@ export class MyDayService {
 
   unplan(t: Target): { removed: boolean } {
     return this.s.tx(() => {
-      // La durée prévue reste : elle sert encore si la ligne revient. L'heure était celle de ce jour : elle part.
-      this.s.db.run('DELETE FROM myday_plan WHERE kind = ? AND ref_id = ? AND minutes IS NULL', t.kind, t.id);
-      const kept = this.s.db.run('UPDATE myday_plan SET day = NULL, start_time = NULL WHERE kind = ? AND ref_id = ? AND day IS NOT NULL', t.kind, t.id);
+      // La durée prévue reste : elle sert encore si la ligne revient. L'heure était celle de ce jour : elle part. Déjà donnée à la tâche
+      // suivante, elle reste : `takeNextBack` compare les deux.
+      const isGiven = t.kind === 'own' && this.s.db.get('SELECT 1 AS x FROM myday_tasks WHERE id = ? AND next_id IS NOT NULL', t.id) ? 1 : 0;
+      this.s.db.run('DELETE FROM myday_plan WHERE kind = ? AND ref_id = ? AND minutes IS NULL AND (start_time IS NULL OR ? = 0)', t.kind, t.id, isGiven);
+      const kept = this.s.db.run('UPDATE myday_plan SET day = NULL, start_time = CASE WHEN ? = 1 THEN start_time END WHERE kind = ? AND ref_id = ? AND day IS NOT NULL', isGiven, t.kind, t.id);
       return { removed: kept.changes > 0 || !this.row(t) };
     });
   }

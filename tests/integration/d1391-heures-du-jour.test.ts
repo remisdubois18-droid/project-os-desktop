@@ -96,6 +96,18 @@ describe('D-1391 — l’heure dans le plan', () => {
     expect((await open()).map((x) => x.id).sort()).toEqual([t.id, next!.id].sort());
   });
 
+  it('terminée, retirée du plan puis décochée, elle ne laisse pas de double', async () => {
+    const today = app.requireSession().today();
+    for (const minutes of [null, 45]) {
+      const t = await app.call('myday.addTask', { title: 'Point', dueOn: today, high: false, minutes, day: today, start: '09:00', repeat: { unit: 'day', every: 1, anchorDay: Number(today.slice(8)) } });
+      await app.call('myday.setTaskDone', { id: t.id, done: true });
+      await app.call('myday.unplan', { kind: 'own', id: t.id });
+      await app.call('myday.setTaskDone', { id: t.id, done: false });
+      expect((await day()).tasks.filter((x) => x.doneAt === null)).toMatchObject([{ id: t.id, start: '09:00', minutes }]);
+      await app.call('myday.removeTask', { id: t.id });
+    }
+  });
+
   it('refuse une heure illisible, et garde l’heure après une réouverture', async () => {
     const t = await own('Relire', { day: THU });
     for (const start of ['24:00', '9:00', '14 h']) expect(await refused(app.call('myday.setTime', { kind: 'own', id: t.id, day: THU, start }))).toBe('VALIDATION');

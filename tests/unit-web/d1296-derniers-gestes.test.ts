@@ -40,6 +40,20 @@ describe('D-1296 : suite des gestes', () => {
     expect(undone).toEqual(['deux', 'un']);
   });
 
+  it('un écran qui écrit plus tard écrit d’abord ; sans geste de sa part, rien n’est défait (D-1391)', async () => {
+    const { h, undone, add, key } = setup();
+    const answers = [() => null, async () => (add('flèche'), true), async () => false];
+    const leave = h.writesLate(() => answers.shift()?.() ?? null);
+    add('un');
+    add('deux');
+    for (let i = 0; i < 3; i++) expect(await key()).toBe(true);
+    expect(undone).toEqual(['deux', 'flèche']);
+    leave();
+    expect(await key()).toBe(true);
+    expect(await key()).toBe(false);
+    expect(undone).toEqual(['deux', 'flèche', 'un']);
+  });
+
   it('annonce partie : le geste sans écran est perdu, et ceux d’avant avec lui ; celui d’un écran ouvert reste', async () => {
     const { h, undone, add, key } = setup();
     const owner = { open: true };

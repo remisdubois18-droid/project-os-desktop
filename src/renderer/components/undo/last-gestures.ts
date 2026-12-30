@@ -52,6 +52,11 @@ export interface GestureHistory {
   clear(): void;
   /** Défait le dernier geste ; faux s'il n'y en a pas. Deux touches rapides se suivent. */
   last(): boolean;
+  /**
+   * Un écran qui n'écrit pas tout de suite (une suite de flèches) : la touche lui demande d'abord d'écrire. `write` rend `null` si rien n'attend ;
+   * sinon l'écriture, vraie si elle a retenu un geste. Sans geste, rien n'est défait : ce serait celui d'avant. Rend de quoi se retirer.
+   */
+  writesLate(write: () => Promise<boolean> | null): () => void;
   /** Un écran qui tient sa propre suite (Kanban, Gantt) garde la touche pour lui ; rend de quoi la lâcher. */
   takeOver(): () => void;
 }
@@ -61,6 +66,7 @@ export function gestureHistory(): GestureHistory {
   let counter = 0;
   let others = 0;
   let turn: Promise<unknown> | null = null;
+  const late = new Set<() => Promise<boolean> | null>();
   /** Retire les gestes perdus et tous ceux d'avant le dernier perdu. */
   const lose = (lost: (e: Entry) => boolean) => {
     entries = entries.slice(entries.findLastIndex(lost) + 1);
@@ -99,10 +105,19 @@ export function gestureHistory(): GestureHistory {
       entries = [];
     },
     last() {
-      if (others > 0 || entries.length === 0) return false;
-      const mine = (turn ?? Promise.resolve()).then(undoLast).catch(() => undefined);
+      if (others > 0) return false;
+      const writing = [...late].flatMap((write) => write() ?? []);
+      if (entries.length === 0 && writing.length === 0) return false;
+      const mine = (turn ?? Promise.resolve())
+        .then(() => Promise.all(writing))
+        .then((kept) => (kept.every(Boolean) ? undoLast() : undefined))
+        .catch(() => undefined);
       turn = mine;
       return true;
+    },
+    writesLate(write) {
+      late.add(write);
+      return () => void late.delete(write);
     },
     takeOver() {
       others += 1;
