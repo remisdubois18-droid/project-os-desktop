@@ -18,6 +18,7 @@ function prend(o: Ordinateur, autre: string, personne: string, item: string, day
   const row: TeamRow = { table: 'timesheets_entries', key: [item, personne, day], kind: 'insert', cells: Object.entries(cells).map(([column, value]) => ({ column, value })) };
   const { law } = changes;
   changes.law = regles();
+  o.triche = true;
   try {
     o.s.tx(() => changes.writeAll([{ scope: changes.register.scopes().find((x) => x.scope.kind === 'time' && x.scope.id === autre)!.key, rows: [row], files: [] }]));
   } finally {

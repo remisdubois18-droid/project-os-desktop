@@ -47,6 +47,7 @@ function prend(cleo: Ordinateur, autre: string, personne: string, fiches: readon
   ]);
   const { law } = changes;
   changes.law = regles();
+  cleo.triche = true;
   try {
     cleo.s.tx(() => changes.writeAll([{ scope: changes.register.scopes().find((x) => x.scope.kind === 'time' && x.scope.id === autre)!.key, rows, files: [] }]));
   } finally {

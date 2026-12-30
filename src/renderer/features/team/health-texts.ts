@@ -39,6 +39,9 @@ export function deviceFacts(d: TeamHealthDevice): string {
   return [seen, ...(d.version === null ? [] : [`version ${d.version}`]), ...(d.comparedAt === null || d.differs ? [] : [`même contenu qu’ici ${agoText(d.comparedAt)}`]), ...(d.bytes === null ? [] : [formatSize(d.bytes)])].join(' · ');
 }
 
+/** Le détail et le geste sont en haut de la page (D-1360). */
+export const DIFFERS_HERE = 'Il a reçu les mêmes envois que cet ordinateur et ne montre pas la même chose : voyez en haut de cette page.';
+
 /** Que faire ; `null` : rien. */
 export function deviceAdvice(d: TeamHealthDevice, place: TeamHealthView['place']): string | null {
   if (d.state === 'damaged') {

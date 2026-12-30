@@ -5,7 +5,7 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { OtherActions } from '../../components/OtherActions';
 import { Button, ErrorBanner } from '../../components/ui';
-import { deviceAdvice, deviceFacts, deviceName, healthSummary, measureText, needsLook, updateAdvice } from './health-texts';
+import { deviceAdvice, deviceFacts, deviceName, DIFFERS_HERE, healthSummary, measureText, needsLook, updateAdvice } from './health-texts';
 import { useReread, useTeamRunner } from './use-team';
 
 const HEALTH_EVERY_MS = 60_000;
@@ -32,7 +32,7 @@ export function HealthPart({ team }: { team: Pick<TeamActiveView, 'id'> }) {
           <p className="muted small">{measureText(h)}</p>
           <ul className="team-list" aria-label="Ordinateurs de l’équipe">
             {h.devices.map((d) => {
-              const advice = [deviceAdvice(d, h.place), updateAdvice(d, h.version)].filter((text) => text !== null);
+              const advice = [d.differs ? DIFFERS_HERE : null, deviceAdvice(d, h.place), updateAdvice(d, h.version)].filter((text) => text !== null);
               return (
                 <li key={d.id} className="team-row">
                   <div className="team-row-main">
