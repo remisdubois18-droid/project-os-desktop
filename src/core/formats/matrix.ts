@@ -213,7 +213,7 @@ export function requiredProofs(declarations: readonly FormatDeclaration[] = FORM
   return out;
 }
 
-const md = (s: string) => s.replace(/\|/g, '\\|');
+const md = (s: string) => s.replace(/[\\|]/g, '\\$&');
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 function cellMarkdown(cell: MatrixCell): string {
