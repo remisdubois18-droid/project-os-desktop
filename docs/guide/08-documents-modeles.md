@@ -353,6 +353,7 @@ La page **Modèles** de la partie **Studio** crée et range tout ce que vous ré
 | **Projet** | Les tâches, les durées et les rôles d’un futur projet | [Chapitre 4](04-projets-vues.md#partir-dun-modèle-de-projet) |
 | **Schéma** | Une carte d’idées, une procédure, un organigramme, un tableau blanc | [Chapitre 18](18-schemas.md#préparer-des-modèles-de-schémas) |
 | **Page**, **Rapport**, **Sondage**, **Tâche** | Un point de départ pour chaque projet | [Plus bas](#modèles-de-page-de-rapport-de-sondage-et-de-tâche) |
+| **Abaque** | Estimer la charge d’un travail d’après sa taille et sa complexité | [Plus bas](#abaques-estimer-une-charge) |
 
 **Dessous**, tous vos modèles sont dans une seule liste. Cherchez un mot, cliquez sur une sorte, ou rangez-les par nom.
 Un clic sur un modèle l’ouvre. Son menu **…** propose :
@@ -801,6 +802,37 @@ La tâche arrive avec ses sous-tâches, leurs dates et leur ordre. Si quelque ch
 - Pour corriger un modèle, ouvrez-le dans la page **Modèles**. Ce qui en a déjà été tiré ne change pas.
 - Une page garde ses images. Un modèle de page pèse 8 Mio au plus, les autres 2 Mio.
 - Une liste ou un graphique du projet se place dans une page du projet, pas dans un modèle vide. Gardez ensuite cette page comme modèle.
+
+## Abaques : estimer une charge
+
+Un abaque est une grille qui dit combien de travail demande une chose, selon sa **taille** et sa **complexité**. Vous la remplissez une fois,
+avec vos chiffres. Elle sert ensuite dans tous les projets.
+
+**Pour créer un abaque :**
+
+1. Dans la partie **Studio**, ouvrez **Modèles** et cliquez sur **Abaque**.
+2. Donnez le **Nom du modèle** et choisissez un point de départ : **Grille à remplir** ou **Exemple en jours**.
+3. Renommez les tailles et les complexités comme vous les appelez. **Ajouter une taille** et **Ajouter une complexité** agrandissent la grille.
+4. Écrivez une charge dans chaque case. Une case vide n’est pas proposée.
+5. Dites dans **Unité des charges** en quoi vous comptez : j, h, points.
+6. Cliquez sur **Enregistrer**.
+
+Les chiffres de l’**Exemple en jours** sont inventés. Remplacez-les par les vôtres.
+
+**Pour estimer une tâche :**
+
+1. Ouvrez la fiche. Sous la charge, cliquez sur **Estimer avec un abaque…**.
+2. Cliquez sur la case qui décrit le travail. Vous pouvez en choisir plusieurs.
+3. Dites combien de fois chaque case compte. Le total s’affiche.
+4. Cliquez sur **Reprendre cette charge**. Elle remplace celle de la fiche.
+
+**À savoir :**
+
+- Le lien **Estimer avec un abaque…** paraît quand il existe au moins un abaque et que la méthode du projet suit la charge.
+- Le détail du calcul est gardé en commentaire de la fiche. Décochez **Garder le détail en commentaire** pour ne pas l’écrire.
+- Changer un abaque ne change aucune charge déjà saisie.
+- Des heures et des jours se convertissent, avec le nombre d’heures par jour que vous donnez. Les autres unités doivent être les mêmes.
+- Un abaque reste sur votre ordinateur. **Proposer à l’équipe…** le donne à vos collègues.
 
 ## Modèle de compte rendu de réunion
 
