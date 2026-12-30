@@ -104,6 +104,28 @@ describe('export de toutes les données pris à un seul instant (D-1280)', () =>
     expect(leftovers()).toEqual(before);
   });
 
+  it('espace fermé pendant la lecture : export arrêté, rien d’écrit ni de laissé', async () => {
+    const { app, project, out } = await open();
+    await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Action' });
+    const before = leftovers();
+    whileReading(() => app.call('workspace.close'));
+    await expect(app.call('backup.exportData', { destination: join(out, 'e.json'), plain: true })).rejects.toMatchObject({ code: 'CANCELLED' });
+    expect(readdirSync(out)).toEqual([]);
+    expect(leftovers()).toEqual(before);
+  });
+
+  it('plus de place sur le poste pour la copie : c’est le poste qui est nommé', async () => {
+    const { app, out } = await open();
+    const before = leftovers();
+    vi.spyOn(snapshot, 'frozenCopy').mockRejectedValue(Object.assign(new Error('database or disk is full'), { code: 'SQLITE_FULL' }));
+    await expect(app.call('backup.exportData', { destination: join(out, 'e.json'), plain: true })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: 'Il manque de la place sur ce poste pour préparer l’export. Rien n’a été écrit. Libérez de la place, puis réessayez.',
+    });
+    expect(readdirSync(out)).toEqual([]);
+    expect(leftovers()).toEqual(before);
+  });
+
   it('un fichier qui change sans cesse : refus qui le nomme, rien d’écrit ni de laissé', async () => {
     const { app, ws, out } = await open();
     mkdirSync(join(ws, 'files', 'documents'), { recursive: true });

@@ -247,6 +247,9 @@ export function requireFullPath(directory: string): string {
 
 export class WorkspaceManager {
   private readonly verified: VerifiedFiles;
+  /** Fichier d'identité refait (D-1284) d'un espace pas encore ouvert depuis, par dossier : l'ouverture d'après peut être refusée. */
+  private readonly rebuiltManifests = new Map<string, string>();
+
   constructor(private readonly opts: ManagerOptions) {
     this.verified = opts.verifiedFiles ?? new VerifiedFiles(null);
   }
@@ -515,15 +518,15 @@ export class WorkspaceManager {
     const paths = workspacePaths(directory);
     let manifest: WorkspaceManifest;
     let lock: WorkspaceLock;
-    let manifestRebuilt = false;
     const takeLock = () =>
       WorkspaceLock.acquire(paths.lock, this.opts.appVersion, this.now(), {
         ...this.lockIdentity(actor),
         ...(opts.takeOverLock ? { takeOver: opts.takeOverLock } : {}),
       });
     try {
-      if (opts.rebuildManifest) manifestRebuilt = rebuildManifest(directory, this.opts.keys, opts, takeLock);
+      const rebuilt = opts.rebuildManifest === true && rebuildManifest(directory, this.opts.keys, opts, takeLock);
       manifest = readManifestOrOffer(directory);
+      if (rebuilt) this.rebuiltManifests.set(directory, manifest.id);
       if (emptyDatabase(paths.db)) throw new PosError('WORKSPACE_INVALID', DAMAGED_DATABASE_MESSAGE, { directory }); // DON-16
       // SEC-N02 : une base en clair n'est jamais prise pour celle d'un espace chiffré. Tri fait avant le verrou et le
       // durcissement du dossier : un refus n'écrit rien dans l'espace.
@@ -933,7 +936,7 @@ export class WorkspaceManager {
           }),
         );
       }
-      if (manifestRebuilt) {
+      if (this.rebuiltManifests.get(directory) === session.info.id) {
         session.tx(() =>
           session.record({
             projectId: null,
@@ -943,6 +946,7 @@ export class WorkspaceManager {
             data: { summary: `Fichier « ${MANIFEST_FILE} » de l’Espace de travail absent ou abîmé : refait d’après les données, à la demande de la personne` },
           }),
         );
+        this.rebuiltManifests.delete(directory);
       }
       if (encryptedNow) {
         session.tx(() =>

@@ -47,8 +47,9 @@ describe('x-b1 — écran « Espace restauré »', () => {
   it('restes d’une restauration interrompue non retirés (D-1282) : dossiers nommés, à supprimer ; aucun : rien n’est dit', () => {
     const done: RestoreResult = { directory: '/neuf', workspace: { id: 'x', name: 'Atelier' }, summary: { projects: 0, items: 0, links: 0, events: 0, attachments: 0, documents: 0, databaseBytes: 0, filesBytes: 0 } as never, copiedFrom: null };
     const shown = (d: RestoreResult) => text(renderToStaticMarkup(createElement(RestoredWorkspace, { done: d })));
-    expect(shown({ ...done, leftovers: ['/a/.neuf.restauration-AbCdEf'] })).toMatch(/copie de vos données et n’a pas pu être retiré\. Supprimez-le : \/a\/\.neuf\.restauration-AbCdEf/);
-    expect(shown(done)).not.toContain('restauration interrompue');
+    expect(shown({ ...done, leftovers: ['/a/.neuf.restauration-AbCdEf'] })).toMatch(/copie de vos données\. Si aucune restauration n’est en cours, supprimez-le : \/a\/\.neuf\.restauration-AbCdEf/);
+    expect(shown({ ...done, leftovers: ['/a/.neuf.restauration-AbCdEf', '/a/.b.restauration-GhIjKl'] })).toContain('supprimez-les :');
+    expect(shown(done)).not.toContain('préparation');
   });
 
   it('l’état « non vérifiée » est dit', () => {

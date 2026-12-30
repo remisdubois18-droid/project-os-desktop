@@ -183,7 +183,7 @@ const DECLARED_EXCEPTIONS = [
   {
     from: 'backend/modules/backup/archive.ts',
     to: 'node:fs',
-    names: ['existsSync', 'lstatSync', 'mkdirSync', 'mkdtempSync', 'readdirSync', 'readFileSync', 'rmdirSync', 'rmSync', 'statSync', 'writeFileSync'],
+    names: ['existsSync', 'lstatSync', 'mkdirSync', 'mkdtempSync', 'readdirSync', 'readFileSync', 'rmdirSync', 'rmSync', 'statSync'],
   },
   { from: 'backend/modules/backup/archive.ts', to: 'node:fs/promises', names: ['open', 'rename'] },
   {

@@ -2,13 +2,14 @@
  * D-1284 — `project-os-workspace.json` absent ou abîmé ne ferme plus un Espace de travail dont les données sont là : la personne peut le
  * faire refaire d'après elles. Jamais d'office, jamais sans la clé, jamais dans un dossier de restauration incomplet.
  */
-import { existsSync, readFileSync, readdirSync, renameSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { SqliteDb } from '../../src/backend/db/sqlite';
 import { KEY_COPY_FILE, KEY_FILE } from '../../src/backend/workspace/keys';
 import { DB_FILE, LOCK_FILE, MANIFEST_FILE, MANIFEST_PARTIAL_FILE, OPERATION_MARKER_FILE } from '../../src/backend/workspace/layout';
+import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const PW = 'mot-de-passe-essai';
@@ -62,6 +63,28 @@ describe('fichier d’identité refait à la demande', () => {
     if (process.platform !== 'win32') expect(statSync(manifest()).mode & 0o777).toBe(0o600);
     expect((await app.call('projects.list', {})).map((p) => p.name)).toContain('Projet gardé');
     expect((await app.call('history.list', { limit: 20 })).map((x) => x.action)).toContain('manifest_rebuilt');
+  });
+
+  it('ouverture refusée après la réfection (documents absents de ce poste) : inscrit au Journal dès l’ouverture suivante, une seule fois', async () => {
+    const app = station('poste-a');
+    await app.call('workspace.open', { directory: dir });
+    await app.call('methods.importDefinition', { definition: noteMethod() });
+    const projectId = (await app.call('projects.create', { name: 'Avec documents', methodKey: NOTE_METHOD_KEY })).id;
+    mkdirSync(join(env.root, 'partage'));
+    await app.call('documents.setFolder', { folderPath: join(env.root, 'partage') });
+    writeFileSync(join(env.root, 'note.txt'), 'texte');
+    await app.call('documents.importFile', { projectId, typeKey: 'note', title: 'Note', sourcePath: join(env.root, 'note.txt') });
+    app.dispose();
+    rmSync(manifest());
+    const other = station('poste-b');
+    await refused(other, { password: PW, rebuildManifest: true });
+    expect(readFileSync(manifest(), 'utf8')).toBe(original);
+    const noted = async () => (await other.call('history.list', { limit: 30 })).filter((x) => x.action === 'manifest_rebuilt').length;
+    for (let i = 0; i < 2; i++) {
+      await other.call('workspace.open', { directory: dir, password: PW, withoutMissingDocuments: true });
+      expect(await noted()).toBe(1);
+      await other.call('workspace.close');
+    }
   });
 
   it('fichier lisible : la demande ne change rien et n’inscrit rien', async () => {
@@ -119,7 +142,7 @@ describe('fichier d’identité jamais refait', () => {
     expect(existsSync(manifest())).toBe(false);
   });
 
-  it('données vides, en clair ou d’un autre espace : jamais refait', async () => {
+  it('données vides, en clair ou illisibles : jamais refait', async () => {
     rmSync(manifest());
     const kept = join(env.root, 'gardée');
     renameSync(join(dir, DB_FILE), kept);
@@ -135,14 +158,16 @@ describe('fichier d’identité jamais refait', () => {
     ];
     for (const [what, put] of attempts) {
       put();
+      if (what === 'vide') expect((await refused(station('poste-a'))).message).toContain('endommagée ou illisible');
       expect(await refused(station('poste-a'), { rebuildManifest: true }), what).toMatchObject({ code: 'WORKSPACE_INVALID', details: { restore: true } });
       expect(existsSync(manifest()), what).toBe(false);
       expect(existsSync(join(dir, LOCK_FILE)), what).toBe(false);
     }
   });
 
-  it('fichier de clé perdu aussi : la clé du poste suffit ; sans elle, refusé et dit', async () => {
-    for (const f of [MANIFEST_FILE, KEY_FILE, KEY_COPY_FILE]) rmSync(join(dir, f));
+  it.each(['perdu', 'abîmé'])('fichier de clé %s aussi : la clé du poste suffit ; sans elle, refusé et dit', async (what) => {
+    rmSync(manifest());
+    for (const f of [KEY_FILE, KEY_COPY_FILE]) (what === 'perdu' ? rmSync : truncateSync)(join(dir, f));
     const e = await refused(station('poste-b'), { rebuildManifest: true });
     expect(e).toMatchObject({ code: 'WORKSPACE_INVALID', details: { restore: true } });
     expect(e.message).toContain(KEY_FILE);

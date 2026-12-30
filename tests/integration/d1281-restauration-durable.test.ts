@@ -25,7 +25,7 @@ vi.mock('../../src/backend/util/files', async (importOriginal) => {
 });
 
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { cleanStaleTemps, MARKER_FILE, writeMarker } from '../../src/backend/modules/backup/operation';
+import { cleanStaleTemps, MARKER_FILE, sweepTemps, writeMarker } from '../../src/backend/modules/backup/operation';
 import { settleRename } from '../../src/backend/util/files';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -108,6 +108,15 @@ describe('restes d’une restauration interrompue', () => {
     expect(existsSync(recent)).toBe(true);
   });
 
+  it('marque que le système refuse de lire : le dossier reste, et il est nommé', () => {
+    const parent = join(env.root, 'restes');
+    const dir = leftover(parent, 'x', null);
+    mkdirSync(join(dir, MARKER_FILE)); // une lecture qui échoue autrement qu'un texte abîmé
+    utimesSync(join(dir, MARKER_FILE), new Date(BEFORE_BOOT), new Date(BEFORE_BOOT));
+    expect(sweepTemps(parent, '.x.restauration-')).toEqual({ removed: [], left: [dir] });
+    expect(existsSync(join(dir, 'workspace.sqlite'))).toBe(true);
+  });
+
   it('retirés même si la restauration est refusée, et même s’ils visaient un autre dossier ; sans marque, seulement les siens', async () => {
     const parent = env.workspacesDir;
     const own = leftover(parent, 'mon-fichier.txt', null);
@@ -123,9 +132,10 @@ describe('restes d’une restauration interrompue', () => {
     const parent = env.workspacesDir;
     const held = leftover(parent, 'ailleurs', marked(ALIVE, BEFORE_BOOT));
     const doubtful = leftover(parent, 'autre', '');
-    calls.locked = /ailleurs\.restauration/;
+    const unmarked = leftover(parent, 'rendu', null);
+    calls.locked = /(ailleurs|rendu)\.restauration/;
     const done = await restore(join(parent, 'rendu'));
-    expect([...(done.leftovers ?? [])].sort()).toEqual([held, doubtful].sort());
+    expect([...(done.leftovers ?? [])].sort()).toEqual([held, doubtful, unmarked].sort());
     calls.locked = null;
     expect((await restore(join(env.root, 'propre', 'rendu'))).leftovers).toBeUndefined();
   });

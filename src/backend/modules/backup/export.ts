@@ -22,6 +22,7 @@ import { quoteIdent, type Db } from '../../db/sqlite';
 import { fsErrorMessage } from '../../../core/backup/errors';
 import { PosError } from '../../../core/contracts/errors';
 import { streamExportFile, type ExportTarget, type ExportWritten } from '../../util/export-target';
+import { isDiskFull } from '../../util/errors';
 import { parseJson } from '../../util/json';
 import { buildExportAnonymizer, type ExportAnonymizer } from './anonymize';
 import { isWhole, keptContentsOf, type KeptContents } from '../../workspace/kept-contents';
@@ -567,6 +568,8 @@ async function freeze(s: WorkspaceSession, ctl: RunControl | undefined): Promise
     return { ...copy.seen, close };
   } catch (e) {
     close();
+    // La copie est sur ce poste : ni le disque de l'Espace de travail ni celui de la destination n'y est pour quelque chose.
+    if (isDiskFull(e)) throw new PosError('VALIDATION', 'Il manque de la place sur ce poste pour préparer l’export. Rien n’a été écrit. Libérez de la place, puis réessayez.', { code: 'ENOSPC', stationFull: true });
     throw explainWriteFailure(e, 'L’export n’a pas pu être préparé sur ce poste.');
   }
 }
@@ -690,9 +693,11 @@ export async function exportData(
   encryption: { password: string } | null,
 ): Promise<ExportResult> {
   // Tout se lit au même instant : ce que la personne change pendant l'export y est en entier ou pas du tout (D-1280).
-  const frozen = await freezeWithFiles(s, ctl);
+  // L'Espace de travail fermé en chemin arrête l'export : le Journal ne pourrait plus dire qu'il a eu lieu.
+  const run: RunControl = { ...ctl, isClosed: () => s.isClosed };
+  const frozen = await freezeWithFiles(s, run);
   try {
-    return await writeFrozen(frozen.s, frozen.files, target, ctl, privacy, encryption);
+    return await writeFrozen(frozen.s, frozen.files, target, run, privacy, encryption);
   } finally {
     frozen.close();
   }
@@ -766,6 +771,7 @@ async function writeFrozen(
       transform,
       ctl,
     );
+    throwIfAborted(ctl);
   };
   const failure = 'Impossible d’écrire l’export à l’emplacement choisi.';
   const written = encryption !== null ? await writePosencExport(target, 'export', encryption.password, failure, produce) : await writePlainExport(target, failure, produce);

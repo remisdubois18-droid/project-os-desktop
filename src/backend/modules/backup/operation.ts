@@ -22,13 +22,15 @@ export interface Progress {
 export interface RunControl {
   signal?: AbortSignal | undefined;
   onProgress?: ((p: Progress) => void) | undefined;
+  /** Vrai une fois fermé l'Espace de travail que l'opération lit : elle s'arrête comme si on l'avait demandé. */
+  isClosed?: (() => boolean) | undefined;
 }
 
 export const cancelledError = () =>
   new PosError('CANCELLED', 'Opération annulée à votre demande. Aucun fichier partiel n’a été conservé.', { cancelled: true });
 
 export function throwIfAborted(ctl: RunControl | undefined): void {
-  if (ctl?.signal?.aborted) throw cancelledError();
+  if (ctl?.signal?.aborted || ctl?.isClosed?.()) throw cancelledError();
 }
 
 /** Rend la main à la boucle d'événements (IPC, minuteurs) entre deux blocs de travail. */
@@ -243,8 +245,12 @@ export function sweepTemps(parent: string, prefix: string | RegExp, opts: { lega
         let m: Marker | null = null;
         try {
           m = JSON.parse(readFileSync(markerPath, 'utf8')) as Marker;
-        } catch {
-          m = null;
+        } catch (e) {
+          // Lecture refusée (antivirus, partage) : elle ne dit rien d'une opération peut-être en cours, sur ce poste ou un autre.
+          if (!(e instanceof SyntaxError)) {
+            left.push(dir);
+            continue;
+          }
         }
         if (!m) {
           // Vide ou coupée : version antérieure arrêtée par une coupure de courant.

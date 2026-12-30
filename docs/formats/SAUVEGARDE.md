@@ -68,7 +68,7 @@ l'ouvre ; si le fichier de clé avait été modifié avant la sauvegarde, sa cl�
 La vérification relit toute l'archive et recalcule chaque empreinte. La restauration écrit chaque élément, recopie les contenus en
 double à leur place, puis recalcule l'empreinte de chaque copie. Elle n'écrit dans aucun dossier de projet.
 
-Elle se prépare dans un dossier caché voisin, `.<nom>.restauration-XXXXXX`, marqué par `.operation-project-os.json`. Le manifeste de l'espace y
+Elle se prépare dans un dossier voisin, `.<nom>.restauration-XXXXXX`, marqué par `.operation-project-os.json`. Le manifeste de l'espace y
 reste nommé `project-os-workspace.json.partiel` jusqu'à la fin. Le dossier prend son nom en une fois ; la fin n'est annoncée qu'une fois ce nom
 sur le disque (D-1281). Les restes d'une restauration coupée sont retirés à la suivante, ou signalés (D-1282).
 
