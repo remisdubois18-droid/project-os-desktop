@@ -7,6 +7,7 @@ import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { idMark } from '../../src/backend/modules/team/changes/register';
 import { markOf } from '../../src/backend/modules/team/changes/same-view';
 import { teamChangesOf } from '../../src/backend/modules/team/changes/service';
+import { teamLawOf } from '../../src/backend/modules/team/rights/law';
 import { teamHere } from '../../src/backend/modules/team/rights/port';
 import { EXCHANGE_TIMES } from '../../src/backend/modules/team/transport/exchange';
 import { TEAM_WATCH } from '../../src/backend/modules/team/transport/folder/transport';
@@ -78,10 +79,11 @@ export class Ordinateur {
 }
 
 const ouverts: Ordinateur[] = [];
-/** Juge et montre de nouveau tout ce qu'un ordinateur a reçu, comme « Relire les envois ». */
+/** Juge et montre de nouveau tout ce qu'un ordinateur a reçu, comme « Relire les envois », avec les vraies règles. */
 const relit = (o: Ordinateur): void => {
   const lignes = o.s.db.all<{ scope: string; tbl: string; key: string }>('SELECT DISTINCT scope, tbl, key FROM team_rows');
   o.marque();
+  teamChangesOf(o.s).useLaw(teamLawOf(o.s));
   teamChangesOf(o.s).judgeAgain(null, lignes.map(({ scope, tbl, key }) => ({ scope, table: tbl, key })));
 };
 /**

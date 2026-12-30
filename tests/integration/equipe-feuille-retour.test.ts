@@ -181,7 +181,7 @@ describe('ce qui manque, ce qui se croise', () => {
     await tour(bo, cy, ana);
     // Le dossier revient à une sauvegarde d'avant : l'entrée de Cy, dernier envoi d'Ana, n'y est plus ; Bo dit l'avoir reçue.
     const siens = readdirSync(dossier, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && f.parentPath.includes(soi(ana).device_id) && f.parentPath.includes('team') && !f.parentPath.includes('entrees')).map((f) => join(f.parentPath, f.name));
-    const lots = siens.filter((f) => /\d{6,}/.test(f)).sort((a, b) => statSync(a).mtimeMs - statSync(b).mtimeMs || (a < b ? -1 : 1));
+    const lots = siens.filter((f) => f.endsWith('.lots')).sort((a, b) => statSync(a).mtimeMs - statSync(b).mtimeMs || (a < b ? -1 : 1));
     rmSync(lots.at(-1)!);
     const neuf = await revient(feuille);
     await passage(neuf);

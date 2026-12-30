@@ -123,6 +123,7 @@ describe('un avis dit ce qui s’est passé', () => {
     expect(await avis(ana)).toEqual([['Salle bleue', 'Bo']]);
     // Les contrôles de Bo ne jouent plus : celui d'Ana suffit.
     bo.marque();
+    bo.triche = true;
     teamChangesOf(bo.s).useLaw(regles());
     bo.s.tx(() => bo.s.db.run('DELETE FROM booking_cancel_notices WHERE booking_id = ?', annulee.id));
     await tour(bo, ana);
