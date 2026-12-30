@@ -139,7 +139,7 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
         {panel === 'logiciels' && <FreeSoftwareHelp />}
       </Tabs>
       {/* Audit de simplicité (S4) : geste rare, en bas de l'Aide sous « Autres gestes », plus en tête de page. */}
-      <OtherActions>
+      <OtherActions what="Exporter le journal technique">
         <Button onClick={() => void exportTechLog()}>Exporter le journal technique</Button>
         <ErrorBanner error={exportError} />
         {exportDone && (

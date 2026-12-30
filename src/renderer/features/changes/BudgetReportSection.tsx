@@ -543,7 +543,7 @@ export function BudgetReportSection({ ctx, rows, trashed = [] }: { ctx: ProjectC
         {message.undo && (
           <>
             {' '}
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => void undo()} data-testid="changes-budget-undo">
+            <Button size="sm" disabled={busy} onClick={() => void undo()} data-testid="changes-budget-undo">
               Annuler
             </Button>
           </>
@@ -554,7 +554,7 @@ export function BudgetReportSection({ ctx, rows, trashed = [] }: { ctx: ProjectC
         {savingMessage.undo && (
           <>
             {' '}
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => void undoSaving()} data-testid="changes-saving-undo">
+            <Button size="sm" disabled={busy} onClick={() => void undoSaving()} data-testid="changes-saving-undo">
               Annuler
             </Button>
           </>

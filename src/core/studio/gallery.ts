@@ -50,7 +50,7 @@ export const GALLERY = {
   /** STU-10 : pastille d'une méthode publiée dont un brouillon est en cours. */
   draftBadge: 'Brouillon en cours',
   /** D-598 : recherche dans les cartes. */
-  search: 'Chercher une méthode',
+  search: 'Rechercher une méthode',
   searchHint: 'Nom, étape ou mot de la description',
   noMatch: 'Aucune méthode ne correspond à cette recherche.',
   /** ERG-09, STU-13 : « Partir de » ne propose d'abord que la dernière version de chaque méthode. */

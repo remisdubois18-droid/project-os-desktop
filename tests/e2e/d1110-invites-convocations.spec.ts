@@ -121,7 +121,7 @@ test('événement : programme par salle, invités collés, invitation à chacun,
     await lisibleClairEtSombre(page, 'Invités');
 
     await page.getByRole('tab', { name: /^Accueil/ }).click();
-    await page.getByLabel('Chercher').fill('ALIX');
+    await page.getByLabel('Rechercher').fill('ALIX');
     await page.getByLabel('Arrivée : Alix Martin').click();
     await expect(page.getByRole('tab', { name: 'Accueil (1 sur 1)' })).toBeVisible();
     await lisibleClairEtSombre(page, 'Accueil');

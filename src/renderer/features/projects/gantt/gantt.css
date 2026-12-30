@@ -46,7 +46,7 @@
   --wx-gantt-task-critical-color: var(--primary);
   --wx-gantt-task-critical-fill-color: var(--primary);
   --wx-gantt-critical-color: var(--text);
-  --wx-gantt-milestone-color: var(--warning-accent);
+  --wx-gantt-milestone-color: var(--timeline-todo);
   --wx-gantt-milestone-border-radius: 2px;
   --wx-gantt-link-color: var(--text-2);
   --wx-gantt-link-color-hovered: var(--primary);

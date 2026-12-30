@@ -100,7 +100,7 @@ test('charte — cinq tailles et trois graisses sur les écrans courants', async
     await mesurer(page, 'Fiche', hors);
     await page.keyboard.press('Escape');
     // Gestes du menu qui n'ouvrent pas une rubrique.
-    const gestes = new Set(['Modifier mon nom', 'Changer d’Espace de travail', 'Rechercher', 'Changer de projet']);
+    const gestes = new Set(['Modifier mon nom', 'Changer d’Espace de travail', 'Rechercher', 'Autre projet']);
     for (const p of ['Ma journée', 'Portefeuille', 'Studio', 'Paramètres'] as const) {
       await partie(page, p);
       const noms = (await page.locator('[data-space-menu] button.nav-item .nav-label').allInnerTexts()).map((t) => t.trim()).filter((t) => t && !gestes.has(t));

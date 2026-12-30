@@ -11,6 +11,9 @@
 html, body, #root { height: 100%; margin: 0; }
 /* Enveloppe sans boîte de l'écran courant (rendue inerte pendant une mise à jour d'espace, EC-25). */
 .app-content { display: contents; }
+/* Espace ouvert : un bandeau du coffre au-dessus prend sa hauteur sur celle de l'espace, l'application entière ne défile pas (D-1294). */
+.app-content:has(> .layout) { display: flex; flex-direction: column; height: 100%; }
+.app-content > .layout { position: relative; flex: 1 1 0; min-height: 0; }
 body { background: var(--bg); }
 h1 { font-size: var(--size-page); margin: 0 0 4px; font-weight: var(--weight-strong); }
 h2 { font-size: var(--size-lead); margin: 0 0 8px; font-weight: var(--weight-strong); }

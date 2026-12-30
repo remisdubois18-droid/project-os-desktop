@@ -6,6 +6,7 @@
  */
 import { useState } from 'react';
 import type { FieldDef, ObjectTypeDef } from '../../../core/contracts/method';
+import { createTitle } from '../../components/create-words';
 import { PersonInput } from '../../components/PersonInput';
 import { usePeople } from '../../components/people-context';
 import { Button, FormField, Modal } from '../../components/ui';
@@ -42,7 +43,7 @@ export function NewStakeholderDialog({
 
   return (
     <Modal
-      title={`Nouvel élément : ${type.label}`}
+      title={createTitle(type.label)}
       onClose={onClose}
       footer={
         <>

@@ -137,7 +137,7 @@ Si un de vos projets suit les temps passés, le bas de l’écran montre **Mes t
 **À savoir :**
 
 - **À faire aujourd’hui** se règle sur deux lignes : une pour ce qui est bloqué ou en retard, une pour la semaine.
-- **Mon plan du jour** et **À faire aujourd’hui** restent toujours à gauche. Le plan du jour ne se retire pas.
+- **Mon plan du jour** et **Mes temps de la semaine** se retirent comme les autres. Ils gardent leur place : ils ne se déplacent pas.
 - Une liste retirée n’est plus comptée dans les cases des sept jours.
 
 ## À faire cette semaine
@@ -168,7 +168,7 @@ Une liste longue s’arrête à douze lignes, ou à trois pour les blocages. **V
 
 - **chercher** par titre, par référence ou par projet ;
 - garder un seul projet, dans la liste **Tous les projets** ;
-- tout revoir avec **Réinitialiser les filtres**.
+- tout revoir avec **Tout montrer**.
 
 Le total reste affiché, par exemple « 12 éléments affichés sur 25 ». Un clic sur une ligne ouvre l’élément dans son projet.
 

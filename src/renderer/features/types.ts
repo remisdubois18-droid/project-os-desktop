@@ -262,6 +262,8 @@ export interface ItemFieldMarks {
   order: number;
   /** ERG-12 : `status`, juste après le statut ; absent, près de l'historique. */
   placement?: 'status';
+  /** D-1293 : encart fait d'abord d'un bouton ; ceux qui se suivent tiennent sur une ligne. */
+  row?: true;
   render(ctx: ItemFieldMarksContext): ReactNode;
   /** Chantier IA-ANON (relance 1) : marque rendue **à côté d'un champ** de la fiche (facultatif ; rien si le module n'a rien à dire). */
   renderField?(ctx: ItemFieldMarksContext & { fieldKey: string }): ReactNode;

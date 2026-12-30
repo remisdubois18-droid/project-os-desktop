@@ -146,7 +146,7 @@ Tout le menu tient dans une seule barre, à gauche de la page. De haut en bas :
 - **Ma journée**, **Portefeuille** et **Projet**, puis **Rappels** avec le nombre de rappels du jour.
 - Les rubriques de la partie ouverte. Cette zone défile si elle est longue.
 - **Studio**, **Paramètres** et **Aide**.
-- Le nom de l’Espace de travail, avec **Changer** pour en ouvrir un autre. Votre nom, avec **Modifier** pour le corriger.
+- Le nom de l’Espace de travail, avec **Changer** pour en ouvrir un autre. Votre nom, avec **Modifier mon nom** pour le corriger.
 
 Quand vous revenez dans une partie, vous retrouvez le dernier écran que vous y aviez ouvert. Après une fermeture complète, l’application
 s’ouvre de nouveau sur **Mon travail**.
@@ -174,7 +174,7 @@ Cette partie montre tous vos projets à la fois. Le [chapitre 7](07-portefeuille
 Cette partie montre le projet ouvert et son menu de huit volets. Seul le volet ouvert montre ses rubriques.
 
 - Ouvrir un projet, d’où que ce soit, vous amène ici.
-- **Changer**, à côté du nom du projet, revient à la page **Choisir un projet**.
+- **Autre projet**, à côté du nom du projet, revient à la page **Choisir un projet**.
 - **Tous les projets**, sur cette page, mène à la liste complète.
 
 Le menu du projet est décrit au [chapitre 4](04-projets-vues.md).
@@ -209,7 +209,7 @@ Le menu du projet est décrit au [chapitre 4](04-projets-vues.md).
 
 En bas de l’Aide, **Autres gestes** contient **Exporter le journal technique**, utile si l’on vous le demande pour un dépannage.
 
-En haut de l’Aide, **Chercher dans le guide** cherche vos mots dans tous les chapitres. Cliquez un passage trouvé pour le lire à sa place.
+En haut de l’Aide, **Rechercher dans le guide** cherche vos mots dans tous les chapitres. Cliquez un passage trouvé pour le lire à sa place.
 
 ![Aide, onglet « Comment faire… » : la fiche « Préparer une réunion » dépliée](images/img-aide.webp)
 
@@ -303,7 +303,7 @@ Les images de ce guide montrent le menu **Complet**. Avec **Groupes à ouvrir**,
   Si une rubrique manque dans le projet ouvert, elle propose de l’ajouter.
   Ouvrez d’abord un projet pour y trouver ses gestes, comme « ajouter une tâche » ou « budget ».
 - **Aide** : les fiches pas à pas, sous la forme « Aide : … ».
-- **Chercher dans le guide** : vos mots, cherchés dans le guide de l’Aide.
+- **Rechercher dans le guide** : vos mots, cherchés dans le guide de l’Aide.
 - **Demander à l’assistant** : ce choix paraît quand un service d’IA est branché. Vous relisez votre question avant de l’envoyer.
 - **Les contenus trouvés**, rangés par famille. Un élément montre son statut, sa date, son responsable et ce qui le bloque.
 

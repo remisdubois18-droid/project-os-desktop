@@ -100,7 +100,7 @@ describe('mandat-l3-4b — « Diffuser… » (écran)', () => {
     for (const over of [{ status: 'closed' }, { status: 'archived' }, { deletedAt: '2027-01-01T00:00:00Z' }, { copy: true }, { handedBack: { to: 'Bob', at: '2027-01-01T00:00:00Z' } }]) {
       const page = tab(over);
       expect(page, JSON.stringify(over)).not.toContain('Diffuser…');
-      expect(page).not.toContain('Nouveau point');
+      expect(page).not.toContain('+ Point d’avancement');
       expect(page).toContain('Exporter en Word');
     }
   });

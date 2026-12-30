@@ -76,9 +76,13 @@ export const MY_WORK_HANDED = 'handed-over';
 /** Fiches suivies (D-1105). */
 export const MY_WORK_FOLLOWS = 'followed';
 
+/** « Mon plan du jour » et « Mes temps de la semaine » (D-1294) : toujours à leur place, le premier en tête, le second en bas ; ils se masquent. */
+export const MY_WORK_PLAN = 'day-plan';
+export const MY_WORK_TIMES = 'week-times';
+
 /** Tous les encarts connus de l'écran : ceux du modèle, puis « À faire cette semaine », « Jalons à surveiller », « Confié par vos collègues » et « Mes projets ». */
 export function myWorkEncarts(): readonly string[] {
-  return [...MY_WORK_ENCARTS, MY_WORK_WEEK, MY_WORK_MILESTONES, MY_WORK_HANDED, MY_WORK_FOLLOWS, MY_WORK_PROJECTS];
+  return [MY_WORK_PLAN, ...MY_WORK_ENCARTS, MY_WORK_WEEK, MY_WORK_MILESTONES, MY_WORK_HANDED, MY_WORK_FOLLOWS, MY_WORK_PROJECTS, MY_WORK_TIMES];
 }
 
 /** Fenêtre de l'encart replié « À venir » (UX-N11, D-422) : aujourd'hui + 30 jours. */
@@ -342,6 +346,12 @@ export const MY_WORK_LIST_READS: Record<MyWorkListKind, readonly string[]> = {
 export function workRows(w: MyWork | undefined, kind: MyWorkListKind): MyWorkRow[] {
   const rows = (w?.projects ?? []).flatMap((p) => (p[kind] ?? []).map((e) => ({ p, e })));
   return kind === 'decisions' ? rows.sort((a, b) => (a.e.date ?? '9999').localeCompare(b.e.date ?? '9999')) : rows;
+}
+
+/** Livrables en retard que la personne doit valider : rangés dans « Décisions à prendre », donc comptés à part des retards, comme dans « Rappels » (D-1294). */
+export function lateToAcceptCount(w: MyWork | undefined): number {
+  const late = new Set(workRows(w, 'overdue').map((r) => r.e.id));
+  return workRows(w, 'decisions').filter(({ e }) => !!e.accept && !!e.date && !!w && e.date < w.today && !late.has(e.id)).length;
 }
 
 /**

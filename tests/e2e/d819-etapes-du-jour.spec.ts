@@ -31,7 +31,7 @@ test('déroulé depuis une vague, étapes du jour dans « Mon travail » et les 
     await page.keyboard.type(vague.title);
     await page.getByRole('option', { name: /Vague du siège/ }).first().click();
     await page.getByTestId('item-runsheets').getByRole('button', { name: 'Préparer un déroulé' }).click();
-    const creer = page.getByRole('dialog', { name: 'Nouveau déroulé' });
+    const creer = page.getByRole('dialog', { name: 'Ajouter : Déroulé' });
     await expect(creer.getByLabel('Une étape par ligne de la vague')).toBeChecked();
     await expect(creer).toContainText('2 lignes à faire, 30 minutes chacune');
     await shot(page, 'd819-depuis-la-vague');

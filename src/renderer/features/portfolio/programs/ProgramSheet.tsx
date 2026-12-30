@@ -144,7 +144,7 @@ export function ProgramSheet({ program: p, rows, goals, today, onBack, onGoal, o
         {mine.length === 0 ? <p className="muted">Aucun projet rattaché.</p> : <ProjectTimeline program={p} rows={mine} today={today} busy={busy} onRemove={archived ? undefined : (r) => void classify(r, null)} />}
       </section>
 
-      <OtherActions testId="programme-gestes">
+      <OtherActions what={archived ? 'Remettre' : 'Mettre de côté'} testId="programme-gestes">
         <Button size="sm" disabled={busy} onClick={() => void run(() => call('portfolio.archiveProgram', { id: p.id, archived: !archived }))}>
           {archived ? 'Remettre ce programme' : 'Mettre ce programme de côté'}
         </Button>

@@ -65,7 +65,7 @@ export function FavoritesDialog({ entries, prefs, onClose }: { entries: readonly
         {chosen.length > 0 ? `Dans l’ordre : ${chosen.map((e) => e.label).join(', ')}.` : 'Aucun favori pour l’instant.'}
         {full ? ` Vous avez atteint le maximum de ${FAVORITE_ENTRIES_MAX}.` : ''}
       </p>
-      <FormField label="Chercher une rubrique" htmlFor="favorites-search">
+      <FormField label="Rechercher une rubrique" htmlFor="favorites-search">
         <input id="favorites-search" type="search" value={text} onChange={(e) => setText(e.target.value)} />
       </FormField>
       {groups.length === 0 && <p className="muted">Aucune rubrique ne porte ce nom.</p>}

@@ -67,7 +67,7 @@ test('situation 31 : point de janvier avec sa pièce ; données corrigées ; pho
 
   // Le point de janvier, avec la pièce cochée dans le formulaire.
   const tab = page.getByTestId('reports-tab');
-  await page.getByRole('button', { name: 'Nouveau point' }).click();
+  await page.getByRole('button', { name: '+ Point d’avancement' }).click();
   const form = page.getByRole('form', { name: 'Enregistrer le point' });
   await form.getByLabel('Date du point').fill('2027-01-14');
   await form.getByRole('radio', { name: 'À surveiller' }).check();
@@ -134,7 +134,7 @@ test('situation 31, panne : la pièce cochée est supprimée avant l’enregistr
   const erreurs: string[] = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
   const { project, doc } = await start(page, s);
-  await page.getByRole('button', { name: 'Nouveau point' }).click();
+  await page.getByRole('button', { name: '+ Point d’avancement' }).click();
   const form = page.getByRole('form', { name: 'Enregistrer le point' });
   await form.getByRole('radio', { name: 'Bon' }).check();
   await form.getByLabel('Commentaire').fill('Point de reprise');

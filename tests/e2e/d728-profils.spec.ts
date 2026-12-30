@@ -27,7 +27,7 @@ test('un profil à pourvoir porte une tâche, puis est confié à une personne q
   await test.step('inscrire un profil et noter des compétences', async () => {
     await page.getByLabel('C’est un profil à pourvoir').check();
     await page.getByLabel('Profil à inscrire').fill('Développeur');
-    await page.getByRole('button', { name: 'Inscrire dans la liste' }).click();
+    await page.getByRole('button', { name: '+ Profil' }).click();
     await expect(ligne('Développeur').locator('[data-people="profil"]')).toHaveText('Profil à pourvoir');
     for (const [nom, mots] of [['Développeur', 'Java, SQL'], ['Nadia Benali', 'sql, java'], ['Bruno Leroy', 'SQL']] as const) {
       await page.getByRole('button', { name: `Noter les compétences de ${nom}` }).click();
@@ -36,9 +36,9 @@ test('un profil à pourvoir porte une tâche, puis est confié à une personne q
       await expect(ligne(nom).getByRole('button', { name: `Modifier les compétences de ${nom}` })).toBeVisible();
     }
     await expect(ligne('Nadia Benali').locator('[data-people="competences"]')).toContainText('Java, SQL');
-    await page.getByLabel('Chercher un nom ou une compétence').fill('java');
+    await page.getByLabel('Rechercher un nom ou une compétence').fill('java');
     await expect(page.locator('tr[data-person]')).toHaveCount(2);
-    await page.getByLabel('Chercher un nom ou une compétence').fill('');
+    await page.getByLabel('Rechercher un nom ou une compétence').fill('');
     await lisibleClairEtSombre(page, 'liste des personnes avec un profil');
     await shot(page, 'd728-liste');
   });

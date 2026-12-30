@@ -9,7 +9,7 @@
  * - La progression (phases, annulation) est la barre de l'écran, qui suit l'opération en cours (`backup.progress`).
  * - Le résultat dit les nombres et les pièces manquantes ou différentes.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { ProjectDossierResult } from '../../../core/contracts/api/backup';
 import type { ProjectSummary } from '../../../core/contracts/entities';
 import { DOSSIER_EXTENSION, DOSSIER_PLAIN_EXTENSION, DOSSIER_PLAIN_WARNING, dossierFileName } from '../../../core/backup/dossier';
@@ -82,9 +82,10 @@ export function ProjectDossierExport({ busy }: { busy: boolean }) {
 
 /**
  * Formulaire de l'export. `fixed` (raccourci de la fiche du projet, s36a2) : projet déjà choisi, la liste n'est pas montrée, et
- * la progression s'affiche dans la fenêtre (l'écran « Sauvegarde et restauration » a la sienne).
+ * la progression s'affiche dans la fenêtre (l'écran « Sauvegarde et restauration » a la sienne). `frame` : la fenêtre a déjà le titre
+ * et place elle-même le bouton de l'export, en bas (D-1292).
  */
-export function ProjectDossierCard({ busy, fixed, onRunning }: { busy: boolean; fixed?: { id: string; name: string }; onRunning?: (running: boolean) => void }) {
+export function ProjectDossierCard({ busy, fixed, onRunning, frame }: { busy: boolean; fixed?: { id: string; name: string }; onRunning?: (running: boolean) => void; frame?: (form: ReactNode, action: ReactNode) => ReactNode }) {
   const toast = useToast();
   const projects = useQuery(() => (fixed ? Promise.resolve([]) : call('projects.list')), [fixed?.id ?? ''], (n) => n.some((x) => x.entityKind === 'project'));
   const choices = fixed ? [fixed] : dossierProjectChoices(projects.data as ProjectSummary[] | undefined);
@@ -123,9 +124,20 @@ export function ProjectDossierCard({ busy, fixed, onRunning }: { busy: boolean; 
     }
   };
 
-  return (
-    <section className="card backup-card" aria-labelledby="backup-dossier" data-testid="backup-dossier">
-      <h2 id="backup-dossier">Exporter une archive du projet (à lire)</h2>
+  const why = dossierWhy(projectId, plain, pw, pw2);
+  // S2 (audit de simplicité) : sur la page Sauvegarde, le bouton bleu est « Créer une sauvegarde… ».
+  const action = (
+    <Button
+      variant={frame ? 'primary' : 'secondary'}
+      disabled={!dossierCanExport({ projectId, plain, pw, pw2, busy: active })}
+      onClick={() => (plain ? setWarning(true) : void run(false))}
+      aria-describedby={why ? 'backup-dossier-pw-why' : undefined}
+    >
+      {plain ? 'Exporter l’archive en clair…' : 'Exporter l’archive…'}
+    </Button>
+  );
+  const form = (
+    <>
       <p className="muted">
         Archive à remettre à un auditeur ou à un tiers : documents et toutes leurs versions avec leur pièce, pièces jointes des cartes et des réunions,
         visas, journal du projet et un index lisible sans Project OS.
@@ -187,28 +199,12 @@ export function ProjectDossierCard({ busy, fixed, onRunning }: { busy: boolean; 
           </div>
           {pw2.length > 0 && pw !== pw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
           <p className="muted small">{FILE_PASSWORD_RULE} Sans ce mot de passe l’archive est illisible, aucune récupération possible.</p>
-          {/* S2 (audit de simplicité) : le bouton bleu de la page Sauvegarde est « Créer une sauvegarde… ». */}
-          <Button
-            disabled={!dossierCanExport({ projectId, plain, pw, pw2, busy: active })}
-            onClick={() => void run(false)}
-            aria-describedby={dossierWhy(projectId, plain, pw, pw2) ? 'backup-dossier-pw-why' : undefined}
-          >
-            Exporter l’archive…
-          </Button>
         </>
       )}
-      {plain && (
-        <Button
-          disabled={!dossierCanExport({ projectId, plain, pw, pw2, busy: active })}
-          onClick={() => setWarning(true)}
-          aria-describedby={dossierWhy(projectId, plain, pw, pw2) ? 'backup-dossier-pw-why' : undefined}
-        >
-          Exporter l’archive en clair…
-        </Button>
-      )}
-      {dossierWhy(projectId, plain, pw, pw2) && (
+      {!frame && action}
+      {why && (
         <p className="muted small" id="backup-dossier-pw-why" data-testid="backup-dossier-pw-why">
-          {dossierWhy(projectId, plain, pw, pw2)}
+          {why}
         </p>
       )}
       {fixed && running && <OperationProgress label="Export de l’archive" progress={progress} />}
@@ -218,6 +214,13 @@ export function ProjectDossierCard({ busy, fixed, onRunning }: { busy: boolean; 
         </p>
       )}
       {warning && <DossierPlainWarning busy={active} onCancel={() => setWarning(false)} onConfirm={() => (setWarning(false), void run(true))} />}
+    </>
+  );
+  if (frame) return frame(form, action);
+  return (
+    <section className="card backup-card" aria-labelledby="backup-dossier" data-testid="backup-dossier">
+      <h2 id="backup-dossier">Exporter une archive du projet (à lire)</h2>
+      {form}
     </section>
   );
 }
@@ -276,16 +279,26 @@ export function ProjectDossierDialog({ project, onClose }: { project: { id: stri
     if (!running) onClose();
   };
   return (
-    <Modal
-      title="Exporter une archive du projet (à lire)"
-      onClose={close}
-      footer={
-        <Button onClick={close} disabled={running}>
-          Fermer
-        </Button>
-      }
-    >
-      <ProjectDossierCard busy={false} fixed={project} onRunning={setRunning} />
-    </Modal>
+    <ProjectDossierCard
+      busy={false}
+      fixed={project}
+      onRunning={setRunning}
+      frame={(form, action) => (
+        <Modal
+          title="Exporter une archive du projet (à lire)"
+          onClose={close}
+          footer={
+            <>
+              <Button onClick={close} disabled={running}>
+                Fermer
+              </Button>
+              {action}
+            </>
+          }
+        >
+          {form}
+        </Modal>
+      )}
+    />
   );
 }

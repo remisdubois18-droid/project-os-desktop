@@ -39,6 +39,7 @@ export const bookingsFeature: FeatureModule = {
       key: 'bookings-item',
       order: 31,
       placement: 'status',
+      row: true,
       render: ({ projectId, item, type, sheet }) =>
         item.deletedAt || !sheet ? null : (
           <ItemBookings

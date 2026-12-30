@@ -106,8 +106,7 @@ export function BudgetHeadlineLine({ summary, onEnterEnvelope, where = 'Fiche pr
       ))}
       {h.envelopeMissing && (
         <span className="small muted" data-finance-resume="envelope-missing">
-          {' '}
-          — « {h.envelopeLabel} » est vide.{' '}
+          « {h.envelopeLabel} » est vide.{' '}
           {onEnterEnvelope && (
             <button type="button" className="link-button" onClick={onEnterEnvelope}>
               Le saisir ({where})

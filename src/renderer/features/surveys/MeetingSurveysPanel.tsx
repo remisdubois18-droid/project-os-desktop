@@ -276,7 +276,7 @@ function MeetingEntryDialog({ surveyId, present, onClose, replaceNote }: { surve
   const survey = detail.data ?? null;
   const [typing, setTyping] = useState(false);
   return (
-    <Modal title="Saisir une réponse" onClose={() => (typing ? afterLeaveGuards(onClose) : onClose())} wide footer={<Button onClick={onClose}>Ne rien enregistrer</Button>}>
+    <Modal title="Saisir une réponse" onClose={() => (typing ? afterLeaveGuards(onClose) : onClose())} wide footer={<Button onClick={onClose}>Annuler</Button>}>
       {detail.loading && detail.data === undefined ? (
         <Spinner />
       ) : !survey || survey.mode !== 'named' ? (
@@ -340,7 +340,7 @@ function AddToMinutesDialog({ meetingId, surveyId, onClose }: { meetingId: strin
           <Button variant="primary" disabled={busy || !ready} onClick={() => void add()} data-survey="ajouter-confirmer">
             Ajouter ce texte au compte rendu
           </Button>
-          <Button onClick={onClose}>Ne rien ajouter</Button>
+          <Button onClick={onClose}>Annuler</Button>
         </>
       }
     >
@@ -384,7 +384,7 @@ function ProposeFromSummaryDialog({
   const loaded = useQuery(() => call('survey.results', { id: survey.id }), [survey.id, survey.rev], () => false);
   const summary = loaded.data ?? null;
   return (
-    <Modal title={`Proposer ${words} depuis « ${survey.title} »`} onClose={onClose} wide footer={<Button onClick={onClose}>Ne rien proposer</Button>}>
+    <Modal title={`Proposer ${words} depuis « ${survey.title} »`} onClose={onClose} wide footer={<Button onClick={onClose}>Annuler</Button>}>
       {loaded.loading && loaded.data === undefined ? (
         <Spinner />
       ) : !summary ? (

@@ -18,6 +18,11 @@
 .project-header > .page-actions { flex: 0 1 auto; justify-content: flex-end; max-width: 100%; margin-left: auto; }
 .project-header > .create-group { margin-left: auto; }
 .project-header > .page-actions:not(:empty) + .create-group { margin-left: 0; }
+/* Petite fenêtre : « Exporter… » passe au bout de la ligne de la méthode et des étapes, plutôt que seul sur une ligne de plus (D-1286). */
+@media (max-width: 1100px) {
+  .project-header:has(> .page-export:not(:empty)):not(:has(> .page-actions:not(.page-export, :empty))) > .project-meta { order: 1; flex: 1 1 300px; }
+  .project-header:not(:has(> .page-actions:not(.page-export, :empty))) > .page-export { order: 2; }
+}
 .project-meta > .badge:first-child { padding: 0; border-color: transparent; background: transparent; color: var(--muted); font-weight: var(--weight-normal); }
 .project-meta .phase-stepper { border-color: transparent; }
 
@@ -210,6 +215,14 @@
 .page-header-actions { align-items: center; justify-content: flex-end; }
 .page-header-actions > .page-export:empty { display: none; }
 .page-header-actions > .page-actions { align-items: center; }
+
+/* Tableaux à beaucoup de colonnes : le titre garde de quoi se lire ; au-delà, le tableau défile de côté (D-1293). */
+.table .col-title { min-width: 220px; }
+
+/* Capacité d'une personne : le nombre, l'unité, la période et le bouton sur une ligne (D-1293). */
+.person-capacity-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0; }
+.person-capacity-form > :is(input, select) { width: auto; max-width: 9rem; }
+.person-capacity-form > input[type='number'] { width: 6rem; }
 
 /* ---------- Fenêtres (D-1285) : dessinées dans la page qui les ouvre, elles gardent partout le même titre et les mêmes boutons ---------- */
 .modal > .modal-header > .modal-title { display: block; margin: 0; padding: 0; color: var(--text); font-size: var(--size-title); font-weight: var(--weight-strong); line-height: 1.3; letter-spacing: -0.01em; text-transform: none; }

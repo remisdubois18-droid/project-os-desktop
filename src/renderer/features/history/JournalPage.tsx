@@ -2,6 +2,7 @@
  * Écran « Journal » (UC-37) : tous les événements de l'espace, filtres, pagination, détail avant/après,
  * export CSV. Lecture seule : l'historique n'est modifiable par personne depuis l'application.
  */
+import { ListFilters } from '../../components/ListFilters';
 import { MoreHelp } from '../../components/MoreHelp';
 import { Fragment, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { AuditEvent } from '../../../core/contracts/api/backup';
@@ -259,54 +260,56 @@ export function JournalPage() {
       <ErrorBanner error={error ?? facets.error ?? page.error ?? integrity.error} />
 
       <form className="history-audit-filters" role="search" aria-label="Filtres du journal" onSubmit={(e) => e.preventDefault()}>
-        <div className="form-field">
-          <label htmlFor={ids.project}>Projet</label>
-          <select id={ids.project} value={filters.project} onChange={(e) => set({ project: e.target.value })}>
-            <option value="">Tous</option>
-            {facets.data?.hasWorkspaceEvents && <option value="__workspace">Hors projet (Espace de travail, méthodes)</option>}
-            {facets.data?.projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="form-field">
-          <label htmlFor={ids.type}>Type d’élément</label>
-          <select id={ids.type} value={filters.elementType} onChange={(e) => set({ elementType: e.target.value })}>
-            <option value="">Tous</option>
-            {facets.data?.elementTypes.map((t) => (
-              <option key={t.value} value={t.value}>
-                {elementTypeLabel(t)}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="form-field">
-          <label htmlFor={ids.actor}>Auteur</label>
-          <select id={ids.actor} value={filters.actor} onChange={(e) => set({ actor: e.target.value })}>
-            <option value="">Tous</option>
-            {facets.data?.actors.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="form-field">
-          <label htmlFor={ids.from}>Du</label>
-          <input id={ids.from} type="date" value={filters.from} onChange={(e) => set({ from: e.target.value })} />
-        </div>
-        <div className="form-field">
-          <label htmlFor={ids.to}>Au</label>
-          <input id={ids.to} type="date" value={filters.to} onChange={(e) => set({ to: e.target.value })} />
-        </div>
         <div className="form-field history-audit-text">
-          <label htmlFor={ids.text}>Texte</label>
+          <label htmlFor={ids.text}>Rechercher</label>
           <input id={ids.text} type="search" value={filters.text} placeholder="Titre, référence, valeur…" onChange={(e) => set({ text: e.target.value })} />
         </div>
+        <ListFilters active={[filters.project, filters.elementType, filters.actor, filters.from, filters.to].filter(Boolean).length}>
+          <div className="form-field">
+            <label htmlFor={ids.project}>Projet</label>
+            <select id={ids.project} value={filters.project} onChange={(e) => set({ project: e.target.value })}>
+              <option value="">Tous</option>
+              {facets.data?.hasWorkspaceEvents && <option value="__workspace">Hors projet (Espace de travail, méthodes)</option>}
+              {facets.data?.projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="form-field">
+            <label htmlFor={ids.type}>Type d’élément</label>
+            <select id={ids.type} value={filters.elementType} onChange={(e) => set({ elementType: e.target.value })}>
+              <option value="">Tous</option>
+              {facets.data?.elementTypes.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {elementTypeLabel(t)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="form-field">
+            <label htmlFor={ids.actor}>Auteur</label>
+            <select id={ids.actor} value={filters.actor} onChange={(e) => set({ actor: e.target.value })}>
+              <option value="">Tous</option>
+              {facets.data?.actors.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="form-field">
+            <label htmlFor={ids.from}>Du</label>
+            <input id={ids.from} type="date" value={filters.from} onChange={(e) => set({ from: e.target.value })} />
+          </div>
+          <div className="form-field">
+            <label htmlFor={ids.to}>Au</label>
+            <input id={ids.to} type="date" value={filters.to} onChange={(e) => set({ to: e.target.value })} />
+          </div>
+        </ListFilters>
         <Button size="sm" variant="ghost" onClick={() => set(EMPTY)} disabled={JSON.stringify(filters) === JSON.stringify(EMPTY)}>
-          Réinitialiser les filtres
+          Tout montrer
         </Button>
       </form>
 

@@ -32,7 +32,7 @@ Ces huit pages montrent comment créer et faire vivre une méthode, sans program
 ## Bon à savoir
 
 - Pour ouvrir vos méthodes, cliquez sur **Studio** dans le menu, puis sur la rubrique **Méthodes**.
-- Pour en retrouver une, tapez un mot dans **Chercher une méthode** : son nom, une étape, un mot de sa description.
+- Pour en retrouver une, tapez un mot dans **Rechercher une méthode** : son nom, une étape, un mot de sa description.
 - Créer une méthode n’est pas obligatoire. Sur la carte d’une méthode publiée, **Utiliser** prépare un projet avec elle.
 - Certaines cartes ne montrent que **Ajouter à l’Espace de travail**. Cliquez dessus d’abord : **Utiliser** apparaît ensuite.
 - Une méthode fournie avec Project OS ne se modifie pas. Copiez-la, puis adaptez votre copie.

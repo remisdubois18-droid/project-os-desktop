@@ -32,7 +32,7 @@ vi.mock('../../src/renderer/api/client', async () => ({
 
 const data = await import('../../src/renderer/features/my-work/data');
 const { SupersededLoadError } = await import('../../src/renderer/api/load-generations');
-const { cancelMyWork, currentPerson, defaultScope, hasMine, hasWatching, loadMyWork, mineIncomplete, myWorkEncarts, MY_WORK_FOLLOWS, MY_WORK_HANDED, MY_WORK_MILESTONES, MY_WORK_PROJECTS, scopeWork, watchMeta, watchRows, watchUnreadOf } = data;
+const { cancelMyWork, currentPerson, defaultScope, hasMine, hasWatching, loadMyWork, mineIncomplete, myWorkEncarts, MY_WORK_FOLLOWS, MY_WORK_HANDED, MY_WORK_MILESTONES, MY_WORK_PLAN, MY_WORK_TIMES, MY_WORK_PROJECTS, scopeWork, watchMeta, watchRows, watchUnreadOf } = data;
 const { orderedEncarts, visibleEncarts } = await import('../../src/renderer/features/my-work/MyWorkPage');
 
 const today = toIsoDate(new Date());
@@ -218,6 +218,7 @@ describe('Place de l’encart', () => {
   const home = (encarts: { key: string; hidden?: boolean }[]) => ({ format: 'project-os/ui-home', version: 1, base: 'complet', encarts }) as never;
   it('disposition qui ne le connaît pas : juste après « Décisions à prendre » ; disposition qui le place : respectée', () => {
     expect(visibleEncarts(home([{ key: 'overdue' }, { key: 'meetings-week' }, { key: 'decisions' }, { key: 'proposals' }]))).toEqual([
+      MY_WORK_PLAN,
       'overdue',
       'meetings-week',
       'decisions',
@@ -227,9 +228,11 @@ describe('Place de l’encart', () => {
       MY_WORK_HANDED,
       MY_WORK_FOLLOWS,
       MY_WORK_PROJECTS,
+      MY_WORK_TIMES,
     ]);
-    expect(visibleEncarts(home([{ key: MY_WORK_MILESTONES }, { key: 'overdue' }, { key: 'decisions', hidden: true }]))).toEqual([MY_WORK_MILESTONES, 'overdue', 'meetings-week', 'proposals', 'this-week', MY_WORK_HANDED, MY_WORK_FOLLOWS, MY_WORK_PROJECTS]);
+    expect(visibleEncarts(home([{ key: MY_WORK_MILESTONES }, { key: 'overdue' }, { key: 'decisions', hidden: true }]))).toEqual([MY_WORK_PLAN, MY_WORK_MILESTONES, 'overdue', 'meetings-week', 'proposals', 'this-week', MY_WORK_HANDED, MY_WORK_FOLLOWS, MY_WORK_PROJECTS, MY_WORK_TIMES]);
     expect(orderedEncarts(home([{ key: 'overdue' }]))).toEqual([
+      { key: MY_WORK_PLAN, hidden: false },
       { key: 'overdue', hidden: false },
       { key: 'meetings-week', hidden: false },
       { key: 'decisions', hidden: false },
@@ -239,6 +242,7 @@ describe('Place de l’encart', () => {
       { key: MY_WORK_HANDED, hidden: false },
       { key: MY_WORK_FOLLOWS, hidden: false },
       { key: MY_WORK_PROJECTS, hidden: false },
+      { key: MY_WORK_TIMES, hidden: false },
     ]);
   });
 });

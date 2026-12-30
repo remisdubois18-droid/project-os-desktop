@@ -132,7 +132,7 @@ test('cinq parties, menu de chaque partie, menu du projet, reprise du dernier é
 
   // « Changer de projet » : le choix d'un projet, qui liste le projet actif.
   await partie(page, 'Projet');
-  await page.locator('.project-menu-head').getByRole('button', { name: 'Changer de projet' }).click();
+  await page.locator('.project-menu-head').getByRole('button', { name: 'Autre projet' }).click();
   await expect(page.getByRole('heading', { name: 'Choisir un projet', exact: true })).toBeVisible();
   await page.locator('.project-choice-list').getByRole('button', { name: /Refonte du portail/ }).click();
   await expect(page.getByRole('heading', { name: /Refonte du portail/ })).toBeVisible();
