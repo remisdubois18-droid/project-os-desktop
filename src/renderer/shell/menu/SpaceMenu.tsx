@@ -5,10 +5,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { SpaceKey, SpaceMenuGroup } from '../../../core/ui/spaces';
 import { Sign } from '../../components/icons';
+import { NewDot } from '../../components/new-dot';
 
 export interface MenuEntry {
   key: string;
   label: string;
+  /** Favori d'un projet précis (D-1417) : le nom du projet, sous celui de la rubrique. */
+  project?: string;
 }
 
 export function SpaceMenu({
@@ -17,6 +20,7 @@ export function SpaceMenu({
   groups,
   marked,
   folding,
+  fresh,
   entry,
   onChooseFavorites,
   children,
@@ -28,6 +32,8 @@ export function SpaceMenu({
   /** Rubrique affichée. */
   marked: string | null;
   folding: boolean;
+  /** Fonctions nouvelles, par rubrique (D-1415) : un groupe replié porte le point des siennes. */
+  fresh?: ReadonlyMap<string, readonly string[]>;
   entry(e: MenuEntry, favorite?: boolean): ReactNode;
   /** Ouvre la fenêtre des favoris : en tête du menu dès qu'il y en a un. */
   onChooseFavorites(): void;
@@ -72,6 +78,7 @@ export function SpaceMenu({
             {foldable ? (
               <button type="button" className={!shown && g.key === home ? 'nav-item sidebar-group-toggle active' : 'nav-item sidebar-group-toggle'} aria-current={g.key === home ? 'true' : undefined} id={labelId} aria-expanded={shown} aria-controls={shown ? `menu-entries-${g.key}` : undefined} onClick={() => setOpen(shown ? null : g.key)}>
                 <span className="nav-label">{g.label}</span>
+                {!shown && <NewDot of={g.entries.flatMap((e) => fresh?.get(e.key) ?? [])} />}
                 <Sign kind="open" />
               </button>
             ) : (

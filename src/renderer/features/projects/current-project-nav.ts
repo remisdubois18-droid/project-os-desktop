@@ -47,6 +47,16 @@ export function subscribeProjectNav(listener: () => void): () => void {
   return () => void listeners.delete(listener);
 }
 
+/** Ouvre « Ajouter une rubrique » dans un projet qu'on vient d'ouvrir (D-1415), dès que sa page est là ; une autre page ouverte l'annule. */
+export function askAddSpace(projectId: string, space: string): void {
+  const giveUp = Date.now() + 10_000;
+  const stop = subscribeProjectNav(() => {
+    if (!current && Date.now() < giveUp) return;
+    stop();
+    if (current?.projectId === projectId) setTimeout(() => currentProjectNav()?.addSpace?.(space));
+  });
+}
+
 /** Projet affiché et ses espaces ; `null` hors d'un projet. */
 export function currentProjectNav(): CurrentProjectNav | null {
   return current;
