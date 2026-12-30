@@ -4,6 +4,7 @@ import type { TeamRow, TeamValue } from '../../src/core/contracts/team';
 import { defaultListId } from '../../src/core/domain/checklist-lists';
 import type { TeamProfileCells } from '../../src/core/team/profiles';
 import { memberNameKey } from '../../src/core/team/names';
+import { RULES } from '../../src/core/team/editions';
 import { judgeLot, projectKey, refusalMessage, type LotAuthor, type ProjectRight, type RightsFacts } from '../../src/core/team/rights/judge';
 import { writtenWith } from '../../src/core/team/rights/tables';
 
@@ -47,6 +48,8 @@ const ROWS: Record<string, Record<string, TeamValue>> = {
   'doc_review_reviewers/dehors': { project_id: P, circuit_id: 'v1' },
   'import_rows/b1,1': {},
   'method_versions/m,1': {},
+  'runsheets/rs': { project_id: P },
+  'runsheet_steps/pas': { project_id: P, runsheet_id: 'rs' },
   'document_templates/dt': {},
 };
 const automatisme = (...then: Record<string, unknown>[]): string => JSON.stringify({ typeKey: 'task', when: { kind: 'created' }, only: [], then });
@@ -77,7 +80,7 @@ const facts: RightsFacts = {
   projectMethod: (id) => (id === P ? { traits: TYPES, boards: new Map([['cartes', ['task']], ['tout', ['task', 'risk']]]) } : null),
 };
 
-const author = (cells: TeamProfileCells, more: Partial<Pick<ProjectRight, 'owner'> & Pick<LotAuthor, 'personId' | 'admin'>> = {}): LotAuthor => ({
+const author = (cells: TeamProfileCells, more: Partial<Pick<ProjectRight, 'owner'> & Pick<LotAuthor, 'personId' | 'admin' | 'edition' | 'suppliers'>> = {}): LotAuthor => ({
   memberId: ME,
   otherNames: new Set([memberNameKey('Alex  Petit')]),
   personId: more.personId === undefined ? 'fiche-1' : more.personId,
@@ -85,6 +88,9 @@ const author = (cells: TeamProfileCells, more: Partial<Pick<ProjectRight, 'owner
   names: new Set(['Camille Martin', 'Camille Durand'].map(memberNameKey)),
   admin: more.admin ?? false,
   projects: new Map([[HERE, { owner: more.owner ?? false, cells }]]),
+  edition: more.edition ?? RULES.edition,
+  members: new Set(['moi']),
+  suppliers: more.suppliers ?? false,
 });
 const row = (kind: TeamRow['kind'], table: string, key: TeamRow['key'], cells: Record<string, TeamValue> = {}): TeamRow => ({ kind, table, key, cells: Object.entries(cells).map(([column, value]) => ({ column, value })) });
 const judge = (who: LotAuthor, ...rows: TeamRow[]) => judgeLot({ scope: { kind: 'project', id: P, by: BY }, rows }, who, facts);
@@ -220,9 +226,10 @@ describe('rubrique et droit d’une ligne', () => {
       expect(judge(lit, ecrit(), trace(), row('update', 'items', ['t1'], { title: 'x' }))).toMatchObject({ code: 'right' });
       expect(judge(lit, ecrit(), trace(), row('update', 'items', ['t1'], { updated_at: 'x' }))).toMatchObject({ code: 'right' });
       expect(judge(lit, ecrit(), trace(), row('insert', 'automation_runs', ['a'], { id: 'a', project_id: P }))).toEqual({ code: 'readOnly' });
-      for (const faux of [trace('t1', 'item'), trace(P, 'project'), trace('t1', 'document'), trace('r1')]) expect(judge(lit, ecrit(), faux)).toEqual({ code: 'readOnly' });
+      for (const faux of [trace('t1', 'item'), trace(P, 'project'), trace('t1', 'document')]) expect(judge(lit, ecrit(), faux)).toMatchObject({ code: 'right' });
+      expect(judge(lit, ecrit(), trace('r1'))).toEqual({ code: 'readOnly' });
       expect(judge(lit, trace())).toEqual({ code: 'readOnly' });
-      expect(judge(lit, trace('t1', 'document'))).toBeNull();
+      expect(judge(lit, trace('t1', 'storage_file'))).toBeNull();
       expect(judge(lit, ecrit('away'), trace('away'))).toMatchObject({ code: 'unexpected' });
     });
     it('attend avec une fiche que l’équipe n’a pas retenue', () => {
@@ -444,17 +451,22 @@ describe('portée de l’équipe', () => {
     expect(team(edits, day('Alex Petit'))).toEqual({ code: 'people' });
     expect(team(owner, day('Alex Petit'))).toBeNull();
   });
-  it('ne laisse changer l’annuaire des fournisseurs qu’à qui a accès aux achats (EQ-1)', () => {
+  it('ne laisse changer l’annuaire des fournisseurs qu’à un administrateur, ou à qui en a reçu le droit (D-1207)', () => {
     const fiche = (kind: TeamRow['kind']) => row(kind, 'suppliers_cards', ['s1'], kind === 'insert' ? { id: 's1', name: 'ACME' } : kind === 'update' ? { name: 'ACME' } : {});
     const achats = author({ budget: 'edit' });
+    const avant = { edition: 1 };
     for (const kind of ['insert', 'update', 'delete'] as const) {
-      expect(team(achats, fiche(kind)), `achats ${kind}`).toBeNull();
-      expect(team(owner, fiche(kind)), `responsable ${kind}`).toBeNull();
+      expect(team(author({}, { suppliers: true }), fiche(kind)), `droit reçu ${kind}`).toBeNull();
       expect(team(admin, fiche(kind)), `administrateur ${kind}`).toBeNull();
+      // Un droit sur un projet n'est pas un droit sur l'annuaire. Un lot d'avant cette règle garde la sienne.
+      for (const [qui, who] of [['achats', achats], ['responsable', owner]] as const) {
+        expect(team(who, fiche(kind)), `${qui} ${kind}`).toEqual({ code: 'procurement' });
+        expect(team({ ...who, ...avant }, fiche(kind)), `${qui}, avant, ${kind}`).toBeNull();
+      }
       expect(team(edits, fiche(kind)), `tâches seules ${kind}`).toEqual({ code: 'procurement' });
       expect(team(author({}), fiche(kind)), `lecture ${kind}`).toEqual({ code: 'procurement' });
     }
-    expect(refusalMessage({ code: 'procurement' }, 'team')).toContain('accès aux achats');
+    expect(refusalMessage({ code: 'procurement' }, 'team')).toContain('droit « Fournisseurs »');
   });
   it('garde la fiche et la capacité d’un membre à lui et aux administrateurs ; personne ne la retire', () => {
     const moi = author({ taches: 'edit' }, { personId: 'f' });
@@ -500,6 +512,55 @@ describe('ligne de Journal relue comme une vérité : droit de la rubrique cité
   });
   it('refuse une action réglée qui cite un élément inconnu', () => {
     expect(judge(author({ budget: 'edit' }), ligneJournal('amount_agreed', 'inconnu'))).toEqual({ code: 'unknown', table: 'events' });
+  });
+  const everywhere = (right: 'edit' | 'delete'): TeamProfileCells => Object.fromEntries(['pilotage', 'taches', 'risques', 'decisions', 'budget', 'reunions', 'documents', 'autres'].map((r) => [r, right])) as TeamProfileCells;
+  describe('de même pour toute ligne qui dit ce que devient le projet (D-1208)', () => {
+    const ligne = (kind: string, action: string, id: string) => row('insert', 'events', ['fe'], { id: 'fe', project_id: P, actor_id: ME, entity_kind: kind, entity_id: id, action });
+    const manque = (rubric: string) => ({ code: 'right', missing: [{ rubric, right: 'edit' }] });
+    it.each([
+      ['item', 'updated', 'c1', 'budget'],
+      ['item', 'une action à venir', 't1', 'taches'],
+      ['document', 'documents.versions_seen', 'd1', 'documents'],
+      ['meeting', 'meetings.proposal_presented', 'm1', 'reunions'],
+      ['project', 'updated', P, 'pilotage'],
+      ['project', 'milestone_decided', P, 'pilotage'],
+    ] as const)('%s %s demande sa rubrique', (kind, action, id, rubric) => {
+      expect(judge(author({}), ligne(kind, action, id))).toEqual(manque(rubric));
+      expect(judge(author({ [rubric]: 'edit' }), ligne(kind, action, id))).toBeNull();
+      expect(judge(owner, ligne(kind, action, id))).toBeNull();
+    });
+    it('clôture, réouverture et version de la méthode : la personne responsable', () => {
+      for (const action of ['closed', 'reopened', 'migrated']) for (const qui of [author({}), author(everywhere('delete'))]) expect(judge(qui, ligne('project', action, P)), action).toEqual({ code: 'owner' });
+      expect(judge(owner, ligne('project', 'closed', P))).toBeNull();
+    });
+    it('laisse les traces qui ne disent rien du projet : export, sauvegarde, copie refaite à l’ouverture', () => {
+      for (const l of [ligne('storage_file', 'connectors.file_stored', 'f1'), ligne('document', 'documents.copy_recreated', 'd1'), ligne('item', 'flows.fired', 'c1')]) expect(judge(author({}), l)).toBeNull();
+    });
+    it('une action relue pour elle-même se juge quelle que soit la sorte écrite, et l’histoire d’un ordinateur n’entre pas dans un projet', () => {
+      expect(judge(author({}), ligne('autre', 'documents.versions_seen', 't1'))).toEqual(manque('documents'));
+      expect(judge(author(everywhere('delete')), ligne('workspace', 'backup.created', 'espace'))).toEqual({ code: 'unexpected', table: 'events' });
+    });
+    it('vider la corbeille se dit avec la Suppression partout', () => {
+      expect(judge(author(everywhere('edit')), ligne('project', 'purged', P))).toMatchObject({ code: 'right' });
+      expect(judge(author(everywhere('delete')), ligne('project', 'purged', P))).toBeNull();
+    });
+    it('un lot d’avant se juge comme avant (D-1206)', () => {
+      const avant = { ...author({}), edition: 1 };
+      expect(judge(avant, ligne('project', 'reopened', P))).toBeNull();
+      expect(judge(avant, ligne('item', 'transitioned', 'c1'))).toEqual(manque('budget'));
+    });
+    it('parmi les temps, aucune ligne ne parle d’autre chose', () => {
+      expect(judgeTime(author(everywhere('edit')), ligne('item', 'updated', 't1'))).toEqual({ code: 'unexpected', table: 'events' });
+    });
+  });
+  it('refuse l’heure illisible d’un déroulé, même de la personne responsable (D-1212)', () => {
+    const deroule = (start_at: string) => row('update', 'runsheets', ['rs'], { start_at });
+    const pas = (cells: Record<string, TeamValue>) => row('update', 'runsheet_steps', ['pas'], cells);
+    expect(judge(owner, deroule('9999-99-99T99:99:99Z'))).toEqual({ code: 'value', table: 'runsheets' });
+    expect(judge(owner, deroule('2027-01-10T20:00:00.000Z'))).toBeNull();
+    expect(judge({ ...owner, edition: 1 }, deroule('demain'))).toBeNull();
+    for (const faux of [{ offset_min: -1 }, { offset_min: 1e9 }, { duration_min: 0.5 }, { ended_at: 'hier' }] as Record<string, TeamValue>[]) expect(judge(owner, pas(faux))).toEqual({ code: 'value', table: 'runsheet_steps' });
+    expect(judge(owner, pas({ offset_min: 30, duration_min: 5, ended_at: null }))).toBeNull();
   });
   it('lit l’action en clair : écrite comme un texte long, la ligne est refusée', () => {
     const base = ligneJournal('amount_agreed', 'c1');

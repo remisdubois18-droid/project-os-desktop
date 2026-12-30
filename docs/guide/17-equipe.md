@@ -9,7 +9,7 @@ Première fois ? Suivez le [Départ rapide](00-depart-rapide.md) : il vous mène
 Plusieurs personnes travaillent sur les mêmes projets, chacune avec Project OS sur son ordinateur. Chacun garde ses projets chez lui et
 peut travailler sans réseau. Les ordinateurs s’échangent ensuite les modifications.
 
-La page **Équipe** se trouve dans la partie **Portefeuille**, groupe **Projets**, après **Liste des personnes**.
+La page **Équipe** se trouve dans la partie **Portefeuille**, groupe **Personnes et moyens**, après **Matériel et salles**.
 
 **Rien n’est partagé d’office.** Vos projets restent à vous seul tant que vous ne les partagez pas, un par un.
 
@@ -91,7 +91,7 @@ Un administrateur donne un code, la personne le saisit, puis vous comparez trois
 | 5 | Attendez : la fenêtre se ferme seule quand la demande arrive | Attend : trois mots vont s’afficher |
 | 6 | Lisez les trois mots sous « Nadia Leroy demande à entrer » | Lit les trois mots sur son écran |
 | 7 | Mots identiques : **Faire entrer…**, puis **Oui, faire entrer** | Attend : la page de l’équipe s’ouvre |
-| 8 | Choisissez l’accès de chaque projet, puis **Enregistrer les accès** | Retrouve ces projets parmi les siens |
+| 8 | Si des projets sont déjà partagés : choisissez l’accès de chacun, puis **Enregistrer les accès** | Retrouve ces projets parmi les siens |
 
 ![Le code à donner, affiché une seule fois](images/eq-02-code.webp)
 
@@ -107,7 +107,8 @@ Un administrateur donne un code, la personne le saisit, puis vous comparez trois
 - **Copier le code** le garde quelques secondes seulement dans le presse-papiers : collez-le tout de suite.
 - **Copier l’adresse** donne l’adresse du serveur sans son code : vous pouvez l’envoyer.
 - La demande arrive seulement sur l’ordinateur qui a créé le code. Gardez-y Project OS ouvert. L’écran de la personne invitée nomme cet ordinateur.
-- La fenêtre de l’étape 8 s’ouvre si vous avez au moins un projet à lui ouvrir. Vous pouvez la fermer et le faire plus tard.
+- La fenêtre de l’étape 8 s’ouvre si au moins un projet est déjà partagé. Vous pouvez la fermer et le faire plus tard. Sinon, passez à
+  [Partager un projet](#partager-un-projet).
 - Si la personne renonce, ou si vous annulez l’invitation, l’autre écran le dit.
 - La personne n’est pas dans la liste à l’étape 2 ? Choisissez **Ajouter une personne…** et écrivez son nom. C’est celui que l’équipe verra.
 - Cochez **Administrateur de l’équipe** si elle doit pouvoir inviter, retirer une personne et changer les profils.
@@ -124,7 +125,7 @@ Votre second ordinateur reçoit les mêmes projets, avec les mêmes droits. Vous
 2. Cliquez sur **Obtenir le code**.
 3. Sur le second, ouvrez **Équipe** et cliquez sur **J’ai reçu un code…**.
 4. Saisissez le code, indiquez le même endroit et cliquez sur **Demander à entrer**.
-5. Sur le premier, la demande dit « Camille Martin ajoute un ordinateur ». Comparez les trois mots entre vos deux écrans.
+5. Sur le premier, la demande dit « Votre autre ordinateur demande à entrer ». Comparez les trois mots entre vos deux écrans.
 6. Mots identiques : cliquez sur **Faire entrer…**, puis sur **Oui, faire entrer**.
 
 Un administrateur peut aussi le faire pour une autre personne.
@@ -139,6 +140,9 @@ Un administrateur peut aussi le faire pour une autre personne.
 
 Le nouveau nom d’une personne paraît aussi sur sa fiche et dans les projets partagés. Le nom d’un autre membre ne peut pas être repris, même
 ancien.
+
+Dans **Modifier mon nom**, en bas de la barre de gauche, un avertissement paraît si un autre membre porte déjà ce nom. Deux personnes ont
+vraiment le même ? Cliquez sur **Garder ce nom quand même**.
 
 ## Partager un projet
 
@@ -283,6 +287,10 @@ partagez pas.
 | Changer les critères du portefeuille | Un administrateur |
 | Publier une méthode, un modèle de document ou un modèle de message pour l’équipe | Un administrateur, ou une personne qui peut modifier un projet partagé |
 | Archiver une méthode ou un modèle de l’équipe | Un administrateur |
+| Ajouter, changer ou retirer une fiche de fournisseur | Un administrateur, ou une personne qui a le droit **Fournisseurs** |
+
+Pour donner le droit **Fournisseurs**, un administrateur ouvre l’onglet **Membres**, puis le menu « … » de la personne, et clique sur
+**Donner le droit « Fournisseurs »…**. Les autres lisent l’annuaire ([chapitre 7](07-portefeuille.md#fournisseurs)).
 
 Si personne ne vous a encore ouvert de projet en modification, vous pouvez préparer un brouillon de méthode, mais pas le publier. L’écran répond
 « Ce geste vaut pour toute l’équipe ». Demandez alors à un administrateur. Vos modèles de documents et de messages, eux, se créent et se
@@ -435,8 +443,9 @@ l’Espace de travail** ne retire rien du dossier commun.
 
 ## Quand deux personnes changent la même chose
 
-Deux personnes changent deux champs différents ? Les deux changements sont gardés, vous n’avez rien à faire. Le reste attend dans l’onglet
-**À vérifier** de la page **Équipe**. Rien n’y est perdu et rien ne s’y règle sans vous.
+Deux personnes changent deux champs différents ? Les deux changements sont gardés, vous n’avez rien à faire. Les notes d’une réunion se
+réunissent aussi seules, ligne par ligne. Le reste attend dans l’onglet **À vérifier** de la page **Équipe**. Rien n’y est perdu et rien ne
+s’y règle sans vous.
 
 Le nombre de l’onglet compte ce que vous pouvez régler ou ranger. **Pour information** réunit ce qui est seulement à lire. Les choix qui attendent
 une autre personne sont à part.
@@ -447,7 +456,7 @@ une autre personne sont à part.
 | Deux résultats pour un champ calculé | **Recalculer** : l’application refait le calcul |
 | Un élément supprimé par l’un et modifié par l’autre | L’élément reste. **C’est vu**, ou **Supprimer quand même…** |
 | Une de vos saisies n’a pas été retenue, par exemple car vos droits ont changé | Lisez la raison, puis **Proposer à nouveau** ou **Écarter…** |
-| Un numéro ou un nom changé, car deux éléments avaient le même | Lisez l’ancien et le nouveau, puis **C’est vu** |
+| Un numéro ou un nom changé, car deux éléments avaient le même | Lisez l’ancien et le nouveau, puis **C’est vu**. Si deux personnes ont classé la même réponse de formulaire, l’avis le dit |
 | Un lien mis de côté, car il ne va plus avec le reste | Lisez l’avis, puis **C’est vu** |
 | Deux décisions sur le même jalon | Si l’étape est passée, la décision favorable s’applique. Pour en changer, prenez une nouvelle décision dans le projet |
 
@@ -481,7 +490,7 @@ Si le projet n’est pas ouvert à la personne que vous mentionnez, l’écran v
 
 - L’onglet **Membres** dit qui est « Là maintenant » et dans quel projet, ou depuis quand la personne n’a pas été vue.
 - La carte **Partage avec l’équipe** d’un projet dit aussi qui est là.
-- En haut d’une fiche, une ligne dit si un collègue l’a ouverte ou la modifie en ce moment. Vous pouvez quand même écrire.
+- En haut d’une fiche ou d’une réunion, une ligne dit si un collègue l’a ouverte ou y écrit en ce moment. Vous pouvez quand même écrire.
 
 Pour ne pas être vu, décochez **Montrer à l’équipe quand je suis là et la fiche que j’ai ouverte**, sous la liste des membres. Vous ne voyez
 alors plus les autres non plus. Ce choix vaut pour cet ordinateur.
@@ -572,11 +581,16 @@ Un administrateur déplie **État du dossier partagé**, en bas de la page **Éq
 
 | Ce qui est écrit | À faire |
 |---|---|
-| Un envoi est abîmé | Demandez à la personne nommée d’ouvrir Project OS sur cet ordinateur |
+| Un envoi est abîmé | Demandez à la personne nommée d’ouvrir Project OS sur cet ordinateur, ou d’y cliquer sur **Échanger maintenant** |
 | Un ordinateur ne donne plus signe | S’il ne sert plus, retirez-le dans **Membres** |
 | Des fichiers sont attendus | Demandez à la personne qui les a ajoutés d’ouvrir Project OS |
+| Un envoi vient d’une autre version de Project OS | Mettez les deux ordinateurs à la même version |
 
-La liste dit aussi la place que prend chaque ordinateur. **Mesurer maintenant** refait le calcul.
+La liste dit aussi la place que prend chaque ordinateur. **Vérifier maintenant** relit tous les envois du dossier et refait le calcul. Sur un
+gros dossier, cela peut durer plusieurs minutes : vous pouvez continuer à travailler.
+
+Chaque ordinateur relit aussi ses propres envois au moins une fois par jour, quand Project OS est ouvert. Il remet tout seul ceux qui sont abîmés.
+Celui d’un administrateur le fait aussi pour un ordinateur retiré de l’équipe.
 
 ### Si le dossier partagé est perdu ou vidé
 
@@ -622,9 +636,10 @@ sienne. Ce n’est pas la clé de secours de l’Espace de travail.
 ### L’imprimer et la garder
 
 1. Onglet **Membres**, sous votre nom, cliquez sur **Imprimer une feuille de secours…**.
-2. Imprimez-la sur du papier, ou recopiez les mots à la main. Ils ne seront plus jamais montrés.
-3. Recopiez les trois mots demandés, puis cliquez sur **Garder cette feuille**. Elle servira après le prochain échange.
-4. Gardez-la sous clé, loin de l’ordinateur. La personne qui la trouve peut prendre votre place dans l’équipe.
+2. Donnez le **Mot de passe de l’Espace de travail**, puis cliquez sur **Montrer la feuille**.
+3. Imprimez-la sur du papier, ou recopiez les mots à la main. Ils ne seront plus jamais montrés. Cliquez ensuite sur **J’ai ma feuille**.
+4. Recopiez les trois mots demandés, puis cliquez sur **Garder cette feuille**. Elle servira après le prochain échange.
+5. Gardez-la sous clé, loin de l’ordinateur. La personne qui la trouve peut prendre votre place dans l’équipe.
 
 N’en faites pas de fichier PDF. Si l’équipe échange par un serveur, notez sur la feuille à qui demander son adresse.
 
@@ -744,5 +759,5 @@ liste, retirez la ligne qui ne porte pas « (celui-ci) ».
 
 **Qui change les jours de travail de l’équipe ?** Un administrateur. Chacun note ses propres jours ([chapitre 13](13-jours-de-travail.md)).
 
-**La Fiche projet a deux boutons « Partager ce projet… ».** Celui de la carte **Partage avec l’équipe** ouvre le projet à l’équipe. Celui de la carte
-**Dossier du projet** met un mot de passe sur la copie du projet ([chapitre 8](08-documents-modeles.md)).
+**La Fiche projet a deux boutons de partage.** « Partager avec l’équipe… », dans la carte **Partage avec l’équipe**, ouvre le projet à
+l’équipe. « Partager ce projet… », dans la carte **Dossier du projet**, met un mot de passe sur la copie du projet ([chapitre 8](08-documents-modeles.md)).

@@ -4,7 +4,7 @@
  * Une ressource est la fiche d'une personne (D-319). Capacité (D-328, audit US-012) : une seule par personne, celle de sa fiche, commune à
  * tous les projets et au portefeuille ; la modifier ici la modifie partout, l'écran le dit.
  */
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import type { WorkloadContribution, WorkloadResource, WorkloadSummary } from '../../../core/contracts/api/finance';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { formatAmount, roundAmount } from '../../../core/finance/format';
@@ -72,7 +72,7 @@ function CapacityInput({ r, unit, period, disabled, onSave }: { r: WorkloadResou
   );
 }
 
-function Grid({ w, writable }: { w: WorkloadSummary; writable: boolean }) {
+function Grid({ w, writable, details }: { w: WorkloadSummary; writable: boolean; details: ReactNode }) {
   const { save, error, busy } = useSavePersonCapacity();
   const periodWord = w.period === 'week' ? 'semaine' : 'mois';
   const saveFor = (name: string, v: number | null) => (w.period === null ? Promise.resolve(false) : save({ name }, w.unit, w.period, v));
@@ -171,6 +171,7 @@ function Grid({ w, writable }: { w: WorkloadSummary; writable: boolean }) {
           </table>
         </div>
       )}
+      {details}
       {w.ignoredCapacities.length > 0 && (
         <div className="finance-ignored" role="note" data-finance="capacites-ignorees">
           <p>
@@ -188,6 +189,29 @@ function Grid({ w, writable }: { w: WorkloadSummary; writable: boolean }) {
       )}
     </section>
   );
+}
+
+/** Ce qui compose chaque case, personne par personne, comme dans la charge du portefeuille : la bulle des cases ne s'ouvre qu'à la souris (D-1316). */
+function LoadDetails({ w, ctx }: { w: Pick<WorkloadSummary, 'resources' | 'periods' | 'unit'>; ctx: ProjectContext }) {
+  const charged = w.resources.filter((r) => r.cells.some((c) => c.contributions.length > 0));
+  return charged.map((r) => (
+    <details key={r.label} data-load-detail={r.label}>
+      <summary>Détail de {r.label}</summary>
+      <ul className="finance-explain">
+        {r.cells.flatMap((c) =>
+          c.contributions.map((x, i) => (
+            <li key={`${c.period}:${x.itemId}:${i}`}>
+              {w.periods.find((p) => p.key === c.period)?.label ?? c.period} :{' '}
+              <button type="button" className="link-button" onClick={() => ctx.openItem(x.itemId)}>
+                <span className="ref">{x.ref}</span> {x.title}
+              </button>{' '}
+              ({formatAmount(x.load)} {w.unit})
+            </li>
+          )),
+        )}
+      </ul>
+    </details>
+  ));
 }
 
 /* ------------------------------------------------------------------ Non planifiée : en retard ou sans date */
@@ -325,7 +349,7 @@ export function WorkloadTab({ ctx }: { ctx: ProjectContext }) {
       </section>
       {/* RES-PERS : écritures voisines parmi les ressources — fusion proposée, jamais faite sans confirmation. */}
       <MergeProposals names={w.resources.flatMap((r) => (r.resource === null ? [] : [r.resource]))} />
-      <Grid w={w} writable={writable} />
+      <Grid w={w} writable={writable} details={<LoadDetails w={w} ctx={ctx} />} />
       {w.unscheduled.length > 0 && <Unscheduled w={w} ctx={ctx} />}
       <section className="finance-block" aria-labelledby="finance-wexplain-title" data-finance="explications-charge">
         <h2 id="finance-wexplain-title">Comment la charge est calculée</h2>

@@ -407,6 +407,8 @@ export const KIND_ACTION_LABELS: Record<string, Record<string, string>> = {
     join: 'Entrée dans l’équipe',
     device_renew: 'Ordinateur inscrit de nouveau dans l’équipe',
     admin_add: 'Administrateur de l’équipe nommé',
+    suppliers_give: 'Droit « Fournisseurs » donné',
+    suppliers_take: 'Droit « Fournisseurs » retiré',
     admin_remove: 'Administrateur de l’équipe démis',
     member_remove: 'Personne retirée de l’équipe',
     member_dispute: 'Retrait en attente d’un autre administrateur',

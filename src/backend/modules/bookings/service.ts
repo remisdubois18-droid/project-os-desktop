@@ -6,7 +6,7 @@
 import type { ApiParsedParams, ApiResult } from '../../../core/contracts/api';
 import type { Booking, BookingClash, SharedThing, TakenSlot, ThingFree } from '../../../core/contracts/api/bookings';
 import { PosError } from '../../../core/contracts/errors';
-import { mostTaken, overbooked, overlaps, spanProblem, type Span, type ThingKind } from '../../../core/bookings';
+import { BUSY_LABEL, mostTaken, overbooked, overlaps, spanProblem, type Span, type ThingKind } from '../../../core/bookings';
 import { movedToDay, movedToHours, seriesProblem } from '../../../core/bookings/series';
 import { spanText, thingText } from '../../../core/bookings/words';
 import type { MeetingHours } from '../../../core/contracts/api/meetings';
@@ -19,6 +19,9 @@ import { meetingDate } from '../../../core/meetings/preparation';
 import { PORTFOLIO_SHARING_SERVICE, type PortfolioSharingOf } from '../../../core/portfolio/sharing';
 import { hasTeamRight } from '../../../core/domain/project-writable';
 import type { SqlValue } from '../../db/sqlite';
+import { memberNameKey } from '../../../core/team/names';
+import { historySteps, NO_TEAM_HISTORY, TEAM_HISTORY_SERVICE, textOf, type TeamHistory } from '../../../core/team/history';
+import { NO_TEAM_WHO, TEAM_WHO_SERVICE, type TeamWho } from '../../../core/team/who';
 import type { WorkspaceSession } from '../../workspace/session';
 
 interface ThingRow {
@@ -164,6 +167,8 @@ export class BookingsService {
       if (free < p.quantity && !p.anyway && !p.restoring) return { saved: null, clashes: this.told(others), free };
       const id = before?.id ?? this.insert(p, (p.restoring && p.seriesId) || null, (p.restoring && p.cancelledId && this.cancelled.get(p.cancelledId)) || undefined);
       if (before) this.s.db.run('UPDATE bookings_slots SET thing_id = ?, project_id = ?, item_id = ?, start_at = ?, end_at = ?, quantity = ?, label = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', thing.id, p.projectId, p.itemId, p.startAt, p.endAt, p.quantity, p.label, this.s.now(), this.s.actor.name, id);
+      // Remise, elle n'est plus annulée : l'avis part avec ce geste.
+      if (p.restoring && p.cancelledId) this.s.db.run('DELETE FROM booking_cancel_notices WHERE booking_id = ?', p.cancelledId);
       const after = this.slotRow(id);
       this.recordSlot(after, before ? 'updated' : 'created', before ? 'Réservation changée' : 'Réservé');
       // Passée d'un projet à un autre : le premier le dit aussi.
@@ -214,16 +219,16 @@ export class BookingsService {
   private cancelRow(row: SlotRow, more?: Record<string, string>): Booking {
     const told = this.told([row])[0]!;
     if (told.may !== 'cancel') this.assertChangeable(row);
+    const owner = this.ownerOf(row);
     this.s.db.run('DELETE FROM bookings_slots WHERE id = ?', row.id);
     this.cancelled.set(row.id, { name: row.created_by, member: row.created_by_member });
     this.recordSlot(row, 'cancelled', more ? 'Réservation annulée avec sa réunion' : 'Réservation annulée', more);
     // La réservation d'un autre membre, annulée par une personne qui n'en est pas l'auteure, laisse un avis à son auteure (EQ-6) : la réservation
     // effacée ne lui reviendrait pas autrement, surtout sans projet (son Journal ne se partage pas). L'annulation avec une réunion est déjà dite.
-    const me = this.creatorId();
-    if (!more && row.created_by_member !== null && row.created_by_member !== me && (this.s.teamIdOf?.(this.s) ?? null) !== null) {
+    if (!more && owner !== null && !told.mine && (this.s.teamIdOf?.(this.s) ?? null) !== null) {
       this.s.db.run(
         'INSERT INTO booking_cancel_notices (id, booking_id, for_member, by_name, title, span, at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        newId(), row.id, row.created_by_member, this.s.actor.name, thingText(row.thing_name, row.quantity), spanText(spanOf(row)), this.s.now(),
+        newId(), row.id, owner, this.s.actor.name, thingText(row.thing_name, row.quantity), spanText(spanOf(row)), this.s.now(),
       );
     }
     return told;
@@ -231,17 +236,54 @@ export class BookingsService {
 
   /** Avis des réservations de la personne d'ici annulées par quelqu'un d'autre, qu'elle n'a pas encore écartés (EQ-6). */
   cancelledForMe(): { id: string; title: string; when: string; byName: string }[] {
-    const me = this.s.teamMemberIdOf?.(this.s) ?? null;
-    if (me === null) return [];
-    return this.s.db
-      .all<{ id: string; title: string; span: string; by_name: string }>('SELECT id, title, span, by_name FROM booking_cancel_notices WHERE for_member = ? ORDER BY at, id', me)
-      .map((r) => ({ id: r.id, title: r.title, when: r.span, byName: r.by_name }));
+    if ((this.s.teamMemberIdOf?.(this.s) ?? null) === null) return [];
+    const rows = this.s.db.all<{ id: string; booking_id: string }>('SELECT id, booking_id FROM booking_cancel_notices WHERE for_member IN (SELECT value FROM json_each(?)) AND booking_id NOT IN (SELECT id FROM bookings_slots) ORDER BY at, id', JSON.stringify([...this.ownIds()]));
+    if (rows.length === 0) return [];
+    // Ce qui a été annulé, quand et par qui se lit dans les envois signés de l'équipe (D-1210) : l'avis ne fait que le signaler.
+    const mine = this.ownership();
+    const things = new Map(this.s.db.all<{ id: string; name: string }>('SELECT id, name FROM bookings_things').map((t) => [t.id, t.name]));
+    const gone = new Map(
+      historySteps(this.s.service<TeamHistory>(TEAM_HISTORY_SERVICE, () => NO_TEAM_HISTORY).writes(['bookings_slots'])).flatMap(({ write, before, after }) =>
+        after === null && before !== null && !write.mine && mine({ created_by: textOf(before, 'created_by'), created_by_member: typeof before.created_by_member === 'string' ? before.created_by_member : null }) ? [[write.id, { before, by: write.by }] as const] : [],
+      ),
+    );
+    return rows.flatMap((r) => {
+      const found = gone.get(r.booking_id);
+      if (!found) return [];
+      const { before, by } = found;
+      return [{ id: r.id, title: thingText(things.get(textOf(before, 'thing_id')) ?? 'Matériel ou salle', Number(before.quantity)), when: spanText({ startAt: textOf(before, 'start_at'), endAt: textOf(before, 'end_at') }), byName: by }];
+    });
   }
 
   /** « J'ai vu » : l'avis s'efface pour tout le monde. On n'écarte que les siens. */
   dismissCancelNotice(id: string): void {
-    const me = this.s.teamMemberIdOf?.(this.s) ?? null;
-    this.s.tx(() => this.s.db.run('DELETE FROM booking_cancel_notices WHERE id = ? AND for_member = ?', id, me));
+    this.s.tx(() => this.s.db.run('DELETE FROM booking_cancel_notices WHERE id = ? AND for_member IN (SELECT value FROM json_each(?))', id, JSON.stringify([...this.ownIds()])));
+  }
+
+  /* ------------------------------------------------------------------ Réservations d'avant l'équipe (D-1210) */
+
+  /**
+   * Réservations à venir de la personne d'ici que l'équipe ne connaît pas, alors qu'elle connaît la salle : elle y paraît libre. Leur motif a été écrit pour
+   * soi (D-808) : rien ne part sans son accord.
+   */
+  hiddenFromTeam(): Booking[] {
+    if ((this.s.teamMemberIdOf?.(this.s) ?? null) === null) return [];
+    const who = this.who();
+    const mine = this.ownership();
+    const rows = this.s.db.all<SlotRow>(`${SLOT} AND t.retired_at IS NULL AND b.end_at > ? ORDER BY b.start_at, t.name, b.id`, this.localNow());
+    return this.told(rows.filter((r) => mine(r) && !who.isShared('bookings_slots', r.id) && who.isShared('bookings_things', r.thing_id)));
+  }
+
+  /** Les montre à toute l'équipe. `busy` : « Occupé » remplace le motif, ici aussi. */
+  showToTeam(busy: boolean): Booking[] {
+    return this.s.tx(() => {
+      const shown = this.hiddenFromTeam().filter((b) => b.may === 'change');
+      for (const b of shown) {
+        this.s.db.run('UPDATE bookings_slots SET label = ?, created_by_member = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', busy ? BUSY_LABEL : b.label, this.creatorId(), this.s.now(), this.s.actor.name, b.id);
+        this.recordSlot(this.slotRow(b.id), 'shown', 'Réservation montrée à l’équipe');
+      }
+      return shown;
+    });
   }
 
   /** Réservations à venir de la personne d'ici dont la salle ou le matériel a été retiré de la liste : son avis (EQ-8). */
@@ -381,13 +423,36 @@ export class BookingsService {
     return id;
   }
 
-  /** Identité stable de la personne de cet ordinateur : son identifiant de membre dans l'équipe, sinon celui de son profil (hors équipe, local). */
-  private creatorId(): string {
-    return this.s.teamMemberIdOf?.(this.s) ?? this.s.actor.id;
+  /** Identité stable de la personne de cet ordinateur : son identifiant de membre ; `null` hors d'une équipe, où seul le nom est écrit (D-857). */
+  private creatorId(): string | null {
+    return this.s.teamMemberIdOf?.(this.s) ?? null;
   }
-  /** Cette réservation est-elle à la personne d'ici ? Par l'identité stable ; à défaut (réservation d'avant, ou hors équipe) par le nom. */
-  private isMine(r: Pick<SlotRow, 'created_by' | 'created_by_member'>): boolean {
-    return r.created_by_member !== null ? r.created_by_member === this.creatorId() : r.created_by === this.s.actor.name;
+  private who(): TeamWho {
+    return this.s.service<TeamWho>(TEAM_WHO_SERVICE, () => NO_TEAM_WHO);
+  }
+  /** La personne d'ici : son membre, même après son départ, et son profil, que la 0.10.8 à la 0.10.10 écrivaient hors d'une équipe. */
+  private ownIds(): Set<string> {
+    const me = this.creatorId();
+    return new Set([this.s.actor.id, ...(me === null ? [] : [me]), ...this.who().members().flatMap((m) => (m.me ? [m.id] : []))]);
+  }
+  /**
+   * Cette réservation est-elle à la personne d'ici ? Par l'identité stable. À défaut (réservation d'avant, ou écrite avec le profil d'un autre ordinateur)
+   * par le nom, sauf si c'est celui d'un autre membre.
+   */
+  private ownership(): (r: Pick<SlotRow, 'created_by' | 'created_by_member'>) => boolean {
+    const own = this.ownIds();
+    const others = this.who().members().filter((m) => !m.me);
+    const members = new Set(others.map((m) => m.id));
+    const names = new Set(others.map((m) => memberNameKey(m.name)));
+    const byName = (name: string): boolean => name === this.s.actor.name && !names.has(memberNameKey(name));
+    return ({ created_by: name, created_by_member: id }) => (id !== null && (own.has(id) || members.has(id)) ? own.has(id) : byName(name));
+  }
+  /** Membre à qui est cette réservation ; `null` : son nom n'est celui d'aucun, ou de plusieurs. */
+  private ownerOf(r: Pick<SlotRow, 'created_by' | 'created_by_member'>): string | null {
+    const members = this.who().members();
+    if (members.some((m) => m.id === r.created_by_member)) return r.created_by_member;
+    const named = members.filter((m) => memberNameKey(m.name) === memberNameKey(r.created_by));
+    return named.length === 1 ? named[0]!.id : null;
   }
 
   private countOf = (p: { kind: ThingKind; count: number }): number => (p.kind === 'room' ? 1 : p.count);
@@ -425,13 +490,16 @@ export class BookingsService {
     const counts = new Map(this.s.db.all<{ id: string; count: number }>('SELECT id, count FROM bookings_things').map((t) => [t.id, t.count]));
     const clashing = new Set<string>();
     for (const [thing, near] of perThing(this.during({ startAt: from, endAt: to }))) for (const id of overbooked(near.map(takenOf), counts.get(thing)!)) clashing.add(id);
+    const mine = this.ownership();
     const may = new Map<string, Booking['may']>();
+    // Projet absent d'ici : encore chez un autre, ou effacé partout, rien ne le dit. Seuls la personne qui a réservé et un administrateur libèrent alors la salle.
+    const mayRelease = (r: SlotRow): boolean => mine(r) || this.s.service<PortfolioSharingOf>(PORTFOLIO_SHARING_SERVICE, () => () => 'none')() === 'admins';
     const mayOf = (r: SlotRow): Booking['may'] => {
       if (r.project_id === null) return 'change';
-      if (r.known_project === null) return this.mayRelease(r) ? 'cancel' : null;
+      if (r.known_project === null) return mayRelease(r) ? 'cancel' : null;
       if (!may.has(r.project_id)) may.set(r.project_id, this.mayTouch(r.project_id));
       const found = may.get(r.project_id)!;
-      return found === null && this.isClosed(r.project_id) && this.mayRelease(r) ? 'cancel' : found;
+      return found === null && this.isClosed(r.project_id) && mayRelease(r) ? 'cancel' : found;
     };
     return rows.map((r) => ({
       id: r.id,
@@ -445,7 +513,7 @@ export class BookingsService {
       item: r.known_item === null ? null : { id: r.known_item, ref: r.item_ref, title: r.item_title },
       itemId: r.item_id,
       createdBy: r.created_by,
-      mine: this.isMine(r),
+      mine: mine(r),
       seriesId: r.series_id,
       may: mayOf(r),
       clash: clashing.has(r.id),
@@ -461,13 +529,6 @@ export class BookingsService {
       throw e;
     }
     return this.mayWrite(projectId) ? null : new PosError('FORBIDDEN', 'Vous avez ce projet en lecture : sa réservation se lit seulement.');
-  }
-  /**
-   * Projet absent d'ici : encore chez un autre, ou effacé partout, rien ne le dit. Seuls la personne qui a réservé et un administrateur
-   * libèrent alors la salle.
-   */
-  private mayRelease(r: SlotRow): boolean {
-    return this.isMine(r) || this.s.service<PortfolioSharingOf>(PORTFOLIO_SHARING_SERVICE, () => () => 'none')() === 'admins';
   }
   /**
    * Projet à la corbeille ou clôturé : sa réservation ne se change plus, mais elle s'annule. Sans cette issue, un projet effacé garderait

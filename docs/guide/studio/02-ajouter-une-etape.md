@@ -66,7 +66,7 @@ Une décision prise par une autre personne est notée dans l’historique.
 1. Dans la colonne de l’étape, cliquez sur **+ Réunion**.
 2. Donnez son nom, puis choisissez « Obligatoire » ou « Facultative ».
 3. Dans **Demandée pour**, gardez « La sortie de l’étape », ou choisissez un point de validation.
-4. Précisez, si vous voulez, son type, son objectif et les rôles attendus.
+4. Précisez, si vous voulez, son objectif et les rôles attendus. Son type est demandé si la méthode a des types de réunion.
 5. Cliquez sur **Enregistrer le brouillon**.
 
 **À savoir :**

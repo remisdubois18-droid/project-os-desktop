@@ -3,6 +3,7 @@
  * `KEPT_HERE` ; une table de l'espace ne voyage que si `TEAM_TABLES` la nomme. Colonnes, clés et liens se lisent du schéma ; seules les règles que
  * le schéma ne dit pas sont écrites ici. Un essai refuse une table, une valeur unique ou une protection sans règle.
  */
+import { BRIEFING_MAX, PRIVATE_NOTE_MAX } from '../../../../core/contracts/api/meetings';
 import { writtenWith } from '../../../../core/team/rights/tables';
 import { isSealedTable } from '../../../../core/team/sealed';
 import type { Db } from '../../../db/sqlite';
@@ -51,6 +52,16 @@ export const TEAM_TABLES = [
 
 /** Champs JSON découpés par clé : deux personnes changent deux champs de la même fiche sans se gêner. */
 const SPLIT: Readonly<Record<string, readonly string[]>> = { items: ['fields'], projects: ['fields', 'role_assignments'], board_card_templates: ['fields'] };
+
+/**
+ * Textes qui s'enregistrent pendant la frappe, et leur longueur permise (D-1205) : personne n'a relu l'autre saisie en enregistrant la sienne. Écrits par
+ * deux personnes à la fois, ils se réunissent donc ligne à ligne (`core/domain/shared-text.ts`), au lieu d'en écarter un.
+ */
+export const SHARED_TEXTS: Readonly<Record<string, Readonly<Record<string, number>>>> = {
+  // Notes générales, notes d'un point et notes privées ont la même borne.
+  meeting_details: { general_notes: PRIVATE_NOTE_MAX, briefing: BRIEFING_MAX },
+  meeting_agenda: { notes: PRIVATE_NOTE_MAX },
+};
 
 /**
  * Colonnes qui n'ont de sens qu'ensemble : si l'une change, toutes partent, et la même saisie les donne toutes. `archived_at` et `archived_by`, et
@@ -252,6 +263,8 @@ export interface ExchangedTable {
   /** Colonnes de nombres ; les autres sont du texte. */
   numeric: ReadonlySet<string>;
   split: ReadonlySet<string>;
+  /** Textes réunis ligne à ligne, et leur longueur permise. */
+  shared: Readonly<Record<string, number>>;
   /** Colonnes qui partent ensemble, par colonne. */
   together: ReadonlyMap<string, readonly string[]>;
   /** Colonnes qui ne font jamais un conflit : dates et auteurs d'une saisie, rang, numéro. */
@@ -355,6 +368,7 @@ export function buildCatalog(db: Pick<Db, 'all'>, modules: readonly BackendModul
       notNull,
       numeric: new Set(info.columns.filter((c) => /INT|REAL|NUM/i.test(c.type)).map((c) => c.name)),
       split: new Set(SPLIT[name] ?? []),
+      shared: SHARED_TEXTS[name] ?? {},
       together,
       quiet,
       silent: isSealedTable(name),

@@ -1,0 +1,40 @@
+Licence de Project OS
+
+© 2026 remisdubois18-droid. Tous droits réservés.
+
+Le titulaire des droits est le propriétaire du compte GitHub « remisdubois18-droid », qui publie ce dépôt :
+https://github.com/remisdubois18-droid/project-os-desktop
+
+1. Ce qui est réservé
+
+« Project OS » désigne ici l'application, son code, ses textes, ses dessins et sa documentation. Ce n'est pas un logiciel
+libre. Sans l'accord écrit du titulaire, il n'est pas permis de le copier, de le modifier, de le redistribuer, de le vendre,
+de le publier sous un autre nom ou d'en tirer un autre produit.
+
+Le code est visible parce que ce dépôt est public. Pouvoir le lire ne donne pas le droit de le réutiliser. Les conditions
+d'utilisation de GitHub permettent à ses utilisateurs d'afficher ce dépôt et d'en créer une copie sur GitHub (« fork »).
+Aucun autre droit n'est accordé.
+
+2. Ce qui est permis
+
+La personne ou l'organisation à qui le titulaire a remis l'application peut l'installer sur ses ordinateurs et s'en servir
+pour son propre usage. Ce qu'elle crée avec Project OS lui appartient : ses données, ses documents, ses méthodes et ses modèles.
+
+Ce texte ne retire aucun des droits que la loi accorde à la personne qui utilise un logiciel.
+
+3. Logiciels libres et fichiers d'autres auteurs
+
+Project OS est livré avec des logiciels libres. Chacun reste sous sa propre licence, qui l'emporte sur ce texte. Leur liste,
+leurs licences, l'adresse de leurs codes sources et les droits accordés pour les bibliothèques sous LGPL sont dans
+LOGICIELS-LIBRES.txt et THIRD_PARTY_NOTICES.txt, livrés avec l'application.
+
+Dans ce dépôt, les fichiers d'autres auteurs (composants, polices, dictionnaires, fichiers d'essai) gardent aussi leur licence.
+
+4. Demander un accord
+
+https://github.com/remisdubois18-droid/project-os-desktop/issues
+
+---
+
+Project OS is proprietary software. All rights reserved. Public access to this repository grants no right to copy, modify,
+redistribute or sell it without the owner's written permission. Third-party components keep their own licences.
