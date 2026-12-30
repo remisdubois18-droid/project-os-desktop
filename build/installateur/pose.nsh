@@ -144,7 +144,7 @@ Function posJudgeFolder
       StrLen $1 "$PROGRAMFILES32\"
       StrCpy $1 $0 $1
       ${If} $1 != "$PROGRAMFILES32\"
-        StrCpy $posText "Pour tous les comptes de cet ordinateur, ${PRODUCT_NAME} s'installe seulement dans Program Files :$\r$\n$PROGRAMFILES64\${APP_FILENAME}"
+        StrCpy $posText "Pour tous les comptes de cet ordinateur, ${PRODUCT_NAME} s'installe seulement dans Program Files :$\r$\n$PROGRAMFILES64\${APP_FILENAME}"
       ${EndIf}
     ${EndIf}
   ${EndIf}
@@ -161,14 +161,14 @@ Function posJudgeFolder
       Call posFullPath
       Pop $2
       ${If} $0 == $2
-        StrCpy $posText "Ce dossier est celui de ${PRODUCT_NAME} installé pour tous les comptes de cet ordinateur :$\r$\n$0"
+        StrCpy $posText "Ce dossier est celui de ${PRODUCT_NAME} installé pour tous les comptes de cet ordinateur :$\r$\n$0"
       ${EndIf}
     ${EndIf}
   ${EndIf}
   StrLen $2 $0
   IntOp $2 $2 + ${POS_PLUS_LONG}
   ${If} $2 > 258 ; barre comprise, Windows s'arrête à 259 caractères
-    StrCpy $posText "Le chemin de ce dossier est trop long pour Windows :$\r$\n$0"
+    StrCpy $posText "Le chemin de ce dossier est trop long pour Windows :$\r$\n$0"
   ${EndIf}
   ${If} $posText == ""
   ${AndIf} $0 != $1
@@ -176,7 +176,7 @@ Function posJudgeFolder
     SetShellVarContext current
     ${If} $0 == "$DOCUMENTS\${PRODUCT_NAME}"
     ${OrIf} $0 == "$PROFILE\${PRODUCT_NAME}"
-      StrCpy $posText "Ce dossier est celui où ${PRODUCT_NAME} range vos Espaces de travail :$\r$\n$0"
+      StrCpy $posText "Ce dossier est celui où ${PRODUCT_NAME} range vos Espaces de travail :$\r$\n$0"
     ${EndIf}
     ${If} $installMode == "all"
       SetShellVarContext all
@@ -187,7 +187,7 @@ Function posJudgeFolder
       Call posForeignName
       Pop $2
       ${If} $2 != ""
-        StrCpy $posText "Ce dossier contient déjà autre chose que ${PRODUCT_NAME} (« $2 ») :$\r$\n$0"
+        StrCpy $posText "Ce dossier contient déjà autre chose que ${PRODUCT_NAME} (« $2 ») :$\r$\n$0"
       ${EndIf}
     ${EndIf}
   ${EndIf}
@@ -221,7 +221,7 @@ Function posChooseFolder
     StrCpy $posText "$6$\r$\n$\r$\nChoisissez un autre dossier."
     Return
   ${EndIf}
-  MessageBox MB_OKCANCEL|MB_ICONINFORMATION "$6$\r$\n$\r$\nLe programme aura son propre dossier :$\r$\n$0" IDOK posChooseAccepted
+  MessageBox MB_OKCANCEL|MB_ICONINFORMATION "$6$\r$\n$\r$\nLe programme aura son propre dossier :$\r$\n$0" IDOK posChooseAccepted
   StrCpy $posText "-" ; la personne préfère choisir : rien à ajouter
   Return
   posChooseAccepted:
@@ -262,7 +262,7 @@ Function posCheckWrite
   GetTempFileName $2 "$INSTDIR"
   ${IfNot} ${FileExists} "$INSTDIR\*.*"
   ${OrIfNot} ${FileExists} "$2"
-    StrCpy $posText "${PRODUCT_NAME} ne peut pas écrire dans ce dossier :$\r$\n$INSTDIR"
+    StrCpy $posText "${PRODUCT_NAME} ne peut pas écrire dans ce dossier :$\r$\n$INSTDIR"
   ${EndIf}
   ${If} $2 != ""
     Delete "$2"
@@ -630,7 +630,7 @@ Function posModeLeave
     ReadRegStr $0 HKLM "${INSTALL_REGISTRY_KEY}" InstallLocation
     ${If} $0 != ""
     ${AndIf} ${FileExists} "$0\${APP_EXECUTABLE_FILENAME}"
-      MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON2 "${PRODUCT_NAME} est déjà installé pour tous les comptes de cet ordinateur :$\r$\n$0$\r$\n$\r$\nCette installation restera en place : vous auriez deux ${PRODUCT_NAME}, avec deux raccourcis du même nom. Pour la mettre à jour, choisissez « Pour tous les comptes ».$\r$\n$\r$\nInstaller quand même un second ${PRODUCT_NAME} pour votre compte ?" IDYES +2
+      MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON2 "${PRODUCT_NAME} est déjà installé pour tous les comptes de cet ordinateur :$\r$\n$0$\r$\n$\r$\nCette installation restera en place : vous auriez deux ${PRODUCT_NAME}, avec deux raccourcis du même nom. Pour la mettre à jour, choisissez « Pour tous les comptes ».$\r$\n$\r$\nInstaller quand même un second ${PRODUCT_NAME} pour votre compte ?" IDYES +2
       Abort
     ${EndIf}
   ${EndIf}
@@ -656,7 +656,7 @@ Function posFolderPre
   ClearErrors
   ${If} $1 != ""
   ${AndIf} ${FileExists} "$1\${APP_EXECUTABLE_FILENAME}"
-    StrCpy $3 "${PRODUCT_NAME} $2 est déjà installé :$\r$\n$1$\r$\n$\r$\nIl sera remplacé par la version ${VERSION}. Vos Espaces de travail, vos sauvegardes et vos réglages sont conservés."
+    StrCpy $3 "${PRODUCT_NAME} $2 est déjà installé :$\r$\n$1$\r$\n$\r$\nIl sera remplacé par la version ${VERSION}. Vos Espaces de travail, vos sauvegardes et vos réglages sont conservés."
     ${If} $2 != ""
       ${VersionCompare} "$2" "${VERSION}" $4
       ${If} $4 == "1"
