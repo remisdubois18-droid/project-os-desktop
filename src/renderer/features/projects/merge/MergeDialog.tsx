@@ -17,7 +17,9 @@ import { Button, FormField, Modal } from '../../../components/ui';
 import type { CopyCall } from '../project-copy/project-copy-run';
 import { RepeatNotice } from '../status-repeat/RepeatNotice';
 import { useLateSuccessors } from '../tasks/use-late-successors';
+import { tellMyDay } from '../time/my-day-store';
 import { TimerNotice } from '../time/StopTimer';
+import { MARKS_LEFT } from '../transfer/carry-over';
 import { mergePlan, performMerge, readMergeSource, undoMerge, type MergeDone, type MergeSource } from './merge-run';
 import './merge.css';
 
@@ -98,6 +100,7 @@ export function mergeGains(plan: MergePlan): string {
     ...many(plan.files.length, 'pièce jointe', 'pièces jointes'),
     ...many(plan.parts.length, 'personne affectée', 'personnes affectées'),
     ...many(plan.links.length, 'lien', 'liens'),
+    ...many(plan.marks.reminders.length, 'rappel', 'rappels'),
     ...many(plan.runsheets.length, 'déroulé', 'déroulés'),
     ...many(plan.bookings.length, 'réservation', 'réservations'),
     ...many(plan.children.length, 'sous-élément', 'sous-éléments'),
@@ -112,7 +115,7 @@ export function mergeNotes(plan: MergePlan, keep: Item, drop: Item): string[] {
   return [
     gains ? `${keep.ref} reçoit de ${drop.ref} : ${gains}.` : `${drop.ref} n’apporte rien de plus à ${keep.ref}.`,
     ...(plan.refs.length > 0 ? [`${plural(new Set(plan.refs.map((r) => r.itemId)).size, 'élément qui désignait', 'éléments qui désignaient')} ${drop.ref} ${new Set(plan.refs.map((r) => r.itemId)).size > 1 ? 'désigneront' : 'désignera'} ${keep.ref}.`] : []),
-    `${drop.ref} part à la corbeille avec son historique, son avancement, son reste à faire, ses rappels, sa couverture et ses points de réunion.`,
+    `${drop.ref} part à la corbeille avec son historique, son avancement, son reste à faire, sa couverture, ses points de réunion et ses dates dans les variantes du planning.`,
     `${keep.ref} garde son statut et son avancement.`,
     ...(files.length > 0 ? [`${files.length > 1 ? 'Non reprises, car absentes de ce poste ou modifiées hors de l’application' : 'Non reprise, car absente de ce poste ou modifiée hors de l’application'} : ${files.map((f) => `« ${f} »`).join(', ')}.`] : []),
     ...(links > 0 ? [`${plural(links, 'lien non repris', 'liens non repris')} : venu d’un autre projet, ou qui tournerait en rond.`] : []),
@@ -124,7 +127,7 @@ export function mergeNotes(plan: MergePlan, keep: Item, drop: Item): string[] {
 }
 
 export const mergedText = (done: MergeDone): string =>
-  `${done.drop.ref} est fusionné dans ${done.keep.ref} « ${done.keep.title} ».${done.linksRefused > 0 ? ` ${plural(done.linksRefused, 'lien refusé par le projet n’a pas été repris', 'liens refusés par le projet n’ont pas été repris')}.` : ''}${done.filesLeft.length > 0 ? ` Pièce jointe modifiée hors de l’application, restée avec ${done.drop.ref} : ${done.filesLeft.map((f) => `« ${f} »`).join(', ')}.` : ''}`;
+  `${done.drop.ref} est fusionné dans ${done.keep.ref} « ${done.keep.title} ».${done.linksRefused > 0 ? ` ${plural(done.linksRefused, 'lien refusé par le projet n’a pas été repris', 'liens refusés par le projet n’ont pas été repris')}.` : ''}${done.filesLeft.length > 0 ? ` Pièce jointe modifiée hors de l’application, restée avec ${done.drop.ref} : ${done.filesLeft.map((f) => `« ${f} »`).join(', ')}.` : ''}${done.marksLeft > 0 ? ` ${MARKS_LEFT}` : ''}`;
 
 const PICKS: readonly MergePick[] = ['keep', 'drop', 'both'];
 
@@ -141,7 +144,11 @@ function MergeForm({ projectId, source, onClose, onMerged }: MergeDialogProps & 
   const planned = mergePlan(source, { keepId, picks });
 
   const undo = (done: MergeDone) => void undoMerge(callAny, atomic, done).then(
-    (stuck) => (stuck > 0 ? toast.error('Fusion annulée, sauf les pièces jointes', [`${plural(stuck, 'pièce copiée reste', 'pièces copiées restent')} sur ${done.keep.ref} : retirez-${stuck > 1 ? 'les' : 'la'} à la main.`]) : toast.success('C’est annulé.')),
+    (stuck) => {
+      tellMyDay();
+      if (stuck > 0) toast.error('Fusion annulée, sauf les pièces jointes', [`${plural(stuck, 'pièce copiée reste', 'pièces copiées restent')} sur ${done.keep.ref} : retirez-${stuck > 1 ? 'les' : 'la'} à la main.`]);
+      else toast.success('C’est annulé.');
+    },
     (e: unknown) => toast.error('Rien n’a été annulé', [(e as Error).message]),
   );
   const submit = async () => {
@@ -151,6 +158,7 @@ function MergeForm({ projectId, source, onClose, onMerged }: MergeDialogProps & 
     try {
       const done = await performMerge(callAny, atomic, source, { keepId, picks });
       onClose();
+      tellMyDay();
       onMerged?.(done.keep.id);
       toast.success(mergedText(done), { actions: [{ label: 'Annuler', run: () => undo(done) }], about: [done.keep.id, done.drop.id] });
       sayLate(replannedBy(def, done.keep, done.plan));

@@ -14,10 +14,10 @@ import { renderPlain } from '../../../../core/domain/rich-text';
 import { searchFold } from '../../../../core/domain/search-text';
 import { foldText } from '../../../../core/domain/text';
 import { periodOf } from '../../../../core/finance/workload';
-import { dateOf, roleOf } from './common';
+import { roleOf } from './common';
 import { orderColumn, rankForIndex, type Card, type DropPlan, type KeyDirection, type KeyMove } from './kanban-order';
 import { isModuleColumn } from '../../../../core/domain/view-columns';
-import { dueOr } from '../../../../core/domain/work-due';
+import { dueShown } from '../../../../core/domain/work-due';
 import { FilterRulesSchema, type FilterRules } from '../../../../core/contracts/filter-rules';
 import { filledRules, readyRules, ruleCount, rulesHold, type RuleField } from '../../../../core/domain/filter-rules';
 import { LABEL_FIELD, itemFilterValue } from '../../../../core/domain/item-filter-fields';
@@ -110,7 +110,7 @@ export function makeFilterEnv(args: { def: MethodDefinition; items: readonly Ite
     },
     dueOf: (c) => {
       const item = byId.get(c.id);
-      return item ? dueOr(args.def, item, dateOf(args.def, item, 'due', 'date')) : null;
+      return item ? dueShown(args.def, item) : null;
     },
     late: args.late,
     today: args.today,

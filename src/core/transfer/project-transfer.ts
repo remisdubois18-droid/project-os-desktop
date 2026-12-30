@@ -4,6 +4,7 @@
  * y devient un type de là-bas, chaque information y garde sa place par sa clé, son rôle ou son nom. Ce qui n'a pas de place est rendu, pour être
  * dit **avant** le clic ; une information obligatoire là-bas et vide ici empêche le geste. Rien n'est deviné.
  */
+import type { AssignmentPart } from '../contracts/api/resources';
 import type { FieldValue, FieldValues, Item } from '../contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { autoMatch, normalizeLabel } from '../imports/convert';
@@ -96,8 +97,19 @@ export interface MovableBooking {
   movable: boolean;
 }
 
+/** Partage du travail d'un élément entre des personnes de la liste. */
+export interface Share {
+  personId: string;
+  percent: number;
+}
+/** Une personne retirée de la liste ne se réaffecte pas : sa part revient au responsable, comme avant. */
+export const sharesToWrite = (parts: readonly AssignmentPart[]): Share[] => parts.flatMap((p) => (p.personId === null ? [] : [{ personId: p.personId, percent: p.percent }]));
+
 export interface TransferInput {
   bookings?: readonly MovableBooking[];
+  /** Partage du travail, par élément d'ici ; `sharedTypes` : types de là-bas qui en portent un ; vide si la personne ne peut pas l'écrire. */
+  shares?: ReadonlyMap<string, readonly AssignmentPart[]>;
+  sharedTypes?: ReadonlySet<string>;
   /** La personne peut écrire les déroulés du projet d'arrivée ; sinon ils ne partent pas. */
   canPilot: boolean;
   mode: TransferMode;
@@ -136,6 +148,9 @@ export interface TransferPlan {
   /** Réservations qui suivent leur élément (déplacement seulement), et celles qui restent ici. */
   bookings: MovableBooking[];
   bookingsStay: number;
+  /** Partage à écrire là-bas, par élément d'ici, et le nombre de ceux qui n'y ont pas de place. */
+  shares: Map<string, Share[]>;
+  sharesLeft: number;
 }
 
 export function planTransfer(input: TransferInput): { ok: true; transfer: TransferPlan } | { ok: false; message: string } {
@@ -254,7 +269,12 @@ export function planTransfer(input: TransferInput): { ok: true; transfer: Transf
   const pointing = mode === 'copy' ? 0 : stays.filter((i) => (refKeys.get(i.typeKey) ?? []).some((k) => linkedIds(i.fields[k]).some((id) => ids.has(id)))).length;
   const booked = (input.bookings ?? []).filter((b) => ids.has(b.itemId));
   const bookings = mode === 'copy' ? [] : booked.filter((b) => b.movable);
-  return { ok: true, transfer: { ticked, archived, archivedLeft: all.size - ids.size, pointing, runsheetsStay: mode === 'copy' ? 0 : sheets.filter((r) => r.launched).length, runsheetsRefused: input.canPilot ? 0 : going.length, bookings, bookingsStay: booked.length - bookings.length, plan: { ...planned.plan, description: '', projectFields: {}, phases: [], items: out }, paths, lost: [...lost], statusReset } };
+  const shared = out.flatMap((i) => {
+    const parts = sharesToWrite(input.shares?.get(i.sourceId) ?? []);
+    return parts.length > 0 ? [{ id: i.sourceId, parts, fits: input.sharedTypes?.has(i.typeKey) === true }] : [];
+  });
+  const shares = new Map(shared.filter((s) => s.fits).map((s) => [s.id, s.parts]));
+  return { ok: true, transfer: { ticked, archived, archivedLeft: all.size - ids.size, pointing, runsheetsStay: mode === 'copy' ? 0 : sheets.filter((r) => r.launched).length, runsheetsRefused: input.canPilot ? 0 : going.length, bookings, bookingsStay: booked.length - bookings.length, shares, sharesLeft: shared.length - shares.size, plan: { ...planned.plan, description: '', projectFields: {}, phases: [], items: out }, paths, lost: [...lost], statusReset } };
 }
 
 /** Un déplacement garde les cases cochées ; une copie les décoche, comme toute copie. */

@@ -340,7 +340,7 @@ export function computeCockpit(def: MethodDefinition, items: Item[], today: stri
     .map((i) => {
       const type = findType(def, i.typeKey);
       const messages = type ? evaluateRules(type, { title: i.title, state: i.state, fields: i.fields }).warnings.map((w) => w.message) : [];
-      return { ...cockpitEntry(def, i, roleDate(type, i.fields, 'due')), messages };
+      return { ...cockpitEntry(def, i, dueOr(def, i, roleDate(type, i.fields, 'due'))), messages };
     })
     .filter((e) => e.messages.length > 0)
     .sort(byDateThenRef);

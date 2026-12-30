@@ -12,7 +12,7 @@
 import type { PlanningCalendar, PlanningCalendarKey, PlanningDays, PlanningRow } from '../contracts/api/planning';
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
-import { assigneeOf } from '../reminders/compute';
+import { assigneeOf } from '../reminders/work';
 import { dayNumber, fromDayNumber, isIsoDate } from './dates';
 import { findType, roleDate } from './method-model';
 import { calendarFor, normalizeName, type WorkcalCalendars } from './workcal-resolve';

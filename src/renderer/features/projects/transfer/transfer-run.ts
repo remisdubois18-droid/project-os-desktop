@@ -3,6 +3,7 @@
  * (`core/transfer`), écrire par la suite de la duplication (`runProjectCopy`) dans un seul lot, en entier ou pas du tout. Un déplacement remet
  * ensuite le statut, puis met les éléments d'ici à la corbeille ; « Annuler » fait l'inverse, si rien n'a changé là-bas depuis.
  */
+import type { AssignmentPart } from '../../../../core/contracts/api/resources';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { parentsIn, typesWithVat, withOwnVat } from '../../../../core/vat';
 import type { BoardDoneState } from '../../../../core/contracts/api/boards';
@@ -15,6 +16,7 @@ import { readLentHere, readProjectSource, runProjectCopy, writePlannedRunsheet, 
 import type { PersonLeftOut } from '../project-copy/project-copy-people';
 import { refusalOf } from '../views/card-copy-run';
 import { moveBooking, readMovableBookings } from './booking-move';
+import { giveMarks, readMarks, readShares, sharedTypes } from './carry-over';
 
 export interface TransferSource extends SourceRead {
   /** Le projet n'est que prêté à ce poste : rien n'en sort. */
@@ -22,6 +24,8 @@ export interface TransferSource extends SourceRead {
   /** Cartes dont la case « Terminé » est cochée. */
   done: ReadonlySet<string>;
   bookings: MovableBooking[];
+  /** Partage du travail entre les personnes, par élément. */
+  shares: ReadonlyMap<string, readonly AssignmentPart[]>;
 }
 
 export async function readTransferSource(call: CopyCall, projectId: string): Promise<TransferSource> {
@@ -29,7 +33,8 @@ export async function readTransferSource(call: CopyCall, projectId: string): Pro
   const source = await readProjectSource(call, projectId);
   // Une copie partielle refuse cette lecture ; rien n'en sort de toute façon.
   const done = source.detail.project.copy === true ? [] : ((await call('board.getDone', { projectId })) as BoardDoneState).done.map((d) => d.itemId);
-  return { ...source, lentHere, done: new Set(done), bookings: await readMovableBookings(call, projectId) };
+  const shares = source.detail.project.copy === true ? new Map() : await readShares(call, projectId, source.detail.method.definition);
+  return { ...source, lentHere, done: new Set(done), bookings: await readMovableBookings(call, projectId), shares };
 }
 
 export interface TransferRequest {
@@ -65,6 +70,8 @@ export function transferPlan(source: TransferSource, target: ProjectDetail, r: T
     source: { ...source.input, items: source.input.items.map((i) => withOwnVat(source.detail.method.definition, source.detail.project.fields, i, parentsIn(source.items))) },
     done: source.done,
     bookings: source.bookings,
+    shares: source.shares,
+    sharedTypes: hasTeamRight(target.project, 'temps') ? sharedTypes(target.method.definition) : new Set(),
     canPilot: hasTeamRight(target.project, 'pilotage'),
     states: new Map(source.items.map((i) => [i.id, i.state])),
     from: carrying(source.detail.method.definition),
@@ -92,6 +99,8 @@ export interface TransferDone {
   /** Réservations passées là-bas, avec leur élément d'ici ; `bookingsLeft` : celles que l'autre projet a refusées. */
   bookings: { id: string; sourceId: string; madeId: string }[];
   bookingsLeft: number;
+  /** « Suivre », place dans le plan du jour ou rappels qui n'ont pas pu suivre. */
+  marksLeft: number;
   /** Projet de départ. */
   projectId: string;
   /** Projet d'arrivée, et le dernier événement de son Journal à la fin du geste : « Annuler » refuse tout ajout venu après. */
@@ -115,6 +124,7 @@ export async function performTransfer(call: CopyCall, atomic: Atomic<CopyCall>, 
   if (!planned.ok) throw new Error(planned.message);
   const { transfer } = planned;
   const revOf = new Map(source.items.map((i) => [i.id, i.rev]));
+  const marks = request.mode === 'move' ? await readMarks(call) : null;
   return atomic(async (inBatch) => {
     const newIds = new Map<string, string>();
     const runsheetIds: string[] = [];
@@ -130,6 +140,8 @@ export async function performTransfer(call: CopyCall, atomic: Atomic<CopyCall>, 
     const last = [...sourceIds].reverse();
     let statusLeft = 0;
     const bookings: TransferDone['bookings'] = [];
+    let marksLeft = 0;
+    for (const [id, parts] of transfer.shares) await inBatch('resources.assign', { projectId: targetId, itemId: newIds.get(id)!, parts });
     if (request.mode === 'move') {
       // Les sous-éléments d'abord : un parent se termine souvent après eux.
       for (const id of last) {
@@ -157,12 +169,14 @@ export async function performTransfer(call: CopyCall, atomic: Atomic<CopyCall>, 
         if (now.rev !== revOf.get(id)) throw new Error(`${now.ref} vient de changer : rien n’a été déplacé. Recommencez.`);
         await inBatch('items.delete', { id, rev: now.rev });
       }
+      // L'élément d'ici garde ses repères dans la corbeille, où ils ne se voient pas : « Annuler » les retrouve.
+      if (marks) for (const id of sourceIds) marksLeft += (await giveMarks(inBatch, marks(id), id, newIds.get(id)!)).left;
     }
     for (const sheet of transfer.plan.runsheets) runsheetIds.push((await writePlannedRunsheet(inBatch, targetId, sheet, (id) => newIds.get(id)!, written.peopleLeftOut)).id);
     const made: Item[] = [];
     for (const id of sourceIds) made.push((await inBatch('items.get', { id: newIds.get(id)! })) as Item);
     const [latest] = (await inBatch('history.list', { projectId: targetId, limit: 1 })) as HistoryEvent[];
-    return { mode: request.mode, plan: transfer, made, sourceIds, statusLeft, peopleLeftOut: written.peopleLeftOut, runsheetIds,  bookings, bookingsLeft: transfer.bookings.length - bookings.length, projectId, targetId, lastSeq: latest?.seq ?? 0 };
+    return { mode: request.mode, plan: transfer, made, sourceIds, statusLeft, peopleLeftOut: written.peopleLeftOut, runsheetIds, bookings, bookingsLeft: transfer.bookings.length - bookings.length, marksLeft, projectId, targetId, lastSeq: latest?.seq ?? 0 };
   }).catch((e: unknown) => {
     throw e instanceof Error && !('code' in e) ? e : new Error(refusalOf(e));
   });

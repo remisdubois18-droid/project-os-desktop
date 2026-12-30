@@ -749,7 +749,7 @@ export function ItemEditor({
       {person && <Avatar name={person} />}
       {late && f.key === lateKey && (tile || lateKey !== type.roles?.due) && typeof item.fields[f.key] === 'string' && <LateDays due={String(item.fields[f.key])} who={assigneeOf(method.definition, item)} />}
       {/* Chantier IA-ANON (relance 1) : marque d'un module à côté du champ (« rempli par l'assistant »). */}
-      {item && itemFieldMarks().map((m) => m.renderField && <div key={m.key}>{m.renderField({ projectId, item, type, dirty, fieldKey: f.key })}</div>)}
+      {item && itemFieldMarks().map((m) => m.renderField && <div key={m.key}>{m.renderField({ projectId, item, type, def: method.definition, dirty, fieldKey: f.key })}</div>)}
     </div>
     );
   };
@@ -759,7 +759,7 @@ export function ItemEditor({
     item &&
     itemFieldMarks()
       .filter((m) => m.placement === placement)
-      .map((m) => <div key={m.key}>{m.render({ projectId, item, type, dirty, ...(onOpenItem ? { sheet: { method, items, writable: !readOnly, teamRights, openItem: onOpenItem } } : {}) })}</div>);
+      .map((m) => <div key={m.key}>{m.render({ projectId, item, type, def: method.definition, dirty, ...(onOpenItem ? { sheet: { method, items, writable: !readOnly, teamRights, openItem: onOpenItem } } : {}) })}</div>);
 
   // D-930 : fichiers et courriels déposés sur la fiche, joints ici ou repris en tâche reliée.
   const dropTarget: DropTarget | null =
