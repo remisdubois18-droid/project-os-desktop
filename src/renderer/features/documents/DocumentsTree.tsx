@@ -14,6 +14,7 @@ import { MenuButton } from '../../components/Menu';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
+import { pushTo } from '../../../core/domain/grouping';
 import { concernsDocuments } from './common';
 
 export type FolderDialogState = { kind: 'create'; parentId: string | null } | { kind: 'rename' | 'move'; folder: FolderNode };
@@ -163,7 +164,7 @@ export function DocumentsTree({ shelves, hits, current, writable, removeNote = n
   const loose: SearchHit[] = [];
   for (const h of hits) {
     const place = shelves.places[h.document.item.id];
-    if (place && findFolder(tree, place)) inFolder.set(place, [...(inFolder.get(place) ?? []), h]);
+    if (place && findFolder(tree, place)) pushTo(inFolder, place, h);
     else loose.push(h);
   }
   const countIn = (f: FolderNode): number => (inFolder.get(f.id)?.length ?? 0) + f.children.reduce((n, c) => n + countIn(c), 0);
