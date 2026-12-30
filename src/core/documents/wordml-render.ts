@@ -8,7 +8,7 @@ import {
   SLOT_NAME_PATTERN,
   TAG_PREFIX,
   type PlaceholderName,
-  EMPTY_LIST_TEXT,
+  emptyListText,
   atomsOf,
   type Match,
   matchesOf,
@@ -37,7 +37,8 @@ export interface RenderCell {
 
 export interface RenderModel {
   scalars: Record<string, RenderCell>;
-  lists: Record<string, { label: string; rows: { key: string; cells: Record<string, RenderCell> }[] }>;
+  /** `toFill` : tableau que la personne remplit dans le document ; sans ligne, il dit « À compléter », jamais « Aucun élément ». */
+  lists: Record<string, { label: string; rows: { key: string; cells: Record<string, RenderCell> }[]; toFill?: true }>;
   /** Données d'exemple, sans nombre : un graphique montre alors des parts inventées (aperçu d'un modèle). */
   sample?: true;
 }
@@ -321,7 +322,7 @@ export class Renderer {
         rewriteParagraph(p, (m, rPr) => {
           if (m.name?.slot === slot && m.name.column) {
             const nodes = first
-              ? [el('w:sdt', {}, [el('w:sdtPr', {}, [el('w:alias', { 'w:val': list.label.slice(0, 250) }), el('w:tag', { 'w:val': emptyListTag(slot) }), el('w:id', { 'w:val': String(this.nextId++) })]), el('w:sdtContent', {}, [makeRun(rPr, textChildren(EMPTY_LIST_TEXT))])])]
+              ? [el('w:sdt', {}, [el('w:sdtPr', {}, [el('w:alias', { 'w:val': list.label.slice(0, 250) }), el('w:tag', { 'w:val': emptyListTag(slot) }), el('w:id', { 'w:val': String(this.nextId++) })]), el('w:sdtContent', {}, [makeRun(rPr, textChildren(emptyListText(list)))])])]
               : [];
             first = false;
             return nodes;

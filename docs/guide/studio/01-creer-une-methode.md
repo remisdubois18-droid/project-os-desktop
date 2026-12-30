@@ -45,7 +45,7 @@ Rien n’est publié à ce stade. La fenêtre d’essai est décrite à la page 
 
 ## Les autres façons de créer
 
-**Nouvelle méthode** propose cinq choix. L’assistant est l’un d’eux. Voici les quatre autres :
+**Nouvelle méthode** propose cinq choix, ou six quand un service d’IA est connecté. L’assistant est l’un d’eux. Voici les quatre autres :
 
 ![Page Méthodes : cinq façons de créer, puis les méthodes fournies](../images/img-studio-galerie.webp)
 

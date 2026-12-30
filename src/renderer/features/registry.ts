@@ -76,7 +76,7 @@ import { runsheetsFeature } from './runsheets';
 // Ajouter une tâche depuis n'importe quel logiciel (D-747).
 import { quickAddFeature } from './my-work/quick-window';
 import type { ReactNode } from 'react';
-import type { AnalysisRenderer, CockpitCard, DocumentGenerator, FeatureModule, ItemFieldMarks, MeetingPanel, MeetingRoomGesture, MeetingTranscriber, ModulePanel, ModulePanelPlacement, ProjectDaysProps, ProjectSheetPanel, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
+import type { AnalysisRenderer, CockpitCard, DocumentGenerator, FeatureModule, ItemFieldMarks, MeetingPanel, MeetingRoomGesture, MeetingTranscriber, ModulePanel, ModulePanelPlacement, OpenedByContext, ProjectDaysProps, ProjectSheetPanel, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
   studioHomeFeature,
@@ -171,6 +171,11 @@ export function itemFieldMarks(): ItemFieldMarks[] {
 /** Actions des modules dans la barre des vues de la méthode (export des vues). */
 export function viewActions(): ViewAction[] {
   return FEATURES.flatMap((f) => f.viewActions ?? []).sort((a, b) => a.order - b.order);
+}
+
+/** Qui d'autre a ouvert cet élément (D-1205) ; rien quand aucun module ne le sait. */
+export function openedBy(ctx: OpenedByContext): ReactNode {
+  return FEATURES.find((f) => f.openedBy)?.openedBy?.(ctx) ?? null;
 }
 
 /** Panneaux des modules dans l'écran d'une réunion (enregistrement). */

@@ -93,6 +93,17 @@ function MemberRow({ team, member, place, present, runner, onAddDevice, onRename
     });
     if (ok) await runner.run(() => call('team.setAdmin', { memberId: member.id, admin: giving }));
   };
+  const setSuppliers = async () => {
+    const giving = !member.suppliers;
+    const ok = await askConfirm({
+      title: giving ? `Donner le droit « Fournisseurs » à ${member.name} ?` : `Retirer le droit « Fournisseurs » à ${member.name} ?`,
+      message: giving ? 'Cette personne pourra ajouter, changer et retirer les fiches de l’annuaire, pour toute l’équipe.' : 'Cette personne lira encore l’annuaire. Ce qu’elle y a déjà écrit reste.',
+      confirmLabel: giving ? 'Donner ce droit' : 'Retirer ce droit',
+      cancelLabel: 'Annuler',
+      danger: !giving,
+    });
+    if (ok) await runner.run(() => call('team.setSuppliersRight', { memberId: member.id, given: giving }));
+  };
   const [leaving, setLeaving] = useState(false);
   const remove = async () => {
     if (member.me || toHandOver(team.projects, member.id).length + notYetReceived(team.projects, member.id).length > 0) return setLeaving(true);
@@ -116,6 +127,8 @@ function MemberRow({ team, member, place, present, runner, onAddDevice, onRename
       ? [
           { key: 'rename', label: 'Renommer…', onSelect: () => onRename({ kind: 'member', id: member.id }) },
           ...(member.me || (gone && !member.admin) ? [] : [{ key: 'admin', label: member.admin ? 'Retirer le rôle d’administrateur…' : 'Nommer administrateur…', onSelect: () => void setAdmin(), ...senior }]),
+          // Un administrateur l'a toujours (D-1207).
+          ...(member.admin || (gone && !member.suppliers) ? [] : [{ key: 'suppliers', label: member.suppliers ? 'Retirer le droit « Fournisseurs »…' : 'Donner le droit « Fournisseurs »…', onSelect: () => void setSuppliers() }]),
           ...(theirs ? [{ key: 'sheet', label: 'Annuler sa feuille de secours…', onSelect: () => setCancelling(true) }] : []),
         ]
       : []),
@@ -133,7 +146,7 @@ function MemberRow({ team, member, place, present, runner, onAddDevice, onRename
       <Avatar name={member.name} />
       <div className="team-row-main">
         <span className="team-row-title">
-          {member.name} {member.me && <Badge tone="info">Vous</Badge>} {member.admin && <Badge>Administrateur</Badge>}
+          {member.name} {member.me && <Badge tone="info">Vous</Badge>} {member.admin ? <Badge>Administrateur</Badge> : member.suppliers && <Badge>Fournisseurs</Badge>}
         </span>
         <span className="muted small">
           {conflict ? 'Ordinateurs à départager' : gone ? 'Plus d’ordinateur dans l’équipe' : projectsText(team, member)}

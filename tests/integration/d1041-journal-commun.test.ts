@@ -1,7 +1,7 @@
 /** D-1041 : le journal commun des fournisseurs et des salles dit à chacun qui a changé quoi, d'après les envois signés de l'équipe. */
 import { describe, expect, it } from 'vitest';
 import { testEnv } from '../helpers/backend';
-import { ana, equipeAssemblee, projetPartage, tour, type Ordinateur } from '../helpers/equipe-assemblee';
+import { ana, equipeAssemblee, projetPartage, tientLesFournisseurs, tour, type Ordinateur } from '../helpers/equipe-assemblee';
 
 const vide = { otherNames: [] as string[], contact: '', phone: '', email: '', address: '', notes: '' };
 const salle = { kind: 'room' as const, place: '', count: 1, notes: '' };
@@ -14,6 +14,7 @@ describe('en équipe', () => {
     await ana.call('suppliers.addNames', { names: ['Ancien un', 'Ancien deux'] });
     await new Promise((fait) => setTimeout(fait, 5));
     const { bo } = await projetPartage();
+    await tientLesFournisseurs(bo);
     const f = await ana.call('suppliers.add', { ...vide, name: 'Nord' });
     await tour(ana, bo);
     const chezBo = (await bo.call('suppliers.list', {})).suppliers.find((c) => c.id === f.id)!;
@@ -32,6 +33,29 @@ describe('en équipe', () => {
     // Ajoutées avant l'équipe : Bo les voit arriver en une ligne, de la part d'Ana.
     expect(b.some(([qui, t]) => qui === 'Ana' && /^2 fiches .* : Ancien un, Ancien deux$/.test(t!))).toBe(true);
     expect(JSON.stringify([a, b])).not.toContain('0102030405');
+  }, 90_000);
+
+  it('une horloge en retard ne range pas un changement avant ce qu’il change ; son heure est à vérifier (D-1209)', async () => {
+    const { bo } = await projetPartage();
+    await tientLesFournisseurs(bo);
+    await ana.call('suppliers.add', { ...vide, name: 'Nord' });
+    await tour(ana, bo);
+    const chezBo = (await bo.call('suppliers.list', {})).suppliers[0]!;
+    const { now, clockNow } = bo.s;
+    Object.assign(bo.s, { now: () => '2024-01-05T09:00:00.000Z', clockNow: () => '2024-01-05T09:00:00.000Z' });
+    await bo.call('suppliers.update', { ...chezBo, phone: '02' });
+    Object.assign(bo.s, { now, clockNow });
+    await ana.call('suppliers.add', { ...vide, name: 'Sud' });
+    await tour(bo, ana, bo);
+    for (const o of [ana, bo]) {
+      const { lines } = await o.call('suppliers.history', {});
+      expect(lines.map((l) => [l.text, l.late ?? false])).toEqual([
+        ['Fiche de « Sud » ajoutée à l’annuaire', false],
+        ['Fiche de « Nord » modifiée (Téléphone)', true],
+        ['Fiche de « Nord » ajoutée à l’annuaire', false],
+      ]);
+    }
+    expect((await ana.call('suppliers.changes', {})).changes).toMatchObject([{ name: 'Nord', late: true }]);
   }, 90_000);
 
   it('salles et réservations : ajout, réservation, déplacement, annulation par un autre', async () => {

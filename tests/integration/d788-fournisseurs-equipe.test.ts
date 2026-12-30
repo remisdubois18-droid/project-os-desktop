@@ -1,7 +1,7 @@
 /** D-788 avec l'équipe assemblée : l'annuaire est à toute l'équipe. */
 import { describe, expect, it } from 'vitest';
 import { supplierTwins } from '../../src/core/suppliers';
-import { ana, equipeAssemblee, membre, projetPartage, tour, type Ordinateur } from '../helpers/equipe-assemblee';
+import { ana, equipeAssemblee, membre, projetPartage, tientLesFournisseurs, tour, type Ordinateur } from '../helpers/equipe-assemblee';
 
 equipeAssemblee();
 const vide = { otherNames: [] as string[], contact: '', phone: '', email: '', address: '', notes: '' };
@@ -10,6 +10,7 @@ const lues = async (o: Ordinateur) => (await o.call('suppliers.list', {})).suppl
 describe('D-788, équipe assemblée', () => {
   it('une fiche arrive chez l’autre, qui la complète et la retire ; deux saisies différentes se gardent toutes les deux', async () => {
     const { bo } = await projetPartage();
+    await tientLesFournisseurs(bo);
     const f = await ana.call('suppliers.add', { ...vide, name: 'Nord' });
     await tour(ana, bo);
     expect((await bo.call('suppliers.list', {})).inTeam).toBe(true);
@@ -26,6 +27,7 @@ describe('D-788, équipe assemblée', () => {
 
   it('la même fiche ajoutée des deux côtés : les deux restent, puis se réunissent', async () => {
     const { bo } = await projetPartage();
+    await tientLesFournisseurs(bo);
     await ana.call('suppliers.add', { ...vide, name: 'Nord', phone: '01' });
     await bo.call('suppliers.add', { ...vide, name: 'nord', email: 'nord@exemple.fr' });
     await tour(ana, bo, ana);
@@ -41,6 +43,7 @@ describe('D-788, équipe assemblée', () => {
 
   it('réunions croisées (1+2 chez Ana, 2+3 chez Bo) : il reste deux fiches de même nom, à réunir (EQ-11)', async () => {
     const { bo } = await projetPartage();
+    await tientLesFournisseurs(bo);
     for (const [n, d] of [['Un', { phone: '01' }], ['Deux', { email: 'deux@exemple.fr' }], ['Trois', { address: 'Rue du Trois' }]] as const) await ana.call('suppliers.add', { ...vide, name: n, ...d });
     await tour(ana, bo);
     const parId = async (o: Ordinateur) => (await lues(o)).sort((a, b) => (a.id < b.id ? -1 : 1));
@@ -62,6 +65,7 @@ describe('D-788, équipe assemblée', () => {
 
   it('chacun réunit les deux mêmes fiches en gardant l’autre : il en reste une, pas zéro', async () => {
     const { bo } = await projetPartage();
+    await tientLesFournisseurs(bo);
     await ana.call('suppliers.add', { ...vide, name: 'Nord', phone: '01' });
     await bo.call('suppliers.add', { ...vide, name: 'Nord', phone: '01' });
     await tour(ana, bo, ana);

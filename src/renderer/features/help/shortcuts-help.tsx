@@ -59,7 +59,7 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
   {
     title: 'Listes, Kanban, calendrier et planning',
     rows: [
-      { keys: 'F', does: 'Ouvrir le filtre, quand la case « Touches f, x, e, d et l » de la fenêtre « Filtrer » est cochée.' },
+      { keys: 'F', does: 'Ouvrir le filtre, quand la case « Touches f, x, e, d et l » de la fenêtre « Filtrer » est cochée. Cliquez d’abord dans la liste ou le tableau.' },
       { keys: 'X', does: 'Effacer le filtre, avec la même case cochée.' },
       { keys: 'Ctrl + Z', does: 'Annuler le dernier geste, puis les précédents.' },
     ],
@@ -110,7 +110,7 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
     title: 'Tableau blanc et schémas',
     rows: [
       { keys: 'Flèche haut ou bas', does: 'Dans le plan : choisir un élément.' },
-      { keys: 'Alt + N', does: 'Ajouter un élément.' },
+      { keys: 'Alt + N', does: 'Ajouter un élément, après un clic dans le dessin ou dans le plan.' },
       { keys: 'F2', does: 'Modifier le texte de l’élément.' },
       { keys: 'Entrée', does: 'Garder le texte écrit.' },
       { keys: 'Alt + L', does: 'Relier l’élément à un autre.' },

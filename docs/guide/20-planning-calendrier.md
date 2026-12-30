@@ -167,7 +167,7 @@ Au clavier, si la pastille sort de la période affichée, la phrase le dit aussi
 Cliquez alors **Repousser les suivantes** :
 
 - Chaque élément est repoussé juste assez, avec la même durée. Rien n’est avancé.
-- Un élément terminé, annulé ou tenu par une date imposée ne bouge pas.
+- Un élément commencé, terminé, annulé ou tenu par une date imposée ne bouge pas.
 - Un seul **Annuler** remet toutes les dates.
 
 **À savoir :**
@@ -238,7 +238,7 @@ C’est la façon la plus rapide de corriger une date.
 
 | Vous changez | Ce qui se passe |
 |---|---|
-| **Début** | La barre se déplace. Sa durée reste la même. |
+| **Début** | La barre se déplace. Sa durée reste la même. Si l’élément n’a encore qu’une échéance, sa barre commence à la date écrite. |
 | **Fin** | Le début ne bouge pas. La durée change. |
 | **Durée** | Le début ne bouge pas. La fin se déplace, en jours, en demi-journées ou en heures. |
 | **%** | L’avancement réel change (voir « Suivre l’avancement réel », plus bas). |
@@ -360,7 +360,7 @@ Quand vous changez une date ou un lien dans le Gantt, les tâches qui suivent so
 
 Certains éléments ne bougent pas, et la phrase dit pourquoi :
 
-- un élément terminé, annulé ou sans dates ;
+- un élément commencé, terminé, annulé ou sans dates ;
 - un élément d’un autre projet, ou qui n’est pas dans cette vue ;
 - un élément tenu par une date imposée.
 
@@ -505,7 +505,7 @@ Dans la liste et dans la fiche :
 2. Vérifiez **Début réel** et **Fin réelle**. Les dates prévues y sont proposées, jamais après aujourd’hui.
 3. Cliquez **Enregistrer**.
 
-Pour changer une date réelle, tapez l’année, le mois et le jour, par exemple 2027-01-15.
+Pour changer une date réelle, tapez le jour, le mois puis l’année, par exemple 15/01/2027. Vous pouvez aussi la choisir dans le calendrier.
 La colonne **%** du tableau, elle, remplit ces dates toute seule.
 
 | Avancement | Dates demandées |
@@ -852,8 +852,8 @@ Cliquez un sprint pour ouvrir sa fiche. Sous le tableau, dépliez **Éléments d
 
 ### Suivre les anomalies
 
-Une anomalie est un écart entre ce que le produit fait et ce qu’il devrait faire. Les trois méthodes ci-dessus les suivent dans leur version
-la plus récente : **Scrum** 2.6.0, **Agile itératif** 1.6.0 et **Hybride** 1.6.0.
+Une anomalie est un écart entre ce que le produit fait et ce qu’il devrait faire. Les trois méthodes ci-dessus les suivent depuis
+ces versions : **Scrum** 2.6.0, **Agile itératif** 1.6.0 et **Hybride** 1.6.0.
 
 1. Dans le volet **Tâches**, ouvrez **Anomalies**, puis cliquez **+ Anomalie**.
 2. Écrivez ce qui ne va pas, comment le reproduire, et la gravité : bloquante, majeure ou mineure.

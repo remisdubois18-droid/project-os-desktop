@@ -7,6 +7,7 @@
 import { MoreHelp } from '../../components/MoreHelp';
 import { useEffect, useRef, useState } from 'react';
 import { call, toApiError } from '../../api/client';
+import { saysSharedName } from '../../api/refusal';
 import { ErrorBanner } from '../../components/ui';
 import { notifyPeopleChanged } from '../../components/people-context';
 import { GivePanel } from './GivePanel';
@@ -49,6 +50,7 @@ export function SharingPage() {
     };
   }, [reloadList, reloadPeople]);
   const [dialog, setDialog] = useState<NameDialogMode | null>(null);
+  const [sharedName, setSharedName] = useState<string | null>(null);
   const [dialogBusy, setDialogBusy] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
   const settle = useRef<((ok: boolean) => void) | null>(null);
@@ -73,13 +75,15 @@ export function SharingPage() {
     try {
       if (dialog?.kind === 'confirm') await call('profile.confirmName', {});
       else if (newName) {
-        await call('profile.update', { name: newName, acknowledged: true });
+        await call('profile.update', { name: newName, acknowledged: true, sharedName: newName === sharedName });
         notifyPeopleChanged();
       }
       data.name.reload();
       close(true);
     } catch (e) {
-      setDialogError(refusalMessage(toApiError(e)));
+      const error = toApiError(e);
+      if (saysSharedName(error)) setSharedName(newName);
+      setDialogError(refusalMessage(error));
     } finally {
       setDialogBusy(false);
     }
@@ -166,7 +170,7 @@ export function SharingPage() {
         <ExportProjectSection projects={data.projects.data} />
         <NameBlock status={name} onChange={openChange} />
       </details>
-      {dialog && <NameDialog mode={dialog} busy={dialogBusy} error={dialogError} onCancel={() => close(false)} onConfirm={(n) => void onDialogConfirm(n)} />}
+      {dialog && <NameDialog mode={dialog} busy={dialogBusy} error={dialogError} sharedName={sharedName} onCancel={() => close(false)} onConfirm={(n) => void onDialogConfirm(n)} />}
     </div>
   );
 }

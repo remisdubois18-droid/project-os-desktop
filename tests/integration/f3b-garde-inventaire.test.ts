@@ -422,6 +422,7 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   // D-786 : l'annuaire des fournisseurs est à l'espace ; il n'écrit jamais dans un projet.
   'suppliers.list',
   'suppliers.history',
+  'suppliers.changesSeen',
   'suppliers.add',
   'suppliers.update',
   'suppliers.addNames',
@@ -446,6 +447,7 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   // EQ-6, EQ-8 : avis d'annulation et réservations dans une salle hors service, à l'espace comme le reste des réservations (les autres lisent ; chacun n'écarte que les siens).
   'bookings.cancelledForMe',
   'bookings.dismissCancelNotice',
+  'bookings.showToTeam',
   'bookings.inRetired',
   // FDP-08 (D-469) : lecture de l'espace et fichiers écrits hors de lui ; seule écriture, un événement d'espace sans projet.
   'people.everything',
@@ -573,6 +575,7 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'team.knowReturn',
   'team.answerRequest',
   'team.setAdmin',
+  'team.setSuppliersRight',
   'team.removeMember',
   'team.removeDevice',
   'team.rename',

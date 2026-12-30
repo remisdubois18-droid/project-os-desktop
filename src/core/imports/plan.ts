@@ -147,16 +147,18 @@ function ambiguousDateMessages(table: CsvTable, mapping: string[], targetByKey: 
  */
 function ambiguousNumberMessages(table: CsvTable, mapping: string[], targetByKey: Map<string, ImportTargetOption>): Map<string, string> {
   const out = new Map<string, string>();
-  if (!table.typedAsText) return out;
+  // Classeur : un vrai nombre n'a qu'une lecture, seule une cellule de texte est douteuse (D-1317).
+  if (!table.typedAsText && !table.rows.some((r) => r.doubtful)) return out;
   mapping.forEach((key, ci) => {
     const t = key ? targetByKey.get(key) : undefined;
     if (!t || t.kind !== 'field' || t.fieldType !== 'number') return;
     const cells = table.rows.map((r) => r.cells[ci]!.trim());
-    const doubtful = cells.filter(isAmbiguousThousands);
+    const doubtful = cells.filter((v, ri) => isDoubtfulNumber(table, ri, ci, v));
     const example = doubtful[0];
     if (!example) return;
+    // Dans un classeur, « 12.5 » peut être un vrai nombre : il ne dit rien du texte « 1.500 » d'à côté.
     const signs = new Set(doubtful.map((v) => /[.,]/.exec(v)![0]));
-    if (signs.size === 1 && cells.some((v) => !isAmbiguousThousands(v) && isDecimalWith([...signs][0]!, v))) return;
+    if (table.typedAsText && signs.size === 1 && cells.some((v) => !isAmbiguousThousands(v) && isDecimalWith([...signs][0]!, v))) return;
     const parsed = parseNumber(example);
     if (!parsed.ok) return;
     const n = doubtful.length;
@@ -167,6 +169,10 @@ function ambiguousNumberMessages(table: CsvTable, mapping: string[], targetByKey
   });
   return out;
 }
+
+/** Nombre à deux lectures écrit en texte : tout un fichier CSV, ou la cellule de texte d'un classeur. */
+const isDoubtfulNumber = (table: CsvTable, row: number, column: number, value: string): boolean =>
+  isAmbiguousThousands(value) && (table.typedAsText === true || table.rows[row]?.doubtful?.includes(column) === true);
 
 /** « 12.5 » pour le signe « . » : un seul séparateur, le dernier, suivi d'autre chose que trois chiffres. */
 const isDecimalWith = (sign: string, raw: string): boolean => {
@@ -428,7 +434,7 @@ export function buildPlan(input: PlanInput): Plan {
         else if (trimmed && (fd.type === 'enum' || fd.type === 'multienum')) patch[fd.key] = null; // « laisser vide » choisi
         // Date lisible dans les deux sens : lue jour/mois comme toujours, mais visible (canal d'avertissements existant ; non bloquant).
         if (!read.error && dateMessages.has(key) && isAmbiguousSlashDate(trimmed)) warn('method_rule', dateMessages.get(key)!);
-        if (!read.error && numberMessages.has(key) && isAmbiguousThousands(trimmed)) warn('method_rule', numberMessages.get(key)!);
+        if (!read.error && numberMessages.has(key) && isDoubtfulNumber(table, index, ci, trimmed)) warn('method_rule', numberMessages.get(key)!);
         cells.push({ target: key, label: t.label, raw, display: isLinkField(fd) ? refLabel(read.value) : read.display });
       }
     });

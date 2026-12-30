@@ -33,7 +33,8 @@ Pour le faire passer, suivez la page [Passer un projet à une nouvelle version](
 - **Archiver une version** : sur la carte, cliquez sur **Plus**, puis sur **Archiver…**. Donnez le motif, il est obligatoire.
 - Une version archivée n’est plus proposée, ni aux nouveaux projets ni aux projets existants.
   Les projets qui la suivent déjà continuent.
-- **Archiver un brouillon** : dans l’éditeur, cliquez sur **Archiver ce brouillon…**. Le motif est facultatif.
+- **Archiver un brouillon** : dans l’éditeur, ouvrez le menu **…**, à droite de **Publier…**, puis cliquez sur
+  **Archiver ce brouillon…**. Le motif est facultatif.
 
 Rien n’est effacé. **Restaurer** remet la version ou le brouillon en service :
 
