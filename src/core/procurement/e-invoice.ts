@@ -49,7 +49,37 @@ export function invoiceXmlText(bytes: Uint8Array): string | null {
 
 /** Contrôles et marques de sens de lecture : invisibles, ils maquilleraient un nom. */
 const HIDDEN = /[\p{Cc}\p{Cf}]/gu;
-const oneLine = (text: string, max = 200): string | null => text.replace(/\s+/g, ' ').replace(HIDDEN, '').trim().slice(0, max).trim() || null;
+/**
+ * Aucune donnée bancaire dans Project OS (D-1333) : les champs de paiement du fichier ne sont pas lus, et un IBAN écrit dans un autre texte, le nom du
+ * fournisseur par exemple, en est retiré. Sa clé de contrôle le distingue d'un numéro de facture ou de commande.
+ */
+// Lus sans avancer : une référence juste devant (« BC12 FR14… ») ne doit pas cacher l'IBAN qui la suit.
+const IBAN_START = /(?<![A-Z0-9])(?=([A-Z]{2}\d{2}(?:[ .-]?[A-Z0-9]){11,30}))/gi;
+const IBAN_CHARS = { min: 15, max: 34 } as const;
+function ibanLength(text: string): number {
+  for (let end = text.length; end > 0; end--) {
+    const plain = text.slice(0, end).replace(/[ .-]/g, '').toUpperCase();
+    if (plain.length < IBAN_CHARS.min) return 0;
+    if (plain.length > IBAN_CHARS.max || /[ .-]/.test(text[end - 1]!) || /[A-Z0-9]/i.test(text[end] ?? '')) continue;
+    let rest = 0;
+    for (const c of plain.slice(4) + plain.slice(0, 4)) rest = Number(`${rest}${parseInt(c, 36)}`) % 97;
+    if (rest === 1) return end;
+  }
+  return 0;
+}
+function withoutIban(text: string): string {
+  let out = '';
+  let from = 0;
+  for (const m of text.matchAll(IBAN_START)) {
+    if (m.index < from) continue;
+    const length = ibanLength(m[1]!);
+    if (length === 0) continue;
+    out += text.slice(from, m.index);
+    from = m.index + length;
+  }
+  return (out + text.slice(from)).replace(/ {2,}/g, ' ');
+}
+const oneLine = (text: string, max = 200): string | null => withoutIban(text.replace(/\s+/g, ' ').replace(HIDDEN, '')).trim().slice(0, max).trim() || null;
 
 const local = (e: XmlElement): string => e.name.slice(e.name.indexOf(':') + 1);
 const children = (e: XmlElement | undefined, name: string): XmlElement[] => (e ? elements(e).filter((c) => local(c) === name) : []);

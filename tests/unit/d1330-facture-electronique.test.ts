@@ -51,6 +51,22 @@ describe('ce que dit le fichier', () => {
     expect(read({ seller: 'x'.repeat(5000) }).seller).toHaveLength(200);
   });
 
+  it('D-1333 : aucune donnée bancaire n’en sort, ni des champs de paiement, ni d’un IBAN écrit ailleurs', () => {
+    const iban = 'FR1420041010050500013M02606';
+    expect(read({ iban })).toEqual(read());
+    const spaced = iban.replace(/(.{4})/g, '$1 ').trim();
+    for (const written of [iban, spaced, iban.toLowerCase(), spaced.replaceAll(' ', '-')]) {
+      const inv = read({ iban, seller: `Lumen, IBAN ${written} Paris`, brand: written, order: `BC-4 ${written}`, contract: written, previous: written });
+      expect(inv).toMatchObject({ seller: 'Lumen, IBAN Paris', sellerOther: null, order: 'BC-4', contract: null, previous: null });
+      expect(JSON.stringify(inv).replace(/[ -]/g, '').toUpperCase()).not.toContain(iban.slice(4, 20));
+    }
+    expect(read({ order: `BC12 ${spaced}` }).order).toBe('BC12');
+    // Un IBAN à la place du numéro : la facture n'a pas de numéro.
+    expect(reason(cii({ number: iban }))).toBe('incomplete');
+    // Un long numéro qui lui ressemble sans sa clé de contrôle reste entier.
+    expect(read({ number: 'FA20261120000004512A' }).number).toBe('FA20261120000004512A');
+  });
+
   it('refus dits clairement', () => {
     expect(reason('<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"/>')).toBe('ubl');
     expect(reason('<commande/>')).toBe('other');
