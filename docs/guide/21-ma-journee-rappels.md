@@ -145,6 +145,9 @@ Si un de vos projets suit les temps passés, le bas de l’écran montre **Mes t
 La semaine de **Mon travail** va d’aujourd’hui aux six jours suivants, week-end compris. Elle réunit les éléments non terminés dont
 l’échéance tombe dans ces sept jours.
 
+Un travail sans échéance mais prévu un de ces jours y est aussi : une session de formation que vous animez, une mise en production, un
+changement à faire. Sa ligne donne alors le nom de sa date, par exemple **Date prévue**. Il n’est jamais compté en retard.
+
 - Ceux d’aujourd’hui sont sous **À faire aujourd’hui**.
 - Les autres sont juste en dessous, par date, sous **Plus tard cette semaine**.
 
@@ -161,6 +164,9 @@ Les gestes sont les mêmes : la case pour terminer, le menu « … » pour repor
 | Un élément sans échéance, ou à plus de 30 jours | Dans **Tous mes éléments ouverts**, juste en dessous |
 
 Avec **Tous mes projets**, ce dernier bouton s’appelle **Tous les éléments ouverts**.
+
+Cette liste montre tout ce qui est ouvert à votre nom, avec ou sans échéance : les actions, mais aussi les incidents, les anomalies, les
+décisions, les jalons. Les réunions n’y sont pas, elles ont leur propre liste.
 
 ### Ouvrir une liste en entier
 
@@ -378,6 +384,7 @@ Posez un rappel pour qu’un élément, ou une simple note, revienne devant vous
 1. Cliquez sur **Me le rappeler**.
 2. Choisissez **Dans 1 heure**, **Demain à 9 h** ou **Lundi à 9 h**. Le rappel est posé aussitôt.
 3. L’élément a une échéance ? Vous pouvez aussi prendre **La veille de l’échéance à 9 h** ou **Le jour de l’échéance à 9 h**.
+   Pour un site ou une ligne à déployer, c’est la date prévue de la prochaine étape à faire.
 4. Pour un autre moment, ou pour ajouter une note, prenez **Choisir la date et l’heure…**, puis **Poser le rappel**.
 
 **Sans élément :**

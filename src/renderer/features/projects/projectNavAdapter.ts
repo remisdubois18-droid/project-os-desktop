@@ -169,6 +169,7 @@ const ADDED_SPACE_TABS: Readonly<Record<string, string>> = {
   workload: 'timesheets',
   payments: 'procurement',
   receipts: 'procurement',
+  campaigns: 'quality',
   risks: 'raid',
   problems: 'raid',
   assumptions: 'raid',

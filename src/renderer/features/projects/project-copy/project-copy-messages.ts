@@ -53,12 +53,12 @@ export const PROJECT_COPY_COPIED: readonly string[] = [
 /** Ce qui n'est jamais copié, dit avant le clic. */
 export const PROJECT_COPY_NEVER: readonly string[] = [
   'Les statuts et l’avancement réel : chaque élément part au statut de départ.',
-  'Ce qui est arrivé : accords donnés, paiements, montants engagés et payés, étapes de déploiement faites, numéros de série et remises de matériel, réserves levées, formations suivies.',
+  'Ce qui est arrivé : accords donnés, motifs des décisions, résultats de tests, bilans, constats, paiements, montants engagés et payés, étapes de déploiement faites, numéros de série et remises de matériel, réserves levées, formations suivies.',
   'Les livraisons reçues et leurs lignes.',
   'L’historique, les commentaires, les pièces jointes et les couvertures tirées d’une image.',
   'Les fichiers des documents, leurs versions, leurs dossiers et leurs visas.',
   'Les réservations de matériel et de salles, les heures réelles et les décisions des déroulés.',
-  'Les réunions, les décisions de jalon, les références (lignes de base), les points d’avancement et les sondages.',
+  'Les réunions, les décisions de jalon, les références (lignes de base) et les variantes du planning, les points d’avancement, les sondages et les formulaires.',
   'Les temps passés, les affectations de personnes et les personnes qui tiennent les rôles du projet.',
   'Les automatismes, les règles, les boutons, les répétitions et les rappels.',
   'Les tableaux ajoutés au projet, les modèles de carte et les affichages gardés.',

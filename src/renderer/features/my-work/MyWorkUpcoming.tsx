@@ -2,8 +2,8 @@
  * « À venir (30 jours) » et « Tous mes éléments ouverts » de « Mon travail » (constat UX-N11 de l'audit du 16/12/2026, D-422).
  *
  * Sous « À faire cette semaine », une partie repliée par défaut liste les éléments ouverts dont l'échéance tombe après la semaine de
- * l'écran et au plus tard dans 30 jours ; un bouton ouvre la liste complète de tous les éléments ouverts à échéance (en retard, à
- * venir, sans date), avec la recherche et le filtre par projet de `MyWorkFullList`. Données déjà chargées par `data.ts` : aucune
+ * l'écran et au plus tard dans 30 jours ; un bouton ouvre la liste complète de tous les éléments ouverts (en retard, à venir, sans
+ * échéance ; D-1225), avec la recherche et le filtre par projet de `MyWorkFullList`. Données déjà chargées par `data.ts` : aucune
  * lecture de plus.
  */
 import { qualifiedRef } from '../../../core/domain/qualified-ref';
@@ -50,7 +50,7 @@ export function UpcomingSection({
         </summary>
         {rows.length === 0 ? (
           <p className="muted small">
-            Aucun élément{mine ? ' qui vous concerne' : ''} à échéance après cette semaine{until}.
+            Aucun élément{mine ? ' qui vous concerne' : ''} à rendre ni prévu après cette semaine{until}.
           </p>
         ) : (
           <ul className="cockpit-list">

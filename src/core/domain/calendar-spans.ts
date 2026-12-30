@@ -4,6 +4,7 @@
  */
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
+import { lastDay } from './last-day';
 import { findType, roleDate } from './method-model';
 import type { ShownSpans } from './wbs-rollup';
 
@@ -55,12 +56,16 @@ export function dayLanes<T extends SpanItem>(iso: string, items: readonly T[], l
 
 /**
  * Jour de la pastille d'un élément, et début de sa barre (le même jour : pas de barre) ; `null` : sans date. La pastille est à la date que le
- * geste déplace (rôle `date`, sinon échéance) ; à défaut, au seul début. Un parent finit avec ses sous-éléments (`shownSpans`).
+ * geste déplace (dernier jour d'un élément qui en dure plusieurs, sinon rôle `date`, sinon échéance) ; à défaut, au seul début. Un parent finit avec
+ * ses sous-éléments (`shownSpans`).
  */
 export function calendarPlace(def: MethodDefinition, item: Item, spans: ShownSpans): { start: string; day: string } | null {
   const span = spans.of(item);
   if (!span) return null;
-  const own = spans.parentIds.has(item.id) ? null : roleDate(findType(def, item.typeKey), item.fields, 'date', 'due');
+  const parent = spans.parentIds.has(item.id);
+  const last = parent ? null : lastDay(def, item);
+  if (last) return { start: last.start, day: last.end };
+  const own = parent ? null : roleDate(findType(def, item.typeKey), item.fields, 'date', 'due');
   const day = own ?? span.end;
   return { start: day === span.end ? span.start : day, day };
 }

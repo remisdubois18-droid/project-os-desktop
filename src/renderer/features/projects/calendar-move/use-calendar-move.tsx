@@ -207,7 +207,7 @@ export function useCalendarMove(ctx: CalendarMoveContext, typeKeys: readonly str
       const parts = [M.announceMoved(item.ref, plan.fields[key]!), ...(changes ? [G.announcePerson(item.ref, person)] : [])];
       if (plan.startMoved) {
         const start = Object.entries(plan.fields).find(([k]) => k !== key)?.[1];
-        if (start) parts.push(plan.counted === 'calendar' ? M.START_CALENDAR_DAYS : M.startKept(start, days.origin));
+        if (start) parts.push(plan.counted === 'calendar' ? M.START_CALENDAR_DAYS : plan.counted === 'off' ? M.startKeptOff(start) : M.startKept(start, days.origin));
         if (days.mention) parts.push(`${days.mention}.`);
       }
       if (plan.offDay) parts.push(M.offDay(target, days.origin));

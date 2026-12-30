@@ -2,7 +2,8 @@
  * Informations qui disent ce qui **est arrivé** à un élément (D-860) : un accord donné, un paiement fait, une étape finie, un matériel remis. Une copie
  * repart du statut de départ : ces informations y seraient fausses, elles partent vides. Règles pures, d'après la méthode du projet seulement.
  *
- * Deux sources : ce que les passages de statut écrivent d'eux-mêmes (« moi », « aujourd'hui »), et ce que les rubriques de la méthode désignent comme fait.
+ * Trois sources : ce que les passages de statut écrivent d'eux-mêmes (« moi », « aujourd'hui »), ce que les rubriques de la méthode désignent comme fait, et ce
+ * qu'une personne écrit au moment où la chose arrive (`BY_HAND`, D-1227) : un motif, un résultat, un bilan. Rien dans la méthode ne dit ces derniers.
  * Une date prévue, un responsable, un montant prévu ou une étape sans objet restent : ils décrivent le travail, pas ce qui s'est passé.
  */
 import type { FieldValues } from '../contracts/entities';
@@ -22,9 +23,55 @@ import { findWorkflow } from './method-model';
 
 const NONE: ReadonlySet<string> = new Set();
 
-/** Ce que les passages de statut du type écrivent : qui l'a fait et quel jour. Le responsable, le début et l'échéance organisent le travail : ils restent. */
+/**
+ * Champs des méthodes fournies, et de leurs copies, remplis à la main quand la chose est arrivée (D-1227), avec leur libellé : dans la méthode d'une
+ * organisation, deux clés pareilles ne disent pas la même chose (« Mesure » d'un engagement se prévoit, « Mesure constatée » s'est produite). `[libellé, autre]` :
+ * une date n'est un fait que si le type a une autre date pour prévoir ; seule, elle sert aussi à prévoir, et reste. Un champ nouveau d'une méthode fournie se
+ * range ici ou dans la liste de ce qui reste : `tests/unit/d1227-faits-saisis.test.ts` refuse un champ qu'aucune des deux ne connaît.
+ */
+const BY_HAND: Readonly<Record<string, Readonly<Record<string, string | readonly [label: string, other: string]>>>> = {
+  amelioration: { effet: 'Effet observé' },
+  carte: { fin: ['Fin', 'echeance'] },
+  cas_test: { resultat_obtenu: 'Résultat obtenu' },
+  changement: { bilan: 'Bilan après réalisation' },
+  cycle: { bilan: 'Bilan de la démonstration commune' },
+  decision: { motif: 'Pourquoi', consequences: 'Conséquences', date_decision: ['Date de décision', 'date_limite'] },
+  dependance: { accord: 'Ce qui a été convenu' },
+  devis: { motif_choix: 'Motif du choix' },
+  document: { date_mise_en_service: ['Mise en service', 'echeance'], remis_a: 'Remis à', date_remise: ['Date de remise', 'echeance'], reserves: 'Réserves' },
+  engagement: { mesure: 'Mesure constatée' },
+  execution: { resultat_obtenu: 'Résultat obtenu', testeur: 'Testeur' },
+  facture: { numero_facture: 'Numéro de facture', penalites: 'Pénalités', date_piece: ['Date', 'date_echeance'] },
+  incident: { resolution: 'Résolution' },
+  iteration: { bilan: 'Bilan de la démonstration' },
+  ligne_budgetaire: { date_commande: ['Date de commande', 'date_prevue'] },
+  periode: { bilan: 'Bilan de la revue' },
+  probleme: { resolution: 'Résolution', cause: 'Cause identifiée' },
+  sprint: { bilan: 'Bilan de la revue', increment: 'Incrément' },
+  suite: { constate: 'Ce qui a été constaté' },
+  visite: { presents: 'Personnes présentes', constats: 'Constats' },
+};
+
+/** Le responsable, le début et l'échéance organisent le travail : ils restent, d'où que vienne la valeur. */
+const planningFields = (type: ObjectTypeDef): ReadonlySet<string | undefined> => new Set([type.roles?.assignee, type.roles?.start, type.roles?.due]);
+
+function writtenByHand(type: ObjectTypeDef): string[] {
+  if (!Object.hasOwn(BY_HAND, type.key)) return [];
+  const known = BY_HAND[type.key]!;
+  const planning = planningFields(type);
+  return type.fields
+    .filter((f) => {
+      const told = Object.hasOwn(known, f.key) ? known[f.key]! : null;
+      if (told === null || planning.has(f.key)) return false;
+      const [label, other] = typeof told === 'string' ? [told, null] : told;
+      return f.label === label && (other === null || type.fields.some((x) => x.key === other));
+    })
+    .map((f) => f.key);
+}
+
+/** Ce que les passages de statut du type écrivent : qui l'a fait et quel jour. */
 function writtenByPassage(def: MethodDefinition, type: ObjectTypeDef): string[] {
-  const planning = new Set([type.roles?.assignee, type.roles?.start, type.roles?.due]);
+  const planning = planningFields(type);
   return (findWorkflow(def, type.key)?.transitions ?? [])
     .filter((t) => !t.typeKeys || t.typeKeys.includes(type.key))
     .flatMap((t) => t.set ?? [])
@@ -44,7 +91,7 @@ function read(def: MethodDefinition) {
     for (const k of keys) if (k !== undefined) set.add(k);
     fields.set(typeKey, set);
   };
-  for (const type of def.objectTypes) add(type.key, ...writtenByPassage(def, type));
+  for (const type of def.objectTypes) add(type.key, ...writtenByPassage(def, type), ...writtenByHand(type));
 
   const rollout = resolveRolloutConfig(def).config;
   for (const g of rollout?.grids ?? []) add(g.typeKey, g.reasonField, ...g.steps.map((s) => s.doneField));
@@ -65,8 +112,10 @@ function read(def: MethodDefinition) {
   add(guests?.typeKey, guests?.invitedOnField, guests?.presentField);
   const reserves = resolveVisitsConfig(def).config?.reserves;
   add(reserves?.typeKey, reserves?.liftedField);
-  const requirements = resolveComplianceConfig(def).config?.requirements;
-  add(requirements?.typeKey, requirements?.lastCheckField);
+  const compliance = resolveComplianceConfig(def).config;
+  add(compliance?.requirements?.typeKey, compliance?.requirements?.lastCheckField);
+  // La copie d'une preuve est à fournir de nouveau : sa validité partait d'une preuve reçue. Sans statut, elle compterait comme valable sans limite : elle garde ses dates.
+  for (const p of compliance?.proofs ?? []) if (findWorkflow(def, p.typeKey)) add(p.typeKey, p.startField, p.endField);
   for (const r of resolveRaidConfig(def).config?.riskReviews ?? []) add(r.typeKey, r.lastReviewField);
 
   const invoices = new Set((procurement?.pieces ?? []).filter((p) => p.kind === 'invoice').map((p) => p.typeKey));

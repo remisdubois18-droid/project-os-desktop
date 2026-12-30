@@ -141,3 +141,7 @@ Format d'une ligne : `| AAAA-MM-JJ | fichier.json | sha256:<12 caractères> | lo
 | 2026-12-29 | pret.evenement@1.1.0.json | sha256:6cc670b01d28 | D-1110 à D-1112 | Nouvelle version, invités et programme par salle : fichier ajouté, aucun existant modifié. |
 | 2026-12-29 | pret.travaux@1.2.0.json | sha256:62694b01cbdd | D-1116 | Nouvelle version, plusieurs preuves pour une exigence : fichier ajouté, aucun existant modifié. |
 | 2026-12-30 | pret.travaux@1.3.0.json | sha256:7bdc3fba6e21 | D-1343 | Nouvelle version, journal de chantier : fichier ajouté, aucun existant modifié. |
+| 2026-12-30 | builtin.board@1.3.0.json | sha256:cb9c5df46a0a | D-1231 | Nouvelle version, l’échéance d’une carte suit son début : fichier ajouté, aucun existant modifié. |
+| 2026-12-30 | pret.cinq_temps@2.5.0.json | sha256:d508c0dcb0a4 | D-1231 | Nouvelle version, la fin d’un lot suit son début : fichier ajouté, aucun existant modifié. |
+| 2026-12-30 | pret.cycle_v@2.7.0.json | sha256:6f2e09808d1f | D-1232 | Nouvelle version, campagnes de tests et exécutions : fichier ajouté, aucun existant modifié. |
+| 2026-12-30 | pret.flux@2.6.0.json | sha256:4af5f81cf369 | D-1231 | Nouvelle version, l’échéance d’une carte suit son début : fichier ajouté, aucun existant modifié. |

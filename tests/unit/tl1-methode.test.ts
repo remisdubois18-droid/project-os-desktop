@@ -69,9 +69,9 @@ describe('méthode fournie « Tableau libre » 1.2.0', () => {
     expect(ids).toContain('builtin.board@1.2.0');
   });
 
-  it('(e) la plus récente est la 1.2.0 ; la 1.1.0 n’a jamais existé', () => {
+  it('(e) la plus récente est la 1.3.0 ; la 1.1.0 n’a jamais existé', () => {
     const versions = BUILTIN_METHODS.filter((m) => m.key === 'builtin.board').map((m) => m.version);
-    expect(maxSemver(versions)).toBe('1.2.0');
+    expect(maxSemver(versions)).toBe('1.3.0');
     expect(versions).not.toContain('1.1.0');
   });
 

@@ -151,10 +151,12 @@ export interface MyDayResults {
   'myday.plan': { planned: number };
   'myday.unplan': { removed: boolean };
   'myday.order': { moved: number };
-  'myday.setMinutes': { minutes: number | null };
+  /** `was` : durée d'avant ; elle peut rester sans jour prévu, et ne se voit alors nulle part. */
+  'myday.setMinutes': { minutes: number | null; was: number | null };
   'myday.startTimer': RunningTimer;
   'myday.clearTimer': { cleared: boolean };
-  'myday.follow': { following: boolean };
+  /** `was` : suivie jusqu'ici, même à la corbeille ou dans un projet clôturé, où `follows` ne la montre pas. */
+  'myday.follow': { following: boolean; was: boolean };
   'myday.seen': { seen: boolean };
   'myday.exportPage': { path: string; replaced: boolean };
 }

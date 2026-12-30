@@ -97,14 +97,23 @@ function withPhasesField(type: ObjectTypeDef, role: keyof typeof QUALITY_TYPES, 
   if (!type.fields.some((f) => f.key === key)) type.fields.push(structuredClone(field));
 }
 
-/** Recette : une méthode qui ne suit que ses réserves garde leur type et reçoit le reste. */
+const isDesignated = (def: MethodDefinition) => (role: string): boolean => partOf(def, QUALITY_MODULE_ID, role) !== undefined;
+
+/** La « Méthode par phases », dont les liens mènent aux types que la recette de `def` désigne déjà, sous leur nom (D-1232). */
+function phasesLinkedTo(def: MethodDefinition): MethodDefinition {
+  const own = new Map(Object.entries({ ...QUALITY_TYPES, requirements: 'exigence' }).map(([role, key]) => [key, (partOf(def, QUALITY_MODULE_ID, role) as { typeKey?: string } | undefined)?.typeKey ?? key]));
+  return { ...phasesMethod, objectTypes: phasesMethod.objectTypes.map((t) => ({ ...t, fields: t.fields.map((f) => (f.refType && own.has(f.refType) ? { ...f, refType: own.get(f.refType)! } : f)) })) };
+}
+
+/** Recette : une méthode qui ne suit que ses réserves, ou qui n'a pas de campagnes, garde ses types et reçoit le reste. */
 function withQuality(def: MethodDefinition): MethodDefinition {
   const missing = Object.entries(QUALITY_TYPES).filter(([role]) => partOf(def, QUALITY_MODULE_ID, role) === undefined);
   const parts = Object.fromEntries(missing.map(([role]) => [role, phasesBlock(QUALITY_MODULE_ID)[role]]));
-  // La recette ajoutée ne suit pas d'exigences : sans leur type désigné, le lien d'un cas de test vers la sienne n'est pas repris (D-870).
-  if (parts.tests) parts.tests = Object.fromEntries(Object.entries(parts.tests as object).filter(([key]) => key !== 'requirementField'));
+  // Sans exigences suivies, le lien d'un cas de test vers la sienne n'est pas repris (D-870).
+  const traced = isDesignated(def)('requirements');
+  if (parts.tests && !traced) parts.tests = Object.fromEntries(Object.entries(parts.tests as object).filter(([key]) => key !== 'requirementField'));
   const reserves = visitedReserves(def);
-  const out = graftTypes(def, phasesMethod, missing.filter(([role]) => !(reserves && role === 'reserves')).map(([, type]) => type));
+  const out = graftTypes(def, phasesLinkedTo(def), missing.filter(([role]) => !(reserves && role === 'reserves')).map(([, type]) => type));
   const typeIn = (key: string) => out.objectTypes.find((t) => t.key === key)!;
   if (reserves) {
     withPhasesField(typeIn(reserves.key), 'reserves', 'campagne');
@@ -114,10 +123,25 @@ function withQuality(def: MethodDefinition): MethodDefinition {
   const added = def.objectTypes.some((t) => t.key === QUALITY_TYPES.reserves) ? undefined : out.objectTypes.find((t) => t.key === QUALITY_TYPES.reserves);
   if (added && !added.fields.some((f) => f.key === 'plan')) added.fields = added.fields.filter((f) => f.key !== 'endroit_plan');
   const tests = def.objectTypes.some((t) => t.key === QUALITY_TYPES.tests) ? undefined : out.objectTypes.find((t) => t.key === QUALITY_TYPES.tests);
-  if (tests) tests.fields = tests.fields.filter((f) => f.key !== 'exigence');
+  if (tests && !traced) tests.fields = tests.fields.filter((f) => f.key !== 'exigence');
   if (ownAnomalies(def)) withPhasesField(typeIn(QUALITY_TYPES.anomalies), 'anomalies', 'execution');
   return graftBlock(out, QUALITY_MODULE_ID, parts);
 }
+
+/** La recette de la méthode a des campagnes, et note chaque passage d'un cas de test. */
+const hasCampaigns = (def: MethodDefinition): boolean => ['campaigns', 'executions'].every(isDesignated(def));
+
+/** Campagnes et résultats, pour une recette qui ne les a pas. Un type de même nom que la recette ne désigne pas ferait deux listes pour la même chose. */
+function withCampaigns(def: MethodDefinition): MethodDefinition | SpaceRefusal {
+  if (!['requirements', 'tests', 'campaigns'].some(isDesignated(def))) return { refusal: 'Ajoutez « Recette » : cette rubrique les comprend déjà.' };
+  const out = withQuality(def);
+  const known = new Set(def.objectTypes.map((t) => t.key));
+  const twin = out.objectTypes.find((t) => !known.has(t.key) && def.objectTypes.some((x) => x.label === t.label));
+  return twin ? { refusal: typeAlreadyThere(twin.label) } : out;
+}
+
+/** Types que la recette reprend et complète. */
+const reusedByQuality = (def: MethodDefinition): string[] => [...listOf(ownAnomalies(def)?.key), ...listOf(visitedReserves(def)?.key)];
 
 /** Statuts de cette clé déjà pris par la méthode : les exemples du Studio refusent alors, avec des mots propres à son écran. */
 function takenStates(def: MethodDefinition, key: string): SpaceRefusal | null {
@@ -245,9 +269,18 @@ export const PROJECT_SPACES: readonly ProjectSpace[] = [
     id: 'quality',
     label: 'Recette',
     purpose: 'Vérifier ce qui est livré : cas de test, campagnes, anomalies et réserves.',
-    isPresent: (def) => ['requirements', 'tests', 'campaigns'].some((part) => partOf(def, QUALITY_MODULE_ID, part) !== undefined),
+    isPresent: (def) => ['requirements', 'tests', 'campaigns'].some(isDesignated(def)),
     add: withQuality,
-    reuses: (def) => [...listOf(ownAnomalies(def)?.key), ...listOf(visitedReserves(def)?.key)],
+    reuses: reusedByQuality,
+  },
+  {
+    // Après « Recette », qui les comprend quand la méthode ne vérifie encore rien (D-1232).
+    id: 'campaigns',
+    label: 'Recette : campagnes et résultats',
+    purpose: 'Dans « Recette » : dérouler les cas de test un par un, campagne après campagne, et garder chaque résultat.',
+    isPresent: hasCampaigns,
+    add: withCampaigns,
+    reuses: reusedByQuality,
   },
   {
     id: VISITS_MODULE_ID,

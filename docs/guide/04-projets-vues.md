@@ -173,6 +173,8 @@ Si l’action est terminée ailleurs, par exemple par un import, cliquez **Crée
 
 **À savoir :**
 
+- L’action suivante garde le partage du travail entre les personnes. Si vous suiviez l’action terminée, vous suivez la suivante.
+  Vos rappels ne sont pas repris : posez-les sur la nouvelle action.
 - Pour changer le rythme ensuite, réglez-le, puis cliquez **Enregistrer**.
 - **Mettre cette répétition en pause** l’arrête, **Reprendre cette répétition** la relance.
 - Ce cadre paraît si la méthode montre ces actions dans un Kanban. Le détail est au [chapitre 19](19-kanban.md).
@@ -998,9 +1000,12 @@ Une tâche notée au mauvais endroit, ou qui change de projet, se déplace avec 
 - **Une facture déplacée** garde ses paiements et sa TVA. Une facture copiée repart à payer.
 - **Ses déroulés** partent aussi, remis en préparation. Lors d’un déplacement, celui qui est déjà lancé ne part pas,
   et l’original des autres reste ici, avec l’élément mis à la corbeille.
+- **Le partage du travail** entre plusieurs personnes suit, si l’autre projet compte la charge de ce type d’élément.
 - **Ses réservations** de salles et de matériel suivent un déplacement, à la même heure. Une copie n’en prend pas.
-- **Ce qui reste** : les commentaires, les pièces jointes, le temps passé et l’historique. Après un déplacement, ils sont dans la corbeille du
-  projet d’origine, avec l’élément.
+- **Ce que vous y avez posé pour vous** suit un déplacement : **Suivre**, sa place dans votre journée et vos rappels.
+  Ce que vos collègues ont posé pour eux-mêmes reste avec l’élément d’origine.
+- **Ce qui reste** : les commentaires, les pièces jointes, le temps passé, l’historique et ses dates dans les variantes du planning.
+  Après un déplacement, ils sont dans la corbeille du projet d’origine, avec l’élément.
 - **Annuler**, dans le message, défait tout, tant que rien n’a changé dans l’autre projet.
 - Une réunion reste dans son projet.
 
@@ -1016,8 +1021,9 @@ La même tâche a été notée deux fois ? Gardez-en une, sans perdre ce que l�
 
 - **Ce qui suit** : les informations qui manquaient, les étiquettes, les cases à cocher, les commentaires avec leur auteur et leur date,
   les pièces jointes, les personnes affectées, les liens, les déroulés, les réservations et les sous-éléments.
-- **Ce qui reste** : l’historique, l’avancement, le reste à faire, les rappels, la couverture et les points de réunion de l’élément retiré.
-  Ils partent avec lui à la corbeille.
+  Aussi ce que vous y avez posé pour vous : **Suivre**, vos rappels et sa place dans votre journée.
+- **Ce qui reste** : l’historique, l’avancement, le reste à faire, la couverture, les points de réunion de l’élément retiré, ses dates
+  dans les variantes du planning et les rappels de vos collègues. Ils partent avec lui à la corbeille.
 - L’élément gardé conserve son statut.
 - Le temps passé ne change pas d’élément. L’application vous fait donc garder celui qui en a. Si les deux en ont, elle refuse et le dit.
 - **Annuler**, dans le message, défait tout, tant que rien n’a changé depuis. Chaque commentaire recopié laisse alors une ligne « supprimé ».
@@ -1060,6 +1066,8 @@ flèches déplacent la barre, **Maj** et les flèches changent sa durée, **Entr
 **Annuler** (Ctrl + Z) défait le dernier geste, **Rétablir** (Ctrl + Y) le remet, même après un enregistrement.
 
 **Jour 1** est le début du projet. Les jours sont des jours de travail. Un nombre négatif place l’élément avant le début.
+Dans un modèle tiré d’un projet, **Jour 1** est la première date du projet : celle d’une tâche, d’une décision à prendre, d’une réunion ou
+d’une fin d’étape. L’ordre des lignes du planning est gardé.
 
 **Réunions et automatismes d’un modèle**
 
@@ -1072,7 +1080,7 @@ flèches déplacent la barre, **Maj** et les flèches changent sa durée, **Entr
    **Partir d’un modèle de projet…**.
 2. Donnez le nom du projet et sa **Date de début**.
 3. Choisissez qui tient chaque rôle. **À pourvoir plus tard** inscrit un profil à pourvoir, à confier ensuite ([chapitre 6](06-risques-budget.md)).
-4. Vérifiez la date de fin, en bas de la fenêtre, puis cliquez sur **Créer le projet**.
+4. Vérifiez les dates, en bas de la fenêtre : elle prévient si le modèle prévoit quelque chose avant le début. Puis cliquez sur **Créer le projet**.
 
 Pas de modèle ? L’IA peut proposer un plan à partir de votre description : voir le [chapitre 12](12-connecteurs-assistants.md).
 
@@ -1114,9 +1122,11 @@ Chaque élément repart au **statut de départ** de la méthode, même s’il é
 
 ### Ce qui n’est pas repris
 
-- **Du projet** : code, historique, personnes des rôles, décisions de jalon, références de planning, points d’avancement, sondages et automatismes.
+- **Du projet** : code, historique, personnes des rôles, décisions de jalon, références et variantes de planning, points d’avancement, sondages,
+  formulaires et automatismes.
 - **Des éléments** : les commentaires, les pièces jointes, les temps passés, les affectations de personnes et les répétitions.
-- **De ce qui est arrivé** : les accords donnés, les paiements, les étapes faites, les réserves levées et les formations suivies.
+- **De ce qui est arrivé** : les accords donnés, les motifs des décisions, les résultats de tests, les bilans, les constats, les paiements,
+  les étapes faites, les réserves levées et les formations suivies.
 - **Les réservations** de salles et de matériel : le projet neuf fait les siennes.
 - **Des documents** : le fichier et ses versions. Seule leur fiche est reprise.
 - **Du tableau** : les colonnes que vous avez créées, les tableaux ajoutés et les cartes archivées du tableau.

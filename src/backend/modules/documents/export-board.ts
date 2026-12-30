@@ -13,7 +13,7 @@ import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import { isWindowsReservedName } from '../../../core/domain/archive-paths';
 import { boardPrintDocument, printedCardCount, type PrintCard } from '../../../core/domain/board-print';
-import { roleDate, findType } from '../../../core/domain/method-model';
+import { dueShown } from '../../../core/domain/work-due';
 import { printedBy, printHtml } from '../../../core/documents/print-html';
 import { isProgramFile } from '../../../core/documents/program-files';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
@@ -57,7 +57,7 @@ export async function exportBoard(ctx: ModuleContext, p: ApiParams<'documents.ex
       const item = readable.get(id);
       if (!item || seen.has(id)) return [];
       seen.add(id);
-      return [{ ref: item.ref, title: item.title, due: roleDate(findType(def, item.typeKey), item.fields, 'due', 'date') }];
+      return [{ ref: item.ref, title: item.title, due: dueShown(def, item) }];
     }),
   }));
   const cards = printedCardCount(columns);

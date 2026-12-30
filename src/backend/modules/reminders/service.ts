@@ -4,10 +4,10 @@ import type { ApiParsedParams } from '../../../core/contracts/api';
 import type { PersonalReminder } from '../../../core/contracts/api/reminders';
 import { newId } from '../../../core/domain/ids';
 import { addDays } from '../../../core/domain/dates';
-import { findType, roleDate, stateCategory } from '../../../core/domain/method-model';
+import { stateCategory } from '../../../core/domain/method-model';
 import { withProjectCode } from '../../../core/domain/qualified-ref';
 import { followupType } from '../../../core/followups/config';
-import { isClosedItem, isSetAside } from '../../../core/domain/work-due';
+import { dueShown, isClosedItem, isSetAside } from '../../../core/domain/work-due';
 import { reminderInstant, REMINDERS_MAX, type ReminderWhen } from '../../../core/reminders/personal';
 import { boardMarks } from '../../workspace/board-marks';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -184,7 +184,7 @@ export class RemindersService {
   private dueOf(r: Row): string | null {
     if (r.type_key === null || r.fields === null || r.method_key === null || r.method_version === null) return null;
     try {
-      return roleDate(findType(this.s.methods.definition(r.method_key, r.method_version), r.type_key), JSON.parse(r.fields), 'due', 'date');
+      return dueShown(this.s.methods.definition(r.method_key, r.method_version), { typeKey: r.type_key, fields: JSON.parse(r.fields) });
     } catch {
       return null; // méthode ou fiche illisible : le rappel reste dans la liste, sans date
     }
