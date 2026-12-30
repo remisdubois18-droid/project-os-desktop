@@ -76,7 +76,7 @@ describe('ce que dit le fichier', () => {
     expect(withoutBankAccount('BC-4 20041 01005 0500013M026 06')).toBe('BC-4 ');
     for (let i = 0; i < 5000; i++) {
       const n = String(i).padStart(6, '0');
-      for (const number of [`FA2026-1120-0000-${n}`, `FA20261120${n}`, `BC2026 ${n} Structure lot 3`, `F-2026-${n}`]) if (withoutBankAccount(number) !== number) expect(withoutBankAccount(number)).toBe(number);
+      for (const number of [`FA2026-1120-0000-${n}`, `FA20261120${n}`, `BC2026 ${n} Exempleville lot 3`, `F-2026-${n}`]) if (withoutBankAccount(number) !== number) expect(withoutBankAccount(number)).toBe(number);
     }
   });
 
