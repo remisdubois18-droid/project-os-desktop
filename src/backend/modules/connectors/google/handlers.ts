@@ -2,6 +2,7 @@
 import type { ConnectorsGoogleResults } from '../../../../core/contracts/api/connectors-google';
 import type { Handlers, ModuleContext } from '../../types';
 import { ports } from '../microsoft/handlers';
+import { recordConnectorById } from '../places';
 import { STORAGE_ENTITY, StorageService } from '../storage/service';
 import { GOOGLE_ENTITY, googleAccounts } from './account';
 import { googleAgenda, googleCalendars } from './agenda';
@@ -22,7 +23,11 @@ export function googleHandlers(ctx: ModuleContext): Handlers<keyof ConnectorsGoo
     'connectors.googleDisconnect': (p) => google().disconnect(p),
     'connectors.googleTest': (p) => google().test(p.id),
     'connectors.googleCalendars': (p) => googleCalendars(ctx.requireSession(), ctx.secrets, p.id),
-    'connectors.googleAgenda': (p) => googleAgenda(ctx.requireSession(), ctx.secrets, p),
+    'connectors.googleAgenda': async (p) => {
+      const r = await googleAgenda(ctx.requireSession(), ctx.secrets, p);
+      recordConnectorById(ctx.app.settings, ctx.requireSession(), r.connectionId);
+      return r;
+    },
     'connectors.storageAccounts': (p) => storage().accounts(p ?? {}),
     'connectors.storageCreate': (p) => storage().create(p),
     'connectors.storageSetSecret': (p) => storage().setSecret(p),
