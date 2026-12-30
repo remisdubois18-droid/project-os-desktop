@@ -8,6 +8,7 @@ import { createWorkCalendar } from '../../../../core/domain/workdays';
 import { changeField } from '../../../../core/domain/field-rules';
 import { nameRoles, planFromTemplate, setPhaseEnd, type ProjectTemplateContent, type TemplateLosses } from '../../../../core/project-templates';
 import type { MethodDefinition } from '../../../../core/contracts/method';
+import { projectSheetFields } from '../../../../core/vat';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { BACK_TO_TEMPLATES, TemplateFrame } from '../../../components/templates/TemplateFrame';
@@ -109,7 +110,7 @@ function Editor({ template, def, content: first, lost, onClose, onCopied, onRest
   // Refait tout le projet d'essai : jamais pendant la frappe.
   const settled = useDeferredValue(content);
   const gaps = useMemo(() => templateGaps(settled, def), [settled, def]);
-  const sheetFields = def.projectFields.filter((f) => sheetKeys.has(f.key));
+  const sheetFields = projectSheetFields(def).filter((f) => sheetKeys.has(f.key));
   const losses = lossSentences(lost);
   return (
     <TemplateFrame family="project" draft={draft} kind="Modèle de projet" className="project-template-editor" testId="project-template-editor" onRestored={onRestored}>
@@ -144,7 +145,7 @@ function Editor({ template, def, content: first, lost, onClose, onCopied, onRest
                 value={content.projectFields[f.key]}
                 siblings={content.projectFields}
                 onChange={(v) => {
-                  const next = changeField(def.projectFields, content.projectFields, f.key, v);
+                  const next = changeField(projectSheetFields(def), content.projectFields, f.key, v);
                   setContent({ ...content, projectFields: Object.fromEntries(Object.entries(next).filter(([, x]) => x !== null && x !== '' && !(Array.isArray(x) && x.length === 0))) });
                 }}
               />

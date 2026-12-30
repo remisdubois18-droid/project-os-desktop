@@ -11,7 +11,7 @@ import { compareSemver } from '../../../../core/domain/semver';
 import { sourceRefusal, SOURCE_DELETED, SOURCE_FREE_BOARD, SOURCE_HANDED_BACK, SOURCE_LENT_HERE, SOURCE_PARTIAL_COPY } from '../../../../core/domain/project-copy';
 import { calendarFor, calendarsOf } from '../../../../core/domain/workcal-resolve';
 import type { WorkCalendar } from '../../../../core/domain/workdays';
-import { pickVersion, versionsToTry, type FromTemplateResult, type ProjectTemplateContent, type SourceMeeting, type TemplateLosses } from '../../../../core/project-templates';
+import { awaitedKeys, pickVersion, versionsToTry, type FromTemplateResult, type ProjectTemplateContent, type SourceMeeting, type TemplateLosses } from '../../../../core/project-templates';
 import type { Atomic } from '../../../api/atomic';
 import { readExtras, writeFlows, writeMeetings } from './template-extras-run';
 import { copyInOneGo, readLentHere, readProjectSource, runProjectCopy, withExpected, type CopyCall, type ProjectCopyOptions, type ProjectCopyResult, type SourceRead } from '../project-copy/project-copy-run';
@@ -33,6 +33,7 @@ export interface TemplateSource {
   source: SourceRead['input'];
   method: { key: string; version: string; name: string };
   methodRoles: ProjectRoleView[];
+  awaited: (typeKey: string) => string[];
   /** Profils à pourvoir de la liste des personnes. */
   profiles: { name: string; aliases: string[] }[];
   calendar: WorkCalendar;
@@ -66,7 +67,7 @@ export async function readTemplateSource(call: CopyCall, projectId: string): Pro
   if (refusal) return { refusal: REFUSALS[refusal] ?? refusal, read: null };
   const hasRoles = (method.definition.projectRoles?.length ?? 0) > 0;
   const overview = hasRoles ? ((await call('phases.overview', { projectId })) as PhaseOverview) : null;
-  return { refusal: null, read: { profiles: await readOpenProfiles(call), source: input, method: { key: project.methodKey, version: project.methodVersion, name: method.name }, methodRoles: overview?.roles ?? [], calendar: await readTeamCalendar(call), ...(await readExtras(call, projectId, method.definition)) } };
+  return { refusal: null, read: { profiles: await readOpenProfiles(call), source: input, method: { key: project.methodKey, version: project.methodVersion, name: method.name }, methodRoles: overview?.roles ?? [], awaited: (typeKey) => awaitedKeys(method.definition, typeKey), calendar: await readTeamCalendar(call), ...(await readExtras(call, projectId, method.definition)) } };
 }
 
 export interface TemplateMethod {
