@@ -11,7 +11,7 @@ import { TRASH_PORT, type TrashPort } from '../../../core/trash/port';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { projectFoldersOf } from '../../workspace/project-folders';
 import { trashMigrations } from './migrations';
-import { liftProtections, listTrash, purgeTrash, restoreFromTrash } from './purge';
+import { eraseRows, liftProtections, listTrash, purgeTrash, restoreFromTrash } from './purge';
 import { purgeRemovedFilesOf, removedFilesSource, restoreRemovedFile } from './files';
 import { countPendingFiles, removePendingFiles } from './pending-files';
 import { dropReceived, eraseClosedProject, eraseProjectRows, PROJECT_COPY_ASIDE_SUMMARY, PROJECT_COPY_PURGE_SUMMARY, purgeProject, RECEIVED_PROJECT_PURGE_SUMMARY } from './purge-project';
@@ -30,6 +30,7 @@ function createTrashHandlers(ctx: ModuleContext): Handlers<keyof TrashApi & stri
       },
       dropReceived: (kind, projectId, purgeId, ids) => dropReceived(s, modules, kind, projectId, purgeId, ids),
       removeNotedFiles: () => void removePendingFiles(s),
+      eraseRows: (projectId, ids, summary, remove) => eraseRows(s, projectId, ids, summary, remove),
     }));
   });
   return {

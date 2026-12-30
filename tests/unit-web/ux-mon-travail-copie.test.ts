@@ -32,7 +32,7 @@ const project = (copy?: true) => ({
 let W: MyWork;
 
 vi.mock('../../src/renderer/api/hooks', () => ({
-  useQuery: () => ({ data: { ...W, people: [] }, loading: false, error: null }),
+  useQuery: () => ({ data: { ...W, people: [], kinds: [] }, loading: false, error: null }),
 }));
 vi.mock('../../src/renderer/components/toast', () => ({
   useToast: () => ({ success: () => undefined, error: () => undefined, info: () => undefined }),

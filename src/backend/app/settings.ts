@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { followOptionsSchema } from '../../core/contracts/api/reports';
 import { NAME_HISTORY_MAX } from '../../core/domain/session-name';
+import { OLD_DATA_KINDS, OLD_DATA_MONTHS } from '../../core/retention/old-data';
 import { isUpdateVersion } from '../../core/updates/manifest';
 
 /** Messages fermés gardés par espace. */
@@ -78,6 +79,8 @@ const SettingsSchema = z.object({
   keyShortcuts: z.boolean().optional().catch(undefined),
   /** Garder le lieu de la prise de vue dans les photos jointes (D-1430) : réglage de ce poste ; absent ou illisible = le lieu est retiré. */
   keepPhotoPlace: z.boolean().optional().catch(undefined),
+  /** Durée des données personnelles dans un projet qui dure, en mois, par famille (D-1431) : réglage de ce poste ; absent ou illisible = aucune. */
+  oldDataMonths: z.partialRecord(z.enum(OLD_DATA_KINDS), z.literal(OLD_DATA_MONTHS)).optional().catch(undefined),
   /** Raccourci d'ajout d'une tâche (D-747) : réglage de ce poste, jamais synchronisé ; absent ou illisible = actif, touches de départ. */
   quickAdd: z.object({ enabled: z.boolean().optional().catch(undefined), keys: z.string().optional().catch(undefined) }).optional().catch(undefined),
   /**
