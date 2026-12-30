@@ -52,14 +52,14 @@ it('D-1333 : l’IBAN d’une facture n’est ni rendu à l’écran, ni écrit 
   const supplier = await app.call('items.create', { projectId: p.id, typeKey: 'fournisseur', title: inv.seller! });
   const fields = eInvoiceFields(def, cfg, null, inv, { supplier: supplier.id, orderId: null, contractId: null, budgetLineId: null, basis: 'ttc', amounts: true, deposit: false });
   const made = await app.call('items.create', { projectId: p.id, typeKey: cfg.typeKey, title: eInvoiceTitle(inv), fields });
-  await app.call('cardfile.add', { itemId: made.id, sourcePath });
+  const { files } = await app.call('cardfile.add', { itemId: made.id, sourcePath });
 
   const db = app.requireSession().db;
   const tables = db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'");
-  const written = tables.map((t) => JSON.stringify(db.all(`SELECT * FROM "${t.name}"`))).join('\n');
+  const written = tables.map((t) => JSON.stringify(db.all(`SELECT * FROM "${t.name}"`).map((row) => Object.values(row as object).map((v: unknown) => (v instanceof Uint8Array ? Buffer.from(v).toString('latin1') : String(v)))))).join('\n');
   expect(written).toContain('F-2026-118');
   expect(written).not.toContain(iban);
-  expect(readFileSync(sourcePath).equals(pdf)).toBe(true);
+  expect(readFileSync(files[0]!.absolutePath!).equals(pdf)).toBe(true);
 });
 
 it('ajoutée à un projet suivi en HT, elle se paie du montant exact de la facture', async () => {
