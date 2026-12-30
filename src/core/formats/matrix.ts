@@ -106,10 +106,21 @@ export function cellLabel(cell: MatrixCell): string {
   }
 }
 
+/** Libellé complet d'une case à l'écran (« Détails techniques ») : la fidélité en mots, le code F1 à F3 reste dans `docs/formats/MATRICE.md` (D-1316). */
+export function cellFullLabel(cell: MatrixCell): string {
+  const short = cellShortLabel(cell);
+  const fidelity = cell.fidelity ?? cell.target;
+  if (cell.state === 'na' || !fidelity) return short;
+  const words = FIDELITY_LABELS[fidelity];
+  if (cell.state === 'covered') return `${short} : ${words}`;
+  if (cell.state === 'partial') return `${short} : ${words} — ${cell.partial}`;
+  return `${short} (visé : ${words})`;
+}
+
 /**
  * Libellé court d'une case pour l'écran (demande U-4 du chantier U, guide du ton : aucun code de fidélité dans le
- * tableau principal) ; le libellé complet (`cellLabel`, avec la fidélité) reste dans « Détails techniques » et dans
- * `docs/formats/MATRICE.md`.
+ * tableau principal) ; le libellé complet (`cellFullLabel`, avec la fidélité) reste dans « Détails techniques » et, avec
+ * son code (`cellLabel`), dans `docs/formats/MATRICE.md`.
  */
 export function cellShortLabel(cell: MatrixCell): string {
   switch (cell.state) {

@@ -8,6 +8,7 @@ import { projectPrefix } from '../../../core/domain/qualified-ref';
 import { searchFold } from '../../../core/domain/search-text';
 import { compareRiskLines, kindOfRisk, type RiskLine } from '../../../core/raid/all-projects';
 import { call } from '../../api/client';
+import { focusLost } from '../../components/focus-back';
 import { OverdueTag } from '../../components/overdue';
 import { ScreenExportButton } from '../../components/print/ScreenExportDialog';
 import { MoreButton, sliceWith, SLICE } from '../../components/slices';
@@ -75,7 +76,7 @@ export function AllRisksPage() {
     if (!all || back === null) return;
     setLimit(drawn);
     setBack(null);
-    if (document.activeElement && document.activeElement !== document.body) return;
+    if (!focusLost()) return;
     const line = document.querySelector<HTMLElement>(`.all-risks [data-item-id="${CSS.escape(back)}"] .link-button`);
     line?.scrollIntoView({ block: 'center' });
     (line ?? heading.current)?.focus({ preventScroll: true });

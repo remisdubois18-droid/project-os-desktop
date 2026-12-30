@@ -387,8 +387,8 @@ export function ItemEditor({
       () => (item?.deletedAt ? call('projects.get', { id: projectId }).then((d) => d?.project ?? null) : Promise.resolve(null)),
       [projectId, item?.id, item?.deletedAt],
     ).data ?? null;
-  const restoring = useRestoreItem(() => void window.setTimeout(() => sheet.current?.querySelector<HTMLElement>('[role="dialog"]')?.focus(), 150));
-  // Le focus va à la fenêtre de la fiche (D-886) une fois le bandeau et le bouton disparus (jamais sur un bouton qui n'existe plus).
+  const restoring = useRestoreItem(() => void window.setTimeout(() => sheet.current?.querySelector<HTMLElement>('.modal-header h2')?.focus(), 150));
+  // Le focus va au titre de la fiche (D-1314) une fois le bandeau et le bouton disparus (jamais sur un bouton qui n'existe plus).
   const restoreHere = async () => {
     if (!item) return;
     // Projet relu s'il ne l'est pas encore (clic avant la fin de la lecture, poste lent : le message disait « ce projet »,
@@ -881,7 +881,7 @@ export function ItemEditor({
       <DropZone className="editor" target={dropTarget}>
         <div className="editor-main">
           {item && <SheetJumps sheet={sheet} files={hasFiles} />}
-          {/* D-373 : à la création, focus initial dans le titre (data-autofocus) ; une fiche existante s'ouvre sur sa fenêtre (D-886). Hors du formulaire, qu'il précède avec le statut : `form` l'y rattache. */}
+          {/* D-373 : à la création, focus initial dans le titre (data-autofocus) ; une fiche existante s'ouvre sur son titre affiché (D-886, D-1314). Hors du formulaire, qu'il précède avec le statut : `form` l'y rattache. */}
           <div className={item ? 'item-title' : 'item-title is-new'} onInput={countStroke}>
             <div {...frame('title')}>
               <FormField label={type.titleLabel ?? 'Titre'} htmlFor="item-title" required error={issues.get('title')}>

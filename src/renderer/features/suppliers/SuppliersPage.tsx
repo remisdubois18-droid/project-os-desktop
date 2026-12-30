@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { SupplierDirectory } from '../../../core/suppliers';
 import { supplierLines } from '../../../core/suppliers/markets';
 import { call } from '../../api/client';
+import { focusLost } from '../../components/focus-back';
 import { SharedHistoryButton } from '../../components/shared-history';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, Spinner, Tabs } from '../../components/ui';
@@ -56,7 +57,7 @@ export function SuppliersPage() {
   useEffect(() => {
     if (!ready || back === null) return;
     setBack(null);
-    if (document.activeElement && document.activeElement !== document.body) return;
+    if (!focusLost()) return;
     const line = document.querySelector<HTMLElement>(`.suppliers-page [data-item-id="${CSS.escape(back)}"] .link-button`);
     line?.scrollIntoView({ block: 'center' });
     (line ?? heading.current)?.focus({ preventScroll: true });

@@ -12,6 +12,7 @@ import { filledRules, readyRules, ruleCount, rulesWords } from '../../../core/do
 import { ALL_TASKS_LISTS, type ListDisplay } from '../../../core/ui/layout';
 import { call } from '../../api/client';
 import { FilterRulesEditor } from '../../components/FilterRulesEditor';
+import { focusLost } from '../../components/focus-back';
 import { aliasChoice, usePeople } from '../../components/people-context';
 import { ScreenExportButton } from '../../components/print/ScreenExportDialog';
 import { exportColors } from '../../components/print/export-looks';
@@ -83,7 +84,7 @@ export function AllTasksPage() {
     if (!all || back === null) return;
     setBack(null);
     // Un geste fait pendant la lecture passe avant : le focus n'est rendu que si personne ne l'a.
-    if (document.activeElement && document.activeElement !== document.body) return;
+    if (!focusLost()) return;
     const find = (selector: string) => document.querySelector<HTMLElement>(`.all-tasks ${selector}`);
     const trigger = find(`[data-item-id="${CSS.escape(back)}"] :is(.kanban-card-open, .calendar-chip, .calendar-list button, .link-button)`) ?? (openedFrom ? find(openedFrom) : null);
     trigger?.scrollIntoView({ block: 'center', inline: 'nearest' });
