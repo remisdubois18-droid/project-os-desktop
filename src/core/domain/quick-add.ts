@@ -6,17 +6,28 @@
 import { readDates } from './quick-date';
 import { readDurations } from './quick-duration';
 import { readRepeat, startRepeat } from './quick-repeat';
+import { readTimes } from './quick-time';
+import { clockIn } from '../meetings/order';
 import type { RepeatRule } from './automation-dates';
 import { splitWords } from './quick-words';
 import { searchFold } from './search-text';
 
-export type QuickKind = 'date' | 'project' | 'person' | 'priority' | 'minutes' | 'repeat';
+export type QuickKind = 'date' | 'project' | 'person' | 'priority' | 'minutes' | 'repeat' | 'time';
 
 interface Found {
   start: number;
   end: number;
 }
-export type QuickPart = Found & ({ kind: 'date'; date: string } | { kind: 'project'; id: string; name: string } | { kind: 'person'; name: string } | { kind: 'priority' } | { kind: 'minutes'; minutes: number } | { kind: 'repeat'; rule: RepeatRule; /** Première date : celle de la phrase, sinon celle que la répétition donne. */ first: string });
+/** L'heure lue (D-1391). `day` : le jour où elle vaut, celui de la phrase, sinon aujourd'hui. `minutes` : durée d'une plage. `past` : déjà passée. */
+export interface QuickTime {
+  kind: 'time';
+  /** « 14:00 ». */
+  time: string;
+  minutes: number | null;
+  day: string;
+  past: boolean;
+}
+export type QuickPart = Found & (QuickTime | { kind: 'date'; date: string } | { kind: 'project'; id: string; name: string } | { kind: 'person'; name: string } | { kind: 'priority' } | { kind: 'minutes'; minutes: number } | { kind: 'repeat'; rule: RepeatRule; /** Première date : celle de la phrase, sinon celle que la répétition donne. */ first: string });
 
 export interface QuickAdd {
   /** Le texte sans ce qui a été reconnu. */
@@ -24,10 +35,16 @@ export interface QuickAdd {
   parts: QuickPart[];
   /** « #… » ou « @… » qui ne désigne rien de connu, ou plusieurs choses : dit à la personne, gardé dans le titre. */
   unknown: string[];
+  /** « à 3 h » : du matin ou de l'après-midi ? Dit à la personne, gardé dans le titre. */
+  unsure: string[];
 }
 
 export interface QuickContext {
   today: string;
+  /** L'instant présent (millisecondes) : « dans une heure » se compte de là. Absent : cette tournure reste dans le titre. */
+  now?: number | undefined;
+  /** Fuseau du poste ; absent : celui du système. */
+  zone?: string | undefined;
   projects: readonly { id: string; name: string; code?: string | null }[];
   people: readonly string[];
   /** Morceaux refusés par la personne (texte exact) : ils restent dans le titre. */
@@ -72,6 +89,9 @@ export function parseQuickAdd(text: string, ctx: QuickContext): QuickAdd {
   const span = readRepeat(words, new Set([...dates, ...durations].map((d) => d.from)));
   const repeat = span && open(placeOf(span)) ? { r: span, place: placeOf(span) } : null;
   if (repeat) found.push({ kind: 'repeat', ...repeat.place, ...started(repeat.r, ctx.today) });
+  // « chaque lundi à 9h » : le lundi de la répétition n'est pas une date restée en doute.
+  const named = repeat ? [...dates.filter((d) => d.to <= repeat.r.from || d.from >= repeat.r.to), { from: repeat.r.from, to: repeat.r.to, date: started(repeat.r, ctx.today).first }] : dates;
+  const times = readTimes(words, text, named, durations);
   only(dates.flatMap((d) => (d.date === null ? [] : [{ kind: 'date' as const, date: d.date, ...placeOf(d) }])), (p) => p.date);
   only(durations.flatMap((d) => (d.minutes === null ? [] : [{ kind: 'minutes' as const, minutes: d.minutes, ...placeOf(d) }])), (p) => p.minutes);
 
@@ -80,8 +100,27 @@ export function parseQuickAdd(text: string, ctx: QuickContext): QuickAdd {
     const at = found.findIndex((p) => p.kind === 'repeat');
     if (date !== undefined) found[at] = { kind: 'repeat', ...repeat.place, ...started(repeat.r, date) };
   }
-  found.sort((a, b) => a.start - b.start);
-  return { title: titleOf(text, found), parts: found, unknown };
+  const dated = found.find((p) => p.kind === 'repeat')?.first ?? found.find((p) => p.kind === 'date')?.date;
+  const now = ctx.now === undefined ? null : clockIn(new Date(ctx.now), ctx.zone);
+  only(times.flatMap((t) => timeOf(t) ?? []), (p) => `${p.day} ${p.time} ${p.minutes}`);
+  // « de 14 h à 15 h 30, 2 h » : la plage dit déjà la durée.
+  const range = found.find((p) => p.kind === 'time')?.minutes ?? null;
+  const parts = range === null ? found : found.filter((p) => p.kind !== 'minutes');
+  parts.sort((a, b) => a.start - b.start);
+  return { title: titleOf(text, parts), parts, unknown, unsure: times.filter((t) => t.unsure).map((t) => text.slice(placeOf(t).start, placeOf(t).end)) };
+
+  function timeOf(t: ReturnType<typeof readTimes>[number]): (Found & QuickTime) | null {
+    if (t.delay !== null && ctx.now !== undefined) {
+      // Compté en minutes vraies : la nuit du changement d'heure, « dans deux heures » reste deux heures plus tard.
+      const then = clockIn(new Date(ctx.now + t.delay * 60_000), ctx.zone);
+      // « demain dans une heure » : lequel des deux ?
+      return dated === undefined || dated === then.date ? { kind: 'time', time: then.time, minutes: null, day: then.date, past: false, ...placeOf(t) } : null;
+    }
+    if (t.at === null) return null;
+    const time = clockText(t.at);
+    const day = dated ?? ctx.today;
+    return { kind: 'time', time, minutes: t.minutes, day, past: now !== null && `${day} ${time}` < `${now.date} ${now.time}`, ...placeOf(t) };
+  }
 
   function started(r: Parameters<typeof startRepeat>[0], from: string): { rule: RepeatRule; first: string } {
     const { date, rule } = startRepeat(r, from);
@@ -157,6 +196,9 @@ function titleOf(text: string, parts: readonly Found[]): string {
   });
   return title.replace(/^[\s,;:–—-]+|[\s,;:–—-]+$/g, '');
 }
+
+/** Minute de la journée écrite « 14:05 ». */
+export const clockText = (minute: number): string => `${two(Math.floor(minute / 60))}:${two(minute % 60)}`;
 
 /** « 45 min », « 1 h », « 2 h 30 ». */
 export function minutesText(minutes: number): string {

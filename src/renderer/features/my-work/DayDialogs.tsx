@@ -1,12 +1,15 @@
 /** Fenêtres de « Ma journée » (D-563) : choisir un jour, modifier une tâche personnelle. */
 import { useState } from 'react';
+import { DAY_END, minuteOf } from '../../../core/domain/day-hours';
 import type { OwnTask } from '../../../core/contracts/api/myday';
 import { addDays, isIsoDate } from '../../../core/domain/dates';
+import { minutesText, readMinutes } from '../../../core/domain/quick-add';
 import { repeatChoices, repeatText } from '../../../core/domain/quick-repeat';
 import { toApiError } from '../../api/client';
 import { dayInWords } from '../../components/dates';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { writeMyDay } from '../projects/time/my-day-store';
+import type { HourAndLength } from './use-day-place';
 
 /** Lundi de la semaine suivante. */
 export const nextMonday = (today: string): string => addDays(today, ((8 - new Date(`${today}T00:00:00Z`).getUTCDay()) % 7) || 7);
@@ -52,6 +55,54 @@ export function DayDialog({ title, subject, from, confirm, onPick, onClose }: { 
         </div>
         <FormField label="Jour" htmlFor="day-dialog-day" required hint={valid ? dayInWords(day) : undefined} error={valid ? undefined : 'Choisissez un jour à partir d’aujourd’hui.'}>
           <input id="day-dialog-day" type="date" data-autofocus min={from} value={day} onChange={(e) => setDay(e.target.value)} />
+        </FormField>
+        <button type="submit" hidden />
+      </form>
+    </Modal>
+  );
+}
+
+/** « Choisir l'heure » (D-1391) : le même geste que glisser une ligne sur les heures, au clavier et depuis la liste. */
+export function HourDialog({ subject, at, onPick, onClose }: { subject: string; at: HourAndLength; onPick: (to: HourAndLength) => void; onClose: () => void }) {
+  const [start, setStart] = useState(at.start ?? '');
+  const [length, setLength] = useState(at.minutes === null ? '' : minutesText(at.minutes));
+  const minutes = length.trim() === '' ? null : readMinutes(length);
+  const readable = length.trim() === '' || minutes !== null;
+  const tooLong = start !== '' && minutes !== null && minuteOf(start) + minutes > DAY_END;
+  const valid = start !== '' && readable && !tooLong;
+  const pick = (to: HourAndLength) => {
+    onPick(to);
+    onClose();
+  };
+  const save = () => {
+    if (valid) pick({ start, minutes });
+  };
+  return (
+    <Modal
+      title="Quelle heure ?"
+      onClose={onClose}
+      footer={
+        <>
+          {at.start !== null && <Button onClick={() => pick({ start: null, minutes: at.minutes })}>Retirer l’heure</Button>}
+          <Button onClick={onClose}>Annuler</Button>
+          <Button variant="primary" disabled={!valid} onClick={save}>
+            Placer à cette heure
+          </Button>
+        </>
+      }
+    >
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          save();
+        }}
+      >
+        <p>{subject}</p>
+        <FormField label="Heure" htmlFor="hour-dialog-start" required>
+          <input id="hour-dialog-start" type="time" data-autofocus value={start} onChange={(e) => setStart(e.target.value)} />
+        </FormField>
+        <FormField label="Durée prévue" htmlFor="hour-dialog-length" hint="Par exemple 45 min ou 1 h 30. Vide : durée inconnue." error={!readable ? 'Écrivez par exemple 45 min ou 1 h 30.' : tooLong ? 'La tâche finirait après minuit.' : undefined}>
+          <input id="hour-dialog-length" type="text" autoComplete="off" value={length} onChange={(e) => setLength(e.target.value)} />
         </FormField>
         <button type="submit" hidden />
       </form>

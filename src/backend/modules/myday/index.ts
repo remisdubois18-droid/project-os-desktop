@@ -1,5 +1,5 @@
 /**
- * Module backend « myday » (D-562, D-563) : plan du jour, tâches personnelles, minuteur et fiches suivies (D-1105). Contrat : `core/contracts/api/myday.ts`.
+ * Module backend « myday » (D-562, D-563) : plan du jour et ses heures (D-1391), tâches personnelles, minuteur et fiches suivies (D-1105). Contrat : `core/contracts/api/myday.ts`.
  * **Propre au poste** : aucune table dans le fichier d'un projet, aucun événement au Journal.
  */
 import type { MyDayApi } from '../../../core/contracts/api';
@@ -20,6 +20,7 @@ function createMyDayHandlers(ctx: ModuleContext): Handlers<keyof MyDayApi & stri
     'myday.unplan': async (p) => svc().unplan(p),
     'myday.order': async (p) => svc().order(p.targets),
     'myday.setMinutes': async (p) => svc().setMinutes({ kind: p.kind, id: p.id }, p.minutes),
+    'myday.setTime': async (p) => svc().setTime(p),
     'myday.startTimer': async (p) => svc().startTimer(p.itemId),
     'myday.clearTimer': async (p) => svc().clearTimer(p.itemId),
     'myday.follow': async (p) => svc().follow(p.itemId, p.on),

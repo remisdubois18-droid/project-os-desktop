@@ -23,6 +23,8 @@ export interface UpcomingStep {
   at: string;
   /** Heure prévue : elle ne glisse pas avec un retard. */
   planned: string;
+  /** Fin attendue. */
+  until: string;
   running: boolean;
   /** Le déroulé est lancé. */
   live: boolean;
@@ -40,11 +42,11 @@ export function upcomingSteps(sources: readonly UpcomingSource[], now: number, f
     const live = sheet.startedAt !== null;
     if (!live && sheet.itemStopped !== null) continue;
     const { main, back } = runsheetTiming(sheet, now);
-    for (const { step, state, start, plannedStart } of [...main, ...back]) {
+    for (const { step, state, start, end, plannedStart } of [...main, ...back]) {
       if ((state !== 'todo' && state !== 'running') || start === null || start >= until || (!live && start < from)) continue;
       out.push({
         projectId: project.id, projectName: project.name, projectCode: project.code, sheetId: sheet.id, sheetTitle: sheet.title,
-        stepId: step.id, title: step.title, kind: step.kind, assignee: step.assignee, at: new Date(start).toISOString(), planned: new Date(plannedStart ?? start).toISOString(), running: state === 'running', live,
+        stepId: step.id, title: step.title, kind: step.kind, assignee: step.assignee, at: new Date(start).toISOString(), planned: new Date(plannedStart ?? start).toISOString(), until: new Date(end ?? start).toISOString(), running: state === 'running', live,
       });
     }
   }

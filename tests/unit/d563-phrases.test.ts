@@ -3,7 +3,7 @@
  * reconnue : une tournure ambiguë laisse la phrase telle quelle.
  */
 import { describe, expect, it } from 'vitest';
-import { parseQuickAdd, type QuickAdd } from '../../src/core/domain/quick-add';
+import { clockText, parseQuickAdd, type QuickAdd } from '../../src/core/domain/quick-add';
 
 const projects = [
   { id: 'p1', name: 'Refonte du site', code: 'SITE' },
@@ -14,6 +14,13 @@ const THURSDAY = '2026-12-24';
 const analyse = (text: string, today = THURSDAY, refused: string[] = []): QuickAdd => parseQuickAdd(text, { today, projects, people, refused });
 const dateOf = (r: QuickAdd) => r.parts.flatMap((p) => (p.kind === 'date' ? [p.date.split('-').reverse().join('/')] : []))[0] ?? '-';
 const minutesOf = (r: QuickAdd) => r.parts.flatMap((p) => (p.kind === 'minutes' ? [p.minutes] : []))[0] ?? '-';
+/** « 14:00 », ou « 14:00 à 15:30 » quand la phrase donne les deux bouts. */
+const timeOf = (r: QuickAdd) =>
+  r.parts.flatMap((p) => {
+    if (p.kind !== 'time') return [];
+    const [h, m] = p.time.split(':').map(Number) as [number, number];
+    return [p.minutes === null ? p.time : `${p.time} à ${clockText(h * 60 + m + p.minutes)}`];
+  })[0] ?? '-';
 const lines = (table: string) => table.split('\n').map((l) => l.trim()).filter(Boolean);
 /** Ce qu'une analyse garantit toujours : des morceaux dans l'ordre, sans chevauchement, et aucune lettre perdue. */
 const intact = (text: string, r: QuickAdd) => {
@@ -25,14 +32,14 @@ const intact = (text: string, r: QuickAdd) => {
   const letters = (s: string) => [...s.replace(/[^\p{L}\p{N}]/gu, '')].sort().join('');
   expect(letters(r.title + r.parts.map((p) => text.slice(p.start, p.end)).join('')), text).toBe(letters(text));
 };
-/** « phrase → titre | échéance | durée », lu un jeudi 24 décembre 2026. */
+/** « phrase → titre | échéance | durée | heure », lu un jeudi 24 décembre 2026. */
 const reads = (table: string) =>
   it.each(lines(table))('%s', (line) => {
     const [text, wanted] = line.split(' → ') as [string, string];
     const r = analyse(text);
     intact(text, r);
-    const [title, date = '-', minutes = '-'] = wanted.split('|').map((x) => x.trim());
-    expect([r.title, dateOf(r), String(minutesOf(r))]).toEqual([title, date, minutes]);
+    const [title, date = '-', minutes = '-', time = '-'] = wanted.split('|').map((x) => x.trim());
+    expect([r.title, dateOf(r), String(minutesOf(r)), timeOf(r)]).toEqual([title, date, minutes, time]);
   });
 /** Rien n'est reconnu : le titre est la phrase même. */
 const stays = (table: string) =>
@@ -67,11 +74,11 @@ describe('jours proches et moments de la journée', () => {
     Répondre au courrier au plus tard demain → Répondre au courrier | 25/12/2026
     Réserver la salle demain vendredi → Réserver la salle | 25/12/2026
     Réserver la salle demain, vendredi 25 décembre → Réserver la salle | 25/12/2026
-    Point projet demain à 14h → Point projet à 14h | 25/12/2026
-    Point projet demain à midi → Point projet à midi | 25/12/2026
-    Point projet demain matin à 9h30 → Point projet à 9h30 | 25/12/2026
-    Point projet demain 14h-15h → Point projet 14h-15h | 25/12/2026
-    Point projet demain de 9h à 10h → Point projet de 9h à 10h | 25/12/2026
+    Point projet demain à 14h → Point projet | 25/12/2026 | - | 14:00
+    Point projet demain à midi → Point projet | 25/12/2026 | - | 12:00
+    Point projet demain matin à 9h30 → Point projet | 25/12/2026 | - | 09:30
+    Point projet demain 14h-15h → Point projet | 25/12/2026 | - | 14:00 à 15:00
+    Point projet demain de 9h à 10h → Point projet | 25/12/2026 | - | 09:00 à 10:00
   `);
 });
 
@@ -100,11 +107,11 @@ describe('jours de la semaine', () => {
     Réunion de service le lundi 4 → Réunion de service | 04/01/2027
     Réunion de service lundi 4 janvier → Réunion de service | 04/01/2027
     Réunion de service lundi 04/01 → Réunion de service | 04/01/2027
-    Réunion de service vendredi 8 à 14h → Réunion de service à 14h | 08/01/2027
+    Réunion de service vendredi 8 à 14h → Réunion de service | 08/01/2027 | - | 14:00
     Réunion de service vendredi 8 avec Paul → Réunion de service avec Paul | 08/01/2027
     Réunion de service vendredi 1er → Réunion de service | 01/01/2027
-    Réunion de service lundi de 9h à 10h → Réunion de service de 9h à 10h | 28/12/2026
-    Réunion de service lundi à 14h → Réunion de service à 14h | 28/12/2026
+    Réunion de service lundi de 9h à 10h → Réunion de service | 28/12/2026 | - | 09:00 à 10:00
+    Réunion de service lundi à 14h → Réunion de service | 28/12/2026 | - | 14:00
     Envoyer le bilan vendredi de la semaine prochaine → Envoyer le bilan | 01/01/2027
     Envoyer le bilan mardi semaine prochaine → Envoyer le bilan | 29/12/2026
     Travailler lundi sur le dossier → Travailler sur le dossier | 28/12/2026
@@ -134,7 +141,7 @@ describe('dates du calendrier', () => {
     Payer le loyer 12/01/27 → Payer le loyer | 12/01/2027
     Payer le loyer au plus tard le 12 → Payer le loyer | 12/01/2027
     Payer le loyer le 12 au plus tard → Payer le loyer | 12/01/2027
-    Payer le loyer le 12 à 14h → Payer le loyer à 14h | 12/01/2027
+    Payer le loyer le 12 à 14h → Payer le loyer | 12/01/2027 | - | 14:00
     Payer le loyer avant le 12 pour le garage → Payer le loyer pour le garage | 12/01/2027
     Payer le loyer le 1er → Payer le loyer | 01/01/2027
     Le 12 janvier, payer le loyer → payer le loyer | 12/01/2027
@@ -226,10 +233,10 @@ describe('durées', () => {
     Relire le contrat lundi matin 2h → Relire le contrat | 28/12/2026 | 120
     Relire le contrat 2 h 30 pour le comité → Relire le contrat pour le comité | - | 150
     Relire les comptes 30 min → Relire les comptes | - | 30
-    Réunion 30 min à 14h → Réunion à 14h | - | 30
-    Réunion 1h à 14h → Réunion à 14h | - | 60
-    Réunion lundi 4 janvier 10h30 45 min → Réunion 10h30 | 04/01/2027 | 45
-    Relire le contrat à 14h, 30 min → Relire le contrat à 14h | - | 30
+    Réunion 30 min à 14h → Réunion | - | 30 | 14:00
+    Réunion 1h à 14h → Réunion | - | 60 | 14:00
+    Réunion lundi 4 janvier 10h30 45 min → Réunion | 04/01/2027 | 45 | 10:30
+    Relire le contrat à 14h, 30 min → Relire le contrat | - | 30 | 14:00
   `);
 });
 
@@ -355,10 +362,8 @@ describe('phrases laissées telles quelles', () => {
       Payer le loyer mardi 28 décembre
       Payer le loyer vendredi 13
       Payer le loyer lundi dernier
-      Payer le loyer vendredi prochain
       Payer le loyer hier
       Payer le loyer fin novembre
-      Payer le loyer début janvier
       Payer le loyer courant janvier
       Payer le loyer en janvier
       Payer le loyer vers le 12 janvier
@@ -379,14 +384,8 @@ describe('phrases laissées telles quelles', () => {
   });
   describe('heures et durées d’autre chose', () => {
     stays(`
-      Réunion à 14h
-      Réunion 14h
-      Réunion 14h-15h
-      Réunion 14 h - 15 h
       Réunion 9h/10h
-      Réunion de 9h30 à 11h
       Réunion entre 2h et 4h
-      Réunion 14:30
       Prévenir Paul 5 min avant la réunion
       Prévenir Paul 10 min après
       Préparer 2h de formation
@@ -452,7 +451,7 @@ describe('autres jours de départ', () => {
       après-demain         | 25/12/2026 | 28/12/2026 | 02/02/2027 | 02/03/2027 | 02/01/2027 | 01/03/2028
       lundi                | 28/12/2026 | 28/12/2026 | 01/02/2027 | 01/03/2027 | 04/01/2027 | 06/03/2028
       lundi prochain       | 28/12/2026 | 28/12/2026 | 01/02/2027 | 01/03/2027 | 04/01/2027 | 06/03/2028
-      vendredi prochain    | -          | 01/01/2027 | 05/02/2027 | 05/03/2027 | -          | -
+      vendredi prochain    | 01/01/2027 | 01/01/2027 | 05/02/2027 | 05/03/2027 | 08/01/2027 | 10/03/2028
       lundi en huit        | 04/01/2027 | 04/01/2027 | 08/02/2027 | 08/03/2027 | 11/01/2027 | -
       le lundi 1er         | -          | -          | 01/02/2027 | 01/03/2027 | -          | -
       le 29                | 29/12/2026 | 29/12/2026 | -          | 29/03/2027 | 29/01/2027 | 29/02/2028

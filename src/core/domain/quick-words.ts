@@ -70,7 +70,7 @@ export function firstOf(phrases: readonly Phrase[], words: readonly Word[], at: 
   return -1;
 }
 
-const COUNTS: Record<string, number> = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, quinze: 15, vingt: 20, trente: 30 };
+const COUNTS: Record<string, number> = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16, vingt: 20, trente: 30 };
 /** « 3 », « trois » ; `null` : pas un nombre lu. */
 export const countOf = (w: Word | undefined): number | null => (isNumber(w, 3) ? Number(w.t) : w ? (COUNTS[w.t] ?? null) : null);
 
