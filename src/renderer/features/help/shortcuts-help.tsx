@@ -107,6 +107,14 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
     ],
   },
   {
+    title: 'Ma journée, affichage « Heures »',
+    rows: [
+      { keys: 'Flèche haut ou bas', does: 'Sur le titre d’une tâche : la placer un quart d’heure plus tôt ou plus tard.' },
+      { keys: 'Maj + flèche haut ou bas', does: 'Raccourcir ou allonger la tâche d’un quart d’heure.' },
+      { keys: 'Ctrl + Z', does: 'Annuler le dernier geste, puis les précédents.' },
+    ],
+  },
+  {
     title: 'Tableau blanc et schémas',
     rows: [
       { keys: 'Flèche haut ou bas', does: 'Dans le plan : choisir un élément.' },

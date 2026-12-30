@@ -541,6 +541,7 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'myday.unplan',
   'myday.order',
   'myday.setMinutes',
+  'myday.setTime',
   'myday.startTimer',
   'myday.clearTimer',
   'myday.follow',
