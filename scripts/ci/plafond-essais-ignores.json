@@ -27,6 +27,7 @@
   "tests/integration/windows-extension-qualification.test.ts": 1,
   "tests/integration/workspace-acl.test.ts": 5,
   "tests/unit/acl-ntfs.test.ts": 17,
+  "tests/unit/composants-livres.test.ts": 1,
   "tests/unit/d229-dossier-reserve.test.ts": 3,
   "tests/unit/d231-paquet-wx.test.ts": 1,
   "tests/unit/d233-disque-sans-lettre-windows.test.ts": 4,

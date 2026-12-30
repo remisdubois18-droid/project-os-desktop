@@ -39,6 +39,8 @@ test('couleurs et totaux de tous les projets, à l’écran et dans les fichiers
   await rubrique(page, 'Toutes les tâches');
   const main = page.locator('main');
   const affichage = (nom: string) => main.getByRole('radio', { name: nom, exact: true }).check({ force: true });
+  // « Exporter… » arrive avec les tâches et pousse les affichages : attendu avant de cliquer (D-1286).
+  await expect(page.locator('.page-header').getByRole('button', { name: 'Exporter…' })).toBeVisible();
   await affichage('Liste');
   await main.getByTestId('item-colors-open').click();
   const fenetre = page.getByRole('dialog');
@@ -106,6 +108,7 @@ test('couleurs et totaux de tous les projets, à l’écran et dans les fichiers
   ({ app, page } = await launch(box));
   await taille(app);
   await rubrique(page, 'Toutes les tâches');
+  await expect(page.locator('.page-header').getByRole('button', { name: 'Exporter…' })).toBeVisible();
   await page.locator('main').getByRole('radio', { name: 'Liste', exact: true }).check({ force: true });
   await expect(page.locator('main tr[data-item-color="rouge"]')).toHaveCount(2);
   await expect(page.locator('main').getByTestId('list-totals')).toContainText('7,75');
