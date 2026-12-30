@@ -9,6 +9,7 @@ import { dependentIssues } from './field-rules';
 import { isEmpty, normalizeFieldValue } from './fields';
 import { findType, findWorkflow } from './method-model';
 import { migrateFieldValues, type StateMappings } from './migration';
+import { definitionsFor } from './signed-amount';
 import { toolFields } from './tool-fields';
 import type { FieldDef } from '../contracts/method';
 
@@ -28,7 +29,7 @@ export function fieldsGivenBack(leftDefs: readonly FieldDef[], nowDefs: readonly
   // Ce que le premier passage avait écrit : la même valeur aujourd'hui veut dire que personne n'y a touché.
   const written = migrateFieldValues([...leftDefs], [...nowDefs], kept, title).values;
   const out: FieldValues = {};
-  for (const def of leftDefs) {
+  for (const def of definitionsFor(leftDefs, kept)) {
     const before = kept[def.key];
     if (def.formula || before === undefined || isEmpty(before)) continue;
     const today = now[def.key] ?? null;

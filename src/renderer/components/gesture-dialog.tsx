@@ -6,6 +6,9 @@ import { toIsoDate } from '../../core/domain/dates';
 import { Button, ErrorBanner, FormField, Modal } from './ui';
 import { useRunner, type Runner } from './use-runner';
 
+/** Un geste fait ne se date pas du futur (D-796, D-1221) : une somme payée ou reçue, une livraison, une retenue rendue. */
+export const NOT_PASSED = 'Ce jour n’est pas encore passé.';
+
 export function Dialog({ title, submit, ready, runner, onSubmit, onClose, wide = false, children }: { title: string; submit: string; ready: boolean; runner: Runner; onSubmit: () => void; onClose: () => void; wide?: boolean; children: ReactNode }) {
   return (
     <Modal
@@ -40,8 +43,8 @@ export function DateDialog({ initial, max, title, label, submit, success, text, 
   return (
     <Dialog title={title} submit={submit} ready={date !== '' && !future} runner={runner} onSubmit={() => void send()} onClose={() => onClose(false)}>
       {text}
-      <FormField label={label} htmlFor={id} required error={future ? 'Ce jour n’est pas encore passé.' : undefined}>
-        <input id={id} type="date" value={date} onChange={(e) => setDate(e.target.value)} data-autofocus="" />
+      <FormField label={label} htmlFor={id} required error={future ? NOT_PASSED : undefined}>
+        <input id={id} type="date" max={max} value={date} onChange={(e) => setDate(e.target.value)} data-autofocus="" />
       </FormField>
     </Dialog>
   );

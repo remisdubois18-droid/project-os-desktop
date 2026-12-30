@@ -10,7 +10,7 @@ import { newId } from '../../../../core/domain/ids';
 import { READER_LABELS, type ReaderApp } from '../../../../core/providers/reading/tools';
 import { parseJson } from '../../../util/json';
 import type { WorkspaceSession } from '../../../workspace/session';
-import { STALE_MESSAGE, type ProposalCreateParams, type WaitingProposals } from '../../core/proposals';
+import { staleMessage, type ProposalCreateParams, type WaitingProposals } from '../../core/proposals';
 
 /** Refus gardés par projet, pour être relus. */
 const REJECTED_KEPT = 100;
@@ -86,7 +86,7 @@ export class AppProposals implements WaitingProposals {
     if (!row) return null;
     const p = this.#as(row);
     if (!p || row.status !== 'pending') throw new PosError('CONFLICT', 'Cette proposition a déjà été traitée.');
-    if (p.stale) throw new PosError('CONFLICT', STALE_MESSAGE, { proposalId: id });
+    if (p.stale) throw new PosError('CONFLICT', staleMessage(p), { proposalId: id });
     const source = { projectId: p.projectId, sourceKind: p.sourceKind, sourceId: null, sourceExcerpt: p.sourceExcerpt };
     let params: ProposalCreateParams;
     if (p.kind === 'create') params = { ...source, targetTypeKey: p.targetTypeKey, payload: p.payload };
@@ -95,7 +95,9 @@ export class AppProposals implements WaitingProposals {
       params =
         p.kind === 'transition'
           ? { ...source, kind: 'transition', itemId, baseRev, to: p.toState! }
-          : { ...source, kind: 'update', itemId, baseRev, payload: { ...(p.expected?.title === undefined ? {} : { title: p.payload.title }), fields: p.payload.fields } };
+          : p.payload.link
+            ? { ...source, kind: 'update', itemId, baseRev, link: p.payload.link }
+            : { ...source, kind: 'update', itemId, baseRev, payload: { ...(p.expected?.title === undefined ? {} : { title: p.payload.title }), fields: p.payload.fields } };
     }
     const entered = this.#create(row.app, params).id;
     this.s.db.run('DELETE FROM provider_reading_proposals WHERE id = ?', id);

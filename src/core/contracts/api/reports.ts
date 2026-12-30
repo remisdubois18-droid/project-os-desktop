@@ -523,6 +523,8 @@ export interface FollowLine {
   id: string;
   title: string;
   date: string | null;
+  /** Dernier jour d'un élément qui en dure plusieurs (D-1226) ; absent : un seul jour. */
+  until?: string;
   category: StateCategory | null;
   state: string;
   hidden: boolean;

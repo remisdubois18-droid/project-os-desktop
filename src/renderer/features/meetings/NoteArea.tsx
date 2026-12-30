@@ -1,10 +1,14 @@
 /**
  * Champ de notes avec listes et cases (D-1071) : trois boutons, Entrée qui continue la liste, et les cases à cocher d'un clic sous le texte. Le
- * texte reste lisible partout (`note-text.ts`).
+ * texte reste lisible partout (`note-text.ts`). « Annuler » et Ctrl+Z (D-1109, D-1261) : une liste posée par l'écran échappe à l'annulation du
+ * navigateur, le champ tient donc sa propre pile.
  */
-import { useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { continueNoteList, noteBoxes, setNoteBox, toggleNoteMark, type NoteEdit, type NoteMark } from '../../../core/meetings/note-text';
 import { Button } from '../../components/ui';
+import { UndoButtons } from '../../components/undo/UndoButtons';
+import { typingSource } from '../../components/undo/typing-source';
+import { trackChange, tracked, trackStep, type UndoStep } from '../../components/undo/undo-history';
 import './notes.css';
 
 const TOOLS: { mark: NoteMark; sign: string; label: string }[] = [
@@ -17,10 +21,26 @@ export function NoteArea({ id, value, rows, editable, what, onChange, onLeave, m
   const field = useRef<HTMLTextAreaElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const caret = useCaret(field, value);
+  const [typed, setTyped] = useState(() => tracked(value));
+  // Texte venu d'ailleurs (autre personne, reprise après un arrêt) : « Annuler » ne le défait pas.
+  const undo = typed.now === value ? typed : tracked(value);
+  const change = (text: string, source: unknown) => {
+    setTyped(trackChange(undo, text, source, Date.now()));
+    onChange(text);
+  };
+  const step = (kind: UndoStep) => {
+    const next = trackStep(undo, kind);
+    if (next === undo) return;
+    const end = lastChange(value, next.now);
+    caret.current = { start: end, end };
+    setTyped(next);
+    onChange(next.now);
+    field.current?.focus();
+  };
   const apply = (e: NoteEdit | null): boolean => {
     if (!e || (maxLength !== undefined && e.text.length > maxLength)) return false;
     caret.current = { start: e.start, end: e.end };
-    onChange(e.text);
+    change(e.text, null);
     return true;
   };
   const here = (): NoteEdit => {
@@ -59,15 +79,16 @@ export function NoteArea({ id, value, rows, editable, what, onChange, onLeave, m
               <span aria-hidden="true" data-sign={t.sign} />
             </Button>
           ))}
+          <UndoButtons history={undo.history} onStep={step} compact within=".note-area" fields="textarea" />
         </div>
       )}
-      <textarea ref={field} id={id} rows={rows} value={value} disabled={!editable} maxLength={maxLength} onKeyDown={key} onChange={(e) => onChange(e.target.value)} />
+      <textarea ref={field} id={id} rows={rows} value={value} disabled={!editable} maxLength={maxLength} onKeyDown={key} onChange={(e) => change(e.target.value, sameLines(value, e.target.value) ? typingSource() : null)} />
       {boxes.length > 0 && (
         <ul className="note-boxes" aria-label={`Cases : ${what}`}>
           {boxes.map((b) => (
             <li key={b.line}>
               <label className="checkbox">
-                <input type="checkbox" checked={b.done} disabled={!editable} onChange={(e) => onChange(setNoteBox(value, b.line, e.target.checked))} />
+                <input type="checkbox" checked={b.done} disabled={!editable} onChange={(e) => change(setNoteBox(value, b.line, e.target.checked), null)} />
                 <span className={b.done ? 'note-done' : undefined}>{b.text}</span>
               </label>
             </li>
@@ -76,6 +97,18 @@ export function NoteArea({ id, value, rows, editable, what, onChange, onLeave, m
       )}
     </div>
   );
+}
+
+/** Une ligne de plus ou de moins fait sa propre entrée : « Annuler » défait une ligne à la fois, pas toute la réunion. */
+const sameLines = (a: string, b: string): boolean => a.split('\n').length === b.split('\n').length;
+
+/** Fin de ce qui diffère entre deux textes, dans le second : le curseur y revient. */
+function lastChange(from: string, to: string): number {
+  let tail = 0;
+  while (tail < from.length && tail < to.length && from[from.length - 1 - tail] === to[to.length - 1 - tail]) tail++;
+  let head = 0;
+  while (head < to.length - tail && head < from.length - tail && from[head] === to[head]) head++;
+  return Math.max(head, to.length - tail);
 }
 
 /** Une valeur posée par le code renvoie le curseur à la fin : il revient à la place voulue. */

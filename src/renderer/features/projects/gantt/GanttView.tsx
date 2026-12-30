@@ -76,11 +76,11 @@ import { GanttBarText, PickedRows } from './GanttBar';
 import { dropPlan, dueDaysRefresh, gestureBlocked, mouseSpan, parseLag, shiftPlan, shiftText, successorWrites, TYPE_TO_SVAR, typeOfSvar, withLink, workspaceChanged, type ShiftContext } from './gantt-shift';
 import { followDrag, onceMeasured, scrollToToday } from './gantt-chart';
 import { ganttTasks } from './gantt-tasks';
-import { endGap, referenceFinish } from './gantt-reference';
+import { endGap } from './gantt-reference';
 import { completeDraft, draftOf, endForGap, progressByItem, readDraft } from './gantt-progress';
 import { GanttProgressForm } from './GanttProgressForm';
 import { progressOf } from '../../../../core/domain/actual-progress';
-import { capturePlanReference, loadPlanReferences, loadReferenceSpans } from '../views/use-plan-reference';
+import { capturePlanReference, loadPlanReferences, loadReferencePlan } from '../views/use-plan-reference';
 import { exportPlanToMsProject } from '../views/plan-ms-project';
 import { constraintBreach, schedulingOf } from '../../../../core/domain/task-constraint';
 import { constraintText, limitWarnings } from '../scheduling-text';
@@ -94,13 +94,16 @@ import { usePlanRows } from '../views/use-plan-rows';
 import { GANTT_PRINT_OPEN } from '../views/GanttPrintDialog';
 import { PLAN_CHANCE_OPEN } from '../views/PlanChanceDialog';
 import { PLAN_TREND_OPEN } from '../views/PlanTrendDialog';
+import { PlanLinkForm } from '../views/PlanLinkForm';
 import { PlanLoad } from '../views/PlanLoad';
+import { bySuccessor } from '../views/plan-row-links';
 import { VARIANT_READONLY } from '../views/variant-calls';
 import { PLAN_CHECK_OPEN } from '../views/PlanCheckDialog';
 import { PlanTools, type PlanTool } from '../views/PlanTools';
 import type { PlanStep } from '../views/plan-undo-stack';
 import { usePlanUndo, useUndoKeys, type UndoWay } from '../views/use-plan-undo';
 import { firstDates, planDuration, planEndAt, planStartAt } from '../views/plan-table-edit';
+import { MoreItem, MoreRow, useSliced } from '../../../components/slice-row';
 import { Spinner } from '../../../components/ui';
 import { canKeepNetwork } from '../network/can-keep';
 import * as N from '../network/network-messages';
@@ -203,12 +206,13 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
   const [refChoice, setRefChoice] = useState<string | null | undefined>(undefined);
   const refId = refChoice === undefined ? (references.data?.[0]?.id ?? null) : refChoice;
   const refShown = references.data?.find((x) => x.id === refId) ?? null;
-  const refSpans = useQuery(() => (refShown ? loadReferenceSpans(def, projectId, refShown.id, ctx.items) : Promise.resolve(null)), [refShown?.id, def, projectId, ctx.items], concerns);
+  const refPlan = useQuery(() => (refShown ? loadReferencePlan(projectId, refShown.id, view.typeKeys, ctx.items) : Promise.resolve(null)), [refShown?.id, view.typeKeys, projectId, ctx.items], concerns);
   // Pendant une lecture, la réponse précédente (autre référence) n'est jamais montrée (relecture D-329).
-  const refMap = refShown && !refSpans.loading ? (refSpans.data ?? null) : null;
+  const refRead = refShown && !refPlan.loading ? (refPlan.data ?? null) : null;
+  const refMap = refRead?.spans ?? null;
   const [capture, setCapture] = useState<string | null>(null);
   const planFinish = cpm.finish;
-  const refFinish = refMap ? referenceFinish(cpm.tasks.map((t) => t.id).filter((id) => !model.parentIds.has(id)), refMap) : null;
+  const refFinish = refRead?.finish ?? null;
   const refFinishGap = refFinish && planFinish && calendar ? endGap(calendar, { end: planFinish }, { start: refFinish, end: refFinish }) : null;
   const refOf = (id: string): string => itemById.get(id)?.ref ?? model.otherRefs.get(id) ?? M.ABSENT_END;
   const critical = cpm.tasks.filter((t) => t.critical && !model.parentIds.has(t.id));
@@ -453,9 +457,18 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
   };
 
   /** Tous les liens écrits, même ceux qui n'ont pas de flèche ici : un lien déjà là n'est jamais « ajouté », donc jamais retiré par « Annuler ». */
-  const writtenLinks: GanttLinkView[] = (links.data ?? [])
-    .filter((l) => l.kind === 'depends_on')
-    .map((l) => ({ id: l.id, pred: l.toId, succ: l.fromId, ...(l.dependencyType ? { type: l.dependencyType } : {}), ...(l.lagDays ? { lag: l.lagDays } : {}) }));
+  const writtenLinks = useMemo<GanttLinkView[]>(
+    () =>
+      (links.data ?? [])
+        .filter((l) => l.kind === 'depends_on')
+        .map((l) => ({ id: l.id, pred: l.toId, succ: l.fromId, ...(l.dependencyType ? { type: l.dependencyType } : {}), ...(l.lagDays ? { lag: l.lagDays } : {}) })),
+    [links.data],
+  );
+  /** Liens de chaque ligne : écrits, montrés, sans ligne ici, vers un autre projet. */
+  const [writtenOf, shownOf, unseenOf, externalOf] = useMemo(
+    () => [bySuccessor(writtenLinks, (l) => l.succ), bySuccessor(model.links, (l) => l.succ), bySuccessor(model.unseen, (l) => l.succ), bySuccessor(model.external, (x) => x.itemId)] as const,
+    [writtenLinks, model],
+  );
   const addLink = (pred: string, succ: string, timing: Timing = { type: 'fs', lag: 0 }) => {
     const denied = rightNote(pred) ?? rightNote(succ);
     if (denied) return say(denied);
@@ -757,7 +770,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
       phase: r.phase,
       names,
       scheduled: scheduled.get(r.id),
-      preds: writtenLinks.filter((l) => l.succ === r.id).map((l) => M.predText(refOf(l.pred), l.type ?? 'fs', l.lag ?? 0)),
+      preds: writtenOf(r.id).map((l) => M.predText(refOf(l.pred), l.type ?? 'fs', l.lag ?? 0)),
       actual: own,
       reference: refMap ? { start: refCell(r, 'start'), end: refCell(r, 'end'), gap: ref === undefined ? '' : M.refGapText(ref) } : null,
     });
@@ -824,6 +837,10 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
   const isGone = (id: string): boolean => ends?.get(id)?.deleted === true;
   const spans = useMemo(() => new Map(model.rows.map((r) => [r.id, { start: r.start, end: r.end }])), [model]);
   const network: NetworkInput = { def, kept: filter.kept, items: itemById, links: links.data ?? null, parentIds: model.parentIds, cancelled: model.cancelled, spans, scheduled, progress, blocked, late, criticalOnly, refOf, isGone };
+  // Sous le dessin, la liste s'écrit par tranches (D-1241) : 3 000 lignes d'un coup figeaient l'écran plusieurs secondes.
+  const cut = useSliced();
+  const lineSlice = cut(shownRows, 'lignes');
+  const undatedSlice = cut(model.unplanned, 'sans date');
   const hasDrawing = isNetwork ? filter.kept.length > 0 && (!criticalOnly || shownRows.length > 0) : shownRows.length > 0;
   const keepAsDiagram = async () => {
     if (busyRef.current) return say(M.BUSY);
@@ -841,10 +858,6 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
 
   // Le réseau montre aussi les éléments sans date : leurs enchaînements se règlent donc au clavier dans la liste, comme les autres.
   const linkable: readonly { id: string; ref: string; title: string }[] = [...model.rows.filter((r) => !r.phase), ...(isNetwork ? model.unplanned : [])].filter((r) => canEditRow(r.id));
-  const [succSel, setSuccSel] = useState('');
-  const [predSel, setPredSel] = useState('');
-  const [typeSel, setTypeSel] = useState<DependencyType>('fs');
-  const [lagText, setLagText] = useState('0');
   /**
    * Boutons pendant une écriture : `aria-disabled`, jamais `disabled`, car le navigateur retirerait le focus à celui qui l'a (planning-17). Un appui dit
    * alors qu'un changement est en cours ; les gestes qui écrivent le disent d'eux-mêmes (`run`), les autres passent par `whenFree`.
@@ -853,11 +866,10 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
   const whenFree = (go: () => void) => () => (busyRef.current ? say(M.BUSY) : go());
   // « Changer… » d'un prédécesseur : le lien ouvert, ce qu'il était alors, et ses deux champs.
   const [editing, setEditing] = useState<{ linkId: string; from: Timing; type: DependencyType; lag: string } | null>(null);
-  const submitAdd = () => {
-    if (!succSel || !predSel) return;
+  const submitAdd = (pred: string, succ: string, type: DependencyType, lagText: string) => {
     const lag = parseLag(lagText);
     if (lag === null) return say(M.LAG_INVALID);
-    addLink(predSel, succSel, { type: typeSel, lag });
+    addLink(pred, succ, { type, lag });
   };
   const submitChange = (l: { id: string; pred: string; succ: string; type?: DependencyType; lag?: number }) => {
     if (!editing) return;
@@ -1067,7 +1079,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
         </p>
       )}
       {capture !== null && <GanttReferenceForm name={capture} paused={paused} hint={`${M.REF_CAPTURE_HINT}${hasChangeType(ctx) ? ` ${M.REF_CAPTURE_WHERE}` : ''}`} onName={setCapture} onSubmit={() => void submitCapture()} onClose={() => setCapture(null)} />}
-      {refShown && !refSpans.loading && refSpans.data === null && (
+      {refShown && !refPlan.loading && refPlan.data === null && (
         <p className="muted small" role="note" data-testid="gantt-ref-unread">
           {M.REF_UNREAD}
         </p>
@@ -1251,12 +1263,12 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
             </tr>
           </thead>
           <tbody>
-            {shownRows.map((r) => {
+            {lineSlice.shown.map((r) => {
               const s = scheduled.get(r.id);
               const isLinkable = (l: { why: string }): boolean => isNetwork && l.why === 'no_dates';
-              const preds = [...model.links, ...model.unseen.filter(isLinkable)].filter((l) => l.succ === r.id);
-              const unseen = model.unseen.filter((l) => l.succ === r.id && !isLinkable(l));
-              const externals = model.external.filter((x) => x.itemId === r.id && x.direction === 'pred');
+              const preds = [...shownOf(r.id), ...unseenOf(r.id).filter(isLinkable)];
+              const unseen = unseenOf(r.id).filter((l) => !isLinkable(l));
+              const externals = externalOf(r.id).filter((x) => x.direction === 'pred');
               return (
                 <tr
                   key={r.id}
@@ -1381,60 +1393,11 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
                 </tr>
               );
             })}
+            <MoreRow slice={lineSlice} what="lignes" span={refMap ? 15 : 12} />
           </tbody>
         </table>
 
-        {canEdit && linkable.length > 1 && (
-          <form
-            className="gantt-add-link"
-            aria-label={M.ADD_LINK_TITLE}
-            onSubmit={(e) => {
-              e.preventDefault();
-              submitAdd();
-            }}
-          >
-            <h3 className="small">{M.ADD_LINK_TITLE}</h3>
-            <label>
-              {M.ADD_LINK_SUCC}{' '}
-              <select value={succSel} onChange={(e) => setSuccSel(e.target.value)} data-testid="gantt-link-succ">
-                <option value="">{M.CHOOSE}</option>
-                {linkable.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.ref} {r.title}
-                  </option>
-                ))}
-              </select>
-            </label>{' '}
-            <label>
-              {M.ADD_LINK_PRED}{' '}
-              <select value={predSel} onChange={(e) => setPredSel(e.target.value)} data-testid="gantt-link-pred">
-                <option value="">{M.CHOOSE}</option>
-                {linkable.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.ref} {r.title}
-                  </option>
-                ))}
-              </select>
-            </label>{' '}
-            <label>
-              {M.ADD_LINK_TYPE}{' '}
-              <select value={typeSel} onChange={(e) => setTypeSel(e.target.value as DependencyType)} data-testid="gantt-link-type">
-                {DEPENDENCY_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {M.typeLabel(t)}
-                  </option>
-                ))}
-              </select>
-            </label>{' '}
-            <label>
-              {M.ADD_LINK_LAG}{' '}
-              <input type="text" inputMode="numeric" size={5} value={lagText} onChange={(e) => setLagText(e.target.value)} aria-describedby={`gantt-lag-hint-${view.key}`} data-testid="gantt-link-lag" />
-            </label>{' '}
-            <button type="submit" className="btn btn-secondary btn-sm" disabled={!succSel || !predSel} {...paused}>
-              {M.ADD_LINK_SUBMIT}
-            </button>
-          </form>
-        )}
+        {canEdit && linkable.length > 1 && <PlanLinkForm ends={linkable} paused={paused} hintId={`gantt-lag-hint-${view.key}`} onAdd={submitAdd} />}
         {canEdit && (
           <p className="muted small" id={`gantt-lag-hint-${view.key}`}>
             {M.LAG_HINT}
@@ -1446,7 +1409,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
           <section className="unplanned">
             <h3>{M.UNPLANNED_TITLE(model.unplanned.length)}</h3>
             <ul>
-              {model.unplanned.map((item) => (
+              {undatedSlice.shown.map((item) => (
                 <li key={item.id}>
                   <button type="button" className="link-button" onClick={() => ctx.openItem(item.id)}>
                     <span className="ref">{item.ref}</span> {item.title}
@@ -1458,11 +1421,10 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
                       </button>
                     </FocusBack>
                   )}
-                  {isNetwork && writtenLinks.some((l) => l.succ === item.id && itemById.has(l.pred)) && (
-                    <ul className="gantt-preds">{writtenLinks.filter((l) => l.succ === item.id && itemById.has(l.pred)).map(predLine)}</ul>
-                  )}
+                  {isNetwork && writtenOf(item.id).some((l) => itemById.has(l.pred)) && <ul className="gantt-preds">{writtenOf(item.id).filter((l) => itemById.has(l.pred)).map(predLine)}</ul>}
                 </li>
               ))}
+              <MoreItem slice={undatedSlice} what="lignes" />
             </ul>
           </section>
         )}

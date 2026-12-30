@@ -72,9 +72,10 @@ export type ProcessingZone = (typeof PROCESSING_ZONES)[number];
 /**
  * Cadre contractuel (RGPD, art. 28) : `business` offre professionnelle pour laquelle le fournisseur publie un accord de
  * traitement des données (à accepter par l'organisation) ; `personal` compte personnel sous conditions grand public, sans
- * contrat de sous-traitance avec l'organisation ; `unknown` aucun accord connu de cette version ; `none` rien ne part.
+ * contrat de sous-traitance avec l'organisation ; `no_personal` accord publié qui interdit les données personnelles sans
+ * l'option « zéro conservation » (xAI, accord du 22 septembre 2026, spacexsi.com/legal/data-processing-addendum) ; `unknown` aucun accord connu de cette version ; `none` rien ne part.
  */
-export type ProcessingContract = 'business' | 'personal' | 'unknown' | 'none';
+export type ProcessingContract = 'business' | 'personal' | 'no_personal' | 'unknown' | 'none';
 
 export interface ProcessingInfo {
   zone: ProcessingZone;
@@ -217,7 +218,7 @@ export const PROVIDER_CATALOG: readonly ProviderDescriptor[] = [
     docsUrl: 'https://docs.x.ai/overview',
     status: 'simulated',
     evidence: SIMULATED,
-    processing: { zone: 'us', country: 'États-Unis', contract: 'unknown' },
+    processing: { zone: 'us', country: 'États-Unis', contract: 'no_personal' },
   },
   {
     id: 'deepseek',
@@ -413,6 +414,7 @@ export const PROCESSING_ZONE_TEXTS: Readonly<Record<ProcessingZone, string>> = {
 export const PROCESSING_CONTRACT_TEXTS: Readonly<Record<ProcessingContract, string>> = {
   business: 'Contrat de sous-traitance : le fournisseur publie un accord de traitement des données pour son offre payante ou professionnelle, à accepter par votre organisation. Une clé d’une offre gratuite ou d’essai n’en relève pas, et les données peuvent alors servir à entraîner ses modèles.',
   personal: 'Contrat de sous-traitance : aucun avec un abonnement individuel (Plus, Pro, Max…), qui relève des conditions grand public du fournisseur. Seul un compte d’entreprise souscrit par votre organisation (offres Business, Team ou Enterprise) peut en comporter un : à vérifier.',
+  no_personal: 'Contrat de sous-traitance : l’accord publié par le fournisseur interdit de lui envoyer des données personnelles sans l’option « zéro conservation », à obtenir auprès de lui. Sans cette option, n’envoyez aucun nom, aucune adresse, aucun compte rendu qui parle d’une personne.',
   unknown: 'Contrat de sous-traitance : aucun accord connu de cette version ; à vérifier auprès du fournisseur.',
   none: '',
 };
@@ -440,6 +442,7 @@ export const PROCESSING_ZONE_SHORT: Readonly<Record<ProcessingZone, string>> = {
 export const PROCESSING_CONTRACT_SHORT: Readonly<Record<ProcessingContract, string>> = {
   business: 'accord de traitement publié (offre payante)',
   personal: 'abonnement individuel, sans contrat avec votre organisation',
+  no_personal: 'données personnelles interdites sans l’option « zéro conservation »',
   unknown: 'aucun accord connu',
   none: '',
 };

@@ -73,7 +73,7 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   diagram_templates: ['documents', 'Modèle de schéma'],
   document_charter: ['documents', 'Charte'],
   project_templates: ['documents', 'Modèle de projet'],
-  work_templates: ['documents', 'Modèle de page, de rapport, de sondage ou de tâche'],
+  work_templates: ['documents', 'Modèle de page, de rapport, de sondage ou de tâche, abaque'],
   template_versions: ['documents', 'Version précédente d’un modèle'],
   mailsend_phrases: ['reunions', 'Phrase d’envoi du compte rendu'],
   recordings: ['enregistrements', 'Enregistrement'],
@@ -125,6 +125,8 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   connector_storage_accounts: ['echanges', 'Dossier Nextcloud ou WebDAV'],
   connector_channels: ['echanges', 'Canal de discussion'],
   connector_channel_sends: ['echanges', 'Message dans un canal'],
+  connector_channel_autos: ['echanges', 'Avis automatiques d’un canal'],
+  connector_channel_waiting: ['echanges', 'Changement à annoncer dans un canal'],
   connector_mail_accounts: ['echanges', 'Compte de messagerie'],
   connector_mail_sends: ['echanges', 'Message envoyé'],
   connector_mail_files: ['echanges', 'Pièce reçue reprise'],
@@ -173,7 +175,7 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   trash_files: ['autres', 'Pièce jointe retirée, encore dans la corbeille (sur ce poste)'],
 };
 
-/** Tables dont une ligne trouvée est montrée en entier : elle décrit la personne, pas seulement un texte qui la cite. */
+/** Tables dont une ligne qui désigne la personne est montrée en entier : elle la décrit, ce n'est pas seulement un texte qui la cite. */
 export const WHOLE_ROW: ReadonlySet<string> = new Set([
   'meeting_participants',
   'people_cited',
@@ -187,9 +189,18 @@ export const WHOLE_ROW: ReadonlySet<string> = new Set([
   'workcal_people',
   'workcal_person_days',
   'workcal_person_rhythms',
-  'survey_responses',
   'doc_review_reviewers',
 ]);
+
+/** Tables dont la ligne n'est montrée en entier que si l'une de ces colonnes nomme la personne (D-1245) : une note qui la cite n'y suffit pas. */
+export const WHOLE_WHEN: Readonly<Record<string, readonly string[]>> = {
+  suppliers_cards: ['name', 'other_names', 'contact'],
+  portfolio_requests: ['requester'],
+  survey_responses: ['respondent_name'],
+};
+
+/** Lignes rattachées à une fiche qui décrit la personne : montrées même sans son nom (D-1245). */
+export const SUBJECT_ROWS: ReadonlySet<string> = new Set(['card_comments', 'checklist_items', 'card_files']);
 
 /**
  * Données propres à ce poste, gardées hors de tout export (`STATION_ONLY_TABLES` de la sauvegarde ; D-260, D-299, F1B, FDP-09) : montrées à
@@ -215,6 +226,8 @@ export const PRIVATE_TABLES: ReadonlySet<string> = new Set([
   'trash_files',
   'connector_secrets_to_forget',
   'connector_checks', // D-1020 : état des connexions de ce poste.
+  'connector_channel_autos', // D-1350
+  'connector_channel_waiting',
   'provider_reading_proposals',
   'retention_rule',
   'retention_announcements',
@@ -281,7 +294,11 @@ export const COLUMN_WORDS: Readonly<Record<string, string>> = {
   reason: 'Motif',
   subject: 'Objet',
   recipients: 'Destinataires',
-  email: 'Adresse',
+  email: 'Courriel',
+  phone: 'Téléphone',
+  address: 'Adresse',
+  contact: 'Personne à joindre',
+  other_names: 'Autres écritures',
   username: 'Compte',
   display_name: 'Nom affiché',
   role: 'Rôle',
@@ -297,6 +314,7 @@ export const COLUMN_WORDS: Readonly<Record<string, string>> = {
   period: 'Période',
   amount: 'Montant',
   currency: 'Monnaie',
+  later: 'Changements datés du taux',
   cost: 'Coût prévu',
   load_days: 'Charge prévue (jours)',
   answer_due: 'Réponse promise pour le',

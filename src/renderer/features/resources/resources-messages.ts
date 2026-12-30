@@ -3,9 +3,10 @@
  * écran. Vocabulaire : une ressource est une personne de la liste des personnes ; on parle de taux, de part, de charge et de coût
  * prévus — jamais d'évaluation, de classement ni de comparaison entre personnes.
  */
-import type { AssignmentPart, PersonRate, ProjectResources } from '../../../core/contracts/api/resources';
+import type { AssignmentPart, PersonRate, ProjectResources, RateEffect, RateEntry } from '../../../core/contracts/api/resources';
 import { formatAmount, formatMoney } from '../../../core/finance/format';
-import { rateText, REMOVED_PERSON_LABEL } from '../../../core/resources';
+import { addDays, formatDateFr } from '../../../core/domain/dates';
+import { rateOn, rateStepsText, rateText, REMOVED_PERSON_LABEL, type RateStep, type RateValue } from '../../../core/resources';
 
 export const RESOURCES_TAB_LABEL = 'Ressources';
 
@@ -25,7 +26,7 @@ export const REST_RULE =
   'Le total des parts ne dépasse pas 100 %. Le reste (100 % − total) reste au responsable de l’élément, sinon il est « sans ressource ».';
 
 export const RATE_RULE =
-  'Un taux vaut pour tous les projets qui ne sont pas partagés. Il n’est appliqué à un projet que s’il est saisi dans l’unité de charge de sa méthode et dans la devise de son budget ; sinon il n’est ni appliqué ni converti. Il n’a pas de date d’effet : le coût prévu prend le taux actuel.';
+  'Un taux vaut pour tous les projets qui ne sont pas partagés. Il n’est appliqué à un projet que s’il est saisi dans l’unité de charge de sa méthode et dans la devise de son budget ; sinon il n’est ni appliqué ni converti. Un taux peut changer à une date : chaque travail est compté au taux de son jour.';
 
 /** « Marie Durand 60 %, Paul Petit 40 % » ; aucune part : « — ». */
 export function partsText(parts: readonly AssignmentPart[]): string {
@@ -41,12 +42,48 @@ export function restText(rest: number, person: string | null, parts: readonly Pi
   return `${formatAmount(rest)} % ${person ? `à ${person}, responsable` : 'sans ressource'}`;
 }
 
-/** Taux d'une personne tel qu'on l'écrit dans un tableau : « 450 € par j », « deux taux, aucun appliqué », « — ». */
-export function rateCellText(rate: PersonRate | undefined): string {
+/** Taux du jour tel qu'on l'écrit dans un tableau, et ses changements à venir : « 450 € par j », « deux taux, aucun appliqué », « — ». */
+export function rateCellText(rate: PersonRate | undefined, today: string): string {
   if (!rate || rate.entries.length === 0) return '—';
   if (rate.conflict) return `${rate.entries.length === 2 ? 'deux' : rate.entries.length} taux depuis une fusion, aucun appliqué`;
-  return rateText(rate.entries[0]!);
+  const entry = rate.entries[0]!;
+  const coming = entry.later.filter((s) => s.from > today);
+  return `${rateText(rateOn(entry, today))}${coming.length > 0 ? `, puis ${rateStepsText(coming)}` : ''}`;
 }
+
+/** Un taux de la personne et les jours où il vaut ; `from: null` : depuis le début. */
+export interface RatePeriod extends RateValue {
+  from: string | null;
+  /** « jusqu’au 31/12/2026 », « à partir du 01/01/2027 », « du … au … », « depuis le début ». */
+  when: string;
+  current: boolean;
+}
+export function ratePeriods(entry: Pick<RateEntry, 'amount' | 'currency' | 'unit' | 'later'>, today: string): RatePeriod[] {
+  const all = [{ from: null, amount: entry.amount, currency: entry.currency, unit: entry.unit }, ...entry.later];
+  return all.map((p, i) => {
+    const next = all[i + 1]?.from ?? null;
+    const last = next === null ? null : formatDateFr(addDays(next, -1));
+    const when = p.from === null ? (last === null ? 'depuis le début' : `jusqu’au ${last}`) : last === null ? `à partir du ${formatDateFr(p.from)}` : `du ${formatDateFr(p.from)} au ${last}`;
+    return { ...p, when, current: (p.from === null || p.from <= today) && (next === null || today < next) };
+  });
+}
+
+/** Le taux complet après une saisie : `value` vaut à partir de `from` (`null` : depuis le début) ; `replaces` : la période corrigée, dont la date a pu changer. */
+export function withRate(periods: readonly (RateValue & { from: string | null })[], value: RateValue, from: string | null, replaces?: string | null): RateValue & { later: RateStep[] } {
+  const kept = periods.filter((p) => p.from !== from && (replaces === undefined || p.from !== replaces));
+  return toWanted([...kept, { ...value, from }]);
+}
+/** Sans la période qui commence à `from` : la précédente se prolonge. */
+export const withoutRate = (periods: readonly (RateValue & { from: string | null })[], from: string): RateValue & { later: RateStep[] } => toWanted(periods.filter((p) => p.from !== from));
+
+function toWanted(periods: readonly (RateValue & { from: string | null })[]): RateValue & { later: RateStep[] } {
+  const value = ({ amount, currency, unit }: RateValue): RateValue => ({ amount, currency, unit });
+  return { ...value(periods.find((p) => p.from === null)!), later: periods.flatMap((p) => (p.from === null ? [] : [{ from: p.from, ...value(p) }])) };
+}
+
+/** « 2 j déjà notés seront recomptés : 1 000,00 € aujourd’hui, 1 200,00 € ensuite. » */
+export const rateEffectText = (e: RateEffect): string =>
+  `${formatAmount(e.quantity)} ${e.unit} déjà ${e.quantity >= 2 ? 'notés seront recomptés' : 'noté sera recompté'} : ${formatMoney(e.before)} ${e.currency} aujourd’hui, ${formatMoney(e.after)} ${e.currency} ensuite.`;
 
 /** « 2 700 € » ; avec une charge sans taux : « 2 700 € (sur la charge qui a un taux ; 4 j sans taux) ». */
 export function costText(cost: { cost: number; unratedLoad: number; hidden?: true }, currency: string, unit: string): string {

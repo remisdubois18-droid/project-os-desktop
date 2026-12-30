@@ -103,6 +103,23 @@ test('Recette : préparer et annuler une campagne, réserve levée dans sa fiche
   await expect(tabPanel.locator('[data-reserves="lifted"]')).toContainText('1');
   await expect(tabPanel.locator(`tr[data-reserve="${r1.ref}"]`)).toHaveAttribute('data-status', 'lifted');
 
+  // Le nombre d'anomalies d'une gravité ouvre leur liste, et la ligne mène à la fiche (D-1299).
+  const c0 = (await api<(ItemLite & { typeKey: string; title: string })[]>(page, 'items.list', { projectId })).find((i) => i.title === 'Connexion valide')!;
+  const a1 = await mk('anomalie', 'Le compte reste bloqué', { cas_test: c0.id, gravite: 'majeure' });
+  const majeures = tabPanel.locator('[data-quality="anomalies"] [data-severity="majeure"]').getByRole('button');
+  await expect(majeures).toHaveText('1');
+  await expect(majeures).toHaveAttribute('aria-expanded', 'false');
+  await majeures.click();
+  const liste = tabPanel.locator('[data-quality="liste-anomalies"]');
+  await expect(liste.locator('tbody tr')).toHaveCount(1);
+  await liste.getByRole('button', { name: `${a1.ref} Le compte reste bloqué — ouvrir la fiche` }).click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText(a1.ref);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await majeures.click();
+  await expect(liste).toHaveCount(0);
+
   // Thème sombre : les tableaux suivent les jetons du produit.
   const ink = () => tabPanel.locator('.quality-block').first().evaluate((el) => (globalThis as unknown as { getComputedStyle(e: unknown): { color: string } }).getComputedStyle(el).color);
   const light = await ink();

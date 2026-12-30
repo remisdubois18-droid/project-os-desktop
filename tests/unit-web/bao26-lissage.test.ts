@@ -74,9 +74,9 @@ describe('écritures d’un lissage', () => {
 });
 
 describe('propositions à l’écran (m4) : rien sur une copie ou un projet clos', () => {
-  const result = { status: 'ok' as const, before: 1, proposals: [proposal('A-3', 3, ['2027-03-01', '2027-03-05'], ['2027-03-04', '2027-03-10'])], remaining: [], bounded: false };
+  const result = { status: 'ok' as const, before: 1, proposals: [proposal('A-3', 3, ['2027-03-01', '2027-03-05'], ['2027-03-04', '2027-03-10'])], initial: ['id-A-3'], remaining: [], bounded: false };
   const render = (can: boolean, r = result) =>
-    renderToStaticMarkup(createElement(LevelingProposals, { can, result: r, checked: new Set(['id-A-3']), toggle: () => undefined, busy: false, onApply: () => undefined }));
+    renderToStaticMarkup(createElement(LevelingProposals, { can, result: r, checked: new Set(['id-A-3']), toggle: () => undefined, unheld: [], refOf: (id) => id, onAdd: () => undefined, busy: false, onApply: () => undefined }));
   it('non modifiable : ni ligne, ni case, ni bouton', () => {
     const html = render(false);
     expect(html).toBe('');

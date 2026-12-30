@@ -19,7 +19,7 @@ import { decodeAudioToWav } from './decodeAudio';
 import { EngineStatusView, useOnModelInstalled } from './EngineStatus';
 import { durationNote, engineView, failureOf, transcribeOnPoste, type CallFn, type DurationNote, type EngineView, type FailureView } from './transcription-model';
 import { keptPartialSentence, progressView, type ProgressView } from './transcription-progress';
-import { CANCEL_CONFIRM, DEFAULT_LANGUAGE, LANGUAGE_NOTE, LANGUAGES, LOCAL_SENTENCE, NOTHING_KEPT, ONLINE_CANNOT_CANCEL, onlineTooBig, PREPARING_ENGINE, PREPARING_SOUND } from './transcription-text';
+import { CANCEL_CONFIRM, DEFAULT_LANGUAGE, LANGUAGE_NOTE, LANGUAGES, LOCAL_SENTENCE, NOTHING_KEPT, ONLINE_CANNOT_CANCEL, onlineTooBig, PREPARING_ENGINE, PREPARING_SOUND, UNTIMED_NOTE } from './transcription-text';
 
 /** Enregistrements dont le résultat vient d'être produit à l'écran : le focus lui est rendu à son affichage. */
 const freshResults = new Set<string>();
@@ -34,6 +34,8 @@ export interface Choice {
   id: string;
   label: string;
   embedded: boolean;
+  /** Adresse du service en ligne : sa limite de taille en dépend. */
+  baseUrl?: string | null;
 }
 
 export interface TranscribeViewProps {
@@ -81,7 +83,7 @@ export function TranscribeView(p: TranscribeViewProps) {
   const uid = useId();
   const choice = p.choices.find((c) => c.id === p.choiceId) ?? p.choices[0];
   const local = !choice || choice.embedded;
-  const tooBig = local ? null : onlineTooBig(p.sizeBytes);
+  const tooBig = local ? null : onlineTooBig(p.sizeBytes, choice?.baseUrl);
   const closed = p.access !== 'ok';
   const working = p.phase === 'engine' || p.phase === 'sound' || p.phase === 'running';
   const disabled = closed || p.busy || working;
@@ -175,6 +177,11 @@ export function TranscribeView(p: TranscribeViewProps) {
                       <li key={x}>{x}</li>
                     ))}
                   </ul>
+                  {!p.online.preview.timed && (
+                    <p className="small transcription-warning" data-untimed>
+                      {UNTIMED_NOTE}
+                    </p>
+                  )}
                   {/* Chantier IA-ANON (relance 1) : la voix ne peut pas être masquée ; dit avant la case d'accord, pour tout envoi hors du poste. */}
                   {p.online.preview.config.sendsOutside !== false && (
                     <p className="small transcription-warning" role="note" data-voice-warning>
@@ -300,7 +307,7 @@ export function TranscribeStep({
   const activeLocal = (configsQ.data ?? []).find((c) => c.enabled && c.capability === 'transcription' && c.embedded);
   const engineState: LocalEngineState | null = engineQ.data ?? (activeLocal ? { state: 'ready', detail: '', configId: activeLocal.id } : null);
   const installed = !!engineState && engineState.state !== 'not_installed';
-  const choices: Choice[] = [...(installed ? [{ id: 'local', label: 'Sur ce poste', embedded: true }] : []), ...online.map((c) => ({ id: c.id, label: `${c.label} — ${c.destination}`, embedded: false }))];
+  const choices: Choice[] = [...(installed ? [{ id: 'local', label: 'Sur ce poste', embedded: true }] : []), ...online.map((c) => ({ id: c.id, label: `${c.label} — ${c.destination}`, embedded: false, baseUrl: c.baseUrl }))];
   const [choiceId, setChoiceId] = useState('');
   const [language, setLanguage] = useState(DEFAULT_LANGUAGE);
   const [phase, setPhase] = useState<Phase>('idle');
@@ -439,7 +446,13 @@ export function TranscribeStep({
       onChanged();
     } catch (e) {
       if (!mounted.current) return;
-      setFailure(failureOf(e));
+      const failed = failureOf(e);
+      // Le service ne rend pas les heures : l'accord suivant porte sur un nouvel aperçu, qui le dit.
+      if (failed.kind === 'untimed_only') {
+        setPreview(null);
+        setChecked(false);
+      }
+      setFailure(failed);
       setPhase('failed');
     } finally {
       if (mounted.current) setBusy(false);

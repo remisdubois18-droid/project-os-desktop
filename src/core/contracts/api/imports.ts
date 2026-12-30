@@ -106,6 +106,10 @@ export const importSettingsSchema = z.strictObject({
    * les tâches ; absent ou faux : aucun lien créé, comme avant.
    */
   keepLinks: z.boolean().optional(),
+  /**
+   * D-1236 : type donné aux jalons d'un planning ; `''` ou absent : repris comme les autres tâches. L'aperçu propose un type (`ImportPreview.milestones`).
+   */
+  milestoneTypeKey: z.string().max(80).optional(),
 });
 export type ImportSettings = z.infer<typeof importSettingsSchema>;
 
@@ -188,6 +192,8 @@ const applyRowSchema = z.strictObject({
       progress: importProgressSchema.optional(),
       /** D-559 (`keepProgress`) : contrainte et date limite écrites après la ligne (`items.setScheduling`) ; absent : inchangées. */
       scheduling: importSchedulingSchema.optional(),
+      /** D-1236 : type de l'élément créé, s'il n'est pas celui de l'import (jalon d'un planning). */
+      typeKey: z.string().min(1).max(80).optional(),
     })
     .optional(),
 });
@@ -422,6 +428,8 @@ export interface ImportRowPreview {
   scheduling?: ImportScheduling;
   /** D-337 (`keepProgress`) : dates de la référence du fichier pour cette ligne ; absent : aucune. */
   reference?: { start: string; end: string };
+  /** D-1236 : nom du type de l'élément, s'il n'est pas celui de l'import (jalon d'un planning). */
+  typeLabel?: string;
 }
 
 export type TypedImportSourceKind = 'null' | 'text' | 'integer' | 'decimal' | 'float' | 'boolean' | 'local-datetime' | 'unsupported' | 'excluded';
@@ -552,6 +560,11 @@ export interface ImportPreview {
   referenceRows?: number;
   /** D-424 (`keepLinks`) : liens entre tâches qui seront créés et écartés ; absent : réglage non coché ou table sans liens. */
   links?: ImportLinksSummary;
+  /**
+   * D-1236 : jalons du planning, type retenu (`''` : comme les autres tâches), type proposé d'office et types possibles ; absent : aucun jalon, ou
+   * un type importé qui est déjà un jalon.
+   */
+  milestones?: { count: number; typeKey: string; proposed: string; types: { key: string; label: string }[] };
   /** Empreinte de l'aperçu : à renvoyer à `imports.execute`. */
   fingerprint: string;
 }

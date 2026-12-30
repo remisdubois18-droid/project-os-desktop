@@ -73,6 +73,9 @@ describe('compteurs par campagne', () => {
       { key: 'mineure', label: 'Mineure', count: 0 },
       { key: null, label: 'Gravité non renseignée', count: 1 },
     ]);
+    // Les anomalies listées sous chaque nombre sont celles qu'il compte.
+    for (const s of o.anomalies.bySeverity) expect(o.openAnomalies.filter((a) => a.severity === s.key)).toHaveLength(s.count);
+    expect(o.openAnomalies.map((a) => a.item.id)).not.toContain('a2');
   });
 
   it('réserves : ouvertes, bloquantes, levées ; origine campagne et réunion ; auteur', () => {

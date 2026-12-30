@@ -118,7 +118,7 @@ function DefinedRowMenu({ row, def, today }: { row: MyWorkRow; def: MethodDefini
         ariaLabel={`Actions pour ${qualifiedRef(row.p.project, row.e.ref)} « ${row.e.title} »`}
         entries={[
           { key: 'plan', label: 'Mettre dans mon plan du jour', onSelect: () => run(() => writeMyDay('myday.plan', { day: today, targets: [{ kind: 'item', id: row.e.id }] })) },
-          ...(writable ? [
+          ...(writable && !row.e.dateLabel ? [
           { key: 'tomorrow', label: 'Reporter l’échéance à demain', separatorBefore: true, onSelect: () => to(addDays(today, 1)) },
           { key: 'monday', label: 'Reporter l’échéance à lundi prochain', onSelect: () => to(nextMonday(today)) },
           { key: 'choose', label: 'Choisir une autre échéance…', onSelect: () => setAsking(true) },

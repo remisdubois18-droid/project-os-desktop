@@ -144,6 +144,8 @@ export const recordingsModule: BackendModule = {
       'recordings.list': (p) => svc().list(p ?? {}),
       'recordings.previewSend': (p) => svc().previewSend(p),
       'recordings.audioData': (p) => svc().audioData(p),
+      'recordings.exportAudio': (p) => svc().exportAudio(p),
+      'recordings.remove': (p) => svc().remove(p),
       'recordings.transcribe': (p) => svc().transcribe(p),
       'recordings.transcriptionProgress': (p) => svc().transcriptionProgress(p),
       'recordings.cancelTranscription': (p) => svc().cancelTranscription(p),
@@ -158,6 +160,7 @@ export const recordingsModule: BackendModule = {
       'recordings.stopCapture': (p) => svc().stopCapture(p),
       'recordings.abortCapture': (p) => svc().abortCapture(p),
       'recordings.captures': (p) => svc().captures(p.meetingId),
+      'recordings.cutCaptures': () => svc().cutCaptures(),
       // Test du micro (r3-micro ; D-304) : rien n'est écrit ; à la fermeture de l'espace, le test en cours est retiré
       // aussitôt (service sans état, libéré avec les autres : `WorkspaceSession.disposeServices`).
       'recordings.testMicrophone': (p) => {

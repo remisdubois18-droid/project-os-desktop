@@ -21,7 +21,7 @@ import { Sign } from '../../../components/icons';
 import { useLateCount } from '../../../components/late-days';
 import { OverdueTag } from '../../../components/overdue';
 import { plural } from '../../../components/text';
-import { dateOf, roleOf } from './common';
+import { roleOf } from './common';
 import { KanbanArchiveButton } from './KanbanArchivePanel';
 import { KanbanCardChecklist } from './KanbanCardChecklist';
 import { KanbanCardCover, type CardCover } from './KanbanCardCover';
@@ -36,7 +36,7 @@ import { stepMention } from './use-board-state';
 import type { CardCount } from './use-card-counts';
 import { DATE_PASSED } from './kanban-dates-messages';
 import '../state-advice.css';
-import { dueOr } from '../../../../core/domain/work-due';
+import { dueShown } from '../../../../core/domain/work-due';
 
 export interface KanbanCardProps {
   item: Item;
@@ -97,7 +97,7 @@ export interface KanbanCardProps {
 export function KanbanCard({ color, item: i, def, stateLabels, dragging, overdue, blocked, today, datePassed, dropSpot, readOnly, computedKeys, computed, onOpen, onPick, onDragStart, onDragEnd, onKeyDown, labels = [], onLabels, onAssign, counts, done, archive, choice, menu, hidden = HIDDEN_BY_DEFAULT, extraFields = [], compact = false, cover, since, advised, project }: KanbanCardProps) {
   const type = findType(def, i.typeKey);
   const assignee = roleOf(def, i, 'assignee');
-  const due = dueOr(def, i, dateOf(def, i, 'due', 'date'));
+  const due = dueShown(def, i);
   const countLate = useLateCount();
   // Une carte est étroite : « 12 j de retard » pour l'œil, la phrase entière au survol (D-647).
   const late = due && overdue && !blocked ? countLate(due, today, assignee ? String(assignee) : null, i.projectId) : null;

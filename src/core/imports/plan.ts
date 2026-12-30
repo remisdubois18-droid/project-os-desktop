@@ -20,15 +20,19 @@ import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { jsonEqual } from '../domain/canonical';
 import { currentName, type PersonResolver } from '../people';
 import { applyFieldPatch, displayValue } from '../domain/fields';
-import { findState, findType, findWorkflow } from '../domain/method-model';
+import { findState, findType, findWorkflow, stateCategory } from '../domain/method-model';
 import { columnValueChoices, convertCell, normalizeLabel, readTargetCell } from './convert';
 import { formatCount, type CsvTable } from './csv';
 import { importTargets, planningRowNumber, statePath, suggestMapping } from './mapping';
 import { formatNumber } from '../domain/number-format';
 import { isAmbiguousSlashDate, isAmbiguousThousands, parseDate, parseNumber, slashDateOrder } from '../domain/values';
 import { isLinkField, linkedIds } from '../domain/link-fields';
+import { typeForItem } from '../procurement/credit-notes';
+import { dueKeyOf } from '../domain/automation-dates';
+import { isMilestoneType } from '../domain/link-timing';
 import { hierarchyOf, OUTLINE_LEVEL_HEADER, readOutlineLevel } from './hierarchy';
 import { followedPeriods, PLANNING_END_HEADER, PLANNING_PERSON_HEADER, PLANNING_START_HEADER, planningReturn, returnedFields, type Period } from './planning-return';
+import { milestoneChoice, sameRoleField, warnWholeDays, type MilestoneChoice } from './planning-marks';
 import { assignProgress, SUMMARY_HEADER } from './progress';
 import { assignScheduling } from './scheduling';
 import { TOOL_PROFILES } from './profiles';
@@ -84,6 +88,10 @@ export interface PlannedRow extends ImportRowPreview {
   externalSource: string | null;
   /** BAO-2 (`keepHierarchy`) : index de la ligne parent (créée ou rapprochée) pour une création ; absent : à la racine. */
   parentIndex?: number;
+  /** D-1236 : type de l'élément à créer, s'il n'est pas celui de l'import (jalon d'un planning). */
+  typeKey?: string;
+  /** D-1236 : élément placé au soir d'une seule date, comme un jalon. */
+  point?: boolean;
 }
 
 export interface Plan {
@@ -92,6 +100,8 @@ export interface Plan {
   valueChoices: ImportValueChoice[];
   rows: PlannedRow[];
   problems: string[];
+  /** D-1236 : jalons du planning et leur type. */
+  milestones: MilestoneChoice | null;
 }
 
 /** Début du texte de l'avertissement de date ambiguë (l'aperçu en tire son bandeau). */
@@ -260,10 +270,20 @@ export function buildPlan(input: PlanInput): Plan {
   const rowNumber = planningRowNumber(table.headers);
   const byRef = new Map(input.existing.filter((i) => !i.deletedAt).map((i) => [i.ref.toUpperCase(), i]));
   const byTitle = new Map<string, Item[]>();
-  for (const it of typeItems) {
-    const k = normalizeLabel(it.title);
-    byTitle.set(k, [...(byTitle.get(k) ?? []), it]);
-  }
+  // D-1236 : jalons d'un planning, créés sous leur propre type ; un planning importé une seconde fois les retrouve, quel que soit le choix d'aujourd'hui.
+  const milestones = milestoneChoice(def, type, table.planningMarks, settings);
+  const milestoneKeys = new Set((milestones?.types ?? []).map((t) => t.key));
+  const milestoneItems = input.existing.filter((i) => milestoneKeys.has(i.typeKey) && !i.deletedAt);
+  const matchItems = [...typeItems, ...milestoneItems];
+  const milestoneByTitle = new Map<string, Item[]>();
+  const groupByTitle = (into: Map<string, Item[]>, items: readonly Item[]) => {
+    for (const it of items) {
+      const k = normalizeLabel(it.title);
+      into.set(k, [...(into.get(k) ?? []), it]);
+    }
+  };
+  groupByTitle(byTitle, typeItems);
+  groupByTitle(milestoneByTitle, milestoneItems.filter((i) => i.typeKey === milestones?.type?.key));
   // Clé externe (D-41) : seuls les objets de ce type, déjà lus (`existing`), qui en portent une. Une clé
   // d'un autre outil (profil différent, quand les deux sont connus) ne rapproche rien.
   // Numéros connus de chaque élément (S28) : celui de sa provenance, puis ceux retenus par les lots précédents ; un numéro
@@ -277,11 +297,11 @@ export function buildPlan(input: PlanInput): Plan {
   const sameTool = (source: string | null | undefined) => !(toolSource && source && source !== toolSource);
   const keysOf = new Map<string, Set<string>>();
   const addKey = (itemId: string, key: string) => keysOf.set(itemId, (keysOf.get(itemId) ?? new Set()).add(normalizeKey(key)));
-  for (const it of typeItems) if (it.origin.kind === 'import' && it.origin.externalKey && sameTool(it.origin.externalSource)) addKey(it.id, it.origin.externalKey);
-  const typeIds = new Set(typeItems.map((i) => i.id));
+  for (const it of matchItems) if (it.origin.kind === 'import' && it.origin.externalKey && sameTool(it.origin.externalSource)) addKey(it.id, it.origin.externalKey);
+  const typeIds = new Set(matchItems.map((i) => i.id));
   for (const r of input.retainedKeys ?? []) if (typeIds.has(r.itemId) && sameTool(r.source)) addKey(r.itemId, r.key);
   const byExternal = new Map<string, Item[]>();
-  for (const it of typeItems) {
+  for (const it of matchItems) {
     for (const k of keysOf.get(it.id) ?? []) byExternal.set(k, [...(byExternal.get(k) ?? []), it]);
   }
   // Garde-fou (relecture D-379) : un autre planning portant le même nom de fichier réutilise les mêmes identifiants (Microsoft
@@ -305,6 +325,25 @@ export function buildPlan(input: PlanInput): Plan {
   const hasOtherKey = (it: Item, key: string): boolean => {
     const known = keysOf.get(it.id);
     return !!known && known.size > 0 && !known.has(normalizeKey(key));
+  };
+  /** D-1236 : jalon déjà importé d'une ligne (identifiant du fichier, sinon même titre), sous un autre type que celui de l'import. */
+  const knownMilestone = (index: number): { item: Item; by: 'external' | 'title' } | null => {
+    if (milestoneItems.length === 0) return null;
+    const cells = table.rows[index]!.cells;
+    const key = planningUid >= 0 ? cells[planningUid]!.trim() : '';
+    const same = key && uidTrusted ? (byExternal.get(normalizeKey(key)) ?? []).filter((i) => !back.ids.has(i.id)) : [];
+    if (same.length > 0) return same.length === 1 && same[0]!.typeKey !== type.key ? { item: same[0]!, by: 'external' } : null;
+    if (!table.planningMarks?.[index]?.milestone || titleColumn < 0) return null;
+    const titled = (milestoneByTitle.get(normalizeLabel(cells[titleColumn] ?? '')) ?? []).filter((i) => !back.ids.has(i.id) && (!key || !hasOtherKey(i, key)));
+    return titled.length === 1 ? { item: titled[0]!, by: 'title' } : null;
+  };
+  /** Jalon déjà importé comme élément ordinaire, avant d'avoir un type à lui : il garde son type, donc ses colonnes de dates. */
+  const keepsType = (index: number): boolean => {
+    const cells = table.rows[index]!.cells;
+    const key = planningUid >= 0 ? cells[planningUid]!.trim() : '';
+    if (key && uidTrusted && (byExternal.get(normalizeKey(key)) ?? []).filter((i) => !back.ids.has(i.id)).length === 1) return true;
+    if (titleColumn < 0) return false;
+    return (byTitle.get(normalizeLabel(cells[titleColumn] ?? '')) ?? []).filter((i) => !back.ids.has(i.id) && (!key || !hasOtherKey(i, key))).length === 1;
   };
   const personName = currentName(input.people);
   const lookupRef = (ref: string) => {
@@ -334,8 +373,12 @@ export function buildPlan(input: PlanInput): Plan {
     /** Élément reconnu par son identifiant ; mis à jour (`updates`), la ligne s'écrit selon le type de cet élément. */
     const known = back.items[index] ?? null;
     const requested = settings.decisions?.[String(index)];
-    const updates = requested === 'create' ? null : known;
-    const rowType = (updates && findType(def, updates.typeKey)) ?? type;
+    const mark = table.planningMarks?.[index] ?? null;
+    const reached = known ? null : knownMilestone(index);
+    const updates = requested === 'create' ? null : (known ?? reached?.item ?? null);
+    /** Jalon à créer sous son propre type. */
+    const milestoneType = !updates && mark?.milestone && milestones?.type && (requested === 'create' || !keepsType(index)) ? milestones.type : null;
+    const rowType = (updates && findType(def, updates.typeKey)) ?? milestoneType ?? type;
     const workflow = findWorkflow(def, rowType.key);
     const cells: ImportRowPreview['cells'] = [];
     const patch: FieldValues = {};
@@ -358,10 +401,11 @@ export function buildPlan(input: PlanInput): Plan {
         return;
       }
       // Dates et personne d'un élément reconnu : écrites plus bas, d'après la période du fichier.
-      const fromPeriod = updates !== null && periodColumns.includes(ci);
-      const f = t.kind === 'field' ? (fromPeriod ? type : rowType).fields.find((x) => !x.formula && `field:${x.key}` === key) : undefined;
+      const fromPeriod = (updates !== null || milestoneType !== null) && periodColumns.includes(ci);
+      const own = t.kind === 'field' ? (fromPeriod ? type : rowType).fields.find((x) => !x.formula && `field:${x.key}` === key) : undefined;
+      const f = own ?? (t.kind === 'field' && rowType !== type ? sameRoleField(type, rowType, key.slice('field:'.length)) : undefined);
       if (t.kind === 'field' ? !f : t.kind === 'state' && rowType.key !== type.key) {
-        if (trimmed) warn('method_rule', `« ${t.label} » non repris : ${updates!.ref} est de type « ${rowType.label} ».`);
+        if (trimmed) warn('method_rule', `« ${t.label} » non repris : ${updates ? updates.ref : 'ce jalon'} est de type « ${rowType.label} ».`);
         return;
       }
       // Lecture de la cellule : règle commune de l'import et des connecteurs (CH-31).
@@ -396,10 +440,13 @@ export function buildPlan(input: PlanInput): Plan {
     });
 
     /* --------------------------------------------------------------------------- Rapprochement */
-    let match: ImportRowPreview['match'] = known ? { itemId: known.id, ref: known.ref, title: known.title, by: 'ref' } : null;
-    if (updates) {
+    const found = known ?? reached?.item ?? null;
+    let match: ImportRowPreview['match'] = found ? { itemId: found.id, ref: found.ref, title: found.title, by: reached?.by ?? 'ref' } : null;
+    if (updates || milestoneType) {
       const cell = (ci: number) => (ci < 0 ? null : r.cells[ci]!.trim() || null);
-      const returned = returnedFields(def, updates, { start: cell(startColumn), end: cell(endColumn), person: cell(personColumn), summary: cell(summaryColumn) === 'Oui', filledActuals: table.planningOrigins?.[index]?.filledActuals }, { hasChildren: parentIds.has(updates.id), computed: follows.get(updates.id) ?? null });
+      const returned = updates
+        ? returnedFields(def, updates, { start: cell(startColumn), end: cell(endColumn), person: cell(personColumn), summary: cell(summaryColumn) === 'Oui', filledActuals: table.planningOrigins?.[index]?.filledActuals }, { hasChildren: parentIds.has(updates.id), computed: follows.get(updates.id) ?? null })
+        : { values: milestoneFields(milestoneType!, cell(endColumn) ?? cell(startColumn), cell(personColumn)), note: null };
       if (returned.note) warn('method_rule', returned.note);
       for (const [key, value] of Object.entries(returned.values)) {
         const f = rowType.fields.find((x) => x.key === key && !x.formula);
@@ -413,7 +460,7 @@ export function buildPlan(input: PlanInput): Plan {
     const rv = refValue as string | null;
     const tv = titleValue as string | null;
     const ek = externalKey as string | null;
-    const sameKey = !known && ek && (planningUid < 0 || uidTrusted) ? (byExternal.get(normalizeKey(ek)) ?? []).filter((i) => !back.ids.has(i.id)) : [];
+    const sameKey = !found && ek && (planningUid < 0 || uidTrusted) ? (byExternal.get(normalizeKey(ek)) ?? []).filter((i) => !back.ids.has(i.id)) : [];
     if (planningUid >= 0 && !uidTrusted && !otherPlanningWarned && back.ids.size === 0) {
       otherPlanningWarned = true;
       warn('other_planning', `Les identifiants de ce planning désignent des tâches de titres différents déjà importées depuis un fichier de même nom : autre planning probable, rapprochement par titre seulement.`);
@@ -434,6 +481,22 @@ export function buildPlan(input: PlanInput): Plan {
         ambiguous = same.map((i) => ({ itemId: i.id, ref: i.ref, title: i.title }));
         warn('ambiguous_title', `${same.length} objets portent déjà ce titre (${same.map((i) => i.ref).join(', ')}) : aucun rapprochement proposé.`);
       }
+    }
+    // Un avoir reconnu (D-1215) : son montant se relit avec le signe moins, que la facture refuse.
+    const own = match && requested !== 'create' ? (known ?? typeItems.find((i) => i.id === match!.itemId)) : undefined;
+    const signed = own ? typeForItem(def, rowType, own.fields) : rowType;
+    if (signed !== rowType) {
+      mapping.forEach((key, ci) => {
+        const at = rowType.fields.findIndex((x) => !x.formula && `field:${x.key}` === key);
+        const [was, now, header] = [rowType.fields[at], signed.fields[at], table.headers[ci]!];
+        if (!was || !now || (was.min === now.min && was.max === now.max)) return;
+        const read = readTargetCell(targetByKey.get(key!)!, now, r.cells[ci]!, { lookupRef, personName });
+        errors.splice(0, errors.length, ...errors.filter((e) => e.column !== header), ...(read.error ? [{ column: header, message: read.error.replace(`« ${now.label} » : `, '') }] : []));
+        delete patch[now.key];
+        if (!read.error && read.value !== null) patch[now.key] = read.value;
+        const cell = cells.find((c) => c.target === key);
+        if (cell) cell.display = read.display;
+      });
     }
     const note = match ? undefined : back.notes.get(index);
     if (note) warn('unknown_ref', note);
@@ -490,14 +553,19 @@ export function buildPlan(input: PlanInput): Plan {
       if (allowed.length === 0) errors.push({ column: null, message: rv ? 'Titre vide et référence introuvable : la ligne ne peut ni créer ni mettre à jour un objet.' : 'Titre vide : la ligne ne peut pas créer d’objet.' });
       else allowed.push('skip');
     }
-    const proposed: ImportDecision | null = errors.length ? null : duplicateOf !== null ? 'skip' : match ? 'update' : 'create';
+    const proposed: ImportDecision | null = errors.length ? null : duplicateOf !== null || mark?.inactive ? 'skip' : match ? 'update' : 'create';
     const decision: ImportDecision | null = errors.length ? null : requested && allowed.includes(requested) ? requested : proposed;
 
     /* -------------------------------------------------------- Statut visé et changements prévus */
     let path: string[] = [];
     let state: ImportRowPreview['state'] = null;
     const changes: ImportRowPreview['changes'] = [];
-    const current = known ?? (match ? typeItems.find((i) => i.id === match!.itemId) ?? null : null);
+    const current = known ?? (match ? matchItems.find((i) => i.id === match!.itemId) ?? null : null);
+    // D-1236 : une tâche désactivée ne compte pas dans le planning du fichier ; la personne peut la reprendre quand même.
+    if (mark?.inactive) {
+      const gone = !!current && stateCategory(def, current.typeKey, current.state) === 'cancelled';
+      warn('method_rule', match ? `Tâche désactivée dans le fichier : ${match.ref} garde ses valeurs.${gone ? '' : ' Annulez cet élément s’il n’a plus lieu d’être.'}` : 'Tâche désactivée dans le fichier : elle n’est pas importée. Choisissez « Créer » pour la reprendre.');
+    }
     if (workflow && decision && decision !== 'skip') {
       const from = decision === 'update' && current ? current.state : workflow.initial;
       const to = stateKey ?? (decision === 'create' ? workflow.initial : from);
@@ -585,6 +653,9 @@ export function buildPlan(input: PlanInput): Plan {
       sourceLabel,
       externalKey: known || (planningUid >= 0 && !uidTrusted) ? null : ek,
       externalSource: !known && ek && (planningUid < 0 || uidTrusted) ? (toolSource ?? null) : null,
+      ...(milestoneType && finalDecision === 'create' ? { typeKey: milestoneType.key } : {}),
+      ...(mark && rowType !== type && finalDecision !== 'skip' ? { typeLabel: rowType.label } : {}),
+      point: isMilestoneType(def, finalDecision === 'create' ? rowType.key : (current?.typeKey ?? rowType.key)),
     };
   });
 
@@ -598,7 +669,16 @@ export function buildPlan(input: PlanInput): Plan {
     assignScheduling(rows, table, (id) => byId.get(id), hasChildren, (i) => table.planningOrigins?.[i]?.heldStart ?? null);
   }
 
-  return { columns, targets, valueChoices, rows, problems };
+  warnWholeDays(rows, table, settings.keepLinks === true);
+
+  return { columns, targets, valueChoices, rows, problems, milestones };
+}
+
+/** D-1236 : date et personne d'un jalon à créer, sous les champs de son type. */
+function milestoneFields(type: ObjectTypeDef, day: string | null, person: string | null): Record<string, string> {
+  const dateKey = dueKeyOf(type);
+  const personKey = type.roles?.assignee;
+  return { ...(dateKey && day ? { [dateKey]: day } : {}), ...(personKey && person ? { [personKey]: person } : {}) };
 }
 
 /** Avertissement de hiérarchie posé sur chaque ligne (pour le retirer quand la hiérarchie est refaite). */
@@ -657,7 +737,7 @@ export function countStatuses(rows: { status: ImportRowPreview['status'] }[]): R
 
 /** Aperçu public d'une ligne planifiée (sans les données d'exécution). */
 export function toPreviewRow(r: PlannedRow): ImportRowPreview {
-  const { titleValue: _t, patch: _p, statePath: _s, phaseValue: _ph, sourceLabel: _l, externalKey: _k, externalSource: _o, parentIndex: _pi, ...preview } = r;
+  const { titleValue: _t, patch: _p, statePath: _s, phaseValue: _ph, sourceLabel: _l, externalKey: _k, externalSource: _o, parentIndex: _pi, typeKey: _t2, point: _pt, ...preview } = r;
   return preview;
 }
 

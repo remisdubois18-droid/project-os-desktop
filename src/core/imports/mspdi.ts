@@ -8,7 +8,7 @@
  * Lu : nom et titre du projet ; tâches (identifiants, nom, niveau et numéro hiérarchique, WBS, début, fin, durée en
  * heures, jalon, récapitulative, % achevé, notes, prédécesseurs avec leur décalage) ; D-337 : début et fin réels, début et
  * fin de la référence n° 0 (`Baseline` de numéro 0, le « planning de référence » de Microsoft Project) ; D-559 : élément de Project OS d'où vient la
- * tâche (champs texte personnalisés de notre export) ; ressources (nom, initiales, groupe, courriel) ;
+ * tâche (champs texte personnalisés de notre export) ; D-1236 : heures de début et de fin, tâche désactivée (`Active`) ; ressources (nom, initiales, groupe, courriel) ;
  * affectations (noms des ressources de chaque tâche). La tâche récapitulative du projet (`UID` 0) et les tâches
  * vides (`IsNull`) ne sont pas des lignes. Rien n'est calculé au-delà du fichier (aucun calendrier appliqué).
  */
@@ -16,6 +16,7 @@ import { elements, firstElement, innerText, parseXml, rawDepthExceeds, rawElemen
 import { plural } from '../domain/text';
 import type { CsvIssue, CsvTable } from './csv';
 import { DEFAULT_WORK_TIME, dependencyTypeOf, validMinutesPerDay, type PlanningTaskLinks } from './planning-links';
+import { planningMark, type PlanningMark } from './planning-marks';
 import type { TaskScheduling } from '../domain/task-constraint';
 import { constraintFromFile } from './scheduling';
 import { PLANNING_END_HEADER, PLANNING_PERSON_HEADER, PLANNING_START_HEADER, PROJECT_OS_FIELDS, type PlanningItemOrigin } from './planning-return';
@@ -55,6 +56,13 @@ export interface MspdiTask {
   scheduling?: TaskScheduling;
   /** D-559 : élément de Project OS exporté dans cette tâche (`PROJECT_OS_FIELDS`) ; absent : tâche d'un autre outil. */
   origin?: PlanningItemOrigin;
+  /** D-1236 : heures `HH:MM` du début et de la fin ; absentes si le fichier n'en donne pas. */
+  startTime?: string;
+  finishTime?: string;
+  /** D-1236 : tâche désactivée dans l'outil (`Active` à 0). */
+  inactive?: true;
+  /** D-1236 : durée en temps écoulé (jours de 24 h), à ne pas compter en jours de travail. */
+  elapsed?: true;
 }
 
 export interface MspdiResource {
@@ -76,6 +84,9 @@ export interface MspdiProject {
   cut: string[];
   /** D-424 (relecture) : minutes de travail par jour (`MinutesPerDay` de l'élément `Project`) ; absent ou illisible : 480 (8 h). */
   minutesPerDay?: number;
+  /** D-1236 : début et fin de la journée par défaut du projet (`HH:MM`) ; absents : 8 h et 17 h. */
+  dayStart?: string;
+  dayEnd?: string;
 }
 
 const LINK_TYPES = ['FF', 'FS', 'SF', 'SS']; // valeurs 0 à 3 du format
@@ -99,6 +110,9 @@ const text = (e: XmlElement | undefined, name: string) => {
   return c ? innerText(c).trim() : '';
 };
 const dateOf = (v: string) => (/^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null);
+const timeOf = (v: string) => /^(?:\d{4}-\d{2}-\d{2}T)?(\d{2}:\d{2})/.exec(v)?.[1];
+/** Durées en temps écoulé (`DurationFormat` ; au-delà de 32 : la même unité, estimée). */
+const ELAPSED_FORMATS = new Set(['4', '6', '8', '10', '12', '20', '36', '38', '40', '42', '44', '52']);
 const numOf = (v: string) => (v !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
 
 /**
@@ -161,6 +175,8 @@ function readProject(root: XmlElement, out: MspdiProject, limits: Readonly<Plann
   out.title = textC(root, 'Title', 'Projet');
   const minutesPerDay = validMinutesPerDay(numOf(text(root, 'MinutesPerDay')));
   if (minutesPerDay !== null) out.minutesPerDay = minutesPerDay;
+  const [dayStart, dayEnd] = [timeOf(text(root, 'DefaultStartTime')), timeOf(text(root, 'DefaultFinishTime'))];
+  if (dayStart && dayEnd) Object.assign(out, { dayStart, dayEnd });
   const resources = elements(firstElement(root, 'Resources') ?? root, 'Resource');
   for (const r of resources) {
     if (text(r, 'IsNull') === '1') continue;
@@ -222,8 +238,20 @@ function readProject(root: XmlElement, out: MspdiProject, limits: Readonly<Plann
       ...baselineOf(t),
       ...schedulingRead(t),
       ...originOf(t),
+      ...hoursOf(t),
     });
   }
+}
+
+/** D-1236 : heures du début et de la fin, durée en temps écoulé et tâche désactivée ; rien de ce que le fichier ne dit pas. */
+function hoursOf(t: XmlElement): Pick<MspdiTask, 'startTime' | 'finishTime' | 'inactive' | 'elapsed'> {
+  const [startTime, finishTime] = [timeOf(text(t, 'Start')), timeOf(text(t, 'Finish'))];
+  return {
+    ...(startTime ? { startTime } : {}),
+    ...(finishTime ? { finishTime } : {}),
+    ...(text(t, 'Active') === '0' ? { inactive: true } : {}),
+    ...(ELAPSED_FORMATS.has(text(t, 'DurationFormat')) ? { elapsed: true } : {}),
+  };
 }
 
 /**
@@ -299,6 +327,8 @@ export function mspdiTaskTable(p: MspdiProject, limits: Readonly<PlanningLimits>
   const planningLinks: PlanningTaskLinks[] = [];
   const planningScheduling: (TaskScheduling | null)[] = [];
   const planningOrigins: (PlanningItemOrigin | null)[] = [];
+  const planningMarks: (PlanningMark | null)[] = [];
+  const day = { start: p.dayStart, end: p.dayEnd, minutesPerDay: p.minutesPerDay };
   for (const [i, t] of p.tasks.entries()) {
     const line = i + 1;
     const where = `Tâche ${quoteShort(t.id || t.uid)}`;
@@ -339,6 +369,7 @@ export function mspdiTaskTable(p: MspdiProject, limits: Readonly<PlanningLimits>
     // D-424 : liens structurés (identifiant unique cité, type, décalage), à côté de la colonne de texte.
     planningScheduling.push(t.scheduling ?? null);
     planningOrigins.push(t.origin ?? null);
+    planningMarks.push(planningMark(t, day));
     planningLinks.push({
       key: t.uid,
       predecessors: t.predecessors.map((l) => ({
@@ -349,7 +380,7 @@ export function mspdiTaskTable(p: MspdiProject, limits: Readonly<PlanningLimits>
       })),
     });
   }
-  return { headers: [...MSPDI_TASK_HEADERS], headerLine: 0, rows, emptyLines: 0, issues, planningLinks, ...(planningScheduling.some(Boolean) ? { planningScheduling } : {}), ...(planningOrigins.some(Boolean) ? { planningOrigins } : {}) };
+  return { headers: [...MSPDI_TASK_HEADERS], headerLine: 0, rows, emptyLines: 0, issues, planningLinks, ...(planningScheduling.some(Boolean) ? { planningScheduling } : {}), ...(planningOrigins.some(Boolean) ? { planningOrigins } : {}), ...(planningMarks.some(Boolean) ? { planningMarks } : {}) };
 }
 
 /** Tableau des ressources (une ressource = une ligne). */

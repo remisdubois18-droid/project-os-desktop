@@ -20,7 +20,8 @@ import { findType } from '../domain/method-model';
 import { schedulingOf, type TaskScheduling } from '../domain/task-constraint';
 import { foldText } from '../domain/text';
 import { FILES_IN_FIELD_MAX, isLinkField, linkedIds, mapLinked, REFERENCES_MAX } from '../domain/link-fields';
-import { withDescendants } from '../transfer/project-transfer';
+import { marksToGive, NO_MARKS, type PersonalMarks } from '../transfer/personal-marks';
+import { sharesToWrite, withDescendants, type Share } from '../transfer/project-transfer';
 
 /** Un des deux éléments, avec ce que les autres rubriques gardent pour lui. */
 export interface MergeSide {
@@ -38,6 +39,8 @@ export interface MergeSide {
   runsheetIds: readonly string[];
   /** Réservations de salles et de matériel pour cet élément ; `movable` : la personne peut les changer. */
   bookings: readonly { id: string; movable: boolean }[];
+  /** Ce que la personne y a posé pour elle-même : suivi, plan du jour, rappels. */
+  marks?: PersonalMarks;
 }
 
 export type MergePick = 'keep' | 'drop' | 'both';
@@ -150,7 +153,9 @@ export interface MergePlan {
   lists: MergeList[];
   comments: string[];
   files: { id: string; name: string }[];
-  parts: { personId: string; percent: number }[];
+  parts: Share[];
+  /** Repères personnels que l'élément gardé reçoit. */
+  marks: PersonalMarks;
   links: MergeLink[];
   /** Autres éléments qui désignaient celui qui part, et le champ qui le fait. */
   refs: { itemId: string; key: string }[];
@@ -270,6 +275,8 @@ export interface MergeInput {
   picks: Readonly<Record<string, MergePick>>;
   /** La personne peut écrire les déroulés du projet ; sinon ils restent avec l'élément qui part. */
   canPilot: boolean;
+  /** Elle peut partager le travail entre des personnes ; absent : oui. */
+  canShare?: boolean;
   /** Jour local d'un instant. */
   dayOf: (at: string) => string;
 }
@@ -323,7 +330,7 @@ export function planMerge(input: MergeInput): { ok: true; plan: MergePlan } | { 
   const lists = mergeLists(keep.lists, drop.lists, other);
   if (links.retimed > 0) other.push('délai ou type d’une dépendance déjà présente');
   const sameParts = JSON.stringify(keep.parts) === JSON.stringify(drop.parts);
-  const parts = keep.parts.length === 0 && drop.parts.every((p) => p.personId !== null) ? drop.parts.map((p) => ({ personId: p.personId!, percent: p.percent })) : [];
+  const parts = keep.parts.length === 0 && input.canShare !== false && drop.parts.every((p) => p.personId !== null) ? sharesToWrite(drop.parts) : [];
   if (drop.parts.length > 0 && parts.length === 0 && !sameParts) other.push('personnes affectées');
   return {
     ok: true,
@@ -337,6 +344,7 @@ export function planMerge(input: MergeInput): { ok: true; plan: MergePlan } | { 
       comments: drop.comments.filter((c) => !c.deletedAt).flatMap((c) => copiedComment(c, drop.item.ref, input.dayOf)),
       files: usable.map((f) => ({ id: f.id, name: f.fileName })),
       parts,
+      marks: marksToGive(keep.marks ?? NO_MARKS, drop.marks ?? NO_MARKS),
       links: links.links,
       refs: live.flatMap((i) => (refKeys.get(i.typeKey) ?? []).filter((k) => linkedIds(i.fields[k]).includes(drop.item.id)).map((key) => ({ itemId: i.id, key }))),
       runsheets: input.canPilot ? [...drop.runsheetIds] : [],

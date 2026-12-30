@@ -4,12 +4,100 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ## 0.10.11 — en préparation
 
+### Installation et données
+
+- L’installateur ne touche plus qu’aux fichiers de Project OS. Vos dossiers rangés au même endroit restent en place.
+- **Project OS est installé dans vos Documents ?** Ne désinstallez pas l’ancienne version : installez la nouvelle par-dessus.
+- L’installateur vérifie la place avant de commencer et chaque fichier après la copie. S’il doit s’arrêter avant, votre ancienne version reste entière.
+- L’assistant d’installation dit quelle version il remplace, et prévient si celle que vous installez est plus ancienne.
+- Installé pour tous les comptes de l’ordinateur, Project OS va toujours dans Program Files.
+- Le téléchargement d’une mise à jour montre son avancement et peut être annulé.
+- « Exporter les données » prend tout au même instant, même si vous continuez à travailler pendant l’export.
+- Une restauration n’est annoncée finie qu’une fois écrite sur le disque : une coupure de courant juste après ne la fait plus disparaître.
+- Le petit fichier `project-os-workspace.json` a disparu ou est abîmé ? L’accueil propose de le refaire d’après vos données, sans passer par une sauvegarde.
+- Disque trop plein : le message dit combien de place il faut, et si votre mot de passe a changé ou non.
+
+### Écrans et gestes communs
+
 - Le menu d’un projet montre d’abord les rubriques utiles tous les jours. « Voir … de plus » ouvre les autres, et votre choix est gardé.
 - Dans la fiche d’une tâche, les parties encore vides sont repliées sur leur nom. Elles s’ouvrent seules dès qu’elles ont un contenu.
 - « RAID » : une section sans élément tient sur une ligne, et la matrice paraît dès qu’un risque est coté.
 - Tableau de bord : les encarts où rien n’est encore saisi (budget, marchés, invités, réservations…) ne paraissent plus.
 - Fiche projet : la version de la méthode, le dossier, l’archive et la suppression sont réunis sous « Autres réglages du projet ».
 - La question « Où garder une copie de cet Espace de travail ? » tient en une phrase. Le mot de passe n’est demandé que si vous gardez une copie.
+- Les titres de colonnes et les dates restent en haut quand vous descendez dans une liste, un Kanban, une frise ou un calendrier.
+- **Ctrl + Z** annule vos derniers gestes dans les listes et les calendriers, comme déjà dans le Kanban et le Gantt.
+- **Clic droit** dans un texte : corriger un mot souligné, couper, copier, coller.
+- Quitter la Fiche projet ou la grille « Temps » avec une saisie en cours propose **Enregistrer et quitter**.
+
+### Tâches et modèles de projet
+
+- « Ma journée » : « Tous mes éléments ouverts » montre tout ce qui est à votre nom, y compris les incidents, les anomalies et les sessions de formation.
+- Une mise en production ou une formation de plusieurs jours compte jusqu’à son dernier jour, dans le calendrier, les rappels et les croisements.
+- Dupliquer un projet ou une tâche, ou en faire un modèle, ne reprend plus les résultats, les motifs ni les bilans d’avant.
+- Un modèle de projet garde la gestion de la TVA et l’ordre du planning. Il prévient s’il commence avant le premier jour.
+- Un site à déployer montre l’échéance de sa prochaine étape.
+- Déplacer, fusionner ou répéter une tâche garde le partage du travail, le suivi et les rappels.
+- Tableau libre, Kanban et Management de projet refusent une fin placée avant le début, dans leur nouvelle version.
+- Cycle en V : préparez une campagne et déroulez ses tests un par un. Chaque cas de test prend le résultat noté.
+- Recette : cliquez un nombre d’anomalies ouvertes pour voir lesquelles.
+- Estimer une charge sans deviner : créez un abaque dans « Modèles » (une charge par taille et par complexité), puis cliquez sur « Estimer avec un abaque… » dans la fiche d’une tâche.
+- Tenez un journal de chantier : météo, effectifs, livraisons et incidents de chaque jour, à exporter en PDF ou en Excel. La méthode « Travaux et aménagement » le contient ; ailleurs, passez par « Ajouter une rubrique ».
+
+### Planning
+
+- Un planning de plusieurs milliers de tâches s’ouvre en quelques secondes dans le Gantt et le Réseau.
+- Import Microsoft Project : les jalons restent des jalons, et les tâches désactivées ne sont plus reprises d’office.
+- Export Microsoft Project : le fichier porte les jours fériés et les fermetures de votre équipe.
+- Vous ajoutez une fermeture ou un congé ? Project OS dit quelles tâches perdent des jours, et peut garder leur durée d’un clic.
+- Le lissage de la charge respecte les dépendances d’une tâche découpée, et prévient si votre choix en romprait une.
+- Marges et chemin critique tiennent compte des dates imposées.
+- La fin d’une référence reste juste, même si vous découpez ou supprimez une tâche ensuite.
+- Équipe et Frise mènent à la tâche la plus proche quand la période affichée est vide.
+- « Essayer un déplacement » dit aussi les dates limites et les dates imposées qui ne tiendraient plus.
+
+### Budget et achats
+
+- Une facture reçue en PDF Factur-X se remplit seule : **Marchés et achats**, **Factures**, **Lire une facture électronique…**. Vous relisez, puis vous l’ajoutez ; le PDF est joint.
+- Un avoir électronique est reconnu et relié à sa facture.
+- Un fournisseur vous rend de l’argent ? Sur sa facture, **Ajouter un avoir…** le note en moins dans les achats et le budget.
+- Avec la TVA, un centime d’arrondi n’ouvre plus de fausse alerte de dépassement.
+- Une facture payée qui n’est rattachée à aucune ligne du budget est signalée, avec la somme qui manque.
+- La valeur acquise compte chaque paiement le jour où il est fait.
+- Un programme montre à part les projets suivis en HT et ceux suivis en TTC, au lieu d’en oublier.
+- Une facture déplacée vers un autre projet garde ses paiements, et sa fiche les montre.
+- Dupliquer un projet ne reprend plus ses factures, sauf si vous les cochez.
+- Le taux d’une personne peut changer à une date : le travail déjà fait garde son coût, et la suite est comptée au nouveau taux.
+- Avant d’enregistrer un taux qui changerait le coût de temps déjà notés, l’application dit combien, et attend votre accord.
+
+### Réunions et visites
+
+- « Emporter ma journée » reprend toutes les réunions que votre écran montre, avec leur lieu.
+- Une réunion prévue dans un autre fuseau horaire se lit aussi à votre heure.
+- Un enregistrement coupé par un arrêt de l’application est annoncé à la réouverture, et se garde d’un clic.
+- La page « Noter avec un téléphone » ouverte deux fois ne perd plus de notes : elle vous demande lesquelles garder.
+- Après la reprise des notes du téléphone, un bouton marque la visite comme faite.
+- À l’accueil d’un événement, vous retrouvez aussi une personne qui n’avait pas répondu, et vous cochez son arrivée.
+- Le programme signale mieux une salle ou une personne prise deux fois, même après minuit.
+- Dans les notes de réunion, « Annuler » défait aussi une liste ou une case.
+- La transcription en ligne accepte les modèles récents, et dit la limite de taille de chaque service.
+
+### Vie privée
+
+- « Tout ce qui la concerne » montre la fiche entière de la personne et ce qu’elle a dit en réunion. Vous pouvez aussi chercher une personne qui n’est pas dans la liste.
+- Un enregistrement se supprime à la main : le son, les transcriptions, ou les deux. Vous pouvez aussi enregistrer une copie du son.
+- La notice lue aux participants d’une réunion enregistrée dit leurs droits et la durée de conservation que vous avez réglée.
+- L’Aide contient des modèles RGPD à jour : fiche du registre, analyse d’impact et information des participants.
+- Un fichier Word, Excel, PowerPoint, OpenDocument ou PDF qui contient du texte écrit par une IA le dit dans ses propriétés.
+- Dans une copie sans noms, le responsable écrit dans la notice des réunions est remplacé aussi.
+
+### Connexions et IA
+
+- Une connexion (fichier partagé ou serveur) n’est contactée qu’après avoir été enregistrée sur cet ordinateur. **Vos connexions actuelles attendent donc un geste :** ouvrez chacune dans « Connecteurs », puis enregistrez-la.
+- Un canal Teams, Slack ou autre peut prévenir tout seul quand un élément change : « Connecteurs », « Prévenir automatiquement… ». C’est coupé tant que vous ne l’activez pas.
+- Un canal peut aussi viser un autre outil, par l’adresse d’un webhook.
+- Claude et ChatGPT peuvent aussi vous proposer de relier deux tâches et de remplir les autres champs d’une fiche, dont les vôtres. Rien ne change sans votre accord.
+- Vous les laissiez déjà proposer ? Redonnez votre accord dans « Lecture par une IA », « Changer ce choix… ». Pour Claude, enregistrez aussi de nouveau son fichier et réinstallez-le.
 
 ## 0.10.10
 

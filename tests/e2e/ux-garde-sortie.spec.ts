@@ -204,6 +204,6 @@ test('saisie non enregistrée : dialogue de sortie dans les formulaires du proje
   expect(seen).toHaveLength(2);
 
   expect(natives, 'aucune boîte du système').toEqual([]);
-  expect(seen.every((m) => m === 'Des modifications ne sont pas enregistrées. Quitter sans les enregistrer ?')).toBe(true);
+  expect(seen.every((m) => m === 'Des modifications ne sont pas enregistrées. Que souhaitez-vous faire ?')).toBe(true);
   await app.close();
 });

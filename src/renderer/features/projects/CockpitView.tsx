@@ -84,7 +84,7 @@ function EntryLine({ e, ctx, dateLabel, late = false }: { e: CockpitEntry; ctx: 
   return (
     <li className={late ? 'cockpit-entry is-late' : 'cockpit-entry'} data-item-ref={e.ref}>
       <button type="button" className="link-button" onClick={() => ctx.openItem(e.id)}>
-        <MeetingTime hours={e.hours} />
+        <MeetingTime hours={e.hours} date={e.date} />
         <span className="ref">{e.ref}</span> {e.title}
       </button>
       <span className="small muted">

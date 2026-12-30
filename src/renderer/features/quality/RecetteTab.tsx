@@ -49,6 +49,7 @@ import { StateBadge } from '../projects/StateBadge';
 import type { GenerateDocumentRequest, PreparedTemplate, ProjectContext } from '../types';
 import { CampaignRun, runLabel, type RunRequest } from './CampaignRun';
 import { FailedExecutions } from './FailedExecutions';
+import { OpenAnomalies } from './OpenAnomalies';
 import { TraceabilityMatrix } from './TraceabilityMatrix';
 import { ALREADY_PREPARED, preparedTestIds, prepareCampaign, undoPreparation, type PrepareResult, type QualityCall, type UndoResult } from './prepare';
 
@@ -622,22 +623,7 @@ export function RecetteView(p: {
         </section>
       )}
       {p.failed}
-      {config.anomalies && showAnomalies && (
-        <section className="quality-block" aria-labelledby="quality-anomalies-title" data-quality="anomalies">
-          <h2 id="quality-anomalies-title">Anomalies ouvertes</h2>
-          {overview.anomalies.open === 0 ? (
-            <p className="muted">Aucune anomalie ouverte.</p>
-          ) : (
-            <ul className="quality-inline">
-              {overview.anomalies.bySeverity.map((s) => (
-                <li key={s.key ?? '-'} data-severity={s.key ?? ''}>
-                  {s.label} : <strong>{s.count}</strong>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
+      {config.anomalies && showAnomalies && <OpenAnomalies ctx={ctx} def={def} counts={overview.anomalies} rows={overview.openAnomalies} />}
       {config.reserves && hasReserves && (
         <section className="quality-block" aria-labelledby="quality-reserves-title" data-quality="bloc-reserves">
           <h2 id="quality-reserves-title">Réserves</h2>

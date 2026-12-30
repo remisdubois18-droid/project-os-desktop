@@ -22,6 +22,7 @@ import type { MethodDefinition } from '../contracts/method';
 import { formatDateFr, toIsoDate } from '../domain/dates';
 import { dependencyGap, shifted, timingShort, type DependencyType, type TimedTask } from '../domain/link-timing';
 import { stateCategory } from '../domain/method-model';
+import { barSpan, shiftTree } from '../domain/parent-links';
 import { schedulingOf } from '../domain/task-constraint';
 import { planSuccessorShift, SHIFT_MAX, type KeptReason, type ShiftLink, type ShiftTask } from '../domain/successor-shift';
 import type { WorkCalendar } from '../domain/workdays';
@@ -225,10 +226,13 @@ export function simulateDependencySlip(input: SlipInput): SlipResult {
     ...(l.lag ? { lag: l.lag } : {}),
     ...(!inPlan.has(l.pred) || !inPlan.has(l.succ) ? { external: true } : {}),
   }));
+  // Un lien posé sur un parent vaut pour ses sous-éléments, comme dans le Gantt (D-1237) ; le parent suit leurs dates.
+  const tree = shiftTree(new Map(tasks.map((t) => [t.id, read.get(t.id)!.item.parentId ?? null])), links, new Set(tasks.filter((t) => t.category !== 'cancelled').map((t) => t.id)));
   const plan = planSuccessorShift({
     moved: { id: startItem.id, start: startAfter.start, end: startAfter.end },
     tasks,
-    links,
+    links: tree.links,
+    bars: tree.bars,
     calendar: startDays.calendar,
     projectItemIds: inPlan,
   });
@@ -285,6 +289,15 @@ export function simulateDependencySlip(input: SlipInput): SlipResult {
     });
   }
 
+  // Un parent dure le temps de ses sous-éléments : sa période d'avant, puis celle d'après si l'un d'eux a bougé.
+  for (const [id, below] of tree.bars) {
+    const was = barSpan(below, (x) => timed.get(x));
+    const now = barSpan(below, (x) => after.get(x) ?? timed.get(x));
+    if (!was || !now) continue;
+    timed.set(id, { ...was, milestone: false });
+    if (was.start !== now.start || was.end !== now.end) after.set(id, { ...now, milestone: false });
+  }
+
   /** Raison dite pour un élément gardé : celles du plan, puis (extrémité hors du plan) supprimé, jours non lus ou non lu. */
   const keptReason = (id: string, reason: KeptReason): keyof typeof KEPT_WORDS => {
     if (reason !== 'other_project' && reason !== 'outside_view') return reason;
@@ -333,6 +346,9 @@ export function simulateDependencySlip(input: SlipInput): SlipResult {
     } else if (keptOf.has(l.succ)) {
       outcome = 'kept';
       text = KEPT_WORDS[keptOf.get(l.succ)!];
+    } else if (tree.bars.has(l.succ) && after.has(l.succ)) {
+      outcome = 'moved';
+      text = 'repoussé avec ses sous-éléments';
     } else {
       const sAfter = after.get(l.succ) ?? timed.get(l.succ) ?? null;
       const pCal = calOf(l.pred);

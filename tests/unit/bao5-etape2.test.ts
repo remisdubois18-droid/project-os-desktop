@@ -127,7 +127,7 @@ describe('BAO-5 étape 2 (d) — R-a3 : coût total avec les terminés, coût re
   for (const includeDone of [false, true]) {
     it(`méthode ${includeDone ? 'qui coche' : 'qui ne coche pas'} « compter les terminés » : mêmes nombres (la case n’a plus d’effet)`, () => {
       const d = withDone(includeDone);
-      const c = computeResourceCost(d, resolveFinanceConfig(d), [open, done, shared, cancelled], { people, parts, rates });
+      const c = computeResourceCost(d, resolveFinanceConfig(d), [open, done, shared, cancelled], { people, parts, rates, today: '2026-12-30' });
       // Total : 2 + 4 + 10 = 16 j ; Marie 2 + 4 + 6 = 12 j × 100 € ; Paul 4 j × 50 €. Restant : le seul élément ouvert, 2 j × 100 €.
       expect(c.total).toEqual({ load: 16, cost: 1400, unratedLoad: 0 });
       expect(c.remaining).toEqual({ load: 2, cost: 200, unratedLoad: 0 });
@@ -150,6 +150,6 @@ describe('BAO-5 étape 2 (d) — R-a3 : coût total avec les terminés, coût re
 
   it('méthode sans charge configurée : coût restant nul, comme le total', () => {
     const bare: MethodDefinition = { ...simpleMethod, key: 'test.bao5.etape2.nue', version: '1.0.0' };
-    expect(computeResourceCost(bare, resolveFinanceConfig(bare), [open], { people, parts: new Map(), rates })).toMatchObject({ configured: false, total: { load: 0, cost: 0, unratedLoad: 0 }, remaining: { load: 0, cost: 0, unratedLoad: 0 } });
+    expect(computeResourceCost(bare, resolveFinanceConfig(bare), [open], { people, parts: new Map(), rates, today: '2026-12-30' })).toMatchObject({ configured: false, total: { load: 0, cost: 0, unratedLoad: 0 }, remaining: { load: 0, cost: 0, unratedLoad: 0 } });
   });
 });

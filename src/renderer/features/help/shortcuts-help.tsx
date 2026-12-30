@@ -28,6 +28,7 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
       { keys: 'Ctrl + Maj + 1 à 8', does: 'Dans un projet : ouvrir un des huit volets de son menu, dans l’ordre.' },
       { keys: 'Ctrl + /', does: 'Voir tous les raccourcis. Sur un clavier français : Ctrl + Maj + : ou la touche / du pavé numérique.' },
       { keys: 'F8', does: 'Aller au dernier avis affiché, par exemple pour choisir « Annuler ».' },
+      { keys: 'Clic droit, Maj + F10', does: 'Dans un texte : couper, copier, coller, ou corriger un mot souligné en rouge.' },
       { keys: 'Tab, Maj + Tab', does: 'Passer à la commande suivante ou précédente.' },
       { keys: 'Échap', does: 'Fermer la fenêtre ou le menu ouvert.' },
     ],
@@ -60,6 +61,7 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
     rows: [
       { keys: 'F', does: 'Ouvrir le filtre, quand la case « Touches f, x, e, d et l » de la fenêtre « Filtrer » est cochée. Cliquez d’abord dans la liste ou le tableau.' },
       { keys: 'X', does: 'Effacer le filtre, avec la même case cochée.' },
+      { keys: 'Ctrl + Z', does: 'Annuler le dernier geste, puis les précédents.' },
     ],
   },
   {
@@ -87,6 +89,7 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
       { keys: 'Alt + flèche gauche ou droite', does: 'Déplacer l’élément d’un jour de travail.' },
       { keys: 'Alt + flèche haut ou bas', does: 'Monter ou descendre la ligne de l’élément.' },
       { keys: 'Alt + Maj + flèche gauche ou droite', does: 'Raccourcir ou allonger l’élément d’un jour de travail.' },
+      { keys: 'Ctrl + Z, Ctrl + Y', does: 'Annuler, rétablir. Dans tout le Gantt.' },
     ],
   },
   {

@@ -13,15 +13,17 @@ import { useQuery } from '../api/hooks';
 import { exceptProjectContent } from '../api/refresh';
 import { ReadFailures } from '../components/read-failures';
 import { Button, ConfirmClose, FormField, Modal } from '../components/ui';
-import { answerClose, dirtyGuards, registerGeneralClosePresenter } from '../components/leave-guard';
+import { answerClose, dirtyGuards, registerGeneralClosePresenter, saveDirtyGuards } from '../components/leave-guard';
 import { lockWorkspaceNow } from '../components/typing-shelter';
 import { leaveField, windowTyping } from '../components/window-typing';
 import { MenuIcon, Sign } from '../components/icons';
 import { NetworkShareNotice } from './NetworkShareNotice';
+import { ProgramFolderNotice } from './ProgramFolderNotice';
 import { DeepFolderNotice } from './DeepFolderNotice';
 import { RecoveryGate } from './RecoveryGate';
 import { OpenFolderGate } from '../features/projectfolder/OpenFolderGate';
 import { useToast } from '../components/toast';
+import { useLastGestureKey } from '../components/undo/last-gestures';
 import { notifyPeopleChanged, PeopleContext, peopleFrom } from '../components/people-context';
 import { PeopleListProvider } from '../features/people/PeopleListProvider'; // RES-PERS
 import { useMovedWaves } from '../features/rollout/wave-notices';
@@ -57,6 +59,7 @@ import { ProjectChoicePage } from './ProjectChoicePage';
 import { keepMenuShown, menuShown, onWindowSize, windowSize } from './menu-fold';
 import { appShortcut, newButton, projectSpaceButton, saveButton } from './shortcuts';
 import './espaces.css';
+import './titres-fixes.css';
 import { startLaunchReminder } from './launch-reminder';
 import { NavigationContext, type LeaveGuard, type Route } from './navigation';
 import { DueFlows } from '../features/flows/DueFlows';
@@ -80,6 +83,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   const [closeAsk, setCloseAsk] = useState(false);
   const [closeBusy, setCloseBusy] = useState(false);
   useEffect(() => registerGeneralClosePresenter(() => setCloseAsk(true)), []);
+  useLastGestureKey(); // D-1296
   // Premier écran monté : les morceaux des autres écrans sont lus en tâche de fond (US-018), la navigation reste immédiate.
   useEffect(() => preloadLazyScreens(), []);
   // Écran d'arrivée : « Mon travail », dans « Ma journée » (R-50 Q2 ; D-348) ; après un verrouillage, la page où l'on était (D-888).
@@ -639,6 +643,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             </div>
           )}
           {workspace.networkShare && <NetworkShareNotice />}
+          {workspace.inProgramFolder && <ProgramFolderNotice />}
           <DeepFolderNotice directory={workspace.directory} />
           {/* D-485 : proposée à l'arrivée dans un espace neuf seulement, avant son premier projet. */}
           <RecoveryGate workspaceId={workspace.id} offerHere={route.kind === 'my-work' && projects.data?.length === 0} />
@@ -688,8 +693,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
               ? () => {
                   setCloseBusy(true);
                   void (async () => {
-                    let saved = true;
-                    for (const g of dirtyGuards()) saved = (await g.save!().catch(() => false)) && saved;
+                    const saved = await saveDirtyGuards();
                     setCloseBusy(false);
                     setCloseAsk(false);
                     if (saved) answerClose(true);

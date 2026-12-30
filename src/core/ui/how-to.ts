@@ -332,6 +332,19 @@ export const HOW_TO: readonly HowTo[] = [
     ],
   },
   {
+    id: 'estimer-charge',
+    title: 'Estimer la charge d’une tâche avec un abaque',
+    words: 'abaque estimer estimation charge taille complexite chiffrer chiffrage jour heure duree grille',
+    entry: 'studio-home',
+    from: ['work-templates'],
+    steps: [
+      'Un abaque est une grille : une charge par taille et par complexité. Dans la partie « Studio », ouvrez « Modèles », puis cliquez « Abaque ».',
+      'Donnez un nom, remplissez les cases avec vos chiffres, puis cliquez « Enregistrer ».',
+      'Dans la fiche d’une tâche, sous la charge, cliquez « Estimer avec un abaque… ».',
+      'Cliquez la case qui décrit le travail, dites combien de fois, puis cliquez « Reprendre cette charge ».',
+    ],
+  },
+  {
     id: 'corbeille',
     title: 'Retrouver un élément supprimé (corbeille)',
     words: 'corbeille supprime efface restaurer recuperer annuler perdu',

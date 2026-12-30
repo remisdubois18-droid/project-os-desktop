@@ -4,7 +4,8 @@
  * - Teams : carte adaptative en `RichTextBlock`, aucune mention déclarée (`msteams.entities` absent) ;
  * - Slack : Block Kit en `plain_text` (ni mise en forme, ni mention) ; le texte de secours est échappé (`&`, `<`, `>`) ;
  * - Discord : `allowed_mentions: { parse: [] }` (aucune mention ne notifie) et aperçus de liens supprimés ;
- * - Mattermost, Rocket.Chat, Google Chat : texte, mentions coupées par `defuse` (`text.ts`).
+ * - Mattermost, Rocket.Chat, Google Chat : texte, mentions coupées par `defuse` (`text.ts`) ;
+ * - autre outil (D-1351) : le même message en données, `format: 1`. Un champ peut s'y ajouter, aucun ne change de sens sans changer ce numéro.
  */
 import { plural } from '../../domain/text';
 import type { ChannelMessage, ChannelSection } from './content';
@@ -28,6 +29,7 @@ const safe = (m: ChannelMessage): ChannelMessage => ({
   title: defuse(m.title),
   subtitle: m.subtitle === null ? null : defuse(m.subtitle),
   sections: m.sections.map((s) => ({ ...s, title: s.title === null ? null : defuse(s.title), lines: s.lines.map(defuse) })),
+  ...(m.changes ? { changes: m.changes.map((n) => ({ ...n, ref: defuse(n.ref), title: defuse(n.title), type: defuse(n.type), changes: n.changes.map((c) => ({ ...c, label: defuse(c.label), from: c.from && defuse(c.from), to: c.to && defuse(c.to) })) })) } : {}),
 });
 
 const plain = (m: ChannelMessage) =>
@@ -66,6 +68,11 @@ function payload(tool: ChannelTool, m: ChannelMessage): { body: object; text: st
       ],
     };
     return { body: { type: 'message', attachments: [{ contentType: 'application/vnd.microsoft.card.adaptive', contentUrl: null, content: card }] }, text: plain(m) };
+  }
+  if (tool === 'webhook') {
+    const text = plain(m);
+    const sections = m.sections.map((s) => ({ title: s.title, lines: s.lines }));
+    return { body: { source: 'project-os', format: 1, title: m.title, subtitle: m.subtitle, sections, text, ...(m.changes ? { changes: m.changes } : {}) }, text };
   }
   if (tool === 'slack') {
     const block = (text: string) => ({ type: 'section', text: { type: 'plain_text', text, emoji: false } });

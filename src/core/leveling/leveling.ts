@@ -12,7 +12,9 @@
  *   travail est gardée) ; sa charge est répartie de nouveau par `distributeLoadDetailed` avec le calendrier de chaque ressource qui la porte (BAO-5 :
  *   chaque part sous sa personne) ;
  * - les tâches qui suivent sont repoussées par le plan de GANTT-LIENS (`planSuccessorShift`), jamais par un second calcul ;
- * - marges : `criticalPath` (marge totale, pour l'ordre « la moins critique d'abord »).
+ * - marges : `criticalPath` (marge totale, pour l'ordre « la moins critique d'abord ») ;
+ * - un lien posé sur un parent vaut pour ses sous-éléments (`shiftTree`, `withParentLinks`) et un parent dure le temps de ses sous-éléments : comme dans
+ *   le Gantt, ses dates propres ne comptent ni pour un lien, ni pour la fin du projet (D-1237).
  *
  * Règles (fiche BAO-26, écrites à l'écran et au guide) : seulement repousser, jamais avancer ; jamais un élément terminé, annulé, un jalon, un élément
  * sans début ou sans fin, d'un autre projet (les liens externes ne sont pas suivis : un lien vers un autre projet qui ne serait plus respecté refuse le
@@ -24,13 +26,18 @@
  * Élément déjà commencé (réponse 7 du propriétaire, D-274 : « Oui dans le cas ou cela n’impacte pas les autres taches ou la deadline du projet ») :
  * début avant `today`, **ou** état de catégorie `active` (choix de la coordination) ; proposé **seulement dans sa marge libre** (aucune suivante
  * repoussée, fin du projet connue et inchangée) ; une suivante commencée, comme un jalon, n'est jamais repoussée.
+ *
+ * Choix partiel (D-1237) : une proposition calculée après une autre peut avoir besoin d'elle. `initial` donne les cases cochées au départ, qui tiennent
+ * seules ; `levelingUnheld` dit quels liens un autre choix ne tiendrait plus, et quelles propositions cocher avec.
  */
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition, StateCategory } from '../contracts/method';
 import type { WorkloadConfig, WorkloadPeriod, WorkloadPeriodKind, WorkloadSummary } from '../contracts/api/finance';
 import { criticalPath } from '../domain/critical-path';
 import { isIsoDate } from '../domain/dates';
-import { shifted } from '../domain/link-timing';
+import { unheldLinks } from '../domain/link-holds';
+import { shifted, type TimedTask } from '../domain/link-timing';
+import { barSpan, shiftTree, withParentLinks } from '../domain/parent-links';
 import { planSuccessorShift, type ShiftLink } from '../domain/successor-shift';
 import type { WorkCalendar } from '../domain/workdays';
 import { roundAmount } from '../finance/format';
@@ -62,6 +69,8 @@ export interface LevelTask {
   started?: boolean;
   /** A des sous-éléments (BAO-2) : jamais proposé, jamais repoussé. */
   parent: boolean;
+  /** Son parent : un lien posé sur le parent vaut pour lui (D-1237) ; absent : aucun. */
+  parentId?: string | null;
   /** Les dates de la charge sont celles du planning (rôles début et échéance) : sinon, jamais déplacé. */
   loadDates: boolean;
   /** Jours de la personne responsable ; `null` : ceux de l'équipe. */
@@ -133,8 +142,10 @@ export type LevelingResult =
       status: 'ok';
       /** Surcharges avant le lissage. */
       before: number;
-      /** Propositions dans les marges (cochées par défaut), puis celles qui repoussent la fin (décochées). */
+      /** Propositions dans les marges, puis celles qui repoussent la fin. */
       proposals: LevelProposal[];
+      /** Cochées au départ (`id`) : celles qui restent dans les marges et tiennent sans aucune de celles qui repoussent la fin. */
+      initial: string[];
       /** Surcharges qui restent même si toutes les propositions sont appliquées. */
       remaining: LevelOverload[];
       /** La borne `max` a arrêté le lissage. */
@@ -174,6 +185,7 @@ export function levelTasksOf(
       category: stateCategory(def, i.typeKey, i.state),
       ...(i.actualStart ? { started: true } : {}),
       parent: parents.has(i.id),
+      ...(i.parentId ? { parentId: i.parentId } : {}),
       loadDates: !k || (k.start === startKey && k.end === dueKey),
       calendar: calendarOf(i),
       ...(i.constraintType ? { constraint: schedulingOf(i).constraint } : {}),
@@ -224,7 +236,10 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
   const taskById = new Map<string, LevelTask>();
   for (const t of a.tasks) if (!taskById.has(t.id)) taskById.set(t.id, t);
   const dates = new Map<string, { start: string; end: string }>();
-  for (const t of taskById.values()) if (isIsoDate(t.start) && isIsoDate(t.end)) dates.set(t.id, t.start <= t.end ? { start: t.start, end: t.end } : { start: t.end, end: t.start });
+  for (const t of taskById.values()) {
+    const d = datedOf(t);
+    if (d) dates.set(t.id, d);
+  }
   const calOf = (id: string): WorkCalendar => taskById.get(id)?.calendar ?? team;
   // Déjà commencés (réponse 7, D-274) : début d'avant le lissage avant le jour de l'écran, ou état de catégorie `active` ; l'un ou l'autre suffit.
   const today = a.today && isIsoDate(a.today) ? a.today : null;
@@ -280,12 +295,17 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
     return out.sort((x, y) => (x.period < y.period ? -1 : x.period > y.period ? 1 : x.resource.localeCompare(y.resource, 'fr')));
   };
   const before = overloads().length;
-  if (before === 0) return { status: 'ok', before: 0, proposals: [], remaining: [], bounded: false };
+  if (before === 0) return { status: 'ok', before: 0, proposals: [], initial: [], remaining: [], bounded: false };
 
   // Marges du calcul (chemin critique, jours de la personne responsable) : ordre des candidats, la moins critique d'abord.
+  const tree = treeOf([...taskById.values()], a.links);
   const cpm = criticalPath({
-    tasks: [...taskById.values()].filter((t) => t.category !== 'cancelled').map((t) => ({ id: t.id, start: t.start, end: t.end, milestone: t.milestone, calendar: t.calendar, deadline: t.deadline ?? null })),
-    links: a.links,
+    tasks: [...taskById.values()].flatMap((t) => {
+      if (t.category === 'cancelled') return [];
+      const bar = barSpan(tree.bars.get(t.id), (id) => dates.get(id));
+      return [{ id: t.id, start: bar?.start ?? t.start, end: bar?.end ?? t.end, milestone: t.milestone && !bar, calendar: t.calendar, deadline: t.deadline ?? null, constraint: t.parent || t.category === 'done' ? null : (t.constraint ?? null) }];
+    }),
+    links: withParentLinks(tree.parentOf, a.links, tree.computed, (id) => dates.get(id)?.start ?? null),
     calendar: team,
   });
   const totalFloat = new Map(cpm.tasks.map((t) => [t.id, t.totalFloat]));
@@ -340,7 +360,8 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
         calendar: t.calendar,
         constraint: t.constraint ?? null,
       })),
-      links: a.links,
+      links: tree.links,
+      bars: tree.bars,
       calendar: team,
       max,
     });
@@ -484,5 +505,61 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
   });
   // Dans les marges d'abord (cochées), puis ce qui repousse la fin (à part, décoché) ; ordre de calcul gardé dans chaque groupe.
   const ordered = [...proposals.filter((p) => p.margin !== 'end'), ...proposals.filter((p) => p.margin === 'end')];
-  return { status: 'ok', before, proposals: ordered, remaining, bounded };
+  return { status: 'ok', before, proposals: ordered, initial: initialChoice(a, ordered), remaining, bounded };
+}
+
+const datedOf = (t: Pick<LevelTask, 'start' | 'end'>): { start: string; end: string } | null =>
+  !isIsoDate(t.start) || !isIsoDate(t.end) ? null : t.start <= t.end ? { start: t.start, end: t.end } : { start: t.end, end: t.start };
+
+/** Liens et barres du Gantt (`shiftTree`) pour les éléments du lissage : les annulés sont hors du calcul. */
+function treeOf(tasks: readonly LevelTask[], links: readonly ShiftLink[]) {
+  const parentOf = new Map<string, string | null>(tasks.map((t) => [t.id, t.parentId ?? null]));
+  const computed = new Set(tasks.filter((t) => t.category !== 'cancelled').map((t) => t.id));
+  return { parentOf, computed, ...shiftTree(parentOf, links, computed) };
+}
+
+/** Un lien qu'un choix partiel ne tiendrait plus. */
+export interface UnheldChoice {
+  pred: string;
+  succ: string;
+  /** Jours de travail qui manqueraient. */
+  days: number;
+  /** Propositions non cochées qui repoussent la tâche qui attend : à cocher avec les autres. */
+  add: string[];
+  /** Propositions cochées qui repoussent la tâche attendue : à décocher sinon. */
+  drop: string[];
+}
+
+/** Liens qui tenaient, et ne tiendraient plus si seules les propositions `checked` étaient appliquées. */
+export function levelingUnheld(a: Pick<LevelingInput, 'tasks' | 'links' | 'calendar'>, proposals: readonly LevelProposal[], checked: ReadonlySet<string>): UnheldChoice[] {
+  if (a.calendar === null) return [];
+  const team = a.calendar;
+  const tree = treeOf(a.tasks, a.links);
+  const byId = new Map(a.tasks.map((t) => [t.id, t]));
+  const next = new Map(proposals.filter((p) => checked.has(p.id)).flatMap((p) => [p, ...p.followers].map((m) => [m.id, m.after] as const)));
+  const spans = (after: boolean) => (id: string): TimedTask | null => {
+    const t = byId.get(id);
+    if (!t || !tree.computed.has(id)) return null;
+    const own = (x: string) => (after ? next.get(x) : undefined) ?? datedOf(byId.get(x)!);
+    const bar = barSpan(tree.bars.get(id), own);
+    const span = bar ?? own(id);
+    return span && { ...span, milestone: t.milestone && !bar };
+  };
+  /** Propositions, cochées ou non, qui déplacent cet élément ou l'un de ses sous-éléments. */
+  const moving = (id: string, on: boolean): string[] => {
+    const ids = new Set([id, ...(tree.bars.get(id) ?? [])]);
+    return proposals.filter((p) => checked.has(p.id) === on && [p, ...p.followers].some((m) => ids.has(m.id))).map((p) => p.id);
+  };
+  return unheldLinks({ links: a.links, before: spans(false), after: spans(true), calendarOf: (id) => byId.get(id)?.calendar ?? team }).map((l) => ({ ...l, add: moving(l.succ, false), drop: moving(l.pred, true) }));
+}
+
+/** Cases cochées au départ : jamais une proposition qui repousse la fin, ni une proposition qui a besoin d'elle. */
+function initialChoice(a: LevelingInput, proposals: readonly LevelProposal[]): string[] {
+  const checked = new Set(proposals.filter((p) => p.margin !== 'end').map((p) => p.id));
+  if (checked.size === proposals.length) return [...checked];
+  for (;;) {
+    const drop = levelingUnheld(a, proposals, checked).flatMap((u) => u.drop);
+    if (drop.length === 0) return [...checked];
+    for (const id of drop) checked.delete(id);
+  }
 }

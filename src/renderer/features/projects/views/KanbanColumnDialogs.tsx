@@ -1,5 +1,5 @@
 /** Fenêtres ouvertes sur une colonne du tableau Kanban (RCI-10) : « Colonnes », limite, tout archiver ou déplacer, trier, copier, insérer. */
-import { findType, roleDate } from '../../../../core/domain/method-model';
+import { dueShown } from '../../../../core/domain/work-due';
 import { itemRightNote, projectWritable } from '../../../../core/domain/project-writable';
 import type { ProjectContext } from '../../types';
 import type { ArrangeAction } from '../../../../core/domain/board-arrange';
@@ -92,7 +92,7 @@ export function KanbanColumnDialogs({ project, scope, open, show, work, sort, ge
       {sorted && (
         <KanbanSortDialog
           label={sorted.label}
-          cards={sorted.cards.map((i) => ({ id: i.id, ref: i.ref, typeKey: i.typeKey, title: i.title, createdAt: i.createdAt, due: roleDate(findType(def, i.typeKey), i.fields, 'due', 'date') }))}
+          cards={sorted.cards.map((i) => ({ id: i.id, ref: i.ref, typeKey: i.typeKey, title: i.title, createdAt: i.createdAt, due: dueShown(def, i) }))}
           filtering={filtering}
           byView={byView}
           busy={work.sorting}

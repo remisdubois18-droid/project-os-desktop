@@ -1,5 +1,5 @@
 /**
- * Modèles de page, de rapport, de sondage et de tâche (D-714 ; UC-16, UC-26, UC-37) : ce qu'ils contiennent, et ce qui les rend lisibles. Noyau pur,
+ * Modèles de page, de rapport, de sondage et de tâche (D-714 ; UC-16, UC-26, UC-37), et abaques (D-1345) : ce qu'ils contiennent, et ce qui les rend lisibles. Noyau pur,
  * sans base ni horloge.
  *
  * Un modèle se garde depuis ce qui existe déjà et se réutilise là où l'on crée la même chose. Il ne cite ni projet, ni élément, ni date : une page
@@ -16,11 +16,12 @@ import { addedBoardId } from '../domain/project-boards';
 import { safeRichLink } from '../domain/rich-text-links';
 import { REPORT_CATEGORY_LABELS, REPORT_SITUATION_LABELS, widgetTitle } from '../portfolio/reporting';
 import { checkProjectTemplate, projectTemplateOutline, projectTemplateSchema, type ProjectTemplateContent } from '../project-templates';
+import { abacusIssue, abacusOutline, abacusSchema } from './abacus';
 import { conditionText, QUESTION_KIND_LABELS, QuestionnaireSchema, kindOf, questionnaireIssueText, validateQuestionnaire } from '../surveys';
 
-export const WORK_TEMPLATE_KINDS = ['page', 'report', 'survey', 'task'] as const;
+export const WORK_TEMPLATE_KINDS = ['page', 'report', 'survey', 'task', 'abacus'] as const;
 export type WorkTemplateKind = (typeof WORK_TEMPLATE_KINDS)[number];
-export const WORK_TEMPLATE_LABELS: Record<WorkTemplateKind, string> = { page: 'Modèle de page', report: 'Modèle de rapport', survey: 'Modèle de sondage', task: 'Modèle de tâche' };
+export const WORK_TEMPLATE_LABELS: Record<WorkTemplateKind, string> = { page: 'Modèle de page', report: 'Modèle de rapport', survey: 'Modèle de sondage', task: 'Modèle de tâche', abacus: 'Abaque' };
 
 export const WORK_TEMPLATE_TITLE_MAX = 200;
 /** Un modèle voyage d'un seul tenant dans l'équipe, comme un modèle de projet. */
@@ -44,6 +45,7 @@ export const workTemplateSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('report'), definition: reportDefinitionSchema }),
   z.strictObject({ kind: z.literal('survey'), questionnaire: QuestionnaireSchema }),
   z.strictObject({ kind: z.literal('task'), task: projectTemplateSchema }),
+  abacusSchema,
 ]);
 export type WorkTemplateContent = z.infer<typeof workTemplateSchema>;
 export type WorkTemplateOf<K extends WorkTemplateKind> = Extract<WorkTemplateContent, { kind: K }>;
@@ -84,6 +86,7 @@ function incoherence(c: WorkTemplateContent): string | null {
     const checked = validateQuestionnaire(c.questionnaire);
     return checked.ok ? null : questionnaireIssueText(checked.issues[0]!);
   }
+  if (c.kind === 'abacus') return abacusIssue(c);
   checkProjectTemplate(c.task);
   return taskIssue(c.task);
 }
@@ -186,5 +189,6 @@ export function workTemplateOutline(c: WorkTemplateContent): string {
     });
     return [q.title, q.intro, q.info, ...lines, ...(q.layout ? [`Présentation : ${q.layout.sections.map((s) => `${s.label} (${s.fields.map((k) => q.questions.find(({ field }) => field.key === k)?.field.label ?? k).join(', ')})`).join(' ; ')}`] : [])].filter(Boolean).join('\n');
   }
+  if (c.kind === 'abacus') return abacusOutline(c);
   return projectTemplateOutline(c.task);
 }

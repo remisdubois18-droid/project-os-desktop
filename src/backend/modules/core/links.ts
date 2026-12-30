@@ -133,6 +133,14 @@ export class LinkService {
     return false;
   }
 
+  /** Pourquoi ce lien n'a plus à être posé, ou ne peut pas l'être ; `null` : rien ne s'y oppose. « Reliée à » vaut dans les deux sens. */
+  obstacle(fromId: string, toId: string, kind: string): 'linked' | 'loop' | null {
+    const both = kind !== LINK_TIMING_KIND;
+    const linked = this.s.db.get('SELECT 1 AS x FROM links WHERE kind = ? AND ((from_id = ? AND to_id = ?) OR (? AND from_id = ? AND to_id = ?))', kind, fromId, toId, both ? 1 : 0, toId, fromId);
+    if (linked) return 'linked';
+    return kind === LINK_TIMING_KIND && this.wouldCycle(fromId, toId, kind) ? 'loop' : null;
+  }
+
   /**
    * Contrôle d'un type et d'un décalage demandés (GANTT-LIENS, CH-128) : quatre types, décalage entier de −365 à 365, seulement sur une dépendance
    * `depends_on` d'un même projet (les copies « avec extrémité » vers un autre projet écrivent les colonnes de `links` par leur nom et les perdraient).

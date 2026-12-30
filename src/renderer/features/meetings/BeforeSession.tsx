@@ -22,7 +22,6 @@ import { Fragment, useState, type FormEvent, type ReactNode } from 'react';
 import {
   MEETING_ACCESS_LINK_REFUSAL,
   MEETING_HOURS_ORDER_REFUSAL,
-  meetingHoursLabel,
   type MeetingHours,
   MEETING_MODALITIES,
   MEETING_MODALITY_LABELS,
@@ -37,6 +36,7 @@ import type { FieldDef } from '../../../core/contracts/method';
 import { findType } from '../../../core/domain/method-model';
 import { itemWritable } from '../../../core/domain/project-writable';
 import { RICH_LINK_MAX } from '../../../core/domain/rich-text-links';
+import { hoursWithHere } from '../../../core/meetings/here';
 import { meetingPlaceField } from '../../../core/meetings/place';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -240,8 +240,8 @@ export function hoursToSend(start: string, end: string): MeetingHours | null | u
 }
 
 /** Libellé de l'horaire d'une réunion (« 14 h 00 – 15 h 30 », ou « Journée entière »). */
-export function hoursText(h: MeetingHours | null | undefined): string {
-  return meetingHoursLabel(h, stationZone());
+export function hoursText(h: MeetingHours | null | undefined, date?: string | null): string {
+  return hoursWithHere(date, h, stationZone());
 }
 
 /** Champs « Début » et « Fin » (dialogue « Planifier une réunion » et « Avant la séance »). */
@@ -283,7 +283,7 @@ function HoursEditor({ detail }: { detail: MeetingDetail }) {
   return (
     <div data-before-hours={detail.hours ? `${detail.hours.start}-${detail.hours.end}` : 'all-day'}>
       <p className="small" data-hours-line>
-        {detail.hours ? hoursText(detail.hours) : HOURS_TEXTS.allDay}
+        {detail.hours ? hoursText(detail.hours, detail.date) : HOURS_TEXTS.allDay}
       </p>
       {detail.editable.content &&
         (editing ? (

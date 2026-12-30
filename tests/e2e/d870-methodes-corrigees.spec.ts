@@ -25,8 +25,8 @@ test('recette, retards, dépendances et suivi des livrables des méthodes fourni
     await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Methodes');
 
-    const projet = async (key: string, name: string): Promise<string> => {
-      const definition = METHOD_LIBRARY.filter((e) => e.definition.key === key).at(-1)?.definition;
+    const projet = async (key: string, name: string, version?: string): Promise<string> => {
+      const definition = METHOD_LIBRARY.filter((e) => e.definition.key === key && (!version || e.definition.version === version)).at(-1)?.definition;
       if (definition) await api(page, 'methods.importDefinition', { definition });
       return (await api<{ id: string }>(page, 'projects.create', { name, methodKey: key, fields: {} })).id;
     };
@@ -37,13 +37,15 @@ test('recette, retards, dépendances et suivi des livrables des méthodes fourni
       await ouvrirProjet(page, name);
     };
 
-    // 1. Cycle en V : la page vide ne parle pas de campagnes ; l'exigence et son essai sont dans la matrice.
-    const v = await projet('pret.cycle_v', 'Portail en V');
+    // 1. Cycle en V 2.6.0, sans campagnes (la 2.7.0 en a, D-1232) : la page vide ne parle pas de campagnes ; l'exigence et son essai sont dans la matrice.
+    const v = await projet('pret.cycle_v', 'Portail en V', '2.6.0');
     await ouvre('Portail en V');
     await ongletProjet(page, 'Recette', { exact: true });
     const recette = page.locator('[data-quality="onglet"]');
     await expect(recette).toBeVisible();
-    await expect(recette).not.toContainText(/campagne/i);
+    await expect(recette.locator('[data-quality="vide"]')).toBeVisible();
+    await expect(recette.locator('[data-quality="vide"]')).not.toContainText(/campagne/i);
+    await expect(recette.locator('[data-method-update="quality"]')).toContainText('La version 2.7.0 de la méthode ajoute ici : les campagnes.');
     await shot(page, 'd870-cycle-v-depart');
     const exigence = await cree(v, 'exigence', 'Répondre en deux secondes');
     const essai = await cree(v, 'cas_test', 'Mesurer le temps de réponse', { exigence: exigence.id, niveau: 'validation' });

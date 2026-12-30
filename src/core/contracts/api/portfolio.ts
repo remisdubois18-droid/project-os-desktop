@@ -17,7 +17,7 @@
 import { z } from 'zod';
 import type { Id, ProjectStatus, Timestamp, UnreadableCount } from '../entities';
 import type { StateCategory } from '../method';
-import type { WorkloadDays, WorkloadPeriod, WorkloadPeriodKind } from './finance';
+import type { VatRoundings, WorkloadDays, WorkloadPeriod, WorkloadPeriodKind } from './finance';
 import { type ModuleApi } from './common';
 import type { PortfolioFreeze } from './portfolio-releases';
 
@@ -92,6 +92,8 @@ export interface PortfolioBudget {
   entered?: ('planned' | 'committed' | 'actual')[];
   /** Dépassement : engagé ou réalisé supérieur au prévu (totaux du projet ou d'une ligne). */
   overrun: boolean;
+  /** D-1216 : arrondis de TVA de chaque total ; absent sans conversion. */
+  converted?: VatRoundings;
   /** Messages d'alerte du module Finance (dépassements, seuil). */
   alerts: string[];
   /**
@@ -612,6 +614,9 @@ export interface ProjectShiftTrial {
   /** Dépendances qui ne tiendraient plus ; `mended` : nombre de celles qui tiendraient de nouveau. */
   broken: { linkId: Id; crossProject: boolean; message: string }[];
   mended: number;
+  /** Dates limites et dates imposées qui ne seraient plus tenues (D-1242) ; `limitsKept` : nombre de celles qui le seraient de nouveau. */
+  limits: { itemId: Id; kind: 'deadline' | 'constraint'; message: string }[];
+  limitsKept: number;
   /** Semaines où une personne passerait en surcharge ; `relieved` : nombre de surcharges qui disparaîtraient. */
   overloads: { resource: string; unit: string; periods: string[] }[];
   relieved: number;

@@ -82,6 +82,7 @@ const SOURCE_LABEL: Record<NonNullable<BudgetLine['estimateSource']>, string> = 
 /** Origine du coût final estimé d'une ligne ; « valeur saisie relevée au payé » quand le payé l'a relevée (D-270, réponse 10). */
 export function estimateSourceLabel(l: BudgetLine): string | null {
   if (l.forecastRaised) return 'Valeur saisie relevée au payé';
+  if (l.estimateSource === 'committed' && l.credited) return 'Commandé moins avoirs';
   return l.estimateSource ? SOURCE_LABEL[l.estimateSource] : null;
 }
 

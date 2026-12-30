@@ -81,6 +81,7 @@ export abstract class ImportServiceBase {
       ...(row.parentIndex !== undefined ? { parentIndex: row.parentIndex } : {}),
       ...(row.progress ? { progress: row.progress } : {}),
       ...(row.scheduling ? { scheduling: row.scheduling } : {}),
+      ...(row.typeKey ? { typeKey: row.typeKey } : {}),
     };
   }
 
@@ -112,6 +113,8 @@ export abstract class ImportServiceBase {
     const patch = w.fields as FieldValues;
     const phase = w.phase;
     if (w.decision === 'create') {
+      // Jalon d'un planning : créé sous son propre type (D-1236).
+      if (w.typeKey) type = findType(def, w.typeKey) ?? type;
       item = this.s.items.create({
         projectId,
         typeKey: type.key,

@@ -11,6 +11,7 @@ import { displayValue } from '../../../core/domain/fields';
 import { shiftWorkdays } from '../../../core/domain/link-timing';
 import { findState, findType, findWorkflow, roleDate, roleField, roleValue, stateCategory } from '../../../core/domain/method-model';
 import { foldText, plural } from '../../../core/domain/text';
+import { dueOr } from '../../../core/domain/work-due';
 import type { WorkCalendar } from '../../../core/domain/workdays';
 import { compareSummaries } from '../../../core/meetings/order';
 import { patternDate, repeatWords, SERIES_MAX, seriesDates } from '../../../core/meetings/recurrence';
@@ -308,7 +309,7 @@ export abstract class MeetingAcrossSessions extends MeetingContent {
         stateLabel: findState(findWorkflow(def, i.typeKey), i.state)?.label ?? i.state,
         category,
         assignee: assignee ? displayValue(roleField(type, 'assignee'), assignee as string) : null,
-        due: decision && settled ? null : (roleDate(type, i.fields, 'due') ?? decision?.due ?? null),
+        due: decision && settled ? null : (dueOr(def, i, roleDate(type, i.fields, 'due')) ?? decision?.due ?? null),
         meeting: { id: m.item.id, ref: m.item.ref, title: m.item.title, date: m.date },
       };
     });

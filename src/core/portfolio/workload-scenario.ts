@@ -49,9 +49,10 @@ import type {
 } from '../contracts/api/portfolio';
 import { formatDateFr, isIsoDate } from '../domain/dates';
 import { dayAfter, isMilestoneType, lastWorkdayAtOrBefore, shifted } from '../domain/link-timing';
-import { findType, stateCategory } from '../domain/method-model';
+import { findType } from '../domain/method-model';
+import { shiftTree } from '../domain/parent-links';
 import { planSuccessorShift, type ShiftLink } from '../domain/successor-shift';
-import { planningSpan } from '../domain/workday-spans';
+import { plannedFinish } from '../domain/wbs-rollup';
 import type { WorkCalendar } from '../domain/workdays';
 import { formatAmount, periodOf, roundAmount, usableDate, workloadDateKeys, workloadDaysResolver, type WorkloadDaysParam } from '../finance';
 import { levelExclusion, levelTasksOf, type LevelTask } from '../leveling/leveling';
@@ -378,10 +379,13 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
       const links: ShiftLink[] = (base.links ?? [])
         .filter((l) => ids.has(l.pred) || ids.has(l.succ))
         .map((l) => ({ pred: l.pred, succ: l.succ, ...(l.type ? { type: l.type } : {}), ...(l.lag ? { lag: l.lag } : {}), ...(!ids.has(l.pred) || !ids.has(l.succ) ? { external: true } : {}) }));
+      // Un lien posé sur un parent vaut pour ses sous-éléments, comme dans le Gantt (D-1237).
+      const tree = shiftTree(new Map(tasks.map((t) => [t.id, t.parentId ?? null])), links, new Set(tasks.filter((t) => t.category !== 'cancelled').map((t) => t.id)));
       const plan = planSuccessorShift({
         moved: { id: item.id, start, end },
         tasks: tasks.map((t) => ({ id: t.id, start: t.start, end: t.end, milestone: t.milestone, category: t.category, started: t.started ?? false, calendar: t.calendar, constraint: t.constraint ?? null })),
-        links,
+        links: tree.links,
+        bars: tree.bars,
         calendar: team,
         projectItemIds: ids,
       });
@@ -563,18 +567,8 @@ export function writeSpan(input: Pick<WorkloadProjectInput, 'def'>, item: Item, 
   if (roles.date && isIsoDate(item.fields[roles.date])) item.fields[roles.date] = end;
 }
 
-/** Fin d'un projet vue par la simulation : dernière fin du planning des éléments lus non annulés ; `null` sans élément daté. */
-export function projectEnd(input: WorkloadProjectInput, items: readonly Item[]): string | null {
-  let last: string | null = null;
-  for (const i of items) {
-    if (i.deletedAt) continue;
-    const s = planningSpan(input.def, i);
-    if (!s) continue;
-    if (stateCategory(input.def, i.typeKey, i.state) === 'cancelled') continue;
-    if (last === null || s.end > last) last = s.end;
-  }
-  return last;
-}
+/** Fin d'un projet vue par la simulation : celle du Gantt (`plannedFinish`), un parent finit avec ses sous-éléments ; `null` sans élément daté. */
+export const projectEnd = (input: Pick<WorkloadProjectInput, 'def'>, items: readonly Item[]): string | null => plannedFinish(input.def, items);
 
 /** Chiffres d'une personne dans un état de la charge partagée (ressource absente : aucune charge). */
 export function scenarioFigures(r: SharedResource | undefined, capacity: number | null): WorkloadScenarioFigures {

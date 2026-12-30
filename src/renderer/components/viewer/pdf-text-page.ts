@@ -9,6 +9,7 @@
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import * as pdfjsWorker from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import { extractPdfText, type PdfJsLike } from '../../../core/documents/pdf-text-extract';
+import { extractPdfXml } from '../../../core/documents/pdf-xml-extract';
 import type { SealedPageBridge } from '../../../core/documents/sealed-readers';
 
 (globalThis as { pdfjsWorker?: unknown }).pdfjsWorker = pdfjsWorker;
@@ -16,7 +17,11 @@ const bridge = (globalThis as { posSealedPage?: SealedPageBridge }).posSealedPag
 if (bridge) {
   bridge
     .take()
-    .then((bytes) => extractPdfText(pdfjs as unknown as PdfJsLike, bytes as Uint8Array))
+    .then((input): Promise<unknown> => {
+      // D-1330 : `{ xml }`, un PDF dont on veut les fichiers XML joints ; sinon ses octets seuls, pour son texte.
+      const reader = pdfjs as unknown as PdfJsLike;
+      return input instanceof Uint8Array ? extractPdfText(reader, input) : extractPdfXml(reader, (input as { xml: Uint8Array }).xml);
+    })
     .then(
       (result) => bridge.done(result),
       () => bridge.done({ ok: false, error: 'unreadable' }),

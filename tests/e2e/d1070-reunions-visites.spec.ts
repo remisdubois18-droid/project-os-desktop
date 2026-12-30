@@ -84,6 +84,17 @@ test('réunion : salle, page à lire, notes, vidéo, voix nommée, passage retro
       await notes.press('End');
       await notes.pressSequentially('Demander un devis\nRelancer Alix');
       await expect(notes).toHaveValue('[ ] Demander un devis\n[ ] Relancer Alix');
+      // « Annuler » défait aussi une liste posée par l'écran, une ligne à la fois (D-1261).
+      await notes.press('Control+z');
+      await notes.press('Control+z');
+      await expect(notes).toHaveValue('[ ] Demander un devis');
+      await notes.press('Control+y');
+      await notes.press('Control+y');
+      await expect(notes).toHaveValue('[ ] Demander un devis\n[ ] Relancer Alix');
+      await point.getByRole('button', { name: 'Annuler la dernière modification' }).click();
+      await expect(notes).toBeFocused();
+      await point.getByRole('button', { name: 'Rétablir la modification annulée' }).click();
+      await expect(notes).toHaveValue('[ ] Demander un devis\n[ ] Relancer Alix');
       await point.getByRole('checkbox', { name: 'Demander un devis' }).check();
       await expect.poll(async () => (await appelPont<{ agenda: { notes: string }[] }>(page, 'meetings.get', { meetingId })).agenda[0]!.notes, { timeout: 15_000 }).toBe('[x] Demander un devis\n[ ] Relancer Alix');
       await shot(page, 'd1071-notes');

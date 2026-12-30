@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { BackendApp, type BackendAppOptions } from '../../src/backend/app/backend-app';
+import { recordConnectorPlace } from '../../src/backend/modules/connectors/places';
 import { removeTreeSync } from '../../src/backend/util/files';
 import { SqliteDb } from '../../src/backend/db/sqlite';
 import { COPY_TIMES } from '../../src/backend/modules/projectcopy/deposit';
@@ -57,6 +58,18 @@ export function testEnv(): TestEnv {
       retirerAvecReprises(root);
     },
   };
+}
+
+/**
+ * Marque une connexion comme choisie sur ce poste (D-1200), pour son adresse actuelle. À utiliser dans un essai qui change
+ * `file_path` ou `remote` directement en base (sans passer par `connectors.create`/`update`), afin de simuler une connexion
+ * déjà réglée sur ce poste plutôt qu'une connexion reçue d'un autre poste.
+ */
+export function chooseConnectorHere(app: BackendApp, id: string): void {
+  const s = app.currentSession;
+  if (!s) throw new Error('aucun Espace de travail ouvert');
+  const r = s.db.get<{ transport: 'file' | 'webdav'; file_path: string; remote: string | null }>('SELECT transport, file_path, remote FROM connector_connections WHERE id = ?', id);
+  if (r) recordConnectorPlace(app.settings, s.info.id, id, r, s.now());
 }
 
 /** Essais de retrait d'un espace d'essai : 4 hors Windows (comportement d'avant) ; 8 sous Windows (D228-PORT-0, verrous plus longs). */

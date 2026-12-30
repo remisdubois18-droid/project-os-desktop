@@ -28,6 +28,8 @@ export interface SimulatedAssistantOptions {
   refuseMaxTokens: boolean;
   /** Transcription rendue par `POST …/audio/transcriptions` (moteur de transcription simulé). */
   transcript: string;
+  /** Moteur de transcription qui refuse `verbose_json` et rend le texte seul, comme `gpt-transcribe` (D-1255). */
+  textOnly?: boolean;
   /** Texte rendu par le modèle pour une requête (hors test de connexion). */
   reply: (userText: string) => string;
   /** Panne (500) à partir de la N+1-ième requête d'assistant (hors test de connexion) ; `null` : jamais. */
@@ -190,6 +192,8 @@ export async function startSimulatedAssistantServer(initial: Partial<SimulatedAs
         res.writeHead(200, { 'content-type': 'application/json' });
         return res.end('{ pas du json');
       }
+      if (opts.textOnly && form.fields.response_format !== 'json') return send(res, 400, { error: { message: `response_format '${form.fields.response_format}' is not compatible with this model.`, param: 'response_format' } });
+      if (opts.textOnly) return send(res, 200, { text: opts.transcript, usage: { type: 'tokens', total_tokens: 59 } });
       const sentences = opts.transcript.split(/(?<=\.)\s+/).filter(Boolean);
       return send(res, 200, {
         task: 'transcribe',

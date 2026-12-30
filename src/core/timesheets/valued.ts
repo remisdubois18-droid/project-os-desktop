@@ -1,5 +1,5 @@
 /**
- * Temps passés (BAO-4, UC-18) — réalisé valorisé : quantité × taux appliqué de la personne (`chooseRate`), au jour du temps saisi. Aide pure.
+ * Temps passés (BAO-4, UC-18) — réalisé valorisé : quantité × taux appliqué de la personne en vigueur le jour du temps saisi (`chooseRate`, D-1335). Aide pure.
  * Sans taux appliqué : compté en `unratedQuantity`, sans coût. Autre unité que la méthode : ni compté ni converti (`otherUnitEntries`).
  * Lignes par personne triées par identifiant, jamais par montant : aucun classement.
  */
@@ -28,7 +28,7 @@ export interface ValuedPeriod extends ValuedAmounts {
 
 export interface ValuedPerson extends ValuedAmounts {
   personId: string;
-  /** Taux appliqué ; `null` : aucun. */
+  /** Taux appliqué au dernier de ses temps comptés ; `null` : aucun. */
   rate: { amount: number; currency: string; unit: string } | null;
 }
 
@@ -88,9 +88,11 @@ export function valueActuals(entries: readonly TimeEntry[], input: ValuedInput, 
   const ratesOf = new Map<string, StoredRate[]>();
   for (const r of input.rates) ratesOf.set(r.personId, [...(ratesOf.get(r.personId) ?? []), r]);
   const applied = new Map<string, StoredRate | null>();
-  const rateOf = (personId: string): StoredRate | null => {
-    if (!applied.has(personId)) applied.set(personId, chooseRate(ratesOf.get(personId) ?? [], context).applied);
-    return applied.get(personId)!;
+  const rateOf = (personId: string, day: string): StoredRate | null => {
+    const rates = ratesOf.get(personId) ?? [];
+    const key = rates.some((r) => r.later?.length) ? `${personId} ${day}` : personId;
+    if (!applied.has(key)) applied.set(key, chooseRate(rates, context, day).applied);
+    return applied.get(key)!;
   };
   const add = (target: ValuedAmounts, quantity: number, rate: StoredRate | null): void => {
     target.quantity += quantity;
@@ -99,7 +101,7 @@ export function valueActuals(entries: readonly TimeEntry[], input: ValuedInput, 
   };
 
   const periods = new Map<string, ValuedPeriod>();
-  const people = new Map<string, { amounts: ValuedAmounts; rate: StoredRate | null }>();
+  const people = new Map<string, { amounts: ValuedAmounts; rate: StoredRate | null; day: string }>();
   const total: ValuedAmounts = { ...ZERO };
   let otherUnitEntries = 0;
   for (const e of entries) {
@@ -111,7 +113,7 @@ export function valueActuals(entries: readonly TimeEntry[], input: ValuedInput, 
     }
     // Personne d'aujourd'hui ; retirée de la liste (`null`) : le temps reste compté, sous son identifiant enregistré, sans taux.
     const resolved = input.resolvePerson ? input.resolvePerson(e.personId) : e.personId;
-    const rate = resolved !== null ? rateOf(resolved) : null;
+    const rate = resolved !== null ? rateOf(resolved, e.day) : null;
     const p = periodOfDay(options.period, e.day);
     let period = periods.get(p.key);
     if (!period) periods.set(p.key, (period = { ...p, ...ZERO }));
@@ -119,7 +121,8 @@ export function valueActuals(entries: readonly TimeEntry[], input: ValuedInput, 
     add(total, e.quantity, rate);
     const personId = resolved ?? e.personId;
     let person = people.get(personId);
-    if (!person) people.set(personId, (person = { amounts: { ...ZERO }, rate }));
+    if (!person) people.set(personId, (person = { amounts: { ...ZERO }, rate, day: e.day }));
+    else if (e.day >= person.day) Object.assign(person, { rate, day: e.day });
     add(person.amounts, e.quantity, rate);
   }
 
@@ -131,7 +134,7 @@ export function valueActuals(entries: readonly TimeEntry[], input: ValuedInput, 
     total: rounded(total),
     otherUnitEntries,
     explanations: [
-      `Réalisé valorisé = temps passés × taux de la personne (en ${context.currency} par ${context.unit}), compté au jour du temps saisi. Le taux est le taux actuel : il n’a pas de date d’effet.`,
+      `Réalisé valorisé = temps passés × taux de la personne (en ${context.currency} par ${context.unit}), compté au jour du temps saisi. Le taux est celui en vigueur ce jour-là : un nouveau taux daté ne change pas le coût des temps d’avant.`,
       `Un temps sans taux appliqué (personne sans taux, retirée de la liste, taux dans une autre unité ou une autre devise, deux taux depuis une fusion) n’entre dans aucun coût : il est compté « sans taux ». Un temps saisi dans une autre unité que « ${context.unit} » n’est ni compté ni converti.`,
     ],
   };

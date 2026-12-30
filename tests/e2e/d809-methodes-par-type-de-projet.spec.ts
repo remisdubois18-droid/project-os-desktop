@@ -14,7 +14,7 @@ import { ongletProjet } from './helpers/onglets-projet';
 const METHODES = [
   { key: 'pret.achat_materiel', type: /^Achat de matériel/, nom: 'Achat de matériel', projet: 'Écrans pour les bureaux', rubriques: ['Marchés et achats', 'Suites du projet', 'Enseignements'] },
   { key: 'pret.deploiement', type: /^Déploiement/, nom: 'Déploiement sur plusieurs sites', projet: 'Nouveau téléphone partout', rubriques: ['Déploiement', 'Marchés et achats', 'Formations', 'Déroulés'] },
-  { key: 'pret.travaux', type: /^Travaux/, nom: 'Travaux et aménagement', projet: 'Accueil rénové', rubriques: ['Réserves et visites', 'Exigences et preuves', 'Marchés et achats', 'Suivi des changements'] },
+  { key: 'pret.travaux', type: /^Travaux/, nom: 'Travaux et aménagement', projet: 'Accueil rénové', rubriques: ['Réserves et visites', 'Journal de chantier', 'Exigences et preuves', 'Marchés et achats', 'Suivi des changements'] },
   { key: 'pret.evenement', type: /^Événement/, nom: 'Événement', projet: 'Journée portes ouvertes', rubriques: ['Invités et programme', 'Argent à recevoir', 'Déroulés', 'Matériel et salles', 'Parties prenantes'] },
   { key: 'pret.accompagnement', type: /^Nouvel outil/, nom: 'Accompagnement d’un changement', projet: 'Nouvel outil de congés', rubriques: ['Déploiement', 'Formations', 'Parties prenantes', 'Suites du projet'] },
 ] as const;

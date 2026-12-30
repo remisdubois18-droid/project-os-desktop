@@ -393,7 +393,7 @@ estimé, la quantité et le prix unitaire. Si le montant prévu est vide, il est
 ### Lire la rubrique
 
 En tête, de grands chiffres donnent l’enveloppe, le prévu, le commandé et le payé. Le **Reste disponible** est l’enveloppe, moins ce qui est
-commandé ou payé. Une barre montre la part de l’enveloppe déjà utilisée.
+commandé ou payé. Un avoir reçu lui rend sa somme. Une barre montre la part de l’enveloppe déjà utilisée.
 
 L’enveloppe est le montant total dont le projet dispose. Elle se saisit dans la fiche projet ; un lien y mène tant qu’elle est vide. Le champ
 s’appelle **Budget envisagé** dans la Méthode simple, la Méthode par phases et les méthodes par type de projet. Les méthodes prêtes par façon
@@ -412,6 +412,7 @@ des lignes est large : faites-le défiler vers la droite pour voir toutes ses co
 | **Attention** | Une ligne a un montant commandé ou payé, mais pas de montant prévu |
 | **Attention** | Un virement validé ne peut pas être compté |
 | **Attention** | Les commandes ou factures liées donnent un autre montant que la ligne |
+| **Attention** | Des factures payées ne sont rattachées à aucune ligne : elles manquent au payé |
 
 En bas, **Détail des calculs** s’ouvre d’un clic. Il range les écarts, la prévision, les graphiques et les tableaux. Son titre donne le nombre
 d’alertes qu’il contient. **Comment c’est calculé** explique chaque chiffre.
@@ -498,7 +499,7 @@ La section **Prévision**, sous **Détail des calculs**, estime ce que le projet
 Pour chaque ligne, le coût final estimé prend le premier montant connu, dans cet ordre :
 
 1. le coût final estimé que vous avez saisi ;
-2. le montant commandé, s’il y en a un ;
+2. le montant commandé, s’il y en a un, moins les [avoirs](#ajouter-un-avoir) qui baissent le prix ;
 3. le montant du devis ;
 4. le montant prévu.
 
@@ -574,6 +575,7 @@ Une dépense suit une autre règle ? Ouvrez sa fiche, puis **Changer la TVA de c
 - Les montants écrits dans les fiches ne changent jamais. Seul l’affichage est converti.
 - Un article reprend la TVA de sa commande, un avenant celle de son marché.
 - Une facture se paie toujours en TTC, même dans un projet suivi en HT. Un accord porte aussi sur le TTC.
+- Chaque montant converti est arrondi au centime. Un écart qui vient de cet arrondi n’ouvre aucune alerte.
 - Pour revenir en arrière, choisissez **Ne pas gérer la TVA** dans la même fenêtre.
 - Le logiciel ne remplace pas une comptabilité : il ne calcule ni TVA à récupérer, ni autoliquidation.
 
@@ -585,6 +587,9 @@ Dans la Méthode par phases, une commande ou une facture a un champ **Ligne budg
 - le **payé** devient le total de ses factures qui ont une **date de paiement**.
 
 Une facture sans date de paiement n’est pas comptée comme payée. Un devis n’est jamais compté. Les pièces annulées non plus.
+
+Une facture sans ligne prend celle de sa commande. Si sa commande n’en a pas non plus, le budget l’écrit dans ses alertes, avec la somme qui manque et un lien vers la facture.
+Ouvrez-la, puis choisissez sa **Ligne budgétaire**.
 
 Sous la ligne, une phrase donne le nombre de commandes, le montant facturé et la part payée.
 
@@ -738,7 +743,8 @@ référence, le calcul suit les dates actuelles : une tâche repoussée n’y mo
 | **Indice de coût (CPI)** | Valeur acquise ÷ coût réel ; moins de 1 : plus cher que prévu |
 | **Indice de délai (SPI)** | Valeur acquise ÷ valeur planifiée ; moins de 1 : en retard sur le prévu |
 
-Une ligne du budget compte à sa date : son prévu à celle de la référence, son payé à sa date actuelle. Son prévu est acquis quand elle est terminée, par exemple au statut « Payée ».
+Le prévu d’une ligne du budget compte à sa date dans la référence, sinon à celle de son paiement prévu. Il est acquis quand la ligne est terminée, par exemple au statut « Payée ».
+Côté payé, chaque facture liée compte le jour de son paiement. Un payé saisi sur la ligne compte à la date de la ligne.
 
 Sous ces chiffres, **Règle de calcul** explique chaque montant. Vous y trouvez aussi l’écart de coût, l’écart de délai et la **projection par
 la valeur acquise** : le budget à l’achèvement ÷ l’indice de coût. Elle peut différer du **coût final estimé** de la prévision, qui suit sa
@@ -763,9 +769,11 @@ les mêmes cumuls. La valeur acquise n’est connue qu’à la date d’état : 
 
 **À savoir :**
 
-- À la date du jour, le temps passé, le reste à faire, la charge et les taux sont ceux d’aujourd’hui, même avec une référence.
+- À la date du jour, le temps passé, le reste à faire et la charge sont ceux d’aujourd’hui, même avec une référence.
 - À un jour passé, le statut et le reste à faire réestimé sont ceux de ce jour-là, relus dans le Journal. Le temps passé s’arrête à ce jour. La charge
-  prévue, les montants du budget et les taux restent ceux d’aujourd’hui.
+  prévue et les montants du budget restent ceux d’aujourd’hui.
+- Chaque travail est compté au taux de son jour (« Changer un taux à une date », plus bas).
+- Une tâche à cheval sur deux taux a changé de dates depuis la référence ? Sa valeur planifiée est approchée : son coût est réparti également sur les dates de la référence.
 - Un élément saisi dans l’application après ce jour garde son avancement d’aujourd’hui, sauf s’il a une fin réelle. La section en donne le nombre.
 - Un élément ajouté après la référence, ou qui n’y avait pas de date, compte à ses dates actuelles. La section en donne le nombre.
 - Un indice impossible à calculer s’affiche « — ». L’explication dit « non calculable ».
@@ -790,7 +798,8 @@ Ces trois rubriques paraissent quand la méthode du projet suit la charge. Sinon
 
 ### Voir qui a trop de travail
 
-1. Sur chaque élément, renseignez la charge, le responsable, le début et l’échéance.
+1. Sur chaque élément, renseignez la charge, le responsable, le début et l’échéance. Pour ne pas deviner la charge, voyez
+   [Abaques : estimer une charge](08-documents-modeles.md#abaques--estimer-une-charge).
 2. Ouvrez **Charge**. Le tableau a une ligne par personne et une colonne par semaine ou par mois.
 3. Saisissez la **capacité** de la personne : ce qu’elle peut faire en une période, par exemple 5 j par semaine. Cliquez sur **Enregistrer**.
 
@@ -856,6 +865,9 @@ La marge est le retard qu’une tâche peut prendre sans gêner la suite ([chapi
 | dans sa marge libre | L’élément seul | Cochée |
 | dans sa marge totale | L’élément et les tâches qui le suivent, pas la fin du projet | Cochée |
 | repousse la fin du projet | L’élément, parfois des tâches qui le suivent, et la fin du projet | Décochée |
+
+Une proposition peut avoir besoin d’une autre. Si vos cases ne tiennent plus une dépendance, un message la nomme et propose de cocher ce qui
+manque. Une proposition qui a besoin d’une case décochée est décochée aussi au départ.
 
 Les règles sont rappelées à l’écran :
 
@@ -925,7 +937,32 @@ s’y modifie.
 
 Un taux vaut pour tous vos projets non partagés. Un projet partagé a ses propres taux. Un taux s’applique si son unité est celle de la
 charge du projet et sa devise celle du budget. Sinon, il est
-listé sous **Taux non appliqués**, avec la raison. Il n’est jamais converti. Le calcul prend toujours le taux actuel : il n’a pas de date.
+listé sous **Taux non appliqués**, avec la raison. Il n’est jamais converti.
+
+### Changer un taux à une date
+
+Un tarif augmente le 1er janvier ? Donnez sa date au nouveau taux : le travail déjà fait garde son coût.
+
+1. Ouvrez la fiche ressource de la personne. Sous **Nouveau taux**, écrivez le montant.
+2. Dans **À partir du**, choisissez le premier jour du nouveau taux. Aujourd’hui est proposé.
+3. Cliquez sur **Enregistrer le taux**.
+
+La fiche liste alors chaque taux avec ses jours : « 500 € par j, jusqu’au 31/12/2026 », puis « 600 € par j, à partir du 01/01/2027 ».
+
+- **Corriger** change un taux mal saisi, ou sa date. **Retirer** enlève un taux daté : le précédent se prolonge.
+- **Retirer tous les taux** efface tout.
+- Si votre saisie change le coût de temps déjà notés, l’écran le dit avant d’enregistrer : « 2 j déjà notés seront recomptés », avec les deux
+  montants. **Revenir à la saisie** n’enregistre rien.
+
+**Quel taux compte ?**
+
+| Travail | Taux pris |
+|---|---|
+| Un temps passé | Celui du jour noté |
+| Un élément avec un début et une fin | Celui de chaque jour de travail prévu, entre les deux |
+| Un élément avec une seule date | Celui de cette date |
+| Un élément sans date | Celui d’aujourd’hui ; terminé, celui de sa fin réelle ou, sans elle, de sa dernière modification |
+
 
 ### Lire le coût prévu
 
@@ -1061,10 +1098,21 @@ Une personne peut demander quelles données vous avez sur elle. **Tout ce qui la
 4. Pour en faire une page à lire et à imprimer, dépliez **Ouvrir un export déjà enregistré**. Tapez le mot de passe de l’export, puis cliquez
    sur **Enregistrer la page lisible…**.
 
+**La personne n’est pas dans la liste ?** Un invité, une personne inscrite à une formation ou le contact d’un fournisseur n’y sont pas toujours.
+Dépliez **Répondre à une personne qui n’est pas dans la liste…**, écrivez son prénom et son nom, puis cliquez sur **Tout ce qui la concerne**.
+
+**Ce que vous voyez :**
+
+- La fiche entière, avec son courriel ou son téléphone, quand la fiche décrit cette personne : invité, inscrit, partie prenante, fournisseur.
+- Tout ce qu’elle a dit dans une transcription, si son nom est donné à sa voix.
+- Ailleurs, le passage qui cite son nom.
+
 **À savoir :**
 
 - La recherche se fait par le nom et ses autres écritures. Un surnom, une faute de frappe, un prénom seul ou des initiales ne sont pas trouvés.
   Un homonyme peut l’être à tort.
+- Un nom plus long peut être celui d’une autre personne : « Anne-Marie Martin » pour « Marie Martin ». Seul le passage est montré. Si c’est
+  bien elle, ouvrez la fiche pour voir le reste.
 - Le son et les images ne sont pas cherchés. La fenêtre nomme les pièces jointes qu’elle n’a pas pu lire.
 - Les sauvegardes, les fichiers déjà exportés et les documents rangés ailleurs ne sont pas cherchés non plus.
 - Vos notes privées ne vont pas dans l’export. L’écran dit combien de passages n’y sont pas : relisez-les à l’écran.
@@ -1431,7 +1479,10 @@ Chaque offre est un devis du projet. Il en faut au moins deux.
 
 La date de paiement est déjà écrite sur la fiche ? Le bouton **Passer à « Payée »** finit le geste. La clôture du projet attend la date et le statut.
 
-Vous payez en plusieurs fois ? Écrivez la somme payée ce jour-là. La facture reste à payer pour le reste, et chaque paiement compte dans le budget à sa date.
+Vous payez en plusieurs fois ? Écrivez la somme payée ce jour-là. La facture reste à payer pour le reste, et chaque paiement compte dans le budget à sa date. La fiche de la facture
+montre alors ses paiements et ce qui reste.
+
+La date d’un paiement ne peut pas être à venir. Écrite d’avance dans la fiche, elle ouvre une alerte : la somme compte déjà dans le payé.
 
 Si un montant change après l’accord, l’application le signale. Cliquez sur **Redonner l’accord…** si le nouveau montant vous convient.
 
@@ -1444,6 +1495,37 @@ Si un montant change après l’accord, l’application le signale. Cliquez sur 
 Une fois la retenue rendue au fournisseur, cliquez sur **Rendre la retenue…**. Elle compte alors comme payée dans le budget. Un projet clos ne rappelle plus rien : rendez la retenue avant, ou rouvrez
 le projet.
 
+### Ajouter un avoir
+
+Le fournisseur vous rend une somme, ou baisse sa facture ? Notez son avoir. La facture, elle, ne change pas.
+
+1. Dans **Factures**, sur la ligne de la facture, cliquez sur **Ajouter un avoir…**.
+2. Écrivez la **Somme rendue**, sans signe. Vérifiez le nom et la date.
+3. Cliquez sur **Ajouter l’avoir**. Il prend la commande, le fournisseur et la ligne de budget de la facture.
+4. Vérifiez-le comme une facture. Quand la somme est remboursée ou déduite d’un paiement, cliquez sur **Régler…**.
+
+L’avoir vient en moins dans les factures, le marché et le budget. S’il baisse le prix, sa somme n’est plus à payer.
+
+**À savoir :**
+
+- Un avoir égal à la facture entière l’annule : la commande reste alors à facturer. Si vous avez tout rendu, annulez aussi la commande.
+- Le montant commandé affiché ne baisse pas.
+- Dans la fiche d’un avoir, le montant s’écrit avec le signe moins.
+
+### Lire une facture électronique
+Une facture électronique est un PDF qui contient aussi ses données : numéro, dates, montants. On l’appelle **Factur-X**. Project OS lit ces données et remplit la facture à votre place.
+1. Dans **Factures**, cliquez sur **Lire une facture électronique…**, puis choisissez le PDF reçu.
+2. Comparez ce qui s’affiche avec le PDF.
+3. Choisissez le fournisseur, la commande et la ligne de budget. Ce que l’application a reconnu est déjà rempli.
+4. Cliquez sur **Ajouter la facture**. Le PDF est joint à sa fiche.
+- Rien n’est enregistré avant le dernier clic. La facture attend ensuite son **Bon à payer**, comme les autres.
+- Une facture déjà dans le projet, avec le même numéro et le même fournisseur, est signalée.
+- Un acompte est déjà versé ? Cochez **Déduire l’acompte** si sa facture est dans le projet. Sinon, écrivez-le comme un premier paiement avec **Payer…**.
+- Un avoir est reconnu. Choisissez la facture concernée : il vient en moins dans les achats et le budget.
+- Un PDF ordinaire ou numérisé n’a pas de données à lire. Ajoutez la facture à la main.
+- Le fichier XML seul se lit aussi, au format CII. Le format UBL ne se lit pas.
+- Une facture dans une autre monnaie que le projet s’ajoute sans son montant : écrivez-le dans la fiche.
+- Le fichier est lu sur votre ordinateur. Rien n’est envoyé.
 ### Lire les montants d’un marché
 
 Chaque chiffre a son explication juste dessous.
@@ -1478,7 +1560,7 @@ En haut du suivi, la liste **Alertes** réunit celles de tous les marchés. **Ou
 | **Alerte** | Le plafond est dépassé, la date limite de préavis est passée ou le montant actuel est négatif |
 | **Attention** | Le facturé dépasse le commandé, ou une facture n’est liée à aucune commande |
 | **Attention** | Une commande est passée ou une facture est reçue alors que le marché n’est pas encore signé |
-| **Attention** | La date de paiement d’une facture est écrite, mais son statut n’a pas suivi |
+| **Attention** | La date de paiement d’une facture est écrite, mais son statut n’a pas suivi, ou cette date est à venir |
 | **Alerte** | L’échéance de paiement d’une facture est passée |
 | **Attention** | Une livraison est en retard, une retenue est à rendre, un ancien matériel n’est pas repris, ou un numéro de série sert deux fois |
 | **Attention**, si la méthode le règle | Le plafond ou le préavis approche, le montant ou la part des avenants atteint la limite fixée |
