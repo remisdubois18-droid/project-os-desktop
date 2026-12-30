@@ -76,7 +76,7 @@ test('facture payée saisie dans « Marchés et achats », relue dans l’onglet
   // celui des factures liées (0), le payé saisi (3 000) n'est plus compté ; aucune rangée 2027 de payé.
   await ongletProjet(page, 'Budget', { exact: true });
   const years = page.locator('[data-finance="par-annee"] tbody tr');
-  await expect(years.filter({ hasText: 'Année non connue' })).not.toContainText(eur('3 000'));
+  await expect(years.filter({ has: page.locator('th[scope="row"]', { hasText: 'Année non connue' }) })).not.toContainText(eur('3 000'));
   await expect(page.locator('[data-finance="total-actual"]')).toContainText(eur('0'));
   await expect(years.filter({ hasText: /^2027/ })).toHaveCount(0);
 
