@@ -28,7 +28,10 @@
  *   jour l'événement reçu), révision croissante sans rien garder. La trace dit sa nature (`kind`, `connectors.0012`).
  */
 import type { MailAccount, MailListing, MailProposalResult, MailSendPreview, MailSendTrace, ConnectorRemoteTest } from '../../../core/contracts/api/connectors';
+import type { FieldValues } from '../../../core/contracts/entities';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
+import type { ObjectTypeDef } from '../../../core/contracts/method';
+import { MAIL_TEXT_MISSING, mailDescription } from '../../../core/documents/dropped';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { newId } from '../../../core/domain/ids';
 import { findType } from '../../../core/domain/method-model';
@@ -49,10 +52,11 @@ import { plural } from '../../../core/domain/text';
 import { mailNeedsSecret } from '../../../core/connectors/send-choice';
 import { invitedState, type InvitationTrace } from '../../../core/connectors/mail/invited';
 import { mailLoginProblems, MAIL_LOGIN_LABELS, type MailLogin, type MailLoginProvider } from '../../../core/connectors/mail/login';
-import type { MessageRef } from './mail/read';
+import { imapText, type MessageRef } from './mail/read';
 import { MailLogins, type LoginTarget } from './mail/login';
 import type { OAuthBrowser } from './oauth-browser';
 import { LIVE_PROJECT, assertCanSend } from './trashed';
+import { resumeWatch } from './health/store';
 import { MINUTES_CONTENT_TYPES, minutesPiece, type MinutesPiecePorts, type Piece } from './minutes-piece';
 
 export const MAIL_ENTITY = 'mail_account';
@@ -175,6 +179,7 @@ export class MailService {
       (id, connected) => {
         if (!connected || this.s.isClosed) return;
         const r = this.row(id);
+        resumeWatch(this.s, 'mail', id);
         this.s.tx(() => this.record(r, 'secret_set', `Messagerie « ${r.label} » connectée par compte : jetons gardés dans le coffre du poste, jamais dans l’Espace de travail`));
       },
     );
@@ -585,11 +590,23 @@ export class MailService {
     };
   }
 
-  async propose(p: { id: string; key: string; targetTypeKey: string; title?: string | undefined }): Promise<MailProposalResult> {
+  /** Texte du message pour le champ de description du type ; vide si le type n'en a pas, ou si le message n'a pas de texte. Un texte qui n'a pas pu être lu est dit. */
+  private async describe(id: string, key: string, type: ObjectTypeDef): Promise<FieldValues> {
+    const field = type.roles?.description;
+    if (!field) return {};
+    const mail = await this.reading(id, ({ imap, auth, refOf }) => imapText(imap, auth, refOf(key)));
+    if (!mail) return { [field]: MAIL_TEXT_MISSING };
+    if (!mail.text) return {};
+    return { [field]: mailDescription(mail, mail.sentAt ? formatDateFr(toIsoDate(new Date(mail.sentAt))) : null) };
+  }
+
+  async propose(p: { id: string; key: string; targetTypeKey: string; title?: string | undefined; withText?: boolean | undefined }): Promise<MailProposalResult> {
     const r = this.active(p.id);
-    if (this.s.db.get('SELECT 1 FROM connector_mail_proposals WHERE account_id = ? AND message_key = ?', r.id, p.key)) {
+    const assertNotProposed = (): void => {
+      if (!this.s.db.get('SELECT 1 FROM connector_mail_proposals WHERE account_id = ? AND message_key = ?', r.id, p.key)) return;
       throw new PosError('CONFLICT', 'Ce message a déjà été proposé : voyez la rubrique « Propositions » du projet.');
-    }
+    };
+    assertNotProposed();
     // Relecture du message au moment de la demande : jamais une copie gardée.
     const listing = await this.messages({ id: p.id, limit: 200 });
     const m = listing.messages.find((x) => x.key === p.key);
@@ -602,18 +619,21 @@ export class MailService {
     const title = (p.title ?? m.subject).trim() || '(message sans objet)';
     // Jour du poste, comme la liste des messages : la date lue est en temps universel.
     const received = m.date ? formatDateFr(toIsoDate(new Date(m.date))) : '';
+    const fields = p.withText ? await this.describe(r.id, p.key, type) : {};
     const actor = this.s.actor;
     const opId = newId();
     let proposalId = '';
     this.s.runServiceOperation({ kind: 'connector', operationId: opId, accountId: actor.id, accountName: actor.name, label: `Messagerie « ${r.label} »` }, () =>
       this.s.tx(() => {
+        // Un second clic pendant la lecture du texte ne propose pas deux fois.
+        assertNotProposed();
         const created = this.s.proposals.create({
           projectId: r.project_id,
           sourceKind: 'mail',
           sourceId: null,
           sourceExcerpt: `Message de ${m.from || '(expéditeur inconnu)'}${received ? ` du ${received}` : ''}, objet « ${m.subject || '(sans objet)'} »${m.snippet ? ` — « ${m.snippet.slice(0, 300)} »` : ''}`,
           targetTypeKey: type.key,
-          payload: { title, fields: {} },
+          payload: { title, fields },
         });
         proposalId = created.id;
         this.s.db.run('INSERT INTO connector_mail_proposals (account_id, message_key, proposal_id, at, by_name) VALUES (?, ?, ?, ?, ?)', r.id, p.key, created.id, this.s.now(), actor.name);

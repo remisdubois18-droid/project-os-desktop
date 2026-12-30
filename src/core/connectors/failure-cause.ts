@@ -42,6 +42,7 @@ const RULES: Rule[] = [
   [/Serveur « [^»]* » injoignable/, 'connection', null],
   [/Serveur « [^»]* » : certificat du serveur non reconnu/, 'connection', false],
   [/temps de lecture épuisé/, 'connection', true],
+  [/serveur IMAP est momentanément indisponible/, 'connection', true],
   [/erreur (du serveur|de l’outil) \(5\d\d\)/, 'connection', true],
   [/répond par une redirection \(3\d\d\)/, 'connection', false],
   [/désigne une adresse refusée/, 'connection', false],

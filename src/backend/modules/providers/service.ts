@@ -51,7 +51,7 @@ import { lastVerification, runVerification, verifiedProviders } from './verifica
 import { CHATGPT_CONNECTION_LABEL, CHATGPT_HOST_SLOT, CHATGPT_NOT_CONNECTED, CHATGPT_PROVIDER_ID, CHATGPT_RECONNECT, ChatGptAccounts, chatGptEndpoints, chatGptSecretsOf, readChatGptRecord } from './chatgpt-account';
 import { claudeCodeStatus, runClaudeCode } from './claude-code-runner';
 import { CLAUDE_CODE_CONNECTION_LABEL, CLAUDE_CODE_MODELS, CLAUDE_CODE_PROVIDER_ID, CLAUDE_CODE_TIMEOUT_SECONDS, claudeCodeAuthLabel } from '../../../core/providers/claude-code';
-import { type AssistantInput, CAPABILITY_SOURCE_LABELS, CONSENT_LOST, type ConfigRow, type FailedRunBase, type FailedRunRecord, type LedgerRunRow, PROVIDER_ENTITY, PROVIDER_RUN_ENTITY, type Prepared, RUN_TASKS, type RunLedger, type RunRow, TEST_PROMPT, type TestRow, addUsage, catalogEntry, costsOf, mergeModels, scopeOf } from './service-support';
+import { assertPlaceAgreed, type AssistantInput, CAPABILITY_SOURCE_LABELS, CONSENT_LOST, type ConfigRow, type FailedRunBase, type FailedRunRecord, type LedgerRunRow, PROVIDER_ENTITY, PROVIDER_RUN_ENTITY, type Prepared, RUN_TASKS, type RunLedger, type RunRow, TEST_PROMPT, type TestRow, addUsage, catalogEntry, costsOf, mergeModels, scopeOf } from './service-support';
 
 const secretKey = (id: string) => `providers/${id}`;
 /** Envoi sans aperçu fait, ou avec un aperçu déjà utilisé ou expiré (D-344). */
@@ -220,7 +220,7 @@ export class ProviderService {
     const d = this.descriptor(r);
     const o = this.options(r);
     const embedded = d.transcriptionProtocol === LOCAL_STT_PROTOCOL;
-    const endpoint = r.base_url ? checkEndpoint(r.base_url, o.allowInsecure ?? false) : null;
+    const endpoint = r.base_url ? checkEndpoint(r.base_url, o.allowInsecure ?? false, r.model) : null;
     const lastTest = this.lastTest(r);
     // Une seule lecture déchiffrée du coffre par réglage affiché (R2-M-7).
     const key = this.#keyOf(r);
@@ -453,7 +453,7 @@ export class ProviderService {
    * compte renouvelé avant l'échéance (et une seule reprise après un refus 401) pour une connexion par compte ; sinon
    * le transport HTTP borné.
    */
-  async #send(configId: string, spec: HttpRequestSpec, timeoutMs: number, signal?: AbortSignal, justBefore: () => void = () => {}): Promise<{ status: number; text: string }> {
+  async #send(configId: string, spec: HttpRequestSpec, timeoutMs: number, signal?: AbortSignal, justBefore: () => void = () => {}, onChunk?: (chunk: Uint8Array) => void): Promise<{ status: number; text: string }> {
     const r = this.row(configId);
     const d = this.descriptor(r);
     assertFixedAddress(r, d);
@@ -464,7 +464,7 @@ export class ProviderService {
     }
     if (d.auth !== 'account') {
       justBefore();
-      return sendHttp(spec, timeoutMs, undefined, signal);
+      return sendHttp(spec, timeoutMs, undefined, signal, onChunk);
     }
     const origin = originOf(r.base_url);
     if (originOf(spec.url) !== origin) throw new AssistantError('bad_request', 'L’adresse de la requête n’est pas celle de la connexion : rien n’a été envoyé.');
@@ -477,9 +477,9 @@ export class ProviderService {
       return token;
     };
     const token = await access();
-    const res = await sendHttp(withToken(token), timeoutMs, undefined, signal);
+    const res = await sendHttp(withToken(token), timeoutMs, undefined, signal, onChunk);
     if (res.status !== 401) return res;
-    return sendHttp(withToken(await access(token)), timeoutMs, undefined, signal);
+    return sendHttp(withToken(await access(token)), timeoutMs, undefined, signal, onChunk);
   }
 
   async test(id: string): Promise<ProviderTestResult> {
@@ -524,7 +524,7 @@ export class ProviderService {
         }
         if (!listProtocol) throw new AssistantError('bad_request', `« ${d.label} » n’a pas encore d’adaptateur.`);
         if (!r.base_url) throw new AssistantError('bad_request', 'Saisissez l’adresse du point d’accès.');
-        const endpoint = checkEndpoint(r.base_url, o.allowInsecure ?? false);
+        const endpoint = checkEndpoint(r.base_url, o.allowInsecure ?? false, r.model);
         steps.push({ label: 'Adresse', ok: endpoint.ok, detail: endpoint.ok ? destinationLabel(endpoint) : endpoint.problems.join(' ') });
         if (!endpoint.ok) throw new AssistantError('bad_request', endpoint.problems.join(' '));
         let secret: string | null = null;
@@ -630,7 +630,7 @@ export class ProviderService {
     if (!d.protocol) throw new PosError('UNSUPPORTED', 'La vérification complète concerne les connexions d’assistant ; une connexion de transcription se contrôle par son test.');
     if (!r.model) throw new PosError('VALIDATION', 'Choisissez un modèle, puis lancez la vérification.');
     const o = this.options(r);
-    const endpoint = r.base_url ? checkEndpoint(r.base_url, o.allowInsecure ?? false) : null;
+    const endpoint = r.base_url ? checkEndpoint(r.base_url, o.allowInsecure ?? false, r.model) : null;
     const scope = scopeOf(r, o);
     return runVerification({
       session: this.s,
@@ -664,7 +664,7 @@ export class ProviderService {
     const r = this.row(id);
     const d = this.descriptor(r);
     const o = this.options(r);
-    const endpoint = checkEndpoint(r.base_url ?? '', o.allowInsecure ?? false);
+    const endpoint = checkEndpoint(r.base_url ?? '', o.allowInsecure ?? false, r.model);
     if (!d.protocol || !endpoint.ok || !r.model) throw new AssistantError('bad_request', 'Réglage de la connexion incomplet.');
     const spec = buildChatRequest(d.protocol, endpointSettings(d, { url: endpoint.url!, model: r.model, apiVersion: o.apiVersion, sendsOutside: !endpoint.loopback }), this.#secretFor(r, d), request);
     const res = await this.#send(r.id, spec, (o.timeoutSeconds ?? defaultLimits(d).timeoutSeconds) * 1000);
@@ -865,9 +865,10 @@ export class ProviderService {
     if (r.archived_at || r.enabled !== 1) throw new PosError('VALIDATION', `La connexion « ${r.label} » n’est pas activée : activez-la dans « Services d’IA » (données envoyées acceptées) avant tout envoi.`);
     if (d.capability !== 'assistant') throw new PosError('VALIDATION', `« ${r.label} » n’est pas un assistant.`);
     if (!d.protocol || !r.base_url || !r.model) throw new PosError('VALIDATION', 'Réglage incomplet : adresse et modèle sont nécessaires.');
-    const endpoint = checkEndpoint(r.base_url, o.allowInsecure ?? false);
+    const endpoint = checkEndpoint(r.base_url, o.allowInsecure ?? false, r.model);
     if (!endpoint.ok) throw new PosError('VALIDATION', 'Adresse du point d’accès refusée.', endpoint.problems.map((message) => ({ message })));
     assertFixedAddress(r, d);
+    if (endpoint.relayed) assertPlaceAgreed(r);
     // Claude Code envoie toujours chez Anthropic, quelle que soit l'adresse affichée : masquage et aperçu en tiennent compte.
     const sendsOutside = d.protocol === 'claude-code' || !endpoint.loopback;
     return { r, d, o, endpoint, protocol: d.protocol, baseUrl: r.base_url, model: r.model, sendsOutside };
@@ -1432,7 +1433,7 @@ export class ProviderService {
         }
         return { spec, shown: { method: spec.method, url: spec.url, headers: redactHeaders(spec.headers), body: spec.body ?? '' } };
       },
-      send: async (conn, spec, signal, justBefore) => {
+      send: async (conn, spec, signal, justBefore, onChunk) => {
         // Contrôle d'origine (T3, §2.2.1) : schéma, hôte et port de la requête égaux à ceux de la connexion **enregistrée**
         // (jamais ceux de `conn`, que l'appelant peut avoir modifiés), avant tout réseau.
         const stored = this.row(conn.configId);
@@ -1440,9 +1441,8 @@ export class ProviderService {
         if (!origin || origin !== originOf(stored.base_url)) throw new AssistantError('bad_request', 'L’adresse de la requête n’est pas celle de la connexion : rien n’a été envoyé.');
         const protocol = this.descriptor(stored).protocol;
         if (!protocol) throw new AssistantError('bad_request', 'Cette connexion n’a pas d’adaptateur d’assistant : rien n’a été envoyé.');
-        const res = await this.#send(conn.configId, spec, conn.timeoutMs, signal, justBefore);
-        const answer = parseChatResponse(protocol, res.status, res.text, conn.model);
-        return answer;
+        const res = await this.#send(conn.configId, spec, conn.timeoutMs, signal, justBefore, onChunk);
+        return parseChatResponse(protocol, res.status, res.text, conn.model);
       },
       unchanged: (conn) => {
         const now = this.s.db.get<ConfigRow>('SELECT * FROM provider_configs WHERE id = ?', conn.configId);

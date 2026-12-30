@@ -7,6 +7,7 @@ import { cutBeforeMask } from '../../../core/providers/anonymize';
 import { randomBytes } from 'node:crypto';
 import { ASK_HISTORY_ANSWER_KEPT, ASK_HISTORY_CHARS, ASK_QUESTION_MAX } from '../../../core/providers/ask';
 import type { AskContext, ContextEntry } from './contexts/types';
+import { COUNTS_INSTRUCTION, type Counts } from './contexts/counts';
 
 /** Bornes d'une requête (hypothèses, non mesurées ; faciles à changer). */
 export const CONTEXT_MAX_ITEMS = 1000;
@@ -25,6 +26,8 @@ export interface PackItem {
   dates?: readonly { role: string; value: string }[];
   /** Compté « en retard » par l'application (`contexts/item-dates.ts`). */
   late?: boolean;
+  /** Carte qui n'attend plus rien sur le tableau. */
+  aside?: 'terminé sur le tableau' | 'archivé sur le tableau' | undefined;
 }
 
 export interface PackType {
@@ -52,6 +55,8 @@ export interface PackInput {
    * avec les autres consignes, avant les données ; absentes pour un projet qu'on ne peut pas modifier.
    */
   proposals?: readonly string[];
+  /** Comptages faits par l'application (D-1396), dans leur propre bloc après les données. */
+  counts?: (clean: (v: string) => string) => Counts;
 }
 
 export interface ContextPack {
@@ -68,6 +73,8 @@ export interface ContextPack {
   /** Mention à rendre aussi dans la réponse ; `null` si le contexte est complet. */
   partialNotice: string | null;
   size: number;
+  /** Comptages joints (D-1396). */
+  counts?: Counts;
 }
 
 const COLLATOR = new Intl.Collator('en', { numeric: true });
@@ -141,15 +148,18 @@ export function buildContextPack(input: PackInput): ContextPack {
           if (it.phase) parts.push(`étape : ${clean(it.phase)}`);
           for (const d of it.dates ?? []) parts.push(`${clean(d.role, 80)} : ${clean(d.value, 40)}`);
           if (it.late) parts.push('en retard');
+          if (it.aside) parts.push(it.aside);
           return { ref, itemId: it.id, typeKey: t.key, line: parts.join(' | ') };
         })
         .sort((a, b) => COLLATOR.compare(a.ref, b.ref));
       return { label, entries, chars: entries.reduce((n, e) => n + e.line.length + 1, 0) };
     });
 
+  const counts = input.counts?.((v) => clean(v)) ?? { entries: [], protect: [] };
+  const countsBlock = counts.entries.length ? [`<comptages-${token}>`, ...counts.entries.map((e) => e.line), `</comptages-${token}>`] : [];
   const past = historyLines(input.history ?? [], clean);
   const pastBlock = past.length ? [`<echanges-${token}>`, ...past, `</echanges-${token}>`] : [];
-  const head = [...instructions, ...(input.proposals ?? []).map((l) => neutralize(l, token, 4000)), ...(past.length ? [HISTORY_INSTRUCTION] : []), ...(input.today ? [`Date du jour : ${input.today}`] : []), `Projet : ${clean(input.project.name)}${input.project.phase ? ` | étape en cours : ${clean(input.project.phase)}` : ''}`];
+  const head = [...instructions, ...(input.proposals ?? []).map((l) => neutralize(l, token, 4000)), ...(countsBlock.length ? [COUNTS_INSTRUCTION] : []), ...(past.length ? [HISTORY_INSTRUCTION] : []), ...(input.today ? [`Date du jour : ${input.today}`] : []), `Projet : ${clean(input.project.name)}${input.project.phase ? ` | étape en cours : ${clean(input.project.phase)}` : ''}`];
   const question = flatten(input.question).split(token).join('').trim();
   const render = (kept: typeof readable, partial: boolean) =>
     [
@@ -158,6 +168,7 @@ export function buildContextPack(input: PackInput): ContextPack {
       `<${delimiter}>`,
       ...kept.flatMap((t) => t.entries.map((e) => e.line)),
       `</${delimiter}>`,
+      ...countsBlock,
       ...pastBlock,
       `Question : ${question}`,
     ].join('\n');
@@ -197,5 +208,6 @@ export function buildContextPack(input: PackInput): ContextPack {
     notices,
     partialNotice,
     size: text.length,
+    counts,
   };
 }

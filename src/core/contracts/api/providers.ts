@@ -28,6 +28,7 @@ import type { AssistantDefinition, AssistantKind } from '../../providers/assista
 import type { AskAssistantDefinition, AskAssistantKind, AskTaskKey } from '../../providers/ask';
 import type { DataKind } from '../../providers/consent';
 import type { DataClassKey } from '../../providers/data-classes';
+import type { AiEstimate, AiSpeed } from '../../providers/measure';
 import type { AssistantErrorKind, AssistantUsage, CapabilitySource, ModelCapabilityKey } from '../../providers/protocols';
 import { ASSISTANT_KINDS } from '../../providers/assistants';
 import { ADMIN_ASK_TASKS, ASK_ASSISTANT_KINDS, ASK_HISTORY_ANSWER_MAX, ASK_HISTORY_MAX, ASK_PERIMETER_TYPES_MAX, ASK_QUESTION_MAX, MEETING_SUMMARY_TASKS, PORTFOLIO_ASK_TASKS, PROJECT_ASK_TASKS } from '../../providers/ask';
@@ -307,11 +308,23 @@ export const providersParams = {
     z.strictObject({ ...askMeetingSummaryInput, fingerprint: askFingerprint }),
     z.strictObject({ ...askPortfolioInput, fingerprint: askFingerprint }),
   ]),
-  /** Traces des demandes de `providers.ask` (sans contenu), du plus récent au plus ancien. */
+  /**
+   * Texte déjà arrivé d'une demande en cours (D-1395), pour l'écran qui l'attend : ni vérifié, ni gardé. `fingerprint` : celle de
+   * la demande envoyée. `null` : rien d'arrivé, un service qui répond d'un bloc, une demande finie, ou un accord retiré entre-temps.
+   */
+  'providers.askPartial': z.strictObject({ configId: idSchema, fingerprint: askFingerprint }),
   /** Arrête la demande en cours sur une connexion (D-582) : la réponse n'est ni attendue ni gardée. */
   'providers.cancelAsk': z.strictObject({ configId: idSchema }),
+  /**
+   * Mesure d'une IA de ce poste (D-1397) : deux demandes inventées, rien de l'espace. `projectId` : projet dont on veut le temps
+   * attendu. Occupe la connexion comme une demande, et s'arrête par `providers.cancelAsk`.
+   */
+  'providers.measure': z.strictObject({ configId: idSchema, projectId: idSchema.optional() }),
+  /** Mémoire de ce poste, pour conseiller un modèle (D-1397). */
+  'providers.stationMemory': noParams,
   /** Consommation du mois en cours par connexion (D-582), d'après les traces d'envoi ; jamais un prix. */
   'providers.usage': noParams,
+  /** Traces des demandes de `providers.ask` (sans contenu), du plus récent au plus ancien. */
   'providers.askRuns': z
     .strictObject({ projectId: idSchema.optional(), configId: idSchema.optional(), assistant: z.enum(ASK_ASSISTANT_KINDS).optional() })
     .optional(),
@@ -702,11 +715,26 @@ export interface ProvidersResults {
   'providers.runs': AssistantRun[];
   'providers.askPreview': AskPreview;
   'providers.ask': AskResult;
+  'providers.askPartial': { text: string | null };
   'providers.cancelAsk': { cancelled: boolean };
+  'providers.measure': AiMeasure;
+  'providers.stationMemory': { gigabytes: number };
   'providers.usage': ProviderUsage[];
   'providers.askRuns': AskRun[];
   'providers.answers': ProviderAnswer[];
   'providers.deleteAnswer': { id: string };
+}
+
+/** Mesure d'une IA de ce poste (D-1397). */
+export interface AiMeasure {
+  model: string;
+  /** Secondes pour charger le modèle après une pause. */
+  startSeconds: number;
+  speed: AiSpeed;
+  /** Jetons que le modèle garde en tête ; `null` si le logiciel ne le dit pas. */
+  context: number | null;
+  /** Temps attendu pour une question sur le projet demandé ; `null` si sa demande ne peut pas être préparée (accord, projet clos). */
+  project: AiEstimate | null;
 }
 
 /** Paramètres d'une demande à l'assistant Projet ou Administration (aperçu). */
