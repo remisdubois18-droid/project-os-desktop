@@ -35,6 +35,35 @@ function Matrix({ register, matrix, rows, shown, ctx }: { register: RiskRegister
   const impactsDesc = [...matrix.impacts].reverse();
   const cellOf = (p: string, i: string) => matrix.cells.find((c) => c.probability === p && c.impact === i)!;
   const unrated = matrix.unratedIds.filter((id) => shown.has(id));
+  const toRate = (
+    <div data-risks="non-cotes">
+      <strong>Non cotés : {unrated.length}</strong>
+      {unrated.length > 0 && (
+        <ul className="risks-inline-list">
+          {unrated.map((id) => {
+            const r = rows.get(id)!;
+            return (
+              <li key={id}>
+                <button type="button" className="link-button" onClick={() => ctx.openItem(id)}>
+                  {r.ref} {r.title}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+  // D-1187 : aucun risque à placer : la matrice vide laisse place à ce qu'il reste à coter.
+  if (unrated.length > 0 && !matrix.cells.some((c) => c.itemIds.some((id) => shown.has(id))))
+    return (
+      <div data-risks="matrice-vide">
+        {toRate}
+        <p className="small muted">
+          Donnez {matrix.probabilityLabel.toLowerCase()} et {matrix.impactLabel.toLowerCase()} à un risque : la matrice paraîtra ici.
+        </p>
+      </div>
+    );
   return (
     <div data-risks="matrice">
       <h3 className="raid-matrix-title">
@@ -106,23 +135,7 @@ function Matrix({ register, matrix, rows, shown, ctx }: { register: RiskRegister
         </table>
       </div>
       <div className="risks-under-matrix">
-        <div data-risks="non-cotes">
-          <strong>Non cotés : {unrated.length}</strong>
-          {unrated.length > 0 && (
-            <ul className="risks-inline-list">
-              {unrated.map((id) => {
-                const r = rows.get(id)!;
-                return (
-                  <li key={id}>
-                    <button type="button" className="link-button" onClick={() => ctx.openItem(id)}>
-                      {r.ref} {r.title}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
+        {toRate}
         <div className="risks-legend" role="group" aria-label="Légende des niveaux">
           <strong>Niveaux :</strong>
           <ul className="risks-inline-list">

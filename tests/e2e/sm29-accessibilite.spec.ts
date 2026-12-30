@@ -188,6 +188,7 @@ test('§60 au clavier seul : méthode créée, essayée, publiée, projet, nouve
   await rubriqueAuClavier(page, 'Portefeuille', 'Projets');
   await clavier(page, page.getByText('Projet au clavier', { exact: true }).first());
   await onglet(page, 'Fiche projet');
+  await clavier(page, page.getByRole('button', { name: 'Version de la méthode', exact: true }));
   await clavier(page, page.getByRole('button', { name: 'Examiner le passage à la version 1.1.0' }));
   const migration = page.getByRole('dialog');
   await expect(migration).toContainText('Étape « Bilan » ajoutée');

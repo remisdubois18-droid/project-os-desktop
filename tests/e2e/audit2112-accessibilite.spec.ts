@@ -52,7 +52,7 @@ async function preparer(): Promise<{ app: ElectronApplication; page: Page }> {
       const fields = n === 1 ? { echeance: '2020-01-15' } : { debut: `2026-12-0${n}`, echeance: `2027-01-0${n}` };
       await appel('items.create', { projectId: projet.id, typeKey: 'action', title: `Action ${n}`, fields });
     }
-    await appel('items.create', { projectId: projet.id, typeKey: 'risque', title: 'Retard du fournisseur' });
+    await appel('items.create', { projectId: projet.id, typeKey: 'risque', title: 'Retard du fournisseur', fields: { probabilite: 'possible', impact: 'fort' } });
   });
   await zoom(app, page, 100);
   await ouvrirProjet(page, 'Intranet');

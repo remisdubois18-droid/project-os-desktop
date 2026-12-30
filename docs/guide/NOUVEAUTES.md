@@ -2,7 +2,16 @@
 
 Ce qui change pour vous d’une version à l’autre de Project OS, la plus récente en premier. Votre version est rappelée en haut de cet onglet.
 
-## 0.10.10 — en préparation
+## 0.10.11 — en préparation
+
+- Le menu d’un projet montre d’abord les rubriques utiles tous les jours. « Voir … de plus » ouvre les autres, et votre choix est gardé.
+- Dans la fiche d’une tâche, les parties encore vides sont repliées sur leur nom. Elles s’ouvrent seules dès qu’elles ont un contenu.
+- « RAID » : une section sans élément tient sur une ligne, et la matrice paraît dès qu’un risque est coté.
+- Tableau de bord : les encarts où rien n’est encore saisi (budget, marchés, invités, réservations…) ne paraissent plus.
+- Fiche projet : la version de la méthode, le dossier, l’archive et la suppression sont réunis sous « Autres réglages du projet ».
+- La question « Où garder une copie de cet Espace de travail ? » tient en une phrase. Le mot de passe n’est demandé que si vous gardez une copie.
+
+## 0.10.10
 
 - « Annuler » et « Rétablir » valent aussi dans les modèles Word, Excel, PowerPoint et de message, avec Ctrl + Z et Ctrl + Y, même après un enregistrement.
 - En équipe, les administrateurs partagent les objectifs du portefeuille, leurs gains et les périodes sans mise en production.

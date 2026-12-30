@@ -376,6 +376,7 @@ export function ComplianceCard({ ctx }: { ctx: ProjectContext }) {
       testId="exigences"
       figures={o ? complianceFigures(o) : []}
       lines={lines}
+      nothing={!!o && o.requirements.length + o.proofs.length === 0}
       empty={o ? 'Rien à renouveler ni à contrôler bientôt.' : 'Réglage de la méthode à corriger dans le Studio.'}
       more="Voir les exigences et les preuves"
       onOpen={ctx.openItem}

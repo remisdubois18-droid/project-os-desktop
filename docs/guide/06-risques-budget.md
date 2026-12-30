@@ -53,7 +53,7 @@ Pour revoir les risques clos, choisissez **Tous les statuts (y compris terminés
 - La **liste** va du risque le plus critique au moins critique. La personne en charge est écrite sous le titre.
 - La **matrice**, dessous, montre les mêmes risques selon leur probabilité et leur impact. Le niveau de chaque case est écrit et coloré.
 - Cliquez sur une référence, dans la liste ou dans une case, pour ouvrir la fiche.
-- **Non cotés** réunit les risques sans probabilité ou sans impact.
+- **Non cotés** réunit les risques sans probabilité ou sans impact. La matrice paraît dès qu’un risque a les deux.
 - **Comment la cotation et le niveau sont calculés** explique la criticité et les seuils.
 
 ![Quatre risques, du critique au faible : la liste et la matrice](images/img-risques.webp)
@@ -182,6 +182,7 @@ La rubrique **RAID** ne contient pas que les risques. Elle réunit six sections 
 - **Sélection** montre les éléments ouverts, ou tous. À côté du titre d’une section, « 3 sur 4 » veut dire : trois montrés sur quatre.
 - **Tri** range par niveau de risque, par date ou par référence. Par niveau, les autres sections suivent la date.
 - Un élément ne paraît que dans une seule section.
+- Une section sans aucun élément ne montre que son titre et son bouton.
 
 **À savoir :** sur un projet clôturé ou archivé, tout se lit, mais les boutons pour créer, relier ou marquer revu disparaissent.
 
