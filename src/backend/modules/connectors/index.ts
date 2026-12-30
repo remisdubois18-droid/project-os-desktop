@@ -24,6 +24,7 @@ import { agendaHandlers } from './agenda/handlers';
 import { writebackHandlers } from './writeback/handlers';
 import { startWatch } from './health/watch';
 import { keepForgettingSecrets, purgeConnectorItems, purgeConnectorProject } from './purge';
+import { connectorChosenHere, forgetConnectorPlace, otherStationRefusal, pruneConnectorPlaces, recordConnectorPlace, type ConnectorContact } from './places';
 
 const service = (s: WorkspaceSession, secrets: SecretStore) => s.service('connectors', (x) => new ConnectorService(x, secrets));
 
@@ -35,6 +36,9 @@ export const connectorsModule: BackendModule = {
   onWorkspaceReady: (session, ctx) => {
     keepForgettingSecrets(session, ctx.secrets);
     startWatch(session, ctx);
+    // Une connexion effacée ou retirée ne garde aucune trace « choisie sur ce poste » (D-1200).
+    const live = new Set(session.db.all<{ id: string }>('SELECT id FROM connector_connections WHERE archived_at IS NULL').map((r) => r.id));
+    pruneConnectorPlaces(ctx.app.settings, session.info.id, live);
   },
   // Onglet de projet « Connecteurs » affiché seulement pour un projet qui a une connexion (écart EC-21).
   hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM connector_connections WHERE project_id = ? UNION ALL SELECT 1 FROM connector_agenda_connections WHERE project_id = ? LIMIT 1', projectId, projectId),
@@ -58,6 +62,27 @@ export const connectorsModule: BackendModule = {
   },
   createHandlers: (ctx): Handlers<keyof ConnectorsApi & string> => {
     const svc = () => service(ctx.requireSession(), ctx.secrets);
+    const settings = ctx.app.settings;
+    const contactOf = (id: string): (ConnectorContact & { id: string }) | undefined =>
+      ctx.requireSession().db.get<ConnectorContact & { id: string }>('SELECT id, transport, file_path, remote FROM connector_connections WHERE id = ? AND archived_at IS NULL', id);
+    /**
+     * Garde par poste (SEC-N11 étendu aux connecteurs, D-1200) : le fichier ou le serveur d'une connexion n'est contacté — lecture,
+     * essai, écriture, renvoi, surveillance — que s'il a été choisi sur ce poste. Une connexion d'une base reçue d'une autre
+     * personne, absente des réglages de ce poste, est refusée sans rien contacter. Une connexion retirée ou absente passe (le
+     * service rend alors son refus habituel).
+     */
+    const guardChosen = <T>(id: string, run: () => T): T => {
+      const r = contactOf(id);
+      if (r && !connectorChosenHere(settings, ctx.requireSession().info.id, id, r)) throw otherStationRefusal();
+      return run();
+    };
+    /** Note qu'une connexion vient d'être choisie sur ce poste (geste local : création, modification, saisie du secret). */
+    const noteChosen = <T extends { id: string }>(summary: T): T => {
+      const r = contactOf(summary.id);
+      if (r) recordConnectorPlace(settings, ctx.requireSession().info.id, summary.id, r, ctx.requireSession().now());
+      return summary;
+    };
+    const writeback = writebackHandlers(ctx);
     /** Après avoir cherché, s'il le faut, une connexion d'un autre emplacement qui aurait déjà ce fichier. */
     const withTwin = <T>(p: { filePath?: string | undefined }, selfId: string | null, then: (c: ConnectorService, twin: string | null) => T): T | Promise<T> => {
       const s = ctx.requireSession();
@@ -73,24 +98,29 @@ export const connectorsModule: BackendModule = {
       'connectors.list': (p) => svc().list(p ?? {}),
       'connectors.get': (p) => svc().get(p.id),
       'connectors.inspect': (p) => svc().inspect(p),
-      'connectors.create': (p) => withTwin(p, null, (c, twin) => c.create(p, twin)),
-      'connectors.update': (p) => withTwin(p, p.id, (c, twin) => c.update(p, twin)),
-      'connectors.archive': (p) => svc().archive(p),
-      'connectors.analyse': (p) => svc().analyseAny(p.id, p.choices ?? {}),
-      'connectors.apply': (p) => svc().applyAny(p),
+      // Créer, modifier ou saisir le secret, c'est choisir le fichier ou le serveur sur ce poste (D-1200) : la connexion est notée.
+      'connectors.create': (p) => withTwin(p, null, (c, twin) => noteChosen(c.create(p, twin))),
+      'connectors.update': (p) => withTwin(p, p.id, (c, twin) => noteChosen(c.update(p, twin))),
+      'connectors.archive': (p) => {
+        const r = svc().archive(p);
+        forgetConnectorPlace(settings, ctx.requireSession().info.id, p.id);
+        return r;
+      },
+      'connectors.analyse': (p) => guardChosen(p.id, () => svc().analyseAny(p.id, p.choices ?? {})),
+      'connectors.apply': (p) => guardChosen(p.id, () => svc().applyAny(p)),
       'connectors.syncs': (p) => svc().syncs(p.connectionId),
       'connectors.getSync': (p) => svc().getSync(p.id),
       // Le catalogue ne dépend d'aucun espace ouvert.
       'connectors.catalog': () => connectorCatalog(),
-      'connectors.setSecret': (p) => svc().setSecret(p),
+      'connectors.setSecret': (p) => noteChosen(svc().setSecret(p)),
       'connectors.clearSecret': (p) => svc().clearSecret(p),
-      'connectors.testRemote': (p) => svc().testRemote(p.id),
+      'connectors.testRemote': (p) => guardChosen(p.id, () => svc().testRemote(p.id)),
       'connectors.setPolicy': (p) => svc().setPolicy(p),
-      'connectors.run': (p) => svc().run(p.id),
+      'connectors.run': (p) => guardChosen(p.id, () => svc().run(p.id)),
       // Sortie d'une clé de comparaison absente ou illisible (CF-FINALISATION T1 = CF-Tb).
       'connectors.rekeyLinks': (p) => svc().rekeyLinks(p),
       // Connexion par la page de l'outil (D-585).
-      'connectors.toolConnect': (p) => svc().toolConnect(p.id, ports(ctx).browser ?? null),
+      'connectors.toolConnect': (p) => guardChosen(p.id, () => svc().toolConnect(p.id, ports(ctx).browser ?? null)),
       'connectors.toolDisconnect': (p) => svc().toolDisconnect(p.id),
       // Messagerie IMAP/SMTP (mission 4 (b)) : lecture seule, propositions à valider, envoi confirmé.
       'connectors.mailAccounts': (p) => mailService(ctx).list(p ?? {}),
@@ -115,7 +145,12 @@ export const connectorsModule: BackendModule = {
       // Messagerie, suites (D-588) : connexion par compte, dossiers, pièces reçues, réponses des invités.
       ...mailHandlers(ctx),
       // Renvoi vers l'outil (D-589).
-      ...writebackHandlers(ctx),
+      ...writeback,
+      // Le renvoi vers l'outil contacte son serveur : même garde par poste (D-1200). Les réglages lus, enregistrés ou
+      // l'historique des envois restent sur le poste (pas de contact) ; seules les méthodes qui joignent le serveur sont gardées.
+      'connectors.writebackOptions': (p) => guardChosen(p.id, () => writeback['connectors.writebackOptions'](p)),
+      'connectors.writebackPrepare': (p) => guardChosen(p.id, () => writeback['connectors.writebackPrepare'](p)),
+      'connectors.writebackApply': (p) => guardChosen(p.id, () => writeback['connectors.writebackApply'](p)),
     });
   },
 };

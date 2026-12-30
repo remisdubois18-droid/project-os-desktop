@@ -7,6 +7,7 @@ import type { ConnectorsApi } from '../../../../core/contracts/api';
 import type { SecretStore } from '../../../app/secrets';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { Handlers, ModuleContext } from '../../types';
+import { recordConnectorById } from '../places';
 import { M365_ENTITY, type MicrosoftPorts } from './service';
 import { MicrosoftSuiteService } from './service-suite';
 
@@ -47,7 +48,11 @@ export function microsoftHandlers(ctx: ModuleContext): Handlers<M365Method> {
     'connectors.m365Connect': (p) => svc().connect(p),
     'connectors.m365Disconnect': (p) => svc().disconnect(p),
     'connectors.m365Test': (p) => svc().test(p.id),
-    'connectors.m365Agenda': (p) => svc().agenda(p),
+    'connectors.m365Agenda': async (p) => {
+      const r = await svc().agenda(p);
+      recordConnectorById(ctx.app.settings, ctx.requireSession(), r.connectionId);
+      return r;
+    },
     'connectors.m365InvitePreview': (p) => svc().invitePreview(p),
     'connectors.m365InviteSend': (p) => svc().inviteSend(p),
     'connectors.m365MailPreview': (p) => svc().mailPreview(p),
