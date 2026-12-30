@@ -6,7 +6,7 @@
  * pas relu à l'ouverture suivante. « Vérifier les fichiers » relit tout, y compris un fichier modifié qui a gardé ses dates.
  * Avec une mise à jour en attente, le contrôle reste complet avant (cas couvert par les essais D-372).
  */
-import { chmodSync, closeSync, openSync, readFileSync, statSync, utimesSync, writeSync } from 'node:fs';
+import { chmodSync, closeSync, fstatSync, openSync, readFileSync, utimesSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { sha256 } from '../../src/backend/util/hash';
@@ -35,11 +35,11 @@ async function workspaceWithDocument() {
 
 /** Remplace un octet au milieu du fichier : même taille ; `keepDates` remet ensuite ses dates d'origine. */
 function flipByte(file: string, keepDates = false): void {
-  const before = statSync(file);
   chmodSync(file, 0o644);
   const fd = openSync(file, 'r+');
+  const before = fstatSync(fd);
   const middle = Math.floor(before.size / 2);
-  const old = readFileSync(file)[middle]!;
+  const old = readFileSync(fd)[middle]!;
   writeSync(fd, Buffer.from([old ^ 0xff]), 0, 1, middle);
   closeSync(fd);
   if (keepDates) utimesSync(file, before.atime, before.mtime);
