@@ -2,7 +2,9 @@
 import type { FieldDef, MethodDefinition } from '../contracts/method';
 import { isIsoDate } from '../domain/dates';
 import { shiftWorkdays } from '../domain/link-timing';
-import { findType } from '../domain/method-model';
+import { findType, stateCategory } from '../domain/method-model';
+import { resolveFinanceConfig } from '../finance/config';
+import { resolveProcurementConfig } from '../procurement/config';
 import { rolloutConfigOf } from '../rollout/config';
 import { countWorkdays, isWorkday, MAX_DATE, MIN_DATE, type WorkCalendar } from '../domain/workdays';
 import { PROJECT_TEMPLATE_DAY_MAX } from './model';
@@ -10,14 +12,30 @@ import { PROJECT_TEMPLATE_DAY_MAX } from './model';
 /** Champ de la fiche du projet qui dit son début. */
 export const isProjectStart = (def: Pick<FieldDef, 'key' | 'type'>): boolean => def.type === 'date' && /debut|start/i.test(def.key);
 
+const recorded = new WeakMap<MethodDefinition, ReadonlySet<string>>();
+/** Types dont la date dit quand une pièce est arrivée : devis, bon de commande, avenant, virement, commande d'une ligne de budget. */
+function recordedTypes(def: MethodDefinition): ReadonlySet<string> {
+  let types = recorded.get(def);
+  if (!types) {
+    const procurement = resolveProcurementConfig(def).config;
+    const budget = resolveFinanceConfig(def).config?.budget;
+    types = new Set([...(procurement?.pieces ?? []), ...(procurement?.amendments ?? []), ...(budget?.types ?? []), ...(budget?.transfers ? [budget.transfers] : [])].map((t) => t.typeKey));
+    recorded.set(def, types);
+  }
+  return types;
+}
+
 /**
- * Champs d'un type dont la date attend quelque chose (D-1228) : son échéance, sa date, le jour prévu de chaque étape. Passée le premier jour, elle ferait
- * naître le projet en retard. Un début n'attend rien : celui d'un marché peut être bien plus ancien que le projet.
+ * Champs d'un type dont la date attend quelque chose (D-1228) : son échéance, sa date et le jour prévu de chaque étape. Passée le premier jour, elle
+ * ferait naître le projet en retard. Un début n'attend rien : celui d'un marché peut être bien plus ancien que le projet. La date d'une pièce non plus, ni
+ * celle d'une décision déjà prise (`state`, quand on le connaît) : elles disent ce qui est arrivé.
  */
-export function awaitedKeys(def: MethodDefinition, typeKey: string): string[] {
-  const roles = findType(def, typeKey)?.roles;
+export function awaitedKeys(def: MethodDefinition, typeKey: string, state?: string | null): string[] {
+  const type = findType(def, typeKey);
+  const { due, date } = type?.roles ?? {};
+  const isTaken = type?.traits.includes('decision') === true && ['done', 'cancelled'].includes(stateCategory(def, typeKey, state ?? null) ?? '');
   const steps = rolloutConfigOf(def)?.grids.filter((g) => g.typeKey === typeKey).flatMap((g) => g.steps.map((s) => s.plannedField)) ?? [];
-  return [...new Set([roles?.due, roles?.date, ...steps].filter((k): k is string => k !== undefined))];
+  return [...new Set([due, isTaken || recordedTypes(def).has(typeKey) ? undefined : date, ...steps].filter((k): k is string => k !== undefined))];
 }
 
 const usable = (iso: unknown): iso is string => isIsoDate(iso) && iso >= MIN_DATE && iso <= MAX_DATE;

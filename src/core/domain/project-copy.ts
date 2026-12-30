@@ -139,6 +139,8 @@ export interface SourceItem {
   phase: string | null;
   rank?: string | undefined;
   ref: string;
+  /** Jamais copié ; un modèle de projet y lit qu'une décision est déjà prise (D-1228). */
+  state?: string | null | undefined;
   deletedAt: string | null;
   methodElement?: string | undefined;
   parentId?: string | undefined;

@@ -10,7 +10,7 @@
  *   recompté à rebours depuis la fin (`spanUntil`), sur les jours de la personne responsable, sinon
  *   de l'équipe ; jours de l'équipe non lus : jours du calendrier (la vue le dit) ;
  * - une session de formation ou une mise en production de plusieurs jours se pose par son dernier jour, qui porte la pastille ; elle garde sa durée
- *   en jours de travail (D-873, D-1226) ;
+ *   en jours de travail (D-873, D-1226), ou en jours du calendrier quand elle commence ou finit un jour non travaillé (une bascule de week-end) ;
  * - aucune autre date ne bouge ici (successeurs : seulement par le bouton « Repousser les suivantes », question 2).
  */
 import type { Item } from '../../../../core/contracts/entities';
@@ -50,8 +50,8 @@ export type CalendarMovePlan =
       startMoved: boolean;
       /** Le jour visé n'est pas un jour de travail du calendrier compté. */
       offDay: boolean;
-      /** `calendar` : jours de l'équipe non lus, durée comptée en jours du calendrier. */
-      counted: 'workdays' | 'calendar';
+      /** `calendar` : jours de l'équipe non lus, durée comptée en jours du calendrier ; `off` : comptée ainsi car elle tient un jour non travaillé. */
+      counted: 'workdays' | 'calendar' | 'off';
     }
   | { ok: false; why: string }
   /** Déposé sur son propre jour : rien à faire, rien à dire. */
@@ -80,10 +80,11 @@ export function planCalendarMove(def: MethodDefinition, item: Item, target: stri
   // Session ou mise en production : ses deux dates partent ensemble, sinon la fin précéderait le début et le geste serait refusé (D-873, D-1226).
   const last = lastDay(def, item);
   if (last) {
-    const to = spanEndingAt(last, target, cal);
+    const holdsOff = cal !== null && last.start < last.end && !(isWorkday(cal, last.start) && isWorkday(cal, last.end));
+    const to = spanEndingAt(last, target, holdsOff ? null : cal);
     if (to === null || !inRange(to.start)) return { ok: false, why: OUT_OF_RANGE };
     const first = type!.roles!.date!;
-    return { ok: true, fields: { [first]: to.start, [key]: to.end }, before: { [first]: last.start, [key]: last.end }, start: to.start, end: to.end, startMoved: last.start < last.end, offDay, counted };
+    return { ok: true, fields: { [first]: to.start, [key]: to.end }, before: { [first]: last.start, [key]: last.end }, start: to.start, end: to.end, startMoved: last.start < last.end, offDay, counted: holdsOff ? 'off' : counted };
   }
   // Date montrée qui n'est pas la fin de la période (un type à rôles `date` et `due`, date renseignée) : elle seule change.
   if (key !== dueKeyOf(type)) return { ok: true, fields: { [key]: target }, before: { [key]: shown }, start: target, end: target, startMoved: false, offDay, counted };

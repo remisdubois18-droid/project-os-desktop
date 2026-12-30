@@ -48,7 +48,7 @@ export interface FromProjectInput {
   calendar: WorkCalendar;
   typeKeys: readonly string[];
   /** Champs dont la date attend quelque chose (`awaitedKeys`) : « Jour 1 » n'en laisse aucune derrière lui. Absent : la première tâche seule compte. */
-  awaited?: ((typeKey: string) => readonly string[]) | undefined;
+  awaited?: ((typeKey: string, state?: string | null) => readonly string[]) | undefined;
   /** Reprendre aussi la description et les champs de la fiche du projet (hors dates et personnes, toujours reprises). */
   withSheet: boolean;
 }
@@ -91,8 +91,9 @@ export function templateFromProject(a: FromProjectInput): FromProjectResult {
   let datesDropped = 0;
 
   // Le premier jour du projet devient « Jour 1 » : première tâche, ou décision, visite, réunion, fin d'étape attendue avant elle (D-1228).
+  const stateOf = new Map(a.source.items.map((i) => [i.id, i.state]));
   const awaited = a.awaited
-    ? [...plan.items.flatMap((i) => a.awaited!(i.typeKey).map((k) => i.fields[k])), ...(a.meetings ?? []).map((m) => m.date), ...plan.phases.map((p) => p.plannedEnd), ...plan.runsheets.map((r) => localDay(new Date(r.startAt)))]
+    ? [...plan.items.flatMap((i) => a.awaited!(i.typeKey, stateOf.get(i.sourceId)).map((k) => i.fields[k])), ...(a.meetings ?? []).map((m) => m.date), ...plan.phases.map((p) => p.plannedEnd), ...plan.runsheets.map((r) => localDay(new Date(r.startAt)))]
     : (a.meetings ?? []).map((m) => m.date);
   const planning = firstPlannedDate(plan.items, a.source.types, a.source.phases);
   const first = [...(planning === null ? [] : [planning]), ...(a.awaited || planning === null ? awaited.filter(isIsoDate) : [])].sort()[0] ?? null;

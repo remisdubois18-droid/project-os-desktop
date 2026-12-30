@@ -1065,8 +1065,8 @@ flèches déplacent la barre, **Maj** et les flèches changent sa durée, **Entr
 **Annuler** (Ctrl + Z) défait le dernier geste, **Rétablir** (Ctrl + Y) le remet, même après un enregistrement.
 
 **Jour 1** est le début du projet. Les jours sont des jours de travail. Un nombre négatif place l’élément avant le début.
-Dans un modèle tiré d’un projet, **Jour 1** est la première date du projet : celle d’une tâche, d’une décision, d’une réunion ou d’une
-fin d’étape. L’ordre des lignes du planning est gardé.
+Dans un modèle tiré d’un projet, **Jour 1** est la première date du projet : celle d’une tâche, d’une décision à prendre, d’une réunion ou
+d’une fin d’étape. L’ordre des lignes du planning est gardé.
 
 **Réunions et automatismes d’un modèle**
 
