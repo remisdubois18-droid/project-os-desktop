@@ -38,12 +38,20 @@ export const RETENTION_DEFAULT_LABEL = retentionSpan(RETENTION_DEFAULT_DAYS, 'mi
 /**
  * Départ de la durée d'un son ou d'un texte (D-1251). Règle `minutes` : la première publication du compte rendu, qu'une correction
  * publiée plus tard ne repousse pas ; sans compte rendu, ou si l'enregistrement est ajouté ensuite, l'ajout de l'enregistrement : la
- * garde a toujours une fin. Le texte part avec le son : son départ est celui de l'enregistrement, pas celui de sa dernière version.
+ * garde a toujours une fin. Le texte part avec le son : son départ est celui de l'enregistrement, pas celui de sa dernière version. Une
+ * exception : un son transcrit alors que cette durée est déjà passée (`firstTextAt`, première version encore gardée). Sa durée part alors de
+ * la transcription : un texte ne naît jamais échu, ce qui l'effacerait à l'ouverture suivante.
  */
-export function retentionStartOf(from: RetentionStart, item: { createdAt: string; recordedAt: string; minutesAt: string | null }): { at: string; since: RetentionDue['since'] } {
-  if (from === 'created') return { at: item.createdAt, since: 'created' };
-  if (item.minutesAt === null) return { at: item.recordedAt, since: 'no_minutes' };
-  return Date.parse(item.minutesAt) >= Date.parse(item.recordedAt) ? { at: item.minutesAt, since: 'minutes' } : { at: item.recordedAt, since: 'created' };
+export function retentionStartOf(
+  rule: { from: RetentionStart; days: number | null },
+  item: { createdAt: string; recordedAt: string; minutesAt: string | null; firstTextAt?: string | null },
+): { at: string; since: RetentionDue['since'] } {
+  if (rule.from === 'created') return { at: item.createdAt, since: 'created' };
+  const published = item.minutesAt !== null && Date.parse(item.minutesAt) >= Date.parse(item.recordedAt);
+  const at = published ? item.minutesAt! : item.recordedAt;
+  const due = retentionDueAt(at, rule.days);
+  if (item.firstTextAt && due !== null && Date.parse(item.firstTextAt) >= Date.parse(due)) return { at: item.firstTextAt, since: 'created' };
+  return { at, since: published ? 'minutes' : item.minutesAt === null ? 'no_minutes' : 'created' };
 }
 
 /**
@@ -76,13 +84,14 @@ export function retentionDueSentence(due: RetentionDue, now: Date): string {
   const past = Date.parse(due.dueAt) <= now.getTime();
   // Sans compte rendu, la phrase le dit : le publier repousse la date (D-1251).
   const why = due.since === 'minutes' ? retentionSpan(due.days, 'minutes') : due.since === 'no_minutes' ? `${retentionLength(due.days)} après l’ajout de l’enregistrement, car aucun compte rendu n’est publié` : null;
+  const late = `durée de conservation dépassée depuis le ${day}${why ? ` (${why})` : ''}`;
   if (due.automatic) {
     return past
-      ? `durée de conservation dépassée depuis le ${day} : effacement à la prochaine ouverture de l’Espace de travail.`
+      ? `${late} : effacement à la prochaine ouverture de l’Espace de travail.`
       : `effacement prévu le ${day} (${why ?? `conservation de ${due.days} jours`}), à la première ouverture de l’Espace de travail après cette date.`;
   }
   const manual = 'effacement quand la règle sera appliquée (rubrique « Enregistrements » ; l’effacement automatique n’est pas activé).';
-  return past ? `durée de conservation dépassée depuis le ${day} : ${manual}` : `durée de conservation atteinte le ${day} (${why ?? `${due.days} jours`}) : ${manual}`;
+  return past ? `${late} : ${manual}` : `durée de conservation atteinte le ${day} (${why ?? `${due.days} jours`}) : ${manual}`;
 }
 
 /**
@@ -102,7 +111,7 @@ export function noticeDurationSentence(retention: Record<RetentionKind, NoticeRu
 type NoticeRule = { days: number | null; from: RetentionStart; auto: unknown };
 
 /** Ce que devient la durée sans compte rendu (D-1251) : dite aux participants et au moment du choix. */
-export const RETENTION_WITHOUT_MINUTES = 'Sans compte rendu publié, la durée part du jour où l’enregistrement est ajouté dans Project OS.';
+export const RETENTION_WITHOUT_MINUTES = 'Sans compte rendu publié, ou si l’enregistrement arrive après lui, la durée part du jour où l’enregistrement est ajouté dans Project OS.';
 
 /** Date limite : un élément dont la durée part strictement avant elle serait supprimé ; `null` sans règle (rien n'est supprimé). */
 export function retentionCutoff(days: number | null, now: Date): Date | null {

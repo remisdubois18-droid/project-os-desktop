@@ -129,7 +129,8 @@ export abstract class RecordingServiceBase {
     const problems = retentionRuleProblems(p.days, p.justification);
     if (problems.length) throw new PosError('VALIDATION', 'Règle de conservation incomplète.', problems.map((message) => ({ message })));
     const before = this.rule(p.kind);
-    const from = p.from ?? 'minutes';
+    // Un départ non dit ne change pas celui d'une règle déjà réglée (D-1251).
+    const from = p.from ?? before.from;
     this.s.tx(() => {
       // Changer la règle désactive l'application automatique : elle se réactive avec un nouvel aperçu.
       this.putRule(p.kind, { ...before, days: p.days, from, justification: p.days === null ? null : p.justification!.trim(), setBy: this.s.actor.name, setAt: this.s.now(), auto: null });
@@ -209,22 +210,27 @@ export abstract class RecordingServiceBase {
     return this.s.db.get<{ at: string | null }>('SELECT MIN(published_at) AS at FROM meeting_minutes WHERE meeting_id = ?', meetingId)?.at ?? null;
   }
 
+  /** Première version du texte d'un enregistrement encore gardée (D-1251). */
+  private firstTextAt(recordingId: string): string | null {
+    return this.s.db.get<{ at: string | null }>('SELECT MIN(created_at) AS at FROM recording_transcripts WHERE recording_id = ? AND deleted_at IS NULL', recordingId)?.at ?? null;
+  }
+
   /** Échéance d'un élément selon la règle en vigueur (D-421) ; `null` sans durée ou élément déjà supprimé. */
-  protected dueOf(kind: RetentionKind, item: { meetingId: string; createdAt: string; recordedAt: string; deletedAt: string | null }): RetentionDue | null {
+  protected dueOf(kind: RetentionKind, item: { meetingId: string; createdAt: string; recordedAt: string; firstTextAt?: string | null; deletedAt: string | null }): RetentionDue | null {
     if (item.deletedAt) return null;
     const rule = this.rule(kind);
     if (rule.days === null) return null;
-    const start = retentionStartOf(rule.from, { ...item, minutesAt: rule.from === 'minutes' ? this.minutesAt(item.meetingId) : null });
+    const start = retentionStartOf(rule, { ...item, minutesAt: rule.from === 'minutes' ? this.minutesAt(item.meetingId) : null });
     const dueAt = retentionDueAt(start.at, rule.days);
     return dueAt === null ? null : { dueAt, days: rule.days, since: start.since, automatic: rule.auto !== null };
   }
 
   protected retentionItems(kind: RetentionKind): { id: string; meetingTitle: string; label: string; createdAt: string; startAt: string; deletedAt: string | null; projectId: string }[] {
-    const { from } = this.rule(kind);
+    const rule = this.rule(kind);
     const published = new Map(
-      from === 'minutes' ? this.s.db.all<{ meeting_id: string; at: string }>('SELECT meeting_id, MIN(published_at) AS at FROM meeting_minutes GROUP BY meeting_id').map((m) => [m.meeting_id, m.at]) : [],
+      rule.from === 'minutes' ? this.s.db.all<{ meeting_id: string; at: string }>('SELECT meeting_id, MIN(published_at) AS at FROM meeting_minutes GROUP BY meeting_id').map((m) => [m.meeting_id, m.at]) : [],
     );
-    const startAt = (meetingId: string, createdAt: string, recordedAt: string) => retentionStartOf(from, { createdAt, recordedAt, minutesAt: published.get(meetingId) ?? null }).at;
+    const startAt = (meetingId: string, item: { createdAt: string; recordedAt: string; firstTextAt?: string | null }) => retentionStartOf(rule, { ...item, minutesAt: published.get(meetingId) ?? null }).at;
     const title = (meetingId: string) => {
       try {
         return this.s.items.get(meetingId).title;
@@ -236,11 +242,14 @@ export abstract class RecordingServiceBase {
       // Une transcription importée n'a pas de son : jamais candidate (aucune purge à réessayer pour elle, RD-1e).
       return this.s.db
         .all<RecordingRow>("SELECT * FROM recordings WHERE source_kind IS NULL OR source_kind <> 'transcript' ORDER BY created_at")
-        .map((r) => ({ id: r.id, meetingTitle: title(r.meeting_id), label: r.file_name, createdAt: r.created_at, startAt: startAt(r.meeting_id, r.created_at, r.created_at), deletedAt: r.audio_deleted_at, projectId: r.project_id }));
+        .map((r) => ({ id: r.id, meetingTitle: title(r.meeting_id), label: r.file_name, createdAt: r.created_at, startAt: startAt(r.meeting_id, { createdAt: r.created_at, recordedAt: r.created_at }), deletedAt: r.audio_deleted_at, projectId: r.project_id }));
     }
     return this.s.db
-      .all<TranscriptRow & { recorded_at: string }>('SELECT t.*, r.created_at AS recorded_at FROM recording_transcripts t JOIN recordings r ON r.id = t.recording_id ORDER BY t.created_at')
-      .map((t) => ({ id: t.id, meetingTitle: title(t.meeting_id), label: `Transcription v${t.version} (${t.characters} caractères)`, createdAt: t.created_at, startAt: startAt(t.meeting_id, t.created_at, t.recorded_at), deletedAt: t.deleted_at, projectId: t.project_id }));
+      .all<TranscriptRow & { recorded_at: string; first_text_at: string | null }>(
+        `SELECT t.*, r.created_at AS recorded_at, f.at AS first_text_at FROM recording_transcripts t JOIN recordings r ON r.id = t.recording_id
+         LEFT JOIN (SELECT recording_id, MIN(created_at) AS at FROM recording_transcripts WHERE deleted_at IS NULL GROUP BY recording_id) f ON f.recording_id = t.recording_id ORDER BY t.created_at`,
+      )
+      .map((t) => ({ id: t.id, meetingTitle: title(t.meeting_id), label: `Transcription v${t.version} (${t.characters} caractères)`, createdAt: t.created_at, startAt: startAt(t.meeting_id, { createdAt: t.created_at, recordedAt: t.recorded_at, firstTextAt: t.first_text_at }), deletedAt: t.deleted_at, projectId: t.project_id }));
   }
 
   previewRetention(kind: RetentionKind): RetentionPreview {
@@ -359,7 +368,7 @@ export abstract class RecordingServiceBase {
     const deleted = Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM recording_audio_purges WHERE run_id = ? AND completed_at IS NOT NULL', id)!.n);
     this.s.tx(() => {
       this.record(null, RECORDING_RETENTION_ENTITY, id, automatic ? 'applied_auto' : 'applied',
-        `Conservation appliquée${automatic ? ' automatiquement' : ''} — ${RETENTION_LABELS[kind]} : ${plural(deleted, 'élément supprimé', 'éléments supprimés')} (règle de ${plural(days, 'jour', 'jours')})${pending ? ` ; ${plural(pending, 'suppression physique encore en attente', 'suppressions physiques encore en attente')} sur ce poste` : ''} ; les sauvegardes déjà faites ne sont pas modifiées`,
+        `Conservation appliquée${automatic ? ' automatiquement' : ''} — ${RETENTION_LABELS[kind]} : ${plural(deleted, 'élément supprimé', 'éléments supprimés')} (règle de ${this.span(days, preview.rule.from)})${pending ? ` ; ${plural(pending, 'suppression physique encore en attente', 'suppressions physiques encore en attente')} sur ce poste` : ''} ; les sauvegardes déjà faites ne sont pas modifiées`,
         { kind, deleted, pending, automatic });
       if (automatic) this.putRule(kind, { ...this.rule(kind), lastAutoRun: { at: now, deleted } });
     });
@@ -508,7 +517,7 @@ export abstract class RecordingServiceBase {
       correctedFrom: t.corrected_from === null || t.corrected_from === undefined ? null : Number(t.corrected_from),
       extractions,
       ...this.partialOf(t),
-      retention: this.dueOf('transcript', { meetingId: t.meeting_id, createdAt: t.created_at, recordedAt: this.row(t.recording_id).created_at, deletedAt: t.deleted_at }),
+      retention: this.dueOf('transcript', { meetingId: t.meeting_id, createdAt: t.created_at, recordedAt: this.row(t.recording_id).created_at, firstTextAt: this.firstTextAt(t.recording_id), deletedAt: t.deleted_at }),
     };
   }
 

@@ -233,6 +233,40 @@ describe('durée comptée à partir du compte rendu (D-1251)', () => {
     expect((await app.call('recordings.previewRetention', { kind: 'audio' })).candidates.map((c) => c.id)).toEqual([rec.id]);
   });
 
+  it('texte transcrit une fois la durée passée : gardé une durée entière, pas effacé à l’ouverture suivante', async () => {
+    const { txt } = await importBoth();
+    await publish();
+    // Le texte est refait longtemps après (comme une transcription lancée plus tard) ; rien n'est encore réglé.
+    now = new Date(now.getTime() + 200 * DAY);
+    const { db } = app.requireSession();
+    db.run('UPDATE recording_transcripts SET created_at = ? WHERE recording_id = ?', now.toISOString(), txt.id);
+    const r = await app.call('recordings.setupRetention', { days: RETENTION_DEFAULT_DAYS, justification: RETENTION_DEFAULT_JUSTIFICATION, auto: true });
+    // Le son est en retard : son effacement attend l'aperçu. Le texte ne l'est pas.
+    expect(r.overdue).toEqual([{ kind: 'audio', count: 1 }]);
+    expect(r.autoEnabled).toEqual(['transcript']);
+    const due = at(now.toISOString(), 180);
+    expect((await sound(txt.id)).transcripts[0]!.retention).toMatchObject({ dueAt: due, since: 'created' });
+    now = new Date(now.getTime() + DAY);
+    await reopen();
+    // Une correction ne repousse pas la date, et sa version part avec la première.
+    const fixed = await app.call('recordings.transcript', { id: txt.transcripts[0]!.id });
+    await app.call('recordings.correctTranscript', { transcriptId: fixed.id, segments: fixed.segments.map((s, index) => ({ index, text: `${s.text} (relu)` })) });
+    expect((await sound(txt.id)).transcripts.map((t) => [t.deletedAt, t.retention?.dueAt])).toEqual([[null, due], [null, due]]);
+    now = new Date(Date.parse(due) + DAY);
+    await reopen();
+    expect((await sound(txt.id)).transcripts.map((t) => t.deletedBy)).toEqual(['retention', 'retention']);
+  });
+
+  it('le Journal dit le départ de la règle, pour le son comme pour le texte', async () => {
+    await app.call('recordings.setupRetention', { days: RETENTION_DEFAULT_DAYS, justification: RETENTION_DEFAULT_JUSTIFICATION, auto: true });
+    await importBoth();
+    now = new Date(now.getTime() + 181 * DAY);
+    await reopen();
+    const said = (await app.call('history.list', { limit: 50 })).filter((e) => e.action === 'applied_auto').map((e) => (e.data as { summary: string }).summary);
+    expect(said).toHaveLength(2);
+    for (const s of said) expect(s).toContain('(règle de 180 jours après le compte rendu)');
+  });
+
   it('règle qui part de l’enregistrement : au choix dans les réglages ; une règle d’avant garde son départ', async () => {
     const s = await app.call('recordings.setRetention', { kind: 'audio', days: 30, justification: 'Politique interne', from: 'created' });
     expect(s.retention.audio.from).toBe('created');
@@ -245,6 +279,8 @@ describe('durée comptée à partir du compte rendu (D-1251)', () => {
     db.run(`UPDATE recording_settings SET value = json_remove(value, '$.from') WHERE key = 'retention.audio'`);
     expect((await app.call('recordings.settings')).retention.audio).toMatchObject({ days: 30, from: 'created' });
     expect((await sound(rec.id)).audioRetention).toMatchObject({ dueAt: at(rec.createdAt, 30) });
+    // Changer la durée sans dire le départ ne le change pas.
+    expect((await app.call('recordings.setRetention', { kind: 'audio', days: 60, justification: 'Politique interne' })).retention.audio.from).toBe('created');
   });
 });
 
