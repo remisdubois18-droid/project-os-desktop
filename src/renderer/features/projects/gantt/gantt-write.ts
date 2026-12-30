@@ -94,9 +94,12 @@ export interface LinkUpdatedUndo {
 /** GANTT-LIENS : un geste (ou un lien ajouté ou changé) et les dates repoussées, annulés en un seul « Annuler » ; `steps` dans l'ordre d'écriture. */
 export interface ShiftUndo {
   kind: 'shift';
-  link?: LinkCreatedUndo | LinkUpdatedUndo | LinkDeletedUndo;
+  link?: LinkUndo;
+  /** D-1392 : plusieurs liens changés d'une seule saisie, dans l'ordre d'écriture. */
+  links?: readonly LinkUndo[];
   steps: DatesUndo[];
 }
+export type LinkUndo = LinkCreatedUndo | LinkUpdatedUndo | LinkDeletedUndo;
 /** D-333 : avancement réel saisi ; l'annulation relit l'élément et ne remet l'avant que s'il porte encore l'après. */
 export interface ProgressUndo {
   kind: 'progress';
@@ -244,7 +247,7 @@ export async function writeShift(
  * son nouvel identifiant, à reporter sur les gestes plus anciens de la suite.
  */
 export type Reverted =
-  | { ok: true; report: UndoReport | null; inverse: GanttUndo | null; relinked?: { from: string; to: string }; again?: boolean; /** Part du geste qu'un refus passager a empêché de remettre. */ rest?: ShiftUndo }
+  | { ok: true; report: UndoReport | null; inverse: GanttUndo | null; relinked?: { from: string; to: string }; /** Autres liens recréés du même geste. */ relinks?: readonly { from: string; to: string }[]; again?: boolean; /** Part du geste qu'un refus passager a empêché de remettre. */ rest?: ShiftUndo }
   /** `again` : rien n'a été remis et le refus peut être passager, le geste reste dans la suite. */
   | { ok: false; why: string; again: boolean };
 
@@ -343,7 +346,8 @@ async function revertShift(call: GanttCall, undo: ShiftUndo, o: RevertOptions): 
   const report: UndoReport = { restored: 0, kept: [] };
   const steps: DatesUndo[] = [];
   const waiting: DatesUndo[] = [];
-  let again = undo.steps.length > 0 || undo.link !== undefined;
+  const links = undo.links ?? (undo.link ? [undo.link] : []);
+  let again = undo.steps.length > 0 || links.length > 0;
   for (const step of [...undo.steps].reverse()) {
     const r = await revertDates(call, step, o).catch((e: unknown) => refusedBy(e));
     if (r.ok) {
@@ -353,24 +357,26 @@ async function revertShift(call: GanttCall, undo: ShiftUndo, o: RevertOptions): 
     if (!r.ok && r.again) waiting.unshift(step);
     again &&= !r.ok && r.again;
   }
-  let link: ShiftUndo['link'];
-  let relinked: { from: string; to: string } | undefined;
-  let linkWaits = false;
-  if (undo.link) {
+  const back: LinkUndo[] = [];
+  const late: LinkUndo[] = [];
+  const relinks: { from: string; to: string }[] = [];
+  for (const link of [...links].reverse()) {
     // Le lien qui ne revient pas ne fait pas perdre le compte des dates remises et gardées (relance 1) : la raison s'ajoute au compte rendu.
-    const r = await revertGesture(call, undo.link, o);
+    const r = await revertGesture(call, link, o);
     if (!r.ok) report.linkWhy = r.why;
     else {
-      link = (r.inverse ?? undefined) as ShiftUndo['link'];
-      relinked = r.relinked;
+      if (r.inverse) back.push(r.inverse as LinkUndo);
+      if (r.relinked) relinks.push(r.relinked);
       if (r.report?.linkNote) report.linkNote = r.report.linkNote;
     }
-    linkWaits = !r.ok && r.again;
-    again &&= linkWaits;
+    if (!r.ok && r.again) late.unshift(link);
+    again &&= !r.ok && r.again;
   }
-  const rest: ShiftUndo | null = !again && (waiting.length > 0 || linkWaits) ? { kind: 'shift', steps: waiting, ...(linkWaits ? { link: undo.link! } : {}) } : null;
-  const inverse: ShiftUndo | null = steps.length > 0 || link ? { kind: 'shift', steps, ...(link ? { link } : {}) } : null;
-  return { ok: true, report, inverse, ...(relinked ? { relinked } : {}), ...(again ? { again } : {}), ...(rest ? { rest } : {}) };
+  const some = (list: readonly LinkUndo[]): Pick<ShiftUndo, 'link' | 'links'> => (list.length === 0 ? {} : undo.links ? { links: list } : { link: list[0]! });
+  const rest: ShiftUndo | null = !again && waiting.length + late.length > 0 ? { kind: 'shift', steps: waiting, ...some(late) } : null;
+  const inverse: ShiftUndo | null = steps.length + back.length > 0 ? { kind: 'shift', steps, ...some(back) } : null;
+  const [relinked, ...others] = relinks;
+  return { ok: true, report, inverse, ...(relinked ? { relinked } : {}), ...(others.length > 0 ? { relinks: others } : {}), ...(again ? { again } : {}), ...(rest ? { rest } : {}) };
 }
 
 const isAt = (item: Item, place: RowPlace): boolean => (item.planRank ?? null) === place.planRank && (place.parentId === undefined || (item.parentId ?? null) === place.parentId);
