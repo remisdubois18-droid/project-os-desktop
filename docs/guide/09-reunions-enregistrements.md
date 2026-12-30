@@ -122,7 +122,7 @@ Une série crée toutes les réunions d’un coup. Chacune a son ordre du jour, 
    Les choix suivent la date, par exemple « Chaque mois, le premier mardi ».
 3. Dans **Fin de la série**, donnez un nombre de réunions ou une dernière date possible.
 4. Si l’une des dates tombe un jour férié ou fermé, choisissez quoi faire dans **Si le jour n’est pas travaillé**.
-5. Si le titre porte un numéro, comme « Réunion de chantier n°1 », la case **Numéroter à la suite** le fait avancer d’une réunion à l’autre.
+5. Si le titre porte un numéro, comme « Point d’équipe n°1 », la case **Numéroter à la suite** le fait avancer d’une réunion à l’autre.
    Décochez-la si ce numéro désigne autre chose, un lot par exemple.
 6. Lisez le nombre de réunions et les dates annoncés, puis cliquez sur **Planifier**.
 
@@ -662,12 +662,15 @@ L’écran les compte, par exemple « 4 points sur 4 ont un repère ». Vous pou
 - **Un point commence ici** : à côté d’un passage, choisissez le point qui commence là. Votre repère n’est jamais remplacé.
 - **Retirer le repère** : l’enlève. Un repère posé par la séance ne revient pas.
 - **Corriger** : change le texte d’un passage. **Enregistrer la correction** crée une nouvelle version, l’original est gardé.
-- **Enregistrement retenu** : choisit l’enregistrement s’il y en a plusieurs. Un compte rendu n’en utilise qu’un.
+- **Enregistrement retenu** : choisit l’enregistrement s’il y en a plusieurs. Au départ, un compte rendu n’en utilise qu’un.
+- **Réunir les enregistrements** : reprend tous les textes l’un après l’autre, quand la réunion a été coupée en deux.
 
 **À savoir :**
 
 - Chaque passage va au point dont le repère le précède. Si vous revenez plus tard à un point, la suite reste sous le point d’avant.
 - Le texte sans repère, ou placé avant le premier, va dans « Texte parlé non classé ».
+- Avec des enregistrements réunis, **Placer avant** change leur ordre et **N’en garder qu’un** revient au départ. Le début d’un
+  enregistrement continue le dernier point du précédent, jusqu’à son premier repère. Le résumé par une IA les lit tous.
 - Pour un enregistrement importé, ou après une coupure dont l’heure est inconnue, posez les repères à la main. Un
   texte importé sans horaires ne peut pas être rangé par point.
 - Le texte d’un point incertain va avec les points à confirmer, si le compte rendu a cette section.
@@ -719,7 +722,8 @@ Si la connexion est déjà activée sans cette case, cliquez sur **Modifier l’
 
 ### Exporter un compte rendu publié
 
-Sous chaque version publiée, choisissez le **Format** : **Page web (HTML)** ou **Document Word (DOCX)**. Puis choisissez :
+Sous chaque version publiée, choisissez le **Format** : **Page web (HTML)**, **Document Word (DOCX)** ou **Document PDF**. Puis
+choisissez :
 
 - **Ranger dans la réunion** : une copie rejoint les pièces jointes, sous le nom `CR-<référence>-v<version>`. Refaire le même
   export n’ajoute pas de copie.
@@ -731,7 +735,8 @@ Pour la présentation de votre organisation, cochez **Avec un modèle de l’org
 **À savoir :**
 
 - Seules les versions publiées s’exportent, pas le brouillon.
-- Un modèle Word donne un fichier Word, un modèle ODT donne un fichier ODT. Le PDF demande Word ou LibreOffice sur ce poste.
+- Un modèle Word donne un fichier Word, un modèle ODT donne un fichier ODT. Avec un modèle, le PDF demande
+  Word ou LibreOffice sur ce poste. Sans modèle, il ne demande rien.
 - Avec un modèle, le nom du fichier porte aussi le nom et la version du modèle. Si le modèle ou une donnée change, une nouvelle
   copie s’ajoute et l’ancienne reste.
 - Dans une réunion en lecture seule, **Enregistrer sous…** reste possible.
@@ -759,7 +764,7 @@ Pour un courriel :
 
 - La phrase type se règle pour le projet dans la rubrique **Communications**, sous **Texte d’envoi des comptes rendus**. Pour tout
   l’Espace de travail, elle se règle dans la page **Connecteurs**.
-- Les courriels joignent le fichier simple, sans modèle de l’organisation.
+- Les courriels joignent le fichier simple, en page web, en Word ou en PDF, sans modèle de l’organisation.
 - Tout en bas, la liste **Envois** garde la trace des courriels et des invitations. **Reprendre ces destinataires** réutilise la
   même liste.
 - Aucun courriel ne part d’une réunion annulée.
@@ -907,6 +912,7 @@ Vous avez déjà le son de la réunion ? Ajoutez-le.
 **À savoir :**
 
 - Formats acceptés : .wav, .mp3, .m4a, .aac, .ogg, .oga, .opus, .webm, .flac et .mp4, 500 Mo au plus. Une vidéo est gardée entière, image comprise ; seul son son est transcrit.
+- Le même fichier n’entre pas deux fois dans une réunion : un message dit quand il a été ajouté.
 - Un service de transcription en ligne accepte 100 Mo au plus, et OpenAI moins de 25 Mo. La transcription sur ce poste n’a pas cette limite.
 - Les vidéos .mp4 de Teams ou de Zoom s’importent telles quelles. Trop lourde pour un service en ligne, une vidéo se convertit d’abord en .mp3 avec un autre logiciel.
 
@@ -929,6 +935,7 @@ le texte se relit, se corrige et sert au compte rendu comme les autres.
 **À savoir :**
 
 - Le fichier pèse 10 Mio au plus. Les fichiers .vtt, .srt et .txt doivent être enregistrés en UTF-8, le codage habituel.
+- Un passage abîmé est écarté, le reste est importé. La fenêtre vous donne les lignes en cause.
 - Un fichier illisible est refusé et rien n’est ajouté. Le message dit pourquoi, avec le numéro de la ligne s’il est connu.
 - Seul le texte est gardé, avec ses repères de temps. Conservez vous-même le fichier d’origine si vous en avez besoin.
 - Le nom de la personne qui parle apparaît seulement si le fichier l’indique clairement. Project OS ne devine aucun nom.
