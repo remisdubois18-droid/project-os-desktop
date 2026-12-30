@@ -15,6 +15,7 @@ const HINTS: Record<WorkTemplateKind, string> = {
   report: 'Il est proposé dans « Rapports », à la création d’un rapport.',
   survey: 'Il est proposé à la création d’un sondage, dans chaque projet.',
   task: 'Il est proposé dans « Autre élément… », puis « Depuis un modèle… », dans les projets de cette méthode.',
+  abacus: 'Il sert à estimer la charge d’une tâche, depuis sa fiche, dans chaque projet.',
 };
 
 export function NewWorkTemplateDialog({ kind, onClose, onDone }: { kind: WorkTemplateKind; onClose: () => void; onDone: (t: WorkTemplate) => void }) {
@@ -47,7 +48,7 @@ export function NewWorkTemplateDialog({ kind, onClose, onDone }: { kind: WorkTem
   const label = WORK_TEMPLATE_LABELS[kind];
   return (
     <Modal
-      title={`Nouveau ${label.charAt(0).toLowerCase()}${label.slice(1)}`}
+      title={`${kind === 'abacus' ? 'Nouvel' : 'Nouveau'} ${label.charAt(0).toLowerCase()}${label.slice(1)}`}
       onClose={onClose}
       footer={
         <>

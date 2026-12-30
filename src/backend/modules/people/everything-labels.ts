@@ -73,7 +73,7 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   diagram_templates: ['documents', 'Modèle de schéma'],
   document_charter: ['documents', 'Charte'],
   project_templates: ['documents', 'Modèle de projet'],
-  work_templates: ['documents', 'Modèle de page, de rapport, de sondage ou de tâche'],
+  work_templates: ['documents', 'Modèle de page, de rapport, de sondage ou de tâche, abaque'],
   template_versions: ['documents', 'Version précédente d’un modèle'],
   mailsend_phrases: ['reunions', 'Phrase d’envoi du compte rendu'],
   recordings: ['enregistrements', 'Enregistrement'],

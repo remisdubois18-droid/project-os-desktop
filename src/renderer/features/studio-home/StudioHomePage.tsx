@@ -41,6 +41,7 @@ const HINTS: Record<TemplateKind, string> = {
   diagram: 'Carte d’idées, procédure',
   report: 'Encarts et graphiques',
   survey: 'Questions prêtes',
+  abacus: 'Charge selon la taille',
 };
 /** Ces sortes demandent un nom ici même ; les autres se créent dans leur page. */
 const CREATED_ELSEWHERE: Partial<Record<TemplateKind, Route>> = {
