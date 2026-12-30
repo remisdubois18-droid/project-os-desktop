@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { withBatch } from '../../../api/client';
+import { lastGestures } from '../../../components/undo/last-gestures';
 import { undoWithGesture } from '../status-repeat/status-repeat-screen';
 import { undoMove, type DoneMove } from './move-undo';
 import { movedBack, UNDO_CHANGED_SINCE } from './kanban-undo-messages';
@@ -33,8 +34,12 @@ export function useMoveUndo(a: UndoVoice & { projectId: string; viewKey: string 
       e.preventDefault();
       void stack.last();
     };
+    const release = lastGestures.takeOver();
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      release();
+      window.removeEventListener('keydown', onKey);
+    };
   }, [a.active, stack]);
 
   return {

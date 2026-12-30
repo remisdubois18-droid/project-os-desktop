@@ -155,7 +155,7 @@ En **Mois** et en **Semaine**, vous changez une date sans ouvrir la fiche.
 - **Au clavier** : placez-vous sur la pastille. **Alt + ←** ou **Alt + →** la déplace d’un jour.
   **Alt + ↑** ou **Alt + ↓** la déplace d’une semaine.
 
-Une phrase confirme la nouvelle date, sous le calendrier. **Annuler** remet l’ancienne.
+Une phrase confirme la nouvelle date, sous le calendrier. **Annuler** remet l’ancienne. **Ctrl + Z** aussi, puis il défait les gestes d’avant, dix au plus.
 Au clavier, si la pastille sort de la période affichée, la phrase le dit aussi.
 
 ### Ce qui bouge avec la date
@@ -699,7 +699,7 @@ Les réglages sont au-dessus des lignes :
 - **À la souris** : glissez la tâche sur la ligne de la personne, au jour voulu.
 - **Au clavier**, sur la tâche : **Alt + ↑** ou **Alt + ↓** change la personne. **Alt + ←** ou **Alt + →** change le jour.
 
-La personne et la date changent ensemble. Un seul **Annuler** remet les deux.
+La personne et la date changent ensemble. Un seul **Annuler**, ou **Ctrl + Z**, remet les deux.
 
 **À savoir :**
 

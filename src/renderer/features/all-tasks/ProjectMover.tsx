@@ -11,6 +11,7 @@ import { qualifiedRef } from '../../../core/domain/qualified-ref';
 import { call, toApiError } from '../../api/client';
 import { useToast } from '../../components/toast';
 import { Button, Modal } from '../../components/ui';
+import { afterRefusal, useUndoOwner, type UndoOutcome } from '../../components/undo/last-gestures';
 import { CHANGED_SINCE } from '../projects/tasks/task-gestures';
 import { useTaskGestures } from '../projects/tasks/use-task-gestures';
 import type { ProjectTasks, Task } from './data';
@@ -24,6 +25,7 @@ export function ProjectMover({ data, register }: { data: ProjectTasks; register:
   const { project, def } = data;
   const toast = useToast();
   const gestures = useTaskGestures(project.id, def);
+  const owner = useUndoOwner();
   const [choice, setChoice] = useState<{ task: Task; to: CommonColumn; options: { to: string; label: string }[] } | null>(null);
 
   const refuse = (task: Task, why: string): false => {
@@ -31,14 +33,16 @@ export function ProjectMover({ data, register }: { data: ProjectTasks; register:
     return false;
   };
   /** Ne remet la case que si elle porte encore la valeur écrite. */
-  const undoBox = async ({ item }: Task, written: boolean) => {
+  const undoBox = async ({ item }: Task, written: boolean): Promise<UndoOutcome> => {
     try {
       const { done } = await call('board.getDone', { projectId: project.id });
       if (done.some((r) => r.itemId === item.id) !== written) return void toast.error('Rien n’a été annulé', [`${qualifiedRef(project, item.ref)} ${CHANGED_SINCE}.`]);
       await call('board.setDone', { itemId: item.id, done: !written });
       toast.success('C’est annulé.');
     } catch (e) {
-      toast.error('Rien n’a été annulé', [toApiError(e).message]);
+      const err = toApiError(e);
+      toast.error('Rien n’a été annulé', [err.message]);
+      return afterRefusal(err);
     }
   };
   const move: MoveTask = async (task, to) => {
@@ -59,7 +63,7 @@ export function ProjectMover({ data, register }: { data: ProjectTasks; register:
       if (plan.kind === 'state') return await gestures.status([item], plan.label, findState(flow, item.state)?.label);
       if (plan.kind === 'box') {
         await call('board.setDone', { itemId: item.id, done: plan.done });
-        toast.success(`« ${item.title} » : ${plan.done ? 'marquée terminée' : 'n’est plus marquée terminée'}.`, { actions: [{ label: 'Annuler', run: () => void undoBox(task, plan.done) }] });
+        toast.success(`« ${item.title} » : ${plan.done ? 'marquée terminée' : 'n’est plus marquée terminée'}.`, { actions: [{ label: 'Annuler', run: () => undoBox(task, plan.done) }], about: [item.id], owner });
       }
       return true;
     } catch (e) {

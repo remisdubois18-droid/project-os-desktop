@@ -1,5 +1,5 @@
 /** Fiche projet : informations générales et champs définis par la méthode, dans ses sections (UC-08, EC-10). */
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState } from 'react';
 import type { FieldValue, MethodVersionRecord, Project } from '../../../core/contracts/entities';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useShownFields } from '../../components/use-shown-fields';
@@ -66,7 +66,13 @@ export function ProjectSheet({ project, method, ctx, onAddField }: { project: Pr
     code !== (project.code ?? '') ||
     description !== project.description ||
     method.definition.projectFields.some((f) => fieldDiffers(project.fields[f.key], fields[f.key]));
-  useDirtyGuard(!readOnly && dirty);
+  const form = useRef<HTMLFormElement>(null);
+  useDirtyGuard(!readOnly && dirty, async () => {
+    if (form.current?.checkValidity()) return save();
+    // Un champ obligatoire est vide : dit sous le champ, une fois la question refermée.
+    setTimeout(() => form.current?.reportValidity());
+    return false;
+  });
   // NOV-01 : ouverte par « Remplir la fiche projet » (onglet Documents), la fiche déplie la section demandée et s'y place.
   const anchor = ctx.opening?.anchor;
   const openSection = anchor?.startsWith('fiche-section:') ? anchor.slice('fiche-section:'.length) : undefined;
@@ -82,9 +88,8 @@ export function ProjectSheet({ project, method, ctx, onAddField }: { project: Pr
         </PanelBoundary>
       ));
 
-  const save = async (e: FormEvent) => {
-    e.preventDefault();
-    if (inFlight.current) return; // double soumission empêchée
+  const save = async (): Promise<boolean> => {
+    if (inFlight.current) return false; // double soumission empêchée
     inFlight.current = true;
     setBusy(true);
     setError(null);
@@ -97,12 +102,14 @@ export function ProjectSheet({ project, method, ctx, onAddField }: { project: Pr
       await call('projects.update', { id: project.id, rev: project.rev, name, code: code.trim() || null, description, fields: patch });
       setClash([]);
       toast.success('Fiche projet enregistrée');
+      return true;
     } catch (err) {
       sent.current = null;
       const apiErr = toApiError(err);
       setError(apiErr);
       // Saisie conservée après l'échec ; focus sur le premier champ invalide une fois la section dépliée.
       requestAnimationFrame(() => focusField(issueTargetId(apiErr.issues[0]?.path, { name: 'ps-name', code: 'ps-code', description: 'ps-desc' }, 'ps-f-')));
+      return false;
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -120,7 +127,14 @@ export function ProjectSheet({ project, method, ctx, onAddField }: { project: Pr
         </button>
       ))}
     </nav>
-    <form className="sheet" onSubmit={save}>
+    <form
+      className="sheet"
+      ref={form}
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+    >
       <ErrorBanner error={error} />
       {clash.length > 0 && dirty && (
         <p className="rule rule-warning" role="status" data-testid="sheet-changed-elsewhere">

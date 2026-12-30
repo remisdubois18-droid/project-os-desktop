@@ -485,7 +485,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
       if (!saved) return;
       setSelectedVersion(null);
       setNative(null);
-    });
+    }, false);
 
   /** Remet le fichier abîmé (D-880). Un texte ouvert ici reste ouvert : son enregistrement proposera de le reprendre sur la version remise. */
   const restoreFile = (v: DocumentVersion) => run(() => call('documents.resumeVersion', { documentId, versionId: v.id, currentId: v.id }), (done) => `Fichier rétabli : c’est maintenant la version ${done.currentVersion}`);

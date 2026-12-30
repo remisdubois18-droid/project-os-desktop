@@ -4,10 +4,11 @@
  * suivantes ». `CalendarView.tsx` ne fait que brancher ces gestionnaires : aucune logique de date n'y est écrite.
  *
  * - Plan : `calendar-move-plan.ts` (date montrée par la vue, durée gardée en jours de travail de la personne responsable, sinon de l'équipe).
- * - Écriture et annulation : `writeDates`, `writeShift`, `undoChange` du Gantt (`items.update` avec `rev` ; l'annulation relit l'élément et ne remet
+ * - Écriture et annulation : `writeDates`, `writeShift`, `revertGesture` du Gantt (`items.update` avec `rev` ; l'annulation relit l'élément et ne remet
  *   l'ancienne valeur que si la date porte encore ce qui a été écrit).
  * - Successeurs : jamais d'eux-mêmes (question 2). Si des liens ne sont plus respectés, la phrase le dit et « Repousser les suivantes » les repousse par
  *   le plan de GANTT-LIENS (`successorWrites`, `planSuccessorShift`) ; le geste et les suivantes s'annulent alors en **un seul** « Annuler ».
+ * - Ctrl + Z défait les dix derniers gestes, le dernier d'abord, tant que l'écran est ouvert (D-1296).
  * - Date imposée (D-555) : un geste qui ne la tient plus est écrit, et la phrase du Gantt le dit.
  * - Copie ou projet non modifiable : pas de glisser, pas de raccourci (Alt + flèche dit la phrase), une phrase sous la grille.
  */
@@ -21,6 +22,7 @@ import { planningSpan } from '../../../../core/domain/workday-spans';
 import { assigneeOf } from '../../../../core/reminders/compute';
 import { call, withBatch } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
+import { lastGestures, useUndoOwner, type UndoOutcome } from '../../../components/undo/last-gestures';
 import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
 import { shiftDays } from '../gantt/gantt-dates';
@@ -28,7 +30,7 @@ import * as G from '../gantt/gantt-messages';
 import { buildGanttModel } from '../gantt/gantt-model';
 import { rowDaysOf, type RowDays } from '../gantt/gantt-row-days';
 import { dueDaysRefresh, successorWrites, workspaceChanged, type ShiftContext } from '../gantt/gantt-shift';
-import { createItem, undoChange, writeDates, writeShift, type Atomic, type DatesUndo, type GanttCall, type GanttUndo } from '../gantt/gantt-write';
+import { createItem, revertGesture, writeDates, writeShift, type Atomic, type DatesUndo, type GanttCall, type GanttUndo } from '../gantt/gantt-write';
 import { limitWarnings } from '../scheduling-text';
 import { loadDueDays } from '../views/use-automations';
 import { planRefresh } from '../views/plan-refresh';
@@ -44,6 +46,8 @@ interface Message {
   undo: GanttUndo | null;
   /** Geste écrit dont des suivantes ne respectent plus leur lien : « Repousser les suivantes » est offert. */
   push: { itemId: string; step: DatesUndo } | null;
+  /** Numéro du geste dans la suite de Ctrl + Z. */
+  gesture?: number;
 }
 const EMPTY: Message = { text: '', undo: null, push: null };
 
@@ -66,6 +70,8 @@ export interface CalendarMove {
   bar: ReactElement;
   /** Le dernier geste peut encore s'annuler. */
   undoable: boolean;
+  /** Nombre d'annulations faites ici : la vue sait quand la phrase est nouvelle. */
+  undone: number;
   /** Au moins un type de la vue se modifie ici. */
   can: boolean;
   /** Jours et liens lus, ou lecture en échec, et rien en cours d'écriture : un geste peut partir. Avant, il compterait en jours du calendrier (D-615). */
@@ -112,6 +118,8 @@ export function useCalendarMove(ctx: CalendarMoveContext, typeKeys: readonly str
   );
 
   const [message, setMessage] = useState<Message>(EMPTY);
+  const owner = useUndoOwner();
+  const [undone, setUndone] = useState(0);
   const say = useCallback((text: string) => setMessage((prev) => ({ ...prev, text })), []);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -170,6 +178,32 @@ export function useCalendarMove(ctx: CalendarMoveContext, typeKeys: readonly str
     }
   };
 
+  const undoOne = async (u: GanttUndo, what?: string): Promise<UndoOutcome> => {
+    if (busyRef.current) {
+      say(G.BUSY);
+      return 'again';
+    }
+    let outcome: UndoOutcome = undefined;
+    await run(async () => {
+      const r = await revertGesture(gcall, u, { onSaved: keep });
+      if (r.again) outcome = 'again';
+      // La phrase change ; « Annuler » et « Repousser les suivantes » du geste montré restent.
+      if (!r.ok) return G.undoRefused(r.why);
+      const { report } = r;
+      setUndone((n) => n + 1);
+      const text = report ? G.undoReport(report.restored, report.kept.map((k) => ({ ref: refOf(k.itemId), why: k.why })), report.linkWhy, report.linkNote) : G.announceUndone;
+      return { text: what && text === G.announceUndone ? G.undoneWhat(what) : text, undo: null, push: null };
+    });
+    return outcome;
+  };
+  const latestUndo = useRef(undoOne);
+  latestUndo.current = undoOne;
+  /** Phrase d'un geste écrit, qui entre dans la suite de Ctrl + Z. `what` : le geste, à redire au moment de le défaire ; `instead` : celui qu'il contient. */
+  const done = (m: Omit<Message, 'gesture'> & { undo: GanttUndo }, what: string, instead?: number): Message => {
+    if (instead !== undefined) lastGestures.forget(instead);
+    return { ...m, gesture: lastGestures.remember({ undo: () => latestUndo.current(m.undo, what), owner }, false) };
+  };
+
   /** `person` : responsable à écrire avec la date (plan de l'équipe, D-558) ; absent : il ne change pas. */
   const move = (id: string, target: string | null, byKeyboard: boolean, person?: string | null) => {
     if (busyRef.current) return say(G.BUSY);
@@ -193,7 +227,8 @@ export function useCalendarMove(ctx: CalendarMoveContext, typeKeys: readonly str
         const r = await writeDates(gcall, item, personFields, personBefore, keep);
         if (!r.ok) return G.announceFailed(r.why);
         if (byKeyboard) focusAfter.current = { ref: item.ref, iso: target ?? '', person };
-        return { text: G.announcePerson(item.ref, person), undo: r.value, push: null };
+        const text = G.announcePerson(item.ref, person);
+        return done({ text, undo: r.value, push: null }, text);
       });
     }
     const key = shownDateKey(def, item)!;
@@ -214,7 +249,7 @@ export function useCalendarMove(ctx: CalendarMoveContext, typeKeys: readonly str
       parts.push(...brokenLimits(item, span, days.calendar));
       const report = successorsReport(late);
       parts.push(...report.parts);
-      return { text: parts.join(' '), undo: r.value, push: report.push ? { itemId: id, step: r.value } : null };
+      return done({ text: parts.join(' '), undo: r.value, push: report.push ? { itemId: id, step: r.value } : null }, parts[0]!);
     });
   };
 
@@ -235,30 +270,26 @@ export function useCalendarMove(ctx: CalendarMoveContext, typeKeys: readonly str
     const w = lateSuccessors(item.id, span);
     if (!w) return say(M.DEPS_UNREAD);
     if (!w.ok) return say(w.why);
-    if (w.writes.length === 0) return setMessage({ text: M.pushedNone, undo: message.undo, push: null });
+    if (w.writes.length === 0) return setMessage({ ...message, text: M.pushedNone, push: null });
     void run(async () => {
       const r = await writeShift(gcall, w.writes, keep, withBatch as unknown as Atomic<GanttCall>);
       const steps = [pending.step, ...r.steps];
       const undo: GanttUndo = { kind: 'shift', steps };
+      const told = (text: string) => done({ text, undo, push: null }, text, message.gesture);
       const written = w.writes.slice(0, r.steps.length).map((x) => ({ ref: x.ref, days: x.days }));
-      if (r.failed && r.rolledBack) return { text: G.shiftRefused(refOf(r.failed.itemId), r.failed.why, true), undo, push: null };
+      if (r.failed && r.rolledBack) return told(G.shiftRefused(refOf(r.failed.itemId), r.failed.why, true));
       if (r.failed) {
         const at = w.writes.findIndex((x) => x.item.id === r.failed!.itemId);
-        return { text: G.shiftStopped(refOf(r.failed.itemId), r.failed.why, w.writes.slice(at).map((x) => x.ref)), undo, push: null };
+        return told(G.shiftStopped(refOf(r.failed.itemId), r.failed.why, w.writes.slice(at).map((x) => x.ref)));
       }
-      return { text: [G.shiftedSentence(written), G.keptSentence(w.kept), w.note ?? ''].filter((x) => x !== '').join(' '), undo, push: null };
+      return told([G.shiftedSentence(written), G.keptSentence(w.kept), w.note ?? ''].filter((x) => x !== '').join(' '));
     });
   };
 
   const undo = () => {
-    const u = message.undo;
-    if (!u) return;
-    void run(async () => {
-      const r = await undoChange(gcall, u, keep);
-      if (!r.ok) return { text: G.undoRefused(r.why), undo: u, push: message.push };
-      const report = r.value;
-      return { text: report ? G.undoReport(report.restored, report.kept.map((k) => ({ ref: refOf(k.itemId), why: k.why })), report.linkWhy, report.linkNote) : G.announceUndone, undo: null, push: null };
-    });
+    if (!message.undo || busyRef.current) return;
+    if (message.gesture !== undefined) lastGestures.forget(message.gesture);
+    void undoOne(message.undo);
   };
 
   // Clavier : après le geste, le focus revient à la pastille dans la case de sa nouvelle date, une fois la liste relue ; hors de la période
@@ -352,5 +383,5 @@ export function useCalendarMove(ctx: CalendarMoveContext, typeKeys: readonly str
     </div>
   );
   const ready = !busy && (!can || [team, dueDays, links].every((q) => q.failed || (!q.loading && q.data !== undefined)));
-  return { cellProps, chipProps, bar, undoable: message.undo !== null, can, ready, canMove, tell: (text, undoOf) => setMessage({ text, undo: undoOf, push: null }), place, moveTo: move, create: (payload) => createItem(gcall, payload) };
+  return { cellProps, chipProps, bar, undoable: message.undo !== null, undone, can, ready, canMove, tell: (text, undoOf) => setMessage(undoOf ? done({ text, undo: undoOf, push: null }, text) : { text, undo: null, push: null }), place, moveTo: move, create: (payload) => createItem(gcall, payload) };
 }
