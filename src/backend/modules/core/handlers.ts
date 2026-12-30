@@ -42,7 +42,7 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'app.components': () => shippedComponents(),
     'app.startup': () => ctx.app.startupStatus(),
     'profile.get': () => ctx.app.profile(),
-    'profile.update': (p) => ctx.app.updateProfile(p.name, p.acknowledged),
+    'profile.update': (p) => ctx.app.updateProfile(p.name, p),
     'profile.nameStatus': () => ctx.app.nameStatus(),
     'profile.confirmName': () => ctx.app.confirmName(),
 
