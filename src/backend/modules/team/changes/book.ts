@@ -950,6 +950,7 @@ export class TeamBook implements TeamLedger, TeamLog {
 
   /** Ordinateurs dont un envoi à l'équipe manquait au dernier passage. */
   private unread: readonly string[] = [];
+  private isBehind = false;
 
   private suspect(scope: string, deviceId: string): void {
     this.suspects.set(`${scope} ${deviceId}`, { scope, deviceId });
@@ -1066,7 +1067,7 @@ export class TeamBook implements TeamLedger, TeamLog {
       const state = this.membership.sheetInUse() === null ? this.membership.state() : null;
       const held = this.stillHeld(troubled);
       this.adminsHeld = [...troubled].some((at) => at.startsWith(`${ADMINS} `) && this.isAdminDevice(at.slice(ADMINS.length + 1)));
-      if (held.size === 0) this.membership.caughtUp(announced);
+      if (!(this.isBehind = held.size > 0)) this.membership.caughtUp(announced);
       // Ce qui ne se suit plus ici sera à relire en entier si le droit de le suivre revient : qui devient administrateur ne doit pas croire sa portée vide.
       for (const scope of state ? scopesOf(state).map(teamScopeKey) : []) {
         if (this.roleIn(state, scope) === null) this.chain.unlook(scope);
@@ -1190,7 +1191,7 @@ export class TeamBook implements TeamLedger, TeamLog {
       // Une feuille a fait revenir quelqu'un : ce retour se redit une fois tout lu, annulation comprise. Un envoi absent ou abîmé le fait attendre.
       const hasRead = !(await local(() => membership.confirmedReturns().length > 0)) || (
         (await local(() => this.unread.every((deviceId) => !membership.isAdmitted(deviceId)))) && (await this.behindOthers(transport, signal, local, [TEAM])).length === 0);
-      await local(() => membership.settle(hasRead));
+      await local(() => membership.settle(hasRead, this.isBehind));
     }
     await eachApart([
       () => entrance.pass(transport, signal),

@@ -1,7 +1,8 @@
 /**
  * Ce qui est déposé dans le dossier partagé se relit-il encore ? (D-1213) Un fichier abîmé après coup ne se voit pas chez qui l'a déjà reçu : seule une
- * personne qui entre, ou un ordinateur en retard, s'y heurterait. Chaque ordinateur relit donc de temps en temps ses propres envois, et ceux des
- * ordinateurs partis de l'équipe, et remet ceux qui ne se lisent plus, tels que leur auteur les a signés. Ceux des autres se disent seulement.
+ * personne qui entre, ou un ordinateur en retard, s'y heurterait. Chaque ordinateur relit donc de temps en temps ses propres envois, et celui
+ * d'un administrateur ceux des ordinateurs partis ; il remet ceux qui ne se lisent plus, tels que leur auteur les a signés. Ceux des autres se disent
+ * seulement.
  *
  * Travail de fond, à côté des échanges : rien ne l'attend, et une panne le reporte à la fois suivante.
  */
@@ -12,7 +13,7 @@ import type { InBase, MendableLots, TeamLedger } from './ledger';
 
 /** Rythmes ; les essais les changent. */
 export const REREAD_TIMES = {
-  /** Ses envois « équipe », peu nombreux et sans lesquels personne n'entre. */
+  /** Ses envois « équipe », peu nombreux et sans lesquels personne n'entre. D'une ouverture à l'autre aussi. */
   ownTeamMs: 3600_000,
   againMs: 24 * 3600_000,
   /** À la demande : pas deux fois de suite. */
@@ -43,7 +44,11 @@ export class Reread {
     private readonly team: { isKnown: (deviceId: string) => boolean; isAdmin: () => boolean },
     private readonly local: InBase,
     private readonly signal: AbortSignal,
-  ) {}
+    private readonly dates: { kept: Readonly<Record<string, number>>; keep: (dates: Record<string, number>) => void },
+  ) {
+    const now = Date.now();
+    for (const [key, at] of Object.entries(dates.kept)) if (at <= now) this.readAt.set(key, at);
+  }
 
   /** Ordinateurs dont un envoi ne se lit pas. */
   damaged(): ReadonlySet<string> {
@@ -81,12 +86,15 @@ export class Reread {
     const mendable = new Map((await this.local(() => this.ledger.mendable?.() ?? [])).map((m) => [keyOf(m), m]));
     const isAdmin = this.team.isAdmin();
     const known = new Set(heads.map(keyOf));
+    /** Relu d'office : les siens ; chez un administrateur, ceux d'un ordinateur parti et tout envoi « équipe ». Les autres ne multiplient pas ces lectures. */
+    const isOurs = (h: TeamHead): boolean => mendable.get(keyOf(h))?.isOwn === true || (isAdmin && (h.scope === 'team' || mendable.has(keyOf(h))));
+    let hasRead = false;
     for (const key of this.spoiled.keys()) if (!known.has(key)) this.spoiled.delete(key);
     for (const head of heads) {
       const lots = mendable.get(keyOf(head));
       const before = this.spoiled.get(keyOf(head))?.parts;
       const age = Date.now() - (this.readAt.get(keyOf(head)) ?? -Infinity);
-      const isTurn = which === 'due' ? (lots !== undefined || (isAdmin && head.scope === 'team')) && age >= (lots?.isOwn && head.scope === 'team' ? REREAD_TIMES.ownTeamMs : REREAD_TIMES.againMs) : (which === 'all' || lots !== undefined) && age >= REREAD_TIMES.askedMs;
+      const isTurn = which === 'due' ? isOurs(head) && age >= (lots?.isOwn && head.scope === 'team' ? REREAD_TIMES.ownTeamMs : REREAD_TIMES.againMs) : (which === 'all' || lots !== undefined) && age >= REREAD_TIMES.askedMs;
       if (!this.team.isKnown(head.deviceId) || (!isTurn && before === undefined)) continue;
       // Pas encore son tour : seulement ce qui ne se lisait pas, pour savoir si c'est réparé.
       const range = isTurn ? { from: head.first, to: Math.min(head.seq, lots?.to ?? head.seq) } : { from: before![0]!.from, to: before!.at(-1)!.to };
@@ -94,7 +102,10 @@ export class Reread {
       if (left.parts.length === 0) this.spoiled.delete(keyOf(head));
       else this.spoiled.set(keyOf(head), { deviceId: head.deviceId, ...left });
       if (isTurn) this.readAt.set(keyOf(head), Date.now());
+      hasRead ||= isTurn;
     }
+    // Ce qui ne se lisait pas ne se note pas : la prochaine ouverture le relit.
+    if (hasRead) await this.local(() => this.dates.keep(Object.fromEntries(heads.filter((h) => isOurs(h) && !this.spoiled.has(keyOf(h))).flatMap((h) => (this.readAt.has(keyOf(h)) ? [[keyOf(h), this.readAt.get(keyOf(h))!]] : [])))));
   }
 
   /** Relit, remet ce qui peut l'être, et rend le reste. */

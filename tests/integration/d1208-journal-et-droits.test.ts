@@ -51,6 +51,20 @@ describe('D-1208', () => {
     expect((await ana.call('documents.get', { documentId: item.id })).apart).toBeUndefined();
   }, 120_000);
 
+  it('un circuit de visa garde le nom de qui l’a ouvert', async () => {
+    const { bo, cleo, projet } = await trois();
+    const source = join(env.root, 'note.txt');
+    writeFileSync(source, 'Départ');
+    const { item } = await ana.call('documents.importFile', { projectId: projet, typeKey: 'document', title: 'Note', sourcePath: source });
+    const v = (await ana.call('documents.get', { documentId: item.id })).versions.at(-1)!;
+    await ana.call('docReview.open', { documentId: item.id, versionId: v.id, version: v.version, reviewers: [{ accountId: null, name: 'Mme Durand' }] });
+    await tour(ana, bo, cleo);
+    const auteur = cleo.s.db.get<{ a: string }>('SELECT created_by_actor_id AS a FROM doc_review_circuits')!.a;
+    ecrit(bo, { projectId: projet, entityKind: 'document_review', entityId: item.id, action: 'docReview.opened', data: {}, recordedAs: { actorId: auteur, actorName: 'Bo', at: bo.s.now() } });
+    await tour(bo, ana, cleo);
+    expect((await cleo.call('docReview.list', { documentId: item.id })).circuits[0]!.openedByName).toBe('Ana');
+  }, 120_000);
+
   it('réouverture, clôture et changement de statut ne s’écrivent qu’avec leur geste', async () => {
     const { bo, cleo, projet } = await trois();
     const action = await ana.call('items.create', { projectId: projet, typeKey: 'action', title: 'Cahier' });

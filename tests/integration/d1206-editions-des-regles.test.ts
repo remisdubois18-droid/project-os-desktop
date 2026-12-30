@@ -1,8 +1,10 @@
 /** D-1206 : une règle plus stricte ne vaut que pour la suite, et tous les ordinateurs, même entrés plus tard ou mis à jour après les autres, montrent la même chose. */
+import { cpSync, existsSync, mkdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { JUDGED_BY_META } from '../../src/backend/modules/team/changes/catch-up';
 import { RULES } from '../../src/core/team/editions';
-import { admet, ana, equipeAssemblee, ordinateur, projetPartage, tour, type Ordinateur } from '../helpers/equipe-assemblee';
+import { admet, ana, dossier, env, equipeAssemblee, ordinateur, projetPartage, tour, type Ordinateur } from '../helpers/equipe-assemblee';
 
 const COURANTE = RULES.edition;
 const vide = { otherNames: [] as string[], contact: '', phone: '', email: '', address: '', notes: '' };
@@ -78,4 +80,45 @@ describe('avec une équipe d’avant', () => {
     for (const o of [ana, bo]) expect(await fiches(o)).toEqual(['Nord 01']);
     expect(await aVerifier(bo)).toBe(1);
   }, 120_000);
+
+  it('un second administrateur dont la copie du dossier est en retard n’ôte rien à ce qui était accepté', async () => {
+    const copie = join(env.root, 'copie-dan');
+    mkdirSync(copie);
+    /** Le dossier et sa copie synchronisée : chacun finit par avoir tout. */
+    const synchronise = (): void => {
+      const recent = (de: string, vers: string): boolean => statSync(de).isDirectory() || !existsSync(vers) || statSync(de).mtimeMs > statSync(vers).mtimeMs;
+      for (const [de, vers] of [[dossier, copie], [copie, dossier]] as const) cpSync(de, vers, { recursive: true, preserveTimestamps: true, filter: recent });
+    };
+    const passe = async (...qui: Ordinateur[]): Promise<void> => {
+      for (const o of qui) {
+        await tour(o);
+        synchronise();
+      }
+    };
+    const { bo, dan } = await avant(async () => {
+      const { bo } = await projetPartage();
+      const dan = await ordinateur('Dan');
+      const { code } = await ana.call('team.invite', { who: { kind: 'new', name: 'Dan', personId: null, admin: true } });
+      await passe(ana);
+      await dan.call('team.join', { code, deviceLabel: 'Poste Dan', folderPath: copie });
+      for (const o of [dan, ana, dan]) (await o.echange(), synchronise());
+      await ana.call('team.answerRequest', { requestId: (await ana.equipe()).requests[0]!.id, accept: true });
+      for (const o of [ana, dan, dan]) (await o.echange(), synchronise());
+      await passe(bo, ana, dan);
+      await dan.call('workspace.close');
+      await bo.call('suppliers.add', { ...vide, name: 'Sud', phone: '01' });
+      await tour(bo, ana);
+      return { bo, dan };
+    });
+    for (const o of [ana, bo]) await metAJour(o);
+    await tour(ana, bo, ana);
+    // Dan rouvre avant que sa copie ne soit à jour : son ordinateur signe aussi un départ, sans la fiche de Bo.
+    await dan.demarre(false);
+    await metAJour(dan);
+    await tour(dan);
+    synchronise();
+    await passe(ana, bo, dan, ana, bo, dan);
+    for (const o of [ana, bo, dan]) expect(await fiches(o)).toEqual(['Sud 01']);
+    expect(await aVerifier(bo)).toBe(0);
+  }, 180_000);
 });

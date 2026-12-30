@@ -10,8 +10,9 @@ const HEURE = 3600_000;
 afterEach(() => vi.useRealTimers());
 
 const fiche = (deviceId: string, scope: string, seq = 9): TeamHead => ({ deviceId, scope, first: 1, seq, sha256: 'x' });
-function banc({ admin = false, garde = true, remet = () => Promise.resolve() }: { admin?: boolean; garde?: boolean; remet?: () => Promise<void> } = {}) {
-  vi.useFakeTimers({ toFake: ['Date'], now: 1_000 * HEURE });
+function banc({ admin = false, garde = true, gardees = {}, remet = () => Promise.resolve() }: { admin?: boolean; garde?: boolean; gardees?: Record<string, number>; remet?: () => Promise<void> } = {}) {
+  if (!vi.isFakeTimers()) vi.useFakeTimers({ toFake: ['Date'], now: 1_000 * HEURE });
+  let notees: Record<string, number> = {};
   const lus: string[] = [];
   const remis: string[] = [];
   const abimes = new Map<string, { from: number; to: number }>();
@@ -34,27 +35,37 @@ function banc({ admin = false, garde = true, remet = () => Promise.resolve() }: 
     mendable: () => [lots('moi', 'team', true), lots('moi', 'projet', true), lots('parti', 'team', false)],
     resend: ({ from }: { from: number }) => (garde ? Array.from({ length: 10 - from }, () => new Uint8Array(1)) : []),
   } as unknown as TeamLedger;
-  const relecture = new Reread(transport, ledger, { isKnown: (id) => id !== 'intrus', isAdmin: () => admin }, (fn) => Promise.resolve(fn()), new AbortController().signal);
+  const relecture = new Reread(transport, ledger, { isKnown: (id) => id !== 'intrus', isAdmin: () => admin }, (fn) => Promise.resolve(fn()), new AbortController().signal, { kept: gardees, keep: (d) => void (notees = d) });
   const heads = [fiche('moi', 'team'), fiche('autre', 'team'), fiche('parti', 'team'), fiche('intrus', 'team'), fiche('moi', 'projet', 12), fiche('autre', 'projet')];
   const tour = async (which: 'due' | 'mine' | 'all' = 'due') => (lus.splice(0), await relecture.run(heads, which), [...lus]);
-  return { relecture, heads, tour, abimes, remis };
+  return { relecture, heads, tour, abimes, remis, notees: () => notees };
 }
 
-it('de lui-même : les siens et ceux d’un ordinateur parti ; « équipe » toutes les heures, le reste une fois par jour', async () => {
+it('de lui-même : les siens ; « équipe » toutes les heures, le reste une fois par jour', async () => {
   const { tour, relecture, heads } = banc();
   // Ce qui n'est pas encore noté comme déposé (10 à 12) attend la boucle d'échange.
-  expect(await tour()).toEqual(['moi team 1-9', 'parti team 1-9', 'moi projet 1-9']);
+  expect(await tour()).toEqual(['moi team 1-9', 'moi projet 1-9']);
   expect(await tour()).toEqual([]);
   vi.setSystemTime(Date.now() + REREAD_TIMES.ownTeamMs);
   expect(await tour()).toEqual(['moi team 1-9']);
   vi.setSystemTime(Date.now() + REREAD_TIMES.againMs);
-  expect(await tour()).toHaveLength(3);
+  expect(await tour()).toHaveLength(2);
   expect(relecture.since(heads)).toBeNull();
 });
 
-it('un administrateur relit aussi les envois « équipe » des autres, sans quoi personne n’entre', async () => {
+it('un administrateur relit aussi ceux d’un ordinateur parti, et les envois « équipe » des autres, sans quoi personne n’entre', async () => {
   const { tour } = banc({ admin: true });
   expect(await tour()).toEqual(['moi team 1-9', 'autre team 1-9', 'parti team 1-9', 'moi projet 1-9']);
+});
+
+it('une ouverture ne relit pas ce qui vient de l’être ; ce qui ne se lisait pas, si', async () => {
+  const hier = banc({ garde: false });
+  hier.abimes.set('moi projet', { from: 4, to: 6 });
+  await hier.tour();
+  expect(hier.notees()).toEqual({ 'moi team': 1_000 * HEURE });
+  expect(await banc({ gardees: hier.notees() }).tour()).toEqual(['moi projet 1-9']);
+  // Notée par une horloge en avance : elle ne compte pas.
+  expect(await banc({ gardees: { 'moi team': 2_000 * HEURE } }).tour()).toHaveLength(2);
 });
 
 it('à la demande : les siens, ou tout ; jamais deux fois de suite, jamais un inconnu', async () => {
@@ -66,7 +77,7 @@ it('à la demande : les siens, ou tout ; jamais deux fois de suite, jamais un in
 });
 
 it('remet ce qui ne se lit plus, et seulement cela', async () => {
-  const { tour, abimes, remis, relecture } = banc();
+  const { tour, abimes, remis, relecture } = banc({ admin: true });
   abimes.set('moi projet', { from: 4, to: 6 }).set('parti team', { from: 2, to: 2 });
   await tour();
   expect(remis).toEqual(['parti team 2-2', 'moi projet 4-6']);

@@ -24,6 +24,11 @@ describe('Deux saisies en même temps', () => {
     expect(joinTwo('a', 'a\nb\nc', 'a\nb\nc')).toBe('a\nb\nc');
     expect(joinTwo('a', 'a\nb\nx', 'a\nb\ny')!.split('\n').sort()).toEqual(['a', 'b', 'x', 'y']);
   });
+  it('trop de lignes changées pour être comparées : ne rend rien plutôt qu’un texte en double', () => {
+    const lignes = (de: string, a: string): string => [de, ...Array.from({ length: 2100 }, (_, i) => `ligne ${i}`), a].join('\n');
+    expect(joinTwo(lignes('x', 'y'), lignes('x1', 'y1'), lignes('x2', 'y2'))).toBeNull();
+    expect(joinTwo(lignes('x', 'y'), lignes('x1', 'y'), lignes('x', 'y2'))).toBe(lignes('x1', 'y2'));
+  });
   it('tient la suite de chacun d’un seul tenant', () => {
     const joined = joinVersions([version('T'), version('T\nA1', 0), version('T\nB1', 0), version('T\nA1\nA2', 0, 1), version('T\nB1\nB2', 0, 2)])!;
     expect(joined).toMatch(/A1\nA2/);

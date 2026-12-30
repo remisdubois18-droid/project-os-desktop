@@ -19,6 +19,12 @@ interface Line {
   from: { by: number; gone: number[] }[];
 }
 
+/** Comparaisons encore permises ; `isShort` : il en aurait fallu plus. */
+interface Budget {
+  left: number;
+  isShort: boolean;
+}
+
 /** Au-delà, les textes ne se réunissent pas : un contenu fait pour cela ne doit occuper personne. */
 export const SHARED_TEXT_LIMITS = { lines: 50_000, compared: 40_000_000, comparedAtOnce: 4_000_000 };
 
@@ -31,11 +37,12 @@ export function joinVersions(versions: readonly TextVersion[], maxLength = Infin
   const first = versions[start]!;
   if (start === versions.length - 1) return first.text;
   let doc: Line[] = linesOf(first.text).map((text) => ({ text, from: [{ by: start, gone: [] }] }));
-  const budget = { left: SHARED_TEXT_LIMITS.compared };
+  const budget: Budget = { left: SHARED_TEXT_LIMITS.compared, isShort: false };
   for (let n = start + 1; n < versions.length; n++) {
     const knows = versions.slice(0, n).map((_, i) => i >= start && versions[n]!.knows(i));
     doc = withVersion(doc, n, linesOf(versions[n]!.text), (i) => knows[i]!, budget);
-    if (doc.length > SHARED_TEXT_LIMITS.lines) return null;
+    // Trop de lignes changées pour les comparer : les réunir quand même doublerait le texte.
+    if (budget.isShort || doc.length > SHARED_TEXT_LIMITS.lines) return null;
   }
   const text = doc.filter((l) => l.from.some((f) => f.gone.length === 0)).map((l) => l.text).join('\n');
   return text.length > maxLength ? null : text;
@@ -49,7 +56,7 @@ export const joinTwo = (base: string, theirs: string, mine: string): string | nu
 export function caretAfter(before: string, after: string, at: number): number {
   const [old, now] = [linesOf(before), linesOf(after)];
   const above = linesOf(before.slice(0, at));
-  const kept = new Map(pairs(old, now, { left: SHARED_TEXT_LIMITS.comparedAtOnce }));
+  const kept = new Map(pairs(old, now, { left: SHARED_TEXT_LIMITS.comparedAtOnce, isShort: false }));
   const startOf = (line: number): number => now.slice(0, line).reduce((n, l) => n + l.length + 1, 0);
   const own = kept.get(above.length - 1);
   if (own !== undefined) return startOf(own) + above.at(-1)!.length;
@@ -64,7 +71,7 @@ function lastShared(versions: readonly TextVersion[]): number {
   return 0;
 }
 
-function withVersion(doc: readonly Line[], n: number, next: readonly string[], knows: (i: number) => boolean, budget: { left: number }): Line[] {
+function withVersion(doc: readonly Line[], n: number, next: readonly string[], knows: (i: number) => boolean, budget: Budget): Line[] {
   const seen = (l: Line): Line['from'] => l.from.filter((f) => knows(f.by) && !f.gone.some(knows));
   const visible = doc.filter((l) => seen(l).length > 0);
   const kept = pairs(visible.map((l) => l.text), next, budget);
@@ -112,7 +119,7 @@ function withVersion(doc: readonly Line[], n: number, next: readonly string[], k
 }
 
 /** Lignes communes aux deux textes, dans l'ordre : la plus longue suite, une fois ôtés le début et la fin identiques. */
-function pairs(a: readonly string[], b: readonly string[], budget: { left: number }): [number, number][] {
+function pairs(a: readonly string[], b: readonly string[], budget: Budget): [number, number][] {
   const out: [number, number][] = [];
   let head = 0;
   while (head < a.length && head < b.length && a[head] === b[head]) out.push([head, head++]);
@@ -120,7 +127,8 @@ function pairs(a: readonly string[], b: readonly string[], budget: { left: numbe
   while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++;
   const [rows, cols] = [a.length - head - tail, b.length - head - tail];
   const size = rows * cols;
-  if (size > 0 && size <= Math.min(SHARED_TEXT_LIMITS.comparedAtOnce, budget.left)) {
+  if (size > Math.min(SHARED_TEXT_LIMITS.comparedAtOnce, budget.left)) budget.isShort = true;
+  else if (size > 0) {
     budget.left -= size;
     const width = cols + 1;
     const best = new Uint32Array((rows + 1) * width);
