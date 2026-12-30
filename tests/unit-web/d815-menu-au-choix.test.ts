@@ -23,9 +23,9 @@ describe('menu de gauche', () => {
       for (const k of full) expect(own).toContain(menuEntryOf(k, style));
     }
   });
-  it('D-1287 : seule la liste courte laisse « Planifier et décider » sous « Autres vues » de la vue d’ensemble', () => {
-    expect(menuEntryOf('portfolio-roadmap', 'short')).toBe('portfolio');
-    for (const style of ['full', 'groups', 'columns'] as const) expect(menuEntryOf('portfolio-roadmap', style)).toBe('portfolio-roadmap');
+  it('D-1287 : les menus qui se voient sans défiler laissent « Planifier et décider » sous « Autres vues » de la vue d’ensemble', () => {
+    for (const style of ['short', 'columns'] as const) expect(menuEntryOf('portfolio-roadmap', style)).toBe('portfolio');
+    for (const style of ['full', 'groups'] as const) expect(menuEntryOf('portfolio-roadmap', style)).toBe('portfolio-roadmap');
     expect(menuEntryOf('all-tasks', 'short')).toBe('all-tasks');
   });
   it('menu complet : « Enregistrements » garde son entrée', () => {
