@@ -22,14 +22,12 @@ const putOff = (id: string): void => {
   later = new Set([...later, id]);
   for (const w of watchers) w();
 };
-const useLater = () =>
-  useSyncExternalStore(
-    (w) => {
-      watchers.add(w);
-      return () => void watchers.delete(w);
-    },
-    () => later,
-  );
+const watch = (w: () => void): (() => void) => {
+  watchers.add(w);
+  return () => void watchers.delete(w);
+};
+const putOffNow = () => later;
+const useLater = () => useSyncExternalStore(watch, putOffNow, putOffNow);
 
 export const lengthText = (seconds: number): string => (seconds < 60 ? plural(Math.max(1, seconds), 'seconde', 'secondes') : plural(Math.round(seconds / 60), 'minute', 'minutes'));
 
