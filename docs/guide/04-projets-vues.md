@@ -274,7 +274,8 @@ La liste se remplit et se corrige sans ouvrir de fiche.
   Si la valeur a changé ailleurs pendant ce temps, la case le dit : **Entrée** la remplace, **Échap** la garde.
 - **Ajouter** : cliquez **Ajouter une ligne** sous la liste, tapez un titre, puis **Entrée**.
   Collez plusieurs lignes pour créer plusieurs éléments, 200 au plus. **Annuler** les retire.
-- **Trier** : cliquez un en-tête de colonne. Un second clic inverse l’ordre.
+- **Revenir en arrière** : **Ctrl + Z** annule le dernier geste, puis les précédents, dix au plus. Ils sont oubliés quand vous quittez la liste.
+- **Trier** : cliquez un en-tête de colonne. Un second clic inverse l’ordre. Les titres restent en haut quand vous descendez.
 - **Chercher** : tapez un titre ou une référence. La case **Masquer les éléments terminés ou annulés** allège la liste.
 - **Filtrer** : le bouton **Filtrer** est le même dans toutes les vues (voir le [chapitre 19](19-kanban.md)).
 

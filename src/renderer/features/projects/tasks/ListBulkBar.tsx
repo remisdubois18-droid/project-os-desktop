@@ -13,6 +13,7 @@ import { deleteChildrenText } from '../wbs/wbs-messages';
 import { FieldInput } from '../../../components/FieldInput';
 import { MenuButton, type MenuEntry } from '../../../components/Menu';
 import { plural } from '../../../components/text';
+import { publishBarHeight } from '../../../components/bar-height';
 import { Button, FormField, Modal } from '../../../components/ui';
 import { dueShifted, fieldPatch, roleKey, rolePatch, sharedFields, shiftDue } from './list-edit';
 import { mergeableType } from '../../../../core/merge/item-merge';
@@ -36,6 +37,8 @@ export interface ListBulkBarProps {
   onClear: () => void;
 }
 
+const publishBar = publishBarHeight('--barre-choix');
+
 export function ListBulkBar(p: ListBulkBarProps) {
   const { def, items } = p;
   const [kind, setKind] = useState<Kind | null>(null);
@@ -56,7 +59,7 @@ export function ListBulkBar(p: ListBulkBarProps) {
     ...(p.canDelete ? [{ key: 'delete', label: 'Mettre à la corbeille…', onSelect: go('delete'), separatorBefore: true }] : []),
   ];
   return (
-    <div className="list-bulk" role="region" aria-label="Lignes choisies" data-testid="list-bulk">
+    <div ref={publishBar} className="list-bulk" role="region" aria-label="Lignes choisies" data-testid="list-bulk">
       <strong role="status">{plural(items.length, 'ligne choisie', 'lignes choisies')}</strong>
       {types.some((t) => t.workflow) && (
         <Button size="sm" disabled={p.gestures.busy} onClick={go('state')}>

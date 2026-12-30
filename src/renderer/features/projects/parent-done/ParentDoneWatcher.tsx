@@ -8,6 +8,7 @@ import type { MethodDefinition } from '../../../../core/contracts/method';
 import { call, toApiError, withBatch } from '../../../api/client';
 import { refusalText } from '../../../api/refusal';
 import { useToast } from '../../../components/toast';
+import { screenOwner } from '../../../components/undo/last-gestures';
 import { useNavigation } from '../../../shell/navigation';
 import { publishUndoable, subscribeStatusReached } from '../status-repeat/status-events';
 import { undoWithGesture } from '../status-repeat/status-repeat-screen';
@@ -29,15 +30,15 @@ export function ParentDoneWatcher({ defOf }: { defOf: (projectId: string) => Met
     const say = () => latest.current.toast;
     const open = (projectId: string, itemId: string) => latest.current.navigate({ kind: 'project', projectId, itemId });
 
-    const undo = (projectId: string, step: TaskUndo, next: ReturnType<typeof publishUndoable>) =>
-      void next
+    const undo = (projectId: string, step: TaskUndo, next: ReturnType<typeof publishUndoable>, what: string | undefined) =>
+      next
         .then((made) =>
           withBatch(async (inBatch) => {
             const r = await undoGesture((fn) => fn(inBatch), step);
             return { ...r, said: await undoWithGesture(inBatch, projectId, r.restored > 0 ? [made] : []) };
           }),
         )
-        .then((r) => (r.restored > 0 ? say().success(['C’est annulé.', ...r.said].join(' ')) : say().error('Rien n’a été annulé', r.skipped.map((s) => `${s.ref} : ${s.why}`))))
+        .then((r) => (r.restored > 0 ? say().success([what ? `C’est annulé : ${what}` : 'C’est annulé.', ...r.said].join(' ')) : say().error('Rien n’a été annulé', r.skipped.map((s) => `${s.ref} : ${s.why}`))))
         .catch((e: unknown) => say().error('Rien n’a été annulé', [refusalText(toApiError(e))]));
 
     const finish = async (projectId: string, def: MethodDefinition, parent: Item) => {
@@ -50,7 +51,7 @@ export function ParentDoneWatcher({ defOf }: { defOf: (projectId: string) => Met
         else {
           const { state } = r.changed[0]!;
           const next = publishUndoable({ projectId, itemId: parent.id, state: state! });
-          say().success(`« ${parent.title} » est terminé.`, { ...(r.undo ? { actions: [{ label: 'Annuler', run: () => undo(projectId, r.undo!, next) }] } : {}), about: [parent.id] });
+          say().success(`« ${parent.title} » est terminé.`, { ...(r.undo ? { actions: [{ label: 'Annuler', run: (byKey) => undo(projectId, r.undo!, next, byKey && `« ${parent.title} », terminé.`) }] } : {}), about: [parent.id], owner: screenOwner() });
         }
       } catch (e) {
         const err = toApiError(e);

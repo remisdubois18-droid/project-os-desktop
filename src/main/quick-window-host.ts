@@ -5,6 +5,7 @@ import type { ToQuickHost } from '../core/ui/quick-window';
 import { handleInterface, interfaceUrl } from './interface-protocol';
 import { isMainWindowSender } from './public-screen';
 import { QuickWindow, type QuickSettings } from './quick-window';
+import { offerTextMenu } from './text-menu';
 import { noNetworkProxy } from './trust';
 
 const TO_WINDOW = 'pos:quick-add-show';
@@ -73,6 +74,7 @@ export function createQuickWindow(deps: QuickWindowHostDeps): QuickWindow {
       },
     });
     w.setMenu(null);
+    offerTextMenu(w);
     const wc = w.webContents;
     wc.setWindowOpenHandler(() => ({ action: 'deny' }));
     wc.on('will-navigate', (e) => e.preventDefault());

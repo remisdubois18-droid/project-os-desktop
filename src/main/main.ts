@@ -44,6 +44,7 @@ import { choosePublicDisplay, describeDisplays, isMainWindowSender, parseDisplay
 import { toIsoDate } from '../core/domain/dates';
 import { displayNameFromAccount } from '../core/domain/account-name';
 import { redirectDictionaryDownloads, useBundledDictionaries } from './spellcheck';
+import { offerTextMenu } from './text-menu';
 import { electronNodeProcessHost } from './node-process-host';
 import { AppUpdater, storedUpdateSettingsOf } from './updates/updater';
 import { TRUSTED_UPDATE_KEYS, TRUSTED_WINDOWS_CERT_THUMBPRINTS } from './updates/trusted-keys';
@@ -598,6 +599,7 @@ function createWindow(): void {
     mainWindow?.setBackgroundColor(next);
     saveWindowNow();
   });
+  offerTextMenu(mainWindow);
   const wc = mainWindow.webContents;
   wc.setWindowOpenHandler(() => ({ action: 'deny' }));
   wc.on('will-navigate', (e) => {

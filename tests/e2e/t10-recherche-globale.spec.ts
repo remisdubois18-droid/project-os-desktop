@@ -231,7 +231,7 @@ test('la barre de gauche et les colonnes du Kanban ne changent pas ; le bouton d
   const col = page.locator('.kanban-col').first();
   await expect(col).toBeVisible();
   // Mesure après l'animation d'entrée de la page (D-374) : pendant la translation, la hauteur peut différer d'un centième de pixel.
-  const animationsFinies = () => page.evaluate('Promise.all(document.getAnimations().map((a) => a.finished)).then(() => true)');
+  const animationsFinies = () => page.evaluate('Promise.all(document.getAnimations().filter((a) => a.timeline === document.timeline).map((a) => a.finished)).then(() => true)');
   await animationsFinies();
   const h1 = (await col.boundingBox())!.height;
   await rubrique(page, 'Rechercher');

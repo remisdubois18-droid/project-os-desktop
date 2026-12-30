@@ -8,7 +8,7 @@ import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
-import { nouveauProjet } from './helpers/espaces';
+import { nouveauProjet, ouvrirProjet } from './helpers/espaces';
 
 test('changer d’écran avec une saisie non enregistrée : fenêtre de l’application, aucune boîte du système', async () => {
   const s = sandbox();
@@ -43,7 +43,7 @@ test('changer d’écran avec une saisie non enregistrée : fenêtre de l’appl
   await menu.dispatchEvent('click');
   await menu.dispatchEvent('click');
   await expect(FENETRE).toHaveCount(1);
-  await expect(FENETRE).toContainText('Des modifications ne sont pas enregistrées. Quitter sans les enregistrer ?');
+  await expect(FENETRE).toContainText('Des modifications ne sont pas enregistrées. Que souhaitez-vous faire ?');
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toHaveCount(0);
 
   // Échap = continuer : l'écran et la saisie restent.
@@ -58,10 +58,29 @@ test('changer d’écran avec une saisie non enregistrée : fenêtre de l’appl
   await expect(FENETRE).toBeHidden();
   await expect(nom).toHaveValue('Nom non enregistré');
 
-  // « Quitter sans enregistrer » : on part.
+  // « Quitter sans enregistrer » : on part, rien n'est gardé.
   await menu.click();
   await FENETRE.getByRole('button', { name: 'Quitter sans enregistrer' }).click();
-  await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
+  const travail = page.getByRole('heading', { name: 'Mon travail', exact: true });
+  await expect(travail).toBeVisible();
+
+  // « Enregistrer et quitter » (D-1298) : un nom vide garde sur la fiche ; un nom écrit est enregistré, puis on part.
+  await ouvrirProjet(page, 'Projet gardé');
+  await ongletProjet(page, 'Fiche projet');
+  await expect(nom).toHaveValue('Projet gardé');
+  await nom.fill('');
+  await menu.click();
+  await FENETRE.getByRole('button', { name: 'Enregistrer et quitter' }).click();
+  await expect(FENETRE).toBeHidden();
+  await expect(travail).toHaveCount(0);
+  await expect(nom).toBeFocused();
+  await nom.fill('Projet renommé');
+  await menu.click();
+  await FENETRE.getByRole('button', { name: 'Enregistrer et quitter' }).click();
+  await expect(travail).toBeVisible();
+  await ouvrirProjet(page, 'Projet renommé');
+  await ongletProjet(page, 'Fiche projet');
+  await expect(nom).toHaveValue('Projet renommé');
 
   expect(natives, 'aucune boîte du système').toEqual([]);
   await app.close();
