@@ -22,8 +22,8 @@ import './diagram.css';
 export const ARIA_FR: Partial<AriaLabelConfig> = {
   'node.a11yDescription.default': 'Les gestes au clavier se font depuis le plan du schéma : Alt + flèches pour déplacer, F2 pour renommer, Suppr pour supprimer.',
   'node.a11yDescription.keyboardDisabled': 'Les gestes au clavier se font depuis le plan du schéma : Alt + flèches pour déplacer, F2 pour renommer, Suppr pour supprimer.',
-  'node.a11yDescription.ariaLiveMessage': ({ direction, x, y }) => `Nœud déplacé ${direction}. Nouvelle position : ${Math.round(x)}, ${Math.round(y)}.`,
-  'edge.a11yDescription.default': 'Lien entre deux nœuds. Un clic le choisit : son texte se change et il se retire à droite du dessin.',
+  'node.a11yDescription.ariaLiveMessage': ({ direction, x, y }) => `Forme déplacée ${direction}. Nouvelle position : ${Math.round(x)}, ${Math.round(y)}.`,
+  'edge.a11yDescription.default': 'Lien entre deux formes. Un clic le choisit : son texte se change et il se retire à droite du dessin.',
   'controls.ariaLabel': 'Affichage du schéma',
   'controls.zoomIn.ariaLabel': 'Agrandir',
   'controls.zoomOut.ariaLabel': 'Réduire',

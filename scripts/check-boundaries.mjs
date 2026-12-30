@@ -124,7 +124,9 @@ const DECLARED_EXCEPTIONS = [
   // serveur résout lui-même par le lecteur unique (`readCalendarOf`) ; jamais un calendrier de l'écran. Le changement de la façon de compter ne lit aucun calendrier.
   { from: 'backend/modules/automations/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendarOf'] },
   // D-868 : l'échéance écrite par un automatisme attend un jour de travail, compté avec le calendrier que le serveur lit lui-même.
-  { from: 'backend/modules/flows/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendarOf'] },
+  { from: 'backend/modules/flows/service.ts', to: 'backend/modules/workcal/read.ts', names: ['dueOnWorkday'] },
+  // Échéance posée par un changement de statut, au même jour que celle d'un automatisme (D-1424).
+  { from: 'backend/modules/core/passage-who.ts', to: 'backend/modules/workcal/read.ts', names: ['dueOnWorkday'] },
   // CAL-g (D-132 (2), D-136 Q1, D-170) : la charge du projet, la charge partagée et leur recalcul en lecture partielle comptent avec les jours de travail que le
   // serveur lit lui-même, par le lecteur unique ; jamais ceux de l'écran. Les trois lisent les mêmes calendriers. Passage accordé le 2026-11-08 par ORCH (P-6).
   { from: 'backend/modules/finance/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendars'] },

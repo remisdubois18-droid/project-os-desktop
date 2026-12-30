@@ -81,7 +81,6 @@ describe('D-1090 : lire une formule', () => {
     ['=RECHERCHEV(1)', 'n’existe pas'],
     ['=AUJOURDHUI()', 'date du jour'],
     ['=SI(1;2;3)', 'Il faut une condition'],
-    ['=SI([Coût]*2>10;1;0)', 'champ calculé'],
     ['=SI([Niveau]="Moyenne";1;0)', 'n’est pas un choix'],
     ['=SI([Fin]>"demain";1;0)', 'n’est pas une date'],
     ['=SI([Coût]="dix";1;0)', 'sans guillemets'],
@@ -120,7 +119,7 @@ describe('D-1090 : écrire puis relire', () => {
     const r = draw(29);
     const number = (d: number): Expression => {
       const args = () => Array.from({ length: 2 + r(2) }, () => number(d - 1));
-      switch (d <= 0 ? r(3) : r(13)) {
+      switch (d <= 0 ? r(3) : r(20)) {
         case 0:
           return { field: ['cout', 'quantite', 'double_1'][r(3)]! };
         case 1:
@@ -145,6 +144,20 @@ describe('D-1090 : écrire puis relire', () => {
           return { op: 'if', condition: condition(d - 1), then: number(d - 1), else: number(d - 1) };
         case 11:
           return { op: 'coalesce', args: args() };
+        case 12:
+          return { op: 'if_error', args: [number(d - 1), number(d - 1)] };
+        case 13:
+          return { op: r(2) ? 'abs' : 'floor', args: [number(d - 1)] };
+        case 14:
+          return { op: 'round_up', args: [number(d - 1), { value: r(7) }] };
+        case 15:
+          return { op: 'pow', args: [number(d - 1), r(2) ? { value: r(4) } : number(0)] };
+        case 16:
+          return { op: r(2) ? 'year' : 'month', args: [date(d - 1)] };
+        case 17:
+          return { op: 'count_filled', args: [{ field: 'lieu' }, date(0), number(d - 1)] };
+        case 18:
+          return { op: 'workdays', args: [date(d - 1), date(d - 1), ...(r(2) ? [{ value: true }] : [])] };
         default:
           return { op: 'lookup', field: 'niveau', table: { faible: r(5), forte: -r(5) }, ...(r(2) && { default: r(9) }) };
       }
@@ -152,7 +165,7 @@ describe('D-1090 : écrire puis relire', () => {
     const date = (d: number): Expression => (d <= 0 || r(2) ? (r(3) ? { field: r(2) ? 'debut' : 'fin' } : { value: '2026-02-28' }) : { op: 'add_days', date: date(d - 1), days: number(0) });
     const condition = (d: number): Condition => {
       const op = (['eq', 'neq', 'gt', 'gte', 'lt', 'lte'] as const)[r(6)]!;
-      switch (d <= 0 ? r(5) : r(8)) {
+      switch (d <= 0 ? r(5) : r(9)) {
         case 0:
           return { op, field: 'cout', value: r(20) - 5 };
         case 1:
@@ -167,6 +180,8 @@ describe('D-1090 : écrire puis relire', () => {
           return { op: 'all', conditions: [condition(d - 1), condition(d - 1)] };
         case 6:
           return { op: 'any', conditions: [condition(d - 1), condition(d - 1)] };
+        case 7:
+          return { op: 'compare', left: { op: 'sub', args: [{ field: 'cout' }, number(d - 1)] }, sign: op, right: number(0) };
         default:
           return { op: 'not', condition: condition(d - 1) };
       }
@@ -235,7 +250,7 @@ describe('D-1090 : écrire puis relire', () => {
   it('noms et propositions', () => {
     expect([fieldName('quantite', fields), fieldName('double_1', fields), fieldName('title', fields)]).toEqual(['[Quantité prévue]', '[double_1]', '[Titre]']);
     expect(formulaHints('=[qua', 5, ctx)).toMatchObject({ from: 1, hints: [{ insert: '[Quantité prévue]' }] });
-    expect(formulaHints('=2*arr', 6, ctx)).toMatchObject({ from: 3, hints: [{ insert: 'ARRONDI()', back: 1 }] });
+    expect(formulaHints('=2*arr', 6, ctx)).toMatchObject({ from: 3, hints: [{ insert: 'ARRONDI()', back: 1 }, { insert: 'ARRONDI.SUP()', back: 1 }] });
     expect(formulaHints('="qua', 5, ctx).hints).toEqual([]);
   });
 });

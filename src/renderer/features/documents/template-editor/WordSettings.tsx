@@ -80,7 +80,13 @@ function TableSettings({ data, cell, accent, set, remove }: { data: TableData; c
       <Colors label="Fond de la première ligne" none="Aucun fond" value={look.fill ?? null} options={options} onChange={(fill) => dress((now) => lookOf(now, { fill: fill ?? undefined }))} />
       <Choose label="Traits" value={look.lines ?? ''} options={[['', 'Partout'], ['rows', 'Entre les lignes'], ['none', 'Aucun']]} onChange={(k) => dress((now) => lookOf(now, { lines: k ? (k as 'rows' | 'none') : undefined }))} />
       {b.columns.length > 1 && <Measure label={`Largeur de la colonne ${col + 1}`} unit="%" value={Math.round(widthsOf(b)[col]!)} min={minWidth(b.columns.length)} max={100 - minWidth(b.columns.length) * (b.columns.length - 1)} onChange={(w) => dress((now) => columnWidth(now, col, w))} />}
-      {look.widths && <Button size="sm" variant="ghost" onClick={() => dress((now) => lookOf(now, { widths: undefined }))}>Colonnes égales</Button>}
+      {look.widths && <Button size="sm" variant="ghost" onClick={() => dress((now) => lookOf(now, { widths: undefined, even: true }))}>Colonnes égales</Button>}
+      {!look.widths && b.columns.length > 1 && (
+        <label className="checkbox">
+          <input type="checkbox" checked={!look.even} onChange={(e) => dress((now) => lookOf(now, { even: e.target.checked ? undefined : true }))} />
+          Adapter les colonnes et la taille du texte au contenu d’une liste
+        </label>
+      )}
       <Button size="sm" variant="ghost" onClick={remove}>Retirer le tableau</Button>
     </Settings>
   );

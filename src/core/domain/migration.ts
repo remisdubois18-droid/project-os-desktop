@@ -8,7 +8,7 @@ import type { FieldDef, MethodDefinition, ObjectTypeDef, WorkflowDef } from '../
 import { jsonEqual } from './canonical';
 import { outOfLimits, withoutFields } from './computed-limits';
 import { applyFormulas } from './expressions';
-import { isRequiredNow, type FieldContext } from './field-rules';
+import { dependentIssues, isRequiredNow, type FieldContext } from './field-rules';
 import { carryValue } from './field-carry';
 import { displayValue, isEmpty, normalizeFieldValue } from './fields';
 import { findState, findType, findWorkflow } from './method-model';
@@ -316,6 +316,18 @@ export function planMethodMigration(input: {
     ];
   });
 
+  // D-1424 : un choix qui ne va plus avec celui dont il dépend n'est pas rendu ; le dire, avec la raison.
+  const leftAside = [...(input.given ?? [])].flatMap(([id, g]) => {
+    const item = byId.get(id);
+    const defs = item ? (findType(to, item.typeKey)?.fields ?? []) : to.projectFields;
+    const values = { ...(item ? item.fields : input.projectFields), ...g.fields };
+    return Object.entries(g.aside ?? {}).map(([key, value]) => {
+      const linked = defs.filter((d) => d.key === key || d.optionsFrom === key).map((d) => d.key);
+      const why = dependentIssues(defs, { ...values, [key]: value }, linked)[0]?.message;
+      return { ref: item?.ref ?? 'Projet', label: defs.find((d) => d.key === key)?.label ?? key, shown: shown(defs, key, value), ...(why && { why }) };
+    });
+  });
+
   return {
     projectId: input.projectId,
     methodKey: from.key,
@@ -333,5 +345,6 @@ export function planMethodMigration(input: {
     toVerify,
     leftBehind: input.leftBehind ?? [],
     ...(input.given && { givenBack }),
+    ...(leftAside.length > 0 && { leftAside }),
   };
 }

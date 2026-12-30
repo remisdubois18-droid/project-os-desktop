@@ -16,7 +16,7 @@ import { dependentIssues, missingRequired } from './field-rules';
 import { applyFieldPatch, initialFieldValues } from './fields';
 import { evaluateRules } from './rules';
 import type { PassageWho } from './passage-who';
-import { applyTransitionEffects, checkTransition, matchingTransitions, newlyRequired, transitionAsks } from './workflow';
+import { applyTransitionEffects, checkTransition, matchingTransitions, newlyRequired, transitionAsks, type EffectContext } from './workflow';
 
 /** Refuse la saisie directe d'un champ calculé. */
 export function rejectComputedFields(type: ObjectTypeDef, patch: Record<string, unknown> | undefined): Issue[] {
@@ -90,6 +90,8 @@ export interface TransitionInput {
   /** Pour les mises à jour automatiques (D-596) : jour local (AAAA-MM-JJ) et nom de la personne qui change le statut. */
   today?: string | undefined;
   me?: string | undefined;
+  /** Échéance posée par le passage : elle attend un jour de travail (D-1424). */
+  due?: EffectContext['due'];
   /** Qui fait le changement (D-631) ; absent : aucun passage n'est jugé réservé. */
   who?: PassageWho | undefined;
 }

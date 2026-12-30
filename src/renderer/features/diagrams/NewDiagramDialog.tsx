@@ -78,8 +78,8 @@ export function NewDiagramDialog({ ctx, onClose, onDone }: { ctx: ProjectContext
     }
     if (kind === 'procedure' && steps) {
       const { layoutDiagram } = await import('../../components/diagram/layout');
-      // Au-delà de quelques étapes, une seule ligne ne se lit plus : la procédure descend. Des couloirs la gardent de gauche à droite.
-      return layoutDiagram(steps, steps.nodes.length > LONG_ROW);
+      // Au-delà de quelques étapes, une seule ligne ne se lit plus : la procédure descend, ou passe sur plusieurs rangées si elle a des couloirs.
+      return layoutDiagram(steps, steps.nodes.length <= LONG_ROW ? 'across' : steps.lanes?.length ? 'rows' : 'down');
     }
     return start.content(title.trim());
   };

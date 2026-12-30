@@ -37,7 +37,7 @@ import { checkScheduling, schedulingOf, type ConstraintType, type TaskConstraint
 // Relance 2 (CH-231) : lecture tolérante (`toolReadFields`) ; (CH-233) : marque « dépassement disparu » à l'écriture.
 import { paidOverrunGoneMark } from '../../../core/finance/budget-outlook';
 import { toolFields, toolReadFields } from '../../../core/domain/tool-fields';
-import { passageWhoOf } from './passage-who';
+import { dueOfPassage, passageWhoOf } from './passage-who';
 import { ownPersonName, settlePersonFields } from './person-names';
 
 /** Délai pour annuler un changement de statut (D-605). */
@@ -599,6 +599,7 @@ export class ItemService {
         references: (v) => this.checkReferences(type, project.id, v, current),
         today: toIsoDate(new Date(this.s.now())),
         me: ownPersonName(this.s),
+        due: dueOfPassage(this.s, def, project.id, type.key),
         who: passageWhoOf(this.s, def, project.id, () => this.lastStateAuthor(current)),
       });
       if (!decision.allowed) throw new PosError('TRANSITION_BLOCKED', decision.message, { reasons: decision.reasons, derogable: decision.derogable });

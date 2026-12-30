@@ -3,8 +3,11 @@
  * Aucune exécution de code arbitraire : seules les opérations du contrat sont reconnues.
  */
 import type { FieldValue, FieldValues } from '../contracts/entities';
-import type { Condition, FieldDef, LinkedCondition, MethodDefinition, Scalar } from '../contracts/method';
+import type { CalcCondition, CompareOp, Condition, Expression, FieldDef, LinkedCondition, MethodDefinition, Scalar } from '../contracts/method';
+import { describeExpression } from '../studio/condition-builder';
+import { fifteenDigits } from './decimal';
 import { isEmpty } from './empty';
+import { expressionEngine } from './expression-value';
 import { findState, findType, findWorkflow } from './method-model';
 import { joinReasons } from './text';
 import { linkedIds } from './link-fields';
@@ -172,6 +175,43 @@ const OP_TEXT: Record<string, string> = {
   lte: 'être inférieur ou égal à',
 };
 
+/** Un calcul contient des conditions (« Si… ») et une condition compare des calculs : les deux s'appellent l'un l'autre. */
+export const { evaluateExpression, expressionFields } = expressionEngine({
+  met: (cond, values, title) => evaluateCondition(cond, { title, state: null, fields: values }).ok,
+  fields: conditionFields,
+});
+
+/** Vrai si la condition porte, à n'importe quel niveau, sur les éléments liés. */
+export const readsLinked = (cond: Condition): boolean => JSON.stringify(cond).includes('"op":"linked"');
+
+const FLIPPED: Record<CompareOp, CompareOp> = { eq: 'eq', neq: 'neq', gt: 'lt', gte: 'lte', lt: 'gt', lte: 'gte' };
+const fieldOf = (e: Expression): string | null => ('field' in e && !('op' in e) ? e.field : null);
+
+/** Un champ comparé à une valeur ou à un champ n'est pas un calcul : même règle, et même résultat, que la condition simple. */
+export function plainCondition(cond: CalcCondition): Condition | null {
+  const message = cond.message === undefined ? {} : { message: cond.message };
+  const [left, right] = [fieldOf(cond.left), fieldOf(cond.right)];
+  if (left !== null && right !== null) return { op: cond.sign, field: left, otherField: right, ...message };
+  if (left !== null && 'value' in cond.right) return { op: cond.sign, field: left, value: cond.right.value, ...message };
+  if (right !== null && 'value' in cond.left) return { op: FLIPPED[cond.sign], field: right, value: cond.left.value, ...message };
+  return null;
+}
+
+const met = (sign: CompareOp, order: number): boolean =>
+  sign === 'eq' ? order === 0 : sign === 'neq' ? order !== 0 : sign === 'gt' ? order > 0 : sign === 'gte' ? order >= 0 : sign === 'lt' ? order < 0 : order <= 0;
+
+/** Comparaison d'un calcul (D-1421) : fausse si un côté ne donne rien, ou si les deux ne sont pas de la même sorte. */
+function compareCalcs(cond: CalcCondition, subject: ConditionSubject): boolean {
+  const side = (e: Expression): Scalar => {
+    const v = evaluateExpression(e, subject.fields, subject.title);
+    return typeof v === 'number' ? (Number.isFinite(v) ? fifteenDigits(v) : null) : v === '' ? null : v;
+  };
+  const [a, b] = [side(cond.left), side(cond.right)];
+  if (typeof a === 'boolean' && typeof b === 'boolean') return cond.sign === 'eq' ? a === b : cond.sign === 'neq' && a !== b;
+  const order = compare(a, b);
+  return order !== null && met(cond.sign, order);
+}
+
 export function evaluateCondition(cond: Condition, subject: ConditionSubject, ctx: ConditionContext = {}): ConditionResult {
   const fail = (reason: string): ConditionResult => ({ ok: false, reasons: [cond.message ?? reason] });
   switch (cond.op) {
@@ -195,6 +235,13 @@ export function evaluateCondition(cond: Condition, subject: ConditionSubject, ct
     }
     case 'linked':
       return evaluateLinked(cond, ctx);
+    case 'compare': {
+      const plain = plainCondition(cond);
+      if (plain) return evaluateCondition(plain, subject, ctx);
+      if (compareCalcs(cond, subject)) return { ok: true, reasons: [] };
+      const words = (e: Expression) => describeExpression(e, { fields: ctx.fields ?? [] });
+      return fail(`Le calcul « ${words(cond.left)} » doit ${OP_TEXT[cond.sign]} « ${words(cond.right)} ».`);
+    }
     case 'filled':
       return isEmpty(valueOf(subject, cond.field))
         ? fail(`Le champ « ${labelOf(cond.field, ctx)} » doit être renseigné.`)
@@ -256,6 +303,8 @@ export function conditionFields(cond: Condition): string[] {
       return conditionFields(cond.condition);
     case 'linked':
       return []; // les champs cités (`filled`) sont ceux du type lié, pas de l'objet évalué
+    case 'compare':
+      return [...expressionFields(cond.left), ...expressionFields(cond.right)];
     default:
       return 'otherField' in cond ? [cond.field, cond.otherField] : [cond.field];
   }

@@ -52,7 +52,7 @@ describe('port d’impression en PDF', () => {
     const port = scopedPrintPort(printer, 'documents');
     const bad: [unknown, unknown][] = [
       [DOC, { orientation: 'landscape; } </style><img src=x><style>', pageSize: 'A4' }],
-      [DOC, { orientation: 'portrait', pageSize: 'A3' }],
+      [DOC, { orientation: 'portrait', pageSize: 'A5' }],
       [DOC, undefined],
       [{ html: DOC }, A4],
       ['é'.repeat(PRINT_MAX_INPUT_BYTES / 2 + 1), A4],

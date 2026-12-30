@@ -4,14 +4,13 @@
  */
 import type { FieldValues, Item, TransitionOption } from '../../../core/contracts/entities';
 import type { Condition, FieldDef, MethodDefinition, TransitionDef } from '../../../core/contracts/method';
-import { evaluateAll } from '../../../core/domain/conditions';
+import { evaluateAll, readsLinked } from '../../../core/domain/conditions';
 import { isEmpty } from '../../../core/domain/fields';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { matchingTransitions, transitionAsks } from '../../../core/domain/workflow';
 import { DECIDED_IN } from '../../../core/raid/decisions';
 import type { CallFn } from '../../api/client';
 
-const hasLinked = (c: Condition): boolean => c.op === 'linked' || ((c.op === 'all' || c.op === 'any') && c.conditions.some(hasLinked)) || (c.op === 'not' && hasLinked(c.condition));
 const filledKeys = (c: Condition): string[] => (c.op === 'filled' ? [c.field] : c.op === 'all' ? c.conditions.flatMap(filledKeys) : []);
 
 /** Transition de la méthode qui mène la décision de son état actuel à `to`. `unmet` : passages réservés à quelqu'un d'autre (D-631), essayés en dernier. */
@@ -38,7 +37,7 @@ export function fieldsToAsk(def: MethodDefinition, item: Item, to: string, dateK
  * Les conditions sur des éléments liés ne se vérifient pas ici : c'est l'enregistrement (en un seul lot) qui les vérifie.
  */
 export function remainingReasons(def: MethodDefinition, item: Item, to: string, values: FieldValues, unmet?: TransitionOption['unmet']): string[] {
-  const conditions = transitionConditions(def, item, to, unmet).filter((c) => !hasLinked(c));
+  const conditions = transitionConditions(def, item, to, unmet).filter((c) => !readsLinked(c));
   const fields = findType(def, item.typeKey)?.fields ?? [];
   const after = { title: item.title, state: item.state, fields: { ...item.fields, ...values } };
   const empty = transitionAsks(transitionOf(def, item, to, unmet), item, to, fields, values).filter((a) => a.required && isEmpty(after.fields[a.field]));
