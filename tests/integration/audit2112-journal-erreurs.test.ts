@@ -163,6 +163,6 @@ describe('RCI-02 — barrière d’erreur de l’écran', () => {
   it('posée aux trois niveaux : toute la fenêtre, le contenu de chaque écran, le corps d’une fenêtre de dialogue', () => {
     expect(readFileSync('src/renderer/main.tsx', 'utf8')).toMatch(/<ErrorBoundary level="window">\s*<App \/>\s*<\/ErrorBoundary>/);
     expect(readFileSync('src/renderer/shell/WorkspaceLayout.tsx', 'utf8')).toMatch(/<ErrorBoundary level="screen" resetKey=\{JSON\.stringify\(route\)\}>[\s\S]*current\.render\(\)\}\s*<\/ErrorBoundary>\s*<\/main>/);
-    expect(readFileSync('src/renderer/components/ui.tsx', 'utf8')).toMatch(/<div className="modal-body">\s*<ErrorBoundary level="dialog">\{children\}<\/ErrorBoundary>/);
+    expect(readFileSync('src/renderer/components/ui.tsx', 'utf8')).toMatch(/<div className="modal-body"[^>]*>\s*<ErrorBoundary level="dialog">\{children\}<\/ErrorBoundary>/);
   });
 });

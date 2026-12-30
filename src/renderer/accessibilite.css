@@ -23,6 +23,8 @@
   top: 8px;
   z-index: 1000;
   transform: translateY(-200%);
+  /* Un bandeau au-dessus de la page descend le cadre : déplacé seulement, le lien se posait sur le bandeau et prenait ses clics. */
+  clip-path: inset(100%);
   padding: 6px 12px;
   border: 2px solid var(--focus);
   border-radius: var(--radius);
@@ -33,6 +35,7 @@
 }
 .skip-link:focus {
   transform: none;
+  clip-path: none;
 }
 /* La zone principale reçoit le focus du lien d'évitement sans se cerner tout entière. */
 main.content:focus {

@@ -148,7 +148,7 @@ test('commentaires : publier, compteur sans recharger, modifier, supprimer sur p
 
   // Journal : l'ancien et le nouveau texte se lisent à la page Journal.
   await rubrique(page, 'Journal');
-  await page.getByLabel('Texte').fill('Commentaire modifié');
+  await page.getByLabel('Rechercher', { exact: true }).fill('Commentaire modifié');
   const row = page.locator('tbody tr').filter({ hasText: 'Commentaire modifié' }).first();
   await expect(row).toBeVisible();
   await row.getByRole('button', { name: /Détail/ }).click();

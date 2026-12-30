@@ -118,7 +118,7 @@ test('Paul signe, Marie reconnaît Paul par un clic, Paul reconnaît Marie au cl
     await expect(mineDialog.getByRole('heading', { name: 'Le repère de mon ordinateur' })).toBeVisible();
     const paulShort = ((await mineDialog.locator('.sharing-short').textContent()) ?? '').trim();
     expect(paulShort).toMatch(/^[0-9A-F]{4} [0-9A-F]{4} [0-9A-F]{4}$/);
-    await mineDialog.locator('button.btn-primary', { hasText: 'Fermer' }).click();
+    await mineDialog.locator('.modal-footer').getByRole('button', { name: 'Fermer', exact: true }).click();
     await expect(mineDialog).toBeHidden();
     await expect.poll(() => activeLabel(p)).toBe('Le repère de mon ordinateur'); // focus rendu au bouton d'origine
     const files = readdirSync(reserved).filter((f) => f.endsWith('.posprojet'));
