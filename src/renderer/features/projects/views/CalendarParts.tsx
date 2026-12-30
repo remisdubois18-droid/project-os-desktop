@@ -47,7 +47,7 @@ export function SpanTail({ entry, def, color, tint, before, first, titled, drag,
   const { item } = entry;
   const cat = stateCategory(def, item.typeKey, item.state);
   return (
-    <li aria-hidden="true" className="calendar-tail-line" data-item-color={tint}>
+    <li aria-hidden="true" className="calendar-tail-line" data-span-of={item.id} data-item-color={tint}>
       <span className={`calendar-tail${first ? ' is-first' : ''}${cat === 'done' ? ' is-closed' : cat === 'cancelled' ? ' is-cancelled' : ''}`} style={{ borderLeftColor: first ? color : undefined }} title={`${item.ref} — ${item.title}`} onClick={onOpen} {...drag}>
         {titled > 0 ? <span style={{ width: `${titled * 100}%` }}>{before}{item.title}</span> : ' '}
       </span>

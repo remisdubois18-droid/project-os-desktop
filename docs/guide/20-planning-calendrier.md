@@ -296,7 +296,7 @@ Chaque tâche garde sa durée. Une tâche commencée, terminée ou annulée ne b
 
 ### Ranger les lignes
 
-Les lignes du tableau se rangent comme vous voulez. L’ordre est le même pour tout le projet, et il ne dépend pas du Kanban.
+Les lignes du tableau se rangent comme vous voulez. L’ordre est le même pour tout le projet, aussi dans l’affichage **Arbre** d’une liste. Il ne dépend pas du Kanban.
 
 1. Tirez le nom d’une tâche avec la souris.
 2. Déposez-le entre deux lignes, là où un trait apparaît. Déposé sur une ligne, il en devient un sous-élément.

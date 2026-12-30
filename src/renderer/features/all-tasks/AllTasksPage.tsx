@@ -32,6 +32,7 @@ import { useTaskColors } from './use-task-colors';
 import { NO_FILTER, NOBODY, filtered, filtersOf, storedOf, type Filters } from './filters';
 import { ItemColorsButton, ItemColorsLegend } from '../projects/colors/ItemColorsBar';
 import type { ItemColors } from '../projects/colors/use-color-rules';
+import { ItemMenu } from '../projects/item-menu/ItemMenu';
 import { keepOutside, orderAround } from '../projects/sheet-order';
 import { useListDisplay } from '../projects/tasks/use-list-display';
 
@@ -265,6 +266,7 @@ export function AllTasksPage() {
       {all && total > 0 && view === 'kanban' && <AllTasksBoard {...props} byProject={filters.byProject} onByProject={(byProject) => change({ byProject })} />}
       {all && total > 0 && view === 'calendar' && <AllTasksCalendar {...props} />}
       {all && total > 0 && view === 'timeline' && <AllTasksTimeline {...props} />}
+      {all && total > 0 && <ItemMenu key={view} owners={all} onOpen={(i) => onOpen(i.projectId, i.id)} />}
       <StatusRepeatWatcher defOf={(id) => all?.find((p) => p.project.id === id)?.def ?? null} />
     </div>
   );

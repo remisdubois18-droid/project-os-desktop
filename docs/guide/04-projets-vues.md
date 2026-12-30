@@ -204,6 +204,21 @@ L’aide s’ouvre par-dessus la fiche, sans toucher à votre saisie.
 
 **À savoir :** l’exemple chiffré est général et porte la mention « Exemple ». Il se lit aussi dans **Aide**, onglet **Comprendre les champs**.
 
+### Agir d’un clic droit
+
+Faites un clic droit sur une ligne, une carte de la galerie, une barre du planning ou un élément du calendrier. Le même menu s’ouvre partout :
+
+- **Ouvrir la fiche** et **Copier le lien** ;
+- **Terminer**, ou **Rouvrir** si l’élément est terminé ;
+- **Changer le statut…**, **Changer le responsable…**, **Changer l’échéance…** et **Ranger sous…** ;
+- **Mettre à la corbeille…**, après confirmation.
+
+Au clavier, placez-vous sur l’élément et faites **Maj + F10**, ou appuyez sur la touche **Menu**. **Échap** ferme le menu.
+Chaque changement s’annule par **Annuler** ou **Ctrl + Z**.
+
+**À savoir :** le menu ne propose que ce que la méthode permet. Dans un projet clôturé, il dit pourquoi un geste ne sert pas.
+Dans le Kanban d’un projet, la carte garde son propre menu ([chapitre 19](19-kanban.md)). Dans « Toutes les tâches », le menu vaut dans les quatre affichages.
+
 ## Sous-éléments et découpage du projet
 
 Un élément peut en contenir d’autres : un lot et ses tâches, une tâche et ses sous-tâches.
@@ -245,19 +260,27 @@ Si les dates du parent sont plus courtes que celles des sous-éléments, l’arb
 
 ![L’arbre : numéros, dates cumulées et avancement de chaque parent](images/img-arbre.webp)
 
+Pour ranger les lignes, glissez le titre d’une ligne :
+
+- **entre deux lignes** : elle prend cette place, au même niveau que la ligne visée ;
+- **sur une ligne** : elle passe dessous, avec ses propres sous-éléments.
+
+Le Gantt montre le même ordre : une ligne rangée ici l’est aussi là-bas, et l’inverse.
+
 Au clavier :
 
 - **↑** et **↓** changent de ligne, **Début** et **Fin** vont à la première et à la dernière. **Entrée** ouvre la fiche.
 - **→** déplie une ligne, puis descend dans ses sous-éléments. **←** la replie, puis remonte à son parent.
+- **Alt + ↑** et **Alt + ↓** montent ou descendent la ligne parmi celles du même niveau.
 - **Alt + Maj + →** range la ligne sous la précédente du même niveau. **Alt + Maj + ←** la remonte d’un niveau.
 
-Chaque déplacement est annoncé, avec un bouton **Annuler**.
+Chaque déplacement est annoncé, avec un bouton **Annuler**. **Ctrl + Z** l’annule aussi.
 
 **À savoir :**
 
 - Recherche, filtre et éléments masqués sont ceux de la liste. Un parent gardé pour situer ses enfants porte la mention « hors filtre ».
 - Un clic sur un en-tête trie les éléments d’un même parent entre eux. Le troisième clic retire ce tri.
-- Sans tri, l’ordre est celui des cartes du Kanban. Pour le changer, déplacez la carte dans le Kanban.
+- Tant qu’une colonne est triée, une ligne ne se glisse que sous une autre. Retirez le tri pour la poser entre deux lignes.
 - L’arbre montre les colonnes prévues par la méthode, pas celles de votre affichage. L’export se fait depuis **Liste**.
 - Le choix **Arbre** est gardé jusqu’à la fermeture de l’application.
 - Le Gantt montre aussi le découpage (voir le [chapitre 20](20-planning-calendrier.md)).

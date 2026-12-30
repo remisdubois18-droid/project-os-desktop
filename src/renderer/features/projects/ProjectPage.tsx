@@ -60,6 +60,7 @@ import { staysInView, viewStartFields } from './views/use-view-condition';
 import { itemNames } from '../../../core/domain/fields';
 import { withProjectBoards } from '../../../core/domain/project-boards';
 import { DEFAULT_VIEW_TABLE_OPTIONS } from '../../../core/domain/view-table';
+import { ItemMenu } from './item-menu/ItemMenu';
 import { UnreadableItems } from './UnreadableItems';
 import { TrashedProjectNotice } from './TrashedProjectNotice';
 import { createDeletedItemsLoader } from './deleted-items';
@@ -539,6 +540,7 @@ export function ProjectPage({
           />
         )}
         {activeView && renderView(activeView, ctx)}
+        {activeView && activeView.kind !== 'kanban' && <ItemMenu key={activeView.key} owners={[{ project, def, items: ctx.items }]} onOpen={(i) => ctx.openItem(i.id)} />}
         {/* La Liste et la Galerie posent leur « Exporter… », avec leurs options. */}
         {activeView && activeView.kind !== 'list' && activeView.kind !== 'gallery' && <ViewActions view={activeView} ctx={ctx} options={DEFAULT_VIEW_TABLE_OPTIONS} />}
         {/* Ouvert avec un paramètre (l3-1b) : contexte qui le porte, et nouveau montage à chaque ouverture ainsi demandée. */}

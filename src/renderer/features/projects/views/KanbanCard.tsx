@@ -79,7 +79,8 @@ export interface KanbanCardProps {
   /** Mode « Choisir des cartes » (T5a) : la case de choix, juste après le bouton d'ouverture ; le glisser est désactivé tant que le mode est ouvert. */
   choice?: { checked: boolean; onChange: () => void } | undefined;
   /** Menu « … » de la carte, et du clic droit (D-554). */
-  menu?: { keys: readonly CardMenuKey[]; onSelect: (key: CardMenuKey) => void } | undefined;
+  /** `buttonOnly` : le clic droit est laissé au menu de la page (« Toutes les tâches », D-1389). */
+  menu?: { keys: readonly CardMenuKey[]; onSelect: (key: CardMenuKey) => void; buttonOnly?: boolean } | undefined;
   /** Ce que l'affichage du tableau cache ou ajoute (D-551) ; absent : la carte de départ. */
   hidden?: readonly CardDetail[];
   extraFields?: readonly string[];
@@ -141,7 +142,7 @@ export function KanbanCard({ color, item: i, def, stateLabels, dragging, overdue
       onDragEnd={onDragEnd}
       onKeyDown={onKeyDown}
       onContextMenu={(e) => {
-        const button = menu && !choice ? e.currentTarget.querySelector<HTMLButtonElement>('[data-testid="kanban-card-menu"]') : null;
+        const button = menu && !menu.buttonOnly && !choice ? e.currentTarget.querySelector<HTMLButtonElement>('[data-testid="kanban-card-menu"]') : null;
         // Dans un champ, le clic droit garde le menu du système (coller, corriger).
         if (!button || (e.target as HTMLElement).closest('input, textarea, [role="menu"]')) return;
         e.preventDefault();
