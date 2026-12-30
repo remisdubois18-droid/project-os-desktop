@@ -158,10 +158,9 @@ export function MenuButton({ label, ariaLabel, entries, testId, size, shortcut, 
   return (
     <div className="menu-anchor" ref={anchor} onKeyDown={onKeyDown}>
       <Button
-        id={buttonId}
         aria-haspopup="menu"
         aria-expanded={open}
-        {...(open ? { 'aria-controls': listId } : {})}
+        {...(open ? { id: buttonId, 'aria-controls': listId } : {})}
         onClick={() => (open ? close() : setOpen(true))}
         aria-label={ariaLabel}
         {...(testId ? { 'data-testid': testId } : {})}

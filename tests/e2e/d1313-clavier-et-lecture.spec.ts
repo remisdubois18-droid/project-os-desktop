@@ -48,6 +48,9 @@ test('le clavier et la lecture à voix haute suivent les écrans', async () => {
     await expect(titre).toHaveText('Mon travail');
     await expect(titre).toBeFocused();
     expect(await page.evaluate(`getComputedStyle(document.activeElement).outlineStyle`)).toBe('none');
+    // L'écran a fini de lire ses données : avant, il n'a rien où aller.
+    await expect(page.locator('main .spinner')).toHaveCount(0);
+    await expect(page.locator('main').getByRole('button').first()).toBeVisible();
     await page.keyboard.press('Tab');
     expect(await page.evaluate(`!!document.activeElement.closest('main') && document.activeElement !== document.querySelector('main')`)).toBe(true);
 

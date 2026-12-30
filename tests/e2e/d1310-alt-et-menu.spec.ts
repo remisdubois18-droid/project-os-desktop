@@ -12,15 +12,14 @@ import { ongletProjet } from './helpers/onglets-projet';
 import { appelPont } from './helpers/pont';
 import { fenetreActive, frapper, sansVraiesFrappes } from './helpers/vraies-frappes';
 
-/** Touches reçues par la page depuis le dernier relevé. */
-async function relever(page: Page): Promise<string[]> {
-  await page.waitForTimeout(250);
-  return page.evaluate(`(() => {
-    const w = window;
-    if (!w.__frappes) { w.__frappes = []; w.addEventListener('keydown', (e) => w.__frappes.push(e.key), true); }
-    return w.__frappes.splice(0);
-  })()`) as Promise<string[]>;
-}
+/** Relève les touches que la page reçoit à partir de maintenant. */
+const ecouter = (page: Page) =>
+  page.evaluate(`(() => {
+    if (!window.__frappes) window.addEventListener('keydown', (e) => window.__frappes.push(e.key), true);
+    window.__frappes = [];
+  })()`);
+
+const recues = (page: Page) => page.evaluate('window.__frappes') as Promise<string[]>;
 
 test('Alt + flèche déplace, puis le clavier reste dans la page ; Alt seul ouvre le menu', async () => {
   const motif = sansVraiesFrappes();
@@ -50,11 +49,11 @@ test('Alt + flèche déplace, puis le clavier reste dans la page ; Alt seul ouvr
     const avant = await colonne.getAttribute('aria-label');
     await fenetreActive(app, page);
     await carte.locator('.kanban-card-open').focus();
-    await relever(page);
+    await ecouter(page);
     frapper('Alt+Right');
     await expect(colonne).not.toHaveAttribute('aria-label', avant ?? '');
     frapper('Down');
-    expect.soft(await relever(page), 'Kanban : la flèche suivante doit arriver à la page').toEqual(['Alt', 'ArrowRight', 'ArrowDown']);
+    await expect.poll(() => recues(page), 'Kanban : la flèche suivante doit arriver à la page').toEqual(['Alt', 'ArrowRight', 'ArrowDown']);
     frapper('Escape', 'Escape');
 
     // 2. Page d'un document : le paragraphe monte, le texte tapé ensuite s'écrit.
@@ -71,15 +70,19 @@ test('Alt + flèche déplace, puis le clavier reste dans la page ; Alt seul ouvr
     await fenetreActive(app, page);
     frapper('Alt+Up', 's', 'u', 'i', 't', 'e');
     await expect.soft(input.locator('p').first(), 'le texte tapé après Alt + flèche haut doit s’écrire').toHaveText('Secondsuite');
-    await relever(page);
 
-    // 3. Alt pressé seul : le menu de la fenêtre prend le clavier, comme dans toute application Windows.
+    // 3. Alt pressé seul : le menu de la fenêtre prend le clavier, comme dans toute application Windows. Échap le rend à la page.
     frapper('Escape', 'Escape');
     await fenetreActive(app, page);
-    await relever(page);
+    await ecouter(page);
     frapper('Alt', 'Down');
-    expect(await relever(page), 'Alt seul doit donner le clavier au menu').toEqual(['Alt']);
-    frapper('Escape', 'Escape');
+    await expect
+      .poll(async () => {
+        frapper('Escape');
+        return (await recues(page)).includes('Escape');
+      }, 'le menu fermé, le clavier revient à la page')
+      .toBe(true);
+    expect((await recues(page)).filter((k) => k !== 'Escape'), 'Alt seul doit donner le clavier au menu').toEqual(['Alt']);
   } finally {
     await app.close();
   }

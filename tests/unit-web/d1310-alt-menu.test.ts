@@ -1,6 +1,6 @@
 /** D-1310 : le relâchement d'Alt est retenu quand Alt a servi avec une autre touche ou la souris, jamais quand il est pressé seul. */
 import { describe, expect, it } from 'vitest';
-import { keepAltFromMenu } from '../../src/renderer/shell/alt-menu';
+import { altNeedsHolding, keepAltFromMenu } from '../../src/renderer/shell/alt-menu';
 
 function banc() {
   const target = new EventTarget();
@@ -17,6 +17,11 @@ const ALT = { key: 'Alt', altKey: true };
 const ALT_UP = { key: 'Alt', altKey: false };
 
 describe('Alt et le menu de la fenêtre', () => {
+  it('sous Windows, rien n’est retenu : le défaut n’y existe pas et Alt y écrit un signe par son code', () => {
+    const agent = (system: string) => `Mozilla/5.0 (${system}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Electron/44.13.3 Safari/537.36`;
+    expect(altNeedsHolding(agent('Windows NT 10.0; Win64; x64'))).toBe(false);
+    expect(altNeedsHolding(agent('X11; Linux x86_64'))).toBe(true);
+  });
   it('Alt + une touche : le relâchement est retenu, une seule fois', () => {
     const { jouer } = banc();
     expect(jouer('keydown', ALT)).toBe(false);

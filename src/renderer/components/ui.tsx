@@ -273,10 +273,17 @@ function focusablesOf(root: HTMLElement): HTMLElement[] {
   });
 }
 
-/** Texte assez court pour être dit d'un trait à l'ouverture d'une fenêtre, et rien à y remplir. */
-function isShortText(body: Element | null): boolean {
+/**
+ * Ce que le lecteur d'écran dit à l'ouverture d'une fenêtre, après son titre (D-1314) : la phrase marquée `data-modal-message`, sinon tout le
+ * texte s'il est assez court pour être dit d'un trait et sans rien à remplir.
+ */
+function saidAtOpening(dialog: Element, bodyId: string): string | null {
+  const body = dialog.querySelector(':scope > .modal-body');
+  const message = body?.querySelector('[data-modal-message]');
+  if (message) return (message.id ||= `${bodyId}-message`);
   const text = body?.textContent?.trim() ?? '';
-  return text !== '' && text.length <= 400 && !body!.querySelector('input, select, textarea, [contenteditable], [role="status"], [role="alert"], table');
+  const short = text !== '' && text.length <= 400 && !body!.querySelector('input, select, textarea, [contenteditable], [role="status"], [role="alert"], table');
+  return short ? bodyId : null;
 }
 
 /**
@@ -292,7 +299,6 @@ export function Modal({
   ownQuestion = false,
   unsaved = false,
   startOnWindow = false,
-  describedBy,
 }: {
   title: ReactNode;
   onClose: () => void;
@@ -307,8 +313,6 @@ export function Modal({
   /** Fiche qui s'enregistre toute seule (D-886) : à l'ouverture, le clavier est sur le titre de la fenêtre et non dans un champ, une touche
    * ne change rien. Sur la fenêtre entière, le lecteur d'écran lisait toute la fiche d'un trait (D-1314). */
   startOnWindow?: boolean;
-  /** Phrase que le lecteur d'écran doit dire à l'ouverture (D-1314). Sans elle : le texte de la fenêtre, s'il est court et sans rien à remplir. */
-  describedBy?: string;
 }) {
   const titleId = useId();
   const bodyId = `${titleId}-text`;
@@ -374,7 +378,8 @@ export function Modal({
     // croix, sinon le premier contrôle visible et disponible.
     const focusables = focusablesOf(el);
     // Avant de poser le clavier : c'est à ce moment que le lecteur d'écran dit la fenêtre.
-    if (!el.hasAttribute('aria-describedby') && isShortText(el.querySelector(':scope > .modal-body'))) el.setAttribute('aria-describedby', bodyId);
+    const said = saidAtOpening(el, bodyId);
+    if (said) el.setAttribute('aria-describedby', said);
     const first =
       (startsOnWindow.current ? titleRef.current : undefined) ??
       focusables.find((x) => x.hasAttribute('data-autofocus')) ??
@@ -448,7 +453,7 @@ export function Modal({
 
   return (
     <div className="modal-backdrop" style={level > 0 ? { zIndex: 50 + level } : undefined} onMouseDown={(e) => e.target === e.currentTarget && e.detail < 2 && topModalIs(me) && !surUneNotification(e.clientX, e.clientY) && dismiss()}>
-      <div className={`modal ${wide ? 'modal-wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId} {...(describedBy ? { 'aria-describedby': describedBy } : {})} ref={ref} tabIndex={-1}>
+      <div className={`modal ${wide ? 'modal-wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={ref} tabIndex={-1}>
         <header className="modal-header">
           <h2 id={titleId} ref={titleRef} tabIndex={startOnWindow ? -1 : undefined}>
             {title}
@@ -497,11 +502,9 @@ export function ConfirmClose({
   /** La fiche n'est plus modifiable : y revenir ne sert qu'à copier sa saisie, « Continuer la saisie » serait faux. */
   isLost?: boolean | undefined;
 }) {
-  const messageId = useId();
   return (
     <Modal
       title="Quitter sans enregistrer ?"
-      describedBy={messageId}
       onClose={busy ? () => undefined : onContinue}
       footer={
         <>
@@ -519,7 +522,7 @@ export function ConfirmClose({
         </>
       }
     >
-      <p id={messageId}>{message}</p>
+      <p data-modal-message>{message}</p>
     </Modal>
   );
 }

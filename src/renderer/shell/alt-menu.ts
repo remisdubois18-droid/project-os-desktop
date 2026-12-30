@@ -1,10 +1,12 @@
 /**
  * Alt + une touche n'ouvre pas le menu de la fenêtre (D-1310). Electron donne le clavier à la barre de menus quand Alt est relâché « seul »,
  * et il ne voit pas la touche que la page a prise entre-temps (Alt + flèche déplace une carte, un paragraphe, une forme…). Sous Linux, le
- * texte tapé ensuite était perdu ; le même essai passe sous Windows sans cette règle. Le relâchement d'Alt est donc retenu ici, une fois
- * pour toute l'application, dès qu'une autre touche, un bouton de la souris ou la molette a servi avec lui. Alt pressé seul garde son
- * rôle : ouvrir le menu.
+ * texte tapé ensuite était perdu. Le relâchement d'Alt est donc retenu ici, une fois pour toute l'application, dès qu'une autre touche, un
+ * bouton de la souris ou la molette a servi avec lui. Alt pressé seul garde son rôle : ouvrir le menu.
+ * Rien n'est retenu sous Windows : le même essai y passe sans cette règle, et Alt y sert aussi à écrire un signe par son code (Alt + 0201).
  */
+export const altNeedsHolding = (userAgent: string): boolean => !userAgent.includes('Windows');
+
 const isAlt = (e: KeyboardEvent): boolean => e.key === 'Alt' || e.key === 'AltGraph';
 
 export function keepAltFromMenu(target: Window): () => void {
