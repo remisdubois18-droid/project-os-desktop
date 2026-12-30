@@ -1,7 +1,7 @@
 /**
- * D-421 (SEC-N15, choix du propriétaire du 17/12/2026 : « laisser le choix à l'utilisateur mais par défaut proposer
- * 12 mois ») :
- * - mise en route de la conservation : 12 mois proposés, enregistrés seulement à la validation, jamais par-dessus un choix
+ * D-421 (SEC-N15, choix du propriétaire du 17/12/2026 : « laisser le choix à l'utilisateur ») et D-1251 (son choix du 30/12/2026 :
+ * « 6 mois à partir du moment où le compte rendu est fait ») :
+ * - mise en route de la conservation : 6 mois après le compte rendu proposés, enregistrés seulement à la validation, jamais par-dessus un choix
  *   déjà fait ; « sans limite » possible ; effacement automatique activé seulement si rien ne dépasse déjà la durée ;
  * - date d'effacement prévue de chaque son et de chaque transcription, puis effacement effectif à l'échéance (ouverture de
  *   l'espace) ;
@@ -70,12 +70,12 @@ const reopen = async () => {
   await app.call('workspace.open', { directory: wsDir });
 };
 
-describe('mise en route : 12 mois proposés, choix de la personne gardé', () => {
+describe('mise en route : 6 mois après le compte rendu proposés, choix de la personne gardé', () => {
   it('sans choix : rien de réglé ; la validation règle les deux genres et active l’effacement automatique', async () => {
     let s = await app.call('recordings.settings');
     expect(s.retention.audio).toMatchObject({ days: null, setAt: null, auto: null });
     expect(s.retention.transcript).toMatchObject({ days: null, setAt: null, auto: null });
-    expect(s.notes.join(' ')).toMatch(/durée de conservation de 12 mois est proposée/);
+    expect(s.notes.join(' ')).toMatch(/durée de conservation de 6 mois après le compte rendu est proposée/);
     // Rien n'est effacé tant que la personne n'a pas validé : la liste ne porte aucune échéance.
     const { rec } = await importBoth();
     expect(rec.audioRetention ?? null).toBeNull();
@@ -85,15 +85,15 @@ describe('mise en route : 12 mois proposés, choix de la personne gardé', () =>
     expect(r.overdue).toEqual([]);
     s = r.settings;
     for (const k of ['audio', 'transcript'] as const) {
-      expect(s.retention[k]).toMatchObject({ days: 365, justification: RETENTION_DEFAULT_JUSTIFICATION, setBy: 'Testeur', auto: { enabledBy: 'Testeur' } });
+      expect(s.retention[k]).toMatchObject({ days: 180, from: 'minutes', justification: RETENTION_DEFAULT_JUSTIFICATION, setBy: 'Testeur', auto: { enabledBy: 'Testeur' } });
     }
     const events = await app.call('history.list', { limit: 20 });
     expect(events.filter((e) => e.entityKind === 'recording_retention' && e.action === 'rule_set').map((e) => (e.data as { summary: string }).summary)).toEqual(
-      expect.arrayContaining([expect.stringMatching(/Audio des enregistrements : 365 jours .*mise en route des enregistrements \(durée proposée, acceptée\)/)]),
+      expect.arrayContaining([expect.stringMatching(/Audio des enregistrements : 180 jours après le compte rendu .*mise en route des enregistrements \(durée proposée, acceptée\)/)]),
     );
     // Un second passage ne remplace jamais le choix fait.
     await expect(app.call('recordings.setupRetention', { days: 30, justification: 'Autre choix', auto: false })).rejects.toMatchObject({ code: 'CONFLICT' });
-    expect((await app.call('recordings.settings')).retention.audio.days).toBe(365);
+    expect((await app.call('recordings.settings')).retention.audio.days).toBe(180);
   });
 
   it('un espace où la personne a déjà choisi (même « aucune règle ») n’est pas modifié', async () => {
@@ -140,10 +140,10 @@ describe('date d’effacement prévue, puis effacement à l’échéance', () =>
     await app.call('recordings.setupRetention', { days: 365, justification: RETENTION_DEFAULT_JUSTIFICATION, auto: true });
     const { rec, txt } = await importBoth();
     const due = new Date(Date.parse(rec.createdAt) + 365 * DAY).toISOString();
-    expect(rec.audioRetention).toEqual({ dueAt: due, days: 365, automatic: true });
+    expect(rec.audioRetention).toEqual({ dueAt: due, days: 365, since: 'no_minutes', automatic: true });
     // Transcription importée : pas de son, une échéance pour le texte.
     expect(txt.audioRetention).toBeNull();
-    expect(txt.transcripts[0]!.retention).toEqual({ dueAt: new Date(Date.parse(txt.transcripts[0]!.createdAt) + 365 * DAY).toISOString(), days: 365, automatic: true });
+    expect(txt.transcripts[0]!.retention).toEqual({ dueAt: new Date(Date.parse(txt.transcripts[0]!.createdAt) + 365 * DAY).toISOString(), days: 365, since: 'no_minutes', automatic: true });
     expect((await app.call('recordings.transcript', { id: txt.transcripts[0]!.id })).retention).toMatchObject({ days: 365, automatic: true });
     expect(octetsDuSon(app, rec.id)).not.toBeNull();
 
@@ -170,6 +170,117 @@ describe('date d’effacement prévue, puis effacement à l’échéance', () =>
     await app.call('recordings.setupRetention', { days: 30, justification: 'Le temps du compte rendu', auto: false });
     const { rec } = await importBoth();
     expect(rec.audioRetention).toMatchObject({ days: 30, automatic: false });
+  });
+});
+
+describe('durée comptée à partir du compte rendu (D-1251)', () => {
+  const publish = async (reason?: string) => {
+    const draft = await app.call('meetings.generateMinutes', { meetingId });
+    if (reason) await app.call('meetings.saveMinutesDraft', { meetingId, rev: draft.rev, sections: draft.sections.map((x) => ({ key: x.key, body: reason })) });
+    return app.call('meetings.publishMinutes', { meetingId, ...(reason ? { reason } : {}) });
+  };
+  const at = (iso: string, days: number) => new Date(Date.parse(iso) + days * DAY).toISOString();
+  const sound = async (id: string) => (await app.call('recordings.list', {})).find((r) => r.id === id)!;
+
+  it('publier le compte rendu repousse la date ; une correction ne la repousse pas ; son et texte partent ensemble à l’échéance', async () => {
+    await app.call('recordings.setupRetention', { days: RETENTION_DEFAULT_DAYS, justification: RETENTION_DEFAULT_JUSTIFICATION, auto: true });
+    const { rec, txt } = await importBoth();
+    expect(rec.audioRetention).toMatchObject({ dueAt: at(rec.createdAt, 180), since: 'no_minutes' });
+
+    now = new Date(now.getTime() + 100 * DAY);
+    const v1 = await publish();
+    const due = at(v1.publishedAt, 180);
+    expect((await sound(rec.id)).audioRetention).toEqual({ dueAt: due, days: 180, since: 'minutes', automatic: true });
+    expect((await sound(txt.id)).transcripts[0]!.retention).toEqual({ dueAt: due, days: 180, since: 'minutes', automatic: true });
+
+    now = new Date(now.getTime() + 50 * DAY);
+    expect((await publish('Précision demandée')).version).toBe(2);
+    expect((await sound(rec.id)).audioRetention!.dueAt).toBe(due);
+
+    // 181 jours après l'ajout : l'échéance d'un enregistrement sans compte rendu serait dépassée, celle-ci ne l'est pas.
+    now = new Date(Date.parse(rec.createdAt) + 181 * DAY);
+    await reopen();
+    expect((await sound(rec.id)).audioDeletedAt).toBeNull();
+    now = new Date(Date.parse(due) + DAY);
+    await reopen();
+    expect((await sound(rec.id)).audioDeletedBy).toBe('retention');
+    expect(octetsDuSon(app, rec.id)).toBeNull();
+    expect((await sound(txt.id)).transcripts[0]!.deletedBy).toBe('retention');
+    // Le compte rendu, lui, reste.
+    expect((await app.call('meetings.get', { meetingId })).minutesVersions).toHaveLength(2);
+  });
+
+  it('sans compte rendu : effacé à la durée comptée depuis l’ajout, jamais gardé sans fin ; un brouillon ne compte pas', async () => {
+    await app.call('recordings.setupRetention', { days: RETENTION_DEFAULT_DAYS, justification: RETENTION_DEFAULT_JUSTIFICATION, auto: true });
+    const { rec } = await importBoth();
+    await app.call('meetings.generateMinutes', { meetingId });
+    expect((await sound(rec.id)).audioRetention).toMatchObject({ dueAt: at(rec.createdAt, 180), since: 'no_minutes' });
+    now = new Date(Date.parse(rec.createdAt) + 179 * DAY);
+    await reopen();
+    expect((await sound(rec.id)).audioDeletedAt).toBeNull();
+    now = new Date(Date.parse(rec.createdAt) + 181 * DAY);
+    await reopen();
+    expect((await sound(rec.id)).audioDeletedBy).toBe('retention');
+  });
+
+  it('effacement non activé : rien ne part, même longtemps après le compte rendu', async () => {
+    await app.call('recordings.setupRetention', { days: RETENTION_DEFAULT_DAYS, justification: RETENTION_DEFAULT_JUSTIFICATION, auto: false });
+    const { rec } = await importBoth();
+    await publish();
+    now = new Date(now.getTime() + 2000 * DAY);
+    await reopen();
+    expect((await sound(rec.id)).audioDeletedAt).toBeNull();
+    expect((await app.call('recordings.previewRetention', { kind: 'audio' })).candidates.map((c) => c.id)).toEqual([rec.id]);
+  });
+
+  it('texte transcrit une fois la durée passée : gardé une durée entière, pas effacé à l’ouverture suivante', async () => {
+    const { txt } = await importBoth();
+    await publish();
+    // Le texte est refait longtemps après (comme une transcription lancée plus tard) ; rien n'est encore réglé.
+    now = new Date(now.getTime() + 200 * DAY);
+    const { db } = app.requireSession();
+    db.run('UPDATE recording_transcripts SET created_at = ? WHERE recording_id = ?', now.toISOString(), txt.id);
+    const r = await app.call('recordings.setupRetention', { days: RETENTION_DEFAULT_DAYS, justification: RETENTION_DEFAULT_JUSTIFICATION, auto: true });
+    // Le son est en retard : son effacement attend l'aperçu. Le texte ne l'est pas.
+    expect(r.overdue).toEqual([{ kind: 'audio', count: 1 }]);
+    expect(r.autoEnabled).toEqual(['transcript']);
+    const due = at(now.toISOString(), 180);
+    expect((await sound(txt.id)).transcripts[0]!.retention).toMatchObject({ dueAt: due, since: 'created' });
+    now = new Date(now.getTime() + DAY);
+    await reopen();
+    // Une correction ne repousse pas la date, et sa version part avec la première.
+    const fixed = await app.call('recordings.transcript', { id: txt.transcripts[0]!.id });
+    await app.call('recordings.correctTranscript', { transcriptId: fixed.id, segments: fixed.segments.map((s, index) => ({ index, text: `${s.text} (relu)` })) });
+    expect((await sound(txt.id)).transcripts.map((t) => [t.deletedAt, t.retention?.dueAt])).toEqual([[null, due], [null, due]]);
+    now = new Date(Date.parse(due) + DAY);
+    await reopen();
+    expect((await sound(txt.id)).transcripts.map((t) => t.deletedBy)).toEqual(['retention', 'retention']);
+  });
+
+  it('le Journal dit le départ de la règle, pour le son comme pour le texte', async () => {
+    await app.call('recordings.setupRetention', { days: RETENTION_DEFAULT_DAYS, justification: RETENTION_DEFAULT_JUSTIFICATION, auto: true });
+    await importBoth();
+    now = new Date(now.getTime() + 181 * DAY);
+    await reopen();
+    const said = (await app.call('history.list', { limit: 50 })).filter((e) => e.action === 'applied_auto').map((e) => (e.data as { summary: string }).summary);
+    expect(said).toHaveLength(2);
+    for (const s of said) expect(s).toContain('(règle de 180 jours après le compte rendu)');
+  });
+
+  it('règle qui part de l’enregistrement : au choix dans les réglages ; une règle d’avant garde son départ', async () => {
+    const s = await app.call('recordings.setRetention', { kind: 'audio', days: 30, justification: 'Politique interne', from: 'created' });
+    expect(s.retention.audio.from).toBe('created');
+    const { rec } = await importBoth();
+    now = new Date(now.getTime() + 20 * DAY);
+    await publish();
+    expect((await sound(rec.id)).audioRetention).toMatchObject({ dueAt: at(rec.createdAt, 30), since: 'created' });
+    // Règle enregistrée par une version précédente : aucun départ dans la base.
+    const { db } = app.requireSession();
+    db.run(`UPDATE recording_settings SET value = json_remove(value, '$.from') WHERE key = 'retention.audio'`);
+    expect((await app.call('recordings.settings')).retention.audio).toMatchObject({ days: 30, from: 'created' });
+    expect((await sound(rec.id)).audioRetention).toMatchObject({ dueAt: at(rec.createdAt, 30) });
+    // Changer la durée sans dire le départ ne le change pas.
+    expect((await app.call('recordings.setRetention', { kind: 'audio', days: 60, justification: 'Politique interne' })).retention.audio.from).toBe('created');
   });
 });
 
