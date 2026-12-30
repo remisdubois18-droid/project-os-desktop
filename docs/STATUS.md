@@ -274,6 +274,8 @@ l'application ; 40 écritures à la suite avec « Mon travail » ouvert sur 54 0
 puis 1 s au plus. « Mon travail » relit toujours tous les projets à chaque visite : 4 à 5 s sur cet espace. Non mesuré sous Windows.
 Coupure de courant (D-1033, `npm run essai:coupure`), sous Linux, le 29/12/2026 : dix coupures de suite, 128 tâches, 109 pièces jointes, 123 documents et
 dix commentaires en cours confirmés, aucune perte. Avec les écritures non forcées sur le disque, le même essai échoue à chaque tour. Non joué sous Windows.
+Coupure pendant ou juste après une restauration (D-1281, D-1282), sous Linux, le 30/12/2026 : 31 coupures, aucune restauration annoncée puis perdue, aucun
+reste après la suivante. Non joué sous Windows.
 « Déploiement » de 2 000 lignes en 40 vagues (D-898) : ouverture de 11 à 14 s ramenée à 1,5 s au plus, une ligne cochée de 2,5 s à 0,2 s au plus.
 Suite du même audit (D-1120 à D-1122), espace de 110 000 éléments, avant puis après : plus long moment où l'application ne répond pas pendant une
 sauvegarde, 4,7 s puis 0,7 s ; pendant le contrôle du Journal, 1,9 s puis 0,4 s ; RAID d'un projet de 10 000 éléments, 3,3 s puis 0,8 s.

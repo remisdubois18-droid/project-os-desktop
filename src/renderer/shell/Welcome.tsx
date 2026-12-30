@@ -67,9 +67,22 @@ function restoreAdvised(e: { details?: unknown } | null | undefined): boolean {
   return (e?.details as { restore?: unknown } | undefined)?.restore === true;
 }
 
-function RestoreAdvice({ busy, onRestore }: { busy: boolean; onRestore: () => void }) {
+/** Fichier d'identité absent ou abîmé, données là (D-1284) : dossier où le refaire, proposé avant la sauvegarde ; `null` pour tout autre refus. */
+function rebuildIn(e: { details?: unknown } | null | undefined): string | null {
+  const d = e?.details as { rebuild?: unknown; directory?: unknown } | undefined;
+  return d?.rebuild === true && typeof d.directory === 'string' ? d.directory : null;
+}
+
+function RestoreAdvice({ busy, onRebuild, onRestore }: { busy: boolean; onRebuild: (() => void) | null; onRestore: () => void }) {
   return (
     <p data-restore-advice>
+      {onRebuild && (
+        <>
+          <Button variant="primary" onClick={onRebuild} disabled={busy}>
+            Refaire ce fichier et ouvrir
+          </Button>{' '}
+        </>
+      )}
       <Button onClick={onRestore} disabled={busy}>
         Restaurer une sauvegarde…
       </Button>
@@ -316,7 +329,11 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
       }
     });
 
-  const open = async (directory: string) => {
+  /** Espace dont la personne a demandé de refaire le fichier d'identité (D-1284) : le mot de passe ou une reprise de verrou peuvent encore être demandés. */
+  const rebuilding = useRef<string | null>(null);
+  const rebuildAnd = <P extends { directory: string }>(params: P): P => (rebuilding.current === params.directory ? { ...params, rebuildManifest: true } : params);
+  const open = async (directory: string, rebuild = false) => {
+    rebuilding.current = rebuild ? directory : null;
     setAttempted(directory);
     setDocsPrompt(null);
     setKeyPrompt(null);
@@ -346,6 +363,11 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
       setDocsPrompt({ directory, original: err });
       return null;
     }
+  };
+
+  const rebuildOf = (refusal: { details?: unknown } | null) => {
+    const directory = rebuildIn(refusal);
+    return directory === null ? null : () => void run(() => open(directory, true));
   };
 
   const openWithPassword = (e: FormEvent) => {
@@ -398,14 +420,16 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
    * le mot de passe ou les mots de la feuille déjà saisis.
    */
   const lastOpening = useRef<((updateWithoutFiles: string) => Promise<unknown>) | null>(null);
-  const openCall = (params: ApiParams<'workspace.open'>) => {
+  const openCall = (asked: ApiParams<'workspace.open'>) => {
+    const params = rebuildAnd(asked);
     // Espace protégé avant le refus : c'est désormais son mot de passe.
     const { protectWithPassword, ...rest } = params;
     const again = protectWithPassword === undefined ? rest : { ...rest, password: protectWithPassword };
     lastOpening.current = (updateWithoutFiles) => call('workspace.open', { ...again, updateWithoutFiles });
     return call('workspace.open', params);
   };
-  const openSheetCall = (params: ApiParams<'workspace.openWithRecovery'>) => {
+  const openSheetCall = (asked: ApiParams<'workspace.openWithRecovery'>) => {
+    const params = rebuildAnd(asked);
     lastOpening.current = (updateWithoutFiles) => call('workspace.openWithRecovery', { ...params, updateWithoutFiles });
     return call('workspace.openWithRecovery', params);
   };
@@ -787,13 +811,13 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
         ) : (
           <>
             <ErrorBanner error={startupError} title="Le dernier Espace de travail utilisé n’a pas pu être rouvert." />
-            {!error && restoreAdvised(startupError) && <RestoreAdvice busy={busy} onRestore={() => setRestoring(true)} />}
+            {!error && restoreAdvised(startupError) && <RestoreAdvice busy={busy} onRebuild={rebuildOf(startupError)} onRestore={() => setRestoring(true)} />}
           </>
         ))}
       {/* Ouverture refusée, Espace de travail tenu ailleurs : le panneau de reprise le dit déjà. Une reprise refusée, elle, s'explique ici. */}
       {(!foreignLock || foreignLock.changed) && <ErrorBanner error={error} />}
       {leaving && <UpdateWithoutFiles count={leaving.count} busy={busy} onUpdate={() => updateWithoutFiles(leaving.list)} />}
-      {restoreAdvised(error) && <RestoreAdvice busy={busy} onRestore={() => setRestoring(true)} />}
+      {restoreAdvised(error) && <RestoreAdvice busy={busy} onRebuild={rebuildOf(error)} onRestore={() => setRestoring(true)} />}
       {settingsRepaired && <SettingsRepairedNotice repaired={settingsRepaired} canBrowse={info.data?.desktop ?? false} busy={busy} onReopen={browseOpen} />}
       {keyPrompt && (
         <section className="card" aria-labelledby="ws-key-title" data-workspace-key-prompt>

@@ -143,7 +143,7 @@ export class WorkspaceSession {
   /** D-485 : clé de secours modifiée hors de l'application, refusée et remise à cette ouverture ; dit une fois à la personne. */
   recoveryRestored = false;
 
-  constructor(opts: {
+  constructor(private readonly opts: {
     db: Db;
     info: WorkspaceInfo;
     actor: Actor;
@@ -296,6 +296,22 @@ export class WorkspaceSession {
   /** Identifiant d'une entité créée (nom gardé du pré-câblage P3-1 : il n'est plus jamais imposé, D-428). */
   newEntityId(): string {
     return newId();
+  }
+
+  /**
+   * La même session sur une copie figée de la base (D-1280), pour une lecture qui dure : mêmes services et mêmes règles, rien ne s'y écrit
+   * (la copie est ouverte en lecture seule). Nom, personne et heure sont ceux du moment de l'appel.
+   */
+  onFrozenCopy(db: Db): WorkspaceSession {
+    const at = new Date(this.now());
+    return new WorkspaceSession({
+      ...this.opts,
+      db,
+      info: { ...this.info },
+      actor: this.actor,
+      clock: () => at,
+      lock: null,
+    });
   }
 
   get isClosed(): boolean {
