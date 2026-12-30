@@ -102,9 +102,9 @@ test('X-F2 — « Jalons à surveiller » : dépassés, proches, menacés, avec 
   await expect(encart.getByTestId('my-work-milestones-others')).toContainText('1 autre jalon à surveiller est affiché dans « Tous mes projets ».');
   // Ordre : dépassé d'abord, puis par date.
   await expect(encart.locator(':scope > ul > li')).toHaveText([/Réception du lot 1/, /Ouverture au public/, /Mise en service des bornes/]);
-  // Place : juste après « Décisions à prendre ».
+  // Place : après « À faire aujourd’hui », qui montre aussi tout ce qui est ouvert (D-1225) ; aucune décision à prendre ici.
   const ordre = await page.locator('.my-work-grid [data-cockpit]').evaluateAll((els) => els.map((e) => e.getAttribute('data-cockpit')));
-  expect(ordre.indexOf('my-work-milestones')).toBe(ordre.indexOf('my-work-decisions') + 1);
+  expect(ordre.slice(0, 2)).toEqual(['my-work-today', 'my-work-milestones']);
 
   // « Tous mes projets » : le jalon proche de Carla.
   await page.getByRole('button', { name: 'Tous mes projets' }).click();
