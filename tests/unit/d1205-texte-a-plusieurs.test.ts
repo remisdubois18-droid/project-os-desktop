@@ -39,7 +39,7 @@ describe('Deux saisies en même temps', () => {
 describe('Curseur', () => {
   const place = (before: string, after: string): string => {
     const at = before.indexOf('|');
-    const now = caretAfter(before.replace('|', ''), after, at);
+    const now = caretAfter(before.slice(0, at) + before.slice(at + 1), after, at);
     return `${after.slice(0, now)}|${after.slice(now)}`;
   };
   it('reste dans la ligne où la personne écrit', () => {
