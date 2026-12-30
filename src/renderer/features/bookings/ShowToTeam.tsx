@@ -66,12 +66,12 @@ function ShowDialog({ hidden, onClose }: { hidden: readonly Booking[]; onClose()
         ))}
         {hidden.length > LISTED && <li>et {plural(hidden.length - LISTED, 'autre', 'autres')}</li>}
       </ul>
-      <fieldset>
+      <fieldset className="bookings-shown">
         <legend>Ce que vos collègues liront</legend>
-        <label className="check">
+        <label className="checkbox">
           <input type="radio" name="bookings-shown" checked={busy} onChange={() => setBusy(true)} /> Votre nom et « {BUSY_LABEL} ». Ce mot remplace le motif, ici aussi.
         </label>
-        <label className="check">
+        <label className="checkbox">
           <input type="radio" name="bookings-shown" checked={!busy} onChange={() => setBusy(false)} /> Votre nom et le motif, tel que vous l’avez écrit.
         </label>
       </fieldset>
