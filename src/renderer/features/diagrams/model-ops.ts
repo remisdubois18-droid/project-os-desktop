@@ -182,6 +182,13 @@ export function setLinkLabel(model: DiagramModel, from: string, to: string, labe
   return finish({ ...model, edges: model.edges.map((e) => (e.from === from && e.to === to ? (text ? { ...e, label: text } : without(e, 'label')) : e)) }, from, text ? `Libellé du lien : ${q(text)}.` : 'Libellé du lien retiré.');
 }
 
+/** Schéma disposé automatiquement ; les flèches passées à angle droit pour contourner une étape sont annoncées (D-1276). */
+export function arranged(before: DiagramModel, model: DiagramModel, down: boolean, selection: readonly string[]): OpResult {
+  const bent = model.edges.filter((e) => e.route === 'elbow').length - before.edges.filter((e) => e.route === 'elbow').length;
+  const around = bent > 0 ? ` ${bent > 1 ? `${bent} flèches passent` : 'Une flèche passe'} à angle droit pour contourner une étape.` : '';
+  return { ok: true, model, selected: null, selection, message: `Schéma disposé automatiquement, ${down || before.kind === 'orgchart' ? 'de haut en bas' : 'de gauche à droite'}.${around}` };
+}
+
 const routed = (e: DiagramEdge, elbow: boolean): DiagramEdge => (elbow ? { ...e, route: 'elbow' } : without(e, 'route'));
 /** Tracé d'une flèche : à angle droit, ou droit (D-1175). La flèche reste choisie. */
 export function setLinkRoute(model: DiagramModel, from: string, to: string, elbow: boolean): OpResult {

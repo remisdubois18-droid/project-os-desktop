@@ -36,7 +36,6 @@ export function settingsTurn(t: Tracked<PlacedSettings>, step: UndoStep, textSte
 
 /** Vrai si le fichier enregistré peut encore reprendre ces réglages : un en-tête écrit dans Word, une fois remplacé, n'y est plus. */
 const edgesReturn = (x: WordSettings, saved: WordSettings): boolean => (['headerElsewhere', 'footerElsewhere'] as const).every((k) => x.running?.[k] === undefined || x.running[k] === saved.running?.[k]);
-const lookReturns = (x: WordSettings, saved: WordSettings): boolean => jsonEqual(x.aspect ?? null, saved.aspect ?? null) || !!(x.aspect?.accent && x.aspect.second);
 
 /**
  * Après un enregistrement : ce qui a été envoyé prend la forme relue du fichier, ce qui a changé depuis reste. La pile part si l'un de ses
@@ -49,8 +48,8 @@ export function settingsSaved(t: Tracked<PlacedSettings>, sent: WordSettings, sa
     page: value.page === sent.page ? saved.page : value.page,
     aspect: value.aspect === sent.aspect ? saved.aspect : value.aspect,
   };
-  const now = { value: { ...mixed, ...(edgesReturn(mixed, saved) ? {} : { running: saved.running }), ...(lookReturns(mixed, saved) ? {} : { aspect: saved.aspect }) }, at };
-  const kept = [...t.history.past, ...t.history.future].every((x) => edgesReturn(x.value, saved) && lookReturns(x.value, saved));
+  const now = { value: { ...mixed, ...(edgesReturn(mixed, saved) ? {} : { running: saved.running }) }, at };
+  const kept = [...t.history.past, ...t.history.future].every((x) => edgesReturn(x.value, saved));
   return { now, history: kept ? t.history : emptyHistory() };
 }
 

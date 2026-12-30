@@ -154,6 +154,7 @@ La procédure s’ouvre avec une étape « Début ». Elle se lit dans le sens d
 3. Pour une décision, choisissez chaque suite dans **Relier à**, puis cliquez sur **Relier**.
 4. Écrivez un mot sur chaque lien : « Oui », « Non ». Un lien peut revenir à une étape précédente.
 5. Cliquez sur **Disposer automatiquement**. Sans couloir, **Disposer de haut en bas** convient mieux à une longue procédure.
+   Une flèche droite qui passerait derrière une autre étape devient à angle droit, et la contourne.
 
 **Plus vite à la souris :**
 
