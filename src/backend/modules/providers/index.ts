@@ -74,6 +74,8 @@ export const providersModule: BackendModule = {
   /** Suppression définitive (D-326, D-655) : traces des remplissages d'un élément effacé, et réponses gardées qui le citent. */
   purgeItemData: (session, { projectId, itemIds }) => {
     purgeItemAnswers(session, projectId, itemIds);
+    // Une demande de lien part aussi avec l'élément à relier (D-1355).
+    for (const id of itemIds) session.db.run("DELETE FROM provider_reading_proposals WHERE json_extract(proposal, '$.payload.link.toId') = ?", id);
     return owned(deleteRowsWhere(session.db, 'provider_fills', 'item_id', itemIds), deleteRowsWhere(session.db, 'provider_reading_proposals', 'item_id', itemIds));
   },
   purgeProjectData: (session, projectId) => purgeProjectAnswers(session, projectId) + purgeProjectReading(session, projectId),

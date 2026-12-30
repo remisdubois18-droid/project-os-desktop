@@ -17,7 +17,7 @@
  */
 import { sensitiveOperationLabel } from '../../../core/contracts/sensitive-operations';
 import { PosError } from '../../../core/contracts/errors';
-import type { FieldValue, FieldValues, Item, Proposal, ProposalDecisionMode, ProposalExpected, ProposalKind, ProposalStatus, Provenance } from '../../../core/contracts/entities';
+import type { FieldValue, FieldValues, Item, Proposal, ProposalDecisionMode, ProposalExpected, ProposalKind, ProposalStatus, ProposedLink, Provenance } from '../../../core/contracts/entities';
 import { jsonEqual } from '../../../core/domain/canonical';
 import { applyFieldPatch, initialFieldValues, isEmpty } from '../../../core/domain/fields';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
@@ -72,12 +72,17 @@ export type ProposalCreateParams =
       payload: { title: string; fields?: FieldValues | undefined };
     })
   | (ProposalSource & { kind: 'update'; itemId: string; baseRev: number; payload: { title?: string | undefined; fields?: FieldValues | undefined } })
+  /** Lien ajouté à `itemId` (D-1355) : réservé aux modules, absent du contrat d'appel. */
+  | (ProposalSource & { kind: 'update'; itemId: string; baseRev: number; link: ProposedLink })
   | (ProposalSource & { kind: 'transition'; itemId: string; baseRev: number; to: string });
 
 /** Genre du lien posé de l'élément créé vers la source de la proposition (réunion, document…). */
 export const PRODUCED_BY_LINK_KIND = 'produced_by';
 
 export const STALE_MESSAGE = 'Proposition périmée : ce qu’elle change a été modifié depuis, ou l’élément a été supprimé. Rien n’a été modifié ; rejetez-la ou demandez une nouvelle proposition.';
+const LINK_STALE_MESSAGE = 'Ce lien ne peut pas être ajouté : il existe déjà, il formerait une boucle, ou l’un des deux éléments a été supprimé. Rien n’a été modifié ; rejetez la proposition.';
+
+export const staleMessage = (p: Pick<Proposal, 'payload'>): string => (p.payload.link ? LINK_STALE_MESSAGE : STALE_MESSAGE);
 
 /** Ce que la péremption lit de l'objet visé. */
 interface TargetRow {
@@ -114,7 +119,7 @@ const toProposal = (r: ProposalRow): Proposal => ({
   sourceId: r.source_id,
   sourceExcerpt: r.source_excerpt,
   targetTypeKey: r.target_type_key,
-  payload: parseJson<{ title: string; fields: FieldValues }>(r.payload, { title: '', fields: {} }),
+  payload: parseJson<Proposal['payload']>(r.payload, { title: '', fields: {} }),
   status: r.status,
   createdAt: r.created_at,
   createdBy: r.created_by,
@@ -160,7 +165,14 @@ export class ProposalService {
   /** Vrai si ce que la proposition remplace a changé (`isStale`). */
   staleNow(p: Proposal): boolean {
     if (p.kind === 'create') return false;
+    if (p.payload.link) return this.linkStale(p, p.payload.link);
     return isStale(p, this.s.db.get<TargetRow>('SELECT title, state, fields, deleted_at FROM items WHERE id = ?', p.targetItemId));
+  }
+
+  /** Lien proposé (D-1355) : un des deux éléments est parti, ils sont déjà reliés ainsi, ou le lien formerait une boucle. */
+  private linkStale(p: Proposal, link: ProposedLink): boolean {
+    const alive = (id: string | null) => this.s.db.get('SELECT 1 AS x FROM items WHERE id = ? AND project_id = ? AND deleted_at IS NULL', id, p.projectId) !== undefined;
+    return !alive(p.targetItemId) || !alive(link.toId) || this.s.links.obstacle(p.targetItemId!, link.toId, link.kind) !== null;
   }
 
   get(id: string): Proposal {
@@ -173,6 +185,7 @@ export class ProposalService {
   private read(row: ProposalRow): Proposal {
     const p = toProposal(row);
     if (row.kind === 'create' || row.kind === undefined || row.status !== 'pending' || !row.target_item_id) return p;
+    if (p.payload.link) return { ...p, stale: this.linkStale(p, p.payload.link) };
     const target = this.s.db.get<TargetRow>('SELECT title, state, fields, deleted_at FROM items WHERE id = ?', row.target_item_id);
     return { ...p, stale: isStale(p, target) };
   }
@@ -202,7 +215,7 @@ export class ProposalService {
       }
       let kind: ProposalKind = 'create';
       let typeKey: string;
-      let payload: { title: string; fields: FieldValues };
+      let payload: Proposal['payload'];
       let target: Item | null = null;
       let expected: ProposalExpected | null = null;
       let toState: string | null = null;
@@ -212,7 +225,14 @@ export class ProposalService {
         const type = findType(def, target.typeKey);
         if (!type) throw new PosError('VALIDATION', `Le type « ${target.typeKey} » n’existe plus dans la méthode du projet.`);
         typeKey = type.key;
-        if (params.kind === 'update') {
+        if (params.kind === 'update' && 'link' in params) {
+          const { toId, kind: linkKind } = params.link;
+          const to = this.s.items.get(toId);
+          if (to.id === target.id) throw new PosError('VALIDATION', 'Un élément ne peut pas être lié à lui-même.');
+          if (to.projectId !== project.id || to.deletedAt) throw new PosError('VALIDATION', 'L’élément à relier doit appartenir au projet et ne pas être supprimé.');
+          expected = { fields: {} };
+          payload = { title: target.title, fields: {}, link: { toId, kind: linkKind } };
+        } else if (params.kind === 'update') {
           const title = params.payload.title?.trim();
           const patch = params.payload.fields ?? {};
           // Un champ calculé ne se propose pas : refus dès la proposition (jamais acceptable ensuite, P36-6).
@@ -227,7 +247,8 @@ export class ProposalService {
           // Le montant d'un avoir s'écrit avec le signe moins (D-1215).
           const patched = applyFieldPatch(typeForItem(def, type, target.fields).fields, target.fields, patch);
           if (patched.issues.length) throw new PosError('VALIDATION', 'La proposition contient des valeurs invalides.', patched.issues);
-          const changedKeys = Object.keys(patch).filter((k) => !jsonEqual(patched.values[k] ?? null, target!.fields[k] ?? null));
+          // Un choix dépendant vidé par ce changement (D-595) en fait partie : il se voit avant l'accord.
+          const changedKeys = [...new Set([...Object.keys(patch), ...Object.keys(target.fields)])].filter((k) => !jsonEqual(patched.values[k] ?? null, target!.fields[k] ?? null));
           const titleChanged = title !== undefined && title !== target.title;
           if (!titleChanged && changedKeys.length === 0) throw new PosError('VALIDATION', 'La proposition ne change rien à l’élément.');
           expected = {
@@ -403,13 +424,17 @@ export class ProposalService {
     } else {
       // Périmée (`isStale`) : refus, rien n'est écrasé. La lecture de la proposition, celle de la révision du moment et l'écriture
       // sont dans la même transaction synchrone : aucune course possible entre elles.
-      if (p.stale || p.targetItemId === null || p.baseRev === null) throw new PosError('CONFLICT', STALE_MESSAGE, { proposalId: p.id });
+      if (p.stale || p.targetItemId === null || p.baseRev === null) throw new PosError('CONFLICT', staleMessage(p), { proposalId: p.id });
       const { rev } = this.s.items.get(p.targetItemId);
       // Une politique n'a personne pour relire l'élément : elle n'applique que sur la révision que l'opération a lue.
       if (d.policy && rev !== p.baseRev) {
         throw new PosError('CONFLICT', 'L’élément a changé depuis la proposition : validation par une personne.', { proposalId: p.id });
       }
-      if (p.kind === 'update') {
+      if (p.payload.link) {
+        if (d.overrides) throw new PosError('VALIDATION', 'Un lien proposé s’accepte sans modification.');
+        this.s.links.create({ projectId: p.projectId, fromId: p.targetItemId, toId: p.payload.link.toId, kind: p.payload.link.kind });
+        item = this.s.items.get(p.targetItemId);
+      } else if (p.kind === 'update') {
         const titleProposed = p.expected?.title !== undefined;
         const overrideTitle = d.overrides?.title?.trim();
         if ((d.overrides?.fields && Object.keys(d.overrides.fields).some((k) => !(k in p.payload.fields))) || (overrideTitle && !titleProposed)) {
