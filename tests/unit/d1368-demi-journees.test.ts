@@ -257,7 +257,7 @@ describe('une demi-journée ailleurs ne change rien aux tâches en jours entiers
       const plan = planSuccessorShift({ moved, tasks, links, calendar: week });
       if (plan.status !== 'ok') throw new Error(plan.status);
       expect(plan.kept).toEqual([]);
-      const changed = new Map([[moved.id, moved], ...plan.shifts.map((s) => [s.id, s] as const)]);
+      const changed = new Map<string, Partial<TimedTask>>([[moved.id, moved], ...plan.shifts.map((s): [string, Partial<TimedTask>] => [s.id, s])]);
       const at = (id: string): TimedTask => ({ ...tasks.find((t) => t.id === id)!, ...changed.get(id) }) as TimedTask;
       const calOf = (id: string) => tasks.find((t) => t.id === id)!.calendar ?? week;
       for (const l of links) if (changed.has(l.pred)) expect(dependencyGap(l, at(l.pred), calOf(l.pred), at(l.succ), calOf(l.succ)), `lien ${run}`).toBeGreaterThanOrEqual(0);

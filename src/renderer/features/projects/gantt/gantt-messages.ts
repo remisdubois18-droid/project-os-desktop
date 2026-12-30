@@ -4,7 +4,7 @@
  */
 import { formatDateFr, localDay } from '../../../../core/domain/dates';
 import { DEPENDENCY_TYPE_LABELS, effectiveTiming, isDefaultTiming, lagShort, timingLong, timingShort, type DependencyType } from '../../../../core/domain/link-timing';
-import type { DayHalves } from '../../../../core/domain/day-halves';
+import { halvesAfterDates, type DayHalves } from '../../../../core/domain/day-halves';
 import { decimalText, plural } from '../../../../core/domain/text';
 import { REPLACEMENT_END_LABEL } from '../../../../core/portfolio/dependencies';
 
@@ -258,8 +258,8 @@ export const RESCHEDULE_COL_BEFORE = 'Avant';
 export const RESCHEDULE_COL_AFTER = 'Après';
 export const RESCHEDULE_COL_SHIFT = 'Écart';
 export const rescheduleSpan = (s: { start: string; end: string }, halves?: DayHalves) => {
-  const [am, pm] = [halves?.start ? ' (après-midi)' : '', halves?.end ? ' (midi)' : ''];
-  return s.start === s.end ? `${formatDateFr(s.start)}${am || (pm && ' (matin)')}` : `${formatDateFr(s.start)}${am} → ${formatDateFr(s.end)}${pm}`;
+  const [first, last] = halvesAfterDates(s, halves);
+  return s.start === s.end ? `${formatDateFr(s.start)}${first}` : `${formatDateFr(s.start)}${first} → ${formatDateFr(s.end)}${last}`;
 };
 export const rescheduleShift = (n: number) => (n > 0 ? `+ ${days(n)} de travail` : n < 0 ? `− ${days(-n)} de travail` : 'durée recalée');
 export const rescheduleCount = (n: number) => `${n} ${n > 1 ? 'tâches à déplacer' : 'tâche à déplacer'}.`;
