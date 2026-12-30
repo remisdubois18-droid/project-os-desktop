@@ -97,6 +97,21 @@ test('trouver une fonction, la garder en favori, serrer les listes', async () =>
     await page.getByTestId('help-fonctions').getByRole('button', { name: /Kanban/ }).first().click();
     await expect(page.getByRole('heading', { level: 1, name: /Ranger les archives/ })).toBeVisible();
     await expect(rubriqueProjet(page, 'Kanban', { exact: true })).toHaveAttribute('aria-current', 'page');
+
+    // Projet archivé : son favori quitte le menu, « Mes favoris » le montre à part et permet de le retirer.
+    const { project } = await appelPont<{ project: { rev: number } }>(page, 'projects.get', { id: projectId });
+    const { rev } = await appelPont<{ rev: number }>(page, 'projects.close', { id: projectId, rev: project.rev, kind: 'approved', comment: 'Terminé' });
+    await appelPont(page, 'projects.archive', { id: projectId, rev });
+    await partie(page, 'Paramètres');
+    await expect(page.locator('[data-menu-favorites]')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Choisir mes favoris' }).click();
+    const favoris = page.getByRole('dialog', { name: 'Mes favoris' });
+    const cache = favoris.locator('[data-favorites-hidden]').getByRole('checkbox', { name: 'Refonte intranet' });
+    await expect(cache).toBeChecked();
+    await cache.click();
+    await expect(cache).toHaveCount(0);
+    await favoris.getByRole('button', { name: 'Enregistrer' }).click();
+    await expect(favoris).toBeHidden();
   } finally {
     await app.close();
   }
