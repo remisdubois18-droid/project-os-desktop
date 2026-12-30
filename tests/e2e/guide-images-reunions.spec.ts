@@ -179,7 +179,7 @@ test('images du guide : réunions', async () => {
     await appelPont(page, 'recordings.setNotice', {
       notice: { purpose: 'Rédiger le compte rendu, puis effacer le son.', controller: `${CAMILLE}, pilote du projet`, recipients: 'Les participants', contact: 'camille@exemple.fr', other: '' },
     });
-    await appelPont(page, 'recordings.setupRetention', { days: 365, justification: 'Retrouver ce qui a été dit pendant le projet.', auto: false });
+    await appelPont(page, 'recordings.setupRetention', { days: 180, justification: 'Retrouver ce qui a été dit pendant le projet.', auto: false });
     await ouvrirProjet(page, ACCUEIL);
     await ongletProjet(page, 'Réunions', { exact: true });
     await liste.getByRole('button', { name: /Atelier d’équipe/ }).click();

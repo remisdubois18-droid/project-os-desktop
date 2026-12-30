@@ -175,7 +175,7 @@ export function InviteDialog({ team, place, member, onClose }: { team: TeamActiv
                 <span className="hint team-check-hint">Peut inviter, retirer une personne et changer les profils. Partage les demandes et les arbitrages du portefeuille.</span>
               </span>
             </label>
-            <p className="muted small">Cette personne ne verra aucun projet avant que vous lui en ouvriez un. Dès son entrée, vous pourrez en ouvrir plusieurs en une fois.</p>
+            <p className="muted small">{team.projects.length > 0 ? 'Cette personne ne verra aucun projet avant que vous lui en ouvriez un. Dès son entrée, vous pourrez en ouvrir plusieurs en une fois.' : 'Cette personne ne verra aucun projet : aucun n’est encore partagé avec l’équipe. Partagez-en un, puis ouvrez-le-lui.'}</p>
           </>
         )}
       </form>

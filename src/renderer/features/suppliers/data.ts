@@ -15,6 +15,10 @@ export const useSuppliers = () => useQuery(() => call('suppliers.list', {}), [])
 /** Une fiche de l'annuaire n'est dans aucun projet : la changer ne fait rien relire d'eux. */
 const inProjects = (notices: readonly ChangeNotice[]) => notices.filter((n) => n.entityKind !== 'supplier');
 
+/** « Demandez-le à Ana ou Bo. » */
+export const askRight = (admins: readonly string[]): string =>
+  `Vous lisez l’annuaire. Pour le changer, il faut le droit « Fournisseurs »${admins.length === 0 ? ', que donne un administrateur de l’équipe' : `. Demandez-le à ${admins.length > 3 ? 'un administrateur de l’équipe' : admins.join(' ou ')}`}.`;
+
 export interface AllMarkets {
   projects: MarketProject[];
   failed: string[];

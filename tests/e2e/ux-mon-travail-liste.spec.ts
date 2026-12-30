@@ -124,8 +124,9 @@ test('UI-09 — encart vide masqué (S1) ; « Décisions à prendre » : même d
 
   const decisions = page.locator('[data-cockpit="my-work-decisions"]');
   await expect(decisions.locator('li[data-item-ref]')).toHaveCount(12);
-  // S1 (D-431) : l'encart sans élément ne s'affiche plus du tout.
-  await expect(page.locator('[data-cockpit="my-work-today"]')).toHaveCount(0);
+  // S1 (D-431) : un encart sans élément ne s'affiche pas. « À faire aujourd’hui » paraît, car il porte tout ce qui est ouvert (D-1225).
+  await expect(page.locator('[data-cockpit="my-work-today"]')).toBeVisible();
+  await expect(page.locator('[data-cockpit="my-work-proposals"]')).toHaveCount(0);
   await decisions.getByRole('button', { name: 'Voir les 14 éléments' }).click();
   const dialog = page.getByRole('dialog', { name: 'Décisions à prendre' });
   await expect(dialog).toBeVisible();

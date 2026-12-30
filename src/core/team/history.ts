@@ -11,8 +11,12 @@ export interface TeamHistory {
   writes(tables: readonly string[]): TeamWrite[];
   /** Cette ligne du Journal est venue d'une autre personne, avec un projet : l'auteur et le texte y sont écrits, pas prouvés. */
   isReceived(eventId: string): boolean;
+  /** Dernier lot reçu de chaque ordinateur, dans ce que toute l'équipe partage. */
+  received(): Record<string, number>;
+  /** De même, au moment où cet ordinateur est entré : ce qui précède n'est pas une nouvelle pour lui. */
+  knownAtEntry(): Record<string, number>;
 }
-export const NO_TEAM_HISTORY: TeamHistory = { writes: () => [], isReceived: () => false };
+export const NO_TEAM_HISTORY: TeamHistory = { writes: () => [], isReceived: () => false, received: () => ({}), knownAtEntry: () => ({}) };
 
 export interface TeamWrite {
   /** Le geste : ses écritures se lisent ensemble. */
@@ -24,6 +28,11 @@ export interface TeamWrite {
   at: string;
   by: string;
   mine: boolean;
+  /** Le lot d'où vient cette écriture. */
+  deviceId: string;
+  seq: number;
+  /** L'heure écrite précède ce que son ordinateur avait déjà reçu : l'horloge de cet ordinateur était en retard. */
+  late: boolean;
 }
 
 export interface SharedHistoryLine {
@@ -33,6 +42,8 @@ export interface SharedHistoryLine {
   by: string;
   mine: boolean;
   text: string;
+  /** Rangée à sa place, mais son heure est à vérifier (voir `TeamWrite.late`). */
+  late?: true;
 }
 export interface SharedHistory {
   lines: SharedHistoryLine[];
@@ -127,14 +138,19 @@ export function sharedHistory(writes: readonly TeamWrite[], local: readonly Loca
     if (same) same.push(s);
     else gestures.set(s.write.gesture, [s]);
   }
-  const lines = steps.flatMap((s, i): SharedHistoryLine[] => {
+  // Les envois arrivent dans l'ordre de leur date logique, qui suit toujours ce que leur auteur avait reçu. Une horloge en retard ne fait donc pas passer un
+  // changement avant ce qu'il change : il se range à l'heure de ce qui le précède.
+  let reached = -Infinity;
+  const lines = steps.flatMap((s, i): (SharedHistoryLine & { place: number })[] => {
+    const { id: entityId, at, by, mine, late } = s.write;
+    const place = late ? Math.max(reached, Date.parse(at)) : Date.parse(at);
+    reached = Math.max(reached, place);
     const text = tell(s, gestures.get(s.write.gesture)!);
-    const { id: entityId, at, by, mine } = s.write;
-    return text === null ? [] : [{ id: `${s.write.gesture} ${i}`, entityId, at, by, mine, text }];
+    return text === null ? [] : [{ id: `${s.write.gesture} ${i}`, entityId, at, by, mine, text, ...(late ? { late: true as const } : {}), place }];
   });
   const own = new Map<string, number[]>();
   for (const w of writes) if (w.mine) own.set(w.id, [...(own.get(w.id) ?? []), Date.parse(w.at)]);
-  const alone = local.filter((l) => !own.get(l.entityId)?.some((at) => Math.abs(at - Date.parse(l.at)) <= SAME_GESTURE_MS)).map((l) => ({ ...l, mine: false }));
-  const all = [...lines, ...alone].map((line, i) => ({ line, i })).sort((a, b) => Date.parse(b.line.at) - Date.parse(a.line.at) || b.i - a.i).map((x) => x.line);
+  const alone = local.filter((l) => !own.get(l.entityId)?.some((at) => Math.abs(at - Date.parse(l.at)) <= SAME_GESTURE_MS)).map((l) => ({ ...l, mine: false, place: Date.parse(l.at) }));
+  const all = [...lines, ...alone].map(({ place, ...line }, i) => ({ line, place, i })).sort((a, b) => b.place - a.place || b.i - a.i).map((x) => x.line);
   return { lines: all.slice(0, HISTORY_SHOWN_MAX), more: all.length > HISTORY_SHOWN_MAX };
 }

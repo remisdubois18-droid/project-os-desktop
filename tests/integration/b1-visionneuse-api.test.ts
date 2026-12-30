@@ -122,11 +122,13 @@ describe('PDF et images : octets rendus tels quels, sans LibreOffice', () => {
     }
   });
 
-  it('(e) format non pris en charge : UNSUPPORTED qui renvoie à l’aperçu du texte ou à l’éditeur du poste', async () => {
-    for (const name of ['note.txt', 'mail.eml', 'archive.zip', 'sansextension', 'dessin.svg']) {
+  it('(e) format non pris en charge : UNSUPPORTED qui renvoie à l’éditeur du poste, et à l’aperçu du texte seulement s’il lit ce format (D-1317)', async () => {
+    for (const [name, text] of [['note.txt', false], ['notes.md', false], ['mail.eml', true], ['archive.zip', false], ['sansextension', false], ['dessin.svg', false]] as const) {
       const doc = await importBytes(name, Buffer.from('contenu'));
       const e = await rejects(app.call('documents.viewVersion', { documentId: doc.item.id }), 'UNSUPPORTED');
-      expect(e.message, name).toMatch(/Aperçu du texte/);
+      expect(e.message.includes('Aperçu du texte'), name).toBe(text);
+      // Le conseil tient : l'aperçu du texte refuse les formats que la visionneuse n'y renvoie pas.
+      if (!text) await rejects(app.call('documents.previewFile', { documentId: doc.item.id }), 'UNSUPPORTED');
       expect(e.message, name).toMatch(/éditeur du poste/);
     }
   });

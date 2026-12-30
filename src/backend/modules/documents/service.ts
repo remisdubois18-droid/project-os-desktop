@@ -34,6 +34,7 @@ import { adapterOf } from './adapters';
 import { keptBindings } from '../../../core/documents/auto-bindings';
 import { applyCarriedValues, carryOverEventSuffix, carryOverSentence } from '../../../core/documents/reuse';
 import type { ListRestriction } from '../../../core/contracts/api/documents';
+import { isWritable } from '../../../core/documents/written-slots';
 import { plural } from '../../../core/domain/text';
 import { provideDocumentEvidence } from '../core/phases';
 import { type CarryOverParam, type ConvertedPieceText, DOCUMENT_ENTITY, type DetailsRow, type PreparedPieceContent, RESTRICTION_REPORT_KEY, type ReleveStaging, type VersionPlan, restrictionMap, storedRestriction, versionRead, workingFileName, writtenIds } from './service-support';
@@ -93,6 +94,8 @@ export class DocumentService extends DocumentReuse {
     templateVersionId?: string | undefined;
     carryOver?: CarryOverParam | undefined;
     restrictLists?: ListRestriction[] | undefined;
+    /** D-1312 : réponses de la personne aux emplacements « à rédiger ». Une nouvelle version ne reprend pas celles d'avant. */
+    written?: Record<string, string> | undefined;
     /** D-345 (`documents.generateMerged`) : valeurs d'une ligne de liste, nouveau document seulement. */
     merge?: StoredMerge | undefined;
   }): {
@@ -180,8 +183,13 @@ export class DocumentService extends DocumentReuse {
           const last = this.versionRows(item.id).filter((r) => r.source === 'generated').pop();
           merge = last ? storedMerge(parseJson<Record<string, unknown> | null>(last.report, null)) : null;
         }
+        for (const slot of Object.keys(p.written ?? {})) {
+          if (!isWritable(bindings, slot)) throw new PosError('VALIDATION', `Dans le modèle « ${t.name} », « ${slot} » n’est pas à rédiger par une personne : rien n’a été généré.`);
+          if (p.carryOver?.slots?.includes(slot)) throw new PosError('VALIDATION', `« ${slot} » est à la fois repris d’un autre document et écrit dans la fenêtre : gardez l’un des deux.`);
+        }
         const linked = buildRenderModel(bindings, ctx);
-        const built = merge ? applyMergedValues(linked, slots, merge, bindings) : linked;
+        const merged = merge ? applyMergedValues(linked, slots, merge, bindings) : linked;
+        const built = p.written ? applyCarriedValues(merged, p.written) : merged;
         const { relativePath, fileName } = this.versionPath(details, version);
         // Dossier des versions (ou du document) remplacé par un lien : refus avant le temporaire (D229-COPIES-SANS-LIEN (4)).
         this.assertPlaceOfVersions(details);

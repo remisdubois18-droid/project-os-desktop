@@ -12,11 +12,11 @@ Le menu de gauche vous mène à chaque partie du projet. Il montre le nom du pro
 |---|---|---|
 | **Tableau de bord** | Voir ce qui demande votre attention. | Tableau de bord, Points d’avancement, Analyses, Propositions |
 | **Tâches** | Suivre le travail à faire. | Actions, Kanban, Calendrier, Livrables, Suivi des sprints, Réserves et visites, Temps |
-| **Planning** | Voir et ajuster les dates. | Planning, Étapes et jalons, Programme, Références, Déploiement, Dépendances, Charge, Ressources, Lissage, Déroulés |
-| **Risques et décisions** | Suivre les risques et les décisions. | RAID, Registre des décisions, Suivi des changements, Changements, Exigences et preuves |
+| **Planning** | Voir et ajuster les dates. | Planning, Étapes et jalons, Programme, Références du planning, Déploiement, Dépendances, Charge, Ressources, Lissage, Déroulés |
+| **Risques et décisions** | Suivre les risques et les décisions. | RAID, Registre des décisions, Changements, Exigences et preuves |
 | **Réunions et communication** | Préparer les réunions et informer. | Réunions, Parties prenantes, Communications, Sondages, Formulaires |
 | **Budget et achats** | Suivre l’argent. | Budget, Marchés et achats |
-| **Documents** | Ranger et produire les documents. | Documents, Suivi des livrables, Schémas, Recette, Imports, Mises en production |
+| **Documents** | Ranger et produire les documents. | Documents, Schémas, Recette, Imports, Mises en production |
 | **Fiche projet** | Décrire le projet, le régler et retrouver son passé. | Fiche projet, Historique, Enseignements, Assistant IA, Connecteurs, Automatismes, Éléments supprimés |
 
 - Cliquez un volet : ses rubriques paraissent sous son nom, et la dernière consultée s’affiche.
@@ -28,6 +28,9 @@ Le menu de gauche vous mène à chaque partie du projet. Il montre le nom du pro
 - Certaines rubriques ont leur propre bouton, comme **Planifier une réunion** ou **Ajouter** dans **Documents**. D’autres n’en ont pas.
 - **Ajouter une rubrique…**, sous le menu, ajoute ce qui manque au projet : voir « Ajouter une rubrique » plus bas.
 - **Éléments supprimés**, sous le menu, montre les éléments supprimés.
+
+Le menu **Complet** montre deux rubriques de plus : **Suivi des changements** dans **Risques et décisions**, et **Suivi des livrables** dans
+**Documents**. Dans les autres menus, ce sont des affichages de **Changements** et de **Livrables**.
 
 Au clavier, **Ctrl + Maj + 1 à 8** ouvre un volet, dans l’ordre du menu. **Ctrl + N** fait comme le bouton **+ Action**.
 
@@ -54,7 +57,7 @@ Un projet commencé simplement peut avoir besoin, plus tard, de suivre ses achat
 - Vos éléments et leur historique sont gardés.
 - Si la méthode vient de Project OS, ou si d’autres projets la suivent, ce projet reçoit sa propre copie. Les prochaines versions de la méthode d’origine ne lui sont plus proposées.
 - Si la méthode est à vous et que d’autres projets la suivent, choisissez : pour ce projet seulement, ou pour la méthode.
-- Pour revenir en arrière, ouvrez la **Fiche projet**, cadre **Version de la méthode**, puis **Annuler le changement de version**. Si vous avez travaillé depuis, le bouton **Revenir à la version … en gardant le travail…** le remplace.
+- Pour revenir en arrière, ouvrez la **Fiche projet**, cadre **Version de la méthode**, puis **Annuler le changement de version**. Si vous avez travaillé depuis, le bouton **Revenir à … en gardant le travail…** le remplace.
 - Une rubrique ne peut pas être ajoutée si la méthode a déjà un type du même nom, réglé autrement. La fenêtre le dit.
 - Dans un projet partagé, seule la personne responsable du projet peut ajouter une rubrique.
 
@@ -468,7 +471,7 @@ Les encarts se lisent de haut en bas, du plus urgent au moins urgent.
 | **Blocages** | Ce qui est bloqué, en rouge avec une main, et ses jours de retard |
 | **En retard** | Les éléments non terminés dont l’échéance est passée |
 | **À venir** | Les prochaines actions qui ont une échéance |
-| **Décisions attendues** | Les décisions qui ne sont pas encore prises |
+| **Décisions à prendre** | Les décisions qui ne sont pas encore prises |
 | **Prochaine réunion** | La réunion à venir la plus proche |
 | **Prochain jalon** | Le jalon de l’étape en cours, sa date et ses prérequis remplis. Sans étapes, le prochain jalon daté |
 | **Prochaine action** | La première action à faire qui n’est pas déjà en retard |
@@ -545,8 +548,8 @@ Un graphique ne compte que le projet ouvert. Cliquez sur une barre ou un nombre 
 
 - Vos choix valent pour ce projet. Vos autres projets et la méthode ne changent pas.
 - **Exporter** revient une fois le tableau de bord enregistré.
-- Un tableau de bord personnalisé, ou composé par la méthode, montre tous ses encarts côte à côte. **À venir** et le repli
-  **Voir le détail** du bas n’y sont pas. C’est le cas de la plupart des méthodes prêtes à l’emploi.
+- Un tableau de bord composé par la méthode montre tous ses encarts côte à côte. **À venir** et le repli **Voir le détail** du bas n’y sont
+  pas. C’est le cas de la plupart des méthodes prêtes à l’emploi.
 - Pour avoir **À venir** malgré tout, ajoutez cet encart dans une méthode à vous, onglet **Tableau de bord** de « Méthodes ».
 - Si la méthode change de version, un message vous invite à vérifier votre tableau de bord. Cliquez sur **Compris** pour le fermer.
 - Un encart ajouté par la méthode est entouré d’un trait. Il porte la mention **Nouveau dans la méthode** pendant la personnalisation.
@@ -574,7 +577,7 @@ Kanban, le nombre de cartes par colonne, par responsable et par étiquette. Ces 
 - Le fichier reprend vos encarts, dans votre ordre, même ceux de **Voir le détail**. Un encart que vous avez retiré n’y est pas.
 - Ses listes sont complètes. Seules les dernières modifications s’arrêtent à huit, comme à l’écran.
 - Si la méthode suit la charge, les mesures de l’avancement y sont, avec leur règle et leurs sources.
-- **À venir** et la répartition des cartes n’y sont pas.
+- La répartition des cartes n’y est pas.
 - Un fichier qui existe déjà n’est remplacé qu’avec votre accord.
 
 **Imprimer**, à côté, ouvre la fenêtre d’impression de votre ordinateur. Seul le tableau de bord sort, sous le nom du projet et la
@@ -964,7 +967,7 @@ Le [chapitre 14](14-historique.md) explique chaque ligne en détail. Il décrit 
 Tous vos projets sont dans la partie **Portefeuille**, rubrique **Projets**. Cliquez sur un projet pour l’ouvrir. Sa carte donne sa méthode, le
 travail à faire ou terminé et le nombre d’éléments en retard. Le projet modifié en dernier est en tête.
 
-Le menu de gauche montre aussi vos projets actifs, 12 au plus, dans **Portefeuille** et dans **Ma journée**. S’il n’en montre que trois, cliquez sur **Voir les autres**.
+Le menu de gauche montre aussi vos projets actifs, 12 au plus, dans **Portefeuille** et dans **Ma journée**. S’il n’en montre que trois, un bouton placé dessous montre les autres.
 
 Trois raccourcis vous évitent de parcourir la liste :
 
