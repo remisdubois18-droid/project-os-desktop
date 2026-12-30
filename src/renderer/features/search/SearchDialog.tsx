@@ -13,7 +13,7 @@ import { call } from '../../api/client';
 import { useNavigation, type Route } from '../../shell/navigation';
 import { routeOf } from '../../shell/menu/model';
 import { requestAssistantQuestion } from '../../shell/menu/assistant-request';
-import { requestGuideSearch, requestHelpTopic } from '../../shell/menu/help-request';
+import { requestGuideSearch, requestHelpNews, requestHelpTopic } from '../../shell/menu/help-request';
 import { requestReminderSettings } from '../../shell/menu/reminders-request';
 import { currentProjectNav, subscribeProjectNav } from '../projects/current-project-nav';
 import { usePeople } from '../../components/people-context';
@@ -25,7 +25,7 @@ import { SearchCriteriaBar } from './SearchCriteria';
 import { readItemLink } from '../../../core/ui/launch-request';
 import { routeOfLink } from '../../shell/open-link';
 import { useSavedSearches } from './saved-searches';
-import { findGestures, type Gesture } from './gestures';
+import { findGestures, type FrameAct, type Gesture } from './gestures';
 import { readRecentNavs } from './recent-projects';
 import { SearchResults } from './SearchResults';
 import {
@@ -88,7 +88,19 @@ async function readTypes(): Promise<string[]> {
 
 const NO_GESTURES: readonly Gesture[] = [];
 
-export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** Rubriques de l'application présentes (S8). */ entries?: readonly { key: string; label: string }[] }) {
+export function SearchDialog({
+  onClose,
+  entries = [],
+  acts,
+  onAct,
+}: {
+  onClose(): void;
+  /** Rubriques de l'application présentes (S8). */
+  entries?: readonly { key: string; label: string }[];
+  /** Gestes du cadre possibles maintenant (favoris, verrouiller, fermer), et ce qui les fait. */
+  acts?: readonly FrameAct[];
+  onAct?(act: FrameAct): void;
+}) {
   const people = usePeople() ?? [];
   const { state, controller } = useSearch(undefined, (who) => searchedNames(people, who));
   const saved = useSavedSearches();
@@ -111,8 +123,8 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
   // D-1105 : un lien de fiche collé ici s'ouvre, comme d'un clic dans un message.
   const link = useMemo(() => readItemLink(state.query), [state.query]);
   const found = useMemo<readonly Gesture[]>(
-    () => (link ? [{ id: 'lien', label: 'Ouvrir la fiche de ce lien', where: 'Lien copié depuis une fiche', route: { kind: 'project', projectId: link.projectId, itemId: link.itemId } }] : findGestures(state.query, { entries, project: shownProject, recents: recents ?? [], routeOf })),
-    [link, state.query, entries, shownProject, recents],
+    () => (link ? [{ id: 'lien', label: 'Ouvrir la fiche de ce lien', where: 'Lien copié depuis une fiche', route: { kind: 'project', projectId: link.projectId, itemId: link.itemId } }] : findGestures(state.query, { entries, project: shownProject, recents: recents ?? [], acts, routeOf })),
+    [link, state.query, entries, shownProject, recents, acts],
   );
   // D-812 : les gestes « au plus proche » n'arrivent que si rien d'autre ne répond, jamais devant un élément trouvé.
   const close = found.some((g) => g.close);
@@ -164,7 +176,11 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
         return;
       }
       onClose();
-      if (g.action.kind === 'reminder-settings') requestReminderSettings();
+      if (g.action.kind === 'news') {
+        requestHelpNews();
+        navigate(g.route);
+      } else if (g.action.kind === 'frame') onAct?.(g.action.act);
+      else if (g.action.kind === 'reminder-settings') requestReminderSettings();
       else currentProjectNav()?.addSpace?.(g.action.space);
       return;
     }

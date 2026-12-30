@@ -15,6 +15,8 @@ export interface Starter {
   content: (title: string) => WorkTemplateContent;
 }
 
+const grid = (loads: (number | null)[][]): WorkTemplateContent => ({ kind: 'abacus', unit: 'j', note: '', sizes: ['Petite', 'Moyenne', 'Grande'], levels: ['Simple', 'Normale', 'Complexe'], loads });
+
 export const STARTERS: Record<WrittenKind, readonly Starter[]> = {
   page: PAGE_STARTERS.map((s) => ({ key: s.key, label: s.label, hint: s.hint, content: () => ({ kind: 'page', blocks: s.blocks.flatMap((b) => (b.kind === 'keep' ? [] : [b])) }) as WorkTemplateContent })),
   report: [
@@ -24,6 +26,10 @@ export const STARTERS: Record<WrittenKind, readonly Starter[]> = {
   survey: [
     { key: 'vide', label: 'Une seule question', hint: 'Vous écrivez toutes les autres.', content: (title) => ({ kind: 'survey', questionnaire: { title: title.slice(0, 200), intro: '', info: '', questions: [newQuestion([], 'Votre première question', 'text')] } }) },
     ...SURVEY_TEMPLATES.map((t) => ({ key: t.key, label: t.label, hint: t.description, content: (): WorkTemplateContent => ({ kind: 'survey', questionnaire: fromTemplate(t.key) }) })),
+  ],
+  abacus: [
+    { key: 'vide', label: 'Grille à remplir', hint: 'Trois tailles, trois complexités, et les cases à remplir.', content: () => grid([[null, null, null], [null, null, null], [null, null, null]]) },
+    { key: 'exemple', label: 'Exemple en jours', hint: 'Des chiffres inventés, pour voir comment cela marche. Remplacez-les par les vôtres.', content: () => grid([[0.5, 1, 2], [2, 3, 5], [5, 8, 13]]) },
   ],
 };
 

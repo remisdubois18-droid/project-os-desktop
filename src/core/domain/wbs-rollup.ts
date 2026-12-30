@@ -227,6 +227,18 @@ export function shownSpans(def: MethodDefinition, items: readonly Item[], typeKe
   return { parentIds, rolled, of: (item) => rolled(item) ?? planningSpan(def, item) };
 }
 
+/** Dernier jour du planning, la fin que montre le Gantt : la barre la plus tardive (`shownSpans`), annulés exclus ; `null` : rien de daté. Types au choix, tous par défaut. */
+export function plannedFinish(def: MethodDefinition, items: readonly Item[], typeKeys: readonly string[] = def.objectTypes.map((t) => t.key)): string | null {
+  const spans = shownSpans(def, items, typeKeys);
+  let end: string | null = null;
+  for (const i of items) {
+    if (i.deletedAt || !typeKeys.includes(i.typeKey) || stateCategory(def, i.typeKey, i.state) === 'cancelled') continue;
+    const span = spans.of(i);
+    if (span && (end === null || span.end > end)) end = span.end;
+  }
+  return end;
+}
+
 /** Types de l'arbre qui donne ses dates à une vue : le Planning a les siens, une autre vue suit le premier Planning de la méthode. */
 export function spanTypeKeys(def: MethodDefinition, view: ViewDef): readonly string[] {
   return (view.kind === 'timeline' ? view : (def.views.find((v) => v.kind === 'timeline') ?? view)).typeKeys;

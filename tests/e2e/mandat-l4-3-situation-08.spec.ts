@@ -105,7 +105,7 @@ test('situation 08 : 6 j pour 4 j, report (A) et renfort (B) comparés, A appliq
   await expect(decision.getByRole('button', { name: 'Consigner la décision' })).toBeDisabled();
   await decision.getByLabel('Projet de la décision').selectOption({ label: 'École Ferry' });
   await decision.getByRole('button', { name: 'Consigner la décision' }).click();
-  const editor = page.getByRole('dialog', { name: 'Décision — création' });
+  const editor = page.getByRole('dialog', { name: 'Ajouter : Décision' });
   await expect(editor).toBeVisible();
   await expect(editor.locator('#item-title')).toHaveValue('Arbitrage de charge : scénario A retenu (Claire)');
   expect(await decisions(ferry.id)).toEqual([]);

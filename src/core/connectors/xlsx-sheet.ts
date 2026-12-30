@@ -17,7 +17,7 @@
  *   (`styleFrom`, la dernière ligne de données) ; la zone utilisée (`dimension`) est mise à jour.
  * Fonctions pures : pas d'accès au disque.
  */
-import { parseXml, rootElement, serializeXml, type XmlElement } from '../documents/xml';
+import { parseXml, rootElement, serializeXml, type XmlElement, type XmlNode } from '../documents/xml';
 
 export interface XlsxCellEdit {
   /** Numéro de ligne du tableur (1 = première ligne). */
@@ -38,6 +38,8 @@ export interface XlsxSheetEdits {
   cleared: number[];
   /** Ligne dont les styles de cellule sont repris par les cellules des lignes ajoutées (dernière ligne de données). */
   styleFrom?: number;
+  /** Une case vide d'une ligne ajoutée reprend elle aussi l'aspect de la ligne modèle : un cadre reste entier (D-1279). */
+  styleEmpty?: boolean;
 }
 
 export interface XlsxSheetContext {
@@ -232,6 +234,29 @@ export function editSheetXml(sheetXml: string, edits: XlsxSheetEdits, ctx: XlsxS
     c.children.push({ type: 'element', name: `${p}is`, attrs: [], children: [t] });
   };
 
+  const newCell = (ref: string, style?: string): XmlElement => ({ type: 'element', name: `${p}c`, attrs: [{ name: 'r', raw: ref }, ...(style !== undefined ? [{ name: 's', raw: style }] : [])], children: [] });
+
+  /** Cases vides d'une ligne ajoutée, à l'aspect de la ligne modèle. La ligne se refait d'un coup : elle peut avoir des centaines de cases. */
+  const frameEmpty = (row: XmlElement, line: number): void => {
+    const there = new Map(cellsOf(row).map((x): [XmlNode, number] => [x.el, x.col]));
+    const taken = new Set(there.values());
+    const missing = [...modelStyles].filter(([col]) => !taken.has(col) && !inComputedRange(line, col)).sort(([a], [b]) => a - b);
+    if (missing.length === 0) return;
+    const next: XmlNode[] = [];
+    let k = 0;
+    const until = (limit: number): void => {
+      for (; k < missing.length && missing[k]![0] < limit; k++) next.push(newCell(`${columnLetters(missing[k]![0])}${line}`, missing[k]![1]));
+    };
+    const end = row.children.findLastIndex((c) => there.has(c)) + 1;
+    row.children.slice(0, end).forEach((c) => {
+      until(there.get(c) ?? 0);
+      next.push(c);
+    });
+    until(Infinity);
+    row.children = [...next, ...row.children.slice(end)];
+    removeAttr(row, 'spans');
+  };
+
   const setCell = (line: number, col: number, value: string | number, style?: string, always = false) => {
     const row = rowAt(line);
     const cells = cellsOf(row);
@@ -252,7 +277,7 @@ export function editSheetXml(sheetXml: string, edits: XlsxSheetEdits, ctx: XlsxS
       blocked.push(ref);
       return;
     }
-    const c: XmlElement = { type: 'element', name: `${p}c`, attrs: [{ name: 'r', raw: ref }, ...(style !== undefined ? [{ name: 's', raw: style }] : [])], children: [] };
+    const c = newCell(ref, style);
     writeValue(c, value);
     const after = cells.find((x) => x.col > col);
     const index = after ? row.children.indexOf(after.el) : row.children.length;
@@ -282,6 +307,7 @@ export function editSheetXml(sheetXml: string, edits: XlsxSheetEdits, ctx: XlsxS
       const { value, style } = typeof v === 'object' ? v : { value: v, style: undefined };
       if (value !== '') setCell(last, col, value, style === undefined ? modelStyles.get(col) : String(style), style !== undefined);
     });
+    if (edits.styleEmpty && modelStyles.size > 0) frameEmpty(rowAt(last), last);
   }
 
   // Zone utilisée : de A1 à la dernière cellule présente.

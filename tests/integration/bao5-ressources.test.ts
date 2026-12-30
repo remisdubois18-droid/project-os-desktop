@@ -44,13 +44,13 @@ describe('BAO-5 — module propre au poste et catalogue', () => {
     const m = BACKEND_MODULES.find((x) => x.id === 'resources')!;
     expect(m.replication).toEqual({ stationTables: TABLES, stationEventKinds: ['resource_rate', 'resource_assignment', 'resource_capacity'] });
     expect(m.tableScopes).toBeUndefined();
-    expect(m.migrations.map((x) => x.id)).toEqual(['resources.0001_init', 'resources.0002_capacities', 'resources.0003_project_rates']);
+    expect(m.migrations.map((x) => x.id)).toEqual(['resources.0001_init', 'resources.0002_capacities', 'resources.0003_project_rates', 'resources.0004_dated_rates']);
   });
 
   it('aucune colonne de nom dans les tables : des identifiants, des nombres, une empreinte, des colonnes « *_at » et « *_by »', async () => {
     const { a } = await world();
     const columns = (t: string) => db(a).all<{ name: string }>(`PRAGMA table_info(${t})`).map((c) => c.name);
-    expect(columns('resources_rates')).toEqual(['person_id', 'amount', 'currency', 'unit', 'updated_at', 'updated_by']);
+    expect(columns('resources_rates')).toEqual(['person_id', 'amount', 'currency', 'unit', 'updated_at', 'updated_by', 'later']);
     expect(columns('resources_assignments')).toEqual(['project_id', 'item_id', 'person_id', 'percent', 'updated_at', 'updated_by']);
     expect(columns('resources_known_people')).toEqual(['person_id', 'name_key']);
   });
@@ -71,8 +71,8 @@ describe('BAO-5 — taux d’une personne', () => {
     const { a, person } = await world();
     const marie = await person('Marie Durand');
     const set = await rate(a, marie, 457.25);
-    expect(set).toEqual({ personId: marie, conflict: false, entries: [{ sourcePersonId: marie, amount: 457.25, currency: '€', unit: 'j', updatedAt: expect.any(String), updatedBy: 'Testeur' }] });
-    expect(table(a, 'resources_rates')).toEqual([{ person_id: marie, amount: 457.25, currency: '€', unit: 'j', updated_at: set.entries[0]!.updatedAt, updated_by: 'Testeur' }]);
+    expect(set).toEqual({ personId: marie, conflict: false, entries: [{ sourcePersonId: marie, amount: 457.25, currency: '€', unit: 'j', later: [], updatedAt: expect.any(String), updatedBy: 'Testeur' }] });
+    expect(table(a, 'resources_rates')).toEqual([{ person_id: marie, amount: 457.25, currency: '€', unit: 'j', later: '[]', updated_at: set.entries[0]!.updatedAt, updated_by: 'Testeur' }]);
     expect((await a.call('resources.person', { personId: marie })).rate).toEqual(set);
     await rate(a, marie, 512.75);
     await rate(a, marie, null);

@@ -116,9 +116,20 @@ export function RequestsPage() {
           <p className="muted">Les besoins reçus, avant qu’ils deviennent des projets.</p>
           <SharingNote />
         </div>
-        <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>
-          Nouvelle demande
-        </Button>
+        <div className="page-header-actions">
+          <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>
+            Nouvelle demande
+          </Button>
+          {shown.length > 0 && (
+            <ScreenExportButton
+              testId="demandes"
+              title="Exporter les demandes"
+              intro={`${plural(shown.length, 'demande affichée', 'demandes affichées')}, avec leurs totaux, leurs besoins et leur dernière décision.`}
+              fileStem={`Demandes ${today}`}
+              onExport={(format, target) => call('documents.exportSheet', { sheet: { kind: 'requests', ids: shown.map((r) => r.id) }, today, format, targetPath: target.path, overwrite: target.replaceConfirmed })}
+            />
+          )}
+        </div>
       </header>
       <ErrorBanner error={requests.error} />
       <ErrorBanner error={moves.error} />
@@ -169,17 +180,6 @@ export function RequestsPage() {
               Rechercher une demande
             </label>
             <input id="demand-search" type="search" placeholder="Rechercher une demande" value={query} onChange={(e) => setQuery(e.target.value)} />
-            {shown.length > 0 && (
-              <span className="demand-export">
-                <ScreenExportButton
-                  testId="demandes"
-                  title="Exporter les demandes"
-                  intro={`${plural(shown.length, 'demande affichée', 'demandes affichées')}, avec leurs totaux, leurs besoins et leur dernière décision.`}
-                  fileStem={`Demandes ${today}`}
-                  onExport={(format, target) => call('documents.exportSheet', { sheet: { kind: 'requests', ids: shown.map((r) => r.id) }, today, format, targetPath: target.path, overwrite: target.replaceConfirmed })}
-                />
-              </span>
-            )}
           </div>
           <p className="muted small demand-totals" role="status">
             {totalsText(shown, all.length)}

@@ -282,6 +282,9 @@ export function PeopleList() {
   const [keep, setKeep] = useState('');
   const [absorb, setAbsorb] = useState('');
   const [merging, setMerging] = useState<readonly [string, string] | null>(null);
+  // D-1245 : demande d'accès d'une personne hors de la liste (un invité, le contact d'un fournisseur).
+  const [outside, setOutside] = useState('');
+  const [answering, setAnswering] = useState<string | null>(null);
 
   const people = useMemo(() => list.data?.people ?? [], [list.data]);
   // Un nom, une autre écriture ou une compétence ; ni casse ni accents.
@@ -342,13 +345,14 @@ export function PeopleList() {
           <section aria-labelledby="people-list-title" data-people="liste">
             <h3 id="people-list-title" aria-level={2}>Personnes ({people.length})</h3>
             {/* Audit de simplicité (S4, D-450) : inscrire une personne, le geste de la page, avant la liste. */}
+            <div className="people-tools">
             <form className="people-form" onSubmit={add} data-people="ajout">
               <div>
                 <label htmlFor="people-new-name">{asProfile ? 'Profil à inscrire' : 'Personne à inscrire'}</label>
                 <input id="people-new-name" value={name} maxLength={PERSON_NAME_MAX} onChange={(e) => setName(e.target.value)} disabled={busy} />
               </div>
               <Button type="submit" disabled={busy || !name.trim()}>
-                Inscrire dans la liste
+                {asProfile ? '+ Profil' : '+ Personne'}
               </Button>
               <label className="check">
                 <input type="checkbox" checked={asProfile} disabled={busy} onChange={(e) => setAsProfile(e.target.checked)} /> {PROFILE_CHECK}
@@ -357,11 +361,12 @@ export function PeopleList() {
             {(people.length >= SEARCH_FROM || search !== '') && (
               <div className="people-form" role="search">
                 <div>
-                  <label htmlFor="people-search">Chercher un nom ou une compétence</label>
+                  <label htmlFor="people-search">Rechercher un nom ou une compétence</label>
                   <input id="people-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
                 </div>
               </div>
             )}
+            </div>
             {people.length === 0 ? (
               <p className="muted">Aucune personne inscrite. Une personne choisie dans un champ « personne » y est inscrite.</p>
             ) : shown.length === 0 ? (
@@ -435,6 +440,27 @@ export function PeopleList() {
             </form>
             </OtherActions>
           </section>
+          <OtherActions label="Répondre à une personne qui n’est pas dans la liste…" openWhen={outside !== ''} testId="people-hors-liste">
+            <form
+              className="people-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                setAnswering(outside.trim());
+              }}
+            >
+              <div>
+                <label htmlFor="people-outside">Prénom et nom</label>
+                <input id="people-outside" value={outside} maxLength={PERSON_NAME_MAX} aria-describedby="people-outside-why" onChange={(e) => setOutside(e.target.value)} />
+              </div>
+              <Button type="submit" disabled={!outside.trim()}>
+                Tout ce qui la concerne
+              </Button>
+            </form>
+            <p className="hint" id="people-outside-why">
+              Pour un invité, un inscrit ou le contact d’un fournisseur qui demande ses données. Son nom n’est pas ajouté à la liste.
+            </p>
+          </OtherActions>
+          {answering !== null && <EverythingDialog person={{ name: answering }} onClose={() => setAnswering(null)} />}
           {distinct.length > 0 && (
             <section aria-labelledby="people-distinct-title" data-people="distinctes">
               <h3 id="people-distinct-title" aria-level={2}>

@@ -11,7 +11,9 @@ import { taskFields } from '../../../core/domain/all-tasks-list';
 import { filledRules, readyRules, ruleCount, rulesWords } from '../../../core/domain/filter-rules';
 import { ALL_TASKS_LISTS, type ListDisplay } from '../../../core/ui/layout';
 import { call } from '../../api/client';
+import { ListFilters } from '../../components/ListFilters';
 import { FilterRulesEditor } from '../../components/FilterRulesEditor';
+import { focusLost } from '../../components/focus-back';
 import { aliasChoice, usePeople } from '../../components/people-context';
 import { ScreenExportButton } from '../../components/print/ScreenExportDialog';
 import { exportColors } from '../../components/print/export-looks';
@@ -83,7 +85,7 @@ export function AllTasksPage() {
     if (!all || back === null) return;
     setBack(null);
     // Un geste fait pendant la lecture passe avant : le focus n'est rendu que si personne ne l'a.
-    if (document.activeElement && document.activeElement !== document.body) return;
+    if (!focusLost()) return;
     const find = (selector: string) => document.querySelector<HTMLElement>(`.all-tasks ${selector}`);
     const trigger = find(`[data-item-id="${CSS.escape(back)}"] :is(.kanban-card-open, .calendar-chip, .calendar-list button, .link-button)`) ?? (openedFrom ? find(openedFrom) : null);
     trigger?.scrollIntoView({ block: 'center', inline: 'nearest' });
@@ -134,35 +136,37 @@ export function AllTasksPage() {
   // Chaque filtre dit ce qu'il filtre par son premier choix : tous tiennent sur une ligne, sans titre au-dessus.
   const tools = (own?: ReactNode) => (
     <div className="all-tasks-filters" role="group" aria-label="Filtrer les tâches">
-      <select aria-label="Projet" value={filters.project} onChange={(e) => change({ project: e.target.value })}>
-        <option value="">Tous les projets</option>
-        {lostProject && <option value={filters.project}>Projet absent de cette page</option>}
-        {(all ?? []).map((p) => (
-          <option key={p.project.id} value={p.project.id}>
-            {p.project.name}
-          </option>
-        ))}
-      </select>
-      <select aria-label="Responsable" value={filters.person} onChange={(e) => change({ person: e.target.value })}>
-        <option value="">Tout le monde</option>
-        <option value={NOBODY}>Sans responsable</option>
-        {lostPerson && <option value={filters.person}>{filters.person}</option>}
-        {people.map((name) => (
-          <option key={name} value={name}>
-            {name}
-          </option>
-        ))}
-      </select>
-      <select aria-label="Échéance" value={filters.due} onChange={(e) => change({ due: e.target.value as DueFilter })}>
-        <option value="all">Toutes les échéances</option>
-        <option value="late">En retard</option>
-        <option value="week">Dans les 7 jours</option>
-        <option value="none">Sans échéance</option>
-      </select>
       <input type="search" aria-label="Rechercher" placeholder="Rechercher" maxLength={FILTER_VALUE_LENGTH} value={filters.text} onChange={(e) => change({ text: e.target.value })} />
-      <Button size="sm" aria-haspopup="dialog" onClick={() => setAsking(true)}>
-        {ready ? `Conditions (${ruleCount(ready)})…` : 'Conditions…'}
-      </Button>
+      <ListFilters active={[filters.project, filters.person, filters.due !== 'all', ready].filter(Boolean).length}>
+        <select aria-label="Projet" value={filters.project} onChange={(e) => change({ project: e.target.value })}>
+          <option value="">Tous les projets</option>
+          {lostProject && <option value={filters.project}>Projet absent de cette page</option>}
+          {(all ?? []).map((p) => (
+            <option key={p.project.id} value={p.project.id}>
+              {p.project.name}
+            </option>
+          ))}
+        </select>
+        <select aria-label="Responsable" value={filters.person} onChange={(e) => change({ person: e.target.value })}>
+          <option value="">Tout le monde</option>
+          <option value={NOBODY}>Sans responsable</option>
+          {lostPerson && <option value={filters.person}>{filters.person}</option>}
+          {people.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </select>
+        <select aria-label="Échéance" value={filters.due} onChange={(e) => change({ due: e.target.value as DueFilter })}>
+          <option value="all">Toutes les échéances</option>
+          <option value="late">En retard</option>
+          <option value="week">Dans les 7 jours</option>
+          <option value="none">Sans échéance</option>
+        </select>
+        <Button size="sm" aria-haspopup="dialog" onClick={() => setAsking(true)}>
+          {ready ? `Conditions (${ruleCount(ready)})…` : 'Conditions…'}
+        </Button>
+      </ListFilters>
       <ItemColorsButton colors={colors} />
       {active && (
         <Button variant="ghost" size="sm" onClick={() => change({ ...NO_FILTER, byProject: filters.byProject })}>
@@ -200,7 +204,7 @@ export function AllTasksPage() {
           title="Conditions"
           onClose={() => setAsking(false)}
           footer={
-            <Button variant="primary" onClick={() => setAsking(false)}>
+            <Button onClick={() => setAsking(false)}>
               Fermer
             </Button>
           }
@@ -215,19 +219,6 @@ export function AllTasksPage() {
           <p className="muted">{VIEWS.find((v) => v.key === view)!.lead}</p>
         </div>
         <div className="page-header-actions">
-        {count > 0 && (
-          <ScreenExportButton
-            testId="all-tasks"
-            title="Exporter les tâches"
-            intro={view === 'list' ? `Votre liste telle qu’affichée (${counted(count)}) : ses colonnes, son ordre et ses totaux, avec le retard en plus.` : `Ce que la page montre (${counted(count)}) : projet, statut, responsable, début et échéance.`}
-            notes={['Les filtres de la page s’appliquent au fichier.', ...(shown.some((p) => p.tasks.some((t) => colors.byId.has(t.item.id))) ? ['Vos couleurs y sont aussi, avec ce que chacune veut dire.'] : [])]}
-            formatDetails={{ xlsx: 'classeur d’une feuille, avec de vraies dates' }}
-            fileStem={`taches-${today}`}
-            onExport={(format, target) =>
-              call('documents.exportSheet', { sheet: exported(), today, format, targetPath: target.path, overwrite: target.replaceConfirmed })
-            }
-          />
-        )}
         <div className="gantt-switch" role="radiogroup" aria-label="Affichage des tâches">
           {VIEWS.map((v) => (
             <label key={v.key} className={`gantt-switch-option${v.key === view ? ' is-checked' : ''}`}>
@@ -244,6 +235,19 @@ export function AllTasksPage() {
             </label>
           ))}
         </div>
+        {count > 0 && (
+          <ScreenExportButton
+            testId="all-tasks"
+            title="Exporter les tâches"
+            intro={view === 'list' ? `Votre liste telle qu’affichée (${counted(count)}) : ses colonnes, son ordre et ses totaux, avec le retard en plus.` : `Ce que la page montre (${counted(count)}) : projet, statut, responsable, début et échéance.`}
+            notes={['Les filtres de la page s’appliquent au fichier.', ...(shown.some((p) => p.tasks.some((t) => colors.byId.has(t.item.id))) ? ['Vos couleurs y sont aussi, avec ce que chacune veut dire.'] : [])]}
+            formatDetails={{ xlsx: 'classeur d’une feuille, avec de vraies dates' }}
+            fileStem={`taches-${today}`}
+            onExport={(format, target) =>
+              call('documents.exportSheet', { sheet: exported(), today, format, targetPath: target.path, overwrite: target.replaceConfirmed })
+            }
+          />
+        )}
         </div>
       </header>
       <ErrorBanner error={q.error} />

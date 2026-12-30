@@ -3,9 +3,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { findProvider } from '../../src/core/providers/catalog';
-import { defaultLimits, endpointSettings, testMaxTokens } from '../../src/core/providers/endpoint-settings';
+import { defaultLimits, endpointSettings, testMaxTokens, testTimeoutSeconds } from '../../src/core/providers/endpoint-settings';
 import { assistantModels, isServiceAddress, KEY_SERVICES, preferredModel } from '../../src/core/providers/key-services';
-import { ANTHROPIC_MAX_TOKENS, buildChatRequest, parseChatResponse, parseModelsResponse } from '../../src/core/providers/protocols';
+import { ANTHROPIC_MAX_TOKENS, buildChatRequest, CONTEXT_TOO_LONG, httpError, parseChatResponse, parseModelsResponse } from '../../src/core/providers/protocols';
 
 const bodyOf = (id: string, apiVersion: string | null = null) => {
   const d = findProvider(id)!;
@@ -25,9 +25,31 @@ describe('limite de longueur', () => {
   });
   it('un service en ligne laisse la place à la réflexion, une IA du poste reste modeste', () => {
     expect(defaultLimits(findProvider('openai')!).maxTokens).toBeGreaterThan(defaultLimits(findProvider('mistral')!).maxTokens);
-    expect(defaultLimits(findProvider('ollama')!)).toEqual({ maxTokens: 2048, timeoutSeconds: 60 });
-    expect(testMaxTokens(findProvider('ollama')!)).toBe(16);
-    expect(testMaxTokens(findProvider('gemini')!)).toBeGreaterThan(500);
+    expect(defaultLimits(findProvider('ollama')!)).toEqual({ maxTokens: 2048, timeoutSeconds: 300 });
+  });
+  it('D-1266 : le test laisse réfléchir une IA de ce poste, et attend qu’elle charge son modèle', () => {
+    expect(testMaxTokens(undefined)).toBe(1024);
+    expect(testMaxTokens(64)).toBe(1024);
+    expect(testMaxTokens(8000)).toBe(8000);
+    const ollama = findProvider('ollama')!;
+    expect(testTimeoutSeconds(ollama, true, undefined)).toBe(300);
+    expect(testTimeoutSeconds(ollama, true, 45)).toBe(45);
+    expect(testTimeoutSeconds(findProvider('generic')!, false, 600)).toBe(30);
+    expect(testTimeoutSeconds(findProvider('mistral')!, false, undefined)).toBe(30);
+    expect(testTimeoutSeconds(findProvider('claude-code')!, false, undefined)).toBe(120);
+  });
+  it('D-1266 : un texte trop long pour le modèle est dit en français, avec ce qu’il faut faire', () => {
+    for (const error of [
+      { message: 'request (8045 tokens) exceeds the available context size (4096 tokens), try increasing it' },
+      { message: 'request (8045 tokens) exceeds it', type: 'exceed_context_size_error' },
+      { message: 'This model’s maximum context length is 4096 tokens.', code: 'context_length_exceeded' },
+    ]) {
+      const e = httpError(400, JSON.stringify({ error }));
+      expect(e.kind).toBe('too_large');
+      expect(e.kept.startsWith(CONTEXT_TOO_LONG)).toBe(true);
+      expect(e.kept).not.toContain('tokens');
+    }
+    expect(httpError(400, JSON.stringify({ error: { message: 'champ inconnu' } })).kind).toBe('bad_request');
   });
 });
 

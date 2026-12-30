@@ -27,8 +27,9 @@ Une **exigence** est ce que le projet doit respecter : une loi, une norme, un co
 certificat, une attestation, un procès-verbal. Ouvrez le volet **Risques et décisions** du projet, puis **Exigences et preuves**.
 
 1. Cliquez sur **+ Exigence** et écrivez-la.
-2. Sur sa ligne, cliquez sur **Ajouter une preuve**. Joignez le fichier et notez **Valable jusqu’au**.
-3. Quand la preuve est bonne, ouvrez **Toutes les preuves** et cliquez sur **Accepter**.
+2. Sur sa ligne, cliquez sur **Ajouter une preuve**. Notez **Valable jusqu’au**, puis cliquez sur **Créer**.
+3. Ouvrez la fiche de la preuve et joignez-y le fichier.
+4. Quand la preuve est bonne, ouvrez **Toutes les preuves** et cliquez sur **Accepter**.
 
 | Mention | Ce qu’elle veut dire |
 |---|---|
@@ -41,7 +42,7 @@ certificat, une attestation, un procès-verbal. Ouvrez le volet **Risques et dé
 
 - Une preuve compte seulement une fois acceptée. Son dernier jour compte encore.
 - Sans date de fin, une preuve est valable sans limite.
-- Une exigence peut demander plusieurs preuves : remplissez **Nombre de preuves demandées** dans sa fiche. Elle devient « Couverte » quand toutes sont là.
+- Une exigence peut demander plusieurs preuves : remplissez **Preuves demandées** dans sa fiche. Elle devient « Couverte » quand toutes sont là.
 - Une assurance ou une habilitation se suit seule : laissez **Exigences couvertes** vide.
 - Pour être prévenu plus tôt, remplissez **Prévenir avant la fin (jours)** dans la fiche de la preuve.
 - « Couverte » ne veut pas dire « respectée ». Le logiciel compte les preuves, une personne vérifie.
@@ -66,7 +67,7 @@ Le prochain contrôle est proposé si **Contrôle tous les (mois)** est rempli d
 Ouvrez le volet **Réunions et communication** du projet, puis **Formations**. Une formation a des **sessions** : une date, un lieu, un nombre de places.
 
 1. Cliquez sur **+ Formation**. Notez ses places par session et, si elle se refait, **À refaire après (mois)**.
-2. Cliquez sur **+ Session** pour lui donner une date et un lieu.
+2. Cliquez sur **+ Session de formation** pour lui donner une date et un lieu.
 3. Cliquez sur **Inscrire…**. Choisissez les personnes, ou collez une liste avec un nom par ligne, suivi si possible de son
    adresse de courriel.
 
@@ -116,8 +117,9 @@ Ouvrez le volet **Réunions et communication** du projet, puis **Invités et pro
 | **Invités** | Chaque personne, son invitation et sa réponse |
 | **Accueil** | Les personnes attendues, à cocher quand elles arrivent |
 
-1. Ajoutez les moments, avec leur date, leur horaire (par exemple « 9 h à 10 h 30 ») et leur salle.
-2. Cliquez sur **Ajouter des invités…** et collez une liste : nom, organisation, courriel. Seul le nom est obligatoire.
+1. Cliquez sur **Ajouter : temps fort** pour chaque moment, avec sa date, son horaire (par exemple « 9 h à 10 h 30 ») et sa salle.
+2. Cliquez sur **Ajouter des invités…** et collez une liste, une personne par ligne : « Nom ; organisation ; courriel ». Le
+   point-virgule sépare les trois. Seul le nom est obligatoire.
 3. Cliquez sur **Inviter…**. L’envoi se passe comme pour une convocation : un message par personne, un aperçu, votre accord.
 4. À chaque réponse reçue, cliquez sur **Vient** ou **Ne vient pas**.
 
@@ -126,6 +128,8 @@ Ouvrez le volet **Réunions et communication** du projet, puis **Invités et pro
 **À savoir :**
 
 - Deux moments qui se croisent dans une même salle, ou pour la même personne qui anime, sont signalés au-dessus de la grille et dans leur case.
+- Un moment peut passer minuit, par exemple « 22 h à 1 h ». Il est comparé à ceux du lendemain.
+- **Accueil** trouve aussi une personne qui n’avait pas répondu ou avait dit non. Sa ligne le précise, et vous pouvez cocher son arrivée.
 - Le logiciel ne lit pas les réponses reçues par courriel : vous les notez.
 - Une personne peut être invitée à tout l’événement ou à certains moments seulement.
 - Le nom d’un invité n’entre pas dans la liste des personnes. N’écrivez que ce qui sert à l’accueillir.

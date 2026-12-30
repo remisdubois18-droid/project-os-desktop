@@ -91,9 +91,10 @@
   .layout:not(.nav-hidden) .sidebar:has(.sidebar-ws-acts > .btn + .btn) .sidebar-ws { padding-right: 106px; }
 
   /* Projet ouvert : son nom et « Changer » sur une ligne. */
-  .layout:not(.nav-hidden) .project-menu-head { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; padding: 0 2px 0 9px; }
+  .layout:not(.nav-hidden) .project-menu-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin: 0 0 4px; padding: 0 2px 0 9px; }
   .layout:not(.nav-hidden) .project-menu-head .sidebar-ws-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .layout:not(.nav-hidden) .project-menu-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Un nom long prend toute la ligne, « Autre projet » passe dessous : le nom du projet compte plus que le lien (D-1294). */
+  .layout:not(.nav-hidden) .project-menu-name { flex: 1 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .layout:not(.nav-hidden) .project-menu-head .sidebar-link { flex: none; min-height: 24px; }
   .layout:not(.nav-hidden) .project-menu .nav-item { min-height: 30px; padding-top: 3px; padding-bottom: 3px; }
   .layout:not(.nav-hidden) .project-space + .project-space { margin-top: 0; }

@@ -20,6 +20,7 @@
  * (`pvBlockingReserves`), la fenêtre de génération ne s'ouvre pas, un panneau d'alerte le dit et offre le procès-verbal de refus ou
  * d'ajournement (même fenêtre, phrase du refus en tête). La décision reste en texte libre, écrite par la personne (Q21).
  */
+import { formatDayOf } from '../../components/dates';
 import { useMemo, useState, type ReactNode } from 'react';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { Item, Link, MilestoneDecision, Project } from '../../../core/contracts/entities';
@@ -28,6 +29,7 @@ import { formatDateFr } from '../../../core/domain/dates';
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { itemRightNote, itemWritable, readOnlyNote, typesWritable } from '../../../core/domain/project-writable';
 import { qualityOverview, type AnomalyCounts, type CampaignSummary, type QualityOverview, type ReserveRow, type ReserveStatus } from '../../../core/quality/campaigns';
+import { campaignListsLeftToFill } from '../../../core/documents/library-deliverables';
 import { matrixShown } from '../../../core/quality/traceability';
 import { resolveQualityConfig, type QualityConfig } from '../../../core/quality/config';
 import { failedExecutions, linkedReserveCounts, pvBlockingReserves } from '../../../core/quality/chains';
@@ -40,14 +42,14 @@ import type { LinkedCall } from '../../components/linked-create';
 import { useReserveFollow } from '../../components/reserve-follow';
 import { plural } from '../../components/text';
 import { Button, EmptyState } from '../../components/ui';
-import { PageActions } from '../../components/page-actions';
 import { MoreRow, useSliced } from '../../components/slice-row';
 import { isCopy } from '../projects/copy-text';
 import { MethodUpdateNote } from '../projects/MethodUpdateNote';
 import { StateBadge } from '../projects/StateBadge';
-import type { GenerateDocumentRequest, ProjectContext } from '../types';
+import type { GenerateDocumentRequest, PreparedTemplate, ProjectContext } from '../types';
 import { CampaignRun, runLabel, type RunRequest } from './CampaignRun';
 import { FailedExecutions } from './FailedExecutions';
+import { OpenAnomalies } from './OpenAnomalies';
 import { TraceabilityMatrix } from './TraceabilityMatrix';
 import { ALREADY_PREPARED, preparedTestIds, prepareCampaign, undoPreparation, type PrepareResult, type QualityCall, type UndoResult } from './prepare';
 
@@ -84,7 +86,7 @@ export async function openProcesVerbal(p: {
    * publiée pour un type Document du projet (même geste que « Créer un livrable… »). Refus : `PvPrepareError` avec la phrase du geste,
    * la fenêtre ne s'ouvre pas (jamais un autre modèle proposé à sa place). Absent : comportement d'avant.
    */
-  prepare?: ((docTypeKey: string) => Promise<{ ok: true } | { ok: false; message: string }>) | undefined;
+  prepare?: ((docTypeKey: string) => Promise<PreparedTemplate>) | undefined;
   /** Réserves bloquantes ouvertes : seulement pour le procès-verbal de refus ou d'ajournement (phrase du refus en tête). */
   blocking?: readonly Item[];
 }): Promise<void> {
@@ -102,11 +104,27 @@ export async function openProcesVerbal(p: {
   }
   // Jamais un autre modèle (la note de cadrage) proposé à la place du procès-verbal quand la préparation est offerte.
   if (!proposed && p.prepare && !templates.some((t) => t.publishedVersion !== null && isPvCopy(t))) throw new PvPrepareError(PV_NOT_READY);
+  // D-1312 : une copie préparée avant cette décision laisse vides les listes que la méthode sait remplir. Une copie complète passe devant
+  // elle ; sans copie complète, le même geste en prépare une. L'ancienne n'est ni modifiée ni retirée.
+  if (p.prepare && docTypes[0]) {
+    const copies = templates.filter((t) => t.publishedVersion !== null && !!t.typeKey && docTypes.includes(t.typeKey) && isPvCopy(t));
+    const read = await Promise.all(copies.map((t) => p.read('documents.getTemplate', { templateId: t.id }, projectId)));
+    const leftToFill = read.filter((t) => t && campaignListsLeftToFill(t.versions.find((v) => v.version === t.publishedVersion)?.bindings ?? [], def));
+    const complete = copies.filter((c) => !leftToFill.some((t) => t!.id === c.id));
+    if (leftToFill.length > 0 && complete.length === 0) {
+      // Le même type de document que la copie d'avant : la nouvelle prend sa place.
+      const prepared = await p.prepare(leftToFill[0]!.typeKey ?? docTypes[0]);
+      if (prepared.ok && prepared.templateId) {
+        templates = (await p.read('documents.listTemplates', { projectId }, projectId)) ?? [];
+        proposed = prepared.templateId;
+      }
+    } else if (leftToFill.length > 0 && complete.length === 1) proposed = complete[0]!.id;
+  }
   const detail = proposed ? await p.read('documents.getTemplate', { templateId: proposed }, projectId) : null;
   const published = detail?.versions.find((v) => v.status === 'published' && v.version === detail.publishedVersion);
   // Listes : les correspondances de toutes les versions publiées (une version plus ancienne, choisie dans la fenêtre, ne rouvre pas une liste).
   const listBindings = detail ? detail.versions.filter((v) => v.status === 'published').flatMap((v) => v.bindings) : null;
-  p.generate(pvDialogProps({ def, config: p.config, items: p.ctx.items, campaign: p.campaign, templates, docTypes, bindings: published?.bindings ?? null, listBindings, blocking: p.blocking }));
+  p.generate(pvDialogProps({ def, config: p.config, items: p.ctx.items, campaign: p.campaign, templates, docTypes, bindings: published?.bindings ?? null, listBindings, blocking: p.blocking, chosen: proposed }));
 }
 
 /** Le modèle de procès-verbal n'a pas pu être préparé (FUN-N18) : la phrase du geste est dite près du bouton. */
@@ -136,7 +154,7 @@ export async function requestProcesVerbal(p: {
   read: PvRead;
   generate: (request: GenerateDocumentRequest) => void;
   refuse: (campaign: Item, blocking: Item[]) => void;
-  prepare?: ((docTypeKey: string) => Promise<{ ok: true } | { ok: false; message: string }>) | undefined;
+  prepare?: ((docTypeKey: string) => Promise<PreparedTemplate>) | undefined;
 }): Promise<'opened' | 'refused'> {
   const blocking = pvBlockingReserves(p.ctx.method.definition, p.config, p.ctx.items, p.campaign.id, p.links);
   if (blocking.length > 0) {
@@ -243,7 +261,6 @@ function CampaignsTable(p: { ctx: Pick<ProjectContext, 'openItem' | 'items'>; de
             <th scope="col">Abandonnés</th>
             <th scope="col">{overview.anomalyScope === 'tests' ? ANOMALIES_ALL_CAMPAIGNS : 'Anomalies ouvertes'}</th>
             <th scope="col">Réserves ouvertes</th>
-            {pv && <th scope="col">Procès-verbal</th>}
           </tr>
         </thead>
         <tbody>
@@ -251,11 +268,18 @@ function CampaignsTable(p: { ctx: Pick<ProjectContext, 'openItem' | 'items'>; de
             <tr key={c.id} data-campaign={c.ref}>
               <th scope="row">
                 <ItemLink ctx={ctx} item={byId.get(c.id)} id={c.id} />
-                {onRun && c.executions.total > 0 && (
+                {((onRun && c.executions.total > 0) || (pv && byId.has(c.id))) && (
                   <div className="quality-run">
-                    <Button size="sm" onClick={() => onRun({ campaignId: c.id })} aria-label={`${runLabel(c.executions)} de la campagne ${c.ref} — ${c.title}`} data-quality="derouler-campagne">
-                      {runLabel(c.executions)}
-                    </Button>
+                    {onRun && c.executions.total > 0 && (
+                      <Button size="sm" onClick={() => onRun({ campaignId: c.id })} aria-label={`${runLabel(c.executions)} de la campagne ${c.ref} — ${c.title}`} data-quality="derouler-campagne">
+                        {runLabel(c.executions)}
+                      </Button>
+                    )}
+                    {pv && byId.has(c.id) && (
+                      <Button size="sm" disabled={pv.busy} onClick={() => pv.open(byId.get(c.id)!)} aria-label={`${PV_BUTTON} de la campagne ${c.ref} — ${c.title}`} data-quality="proces-verbal">
+                        {PV_BUTTON}
+                      </Button>
+                    )}
                   </div>
                 )}
               </th>
@@ -272,18 +296,9 @@ function CampaignsTable(p: { ctx: Pick<ProjectContext, 'openItem' | 'items'>; de
                 <span data-count="reserves">{c.reserves.open + c.reserves.blocked}</span>
                 <LinkedReserves counts={linkedReserveCounts(p.def, p.config, ctx.items, c.id, p.links)} />
               </td>
-              {pv && (
-                <td>
-                  {byId.has(c.id) && (
-                    <Button disabled={pv.busy} onClick={() => pv.open(byId.get(c.id)!)} aria-label={`${PV_BUTTON} de la campagne ${c.ref} — ${c.title}`} data-quality="proces-verbal">
-                      {PV_BUTTON}
-                    </Button>
-                  )}
-                </td>
-              )}
             </tr>
           ))}
-          <MoreRow slice={rows} what="campagnes" span={pv ? 10 : 9} />
+          <MoreRow slice={rows} what="campagnes" span={9} />
         </tbody>
       </table>
       {overview.anomalyScope === 'tests' && (
@@ -382,7 +397,7 @@ function MilestoneReserves({
           <li key={d.id}>
             <blockquote className="quality-quote">{d.reserves}</blockquote>
             <span className="small muted">
-              {d.decidedBy}, {formatDateFr(d.decidedAt.slice(0, 10))}
+              {d.decidedBy}, {formatDayOf(d.decidedAt)}
             </span>
             {follow?.(d)}
           </li>
@@ -520,7 +535,7 @@ export function nothingText(config: QualityConfig): string {
 }
 
 export function RecetteView(p: {
-  ctx: Pick<ProjectContext, 'openItem' | 'items' | 'project'> & Partial<Pick<ProjectContext, 'createItem'>>;
+  ctx: Pick<ProjectContext, 'openItem' | 'items' | 'project'>;
   def: MethodDefinition;
   config: QualityConfig;
   overview: QualityOverview;
@@ -563,27 +578,14 @@ export function RecetteView(p: {
   const showAnomalies = overview.anomalies.open > 0;
   const nothingYet = !showCampaigns && !showAnomalies && !hasReserves;
   const showMatrix = matrixShown(config, ctx.items);
-  const requirementKey = config.requirements && config.tests ? config.requirements.typeKey : undefined;
-  // Page encore vide : tout ce qui la commence. Ensuite, une exigence s'ajoute encore d'ici (D-870).
-  const starts = nothingYet ? [config.tests?.typeKey, config.campaigns?.typeKey] : [];
-  const createTypes = [...starts, requirementKey].flatMap((k) => def.objectTypes.filter((t) => t.key === k));
   return (
     <div className="quality" data-quality="onglet">
       {p.newer}
-      {p.exporter && <div className="quality-inline">{p.exporter}</div>}
+      {p.exporter}
       {nothingYet && !showMatrix && (
         <div data-quality="vide">
           <EmptyState title={nothingText(config)} />
         </div>
-      )}
-      {writable && createTypes.length > 0 && (
-        <PageActions>
-          {createTypes.map((t, i) => (
-            <Button key={t.key} variant={nothingYet && i === 0 ? 'primary' : 'secondary'} onClick={() => ctx.createItem?.(t.key)}>
-              + {t.label}
-            </Button>
-          ))}
-        </PageActions>
       )}
       {isCopy(ctx.project) && <p className="banner banner-info">{PARTIAL_TEXT}</p>}
       {!writable && <p className="banner banner-info">{note ?? READ_ONLY_TEXT}</p>}
@@ -605,22 +607,7 @@ export function RecetteView(p: {
         </section>
       )}
       {p.failed}
-      {config.anomalies && showAnomalies && (
-        <section className="quality-block" aria-labelledby="quality-anomalies-title" data-quality="anomalies">
-          <h2 id="quality-anomalies-title">Anomalies ouvertes</h2>
-          {overview.anomalies.open === 0 ? (
-            <p className="muted">Aucune anomalie ouverte.</p>
-          ) : (
-            <ul className="quality-inline">
-              {overview.anomalies.bySeverity.map((s) => (
-                <li key={s.key ?? '-'} data-severity={s.key ?? ''}>
-                  {s.label} : <strong>{s.count}</strong>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
+      {config.anomalies && showAnomalies && <OpenAnomalies ctx={ctx} def={def} counts={overview.anomalies} rows={overview.openAnomalies} />}
       {config.reserves && hasReserves && (
         <section className="quality-block" aria-labelledby="quality-reserves-title" data-quality="bloc-reserves">
           <h2 id="quality-reserves-title">Réserves</h2>
@@ -647,6 +634,12 @@ export function RecetteView(p: {
       {p.runDialog}
     </div>
   );
+}
+
+/** Ce qui se crée depuis « Recette » (D-1289) : la campagne d'abord, puis ce que la page liste, selon la méthode. */
+export function recetteCreateTypes(def: MethodDefinition): string[] {
+  const c = resolveQualityConfig(def).config;
+  return [c?.campaigns, c?.tests, c?.requirements, c?.reserves, c?.anomalies].flatMap((role) => (role ? [role.typeKey] : []));
 }
 
 /** Droits sur les types d'éléments de la recette, dans un projet partagé (D-535). */

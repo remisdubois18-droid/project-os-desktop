@@ -8,6 +8,8 @@ import { projectPrefix } from '../../../core/domain/qualified-ref';
 import { searchFold } from '../../../core/domain/search-text';
 import { compareRiskLines, kindOfRisk, type RiskLine } from '../../../core/raid/all-projects';
 import { call } from '../../api/client';
+import { focusLost } from '../../components/focus-back';
+import { ListFilters } from '../../components/ListFilters';
 import { OverdueTag } from '../../components/overdue';
 import { ScreenExportButton } from '../../components/print/ScreenExportDialog';
 import { MoreButton, sliceWith, SLICE } from '../../components/slices';
@@ -75,7 +77,7 @@ export function AllRisksPage() {
     if (!all || back === null) return;
     setLimit(drawn);
     setBack(null);
-    if (document.activeElement && document.activeElement !== document.body) return;
+    if (!focusLost()) return;
     const line = document.querySelector<HTMLElement>(`.all-risks [data-item-id="${CSS.escape(back)}"] .link-button`);
     line?.scrollIntoView({ block: 'center' });
     (line ?? heading.current)?.focus({ preventScroll: true });
@@ -117,37 +119,39 @@ export function AllRisksPage() {
       {all && all.length > 0 && (
         <>
           <div className="all-tasks-filters" role="group" aria-label="Filtrer les risques et les problèmes">
-            <select aria-label="Nature" value={filters.kind} onChange={(e) => change({ kind: e.target.value as Kind })}>
-              <option value="">Risques et problèmes</option>
-              <option value="risk">Risques</option>
-              <option value="problem">Problèmes</option>
-              <option value="opportunity">Opportunités</option>
-            </select>
-            <select aria-label="Projet" value={filters.project} onChange={(e) => change({ project: e.target.value })}>
-              <option value="">Tous les projets</option>
-              {lostProject && <option value={filters.project}>Projet absent de cette page</option>}
-              {projects.map((p) => (
-                <option key={p.project.id} value={p.project.id}>
-                  {p.project.name}
-                </option>
-              ))}
-            </select>
-            <select aria-label="Responsable" value={filters.person} onChange={(e) => change({ person: e.target.value })}>
-              <option value="">Tout le monde</option>
-              <option value={NOBODY}>Sans responsable</option>
-              {lostPerson && <option value={filters.person}>{filters.person}</option>}
-              {people.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-            <select aria-label="Échéance" value={filters.due} onChange={(e) => change({ due: e.target.value as Filters['due'] })}>
-              <option value="">Toutes les échéances</option>
-              <option value="late">En retard</option>
-              <option value="none">Sans échéance</option>
-            </select>
             <input type="search" aria-label="Rechercher" placeholder="Rechercher" value={filters.text} onChange={(e) => change({ text: e.target.value })} />
+            <ListFilters active={[filters.kind, filters.project, filters.person, filters.due].filter(Boolean).length}>
+              <select aria-label="Nature" value={filters.kind} onChange={(e) => change({ kind: e.target.value as Kind })}>
+                <option value="">Risques et problèmes</option>
+                <option value="risk">Risques</option>
+                <option value="problem">Problèmes</option>
+                <option value="opportunity">Opportunités</option>
+              </select>
+              <select aria-label="Projet" value={filters.project} onChange={(e) => change({ project: e.target.value })}>
+                <option value="">Tous les projets</option>
+                {lostProject && <option value={filters.project}>Projet absent de cette page</option>}
+                {projects.map((p) => (
+                  <option key={p.project.id} value={p.project.id}>
+                    {p.project.name}
+                  </option>
+                ))}
+              </select>
+              <select aria-label="Responsable" value={filters.person} onChange={(e) => change({ person: e.target.value })}>
+                <option value="">Tout le monde</option>
+                <option value={NOBODY}>Sans responsable</option>
+                {lostPerson && <option value={filters.person}>{filters.person}</option>}
+                {people.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+              <select aria-label="Échéance" value={filters.due} onChange={(e) => change({ due: e.target.value as Filters['due'] })}>
+                <option value="">Toutes les échéances</option>
+                <option value="late">En retard</option>
+                <option value="none">Sans échéance</option>
+              </select>
+            </ListFilters>
             <label className="check">
               <input type="checkbox" checked={filters.closed} onChange={(e) => change({ closed: e.target.checked })} /> Montrer les terminés
             </label>
@@ -167,7 +171,7 @@ export function AllRisksPage() {
               <table className="table" aria-label="Risques et problèmes de tous les projets">
                 <thead>
                   <tr>
-                    <th scope="col">Titre</th>
+                    <th scope="col" className="col-title">Titre</th>
                     <th scope="col">Projet</th>
                     <th scope="col">Nature</th>
                     <th scope="col">Niveau</th>

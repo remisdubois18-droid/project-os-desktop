@@ -71,9 +71,9 @@ async function menuDe(page: Page, titre: string, entree: string): Promise<void> 
   await carte(page, titre).click({ button: 'right', position: { x: 12, y: 12 } });
   await page.getByTestId(`kanban-card-menu-${entree}`).click();
 }
-/** Thème appliqué, fondus de couleur terminés. */
+/** Thème appliqué, fondus de couleur terminés. Les titres fixes (D-1295), liés au défilement, ne finissent jamais : ils ne sont pas attendus. */
 async function theme(page: Page, nom: 'light' | 'dark'): Promise<void> {
-  await page.evaluate(`document.documentElement.setAttribute('data-theme', '${nom}'); Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)))`);
+  await page.evaluate(`document.documentElement.setAttribute('data-theme', '${nom}'); Promise.all(document.getAnimations().filter((a) => a.timeline === document.timeline && a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)))`);
 }
 /** Aucune violation grave ou critique, en clair et en sombre. */
 async function verifierAccessibilite(page: Page, ecran: string): Promise<void> {

@@ -31,6 +31,7 @@ import c22 from '../../../../docs/guide/22-exigences-formations.md?raw';
 import c23 from '../../../../docs/guide/23-argent-a-recevoir.md?raw';
 import c24 from '../../../../docs/guide/24-reserves-visites-suites.md?raw';
 import lexique from '../../../../docs/guide/LEXIQUE.md?raw';
+import modelesRgpd from '../../../../docs/guide/MODELES-RGPD.md?raw';
 import serveur from '../../../../docs/guide/SERVEUR-EQUIPE.md?raw';
 import microsoft from '../../../../docs/exploitation/microsoft-365-dsi.md?raw';
 import google from '../../../../docs/exploitation/google-administrateur.md?raw';
@@ -94,7 +95,7 @@ const GROUPS: readonly (readonly [string, Readonly<Record<string, string>>])[] =
       'studio/08-migrer-un-projet': s08,
     },
   ],
-  ['Pour le service informatique', { 'SERVEUR-EQUIPE': serveur, 'exploitation/microsoft-365-dsi': microsoft, 'exploitation/google-administrateur': google }],
+  ['Pour le service informatique', { 'SERVEUR-EQUIPE': serveur, 'MODELES-RGPD': modelesRgpd, 'exploitation/microsoft-365-dsi': microsoft, 'exploitation/google-administrateur': google }],
   ['Les mots', { LEXIQUE: lexique }],
 ];
 export interface GuideChapter {
@@ -130,7 +131,7 @@ let parts: readonly GuidePart[] | null = null;
 /** Découpé à la première recherche seulement. */
 const allParts = () => (parts ??= GUIDE_CHAPTERS.flatMap(guideParts));
 
-const SEARCH_LABEL = 'Chercher dans le guide';
+const SEARCH_LABEL = 'Rechercher dans le guide';
 
 /** Le même champ, à l'ouverture de l'Aide : il mène au guide, sur les réponses. */
 export function GuideStart({ onSearch }: { onSearch: (query: string) => void }) {
@@ -145,14 +146,15 @@ export function GuideStart({ onSearch }: { onSearch: (query: string) => void }) 
       <label htmlFor={id}>{SEARCH_LABEL}</label>
       <input id={id} type="search" value={query} maxLength={200} autoComplete="off" onChange={(e) => setQuery(e.target.value)} />
       <Button type="submit" disabled={query.trim() === ''}>
-        Chercher
+        Rechercher
       </Button>
     </form>
   );
 }
 
-export function GuideHelp({ search = '' }: { search?: string }) {
-  const [file, setFile] = useState(GUIDE_CHAPTERS[0]!.file);
+/** `open` : chapitre ouvert d'abord (D-1248) ; inconnu, le guide s'ouvre au début. */
+export function GuideHelp({ search = '', open }: { search?: string; open?: string | undefined }) {
+  const [file, setFile] = useState((GUIDE_CHAPTERS.find((c) => c.file === open) ?? GUIDE_CHAPTERS[0]!).file);
   const [query, setQuery] = useState(search);
   const sought = useDeferredValue(query);
   const found = useMemo(() => (sought.trim() === '' ? null : searchGuide(allParts(), sought)), [sought]);

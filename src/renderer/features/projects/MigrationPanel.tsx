@@ -5,6 +5,7 @@
  * `derivedFromKey`) sont proposées comme les autres versions ; jamais le retour vers un ancêtre. La disposition personnelle
  * du tableau de bord (rangée par clé de méthode) est reprise pour la copie si aucun projet ne l'utilise encore (stu-T4-c).
  */
+import { formatDayOf } from '../../components/dates';
 import { projectSheetFields } from '../../../core/vat';
 import { METHOD_VERSION_ANCHOR } from '../../components/anchor-focus';
 import { WordHelp } from '../../components/word-help';
@@ -13,7 +14,6 @@ import type { FieldValue, LeftBehindDecision, LeftBehindItem, LeftBehindRecord, 
 import { diffMethods } from '../../../core/domain/method-diff';
 import { CHANGES, changeLines, limitNote, summaryLine } from '../../../core/studio/diff';
 import { brokenTemplates, stopWords } from '../../../core/studio/method-projects';
-import { formatDateFr } from '../../../core/domain/dates';
 import { joinReasons } from '../../../core/domain/text';
 import { findState, findWorkflow, TRAIT_LABELS } from '../../../core/domain/method-model';
 import { displayValue, itemNames, type ItemNames } from '../../../core/domain/fields';
@@ -58,7 +58,7 @@ export function resolutionsOf(choices: Readonly<Record<string, LeftBehindDecisio
 
 /** Une décision enregistrée, en mots : « Non applicable : projet géré sous la version 1.0.0 — validé par Marie le 11/11/2026 ». */
 export function recordWords(r: Pick<LeftBehindRecord, 'decision' | 'version' | 'decidedBy' | 'decidedAt'>): string {
-  const when = formatDateFr(r.decidedAt.slice(0, 10));
+  const when = formatDayOf(r.decidedAt);
   return r.decision === 'not_applicable' ? `${LEFT_BEHIND_WORDS.notApplicable(r.version)} — validé par ${r.decidedBy} le ${when}` : `${LEFT_BEHIND_WORDS.complete} — décidé par ${r.decidedBy} le ${when}`;
 }
 

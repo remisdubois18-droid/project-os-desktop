@@ -20,9 +20,9 @@ import {
 describe('conservation', () => {
   const now = new Date('2026-10-31T00:00:00Z');
   const items = [
-    { id: 'a', createdAt: '2026-09-01T00:00:00Z', deletedAt: null },
-    { id: 'b', createdAt: '2026-10-30T00:00:00Z', deletedAt: null },
-    { id: 'c', createdAt: '2026-08-01T00:00:00Z', deletedAt: '2026-09-01T00:00:00Z' },
+    { id: 'a', startAt: '2026-09-01T00:00:00Z', deletedAt: null },
+    { id: 'b', startAt: '2026-10-30T00:00:00Z', deletedAt: null },
+    { id: 'c', startAt: '2026-08-01T00:00:00Z', deletedAt: '2026-09-01T00:00:00Z' },
   ];
   it('sans règle : rien n’est supprimé (aucune durée par défaut)', () => {
     expect(retentionCutoff(null, now)).toBeNull();

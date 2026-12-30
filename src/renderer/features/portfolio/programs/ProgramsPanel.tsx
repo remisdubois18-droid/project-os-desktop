@@ -15,6 +15,7 @@ import { Sign } from '../../../components/icons';
 import { OtherActions } from '../../../components/OtherActions';
 import { ProgressBar } from '../../../components/progress-bar';
 import { plural } from '../../../components/text';
+import { PageActions } from '../../../components/page-actions';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../../components/ui';
 import { UncountedNotice } from '../../../components/UncountedNotice';
 import { useRunner } from '../../../components/use-runner';
@@ -179,7 +180,7 @@ function ProgramCard({ program: p, rows, goals, today, onOpen }: { program: Port
           )}
           {t.overdue > 0 && <span className="report-late">{`${t.overdue} en retard`}</span>}
           {f.lateDays > 0 && <span className="report-late">{lateBy('Fin dépassée', countLate(p.endsOn!, today, p.owner))}</span>}
-          {f.over !== null && <span className="program-over">{`Enveloppe dépassée de ${money(f.over, p.currency)}`}</span>}
+          {f.over !== null && <span className="program-over">{`Enveloppe dépassée de ${money(f.over, f.overCurrency)}`}</span>}
         </span>
       )}
       {f.gain && <span className="program-card-goals">{`Gain : ${gainSentence(f.gain, p.currency)}`}</span>}
@@ -266,12 +267,12 @@ export function ProgramsPanel({ today }: { today: string }) {
           </EmptyState>
         ) : (
           <>
-            <div className="program-part">
-              <span className="muted">Projets clôturés et archivés compris.</span>
+            <PageActions>
               <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>
                 Nouveau programme
               </Button>
-            </div>
+            </PageActions>
+            <p className="muted">Projets clôturés et archivés compris.</p>
             <ul className="program-cards">
               {active.map((p) => (
                 <ProgramCard key={p.id} program={p} rows={rows} goals={live} today={today} onOpen={() => setOpenId(p.id)} />

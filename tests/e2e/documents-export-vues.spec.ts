@@ -62,7 +62,7 @@ test('vue Liste : « Exporter… » en .csv puis .xlsx, avec la recherche et le 
   await ongletProjet(page, 'Actions', { exact: true });
   await expect(page.locator('tbody tr')).toHaveCount(3);
   // Options de l'écran : éléments terminés masqués.
-  await page.getByLabel('Masquer les éléments terminés ou annulés').check();
+  await page.getByLabel('Masquer les terminés').check();
   await expect(page.locator('tbody tr')).toHaveCount(2);
 
   // 1. Export CSV.

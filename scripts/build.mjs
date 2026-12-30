@@ -135,4 +135,6 @@ const complet = process.env.POS_DIST_COMPLET === '1';
 writeFileSync(`dist/${NOTICES_FILE}`, `${noticesText(net.bundled.values())}\n${nativeNotices({ complet })}`);
 writeFileSync(`dist/${COMPONENTS_FILE}`, `${JSON.stringify(componentsList({ version: pkg.version, stamp, bundled: net.bundled.values(), complet }), null, 2)}\n`);
 copyFileSync('resources/LOGICIELS-LIBRES.txt', 'dist/LOGICIELS-LIBRES.txt');
+// Licence de Project OS (D-1252), lue dans l'Aide et livrée à côté des avis.
+copyFileSync('LICENSE', 'dist/LICENCE-PROJECT-OS.txt');
 console.log(`Build terminé : dist/ (version ${pkg.version}, construction ${stamp.commit}${stamp.dirty ? ' avec modifications non enregistrées' : ''}, ${net.bundled.size} paquets regroupés, avis dans dist/${NOTICES_FILE}, liste des composants dans dist/${COMPONENTS_FILE})`);

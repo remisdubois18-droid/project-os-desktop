@@ -51,7 +51,7 @@ export function printZone(root: string, win: Window = window): boolean {
 
 export function PrintButton({ root, label = 'Imprimer' }: { root: string; label?: string }) {
   return (
-    <Button size="sm" onClick={() => printZone(root)} data-print={root} title="Imprimer cet écran (boîte d’impression du système)">
+    <Button onClick={() => printZone(root)} data-print={root} title="Imprimer cet écran (boîte d’impression du système)">
       {label}
     </Button>
   );

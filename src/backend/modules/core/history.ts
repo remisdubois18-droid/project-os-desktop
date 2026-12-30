@@ -1,9 +1,9 @@
 /** Lecture de l'historique (UC-37). L'écriture passe exclusivement par `WorkspaceSession.record`. */
-import type { Change, HistoryEvent, LinkEnd } from '../../../core/contracts/entities';
-import type { StateCategory } from '../../../core/contracts/method';
+import type { Change, HistoryEvent } from '../../../core/contracts/entities';
 import { parseJson } from '../../util/json';
 import { liveEvent } from '../../workspace/aside-events';
 import type { WorkspaceSession } from '../../workspace/session';
+import { toLinkEnd, type LinkEndRow } from './link-end';
 
 interface EventRow {
   seq: number;
@@ -33,32 +33,6 @@ export const toEvent = (r: EventRow): HistoryEvent => ({
   changes: parseJson<Change[]>(r.changes, []),
   data: parseJson<unknown>(r.data, null),
   correlationId: r.correlation_id,
-});
-
-/**
- * Ligne `link_ends` (lot L5, §D1/D8 — même lecture que `links.ts`, recopiée ici : ce fichier-là appartient au lot
- * L5-3 en vol). La charge D8 est renvoyée telle que stockée ; les valeurs absentes replient plutôt que de mentir.
- */
-interface LinkEndRow {
-  item_id: string;
-  project_id: string;
-  ref: string | null;
-  title: string | null;
-  state_label: string | null;
-  category: string | null;
-  deleted: number | null;
-  computed_at: string | null;
-}
-
-const toLinkEnd = (r: LinkEndRow): LinkEnd => ({
-  itemId: r.item_id,
-  projectId: r.project_id,
-  ref: r.ref ?? '',
-  title: r.title ?? '',
-  stateLabel: r.state_label,
-  category: (r.category ?? null) as StateCategory | null,
-  deleted: r.deleted === 1,
-  computedAt: r.computed_at ?? '',
 });
 
 /** Paramètres de lecture ; `includeIncomingLinks` n'a d'effet qu'avec `projectId` (EC-14, lot R1). */

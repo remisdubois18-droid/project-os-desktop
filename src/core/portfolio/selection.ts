@@ -4,7 +4,9 @@
  * impose. Ce qui manque (score, coût, charge) n'est jamais inventé : l'élément reste dehors et l'écran dit pourquoi. Deux devises ne
  * s'additionnent pas. Le résultat est une proposition, jamais une décision.
  */
+import { sameMoney } from './currency';
 import type { PortfolioSelection, SelectionCandidate, SelectionEntry, SelectionKind, SelectionMode } from '../contracts/api/portfolio-selection';
+import { withUnit } from '../domain/spacing';
 import { plural } from '../domain/text';
 import { formatAmount, formatMoney, roundAmount, sumAmounts } from '../finance/format';
 
@@ -38,9 +40,12 @@ export interface SelectionRow {
   kept: boolean;
   reason: SelectionReason;
   score: number | null;
-  /** Coût compté dans la devise de l'essai ; null : inconnu ou dans une autre devise. */
+  /** Coût compté dans la devise de l'essai ; null : inconnu ou dans une autre monnaie. */
   cost: number | null;
-  /** Coût et devise d'origine quand la devise n'est pas celle de l'essai. */
+  /**
+   * Coût et devise d'origine quand la devise n'est pas celle de l'essai. Avec un `cost`, la monnaie est la même et seule la base de TVA
+   * diffère (« € HT » dans un essai en « € ») : le coût est compté tel quel, et l'essai le dit (D-1220).
+   */
   foreign: { cost: number; currency: string } | null;
   costTyped: boolean;
   /** Demande d'origine qui donne le coût, tant que le budget du projet est vide. */
@@ -157,6 +162,7 @@ export function solveSelection(limits: SelectionLimits, candidates: readonly Sel
     const e = entries.get(selectionKey(c));
     const typed = e?.cost ?? null;
     const same = c.currency === limits.currency;
+    const near = sameMoney(c.currency, limits.currency);
     return {
       kind: c.kind,
       id: c.id,
@@ -166,7 +172,7 @@ export function solveSelection(limits: SelectionLimits, candidates: readonly Sel
       kept: false,
       reason: 'better_mix',
       score: c.score,
-      cost: typed ?? (same ? c.cost : null),
+      cost: typed ?? (near ? c.cost : null),
       foreign: typed === null && !same && c.cost !== null ? { cost: c.cost, currency: c.currency } : null,
       costTyped: typed !== null,
       ...(typed === null && c.costFrom !== undefined ? { costFrom: c.costFrom } : {}),
@@ -185,7 +191,7 @@ export function solveSelection(limits: SelectionLimits, candidates: readonly Sel
     else if (r.mode === 'out') r.reason = 'forced_out';
     else if (r.score === null) r.reason = 'no_score';
     // Sans limite de budget, un coût absent n'empêche rien ; avec une limite, il ne peut pas être compté.
-    else if (r.foreign && limits.budget !== null) r.reason = 'other_currency';
+    else if (r.foreign && r.cost === null && limits.budget !== null) r.reason = 'other_currency';
     else if (r.cost === null && limits.budget !== null) r.reason = 'no_cost';
     else if (r.loadDays === null && limits.loadDays !== null) r.reason = 'no_load';
     else if (r.score <= 0) r.reason = 'no_value';
@@ -262,12 +268,26 @@ export const scoreShare = (o: Pick<SelectionOutcome, 'score' | 'scoreAll'>): num
 /** Un total auquel il manque un chiffre est un minimum : « (1 sans coût) », vide sinon. */
 export const lacking = (n: number, what: 'coût' | 'charge'): string => (n > 0 ? ` (${n} sans ${what})` : '');
 
+/** « Dont 1 coût en € HT, compté tel quel : l’essai est en €. » (D-1220) ; vide : aucun. */
+export function asIsText(currency: string, rows: readonly SelectionRow[]): string {
+  const from = rows.filter((r) => r.kept && r.cost !== null && r.foreign !== null).map((r) => r.foreign!.currency);
+  if (from.length === 0) return '';
+  return `Dont ${plural(from.length, 'coût', 'coûts')} en ${[...new Set(from)].sort((a, b) => a.localeCompare(b, 'fr')).join(' ou en ')}, ${from.length > 1 ? 'comptés tels quels' : 'compté tel quel'} : l’essai est en ${currency}.`;
+}
+
+/** Coût d'une ligne avec sa devise : celle d'origine, tant que la personne ne l'a pas écrit elle-même ; `null` : pas de coût. */
+export const rowCostText = (r: Pick<SelectionRow, 'cost' | 'foreign' | 'costFrom'>, currency: string): string | null =>
+{
+  const [cost, unit] = r.foreign ? [r.foreign.cost, r.foreign.currency] : [r.cost, currency];
+  return cost === null ? null : `${withUnit(formatMoney(cost), unit)}${r.costFrom ? ` (d’après ${r.costFrom})` : ''}`;
+};
+
 /** Texte proposé pour l'arbitrage. Aucun nom : ils sont dans les lignes, d'où un projet effacé peut être retiré. */
 export function decisionText(s: Pick<PortfolioSelection, 'budget' | 'currency' | 'loadDays'>, o: SelectionOutcome): string {
   const money = (n: number) => `${formatMoney(n)} ${s.currency}`;
   // Les jours ne se disent que s'ils limitent l'essai, comme à l'écran.
   const days = s.loadDays === null ? '' : `, ${formatAmount(o.loadDays)} j${lacking(o.keptWithoutLoad, 'charge')} sur ${formatAmount(s.loadDays)}`;
-  return `${plural(o.kept, 'élément retenu', 'éléments retenus')} sur ${o.rows.length}, pour ${money(o.cost)}${lacking(o.keptWithoutCost, 'coût')}${s.budget !== null ? ` sur un budget de ${money(s.budget)}` : ''}${days}.`;
+  return `${plural(o.kept, 'élément retenu', 'éléments retenus')} sur ${o.rows.length}, pour ${money(o.cost)}${lacking(o.keptWithoutCost, 'coût')}${s.budget !== null ? ` sur un budget de ${money(s.budget)}` : ''}${days}. ${asIsText(s.currency, o.rows)}`.trim();
 }
 
 /** Ordre d'affichage : retenus d'abord, puis le meilleur score ; sans score à la fin. */

@@ -13,7 +13,7 @@ import {
 } from '../contracts/project-relay';
 import { PROJECT_FILE_EXTENSION, type ProjectFileReason } from '../contracts/project-file';
 import { canonicalJson } from './canonical';
-import { addDays } from './dates';
+import { addDays, localDay } from './dates';
 import { UUID_PATTERN } from './ids';
 import { displayText, findForbiddenKey, isCleanText, isListableName, projectFileName } from './project-file';
 import { hasInvisibleChar } from './text';
@@ -333,9 +333,9 @@ export function summarizeAbsence(file: readonly AbsenceEvent[], localIds: Readon
   for (const e of file) {
     if (localIds.has(e.id) || seen.has(e.id)) continue;
     seen.add(e.id);
-    const day = /^\d{4}-\d{2}-\d{2}/.test(e.at) ? e.at.slice(0, 10) : '0000-00-00';
+    const day = /^\d{4}-\d{2}-\d{2}/.test(e.at) ? localDay(e.at) : '0000-00-00';
     const who = displayText(e.actorName) || 'Une personne';
-    if (since !== null && day < since.slice(0, 10)) inconsistent = true;
+    if (since !== null && day < localDay(since)) inconsistent = true;
     const trace = Object.hasOwn(TRACE_ACTIONS, e.action) && (e.entityKind === 'project_file' || e.entityKind === 'project_relay') ? TRACE_ACTIONS[e.action] : undefined;
     if (trace) {
       const motive = trace === 'taken_over' && e.motive !== undefined ? displayText(e.motive) || null : null;

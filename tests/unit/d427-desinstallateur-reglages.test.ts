@@ -1,9 +1,8 @@
 /**
  * D-427 (OPS-N05) — case « Effacer aussi les réglages et les clés gardées sur ce poste » du désinstallateur Windows :
  * décochée par défaut, limitée au dossier des réglages (%APPDATA%\Project OS), jamais en mode silencieux, à une mise
- * à jour ni pour une installation « pour tous les utilisateurs ». Le script est lu et vérifié ; la compilation par
- * makensis est faite dans installateur-sans-libreoffice.test.ts (le banc y insère la page). Rien n'est exécuté sous
- * Windows ici.
+ * à jour ni pour une installation « pour tous les utilisateurs ». Le script est lu et vérifié ; la construction par
+ * electron-builder est faite dans installateur-sans-libreoffice.test.ts. Rien n'est exécuté sous Windows ici.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -12,9 +11,8 @@ import { describe, expect, it } from 'vitest';
 const nsh = readFileSync(resolve('build/installer.nsh'), 'utf8');
 const pkg = JSON.parse(readFileSync(resolve('package.json'), 'utf8')) as { productName?: string };
 const builder = readFileSync(resolve('electron-builder.yml'), 'utf8');
-const banc = readFileSync(resolve('tests/fixtures/nsis/banc-installateur.nsi'), 'utf8');
-const page = nsh.slice(nsh.indexOf('!macro customUnWelcomePage'), nsh.indexOf('!macro customUnInstall'));
-const unInstall = nsh.slice(nsh.indexOf('!macro customUnInstall'));
+const page = nsh.slice(nsh.indexOf('!macro customUnWelcomePage'), nsh.indexOf('!macro customUnInstall\n'));
+const unInstall = nsh.slice(nsh.indexOf('!macro customUnInstall\n'));
 
 describe('désinstallateur : effacer aussi les réglages (D-427)', () => {
   it('le dossier visé est le dossier des réglages, nommé d\'après le productName de package.json, rien d\'autre', () => {
@@ -64,10 +62,14 @@ describe('désinstallateur : effacer aussi les réglages (D-427)', () => {
     expect(unInstall).toMatch(/MessageBox MB_OK\|MB_ICONEXCLAMATION "Certains réglages n'ont pas pu être effacés[^"]*" \/SD IDOK/);
   });
 
-  it('banc de compilation : page du désinstallateur avant MUI_UNPAGE_INSTFILES, comme electron-builder', () => {
-    const un = banc.slice(banc.indexOf('!else', banc.indexOf('!ifndef BUILD_UNINSTALLER')));
-    expect(un.indexOf('!insertmacro customUnWelcomePage')).toBeGreaterThanOrEqual(0);
-    expect(un.indexOf('!insertmacro customUnWelcomePage')).toBeLessThan(un.indexOf('!insertmacro MUI_PAGE_INSTFILES'));
-    expect(un.indexOf('!insertmacro customUnWelcomePage')).toBeLessThan(un.indexOf('!insertmacro MUI_UNPAGE_INSTFILES'));
+  it('deux installations : la case vient après « laquelle retirer ? », posée une seule fois (IW-14, D-1305)', () => {
+    expect(page.indexOf('!insertmacro PAGE_INSTALL_MODE')).toBeGreaterThan(0);
+    expect(page.indexOf('!insertmacro PAGE_INSTALL_MODE')).toBeLessThan(page.indexOf('UninstPage custom un.posSettingsPage'));
+    // La question d'electron-builder, posée entre nos deux crochets, est coupée par cette constante, et par elle seule.
+    const amont = readFileSync(resolve('node_modules/app-builder-lib/templates/nsis/assistedInstaller.nsh'), 'utf8');
+    const un = amont.slice(amont.indexOf('customUnWelcomePage'));
+    expect(un).toMatch(/customUnWelcomePage[\s\S]*!ifndef INSTALL_MODE_PER_ALL_USERS\s*!insertmacro PAGE_INSTALL_MODE\s*!endif[\s\S]*MUI_UNPAGE_INSTFILES[\s\S]*customUninstallPage/);
+    expect(page).toMatch(/!insertmacro PAGE_INSTALL_MODE\n!define INSTALL_MODE_PER_ALL_USERS\n/);
+    expect(nsh).toMatch(/!macro customUninstallPage\n {2}!undef INSTALL_MODE_PER_ALL_USERS\n!macroend/);
   });
 });

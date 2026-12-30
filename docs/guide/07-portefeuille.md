@@ -16,9 +16,12 @@ Le portefeuille réunit tous vos projets. Il montre ce qui bloque, ce qui attend
 | Réserver une salle ou du matériel | **Matériel et salles** |
 | Noter un besoin et y répondre | **Demandes** |
 | Composer une page de chiffres | **Rapports** |
-| Comparer, choisir, répartir le travail | **Vue d’ensemble**, puis **Autres vues** |
+| Comparer, choisir, répartir le travail | Le groupe **Planifier et décider** |
 
-**Autres vues**, à droite de la **Vue d’ensemble**, ouvre huit écrans. **← Projets à surveiller** vous ramène au premier.
+Une rubrique manque dans votre menu ? Elle est dans un groupe fermé. **Suivi commun** contient les décisions, les risques et les
+fournisseurs. **Personnes et moyens** contient les personnes, le matériel et les salles, et l’équipe.
+
+Le groupe **Planifier et décider** du menu réunit huit écrans. **Autres vues**, à droite de la **Vue d’ensemble**, les ouvre aussi.
 
 | Vue | La question à laquelle elle répond |
 |---|---|
@@ -53,15 +56,15 @@ ouvrir le projet au bon endroit.
 - **Rechercher un projet** lit le nom et le code.
 - Les listes **Tous les programmes** et **Toutes les directions** paraissent dès qu’un projet a un programme ou une direction.
 - **Inclure les projets clôturés et archivés** ajoute les projets terminés. Cette case existe aussi dans plusieurs autres vues.
-- Six filtres gardent les projets concernés : **Éléments bloqués**, **En retard**, **Décisions en attente**, **Jalon dépassé**,
+- Six filtres gardent les projets concernés : **Éléments bloqués**, **En retard**, **Décisions à prendre**, **Jalon dépassé**,
   **Dépassement de budget** et **Dépendances en conflit**.
 
 Un filtre paraît seulement si un projet est concerné, et dit combien le sont. Si vous en posez plusieurs, un projet doit répondre à tous.
-Le compteur dit ce qui reste, par exemple « 3 projets affichés sur 12 ». **Réinitialiser** remontre la liste entière.
+Le compteur dit ce qui reste, par exemple « 3 projets affichés sur 12 ». **Tout montrer** remontre la liste entière.
 
 ### Voir plus de détails
 
-Trois titres se déplient sous le tableau. Le graphique paraît dès qu’un projet a avancé. Le titre des détails dit combien de projets sont à
+Quatre titres se déplient sous le tableau. Le graphique paraît dès qu’un projet a avancé. Le titre des détails dit combien de projets sont à
 surveiller ou en difficulté.
 
 | Titre | Ce qu’il montre |
@@ -179,7 +182,7 @@ Ce planning se lit seulement. Pour changer une date, ouvrez la fiche ou passez a
 
 ### Filtrer les tâches
 
-Les filtres servent aux trois affichages.
+Les filtres servent aux quatre affichages.
 
 - **Projet** et **Responsable** gardent les tâches d’un projet, d’une personne ou « Sans responsable ».
 - **Échéance** propose « En retard », « Dans les 7 jours » et « Sans échéance ».
@@ -245,6 +248,10 @@ L’annuaire garde une seule fiche par fournisseur : personne à joindre, télé
 - Si vous changez le nom d’une fiche, l’ancien nom reste reconnu. Rien ne change dans vos projets.
 - **Réunir avec une autre fiche…**, dans le menu **…** d’une ligne, corrige un doublon.
 - Dans une équipe, l’annuaire est commun. Une fiche écrite avant d’entrer dans l’équipe n’arrive chez les autres qu’une fois modifiée.
+- Dans une équipe, tout le monde lit l’annuaire. Pour le changer, il faut le droit **Fournisseurs**, que donne un administrateur
+  ([chapitre 17](17-equipe.md#ce-qui-est-réglé-pour-toute-léquipe)).
+- Quand une autre personne change une fiche, **Rappels** vous le dit si vous suivez des achats. Avant un paiement, confirmez avec le
+  fournisseur, à un numéro que vous connaissiez déjà.
 - **Retirer de l’annuaire…** efface les coordonnées communes. Les projets gardent leur fournisseur.
 - **Journal…**, en haut de la page, dit qui a ajouté, changé ou retiré une fiche, et quand.
 
@@ -292,7 +299,12 @@ Si elle fait partie d’une série, **Annuler aussi les suivantes** libère tout
 ### Être prévenu d’un conflit
 
 **Rappels** montre vos réservations à venir qui sont en conflit, avec celles qui les gênent. Il suffit que l’une des deux change pour que la
-ligne disparaisse.
+ligne disparaisse. Une réservation annulée par une autre personne y paraît aussi. Si elle est remise, l’avis disparaît.
+
+### Vos réservations d’avant l’équipe
+
+Une réservation faite avant d’entrer dans l’équipe reste à vous, et ne se voit pas chez vos collègues : la salle leur paraît libre. La page
+vous le dit. Cliquez sur **Montrer à l’équipe…**, puis choisissez ce qui se voit : votre nom et « Occupé », ou votre nom et le motif.
 
 ### Dans un projet
 
@@ -327,7 +339,7 @@ Une demande est un besoin reçu avant qu’il devienne un projet. Vous la notez,
 
 1. Cliquez **Nouvelle demande**.
 2. Écrivez l’**Intitulé**. C’est le seul champ obligatoire.
-3. Remplissez ce que vous savez : besoin, résultat attendu, contraintes, demandeur, direction, sponsor, urgence, date souhaitée, programme.
+3. Remplissez ce que vous savez : besoin, résultat attendu, contraintes connues, demandeur, direction, commanditaire pressenti, urgence, date souhaitée, programme.
 4. Dans **Réponse**, choisissez le **Responsable** et la date de réponse promise.
 5. Dans **Estimation**, donnez le **Coût prévu** et la **Charge prévue** en jours.
 6. Cliquez **Enregistrer la demande**. Sa fiche s’ouvre, avec une référence comme DEM-001.
@@ -337,7 +349,7 @@ Si l’intitulé ressemble à une demande existante, l’écran la cite. Vous po
 ### Faire remplir une demande par quelqu’un qui n’a pas Project OS
 
 En bas de la page, dépliez **Faire remplir une demande par quelqu’un qui n’a pas Project OS**.
-Depuis le Studio, la carte **Formulaire à remplir** ouvre directement un nouveau formulaire.
+Depuis le Studio, page **Modèles**, le lien **Formulaire à remplir** ouvre directement un nouveau formulaire.
 
 1. Cliquez **Nouveau formulaire**. Les questions d’une demande y sont déjà : ouvrez-en une pour la changer, ou retirez-la.
    Glissez une question par sa poignée pour la déplacer. **Poser cette question** la fait dépendre d’une réponse donnée avant.
@@ -459,7 +471,8 @@ de quel montant dépenser plus n’apporte presque plus rien.
 **À savoir :**
 
 - Un projet compte pour son budget prévu, une demande pour son coût prévu. Un coût saisi dans l’essai ne change ni l’un ni l’autre.
-- Le calcul laisse de côté un élément sans toutes ses notes, sans coût ou dans une autre devise. **Noter les projets** ouvre les
+- Un coût en « € HT » compte tel quel dans un essai en « € », et l’essai le dit. Donnez le même réglage de TVA à vos projets pour comparer juste.
+- Le calcul laisse de côté un élément sans toutes ses notes, sans coût ou dans une autre devise. **Les noter** ouvre les
   priorités.
 - « Toujours retenir » peut faire dépasser le budget. L’écran le dit en rouge : « Dépasse de… ».
 - L’arbitrage garde les chiffres du jour. Modifier l’essai ensuite ne change pas la décision.
@@ -546,6 +559,7 @@ Les gains s’additionnent. La fiche du programme donne le total de ses objectif
 **À savoir :**
 
 - Un projet clôturé ou archivé compte dans l’avancement et le budget du programme. Il ne compte plus dans les alertes.
+- Des projets suivis en HT et d’autres en TTC ne s’additionnent pas. La fiche additionne les plus nombreux et donne les autres à part.
 - Un jour porte une seule mesure. La noter de nouveau la corrige, **Retirer** l’efface.
 - Un programme ou un objectif ne se supprime pas, il se met de côté. **Mis de côté**, en bas de la vue, permet de le remettre.
 - En équipe, les objectifs et leurs gains sont communs aux administrateurs, et à eux seuls. Un objectif qui suit ses projets dit combien ne sont
@@ -611,6 +625,7 @@ Un clic sur un projet l’ouvre. « 2 dépendances en conflit » mène à la vue
 
 Que se passe-t-il si ce projet commence plus tard ? Glissez sa barre, ou cliquez **Essayer un déplacement** et choisissez le projet et les semaines.
 L’application dit sa nouvelle fin, les dépendances qui ne tiendraient plus et les personnes qui passeraient en surcharge.
+Elle dit aussi les dates limites qui seraient dépassées et les dates imposées qui ne seraient plus tenues.
 
 Rien n’est écrit. Une tâche commencée ou terminée garde ses dates. Pour déplacer vraiment le projet, ouvrez son planning.
 
@@ -667,7 +682,7 @@ de tous les projets.
 Avant de repousser un élément, regardez ce qu’il entraîne dans les autres projets.
 
 1. Ouvrez le projet attendu, volet **Planning**, rubrique **Dépendances**.
-2. Sous **Nécessaire à (autres projets)**, cliquez **Simuler un glissement** sur la ligne voulue.
+2. Sous **Bloque (autres projets)**, cliquez **Simuler un glissement** sur la ligne voulue.
 3. Donnez le nombre de jours de travail, de 1 à 130, puis cliquez **Simuler**.
 
 La fenêtre montre, projet par projet, ce qui est repoussé, ce qui ne bouge pas et pourquoi. Elle compare la fin de chaque projet et la
@@ -728,7 +743,8 @@ Essayez une solution avant de l’appliquer.
 5. Comparez l’état actuel et les scénarios : capacité, charge, retards, jalons et fin de chaque projet.
 
 - **Proposer un lissage** cherche les reports à votre place, dans tous les projets de la personne. Le scénario A garde la fin de chaque projet. Le
-  scénario B, s’il y en a un, lisse davantage mais repousse au moins une fin.
+  scénario B, s’il y en a un, lisse davantage mais repousse au moins une fin. Quand aucun report ne suffit, le scénario A repousse lui aussi une fin, et
+  l’écran le dit.
 - **Reporter** repousse aussi les tâches qui suivent dans le même projet.
 - **Réaffecter (ou renforcer)** demande une **Part (%)**. Sous 100, l’autre personne vient en renfort.
 - **Simuler la reprise cette semaine**, à côté d’un retard, prépare la reprise de tout ce retard. En vue **Mois**, c’est « ce mois-ci ».
@@ -753,7 +769,8 @@ La relève donne les actions d’une personne indisponible à quelqu’un d’au
 
 1. Cliquez **Relève…** sur la ligne de la personne.
 2. Lisez ses actions ouvertes dans tous les projets actifs. Décochez celles qu’elle garde.
-3. Sous **Reprise par**, choisissez la personne qui prend la suite. Un nom hors de la liste est accepté, et l’écran le signale.
+3. Sous **Reprise par**, choisissez la personne qui prend la suite. Elle n’est pas proposée ? Prenez **Ajouter une personne…**, écrivez son nom,
+   puis cliquez **Ajouter à la liste**.
 4. Cliquez **Réaffecter**. Seul le champ **Responsable** change.
 5. Cliquez **Préparer le message…**, puis **Copier**, pour prévenir chaque projet. Project OS n’envoie rien.
 

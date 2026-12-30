@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { SupplierDirectory } from '../../../core/suppliers';
 import { supplierLineKey, type MarketProject, type SupplierLine } from '../../../core/suppliers/markets';
 import { searchFold } from '../../../core/domain/search-text';
+import { ListFilters } from '../../components/ListFilters';
 import { Button } from '../../components/ui';
 
 export interface MarketFilters {
@@ -46,27 +47,29 @@ export function MarketFilterBar({ projects, lines, filters: f, onFilters, count,
   const lost = (value: string, among: readonly string[]) => value !== '' && !among.includes(value);
   return (
     <div className="all-tasks-filters" role="group" aria-label="Filtrer">
-      <select aria-label="Projet" value={f.project} onChange={(e) => onFilters({ project: e.target.value })}>
-        <option value="">Tous les projets</option>
-        {lost(f.project, withMarkets.map((p) => p.project.id)) && <option value={f.project}>Projet absent de cette page</option>}
-        {withMarkets.map(({ project }) => (
-          <option key={project.id} value={project.id}>
-            {project.name}
-          </option>
-        ))}
-      </select>
-      <select aria-label="Fournisseur" value={f.supplier} onChange={(e) => onFilters({ supplier: e.target.value })}>
-        <option value="">Tous les fournisseurs</option>
-        <option value={NO_SUPPLIER}>Sans fournisseur</option>
-        {lost(f.supplier, [NO_SUPPLIER, ...used.map((l) => l.key)]) && <option value={f.supplier}>Fournisseur absent de cette page</option>}
-        {used.map((l) => (
-          <option key={l.key} value={l.key}>
-            {l.name}
-          </option>
-        ))}
-      </select>
       <input type="search" aria-label="Rechercher" placeholder="Rechercher" value={f.text} onChange={(e) => onFilters({ text: e.target.value })} />
-      {children}
+      <ListFilters active={[f.project, f.supplier, f.alerts].filter(Boolean).length}>
+        <select aria-label="Projet" value={f.project} onChange={(e) => onFilters({ project: e.target.value })}>
+          <option value="">Tous les projets</option>
+          {lost(f.project, withMarkets.map((p) => p.project.id)) && <option value={f.project}>Projet absent de cette page</option>}
+          {withMarkets.map(({ project }) => (
+            <option key={project.id} value={project.id}>
+              {project.name}
+            </option>
+          ))}
+        </select>
+        <select aria-label="Fournisseur" value={f.supplier} onChange={(e) => onFilters({ supplier: e.target.value })}>
+          <option value="">Tous les fournisseurs</option>
+          <option value={NO_SUPPLIER}>Sans fournisseur</option>
+          {lost(f.supplier, [NO_SUPPLIER, ...used.map((l) => l.key)]) && <option value={f.supplier}>Fournisseur absent de cette page</option>}
+          {used.map((l) => (
+            <option key={l.key} value={l.key}>
+              {l.name}
+            </option>
+          ))}
+        </select>
+        {children}
+      </ListFilters>
       {active && (
         <Button variant="ghost" size="sm" onClick={() => onFilters({ ...NO_FILTER, closed: f.closed })}>
           Tout montrer

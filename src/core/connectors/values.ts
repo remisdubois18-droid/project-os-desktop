@@ -13,6 +13,7 @@ import type { ImportTargetOption } from '../contracts/api/imports';
 import type { FieldValue, Item } from '../contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { canonicalJson, jsonEqual } from '../domain/canonical';
+import type { LinkedLink } from '../domain/conditions';
 import { displayValue, isPersonField } from '../domain/fields';
 import { findState, findWorkflow } from '../domain/method-model';
 import { receivedTitle } from '../domain/text';
@@ -67,6 +68,8 @@ export interface ValueContext {
   today?: string | undefined;
   /** Passages réservés d'un élément, ou d'un élément à créer (D-631). */
   who?: ((item: Item | null) => PassageWho) | undefined;
+  /** Liens du projet, pour les conditions sur un élément relié. */
+  links?: readonly LinkedLink[] | undefined;
   /** Liste des personnes : une autre écriture lue vaut le nom de la fiche, comme à l'écriture (D-319). */
   people?: PersonResolver | undefined;
 }

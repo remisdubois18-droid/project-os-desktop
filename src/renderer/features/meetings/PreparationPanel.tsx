@@ -15,6 +15,7 @@
  * préremplit le dossier par les **mêmes règles** (`prefillFromReport` : `decisionsToAdd`, puis chaque pièce du point jointe à sa
  * version par `attachDocumentVersion`) et remet le point choisi au dossier de séance (`requestSeanceReport`).
  */
+import { formatDayOf } from '../../components/dates';
 import { plural } from '../../components/text';
 import { useEffect, useRef, useState } from 'react';
 import type { Attachment, MeetingDetail, Participant, PreparationEntry } from '../../../core/contracts/api/meetings';
@@ -403,7 +404,7 @@ function SeanceDossier({ detail, ctx, previousMeetingId }: { detail: MeetingDeta
               <select value={version?.id ?? ''} onChange={(e) => setVersionId(e.target.value)} data-seance-version>
                 {versions.map((v) => (
                   <option key={v.id} value={v.id}>
-                    Version {v.version} — {formatDateFr(v.createdAt.slice(0, 10))}
+                    Version {v.version} — {formatDayOf(v.createdAt)}
                     {v.note ? ` — ${v.note}` : ''}
                     {v.intact ? '' : ` (${v.awaited ? AWAITED_LABELS[v.awaited].toLowerCase() : 'fichier altéré'})`}
                   </option>

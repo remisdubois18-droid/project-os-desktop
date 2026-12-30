@@ -11,12 +11,12 @@ import type { AuditEvent } from '../../../core/contracts/api/backup';
 import type { FieldValue } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { formatDateFr } from '../../../core/domain/dates';
-import { displayValue, type ItemNames } from '../../../core/domain/fields';
+import type { ItemNames } from '../../../core/domain/fields';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { frenchHolidays } from '../../../core/domain/public-holidays';
 import { rhythmSummary } from '../../../core/journal/rhythm-text';
 // BAO-8, relance 1 de 4a (D-271, CH-218) : données de l'outil d'une ligne budgétaire, nommées par leur libellé.
-import { toolFieldDef, toolFields } from '../../../core/domain/tool-fields';
+import { historyValue, toolFieldDef, toolFields } from '../../../core/domain/tool-fields';
 import { isLinkField } from '../../../core/domain/link-fields';
 
 /** Ce que le détail sait de la méthode du projet de l'événement ; `null` : projet ou méthode inconnus. */
@@ -172,7 +172,7 @@ export function changeValue(ev: AuditEvent, field: string, v: unknown, method: J
   if (planned) return (planned[1] === 'purpose' ? AGENDA_PURPOSE_LABELS[v as AgendaPurpose] : AGENDA_OUTCOME_LABELS[v as AgendaOutcome]) ?? String(v);
   if (typeof v === 'boolean') return v ? 'Oui' : 'Non';
   if (field.startsWith('fields.')) {
-    const text = displayValue(fieldDef(ev, field.slice(7), method), v as FieldValue, names);
+    const text = historyValue(fieldDef(ev, field.slice(7), method), v as FieldValue, names);
     if (text) return text;
   }
   if (Array.isArray(v)) return v.join(', ');

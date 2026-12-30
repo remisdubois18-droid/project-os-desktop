@@ -7,7 +7,8 @@ import { useMemo, useState } from 'react';
 import type { PortfolioSelection, SelectionCandidate, SelectionEntry, SelectionMode } from '../../../../core/contracts/api/portfolio-selection';
 import { nameTaken } from '../../../../core/portfolio/names';
 import { formatAmount, formatMoney } from '../../../../core/finance/format';
-import { budgetCurve, decisionText, displayOrder, scoreShare, SELECTION_MODE_LABELS, SELECTION_REASON_LABELS, selectionKey, solveSelection, uncountedProjects, uncountedText, type SelectionOutcome, type SelectionRow } from '../../../../core/portfolio/selection';
+import { usualCurrency } from '../../../../core/portfolio/currency';
+import { asIsText, budgetCurve, decisionText, displayOrder, scoreShare, SELECTION_MODE_LABELS, SELECTION_REASON_LABELS, selectionKey, solveSelection, uncountedProjects, uncountedText, type SelectionOutcome, type SelectionRow } from '../../../../core/portfolio/selection';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { Chart } from '../../../components/chart/Chart';
@@ -19,6 +20,7 @@ import { ScreenExportButton } from '../../../components/print/ScreenExportDialog
 import { ProgressBar } from '../../../components/progress-bar';
 import { plural } from '../../../components/text';
 import { useSaveQueue } from '../../../components/use-save-queue';
+import { PageExport } from '../../../components/page-actions';
 import { Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
 import { useNavigation } from '../../../shell/navigation';
@@ -118,6 +120,7 @@ function Summary({ selection: s, outcome: o, showLoad }: { selection: PortfolioS
             <Sign kind="warning" /> Dépasse de {formatMoney(o.cost - s.budget)} {s.currency}
           </p>
         )}
+        {asIsText(s.currency, o.rows) && <p className="muted small">{asIsText(s.currency, o.rows)}</p>}
         {o.keptWithoutCost > 0 && <p className="muted small">{plural(o.keptWithoutCost, 'élément retenu sans coût', 'éléments retenus sans coût')}</p>}
       </div>
       {showLoad && (
@@ -163,7 +166,7 @@ function CandidateRow({ row: r, candidate, currency, showLoad, onEntry, onOpen }
         {typeCost ? (
           <>
             <NumberField compact id={`${id}-cost`} label={`Coût de ${r.name} (${currency})`} value={r.costTyped ? r.cost : null} onCommit={(n) => onEntry({ cost: n })} />
-            {r.foreign && <span className="muted small">{withUnit(formatMoney(r.foreign.cost), r.foreign.currency)}</span>}
+            {r.foreign && <span className="muted small">{`${r.cost === null ? 'Non compté : ' : 'Compté : '}${withUnit(formatMoney(r.foreign.cost), r.foreign.currency)}`}</span>}
           </>
         ) : (
           <>
@@ -239,7 +242,7 @@ export function SelectionPanel({ today, onRecorded, onShowPriorities }: { today:
       const s = await call('portfolio.saveSelection', {
         name: `Essai ${n}`,
         budget: from?.budget ?? null,
-        currency: from?.currency ?? candidates.find((c) => c.cost !== null)?.currency ?? '€',
+        currency: from?.currency ?? usualCurrency(candidates.flatMap((c) => (c.cost === null ? [] : [c.currency])), '€'),
         loadDays: from?.loadDays ?? null,
         entries: from?.entries ?? [],
       });
@@ -313,17 +316,19 @@ export function SelectionPanel({ today, onRecorded, onShowPriorities }: { today:
         </Button>
         {!comparing && (
           <span className="selection-end">
-            <ScreenExportButton
-              testId="choix"
-              title="Exporter l’essai"
-              intro={`L’essai « ${current.name} » : ses limites, son résultat et la raison de chaque ligne.`}
-              fileStem={`${current.name} ${today}`}
-              onExport={async (format, target) => {
-                const { refused } = await edits.settled(saved.id);
-                if (refused) throw refused;
-                return call('documents.exportSheet', { sheet: { kind: 'selection', id: saved.id }, today, format, targetPath: target.path, overwrite: target.replaceConfirmed });
-              }}
-            />
+            <PageExport>
+              <ScreenExportButton
+                testId="choix"
+                title="Exporter l’essai"
+                intro={`L’essai « ${current.name} » : ses limites, son résultat et la raison de chaque ligne.`}
+                fileStem={`${current.name} ${today}`}
+                onExport={async (format, target) => {
+                  const { refused } = await edits.settled(saved.id);
+                  if (refused) throw refused;
+                  return call('documents.exportSheet', { sheet: { kind: 'selection', id: saved.id }, today, format, targetPath: target.path, overwrite: target.replaceConfirmed });
+                }}
+              />
+            </PageExport>
             <Button
               variant="primary"
               onClick={() => {
@@ -413,7 +418,7 @@ export function SelectionPanel({ today, onRecorded, onShowPriorities }: { today:
               />
             </section>
           )}
-          <OtherActions testId="essai-gestes">
+          <OtherActions what="Mettre de côté" testId="essai-gestes">
             <Button size="sm" disabled={actions.busy} onClick={() => afterLeaveGuards(() => void archive(saved.id, true))}>
               Mettre cet essai de côté
             </Button>

@@ -4,7 +4,7 @@
  */
 import type { DependencyType, Item, Link } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
-import { findType, stateCategory } from '../domain/method-model';
+import { findType } from '../domain/method-model';
 import { effectiveTiming } from '../domain/link-timing';
 import { planningSpan } from '../domain/workday-spans';
 import type { VariantContent } from './model';
@@ -164,16 +164,4 @@ export function withChanges(content: VariantContent, back: readonly VariantChang
     } else if (!added.some((a) => a.fromId === t.succ && a.toId === t.pred)) added.push({ id: t.key.slice(2), fromId: t.succ, toId: t.pred, dependencyType: t.to.type, lagDays: t.to.lag });
   }
   return { items, changed, added, removed: [...removed] };
-}
-
-/** Dernier jour du planning : la fin la plus tardive des éléments sans sous-élément, annulés exclus. */
-export function planEnd(def: MethodDefinition, items: readonly Item[]): string | null {
-  const parents = new Set(items.flatMap((i) => (i.parentId ? [i.parentId] : [])));
-  let end: string | null = null;
-  for (const i of items) {
-    if (parents.has(i.id) || stateCategory(def, i.typeKey, i.state) === 'cancelled') continue;
-    const span = planningSpan(def, i);
-    if (span && (end === null || span.end > end)) end = span.end;
-  }
-  return end;
 }

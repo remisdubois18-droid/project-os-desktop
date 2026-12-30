@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import type { FollowContent, FollowLine } from '../../../../core/contracts/api/reports';
 import { escapeXml as esc } from '../../../../core/documents/xml';
 import { formatDateFr } from '../../../../core/domain/dates';
-import { WEATHER_DISPLAY } from '../../../../core/reports';
+import { followWhen, WEATHER_DISPLAY } from '../../../../core/reports';
 import { PAGE_COLORS } from '../../../util/form-files/style';
 
 const STYLE = `
@@ -37,7 +37,7 @@ footer{margin-top:1.5rem;color:var(--muted);font-size:.875rem}
 `;
 
 const line = (l: FollowLine): string =>
-  `<li${l.category === 'done' ? ' class="done"' : ''}><span class="name">${esc(l.title)}</span><span class="date">${l.date === null ? 'Sans date' : esc(formatDateFr(l.date))}</span><span class="is">${esc(l.state)}</span></li>`;
+  `<li${l.category === 'done' ? ' class="done"' : ''}><span class="name">${esc(l.title)}</span><span class="date">${esc(followWhen(l))}</span><span class="is">${esc(l.state)}</span></li>`;
 
 /** `written` : jour et heure de l'écriture, déjà en toutes lettres. */
 export function followHtml(content: FollowContent, written: string): string {

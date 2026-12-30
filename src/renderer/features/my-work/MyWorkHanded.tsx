@@ -52,7 +52,7 @@ export function HandedOver({ rows, onOpen }: { rows: readonly HandedRow[]; onOpe
               <span className="ref">{qualifiedRef(p.project, e.ref)}</span> {e.title}
             </button>
             <span className="small muted">
-              {[`par ${by ?? 'une personne de l’équipe'}, le ${formatDayOf(at)}`, e.date ? `échéance ${formatDateFr(e.date)}` : null].filter(Boolean).join(' · ')}
+              {[`par ${by ?? 'une personne de l’équipe'}, le ${formatDayOf(at)}`, e.date ? `${e.dateLabel ? `${e.dateLabel} :` : 'échéance'} ${formatDateFr(e.date)}` : null].filter(Boolean).join(' · ')}
             </span>
           </li>
         ))}

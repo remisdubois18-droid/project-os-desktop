@@ -28,7 +28,7 @@ import type { HandlerTable } from '../modules/types';
 import { registerNodeProcessHost, type NodeChild, type NodeProcessHost } from '../util/node-process';
 import { registerProxyLookup } from '../util/proxy';
 import { registerOnePageReader } from '../util/one-wasm-host';
-import { registerPdfPageReader } from '../util/pdf-text';
+import { registerPdfPageReader, registerPdfXmlReader } from '../util/pdf-text';
 import { registerScanReader } from '../util/scan-text';
 import { registerXlsbPageConverter } from '../modules/documents/xlsb';
 import { registerOdbPageReader } from '../modules/imports/odb-integrated';
@@ -154,6 +154,8 @@ export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): Backend
     registerNodeProcessHost(relayedNodeHost(peer));
     // SAP-06 : texte des PDF reçus lu dans une fenêtre cachée en bac à sable du processus principal (octets passés, jamais le chemin).
     registerPdfPageReader((bytes) => peer.request<unknown>('pdf.text', { bytes }));
+    // D-1330 : fichiers XML joints à un PDF, de même.
+    registerPdfXmlReader((bytes) => peer.request<unknown>('pdf.xml', { bytes }));
     // D-1084 : texte des scans, de même.
     registerScanReader((input) => peer.request<unknown>('scan.read', { input }));
     // SAP-06 : sections OneNote (Windows) et export XLSB, de même.

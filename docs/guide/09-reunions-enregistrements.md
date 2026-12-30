@@ -72,11 +72,11 @@ Inscrivez la réunion dans le projet : vous pourrez ensuite la préparer, la ten
 | Champ facultatif | À quoi il sert |
 | --- | --- |
 | **Heure de début** et **Heure de fin** | Donnez les deux, ou aucune. Sans heure, la réunion dure la journée entière. |
-| **Salle** | Réserver une salle libre à ces heures. Le champ paraît si le projet a l’espace **Matériel et salles** et qu’une salle existe. |
+| **Salle** | Réserver une salle libre à ces heures. Le champ paraît si le projet a la rubrique **Matériel et salles** et qu’une salle existe. |
 | **Répétition** | Créer d’un coup une série de réunions : voir « Une réunion qui se répète ». |
 | **Type de réunion** | Choisir les sections du compte rendu et, selon la méthode, un premier ordre du jour. |
 | **Modalité** | **En salle**, **À distance** ou **Hybride**. |
-| **Lien d’accès** | Coller le lien de la visioconférence. Il doit commencer par `https://` ou `http://`. |
+| **Lien d’accès** | Coller le lien de la visioconférence. Sans `https://` au début, Project OS l’ajoute. |
 
 **Choisir une réunion prévue par la méthode.** Si la méthode du projet en prévoit, la liste **Réunion prévue par la méthode** les
 propose. La réunion choisie est créée une seule fois, avec son titre, son type et son étape. Donnez-lui ensuite ses heures dans
@@ -118,7 +118,7 @@ Une pièce qui ne peut pas être jointe est nommée.
 Une série crée toutes les réunions d’un coup. Chacune a son ordre du jour, ses notes et son compte rendu.
 
 1. Dans **Planifier une réunion**, réglez d’abord la date de la première réunion.
-2. Choisissez une **Répétition** : chaque jour, chaque jour de travail, chaque semaine, toutes les 2 semaines, chaque mois ou tous les 3 mois.
+2. Choisissez une **Répétition** : chaque jour de travail, chaque semaine, toutes les 2 semaines, chaque mois ou tous les 3 mois.
    Les choix suivent la date, par exemple « Chaque mois, le premier mardi ».
 3. Dans **Fin de la série**, donnez un nombre de réunions ou une dernière date possible.
 4. Si l’une des dates tombe un jour férié ou fermé, choisissez quoi faire dans **Si le jour n’est pas travaillé**.
@@ -250,7 +250,7 @@ Le [chapitre 12](12-connecteurs-assistants.md) explique comment relier la messag
 
 ### Le son et l’enregistrement
 
-Le bloc **Enregistrer la réunion (facultatif)** vérifie que tout est prêt avant la séance.
+Le bloc **Enregistrer le son de la réunion (facultatif)** vérifie que tout est prêt avant la séance.
 
 - **Tester le micro** dure 30 secondes au plus et n’enregistre rien.
 - **Son à enregistrer** : gardez **Micro seul**, ou prenez **Micro et son du poste** pour une réunion à distance.
@@ -309,7 +309,12 @@ les notes** les enregistre tout de suite. Après un arrêt brutal, **Reprendre l
 **Listes et cases.** Trois boutons au-dessus du champ font une liste, une liste numérotée ou des cases à cocher. **Entrée** continue la
 liste, et une seconde fois **Entrée** la termine. Les cases se cochent sous le texte ; le compte rendu les reprend.
 
-**Si une autre personne change les mêmes notes**, les deux textes sont réunis et l’écran vous demande de les relire.
+**Annuler une saisie.** Les deux flèches au-dessus du champ, ou Ctrl + Z et Ctrl + Y, défont et refont vos changements dans ce champ.
+Une liste posée par un bouton se défait aussi.
+
+**À plusieurs.** En équipe, chacun peut écrire dans les mêmes notes. Les lignes de chacun sont gardées et l’écran vous demande de relire. Si
+deux personnes corrigent la même ligne en même temps, les deux lignes restent : gardez la bonne. En haut de la réunion, une phrase dit qui
+d’autre y écrit.
 
 **Notes privées.** Sous chaque point et sous les notes générales, une zone à part reçoit vos **Notes privées**. Elles restent sur ce
 poste et n’entrent jamais dans le compte rendu. Elles n’entrent pas non plus dans un export, dans la recherche ni dans une demande
@@ -674,7 +679,7 @@ L’écran les compte, par exemple « 4 points sur 4 ont un repère ». Vous pou
 
 Le bloc **Texte parlé** se lit aussi pour lui-même.
 
-1. Écrivez un mot dans **Chercher dans ce texte**. **Qui parle** ne garde que les passages d’une personne.
+1. Écrivez un mot dans **Rechercher dans ce texte**. **Qui parle** ne garde que les passages d’une personne.
 2. À côté d’un passage, cliquez sur **Ajouter aux notes**, puis choisissez le point ou les notes générales. Le nom et l’heure suivent.
 
 Sans savoir de quelle réunion il s’agit, faites **Ctrl + K** : la famille **Dit en réunion** cherche dans tous vos projets et ouvre la
@@ -704,6 +709,8 @@ Si la connexion est déjà activée sans cette case, cliquez sur **Modifier l’
 - L’accord d’enregistrement de la réunion doit être valable du début à la fin. S’il est retiré pendant l’envoi, le résumé n’est
   pas gardé.
 - Le résumé repris porte la mention « Proposition rédigée par une IA — non officielle, à relire », l’IA utilisée, votre nom et la date.
+- Le compte rendu exporté porte aussi une marque dans ses propriétés (voir le
+  [chapitre 8](08-documents-modeles.md#un-fichier-qui-contient-du-texte-écrit-par-une-ia)).
 - Un résumé non repris n’est gardé nulle part.
 - Le résumé ne remplace jamais les décisions et les actions validées. Relisez-le toujours : sa qualité dépend de l’IA choisie.
 
@@ -789,14 +796,15 @@ Le panneau **Transcription** suit l’ordre des gestes :
 2. Enregistrez avec le micro, ou importez un fichier.
 3. Lancez la transcription et relisez le texte.
 
-Les réglages communs à toutes les réunions sont dans la rubrique **Enregistrements** (partie **Portefeuille**).
+Les réglages communs à toutes les réunions sont dans la partie **Portefeuille**, rubrique **Réunions**, affichage **Enregistrements**.
 Vous y retrouvez aussi les enregistrements de chaque réunion : choisissez le **Projet**, puis la **Réunion**.
 
-Si le projet est clôturé ou la réunion annulée, vous pouvez seulement consulter ce qui est gardé dans la réunion.
+Si le projet est clôturé ou la réunion annulée, vous pouvez seulement consulter, copier ou supprimer ce qui est gardé.
 
 ### Prévenir les participants et donner l’accord
 
-La notice dit aux participants pourquoi vous enregistrez et à qui s’adresser. Une seule notice sert à tout l’Espace de travail.
+La notice dit aux participants pourquoi vous enregistrez, combien de temps le son est gardé, quels sont leurs droits et à qui s’adresser. Une seule
+notice sert à tout l’Espace de travail.
 
 1. Dans **Prévenir les participants**, complétez la notice proposée. Remplacez les passages entre crochets dans
    **Finalité**, **Responsable** et **À qui s’adresser**.
@@ -804,7 +812,7 @@ La notice dit aux participants pourquoi vous enregistrez et à qui s’adresser.
 3. Informez les participants, puis cochez **Les participants ont reçu l’information ci-dessus**.
 4. Démarrez l’enregistrement ou importez un fichier. Ce premier geste donne l’accord d’enregistrement.
 
-Pour revenir sur l’accord, ouvrez la rubrique **Enregistrements** et choisissez la réunion :
+Pour revenir sur l’accord, ouvrez ces **Enregistrements** et choisissez la réunion :
 
 - **Retirer l’accord** met fin à un accord donné.
 - **Refuser** note un refus.
@@ -812,11 +820,17 @@ Pour revenir sur l’accord, ouvrez la rubrique **Enregistrements** et choisisse
 
 **À savoir :**
 
-- L’application ne fournit pas de texte juridique. Faites relire la notice par votre organisation avant de vous en servir.
-- La notice se modifie ensuite dans la rubrique **Enregistrements**, sous **Réglages : notice et conservation**.
+- Le texte proposé est un point de départ. Faites-le relire par votre organisation, surtout la **Base légale** : votre organisation peut s’appuyer
+  sur autre chose que l’accord des participants.
+- La **durée de conservation** suit vos règles et s’ajoute seule à la notice. Changez la règle, la phrase change.
+- Une notice enregistrée avant la version 0.10.11 ne parle ni de base légale ni de droits. L’écran vous le dit : ouvrez-la, les textes manquants sont
+  proposés, puis enregistrez.
+- Pour un texte à joindre à l’invitation, voir les [modèles pour la protection des données](MODELES-RGPD.md#information-des-participants).
+- La notice se modifie ensuite dans ces **Enregistrements**, sous **Réglages : notice et conservation**.
 - L’accord vaut pour une seule réunion. Il est aussi demandé pour un fichier que vous possédez déjà.
 - Retirer ou refuser l’accord arrête l’enregistrement en cours, et rien n’en est gardé.
-- Le son déjà gardé reste après un retrait, mais vous ne pouvez plus le transcrire.
+- Le son déjà gardé reste après un retrait, mais vous ne pouvez plus le transcrire. L’écran vous propose de le
+  [supprimer](#supprimer-un-enregistrement-ou-en-garder-une-copie).
 - L’**Historique des accords** garde chaque décision, avec sa date et son auteur.
 
 ### Enregistrer avec le micro
@@ -844,7 +858,11 @@ Le son apparaît alors sous **Enregistrements de la réunion**. **Abandonner** a
 - Arrêtez le test avant de démarrer l’enregistrement.
 - Le son reste sur votre poste, chiffré dans l’Espace de travail.
 
-**Retrouver un enregistrement coupé.** Rouvrez la réunion. Le panneau vous propose de garder ce qui a été capté :
+**Retrouver un enregistrement coupé.** Si l’application s’est fermée pendant l’enregistrement, un bandeau le dit dès la réouverture,
+sur tous les écrans. **Garder ce son** range dans la réunion ce qui a été capté. **Plus tard** ferme le bandeau jusqu’à la prochaine
+ouverture : il s’affiche alors en haut de la réunion concernée.
+
+Le panneau d’enregistrement de la réunion permet aussi de le supprimer :
 
 | Ce que dit le panneau | Ce que vous faites |
 |---|---|
@@ -863,7 +881,7 @@ Pour une réunion Teams ou Zoom suivie au casque, le micro ne capte que votre vo
 celle des autres.
 
 1. Sous **Son à enregistrer**, choisissez **Micro et son du poste**. Vous pouvez le faire d’avance dans l’onglet
-   **Préparation**, sous **Enregistrer la réunion (facultatif)**.
+   **Préparation**, sous **Enregistrer le son de la réunion (facultatif)**.
 2. Gardez votre casque : avec des haut-parleurs, le micro reprend le son du poste et crée un écho.
 3. Cliquez sur **Démarrer l’enregistrement**. Le panneau précise « (micro et son du poste) ».
 
@@ -886,8 +904,8 @@ Vous avez déjà le son de la réunion ? Ajoutez-le.
 **À savoir :**
 
 - Formats acceptés : .wav, .mp3, .m4a, .aac, .ogg, .oga, .opus, .webm, .flac et .mp4, 500 Mo au plus. Une vidéo est gardée entière, image comprise ; seul son son est transcrit.
-- Un fichier de plus de 100 Mo se garde, mais ne peut pas être transcrit.
-- Les vidéos .mp4 de Teams ou de Zoom s’importent telles quelles. Trop lourde pour être transcrite, une vidéo se convertit d’abord en .mp3 avec un autre logiciel.
+- Un service de transcription en ligne accepte 100 Mo au plus, et OpenAI moins de 25 Mo. Sur votre poste, seule la durée compte : 4 heures au plus.
+- Les vidéos .mp4 de Teams ou de Zoom s’importent telles quelles. Trop lourde pour un service en ligne, une vidéo se convertit d’abord en .mp3 avec un autre logiciel.
 
 ### Importer la transcription d’une séance organisée par un tiers
 
@@ -936,18 +954,31 @@ Une fois le son transcrit, Project OS peut séparer les voix. Il ne devine aucun
 Fixez une durée pour le son et pour les transcriptions. Tant que vous n’avez rien validé, tout est gardé.
 
 **La première fois**, le cadre **Combien de temps garder les enregistrements ?** s’affiche dans la réunion, une fois la notice
-enregistrée. Il est aussi dans la rubrique **Enregistrements**. Il ne vous empêche pas d’enregistrer.
+enregistrée. Il est aussi dans **Portefeuille**, **Réunions**, affichage **Enregistrements**. Il ne vous empêche pas d’enregistrer.
 
-1. Choisissez **12 mois (proposé)**, **Une autre durée** (en jours) ou **Sans limite : rien n’est effacé**.
-2. Si vous fixez une durée, complétez **Pourquoi cette durée (obligatoire)**. Une phrase est proposée pour les 12 mois.
+1. Choisissez **6 mois après le compte rendu (proposé)**, **Une autre durée** (en jours) ou **Sans limite : rien n’est effacé**.
+2. Si vous fixez une durée, complétez **Pourquoi cette durée (obligatoire)**. Une phrase est proposée pour les 6 mois.
 3. Cochez **Effacer automatiquement ce qui dépasse cette durée (à chaque ouverture de l’Espace de travail)** si vous le voulez.
    Sinon, vous effacerez vous-même.
 4. Cliquez sur **Valider cette durée**.
 
-**Pour changer d’avis**, ouvrez la rubrique **Enregistrements**, puis **Réglages : notice et conservation**. Le son et les
+**D’où part la durée**
+
+| Cas | La durée part |
+|---|---|
+| Le compte rendu est publié | De sa première publication. Une correction publiée ensuite ne change pas la date. |
+| Aucun compte rendu n’est publié | Du jour où l’enregistrement est ajouté dans Project OS. |
+| L’enregistrement est ajouté après la publication | Du jour où il est ajouté dans Project OS. |
+| Le son est transcrit une fois sa durée passée | Du jour de la transcription, pour le texte. |
+
+Réglés de la même façon, le son et le texte d’un enregistrement partent en même temps. Un brouillon de compte rendu ne compte pas : publiez-le
+pour garder le son plus longtemps.
+
+**Pour changer d’avis**, ouvrez ces **Enregistrements**, puis **Réglages : notice et conservation**. Le son et les
 transcriptions y ont chacun leur règle.
 
-1. Modifiez **Durée (jours) — vide : aucune règle** et **Justification (finalité)**, puis cliquez sur **Enregistrer la règle**.
+1. Modifiez **Durée (jours) — vide : aucune règle**, **Compter à partir de** et **Justification (finalité)**, puis cliquez sur
+   **Enregistrer la règle**.
 2. Cliquez sur **Aperçu de ce qui serait supprimé** et lisez la liste.
 3. Cliquez sur **Appliquer la règle** pour effacer ces éléments maintenant.
 4. Pour un effacement automatique, refaites l’aperçu, puis cliquez sur
@@ -960,12 +991,35 @@ transcriptions y ont chacun leur règle.
 - Si des éléments dépassent déjà la durée choisie la première fois, rien n’est effacé et l’effacement automatique n’est pas
   activé pour eux. Passez par l’aperçu.
 - La date d’effacement prévue s’affiche avec chaque enregistrement et chaque transcription. Sans durée, il n’y a pas de date.
+- Une durée choisie avant la version 0.10.11 ne change pas : elle part toujours de l’enregistrement ou de la transcription.
 - Ces règles n’effacent jamais un compte rendu publié, même s’il reprend le texte parlé.
+
+### Supprimer un enregistrement, ou en garder une copie
+
+Vous n’avez pas à attendre la fin de la durée choisie. Les deux boutons sont au bas de chaque enregistrement, dans la réunion
+ou dans la rubrique **Enregistrements**.
+
+Pour supprimer :
+
+1. Cliquez sur **Supprimer cet enregistrement…**. Pour un texte sans son, le bouton s’appelle **Supprimer cette transcription…**.
+2. Choisissez ce qui part : le son et la transcription, le son seulement, ou la transcription seulement.
+3. Cliquez sur **Supprimer définitivement**.
+
+Pour garder une copie du son, par exemple pour la remettre à une personne qui la demande, cliquez sur
+**Enregistrer une copie du son…** et choisissez l’emplacement.
+
+**À savoir :**
+
+- Toutes les versions de la transcription partent ensemble, car elles portent les mêmes paroles.
+- Les actions tirées du texte restent, sans leur citation. Vos notes et le compte rendu restent aussi : relisez-les.
+- Le nom du fichier, la date et l’auteur de la suppression restent affichés.
+- La copie du son n’est pas chiffrée. Gardez-la en lieu sûr.
+- La suppression est refusée pendant une transcription, et dans un projet gelé.
 
 ### Effacement et sauvegardes
 
 Les sauvegardes déjà faites gardent une copie de ce que vous effacez. Le cadre **Et les sauvegardes ?** vous dit lesquelles.
-Il s’affiche quand vous appliquez une règle, supprimez définitivement un élément, videz la corbeille ou effacez un projet.
+Il s’affiche quand vous appliquez une règle, supprimez un enregistrement ou définitivement un élément, videz la corbeille ou effacez un projet.
 
 | Sauvegardes faites avant l’effacement | Ce qu’elles deviennent |
 |---|---|
@@ -978,12 +1032,17 @@ Il s’affiche quand vous appliquez une règle, supprimez définitivement un él
 | De sécurité, avant l’effacement d’un projet clos | Chacune s’efface seule après 30 jours. |
 | Faites à la main | Elles restent. Effacez-les à la main si besoin. |
 
-**Si une personne demande l’effacement de sa voix**, vous pouvez effacer tout de suite une seule réunion :
+**Si une personne demande l’effacement de sa voix**
 
-1. Dans la réunion, cliquez sur **Fiche et statut**, puis supprimez-la. Ses notes et son compte rendu partent avec elle.
-2. Dans la corbeille du projet, cliquez sur **Supprimer définitivement** ([chapitre 4](04-projets-vues.md)).
+1. [Supprimez l’enregistrement](#supprimer-un-enregistrement-ou-en-garder-une-copie), son et transcription. La réunion, ses notes
+   et son compte rendu restent.
+2. Relisez les notes et le compte rendu. Si ses paroles y sont reprises, corrigez-les. Un compte rendu publié garde ses
+   anciennes versions : seule la suppression de la réunion les efface.
 3. Faites une nouvelle sauvegarde.
 4. Effacez les anciennes sauvegardes qui contiennent encore cette voix ([chapitre 2](02-espace-sauvegarde.md)).
+
+Pour ne rien garder de la réunion, supprimez-la dans **Fiche et statut**, puis dans la corbeille du projet
+([chapitre 4](04-projets-vues.md)).
 
 ## Transcrire depuis l’écran de la réunion
 
@@ -1041,6 +1100,8 @@ Si vous avez activé un service de transcription dans **Services d’IA**, vous 
 
 - La voix part telle quelle : les noms prononcés ne peuvent pas être masqués.
 - Un envoi parti ne peut plus être arrêté.
+- Chaque service a sa limite : OpenAI n’accepte que les fichiers de moins de 25 Mo. L’écran vous le dit avant l’envoi.
+- Certains modèles rendent le texte sans les heures. Le son se lit toujours, mais le texte n’est pas découpé par passage.
 - Le [chapitre 12](12-connecteurs-assistants.md) explique comment activer un service.
 
 ### Ne pas garder le son
@@ -1076,7 +1137,7 @@ La transcription d’une longue réunion demande du temps et de la mémoire.
 |---|---|
 | 1 h ou plus | L’écran prévient que ce sera long. Gardez l’application ouverte. |
 | 2 h ou plus | La mémoire du poste peut manquer. Deux enregistrements plus courts sont plus sûrs. |
-| Plus de 4 h, ou plus de 100 Mo | La transcription est refusée. Il faut des enregistrements plus courts. |
+| Plus de 4 h | La transcription est refusée. Il faut des enregistrements plus courts. |
 
 **À savoir :**
 
@@ -1327,7 +1388,8 @@ Enregistrez le fichier hors du dossier de l’Espace de travail. Un sondage anon
 - **Retirer** met le sondage à la corbeille, avec ses réponses et sa synthèse. Vous le restaurez depuis **Éléments supprimés**,
   dans le volet **Fiche projet** (voir le [chapitre 4](04-projets-vues.md)).
 
-**Copier** et **Retirer** se trouvent sur un brouillon ou un sondage clos. Un sondage ouvert doit d’abord être clos.
+**Copier** et **Retirer** se trouvent sur un brouillon, un sondage ouvert ou un sondage clos. Retirer un sondage ouvert emporte aussi les
+réponses déjà reçues.
 
 ### Sondage d’une réunion
 
@@ -1429,6 +1491,8 @@ Le nom de la personne s’ajoute au texte de la fiche.
 - Les champs qui choisissent une personne ou une autre fiche ne se demandent pas. Remplissez-les en relisant la réponse, ou ensuite.
 - Une question peut dépendre d’une autre, comme dans [un sondage](#créer-un-sondage) : réglez **Poser cette question**.
 - Dupliquer un projet ne copie pas ses formulaires.
+- Une réponse déjà classée dit par qui, et en quelle fiche. Si deux personnes l’ont classée chacune de leur côté, la ligne du formulaire cite
+  les deux fiches. **Fusionner les deux…** en garde une.
 - Avec un service d’IA, vous pouvez décrire le formulaire en une phrase ([chapitre 12](12-connecteurs-assistants.md#décrire-son-besoin-et-laisser-lia-proposer)).
 - Le reste marche comme pour les demandes ([chapitre 7](07-portefeuille.md)).
 

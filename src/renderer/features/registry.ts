@@ -62,6 +62,7 @@ import { projectfolderFeature } from './projectfolder';
 import { deliverablesFeature } from './deliverables';
 import { complianceFeature } from './compliance';
 import { visitsFeature } from './visits';
+import { sitelogFeature } from './sitelog';
 import { followupsFeature } from './followups';
 import { trainingFeature } from './training';
 import { guestsFeature } from './guests';
@@ -74,7 +75,8 @@ import { everydayFeature } from './everyday';
 import { runsheetsFeature } from './runsheets';
 // Ajouter une tâche depuis n'importe quel logiciel (D-747).
 import { quickAddFeature } from './my-work/quick-window';
-import type { AnalysisRenderer, CockpitCard, DocumentGenerator, FeatureModule, ItemFieldMarks, MeetingPanel, MeetingRoomGesture, MeetingTranscriber, ModulePanel, ModulePanelPlacement, ProjectSheetPanel, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
+import type { ReactNode } from 'react';
+import type { AnalysisRenderer, CockpitCard, DocumentGenerator, FeatureModule, ItemFieldMarks, MeetingPanel, MeetingRoomGesture, MeetingTranscriber, ModulePanel, ModulePanelPlacement, OpenedByContext, ProjectSheetPanel, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
   studioHomeFeature,
@@ -133,6 +135,7 @@ export const FEATURES: FeatureModule[] = [
   deliverablesFeature,
   complianceFeature,
   visitsFeature,
+  sitelogFeature,
   followupsFeature,
   trainingFeature,
   guestsFeature,
@@ -168,6 +171,11 @@ export function itemFieldMarks(): ItemFieldMarks[] {
 /** Actions des modules dans la barre des vues de la méthode (export des vues). */
 export function viewActions(): ViewAction[] {
   return FEATURES.flatMap((f) => f.viewActions ?? []).sort((a, b) => a.order - b.order);
+}
+
+/** Qui d'autre a ouvert cet élément (D-1205) ; rien quand aucun module ne le sait. */
+export function openedBy(ctx: OpenedByContext): ReactNode {
+  return FEATURES.find((f) => f.openedBy)?.openedBy?.(ctx) ?? null;
 }
 
 /** Panneaux des modules dans l'écran d'une réunion (enregistrement). */

@@ -65,7 +65,7 @@ test('atelier : depuis la synthèse d’un sondage de la réunion, proposer une 
   await expect(summary).toContainText('Rien n’est enregistré avant votre confirmation');
   for (const name of [...PRESENTS, 'Léa Test']) await expect(summary).not.toContainText(name);
   await shot(page, 'mandat-atelier-01-synthese');
-  await summary.getByRole('button', { name: 'Ne rien proposer' }).click();
+  await summary.getByRole('button', { name: 'Annuler' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // 3. Un commentaire choisi : la fenêtre « Proposer » des réunions, actions seulement, extrait prérempli, sans nom.
@@ -117,7 +117,7 @@ test('atelier : depuis la synthèse d’un sondage de la réunion, proposer une 
   const lowDialog = page.getByRole('dialog');
   await expect(lowDialog).toContainText(INSUFFICIENT_MESSAGE);
   await expect(lowDialog.locator('[data-survey-propose]')).toHaveCount(0);
-  await lowDialog.getByRole('button', { name: 'Ne rien proposer' }).click();
+  await lowDialog.getByRole('button', { name: 'Annuler' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(await propositions(page, projectId)).toHaveLength(1);
 

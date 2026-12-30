@@ -30,11 +30,12 @@ Le chef de projet y répond à la création du projet, ou plus tard dans la fich
 
 | Ce que la règle lit | Comparaisons |
 |---|---|
-| Une question à liste | « est », « au moins » |
+| Une question à liste | « est », et « au moins » à partir de trois choix |
 | Un nombre | « est », « est inférieur à », « est supérieur à », et les mêmes avec « ou égal à » |
 | Une date | « est », « est avant le », « est au plus tard le », « est après le », « est au plus tôt le » |
 | La décision d’un point de validation | « est accordé », « est refusé », « est passé par exception », « n’est pas encore décidé » |
 | Une autre question | « est » |
+| Toutes les questions | « est renseigné », « n’est pas renseigné » |
 
 Pour une deuxième condition, cliquez sur **Ajouter une condition**. Choisissez ensuite **et** ou **ou** pour les lier.
 

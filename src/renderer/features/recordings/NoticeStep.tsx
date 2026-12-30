@@ -6,40 +6,53 @@
  *   ont reçu l'information » ; l'accord d'enregistrement est donné au premier geste (démarrer le micro ou importer un
  *   fichier), jamais avant.
  */
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import type { RecordingNotice } from '../../../core/contracts/api/recordings';
-import { DEFAULT_NOTICE, NOTICE_FIELD_LABELS, noticePlaceholders } from '../../../core/recordings/notice-default';
+import { DEFAULT_NOTICE, NOTICE_FIELD_LABELS, NOTICE_ORDER, noticeMissing, noticePlaceholders } from '../../../core/recordings/notice-default';
 
-export function NoticeSummary({ notice }: { notice: RecordingNotice }) {
+/** `duration` : durée de conservation d'après les règles en vigueur (D-1247), dite entre les destinataires et le contact. */
+export function NoticeSummary({ notice, duration }: { notice: RecordingNotice; duration?: string | undefined }) {
+  const missing = noticeMissing(notice);
   return (
-    <dl className="recordings-notice" aria-label="Notice aux participants">
-      <dt>Finalité</dt>
-      <dd>{notice.purpose}</dd>
-      <dt>Responsable</dt>
-      <dd>{notice.controller}</dd>
-      <dt>Destinataires</dt>
-      <dd>{notice.recipients || '—'}</dd>
-      <dt>À qui s’adresser</dt>
-      <dd>{notice.contact}</dd>
-      {notice.other && (
-        <>
-          <dt>Autres informations</dt>
-          <dd>{notice.other}</dd>
-        </>
+    <>
+      <dl className="recordings-notice" aria-label="Notice aux participants">
+        {NOTICE_ORDER.map((k) => (
+          <Fragment key={k}>
+            {(notice[k]?.trim() || k === 'recipients') && (
+              <>
+                <dt>{NOTICE_FIELD_LABELS[k]}</dt>
+                <dd>{notice[k]?.trim() || '—'}</dd>
+              </>
+            )}
+            {k === 'recipients' && duration && (
+              <>
+                <dt>Durée de conservation</dt>
+                <dd>{duration}</dd>
+              </>
+            )}
+          </Fragment>
+        ))}
+      </dl>
+      {missing.length > 0 && (
+        <p className="small transcription-warning" role="note" data-notice-missing>
+          Cette notice ne dit pas encore : {missing.map((k) => NOTICE_FIELD_LABELS[k].toLowerCase()).join(', ')}. Un texte est proposé dans la rubrique « Enregistrements », « Réglages : notice et conservation ».
+        </p>
       )}
-    </dl>
+    </>
   );
 }
 
 /** Vue pure (essais de rendu statique) ; le formulaire est passé par l'appelant. */
 export function NoticeStepView({
   notice,
+  duration,
   consentInForce,
   informed,
   onInformed,
   form,
 }: {
   notice: RecordingNotice | null;
+  duration?: string | undefined;
   consentInForce: boolean;
   informed: boolean;
   onInformed(v: boolean): void;
@@ -60,7 +73,7 @@ export function NoticeStepView({
   return (
     <div className="transcription-notice" data-notice="saved">
       <h4>Prévenir les participants</h4>
-      <NoticeSummary notice={notice} />
+      <NoticeSummary notice={notice} duration={duration} />
       {!consentInForce && (
         <>
           <label className="recordings-check">

@@ -28,6 +28,7 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
       { keys: 'Ctrl + Maj + 1 à 8', does: 'Dans un projet : ouvrir un des huit volets de son menu, dans l’ordre.' },
       { keys: 'Ctrl + /', does: 'Voir tous les raccourcis. Sur un clavier français : Ctrl + Maj + : ou la touche / du pavé numérique.' },
       { keys: 'F8', does: 'Aller au dernier avis affiché, par exemple pour choisir « Annuler ».' },
+      { keys: 'Clic droit, Maj + F10', does: 'Dans un texte : couper, copier, coller, ou corriger un mot souligné en rouge.' },
       { keys: 'Tab, Maj + Tab', does: 'Passer à la commande suivante ou précédente.' },
       { keys: 'Échap', does: 'Fermer la fenêtre ou le menu ouvert.' },
     ],
@@ -58,8 +59,9 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
   {
     title: 'Listes, Kanban, calendrier et planning',
     rows: [
-      { keys: 'F', does: 'Ouvrir le filtre, quand la case « Touches f, x, e, d et l » de la fenêtre « Filtrer » est cochée.' },
+      { keys: 'F', does: 'Ouvrir le filtre, quand la case « Touches f, x, e, d et l » de la fenêtre « Filtrer » est cochée. Cliquez d’abord dans la liste ou le tableau.' },
       { keys: 'X', does: 'Effacer le filtre, avec la même case cochée.' },
+      { keys: 'Ctrl + Z', does: 'Annuler le dernier geste, puis les précédents.' },
     ],
   },
   {
@@ -87,6 +89,7 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
       { keys: 'Alt + flèche gauche ou droite', does: 'Déplacer l’élément d’un jour de travail.' },
       { keys: 'Alt + flèche haut ou bas', does: 'Monter ou descendre la ligne de l’élément.' },
       { keys: 'Alt + Maj + flèche gauche ou droite', does: 'Raccourcir ou allonger l’élément d’un jour de travail.' },
+      { keys: 'Ctrl + Z, Ctrl + Y', does: 'Annuler, rétablir. Dans tout le Gantt.' },
     ],
   },
   {
@@ -107,7 +110,7 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
     title: 'Tableau blanc et schémas',
     rows: [
       { keys: 'Flèche haut ou bas', does: 'Dans le plan : choisir un élément.' },
-      { keys: 'Alt + N', does: 'Ajouter un élément.' },
+      { keys: 'Alt + N', does: 'Ajouter un élément, après un clic dans le dessin ou dans le plan.' },
       { keys: 'F2', does: 'Modifier le texte de l’élément.' },
       { keys: 'Entrée', does: 'Garder le texte écrit.' },
       { keys: 'Alt + L', does: 'Relier l’élément à un autre.' },
@@ -225,7 +228,7 @@ export function ShortcutsWindow({ onClose }: { onClose(): void }) {
   return (
     <Modal title="Raccourcis clavier" onClose={onClose} wide>
       <label className="field">
-        <span className="field-label">Chercher un raccourci</span>
+        <span className="field-label">Rechercher un raccourci</span>
         <input type="text" data-autofocus value={query} onChange={(e) => setQuery(e.target.value)} />
       </label>
       <p role="status">{groups.length === 0 ? 'Aucun raccourci ne correspond.' : ''}</p>

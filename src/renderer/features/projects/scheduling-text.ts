@@ -1,10 +1,9 @@
 /** Texte d'une contrainte de date (D-555), le même dans la fiche, le planning et l'historique : « Commencer exactement le 04/01/2027 ». */
-import { formatDateFr } from '../../../core/domain/dates';
-import { CONSTRAINT_LABELS, constraintBreach, deadlineMissed, type TaskConstraint, type TaskScheduling } from '../../../core/domain/task-constraint';
+import { constraintBreach, constraintWords, deadlineMissed, type TaskConstraint, type TaskScheduling } from '../../../core/domain/task-constraint';
 import type { WorkCalendar } from '../../../core/domain/workdays';
 import { brokenBy, pastDeadline } from './gantt/gantt-messages';
 
-export const constraintText = (c: TaskConstraint): string => (c.date === null ? CONSTRAINT_LABELS[c.type] : `${CONSTRAINT_LABELS[c.type]} ${formatDateFr(c.date)}`);
+export const constraintText = (c: TaskConstraint): string => constraintWords(c);
 
 /**
  * Phrases à dire quand un geste donne à un élément les dates `span` : contrainte non tenue, date limite dépassée ; vide, rien à dire. `calendar` : jours de

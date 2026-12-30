@@ -34,6 +34,13 @@ export interface SpaceDef {
 /** Groupe où va une rubrique inconnue du rangement (dans « Paramètres »). */
 export const OTHER_SECTIONS_GROUP = { key: 'autres', label: 'Autres rubriques' } as const;
 
+/**
+ * Vues qui réunissent les projets pour planifier ou décider (D-1287) : elles étaient seulement sous « Autres vues » de la vue
+ * d'ensemble, donc ni dans le menu, ni dans la recherche, ni dans les favoris.
+ */
+const DECIDE_ENTRIES = ['portfolio-roadmap', 'portfolio-releases', 'portfolio-workload', 'portfolio-dependencies', 'portfolio-priorities', 'portfolio-programs', 'portfolio-selection', 'portfolio-arbitrations'] as const;
+const DECIDE_GROUP: SpaceGroupDef = { key: 'decider', label: 'Planifier et décider', entries: DECIDE_ENTRIES };
+
 export const SPACES: readonly SpaceDef[] = [
   { key: 'journee', label: 'Ma journée', groups: [{ key: 'journee', label: null, entries: [SHELL_KEYS.myWork, 'assistant-ia'] }] },
   {
@@ -42,6 +49,7 @@ export const SPACES: readonly SpaceDef[] = [
     groups: [
       // Audit du 21/12/2026 (NOV-13, choix du propriétaire du 21/12) : la partie s'ouvre sur la synthèse, « Vue d'ensemble ».
       { key: 'projets', label: 'Projets', entries: ['portfolio', 'all-tasks', SHELL_KEYS.projects, 'requests', 'reports', 'decisions', 'all-risks', 'suppliers', 'people', 'bookings', 'team'] },
+      DECIDE_GROUP,
       { key: 'reunions', label: 'Réunions', entries: [SHELL_KEYS.meetings, 'recordings'] },
     ],
   },
@@ -80,6 +88,7 @@ const PORTFOLIO_GROUPS: Readonly<Record<Exclude<MenuStyle, 'full'>, readonly Spa
   groups: [
     { key: 'projets', label: 'Projets', entries: [...OVERVIEW, ...FOLLOW_UP] },
     { key: 'suivi', label: 'Suivi commun', entries: REGISTERS },
+    DECIDE_GROUP,
     { key: 'moyens', label: 'Personnes et moyens', entries: MEANS },
     { key: 'reunions', label: 'Réunions', entries: [SHELL_KEYS.meetings] },
   ],
@@ -96,7 +105,13 @@ const groupsOf = (space: SpaceKey, style: MenuStyle): readonly SpaceGroupDef[] =
 const INNER_PAGES: Readonly<Record<string, string>> = { documents: 'studio-home', 'diagram-templates': 'studio-home', 'project-templates': 'studio-home', 'work-templates': 'studio-home' };
 export const isInnerPage = (key: string): boolean => Object.hasOwn(INNER_PAGES, key);
 /** Entrée du menu marquée pour un écran. */
-export const menuEntryOf = (key: string, style: MenuStyle = 'full'): string => (isInnerPage(key) ? INNER_PAGES[key]! : undefined) ?? (style === 'full' ? key : (TWIN_ENTRIES[key] ?? key));
+export const menuEntryOf = (key: string, style: MenuStyle = 'full'): string => {
+  if (isInnerPage(key)) return INNER_PAGES[key]!;
+  // « Liste courte » et « Deux colonnes » se voient sans défiler (D-815) : ces vues s'ouvrent depuis « Autres vues » de la vue d'ensemble, qui
+  // reste marquée.
+  if ((style === 'short' || style === 'columns') && (DECIDE_ENTRIES as readonly string[]).includes(key)) return 'portfolio';
+  return style === 'full' ? key : (TWIN_ENTRIES[key] ?? key);
+};
 
 /** Rubrique à rouvrir : l'éditeur d'un modèle ne sait plus lequel il montrait, on revient à la liste ; « Modèles de documents » se rouvre tel quel. */
 export const entryToReopen = (key: string): string => (key === 'documents' ? key : menuEntryOf(key));

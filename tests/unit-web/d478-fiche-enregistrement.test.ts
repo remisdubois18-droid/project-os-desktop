@@ -599,3 +599,27 @@ describe('listes dépendantes (D-595)', () => {
     expect(stored().fields.priorite).toBeUndefined();
   });
 });
+
+describe('valeur posée à la place de la saisie (`put`, D-1346)', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+  it('part tout de suite, même par-dessus un texte illisible, et dit qu’elle est enregistrée', async () => {
+    const s = setup();
+    s.engine.setUnreadable('fields.charge', true);
+    expect(await s.engine.put('fields.charge', 5)).toBe(true);
+    expect(s.stored().fields.charge).toBe(5);
+    expect(s.engine.snapshot().unsaved.size).toBe(0);
+    expect(s.engine.snapshot().resets.get('fields.charge')).toBe(1);
+    expect(await s.engine.put('fields.charge', 5)).toBe(true);
+    expect(s.sent).toHaveLength(1);
+  });
+  it('retenue ou refusée, elle reste à l’écran et n’est pas dite enregistrée', async () => {
+    const s = setup();
+    expect(await s.engine.put('fields.charge', -1)).toBe(false);
+    expect(s.sent).toHaveLength(0);
+    expect(s.engine.snapshot().values.get('fields.charge')).toBe(-1);
+    s.refusals.push(new ApiError('STORAGE', 'Disque plein.'));
+    expect(await s.engine.put('fields.charge', 3)).toBe(false);
+    expect(s.stored().fields.charge).toBeUndefined();
+  });
+});

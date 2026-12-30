@@ -1,7 +1,7 @@
 /**
  * Imports — lecture des sources (classeur, texte, base Access, projet MS Project) et analyse simulée sans écriture (US-053).
  */
-import { readFileSync, statSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import { basename, extname } from 'node:path';
 import type { ImportDelimiter, ImportLinksSummary, ImportPreview, ImportSettings, ImportSource, ImportTarget } from '../../../core/contracts/api/imports';
 import { IMPORT_APPLY_LIMITS, IMPORT_LINK_DETAILS_MAX, IMPORT_MAX_BYTES, IMPORT_MAX_LINKS, IMPORT_MAX_ROWS, IMPORT_MAX_XLSX_PART_BYTES } from '../../../core/contracts/api/imports';
@@ -14,6 +14,7 @@ import { ZipReader } from '../../util/zip';
 import { checksumOf, sha256 } from '../../util/hash';
 import { icsTable } from '../../../core/imports/ics';
 import { isMpx, parseMpx, PLANNING_LIMITS } from '../../../core/imports/mpx';
+import { followsThatDay, mpxMarks } from '../../../core/imports/planning-marks';
 import { MPX_NO_PREDECESSORS, mpxTaskLinks, planImportLinks, workTimeOf } from '../../../core/imports/planning-links';
 import { type ImportLinksParams, pushDetail, writeImportLinks } from './links';
 import { isMspdi, mspdiResourceTable, mspdiTaskTable, parseMspdi } from '../../../core/imports/mspdi';
@@ -125,7 +126,8 @@ export abstract class ImportSources extends ImportServiceBase {
       const content = readBoundedFile(sourcePath, IMPORT_MAX_BYTES, ext === '.odb' ? 'Le fichier ODB' : 'Le fichier Access');
       return { content, size: content.byteLength };
     }
-    return { content: new Uint8Array(readFileSync(sourcePath)), size };
+    const content = new Uint8Array(readBoundedFile(sourcePath, IMPORT_MAX_BYTES));
+    return { content, size: content.byteLength };
   }
 
   /** Tableau lu dans le fichier : CSV (encodage et séparateur) ou feuille simple d'un classeur XLSX. */
@@ -230,6 +232,8 @@ export abstract class ImportSources extends ImportServiceBase {
       // Sans colonne de prédécesseurs (champ 70) : bilan « 0 lien » qui le dit, plutôt qu'aucun bilan.
       const planningLinks = sheet === 'Ressources' ? undefined : (read ?? table.rows.map(() => ({ key: '', predecessors: [] })));
       table = { ...table, issues: project.issues, ...(planningLinks ? { planningLinks } : {}), ...(sheet !== 'Ressources' && !read ? { planningLinksNote: MPX_NO_PREDECESSORS } : {}) };
+      const planningMarks = sheet === 'Ressources' ? undefined : mpxMarks(project.tasks);
+      if (planningMarks?.some(Boolean)) table = { ...table, planningMarks };
       if (table.headers.length === 0) problems.push(project.issues[0]?.message ?? 'Aucune table lisible dans ce fichier MPX.');
     } else {
       const project = parseMspdi(text, limits);
@@ -470,6 +474,16 @@ export abstract class ImportSources extends ImportServiceBase {
       problems,
       ...referenceRowsOf(plan.rows),
       ...(linksSummary ? { links: linksSummary } : {}),
+      ...(plan.milestones
+        ? {
+            milestones: {
+              count: plan.milestones.count,
+              typeKey: plan.milestones.type?.key ?? '',
+              proposed: plan.milestones.proposed?.key ?? '',
+              types: plan.milestones.types.map((t) => ({ key: t.key, label: t.label })),
+            },
+          }
+        : {}),
     };
     // Empreinte : l'aperçu tel qu'affiché + l'état des objets du projet (révisions) au moment de l'aperçu.
     const fingerprint = checksumOf({ preview, target: p.target, revisions: existing.map((i) => [i.id, i.rev]), project: project ? [project.id, project.rev] : null });
@@ -480,7 +494,7 @@ export abstract class ImportSources extends ImportServiceBase {
    * D-424 : liens à créer entre les lignes gardées (calcul pur `planImportLinks`), bornés à `IMPORT_MAX_LINKS` ; au-delà, écartés et comptés.
    */
   protected linksOf(rows: PlannedRow[], table: CsvTable): ImportLinksParams {
-    const plan = planImportLinks(rows, table.planningLinks ?? []);
+    const plan = planImportLinks(rows, table.planningLinks ?? [], followsThatDay(rows, table));
     const details: string[] = [];
     if (table.planningLinksNote) pushDetail(details, table.planningLinksNote);
     for (const d of plan.ignored) pushDetail(details, d);

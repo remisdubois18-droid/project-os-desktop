@@ -94,7 +94,8 @@ async function rubriquesDuProjet(app: ElectronApplication, page: Page, largeur: 
   mesures[`kanban-${taille}`] = kanban;
   expect.soft(kanban, `Kanban ${taille} : haut des colonnes`).toBeLessThanOrEqual(LIMITE);
   expect.soft(await lignesAUnBouton(page), `Kanban ${taille}`).toEqual([]);
-  await expect(page.locator('[data-project-panel] .kanban-filter-row').getByRole('button', { name: /^Exporter/ })).toBeVisible();
+  // « Exporter… » est au bout de la ligne du titre (D-1286).
+  await expect(page.locator('.page-export').getByRole('button', { name: /^Exporter/ })).toBeVisible();
   await capturer(page, `kanban-${taille}`);
 
   await ongletProjet(page, 'Planning', { exact: true });

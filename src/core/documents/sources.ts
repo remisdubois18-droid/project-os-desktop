@@ -18,7 +18,7 @@ import type {
 } from '../contracts/api/documents';
 import type { FieldValue, Item, ModuleCell, PhaseStatus, Project } from '../contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef, RollupDef } from '../contracts/method';
-import { formatDateFr } from '../domain/dates';
+import { formatDateFr, localDay } from '../domain/dates';
 import { plural } from '../domain/text';
 import { xmlLineText } from './xml';
 import { displayValue, NAME_SEPARATOR, normalizeFieldValue } from '../domain/fields';
@@ -790,7 +790,7 @@ export function resolvePhaseColumn(source: SourcePath, row: PhaseRow): ResolvedV
   if (col === 'status') return present(PHASE_STATUS_LABELS[row.status], row.status, prov, null);
   if (col === 'milestone') return present(row.milestone, row.milestone, prov, null);
   if (col === 'plannedEnd') return row.plannedEnd ? present(formatDateFr(row.plannedEnd), row.plannedEnd, prov, null) : absent('Fin non planifiée', prov);
-  return row.exitedAt ? present(formatDateFr(row.exitedAt.slice(0, 10)), row.exitedAt, prov, null) : absent('Étape non validée', prov);
+  return row.exitedAt ? present(formatDateFr(localDay(row.exitedAt)), row.exitedAt, prov, null) : absent('Étape non validée', prov);
 }
 
 /** Lignes de la liste des étapes selon le filtre : `open` = à venir et en cours, `closed` = passées. */
@@ -870,7 +870,7 @@ export function buildRenderModel(bindings: Binding[], ctx: DataContext): BuiltMo
     }
     // Doc-B3 : tableau à remplir dans le document, sans ligne ni valeur de référence.
     if (b.typeKey === FILL_LIST) {
-      out.model.lists[b.slot] = { label, rows: [] };
+      out.model.lists[b.slot] = { label, rows: [], toFill: true };
       out.rows[b.slot] = [];
       continue;
     }

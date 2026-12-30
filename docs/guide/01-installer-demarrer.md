@@ -9,7 +9,8 @@ travail en équipe sont facultatifs.
 
 1. Double-cliquez sur le fichier qu’on vous a remis : `Project-OS-Setup-<version>.exe`.
 2. Si Windows affiche « Windows a protégé votre ordinateur », cliquez **Informations complémentaires**, puis **Exécuter quand même**.
-3. Suivez l’assistant. Gardez l’installation pour votre compte : elle ne demande pas de droits d’administrateur.
+3. Suivez l’assistant. Gardez l’installation pour votre compte : elle ne demande pas de droits d’administrateur. Gardez aussi le dossier
+   proposé : c’est celui du programme, pas celui de vos projets.
 4. Lancez « Project OS » depuis le Bureau ou le menu Démarrer.
 
 **Pourquoi cette alerte ?** Windows avertit pour tout programme qui n’est pas signé par un éditeur reconnu, comme celui-ci.
@@ -29,6 +30,8 @@ Installez seulement un fichier remis par une personne de confiance.
 
 - La version installée est affichée dans **Paramètres**, rubrique **Mises à jour**.
 - Un Espace de travail mis à jour ne s’ouvre plus avec une version plus ancienne de Project OS.
+- **Project OS est installé dans vos Documents ?** Ne désinstallez pas une version 0.10.10 ou plus ancienne : elle effacerait aussi vos
+  Espaces de travail rangés au même endroit. Installez d’abord la nouvelle version par-dessus.
 - La désinstallation propose une case, décochée, pour effacer aussi les réglages et les clés gardées sur ce poste.
   Vos Espaces de travail et vos sauvegardes ne sont jamais touchés.
 
@@ -131,10 +134,15 @@ L’application est rangée en **cinq parties**. Chacune a ses rubriques, toujou
 | Partie | Ce qu’on y trouve | Rubriques |
 |---|---|---|
 | **Ma journée** | Ce que vous faites aujourd’hui | **Mon travail**, **Assistant IA**, puis vos **Projets en cours** |
-| **Portefeuille** | Ce qui relie tous les projets | **Vue d’ensemble**, **Toutes les tâches**, **Projets**, **Demandes**, **Rapports**, **Registre des décisions**, **Risques et problèmes**, **Fournisseurs et marchés**, **Liste des personnes**, **Équipe**, **Réunions**, **Enregistrements** |
+| **Portefeuille** | Ce qui relie tous les projets | **Vue d’ensemble**, **Toutes les tâches**, **Projets**, **Demandes**, **Rapports**, **Registre des décisions**, **Risques et problèmes**, **Fournisseurs et marchés**, **Liste des personnes**, **Matériel et salles**, **Équipe**, **Réunions** (avec les **Enregistrements**) |
 | **Projet** | Le projet ouvert | **Tableau de bord**, **Tâches**, **Planning**, **Risques et décisions**, **Réunions et communication**, **Budget et achats**, **Documents**, **Fiche projet** |
 | **Studio** | Votre façon de gérer les projets | **Modèles**, **Méthodes**, **Charte** |
 | **Paramètres** | Les réglages et les services branchés | Trois groupes : **Application**, **Services branchés**, **Avancé** |
+
+Au départ, deux groupes de **Portefeuille** sont fermés. Cliquez sur leur nom pour les ouvrir :
+
+- **Suivi commun** : **Registre des décisions**, **Risques et problèmes**, **Fournisseurs et marchés**.
+- **Personnes et moyens** : **Liste des personnes**, **Matériel et salles**, **Équipe**.
 
 ### La barre de gauche
 
@@ -146,7 +154,7 @@ Tout le menu tient dans une seule barre, à gauche de la page. De haut en bas :
 - **Ma journée**, **Portefeuille** et **Projet**, puis **Rappels** avec le nombre de rappels du jour.
 - Les rubriques de la partie ouverte. Cette zone défile si elle est longue.
 - **Studio**, **Paramètres** et **Aide**.
-- Le nom de l’Espace de travail, avec **Changer** pour en ouvrir un autre. Votre nom, avec **Modifier** pour le corriger.
+- Le nom de l’Espace de travail, avec **Changer** pour en ouvrir un autre. Votre nom, avec **Modifier mon nom** pour le corriger.
 
 Quand vous revenez dans une partie, vous retrouvez le dernier écran que vous y aviez ouvert. Après une fermeture complète, l’application
 s’ouvre de nouveau sur **Mon travail**.
@@ -174,7 +182,7 @@ Cette partie montre tous vos projets à la fois. Le [chapitre 7](07-portefeuille
 Cette partie montre le projet ouvert et son menu de huit volets. Seul le volet ouvert montre ses rubriques.
 
 - Ouvrir un projet, d’où que ce soit, vous amène ici.
-- **Changer**, à côté du nom du projet, revient à la page **Choisir un projet**.
+- **Autre projet**, à côté du nom du projet, revient à la page **Choisir un projet**.
 - **Tous les projets**, sur cette page, mène à la liste complète.
 
 Le menu du projet est décrit au [chapitre 4](04-projets-vues.md).
@@ -205,11 +213,11 @@ Le menu du projet est décrit au [chapitre 4](04-projets-vues.md).
 | **Raccourcis** | Tous les raccourcis clavier |
 | **Guide complet** | Ce guide |
 | **Nouveautés** | La version installée et ce qu’elle apporte |
-| **Logiciels libres** | Les composants libres utilisés |
+| **Licences** | La licence de Project OS et les logiciels libres qu’il utilise |
 
 En bas de l’Aide, **Autres gestes** contient **Exporter le journal technique**, utile si l’on vous le demande pour un dépannage.
 
-En haut de l’Aide, **Chercher dans le guide** cherche vos mots dans tous les chapitres. Cliquez un passage trouvé pour le lire à sa place.
+En haut de l’Aide, **Rechercher dans le guide** cherche vos mots dans tous les chapitres. Cliquez un passage trouvé pour le lire à sa place.
 
 ![Aide, onglet « Comment faire… » : la fiche « Préparer une réunion » dépliée](images/img-aide.webp)
 
@@ -221,6 +229,31 @@ L’application vous répond par de petits messages, en bas à droite.
 - Une réussite disparaît seule. Si elle porte un bouton **Annuler**, elle reste au moins dix secondes.
 - Dès deux messages, **Tout fermer** les ferme ensemble.
 - Au clavier, **F8** mène au dernier message, par exemple pour choisir **Annuler**.
+- **Ctrl + Z** fait la même chose que **Annuler**. Un nouvel appui défait le geste d’avant, tant que son message est affiché.
+
+Dans une liste, un calendrier ou **Toutes les tâches**, vous remontez de dix gestes au plus, même une fois les messages disparus.
+Ils sont oubliés quand vous quittez l’écran.
+
+Dans le Kanban d’un projet, **Ctrl + Z** ne vaut que pour les cartes déplacées et triées. Dans le Gantt, il ne vaut que pour les gestes du planning.
+Pour le reste, cliquez sur **Annuler** dans le message.
+
+### Corriger un mot, copier et coller
+
+Faites un clic droit dans un champ ou un texte. Au clavier : **Maj + F10**.
+
+- **Couper**, **Copier**, **Coller** et **Tout sélectionner** sont proposés.
+- Sur un mot souligné en rouge, cinq corrections au plus viennent d’abord. Cliquez sur la bonne : elle remplace le mot.
+- Sur un texte qui ne se modifie pas, sélectionnez-le d’abord pour voir **Copier**.
+
+### Quitter un écran sans perdre sa saisie
+
+Si vous changez d’écran avec une saisie non enregistrée, l’application vous demande quoi faire :
+
+- **Continuer la saisie** vous garde sur l’écran.
+- **Quitter sans enregistrer** abandonne la saisie.
+- **Enregistrer et quitter** l’enregistre, puis vous emmène. Si quelque chose empêche d’enregistrer, vous restez sur l’écran, qui dit pourquoi.
+
+Le troisième bouton n’est là que si l’écran sait enregistrer d’un coup, comme la **Fiche projet** ou la rubrique **Temps**.
 
 ### Thème et taille du texte
 
@@ -282,6 +315,8 @@ Les images de ce guide montrent le menu **Complet**. Avec **Groupes à ouvrir**,
 | Ctrl + 1 à 5 | Ouvrir **Ma journée**, **Portefeuille**, **Projet**, **Studio** ou **Paramètres** |
 | Ctrl + Maj + 1 à 8 | Dans un projet, ouvrir un des huit volets, dans l’ordre du menu |
 | Ctrl + / | Voir et chercher tous les raccourcis, sans quitter l’écran |
+| Ctrl + Z | Annuler le dernier geste |
+| Maj + F10 | Dans un texte : couper, copier, coller, ou corriger un mot |
 | F8 | Aller au dernier message affiché |
 | Échap | Fermer la fenêtre ou le menu ouvert |
 
@@ -303,7 +338,7 @@ Les images de ce guide montrent le menu **Complet**. Avec **Groupes à ouvrir**,
   Si une rubrique manque dans le projet ouvert, elle propose de l’ajouter.
   Ouvrez d’abord un projet pour y trouver ses gestes, comme « ajouter une tâche » ou « budget ».
 - **Aide** : les fiches pas à pas, sous la forme « Aide : … ».
-- **Chercher dans le guide** : vos mots, cherchés dans le guide de l’Aide.
+- **Rechercher dans le guide** : vos mots, cherchés dans le guide de l’Aide.
 - **Demander à l’assistant** : ce choix paraît quand un service d’IA est branché. Vous relisez votre question avant de l’envoyer.
 - **Les contenus trouvés**, rangés par famille. Un élément montre son statut, sa date, son responsable et ce qui le bloque.
 
@@ -392,12 +427,12 @@ montre ce qu’elle contient.
 | Type de projet | Méthode utilisée |
 |---|---|
 | **Achat de matériel** | Achat de matériel |
-| **Déploiement** | Déploiement |
-| **Travaux** | Travaux |
+| **Déploiement** | Déploiement sur plusieurs sites |
+| **Travaux** | Travaux et aménagement |
 | **Événement** | Événement |
 | **Nouvel outil ou nouvelle organisation** | Accompagnement d’un changement |
 | **Logiciel ou application** | Agile itératif |
-| **Service à mettre en place** | Services |
+| **Service à mettre en place** | Services et changements (inspirée d’ITIL®) |
 | **Autre projet** | Méthode simple, sans étape imposée |
 
 ![Nouveau projet : le type de projet se choisit avant la méthode](images/img-nouveau-projet.webp)

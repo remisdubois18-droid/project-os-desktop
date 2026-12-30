@@ -21,7 +21,7 @@ import { Sign } from '../../../components/icons';
 import { useLateCount } from '../../../components/late-days';
 import { OverdueTag } from '../../../components/overdue';
 import { plural } from '../../../components/text';
-import { dateOf, roleOf } from './common';
+import { roleOf } from './common';
 import { KanbanArchiveButton } from './KanbanArchivePanel';
 import { KanbanCardChecklist } from './KanbanCardChecklist';
 import { KanbanCardCover, type CardCover } from './KanbanCardCover';
@@ -36,7 +36,7 @@ import { stepMention } from './use-board-state';
 import type { CardCount } from './use-card-counts';
 import { DATE_PASSED } from './kanban-dates-messages';
 import '../state-advice.css';
-import { dueOr } from '../../../../core/domain/work-due';
+import { dueShown } from '../../../../core/domain/work-due';
 
 export interface KanbanCardProps {
   item: Item;
@@ -97,7 +97,7 @@ export interface KanbanCardProps {
 export function KanbanCard({ color, item: i, def, stateLabels, dragging, overdue, blocked, today, datePassed, dropSpot, readOnly, computedKeys, computed, onOpen, onPick, onDragStart, onDragEnd, onKeyDown, labels = [], onLabels, onAssign, counts, done, archive, choice, menu, hidden = HIDDEN_BY_DEFAULT, extraFields = [], compact = false, cover, since, advised, project }: KanbanCardProps) {
   const type = findType(def, i.typeKey);
   const assignee = roleOf(def, i, 'assignee');
-  const due = dueOr(def, i, dateOf(def, i, 'due', 'date'));
+  const due = dueShown(def, i);
   const countLate = useLateCount();
   // Une carte est étroite : « 12 j de retard » pour l'œil, la phrase entière au survol (D-647).
   const late = due && overdue && !blocked ? countLate(due, today, assignee ? String(assignee) : null, i.projectId) : null;
@@ -118,6 +118,9 @@ export function KanbanCard({ color, item: i, def, stateLabels, dragging, overdue
   });
   // Sous plusieurs étiquettes, une même carte est dessinée plusieurs fois : ses identifiants ne viennent pas du sien.
   const stepId = useId();
+  const [blockedId, dueId, lateId, priorityId] = ['bloque', 'echeance', 'retard', 'priorite'].map((part) => `${stepId}-${part}`);
+  // Dit après le titre, dans l'ordre où l'œil le cherche (D-1316) : statut, blocage, échéance, retard, priorité.
+  const said = [step && stepId, blocked && blockedId, due && show('due') && dueId, overdue && lateId, priority && show('priority') && priorityId].filter(Boolean).join(' ');
   const casesId = useId();
   const [casesOpen, setCasesOpen] = useState(false);
   const activate = (e: MouseEvent<HTMLElement>) => {
@@ -163,7 +166,7 @@ export function KanbanCard({ color, item: i, def, stateLabels, dragging, overdue
         </div>
       )}
       {blocked && (
-        <p className="kanban-card-blocked">
+        <p className="kanban-card-blocked" id={blockedId}>
           <Sign kind="blocked" />
           {blocked.label}
           {blocked.days !== null && (blocked.days === 0 ? ' aujourd’hui' : ` depuis ${plural(blocked.days, 'jour', 'jours')}`)}
@@ -175,7 +178,7 @@ export function KanbanCard({ color, item: i, def, stateLabels, dragging, overdue
           {project.code}
         </span>
       )}
-      <button type="button" className="kanban-card-open" onClick={activate} {...(step ? { 'aria-describedby': stepId } : {})}>
+      <button type="button" className="kanban-card-open" onClick={activate} {...(said ? { 'aria-describedby': said } : {})}>
         <span className={show('ref') ? 'ref' : 'ref sr-only'}>{i.ref}</span>{' '}
         <span className="kanban-card-title">{i.title}</span>
       </button>
@@ -199,14 +202,14 @@ export function KanbanCard({ color, item: i, def, stateLabels, dragging, overdue
         {/* Une seule pastille pour la date : le retard en jours, sinon le jour. La date entière et « En retard » sont lus. */}
         {show('type') && type ? <span className="kanban-card-type">{type.label}</span> : null}
         {due && show('due') ? (
-          <span className={`kanban-card-due${late ? ' is-late' : ''}`} title={`Échéance ${formatDateFr(due)}${late && late.days > 0 ? `, ${lateText(late)}` : ''}`}>
+          <span id={dueId} className={`kanban-card-due${late ? ' is-late' : ''}`} title={`Échéance ${formatDateFr(due)}${late && late.days > 0 ? `, ${lateText(late)}` : ''}`}>
             <Sign kind="late" />
             <span aria-hidden="true">{lateWords ?? nearDay(due, today)}</span>
             <span className="sr-only">Échéance {formatDateFr(due)}</span>
           </span>
         ) : null}
         {overdue ? (
-          <span className="sr-only">
+          <span className="sr-only" id={lateId}>
             <OverdueTag compact />
           </span>
         ) : null}
@@ -221,7 +224,12 @@ export function KanbanCard({ color, item: i, def, stateLabels, dragging, overdue
             {advised && `, ${advised} ${advised > 1 ? 'conseillés' : 'conseillé'}`}
           </span>
         ) : null}
-        {priority && show('priority') ? <span className={`prio prio-${String(priority)}`}>{displayValue(priorityField, priority)}</span> : null}
+        {priority && show('priority') ? (
+          <span id={priorityId} className={`prio prio-${String(priority)}`}>
+            <span className="sr-only">Priorité </span>
+            {displayValue(priorityField, priority)}
+          </span>
+        ) : null}
         {computedKeys.filter((key) => !isRollupColumn(key)).map((key) => (
           <ModuleCellView key={key} cell={computed?.[key]?.[i.id]} column={key} />
         ))}

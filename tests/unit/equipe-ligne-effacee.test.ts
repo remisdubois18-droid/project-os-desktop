@@ -129,3 +129,10 @@ it('marque au bout des chiffres', () => {
   ]);
   expect(effacer('flows', v)).toEqual(v);
 });
+
+it('une ligne du Journal garde l’action qui la fait juger, et rien d’autre ; une heure de déroulé refusée le reste (D-1208, D-1212)', () => {
+  const [close, libre] = effacer('events', [[{ column: 'action', value: 'closed' }, { column: 'data', value: 'Texte-Confidentiel' }], [{ column: 'action', value: 'Texte-Confidentiel' }]]);
+  expect([valeur(close!, 'action'), valeur(close!, 'data'), valeur(libre!, 'action')]).toEqual(['closed', null, ERASED]);
+  const [fausse, juste] = effacer('runsheets', [[{ column: 'start_at', value: 'Texte-Confidentiel' }], [{ column: 'start_at', value: '2027-01-10T20:00:00.000Z' }]]);
+  expect([valeur(fausse!, 'start_at'), valeur(juste!, 'start_at')]).toEqual([ERASED, null]);
+});

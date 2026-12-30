@@ -136,7 +136,7 @@ test('liste des personnes, choix dans un champ, fusion confirmée, charge du pro
   const row = people.locator('[data-people="liste"] tr[data-person="Jean Martin"]');
   await expect(row.locator('li[data-alias="J. Martin"]')).toContainText('confirmée par Léa Test');
   await page.getByLabel('Personne à inscrire').fill('Ana Prestataire');
-  await page.getByRole('button', { name: 'Inscrire dans la liste' }).click();
+  await page.getByRole('button', { name: '+ Personne' }).click();
   await expect(people.locator('[data-people="liste"] tr[data-person="Ana Prestataire"]')).toBeVisible();
   // D-319 : la note dit que le nouveau nom suit la fiche dans les champs et que l'ancien reste une autre écriture.
   await people.getByRole('button', { name: 'Renommer Ana Prestataire' }).click();
@@ -152,7 +152,7 @@ test('liste des personnes, choix dans un champ, fusion confirmée, charge du pro
   await expect(people.locator('[data-people="liste"] tr[data-person="Ana Prestataire"] li[data-alias="Ana Presta"]')).toBeVisible();
   // Un doublon est refusé, en français.
   await page.getByLabel('Personne à inscrire').fill('J. Martin');
-  await page.getByRole('button', { name: 'Inscrire dans la liste' }).click();
+  await page.getByRole('button', { name: '+ Personne' }).click();
   await expect(page.getByRole('alert').filter({ hasText: '« J. Martin » est déjà une autre écriture de « Jean Martin ».' }).first()).toBeVisible();
   await page.getByLabel('Personne à inscrire').fill('');
   await shot(page, 'res-pers-05-liste-des-personnes');

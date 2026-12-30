@@ -29,10 +29,12 @@ const SEUIL = 0.8;
 const D811 = ['pret.cycle_v@2.5.0', 'pret.flux@2.5.0', 'pret.services@2.5.0', 'pret.agilepm@1.5.0', 'pret.safe@1.5.0'];
 /** De même les quatre de D-870 à D-872, que `d870-methodes-corrigees` compare à celle d'avant. */
 const D870 = ['pret.cycle_v@2.6.0', 'pret.services@2.6.0', 'pret.agilepm@1.6.0', 'pret.safe@1.6.0'];
+/** De même les trois de D-1231 et D-1232 (règle de dates, campagnes) : le type Document n'y change pas. */
+const D1231 = ['pret.cycle_v@2.7.0', 'pret.flux@2.6.0', 'pret.cinq_temps@2.5.0'];
 const AUTRES = [
   { avant: blankMethod_1_1_0, def: blankMethod },
   ...[...new Set(METHOD_LIBRARY.filter((e) => !e.projectType).map((e) => e.definition.key))].map((key) => {
-    const [avant, def] = METHOD_LIBRARY.map((e) => e.definition).filter((d) => d.key === key && !d.modules?.['agile'] && ![...D811, ...D870].includes(`${d.key}@${d.version}`)).slice(-2);
+    const [avant, def] = METHOD_LIBRARY.map((e) => e.definition).filter((d) => d.key === key && !d.modules?.['agile'] && ![...D811, ...D870, ...D1231].includes(`${d.key}@${d.version}`)).slice(-2);
     return { avant: avant!, def: def! };
   }),
 ].map((x) => ({ ...x, nom: `${x.def.name} ${x.def.version}` }));

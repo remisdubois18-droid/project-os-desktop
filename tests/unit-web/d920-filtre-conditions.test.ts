@@ -147,6 +147,9 @@ describe('« Toutes les tâches » en liste', () => {
     expect(refs('due', -1)).toEqual(['A-2', 'C-1', 'A-10']);
     expect(refs('ref', 1)).toEqual(['C-1', 'A-2', 'A-10']);
     expect(refs('state', 1)).toEqual(['A-10', 'A-2', 'C-1']);
+    // Par projet : le nom qu'on lit, pas l'identifiant (D-1327).
+    expect([refs('project', 1), refs('project', -1)]).toEqual([['C-1', 'A-2', 'A-10'], ['A-2', 'A-10', 'C-1']]);
+    expect(byKey.get('state')!.options!.map((o) => o.label)).toContain('En cours');
     expect(refs('colonne partie', 1)).toEqual(['C-1', 'A-2', 'A-10']);
   });
   it('regroupe ; « Sans responsable » vient en dernier', () => {

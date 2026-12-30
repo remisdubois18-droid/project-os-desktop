@@ -1,7 +1,8 @@
 /** D-576 — choix sous un budget et une charge : résultat optimal (comparé à toutes les combinaisons), choix imposés, données absentes. */
 import { describe, expect, it } from 'vitest';
 import type { SelectionCandidate, SelectionEntry } from '../../src/core/contracts/api/portfolio-selection';
-import { budgetCurve, decisionText, displayOrder, scoreShare, solveSelection, type SelectionLimits } from '../../src/core/portfolio/selection';
+import { usualCurrency } from '../../src/core/portfolio/currency';
+import { asIsText, budgetCurve, decisionText, displayOrder, rowCostText, scoreShare, solveSelection, type SelectionLimits } from '../../src/core/portfolio/selection';
 
 const c = (id: string, score: number | null, cost: number | null, loadDays: number | null = null, currency = '€'): SelectionCandidate => ({
   kind: 'project', id, ref: null, name: id, program: null, direction: null, score, scores: {}, cost, currency, loadDays,
@@ -143,5 +144,30 @@ describe('mêmes chiffres partout (relecture de la version 2)', () => {
     // Limite de jours : les jours pris sont dits aussi, avec ce qui n'est pas chiffré ; sans limite, ils ne disent rien.
     const days = [{ ...c('a', 50, 75), loadDays: 10 }, { ...c('b', 40, 5), loadDays: null }];
     expect(text(lim(80, 20, [force('b', 'in')]), days)).toBe('2 éléments retenus sur 2, pour 80,00 € sur un budget de 80,00 €, 10 j (1 sans charge) sur 20.');
+  });
+});
+
+// AR-04, D-1220 : mettre en route la TVA d'un projet le sortait d'un essai déjà gardé, ou le comptait pour zéro.
+describe('même monnaie, autre base de TVA', () => {
+  const list = [c('ht', 50, 52000, null, '€ HT'), c('eur', 80, 23000), c('usd', 90, 10, null, 'USD')];
+  it('le coût connu compte tel quel, et l’essai le dit', () => {
+    const o = solveSelection(lim(60000, null, [{ kind: 'project', id: 'ht', mode: 'in', cost: null, loadDays: null }, { kind: 'project', id: 'eur', mode: 'in', cost: null, loadDays: null }]), list);
+    expect(o).toMatchObject({ cost: 75000, overBudget: true, keptWithoutCost: 0 });
+    expect(o.rows.find((r) => r.id === 'ht')).toMatchObject({ cost: 52000, foreign: { cost: 52000, currency: '€ HT' } });
+    expect(asIsText('€', o.rows)).toBe('Dont 1 coût en € HT, compté tel quel : l’essai est en €.');
+    expect(decisionText({ budget: 60000, currency: '€', loadDays: null }, o)).toContain(asIsText('€', o.rows));
+    expect(rowCostText(o.rows.find((r) => r.id === 'ht')!, '€')!.replace(/\s/g, ' ')).toBe('52 000,00 € HT');
+  });
+  it('en automatique aussi ; une autre monnaie reste dehors ; un coût écrit dans l’essai l’emporte', () => {
+    const o = solveSelection(lim(60000), list);
+    expect(o.rows.map((r) => [r.id, r.kept, r.reason])).toEqual([['ht', false, 'over_budget'], ['eur', true, 'best'], ['usd', false, 'other_currency']]);
+    const typed = solveSelection(lim(60000, null, [{ kind: 'project', id: 'ht', mode: 'in', cost: 30000, loadDays: null }]), list);
+    expect(typed.rows.find((r) => r.id === 'ht')).toMatchObject({ cost: 30000, foreign: null });
+    expect(asIsText('€', typed.rows)).toBe('');
+  });
+  it('devise proposée : la plus répandue', () => {
+    expect(usualCurrency(['€', '€ HT', '€ HT'], '€')).toBe('€ HT');
+    expect(usualCurrency(['€', '€ HT'], '€')).toBe('€');
+    expect(usualCurrency([], '€')).toBe('€');
   });
 });

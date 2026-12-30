@@ -60,17 +60,17 @@ test('long déploiement : une tranche pour tout l’écran, le reste à déplier
   await expect(tab.getByRole('checkbox', { name: 'Choisir Poste 5-1', exact: true })).not.toBeChecked();
 
   // La recherche trouve aussi dans une vague finie ; « toutes les lignes » compte celles qui sont repliées.
-  await tab.getByLabel('Chercher une ligne').fill('Poste 1-6');
+  await tab.getByLabel('Rechercher une ligne').fill('Poste 1-6');
   await expect(lines).toHaveCount(2);
-  await tab.getByLabel('Chercher une ligne').fill('');
+  await tab.getByLabel('Rechercher une ligne').fill('');
   await tab.getByRole('checkbox', { name: 'Choisir toutes les lignes montrées' }).check();
   await expect(tab.locator('[data-rollout="lot"]')).toContainText('300 lignes choisies');
-  await tab.getByLabel('Chercher une ligne').fill('Poste');
+  await tab.getByLabel('Rechercher une ligne').fill('Poste');
   await expect(fold('Vague 5')).toHaveAttribute('aria-expanded', 'true');
   await expect(tab.locator('tbody[data-group="Vague 4"]')).toContainText('60 lignes trouvées');
 
   // Une étape notée se lit aussitôt sur la ligne et ne replie ni n'ouvre rien ; une vague repliée qui reçoit une ligne s'ouvre.
-  await tab.getByLabel('Chercher une ligne').fill('');
+  await tab.getByLabel('Rechercher une ligne').fill('');
   await tab.getByRole('button', { name: 'Ne rien choisir' }).click();
   await tab.locator('tr[data-item-ref]', { hasText: 'Poste 2-1' }).first().locator('button.rollout-cell').first().click();
   const dialog = page.getByRole('dialog');

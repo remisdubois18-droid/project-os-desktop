@@ -14,8 +14,7 @@
  */
 import { FoldAlerts, FoldAlertsScope, useFoldTally } from '../../components/fold-alerts';
 import { MoreHelp } from '../../components/MoreHelp';
-import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ProjectChart } from '../../../core/contracts/api/portfolio-reports';
 import type { BlockSize } from '../../../core/contracts/block-size';
 import type { DashboardBuiltinCard, DashboardCardDef } from '../../../core/contracts/method';
@@ -73,7 +72,7 @@ import { call } from '../../api/client';
 import { BigProjectNote } from './BigProjectNote';
 import { BoardSpreadSection } from './BoardSpreadSection';
 import { DashboardExportButton } from '../../components/print/DashboardExportButton';
-import { SmallWindowGroup } from '../../components/SmallWindowGroup';
+import { PageActions, PageExport } from '../../components/page-actions';
 import { PrintButton, PrintHeading } from '../../components/print/PrintButton';
 import { isPortfolioEvent } from '../../../core/journal/station-events';
 
@@ -84,7 +83,7 @@ function EntryLine({ e, ctx, dateLabel, late = false }: { e: CockpitEntry; ctx: 
   return (
     <li className={late ? 'cockpit-entry is-late' : 'cockpit-entry'} data-item-ref={e.ref}>
       <button type="button" className="link-button" onClick={() => ctx.openItem(e.id)}>
-        <MeetingTime hours={e.hours} />
+        <MeetingTime hours={e.hours} date={e.date} />
         <span className="ref">{e.ref}</span> {e.title}
       </button>
       <span className="small muted">
@@ -252,8 +251,6 @@ function cardLabel(card: DashboardCardDef, ctx: ProjectContext): string {
 }
 
 /** Place des outils du tableau de bord : « Personnaliser » y rejoint « Exporter… » et « Imprimer », sur une seule ligne. */
-const DashboardToolsSlot = createContext<HTMLElement | null>(null);
-
 /** Corps du tableau de bord : les encarts de la méthode, inchangés par T8. */
 /** ERG-11 : clé de la préférence du poste — « 1 » quand la personne a déplié « Voir le détail » du tableau de bord. */
 export const DASHBOARD_DETAIL_KEY = 'project-os.tableau-de-bord.detail';
@@ -266,16 +263,16 @@ function dashboardDetailOpen(): boolean {
 }
 
 function CockpitBody({ ctx, onComposing }: { ctx: ProjectContext; onComposing: (on: boolean) => void }) {
-  const toolsSlot = useContext(DashboardToolsSlot);
+  const customize = useRef<HTMLButtonElement>(null);
   const edit = useDashboardEdit(ctx);
   // Fin de la composition : sa barre a disparu avec le bouton utilisé, le curseur revient sur « Personnaliser ».
   const editing = edit?.editing ?? false;
   const wasEditing = useRef(false);
   useEffect(() => {
     onComposing(editing);
-    if (wasEditing.current && !editing) toolsSlot?.querySelector<HTMLElement>('[data-customize]')?.focus({ preventScroll: true });
+    if (wasEditing.current && !editing) customize.current?.focus({ preventScroll: true });
     wasEditing.current = editing;
-  }, [editing, onComposing, toolsSlot]);
+  }, [editing, onComposing]);
   // Pendant la composition, le brouillon : ce que l'on range se voit tout de suite.
   const overlay = edit?.overlay ?? null;
   const [setting, setSetting] = useState<ProjectChart | null>(null);
@@ -396,13 +393,12 @@ function CockpitBody({ ctx, onComposing }: { ctx: ProjectContext; onComposing: (
             )}
           </>
         )}
-        {/* FUN-N23 (D-422) : un seul total, le même que le portefeuille et la liste des projets ; ce qui compte, au survol.
+        {/* FUN-N23 (D-422) : un seul total, le même que le portefeuille et la liste des projets ; ce qui compte, déplié à la demande (D-1316).
             ERG-11 (audit du 21/12/2026) : avec un seul type suivi, le total répéterait sa ligne — il n'est pas écrit. */}
         {cockpit.progress.length > 1 && (
-          <p className="small" data-testid="avancement-total" title={progressScopeText(ctx.method.definition)}>
-            {`Total : ${progressTotal(cockpit.progress).done} sur ${progressTotal(cockpit.progress).counted} terminés`}
-            <span className="sr-only">{` (${progressScopeText(ctx.method.definition)})`}</span>
-          </p>
+          <MoreHelp testId="avancement-total" lead={`Total : ${progressTotal(cockpit.progress).done} sur ${progressTotal(cockpit.progress).counted} terminés.`} label="Ce qui compte" about="avancement">
+            <p>{progressScopeText(ctx.method.definition)}</p>
+          </MoreHelp>
         )}
         {/* D-784 : un type fait au Studio sans usage n'est pas compté ; l'écran dit lequel et où le régler. */}
         {leftOut.length > 0 && (
@@ -625,11 +621,12 @@ function CockpitBody({ ctx, onComposing }: { ctx: ProjectContext; onComposing: (
           </Button>
         </div>
       )}
-      {toolsSlot && !edit.editing && createPortal(
-        <Button size="sm" variant="ghost" disabled={!edit.canSave} title={edit.cannotSaveReason ?? undefined} data-customize="" onClick={() => edit.start(methodIds)}>
-          Personnaliser le tableau de bord
-        </Button>,
-        toolsSlot,
+      {!edit.editing && (
+        <PageActions>
+          <Button ref={customize} variant="ghost" aria-label="Personnaliser le tableau de bord" disabled={!edit.canSave} title={edit.cannotSaveReason ?? undefined} data-customize="" onClick={() => edit.start(methodIds)}>
+            Personnaliser
+          </Button>
+        </PageActions>
       )}
       {edit.editing && <DashboardComposer ctx={ctx} edit={edit} applied={applied} labelOf={(id) => cardLabel(cardById.get(id)!.card, ctx)} today={today} setting={setting} onSetting={setSetting} />}
     </>
@@ -738,23 +735,17 @@ function CockpitBody({ ctx, onComposing }: { ctx: ProjectContext; onComposing: (
 
 /** Tableau de bord : le corps actuel, puis (T8) la section de répartition des cartes du tableau, qui n'est pas un encart de la méthode. */
 export function CockpitView({ ctx }: { ctx: ProjectContext }) {
-  const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null);
   const [composing, setComposing] = useState(false);
   return (
     <div data-print-root="dashboard">
       <PrintHeading title={`Tableau de bord — ${ctx.project.code ? `${ctx.project.code} — ` : ''}${ctx.project.name}`} subtitle={`Imprimé le ${formatDateFr(toIsoDate(new Date()))}`} warning={ctx.unreadable ? `${unreadableSentence(ctx.unreadable)} Cette page peut donc être incomplète.` : undefined} />
-      <SmallWindowGroup label="Outils" testId="view-tools">
-        <div className="screen-export-bar" data-print-hide="">
-          <span ref={setToolsSlot} />
-          {/* Le fichier suit l'arrangement enregistré, pas celui en cours. */}
-          {!composing && <DashboardExportButton project={ctx.project} definition={ctx.method.definition} moduleData={ctx.moduleData} />}
-          <PrintButton root="dashboard" />
-        </div>
-      </SmallWindowGroup>
+      <PageExport>
+        <PrintButton root="dashboard" />
+        {/* Le fichier suit l'arrangement enregistré, pas celui en cours. */}
+        {!composing && <DashboardExportButton project={ctx.project} definition={ctx.method.definition} moduleData={ctx.moduleData} />}
+      </PageExport>
       <BigProjectNote ctx={ctx} />
-      <DashboardToolsSlot.Provider value={toolsSlot}>
-        <CockpitBody ctx={ctx} onComposing={setComposing} />
-      </DashboardToolsSlot.Provider>
+      <CockpitBody ctx={ctx} onComposing={setComposing} />
       <BoardSpreadSection ctx={ctx} />
     </div>
   );

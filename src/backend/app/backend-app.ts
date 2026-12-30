@@ -34,13 +34,14 @@ export const SHARED_SECRET_KEYS: Readonly<Record<string, readonly string[]>> = {
 import { createVaultHandlers, type VaultManager } from './vault';
 import { MicrophoneGate, scopedMediaGate } from './media-gate';
 import { LOCK_CALM_WAIT_MS, lockedError, type LockOutcome, type LockReadiness, type LockReason } from './workspace-lock';
+import { markAiPrint } from '../workspace/ai-mark';
 import { scopedPrintPort, type HtmlPrinter } from './print-gate';
 import { stationProjectFolders, storeStationFolder } from '../workspace/station-folder';
 import { openKeyFile, readKeyFile, rewrapKeyFile, StationKeyStore, writeKeyFile, type KeyCipher, type WorkspaceKeyFile } from '../workspace/keys';
 import { recoveryReference, requireSameRecovery, sealRecoveryFor, storeRecoveryReference } from '../workspace/recovery-file';
 import { readRecoveryKey, type RecoverySecret } from '../workspace/recovery-key';
 import { WorkspaceRecovery } from './recovery';
-import { readRenewKeyFile, renewWorkspaceKey } from '../workspace/key-renewal';
+import { passwordKeptError, readRenewKeyFile, renewWorkspaceKey } from '../workspace/key-renewal';
 import { projectKeysOf } from '../workspace/project-keys';
 import { attemptsDelayedMessage, attemptsKey, PasswordAttempts } from '../workspace/password-attempts';
 import { readManifest } from '../workspace/layout';
@@ -49,6 +50,9 @@ import type { NameStatus, StationMounts } from '../../core/contracts/api/core';
 import { attachMountPort, type MountPlace } from '../workspace/mount-port';
 import { contentsKeyOf } from '../workspace/contents-key';
 import { MountPermits } from './mount-permits';
+import { memberNameKey } from '../../core/team/names';
+import { NO_TEAM_WHO, TEAM_WHO_SERVICE, type TeamWho } from '../../core/team/who';
+import { MIXED_SCRIPTS_PHRASE, mixesConfusableScripts } from '../../core/domain/workcal-resolve';
 import { NAME_MAX, NAME_PHRASES, NO_NAME, appendNameHistory, confirmLock, decideNameChange, nameStatusOf } from '../../core/domain/session-name';
 
 export interface BackendAppOptions {
@@ -123,6 +127,10 @@ export function sanitizeFileName(name: string): string {
 /** V-02 : espace repris ailleurs entre la bascule du renouvellement de la clé et son inscription au Journal. */
 const RENEWED_THEN_LOST_MESSAGE =
   'Le mot de passe de l’Espace de travail a bien été changé : seul le nouveau l’ouvre désormais. Mais un autre poste, ou une autre fenêtre du logiciel, vient de le reprendre. Plus rien n’est enregistré ici, et ce changement n’est pas inscrit au Journal. Choisissez « Changer d’Espace de travail », et donnez le nouveau mot de passe à la personne qui l’a repris.';
+
+/** D-1283 : mot de passe changé pour de bon, sans que la base ait pu l'inscrire (disque plein) : dire l'inverse enfermerait la personne dehors. */
+const PASSWORD_CHANGED_UNRECORDED =
+  'Le mot de passe de l’Espace de travail a bien été changé : seul le nouveau l’ouvre désormais. Mais ce changement n’a pas pu être inscrit au Journal. Vérifiez la place libre sur le disque avant de continuer.';
 
 export class BackendApp {
   readonly settings: AppSettingsStore;
@@ -221,7 +229,7 @@ export class BackendApp {
           secrets: scopedSecrets(store, m.id, SHARED_SECRET_KEYS[m.id] ?? []),
           media: scopedMediaGate(this.microphone, m.id),
           files: this.filesPort,
-          print: scopedPrintPort(printer ?? null, m.id),
+          print: scopedPrintPort(printer ?? null, m.id, (html, pdf) => (this.session ? markAiPrint(this.session, html, pdf) : pdf)),
         },
       ]),
     ));
@@ -307,13 +315,17 @@ export class BackendApp {
    * fois » a été montré (`acknowledged`) ; le même nom ne fait rien et ne consomme rien (règle pure : `core/domain/session-name.ts`).
    * Le verrou protège la traçabilité, pas la sécurité : le fichier de réglages de ce poste reste modifiable à la main.
    */
-  updateProfile(name: string, acknowledged?: boolean): Actor {
+  updateProfile(name: string, { acknowledged, sharedName }: { acknowledged?: boolean | undefined; sharedName?: boolean | undefined } = {}): Actor {
     const current = this.profile();
     const lock = this.settings.get().profileNameLock;
     const decision = decideNameChange({ lock, current: current.name, requested: name, acknowledged });
     if (decision.kind === 'invalid') throw new PosError('VALIDATION', `Indiquez un nom de 1 à ${NAME_MAX} signes.`);
     if (decision.kind === 'refuse') throw new PosError('IMMUTABLE', NAME_PHRASES[decision.reason], { reason: decision.reason });
     if (decision.kind === 'same') return current;
+    if (decision.name !== current.name) {
+      if (mixesConfusableScripts(decision.name)) throw new PosError('VALIDATION', MIXED_SCRIPTS_PHRASE);
+      if (!sharedName) this.warnSharedName(decision.name);
+    }
     const profile = { ...current, name: decision.name };
     const at = new Date().toISOString();
     this.settings.update((s) => {
@@ -326,6 +338,13 @@ export class BackendApp {
     if (this.session) this.session.actor = profile;
     if (decision.kind === 'consume') this.traceName('profile.name_changed', 'Nom de session changé', current.name, decision.name, profile.id);
     return profile;
+  }
+
+  /** Deux membres peuvent porter le même nom (D-857), mais pas sans le savoir : leurs commentaires et leurs réservations se liront pareil. */
+  private warnSharedName(name: string): void {
+    const members = this.session?.service<TeamWho>(TEAM_WHO_SERVICE, () => NO_TEAM_WHO).members() ?? [];
+    const other = members.find((m) => !m.me && memberNameKey(m.name) === memberNameKey(name));
+    if (other) throw new PosError('CONFLICT', `« ${other.name} » est déjà le nom d’un autre membre de votre équipe : vos commentaires et vos réservations se liront comme les siens. Ajoutez une initiale ou votre service, ou gardez ce nom s’il est bien le vôtre.`, { reason: 'shared_name' });
   }
 
   /** État du nom de session de ce poste : confirmé, verrouillé, noms adoptés depuis la confirmation. */
@@ -700,7 +719,7 @@ export class BackendApp {
       const sheet = recoveryReference(session.db);
       try {
         // Clé neuve écrite sur ce poste seulement s'il sait la protéger (D-396, SEC-N10), même si l'ancienne y était gardée.
-        renewed = renewWorkspaceKey({ db: session.db, directory, oldFile: file, oldKey: kept.key, remembered: kept.remembered && this.stationProtection().canRemember, password: next, keys: this.keys, now: new Date().toISOString(), sealRecovery: sheet && ((key, keyId) => sealRecoveryFor(sheet, key, keyId, session.info.id)), requireOwned: () => session.requireLockOwned() });
+        renewed = renewWorkspaceKey({ db: session.db, directory, oldFile: file, oldKey: kept.key, remembered: kept.remembered && this.stationProtection().canRemember, password: next, keys: this.keys, now: new Date().toISOString(), sealRecovery: sheet && ((key, keyId) => sealRecoveryFor(sheet, key, keyId, session.info.id)), requireOwned: () => session.requireLockOwned(), passwordKnown: file.password !== null && !bySheet });
       } catch (e) {
         // Échec après la bascule (fichier de clé non réécrit, base non rouverte) : l'espace est fermé, pour qu'aucune
         // sauvegarde ne joigne l'ancien fichier de clé à la base rechiffrée ; la prochaine ouverture termine le renouvellement.
@@ -741,9 +760,9 @@ export class BackendApp {
     if (renewKey) {
       try {
         session.tx(record);
-      } catch (e) {
+      } catch {
         // Repris ailleurs juste après la bascule : le changement a eu lieu, le refus ordinaire (« n'a pas été enregistré ») serait faux.
-        if (!session.lockLost) throw e;
+        if (!session.lockLost) throw new PosError('STORAGE', PASSWORD_CHANGED_UNRECORDED, { passwordChanged: true });
         throw new PosError('WORKSPACE_LOCKED', RENEWED_THEN_LOST_MESSAGE, { lockLost: true });
       }
     } else {
@@ -758,8 +777,17 @@ export class BackendApp {
         });
       } catch (e) {
         // Journal non validé après l'écriture : l'ancien fichier de clé est remis, le changement n'a pas eu lieu.
-        if (written && !session.lockLost) writeKeyFile(directory, file);
-        throw e;
+        if (written && !session.lockLost) {
+          try {
+            writeKeyFile(directory, file);
+          } catch {
+            // L'ancien fichier n'a pas pu être remis : c'est le nouveau mot de passe qui ouvre désormais, et cela seul compte pour la personne.
+            throw new PosError('STORAGE', PASSWORD_CHANGED_UNRECORDED, { passwordChanged: true });
+          }
+        }
+        // Verrou perdu après l'écriture : le nouveau fichier de clé est resté, « rien n'a changé » serait faux.
+        if (written && session.lockLost) throw e;
+        throw passwordKeptError(e, file.password !== null && !bySheet) ?? e;
       }
     }
     return { passwordSet: true, remembered, protection: this.keys.protection() };
@@ -791,7 +819,7 @@ export class BackendApp {
    * ferme pas l'espace courant et ne compte pas comme un essai. L'espace s'ouvre pour choisir un nouveau mot de passe
    * (`setPasswordAfterRecovery`) ; refermé sans cela, il garde l'ancien.
    */
-  async openWorkspaceWithRecovery(directory: string, words: string, opts: { takeOverLock?: LockTakeOver; documentsFolderPath?: string; withoutMissingDocuments?: boolean; updateWithoutFiles?: string } = {}): Promise<WorkspaceInfo> {
+  async openWorkspaceWithRecovery(directory: string, words: string, opts: { takeOverLock?: LockTakeOver; documentsFolderPath?: string; withoutMissingDocuments?: boolean; updateWithoutFiles?: string; rebuildManifest?: boolean } = {}): Promise<WorkspaceInfo> {
     const recovery = readRecoveryKey(words);
     if (this.session && resolve(this.session.info.directory) === resolve(requireFullPath(directory))) {
       throw new PosError('CONFLICT', 'Cet Espace de travail est déjà ouvert : la clé de secours ne sert qu’à le rouvrir.');
@@ -832,7 +860,7 @@ export class BackendApp {
    * Ouvre un espace (UC-02). Asynchrone (EC-25) : une ouverture qui met l'espace à jour annonce sa progression
    * (`onWorkspaceOpening`, `app.startup`) et s'annule pendant la sauvegarde de sécurité (`cancelOpening`).
    */
-  async openWorkspace(directory: string, opts: { takeOverLock?: LockTakeOver; documentsFolderPath?: string; password?: string; rememberOnStation?: boolean; withoutMissingDocuments?: boolean; updateWithoutFiles?: string; protectWithPassword?: string; recovery?: RecoverySecret } = {}): Promise<WorkspaceInfo> {
+  async openWorkspace(directory: string, opts: { takeOverLock?: LockTakeOver; documentsFolderPath?: string; password?: string; rememberOnStation?: boolean; withoutMissingDocuments?: boolean; updateWithoutFiles?: string; rebuildManifest?: boolean; protectWithPassword?: string; recovery?: RecoverySecret } = {}): Promise<WorkspaceInfo> {
     // Refus avant tout : l'espace courant n'est pas fermé pour un dossier sans chemin complet.
     const target = resolve(requireFullPath(directory));
     if (this.session && resolve(this.session.info.directory) === target) return this.currentInfo()!;
@@ -841,7 +869,22 @@ export class BackendApp {
     const attempts = this.attemptsKeyOf(target);
     const proves = opts.password !== undefined || opts.recovery !== undefined;
     if (proves) this.requirePasswordAttemptAllowed(attempts, target, 'WORKSPACE_KEY_NEEDED');
-    if (this.session) await this.settleModules();
+    /** Mot de passe saisi qui n'ouvre pas l'espace : compté pour le délai croissant (D-396, SEC-N08). */
+    const countRefusal = (e: unknown): void => {
+      if (!proves || !PosError.is(e) || e.code !== 'WORKSPACE_KEY_NEEDED') return;
+      const d = e.details as { wrongPassword?: unknown; wrongRecovery?: unknown } | undefined;
+      if (d?.wrongPassword === true || d?.wrongRecovery === true) this.passwordAttempts.failed(attempts);
+    };
+    if (this.session) {
+      // D-1311 : mot de passe à demander ou faux, dit avant de quitter l'espace en cours : l'écran qui le demande reste ouvert.
+      try {
+        this.manager.requireKeyBeforeLeaving(target, opts, [this.sessionKeyId, this.sessionRenewalKeyId]);
+      } catch (e) {
+        countRefusal(e);
+        throw e;
+      }
+      await this.settleModules();
+    }
     this.closeWorkspace();
     this.forgetReopenError();
     let settle!: () => void;
@@ -856,6 +899,7 @@ export class BackendApp {
         ...(opts.rememberOnStation ? { rememberOnStation: true } : {}),
         ...(opts.withoutMissingDocuments ? { withoutMissingDocuments: true } : {}),
         ...(opts.updateWithoutFiles ? { updateWithoutFiles: opts.updateWithoutFiles } : {}),
+        ...(opts.rebuildManifest ? { rebuildManifest: true } : {}),
         ...(opts.protectWithPassword !== undefined ? { protectWithPassword: opts.protectWithPassword } : {}),
         ...(opts.recovery ? { recovery: opts.recovery } : {}),
         signal: opening.controller.signal,
@@ -864,11 +908,7 @@ export class BackendApp {
       if (proves) this.passwordAttempts.succeeded(attempts);
       return this.attach(session);
     } catch (e) {
-      // Mot de passe saisi qui n'ouvre pas l'espace : compté pour le délai croissant (D-396, SEC-N08).
-      if (proves && PosError.is(e) && e.code === 'WORKSPACE_KEY_NEEDED') {
-        const d = e.details as { wrongPassword?: unknown; wrongRecovery?: unknown } | undefined;
-        if (d?.wrongPassword === true || d?.wrongRecovery === true) this.passwordAttempts.failed(attempts);
-      }
+      countRefusal(e);
       throw e;
     } finally {
       this.opening = null;
@@ -1077,7 +1117,7 @@ export class BackendApp {
   }
 
   suggestDirectory(name: string): string {
-    const base = sanitizeFileName(name) || 'Mon Espace de travail';
+    const base = sanitizeFileName(name) || 'Mes projets';
     let candidate = join(this.opts.defaultWorkspacesDir, base);
     for (let i = 2; existsSync(candidate); i++) candidate = join(this.opts.defaultWorkspacesDir, `${base} (${i})`);
     return candidate;

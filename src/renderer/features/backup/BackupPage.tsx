@@ -731,7 +731,7 @@ export function BackupPage() {
       </section>
 
       {/* Audit de simplicité (S5) : un seul geste en tête, « Sauvegarder » ; les autres sont repliés dessous. */}
-      <OtherActions openWhen={anchor === BACKUP_ANCHORS.schedule || anchor === BACKUP_ANCHORS.autos || anchor === ENCRYPTED_EXPORT_ANCHOR} testId="backup-other-actions">
+      <OtherActions what="Vérifier, restaurer, exporter, ouvrir une archive, programmer" openWhen={anchor === BACKUP_ANCHORS.schedule || anchor === BACKUP_ANCHORS.autos || anchor === ENCRYPTED_EXPORT_ANCHOR} testId="backup-other-actions">
       <div className="backup-grid">
         <section className="card backup-card" aria-labelledby="backup-check">
           <h2 id="backup-check">Vérifier une sauvegarde</h2>

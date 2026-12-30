@@ -5,6 +5,7 @@
  */
 import type { TaskScheduling } from '../domain/task-constraint';
 import type { PlanningTaskLinks } from './planning-links';
+import type { PlanningMark } from './planning-marks';
 import type { PlanningItemOrigin } from './planning-return';
 import { plural } from '../domain/text';
 import type { ImportDelimiter } from '../contracts/api/imports';
@@ -14,6 +15,8 @@ export interface CsvRecord {
   /** Numéro de la première ligne physique de l'enregistrement (1 = première ligne du fichier). */
   line: number;
   cells: string[];
+  /** Classeur : colonnes où un nombre à deux lectures (« 1.500 ») est écrit en texte (D-1317) ; absent s'il n'y en a pas. */
+  doubtful?: number[];
   /**
    * Avec l'option `raw` seulement : texte exact de l'enregistrement (guillemets, espaces et fins de ligne internes
    * compris) et fin de ligne qui le termine (`''` en fin de fichier), pour réécrire tel quel un enregistrement
@@ -301,7 +304,7 @@ export function detectDelimiter(text: string): { delimiter: ImportDelimiter; con
 export interface CsvTable {
   headers: string[];
   headerLine: number;
-  rows: { line: number; cells: string[]; issue: string | null }[];
+  rows: { line: number; cells: string[]; issue: string | null; doubtful?: number[] }[];
   emptyLines: number;
   issues: CsvIssue[];
   /** Lecture arrêtée à la borne `maxRecords` alors que du texte restait (EC-58) : le tableau est incomplet. */
@@ -315,6 +318,8 @@ export interface CsvTable {
   planningScheduling?: (TaskScheduling | null)[];
   /** D-559 : élément de Project OS d'où vient chaque ligne, dans l'ordre de `rows` (planning exporté par Project OS seulement). */
   planningOrigins?: (PlanningItemOrigin | null)[];
+  /** D-1236 : jalon, tâche désactivée ou demi-journées de chaque ligne, dans l'ordre de `rows` (planning seulement) ; absent : rien à dire. */
+  planningMarks?: (PlanningMark | null)[];
   /** D-424 (relecture) : phrase dite dans le bilan des liens quand la table n'en porte aucun (MPX sans colonne de prédécesseurs). */
   planningLinksNote?: string;
   /** Fichier CSV : un nombre y est un texte, dont le séparateur peut être un décimal ou un séparateur de milliers (D-656). */
@@ -360,7 +365,7 @@ export function tableFromRecords(parsed: CsvParseResult): CsvTable {
       header = r;
       continue;
     }
-    rows.push({ line: r.line, cells: r.cells, issue: null });
+    rows.push({ line: r.line, cells: r.cells, issue: null, ...(r.doubtful ? { doubtful: r.doubtful } : {}) });
   }
   const truncated = parsed.truncated ? { truncated: true as const } : {};
   if (!header) return { headers: [], headerLine: 0, rows: [], emptyLines, issues: parsed.issues, ...truncated };

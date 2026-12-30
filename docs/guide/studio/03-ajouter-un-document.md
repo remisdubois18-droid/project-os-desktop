@@ -45,7 +45,7 @@ Dans **Création dans le projet**, choisissez :
 |---|---|
 | **À la main** | Une personne clique sur **Créer ce document**. C’est le choix proposé. |
 | **D’office, au début de l’étape** | Le document est créé quand l’étape commence. |
-| **D’office, quand il devient obligatoire** | Le document est créé quand une règle de la méthode le rend obligatoire. |
+| **D’office, quand il devient obligatoire** | Le document est créé quand une règle de la méthode le rend obligatoire. Ce choix n’est proposé que pour un document facultatif. |
 
 Une réunion a le même réglage. Elle a aussi une **Date proposée** : le nombre de jours de travail après sa création.
 

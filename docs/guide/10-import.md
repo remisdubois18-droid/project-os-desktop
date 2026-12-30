@@ -79,7 +79,7 @@ La première ligne remplie du tableau donne le nom des colonnes. Chaque ligne su
 ### Vérifier les dates
 
 - Écrivez les dates en JJ/MM/AAAA ou en AAAA-MM-JJ, avec l’année sur quatre chiffres et sans l’heure.
-- « 1.500 » peut dire mille cinq cents ou un et demi. L’aperçu vous le signale, avec la valeur retenue. En cas de doute, écrivez « 1500 » ou « 1,5 ».
+- « 1.500 » peut dire mille cinq cents ou un et demi. L’aperçu vous le signale, avec la valeur retenue, sauf si c’est un vrai nombre d’Excel. En cas de doute, écrivez « 1500 » ou « 1,5 ».
 - « 10/09/2026 » est toujours lu 10 septembre. Si l’export est américain, mettez ses dates en AAAA-MM-JJ.
 - L’aperçu signale les dates qui peuvent se lire des deux façons. Une date impossible, ou écrite autrement, met la ligne en erreur.
 
@@ -130,6 +130,7 @@ Dans un projet existant, vous enregistrez vos correspondances pour les retrouver
 **À savoir :**
 
 - **Colonnes.** Elles sont reconnues par leur nom, dans n’importe quel ordre. Une colonne absente ou nouvelle est signalée.
+- **Classeur.** L’onglet est retrouvé par son nom. S’il a changé de nom, l’onglet ouvert est lu à sa place, et l’écran le dit.
 - **Numéros de lignes.** Si votre fichier donne un numéro fixe à chaque ligne, reliez cette colonne à **Clé externe**.
   L’élément est alors retrouvé même si son titre change.
 - **Portée.** La correspondance sert pour ce projet et ce type d’élément. Elle garde aussi les valeurs reliées.
@@ -190,6 +191,8 @@ L’import reprend les tâches avec leur hiérarchie, leurs liens, leur avanceme
 | Liens entre les tâches | Oui | Oui | Avec les colonnes « N° » et « Prédécesseurs » |
 | Avancement et référence | Oui | Non | Selon les colonnes du fichier |
 | Contraintes et dates limites | Oui | Non | Non |
+| Jalons | Oui | Oui | Avec la colonne « Jalon » |
+| Tâches désactivées | Oui | Oui | Non |
 
 **À savoir :**
 
@@ -224,6 +227,26 @@ L’aperçu montre chaque changement, par exemple « Finir au plus tard le 24/10
 
 Leur effet sur le planning est expliqué au [chapitre 20](20-planning-calendrier.md).
 
+### Choisir le type des jalons
+
+Si le planning contient des jalons, le champ **Type des jalons** paraît sous les cases. Un jalon tient sur une seule date, sans durée.
+
+- Le type « jalon » de votre méthode est proposé, par exemple « Mise en production ». Dans l’aperçu, chaque jalon porte le nom de son type.
+- **Comme les autres tâches** les reprend en tâches d’un jour. La suite commence alors un jour plus tard, et la fin du planning peut reculer.
+- Une méthode sans jalon ne propose que ce second choix. Pour en ajouter un, voyez le [chapitre 3](03-methodes-studio.md).
+- Un jalon de démarrage tombe le matin dans Microsoft Project, le soir dans Project OS. Le lien qui le suit reçoit un jour de moins : les dates ne changent pas.
+
+### Vérifier ce qui change dans l’aperçu
+
+Project OS compte des jours entiers. L’aperçu prévient quand une tâche du fichier ne tombe pas juste :
+
+| Dans le fichier | Dans Project OS |
+|---|---|
+| Une tâche de 2 jours, d’un midi à un midi | Elle occupe 3 jours. |
+| Deux tâches qui se suivent dans la même journée | La seconde sera repoussée au jour suivant par **Recalculer le planning…**. |
+| Une tâche marquée « Jalon » qui a une durée | Elle est reprise comme une tâche. |
+| Une tâche désactivée | Elle n’est pas importée. Choisissez **Créer** sur sa ligne pour la reprendre. |
+
 ### Recréer les liens entre les tâches
 
 La case **Recréer les liens entre les tâches** reprend les quatre types de lien, avec leur décalage en jours de travail.
@@ -235,6 +258,7 @@ Dans l’aperçu, **Voir le détail des liens ignorés ou ajustés** explique ch
 | En double, vers la tâche elle-même ou en dépendance circulaire | Ignoré |
 | Déjà présent, avec un autre type ou un autre décalage | Ignoré : le lien du projet ne change pas |
 | Décalage en heures ou en fraction de jour | Arrondi au jour le plus proche |
+| Après un jalon qui tombe en cours de journée | Un jour de moins, pour garder les dates |
 | Décalage en pourcentage, en temps écoulé ou de plus de 365 jours | Créé sans décalage |
 
 ### Importer de nouveau le même planning

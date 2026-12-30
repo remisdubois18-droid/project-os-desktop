@@ -12,7 +12,7 @@
  * Relance 2 (D-271, réponses 13 et 15) : pour un dépassement nouveau (marque « dépassement disparu »), la boîte s'ouvre vide
  * (la cause d'avant reste dans l'historique) ; le geste remet la marque à vide (aide du noyau `paidOverrunGesture`).
  */
-import { convertedItem, VAT_SLACK, writtenAmount, type Vat } from '../../../core/vat';
+import { convertedItem, slackBetween, writtenAmount, type Vat } from '../../../core/vat';
 import { useEffect, useState } from 'react';
 import type { BudgetLine, BudgetTypeConfig } from '../../../core/contracts/api/finance';
 import type { Item } from '../../../core/contracts/entities';
@@ -21,6 +21,7 @@ import { countedFromLine, itemPaidOverrun, paidOverrunAlertKind, paidOverrunGest
 import { PAID_OVERRUN_COST_SOURCE, PAID_OVERRUN_OLD_CAUSE_HINT, paidOverrunLabel } from '../../../core/finance/budget-export';
 import { formatMoney } from '../../../core/finance/format';
 import { ApiError, call } from '../../api/client';
+import { readNumber, unreadable } from '../../components/number-text';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 
 /** Message dit quand la ligne a changé entre la lecture et l'écriture (refus de version). */
@@ -36,10 +37,10 @@ interface Deps {
 }
 
 /** Relit la ligne et son dépassement (même aide que le budget ; montants comptés d'après les pièces liées de la ligne, D-335). */
-async function reread(line: Pick<BudgetLine, 'id' | 'linked'>, deps: Deps): Promise<{ item: Item; paid: BudgetPaidOverrun | null }> {
+async function reread(line: Pick<BudgetLine, 'id' | 'linked' | 'converted'>, deps: Deps): Promise<{ item: Item; paid: BudgetPaidOverrun | null }> {
   const item = (await call('items.get', { id: line.id })) as Item;
   const read = deps.vat ? convertedItem(deps.def, deps.vat, item, deps.vat.tracked) : item;
-  return { item, paid: itemPaidOverrun(deps.def, deps.cfgs, read, countedFromLine(line), deps.vat ? VAT_SLACK : 0) };
+  return { item, paid: itemPaidOverrun(deps.def, deps.cfgs, read, countedFromLine(line), slackBetween(line.converted, 'committed', 'actual')) };
 }
 
 /** Écrit un geste sur une ligne relue ; rend le message d'erreur à dire, ou `null` si c'est fait. */
@@ -160,8 +161,8 @@ export function BudgetOverrunDialog({ line, currency, deps, onClose, onSaved }: 
   }, [line.id]);
 
   const paid = fresh?.paid ?? null;
-  const costValue = cost.trim() === '' ? null : Number(cost.replace(/\s/g, '').replace(',', '.'));
-  const costInvalid = costValue !== null && (!Number.isFinite(costValue) || costValue < 0);
+  const costValue = readNumber(cost);
+  const costInvalid = unreadable(cost) || (costValue !== null && costValue < 0);
 
   const save = async () => {
     if (!fresh) return;

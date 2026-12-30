@@ -69,7 +69,7 @@ test('favoris et récents : mettre, retirer, relancer, ordre, vider, supprimer e
   await expect(favorites(page)).toHaveCount(0);
   await expect(recents(page)).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Liste des projets' })).toHaveCount(0);
-  await expect(page.getByRole('searchbox', { name: 'Chercher un projet' })).toHaveCount(0); // moins de 6 projets
+  await expect(page.getByRole('searchbox', { name: 'Rechercher un projet' })).toHaveCount(0); // moins de 6 projets
 
   // Mettre en favori à la souris : l'état passe à « enfoncé » (on clique, puis on attend l'état).
   await star(page, 'Alpha').click();

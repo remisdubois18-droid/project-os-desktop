@@ -1,5 +1,5 @@
 /**
- * Modèles de page, de rapport, de sondage et de tâche (D-714). Mêmes règles que les modèles de projet (D-695) : une ligne par modèle, sans version, qui
+ * Modèles de page, de rapport, de sondage et de tâche (D-714), et abaques (D-1345). Mêmes règles que les modèles de projet (D-695) : une ligne par modèle, sans version, qui
  * reste chez son auteur tant qu'il ne la propose pas à l'équipe. Le contenu est validé à l'écriture et à la lecture : il peut venir d'un autre poste.
  */
 import type { ApiResult } from '../../../core/contracts/api';
@@ -20,7 +20,7 @@ interface Row {
   rev: number;
 }
 /** Sans le contenu : une liste ne le lit pas. Un contenu abîmé compte zéro partie ; le lire dit pourquoi. */
-const PARTS = `CASE kind WHEN 'page' THEN '$.blocks' WHEN 'report' THEN '$.definition.widgets' WHEN 'survey' THEN '$.questionnaire.questions' ELSE '$.task.items' END`;
+const PARTS = `CASE kind WHEN 'page' THEN '$.blocks' WHEN 'report' THEN '$.definition.widgets' WHEN 'survey' THEN '$.questionnaire.questions' WHEN 'abacus' THEN '$.sizes' ELSE '$.task.items' END`;
 const COLUMNS = `id, title, kind, CASE WHEN json_valid(content) THEN COALESCE(json_array_length(content, ${PARTS}), 0) ELSE 0 END AS parts, archived_at, team_id, updated_at, updated_by, rev`;
 
 export class WorkTemplateService {

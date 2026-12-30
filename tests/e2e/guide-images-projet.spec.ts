@@ -192,7 +192,7 @@ test('images du guide : la liste, la fiche, les gestes en lot, l’arbre, les po
     await appelPont(page, 'documents.createPage', { projectId: site.id, typeKey: 'document', title: 'Réponses des prestataires', blocks: [{ kind: 'text', text: 'Trois réponses reçues.' }], fields: { redacteur: CAMILLE } });
     await ongletProjet(page, 'Points d’avancement', { exact: true });
     const points = page.getByTestId('reports-tab');
-    await page.getByRole('button', { name: 'Nouveau point' }).click();
+    await page.getByRole('button', { name: '+ Point d’avancement' }).click();
     const formulaire = page.getByRole('form', { name: 'Enregistrer le point' });
     await formulaire.getByRole('radio', { name: 'À surveiller' }).check();
     await formulaire.getByLabel('Commentaire').fill('Le choix du prestataire a pris du retard. Les maquettes avancent comme prévu.');

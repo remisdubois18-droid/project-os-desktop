@@ -2,7 +2,7 @@
  * Libellés de la vue Gantt (BAO-3) : SVAR n'a pas de traduction française du Gantt ; tout le texte montré par la vue vient d'ici.
  * Les dates s'écrivent par `formatDateFr` (`core/domain/dates.ts`).
  */
-import { formatDateFr } from '../../../../core/domain/dates';
+import { formatDateFr, localDay } from '../../../../core/domain/dates';
 import { DEPENDENCY_TYPE_LABELS, effectiveTiming, isDefaultTiming, lagShort, timingLong, timingShort, type DependencyType } from '../../../../core/domain/link-timing';
 import { plural } from '../../../../core/domain/text';
 import { REPLACEMENT_END_LABEL } from '../../../../core/portfolio/dependencies';
@@ -12,6 +12,15 @@ export const SWITCH_TIMELINE = 'Frise';
 export const SWITCH_GANTT = 'Gantt';
 export const SWITCH_NETWORK = 'Réseau';
 export const SWITCH_TEAM = 'Équipe';
+
+/* D-1290 : les contrôles du planning, sous « Analyser » dans tous les affichages. */
+export const ANALYSE = 'Analyser';
+export const ANALYSE_CHECK = 'Vérifier le planning…';
+export const ANALYSE_LOAD = 'Montrer la charge';
+export const ANALYSE_LOAD_HIDE = 'Masquer la charge';
+export const ANALYSE_LOAD_NONE = 'La méthode de ce projet ne suit pas la charge. Ajoutez une charge à ses tâches dans le Studio.';
+export const ANALYSE_CHANCE = 'Chance de tenir la date…';
+export const ANALYSE_TREND = 'Jalons qui glissent…';
 
 export const GANTT_REGION = 'Diagramme de Gantt';
 export const GANTT_SCROLL_AREA = 'Dates du diagramme, à faire défiler avec les flèches';
@@ -82,6 +91,8 @@ export const announceMilestone = (ref: string, date: string) => `${ref} déplac�
 export const announceLinked = (succ: string, pred: string) => `Lien ajouté : ${succ} dépend de ${pred}.`;
 export const announceUnlinked = (succ: string, pred: string) => `Lien retiré : ${succ} ne dépend plus de ${pred}.`;
 export const announceUndone = 'Changement annulé.';
+/** `what` : phrase du geste défait. */
+export const undoneWhat = (what: string) => `Changement annulé. C’était : ${what}`;
 export const announceFailed = (why: string) => `Le changement n’a pas été enregistré : ${why}`;
 export const undoRefused = (why: string) => `Impossible d’annuler : ${why}`;
 
@@ -260,7 +271,7 @@ export const CRITICAL_ONLY_EMPTY = 'Aucun élément critique : le chemin critiqu
 export const CRITICAL_ONLY_HIDDEN = 'Les éléments critiques sont archivés ou masqués : aucun n’est montré ici.';
 export const REF_LABEL = 'Comparer à la référence';
 export const REF_NONE = 'aucune';
-export const refOption = (number: number, label: string, at: string): string => `n° ${number} — ${label} (${formatDateFr(at.slice(0, 10))})`;
+export const refOption = (number: number, label: string, at: string): string => `n° ${number} — ${label} (${formatDateFr(localDay(at))})`;
 export const REF_UNREAD = 'La référence choisie ne se lit pas : aucune barre de référence.';
 export const REF_LEGEND = 'Trait fin après une barre : marge totale. Barre grise sous la barre : dates de la référence.';
 export const MORE_ACTIONS = 'Autres gestes sur le planning';

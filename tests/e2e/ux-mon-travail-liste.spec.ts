@@ -85,10 +85,10 @@ test('UI-09 — « Voir les N éléments » : dialogue complet, recherche, filtr
   await dialog.getByLabel('Projet').selectOption({ label: 'Suivi sud' });
   await expect(list.locator('li[data-item-id]')).toHaveCount(12);
   await expect(dialog.getByTestId('my-work-overdue-full-total')).toHaveText('12 éléments affichés sur 25');
-  await dialog.getByRole('button', { name: 'Réinitialiser les filtres' }).click();
+  await dialog.getByRole('button', { name: 'Tout montrer' }).click();
   await expect(list.locator('li[data-item-id]')).toHaveCount(25);
   await expect(dialog.getByTestId('my-work-overdue-full-total')).toHaveText('25 éléments');
-  await expect(dialog.getByRole('button', { name: 'Réinitialiser les filtres' })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Tout montrer' })).toBeDisabled();
 
   // Aucun résultat distingué du vide : le message nomme les filtres, jamais « dans ce périmètre » (état vide réel).
   await search.fill('introuvable');
@@ -96,7 +96,7 @@ test('UI-09 — « Voir les N éléments » : dialogue complet, recherche, filtr
   await expect(dialog.getByText('Aucun élément ne correspond aux filtres.')).toBeVisible();
   await expect(dialog.getByText('Aucun élément dans ce périmètre.')).toHaveCount(0);
   await expect(dialog.getByTestId('my-work-overdue-full-total')).toHaveText('0 élément affiché sur 25');
-  await dialog.getByRole('button', { name: 'Réinitialiser les filtres' }).click();
+  await dialog.getByRole('button', { name: 'Tout montrer' }).click();
 
   // Échap ferme le dialogue seul ; la page reste sur « Mon travail ».
   await page.keyboard.press('Escape');
@@ -124,8 +124,9 @@ test('UI-09 — encart vide masqué (S1) ; « Décisions à prendre » : même d
 
   const decisions = page.locator('[data-cockpit="my-work-decisions"]');
   await expect(decisions.locator('li[data-item-ref]')).toHaveCount(12);
-  // S1 (D-431) : l'encart sans élément ne s'affiche plus du tout.
-  await expect(page.locator('[data-cockpit="my-work-today"]')).toHaveCount(0);
+  // S1 (D-431) : un encart sans élément ne s'affiche pas. « À faire aujourd’hui » paraît, car il porte tout ce qui est ouvert (D-1225).
+  await expect(page.locator('[data-cockpit="my-work-today"]')).toBeVisible();
+  await expect(page.locator('[data-cockpit="my-work-proposals"]')).toHaveCount(0);
   await decisions.getByRole('button', { name: 'Voir les 14 éléments' }).click();
   const dialog = page.getByRole('dialog', { name: 'Décisions à prendre' });
   await expect(dialog).toBeVisible();
@@ -141,7 +142,7 @@ test('UI-09 — encart vide masqué (S1) ; « Décisions à prendre » : même d
   await dialog.getByLabel('Rechercher').fill('zzz');
   await expect(dialog.getByText('Aucun élément ne correspond aux filtres.')).toBeVisible();
   await expect(dialog.getByText('Aucun élément dans ce périmètre.')).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Réinitialiser les filtres' }).click();
+  await dialog.getByRole('button', { name: 'Tout montrer' }).click();
   await expect(list.locator('li[data-item-id]')).toHaveCount(14);
 
   // Navigation vers la fiche de la décision : le dialogue se ferme, l'éditeur s'ouvre sur le bon élément.

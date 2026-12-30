@@ -5,6 +5,7 @@ import { plural } from '../../../core/domain/text';
 import { nextOffset, RUNSHEET_DURATION_MAX, RUNSHEET_KIND_LABELS, RUNSHEET_OFFSET_MAX, RUNSHEET_STEP_KINDS, type PreparedStep, type Runsheet, type RunsheetStep, type RunsheetStepKind, type RunsheetTrack } from '../../../core/runsheets/model';
 import { WAVE_STEP_MIN } from '../../../core/rollout/runsheet';
 import { call } from '../../api/client';
+import { createTitle } from '../../components/create-words';
 import { PersonInput } from '../../components/PersonInput';
 import { usePeople } from '../../components/people-context';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
@@ -102,7 +103,7 @@ export function SheetDialog({ projectId, mode, from: given, start: givenStart, i
     if (r) onDone(r);
   };
   return (
-    <Frame title={mode === 'create' ? 'Nouveau déroulé' : mode === 'copy' ? 'Copier le déroulé' : 'Modifier le déroulé'} action={mode === 'edit' ? 'Enregistrer' : mode === 'copy' ? 'Copier' : 'Créer le déroulé'} runner={runner} onClose={onClose} onSave={() => void save()}>
+    <Frame title={mode === 'create' ? createTitle('Déroulé') : mode === 'copy' ? 'Copier le déroulé' : 'Modifier le déroulé'} action={mode === 'edit' ? 'Enregistrer' : mode === 'copy' ? 'Copier' : 'Créer le déroulé'} runner={runner} onClose={onClose} onSave={() => void save()}>
       {mode === 'copy' && <p className="muted">Toutes les étapes sont reprises, sans aucune heure réelle. Pratique pour une répétition.</p>}
       <FormField label="Nom" htmlFor={`${id}-title`} required>
         <input id={`${id}-title`} value={title} data-autofocus onChange={(e) => setTitle(e.target.value)} placeholder="Bascule de la messagerie" />

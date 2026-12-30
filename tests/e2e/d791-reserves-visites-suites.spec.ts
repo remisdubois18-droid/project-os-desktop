@@ -126,6 +126,12 @@ test('de la visite à la clôture : réserve placée, levée, compte rendu, suit
     await page.getByRole('tab', { name: /^Réserves \(/ }).click();
     await row.getByRole('button', { name: `Lever ${joint.ref}` }).click();
     await expect(dialog.getByLabel('Levée le')).toHaveValue(today);
+    // Un jour d'avant la visite se dit, sans rien bloquer (D-1259).
+    await expect(dialog.locator('[data-early-lift]')).toBeHidden();
+    await dialog.getByLabel('Levée le').fill('2020-01-01');
+    await expect(dialog.locator('[data-early-lift]')).toContainText('Vérifiez la date');
+    await dialog.getByLabel('Levée le').fill(today);
+    await expect(dialog.locator('[data-early-lift]')).toBeHidden();
     await dialog.getByLabel('Commentaire').fill('Joint refait, vu sur place');
     await shot(page, 'd791-04-lever');
     await dialog.getByRole('button', { name: 'Lever la réserve' }).click();
@@ -164,7 +170,7 @@ test('de la visite à la clôture : réserve placée, levée, compte rendu, suit
 
   await test.step('projet clôturé : les suites s’ajoutent, se modifient, se terminent et se rappellent', async () => {
     await ongletProjet(page, 'Suites du projet', { exact: true });
-    await page.getByRole('button', { name: 'Ajouter une suite' }).click();
+    await page.getByRole('button', { name: '+ Suite' }).click();
     await dialog.getByLabel('À suivre').fill('Relancer l’assurance');
     await dialog.getByLabel('Échéance').fill(addDays(today, -2));
     await shot(page, 'd794-01-ajouter');

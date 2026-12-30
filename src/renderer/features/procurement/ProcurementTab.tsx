@@ -8,7 +8,7 @@ import { VAT_BASIS_LABELS, vatOf } from '../../../core/vat';
 import { VatSetting } from '../../components/vat/VatSetting';
 import { useMemo, useState, type ReactNode } from 'react';
 import { lineDueLabel } from '../../../core/reminders/due-label';
-import type { ProcurementContractRow, ProcurementExplanation, ProcurementSummary, PieceKind } from '../../../core/contracts/api/procurement';
+import type { ProcurementContractRow, ProcurementExplanation, ProcurementPieceRow, ProcurementSummary, PieceKind } from '../../../core/contracts/api/procurement';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
@@ -16,7 +16,7 @@ import { typesWritable } from '../../../core/domain/project-writable';
 import { hasSampleOptions } from '../../../core/domain/sample-options';
 import { calendarFor } from '../../../core/domain/workcal-resolve';
 import { calendarsForProject } from '../../../core/domain/workcal-lent';
-import { payableInvoiceTypes, paymentMention, piecesWithoutReadableContract, resolveProcurementConfig } from '../../../core/procurement';
+import { CREDIT_LABEL, payableInvoiceTypes, paymentMention, piecesWithoutReadableContract, resolveProcurementConfig } from '../../../core/procurement';
 import { assigneeOf, reminderWork } from '../../../core/reminders/compute';
 import { useQuery } from '../../api/hooks';
 import { call } from '../../api/client';
@@ -42,6 +42,7 @@ import { OrdersPanel } from './OrdersPanel';
 import { ProcurementAlerts } from './ProcurementAlerts';
 
 export const KIND_LABELS: Record<PieceKind, string> = { quote: 'Devis', order: 'Commande', invoice: 'Facture' };
+const natureOf = (p: Pick<ProcurementPieceRow, 'kind' | 'credit'>): string => (p.credit ? CREDIT_LABEL : KIND_LABELS[p.kind]);
 
 export function useProcurement(ctx: ProjectContext) {
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id);
@@ -100,7 +101,7 @@ export function ContractCard({ c, s, ctx, writable, notice }: { c: ProcurementCo
   const pieceNote = (p: (typeof pieces)[number]) =>
     [p.pending ? 'Pas encore passée' : '', p.withoutOrder ? 'Sans commande liée' : p.followed === false ? 'Non suivi d’une commande' : '', paymentMention(p, payable) ?? ''].filter(Boolean).join(' · ');
   const cut = useSliced();
-  const rows = cut([...amendments.map((a) => ({ ...a, nature: 'Avenant', note: a.pending ? 'Pas encore signé' : '' })), ...pieces.map((p) => ({ ...p, nature: KIND_LABELS[p.kind], note: pieceNote(p) }))], 'pieces');
+  const rows = cut([...amendments.map((a) => ({ ...a, nature: 'Avenant', note: a.pending ? 'Pas encore signé' : '' })), ...pieces.map((p) => ({ ...p, nature: natureOf(p), note: pieceNote(p) }))], 'pieces');
   const flags = cut(alerts, 'alertes');
   return (
     <section className={`finance-block procurement-contract ${alerts.some((a) => a.level === 'danger') ? 'finance-block-danger' : ''}`} data-procurement="marche" data-item-ref={c.ref} aria-labelledby={`procurement-${c.id}`}>
@@ -349,7 +350,7 @@ function ProcurementScreen({ ctx, s }: { ctx: ProjectContext; s: ProcurementSumm
           <ul>
             {loose.shown.map((p) => (
               <li key={p.id}>
-                <span className="ref">{p.ref}</span> {KIND_LABELS[p.kind]} —{' '}
+                <span className="ref">{p.ref}</span> {natureOf(p)} —{' '}
                 <button type="button" className="link-button" onClick={() => ctx.openItem(p.id)}>
                   {p.title}
                 </button>{' '}

@@ -42,6 +42,17 @@ async function ouvrir(page: Page, titre: string): Promise<void> {
 async function cliquer(page: Page, x: number, y: number): Promise<void> {
   const cible = viewer(page).getByTestId('place-target');
   await cible.scrollIntoViewIfNeeded();
+  // Petit écran : le champ d'écriture, collé en bas, couvre le bas de la page montrée. On fait défiler, comme une personne le ferait.
+  await cible.evaluate((e, part) => {
+    type El = { parentElement: El | null; scrollHeight: number; clientHeight: number; scrollTop: number; getBoundingClientRect(): { top: number; height: number }; computedStyleMap(): Map<string, unknown> };
+    const el = e as unknown as El;
+    let cadre = el.parentElement;
+    while (cadre && !(cadre.scrollHeight > cadre.clientHeight && /auto|scroll/.test(String(cadre.computedStyleMap().get('overflow-y'))))) cadre = cadre.parentElement;
+    if (!cadre) return;
+    const page = el.getBoundingClientRect();
+    const vue = cadre.getBoundingClientRect();
+    cadre.scrollTop += Math.max(0, page.top + page.height * part - (vue.top + vue.height * 0.5));
+  }, y);
   const box = (await cible.boundingBox())!;
   await cible.click({ position: { x: box.width * x, y: box.height * y } });
 }

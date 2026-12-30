@@ -8,7 +8,7 @@
  * modules (transcription, sondages, envois…) sont rangés dessous, dans un bloc repliable (`MeetingTools`). Intitulés courts des
  * zones : « Avant », « Pendant », « Après » (une seule ligne d'onglets).
  */
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import './meeting-tools.css';
 import './meeting-panels-frise.css';
 import type { MeetingDetail, MeetingTypeConfig } from '../../../core/contracts/api/meetings';
@@ -24,7 +24,7 @@ import { typingRecord } from '../../components/typing-record';
 import { Badge, Button, ErrorBanner, FormField, Spinner, TabGroups } from '../../components/ui';
 import { MeetingSends } from '../../components/send-by-mail/MeetingSends';
 import { StateBadge } from '../projects/StateBadge';
-import { meetingPanels } from '../registry';
+import { meetingPanels, openedBy } from '../registry';
 import type { MeetingProposalSource, ProjectContext } from '../types';
 import { concernsProject, leaveStep, meetingProposeOffered } from './common';
 import { ProposalDialog } from './ProposalDialog';
@@ -168,6 +168,22 @@ export function MeetingTools({ empty, inSession = false, children }: { empty: bo
   );
 }
 
+/** Vrai tant que la personne tape dans la réunion. Ses notes privées ne quittent pas l'ordinateur : elles ne comptent pas. */
+function useTyping(): [boolean, (e: FormEvent) => void] {
+  const [typing, setTyping] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return [
+    typing,
+    (e) => {
+      if ((e.target as HTMLElement).closest('[data-private-notes]')) return;
+      setTyping(true);
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => setTyping(false), 2_000);
+    },
+  ];
+}
+
 /**
  * Corps de l'écran de réunion, données déjà chargées : en-tête (état, date, participants, type, saisie)
  * puis les trois zones avant / pendant / après en onglets groupés. Exporté pour les essais statiques.
@@ -193,7 +209,11 @@ export function MeetingContent({
   const meetingId = m.id;
   const assistant = useAssistantProposals(meetingId, ctx.project.id);
   const pending = pendingCount(d.proposals.map((p) => p.proposal)) + pendingCount(assistant);
-  const panels = meetingPanels();
+  const allPanels = meetingPanels();
+  const panels = allPanels.filter((p) => !p.top);
+  const shown = (list: typeof panels) =>
+    list.map((p) => <Fragment key={p.key}>{p.render({ project: ctx, meetingId, category: d.category, editable: d.editable.content, ...(propose ? { propose } : {}) })}</Fragment>);
+  const [typing, noteTyping] = useTyping();
   // Geste « Proposer » offert aux panneaux (synthèse d'un sondage) : rien sur une réunion non modifiable ou sans type proposable.
   const [proposing, setProposing] = useState<MeetingProposalSource | null>(null);
   const propose = meetingProposeOffered({ editable: d.editable.content, def: ctx.method.definition }) ? setProposing : undefined;
@@ -226,7 +246,7 @@ export function MeetingContent({
           : null
       }
     >
-    <article className="meetings-meeting" data-meeting-ref={m.ref} {...typingRecord('meeting', meetingId)}>
+    <article className="meetings-meeting" data-meeting-ref={m.ref} {...typingRecord('meeting', meetingId)} onInput={noteTyping}>
       <header className="meetings-meeting-header">
         <div>
           <h2>
@@ -279,6 +299,7 @@ export function MeetingContent({
           onClose={() => setProposing(null)}
         />
       )}
+      {shown(allPanels.filter((p) => p.top))}
       {suggestHeld && step !== 'minutes' && <MarkHeldSuggestion meeting={m} ctx={ctx} />}
       {d.category === 'done' && (
         <div className="banner meetings-banner-info meetings-state" role="status" data-meeting-state="held">
@@ -296,6 +317,8 @@ export function MeetingContent({
         </div>
       )}
       <ErrorBanner error={error} />
+      {/* D-1205 : à plusieurs dans la même réunion, chacun voit qui d'autre y écrit. */}
+      {openedBy({ projectId: ctx.project.id, itemId: meetingId, dirty: typing, what: 'réunion' })}
       {/* UI-13 : trois zones nommées autour des onglets existants — préparation (avant), notes (pendant),
           propositions et compte rendu (après : validation humaine des suites et publication). Les clés et
           libellés d'onglets sont inchangés ; le changement de zone reste un choix de la personne. */}
@@ -332,9 +355,7 @@ export function MeetingContent({
           services, Outlook et messagerie, sondages) viennent après les trois temps de la réunion, dans un bloc repliable dont
           l'état est gardé sur le poste ; la liste des envois de la réunion (L2bis-E7) les suit. */}
       <MeetingTools empty={panels.length === 0} inSession={step === 'session'}>
-        {panels.map((p) => (
-          <Fragment key={p.key}>{p.render({ project: ctx, meetingId, category: d.category, editable: d.editable.content, ...(propose ? { propose } : {}) })}</Fragment>
-        ))}
+        {shown(panels)}
       </MeetingTools>
       <MeetingSends projectId={ctx.project.id} meetingId={meetingId} />
     </article>

@@ -27,6 +27,7 @@ import { macroNotices, reproducibleZip } from './copy-io';
 import { DocumentTemplates } from './service-templates';
 import { sha256 } from '../../util/hash';
 import { removeWhatCan, temporaryFolder } from '../../util/private-dir';
+import { markAiFile } from '../../workspace/ai-mark';
 
 /** Couche du rendu du service des documents (voir `service.ts`). */
 export abstract class DocumentRendering extends DocumentTemplates {
@@ -152,7 +153,7 @@ export abstract class DocumentRendering extends DocumentTemplates {
     } finally {
       removeWhatCan(dir);
     }
-    const bytes = reproducibleZip(raw);
+    const bytes = markAiFile(this.s, reproducibleZip(raw));
     return {
       bytes,
       extension,

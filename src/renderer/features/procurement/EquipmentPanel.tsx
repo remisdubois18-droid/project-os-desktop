@@ -76,7 +76,7 @@ export function EquipmentPanel({ ctx, s, config }: { ctx: ProjectContext; s: Pro
                 <option value="retired">Retiré</option>
               </select>
             </FormField>
-            <FormField label="Chercher" htmlFor="procurement-equipment-find">
+            <FormField label="Rechercher" htmlFor="procurement-equipment-find">
               <input id="procurement-equipment-find" type="search" value={find} placeholder="Numéro, personne, lieu" onChange={(e) => setFind(e.target.value)} />
             </FormField>
           </div>

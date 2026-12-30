@@ -228,9 +228,9 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
               Rechercher
             </label>
             <input id={`search-${view.key}`} type="search" placeholder="Titre ou référence" value={query} onChange={(e) => setQuery(e.target.value)} />
-            <label className="checkbox">
+            <label className="checkbox" title="Masquer les éléments terminés ou annulés">
               <input type="checkbox" checked={hideClosed} onChange={(e) => setHideClosed(e.target.checked)} />
-              Masquer les éléments terminés ou annulés
+              Masquer les terminés
             </label>
             {/* Le nombre du projet est déjà sous son nom : celui de la liste n'est écrit que s'il diffère. */}
             {(copy || rows.length !== ctx.items.length) && <span className="muted small" data-testid="list-item-count">{copy ? copyScopeCount(rows.length) : plural(rows.length, 'élément', 'éléments', 'Aucun élément')}</span>}

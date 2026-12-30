@@ -47,6 +47,50 @@ test('canal : relié, message montré, accepté puis envoyé', async () => {
     await expect(page.locator('body')).not.toContainText(SECRET);
     await shot(page, 'd588-canaux');
 
+    // D-1350 : coupés d'office ; l'accord se donne sur un exemple, puis la destination et les informations restent écrites.
+    await card.getByRole('button', { name: 'Prévenir automatiquement…' }).click();
+    const avis = page.getByRole('dialog', { name: 'Prévenir « Équipe projet » automatiquement' });
+    await expect(avis).toContainText('Slack, 127.0.0.1');
+    await expect(avis.locator('[data-channel-information]')).not.toContainText('responsable');
+    await avis.getByLabel('Son responsable change').check();
+    await expect(avis.locator('[data-channel-information]')).toContainText('responsable');
+    await avis.getByRole('button', { name: 'Voir un exemple' }).click();
+    await expect(avis.locator('[data-channel-example]')).toContainText('Élément d’exemple');
+    await expect(avis.getByRole('button', { name: 'Activer les avis' })).toBeDisabled();
+    await avis.getByLabel(/J’accepte/).check();
+    await shot(page, 'd1350-accord');
+    await avis.getByRole('button', { name: 'Activer les avis' }).click();
+    await expect(avis).toBeHidden();
+    await expect(card).toContainText('Avis automatiques en marche');
+    await expect(card).toContainText('le nom de son responsable');
+    expect(sim.received).toEqual([]);
+    await page.evaluate(async () => {
+      const bridge = (globalThis as unknown as { projectOs: { invoke: (m: string, p: unknown) => Promise<{ data?: { id: string }[] } & { id: string }[]> } }).projectOs;
+      const listed = await bridge.invoke('projects.list', {});
+      await bridge.invoke('items.create', { projectId: (listed.data ?? listed)[0]!.id, typeKey: 'action', title: 'Commander le matériel' });
+    });
+    await expect(card).toContainText('1 élément changé attend');
+    await shot(page, 'd1350-en-marche');
+    await card.getByRole('button', { name: 'Envoyer maintenant' }).click();
+    await expect.poll(() => sim.received.length).toBe(1);
+    expect(sim.received[0]!.raw).toContain('Commander le matériel');
+    // L'outil refuse : les avis s'arrêtent, et « Rappels » le dit.
+    sim.next = { status: 404 };
+    await page.evaluate(async () => {
+      const bridge = (globalThis as unknown as { projectOs: { invoke: (m: string, p: unknown) => Promise<{ data?: { id: string }[] } & { id: string }[]> } }).projectOs;
+      const listed = await bridge.invoke('projects.list', {});
+      await bridge.invoke('items.create', { projectId: (listed.data ?? listed)[0]!.id, typeKey: 'action', title: 'Deuxième action' });
+    });
+    await card.getByRole('button', { name: 'Envoyer maintenant' }).click();
+    await expect(card).toContainText('Avis automatiques arrêtés');
+    await page.getByRole('button', { name: /^Rappels/ }).first().click();
+    await expect(page.getByTestId('reminders-auto-stops')).toContainText('Équipe projet');
+    await shot(page, 'd1350-rappels');
+    await page.keyboard.press('Escape');
+    await card.getByRole('button', { name: 'Laisser arrêté' }).click();
+    await expect(card).not.toContainText('Avis automatiques arrêtés');
+    sim.received.length = 0;
+
     await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Communications');
     await page.getByRole('button', { name: 'Envoyer dans un canal…' }).click();

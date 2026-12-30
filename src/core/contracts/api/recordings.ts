@@ -16,8 +16,8 @@
  *   extraction déjà faite pour la même version de la transcription est signalée et exige une confirmation ;
  * - conservation : deux réglages (audio, transcription), **sans durée réglée d'office** ; justification obligatoire ;
  *   aperçu de ce qui serait supprimé ; application **explicite** et tracée ; une sauvegarde déjà faite n'est pas modifiée
- *   (l'écran le dit). D-421 (SEC-N15) : à la mise en route, une durée de 12 mois est **proposée** (`setupRetention`),
- *   validée par la personne ; chaque son et chaque transcription disent leur date d'effacement prévue.
+ *   (l'écran le dit). D-421, D-1251 : à la mise en route, une durée de 6 mois après le compte rendu est **proposée**
+ *   (`setupRetention`), validée par la personne ; chaque son et chaque transcription disent leur date d'effacement prévue.
  */
 import { z } from 'zod';
 import type { TranscriptionRequest, TranscriptionSegment } from '../../providers/catalog';
@@ -64,6 +64,12 @@ export type CaptureStatus = (typeof CAPTURE_STATUSES)[number];
 
 export const RETENTION_KINDS = ['audio', 'transcript'] as const;
 export type RetentionKind = (typeof RETENTION_KINDS)[number];
+/**
+ * Départ d'une durée de conservation (D-1251) : `minutes`, la première publication du compte rendu (sans compte rendu, ou si
+ * l'enregistrement est ajouté ensuite : son ajout ; pour un texte transcrit une fois la durée passée : la transcription) ; `created`, l'ajout du son ou la création du texte, seul départ avant D-1251.
+ */
+export const RETENTION_STARTS = ['minutes', 'created'] as const;
+export type RetentionStart = (typeof RETENTION_STARTS)[number];
 
 /** Durée maximale saisissable (jours) : une borne de saisie, pas une règle ; aucun minimum légal n'est codé. */
 export const RETENTION_MAX_DAYS = 36_500;
@@ -72,6 +78,10 @@ export const RETENTION_MAX_DAYS = 36_500;
 export const SPEAKER_MAX_CHARS = 200;
 
 const text = (max: number) => z.string().trim().max(max);
+
+/** Ce qu'une personne supprime d'un enregistrement (D-1246). */
+export const RECORDING_REMOVALS = ['all', 'audio', 'transcripts'] as const;
+export type RecordingRemoval = (typeof RECORDING_REMOVALS)[number];
 
 export const noticeSchema = z.strictObject({
   /** Finalité de l'enregistrement et de la transcription. */
@@ -84,6 +94,10 @@ export const noticeSchema = z.strictObject({
   contact: text(500),
   /** Autres informations utiles, rédigées par l'organisation. */
   other: text(4000),
+  /** Base légale (D-1247). Absente d'une notice enregistrée avant : elle reste valable, l'écran propose de la compléter. */
+  legalBasis: text(1000).optional(),
+  /** Droits de la personne et recours (D-1247) ; absents d'une notice enregistrée avant. */
+  rights: text(2000).optional(),
 });
 export type RecordingNotice = z.infer<typeof noticeSchema>;
 
@@ -108,12 +122,14 @@ export const recordingsParams = {
   'recordings.setNotice': z.strictObject({ notice: noticeSchema }),
   /**
    * Règle de conservation d'un genre de données : `days` = durée en jours, justification obligatoire ; `null` = aucune
-   * règle (rien n'est supprimé). Aucune valeur par défaut.
+   * règle (rien n'est supprimé). Aucune valeur par défaut. `from` : départ de la durée (D-1251) ; non dit, celui de
+   * la règle en place, ou le compte rendu si aucune durée n'était réglée.
    */
   'recordings.setRetention': z.strictObject({
     kind: z.enum(RETENTION_KINDS),
     days: z.number().int().min(1).max(RETENTION_MAX_DAYS).nullable(),
     justification: text(2000).optional(),
+    from: z.enum(RETENTION_STARTS).optional(),
   }),
   /**
    * Application automatique de la règle (R-31, mission 3) : **désactivée par défaut**, activée seulement par le
@@ -123,7 +139,7 @@ export const recordingsParams = {
   'recordings.setAutoRetention': z.strictObject({ kind: z.enum(RETENTION_KINDS), enabled: z.boolean(), fingerprint: z.string().min(1).max(128).optional() }),
   /**
    * Mise en route de la conservation (D-421, SEC-N15) : **une** durée pour le son et la transcription (`null` : sans
-   * limite), justification obligatoire avec une durée, `auto` : effacement automatique à l'ouverture de l'espace. Refusé
+   * limite), comptée à partir du compte rendu (D-1251), justification obligatoire avec une durée, `auto` : effacement automatique à l'ouverture de l'espace. Refusé
    * (`CONFLICT`, rien de modifié) dès qu'une règle a déjà été choisie : le choix de la personne n'est jamais remplacé. Avec
    * `auto`, l'effacement automatique n'est activé que pour un genre où rien ne dépasse déjà la durée (sinon `overdue` le
    * dit : l'aperçu se revoit dans les réglages, comme `setAutoRetention`). Rien n'est effacé par cet appel.
@@ -215,6 +231,13 @@ export const recordingsParams = {
    * quitte le poste (l'accord reste exigé à la transcription, jeton à usage unique).
    */
   'recordings.audioData': z.strictObject({ recordingId: idSchema }),
+  /** Copie du son à l'emplacement choisi (D-1246), hors de l'Espace de travail : elle n'est pas chiffrée. */
+  'recordings.exportAudio': z.strictObject({ recordingId: idSchema, targetPath: z.string().min(1).max(4096), overwrite: z.boolean().optional() }),
+  /**
+   * Suppression par une personne (D-1246), sans attendre la durée de conservation : le son, toutes les versions des transcriptions,
+   * ou les deux. Permise accord retiré et projet clôturé ; refusée dans un projet gelé et pendant une transcription du poste.
+   */
+  'recordings.remove': z.strictObject({ recordingIds: z.array(idSchema).min(1).max(500), what: z.enum(RECORDING_REMOVALS) }),
   /**
    * Remise de l'audio contre le jeton d'un accord d'envoi (appelée par `providers.transcribe`). Contrôles, dans cet ordre : jeton valable une seule fois, pour cet
    * enregistrement, cette connexion et ce poste, non expiré (sinon refus commun) ; audio non supprimé
@@ -288,6 +311,8 @@ export const recordingsParams = {
   'recordings.abortCapture': z.strictObject({ captureId: idSchema }),
   /** Captures d'une réunion (en cours, interrompues, terminées). */
   'recordings.captures': z.strictObject({ meetingId: idSchema }),
+  /** Enregistrements coupés par un arrêt de l'application, dont le son peut être gardé, toutes réunions comprises (D-1258). */
+  'recordings.cutCaptures': noParams,
   /**
    * Test du micro avant la séance (mandat D-288, tranche r3-micro ; RD-1b ; décision D-304 du propriétaire) : **sans
    * accord d'enregistrement**, car rien n'est enregistré ni envoyé. `start` arme le micro du poste pour un test neuf,
@@ -319,6 +344,8 @@ export interface RetentionRule {
   kind: RetentionKind;
   /** Durée en jours, `null` : aucune règle (rien n'est supprimé). */
   days: number | null;
+  /** Départ de la durée (D-1251) ; `created` pour une règle enregistrée avant ce choix. */
+  from: RetentionStart;
   justification: string | null;
   setBy: string | null;
   setAt: string | null;
@@ -329,12 +356,14 @@ export interface RetentionRule {
 }
 
 /**
- * Échéance de conservation d'un son ou d'une transcription (D-421) : `dueAt` = création + durée de la règle en vigueur ;
- * `automatic` : l'effacement automatique est activé (sinon il attend une application à la main).
+ * Échéance de conservation d'un son ou d'une transcription (D-421) : `dueAt` = départ + durée de la règle en vigueur ;
+ * `automatic` : l'effacement automatique est activé (sinon il attend une application à la main). `since` : départ retenu pour cet
+ * élément (D-1251) ; `no_minutes` : la règle part du compte rendu, mais aucun n'est publié.
  */
 export interface RetentionDue {
   dueAt: string;
   days: number;
+  since: RetentionStart | 'no_minutes';
   automatic: boolean;
 }
 
@@ -393,6 +422,8 @@ export interface TranscriptSummary {
   createdAt: string;
   createdBy: string;
   deletedAt: string | null;
+  /** Cause de la suppression du texte : règle de conservation, ou geste d'une personne (D-1246). */
+  deletedBy?: 'retention' | 'by_hand' | null;
   /** Numéro de la version dont celle-ci est la correction à la main (C1) ; `null` : texte tel que rendu par le moteur. */
   correctedFrom: number | null;
   /** Extractions déjà faites pour cette version du texte. */
@@ -436,7 +467,7 @@ export interface RecordingSummary {
   sha256: string;
   createdAt: string;
   createdBy: string;
-  /** Audio supprimé par l'application de la conservation (les métadonnées restent). */
+  /** Audio supprimé (les métadonnées restent) ; cause : `audioDeletedBy`. */
   audioDeletedAt: string | null;
   /** Retrait logique effectué, suppression physique restant à réessayer sur ce poste. */
   audioPurgePending?: boolean;
@@ -447,8 +478,8 @@ export interface RecordingSummary {
   provenance?: { platform: string; authorizedBy: string; authorizedOn: string | null } | null;
   /** Intervalles non recueillis de la capture qui a produit l'enregistrement ; `null` : aucun relevé. */
   gaps?: CollectionGap[] | null;
-  /** Cause de la suppression du son : règle de conservation, ou choix de la personne après la transcription (RD-4d). */
-  audioDeletedBy?: 'retention' | 'after_transcription' | null;
+  /** Cause de la suppression du son : règle de conservation, choix fait à la transcription (RD-4d), ou geste d'une personne (D-1246). */
+  audioDeletedBy?: 'retention' | 'after_transcription' | 'by_hand' | null;
   /** D-421 : échéance de la règle « Audio » pour ce son ; `null` ou absent : aucune durée, son supprimé ou sans son. */
   audioRetention?: RetentionDue | null;
 }
@@ -457,6 +488,8 @@ export interface MeetingRecordingState {
   meeting: { id: string; title: string; projectId: string; date: string | null };
   participants: { name: string; role: string | null }[];
   notice: RecordingNotice | null;
+  /** Durée de conservation dite aux participants (D-1247) : lue dans les règles réglées, jamais tapée dans la notice. */
+  noticeDuration?: string;
   /** Accord d'enregistrement en vigueur (dernière décision « accordé »), sinon `null`. */
   recordingConsent: RecordingConsent | null;
   consents: RecordingConsent[];
@@ -474,6 +507,14 @@ export interface RecordingConsentState {
   decision: 'granted' | 'refused' | 'withdrawn' | null;
   at: string | null;
   by: string | null;
+}
+
+/** Bilan d'une suppression par une personne ; `pending` : sons devenus inaccessibles dont le fichier reste à retirer du disque. */
+export interface RecordingRemoved {
+  at: string;
+  sounds: number;
+  transcripts: number;
+  pending: number;
 }
 
 /** Octets de l'audio d'un enregistrement (moteur embarqué : décodage côté écran, R-34). */
@@ -494,6 +535,8 @@ export interface SendPreview {
   dataSent: string[];
   url: string;
   maxUploadBytes: number;
+  /** Faux : ce modèle rend le texte sans les heures des passages (D-1255). */
+  timed: boolean;
   fingerprint: string;
 }
 
@@ -540,6 +583,16 @@ export interface CaptureSummary {
    * session précédente (la source n'est pas gardée en base : le journal la dit, au démarrage et à la conservation).
    */
   audioSource?: CaptureAudioSource;
+}
+
+/** Enregistrement coupé qui attend une décision : garder ce qui est écrit, ou non. */
+export interface CutCapture {
+  id: string;
+  projectId: string;
+  meetingId: string;
+  title: string;
+  startedAt: string;
+  seconds: number;
 }
 
 export interface CaptureStarted extends CaptureSummary {
@@ -638,6 +691,8 @@ export interface RecordingsResults {
   'recordings.list': RecordingSummary[];
   'recordings.previewSend': SendPreview;
   'recordings.audioData': RecordingAudioData;
+  'recordings.exportAudio': { path: string; size: number; replaced: boolean };
+  'recordings.remove': RecordingRemoved;
   'recordings.transcribe': TranscriptDetail;
   'recordings.transcriptionProgress': TranscriptionProgress | null;
   'recordings.cancelTranscription': { cancelled: boolean };
@@ -651,6 +706,7 @@ export interface RecordingsResults {
   'recordings.stopCapture': RecordingSummary;
   'recordings.abortCapture': CaptureSummary;
   'recordings.captures': CaptureSummary[];
+  'recordings.cutCaptures': CutCapture[];
   'recordings.testMicrophone': MicrophoneTestState;
   'recordings.dictation': { dictationId: string; until: string };
   'recordings.recoverCapture': CaptureSummary;

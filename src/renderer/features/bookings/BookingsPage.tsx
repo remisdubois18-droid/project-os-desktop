@@ -9,6 +9,7 @@ import { plural } from '../../../core/domain/text';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
+import { LiveTitle } from '../../components/live-title';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { SharedHistoryButton } from '../../components/shared-history';
 import { useAsked } from '../../components/use-asked';
@@ -16,6 +17,7 @@ import { sectionAnchorOf, useNavigation } from '../../shell/navigation';
 import { BookingDialog, morningOf, type BookingStart } from './BookingDialog';
 import { BookingsPlan, weekSpan } from './BookingsPlan';
 import { nowMoment, useBookingGestures, useThings } from './data';
+import { ShowToTeam } from './ShowToTeam';
 import { ThingDialog } from './ThingDialog';
 
 /** La semaine et les filtres restent en place tant que l'application est ouverte. */
@@ -89,7 +91,9 @@ export function BookingsPage() {
       <header className="page-header">
         <div>
           <h1>Matériel et salles</h1>
-          <p className="muted">Ce que vos projets se partagent, et qui l’a réservé.{q.data?.inTeam ? ' Ce qui s’ajoute ici est vu de toute l’équipe.' : ''}</p>
+          <p className="muted">Ce que vos projets se partagent, et qui l’a réservé.</p>
+          {/* À part : la phrase de la page se cache dans une fenêtre basse, pas celle-ci. */}
+          {q.data?.inTeam && <p className="muted">Ce qui s’ajoute ici est vu de toute l’équipe.</p>}
         </div>
         {all.length > 0 && (
           <div className="page-header-actions">
@@ -120,7 +124,7 @@ export function BookingsPage() {
             <Button size="sm" aria-label="Semaine suivante" onClick={() => change({ monday: shiftWeeks(monday, 1) })}>
               ›
             </Button>
-            <strong aria-live="polite">{weekTitle(monday)}</strong>
+            <LiveTitle as="strong">{weekTitle(monday)}</LiveTitle>
             <select aria-label="Sorte" value={shown.kind} onChange={(e) => change({ kind: e.target.value as '' | ThingKind })}>
               <option value="">Salles et matériel</option>
               <option value="room">Salles</option>
@@ -133,6 +137,7 @@ export function BookingsPage() {
               </label>
             )}
           </div>
+          {q.data?.inTeam && <ShowToTeam />}
           {conflicts.length > 0 && (
             <p className="bookings-warning" role="status">
               {plural(conflicts.length, 'réservation à venir est en conflit', 'réservations à venir sont en conflit')}.{' '}

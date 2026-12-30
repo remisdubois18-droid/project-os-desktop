@@ -2,7 +2,8 @@
 # à arbitrer avant diffusion (docs/OPEN_QUESTIONS.md).
 appId: org.projectos.desktop
 productName: Project OS
-copyright: Project OS — nom provisoire
+# Droits réservés au propriétaire du produit (D-1252, LICENSE) ; écrits dans les propriétés de l'exécutable et de l'installateur.
+copyright: © 2026 remisdubois18-droid. Tous droits réservés.
 directories:
   output: release
   buildResources: build
@@ -97,14 +98,24 @@ extraResources:
       - en-US-10-1.bdic
       - NOTICE.txt
       - LICENSES-hunspell_dictionaries.txt
+      # Avis des auteurs et texte de la MPL 2.0 (RGL-07), à joindre à toute copie des dictionnaires.
+      - README_fr_FR.txt
+      - LICENSE-MPL-2.0.txt
+      - README_en_US.txt
   # Textes de licence des composants regroupés et des composants natifs (EFC-13, audit du 21/12/2026), écrits par
   # scripts/build.mjs : lisibles sans ouvrir app.asar, comme le demande chaque licence.
   - from: dist/THIRD_PARTY_NOTICES.txt
     to: THIRD_PARTY_NOTICES.txt
+  # Licence de Project OS lui-même (D-1252) : copie de `LICENSE`, exigée au contenu exact par scripts/check-package.mjs.
+  - from: dist/LICENCE-PROJECT-OS.txt
+    to: LICENCE-PROJECT-OS.txt
 # Aucune publication ni fichier latest.yml d'electron-updater (aucune dépendance à un serveur). La mise à jour de
 # l'application (D-338) passe par un avis de version signé, écrit à côté de l'installateur par `npm run update:sign`
 # (docs/exploitation/MISES_A_JOUR.md). La construction ne dépend donc pas des métadonnées git.
 publish: null
+# Liste des fichiers posés, incluse dans l'installateur et son désinstallateur (build/installer.nsh, D-1300) : ce qui est contrôlé après la
+# copie, et tout ce que le désinstallateur a le droit d'effacer.
+artifactBuildStarted: ./scripts/liste-installateur.mjs
 win:
   target:
     - target: nsis
@@ -196,7 +207,12 @@ nsis:
   # d'une installation existante en mode interactif ; le désinstallateur ne retire plus un
   # raccourci que si sa cible pointe vers l'exécutable désinstallé (et non plus « par nom »).
   include: installer.nsh
-  allowToChangeInstallationDirectory: true
+  # Audit du 30/12/2026 (D-1300) : le dossier reste au choix, mais la page est posée par build/installer.nsh, qui sait refuser un dossier
+  # déjà occupé ; celle d'electron-builder ne le peut pas.
+  allowToChangeInstallationDirectory: false
+  # Un seul français partout (IW-16) : l'application, les pages du projet et l'assistant.
+  installerLanguages: [fr_FR]
+  language: '1036'
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: Project OS

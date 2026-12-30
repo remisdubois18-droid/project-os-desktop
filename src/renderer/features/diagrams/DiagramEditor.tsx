@@ -21,7 +21,7 @@ import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { DIAGRAM_COLOR_LABELS, DIAGRAM_KIND_LABELS } from './kinds';
 import { CheckPanel, LinkPanel, RouteSelect, SeveralPanel, ShapePalette } from './EditorParts';
-import { addBranch, addFree, allElbow, cleanLabel, linkNodes, MOVE_BIG_STEP, MOVE_STEP, moveNode, placeNode, removeNode, renameNode, setAllRoutes, setLinkLabel, setLinkRoute, setNodeColor, setNodeDetail, setNodeItem, unlinkNodes, type OpResult } from './model-ops';
+import { addBranch, addFree, allElbow, arranged, cleanLabel, linkNodes, MOVE_BIG_STEP, MOVE_STEP, moveNode, placeNode, removeNode, renameNode, setAllRoutes, setLinkLabel, setLinkRoute, setNodeColor, setNodeDetail, setNodeItem, unlinkNodes, type OpResult } from './model-ops';
 import { addNext, addShape, CLIP_TYPE, clipOf, clipText, duplicateMany, hasNext, moveMany, pasteClip, readClip, removeMany, withBranches } from './several-ops';
 import { plainLines } from './whiteboard-ops';
 import { placeOf } from './diagram-place';
@@ -599,7 +599,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
     <div className="diagrams-root" data-testid="diagram-editor" data-diagram-kind={model.kind} data-dirty={dirty ? 'true' : 'false'} data-version={loaded.baseVersion} onKeyDown={onKeyDown} onCopy={onCopy} onCut={(e) => onCopy(e, true)} onPasteCapture={onPaste} onDropCapture={refuseDrop} onDragOverCapture={refuseDrop}>
       <div className="diagrams-toolbar" role="toolbar" aria-label="Actions du schéma">
         <div className="diagrams-toolbar-name">
-          <h2 className="diagrams-toolbar-title">{loaded.title}</h2>
+          <h2 className="diagrams-toolbar-title" data-screen-title>{loaded.title}</h2>
           <span className="muted small" data-testid="diagram-version">
             {DIAGRAM_KIND_LABELS[model.kind]} · {place.isTemplate ? 'modèle' : <>version {older ? `${older.opened} (la dernière est la ${older.latest})` : loaded.baseVersion}</>}
             {dirty ? ' · modifié, non enregistré' : ''}
@@ -644,7 +644,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
             onLayout={(layout, down) => {
               // Le module est chargé à la demande : entre le clic et son arrivée, le schéma a pu changer. On dispose le modèle à jour.
               const base = latest.current.model;
-              if (base && apply({ ok: true, model: layout(base, down), selected: null, selection: latest.current.selection, message: `Schéma disposé automatiquement, ${down || base.kind === 'orgchart' ? 'de haut en bas' : 'de gauche à droite'}.` }, base)) setLaidOut((n) => n + 1);
+              if (base && apply(arranged(base, layout(base, down), down, latest.current.selection), base)) setLaidOut((n) => n + 1);
             }}
           />
           {model.edges.length > 0 && (

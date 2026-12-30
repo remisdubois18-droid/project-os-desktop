@@ -424,4 +424,12 @@ export const recordingsMigrations: Migration[] = [
       db.exec("UPDATE recording_captures SET note = NULL WHERE status = 'recovered'");
     },
   },
+  {
+    id: 'recordings.0016_removed_by_hand',
+    description: 'Son supprimé à la main par une personne (D-1246) : `recordings.audio_deleted_cause`',
+    up(db) {
+      // Table propre au poste. Ajout seul : NULL = supprimé par la conservation ou après la transcription, comme avant.
+      db.exec('ALTER TABLE recordings ADD COLUMN audio_deleted_cause TEXT;');
+    },
+  },
 ];

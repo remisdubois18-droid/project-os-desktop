@@ -26,6 +26,7 @@ const PORTEES: Record<string, string[]> = {
   'boards.views': ['board_views.config'],
   'boards.templates': ['board_card_templates.fields'],
   flows: ['flows.spec'],
+  'connectors.waiting': ['connector_channel_waiting.before', 'connector_channel_waiting.after'],
   'runsheets.assignee': ['runsheet_steps.assignee'],
   meetings: ['meeting_participants.name', 'meeting_agenda.presenter'],
   docreviews: ['doc_review_reviewers.reviewer_name'],
@@ -48,6 +49,7 @@ const ECARTEES: Record<string, string> = {
   'work_templates.content': LIBRE,
   'template_versions.content': LIBRE,
   'suppliers_cards.contact': LIBRE,
+  'connector_channel_autos.owner_name': 'nom de session, écrit le jour de l’accord',
   'actors.name': 'nom de session, propre au compte',
   'people.name': LISTE,
   'people.followed': LISTE,
@@ -135,6 +137,7 @@ communications title subject body
 connector_agenda_connections label server calendar_label include
 connector_agenda_links event_uid base
 connector_agenda_runs counts lines
+connector_channel_autos place token spec since stopped last_error
 connector_channel_sends error
 connector_channels label tool
 connector_checks family last_error seen seen_to fresh
@@ -219,9 +222,10 @@ recording_excerpts excerpt
 recording_retention_runs justification
 recording_settings value
 recording_transcripts text provider_label model destination
-recordings file_name mime_type source_platform
+recordings file_name mime_type source_platform audio_deleted_cause
 ref_counters prefix
-resources_project_rates sealed
+resources_project_rates later sealed
+resources_rates later
 retention_holds reason
 retention_reports copy_name
 retention_rule station_token blocked_message

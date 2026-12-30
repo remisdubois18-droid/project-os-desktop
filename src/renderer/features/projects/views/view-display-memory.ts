@@ -28,8 +28,6 @@ export interface GanttDisplay {
   scale: TimelineScale;
   /** Largeur du tableau à gauche des barres (D-555) ; absente : celle de départ. */
   table?: number;
-  /** Charge des personnes montrée sous les barres (D-1052). */
-  load?: boolean;
 }
 
 export const CALENDAR_DEFAULT: CalendarDisplay = { mode: 'month', anchor: null };
@@ -48,7 +46,13 @@ export interface TeamDisplay {
 }
 export const TEAM_DEFAULT: TeamDisplay = { anchor: null, weeks: 4, others: false, everyone: false };
 
-type Kind = 'calendar' | 'timeline' | 'spread' | 'gantt' | 'team';
+/** Charge des personnes sous les barres du Gantt (D-1052), demandée depuis « Analyser » dans tout affichage du Planning. */
+export interface LoadDisplay {
+  shown: boolean;
+}
+export const LOAD_DEFAULT: LoadDisplay = { shown: false };
+
+type Kind = 'calendar' | 'timeline' | 'spread' | 'gantt' | 'team' | 'load';
 
 interface Memory {
   projectId: string | null;

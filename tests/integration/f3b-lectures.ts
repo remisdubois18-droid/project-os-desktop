@@ -85,6 +85,8 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   // D-1020, D-1023 : état des connexions et avis de changement, lus.
   'connectors.health',
   'connectors.healthChanges',
+  'suppliers.changes',
+  'bookings.hiddenFromTeam',
   'connectors.syncs',
   // D-589 : réglages et trace du renvoi, choix lus dans l'outil ; aucune écriture.
   'connectors.writebackGet',
@@ -268,6 +270,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'portfolio.workload',
   'procurement.config',
   'procurement.summary',
+  'procurement.readInvoice',
   'procurement.validateConfig',
   'profile.get',
   'profile.nameStatus',
@@ -297,6 +300,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'providers.usage',
   'recordings.audioData',
   'recordings.captures',
+  'recordings.cutCaptures',
   'recordings.list',
   'recordings.measures',
   'recordings.meeting',
@@ -319,6 +323,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'report.latestByProject',
   'report.list',
   'resources.person',
+  'resources.rateEffect',
   'resources.capacities',
   'resources.project',
   'resources.leftovers',

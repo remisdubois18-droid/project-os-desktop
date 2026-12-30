@@ -7,7 +7,8 @@
  * - une tâche terminée ne bouge plus ; une tâche commencée garde son début, et seule la part qui reste varie ;
  * - une tâche ne commence jamais avant sa date prévue, ni avant ce que permettent ses dépendances (types et décalages de `link-timing.ts`), ni avant
  *   aujourd'hui si elle aurait déjà dû commencer ; une tâche en retard ne finit pas avant aujourd'hui ;
- * - un risque allonge les tâches auxquelles il est lié ; sans tâche liée, il repousse la fin du planning ;
+ * - un risque allonge les tâches auxquelles il est lié ; sans tâche liée, il repousse la fin du planning ; une opportunité fait l'inverse, sans finir
+ *   avant aujourd'hui ni avant une tâche terminée (D-1238) ;
  * - les durées des tâches sont tenues pour indépendantes.
  */
 import { dayNumber, fromDayNumber } from '../domain/dates';
@@ -88,31 +89,48 @@ export function triangle(u: number, low: number, high: number): number {
   return u < peak ? low + Math.sqrt(u * width * (1 - low)) : high - Math.sqrt((1 - u) * width * (high - 1));
 }
 
-/** Jours de travail d'un calendrier, numérotés : ajouter des jours devient une addition. */
+/**
+ * Jours de travail d'un calendrier, numérotés : ajouter des jours devient une addition. Le calendrier se lit à mesure (D-1321) : une seule date très
+ * lointaine ne fait plus parcourir des siècles pour chaque personne.
+ */
 class Days {
   private readonly day: number[] = [];
-  /** Pour chaque jour depuis `base` : rang du dernier jour de travail au plus tard ce jour (−1 : aucun). */
-  private readonly rank: Int32Array;
-  constructor(cal: WorkCalendar, private readonly base: number, last: number) {
-    this.rank = new Int32Array(last - base + 1);
-    for (let d = base; d <= last; d += 1) {
-      if (isWorkday(cal, fromDayNumber(d))) this.day.push(d);
-      this.rank[d - base] = this.day.length - 1;
+  /** Pour chaque jour lu depuis `base` : rang du dernier jour de travail au plus tard ce jour (−1 : aucun). */
+  private readonly rank: number[] = [];
+  private readonly size: number;
+  constructor(
+    private readonly cal: WorkCalendar,
+    private readonly base: number,
+    last: number,
+  ) {
+    this.size = last - base + 1;
+  }
+  /** Lit jusqu'à tenir `days` jours et `workdays` jours de travail, sans dépasser la fin de la période étudiée. */
+  private read(days: number, workdays: number): void {
+    while (this.rank.length < this.size && (this.rank.length < days || this.day.length < workdays)) {
+      const d = this.base + this.rank.length;
+      if (isWorkday(this.cal, fromDayNumber(d))) this.day.push(d);
+      this.rank.push(this.day.length - 1);
     }
   }
   get empty(): boolean {
+    this.read(0, 1);
     return this.day.length === 0;
   }
   /** Rang du dernier jour de travail au plus tard `d`. */
   upTo(d: number): number {
-    return this.rank[Math.min(Math.max(d - this.base, 0), this.rank.length - 1)]!;
+    const i = Math.min(Math.max(d - this.base, 0), this.size - 1);
+    if (i >= this.rank.length) this.read(i + 1, 0);
+    return this.rank[i]!;
   }
   /** Rang du premier jour de travail à partir de `d`. */
   from(d: number): number {
     return this.upTo(d - 1) + 1;
   }
   at(rank: number): number {
-    return this.day[Math.min(Math.max(rank, 0), this.day.length - 1)]!;
+    const from = Math.max(rank, 0);
+    if (from >= this.day.length) this.read(0, from + 1);
+    return this.day[Math.min(from, this.day.length - 1)]!;
   }
   /** Dernier jour de travail au plus tard `d` ; `d` s'il n'y en a aucun. */
   last(d: number): number {
@@ -209,6 +227,8 @@ export function chanceOfEnd(a: ChanceInput): ChanceResult | null {
   const added = new Float64Array(nodes.length);
   const hit = a.risks.map(() => false);
   const finals: number[] = [];
+  // Une opportunité sans tâche liée avance la fin, jamais avant ce qui est déjà fait, ni avant aujourd'hui s'il reste du travail.
+  const soonest = nodes.reduce((m, x) => Math.max(m, x.task.state === 'done' ? x.end : today), base);
   for (let n = 0; n < draws; n += 1) {
     for (let r = 0; r < hit.length; r += 1) hit[r] = random() < a.risks[r]!.chance;
     let final = -1;
@@ -262,7 +282,8 @@ export function chanceOfEnd(a: ChanceInput): ChanceResult | null {
     }
     let late = 0;
     for (const r of loose) if (hit[r]) late += a.risks[r]!.days;
-    finals.push(late > 0 ? team.shift(ends[final]!, Math.round(late)) : ends[final]!);
+    const shift = Math.round(late);
+    finals.push(shift === 0 ? ends[final]! : shift > 0 ? team.shift(ends[final]!, shift) : Math.min(ends[final]!, Math.max(soonest, team.shift(ends[final]!, shift))));
     for (let i = final; i !== -1; i = driver[i]!) {
       decides[i] = decides[i]! + 1;
       added[i] = added[i]! + extra[i]!;

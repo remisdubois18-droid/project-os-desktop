@@ -27,6 +27,8 @@ export interface AgendaCaldav {
     putWithoutEtag: boolean;
     /** Redirection rendue à `/.well-known/caldav`. */
     wellKnown: string | null;
+    /** Réponse donnée à toute demande identifiée (403, 429…). */
+    status: number | null;
     /** Ressource en série : texte rendu quand la demande développe les occurrences. */
     expanded: Map<string, string>;
   };
@@ -51,7 +53,7 @@ export async function startAgendaCaldav(): Promise<AgendaCaldav> {
   const calendar = '/dav/calendars/camille/projets/';
   let n = 0;
   const sim = { calendar, username: 'camille', password: 'motdepasse-essai', resources: new Map(), log: [] } as unknown as AgendaCaldav;
-  sim.options = { cutWrite: null, beforeWrite: null, truncate: false, readOnly: false, putWithoutEtag: false, wellKnown: null, expanded: new Map() };
+  sim.options = { cutWrite: null, beforeWrite: null, truncate: false, readOnly: false, putWithoutEtag: false, wellKnown: null, status: null, expanded: new Map() };
   sim.put = (name, text) => {
     const path = name.startsWith('/') ? name : `${calendar}${name}`;
     sim.resources.set(path, { text, etag: `"r${++n}"` });
@@ -69,6 +71,7 @@ export async function startAgendaCaldav(): Promise<AgendaCaldav> {
     };
     if (path === '/.well-known/caldav' && sim.options.wellKnown) return end(301, '', { location: sim.options.wellKnown });
     if (req.headers.authorization !== `Basic ${Buffer.from(`${sim.username}:${sim.password}`).toString('base64')}`) return end(401, `refusé : ${req.headers.authorization}`);
+    if (sim.options.status) return end(sim.options.status, 'refusé');
     const multi = (parts: string[]) => end(207, `<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:cal="urn:ietf:params:xml:ns:caldav">${parts.join('')}</d:multistatus>`, { 'content-type': 'application/xml' });
     const part = (href: string, props: string) => `<d:response><d:href>${href}</d:href><d:propstat><d:prop>${props}</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat><d:propstat><d:prop><d:inconnu/></d:prop><d:status>HTTP/1.1 404 Not Found</d:status></d:propstat></d:response>`;
     const calendarPart = (href: string, name: string, comp: string) =>

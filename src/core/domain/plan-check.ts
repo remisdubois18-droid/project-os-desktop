@@ -13,7 +13,7 @@ import { progressOf } from './actual-progress';
 import type { CriticalPathLink, CriticalPathResult } from './critical-path';
 import { formatDateFr } from './dates';
 import { stateCategory } from './method-model';
-import { CONSTRAINT_LABELS, constraintBreach, deadlineMissed, isCeiling, schedulingOf, type TaskConstraint } from './task-constraint';
+import { constraintBreach, constraintWords, deadlineMissed, isCeiling, schedulingOf } from './task-constraint';
 import type { WorkCalendar } from './workdays';
 
 export const PLAN_CHECK_LONG = 44;
@@ -56,7 +56,6 @@ export interface PlanCheckInput {
 }
 
 const days = (n: number): string => `${n} jour${Math.abs(n) > 1 ? 's' : ''} de travail`;
-const constraintWords = (c: TaskConstraint): string => (c.date === null ? CONSTRAINT_LABELS[c.type] : `${CONSTRAINT_LABELS[c.type]} ${formatDateFr(c.date)}`);
 
 /** Ce qui est à regarder, dans l'ordre de `PLAN_CHECKS` ; vide : rien à signaler. */
 export function checkPlan(a: PlanCheckInput): PlanFinding[] {
@@ -112,7 +111,8 @@ export function checkPlan(a: PlanCheckInput): PlanFinding[] {
     }
     if (spans.size > 1) {
       if (!waits.has(id) && !awaited.has(id)) add('unlinked', id);
-      else if (!waits.has(id) && first !== null && span.start > first) add('no_pred', id);
+      // Une contrainte qui retient la tâche écrit la raison de sa date ; « pas après » ne l'explique pas (D-1242).
+      else if (!waits.has(id) && first !== null && span.start > first && (!constraint || constraint.type === 'snlt' || constraint.type === 'fnlt')) add('no_pred', id);
       else if (!awaited.has(id) && a.cpm.finish !== null && span.end < a.cpm.finish) add('no_succ', id);
     }
   }

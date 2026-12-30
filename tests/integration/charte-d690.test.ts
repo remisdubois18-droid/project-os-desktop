@@ -171,6 +171,22 @@ describe('sur un ordinateur', () => {
     expect(stylesWrittenHere(styles('<w:latentStyles/>'))).toBe(false);
   });
 
+  it('une couleur de titre s’annule jusque dans le fichier : il redevient « sans couleur » (D-1278)', async () => {
+    const t = await create('docx');
+    const first = await read(t.versions[0]!.id);
+    expect(first.aspect).toMatchObject({ accent: null, second: null });
+    const paint = async (from: typeof first, accent: string | null) =>
+      app.call('documents.saveTemplateContent', { versionId: from.versionId, baseSha256: from.sha256, bindings: from.bindings, blocks: from.blocks!.map((_, i) => ({ kind: 'keep' as const, from: i })), aspect: { ...first.aspect!, accent, second: accent } });
+    const green = await paint(first, '2E7D32');
+    expect(green.aspect).toMatchObject({ accent: '2E7D32', second: '2E7D32' });
+    const plain = await paint(green, null);
+    expect(plain.aspect).toEqual(first.aspect);
+    expect(plain.takesCharter).toBe(true);
+    const doc = await generated(t.id, plain.versionId, 'docx');
+    expect(doc.text).toContain('ProjectOsTitre');
+    expect(doc.text).not.toContain('2E7D32');
+  });
+
   it('« sans la charte » garde l’aspect de Project OS', async () => {
     await app.call('documents.saveCharter', { charter: CHARTE, logo: LOGO, rev: 0 });
     const c = await read((await create('docx', { charter: false })).versions[0]!.id);

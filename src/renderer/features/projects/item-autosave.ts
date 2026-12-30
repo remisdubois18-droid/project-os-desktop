@@ -259,6 +259,18 @@ export class ItemAutosave {
     if (d.ready) this.pump();
   }
 
+  /**
+   * Valeur posée à la place de la saisie du champ (estimation d'une charge, D-1346), même d'un texte à moitié tapé. Attend l'envoi ; vrai si
+   * la fiche a bien enregistré cette valeur.
+   */
+  async put(key: ItemKey, value: FieldValue): Promise<boolean> {
+    if (this.unreadable.has(key)) this.drop(key);
+    this.edit(key, value, 'now');
+    await this.idle();
+    const type = this.type();
+    return !!this.item && !!type && sameValue(type, key, value, savedValue(this.item, key));
+  }
+
   /** Texte que le champ de nombre ou de date ne sait pas lire (« 12e », date à moitié tapée) : jamais enregistré comme « vide ». */
   setUnreadable(key: ItemKey, unreadable: boolean): void {
     if (unreadable === this.unreadable.has(key)) return;

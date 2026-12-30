@@ -394,7 +394,7 @@ test('« Ses projets… » : vingt projets, un choix pour tous, une seule questi
 
 test('après l’entrée d’une personne, ses projets s’ouvrent seuls ; un refus se lit et garde les choix', async () => {
   const demande = { id: ID.demande, name: 'Inès Petit', forMemberId: null, deviceLabel: 'Ordinateur d’Inès', controlWord: 'ardoise · colline · pinceau', askedAt: new Date().toISOString() };
-  const ines = { id: idDe(90), name: 'Inès Petit', personId: null, admin: false, founder: false, senior: false, me: false, projectCount: 0, devices: [{ id: idDe(91), label: 'Ordinateur d’Inès', here: false, addedAt: new Date().toISOString(), lastSeenAt: null }], sheet: null };
+  const ines = { id: idDe(90), name: 'Inès Petit', personId: null, admin: false, founder: false, senior: false, me: false, suppliers: false, projectCount: 0, devices: [{ id: idDe(91), label: 'Ordinateur d’Inès', here: false, addedAt: new Date().toISOString(), lastSeenAt: null }], sheet: null };
   const projets = [partage(idDe(1), 'Archives'), partage(idDe(2), 'Site public')];
   const entree = (projects: typeof projets) => equipe({ projects, members: [...equipe().members, ines] });
   const accepte = (vue: ReturnType<typeof equipe>) => ({ 'team.answerRequest': { data: vue, next: { 'team.overview': vue } } });

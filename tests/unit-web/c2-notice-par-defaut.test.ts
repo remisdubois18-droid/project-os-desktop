@@ -1,9 +1,13 @@
 /**
  * C2 (UC-31) — la notice proposée : des faits sur le produit, et trois passages « [à compléter : … ] » (finalité,
- * responsable, contact) que `recordings.setNotice` refuse tant qu'ils restent. Aucun texte juridique n'est écrit ici.
+ * responsable, contact) que `recordings.setNotice` refuse tant qu'ils restent. D-1247 : base légale, droits et durée de conservation.
  */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_NOTICE, NOTICE_FIELD_LABELS, noticeHasPlaceholders, noticePlaceholders } from '../../src/core/recordings/notice-default';
+import { DEFAULT_NOTICE, NOTICE_FIELD_LABELS, noticeHasPlaceholders, noticeMissing, noticePlaceholders, noticeToReview } from '../../src/core/recordings/notice-default';
+import { noticeDurationSentence } from '../../src/core/recordings/retention';
+import { NoticeSummary } from '../../src/renderer/features/recordings/NoticeStep';
 
 describe('C2 — notice proposée', () => {
   it('trois passages « [à compléter : … ] » : finalité, responsable, contact', () => {
@@ -26,6 +30,45 @@ describe('C2 — notice proposée', () => {
     expect(t).not.toMatch(/sherpa|onnx|whisper|auto-?test|inférence|décod|\bWAV\b|\bVAD\b|jeton|processus|empreinte|\(s\)|moteur embarqué/i);
   });
   it('chaque champ a un libellé en français', () => {
-    expect(NOTICE_FIELD_LABELS).toEqual({ purpose: 'Finalité', controller: 'Responsable', recipients: 'Destinataires', contact: 'À qui s’adresser', other: 'Autres informations' });
+    expect(NOTICE_FIELD_LABELS).toEqual({ purpose: 'Finalité', controller: 'Responsable', recipients: 'Destinataires', contact: 'À qui s’adresser', other: 'Autres informations', legalBasis: 'Base légale', rights: 'Droits des participants' });
+  });
+});
+
+describe('ce que la notice doit aussi dire (D-1247)', () => {
+  const old = { purpose: 'Compte rendu', controller: 'Direction', recipients: '', contact: 'p@x.fr', other: '' };
+  const rule = (days: number | null, auto = false, from: 'created' | 'minutes' = 'created') => ({ days, auto, from });
+
+  it('texte proposé : base légale, droits, réclamation à la CNIL, ce que devient le son après un retrait', () => {
+    expect(DEFAULT_NOTICE.legalBasis).toMatch(/retirer à tout moment/);
+    expect(DEFAULT_NOTICE.rights).toMatch(/consulter.*copie.*corriger.*effacer.*limiter.*opposer.*CNIL/);
+    expect(DEFAULT_NOTICE.other).toMatch(/l’enregistrement s’arrête et rien n’en est gardé.*déjà terminé reste/);
+  });
+
+  it('notice d’avant : ce qui manque est nommé et proposé, le reste n’est pas touché', () => {
+    expect(noticeMissing(old)).toEqual(['legalBasis', 'rights']);
+    expect(noticeToReview(old)).toEqual({ ...old, legalBasis: DEFAULT_NOTICE.legalBasis, rights: DEFAULT_NOTICE.rights });
+    expect(noticeToReview({ ...old, legalBasis: 'Mission d’intérêt public', rights: 'Les vôtres' })).toMatchObject({ legalBasis: 'Mission d’intérêt public', rights: 'Les vôtres' });
+    expect(renderToStaticMarkup(createElement(NoticeSummary, { notice: old }))).toContain('Cette notice ne dit pas encore : base légale, droits des participants.');
+  });
+
+  it('la durée vient des règles : mêmes règles, règles différentes, aucune règle', () => {
+    expect(noticeDurationSentence({ audio: rule(365), transcript: rule(365) })).toBe('Le son et le texte sont gardés 12 mois, puis effacés par le responsable.');
+    expect(noticeDurationSentence({ audio: rule(30, true), transcript: rule(730) })).toBe('Le son est gardé 30 jours, puis effacé. Le texte est gardé 2 ans, puis effacé par le responsable.');
+    expect(noticeDurationSentence({ audio: rule(90, true), transcript: rule(null) })).toBe('Le son est gardé 90 jours, puis effacé. Aucune durée n’est fixée pour le texte : il est gardé jusqu’à ce que le responsable le supprime.');
+    expect(noticeDurationSentence({ audio: rule(null), transcript: rule(null) })).toMatch(/^Aucune durée n’est fixée/);
+  });
+
+  it('une durée qui part du compte rendu le dit, et dit ce qui se passe sans lui (D-1251)', () => {
+    const without = 'Sans compte rendu publié, ou si l’enregistrement arrive après lui, la durée part du jour où l’enregistrement est ajouté dans Project OS.';
+    expect(noticeDurationSentence({ audio: rule(180, true, 'minutes'), transcript: rule(180, true, 'minutes') })).toBe(`Le son et le texte sont gardés 6 mois après le compte rendu, puis effacés. ${without}`);
+    expect(noticeDurationSentence({ audio: rule(180, true, 'minutes'), transcript: rule(180, true) })).toBe(`Le son est gardé 6 mois après le compte rendu, puis effacé. Le texte est gardé 6 mois, puis effacé. ${without}`);
+    // Sans durée, le départ ne compte pas.
+    expect(noticeDurationSentence({ audio: rule(null, false, 'minutes'), transcript: rule(null, false, 'minutes') })).not.toContain(without);
+  });
+
+  it('notice affichée : la durée suit les destinataires, les droits suivent le contact', () => {
+    const html = renderToStaticMarkup(createElement(NoticeSummary, { notice: { ...DEFAULT_NOTICE, purpose: 'a', controller: 'b', contact: 'c' }, duration: 'Le son est gardé 30 jours.' }));
+    expect([...html.matchAll(/<dt>([^<]+)<\/dt>/g)].map((m) => m[1])).toEqual(['Finalité', 'Base légale', 'Responsable', 'Destinataires', 'Durée de conservation', 'À qui s’adresser', 'Droits des participants', 'Autres informations']);
+    expect(html).not.toContain('data-notice-missing');
   });
 });

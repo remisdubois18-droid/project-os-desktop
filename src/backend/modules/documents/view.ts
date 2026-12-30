@@ -3,6 +3,7 @@
  * version. PDF et images sont rendus tels quels, leur genre contrôlé sur l'en-tête (jamais sur le seul nom) ; texte,
  * classeur, présentation et dessin passent par la dérivation commune du PDF (`derivePdf`). Rien n'est écrit, aucun cache.
  */
+import { ADAPTERS } from './adapters';
 import { closeSync, fstatSync, openSync, readSync } from '../../util/fs';
 import { extname } from 'node:path';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
@@ -10,6 +11,7 @@ import type { MeetingDetail } from '../../../core/contracts/api/meetings';
 import { PosError } from '../../../core/contracts/errors';
 import { isDiagramFileName } from '../../../core/diagrams';
 import { derivePdf, notesOf } from './conversions';
+import { readerFor } from './readers';
 import { DIAGRAM_ELSEWHERE, previewTooLarge, READ_TOOL_MAX_BYTES } from './package';
 import type { Documents } from './on-shares';
 import { viewKindOf, type ViewKind } from '../../../core/documents/view-formats';
@@ -77,6 +79,12 @@ export function imageDimensions(b: Buffer): { width: number; height: number } | 
 /** Vrai si les octets commencent comme un PDF. */
 export const isPdfHeader = (b: Uint8Array): boolean => b.length >= 5 && [0x25, 0x50, 0x44, 0x46, 0x2d].every((c, i) => b[i] === c);
 
+/** « Aperçu du texte » sait-il lire ce format (`Documents.previewFile`, et le lecteur OneNote à part) ? */
+const hasTextPreview = (fileName: string): boolean => {
+  const lower = fileName.toLowerCase();
+  return lower.endsWith('.one') || !!readerFor(fileName) || ADAPTERS.some((a) => a.extensions.some((ext) => lower.endsWith(ext)));
+};
+
 /**
  * Décision avant toute lecture : format pris en charge (sinon `UNSUPPORTED`, avec la suite possible) et taille dans la
  * capacité de l'outil (sinon « aperçu indisponible », le document reste intact : D-SD-5).
@@ -86,7 +94,9 @@ export function decideViewable(fileName: string, size: number): ViewKind {
   if (!kind) {
     const ext = extname(fileName).toLowerCase();
     if (isDiagramFileName(fileName)) throw new PosError('UNSUPPORTED', DIAGRAM_ELSEWHERE, { extension: ext });
-    throw new PosError('UNSUPPORTED', `Le format « ${ext || 'sans extension'} » ne peut pas être vu dans l’application. Pour lire le texte, essayez « Aperçu du texte » ; sinon ouvrez le fichier dans l’éditeur du poste.`, { extension: ext });
+    // « Aperçu du texte » n'est conseillé que s'il sait lire ce format : un `.md` y était refusé juste après (D-1317).
+    const next = hasTextPreview(fileName) ? 'Pour lire le texte, essayez « Aperçu du texte » ; sinon ouvrez' : 'Ouvrez';
+    throw new PosError('UNSUPPORTED', `Le format « ${ext || 'sans extension'} » ne peut pas être vu dans l’application. ${next} le fichier dans l’éditeur du poste.`, { extension: ext });
   }
   if (size > READ_TOOL_MAX_BYTES) throw previewTooLarge(fileName);
   return kind;

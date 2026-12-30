@@ -16,7 +16,7 @@ export async function ajouterEncart(page: Page, nom: string): Promise<void> {
 }
 
 /** Les encarts ont fini de rejoindre leur place. */
-const poses = (page: Page) => expect.poll(() => page.evaluate(`document.querySelector('.blocks').getAnimations({ subtree: true }).every((a) => a.playState !== 'running')`)).toBe(true);
+const poses = (page: Page) => expect.poll(() => page.evaluate(`document.querySelector('.blocks').getAnimations({ subtree: true }).every((a) => a.timeline !== document.timeline || a.playState !== 'running')`)).toBe(true);
 
 /** Prend l'encart par sa poignée et le lâche sur un autre : à sa gauche ou à sa droite. */
 export async function glisserEncart(page: Page, nom: string, vers: string, cote: 'avant' | 'apres'): Promise<void> {

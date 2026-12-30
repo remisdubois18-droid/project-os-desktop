@@ -4,6 +4,7 @@
  */
 import { FOLLOW_LINES_MAX, type FollowContent, type FollowLine, type FollowOptions, type FollowPart, type ProgressReportSummary, type ReportSnapshotItem } from '../contracts/api/reports';
 import type { MethodDefinition, StateCategory } from '../contracts/method';
+import { formatDateFr } from '../domain/dates';
 import { findType } from '../domain/method-model';
 
 export const FOLLOW_PART_LABELS: Readonly<Record<FollowPart, string>> = {
@@ -34,11 +35,13 @@ export interface FollowInput {
   /** Part terminée des éléments suivis ; `null` : rien à compter. */
   progress: number | null;
   latest: ProgressReportSummary | null;
+  /** Dernier jour des éléments qui en durent plusieurs, par identifiant. */
+  until?: ReadonlyMap<string, string>;
   options: FollowOptions;
 }
 
 /** Contenu de la page. Une ligne écartée par la personne reste rendue, marquée `hidden` : l'écran la montre décochée, la page ne la porte pas. */
-export function followContent({ def, projectName, snapshot, progress, latest, options }: FollowInput): FollowContent {
+export function followContent({ def, projectName, snapshot, progress, latest, until, options }: FollowInput): FollowContent {
   const wants = (part: FollowPart) => options.parts.includes(part);
   const hidden = new Set(options.hidden);
   const taken = new Set<string>();
@@ -50,7 +53,7 @@ export function followContent({ def, projectName, snapshot, progress, latest, op
     lists: LISTS.filter(({ part }) => wants(part)).map(({ part, trait }) => {
       const lines = snapshot
         .filter((i) => !taken.has(i.id) && i.category !== 'cancelled' && (part !== 'actions' || i.category !== 'done') && !!findType(def, i.typeKey)?.traits.includes(trait))
-        .map((i): FollowLine => ({ id: i.id, title: i.title.replace(/\s+/g, ' ').trim(), date: i.due, category: i.category, state: i.category === null ? '' : STATE_WORDS[i.category], hidden: hidden.has(i.id) }))
+        .map((i): FollowLine => ({ id: i.id, title: i.title.replace(/\s+/g, ' ').trim(), date: i.due, ...(until?.has(i.id) ? { until: until.get(i.id)! } : {}), category: i.category, state: i.category === null ? '' : STATE_WORDS[i.category], hidden: hidden.has(i.id) }))
         .sort(byDate);
       // Un type à la fois jalon et livrable n'est dit qu'une fois.
       for (const l of lines) taken.add(l.id);
@@ -58,6 +61,10 @@ export function followContent({ def, projectName, snapshot, progress, latest, op
     }),
   };
 }
+
+/** Date d'une ligne, en toutes lettres : « du … au … » quand elle dure plusieurs jours. */
+export const followWhen = (l: Pick<FollowLine, 'date' | 'until'>): string =>
+  l.date === null ? 'Sans date' : l.until === undefined ? formatDateFr(l.date) : `du ${formatDateFr(l.date)} au ${formatDateFr(l.until)}`;
 
 /** Lignes que la page porte vraiment. */
 export const followShown = (content: FollowContent): string[] => content.lists.flatMap((l) => l.lines.filter((x) => !x.hidden).map((x) => x.id));

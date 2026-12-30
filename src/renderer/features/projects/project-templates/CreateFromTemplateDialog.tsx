@@ -7,6 +7,7 @@ import type { FieldValue, FieldValues } from '../../../../core/contracts/entitie
 import { PROJECT_NAME_MAX } from '../../../../core/domain/board-copy';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { changeField } from '../../../../core/domain/field-rules';
+import { plural } from '../../../../core/domain/text';
 import { neededRoles, openRoles, planFromTemplate, withExtras, type ProjectTemplateContent } from '../../../../core/project-templates';
 import type { Atomic } from '../../../api/atomic';
 import { call, toApiError, withBatch } from '../../../api/client';
@@ -237,6 +238,7 @@ export function CreateFromTemplateDialog({ templateId, proposed, onClose, onMade
               {planned?.ok && (
                 <p role="status" data-testid="from-template-preview">
                   {contentCounts(base.content)}. {planned.finish === null ? 'Ce modèle n’a pas de date.' : `Du ${formatDate(planned.start)} au ${formatDate(planned.finish)}.`}
+                  {planned.before && ` Attention : ${plural(planned.before.count, 'date tombe', 'dates tombent')} avant ce début, la première le ${formatDate(planned.before.first)}.`}
                 </p>
               )}
             </>

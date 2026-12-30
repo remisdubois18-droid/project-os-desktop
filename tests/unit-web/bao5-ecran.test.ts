@@ -46,10 +46,10 @@ describe('BAO-5 — textes de l’onglet « Ressources »', () => {
     expect(restText(0, 'Paul Petit')).toBe('aucun reste');
   });
   it('taux d’une ligne : « 450 € par j », deux taux dits non appliqués, un tiret sans taux', () => {
-    const entry = (amount: number, sourcePersonId = 'm') => ({ sourcePersonId, amount, currency: '€', unit: 'j', updatedAt: '2026-11-19T10:00:00.000Z', updatedBy: 'Marc' });
-    expect(rateCellText({ personId: 'm', conflict: false, entries: [entry(450)] })).toBe('450 € par j');
-    expect(rateCellText({ personId: 'm', conflict: true, entries: [entry(450), entry(300, 'x')] })).toBe('deux taux depuis une fusion, aucun appliqué');
-    expect(rateCellText(undefined)).toBe('—');
+    const entry = (amount: number, sourcePersonId = 'm') => ({ sourcePersonId, amount, currency: '€', unit: 'j', later: [], updatedAt: '2026-11-19T10:00:00.000Z', updatedBy: 'Marc' });
+    expect(rateCellText({ personId: 'm', conflict: false, entries: [entry(450)] }, '2026-12-30')).toBe('450 € par j');
+    expect(rateCellText({ personId: 'm', conflict: true, entries: [entry(450), entry(300, 'x')] }, '2026-12-30')).toBe('deux taux depuis une fusion, aucun appliqué');
+    expect(rateCellText(undefined, '2026-12-30')).toBe('—');
   });
   it('coût : la charge sans taux est dite à côté du montant', () => {
     expect(costText({ cost: 2700, unratedLoad: 0 }, '€', 'j')).toBe('2 700,00 €');
@@ -96,7 +96,7 @@ describe('BAO-5 — lignes du tableau des personnes', () => {
     expect(rows.map((r) => r.outside)).toEqual([false, false, true, false]);
   });
   it('avec taux et coût : les lignes du coût rendu par le serveur, puis les personnes qui ont un taux sans charge', () => {
-    const entry = { sourcePersonId: 'p', amount: 300, currency: '€', unit: 'j', updatedAt: '2026-11-19T10:00:00.000Z', updatedBy: 'Marc' };
+    const entry = { sourcePersonId: 'p', amount: 300, currency: '€', unit: 'j', later: [], updatedAt: '2026-11-19T10:00:00.000Z', updatedBy: 'Marc' };
     const rows = personRows({
       ...base,
       loads: [{ personId: 'm', name: 'Marie Durand', load: 6 }],

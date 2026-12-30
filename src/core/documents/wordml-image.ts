@@ -6,7 +6,7 @@
 import { NATIVE_LIMITS, type NativeAlign, type NativeWrap } from '../contracts/api/documents-native';
 import { alignedProps, alignment, jcOfAlign, type RunProp } from './wordml-look';
 import type { NativeParts } from './wordml-parts';
-import { attr, cloneNode, decodeXml, elements, escapeXml, innerText, serializeNode, walk, type XmlElement, type XmlNode } from './xml';
+import { attr, cloneNode, elements, escapeXml, innerText, serializeNode, walk, type XmlElement, type XmlNode } from './xml';
 
 export interface NativeImage {
   kind: 'image';
@@ -87,7 +87,7 @@ export function readImageParagraph(p: XmlElement, parts: NativeParts): NativeIma
   if (!relation || d.blip.attrs.some((a) => a.name.endsWith(':link'))) return null;
   const [width, height] = [toMm(Number(attr(d.extent, 'cx'))), toMm(Number(attr(d.extent, 'cy')))];
   if (!(width >= 1 && width <= SIDE_MAX && height >= 1 && height <= SIDE_MAX)) return null;
-  const alt = decodeXml(attr(d.docPr, 'descr') ?? '');
+  const alt = attr(d.docPr, 'descr') ?? '';
   // Une description plus longue que ce que l'éditeur accepte ne pourrait plus être enregistrée.
   if (alt.length > 1000) return null;
   const found = parts.picture(relation);

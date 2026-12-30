@@ -44,6 +44,7 @@ export const ACTION_LABELS: Record<string, string> = {
   act_void: 'Geste resté sans effet',
   // D-1020 : avis interne, l'état d'une connexion a changé.
   'connector_check.changed': 'État d’une connexion',
+  'connector_channel.waiting': 'Avis à envoyer par un canal',
   'imports.reverted': 'Annulation d’import',
   'imports.mapping_saved': 'Correspondance d’import enregistrée',
   'imports.mapping_updated': 'Correspondance d’import remplacée',
@@ -57,6 +58,11 @@ export const ACTION_LABELS: Record<string, string> = {
   expected_created: 'Créé d’office par la méthode',
   'expected.created': 'Créé d’office par la méthode',
   'expected.refused': 'Création d’office refusée',
+  // D-786 : annuaire des fournisseurs.
+  'supplier.created': 'Fournisseur ajouté à l’annuaire',
+  'supplier.updated': 'Fournisseur modifié',
+  'supplier.merged': 'Fiches de fournisseur réunies',
+  'supplier.removed': 'Fournisseur retiré de l’annuaire',
   baseline_captured: 'Nouvelle référence',
   closed: 'Clôture',
   reopened: 'Réouverture',
@@ -108,6 +114,7 @@ export const ACTION_LABELS: Record<string, string> = {
   file_recovered: 'Pièce déclarée perdue retrouvée',
   key_file_repaired: 'Fichier de clé de l’Espace de travail réparé',
   key_file_recreated: 'Fichier de clé de l’Espace de travail recréé',
+  manifest_rebuilt: 'Fichier d’identité de l’Espace de travail refait',
   // D-420 (DATA-N04) : fichiers que plus rien ne cite, mis de côté hors des sauvegardes (nombre et dossier dans les données).
   orphan_files_set_aside: 'Fichiers sans propriétaire mis de côté',
   // D-499 : écriture coupée sur un dossier partagé, que Project OS n'a pas pu remettre en ordre seul (fichiers dans le résumé).
@@ -139,6 +146,8 @@ export const ACTION_LABELS: Record<string, string> = {
   key_set: 'Clé enregistrée',
   key_cleared: 'Clé retirée',
   secret_set: 'Secret enregistré',
+  auto_started: 'Avis automatiques activés',
+  auto_stopped: 'Avis automatiques arrêtés',
   secret_cleared: 'Secret retiré',
   policy_set: 'Politique d’écriture',
   // Messagerie d'un projet (M) : message proposé comme objet, envoi accordé (MC26-COORD-6 ; le détail est dans le résumé).
@@ -167,6 +176,8 @@ export const ACTION_LABELS: Record<string, string> = {
   captured: 'Audio capté',
   captured_partial: 'Audio capté (partie conservée)',
   audio_dropped: 'Son supprimé après la transcription',
+  audio_copied: 'Copie du son enregistrée',
+  removed_by_hand: 'Enregistrement supprimé à la main',
   audio_kept: 'Son gardé après la transcription',
   open_failed: 'Traitement à l’ouverture non fait',
   failed: 'Échec',
@@ -394,6 +405,8 @@ export const KIND_ACTION_LABELS: Record<string, Record<string, string>> = {
     join: 'Entrée dans l’équipe',
     device_renew: 'Ordinateur inscrit de nouveau dans l’équipe',
     admin_add: 'Administrateur de l’équipe nommé',
+    suppliers_give: 'Droit « Fournisseurs » donné',
+    suppliers_take: 'Droit « Fournisseurs » retiré',
     admin_remove: 'Administrateur de l’équipe démis',
     member_remove: 'Personne retirée de l’équipe',
     member_dispute: 'Retrait en attente d’un autre administrateur',

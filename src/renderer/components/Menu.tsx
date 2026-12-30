@@ -57,6 +57,7 @@ export function MenuButton({ label, ariaLabel, entries, testId, size, shortcut, 
   // Le bouton est celui que `Button` rend dans l'ancre : repéré par son rôle, sans lui passer de référence.
   const trigger = { get current() { return anchor.current?.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]') ?? null; } };
   const listId = useId();
+  const buttonId = `${listId}-button`;
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -73,6 +74,14 @@ export function MenuButton({ label, ariaLabel, entries, testId, size, shortcut, 
     l.style.top = '0px';
     l.style.maxHeight = `${Math.max(120, window.innerHeight - 2 * MARGIN)}px`;
     l.style.overflowY = 'auto';
+    // Sous un titre de colonne qui suit la page (D-1295), « position: fixed » partirait de ce titre et serait coupée par le tableau :
+    // la liste passe alors devant tout, où ses mesures repartent du coin de la fenêtre.
+    const origin = l.getBoundingClientRect();
+    if ((origin.left !== 0 || origin.top !== 0) && !l.popover) {
+      Object.assign(l.style, { bottom: 'auto', color: 'inherit' });
+      l.popover = 'manual';
+      l.showPopover();
+    }
     const w = l.offsetWidth;
     const h = l.offsetHeight;
     // Un bouton trop près de la barre de gauche ouvre sa liste vers la droite, au lieu de recouvrir la barre.
@@ -159,7 +168,7 @@ export function MenuButton({ label, ariaLabel, entries, testId, size, shortcut, 
       <Button
         aria-haspopup="menu"
         aria-expanded={open}
-        {...(open ? { 'aria-controls': listId } : {})}
+        {...(open ? { id: buttonId, 'aria-controls': listId } : {})}
         onClick={() => (open ? close() : setOpen(true))}
         aria-label={ariaLabel}
         {...(testId ? { 'data-testid': testId } : {})}
@@ -180,6 +189,7 @@ export function MenuButton({ label, ariaLabel, entries, testId, size, shortcut, 
         <ul
           className="menu"
           role="menu"
+          aria-labelledby={buttonId}
           id={listId}
           ref={list}
           {...(floating ? { style: { position: 'fixed', right: 'auto', top: 0, left: 0, margin: 0 } } : {})}

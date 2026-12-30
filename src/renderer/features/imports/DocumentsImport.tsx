@@ -408,7 +408,7 @@ export function DocumentsImport({ ctx, onFinished }: { ctx: ProjectContext; onFi
   if (result) {
     return (
       <section className="imports-card" aria-labelledby="imports-docs-done">
-        <h2 id="imports-docs-done">Compte rendu de l’import de documents</h2>
+        <h2 id="imports-docs-done" data-screen-title>Compte rendu de l’import de documents</h2>
         <p role="status">
           {plural(result.counts.created, 'document importé', 'documents importés')}, {result.counts.updated > 0 && `${plural(result.counts.updated, 'version ajoutée', 'versions ajoutées')}, `}
           {plural(result.counts.skipped, 'ignoré', 'ignorés')}, {plural(result.counts.error, 'en erreur', 'en erreur')}.
@@ -428,7 +428,7 @@ export function DocumentsImport({ ctx, onFinished }: { ctx: ProjectContext; onFi
 
   return (
     <section className="imports-card" aria-labelledby="imports-docs-title">
-      <h2 id="imports-docs-title">Importer des documents existants</h2>
+      <h2 id="imports-docs-title" data-screen-title>Importer des documents existants</h2>
       <p className="small muted">Chaque fichier devient un document du projet (version 1), géré par le module Documents. Les sous-dossiers ne sont pas parcourus.</p>
       {reminder.length > 0 && (
         <UnrecordedReminder
@@ -690,7 +690,7 @@ function IncompleteReport({
   const errors = report.rows.filter((r) => r.outcome === 'error');
   return (
     <section className="imports-card" aria-labelledby="imports-docs-incomplete" data-testid="imports-docs-incomplete">
-      <h2 id="imports-docs-incomplete">Compte rendu de l’import de documents : lot non enregistré</h2>
+      <h2 id="imports-docs-incomplete" data-screen-title>Compte rendu de l’import de documents : lot non enregistré</h2>
       <div className="banner banner-error" role="alert">
         <strong>{report.batchError?.message ?? 'Le lot d’import n’a pas été enregistré.'}</strong>
         {report.interrupted && <div>{report.interrupted}</div>}

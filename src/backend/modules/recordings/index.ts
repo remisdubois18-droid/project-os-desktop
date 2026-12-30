@@ -58,11 +58,12 @@ export const recordingsModule: BackendModule = {
   /** Suppression définitive (D-326) : enregistrements d'une réunion effacée (fichiers audio compris), transcriptions, extraits, accords. */
   purgeItemData: (session, { itemIds }) => {
     const db = session.db;
-    const recordings = db.all<{ id: string }>(`SELECT id FROM recordings WHERE meeting_id IN (${itemIds.map(() => '?').join(', ')})`, ...itemIds).map((r) => r.id);
-    const transcripts = db.all<{ id: string }>(`SELECT id FROM recording_transcripts WHERE meeting_id IN (${itemIds.map(() => '?').join(', ')})`, ...itemIds).map((r) => r.id);
+    const listed = JSON.stringify(itemIds);
+    const recordings = db.all<{ id: string }>(`SELECT id FROM recordings WHERE meeting_id IN (SELECT value FROM json_each(?))`, listed).map((r) => r.id);
+    const transcripts = db.all<{ id: string }>(`SELECT id FROM recording_transcripts WHERE meeting_id IN (SELECT value FROM json_each(?))`, listed).map((r) => r.id);
     // Une capture interrompue ou en cours garde son audio dans `<fichier>.project-os-partial` (service.ts) : effacé aussi.
     const partials = db
-      .all<{ file_path: string | null }>(`SELECT file_path FROM recording_captures WHERE meeting_id IN (${itemIds.map(() => '?').join(', ')})`, ...itemIds)
+      .all<{ file_path: string | null }>(`SELECT file_path FROM recording_captures WHERE meeting_id IN (SELECT value FROM json_each(?))`, listed)
       .flatMap((c) => (c.file_path ? [`${c.file_path}.project-os-partial`] : []));
     return owned(
       { ids: [], files: partials, contents: [] },
@@ -144,6 +145,8 @@ export const recordingsModule: BackendModule = {
       'recordings.list': (p) => svc().list(p ?? {}),
       'recordings.previewSend': (p) => svc().previewSend(p),
       'recordings.audioData': (p) => svc().audioData(p),
+      'recordings.exportAudio': (p) => svc().exportAudio(p),
+      'recordings.remove': (p) => svc().remove(p),
       'recordings.transcribe': (p) => svc().transcribe(p),
       'recordings.transcriptionProgress': (p) => svc().transcriptionProgress(p),
       'recordings.cancelTranscription': (p) => svc().cancelTranscription(p),
@@ -158,6 +161,7 @@ export const recordingsModule: BackendModule = {
       'recordings.stopCapture': (p) => svc().stopCapture(p),
       'recordings.abortCapture': (p) => svc().abortCapture(p),
       'recordings.captures': (p) => svc().captures(p.meetingId),
+      'recordings.cutCaptures': () => svc().cutCaptures(),
       // Test du micro (r3-micro ; D-304) : rien n'est écrit ; à la fermeture de l'espace, le test en cours est retiré
       // aussitôt (service sans état, libéré avec les autres : `WorkspaceSession.disposeServices`).
       'recordings.testMicrophone': (p) => {

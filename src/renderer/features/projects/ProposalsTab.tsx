@@ -82,6 +82,14 @@ function Details({ p, ctx, target }: { p: Proposal; ctx: ProposalScope; target: 
       </p>
     );
   }
+  if (p.payload.link) {
+    const other = ctx.items.find((i) => i.id === p.payload.link!.toId);
+    return (
+      <p className="small" data-testid="proposal-link">
+        Lien à ajouter : {itemLabel(target, p.payload.title)} <strong>{p.payload.link.kind === 'depends_on' ? 'attend' : 'est relié à'}</strong> {other ? itemLabel(other, '') : 'un élément supprimé'}
+      </p>
+    );
+  }
   if (p.kind === 'update') {
     // Proposition périmée : la valeur actuelle est montrée à côté de la valeur attendue (écart visible, ADR-N9).
     const showCurrent = p.stale && !!target;
@@ -226,11 +234,13 @@ export function ProposalRow({ p, ctx, onDone, onOpenMeeting, pending = [] }: { p
     <li className="cockpit-entry" data-testid="proposal" data-kind={p.kind} data-status={p.status}>
       <div>
         <strong>{heading}</strong> <Badge>{PROPOSAL_SOURCE_LABELS[p.sourceKind] ?? p.sourceKind}</Badge>{' '}
-        {p.stale && <Badge tone="warning">Périmée</Badge>}
+        {p.stale && <Badge tone="warning">{p.payload.link ? 'Lien impossible' : 'Périmée'}</Badge>}
       </div>
       {p.stale && p.status === 'pending' && (
         <p className="small" role="note">
-          {alreadyDone(p, target)
+          {p.payload.link
+            ? 'Ces deux éléments sont déjà reliés, ce lien formerait une boucle, ou l’un des deux a été supprimé. La proposition ne peut pas être acceptée : rejetez-la.'
+            : alreadyDone(p, target)
             ? 'Ce changement est déjà fait dans l’élément : vous pouvez rejeter la proposition.'
             : 'Ce que la proposition change a été modifié depuis, ou l’élément a été supprimé : elle ne peut plus être acceptée. Rejetez-la ; une nouvelle proposition peut être faite.'}
         </p>
