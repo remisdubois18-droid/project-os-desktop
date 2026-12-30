@@ -3,6 +3,7 @@
  * montre ce qui la dépasse, « Mon travail » le dit ; la personne coche, l'effacement est définitif et le reste.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { METHOD_LIBRARY } from '../../src/core/methods/library';
@@ -22,7 +23,10 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 
 test('durées dans un projet qui dure : invités à revoir, un effacé, l’autre gardé', async () => {
   const s = sandbox();
-  const { app, page } = await launch(s);
+  test.skip(!!process.env.PROJECT_OS_E2E_EXECUTABLE, 'application installée : l’horloge des essais ne peut pas y être décalée');
+  const clockFile = join(s.root, 'decalage-horloge.txt');
+  writeFileSync(clockFile, '0');
+  const { app, page } = await launch(s, { env: { PROJECT_OS_E2E_BACKEND_REQUIRE: join(__dirname, 'helpers', 'horloge-decalee.cjs'), POS_E2E_CLOCK_FILE: clockFile } });
   try {
     await page.getByLabel('Nom de l’Espace de travail').fill('Espace Durées');
     await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace Durées'));
@@ -36,6 +40,8 @@ test('durées dans un projet qui dure : invités à revoir, un effacé, l’autr
     const { id: projectId } = await api<{ id: string }>(page, 'projects.create', { name: 'Fête du printemps', methodKey: 'pret.evenement' });
     await api(page, 'items.create', { projectId, typeKey: 'temps_fort', title: 'Accueil', fields: { date_temps: '2020-04-04' } });
     for (const nom of ['Quetzal Dupont', 'Alix Roc']) await api(page, 'items.create', { projectId, typeKey: 'invite', title: 'Invité', fields: { nom } });
+    // Un invité ajouté aujourd'hui n'est jamais ancien, même si l'événement l'est : sept mois passent.
+    writeFileSync(clockFile, String(215 * 86_400_000));
 
     await rubrique(page, 'Durées de conservation');
     const card = page.getByRole('region', { name: 'Dans un projet qui dure' });

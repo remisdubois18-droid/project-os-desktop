@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
+import { inflateBounded } from '../../src/backend/util/photo-place';
 import { withoutPhotoPlace } from '../../src/core/documents/photo-place';
 import { sha256 } from '../../src/backend/util/hash';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -16,7 +17,7 @@ let itemId: string;
 let meetingId: string;
 let photo: string;
 const PHOTO = jpeg(tiff(true), XMP);
-const CLEAN = Buffer.from(withoutPhotoPlace(PHOTO)!);
+const CLEAN = Buffer.from(withoutPhotoPlace(PHOTO, inflateBounded)!);
 const leftovers = () => readdirSync(tmpdir()).filter((n) => n.startsWith(`pos-photo-p${process.pid}-`));
 
 beforeEach(async () => {

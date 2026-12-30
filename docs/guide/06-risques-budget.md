@@ -1114,7 +1114,7 @@ bouton est **Chercher aussi un courriel ou un téléphone…** : utile quand la 
 - Un nom plus long peut être celui d’une autre personne : « Anne-Marie Martin » pour « Marie Martin ». Seul le passage est montré. Si c’est
   bien elle, ouvrez la fiche pour voir le reste.
 - Deux personnes peuvent partager une adresse ou un numéro : là aussi, seul le passage est montré. L’adresse d’un service, comme
-  « accueil@… », n’est cherchée que si vous l’ajoutez.
+  « accueil@… », ou un contact écrit aussi sur la fiche d’une autre personne n’est cherché que si vous l’ajoutez. La fenêtre dit lesquels.
 - Le son et les images ne sont pas cherchés. La fenêtre nomme les pièces jointes qu’elle n’a pas pu lire.
 - Les sauvegardes, les fichiers déjà exportés et les documents rangés ailleurs ne sont pas cherchés non plus.
 - Vos notes privées ne vont pas dans l’export. L’écran dit combien de passages n’y sont pas : relisez-les à l’écran.

@@ -1,4 +1,5 @@
 /** Photos d'essai fabriquées octet par octet, avec ou sans lieu de prise de vue (D-1430). Aucune vraie photo, aucun vrai lieu. */
+import { deflateSync } from 'node:zlib';
 import { crc32 } from '../../src/core/diagrams/whiteboard-image';
 
 const ascii = (t: string) => Buffer.from(t, 'latin1');
@@ -76,6 +77,55 @@ const chunk = (type: string, data: Buffer) => {
   out.writeUInt32BE(crc32(out, 4, 8 + data.length), 8 + data.length);
   return out;
 };
+/** Boîte d'un fichier HEIF. */
+const box = (type: string, ...parts: Buffer[]) => {
+  const body = Buffer.concat(parts);
+  const head = Buffer.alloc(8);
+  head.writeUInt32BE(body.length + 8);
+  head.write(type, 4, 'latin1');
+  return Buffer.concat([head, body]);
+};
+const u16 = (v: number) => Buffer.from([v >> 8, v & 255]);
+const long = (v: number) => {
+  const b = Buffer.alloc(4);
+  b.writeUInt32BE(v);
+  return b;
+};
+
+/** Photo HEIF ou AVIF dont la table dit où est le bloc Exif, sans l'en-tête « Exif » (comme l'écrivent libheif et libavif). */
+export function heifTable(exif: Buffer, inIdat = false): Buffer {
+  const item = Buffer.concat([long(0), exif]);
+  const image = Buffer.from([1, 2, 3]);
+  const file = (start: number): Buffer => {
+    const infe = (id: number, type: string) => box('infe', long(2 << 24), u16(id), u16(0), Buffer.from(`${type}\0`, 'latin1'));
+    const place = (id: number, method: number, at: number, size: number) => Buffer.concat([u16(id), u16(method), u16(0), u16(1), long(at), long(size)]);
+    const meta = box(
+      'meta',
+      long(0),
+      box('iinf', long(0), u16(2), infe(1, 'av01'), infe(2, 'Exif')),
+      box('iloc', long(1 << 24), Buffer.from([0x44, 0]), u16(2), place(1, 0, start, image.length), place(2, inIdat ? 1 : 0, inIdat ? 0 : start + image.length, item.length)),
+      ...(inIdat ? [box('idat', item)] : []),
+    );
+    return Buffer.concat([box('ftyp', Buffer.from('avif\0\0\0\0avifmif1', 'latin1')), meta, box('mdat', image, ...(inIdat ? [] : [item]))]);
+  };
+  // La place dépend de la longueur de ce qui précède, qui ne change pas avec elle.
+  return file(file(0).length - image.length - (inIdat ? 0 : item.length));
+}
+
+/** PNG écrit par un logiciel de conversion : le lieu en textes, clairs ou compressés. */
+export const pngTexts = (exif: Buffer): Buffer =>
+  Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', Buffer.from([0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0])),
+    chunk('tEXt', ascii('exif:Make\0Appareil')),
+    chunk('tEXt', ascii('exif:GPSLatitude\x0010/1, 20.1/1, 0/1')),
+    chunk('zTXt', Buffer.concat([ascii('Raw profile type exif\0\0'), deflateSync(ascii(`\nexif\n     ${exif.length + 6}\n${Buffer.concat([ascii('Exif\0\0'), exif]).toString('hex').replace(/.{72}/g, '$&\n')}\n`))])),
+    chunk('iTXt', Buffer.concat([ascii('XML:com.adobe.xmp\0\x01\0\0\0'), deflateSync(ascii(XMP))])),
+    chunk('zTXt', Buffer.concat([ascii('Comment\0\0'), deflateSync(ascii('Vue du chantier'))])),
+    chunk('IDAT', Buffer.from([1, 2, 3])),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+
 export const png = (exif: Buffer): Buffer =>
   Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),

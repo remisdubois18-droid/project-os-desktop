@@ -186,7 +186,7 @@ export interface PersonTraces {
 /** Limites de la recherche, dites à l'écran et dans l'export. */
 export const PERSON_TRACE_LIMITS: readonly string[] = [
   'La recherche se fait par le nom et ses autres écritures : un surnom, une faute de frappe, un prénom seul ou des initiales ne sont pas trouvés, et un homonyme peut l’être à tort.',
-  'Les courriels et les téléphones lus dans les fiches qui la décrivent sont cherchés aussi, sauf l’adresse d’un service (« accueil@… »). Une donnée trouvée ainsi peut être celle d’une autre personne qui partage cette adresse ou ce numéro : seul le passage est montré.',
+  'Les courriels et les téléphones lus dans les fiches qui la décrivent sont cherchés aussi, sauf l’adresse d’un service (« accueil@… ») et ce qui figure aussi sur la fiche d’une autre personne. Une donnée trouvée ainsi peut encore être celle de quelqu’un d’autre : seul le passage est montré.',
   'Un nom plus long que le sien (« Anne-Marie Martin » pour « Marie Martin ») peut être celui d’une autre personne : seul le passage est montré. Vérifiez-le, et ouvrez la fiche si c’est bien elle.',
   'Une fiche qui décrit la personne (invité, inscription, partie prenante, contact d’un fournisseur, réponse à un formulaire) est montrée en entier, avec ses commentaires. Ailleurs, seul le passage qui la cite est montré. Ses paroles ne sont trouvées que si la transcription dit que c’est elle qui parle.',
   'Le contenu d’une pièce jointe n’est trouvé que si Project OS sait lire son texte ; celui d’une image ou d’un scan est reconnu avec des fautes possibles, et le son n’est pas cherché.',

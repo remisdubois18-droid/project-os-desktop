@@ -9,12 +9,12 @@ import { OLD_DATA_KINDS } from '../../src/core/retention/old-data';
 const all = (on: boolean) => Object.fromEntries(REGISTER_DATA.map((k) => [k, on])) as Record<RegisterData, boolean>;
 const rule = (kind: 'audio' | 'transcript', over = {}) => ({ kind, days: null, from: 'created' as const, justification: null, setBy: null, setAt: null, auto: null, lastAutoRun: null, ...over });
 const EMPTY: RegisterFacts = {
-  workspaceName: 'Essai', on: '2026-12-30', controller: null, data: all(false), passwordSet: false, lockAfterMinutes: null, recoverySheet: false, team: null, projectFolders: 0,
+  workspaceName: 'Essai', on: '2026-12-30', controller: null, data: all(false), password: 'none', lockAfterMinutes: null, recoverySheet: false, team: null, projectFolders: 0,
   services: [], readers: [], connections: [], recordings: { audio: rule('audio'), transcript: rule('transcript') }, closed: null,
   old: OLD_DATA_KINDS.map((kind) => ({ kind, months: null, count: null })), backups: null, keepPhotoPlace: false,
 };
 const FULL: RegisterFacts = {
-  ...EMPTY, controller: 'Direction des projets', data: all(true), passwordSet: true, lockAfterMinutes: 15, recoverySheet: true, team: { members: 4, projects: 2 }, projectFolders: 1,
+  ...EMPTY, controller: 'Direction des projets', data: all(true), password: 'asked', lockAfterMinutes: 15, recoverySheet: true, team: { members: 4, projects: 2, place: 'folder' }, projectFolders: 1,
   services: [
     { label: 'Mistral AI', transcription: false, place: { zone: 'eu', country: 'France', contract: 'business' } },
     { label: 'Transcription du poste', transcription: true, place: { zone: 'station', country: null, contract: 'none' } },
@@ -24,7 +24,7 @@ const FULL: RegisterFacts = {
   recordings: { audio: rule('audio', { days: 180, from: 'minutes', setAt: 'x', auto: { enabledBy: 'x', enabledAt: 'x' } }), transcript: rule('transcript', { setAt: 'x' }) },
   closed: { years: 5, mode: 'erase', setAt: '', setBy: '' },
   old: OLD_DATA_KINDS.map((kind) => ({ kind, months: kind === 'guests' ? 6 : null, count: null })),
-  backups: { rhythm: { kind: 'weekly', day: 5, time: '12:00' }, keep: 8, destination: 'D:\\Copies' }, keepPhotoPlace: true,
+  backups: { rhythm: { kind: 'weekly', day: 5, time: '12:00' }, keep: 8, synced: null, network: true }, keepPhotoPlace: true,
 };
 const lines = (blocks: RegisterBlock[]) => blocks.flatMap((b) => (b.kind === 'table' ? b.rows.map((r) => r.join(' | ')) : [b.kind === 'field' ? `${b.label} : ${b.text}` : b.text]));
 const line = (blocks: RegisterBlock[], start: string) => lines(blocks).find((l) => l.startsWith(start));
@@ -48,19 +48,32 @@ describe('fiche du registre (D-1433)', () => {
     expect(line(b, 'Son des réunions')).toBe('Son des réunions | 6 mois après le compte rendu, ou après l’ajout de l’enregistrement s’il n’y a pas de compte rendu. Effacement automatique, à l’ouverture de l’Espace de travail');
     expect(line(b, 'Transcriptions')).toBe('Transcriptions | Sans limite [à justifier]');
     expect(line(b, 'Projets clos')).toBe('Projets clos | 5 ans après la clôture. Effacement à l’échéance, annoncé 30 jours avant');
-    expect(line(b, 'Invités d’un événement, dans')).toBe('Invités d’un événement, dans un projet en cours | 6 mois après le dernier jour du programme. Signalé, puis effacé à la main');
+    expect(line(b, 'Invités d’un événement, dans')).toBe('Invités d’un événement, dans un projet en cours | 6 mois après le dernier jour du programme, ou après l’ajout de l’invité s’il est plus tardif. Signalé, puis effacé à la main');
     expect(line(b, 'Courriels et invitations envoyés, dans')).toContain('[aucune durée choisie');
-    expect(line(b, 'Sauvegardes |')).toBe('Sauvegardes | Chaque vendredi, dans D:\\Copies. 8 dernières gardées');
+    expect(line(b, 'Sauvegardes |')).toBe('Sauvegardes | Chaque vendredi, dans un dossier en réseau [lequel, et qui l’administre]. 8 dernières gardées');
     expect(line(b, 'Les 4 membres de l’équipe')).toContain('2 projets partagés');
     expect(line(b, 'Mistral AI')).toContain('Union européenne');
     expect(line(b, 'Transcription du poste')).toContain('rien ne part');
     expect(line(b, 'L’application Claude (Anthropic)')).toContain('1 projet choisi');
     expect(line(b, 'Les outils reliés')).toContain('Messagerie (2), Microsoft 365. [');
     expect(lines(b).filter((l) => l.endsWith('[Garantie prévue par le contrat.]'))).toEqual(['Claude (Anthropic) : États-Unis. [Garantie prévue par le contrat.]']);
+    expect(line(b, 'À vérifier aussi')).toBe('À vérifier aussi : les outils reliés ; le lieu d’échange de l’équipe. [Pays, et garantie prévue par le contrat.]');
+    expect(line(b, 'Le lieu d’échange de l’équipe')).toContain('un dossier partagé [où');
     expect(line(b, 'Pays et contrats des services')).toContain('non vérifiées auprès du fournisseur');
     expect(line(b, 'Il se verrouille après 15 minutes')).toBeDefined();
     expect(line(b, 'Le lieu de la prise de vue reste')).toBeDefined();
     expect(line(b, 'Pas utilisé dans cet Espace de travail')).toBeUndefined();
+  });
+
+  it('ne rassure pas à tort : mot de passe retenu ici, sauvegardes dans un service en ligne, outils reliés sans IA', () => {
+    const b = registerBlocks({ ...FULL, password: 'remembered', services: [], readers: [], team: null, backups: { ...FULL.backups!, synced: 'OneDrive', network: false } });
+    expect(line(b, '[Cet ordinateur retient le mot de passe')).toContain('À décider.]');
+    expect(lines(b).some((l) => l.includes('se verrouille'))).toBe(false);
+    expect(line(b, 'Sauvegardes |')).toContain('dans un dossier synchronisé par OneDrive.');
+    expect(line(b, 'Aucun par un service d’IA')).toBe('Aucun par un service d’IA sur cet ordinateur.');
+    expect(line(b, 'À vérifier aussi')).toContain('les outils reliés ; OneDrive, pour les sauvegardes.');
+    // Lieu inconnu : il est demandé, le chemin n'est pas recopié.
+    expect(line(registerBlocks({ ...FULL, backups: { ...FULL.backups!, network: false } }), 'Sauvegardes |')).toContain('Chaque vendredi, [où : disque');
   });
 
   it('même plan que le modèle de l’Aide : aucune catégorie de personnes oubliée', () => {

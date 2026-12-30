@@ -1,4 +1,5 @@
 /** D-1433 (UC-37) : la fiche du registre écrite depuis un vrai Espace de travail : ce qui est gardé, ce qui est réglé, aucun nom de personne. */
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -45,8 +46,15 @@ it('espace vide, puis rempli : la fiche suit les données et les réglages', asy
   await app.call('retention.setRule', { years: 5, mode: 'announce', fingerprint: preview.fingerprint });
   await app.call('cardfile.setPhotoPlace', { keep: true });
 
+  // Un chemin peut porter le nom d'une personne : la fiche dit la nature du lieu.
+  const copies = join(env.root, 'Quetzal Dupont');
+  mkdirSync(copies);
+  await app.call('backup.scheduleSet', { destination: copies, rhythm: { kind: 'daily', time: '12:00' }, keep: 5, password: 'mot de passe des copies' });
+  await app.call('workspace.setPassword', { password: 'mot de passe de l’espace' });
+  await app.call('workspace.rememberOnStation', { remember: true, password: 'mot de passe de l’espace' });
+
   const after = await write('apres.docx');
-  for (const said of ['Invités à un événement', 'Contacts des fournisseurs', 'organiser un événement', '6 mois après le dernier jour du programme', '90 jours', '5 ans après la clôture', 'Le lieu de la prise de vue reste']) expect(after.text).toContain(said);
+  for (const said of ['Invités à un événement', 'Contacts des fournisseurs', 'organiser un événement', '6 mois après le dernier jour du programme', '90 jours', '5 ans après la clôture', 'Le lieu de la prise de vue reste', 'Chaque jour, [où : disque', '[Cet ordinateur retient le mot de passe']) expect(after.text).toContain(said);
   for (const name of ['Quetzal', 'qd77', 'Quentin', 'Société Q', 'Fête']) expect(after.text).not.toContain(name);
   expect(after.blanks).toBeGreaterThan(0);
   // Un fichier déjà là n'est remplacé qu'avec l'accord de la personne ; jamais dans l'Espace de travail.

@@ -85,8 +85,8 @@ describe('D-1431 : durées dans un projet qui dure', () => {
     at('2026-08-01');
     expect((await state()).guests).toBe(2);
     expect(await list('guests')).toEqual([
-      { id: other.id, label: 'Alix Roc', detail: other.ref, projectId, projectName: 'Fête', on: '2026-02-01' },
-      { id: guest.id, label: NAME, detail: guest.ref, projectId, projectName: 'Fête', on: '2026-02-01' },
+      { id: other.id, label: 'Alix Roc', detail: other.ref, projectId, projectName: 'Fête', on: '2026-02-01', shared: false },
+      { id: guest.id, label: NAME, detail: guest.ref, projectId, projectName: 'Fête', on: '2026-02-01', shared: false },
     ]);
     expect(traces(NAME).length).toBeGreaterThan(0);
     const r = await app.call('retention.eraseOldData', { kind: 'guests', ids: [guest.id, 'inconnu'] });
@@ -159,6 +159,58 @@ describe('D-1431 : durées dans un projet qui dure', () => {
     expect(verifyEventChain(db())).toMatchObject({ altered: 0 });
   });
 
+  it('un invité inscrit par un formulaire, ou ajouté après le programme, ne part pas trop tôt', async () => {
+    const { projectId, guest } = await event();
+    // Inscrit par un formulaire, et « Vient » est un état terminé : la règle des réponses ne le prend pas.
+    db().run("INSERT INTO form_receipts (id, project_id, form, digest, item, at) VALUES ('recu', ?, 'f', 'd', ?, '2026-01-10T10:00:00.000Z')", projectId, guest.id);
+    const cur = (await app.call('projects.get', { id: projectId })).method.definition;
+    const coming = cur.workflows.find((w) => w.key === cur.objectTypes.find((t) => t.key === 'invite')!.workflow)!.states.find((x) => x.category === 'done')!.key;
+    db().run('UPDATE items SET state = ? WHERE id = ?', coming, guest.id);
+    at('2026-07-20');
+    expect(await all()).toMatchObject({ guests: 0, answers: 0 });
+    // Ajouté après la fin du programme, pour une prochaine fois : sa durée part de son ajout.
+    const next = await make(projectId, 'invite', 'Invité', { nom: 'Noé Prune' });
+    at('2026-09-01');
+    expect((await list('guests')).map((e) => e.id)).not.toContain(next.id);
+    expect((await state())).toMatchObject({ guests: 2, answers: 0 });
+    at('2027-01-20');
+    expect((await list('guests')).find((e) => e.id === next.id)).toMatchObject({ on: '2026-07-20' });
+    // Un temps sans date peut être à venir : plus rien n'est proposé. Annulé, il ne compte plus.
+    const undated = await make(projectId, 'temps_fort', 'Remise des prix');
+    expect((await state()).guests).toBe(0);
+    const off = cur.workflows.find((w) => w.key === cur.objectTypes.find((t) => t.key === 'temps_fort')!.workflow)?.states.find((x) => x.category === 'cancelled')?.key;
+    if (off) {
+      db().run('UPDATE items SET state = ? WHERE id = ?', off, undated.id);
+      expect((await state()).guests).toBe(3);
+    }
+  });
+
+  it('invitation à un événement à venir : sa trace reste jusqu’au dernier jour du programme', async () => {
+    const { projectId, guest } = await event();
+    await make(projectId, 'temps_fort', 'Remise des prix', { date_temps: '2026-12-01' });
+    send(projectId, 'invite', '2026-01-10', guest.id);
+    at('2026-09-01');
+    expect((await all()).sends).toBe(0);
+    at('2026-12-02');
+    expect((await state()).sends).toBe(1);
+  });
+
+  it('effacement refusé après la mise à la corbeille : la fiche revient', async () => {
+    const { projectId, guest } = await event();
+    at('2026-09-01');
+    await all();
+    db().run("CREATE TRIGGER panne BEFORE INSERT ON trash_purges BEGIN SELECT RAISE(ABORT, 'essai de panne'); END");
+    const r = await app.call('retention.eraseOldData', { kind: 'guests', ids: [guest.id] });
+    expect(r).toMatchObject({ erased: 0, refused: [{ label: NAME }] });
+    expect(r.refused[0]!.reason).not.toContain('Éléments supprimés');
+    expect((await app.call('items.get', { id: guest.id })).deletedAt).toBeNull();
+    db().run('DROP TRIGGER panne');
+    // Partagé avec l'équipe : l'écran doit pouvoir dire que l'effacement vaut pour tous.
+    db().run("INSERT INTO team_scopes (scope, descriptor, of_project, since) VALUES ('p', '{}', ?, '2026-01-01')", projectId);
+    db().run("INSERT INTO team_self (id, status, team_id, name, root, member_id, device_id, device_label, since) VALUES (1, 'active', 't', 'Équipe', 'r', 'm', 'd', 'PC', '2026-01-01')");
+    expect((await list('guests')).every((e) => e.shared)).toBe(true);
+  });
+
   it('envois : effacés ici et au Journal, sauf l’invitation à une réunion à venir', async () => {
     const projectId = (await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
     const coming = (await app.call('meetings.schedule', { projectId, title: 'Bilan', date: '2026-12-01' })).meeting.id;
@@ -188,6 +240,27 @@ describe('D-1431 : durées dans un projet qui dure', () => {
     at('2026-09-01');
     expect((await all()).assistant).toBe(1);
     expect((await app.call('retention.eraseOldData', { kind: 'assistant', ids: ['a', 'b'] })).erased).toBe(1);
-    expect(db().all('SELECT id, question, deleted_at IS NULL AS kept FROM provider_answers ORDER BY id')).toEqual([{ id: 'a', question: '', kept: 0 }, { id: 'b', question: `Que dit ${NAME} ?`, kept: 1 }]);
+    expect(db().all("SELECT id, question, deleted_at IS NULL AS kept FROM provider_answers ORDER BY id")).toEqual([{ id: 'a', question: '', kept: 0 }, { id: 'b', question: `Que dit ${NAME} ?`, kept: 1 }]);
+  });
+
+  it('assistant : rien d’un projet clos, gelé, prêté ou supprimé, ni d’une réponse qui cite un projet gelé', async () => {
+    const names = ['ouvert', 'clos', 'gele', 'prete', 'supprime'] as const;
+    const ids: Record<string, string> = {};
+    for (const name of names) ids[name] = (await app.call('projects.create', { name, methodKey: 'builtin.simple' })).id;
+    const ask = (id: string, projectId: string | null, cites: string | null = null) =>
+      db().run("INSERT INTO provider_answers (id, run_id, scope_project_id, by_name, assistant, task, question, answer, sources, warnings, context_reads, at, deleted_at) VALUES (?, ?, ?, 'Testeur', 'portfolio', 'question', ?, 'Réponse', ?, '[]', '[]', '2026-01-10T10:00:00.000Z', NULL)", id, `run-${id}`, projectId, `Question ${id}`, JSON.stringify({ sources: cites ? [{ projectId: cites }] : [] }));
+    for (const name of names) ask(name, ids[name]!);
+    ask('tous', null);
+    ask('tous-gele', null, ids.gele);
+    const rev = async (id: string) => (await app.call('projects.get', { id })).project.rev;
+    await app.call('projects.close', { id: ids.clos!, rev: await rev(ids.clos!), kind: 'approved', comment: 'Terminé' });
+    db().run("INSERT INTO retention_holds (project_id, reason, held_at, held_by) VALUES (?, 'Contentieux', '2026-02-01', 'Testeur')", ids.gele);
+    db().run("INSERT INTO project_relays (id, project_id, role, kind, state, offer_id, opened_at) VALUES ('relais-1', ?, 'gave', 'lend', 'open', 'offre-1', '2026-02-01T00:00:00.000Z')", ids.prete);
+    db().run("UPDATE projects SET deleted_at = '2026-02-01T00:00:00.000Z' WHERE id = ?", ids.supprime);
+    at('2026-09-01');
+    expect((await all()).assistant).toBe(2);
+    expect((await list('assistant')).map((e) => e.id).sort()).toEqual(['ouvert', 'tous']);
+    expect((await app.call('retention.eraseOldData', { kind: 'assistant', ids: [...names, 'tous', 'tous-gele'] })).erased).toBe(2);
+    expect(db().all<{ id: string }>('SELECT id FROM provider_answers WHERE deleted_at IS NULL ORDER BY id').map((r) => r.id)).toEqual(['clos', 'gele', 'prete', 'supprime', 'tous-gele']);
   });
 });

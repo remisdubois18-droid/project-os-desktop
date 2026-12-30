@@ -42,8 +42,17 @@ describe('D-1432 : recherche par le courriel et le téléphone', () => {
     await app.call('cardfile.add', { itemId: action.id, sourcePath: file('autre.txt', 'Présents : roc@exemple.test') });
     await make('action', 'Autre', { description: 'Joindre au 06 00 00 00 02 ou autre.qd77@exemple.test' });
 
-    const r = await app.call('people.everything', { name: NAME });
-    expect(r.contacts.sort()).toEqual(['06 00 00 00 01', 'perso.qd77@exemple.test']);
+    // La même adresse est sur la fiche d'un autre nom : elle n'est pas cherchée d'office, et l'écran le dit.
+    const first = await app.call('people.everything', { name: NAME });
+    expect(first.contacts).toEqual(['06 00 00 00 01']);
+    expect(first.missing).toContain('Non cherché, car aussi à un service ou à une autre personne : perso.qd77@exemple.test.');
+    expect(flat(first).some((t) => t.itemId === twin.id)).toBe(false);
+    expect(flat(first).some((t) => t.itemId === action.id && t.text.includes('+33 6 00 00 00 01'))).toBe(true);
+
+    const contacts = ['06 00 00 00 01', 'perso.qd77@exemple.test'];
+    const r = await app.call('people.everything', { name: NAME, contacts });
+    expect(r.contacts.sort()).toEqual(contacts);
+    expect(r.missing).toEqual([]);
     const of = (itemId: string) => flat(r).filter((t) => t.itemId === itemId && t.group !== 'journal');
     // Même adresse sous un autre nom : à vérifier, le reste de la fiche n'est pas montré.
     expect(of(twin.id).map((t) => [t.field, t.text])).toEqual([['Courriel', 'Perso.QD77@exemple.test']]);
@@ -53,7 +62,7 @@ describe('D-1432 : recherche par le courriel et le téléphone', () => {
 
     // L'export dit ce qui a été cherché, et cherche pareil.
     const [out, page] = [join(env.workspacesDir, 'acces.posexport'), join(env.workspacesDir, 'acces.html')];
-    await app.call('people.exportEverything', { name: NAME, destination: out, password: FILE_PASSWORD });
+    await app.call('people.exportEverything', { name: NAME, contacts, destination: out, password: FILE_PASSWORD });
     await app.call('people.openEverything', { path: out, password: FILE_PASSWORD, destination: page });
     const html = readFileSync(page, 'utf8');
     for (const said of ['Courriels et téléphones cherchés : ', 'avant midi', 'hier.', 'liste.txt']) expect(html).toContain(said);
@@ -79,8 +88,10 @@ describe('D-1432 : recherche par le courriel et le téléphone', () => {
     await app.call('suppliers.add', { ...card, name: 'Société R', contact: 'Alix Roc', phone: '06.00.00.00.01', email: 'accueil@exemple.test' });
     const m = (await app.call('meetings.schedule', { projectId, title: 'Point', date: '2026-12-02' })).meeting.id;
     await app.call('meetings.addParticipant', { meetingId: m, name: NAME, email: 'reunion.qd@exemple.test' });
-    const r = await app.call('people.everything', { name: NAME });
-    expect(r.contacts.sort()).toEqual(['0600000001', 'reunion.qd@exemple.test']);
+    const first = await app.call('people.everything', { name: NAME });
+    expect(first.contacts).toEqual(['reunion.qd@exemple.test']);
+    expect(first.missing).toEqual(['Non cherché, car aussi à un service ou à une autre personne : accueil@exemple.test ; 0600000001.']);
+    const r = await app.call('people.everything', { name: NAME, contacts: ['0600000001'] });
     const other = flat(r).filter((t) => t.label === 'Fournisseur de l’annuaire' && t.field !== null);
     expect(other.map((t) => [t.field, t.text])).toEqual([['Téléphone (fiche « Société R »)', '06.00.00.00.01']]);
   });

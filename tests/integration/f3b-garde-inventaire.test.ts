@@ -461,8 +461,8 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'retention.reminderShown',
   'retention.eraseNow',
   'retention.reportSeen',
-  // D-1431 : durées propres au poste. `retention.eraseOldData` n'offre rien d'un projet clos, prêté, partagé pour ses envois ou gelé, et passe
-  // par les gestes ordinaires, qui gardent leurs refus (essai donnees-anciennes-d1431).
+  // D-1431 : durées propres au poste. `retention.eraseOldData` n'offre rien d'un projet clos, prêté, supprimé ou gelé, réponses de l'assistant
+  // comprises, ni les envois d'un projet partagé, et passe par les gestes ordinaires, qui gardent leurs refus (essai donnees-anciennes-d1431).
   'retention.oldData',
   'retention.oldDataList',
   'retention.setOldData',
