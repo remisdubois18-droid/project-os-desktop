@@ -21,6 +21,10 @@ export const MANIFEST_FILE = 'project-os-workspace.json';
 export const DB_FILE = 'workspace.sqlite';
 export const FILES_DIR = 'files';
 export const LOCK_FILE = '.project-os.lock';
+/** Marque d'un dossier de travail de la sauvegarde ou de la restauration, tant qu'il n'est pas fini. */
+export const OPERATION_MARKER_FILE = '.operation-project-os.json';
+/** Manifeste d'une restauration en cours : il ne prend son nom qu'à la fin. */
+export const MANIFEST_PARTIAL_FILE = `${MANIFEST_FILE}.partiel`;
 
 /**
  * Magasin des contenus de l'espace (C5, lot de contrat K-14 du 2026-10-02 ; `docs/CONTRACTS.md` §9), relatif au dossier
@@ -127,6 +131,14 @@ const MISSING_FILE_NEXT_STEP = 'Si vous l’avez déplacé, remettez-le dans ce 
 /** Refus d'ouverture dont l'issue est une sauvegarde : `restore` fait proposer le geste à l'accueil. */
 const needsRestore = (message: string, directory: string, file: string) => new PosError('WORKSPACE_INVALID', message, { directory, file, restore: true });
 
+export const tooNewError = (formatVersion: number) =>
+  new PosError('WORKSPACE_TOO_NEW', 'Cet Espace de travail utilise un format plus récent que ce logiciel. Mettez le logiciel à jour pour l’ouvrir.', { formatVersion });
+
+/** Base réellement endommagée (D-372, point 5) : refus maintenu, avec la marche à suivre. Texte vérifié par les essais. */
+export const DAMAGED_DATABASE_MESSAGE =
+  'La base de données de l’Espace de travail est endommagée ou illisible. Ne modifiez pas le dossier de l’Espace de travail : faites-en d’abord une copie complète, puis restaurez votre dernière sauvegarde (« Restaurer une sauvegarde » sur l’accueil). La copie garde les données d’origine si une récupération est tentée plus tard.';
+
+/** Le manifeste se refait d'après la base (`manifest-rebuild.ts`) : c'est elle qui le propose, ce refus-ci ne connaît que la sauvegarde. */
 export function readManifest(directory: string): WorkspaceManifest {
   const p = workspacePaths(directory);
   if (!existsSync(p.manifest)) {
@@ -147,13 +159,7 @@ export function readManifest(directory: string): WorkspaceManifest {
   }
   const parsed = ManifestSchema.safeParse(raw);
   if (!parsed.success) throw damaged();
-  if (parsed.data.formatVersion > WORKSPACE_FORMAT_VERSION) {
-    throw new PosError(
-      'WORKSPACE_TOO_NEW',
-      'Cet Espace de travail utilise un format plus récent que ce logiciel. Mettez le logiciel à jour pour l’ouvrir.',
-      { formatVersion: parsed.data.formatVersion },
-    );
-  }
+  if (parsed.data.formatVersion > WORKSPACE_FORMAT_VERSION) throw tooNewError(parsed.data.formatVersion);
   if (!existsSync(p.db)) {
     throw needsRestore(`Il manque le fichier des données de cet Espace de travail : « ${DB_FILE} ». Sans lui, vos projets ne peuvent pas être lus. ${MISSING_FILE_NEXT_STEP}`, directory, DB_FILE);
   }

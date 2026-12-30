@@ -143,6 +143,19 @@ export function RestoredWorkspace({ done }: { done: RestoreResult }) {
       </div>
       {/* Diagnostic des pièces (x-b1, EXT-B1) : absent d'un ancien producteur, l'écran reste celui d'avant. */}
       {done.documents && <RestoreDiagnostic diagnostic={done.documents} />}
+      {/* D-1282 : reste d'une restauration interrompue que rien n'a pu retirer ; caché, il garde une copie de données. */}
+      {done.leftovers && (
+        <div className="banner banner-warning" role="status" data-restore-leftovers>
+          <p>Une restauration interrompue a laissé à côté un dossier caché, qui peut contenir une copie de vos données et n’a pas pu être retiré. Supprimez-le :</p>
+          <ul>
+            {done.leftovers.map((d) => (
+              <li key={d}>
+                <span className="backup-path">{d}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </>
   );
 }

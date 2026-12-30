@@ -44,6 +44,13 @@ describe('x-b1 — écran « Espace restauré »', () => {
     expect(text(render({ ...claire, problems: 51, missing: 51, altered: 0, list, total: 51 }))).toContain('… et 1 autre');
   });
 
+  it('restes d’une restauration interrompue non retirés (D-1282) : dossiers nommés, à supprimer ; aucun : rien n’est dit', () => {
+    const done: RestoreResult = { directory: '/neuf', workspace: { id: 'x', name: 'Atelier' }, summary: { projects: 0, items: 0, links: 0, events: 0, attachments: 0, documents: 0, databaseBytes: 0, filesBytes: 0 } as never, copiedFrom: null };
+    const shown = (d: RestoreResult) => text(renderToStaticMarkup(createElement(RestoredWorkspace, { done: d })));
+    expect(shown({ ...done, leftovers: ['/a/.neuf.restauration-AbCdEf'] })).toMatch(/copie de vos données et n’a pas pu être retiré\. Supprimez-le : \/a\/\.neuf\.restauration-AbCdEf/);
+    expect(shown(done)).not.toContain('restauration interrompue');
+  });
+
   it('l’état « non vérifiée » est dit', () => {
     expect(problemLine(cr)).toBe('Groupe scolaire des Arbres — Compte rendu (CR-1), version 1 : non vérifiée, lecture impossible');
     expect(problemLine({ kind: 'template', project: null, reference: null, title: 'Modèle de PV', version: 1, state: 'missing' })).toBe('Modèle « Modèle de PV », version 1 : introuvable');

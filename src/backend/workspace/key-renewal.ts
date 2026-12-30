@@ -27,6 +27,7 @@ import { closeSync, copyFileSync, existsSync, fsyncSync, openSync, readFileSync,
 import { join } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { DB_KEY_BYTES, SqliteDb } from '../db/sqlite';
+import { isDiskFull } from '../util/errors';
 import { KEY_FILE, openKeyFile, parseKeyFile, sealKeyFile, withRecovery, writeKeyFile, type RecoveryBlock, type StationKeyStore, type WorkspaceKeyFile } from './keys';
 import { projectKeysOf } from './project-keys';
 
@@ -153,6 +154,8 @@ export interface RenewalInput {
   now: string;
   /** Refuse (exception) si l'espace a été repris ailleurs : appelé avant la première écriture, puis juste avant la bascule (V-02). */
   requireOwned: () => void;
+  /** Un mot de passe que la personne connaît ouvre l'espace : le refus faute de place peut lui dire qu'il reste le bon. */
+  passwordKnown?: boolean;
 }
 
 /**
@@ -215,7 +218,7 @@ export function renewWorkspaceKey(input: RenewalInput): WorkspaceKeyFile {
     input.requireOwned();
   } catch (e) {
     abandon();
-    throw notRenewed(e);
+    throw notRenewed(e, input.passwordKnown);
   }
   // 3. Bascule. La copie a disparu : le renommage est fait, la base est chiffrée par la clé neuve, même si la connexion
   // n'a pas pu être rouverte ; elle est encore là : rien n'a changé.
@@ -225,7 +228,7 @@ export function renewWorkspaceKey(input: RenewalInput): WorkspaceKeyFile {
   } catch (e) {
     if (existsSync(temp)) {
       abandon();
-      throw notRenewed(e);
+      throw notRenewed(e, input.passwordKnown);
     }
     reopenFailure = e;
   }
@@ -252,8 +255,19 @@ export function renewWorkspaceKey(input: RenewalInput): WorkspaceKeyFile {
   return file;
 }
 
+/**
+ * Disque plein pendant un changement de mot de passe : la cause, et ce que la personne craint, sont dits (D-1283). `null` : autre cause.
+ * `known` : un mot de passe que la personne connaît ouvrait l'espace, et l'ouvre toujours.
+ */
+export function passwordKeptError(e: unknown, known: boolean): PosError | null {
+  if (!isDiskFull(e)) return null;
+  return new PosError('STORAGE', `Le disque est plein : le mot de passe n’a pas pu être enregistré. Rien n’a changé${known ? ' : votre mot de passe actuel reste le bon' : ''}. Libérez de la place, puis réessayez.`, { diskFull: true });
+}
+
 /** Échec avant la bascule : rien n'a changé. */
-function notRenewed(e: unknown): PosError {
+function notRenewed(e: unknown, known = false): PosError {
+  const full = passwordKeptError(e, known);
+  if (full) return full;
   if (PosError.is(e)) return e;
   return new PosError('INTERNAL', 'La clé de l’Espace de travail n’a pas pu être renouvelée : rien n’a été changé, ni la clé ni le mot de passe.', { message: e instanceof Error ? e.message : String(e) });
 }

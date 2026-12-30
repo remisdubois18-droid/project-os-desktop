@@ -3,12 +3,13 @@
  * annulation coopérative, dossiers temporaires marqués pour être nettoyés après une interruption
  * brutale (arrêt de l'application, coupure de courant).
  */
-import { existsSync, lstatSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { hostname } from 'node:os';
+import { closeSync, existsSync, fsyncSync, lstatSync, openSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { hostname, uptime } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { BackupOperationKind, BackupProgress } from '../../../core/contracts/api/backup';
 import { PosError } from '../../../core/contracts/errors';
-import { removeTreeSync } from '../../util/files';
+import { removeTreeSync, renameWithRetrySync, syncDirectory } from '../../util/files';
+import { OPERATION_MARKER_FILE } from '../../workspace/layout';
 
 export interface Progress {
   phase: string;
@@ -148,7 +149,7 @@ export class OperationTracker {
 /** Préfixe des dossiers de travail posés à côté d'une sauvegarde, reconnu pour le nettoyage après une interruption. */
 export const CREATE_TEMP_PREFIX = '.posbackup-en-cours-';
 
-export const MARKER_FILE = '.operation-project-os.json';
+export const MARKER_FILE = OPERATION_MARKER_FILE;
 
 interface Marker {
   pid: number;
@@ -169,17 +170,33 @@ const LAUNCHED_AT = Date.now() - process.uptime() * 1000;
 /** L'opération est finie, son dossier retiré ou non : s'il reste, ou revient avec son support, la suivante le retire. */
 export const releaseTemp = (dir: string): void => void ownTemps.set(resolve(dir), false);
 
+/** La marque est sur le disque, entière, avant la première donnée : une coupure de courant la laissait vide, et le reste ne partait plus (D-1282). */
 export function writeMarker(dir: string, kind: string): void {
   // Avant l'écriture : la marque manque si le support est retiré aussitôt.
   ownTemps.set(resolve(dir), true);
   const m: Marker = { pid: process.pid, host: hostname(), startedAt: new Date().toISOString(), kind };
   try {
-    writeFileSync(join(dir, MARKER_FILE), JSON.stringify(m), { flag: 'wx' });
+    const written = join(dir, `${MARKER_FILE}${PARTIAL_MARKER}`);
+    const fd = openSync(written, 'wx');
+    try {
+      writeFileSync(fd, JSON.stringify(m));
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    renameWithRetrySync(written, join(dir, MARKER_FILE));
+    syncDirectory(dir);
   } catch (e) {
     releaseTemp(dir);
     throw e;
   }
 }
+
+const PARTIAL_MARKER = '.partiel';
+
+/** Marque posée avant le dernier démarrage de l'ordinateur : son programme n'est plus là, même si un autre a repris son numéro. */
+const CLOCK_SLACK_MS = 5_000;
+const beforeBoot = (startedAt: string): boolean => Date.parse(startedAt) < Date.now() - uptime() * 1000 - CLOCK_SLACK_MS;
 
 function processAlive(pid: number): boolean {
   try {
@@ -199,18 +216,23 @@ const FOREIGN_STALE_MS = 24 * 3600 * 1000;
  * avant notre lancement), marqueur d'un autre poste vieux de plus de 24 h, ou
  * (`legacyWithoutMarker`) dossier sans marqueur créé par une version antérieure. Retourne les dossiers supprimés.
  */
-export function cleanStaleTemps(parent: string, prefix: string, opts: { legacyWithoutMarker?: boolean } = {}): string[] {
-  if (!existsSync(parent)) return [];
+export const cleanStaleTemps = (parent: string, prefix: string | RegExp, opts: { legacyWithoutMarker?: boolean } = {}): string[] => sweepTemps(parent, prefix, opts).removed;
+
+/** Le même ménage ; `left` : les restes qui n'ont pas pu partir (fichier retenu), ou dont la marque illisible ne dit pas s'ils servent encore. */
+export function sweepTemps(parent: string, prefix: string | RegExp, opts: { legacyWithoutMarker?: boolean } = {}): { removed: string[]; left: string[] } {
   const removed: string[] = [];
+  const left: string[] = [];
+  if (!existsSync(parent)) return { removed, left };
   let names: string[];
   try {
     names = readdirSync(parent);
   } catch {
-    return [];
+    return { removed, left };
   }
   for (const name of names) {
-    if (!name.startsWith(prefix)) continue;
+    if (!(typeof prefix === 'string' ? name.startsWith(prefix) : prefix.test(name))) continue;
     const dir = join(parent, name);
+    let known = false;
     try {
       if (!statSync(dir).isDirectory()) continue;
       const markerPath = join(dir, MARKER_FILE);
@@ -224,23 +246,30 @@ export function cleanStaleTemps(parent: string, prefix: string, opts: { legacyWi
         } catch {
           m = null;
         }
-        if (!m) stale = Date.now() - statSync(markerPath).mtimeMs > FOREIGN_STALE_MS;
+        if (!m) {
+          // Vide ou coupée : version antérieure arrêtée par une coupure de courant.
+          const written = statSync(markerPath).mtime;
+          stale = beforeBoot(written.toISOString()) || Date.now() - written.getTime() > FOREIGN_STALE_MS;
+          if (!stale) left.push(dir);
+        }
         // Notre numéro, chemin inconnu de `ownTemps` : peut-être notre dossier en cours sous un autre nom (casse, lien, lecteur relié).
-        else if (m.host === hostname()) stale = m.pid === process.pid ? Date.parse(m.startedAt) < LAUNCHED_AT : !processAlive(m.pid);
+        else if (m.host === hostname()) stale = m.pid === process.pid ? Date.parse(m.startedAt) < LAUNCHED_AT : beforeBoot(m.startedAt) || !processAlive(m.pid);
         else stale = Date.now() - Date.parse(m.startedAt) > FOREIGN_STALE_MS;
       } else {
         stale = !!opts.legacyWithoutMarker;
       }
       if (stale) {
+        known = true;
         removeStale(dir);
         ownTemps.delete(resolve(dir));
         removed.push(dir);
       }
     } catch {
       /* dossier inaccessible, ou élément retenu (verrou) : laissé en place, marqueur compris, repris à l'opération suivante */
+      if (known && existsSync(dir)) left.push(dir);
     }
   }
-  return removed;
+  return { removed, left };
 }
 
 /**
