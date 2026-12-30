@@ -2,7 +2,7 @@
  * Vue « Programmes et objectifs » du Portefeuille (FUN-03, D-578) : une carte par programme, les objectifs les plus pressants, puis la
  * fiche d'un programme. Projets clôturés compris : leur budget reste dépensé. Le classement et les totaux par direction sont repliés.
  */
-import { useRef, useState } from 'react';
+import { useReducer, useRef, useState } from 'react';
 import type { PortfolioOverview, PortfolioProjectRow } from '../../../../core/contracts/api/portfolio';
 import type { PortfolioProgram, PortfolioPrograms } from '../../../../core/contracts/api/portfolio-demand';
 import type { PortfolioGoal } from '../../../../core/contracts/api/portfolio-goals';
@@ -81,17 +81,21 @@ function ClassifyRow({ row, programs, run }: { row: PortfolioProjectRow; program
   // Saisie en cours : enregistrée en quittant le champ, gardée si l'application se ferme avant ; sinon, la direction enregistrée.
   const [typed, setTyped] = useState<string | null>(null);
   const [refused, setRefused] = useState(false);
-  const direction = typed ?? row.direction ?? '';
+  // Entre un envoi et la relecture de la ligne, l'écran montre le classement demandé, jamais l'ancien.
+  const direction = typed ?? wanted.current.direction ?? '';
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
   const save = (change: Partial<typeof wanted.current>): Promise<boolean> => {
     const before = wanted.current;
     const next = { ...before, ...change };
     wanted.current = next;
+    redraw();
     const line = sending.current;
     line.count++;
     const sent = line.last.then(async () => {
       const done = await run(() => call('portfolio.classifyProject', { projectId: row.projectId, ...next }));
       line.count--;
       if (!done && wanted.current === next) wanted.current = before;
+      redraw();
       return done;
     });
     line.last = sent;
@@ -116,7 +120,7 @@ function ClassifyRow({ row, programs, run }: { row: PortfolioProjectRow; program
         </button>
       </th>
       <td>
-        <select aria-label={`Programme de ${row.name}`} value={programId ?? ''} onChange={(e) => {
+        <select aria-label={`Programme de ${row.name}`} value={wanted.current.programId ?? ''} onChange={(e) => {
             // La direction en cours de frappe part d'abord : choisir un programme n'attend pas que le champ dise l'avoir quitté.
             leave();
             void save({ programId: e.target.value || null });
