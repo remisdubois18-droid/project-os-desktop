@@ -6,9 +6,10 @@
  * mois » (dont celles réglées avant la mise à jour, tant qu'on ne change pas leur façon de compter), phrase affichée : `TEAM_PHRASE` (CAL-l ; la transition est close).
  */
 import { MoreHelp } from '../../components/MoreHelp';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { toApiError, type ApiError } from '../../api/client';
 import { saveTeamDays, useWorkcal, type WorkcalView } from '../../api/workcal';
+import { useLostDays } from './LostDays';
 import { useDirtyGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import { toIsoDate } from '../../../core/domain/dates';
@@ -79,6 +80,8 @@ export interface WorkDaysViewProps {
   onDraft(next: TeamDraft): void;
   onYear(year: number): void;
   onSave(): void;
+  /** Sous le bouton : ce que l'enregistrement change aux tâches (D-1240). */
+  afterSave?: ReactNode;
 }
 
 /** Affichage seul (essayé en markup statique) : aucun appel, aucune lecture d'horloge. */
@@ -226,6 +229,7 @@ export function WorkDaysView(p: WorkDaysViewProps) {
           </span>
         )}
       </div>
+      {p.afterSave}
     </section>
   );
 }
@@ -301,6 +305,7 @@ export function WorkDaysPage() {
   const [error, setError] = useState<ApiError | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const lost = useLostDays();
   const view = q.data;
   const stamp = view ? JSON.stringify(view.state.team) : '';
 
@@ -326,6 +331,7 @@ export function WorkDaysPage() {
       setDraft(draftOfTeam(after.team, draft.from));
       setSaved(true);
       q.reload();
+      void lost.check(view.state, after);
     } catch (e) {
       setError(toApiError(e));
     } finally {
@@ -349,6 +355,7 @@ export function WorkDaysPage() {
       }}
       onYear={setYear}
       onSave={() => void save()}
+      afterSave={lost.node}
     />
   );
 }
