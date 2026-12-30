@@ -8,8 +8,9 @@ import { addDays } from './dates';
 import type { GroupLabel } from './card-groups';
 import { DUE_GROUPS, dueGroupOf, roleLabel, type DueKey } from './board-axes';
 import { computeCockpit } from './cockpit';
-import { isPersonField, namesIn } from './fields';
+import { isListField, isPersonField, namesIn } from './fields';
 import { isLinkField, linkedIds } from './link-fields';
+import { nestGroups, type Nested } from './list-levels';
 import { linkChoices } from './reference-choices';
 import { findType, findWorkflow } from './method-model';
 import { citedPeople, withoutField } from './people-groups';
@@ -17,6 +18,7 @@ import { moduleColumnsFor } from './view-columns';
 import { dueDate, dueKey } from './work-due';
 
 const FIELD_GROUP = 'field:';
+const isChoiceField = (f: Pick<FieldDef, 'type'>): boolean => f.type === 'enum' || f.type === 'multienum';
 
 const fieldsOf = (def: MethodDefinition, view: ViewDef): FieldDef[] => {
   const seen = new Map<string, FieldDef>();
@@ -57,7 +59,7 @@ export function groupChoices(def: MethodDefinition, view: ViewDef, withLabels: b
     { key: 'none', label: 'Aucun' },
     ...(types.some((t) => t.workflow) ? [{ key: 'state', label: 'Statut' }] : []),
     ...(types.some((t) => dueKey(def, t.key)) ? [{ key: 'due', label: roleLabel(types, 'due') }] : []),
-    ...fieldsOf(def, view).filter((f) => isPersonField(f) || f.type === 'enum' || isLinkField(f)).map((f) => ({ key: `${FIELD_GROUP}${f.key}`, label: f.label })),
+    ...fieldsOf(def, view).filter((f) => isPersonField(f) || isChoiceField(f) || isLinkField(f)).map((f) => ({ key: `${FIELD_GROUP}${f.key}`, label: f.label })),
     ...(def.phases.length > 0 ? [{ key: 'phase', label: 'Étape' }] : []),
     ...(withLabels ? [{ key: 'label', label: 'Étiquette' }] : []),
   ];
@@ -90,6 +92,13 @@ export interface GroupListInput {
   /** Tous les éléments du projet : les noms des groupes d'un champ « lien » (D-733). Absent : `items`. */
   linkable?: readonly Item[] | undefined;
 }
+
+/** Une tâche ajoutée dans un groupe d'un autre groupe reçoit ce que demandent les deux. */
+const bothPresets = (outer: GroupPreset | null, inner: GroupPreset | null): GroupPreset | null => outer && inner && { ...outer, ...inner, ...(outer.fields || inner.fields ? { fields: { ...outer.fields, ...inner.fields } } : {}) };
+
+/** Groupes l'un dans l'autre (D-1386), chaque parent juste avant les siens. */
+export const groupLevels = ({ by, items, ...rest }: Omit<GroupListInput, 'by'> & { by: readonly string[] }): Nested<ListGroup>[] | null =>
+  nestGroups(items, by, (list, one) => groupList({ linkable: items, ...rest, items: list, by: one }), (g) => g.items, (outer, g) => ({ ...g, preset: bothPresets(outer.preset, g.preset) }));
 
 /** Groupes non vides, dans l'ordre de la méthode ; « Sans … » en dernier. `null` : pas de regroupement. */
 export function groupList(a: GroupListInput): ListGroup[] | null {
@@ -152,15 +161,18 @@ export function groupList(a: GroupListInput): ListGroup[] | null {
       order.push({ key: NONE, label: withoutField(field.label), preset: {} });
       return grouped(order, items, keysOf);
     }
-    if (!field || (!isPersonField(field) && field.type !== 'enum')) return null;
-    // Plusieurs personnes (D-613) : un élément est dans le groupe de chacune, comme pour les étiquettes.
+    if (!field || (!isPersonField(field) && !isChoiceField(field))) return null;
+    // Plusieurs personnes (D-613) ou plusieurs choix (D-1386) : un élément est dans le groupe de chacun, comme pour les étiquettes.
     // Lu selon le type de l'élément : un autre type de la vue peut porter cette clé avec une seule personne, un choix, ou un texte (jamais un groupe).
-    const many = field.type === 'people';
+    const many = isListField(field);
     const sameKey = fieldsNamed(def, view, key);
-    const values = (i: Item) => (sameKey.get(i.typeKey)?.type === 'enum' ? namesIn(i.fields[key]) : citedPeople(def, i, key));
+    const values = (i: Item) => {
+      const own = sameKey.get(i.typeKey);
+      return own && isChoiceField(own) ? [...new Set(namesIn(i.fields[key]))] : citedPeople(def, i, key);
+    };
     const optionLabels = new Map([...sameKey.values()].flatMap((f) => (f.options ?? []).map((o): [string, string] => [o.key, o.label])).reverse());
     const present = [...new Set(items.flatMap(values))];
-    const known = field.type === 'enum' ? (field.options ?? []).map((o) => o.key) : [];
+    const known = isChoiceField(field) ? (field.options ?? []).map((o) => o.key) : [];
     const rest = present.filter((v) => !known.includes(v)).sort((x, y) => x.localeCompare(y, 'fr'));
     for (const v of [...known, ...rest]) order.push({ key: v, label: optionLabels.get(v) ?? v, preset: { fields: { [key]: many ? [v] : v } } });
     keysOf = (i) => (values(i).length > 0 ? values(i) : [NONE]);
@@ -196,9 +208,9 @@ export function presetFields(type: ObjectTypeDef, preset: GroupPreset, types: re
     const [first] = names;
     if (!field || first === undefined) continue;
     if (isPersonField(field) && isChoice(key, first)) continue;
-    if (field.type === 'enum' && !field.options?.some((o) => o.key === first)) continue;
+    if (isChoiceField(field) && !field.options?.some((o) => o.key === first)) continue;
     if (field.type === 'references') out[key] = [...new Set([...linkedIds(start[key]), ...names])];
-    else out[key] = field.type === 'people' ? [...new Set([...namesIn(start[key]), ...names])] : first;
+    else out[key] = field.type === 'people' || field.type === 'multienum' ? [...new Set([...namesIn(start[key]), ...names])] : first;
   }
   return out;
 }

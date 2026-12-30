@@ -10,6 +10,7 @@ import { COLOR_RULES_MAX, ListTotalSchema, type ListTotal } from '../contracts/l
 import { FilterRulesSchema, StoredFilterSchema } from '../contracts/filter-rules';
 import { METHOD_KEY_PATTERN } from '../contracts/method';
 import { projectChartSchema } from '../contracts/report-widget';
+import { LEVELS_MAX } from '../domain/list-levels';
 import { DAY_MINUTES } from '../domain/day-load';
 import { UUID_PATTERN } from '../domain/ids';
 import { SEARCH_DUES, SEARCH_PERSON_MAX, SEARCH_STATUSES, SEARCH_TYPE_MAX } from '../domain/search-filters';
@@ -146,11 +147,20 @@ export const SAVED_LISTS_MAX = 20;
 export const ColorRuleSchema = z.strictObject({ color: z.enum(LABEL_COLORS.map((c) => c.key)), rules: FilterRulesSchema });
 export type ColorRule = z.infer<typeof ColorRuleSchema>;
 
+const ColumnSortSchema = z.strictObject({ key, dir: z.union([z.literal(1), z.literal(-1)]) });
+/** Largeur d'une colonne réglée à la souris (D-1386), en pixels. */
+export const COLUMN_WIDTH = { min: 56, max: 900 } as const;
+
 /** Comment une personne regarde une liste : colonnes (`null` : celles de la méthode), regroupement, tri, éléments terminés masqués. */
 export const ListDisplaySchema = z.strictObject({
   columns: keys.nullable(),
   groupBy: key,
-  sort: z.strictObject({ key, dir: z.union([z.literal(1), z.literal(-1)]) }),
+  sort: ColumnSortSchema,
+  /** Tris et regroupements suivants (D-1386). */
+  sortThen: z.array(ColumnSortSchema).max(LEVELS_MAX - 1).optional(),
+  groupThen: z.array(key).max(LEVELS_MAX - 1).optional(),
+  /** Largeur des colonnes ; absent : l'écran les répartit seul. */
+  widths: z.record(key, z.number().int().min(COLUMN_WIDTH.min).max(COLUMN_WIDTH.max)).optional(),
   hideClosed: z.boolean(),
   /** Total de chaque colonne qui en porte un. */
   totals: z.record(key, ListTotalSchema).optional(),

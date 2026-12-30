@@ -20,6 +20,7 @@ import { fileRefSchema, isSafeFileRefName } from '../capture';
 import { fieldValuesSchema, idSchema, revSchema, type ModuleApi } from './common';
 import type { OnePreviewMetadata, OneReaderStatus } from '../../documents/one';
 import { CONTROL_CHARS, PRINT_MAX_COLUMNS, PRINT_MAX_IDS, PRINT_MAX_IDS_PER_COLUMN } from '../../domain/board-print';
+import { LEVELS_MAX } from '../../domain/list-levels';
 import { TIMELINE_PRINT_MAX_GROUPS, TIMELINE_PRINT_MAX_IDS, TIMELINE_PRINT_MAX_IDS_PER_GROUP } from '../../documents/timeline-print';
 import { DIAGRAM_EXPORT_FORMATS, DIAGRAM_PNG_LIMITS, DIAGRAM_TEMPLATE_TITLE_MAX, diagramModelSchema, type AnyDiagramKind, type AnyDiagramModel, type DiagramExportFormat, type DiagramModel, VISIO_MAX_PAGES } from '../../diagrams';
 import { documentsExportsParams, type DocumentsExportsResults } from './documents-exports';
@@ -282,6 +283,9 @@ export const documentsParams = {
         columns: z.array(z.string().min(1).max(200)).max(200).optional(),
         /** Regroupement choisi (D-561) : l'ordre des lignes suit celui des groupes. */
         groupBy: z.string().min(1).max(200).optional(),
+        /** Tris et regroupements suivants (D-1386). */
+        sortThen: z.array(z.strictObject({ key: z.string().min(1).max(200), dir: z.union([z.literal(1), z.literal(-1)]) })).max(LEVELS_MAX - 1).optional(),
+        groupThen: z.array(z.string().min(1).max(200)).max(LEVELS_MAX - 1).optional(),
       })
       .optional(),
     itemIds: z

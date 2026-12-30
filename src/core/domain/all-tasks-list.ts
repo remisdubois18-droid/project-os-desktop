@@ -6,6 +6,7 @@
  * jamais par leur clé. Un champ qui désigne des éléments ou des fichiers n'a pas de sens d'un projet à l'autre : il n'est pas proposé.
  */
 import type { FieldValues, Item } from '../contracts/entities';
+import { nestGroups, type ColumnSort, type Nested } from './list-levels';
 import { totalReader, vatOf } from '../vat';
 import type { FieldDef, MethodDefinition } from '../contracts/method';
 import { COMMON_COLUMNS, COMMON_LABELS, type CommonColumn } from './all-tasks';
@@ -144,8 +145,15 @@ export interface TaskLine<O extends TasksOwner = TasksOwner> {
   task: O['tasks'][number];
 }
 
-/** Lignes triées : sans valeur en dernier dans les deux sens, le statut par son avancement, le reste en français ; puis la référence. */
-export function sortTaskLines<O extends TasksOwner>(lines: readonly TaskLine<O>[], sort: { key: string; dir: 1 | -1 }, fields: ReadonlyMap<string, RuleField>): TaskLine<O>[] {
+/** Lignes triées, un tri départageant le précédent (D-1386), puis par référence. */
+export function sortTaskLines<O extends TasksOwner>(lines: readonly TaskLine<O>[], sorts: ColumnSort | readonly ColumnSort[], fields: ReadonlyMap<string, RuleField>): TaskLine<O>[] {
+  const refs = new Map(lines.map((l) => [l, qualifiedRef(l.owner.project, l.task.item.ref)]));
+  const orders = [sorts].flat().map((s) => compareLines(lines, s, fields));
+  return [...lines].sort((a, b) => orders.reduce((d, order) => d || order(a, b), 0) || FRENCH.compare(refs.get(a)!, refs.get(b)!));
+}
+
+/** Sans valeur en dernier dans les deux sens, le statut par son avancement, le reste en français. */
+function compareLines<O extends TasksOwner>(lines: readonly TaskLine<O>[], sort: ColumnSort, fields: ReadonlyMap<string, RuleField>): (a: TaskLine<O>, b: TaskLine<O>) => number {
   const field = fields.get(sort.key) ?? { key: 'due', kind: 'date' as const };
   const ranks = new Map((field as RuleField).options?.map((o, i) => [o.value, i]) ?? []);
   const keyOf = ({ owner, task }: TaskLine<O>): string | number | null => {
@@ -156,11 +164,12 @@ export function sortTaskLines<O extends TasksOwner>(lines: readonly TaskLine<O>[
     if (value.length === 0) return null;
     return field.kind === 'choice' ? (ranks.get(value[0] as string) ?? 9_999) : value.join(', ');
   };
-  const rows = lines.map((line) => ({ line, key: keyOf(line), ref: qualifiedRef(line.owner.project, line.task.item.ref) }));
+  const keys = new Map(lines.map((l) => [l, keyOf(l)]));
   const compare = (a: string | number, b: string | number) => (typeof a === 'number' && typeof b === 'number' ? a - b : FRENCH.compare(String(a), String(b)));
-  return rows
-    .sort((a, b) => Number(a.key === null) - Number(b.key === null) || (a.key === null ? 0 : compare(a.key, b.key!) * sort.dir) || FRENCH.compare(a.ref, b.ref))
-    .map((r) => r.line);
+  return (x, y) => {
+    const [a, b] = [keys.get(x)!, keys.get(y)!];
+    return Number(a === null) - Number(b === null) || (a === null ? 0 : compare(a, b) * sort.dir);
+  };
 }
 
 export const TASK_GROUPS: readonly { key: string; label: string }[] = [
@@ -192,6 +201,9 @@ export function groupTaskLines<O extends TasksOwner>(lines: readonly TaskLine<O>
   if (by === PROGRESS) return list.sort((a, b) => COMMON_COLUMNS.indexOf(a.key as CommonColumn) - COMMON_COLUMNS.indexOf(b.key as CommonColumn));
   return list.sort((a, b) => Number(a.key === '') - Number(b.key === '') || FRENCH.compare(a.label, b.label));
 }
+
+/** Groupes l'un dans l'autre (D-1386), chaque parent juste avant les siens. */
+export const taskGroupLevels = <O extends TasksOwner>(lines: readonly TaskLine<O>[], by: readonly string[]): Nested<TaskGroup<O>>[] | null => nestGroups(lines, by, groupTaskLines<O>, (g) => g.lines);
 
 /** Colonnes choisies encore proposées ; le titre reste toujours. */
 export function shownTaskColumns(chosen: readonly string[] | null | undefined, available: readonly string[]): string[] {
