@@ -6,6 +6,7 @@
  *
  * Un écran ouvert à l'intérieur d'une page (schéma, assistant d'import) marque son titre par `data-screen-title`.
  */
+import { COVERING } from '../components/covering-window';
 import { ARRIVAL } from '../components/focus-back';
 
 /** Le titre à imprimer (`PrintButton`) est aussi un `h1`, caché à l'écran. */
@@ -28,7 +29,7 @@ export function followScreens(doc: Document, root: Node, soon: (run: () => void)
     if (active && active !== doc.body) return;
     const title = titleOf(doc);
     // Écran encore en chargement : son titre arrivera avec un prochain changement de la page.
-    if (!title || title === last.title || doc.querySelector('[role="dialog"]')) return;
+    if (!title || title === last.title || doc.querySelector(COVERING)) return;
     last = null;
     if (!title.hasAttribute('tabindex')) title.setAttribute('tabindex', '-1');
     // Place provisoire : l'écran qui retrouve ensuite la ligne quittée y mène le clavier (`focusLost`).

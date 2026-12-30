@@ -7,6 +7,7 @@
  * tableau (échéance du noyau, plus l'échéance dépassée d'une carte sans étapes de TL1), la marque « Terminé » n'est lue que si elle
  * est lisible (sinon « terminé » ne masque rien), la personne de l'écran vient de `use-current-person.ts`.
  */
+import { keyForWindow } from '../../../components/covering-window';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition, ViewDef } from '../../../../core/contracts/method';
@@ -167,7 +168,7 @@ export function useFilterKeys(active: boolean, what: FilterNoun): { frameProps: 
     const action = shortcutAction(
       { key: e.key, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey, repeat: e.repeat, isComposing: e.nativeEvent.isComposing, target: e.target as HTMLElement },
       setting.enabled,
-      document.querySelector('[role="dialog"]') !== null,
+      keyForWindow(e.target),
     );
     if (!action) return;
     const frame = e.currentTarget;

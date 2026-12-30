@@ -117,6 +117,20 @@ Cliquez un titre pour ouvrir la fiche. Changez une information directement dans 
 - Un champ peut citer plusieurs personnes, 50 au plus. Chacune retrouve l’action dans « Mon travail », mais une seule reste responsable.
 - Dans un projet clôturé, archivé ou en lecture seule, la fiche se lit sans se modifier. Elle en donne la raison.
 
+### Passer d’une fiche à l’autre
+
+Les deux flèches en haut de la fiche ouvrent la précédente ou la suivante. L’ordre est celui de l’écran d’où vous venez :
+la liste triée, une colonne du Kanban, le Gantt. Un nombre dit où vous en êtes, par exemple « 3 / 12 ».
+Au clavier : **Alt** et **Page suivante** ou **Page précédente**.
+
+Pour garder la liste sous les yeux, cliquez **Mettre la fiche à côté de la page**, en haut de la fiche. La page reste utilisable :
+
+- cliquez un autre titre pour voir sa fiche ; la ligne ouverte est marquée ;
+- cochez, triez ou filtrez, la fiche reste ;
+- **Échap** ferme la fiche quand le curseur est dedans.
+
+Le même bouton remet la fiche au centre. Votre choix vaut pour toutes les fiches, et se retrouve dans **Paramètres**, rubrique **Apparence**.
+
 ### Tout s’enregistre seul
 
 La fiche n’a pas de bouton pour enregistrer. Un texte s’enregistre quand vous quittez son champ,

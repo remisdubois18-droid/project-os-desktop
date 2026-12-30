@@ -32,6 +32,7 @@ import { useTaskColors } from './use-task-colors';
 import { NO_FILTER, NOBODY, filtered, filtersOf, storedOf, type Filters } from './filters';
 import { ItemColorsButton, ItemColorsLegend } from '../projects/colors/ItemColorsBar';
 import type { ItemColors } from '../projects/colors/use-color-rules';
+import { keepOutside, orderAround } from '../projects/sheet-order';
 import { useListDisplay } from '../projects/tasks/use-list-display';
 
 const VIEWS: readonly { key: CommonView; label: string; lead: string }[] = [
@@ -192,6 +193,8 @@ export function AllTasksPage() {
   );
   const onOpen: CommonViewProps['onOpen'] = (projectId, itemId, from) => {
     openedFrom = from;
+    const projectOf = new Map(shown.flatMap((p) => p.tasks.map((t) => [t.item.id, p.project.id] as const)));
+    keepOutside(orderAround(itemId, document.querySelector('main'), () => undefined).flatMap((id) => (projectOf.has(id) ? [{ projectId: projectOf.get(id)!, itemId: id }] : [])));
     navigate({ kind: 'project', projectId, itemId, returnTo: 'all-tasks' });
   };
   const props: CommonViewProps = { projects: shown, everyProject: all ?? [], today, tools, onOpen, colorOf: colors.of, back };

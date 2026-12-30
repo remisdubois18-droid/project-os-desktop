@@ -32,6 +32,7 @@ import { overdueIds } from '../../../components/overdue';
 import type { ProjectContext, ViewExportScope } from '../../types';
 import { COPY_EMPTY_DETAIL, COPY_EMPTY_TITLE, copyScopeCount, isCopy } from '../copy-text';
 import { useViewTableOptions } from '../projectNavAdapter';
+import { useSheetOrder } from '../sheet-order';
 import { typesOf } from './common';
 import { ExportScopePublisher } from './export-scope-publisher';
 import { ArchiveMention } from './KanbanArchivePanel';
@@ -199,6 +200,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   const shownIds = shownGroups.flatMap((g) => g.shown.map((i) => i.id));
   // Bloc de cases (D-1000) : il porte sur les lignes des groupes ouverts ; un groupe replié n'est jamais changé sans être vu.
   const listed = useMemo(() => (groups ?? wholeList(rows)).filter((g) => g.leaf && ![g.key, ...g.parents].some((k) => folded.has(k))).flatMap((g) => g.items.map((item) => ({ key: `${g.key} ${item.id}`, item }))), [groups, rows, folded]);
+  useSheetOrder(useMemo(() => listed.map((l) => l.item.id), [listed]));
   const block = useCellBlock({
     def,
     rows: listed,

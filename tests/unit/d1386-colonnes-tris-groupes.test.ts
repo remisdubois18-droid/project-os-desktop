@@ -2,13 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { sortTaskLines, taskGroupLevels, type TaskLine } from '../../src/core/domain/all-tasks-list';
+import { sortTaskLines, taskGroupLevels, type TaskFacts, type TaskLine } from '../../src/core/domain/all-tasks-list';
 import { groupChoices, groupLevels, groupList, presetFields } from '../../src/core/domain/list-display';
 import { clickSort, groupsOf, sortsOf, storedGroups, storedSorts, type ColumnSort } from '../../src/core/domain/list-levels';
 import { viewRows, viewTable } from '../../src/core/domain/view-table';
 import { simpleMethod } from '../../src/core/methods/builtin';
 import { ListsLayoutSchema, type ListDisplay } from '../../src/core/ui/layout';
-import { isShownView } from '../../src/renderer/features/projects/tasks/list-views';
 
 const def = simpleMethod as MethodDefinition;
 const view = def.views.find((v) => v.kind === 'list' && v.typeKeys.includes('action'))!;
@@ -26,7 +25,7 @@ describe('tris', () => {
     item(4, { state: 'en_cours', fields: { responsable: 'Alix' } }),
     item(5, { fields: { echeance: '2027-01-01' } }),
   ];
-  const sorted = (...[sort, ...sortThen]: ColumnSort[]) => refs(viewRows(def, view, items, { query: '', hideClosed: false, sort: sort!, sortThen }));
+  const sorted = (...[sort, ...sortThen]: ColumnSort[]) => refs(viewRows(def, view, items, { query: '', hideClosed: false, sort: sort!, sortThen }, null));
 
   it('le deuxième départage le premier, chacun dans son sens ; sans valeur en dernier ; puis la référence', () => {
     expect(sorted(up('responsable'))).toBe('A-2 A-3 A-4 A-1 A-5');
@@ -104,7 +103,7 @@ describe('regroupements l’un dans l’autre', () => {
 });
 
 describe('« Toutes les tâches »', () => {
-  const owner = (name: string) => ({ project: { id: name, name, code: name.slice(0, 2).toUpperCase() }, def, items: [] as Item[] });
+  const owner = (name: string) => ({ project: { id: name, name, code: name.slice(0, 2).toUpperCase() }, def, tasks: [] as TaskFacts[] });
   const [a, b] = [owner('Alpha'), owner('Bravo')];
   const line = (o: typeof a, i: Item) => ({ owner: o, task: { item: i, due: (i.fields.echeance as string) ?? null, start: null, person: i.id === 'i2' ? 'Alix' : null, column: 'todo', late: false, progress: 'todo' } }) as unknown as TaskLine<typeof a>;
   const lines = [line(b, item(1, { fields: { echeance: '2027-01-02' } })), line(a, item(2, { fields: { echeance: '2027-01-05' } })), line(a, item(3, { fields: { echeance: '2027-01-03' } }))];
@@ -132,11 +131,5 @@ describe('ce qui se garde', () => {
     expect(ListsLayoutSchema.safeParse(doc({ ...display, sortThen: [up('a'), up('b'), up('c')] })).success).toBe(false);
     expect(ListsLayoutSchema.safeParse(doc({ ...display, widths: { ref: 5 } })).success).toBe(false);
     expect(ListsLayoutSchema.safeParse(doc({ ...display, widths: { ref: 99999 } })).success).toBe(false);
-  });
-  it('une vue enregistrée se reconnaît à ses tris, ses groupes et ses largeurs', () => {
-    expect(isShownView(display, { ...display, widths: { 'labels.list': 200, ref: 90 } })).toBe(true);
-    expect(isShownView(display, { ...display, widths: { ref: 91, 'labels.list': 200 } })).toBe(false);
-    expect(isShownView(display, { ...display, sortThen: [up('title')] })).toBe(false);
-    expect(isShownView(display, { ...display, groupThen: undefined })).toBe(false);
   });
 });

@@ -5,6 +5,7 @@
  * Un geste reste dans la suite tant que son « Annuler » est affiché ; celui qui a un écran (`UndoOwner`) y reste ensuite, jusqu'à ce que la
  * personne quitte cet écran. Un geste sans écran emporte les précédents quand son annonce part : la touche ne saute pas par-dessus lui sans le dire.
  */
+import { keyForWindow } from '../covering-window';
 import { useEffect, useRef } from 'react';
 import type { ErrorCode } from '../../../core/contracts/errors';
 
@@ -143,7 +144,7 @@ export function useLastGestureKey(): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.repeat || e.isComposing || e.altKey || e.shiftKey || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z') return;
-      if ((e.target instanceof Element && e.target.closest(TYPING)) || document.querySelector('[role="dialog"]')) return;
+      if ((e.target instanceof Element && e.target.closest(TYPING)) || keyForWindow(e.target)) return;
       if (lastGestures.last()) e.preventDefault();
     };
     window.addEventListener('keydown', onKey);

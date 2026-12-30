@@ -83,6 +83,9 @@ import { DropZone } from '../../components/drop/DropZone';
 import type { DropTarget } from '../../components/drop/DropDialog';
 import { publishCardCreated } from './views/rules-events';
 import { NavigationContext } from '../../shell/navigation';
+import { useLook } from '../../shell/looks';
+import type { SheetSteps } from './sheet-order';
+import { SheetTools, useOpenMark } from './SheetTools';
 import { Avatar } from '../../components/Avatar';
 import { overdueIds } from '../../components/overdue';
 import { ItemBlockedBox, ItemLabels, ItemLabelsDialog, ItemStateAdvice, ItemTitleField, LateDays, useItemLabels } from './ItemSheetParts';
@@ -291,6 +294,8 @@ export function ItemEditor({
   readOnly = null,
   deleteNote = null,
   teamRights,
+  steps,
+  placeable = false,
 }: {
   target: EditorTarget;
   method: MethodVersionRecord;
@@ -314,7 +319,12 @@ export function ItemEditor({
   deleteNote?: string | null;
   /** Droits de la personne dans un projet partagé (D-535). */
   teamRights?: ProjectTeamRights | undefined;
+  /** Fiches voisines sur l'écran d'où celle-ci s'ouvre (D-1385). */
+  steps?: SheetSteps | null;
+  /** La personne peut poser la fiche à côté de la page : jamais par-dessus une autre fenêtre. */
+  placeable?: boolean;
 }) {
+  const aside = useLook('item') === 'side' && placeable && target.mode === 'edit';
   const toast = useToast();
   // Navigation facultative (fiche rendue seule dans les essais) : sans elle, pas de lien « Voir les éléments supprimés ».
   const nav = useContext(NavigationContext);
@@ -333,6 +343,9 @@ export function ItemEditor({
     (n) => target.mode === 'edit' && n.some((x) => x.entityId === target.itemId),
   );
   const item = auto.item;
+  useOpenMark(item?.ref, target.mode === 'edit' ? target.itemId : null, aside);
+  const tools = target.mode === 'edit' ? <SheetTools steps={steps} placeable={placeable} /> : null;
+  const step = steps ? (delta: 1 | -1) => (delta === 1 ? steps.next : steps.previous)?.() : undefined;
   const typeKey = target.mode === 'create' ? target.typeKey : item?.typeKey;
   const type = useMemo(() => {
     const own = typeKey ? findType(method.definition, typeKey) : undefined;
@@ -532,7 +545,7 @@ export function ItemEditor({
 
   if (!type) {
     return (
-      <Modal title="Élément" onClose={onClose}>
+      <Modal title="Élément" onClose={onClose} wide aside={aside} tools={tools} onStep={step}>
         {/* RCI-03 : première lecture de l'élément en échec : dit, avec « Réessayer ». */}
         {existing.error && !item ? (
           <ReadFailed what="cet élément" error={existing.error} onRetry={existing.reload} testId="item-non-lu" />
@@ -848,6 +861,9 @@ export function ItemEditor({
       // Les champs de l'élément répondent pour eux-mêmes ; un commentaire, une case ou un réglage en cours est demandé par la fenêtre.
       ownQuestion={engine ? () => engine.blocked() : true}
       wide
+      aside={aside}
+      tools={tools}
+      onStep={step}
       startOnWindow={target.mode === 'edit'}
       footer={
         <>

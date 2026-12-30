@@ -21,6 +21,7 @@ import { useListHead } from '../projects/tasks/ListHead';
 import { ListRow } from '../projects/tasks/ListRow';
 import { GroupTotals, ListTotals } from '../projects/tasks/ListTotals';
 import { ListViewsRow } from '../projects/tasks/ListViewsRow';
+import { useSheetOrder } from '../projects/sheet-order';
 import { cellPatch } from '../projects/tasks/list-edit';
 import { moveInTable, useCellEditing } from '../projects/tasks/use-cell-editing';
 import type { ListDisplayState } from '../projects/tasks/use-list-display';
@@ -76,6 +77,7 @@ export function AllTasksList({ projects, everyProject, tools, onOpen, colorOf, b
     return sortTaskLines(all, sorts, byKey);
   }, [projects, sorts, byKey]);
   const groups = useMemo(() => taskGroupLevels(lines, groupsOf({ groupBy, groupThen })), [lines, groupBy, groupThen]);
+  useSheetOrder(useMemo(() => (groups ? groups.flatMap((g) => (g.leaf ? g.lines : [])) : lines).map((l) => l.task.item.id), [groups, lines]));
   const totals = {
     columns: useMemo(() => columns.map((key) => ({ key, total: byKey.get(key)?.kind === 'number' ? byKey.get(key)!.label : null })), [columns, byKey]),
     totals: display.totals ?? {},
