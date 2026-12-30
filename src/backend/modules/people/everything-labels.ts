@@ -125,6 +125,8 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   connector_storage_accounts: ['echanges', 'Dossier Nextcloud ou WebDAV'],
   connector_channels: ['echanges', 'Canal de discussion'],
   connector_channel_sends: ['echanges', 'Message dans un canal'],
+  connector_channel_autos: ['echanges', 'Avis automatiques d’un canal'],
+  connector_channel_waiting: ['echanges', 'Changement à annoncer dans un canal'],
   connector_mail_accounts: ['echanges', 'Compte de messagerie'],
   connector_mail_sends: ['echanges', 'Message envoyé'],
   connector_mail_files: ['echanges', 'Pièce reçue reprise'],
@@ -215,6 +217,8 @@ export const PRIVATE_TABLES: ReadonlySet<string> = new Set([
   'trash_files',
   'connector_secrets_to_forget',
   'connector_checks', // D-1020 : état des connexions de ce poste.
+  'connector_channel_autos', // D-1350
+  'connector_channel_waiting',
   'provider_reading_proposals',
   'retention_rule',
   'retention_announcements',
