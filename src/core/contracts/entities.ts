@@ -821,6 +821,8 @@ export interface BaselineItem {
   start: string | null;
   due: string | null;
   fields: FieldValues;
+  /** Élément parent au jour de la référence (D-1235) ; absent d'une référence enregistrée avant la 0.10.11. */
+  parentId?: Id | null;
 }
 
 /** Référence approuvée du projet : instantané immuable du périmètre et du planning. */
@@ -897,6 +899,15 @@ export interface BaselineComparison {
     title: string;
     changes: { field: string; label: string; baseline: unknown; current: unknown; days?: number }[];
   }[];
+  /** Planning tel que la référence le montrait (D-1235), d'après elle seule. */
+  plan: BaselinePlan;
+}
+
+export interface BaselinePlan {
+  /** Barre de chaque élément daté ; un parent va du premier au dernier jour de ses sous-éléments d'alors. */
+  bars: { id: Id; start: string; end: string }[];
+  /** Dernier jour du planning, annulés d'alors exclus ; `null` : rien de daté. */
+  finish: string | null;
 }
 
 /* ------------------------------------------------------------------- Liens */

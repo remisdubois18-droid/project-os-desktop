@@ -4,8 +4,9 @@
  */
 import { useState, type ReactNode } from 'react';
 import { formatDateFr } from '../../../../core/domain/dates';
+import { plannedFinish } from '../../../../core/domain/wbs-rollup';
 import { EMPTY_VARIANT, STUDY_NAME_MAX, type VariantStudy } from '../../../../core/whatif/model';
-import { LINK_KIND, planEnd, variantChanges, withChanges, withoutChanges, type VariantChange } from '../../../../core/whatif/variant';
+import { LINK_KIND, variantChanges, withChanges, withoutChanges, type VariantChange } from '../../../../core/whatif/variant';
 import { call, toApiError, withBatch } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
@@ -126,7 +127,7 @@ export function VariantPlanning({ study, ctx, canManage, refusal, onClose, child
   const links = useQuery(() => call('links.list', { projectId, kind: LINK_KIND, includeIncoming: true }), [projectId], (n) => n.some((x) => x.projectId === projectId || x.projectId === null));
   const [tool, setTool] = useState<'compare' | 'rename' | 'remove' | null>(null);
   const changes = variantChanges(def, ctx.items, links.data ?? [], content);
-  const ends = { from: planEnd(def, ctx.items), to: planEnd(def, items) };
+  const ends = { from: plannedFinish(def, ctx.items), to: plannedFinish(def, items) };
   const itemOf = (id: string) => ctx.items.find((i) => i.id === id);
   const refOf = (id: string) => itemOf(id)?.ref ?? 'un élément d’un autre projet';
 
