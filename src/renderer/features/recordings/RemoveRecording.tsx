@@ -159,8 +159,7 @@ export function LeftAfterWithdrawal({ state, onChanged }: { state: Pick<MeetingR
     const x = remainingOf([r]);
     return x.sounds + x.texts > 0;
   });
-  const decided = state.consents.filter((c) => c.kind === 'recording');
-  if (state.recordingConsent || !recs.length || !decided.some((c) => c.decision !== 'granted')) return null;
+  if (state.recordingConsent || !recs.length || !state.consents.some((c) => c.kind === 'recording' && c.decision !== 'granted')) return null;
   return (
     <>
       <div className="banner banner-warning" role="status" data-left-after-withdrawal>

@@ -33,9 +33,9 @@ export const lengthText = (seconds: number): string => (seconds < 60 ? plural(Ma
 
 function useCut(): CutCapture[] {
   const live = useLiveCapture();
-  const { data } = useQuery(() => call('recordings.cutCaptures'), [], (n) => n.some((x) => x.entityKind.startsWith('recording') || x.entityKind === 'item'));
+  const cuts = useQuery(() => call('recordings.cutCaptures'), [], (n) => n.some((x) => x.entityKind.startsWith('recording') || x.entityKind === 'item'));
   // Fin d'enregistrement en cours : l'espace range le son, rien n'est coupé.
-  return (data ?? []).filter((c) => c.id !== live.running?.captureId);
+  return (cuts.data ?? []).filter((c) => c.id !== live.running?.captureId);
 }
 
 export function CutRecording({ cut, here, onLater }: { cut: CutCapture; /** Déjà sur l'écran de cette réunion. */ here: boolean; onLater?: () => void }) {
