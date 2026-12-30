@@ -17,6 +17,7 @@ import { isEmpty } from '../domain/empty';
 import { clearDependents, dependentIssues } from '../domain/field-rules';
 import { displayValue, type ItemNames } from '../domain/fields';
 import { findType } from '../domain/method-model';
+import { sameHalves } from '../domain/day-halves';
 import { schedulingOf, type TaskScheduling } from '../domain/task-constraint';
 import { foldText } from '../domain/text';
 import { FILES_IN_FIELD_MAX, isLinkField, linkedIds, mapLinked, REFERENCES_MAX } from '../domain/link-fields';
@@ -322,6 +323,7 @@ export function planMerge(input: MergeInput): { ok: true; plan: MergePlan } | { 
   const scheduling = { constraint: mine.constraint ?? theirs.constraint, deadline: mine.deadline ?? theirs.deadline };
   if (theirs.constraint && (theirs.constraint.type !== scheduling.constraint!.type || theirs.constraint.date !== scheduling.constraint!.date)) other.push('contrainte de date');
   if (theirs.deadline && theirs.deadline !== scheduling.deadline) other.push(`date limite du ${formatDateFr(theirs.deadline)}`);
+  if (theirs.halves && !sameHalves(theirs.halves, mine.halves)) other.push('demi-journée de début ou de fin');
   // Le contenu recopié est celui qui a été enregistré : un fichier modifié à la main ne se recopie pas sans le dire.
   const usable = drop.files.filter((f) => f.contentHere && !f.program && f.state === 'available');
   const links = mergeLinks(input.links, keep.item, drop.item);

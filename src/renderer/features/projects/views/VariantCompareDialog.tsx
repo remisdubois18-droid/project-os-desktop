@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import { dayNumber, formatDateFr } from '../../../../core/domain/dates';
+import { halvesText, type DayHalves } from '../../../../core/domain/day-halves';
 import { unheldText, type UnheldLink } from '../../../../core/domain/link-holds';
 import { timingLong } from '../../../../core/domain/link-timing';
 import type { Span, VariantChange } from '../../../../core/whatif/variant';
@@ -12,7 +13,8 @@ import './plan-variants.css';
 export const COMPARE_NONE = 'Cette variante est pareille au projet : aucune date ni dépendance n’y est changée.';
 const STALE = 'Dates changées dans le projet depuis cet essai.';
 
-export const spanText = (s: Span | null): string => (s === null ? 'sans date' : s.start === s.end ? formatDateFr(s.end) : `${formatDateFr(s.start)} au ${formatDateFr(s.end)}`);
+export const spanText = (s: Span | null, halves?: DayHalves): string =>
+  s === null ? 'sans date' : [s.start === s.end ? formatDateFr(s.end) : `${formatDateFr(s.start)} au ${formatDateFr(s.end)}`, halves ? halvesText(halves) || 'journées entières' : ''].filter(Boolean).join(', ');
 export const gapText = (from: string | null, to: string | null): string => {
   if (from === null || to === null) return '';
   const n = dayNumber(to) - dayNumber(from);
@@ -123,8 +125,8 @@ export function VariantCompareDialog({ name, changes, ends, itemOf, unheldWith, 
                       {label(c.itemId)}
                       {c.stale && <div className="muted small">{STALE}</div>}
                     </td>
-                    <td>{spanText(c.from)}</td>
-                    <td>{spanText(c.to)}</td>
+                    <td>{spanText(c.from, c.halves?.before)}</td>
+                    <td>{spanText(c.to, c.halves?.after)}</td>
                     <td>{gapText(c.from?.end ?? null, c.to?.end ?? null)}</td>
                   </>
                 ) : (

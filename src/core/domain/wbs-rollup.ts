@@ -25,6 +25,8 @@ import type { Item } from '../contracts/entities';
 import type { MethodDefinition, ViewDef } from '../contracts/method';
 import { resolveFinanceConfig } from '../finance/config';
 import { plannedLoad } from '../timesheets/summary';
+import { halvesOf, halvesOver, type DayHalves } from './day-halves';
+import { isMilestoneType } from './link-timing';
 import { stateCategory } from './method-model';
 import { planningSpan } from './workday-spans';
 import { buildWbsTree, type WbsNode } from './wbs-tree';
@@ -206,8 +208,21 @@ export interface ShownSpans {
   of: (item: Item) => { start: string; end: string } | null;
   /** Dates tirées des sous-éléments ; `null` : aucun n'est daté, l'élément garde ses dates propres. */
   rolled: (item: Item) => { start: string; end: string } | null;
+  /** Demi-journées de cette période (D-1368) ; `undefined` : des journées entières. */
+  halves: (item: Item) => DayHalves | undefined;
   /** Éléments qui ont des sous-éléments : leur barre suit les leurs, elle ne se déplace pas. */
   parentIds: ReadonlySet<string>;
+}
+
+/** Demi-journées montrées avec une période (D-1368) : les siennes, ou celles de ses sous-éléments aux deux bouts de la barre d'un parent. */
+export function shownHalves(def: MethodDefinition, node: WbsNode<Item> | undefined, item: Item, span: { start: string; end: string }): DayHalves | undefined {
+  if (!node?.children.length) return halvesOf(item);
+  const below = (n: WbsNode<Item>): Item[] => n.children.flatMap((c) => (c.children.length > 0 ? below(c) : [c.item]));
+  const spans = below(node).flatMap((i) => {
+    const s = stateCategory(def, i.typeKey, i.state) === 'cancelled' ? null : planningSpan(def, i);
+    return s ? [{ ...s, milestone: isMilestoneType(def, i.typeKey), halves: halvesOf(i) }] : [];
+  });
+  return halvesOver(spans, span);
 }
 
 /**
@@ -224,7 +239,12 @@ export function shownSpans(def: MethodDefinition, items: readonly Item[], typeKe
     const dates = rollups?.get(item.id)?.dates;
     return dates ? { start: dates.start, end: dates.end } : null;
   };
-  return { parentIds, rolled, of: (item) => rolled(item) ?? planningSpan(def, item) };
+  const of: ShownSpans['of'] = (item) => rolled(item) ?? planningSpan(def, item);
+  const halves: ShownSpans['halves'] = (item) => {
+    const span = of(item);
+    return span ? shownHalves(def, tree.byId.get(item.id), item, span) : undefined;
+  };
+  return { parentIds, rolled, of, halves };
 }
 
 /** Dernier jour du planning, la fin que montre le Gantt : la barre la plus tardive (`shownSpans`), annulés exclus ; `null` : rien de daté. Types au choix, tous par défaut. */

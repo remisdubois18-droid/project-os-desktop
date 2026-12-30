@@ -21,13 +21,14 @@ import { dueKeyOf, startKeyOf } from '../../../../core/domain/automation-dates';
 import type { CriticalPathLink, CriticalPathTask } from '../../../../core/domain/critical-path';
 import { isMilestoneType, type DependencyType } from '../../../../core/domain/link-timing';
 import { isIsoDate } from '../../../../core/domain/dates';
+import { halvesOf, type DayHalves, type HalvesChange } from '../../../../core/domain/day-halves';
 import { findType, stateCategory } from '../../../../core/domain/method-model';
 import { DEPENDENCY_KIND } from '../../../../core/portfolio/dependencies';
 import { assigneeOf } from '../../../../core/reminders/compute';
 import { schedulingOf, type TaskConstraint } from '../../../../core/domain/task-constraint';
 import { planningSpan } from '../../../../core/domain/workday-spans';
 import { lineRef } from '../../../../core/domain/qualified-ref';
-import { computeWbsRollups } from '../../../../core/domain/wbs-rollup';
+import { computeWbsRollups, shownHalves } from '../../../../core/domain/wbs-rollup';
 import { comparePlanOrder } from '../../../../core/domain/rank';
 import { buildWbsTree, type WbsNode } from '../../../../core/domain/wbs-tree';
 import { withParentLinks } from '../../../../core/domain/parent-links';
@@ -59,6 +60,8 @@ export interface GanttRow {
   ownOutside?: boolean;
   /** Arbre : ancêtre gardé pour un élément retenu par le filtre. */
   outOfFilter?: boolean;
+  /** Commence l'après-midi, finit à midi (D-1368) ; absent : des journées entières. */
+  halves?: DayHalves;
 }
 
 /** Jalon de phase : identifiant de ligne réservé, jamais celui d'un élément. */
@@ -102,7 +105,7 @@ export interface GanttModel {
    * GANTT-LIENS : entrée du plan de repoussement — tous les éléments du Planning (annulés compris, avec leur catégorie : le plan ne déplace ni un
    * terminé ni un annulé), leur période (`planningSpan`) et s'ils sont des jalons.
    */
-  planTasks: { id: string; start: string | null; end: string | null; milestone: boolean; category: StateCategory | null; started: boolean; constraint?: TaskConstraint }[];
+  planTasks: { id: string; start: string | null; end: string | null; milestone: boolean; category: StateCategory | null; started: boolean; constraint?: TaskConstraint; halves?: DayHalves }[];
   /** Éléments qui ont des sous-éléments dans le Planning (tâches récapitulatives : jamais déplacées par le recalcul, D-323). */
   parentIds: ReadonlySet<string>;
 }
@@ -140,6 +143,11 @@ function externalEnd(l: Link, id: string, projectId: string | undefined, ends: G
 export function buildGanttModel(a: GanttModelInput): GanttModel {
   const rows: GanttRow[] = [];
   const unplanned: Item[] = [];
+  const marked = a.viewItems.some((i) => halvesOf(i) !== undefined);
+  const halvesAt = (item: Item, span: { start: string; end: string }): { halves?: DayHalves } => {
+    const h = marked ? shownHalves(a.def, tree.byId.get(item.id), item, span) : undefined;
+    return h ? { halves: h } : {};
+  };
   const rowOf = (item: Item, span: { start: string; end: string }, milestone: boolean): GanttRow => ({
     id: item.id,
     ref: item.ref,
@@ -150,6 +158,7 @@ export function buildGanttModel(a: GanttModelInput): GanttModel {
     phase: false,
     category: stateCategory(a.def, item.typeKey, item.state),
     assignee: assigneeOf(a.def, item),
+    ...halvesAt(item, span),
   });
   const viewIds = new Set(a.viewItems.map((i) => i.id));
   const tree = buildWbsTree(a.viewItems, { outsideIds: new Set(a.projectItems.filter((i) => !viewIds.has(i.id)).map((i) => i.id)) });
@@ -245,7 +254,8 @@ export function buildGanttModel(a: GanttModelInput): GanttModel {
   for (const item of a.viewItems) {
     const span0 = planningSpan(a.def, item);
     planTasks.push({ id: item.id, start: span0?.start ?? null, end: span0?.end ?? null, milestone: isMilestoneType(a.def, item.typeKey), category: stateCategory(a.def, item.typeKey, item.state), started: !!item.actualStart, // Un parent suit ses sous-éléments : sa contrainte, posée avant qu'il en ait, n'agit plus.
-      ...(item.constraintType && !tree.byId.get(item.id)?.children.length ? { constraint: schedulingOf(item).constraint! } : {}) });
+      ...(item.constraintType && !tree.byId.get(item.id)?.children.length ? { constraint: schedulingOf(item).constraint! } : {}),
+      ...(marked && !tree.byId.get(item.id)?.children.length && halvesOf(item) ? { halves: halvesOf(item)! } : {}) });
     if (stateCategory(a.def, item.typeKey, item.state) === 'cancelled') {
       cancelled.add(item.id);
       continue;
@@ -256,7 +266,7 @@ export function buildGanttModel(a: GanttModelInput): GanttModel {
     const parent = !!roll;
     // Contrainte qui borne la marge (D-1238) : pas celle d'une tâche finie, ni d'un parent, qui suit ses sous-éléments.
     const holds = item.constraintType && !item.actualEnd && !tree.byId.get(item.id)?.children.length && stateCategory(a.def, item.typeKey, item.state) !== 'done';
-    cpmTasks.push({ id: item.id, start: span?.start ?? null, end: span?.end ?? null, milestone: !parent && isMilestoneType(a.def, item.typeKey), assignee: assigneeOf(a.def, item), ...(item.deadline ? { deadline: item.deadline } : {}), ...(holds ? { constraint: schedulingOf(item).constraint } : {}) });
+    cpmTasks.push({ id: item.id, start: span?.start ?? null, end: span?.end ?? null, milestone: !parent && isMilestoneType(a.def, item.typeKey), assignee: assigneeOf(a.def, item), ...(item.deadline ? { deadline: item.deadline } : {}), ...(holds ? { constraint: schedulingOf(item).constraint } : {}), ...(span ? halvesAt(item, span) : {}) });
   }
   const parentIds = new Set([...tree.byId.values()].filter((n) => n.children.length > 0).map((n) => n.item.id));
   // Liens posés sur un parent : valent pour ses sous-éléments dans le calcul (D-329 (2), `parent-links.ts`).
@@ -269,7 +279,7 @@ export function buildGanttModel(a: GanttModelInput): GanttModel {
 /* -------------------------------------------------------------------------------------------------- Plans d'écriture des dates */
 
 export type DatePlan =
-  | { ok: true; fields: Record<string, string>; before: Record<string, string | null>; start: string; end: string }
+  | { ok: true; fields: Record<string, string>; before: Record<string, string | null>; start: string; end: string; /** Demi-journées à changer avec les dates (D-1368). */ halves?: HalvesChange }
   | { ok: false; why: string };
 
 const written = (v: unknown): string | null => (typeof v === 'string' && isIsoDate(v) ? v : null);

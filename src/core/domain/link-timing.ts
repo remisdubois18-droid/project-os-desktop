@@ -81,6 +81,7 @@
  */
 import type { MethodDefinition } from '../contracts/method';
 import { dayNumber, fromDayNumber, isIsoDate } from './dates';
+import { halfCalendar, halfOfPlace, halvesFit, openPlace, toHalves, type DayHalves } from './day-halves';
 import { findType } from './method-model';
 import { workdayGap } from './workday-spans';
 import { addWorkdays, countWorkdays, isWorkday, MAX_DATE, MIN_DATE, type WorkCalendar } from './workdays';
@@ -153,7 +154,8 @@ export function shiftWorkdays(cal: WorkCalendar, iso: string, n: number): string
  * 2000 à 2999.
  */
 export function spanFrom(cal: WorkCalendar, iso: string, days: number, milestone: boolean): TimedTask | null {
-  const start = isWorkday(cal, iso) ? iso : shiftWorkdays(cal, iso, 1);
+  const first = isWorkday(cal, iso) ? iso : shiftWorkdays(cal, iso, 1);
+  const start = first === null || milestone ? first : openPlace(cal, first);
   const end = start === null || milestone || days <= 1 ? start : shiftWorkdays(cal, start, days - 1);
   return start === null || end === null ? null : { start, end, milestone };
 }
@@ -168,12 +170,14 @@ export function spanUntil(cal: WorkCalendar, iso: string, days: number, mileston
 /**
  * Seule règle d'un déplacement (geste, suivante repoussée, lissage, report d'une demande) : le début va au `k`-ième jour de travail après lui (avant,
  * si `k` est négatif), puis la fin est recomptée pour garder la durée en jours de travail. Décaler chaque date à part allongerait une tâche écrite à
- * partir d'un jour chômé. Jalon : d'un bloc, à sa date. `k` nul : inchangée. `null` hors de 2000 à 2999.
+ * partir d'un jour chômé. Jalon : d'un bloc, à sa date. `k` nul : inchangée. `least` : durée d'une tâche écrite sur des jours chômés. `null` hors de 2000
+ * à 2999.
  */
-export function shifted(cal: WorkCalendar, t: TimedTask, k: number): TimedTask | null {
+export function shifted(cal: WorkCalendar, t: TimedTask, k: number, least = 1): TimedTask | null {
   if (k === 0) return t;
-  const first = shiftWorkdays(cal, t.milestone ? t.end : t.start, k);
-  return first === null ? null : spanFrom(cal, first, t.milestone ? 0 : countWorkdays(cal, t.start, t.end), t.milestone);
+  const first = lagged(cal, t.milestone ? t.end : t.start, k);
+  const to = first === null ? null : spanFrom(cal, first, t.milestone ? 0 : Math.max(least, countWorkdays(cal, t.start, t.end)), t.milestone);
+  return to && t.halves ? { ...to, halves: t.halves } : to;
 }
 
 /** Dernier jour de travail de `cal` au plus tard le jour `iso` ; `null` si aucun depuis 2000. */
@@ -194,6 +198,8 @@ export interface TimedTask {
   start: string;
   end: string;
   milestone: boolean;
+  /** Commence l'après-midi, finit à midi (D-1368) : lu par `dependencyGap`. */
+  halves?: DayHalves | undefined;
 }
 
 export type Side = 'start' | 'end';
@@ -221,19 +227,32 @@ export function linkCalendar(t: { type?: DependencyType | null | undefined; lag?
 function gapTo(c: WorkCalendar, from: string, to: string | null): number {
   return to === null ? -countWorkdays(c, MIN_DATE, from) : (workdayGap(c, from, to) ?? 0);
 }
+/** En demi-journées, le matin d'un jour chômé se compte comme le matin du jour de travail d'avant : l'écart entre deux matins reste en jours entiers. */
+export const workedMorning = (c: WorkCalendar, at: string): string => (c.halfOf && halfOfPlace(at) === 0 && !isWorkday(c, at) ? (shiftWorkdays(c, at, -2) ?? at) : at);
 
 /**
  * Écart du lien, en jours de travail de `c` : positif = marge, négatif = retard. `null` si le bout décalé de P sort de 2000 à 2999. Pour « fin → début,
  * 0 jour », exactement la formule de BAO-3.
  */
+/**
+ * Bout d'une tâche décalé de `lag` jours de travail (deux places par jour en demi-journées, `day-halves.ts`) : à partir d'un jour chômé, un matin reste un
+ * matin et un soir reste un soir.
+ */
+function lagged(c: WorkCalendar, iso: string, lag: number): string | null {
+  const onward = c.halfOf !== undefined && lag !== 0 && !isWorkday(c, iso) && lag > 0 === (halfOfPlace(iso) === 0);
+  return shiftWorkdays(c, iso, onward ? lag - Math.sign(lag) : lag);
+}
+
 export function linkGap(c: WorkCalendar, type: DependencyType, lag: number, p: TimedTask, s: TimedTask): number | null {
   const ps = predSide(type, p);
   const ss = succSide(type, s);
-  const pv = shiftWorkdays(c, dayOf(p, ps), lag);
+  const pv = lagged(c, dayOf(p, ps), lag);
   if (pv === null) return null;
   const sDay = dayOf(s, ss);
   if (ps === 'end' && ss === 'start') return gapTo(c, pv, dayBefore(sDay));
-  if (ps === ss || startToMilestone(ps, s)) return gapTo(c, pv, sDay);
+  // En demi-journées, un jalon du soir tient le jour même, que P y commence le matin ou l'après-midi.
+  if (startToMilestone(ps, s)) return gapTo(c, c.halfOf && halfOfPlace(sDay) === 1 && halfOfPlace(pv) === 0 ? (dayAfter(pv) ?? pv) : pv, sDay);
+  if (ps === ss) return ps === 'start' ? gapTo(c, workedMorning(c, pv), workedMorning(c, sDay)) : gapTo(c, pv, sDay);
   const from = dayBefore(pv);
   return from === null ? null : gapTo(c, from, sDay);
 }
@@ -250,7 +269,13 @@ export function dependencyGap(
   succCal: WorkCalendar,
 ): number | null {
   const { type, lag } = effectiveTiming(t);
-  return linkGap(linkCalendar(t, predCal, succCal), type, lag, p, s);
+  const cal = linkCalendar(t, predCal, succCal);
+  // Demi-journées (D-1368) : même règle, deux places par jour ; l'écart peut finir par 0,5.
+  if ((p.halves || s.halves) && halvesFit([p.start, p.end, s.start, s.end])) {
+    const gap = linkGap(halfCalendar(cal), type, lag * 2, toHalves(predCal, p), toHalves(succCal, s));
+    return gap === null ? null : gap / 2;
+  }
+  return linkGap(cal, type, lag, p, s);
 }
 
 /**
@@ -276,18 +301,20 @@ export function predLateBound(
   c: WorkCalendar,
   type: DependencyType,
   lag: number,
-  p: Pick<TimedTask, 'milestone'>,
+  p: TimedTask,
   s: Pick<TimedTask, 'milestone'>,
   sLate: { start: string | null; end: string | null },
 ): { side: Side; day: string | null } {
   const ps = predSide(type, p);
   const ss = succSide(type, s);
   const late = ss === 'start' ? sLate.start : sLate.end;
-  const bound = ps === 'end' && ss === 'start' ? dayBefore(late) : ps === ss || startToMilestone(ps, s) ? late : dayAfter(late);
+  // En demi-journées, un jalon du soir laisse P commencer le jour même : le matin s'il commence un matin.
+  const sameDay = startToMilestone(ps, s) && c.halfOf !== undefined && late !== null && halfOfPlace(late) === 1 && halfOfPlace(p.start) === 0;
+  const bound = (ps === 'end' && ss === 'start') || sameDay ? dayBefore(late) : ps === ss || startToMilestone(ps, s) ? late : dayAfter(late);
   if (bound === null) return { side: ps, day: null };
   if (lag === 0) return { side: ps, day: bound };
-  const last = lastWorkdayAtOrBefore(c, bound);
-  return { side: ps, day: last === null ? null : shiftWorkdays(c, last, -lag) };
+  const last = lastWorkdayAtOrBefore(c, workedMorning(c, bound));
+  return { side: ps, day: last === null ? null : lagged(c, last, -lag) };
 }
 
 /** Libellé d'un type en toutes lettres (écran, historique, portefeuille). */

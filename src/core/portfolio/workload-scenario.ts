@@ -48,6 +48,7 @@ import type {
   WorkloadScenarioWrite,
 } from '../contracts/api/portfolio';
 import { formatDateFr, isIsoDate } from '../domain/dates';
+import { WHOLE_DAYS, type DayHalves } from '../domain/day-halves';
 import { dayAfter, isMilestoneType, lastWorkdayAtOrBefore, shifted } from '../domain/link-timing';
 import { findType } from '../domain/method-model';
 import { shiftTree } from '../domain/parent-links';
@@ -356,6 +357,7 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
         // Début : le jour du serveur ; fin : la fin de la reprise (un type sans fin de charge garde sa seule date, le jour du serveur).
         if (keys.start) item.fields[keys.start] = day;
         if (keys.end) item.fields[keys.end] = end;
+        setHalves(item, WHOLE_DAYS);
         touch(w, item.id);
         const after = itemSpan(input, item);
         const what = change.periods === 1 ? (base.period === 'week' ? 'cette semaine' : 'ce mois-ci') : `${change.periods} ${base.period === 'week' ? 'semaines' : 'mois'} à partir de ${base.period === 'week' ? 'cette semaine' : 'ce mois-ci'}`;
@@ -372,7 +374,7 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
       if (why) return `il ne peut pas être repoussé (${EXCLUSION_WORDS[why]})`;
       if (team === null) return 'jours de travail non lus : aucun report en jours de travail ne peut être simulé';
       const cal = task.calendar ?? team;
-      const next = shifted(cal, { start: task.start!, end: task.end!, milestone: task.milestone }, change.workdays);
+      const next = shifted(cal, { start: task.start!, end: task.end!, milestone: task.milestone, halves: task.halves }, change.workdays);
       if (next === null) return 'le report sortirait des années 2000 à 2999';
       const { start, end } = next;
       const ids = new Set(w.items.map((i) => i.id));
@@ -382,8 +384,8 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
       // Un lien posé sur un parent vaut pour ses sous-éléments, comme dans le Gantt (D-1237).
       const tree = shiftTree(new Map(tasks.map((t) => [t.id, t.parentId ?? null])), links, new Set(tasks.filter((t) => t.category !== 'cancelled').map((t) => t.id)));
       const plan = planSuccessorShift({
-        moved: { id: item.id, start, end },
-        tasks: tasks.map((t) => ({ id: t.id, start: t.start, end: t.end, milestone: t.milestone, category: t.category, started: t.started ?? false, calendar: t.calendar, constraint: t.constraint ?? null })),
+        moved: { id: item.id, start, end, halves: next.halves },
+        tasks: tasks.map((t) => ({ id: t.id, start: t.start, end: t.end, milestone: t.milestone, category: t.category, started: t.started ?? false, calendar: t.calendar, constraint: t.constraint ?? null, halves: t.halves })),
         links: tree.links,
         bars: tree.bars,
         calendar: team,
@@ -403,6 +405,7 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
         const t = tasks.find((x) => x.id === s.id);
         if (!follower || !t) continue;
         writeSpan(input, follower, s.start, s.end);
+        if (s.halves) setHalves(follower, s.halves);
         touch(w, follower.id);
         addMove(projectId, {
           itemId: follower.id,
@@ -565,6 +568,14 @@ export function writeSpan(input: Pick<WorkloadProjectInput, 'def'>, item: Item, 
   if (roles.start && isIsoDate(item.fields[roles.start])) item.fields[roles.start] = start;
   if (roles.due && isIsoDate(item.fields[roles.due])) item.fields[roles.due] = end;
   if (roles.date && isIsoDate(item.fields[roles.date])) item.fields[roles.date] = end;
+}
+
+/** Pose, dans la copie, ces demi-journées (D-1368). */
+function setHalves(item: Item, halves: DayHalves): void {
+  delete item.startHalf;
+  delete item.endHalf;
+  if (halves.start) item.startHalf = true;
+  if (halves.end) item.endHalf = true;
 }
 
 /** Fin d'un projet vue par la simulation : celle du Gantt (`plannedFinish`), un parent finit avec ses sous-éléments ; `null` sans élément daté. */

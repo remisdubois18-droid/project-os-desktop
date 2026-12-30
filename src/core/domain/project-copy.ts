@@ -357,7 +357,9 @@ export function planProjectCopy(source: ProjectCopyInput): ProjectPlanResult {
   const imposed = new Map<string, TaskScheduling>();
   for (const i of sequence) {
     if (!i.scheduling) continue;
-    const next = redateScheduling(i.scheduling, (iso) => applyDate(iso, dates));
+    const { halves, ...bounds } = redateScheduling(i.scheduling, (iso) => applyDate(iso, dates));
+    // Sans date, plus de demi-journée (D-1368).
+    const next: TaskScheduling = halves && dates.mode !== 'clear' ? { ...bounds, halves } : bounds;
     if (!checkScheduling(next).ok) return { ok: false, message: SCHEDULING_OUT_OF_BOUNDS };
     if (hasScheduling(next)) imposed.set(i.id, next);
   }

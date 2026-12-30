@@ -22,6 +22,8 @@
  */
 import type { StateCategory } from '../contracts/method';
 import { isIsoDate } from './dates';
+import type { DayHalves } from './day-halves';
+import { successorShiftInHalves } from './half-plan';
 import { effectiveTiming, linkCalendar, linkGap, shifted, type DependencyType, type TimedTask } from './link-timing';
 import { barSpan } from './parent-links';
 import { constraintBreach, isCeiling, type TaskConstraint } from './task-constraint';
@@ -48,6 +50,10 @@ export interface ShiftTask {
   mention?: string | null;
   /** Contrainte de date (D-555) : la tâche n'est jamais repoussée au-delà de « au plus tard » ou « exactement ». */
   constraint?: TaskConstraint | null;
+  /** Commence l'après-midi, finit à midi (D-1368). */
+  halves?: DayHalves | undefined;
+  /** Calcul en demi-journées (`half-plan.ts`) : un jalon avance d'autant de places à la fois, une tâche en jours en dure au moins autant ; absent : 1. */
+  grain?: number;
 }
 
 export interface ShiftLink {
@@ -63,6 +69,8 @@ export interface MovedTask {
   id: string;
   start: string;
   end: string;
+  /** Ses demi-journées après le geste ; absent : celles qu'elle a. */
+  halves?: DayHalves | undefined;
 }
 
 export interface ShiftInput {
@@ -94,6 +102,8 @@ export interface ShiftStep {
   start: string;
   end: string;
   mention: string | null;
+  /** Demi-journées après le déplacement (D-1368) ; absent : aucune tâche du calcul n'en a. */
+  halves?: DayHalves;
 }
 
 export type ShiftPlan =
@@ -115,6 +125,8 @@ const ordered = (t: ShiftTask): TimedTask | null => {
 
 export function planSuccessorShift(a: ShiftInput): ShiftPlan {
   if (a.calendar === null) return { status: 'no_calendar' };
+  const inHalves = successorShiftInHalves(a, planSuccessorShift);
+  if (inHalves) return inHalves;
   const team = a.calendar;
   const max = a.max ?? SHIFT_MAX;
   const byId = new Map<string, ShiftTask>();
@@ -207,9 +219,11 @@ export function planSuccessorShift(a: ShiftInput): ShiftPlan {
       if (now) dates.set(id, now);
       if (now && (was?.start !== now.start || was.end !== now.end)) changed.add(id);
     } else if (!placed.has(id)) {
-      const k = need.get(id) ?? 0;
+      const grain = byId.get(id)?.grain ?? 1;
+      const step = dates.get(id)?.milestone ? grain : 1;
+      const k = Math.ceil((need.get(id) ?? 0) / step) * step;
       if (k > 0) {
-        const next = shifted(calOf(id), dates.get(id)!, k);
+        const next = shifted(calOf(id), dates.get(id)!, k, grain);
         if (next === null) keep(id, 'out_of_range');
         else if (isCeilingBroken(byId.get(id)?.constraint, next, calOf(id))) keep(id, 'constraint');
         else {
@@ -261,7 +275,7 @@ export function planSuccessorShift(a: ShiftInput): ShiftPlan {
       // Le plus petit k (jours de travail du successeur) qui rend l'écart positif ou nul : départ à −écart, puis ajusté (l'écart croît avec k).
       const sCal = calOf(l.succ);
       const gapAt = (k: number): number | null => {
-        const moved = shifted(sCal, s, k);
+        const moved = shifted(sCal, s, k, target.grain ?? 1);
         return moved === null ? null : edgeGap(timing, calOf(id), sCal, p, moved);
       };
       let k = -gap;

@@ -2,6 +2,7 @@
  * Phrases de l'onglet « Lissage » (BAO-26, étape 4). Les règles viennent du noyau (`core/leveling/messages.ts`) ; ici, l'écran seul.
  */
 import { formatDateFr } from '../../../core/domain/dates';
+import { plural } from '../../../core/domain/text';
 
 export const TITLE = 'Lisser la charge';
 export const INTRO =
@@ -28,7 +29,7 @@ export const UNHELD_REFUSED = 'Rien n’est écrit : ces cases, seules, ne tienn
 export const AFTER_APPLY = 'La charge est recalculée dans la rubrique « Charge ».';
 
 export const span = (s: { start: string; end: string }): string => (s.start === s.end ? `le ${formatDateFr(s.start)}` : `du ${formatDateFr(s.start)} au ${formatDateFr(s.end)}`);
-export const workdays = (n: number): string => `${n} ${n > 1 ? 'jours' : 'jour'} de travail`;
+export const workdays = (n: number): string => plural(n, 'jour de travail', 'jours de travail');
 export const followersText = (list: readonly { ref: string; after: { start: string; end: string } }[]): string =>
   `Repousse aussi : ${list.map((f) => `${f.ref} (${span(f.after)})`).join(', ')}.`;
 export const checkLabel = (ref: string): string => `Appliquer la proposition pour ${ref}`;

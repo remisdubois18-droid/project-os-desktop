@@ -32,6 +32,8 @@ import type { ChangeNotice, Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { criticalPath, type ScheduledTask } from '../../../../core/domain/critical-path';
 import { formatDateFr, toIsoDate } from '../../../../core/domain/dates';
+import { halvesOf } from '../../../../core/domain/day-halves';
+import { decimalText } from '../../../../core/domain/text';
 import { itemNames } from '../../../../core/domain/fields';
 import { planningSpan } from '../../../../core/domain/workday-spans';
 import { shownSpans } from '../../../../core/domain/wbs-rollup';
@@ -69,7 +71,7 @@ import { GanttNotes } from './GanttNotes';
 import { GanttReferenceForm } from './GanttReferenceForm';
 import { GanttScaleSelect } from './GanttScaleSelect';
 import { buildGanttModel, isPhaseRow, planResizeEnd, planResizeStart, type DatePlan, type GanttLinkView, type GanttRow } from './gantt-model';
-import { createItem, createLink, deleteLink, revertGesture, updateLink, writeDates, writeProgress, writeShift, type Atomic, type GanttCall, type GanttUndo, type Outcome, type ShiftUndo, type Timing } from './gantt-write';
+import { createItem, createLink, deleteLink, revertGesture, updateLink, writeDates, writeProgress, writeShift, type Atomic, type GanttCall, type GanttUndo, type Outcome, type ShiftUndo, type ShiftWrite, type Timing } from './gantt-write';
 import { proposeReschedule, sameProposal, type RescheduleMode } from './gantt-reschedule';
 import { GanttRecalcPanel, type GanttRecalc } from './GanttRecalcPanel';
 import { GanttBarText, PickedRows } from './GanttBar';
@@ -287,10 +289,10 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
    * Un arrêt en cours dit ce qui n'est pas écrit et garde l'annulation de la partie écrite.
    */
   const writeComposite = async (
-    first: { item: Item; fields: Record<string, string>; before: Record<string, string | null> } | null,
+    first: (ShiftWrite & { item: Item }) | null,
     w: Extract<ReturnType<typeof successorWrites>, { ok: true }>,
   ): Promise<{ undo: ShiftUndo; written: { ref: string; days: number }[]; stopped: string | null; failedWhy: string | null }> => {
-    const writes = [...(first ? [{ item: first.item, fields: first.fields, before: first.before }] : []), ...w.writes];
+    const writes = [...(first ? [first] : []), ...w.writes];
     const r = await writeShift(gcall, writes, keep, atomic);
     const offset = first ? 1 : 0;
     const written = w.writes.slice(0, Math.max(0, r.steps.length - offset)).map((x) => ({ ref: x.ref, days: x.days }));
@@ -311,14 +313,15 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
     const item = currentItem(row.id);
     const blocked = gestureBlocked(busyRef.current, !!item);
     if (blocked || !item) return say(blocked ?? M.ITEM_GONE);
-    const w = successorWrites(shiftCtx(), { id: row.id, start: plan.start, end: plan.end });
+    const w = successorWrites(shiftCtx(), { id: row.id, start: plan.start, end: plan.end, halves: plan.halves?.after });
     if (!w.ok) return say(w.why);
     if (isBigMove(1 + w.writes.length) && !agreed) return askBigMove(1 + w.writes.length, say, () => live.current.applyPlan(row, plan, kind, true));
-    const moved = (row.milestone ? M.announceMilestone(row.ref, plan.end) : kind === 'move' ? M.announceMoved(row.ref, plan.start, plan.end) : M.announceResized(row.ref, plan.start, plan.end));
+    const halves = plan.halves?.after ?? halvesOf(item);
+    const moved = (row.milestone ? M.announceMilestone(row.ref, plan.end) : kind === 'move' ? M.announceMoved(row.ref, plan.start, plan.end, halves) : M.announceResized(row.ref, plan.start, plan.end, halves));
     const base = [moved, ...limitWarnings(row.ref, schedulingOf(item), { start: plan.start, end: plan.end }, calOf(row.id))].join(' ');
     void run(
       async () => {
-        const r = await writeComposite({ item, fields: plan.fields, before: plan.before }, w);
+        const r = await writeComposite({ item, fields: plan.fields, before: plan.before, ...(plan.halves ? { halves: plan.halves } : {}) }, w);
         // Rien d'écrit (la tâche du geste refusée) : échec, l'annulation précédente reste offerte.
         if (r.undo.steps.length === 0) return { ok: false as const, why: r.failedWhy ?? '' };
         return { ok: true as const, value: r };
@@ -813,6 +816,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
       done: r.category === 'done',
       start: r.start,
       end: r.end,
+      halves: r.halves,
       days: scheduled.get(r.id)?.duration ?? null,
       percent: progress.get(r.id)?.percent ?? null,
       person: r.assignee,
@@ -1302,9 +1306,9 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
                     )}
                     {r.outOfFilter && <span className="muted small"> ({M.OUT_OF_FILTER})</span>}
                   </th>
-                  <td>{formatDateFr(r.start)}</td>
+                  <td>{formatDateFr(r.start)}{r.halves?.start ? ', après-midi' : ''}</td>
                   <td>
-                    {formatDateFr(r.end)}
+                    {formatDateFr(r.end)}{r.halves?.end ? ', midi' : ''}
                     {r.hasChildren && (
                       <span className="muted small gantt-parent-dates" data-testid="gantt-parent-dates">
                         {' '}
@@ -1313,7 +1317,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
                       </span>
                     )}
                   </td>
-                  <td>{r.phase || model.cancelled.has(r.id) || !s ? '—' : String(s.duration)}</td>
+                  <td>{r.phase || model.cancelled.has(r.id) || !s ? '—' : decimalText(s.duration)}</td>
                   <td data-testid="gantt-total-float">{marginOf(r, s, 'totalFloat')}</td>
                   <td>{marginOf(r, s, 'freeFloat')}</td>
                   <td data-testid="gantt-critical">{s?.critical ? <strong>{M.YES}</strong> : M.NO}</td>

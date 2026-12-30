@@ -13,6 +13,7 @@
  */
 import { dayNumber, fromDayNumber } from '../domain/dates';
 import { cycleMembers, type CriticalPathLink } from '../domain/critical-path';
+import { dayOfHalf, halfAt, halfCalendar, halvesFit, toHalves, type DayHalves } from '../domain/day-halves';
 import { effectiveTiming, linkCalendar, predSide, succSide, type DependencyType } from '../domain/link-timing';
 import { MAX_DATE, MIN_DATE, isWorkday, type WorkCalendar } from '../domain/workdays';
 import type { Spread } from './model';
@@ -31,6 +32,8 @@ export interface ChanceTask {
   /** Part déjà faite, de 0 à 1 (tâche commencée). */
   progress: number;
   spread: Spread;
+  /** Commence l'après-midi, finit à midi (D-1368). */
+  halves?: DayHalves | undefined;
 }
 export interface ChanceRisk {
   id: string;
@@ -155,7 +158,24 @@ interface Node {
   links: { pred: number; type: DependencyType; lag: number; days: Days; fromEnd: boolean; toEnd: boolean }[];
 }
 
+/** Même calcul en demi-journées (D-1368), dès qu'une tâche en porte une : deux places par jour, puis retour en jours. */
+function inHalves(a: ChanceInput): ChanceResult | null {
+  const r = chanceOfEnd({
+    ...a,
+    calendar: halfCalendar(a.calendar),
+    today: halfAt(a.today, 0),
+    links: a.links.map((l) => (l.lag ? { ...l, lag: l.lag * 2 } : l)),
+    risks: a.risks.map((x) => ({ ...x, days: x.days * 2 })),
+    tasks: a.tasks.map((t) => {
+      const cal = t.calendar ?? a.calendar;
+      return { ...t, ...toHalves(cal, t), calendar: halfCalendar(cal), halves: undefined };
+    }),
+  });
+  return r && { ...r, ends: r.ends.map(dayOfHalf), weights: r.weights.map((w) => ({ ...w, days: Math.round(w.days * 5) / 10 })) };
+}
+
 export function chanceOfEnd(a: ChanceInput): ChanceResult | null {
+  if (a.tasks.some((t) => t.halves) && halvesFit([a.today, ...a.tasks.flatMap((t) => [t.start, t.end])])) return inHalves(a);
   const usable = a.tasks.filter((t) => t.start >= MIN_DATE && t.end <= MAX_DATE && t.start <= t.end);
   const known = new Set(usable.map((t) => t.id));
   const next = new Map<string, string[]>();

@@ -14,6 +14,7 @@
  * le recréant (le serveur refuse toujours un cycle).
  */
 import type { FieldValue, Item, Link } from '../../../../core/contracts/entities';
+import { halvesOf, sameHalves, type DayHalves, type HalvesChange } from '../../../../core/domain/day-halves';
 import { isEmptyProgress, progressOf, type ActualProgress } from '../../../../core/domain/actual-progress';
 import { hasScheduling, schedulingOf } from '../../../../core/domain/task-constraint';
 import { effectiveTiming, type DependencyType } from '../../../../core/domain/link-timing';
@@ -37,6 +38,7 @@ export type GanttCall = {
   (method: 'links.update', params: { id: string; dependencyType?: DependencyType; lagDays?: number }): Promise<Link>;
   (method: 'links.list', params: { projectId: string; kind: string }): Promise<Link[]>;
   (method: 'items.setPlanPlace', params: { id: string; parentId?: string | null; planRank: string | null }): Promise<Item>;
+  (method: 'items.setScheduling', params: { id: string; halves: DayHalves }): Promise<Item>;
   (method: 'items.setProgress', params: { id: string; percentComplete: number; actualStart: string | null; actualEnd: string | null }): Promise<Item>;
 };
 
@@ -65,6 +67,8 @@ export interface DatesUndo {
   itemId: string;
   written: Record<string, string | null>;
   before: Record<string, string | null>;
+  /** Demi-journées écrites avec les dates (D-1368). */
+  halves?: HalvesChange;
 }
 export interface LinkCreatedUndo {
   kind: 'link-created';
@@ -133,9 +137,12 @@ export interface UndoReport {
   linkNote?: string;
 }
 
+const sameDates = (a: Record<string, string | null>, b: Record<string, string | null>): boolean => Object.entries(a).every(([k, v]) => b[k] === v);
+
 /**
  * Écrit les dates d'un élément avec son `rev` (le serveur refuse un `rev` dépassé). `onSaved` reçoit l'élément rendu par `items.update` (son `rev` neuf) :
- * la vue le garde pour qu'un second geste rapide parte du bon `rev` avant que la liste des éléments soit relue (I1, relance 1).
+ * la vue le garde pour qu'un second geste rapide parte du bon `rev` avant que la liste des éléments soit relue (I1, relance 1). `halves` (D-1368) : ses
+ * demi-journées, écrites avec les dates ; à passer par un lot, qui écrit les deux ou rien.
  */
 export async function writeDates(
   call: GanttCall,
@@ -143,11 +150,13 @@ export async function writeDates(
   fields: Record<string, string | null>,
   before: Record<string, string | null>,
   onSaved?: (saved: Item) => void,
+  halves?: HalvesChange,
 ): Promise<Outcome<DatesUndo>> {
   try {
-    const saved = await call('items.update', { id: item.id, rev: item.rev, fields });
+    let saved = halves && sameDates(fields, before) ? null : await call('items.update', { id: item.id, rev: item.rev, fields });
+    if (halves) saved = await call('items.setScheduling', { id: item.id, halves: halves.after });
     if (saved && onSaved) onSaved(saved);
-    return { ok: true, value: { kind: 'dates', itemId: item.id, written: { ...fields }, before: { ...before } } };
+    return { ok: true, value: { kind: 'dates', itemId: item.id, written: { ...fields }, before: { ...before }, ...(halves ? { halves } : {}) } };
   } catch (e) {
     return { ok: false, why: why(e) };
   }
@@ -195,6 +204,7 @@ export interface ShiftWrite {
   item: Pick<Item, 'id' | 'rev'>;
   fields: Record<string, string>;
   before: Record<string, string | null>;
+  halves?: HalvesChange;
 }
 
 /**
@@ -215,7 +225,7 @@ export async function writeShift(
       const steps = await atomic(async (inBatch) => {
         const done: DatesUndo[] = [];
         for (const w of writes) {
-          const r = await writeDates(inBatch, w.item, w.fields, w.before, (s) => saved.push(s));
+          const r = await writeDates(inBatch, w.item, w.fields, w.before, (s) => saved.push(s), w.halves);
           if (!r.ok) {
             stop = { itemId: w.item.id, why: r.why };
             throw new Error(r.why);
@@ -232,7 +242,7 @@ export async function writeShift(
   }
   const steps: DatesUndo[] = [];
   for (const w of writes) {
-    const r = await writeDates(call, w.item, w.fields, w.before, onSaved);
+    const r = await writeDates(call, w.item, w.fields, w.before, onSaved, w.halves);
     if (!r.ok) return { steps, failed: { itemId: w.item.id, why: r.why } };
     steps.push(r.value);
   }
@@ -277,9 +287,15 @@ async function revertDates(call: GanttCall, undo: DatesUndo, o: RevertOptions): 
     const now = fresh.fields[key];
     if ((typeof now === 'string' ? now : null) !== value) return no(CHANGED_SINCE);
   }
-  const saved = await call('items.update', { id: undo.itemId, rev: fresh.rev, fields: { ...undo.before }, ...(o.redo ? {} : { undo: true as const }) });
+  const { halves } = undo;
+  if (halves && !sameHalves(halvesOf(fresh), halves.after)) return no(CHANGED_SINCE);
+  const write = async (c: GanttCall): Promise<Item | null> => {
+    const dated = halves && sameDates(undo.written, undo.before) ? null : await c('items.update', { id: undo.itemId, rev: fresh.rev, fields: { ...undo.before }, ...(o.redo ? {} : { undo: true as const }) });
+    return halves ? await c('items.setScheduling', { id: undo.itemId, halves: halves.before }) : dated;
+  };
+  const saved = halves && o.atomic ? await o.atomic(write) : await write(call);
   if (saved && o.onSaved) o.onSaved(saved);
-  return { ok: true, report: null, inverse: { kind: 'dates', itemId: undo.itemId, written: undo.before, before: undo.written } };
+  return { ok: true, report: null, inverse: { kind: 'dates', itemId: undo.itemId, written: undo.before, before: undo.written, ...(halves ? { halves: { before: halves.after, after: halves.before } } : {}) } };
 }
 
 /** Remet l'avant d'un lien changé, seulement s'il porte encore l'après. */
