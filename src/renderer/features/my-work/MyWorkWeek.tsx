@@ -49,8 +49,10 @@ export function WeekStrip({
     <section className="my-work-week" aria-label="Les sept prochains jours" data-testid="my-work-week">
       <ol className="my-work-days">
         {days.map((d, i) => {
+          const due = d.due.filter(({ e }) => !e.dateLabel);
           const parts = [
-            d.due.length > 0 ? plural(d.due.length, 'échéance', 'échéances') : null,
+            due.length > 0 ? plural(due.length, 'échéance', 'échéances') : null,
+            d.due.length > due.length ? plural(d.due.length - due.length, 'prévu', 'prévus') : null,
             d.meetings.length > 0 ? plural(d.meetings.length, 'réunion', 'réunions') : null,
           ].filter(Boolean);
           const body = (
@@ -98,7 +100,7 @@ export function WeekStrip({
                   <button type="button" className="link-button" onClick={() => onOpen(p.project.id, e.id)}>
                     <span className="ref">{qualifiedRef(p.project, e.ref)}</span> {e.title}
                   </button>
-                  <span className="small muted">{['À rendre', p.project.name, e.assignee].filter(Boolean).join(' · ')}</span>
+                  <span className="small muted">{[e.dateLabel ?? 'À rendre', p.project.name, e.assignee].filter(Boolean).join(' · ')}</span>
                 </li>
               ))}
             </ul>

@@ -28,6 +28,8 @@ export interface CockpitEntry {
   stateLabel: string | null;
   /** Date utile à l'affichage (échéance, date de réunion…), AAAA-MM-JJ. */
   date: string | null;
+  /** Nom de la date quand elle n'est pas une échéance (« Date prévue ») : elle ne se dit ni en retard, ni à reporter (D-1225). */
+  dateLabel?: string;
   assignee: string | null;
   /** Heures de la prochaine réunion, si elles sont données au calcul ; absentes : journée entière, ou autre élément. */
   hours?: MeetingHours;
@@ -112,7 +114,8 @@ export function openDue(def: MethodDefinition, items: readonly Item[]): (Cockpit
 /** Ordre des références, créé une seule fois (EC-19, R-5) : même ordre que `localeCompare(…, 'fr', { numeric: true })`. */
 const REF_ORDER = new Intl.Collator('fr', { numeric: true });
 
-function byDateThenRef(a: CockpitEntry, b: CockpitEntry): number {
+/** Par date, sans date à la fin, puis par référence. */
+export function byDateThenRef(a: CockpitEntry, b: CockpitEntry): number {
   if (a.date !== b.date) return (a.date ?? '9999') < (b.date ?? '9999') ? -1 : 1;
   return REF_ORDER.compare(a.ref, b.ref);
 }
