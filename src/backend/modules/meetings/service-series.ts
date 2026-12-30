@@ -15,6 +15,7 @@ import { dueOr } from '../../../core/domain/work-due';
 import type { WorkCalendar } from '../../../core/domain/workdays';
 import { compareSummaries } from '../../../core/meetings/order';
 import { patternDate, repeatWords, SERIES_MAX, seriesDates } from '../../../core/meetings/recurrence';
+import { numberedTitle, numberInTitle, titleWithNumber } from '../../../core/meetings/series-title';
 import { DECIDED_IN, resolveRaidConfig } from '../../../core/raid';
 import { readCalendarOf } from '../workcal/read';
 import { MeetingContent } from './service-content';
@@ -22,7 +23,7 @@ import type { AgendaRow, DetailsRow, MeetingContext } from './service-support';
 import { hasTable } from './spoken';
 
 type ScheduleParams = Parameters<MeetingContent['schedule']>[0] & { repeat?: MeetingRepeat | undefined };
-type FollowingChoice = { [K in 'title' | 'hours' | 'access' | 'participants' | 'agenda']?: true | undefined } & { meetingId: string; shiftDays?: number | undefined };
+type FollowingChoice = { [K in 'title' | 'numbered' | 'hours' | 'access' | 'participants' | 'agenda']?: true | undefined } & { meetingId: string; shiftDays?: number | undefined };
 
 /** Couche des séries et des reprises du service des réunions (voir `service.ts`). */
 export abstract class MeetingAcrossSessions extends MeetingContent {
@@ -81,11 +82,11 @@ export abstract class MeetingAcrossSessions extends MeetingContent {
     }
     const points = this.agenda(meetingId).filter((p) => !p.itemId);
     const people = this.participants(meetingId);
-    for (const date of dates) {
+    for (const [i, date] of dates.entries()) {
       const made = super.schedule({
         projectId: c.project.id,
         typeKey: c.meeting.typeKey,
-        title: c.meeting.title,
+        title: repeat.numbered ? numberedTitle(c.meeting.title, i + 1) : c.meeting.title,
         date,
         meetingType: details.meeting_type,
         fields: { ...kept, ...extra },
@@ -184,10 +185,16 @@ export abstract class MeetingAcrossSessions extends MeetingContent {
           if (isIsoDate(origin)) this.s.db.run('UPDATE meeting_details SET series_origin = ? WHERE meeting_id = ?', addDays(origin, p.shiftDays!), id);
         }
       }
-      for (const m of next) {
+      const number = numberInTitle(c.meeting.title);
+      const titleOf = (current: string, step: number): string => {
+        if (p.numbered) return numberedTitle(c.meeting.title, step);
+        const own = numberInTitle(current);
+        return own === null || own === number ? c.meeting.title : titleWithNumber(c.meeting.title, own);
+      };
+      for (const [i, m] of next.entries()) {
         const item = this.s.items.get(m.id);
         const fields = dateKey && shifted.has(m.id) ? { [dateKey]: shifted.get(m.id)! } : undefined;
-        if (p.title || fields) this.s.items.update({ id: m.id, rev: item.rev, ...(p.title ? { title: c.meeting.title } : {}), ...(fields ? { fields } : {}) });
+        if (p.title || fields) this.s.items.update({ id: m.id, rev: item.rev, ...(p.title ? { title: titleOf(item.title, i + 1) } : {}), ...(fields ? { fields } : {}) });
         if (p.hours || p.access) {
           const hours = details.start_time && details.end_time && details.time_zone ? { start: details.start_time, end: details.end_time, timeZone: details.time_zone } : null;
           this.setAccess({ meetingId: m.id, ...(p.hours ? { hours } : {}), ...(p.access ? { modality: details.modality ?? null, accessLink: details.access_link ?? null } : {}) });

@@ -5,17 +5,18 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { TranscriptDetail } from '../../../core/contracts/api/recordings';
 import { VOICES_MAX, VOICES_MIN } from '../../../core/providers/localStt';
-import { hasTimings, speakersOf } from '../../../core/recordings/voices';
+import { hasTimings, heardNotPresent, speakersOf } from '../../../core/recordings/voices';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
 import { useToast } from '../../components/toast';
 import { useLockGuard } from '../../components/leave-guard';
-import { Button } from '../../components/ui';
+import { Button, ErrorBanner } from '../../components/ui';
+import { useRunner } from '../../components/use-runner';
 import { decodeAudioToWav } from './decodeAudio';
 import { FailureBox } from './TranscribeStep';
 import { failureOf, type FailureView } from './transcription-model';
-import { VOICES_SENTENCE } from './transcription-text';
+import { MIXED_VOICES_SENTENCE, VOICES_SENTENCE } from './transcription-text';
 
 /** Début d'un passage, pour reconnaître la personne : coupé à un mot entier. */
 export function sampleOf(text: string, max = 90): string {
@@ -28,7 +29,7 @@ export function VoicesStep({ transcript: t, meetingId, hasSound, readOnly, onCha
   const uid = useId();
   const toast = useToast();
   const speakers = speakersOf(t.segments);
-  const state = useQuery(() => (speakers.length ? call('recordings.meeting', { meetingId }) : Promise.resolve(null)), [meetingId, speakers.length > 0]);
+  const state = useQuery(() => (speakers.length ? call('meetings.get', { meetingId }) : Promise.resolve(null)), [meetingId, speakers.length > 0]);
   const [names, setNames] = useState<Record<string, string>>({});
   const [voices, setVoices] = useState('');
   const [stage, setStage] = useState<'idle' | 'sound' | 'voices' | 'saving'>('idle');
@@ -36,12 +37,14 @@ export function VoicesStep({ transcript: t, meetingId, hasSound, readOnly, onCha
   const [note, setNote] = useState<string | null>(null);
   const [failure, setFailure] = useState<FailureView | null>(null);
   const cancelled = useRef(false);
+  const attendance = useRunner({ once: true });
   useEffect(() => setNames({}), [t.id]);
   const changed = speakers.filter((s) => names[s.speaker] !== undefined && names[s.speaker]!.trim() !== s.speaker);
   useLockGuard(changed.length > 0, 'copy');
   const canSeparate = hasSound && hasTimings(t.segments);
   if (t.deletedAt || (!speakers.length && !canSeparate)) return null;
   const busy = stage !== 'idle';
+  const absent = !readOnly && state.data?.editable.content ? heardNotPresent(speakers, state.data.participants) : [];
 
   const act = async (fn: () => Promise<string>) => {
     cancelled.current = false;
@@ -78,6 +81,16 @@ export function VoicesStep({ transcript: t, meetingId, hasSound, readOnly, onCha
       await call('recordings.correctTranscript', { transcriptId: t.id, segments: t.segments.map((s, index) => ({ index, text: s.text, speaker: s.speaker && renamed.has(s.speaker) ? renamed.get(s.speaker)! : s.speaker })) });
       return 'Noms enregistrés dans une nouvelle version du texte.';
     });
+  const notePresent = async () => {
+    const noted = await attendance.run(
+      async () => {
+        for (const p of absent) await call('meetings.updateParticipant', { id: p.id, attendance: 'present' });
+        return absent.length;
+      },
+      (n) => plural(n, 'personne notée présente', 'personnes notées présentes'),
+    );
+    if (noted !== undefined || absent.length > 1) state.reload();
+  };
   const cancel = () => {
     cancelled.current = true;
     setCancelling(true);
@@ -113,6 +126,16 @@ export function VoicesStep({ transcript: t, meetingId, hasSound, readOnly, onCha
               <span className="small muted">Le même nom donné à deux voix les réunit.</span>
             </div>
           )}
+          <p className="small muted">{MIXED_VOICES_SENTENCE}</p>
+          {absent.length > 0 && (
+            <div className="recordings-actions" data-heard>
+              <Button size="sm" disabled={attendance.busy} onClick={() => void notePresent()}>
+                Noter « présent »
+              </Button>
+              <span className="small muted">Entendu dans ce son, pas encore noté : {absent.map((p) => p.name).join(', ')}.</span>
+            </div>
+          )}
+          <ErrorBanner error={attendance.error} />
         </>
       )}
       {canSeparate && !readOnly && (
