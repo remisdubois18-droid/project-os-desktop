@@ -65,7 +65,8 @@ describe('fin d’une restauration', () => {
   it('le dossier est à sa place avant l’attente du disque, qui passe avant l’annonce ; dossiers créés compris', async () => {
     const parent = join(env.root, 'neuf', 'dossier');
     await restore(join(parent, 'rendu'));
-    expect(calls.settled).toEqual([
+    // Windows : `mkdirSync` rend le dossier créé sous sa forme longue (`\\\\?\\C:\\…`), le même dossier.
+    expect(calls.settled.map((s) => ({ ...s, dir: s.dir.replace(/^\\\\\?\\/, '') }))).toEqual([
       { dir: parent, there: ['rendu'] },
       { dir: env.root, there: expect.arrayContaining(['neuf']) as string[] },
     ]);
