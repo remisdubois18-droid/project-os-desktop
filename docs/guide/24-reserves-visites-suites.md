@@ -81,12 +81,14 @@ Vous partez avec une page à remplir sur place, même sans réseau, puis vous ra
 3. Sur place, notez les réserves avec leurs photos, les points à contrôler et vos constats. À la fin, touchez **Enregistrer les notes**.
 4. Copiez le fichier obtenu sur votre ordinateur. Dans **Noter avec un téléphone…**, cliquez sur **Reprendre les notes…**.
 5. Relisez, décochez ce que vous ne voulez pas, puis cliquez sur **Ajouter au projet**.
+6. Si la visite était encore prévue, cliquez sur **Marquer la visite comme faite**.
 
 ![La fenêtre qui prépare la page du téléphone, puis reprend les notes](images/d1131-preparer.webp)
 
 **À savoir :**
 
 - Reprendre deux fois le même fichier n’ajoute rien en double.
+- Gardez une seule page ouverte. Si elle l’est deux fois, celle qui n’a pas les dernières notes vous laisse choisir lesquelles garder.
 - Une entreprise ou un lieu que le projet ne connaît pas n’est pas créé. La relecture vous le dit, et vous le choisissez dans la fiche.
 - La page et le fichier de notes ne sont pas protégés : toute personne qui les a peut les lire.
 
@@ -94,6 +96,8 @@ Vous partez avec une page à remplir sur place, même sans réseau, puis vous ra
 
 1. Sur sa ligne, cliquez sur **Lever…**.
 2. Vérifiez la date, écrivez si besoin ce qui a été fait, puis cliquez sur **Lever la réserve**.
+
+Une date plus ancienne que la visite où la réserve a été vue est signalée. Vous pouvez la garder.
 
 Si votre méthode réserve ce geste à une personne, la fiche s’ouvre à la place de la fenêtre.
 
