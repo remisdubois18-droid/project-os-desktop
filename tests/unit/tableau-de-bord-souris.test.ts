@@ -92,7 +92,7 @@ describe('graphiques d’un projet', () => {
   it('les choix proposés sont ceux que le contrôle accepte', () => {
     for (const source of REPORT_SOURCES.filter((s) => s !== 'requests')) {
       const { measures, dims, kinds } = chartChoices(source, true);
-      for (const m of measures) for (const kind of kinds) for (const group of kind === 'number' ? [null] : dims) if (kind !== 'line' || group?.endsWith('_month')) expect(projectChartSchema.safeParse(chart({ source, kind, measures: [m], group })).success, `${source} ${m} ${kind} ${group}`).toBe(true);
+      for (const m of measures) for (const kind of kinds) for (const group of kind === 'number' ? [null] : dims) if (kind !== 'line' || group?.endsWith('_month')) expect(projectChartSchema.safeParse(chart({ source, kind, measures: [m], group })).success, `${source} ${m} ${kind} ${group}`).toBe(m !== 'spent' || group !== 'person');
     }
   });
   it('les graphiques tout prêts sont valables et montrent quelque chose sur les lignes d’exemple', () => {

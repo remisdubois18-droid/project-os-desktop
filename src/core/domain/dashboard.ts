@@ -158,6 +158,13 @@ export function checkDashboard(def: MethodDefinition): Issue[] {
     if (card.kind === 'view' && !def.views.some((v) => v.key === card.view)) {
       issues.push({ path, message: `L’encart de liste cite une vue inconnue : ${card.view}.` });
     }
+    // D-1388 : un champ retiré de la méthode laisserait le graphique vide.
+    if (card.kind === 'chart') {
+      const own = card.chart.source === 'projects' ? def.projectFields : def.objectTypes.flatMap((t) => t.fields);
+      for (const f of card.chart.fields ?? []) {
+        if (!own.some((x) => x.key === f.key && x.type === f.type)) issues.push({ path, message: `L’encart « ${dashboardCardLabel(def, card)} » cite le champ « ${f.label} », absent de la méthode : réglez cet encart ou retirez-le.` });
+      }
+    }
   });
   return issues;
 }
