@@ -255,15 +255,16 @@ C’est la façon la plus rapide de corriger une date.
 | **Durée** | Le début ne bouge pas. La fin se déplace, en jours de travail. |
 | **%** | L’avancement réel change (voir « Suivre l’avancement réel », plus bas). |
 | Les initiales | Vous choisissez la personne en charge. |
+| **Prédécesseurs** | Les tâches attendues changent (voir « Taper les prédécesseurs », plus bas). |
 
 Une colonne manque, par exemple **Durée** ou **%** ? Tirez vers la droite le trait entre le tableau et les barres.
 Au clavier, placez-vous sur ce trait, puis utilisez **←** et **→**.
 
 Cliquez le titre d’une ligne pour ouvrir la fiche.
 
-**Choisir ses colonnes** : cliquez **Colonnes…**, au-dessus du tableau, puis cochez ce que vous voulez voir : marges, tâches attendues,
+**Choisir ses colonnes** : cliquez **Colonnes…**, au-dessus du tableau, puis cochez ce que vous voulez voir : marges, prédécesseurs,
 date limite, dates de la référence, ou un champ de votre méthode. Votre choix est gardé pour ce projet, pour vous seulement.
-**Revenir aux colonnes de départ** l’efface. Les colonnes ajoutées se lisent ; leur valeur se change dans la fiche.
+**Revenir aux colonnes de départ** l’efface. Les colonnes ajoutées se lisent, sauf **Prédécesseurs**, qui se tape.
 
 **Ajouter une tâche** : sous le tableau, écrivez un titre sur la ligne qui commence par « + », puis appuyez sur **Entrée**.
 La tâche est placée aujourd’hui, ou au jour de travail suivant.
@@ -333,10 +334,30 @@ La colonne **Prédécesseurs** de la liste donne les tâches attendues. Pour cha
 
 Le bouton « × » retire le lien.
 
-**À savoir :**
+### Taper les prédécesseurs
+
+Le tableau du Gantt peut montrer une colonne **Prédécesseurs**. Cochez-la dans **Colonnes…**. Vous y tapez les liens comme dans Microsoft Project.
+
+| Vous tapez | Ce que cela veut dire |
+|---|---|
+| **14** | La tâche attend la fin de la tâche 14. |
+| **14FD+3** | Elle attend la fin de la 14, puis trois jours de travail. |
+| **12;15DD** | Elle attend la fin de la 12, et le début de la 15. |
+| **18FF-1** | Elle ne finit pas plus d’un jour avant la fin de la 18. |
+
+- Les types sont **FD** (fin → début), **DD** (début → début), **FF** (fin → fin) et **DF** (début → fin).
+  Les sigles anglais **FS**, **SS**, **FF** et **SF** sont compris aussi.
+- Le nombre est celui de la **référence**, écrite à côté du titre : 14 pour A-14. Ce n’est pas un numéro de ligne, qui change quand on trie ou replie.
+- Si deux tâches portent ce nombre, écrivez la référence entière : **A-14FD+3**.
+- Videz la case pour retirer les liens.
+
+**Entrée** enregistre toute la case, et un seul **Annuler** remet tout. En cas d’erreur, rien n’est écrit : une phrase dit ce qui ne va pas.
+Un lien vers une tâche qui n’est pas affichée se lit en gris. Il reste en place, même si vous videz la case.
+
+### À savoir sur les liens
 
 - Le décalage se compte sur les jours de la personne qui attend, sinon de l’équipe. Il est écrit dans la liste, pas sur la flèche.
-- Deux éléments n’ont qu’un lien entre eux. Pour en changer le type, utilisez **Changer…**.
+- Deux éléments n’ont qu’un lien entre eux. Pour en changer le type, utilisez **Changer…** ou la colonne **Prédécesseurs**.
 - Des dépendances en boucle sont refusées.
 - Le type et le décalage ne se règlent qu’entre deux éléments du même projet.
 - La rubrique **Dépendances** ne compare pas les dates d’un lien réglé ainsi : elle renvoie au Gantt.

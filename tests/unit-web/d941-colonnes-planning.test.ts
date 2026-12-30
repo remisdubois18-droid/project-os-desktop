@@ -46,14 +46,13 @@ describe('colonnes proposées', () => {
 });
 
 describe('texte des cases', () => {
-  const row = { def, item, phase: false, names: new Map(), scheduled: { totalFloat: 3, freeFloat: 0, critical: false } as never, preds: ['A-1', 'A-2 (début → début, + 2 j)'], actual: { actualStart: '2027-02-01', actualEnd: null }, reference: null };
+  const row = { def, item, phase: false, names: new Map(), scheduled: { totalFloat: 3, freeFloat: 0, critical: false } as never, actual: { actualStart: '2027-02-01', actualEnd: null }, reference: null };
   it('seulement les colonnes montrées ; une information absente laisse la case vide', () => {
-    expect(planTexts(['start', 'state', 'totalFloat', 'freeFloat', 'critical', 'preds', 'deadline', 'constraint', 'actualStart', 'actualEnd', 'refEnd', 'field:lot'], row)).toEqual({
+    expect(planTexts(['start', 'state', 'totalFloat', 'freeFloat', 'critical', 'deadline', 'constraint', 'actualStart', 'actualEnd', 'refEnd', 'field:lot'], row)).toEqual({
       state: 'À faire',
       totalFloat: '3 j',
       freeFloat: '0 j',
       critical: '',
-      preds: 'A-1, A-2 (début → début, + 2 j)',
       deadline: '05/02/2027',
       constraint: 'Ne pas commencer avant le 01/02/2027',
       actualStart: '01/02/2027',
@@ -63,7 +62,7 @@ describe('texte des cases', () => {
     });
   });
   it('jalon d’étape : aucune de ces informations', () => {
-    expect(planTexts(['state', 'preds'], { ...row, item: undefined, phase: true })).toEqual({ state: '', preds: '' });
+    expect(planTexts(['state', 'deadline'], { ...row, item: undefined, phase: true })).toEqual({ state: '', deadline: '' });
   });
 });
 
