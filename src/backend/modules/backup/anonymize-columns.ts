@@ -268,13 +268,13 @@ export const LABEL_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
 /**
  * Colonnes **retirées** de l'export anonymisé (valeur rendue `null` par `row`) : ni un nom ni une adresse, mais une donnée
  * que ce fichier ne doit pas emporter.
- * - `resources_rates.amount` (BAO-5 D1) : montant du taux d'une personne ;
+ * - `resources_rates.amount` (BAO-5 D1) et `later` (D-1335) : montants du taux d'une personne ;
  * - `resources_known_people.name_key` (BAO-5 D1) : empreinte du nom d'une personne (retrouvable par essais sur des noms) ;
  */
 export const WITHHELD_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
-  resources_rates: new Set(['amount']),
+  resources_rates: new Set(['amount', 'later']),
   // D-544 : les mêmes, dans un projet partagé ; valeurs fermées et clés remises, illisibles hors de l'équipe.
-  resources_project_rates: new Set(['amount', 'sealed']),
+  resources_project_rates: new Set(['amount', 'later', 'sealed']),
   sealed_rates: new Set(['sealed']),
   sealed_notes: new Set(['sealed']),
   sealed_keys: new Set(['wrap']),

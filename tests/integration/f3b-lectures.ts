@@ -320,6 +320,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'report.latestByProject',
   'report.list',
   'resources.person',
+  'resources.rateEffect',
   'resources.capacities',
   'resources.project',
   'resources.leftovers',

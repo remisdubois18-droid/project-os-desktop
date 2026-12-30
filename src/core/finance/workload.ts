@@ -170,6 +170,19 @@ export function distributeLoadDetailed(
   return { shares: out, fallback: false };
 }
 
+/**
+ * D-1335 — parts du travail d'un élément de part et d'autre de jours donnés (`cuts`, croissants, chacun ouvrant un tronçon, compris entre le début exclu et
+ * la fin) : une part par tronçon, de somme 1, au prorata des jours de travail de la ressource ; mêmes règles et même repli que `distributeLoadDetailed`.
+ */
+export function workShares(start: string, end: string, cuts: readonly string[], days?: WorkCalendar | null): number[] {
+  const bounds = [dayNumber(start), ...cuts.map(dayNumber), dayNumber(end) + 1];
+  const spans = bounds.slice(1).map((to, i) => [bounds[i]!, to - 1] as const);
+  const cal = days === undefined ? DEPARTURE : days;
+  const weights = cal !== null && bounds[0]! >= MIN_DAY && bounds.at(-1)! - 1 <= MAX_DAY ? spans.map(([from, to]) => weightBetween(cal, from, to).inside) : [];
+  const total = weights.reduce((a, b) => a + b, 0);
+  return total > 0 ? weights.map((w) => w / total) : spans.map(([from, to]) => (to - from + 1) / (bounds.at(-1)! - bounds[0]!));
+}
+
 /** Répartition d'une charge : période → part de charge. */
 export function distributeLoad(kind: WorkloadPeriodKind, load: number, start: string | null, end: string | null, days?: WorkCalendar | null): Map<string, number> {
   return distributeLoadDetailed(kind, load, start, end, days).shares;

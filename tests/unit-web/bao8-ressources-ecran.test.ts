@@ -26,7 +26,7 @@ const item = (typeKey: string, fields: FieldValues, st: string): Item =>
 const people = { people: [{ id: 'marie', name: 'Marie Durand-PERS', aliases: [] }] };
 // 8 j à faire × 450 € = 3 600 € ; 4 j terminés × 450 € = 1 800 € ; coût prévu 5 400 €, restant 3 600 € ; coût final estimé des lignes 2 000 € → 7 400 €.
 const actions = [item('action', { responsable: 'Marie Durand-PERS', charge: 8 }, 'a_faire'), item('action', { responsable: 'Marie Durand-PERS', charge: 4 }, 'terminee')];
-const cost = (rates: { personId: string; amount: number; currency: string; unit: string }[]) => computeResourceCost(def, state, actions, { people, parts: new Map(), rates });
+const cost = (rates: { personId: string; amount: number; currency: string; unit: string }[]) => computeResourceCost(def, state, actions, { people, parts: new Map(), rates, today: '2026-12-30' });
 const summary = (envelope: number | null = null) => computeBudget(def, state, [item('ligne_budgetaire', { montant_prevu: 2000 }, 'demande')], envelope === null ? {} : { enveloppe_budgetaire: envelope });
 const html = (s: ReturnType<typeof summary>) => renderToStaticMarkup(createElement(BudgetOutlookResources, { summary: s })).replace(/\s/g, ' ');
 

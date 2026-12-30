@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { PeopleDirectory } from '../../src/core/people';
 import { chooseRate, personIdResolver, rateNotAppliedText, rateText, resolveParts, validateParts, type StoredRate } from '../../src/core/resources';
 
+const DAY = '2026-12-30';
 const ctx = { unit: 'j', currency: '€' };
 const rate = (personId: string, amount: number, unit = 'j', currency = '€'): StoredRate => ({ personId, amount, currency, unit });
 /** Empreinte d'essai (le serveur prend un condensat ; la règle ne dépend que de l'égalité). */
@@ -13,29 +14,29 @@ const keyOf = (name: string) => `k:${name}`;
 
 describe('BAO-5 — taux : appliqué seulement dans l’unité de charge et la devise du projet', () => {
   it('même unité et même devise : appliqué', () => {
-    expect(chooseRate([rate('m', 450)], ctx)).toMatchObject({ applied: { amount: 450 }, reason: null });
+    expect(chooseRate([rate('m', 450)], ctx, DAY)).toMatchObject({ applied: { amount: 450 }, reason: null });
   });
   it('« j » contre « h » : non appliqué, raison « unit » ; jamais converti', () => {
-    const c = chooseRate([rate('m', 60, 'h')], ctx);
+    const c = chooseRate([rate('m', 60, 'h')], ctx, DAY);
     expect(c).toMatchObject({ applied: null, reason: 'unit' });
     expect(rateNotAppliedText('Marie', c, ctx)).toBe('Taux de « Marie » : 60 € par h. Le projet compte la charge en j : ce taux n’est ni appliqué ni converti.');
   });
   it('devise différente : non appliqué, raison « currency »', () => {
-    const c = chooseRate([rate('m', 500, 'j', '$')], ctx);
+    const c = chooseRate([rate('m', 500, 'j', '$')], ctx, DAY);
     expect(c).toMatchObject({ applied: null, reason: 'currency' });
     expect(rateNotAppliedText('Marie', c, ctx)).toBe('Taux de « Marie » : 500 $ par j. Le budget du projet est en € : ce taux n’est ni appliqué ni converti.');
   });
   it('unité et devise différentes : les deux sont dites', () => {
-    expect(rateNotAppliedText('Marie', chooseRate([rate('m', 80, 'h', '$')], ctx), ctx)).toBe(
+    expect(rateNotAppliedText('Marie', chooseRate([rate('m', 80, 'h', '$')], ctx, DAY), ctx)).toBe(
       'Taux de « Marie » : 80 $ par h. Le projet compte la charge en j et son budget est en € : ce taux n’est ni appliqué ni converti.',
     );
   });
   it('deux taux (fusion) : aucun appliqué, même si l’un des deux seul le serait', () => {
-    expect(chooseRate([rate('m', 450), rate('x', 60, 'h')], ctx)).toMatchObject({ applied: null, reason: 'several' });
-    expect(chooseRate([rate('m', 450), rate('x', 300)], ctx).applied).toBeNull();
+    expect(chooseRate([rate('m', 450), rate('x', 60, 'h')], ctx, DAY)).toMatchObject({ applied: null, reason: 'several' });
+    expect(chooseRate([rate('m', 450), rate('x', 300)], ctx, DAY).applied).toBeNull();
   });
   it('aucun taux : rien d’appliqué, rien à dire', () => {
-    const c = chooseRate([], ctx);
+    const c = chooseRate([], ctx, DAY);
     expect(c).toMatchObject({ applied: null, reason: null });
     expect(rateNotAppliedText('Marie', c, ctx)).toBeNull();
   });
