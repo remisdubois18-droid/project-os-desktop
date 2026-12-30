@@ -108,7 +108,8 @@ export function withLink(links: readonly ShiftLink[], pred: string, succ: string
 /**
  * Écritures des successeurs à repousser quand `moved` prend ses nouvelles dates (geste) ou quand un lien est ajouté ou changé (`via`). Les clés
  * réelles des rôles sont lues par `planSpan` sur l'élément le plus récent, décalé de `days` jours de travail **de son calendrier**. Dépendances en
- * boucle ou trop d'éléments : refus, rien à écrire. Un lien posé sur un parent vaut pour ses sous-éléments (`shiftTree`), comme au recalcul.
+ * boucle : refus, rien à écrire. Le nombre n'est pas borné ici (D-1366) : le Gantt demande avant un grand geste, les autres écrans montrent leur
+ * proposition. Un lien posé sur un parent vaut pour ses sous-éléments (`shiftTree`), comme au recalcul.
  */
 export function successorWrites(
   ctx: ShiftContext,
@@ -124,10 +125,9 @@ export function successorWrites(
   });
   const parentOf = new Map(ctx.model.planTasks.map((t) => [t.id, ctx.currentItem(t.id)?.parentId ?? null]));
   const tree = shiftTree(parentOf, links, new Set(ctx.model.planTasks.filter((t) => t.category !== 'cancelled').map((t) => t.id)));
-  const plan = planSuccessorShift({ moved, tasks, links: tree.links, bars: tree.bars, calendar: ctx.team, projectItemIds: ctx.projectItemIds, ...(via ? { via: { succs: tree.withBelow(via.succ) } } : {}) });
+  const plan = planSuccessorShift({ moved, tasks, links: tree.links, bars: tree.bars, calendar: ctx.team, projectItemIds: ctx.projectItemIds, max: Number.POSITIVE_INFINITY, ...(via ? { via: { succs: tree.withBelow(via.succ) } } : {}) });
   if (plan.status === 'cycle') return { ok: false, why: M.SHIFT_CYCLE };
-  if (plan.status === 'too_many') return { ok: false, why: M.SHIFT_TOO_MANY(plan.max) };
-  if (plan.status === 'no_calendar') return { ok: true, writes: [], kept: [], note: M.SHIFT_NO_CALENDAR };
+  if (plan.status !== 'ok') return { ok: true, writes: [], kept: [], note: M.SHIFT_NO_CALENDAR };
   const w = shiftWritesOf(ctx.def, plan.shifts, ctx.currentItem, ctx.rowDays, ctx.team!);
   const writes = w.writes.map((x) => ({ item: x.item, fields: x.fields, before: x.before, ref: ctx.refOf(x.step.id), days: x.step.days }));
   const kept: { ref: string; why: M.KeptWhy | { text: string } }[] = [...plan.kept.map((k) => ({ ref: ctx.refOf(k.id), why: k.reason })), ...w.kept.map((k) => ({ ref: ctx.refOf(k.step.id), why: { text: k.why } }))];
