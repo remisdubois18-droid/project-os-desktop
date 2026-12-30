@@ -2,7 +2,8 @@
 # à arbitrer avant diffusion (docs/OPEN_QUESTIONS.md).
 appId: org.projectos.desktop
 productName: Project OS
-copyright: Project OS
+# Droits réservés au propriétaire du produit (D-1252, LICENSE) ; écrits dans les propriétés de l'exécutable et de l'installateur.
+copyright: © 2026 remisdubois18-droid. Tous droits réservés.
 directories:
   output: release
   buildResources: build
@@ -105,6 +106,9 @@ extraResources:
   # scripts/build.mjs : lisibles sans ouvrir app.asar, comme le demande chaque licence.
   - from: dist/THIRD_PARTY_NOTICES.txt
     to: THIRD_PARTY_NOTICES.txt
+  # Licence de Project OS lui-même (D-1252) : copie de `LICENSE`, exigée au contenu exact par scripts/check-package.mjs.
+  - from: dist/LICENCE-PROJECT-OS.txt
+    to: LICENCE-PROJECT-OS.txt
 # Aucune publication ni fichier latest.yml d'electron-updater (aucune dépendance à un serveur). La mise à jour de
 # l'application (D-338) passe par un avis de version signé, écrit à côté de l'installateur par `npm run update:sign`
 # (docs/exploitation/MISES_A_JOUR.md). La construction ne dépend donc pas des métadonnées git.
