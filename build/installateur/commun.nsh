@@ -229,7 +229,7 @@ Function ${POS_UN}posCountProcesses
         ${If} $posKill == "1"
           System::Call 'kernel32::OpenProcess(i 1, i 0, i R6) p .R7' ; PROCESS_TERMINATE
           ${If} $R7 P<> 0
-            System::Call 'kernel32::TerminateProcess(p R7, i 0)'
+            System::Call 'kernel32::TerminateProcess(p R7, i 1)'
             System::Call 'kernel32::CloseHandle(p R7)'
           ${EndIf}
         ${EndIf}

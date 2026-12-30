@@ -45,11 +45,11 @@ on:
         default: ''
         type: string
       e2e_parts:
-        description: Parts des parcours d'écran Windows (une tâche par part ; une seule part dépasse 2 h depuis la version 2) ; « equipe » = seulement la recette de l'équipe sur un partage réseau, « mise-a-jour » = seulement le passage de la version principale à celle-ci (portée installateur)
+        description: Parts des parcours d'écran Windows (une tâche par part ; une seule part dépasse 2 h depuis la version 2) ; « equipe » = seulement la recette de l'équipe sur un partage réseau, « mise-a-jour » = seulement le passage de la version principale à celle-ci, « installation » = seulement les essais de l'installateur (portée installateur)
         required: false
         default: '4'
         type: choice
-        options: ['1', '2', '3', '4', '5', '6', '7', '8', 'equipe', 'mise-a-jour']
+        options: ['1', '2', '3', '4', '5', '6', '7', '8', 'equipe', 'mise-a-jour', 'installation']
       e2e_files:
         description: Parcours ciblés, fichiers tests/e2e/….spec.ts séparés par une espace (une seule part) ; vide = tous
         required: false
@@ -62,7 +62,7 @@ permissions:
 concurrency:
   # Une seule recette complète à la fois par étendue ; une recette ciblée (quelques fichiers, une machine) n'attend pas la
   # fin d'une recette complète (échéance de la version 2, 24/12/2026).
-  group: recette-windows-${{ inputs.scope || 'demande' }}-${{ (inputs.vitest_files || inputs.e2e_files || inputs.e2e_parts == 'equipe' || inputs.e2e_parts == 'mise-a-jour') && 'ciblee' || 'complete' }}
+  group: recette-windows-${{ inputs.scope || 'demande' }}-${{ (inputs.vitest_files || inputs.e2e_files || inputs.e2e_parts == 'equipe' || inputs.e2e_parts == 'mise-a-jour' || inputs.e2e_parts == 'installation') && 'ciblee' || 'complete' }}
   cancel-in-progress: false
 
 env:
@@ -118,8 +118,9 @@ jobs:
           # Parcours d'écran (version 2) : une part et tous les fichiers, sauf lancement manuel qui en décide autrement.
           e2e_nb_parts=1
           e2e_files=
-          # Recettes à part (portée installateur) : l'équipe à trois applications installées, sur un vrai partage réseau (« equipe »), et le
-          # passage de la version principale à celle-ci (« mise-a-jour ») : une machine de plus chacune au lancement manuel, ou l'une seule.
+          # Recettes à part (portée installateur) : l'équipe à trois applications installées, sur un vrai partage réseau (« equipe »), le
+          # passage de la version principale à celle-ci (« mise-a-jour ») et les essais de l'installateur (« installation », D-1428) :
+          # une machine de plus chacune au lancement manuel, ou l'une seule.
           a_part='[]'
           seule=non
           if [ "$EVENT" = "workflow_dispatch" ]; then
@@ -137,12 +138,12 @@ jobs:
             # Parcours d'écran : même règle que pour Vitest (4 parts par défaut, une seule quand des fichiers sont nommés ; un nom
             # hors du motif refuse toute la demande et n'est pas recopié dans les sorties).
             case "${IN_E2E_PARTS:-4}" in
-              [1-8]) e2e_nb_parts="${IN_E2E_PARTS:-4}"; a_part='["equipe","mise-a-jour"]' ;;
-              equipe|mise-a-jour)
+              [1-8]) e2e_nb_parts="${IN_E2E_PARTS:-4}"; a_part='["equipe","mise-a-jour","installation"]' ;;
+              equipe|mise-a-jour|installation)
                 a_part="[\"$IN_E2E_PARTS\"]"; seule=oui
-                if [ "$IN_SCOPE" != "installateur" ] || [ -n "${IN_E2E_FILES:-}" ]; then echo "demande refusée : la recette de l'équipe et celle de la mise à jour se jouent avec la portée installateur, sans e2e_files"; autorise=false; fi
+                if [ "$IN_SCOPE" != "installateur" ] || [ -n "${IN_E2E_FILES:-}" ]; then echo "demande refusée : les recettes de l'équipe, de la mise à jour et de l'installation se jouent avec la portée installateur, sans e2e_files"; autorise=false; fi
                 ;;
-              *) echo "demande refusée : e2e_parts doit être un nombre entier de 1 à 8, equipe ou mise-a-jour"; autorise=false ;;
+              *) echo "demande refusée : e2e_parts doit être un nombre entier de 1 à 8, equipe, mise-a-jour ou installation"; autorise=false ;;
             esac
             parcours=$(jq -cn --arg f "${IN_E2E_FILES:-}" '$f | split(" ") | map(select(. != ""))')
             if [ "$parcours" != '[]' ]; then
@@ -894,6 +895,27 @@ jobs:
         run: |
           node scripts/check-package.mjs release/win-unpacked
           exit $LASTEXITCODE
+      - name: Same application under the next version number (an update for the installation trials, never uploaded)
+        if: ${{ matrix.part == 'installation' }}
+        timeout-minutes: 20
+        shell: pwsh
+        run: |
+          $v = [version](Get-Content -Raw package.json | ConvertFrom-Json).version
+          $env:POS_APP_PRETE = Join-Path (Get-Location) 'release/win-unpacked'
+          node node_modules/electron-builder/cli.js --win nsis --x64 --prepackaged release/win-unpacked '-c.directories.output=release-suivante' "-c.extraMetadata.version=$($v.Major).$($v.Minor).$($v.Build + 1)" --publish never
+          exit $LASTEXITCODE
+      - name: Installation trials (one account, all accounts, another folder, update options, wizard, shortcuts, registry, leftovers)
+        # D-1428 : l'installateur diffusé et le même sous le numéro suivant, posés l'un par-dessus l'autre puis retirés. Rien n'est ignoré :
+        # chaque point manqué est dit au journal et fait échouer la part.
+        if: ${{ matrix.part == 'installation' }}
+        timeout-minutes: 45
+        shell: pwsh
+        run: |
+          $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
+          $suivant = @(Get-ChildItem 'release-suivante/Project-OS-Setup-*.exe')
+          if ($suivant.Count -ne 1) { throw 'NEXT_INSTALLER_MISSING' }
+          ./scripts/windows/essais-installation.ps1 -Installateur (Join-Path (Get-Location) "release/Project-OS-Setup-$version.exe") -Suivant $suivant[0].FullName
+          exit $LASTEXITCODE
       - name: Recette package for the journeys (Node debugger fuse kept for Playwright only; installed over, never uploaded)
         # Recette de décembre 2026 (run 49052240207) : depuis SEC-02, le paquet diffusé coupe EnableNodeCliInspectArguments ;
         # Playwright, qui lance l'application avec --inspect=0, ne s'y attache plus (« electron.launch: Timeout » sur chaque
@@ -934,7 +956,7 @@ jobs:
           Write-Host ("[recette] écran : {0}" -f [System.Windows.Forms.Screen]::PrimaryScreen.Bounds)
       - name: End-to-end journeys on the installed application
         id: parcours
-        if: ${{ matrix.part != 'equipe' && matrix.part != 'mise-a-jour' }}
+        if: ${{ matrix.part != 'equipe' && matrix.part != 'mise-a-jour' && matrix.part != 'installation' }}
         # D-226 : même arrêt propre à 140 min que sur les sources (--global-timeout), sous le plafond de 150 min.
         # D-227 : passe principale SANS LibreOffice, comme sur les sources : l'application installée ignore
         # PROJECT_OS_CONVERTER ; les parcours « sans LibreOffice » ne peuvent voir son absence qu'ici.
@@ -1038,6 +1060,20 @@ jobs:
           $code = $LASTEXITCODE
           Write-Host "[recette] mise-a-jour exit=$code"
           if ($code -eq 0 -and -not (Select-String -LiteralPath $log -Pattern '^\s*1 passed' -Quiet)) { throw 'MISE_A_JOUR_NON_JOUEE' }
+          exit $code
+      - name: Real installer started while someone is typing (the text comes back)
+        # D-1425 : l'application installée se ferme d'elle-même à la demande du vrai installateur, saisie à l'abri. Un parcours ignoré vaut un échec.
+        if: ${{ matrix.part == 'installation' }}
+        timeout-minutes: 20
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'e2e-installee.log'
+          $env:POS_E2E_CAPTURE_FERMETURE = '1'
+          $env:POS_INSTALLATEUR = Join-Path (Get-Location) "release/Project-OS-Setup-$((Get-Content -Raw package.json | ConvertFrom-Json).version).exe"
+          cmd /c "node scripts/run-e2e.mjs tests/e2e/d1425-fermeture-installateur.spec.ts --trace off 2>&1" | Tee-Object -FilePath $log
+          $code = $LASTEXITCODE
+          Write-Host "[recette] fermeture par l'installateur exit=$code"
+          if ($code -eq 0 -and -not (Select-String -LiteralPath $log -Pattern '^\s*3 passed' -Quiet)) { throw 'FERMETURE_NON_JOUEE' }
           exit $code
       - name: Screen state of failed journeys (installee)
         # D-453 : arbre de l'écran au moment de chaque échec (error-context.md de Playwright), imprimé borné, et captures

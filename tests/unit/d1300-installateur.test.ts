@@ -96,4 +96,23 @@ describe('script de l’installateur', () => {
     expect(codes).toEqual(['3', '4', '5', '6', '7']);
     for (const c of codes) expect(guide, `code ${c}`).toMatch(new RegExp(`^\\| ${c} \\|`, 'm'));
   });
+
+  it('l’application est priée de se fermer avant d’être arrêtée, et un arrêt d’office se reconnaît à son code (D-1425)', () => {
+    const stop = common.slice(common.indexOf('Function ${POS_UN}posStopApp'));
+    const order = ['Call ${POS_UN}posAskApp', 'Call ${POS_UN}posWaitApp', 'posStopNow:'].map((s) => stop.lastIndexOf(s));
+    expect(order.every((at) => at > 0)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    // Même valeur dans les essais Windows : 0 dit « fermée d'elle-même ».
+    expect(code.match(/TerminateProcess\(.*?\)/g)).toEqual(['TerminateProcess(p R7, i 1)']);
+    expect(readFileSync(resolve('scripts/windows/essais-installation.ps1'), 'utf8')).toContain('$p.HasExited -and $p.ExitCode -eq 0');
+  });
+
+  it('script de stratégie de groupe du guide : la clé lue est celle qu’écrit l’installateur (D-1429)', async () => {
+    const { UUID } = (await import('builder-util-runtime')) as unknown as { UUID: { v5(name: string, namespace: unknown): string; parse(text: string): unknown } };
+    const target = readFileSync(resolve('node_modules/app-builder-lib/out/targets/nsis/NsisTarget.js'), 'utf8');
+    const namespace = UUID.parse(/ELECTRON_BUILDER_NS_UUID = .*UUID\.parse\("([0-9a-f-]{36})"\)/.exec(target)![1]!);
+    const appId = /^appId: (\S+)$/m.exec(readFileSync(resolve('electron-builder.yml'), 'utf8'))![1]!;
+    const guide = readFileSync(resolve('docs/exploitation/GUIDE_DSI.md'), 'utf8');
+    expect(guide).toContain(`CurrentVersion\\Uninstall\\${UUID.v5(appId, namespace)}\n`);
+  });
 });
