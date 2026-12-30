@@ -86,6 +86,8 @@ export interface ProjectCopyResult {
   /** Projet tiré d'un modèle (D-994, D-995) : réunions, une série comptant pour toutes les siennes, et automatismes créés. */
   meetingsDone?: number;
   flowsDone?: number;
+  /** Les jours de travail propres au projet d'origine ne se lisent pas : le projet créé suit ceux de l'équipe (D-1367). */
+  workdaysUnread?: true;
   /** Ce qui n'est pas copié par choix ou par règle (dit avant le clic et au bilan). */
   skipped: PlanSkipped;
   complete: boolean;
@@ -103,8 +105,8 @@ export interface ProjectCopyTarget {
   projectFields: readonly FieldDef[];
   /** Projet qui existe déjà (D-637) : rien n'est créé que les éléments, et ses étiquettes de même nom servent. */
   into?: { project: Project; labels: LabelState['labels'] } | undefined;
-  /** Jours de travail propres au projet copié (D-1367). */
-  workdays?: WorkcalProjectDays | undefined;
+  /** Jours de travail propres au projet copié (D-1367) ; `null` : illisibles. */
+  workdays?: WorkcalProjectDays | null | undefined;
   /** Reçoit l'identifiant neuf de chaque élément d'origine. */
   onMade?: ((sourceId: string, made: Item) => void) | undefined;
 }
@@ -151,6 +153,7 @@ export async function runProjectCopy(call: CopyCall, target: ProjectCopyTarget, 
     runsheetsTotal: plan.runsheets.length,
     runsheetsRefused: 0,
     skipped: plan.skipped,
+    ...(target.workdays === null ? { workdaysUnread: true as const } : {}),
     complete: false,
   };
   const stop = options.shouldStop ?? (() => false);
@@ -468,7 +471,7 @@ export async function performProjectCopy(call: CopyCall, args: PerformArgs, atom
     const state = (await call('workcal.get')) as WorkcalState;
     // Jours de travail du projet, que la copie garde : seulement pour une nouvelle date de début (D-639).
     const team = args.dates.mode === 'start' ? calendarFor(null, calendarsForProject(state, args.sourceId)).calendar : null;
-    const workdays = state.projects?.find((p) => p.projectId === args.sourceId)?.days ?? undefined;
+    const workdays = state.projects?.find((p) => p.projectId === args.sourceId)?.days;
     const planned = planProjectCopy({ ...source.input, typeKeys: args.typeKeys, dates: args.dates, workday: team ? (iso) => iso >= MIN_DATE && iso <= MAX_DATE && isWorkday(team, iso) : undefined });
     if (!planned.ok) return { refusal: planned.message, result: null };
     const copy = (c: CopyCall) => withExpected(c, method.definition, runProjectCopy(

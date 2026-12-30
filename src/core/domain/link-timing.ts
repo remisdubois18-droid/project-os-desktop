@@ -81,7 +81,7 @@
  */
 import type { MethodDefinition } from '../contracts/method';
 import { dayNumber, fromDayNumber, isIsoDate } from './dates';
-import { halfCalendar, halfOfPlace, halvesFit, openPlace, toHalves, type DayHalves } from './day-halves';
+import { fitsHours, halfCalendar, halfOfPlace, halvesFit, toHalves, type DayHalves } from './day-halves';
 import { findType } from './method-model';
 import { decimalText } from './text';
 import { workdayGap } from './workday-spans';
@@ -155,17 +155,34 @@ export function shiftWorkdays(cal: WorkCalendar, iso: string, n: number): string
  * 2000 à 2999.
  */
 export function spanFrom(cal: WorkCalendar, iso: string, days: number, milestone: boolean): TimedTask | null {
-  const first = isWorkday(cal, iso) ? iso : shiftWorkdays(cal, iso, 1);
-  const start = first === null || milestone ? first : openPlace(cal, first);
-  const end = start === null || milestone || days <= 1 ? start : shiftWorkdays(cal, start, days - 1);
-  return start === null || end === null ? null : { start, end, milestone };
+  return placeFor(cal, isWorkday(cal, iso) ? iso : shiftWorkdays(cal, iso, 1), days, milestone, 1);
 }
 
 /** Période de `days` jours de travail (au moins un) qui finit à `iso`, ou au dernier jour de travail d'avant. */
 export function spanUntil(cal: WorkCalendar, iso: string, days: number, milestone: boolean): TimedTask | null {
-  const end = isWorkday(cal, iso) ? iso : shiftWorkdays(cal, iso, -1);
-  const start = end === null || milestone || days <= 1 ? end : shiftWorkdays(cal, end, -(days - 1));
-  return start === null || end === null ? null : { start, end, milestone };
+  return placeFor(cal, isWorkday(cal, iso) ? iso : shiftWorkdays(cal, iso, -1), days, milestone, -1);
+}
+
+/**
+ * Période de `days` places depuis `from` (son début si `way` vaut 1, sa fin si -1). En demi-journées, elle avance dans ce sens jusqu'à ne plus commencer ni
+ * finir sur une moitié que la personne ne travaille pas : la marque n'y compterait pas, et la tâche s'allongerait à chaque recalcul.
+ */
+function placeFor(cal: WorkCalendar, from: string | null, days: number, milestone: boolean, way: 1 | -1): TimedTask | null {
+  const other = (at: string): string | null => (milestone || days <= 1 ? at : shiftWorkdays(cal, at, way * (days - 1)));
+  const span = (at: string | null): TimedTask | null => {
+    const to = at === null ? null : other(at);
+    return at === null || to === null ? null : way === 1 ? { start: at, end: to, milestone } : { start: to, end: at, milestone };
+  };
+  const first = span(from);
+  if (first === null || milestone || !cal.halfOf) return first;
+  let [t, at] = [first, from!];
+  for (let tries = 2 * days + 14; tries > 0 && !fitsHours(cal, t); tries -= 1) {
+    const next = shiftWorkdays(cal, at, way);
+    const to = span(next);
+    if (next === null || to === null) return null;
+    [t, at] = [to, next];
+  }
+  return t;
 }
 
 /**
@@ -236,18 +253,18 @@ export const workedMorning = (c: WorkCalendar, at: string): string => (c.halfOf 
  * 0 jour », exactement la formule de BAO-3.
  */
 /**
- * Bout d'une tâche décalé de `lag` jours de travail (deux places par jour en demi-journées, `day-halves.ts`) : à partir d'un jour chômé, un matin reste un
- * matin et un soir reste un soir.
+ * Place décalée de `lag` jours de travail (deux places par jour en demi-journées, `day-halves.ts`). À partir d'un jour chômé : un début (`side`) posé
+ * au matin arrive un matin, une fin arrive un soir ; sans `side` (une tâche déplacée), un matin reste un matin et un soir reste un soir.
  */
-function lagged(c: WorkCalendar, iso: string, lag: number): string | null {
-  const onward = c.halfOf !== undefined && lag !== 0 && !isWorkday(c, iso) && lag > 0 === (halfOfPlace(iso) === 0);
+export function lagged(c: WorkCalendar, iso: string, lag: number, side: Side = halfOfPlace(iso) === 0 ? 'start' : 'end'): string | null {
+  const onward = c.halfOf !== undefined && lag !== 0 && !isWorkday(c, iso) && (side === 'start' ? lag > 0 && halfOfPlace(iso) === 0 : lag < 0);
   return shiftWorkdays(c, iso, onward ? lag - Math.sign(lag) : lag);
 }
 
 export function linkGap(c: WorkCalendar, type: DependencyType, lag: number, p: TimedTask, s: TimedTask): number | null {
   const ps = predSide(type, p);
   const ss = succSide(type, s);
-  const pv = lagged(c, dayOf(p, ps), lag);
+  const pv = lagged(c, dayOf(p, ps), lag, ps);
   if (pv === null) return null;
   const sDay = dayOf(s, ss);
   if (ps === 'end' && ss === 'start') return gapTo(c, pv, dayBefore(sDay));

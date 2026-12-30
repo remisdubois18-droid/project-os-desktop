@@ -13,6 +13,10 @@ import { chanceOfEnd } from '../../src/core/whatif/chance';
 const week = createWorkCalendar({ weekdays: [1, 2, 3, 4, 5] });
 /** Mercredi travaillé le matin seulement. */
 const shortWednesday = createWorkCalendar({ weeks: [[1, 2, { day: 3, part: 'am' }, 4, 5]] });
+const afternoons = createWorkCalendar({ weeks: [[1, 2, 3, 4, 5].map((day) => ({ day, part: 'pm' as const }))] });
+const mornings = createWorkCalendar({ weeks: [[1, 2, 3, 4, 5].map((day) => ({ day, part: 'am' as const }))] });
+/** Lundi matin, mardi après-midi, mercredi entier, jeudi matin, vendredi après-midi. */
+const mixed = createWorkCalendar({ weeks: [[{ day: 1, part: 'am' }, { day: 2, part: 'pm' }, 3, { day: 4, part: 'am' }, { day: 5, part: 'pm' }]] });
 const PM: DayHalves = { start: true, end: false };
 const NOON: DayHalves = { start: false, end: true };
 
@@ -148,6 +152,65 @@ describe('suivantes repoussées', () => {
   });
 });
 
+describe('une personne qui ne travaille que le matin ou que l’après-midi', () => {
+  const apply = (tasks: RescheduleTask[], links: RescheduleLink[] = []) => recalc(tasks, links).moves.reduce((l, m) => l.map((t) => (t.id === m.id ? { ...t, start: m.start, end: m.end, halves: m.halves } : t)), tasks);
+  const shown = (t: RescheduleTask) => [t.start, t.end, t.halves?.start ?? false, t.halves?.end ?? false];
+
+  it('l’après-midi : une tâche d’un jour ne finit jamais à midi, et ne s’allonge pas à chaque recalcul', () => {
+    let tasks = [task('a', '2027-01-11', '2027-01-12', { halves: NOON }), task('b', '2027-01-11', '2027-01-11', { calendar: afternoons })];
+    const links: RescheduleLink[] = [{ pred: 'a', succ: 'b', type: 'ff' }];
+    for (let n = 0; n < 8; n += 1) {
+      tasks = apply(tasks, links);
+      expect(shown(tasks[1]!), `passage ${n}`).toEqual(['2027-01-12', '2027-01-12', false, false]);
+    }
+  });
+  it('le matin : « finir au plus tard le » et « finir exactement le » gardent une demi-journée', () => {
+    for (const type of ['fnlt', 'mfo'] as const) {
+      const at = [task('a', '2027-01-07', '2027-01-07', { calendar: mornings, halves: NOON, constraint: { type, date: '2027-01-06' } })];
+      expect(shown(apply(at)[0]!), type).toEqual(['2027-01-06', '2027-01-06', false, true]);
+    }
+  });
+  it('une date exacte où la demi-journée ne tient pas compte plus qu’elle : la tâche prend la journée, une fois', () => {
+    // Lundi matin, puis mardi après-midi : un jour et demi à partir du lundi finirait mardi à midi.
+    const at = [task('a', '2027-01-06', '2027-01-07', { calendar: mixed, halves: NOON, constraint: { type: 'mso', date: '2027-01-04' } })];
+    const once = apply(at);
+    expect(shown(once[0]!)).toEqual(['2027-01-04', '2027-01-05', false, false]);
+    expect(apply(once)).toEqual(once);
+  });
+  it('une suivante repoussée par un geste garde sa durée', () => {
+    const p = planSuccessorShift({
+      moved: { id: 'a', start: '2027-01-11', end: '2027-01-12', halves: NOON },
+      tasks: [{ ...task('a', '2027-01-08'), category: 'todo' }, { ...task('b', '2027-01-08'), category: 'todo', calendar: afternoons }] as ShiftTask[],
+      links: [{ pred: 'a', succ: 'b', type: 'ff' }],
+      calendar: week,
+    });
+    expect(p.status === 'ok' && p.shifts.map((s) => [s.start, s.end, s.halves, s.days])).toEqual([['2027-01-12', '2027-01-12', { start: false, end: false }, 2]]);
+  });
+});
+
+describe('contraintes et parents en demi-journées', () => {
+  it('commencer l’après-midi, c’est encore « au plus tard » ce jour-là', () => {
+    const tasks = [task('a', '2027-01-06', '2027-01-06', { halves: NOON }), task('b', '2027-01-06', '2027-01-06', { constraint: { type: 'snlt', date: '2027-01-06' } })];
+    const r = recalc(tasks, [{ pred: 'a', succ: 'b' }]);
+    expect(placeOf(r, tasks, 'b')).toBe('2027-01-06 pm / 2027-01-07 midi');
+    expect(r.fixed).toEqual([]);
+  });
+  it('« ne pas finir avant le » un jour chômé : une tâche qui y finit déjà ne bouge pas', () => {
+    const tasks = [task('x', '2027-01-04', '2027-01-04', { halves: PM }), task('b', '2027-01-07', '2027-01-09', { constraint: { type: 'fnet', date: '2027-01-09' } })];
+    expect(recalc(tasks).moves).toEqual([]);
+  });
+  it('un parent dont le premier sous-élément est un jalon commence ce matin-là, comme en jours entiers', () => {
+    const tasks = [task('p', '2027-01-04', '2027-01-08', { hasChildren: true }), task('j', '2027-01-04', '2027-01-04', { parentId: 'p', milestone: true }), task('t', '2027-01-06', '2027-01-08', { parentId: 'p' }), task('s', '2027-01-04', '2027-01-05'), task('x', '2027-01-11', '2027-01-11', { halves: PM })];
+    expect(recalc(tasks, [{ pred: 'p', succ: 's', type: 'ss' }]).moves).toEqual([]);
+    expect(halvesOver([{ start: '2027-01-04', end: '2027-01-04', milestone: true }, { start: '2027-01-04', end: '2027-01-05', halves: PM }], { start: '2027-01-04', end: '2027-01-05' })).toBeUndefined();
+  });
+  it('un lien ajouté depuis un parent suit les demi-journées de sa barre', () => {
+    const at = (halves: DayHalves | undefined) => planSuccessorShift({ moved: { id: 'p', start: '2027-01-04', end: '2027-01-05', halves }, tasks: [{ ...task('p', '2027-01-04', '2027-01-05'), category: 'todo' }, { ...task('s', '2027-01-04'), category: 'todo' }] as ShiftTask[], links: [{ pred: 'p', succ: 's' }], calendar: week });
+    const first = (p: ReturnType<typeof at>) => p.status === 'ok' && p.shifts.map((s) => [s.start, s.end]);
+    expect([first(at(NOON)), first(at(undefined))]).toEqual([[['2027-01-05', '2027-01-06']], [['2027-01-06', '2027-01-06']]]);
+  });
+});
+
 describe('charge et chance de tenir la date', () => {
   it('la charge d’une demi-journée compte pour moitié à ses bornes', () => {
     // Du vendredi au lundi, vendredi l'après-midi seulement : un tiers, deux tiers.
@@ -167,16 +230,27 @@ describe('charge et chance de tenir la date', () => {
   });
 });
 
+describe('chance de tenir la date, jours chômés', () => {
+  it('une tâche posée sur une fin de semaine dure un jour, avec ou sans demi-journée ailleurs', () => {
+    const one = (id: string, start: string, end: string, halves?: DayHalves) => ({ id, start, end, milestone: false, calendar: null, state: 'todo' as const, progress: 0, spread: 'sure' as const, halves });
+    const run = (halves?: DayHalves) => chanceOfEnd({ tasks: [one('a', '2027-01-09', '2027-01-10'), one('b', '2027-01-09', '2027-01-10'), one('d', '2027-01-11', '2027-01-11'), one('c', '2027-01-04', '2027-01-05', halves)], links: [{ pred: 'a', succ: 'b' }, { pred: 'b', succ: 'd' }], risks: [], calendar: week, today: '2027-01-04' })!;
+    expect([run().ends.at(-1), run(NOON).ends.at(-1)]).toEqual(['2027-01-13', '2027-01-13']);
+  });
+});
+
 describe('une demi-journée ailleurs ne change rien aux tâches en jours entiers', () => {
-  const RUNS = 400;
-  let seed = 20270104;
+  const RUNS = Number(process.env['D1368_RUNS'] ?? 400);
+  /** « mulberry32 » : une suite longue, la même à chaque passage. */
+  let seed = Number(process.env['D1368_SEED'] ?? 20270104);
   const rnd = (n: number): number => {
-    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-    return Math.floor((seed / 0x7fffffff) * n);
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return Math.floor((((t ^ (t >>> 14)) >>> 0) / 4294967296) * n);
   };
   const dayOf = (n: number): string => new Date(Date.UTC(2027, 0, 4 + n)).toISOString().slice(0, 10);
   const TYPES: DependencyType[] = ['fs', 'ss', 'ff', 'sf'];
-  const cals = [null, null, shortWednesday, createWorkCalendar({ weekdays: [2, 3, 4, 5, 6] })];
+  const cals = [null, null, shortWednesday, createWorkCalendar({ weekdays: [2, 3, 4, 5, 6] }), afternoons, mornings, mixed];
   /** Au plus un lien par paire de tâches, comme dans un projet. */
   const randomLinks = (count: number, least: number) => {
     const all = Array.from({ length: count }, () => {
@@ -185,32 +259,36 @@ describe('une demi-journée ailleurs ne change rien aux tâches en jours entiers
     });
     return [...new Map(all.map((l) => [`${l.pred} ${l.succ}`, l])).values()];
   };
+  /** Une fois sur deux, la première tâche est le parent des deux suivantes. */
+  const withParent = <T extends { id: string }>(tasks: T[]): (T & { parentId?: string; hasChildren?: boolean })[] =>
+    rnd(2) ? tasks.map((t, i) => (i === 0 ? { ...t, milestone: false, hasChildren: true } : i < 3 ? { ...t, parentId: 't0' } : t)) : tasks;
   /** Tâche marquée, sans lien : elle fait seulement passer le calcul en demi-journées. */
   const stray = { start: '2027-01-04', end: '2027-01-05', milestone: false, halves: PM };
 
   it(`${RUNS} plannings au hasard : mêmes marges, mêmes dates, mêmes suivantes`, () => {
     for (let run = 0; run < RUNS; run += 1) {
-      const tasks = Array.from({ length: 6 }, (_, i): RescheduleTask => {
+      const tasks = withParent(Array.from({ length: 6 }, (_, i): RescheduleTask => {
         const start = rnd(25);
         const milestone = rnd(6) === 0;
-        const type = (['snet', 'fnlt', 'fnet', 'mso', 'mfo', 'snlt'] as const)[rnd(6)]!;
+        const type = (['snet', 'fnlt', 'fnet', 'mso', 'mfo', 'snlt', 'alap'] as const)[rnd(7)]!;
         const started = rnd(6) === 0;
         return {
           ...task(`t${i}`, dayOf(start), dayOf(milestone ? start : start + rnd(6))),
           milestone,
           calendar: cals[rnd(cals.length)]!,
-          ...(rnd(5) === 0 ? { constraint: { type, date: dayOf(rnd(30)) } } : {}),
+          ...(rnd(4) === 0 ? { constraint: { type, date: type === 'alap' ? null : dayOf(rnd(30)) } } : {}),
+          ...(rnd(6) === 0 ? { deadline: dayOf(rnd(35)) } : {}),
           ...(started && !milestone ? { actualStart: dayOf(start), percentComplete: 50, category: 'active' as const } : {}),
         };
-      });
+      }));
       const links = randomLinks(7, -1);
       const more = rnd(2) ? { statusDate: dayOf(8) } : {};
       const whole = recalc(tasks, links, more);
       const half = recalc([...tasks, { ...task('x', stray.start, stray.end, { halves: PM }), actualStart: null }], links, more);
       const plain = (r: typeof whole) => r.moves.filter((m) => m.id !== 'x').map(({ halves, ...m }) => (expect(halves ?? { start: false, end: false }).toEqual({ start: false, end: false }), m)).sort((a, b) => a.id.localeCompare(b.id));
       expect(plain(half), `recalcul ${run}`).toEqual(plain(whole));
-      const cpm = (list: CriticalPathTask[]) => criticalPath({ tasks: list, links, calendar: week }).tasks.filter((t) => t.id !== 'x').map((t) => [t.id, t.duration, t.freeFloat, t.totalFloat]);
-      const list = tasks.map((t) => ({ id: t.id, start: t.start, end: t.end, milestone: t.milestone, calendar: t.calendar }));
+      const cpm = (list: CriticalPathTask[]) => criticalPath({ tasks: list, links, calendar: week }).tasks.filter((t) => t.id !== 'x').map((t) => [t.id, t.duration, t.freeFloat, t.totalFloat, t.earlyStart, t.earlyFinish, t.lateStart, t.lateFinish]);
+      const list = tasks.map((t) => ({ id: t.id, start: t.start, end: t.end, milestone: t.milestone, calendar: t.calendar, deadline: t.deadline ?? null, constraint: t.constraint ?? null }));
       expect(cpm([...list, { id: 'x', ...stray }]), `marges ${run}`).toEqual(cpm(list));
       const moved = { id: 't0', start: dayOf(rnd(30)), end: '' };
       moved.end = tasks[0]!.milestone ? moved.start : dayOf(40);
@@ -240,6 +318,38 @@ describe('une demi-journée ailleurs ne change rien aux tâches en jours entiers
         const was = workDuration(before.get(t.id)!.calendar ?? week, before.get(t.id) as TimedTask);
         // Une tâche écrite sur des jours chômés n'a pas de durée à garder.
         if (!t.milestone && was > 0) expect(workDuration(t.calendar ?? week, t as TimedTask), `durée ${run} ${t.id}`).toBe(was);
+      }
+    }
+  });
+
+  it(`${RUNS} plannings en demi-journées avec parents, contraintes et dates limites : un second recalcul ne bouge rien, chaque durée est gardée`, () => {
+    for (let run = 0; run < RUNS; run += 1) {
+      const tasks = withParent(Array.from({ length: 6 }, (_, i): RescheduleTask => {
+        const start = rnd(20);
+        const milestone = rnd(7) === 0;
+        const type = (['snet', 'fnlt', 'fnet', 'mso', 'mfo', 'snlt', 'alap'] as const)[rnd(7)]!;
+        return {
+          ...task(`t${i}`, dayOf(start), dayOf(milestone ? start : start + rnd(5))),
+          milestone,
+          calendar: cals[rnd(cals.length)]!,
+          halves: { start: rnd(2) === 0, end: rnd(2) === 0 },
+          ...(rnd(3) === 0 ? { constraint: { type, date: type === 'alap' ? null : dayOf(rnd(30)) } } : {}),
+          ...(rnd(6) === 0 ? { deadline: dayOf(rnd(35)) } : {}),
+          ...(rnd(6) === 0 && !milestone ? { actualStart: dayOf(start), percentComplete: 50, category: 'active' as const } : {}),
+        };
+      }));
+      const links = randomLinks(6, 0);
+      const settle = (list: typeof tasks) => recalc(list, links).moves.reduce((l, m) => l.map((t) => (t.id === m.id ? { ...t, start: m.start, end: m.end, halves: m.halves } : t)), list);
+      const once = settle(tasks);
+      // « Le plus tard possible » se place en dernier : ce qui la suit peut alors se rapprocher d'une demi-journée, une seule fois.
+      const after = tasks.some((t) => t.constraint?.type === 'alap') ? settle(once) : once;
+      expect(recalc(after, links).moves, `stable ${run}`).toEqual([]);
+      for (const [i, t] of after.entries()) {
+        const was = workDuration(t.calendar ?? week, tasks[i] as TimedTask);
+        const now = workDuration(t.calendar ?? week, t as TimedTask);
+        // Une date exacte où la demi-journée ne tient pas (l'autre bout serait hors des heures de la personne) prend une demi-journée de plus, une fois.
+        const exact = t.constraint?.type === 'mso' || t.constraint?.type === 'mfo';
+        if (!t.milestone && was > 0 && !t.actualStart) expect(exact && now === was + 0.5 ? was : now, `durée ${run} ${t.id}`).toBe(was);
       }
     }
   });

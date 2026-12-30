@@ -127,6 +127,8 @@ export function summarize(
   items: readonly SummaryItem[],
   entries: readonly TimeEntry[],
   estimates: readonly RemainingEstimate[],
+  /** Éléments qui ont des sous-éléments : leur avancement vient d'eux, celui noté avant ne dit rien de leur propre charge (D-1365). */
+  parents: ReadonlySet<string> = new Set(),
 ): TimesheetSummaryCore {
   const types = new Map(workload.types.map((t, i) => [t.typeKey, { cfg: t, order: i }]));
   const byItem = new Map<string, TimeEntry[]>();
@@ -158,7 +160,7 @@ export function summarize(
     else if (applied) [remaining, remainingSource] = [roundAmount(applied.remaining), 'reestimated'];
     else if (planned !== null) [remaining, remainingSource] = [roundAmount(Math.max(planned - actual, 0)), 'computed'];
     else [remaining, remainingSource] = [null, 'none'];
-    const progress = remainingSource === 'computed' ? leftByProgress(planned!, remaining!, it.percentComplete) : null;
+    const progress = remainingSource === 'computed' && !parents.has(it.id) ? leftByProgress(planned!, remaining!, it.percentComplete) : null;
     rows.push({
       itemId: it.id,
       typeKey: it.typeKey,

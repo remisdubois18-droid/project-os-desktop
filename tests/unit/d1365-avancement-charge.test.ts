@@ -54,6 +54,12 @@ describe('D-1365 — l’avancement compte dans la charge', () => {
     expect(total(action(FIELDS, { percentComplete: 80, state: doneState }))).toBe(0);
   });
 
+  it('l’avancement noté avant que l’élément ait des sous-éléments ne réduit plus sa propre charge', () => {
+    const a = action(FIELDS, { percentComplete: 80, actualStart: '2026-10-05' });
+    expect(leftToDo(summarize(def, workload, [a], [], []).rows[0]!)).toBe(2);
+    expect(leftToDo(summarize(def, workload, [a], [], [], new Set([a.id])).rows[0]!)).toBe(10);
+  });
+
   it('le tableau « Temps » garde son reste et son écart, et dit ce que la charge compte', () => {
     const a = action(FIELDS, { percentComplete: 80, actualStart: '2026-10-05' });
     const { rows: [row], totals } = summarize(def, workload, [a], [], []);

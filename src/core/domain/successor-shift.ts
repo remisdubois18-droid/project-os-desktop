@@ -22,7 +22,7 @@
  */
 import type { StateCategory } from '../contracts/method';
 import { isIsoDate } from './dates';
-import type { DayHalves } from './day-halves';
+import { barPart, type DayHalves } from './day-halves';
 import { successorShiftInHalves } from './half-plan';
 import { effectiveTiming, linkCalendar, linkGap, shifted, type DependencyType, type TimedTask } from './link-timing';
 import { barSpan } from './parent-links';
@@ -149,7 +149,10 @@ export function planSuccessorShift(a: ShiftInput): ShiftPlan {
   // Barre d'un parent : du premier début à la dernière fin de ses sous-éléments ; sans sous-élément daté, ses propres dates.
   const bars = a.bars ?? new Map<string, readonly string[]>();
   const barOf = (id: string): TimedTask | null => {
-    const span = barSpan(bars.get(id), (x) => dates.get(x));
+    const span = barSpan(bars.get(id), (x) => {
+      const d = dates.get(x);
+      return d && barPart(team, d);
+    });
     return span ? { ...span, milestone: false } : (dates.get(id) ?? null);
   };
   for (const id of bars.keys()) {

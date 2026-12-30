@@ -159,6 +159,27 @@ describe('mandat-l4-3 — nouvelle simulation, parts, échec partiel', () => {
     expect(r.text).toBe('Scénario A appliqué : 3 éléments écrits (École Jaurès : A-2 ; École Ferry : A-3, A-5). Un seul « Annuler » défait l’ensemble.');
   });
 
+  it('demi-journées (D-1368) : écrites avec les dates, ou seules, et remises par « Annuler »', async () => {
+    const halves = { before: { start: false, end: true }, after: { start: true, end: false } };
+    const only: WorkloadScenarioWrite = { ...baies, fields: {}, before: {}, halves };
+    const f = fake({ fresh: optionOf([only]) });
+    const seen: unknown[] = [];
+    const call = (async (method: string, params: Record<string, unknown>) => {
+      if (method !== 'items.setScheduling') return f.call(method as never, params as never);
+      seen.push(params);
+      const { startHalf: _s, endHalf: _e, ...item } = f.st.items.get(params.id as string) as Record<string, unknown>;
+      const h = params.halves as { start: boolean; end: boolean };
+      const next = { ...item, ...(h.start ? { startHalf: true } : {}), ...(h.end ? { endHalf: true } : {}) };
+      f.st.items.set(params.id as string, next as never);
+      return structuredClone(next);
+    }) as unknown as ScenarioCall;
+    const r = await w.applyScenario(call, ask(optionOf([only])));
+    if (!r.ok) throw new Error(r.text);
+    expect([seen, f.writes()]).toEqual([[{ id: 'b', halves: halves.after }], []]);
+    await w.undoScenario(call, r.undo);
+    expect(seen).toEqual([{ id: 'b', halves: halves.after }, { id: 'b', halves: halves.before }]);
+  });
+
   it('parts : l’avant lu doit être celui de la simulation ; une personne absente de la liste est refusée ; rien n’est écrit', async () => {
     const changed = fake({ parts: new Map([['c', [{ personId: 'p-claire', percent: 20 }]]]), fresh: optionOf([ancien, renfort]) });
     expect(await w.applyScenario(changed.call, ask(optionOf([ancien, renfort])))).toEqual({ ok: false, text: w.partsChanged('A-5 (École Ferry)') });

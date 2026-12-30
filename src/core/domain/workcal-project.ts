@@ -32,13 +32,30 @@ export function readProjectDays(value: unknown): WorkcalProjectDays | null {
   }
 }
 
+const OTHER_HALF = { am: 'pm', pm: 'am' } as const;
+/** Ce que le projet garde d'un jour que l'équipe travaille « quand même » : rien sous une fermeture d'une journée, l'autre moitié sous une demi-journée. */
+function workedLeft(worked: readonly WorkcalSpan[], closed: readonly WorkcalSpan[]): WorkcalSpan[] {
+  const without = (spans: readonly WorkcalSpan[], off: readonly WorkcalSpan[]): WorkcalSpan[] => subtractOff(spans, off).map((s) => ({ from: s.from, to: s.to, part: s.part ?? 'day' }));
+  let left = without(worked, closed);
+  for (const c of closed) {
+    if (c.part === 'day') continue;
+    const other = OTHER_HALF[c.part];
+    left = left.flatMap((w) => {
+      const both = { from: w.from > c.from ? w.from : c.from, to: w.to < c.to ? w.to : c.to };
+      if (both.from > both.to || w.part === other) return [w];
+      return [...without([w], [{ ...both, part: 'day' }]), ...(w.part === 'day' ? [{ ...both, part: other }] : [])];
+    });
+  }
+  return left;
+}
+
 function teamOfProject(team: TeamCalendarData | null, d: WorkcalProjectDays): TeamCalendarData {
   return {
     rhythm: d.rhythm ?? team?.rhythm ?? null,
     rhythms: d.rhythm ? [] : (team?.rhythms ?? []),
     closed: [...(d.openOnClosures ? [] : (team?.closed ?? [])), ...d.closed],
     // Un jour que l'équipe travaille « quand même » cède devant une fermeture du projet.
-    worked: [...subtractOff(team?.worked ?? [], d.closed).map((s) => ({ from: s.from, to: s.to, part: s.part ?? 'day' })), ...d.worked],
+    worked: [...workedLeft(team?.worked ?? [], d.closed), ...d.worked],
     alsaceMoselle: team?.alsaceMoselle ?? false,
     holidaysOff: team?.holidaysOff ?? [],
     openOnHolidays: d.openOnHolidays,

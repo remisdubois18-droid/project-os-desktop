@@ -17,6 +17,7 @@ import { isEmpty } from '../domain/empty';
 import { clearDependents, dependentIssues } from '../domain/field-rules';
 import { displayValue, type ItemNames } from '../domain/fields';
 import { findType } from '../domain/method-model';
+import { dueKeyOf, startKeyOf } from '../domain/automation-dates';
 import { sameHalves } from '../domain/day-halves';
 import { schedulingOf, type TaskScheduling } from '../domain/task-constraint';
 import { foldText } from '../domain/text';
@@ -320,10 +321,14 @@ export function planMerge(input: MergeInput): { ok: true; plan: MergePlan } | { 
   }
   const other: string[] = [];
   const [mine, theirs] = [schedulingOf(keep.item), schedulingOf(drop.item)];
-  const scheduling = { constraint: mine.constraint ?? theirs.constraint, deadline: mine.deadline ?? theirs.deadline };
+  // Chaque demi-journée suit la date retenue.
+  const datedBy = (key: string | null) => (key !== null && key in fields ? theirs : mine).halves;
+  const halves = { start: !!datedBy(startKeyOf(findType(def, keep.item.typeKey)))?.start, end: !!datedBy(dueKeyOf(findType(def, keep.item.typeKey)))?.end };
+  const halved = !sameHalves(halves, mine.halves);
+  const scheduling: TaskScheduling = { constraint: mine.constraint ?? theirs.constraint, deadline: mine.deadline ?? theirs.deadline, ...(halved ? { halves } : {}) };
   if (theirs.constraint && (theirs.constraint.type !== scheduling.constraint!.type || theirs.constraint.date !== scheduling.constraint!.date)) other.push('contrainte de date');
   if (theirs.deadline && theirs.deadline !== scheduling.deadline) other.push(`date limite du ${formatDateFr(theirs.deadline)}`);
-  if (theirs.halves && !sameHalves(theirs.halves, mine.halves)) other.push('demi-journée de début ou de fin');
+  if (theirs.halves && !sameHalves(theirs.halves, halves)) other.push('demi-journée de début ou de fin');
   // Le contenu recopié est celui qui a été enregistré : un fichier modifié à la main ne se recopie pas sans le dire.
   const usable = drop.files.filter((f) => f.contentHere && !f.program && f.state === 'available');
   const links = mergeLinks(input.links, keep.item, drop.item);
@@ -340,7 +345,7 @@ export function planMerge(input: MergeInput): { ok: true; plan: MergePlan } | { 
       title: picks[TITLE_KEY] === 'drop' && drop.item.title !== keep.item.title ? drop.item.title : null,
       fields,
       phase: drop.item.phase !== null && drop.item.phase !== keep.item.phase && (keep.item.phase === null || picks[PHASE_KEY] === 'drop') ? drop.item.phase : null,
-      scheduling: scheduling.constraint !== mine.constraint || scheduling.deadline !== mine.deadline ? scheduling : null,
+      scheduling: halved || scheduling.constraint !== mine.constraint || scheduling.deadline !== mine.deadline ? scheduling : null,
       labelIds: drop.labelIds.filter((id) => !keep.labelIds.includes(id)),
       lists,
       comments: drop.comments.filter((c) => !c.deletedAt).flatMap((c) => copiedComment(c, drop.item.ref, input.dayOf)),

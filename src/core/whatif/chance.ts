@@ -34,6 +34,8 @@ export interface ChanceTask {
   spread: Spread;
   /** Commence l'après-midi, finit à midi (D-1368). */
   halves?: DayHalves | undefined;
+  /** Interne : durée d'une tâche posée sur des jours chômés (deux places en demi-journées). */
+  least?: number;
 }
 export interface ChanceRisk {
   id: string;
@@ -168,7 +170,7 @@ function inHalves(a: ChanceInput): ChanceResult | null {
     risks: a.risks.map((x) => ({ ...x, days: x.days * 2 })),
     tasks: a.tasks.map((t) => {
       const cal = t.calendar ?? a.calendar;
-      return { ...t, ...toHalves(cal, t), calendar: halfCalendar(cal), halves: undefined };
+      return { ...t, ...toHalves(cal, t), calendar: halfCalendar(cal), halves: undefined, least: 2 };
     }),
   });
   return r && { ...r, ends: r.ends.map(dayOfHalf), weights: r.weights.map((w) => ({ ...w, days: Math.round(w.days * 5) / 10 })) };
@@ -222,7 +224,7 @@ export function chanceOfEnd(a: ChanceInput): ChanceResult | null {
     const start = dayNumber(task.start);
     const stop = dayNumber(task.end);
     const [low, high] = SPREAD_RANGE[task.spread];
-    return { task, days, start, end: stop, duration: task.milestone ? 0 : Math.max(1, days.upTo(stop) - days.upTo(start - 1)), low, high, risks: [], links: [] };
+    return { task, days, start, end: stop, duration: task.milestone ? 0 : days.upTo(stop) - days.upTo(start - 1) || (task.least ?? 1), low, high, risks: [], links: [] };
   });
   for (const l of inner) {
     const [p, s] = [byId.get(l.pred)!, byId.get(l.succ)!];
