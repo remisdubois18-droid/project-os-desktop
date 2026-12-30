@@ -262,7 +262,7 @@ export interface RevertOptions {
   onSaved?: ((saved: Item) => void) | undefined;
   /** Place d'une ligne remise (D-945) : elle ne change pas la révision, la vue la garde à part. */
   onPlaced?: ((saved: Item) => void) | undefined;
-  /** Lot de l'écran : les lignes rangées reviennent toutes, ou aucune. */
+  /** Lot de l'écran : un geste composé, ou les lignes rangées, reviennent en une seule écriture. */
   atomic?: Atomic<GanttCall> | undefined;
   /** « Rétablir » refait le geste : le service le reçoit comme un geste, pas comme une annulation (les automatismes repartent). */
   redo?: boolean | undefined;
@@ -354,8 +354,24 @@ async function revertLinkDeleted(call: GanttCall, undo: LinkDeletedUndo): Promis
 /**
  * Annule un geste composé (GANTT-LIENS) : à rebours, chaque élément relu et remis s'il porte encore ce qui a été écrit (sinon gardé, et dit) ; puis le
  * lien (retiré s'il a été créé, remis à l'avant s'il a été changé). Ne lève jamais. L'inverse ne porte que ce qui a vraiment été remis.
+ *
+ * Avec le lot de l'écran, tout part en une fois (D-1366) : un grand geste écrit tâche après tâche relisait le planning à chacune, et fermer l'application en
+ * laissait la moitié. Le lot perdu, rien n'est remis et le geste reste à annuler ; les éléments rendus ne servent qu'une fois le lot validé.
  */
 async function revertShift(call: GanttCall, undo: ShiftUndo, o: RevertOptions): Promise<Reverted> {
+  if (!o.atomic || undo.steps.length < 2) return revertSteps(call, undo, o);
+  const saved: Item[] = [];
+  let r: Reverted;
+  try {
+    r = await o.atomic((inBatch) => revertSteps(inBatch, undo, { ...o, atomic: undefined, onSaved: (item) => saved.push(item) }));
+  } catch (e) {
+    return { ok: false, why: why(e), again: true };
+  }
+  if (o.onSaved) for (const item of saved) o.onSaved(item);
+  return r;
+}
+
+async function revertSteps(call: GanttCall, undo: ShiftUndo, o: RevertOptions): Promise<Reverted> {
   const report: UndoReport = { restored: 0, kept: [] };
   const steps: DatesUndo[] = [];
   const waiting: DatesUndo[] = [];
@@ -458,8 +474,8 @@ export async function revertGesture(call: GanttCall, undo: GanttUndo, o: RevertO
  * Annule le dernier changement ; `ok: false` avec la raison si l'annulation n'est pas possible ou échoue. `onSaved` : comme pour `writeDates`. Un geste
  * composé (`shift`) rend son compte rendu (éléments remis, éléments gardés) ; les autres rendent `null`.
  */
-export async function undoChange(call: GanttCall, undo: GanttUndo, onSaved?: (saved: Item) => void): Promise<Outcome<UndoReport | null>> {
-  const r = await revertGesture(call, undo, { onSaved });
+export async function undoChange(call: GanttCall, undo: GanttUndo, onSaved?: (saved: Item) => void, atomic?: Atomic<GanttCall>): Promise<Outcome<UndoReport | null>> {
+  const r = await revertGesture(call, undo, { onSaved, atomic });
   return r.ok ? { ok: true, value: r.report } : { ok: false, why: r.why };
 }
 

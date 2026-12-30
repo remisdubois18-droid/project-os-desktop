@@ -8,6 +8,7 @@ import type { Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { dayLongName, shiftWeeks, weekOf } from '../../../../core/domain/calendar-weeks';
 import { dayNumber, formatDateFr, toIsoDate } from '../../../../core/domain/dates';
+import { halvesAfterDates } from '../../../../core/domain/day-halves';
 import { everyTypeWritable } from '../../../../core/domain/project-writable';
 import { findState, findWorkflow } from '../../../../core/domain/method-model';
 import { nearestPlanned } from '../../../../core/domain/plan-opening';
@@ -126,6 +127,8 @@ export function TeamView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
     const item = task.item!;
     // `closed` réunit terminé et annulé, pour le compte des jours : le mot et le dessin viennent du statut.
     const state = task.closed ? findState(findWorkflow(def, item.typeKey), item.state) : null;
+    const marks = halvesAfterDates(task, task.halves);
+    const [first, last] = [formatDateFr(task.start) + marks[0], formatDateFr(task.end) + marks[1]];
     const word = blocked.get(item.id) ?? (late.has(item.id) ? 'en retard' : (state?.label ?? ''));
     const look = blocked.has(item.id) ? ' is-blocked' : late.has(item.id) ? ' is-late' : state?.category === 'cancelled' ? ' is-cancelled' : state ? ' is-closed' : '';
     return (
@@ -135,8 +138,8 @@ export function TeamView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
         className={`team-bar${cut}${look}`}
         style={style}
         data-item-ref={item.ref}
-        aria-label={T.barName(item.ref, item.title, task.person, formatDateFr(task.start), formatDateFr(task.end), word)}
-        title={`${item.ref} — ${item.title}\n${formatDateFr(task.start)} → ${formatDateFr(task.end)}`}
+        aria-label={T.barName(item.ref, item.title, task.person, first, last, word)}
+        title={`${item.ref} — ${item.title}\n${first} → ${last}`}
         draggable={move.canMove(item)}
         onClick={() => ctx.openItem(item.id)}
         onKeyDown={(e) => onKey(e, item, rowIndex)}
