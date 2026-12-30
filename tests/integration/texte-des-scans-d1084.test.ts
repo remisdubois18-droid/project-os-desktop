@@ -1,7 +1,8 @@
 /** D-1084 : le texte reconnu sur un scan se trouve par la recherche, se garde sur ce poste et part avec son dernier fichier. */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { ScanTexts } from '../../src/backend/modules/search/scan-texts';
 import { SearchService } from '../../src/backend/modules/search/service';
 import { PDF_TEXT_NOTES } from '../../src/backend/util/pdf-text';
 import { registerScanReader } from '../../src/backend/util/scan-text';
@@ -14,6 +15,8 @@ const asked: { kind: ScanKind; size: number }[] = [];
 let answer: (kind: ScanKind) => unknown;
 
 beforeEach(() => {
+  // La lecture de fond part trois secondes après l'ouverture : sur une machine lente, elle passait avant celle que l'essai demande.
+  vi.spyOn(ScanTexts.prototype, 'watch').mockImplementation(() => undefined);
   asked.length = 0;
   answer = (kind) => ({ ok: true, pages: ['', kind === 'pdf' ? 'Attestation signée par Hélène Marchand' : 'Plan du préau'], cut: false });
   registerScanReader(async ({ kind, bytes }) => {
@@ -22,6 +25,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   registerScanReader(null);
   env?.cleanup();
 });

@@ -40,7 +40,7 @@ export function chanceRisks(s: Pick<ChanceSource, 'def' | 'items' | 'links' | 'm
   });
 }
 
-export function chanceInput(s: ChanceSource, settings: ChanceContent, risks: readonly ChanceRisk[]): ChanceInput {
+export function chanceInput(s: ChanceSource, settings: Omit<ChanceContent, 'target'>, risks: readonly ChanceRisk[]): ChanceInput {
   const itemById = new Map(s.items.map((i) => [i.id, i]));
   const tasks = s.model.cpmTasks.flatMap((t): ChanceTask[] => {
     const item = itemById.get(t.id);

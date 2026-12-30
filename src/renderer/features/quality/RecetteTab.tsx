@@ -20,6 +20,7 @@
  * (`pvBlockingReserves`), la fenêtre de génération ne s'ouvre pas, un panneau d'alerte le dit et offre le procès-verbal de refus ou
  * d'ajournement (même fenêtre, phrase du refus en tête). La décision reste en texte libre, écrite par la personne (Q21).
  */
+import { formatDayOf } from '../../components/dates';
 import { useMemo, useState, type ReactNode } from 'react';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { Item, Link, MilestoneDecision, Project } from '../../../core/contracts/entities';
@@ -379,7 +380,7 @@ function MilestoneReserves({
           <li key={d.id}>
             <blockquote className="quality-quote">{d.reserves}</blockquote>
             <span className="small muted">
-              {d.decidedBy}, {formatDateFr(d.decidedAt.slice(0, 10))}
+              {d.decidedBy}, {formatDayOf(d.decidedAt)}
             </span>
             {follow?.(d)}
           </li>

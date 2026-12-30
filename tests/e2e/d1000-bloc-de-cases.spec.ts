@@ -92,6 +92,18 @@ test('liste : bloc de cases, coller depuis un tableur, recopier vers le bas, cop
   // Copier rend un tableau qu'un tableur relit.
   await drag([2, 'echeance'], [3, 'echeance']);
   await page.keyboard.press('ControlOrMeta+c');
-  await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe(`${french(dates[0]!)}\r\n`);
+  await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe(`${french(dates[0]!)}\r\n\r\n`);
+
+  // Une case vide copiée vide la case où elle va (D-1324), au lieu de lui laisser son ancienne valeur.
+  await clip(`${french(dates[1]!)}\r\n${french(dates[2]!)}\r\n`);
+  await cell(0, 'echeance').focus();
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect.poll(() => fields('echeance')).toEqual([dates[1], dates[2], dates[0], null]);
+  await drag([2, 'echeance'], [3, 'echeance']);
+  await page.keyboard.press('ControlOrMeta+c');
+  await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe(`${french(dates[0]!)}\r\n\r\n`);
+  await cell(0, 'echeance').focus();
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect.poll(() => fields('echeance')).toEqual([dates[0], null, dates[0], null]);
   await app.close();
 });

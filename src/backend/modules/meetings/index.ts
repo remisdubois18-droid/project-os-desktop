@@ -192,12 +192,12 @@ export const meetingsModule: BackendModule = {
     // Les propositions qui visent, ont produit ou proviennent d'un élément effacé sont retirées par le noyau juste après ce crochet :
     // leurs liaisons de réunion partent d'abord (clé étrangère, sans cascade), y compris celles d'une réunion encore vivante.
     if (itemIds.length > 0) {
-      const m = itemIds.map(() => '?').join(', ');
+      const listed = JSON.stringify(itemIds);
       db.run(
-        `DELETE FROM meeting_proposals WHERE proposal_id IN (SELECT id FROM proposals WHERE target_item_id IN (${m}) OR result_item_id IN (${m}) OR source_id IN (${m}))`,
-        ...itemIds,
-        ...itemIds,
-        ...itemIds,
+        `DELETE FROM meeting_proposals WHERE proposal_id IN (SELECT id FROM proposals WHERE target_item_id IN (SELECT value FROM json_each(?)) OR result_item_id IN (SELECT value FROM json_each(?)) OR source_id IN (SELECT value FROM json_each(?)))`,
+        listed,
+        listed,
+        listed,
       );
     }
     return owned(...parts);

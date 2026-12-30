@@ -17,7 +17,7 @@
 import type { Item } from '../contracts/entities';
 import type { WorkloadConfig } from '../contracts/api/finance';
 import type { MethodDefinition } from '../contracts/method';
-import { formatDateFr } from '../domain/dates';
+import { formatDateFr, localDay } from '../domain/dates';
 import { stateCategory } from '../domain/method-model';
 import { roundAmount } from '../finance/format';
 
@@ -179,7 +179,7 @@ export function remainingSourceText(row: Pick<ItemSummary, 'remainingSource' | '
     case 'computed':
       return 'calculé';
     case 'reestimated':
-      return row.estimate ? `réestimé par ${row.estimate.estimatedBy} le ${formatDateFr(row.estimate.estimatedAt.slice(0, 10))}` : 'réestimé';
+      return row.estimate ? `réestimé par ${row.estimate.estimatedBy} le ${formatDateFr(localDay(row.estimate.estimatedAt))}` : 'réestimé';
     case 'done':
       return 'élément terminé';
     case 'cancelled':

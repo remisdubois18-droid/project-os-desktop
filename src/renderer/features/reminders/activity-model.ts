@@ -2,6 +2,8 @@
  * Textes et itinéraires de « Pour vous » (BAO-21, étape 2), fonctions pures essayées sans écran. Le nombre du bouton « Rappels » et
  * la notification de bureau ne changent pas (Q4, appliqué en attendant) : « Pour vous » a son propre compteur, à côté de « Cartes ».
  */
+import { localDay } from '../../../core/domain/dates';
+import { pushTo } from '../../../core/domain/grouping';
 import type { ActivityLine } from '../../../core/activity';
 import { VISA_LABELS } from '../../../core/doc-reviews';
 import { ofName } from '../../../core/domain/text';
@@ -31,11 +33,11 @@ export interface ActivityRow {
 /** Au-delà, les éléments confiés le même jour par une même personne dans un même projet ne font qu'une ligne : un projet qui arrive ne noie pas une mention ; ce qui est nouveau ne se mêle pas à ce qui est vu. */
 const ASSIGNED_APART = 3;
 export function activityRows(lines: readonly ActivityLine[], mark: number | null = null): ActivityRow[] {
-  const groupOf = (l: ActivityLine) => (l.kind === 'assigned' ? JSON.stringify([l.projectId, l.by, l.at.slice(0, 10), mark === null || l.seq > mark]) : null);
+  const groupOf = (l: ActivityLine) => (l.kind === 'assigned' ? JSON.stringify([l.projectId, l.by, localDay(l.at), mark === null || l.seq > mark]) : null);
   const groups = new Map<string, ActivityLine[]>();
   for (const l of lines) {
     const key = groupOf(l);
-    if (key !== null) groups.set(key, [...(groups.get(key) ?? []), l]);
+    if (key !== null) pushTo(groups, key, l);
   }
   const said = new Set<string>();
   return lines.flatMap((line) => {
