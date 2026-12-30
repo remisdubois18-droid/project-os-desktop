@@ -57,6 +57,11 @@ export const ACTION_LABELS: Record<string, string> = {
   expected_created: 'Créé d’office par la méthode',
   'expected.created': 'Créé d’office par la méthode',
   'expected.refused': 'Création d’office refusée',
+  // D-786 : annuaire des fournisseurs.
+  'supplier.created': 'Fournisseur ajouté à l’annuaire',
+  'supplier.updated': 'Fournisseur modifié',
+  'supplier.merged': 'Fiches de fournisseur réunies',
+  'supplier.removed': 'Fournisseur retiré de l’annuaire',
   baseline_captured: 'Nouvelle référence',
   closed: 'Clôture',
   reopened: 'Réouverture',

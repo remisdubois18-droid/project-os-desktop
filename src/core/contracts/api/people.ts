@@ -149,14 +149,18 @@ export const peopleParams = {
   'people.fillProfile': z.strictObject({ projectId: idSchema, from: idSchema, to: idSchema }),
   /**
    * FDP-08 (D-469) — « Tout ce qui la concerne » : données de l'espace qui citent la personne (nom et autres écritures), rattachées à sa
-   * fiche ou écrites par elle. Lecture seule ; `EVERYTHING_SHOWN_MAX` lignes rendues par famille, totaux entiers.
+   * fiche ou écrites par elle. Lecture seule ; `EVERYTHING_SHOWN_MAX` lignes rendues par famille, totaux entiers. `name` (D-1245) : une
+   * personne qui n'est pas dans la liste, comme un invité ; prénom et nom.
    */
-  'people.everything': z.strictObject({ id: idSchema }),
+  'people.everything': z.union([z.strictObject({ id: idSchema }), z.strictObject({ name })]),
   /**
    * FDP-08 — le même résultat, entier, écrit dans un fichier **chiffré** par mot de passe (`.posexport`, page lisible). Les données propres
    * au poste (notes privées…) n'y sont pas. Inscrit au Journal sans le nom de la personne.
    */
-  'people.exportEverything': z.strictObject({ id: idSchema, destination: exportPath, password: backupPassword, overwrite: z.boolean().optional() }),
+  'people.exportEverything': z.union([
+    z.strictObject({ id: idSchema, destination: exportPath, password: backupPassword, overwrite: z.boolean().optional() }),
+    z.strictObject({ name, destination: exportPath, password: backupPassword, overwrite: z.boolean().optional() }),
+  ]),
   /** FDP-08 — ouvre un fichier écrit par `people.exportEverything` et en écrit la page lisible, **en clair**, à l'emplacement choisi. */
   'people.openEverything': z.strictObject({ path: exportPath, password: z.string().min(1).max(1024), destination: exportPath, overwrite: z.boolean().optional() }),
 };
