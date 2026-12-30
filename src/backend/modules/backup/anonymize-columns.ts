@@ -167,14 +167,42 @@ const EVENT_NAME_DATA: readonly [action: RegExp, path: string][] = [
   [/^docReview\./, 'reviewers[].name'],
   [/^docReview\./, 'givenAs.delegations[].holder'],
 ];
+/** Un nom par groupe pris dans une expression. */
+const phrase = (re: RegExp) => (summary: string): readonly (string | undefined)[] => re.exec(summary)?.slice(1) ?? [];
+
+/**
+ * « … reprise par <qui> (avant : <avant>) » : les noms sont relevés par des repères plutôt que par une expression à deux
+ * groupes « .+ » gloutons dont le retour arrière grandit vite sur un Journal fabriqué. Relevé identique à cette expression :
+ * <qui> va du premier « reprise par » jusqu'au dernier « (avant : » qui laisse un ancien non vide avant la parenthèse
+ * finale, <avant> va de là jusqu'à cette parenthèse, les deux non vides.
+ */
+const RESUMED_BY = ' reprise par ';
+const BEFORE_MARK = ' (avant : ';
+function resumedByNames(summary: string): readonly (string | undefined)[] {
+  if (!summary.endsWith(')')) return [];
+  const start = summary.indexOf(RESUMED_BY);
+  if (start < 0) return [];
+  const nameStart = start + RESUMED_BY.length;
+  // Dernier « (avant : » qui laisse au moins un caractère avant la parenthèse finale. Comme l'ancienne expression gloutonne,
+  // un « (avant : » collé à « ) » (ancien vide) fait reculer sur un « (avant : » plus à gauche ; chaque caractère n'est lu
+  // qu'un nombre borné de fois, donc le relevé reste linéaire.
+  const close = summary.length - 1;
+  let before = summary.lastIndexOf(BEFORE_MARK);
+  while (before >= 0 && before + BEFORE_MARK.length >= close) before = summary.lastIndexOf(BEFORE_MARK, before - 1);
+  if (before <= nameStart) return [];
+  const who = summary.slice(nameStart, before);
+  const previous = summary.slice(before + BEFORE_MARK.length, -1);
+  return who && previous ? [who, previous] : [];
+}
+
 /** Phrases du Journal qui portent un nom : chaque groupe pris est un nom. */
-const EVENT_NAME_PHRASES: readonly [action: RegExp, phrase: RegExp][] = [
-  [/^timesheets\.entries_set$/, /^Temps passés de (.+) saisis$/],
-  [/^meetings\.participant_/, /^Participant (?:ajouté|modifié|retiré) : (.+?)(?: \(adresse (?:ajoutée|modifiée|retirée)\))?$/],
-  [/^people\.profile_filled$/, /^Profil « ([^«»]+) » confié à « ([^«»]+) »$/],
-  [/^resources\.taken_over$/, / reprise par (.+) \(avant : (.+)\)$/],
+const EVENT_NAME_PHRASES: readonly [action: RegExp, names: (summary: string) => readonly (string | undefined)[]][] = [
+  [/^timesheets\.entries_set$/, phrase(/^Temps passés de (.+) saisis$/)],
+  [/^meetings\.participant_/, phrase(/^Participant (?:ajouté|modifié|retiré) : (.+?)(?: \(adresse (?:ajoutée|modifiée|retirée)\))?$/)],
+  [/^people\.profile_filled$/, phrase(/^Profil « ([^«»]+) » confié à « ([^«»]+) »$/)],
+  [/^resources\.taken_over$/, resumedByNames],
   // Personne renommée ou fusionnée, profil confié : l'objet réécrit garde les deux noms (« renommée » : lignes d'avant la 0.10.3).
-  [/./, /« ([^«»]+) » (?:renommée|devient) « ([^«»]+) »$/],
+  [/./, phrase(/« ([^«»]+) » (?:renommée|devient) « ([^«»]+) »$/)],
 ];
 /** Affectations d'un élément, « Nom 60 % » : le texte de chaque part. */
 const PART_TEXT = /^(.+) [\d\s.,]+ %$/;
@@ -190,7 +218,7 @@ export function eventPersonNames(e: Pick<HistoryEvent, 'action' | 'changes' | 'd
   }
   for (const [action, path] of EVENT_NAME_DATA) if (action.test(e.action)) out.push(...jsonPathValues(e.data, path));
   const summary = (e.data as { summary?: unknown } | null)?.summary;
-  if (typeof summary === 'string') for (const [action, phrase] of EVENT_NAME_PHRASES) if (action.test(e.action)) out.push(...(phrase.exec(summary)?.slice(1) ?? []));
+  if (typeof summary === 'string') for (const [action, names] of EVENT_NAME_PHRASES) if (action.test(e.action)) out.push(...names(summary));
   return out;
 }
 

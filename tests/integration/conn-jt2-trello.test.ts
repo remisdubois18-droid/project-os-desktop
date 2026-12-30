@@ -301,12 +301,13 @@ describe('sécurité : secrets absents, partiels, refusés, jamais dans une sort
   it('changement d’adresse : le secret lié à l’ancienne adresse n’est jamais envoyé à la nouvelle', async () => {
     trello.cards.push(...trelloCards(2));
     const id = await createSource();
-    // Même forme rangée, autre origine (comme une copie restaurée ou un réglage venu d'un autre poste).
+    // Même forme rangée, autre origine (comme une copie restaurée ou un réglage venu d'un autre poste) : l'adresse
+    // n'a pas été choisie sur ce poste, donc rien n'est contacté (garde D-1200), et le secret ne part donc nulle part.
     const db = g.context.requireSession().db;
     const row = db.get<{ remote: string }>('SELECT remote FROM connector_connections WHERE id = ?', id)!;
     db.run('UPDATE connector_connections SET remote = ? WHERE id = ?', JSON.stringify({ ...(JSON.parse(row.remote) as object), url: g.dav.url }), id);
     const out = await refusal(id);
-    expect(out).toContain('saisi pour une autre adresse');
+    expect(out).toContain('pas encore été choisie sur cet ordinateur');
     expect(g.dav.log).toHaveLength(0);
     expect(trello.log).toHaveLength(0);
     expectNoSecret(out, 'refus');
