@@ -59,7 +59,7 @@ describe('compte rendu de visite', () => {
     expect(html).toContain('Visite du 15/12/2026, Bâtiment A.');
     expect(html).toContain('Entreprise : Société Exemple');
     expect(html.match(/<img /g)).toHaveLength(1);
-    expect(html).toContain('Photo de RS-1 : joint.png');
+    expect(html).toContain('Photo de RS-1 : joint"');
     expect(html).toContain('mur.png');
     expect(html).not.toContain('secret.png');
     const xml = zipEntries((await ask('xlsx')).path).find((e) => e.name === 'xl/worksheets/sheet1.xml')!.data.toString('utf8');
