@@ -3,6 +3,7 @@
  * la notification de bureau ne changent pas (Q4, appliqué en attendant) : « Pour vous » a son propre compteur, à côté de « Cartes ».
  */
 import { localDay } from '../../../core/domain/dates';
+import { pushTo } from '../../../core/domain/grouping';
 import type { ActivityLine } from '../../../core/activity';
 import { VISA_LABELS } from '../../../core/doc-reviews';
 import { ofName } from '../../../core/domain/text';
@@ -36,7 +37,7 @@ export function activityRows(lines: readonly ActivityLine[], mark: number | null
   const groups = new Map<string, ActivityLine[]>();
   for (const l of lines) {
     const key = groupOf(l);
-    if (key !== null) groups.set(key, [...(groups.get(key) ?? []), l]);
+    if (key !== null) pushTo(groups, key, l);
   }
   const said = new Set<string>();
   return lines.flatMap((line) => {

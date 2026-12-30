@@ -8,6 +8,7 @@
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { dueKeyOf, startKeyOf } from '../domain/automation-dates';
 import { dayNumber, fromDayNumber } from '../domain/dates';
+import { pushTo } from '../domain/grouping';
 import { effectiveTiming, isMilestoneType, LAG_MAX, LAG_MIN } from '../domain/link-timing';
 import { findType } from '../domain/method-model';
 import { reschedule } from '../domain/reschedule';
@@ -180,7 +181,7 @@ export function addNext(content: ProjectTemplateContent, def: MethodDefinition, 
 /** Éléments comme on les lit : chacun suivi de ce qui est rangé dedans, dans l'ordre du modèle. */
 export function inOrder(content: ProjectTemplateContent): ProjectTemplateItem[] {
   const below = new Map<string | undefined, ProjectTemplateItem[]>();
-  for (const i of content.items) below.set(i.parent, [...(below.get(i.parent) ?? []), i]);
+  for (const i of content.items) pushTo(below, i.parent, i);
   const visit = (parent: string | undefined): ProjectTemplateItem[] => (below.get(parent) ?? []).flatMap((i) => [i, ...visit(i.key)]);
   return visit(undefined);
 }

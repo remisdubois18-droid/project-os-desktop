@@ -17,7 +17,7 @@ import type {
   WorkloadScenarioRequest,
 } from '../../../core/contracts/api/portfolio';
 import type { FieldValues, HistoryEvent, Item, Link, LinkEnd, Project, ProjectStatus, ProjectSummary, Provenance, UnreadableCount } from '../../../core/contracts/entities';
-import type { ObjectTypeDef, StateCategory, WorkflowStateDef } from '../../../core/contracts/method';
+import type { ObjectTypeDef, WorkflowStateDef } from '../../../core/contracts/method';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import type { PhaseStatus } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
@@ -33,6 +33,7 @@ import { toEvent } from '../core/history';
 import { fieldIssues, isFieldValue, ORIGIN_KINDS } from '../core/items';
 // GANTT-LIENS (relance 1) : même lecture des liens que `links.list`, type et décalage compris (CH-12 : plus de copie locale).
 import { toLink, type LinkRow } from '../core/links';
+import { toLinkEnd, type LinkEndRow } from '../core/link-end';
 import { parseJson } from '../../util/json';
 import { buildEdges, type EdgeContext, computeProjectRow, computeSharedWorkload, computeTotals, DEPENDENCY_KIND, DEPENDENCY_RULES, portfolioRules, REPLACEMENT_END_LABEL, type PortfolioPhasesView } from '../../../core/portfolio';
 import { reportEditionsOf } from '../../../core/reports/edition-port';
@@ -99,32 +100,6 @@ interface LazyTargets {
 }
 /** Même ordre que `localeCompare(…, 'fr')`, collateur créé une fois (PERF-N03). */
 const NAME_ORDER = new Intl.Collator('fr');
-
-/**
- * Ligne `link_ends` (lot L5, §D8 — même lecture que `links.ts`, recopiée ici : ce fichier-là appartient au lot
- * L5-3 en vol). La charge servie par le lien est renvoyée telle que stockée ; les valeurs absentes replient.
- */
-interface LinkEndRow {
-  item_id: string;
-  project_id: string;
-  ref: string | null;
-  title: string | null;
-  state_label: string | null;
-  category: string | null;
-  deleted: number | null;
-  computed_at: string | null;
-}
-
-const toLinkEnd = (r: LinkEndRow): LinkEnd => ({
-  itemId: r.item_id,
-  projectId: r.project_id,
-  ref: r.ref ?? '',
-  title: r.title ?? '',
-  stateLabel: r.state_label,
-  category: (r.category ?? null) as StateCategory | null,
-  deleted: r.deleted === 1,
-  computedAt: r.computed_at ?? '',
-});
 
 /** Ligne `items` (mêmes colonnes que `ItemService`, recopiées pour la lecture groupée EC-19). */
 interface ItemRow {
