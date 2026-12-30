@@ -139,7 +139,7 @@ export function SuppliersList({ cards, lines, wanted, onShown, onMarkets }: Supp
               <table className="table suppliers-table" aria-label="Annuaire des fournisseurs">
                 <thead>
                   <tr>
-                    <th scope="col">Fournisseur</th>
+                    <th scope="col" className="col-title">Fournisseur</th>
                     <th scope="col">Téléphone</th>
                     <th scope="col">Courriel</th>
                     <th scope="col">Projets</th>

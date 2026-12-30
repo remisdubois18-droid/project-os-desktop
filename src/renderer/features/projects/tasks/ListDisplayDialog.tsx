@@ -68,7 +68,7 @@ export function ListDisplayDialog({ choices, columns, display, stored, state, on
       footer={
         <>
           <Button onClick={onReset}>Revenir à l’affichage de départ</Button>
-          <Button variant="primary" onClick={onClose}>
+          <Button onClick={onClose}>
             Fermer
           </Button>
         </>

@@ -57,11 +57,11 @@ test('feuille de route : lignes, marques, aujourd’hui, conflit, ouverture du p
   await rubrique(page, 'Vue d’ensemble');
   await expect(page.getByRole('heading', { level: 1, name: 'Portefeuille' })).toBeVisible();
   // Les trois onglets d'avant gardent leur nom et leur ordre ; le nouveau vient après.
-  // Audit de simplicité (S4, D-447) : « Projets à surveiller » d'abord, les six autres vues sous « Autres vues ».
+  // Audit de simplicité (S4, D-447) : « Projets à surveiller » d'abord, les autres vues sous « Autres vues » et dans le menu (D-1287).
   await expect(page.locator('#portfolio-view-title')).toHaveText('Projets à surveiller');
-  await page.locator('.portfolio-views-toggle').click();
-  await expect(page.locator('#portfolio-other-views').getByRole('button')).toHaveText(['Dépendances', 'Charge partagée', 'Feuille de route', 'Mises en production', 'Priorités', 'Programmes et objectifs', 'Choix selon le budget', 'Arbitrages']);
-  await page.locator('.portfolio-views-toggle').click();
+  await page.getByTestId('portfolio-other-views').click();
+  await expect(page.getByRole('menuitem')).toHaveText(['Feuille de route', 'Mises en production', 'Charge partagée', 'Dépendances', 'Priorités', 'Programmes et objectifs', 'Choix selon le budget', 'Arbitrages']);
+  await page.keyboard.press('Escape');
   await vuePortefeuille(page, 'Feuille de route');
 
   const rows = page.locator('[data-roadmap-row]');

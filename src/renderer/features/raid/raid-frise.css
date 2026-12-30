@@ -17,6 +17,10 @@
 .raid .raid-table td.ref .link-button:hover { color: var(--primary); }
 .raid .raid-table tbody tr:hover > td { background: var(--surface-2); }
 .raid-treatment-actions { flex-flow: row wrap; }
+/* Dans la fiche du risque : le nom, ce qui est relié et les gestes se suivent sur une ligne (D-1293). */
+.raid-sheet { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 14px; }
+.raid-sheet > h3 { margin: 0; }
+.raid-sheet > .raid-treatment { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .raid-treatment-actions .btn-secondary:not(:disabled) { border-color: transparent; background: var(--surface-2); box-shadow: none; font-weight: var(--weight-normal); }
 .raid .raid-table tbody tr:hover .raid-treatment-actions .btn-secondary:not(:disabled) { background: var(--surface); }
 .raid .raid-table tbody tr .raid-treatment-actions .btn-secondary:not(:disabled):hover { background: var(--sidebar-active); }

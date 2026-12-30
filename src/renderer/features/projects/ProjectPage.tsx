@@ -21,7 +21,7 @@ import { Badge, Button, ErrorBanner, Modal, Spinner } from '../../components/ui'
 import { DropCopyButton } from '../../components/ClosedCopy';
 import { useRunner } from '../../components/use-runner';
 import { ErrorBoundary } from '../../components/error-boundary';
-import { PageActionsSlot } from '../../components/page-actions';
+import { PageActionsSlot, PageExportSlot } from '../../components/page-actions';
 import { SmallWindowGroup } from '../../components/SmallWindowGroup';
 import { ADD_FIELD_TITLE, AddFieldDialog } from './AddFieldDialog';
 import { ExampleBanner } from './ExampleBanner';
@@ -53,7 +53,6 @@ import { ListTreeSwitch } from './wbs/ListTreeSwitch';
 import { GalleryView } from './gallery/GalleryView';
 import { PlanningSwitch } from './gantt/PlanningSwitch';
 import { ViewActions } from './views/view-actions';
-import { ViewToolbarExtra } from './views/view-toolbar-extra';
 import { useToast } from '../../components/toast';
 import { addedOutsideList } from './views/kanban-filter-messages';
 import { staysInView, viewStartFields } from './views/use-view-condition';
@@ -162,6 +161,7 @@ export function ProjectPage({
   };
   /** Emplacement des gestes de la rubrique, à droite de son titre (D-646). */
   const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
+  const [exportSlot, setExportSlot] = useState<HTMLElement | null>(null);
   const [editor, setEditor] = useState<EditorTarget | null>(null);
   const [pendingItem, setPendingItem] = useState<string | null>(initialItemId ?? null);
   const [itemNotice, setItemNotice] = useState<string | null>(null);
@@ -433,7 +433,8 @@ export function ProjectPage({
   const planningView = activeView?.kind === 'timeline';
   const isAction = (k: string) => creatable.find((t) => t.key === k)?.traits?.includes('action') === true;
   const viewTypes = activeView ? (planningView ? [...activeView.typeKeys.filter(isAction), ...activeView.typeKeys] : activeView.typeKeys) : undefined;
-  const primaryType = primaryCreateType(creatable, active === 'cockpit' ? [] : (viewTypes ?? activeModuleTab?.createTypes?.(ctx)));
+  const shownTypes = active === 'cockpit' ? [] : (viewTypes ?? activeModuleTab?.createTypes?.(ctx));
+  const primaryType = primaryCreateType(creatable, shownTypes);
   const editingItem = editor?.mode === 'edit' ? ctx.items.find((i) => i.id === editor.itemId) : undefined;
   const projectMenu = (
     <ProjectMenu
@@ -482,7 +483,8 @@ export function ProjectPage({
           )}
         </div>
         <div className="page-actions" ref={setActionsSlot} />
-        {!copy && projectWritable(project) && !teamNote && primaryType && <CreateItemGroup primaryType={primaryType} creatable={planningView ? [] : creatable} onCreate={createFromView} onFromTemplate={planningView ? undefined : () => afterLeaveGuards(() => setFromTemplate(true))} />}
+        {!copy && projectWritable(project) && !teamNote && primaryType && <CreateItemGroup primaryType={primaryType} here={shownTypes} creatable={planningView ? [] : creatable} onCreate={createFromView} onFromTemplate={planningView ? undefined : () => afterLeaveGuards(() => setFromTemplate(true))} />}
+        <div className="page-actions page-export" ref={setExportSlot} />
         <div className="project-meta">
           <Badge title={methodHeaderTitle(ctx.method, project)}>{methodHeaderLabel(ctx.method)}</Badge>
           {project.teamRights && <Badge title="Ce projet est partagé avec votre équipe.">Partagé</Badge>}
@@ -517,6 +519,7 @@ export function ProjectPage({
         : // Hors du cadre de l'espace (essais de composants) : le menu en tête de page.
           projectMenu}
       <PageActionsSlot value={actionsSlot}>
+      <PageExportSlot value={exportSlot}>
       {menuTab?.views && <ViewChoice className="twin-choice" label={`Affichage de « ${menuTab.label} »`} options={menuTab.views} value={active!} onChange={(k) => afterLeaveGuards(() => goTab(k))} />}
       <div className="tab-panel" data-project-panel={active ?? ''}>
         {/* V-10 : la panne d'un onglet reste dans l'onglet ; le menu du projet et l'en-tête restent là. Autre onglet : incident effacé. */}
@@ -529,12 +532,9 @@ export function ProjectPage({
             openItem={(pid, itemId) => (pid === project.id ? setPendingItem(itemId) : navigate({ kind: 'project', projectId: pid, itemId }))}
           />
         )}
-        {/* F1 (UI-R01) : « Exporter… » des vues autres que la Liste rejoint la ligne du bouton « Filtrer » (la Liste et la Galerie ont le leur, avec leurs options). */}
-        {activeView && (
-          <ViewToolbarExtra.Provider value={activeView.kind !== 'list' && activeView.kind !== 'gallery' ? <ViewActions view={activeView} ctx={ctx} options={DEFAULT_VIEW_TABLE_OPTIONS} /> : null}>
-            {renderView(activeView, ctx)}
-          </ViewToolbarExtra.Provider>
-        )}
+        {activeView && renderView(activeView, ctx)}
+        {/* La Liste et la Galerie posent leur « Exporter… », avec leurs options. */}
+        {activeView && activeView.kind !== 'list' && activeView.kind !== 'gallery' && <ViewActions view={activeView} ctx={ctx} options={DEFAULT_VIEW_TABLE_OPTIONS} />}
         {/* Ouvert avec un paramètre (l3-1b) : contexte qui le porte, et nouveau montage à chaque ouverture ainsi demandée. */}
         {activeModuleTab && (
           <Fragment key={opening && opening.tab === active ? `ouverture-${opening.seq}` : 'direct'}>
@@ -551,6 +551,7 @@ export function ProjectPage({
         {active === 'proposals' && <ProposalsTab ctx={ctx} />}
         </ErrorBoundary>
       </div>
+      </PageExportSlot>
       </PageActionsSlot>
       {/* V-10 : une fiche ou une fenêtre de génération qui échoue ne remplace pas la page ; elle reste une fenêtre qui se ferme. */}
       <ErrorBoundary level="dialog" resetKey={editor ? (editor.mode === 'edit' ? editor.itemId : `new-${editor.typeKey}`) : ''} frame={(panel) => <Modal title="Fiche" onClose={closeEditor}>{panel}</Modal>}>
@@ -638,11 +639,14 @@ export function currentPhaseLabel(phases: readonly { label: string; status: stri
 /** Bouton et menu de création d'un élément ; le noyau contrôle chaque création. */
 export function CreateItemGroup({
   primaryType,
+  here,
   creatable,
   onCreate,
   onFromTemplate,
 }: {
   primaryType: { key: string; label: string };
+  /** Types que la rubrique affichée montre : en tête d'« Autre élément… » (D-1289). */
+  here?: readonly string[] | undefined;
   creatable: readonly { key: string; label: string; traits?: readonly string[] }[];
   onCreate: (typeKey: string) => void;
   /** D-716 : une tâche et ses sous-tâches, depuis un modèle du Studio. */
@@ -661,7 +665,7 @@ export function CreateItemGroup({
           testId="create-other"
           // UX-N07 (C5) : types rangés par famille, séparées d'un trait ; sans celui du bouton voisin (D-644).
           entries={[
-            ...groupedCreateTypes(creatable.filter((t) => t.key !== primaryType.key)).map(({ type: t, separatorBefore }) => ({ key: t.key, label: t.label, separatorBefore, onSelect: () => onCreate(t.key) })),
+            ...groupedCreateTypes(creatable.filter((t) => t.key !== primaryType.key), here).map(({ type: t, separatorBefore }) => ({ key: t.key, label: t.label, separatorBefore, onSelect: () => onCreate(t.key) })),
             ...(onFromTemplate ? [{ key: 'modele:', label: FROM_TASK_TEMPLATE_ENTRY, testId: 'create-from-template', separatorBefore: creatable.length > 1, onSelect: onFromTemplate }] : []),
           ]}
         />

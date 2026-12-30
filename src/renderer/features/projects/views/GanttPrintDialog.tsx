@@ -89,7 +89,7 @@ export function GanttPrintDialog({ screen: given, onClose }: { screen: GanttPrin
       onClose={onClose}
       footer={
         done !== null ? (
-          <Button variant="primary" onClick={onClose} data-testid="gantt-print-close">
+          <Button onClick={onClose} data-testid="gantt-print-close">
             {TIMELINE_PRINT_CLOSE}
           </Button>
         ) : (

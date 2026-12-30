@@ -22,7 +22,7 @@ export const gesturesCountText = (n: number): string => `${plural(n, 'geste prop
 export const CLOSE_GESTURES_HEAD = 'Au plus proche';
 export const closeGesturesText = (query: string): string => `Rien ne répond exactement à « ${query.trim()} ». Voici le plus proche.`;
 /** D-813 : la même demande, cherchée dans le guide complet de l'Aide. */
-export const SEARCH_GUIDE = 'Chercher dans le guide';
+export const SEARCH_GUIDE = 'Rechercher dans le guide';
 export const ASK_ASSISTANT = 'Demander à l’assistant';
 export const ASK_ASSISTANT_NOTE = 'La question est recopiée dans l’assistant : vous la relisez et voyez ce qui part avant de l’envoyer.';
 export const SEARCH_ARCHIVED_LABEL = 'Chercher aussi dans les éléments archivés et les projets clôturés';
@@ -31,7 +31,7 @@ export const SEARCH_SORT_LABEL = 'Ordre des résultats';
 export const SEARCH_NOT_KEPT = 'Seules les recherches que vous enregistrez sont gardées.';
 export const SEARCH_CAPPED = 'Affinez votre recherche pour voir la suite.';
 /** Audit du 2026-12-16, FUN-N22 : ce que cette fenêtre ne cherche pas, et où le trouver (noms des rubriques comme à l'écran). */
-export const SEARCH_REQUESTS_NOTE = 'Les demandes, les rapports, les programmes et les objectifs ne se cherchent pas ici. Ouvrez « Demandes », « Rapports » ou, dans « Vue d’ensemble », la vue « Programmes et objectifs ».';
+export const SEARCH_REQUESTS_NOTE = 'Les demandes, les rapports, les programmes et les objectifs ne se cherchent pas ici. Ouvrez « Demandes », « Rapports » ou « Programmes et objectifs ».';
 /* ---- Critères et recherches enregistrées (D-600) ---- */
 export const ANY_TYPE = 'Tous les types';
 export const ANY_STATUS = 'Tous les statuts';

@@ -22,8 +22,8 @@ h2 { font-weight: var(--weight-strong); letter-spacing: -0.01em; }
 /* Bouton « Rappels » rangé à droite de la barre du haut (constat UI-N06) : il ne défile plus avec la page et ne prend plus
    une ligne au-dessus de chaque écran. En petite fenêtre (barre de gauche repliée), il reste à sa place d'avant. */
 @media (min-width: 721px) {
-  .reminders { position: fixed; top: 10px; right: 16px; z-index: 40; margin: 0; }
-  /* Le conteneur fixe n'a que la largeur du bouton : le panneau prend la sienne sur la fenêtre, pas sur le bouton (QA-R02). */
+  .reminders { position: absolute; top: 10px; right: 16px; z-index: 40; margin: 0; }
+  /* Le conteneur n’a que la largeur du bouton : le panneau prend la sienne sur la fenêtre, pas sur le bouton (QA-R02). */
   .reminders-panel { width: min(560px, calc(100vw - 32px)); max-height: min(70vh, 640px, calc(100vh - 64px)); }
   .spaces-bar { padding-right: 150px; }
 }
@@ -216,12 +216,10 @@ main.content > .page, main.content > .app-content > .page { animation: apparence
 .project-header .phase-date { font-size: var(--size-small); }
 
 .kanban-filter-row > .view-toolbar-inline { display: contents; }
-.kanban-filter-extra { margin-left: auto; }
 .kanban-filter-row > .kanban-mode { margin: 0; gap: 4px 16px; }
 .kanban-filter-row > .gantt-plan-bar { margin: 0; gap: 6px 12px; flex: 1 1 0; min-width: 0; }
 .gantt-help-toggle { min-height: 24px; font-size: var(--size-small); }
 .view.gantt .pos-gantt { margin-top: 4px; }
-.kanban-filter-row > .gantt-plan-bar > p { flex-basis: auto; }
 .view .kanban-filter { margin-bottom: 10px; }
 
 .gantt-help { margin: 4px 0 10px; max-width: 72rem; }
@@ -380,6 +378,7 @@ main.content,
 /* ==================== Gestes rares repliés (audit de simplicité, S3 et S5) ==================== */
 .other-actions { margin: 16px 0; border-top: 1px solid var(--border); padding-top: 8px; }
 .other-actions-toggle { color: var(--text); }
+.other-actions-what { margin-left: 8px; }
 .other-actions-body[hidden] { display: none; }
 /* Sauvegarde : le geste principal seul, sur toute la largeur de la page. */
 .backup-main { max-width: 560px; margin: 16px 0; }
@@ -390,13 +389,7 @@ main.content,
 /* ==================== Pages à un geste principal (audit de simplicité, S4) ==================== */
 /* Portefeuille : une vue à la fois, les autres sous « Autres vues ». */
 .portfolio-view-title { font-size: var(--size-lead); margin: 0; }
-.portfolio-toolbar-end { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-left: auto; }
 .portfolio-closed { display: inline-flex; gap: 6px; align-items: center; }
-.portfolio-views { position: relative; }
-.portfolio-views-list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; list-style: none; margin: 0; padding: 6px 0; min-width: 200px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
-.portfolio-views-list[hidden] { display: none; }
-.portfolio-views-list button { display: block; width: 100%; text-align: left; padding: 6px 14px; }
-.portfolio-views-list button[aria-current='page'] { font-weight: var(--weight-strong); }
 .portfolio-totals-panel { margin-top: 16px; }
 .portfolio-totals-panel > summary h2 { display: inline; font-size: var(--size-body); margin: 0; }
 
@@ -408,7 +401,7 @@ details.studio-gallery-new[open] > summary, details.templates-new[open] > summar
 /* Modèles de documents sans aucun modèle : pas de colonne de liste vide. */
 .documents-layout.documents-layout-single { grid-template-columns: minmax(0, 1fr); }
 /* Registre des décisions : la recherche visible, les filtres repliés sous « Filtrer » (D-450). */
-.decision-register-more > summary { cursor: pointer; padding: 6px 0; font-weight: var(--weight-medium); }
+.decision-register-more > summary { width: fit-content; cursor: pointer; padding: 6px 12px; border: 1px solid var(--border); border-radius: var(--radius-btn); background: var(--surface); font-weight: var(--weight-medium); }
 .decision-register-filters { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; margin-top: 6px; }
 /* Partage de projets : « Donner un projet… » seul en tête, les autres gestes repliés (D-450). */
 details.sharing-give { margin: 0 0 16px; }

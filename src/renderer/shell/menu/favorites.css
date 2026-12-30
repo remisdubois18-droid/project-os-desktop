@@ -1,6 +1,9 @@
 @layer apparence {
 /* Choix des rubriques favorites (D-1103). */
+.favorites-group { margin: 14px 0 0; padding: 0; border: 0; }
+.favorites-group > legend { padding: 0; color: var(--muted); font-size: var(--size-small); }
 .favorites-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 16px; }
 .favorites-list label { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.sidebar .favorites-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-right: 10px; }
 .sidebar .favorites-choose { padding: 6px 14px; font-size: var(--size-small); text-align: left; }
 }

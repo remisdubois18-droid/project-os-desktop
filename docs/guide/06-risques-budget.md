@@ -276,7 +276,7 @@ Le contenu de l’ancienne ne change pas.
 
 - **Rechercher** lit le titre, la raison, le décideur, la réunion, les options et les conséquences.
 - **Filtrer** propose l’origine, l’issue, les dates et **Prises en réunion seulement**. **À suivre** garde celles en retard ou à relire, s’il y en a.
-- **Retirer les filtres** montre de nouveau toute la liste.
+- **Tout montrer** montre de nouveau toute la liste.
 - Un clic sur le titre ouvre la fiche, le jalon ou l’arbitrage d’origine.
 
 Pour voir les décisions de **tous vos projets**, ouvrez la partie **Portefeuille**, puis **Registre des décisions**. Un filtre **Projet** s’ajoute.
@@ -995,7 +995,7 @@ accès au projet, la rubrique signale son travail encore ouvert. **Choisir qui r
 La liste garde toutes les personnes que vous citez dans vos projets : une personne, une fiche. Ouvrez-la par la partie **Portefeuille**, groupe
 **Projets**, rubrique **Liste des personnes**. Le lien **Liste des personnes…**, au-dessus de la charge, y mène aussi.
 
-- **Inscrire dans la liste** ajoute une personne, par exemple un prestataire.
+- **+ Personne** ajoute une personne, par exemple un prestataire.
 - **Compétences** garde des mots séparés par des virgules, comme « Java, base de données ». Il n’y a ni niveau ni note.
 - **Capacité (tous les projets)** se déplie pour lire, ajouter ou retirer la capacité de la personne.
 - **Renommer** remplace le nom partout : champs, rôles, listes de contrôle, boutons, automatismes et affichages gardés du Kanban.
@@ -1022,7 +1022,7 @@ Vous ne savez pas encore qui fera le travail ? Inscrivez un **profil à pourvoir
 responsable, affectation, rôle ou charge.
 
 1. Dans la liste des personnes, cochez **C’est un profil à pourvoir, pas encore une personne**, tapez son nom, puis cliquez sur
-   **Inscrire dans la liste**. La même case existe quand vous choisissez **Ajouter une personne…** dans un champ.
+   **+ Profil**. La même case existe quand vous choisissez **Ajouter une personne…** dans un champ.
 2. Notez ses **Compétences**, si vous voulez : ce sont celles que vous cherchez.
 3. Quand vous avez trouvé quelqu’un, cliquez sur **Confier…**, sur la ligne du profil ou dans le plan de l’équipe
    ([chapitre 20](20-planning-calendrier.md)).
@@ -1466,7 +1466,7 @@ Chaque offre est un devis du projet. Il en faut au moins deux.
 3. Dans l’onglet **Matériel**, cliquez sur **Remettre…**. Dites à qui ou dans quel lieu.
 4. S’il y a un ancien matériel à reprendre, écrivez-le. Cliquez sur **Ancien repris** quand il est revenu.
 
-**Chercher** retrouve un matériel par son numéro, sa personne ou son lieu.
+**Rechercher** retrouve un matériel par son numéro, sa personne ou son lieu.
 
 ### Vérifier et payer une facture
 

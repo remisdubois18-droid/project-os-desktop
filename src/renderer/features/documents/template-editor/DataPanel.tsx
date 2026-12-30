@@ -83,7 +83,7 @@ export function DataPanel({ catalog, choose, placed, unlinked, maxColumns, dragg
       {catalog && (
         <>
           <p className="small muted">{draggable ? 'Cliquez sur une donnée pour la placer au curseur, ou glissez-la dans la page.' : 'Cliquez dans le modèle, puis sur la donnée à y placer.'} Elle sera remplie pour chaque projet.</p>
-          <FormField label="Chercher une donnée" htmlFor="template-data-search">
+          <FormField label="Rechercher une donnée" htmlFor="template-data-search">
             <input id="template-data-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="nom, échéance, budget…" />
           </FormField>
           {groups.values.length + groups.lists.length === 0 && <p className="small" role="status">Aucune donnée ne porte ce nom.</p>}

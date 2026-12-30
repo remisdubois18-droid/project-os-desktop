@@ -411,7 +411,7 @@ describe('fermer une fenêtre de réponse (G-reunions-17)', () => {
     await dismiss(screen);
     expect(closed).toHaveBeenCalledTimes(2);
     // Le geste nommé ne redemande pas.
-    await screen.click('Fermer sans enregistrer');
+    await screen.click('Annuler');
     expect([closed.mock.calls.length, S.questions.length]).toEqual([3, 2]);
   });
 

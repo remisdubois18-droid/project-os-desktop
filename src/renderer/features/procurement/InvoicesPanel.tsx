@@ -100,7 +100,7 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
             figures={[
               ...(approvals ? [{ key: 'check', label: 'À vérifier', value: check.length }] : []),
               { key: 'pay', label: 'À payer', value: amount(pay, (r) => r.f.left), note: `${pay.length} sur ${live.length}` },
-              ...(late.length > 0 ? [{ key: 'late', label: 'Échéance passée', value: late.length, tone: 'danger' as const }] : []),
+              ...(late.length > 0 ? [{ key: 'late', label: 'Échéance passée', value: late.length, tone: 'warning' as const }] : []),
               ...(retained.length > 0 ? [{ key: 'retention', label: 'Retenues à rendre', value: amount(retained, (r) => r.f.retention) }] : []),
             ]}
           />

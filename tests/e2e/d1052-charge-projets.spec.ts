@@ -54,7 +54,7 @@ test('charge sous le Gantt, projet déplacé pour essayer, lissage entre projets
   await ouvrirProjet(page, 'Socle technique');
   await ongletProjet(page, 'Planning');
   await page.getByTestId('planning-switch').getByText('Gantt').click();
-  await page.getByTestId('gantt-more').click();
+  await page.getByTestId('plan-analyse').click();
   await page.getByTestId('gantt-load').click();
   const load = page.getByTestId('plan-load');
   await expect(page.getByTestId('plan-load-title')).toContainText('Une surcharge.');

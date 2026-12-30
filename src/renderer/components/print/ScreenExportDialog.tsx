@@ -84,7 +84,7 @@ export function ScreenExportDialog({ title, intro, notes, fileStem, onExport, te
             </Button>
           </>
         ) : (
-          <Button variant="primary" onClick={onClose} data-export-close={testId}>
+          <Button onClick={onClose} data-export-close={testId}>
             Fermer
           </Button>
         )
@@ -121,12 +121,12 @@ export function ScreenExportDialog({ title, intro, notes, fileStem, onExport, te
   );
 }
 
-/** Bouton « Exporter… » et sa boîte. */
-export function ScreenExportButton({ label = 'Exporter…', ariaLabel, ...props }: ScreenExportProps & { label?: string; ariaLabel?: string }) {
+/** Bouton « Exporter… » et sa boîte. `size` : « sm » dans un tableau ou une fiche ; sur la ligne du titre, la taille des autres boutons. */
+export function ScreenExportButton({ label = 'Exporter…', ariaLabel, size, ...props }: ScreenExportProps & { label?: string; ariaLabel?: string; size?: 'sm' }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button size="sm" onClick={() => setOpen(true)} data-export={props.testId} aria-label={ariaLabel}>
+      <Button size={size} onClick={() => setOpen(true)} data-export={props.testId} aria-label={ariaLabel}>
         {label}
       </Button>
       {open && <ScreenExportDialog {...props} onClose={() => setOpen(false)} />}

@@ -37,7 +37,7 @@ export function ArchiveAllDialog({ label, count, busy, onConfirm, onClose }: { l
       onClose={onClose}
       footer={
         tooMany ? (
-          <Button variant="primary" onClick={onClose}>
+          <Button onClick={onClose}>
             {ARCHIVE_ALL_CLOSE}
           </Button>
         ) : (

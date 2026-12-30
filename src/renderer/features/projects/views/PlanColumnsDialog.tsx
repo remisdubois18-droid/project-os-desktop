@@ -34,7 +34,7 @@ export function PlanColumnsDialog({ plan, fields, shown, onChange, onReset, onCl
       footer={
         <>
           <Button onClick={onReset}>Revenir aux colonnes de départ</Button>
-          <Button variant="primary" onClick={onClose}>
+          <Button onClick={onClose}>
             Fermer
           </Button>
         </>

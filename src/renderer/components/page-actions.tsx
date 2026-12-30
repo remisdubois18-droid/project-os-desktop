@@ -9,6 +9,16 @@ const Slot = createContext<HTMLElement | null>(null);
 /** Donné par la page du projet : l'emplacement, dans son en-tête. */
 export const PageActionsSlot = Slot.Provider;
 
+const ExportSlot = createContext<HTMLElement | null>(null);
+/** Donné par la page (projet ou page commune) : l'emplacement au bout de sa ligne de titre. */
+export const PageExportSlot = ExportSlot.Provider;
+
+/** « Exporter… » d'une page (D-1286) : toujours au bout de la ligne du titre, à la même taille. Hors d'une page, il reste à sa place. */
+export function PageExport({ children }: { children: ReactNode }) {
+  const slot = useContext(ExportSlot);
+  return slot ? createPortal(children, slot) : <>{children}</>;
+}
+
 export function PageActions({ children }: { children: ReactNode }) {
   const slot = useContext(Slot);
   return slot ? createPortal(children, slot) : <div className="page-actions">{children}</div>;

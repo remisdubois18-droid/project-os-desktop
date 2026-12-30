@@ -142,7 +142,7 @@ export function CopyItemView({ item, method, names, onClose }: { item: Item; met
       onClose={onClose}
       wide
       footer={
-        <Button variant="primary" onClick={onClose}>
+        <Button onClick={onClose}>
           Fermer
         </Button>
       }

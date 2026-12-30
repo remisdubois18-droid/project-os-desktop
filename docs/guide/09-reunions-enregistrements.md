@@ -677,7 +677,7 @@ L’écran les compte, par exemple « 4 points sur 4 ont un repère ». Vous pou
 
 Le bloc **Texte parlé** se lit aussi pour lui-même.
 
-1. Écrivez un mot dans **Chercher dans ce texte**. **Qui parle** ne garde que les passages d’une personne.
+1. Écrivez un mot dans **Rechercher dans ce texte**. **Qui parle** ne garde que les passages d’une personne.
 2. À côté d’un passage, cliquez sur **Ajouter aux notes**, puis choisissez le point ou les notes générales. Le nom et l’heure suivent.
 
 Sans savoir de quelle réunion il s’agit, faites **Ctrl + K** : la famille **Dit en réunion** cherche dans tous vos projets et ouvre la

@@ -228,7 +228,7 @@ export function ShortcutsWindow({ onClose }: { onClose(): void }) {
   return (
     <Modal title="Raccourcis clavier" onClose={onClose} wide>
       <label className="field">
-        <span className="field-label">Chercher un raccourci</span>
+        <span className="field-label">Rechercher un raccourci</span>
         <input type="text" data-autofocus value={query} onChange={(e) => setQuery(e.target.value)} />
       </label>
       <p role="status">{groups.length === 0 ? 'Aucun raccourci ne correspond.' : ''}</p>

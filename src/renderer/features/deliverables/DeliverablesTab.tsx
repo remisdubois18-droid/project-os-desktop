@@ -166,7 +166,7 @@ export function DeliverablesTab({ ctx }: { ctx: ProjectContext }) {
   const shown = rows.filter((r) => (show === 'submitted' ? r.status === 'submitted' : show === 'late' ? r.late > 0 : show === 'reserves' ? r.reserves.some((x) => !x.done) : true));
   const create = writable && type && (
     <Button onClick={() => ctx.createItem(type.key)}>
-      Créer un livrable
+      + {type.label}
     </Button>
   );
   const reserveKey = reserveTypeKey(def);

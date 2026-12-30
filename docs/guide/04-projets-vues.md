@@ -23,7 +23,7 @@ Le menu de gauche vous mène à chaque partie du projet. Il montre le nom du pro
 - Cliquez une autre rubrique pour l’afficher à droite.
 - **Voir … de plus**, sous les rubriques d’un volet, montre celles qui servent moins souvent. Votre choix est gardé sur ce poste. Le menu
   **Complet** les montre toujours, et **Rechercher ou demander** les ouvre aussi.
-- Le lien **Changer**, à côté du nom du projet, ouvre un autre projet.
+- Le lien **Autre projet**, à côté du nom du projet, ouvre un autre projet.
 - Le bouton **+ Action**, en haut à droite, crée un élément. Son nom suit la rubrique, par exemple **+ Livrable** ou **+ Risque**.
 - Certaines rubriques ont leur propre bouton, comme **Planifier une réunion** ou **Ajouter** dans **Documents**. D’autres n’en ont pas.
 - **Ajouter une rubrique…**, sous le menu, ajoute ce qui manque au projet : voir « Ajouter une rubrique » plus bas.
@@ -278,7 +278,7 @@ La liste se remplit et se corrige sans ouvrir de fiche.
   Collez plusieurs lignes pour créer plusieurs éléments, 200 au plus. **Annuler** les retire.
 - **Revenir en arrière** : **Ctrl + Z** annule le dernier geste, puis les précédents, dix au plus. Ils sont oubliés quand vous quittez la liste.
 - **Trier** : cliquez un en-tête de colonne. Un second clic inverse l’ordre. Les titres restent en haut quand vous descendez.
-- **Chercher** : tapez un titre ou une référence. La case **Masquer les éléments terminés ou annulés** allège la liste.
+- **Rechercher** : tapez un titre ou une référence. La case **Masquer les terminés** allège la liste : elle cache aussi les éléments annulés.
 - **Filtrer** : le bouton **Filtrer** est le même dans toutes les vues (voir le [chapitre 19](19-kanban.md)).
 
 Pour changer plusieurs lignes d’un coup :
@@ -643,7 +643,7 @@ rapport et le diaporama du comité.
 ### Faire un point
 
 1. Ouvrez le volet **Tableau de bord**, puis la rubrique **Points d’avancement**.
-2. Cliquez sur **Nouveau point**.
+2. Cliquez sur **+ Point d’avancement**.
 3. Vérifiez la **Date du point** : c’est aujourd’hui par défaut.
 4. Choisissez la météo : **Bon**, **À surveiller** ou **En difficulté**.
 5. Au besoin, écrivez un commentaire et cochez des **Pièces du point**. Ce sont des documents du projet.
@@ -972,7 +972,7 @@ Trois raccourcis vous évitent de parcourir la liste :
 |---|---|
 | **Favoris** | Cliquez sur **Mettre en favori** sous un projet. Il reste en haut de la page, même clôturé ou archivé. |
 | **Récents** | À partir de six projets. Vos 8 derniers projets ouverts s’y rangent seuls, le dernier en tête. **Vider les récents** remet la liste à zéro. |
-| **Chercher un projet** | Tapez des mots du nom ou du code, dans l’ordre que vous voulez. Le champ paraît dès que la liste compte 6 projets. |
+| **Rechercher un projet** | Tapez des mots du nom ou du code, dans l’ordre que vous voulez. Le champ paraît dès que la liste compte 6 projets. |
 
 La page montre d’abord les projets actifs. Dès qu’un projet est clôturé, archivé ou supprimé, des boutons paraissent en haut : **Actifs**,
 **Clôturés**, **Archivés** et **Tous**.

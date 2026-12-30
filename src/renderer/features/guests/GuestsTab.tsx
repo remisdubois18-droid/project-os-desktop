@@ -191,7 +191,7 @@ export function GuestsTab({ ctx }: { ctx: ProjectContext }) {
     ...(guests && part?.presentField ? [{ key: 'arrivals' as const, label: `Accueil (${guests.counts.arrived} sur ${guests.counts.atDoor})` }] : []),
   ];
   const search = (
-    <FormField label="Chercher" htmlFor="guests-search">
+    <FormField label="Rechercher" htmlFor="guests-search">
       <input id="guests-search" type="search" value={text} onChange={(e) => setText(e.target.value)} />
     </FormField>
   );
@@ -249,7 +249,7 @@ export function GuestsTab({ ctx }: { ctx: ProjectContext }) {
         )}
         {mayMoment && (
           <Button variant={guestFirst ? 'secondary' : 'primary'} data-shortcut={guestFirst ? undefined : 'new'} onClick={() => ctx.createItem(config.programme!.typeKey)}>
-            Ajouter : {findType(def, config.programme!.typeKey)!.label.toLowerCase()}
+            + {findType(def, config.programme!.typeKey)!.label}
           </Button>
         )}
         {mayGuest && guests && toInvite(guests, null).length > 0 && <Button onClick={() => setOpen('invite')}>Inviter…</Button>}

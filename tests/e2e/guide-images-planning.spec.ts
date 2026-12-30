@@ -180,7 +180,7 @@ test('images du guide : le Kanban, ses lignes et son filtre, la frise, le Gantt,
     await photoGuide(page, 'img-gantt');
     // Ce que le Gantt sait dire : le planning vérifié, la chance de tenir la date, une variante comparée, la charge des personnes.
     const plusDuGantt = async (geste: string) => {
-      await page.getByTestId('gantt-more').click();
+      await page.getByTestId('plan-analyse').click();
       await page.getByTestId(geste).click();
     };
     const fenetre = page.getByRole('dialog');

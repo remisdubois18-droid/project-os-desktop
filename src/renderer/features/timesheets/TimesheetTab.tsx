@@ -528,11 +528,7 @@ function SummaryTable({ data, ctx, onChanged }: { data: Loaded; ctx: ProjectCont
         du prévu : son prévu reste écrit sur sa ligne sans entrer dans la charge totale, ses temps restent dans la charge réalisée ; il n’a ni reste ni écart.
       </p>
       </MoreHelp>
-      {summary.rows.length > 0 && (
-        <div className="timesheets-toolbar">
-          <RegisterExportButton register="times" project={ctx.project} />
-        </div>
-      )}
+      {summary.rows.length > 0 && <RegisterExportButton register="times" project={ctx.project} />}
       <ErrorBanner error={error} title="Modification non enregistrée." />
       {summary.rows.length === 0 ? (
         <p className="muted small">Aucun élément qui porte une charge dans ce projet.</p>

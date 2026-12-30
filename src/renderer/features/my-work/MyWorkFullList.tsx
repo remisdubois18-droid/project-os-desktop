@@ -84,7 +84,7 @@ export function MyWorkFullList({
             setProjectId('');
           }}
         >
-          Réinitialiser les filtres
+          Tout montrer
         </Button>
         <span className="muted small" role="status" data-testid={`${base}-total`}>
           {filtersActive ? `${plural(shown.length, 'élément affiché', 'éléments affichés')} sur ${rows.length}` : plural(shown.length, 'élément', 'éléments')}

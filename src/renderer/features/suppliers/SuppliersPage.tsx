@@ -8,6 +8,7 @@ import { supplierLines } from '../../../core/suppliers/markets';
 import { call } from '../../api/client';
 import { SharedHistoryButton } from '../../components/shared-history';
 import { plural } from '../../components/text';
+import { PageExportSlot } from '../../components/page-actions';
 import { Button, ErrorBanner, Spinner, Tabs } from '../../components/ui';
 import { useAsked } from '../../components/use-asked';
 import { readSupplierAnchor, sectionAnchorOf, useNavigation } from '../../shell/navigation';
@@ -61,6 +62,7 @@ export function SuppliersPage() {
     line?.scrollIntoView({ block: 'center' });
     (line ?? heading.current)?.focus({ preventScroll: true });
   }, [ready, back]);
+  const [exportSlot, setExportSlot] = useState<HTMLElement | null>(null);
   const open = (projectId: string, itemId: string) => navigate({ kind: 'project', projectId, itemId, returnTo: 'suppliers' });
   const shared = { projects: projects ?? [], directory: known, lines: lines ?? [], filters: shown.filters, onFilters: setFilters, onOpen: open, back };
 
@@ -71,16 +73,21 @@ export function SuppliersPage() {
           <h1 ref={heading} tabIndex={-1}>
             Fournisseurs et marchés
           </h1>
-          <p className="muted">Les marchés de tous vos projets actifs, et les coordonnées de vos fournisseurs.{directory.data?.inTeam ? ' Ce qui s’écrit dans l’annuaire est vu de toute l’équipe.' : ''}</p>
+          <p className="muted">Les marchés de tous vos projets actifs, et les coordonnées de vos fournisseurs.</p>
+          {/* À part : la phrase de la page se cache dans une fenêtre basse, pas celle-ci. */}
+          {directory.data?.inTeam && <p className="muted">Ce qui s’écrit dans l’annuaire est vu de toute l’équipe.</p>}
         </div>
-        {shown.tab === 'suppliers' && cards && (
-          <div className="page-header-actions">
+        <div className="page-header-actions">
+          {shown.tab === 'suppliers' && cards && (
+            <>
             <SharedHistoryButton title="Journal des fournisseurs" read={() => call('suppliers.history', {})} inTeam={directory.data?.inTeam ?? false} />
             <Button variant="primary" onClick={() => setAdding(true)}>
               Ajouter un fournisseur…
             </Button>
-          </div>
-        )}
+            </>
+          )}
+          <span className="page-export" ref={setExportSlot} />
+        </div>
       </header>
       <ErrorBanner error={markets.error ?? directory.error} />
       {markets.data && markets.data.failed.length > 0 && (
@@ -88,6 +95,7 @@ export function SuppliersPage() {
           {plural(markets.data.failed.length, 'projet n’a pas pu être lu', 'projets n’ont pas pu être lus')} : {markets.data.failed.join(', ')}. {markets.data.failed.length > 1 ? 'Leurs' : 'Ses'} marchés ne sont pas montrés.
         </p>
       )}
+      <PageExportSlot value={exportSlot}>
       <Tabs
         label="Fournisseurs et marchés"
         tabs={[
@@ -112,6 +120,7 @@ export function SuppliersPage() {
           <SuppliersList cards={cards!} lines={lines} wanted={wanted} onShown={() => setWanted(null)} onMarkets={(supplier) => change({ tab: 'markets', filters: { ...NO_FILTER, supplier } })} />
         )}
       </Tabs>
+      </PageExportSlot>
       {adding && <SupplierDialog card={null} onClose={() => setAdding(false)} />}
     </div>
   );

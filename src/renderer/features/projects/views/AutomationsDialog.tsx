@@ -253,7 +253,7 @@ export function AutomationsDialog({ ui, onClose, editorBoard, canManage = ui.wri
       onClose={onClose}
       wide
       footer={
-        <Button variant="primary" onClick={onClose} data-testid="automations-close">
+        <Button onClick={onClose} data-testid="automations-close">
           {AUTOMATIONS_CLOSE}
         </Button>
       }

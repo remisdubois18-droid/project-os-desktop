@@ -36,8 +36,11 @@ export interface Gesture {
   action?: GestureAction;
 }
 
-/** « Ajouter une rubrique » du projet affiché, une rubrique déjà cochée ou non ; réglages du panneau « Rappels ». */
-export type GestureAction = { kind: 'add-space'; space?: string } | { kind: 'reminder-settings' };
+/** Gestes du cadre, sans page à eux : la fenêtre des favoris, le verrouillage, la fermeture de l'Espace de travail (D-1288). */
+export type FrameAct = 'favorites' | 'lock' | 'leave';
+
+/** « Ajouter une rubrique » du projet affiché, une rubrique déjà cochée ou non ; réglages du panneau « Rappels » ; nouveautés de l'Aide. */
+export type GestureAction = { kind: 'add-space'; space?: string } | { kind: 'reminder-settings' } | { kind: 'news' } | { kind: 'frame'; act: FrameAct };
 
 /** Clé de l'entrée « Aide » du menu. */
 const HELP_ENTRY = 'shell:help';
@@ -51,6 +54,8 @@ export interface GestureSources {
   project: CurrentProjectNav | null;
   /** Derniers projets ouverts, lus seulement hors d'un projet (`recent-projects.ts`). */
   recents?: readonly CurrentProjectNav[];
+  /** Gestes du cadre possibles ici (« Verrouiller » demande un mot de passe). */
+  acts?: readonly FrameAct[];
   /** Route d'une rubrique de l'application (celle du menu). */
   routeOf(key: string): Route;
 }
@@ -132,21 +137,21 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Comparer les offres reçues', words: 'offre devis comparer comparaison choisir fournisseur matrice notes criteres prix', tab: hasTab('tab:procurement'), space: 'procurement' },
   { label: 'Ajouter une partie prenante', words: 'partie prenante acteur influence interet raci role responsabilite', tab: hasTab('tab:stakeholders'), space: 'stakeholders' },
   { label: 'Envoyer une communication', words: 'communication informer message annonce plan', tab: hasTab('tab:communications') },
-  { label: 'Lancer un sondage', words: 'sondage enquete avis vote satisfaction', tab: hasTab('tab:surveys') },
+  { label: 'Lancer un sondage', words: 'sondage enquete avis vote satisfaction question voir apercu', tab: hasTab('tab:surveys') },
   { label: 'Saisir les temps passés', words: 'temps passe heure jour feuille pointer pointage saisir mes heures minuteur noter ajouter', tab: hasTab('tab:timesheets'), space: 'workload' },
   { label: 'Préparer la recette', words: 'recette test cas anomalie reserve campagne', tab: hasTab('tab:quality'), space: 'quality' },
   { label: 'Ajouter ou générer un document', words: 'document fichier piece generer note cadrage livrable rediger modele word pdf', tab: hasTab('tab:documents'), space: 'documents' },
   { label: 'Remettre ou valider un livrable', words: 'livrable remettre remise valider validation refuser acceptation reserve critere', tab: hasTab('tab:deliverables'), space: 'deliverables' },
   { label: 'Suivre un déploiement par vagues', words: 'deploiement deployer vague site poste service migration inventaire installation etape', tab: hasTab('tab:rollout'), space: 'rollout' },
   { label: 'Suivre une exigence, une preuve ou une assurance', words: 'exigence preuve conformite certificat attestation assurance habilitation validite echeance controle renouveler norme', tab: hasTab('tab:compliance'), space: 'compliance' },
-  { label: 'Inscrire des personnes à une formation', words: 'formation former session inscription inscrire place presence emargement personne formee', tab: hasTab('tab:training'), space: 'training' },
-  { label: 'Préparer le programme et inviter des personnes', words: 'programme evenement salle horaire grille invite invitation inviter reponse accueil arrivee convier ceremonie inauguration', tab: hasTab('tab:guests'), space: 'guests' },
-  { label: 'Noter ou lever une réserve', words: 'reserve lever levee defaut malfacon chantier travaux visite compte rendu photo plan entreprise', tab: hasTab('tab:visits'), space: 'visits' },
+  { label: 'Inscrire des personnes à une formation', words: 'formation former session inscription inscrire place presence emargement personne formee convoquer convocation', tab: hasTab('tab:training'), space: 'training' },
+  { label: 'Préparer le programme et inviter des personnes', words: 'programme evenement salle horaire grille invite invitation inviter reponse accueil arrivee convier ceremonie inauguration liste attente table badge', tab: hasTab('tab:guests'), space: 'guests' },
+  { label: 'Noter ou lever une réserve', words: 'reserve lever levee defaut malfacon chantier travaux visite compte rendu photo plan entreprise liste point controle', tab: hasTab('tab:visits'), space: 'visits' },
   { label: 'Noter la journée du chantier', words: 'journal chantier meteo intemperie effectif', tab: hasTab('tab:sitelog'), space: 'sitelog' },
   { label: 'Suivre ce qui reste après la clôture', words: 'suite cloture garantie contrat preavis resultat mesurer apres', tab: hasTab('tab:followups'), space: 'followups' },
   { label: 'Préparer une mise en production', words: 'mise production bascule mep deploiement garantie', tab: (groups) => groups.flatMap((g) => g.tabs).find((t) => searchFold(t.label).includes('mise') && searchFold(t.label).includes('production'))?.key },
   { label: 'Dérouler une opération heure par heure', words: 'deroule heure bascule coupure evenement operation etape minute retour arriere repetition', tab: hasTab('tab:runsheets'), space: 'runsheets' },
-  { label: 'Modifier la fiche du projet', words: 'fiche cadrage objectifs perimetre contexte description modifier', tab: hasTab('sheet') },
+  { label: 'Modifier la fiche du projet', words: 'fiche cadrage objectifs perimetre contexte description modifier autre reglage', tab: hasTab('sheet') },
   { label: 'Clôturer le projet', words: 'cloturer cloture fermer terminer fin projet bilan clore archiver', tab: hasTab('sheet') },
   { label: 'Archiver ou supprimer le projet', words: 'archiver supprimer effacer retirer corbeille clore', tab: hasTab('sheet') },
   { label: 'Voir l’historique du projet', words: 'historique journal modifie qui quand trace', tab: hasTab('history') },
@@ -154,16 +159,49 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Imprimer ou exporter le planning', words: 'imprimer impression papier pdf excel ms project gantt frise', tab: viewIn('planning') },
   { label: 'Imprimer ou exporter le tableau de bord', words: 'imprimer impression papier pdf excel projet synthese', tab: hasTab('cockpit') },
   { label: 'Exporter la liste des tâches', words: 'excel tableur csv action imprimer pdf', tab: firstIn('taches') },
-  { label: 'Dessiner un schéma ou un organigramme', words: 'faire creer dessin procedure carte idees mentale tableau blanc logigramme diagramme organisation', tab: hasTab('tab:diagrams') },
-  { label: 'Automatiser un geste répété', words: 'automatisme automatique regle declencher', tab: hasTab('tab:flows') },
-  { label: 'Préparer un formulaire', words: 'formulaire questionnaire demande creer envoyer remplir', tab: hasTab('tab:forms') },
+  { label: 'Dessiner un schéma ou un organigramme', words: 'faire creer dessin procedure carte idees mentale tableau blanc logigramme diagramme organisation fleche angle droit forme etape visio chercher oubliee', tab: hasTab('tab:diagrams') },
+  { label: 'Automatiser un geste répété', words: 'automatisme automatique regle declencher essayer tester simuler', tab: hasTab('tab:flows') },
+  { label: 'Préparer un formulaire', words: 'formulaire questionnaire demande creer envoyer remplir question condition voir page apercu', tab: hasTab('tab:forms') },
   { label: 'Réserver une salle ou du matériel', words: 'reservation reserver salle materiel vehicule pret emprunter', tab: hasTab('tab:bookings'), space: 'bookings' },
   { label: 'Changer la version de la méthode du projet', words: 'methode version nouvelle passer mettre jour migrer', tab: hasTab('sheet') },
+  // D-1288 : fonctions entrées en 0.10.9 et 0.10.10, que la recherche ne connaissait pas.
+  { label: 'Vérifier le planning', words: 'controler controle planning tache reliee rien oubliee date tenue avancement anomalie coherence', tab: viewIn('planning') },
+  { label: 'Essayer une variante du planning', words: 'variante scenario simulation simuler hypothese essai comparer planning', tab: viewIn('planning') },
+  { label: 'Voir la chance de tenir la date de fin', words: 'chance probabilite tenir date fin planning estimation certitude', tab: viewIn('planning') },
+  { label: 'Voir les jalons qui glissent', words: 'jalon glisser glisse derive retard bouger tendance planning', tab: viewIn('planning') },
+  { label: 'Montrer la charge sous le Gantt', words: 'charge personne surcharge lissage lisser niveler planning', tab: viewIn('planning') },
+  { label: 'Voir la valeur acquise', words: 'valeur acquise avancement cout performance indice', tab: hasTab('tab:finance'), space: 'budget' },
+  { label: 'Choisir un suivi du budget en HT ou en TTC', words: 'tva taxe ht ttc taux budget', tab: hasTab('tab:finance'), space: 'budget' },
+  { label: 'Filtrer une liste selon des conditions', words: 'condition filtre filtrer critere trier tache liste', tab: firstIn('taches') },
+  { label: 'Garder une vue enregistrée de la liste', words: 'vue enregistree enregistrer garder affichage colonne tri filtre retrouver', tab: firstIn('taches') },
+  { label: 'Colorer les lignes selon une condition', words: 'couleur colorer condition ligne carte barre surligner mise forme', tab: firstIn('taches') },
+  { label: 'Faire le total d’une colonne', words: 'total somme moyenne colonne nombre additionner', tab: firstIn('taches') },
+  { label: 'Coller un tableau d’Excel dans la liste', words: 'coller copier excel tableau bloc case recopier vers bas', tab: firstIn('taches') },
+  { label: 'Suivre une fiche ou copier son lien', words: 'suivre abonner prevenir changement fiche lien copier adresse cloche', tab: firstIn('taches') },
+  { label: 'Mettre des étiquettes sur les tâches', words: 'etiquette tag couleur carte kanban classer', tab: (groups) => groups.find((g) => g.key === 'taches')?.tabs.find((t) => searchFold(t.label).includes('kanban'))?.key },
+  { label: 'Préparer un sprint, suivre une version', words: 'sprint iteration version backlog velocite burndown agile', tab: hasTab('tab:agile') },
+  { label: 'Dérouler les tests d’une campagne', words: 'derouler test campagne recette cas executer scenario echec', tab: hasTab('tab:quality'), space: 'quality' },
+  { label: 'Noter une visite avec un téléphone', words: 'telephone mobile smartphone photo hors ligne reseau noter chantier', tab: hasTab('tab:visits'), space: 'visits' },
+  { label: 'Ranger un courriel ou un fichier', words: 'glisser courriel mail email outlook piece jointe fichier ranger deposer', tab: hasTab('tab:documents'), space: 'documents' },
+  { label: 'Citer une tâche dans une page', words: 'citer mention mentionner arobase page document lien', tab: hasTab('tab:documents'), space: 'documents' },
+  { label: 'Montrer un document dans tous les projets', words: 'document commun partager tous projets', tab: hasTab('tab:documents'), space: 'documents' },
+  { label: 'Préparer une page de suivi pour quelqu’un sans Project OS', words: 'page suivi partager externe exterieur client direction html consulter', tab: hasTab('tab:reports') },
+  { label: 'Interdire ce projet aux IA en ligne', words: 'interdire ia sensible confidentiel claude chatgpt assistant bloquer', tab: hasTab('sheet') },
   { label: 'Importer dans ce projet', words: 'importer import excel csv tableur fichier', tab: hasTab('tab:imports') },
 ];
 
 /** Geste d'un projet qui ouvre une fenêtre et non une rubrique : seulement dans le projet affiché, quand la personne peut changer sa méthode. */
 const ADD_SPACE = { label: 'Ajouter une rubrique au projet', words: 'rubrique onglet menu manque espace module activer' };
+
+/** Gestes du cadre (D-1288) : dans cet ordre, ceux que `acts` permet. */
+const FRAME_GESTURES: readonly { act: FrameAct; label: string; words: string; where: string }[] = [
+  { act: 'favorites', label: 'Choisir mes favoris', words: 'favori epingler etoile raccourci rubrique menu marque page', where: 'Menu de gauche' },
+  { act: 'lock', label: 'Verrouiller l’Espace de travail', words: 'verrouiller verrou bloquer mot passe absence session proteger', where: 'Menu de gauche' },
+  { act: 'leave', label: 'Fermer ou changer d’Espace de travail', words: 'quitter fermer changer sortir deconnecter espace travail autre', where: 'Menu de gauche' },
+];
+
+/** Nouveautés de la version, dans l'Aide. */
+const NEWS = { label: 'Voir les nouveautés', words: 'nouveaute nouveau neuf quoi version changement journal recent' };
 
 /** Réglages du panneau « Rappels », présent sur tout écran. */
 const REMINDER_SETTINGS = { label: 'Régler les rappels', words: 'rappel notification alerte prevenir heure frequence reglage bureau' };
@@ -195,14 +233,32 @@ export const APP_GESTURES: readonly AppGesture[] = [
   { label: 'Voir toutes les réunions', words: 'reunions toutes agenda calendrier', entry: 'shell:meetings' },
   { label: 'Voir mon travail du jour', words: 'mon travail jour aujourd hui taches retard bloque echeance delai semaine', entry: 'shell:my-work' },
   { label: 'Voir le portefeuille de projets', words: 'portefeuille projets synthese vue ensemble meteo', entry: 'portfolio' },
-  { label: 'Voir la charge de travail', words: 'charge surcharge disponibilite capacite personne partagee trop', entry: 'portfolio' },
+  { label: 'Voir la charge de travail', words: 'charge surcharge disponibilite capacite personne partagee trop lissage lisser', entry: 'portfolio-workload' },
+  { label: 'Voir les étapes de tous les projets', words: 'feuille route roadmap etape jalon frise tous projet glisser', entry: 'portfolio-roadmap' },
+  { label: 'Voir ce qui part en production', words: 'mise production mep bascule tous projet calendrier', entry: 'portfolio-releases' },
+  { label: 'Interdire une période de mise en production', words: 'interdire periode gel mise production eviter bloquer', entry: 'portfolio-releases' },
+  { label: 'Voir les dépendances entre projets', words: 'dependance lien projet attente conflit', entry: 'portfolio-dependencies' },
+  { label: 'Noter et classer les projets', words: 'priorite prioriser critere note score classer projet', entry: 'portfolio-priorities' },
+  { label: 'Suivre un programme ou un objectif', words: 'programme objectif gain direction strategie okr', entry: 'portfolio-programs' },
+  { label: 'Choisir les projets à lancer selon le budget', words: 'choix budget argent selection retenir lancer portefeuille essai', entry: 'portfolio-selection' },
+  { label: 'Enregistrer un arbitrage entre projets', words: 'arbitrage arbitrer comite decision portefeuille', entry: 'portfolio-arbitrations' },
   { label: 'Voir qui fait quoi (rapport)', words: 'qui fait quoi responsable repartition personne rapport', entry: 'reports' },
   { label: 'Changer le mot de passe de l’Espace de travail', words: 'changer mot passe modifier chiffrement cle secours', entry: 'vault' },
   { label: 'Retrouver ou refaire la clé de secours', words: 'cle secours feuille recuperation oublie perdu mot passe imprimer', entry: 'vault' },
   { label: 'Gérer les mots de passe (coffre)', words: 'coffre mot passe secret identifiant', entry: 'vault' },
   { label: 'S’identifier auprès du proxy du réseau', words: 'proxy reseau identification identifiant mot passe internet bloque', entry: 'vault' },
-  { label: 'Mettre à jour l’application', words: 'mise jour version update nouveaute', entry: 'updates' },
-  { label: 'Brancher un connecteur (GLPI, Microsoft 365…)', words: 'connecteur glpi microsoft 365 teams outlook sharepoint planner', entry: 'connectors' },
+  { label: 'Mettre à jour l’application', words: 'mise jour version update installer', entry: 'updates' },
+  { label: 'Brancher un connecteur (GLPI, Microsoft 365…)', words: 'connecteur connexion marche panne tester glpi microsoft 365 teams outlook sharepoint planner agenda', entry: 'connectors' },
+  { label: 'Dicter une tâche', words: 'dicter dictee voix micro parler vocal', entry: 'shell:my-work' },
+  { label: 'Emporter ma journée sur un téléphone', words: 'emporter telephone mobile smartphone page hors ligne deplacement', entry: 'shell:my-work' },
+  { label: 'Faire le point sur la semaine', words: 'point semaine bilan replacer revue hebdomadaire', entry: 'shell:my-work' },
+  { label: 'Faire revenir une tâche (tous les lundis…)', words: 'recurrent recurrence repeter repetition lundi mardi mercredi jeudi vendredi semaine mois hebdomadaire mensuel', entry: 'shell:my-work' },
+  { label: 'Ouvrir un projet d’exemple', words: 'exemple demonstration demo essayer decouvrir', entry: 'shell:projects' },
+  { label: 'Écrire une formule', words: 'formule calcul calculer tableur champ arrondi', entry: 'studio' },
+  { label: 'Revenir à la version d’avant d’une méthode', words: 'methode version avant precedente annuler revenir', entry: 'studio' },
+  { label: 'Choisir des mots toujours masqués pour l’IA', words: 'masquer masque mot anonymiser anonyme confidentiel cacher', entry: 'providers' },
+  { label: 'Laisser Claude ou ChatGPT lire vos projets', words: 'claude chatgpt lire lecture proposer proposition changement mcp', entry: 'lecture-ia' },
+  { label: 'Transcrire un enregistrement ou une vidéo', words: 'transcription transcrire voix son video enregistrement reunion audio', entry: 'recordings' },
 ];
 
 /** Mots trop courants pour dire à eux seuls ce que la personne cherche (D-812) : ils ne suffisent pas à un geste « au plus proche ». */
@@ -315,6 +371,10 @@ function gather(words: readonly string[], sources: GestureSources, score: Score)
   for (const g of APP_GESTURES) {
     if (!entries.has(g.entry)) continue;
     add({ id: `appli:${g.label}`, label: g.label, where: appWhere(g.entry), route: sources.routeOf(g.entry) }, score(words, g.label, g.words));
+  }
+  if (entries.has(HELP_ENTRY)) add({ id: 'appli:nouveautes', label: NEWS.label, where: `${entries.get(HELP_ENTRY)} › Nouveautés`, route: sources.routeOf(HELP_ENTRY), action: { kind: 'news' } }, score(words, NEWS.label, NEWS.words));
+  for (const g of FRAME_GESTURES) {
+    if (sources.acts?.includes(g.act)) add({ id: `cadre:${g.act}`, label: g.label, where: g.where, route: sources.routeOf('shell:my-work'), action: { kind: 'frame', act: g.act } }, score(words, g.label, g.words));
   }
   add({ id: 'appli:rappels', label: REMINDER_SETTINGS.label, where: 'Rappels', route: sources.routeOf('shell:my-work'), action: { kind: 'reminder-settings' } }, score(words, REMINDER_SETTINGS.label, REMINDER_SETTINGS.words));
   for (const e of sources.entries) {
