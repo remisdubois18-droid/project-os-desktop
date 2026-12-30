@@ -37,7 +37,9 @@ const MyWorkPage = lazyScreen(() => import('../features/my-work/MyWorkPage'), 'M
 const HelpPage = lazyScreen(() => import('../features/help/HelpPage'), 'HelpPage');
 
 /** Rubriques où l'on choisit une personne (D-575) : responsable d'une demande, commanditaire d'un programme, rôles d'un projet neuf (D-696). */
-const PEOPLE_SECTIONS: ReadonlySet<string> = new Set(['requests', 'portfolio', 'all-tasks', 'studio-home', 'project-templates', 'work-templates']);
+const PEOPLE_SECTIONS: ReadonlySet<string> = new Set(['requests', 'portfolio', ...PORTFOLIO_VIEWS.map((v) => v.key), 'all-tasks', 'studio-home', 'project-templates', 'work-templates']);
+const FRAME_ACTS: readonly FrameAct[] = ['favorites', 'lock', 'leave'];
+const FRAME_ACTS_UNLOCKED: readonly FrameAct[] = ['favorites', 'leave'];
 // Écran d'arrivée par défaut (« Mon travail ») et pages des projets : lus avec le cadre, sans attendre leur
 // premier affichage ni la lecture en tâche de fond (ouvrir un projet est le geste le plus courant).
 preloadScreen(MyWorkPage);
@@ -69,6 +71,8 @@ import { RelayEndNotices } from '../features/sharing/RelayEndNotices';
 import { SearchButton } from '../features/search/SearchDialog';
 import { ShortcutsWindow } from '../features/help/shortcuts-help';
 import { SearchWindow } from './SearchWindow';
+import { PORTFOLIO_VIEWS } from '../features/portfolio/views';
+import type { FrameAct } from '../features/search/gestures';
 import { otherDialogOpen, shortcutOpensSearch } from '../features/search/use-search';
 import { lazyScreen, preloadLazyScreens, preloadScreen } from '../components/lazy-screen';
 import { ErrorBoundary } from '../components/error-boundary';
@@ -332,6 +336,9 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
     if (r.outcome === 'failed') toast.error('Impossible de fermer l’Espace de travail', [String((r.error as Error).message)]);
   };
 
+  /** Gestes du cadre choisis dans « Rechercher ou demander ». */
+  const act = (what: FrameAct) => (what === 'favorites' ? setChoosingFavorites(true) : what === 'lock' ? lockWorkspaceNow() : void close());
+
   const nav = {
     route,
     navigate: go,
@@ -556,6 +563,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
               groups={menuGroups}
               marked={markedKey}
               folding={menuStyle === 'groups'}
+              onChooseFavorites={() => setChoosingFavorites(true)}
               entry={(e: MenuEntry, favorite) => (
                 <>
                   {entryButton(e.key, e.label, favorite)}
@@ -563,6 +571,14 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
                 </>
               )}
             >
+              {/* Avant la liste des projets, qui peut être longue (D-1288). Dès qu'il y a un favori, le bouton est en tête du menu. */}
+              {favorites.length === 0 && (
+                <li className="sidebar-group">
+                  <button type="button" className="sidebar-link favorites-choose" onClick={() => setChoosingFavorites(true)}>
+                    Choisir mes favoris
+                  </button>
+                </li>
+              )}
               {space === 'journee' && projectLinks && (
                 // Accès direct aux projets en cours depuis la journée (le même accès que sous « Projets » du portefeuille).
                 <li className="sidebar-group">
@@ -572,11 +588,6 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
                   {projectLinks}
                 </li>
               )}
-              <li className="sidebar-group">
-                <button type="button" className="sidebar-link favorites-choose" onClick={() => setChoosingFavorites(true)}>
-                  Choisir mes favoris
-                </button>
-              </li>
             </SpaceMenu>
           )}
           {help && (
@@ -646,7 +657,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           <RelayEndNotices />
           <LaunchHost onSearch={() => setSearchOpen(true)} />
           {searchOpen && (
-            <SearchWindow people={people} entries={available} onClose={() => setSearchOpen(false)} />
+            <SearchWindow people={people} entries={available} acts={canLock ? FRAME_ACTS : FRAME_ACTS_UNLOCKED} onAct={act} onClose={() => setSearchOpen(false)} />
           )}
           {shortcutsOpen && <ShortcutsWindow onClose={() => setShortcutsOpen(false)} />}
           <LentConfirmGate />

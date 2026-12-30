@@ -6,15 +6,16 @@ import { filesToLeave, UpdateWithoutFiles } from '../../src/renderer/shell/Updat
 import { UpdateNoticeBanner } from '../../src/renderer/features/backup/UpdateNotice';
 
 const html = (copyAt: string | null) =>
-  renderToStaticMarkup(createElement(UpdateNoticeBanner, { notice: { version: '0.10.0', copyAt }, busy: false, error: null, onClose: () => undefined, onOpenBackups: () => undefined }));
+  renderToStaticMarkup(createElement(UpdateNoticeBanner, { notice: { version: '0.10.0', copyAt }, busy: false, error: null, onClose: () => undefined, onOpenNews: () => undefined, onOpenBackups: () => undefined }));
 
 describe('Bandeau « Espace de travail mis à jour »', () => {
-  it('version, date de la copie, limite de cette copie, deux gestes', () => {
+  it('version, date de la copie, limite de cette copie, trois gestes', () => {
     const h = html('2026-12-25T10:00:00.000Z');
     expect(h).toContain('role="status"');
     expect(h).toContain('mis à jour pour la version 0.10.0');
     expect(h).toContain('Une copie de l’état d’avant, faite le');
     expect(h).toContain('ne remplace pas une sauvegarde gardée hors du PC');
+    expect(h).toContain('Voir les nouveautés');
     expect(h).toContain('Voir les sauvegardes');
     expect(h).toContain('Fermer');
   });

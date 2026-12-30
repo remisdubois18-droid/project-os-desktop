@@ -212,7 +212,7 @@ describe('Demandes, programmes et arbitrages du portefeuille', () => {
       ].sort(),
     );
     const arb = all.entries.find((e) => e.source === 'arbitrage')!;
-    expect([arb.date, arb.target]).toEqual(['2026-12-10', { kind: 'section', section: 'portfolio', anchor: expect.stringMatching(/^arbitrage:/) }]);
+    expect([arb.date, arb.target]).toEqual(['2026-12-10', { kind: 'section', section: 'portfolio-arbitrations', anchor: expect.stringMatching(/^arbitrage:/) }]);
 
     // Registre d'un projet : seulement les décisions qui le citent.
     expect((await app.call('decisions.register', { projectId: a.id })).entries.map((e) => e.ref)).toEqual(['ARB-001']);

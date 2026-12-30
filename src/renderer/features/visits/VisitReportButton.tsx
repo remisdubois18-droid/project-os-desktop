@@ -45,6 +45,7 @@ export function VisitReportButton({ project, report }: { project: Pick<Project, 
   const kept = photos.slice(0, VISIT_PHOTOS_MAX);
   return (
     <ScreenExportButton
+      size="sm"
       testId={`visit-${visit.ref}`}
       label="Compte rendu…"
       ariaLabel={`Compte rendu de ${visit.ref}`}

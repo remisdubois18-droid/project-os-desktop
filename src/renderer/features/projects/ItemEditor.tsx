@@ -819,7 +819,7 @@ export function ItemEditor({
           ) : engine ? (
             <>
               {item && <ItemSaveBar snapshot={auto} type={type} onRetry={() => void engine.flush()} onUndo={() => void undo()} />}
-              <Button variant="primary" onClick={requestClose}>
+              <Button onClick={requestClose}>
                 Fermer
               </Button>
             </>

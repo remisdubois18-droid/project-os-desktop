@@ -570,7 +570,7 @@ export function RecetteView(p: {
   return (
     <div className="quality" data-quality="onglet">
       {p.newer}
-      {p.exporter && <div className="quality-inline">{p.exporter}</div>}
+      {p.exporter}
       {nothingYet && !showMatrix && (
         <div data-quality="vide">
           <EmptyState title={nothingText(config)} />

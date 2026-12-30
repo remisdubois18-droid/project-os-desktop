@@ -216,7 +216,6 @@ main.content > .page, main.content > .app-content > .page { animation: apparence
 .project-header .phase-date { font-size: var(--size-small); }
 
 .kanban-filter-row > .view-toolbar-inline { display: contents; }
-.kanban-filter-extra { margin-left: auto; }
 .kanban-filter-row > .kanban-mode { margin: 0; gap: 4px 16px; }
 .kanban-filter-row > .gantt-plan-bar { margin: 0; gap: 6px 12px; flex: 1 1 0; min-width: 0; }
 .gantt-help-toggle { min-height: 24px; font-size: var(--size-small); }
@@ -390,13 +389,7 @@ main.content,
 /* ==================== Pages à un geste principal (audit de simplicité, S4) ==================== */
 /* Portefeuille : une vue à la fois, les autres sous « Autres vues ». */
 .portfolio-view-title { font-size: var(--size-lead); margin: 0; }
-.portfolio-toolbar-end { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-left: auto; }
 .portfolio-closed { display: inline-flex; gap: 6px; align-items: center; }
-.portfolio-views { position: relative; }
-.portfolio-views-list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; list-style: none; margin: 0; padding: 6px 0; min-width: 200px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
-.portfolio-views-list[hidden] { display: none; }
-.portfolio-views-list button { display: block; width: 100%; text-align: left; padding: 6px 14px; }
-.portfolio-views-list button[aria-current='page'] { font-weight: var(--weight-strong); }
 .portfolio-totals-panel { margin-top: 16px; }
 .portfolio-totals-panel > summary h2 { display: inline; font-size: var(--size-body); margin: 0; }
 

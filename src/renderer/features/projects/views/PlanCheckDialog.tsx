@@ -24,7 +24,7 @@ export function PlanCheckDialog({ findings, unread, itemOf, onOpen, onClose }: {
       title={PLAN_CHECK}
       onClose={onClose}
       footer={
-        <Button variant="primary" onClick={onClose}>
+        <Button onClick={onClose}>
           Fermer
         </Button>
       }

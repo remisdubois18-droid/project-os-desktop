@@ -200,7 +200,7 @@ export function AllTasksPage() {
           title="Conditions"
           onClose={() => setAsking(false)}
           footer={
-            <Button variant="primary" onClick={() => setAsking(false)}>
+            <Button onClick={() => setAsking(false)}>
               Fermer
             </Button>
           }
@@ -215,19 +215,6 @@ export function AllTasksPage() {
           <p className="muted">{VIEWS.find((v) => v.key === view)!.lead}</p>
         </div>
         <div className="page-header-actions">
-        {count > 0 && (
-          <ScreenExportButton
-            testId="all-tasks"
-            title="Exporter les tâches"
-            intro={view === 'list' ? `Votre liste telle qu’affichée (${counted(count)}) : ses colonnes, son ordre et ses totaux, avec le retard en plus.` : `Ce que la page montre (${counted(count)}) : projet, statut, responsable, début et échéance.`}
-            notes={['Les filtres de la page s’appliquent au fichier.', ...(shown.some((p) => p.tasks.some((t) => colors.byId.has(t.item.id))) ? ['Vos couleurs y sont aussi, avec ce que chacune veut dire.'] : [])]}
-            formatDetails={{ xlsx: 'classeur d’une feuille, avec de vraies dates' }}
-            fileStem={`taches-${today}`}
-            onExport={(format, target) =>
-              call('documents.exportSheet', { sheet: exported(), today, format, targetPath: target.path, overwrite: target.replaceConfirmed })
-            }
-          />
-        )}
         <div className="gantt-switch" role="radiogroup" aria-label="Affichage des tâches">
           {VIEWS.map((v) => (
             <label key={v.key} className={`gantt-switch-option${v.key === view ? ' is-checked' : ''}`}>
@@ -244,6 +231,19 @@ export function AllTasksPage() {
             </label>
           ))}
         </div>
+        {count > 0 && (
+          <ScreenExportButton
+            testId="all-tasks"
+            title="Exporter les tâches"
+            intro={view === 'list' ? `Votre liste telle qu’affichée (${counted(count)}) : ses colonnes, son ordre et ses totaux, avec le retard en plus.` : `Ce que la page montre (${counted(count)}) : projet, statut, responsable, début et échéance.`}
+            notes={['Les filtres de la page s’appliquent au fichier.', ...(shown.some((p) => p.tasks.some((t) => colors.byId.has(t.item.id))) ? ['Vos couleurs y sont aussi, avec ce que chacune veut dire.'] : [])]}
+            formatDetails={{ xlsx: 'classeur d’une feuille, avec de vraies dates' }}
+            fileStem={`taches-${today}`}
+            onExport={(format, target) =>
+              call('documents.exportSheet', { sheet: exported(), today, format, targetPath: target.path, overwrite: target.replaceConfirmed })
+            }
+          />
+        )}
         </div>
       </header>
       <ErrorBanner error={q.error} />

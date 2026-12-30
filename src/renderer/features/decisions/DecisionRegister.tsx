@@ -12,6 +12,7 @@ import { call } from '../../api/client';
 import { ScreenExportButton } from '../../components/print/ScreenExportDialog';
 import { plural } from '../../components/text';
 import { MoreButton, useSlices } from '../../components/slices';
+import { PageExport } from '../../components/page-actions';
 import { Badge, EmptyState, FormField } from '../../components/ui';
 
 const TONES: Readonly<Record<DecisionOutcome, string>> = {
@@ -189,14 +190,14 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
         {(actions || (workspace && shown.length > 0)) && (
           <div className="decision-register-actions">
             {workspace && shown.length > 0 && (
-              <ScreenExportButton
+              <PageExport><ScreenExportButton
                 testId="all-decisions"
                 title="Exporter les décisions"
                 intro={`${plural(shown.length, 'décision', 'décisions')} de tous vos projets, avec leur raison et leur suite.`}
                 notes={['Les filtres de la page s’appliquent au fichier.', ...(shown.some((e) => e.projectIds.length === 0) ? ['Vos décisions du portefeuille y figurent.'] : [])]}
                 fileStem={`decisions-${today}`}
                 onExport={(format, target) => call('documents.exportSheet', { sheet: { kind: 'decisions', keys: shown.map((e) => e.key) }, today, format, targetPath: target.path, overwrite: target.replaceConfirmed })}
-              />
+              /></PageExport>
             )}
             {actions}
           </div>

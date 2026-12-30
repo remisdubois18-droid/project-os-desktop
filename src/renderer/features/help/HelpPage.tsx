@@ -40,11 +40,12 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
   const [shown, setShown] = useState<{ topic: string | null; request: number }>({ topic: asked ?? howToFor(from)?.id ?? null, request: asked ? 1 : 0 });
   /** Recherche dans le guide demandée par « Rechercher ou demander » (D-813). */
   const [guide, setGuide] = useState<{ query: string; request: number }>(request && 'guide' in request ? { query: request.guide, request: 1 } : { query: '', request: 0 });
-  const [panel, setPanel] = useState<Panel>(initialPanel ?? (guide.request > 0 ? 'guide' : shown.topic ? 'comment' : panelFor(from)));
+  const [panel, setPanel] = useState<Panel>(initialPanel ?? (request && 'news' in request ? 'nouveautes' : guide.request > 0 ? 'guide' : shown.topic ? 'comment' : panelFor(from)));
   // Aide déjà affichée : une fiche demandée par la recherche s'ouvre ici.
   useEffect(
     () =>
       onHelpRequest((r) => {
+        if ('news' in r) return setPanel('nouveautes');
         if ('guide' in r) {
           setGuide((g) => ({ query: r.guide, request: g.request + 1 }));
           setPanel('guide');

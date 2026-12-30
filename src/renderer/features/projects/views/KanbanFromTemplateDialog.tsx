@@ -76,7 +76,7 @@ export function KanbanFromTemplateDialog({ columnLabel, templates, typeLabel, ha
   };
 
   const footer = outcome ? (
-    <Button variant="primary" onClick={onClose} data-testid="from-template-close">
+    <Button onClick={onClose} data-testid="from-template-close">
       {FROM_TEMPLATE_CLOSE}
     </Button>
   ) : (
