@@ -166,6 +166,11 @@ const oauthBlock = z.strictObject({
     .refine((p) => !p.split('/').some((seg) => DOT_SEGMENT_RE.test(seg)), 'Chemin de retour invalide : ni « . » ni « .. ».'),
   /** Le secret du client part dans le corps de la demande de jetons, jamais dans une adresse. */
   clientAuth: z.enum(['secret-in-body']),
+  /**
+   * Refus d'un jeton dit autrement que par 401 (D-1267 : GLPI 11 répond 400 « Invalid OAuth token ») : statut, et valeur attendue à ce
+   * pointeur du corps. Elle n'est jamais reprise dans un message.
+   */
+  tokenRefused: z.strictObject({ status: z.number().int().min(400).max(499), pointer, value: z.string().min(1).max(200) }).optional(),
 });
 
 const restSourceObject = z.strictObject({
@@ -177,7 +182,12 @@ const restSourceObject = z.strictObject({
     label: z.string().trim().min(1).max(200),
     family: z.enum(CONNECTOR_FAMILIES),
     alsoFamilies: z.array(z.enum(CONNECTOR_FAMILIES)).max(6).optional(),
-    baseUrl: z.strictObject({ suggested: z.string().max(2000).nullable(), hint: z.string().max(500) }),
+    baseUrl: z.strictObject({
+      suggested: z.string().max(2000).nullable(),
+      hint: z.string().max(500),
+      /** Segments d'une page de l'outil, copiés avec son adresse (D-1267 : GLPI, « /front/central.php ») : l'adresse gardée s'arrête avant. */
+      cutAt: z.array(z.string().regex(/^[A-Za-z0-9_.-]{1,64}$/)).min(1).max(10).optional(),
+    }),
     auth: z.array(z.enum(DESCRIPTOR_AUTHS)).min(1).max(3),
     tokenHint: z.string().max(500),
     /**
@@ -256,6 +266,11 @@ const restSourceObject = z.strictObject({
               .record(z.string().regex(/^[A-Za-z0-9_.-]{1,40}$/, 'Code de valeur invalide : 40 lettres, chiffres, « . _ - » au plus.'), z.string().trim().min(1).max(100))
               .refine((l) => Object.keys(l).length >= 1 && Object.keys(l).length <= 60, 'De 1 à 60 libellés de valeur.')
               .optional(),
+            /**
+             * Texte rendu avec « & », « < » et « > » codés (D-1267 : GLPI 10) : décodé quand il n'en porte aucun tel quel. `path` : suite de
+             * noms (« Réseau > Wi-Fi »), dont le séparateur « > » n'est jamais codé. Colonne `text`.
+             */
+            coded: z.enum(['text', 'path']).optional(),
           }),
         )
         .min(1)
@@ -318,6 +333,7 @@ function refineDescriptor(d: DescriptorShape, ctx: z.RefinementCtx, provided: bo
       labels.add(l);
     }
     d.records.columns.forEach((c, i) => {
+      if (c.coded && c.as !== 'text') ctx.addIssue({ code: 'custom', path: ['records', 'columns', i, 'coded'], message: `Colonne « ${c.label} » : des signes codés ne valent que pour une colonne « text ».` });
       if (c.labels !== undefined && c.as !== 'text') ctx.addIssue({ code: 'custom', path: ['records', 'columns', i, 'labels'], message: `Colonne « ${c.label} » : des libellés de valeur ne valent que pour une colonne « text ».` });
     });
     if (d.pagination.kind === 'body-cursor' && !d.pagination.cursorPointer) ctx.addIssue({ code: 'custom', path: ['pagination'], message: 'Pagination par curseur : `cursorPointer` est obligatoire.' });
@@ -430,6 +446,21 @@ export function accessUrl(base: string, path: string): string {
   return url.toString();
 }
 
+/** Adresse saisie d'un outil, sans la page copiée avec elle (`baseUrl.cutAt`). */
+export function toolAddress(entered: string, d: Pick<RestSourceDescriptor, 'baseUrl'> | undefined): string {
+  const url = entered.trim();
+  if (!d?.baseUrl.cutAt || !URL.canParse(url)) return url;
+  const u = new URL(url);
+  // Un identifiant dans l'adresse est refusé plus loin, avec son motif : l'adresse reste telle quelle.
+  if (u.username || u.password) return url;
+  const segments = u.pathname.replace(/\/+$/, '').split('/');
+  // Un dossier (« front ») n'est une page de l'outil que suivi d'un fichier : un outil peut être installé dans un dossier de ce nom.
+  const page = segments.findLastIndex((x, i) => d.baseUrl.cutAt!.includes(x) && (x.includes('.') || i < segments.length - 1));
+  // Page d'un complément (« /plugins/<nom>/front/… ») : l'outil est deux dossiers plus haut.
+  const at = page >= 2 && d.baseUrl.cutAt.includes(segments[page - 2]!) ? page - 2 : page;
+  return at < 0 ? url : `${u.origin}${segments.slice(0, at).join('/')}`;
+}
+
 /** Valeur désignée par un pointeur JSON (RFC 6901 : `~1` vaut « / », `~0` vaut « ~ ») ; `undefined` si absente. */
 export function pointerGet(doc: unknown, ptr: string): unknown {
   if (ptr === '') return doc;
@@ -540,11 +571,16 @@ function scalarText(v: unknown): string {
   return canonicalJson(v);
 }
 
-function cellOf(value: unknown, as: (typeof COLUMN_KINDS)[number], listItem: string | undefined, labels?: Record<string, string>): string {
+const CODED_SIGNS: Readonly<Record<string, string>> = { '&#38;': '&', '&#60;': '<', '&#62;': '>' };
+const CODED = /&#(?:38|60|62);/g;
+/** Texte d'un outil qui code toujours ces trois signes : un seul, écrit tel quel, dit que l'outil ne les code pas. */
+const decodeSigns = (s: string, kind: 'text' | 'path'): string => (/[&<>]/.test((kind === 'path' ? s.replaceAll(' > ', ' ') : s).replace(CODED, '')) ? s : s.replace(CODED, (m) => CODED_SIGNS[m]!));
+
+function cellOf(value: unknown, { as, listItem, labels, coded }: RestSourceDescriptor['records']['columns'][number]): string {
   if (value === undefined || value === null) return '';
   switch (as) {
     case 'text': {
-      const s = scalarText(value);
+      const s = coded ? decodeSigns(scalarText(value), coded) : scalarText(value);
       return labels !== undefined && Object.prototype.hasOwnProperty.call(labels, s.trim()) ? labels[s.trim()]! : s;
     }
     case 'list': {
@@ -584,7 +620,7 @@ export function recordsOfPage(d: Pick<RestSourceDescriptor, 'records'>, body: un
     if (counted[i]) cut++;
     return `${s.slice(0, SOURCE_CELL_MAX - 1)}…`;
   };
-  const cellsOf = (rec: unknown) => d.records.columns.map((c, i) => bound(cellOf(pointerGet(rec, c.pointer), c.as, c.listItem, c.labels), i));
+  const cellsOf = (rec: unknown) => d.records.columns.map((c, i) => bound(cellOf(pointerGet(rec, c.pointer), c), i));
   for (const rec of list) {
     if ((d.records.skipIf ?? []).some((p) => {
       const v = pointerGet(rec, p);
@@ -597,7 +633,7 @@ export function recordsOfPage(d: Pick<RestSourceDescriptor, 'records'>, body: un
     const id = typeof raw === 'string' ? raw : typeof raw === 'number' && Number.isFinite(raw) ? String(raw) : '';
     if (id === '' || id.length > SOURCE_ID_MAX) {
       if (unread) {
-        unread({ title: d.records.columns.map((c) => (c.as === 'text' ? cellOf(pointerGet(rec, c.pointer), c.as, c.listItem, c.labels).trim() : '')).find((x) => x !== '')?.slice(0, 200) ?? '' });
+        unread({ title: d.records.columns.map((c) => (c.as === 'text' ? cellOf(pointerGet(rec, c.pointer), c).trim() : '')).find((x) => x !== '')?.slice(0, 200) ?? '' });
         continue;
       }
       throw new PosError('VALIDATION', `Réponse de la source inattendue : un enregistrement n’a pas d’identifiant lisible à « ${d.records.id} ». Rien n’est conclu ni écrit.`);

@@ -4,6 +4,7 @@
  */
 import type { ConnectionFamily } from '../../../../core/contracts/api/connectors-sante';
 import { newMarks, speaksOfConnection } from '../../../../core/connectors/health';
+import { loginRefused } from '../../../../core/connectors/http-refusal';
 import { PosError, errorMessages } from '../../../../core/contracts/errors';
 import { isVaultLockedError, vaultLockedError } from '../../../app/secrets';
 import { parseJson } from '../../../util/json';
@@ -164,5 +165,20 @@ export function restartWatch(s: WorkspaceSession, family: ConnectionFamily, id: 
   write(s, family, id, (before) => {
     s.db.run('UPDATE connector_checks SET seen = NULL, seen_to = NULL, looked_at = NULL, fresh = NULL, changed_at = NULL, changed_count = NULL WHERE family = ? AND target_id = ?', family, id);
     return { tell: before.fresh !== null };
+  });
+}
+
+/**
+ * Mot de passe ou jeton refusé (D-1271) : la connexion n'est plus relue toute seule, car le redonner sans fin peut bloquer un compte. Elle repart
+ * après un nouveau mot de passe (`resumeWatch`), des réglages changés, ou une lecture réussie de la personne.
+ */
+export const stoppedByRefusal = (r: CheckRow): boolean => !!r.watch && r.looked_at !== null && failing(r) && loginRefused(r.last_error ?? '');
+
+/** Nouveau mot de passe, ou reconnexion : relue au prochain passage, sans oublier ce qui était déjà vu. */
+export function resumeWatch(s: WorkspaceSession, family: ConnectionFamily, id: string): void {
+  if (s.isClosed || !checkRow(s, family, id)?.watch) return;
+  write(s, family, id, (before) => {
+    s.db.run('UPDATE connector_checks SET looked_at = NULL WHERE family = ? AND target_id = ?', family, id);
+    return { tell: stoppedByRefusal(before) };
   });
 }

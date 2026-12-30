@@ -190,7 +190,7 @@ describe('PAT absent, refusé, droit manquant : message clair, PAT absent de tou
     azure.reportingAllowed = false;
     const id = await createSource();
     const t = JSON.stringify(await g.app.call('connectors.testRemote', { id }));
-    expect(t).toContain('accès refusé par l’outil (403). Vérifiez le jeton');
+    expect(t).toContain('accès refusé par l’outil (403). Vérifiez les droits de ce compte dans l’outil');
     const out = await refusal(id);
     expect(out).toContain('(403)');
     expect(leaks(t + out)).toEqual([]);

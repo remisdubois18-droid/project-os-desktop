@@ -12,6 +12,7 @@ import { OWN_UID_SUFFIX } from './caldav';
 import { usageProblem, type UsageContext } from './usable';
 import { usageContextFor } from './descriptor-source';
 import { sourceOf, type SourceReadContext } from './sources/index';
+import { toolAddress } from '../../../core/connectors/descriptor';
 import { comparisonText } from '../../../core/connectors/values';
 import { failureCause } from '../../../core/connectors/failure-cause';
 import { findType } from '../../../core/domain/method-model';
@@ -22,6 +23,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { hostOf, originOf } from '../../../core/providers/endpoint';
 import { SECRET_OTHER_ADDRESS, rawSecret, readBoundSecret, type BoundSecret } from '../../../core/providers/secret-binding';
 import { secretsToMask, unpackKeyToken } from '../../../core/connectors/key-token';
+import { resumeWatch } from './health/store';
 import { ToolLogins, type ToolTarget } from './tool-login';
 import { unpackSessionKey } from '../../../core/connectors/session-key';
 import { scrubSecrets } from '../../../core/providers/transport';
@@ -37,6 +39,8 @@ function inFlightOf(s: WorkspaceSession): Set<string> {
   if (!set) IN_FLIGHT.set(s, (set = new Set()));
   return set;
 }
+
+const AWAITED_CREATION = "settled = 0 AND kind = 'create' AND outcome IN ('pending', 'unknown')";
 
 /** Socle commun des couches du service des connecteurs (voir `service.ts`). */
 export abstract class ConnectorServiceBase {
@@ -59,6 +63,7 @@ export abstract class ConnectorServiceBase {
       (id, connected) => {
         if (!connected || this.s.isClosed) return;
         const r = this.row(id);
+        resumeWatch(this.s, 'connection', id);
         this.s.tx(() => this.s.record({ projectId: r.project_id, entityKind: CONNECTOR_ENTITY, entityId: r.id, action: 'secret_set', data: { ref: 'Connecteur', title: r.label, summary: `Connexion « ${r.label} » reliée par la page de l’outil : jetons gardés dans le coffre du poste, jamais dans l’Espace de travail` } }));
       },
     );
@@ -80,6 +85,12 @@ export abstract class ConnectorServiceBase {
     return oauth ? { id: r.id, remote, oauth, clientSecret: this.boundSecret(r).secret } : null;
   }
 
+  /** Serveur saisi, à l'adresse gardée : sans espace autour, ni la page de l'outil copiée avec elle (D-1267). `null` : aucun. */
+  protected enteredRemote(remote: RemoteConfig | undefined): RemoteConfig | null {
+    if (!remote) return null;
+    return { ...remote, url: toolAddress(remote.url, remote.source ? this.usage.descriptorOf?.(remote.source.descriptor)?.descriptor : undefined) };
+  }
+
   /** Secret à employer pour lire : celui du coffre, ou un jeton d'accès renouvelé au besoin. */
   protected async accessOf(r: ConnectionRow): Promise<string | null> {
     const t = this.toolTarget(r);
@@ -97,6 +108,20 @@ export abstract class ConnectorServiceBase {
     const out = new Map<string, string>();
     for (const x of rows) if (!out.has(x.item_id)) out.set(x.item_id, x.label);
     return out;
+  }
+
+  /** Éléments envoyés vers l'outil pour y être créés, sans réponse (D-1268). */
+  protected awaitedCreations(connectionId: string): Set<string> {
+    return new Set(this.s.db.all<{ item_id: string }>(`SELECT item_id FROM connector_writeback_sends WHERE connection_id = ? AND ${AWAITED_CREATION}`, connectionId).map((r) => r.item_id));
+  }
+
+  /** Création sans réponse d'un élément relié depuis : réglée. */
+  protected settleAwaited(connectionId: string): void {
+    this.s.db.run(
+      `UPDATE connector_writeback_sends SET settled = 1 WHERE connection_id = ? AND ${AWAITED_CREATION} AND item_id IN (SELECT item_id FROM connector_links WHERE connection_id = ? AND item_id IS NOT NULL)`,
+      connectionId,
+      connectionId,
+    );
   }
 
   /** Libellé d'une source : celui de son descripteur, sinon l'hôte de l'outil. */
@@ -196,9 +221,11 @@ export abstract class ConnectorServiceBase {
     const available = remote.kind === 'rest' && remote.source ? (this.usage.descriptorOf?.(remote.source.descriptor) ?? null) : null;
     if (!available || !remote.source) throw new PosError('INTERNAL', 'Descripteur de la source introuvable : rien n’est lu ni écrit.');
     const cfg = this.config(r);
+    const tool = secret === null ? null : this.toolTarget(r);
     return {
       remote,
       secret,
+      ...(tool ? { renew: (refused: string) => this.toolLogins.renewAccess(tool, refused) } : {}),
       descriptor: available.descriptor,
       values: { params: remote.source.params, ...(remote.source.filters ? { filters: remote.source.filters } : {}) },
       linked: 'spreadsheet' in cfg ? cfg.spreadsheet.fields.map((f) => f.column) : [],

@@ -118,6 +118,36 @@ describe('GLPI 11 par sa page de connexion', () => {
     expect((await analyse(c.id)).source).toMatchObject({ records: 2 });
   });
 
+  it('D-1267 : accès oublié par GLPI avant l’heure : un nouveau jeton est demandé une fois ; refusé encore, la reconnexion est conseillée', async () => {
+    glpi.tickets.push(...tickets(60));
+    const c = await create();
+    await settle(c.id);
+    glpi.forgetAccess();
+    glpi.log.length = 0;
+    expect((await analyse(c.id)).source).toMatchObject({ records: 60 });
+    expect(glpi.log.filter((l) => l.path.endsWith('/token'))).toHaveLength(1);
+    glpi.forgetAccess();
+    expect(await app.call('connectors.testRemote', { id: c.id })).toMatchObject({ ok: true });
+    // Deux lectures ensemble : un seul nouveau jeton, les deux aboutissent.
+    glpi.forgetAccess();
+    glpi.log.length = 0;
+    const both = await Promise.all([app.call('connectors.testRemote', { id: c.id }), app.call('connectors.testRemote', { id: c.id })]);
+    expect(both.map((t) => t.ok)).toEqual([true, true]);
+    expect(glpi.log.filter((l) => l.path.endsWith('/token'))).toHaveLength(1);
+    // Aucun jeton n'est plus accepté : dit, sans recommencer sans fin.
+    glpi.refuseAll = true;
+    glpi.log.length = 0;
+    expect(JSON.stringify((await analyse(c.id)).problems)).toContain('Déconnectez-vous puis reconnectez-vous');
+    expect(glpi.log).toHaveLength(3);
+    // Accord retiré en plus : la connexion n'est plus dite reliée.
+    glpi.refuseAll = false;
+    glpi.forgetAccess();
+    glpi.revoke();
+    expect(JSON.stringify((await analyse(c.id)).problems)).toContain('n’est pas reliée à l’outil');
+    expect((await get(c.id)).login).toMatchObject({ state: 'disconnected' });
+    nowhere([...glpi.issued]);
+  }, 60_000);
+
   it('refus sur la page, secret absent ou faux, droit non accordé : dit, rien n’est relié', async () => {
     const bare = await create(false);
     await expect(app.call('connectors.toolConnect', { id: bare.id })).rejects.toThrow(/secret du client/);

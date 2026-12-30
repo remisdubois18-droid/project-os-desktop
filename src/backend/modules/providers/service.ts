@@ -14,7 +14,7 @@ import type { AssistantPreview, AssistantRun, AssistantRunResult, ProviderCatalo
 import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { AssistantConnection, TranscribeResult } from '../../../core/contracts/api/providers';
 import { isServiceAddress, keyService, preferredModel, type KeyServiceId } from '../../../core/providers/key-services';
-import { defaultLimits, endpointSettings, testMaxTokens } from '../../../core/providers/endpoint-settings';
+import { defaultLimits, endpointSettings, TEST_TIMEOUT_SECONDS, testMaxTokens, testTimeoutSeconds } from '../../../core/providers/endpoint-settings';
 import type { FieldValues, Proposal } from '../../../core/contracts/entities';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
@@ -51,7 +51,7 @@ import { lastVerification, runVerification, verifiedProviders } from './verifica
 import { CHATGPT_CONNECTION_LABEL, CHATGPT_HOST_SLOT, CHATGPT_NOT_CONNECTED, CHATGPT_PROVIDER_ID, CHATGPT_RECONNECT, ChatGptAccounts, chatGptEndpoints, chatGptSecretsOf, readChatGptRecord } from './chatgpt-account';
 import { claudeCodeStatus, runClaudeCode } from './claude-code-runner';
 import { CLAUDE_CODE_CONNECTION_LABEL, CLAUDE_CODE_MODELS, CLAUDE_CODE_PROVIDER_ID, CLAUDE_CODE_TIMEOUT_SECONDS, claudeCodeAuthLabel } from '../../../core/providers/claude-code';
-import { type AssistantInput, CAPABILITY_SOURCE_LABELS, CONSENT_LOST, type ConfigRow, type FailedRunBase, type FailedRunRecord, type LedgerRunRow, PROVIDER_ENTITY, PROVIDER_RUN_ENTITY, type Prepared, RUN_TASKS, type RunLedger, type RunRow, TEST_PROMPT, TEST_TIMEOUT_SECONDS, type TestRow, addUsage, catalogEntry, costsOf, mergeModels, scopeOf } from './service-support';
+import { type AssistantInput, CAPABILITY_SOURCE_LABELS, CONSENT_LOST, type ConfigRow, type FailedRunBase, type FailedRunRecord, type LedgerRunRow, PROVIDER_ENTITY, PROVIDER_RUN_ENTITY, type Prepared, RUN_TASKS, type RunLedger, type RunRow, TEST_PROMPT, type TestRow, addUsage, catalogEntry, costsOf, mergeModels, scopeOf } from './service-support';
 
 const secretKey = (id: string) => `providers/${id}`;
 /** Envoi sans aperçu fait, ou avec un aperçu déjà utilisé ou expiré (D-344). */
@@ -566,8 +566,8 @@ export class ProviderService {
           // Transcription : le test n'envoie aucun audio ; la transcription se vérifie au premier envoi, après accord.
           steps.push({ label: 'Modèle', ok: true, detail: `Modèle « ${r.model} » retenu. Le test n’envoie aucun audio : la transcription se vérifie au premier envoi, après votre accord.` });
         } else {
-          const chat = buildChatRequest(d.protocol, settings, secret, { system: 'Test de connexion.', messages: [{ role: 'user', content: TEST_PROMPT }], maxTokens: testMaxTokens(d) });
-          const res = await this.#send(id, chat, d.protocol === 'claude-code' ? Math.max(timeoutMs, 120_000) : timeoutMs);
+          const chat = buildChatRequest(d.protocol, settings, secret, { system: 'Test de connexion.', messages: [{ role: 'user', content: TEST_PROMPT }], maxTokens: testMaxTokens(o.maxTokens) });
+          const res = await this.#send(id, chat, testTimeoutSeconds(d, endpoint.loopback, o.timeoutSeconds) * 1000);
           const answer = parseChatResponse(d.protocol, res.status, res.text, r.model);
           measured = true;
           steps.push({ label: 'Requête de test', ok: true, detail: `Réponse reçue du modèle « ${answer.model} » (message fixe, aucune donnée de l’Espace de travail).` });
