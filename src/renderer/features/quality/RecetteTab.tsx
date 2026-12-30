@@ -29,6 +29,7 @@ import { formatDateFr } from '../../../core/domain/dates';
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { itemRightNote, itemWritable, readOnlyNote, typesWritable } from '../../../core/domain/project-writable';
 import { qualityOverview, testsToPlan, type AnomalyCounts, type CampaignSummary, type QualityOverview, type ReserveRow, type ReserveStatus } from '../../../core/quality/campaigns';
+import { campaignListsLeftToFill } from '../../../core/documents/library-deliverables';
 import { matrixShown } from '../../../core/quality/traceability';
 import { resolveQualityConfig, type QualityConfig } from '../../../core/quality/config';
 import { failedExecutions, linkedReserveCounts, pvBlockingReserves } from '../../../core/quality/chains';
@@ -45,7 +46,7 @@ import { MoreRow, useSliced } from '../../components/slice-row';
 import { isCopy } from '../projects/copy-text';
 import { MethodUpdateNote } from '../projects/MethodUpdateNote';
 import { StateBadge } from '../projects/StateBadge';
-import type { GenerateDocumentRequest, ProjectContext } from '../types';
+import type { GenerateDocumentRequest, PreparedTemplate, ProjectContext } from '../types';
 import { CampaignRun, runLabel, type RunRequest } from './CampaignRun';
 import { FailedExecutions } from './FailedExecutions';
 import { OpenAnomalies } from './OpenAnomalies';
@@ -85,7 +86,7 @@ export async function openProcesVerbal(p: {
    * publiée pour un type Document du projet (même geste que « Créer un livrable… »). Refus : `PvPrepareError` avec la phrase du geste,
    * la fenêtre ne s'ouvre pas (jamais un autre modèle proposé à sa place). Absent : comportement d'avant.
    */
-  prepare?: ((docTypeKey: string) => Promise<{ ok: true } | { ok: false; message: string }>) | undefined;
+  prepare?: ((docTypeKey: string) => Promise<PreparedTemplate>) | undefined;
   /** Réserves bloquantes ouvertes : seulement pour le procès-verbal de refus ou d'ajournement (phrase du refus en tête). */
   blocking?: readonly Item[];
 }): Promise<void> {
@@ -103,11 +104,27 @@ export async function openProcesVerbal(p: {
   }
   // Jamais un autre modèle (la note de cadrage) proposé à la place du procès-verbal quand la préparation est offerte.
   if (!proposed && p.prepare && !templates.some((t) => t.publishedVersion !== null && isPvCopy(t))) throw new PvPrepareError(PV_NOT_READY);
+  // D-1312 : une copie préparée avant cette décision laisse vides les listes que la méthode sait remplir. Une copie complète passe devant
+  // elle ; sans copie complète, le même geste en prépare une. L'ancienne n'est ni modifiée ni retirée.
+  if (p.prepare && docTypes[0]) {
+    const copies = templates.filter((t) => t.publishedVersion !== null && !!t.typeKey && docTypes.includes(t.typeKey) && isPvCopy(t));
+    const read = await Promise.all(copies.map((t) => p.read('documents.getTemplate', { templateId: t.id }, projectId)));
+    const leftToFill = read.filter((t) => t && campaignListsLeftToFill(t.versions.find((v) => v.version === t.publishedVersion)?.bindings ?? [], def));
+    const complete = copies.filter((c) => !leftToFill.some((t) => t!.id === c.id));
+    if (leftToFill.length > 0 && complete.length === 0) {
+      // Le même type de document que la copie d'avant : la nouvelle prend sa place.
+      const prepared = await p.prepare(leftToFill[0]!.typeKey ?? docTypes[0]);
+      if (prepared.ok && prepared.templateId) {
+        templates = (await p.read('documents.listTemplates', { projectId }, projectId)) ?? [];
+        proposed = prepared.templateId;
+      }
+    } else if (leftToFill.length > 0 && complete.length === 1) proposed = complete[0]!.id;
+  }
   const detail = proposed ? await p.read('documents.getTemplate', { templateId: proposed }, projectId) : null;
   const published = detail?.versions.find((v) => v.status === 'published' && v.version === detail.publishedVersion);
   // Listes : les correspondances de toutes les versions publiées (une version plus ancienne, choisie dans la fenêtre, ne rouvre pas une liste).
   const listBindings = detail ? detail.versions.filter((v) => v.status === 'published').flatMap((v) => v.bindings) : null;
-  p.generate(pvDialogProps({ def, config: p.config, items: p.ctx.items, campaign: p.campaign, templates, docTypes, bindings: published?.bindings ?? null, listBindings, blocking: p.blocking }));
+  p.generate(pvDialogProps({ def, config: p.config, items: p.ctx.items, campaign: p.campaign, templates, docTypes, bindings: published?.bindings ?? null, listBindings, blocking: p.blocking, chosen: proposed }));
 }
 
 /** Le modèle de procès-verbal n'a pas pu être préparé (FUN-N18) : la phrase du geste est dite près du bouton. */
@@ -137,7 +154,7 @@ export async function requestProcesVerbal(p: {
   read: PvRead;
   generate: (request: GenerateDocumentRequest) => void;
   refuse: (campaign: Item, blocking: Item[]) => void;
-  prepare?: ((docTypeKey: string) => Promise<{ ok: true } | { ok: false; message: string }>) | undefined;
+  prepare?: ((docTypeKey: string) => Promise<PreparedTemplate>) | undefined;
 }): Promise<'opened' | 'refused'> {
   const blocking = pvBlockingReserves(p.ctx.method.definition, p.config, p.ctx.items, p.campaign.id, p.links);
   if (blocking.length > 0) {

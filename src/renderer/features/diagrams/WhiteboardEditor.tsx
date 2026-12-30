@@ -657,7 +657,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
     <div className="diagrams-root" data-testid="whiteboard-editor" data-diagram-kind="whiteboard" data-dirty={dirty ? 'true' : 'false'} data-version={loaded.baseVersion} data-images={model.images?.length ?? 0} onKeyDown={onKeyDown} onPaste={onPaste} onDragOver={onDragOver} onDrop={onDrop}>
       <div className="diagrams-toolbar" role="toolbar" aria-label="Actions du tableau blanc">
         <div className="diagrams-toolbar-name">
-          <h2 className="diagrams-toolbar-title">{loaded.title}</h2>
+          <h2 className="diagrams-toolbar-title" data-screen-title>{loaded.title}</h2>
           <span className="muted small" data-testid="diagram-version">
             {DIAGRAM_KIND_LABELS.whiteboard} · {place.isTemplate ? 'modèle' : <>version {older ? `${older.opened} (la dernière est la ${older.latest})` : loaded.baseVersion}</>}
             {dirty ? ' · modifié, non enregistré' : ''}

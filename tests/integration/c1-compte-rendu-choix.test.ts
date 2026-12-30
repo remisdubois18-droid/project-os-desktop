@@ -154,11 +154,11 @@ describe('C1 : correction d’un texte transcrit', () => {
     await expect(app.call('recordings.extractActions', { ...second, fingerprint: p2.assistant.fingerprint })).resolves.toBeTruthy();
   });
 
-  it('la conservation s’applique à chaque version séparément', async () => {
+  it('la conservation s’applique à chaque version séparément quand la durée part de la transcription', async () => {
     const { transcript } = await transcribed();
     const all = transcript.segments.map((x, index) => ({ index, text: x.text }));
     const v2 = await call('recordings.correctTranscript', { transcriptId: transcript.id, segments: all });
-    await app.call('recordings.setRetention', { kind: 'transcript', days: 1, justification: 'Essai de conservation' });
+    await app.call('recordings.setRetention', { kind: 'transcript', days: 1, from: 'created', justification: 'Essai de conservation' });
     app.currentSession!.db.run('UPDATE recording_transcripts SET created_at = ? WHERE id = ?', '2026-09-01T00:00:00Z', transcript.id);
     const preview = await app.call('recordings.previewRetention', { kind: 'transcript' });
     await app.call('recordings.applyRetention', { kind: 'transcript', fingerprint: preview.fingerprint });

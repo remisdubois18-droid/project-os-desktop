@@ -10,6 +10,7 @@
  * saisis par une personne ; sans correspondance, la génération les signale comme valeurs absentes, jamais préremplis.
  *
  * Version 2 : liste `reserves_campagne` (`ref`, `titre`, `statut`) ; les autres emplacements gardent leur nom et leur sens.
+ * Version 3 (D-1312) : liste `anomalies_campagne` (mêmes colonnes), à part des vérifications.
  *
  * Bilan, version 2 (BAO-13 étape 2, D-274) : liste `etapes` (étapes du projet : `etape`, `statut`, `jalon`, `fin_prevue`,
  * `validee_le`), étape en cours (`etape_actuelle`) et son jalon (`jalon_a_franchir`), nombres d'éléments (`en_retard`,
@@ -175,17 +176,19 @@ export const DELIVERABLE_TEMPLATES: readonly LibraryTemplate[] = [
   },
   {
     key: 'generique.pv_recette',
-    version: 2,
+    version: 3,
     name: 'Procès-verbal de recette (modèle générique)',
-    description: 'Procès-verbal : objet et version recettée, période, participants, vérifications, réserves, décision à compléter par une personne, visas.',
+    description: 'Procès-verbal : objet et version recettée, période, participants, vérifications, anomalies, réserves, décision à compléter par une personne, visas.',
     blocks: [
       { kind: 'title', text: 'Procès-verbal de recette — {{nom}}' },
       { kind: 'field', label: 'Objet', text: '{{objet}}' },
       { kind: 'field', label: 'Version recettée', text: '{{version_recettee}}' },
       { kind: 'field', label: 'Période', text: '{{periode}}' },
       { kind: 'field', label: 'Participants', text: '{{participants}}' },
-      { kind: 'heading', text: 'Vérifications et anomalies' },
+      { kind: 'heading', text: 'Vérifications' },
       { kind: 'table', list: 'verifications', columns: SHORT_COLUMNS },
+      { kind: 'heading', text: 'Anomalies' },
+      { kind: 'table', list: 'anomalies_campagne', columns: SHORT_COLUMNS },
       { kind: 'heading', text: 'Réserves' },
       { kind: 'text', text: '{{reserves}}' },
       { kind: 'table', list: 'reserves_campagne', columns: SHORT_COLUMNS },
@@ -339,10 +342,33 @@ export const HUMAN_SLOTS: readonly string[] = ['decision', 'date_decision', 'sig
 /**
  * Listes reliées à un type de la méthode par sa fonction plutôt que par le nom (tranche suites-libelles) : `reserves_suivies` →
  * type réserve suivie du bloc « Recette et qualité ». `undefined` : liaison par le nom, comme les autres listes.
+ * D-1312 : les trois listes du procès-verbal de recette, vers les exécutions, les anomalies et les réserves que la méthode sait rattacher à
+ * une campagne (`campaignRestriction`). Sinon la liste serait toujours vide et le document affirmerait « Aucun élément » : elle reste à remplir.
  */
 const LIST_ALIASES: Readonly<Record<string, (def: MethodDefinition) => string | undefined>> = {
   reserves_suivies: (def) => resolveQualityConfig(def).config?.reserves?.typeKey,
+  verifications: (def) => resolveQualityConfig(def).config?.executions?.typeKey,
+  anomalies_campagne: (def) => {
+    const quality = resolveQualityConfig(def).config;
+    return quality?.executions && quality.anomalies?.typeKey;
+  },
+  reserves_campagne: (def) => {
+    const reserves = resolveQualityConfig(def).config?.reserves;
+    return reserves?.campaignField && reserves.typeKey;
+  },
 };
+
+const CAMPAIGN_LISTS = { verifications: true, anomalies_campagne: true, reserves_campagne: true };
+
+/**
+ * D-1312 : listes du procès-verbal de recette que le geste laissait en « tableau à remplir » avant cette décision, alors que la méthode a
+ * les éléments. Vrai si aucune de ces listes n'est reliée dans une copie : elle ne montre ni un échec ni une réserve de la campagne. Une seule
+ * reliée : la personne a choisi laquelle elle remplit, sa copie est gardée.
+ */
+export function campaignListsLeftToFill(bindings: readonly Binding[], def: MethodDefinition): boolean {
+  const lists = bindings.flatMap((b) => (b.kind === 'list' && b.slot in CAMPAIGN_LISTS && LIST_ALIASES[b.slot]?.(def) ? [b] : []));
+  return lists.length > 0 && lists.every((b) => b.typeKey === FILL_LIST);
+}
 
 /**
  * Colonnes reliées par leur fonction (x-e, relance 1) : sur une liste du type réserve suivie, `action`, `responsable` et

@@ -20,6 +20,7 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { loadCalendarsFor } from '../../api/workcal';
+import { LiveTitle } from '../../components/live-title';
 import { usePeopleChanged } from '../../components/people-context';
 import { useToast } from '../../components/toast';
 import { MoreHelp } from '../../components/MoreHelp';
@@ -786,11 +787,11 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
             </div>
           )}
         </div>
-        <p className="timesheets-week" aria-live="polite" data-timesheets="titre-semaine">
+        <LiveTitle as="p" className="timesheets-week" data-timesheets="titre-semaine">
           <strong>{weekTitle(week.days[0]!)}</strong>
           {shown ? ` — ${shown.name}` : ''}
           {shown && week.unit ? `, temps en ${week.unit}` : ''}
-        </p>
+        </LiveTitle>
         {shown ? (
           <Grid key={`${shown.id}:${week.days[0]}`} data={data} ctx={ctx} onSaved={reload} />
         ) : (

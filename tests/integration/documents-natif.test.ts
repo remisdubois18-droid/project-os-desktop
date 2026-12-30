@@ -78,9 +78,9 @@ function completed(doc: NativeDocument): NativeEditBlock[] {
   set('Décision', 'prononcée avec réserves');
   set('Date de la décision', '12/10/2031');
   set('Signataires', 'Camille Martin, cheffe de projet');
-  // Tableau des réserves (le second tableau) : la ligne générée gardée, une ligne saisie ajoutée.
+  // Tableau des réserves (le troisième tableau) : la ligne générée gardée, une ligne saisie ajoutée.
   const tables = doc.blocks.flatMap((b, i) => (b.kind === 'table' ? [i] : []));
-  const ri = tables[1]!;
+  const ri = tables[2]!;
   const reserves = doc.blocks[ri] as Extract<NativeBlock, { kind: 'table' }>;
   edits[ri] = {
     kind: 'table',
@@ -109,10 +109,11 @@ describe('lecture en blocs du PV généré (L2.3-d, L2.3-e)', () => {
       expect(f.links[0]!.missing, label).toBe(true);
     }
     const tables = doc.blocks.filter((b): b is Extract<NativeBlock, { kind: 'table' }> => b.kind === 'table');
-    expect(tables).toHaveLength(2);
+    expect(tables).toHaveLength(3);
     expect(tables[0]!.rows.map((r) => r.cells[1])).toEqual(['Exécution du net']);
-    expect(tables[1]!.rows.map((r) => r.cells[1])).toEqual(['Bulletin de décembre à revoir']);
-    expect(tables[1]!.rows[0]!.links[1]![0]!.key).toMatch(/^reserves_campagne\[RS-\d+\]\.titre$/);
+    expect(tables[1]!.rows.map((r) => r.cells[0])).toEqual(['Aucun élément']);
+    expect(tables[2]!.rows.map((r) => r.cells[1])).toEqual(['Bulletin de décembre à revoir']);
+    expect(tables[2]!.rows[0]!.links[1]![0]!.key).toMatch(/^reserves_campagne\[RS-\d+\]\.titre$/);
   });
 
   it('un fichier qui n’est pas un DOCX n’est pas proposé : raison dite, aucun bloc', async () => {
@@ -178,7 +179,7 @@ describe('compléter, enregistrer V2, viser V1, retrouver (L2.3-e, L2.3-g, L2.3-
     const read2 = await app.call('documents.readNative', { documentId });
     const decision = read2.blocks[fieldIndex(read2.blocks, 'Décision')] as Extract<NativeBlock, { kind: 'field' }>;
     expect(decision).toMatchObject({ text: 'prononcée avec réserves', links: [{ key: 'decision', text: 'prononcée avec réserves', missing: false }] });
-    const reserves = read2.blocks.filter((b): b is Extract<NativeBlock, { kind: 'table' }> => b.kind === 'table')[1]!;
+    const reserves = read2.blocks.filter((b): b is Extract<NativeBlock, { kind: 'table' }> => b.kind === 'table')[2]!;
     expect(reserves.rows.map((r) => r.cells[1])).toEqual(['Bulletin de décembre à revoir', 'Export comptable à vérifier']);
     expect(reserves.rows[1]!.links.flat()).toEqual([]);
 

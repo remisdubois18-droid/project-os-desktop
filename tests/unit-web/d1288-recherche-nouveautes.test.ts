@@ -87,17 +87,19 @@ describe('D-1288 : la recherche connaît les nouveautés', () => {
 });
 
 describe('D-1287 : les vues du portefeuille sont des rubriques', () => {
-  it('chacune a sa place dans le menu, dans toutes les présentations', () => {
+  it('chacune a sa place dans le menu, ou sous « Autres vues » là où tout doit se voir sans défiler', () => {
     for (const v of PORTFOLIO_VIEWS) {
       expect(spaceOfEntry(v.key), v.key).toBe('portefeuille');
-      for (const style of ['full', 'groups', 'columns'] as const) {
+      for (const style of ['full', 'groups'] as const) {
         const group = spaceMenu('portefeuille', entries, style).find((g) => g.entries.some((e) => e.key === v.key));
         expect(group?.label, `${v.key} ${style}`).toBe('Planifier et décider');
         expect(menuEntryOf(v.key, style)).toBe(v.key);
       }
-      // « Liste courte » : la vue d'ensemble y mène et reste marquée.
-      expect(spaceMenu('portefeuille', entries, 'short').flatMap((g) => g.entries.map((e) => e.key))).not.toContain(v.key);
-      expect(menuEntryOf(v.key, 'short')).toBe('portfolio');
+      // « Liste courte » et « Deux colonnes » : la vue d'ensemble y mène et reste marquée.
+      for (const style of ['short', 'columns'] as const) {
+        expect(spaceMenu('portefeuille', entries, style).flatMap((g) => g.entries.map((e) => e.key))).not.toContain(v.key);
+        expect(menuEntryOf(v.key, style)).toBe('portfolio');
+      }
     }
   });
 });

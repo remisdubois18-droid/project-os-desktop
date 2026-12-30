@@ -70,7 +70,8 @@ Vous le trouvez aussi dans la rubrique **Documents**, avec ses versions. De là 
 
 - **Ouvrir dans Schémas** mène au dessin ;
 - **Fiche et statut** change son titre ou son statut, ou le supprime ;
-- **Archiver** le retire de la liste des schémas, sans effacer ses versions. **Désarchiver** l’y remet.
+- **Archiver**, dans le menu **…** à droite de **Fiche et statut**, le retire de la liste des schémas, sans effacer ses versions.
+  **Désarchiver** l’y remet.
 
 La recherche trouve aussi les mots écrits dans un schéma.
 
@@ -78,8 +79,8 @@ La recherche trouve aussi les mots écrits dans un schéma.
 
 1. Dans la rubrique **Documents**, choisissez le schéma.
 2. Sous **Versions**, trouvez la bonne ligne grâce à sa date.
-3. Sur cette ligne, cliquez sur **Exporter une copie (.posschema)…** et enregistrez le fichier.
-4. Plus haut, cliquez sur **Importer une version…**, choisissez ce fichier, puis cliquez sur **Importer**.
+3. Dans le menu **…** de cette ligne, cliquez sur **Exporter une copie (.posschema)…** et enregistrez le fichier.
+4. Dans le menu **…** à droite de **Fiche et statut**, cliquez sur **Importer une version…**, choisissez ce fichier, puis cliquez sur **Importer**.
 
 L’ancien dessin devient la dernière version. Toutes les autres sont gardées.
 
@@ -116,6 +117,7 @@ En bas à gauche du dessin, trois boutons servent à **Agrandir**, **Réduire** 
 Dans une fenêtre étroite, le plan passe sous le dessin.
 
 **Supprimer le nœud** ou **Supprimer l’élément**, à droite, retire ce que vous avez choisi. La touche Suppr fait de même.
+Dans un organigramme, le bouton est **Retirer la personne**.
 
 **Agir sur plusieurs formes** d’une carte, d’une procédure ou d’un organigramme : tenez **Maj** et tirez un cadre, ou tenez **Ctrl** et cliquez sur
 chaque forme. À droite, vous pouvez les **Aligner**, les répartir, les **Dupliquer**, changer leur couleur ou les supprimer.
@@ -240,7 +242,7 @@ et les réunions. Pour enlever le lien, choisissez « Aucune ».
 **La tâche est à créer**, depuis une carte ou une procédure :
 
 1. Choisissez une idée ou une étape qui n’est reliée à aucune tâche.
-2. À droite, ouvrez **Créer une tâche depuis cette branche**. Ce libellé vaut aussi pour une étape.
+2. À droite, ouvrez **Créer une tâche depuis cette branche**, ou **Créer une tâche depuis cette étape** dans une procédure.
 3. Choisissez le type, s’il y en a plusieurs.
 4. Cliquez sur le bouton **Créer la tâche et relier…**, en bas du cadre.
 
@@ -251,6 +253,7 @@ Sur un tableau blanc, voir « Changer des notes en tâches », plus bas.
 
 **Voir où en sont les tâches :** sous **Données des tâches sur le dessin**, cochez **Statut**, **Responsable**, **Échéance** ou **Avancement**.
 Ces informations s’affichent sous chaque forme reliée et suivent la tâche. Un retard s’écrit en toutes lettres.
+Ce cadre paraît dès qu’une forme est reliée. Il n’existe pas pour un tableau blanc.
 
 **À savoir :**
 
@@ -277,9 +280,8 @@ Rien n’est rangé automatiquement : chaque élément reste où vous le posez.
 
 ### Poser et relier des éléments
 
-Un bouton de la ligne **Ajouter** pose l’élément sous les autres. S’il est hors de la vue, cliquez sur **Tout afficher**.
-
-La ligne **Outil** vous laisse choisir l’endroit :
+Choisissez un outil dans la barre, puis cliquez dans le dessin, à l’endroit voulu. Au clavier, Alt + N pose une note sous les autres. Si un
+élément est hors de la vue, cliquez sur **Tout afficher**.
 
 | Outil | Ce qu’il fait |
 |---|---|
@@ -432,15 +434,16 @@ Allez dans le plan avec la touche Tab, puis :
 
 ## Exporter
 
-Enregistrez d’abord : l’export part de la version enregistrée. Choisissez ensuite le format, puis l’emplacement du fichier.
+Enregistrez d’abord : l’export part de la version enregistrée. Cliquez ensuite sur **Exporter**, choisissez le format, puis l’emplacement
+du fichier.
 
-| Bouton | Ce que vous obtenez |
+| Format | Ce que vous obtenez |
 |---|---|
 | **Exporter en SVG…** | Une image nette à toutes les tailles. |
 | **Exporter en PNG…** | Une image sur fond blanc, facile à joindre à un message. |
 | **Exporter en PDF…** | Le dessin puis le plan écrit, en A4 paysage, avec la référence, la version et la date. |
 | **Exporter en PDF, dessin seul…** | Le même PDF, sans le plan écrit. |
-| **Exporter pour Visio (.vsdx)…** | Un dessin à continuer dans Visio : mêmes formes, places, couleurs et couloirs. Ce bouton n’existe pas pour un tableau blanc. |
+| **Exporter pour Visio (.vsdx)…** | Un dessin à continuer dans Visio : mêmes formes, places, couleurs et couloirs. Ce choix n’existe pas pour un tableau blanc. |
 
 **À savoir :**
 

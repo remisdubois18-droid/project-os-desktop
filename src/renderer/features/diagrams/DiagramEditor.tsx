@@ -599,7 +599,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
     <div className="diagrams-root" data-testid="diagram-editor" data-diagram-kind={model.kind} data-dirty={dirty ? 'true' : 'false'} data-version={loaded.baseVersion} onKeyDown={onKeyDown} onCopy={onCopy} onCut={(e) => onCopy(e, true)} onPasteCapture={onPaste} onDropCapture={refuseDrop} onDragOverCapture={refuseDrop}>
       <div className="diagrams-toolbar" role="toolbar" aria-label="Actions du schéma">
         <div className="diagrams-toolbar-name">
-          <h2 className="diagrams-toolbar-title">{loaded.title}</h2>
+          <h2 className="diagrams-toolbar-title" data-screen-title>{loaded.title}</h2>
           <span className="muted small" data-testid="diagram-version">
             {DIAGRAM_KIND_LABELS[model.kind]} · {place.isTemplate ? 'modèle' : <>version {older ? `${older.opened} (la dernière est la ${older.latest})` : loaded.baseVersion}</>}
             {dirty ? ' · modifié, non enregistré' : ''}

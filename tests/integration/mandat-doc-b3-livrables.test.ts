@@ -147,8 +147,8 @@ describe('Doc-B3 — PV de mise en production (Agile 1.0.0) : tableaux à rempli
       ['Réf.', 'Intitulé', 'Changement', 'Début', 'Fin', 'Statut'],
       ['Réf.', 'Intitulé', 'Statut'],
     ]);
-    // Aucune ligne de données : seulement la ligne « Aucun élément ».
-    for (const [b] of tables) expect(b.rows.map((x) => x.cells[0])).toEqual(['Aucun élément']);
+    // Aucune ligne de données : la personne remplit ces tableaux, qui disent « À compléter ».
+    for (const [b] of tables) expect(b.rows.map((x) => x.cells[0])).toEqual(['À compléter']);
 
     const edits = keepAll(doc);
     const [mep, mi] = tables[0]!;

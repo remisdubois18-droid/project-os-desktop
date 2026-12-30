@@ -26,6 +26,8 @@ describe('qui est là', () => {
     expect(gens.map((g) => [g.name, g.computers.length])).toEqual([['Hugo', 2], ['Nadia', 1], ['Camille', 1]]);
     expect(sheetLines(gens, 'a').map((l) => l.text)).toEqual(['Hugo modifie cette fiche en ce moment.', 'Nadia a aussi ouvert cette fiche.', 'Cette fiche est aussi ouverte sur votre ordinateur « Portable ».']);
     expect(sheetLines(gens, 'c')).toEqual([]);
+    // D-1205 : dans une réunion ouverte à plusieurs.
+    expect(sheetLines(gens, 'a', 'réunion').map((l) => l.text)).toEqual(['Hugo écrit aussi dans cette réunion.', 'Nadia a aussi ouvert cette réunion.', 'Cette réunion est aussi ouverte sur votre ordinateur « Portable ».']);
   });
   it('où est la personne, sans nommer un projet inconnu ici', () => {
     const [hugo] = byPerson([present('Hugo', [['a', true]])]);

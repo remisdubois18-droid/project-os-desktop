@@ -36,6 +36,8 @@ export function parsePlaceholder(inner: string): PlaceholderName | null {
 }
 
 export const EMPTY_LIST_TEXT = 'Aucun élément';
+/** Première case d'un tableau sans ligne : rien à montrer, ou tableau que la personne remplit elle-même (D-1312). */
+export const emptyListText = (list: { toFill?: true | undefined }): string => (list.toFill ? 'À compléter' : EMPTY_LIST_TEXT);
 
 /* ------------------------------------------------------------------ Découpage d'un paragraphe */
 

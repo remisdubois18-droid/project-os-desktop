@@ -1,6 +1,6 @@
 /**
- * Composants tiers livrés avec l'application et leurs licences (EFC-13, audit du 21/12/2026) : trois fichiers écrits dans `dist/`
- * par `scripts/build.mjs`, lus tels quels pour l'onglet « Logiciels libres » de l'Aide. `null` hors application construite.
+ * Licence de Project OS (D-1252), composants tiers livrés et leurs licences (EFC-13, audit du 21/12/2026) : quatre fichiers écrits
+ * dans `dist/` par `scripts/build.mjs`, lus tels quels pour l'onglet « Licences » de l'Aide. `null` hors application construite.
  * Application installée : electron-builder place en clair dans `resources/` les fichiers de `extraResources` et les retire de
  * app.asar ; ils sont donc cherchés là d'abord, puis à côté de la partie locale (`dist/`, application construite non installée).
  */
@@ -35,8 +35,9 @@ export function shippedComponents(dirs: readonly string[] = [...(process.resourc
     return file === undefined ? null : readFileSync(file, 'utf8');
   };
   const list = read('composants.cdx.json');
+  const licence = read('LICENCE-PROJECT-OS.txt');
   const freeSoftware = read('LOGICIELS-LIBRES.txt');
   const notices = read('THIRD_PARTY_NOTICES.txt');
-  if (list === null || freeSoftware === null || notices === null) return null;
-  return { components: (JSON.parse(list) as { components: ListedComponent[] }).components.map(toShipped), freeSoftware, notices };
+  if (list === null || licence === null || freeSoftware === null || notices === null) return null;
+  return { components: (JSON.parse(list) as { components: ListedComponent[] }).components.map(toShipped), licence, freeSoftware, notices };
 }

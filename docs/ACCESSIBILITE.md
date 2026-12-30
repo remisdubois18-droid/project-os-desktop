@@ -1,11 +1,11 @@
 # Accessibilité de Project OS Desktop
 
-État au 22/12/2026. Ce document prépare le contrôle par une personne (constat DSA-08 de l'audit du 21/12/2026).
+État au 30/12/2026. Ce document prépare le contrôle par une personne (constat DSA-08 de l'audit du 21/12/2026).
 
 **Project OS n'est pas déclaré conforme.** Aucun contrôle complet selon le RGAA (référentiel général d'amélioration de
-l'accessibilité) n'a été mené par une personne, et aucun essai n'a été fait avec un vrai lecteur d'écran. Les mesures
-automatiques ci-dessous ne trouvent qu'une partie des défauts. Une déclaration officielle revient à une personne, après ces
-deux contrôles.
+l'accessibilité) n'a été mené par une personne. Un premier essai avec un vrai lecteur d'écran a été fait le 30/12/2026, avec
+Orca sous Linux ; aucun n'a été fait sous Windows. Les mesures automatiques ci-dessous ne trouvent qu'une partie des défauts.
+Une déclaration officielle revient à une personne, après un contrôle complet et un essai sous Windows.
 
 ## Ce qui est vérifié automatiquement
 
@@ -18,11 +18,12 @@ Chaque ligne est un parcours joué dans l'application assemblée.
 | Place du clavier après un geste | Le clavier reste où il était après un changement de statut ou une vérification | `tests/e2e/acc-focus-apres-geste.spec.ts` |
 | Zoom de 150, 200 et 400 % | Rien ne dépasse de côté ; la première carte est visible à 200 % ; cibles d'au moins 24 px à 200 et 400 % | `tests/e2e/audit2112-accessibilite.spec.ts` |
 | Repères, titres, couleurs forcées, taille du texte | Rubrique ouverte visible sans la couleur, titre de fenêtre par rubrique, barres et retards visibles en contraste élevé | `tests/e2e/audit2112-accessibilite.spec.ts` |
+| Clavier et annonces | L'écran ouvert ou la fiche ouverte prend le clavier sur son titre ; les flèches passent d'une carte à l'autre ; une demande de confirmation lit aussi son explication ; une erreur est reliée à son champ et dite une seule fois | `tests/e2e/d1313-clavier-et-lecture.spec.ts` |
 | Clavier | Ordre de la barre du haut, un arrêt par colonne de cartes, diagramme nommé, raccourcis | `tests/e2e/audit2112-accessibilite.spec.ts` |
 
 ## Limites connues
 
-- Aucun essai avec un lecteur d'écran (NVDA, JAWS, Narrateur).
+- Aucun essai avec un lecteur d'écran de Windows (NVDA, JAWS, Narrateur). Orca, sous Linux, a servi une fois.
 - Les couleurs forcées sont simulées par le moteur d'affichage. Les thèmes de contraste de Windows restent à regarder.
 - Champ de date : le format affiché (« jj/mm/aaaa ») dépend de Windows et reste à vérifier sur un vrai poste.
 - Diagramme de Gantt : le dessin se fait défiler au clavier, mais les éléments se déplacent depuis la liste placée dessous.
@@ -82,7 +83,8 @@ NVDA est un lecteur d'écran gratuit pour Windows. Compter une heure, sur un esp
 3. Éteindre l'écran ou se tourner : le but est d'entendre, pas de voir.
 4. Touches utiles : Tab avance, Maj + Tab recule, H va au titre suivant, T au tableau suivant, Inser + F7 liste les titres et les
    boutons, Inser + T lit le titre de la fenêtre, Ctrl fait taire la voix.
-5. Dans l'application, laisser décochée la case « Touches f, x, e, d et l » de la fenêtre « Filtrer » : ces lettres servent à NVDA.
+5. Dans l'application, décocher la case « Touches f, x, e, d et l » de la fenêtre « Filtrer » du Kanban, cochée au départ : ces
+   lettres servent à NVDA.
 
 ### Les gestes
 
