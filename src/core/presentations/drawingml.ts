@@ -13,7 +13,7 @@
 import { chartSources, fillCharts } from './deck-chart';
 import type { GrownRows } from './table-pages';
 import { isTimelineItem, layTimeline, moreItem, timelineDate, timelineRoom, timelineRows, type TimelineWord } from './timeline';
-import { checkParagraphChars, elementNodeCount, elementTextSize, EMPTY_LIST_TEXT, emptyText, RenderBudget, parsePlaceholder, planRender, PLACEHOLDER_RE, type PartInspection, type RenderPlanEngine, type PlaceholderName, type RenderCell, type RenderModel, type RenderReport } from '../documents/wordml';
+import { checkParagraphChars, elementNodeCount, elementTextSize, EMPTY_LIST_TEXT, emptyListText, emptyText, RenderBudget, parsePlaceholder, planRender, PLACEHOLDER_RE, type PartInspection, type RenderPlanEngine, type PlaceholderName, type RenderCell, type RenderModel, type RenderReport } from '../documents/wordml';
 import { attr, cloneNode, el, elements, firstElement, innerText, rootElement, textNode, walk, xmlLineText, type XmlDocument, type XmlElement, type XmlNode } from '../documents/xml';
 // FMT-PPTX (UC-28) : pose des repères de relecture autour des valeurs insérées (`core/documents/pptx-divergence.ts`).
 import { MARKER_PLAN_NODES, markerTagOf, markValueRuns, valueMarkers } from '../documents/pptx-divergence';
@@ -270,7 +270,7 @@ export class DrawingRenderer {
     if (rows.length === 0) {
       let first = true;
       const clone = fill(cloneNode(tr), (_c, rPr) => {
-        const nodes = first ? textRuns(EMPTY_LIST_TEXT, rPr) : [];
+        const nodes = first ? textRuns(emptyListText(list), rPr) : [];
         first = false;
         return nodes;
       });

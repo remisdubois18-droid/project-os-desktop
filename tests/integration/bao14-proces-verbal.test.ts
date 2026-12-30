@@ -72,6 +72,7 @@ describe('documents.generate avec restrictLists', () => {
     expect(xml).not.toContain('Exécution C2 a');
     expect(g.report.lists).toEqual([
       { slot: 'verifications', label: 'Exécutions', rows: 2 },
+      { slot: 'anomalies_campagne', label: 'Anomalies', rows: 0 },
       { slot: 'reserves_campagne', label: 'Réserves', rows: 1 },
     ]);
     expect(g.report.restricted).toEqual([
@@ -193,20 +194,20 @@ describe('procès-verbal version 2 : liste des réserves de la campagne', () => 
   /** Copie du procès-verbal ajoutée par une version plus ancienne de l'application (version 1 : sans `reserves_campagne`). */
   async function copieV1(): Promise<{ templateId: string }> {
     const v2 = libraryTemplate('generique.pv_recette')!;
-    const v1 = { ...v2, version: 1, blocks: v2.blocks.filter((b) => !('list' in b && b.list === 'reserves_campagne')) };
+    const v1 = { ...v2, version: 1, blocks: v2.blocks.filter((b) => !('list' in b && (b.list === 'reserves_campagne' || b.list === 'anomalies_campagne'))) };
     const path = join(env.root, 'pv-v1.docx');
     writeLibraryPackage(v1, path);
     const t = await app.call('documents.importTemplate', { sourcePath: path, name: 'PV v1', methodKey: KEY, typeKey: 'document' });
     app.requireSession().db.run("UPDATE document_templates SET origin = 'library', origin_ref = 'generique.pv_recette v1' WHERE id = ?", t.id);
-    const bindings = PV_BINDINGS.filter((b) => b.slot !== 'reserves_campagne');
+    const bindings = PV_BINDINGS.filter((b) => b.slot !== 'reserves_campagne' && b.slot !== 'anomalies_campagne');
     await app.call('documents.setBindings', { versionId: t.versions[0]!.id, bindings: bindings as unknown as Binding[] });
     await app.call('documents.publishTemplateVersion', { versionId: t.versions[0]!.id });
     return { templateId: t.id };
   }
 
-  it('la bibliothèque donne le procès-verbal en version 2 avec la liste reserves_campagne', async () => {
+  it('la bibliothèque donne le procès-verbal en version 3 avec la liste reserves_campagne', async () => {
     const t = await app.call('documents.getTemplate', { templateId });
-    expect(t.originRef).toBe('generique.pv_recette v2');
+    expect(t.originRef).toBe('generique.pv_recette v3');
     expect(t.versions[0]!.slots.find((x) => x.slot === 'reserves_campagne')).toMatchObject({ kind: 'list', columns: ['ref', 'statut', 'titre'] });
   });
 
@@ -249,7 +250,7 @@ describe('procès-verbal version 2 : liste des réserves de la campagne', () => 
     const v1 = await copieV1();
     const t = await app.call('documents.getTemplate', { templateId: v1.templateId });
     expect(t.originRef).toBe('generique.pv_recette v1');
-    expect(t.catalogNotices).toContain('Une version plus récente du modèle fourni existe (v2) : votre copie n’est pas modifiée ; ajoutez la nouvelle si vous le souhaitez.');
+    expect(t.catalogNotices).toContain('Une version plus récente du modèle fourni existe (v3) : votre copie n’est pas modifiée ; ajoutez la nouvelle si vous le souhaitez.');
     expect(t.versions[0]!.slots.map((x) => x.slot)).not.toContain('reserves_campagne');
     const g = await app.call('documents.generate', { projectId, templateId: v1.templateId, title: 'PV v1', restrictLists: await restrictionOf(ids.c1!) });
     const xml = readPart(g.version.absolutePath);
@@ -259,7 +260,7 @@ describe('procès-verbal version 2 : liste des réserves de la campagne', () => 
     expect(g.report.lists).toEqual([{ slot: 'verifications', label: 'Exécutions', rows: 2 }]);
     // Ajouter de nouveau depuis la bibliothèque crée un autre modèle en version 2 ; la copie reste en version 1.
     const again = await app.call('documents.addFromLibrary', { libraryKey: 'generique.pv_recette' });
-    expect(again.originRef).toBe('generique.pv_recette v2');
+    expect(again.originRef).toBe('generique.pv_recette v3');
     expect((await app.call('documents.getTemplate', { templateId: v1.templateId })).originRef).toBe('generique.pv_recette v1');
   });
 });

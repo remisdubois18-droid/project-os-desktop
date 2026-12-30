@@ -11,7 +11,7 @@
  *    refus ; « N réaffectées, M refusées » et pourquoi ; « repris par … » sur chaque ligne écrite. Un seul « Annuler » défait le tout.
  * 4. « Préparer le message… » : un texte à copier par projet (`communications.copy` avec ce projet) ; rien n'est envoyé (Q7).
  */
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { codedRef } from '../../../core/domain/qualified-ref';
 import { handoverMessages, type HandoverMessage } from '../../../core/communications/handover-message';
 import { toIsoDate } from '../../../core/domain/dates';
@@ -29,7 +29,7 @@ import {
 } from '../../../core/resources/handover';
 import { atomicWhy, call, undoNotSavedSentence, withBatch, type Atomic } from '../../api/client';
 import { PersonInput } from '../../components/PersonInput';
-import type { PersonChoice } from '../../components/people-context';
+import { usePeopleChanged, type PersonChoice } from '../../components/people-context';
 import { Button, Modal, Spinner } from '../../components/ui';
 import { readScreenScope } from '../projects/views/use-current-person';
 import { failedText, LOAD_FAILED, loadHandover, loadPeopleNames, screenHandoverReads, type HandoverLoad } from './handover-load';
@@ -231,9 +231,10 @@ export function HandoverDialog({ person, people, onClose, onDone }: { person: st
     // C2 : une action décochée par la personne ne se recoche jamais à une relecture (après « Réaffecter » ou « Annuler »).
     setChecked(checkedAfterReload(r.kind === 'ok' ? r.plan.candidates : [], unchecked.current));
   };
-  useEffect(() => {
-    void loadPeopleNames().then(setNames);
-  }, []);
+  const readNames = useCallback(() => void loadPeopleNames().then(setNames), []);
+  useEffect(readNames, [readNames]);
+  // Une personne ajoutée depuis le champ entre aussitôt dans la liste : elle n'est plus dite absente (D-1317).
+  usePeopleChanged(readNames);
   useEffect(() => {
     if (focus !== null) void reload(focus);
   }, [focus]);

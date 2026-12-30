@@ -158,6 +158,7 @@ export function inspectUnpacked(dir, prints) {
   problems.push(...inspectJavaComponent(join(dir, 'resources', 'java'), { win, required: win }));
   problems.push(...inspectMppComponent(join(dir, 'resources', 'mpp'), win));
   problems.push(...inspectFreeSoftwareNotice(join(dir, 'resources'), win));
+  problems.push(...inspectProductLicence(join(dir, 'resources'), win || basename(dir).endsWith('-unpacked')));
   problems.push(...inspectSqliteComponent(join(dir, 'resources', 'sqlite'), win ? 'win32-x64.node' : 'linux-x64.node', win || basename(dir).endsWith('-unpacked')));
   problems.push(...inspectKoffiComponent(join(dir, 'resources', 'koffi'), win));
   problems.push(...inspectFuses(dir, basename(dir).endsWith('-unpacked')));
@@ -547,6 +548,14 @@ export function inspectFreeSoftwareNotice(resourcesDir, required = false) {
   if (!lstatSync(f).isFile() || lstatSync(f).isSymbolicLink()) return [`${FREE_SOFTWARE_NOTICE} : fichier ordinaire attendu.`];
   const expected = readFileSync(fileURLToPath(new URL(`../resources/${FREE_SOFTWARE_NOTICE}`, import.meta.url)));
   return readFileSync(f).equals(expected) ? [] : [`${FREE_SOFTWARE_NOTICE} : contenu différent de resources/${FREE_SOFTWARE_NOTICE} du dépôt.`];
+}
+
+/** Licence de Project OS (D-1252) : à la racine de `resources`, au contenu exact de `LICENSE` du dépôt, dans tout paquet réel. */
+export const PRODUCT_LICENCE = 'LICENCE-PROJECT-OS.txt';
+export function inspectProductLicence(resourcesDir, required = false) {
+  const delivered = readRegularFile(join(resourcesDir, PRODUCT_LICENCE));
+  if (!delivered) return required ? [`${PRODUCT_LICENCE} : licence de Project OS absente du paquet (écrite par scripts/build.mjs, D-1252).`] : [];
+  return delivered.equals(readFileSync(fileURLToPath(new URL('../LICENSE', import.meta.url)))) ? [] : [`${PRODUCT_LICENCE} : contenu différent de LICENSE du dépôt.`];
 }
 
 /** Fichiers propres à Project OS dans `resources` : ils n'ont pas de composant dans la liste. Avis et manifestes admis. */

@@ -870,7 +870,7 @@ export function buildRenderModel(bindings: Binding[], ctx: DataContext): BuiltMo
     }
     // Doc-B3 : tableau à remplir dans le document, sans ligne ni valeur de référence.
     if (b.typeKey === FILL_LIST) {
-      out.model.lists[b.slot] = { label, rows: [] };
+      out.model.lists[b.slot] = { label, rows: [], toFill: true };
       out.rows[b.slot] = [];
       continue;
     }

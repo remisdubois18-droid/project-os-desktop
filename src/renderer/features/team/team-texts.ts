@@ -348,7 +348,7 @@ export interface SheetLine {
   text: string;
 }
 /** Ce que les autres font d'une fiche : ceux qui la modifient d'abord. */
-export function sheetLines(people: readonly PresentPerson[], itemId: string): SheetLine[] {
+export function sheetLines(people: readonly PresentPerson[], itemId: string, what: 'fiche' | 'réunion' = 'fiche'): SheetLine[] {
   return people
     .flatMap(({ memberId, name, me, computers }): SheetLine[] => {
       const there = computers.flatMap((c) => c.opened.filter((o) => o.itemId === itemId).map((o) => ({ label: c.deviceLabel, editing: o.editing })));
@@ -356,8 +356,10 @@ export function sheetLines(people: readonly PresentPerson[], itemId: string): Sh
       const editing = there.some((o) => o.editing);
       const { label } = there.find((o) => o.editing) ?? there[0]!;
       const text = me
-        ? `Cette fiche est aussi ${editing ? 'en cours de modification' : 'ouverte'} sur votre ordinateur « ${label} ».`
-        : `${name} ${editing ? 'modifie cette fiche en ce moment' : 'a aussi ouvert cette fiche'}.`;
+        ? `Cette ${what} est aussi ${editing ? 'en cours de modification' : 'ouverte'} sur votre ordinateur « ${label} ».`
+        : editing
+          ? `${name} ${what === 'réunion' ? 'écrit aussi dans cette réunion' : 'modifie cette fiche en ce moment'}.`
+          : `${name} a aussi ouvert cette ${what}.`;
       return [{ key: memberId, name, editing, text }];
     })
     .sort((a, b) => Number(b.editing) - Number(a.editing));

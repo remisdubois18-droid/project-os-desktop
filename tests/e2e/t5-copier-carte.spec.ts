@@ -111,10 +111,10 @@ test('copier depuis la fiche : la copie est sous l’original, mêmes étiquette
   const was = before.find((i) => i.id === c1)!;
   expect({ rev: original.rev, rank: original.rank }).toEqual({ rev: was.rev, rank: was.rank });
 
-  // « Ouvrir la copie » : la fiche de la copie remplace l'originale, le focus va à sa fenêtre (D-886).
+  // « Ouvrir la copie » : la fiche de la copie remplace l'originale, le focus va à son titre (D-886, D-1314).
   await status.getByTestId('card-reuse-open').click();
   await expect(page.locator('#item-title')).toHaveValue('Carte à copier');
-  await expect(page.getByRole('dialog', { name: /A-3/ })).toBeFocused();
+  await expect(page.getByRole('dialog', { name: /A-3/ }).locator('.modal-header h2')).toBeFocused();
   await expect(page.getByRole('heading', { name: /A-3/ }).first()).toBeVisible();
   await page.keyboard.press('Escape');
   await expect.poll(() => colRefs(page, todo)).toEqual(['A-1', 'A-3', 'A-2']);

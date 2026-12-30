@@ -1,0 +1,20 @@
+/*
+ * Clavier et lecteur d'écran (D-1313 à D-1316) : contours, place du clavier et cibles que les feuilles d'avant retirent ou serrent.
+ * Dernière feuille de la couche « accessibilite » (couches.css).
+ */
+
+/* Barre et jalon en retard : leur dessin remplace le contour, sauf quand le clavier est dessus. */
+.timeline-track .timeline-bar.is-overdue:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Titre où le clavier est posé d'office à l'ouverture d'un écran ou d'une fiche : on n'y agit pas, il n'est pas encadré. */
+[data-arrival]:focus-visible, .modal-header h2:focus-visible { outline: none; }
+
+/* Seize cases à la suite : chacune garde 24 px à elle. */
+.reading-dialog .checkbox-row { min-height: 24px; }
+
+/* Très petite hauteur (zoom à 400 %) : toute la fenêtre défile, titre et boutons compris, au lieu d'un filet de texte entre les deux. */
+@media (max-height: 320px) {
+  .modal { overflow-y: auto; }
+  .modal > .modal-header, .modal > .modal-body, .modal > .modal-footer { flex: none; }
+  .modal > .modal-body { overflow-y: visible; }
+}

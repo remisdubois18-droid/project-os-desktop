@@ -258,7 +258,7 @@ export abstract class DocumentVersions extends DocumentRendering {
   /** Fusions, et versions qu'une personne a dit avoir vues : lues dans l'historique, qui voyage avec le projet. */
   private lineageLinks(documentId: string): LineageLink[] {
     const rows = this.s.db.all<{ action: string; data: string | null }>(
-      `SELECT action, data FROM events WHERE entity_id = ? AND (action = 'documents.${VERSIONS_SEEN}' OR (action = 'documents.version_imported' AND data LIKE '%"merge":%')) ORDER BY seq`,
+      `SELECT action, data FROM events WHERE entity_id = ? AND entity_kind = 'document' AND (action = 'documents.${VERSIONS_SEEN}' OR (action = 'documents.version_imported' AND data LIKE '%"merge":%')) ORDER BY seq`,
       documentId,
     );
     return rows.flatMap((r) => {
