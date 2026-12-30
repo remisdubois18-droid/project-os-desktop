@@ -39,12 +39,12 @@ const plusRecente = (key: string, nouvelle: string) =>
     .at(-1);
 
 describe('METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS : dix versions nouvelles, vue « Registre des documents »', () => {
-  it('chaque clé de la bibliothèque a exactement une version nouvelle de ce lot ; 86 entrées en tout (D-1110 à D-1116 : quatre ; D-271, D-294 et suite de STU-08 : dix de plus chacune ; D-709 et D-803 : trois chacune ; D-809 et D-811 : cinq chacune ; D-870 à D-873 : dix)', () => {
+  it('chaque clé de la bibliothèque a exactement une version nouvelle de ce lot ; 87 entrées en tout (D-1343 : une ; D-1110 à D-1116 : quatre ; D-271, D-294 et suite de STU-08 : dix de plus chacune ; D-709 et D-803 : trois chacune ; D-809 et D-811 : cinq chacune ; D-870 à D-873 : dix)', () => {
     const cles = [...new Set(METHOD_LIBRARY.filter((e) => !e.projectType).map((e) => e.definition.key))].sort();
     expect(cles).toEqual(PAIRES.map((p) => p[0]).sort());
-    expect(METHOD_LIBRARY).toHaveLength(86);
-    // Les dix de ce lot, dans l'ordre de la fiche, avant les trente de D-271, D-294 et de la suite de STU-08, puis les trois de D-709, les trois de D-803 et les dix de D-809 et D-811 et les dix de D-870 à D-873, et les quatre de D-1110 à D-1116.
-    expect(METHOD_LIBRARY.slice(-70, -60).map((e) => `${e.definition.key}@${e.definition.version}`)).toEqual(PAIRES.map(([k, , v]) => `${k}@${v}`));
+    expect(METHOD_LIBRARY).toHaveLength(87);
+    // Les dix de ce lot, dans l'ordre de la fiche, avant les trente de D-271, D-294 et de la suite de STU-08, puis les trois de D-709, les trois de D-803 et les dix de D-809 et D-811 et les dix de D-870 à D-873, les quatre de D-1110 à D-1116 et celle de D-1343.
+    expect(METHOD_LIBRARY.slice(-71, -61).map((e) => `${e.definition.key}@${e.definition.version}`)).toEqual(PAIRES.map(([k, , v]) => `${k}@${v}`));
   });
 
   for (const [key, vSource, vNouvelle, expSource, expNouvelle] of PAIRES) {
