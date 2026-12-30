@@ -21,6 +21,7 @@ import { NavigationContext } from '../../shell/navigation';
 import { PROJECT_ARCHIVE_ANCHOR } from '../../components/anchor-focus';
 import { OldDataCard } from './OldDataCard';
 import { PhotoPlaceCard } from './PhotoPlaceCard';
+import { RegisterCard } from './RegisterCard';
 import './retention.css';
 
 const contents = (p: RetentionProject) => `${plural(p.items, 'élément', 'éléments')}, ${plural(p.meetings, 'réunion', 'réunions')}, ${plural(p.files, 'fichier', 'fichiers')}`;
@@ -366,19 +367,12 @@ export function RetentionPage() {
 
       <PhotoPlaceCard />
 
-      <section className="card" aria-labelledby="retention-models-title">
-        <h2 id="retention-models-title">Modèles à compléter</h2>
-        <p>Fiche du registre, analyse d’impact, information des participants à une réunion : trois textes à relire avec votre délégué à la protection des données.</p>
-        <Button
-          size="sm"
-          onClick={() => {
-            requestGuideChapter('MODELES-RGPD');
-            nav?.navigate({ kind: 'help' });
-          }}
-        >
-          Ouvrir les modèles RGPD
-        </Button>
-      </section>
+      <RegisterCard
+        onModels={() => {
+          requestGuideChapter('MODELES-RGPD');
+          nav?.navigate({ kind: 'help' });
+        }}
+      />
 
       {dialog?.kind === 'rule' && <RuleDialog state={data} mode={dialog.mode} onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.kind === 'hold' && <HoldDialog project={dialog.project} onClose={() => setDialog(null)} onDone={() => done(`« ${dialog.project.name} » gelé`)} />}
