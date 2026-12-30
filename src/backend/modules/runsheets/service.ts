@@ -310,7 +310,7 @@ export class RunsheetsService {
 
   /** Ce déroulé est-il allé de `from` à `to` avec son élément, en une ou plusieurs fois ? Une annulation peut en défaire plusieurs d'un coup. */
   private cameFrom(id: string, from: string, to: string): boolean {
-    const moves = this.s.db.all<{ a: string; b: string }>("SELECT json_extract(data, '$.from') AS a, json_extract(data, '$.to') AS b FROM events WHERE entity_id = ? AND action = 'runsheet.moved' ORDER BY seq DESC", id);
+    const moves = this.s.db.all<{ a: string; b: string }>("SELECT json_extract(data, '$.from') AS a, json_extract(data, '$.to') AS b FROM events WHERE entity_kind = 'runsheet' AND entity_id = ? AND action = 'runsheet.moved' ORDER BY seq DESC", id);
     let day = to;
     for (const { a, b } of moves) {
       if (b !== day) continue;

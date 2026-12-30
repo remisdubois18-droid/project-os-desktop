@@ -12,6 +12,9 @@ import type { MethodDefinition } from '../contracts/method';
 import { findType } from '../domain/method-model';
 import { waveTypeOf } from '../rollout/config';
 import { setModuleBlock } from '../studio/module-blocks';
+import { RUNSHEET_DURATION_MAX, RUNSHEET_OFFSET_MAX } from './bounds';
+
+export { RUNSHEET_DURATION_MAX, RUNSHEET_OFFSET_MAX };
 
 export const RUNSHEETS_MODULE_ID = 'runsheets';
 
@@ -24,9 +27,6 @@ export type RunsheetDecision = (typeof RUNSHEET_DECISIONS)[number];
 
 export const RUNSHEET_TITLE_MAX = 200;
 export const RUNSHEET_TEXT_MAX = 4000;
-/** Une étape commence au plus 30 jours après le début, et dure au plus 7 jours. */
-export const RUNSHEET_OFFSET_MAX = 30 * 24 * 60;
-export const RUNSHEET_DURATION_MAX = 7 * 24 * 60;
 export const RUNSHEET_STEPS_MAX = 300;
 export const RUNSHEETS_PER_PROJECT_MAX = 200;
 

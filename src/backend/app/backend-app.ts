@@ -50,6 +50,9 @@ import type { NameStatus, StationMounts } from '../../core/contracts/api/core';
 import { attachMountPort, type MountPlace } from '../workspace/mount-port';
 import { contentsKeyOf } from '../workspace/contents-key';
 import { MountPermits } from './mount-permits';
+import { memberNameKey } from '../../core/team/names';
+import { NO_TEAM_WHO, TEAM_WHO_SERVICE, type TeamWho } from '../../core/team/who';
+import { MIXED_SCRIPTS_PHRASE, mixesConfusableScripts } from '../../core/domain/workcal-resolve';
 import { NAME_MAX, NAME_PHRASES, NO_NAME, appendNameHistory, confirmLock, decideNameChange, nameStatusOf } from '../../core/domain/session-name';
 
 export interface BackendAppOptions {
@@ -312,13 +315,17 @@ export class BackendApp {
    * fois » a été montré (`acknowledged`) ; le même nom ne fait rien et ne consomme rien (règle pure : `core/domain/session-name.ts`).
    * Le verrou protège la traçabilité, pas la sécurité : le fichier de réglages de ce poste reste modifiable à la main.
    */
-  updateProfile(name: string, acknowledged?: boolean): Actor {
+  updateProfile(name: string, { acknowledged, sharedName }: { acknowledged?: boolean | undefined; sharedName?: boolean | undefined } = {}): Actor {
     const current = this.profile();
     const lock = this.settings.get().profileNameLock;
     const decision = decideNameChange({ lock, current: current.name, requested: name, acknowledged });
     if (decision.kind === 'invalid') throw new PosError('VALIDATION', `Indiquez un nom de 1 à ${NAME_MAX} signes.`);
     if (decision.kind === 'refuse') throw new PosError('IMMUTABLE', NAME_PHRASES[decision.reason], { reason: decision.reason });
     if (decision.kind === 'same') return current;
+    if (decision.name !== current.name) {
+      if (mixesConfusableScripts(decision.name)) throw new PosError('VALIDATION', MIXED_SCRIPTS_PHRASE);
+      if (!sharedName) this.warnSharedName(decision.name);
+    }
     const profile = { ...current, name: decision.name };
     const at = new Date().toISOString();
     this.settings.update((s) => {
@@ -331,6 +338,13 @@ export class BackendApp {
     if (this.session) this.session.actor = profile;
     if (decision.kind === 'consume') this.traceName('profile.name_changed', 'Nom de session changé', current.name, decision.name, profile.id);
     return profile;
+  }
+
+  /** Deux membres peuvent porter le même nom (D-857), mais pas sans le savoir : leurs commentaires et leurs réservations se liront pareil. */
+  private warnSharedName(name: string): void {
+    const members = this.session?.service<TeamWho>(TEAM_WHO_SERVICE, () => NO_TEAM_WHO).members() ?? [];
+    const other = members.find((m) => !m.me && memberNameKey(m.name) === memberNameKey(name));
+    if (other) throw new PosError('CONFLICT', `« ${other.name} » est déjà le nom d’un autre membre de votre équipe : vos commentaires et vos réservations se liront comme les siens. Ajoutez une initiale ou votre service, ou gardez ce nom s’il est bien le vôtre.`, { reason: 'shared_name' });
   }
 
   /** État du nom de session de ce poste : confirmé, verrouillé, noms adoptés depuis la confirmation. */
@@ -855,7 +869,22 @@ export class BackendApp {
     const attempts = this.attemptsKeyOf(target);
     const proves = opts.password !== undefined || opts.recovery !== undefined;
     if (proves) this.requirePasswordAttemptAllowed(attempts, target, 'WORKSPACE_KEY_NEEDED');
-    if (this.session) await this.settleModules();
+    /** Mot de passe saisi qui n'ouvre pas l'espace : compté pour le délai croissant (D-396, SEC-N08). */
+    const countRefusal = (e: unknown): void => {
+      if (!proves || !PosError.is(e) || e.code !== 'WORKSPACE_KEY_NEEDED') return;
+      const d = e.details as { wrongPassword?: unknown; wrongRecovery?: unknown } | undefined;
+      if (d?.wrongPassword === true || d?.wrongRecovery === true) this.passwordAttempts.failed(attempts);
+    };
+    if (this.session) {
+      // D-1311 : mot de passe à demander ou faux, dit avant de quitter l'espace en cours : l'écran qui le demande reste ouvert.
+      try {
+        this.manager.requireKeyBeforeLeaving(target, opts, [this.sessionKeyId, this.sessionRenewalKeyId]);
+      } catch (e) {
+        countRefusal(e);
+        throw e;
+      }
+      await this.settleModules();
+    }
     this.closeWorkspace();
     this.forgetReopenError();
     let settle!: () => void;
@@ -879,11 +908,7 @@ export class BackendApp {
       if (proves) this.passwordAttempts.succeeded(attempts);
       return this.attach(session);
     } catch (e) {
-      // Mot de passe saisi qui n'ouvre pas l'espace : compté pour le délai croissant (D-396, SEC-N08).
-      if (proves && PosError.is(e) && e.code === 'WORKSPACE_KEY_NEEDED') {
-        const d = e.details as { wrongPassword?: unknown; wrongRecovery?: unknown } | undefined;
-        if (d?.wrongPassword === true || d?.wrongRecovery === true) this.passwordAttempts.failed(attempts);
-      }
+      countRefusal(e);
       throw e;
     } finally {
       this.opening = null;

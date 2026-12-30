@@ -23,6 +23,7 @@ export {
   type PlaceholderName,
   parsePlaceholder,
   EMPTY_LIST_TEXT,
+  emptyListText,
   MAX_EXAMINED_PARAGRAPH_CHARS,
   checkParagraphChars,
   elementTextSize,

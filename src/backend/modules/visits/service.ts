@@ -225,7 +225,7 @@ export class VisitNotesService {
   }
 
   private plan({ def, config, items }: Place, file: FieldNotesFile): { plan: FieldNotesPlan; before: FieldNotesBefore } {
-    const rows = this.s.db.all<{ visit: string; data: string }>(`SELECT entity_id AS visit, data FROM events WHERE project_id = ? AND action = ? AND json_extract(data, '$.notes') = ? ORDER BY seq`, file.projectId, IMPORTED, file.notesId);
+    const rows = this.s.db.all<{ visit: string; data: string }>(`SELECT entity_id AS visit, data FROM events WHERE project_id = ? AND entity_kind = 'item' AND action = ? AND json_extract(data, '$.notes') = ? ORDER BY seq`, file.projectId, IMPORTED, file.notesId);
     const marks = rows.map((r) => JSON.parse(r.data) as Marks);
     const before: FieldNotesBefore = {
       visitId: rows[0]?.visit ?? null,

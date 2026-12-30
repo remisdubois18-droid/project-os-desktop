@@ -271,7 +271,7 @@ export abstract class DocumentReuse extends DocumentTemplateEditor {
     const before = Number(numberOf(row.made_from) ?? rows[at - 1]?.version ?? 0);
     if (row.source !== 'imported') return before;
     const events = this.s.db.all<{ action: string; data: string | null }>(
-      `SELECT action, data FROM events WHERE entity_id = ? AND at = ? AND action IN ('documents.imported', 'documents.version_imported')`,
+      `SELECT action, data FROM events WHERE entity_id = ? AND entity_kind = 'document' AND at = ? AND action IN ('documents.imported', 'documents.version_imported')`,
       row.document_id,
       row.created_at,
     );

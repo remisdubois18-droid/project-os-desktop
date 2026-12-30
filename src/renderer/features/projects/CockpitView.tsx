@@ -393,13 +393,12 @@ function CockpitBody({ ctx, onComposing }: { ctx: ProjectContext; onComposing: (
             )}
           </>
         )}
-        {/* FUN-N23 (D-422) : un seul total, le même que le portefeuille et la liste des projets ; ce qui compte, au survol.
+        {/* FUN-N23 (D-422) : un seul total, le même que le portefeuille et la liste des projets ; ce qui compte, déplié à la demande (D-1316).
             ERG-11 (audit du 21/12/2026) : avec un seul type suivi, le total répéterait sa ligne — il n'est pas écrit. */}
         {cockpit.progress.length > 1 && (
-          <p className="small" data-testid="avancement-total" title={progressScopeText(ctx.method.definition)}>
-            {`Total : ${progressTotal(cockpit.progress).done} sur ${progressTotal(cockpit.progress).counted} terminés`}
-            <span className="sr-only">{` (${progressScopeText(ctx.method.definition)})`}</span>
-          </p>
+          <MoreHelp testId="avancement-total" lead={`Total : ${progressTotal(cockpit.progress).done} sur ${progressTotal(cockpit.progress).counted} terminés.`} label="Ce qui compte" about="avancement">
+            <p>{progressScopeText(ctx.method.definition)}</p>
+          </MoreHelp>
         )}
         {/* D-784 : un type fait au Studio sans usage n'est pas compté ; l'écran dit lequel et où le régler. */}
         {leftOut.length > 0 && (

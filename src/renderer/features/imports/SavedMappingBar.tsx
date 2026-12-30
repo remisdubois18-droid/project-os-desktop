@@ -5,7 +5,7 @@
  */
 import { useEffect, useState } from 'react';
 import type { ImportPreview, ImportSavedMapping, ImportSettings, ImportTarget } from '../../../core/contracts/api/imports';
-import { appliedWarnings, applySavedMapping, entriesFromColumns, savedSourceSettings, settingsFromSaved } from '../../../core/imports/saved-mappings';
+import { appliedWarnings, applySavedMapping, entriesFromColumns, readableSource, savedSourceSettings, settingsFromSaved } from '../../../core/imports/saved-mappings';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Button, ErrorBanner } from '../../components/ui';
 import { plural } from '../../components/text';
@@ -97,16 +97,16 @@ export function SavedMappingBar({
       const m = saved.find((x) => x.id === chosen);
       if (!m || !target) return;
       // Les réglages de lecture enregistrés (feuille, encodage, séparateur) déterminent les en-têtes : on les applique d'abord.
-      const reading = savedSourceSettings(m);
+      const { reading, warnings: sourceWarnings } = readableSource(savedSourceSettings(m), preview.source);
       const differs =
         (reading.sheet !== undefined && reading.sheet !== preview.source.sheet) ||
         (reading.delimiter !== undefined && reading.delimiter !== (settings.delimiter ?? preview.source.delimiter)) ||
         (reading.encoding !== undefined && reading.encoding !== (settings.encoding ?? preview.source.encoding));
       const basis = differs ? await call('imports.preview', { target, sourcePath: sourcePath.trim(), typeKey, settings: reading }) : preview;
       const applied = applySavedMapping(m.entries, basis.columns.map((c) => c.header), basis.targets.map((t) => t.key));
-      setWarnings(appliedWarnings(applied));
+      setWarnings([...sourceWarnings, ...appliedWarnings(applied)]);
       setNotice(`Correspondance « ${m.name} » appliquée.`);
-      onApply(settingsFromSaved(m, applied));
+      onApply({ ...settingsFromSaved(m, applied), ...(reading.sheet !== undefined ? { sheet: reading.sheet } : {}) });
     });
 
   const remove = () =>
