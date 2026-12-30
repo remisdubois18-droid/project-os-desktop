@@ -983,13 +983,13 @@ transcriptions y ont chacun leur règle.
 Vous n’avez pas à attendre la fin de la durée choisie. Les deux boutons sont au bas de chaque enregistrement, dans la réunion
 ou dans la rubrique **Enregistrements**.
 
-**Pour supprimer :**
+Pour supprimer :
 
 1. Cliquez sur **Supprimer cet enregistrement…**. Pour un texte sans son, le bouton s’appelle **Supprimer cette transcription…**.
 2. Choisissez ce qui part : le son et la transcription, le son seulement, ou la transcription seulement.
 3. Cliquez sur **Supprimer définitivement**.
 
-**Pour garder une copie du son**, par exemple pour la remettre à une personne qui la demande, cliquez sur
+Pour garder une copie du son, par exemple pour la remettre à une personne qui la demande, cliquez sur
 **Enregistrer une copie du son…** et choisissez l’emplacement.
 
 **À savoir :**
@@ -1016,7 +1016,7 @@ Il s’affiche quand vous appliquez une règle, supprimez un enregistrement ou d
 | De sécurité, avant l’effacement d’un projet clos | Chacune s’efface seule après 30 jours. |
 | Faites à la main | Elles restent. Effacez-les à la main si besoin. |
 
-**Si une personne demande l’effacement de sa voix :**
+**Si une personne demande l’effacement de sa voix**
 
 1. [Supprimez l’enregistrement](#supprimer-un-enregistrement-ou-en-garder-une-copie), son et transcription. La réunion, ses notes
    et son compte rendu restent.
