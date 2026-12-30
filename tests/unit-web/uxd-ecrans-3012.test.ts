@@ -56,7 +56,7 @@ describe('D-1294 — Ma journée, « Autres gestes », historique', () => {
     const ev = (id: string, action: string, changes: HistoryEvent['changes']): HistoryEvent => ({
       seq: 1, id, at: '2026-12-30T10:00:00Z', actorId: 'u', actorName: 'Lou', projectId: 'p', entityKind: 'item', entityId: id, action, changes, data: { ref: 'A-1', title: 'Un' }, correlationId: null,
     });
-    const cells = (e: HistoryEvent) => [...renderToStaticMarkup(h(HistoryEventsTable, { events: [e], method, byId: new Map(), projectName: new Map(), projectId: 'p' })).matchAll(/<td[^>]*>(.*?)<\/td>/g)].map((m) => m[1]!.replace(/<[^>]+>/g, '').trim());
+    const cells = (e: HistoryEvent) => [...renderToStaticMarkup(h(HistoryEventsTable, { events: [e], method, byId: new Map(), projectName: new Map(), projectId: 'p' })).matchAll(/<td[^>]*>(.*?)<\/td>/g)].map((m) => m[1]!.split(/<[^>]+>/).join('').trim());
     const created = cells(ev('a', 'created', []));
     expect(created[3]).not.toBe('');
     expect(created[4]).toBe('');
