@@ -108,6 +108,11 @@ test('facture payée saisie dans « Marchés et achats », relue dans l’onglet
   await expect(years.nth(3)).toContainText('Année non connue');
   await expect(years.nth(3)).not.toContainText(eur('1 000'));
   await expect(page.locator('[data-finance="par-annee"]')).not.toContainText('viendra');
+  // Le payé de 2027 dépasse le coût final de sa rangée : elle dit d'où il vient (D-1412).
+  await expect(years.nth(1)).toContainText('pour des lignes d’année non connue');
+  await page.getByText('Détail des calculs : indicateurs, prévision, graphiques et ventilations').click();
+  await page.locator('[data-finance="par-annee"]').scrollIntoViewIfNeeded();
+  await shot(page, 'd1412-01-annees');
 
   // Rangée des pièces, juste sous la ligne.
   const row = page.locator(`[data-finance="lignes"] tr[data-item-ref="${line.ref}"] + tr[data-pieces-of="${line.ref}"]`);

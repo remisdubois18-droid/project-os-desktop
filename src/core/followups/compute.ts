@@ -11,8 +11,12 @@ import { dayNumber, formatDateFr, isIsoDate } from '../domain/dates';
 import { displayValue, TEXT_MAX } from '../domain/fields';
 import { findState, findType, findWorkflow, roleDate, stateCategory } from '../domain/method-model';
 import { plural } from '../domain/text';
+import { formatMoney, roundAmount } from '../finance/format';
+import { incomeOverview } from '../income/compute';
+import { resolveIncomeConfig } from '../income/config';
 import { computeProcurement } from '../procurement/compute';
 import { resolveProcurementConfig } from '../procurement/config';
+import { typeForItem } from '../procurement/credit-notes';
 import { reserveStatus } from '../quality/campaigns';
 import { resolveQualityConfig } from '../quality/config';
 import { boundedTitle, CHAIN_LINK_KIND } from '../raid/treatments';
@@ -110,7 +114,8 @@ export interface FollowupProposal {
 export const FOLLOWUP_SOURCES_MAX = 50;
 
 /**
- * Lignes à proposer à la clôture : garanties qui courent, contrats ouverts, retenues à rendre, réserves à lever, preuves à renouveler.
+ * Lignes à proposer à la clôture : garanties qui courent, contrats ouverts, factures à payer, retenues à rendre, argent à recevoir (D-1411),
+ * réserves à lever, preuves à renouveler.
  * Un élément déjà relié à une suite, même terminée, n'est pas proposé une seconde fois (projet rouvert puis clôturé de nouveau).
  */
 export function followupProposals(def: MethodDefinition, config: FollowupsConfig, items: readonly Item[], links: readonly Link[], today: string, vat: Vat | null = null): FollowupProposal[] {
@@ -122,7 +127,10 @@ export function followupProposals(def: MethodDefinition, config: FollowupsConfig
     if (byId.get(l.fromId)?.typeKey === config.typeKey) covered.add(l.toId);
     if (byId.get(l.toId)?.typeKey === config.typeKey) covered.add(l.fromId);
   }
-  const labelOf = (i: Item) => findType(def, i.typeKey)?.label ?? i.typeKey;
+  const labelOf = (i: Item) => {
+    const type = findType(def, i.typeKey);
+    return type ? typeForItem(def, type, i.fields).label : i.typeKey;
+  };
   const ahead = (d: string | null): d is string => d !== null && d >= today;
   const out: FollowupProposal[] = [];
   const add = (kind: FollowupKind, id: string, title: string, detail: string, due: string | null, owner = byId.has(id) ? assigneeOf(def, byId.get(id)!) : null) => {
@@ -163,10 +171,39 @@ export function followupProposals(def: MethodDefinition, config: FollowupsConfig
     if (ahead(c.noticeDeadline)) add('contrat', c.id, `Préavis à donner : ${c.title}`, `${end} Préavis à donner avant le ${formatDateFr(c.noticeDeadline)}.`, c.noticeDeadline);
     else add('contrat', c.id, ahead(c.end) ? `Fin du contrat : ${c.title}` : `Contrat à clore : ${c.title}`, end, ahead(c.end) ? c.end : null);
   }
-  const excluded = new Set((p?.pieces ?? []).filter((x) => x.excluded).map((x) => x.id));
+  const payable = (n: number) => `${formatMoney(n)} ${p?.payCurrency ?? p?.currency ?? ''}`.trim();
+  const pieces = new Map((p?.pieces ?? []).map((x) => [x.id, x]));
   for (const f of p?.invoices ?? []) {
-    if (excluded.has(f.id) || f.retention <= 0 || f.retentionReleased !== null) continue;
-    add('somme', f.id, `Retenue de garantie à rendre : ${byId.get(f.id)?.title ?? ''}`, `Montant retenu : ${(f.pay?.retention ?? f.retention).toLocaleString('fr-FR')}${f.pay ? ' TTC' : ''}.`, f.retentionDue);
+    const piece = pieces.get(f.id);
+    if (!piece || piece.excluded) continue;
+    // Une facture payée sauf sa retenue ne garde que la retenue ; les deux restes se suivent à part, leurs dates diffèrent.
+    const left = f.pay ? f.pay.left : f.left;
+    if (!f.paid && left !== 0) {
+      const rest = left === null ? 'Montant non écrit.' : piece.credit ? `À recevoir du fournisseur : ${payable(Math.abs(left))}.` : left > 0 ? `Reste à payer : ${payable(left)}.` : null;
+      if (rest) add('autre', f.id, `${piece.credit ? 'Avoir à régler' : 'Facture à payer'} : ${piece.title}`, rest, f.due);
+    }
+    if (f.retention > 0 && f.retentionReleased === null) add('somme', f.id, `Retenue de garantie à rendre : ${piece.title}`, `Montant retenu : ${payable(f.pay?.retention ?? f.retention)}.`, f.retentionDue);
+  }
+
+  // Argent à recevoir : une ligne par somme, comme dans « Rappels », le justificatif d'abord puisque le versement en dépend.
+  const income = resolveIncomeConfig(def).config;
+  const money = income && incomeOverview(def, income, live, today);
+  const awaited = (n: number) => `${formatMoney(n)} ${money!.currency}`;
+  for (const s of money ? [...money.payments, ...money.funding] : []) {
+    if ('payments' in s) {
+      // Accordé, mais écrit dans aucune somme à recevoir : sans cette ligne, le solde se perdrait.
+      const rest = roundAmount(s.remaining - s.payments.reduce((n, x) => n + Math.max(0, x.remaining), 0));
+      const unknown = s.payments.some((x) => x.amount === null && x.status !== 'received' && x.status !== 'dropped');
+      const said = s.amount === null ? (s.payments.length === 0 ? 'Montant non écrit.' : null) : rest > 0 && !unknown ? `Accordé et pas encore reçu : ${awaited(rest)}.` : null;
+      if (s.status === 'granted' && said) add('autre', s.id, `Solde à recevoir : ${s.title}`, said, null);
+      continue;
+    }
+    const open = s.firm && s.status !== 'received' && s.status !== 'dropped' && (s.amount === null || s.remaining !== 0);
+    const back = s.remaining < 0;
+    const rest = !open ? '' : s.amount === null ? 'Montant non écrit.' : `${back ? 'À rendre' : 'Reste à recevoir'} : ${awaited(Math.abs(s.remaining))}${s.expected ? `, attendu le ${formatDateFr(s.expected)}` : ''}.`;
+    // Financement pas encore accordé : rien n'est dû, sauf le justificatif d'une somme déjà versée.
+    if ((s.firm || s.received !== 0) && (s.proof === 'waiting' || s.proof === 'soon' || s.proof === 'late')) add('autre', s.id, `Justificatif à remettre : ${s.title}`, `À remettre avant le ${formatDateFr(s.proofDue!)}. ${rest}`, s.proofDue);
+    else if (open) add('autre', s.id, `${back ? 'Avoir à rendre' : 'Somme à recevoir'} : ${s.title}`, rest, s.expected);
   }
 
   // La personne et l'échéance d'une réserve peuvent venir de l'action qui la lève : la même lecture que « Réserves et visites ».

@@ -38,7 +38,7 @@ test('une commande accordée, livrée en deux fois, son matériel remis, sa fact
   const { app, page } = await launch(s);
   await espace(page, s, 'Achats');
   const p = await api<{ id: string }>(page, 'projects.create', { name: 'Renouveler les écrans', methodKey: 'builtin.phases', methodVersion: '1.16.0' });
-  await api(page, 'items.create', { projectId: p.id, typeKey: 'commande', title: 'Écrans des bureaux', fields: { montant: 1500 } });
+  await api(page, 'items.create', { projectId: p.id, typeKey: 'commande', title: 'Écrans des bureaux' });
   await api(page, 'items.create', { projectId: p.id, typeKey: 'facture', title: 'Facture des écrans', fields: { montant: 1500, retenue_garantie: 100, date_echeance: addDays(isoToday(), -3) } });
   await ouvrirProjet(page, 'Renouveler les écrans');
   await ongletProjet(page, 'Marchés et achats', { exact: true });
@@ -61,6 +61,15 @@ test('une commande accordée, livrée en deux fois, son matériel remis, sa fact
   await shot(page, 'd773-01-articles');
   await dialog.getByRole('button', { name: 'Ajouter', exact: true }).click();
   await expect(dialog).toBeHidden();
+
+  // Commande sans montant : le total de ses articles se prend d'un clic, puis l'accord se demande sans passer par la fiche (D-1410).
+  await expect(bc).toContainText(/Le total des articles est de 1\s500,00/);
+  await shot(page, 'd1410-01-total');
+  await bc.getByRole('button', { name: /^Prendre ce total comme montant/ }).click();
+  await expect(bc.getByRole('button', { name: /^Prendre ce total/ })).toHaveCount(0);
+  await expect(bc.getByRole('button', { name: /^Demander l’accord/ })).toBeFocused();
+  await expect(bc).not.toContainText('Le total des articles');
+  expect((await api<{ fields: { montant?: number } }[]>(page, 'items.list', { projectId: p.id, typeKeys: ['commande'] }))[0]!.fields.montant).toBe(1500);
 
   // Sans accord, rien à recevoir.
   await expect(bc.getByRole('button', { name: /^Recevoir une livraison/ })).toHaveCount(0);
