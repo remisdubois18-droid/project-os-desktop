@@ -62,6 +62,7 @@ import { projectfolderFeature } from './projectfolder';
 import { deliverablesFeature } from './deliverables';
 import { complianceFeature } from './compliance';
 import { visitsFeature } from './visits';
+import { sitelogFeature } from './sitelog';
 import { followupsFeature } from './followups';
 import { trainingFeature } from './training';
 import { guestsFeature } from './guests';
@@ -133,6 +134,7 @@ export const FEATURES: FeatureModule[] = [
   deliverablesFeature,
   complianceFeature,
   visitsFeature,
+  sitelogFeature,
   followupsFeature,
   trainingFeature,
   guestsFeature,

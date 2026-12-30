@@ -36,6 +36,8 @@ import { uniqueFieldKey } from '../studio/editing';
 import { setModuleBlock } from '../studio/module-blocks';
 import { TRAINING_MODULE_ID } from '../training/config';
 import { withRecommendedTraining } from '../training/recommended';
+import { SITELOG_MODULE_ID } from '../sitelog/config';
+import { withRecommendedSitelog } from '../sitelog/recommended';
 import { resolveVisitsConfig, VISITS_MODULE_ID } from '../visits/config';
 import { withRecommendedVisits } from '../visits/recommended';
 import { graftBlock, graftTypes, statesAlreadyThere, typeAlreadyThere } from './graft';
@@ -254,6 +256,13 @@ export const PROJECT_SPACES: readonly ProjectSpace[] = [
     isPresent: hasBlock(VISITS_MODULE_ID),
     add: withRecommendedVisits,
     reuses: reserveTypeOf,
+  },
+  {
+    id: SITELOG_MODULE_ID,
+    label: 'Journal de chantier',
+    purpose: 'Noter chaque jour la météo, les effectifs, les livraisons et les incidents.',
+    isPresent: hasBlock(SITELOG_MODULE_ID),
+    add: withRecommendedSitelog,
   },
   {
     id: 'deliverables',

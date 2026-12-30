@@ -655,3 +655,7 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-1187 | Ce qui n’a encore rien à montrer ne prend pas de place : RAID, matrice, encarts du tableau de bord | Demande du propriétaire (simplifier par scénarios), forme choisie par la session, réversible, 2026-12-30. [détail](decisions/D-1187.md) |
 | D-1188 | Fiche projet : les réglages rares sont sous « Autres réglages du projet » | Demande du propriétaire (simplifier par scénarios), forme choisie par la session, réversible, 2026-12-30. [détail](decisions/D-1188.md) |
 | D-1189 | La question « Où garder une copie ? » tient d’abord en une phrase | Demande du propriétaire (simplifier par scénarios), forme choisie par la session, réversible, 2026-12-30. [détail](decisions/D-1189.md) |
+| D-1340 | Un journal de chantier note chaque journée | Demande du propriétaire (fonctions à ajouter), forme choisie par la session, réversible, 2026-12-30. [détail](decisions/D-1340.md) |
+| D-1341 | La journée se note dans une seule fenêtre | Demande du propriétaire (fonctions à ajouter), forme choisie par la session, réversible, 2026-12-30. [détail](decisions/D-1341.md) |
+| D-1342 | Le journal s’exporte en PDF ou en Excel | Demande du propriétaire (fonctions à ajouter), forme choisie par la session, réversible, 2026-12-30. [détail](decisions/D-1342.md) |
+| D-1343 | « Travaux et aménagement » 1.3.0 contient le journal | Demande du propriétaire (fonctions à ajouter), forme choisie par la session, réversible, 2026-12-30. [détail](decisions/D-1343.md) |
