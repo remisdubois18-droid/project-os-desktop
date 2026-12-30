@@ -92,6 +92,7 @@ import { usePlanColumns } from '../views/use-plan-columns';
 import { PlanPicked } from '../views/PlanPicked';
 import { usePlanRows } from '../views/use-plan-rows';
 import { GANTT_PRINT_OPEN } from '../views/GanttPrintDialog';
+import { askBigMove, isBigMove } from '../views/plan-big-move';
 import { PlanLinkForm } from '../views/PlanLinkForm';
 import { PlanLoad } from '../views/PlanLoad';
 import { bySuccessor } from '../views/plan-row-links';
@@ -305,13 +306,14 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
   };
 
   /** Applique un plan de dates (souris ou clavier), puis repousse les successeurs. */
-  const applyPlan = (row: GanttRow, plan: DatePlan, kind: 'move' | 'resize') => {
+  const applyPlan = (row: GanttRow, plan: DatePlan, kind: 'move' | 'resize', agreed = false) => {
     if (!plan.ok) return say(plan.why);
     const item = currentItem(row.id);
     const blocked = gestureBlocked(busyRef.current, !!item);
     if (blocked || !item) return say(blocked ?? M.ITEM_GONE);
     const w = successorWrites(shiftCtx(), { id: row.id, start: plan.start, end: plan.end });
     if (!w.ok) return say(w.why);
+    if (isBigMove(1 + w.writes.length) && !agreed) return askBigMove(1 + w.writes.length, say, () => live.current.applyPlan(row, plan, kind, true));
     const moved = (row.milestone ? M.announceMilestone(row.ref, plan.end) : kind === 'move' ? M.announceMoved(row.ref, plan.start, plan.end) : M.announceResized(row.ref, plan.start, plan.end));
     const base = [moved, ...limitWarnings(row.ref, schedulingOf(item), { start: plan.start, end: plan.end }, calOf(row.id))].join(' ');
     void run(
@@ -345,12 +347,14 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
     const within = withDescendants(viewItems, shownRows.map((r) => r.id));
     return viewItems.filter((i) => picked.has(i.id) && within.has(i.id) && !model.parentIds.has(i.id)).map((i) => i.id);
   }, [picked, viewItems, shownRows, model.parentIds]);
-  const moveGroup = (n: number) => {
+  const moveGroup = (n: number, agreed = false) => {
     if (busyRef.current) return say(M.BUSY);
     if (n === 0) return say(M.GROUP_NOTHING);
     const plan = planGroup({ ...shiftCtx(), parentIds: model.parentIds }, targets, n, rightNote);
     if (!plan.ok) return say(plan.why);
     const { after } = plan;
+    const total = plan.writes.length + after.writes.length;
+    if (isBigMove(total) && !agreed) return askBigMove(total, say, () => live.current.moveGroup(n, true));
     const text = shiftText([M.announceGroup(plan.moved, n, calendar !== null), ...plan.warnings].join(' '), { ...after, kept: [...plan.left, ...after.kept] }, after.writes);
     void run(
       async () => {
@@ -466,9 +470,16 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
     () => [bySuccessor(writtenLinks, (l) => l.succ), bySuccessor(model.links, (l) => l.succ), bySuccessor(model.unseen, (l) => l.succ), bySuccessor(model.external, (x) => x.itemId)] as const,
     [writtenLinks, model],
   );
-  const addLink = (pred: string, succ: string, timing: Timing = { type: 'fs', lag: 0 }) => {
+  /** Un lien qui repousserait un grand nombre de tâches se confirme avant d'être écrit (D-1366). */
+  const bigLink = (pred: string, succ: string, timing: Timing): number => {
+    const w = linkShift(pred, succ, timing);
+    return w.ok ? w.writes.length : 0;
+  };
+  const addLink = (pred: string, succ: string, timing: Timing = { type: 'fs', lag: 0 }, agreed = false) => {
     const denied = rightNote(pred) ?? rightNote(succ);
     if (denied) return say(denied);
+    const pushed = agreed ? 0 : bigLink(pred, succ, timing);
+    if (isBigMove(pushed)) return askBigMove(pushed, say, () => live.current.addLink(pred, succ, timing, true));
     void run(
       async () => {
         const c = await createLink(gcall, { projectId, pred, succ, existing: writtenLinks, timing });
@@ -483,7 +494,9 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
       (v) => v,
     );
   };
-  const changeLink = (linkId: string, pred: string, succ: string, before: Timing, after: Timing) => {
+  const changeLink = (linkId: string, pred: string, succ: string, before: Timing, after: Timing, agreed = false) => {
+    const pushed = agreed ? 0 : bigLink(pred, succ, after);
+    if (isBigMove(pushed)) return askBigMove(pushed, say, () => live.current.changeLink(linkId, pred, succ, before, after, true));
     void run(
       async () => {
         const u = await updateLink(gcall, { projectId, linkId, before, after });
@@ -574,7 +587,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
 
   // Gestes de SVAR interceptés : la vue écrit elle-même, puis les données relues redessinent le diagramme (rien n'est appliqué par SVAR).
   const busy0 = () => busyRef.current;
-  const handles = { model, canEdit, readOnlySentence, currentItem, calOf, applyPlan, say, refusal, addLink, removeLink, ctx, busy: busy0, inGroup, targets, moveGroup, pick, clearPicked };
+  const handles = { model, canEdit, readOnlySentence, currentItem, calOf, applyPlan, say, refusal, addLink, changeLink, removeLink, ctx, busy: busy0, inGroup, targets, moveGroup, pick, clearPicked };
   const live = useRef(handles);
   live.current = handles;
   // SVAR dessine le quadrillage d'après la couleur de bordure lue au montage : le remonter quand le thème change.

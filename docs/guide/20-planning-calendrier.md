@@ -346,7 +346,8 @@ Certains éléments ne bougent pas, et la phrase dit pourquoi :
 
 **À savoir :**
 
-- Un déplacement n’est pas enregistré si les liens forment une boucle, ou si plus de 200 éléments sont à repousser.
+- Un déplacement n’est pas enregistré si les liens forment une boucle.
+- Si un geste change les dates de plus de 200 tâches, Project OS dit combien et vous demande avant. **Annuler** remet toutes les dates.
 - Une date changée dans la fiche, la liste, le Kanban ou « Mon travail » ne repousse rien toute seule.
   Si un lien n’est plus respecté, un message nomme les tâches concernées et propose **Repousser les suivantes**.
 - Le calendrier et l’affichage **Équipe** proposent le bouton **Repousser les suivantes**.

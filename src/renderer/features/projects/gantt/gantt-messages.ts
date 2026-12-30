@@ -165,7 +165,10 @@ export const announceLinkChanged = (succ: string, pred: string, type: Dependency
 
 /** « 3 éléments repoussés : R-13 (+ 2 j), R-15 (+ 1 j), R-16 (+ 1 j). » */
 export const shiftedSentence = (steps: readonly { ref: string; days: number }[]): string =>
-  steps.length === 0 ? '' : `${plural(steps.length, 'élément repoussé', 'éléments repoussés')} : ${steps.map((x) => `${x.ref} (${lagShort(x.days)})`).join(', ')}.`;
+  steps.length === 0 ? '' : `${plural(steps.length, 'élément repoussé', 'éléments repoussés')} : ${firstNamed(steps.map((x) => `${x.ref} (${lagShort(x.days)})`))}.`;
+/** Au-delà, une phrase ne se lit plus : les premiers sont nommés, les autres comptés (D-1366). */
+const NAMED_MAX = 20;
+export const firstNamed = (names: readonly string[]): string => names.slice(0, NAMED_MAX).join(', ') + (names.length > NAMED_MAX ? ` et ${plural(names.length - NAMED_MAX, 'autre', 'autres')}` : '');
 export type KeptWhy = 'moved' | 'parent' | 'started' | 'done' | 'cancelled' | 'no_dates' | 'outside_view' | 'other_project' | 'absent' | 'out_of_range' | 'constraint';
 const KEPT_WORDS: Record<KeptWhy, string> = {
   moved: 'a bougé avec les autres (un de ses liens n’est plus tenu)',
@@ -186,7 +189,15 @@ export const keptSentence = (kept: readonly { ref: string; why: KeptWhy | { text
     ? ''
     : `${plural(kept.length, 'élément non déplacé', 'éléments non déplacés')} : ${kept.map((k) => `${k.ref} ${typeof k.why === 'string' ? KEPT_WORDS[k.why] : `(${k.why.text})`}`).join(', ')}.`;
 export const SHIFT_CYCLE = 'Dépendances en boucle entre les successeurs : rien n’est écrit. Retirez un lien de la boucle, puis recommencez.';
-export const SHIFT_TOO_MANY = (max: number) => `Trop d’éléments à repousser (plus de ${max}) : rien n’est écrit. Déplacez une tâche plus proche de la fin.`;
+/** D-1366 : un geste qui déplace plus de `SHIFT_MAX` tâches se confirme, il n'est plus refusé. */
+export const bigMoveQuestion = (n: number): { title: string; message: string; confirmLabel: string; cancelLabel: string; danger: false } => ({
+  title: `Déplacer ${n.toLocaleString('fr-FR')} tâches ?`,
+  message: `Ce geste change les dates de ${n.toLocaleString('fr-FR')} tâches, avec celles que leurs liens repoussent. Tout est enregistré ensemble, et « Annuler » remet toutes les dates.`,
+  confirmLabel: `Déplacer les ${n.toLocaleString('fr-FR')} tâches`,
+  cancelLabel: 'Ne rien changer',
+  danger: false,
+});
+export const BIG_MOVE_LEFT = 'Rien n’a changé.';
 export const SHIFT_NO_CALENDAR = 'Jours de l’équipe non lus : aucun successeur n’est repoussé.';
 /** Arrêt en cours d'écriture : ce qui est écrit, ce qui ne l'est pas, et pourquoi ; « Annuler » reste offert pour la partie écrite. */
 export const shiftStopped = (failed: string, why: string, notWritten: readonly string[]) =>
@@ -379,7 +390,6 @@ export const GROUP_HINT = 'Ctrl + clic sur une barre, ou la case devant son nom,
 export const GROUP_REGION = 'Tâches choisies';
 export const GROUP_NOTHING = 'Aucune des tâches choisies ne peut être déplacée.';
 export const GROUP_ZERO = 'Décalage : un nombre entier de jours de travail, sans zéro, de −365 à 365.';
-export const groupTooMany = (max: number): string => `Trop de tâches à déplacer d’un coup (plus de ${max}) : rien n’est écrit.`;
 export const groupCount = (n: number): string => plural(n, 'tâche choisie', 'tâches choisies');
 /** « 5 tâches déplacées de 3 jours de travail, plus tard. » */
 export const announceGroup = (count: number, n: number, worked: boolean): string =>
