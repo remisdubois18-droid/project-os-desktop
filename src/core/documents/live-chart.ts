@@ -21,7 +21,7 @@ const LABELLED_BARS = 40;
 /* ------------------------------------------------------------------ Écriture */
 
 const codeOf = (unit: ReportUnit, currency: string): string =>
-  unit === 'amount' ? `#,##0.00" ${currency.replace(/["\\]/g, '')}"` : unit === 'percent' ? '0" %"' : unit === 'days' ? 'General" j"' : 'General';
+  unit === 'amount' ? `#,##0.00" ${currency.replace(/["\\]/g, '')}"` : unit === 'percent' ? '0" %"' : unit === 'days' ? 'General" j"' : unit === 'other' && currency ? `General" ${currency.replace(/["\\]/g, '')}"` : 'General';
 const look = (size: number, color = '404040') => `<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="${size}" b="0"><a:solidFill><a:srgbClr val="${color}"/></a:solidFill></a:defRPr></a:pPr><a:endParaRPr lang="fr-FR"/></a:p></c:txPr>`;
 const fill = (tone: ChartTone) => `<a:solidFill><a:srgbClr val="${hex(tone)}"/></a:solidFill>`;
 const points = (values: readonly (string | null)[]) => `<c:ptCount val="${values.length}"/>${values.map((v, i) => (v === null ? '' : `<c:pt idx="${i}"><c:v>${escapeXml(v)}</c:v></c:pt>`)).join('')}`;
@@ -97,7 +97,7 @@ function toneOf(e: XmlElement | undefined): ChartTone | null {
 function unitOf(code: string): { unit: ReportUnit; currency: string } {
   const quoted = /"([^"]*)"$/.exec(code)?.[1]?.trim();
   if (quoted === undefined) return { unit: 'count', currency: '' };
-  return quoted === '%' ? { unit: 'percent', currency: '' } : code.startsWith('General') ? { unit: 'days', currency: '' } : { unit: 'amount', currency: quoted };
+  return quoted === '%' ? { unit: 'percent', currency: '' } : code.startsWith('General') ? (quoted === 'j' ? { unit: 'days', currency: '' } : { unit: 'other', currency: quoted }) : { unit: 'amount', currency: quoted };
 }
 
 /** Graphique relu dans le fichier ; `null` : autre chose que ce que Project OS écrit. `header` n'y est pas : l'appelant le tient des réglages. */

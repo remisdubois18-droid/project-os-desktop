@@ -2,7 +2,7 @@
  * Encarts de rapport proposés par l'IA à partir d'une phrase (D-1016). Seuls partent la phrase et le vocabulaire des rapports : aucun projet,
  * aucun nombre. Les valeurs se calculent ensuite sur ce poste, par le calcul ordinaire des rapports.
  */
-import { REPORT_DIM_LABELS, REPORT_MEASURE_DEFS, REPORT_SOURCE_DEFS, REPORT_SOURCES, reportWidgetSchema, type ReportDim, type ReportMeasure, type ReportWidget, type ReportWidgetKind } from '../../contracts/report-widget';
+import { REPORT_DIM_LABELS, REPORT_MEASURE_DEFS, REPORT_SOURCE_DEFS, REPORT_SOURCES, reportWidgetSchema, type FixedDim, type FixedMeasure, type ReportWidget, type ReportWidgetKind } from '../../contracts/report-widget';
 import { widgetTitle } from '../../portfolio/reporting';
 import { settle } from '../../portfolio/settle-chart';
 import { plural } from '../../domain/text';
@@ -23,8 +23,8 @@ const REPORT_SYSTEM =
 const VIEWS: ReadonlyMap<string, ReportWidgetKind> = new Map([['nombre', 'number'], ['barres', 'bar'], ['courbe', 'line'], ['tableau', 'table']]);
 const CATEGORIES = [{ key: 'todo', label: 'à faire' }, { key: 'active', label: 'en cours' }, { key: 'done', label: 'terminé' }, { key: 'cancelled', label: 'annulé' }];
 const SOURCES = REPORT_SOURCES.map((key) => ({ key, label: REPORT_SOURCE_DEFS[key].label }));
-const measuresOf = (keys: readonly ReportMeasure[]) => keys.map((key) => ({ key, label: REPORT_MEASURE_DEFS[key].label }));
-const dimsOf = (keys: readonly ReportDim[]) => keys.map((key) => ({ key, label: REPORT_DIM_LABELS[key] }));
+const measuresOf = (keys: readonly FixedMeasure[]) => keys.map((key) => ({ key, label: REPORT_MEASURE_DEFS[key].label }));
+const dimsOf = (keys: readonly FixedDim[]) => keys.map((key) => ({ key, label: REPORT_DIM_LABELS[key] }));
 
 export function buildReportRequest(p: { need: string; token: string; maxTokens: number }): { system: string; text: string } {
   const lines = [
@@ -56,7 +56,7 @@ export function readReportReply(raw: string): ProposedReport | null {
     const def = source && REPORT_SOURCE_DEFS[source];
     const words = entries(row['mesures']);
     const measures = [...new Set(words.flatMap((m) => (def ? (cited(measuresOf(def.measures), m)?.key ?? []) : [])))];
-    const dim = (v: unknown): ReportDim | null => (def ? (cited(dimsOf(def.dims), v)?.key ?? null) : null);
+    const dim = (v: unknown): FixedDim | null => (def ? (cited(dimsOf(def.dims), v)?.key ?? null) : null);
     const [group, split] = [dim(row['par']), dim(row['detail'])];
     const states = entries(row['avancement']);
     const known = states.map((c) => cited(CATEGORIES, c)?.key);

@@ -5,7 +5,7 @@
  * sans jamais recopier les données : effacées de la page, elles ne restent nulle part. Logique pure.
  */
 import { LIVE_LIMITS, liveSourceSchema, type LiveBody, type LiveChart, type LiveData, type LiveSource } from '../contracts/api/documents-live';
-import { REPORT_DIM_LABELS } from '../contracts/report-widget';
+import { dimLabel } from '../contracts/report-widget';
 import { unitText } from '../portfolio/chart-look';
 import { liveChartSize, liveChartXml, readLiveChart } from './live-chart';
 import { textRuns } from './wordml-build';
@@ -50,7 +50,7 @@ export function cleanLive(d: LiveData): LiveData {
     ...c,
     names: c.names.map(name),
     series: c.series.map((s) => ({ ...s, label: name(s.label), values: s.values.map((v) => (v === null ? null : Number(v.toFixed(6)))) })),
-    currency: c.unit === 'amount' ? line(c.currency.replace(/["\\]/g, ''), 16) : '',
+    currency: c.unit === 'amount' || c.unit === 'other' ? line(c.currency.replace(/["\\]/g, ''), 16) : '',
   });
   const body: LiveBody = d.body.kind === 'table' ? { kind: 'table', columns: d.body.columns.map(text), rows: d.body.rows.map((r) => r.map(text)) } : d.body.kind === 'chart' ? { kind: 'chart', chart: chart(d.body.chart) } : { kind: d.body.kind, text: text(d.body.text) };
   return { title: name(d.title), body, notes: d.notes.map(text).filter(Boolean), asOf: d.asOf };
@@ -75,7 +75,7 @@ const STAMP = /^Données du projet au (\d\d)\/(\d\d)\/(\d{4}) à (\d\d) h (\d\d)
 export function liveChartTable(c: LiveChart): { columns: string[]; rows: string[][] } {
   return { columns: [c.header, ...c.series.map((s) => s.label)], rows: c.names.map((n, i) => [n, ...c.series.map((s) => unitText(s.values[i], c.unit, c.currency))]) };
 }
-export const liveChartHeader = (source: LiveSource | null): string => (source?.kind === 'chart' && source.chart.group ? REPORT_DIM_LABELS[source.chart.group] : 'Valeur');
+export const liveChartHeader = (source: LiveSource | null): string => (source?.kind === 'chart' && source.chart.group ? dimLabel(source.chart.group, source.chart.fields) : 'Valeur');
 
 /* ------------------------------------------------------------------ Écriture */
 

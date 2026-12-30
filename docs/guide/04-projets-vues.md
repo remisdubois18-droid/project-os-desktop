@@ -539,6 +539,7 @@ Au clavier, les flèches déplacent l’encart depuis sa poignée, ou l’étire
 1. Dans **Ajouter un encart**, prenez un graphique tout prêt, comme **Qui fait quoi**, ou **Nouveau graphique…**.
 2. **Régler…**, dans le menu de l’encart, change ce qu’il compte. Les réglages sont ceux des [Rapports](07-portefeuille.md).
 
+Un graphique range et compte aussi avec les champs du projet, comme le budget par lot.
 Un graphique ne compte que le projet ouvert. Cliquez sur une barre ou un nombre pour voir ses lignes.
 
 **À savoir :**

@@ -14,8 +14,10 @@ import {
   TIMESHEETS_PEOPLE_SERVICE,
   type TimesheetsNotePort,
   TIMESHEETS_REMAINING_SERVICE,
+  TIMESHEETS_SPENT_SERVICE,
   TIMESHEETS_VALUED_SERVICE,
   type TimesheetsPeoplePort,
+  type TimesheetsSpentSource,
   type TimesheetsValuedSource,
   type WorkloadRemainingSource,
 } from '../../../core/timesheets';
@@ -62,6 +64,25 @@ export const timesheetsModule: BackendModule = {
       unitOf: (projectId) => resolveFinanceConfig(s.projects.methodOf(s.projects.get(projectId))).config?.workload?.unit ?? null,
       look: (projectId, personId, cells) => s.service(SERVICE, (x) => new TimesheetsService(x)).look(projectId, personId, cells),
       note: (projectId, personId, entries) => void s.service(SERVICE, (x) => new TimesheetsService(x)).set(projectId, personId, entries),
+    }));
+    session.service<TimesheetsSpentSource>(TIMESHEETS_SPENT_SERVICE, (s) => ({
+      forProject: (projectId) => {
+        const workload = resolveFinanceConfig(s.projects.methodOf(s.projects.get(projectId))).config?.workload;
+        if (!workload) return null;
+        const byItem = new Map<string, number>();
+        let otherUnitEntries = 0;
+        // Un élément supprimé, ou d'un type que la méthode ne suit plus, ne compte pas : comme dans l'onglet « Temps ».
+        const typeKeys = new Set(workload.types.map((t) => t.typeKey));
+        for (const r of s.db.all<{ item_id: string; type_key: string; unit: string; q: number; n: number }>(
+          'SELECT t.item_id, i.type_key, t.unit, SUM(t.quantity) AS q, COUNT(*) AS n FROM timesheets_entries t JOIN items i ON i.id = t.item_id WHERE t.project_id = ? AND i.deleted_at IS NULL GROUP BY t.item_id, i.type_key, t.unit',
+          projectId,
+        )) {
+          if (!typeKeys.has(r.type_key)) continue;
+          if (r.unit === workload.unit) byItem.set(r.item_id, Number(r.q));
+          else otherUnitEntries += Number(r.n);
+        }
+        return { unit: workload.unit, typeKeys, byItem, otherUnitEntries };
+      },
     }));
     // Étape 2 — lecteur des restes à faire pour la charge du projet (`finance.workload`, recalcul en lecture partielle) : même clé, sans import.
     session.service<WorkloadRemainingSource>(TIMESHEETS_REMAINING_SERVICE, (s) => ({

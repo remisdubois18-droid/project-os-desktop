@@ -3,7 +3,10 @@
  * n'a pas encore de projet.
  */
 import type { ProjectChart, ProjectChartsRun, ReportKey } from '../contracts/api/portfolio-reports';
-import type { MethodDefinition } from '../contracts/method';
+import type { FieldDef, MethodDefinition } from '../contracts/method';
+import { shownField } from '../domain/amount-fields';
+import { resolveFinanceConfig } from '../finance/config';
+import { fieldsContext, numberIn, timeIn, type FieldKit, type ReportNumber } from './report-fields';
 import { monthLabel, REPORT_CATEGORY_LABELS, REPORT_SITUATION_LABELS, runReport, type ReportFact } from './reporting';
 
 type Draft = Omit<ProjectChart, 'id'>;
@@ -29,7 +32,29 @@ export function freeChartId(taken: readonly string[], prefix = 'g'): string {
 
 const same = (label: string): ReportKey => ({ key: label, label });
 const PEOPLE = ['Personne 1', 'Personne 2', 'Personne 3'].map(same);
+const EXAMPLE = 'exemple';
 const SITUATIONS = ['ontime', 'late', 'blocked', 'nodate'] as const;
+
+/** Valeurs d'exemple des champs d'une ligne (D-1388), inégales elles aussi ; `n` : son rang. */
+function exampleKit(fields: readonly FieldDef[], n: number, month: (shift: number) => ReportKey, spent: ReportNumber | null): FieldKit {
+  const by = new Map(fields.map((f) => [f.key, f]));
+  return {
+    has: (key, type) => by.get(key)?.type === type,
+    keys: (_row, key) => {
+      const f = by.get(key)!;
+      if (f.type === 'boolean') return [n % 3 === 0 ? { key: 'true', label: 'Oui' } : { key: 'false', label: 'Non' }];
+      if (f.type === 'date') return [month((n % 5) - 2)];
+      if (f.type === 'person' || f.type === 'people') return [PEOPLE[(n * n) % PEOPLE.length]!];
+      if (f.type === 'reference' || f.type === 'references') return [same(`Élément ${((n * n) % 4) + 1}`)];
+      const options = f.options ?? [];
+      return options.length > 0 ? [same(options[(n * n) % options.length]!.label)] : [];
+    },
+    number: (_row, key) => ((f) => (f?.type === 'number' ? numberIn(f, unitSample(f, n)) : null))(by.get(key)),
+    spent: () => spent,
+  };
+}
+/** Un nombre crédible pour ce champ : jamais plus que son maximum. */
+const unitSample = (f: FieldDef, n: number): number => Math.ceil((f.max ?? (f.format === 'percent' || f.format === 'progress' ? 100 : f.format === 'rating' ? 5 : 1_000)) * (((n % 4) + 1) / 5));
 
 /** Lignes d'exemple d'une méthode : chaque statut de chaque type y paraît, avec des quantités inégales pour que le dessin se lise. */
 export function exampleFacts(def: MethodDefinition, today: string): ReportFact[] {
@@ -40,8 +65,13 @@ export function exampleFacts(def: MethodDefinition, today: string): ReportFact[]
     return { key, label: monthLabel(key) };
   };
   const facts: ReportFact[] = [];
-  for (const [t, type] of def.objectTypes.entries()) {
-    if (!type.workflow && !type.roles?.due) continue;
+  const work = resolveFinanceConfig(def).config?.workload;
+  const timed = new Set(work?.types.map((x) => x.typeKey));
+  const bare = (type: MethodDefinition['objectTypes'][number]) => !type.workflow && !type.roles?.due;
+  // Les types sans suivi viennent après : l'exemple des autres reste le même.
+  for (const [t, type] of [...def.objectTypes.entries()].sort((a, b) => Number(bare(a[1])) - Number(bare(b[1])))) {
+    const untracked = bare(type);
+    const fields = type.fields.map((f) => shownField(def, type.key, f));
     const states = def.workflows.find((w) => w.key === type.workflow)?.states ?? [null];
     for (const [s, state] of states.entries()) {
       for (let i = 0; i <= (t + 2 * s) % 4; i += 1) {
@@ -53,6 +83,9 @@ export function exampleFacts(def: MethodDefinition, today: string): ReportFact[]
         facts.push({
           ...base,
           source: 'items',
+          kit: exampleKit(fields, n, month, work && timed.has(type.key) ? timeIn(2 + ((3 * n) % 7), work.unit) : null),
+          row: { id: `exemple-${n}`, typeKey: type.key, fields: {} },
+          ...(untracked ? { untracked } : {}),
           id: `exemple-${n}`,
           title: `${type.label} ${i + 1}`,
           late: Number(situation === 'late'),
@@ -73,13 +106,15 @@ export function exampleFacts(def: MethodDefinition, today: string): ReportFact[]
       }
     }
   }
-  const sum = (k: 'late' | 'blocked' | 'done' | 'counted') => facts.reduce((n, f) => n + (f[k] ?? 0), 0);
-  facts.push({ ...base, source: 'projects', id: 'exemple', title: 'Projet d’exemple', late: sum('late'), blocked: sum('blocked'), done: sum('done'), counted: sum('counted'), nums: { planned: 40_000, committed: 25_000, actual: 12_000, risks: 3 }, currency: '€', dims: {} });
+  const sum = (k: 'late' | 'blocked' | 'done' | 'counted') => facts.reduce((n, f) => (f.untracked ? n : n + (f[k] ?? 0)), 0);
+  const kit = exampleKit(def.projectFields, 3, month, work ? timeIn(120, work.unit) : null);
+  facts.push({ ...base, kit, row: { id: EXAMPLE, typeKey: '', fields: {} }, source: 'projects', id: EXAMPLE, title: 'Projet d’exemple', late: sum('late'), blocked: sum('blocked'), done: sum('done'), counted: sum('counted'), nums: { planned: 40_000, committed: 25_000, actual: 12_000, risks: 3 }, currency: '€', dims: {} });
   return facts;
 }
 
 /** Calcule des graphiques sur les lignes d'exemple. */
 export function runExample(def: MethodDefinition, today: string, charts: readonly ProjectChart[]): ProjectChartsRun {
-  const { widgets, options, filterNames } = runReport(exampleFacts(def, today), { includeClosed: true, currency: '€', filters: [], widgets: charts.map((c) => ({ ...c, wide: false })) }, []);
-  return { widgets, options, filterNames, currency: '€' };
+  const definition = { includeClosed: true, currency: '€', filters: [], widgets: charts.map((c) => ({ ...c, wide: false })) };
+  const { widgets, options, filterNames, fields, time } = runReport(exampleFacts(def, today), definition, [], undefined, fieldsContext([{ id: EXAMPLE, def, time: () => null }]));
+  return { widgets, options, filterNames, fields, time, currency: '€' };
 }
