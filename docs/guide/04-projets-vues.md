@@ -173,6 +173,8 @@ Si l’action est terminée ailleurs, par exemple par un import, cliquez **Crée
 
 **À savoir :**
 
+- L’action suivante garde le partage du travail entre les personnes. Si vous suiviez l’action terminée, vous suivez la suivante.
+  Vos rappels ne sont pas repris : posez-les sur la nouvelle action.
 - Pour changer le rythme ensuite, réglez-le, puis cliquez **Enregistrer**.
 - **Mettre cette répétition en pause** l’arrête, **Reprendre cette répétition** la relance.
 - Ce cadre paraît si la méthode montre ces actions dans un Kanban. Le détail est au [chapitre 19](19-kanban.md).
@@ -997,9 +999,12 @@ Une tâche notée au mauvais endroit, ou qui change de projet, se déplace avec 
   dépendances entre les éléments choisis. Un déplacement garde aussi le statut et les cases cochées.
 - **Ses déroulés** partent aussi, remis en préparation. Lors d’un déplacement, celui qui est déjà lancé ne part pas,
   et l’original des autres reste ici, avec l’élément mis à la corbeille.
+- **Le partage du travail** entre plusieurs personnes suit, si l’autre projet compte la charge de ce type d’élément.
 - **Ses réservations** de salles et de matériel suivent un déplacement, à la même heure. Une copie n’en prend pas.
-- **Ce qui reste** : les commentaires, les pièces jointes, le temps passé et l’historique. Après un déplacement, ils sont dans la corbeille du
-  projet d’origine, avec l’élément.
+- **Ce que vous y avez posé pour vous** suit un déplacement : **Suivre**, sa place dans votre journée et vos rappels.
+  Ce que vos collègues ont posé pour eux-mêmes reste avec l’élément d’origine.
+- **Ce qui reste** : les commentaires, les pièces jointes, le temps passé, l’historique et ses dates dans les variantes du planning.
+  Après un déplacement, ils sont dans la corbeille du projet d’origine, avec l’élément.
 - **Annuler**, dans le message, défait tout, tant que rien n’a changé dans l’autre projet.
 - Une réunion reste dans son projet.
 
@@ -1015,8 +1020,9 @@ La même tâche a été notée deux fois ? Gardez-en une, sans perdre ce que l�
 
 - **Ce qui suit** : les informations qui manquaient, les étiquettes, les cases à cocher, les commentaires avec leur auteur et leur date,
   les pièces jointes, les personnes affectées, les liens, les déroulés, les réservations et les sous-éléments.
-- **Ce qui reste** : l’historique, l’avancement, le reste à faire, les rappels, la couverture et les points de réunion de l’élément retiré.
-  Ils partent avec lui à la corbeille.
+  Aussi ce que vous y avez posé pour vous : **Suivre**, vos rappels et sa place dans votre journée.
+- **Ce qui reste** : l’historique, l’avancement, le reste à faire, la couverture, les points de réunion de l’élément retiré, ses dates
+  dans les variantes du planning et les rappels de vos collègues. Ils partent avec lui à la corbeille.
 - L’élément gardé conserve son statut.
 - Le temps passé ne change pas d’élément. L’application vous fait donc garder celui qui en a. Si les deux en ont, elle refuse et le dit.
 - **Annuler**, dans le message, défait tout, tant que rien n’a changé depuis. Chaque commentaire recopié laisse alors une ligne « supprimé ».

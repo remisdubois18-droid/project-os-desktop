@@ -22,6 +22,7 @@ import type { Runsheet } from '../../../../core/runsheets/model';
 import type { Atomic } from '../../../api/atomic';
 import type { CopyCall } from '../project-copy/project-copy-run';
 import { moveBooking, readMovableBookings } from '../transfer/booking-move';
+import { giveMarks, isMarkStep, readMarks, takeMark } from '../transfer/carry-over';
 import { changedSince } from '../transfer/transfer-run';
 import { refusalOf } from '../views/card-copy-run';
 
@@ -44,6 +45,7 @@ export async function readMergeSource(call: CopyCall, projectId: string, ids: re
   const resources = (await call('resources.project', { projectId })) as ProjectResources;
   const sheets = (await call('runsheet.list', { projectId })) as Runsheet[];
   const bookings = await readMovableBookings(call, projectId);
+  const marks = await readMarks(call);
   const live = new Set(items.filter((i) => !i.deletedAt).map((i) => i.id));
   const side = async (id: string): Promise<MergeSide> => {
     const item = items.find((i) => i.id === id && !i.deletedAt);
@@ -61,6 +63,7 @@ export async function readMergeSource(call: CopyCall, projectId: string, ids: re
       hasTime: time !== undefined && (time.actual > 0 || time.otherUnitEntries > 0),
       runsheetIds: sheets.filter((r) => r.itemId === id).map((r) => r.id),
       bookings: bookings.filter((b) => b.itemId === id),
+      marks: marks(id),
     };
   };
   return { detail, def, items, links, sides: [await side(ids[0]), await side(ids[1])] };
@@ -77,7 +80,7 @@ export function mergePlan(source: MergeSource, r: MergeRequest): ReturnType<type
   const { project } = source.detail;
   for (const right of ['edit', 'delete'] as const)
     if (!itemWritable(project, source.def, keep.item.typeKey, right)) return { ok: false, message: projectReadOnlyReason(project) ?? itemRightNote(project, source.def, keep.item.typeKey, right) ?? 'Vous ne pouvez pas modifier ces éléments.' };
-  return planMerge({ def: source.def, items: source.items, links: source.links, keep, drop, picks: r.picks, canPilot: hasTeamRight(project, 'pilotage'), dayOf: localDay });
+  return planMerge({ def: source.def, items: source.items, links: source.links, keep, drop, picks: r.picks, canPilot: hasTeamRight(project, 'pilotage'), canShare: hasTeamRight(project, 'temps'), dayOf: localDay });
 }
 
 /** Écriture qui en défait une autre ; `rev` : la version de l'élément se lit au moment d'écrire, et les automatismes réveillés sont défaits avec elle (D-603). */
@@ -98,6 +101,8 @@ export interface MergeDone {
   fileIds: string[];
   /** Pièces qui avaient changé hors de l'application, donc laissées avec l'élément retiré. */
   filesLeft: string[];
+  /** Suivi, place dans le plan du jour ou rappels qui n'ont pas pu suivre. */
+  marksLeft: number;
   /** Éléments touchés, tels qu'ils sont à la fin du geste. */
   touched: Item[];
   projectId: string;
@@ -219,10 +224,12 @@ function writeMerge(atomic: Atomic<CopyCall>, { projectId, plan, keep, drop, fil
     const last = await getItem(inBatch, drop.item.id);
     await inBatch('items.delete', { id: last.id, rev: last.rev });
     did('items.restore', { id: last.id }, true);
+    const given = await giveMarks(inBatch, plan.marks, last.id, itemId);
+    for (const step of [...given.undo].reverse()) did(step.method, step.params);
     const touched: Item[] = [];
     for (const id of new Set([itemId, last.id, ...plan.children, ...plan.refs.map((r) => r.itemId)])) touched.push(await getItem(inBatch, id));
     const [latest] = (await inBatch('history.list', { projectId, limit: 1 })) as HistoryEvent[];
-    return { plan, keep: touched[0]!, drop: drop.item, linksRefused, undo: undo.reverse(), fileIds, filesLeft, touched, projectId, lastSeq: latest?.seq ?? 0 };
+    return { plan, keep: touched[0]!, drop: drop.item, linksRefused, undo: undo.reverse(), fileIds, filesLeft, marksLeft: given.left, touched, projectId, lastSeq: latest?.seq ?? 0 };
   });
 }
 
@@ -278,6 +285,7 @@ export async function undoMerge(call: CopyCall, atomic: Atomic<CopyCall>, done: 
     for (const step of done.undo) {
       if (step.method === 'runsheet.update') await attachRunsheet(inBatch, done.projectId, step.params.id as string, done.keep.id, done.drop.id);
       else if (step.method === 'bookings.save') await moveBooking(inBatch, step.params.id as string, { projectId: done.projectId, itemId: done.keep.id }, { projectId: done.projectId, itemId: done.drop.id });
+      else if (isMarkStep(step.method)) await takeMark(inBatch, step);
       else await inBatch(step.method, step.rev ? { ...step.params, rev: (await getItem(inBatch, step.params.id as string)).rev, ...(step.method === 'items.update' ? { undo: true } : {}) } : step.params);
     }
   }).catch(readable);

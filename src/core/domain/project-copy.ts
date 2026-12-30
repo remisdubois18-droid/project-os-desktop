@@ -450,7 +450,8 @@ export function planProjectCopy(source: ProjectCopyInput): ProjectPlanResult {
       continue;
     }
     if (!copiedIds.has(l.fromId) || !copiedIds.has(l.toId)) {
-      linksOutside += 1;
+      // Entre deux éléments qui restent, rien n'est perdu (D-1230).
+      if (copiedIds.has(l.fromId) || copiedIds.has(l.toId)) linksOutside += 1;
       continue;
     }
     links.push({

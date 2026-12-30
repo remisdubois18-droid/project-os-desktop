@@ -21,6 +21,7 @@ import { DUE_DAYS_UNREAD, serializeEffects, type RunEffects } from '../../../../
 import type { BoardState } from '../../../../core/contracts/api/boards';
 import { findType } from '../../../../core/domain/method-model';
 import { schedulingOf } from '../../../../core/domain/task-constraint';
+import { passFollow, repeatShare } from '../transfer/carry-over';
 import { LENT_REASON, type ButtonContext } from './automation-run';
 import { undoRun, type UndoResult } from './automation-undo';
 import { planCopyPlacements, runCardCopy, type CopyCall, type CopyResult } from './card-copy-run';
@@ -164,6 +165,16 @@ export async function runDueRepeat(call: DueCall, a: DueArgs): Promise<DueRunRes
     ? { item: (await call('items.get', { id: run.returned })) as Item, placed: true, labelsTotal: 0, labelsDone: 0, entriesTotal: 0, entriesDone: 0, failures: [] }
     : await runCardCopy(call, asNew(ctx.def, { ...item, fields }), type, placement, { scheduling: advanceScheduling(schedulingOf(item), oldDue, plan.due) });
   for (const f of copy.failures) result.failures.push({ stage: f.stage === 'create' ? 'create' : f.stage === 'place' ? 'place' : 'copy', message: f.message, reason: f.reason });
+  if (copy.item && !result.reused) {
+    try {
+      const why = await repeatShare(call, ctx.def, item, copy.item);
+      if (why) result.failures.push({ stage: 'copy', message: why, reason: null });
+    } catch (e) {
+      const f = errOf(e);
+      result.failures.push({ stage: 'copy', message: f.message, reason: f.reason });
+    }
+  }
+  if (copy.item) await passFollow(call, item.id, copy.item.id);
   result.next = copy.item;
   const complete = copy.item !== null && copy.failures.every((f) => f.stage === 'place');
 
@@ -213,6 +224,8 @@ export async function undoDueRun(call: DueCall, a: { ctx: ButtonContext; run: Ru
   if (occurrence && series && series.cardId !== occurrence.nextCardId) {
     return { restored: 0, kept: [], commentsLeft: 0, status: 'partly_undone', run: null, failure: DUE_UNDO_NEWER };
   }
+  // Suivie, la carte suivante rend le suivi à l'occurrence qui revient.
+  if (occurrence?.nextCardId && a.run.cardId) await passFollow(call, occurrence.nextCardId, a.run.cardId);
   return undoRun(call, { ctx: a.ctx, runId: a.run.id, effects: a.run.effects ?? { cards: [] } });
 }
 

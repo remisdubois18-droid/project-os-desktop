@@ -9,7 +9,7 @@ import type { MethodDefinition } from '../../../../core/contracts/method';
 import { compareFreeColumns } from '../../../../core/domain/board';
 import { intakeColumnId } from '../../../../core/domain/board-archive';
 import { effectivePlacement } from '../../../../core/domain/board-status';
-import { findType, roleDate } from '../../../../core/domain/method-model';
+import { dueShown } from '../../../../core/domain/work-due';
 import type { SortCard, SortCriterion } from '../../../../core/domain/board-sort';
 import { call } from '../../../api/client';
 import type { UndoResult, UndoStep } from './undo-stack';
@@ -99,5 +99,5 @@ export async function readColumn(projectId: string, viewKey: string, columnId: s
       const at = layout?.follows ? effectivePlacement({ ...layout, raw: placed.get(i.id), state: i.state }) : placed.get(i.id);
       return (at !== undefined && known.has(at) ? at : intake) === columnId;
     })
-    .map((i) => ({ id: i.id, ref: i.ref, typeKey: i.typeKey, title: i.title, rank: i.rank, createdAt: i.createdAt, due: roleDate(findType(def, i.typeKey), i.fields, 'due', 'date') }));
+    .map((i) => ({ id: i.id, ref: i.ref, typeKey: i.typeKey, title: i.title, rank: i.rank, createdAt: i.createdAt, due: dueShown(def, i) }));
 }

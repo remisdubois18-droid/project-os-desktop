@@ -384,6 +384,7 @@ Posez un rappel pour qu’un élément, ou une simple note, revienne devant vous
 1. Cliquez sur **Me le rappeler**.
 2. Choisissez **Dans 1 heure**, **Demain à 9 h** ou **Lundi à 9 h**. Le rappel est posé aussitôt.
 3. L’élément a une échéance ? Vous pouvez aussi prendre **La veille de l’échéance à 9 h** ou **Le jour de l’échéance à 9 h**.
+   Pour un site ou une ligne à déployer, c’est la date prévue de la prochaine étape à faire.
 4. Pour un autre moment, ou pour ajouter une note, prenez **Choisir la date et l’heure…**, puis **Poser le rappel**.
 
 **Sans élément :**
