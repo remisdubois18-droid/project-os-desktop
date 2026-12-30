@@ -88,7 +88,7 @@ const relit = (o: Ordinateur): void => {
 };
 /**
  * Après chaque essai : deux ordinateurs qui ont reçu la même chose et n'auraient pas la même empreinte (D-1360) sont un vrai écart, ou une fausse
- * alerte de la comparaison. Ni l'un ni l'autre ne doit arriver.
+ * alerte de la comparaison. Ni l'un ni l'autre ne doit arriver. Un ordinateur copié ne se compare pas à son double : ils ont le même identifiant.
  */
 function ecartsAMemeMarque(): string[] {
   const vus = ouverts.splice(0).flatMap((o) => {
@@ -97,10 +97,10 @@ function ecartsAMemeMarque(): string[] {
     if (!s || !ici) return [];
     const changes = teamChangesOf(s);
     if (o.triche) relit(o);
-    return changes.register.scopes().map(({ key, scope }) => ({ nom: o.nom, equipe: soi(o).team_id, key, marque: markOf(s, changes, ici.state, key), tables: empreinte({ s, changes }, scope) }));
+    return changes.register.scopes().map(({ key, scope }) => ({ nom: o.nom, poste: soi(o).device_id, equipe: soi(o).team_id, key, marque: markOf(s, changes, ici.state, key), tables: empreinte({ s, changes }, scope) }));
   });
   return vus.flatMap((a, i) =>
-    vus.slice(i + 1).filter((b) => b.nom !== a.nom && b.equipe === a.equipe && b.key === a.key && b.marque === a.marque && JSON.stringify(b.tables) !== JSON.stringify(a.tables))
+    vus.slice(i + 1).filter((b) => b.poste !== a.poste && b.equipe === a.equipe && b.key === a.key && b.marque === a.marque && JSON.stringify(b.tables) !== JSON.stringify(a.tables))
       .map((b) => `${a.nom} et ${b.nom}, ${a.key} : ${[...new Set([...Object.keys(a.tables), ...Object.keys(b.tables)])].filter((t) => a.tables[t] !== b.tables[t]).join(', ')}`));
 }
 
