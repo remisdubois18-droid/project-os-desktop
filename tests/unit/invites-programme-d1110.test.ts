@@ -170,6 +170,8 @@ describe('croisements et accueil (D-1260)', () => {
     ['Alix Noir / Bruno Petit', 'Chloé Roux ; Alix Noir'],
     ['Alix Noir (animation)', 'Alix Noir'],
     ['Alix, Bruno', 'Bruno, Chloé'],
+    ['Alix et Bruno', 'Chloé et Bruno'],
+    ['Alix Noir, Service Eau et Bruno Petit, Service Eau', 'Bruno Petit'],
   ])('« %s » et « %s » : la même personne', (a, b) => expect([who(a, b), who(b, a)]).toEqual([true, true]));
   it.each([
     ['Noir, Alix', 'Noir, Bruno'],
@@ -180,6 +182,8 @@ describe('croisements et accueil (D-1260)', () => {
     ['Alix Noir, Service Exemple', 'Bruno Petit, Service Exemple'],
     ['Alix Noir, Directrice générale', 'Bruno Petit, Directrice générale'],
     ['Alix Noir / Service des sports', 'Bruno Petit / Service des sports'],
+    ['Alix Noir, Service Eau et Assainissement', 'Bruno Petit, Service Eau et Assainissement'],
+    ['Alix Noir / Culture et Patrimoine', 'Bruno Petit / Culture et Patrimoine'],
   ])('« %s » et « %s » : deux personnes', (a, b) => expect(who(a, b)).toBe(false));
   it('une séance qui passe minuit tient encore la salle le lendemain', () => {
     const next = (hours: string) => m('T2', hours, 'Salle 1', { date_temps: '2027-01-16' });

@@ -60,7 +60,7 @@ ${open.length > 0 ? `<details class="box"><summary>Réserves encore à lever (${
 <button type="button" id="replace" class="primary" hidden>Remplacer mes notes par celles du fichier</button>
 <button type="button" id="restart" data-armed="Toucher encore pour tout effacer">Tout effacer</button></div></details>
 <div class="bar"><div class="elsewhere" id="elsewhere" role="alert" hidden><p class="warn">Cette page est ouverte deux fois, et l’autre a gardé des notes depuis. Ce que vous écrivez ici n’est plus gardé.</p>
-<p class="help">Pour ne rien perdre, enregistrez les notes ici et dans l’autre page : Project OS réunit les deux fichiers.</p>
+<p class="help">Pour ne rien perdre, enregistrez les notes ici et dans l’autre page : Project OS réunit les deux fichiers${visit ? '' : ' si l’objet de la visite est le même'}.</p>
 <div class="row"><button type="button" id="take" data-armed="Toucher encore">Prendre les notes de l’autre page</button><button type="button" id="mine" data-armed="Toucher encore">Garder celles d’ici</button></div></div><p class="warn" id="volatile" role="alert" hidden></p><p class="summary" id="summary" role="alert" hidden></p><button type="submit" class="primary">Enregistrer les notes</button><p class="help" id="state" role="status"></p></div>
 </form>
 <section id="done" class="done" hidden>

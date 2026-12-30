@@ -12,6 +12,9 @@ describe('heure d’ici', () => {
     expect(hoursHere('2026-12-31', at('08:00', '09:00', PARIS), PARIS)).toBeNull();
     expect(hoursHere('2026-12-31', null, PARIS)).toBeNull();
     expect(hoursHere('2026-12-31', at('08:00', '09:00', 'Nulle/Part'), PARIS)).toBeNull();
+    // Autre fuseau, même heure : « 09 h 00 (09 h 00 ici) » n'apprendrait rien.
+    expect(hoursHere('2026-12-31', at('08:00', '09:00', 'Europe/Brussels'), PARIS)).toBeNull();
+    expect(startWithHere('2026-12-31', at('08:00', '09:00', 'Europe/Brussels'), PARIS)).toBe('08 h 00 (fuseau Europe/Brussels)');
     const m = meeting('2026-12-31', at('08:00', '09:00', PARIS));
     expect(meetingHere(m, PARIS)).toBe(m);
     expect(meetingHere(meeting(null, at('08:00', '09:00', 'Asia/Tokyo')), PARIS).away).toBeUndefined();
