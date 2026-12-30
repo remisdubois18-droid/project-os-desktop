@@ -919,10 +919,16 @@ Votre projet ne change pas.
 ![Deux propositions à relire : une action à créer, un titre à changer](images/d1140-03-relire.webp)
 
 - Ce qui peut être proposé : un nouvel élément, un titre, une description, une échéance, un responsable ou un état. Pas de suppression.
+- Un lien aussi : « Dans Project OS, propose que A-2 attende A-1 ». L’application peut dire qu’un élément en attend un autre, le bloque, ou lui
+  est simplement relié. **Lien impossible** : ils sont déjà reliés, ou le lien formerait une boucle.
+- Les autres champs de la fiche aussi, dont ceux que vous avez ajoutés : « Mets la priorité de A-2 à haute ». Vous voyez la valeur d’avant et celle
+  d’après. Un texte long, une personne ou un montant demande que sa case soit cochée. Ni calcul, ni fichier, ni champ qui désigne un élément.
+- Pour cela, l’application lit le nom et les choix de ces champs, sans leur valeur. Si vous l’aviez déjà laissée proposer dans une version
+  plus ancienne, redonnez votre accord avec **Changer ce choix…**.
 - Une proposition reste sur votre ordinateur jusqu’à votre accord. L’équipe et le dossier du projet ne la reçoivent pas avant.
 - « Personne 1 » redevient le vrai nom pour vous seul.
 - 50 changements au plus par jour et par projet.
-- Claude lit mais dit qu’il ne peut pas proposer : enregistrez de nouveau le fichier pour Claude et réinstallez-le.
+- Claude lit mais dit qu’il ne peut pas proposer, relier ou remplir un champ : enregistrez de nouveau le fichier pour Claude et réinstallez-le.
 
 ## Assistant « Réunion — actions »
 

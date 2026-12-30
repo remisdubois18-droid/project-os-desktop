@@ -1000,6 +1000,12 @@ export interface ProposalExpected {
   state?: string | null;
 }
 
+/** Lien ajouté par une modification (D-1355) : `depends_on`, l'objet visé attend `toId` ; `relates`, les deux sont reliés. */
+export interface ProposedLink {
+  toId: Id;
+  kind: 'depends_on' | 'relates';
+}
+
 /**
  * Proposition d'objet (action, décision…) issue d'une réunion, d'un import ou d'une IA.
  * Elle n'entre dans les registres officiels qu'après acceptation explicite par un humain (D-08).
@@ -1016,9 +1022,10 @@ export interface Proposal {
   targetTypeKey: string;
   /**
    * Création : titre et valeurs de l'objet à créer. Modification : titre (nouveau si modifié, sinon actuel) et valeurs
-   * nouvelles des seuls champs modifiés. Transition : titre de l'objet, aucun champ.
+   * nouvelles des seuls champs modifiés. Transition : titre de l'objet, aucun champ. Modification qui porte `link` : le
+   * lien à ajouter, et rien d'autre (D-1355).
    */
-  payload: { title: string; fields: FieldValues };
+  payload: { title: string; fields: FieldValues; link?: ProposedLink };
   status: ProposalStatus;
   createdAt: Timestamp;
   createdBy: string;
