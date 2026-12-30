@@ -197,7 +197,7 @@ Le plan du jour est la liste de ce que vous choisissez de faire aujourd’hui, d
 
 | Vous écrivez | L’application comprend |
 |---|---|
-| « demain », « lundi », « le 12 janvier », « dans 3 jours », « fin du mois » | L’échéance |
+| « demain », « lundi », « le 12 janvier », « 15/1/27 », « dans 3 jours », « fin du mois » | L’échéance |
 | « vendredi prochain » | Le vendredi de la semaine suivante |
 | « à 14 h », « 14h30 », « dans une heure » | L’heure, dans votre journée |
 | « de 14 h à 15 h 30 » | L’heure et la durée |

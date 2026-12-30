@@ -3,6 +3,7 @@
  * « compte rendu de lundi », « lundi 5 » quand le 5 est un mardi) est repéré et rendu sans date, pour que rien n'en soit lu de travers.
  */
 import { addDays, dayNumber, isIsoDate } from './dates';
+import { likely, writtenDate } from './typed-date';
 import { clockAt, countOf, endsAt, firstOf, follows, gluedAfter, gluedBefore, isNumber, phrase, spaced, type Phrase, type Word } from './quick-words';
 
 type Kind = 'near' | 'weekday' | 'calendar' | 'period' | 'delay';
@@ -143,13 +144,19 @@ function readerOf(words: readonly Word[], text: string, today: string) {
   /** « 12/01 », « 12/01/2027 », « 12 janvier 2027 ». `named` : « le », « pour » ou un jour de la semaine le précède. */
   const calendar = (at: number, named: boolean): Read | null => {
     const [a, b, c] = [words[at], words[at + 1], words[at + 2]];
+    // « 15.01.2027 », « pour le 2027-01-15 ». Sans « le » ou « pour », « 1.2.2027 » ou « facture 2026-12-30 » peut être un numéro.
+    if (isNumber(a, 4) && isNumber(b, 4) && isNumber(c, 4) && /^[-/.]$/.test(b.gap) && c.gap === b.gap && (b.gap !== '/' || a.t.length === 4)) {
+      const written = likely(a.t) || likely(c.t) ? writtenDate(text.slice(a.start, c.end)) : null;
+      const sure = named || (a.t.length === 2 && b.t.length === 2);
+      if (written !== null) return { to: at + 3, date: sure ? written : null, kind: 'calendar' };
+    }
     if (isNumber(a) && b?.gap === '/' && /^[0-9]/.test(b.t)) {
       let to = at + 2;
       while (words[to]?.gap === '/') to++;
       const [d, m] = [Number(a.t), Number(b.t)];
       const next = words[to];
       if (follows(next) && (/^(?:de|du|des|d)$/.test(next.t) ? !clockAt(words, to) : MONTHS.includes(next.t))) return { to, date: null, kind: 'calendar' };
-      if (to === at + 3) return { to, date: isNumber(c, 4) && c.t.length % 2 === 0 ? isoOf(c.t.length === 2 ? 2000 + Number(c.t) : Number(c.t), m, d) : null, kind: 'calendar' };
+      if (to === at + 3) return { to, date: isNumber(c, 4) && c.t.length % 2 === 0 ? writtenDate(text.slice(a.start, c.end)) : null, kind: 'calendar' };
       // Sans « le », « 2/3 » ou « 10/12 » peut être une part ou un numéro.
       const sure = named || (b.t.length === 2 && (d > m || a.t.startsWith('0') || b.t.startsWith('0')));
       return { to, date: to === at + 2 && sure && isNumber(b) && m >= 1 && m <= 12 ? nextYearly(today, m, () => d) : null, kind: 'calendar' };
