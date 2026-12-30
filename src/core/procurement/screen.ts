@@ -25,10 +25,11 @@ export function payableInvoiceTypes(def: MethodDefinition): Set<string> {
 
 /**
  * Étape 4 (D-270, D-271 réponse 10) : « Payée le JJ/MM/AAAA » ; « Non payée » pour une facture d'un type qui désigne la date de
- * paiement sans qu'elle soit remplie, « Payée en partie » si des paiements partiels sont écrits (D-818) ; `null` (aucune mention) pour une autre nature ou un type qui ne la désigne pas.
+ * paiement sans qu'elle soit remplie, « Payée en partie » si des paiements partiels sont écrits (D-818) ; un avoir est « Réglé » (D-1215) ; `null` (aucune mention) pour une autre nature ou un type qui ne la désigne pas.
  */
-export function paymentMention(p: Pick<ProcurementPieceRow, 'kind' | 'typeKey' | 'paidDate' | 'installments'>, payable: ReadonlySet<string>): string | null {
+export function paymentMention(p: Pick<ProcurementPieceRow, 'kind' | 'typeKey' | 'paidDate' | 'installments' | 'credit'>, payable: ReadonlySet<string>): string | null {
   if (p.kind !== 'invoice' || !payable.has(p.typeKey)) return null;
+  if (p.credit) return p.paidDate ? `Réglé le ${formatDateFr(p.paidDate)}` : 'Pas encore réglé';
   return p.paidDate ? `Payée le ${formatDateFr(p.paidDate)}` : p.installments.length > 0 ? 'Payée en partie' : 'Non payée';
 }
 

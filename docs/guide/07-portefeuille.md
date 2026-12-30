@@ -459,6 +459,7 @@ de quel montant dépenser plus n’apporte presque plus rien.
 **À savoir :**
 
 - Un projet compte pour son budget prévu, une demande pour son coût prévu. Un coût saisi dans l’essai ne change ni l’un ni l’autre.
+- Un coût en « € HT » compte tel quel dans un essai en « € », et l’essai le dit. Donnez le même réglage de TVA à vos projets pour comparer juste.
 - Le calcul laisse de côté un élément sans toutes ses notes, sans coût ou dans une autre devise. **Noter les projets** ouvre les
   priorités.
 - « Toujours retenir » peut faire dépasser le budget. L’écran le dit en rouge : « Dépasse de… ».
@@ -546,6 +547,7 @@ Les gains s’additionnent. La fiche du programme donne le total de ses objectif
 **À savoir :**
 
 - Un projet clôturé ou archivé compte dans l’avancement et le budget du programme. Il ne compte plus dans les alertes.
+- Des projets suivis en HT et d’autres en TTC ne s’additionnent pas. La fiche additionne les plus nombreux et donne les autres à part.
 - Un jour porte une seule mesure. La noter de nouveau la corrige, **Retirer** l’efface.
 - Un programme ou un objectif ne se supprime pas, il se met de côté. **Mis de côté**, en bas de la vue, permet de le remettre.
 - En équipe, les objectifs et leurs gains sont communs aux administrateurs, et à eux seuls. Un objectif qui suit ses projets dit combien ne sont

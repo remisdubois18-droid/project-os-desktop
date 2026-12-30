@@ -22,6 +22,7 @@ import { z } from 'zod';
 import type { Item } from '../entities';
 import type { Issue } from '../errors';
 import type { StateCategory } from '../method';
+import type { VatRoundings } from './finance';
 import { idSchema, jsonDocumentSchema, METHOD_DEFINITION_MAX_BYTES, revSchema, type ModuleApi } from './common';
 
 /* ------------------------------------------------------------------ Configuration (bloc `modules.procurement`) */
@@ -303,6 +304,8 @@ export interface ProcurementPieceRow {
   withoutOrder: boolean;
   /** Devis suivi d'une commande ; null pour une autre nature ou si aucun type de commande ne désigne de devis. */
   followed: boolean | null;
+  /** Facture qui est un avoir (D-1215) : son montant est négatif, et `typeLabel` dit « Avoir ». */
+  credit?: true | undefined;
 }
 
 export interface ProcurementAmendmentRow {
@@ -477,6 +480,7 @@ export type ProcurementAlertKind =
   | 'paid_not_closed'
   | 'agreement_changed'
   | 'paid_over_due'
+  | 'paid_ahead'
   | 'retention_due'
   | 'delivery_late'
   | 'order_not_placed'
@@ -557,6 +561,10 @@ export interface ProcurementFeedLine {
    * de factures liées : « dont payé : non connu » ; entre 0 et ce nombre : « dont payé : N € ; k factures d'un type sans date de paiement ».
    */
   paidUnknownCount: number;
+  /** D-1216 : arrondis de TVA de ces pièces, par mesure ; absent sans conversion. */
+  converted?: VatRoundings;
+  /** D-1215 : avoirs qui baissent le prix (`priceCredits`) ; absent sans avoir. */
+  credited?: number;
   sources: ProcurementFeedSource[];
   /** Nombres et libellés de champs seulement. */
   explanation: string;
@@ -571,6 +579,8 @@ export interface ProcurementBudgetFeed {
   configured: boolean;
   lines: ProcurementFeedLine[];
   unattached: ProcurementFeedSource[];
+  /** D-1219 : factures payées liées à aucune ligne, ni par elles-mêmes ni par leur commande, avec ce qui en est payé. */
+  unattachedPaid: { itemId: string; amount: number }[];
 }
 
 /** Forme du paramètre `extra` de `computeBudget` : celle du contrat du budget, reprise telle quelle (une seule forme, CH-12 ; D-274). */

@@ -34,6 +34,7 @@ export function keptOutSentences(l: FromProjectLosses): string[] {
   if (l.refsCleared > 0) out.push(`${plural(l.refsCleared, 'lien', 'liens')} vers un élément qui n’est pas pris.`);
   if (l.datesDropped > 0) out.push(`${plural(l.datesDropped, 'date', 'dates')} sans place dans le planning du modèle.`);
   if (l.runsheetsLeft > 0) out.push(`${plural(l.runsheetsLeft, 'déroulé', 'déroulés')} d’un élément qui n’est pas pris.`);
+  if (l.creditNotes > 0) out.push(`${plural(l.creditNotes, 'avoir', 'avoirs')} d’un fournisseur.`);
   if (l.factsCleared > 0) out.push(`${plural(l.factsCleared, 'information', 'informations')} sur ce qui est arrivé : accord, paiement, étape faite, remise…`);
   return out;
 }

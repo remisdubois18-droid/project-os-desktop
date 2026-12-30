@@ -60,9 +60,31 @@ describe('chiffres d’un programme', () => {
   it('somme dans la devise du programme, projet clôturé compris ; ce qui manque est dit', () => {
     const f = programFigures(program, [row('a', money(600, 700.1)), row('b', money(500.2, null), 'closed'), row('c', money(9000, null, 'USD')), row('d', null), row('x', money(1, 1), 'active', 'autre')], [goal(), goal({ id: 'h', measures: [m('2031-06-01', 80)] }), goal({ id: 'i', archivedAt: 'x' })], TODAY);
     expect([f.planned, f.committed, f.actual, f.over]).toEqual([1100.2, null, 700.1, 100.2]);
-    expect(f.notes).toEqual(['1 projet hors des montants : la devise n’est pas €.', '1 projet sans budget saisi.']);
+    expect(f.notes.map((n) => n.replace(/\s/g, ' '))).toEqual(['1 projet compté à part, en USD : prévu 9 000,00 USD.', '1 projet sans budget saisi.']);
     expect([f.totals.projectIds.length, f.totals.ratio, f.lateDays]).toEqual([4, 0.25, 2]);
     expect(f.goals).toEqual({ total: 2, reached: 1, late: 0, behind: 0 });
+  });
+  // AR-04, D-1220 : un seul projet dans la devise exacte du programme cachait tous les autres.
+  it('HT et TTC : la base la plus répandue compte, le reste est chiffré à part, et l’enveloppe se juge sur les deux', () => {
+    const notes = (f: ReturnType<typeof programFigures>) => f.notes.map((n) => n.replace(/\s/g, ' '));
+    const ht = ['b', 'c', 'd'].map((id) => row(id, money(400, null, '€ HT')));
+    const mixed = programFigures(program, [row('a', money(50, 10)), ...ht], [], TODAY);
+    expect(mixed).toMatchObject({ planned: 1200, currency: '€ HT', over: 200, overCurrency: '€ HT' });
+    expect(notes(mixed)).toEqual(['1 projet compté à part, en € : prévu 50,00 €, payé 10,00 €.']);
+    // Le dépassement vient d'un projet à part : il alerte quand même.
+    const aside = programFigures(program, [row('a', money(100, null, '€ HT')), row('b', money(100, null, '€ HT')), row('c', money(1500, null, '€ TTC'))], [], TODAY);
+    expect(aside).toMatchObject({ planned: 200, currency: '€ HT', over: 500, overCurrency: '€ TTC' });
+    // Aucune base ne dépasse seule, mais ensemble on ne peut pas le savoir.
+    const doubt = programFigures(program, [row('a', money(600, null, '€ HT')), row('b', money(600, null, '€ TTC'))], [], TODAY);
+    expect(doubt.over).toBeNull();
+    expect(notes(doubt)[1]).toContain('l’enveloppe est peut-être dépassée');
+    // Un programme qui dit lui-même sa base la garde ; une autre monnaie n'est jamais comparée à l'enveloppe.
+    expect(programFigures({ ...program, currency: '€ TTC' }, [...ht, row('t', money(10, null, '€ TTC'))], [], TODAY)).toMatchObject({ planned: 10, currency: '€ TTC', over: 200, overCurrency: '€ HT' });
+    expect(programFigures(program, [row('a', money(10, null)), row('u', money(9000, null, 'USD'))], [], TODAY).over).toBeNull();
+  });
+  it('un centime d’arrondi de la TVA ne dépasse pas l’enveloppe', () => {
+    const over = (planned: number, converted?: number) => programFigures(program, [row('a', { ...money(planned, null, '€ HT'), ...(converted ? { converted: { planned: converted } } : {}) })], [], TODAY).over;
+    expect([over(1000.01), over(1000.01, 2), over(1000.02, 2)]).toEqual([0.01, null, 0.02]);
   });
   it('projet clôturé : la synthèse rend ses alertes sans objet, son avancement compte encore', () => {
     const late = (id: string, status: string) => ({ ...row(id, null, status), ...(status === 'active' ? { overdue: { applicable: true, value: [{}, {}] }, blocked: { applicable: true, value: [{}] } } : {}) }) as unknown as PortfolioProjectRow;

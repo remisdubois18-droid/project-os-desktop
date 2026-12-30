@@ -7,6 +7,7 @@ import type { Item } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { itemNames } from '../../../core/domain/fields';
 import { findType } from '../../../core/domain/method-model';
+import { typeForItem } from '../../../core/procurement/credit-notes';
 import { call } from '../../api/client';
 import { registerBeforeClose } from '../../components/before-close';
 import { usePeople } from '../../components/people-context';
@@ -41,7 +42,10 @@ export function useItemAutosave(projectId: string, itemId: string | null, method
   const engine = useMemo(() => {
     if (itemId === null) return null;
     const phaseLabel = (key: string | null) => latest.current.method.phases.find((p) => p.key === key)?.label ?? '';
-    const typeOf = (item: Item) => findType(latest.current.method, item.typeKey);
+    const typeOf = (item: Item) => {
+      const type = findType(latest.current.method, item.typeKey);
+      return type && typeForItem(latest.current.method, type, item.fields);
+    };
     return new ItemAutosave({
       update: async (params) => {
         const saved = await call('items.update', selfSaving(params));

@@ -8,10 +8,11 @@ import type { Issue } from '../contracts/errors';
 import type { FieldDef } from '../contracts/method';
 import { applyFormulas } from './expressions';
 import { normalizeFieldValue } from './fields';
+import { definitionsFor } from './signed-amount';
 
 /** Champs calculés dont la valeur sort des limites, avec la raison. */
 export function outOfLimits(defs: readonly FieldDef[], values: FieldValues): (Issue & { field: string })[] {
-  return defs.flatMap((d) => {
+  return definitionsFor(defs, values).flatMap((d) => {
     const issue = d.formula ? normalizeFieldValue(d, values[d.key]).issue : undefined;
     return issue ? [{ field: d.key, path: `fields.${d.key}`, message: `${issue} Cette valeur est calculée : corrigez les champs dont elle dépend.` }] : [];
   });

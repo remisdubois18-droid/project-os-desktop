@@ -146,7 +146,8 @@ export function communicationsList(def: MethodDefinition, plan: CommunicationPla
 }
 
 export function procurementList(s: ProcurementSummary): ProjectList {
-  const money = (v: number | null, currency = s.currency): Cell => (v === null ? NO_VALUE : { text: `${formatMoney(v)} ${currency}`, value: { kind: 'amount', value: v } });
+  // La devise suit le montant dans le classeur aussi : un reste à payer y est en TTC, même quand le suivi est en HT (AR-05).
+  const money = (v: number | null, currency = s.currency): Cell => (v === null ? NO_VALUE : { text: `${formatMoney(v)} ${currency}`, value: { kind: 'amount', value: v, currency } });
   // TVA gérée (D-1153) : ce qui se paie est en TTC.
   const pay = (v: number | null): Cell => money(v, s.payCurrency);
   const contract = new Map(s.contracts.map((c) => [c.id, c.ref]));
@@ -154,6 +155,9 @@ export function procurementList(s: ProcurementSummary): ProjectList {
   const pieceRef = new Map(s.pieces.map((p) => [p.id, p.ref]));
   const lineRef = new Map(s.orderLines.map((l) => [l.id, l.ref]));
   const pieceOf = new Map(s.pieces.map((p) => [p.id, p]));
+  // Dès que la méthode suit les paiements, chaque facture figure au tableau, même sans échéance ni retenue (AR-05).
+  const live = s.invoices.filter((f) => !pieceOf.get(f.id)!.excluded);
+  const payable = live.some((f) => f.approved !== null || f.due !== null || f.deposit !== 0 || f.penalty !== 0 || f.retention !== 0 || f.partPaid !== 0) ? live : [];
   const refs = new Map([...s.contracts, ...s.amendments, ...s.pieces, ...s.orderLines, ...s.receipts, ...s.equipment].map((x) => [x.id, `${x.ref} ${x.title}`]));
   return build([
     ...filled({
@@ -170,9 +174,10 @@ export function procurementList(s: ProcurementSummary): ProjectList {
     ...filled({
       heading: 'Paiement des factures',
       columns: ['Réf.', 'Facture', 'Échéance', 'Payée le', 'Compté', 'Retenue de garantie', 'Retenue à rendre le', 'Retenue rendue le', 'À payer', 'Déjà payé en partie'],
-      rows: s.invoices.flatMap((f) => {
+      rows: payable.map((f) => {
         const p = pieceOf.get(f.id)!;
-        return p.excluded || (f.due === null && f.deposit === 0 && f.penalty === 0 && f.retention === 0 && f.partPaid === 0) ? [] : [[p.ref, p.title, day(f.due), day(p.paidDate), money(p.net), pay((f.pay ?? f).retention), day(f.retentionDue), day(f.retentionReleased), pay((f.pay ?? f).toPay), f.partPaid === 0 ? '' : pay((f.pay ?? f).partPaid)]];
+        const due = f.pay ?? f;
+        return [p.ref, p.title, day(f.due), day(p.paidDate), money(p.net), due.retention === 0 ? '' : pay(due.retention), day(f.retentionDue), day(f.retentionReleased), pay(due.toPay), due.partPaid === 0 ? '' : pay(due.partPaid)];
       }),
     }),
     ...filled({

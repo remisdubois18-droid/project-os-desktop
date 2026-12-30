@@ -15,7 +15,7 @@ import type { Vat } from '../vat';
 import { invoicePay, writtenPayment } from './invoice-pay';
 import { installmentsOf, installmentsText, LAST_PAYMENT_FIELD, PAYMENTS_FIELD } from './payments';
 
-export type GestureCall = <M extends 'items.get' | 'items.create' | 'items.update' | 'items.transition' | 'items.availableTransitions'>(method: M, params: ApiParams<M>) => Promise<ApiResult<M>>;
+export type GestureCall = <M extends 'items.get' | 'items.create' | 'items.update' | 'items.transition' | 'items.availableTransitions' | 'links.create'>(method: M, params: ApiParams<M>) => Promise<ApiResult<M>>;
 
 const refTypeOf = (def: MethodDefinition, typeKey: string, field: string | undefined): string | undefined => findType(def, typeKey)?.fields.find((f) => f.key === field)?.refType;
 
