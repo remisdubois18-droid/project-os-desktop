@@ -17,8 +17,10 @@ import {
   reportWidgetSchema,
   savedReportFilterSchema,
   type ReportDim,
+  type ReportField,
   type ReportMeasure,
   type ReportSource,
+  type ReportUnit,
 } from '../report-widget';
 import { idSchema, type ModuleApi } from './common';
 
@@ -66,8 +68,16 @@ export interface ReportGroup extends ReportKey {
   keys: string[];
 }
 
+/** Unité lue dans la méthode, avec son texte (« € HT », « h », « sur 5 »). */
+export interface OwnUnit {
+  unit: ReportUnit;
+  text: string;
+}
+
 export interface ReportSeries extends ReportKey {
   measure: ReportMeasure;
+  /** Champ ou temps passé (D-1388) : l'unité des lignes comptées. Absent : celle de la mesure, et la devise du rapport. */
+  own?: OwnUnit;
   /** Clés réunies dans la série (« Autres »), pour le détail. */
   keys: string[];
 }
@@ -86,6 +96,20 @@ export interface ReportWidgetResult {
   notes: string[];
   /** Filtres posés à la lecture que ce cadre ne connaît pas. */
   ignored: ReportDim[];
+  /** Champs que cite le cadre, sous leur nom d'aujourd'hui (D-1388) ; absent : il n'en cite aucun. */
+  fields?: ReportField[];
+}
+
+/** Champ que l'on peut choisir dans les réglages d'un encart (D-1388). */
+export interface ReportFieldChoice extends ReportField {
+  /** Champ d'un élément, ou de la fiche du projet. */
+  source: 'items' | 'projects';
+  /** Types d'éléments qui le portent, par leur nom ; vide pour la fiche du projet. */
+  types: string[];
+  /** Choix que prévoient les méthodes, par leur nom ; absent : ce n'est pas une liste de choix. */
+  values?: string[];
+  /** Une même méthode emploie cette clé pour plusieurs types : le choisir ne garde que les siens. */
+  apart?: true;
 }
 
 /**
@@ -105,12 +129,15 @@ export interface ReportRun {
   filterNames: ReportFilterName[];
   /** Devises présentes, la plus fréquente d'abord. */
   currencies: string[];
+  /** Champs des méthodes des projets comptés, et si l'une d'elles suit le temps passé. */
+  fields: ReportFieldChoice[];
+  time: boolean;
   /** Fiches qui ne se lisent pas (D-532), par projet : aucun cadre ne les compte ; absent s'il n'y en a pas, ou sans cadre sur les projets. */
   unreadable?: UnreadableCount[];
 }
 
 /** Graphiques d'un projet, dans l'ordre demandé ; `currency` : la devise du budget du projet, celle de ses montants. */
-export type ProjectChartsRun = Pick<ReportRun, 'widgets' | 'options' | 'filterNames'> & { currency: string };
+export type ProjectChartsRun = Pick<ReportRun, 'widgets' | 'options' | 'filterNames' | 'fields' | 'time'> & { currency: string };
 
 /** Ligne d'origine d'une valeur. */
 export interface ReportRow {
@@ -132,6 +159,8 @@ export interface ReportRow {
 export interface ReportRows {
   title: string;
   measures: ReportMeasure[];
+  /** Nom et unité de chaque mesure, dans leur ordre. */
+  columns: Pick<ReportSeries, 'label' | 'measure' | 'own'>[];
   rows: ReportRow[];
   /** Nombre de lignes, au-delà de celles rendues. */
   total: number;

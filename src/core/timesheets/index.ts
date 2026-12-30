@@ -47,6 +47,22 @@ export const NO_TIMESHEETS_PEOPLE: TimesheetsPeoplePort = { personMerged: () => 
 
 /** Port du module pour « À vérifier » (D-539) : un responsable ajoute au projet des heures que l'équipe n'a pas retenues, par la saisie ordinaire. */
 export const TIMESHEETS_NOTE_SERVICE = 'timesheets.note';
+
+/** Temps passés d'un projet, par élément, pour les rapports et les tableaux de bord (D-1388) : clé de service, sans import. Jamais par personne (D-553). */
+export const TIMESHEETS_SPENT_SERVICE = 'timesheets.spent';
+export interface SpentByItem {
+  unit: string;
+  /** Types d'éléments dont la méthode suit le temps. */
+  typeKeys: ReadonlySet<string>;
+  byItem: ReadonlyMap<string, number>;
+  /** Temps d'une autre unité que celle de la méthode : ni comptés, ni convertis. */
+  otherUnitEntries: number;
+}
+export interface TimesheetsSpentSource {
+  /** `null` : la méthode ne suit pas le temps passé. */
+  forProject(projectId: string): SpentByItem | null;
+}
+export const NO_TIMESHEETS_SPENT: TimesheetsSpentSource = { forProject: () => null };
 export interface TimesheetsNotePort {
   /** Unité des temps du projet ; `null` : sa méthode ne suit pas les temps. */
   unitOf(projectId: string): string | null;
