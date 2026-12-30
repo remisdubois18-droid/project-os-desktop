@@ -46,6 +46,7 @@ function HistoryDialog({ title, read, inTeam, onClose }: { title: string; read: 
                 <li key={l.id}>
                   <span className="muted small">
                     {formatDateTime(l.at)}, {l.mine ? 'vous' : l.by || 'auteur inconnu'}
+                    {l.late && ' (heure à vérifier : l’horloge de cet ordinateur était en retard)'}
                   </span>
                   <span>{l.text}</span>
                 </li>

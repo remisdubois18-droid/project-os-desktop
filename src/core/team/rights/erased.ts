@@ -6,6 +6,7 @@ import { KEY_PATTERN, METHOD_KEY_PATTERN } from '../../contracts/method';
 import type { TeamCell, TeamRow, TeamValue } from '../../contracts/team';
 import { memberNameKey } from '../names';
 import { LABELS, withoutPeople, workOf } from './judge';
+import { isRuledAction } from './journal-lines';
 import { ERASED, isErased, markNumber } from './marks';
 import { ACTING_TABLES, PLAIN_COLUMNS, PROJECT_TABLE_RULES } from './tables';
 import { isSoundCell } from './values';
@@ -39,6 +40,7 @@ const CODES: Readonly<Record<string, Kept>> = {
   method_key: keptIf((x) => METHOD_KEY_PATTERN.test(x)),
   method_version: keptIf((x) => VERSION.test(x)),
   type_keys: typeKeys,
+  action: keptIf(isRuledAction),
 };
 
 export interface ErasedLine {

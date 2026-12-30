@@ -109,13 +109,24 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 ### Équipe
 
 - L’application reste utilisable pendant l’envoi ou la réception de nombreux changements.
+- Deux personnes peuvent prendre les notes d’une même réunion : tout est gardé, et vous voyez qui écrit en même temps que vous.
+- Après une mise à jour, tous les ordinateurs de l’équipe montrent le même contenu, même ceux qui arrivent plus tard.
+- L’annuaire des fournisseurs se change avec un droit à part, qu’un administrateur donne depuis la liste des membres.
+- À faire par un administrateur après la mise à jour : donner ce droit aux personnes qui tiennent l’annuaire. Personne ne le reçoit d’office.
+- Une fiche de fournisseur changée par un collègue s’annonce dans vos rappels, avec ce qui a changé et par qui.
+- Vos réservations faites avant d’entrer dans l’équipe restent à vous. Vous pouvez les montrer à l’équipe, avec leur motif ou seulement comme occupées.
+- Un fichier d’échange abîmé dans le dossier partagé est repéré et remis tout seul par l’ordinateur qui l’a écrit.
+- Une même réponse de formulaire classée par deux personnes est signalée, et les deux éléments se fusionnent.
+- Prendre le nom d’un autre membre de l’équipe demande une confirmation.
 
 ### Vie privée
 
 - « Tout ce qui la concerne » montre la fiche entière de la personne et ce qu’elle a dit en réunion. Vous pouvez aussi chercher une personne qui n’est pas dans la liste.
 - Un enregistrement se supprime à la main : le son, les transcriptions, ou les deux. Vous pouvez aussi enregistrer une copie du son.
+- Le son d’une réunion est proposé pour 6 mois, comptés à partir du compte rendu. Rien ne s’efface tant que vous n’avez pas activé l’effacement. Une durée déjà réglée ne change pas.
 - La notice lue aux participants d’une réunion enregistrée dit leurs droits et la durée de conservation que vous avez réglée.
 - L’Aide contient des modèles RGPD à jour : fiche du registre, analyse d’impact et information des participants.
+- L’Aide a un onglet pour les licences : les droits sur Project OS et la liste des logiciels libres qu’il contient.
 - Un fichier Word, Excel, PowerPoint, OpenDocument ou PDF qui contient du texte écrit par une IA le dit dans ses propriétés.
 - Dans une copie sans noms, le responsable écrit dans la notice des réunions est remplacé aussi.
 

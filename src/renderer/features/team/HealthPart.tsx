@@ -47,7 +47,7 @@ export function HealthPart({ team }: { team: Pick<TeamActiveView, 'id'> }) {
           </ul>
           {h.place === 'folder' && (
             <Button disabled={runner.busy} onClick={() => void measure()}>
-              {measuring ? 'Mesure en cours…' : 'Mesurer maintenant'}
+              {measuring ? 'Vérification en cours…' : 'Vérifier maintenant'}
             </Button>
           )}
         </>
