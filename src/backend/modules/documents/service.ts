@@ -93,7 +93,7 @@ export class DocumentService extends DocumentReuse {
     templateVersionId?: string | undefined;
     carryOver?: CarryOverParam | undefined;
     restrictLists?: ListRestriction[] | undefined;
-    /** D-1312 : réponses de la personne aux emplacements « à rédiger », nouveau document seulement. */
+    /** D-1312 : réponses de la personne aux emplacements « à rédiger ». Une nouvelle version ne reprend pas celles d'avant. */
     written?: Record<string, string> | undefined;
     /** D-345 (`documents.generateMerged`) : valeurs d'une ligne de liste, nouveau document seulement. */
     merge?: StoredMerge | undefined;
@@ -109,7 +109,6 @@ export class DocumentService extends DocumentReuse {
     // présente mais illisible : génération refusée.
     // Restriction des listes (BAO-14 étape 4) : toujours un nouveau document ; une régénération reprend la restriction rangée.
     if (p.restrictLists && p.documentId) throw new PosError('VALIDATION', 'Une génération restreinte crée toujours un nouveau document.');
-    if (p.written && p.documentId) throw new PosError('VALIDATION', 'Ces réponses ne s’écrivent que dans un nouveau document : pour un document existant, complétez-le directement.');
     if (p.merge && p.documentId) throw new PosError('VALIDATION', 'Une génération depuis une liste crée toujours un nouveau document.');
     // Reprise (B3) : décidée et vérifiée avant toute écriture ; le serveur refait le calcul, le client n'envoie que des clés.
     const carry = p.carryOver ? this.prepareCarryOver(p, p.carryOver) : null;

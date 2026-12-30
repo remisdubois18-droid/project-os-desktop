@@ -160,10 +160,11 @@ function ambiguousNumberMessages(table: CsvTable, mapping: string[], targetByKey
   return out;
 }
 
-/** « 12.5 » pour le signe « . » : un seul séparateur, le dernier, suivi d'autre chose que trois chiffres. */
+/** Nombre à deux lectures écrit en texte : tout un fichier CSV, ou la cellule de texte d'un classeur. */
 const isDoubtfulNumber = (table: CsvTable, row: number, column: number, value: string): boolean =>
   isAmbiguousThousands(value) && (table.typedAsText === true || table.rows[row]?.doubtful?.includes(column) === true);
 
+/** « 12.5 » pour le signe « . » : un seul séparateur, le dernier, suivi d'autre chose que trois chiffres. */
 const isDecimalWith = (sign: string, raw: string): boolean => {
   const parts = raw.replace(/[\s€]/g, '').split(sign);
   return parts.length === 2 && /^\d+$/.test(parts[1]!) && parts[1]!.length !== 3;

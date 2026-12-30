@@ -108,7 +108,7 @@ export function GenerateDialog({
     const fields = (docType?.fields ?? []).map((f) => (hints.has(f.key) ? { ...f, description: hints.get(f.key)! } : f));
     return generationFieldGroups(fields, usedDocFieldKeys(bindings));
   }, [docType, shownVersion, template?.originRef]);
-  const asked = useMemo(() => (documentId ? [] : askedSlots(template?.originRef, shownVersion?.bindings ?? [])), [documentId, template?.originRef, shownVersion]);
+  const asked = useMemo(() => askedSlots(template?.originRef, shownVersion?.bindings ?? []), [template?.originRef, shownVersion]);
   const ordered = [...groups.main, ...groups.others];
   const referenceOptions = (refType: string | undefined) => ctx.items.filter((i) => i.typeKey === refType).map((i) => ({ id: i.id, label: `${i.ref} — ${i.title}` }));
 
@@ -377,7 +377,7 @@ export function GenerateDialog({
         {asked.length > 0 && (
           <fieldset className="form-section" data-generate-written>
             <legend>{MOTS.aEcrire}</legend>
-            <p className="muted small">{MOTS.aEcrireAide}</p>
+            <p className="muted small">{documentId ? MOTS.aEcrireEncore : MOTS.aEcrireAide}</p>
             <div className="form-grid">
               {asked.map((a) => {
                 const id = `documents-generate-w-${a.slot}`;
