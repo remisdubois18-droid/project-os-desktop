@@ -1,8 +1,9 @@
 /** Objectifs du portefeuille (D-578) : enregistrement seul. L'état d'un objectif se calcule à la lecture (`core/portfolio/goals.ts`). */
+import { ABSENT_PROJECT } from '../../../core/contracts/api/portfolio-demand';
 import { GOAL_MEASURES_MAX, GOALS_MAX, type GoalFields, type GoalGain, type GoalMeasure, type PortfolioGoal } from '../../../core/contracts/api/portfolio-goals';
 import { PosError } from '../../../core/contracts/errors';
 import { isIsoDate, formatDateFr } from '../../../core/domain/dates';
-import { gainText, goalValue } from '../../../core/portfolio/goals';
+import { gainText, goalValue, isFactValue } from '../../../core/portfolio/goals';
 import type { WorkspaceSession } from '../../workspace/session';
 import { assertProgram } from './demand';
 
@@ -76,6 +77,10 @@ export function listGoals(s: WorkspaceSession): PortfolioGoal[] {
 
 const SOURCE_WORDS = { measures: 'Mesures saisies', projects: 'Avancement des projets' } as const;
 
+/** Noms des projets cités, pour le Journal. Dans une équipe, un autre administrateur a pu citer un projet que cet ordinateur n'a pas (D-1170). */
+export const citedNames = (s: WorkspaceSession, ids: readonly string[]): string =>
+  ids.map((id) => s.db.get<{ name: string }>('SELECT name FROM projects WHERE id = ?', id)?.name ?? ABSENT_PROJECT).sort((a, b) => a.localeCompare(b, 'fr')).join(', ');
+
 const checkDate = (label: string, value: string | null) => {
   if (value !== null && !isIsoDate(value)) throw new PosError('VALIDATION', `${label} : cette date n’existe pas.`);
 };
@@ -105,7 +110,11 @@ export function saveGoal(s: WorkspaceSession, p: GoalFields & { id?: string | un
     const gainUnit = p.gainUnit ?? before?.gainUnit ?? '€';
     const gainPlanned = p.gainPlanned === undefined ? (before?.gainPlanned ?? null) : p.gainPlanned;
     if (before && before.gains.length > 0 && gainUnit !== before.gainUnit) throw new PosError('VALIDATION', 'Des gains sont déjà notés dans cette unité : retirez-les avant de la changer.');
-    if (before && (before.kind !== p.kind || before.source !== source) && before.measures.length > 0) throw new PosError('VALIDATION', 'Cet objectif a déjà des mesures : retirez-les avant de changer la façon de le mesurer.');
+    // Un collègue a pu mesurer pendant qu'un autre passait l'objectif au suivi de ses projets : revenir à un nombre retrouve ses mesures (D-1170).
+    const back = before?.source === 'projects' && source === 'measures' && p.kind === 'number';
+    // De même pour un objectif passé à « oui ou non » : une mesure qui n'est ni l'un ni l'autre permet de revenir au nombre.
+    const count = p.kind === 'number' && source === 'measures' && !!before?.measures.some((m) => before.kind === 'fact' && !isFactValue(m.value));
+    if (before && ((before.kind !== p.kind && !count) || (before.source !== source && !back)) && before.measures.length > 0) throw new PosError('VALIDATION', 'Cet objectif a déjà des mesures : retirez-les avant de changer la façon de le mesurer.');
     const at = s.now();
     const by = s.actor.name;
     const values = [p.programId, p.title, p.owner, p.kind, source, unit, start, target, p.startsOn, p.dueOn, gainPlanned, gainUnit];
@@ -128,7 +137,6 @@ export function saveGoal(s: WorkspaceSession, p: GoalFields & { id?: string | un
     );
     setProjects(s, before.id, p.projectIds);
     const programName = (id: string | null) => (id === null ? null : (s.db.get<{ name: string }>('SELECT name FROM portfolio_programs WHERE id = ?', id)?.name ?? null));
-    const projectNames = (ids: readonly string[]) => ids.map((x) => s.projects.get(x).name).sort((a, b) => a.localeCompare(b, 'fr')).join(', ');
     const changes = [
       { field: 'title', before: before.title, after: p.title },
       { field: 'target', before: goalValue(before, before.target), after: goalValue({ kind: p.kind, unit }, target) },
@@ -139,7 +147,7 @@ export function saveGoal(s: WorkspaceSession, p: GoalFields & { id?: string | un
       { field: 'goalSource', before: SOURCE_WORDS[before.source], after: SOURCE_WORDS[source] },
       { field: 'gainPlanned', before: before.gainPlanned === null ? null : gainText(before.gainPlanned, before.gainUnit), after: gainPlanned === null ? null : gainText(gainPlanned, gainUnit) },
       { field: 'program', before: programName(before.programId), after: programName(p.programId) },
-      { field: 'projects', before: projectNames(before.projectIds), after: projectNames(p.projectIds) },
+      { field: 'projects', before: citedNames(s, before.projectIds), after: citedNames(s, p.projectIds) },
     ].filter((c) => c.before !== c.after);
     s.record({ projectId: null, entityKind: 'portfolio_goal', entityId: before.id, action: 'portfolio.goal_updated', changes, data: { summary: `Objectif « ${p.title} » modifié` } });
     return goalOf(s, before.id);

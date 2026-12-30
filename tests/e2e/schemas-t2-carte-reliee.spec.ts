@@ -268,8 +268,8 @@ test('format plus récent : la version écrite par une application plus récente
   const projectId = await openProject(page, s, 'Refonte du site');
   const model = { schemaVersion: 1, kind: 'mindmap', nodes: [{ id: 'n1', label: 'Lancement', x: 0, y: 0 }, { id: 'n2', label: 'Budget', x: 260, y: 0, parent: 'n1' }], edges: [] };
   const doc = await api<Detail>(page, 'documents.createDiagram', { projectId, typeKey: 'document', title: 'Carte partagée', content: model });
-  // Un poste à l'application plus récente a écrit la version 2 au format 2 (avec un champ que ce poste ne connaît pas).
-  const future = { schemaVersion: 3, kind: 'mindmap', theme: 'sombre', nodes: [...model.nodes, { id: 'n3', label: 'Travail de l’autre poste', x: 260, y: 100, parent: 'n1', icon: 'étoile' }], edges: [] };
+  // Un poste à l'application plus récente a écrit la version 2 dans un format à venir (avec un champ que ce poste ne connaît pas).
+  const future = { schemaVersion: 4, kind: 'mindmap', theme: 'sombre', nodes: [...model.nodes, { id: 'n3', label: 'Travail de l’autre poste', x: 260, y: 100, parent: 'n1', icon: 'étoile' }], edges: [] };
   writeFileSync(doc.workingPath, JSON.stringify(future));
   await api(page, 'documents.syncExternal', { documentId: doc.item.id });
   const versionsOf = async () => (await api<Detail>(page, 'documents.get', { documentId: doc.item.id })).versions.map((v) => v.version);

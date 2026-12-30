@@ -158,7 +158,7 @@ describe('SCHEMAS T0 — refus nommés, sans aucune écriture', () => {
     expect(r.text).toMatch(/version 2, plus récente que la version 1/);
     expect(counts()).toEqual(before);
     // Contenu refusé : aucune version non plus.
-    expect((await refusal(app.call('documents.saveDiagramVersion', { documentId: id, baseVersion: 2, content: { ...sampleMindmap(), schemaVersion: 3 } as never }))).text).toMatch(/Version de format inconnue/);
+    expect((await refusal(app.call('documents.saveDiagramVersion', { documentId: id, baseVersion: 2, content: { ...sampleMindmap(), schemaVersion: 4 } as never }))).text).toMatch(/Version de format inconnue/);
     expect(counts()).toEqual(before);
   });
 

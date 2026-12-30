@@ -88,6 +88,10 @@ const TOGETHER: Readonly<Record<string, readonly (readonly string[])[]>> = {
   portfolio_requests: [['status', 'project_id', 'converted_at'], ['ref', 'seq'], ['cost', 'currency']],
   portfolio_programs: [['envelope', 'currency']],
   portfolio_selections: [['budget', 'currency']],
+  portfolio_goals: [['kind', 'source', 'unit', 'start_value', 'target_value'], ['gain_planned', 'gain_unit'], ['starts_on', 'due_on']],
+  portfolio_goal_measures: [['value', 'note']],
+  portfolio_goal_gains: [['amount', 'note']],
+  portfolio_freezes: [['starts_on', 'ends_on']],
 };
 
 /** Colonnes propres au poste, en plus de `rev` et de celles que les modules déclarent. */

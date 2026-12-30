@@ -124,6 +124,13 @@ valent aussi pour le Kanban, le calendrier et le planning.
 
 Pour retrouver vos colonnes et vos filtres, donnez-leur un nom dans **Affichage…**. La vue paraît au-dessus de la liste.
 
+Sous chaque colonne de nombres, **Calculer…** donne la somme, la moyenne, le plus petit ou le plus grand, au pied de la liste et pour chaque
+groupe.
+
+- Des unités différentes ne s’additionnent pas : chacune a son résultat, par exemple « 12 j · 3 h ».
+- Quand un projet gère la TVA, le total d’une colonne de montants compte en HT ou en TTC, comme son budget, et il le dit : « 1 500 € HT ».
+  Les cases gardent les montants tels qu’ils ont été écrits.
+
 ### Le Kanban de tous les projets
 
 Les cartes se rangent selon leur statut : **À faire**, **En cours**, **Bloqué**, **Terminé**. **Sans statut** paraît quand une carte n’a pas
@@ -182,6 +189,15 @@ Les filtres servent aux trois affichages.
 Le compteur dit combien de tâches restent, par exemple « 3 sur 12 tâches ». **Tout montrer** enlève les filtres. Vos filtres restent
 jusqu’à la fermeture de l’application.
 
+### Colorer les tâches
+
+**Couleurs…**, à côté des filtres, colore les tâches qui remplissent une condition, par exemple « Priorité est Haute ». Vous réglez ces
+couleurs comme dans un projet ([chapitre 4](04-projets-vues.md#colorer-selon-une-condition)).
+
+- Elles valent pour la liste, le Kanban, le calendrier et le planning de cette page. Une ligne au-dessus dit ce que chacune veut dire.
+- Elles sont à vous seul, et à part de celles de chaque projet : une tâche peut avoir une autre couleur dans le sien.
+- Dans le calendrier et le planning, un élément bloqué garde son rouge.
+
 **À savoir :**
 
 - Le Kanban montre seulement les tâches. Les risques, les exigences et les incidents gardent leur tableau dans leur projet.
@@ -192,7 +208,8 @@ jusqu’à la fermeture de l’application.
 - Un projet peut garder le statut à part des colonnes ([chapitre 19](19-kanban.md)). Changez alors le statut dans la fiche.
 - Les limites de cartes et les règles d’un tableau agissent seulement dans le Kanban du projet.
 
-**Exporter…** enregistre les tâches affichées en PDF ou en Excel, avec le nom de leur projet.
+**Exporter…** enregistre les tâches affichées en PDF ou en Excel, avec le nom de leur projet et vos couleurs. Depuis la liste, le fichier
+reprend aussi vos colonnes, leur ordre et vos totaux.
 
 ## Risques et problèmes
 
@@ -517,6 +534,8 @@ Pour un oui ou non, cliquez **C’est fait** ou **Pas encore**. Une courbe para�
 2. Quand un gain est constaté, ouvrez l’objectif et cliquez **Noter un gain**.
 3. Donnez la date et le montant qui s’ajoute, puis **Enregistrer le gain**.
 
+![Un objectif qui suit ses projets, avec un premier gain noté](images/img-gain-objectif.webp)
+
 Les gains s’additionnent. La fiche du programme donne le total de ses objectifs, dans la devise du programme.
 
 ### Classer les projets
@@ -529,6 +548,8 @@ Les gains s’additionnent. La fiche du programme donne le total de ses objectif
 - Un projet clôturé ou archivé compte dans l’avancement et le budget du programme. Il ne compte plus dans les alertes.
 - Un jour porte une seule mesure. La noter de nouveau la corrige, **Retirer** l’efface.
 - Un programme ou un objectif ne se supprime pas, il se met de côté. **Mis de côté**, en bas de la vue, permet de le remettre.
+- En équipe, les objectifs et leurs gains sont communs aux administrateurs, et à eux seuls. Un objectif qui suit ses projets dit combien ne sont
+  pas comptés, quand certains ne sont pas sur votre ordinateur.
 - Pour un programme : sa fiche, **Autres gestes**, puis **Mettre ce programme de côté**. Pour un objectif : sa fenêtre, puis
   **Mettre de côté**.
 
@@ -600,6 +621,8 @@ Cette vue réunit les mises en production à venir de tous vos projets actifs, d
 La colonne **À regarder** signale deux gênes : une autre mise en production au même moment dans un autre projet, ou une période interdite.
 La fiche de l’élément le dit aussi. Rien n’est bloqué : vous gardez la date ou vous la changez.
 
+![Deux mises en production le même jour, une autre pendant une période interdite](images/img-mises-en-production.webp)
+
 Pour noter une période où rien ne doit être mis en production :
 
 1. Cliquez **Nouvelle période** et donnez son nom, par exemple « Clôture des comptes ».
@@ -611,6 +634,7 @@ Pour noter une période où rien ne doit être mis en production :
 - Deux mises en production du même jour ne sont plus signalées si leurs déroulés heure par heure ne se croisent pas.
 - **Ce qui compte comme une mise en production**, à déplier, choisit les types d’éléments montrés ici.
 - Une mise en production sans date est comptée en haut, mais ne peut pas être comparée.
+- En équipe, les périodes et les types comptés sont communs aux administrateurs, et à eux seuls.
 
 ## Dépendances entre projets
 

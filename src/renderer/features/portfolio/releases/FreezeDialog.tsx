@@ -6,6 +6,7 @@ import { closeForm } from '../../../components/close-form';
 import { useFormDraft } from '../../../components/leave-guard';
 import { Button, ErrorBanner, FormField, Modal } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
+import { KeptProjects } from '../KeptProjects';
 
 export interface FreezeProject {
   id: string;
@@ -29,6 +30,7 @@ export function FreezeDialog({ freeze, projects, onClose }: { freeze?: Portfolio
   const order = v.startsOn && v.endsOn && v.startsOn > v.endsOn ? 'La fin vient avant le début.' : undefined;
   // Les projets actifs, et ceux que la période cite déjà.
   const offered = projects.filter((p) => p.active || opened?.projectIds?.includes(p.id));
+  const unseen = v.projectIds.filter((id) => !projects.some((p) => p.id === id)).length;
   const nobody = !v.all && v.projectIds.length === 0;
   const valid = !!v.title.trim() && !!v.startsOn && !!v.endsOn && !order && !nobody;
   const submit = async (e: FormEvent) => {
@@ -87,6 +89,7 @@ export function FreezeDialog({ freeze, projects, onClose }: { freeze?: Portfolio
               ))}
             </div>
           )}
+          {!v.all && <KeptProjects count={unseen} onRemove={() => change({ projectIds: v.projectIds.filter((id) => projects.some((p) => p.id === id)) })} />}
           {nobody && <p className="muted">Cochez au moins un projet.</p>}
         </fieldset>
       </form>

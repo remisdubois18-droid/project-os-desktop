@@ -14,8 +14,9 @@
 import { escapeXml } from '../documents/xml';
 import { diagramBounds, laneBands, LANE_HEADER, LANE_PADDING, nodeBox, shapeOf, type Box } from './geometry';
 import type { AnyDiagramModel, DiagramModel, DiagramNode } from './model';
+import { labelSides, linkDetours, linkPoints, type LabelSide, type LinkShape, type RoutePoint } from './routes';
 import { shapeDrawing } from './shapes';
-import { attrs, borderPoint, CHAR_W, displayLabel, el, LINE, LINE_HEIGHT, MARGIN, num, PALETTE, signs, textBlock, wrapLabel } from './svg-parts';
+import { attrs, CHAR_W, displayLabel, el, LINE, LINE_HEIGHT, MARGIN, num, PALETTE, signs, textBlock, wrapLabel } from './svg-parts';
 import { whiteboardSvg } from './whiteboard-svg';
 
 export { displayLabel, wrapLabel } from './svg-parts';
@@ -73,9 +74,6 @@ function arrowHead(from: { x: number; y: number }, to: { x: number; y: number })
   return el('polygon', { points: `${num(to.x)},${num(to.y)} ${num(bx + px)},${num(by + py)} ${num(bx - px)},${num(by - py)}`, fill: LINE });
 }
 
-/** Bouts d'un trait droit, au bord des deux formes. */
-export const linkEnds = (a: Box, b: Box, aDiamond: boolean, bDiamond: boolean) => ({ from: borderPoint(a, b.x + b.w / 2, b.y + b.h / 2, aDiamond), to: borderPoint(b, a.x + a.w / 2, a.y + a.h / 2, bDiamond) });
-
 /** Trait qui doit se voir de chaque côté de son étiquette : de quoi reconnaître la ligne et sa pointe. */
 const SHOWN = 16;
 
@@ -99,18 +97,47 @@ export function placeLabel(text: string, from: { x: number; y: number }, to: { x
   return { lines, box: { x: cx - w / 2, y: cy - h / 2, w, h } };
 }
 
-/** Cadre du dessin : celui des formes, agrandi au besoin pour qu'une étiquette passée au-dessus ou à côté ne sorte pas de la feuille. */
+const touches = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/** Étiquette d'une flèche entre `a` et `b` : sur le trait droit, ou sur le trait du milieu d'une flèche coudée, sans couvrir les deux formes. */
+export function routeLabel(text: string, points: readonly RoutePoint[], a: Box, b: Box, side?: LabelSide): { lines: string[]; box: Box } {
+  const top = Math.min(a.y, b.y);
+  if (points.length < 4) return placeLabel(text, points[0]!, points[1]!, top);
+  const [p, q] = [points[1]!, points[2]!];
+  const { lines, box } = placeLabel(text, p, q, top);
+  const { w, h } = box;
+  const [cx, cy] = [(p.x + q.x) / 2, (p.y + q.y) / 2];
+  const upright = Math.abs(p.x - q.x) < Math.abs(p.y - q.y);
+  // Sur le trait du milieu quand il se voit encore de chaque côté ; sinon au-dessus ou en dessous du petit
+  // coude (`side`, ou le côté où il va), ou à sa droite.
+  const shown = Math.abs(p.x - q.x) + Math.abs(p.y - q.y) >= (upright ? h : w) + 2 * SHOWN;
+  const at = shown ? { x: cx - w / 2, y: cy - h / 2 } : upright ? { x: cx - w / 2, y: (side ?? (q.y > p.y ? 'down' : 'up')) === 'down' ? Math.max(p.y, q.y) + 4 : Math.min(p.y, q.y) - h - 4 } : { x: Math.max(p.x, q.x) + 6, y: cy - h / 2 };
+  const near = { ...at, w, h };
+  if (!touches(near, a) && !touches(near, b)) return { lines, box: near };
+  // Pas la place entre les formes : au-dessus des deux, ou à leur droite.
+  return { lines, box: upright ? { ...near, x: cx - w / 2, y: top - h - 2 } : { ...near, x: Math.max(a.x + a.w, b.x + b.w) + 6 } };
+}
+
+/** Cadre du dessin : celui des formes, agrandi au besoin pour qu'une étiquette ou un détour ne sorte pas de la feuille. */
 export function drawingBounds(model: DiagramModel, bands: ReturnType<typeof laneBands>): Box {
   const bounds = diagramBounds(model, bands);
   let [left, top, right, bottom] = [bounds.x, bounds.y, bounds.x + bounds.w, bounds.y + bounds.h];
   const byId = new Map(model.nodes.map((n) => [n.id, n]));
   const inside = MARGIN - 4;
-  for (const e of model.edges) {
+  const [detours, sides] = [linkDetours(model), labelSides(model)];
+  for (const [k, e] of model.edges.entries()) {
     const [from, to, text] = [byId.get(e.from), byId.get(e.to), e.label?.trim()];
-    if (!from || !to || !text) continue;
+    if (!from || !to || (!text && e.route === undefined)) continue;
     const [a, b] = [nodeBox(model, from), nodeBox(model, to)];
-    const ends = linkEnds(a, b, shapeOf(model, from) === 'decision', shapeOf(model, to) === 'decision');
-    const { box } = placeLabel(text, ends.from, ends.to, Math.min(a.y, b.y));
+    const points = linkPoints(a, b, { aDiamond: shapeOf(model, from) === 'decision', bDiamond: shapeOf(model, to) === 'decision', elbow: e.route === 'elbow', detour: detours[k] });
+    if (points.length > 2) {
+      left = Math.min(left, ...points.map((p) => p.x));
+      top = Math.min(top, ...points.map((p) => p.y));
+      right = Math.max(right, ...points.map((p) => p.x));
+      bottom = Math.max(bottom, ...points.map((p) => p.y));
+    }
+    if (!text) continue;
+    const { box } = routeLabel(text, points, a, b, sides[k]);
     left = Math.min(left, box.x + inside);
     top = Math.min(top, box.y + inside);
     right = Math.max(right, box.x + box.w - inside);
@@ -119,16 +146,24 @@ export function drawingBounds(model: DiagramModel, bands: ReturnType<typeof lane
   return { x: left, y: top, w: right - left, h: bottom - top };
 }
 
-function linkSvg(a: Box, b: Box, opts: { arrow: boolean; aDiamond: boolean; bDiamond: boolean; label?: string | undefined }): string {
-  const { from, to } = linkEnds(a, b, opts.aDiamond, opts.bDiamond);
-  let out = el('line', { x1: from.x, y1: from.y, x2: to.x, y2: to.y, stroke: LINE, 'stroke-width': 1.5 });
-  if (opts.arrow) out += arrowHead(from, to);
+/** Chemin SVG d'une flèche, point par point. */
+export const linkPath = (points: readonly RoutePoint[]): string => points.map((p, k) => `${k === 0 ? 'M' : 'L'}${num(p.x)},${num(p.y)}`).join('');
+
+function linkSvg(a: Box, b: Box, opts: LinkShape & { arrow: boolean; label?: string | undefined; side?: LabelSide | undefined }): { line: string; text: string } {
+  const points = linkPoints(a, b, opts);
+  const [from, to] = [points.at(-2)!, points.at(-1)!];
+  let line =
+    points.length > 2
+      ? el('path', { d: linkPath(points), fill: 'none', stroke: LINE, 'stroke-width': 1.5 })
+      : el('line', { x1: from.x, y1: from.y, x2: to.x, y2: to.y, stroke: LINE, 'stroke-width': 1.5 });
+  if (opts.arrow) line += arrowHead(from, to);
   const text = opts.label?.trim();
-  if (text) {
-    const { lines, box } = placeLabel(text, from, to, Math.min(a.y, b.y));
-    out += el('rect', { x: box.x, y: box.y, width: box.w, height: box.h, fill: '#ffffff', stroke: 'none' }) + textBlock(lines, box.x + box.w / 2, box.y + box.h / 2, { 'font-size': 12 });
-  }
-  return out;
+  if (!text) return { line, text: '' };
+  const { lines, box } = routeLabel(text, points, a, b, opts.side);
+  return {
+    line,
+    text: el('rect', { x: box.x, y: box.y, width: box.w, height: box.h, fill: '#ffffff', stroke: 'none' }) + textBlock(lines, box.x + box.w / 2, box.y + box.h / 2, { 'font-size': 12 }),
+  };
 }
 
 /** Lien hiérarchique d'un organigramme : du bas du responsable au haut de la personne, à angles droits. */
@@ -191,14 +226,21 @@ export function diagramSvg(model: AnyDiagramModel, options: DiagramSvgOptions = 
       parts.push(branchSvg(at(nodeBox(model, parent)), at(nodeBox(model, n))));
       continue;
     }
-    parts.push(linkSvg(at(nodeBox(model, parent)), at(nodeBox(model, n)), { arrow: false, aDiamond: false, bDiamond: false }));
+    parts.push(linkSvg(at(nodeBox(model, parent)), at(nodeBox(model, n)), { arrow: false, aDiamond: false, bDiamond: false }).line);
   }
-  for (const e of model.edges) {
+  const [detours, sides] = [linkDetours(model), labelSides(model)];
+  /** Dès qu'une flèche est à angle droit, les textes se posent après tous les traits : aucun n'est barré. */
+  const onTop = model.edges.some((e) => e.route === 'elbow');
+  const texts: string[] = [];
+  for (const [k, e] of model.edges.entries()) {
     const a = byId.get(e.from);
     const b = byId.get(e.to);
     if (!a || !b) continue;
-    parts.push(linkSvg(at(nodeBox(model, a)), at(nodeBox(model, b)), { arrow: true, aDiamond: diamond(a), bDiamond: diamond(b), label: e.label }));
+    const drawn = linkSvg(at(nodeBox(model, a)), at(nodeBox(model, b)), { arrow: true, aDiamond: diamond(a), bDiamond: diamond(b), elbow: e.route === 'elbow', detour: detours[k], label: e.label, side: sides[k] });
+    parts.push(drawn.line);
+    (onTop ? texts : parts).push(drawn.text);
   }
+  parts.push(...texts);
   for (const n of model.nodes) parts.push(nodeSvg(model, n, at));
 
   const svg = `<svg${attrs({ xmlns: 'http://www.w3.org/2000/svg', viewBox: `0 0 ${num(width)} ${num(height)}`, width, height, role: 'img' })}>${parts.join('')}</svg>`;

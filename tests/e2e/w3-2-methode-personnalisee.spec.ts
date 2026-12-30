@@ -311,6 +311,8 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     await champs.getByLabel('Type du nouveau champ').selectOption({ label: 'Liste (un choix)' });
     await champs.getByRole('button', { name: 'Ajouter le champ' }).click();
     const options = page.getByRole('group', { name: `Options du champ ${question}` });
+    // Le champ neuf s'ouvre et prend le curseur : une frappe d'avant partirait ailleurs.
+    await expect(page.locator('.studio-fields input:focus')).toHaveValue(question);
     const libelles = options.getByLabel(/^Libellé de l’option/);
     const departs = await libelles.count();
     if (departs >= 1) await libelles.first().fill('Oui');

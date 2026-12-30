@@ -18,6 +18,7 @@ légende doivent être d'accord, les noms d'exemple neutres.
 
 - `tests/e2e/guide-depart-rapide.spec.ts` : les images `dr-…` et `eq-…` du [Départ rapide](00-depart-rapide.md) ;
 - `tests/e2e/guide-images-<thème>.spec.ts` : les images `img-…` des chapitres et du guide du Studio ;
+- `tests/e2e/d….spec.ts` et quelques autres : les images d'une fonction que son propre essai montre déjà (D-1180). `--liste` dit lequel ;
 - `tests/e2e/helpers/guide-exemple.ts` : l'exemple commun, avec les mêmes personnes et le même Espace de travail partout ;
 - `tests/e2e/helpers/photo-guide.ts` : la prise d'une image. Les blocs que les essais ouvrent d'office y sont refermés.
 

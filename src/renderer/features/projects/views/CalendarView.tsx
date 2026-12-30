@@ -114,9 +114,10 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const placed = entries.length;
   // Ce que l'export peut offrir (TL3C, P2) : « affiché » = ce que le filtre retient, quel que soit le mois visible et le nombre de pastilles
   // par jour, éléments sans date compris (ils sont dans le fichier) ; « tout » = les éléments des types de la vue, archivés compris.
+  const { legend, byId } = filter.colors;
   const exportScope = useMemo<ViewExportScope>(
-    () => ({ total: viewItems.length, shownIds: filter.kept.map((i) => i.id), filterActive: filter.narrowed, byView: filter.byView, archived: filter.archived, undated }),
-    [viewItems, filter.kept, filter.narrowed, filter.byView, filter.archived, undated],
+    () => ({ total: viewItems.length, shownIds: filter.kept.map((i) => i.id), filterActive: filter.narrowed, byView: filter.byView, archived: filter.archived, undated, colors: { legend, byId } }),
+    [viewItems, filter.kept, filter.narrowed, filter.byView, filter.archived, undated, legend, byId],
   );
   /** Bouton « + » d'une case et sa saisie. */
   const addIn = (iso: string) => ({
@@ -154,7 +155,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
         </p>
       )}
       {mode === 'list' ? (
-        <CalendarList later={{ title: laterTitle(shown.name), entries: endingAfter(shown.key, entries.filter((e) => e.start < e.end)) }} days={listDays(entries, anchor).map((d) => ({ ...d, mark: markOf(d.iso) }))} defOf={() => def} colorOf={colorOf} late={late} blocked={blocked} hours={hours} today={today} onOpen={(i) => ctx.openItem(i.id)} />
+        <CalendarList later={{ title: laterTitle(shown.name), entries: endingAfter(shown.key, entries.filter((e) => e.start < e.end)) }} days={listDays(entries, anchor).map((d) => ({ ...d, mark: markOf(d.iso) }))} defOf={() => def} colorOf={colorOf} tintOf={filter.colors.of} late={late} blocked={blocked} hours={hours} today={today} onOpen={(i) => ctx.openItem(i.id)} />
       ) : (
         <CalendarGrid
           mode={mode}

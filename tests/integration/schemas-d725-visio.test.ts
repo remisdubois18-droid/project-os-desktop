@@ -64,7 +64,7 @@ describe('D-725 — ce qui est repris', () => {
     expect(content.edges).toHaveLength(4);
   });
 
-  it.each([['procédure', sampleProcedure()], ['toutes les formes', EVERY_SHAPE], ['petites formes', { ...EVERY_SHAPE, nodes: EVERY_SHAPE.nodes.map((n) => ({ ...n, w: 60, h: 30 })) }]] as const)('notre export revient à l’identique : %s', async (name, model) => {
+  it.each([['procédure', sampleProcedure()], ['toutes les formes', EVERY_SHAPE], ['flèches à angle droit', { ...EVERY_SHAPE, schemaVersion: 3, edges: EVERY_SHAPE.edges.map((e, k) => (k % 3 ? { ...e, route: 'elbow' } : e)) } as DiagramModel], ['petites formes', { ...EVERY_SHAPE, nodes: EVERY_SHAPE.nodes.map((n) => ({ ...n, w: 60, h: 30 })) }]] as const)('notre export revient à l’identique : %s', async (name, model) => {
     const id = (await app.call('projects.create', { name: 'P', methodKey: 'builtin.simple' })).id;
     const documentId = (await app.call('documents.createDiagram', { projectId: id, typeKey: 'document', title: 'Dossier', content: model })).item.id;
     const file = join(env.root, 'aller-retour.vsdx');

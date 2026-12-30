@@ -2,6 +2,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { COMMON_COLUMNS, COMMON_LABELS, columnsFor, compareTasks, type CommonColumn } from '../../../core/domain/all-tasks';
 import { findWorkflow } from '../../../core/domain/method-model';
+import type { LabelColorKey } from '../../../core/domain/labels';
 import { itemWritable } from '../../../core/domain/project-writable';
 import { projectPrefix, qualifiedRef } from '../../../core/domain/qualified-ref';
 import { MoreButton, sliceWith } from '../../components/slices';
@@ -29,7 +30,7 @@ interface CardHandlers {
   ask: (card: Card) => void;
 }
 
-export function AllTasksBoard({ projects, everyProject, byProject, onByProject, today, tools, onOpen, back }: CommonViewProps & { byProject: boolean; onByProject: (on: boolean) => void }) {
+export function AllTasksBoard({ projects, everyProject, byProject, onByProject, today, tools, onOpen, colorOf, back }: CommonViewProps & { byProject: boolean; onByProject: (on: boolean) => void }) {
   const movers = useRef(new Map<string, MoveTask>());
   const register = useCallback((id: string, move: MoveTask | null) => void (move ? movers.current.set(id, move) : movers.current.delete(id)), []);
   const [drag, setDrag] = useState<Card | null>(null);
@@ -120,6 +121,7 @@ export function AllTasksBoard({ projects, everyProject, byProject, onByProject, 
                 column={c}
                 owner={g.owner}
                 cards={g.cards[c]}
+                colorOf={colorOf}
                 slice={byProject ? SLICE_BY_PROJECT : SLICE}
                 back={back}
                 today={today}
@@ -188,6 +190,7 @@ interface ColumnProps {
   column: CommonColumn;
   owner: ProjectTasks | null;
   cards: readonly Card[];
+  colorOf: CommonViewProps['colorOf'];
   slice: number;
   back: string | null;
   today: string;
@@ -197,7 +200,7 @@ interface ColumnProps {
   on: CardHandlers;
 }
 
-function Column({ column, owner, cards, slice, back, today, dragging, accepts, onDrop, on }: ColumnProps) {
+function Column({ column, owner, cards, colorOf, slice, back, today, dragging, accepts, onDrop, on }: ColumnProps) {
   const [over, setOver] = useState(false);
   const [limit, setLimit] = useState(() => sliceWith(cards.findIndex((c) => c.task.item.id === back), slice));
   const name = `Colonne ${COMMON_LABELS[column]}`;
@@ -227,7 +230,7 @@ function Column({ column, owner, cards, slice, back, today, dragging, accepts, o
       </div>
       <ul className="kanban-cards">
         {cards.slice(0, limit).map(({ task, owner: own }) => (
-          <TaskCard key={task.item.id} task={task} owner={own} code={owner === null} today={today} dragging={dragging === task.item.id} on={on} />
+          <TaskCard key={task.item.id} task={task} owner={own} code={owner === null} today={today} color={colorOf(task.item.id)} dragging={dragging === task.item.id} on={on} />
         ))}
         {cards.length > limit && (
           <li className="kanban-cards-more">
@@ -239,7 +242,7 @@ function Column({ column, owner, cards, slice, back, today, dragging, accepts, o
   );
 }
 
-const TaskCard = memo(function TaskCard({ task, owner, code, today, dragging, on }: Card & { code: boolean; today: string; dragging: boolean; on: CardHandlers }) {
+const TaskCard = memo(function TaskCard({ task, owner, code, color, today, dragging, on }: Card & { code: boolean; color: LabelColorKey | undefined; today: string; dragging: boolean; on: CardHandlers }) {
   const { item } = task;
   const card = { task, owner };
   const writable = itemWritable(owner.project, owner.def, item.typeKey);
@@ -249,6 +252,7 @@ const TaskCard = memo(function TaskCard({ task, owner, code, today, dragging, on
       def={owner.def}
       project={code ? { code: projectPrefix(owner.project), name: owner.project.name } : undefined}
       stateLabels={labelsOf(owner)}
+      color={color}
       dragging={dragging}
       overdue={task.late}
       blocked={task.blocked ? { label: task.blocked, days: null } : undefined}

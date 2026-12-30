@@ -12,6 +12,8 @@
 import { PosError } from '../contracts/errors';
 import type { MspdiProject } from '../imports/mspdi';
 import { escapeXml } from './xml';
+import { LABEL_COLORS, type LabelColorKey } from '../domain/labels';
+import { TINTS, type LegendLine, type RowTints } from './tints';
 import { FIT_STYLE, fitCell, fitTable, PLAIN_FIT, PRINT_WIDTH, tableTag } from './print-fit';
 // SCHEMAS (ajout) : la figure d'un schéma est dessinée ici, par l'écrivain du noyau, depuis un modèle revalidé.
 import { checkDiagram, diagramSvg, outlineEntries, type AnyDiagramModel } from '../diagrams';
@@ -36,6 +38,10 @@ export interface PrintTable {
   rows: string[][];
   /** Rangs des colonnes non imprimées, faute de place et de contenu ; le classeur les garde. */
   skip?: number[];
+  /** Couleur de chaque ligne (D-1168) ; absent : document inchangé à l'octet. */
+  tints?: readonly (LabelColorKey | undefined)[];
+  /** Ligne des totaux, sous le tableau. */
+  foot?: string[];
 }
 
 /** Document imprimable : titre, sous-titre, tables, mention de production (texte déjà formé par l'appelant). */
@@ -46,6 +52,8 @@ export interface PrintDocument {
   /** D-608 (ajout) : images citées par les blocs `image` du corps. */
   pictures?: NativePictures;
   subtitle?: string;
+  /** Ce que veut dire chaque couleur des lignes (D-1168), au-dessus des tableaux. */
+  legend?: readonly LegendLine[];
   tables: PrintTable[];
   /** Par exemple « Produit par Project OS le 6 octobre 2026 à 14:52 ». */
   footer: string;
@@ -225,6 +233,14 @@ ${FIT_STYLE}p.empty { color: #444; font-style: italic; }
 footer { margin-top: 6mm; color: #555; font-size: 8pt; }
 `;
 
+/** Règles des lignes colorées et des totaux : écrites seulement pour un document qui en a. */
+function lookStyle(doc: PrintDocument): string {
+  const used = new Set([...(doc.legend ?? []).map((l) => l.color), ...doc.tables.flatMap((t) => t.tints ?? [])]);
+  const tints = LABEL_COLORS.filter((c) => used.has(c.key)).map(({ key }) => `tr.tint-${key} td, li.tint-${key} { background: #${TINTS[key].fill}; }\ntr.tint-${key} td:first-child, li.tint-${key} { border-left: 2.5pt solid #${TINTS[key].line}; }\n`);
+  const list = tints.length > 0 ? 'ul.tints { margin: 0 0 4mm; padding: 0; list-style: none; }\nul.tints li { margin: 0 0 1mm; padding: 0.6mm 2mm; }\n' : '';
+  return `${list}${tints.join('')}${doc.tables.some((t) => t.foot) ? 'tr.totals td { border-top: 1.2pt solid #333; font-weight: 600; }\n' : ''}`;
+}
+
 /** Document HTML autonome ; refus expliqué au-delà des bornes (cellules, taille d'une cellule, taille totale). */
 export function printHtml(doc: PrintDocument): string {
   // D-288 (Doc-A) : les tableaux du corps comptent dans les mêmes bornes que les tables.
@@ -263,18 +279,21 @@ export function printHtml(doc: PrintDocument): string {
   // Orientation en liste blanche à l'exécution (MC86-L-4) : une valeur hors type n'entre jamais dans la feuille de style.
   const orientation = doc.orientation === 'portrait' ? 'portrait' : 'landscape';
   /* Écrit cellule par cellule (MC88-L-1) : une table large dépasse la borne au fil des cellules, jamais par une ligne entière. */
-  const pushTable = (columns: readonly string[], rows: readonly (readonly string[])[], style = '') => {
+  const pushTable = (columns: readonly string[], rows: readonly (readonly string[])[], style = '', look: Pick<PrintTable, 'tints' | 'foot'> = {}) => {
     // Un tableau trop gros est refusé plus bas : inutile de le mesurer avant.
     const chars = rows.reduce((n, r) => r.reduce((m, c) => m + c.length, n), 0);
-    const fit = chars > PRINT_HTML_LIMITS.maxBytes ? PLAIN_FIT : fitTable(columns, rows, PRINT_WIDTH[orientation]);
+    const fit = chars > PRINT_HTML_LIMITS.maxBytes ? PLAIN_FIT : fitTable(columns, look.foot ? [...rows, look.foot] : rows, PRINT_WIDTH[orientation]);
     push(`${tableTag(fit, style)}<thead><tr>`);
     for (const c of columns) push(fitCell('th', checked(c), fit));
     push('</tr></thead><tbody>');
-    for (const r of rows) {
-      push('<tr>');
+    const line = (r: readonly string[], open: string) => {
+      push(open);
       for (let i = 0; i < columns.length; i++) push(fitCell('td', checked(r[i] ?? ''), fit));
       push('</tr>');
-    }
+    };
+    rows.forEach((r, i) => line(r, look.tints?.[i] ? `<tr class="tint-${look.tints[i]}">` : '<tr>'));
+    // Dans le corps, pas dans un pied de tableau : le navigateur répéterait ce pied à chaque page.
+    if (look.foot) line(look.foot, '<tr class="totals">');
     push('</tbody></table>');
   };
   push(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">`);
@@ -283,8 +302,9 @@ export function printHtml(doc: PrintDocument): string {
   let figureWithImage = false;
   push(`<meta http-equiv="Content-Security-Policy" content="${escapeXml(PRINT_CSP)}">`);
   // D-288 (Doc-I, ajout) : en-tête et pied répétés par page, après la règle `@page` de base (même spécificité : elle la complète).
-  push(`<title>${cell(doc.title)}</title><style>${STYLE(orientation)}${runningStyle(doc.running)}</style></head>`);
+  push(`<title>${cell(doc.title)}</title><style>${STYLE(orientation)}${lookStyle(doc)}${runningStyle(doc.running)}</style></head>`);
   push(`<body><h1${doc.titleAlign ? ` style="${alignCss(doc.titleAlign)}"` : ''}>${cell(doc.title)}</h1>${doc.subtitle ? `<p class="sub">${cell(doc.subtitle)}</p>` : ''}`);
+  if (doc.legend?.length) push(`<ul class="tints">${doc.legend.map((l) => `<li class="tint-${l.color}">${cell(l.text)}</li>`).join('')}</ul>`);
   // D-288 (Doc-A, ajout) : corps rédigé, dans l'ordre ; tout texte échappé, mise en forme en liste blanche.
   if (doc.body !== undefined && !Array.isArray(doc.body)) throw new PosError('VALIDATION', 'Impression impossible : le corps du document est une liste de blocs. Rien n’a été imprimé.');
   const placed = (b: { align?: NativeAlign }) => (b.align ? ` ${alignCss(b.align)};` : '');
@@ -313,7 +333,7 @@ export function printHtml(doc: PrintDocument): string {
       continue;
     }
     const kept = t.columns.flatMap((_, i) => (t.skip?.includes(i) ? [] : [i]));
-    pushTable(kept.map((i) => t.columns[i]!), t.skip ? t.rows.map((r) => kept.map((i) => r[i] ?? '')) : t.rows);
+    pushTable(kept.map((i) => t.columns[i]!), t.skip ? t.rows.map((r) => kept.map((i) => r[i] ?? '')) : t.rows, '', { ...(t.tints ? { tints: t.tints } : {}), ...(t.foot ? { foot: kept.map((i) => t.foot![i] ?? '') } : {}) });
   }
   // SCHEMAS (ajout) : figures après les tables. Rien n'est écrit pour un document sans figure.
   // Un `figures` qui n'est pas un tableau est refusé, jamais ignoré (l'appelant croirait sa figure imprimée).
@@ -360,8 +380,8 @@ export function printHtml(doc: PrintDocument): string {
 }
 
 /** Vue de la méthode : tableau tel qu'exporté (en-têtes et cellules de `viewTable`, la règle unique du noyau). */
-export function viewPrintDocument(projectName: string, viewLabel: string, columns: string[], rows: string[][], footer: string): PrintDocument {
-  return { title: viewLabel, subtitle: projectName, tables: [{ columns, rows }], footer, orientation: 'landscape' };
+export function viewPrintDocument(projectName: string, viewLabel: string, columns: string[], rows: string[][], footer: string, look: { tints?: RowTints | null; foot?: string[] | null } = {}): PrintDocument {
+  return { title: viewLabel, subtitle: projectName, ...(look.tints ? { legend: look.tints.legend } : {}), tables: [{ columns, rows, ...(look.tints ? { tints: look.tints.tints } : {}), ...(look.foot ? { foot: look.foot } : {}) }], footer, orientation: 'landscape' };
 }
 
 const hours = (h: number | null) => (h === null ? '' : `${Number.isInteger(h) ? h : h.toFixed(1).replace('.', ',')} h`);

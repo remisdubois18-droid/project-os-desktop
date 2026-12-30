@@ -35,6 +35,7 @@ const isNameList: Check = (v) => {
 };
 const isCount: Check = (v) => Number.isInteger(v) && from(1, THING_COUNT_MAX)(v);
 const isAmount = from(0, 1e12);
+const isMeasure = from(-1e12, 1e12);
 const isSeq: Check = (v) => Number.isInteger(v) && from(1, 1e9)(v);
 /** La référence d'une demande ou d'un arbitrage se tire de son numéro. */
 const isRef = (of: (seq: number) => string): Check => (v) => {
@@ -73,6 +74,11 @@ const CHECKS: Readonly<Record<string, Readonly<Record<string, Check>>>> = {
   portfolio_request_decisions: { outcome: among('accepted', 'simple', 'rejected', 'postponed') },
   portfolio_arbitrations: { ref: isRef(arbitrationRef), seq: isSeq, title: isText, decided_on: isIsoDate },
   portfolio_arbitration_projects: { position: (v) => Number.isInteger(v) && from(0, 1e6)(v) },
+  portfolio_goals: { title: isText, kind: among('number', 'fact'), source: among('measures', 'projects'), start_value: isMeasure, target_value: isMeasure, starts_on: isIsoDate, due_on: isIsoDate, gain_planned: isAmount, gain_unit: isText },
+  portfolio_goal_measures: { measured_on: isIsoDate, value: isMeasure },
+  portfolio_goal_gains: { gained_on: isIsoDate, amount: isMeasure },
+  portfolio_freezes: { title: isText, starts_on: isIsoDate, ends_on: isIsoDate, scope: among('all', 'some') },
+  portfolio_release_types: { type_key: (v) => isText(v) && atMost(100)(v), counted: (v) => v === 0 || v === 1 },
 };
 
 /** Une valeur absente ou vidée par le ménage n'est pas jugée : la base refuse d'elle-même de montrer une ligne incomplète. */

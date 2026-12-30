@@ -9,7 +9,10 @@ import type { ProcurementEquipmentRow } from '../../core/contracts/api/procureme
 import type { MeetingHours } from '../../core/contracts/api/meetings';
 import type { Item, MethodVersionRecord, Project, ProjectBoard } from '../../core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef, StateCategory, ViewDef } from '../../core/contracts/method';
+import type { ReadyColor } from '../../core/domain/color-rules';
+import type { LabelColorKey } from '../../core/domain/labels';
 import type { ViewTableOptions } from '../../core/domain/view-table';
+import type { ListDisplay } from '../../core/ui/layout';
 import type { WorkTemplateContent, WorkTemplateOf } from '../../core/work-templates/model';
 import type { TemplateHead } from '../components/templates/template-gestures';
 import type { ProposalNature } from '../../core/meetings/proposable';
@@ -195,6 +198,10 @@ export interface ViewExportScope {
   archived: number;
   /** Planning seulement (DSA-22) : la frise elle-même, imprimable en PDF ; `wait` = pourquoi elle ne l'est pas encore. */
   drawing?: { label: string; hint: string; wait: string | null; open: () => void };
+  /** Couleurs de la vue (D-1168) : règles qui jouent, et couleur de chaque élément. */
+  colors?: { legend: readonly ReadyColor[]; byId: ReadonlyMap<string, LabelColorKey> };
+  /** Liste seulement : le calcul choisi sous chaque colonne. */
+  totals?: ListDisplay['totals'];
   /** Calendrier seulement : éléments affichés (retenus par le filtre) qui n'ont pas de date, absents de la grille mais présents dans le fichier. */
   undated?: number;
 }

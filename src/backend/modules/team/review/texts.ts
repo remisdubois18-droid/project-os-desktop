@@ -44,12 +44,20 @@ const NAME_COLUMNS = ['title', 'name', 'text', 'label', 'file_name', 'reviewer_n
 const NAMED = [
   ['checklist_lists', 'title'], ['document_folders', 'name'], ['board_columns', 'label'], ['labels', 'name'], ['card_files', 'file_name'], ['document_templates', 'name'], ['projects', 'name'], ['portfolio_programs', 'name'], ['bookings_things', 'name'],
   ['portfolio_criteria', 'name'], ['portfolio_requests', "ref || ' « ' || title || ' »'"], ['portfolio_arbitrations', "ref || ' « ' || title || ' »'"],
+  ['portfolio_goals', "'l’objectif « ' || title || ' »'"], ['portfolio_freezes', "'la période « ' || title || ' »'"],
 ] as const;
-/** Détails d'une demande ou d'un arbitrage : ce dont la ligne fait partie, et ce qu'elle nomme. */
+/** Détails d'une demande, d'un arbitrage, d'un objectif ou d'une période : ce dont la ligne fait partie, et ce qu'elle nomme. */
 const PORTFOLIO_PARTS: Readonly<Record<string, { of: string; about: string | null }>> = {
   portfolio_request_scores: { of: 'request_id', about: 'criterion_id' },
   portfolio_request_decisions: { of: 'request_id', about: null },
   portfolio_arbitration_projects: { of: 'arbitration_id', about: 'project_id' },
+  portfolio_goal_projects: { of: 'goal_id', about: 'project_id' },
+  portfolio_freeze_projects: { of: 'freeze_id', about: 'project_id' },
+};
+/** Détails datés d'un objectif. */
+const GOAL_DAYS: Readonly<Record<string, { word: string; day: string }>> = {
+  portfolio_goal_measures: { word: 'Mesure', day: 'measured_on' },
+  portfolio_goal_gains: { word: 'Gain', day: 'gained_on' },
 };
 const MONEY = new Set(['cost', 'budget', 'envelope']);
 const VALUE_MAX = 4_000;
@@ -94,6 +102,12 @@ export class ReviewTexts {
       const [of, about] = [this.named(row[part.of]), part.about === null ? null : (this.named(row[part.about]) ?? (part.about === 'project_id' ? ABSENT_PROJECT : null))];
       return { text: `${rowWord(table)}${about ? ` « ${shorten(about, NAME_MAX)} »` : ''}${of ? `, dans ${shorten(of, NAME_MAX)}` : ''}`, itemId: null };
     }
+    const dated = GOAL_DAYS[table];
+    if (dated) {
+      const of = this.named(row.goal_id);
+      return { text: `${dated.word} du ${formatDateFr(String(row[dated.day]))}${of ? `, dans ${shorten(of, NAME_MAX)}` : ''}`, itemId: null };
+    }
+    if (table === 'portfolio_release_types') return { text: `${rowWord(table)} « ${this.typeName(String(row.type_key))} »`, itemId: null };
     if (table === 'links') {
       const [from, to] = [this.item(row.from_id), this.item(row.to_id)];
       if (from && to) return { text: `Lien vers ${this.itemText(to)}, dans ${this.itemText(from)}`, itemId: from.deleted_at === null ? from.id : null };
@@ -103,6 +117,15 @@ export class ReviewTexts {
     const ref = table === 'portfolio_requests' || table === 'portfolio_arbitrations' ? ` ${String(row.ref ?? '')}`.trimEnd() : '';
     const word = `${rowWord(table)}${ref}${name ? ` « ${shorten(renderPlain(name).replace(/\s+/g, ' ').trim(), NAME_MAX)} »` : ''}`;
     return { text: item ? `${word}, dans ${this.itemText(item)}` : word, itemId: item && item.deleted_at === null ? item.id : null };
+  }
+
+  /** Nom d'un type d'éléments, lu dans les méthodes d'ici ; sans elles, on ne montre pas sa clé. */
+  private typeName(key: string): string {
+    for (const m of this.s.methods.list({ includeDrafts: false }).reverse()) {
+      const found = findType(this.s.methods.get(m.key, m.version).definition, key);
+      if (found) return found.label;
+    }
+    return 'type absent de cet ordinateur';
   }
 
   /** Nom du livrable auquel un modèle est rattaché, lu dans la dernière version de la méthode qui le demande. */

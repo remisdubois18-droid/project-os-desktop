@@ -18,6 +18,7 @@
 import { z } from 'zod';
 import { reportReadingSchema } from './portfolio-reports';
 import { idSchema } from './common';
+import { exportColorsSchema, exportTotalsSchema } from './export-looks';
 
 /** Formats d'export d'un écran. */
 export const SCREEN_EXPORT_FORMATS = ['pdf', 'xlsx'] as const;
@@ -80,7 +81,19 @@ const exportSheet = z.discriminatedUnion('kind', [
   /** Décisions affichées de tous les projets, dans l'ordre de l'écran, par leur clé dans le registre (D-636). */
   z.strictObject({ kind: z.literal('decisions'), keys: z.array(z.string().min(1).max(200)).max(PORTFOLIO_EXPORT_MAX_ROWS, tooMany('décisions')) }),
   /** Tâches affichées de tous les projets, projet par projet (D-636). */
-  z.strictObject({ kind: z.literal('tasks'), projects: projectRows('tâches') }),
+  z.strictObject({
+    kind: z.literal('tasks'),
+    projects: projectRows('tâches'),
+    colors: exportColorsSchema.optional(),
+    /** Affichage en liste (D-1169) : ses colonnes sous leur nom, l'ordre de ses lignes et ses totaux. Absent : la table de départ, projet par projet. */
+    list: z
+      .strictObject({
+        columns: z.array(z.strictObject({ key: z.string().min(1).max(200), label: z.string().max(500) })).min(1).max(200),
+        order: z.array(idSchema).max(PORTFOLIO_EXPORT_MAX_ROWS, tooMany('tâches')),
+        totals: exportTotalsSchema.optional(),
+      })
+      .optional(),
+  }),
   /** Risques et problèmes affichés de tous les projets, dans l'ordre de l'écran (D-638). */
   z.strictObject({ kind: z.literal('risks'), rows: z.array(z.strictObject({ projectId: idSchema, id: idSchema })).max(PORTFOLIO_EXPORT_MAX_ROWS, tooMany('lignes')) }),
   /** Marchés affichés de tous les projets, dans l'ordre de l'écran (D-787). */

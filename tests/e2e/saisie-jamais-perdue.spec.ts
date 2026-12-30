@@ -514,6 +514,8 @@ test('« Classer les projets » : le curseur suit après une direction tapée, e
   await programme.focus();
   await programme.selectOption({ label: 'Relation clients' });
   await expect.poll(lu).toEqual(['Système', 'Relation clients']);
+  // Lu une seule fois, sans attendre : l'écran ne remontre jamais l'ancien classement.
+  expect([await direction.inputValue(), await programme.locator('option:checked').innerText()]).toEqual(['Système', 'Relation clients']);
   await direction.fill('');
   await programme.focus();
   await programme.selectOption({ label: 'Aucun' });

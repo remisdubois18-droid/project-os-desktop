@@ -11,7 +11,7 @@ import { isMinutesTemplate } from '../../../../core/documents/minutes-sources';
 import { draftChanged, initialDraft, nativeEdits, rebaseDraft, type DraftBlock } from '../../../../core/documents/native-draft';
 import { pageTooLong } from '../../../../core/documents/page-import';
 import { placeListInDeck, placeListInWorkbook } from '../../../../core/documents/template-compose';
-import { insertList, insertScalar, linkColumns, readableText, slotsIn, type DataChoice, type ListChoice } from '../../../../core/documents/template-slots';
+import { bindingsIn, insertList, insertScalar, linkColumns, readableText, slotsIn, type DataChoice, type ListChoice } from '../../../../core/documents/template-slots';
 import { ApiError, call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { useCharter } from '../../../components/charter';
@@ -25,6 +25,9 @@ import { newPictures } from '../../../components/rich-editor/page/picture';
 import { Sign } from '../../../components/icons';
 import { Badge, Button, ErrorBanner, Modal, Spinner } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
+import { typingSource } from '../../../components/undo/typing-source';
+import { UndoButtons } from '../../../components/undo/UndoButtons';
+import { tracked, trackChange, trackStep, type UndoStep } from '../../../components/undo/undo-history';
 import { AssociationFields, type Association } from '../AssociationFields';
 import { concernsDocuments } from '../common';
 import { cellEdits, SheetCellEditor } from '../SheetCellEditor';
@@ -47,7 +50,9 @@ import { BLOCK_DRAG, DATA_DRAG } from '../../../components/rich-editor/page/drag
 import { droppedData } from './dropped-data';
 import { SheetComposer } from './SheetComposer';
 import { PlacedData } from './SlotInput';
-import { useSteps } from './use-steps';
+import { blocksMoved, changedPart, useSteps } from './use-steps';
+import { keptForeign, NOTHING_WRITTEN, type ForeignDraft } from './foreign-steps';
+import { useWordSettings } from './word-steps';
 import './template-editor.css';
 import './studio-frame.css';
 import './paper.css';
@@ -90,6 +95,8 @@ export function resumedTemplate(copy: Pick<DraftCopy, 'id' | 'content'>, content
 }
 
 const BACK = 'Retour aux modèles';
+/** Cases du modèle : leur frappe est dans la pile de l'éditeur, « Ctrl + Z » y vaut donc pour tout le modèle. */
+const CANVAS_FIELDS = '.template-canvas input, .template-canvas textarea';
 const designIds = (d: TemplateDesign): string[] => picturesIn(d).map((p) => p.id);
 const logosOf = (r: TemplateRunning | undefined): string[] => [r?.header?.logo, r?.footer?.logo].filter((x) => x !== undefined);
 
@@ -157,22 +164,29 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
   const [pictures, setPictures] = useState<NativePictures>(() => ({ ...start.pictures, ...resumed?.pictures }));
   const [preparing, setPreparing] = useState(false);
   const page = useRef<PageEditorApi | null>(null);
-  const [running, setRunning] = useState<TemplateRunning | undefined>(resumed?.running ?? start.running);
-  const [sheet, setSheet] = useState<TemplatePage | null>(resumed?.page ?? start.page ?? null);
-  const [aspect, setAspect] = useState(resumed?.aspect ?? start.aspect);
+  const [choosing, setChoosing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  /** Dernier enregistrement avant de fermer : rien ne s'écrit pendant ce temps, ce serait perdu. */
+  const [ending, setEnding] = useState(false);
+  /** Une image se prépare, ou l'éditeur se ferme : « Annuler » perdrait un geste. */
+  const held = preparing || choosing || saving || ending;
+  const settings = useWordSettings({ running: resumed?.running ?? start.running, page: resumed?.page ?? start.page ?? null, aspect: resumed?.aspect ?? start.aspect }, page, held);
+  const { running, page: sheet, aspect } = settings.value;
   const [selection, setSelection] = useState<PageSelection | null>(null);
   const [cell, setCell] = useState<PaperCell | null>(null);
   /* Composition. */
   const steps = useSteps<TemplateDesign | null>(resumed?.design ?? start.design ?? null);
   const design = steps.value;
   const [part, setPart] = useState(0);
+  const [moved, setMoved] = useState(0);
   /* Fichier venu d'ailleurs. */
-  const [slideDraft, setSlideDraft] = useState<Record<string, string>>(resumed?.slideDraft ?? {});
-  const [slideOrder, setSlideOrder] = useState<string[] | null>(resumed?.slideOrder ?? null);
-  const [cellDraft, setCellDraft] = useState<Record<string, string>>(resumed?.cellDraft ?? {});
-  const [saving, setSaving] = useState(false);
-  /** Dernier enregistrement avant de fermer : rien ne s'écrit pendant ce temps, ce serait perdu. */
-  const [ending, setEnding] = useState(false);
+  const [foreign, setForeign] = useState(() => tracked<ForeignDraft>(resumed ? { slides: resumed.slideDraft, order: resumed.slideOrder, cells: resumed.cellDraft } : NOTHING_WRITTEN));
+  const { slides: slideDraft, order: slideOrder, cells: cellDraft } = foreign.now;
+  const writeForeign = (change: (now: ForeignDraft) => ForeignDraft) => {
+    const source = typingSource();
+    const at = Date.now();
+    setForeign((t) => trackChange(t, change(t.now), source, at));
+  };
 
   const word = start.format === 'docx';
   const latestSaved = useRef(saved);
@@ -193,7 +207,6 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
   }, [word, running, sheet, aspect, draft, written, saved, start.blocks, design, slideDraft, slideOrder, cellDraft]);
   /** Logos et images de diapositive en préparation. */
   const waiting = useRef(new Set<Promise<void>>());
-  const [choosing, setChoosing] = useState(false);
   const track = useCallback((work: Promise<void>) => {
     const settled: Promise<void> = work.catch(() => undefined).then(() => {
       waiting.current.delete(settled);
@@ -214,10 +227,10 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
   const unsavedPictures = (ids: readonly string[], known: NativePictures): NativePictureInput[] => [...new Set(ids)].flatMap((id) => (known[id] && !saved.pictures?.[id] ? [{ id, data: known[id].data }] : []));
 
   /** Champs écrits dans le modèle, relus du texte à l'écran. */
-  const slots = useMemo(() => {
-    const text = word ? JSON.stringify([draft.map((d) => d.block), running]) : design ? JSON.stringify(design) : JSON.stringify([saved.slides, saved.sheets, slideDraft, cellDraft]);
-    return slotsIn(text);
+  const allText = useMemo(() => {
+    return word ? JSON.stringify([draft.map((d) => d.block), running]) : design ? JSON.stringify(design) : JSON.stringify([saved.slides, saved.sheets, slideDraft, cellDraft]);
   }, [word, draft, running, design, saved.slides, saved.sheets, slideDraft, cellDraft]);
+  const slots = useMemo(() => slotsIn(allText), [allText]);
   const placed = bindings.filter((b) => slots.has(b.slot));
   const unlinked = [...slots].filter((s) => !bindings.some((b) => b.slot === s));
 
@@ -267,6 +280,7 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
     await page.current?.settled();
     await Promise.all(waiting.current);
     const sent = { ...latest.current };
+    const base = saved;
     // Texte ou cellules d'un fichier venu d'ailleurs : rien ne s'y écrit pendant l'envoi, la réponse les remplace.
     const hold = !word && !design;
     const at = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -288,14 +302,8 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
     setSavedBindings(sent.bindings);
     if (word) setWritten(sent.draft);
     // Le fichier a pu écarter un caractère que Word n'accepte pas.
-    if (done.running && latest.current.running === sent.running) setRunning(done.running);
-    if (latest.current.sheet === sent.sheet) setSheet(done.page ?? null);
-    if (latest.current.aspect === sent.aspect) setAspect(done.aspect);
-    if (hold) {
-      setSlideDraft({});
-      setSlideOrder(null);
-      setCellDraft({});
-    }
+    if (word) settings.settle({ running: sent.running, page: sent.sheet, aspect: sent.aspect }, { running: done.running, page: done.page ?? null, aspect: done.aspect });
+    if (hold) setForeign((t) => keptForeign(t, base, done));
     return done.versionId;
   };
   /** L'un après l'autre : un second Ctrl + S attend le premier. */
@@ -307,8 +315,19 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
     queue.current = next.catch(() => undefined);
     return next;
   };
-  const unsaved = dirty || bindings !== savedBindings;
+  // Une donnée placée puis annulée reste connue de l'écran, pour « Rétablir » : seules comptent celles qui sont écrites.
+  const unsaved = dirty || !jsonEqual(bindingsIn(allText, bindings), bindingsIn(allText, savedBindings));
   useDirtyGuard(unsaved, async () => (await save()) !== null, 'save');
+
+  const step = (kind: UndoStep) => {
+    if (word) return settings.step(kind);
+    if (!design) return setForeign((t) => trackStep(t, kind));
+    const next = steps.step(kind);
+    // Le geste défait était sur une autre feuille ou une autre diapositive : elle se montre.
+    if (!next) return;
+    setPart(changedPart(design, next, part));
+    if (blocksMoved(design, next, part)) setMoved((n) => n + 1);
+  };
 
   const root = useRef<HTMLDivElement>(null);
   const quick = useRef<() => void>(() => undefined);
@@ -464,8 +483,9 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
   const paper: PagePaper | undefined = word
     ? {
         style: paperStyle(paperPage, aspect),
-        above: running && <RunningEditor kind="header" value={running} saved={saved.running} onChange={setRunning} />,
-        below: running && <RunningEditor kind="footer" value={running} saved={saved.running} onChange={setRunning} />,
+        above: running && <RunningEditor kind="header" value={running} saved={saved.running} onChange={(next) => settings.change({ running: next })} />,
+        below: running && <RunningEditor kind="footer" value={running} saved={saved.running} onChange={(next) => settings.change({ running: next })} />,
+        steps: settings.steps,
         onSelection: setSelection,
         droppedBlock: (transfer) => transfer.getData(BLOCK_DRAG),
         onDropped: (transfer) => {
@@ -488,12 +508,7 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
         <Badge tone={saved.status === 'published' ? 'success' : 'info'}>{saved.status === 'published' ? `Publiée v${saved.version}` : `Brouillon v${saved.version}`}</Badge>
         <span className="small muted" role="status">{unsaved ? 'Modifications non enregistrées' : 'Tout est enregistré'}</span>
         <div className="template-editor-actions">
-          {(word || design) && (
-            <>
-              <Button variant="ghost" disabled={!word && !steps.undo} onClick={() => (word ? page.current?.undo() : steps.undo?.())} aria-label="Annuler" title="Annuler (Ctrl+Z)"><Sign kind="undo" /></Button>
-              <Button variant="ghost" disabled={!word && !steps.redo} onClick={() => (word ? page.current?.redo() : steps.redo?.())} aria-label="Rétablir" title="Rétablir (Ctrl+Y)"><Sign kind="redo" /></Button>
-            </>
-          )}
+          <UndoButtons compact history={word ? settings.history : design ? steps.history : foreign.history} onStep={step} disabled={held} fields={CANVAS_FIELDS} />
           <Button data-shortcut="save" disabled={busy || !unsaved} onClick={() => void save()} data-testid="template-save">Enregistrer</Button>
           <Button disabled={busy} onClick={() => void look()} data-testid="template-look">Voir avec un vrai projet</Button>
           <Button variant={publishes ? 'secondary' : 'primary'} disabled={busy} onClick={() => void finish()} title={unsaved ? 'Enregistre, puis ferme' : undefined} data-testid="template-finish">Terminer</Button>
@@ -535,8 +550,8 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
             <Paper.Provider value={paperValue}>
             <Palette blocks={WORD_BLOCKS.map((b) => ({ ...b, onAdd: () => page.current?.addBlock(b.key) }))} />
             <SelectionSettings selection={selection} page={paperPage} pageApi={page.current} cell={cell} accent={aspect?.accent ?? null} />
-            <PageSettings page={sheet} onChange={setSheet} />
-            {aspect && <LookSettings aspect={aspect} usual={charterAspect(charter.data?.charter)} changeable={!!saved.takesCharter} onChange={setAspect}>{charterHere}</LookSettings>}
+            <PageSettings page={sheet} onChange={(next) => settings.change({ page: next })} />
+            {aspect && <LookSettings aspect={aspect} usual={charterAspect(charter.data?.charter)} changeable={!!saved.takesCharter} onChange={(next) => settings.change({ aspect: next })}>{charterHere}</LookSettings>}
             <PagePictures pictures={pictures}>
               <PageEditor
                 renderWidget={(view) => <PaperWidget {...view} />}
@@ -566,12 +581,12 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
           )}
           {design?.kind === 'pptx' && (
             <KnownPictures value={knownPictures}>
-              <DeckComposer design={design} onChange={steps.change} current={part} onCurrent={setPart} data={{ catalog: catalog.data, link: linkList, value: linkValue }} placer={placer} typed={field.insert} charter={charterHere} />
+              <DeckComposer design={design} onChange={steps.change} current={part} onCurrent={setPart} data={{ catalog: catalog.data, link: linkList, value: linkValue }} placer={placer} moved={moved} typed={field.insert} charter={charterHere} />
             </KnownPictures>
           )}
           </PlacedData>
-          {!design && saved.slides && <SlideTextEditor slides={saved.slides} draft={slideDraft} editing onChange={(k, v) => setSlideDraft((x) => ({ ...x, [k]: v }))} order={slideOrder} onOrder={setSlideOrder} />}
-          {!design && saved.sheets && <SheetCellEditor sheets={saved.sheets} draft={cellDraft} editing onChange={(k, v) => setCellDraft((x) => ({ ...x, [k]: v }))} />}
+          {!design && saved.slides && <SlideTextEditor slides={saved.slides} draft={slideDraft} editing onChange={(k, v) => writeForeign((x) => ({ ...x, slides: { ...x.slides, [k]: v } }))} order={slideOrder} onOrder={(order) => writeForeign((x) => ({ ...x, order }))} />}
+          {!design && saved.sheets && <SheetCellEditor sheets={saved.sheets} draft={cellDraft} editing onChange={(k, v) => writeForeign((x) => ({ ...x, cells: { ...x.cells, [k]: v } }))} />}
         </div>
         {(word || design) && layout !== 'ribbon' && <SideZone className="template-side is-settings" label="Réglages" button={layout === 'page' ? 'Réglages' : null} zone={settingsZone} openFor={chosenKey} />}
       </div>

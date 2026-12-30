@@ -94,7 +94,7 @@ describe('à l’écran', () => {
     expect(freezeProjects({ projectIds: ['b', 'a'] }, names)).toBe('Pa, Pb');
     expect(freezeProjects({ projectIds: ['a', 'b', 'c', 'd', 'e'] }, names)).toBe('Pa, Pb, Pc et 2 autres projets');
     expect(freezeProjects({ projectIds: ['a', 'parti'] }, names)).toBe('Pa et 1 autre projet');
-    expect(freezeProjects({ projectIds: ['parti'] }, names)).toBe('1 projet');
+    expect(freezeProjects({ projectIds: ['parti'] }, names)).toBe('1 projet absent de cet ordinateur ou dans la corbeille');
   });
   it('fiche : une phrase par gêne, la raison comprise', () => {
     expect(alertTexts({ freezes: [{ id: '1', title: 'Clôture', startsOn: '2031-04-01', endsOn: '2031-04-01', reason: 'Paie' }], clashes: [{ itemId: 'b', ref: 'V-1', title: 'Paie', projectId: 'q', projectCode: 'PAY', projectName: 'Paie', hours: true }], moreClashes: 2 })).toEqual([

@@ -525,6 +525,8 @@ Une barre grise paraît sous chaque barre, aux dates de la référence. Pour un 
 Ouvrez **…**, puis cliquez **Jalons qui glissent…**. La fenêtre suit chaque jalon et la fin du planning, d’une référence à l’autre, puis aujourd’hui.
 Une courbe qui monte est un jalon qui recule. Le tableau donne toutes les dates.
 
+![Deux jalons qui ont reculé, un jalon tenu](images/d1053-jalons.webp)
+
 - Enregistrez une référence à chaque point d’étape : sans référence, il n’y a rien à comparer.
 - Les douze références les plus récentes sont lues. La courbe montre la fin du planning et les quatre jalons qui ont le plus bougé.
 
@@ -536,6 +538,8 @@ Une variante est une copie du planning où vous essayez d’autres dates et d’
 2. Déplacez les barres et changez les dépendances comme d’habitude. Un bandeau rappelle que vous êtes dans une variante.
 3. Cliquez **Comparer et reprendre…** : la fenêtre donne la fin du planning des deux côtés et la liste des changements.
 4. Cochez ce que vous voulez garder, puis cliquez **Reprendre … changements dans le projet**. Un seul **Annuler** défait tout.
+
+![La variante comparée au projet, changement par changement](images/img-variante.webp)
 
 **À savoir :**
 
@@ -553,6 +557,8 @@ longues et des risques qui arrivent ou non. Elle répond : « 62 % de chances de
 - Un risque ouvert compte avec sa probabilité et son délai. Décochez la case pour l’ignorer.
 - La liste montre les tâches qui pèsent le plus sur la fin : ce sont elles qu’il faut suivre.
 
+![La chance de finir à la date, jour par jour](images/img-chance.webp)
+
 La réponse est un ordre de grandeur : les tâches sont supposées indépendantes, et les dépendances vers un autre projet ne comptent pas.
 
 ## Voir la charge sous le Gantt
@@ -560,6 +566,8 @@ La réponse est un ordre de grandeur : les tâches sont supposées indépendante
 Ouvrez **…**, puis cliquez **Montrer la charge**. Chaque personne a une ligne sous le diagramme, à la même échelle. Une surcharge est rouge et porte
 un « ! ». Dans une variante, la charge suit les dates essayées. Ce sont les chiffres de l’onglet **Charge** ([chapitre 6](06-risques-budget.md)),
 pour ce projet seulement.
+
+![La charge de chaque personne sous le Gantt, une surcharge en rouge](images/img-charge-gantt.webp)
 
 ## Vérifier le planning
 
@@ -570,6 +578,8 @@ Dans le Gantt ou le réseau, ouvrez **…**, puis cliquez **Vérifier le plannin
 
 Chaque point s’explique. Cliquez une tâche pour ouvrir sa fiche. La vérification ne change rien.
 Elle porte sur tout le planning, même ce que le filtre cache, mais pas sur les tâches terminées ou annulées.
+
+![Les points à regarder dans un planning, rangés par sujet](images/img-verifier-planning.webp)
 
 ## Imprimer le Gantt
 
@@ -776,6 +786,8 @@ Le tableau **Versions** compare la **Date visée** à la **Fin prévue**. La fin
 - Les absences notées et les jours fermés comptent. Une absence à venir repousse la date.
 - Les versions se font l’une après l’autre, par date visée.
 - « Entre le… et le… » donne la date à la vitesse du meilleur sprint, puis du moins bon.
+
+![La fin prévue d’une version, sous les totaux des sprints](images/d1065-versions.webp)
 
 L’écran dit aussi ce qui a été ajouté ou retiré en cours de route, dans le sprint en cours et dans chaque version. **Comment c’est calculé** donne le détail.
 
