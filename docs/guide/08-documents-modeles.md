@@ -353,7 +353,7 @@ La page **Modèles** de la partie **Studio** crée et range tout ce que vous ré
 | **Projet** | Les tâches, les durées et les rôles d’un futur projet | [Chapitre 4](04-projets-vues.md#partir-dun-modèle-de-projet) |
 | **Schéma** | Une carte d’idées, une procédure, un organigramme, un tableau blanc | [Chapitre 18](18-schemas.md#préparer-des-modèles-de-schémas) |
 | **Page**, **Rapport**, **Sondage**, **Tâche** | Un point de départ pour chaque projet | [Plus bas](#modèles-de-page-de-rapport-de-sondage-et-de-tâche) |
-| **Abaque** | Estimer la charge d’un travail d’après sa taille et sa complexité | [Plus bas](#abaques-estimer-une-charge) |
+| **Abaque** | Estimer la charge d’un travail d’après sa taille et sa complexité | [Plus bas](#abaques--estimer-une-charge) |
 
 **Dessous**, tous vos modèles sont dans une seule liste. Cherchez un mot, cliquez sur une sorte, ou rangez-les par nom.
 Un clic sur un modèle l’ouvre. Son menu **…** propose :
