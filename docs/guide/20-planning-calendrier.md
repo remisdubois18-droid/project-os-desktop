@@ -484,7 +484,7 @@ Dans la liste et dans la fiche :
 2. Vérifiez **Début réel** et **Fin réelle**. Les dates prévues y sont proposées, jamais après aujourd’hui.
 3. Cliquez **Enregistrer**.
 
-Pour changer une date réelle, tapez-la, par exemple 15/01/2027 ou 2027-01-15. Vous pouvez aussi la choisir dans le calendrier.
+Pour changer une date réelle, tapez-la, par exemple 15/01/2027, 15/1/27 ou 2027-01-15. Vous pouvez aussi la choisir dans le calendrier.
 La colonne **%** du tableau, elle, remplit ces dates toute seule.
 
 | Avancement | Dates demandées |

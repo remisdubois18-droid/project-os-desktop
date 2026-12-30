@@ -76,6 +76,18 @@ test('une date tapée au clavier est enregistrée telle qu’elle a été voulue
     await quitter();
     await expect(champ).toHaveValue('2028-08-08');
     await expect.poll(echeance).toBe('2028-08-08');
+
+    // 5. Date déjà remplie : retapée en entier depuis le mois, puis l'année seule, reprise par Retour arrière.
+    await champ.click({ position: { x: 34, y: 12 } });
+    await page.keyboard.type('09/09/2027');
+    await quitter();
+    await expect.poll(echeance).toBe('2027-09-09');
+    await champ.click({ position: { x: 14, y: 12 } });
+    await page.keyboard.type('10/10/203');
+    await page.keyboard.press('Backspace');
+    await page.keyboard.type('2029');
+    await quitter();
+    await expect.poll(echeance).toBe('2029-10-10');
   } finally {
     await app.close();
   }
