@@ -90,3 +90,20 @@ it('une sorte ne prend pas la copie d’une autre', async () => {
   await expect(keep('analysis', analysis.id, id)).rejects.toMatchObject({ code: 'FORBIDDEN' });
   await expect(keep('analysis', surveyId)).rejects.toMatchObject({ code: 'FORBIDDEN' });
 });
+
+it('commentaire commencé sur un élément supprimé depuis : toujours annoncé, son texte se lit ; restauré, il se reprend ; effacé, il part', async () => {
+  const task = await app.call('items.create', { projectId, typeKey: 'action', title: 'Commander les chaises' });
+  const { id } = await keep('comment', task.id);
+  const seen = async () => (await app.call('ui.waitingDrafts', {})).map((d) => [d.kind, d.title, d.gone]);
+  expect(await seen()).toEqual([['comment', 'Commander les chaises', undefined]]);
+  const rev = async () => (await app.call('items.get', { id: task.id })).rev;
+  await app.call('items.delete', { id: task.id, rev: await rev() });
+  expect(await seen()).toEqual([['comment', 'Commander les chaises', true]]);
+  expect((await app.call('ui.readDraft', { id })).content).toBe('{"écrit":"4T9M"}');
+  // La fiche d'un élément supprimé ne propose pas de reprendre : on n'y écrit plus.
+  expect(await app.call('ui.waitingDrafts', { of: { kind: 'comment', subjectId: task.id } })).toEqual([]);
+  await app.call('items.restore', { id: task.id, rev: await rev() });
+  expect(await seen()).toEqual([['comment', 'Commander les chaises', undefined]]);
+  uiModule.purgeItemData!(app.currentSession!, { projectId, itemIds: [task.id] });
+  expect(await seen()).toEqual([]);
+});

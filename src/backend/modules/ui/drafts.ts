@@ -128,24 +128,27 @@ const HELD_TITLE = heldKinds.map(([kind]) => `${alias(kind)}.title`).join(', ');
 const HELD_FOUND = heldKinds.map(([kind]) => `${alias(kind)}.id IS NOT NULL`).join(' OR ');
 const IS_NEW_FORM = `(d.kind = 'form' AND d.subject_id = '${newFormSubject(null)}' || COALESCE(d.project_id, ''))`;
 
-/** Brouillons de cette personne : ceux d'un document ou d'une méthode, ou (sans `of`) ceux qu'un arrêt a coupés. Jamais leur contenu. */
+/**
+ * Brouillons de cette personne : ceux d'un document ou d'une méthode, ou (sans `of`) ceux qu'un arrêt a coupés. Jamais leur contenu. Un commentaire
+ * dont l'élément a été supprimé depuis reste annoncé (`gone`, V-13) : son texte n'est nulle part ailleurs.
+ */
 export function waitingDrafts(s: WorkspaceSession, of: Subject | undefined): WaitingDraft[] {
   return s.db
-    .all<{ id: string; kind: DraftKind; subject_id: string; project_id: string | null; ref: string; title: string; base_version: number; open: number; updated_at: string }>(
-      `SELECT d.id, d.kind, d.subject_id, d.project_id, COALESCE(i.ref, m.version, 'v' || v.version, CASE WHEN g.id IS NOT NULL THEN 'Message' WHEN h.id IS NOT NULL THEN 'Schéma' ${HELD_REF} ELSE '' END) AS ref, COALESCE(i.title, m.name, t.name, g.title, h.title, ${HELD_TITLE}, '${NEW_FORM_TITLE}') AS title, d.base_version, d.open, d.updated_at
+    .all<{ id: string; kind: DraftKind; subject_id: string; project_id: string | null; ref: string; title: string; base_version: number; open: number; updated_at: string; gone: number }>(
+      `SELECT d.id, d.kind, d.subject_id, d.project_id, i.deleted_at IS NOT NULL AS gone, COALESCE(i.ref, m.version, 'v' || v.version, CASE WHEN g.id IS NOT NULL THEN 'Message' WHEN h.id IS NOT NULL THEN 'Schéma' ${HELD_REF} ELSE '' END) AS ref, COALESCE(i.title, m.name, t.name, g.title, h.title, ${HELD_TITLE}, '${NEW_FORM_TITLE}') AS title, d.base_version, d.open, d.updated_at
        FROM ui_drafts d
-       LEFT JOIN items i ON d.kind IN ('document', 'comment') AND i.id = d.subject_id AND i.deleted_at IS NULL
+       LEFT JOIN items i ON d.kind IN ('document', 'comment') AND i.id = d.subject_id AND (i.deleted_at IS NULL OR d.kind = 'comment')
        LEFT JOIN method_versions m ON d.kind = 'method' AND m.method_key || '@' || m.version = d.subject_id AND m.status = 'draft'
        LEFT JOIN document_template_versions v ON d.kind = 'template' AND v.id = d.subject_id
        LEFT JOIN document_templates t ON t.id = v.template_id AND t.archived_at IS NULL
        LEFT JOIN message_templates g ON d.kind = 'message' AND g.id = d.subject_id AND g.archived_at IS NULL
        LEFT JOIN diagram_templates h ON d.kind = 'diagram' AND h.id = d.subject_id AND h.archived_at IS NULL
        ${HELD_JOINS}
-       WHERE d.kept_by = ? AND (i.id IS NOT NULL OR m.method_key IS NOT NULL OR t.id IS NOT NULL OR g.id IS NOT NULL OR h.id IS NOT NULL OR ${HELD_FOUND} OR ${IS_NEW_FORM}) AND ${of ? 'd.kind = ? AND d.subject_id = ?' : 'd.open = 1'}
+       WHERE d.kept_by = ? AND (i.id IS NOT NULL OR m.method_key IS NOT NULL OR t.id IS NOT NULL OR g.id IS NOT NULL OR h.id IS NOT NULL OR ${HELD_FOUND} OR ${IS_NEW_FORM}) AND ${of ? 'd.kind = ? AND d.subject_id = ? AND i.deleted_at IS NULL' : 'd.open = 1'}
        ORDER BY d.updated_at DESC, d.rowid DESC`,
       ...[s.actor.id, ...(of ? [of.kind, of.subjectId] : [])],
     )
-    .map((r) => ({ id: r.id, kind: r.kind, subjectId: r.subject_id, projectId: r.project_id, ref: r.ref, title: r.title, baseVersion: Number(r.base_version), interrupted: r.open === 1, at: r.updated_at }));
+    .map((r) => ({ id: r.id, kind: r.kind, subjectId: r.subject_id, projectId: r.project_id, ref: r.ref, title: r.title, baseVersion: Number(r.base_version), interrupted: r.open === 1, at: r.updated_at, ...(r.gone ? { gone: true as const } : {}) }));
 }
 
 export function readDraft(s: WorkspaceSession, id: string): UiResults['ui.readDraft'] {
