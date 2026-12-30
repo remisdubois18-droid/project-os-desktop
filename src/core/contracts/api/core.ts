@@ -37,7 +37,7 @@ import type {
 } from '../entities';
 import { MILESTONE_DECISIONS, PROJECT_STATUSES, PROPOSAL_STATUSES, TRANSITIONS_MAX } from '../entities';
 import type { Issue, PosErrorData } from '../errors';
-import { METHOD_KEY_PATTERN, MODULE_COLUMN_PATTERN, SEMVER_PATTERN } from '../method';
+import { METHOD_KEY_PATTERN, MODULE_COLUMN_PATTERN, QUICK_FIELD_TYPES, SEMVER_PATTERN } from '../method';
 import { MethodElementIdSchema } from '../method-v2';
 import { fieldValuesSchema, idSchema, jsonDocumentSchema, METHOD_DEFINITION_MAX_BYTES, noParams, replayIdSchema, revSchema, type ModuleApi } from './common';
 
@@ -90,6 +90,15 @@ const spaceIds = z.array(z.string().min(1).max(60)).min(1, 'Choisissez au moins 
 const spaceScope = z.enum(['project', 'method']);
 export type SpaceScope = z.infer<typeof spaceScope>;
 
+/** D-915 : champ ajouté depuis un projet ; `typeKey` nul : la fiche du projet. */
+const addedField = z.strictObject({
+  typeKey: z.string().min(1).max(80).nullable(),
+  label: z.string().trim().min(1, 'Donnez un nom au champ.').max(120),
+  type: z.enum(QUICK_FIELD_TYPES),
+  options: z.array(z.string().max(120)).max(200).optional(),
+  section: z.string().min(1).max(80).nullable(),
+});
+
 export interface ProjectSpacesOverview {
   spaces: { id: string; label: string; purpose: string; present: boolean; refusal: string | null }[];
   /** Choix permis, celui proposé en premier. */
@@ -107,6 +116,13 @@ export interface ProjectSpacePlan {
   types: string[];
   fields: string[];
   plan: MigrationPlan;
+}
+
+export interface ProjectFieldPlan extends ProjectSpacePlan {
+  /** Choix permis, celui proposé en premier, et celui de cet aperçu. */
+  scopes: SpaceScope[];
+  scope: SpaceScope;
+  otherProjects: number;
 }
 export const METHOD_APPLIES_TO_MAX = 500;
 
@@ -130,6 +146,7 @@ export const HISTORY_KINDS = [
   'communication',
   'connector',
   'connector_channel',
+  'connector_check',
   'connector_sync',
   'document',
   'document_folder',
@@ -160,6 +177,7 @@ export const HISTORY_KINDS = [
   'mailsend_phrase',
   'meeting',
   'method',
+  'plan_study',
   'portfolio_criterion',
   'portfolio_request',
   'portfolio_program',
@@ -167,6 +185,7 @@ export const HISTORY_KINDS = [
   'portfolio_selection',
   'portfolio_report',
   'portfolio_goal',
+  'portfolio_freeze',
   'portfolio_priority',
   'profile',
   'project',
@@ -541,7 +560,7 @@ export const coreParams = {
    * `MethodVersionSummary.derivedFromKey`) ; absent, ou égal à la clé du projet = même méthode, nouvelle version. Une
    * installation plus ancienne refuse ce paramètre (schéma strict) : mettre à jour le point d'abord, puis les postes.
    */
-  'projects.migrationPlan': z.strictObject({ id: idSchema, toVersion: z.string().min(1).max(32), toKey: methodTargetKey.optional(), resolutions: leftBehindResolutions.optional() }),
+  'projects.migrationPlan': z.strictObject({ id: idSchema, toVersion: z.string().min(1).max(32), toKey: methodTargetKey.optional(), resolutions: leftBehindResolutions.optional(), back: idSchema.optional() }),
   /** Migration acceptée explicitement ; `stateMappings[typeKey][ancienÉtat] = nouvelÉtat`. */
   'projects.migrate': z.strictObject({
     id: idSchema,
@@ -563,6 +582,8 @@ export const coreParams = {
     acceptDataLoss: z.boolean().optional(),
     /** SM-26 : décision de chaque élément nouveau resté derrière le projet (`‹sorte›:‹identifiant›` → « complete » ou « not_applicable »). */
     resolutions: leftBehindResolutions.optional(),
+    /** D-1091 : changement de version que ce passage défait ; la cible est alors la version quittée à ce moment-là, même archivée ou d'origine. */
+    back: idSchema.optional(),
   }),
   /** D-783 : espaces que le projet a déjà, et ceux qu'il peut recevoir. Lecture. */
   'projects.spaces': z.strictObject({ id: idSchema }),
@@ -570,6 +591,10 @@ export const coreParams = {
   'projects.spacePlan': z.strictObject({ id: idSchema, spaces: spaceIds, scope: spaceScope }),
   /** D-783 : prépare la version de la méthode, la publie et y fait passer le projet, en une fois. */
   'projects.addSpaces': z.strictObject({ id: idSchema, rev: revSchema, spaces: spaceIds, scope: spaceScope }),
+  /** D-915 : ce que l'ajout d'un champ ferait. Rien n'est écrit. */
+  'projects.fieldPlan': z.strictObject({ id: idSchema, field: addedField, scope: spaceScope.optional() }),
+  /** D-915 : ajoute un champ à une fiche du projet ; même chemin que `projects.addSpaces`. */
+  'projects.addField': z.strictObject({ id: idSchema, rev: revSchema, field: addedField, scope: spaceScope }),
   'projects.migrations': z.strictObject({ id: idSchema }),
   /** SM-26 : décisions prises sur les éléments restés derrière le projet, toutes gardées (la première n'est jamais effacée). */
   'projects.resolutions': z.strictObject({ id: idSchema }),
@@ -728,6 +753,8 @@ export const coreParams = {
   'items.reorder': z.strictObject({ id: idSchema, rank: rankSchema }),
   /** Change le parent d'un élément (BAO-2) : ni `rev`, ni dates, ni auteur, comme `items.reorder` ; `null` : à la racine. */
   'items.setParent': z.strictObject({ id: idSchema, parentId: idSchema.nullable() }),
+  /** Place d'un élément parmi les lignes du planning (D-945) : rang (`null` : celui de sa référence) et, s'il est donné, parent, ensemble. */
+  'items.setPlanPlace': z.strictObject({ id: idSchema, parentId: idSchema.nullable().optional(), planRank: rankSchema.nullable() }),
   /**
    * Avancement réel d'un élément (D-333) : pourcentage achevé, début réel, fin réelle, écrits ensemble (les trois valeurs voulues, `null` : vide).
    * Ni `rev`, ni dates, ni auteur de la fiche, comme `items.setParent` (une fiche ouverte ailleurs s'enregistre encore). Règles : `actual-progress.ts`.
@@ -904,6 +931,8 @@ export interface CoreResults {
   'projects.spaces': ProjectSpacesOverview;
   'projects.spacePlan': ProjectSpacePlan;
   'projects.addSpaces': { project: Project; migration: MigrationRecord };
+  'projects.fieldPlan': ProjectFieldPlan;
+  'projects.addField': { project: Project; migration: MigrationRecord };
   'projects.migrations': MigrationRecord[];
   'projects.resolutions': LeftBehindRecord[];
   'projects.resolveLeftBehind': Project;
@@ -936,6 +965,7 @@ export interface CoreResults {
   'items.setParent': Item;
   'items.setProgress': Item;
   'items.setScheduling': Item;
+  'items.setPlanPlace': Item;
   'items.delete': Item;
   'items.restore': Item;
   /** `toEnd` (additif, lot L5) : extrémité de remplacement servie quand l'objet cible est absent de la copie détenue. */

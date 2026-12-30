@@ -41,9 +41,14 @@ Seule la personne qui a répondu « Non applicable » peut le faire.
 1. Dans le même cadre, trouvez la liste **Changements de version**.
 2. Cliquez sur **Annuler le changement de version**, puis confirmez. Les éléments reprennent leurs valeurs d’avant.
 
-Ce bouton existe tant que rien d’autre n’a été fait dans le projet.
-Ensuite, dépliez **Détails techniques : revenir à une version antérieure**, dans le même cadre.
-Ce retour s’examine comme un passage à une nouvelle version.
+Vous avez travaillé dans le projet depuis ? Le bouton devient **Revenir à la version 1.0.0 en gardant le travail…**.
+
+1. Cliquez dessus. La fenêtre montre ce qui change et, sous **Ce qui est rendu**, les valeurs et statuts retirés qui reviennent.
+2. Répondez aux choix demandés, puis confirmez.
+
+Une valeur écrite depuis le changement n’est jamais remplacée. Ce retour peut lui-même s’annuler.
+Pour revenir plus loin, dépliez **Détails techniques : revenir à une version antérieure**, dans le même cadre.
+Il s’examine comme un passage à une nouvelle version, sans rendre les valeurs retirées.
 
 ## Passer plusieurs projets ensemble
 
@@ -68,7 +73,7 @@ sous **Changer pour une copie de cette méthode**. **Examiner le passage à « �
 
 - Après ce passage, les modèles de documents de la méthode d’origine ne servent plus au projet.
   Les documents déjà faits ne changent pas.
-- Le retour à la méthode d’origine se fait seulement avec **Annuler le changement de version**.
+- Le retour à la méthode d’origine se fait dans la liste **Changements de version**, comme plus haut.
 
 ## Si ça ne marche pas
 
@@ -82,7 +87,7 @@ sous **Changer pour une copie de cette méthode**. **Examiner le passage à « �
 > Exemple : l’étape en cours ou un type d’élément utilisé n’existe plus dans la nouvelle version.
 > Si le projet a été rendu à la personne qui vous l’avait prêté, il ne change plus de version sur votre poste.
 
-> « retour impossible : le projet a changé depuis » : le projet a été modifié après le changement.
+> « retour impossible : la version d’avant n’est plus sur cet ordinateur » : réimportez cette version, puis revenez à la fiche.
 
 > Aucun bouton de changement n’apparaît : le projet est clôturé ou archivé.
 > Dans un projet partagé, seule la personne responsable peut changer de version.

@@ -1,6 +1,6 @@
 /**
- * Brouillons d'un document (page Word, présentation, classeur, tableau blanc, schéma) ou d'une méthode du Studio, gardés pendant l'écriture : un
- * arrêt brutal ne perd que les dernières secondes. Table propre au poste, dans la base chiffrée : ni Journal, ni réplication, ni fichier
+ * Brouillons d'un document (page Word, présentation, classeur, tableau blanc, schéma) d'une méthode du Studio, ou d'un commentaire (D-1030), gardés pendant
+ * l'écriture : un arrêt brutal ne perd que les dernières secondes. Table propre au poste, dans la base chiffrée : ni Journal, ni réplication, ni fichier
  * du projet, ni export, comme `ui_unsaved_copies`. Rien n'est écrit dans le document : la personne reprend ou supprime.
  *
  * Une copie par écriture en cours (`id`) : une écriture nouvelle ne remplace jamais une copie qui attend encore sa réponse. Son contenu
@@ -12,7 +12,7 @@ import { projectWriteRefusal } from '../../../core/domain/project-trash';
 import { newId } from '../../../core/domain/ids';
 import type { WorkspaceSession } from '../../workspace/session';
 
-/** Copies gardées par document (ou méthode) et par personne ; au-delà, la plus ancienne part. */
+/** Copies gardées par document (méthode, fil de commentaires) et par personne ; au-delà, la plus ancienne part. */
 const KEPT_PER_SUBJECT = 5;
 
 const gone = () => new PosError('NOT_FOUND', 'Ce brouillon n’attend plus : il a déjà été repris ou supprimé.');
@@ -46,7 +46,7 @@ function projectOf(s: WorkspaceSession, p: Subject): string | null {
     return null;
   }
   const item = s.items.get(p.subjectId);
-  const refusal = item.deletedAt ? 'Ce document a été supprimé.' : projectWriteRefusal(s.projects.get(item.projectId));
+  const refusal = item.deletedAt ? (p.kind === 'comment' ? 'Cet élément a été supprimé.' : 'Ce document a été supprimé.') : projectWriteRefusal(s.projects.get(item.projectId));
   if (refusal) throw new PosError('FORBIDDEN', refusal);
   return item.projectId;
 }
@@ -73,10 +73,12 @@ export function keepDraft(s: WorkspaceSession, p: Subject & { id?: string | unde
       now,
     );
     s.db.run(
-      'DELETE FROM ui_drafts WHERE subject_id = ? AND kept_by = ? AND id NOT IN (SELECT id FROM ui_drafts WHERE subject_id = ? AND kept_by = ? ORDER BY updated_at DESC, rowid DESC LIMIT ?)',
+      'DELETE FROM ui_drafts WHERE subject_id = ? AND kind = ? AND kept_by = ? AND id NOT IN (SELECT id FROM ui_drafts WHERE subject_id = ? AND kind = ? AND kept_by = ? ORDER BY updated_at DESC, rowid DESC LIMIT ?)',
       p.subjectId,
+      p.kind,
       s.actor.id,
       p.subjectId,
+      p.kind,
       s.actor.id,
       KEPT_PER_SUBJECT,
     );
@@ -90,7 +92,7 @@ export function waitingDrafts(s: WorkspaceSession, of: Subject | undefined): Wai
     .all<{ id: string; kind: DraftKind; subject_id: string; project_id: string | null; ref: string; title: string; base_version: number; open: number; updated_at: string }>(
       `SELECT d.id, d.kind, d.subject_id, d.project_id, COALESCE(i.ref, m.version, 'v' || v.version, CASE WHEN g.id IS NOT NULL THEN 'Message' WHEN h.id IS NOT NULL THEN 'Schéma' END) AS ref, COALESCE(i.title, m.name, t.name, g.title, h.title) AS title, d.base_version, d.open, d.updated_at
        FROM ui_drafts d
-       LEFT JOIN items i ON d.kind = 'document' AND i.id = d.subject_id AND i.deleted_at IS NULL
+       LEFT JOIN items i ON d.kind IN ('document', 'comment') AND i.id = d.subject_id AND i.deleted_at IS NULL
        LEFT JOIN method_versions m ON d.kind = 'method' AND m.method_key || '@' || m.version = d.subject_id AND m.status = 'draft'
        LEFT JOIN document_template_versions v ON d.kind = 'template' AND v.id = d.subject_id
        LEFT JOIN document_templates t ON t.id = v.template_id AND t.archived_at IS NULL

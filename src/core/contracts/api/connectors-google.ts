@@ -101,6 +101,8 @@ export interface GoogleAccount {
   usedBy: AccountUse[];
   pending: { authorizationUrl: string; redirectUri: string; expiresAt: string; opened: boolean } | null;
   lastError: string | null;
+  /** Fin annoncée de la connexion ; `null` : inconnue. */
+  endsAt: string | null;
   rev: number;
   createdAt: string;
   createdBy: string;

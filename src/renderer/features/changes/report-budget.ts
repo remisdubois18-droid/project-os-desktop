@@ -49,7 +49,8 @@ import {
   type SavingLine,
   type SavingTraces,
 } from '../../../core/changes/report-budget';
-import type { FieldValue, Item, Link, Project } from '../../../core/contracts/entities';
+import { basisCurrency, trackedItems, vatOf, vatOfItem, type Vat } from '../../../core/vat';
+import type { FieldValue, FieldValues, Item, Link, Project } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { plannedSplitSignal } from '../../../core/finance/budget-outlook';
 import { lineYearsOutlook } from '../../../core/finance/budget-years';
@@ -70,16 +71,20 @@ export interface BudgetReportSetup {
 }
 
 /** D-571 : solde des virements validés, par ligne. */
-function transferredOf(def: MethodDefinition, items: readonly Item[]): ReadonlyMap<string, number> {
+function transferredOf(def: MethodDefinition, items: readonly Item[], vat: Vat | null): ReadonlyMap<string, number> {
   const budget = resolveFinanceConfig(def).config?.budget;
-  return budget ? computeTransfers(def, budget, items).net : new Map();
+  return budget ? computeTransfers(def, budget, trackedItems(def, items, vat && { ...vat, tracked: vat.entered })).net : new Map();
 }
 
-/** Réglage du report au budget, lu de la méthode seule. */
-export function budgetReportSetup(def: MethodDefinition): BudgetReportSetup {
+/**
+ * Réglage du report au budget, lu de la méthode seule. TVA gérée (`fields`, la fiche du projet ; D-1152) : le montant d'une demande n'a pas
+ * d'autre précision, il est donc dans la base des montants sans précision, comme la ligne créée et l'enveloppe.
+ */
+export function budgetReportSetup(def: MethodDefinition, fields: FieldValues = {}): BudgetReportSetup {
+  const vat = vatOf(fields);
   const finance = resolveFinanceConfig(def);
   return {
-    currency: budgetCurrencyOf(finance),
+    currency: vat ? basisCurrency(budgetCurrencyOf(finance), vat.entered) : budgetCurrencyOf(finance),
     types: budgetLineTypes(def, finance),
     lineTypeKeys: new Set((finance.config?.budget?.types ?? []).map((t) => t.typeKey)),
     envelopeField: finance.config?.budget?.envelopeField ?? null,
@@ -136,8 +141,8 @@ export function envelopeAlreadySentence(already: EnvelopeAlready | undefined, de
  * Aperçu d'une demande ; `null` si rien n'est reportable (montant refusé ou budget sans prévu). Pur : ne lit que la demande, la méthode et la valeur
  * du champ d'enveloppe reçue (`project.value`, prise dans la fiche du projet déjà chargée par l'appelant).
  */
-export function budgetPreviewOf(def: MethodDefinition, row: ChangeRow, project: { value: FieldValue | undefined; rev: number }): BudgetPreviewData | null {
-  const s = budgetReportSetup(def);
+export function budgetPreviewOf(def: MethodDefinition, row: ChangeRow, project: { value: FieldValue | undefined; rev: number; fields?: FieldValues }): BudgetPreviewData | null {
+  const s = budgetReportSetup(def, project.fields);
   const a = budgetReportAmount(row.status === 'approved', row.cost);
   if (!a.ok || s.types.length === 0) return null;
   return {
@@ -444,6 +449,8 @@ export interface SavingPreviewData {
   amount: number;
   currency: string;
   lines: SavingLine[];
+  /** TVA : lignes écrites dans l'autre base, HT ou TTC, donc pas proposées. */
+  otherBasis?: number;
   envelope: EnvelopeRelease;
   /** `rev` du projet lu à l'ouverture de l'aperçu (la baisse de l'enveloppe le présente). */
   projectRev: number;
@@ -460,13 +467,16 @@ export interface SavingPreviewData {
  * Aperçu d'une économie approuvée ; `null` si la demande n'en est pas une ou si le budget ne suit pas le prévu. Pur : la demande, la méthode,
  * les éléments déjà chargés (`ctx.items`) et la seule valeur du champ d'enveloppe de la fiche déjà chargée (D-267).
  */
-export function savingPreviewOf(def: MethodDefinition, row: ChangeRow, items: readonly Item[], project: { value: FieldValue | undefined; rev: number }): SavingPreviewData | null {
-  const s = budgetReportSetup(def);
+export function savingPreviewOf(def: MethodDefinition, row: ChangeRow, items: readonly Item[], project: { value: FieldValue | undefined; rev: number; fields?: FieldValues }): SavingPreviewData | null {
+  const s = budgetReportSetup(def, project.fields);
+  const vat = vatOf(project.fields);
+  // Une ligne écrite dans l'autre base ne reçoit pas ce montant tel quel : elle n'est pas proposée, et l'écran le dit.
+  const same = vat ? items.filter((i) => (vatOfItem(def, vat, i)?.entered ?? vat.entered) === vat.entered) : items;
   const amount = savingAmount(row.status === 'approved', row.cost);
   if (amount === null || s.types.length === 0) return null;
   const configs = resolveFinanceConfig(def).config?.budget?.types ?? [];
   const byId = new Map(items.map((i) => [i.id, i]));
-  const net = transferredOf(def, items);
+  const net = transferredOf(def, items, vat);
   const splitSignalOf = (lineId: string, after: number): string | null => {
     const item = byId.get(lineId);
     const cfg = configs.find((c) => c.typeKey === item?.typeKey);
@@ -482,7 +492,8 @@ export function savingPreviewOf(def: MethodDefinition, row: ChangeRow, items: re
     change: { id: row.id, ref: row.ref, title: row.title },
     amount,
     currency: s.currency,
-    lines: savingLineCandidates(def, s, items, amount, net),
+    lines: savingLineCandidates(def, s, same, amount, net),
+    ...(vat ? { otherBasis: savingLineCandidates(def, s, items, amount, net).length - savingLineCandidates(def, s, same, amount, net).length } : {}),
     envelope: envelopeReleaseOf(s.envelopeField, project.value, amount),
     projectRev: project.rev,
     splitSignalOf,

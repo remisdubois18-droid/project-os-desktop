@@ -18,7 +18,11 @@ const DEFS: readonly FieldDef[] = [
   { key: PAYMENTS_FIELD, label: 'Paiements partiels', type: 'longtext' },
   { key: LAST_PAYMENT_FIELD, label: 'Dernier paiement', type: 'text' },
 ];
-const LINE = /^(\d{4}-\d{2}-\d{2}) : (\d{1,15}(?:\.\d{1,2})?)$/;
+/** Entre parenthèses : la somme payée en TTC, quand la TVA est gérée (D-1153). */
+const LINE = /^(\d{4}-\d{2}-\d{2}) : (\d{1,15}(?:\.\d{1,4})?)(?: \((\d{1,15}(?:\.\d{1,2})?) TTC\))?$/;
+
+/** Quatre décimales : une somme payée TTC sur une facture écrite HT se relit au centime (D-1153). */
+const fine = (n: number): number => Math.round((n + Number.EPSILON) * 10_000) / 10_000;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -45,16 +49,45 @@ function read(text: unknown): ProcurementInstallment[] {
     .split('\n')
     .flatMap((line) => {
       const m = LINE.exec(line.trim());
-      return m && isIsoDate(m[1]) ? [{ date: m[1]!, amount: Number(m[2]) }] : [];
+      return m && isIsoDate(m[1]) ? [{ date: m[1]!, amount: Number(m[2]), ...(m[3] === undefined ? {} : { gross: Number(m[3]) }) }] : [];
     })
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /** `null` : aucun paiement partiel, la donnée est retirée. */
 export const installmentsText = (list: readonly ProcurementInstallment[]): string | null =>
-  list.length === 0 ? null : [...list].sort((a, b) => a.date.localeCompare(b.date)).map((p) => `${p.date} : ${roundAmount(p.amount)}`).join('\n');
+  list.length === 0 ? null : [...list].sort((a, b) => a.date.localeCompare(b.date)).map((p) => `${p.date} : ${fine(p.amount)}${p.gross === undefined ? '' : ` (${p.gross} TTC)`}`).join('\n');
 
-export const installmentsTotal = (list: readonly ProcurementInstallment[]): number => list.reduce((n, p) => roundAmount(n + p.amount), 0);
+export const installmentsTotal = (list: readonly ProcurementInstallment[]): number => roundAmount(list.reduce((n, p) => n + p.amount, 0));
 
 /** Somme du dernier paiement ; `null` : pas écrite, ou écrite pour une autre date que celle de la facture. */
 export const lastPaymentOf = (fields: FieldValues, paidDate: string | null): number | null => (paidDate === null ? null : (read(fields[LAST_PAYMENT_FIELD]).find((p) => p.date === paidDate)?.amount ?? null));
+
+/** Lecture d'une facture dans une autre base. `toPayIn` : ce qui est à payer, dans la base dite. */
+export interface PaymentTurn {
+  from: 'ht' | 'ttc';
+  to: 'ht' | 'ttc';
+  turn(n: number, from: 'ht' | 'ttc', to: 'ht' | 'ttc'): number;
+  toPayIn(basis: 'ht' | 'ttc'): number | null;
+}
+
+/**
+ * Paiements d'une facture convertis (TVA, D-1153). Une somme payée en TTC reste ce qu'elle était quand le taux ou la base de la fiche change. Le
+ * dernier paiement solde la facture : s'il valait tout le reste, il le vaut encore, sans centime d'écart.
+ */
+export function convertedPayments(fields: FieldValues, { from, to, turn, toPayIn }: PaymentTurn): FieldValues {
+  const parts = installmentsOf(fields);
+  const last = read(fields[LAST_PAYMENT_FIELD])[0];
+  const seen = (p: ProcurementInstallment, basis: 'ht' | 'ttc') => roundAmount(p.gross === undefined ? turn(p.amount, from, basis) : turn(p.gross, 'ttc', basis));
+  const turned = parts.map((p) => ({ date: p.date, amount: seen(p, to) }));
+  const out: FieldValues = {};
+  if (parts.length > 0) out[PAYMENTS_FIELD] = installmentsText(turned);
+  if (last) {
+    // Jugé dans la base où la personne a payé : la seule où les sommes tombent juste.
+    const paidIn = last.gross === undefined ? from : 'ttc';
+    const due = toPayIn(paidIn);
+    const whole = due !== null && Math.abs(due - parts.reduce((n, p) => n + seen(p, paidIn), 0) - seen(last, paidIn)) < 0.006;
+    out[LAST_PAYMENT_FIELD] = installmentsText([{ date: last.date, amount: whole ? Math.max(0, roundAmount(toPayIn(to)! - installmentsTotal(turned))) : seen(last, to) }]);
+  }
+  return out;
+}

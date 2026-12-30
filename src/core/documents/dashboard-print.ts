@@ -37,6 +37,8 @@ import { followupsFigures, followupsOverview } from '../followups/compute';
 import { resolveFollowupsConfig } from '../followups/config';
 import { visitsFigures, visitsOverview } from '../visits/compute';
 import { resolveVisitsConfig } from '../visits/config';
+import { guestFigures, guestsOverview } from '../guests/guests';
+import { resolveGuestsConfig } from '../guests/config';
 import { trainingFigures, trainingOverview } from '../training/compute';
 import { resolveTrainingConfig } from '../training/config';
 import { incomeFigures, incomeOverview } from '../income/compute';
@@ -70,7 +72,7 @@ export interface DashboardExportPlan {
 }
 
 /** Encarts de modules repris dans le fichier et leurs lectures (les autres encarts de modules affichés sont nommés dans `omitted`). */
-const EXPORTED_MODULE_CARDS: Readonly<Record<string, readonly DashboardExportSection[]>> = { reports: ['weather'], risks: ['risks'], finance: ['budget', 'budgetChart'], procurement: ['procurement'], documents: ['documents'], compliance: [], training: [], income: [], visits: [], followups: [], bookings: ['bookings'] };
+const EXPORTED_MODULE_CARDS: Readonly<Record<string, readonly DashboardExportSection[]>> = { reports: ['weather'], risks: ['risks'], finance: ['budget', 'budgetChart'], procurement: ['procurement'], documents: ['documents'], compliance: [], training: [], guests: [], income: [], visits: [], followups: [], bookings: ['bookings'] };
 /** Lecture facultative d'un encart fixe. */
 const BUILTIN_SECTIONS: Partial<Record<DashboardBuiltinCard, DashboardExportSection>> = { 'prochain-jalon': 'milestone', propositions: 'proposals', activite: 'activity' };
 /** Raison écrite pour un encart affiché non repris. */
@@ -418,6 +420,10 @@ function moduleTables(key: string, input: DashboardPrintInput): PrintTable[] {
   if (key === 'training') {
     const { config } = resolveTrainingConfig(input.def);
     return [figuresTable('Formations', config ? trainingFigures(trainingOverview(input.def, config, input.items, input.today)) : [])];
+  }
+  if (key === 'guests') {
+    const { config } = resolveGuestsConfig(input.def);
+    return config && !config.guests ? [] : [figuresTable('Invités', config?.guests ? guestFigures(guestsOverview(input.def, config.guests, input.items)) : [])];
   }
   if (key === 'income') {
     const { config } = resolveIncomeConfig(input.def);

@@ -9,7 +9,7 @@ import type { TrashEntry, TrashTarget } from '../../../core/trash';
 import { plural } from '../../components/text';
 
 /** Ce que l'écran liste : seulement les éléments supprimés depuis leur fiche. */
-export const TRASH_SCOPE_NOTE = 'Éléments, points d’avancement et sondages supprimés restent ici jusqu’à leur suppression définitive.';
+export const TRASH_SCOPE_NOTE = 'Éléments, points d’avancement et sondages supprimés restent ici jusqu’à leur suppression définitive. Une pièce jointe retirée reste seulement sur l’ordinateur où elle a été retirée.';
 
 type AsideCopies = ProjectCopyState['aside'];
 /** D-485 : sort des copies du projet mises de côté dans un dossier, quand il y en a. */
@@ -26,6 +26,12 @@ const sharedText = (shared: boolean): string => (shared ? ' L’effacement vaut 
 /** Confirmation d'une suppression définitive (une ligne). `aside` : copies du projet mises de côté. */
 export function purgeConfirmMessage(label: string, aside?: AsideCopies, shared = false): string {
   return `« ${label} » sera effacé définitivement, avec tout ce qui lui appartient (commentaires, pièces jointes, listes, temps, réponses…), et son contenu sera retiré du journal.${sharedText(shared)}${asideText(aside)} Ce geste ne se défait pas. Les sauvegardes déjà faites en gardent une copie jusqu’à leur remplacement.`;
+}
+
+/** Pièce jointe retirée (D-1031) : elle n'est que sur ce poste, et rien ne lui appartient. Partagé, le Journal reste celui de l'équipe. */
+export function purgeFileMessage(label: string, aside?: AsideCopies, shared = false): string {
+  const log = shared ? '. Son nom reste dans le journal du projet partagé.' : ', et son nom sera retiré du journal.';
+  return `La pièce jointe « ${label} » sera effacée définitivement de cet ordinateur${log}${asideText(aside)} Ce geste ne se défait pas. Les sauvegardes déjà faites en gardent une copie jusqu’à leur remplacement.`;
 }
 
 /** Confirmation du vidage de la corbeille d'un projet. */

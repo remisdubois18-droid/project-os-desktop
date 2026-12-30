@@ -4,7 +4,16 @@
  * l'éditeur n'ouvre donc rien (il place le curseur). Il n'est jamais créé depuis du HTML.
  */
 import { $applyNodeReplacement, ElementNode, type LexicalNode, type NodeKey, type SerializedElementNode } from 'lexical';
+import { citedId, pageAddress } from '../../../core/documents/citations';
 import { safeRichLink } from '../../../core/domain/rich-text-links';
+
+/** Un lien montre son adresse ; une fiche citée (D-1080), le geste qui l'ouvre. */
+const describe = (el: HTMLElement, address: string): void => {
+  const cited = citedId(address);
+  el.title = cited ? 'Fiche du projet : Ctrl + clic pour l’ouvrir' : address;
+  if (cited) el.dataset.cite = cited;
+  else delete el.dataset.cite;
+};
 
 export type SerializedRichLinkNode = SerializedElementNode & { address: string };
 
@@ -24,11 +33,11 @@ export class RichLinkNode extends ElementNode {
   override createDOM(): HTMLElement {
     const el = document.createElement('span');
     el.className = 'rich-editor-link';
-    el.title = this.__address;
+    describe(el, this.__address);
     return el;
   }
   override updateDOM(prev: this, dom: HTMLElement): boolean {
-    if (prev.__address !== this.__address) dom.title = this.__address;
+    if (prev.__address !== this.__address) describe(dom, this.__address);
     return false;
   }
   /** Jamais créé depuis du HTML collé ou déposé. */
@@ -68,6 +77,12 @@ export class RichLinkNode extends ElementNode {
 export function $createRichLinkNode(address: string): RichLinkNode | null {
   const safe = safeRichLink(address);
   return safe ? $applyNodeReplacement(new RichLinkNode(safe.href)) : null;
+}
+
+/** Lien d'une page du projet : une adresse sûre, ou une fiche citée (D-1080). Les autres textes riches n'admettent que la première. */
+export function $createPageLinkNode(address: string): RichLinkNode | null {
+  const href = pageAddress(address);
+  return href ? $applyNodeReplacement(new RichLinkNode(href)) : null;
 }
 
 export function $isRichLinkNode(node: LexicalNode | null | undefined): node is RichLinkNode {

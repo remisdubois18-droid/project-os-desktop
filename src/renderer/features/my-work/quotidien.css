@@ -1,0 +1,31 @@
+@layer apparence {
+/* Dictée d'une tâche (D-1104). */
+.quick-add-line { flex-wrap: wrap; }
+.quick-add-line > input { flex-basis: 260px; }
+.quick-add-dictation:empty { display: none; }
+.quick-add-dictation { flex: 1 0 100%; }
+/* Temps libre du jour (D-1100) et point de la semaine (D-1101). */
+.day-load { margin: -4px 0 10px; }
+.day-load-over { color: var(--danger); font-weight: var(--weight-medium); }
+.day-plan-review { margin-top: 10px; }
+.week-review > section { margin-bottom: 20px; }
+.week-review h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
+.week-review-line { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; min-height: 40px; padding: 4px 0; }
+.week-review-notes { display: block; }
+.week-review-day { padding: 8px 0; border-top: 1px solid var(--line); }
+.week-review-day > strong { display: inline-block; margin-right: 8px; }
+.week-review-day > strong::first-letter { text-transform: uppercase; }
+
+/* « Emporter ma journée » (D-1130). */
+.carry-day {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+  padding: 0;
+  border: 0;
+}
+.carry-day legend {
+  margin-bottom: var(--space-2);
+  font-weight: var(--weight-medium);
+}
+}

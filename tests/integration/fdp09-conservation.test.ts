@@ -422,6 +422,18 @@ describe('effacement empêché ou interrompu', () => {
     expect(kept?.data).toEqual({ format: 'project-os/ui-searches', version: 1, searches: [searches[1]] });
   });
 
+  it('D-921 : une vue de liste qui la nomme part avec elle, les autres vues restent', async () => {
+    await closedProject('Ancien', 'Zoé Lambert');
+    const rules = (people: string[]) => ({ text: '', labelIds: [], noLabel: false, people: [], noPerson: false, due: [], done: 'all', mine: false, rules: { match: 'all', groups: [{ match: 'all', rules: [{ field: 'person', op: 'any', values: [], people }] }] } });
+    const view = (name: string, people: string[]) => ({ name, display: { columns: null, groupBy: 'none', sort: { key: 'due', dir: 1 }, hideClosed: false, filter: rules(people) } });
+    const doc = (saved: object[]) => ({ format: 'project-os/ui-lists', version: 1, projectId: 'all-tasks', lists: { list: { current: null, saved } } });
+    await app.call('ui.setPreferences', { scope: 'lists:all-tasks', data: doc([view('Suivi', ['Zoé Lambert']), view('Autres', ['Noa'])]) } as never);
+    await activate();
+    await remindAndReach();
+    expect(await runRetentionTick(app)).toBe('erased');
+    expect((await app.call('ui.getPreferences')).entries.find((e) => e.scope === 'lists:all-tasks')?.data).toEqual(doc([view('Autres', ['Noa'])]));
+  });
+
   it('fiche citée « NOM Prénom » dans un projet en cours : elle reste', async () => {
     await closedProject('Ancien', 'Marie Le Goff');
     const open = await app.call('projects.create', { name: 'En cours', methodKey: 'exemple.simple_pilotage' });

@@ -43,6 +43,49 @@ Une réserve sans personne ni échéance prend celles de l’action qui la lève
 
 Un repère vaut pour la version du plan où il a été posé. Si le plan change, la fenêtre dit combien de repères sont à placer de nouveau.
 
+### Noter plusieurs réserves sur le plan
+
+1. Cliquez sur **Noter sur le plan…**, en haut de la page ou sur la ligne d’une visite, et choisissez le plan.
+2. Cliquez à l’endroit du défaut, écrivez son titre, puis faites **Entrée**.
+3. Recommencez pour le défaut suivant. À la fin, cliquez sur **Terminer**.
+
+**Remplir toute la fiche…** ouvre la fiche complète, avec l’endroit déjà placé. Depuis une visite, chaque réserve lui est reliée.
+
+### Contrôler une liste de points
+
+1. Dans **Visites**, cliquez sur **Points à contrôler…** sur la ligne de la visite.
+2. Écrivez ou collez les points, un par ligne, ou reprenez ceux d’une autre visite.
+3. Pour chacun, choisissez **Conforme**, **Non conforme**, **Sans objet** ou **À contrôler**.
+4. Laissez cochée la case qui note une réserve pour chaque point non conforme, puis cliquez sur **Enregistrer**.
+
+Les points s’écrivent dans les constats de la visite. Le compte rendu les montre en tableau, les non conformes d’abord.
+
+### Ajouter les photos d’une visite
+
+1. Sur la ligne de la visite, cliquez sur **Ajouter des photos…** et choisissez-en plusieurs à la fois.
+2. Sous une photo qui montre un défaut, écrivez un titre : elle devient une réserve, avec sa photo.
+3. Cliquez sur le bouton qui crée les réserves, ou sur **Garder comme photos de la visite**.
+
+**À savoir :** 20 photos au plus par visite, en JPEG, PNG, WebP ou GIF. Une photo au format HEIC d’un iPhone est à convertir d’abord.
+
+### Noter avec un téléphone
+
+Vous partez avec une page à remplir sur place, même sans réseau, puis vous rapportez vos notes.
+
+1. Cliquez sur **Noter avec un téléphone…**, choisissez la visite, ou une nouvelle visite, puis cliquez sur **Enregistrer la page**.
+2. Copiez le fichier sur le téléphone, par câble ou par message, et ouvrez-le avant de partir.
+   - **Android** : dans **Fichiers**, touchez longuement le fichier, puis **Ouvrir avec** et **Chrome**.
+   - **iPhone** : partagez le fichier, puis choisissez **Microsoft Edge**, une application gratuite. Safari ne sait pas ouvrir ce genre de page.
+3. Sur place, notez les réserves avec leurs photos, les points à contrôler et vos constats. À la fin, touchez **Enregistrer les notes**.
+4. Copiez le fichier obtenu sur votre ordinateur. Dans **Noter avec un téléphone…**, cliquez sur **Reprendre les notes…**.
+5. Relisez, décochez ce que vous ne voulez pas, puis cliquez sur **Ajouter au projet**.
+
+**À savoir :**
+
+- Reprendre deux fois le même fichier n’ajoute rien en double.
+- Une entreprise ou un lieu que le projet ne connaît pas n’est pas créé. La relecture vous le dit, et vous le choisissez dans la fiche.
+- La page et le fichier de notes ne sont pas protégés : toute personne qui les a peut les lire.
+
 ### Lever une réserve
 
 1. Sur sa ligne, cliquez sur **Lever…**.

@@ -114,7 +114,7 @@ export interface CompareData extends ReportData {
  * (`budgetReportSetup`) : mêmes chiffres. Ne fait aucun appel : tout est reçu, déjà lu.
  */
 export function compareOf(d: CompareData, rows: readonly [ChangeRow, ChangeRow], affects: readonly Link[]): OptionsComparison {
-  const setup = budgetReportSetup(d.def);
+  const setup = budgetReportSetup(d.def, d.project.fields);
   const byId = new Map(d.items.map((i) => [i.id, i]));
   const option = (r: ChangeRow) => ({
     id: r.id,

@@ -351,6 +351,8 @@ export interface MigrationPlan {
   ruleViolations: { itemId: Id; ref: string; messages: string[] }[];
   /** Valeurs qui seraient perdues (conservées dans l'instantané et l'historique) ; `shown` : la valeur telle qu'elle se lit à l'écran. */
   dataLoss: { itemId: Id | null; ref: string; field: string; value: unknown; shown?: string }[];
+  /** D-1091 : retour à la version d'avant ; valeurs, statuts et étapes que l'élément retrouve. Absent : passage ordinaire. */
+  givenBack?: { ref: string; label: string; shown: string }[];
   /** Motifs empêchant la migration. */
   blocking: string[];
   /**
@@ -430,6 +432,8 @@ export interface MigrationRecord {
   revertedBy: string | null;
   /** Vrai si aucune modification n'a eu lieu depuis : le retour arrière est possible. */
   revertible: boolean;
+  /** D-1091 : le projet a changé depuis, mais il peut revenir à cette version en gardant son travail (`back` de `projects.migrate`). */
+  back?: { key: string; version: string };
   /** Personnes retirées de la liste depuis, que le retour arrière y remettrait avec leurs valeurs ; absent : aucune. */
   peopleBack?: string[];
 }
@@ -527,6 +531,8 @@ export interface Item {
    * (élément créé avant `core.0019`, ou sans parent). Cycle et profondeur (`WBS_MAX_DEPTH`) : `src/core/domain/wbs-tree.ts`.
    */
   parentId?: Id;
+  /** Place parmi les lignes sœurs du planning (D-945, `planKey` de `rank.ts`) ; absent : celle de la référence. Écrite par `items.setPlanPlace`. */
+  planRank?: string;
   /**
    * Avancement réel de l'élément (D-333, comme Microsoft Project) : pourcentage achevé (entier de 0 à 100), début réel et fin réelle (AAAA-MM-JJ).
    * Absents : rien de saisi (0 %, ni commencé ni fini au réel). Règles (`src/core/domain/actual-progress.ts`) : une fin réelle exige un début réel
@@ -1038,6 +1044,8 @@ export interface Proposal {
    * par le code d'une extension ni par l'appelant de l'API (P36-11) ; `null` hors opération de service.
    */
   sourceLabel: string | null;
+  /** Gardée sur cet ordinateur, hors du projet, tant que la personne ne l'a pas acceptée (D-1141). */
+  onlyHere?: true;
 }
 
 export const PROPOSAL_DECISION_MODES = ['human', 'policy'] as const;

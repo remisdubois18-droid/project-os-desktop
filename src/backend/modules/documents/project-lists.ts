@@ -9,6 +9,9 @@ import type { PrintDocument, PrintTable } from '../../../core/documents/print-ht
 import type { PrintWorkbookTyped } from '../../../core/documents/print-workbook';
 import { complianceOverview } from '../../../core/compliance/compute';
 import { resolveComplianceConfig } from '../../../core/compliance/config';
+import { resolveGuestsConfig } from '../../../core/guests/config';
+import { guestsOverview } from '../../../core/guests/guests';
+import { programmeOverview } from '../../../core/guests/programme';
 import { trainingOverview } from '../../../core/training/compute';
 import { resolveTrainingConfig } from '../../../core/training/config';
 import { incomeOverview } from '../../../core/income/compute';
@@ -18,7 +21,7 @@ import { resolveFollowupsConfig } from '../../../core/followups/config';
 import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
 import { visitReport, visitsOverview } from '../../../core/visits/compute';
 import { resolveVisitsConfig } from '../../../core/visits/config';
-import { attendanceSheet, communicationsList, complianceList, incomeList, followupsList, trainingList, visitsList, procurementList, qualityList, reportsList, runsheetsList, rolloutList, stakeholdersList, timesList, type ProjectList, type TimeLine } from '../../../core/documents/project-lists-print';
+import { arrivalsList, attendanceSheet, guestsList, communicationsList, complianceList, incomeList, followupsList, trainingList, visitsList, procurementList, qualityList, reportsList, runsheetsList, rolloutList, stakeholdersList, timesList, type ProjectList, type TimeLine } from '../../../core/documents/project-lists-print';
 import { monthOf, daysInMonth, shiftWeeks } from '../../../core/domain/calendar-weeks';
 import { formatDateFr } from '../../../core/domain/dates';
 import { plural } from '../../../core/domain/text';
@@ -147,6 +150,18 @@ export async function readProjectList(ctx: ModuleContext, key: ProjectListKey, p
       return content(sheet.registrations.length, `${course.title}. ${plural(sheet.registrations.length, 'personne inscrite', 'personnes inscrites')}.`, attendanceSheet(course.title, sheet));
     }
     return content(o.courses.length, `${plural(o.courses.length, 'formation', 'formations')}, ${o.counts.upToDate} sur ${plural(o.counts.people, 'personne à jour', 'personnes à jour')}.`, trainingList(o));
+  }
+  if (key === 'guests') {
+    const { config } = resolveGuestsConfig(def);
+    if (!config) throw unset('le programme et les invités');
+    const programme = config.programme ? programmeOverview(def, config.programme, items) : null;
+    const guests = config.guests ? guestsOverview(def, config.guests, items) : null;
+    if (p.arrivals) {
+      if (!guests) throw unset('les invités');
+      return content(guests.counts.coming, `${plural(guests.counts.expected, 'personne attendue', 'personnes attendues')}, accompagnants compris.`, arrivalsList(guests, programme));
+    }
+    const said = [programme && plural(programme.moments.length, 'temps du programme', 'temps du programme'), guests && `${guests.counts.coming} réponses « vient » sur ${plural(guests.counts.guests, 'invité', 'invités')}`].filter(Boolean);
+    return content((programme?.moments.length ?? 0) + (guests?.counts.guests ?? 0), `${said.join(', ')}.`, guestsList(programme, guests));
   }
   if (key === 'visits') {
     const { config } = resolveVisitsConfig(def);

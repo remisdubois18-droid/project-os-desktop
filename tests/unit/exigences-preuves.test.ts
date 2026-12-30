@@ -1,6 +1,6 @@
 /** D-799, D-800 : couverture d'une exigence, validité et suite des preuves, contrôles, rappels, exemple du Studio. Aujourd'hui : lundi 28/12/2026. */
 import { describe, expect, it } from 'vitest';
-import { checkFields, complianceDeadlines, complianceOverview, proofPreset, renewalPreset, resolveComplianceConfig, validateComplianceBlock, validateComplianceConfig, withRecommendedCompliance, type ComplianceConfig } from '../../src/core/compliance';
+import { checkFields, complianceDeadlines, complianceOverview, heldText, proofPreset, renewalPreset, resolveComplianceConfig, validateComplianceBlock, validateComplianceConfig, withRecommendedCompliance, type ComplianceConfig } from '../../src/core/compliance';
 import type { FieldValues, Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
@@ -22,6 +22,36 @@ const cover = (...proofs: Item[]) => {
   return [r.cover, r.until];
 };
 const status = (ref: string, ...items: Item[]) => run(...items).proofs.find((p) => p.ref === ref)!.status;
+
+/** D-1116 : une exigence qui demande plusieurs preuves valables en même temps. */
+describe('plusieurs preuves pour une exigence', () => {
+  const two = (...proofs: Item[]) => {
+    const r = run(exi('EX-1', { preuves_demandees: 2 }), ...proofs).requirements[0]!;
+    return [r.cover, r.until, heldText(r)];
+  };
+  it('compte les preuves valables aujourd’hui, et s’arrête à la fin de la deuxième', () => {
+    expect(two()).toEqual(['none', null, '0 sur 2']);
+    expect(two(pr('PR-1', { valable_au: '2027-12-31' }))).toEqual(['partial', null, '1 sur 2']);
+    expect(two(pr('PR-1', { valable_au: '2027-12-31' }), pr('PR-2', { valable_au: '2027-06-30' }))).toEqual(['covered', '2027-06-30', '2 sur 2']);
+    expect(two(pr('PR-1'), pr('PR-2', { valable_au: '2027-01-05' }), pr('PR-3', { valable_au: '2027-06-30' }))).toEqual(['covered', '2027-06-30', '2 sur 2']);
+    expect(two(pr('PR-1'), pr('PR-2'))).toEqual(['covered', null, '2 sur 2']);
+  });
+  it('une preuve et son renouvellement ne comptent que pour une', () => {
+    const now = pr('PR-1', { valable_au: '2027-03-31' });
+    const next = pr('PR-2', { valable_du: '2026-12-01', valable_au: '2027-12-31', remplace: 'id-PR-1' });
+    expect(two(now, next)).toEqual(['partial', null, '1 sur 2']);
+    expect(two(now, next, pr('PR-3', { valable_au: '2027-09-30' }))).toEqual(['covered', '2027-09-30', '2 sur 2']);
+  });
+  it('incomplète, elle est comptée parmi les exigences non couvertes ; un nombre vide ou nul vaut une preuve', () => {
+    expect(run(exi('EX-1', { preuves_demandees: 2 }), pr('PR-1')).counts).toMatchObject({ covered: 0, uncovered: 1 });
+    for (const preuves_demandees of [null, 0]) expect(run(exi('EX-1', { preuves_demandees }), pr('PR-1')).requirements[0]).toMatchObject({ cover: 'covered', needed: 1 });
+  });
+  it('la preuve ajoutée ne remplace pas d’office celle qui finit : elle peut être celle qui manque', () => {
+    const { proofs } = run(exi('EX-1', { preuves_demandees: 2 }), pr('PR-1', { valable_au: '2027-01-05' }));
+    expect(proofPreset(def, config.proofs[0]!, 'id-EX-1', proofs, 2)!.fields).not.toHaveProperty('remplace');
+    expect(proofPreset(def, config.proofs[0]!, 'id-EX-1', proofs, 1)!.fields).toHaveProperty('remplace');
+  });
+});
 
 describe('couverture d’une exigence', () => {
   it('sans preuve acceptée, elle n’est pas couverte', () => {

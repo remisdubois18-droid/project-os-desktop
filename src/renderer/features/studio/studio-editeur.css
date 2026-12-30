@@ -99,7 +99,7 @@
 .studio-editor .tab-panel fieldset.studio-card:not(.studio-field) > legend:not(.sr-only):has(+ .studio-card-actions) { float: left; max-width: 60%; line-height: 34px; }
 .studio-editor .tab-panel fieldset.studio-card:not(.studio-field) > .studio-card-actions { min-height: 34px; }
 .studio-editor .tab-panel fieldset.studio-card:not(.studio-field) > .studio-card-actions + * { clear: both; }
-.studio-editor :is(.studio-split, .studio-detail) > .studio-card { padding: 0; }
+.studio-editor :is(.studio-split, .studio-detail) > .studio-card { min-width: 0; padding: 0; }
 .studio-editor .studio-card > * + .studio-subtitle, .studio-editor .studio-card > .studio-label[role='group'] { margin-top: 18px; }
 .studio-editor .checkbox > input { flex: none; }
 

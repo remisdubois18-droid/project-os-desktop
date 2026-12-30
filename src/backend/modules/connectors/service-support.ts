@@ -11,7 +11,7 @@ import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/me
 import { CONNECTOR_CATALOG, connectorActivatable, connectorStatusLabel, type CalendarLinkBase, type PlannedSheetRow, type TargetValue } from '../../../core/connectors';
 import type { SourceReading } from './sources/index';
 import { failureCause } from '../../../core/connectors/failure-cause';
-import { icsTable } from '../../../core/imports/ics';
+import { icsTableReadable } from '../../../core/imports/ics';
 import { sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import type { RemoteSnapshot } from './remote';
@@ -265,7 +265,7 @@ export function readIncomingCalendar(path: string) {
   try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
   catch { throw new PosError('VALIDATION', 'Agenda illisible en UTF-8 : réenregistrez-le en iCalendar UTF-8.'); }
   if (text.includes('\0')) throw new PosError('VALIDATION', 'L’agenda contient des caractères nuls : fichier refusé.');
-  return { ...icsTable(text), bytes, sha256: sha256(bytes) };
+  return { ...icsTableReadable(text), bytes, sha256: sha256(bytes) };
 }
 
 /** Analyse complète : résultat public et données d'exécution. */

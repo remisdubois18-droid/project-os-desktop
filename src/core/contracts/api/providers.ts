@@ -280,6 +280,11 @@ export const providersParams = {
     localWavPath: z.string().min(1).max(600).optional(),
   }),
   /**
+   * Dictée courte (D-1104) : le son préparé par l'écran (WAV 16 kHz mono) est lu par le moteur de ce poste, et par lui seul. Le fichier de travail
+   * est effacé aussitôt ; ni son, ni texte, ni trace ne sont gardés. Rend le texte, à relire par la personne.
+   */
+  'providers.dictate': z.strictObject({ wav: z.instanceof(Uint8Array) }),
+  /**
    * Envois d'assistants (réussis et échoués), du plus récent au plus ancien. Seulement les envois de `providers.run`
    * (« Réunion — actions ») : les demandes de `providers.ask` sont listées par `providers.askRuns`.
    */
@@ -548,6 +553,10 @@ export interface AskPreview {
   notSent: { label: string; reason: 'limit'; count: number }[];
   /** Mentions fixes montrées avec l'aperçu. */
   notices: string[];
+  /** Valeurs remplacées par des étiquettes, par genre (D-1011) ; `null` : la demande reste sur ce poste, rien n'est masqué. */
+  masked: { label: string; count: number }[] | null;
+  /** Un projet de la demande veut son aperçu à chaque question (D-1011) ; toujours faux pour une IA de ce poste. */
+  mustShow: boolean;
   /** Adresse appelée, en-têtes (secrets masqués) et corps exact envoyé. */
   request: { method: string; url: string; headers: Record<string, string>; body: string };
   /** Nombre total de caractères envoyés. */
@@ -599,6 +608,8 @@ export interface AskSourceRef {
    */
   projectId?: string;
   label?: string;
+  /** Ce que la réponse dit de contraire à l'élément (D-1013), en phrases ; absent : rien de contraire n'a été relevé. */
+  gaps?: string[];
 }
 
 /** Réponse de l'assistant : texte simple, non officiel, rendu au seul compte qui a posé la question. */
@@ -661,6 +672,7 @@ export interface TranscribeResult {
 
 export interface ProvidersResults {
   'providers.transcribe': TranscribeResult;
+  'providers.dictate': { text: string };
   'providers.catalog': ProvidersCatalog;
   'providers.list': ProviderConfig[];
   'providers.get': ProviderConfig;

@@ -215,12 +215,13 @@ export const HOW_TO: readonly HowTo[] = [
   {
     id: 'toutes-taches',
     title: 'Voir les tâches de tous les projets',
-    words: 'tache toute tous projet ensemble commun kanban calendrier planning vue globale',
+    words: 'tache toute tous projet ensemble commun liste trier kanban calendrier planning vue globale',
     entry: 'all-tasks',
     from: ['all-tasks'],
     steps: [
-      'Dans la partie « Portefeuille », ouvrez « Toutes les tâches ». En haut à droite, choisissez « Kanban », « Calendrier » ou « Planning ».',
+      'Dans la partie « Portefeuille », ouvrez « Toutes les tâches ». En haut à droite, choisissez « Liste », « Kanban », « Calendrier » ou « Planning ».',
       'Filtrez par projet, par responsable ou par échéance. Dans le Kanban, « Ranger par projet » fait un tableau pour chaque projet.',
+      'Dans la Liste, cliquez un titre de colonne pour trier, ou une case pour la corriger.',
       'Dans le Kanban, glissez une carte vers une autre colonne : son statut change aussi dans son projet. Dans le Calendrier, glisser change la date.',
       'Cliquez un élément pour ouvrir sa fiche. En la fermant, vous revenez ici.',
     ],

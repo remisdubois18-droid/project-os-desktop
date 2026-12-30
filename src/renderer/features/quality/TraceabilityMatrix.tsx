@@ -4,11 +4,13 @@
  * ligne et de colonne), thème clair et sombre par les jetons du produit, imprimable avec l'onglet. Calcul : `traceabilityMatrix`
  * (pur). Export Excel ou PDF : hors mission (BAO-16).
  */
+import { useMemo } from 'react';
 import type { Item, Link } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { OUTCOME_LABELS, type Outcome } from '../../../core/quality/campaigns';
 import type { QualityConfig } from '../../../core/quality/config';
 import { traceabilityMatrix, type TraceMatrix, type TraceTest } from '../../../core/quality/traceability';
+import { MoreItem, MoreCards, useSliced } from '../../components/slice-row';
 import { plural } from '../../components/text';
 import type { ProjectContext } from '../types';
 
@@ -61,8 +63,10 @@ function Refs({ ctx, ids, byId }: { ctx: Pick<ProjectContext, 'openItem'>; ids: 
 }
 
 export function TraceabilityMatrix({ ctx, def, config, items, links }: { ctx: Pick<ProjectContext, 'openItem'>; def: MethodDefinition; config: QualityConfig; items: Item[]; links: readonly Link[] }) {
-  const m = traceabilityMatrix(def, config, items, links);
-  const byId = new Map(items.map((i) => [i.id, i]));
+  const m = useMemo(() => traceabilityMatrix(def, config, items, links), [def, config, items, links]);
+  const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  const cut = useSliced();
+  const [rows, orphans, hidden] = [cut(m.rows, 'exigences'), cut(m.orphanTests, 'sans-exigence'), cut(m.hiddenRequirementTests, 'non-visible')];
   const summary = matrixSummary(m);
   return (
     <section className="quality-block" aria-labelledby="quality-matrix-title" data-quality="matrice">
@@ -86,7 +90,7 @@ export function TraceabilityMatrix({ ctx, def, config, items, links }: { ctx: Pi
                 <th scope="col">Réserves</th>
               </tr>
             </thead>
-            {m.rows.map((r) => {
+            {rows.shown.map((r) => {
               const span = Math.max(1, r.tests.length);
               const head = (
                 <th scope="rowgroup" rowSpan={span}>
@@ -134,6 +138,15 @@ export function TraceabilityMatrix({ ctx, def, config, items, links }: { ctx: Pi
                 </tbody>
               );
             })}
+            {rows.rest > 0 && (
+              <tbody>
+                <tr>
+                  <td colSpan={6}>
+                    <MoreCards slice={rows} what="exigences" rows="tr[data-requirement]" />
+                  </td>
+                </tr>
+              </tbody>
+            )}
           </table>
         </div>
       )}
@@ -141,11 +154,12 @@ export function TraceabilityMatrix({ ctx, def, config, items, links }: { ctx: Pi
         <div data-quality="sans-exigence">
           <h3 className="quality-flag">{ORPHANS_TITLE}</h3>
           <ul>
-            {m.orphanTests.map((t) => (
+            {orphans.shown.map((t) => (
               <li key={t.id} data-test={t.ref}>
                 <Ref ctx={ctx} item={byId.get(t.id)} id={t.id} /> {t.title} — <Result t={t} byId={byId} />
               </li>
             ))}
+            <MoreItem slice={orphans} what="cas de test" />
           </ul>
         </div>
       )}
@@ -154,11 +168,12 @@ export function TraceabilityMatrix({ ctx, def, config, items, links }: { ctx: Pi
           <h3>{HIDDEN_REQUIREMENT_TITLE}</h3>
           <p className="small muted">{HIDDEN_REQUIREMENT_HINT}</p>
           <ul>
-            {m.hiddenRequirementTests.map((t) => (
+            {hidden.shown.map((t) => (
               <li key={t.id} data-test={t.ref}>
                 <Ref ctx={ctx} item={byId.get(t.id)} id={t.id} /> {t.title} — <Result t={t} byId={byId} />
               </li>
             ))}
+            <MoreItem slice={hidden} what="cas de test" />
           </ul>
         </div>
       )}

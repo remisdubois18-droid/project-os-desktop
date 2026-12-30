@@ -21,7 +21,14 @@ export interface DiagramNodeData extends Record<string, unknown> {
   /** Organigramme : les liens partent du bas et arrivent en haut. */
   vertical: boolean;
   connectable: boolean;
+  /** Remarque du contrôle de la procédure (D-962) ; `null` : rien à signaler. */
+  issue: string | null;
+  /** Côtés où « + » crée la forme suivante (D-961) ; vide hors d'une forme choisie seule. */
+  next: readonly ('right' | 'bottom')[];
 }
+
+const NOT_ADDED: DiagramNodeData['next'] = [];
+const NONE: ReadonlyMap<string, string> = new Map();
 
 
 export interface LaneNodeData extends Record<string, unknown> {
@@ -35,7 +42,9 @@ export type DiagramFlowNode = Node<DiagramNodeData, 'diagram'> | Node<LaneNodeDa
 
 export const laneNodeId = (laneId: string) => `lane:${laneId}`;
 
-export function toFlowNodes(model: DiagramModel, selectedId: string | null, taskLabelOf: (itemId: string) => string, readOnly: boolean, taskFactsOf: (itemId: string) => readonly TaskFact[] = () => []): DiagramFlowNode[] {
+/** `selected` : la forme choisie, ou plusieurs (D-960). */
+export function toFlowNodes(model: DiagramModel, selected: string | readonly string[] | null, taskLabelOf: (itemId: string) => string, readOnly: boolean, taskFactsOf: (itemId: string) => readonly TaskFact[] = () => [], issues: ReadonlyMap<string, string> = NONE, nextOf: (id: string) => DiagramNodeData['next'] = () => NOT_ADDED): DiagramFlowNode[] {
+  const chosen = new Set(selected === null ? [] : typeof selected === 'string' ? [selected] : selected);
   const out: DiagramFlowNode[] = [];
   const bands = laneBands(model);
   if (bands.length > 0) {
@@ -51,6 +60,8 @@ export function toFlowNodes(model: DiagramModel, selectedId: string | null, task
         connectable: false,
         focusable: false,
         zIndex: -1,
+        // Le fond d'un couloir laisse passer les gestes : cadre de choix, forme lâchée.
+        style: { pointerEvents: 'none' },
         ariaLabel: `Couloir : ${displayLabel(band.label)}`,
       });
     }
@@ -65,22 +76,25 @@ export function toFlowNodes(model: DiagramModel, selectedId: string | null, task
       id: n.id,
       type: 'diagram',
       position: { x: n.x, y: n.y },
-      data: { label: displayLabel(n.label), shape, color: n.color ?? 'neutral', w: box.w, h: box.h, task, facts, detail, vertical: model.kind === 'orgchart', connectable: !readOnly },
+      data: { label: displayLabel(n.label), shape, color: n.color ?? 'neutral', w: box.w, h: box.h, task, facts, detail, vertical: model.kind === 'orgchart', connectable: !readOnly, issue: issues.get(n.id) ?? null, next: !readOnly && chosen.size === 1 && chosen.has(n.id) ? nextOf(n.id) : NOT_ADDED },
       width: box.w,
       height: box.h,
       draggable: !readOnly,
-      selected: n.id === selectedId,
+      selected: chosen.has(n.id),
       focusable: false,
       zIndex: 1,
-      ariaLabel: `${SHAPE_NAMES[shape]} : ${displayLabel(n.label)}${detail ? `, ${detail}` : ''}${task ? `, reliée à la tâche ${task}` : ''}${facts.length ? `, ${facts.map((f) => f.text).join(', ')}` : ''}`,
+      ariaLabel: `${SHAPE_NAMES[shape]} : ${displayLabel(n.label)}${detail ? `, ${detail}` : ''}${task ? `, reliée à la tâche ${task}` : ''}${facts.length ? `, ${facts.map((f) => f.text).join(', ')}` : ''}${issues.has(n.id) ? `, à vérifier : ${issues.get(n.id)}` : ''}`,
     });
   }
   return out;
 }
 
-export function toFlowEdges(model: DiagramModel): Edge[] {
+export const linkId = (from: string, to: string) => `e:${from}>${to}`;
+
+/** `selected` : flèche choisie (D-961). */
+export function toFlowEdges(model: DiagramModel, selected: { from: string; to: string } | null = null): Edge[] {
   const ids = new Set(model.nodes.map((n) => n.id));
-  const heights = new Map(model.nodes.map((n) => [n.id, nodeBox(model, n).h]));
+  const diamonds = new Set(model.nodes.filter((n) => shapeOf(model, n) === 'decision').map((n) => n.id));
   const out: Edge[] = [];
   // Arbre (carte d'idées, organigramme) : traits sans pointe, du parent à l'enfant.
   for (const n of model.nodes) {
@@ -91,14 +105,14 @@ export function toFlowEdges(model: DiagramModel): Edge[] {
     if (!ids.has(e.from) || !ids.has(e.to)) continue;
     const label = e.label?.trim();
     out.push({
-      id: `e:${e.from}>${e.to}`,
+      id: linkId(e.from, e.to),
       source: e.from,
       target: e.to,
       type: 'link',
       selectable: false,
       focusable: false,
-      className: 'diagram-edge diagram-edge--link',
-      data: { sourceHeight: heights.get(e.from), targetHeight: heights.get(e.to) },
+      className: `diagram-edge diagram-edge--link${selected?.from === e.from && selected.to === e.to ? ' is-selected' : ''}`,
+      data: { fromDiamond: diamonds.has(e.from), toDiamond: diamonds.has(e.to) },
       markerEnd: { type: MarkerType.ArrowClosed, width: 18, height: 18 },
       ...(label ? { label } : {}),
     });

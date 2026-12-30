@@ -18,6 +18,7 @@
 | `npm run lint:boundaries` | Frontières d'architecture et isolement des modules ; une exception morte (fichier absent, passage ou nom plus emprunté) fait échouer |
 | `npm run lint:taille` | Taille des fichiers : 1 500 lignes dans `src/`, 2 000 dans `tests/` ; plafonds des fichiers tolérés à abaisser quand ils raccourcissent |
 | `npm run mesures` | À la demande seulement (jamais programmé) : build + banc du Studio et parcours de qualité de `tests/qualite/` ; chiffres de référence dans `docs/STATUS.md` |
+| `npm run essai:coupure` | À la demande seulement (jamais programmé), sous Linux en `root` : dix coupures de courant simulées pendant que l'application écrit, en une minute environ ; chaque geste confirmé est ensuite cherché (D-1033). `-- 30` pour trente coupures. Sans les droits de monter un disque, l'essai dit qu'il n'est pas joué et sort en 2 |
 | `npm test` | Tests unitaires et d'intégration (Vitest, backend réel sur SQLite temporaire) |
 | `npm run test:rapide` | Suite rapide (US-024) : `tests/unit` et `tests/unit-web` sauf les fichiers les plus longs, plus les essais d'API des parcours principaux ; ~4 min 20 s sur 4 cœurs, contre ~26 min pour `npm test`. Liste : `INCLUDE_RAPIDE` et `EXCLURE_RAPIDE` de `tests/helpers/config-essais.mts`. Pour corriger vite ; la suite complète reste la preuve avant fusion |
 | `npx vitest run --shard=1/4` | Une part sur quatre de la suite complète (de même `2/4` à `4/4`), pour la répartir sur plusieurs machines |

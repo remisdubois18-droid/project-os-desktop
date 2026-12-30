@@ -284,6 +284,15 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
     });
   // Compte Google ou Microsoft pas encore connecté : rien à tester ni à lire, seul « Se connecter » est montré.
   const unreachable = !!login && !a.hasSecret;
+  // Courriel de test (D-1022) : à l'adresse d'expédition du compte, dès que la messagerie peut envoyer.
+  const sendable = !!a.smtp && (a.hasSecret || !mailNeedsSecret(a));
+  const sendTest = () =>
+    run(async () => {
+      setNotice(null);
+      const sent = await call('connectors.mailTestSend', { id: a.id });
+      sends.reload();
+      setNotice(`Courriel de test envoyé à ${sent.recipients.join(', ')}. Vérifiez qu’il arrive dans votre boîte.`);
+    });
   const rare: RareGesture[] = a.archivedAt
     ? []
     : [
@@ -321,6 +330,11 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
             {!unreachable && (
               <Button size="sm" disabled={busy} onClick={() => void run(async () => setTest(await call('connectors.mailTest', { id: a.id })))}>
                 Tester
+              </Button>
+            )}
+            {sendable && (
+              <Button size="sm" disabled={busy} onClick={() => void sendTest()}>
+                M’envoyer un courriel de test
               </Button>
             )}
             {a.imap && !unreachable && (
@@ -362,6 +376,7 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
           )}
           {choosingFolder && a.imap && a.hasSecret && <FolderChoice account={a} onChanged={onChanged} onClose={() => setChoosingFolder(false)} />}
           {test && <TestResult test={test} mark="mail" />}
+          {sendable && sends.data && !sends.data.some((x) => x.outcome === 'sent') && !notice && <p className="muted small">Rien n’est encore parti de cette messagerie. Envoyez-vous un courriel de test pour vérifier l’envoi.</p>}
           {notice && (
             <p role="status" className="small">
               {notice}

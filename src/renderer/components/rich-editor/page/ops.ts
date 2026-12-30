@@ -4,7 +4,8 @@ import { NATIVE_DEPTH_MAX, NATIVE_LIMITS, type NativeAlign, type NativeBlock } f
 import { imageText, numberMark, paintOf, type Paint } from '../../../../core/documents/native-spans';
 import { flatLive } from '../../../../core/documents/live-flat';
 import { $wholeSlots, $writtenText } from '../SlotNode';
-import { $createRichLinkNode } from '../RichLinkNode';
+import { $createPageLinkNode, $createRichLinkNode } from '../RichLinkNode';
+import { citeAddress, citeText, type CiteChoice } from '../../../../core/documents/citations';
 import { $blockOf, $nodeOf, inkStyle, isWritten, paintOfStyle, type Pick, type Placed } from './convert';
 import { $createPageTextNode, alignedAs, $isPageNode, $isPageTextNode, isListed, PLAIN, type PageNode, type PageTextNode, type TextShape } from './nodes';
 
@@ -564,6 +565,17 @@ export function $pasteLink(raw: string): boolean {
   link.append($createTextNode(words && !words.includes('\n') ? words : address));
   selection.insertNodes([link]);
   return true;
+}
+
+/** Pose la fiche citée au curseur, suivie d'un blanc (D-1080). */
+export function $insertCite(cite: CiteChoice): void {
+  const selection = $getSelection();
+  const link = $createPageLinkNode(citeAddress(cite.id));
+  if (!link || !$isRangeSelection(selection)) return;
+  link.append($createTextNode(citeText(cite)));
+  const space = $createTextNode(' ');
+  selection.insertNodes([link, space]);
+  space.selectEnd();
 }
 
 /** Garde de structure : la racine ne porte que des blocs de page, et la page n'est jamais vide. */

@@ -14,9 +14,11 @@
  * le recréant (le serveur refuse toujours un cycle).
  */
 import type { FieldValue, Item, Link } from '../../../../core/contracts/entities';
-import { progressOf, type ActualProgress } from '../../../../core/domain/actual-progress';
+import { isEmptyProgress, progressOf, type ActualProgress } from '../../../../core/domain/actual-progress';
+import { hasScheduling, schedulingOf } from '../../../../core/domain/task-constraint';
 import { effectiveTiming, type DependencyType } from '../../../../core/domain/link-timing';
 import { DEPENDENCY_KIND } from '../../../../core/portfolio/dependencies';
+import type { RowPlace, RowStep } from '../views/plan-rows';
 import type { Atomic } from '../../../api/atomic';
 import { refusalText } from '../../../api/refusal';
 import { CHANGED_BY_HAND, CHANGED_SINCE, LINK_CHANGED_SINCE, LINK_EXISTS, LINK_GONE, LINK_REPLACED_UNDONE, LINK_SAME } from './gantt-messages';
@@ -29,10 +31,12 @@ export type GanttCall = {
   (method: 'items.update', params: { id: string; rev: number; fields: Record<string, string | null>; undo?: true }): Promise<Item>;
   (method: 'items.create', params: { projectId: string; typeKey: string; title: string; fields: Record<string, FieldValue> }): Promise<Item>;
   (method: 'items.delete', params: { id: string; rev: number }): Promise<unknown>;
+  (method: 'items.restore', params: { id: string; rev: number }): Promise<Item>;
   (method: 'links.create', params: { projectId: string; fromId: string; toId: string; kind: string; dependencyType?: DependencyType; lagDays?: number }): Promise<Link>;
   (method: 'links.delete', params: { id: string }): Promise<null>;
   (method: 'links.update', params: { id: string; dependencyType?: DependencyType; lagDays?: number }): Promise<Link>;
   (method: 'links.list', params: { projectId: string; kind: string }): Promise<Link[]>;
+  (method: 'items.setPlanPlace', params: { id: string; parentId?: string | null; planRank: string | null }): Promise<Item>;
   (method: 'items.setProgress', params: { id: string; percentComplete: number; actualStart: string | null; actualEnd: string | null }): Promise<Item>;
 };
 
@@ -76,6 +80,8 @@ export interface LinkDeletedUndo {
   /** GANTT-LIENS : un lien typé retiré se recrée avec son type (absents pour « fin → début, 0 jour »). */
   dependencyType?: DependencyType;
   lagDays?: number;
+  /** D-940 : identifiant qu'avait le lien ; recréé, il en reçoit un autre, et les gestes plus anciens de la suite doivent le suivre. */
+  linkId?: string;
 }
 /** GANTT-LIENS : type ou décalage changé ; l'annulation relit le lien et ne remet l'avant que s'il porte encore l'après. */
 export interface LinkUpdatedUndo {
@@ -88,7 +94,7 @@ export interface LinkUpdatedUndo {
 /** GANTT-LIENS : un geste (ou un lien ajouté ou changé) et les dates repoussées, annulés en un seul « Annuler » ; `steps` dans l'ordre d'écriture. */
 export interface ShiftUndo {
   kind: 'shift';
-  link?: LinkCreatedUndo | LinkUpdatedUndo;
+  link?: LinkCreatedUndo | LinkUpdatedUndo | LinkDeletedUndo;
   steps: DatesUndo[];
 }
 /** D-333 : avancement réel saisi ; l'annulation relit l'élément et ne remet l'avant que s'il porte encore l'après. */
@@ -104,7 +110,18 @@ export interface CreatedUndo {
   itemId: string;
   rev: number;
 }
-export type GanttUndo = CreatedUndo | DatesUndo | LinkCreatedUndo | LinkDeletedUndo | LinkUpdatedUndo | ShiftUndo | ProgressUndo;
+/** D-940 : ajout annulé ; « Rétablir » ressort l'élément de la corbeille, s'il n'y a pas été changé. */
+export interface RemovedUndo {
+  kind: 'removed';
+  itemId: string;
+  rev: number;
+}
+/** D-945 : lignes rangées ; chacune ne revient à sa place que si elle est encore là où ce geste l'a mise. */
+export interface PlacedUndo {
+  kind: 'placed';
+  steps: RowStep[];
+}
+export type GanttUndo = PlacedUndo | CreatedUndo | RemovedUndo | DatesUndo | LinkCreatedUndo | LinkDeletedUndo | LinkUpdatedUndo | ShiftUndo | ProgressUndo;
 
 /** Compte rendu d'une annulation composée : éléments remis, éléments gardés (changés depuis) et pourquoi. */
 export interface UndoReport {
@@ -222,74 +239,203 @@ export async function writeShift(
   return { steps, failed: null };
 }
 
+/**
+ * Ce que rend une annulation (D-940) : son compte rendu, le geste inverse (« Rétablir », ou « Annuler » après « Rétablir ») et, pour un lien recréé,
+ * son nouvel identifiant, à reporter sur les gestes plus anciens de la suite.
+ */
+export type Reverted =
+  | { ok: true; report: UndoReport | null; inverse: GanttUndo | null; relinked?: { from: string; to: string }; again?: boolean; /** Part du geste qu'un refus passager a empêché de remettre. */ rest?: ShiftUndo }
+  /** `again` : rien n'a été remis et le refus peut être passager, le geste reste dans la suite. */
+  | { ok: false; why: string; again: boolean };
+
+export interface RevertOptions {
+  onSaved?: ((saved: Item) => void) | undefined;
+  /** Place d'une ligne remise (D-945) : elle ne change pas la révision, la vue la garde à part. */
+  onPlaced?: ((saved: Item) => void) | undefined;
+  /** Lot de l'écran : les lignes rangées reviennent toutes, ou aucune. */
+  atomic?: Atomic<GanttCall> | undefined;
+  /** « Rétablir » refait le geste : le service le reçoit comme un geste, pas comme une annulation (les automatismes repartent). */
+  redo?: boolean | undefined;
+}
+
+const no = (text: string): Reverted => ({ ok: false, why: text, again: false });
+/**
+ * Refus définitifs : recommencer donnerait la même réponse, le geste quitte la suite pour laisser passer les plus anciens. Le reste (disque, espace
+ * fermé, coffre à ouvrir, panne) peut réussir plus tard.
+ */
+const FINAL: readonly unknown[] = ['FORBIDDEN', 'CONFLICT', 'NOT_FOUND', 'VALIDATION', 'IMMUTABLE', 'UNSUPPORTED'];
+const refusedBy = (e: unknown, text = why(e)): Reverted => {
+  const { code, details } = (e ?? {}) as { code?: unknown; details?: { vaultLocked?: unknown } };
+  return { ok: false, why: text, again: !FINAL.includes(code) || details?.vaultLocked === true };
+};
+
 /** Remet les dates d'un élément si elles portent encore ce qui a été écrit ; sinon rien et la raison. */
-async function undoDates(call: GanttCall, undo: DatesUndo, onSaved?: (saved: Item) => void): Promise<Outcome<null>> {
+async function revertDates(call: GanttCall, undo: DatesUndo, o: RevertOptions): Promise<Reverted> {
   const fresh = await call('items.get', { id: undo.itemId });
-  if (fresh.deletedAt) return { ok: false, why: 'l’élément est supprimé' };
+  if (fresh.deletedAt) return no('l’élément est supprimé');
   for (const [key, value] of Object.entries(undo.written)) {
     const now = fresh.fields[key];
-    if ((typeof now === 'string' ? now : null) !== value) return { ok: false, why: CHANGED_SINCE };
+    if ((typeof now === 'string' ? now : null) !== value) return no(CHANGED_SINCE);
   }
-  const saved = await call('items.update', { id: undo.itemId, rev: fresh.rev, fields: { ...undo.before }, undo: true });
-  if (saved && onSaved) onSaved(saved);
-  return { ok: true, value: null };
+  const saved = await call('items.update', { id: undo.itemId, rev: fresh.rev, fields: { ...undo.before }, ...(o.redo ? {} : { undo: true as const }) });
+  if (saved && o.onSaved) o.onSaved(saved);
+  return { ok: true, report: null, inverse: { kind: 'dates', itemId: undo.itemId, written: undo.before, before: undo.written } };
 }
 
 /** Remet l'avant d'un lien changé, seulement s'il porte encore l'après. */
-async function undoLinkUpdate(call: GanttCall, undo: LinkUpdatedUndo): Promise<Outcome<null>> {
+async function revertLinkUpdate(call: GanttCall, undo: LinkUpdatedUndo): Promise<Reverted> {
   const links = await call('links.list', { projectId: undo.projectId, kind: DEPENDENCY_KIND });
   const link = links.find((l) => l.id === undo.linkId);
-  if (!link) return { ok: false, why: LINK_GONE };
+  if (!link) return no(LINK_GONE);
   const now = effectiveTiming({ type: link.dependencyType, lag: link.lagDays });
-  if (now.type !== undo.after.type || now.lag !== undo.after.lag) return { ok: false, why: LINK_CHANGED_SINCE };
+  if (now.type !== undo.after.type || now.lag !== undo.after.lag) return no(LINK_CHANGED_SINCE);
   await call('links.update', {
     id: undo.linkId,
     ...(undo.before.type !== undo.after.type ? { dependencyType: undo.before.type } : {}),
     ...(undo.before.lag !== undo.after.lag ? { lagDays: undo.before.lag } : {}),
   });
-  return { ok: true, value: null };
+  return { ok: true, report: null, inverse: { ...undo, before: undo.after, after: undo.before } };
 }
 
 /**
  * Retire le lien ajouté (relance 2) : s'il a été remplacé par le même lien posé sur un autre poste (même paire, autre identifiant, règle du rejeu), c'est
  * ce lien qui est retiré, et la note le dit ; sans lien de la paire : « le lien n'existe plus ».
  */
-async function undoLinkCreated(call: GanttCall, undo: LinkCreatedUndo): Promise<Outcome<string | null>> {
-  if (undo.pair) {
-    const links = await call('links.list', { projectId: undo.pair.projectId, kind: DEPENDENCY_KIND });
-    if (!links.some((l) => l.id === undo.linkId)) {
-      const same = links.find((l) => l.fromId === undo.pair!.succ && l.toId === undo.pair!.pred);
-      if (!same) return { ok: false, why: LINK_GONE };
-      await call('links.delete', { id: same.id });
-      return { ok: true, value: LINK_REPLACED_UNDONE };
-    }
+async function revertLinkCreated(call: GanttCall, undo: LinkCreatedUndo): Promise<Reverted> {
+  const { pair } = undo;
+  try {
+    const links = pair ? await call('links.list', { projectId: pair.projectId, kind: DEPENDENCY_KIND }) : [];
+    const own = links.find((l) => l.id === undo.linkId);
+    const found = own ?? (pair && links.find((l) => l.fromId === pair.succ && l.toId === pair.pred));
+    if (pair && !found) return no(LINK_GONE);
+    const linkId = found?.id ?? undo.linkId;
+    await call('links.delete', { id: linkId });
+    const timing = timingParams(effectiveTiming({ type: found?.dependencyType, lag: found?.lagDays }));
+    return {
+      ok: true,
+      report: pair && !own ? { restored: 0, kept: [], linkNote: LINK_REPLACED_UNDONE } : null,
+      inverse: pair ? { kind: 'link-deleted', ...pair, ...timing, linkId } : null,
+    };
+  } catch (e) {
+    return refusedBy(e, linkWhyOf(e));
   }
-  await call('links.delete', { id: undo.linkId });
-  return { ok: true, value: null };
+}
+
+/** Recrée un lien retiré, avec son type et son décalage. */
+async function revertLinkDeleted(call: GanttCall, undo: LinkDeletedUndo): Promise<Reverted> {
+  const { projectId, pred, succ, linkId, dependencyType, lagDays } = undo;
+  const timing = timingParams({ ...(dependencyType ? { type: dependencyType } : {}), ...(lagDays !== undefined ? { lag: lagDays } : {}) });
+  const link = await call('links.create', { projectId, fromId: succ, toId: pred, kind: DEPENDENCY_KIND, ...timing });
+  const id = link?.id;
+  return {
+    ok: true,
+    report: null,
+    inverse: id ? { kind: 'link-created', linkId: id, pair: { projectId, pred, succ } } : null,
+    ...(id && linkId ? { relinked: { from: linkId, to: id } } : {}),
+  };
 }
 
 /**
  * Annule un geste composé (GANTT-LIENS) : à rebours, chaque élément relu et remis s'il porte encore ce qui a été écrit (sinon gardé, et dit) ; puis le
- * lien (retiré s'il a été créé, remis à l'avant s'il a été changé). Ne lève jamais.
+ * lien (retiré s'il a été créé, remis à l'avant s'il a été changé). Ne lève jamais. L'inverse ne porte que ce qui a vraiment été remis.
  */
-async function undoShift(call: GanttCall, undo: ShiftUndo, onSaved?: (saved: Item) => void): Promise<Outcome<UndoReport>> {
+async function revertShift(call: GanttCall, undo: ShiftUndo, o: RevertOptions): Promise<Reverted> {
   const report: UndoReport = { restored: 0, kept: [] };
+  const steps: DatesUndo[] = [];
+  const waiting: DatesUndo[] = [];
+  let again = undo.steps.length > 0 || undo.link !== undefined;
   for (const step of [...undo.steps].reverse()) {
-    try {
-      const r = await undoDates(call, step, onSaved);
-      if (r.ok) report.restored += 1;
-      else report.kept.push({ itemId: step.itemId, why: r.why === CHANGED_SINCE ? CHANGED_BY_HAND : r.why });
-    } catch (e) {
-      report.kept.push({ itemId: step.itemId, why: why(e) });
-    }
+    const r = await revertDates(call, step, o).catch((e: unknown) => refusedBy(e));
+    if (r.ok) {
+      report.restored += 1;
+      steps.push(r.inverse as DatesUndo);
+    } else report.kept.push({ itemId: step.itemId, why: r.why === CHANGED_SINCE ? CHANGED_BY_HAND : r.why });
+    if (!r.ok && r.again) waiting.unshift(step);
+    again &&= !r.ok && r.again;
   }
+  let link: ShiftUndo['link'];
+  let relinked: { from: string; to: string } | undefined;
+  let linkWaits = false;
   if (undo.link) {
     // Le lien qui ne revient pas ne fait pas perdre le compte des dates remises et gardées (relance 1) : la raison s'ajoute au compte rendu.
-    const r = undo.link.kind === 'link-created' ? await undoLinkCreated(call, undo.link).catch((e: unknown) => ({ ok: false as const, why: linkWhyOf(e) })) : await undoChange(call, undo.link);
+    const r = await revertGesture(call, undo.link, o);
     if (!r.ok) report.linkWhy = r.why;
-    else if (typeof r.value === 'string') report.linkNote = r.value;
+    else {
+      link = (r.inverse ?? undefined) as ShiftUndo['link'];
+      relinked = r.relinked;
+      if (r.report?.linkNote) report.linkNote = r.report.linkNote;
+    }
+    linkWaits = !r.ok && r.again;
+    again &&= linkWaits;
   }
-  return { ok: true, value: report };
+  const rest: ShiftUndo | null = !again && (waiting.length > 0 || linkWaits) ? { kind: 'shift', steps: waiting, ...(linkWaits ? { link: undo.link! } : {}) } : null;
+  const inverse: ShiftUndo | null = steps.length > 0 || link ? { kind: 'shift', steps, ...(link ? { link } : {}) } : null;
+  return { ok: true, report, inverse, ...(relinked ? { relinked } : {}), ...(again ? { again } : {}), ...(rest ? { rest } : {}) };
+}
+
+const isAt = (item: Item, place: RowPlace): boolean => (item.planRank ?? null) === place.planRank && (place.parentId === undefined || (item.parentId ?? null) === place.parentId);
+
+/** `onSaved` reçoit chaque élément une fois le lot validé. */
+async function placeAll(steps: readonly RowStep[], atomic: Atomic<GanttCall>, onSaved?: (saved: Item) => void): Promise<PlacedUndo> {
+  const saved = await atomic(async (inBatch) => {
+    const out: Item[] = [];
+    for (const s of steps) out.push(await inBatch('items.setPlanPlace', { id: s.itemId, ...s.after }));
+    return out;
+  });
+  if (onSaved) for (const s of saved) if (s) onSaved(s);
+  return { kind: 'placed', steps: [...steps] };
+}
+
+/** Écrit la place de chaque ligne, toutes ou aucune (D-945). */
+export async function writePlaces(...a: Parameters<typeof placeAll>): Promise<Outcome<PlacedUndo>> {
+  try {
+    return { ok: true, value: await placeAll(...a) };
+  } catch (e) {
+    return { ok: false, why: why(e) };
+  }
+}
+
+/** Remet chaque ligne à sa place d'avant, à rebours ; aucune si l'une d'elles a été rangée ailleurs depuis. */
+async function revertPlaces(call: GanttCall, undo: PlacedUndo, o: RevertOptions): Promise<Reverted> {
+  const back = [...undo.steps].reverse();
+  for (const s of back) {
+    const now = await call('items.get', { id: s.itemId });
+    if (now.deletedAt) return no('l’élément est supprimé');
+    if (!isAt(now, s.after)) return no(CHANGED_SINCE);
+  }
+  const steps = back.map((s) => ({ itemId: s.itemId, before: s.after, after: s.before }));
+  return { ok: true, report: null, inverse: await placeAll(steps, o.atomic ?? ((work) => work(call)), o.onPlaced) };
+}
+
+/** Annule un geste et rend son inverse (D-940) ; `ok: false` avec la raison si rien n'a pu être remis. Ne lève jamais. */
+export async function revertGesture(call: GanttCall, undo: GanttUndo, o: RevertOptions = {}): Promise<Reverted> {
+  try {
+    if (undo.kind === 'shift') return await revertShift(call, undo, o);
+    if (undo.kind === 'dates') return await revertDates(call, undo, o);
+    if (undo.kind === 'placed') return await revertPlaces(call, undo, o);
+    if (undo.kind === 'link-created') return await revertLinkCreated(call, undo);
+    if (undo.kind === 'link-updated') return await revertLinkUpdate(call, undo);
+    if (undo.kind === 'link-deleted') return await revertLinkDeleted(call, undo);
+    if (undo.kind === 'created') {
+      const now = await call('items.get', { id: undo.itemId });
+      // L'avancement et les contraintes de date ne changent pas la révision : les nôtres sont déjà annulés à ce point de la suite, ceux qui restent
+      // viennent d'ailleurs.
+      if (now.rev !== undo.rev || !isEmptyProgress(progressOf(now)) || hasScheduling(schedulingOf(now))) return no(CHANGED_BY_HAND);
+      const gone = (await call('items.delete', { id: undo.itemId, rev: undo.rev })) as Item | null;
+      return { ok: true, report: null, inverse: gone ? { kind: 'removed', itemId: undo.itemId, rev: gone.rev } : null };
+    }
+    if (undo.kind === 'removed') {
+      const back = await call('items.restore', { id: undo.itemId, rev: undo.rev });
+      if (o.onSaved) o.onSaved(back);
+      return { ok: true, report: null, inverse: { kind: 'created', itemId: undo.itemId, rev: back.rev } };
+    }
+    const now = progressOf(await call('items.get', { id: undo.itemId }));
+    if (!sameProgress(now, undo.after)) return no(CHANGED_SINCE);
+    await call('items.setProgress', { id: undo.itemId, ...undo.before });
+    return { ok: true, report: null, inverse: { ...undo, before: undo.after, after: undo.before } };
+  } catch (e) {
+    return refusedBy(e);
+  }
 }
 
 /**
@@ -297,37 +443,8 @@ async function undoShift(call: GanttCall, undo: ShiftUndo, onSaved?: (saved: Ite
  * composé (`shift`) rend son compte rendu (éléments remis, éléments gardés) ; les autres rendent `null`.
  */
 export async function undoChange(call: GanttCall, undo: GanttUndo, onSaved?: (saved: Item) => void): Promise<Outcome<UndoReport | null>> {
-  try {
-    if (undo.kind === 'shift') return await undoShift(call, undo, onSaved);
-    if (undo.kind === 'dates') return await undoDates(call, undo, onSaved);
-    if (undo.kind === 'link-created') {
-      const r = await undoLinkCreated(call, undo);
-      return r.ok ? { ok: true, value: r.value ? { restored: 0, kept: [], linkNote: r.value } : null } : r;
-    }
-    if (undo.kind === 'link-updated') return await undoLinkUpdate(call, undo);
-    if (undo.kind === 'created') {
-      const now = await call('items.get', { id: undo.itemId });
-      if (now.rev !== undo.rev) return { ok: false, why: CHANGED_BY_HAND };
-      await call('items.delete', { id: undo.itemId, rev: undo.rev });
-      return { ok: true, value: null };
-    }
-    if (undo.kind === 'progress') {
-      const now = progressOf(await call('items.get', { id: undo.itemId }));
-      if (!sameProgress(now, undo.after)) return { ok: false, why: CHANGED_SINCE };
-      await call('items.setProgress', { id: undo.itemId, ...undo.before });
-      return { ok: true, value: null };
-    }
-    await call('links.create', {
-      projectId: undo.projectId,
-      fromId: undo.succ,
-      toId: undo.pred,
-      kind: DEPENDENCY_KIND,
-      ...timingParams({ ...(undo.dependencyType ? { type: undo.dependencyType } : {}), ...(undo.lagDays !== undefined ? { lag: undo.lagDays } : {}) }),
-    });
-    return { ok: true, value: null };
-  } catch (e) {
-    return { ok: false, why: undo.kind === 'link-created' ? linkWhyOf(e) : why(e) };
-  }
+  const r = await revertGesture(call, undo, { onSaved });
+  return r.ok ? { ok: true, value: r.report } : { ok: false, why: r.why };
 }
 
 const sameProgress = (a: ActualProgress, b: ActualProgress): boolean => a.percentComplete === b.percentComplete && a.actualStart === b.actualStart && a.actualEnd === b.actualEnd;

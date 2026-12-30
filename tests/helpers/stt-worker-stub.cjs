@@ -3,6 +3,7 @@
  * `src/backend/stt-worker.ts` sans modèle ni inférence — les tests d'intégration vérifient le flux (accord à usage
  * unique, confinement, borne, résultat) ; la vérification du moteur réel est faite à part (voir registre/suivi).
  * `POS_STUB_FAIL="kind|message"` force un échec ; `POS_STUB_CRASH=1` fait mourir le processus sans ligne de résultat ;
+ * `POS_STUB_PASSAGE=1` émet un passage avant le résultat ;
  * `POS_STUB_DELAY_MS` retarde la réponse (essais de concurrence et de délai maximal) et fait émettre les lignes de phase
  * (`loading`, `vad`) puis quatre lignes d'avancement réparties sur ce délai.
  */
@@ -39,8 +40,14 @@ if (!job.wavPath || !existsSync(job.wavPath)) {
   out({ ok: false, error: { kind: 'bad_job', message: 'Fichier de travail absent.' } });
   process.exit(1);
 }
+// Qui a parlé (D-1073) : une seule voix, sur tout le son.
+if (job.mode === 'voices') {
+  out({ ok: true, result: { turns: [{ startMs: 0, endMs: 1000, voice: 0 }], seconds: 1 } });
+  process.exit(0);
+}
 const size = readFileSync(job.wavPath).length;
 const finish = () => {
+  if (process.env.POS_STUB_PASSAGE === '1') out({ passage: { startMs: 0, endMs: 900, text: 'transcription locale simulée' } });
   out({ progress: { phase: 'transcribing', done: 1, of: 1 } });
   out({
     ok: true,

@@ -11,6 +11,7 @@ import { AlonePart } from './AlonePart';
 import { ConflictsPart } from './ConflictsPart';
 import { DisputesPart } from './DisputesPart';
 import { ExchangeLine, moveLabel } from './ExchangeLine';
+import { HealthPart } from './HealthPart';
 import { heldNote } from './leave-texts';
 import { MembersPart } from './MembersPart';
 import { PlaceField, type PlaceChoice } from './PlaceField';
@@ -162,6 +163,7 @@ function ActiveTeam({ team }: { team: TeamActiveView }) {
         {part === 'profiles' && <ProfilesPart team={shown} />}
         {part === 'review' && <ReviewPart review={review} />}
       </Tabs>
+      {linked && team.admin && <HealthPart team={team} />}
       {linked && exchange.data && <PlacePart exchange={exchange.data} isOffered={moveLabel(exchange.data) !== null} onMove={move} />}
       {moving && <MoveDialog now={place} onClose={() => setMoving(false)} />}
     </>

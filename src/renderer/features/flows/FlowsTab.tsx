@@ -3,12 +3,12 @@
  * puis ce qui vient de se passer. Les règles des cartes sans statut du Kanban restent dans le tableau (D-112).
  */
 import { useId, useRef, useState } from 'react';
-import { type FlowDuty, type FlowRecord, type FlowRun, type FlowsState } from '../../../core/contracts/api/flows';
+import { type FlowDuty, type FlowRecord, type FlowRun, type FlowSpec, type FlowsState } from '../../../core/contracts/api/flows';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { weekdayOf } from '../../../core/domain/automation-dates';
 import { formatDateFr } from '../../../core/domain/dates';
 import { hourText, WEEKDAYS } from '../../../core/domain/flow-times';
-import { flowRecipes, flowSentence } from '../../../core/domain/flows';
+import { flowRecipes, flowSentence, seemsToWake } from '../../../core/domain/flows';
 import { flowText, offeredFlows, type MethodFlow } from '../../../core/domain/method-flows';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { plural } from '../../../core/domain/text';
@@ -18,12 +18,15 @@ import { formatDateTime } from '../../components/dates';
 import { Sign } from '../../components/icons';
 import { ReadFailed } from '../../components/query-state';
 import { useToast } from '../../components/toast';
+import { PROPOSE_ENTRY, useHasAssistant } from '../../components/ai-propose/use-proposal';
 import { Button, EmptyState, Spinner } from '../../components/ui';
 import { PageActions } from '../../components/page-actions';
 import { PROJECT_PAUSE, PROJECT_RESUME } from '../projects/views/automation-messages';
 import type { ProjectContext } from '../types';
 import { changedElsewhere, newSpec, shapeOf } from './flow-draft';
 import { FlowEditor, type FlowDraft } from './FlowEditor';
+import { ProposeFlowDialog } from './ProposeFlowDialog';
+import { FlowTrialDialog } from './FlowTrial';
 import { kanbanAutomations } from './kanban-automations';
 import { KanbanAutomationsLine } from './KanbanAutomationsLine';
 import './flows.css';
@@ -36,6 +39,8 @@ const RUN_WORDS: Record<FlowRun['status'], string> = { done: 'Fait', failed: 'Pa
 interface Editing {
   flow?: FlowRecord;
   start: FlowDraft;
+  /** Proposé par l'IA : ce qu'elle n'a pas repris. */
+  proposed?: readonly string[];
 }
 
 export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
@@ -49,6 +54,10 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
   const newButtonId = `${id}-new`;
   const focusNew = () => document.getElementById(newButtonId)?.focus();
   const [editing, setEditing] = useState<Editing | null>(null);
+  /** Essai ouvert depuis une ligne : un automatisme de la liste (`id`), ou proposé par la méthode. */
+  const [trying, setTrying] = useState<{ name: string; spec: FlowSpec; id?: string } | null>(null);
+  const [describing, setDescribing] = useState(false);
+  const hasAssistant = useHasAssistant();
   const [allRuns, setAllRuns] = useState(false);
   // Jamais de bouton désactivé pendant l'attente : il perdrait le focus du clavier. Un second geste est ignoré.
   const busy = useRef(false);
@@ -81,9 +90,9 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
     if (refused) toast.error(refusedTitle, [refused]);
     return refused === null;
   };
-  const save = ({ flow, start }: Editing, d: FlowDraft) =>
+  const save = ({ flow, start, proposed }: Editing, d: FlowDraft) =>
     attempt(async () => {
-      const send = (at?: FlowRecord) => call('flow.save', { projectId, ...(at ? { id: at.id, rev: at.rev } : {}), name: d.name, spec: d.spec });
+      const send = (at?: FlowRecord) => call('flow.save', { projectId, ...(at ? { id: at.id, rev: at.rev } : {}), name: d.name, spec: d.spec, ...(d.enabled === undefined ? {} : { enabled: d.enabled }) });
       if (!flow) return send();
       try {
         return await send(flow);
@@ -94,7 +103,7 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
         const latest = (await call('flow.list', { projectId })).flows.find((f) => f.id === flow.id);
         const said = changedElsewhere(flow, latest, def);
         if (said === null) return send(latest);
-        setEditing({ start, ...(latest ? { flow: latest } : {}) });
+        setEditing({ start, ...(proposed ? { proposed } : {}), ...(latest ? { flow: latest } : {}) });
         throw new Error(said);
       }
     });
@@ -115,6 +124,8 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
     const undo = () => void act(() => call('flow.restore', { projectId, id: f.id }), 'L’automatisme n’a pas pu être remis.');
     toast.success('Automatisme supprimé', { actions: [{ label: 'Annuler', run: undo }] });
   };
+
+  const tryOut = (spec: FlowSpec, flowId?: string) => call('flow.preview', { projectId, spec, ...(flowId ? { id: flowId } : {}) });
 
   const state = q.data;
   if (!state) return q.failed ? <ReadFailed what="les automatismes" error={q.error!} onRetry={q.reload} /> : <Spinner />;
@@ -169,6 +180,8 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
                   active={!state.paused && projectWritable(ctx.project)}
                   writable={writable}
                   removable={removable}
+                  unwoken={f.enabled && f.spec ? state.flows.filter((o) => o.id !== f.id && o.enabled && !o.problem && o.spec && seemsToWake(f.spec!, o.spec)) : []}
+                  onTry={() => f.spec && setTrying({ name: f.name, spec: f.spec, id: f.id })}
                   onTakeOver={() => void act(() => call('flow.takeOver', { projectId, id: f.id, rev: f.rev }), 'L’automatisme n’a pas pu être changé.')}
                   onToggle={() => void act(() => call('flow.setEnabled', { projectId, id: f.id, rev: f.rev, enabled: !f.enabled }), 'L’automatisme n’a pas pu être changé.')}
                   onEdit={() => f.spec && setEditing({ flow: f, start: { name: f.name, spec: f.spec } })}
@@ -194,6 +207,9 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
                     <p className="flow-sentence">{flowText(f.spec, def)}</p>
                   </div>
                   <div className="flow-gestures">
+                    <Button size="sm" variant="ghost" aria-label={`Essayer : ${f.name}`} onClick={() => setTrying({ name: f.name, spec: f.spec })}>
+                      Essayer
+                    </Button>
                     <Button size="sm" aria-label={`Ajouter : ${f.name}`} onClick={() => void addOffered([f])}>
                       Ajouter
                     </Button>
@@ -204,7 +220,7 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
           </section>
         )}
 
-        {recipes.length > 0 && (
+        {(recipes.length > 0 || (writable && hasAssistant)) && (
           <section aria-labelledby={`${id}-recipes`}>
             <h2 id={`${id}-recipes`}>Modèles prêts</h2>
             <ul className="flows-recipes">
@@ -215,6 +231,13 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
                   </button>
                 </li>
               ))}
+              {writable && hasAssistant && (
+                <li>
+                  <button type="button" className="flow-recipe" onClick={() => setDescribing(true)}>
+                    {PROPOSE_ENTRY}
+                  </button>
+                </li>
+              )}
             </ul>
           </section>
         )}
@@ -238,7 +261,7 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
                       'Élément effacé'
                     )}
                     <span className="muted"> par « {r.flowName} »</span>
-                    {r.detail && <span className="flow-run-why">{r.detail}</span>}
+                    {r.detail && <span className={r.status === 'done' ? 'flow-run-part muted small' : 'flow-run-why'}>{r.detail}</span>}
                   </span>
                   <time className="muted small" dateTime={r.at}>
                     {formatDateTime(r.at)}
@@ -257,7 +280,19 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
           </section>
         )}
       </div>
-      {editing && <FlowEditor def={def} start={editing.start} isNew={!editing.flow} onSave={(d) => save(editing, d)} onClose={() => setEditing(null)} />}
+      {editing && <FlowEditor def={def} start={editing.start} isNew={!editing.flow} proposed={editing.proposed} onTry={(spec) => tryOut(spec, editing.flow?.id)} onSave={(d) => save(editing, d)} onClose={() => setEditing(null)} />}
+      {describing && (
+        <ProposeFlowDialog
+          projectId={projectId}
+          def={def}
+          onClose={() => setDescribing(false)}
+          onPick={(start, proposed) => {
+            setDescribing(false);
+            setEditing({ start, proposed });
+          }}
+        />
+      )}
+      {trying && <FlowTrialDialog name={trying.name} spec={trying.spec} def={def} run={() => tryOut(trying.spec, trying.id)} onClose={() => setTrying(null)} />}
     </>
   );
 }
@@ -276,7 +311,7 @@ function dutyText(duty: FlowDuty, timed: boolean): string {
   return `Échéances vérifiées par l’ordinateur de ${duty.owner} (${duty.label}).`;
 }
 
-function FlowLine({ flow: f, def, active, writable, removable, onToggle, onEdit, onRemove, onTakeOver }: { flow: FlowRecord; def: MethodDefinition; /** Le projet est en cours, sans pause. */ active: boolean; writable: boolean; removable: boolean; onTakeOver(): void; onToggle(): void; onEdit(): void; onRemove(): void }) {
+function FlowLine({ flow: f, def, active, writable, removable, unwoken, onTry, onToggle, onEdit, onRemove, onTakeOver }: { flow: FlowRecord; def: MethodDefinition; /** Le projet est en cours, sans pause. */ active: boolean; writable: boolean; removable: boolean; /** Automatismes qu'on croirait lancés par celui-ci. */ unwoken: FlowRecord[]; onTry(): void; onTakeOver(): void; onToggle(): void; onEdit(): void; onRemove(): void }) {
   const timed = f.spec?.when.kind === 'schedule';
   const take = timed ? 'Lancer depuis cet ordinateur' : 'Vérifier depuis cet ordinateur';
   const name = f.name || (f.spec ? flowSentence(f.spec, def).when : 'Automatisme illisible');
@@ -289,6 +324,11 @@ function FlowLine({ flow: f, def, active, writable, removable, onToggle, onEdit,
         {f.problem && (
           <p className="flow-problem">
             <Sign kind="warning" /> N’agit plus : {f.problem}
+          </p>
+        )}
+        {!f.problem && unwoken.length > 0 && (
+          <p className="muted small" data-flow-unwoken="">
+            Ce qu’il fait ne lance pas {unwoken.map((o) => `« ${o.name || flowSentence(o.spec!, def).when} »`).join(', ')} : un automatisme n’en lance jamais un autre.
           </p>
         )}
         {active && f.enabled && !f.problem && f.next && <p className="muted small" data-flow-next="">Prochaine fois : {momentText(f.next)}.</p>}
@@ -305,6 +345,11 @@ function FlowLine({ flow: f, def, active, writable, removable, onToggle, onEdit,
       </div>
       {writable && (
         <div className="flow-gestures">
+          {f.spec && !f.problem && (
+            <Button size="sm" variant="ghost" aria-label={`Essayer : ${name}`} onClick={onTry}>
+              Essayer
+            </Button>
+          )}
           {f.spec && (
             <Button size="sm" aria-label={`Modifier : ${name}`} onClick={onEdit}>
               Modifier

@@ -33,12 +33,18 @@ export function throwIfAborted(ctl: RunControl | undefined): void {
 /** Rend la main à la boucle d'événements (IPC, minuteurs) entre deux blocs de travail. */
 export const yieldToLoop = () => new Promise<void>((r) => setImmediate(r));
 
-/** Exécute un générateur en rendant la main entre deux pas ; l'annulation est injectée dans le générateur. */
+/**
+ * Exécute un générateur en rendant la main entre deux pas ; l'annulation est injectée dans le générateur. Un pas qui rend une promesse
+ * est attendu avant la suite, et son échec est injecté de même.
+ */
 export async function runAsync<T>(gen: Generator<unknown, T>, ctl?: RunControl): Promise<T> {
   let r = gen.next();
   while (!r.done) {
-    await yieldToLoop();
-    r = ctl?.signal?.aborted ? gen.throw(cancelledError()) : gen.next();
+    let failed: { error: unknown } | null = null;
+    if (r.value instanceof Promise) await r.value.catch((error: unknown) => (failed = { error }));
+    else await yieldToLoop();
+    const failure = failed as { error: unknown } | null;
+    r = failure ? gen.throw(failure.error) : ctl?.signal?.aborted ? gen.throw(cancelledError()) : gen.next();
   }
   return r.value;
 }

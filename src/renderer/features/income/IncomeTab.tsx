@@ -2,6 +2,7 @@
  * Onglet « Argent à recevoir » (D-795, D-796) : ce que chaque financement apporte, puis toutes les sommes attendues, de la demande à la somme
  * reçue, avec leurs justificatifs. L'application note ; elle n'encaisse rien et ne tient pas de comptabilité.
  */
+import { bareCurrency } from '../../../core/vat';
 import { useMemo, useState } from 'react';
 import type { Item } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
@@ -256,32 +257,35 @@ function PaymentTable({ ctx, o, config, rows, today, onAsk }: { ctx: ProjectCont
   );
 }
 
-function Balance({ b, o }: { b: IncomeBalance; o: IncomeOverview }) {
+function Balance({ b }: { b: IncomeBalance }) {
+  const bare = bareCurrency(b.currency);
+  const taxed = bare !== b.currency;
   return (
     <p className="income-balance" data-income="balance">
-      Face au budget : <Money value={b.spending} currency={o.currency} /> de dépenses prévues,{' '}
+      Face au budget : <Money value={b.spending} currency={b.currency} /> de dépenses prévues,{' '}
       {b.toFund > 0 ? (
         <strong>
-          <Money value={b.toFund} currency={o.currency} /> restent à financer
+          <Money value={b.toFund} currency={bare} /> restent à financer
         </strong>
       ) : b.toFund === 0 ? (
         <strong>tout est financé</strong>
       ) : (
         <strong>
-          <Money value={-b.toFund} currency={o.currency} /> accordés au-delà
+          <Money value={-b.toFund} currency={bare} /> accordés au-delà
         </strong>
       )}
       .{' '}
       {b.cash !== null && b.cash < 0 && (
         <>
-          Le projet a payé <Money value={-b.cash} currency={o.currency} /> de plus que l’argent reçu.
+          Le projet a payé <Money value={-b.cash} currency={bare} /> de plus que l’argent reçu.
         </>
       )}
       {b.cash !== null && b.cash > 0 && (
         <>
-          Il a reçu <Money value={b.cash} currency={o.currency} /> de plus que l’argent payé.
+          Il a reçu <Money value={b.cash} currency={bare} /> de plus que l’argent payé.
         </>
       )}
+      {taxed && <span className="muted"> L’argent à recevoir est compté tel que vous l’écrivez : gardez la même base que le budget ({b.currency}).</span>}
     </p>
   );
 }
@@ -358,7 +362,7 @@ export function IncomeTab({ ctx }: { ctx: ProjectContext }) {
       ) : (
         <>
           <KeyFigures figures={incomeFigures(o)} label="Argent à recevoir en bref" testId="argent" />
-          {balance && <Balance b={balance} o={o} />}
+          {balance && <Balance b={balance} />}
           <Tabs
             tabs={[
               { key: 'funding', label: `Par financement (${o.funding.length})` },

@@ -53,11 +53,16 @@ import {
   VIEW_CONDITION_LIFT,
   viewConditionOff,
   viewConditionOn,
+  rulesElsewhere,
   type FilterNoun,
 } from './kanban-filter-messages';
 import type { FilterKeys } from './use-shared-filter';
+import { FilterRulesEditor } from '../../../components/FilterRulesEditor';
 import { SmallWindowGroup } from '../../../components/SmallWindowGroup';
 import type { ViewConditionInfo } from './use-view-condition';
+import { ItemColorsButton, ItemColorsLegend } from '../colors/ItemColorsBar';
+import type { ItemColors } from '../colors/use-item-colors';
+import type { RulesInfo } from './use-filter-fields';
 import { useViewToolbarExtra } from './view-toolbar-extra';
 import { DUE_RANGES, EMPTY_FILTER, FILTER_MAX_TEXT, dueRangesOf, isFilterActive, type DueRange, type KanbanFilter } from './kanban-filter';
 
@@ -97,11 +102,15 @@ export interface KanbanFilterBarProps {
   inline?: ReactNode;
   /** Condition de la vue réglée par la méthode (D-597) : dite sous la barre, levée ou remise d'un clic. */
   condition?: ViewConditionInfo | null;
+  /** Couleurs selon une condition (D-1092) : seulement dans une vue qui les montre. */
+  colors?: ItemColors;
+  /** Conditions sur les autres informations (D-920). Absent : la fenêtre n'en propose pas. */
+  rules?: RulesInfo;
 }
 
 const toggle = <T,>(list: readonly T[], value: T, on: boolean): T[] => (on ? [...list.filter((v) => v !== value), value] : list.filter((v) => v !== value));
 
-export function KanbanFilterBar({ filter, onChange, labels, people, hidden, doneInfo = null, defaultOpen = false, shared = false, what = 'cartes', me = null, otherView = false, keys, inline, condition = null }: KanbanFilterBarProps) {
+export function KanbanFilterBar({ filter, onChange, labels, people, hidden, doneInfo = null, defaultOpen = false, shared = false, what = 'cartes', me = null, otherView = false, keys, inline, condition = null, rules, colors }: KanbanFilterBarProps) {
   const [open, setOpen] = useState(defaultOpen);
   const extra = useViewToolbarExtra();
   const active = isFilterActive(filter);
@@ -109,7 +118,7 @@ export function KanbanFilterBar({ filter, onChange, labels, people, hidden, done
   const labelNames = (labels ?? []).filter((l) => filter.labelIds.includes(l.id)).map((l) => l.name);
   const ranges = dueRangesOf(filter);
   const summary = shared
-    ? sharedFilterSummary({ text: filter.text, labels: labelNames, noLabel: filter.noLabel, people: filter.people, noPerson: filter.noPerson, ranges, done: filter.hideDone === true ? 'hide' : filter.doneOnly === true ? 'only' : 'all', mine: filter.mine === true })
+    ? sharedFilterSummary({ text: filter.text, labels: labelNames, noLabel: filter.noLabel, people: filter.people, noPerson: filter.noPerson, ranges, done: filter.hideDone === true ? 'hide' : filter.doneOnly === true ? 'only' : 'all', mine: filter.mine === true, rules: rules?.words ?? '' })
     : filterSummary({ text: filter.text, labels: labelNames, noLabel: filter.noLabel, people: filter.people, noPerson: filter.noPerson, overdue: filter.overdue, thisWeek: filter.thisWeek, hideDone: filter.hideDone === true });
   // Les cases d'échéance écrivent `due` et gardent `overdue` / `thisWeek` d'accord (D2A les lit encore).
   const setRange = (range: DueRange, on: boolean) => {
@@ -128,6 +137,7 @@ export function KanbanFilterBar({ filter, onChange, labels, people, hidden, done
         <Button size="sm" className="kanban-filter-open" data-testid="kanban-filter-open" aria-haspopup="dialog" onClick={() => setOpen(true)}>
           {FILTER_BUTTON}
         </Button>
+        {colors && <ItemColorsButton colors={colors} />}
         {!otherView && doneInfo && doneInfo.done > 0 && (
           <span className="kanban-done-count small muted" data-testid="kanban-done-count">
             {boardDoneSentence(doneInfo.done, doneInfo.total)}
@@ -172,12 +182,18 @@ export function KanbanFilterBar({ filter, onChange, labels, people, hidden, done
           </SmallWindowGroup>
         )}
       </div>
+      {colors && <ItemColorsLegend colors={colors} />}
       {condition && (condition.hidden > 0 || !condition.on) && (
         <p className="kanban-filter-condition small muted" data-testid="view-condition" data-hidden-count={condition.on ? condition.hidden : 0}>
           {condition.on ? viewConditionOn(condition.text, condition.hidden, what) : viewConditionOff(what)}{' '}
           <button type="button" className="link-button" onClick={() => condition.setOn(!condition.on)}>
             {condition.on ? VIEW_CONDITION_LIFT : VIEW_CONDITION_APPLY}
           </button>
+        </p>
+      )}
+      {rules && rules.elsewhere > 0 && (
+        <p className="kanban-filter-condition small muted" data-testid="filter-rules-elsewhere">
+          {rulesElsewhere(rules.elsewhere)}
         </p>
       )}
       {keys && (
@@ -276,6 +292,7 @@ export function KanbanFilterBar({ filter, onChange, labels, people, hidden, done
                 </>
               )}
             </fieldset>
+            {rules && <FilterRulesEditor fields={rules.fields} value={filter.rules} currentName={rules.currentName} onChange={(next) => { const { rules: _old, ...rest } = filter; onChange(next ? { ...rest, rules: next } : rest); }} />}
             {doneInfo && (
               <fieldset className="kanban-filter-group" data-testid="kanban-filter-done">
                 <legend>{FILTER_DONE}</legend>

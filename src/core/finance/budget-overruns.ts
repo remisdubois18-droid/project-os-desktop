@@ -24,6 +24,8 @@
  * - lecture **ligne par ligne, sans `projectId`** (`readOverrunHistory`) ; une erreur remonte.
  * Les champs du commandé et du payé sont ceux de la version actuelle de la méthode (limite dite sur la section).
  */
+import { VAT_SLACK } from '../vat';
+import { roundAmount } from './format';
 import { BUDGET_LINE_TOOL_FIELDS, type BudgetLine, type BudgetSummary, type BudgetTypeConfig } from '../contracts/api/finance';
 import type { FieldValues, HistoryEvent } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
@@ -118,6 +120,17 @@ export function budgetOverrunPresent(line: BudgetLine): BudgetOverrunEpisode[] {
   return !line.excluded && line.paidOverrun ? [{ ...blank(line, false), present: true }] : [];
 }
 
+function inBase(e: HistoryEvent, ratio: number | undefined, keys: readonly string[]): HistoryEvent {
+  if (ratio === undefined) return e;
+  const turn = <T,>(v: T): T => (typeof v === 'number' ? (roundAmount(v * ratio) as T) : v);
+  const fields = isRecord(e.data) && isRecord(e.data.fields) ? e.data.fields : null;
+  return {
+    ...e,
+    changes: e.changes.map((c) => (keys.some((k) => c.field === `fields.${k}`) ? { ...c, before: turn(c.before), after: turn(c.after) } : c)),
+    ...(fields ? { data: { ...(e.data as Record<string, unknown>), fields: Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, keys.includes(k) ? turn(v) : v])) } } : {}),
+  };
+}
+
 /** Rejeu des événements d'une ligne (voir l'en-tête). Ne lève jamais ; un événement d'une autre ligne est écarté. */
 export function budgetOverrunReplay(def: MethodDefinition, cfgs: readonly BudgetTypeConfig[], line: BudgetLine, events: readonly HistoryEvent[]): BudgetOverrunReplay {
   const cfg = cfgs.find((c) => c.typeKey === line.typeKey);
@@ -125,7 +138,8 @@ export function budgetOverrunReplay(def: MethodDefinition, cfgs: readonly Budget
   const { committedField, actualField } = cfg;
   const type = findType(def, line.typeKey);
   const workflow = findWorkflow(def, line.typeKey);
-  const mine = withoutUndoneMoves(events.filter((e) => e.entityKind === 'item' && e.entityId === line.id)).sort((a, b) => a.seq - b.seq);
+  // TVA (D-1151) : l'historique garde les montants tels qu'écrits ; ils se relisent dans la base du suivi, avec la TVA que la ligne porte aujourd'hui.
+  const mine = withoutUndoneMoves(events.filter((e) => e.entityKind === 'item' && e.entityId === line.id)).sort((a, b) => a.seq - b.seq).map((e) => inBase(e, line.vatRatio, [committedField, actualField, ...(cfg.overrunCostField ? [cfg.overrunCostField] : []), TOOL.cost, TOOL.treated, TOOL.committed]));
   const first = mine.find((e) => e.action === 'created');
   const startKnown = !!first && isRecord(first.data) && isRecord(first.data.fields);
 
@@ -160,7 +174,7 @@ export function budgetOverrunReplay(def: MethodDefinition, cfgs: readonly Budget
   }
 
   const cancelled = () => findState(workflow, state)?.category === 'cancelled';
-  const paidNow = (): BudgetPaidOverrun | null => (deleted || cancelled() ? null : linePaidOverrun(cfg, fields as FieldValues, num(fields, committedField), num(fields, actualField), type));
+  const paidNow = (): BudgetPaidOverrun | null => (deleted || cancelled() ? null : linePaidOverrun(cfg, fields as FieldValues, num(fields, committedField), num(fields, actualField), type, line.vatRatio === undefined ? 0 : VAT_SLACK));
 
   let order = 0;
   const rank = new Map<BudgetOverrunEpisode, number>();

@@ -126,6 +126,10 @@ export class PetitElement extends PetitNode {
   get parentElement(): PetitElement | null {
     return this.parentNode;
   }
+  /** Rien n'est mis en page : aucun rectangle. */
+  getClientRects(): [] {
+    return [];
+  }
   get cells(): PetitElement[] {
     return this.children;
   }
@@ -283,7 +287,7 @@ export function gestures(doc: PetitDocument) {
     await settle();
   };
   return {
-    async key(key: string, more: { repeat?: boolean; shiftKey?: boolean } = {}) {
+    async key(key: string, more: { repeat?: boolean; shiftKey?: boolean; altKey?: boolean } = {}) {
       const kept = doc.activeElement.dispatchEvent(new PetitEvent('keydown', { key, keyCode: 0, charCode: 0, repeat: false, ...more }));
       await settle();
       if (!kept) return;

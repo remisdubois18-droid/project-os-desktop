@@ -20,7 +20,8 @@ vi.mock('../../src/renderer/api/hooks', () => ({
 
 vi.mock('../../src/renderer/components/toast', () => ({ useToast: () => ({ success: () => undefined, error: () => undefined, info: () => undefined }) }));
 
-const { MicrophoneTestView, MIC_TEST_IDLE, MIC_TEST_TEXTS, createMicrophoneTest, microphoneRefusal, createMicTestStore, microphoneTestStore } = await import('../../src/renderer/features/recordings/MicrophoneTest');
+const { MicrophoneTestView, MIC_TEST_IDLE, MIC_TEST_TEXTS, createMicrophoneTest, createMicTestStore, microphoneTestStore } = await import('../../src/renderer/features/recordings/MicrophoneTest');
+const { microphoneRefusal } = await import('../../src/renderer/components/microphone-refusal');
 const { MeetingRecordingPanel } = await import('../../src/renderer/features/recordings/MeetingRecordingPanel');
 const { TranscriptionPanel } = await import('../../src/renderer/features/recordings/TranscriptionPanel');
 type View = Parameters<typeof MicrophoneTestView>[0]['view'];

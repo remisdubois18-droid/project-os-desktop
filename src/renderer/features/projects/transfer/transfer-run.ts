@@ -3,6 +3,8 @@
  * (`core/transfer`), écrire par la suite de la duplication (`runProjectCopy`) dans un seul lot, en entier ou pas du tout. Un déplacement remet
  * ensuite le statut, puis met les éléments d'ici à la corbeille ; « Annuler » fait l'inverse, si rien n'a changé là-bas depuis.
  */
+import type { MethodDefinition } from '../../../../core/contracts/method';
+import { parentsIn, typesWithVat, withOwnVat } from '../../../../core/vat';
 import type { BoardDoneState } from '../../../../core/contracts/api/boards';
 import type { LabelState } from '../../../../core/contracts/api/labels';
 import type { HistoryEvent, Item, ProjectDetail } from '../../../../core/contracts/entities';
@@ -59,17 +61,21 @@ export function transferPlan(source: TransferSource, target: ProjectDetail, r: T
   if (refusal) return { ok: false, message: refusal };
   return planTransfer({
     mode: r.mode,
-    source: source.input,
+    // La saisie HT ou TTC part avec l'élément : l'autre projet peut avoir un autre réglage (D-1152).
+    source: { ...source.input, items: source.input.items.map((i) => withOwnVat(source.detail.method.definition, source.detail.project.fields, i, parentsIn(source.items))) },
     done: source.done,
     bookings: source.bookings,
     canPilot: hasTeamRight(target.project, 'pilotage'),
     states: new Map(source.items.map((i) => [i.id, i.state])),
-    from: source.detail.method.definition,
-    to: target.method.definition,
+    from: carrying(source.detail.method.definition),
+    to: carrying(target.method.definition),
     itemIds: r.itemIds,
     types: r.types,
   });
 }
+
+/** La TVA d'un élément est une donnée de l'outil : elle passe comme un champ de la méthode. */
+const carrying = (def: MethodDefinition): MethodDefinition => ({ ...def, objectTypes: typesWithVat(def) });
 
 export interface TransferDone {
   mode: TransferMode;
@@ -115,7 +121,7 @@ export async function performTransfer(call: CopyCall, atomic: Atomic<CopyCall>, 
     const def = target.method.definition;
     const written = await runProjectCopy(
       inBatch,
-      { name: target.project.name, methodKey: target.project.methodKey, methodVersion: target.project.methodVersion, types: def.objectTypes, projectFields: [], into: { project: target.project, labels }, onMade: (sourceId, made) => newIds.set(sourceId, made.id) },
+      { name: target.project.name, methodKey: target.project.methodKey, methodVersion: target.project.methodVersion, types: typesWithVat(def), projectFields: [], into: { project: target.project, labels }, onMade: (sourceId, made) => newIds.set(sourceId, made.id) },
       // Les déroulés après les statuts : un passage qui pose une date emmènerait celui qu'on vient d'écrire.
       { ...transfer.plan, runsheets: [] },
     );

@@ -10,7 +10,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { chmodSync, closeSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readSync, realpathSync, renameSync, unlinkSync, writeSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative } from 'node:path';
-import type { FileToCheck, FileToCheckKind } from '../../../core/contracts/api/backup';
+import type { FileToCheck } from '../../../core/contracts/api/backup';
 import { BACKUP_MANIFEST_ENTRY } from '../../../core/backup/format';
 import { PosError } from '../../../core/contracts/errors';
 import type { Db } from '../../db/sqlite';
@@ -19,62 +19,10 @@ import { makeWritable, removeQuietly, requireConfinedPath, TEMP_SUFFIX } from '.
 import { presentSync } from '../../util/temp-files';
 import { STORED_TABLES } from '../../workspace/document-contents';
 import { keptContentsOf } from '../../workspace/kept-contents';
-import { checkFileOnDisk, damagedFilesOf, DOCUMENTS_FILES_PREFIX, documentsFolderOf, keptFile, setDamagedFiles, requiredFiles, writeDeclaredLost, type FileProblem, type FileProblemKind } from '../../workspace/integrity';
+import { checkFileOnDisk, damagedFilesOf, DOCUMENTS_FILES_PREFIX, documentsFolderOf, lostKey, keptFile, setDamagedFiles, requiredFiles, writeDeclaredLost, type FileProblem, type FileProblemKind } from '../../workspace/integrity';
 import type { WorkspaceSession } from '../../workspace/session';
 import { openArchiveSource, readManifestEntry } from './archive';
-
-const KIND_OF_TABLE: Readonly<Record<string, FileToCheckKind>> = {
-  document_versions: 'document',
-  document_template_versions: 'template',
-  recordings: 'recording',
-  import_batches: 'import',
-  extension_versions: 'extension',
-  card_files: 'card',
-  meeting_attachments: 'meeting',
-};
-
-type Label = Pick<FileToCheck, 'title' | 'project' | 'reference' | 'version' | 'date'>;
-
-/** Requête de libellé tolérante : une table ou une colonne absente (base ancienne) ne donne aucun libellé, jamais un échec. */
-function rows<T>(db: Db, sql: string, ...args: unknown[]): T[] {
-  try {
-    return db.all<T>(sql, ...args);
-  } catch {
-    return [];
-  }
-}
-
-/** Libellé lisible d'une pièce : nom du document, du modèle, de l'élément ou du fichier ; projet ; version ; date. */
-function labelOf(db: Db, p: FileProblem): Label {
-  type Row = { title: string | null; project: string | null; reference: string | null; version: number | string | null; date: string | null };
-  const queries: Record<string, string> = {
-    document_versions: `SELECT i.title AS title, pr.name AS project, i.ref AS reference, v.version AS version, v.created_at AS date
-      FROM document_versions v LEFT JOIN items i ON i.id = v.document_id LEFT JOIN projects pr ON pr.id = i.project_id WHERE v.relative_path = ?`,
-    document_template_versions: `SELECT t.name AS title, NULL AS project, NULL AS reference, v.version AS version, v.created_at AS date
-      FROM document_template_versions v LEFT JOIN document_templates t ON t.id = v.template_id WHERE v.relative_path = ?`,
-    recordings: `SELECT r.file_name AS title, pr.name AS project, NULL AS reference, NULL AS version, r.created_at AS date
-      FROM recordings r LEFT JOIN projects pr ON pr.id = r.project_id WHERE r.file_path = ?`,
-    import_batches: `SELECT b.file_name AS title, pr.name AS project, NULL AS reference, NULL AS version, b.created_at AS date
-      FROM import_batches b LEFT JOIN projects pr ON pr.id = b.project_id WHERE b.stored_path = ?`,
-    extension_versions: `SELECT e.extension_id AS title, NULL AS project, NULL AS reference, e.version AS version, e.installed_at AS date
-      FROM extension_versions e WHERE 'files/' || e.stored_path = ?`,
-    card_files: `SELECT c.file_name AS title, pr.name AS project, i.ref AS reference, NULL AS version, c.added_at AS date
-      FROM card_files c LEFT JOIN items i ON i.id = c.item_id LEFT JOIN projects pr ON pr.id = c.project_id
-      WHERE 'files/cards/' || c.item_id || '/' || c.id || '-' || c.file_name = ?`,
-    meeting_attachments: `SELECT a.file_name AS title, pr.name AS project, i.ref AS reference, NULL AS version, a.added_at AS date
-      FROM meeting_attachments a LEFT JOIN items i ON i.id = a.meeting_id LEFT JOIN projects pr ON pr.id = i.project_id WHERE a.relative_path = ?`,
-  };
-  const sql = queries[p.table];
-  const r = sql ? rows<Row>(db, sql, p.path)[0] : undefined;
-  const fallback = p.path.split('/').pop() ?? p.path;
-  return {
-    title: r?.title ?? fallback,
-    project: r?.project ?? null,
-    reference: r?.reference ?? null,
-    version: r?.version === null || r?.version === undefined ? null : String(r.version),
-    date: r?.date ?? null,
-  };
-}
+import { KIND_OF_TABLE, labelOf, pieceLabel } from './piece-labels';
 
 /**
  * Liste relevée à l'ouverture, sans les documents si un dossier des documents a été réglé depuis sur ce poste (leur contrôle
@@ -312,24 +260,14 @@ export function declareFileLost(session: WorkspaceSession, path: string): { decl
   return { declared: label, remaining: filesToCheck(db) };
 }
 
-/** Nom d'une pièce dans un message : genre, référence, titre, version, projet (comme l'écran « Fichiers à vérifier »). */
-function pieceLabel(label: Label, p: Pick<FileProblem, 'table'>): string {
-  const kind: Record<FileToCheckKind, string> = {
-    document: 'document', template: 'modèle de document', recording: 'enregistrement', import: 'fichier importé', extension: 'extension',
-    card: 'pièce jointe d’une carte', meeting: 'pièce jointe d’une réunion', other: 'fichier',
-  };
-  const ref = label.reference ? `${label.reference} ` : '';
-  return `${kind[KIND_OF_TABLE[p.table] ?? 'other']} ${ref}« ${label.title} »${label.version ? `, version ${label.version}` : ''}${label.project ? ` (projet « ${label.project} »)` : ''}`;
-}
-
 const BLOCKING_INTEGRITY: Readonly<Record<string, FileProblemKind>> = { missing_file: 'missing', altered_file: 'altered', file_unreadable: 'unreadable' };
 
 /**
  * Refus d'une sauvegarde pour une pièce conservée absente, modifiée ou illisible (F2, DATA-R01) : la pièce rejoint « Fichiers
  * à vérifier » (si le contrôle en arrière-plan ne l'avait pas encore relevée) et le message la nomme et dit comment en sortir.
- * Toute autre erreur est rendue telle quelle.
+ * Toute autre erreur est rendue telle quelle. `replacing` : elle aurait pris la place d'un fichier ; sous un autre nom, elle se fait sans la pièce.
  */
-export function explainBackupRefusal(db: Db, e: unknown): unknown {
+export function explainBackupRefusal(db: Db, e: unknown, replacing = false): unknown {
   if (!PosError.is(e) || e.code !== 'WORKSPACE_INVALID') return e;
   const d = e.details as { integrity?: unknown; path?: unknown; table?: unknown } | undefined;
   const problem = typeof d?.integrity === 'string' ? BLOCKING_INTEGRITY[d.integrity] : undefined;
@@ -356,10 +294,20 @@ export function explainBackupRefusal(db: Db, e: unknown): unknown {
     problem === 'unreadable'
       ? 'Attendez la fin de l’analyse de l’antivirus ou rendez l’accès au fichier, puis recommencez.'
       : 'Ouvrez « Fichiers à vérifier », en tête de l’Espace de travail : remplacez-la depuis une sauvegarde ou par le fichier d’origine, ou, si vous n’en avez aucune copie, choisissez « Je n’ai aucune copie » ; la sauvegarde de tout le reste sera alors possible.';
-  return new PosError('WORKSPACE_INVALID', `Sauvegarde refusée : la pièce conservée ${label} ${what}. Une sauvegarde n’enregistre jamais une pièce abîmée comme bonne. ${exit} Rien n’a été écrit.`, {
+  const other = replacing && problem !== 'unreadable' ? ' Vous pouvez aussi choisir un nom de fichier nouveau : la sauvegarde se fera sans cette pièce, et le dira. Incomplète, elle ne remplace pas un fichier existant.' : '';
+  return new PosError('WORKSPACE_INVALID', `Sauvegarde refusée : la pièce conservée ${label} ${what}. Une sauvegarde n’enregistre jamais une pièce abîmée comme bonne. ${exit}${other} Rien n’a été écrit.`, {
     ...(e.details as object),
     filesToCheck: true,
   });
+}
+
+/** Pièces absentes ou modifiées qu'une sauvegarde vient de laisser de côté (D-1032) : elles rejoignent « Fichiers à vérifier ». */
+export function noteLeftOut(db: Db, problems: readonly FileProblem[]): void {
+  const known = new Set(damagedFilesOf(db).map((p) => `${p.table}\n${p.path}`));
+  // Effacée pour de bon pendant l'écriture : elle n'est plus à vérifier.
+  const still = new Set(requiredFiles(db).map(lostKey));
+  const added = problems.filter((p) => !known.has(`${p.table}\n${p.path}`) && still.has(lostKey(p)));
+  if (added.length > 0) setDamagedFiles(db, [...damagedFilesOf(db), ...added]);
 }
 
 /** Pièces exigées du chemin `path` (une même pièce peut être citée par plusieurs lignes). */

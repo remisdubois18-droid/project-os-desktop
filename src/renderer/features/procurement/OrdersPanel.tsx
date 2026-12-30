@@ -22,6 +22,7 @@ import type { ProjectContext } from '../types';
 import { AgreementNote } from './AgreementNote';
 import { EquipmentDialog, OrderLinesDialog, ReceiveDialog } from './dialogs';
 import { Money } from '../../components/money';
+import { MoreCards, useSliced } from '../../components/slice-row';
 
 const DELIVERY_TONES = { waiting: 'neutral', partial: 'info', received: 'success', closed: 'neutral' } as const;
 type Show = '' | 'pending' | 'late' | 'open';
@@ -46,7 +47,7 @@ function OrderCard({ ctx, s, config, order, follow, open }: { ctx: ProjectContex
     follow.invoicedShare !== null ? `facturé ${percent(follow.invoicedShare)}` : null,
     follow.nextExpected && !order.pending ? `livraison attendue le ${formatDateFr(follow.nextExpected)}` : null,
   ].filter(Boolean);
-  const gap = follow.linesTotal !== null && order.amount !== null && follow.linesTotal !== order.amount;
+  const gap = follow.linesTotal !== null && order.amount !== null && Math.abs(follow.linesTotal - order.amount) > (s.payCurrency ? 0.01 * lines.length + 0.001 : 0);
   return (
     <section className="finance-block procurement-order" data-order={order.ref} aria-labelledby={`order-${order.id}`}>
       <h2 id={`order-${order.id}`}>
@@ -68,7 +69,7 @@ function OrderCard({ ctx, s, config, order, follow, open }: { ctx: ProjectContex
           Le total des articles est de <Money value={follow.linesTotal} currency={s.currency} />.
         </p>
       )}
-      {follow.agreementChange && <AgreementNote change={follow.agreementChange} currency={s.currency} piece={order} item={item} may={may(order.typeKey)} />}
+      {follow.agreementChange && <AgreementNote change={follow.agreementChange} currency={s.payCurrency ?? s.currency} piece={order} item={item} may={may(order.typeKey)} />}
       {!order.excluded && (
         <div className="finance-toolbar">
           {item && may(order.typeKey) && <TransitionButtons item={item} openItem={ctx.openItem} workflow={findWorkflow(def, order.typeKey)} />}
@@ -185,6 +186,7 @@ export function OrdersPanel({ ctx, s, config }: { ctx: ProjectContext; s: Procur
   const isOpen = (o: ProcurementPieceRow) => ['waiting', 'partial'].includes(follow.get(o.id)?.delivery ?? '') && !o.pending && !o.excluded;
   const isLate = (o: ProcurementPieceRow) => (follow.get(o.id)?.lateDays ?? 0) > 0 && !o.excluded;
   const shown = orders.filter((o) => (show === 'pending' ? o.pending : show === 'late' ? isLate(o) : show === 'open' ? isOpen(o) : true));
+  const cut = useSliced()(shown, show);
   const pendingTracked = (config.pieces ?? []).some((p) => p.kind === 'order' && p.pendingStates);
   const type = s.types.pieces.find((t) => t.kind === 'order' && itemWritable(ctx.project, def, t.typeKey));
   const late = counted.filter(isLate).length;
@@ -224,9 +226,10 @@ export function OrdersPanel({ ctx, s, config }: { ctx: ProjectContext; s: Procur
             </select>
           </FormField>
           {shown.length === 0 && <p className="muted">Aucune commande dans ce cas.</p>}
-          {shown.map((o) => (
+          {cut.shown.map((o) => (
             <OrderCard key={o.id} ctx={ctx} s={s} config={config} order={o} follow={follow.get(o.id)!} open={setOpened} />
           ))}
+          <MoreCards slice={cut} what="commandes" rows="[data-order]" />
         </>
       )}
       {order && opened?.kind === 'lines' && <OrderLinesDialog ctx={ctx} config={config} order={order} onClose={() => setOpened(null)} />}

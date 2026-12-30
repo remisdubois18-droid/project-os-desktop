@@ -133,6 +133,8 @@ function unpacked(opts: Opts = {}): string {
   if (opts.engine !== false) {
     const engine: Record<string, Buffer> = {
       'vad/silero_vad.onnx': Buffer.from('vad'),
+      'voices/pyannote-segmentation-3-0.int8.onnx': Buffer.from('tours'),
+      'voices/wespeaker-voxceleb-resnet34-lm.onnx': Buffer.from('voix'),
       'stt-worker.js': Buffer.from('worker'),
       'THIRD_PARTY_NOTICES.txt': Buffer.from('avis'),
       ...(opts.win
@@ -270,7 +272,7 @@ describe('SEC-H-3 : garde des extraResources (resources/engine)', () => {
   it('borne de taille des extraResources : dépassement refusé (seuil injectable pour l’essai)', () => {
     const dir = unpacked({ win: true, real: true, extra: { 'volumineux.bin': Buffer.alloc(2048, 1) } });
     const problems = inspectExtraResources(dir, { win: true, required: true, max: 1024 });
-    expect(problems).toEqual([expect.stringMatching(/^resources\/engine : \d+ octets au-delà de la borne de 1024 \(contenu attendu ≈ 25 Mio, sans modèle\) — reliquats ou contenu superflu\.$/)]);
+    expect(problems).toEqual([expect.stringMatching(/^resources\/engine : \d+ octets au-delà de la borne de 1024 \(contenu attendu ≈ 52 Mio, sans modèle\) — reliquats ou contenu superflu\.$/)]);
     expect(inspectExtraResources(dir, { win: true, required: true })).toEqual([]);
   });
 

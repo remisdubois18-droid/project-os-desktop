@@ -151,6 +151,7 @@ const localDay = (at: string): string => {
 const refused = (why: string): SlipResult => ({ status: 'refused', text: `Glissement non simulé : ${why}.`, rules: [...SLIP_RULES] });
 
 const KEPT_WORDS: Record<KeptReason | 'deleted' | 'no_days' | 'unread', string> = {
+  moved: 'a déjà bougé : le lien n’est pas tenu',
   parent: 'suit ses sous-éléments : le lien n’est pas tenu',
   started: 'déjà commencé : non déplacé, à vérifier',
   done: 'terminé : non déplacé (ses dates réelles comptent), à vérifier',
@@ -248,7 +249,7 @@ export function simulateDependencySlip(input: SlipInput): SlipResult {
   };
   const write = (r: Read, t: TimedTask) => {
     const copy = copies.get(r.input.project.id)?.find((i) => i.id === r.item.id);
-    if (copy) writeSpan({ project: r.input.project, def: r.input.def, items: [] }, copy, t.start, t.end);
+    if (copy) writeSpan({ def: r.input.def }, copy, t.start, t.end);
   };
 
   const startMove: SlipMove = {

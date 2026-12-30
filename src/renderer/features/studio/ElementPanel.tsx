@@ -4,7 +4,9 @@
  */
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import type { MethodDefinition } from '../../../core/contracts/method';
+import { canDuplicate, duplicateElement } from '../../../core/studio/duplicate';
 import { gateLabel, stepOfItem, type MapItem } from '../../../core/studio/method-map';
+import { useToast } from '../../components/toast';
 import { Button } from '../../components/ui';
 import { END_TITLE, type MapElement, type MapEdit } from './MethodMap';
 import { statutsSansPrefixe } from './mots-methodes';
@@ -73,6 +75,7 @@ function StepChoice({ def, item, onMove }: { def: MethodDefinition; item: MapEle
 export function ElementPanel({ def, item, onPick, onMove, onChange, onSave, onEscape, focusRequest, onFocusHandled }: ElementPanelProps) {
   const root = useRef<HTMLElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
+  const toast = useToast();
   useEffect(() => {
     if (!focusRequest) return;
     const name = focusRequest.kind === 'name' ? root.current?.querySelector<HTMLInputElement>('input:not([type="checkbox"], [type="radio"])') : null;
@@ -200,6 +203,21 @@ export function ElementPanel({ def, item, onPick, onMove, onChange, onSave, onEs
         <p>
           <Button size="sm" onClick={() => onPick({ kind: 'step', key: step.key })}>
             Voir toute l’étape
+          </Button>
+        </p>
+      )}
+      {canDuplicate(item) && (
+        <p>
+          <Button
+            size="sm"
+            onClick={() => {
+              const r = duplicateElement(def, item);
+              if ('refused' in r) return void toast.error(r.refused);
+              onChange(r.def);
+              onPick(r.item);
+            }}
+          >
+            Dupliquer
           </Button>
         </p>
       )}

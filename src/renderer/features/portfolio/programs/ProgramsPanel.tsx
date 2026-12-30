@@ -6,7 +6,7 @@ import { useRef, useState } from 'react';
 import type { PortfolioOverview, PortfolioProjectRow } from '../../../../core/contracts/api/portfolio';
 import type { PortfolioProgram, PortfolioPrograms } from '../../../../core/contracts/api/portfolio-demand';
 import type { PortfolioGoal } from '../../../../core/contracts/api/portfolio-goals';
-import { programFigures } from '../../../../core/portfolio/goals';
+import { gainSentence, programFigures, withProjectProgress } from '../../../../core/portfolio/goals';
 import { groupTotals } from '../../../../core/portfolio/programs';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
@@ -178,6 +178,7 @@ function ProgramCard({ program: p, rows, goals, today, onOpen }: { program: Port
           {f.over !== null && <span className="program-over">{`Enveloppe dépassée de ${money(f.over, p.currency)}`}</span>}
         </span>
       )}
+      {f.gain && <span className="program-card-goals">{`Gain : ${gainSentence(f.gain, p.currency)}`}</span>}
       {f.goals.total > 0 && <span className="program-card-goals">{`${plural(f.goals.reached, 'objectif atteint', 'objectifs atteints')} sur ${f.goals.total}`}</span>}
     </li>
   );
@@ -205,16 +206,19 @@ export function ProgramsPanel({ today }: { today: string }) {
   const list = programs.data.programs;
   const active = list.filter((p) => p.archivedAt === null);
   const aside = list.filter((p) => p.archivedAt !== null);
+  // D-1060 : les objectifs qui suivent leurs projets reçoivent leur part faite ; les réglages, eux, s'ouvrent sur l'objectif enregistré.
+  const shown = withProjectProgress(goals.data, rows, today);
   // Les objectifs d'un programme mis de côté restent sur sa fiche.
-  const live = goals.data.filter((g) => g.archivedAt === null && !aside.some((p) => p.id === g.programId));
-  const goalsAside = goals.data.filter((g) => g.archivedAt !== null);
+  const live = shown.filter((g) => g.archivedAt === null && !aside.some((p) => p.id === g.programId));
+  const goalsAside = shown.filter((g) => g.archivedAt !== null);
   const current = list.find((p) => p.id === openId) ?? null;
-  const goal = goals.data.find((g) => g.id === goalId) ?? null;
+  const goal = shown.find((g) => g.id === goalId) ?? null;
+  const saved = goals.data.find((g) => g.id === goalId);
   const choices = rows.map((r) => ({ id: r.projectId, name: r.name, programId: r.program?.id ?? null }));
   const nameOf = new Map(list.map((p) => [p.id, p.name]));
   const dialogs = (
     <>
-      {goal && !form && <GoalDialog goal={goal} today={today} projects={choices} onClose={() => setGoalId(null)} onEdit={() => setForm({ goal, programId: goal.programId })} />}
+      {goal && !form && <GoalDialog goal={goal} today={today} projects={choices} onClose={() => setGoalId(null)} onEdit={() => setForm({ goal: saved ?? goal, programId: goal.programId })} />}
       {form && (
         <GoalFormDialog
           {...(form.goal ? { goal: form.goal } : {})}
@@ -242,7 +246,7 @@ export function ProgramsPanel({ today }: { today: string }) {
       <>
         <ErrorBanner error={failed} />
         <UncountedNotice counts={overview.data.unreadable?.filter((u) => rows.some((r) => r.projectId === u.projectId && r.program?.id === current.id))} />
-        <ProgramSheet key={current.id} program={current} rows={rows} goals={goals.data} today={today} onBack={() => setOpenId(null)} onGoal={(g) => setGoalId(g.id)} onNewGoal={() => setForm({ programId: current.id })} />
+        <ProgramSheet key={current.id} program={current} rows={rows} goals={shown} today={today} onBack={() => setOpenId(null)} onGoal={(g) => setGoalId(g.id)} onNewGoal={() => setForm({ programId: current.id })} />
         {dialogs}
       </>
     );

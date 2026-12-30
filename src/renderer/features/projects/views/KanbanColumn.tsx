@@ -8,7 +8,7 @@ import type { Item, ModuleCell } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import type { CardDetail } from '../../../../core/domain/board-display';
 import type { ColumnMenuKey } from '../../../../core/domain/board-menu';
-import type { LabelRecord } from '../../../../core/domain/labels';
+import type { LabelColorKey, LabelRecord } from '../../../../core/domain/labels';
 import { MoreButton } from '../../../components/slices';
 import { sameProps } from '../../../components/stable-callbacks';
 import { INTAKE_ALREADY } from './kanban-archive-messages';
@@ -62,6 +62,8 @@ export interface CardFacts extends Partial<CardRights> {
   cover: CardCover | undefined;
   /** Jours passés dans le statut d'aujourd'hui, si la carte doit le dire. */
   since: number | undefined;
+  /** Couleur donnée par une condition (D-1092). */
+  color: LabelColorKey | undefined;
   /** Durée conseillée dépassée dans ce statut (D-632). */
   advised: number | undefined;
   /** Choisie dans le mode « Choisir des cartes » ; `undefined` hors du mode. */

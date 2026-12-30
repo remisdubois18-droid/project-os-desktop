@@ -15,7 +15,7 @@ vi.mock('../../src/renderer/features/projects/views/export-scope-publisher', () 
 vi.mock('../../src/renderer/features/projects/views/KanbanArchivePanel', () => ({ ArchiveMention: () => null }));
 vi.mock('../../src/renderer/features/projects/views/use-shared-filter', () => ({
   useViewFilter: (_ctx: unknown, _view: unknown, items: Item[]) => ({
-    kept: items, hidden: 0, archived: 0, active: false, allowed: items, viewEmpties: (shown: (i: Item) => boolean) => !items.some(shown), frameProps: {}, labels: {}, barProps: {},
+    kept: items, hidden: 0, archived: 0, active: false, allowed: items, viewEmpties: (shown: (i: Item) => boolean) => !items.some(shown), frameProps: {}, labels: {}, barProps: {}, colors: { of: () => undefined, byId: new Map(), legend: [] },
   }),
 }));
 let mode = 'month';

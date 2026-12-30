@@ -10,12 +10,13 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import type { ApiParsedParams } from '../../../../core/contracts/api';
 import type { ReadingState, ReadOutcome, ReadRecord } from '../../../../core/contracts/api/assistantReading';
-import type { Project, ProjectSummary } from '../../../../core/contracts/entities';
+import type { Project, ProjectDetail, ProjectSummary } from '../../../../core/contracts/entities';
 import { PosError } from '../../../../core/contracts/errors';
 import { newId } from '../../../../core/domain/ids';
 import { classNouns, readClasses, type DataClassKey } from '../../../../core/providers/data-classes';
 import { codexBlock } from '../../../../core/providers/reading/codex-config';
 import type { ReadAnswer } from '../../../../core/providers/reading/protocol';
+import { listedWordIn } from '../../../../core/providers/anonymize';
 import { plainText, StableMask } from '../../../../core/providers/reading/stable-mask';
 import { READER_APPS, READER_LABELS, type ReaderApp, type ReadToolName } from '../../../../core/providers/reading/tools';
 import type { BackendApp } from '../../../app/backend-app';
@@ -23,11 +24,15 @@ import { prepareExportTarget, writeExportFile } from '../../../util/export-targe
 import { dbStamp } from '../../../db/sqlite';
 import { parseJson } from '../../../util/json';
 import type { WorkspaceSession } from '../../../workspace/session';
+import type { PeopleState } from '../../../../core/contracts/api/people';
 import { knownData, type KnownForSend } from '../anonymize';
+import { classValuesOf } from '../contexts/classes';
 import { addToChatGpt, chatGptFound, removeFromChatGpt, renewInChatGpt } from './chatgpt-file';
 import { claudeFile } from './claude-file';
 import { hashOfCode, ReadingDoor } from './door';
-import { openingRefusal, ProjectReading, ReadRefusal, type ReadCall } from './read';
+import type { AppProposals } from './app-proposals';
+import { depositChanges, proposeArgs, type ProposeArgs } from './propose';
+import { openingRefusal, ProjectReading, readableItems, ReadRefusal, UNKNOWN_PROJECT, type ReadCall } from './read';
 
 const ENTITY = 'provider';
 /** Identifiant des avis et des lignes du Journal de cette lecture. */
@@ -47,6 +52,12 @@ const RETRY_DOOR_MS = 30_000;
 const CUT = 'L’accès a été coupé ou modifié dans Project OS pendant la lecture. Rien n’est rendu.';
 const BUSY = 'Project OS enregistre des changements. Recommencez dans un instant.';
 const TOO_MANY = 'Trop de lectures en une minute. Attendez un instant, puis demandez moins de choses à la fois.';
+const NOT_ALLOWED = 'La personne n’a pas permis à cette application de proposer des changements. Elle peut le faire dans Project OS, partie « Paramètres », rubrique « Lecture par une IA ».';
+const NOT_ACTIVE = 'Ce projet ne peut pas recevoir de changement pour l’instant.';
+/** Changements reçus par projet en 24 heures. */
+const PER_DAY = 50;
+const DAY_FULL = `Trop de changements pour ce projet : ${PER_DAY} au plus par jour. Réessayez demain, ou avec moins de changements.`;
+const READ_AGAIN = 'Ce repère n’est plus bon : Project OS a été rouvert depuis votre lecture. Relisez l’élément ou le projet, puis recommencez avec le nouveau repère.';
 const FAILED = 'Project OS n’a pas pu faire cette lecture. Recommencez, puis regardez Project OS si cela continue.';
 
 interface AccessRow {
@@ -55,6 +66,7 @@ interface AccessRow {
   classes: string;
   at: string;
   by_name: string;
+  propose: number;
 }
 interface LogRow {
   id: string;
@@ -76,6 +88,10 @@ const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 export class ReadingService {
   readonly #door: ReadingDoor;
   #mask = new StableMask();
+  /** Étiquettes montrées à une application en lisant un projet : elles seules peuvent revenir dans une proposition pour ce projet (D-1142). */
+  readonly #seen = new Map<string, Set<string>>();
+  /** Dit quelles étiquettes l'application a sous les yeux : elles repartent de 1 à chaque ouverture (D-1142). */
+  readonly #mark = randomBytes(4).toString('hex');
   #known: { stamp: string; key: string; data: KnownForSend } | null = null;
   #recent: number[] = [];
   /** Avance à chaque changement d'accès : une lecture commencée avant ne rend rien. */
@@ -91,6 +107,7 @@ export class ReadingService {
   constructor(
     private readonly s: WorkspaceSession,
     private readonly app: BackendApp,
+    private readonly proposals: AppProposals,
     private readonly call: ReadCall,
   ) {
     this.#door = new ReadingDoor({ hashOf: (a) => this.#hashOf(a) }, (a, tool, args) => this.#read(a, tool, args), app.opts.appVersion);
@@ -107,6 +124,7 @@ export class ReadingService {
     this.#door.close();
     this.#known = null;
     this.#mask = new StableMask();
+    this.#seen.clear();
   }
 
   /* ------------------------------------------------------------ Réglage */
@@ -115,7 +133,7 @@ export class ReadingService {
     return this.app.settings.get().assistantReading[this.s.info.id];
   }
   #row(app: ReaderApp): AccessRow | undefined {
-    return this.s.db.get<AccessRow>('SELECT app, projects, classes, at, by_name FROM provider_reading_access WHERE app = ?', app);
+    return this.s.db.get<AccessRow>('SELECT app, projects, classes, at, by_name, propose FROM provider_reading_access WHERE app = ?', app);
   }
   /** Accès en vigueur : le réglage du poste et le choix de l'Espace de travail, du même geste. Une ancienne copie restaurée ne rouvre rien. */
   #access(app: ReaderApp): AccessRow | null {
@@ -181,6 +199,7 @@ export class ReadingService {
           on: row !== null,
           projectIds: row ? idsIn(row.projects) : [],
           classes: row ? readClasses(row.classes) : [],
+          propose: row !== null && row.propose !== 0,
           at: row?.at ?? null,
           by: row?.by_name ?? null,
           hasCode: row !== null && (this.#door.isOpen ? this.#hashOf(app) : this.#givenHash(app)) !== null,
@@ -190,6 +209,7 @@ export class ReadingService {
       projects: projects.filter((p) => p.status !== 'archived').map((p) => ({ id: p.id, name: p.name, code: p.code, refusal: openingRefusal(this.s, p) })),
       door: this.#blocked ? 'blocked' : this.#door.isOpen ? 'on' : 'off',
       chatGptFound: chatGptFound(),
+      waiting: this.proposals.waitingByProject(),
     };
   }
 
@@ -203,18 +223,19 @@ export class ReadingService {
     });
   }
 
-  #store(app: ReaderApp, projectIds: readonly string[], classes: readonly DataClassKey[], action: 'providers.reading_opened' | 'providers.reading_changed'): string {
+  #store(app: ReaderApp, projectIds: readonly string[], classes: readonly DataClassKey[], propose: boolean, action: 'providers.reading_opened' | 'providers.reading_changed'): string {
     const at = this.s.now();
     this.s.db.run(
-      `INSERT INTO provider_reading_access (app, projects, classes, at, by_name) VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT (app) DO UPDATE SET projects = excluded.projects, classes = excluded.classes, at = excluded.at, by_name = excluded.by_name`,
+      `INSERT INTO provider_reading_access (app, projects, classes, at, by_name, propose) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (app) DO UPDATE SET projects = excluded.projects, classes = excluded.classes, at = excluded.at, by_name = excluded.by_name, propose = excluded.propose`,
       app,
       JSON.stringify(projectIds),
       JSON.stringify(classes),
       at,
       this.s.actor.name,
+      propose ? 1 : 0,
     );
-    const what = `${projectIds.length} projet${projectIds.length > 1 ? 's' : ''}, ${classes.length ? `avec ${classNouns(classes)}` : 'sans texte long, personne ni montant'}`;
+    const what = `${projectIds.length} projet${projectIds.length > 1 ? 's' : ''}, ${classes.length ? `avec ${classNouns(classes)}` : 'sans texte long, personne ni montant'}${propose ? ' ; peut proposer des changements' : ''}`;
     this.#journal(action, app, `Lecture par ${READER_LABELS[app]} : ${what}`);
     return at;
   }
@@ -227,7 +248,7 @@ export class ReadingService {
     const ids = this.#checked(p.projectIds);
     const port = this.#station?.port ?? (await this.#freePort());
     this.#accessTurn += 1;
-    const at = this.s.tx(() => this.#store(p.app, ids, readClasses(JSON.stringify(p.classes)), 'providers.reading_opened'));
+    const at = this.s.tx(() => this.#store(p.app, ids, readClasses(JSON.stringify(p.classes)), p.propose === true, 'providers.reading_opened'));
     // Sans code : personne ne peut encore entrer.
     this.app.settings.update((d) => {
       const own = (d.assistantReading[this.s.info.id] ??= { port, apps: {} });
@@ -243,7 +264,7 @@ export class ReadingService {
     const ids = this.#checked(p.projectIds);
     this.#accessTurn += 1;
     const hash = this.#givenHash(p.app);
-    const at = this.s.tx(() => this.#store(p.app, ids, readClasses(JSON.stringify(p.classes)), 'providers.reading_changed'));
+    const at = this.s.tx(() => this.#store(p.app, ids, readClasses(JSON.stringify(p.classes)), p.propose === true, 'providers.reading_changed'));
     this.#setApp(p.app, { hash, at });
     return this.state();
   }
@@ -372,6 +393,7 @@ export class ReadingService {
     this.#recent = this.#recent.filter((t) => now - t < 60_000);
     if (this.#recent.length >= PER_MINUTE) return { text: TOO_MANY, isError: true };
     this.#recent.push(now);
+    if (tool === 'proposer') return this.#propose(app, args);
     for (let i = 0; i < READ_TRIES; i += 1) {
       if (!(await this.#calm())) return { text: BUSY, isError: true };
       const turn = this.#accessTurn;
@@ -379,14 +401,17 @@ export class ReadingService {
       const stamp = this.#stamp();
       const row = this.#access(app);
       if (this.#gone() || !row) return { text: CUT, isError: true };
-      const scope = { app, projectIds: idsIn(row.projects), classes: readClasses(row.classes) };
+      const scope = { app, projectIds: idsIn(row.projects), classes: readClasses(row.classes), propose: row.propose !== 0 };
       let answer: ReadAnswer;
       let trace: { projectIds: string[]; items: number };
+      let labels: string[] = [];
       try {
         const known = await this.#knownFor(scope.projectIds, stamp);
         const r = await new ProjectReading(this.s, this.call, scope, known, this.#mask).run(tool, args);
-        answer = { text: r.text, isError: false };
+        answer = { text: scope.propose ? `${r.text}\nRepère pour « proposer » : ${this.#mark}` : r.text, isError: false };
         trace = { projectIds: r.projectIds, items: r.items };
+        // Une réponse sur plusieurs projets ne dit pas de quel projet vient une étiquette.
+        if (r.projectIds.length === 1) labels = r.labels;
       } catch (e) {
         if (!(e instanceof ReadRefusal)) throw e;
         answer = { text: e.message, isError: true };
@@ -396,11 +421,84 @@ export class ReadingService {
       if (this.s.inBatch || stamp !== this.#stamp()) continue;
       // La trace d'abord : sans elle, rien n'est rendu.
       this.#log(app, tool, trace, answer);
+      if (labels.length) {
+        const key = `${app}|${trace.projectIds[0]}`;
+        this.#seen.set(key, new Set([...(this.#seen.get(key) ?? []), ...labels]));
+      }
       // Sa propre trace ne change aucune donnée lue.
       if (this.#known?.stamp === stamp) this.#known.stamp = this.#stamp();
       return answer;
     }
     return { text: BUSY, isError: true };
+  }
+
+  /** Dépôt de propositions (D-1140) : lectures d'abord, puis contrôle de l'accès, écriture et trace d'un seul tenant. */
+  async #propose(app: ReaderApp, raw: unknown): Promise<ReadAnswer> {
+    const refused = (text: string): ReadAnswer => {
+      const answer = { text, isError: true };
+      this.#log(app, 'proposer', { projectIds: [], items: 0 }, answer);
+      return answer;
+    };
+    let args: ProposeArgs;
+    try {
+      args = proposeArgs(raw);
+    } catch (e) {
+      if (!(e instanceof ReadRefusal)) throw e;
+      return refused(e.message);
+    }
+    for (let i = 0; i < READ_TRIES; i += 1) {
+      if (!(await this.#calm())) return { text: BUSY, isError: true };
+      const turn = this.#accessTurn;
+      const row = this.#access(app);
+      if (!row) return { text: CUT, isError: true };
+      if (row.propose === 0) return refused(NOT_ALLOWED);
+      if (!idsIn(row.projects).includes(args.projet)) return refused(UNKNOWN_PROJECT);
+      if (args.repere !== this.#mark) return refused(READ_AGAIN);
+      const classes = readClasses(row.classes);
+      const known = await this.#knownFor(idsIn(row.projects), this.#stamp());
+      let detail: ProjectDetail;
+      try {
+        detail = (await this.call('projects.get', { id: args.projet })) as ProjectDetail;
+      } catch (e) {
+        if (PosError.is(e) && e.code === 'NOT_FOUND') return refused(UNKNOWN_PROJECT);
+        throw e;
+      }
+      const listed = classes.includes('project.people') ? ((await this.call('people.list', undefined)) as PeopleState).people : [];
+      if (this.#gone() || turn !== this.#accessTurn) return { text: CUT, isError: true };
+      if (this.s.inBatch) continue;
+      // Plus aucune attente d'ici à l'écriture.
+      const project = this.s.projects.get(args.projet);
+      if (openingRefusal(this.s, project) !== null) return refused(UNKNOWN_PROJECT);
+      const method = this.s.projects.methodOf(project);
+      if (project.methodVersion !== detail.project.methodVersion || project.methodKey !== detail.project.methodKey) continue;
+      // Clôturé, prêté ou rendu : une seule réponse, avant tout changement.
+      try {
+        this.s.projects.assertWritable(project);
+      } catch (e) {
+        if (!PosError.is(e)) throw e;
+        return refused(NOT_ACTIVE);
+      }
+      // Jugé avant de regarder les changements, et sur le nombre reçu, jamais sur ce qui attend : une demande sans effet n'attend pas, et le refus la trahirait.
+      if (this.#receivedToday(project.id) + args.changements.length > PER_DAY) return refused(DAY_FULL);
+      // Les noms tels qu'ils sont écrits et lus dans ce projet : un autre nom de la même personne n'est pas confirmé.
+      const listedNames = new Set(listed.flatMap((p) => [p.name, ...p.aliases.map((x) => x.name)].map((n) => n.trim())));
+      const named = new Set(readableItems(this.s, method, project.id).flatMap((x) => classValuesOf(method, x.typeKey, x.fields).filter((v) => v.key === 'project.people').map((v) => v.value.trim())));
+      const people = [...named].filter((n) => listedNames.has(n)).map((name) => ({ name, hidden: listedWordIn(plainText(name), known.words ?? []) !== null }));
+      const seen = this.#seen.get(`${app}|${project.id}`);
+      return this.s.tx(() => {
+        const r = depositChanges({ s: this.s, store: this.proposals, app, project, method, classes, people, mask: this.#mask, seen: (label) => seen?.has(label) === true }, args.changements);
+        const answer = { text: r.text, isError: r.received === 0 };
+        this.#log(app, 'proposer', { projectIds: [project.id], items: r.received }, answer);
+        return answer;
+      });
+    }
+    return { text: BUSY, isError: true };
+  }
+
+  /** Changements reçus pour ce projet depuis 24 heures, d'après la trace. */
+  #receivedToday(projectId: string): number {
+    const since = new Date(Date.parse(this.s.now()) - 86_400_000).toISOString();
+    return Number(this.s.db.get<{ n: number | null }>("SELECT SUM(items) AS n FROM provider_reading_log WHERE tool = 'proposer' AND projects = ? AND at > ?", JSON.stringify([projectId]), since)!.n ?? 0);
   }
 
   /** Attend la fin d'un lot de l'écran : ses écritures peuvent encore être annulées. */
@@ -419,7 +517,7 @@ export class ReadingService {
     const data = await knownData(this.s, this.call, projectIds);
     // Mêmes signes que dans le texte où ils sont cherchés.
     const plain = (names: Iterable<string>) => [...new Set([...names].map(plainText))].filter(Boolean);
-    const full = { ...data, people: data.people.map(plain).filter((g) => g.length > 0), wholeNames: plain(data.wholeNames ?? []) };
+    const full = { ...data, people: data.people.map(plain).filter((g) => g.length > 0), wholeNames: plain(data.wholeNames ?? []), words: plain(data.words ?? []), hidden: { names: plain(data.hidden?.names ?? []), codes: plain(data.hidden?.codes ?? []) } };
     this.#known = { stamp, key, data: full };
     return full;
   }
@@ -456,7 +554,7 @@ export class ReadingService {
 
 /** Effacement définitif d'un projet : il quitte les accès et la trace, dans la transaction de l'effacement. */
 export function purgeProjectReading(session: WorkspaceSession, projectId: string): number {
-  let touched = 0;
+  let touched = Number(session.db.run('DELETE FROM provider_reading_proposals WHERE project_id = ?', projectId).changes);
   for (const [table, key] of [['provider_reading_access', 'app'], ['provider_reading_log', 'id']] as const) {
     for (const row of session.db.all<{ k: string; projects: string }>(`SELECT ${key} AS k, projects FROM ${table} WHERE instr(projects, ?) > 0`, projectId)) {
       session.db.run(`UPDATE ${table} SET projects = ? WHERE ${key} = ?`, JSON.stringify(idsIn(row.projects).filter((id) => id !== projectId)), row.k);

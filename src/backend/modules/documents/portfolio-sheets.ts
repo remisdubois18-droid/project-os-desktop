@@ -24,6 +24,7 @@ import { reportPrintDocument } from '../../../core/documents/report-print';
 import { requestsPrintDocument } from '../../../core/documents/requests-print';
 import { selectionPrintDocument } from '../../../core/documents/selection-print';
 import { filterLabel } from '../../../core/portfolio/reporting';
+import { withProjectProgress } from '../../../core/portfolio/goals';
 import { solveSelection, uncountedProjects } from '../../../core/portfolio/selection';
 import type { ModuleContext } from '../types';
 import { lateCounterOf, portfolioSharingOf, riskRegisters, screenExportTarget, writeScreenExport } from './bao16-common';
@@ -71,7 +72,7 @@ const SHEETS: { [K in ExportSheet['kind']]: { stem: string; name: string; build:
       if (!program) throw new PosError('NOT_FOUND', 'Programme introuvable.');
       const { rows, unreadable } = await ctx.app.call('portfolio.overview', { today, includeClosed: true });
       const roadmap = await ctx.app.call('portfolio.roadmap', { today, includeClosed: true });
-      const goals = await ctx.app.call('portfolio.goals', undefined);
+      const goals = withProjectProgress(await ctx.app.call('portfolio.goals', undefined), rows, today);
       const mine = new Set(rows.filter((r) => r.program?.id === program.id).map((r) => r.projectId));
       const lost = unreadable?.filter((u) => mine.has(u.projectId));
       return { doc: withUncounted(programPrintDocument({ program, rows, roadmap, goals, today, count: await lateCounterOf(ctx, today), footer: printedBy(new Date()) }), lost), count: mine.size };

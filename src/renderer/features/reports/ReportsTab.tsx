@@ -33,6 +33,7 @@
  * (`report.get`) ; le serveur les sert aussi quand l'écran n'en envoie pas. Un point diffusé en diaporama garde ceux de sa diffusion :
  * le panneau les montre en lecture seule (le diaporama diffusé se corrige dans « Documents », « Modifier dans Project OS »).
  */
+import { FollowPageCard } from './FollowPage';
 import { useEffect, useId, useRef, useState } from 'react';
 import {
   REPORT_DECK_IMAGES_MAX,
@@ -948,6 +949,7 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
       <p className="small muted" role="note">
         La météo est choisie par la personne qui fait le point ; Project OS ne la calcule pas. Les retards et l’avancement restent au tableau de bord.
       </p>
+      <FollowPageCard projectId={projectId} projectName={ctx.project.name} />
       {creating && (
         <ReportForm
           initial={{ reportDate: toIsoDate(new Date()), weather: null, weatherNote: '', pieces: [] }}

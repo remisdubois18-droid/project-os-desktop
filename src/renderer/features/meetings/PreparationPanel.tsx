@@ -29,6 +29,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
 import { LibreOfficeHelp } from '../../components/viewer/LibreOfficeHelp';
 import type { ProjectContext } from '../types';
+import { BriefingBlock } from './BriefingBlock';
 import { concernsProject, takeParticipants, type ParticipantToTake } from './common';
 import { AgendaEditor } from './AgendaEditor';
 import { Participants } from './Participants';
@@ -74,7 +75,7 @@ export async function attachDocumentVersion(
   if (!version.intact) return null;
   const a = await ask('meetings.addAttachment', { meetingId, sourcePath: version.absolutePath });
   if (a.sha256 === version.sha256) return a;
-  await ask('meetings.removeAttachment', { id: a.id });
+  await ask('meetings.removeAttachment', { id: a.id, unwanted: true });
   throw new ApiError('VALIDATION', `Le fichier de la version ${version.version} a été altéré ou remplacé depuis l’affichage de la liste : il n’a pas été joint. Rechargez le document et choisissez une version intacte.`);
 }
 
@@ -598,6 +599,7 @@ export function PreparationPanel({ detail, ctx, onOpenMeeting }: { detail: Meeti
 
       {/* Mandat D-288, r3-avant (RD-1b) : préparer la séance à un seul endroit. */}
       <BeforeSession detail={detail} ctx={ctx} />
+      <BriefingBlock key={meetingId} detail={detail} ctx={ctx} prep={prep.data ?? null} />
       <SeanceDossier detail={detail} ctx={ctx} previousMeetingId={prep.data?.previousMeeting?.id ?? null} />
 
       {/* Audit du 21/12 (NOV-06, ERG-02) : suggestions repliées ; le nombre d'éléments est dit dans l'intitulé. */}

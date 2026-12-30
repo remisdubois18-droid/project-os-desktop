@@ -1,12 +1,14 @@
 /**
  * F2 (audit du 17/12/2026, DATA-R01) — parcours réel : une version de document disparaît sans aucune copie ; la sauvegarde
- * est refusée avec un message qui nomme la pièce et « Fichiers à vérifier » ; « Je n’ai aucune copie… » puis « Déclarer la
- * pièce perdue » (deux gestes) rendent la sauvegarde de tout le reste possible, inscrite au Journal.
+ * se fait, se dit incomplète et nomme la pièce (D-1032) ; « Je n’ai aucune copie… » puis « Déclarer la pièce perdue » (deux gestes) :
+ * la suivante ne la réclame plus.
  */
 import { expect, test } from '@playwright/test';
 import { mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { launch, sandbox, shot } from './app';
+import { ensureTestVault, launch, sandbox, shot } from './app';
+import { autresGestes } from './helpers/autres-gestes';
+import { rubrique } from './helpers/espaces';
 import { seulContenuGarde } from './helpers/magasin';
 import { appelPont } from './helpers/pont';
 
@@ -37,13 +39,21 @@ test('pièce perdue sans copie : déclarée perdue en deux gestes, la sauvegarde
   ({ app, page } = await launch(s));
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace F2');
   const archive = join(sorties, 'reste.posbackup');
-  const refus = await appelPont(page, 'backup.create', { destination: archive, password: 'sauvegarde-essai' }).then(
-    () => ({ ok: true, message: '' }),
-    (e: Error) => ({ ok: false, message: e.message }),
-  );
-  expect(refus.ok).toBe(false);
-  expect(refus.message).toContain('« Compte rendu de chantier »');
-  expect(refus.message).toContain('« Fichiers à vérifier »');
+  const incomplete = await appelPont<{ leftOut?: string[] }>(page, 'backup.create', { destination: join(sorties, 'incomplete.posbackup'), password: 'sauvegarde-essai' });
+  expect(incomplete.leftOut).toHaveLength(1);
+  expect(incomplete.leftOut![0]).toContain('« Compte rendu de chantier »');
+  // Programmée : l'écran « Sauvegarde et restauration » le dit.
+  const programmees = join(s.root, 'programmees');
+  mkdirSync(programmees);
+  await ensureTestVault(page);
+  await appelPont(page, 'backup.scheduleSet', { destination: programmees, rhythm: { kind: 'daily', time: '12:00' }, keep: 2, password: 'sauvegarde-essai' });
+  await appelPont(page, 'backup.scheduleRunNow', undefined);
+  await rubrique(page, 'Sauvegarde et restauration');
+  await autresGestes(page);
+  const manque = page.getByTestId('backup-schedule-state').getByTestId('backup-left-out');
+  await expect(manque).toContainText('La dernière sauvegarde programmée est incomplète.');
+  await expect(manque).toContainText('« Compte rendu de chantier »');
+  await shot(page, 'd1032-sauvegarde-incomplete');
 
   const panneau = page.getByTestId('files-to-check');
   await expect(panneau).toContainText('pièce absente');
@@ -51,11 +61,12 @@ test('pièce perdue sans copie : déclarée perdue en deux gestes, la sauvegarde
   const choix = panneau.getByRole('group', { name: 'Je n’ai aucune copie de cette pièce' });
   await expect(choix).toContainText('Rien n’est effacé');
   await shot(page, 'f2-1-aucune-copie');
-  await choix.getByRole('button', { name: 'Déclarer la pièce perdue' }).click();
+  await choix.getByRole('button', { name: 'Déclarer la pièce perdue et sauvegarder le reste' }).click();
   await expect(page.getByTestId('files-to-check')).toHaveCount(0);
   await expect(page.getByText('Pièce déclarée perdue : Compte rendu de chantier')).toBeVisible();
+  await expect(manque).toHaveCount(0);
 
-  await appelPont(page, 'backup.create', { destination: archive, password: 'sauvegarde-essai' });
+  expect((await appelPont<{ leftOut?: string[] }>(page, 'backup.create', { destination: archive, password: 'sauvegarde-essai' })).leftOut).toBeUndefined();
   expect(statSync(archive).size).toBeGreaterThan(0);
   await app.close();
 });

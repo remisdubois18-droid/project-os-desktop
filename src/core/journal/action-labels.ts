@@ -42,6 +42,8 @@ export const ACTION_LABELS: Record<string, string> = {
   'team.renumbered': 'Référence changée',
   // D-548 : un geste d'équipe accepté, puis refusé après coup ; propre au poste.
   act_void: 'Geste resté sans effet',
+  // D-1020 : avis interne, l'état d'une connexion a changé.
+  'connector_check.changed': 'État d’une connexion',
   'imports.reverted': 'Annulation d’import',
   'imports.mapping_saved': 'Correspondance d’import enregistrée',
   'imports.mapping_updated': 'Correspondance d’import remplacée',
@@ -283,6 +285,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'forms.restored': 'Formulaire remis',
   'forms.exported': 'Formulaire enregistré pour être envoyé',
   'forms.answered': 'Réponse à un formulaire classée',
+  'visits.notes_imported': 'Notes de visite importées',
   'flows.undone': 'Annulation de ce qu’un automatisme avait fait',
   'automation.button_added': 'Bouton ajouté',
   'automation.button_saved': 'Bouton modifié',
@@ -441,6 +444,7 @@ export const MODULE_ACTION_LABELS: Record<string, string> = {
   // SONDAGES (D-258, intégration D-260) : actions `survey.*` du module des sondages.
   survey: 'Sondage',
   runsheet: 'Déroulé heure par heure',
+  study: 'Étude du planning',
 };
 
 /**

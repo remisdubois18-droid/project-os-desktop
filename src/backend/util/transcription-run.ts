@@ -4,7 +4,7 @@
  */
 import { PosError } from '../../core/contracts/errors';
 
-export type TranscriptionPhase = 'preparing' | 'loading' | 'detecting' | 'transcribing' | 'cancelling';
+export type TranscriptionPhase = 'preparing' | 'loading' | 'detecting' | 'transcribing' | 'voices' | 'cancelling';
 
 export interface TranscriptionRunView {
   recordingId: string;
@@ -43,7 +43,7 @@ interface State {
 let active: State | null = null;
 
 /** Parts de la barre : préparation 0, chargement 2, repérage 5, transcription de 5 à 100. */
-const PHASE_FLOOR: Record<'loading' | 'detecting' | 'transcribing', number> = { loading: 2, detecting: 5, transcribing: 5 };
+const PHASE_FLOOR: Record<'loading' | 'detecting' | 'transcribing' | 'voices', number> = { loading: 2, detecting: 5, transcribing: 5, voices: 5 };
 
 export function startTranscriptionRun(p: { recordingId: string; audioSeconds: number | null }): TranscriptionRun {
   if (active) throw new PosError('CONFLICT', 'Une transcription est déjà en cours sur ce poste : elle se termine avant la suivante.');

@@ -16,8 +16,8 @@ import { DEFAULT_NOTICE_DAYS, type ComplianceConfig, type ProofTypeConfig } from
 
 /** `awaited` : pas encore acceptée ; `later` : acceptée, sa validité n'a pas commencé ; `dropped` : annulée, refusée, ou plus rien à prouver. */
 export type ProofStatus = 'valid' | 'soon' | 'expired' | 'awaited' | 'later' | 'replaced' | 'dropped';
-/** `none` : aucune preuve acceptée ne l'a couverte ; `dropped` : l'exigence est annulée. */
-export type CoverStatus = 'covered' | 'soon' | 'expired' | 'none' | 'dropped';
+/** `partial` : des preuves valables, mais moins que demandé (D-1116) ; `none` : aucune preuve acceptée ne l'a couverte ; `dropped` : l'exigence est annulée. */
+export type CoverStatus = 'covered' | 'soon' | 'partial' | 'expired' | 'none' | 'dropped';
 export type CheckStatus = 'none' | 'ok' | 'soon' | 'late';
 
 export interface ProofRow {
@@ -41,6 +41,8 @@ export interface ProofRow {
   successor: { id: string; ref: string } | null;
   /** Renouvellement en préparation, pas encore accepté. */
   renewal: { id: string; ref: string } | null;
+  /** Première preuve de sa suite de remplacements : une preuve et ses renouvellements comptent pour une seule. */
+  chain: string;
 }
 
 export interface RequirementRow {
@@ -52,6 +54,9 @@ export interface RequirementRow {
   cover: CoverStatus;
   /** Dernier jour couvert, preuves suivantes comprises ; `null` : pas couverte, ou sans limite. */
   until: string | null;
+  /** Preuves valables qu'il faut en même temps, et combien le sont aujourd'hui (D-1116). */
+  needed: number;
+  held: number;
   proofs: ProofRow[];
   check: CheckStatus;
   nextCheck: string | null;
@@ -92,6 +97,17 @@ function loops(from: Raw, byId: ReadonlyMap<string, Raw>): boolean {
     seen.add(at);
   }
   return false;
+}
+
+/** Début de la suite de remplacements ; un tour en rond donne le même début à tous ses membres. */
+function chainOf(from: Raw, byId: ReadonlyMap<string, Raw>): string {
+  const seen: string[] = [from.item.id];
+  for (let r = byId.get(from.replaces ?? ''); r; r = byId.get(r.replaces ?? '')) {
+    const at = seen.indexOf(r.item.id);
+    if (at >= 0) return seen.slice(at).sort()[0]!;
+    seen.push(r.item.id);
+  }
+  return seen.at(-1)!;
 }
 
 function proofRows(def: MethodDefinition, config: ComplianceConfig, items: readonly Item[], today: string): ProofRow[] {
@@ -157,6 +173,7 @@ function proofRows(def: MethodDefinition, config: ComplianceConfig, items: reado
         files: cfg.fileField ? fileLinks(item.fields[cfg.fileField]).length : 0,
         successor: name(follows),
         renewal: follows ? null : name(next.find((n) => !n.accepted)),
+        chain: chainOf(r, byId),
       };
     })
     .sort(byRef);
@@ -164,23 +181,37 @@ function proofRows(def: MethodDefinition, config: ComplianceConfig, items: reado
 
 const COUNTED: ReadonlySet<ProofStatus> = new Set(['valid', 'soon', 'expired', 'later']);
 
-/** Couverture d'une exigence, sans les preuves remplacées : la chaîne des preuves acceptées qui se suivent sans jour manquant, à partir d'aujourd'hui. */
-function coverOf(proofs: readonly ProofRow[], today: string): { cover: Exclude<CoverStatus, 'dropped'>; until: string | null } {
+/** Preuves valables un jour donné, une par suite de remplacements (la plus longue), de la plus longue à la plus courte. */
+function heldOn(counted: readonly ProofRow[], day: string): ProofRow[] {
+  const longer = (a: ProofRow, b: ProofRow) => a.end !== null && (b.end === null || b.end > a.end);
+  const best = new Map<string, ProofRow>();
+  for (const p of counted) {
+    if ((p.start && p.start > day) || (p.end && p.end < day)) continue;
+    const had = best.get(p.chain);
+    if (!had || longer(had, p)) best.set(p.chain, p);
+  }
+  return [...best.values()].sort((a, b) => (longer(a, b) ? 1 : longer(b, a) ? -1 : 0));
+}
+
+/**
+ * Couverture d'une exigence, sans les preuves remplacées : à partir d'aujourd'hui, les jours qui se suivent où assez de preuves acceptées sont
+ * valables ensemble. Avec N preuves demandées, la N-ième plus longue dit jusqu'à quand (D-1116).
+ */
+function coverOf(proofs: readonly ProofRow[], today: string, needed: number): { cover: Exclude<CoverStatus, 'dropped'>; until: string | null; held: number } {
   const counted = proofs.filter((p) => COUNTED.has(p.status));
+  const held = heldOn(counted, today).length;
   let last: ProofRow | null = null;
   let from: string | null = today;
   while (from) {
-    const day: string = from;
-    // La plus longue des preuves en cours ce jour-là.
-    const best = counted.filter((p) => (!p.start || p.start <= day) && (!p.end || p.end >= day)).reduce<ProofRow | null>((a, p) => (!a || (a.end && (!p.end || p.end > a.end)) ? p : a), null);
-    if (!best) break;
-    last = best;
-    if (!best.end) return { cover: 'covered', until: null };
-    from = dayAfter(best.end);
-    if (!from) return { cover: 'covered', until: null };
+    const limit: ProofRow | undefined = heldOn(counted, from)[needed - 1];
+    if (!limit) break;
+    last = limit;
+    from = limit.end && dayAfter(limit.end);
+    if (!from) return { cover: 'covered', until: null, held };
   }
-  if (last?.end) return { cover: dayNumber(last.end) - dayNumber(today) <= last.noticeDays ? 'soon' : 'covered', until: last.end };
-  return { cover: proofs.some((p) => (p.status === 'replaced' || COUNTED.has(p.status)) && p.end && p.end < today) ? 'expired' : 'none', until: null };
+  if (last?.end) return { cover: dayNumber(last.end) - dayNumber(today) <= last.noticeDays ? 'soon' : 'covered', until: last.end, held };
+  if (held > 0) return { cover: 'partial', until: null, held };
+  return { cover: proofs.some((p) => (p.status === 'replaced' || COUNTED.has(p.status)) && p.end && p.end < today) ? 'expired' : 'none', until: null, held };
 }
 
 export function complianceOverview(def: MethodDefinition, config: ComplianceConfig, items: readonly Item[], today: string): ComplianceOverview {
@@ -195,6 +226,7 @@ export function complianceOverview(def: MethodDefinition, config: ComplianceConf
       const dropped = stateCategory(def, item.typeKey, item.state) === 'cancelled';
       const lastCheck = req!.lastCheckField ? dateOf(item.fields[req!.lastCheckField]) : null;
       const everyMonths = (req!.everyMonthsField && countOf(item.fields[req!.everyMonthsField])) || null;
+      const needed = Math.max(1, (req!.proofsNeededField && countOf(item.fields[req!.proofsNeededField])) || 1);
       const nextCheck = nextCheckOf(req!.nextCheckField ? dateOf(item.fields[req!.nextCheckField]) : null, lastCheck, everyMonths);
       const left = nextCheck ? dayNumber(nextCheck) - dayNumber(today) : null;
       return {
@@ -203,7 +235,8 @@ export function complianceOverview(def: MethodDefinition, config: ComplianceConf
         title: item.title,
         stateLabel: findState(findWorkflow(def, item.typeKey), item.state)?.label ?? null,
         owner: assigneeOf(def, item),
-        ...(dropped ? { cover: 'dropped' as const, until: null } : coverOf(own, today)),
+        ...(dropped ? { cover: 'dropped' as const, until: null, held: 0 } : coverOf(own, today, needed)),
+        needed,
         proofs: own,
         check: dropped || left === null ? 'none' : left < 0 ? 'late' : left <= notice ? 'soon' : 'ok',
         nextCheck,
@@ -219,7 +252,7 @@ export function complianceOverview(def: MethodDefinition, config: ComplianceConf
     counts: {
       requirements: live.length,
       covered: live.filter((r) => r.cover === 'covered' || r.cover === 'soon').length,
-      uncovered: live.filter((r) => r.cover === 'none' || r.cover === 'expired').length,
+      uncovered: live.filter((r) => r.cover === 'none' || r.cover === 'expired' || r.cover === 'partial').length,
       soon: proofs.filter((p) => p.status === 'soon').length,
       expired: proofs.filter((p) => p.status === 'expired').length,
       checksDue: live.filter((r) => r.check === 'late' || r.check === 'soon').length,
@@ -238,7 +271,9 @@ export const PROOF_STATUS_LABELS: Record<ProofStatus, string> = {
   replaced: 'Remplacée',
   dropped: 'Sans objet',
 };
-export const COVER_LABELS: Record<CoverStatus, string> = { covered: 'Couverte', soon: 'Bientôt sans preuve', expired: 'Preuve échue', none: 'Sans preuve', dropped: 'Sans objet' };
+export const COVER_LABELS: Record<CoverStatus, string> = { covered: 'Couverte', soon: 'Bientôt sans preuve', partial: 'Preuves incomplètes', expired: 'Preuve échue', none: 'Sans preuve', dropped: 'Sans objet' };
+/** « 1 sur 2 » quand plusieurs preuves sont demandées, sinon rien. */
+export const heldText = (r: Pick<RequirementRow, 'needed' | 'held' | 'cover'>): string => (r.needed > 1 && r.cover !== 'dropped' ? `${Math.min(r.held, r.needed)} sur ${r.needed}` : '');
 export const CHECK_LABELS: Record<Exclude<CheckStatus, 'none'>, string> = { ok: 'À jour', soon: 'Bientôt', late: 'En retard' };
 
 /* ------------------------------------------------------------------ Gestes */
@@ -269,12 +304,13 @@ export function renewalPreset(def: MethodDefinition, config: ComplianceConfig, i
   return { title: item.title, fields };
 }
 
-/** Nouvelle preuve d'une exigence. Une seule preuve de ce type y est échue ou presque, et ne sert qu'à elle : la nouvelle la remplace. */
-export function proofPreset(def: MethodDefinition, cfg: ProofTypeConfig, requirementId: string, proofs: readonly ProofRow[] = []): { fields: Record<string, unknown> } | null {
+/** Nouvelle preuve d'une exigence. Une seule preuve de ce type y est échue ou presque, et ne sert qu'à elle : la nouvelle la remplace, sauf si
+ *  l'exigence en demande plusieurs (`needed`) : la nouvelle peut être celle qui manque, « Renouveler… » dit le remplacement (D-1116). */
+export function proofPreset(def: MethodDefinition, cfg: ProofTypeConfig, requirementId: string, proofs: readonly ProofRow[] = [], needed = 1): { fields: Record<string, unknown> } | null {
   const field = findType(def, cfg.typeKey)?.fields.find((f) => f.key === cfg.requirementField);
   if (!field) return null;
   const old = proofs.filter((p) => p.typeKey === cfg.typeKey && (p.status === 'soon' || p.status === 'expired') && !p.successor && !p.renewal);
-  const replaced = cfg.replacesField && old.length === 1 && old[0]!.requirementIds.length === 1 ? { [cfg.replacesField]: old[0]!.id } : {};
+  const replaced = cfg.replacesField && needed === 1 && old.length === 1 && old[0]!.requirementIds.length === 1 ? { [cfg.replacesField]: old[0]!.id } : {};
   return { fields: { [field.key]: field.type === 'references' ? [requirementId] : requirementId, ...replaced } };
 }
 

@@ -22,11 +22,11 @@ export interface CalendarEntry {
 }
 
 /** Suite d'une barre, les jours d'avant l'échéance : le titre au premier jour et au début de chaque semaine. Le lecteur d'écran lit la période sur la pastille. */
-export function SpanTail({ entry, def, color, before, first, titled, onOpen }: { entry: CalendarEntry; def: MethodDefinition; color?: string | undefined; /** Marque devant le titre (le projet). */ before?: ReactNode; first: boolean; /** Jours que le titre peut couvrir ; 0 : pas de titre dans cette case. */ titled: number; onOpen: () => void }) {
+export function SpanTail({ entry, def, color, tint, before, first, titled, onOpen }: { entry: CalendarEntry; def: MethodDefinition; color?: string | undefined; /** Couleur donnée par une condition (D-1092). */ tint?: string | undefined; /** Marque devant le titre (le projet). */ before?: ReactNode; first: boolean; /** Jours que le titre peut couvrir ; 0 : pas de titre dans cette case. */ titled: number; onOpen: () => void }) {
   const { item } = entry;
   const cat = stateCategory(def, item.typeKey, item.state);
   return (
-    <li aria-hidden="true" className="calendar-tail-line">
+    <li aria-hidden="true" className="calendar-tail-line" data-item-color={tint}>
       <span className={`calendar-tail${first ? ' is-first' : ''}${cat === 'done' ? ' is-closed' : cat === 'cancelled' ? ' is-cancelled' : ''}`} style={{ borderLeftColor: first ? color : undefined }} title={`${item.ref} — ${item.title}`} onClick={onOpen}>
         {titled > 0 ? <span style={{ width: `${titled * 100}%` }}>{before}{item.title}</span> : ' '}
       </span>

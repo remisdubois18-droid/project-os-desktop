@@ -24,7 +24,7 @@ export function claudeManifest(port: number, appVersion: string): Record<string,
     name: 'project-os',
     display_name: 'Project OS',
     version: manifestVersion(appVersion),
-    description: 'Lit, sans rien modifier, les projets ouverts à Claude dans Project OS sur cet ordinateur.',
+    description: 'Lit les projets ouverts à Claude dans Project OS sur cet ordinateur et, si vous le permettez, vous propose des changements à accepter.',
     author: { name: 'Project OS' },
     server: {
       type: 'node',

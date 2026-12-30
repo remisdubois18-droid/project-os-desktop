@@ -1,0 +1,11 @@
+@layer apparence {
+/* Essai d'un déplacement (D-1052) : la barre d'aujourd'hui pâlit, celle de l'essai est bordée ; le mot dit le reste. */
+.roadmap-bar-free { cursor: grab; touch-action: none; }
+.roadmap-bar-free:active { cursor: grabbing; }
+.roadmap-bar.is-left { opacity: 0.45; }
+.roadmap-bar-tried { box-sizing: border-box; border: 2px dashed var(--primary); background: transparent; pointer-events: none; }
+.roadmap-tried-tip { position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); padding: 1px 9px; border-radius: 999px; background: var(--action); color: var(--on-action); font-size: var(--size-small); white-space: nowrap; z-index: 2; }
+.roadmap-try { border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; margin: 8px 0; }
+.roadmap-try-line { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.roadmap-try-effect { margin: 10px 0; padding-left: 1.2rem; }
+}

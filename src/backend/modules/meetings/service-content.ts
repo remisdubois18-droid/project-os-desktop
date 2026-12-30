@@ -4,11 +4,11 @@
 import { existsSync, statSync, unlinkSync } from '../../util/fs';
 import { isAbsolute, join, relative } from 'node:path';
 import type { FileRef } from '../../../core/contracts/capture';
-import { type AgendaOutcome, type AgendaPoint, type AgendaPurpose, type Attachment, type Attendance, type MeetingAccess, type MeetingDetail, type MeetingHours, type MeetingModality, type MeetingPrivateNotes, type MeetingProposal, type MeetingRecoveryCopy, RECOVERY_KEY_PATTERN, type Participant, type Preparation, type ProposalAlert, MEETING_MODALITY_LABELS, meetingHoursLabel, meetingHoursOfRow } from '../../../core/contracts/api/meetings';
+import { type AgendaOutcome, type AgendaPoint, type AgendaPurpose, type Attachment, type Attendance, type MeetingAccess, type MeetingDetail, type MeetingHours, type MeetingModality, type MeetingPrivateNotes, type MeetingProposal, type MeetingRecoveryCopy, CHANGED_ELSEWHERE, RECOVERY_KEY_PATTERN, type Participant, type Preparation, type ProposalAlert, MEETING_MODALITY_LABELS, meetingHoursLabel, meetingHoursOfRow } from '../../../core/contracts/api/meetings';
 import type { FieldValues, Item, Proposal } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { ATTACHMENT_FILE_NAME, REFUSED_SENTENCES } from '../../../core/domain/team-files';
-import { awaitedRefusal } from '../../workspace/awaited-contents';
+import { awaitedRefusal, isUnproven } from '../../workspace/awaited-contents';
 import { projectWriteRefusal } from '../../../core/domain/project-trash';
 import type { ObjectTypeDef } from '../../../core/contracts/method';
 import { toIsoDate } from '../../../core/domain/dates';
@@ -28,9 +28,15 @@ import { placeNow } from '../../workspace/integrity';
 import { dropRefused, withRealFile } from '../../workspace/kept-contents';
 import { meetingHoursOf } from '../../workspace/meeting-hours';
 import { folderFileName, projectFoldersOf } from '../../workspace/project-folders';
+import { keepRemovedFile, removeKeeping } from '../../workspace/removed-files';
 import { AGENDA_LINK_KIND, ATTACHMENT_CONTENT_ABSENT_MESSAGE, type AttachmentRow, MAX_ATTACHMENT_BYTES, MEETING_PATH_ID_MESSAGE, MEETING_SOURCE_KIND, type MeetingContext, judgedAccessLink, judgedHours, toAgenda, toParticipant } from './service-support';
 import { hasTeamRight } from '../../../core/domain/project-writable';
 import { MeetingMinutesInput } from './service-minutes-input';
+
+/** Refuse d'écrire sur un texte changé ailleurs, et rend ce texte : l'écran réunit les deux (D-1071). */
+function assertUnchanged(current: string, expected: string | undefined): void {
+  if (expected !== undefined && expected !== current) throw new PosError('CONFLICT', 'Ce texte a été changé ailleurs entre-temps. Rien n’a été remplacé.', { reason: CHANGED_ELSEWHERE, current });
+}
 
 /** Couche du contenu du service des réunions (voir `service.ts`). */
 export abstract class MeetingContent extends MeetingMinutesInput {
@@ -44,6 +50,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
       date: meetingDate(c.def, c.meeting),
       category: c.category,
       generalNotes: details?.general_notes ?? '',
+      briefing: details?.briefing ?? '',
       editable: {
         agenda: editable && c.category !== 'done',
         content: editable,
@@ -204,14 +211,29 @@ export abstract class MeetingContent extends MeetingMinutesInput {
     return this.get(meetingId);
   }
 
-  updateNotes(meetingId: string, generalNotes: string): MeetingDetail {
+  updateNotes(meetingId: string, generalNotes: string, expected?: string): MeetingDetail {
     this.s.tx(() => {
       const c = this.context(meetingId);
       this.assertContentWritable(c);
       const before = this.ensureDetails(c).general_notes;
       if (before === generalNotes) return;
+      assertUnchanged(before, expected);
       this.s.db.run('UPDATE meeting_details SET general_notes = ?, updated_at = ?, updated_by = ? WHERE meeting_id = ?', generalNotes, this.s.now(), this.s.actor.name, meetingId);
       this.record(c, 'notes_updated', 'Notes générales modifiées', {}, [{ field: 'generalNotes', before, after: generalNotes }]);
+    });
+    return this.get(meetingId);
+  }
+
+  /** D-1072 : texte de la page à lire avant, figé avec l'ordre du jour. */
+  updateBriefing(meetingId: string, briefing: string, expected?: string): MeetingDetail {
+    this.s.tx(() => {
+      const c = this.context(meetingId);
+      this.assertAgendaWritable(c);
+      const before = this.ensureDetails(c).briefing ?? '';
+      if (before === briefing) return;
+      assertUnchanged(before, expected);
+      this.s.db.run('UPDATE meeting_details SET briefing = ?, updated_at = ?, updated_by = ? WHERE meeting_id = ?', briefing || null, this.s.now(), this.s.actor.name, meetingId);
+      this.record(c, 'briefing_updated', 'Page à lire avant la réunion modifiée', {}, [{ field: 'briefing', before, after: briefing }]);
     });
     return this.get(meetingId);
   }
@@ -418,6 +440,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
     id: string;
     title?: string | undefined;
     notes?: string | undefined;
+    notesBefore?: string | undefined;
     uncertain?: boolean | undefined;
     durationMin?: number | null | undefined;
     presenter?: string | null | undefined;
@@ -444,6 +467,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
         notes: params.notes ?? row.notes,
         uncertain: params.uncertain === undefined ? Number(row.uncertain) === 1 : params.uncertain,
       };
+      if (next.notes !== row.notes) assertUnchanged(row.notes, params.notesBefore);
       const changes: string[] = [];
       // Une clé par champ réellement changé, préfixée par le point : `title` seul heurterait le titre de la réunion.
       const keyed: { field: string; before: unknown; after: unknown }[] = [];
@@ -727,7 +751,8 @@ export abstract class MeetingContent extends MeetingMinutesInput {
     return this.seenAttachment(id);
   }
 
-  removeAttachment(id: string): null {
+  /** La pièce va dans la corbeille de ce poste (D-1031), sauf si son contenu n'existe plus ici, ou si l'application la refuse (`unwanted`). */
+  async removeAttachment(id: string, unwanted?: true): Promise<null> {
     const row = this.s.db.get<AttachmentRow>('SELECT * FROM meeting_attachments WHERE id = ?', id);
     if (!row) throw new PosError('NOT_FOUND', 'Pièce jointe introuvable.', { id });
     const path = join(this.s.info.directory, ...row.relative_path.split('/'));
@@ -737,14 +762,19 @@ export abstract class MeetingContent extends MeetingMinutesInput {
     if (!inside || inside.startsWith('..') || isAbsolute(inside)) {
       throw new PosError('VALIDATION', 'Pièce jointe invalide : son fichier n’est pas dans le dossier de la réunion. Rien n’a été appliqué.');
     }
-    this.s.tx(() => {
+    this.assertContentWritable(this.context(row.meeting_id));
+    const files = isUnproven(this.s.db, { sha256: row.sha256, by: { source: 'meeting_attachments', owner: row.id } }) ? null : (this.deps?.files ?? null);
+    const remove = (kept: boolean) => this.s.tx(() => {
       const c = this.context(row.meeting_id);
       this.assertContentWritable(c);
       projectFoldersOf(this.s.db)?.discard(row.relative_path, row.sha256);
-      this.s.db.run('DELETE FROM meeting_attachments WHERE id = ?', id);
+      if (this.s.db.run('DELETE FROM meeting_attachments WHERE id = ?', id).changes === 0) throw new PosError('NOT_FOUND', 'Pièce jointe introuvable.', { id });
+      if (kept) keepRemovedFile(this.s, { id, source: 'meeting_attachments', projectId: c.project.id, itemId: row.meeting_id, fileName: row.file_name, size: Number(row.size), sha256: row.sha256, addedAt: row.added_at, addedBy: row.added_by });
       this.touch(c.meeting.id);
       this.record(c, 'attachment_removed', `Pièce jointe retirée : ${row.file_name}`, { attachmentId: id, fileName: row.file_name, sha256: row.sha256 });
     });
+    if (unwanted) remove(false);
+    else await removeKeeping(this.s, files, this.attachmentRef(row), async (): Promise<string | null> => (inside.startsWith(`${row.id}-`) ? (await this.seenAttachment(id)).absolutePath : null), remove);
     try {
       // Un chemin reçu qui mène au fichier d'une autre pièce : seule la ligne part.
       if (inside.startsWith(`${row.id}-`) && existsSync(path)) unlinkSync(path);

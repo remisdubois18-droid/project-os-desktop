@@ -9,6 +9,7 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { itemKey, methodColumns, sameItem, type MapCard, type MapColumn, type MapItem } from '../../../core/studio/method-map';
 import { rulesOf, ruleSentence } from '../../../core/studio/rule-editing';
 import { Sign } from '../../components/icons';
+import { InlineNameInput, RENAME_HINT, useInlineName } from '../../components/inline-name';
 import { statutsSansPrefixe } from './mots-methodes';
 import './studio-schema.css';
 
@@ -19,6 +20,8 @@ export interface MapEdit {
   /** La case porte un problème à corriger. */
   hasProblem(item: MapItem): boolean;
   onPick(item: MapItem): void;
+  /** Nom changé sur la case (D-913). */
+  onRename(item: MapItem, label: string): void;
   /** Ajoute un élément à la colonne (`null` : la fin du projet). */
   onAdd(kind: 'document' | 'meeting' | 'point', step: string | null): void;
   /** Élément lâché dans une colonne. */
@@ -69,6 +72,8 @@ function Card({ card, edit, lit, onLight }: { card: MapCard; edit?: MapEdit | un
   const element = item.kind === 'document' || item.kind === 'meeting' ? item : null;
   const { isOver, handlers } = useDropTarget(edit && !element ? (dropped) => edit.onAsk(dropped, item) : undefined);
   const wrong = edit?.hasProblem(item) === true;
+  const names = useInlineName();
+  const named = element !== null || item.kind === 'point';
   const body = (
     <>
       <span className="studio-map-name">
@@ -84,6 +89,12 @@ function Card({ card, edit, lit, onLight }: { card: MapCard; edit?: MapEdit | un
   );
   const look = { className: 'studio-map-card', 'data-map': item.kind, 'data-firm': card.firm || undefined, 'data-lit': lit || undefined, onMouseEnter: () => onLight(card.asks), onMouseLeave: () => onLight(undefined) };
   if (!edit) return <div {...look}>{body}</div>;
+  if (names.editing !== null)
+    return (
+      <div {...look}>
+        <InlineNameInput value={card.label} label={`Nouveau nom : ${KIND_WORDS[item.kind]} « ${card.label} »`} onRename={(label) => edit.onRename(item, label)} onDone={names.stop} />
+      </div>
+    );
   return (
     <button
       type="button"
@@ -92,6 +103,7 @@ function Card({ card, edit, lit, onLight }: { card: MapCard; edit?: MapEdit | un
       data-over={isOver || undefined}
       data-wrong={wrong || undefined}
       aria-current={sameItem(edit.selected, item) ? 'true' : undefined}
+      {...(named && { title: RENAME_HINT, ...names.openers('name') })}
       onClick={() => edit.onPick(item)}
       {...(element && {
         draggable: true,

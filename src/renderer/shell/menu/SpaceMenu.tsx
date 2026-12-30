@@ -13,6 +13,7 @@ export interface MenuEntry {
 
 export function SpaceMenu({
   space,
+  favorites,
   groups,
   marked,
   folding,
@@ -20,11 +21,13 @@ export function SpaceMenu({
   children,
 }: {
   space: SpaceKey;
+  /** Rubriques favorites (D-1103), au-dessus des groupes ; elles restent aussi à leur place habituelle. */
+  favorites: readonly MenuEntry[];
   groups: readonly SpaceMenuGroup<MenuEntry>[];
   /** Rubrique affichée. */
   marked: string | null;
   folding: boolean;
-  entry(e: MenuEntry): ReactNode;
+  entry(e: MenuEntry, favorite?: boolean): ReactNode;
   children?: ReactNode;
 }) {
   const home = groups.find((g) => g.entries.some((e) => e.key === marked))?.key;
@@ -40,6 +43,18 @@ export function SpaceMenu({
   }, [home, marked, space, first]);
   return (
     <ul className="sidebar-nav" data-space-menu={space}>
+      {favorites.length > 0 && (
+        <li className="sidebar-group" data-menu-favorites="">
+          <span className="sidebar-group-label" id="menu-group-favoris">
+            Favoris
+          </span>
+          <ul className="sidebar-group-entries" aria-labelledby="menu-group-favoris">
+            {favorites.map((e) => (
+              <li key={e.key}>{entry(e, true)}</li>
+            ))}
+          </ul>
+        </li>
+      )}
       {groups.map((g) => {
         const foldable = folding && g.label !== null && g.entries.length > 1;
         const shown = !foldable || g.key === open;

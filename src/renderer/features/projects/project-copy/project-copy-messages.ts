@@ -75,6 +75,8 @@ export const PROJECT_COPY_STEP: Record<ProjectCopyStage, string> = {
   refs: 'Duplication en cours : informations qui renvoient à un autre élément',
   links: 'Duplication en cours : dépendances',
   runsheets: 'Duplication en cours : déroulés',
+  meetings: 'Réunions…',
+  flows: 'Automatismes…',
 };
 export const projectCopyProgress = (done: number, total: number): string => `Duplication en cours : ${done} éléments sur ${total}`;
 

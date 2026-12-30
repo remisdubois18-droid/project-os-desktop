@@ -65,11 +65,12 @@ export function openCfb(bytes: Uint8Array): CfbEntry {
     for (let j = 0; j < sectorSize / 4; j++) fat[k * (sectorSize / 4) + j] = d.getUint32(j * 4, true);
   });
 
-  const chain = (start: number, table: Uint32Array, limit: number): number[] => {
+  /** `needed` : secteurs utiles au flux ; la suite de la chaîne n'est pas parcourue (SEC-N19). */
+  const chain = (start: number, table: Uint32Array, limit: number, needed = Infinity): number[] => {
     const out: number[] = [];
     const seen = new Set<number>();
     let s = start;
-    while (s !== END_OF_CHAIN && s !== FREE) {
+    while (s !== END_OF_CHAIN && s !== FREE && out.length < needed) {
       if (seen.has(s) || s >= table.length || out.length > limit) throw invalid('chaîne de secteurs en boucle ou hors de la table');
       seen.add(s);
       out.push(s);
@@ -80,7 +81,7 @@ export function openCfb(bytes: Uint8Array): CfbEntry {
   /** Flux lu en suivant sa chaîne ; `size` négatif : toute la chaîne (répertoire, mini-FAT). */
   const readChain = (start: number, size: number): Uint8Array => {
     if (size > bytes.length) throw invalid('flux plus grand que le fichier');
-    const sectors = chain(start, fat, sectorCount);
+    const sectors = chain(start, fat, sectorCount, size < 0 ? Infinity : Math.ceil(size / sectorSize));
     const out = new Uint8Array(sectors.length * sectorSize);
     sectors.forEach((s, k) => out.set(sector(s), k * sectorSize));
     return size < 0 ? out : out.subarray(0, Math.min(size, out.length));
@@ -125,7 +126,7 @@ export function openCfb(bytes: Uint8Array): CfbEntry {
   };
   const readMini = (start: number, size: number): Uint8Array => {
     const stream = miniStream();
-    const sectors = chain(start, miniTable(), Math.ceil(stream.length / miniSize));
+    const sectors = chain(start, miniTable(), Math.ceil(stream.length / miniSize), Math.ceil(size / miniSize));
     const out = new Uint8Array(sectors.length * miniSize);
     sectors.forEach((s, k) => {
       if ((s + 1) * miniSize > stream.length) throw invalid('mini-secteur hors du mini-flux');

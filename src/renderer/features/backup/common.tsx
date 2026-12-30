@@ -8,6 +8,7 @@ import { MoreHelp } from '../../components/MoreHelp';
 import { Button, formatDateTime } from '../../components/ui';
 import { plural } from '../../components/text';
 import { Sign } from '../../components/icons';
+import { LeftOutPieces } from './FolderReport';
 
 export const BACKUP_FILTERS = [{ name: 'Sauvegarde Project OS', extensions: ['posbackup'] }];
 
@@ -63,6 +64,7 @@ export function InspectionSummary({ info, showFile = true }: { info: BackupInspe
           </>
         )}
       </dl>
+      <LeftOutPieces names={info.leftOut ?? []} when="read" />
       {/* UX-N09 : le détail technique des contrôles est replié derrière « Détails » ; la phrase d'usage reste visible. */}
       <MoreHelp lead={checksSentence(info.checks.length)} label="Détails des contrôles" testId="backup-checks-details">
         <ul className="backup-checks" aria-label="Contrôles réalisés">

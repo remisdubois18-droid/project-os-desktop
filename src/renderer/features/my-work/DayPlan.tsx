@@ -4,9 +4,11 @@
  */
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { dayView, placesBack, reordered, type DayLine } from '../../../core/domain/day-plan';
+import { DAY_MINUTES, dayLoad } from '../../../core/domain/day-load';
 import { addDays } from '../../../core/domain/dates';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { qualifiedRef } from '../../../core/domain/qualified-ref';
+import { repeatText } from '../../../core/domain/quick-repeat';
 import { minutesText, readDuration, readMinutes, TOO_LONG } from '../../../core/domain/quick-add';
 import { tracksTime } from '../../../core/timesheets/convert';
 import { call, toApiError } from '../../api/client';
@@ -19,15 +21,21 @@ import { useToast } from '../../components/toast';
 import { writeMyDay } from '../projects/time/my-day-store';
 import type { MyDay, OwnTask } from '../../../core/contracts/api/myday';
 import { tickable, type MyWork } from './data';
+import { usePrefs } from '../../shell/menu/usePreferences';
+import { DayLoadLine } from './DayLoad';
+import { weekMeetings } from './MyWorkWeek';
+import { CarryDayDialog } from './CarryDayDialog';
+import { WeekReview } from './WeekReview';
 import { DayDialog, OwnTaskDialog } from './DayDialogs';
 import { OwnToProjectDialog } from './OwnToProjectDialog';
 import { ItemCheck, MENU } from './ItemGestures';
 import { QuickAdd } from './QuickAdd';
 import './day-plan.css';
+import './quotidien.css';
 
 /** Remet une tâche supprimée à sa place : `before` est le plan tel qu'il était. Rend la raison si seule la place n'a pas pu revenir. */
 async function putBack(t: OwnTask, l: DayLine, before: readonly DayLine[], today: string): Promise<string | null> {
-  const back = await writeMyDay('myday.addTask', { title: t.title, dueOn: t.dueOn, high: t.high, minutes: t.minutes, day: l.day });
+  const back = await writeMyDay('myday.addTask', { title: t.title, dueOn: t.dueOn, high: t.high, minutes: t.minutes, day: l.day, repeat: t.doneAt === null ? t.repeat : null });
   try {
     if (t.doneAt !== null) await writeMyDay('myday.setTaskDone', { id: back.id, done: true });
     const { plan, order } = placesBack(before, await call('myday.get', undefined), l, back.id, today);
@@ -40,14 +48,20 @@ async function putBack(t: OwnTask, l: DayLine, before: readonly DayLine[], today
 }
 const refOf = (l: Pick<DayLine, 'kind' | 'id'>) => ({ kind: l.kind, id: l.id });
 
-export function DayPlan({ work, day: data, people, onOpen }: { work: MyWork; day: MyDay; people: readonly string[]; onOpen: (projectId: string, itemId: string) => void }) {
+export function DayPlan({ work, whole, attended, day: data, people, onOpen }: { work: MyWork; /** Même travail, blocages compris : pour le point de la semaine. */ whole: MyWork; /** Travail dont les réunions comptent dans la journée. */ attended: MyWork; day: MyDay; people: readonly string[]; onOpen: (projectId: string, itemId: string) => void }) {
   const { today } = work;
   const toast = useToast();
   const [dragged, setDragged] = useState<string | null>(null);
   const [moving, setMoving] = useState<DayLine | null>(null);
   const [editing, setEditing] = useState<DayLine | null>(null);
   const [sending, setSending] = useState<DayLine | null>(null);
+  const [reviewing, setReviewing] = useState(false);
+  const [carrying, setCarrying] = useState(false);
   const view = dayView(data, today);
+  const length = usePrefs()?.dayMinutes ?? DAY_MINUTES;
+  const load = dayLoad(view.today, weekMeetings(attended).filter(({ m }) => m.date === today).map(({ m }) => ({ id: m.item.id, hours: m.hours })), length);
+  // Rien à dire d'une journée sans durée connue, ni d'un jour non travaillé.
+  const loaded = load.planned + load.meetings > 0 && !work.daysOff?.includes(today);
   const defOf = (projectId: string): MethodDefinition | null => work.projects.find((p) => p.project.id === projectId)?.def ?? null;
   const act = (fn: () => Promise<unknown>, failed: string) => void fn().catch((e: unknown) => toast.error(failed, [toApiError(e).message]));
   /** Ligne d'où part un geste de menu : le bouton « … » a le focus à ce moment, avant toute fenêtre. */
@@ -101,6 +115,7 @@ export function DayPlan({ work, day: data, people, onOpen }: { work: MyWork; day
       l.item?.projectName,
       l.day !== null && l.day < today ? (l.day === addDays(today, -1) ? 'prévu hier' : `prévu le ${nearDay(l.day, today)}`) : null,
       !inPlan && l.day !== null && l.day > today ? (l.day === addDays(today, 1) ? 'prévu demain' : `prévu le ${nearDay(l.day, today)}`) : null,
+      l.own?.repeat && !l.done ? repeatText(l.own.repeat) : null,
       l.dueOn ? (l.dueOn === today ? 'à rendre aujourd’hui' : `échéance ${nearDay(l.dueOn, today)}`) : null,
     ].filter(Boolean);
     const dragProps = inPlan && !l.done
@@ -172,6 +187,7 @@ export function DayPlan({ work, day: data, people, onOpen }: { work: MyWork; day
           </span>
         )}
       </h2>
+      {loaded && <DayLoadLine load={load} length={length} />}
       <QuickAdd work={work} people={people} today={today} onOpen={onOpen} />
       {view.today.length > 0 && <ul className="day-lines">{view.today.map((l) => row(l, view.today, true))}</ul>}
       {left === 0 && view.today.length > 0 && <p className="muted small">Tout est fait. Bravo.</p>}
@@ -186,6 +202,26 @@ export function DayPlan({ work, day: data, people, onOpen }: { work: MyWork; day
           <summary>{plural(view.done.length, 'tâche personnelle terminée', 'tâches personnelles terminées')}</summary>
           <ul className="day-lines">{view.done.map((l) => row(l, view.done, false))}</ul>
         </details>
+      )}
+      <button type="button" className="link-button small day-plan-review" onClick={() => setReviewing(true)}>
+        Faire le point sur la semaine
+      </button>
+      <button type="button" className="link-button small day-plan-review" onClick={() => setCarrying(true)}>
+        Emporter ma journée
+      </button>
+      {carrying && <CarryDayDialog work={whole} meetings={attended} day={data} onClose={() => setCarrying(false)} />}
+      {reviewing && (
+        <WeekReview
+          work={whole}
+          meetings={attended}
+          day={data}
+          length={length}
+          onClose={() => setReviewing(false)}
+          onOpen={(projectId, itemId) => {
+            setReviewing(false);
+            onOpen(projectId, itemId);
+          }}
+        />
       )}
       {moving && <DayDialog title="Quel jour ?" subject={moving.title} from={today} confirm="Placer ce jour-là" onPick={(day) => {
             focusNeighbourRow(from.current, MENU);

@@ -3,6 +3,7 @@ import { useId, useState, type ReactNode } from 'react';
 import type { TemplateFamily } from '../../../core/templates';
 import { useInTeam } from '../message-templates';
 import { Button, ErrorBanner, FormField } from '../ui';
+import { UndoButtons } from '../undo/UndoButtons';
 import { TEMPLATE_TITLE_LIMIT } from './template-gestures';
 import { TemplateVersionsDialog } from './TemplateVersionsDialog';
 import type { TemplateDraft } from './use-template-draft';
@@ -41,9 +42,12 @@ export function TemplateFrame<C>({ family, draft, kind, className, testId, onRes
         <Button variant="primary" data-shortcut="save" disabled={busy || !isDirty || !canSave} onClick={() => void draft.save()}>Enregistrer</Button>
       </header>
       <ErrorBanner error={draft.error} />
-      <FormField label="Nom du modèle" htmlFor={`${id}-title`} required>
-        <input id={`${id}-title`} value={draft.title} maxLength={TEMPLATE_TITLE_LIMIT} onChange={(e) => draft.setTitle(e.target.value)} />
-      </FormField>
+      <div className="template-frame-name">
+        <FormField label="Nom du modèle" htmlFor={`${id}-title`} required>
+          <input id={`${id}-title`} value={draft.title} maxLength={TEMPLATE_TITLE_LIMIT} onChange={(e) => draft.setTitle(e.target.value)} />
+        </FormField>
+        {draft.undo && <UndoButtons history={draft.undo.history} onStep={draft.undo.step} disabled={busy} />}
+      </div>
       {children}
       {versions && <TemplateVersionsDialog family={family} id={saved.id} title={saved.title} onClose={() => setVersions(false)} onRestored={onRestored} />}
     </div>

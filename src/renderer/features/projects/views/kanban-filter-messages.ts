@@ -113,6 +113,8 @@ export interface SharedFilterSummaryParts {
   ranges: readonly DueRange[];
   done: 'all' | 'only' | 'hide';
   mine: boolean;
+  /** Conditions sur les autres informations (D-920). */
+  rules?: string;
 }
 
 /** Les critères renseignés du filtre commun, dans une phrase (OU dans un critère). */
@@ -128,6 +130,7 @@ export function sharedFilterSummary(p: SharedFilterSummaryParts = NO_CRITERIA): 
   if (p.ranges.length > 0) parts.push(`échéance : ${p.ranges.map((r) => RANGE_WORDS[r]).join(' ou ')}`);
   if (p.done === 'only') parts.push('seulement les cartes terminées');
   else if (p.done === 'hide') parts.push('cartes terminées masquées');
+  if (p.rules) parts.push(p.rules);
   return parts.join(' · ');
 }
 
@@ -142,6 +145,9 @@ export const KEYS_HELP =
   'Quand cette case est cochée, la touche f ouvre le filtre et la touche x l’efface, quand vous êtes dans cette vue et pas en train d’écrire dans un champ. Décochez-la si vous utilisez un lecteur d’écran ou une dictée vocale.';
 export const keysCleared = (what: FilterNoun = 'cartes'): string => (what === 'cartes' ? 'Filtre effacé : toutes les cartes sont affichées.' : 'Filtre effacé : tous les éléments sont affichés.');
 export const KEYS_NOTHING = 'Aucun filtre à effacer.';
+
+/** Le filtre est commun aux vues du projet : une information d'un autre type n'existe pas forcément ici. */
+export const rulesElsewhere = (n: number): string => (n === 1 ? 'Une condition porte sur une information que cette vue n’a pas : elle n’y cache rien.' : `${n} conditions portent sur des informations que cette vue n’a pas : elles n’y cachent rien.`);
 
 // D-597 : condition de la vue, réglée par la méthode.
 export const VIEW_CONDITION_LIFT = 'Tout montrer';

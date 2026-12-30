@@ -6,3 +6,4 @@ export * from './report-values';
 export * from './word';
 export * from './deck';
 export * from './print';
+export * from './follow-page';

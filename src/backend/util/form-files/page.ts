@@ -22,7 +22,8 @@ export interface FormSheet {
 
 /** Au-delà, une liste à dérouler tient mieux que des boutons. */
 const RADIO_MAX = 7;
-const hashOf = (text: string): string => `'sha256-${createHash('sha256').update(text, 'utf8').digest('base64')}'`;
+/** Empreinte d'un style ou d'un script, pour la règle de sécurité de la page. */
+export const hashOf = (text: string): string => `'sha256-${createHash('sha256').update(text, 'utf8').digest('base64')}'`;
 const paragraphs = (text: string, className: string): string => (text.trim() === '' ? '' : `<p class="${className}">${esc(text.trim())}</p>`);
 
 const choice = (kind: 'radio' | 'checkbox', name: string, value: string, label: string, required: boolean): string =>
@@ -81,7 +82,9 @@ function question(q: SurveyQuestion, id: string): string {
   const { html, group, clear } = control(q, id);
   const help = [f.description?.trim(), limits(q)].filter(Boolean).join(' ');
   const required = f.required === true;
-  const attrs = `class="question" data-key="${esc(f.key)}" data-type="${f.type}"${required ? ' data-required' : ''}`;
+  // Posée selon une autre réponse (D-970) : le script la montre quand il le faut.
+  const when = q.askIf ? ` data-when="${esc(q.askIf.key)}" data-in="${esc(JSON.stringify(q.askIf.in))}" hidden` : '';
+  const attrs = `class="question" data-key="${esc(f.key)}" data-type="${f.type}"${required ? ' data-required' : ''}${when}`;
   const notes = `<p class="help" id="${id}-help"${help ? '' : ' hidden'}>${esc(help)}</p>`;
   const error = `<p class="error" id="${id}-error" hidden></p>`;
   if (!group) return `<div ${attrs}><label class="label" for="${id}">${esc(f.label)}${mark(required)}</label>${notes}<div class="answer">${html}${error}</div></div>`;
@@ -91,7 +94,8 @@ function question(q: SurveyQuestion, id: string): string {
 
 const NAME_QUESTION = `<div class="question" data-type="text" data-required><label class="label" for="name">Votre nom${mark(true)}</label><p class="help" id="name-help">Prénom et nom, pour savoir qui répond.</p><div class="answer"><input type="text" id="name" name="name" autocomplete="name" maxlength="${SURVEY_FILE_NAME_MAX}" aria-describedby="name-help name-error" required><p class="error" id="name-error" hidden></p></div></div>`;
 
-export function formPage({ formKey, questionnaire: q }: FormSheet, look: FormPageLook = 'sheet'): string {
+/** `preview` : la même page, montrée avant l'envoi (D-971). Elle s'essaie, mais n'enregistre rien et ne garde rien. */
+export function formPage({ formKey, questionnaire: q }: FormSheet, look: FormPageLook = 'sheet', { preview = false }: { preview?: boolean } = {}): string {
   const style = PAGE_STYLES[look];
   const byKey = new Map(q.questions.map((x) => [x.field.key, x]));
   let n = 0;
@@ -112,14 +116,15 @@ export function formPage({ formKey, questionnaire: q }: FormSheet, look: FormPag
 <style>${style}</style>
 </head>
 <body>
-<main>
+${preview ? '<p class="preview" role="note">Aperçu : la page telle que la personne la verra. Essayez-la, rien n’est enregistré.</p>\n' : ''}<main>
 <header>
 <h1>${esc(q.title)}</h1>
 ${paragraphs(q.intro, 'intro')}
 ${paragraphs(q.info, 'info')}
 </header>
 <p class="blocked" id="blocked">Cette page ne peut pas fonctionner ici. Enregistrez-la sur votre ordinateur, puis ouvrez-la avec votre navigateur (Edge, Chrome, Firefox ou Safari).</p>
-<form id="form" data-form="${esc(formKey)}" data-format="${SURVEY_RESPONSE_FORMAT}" data-title="${esc(q.title)}" novalidate autocomplete="off" hidden>
+<form id="form" data-form="${esc(formKey)}" data-format="${SURVEY_RESPONSE_FORMAT}" data-title="${esc(q.title)}" novalidate autocomplete="off"${preview ? ' data-preview' : ''} hidden>
+<p class="kept" id="kept" role="status" hidden>Vos réponses ont été reprises. <button type="button" id="restart">Tout effacer</button></p>
 ${NAME_QUESTION}
 ${sections.join('\n')}
 <p class="summary" id="summary" role="alert" hidden></p>

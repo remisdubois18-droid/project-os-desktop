@@ -8,6 +8,7 @@ import { useId, useState } from 'react';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import type { PointLevel } from '../../../core/contracts/method-v2';
 import { addPoint, colorLabel, detachmentSentence, movePoint, removePoint, setPointLevel, STEP_COLORS, withStepColor } from '../../../core/studio/milestone-editing';
+import { useRowSort } from '../../components/sort/use-sort-drag';
 import { Button } from '../../components/ui';
 import { AppliesField } from './AppliesField';
 import { MilestoneEditor } from './MilestoneEditor';
@@ -52,16 +53,17 @@ export function StepPoints({ def, stepKey, onChange, only }: { def: MethodDefini
   const [notice, setNotice] = useState<string | null>(null);
   const index = def.phases.findIndex((p) => p.key === stepKey);
   const step = def.phases[index];
-  if (!step) return null;
-  const points = step.points ?? [];
+  const points = step?.points ?? [];
   const apply = (next: MethodDefinition) => {
     setRefusal(null);
     setNotice(null);
     onChange(next);
   };
+  const sort = useRowSort({ items: points, keyOf: (p) => p.id, labelOf: (p) => p.label, onOrder: (next) => apply({ ...def, phases: def.phases.map((p) => (p.key === stepKey ? { ...p, points: next } : p)) }) });
+  if (!step) return null;
 
   return (
-    <div className="studio-step-points" data-step-points>
+    <div className="studio-step-points" data-step-points {...sort.listProps}>
       {refusal && (
         <p role="alert" className="banner banner-warning">
           {refusal}
@@ -78,7 +80,7 @@ export function StepPoints({ def, stepKey, onChange, only }: { def: MethodDefini
         const level = pt.level;
         const name = `Point de validation ${j + 1}`;
         return (
-          <fieldset key={pt.id} className="studio-card studio-point" data-point={j + 1}>
+          <fieldset key={pt.id} className="studio-card studio-point" data-point={j + 1} {...sort.rowProps(j)}>
             <legend>
               {name} — {LEVEL_LABELS[level]}
             </legend>
@@ -127,6 +129,7 @@ export function StepPoints({ def, stepKey, onChange, only }: { def: MethodDefini
               }}
             />
             <div className="studio-card-actions" role="group" aria-label={`Actions du point « ${pt.label} »`}>
+              {only === undefined && sort.grip(j, `Ranger le point « ${pt.label} »`)}
               <Button size="sm" atEdge={j === 0} aria-label={`Monter le point « ${pt.label} »`} onClick={() => apply(movePoint(def, stepKey, pt.id, -1))}>
                 Monter
               </Button>
@@ -165,6 +168,7 @@ export function StepPoints({ def, stepKey, onChange, only }: { def: MethodDefini
             Ajouter un point de validation
           </Button>
         </p>}
+      {sort.layer}
     </div>
   );
 }

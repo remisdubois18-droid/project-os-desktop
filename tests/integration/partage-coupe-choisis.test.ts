@@ -329,6 +329,7 @@ describe('export vers un serveur', () => {
         "documents.exportDashboard",
         "documents.exportDiagram",
         "documents.exportDiagramPng",
+        "documents.exportGanttPdf",
         "documents.exportMethod",
         "documents.exportNative",
         "documents.exportOfficeFile",
@@ -345,7 +346,9 @@ describe('export vers un serveur', () => {
         "documents.exportView",
         "finance.exportBudget",
         "imports.exportReport",
+        "meetings.exportBriefing",
         "meetings.exportMinutes",
+        "myday.exportPage",
         "people.openEverything",
         "portfolio.exportDependenciesVsdx",
         "projectfile.build",
@@ -357,6 +360,7 @@ describe('export vers un serveur', () => {
         "survey.exportResults",
         "survey.writeResponseFile",
         "techlog.export",
+        "visits.exportSheet",
       ]
     `);
   });

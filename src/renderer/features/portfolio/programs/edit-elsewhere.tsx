@@ -12,7 +12,7 @@ function readable(field: string, raw: string): string {
   const text = typeof value === 'number' ? value.toLocaleString('fr-FR') : isIsoDate(String(value)) ? formatDateFr(String(value)) : String(value);
   return ` (« ${text.length > 80 ? `${text.slice(0, 80)}…` : text} » maintenant)`;
 }
-const CODED: ReadonlySet<string> = new Set(['urgency', 'programId', 'kind', 'projectIds']);
+const CODED: ReadonlySet<string> = new Set(['urgency', 'programId', 'kind', 'source', 'projectIds']);
 
 export function useEditElsewhere<T extends object>(labels: Record<keyof T, string>, together: readonly (keyof T)[] = []) {
   const [seen, setSeen] = useState<Clashes<T>>({});

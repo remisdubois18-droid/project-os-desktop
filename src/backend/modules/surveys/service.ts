@@ -29,6 +29,7 @@ import {
   SURVEY_MIN_THRESHOLD,
   SURVEY_TITLE_MAX,
   SurveySummarySchema,
+  anonymousConditionProblem,
   anonymousSummary,
   answersByQuestion,
   buildFormFile,
@@ -278,6 +279,12 @@ export class SurveyService {
     return r.questionnaire;
   }
 
+  /** Sondage anonyme : aucune question ne dépend d'une autre (D-970), sinon deux réponses d'une même personne se relient. */
+  private requireSameQuestions(mode: SurveyMode, questions: readonly SurveyQuestion[]): void {
+    const problem = mode === 'anonymous' ? anonymousConditionProblem(questions) : null;
+    if (problem) throw new PosError('VALIDATION', problem);
+  }
+
   private checkedAnswers(questions: readonly SurveyQuestion[], raw: Record<string, unknown>): FieldValues {
     const r = checkAnswers(questions, raw);
     // Les refus viennent des aides du noyau : aucun ne recopie une valeur saisie.
@@ -354,6 +361,7 @@ export class SurveyService {
   }
 
   private insert(projectId: string, q: Questionnaire, mode: SurveyMode, threshold: number, meetingId: string | null): Survey {
+    this.requireSameQuestions(mode, q.questions);
     const id = this.s.newEntityId();
     // Clé du formulaire des fichiers de réponse (sondage nominatif) : tirée **à la création** du sondage, jamais à l'ouverture.
     // Deux postes qui ouvrent le même brouillon en même temps partent ainsi de la même clé (relance 2) ; ce n'est jamais
@@ -382,6 +390,7 @@ export class SurveyService {
       this.writableProject(row.project_id);
       if (row.state !== 'draft') throw new PosError('IMMUTABLE', 'Ce sondage est ouvert ou clos : il ne se modifie plus. Faites-en une copie pour le changer.');
       const q = p.questionnaire ? this.checkedQuestionnaire(p.questionnaire) : null;
+      this.requireSameQuestions(p.mode ?? row.mode, q ? q.questions : this.questionsOf(row));
       // `state`, `opened_at`, `closed_at`, `results`, `urn_station` (ancien poste désigné) : valeurs d'un brouillon (elles le sont déjà).
       this.s.db.run(
         `UPDATE survey_defs SET title = ?, intro = ?, info = ?, questions = ?, layout = ?, mode = ?, threshold = ?,
@@ -433,7 +442,7 @@ export class SurveyService {
       this.writableProject(row.project_id);
       this.requireSeen(row, p.definition);
       // Questionnaire enregistré repassé par le contrôle du noyau avant d'être figé (ligne venue d'un ancien espace ou d'un fichier).
-      this.questionnaireOf(row);
+      this.requireSameQuestions(row.mode, this.questionnaireOf(row).questions);
       const t = surveyTransition(row.state, row.mode, 'open');
       if (!t.ok) throw new PosError('VALIDATION', t.message);
       const mode = row.mode;
@@ -615,7 +624,7 @@ export class SurveyService {
    * Importe une réponse reçue (fichier de réponse ou classeur rempli, déjà lu et borné). Contrôles avant toute écriture : sondage nominatif, fichier lisible,
    * clé du formulaire de CE sondage, fichier jamais importé. L'écriture passe par `answer` (réponse posée en entier).
    */
-  importResponse(p: ApiParsedParams<'survey.importResponse'>, received: ReceivedResponse): SurveyResponse {
+  importResponse(p: ApiParsedParams<'survey.importResponse'>, received: ReceivedResponse): SurveyResponse & { notAsked: string[] } {
     const row = this.row(p.surveyId);
     if (row.mode !== 'named') throw new PosError('VALIDATION', NO_FILE_ANONYMOUS);
     const { formKey, respondentName } = received;
@@ -626,7 +635,7 @@ export class SurveyService {
     const nonce = received.nonce ?? responseDigest(formKey, respondentName, answers);
     const params = surveyParams['survey.answer'].parse({ surveyId: row.id, respondentName, answers, nonce, ...(p.onDuplicate ? { onDuplicate: p.onDuplicate } : {}) });
     if (this.s.db.get('SELECT 1 AS x FROM survey_responses WHERE survey_id = ? AND nonce = ?', row.id, params.nonce)) throw new PosError('CONFLICT', ALREADY_IMPORTED, { reason: 'already_imported' });
-    return this.answer(params);
+    return { ...this.answer(params), notAsked: checkAnswers(this.questionsOf(row), answers).notAsked.map((q) => q.field.label) };
   }
 
   /* ------------------------------------------------------------------ bulletins anonymes */

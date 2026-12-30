@@ -27,9 +27,9 @@ describe('t10 — sources lues', () => {
     expect(db.all(SQL.itemsPage, 'x', '', 10)).toEqual([]);
     expect(db.all(SQL.meetingTypes, 'x')).toEqual([]);
   });
-  it('aucune source n’est une table du module `search` (il n’en a pas) et chaque propriétaire est nommé', () => {
+  it('la seule table du module `search` est celle du texte des scans (D-1084), et chaque propriétaire est nommé', () => {
     for (const s of SEARCH_SOURCES) {
-      expect(s.owner).not.toBe('search');
+      expect(s.owner === 'search', s.table).toBe(s.table === 'search_scans');
       expect(s.owner).toMatch(/^[a-z]+$/);
     }
   });

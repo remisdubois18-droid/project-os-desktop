@@ -33,6 +33,7 @@ const PORTEES: Record<string, string[]> = {
   portfolio_program: ['portfolio_programs.owner', 'portfolio_programs.sponsor'],
   portfolio_goal: ['portfolio_goals.owner'],
   'ui.searches': ['ui_preferences.data'],
+  'ui.lists': ['ui_preferences.data'],
 };
 
 const FIGE = 'texte figé au jour où il a été écrit : il ne se réécrit pas';
@@ -73,6 +74,7 @@ const ECARTEES: Record<string, string> = {
   'meeting_minutes_drafts.generated_sections': 'texte produit, comparé au brouillon',
   'meeting_minutes_drafts.day_items': FIGE,
   'meeting_minutes_drafts.speakers': LIBRE,
+  'search_scans.text': 'texte reconnu sur un scan (D-1084) : celui du papier, qui ne change pas avec un nom',
   'ui_drafts.content': 'texte ou méthode en cours d’écriture, repris tel que la personne l’a tapé après un arrêt',
   'recording_transcripts.segments': LIBRE,
   'recordings.authorized_by': LIBRE,
@@ -135,6 +137,7 @@ connector_agenda_links event_uid base
 connector_agenda_runs counts lines
 connector_channel_sends error
 connector_channels label tool
+connector_checks family last_error seen seen_to fresh
 connector_connections label config archive_reason remote
 connector_google_accounts label uses username auth_state
 connector_m365_accounts label tenant authority graph uses username auth_state
@@ -162,14 +165,14 @@ form_receipts form digest item
 import_batches file_name settings counts revert_reason decision_confirmation links
 import_mappings name entries value_mappings sheet
 import_rows item_ref title message external_source
-items ref title phase rank method_element actual_start actual_end constraint_type constraint_date deadline
+items ref title phase rank plan_rank method_element actual_start actual_end constraint_type constraint_date deadline
 labels name
 link_ends ref title state_label category
 links dep_type
 mailsend_phrases body
 meeting_agenda title notes purpose carried_from
 meeting_attachments file_name
-meeting_details meeting_type general_notes modality access_link start_time end_time time_zone series_unit series_origin
+meeting_details meeting_type general_notes briefing modality access_link start_time end_time time_zone series_unit series_origin
 meeting_minutes meeting_type reason
 meeting_minutes_choice drafted_mode
 meeting_minutes_drafts meeting_type source_fingerprint
@@ -186,7 +189,7 @@ method_draft_archive name description method_uid applies_to reason
 method_versions name description deprecation_reason release_note applies_to method_uid
 migration_resolutions element_label decision
 milestone_decisions comment reserves checks
-myday_tasks title
+myday_tasks title repeat_rule
 packs_versions name description author software content source
 people_cited capacities
 people_skills skill
@@ -194,8 +197,10 @@ personal_reminders note notified_for
 portfolio_arbitration_projects note
 portfolio_arbitrations ref title decision rationale
 portfolio_criteria name
+portfolio_freezes title reason
+portfolio_goal_gains note
 portfolio_goal_measures note
-portfolio_goals title
+portfolio_goals title source gain_unit
 portfolio_programs name description
 portfolio_reports name definition
 portfolio_request_decisions note
@@ -222,6 +227,7 @@ retention_reports copy_name
 retention_rule station_token blocked_message
 rule_fired rule card
 rule_runs rule card reason
+plan_studies name content
 runsheet_steps track title details decision note
 runsheets title notes
 survey_ballot_answers question value
@@ -231,6 +237,7 @@ suppliers_cards name other_names phone email address notes
 team_invitations code nonce offer request answer placed
 timesheets_entries note
 timesheets_visas period_start period_end reason covered
+trash_files source file_name
 trash_purges counts
 ui_unsaved_copies place route fields
 workcal_people rhythm account
@@ -266,7 +273,7 @@ beforeAll(async () => {
 });
 afterAll(() => env.cleanup());
 
-const carried = Object.values(PORTEES).flat();
+const carried = [...new Set(Object.values(PORTEES).flat())];
 
 describe('inventaire fermé des noms de personnes', () => {
   it('chaque colonne de texte est portée, écartée avec une raison, ou dite sans nom', () => {
@@ -308,7 +315,7 @@ describe('inventaire fermé des noms de personnes', () => {
   it('renommage limité aux projets que la personne peut modifier : aucun porteur ne réécrit ailleurs', () => {
     const s = app.requireSession();
     const written = s.tx(() => s.service(PERSON_NAME_HOLDERS_SERVICE, () => new PersonNameHolders()).all().filter((h) => h.replace('Noa Persan', 'Zoé Lambda', 'essai', () => false) > 0).map((h) => h.what[0]));
-    // Hors de tout projet : le portefeuille et les recherches enregistrées de cet ordinateur.
-    expect(written.sort()).toEqual(['demande du portefeuille', 'objectif', 'programme', 'recherche enregistrée']);
+    // Hors de tout projet : le portefeuille, les recherches et les vues de liste enregistrées de cet ordinateur.
+    expect(written.sort()).toEqual(['demande du portefeuille', 'objectif', 'programme', 'recherche enregistrée', 'vue de liste ou couleur enregistrée']);
   });
 });

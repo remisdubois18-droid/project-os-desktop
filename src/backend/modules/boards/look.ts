@@ -10,6 +10,7 @@ import { PosError } from '../../../core/contracts/errors';
 import type { Project } from '../../../core/contracts/entities';
 import type { MethodDefinition, ViewDef } from '../../../core/contracts/method';
 import type { FlowStep } from '../../../core/domain/board-flow';
+import { filterCites, mapFilterPeople } from '../../../core/domain/filter-rules';
 import { limitProblem } from '../../../core/domain/board-limits';
 import {
   COLUMN_NOTE_MAX,
@@ -278,7 +279,7 @@ export class ViewPersonNames implements PersonNameHolder {
   private rows(name: string): { id: string; projectId: string; name: string; config: BoardViewConfig }[] {
     return this.s.db.all<{ id: string; project_id: string; name: string; config: string }>('SELECT id, project_id, name, config FROM board_views ORDER BY project_id, id').flatMap((r) => {
       const config = parseConfig(r.config);
-      return config?.filter?.people.some((p) => sameName(p, name)) ? [{ id: r.id, projectId: r.project_id, name: r.name, config }] : [];
+      return config?.filter && filterCites(config.filter, (p) => sameName(p, name)) ? [{ id: r.id, projectId: r.project_id, name: r.name, config }] : [];
     });
   }
 
@@ -290,10 +291,10 @@ export class ViewPersonNames implements PersonNameHolder {
     let n = 0;
     for (const r of this.rows(from)) {
       const filter = r.config.filter!;
-      const people = [...new Set(filter.people.map((p) => (sameName(p, from) ? to : p)))];
-      if (JSON.stringify(people) === JSON.stringify(filter.people) || this.s.handedBack(r.projectId) || within?.(r.projectId) === false) continue;
+      const next = mapFilterPeople(filter, (p) => (sameName(p, from) ? to : p));
+      if (next === filter || this.s.handedBack(r.projectId) || within?.(r.projectId) === false) continue;
       this.s.projects.assertLentConfirmed({ id: r.projectId });
-      this.s.db.run('UPDATE board_views SET config = ?, updated_at = ?, updated_by = ? WHERE id = ?', JSON.stringify({ ...r.config, filter: { ...filter, people } }), this.s.now(), this.s.actor.name, r.id);
+      this.s.db.run('UPDATE board_views SET config = ?, updated_at = ?, updated_by = ? WHERE id = ?', JSON.stringify({ ...r.config, filter: next }), this.s.now(), this.s.actor.name, r.id);
       this.s.record({ projectId: r.projectId, entityKind: 'board', entityId: r.projectId, action: 'board.viewSaved', data: { summary: `Affichage « ${r.name} » : « ${from} » devient « ${to} »` }, correlationId });
       n += 1;
     }

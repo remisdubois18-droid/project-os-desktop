@@ -223,6 +223,20 @@ UninstPage custom un.posSettingsPage un.posSettingsLeave
   ${IfNot} ${isUpdated}
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Project OS"
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "Project OS"
+    ; Liens d'une fiche (D-1105) : l'application inscrit « project-os: » pour le compte (src/main/launch-requests.ts). La clé n'est retirée
+    ; que si elle ouvre bien l'exécutable désinstallé.
+    Push $0
+    Push $1
+    Push $2
+    ReadRegStr $0 HKCU "Software\Classes\project-os\shell\open\command" ""
+    StrLen $1 '"$INSTDIR\${APP_EXECUTABLE_FILENAME}"'
+    StrCpy $2 $0 $1
+    ${If} $2 == '"$INSTDIR\${APP_EXECUTABLE_FILENAME}"'
+      DeleteRegKey HKCU "Software\Classes\project-os"
+    ${EndIf}
+    Pop $2
+    Pop $1
+    Pop $0
   ${EndIf}
   ; Case « Effacer aussi les réglages » : cochée par la personne dans l'assistant seulement (jamais en mode silencieux,
   ; jamais pendant une mise à jour, jamais pour une installation « pour tous les utilisateurs », où la page n'est pas

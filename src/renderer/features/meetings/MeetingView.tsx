@@ -32,11 +32,13 @@ import type { PassageRange } from '../../../core/meetings/proposal-source';
 import { notedParticipants } from '../../../core/meetings/noted-participants';
 import { MinutesPanel } from './MinutesPanel';
 import { ClosurePrompt } from './MinutesProcessing';
-import { requestPassage } from './SpokenText';
+import { passageRequestOf, requestPassage } from '../../shell/menu/meeting-request';
 import { PreparationPanel } from './PreparationPanel';
 import { pendingCount, ReviewPanel, useAssistantProposals } from './ReviewPanel';
 import { SessionPanel } from './SessionPanel';
 import { useRunner } from '../../components/use-runner';
+import { DropZone } from '../../components/drop/DropZone';
+import { publishCardCreated } from '../projects/views/rules-events';
 
 type Step = 'preparation' | 'session' | 'review' | 'minutes';
 
@@ -185,7 +187,7 @@ export function MeetingContent({
   /** Ouvre une autre réunion de la série (D-566) ; absent : les dates sont seulement lues. */
   onOpenMeeting?: ((meetingId: string) => void) | undefined;
 }) {
-  const [step, setStep] = useState<Step>('preparation');
+  const [step, setStep] = useState<Step>(() => (passageRequestOf(d.meeting.id) ? 'minutes' : 'preparation'));
   const { run, error } = useRunner();
   const m = d.meeting;
   const meetingId = m.id;
@@ -206,6 +208,24 @@ export function MeetingContent({
   };
 
   return (
+    // D-930 : fichiers et courriels déposés sur la réunion, joints ici ou repris en tâche.
+    <DropZone
+      target={
+        d.editable.content
+          ? {
+              projectId: ctx.project.id,
+              def: ctx.method.definition,
+              project: ctx.project,
+              items: ctx.items,
+              cue: 'pour joindre à la réunion ou créer une tâche',
+              here: { kind: 'meeting', meetingId },
+              source: { id: meetingId, typeKey: m.typeKey, ref: m.ref, link: 'produced_by' },
+              onOpenItem: ctx.openItem,
+              onTaskCreated: (id) => publishCardCreated(ctx.project.id, id),
+            }
+          : null
+      }
+    >
     <article className="meetings-meeting" data-meeting-ref={m.ref} {...typingRecord('meeting', meetingId)}>
       <header className="meetings-meeting-header">
         <div>
@@ -318,6 +338,7 @@ export function MeetingContent({
       </MeetingTools>
       <MeetingSends projectId={ctx.project.id} meetingId={meetingId} />
     </article>
+    </DropZone>
   );
 }
 

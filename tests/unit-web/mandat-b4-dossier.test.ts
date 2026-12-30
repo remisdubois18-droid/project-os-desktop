@@ -186,7 +186,7 @@ describe('L2bis-C2 : version jointe contrôlée sur son empreinte (réserve R2)'
     await expect(attachDocumentVersion('m', version, ask)).rejects.toThrow('Le fichier de la version 2 a été altéré');
     expect(calls).toEqual([
       ['meetings.addAttachment', { meetingId: 'm', sourcePath: version.absolutePath }],
-      ['meetings.removeAttachment', { id: 'att-v2' }],
+      ['meetings.removeAttachment', { id: 'att-v2', unwanted: true }],
     ]);
   });
 

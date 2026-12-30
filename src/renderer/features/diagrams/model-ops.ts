@@ -8,13 +8,14 @@ import { PosError } from '../../../core/contracts/errors';
 import { foldText } from '../../../core/domain/text';
 import { checkDiagram, DIAGRAM_COLORS, DIAGRAM_LIMITS, DIAGRAM_SHOWN_DATA, diagramVersionOf, displayLabel, isTreeKind, nodeBox, samePerson, SHAPE_NAMES, type DiagramColor, type DiagramModel, type DiagramNode, type DiagramShape, type DiagramShownData } from '../../../core/diagrams';
 
-export type OpResult = { ok: true; model: DiagramModel; selected: string | null; message: string } | { ok: false; message: string };
+/** `selection` : plusieurs nœuds à choisir ensuite (D-960) ; `selected` vaut alors `null`. */
+export type OpResult = { ok: true; model: DiagramModel; selected: string | null; selection?: readonly string[]; message: string } | { ok: false; message: string };
 
 /** Pas d'un déplacement au clavier (Alt + flèche) ; grand pas avec Maj. */
 export const MOVE_STEP = 20;
 export const MOVE_BIG_STEP = 100;
-const GAP_X = 80;
-const GAP_Y = 16;
+export const GAP_X = 80;
+export const GAP_Y = 16;
 
 /** Texte simple d'un libellé : caractères de contrôle et sauts de ligne en espaces, espaces réunies, 300 unités au plus (borne du
  * modèle), coupé **entre deux signes** : un caractère hors du plan de base à cheval sur la borne est retiré entier. */
@@ -29,10 +30,10 @@ export function cleanLabel(text: string): string {
 }
 
 const q = (text: string) => `« ${displayLabel(text)} »`;
-const refuse = (message: string): OpResult => ({ ok: false, message });
+export const refuse = (message: string): OpResult => ({ ok: false, message });
 
 /** Revalide le modèle modifié : la borne ou la règle enfreinte est dite avec la phrase du noyau. */
-function finish(next: DiagramModel, selected: string | null, message: string): OpResult {
+export function finish(next: DiagramModel, selected: string | null, message: string): OpResult {
   try {
     const checked = checkDiagram({ ...next, schemaVersion: diagramVersionOf(next) });
     // TABLEAU-BLANC (TB-3) : ces opérations ne valent que pour la carte et la procédure ; un tableau blanc n'y entre jamais.
@@ -54,7 +55,7 @@ export function newNodeId(model: DiagramModel): string {
 
 const find = (model: DiagramModel, id: string) => model.nodes.find((n) => n.id === id);
 const withNode = (model: DiagramModel, id: string, change: (n: DiagramNode) => DiagramNode): DiagramModel => ({ ...model, nodes: model.nodes.map((n) => (n.id === id ? change(n) : n)) });
-const without = <T extends object, K extends keyof T>(value: T, key: K): T => {
+export const without = <T extends object, K extends keyof T>(value: T, key: K): T => {
   const copy = { ...value };
   delete copy[key];
   return copy;

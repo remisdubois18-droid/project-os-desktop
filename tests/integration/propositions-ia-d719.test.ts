@@ -154,4 +154,60 @@ describe('proposition d’une IA', () => {
     const kept = await app.call('projecttemplate.create', { title: result.proposed.title, content: result.proposed.content });
     expect((await app.call('projecttemplate.read', { id: kept.id })).content).toEqual(result.proposed.content);
   });
+
+  it('automatisme, formulaire, rapport (D-1014 à D-1016) : masqués, relus, tracés ; rien n’est écrit, et chacun s’enregistre tel quel', async () => {
+    const c = await connect();
+    const project = await app.call('projects.create', { name: 'Chantier Hélianthe', methodKey: hybride.key, methodVersion: hybride.version });
+    await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Titre confidentiel QXW' });
+    const before = written();
+    const reply = (r: object) => server.set({ reply: () => JSON.stringify(r) });
+
+    reply({ nom: 'Relance', type: 'action', quand: { quoi: 'echeance', jours: '1' }, si: [{ quoi: 'personne', champ: 'responsable', personne: 'Personne 1' }], alors: [{ quoi: 'rappel', texte: 'En retard : {titre}' }] });
+    const flow = await ask({ kind: 'flow', configId: c.id, need: NEED, projectId: project.id });
+    for (const secret of ['Durand', '12 500', 'QXW', 'Hélianthe']) expect(flow.preview.request.body, secret).not.toContain(secret);
+    expect(flow.preview.request.body).toBe(chats()[0]!.body);
+    if (flow.result.proposed?.kind !== 'flow') throw new Error('Un automatisme était attendu.');
+    expect(flow.result.proposed).toMatchObject({ isReady: true, spec: { only: [{ name: 'Mia Durand' }] } });
+
+    reply({ titre: 'Signaler', cree: 'risque', questions: [{ question: 'Que voyez-vous ?', va_dans: 'intitule' }] });
+    const form = await ask({ kind: 'form', configId: c.id, need: NEED, projectId: project.id });
+    if (form.result.proposed?.kind !== 'form') throw new Error('Un formulaire était attendu.');
+    const request = await ask({ kind: 'form', configId: c.id, need: NEED, projectId: null });
+    expect(request.result.proposed).toMatchObject({ kind: 'form', definition: { target: { kind: 'request' } } });
+
+    reply({ titre: 'Suivi', encarts: [{ montre: 'nombre', sur: 'items', mesures: ['late'] }] });
+    const report = await ask({ kind: 'report', configId: c.id, need: NEED });
+    expect(report.preview.request.body).not.toContain('Hélianthe');
+    if (report.result.proposed?.kind !== 'report') throw new Error('Un rapport était attendu.');
+
+    expect(written()).toBe(before);
+    expect((await app.call('assistantPropose.runs', undefined)).map((r) => r.kind)).toEqual(['report', 'form', 'form', 'flow']);
+
+    await app.call('flow.preview', { projectId: project.id, spec: flow.result.proposed.spec });
+    expect((await app.call('flow.save', { projectId: project.id, name: flow.result.proposed.name, spec: flow.result.proposed.spec, enabled: false })).flows).toMatchObject([{ enabled: false, problem: null }]);
+    await app.call('form.save', { projectId: project.id, definition: form.result.proposed.definition });
+    await app.call('portfolio.saveReport', { name: report.result.proposed.title, definition: { includeClosed: false, currency: '€', filters: [], widgets: report.result.proposed.widgets } });
+  });
+
+  it('projet interdit aux IA en ligne, ou mot masqué dans la méthode : rien ne part', async () => {
+    const c = await connect();
+    const project = await app.call('projects.create', { name: 'Secret', methodKey: hybride.key, methodVersion: hybride.version });
+    const rules = { projectId: project.id, onlineForbidden: false, alwaysPreview: false };
+    await app.call('assistantSettings.setProjectRules', { ...rules, words: ['Carnet'] });
+    await expect(app.call('assistantPropose.preview', { kind: 'flow', configId: c.id, need: NEED, projectId: project.id })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await app.call('assistantSettings.setProjectRules', { ...rules, onlineForbidden: true, words: [] });
+    for (const kind of ['flow', 'form'] as const) await expect(app.call('assistantPropose.preview', { kind, configId: c.id, need: NEED, projectId: project.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(chats()).toHaveLength(0);
+  });
+
+  it('équipe : un formulaire ne propose que ce que la personne peut créer', async () => {
+    const c = await connect();
+    const project = await app.call('projects.create', { name: 'Partagé', methodKey: hybride.key, methodVersion: hybride.version });
+    const sent = async () => (await app.call('assistantPropose.preview', { kind: 'form', configId: c.id, need: NEED, projectId: project.id })).request.body;
+    expect(await sent()).toContain('Élément risque =');
+    Object.assign(app.requireSession(), { teamRightsOf: () => ({ owner: false, rights: { taches: 'edit', risques: 'read' } }) });
+    const body = await sent();
+    expect(body).toContain('Élément action =');
+    expect(body).not.toContain('Élément risque =');
+  });
 });

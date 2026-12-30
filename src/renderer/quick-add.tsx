@@ -107,7 +107,8 @@ function QuickAddWindow() {
     return () => window.clearTimeout(t);
   }, [sent]);
 
-  const read = parseQuickAdd(text, { today: known?.today ?? toIsoDate(new Date()), projects: known?.projects ?? [], people: known?.people ?? [], refused });
+  const today = known?.today ?? toIsoDate(new Date());
+  const read = parseQuickAdd(text, { today, projects: known?.projects ?? [], people: known?.people ?? [], refused });
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!known || !read.title || sent !== null) return;
@@ -130,7 +131,7 @@ function QuickAddWindow() {
           <input ref={input} type="text" autoFocus maxLength={QUICK_TEXT_MAX} autoComplete="off" readOnly={sent !== null} aria-label="Ajouter une tâche" aria-describedby="quick-window-read" placeholder="Appeler Paul demain 30 min #projet" value={text} onChange={(e) => write(e.target.value)} />
           <button type="submit" className="btn btn-primary" disabled={!read.title || sent !== null}>Ajouter</button>
         </div>
-        <QuickAddRead id="quick-window-read" text={text} read={read} onRefuse={(words) => { setRefused([...refused, words]); input.current?.focus(); }} />
+        <QuickAddRead id="quick-window-read" text={text} read={read} today={today} onRefuse={(words) => { setRefused([...refused, words]); input.current?.focus(); }} />
       </form>
       <p role="status" className={`quick-window-said${said ? ` is-${said.tone}` : ' muted'}`}>{said?.text ?? (sent !== null ? 'Ajout en cours…' : 'Entrée : ajouter. Échap : fermer, sans perdre votre phrase.')}</p>
     </main>

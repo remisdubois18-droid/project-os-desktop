@@ -3,7 +3,7 @@
  * Migrations : identifiants `portfolio.NNNN_nom`. Méthodes d'API : `portfolio.*` (contrat : src/core/contracts/api/portfolio.ts).
  * Indicateurs, dépendances et charge partagée sont recalculés à la lecture ; la capacité est celle de la fiche de chaque personne (D-328).
  */
-import type { PortfolioApi, PortfolioDemandApi, PortfolioGoalApi, PortfolioReportApi, PortfolioSelectionApi } from '../../../core/contracts/api';
+import type { PortfolioApi, PortfolioDemandApi, PortfolioGoalApi, PortfolioReleaseApi, PortfolioReportApi, PortfolioSelectionApi } from '../../../core/contracts/api';
 import { PERSON_NAME_HOLDERS_SERVICE, PersonNameHolders } from '../../../core/people/fields';
 import { NOT_SHARED, PORTFOLIO_SHARING_SERVICE, type PortfolioSharingOf } from '../../../core/portfolio/sharing';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
@@ -25,26 +25,28 @@ import {
 } from './demand';
 import { portfolioDecisions } from './decisions';
 import { exportDependenciesVsdx } from './export-vsdx';
-import { archiveGoal, listGoals, measureGoal, saveGoal } from './goals';
+import { archiveGoal, listGoals, measureGoal, recordGain, saveGoal } from './goals';
 import { portfolioMigrations } from './migrations';
 import { addPortfolioNames } from './person-names';
 import { archiveCriterion, portfolioPriorities, saveCriterion, setScore } from './priorities';
 import { purgePortfolioProject } from './purge-project';
+import { listFreezes, portfolioReleases, releaseAlerts, removeFreeze, saveFreeze, setReleaseTypes } from './releases';
 import { archiveReport, computeProjectChartRows, computeProjectCharts, computeReport, computeReportRows, listReports, saveReport } from './reports';
 import { portfolioRoadmap } from './roadmap';
 import { archiveSelection, followRequest, frozenSelection, listSelections, saveSelection } from './selections';
 import { PortfolioService } from './service';
 
-function createPortfolioHandlers(ctx: ModuleContext): Handlers<(keyof PortfolioApi | keyof PortfolioDemandApi | keyof PortfolioGoalApi | keyof PortfolioReportApi | keyof PortfolioSelectionApi) & string> {
+function createPortfolioHandlers(ctx: ModuleContext): Handlers<(keyof PortfolioApi | keyof PortfolioDemandApi | keyof PortfolioGoalApi | keyof PortfolioReleaseApi | keyof PortfolioReportApi | keyof PortfolioSelectionApi) & string> {
   const svc = () => ctx.requireSession().service('portfolio', (s) => new PortfolioService(s));
   return {
     'portfolio.overview': (p) => svc().overview(p.today, p.includeClosed ?? false),
     'portfolio.dependencies': (p) => svc().dependencies(p.today, p.projectId, p.includeClosed ?? false),
     'portfolio.exportDependenciesVsdx': (p) => exportDependenciesVsdx(ctx, p),
     'portfolio.targets': (p) => svc().targets(p.projectId, p.fromId, p.query, p.limit),
-    'portfolio.workload': (p) => svc().workload(p.period, p.includeClosed ?? false, p.scenario),
+    'portfolio.workload': (p) => svc().workload(p.period, p.includeClosed ?? false, p.scenario, p.level),
     // Chantier BAO-17 (D-259) : feuille de route (lecture seule).
-    'portfolio.roadmap': (p) => portfolioRoadmap(svc(), p.today, p.includeClosed ?? false),
+    'portfolio.roadmap': (p) => portfolioRoadmap(ctx.requireSession(), svc(), p.today, p.includeClosed ?? false),
+    'portfolio.tryShift': (p) => svc().tryShift(p.today, p.projectId, p.days, p.includeClosed ?? false),
     // Chantier BAO-17 (D-259) : priorités (critères de l'espace, notes par projet ; le score est recalculé, jamais stocké).
     'portfolio.priorities': (p) => portfolioPriorities(ctx.requireSession(), svc(), p.includeClosed ?? false),
     'portfolio.saveCriterion': (p) => saveCriterion(ctx.requireSession(), p),
@@ -75,7 +77,15 @@ function createPortfolioHandlers(ctx: ModuleContext): Handlers<(keyof PortfolioA
     'portfolio.goals': () => listGoals(ctx.requireSession()),
     'portfolio.saveGoal': (p) => saveGoal(ctx.requireSession(), p),
     'portfolio.measureGoal': (p) => measureGoal(ctx.requireSession(), p),
+    'portfolio.recordGain': (p) => recordGain(ctx.requireSession(), p),
     'portfolio.archiveGoal': (p) => archiveGoal(ctx.requireSession(), p.id, p.archived),
+    // D-1062 à D-1064 : mises en production de tous les projets et périodes interdites (`releases.ts`).
+    'portfolio.releases': (p) => portfolioReleases(ctx.requireSession(), svc(), p.today),
+    'portfolio.releaseAlerts': (p) => releaseAlerts(ctx.requireSession(), svc(), p),
+    'portfolio.freezes': () => listFreezes(ctx.requireSession()),
+    'portfolio.saveFreeze': (p) => saveFreeze(ctx.requireSession(), p),
+    'portfolio.removeFreeze': (p) => removeFreeze(ctx.requireSession(), p),
+    'portfolio.setReleaseTypes': (p) => setReleaseTypes(ctx.requireSession(), svc(), p),
     'portfolio.arbitrations': (p) => listArbitrations(ctx.requireSession(), p?.projectId),
     'portfolio.recordArbitration': (p) => recordArbitration(ctx.requireSession(), svc(), p, p.selection ? frozenSelection(ctx.requireSession(), svc(), p.selection.id, p.selection.today) : null),
     // D-576 : choix selon le budget (`selections.ts`).
@@ -128,5 +138,9 @@ export const portfolioModule: BackendModule = {
     portfolio_goals: { kind: 'workspace' },
     portfolio_goal_projects: { kind: 'workspace' },
     portfolio_goal_measures: { kind: 'workspace' },
+    portfolio_goal_gains: { kind: 'workspace' },
+    portfolio_freezes: { kind: 'workspace' },
+    portfolio_freeze_projects: { kind: 'workspace' },
+    portfolio_release_types: { kind: 'workspace' },
   },
 };

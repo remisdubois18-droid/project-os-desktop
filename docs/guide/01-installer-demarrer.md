@@ -165,7 +165,7 @@ Le menu se partage en deux quand la fenêtre est petite, quand vous agrandissez 
 Cette partie montre tous vos projets à la fois. Le [chapitre 7](07-portefeuille.md) la décrit. Les rubriques à connaître d’abord :
 
 - **Projets** : la liste de vos projets, où vous en créez un nouveau.
-- **Toutes les tâches** : un Kanban, un calendrier et un planning pour tous vos projets actifs. Filtrez par projet, responsable ou échéance.
+- **Toutes les tâches** : une liste, un Kanban, un calendrier et un planning pour tous vos projets actifs. Filtrez par projet, responsable ou échéance.
 - **Équipe** : créez une équipe, invitez vos collègues et partagez des projets avec eux ([chapitre 17](17-equipe.md)).
 - **Réunions** et **Enregistrements** : ceux de tous vos projets, réunis ([chapitre 9](09-reunions-enregistrements.md)).
 
@@ -316,6 +316,7 @@ Les images de ce guide montrent le menu **Complet**. Avec **Groupes à ouvrir**,
 | **Projets** | Le nom, le code, la description et les textes de la fiche |
 | **Éléments** | Le titre, la référence, la description, le responsable et les autres champs de texte |
 | **Réunions** | Le titre, la référence, le type, les participants, l’ordre du jour et les notes générales |
+| **Dit en réunion** | Le texte parlé des enregistrements, avec le nom de la personne qui parle s’il est connu |
 | **Fournisseurs** | Le nom et ses autres écritures, la personne à joindre, le téléphone, le courriel, l’adresse et les notes |
 | **Salles et matériel** | Le nom, le lieu et les notes |
 | **Déroulés** | Le nom, les notes, les étapes, leurs consignes et leur responsable |
@@ -331,9 +332,11 @@ Un élément est tout ce qui a une fiche : une action, une décision, un risque,
 - Tous les mots tapés doivent se trouver. Les accents et les majuscules ne comptent pas, et un morceau de mot suffit.
 - Un document trouvé montre sa version et ses visas, par exemple « Version 1 · 1 visa sur 1 ».
 - Un clic sur un commentaire, une case ou une pièce jointe ouvre l’élément ou la réunion où il se trouve.
+- Un clic sur une ligne **Dit en réunion** ouvre la réunion sur le passage trouvé.
 - Le téléphone et le courriel d’un fournisseur se lisent sur sa ligne. Un clic ouvre sa fiche.
 - Un clic sur une salle ou un matériel montre ses réservations de la semaine.
-- Un PDF fait d’images scannées n’a pas de texte à chercher.
+- Le texte d’un PDF scanné ou d’une photo de document se cherche aussi. Project OS le reconnaît sur votre ordinateur, peu à peu, pendant que
+  vous travaillez : comptez une seconde par page. Il lit le français imprimé, 30 pages au plus par fichier, et peut se tromper sur un mot.
 - Les enregistrements, leurs transcriptions et les étiquettes ne sont pas cherchés.
 - Les demandes reçues se cherchent dans **Portefeuille**, rubrique **Demandes**.
 
@@ -372,30 +375,38 @@ Quatre **Recherches prêtes** sont déjà là : **Ce qui est bloqué**, **Mes é
 
 1. Dans **Portefeuille**, ouvrez **Projets**, puis cliquez **Nouveau projet**. Pour le tout premier, **Mon travail** propose aussi
    **Créer mon premier projet**.
-2. Choisissez une méthode. **Méthode simple** est déjà choisie, et **Voir le détail** montre ce qu’elle contient.
-3. Cliquez **Continuer**, puis écrivez le **Nom du projet**. Avec les quatre méthodes ci-dessous, lui seul est obligatoire.
+2. Sous **Quel est votre projet ?**, choisissez ce qui lui ressemble. **Autre projet** est déjà choisi.
+3. Cliquez **Continuer**, puis écrivez le **Nom du projet**. Avec **Autre projet**, lui seul est obligatoire.
 4. Si la méthode les propose, indiquez le responsable et la date de fin.
 5. Cliquez **Créer le projet**.
 
-Le projet s’ouvre sur son **Tableau de bord**. Tant qu’il est vide, un cadre **Commencez par** propose trois gestes : ajouter un
-élément, planifier une réunion, compléter la fiche du projet.
+Le projet s’ouvre sur son **Tableau de bord**. Un cadre **Commencez par** propose trois gestes : ajouter un
+élément, planifier une réunion, compléter la fiche du projet. Chaque geste fait est coché. **Masquer** ferme le cadre.
 
-| Méthode | Pour quoi faire |
+Pour regarder avant de commencer, cliquez **Ouvrir un projet d’exemple** dans **Mon travail**, tant que vous n’avez aucun projet.
+**Effacer l’exemple…**, en haut de ce projet, le retire pour de bon.
+
+Le type choisi donne la méthode : étapes, rubriques et documents déjà en place. Son nom est écrit sous les choix, et **Voir le détail**
+montre ce qu’elle contient.
+
+| Type de projet | Méthode utilisée |
 |---|---|
-| **Méthode simple** | Suivre des actions, des décisions et des réunions, sans étape imposée |
-| **Méthode par phases** | Avancer par étapes, du cadrage à la réalisation puis à la clôture, avec des livrables et des jalons |
-| **Méthode vierge** | Partir d’une base sans étape imposée, à compléter vous-même |
-| **Tableau libre** | Créer vous-même les colonnes d’un tableau Kanban |
+| **Achat de matériel** | Achat de matériel |
+| **Déploiement** | Déploiement |
+| **Travaux** | Travaux |
+| **Événement** | Événement |
+| **Nouvel outil ou nouvelle organisation** | Accompagnement d’un changement |
+| **Logiciel ou application** | Agile itératif |
+| **Service à mettre en place** | Services |
+| **Autre projet** | Méthode simple, sans étape imposée |
 
-![Nouveau projet : quatre méthodes proposées, « Méthode simple » déjà choisie](images/img-nouveau-projet.webp)
+![Nouveau projet : le type de projet se choisit avant la méthode](images/img-nouveau-projet.webp)
 
 **À savoir :**
 
-- **Méthodes par type de projet**, au-dessus de ces quatre choix, en propose cinq : achat de matériel, déploiement, travaux, événement et
-  accompagnement d’un changement. Leurs rubriques sont déjà en place.
-- **Plus de méthodes prêtes à l’emploi** propose dix façons de gérer un projet. Dans les deux cas, le bouton devient alors **Ajouter la méthode et
-  continuer**, et l’écran peut demander quelques informations de plus.
-- **Copies faites pour un projet**, replié, garde à part les méthodes copiées en ajoutant une rubrique à un seul projet.
+- Vos [modèles de projet](04-projets-vues.md#partir-dun-modèle-de-projet) paraissent sous leur type : choisissez-en un pour partir de ses tâches.
+- **Choisir une autre méthode**, replié, montre toutes les méthodes : par phases, vierge, tableau libre, celles prêtes à l’emploi et
+  vos copies. Le bouton devient **Ajouter la méthode et continuer** quand elle n’est pas encore dans l’Espace de travail.
 - Vous pouvez aussi copier et adapter une méthode ([chapitre 3](03-methodes-studio.md)).
 - **Compléter le cadrage maintenant (facultatif)** contient la **Description**, l’objectif et le contexte. Vous pouvez les remplir plus tard
   dans la **Fiche projet**.

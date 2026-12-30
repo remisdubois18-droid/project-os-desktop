@@ -7,7 +7,7 @@ import type { ProjectSummary } from '../../../../core/contracts/entities';
 import { copyableTypes } from '../../../../core/domain/project-copy';
 import { plural } from '../../../../core/domain/text';
 import type { ProjectTemplate } from '../../../../core/contracts/api/projecttemplates';
-import { nameRoles, PROJECT_TEMPLATE_ROLE_LABEL_MAX, PROJECT_TEMPLATE_TITLE_MAX, templateFromProject } from '../../../../core/project-templates';
+import { flowRoles, nameRoles, PROJECT_TEMPLATE_ROLE_LABEL_MAX, PROJECT_TEMPLATE_TITLE_MAX, templateFromProject } from '../../../../core/project-templates';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { useInTeam } from '../../../components/message-templates';
@@ -33,6 +33,8 @@ export function KeepProjectDialog({ project, projects = [], onClose, onKept }: {
   const title = typed ?? (project?.name ?? projects.find((p) => p.id === sourceId)?.name ?? '').slice(0, PROJECT_TEMPLATE_TITLE_MAX);
   const [chosen, setChosen] = useState<ReadonlySet<string> | null>(null);
   const [withSheet, setWithSheet] = useState(false);
+  const [withMeetings, setWithMeetings] = useState(true);
+  const [withFlows, setWithFlows] = useState(true);
   // Par personne : les clés des rôles changent quand on décoche un type.
   const [typedLabels, setTypedLabels] = useState<ReadonlyMap<string, string>>(new Map());
   const { run, error, busy } = useRunner({ once: true });
@@ -52,7 +54,9 @@ export function KeepProjectDialog({ project, projects = [], onClose, onKept }: {
     const usual = types.filter((t) => TAKEN_FIRST.some((k) => t.traits.includes(k)));
     return (usual.length > 0 ? usual : types).map((t) => t.key);
   }, [chosen, types]);
-  const made = useMemo(() => (read?.read ? templateFromProject({ ...read.read, typeKeys, withSheet }) : null), [read, typeKeys, withSheet]);
+  const made = useMemo(() => (read?.read ? templateFromProject({ ...read.read, typeKeys, withSheet, meetings: withMeetings ? read.read.meetings : [], flows: withFlows ? read.read.flows : [] }) : null), [read, typeKeys, withSheet, withMeetings, withFlows]);
+  const meetings = read?.read?.meetings.reduce((n, m) => n + (m.repeat?.count ?? 1), 0) ?? 0;
+  const flows = read?.read?.flows.length ?? 0;
   const labels = new Map(made?.ok ? made.roles.map((r) => [r.key, typedLabels.get(r.person) ?? r.label] as const) : []);
 
   const submit = async (e: FormEvent) => {
@@ -119,6 +123,16 @@ export function KeepProjectDialog({ project, projects = [], onClose, onKept }: {
                   {t.pluralLabel} <span className="small muted">({present.get(t.key)})</span>
                 </label>
               ))}
+              {meetings > 0 && (
+                <label className="checkbox">
+                  <input type="checkbox" checked={withMeetings} onChange={(e) => setWithMeetings(e.target.checked)} /> Réunions <span className="small muted">({meetings})</span>
+                </label>
+              )}
+              {flows > 0 && (
+                <label className="checkbox">
+                  <input type="checkbox" checked={withFlows} onChange={(e) => setWithFlows(e.target.checked)} /> Automatismes <span className="small muted">({flows})</span>
+                </label>
+              )}
               </div>
               <label className="checkbox">
                 <input type="checkbox" checked={withSheet} onChange={(e) => setWithSheet(e.target.checked)} /> Description et réponses de la fiche du projet
@@ -131,12 +145,12 @@ export function KeepProjectDialog({ project, projects = [], onClose, onKept }: {
             {made.roles.length > 0 && (
               <fieldset className="project-template-choices">
                 <legend>Rôles</legend>
-                <p className="small muted">Le modèle garde le rôle, jamais le nom de la personne. Donnez le même nom à deux rôles pour les réunir.</p>
+                <p className="small muted">Le modèle garde le rôle, jamais le nom de la personne. Donnez le même nom à deux rôles pour les réunir.{(made.content.flows ?? []).some((f) => flowRoles(f.spec).length > 0) && ' Un automatisme qui nomme une personne laissée sans rôle n’est pas gardé.'}</p>
                 <ul className="project-template-roles">
                   {made.roles.map((r) => (
                     <li key={r.key}>
                       <label htmlFor={`ptk-role-${r.key}`}>
-                        {r.person} {r.profile && <span className="small muted">(profil à pourvoir)</span>} {r.held > 0 && <span className="small muted">({plural(r.held, 'tâche ou case', 'tâches ou cases')})</span>}
+                        {r.person} {r.profile && <span className="small muted">(profil à pourvoir)</span>} {r.held > 0 && <span className="small muted">({plural(r.held, 'usage', 'usages')})</span>}
                       </label>
                       <input id={`ptk-role-${r.key}`} value={labels.get(r.key)} maxLength={PROJECT_TEMPLATE_ROLE_LABEL_MAX} placeholder="Sans rôle" onChange={(e) => setTypedLabels(new Map(typedLabels).set(r.person, e.target.value))} />
                     </li>
@@ -152,7 +166,7 @@ export function KeepProjectDialog({ project, projects = [], onClose, onKept }: {
             )}
             {left.length > 0 && <p className="small muted">Ne sera pas pris : {left.join(' ')}</p>}
             <p className="small muted">
-              Les statuts, commentaires, fichiers, réunions, réservations, temps passés et automatismes ne sont pas gardés. Relisez ensuite les titres et les textes dans le modèle.
+              Les statuts, commentaires, fichiers, réservations et temps passés ne sont pas gardés{meetings > 0 && ', ni les notes, les liens d’accès et les adresses des réunions'}. Relisez ensuite les titres et les textes dans le modèle.
               {inTeam && ' Le modèle reste sur cet ordinateur tant que vous ne le proposez pas à l’équipe.'}
             </p>
           </>

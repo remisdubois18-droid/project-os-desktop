@@ -2,6 +2,7 @@
  * État d'un objectif et chiffres d'un programme (D-578), calculés à la lecture. Le logiciel compare la mesure à la cible et au temps
  * passé ; il ne juge pas un programme. Un montant inconnu, une autre devise ou un objectif sans mesure est dit, jamais compté pour zéro.
  */
+import { bareCurrency } from '../vat';
 import type { PortfolioProjectRow } from '../contracts/api/portfolio';
 import type { PortfolioProgram } from '../contracts/api/portfolio-demand';
 import type { GoalMeasure, PortfolioGoal } from '../contracts/api/portfolio-goals';
@@ -48,6 +49,47 @@ export function goalStatus(g: Pick<PortfolioGoal, 'kind' | 'start' | 'target' | 
   return done('ontrack', 'En cours');
 }
 
+/**
+ * D-1060 : un objectif qui suit ses projets reçoit pour mesure du jour leur part faite, par la même règle que le programme (éléments terminés
+ * sur éléments comptés, projets clôturés compris). Rien à compter : aucune mesure, jamais zéro. `rows` : tous les projets de la synthèse.
+ */
+export function withProjectProgress<T extends PortfolioGoal>(goals: readonly T[], rows: readonly PortfolioProjectRow[], today: string): T[] {
+  return goals.map((g) => {
+    if (g.source !== 'projects') return g;
+    let [done, counted] = [0, 0];
+    for (const r of rows) {
+      if (!r.progress.applicable || !g.projectIds.includes(r.projectId)) continue;
+      done += r.progress.value.done;
+      counted += r.progress.value.counted;
+    }
+    // « 100 % » veut dire fini : un reste, même petit, se lit encore.
+    const value = done === counted ? 100 : Math.min(99, Math.round((done / counted) * 100));
+    return { ...g, measures: counted === 0 ? [] : [{ on: today, value, note: '' }] };
+  });
+}
+
+/** « 12 000 € », « 35 heures par mois ». */
+export const gainText = (amount: number, unit: string): string => `${formatAmount(amount)} ${unit}`;
+
+export interface GoalGainStatus {
+  planned: number | null;
+  /** Somme des gains notés jusqu'à la date de lecture ; `null` : rien de noté. */
+  obtained: number | null;
+}
+
+/** D-1061 : ce qui est prévu et ce qui est obtenu ; `null` quand l'objectif ne porte ni l'un ni l'autre. */
+export function goalGain(g: Pick<PortfolioGoal, 'gainPlanned' | 'gains'>, today: string): GoalGainStatus | null {
+  const known = g.gains.filter((x) => x.on <= today);
+  if (g.gainPlanned === null && known.length === 0) return null;
+  return { planned: g.gainPlanned, obtained: known.length > 0 ? sumAmounts(known.map((x) => x.amount)) : null };
+}
+
+/** « 12 000 € sur 40 000 € prévus » ; rien de noté : « 40 000 € prévus, rien de noté ». */
+export function gainSentence(gain: GoalGainStatus, unit: string): string {
+  if (gain.obtained === null) return `${gainText(gain.planned!, unit)} prévus, rien de noté`;
+  return gain.planned === null ? `${gainText(gain.obtained, unit)} obtenus` : `${gainText(gain.obtained, unit)} obtenus sur ${gainText(gain.planned, unit)} prévus`;
+}
+
 /** « 62 % », « 4 200 dossiers », « Oui ». */
 export function goalValue(g: Pick<PortfolioGoal, 'kind' | 'unit'>, value: number): string {
   if (g.kind === 'fact') return value >= 1 ? 'Oui' : 'Non';
@@ -69,6 +111,8 @@ export interface ProgramFigures {
   /** Le plus grand du prévu, du commandé et du payé au-delà de l'enveloppe ; null : l'enveloppe suffit ou n'est pas saisie. */
   over: number | null;
   goals: { total: number; reached: number; late: number; behind: number };
+  /** D-1061 : gains des objectifs, dans la devise du programme seulement ; `null` : aucun. */
+  gain: GoalGainStatus | null;
   /** Le programme devait être fini et des éléments restent ouverts. */
   lateDays: number;
   /** Ce que les montants laissent de côté, en phrases. */
@@ -82,16 +126,25 @@ export function programFigures(p: PortfolioProgram, rows: readonly PortfolioProj
   const mine = rows.filter((r) => r.program?.id === p.id);
   const totals = groupTotals(mine, 'program')[0] ?? { ...NOTHING, key: p.id, label: p.name };
   const budgets = mine.map((r) => (r.budget.applicable && r.budget.value.entered?.length ? r.budget.value : null));
-  const known = budgets.flatMap((b) => (b && b.currency === p.currency ? [b] : []));
+  // TVA (D-1154) : jamais du HT et du TTC dans la même somme. La base la plus répandue compte, les autres projets sont dits à part.
+  const near = budgets.flatMap((b) => (b && bareCurrency(b.currency) === bareCurrency(p.currency) ? [b.currency] : []));
+  const usual = near.includes(p.currency) ? p.currency : ([...new Set(near)].sort((a, b) => near.filter((x) => x === b).length - near.filter((x) => x === a).length || a.localeCompare(b, 'fr'))[0] ?? p.currency);
+  const known = budgets.flatMap((b) => (b && b.currency === usual ? [b] : []));
   const sum = (m: 'planned' | 'committed' | 'actual') => {
     const values = known.flatMap((b) => (b.entered!.includes(m) && b[m] !== null ? [b[m]] : []));
     return values.length > 0 ? sumAmounts(values) : null;
   };
   const amounts = { planned: sum('planned'), committed: sum('committed'), actual: sum('actual') };
   const most = Math.max(...Object.values(amounts).map((v) => v ?? 0));
-  const foreign = budgets.filter((b) => b && b.currency !== p.currency).length;
+  const foreign = budgets.filter((b) => b && b.currency !== usual).length;
   const without = budgets.filter((b) => b === null).length;
-  const states = goals.filter((g) => g.programId === p.id && g.archivedAt === null).map((g) => goalStatus(g, today).state);
+  const own = goals.filter((g) => g.programId === p.id && g.archivedAt === null);
+  const states = own.map((g) => goalStatus(g, today).state);
+  const gains = own.flatMap((g) => goalGain(g, today) ?? []);
+  const same = own.filter((g) => g.gainUnit === p.currency).flatMap((g) => goalGain(g, today) ?? []);
+  // Obtenu sans avoir été prévu : le total « obtenu sur prévu » mélangerait les deux sans le dire.
+  const unplanned = same.filter((x) => x.planned === null && x.obtained !== null).map((x) => x.obtained!);
+  const total = (values: (number | null)[]) => (values.some((v) => v !== null) ? sumAmounts(values.map((v) => v ?? 0)) : null);
   const count = (s: GoalState) => states.filter((x) => x === s).length;
   const open = mine.some((r) => r.status === 'active');
   return {
@@ -99,10 +152,14 @@ export function programFigures(p: PortfolioProgram, rows: readonly PortfolioProj
     ...amounts,
     over: p.envelope !== null && most > p.envelope ? sumAmounts([most, -p.envelope]) : null,
     goals: { total: states.length, reached: count('reached'), late: count('late'), behind: count('behind') },
+    gain: same.length > 0 ? { planned: total(same.map((x) => x.planned)), obtained: total(same.map((x) => x.obtained)) } : null,
     lateDays: p.endsOn && p.endsOn < today && open ? dayNumber(today) - dayNumber(p.endsOn) : 0,
     notes: [
-      ...(foreign ? [`${plural(foreign, 'projet', 'projets')} hors des montants : la devise n’est pas ${p.currency}.`] : []),
+      ...(usual !== p.currency ? [`Montants des projets en ${usual}.`] : []),
+      ...(foreign ? [`${plural(foreign, 'projet', 'projets')} hors des montants : la devise n’est pas ${usual}.`] : []),
       ...(without && mine.length ? [`${plural(without, 'projet', 'projets')} sans budget saisi.`] : []),
+      ...(gains.length > same.length ? [`${plural(gains.length - same.length, 'gain', 'gains')} hors du total : l’unité n’est pas ${p.currency}.`] : []),
+      ...(unplanned.length > 0 && unplanned.length < same.length ? [`Dont ${gainText(sumAmounts(unplanned), p.currency)} obtenus sans gain prévu.`] : []),
     ],
   };
 }

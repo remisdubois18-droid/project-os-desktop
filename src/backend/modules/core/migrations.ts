@@ -612,6 +612,13 @@ export const coreMigrations: Migration[] = [
       db.exec(`CREATE INDEX events_incoming_links ON events (json_extract(data, '$.toProjectId'), seq) WHERE entity_kind = 'link';`);
     },
   },
+  {
+    id: 'core.0027_item_plan_rank',
+    description: 'Ordre des lignes du planning (D-945) : colonne facultative `items.plan_rank`, à part du rang des cartes ; nulle : la place de la référence ; aucune ligne réécrite',
+    up(db) {
+      db.exec('ALTER TABLE items ADD COLUMN plan_rank TEXT;');
+    },
+  },
 ];
 
 /** Clé de départ de `core.0012_item_rank` : entier en base 62 sur 8 signes (même résultat que `rankFromIndex`, copie voulue). */

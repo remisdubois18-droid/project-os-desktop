@@ -572,12 +572,26 @@ Tant qu’un filtre est actif, l’écran le rappelle : « 4 cartes masquées pa
 **À savoir :**
 
 - Le même filtre vaut pour le Kanban, la Liste, le Calendrier et le Planning du projet.
-- Il s’oublie quand vous fermez l’application, changez de projet ou changez de compte. Pour le retrouver, gardez un affichage (voir plus bas).
+- Il s’oublie quand vous fermez l’application, changez de projet ou changez de compte. Pour le retrouver, gardez un
+  affichage (voir plus bas), ou une vue dans la Liste.
 - **Dans les 7 jours** compte aujourd’hui et les six jours suivants. **Cette semaine** va du lundi au dimanche.
 - **Mes cartes** apparaît quand l’application connaît votre nom.
 - À l’export, vous choisissez entre tout et seulement ce qui est affiché.
 - La méthode peut limiter elle-même une vue. L’écran dit alors « Cette vue montre seulement : … ».
 - **Tout montrer** enlève cette limite jusqu’à la fermeture de l’application. **Appliquer la condition de la vue** la remet.
+
+### Filtrer sur les autres informations
+
+Dans la fenêtre du filtre, **Ajouter une condition** porte sur n’importe quelle information : priorité, coût, date de début, étape…
+
+1. Choisissez l’information, puis la comparaison, puis la valeur. Par exemple : « Priorité est Haute ».
+2. Ajoutez une autre condition si besoin.
+3. Dans **Garder ce qui remplit**, choisissez **toutes ces conditions** ou **au moins une de ces conditions**.
+
+**Ajouter un groupe de conditions** mêle les deux. Par exemple : priorité haute et sans responsable, ou bien coût de plus de 1 000 €.
+
+- Une condition incomplète ne cache rien.
+- Une information peut manquer dans une autre vue du projet. La condition n’y joue pas, et l’écran le dit.
 
 ### Déplacer une carte quand un filtre est actif
 
@@ -790,6 +804,8 @@ Vous pouvez modifier ou supprimer vos propres commentaires, pas ceux des autres.
 **À savoir :**
 
 - Un commentaire est du texte simple, de 2 000 signes au plus. Une adresse écrite n’est pas cliquable. Une carte en garde 500 au plus.
+- Si l’application s’arrête pendant que vous écrivez, un bandeau vous le dit au retour. Ouvrez la fiche, puis **Reprendre ce commentaire**. Rien n’est
+  publié sans vous.
 - Un commentaire supprimé laisse une ligne « Commentaire supprimé par… ». Son texte reste dans le Journal et dans les sauvegardes déjà faites.
 - Si vous fermez la fiche avant de publier, votre texte est perdu.
 - Si vous travaillez seul et réinstallez l’application, vos anciens commentaires se lisent mais ne se modifient plus.
@@ -825,7 +841,8 @@ L’application garde une copie : votre fichier d’origine n’est ni déplacé
 - Les programmes, les scripts et les raccourcis sont refusés.
 - Un document qui contient des macros demande une confirmation avant de s’ouvrir. Un type de fichier peu courant est montré dans son dossier.
 - Si le fichier a été modifié sur votre poste depuis son ajout, la fiche le dit.
-- Retirer un fichier ne l’efface pas partout : une copie peut rester dans l’Espace de travail et dans les sauvegardes.
+- Un fichier retiré va dans **Éléments supprimés**, sous le menu du projet, sur l’ordinateur où vous l’avez retiré. Vous l’y restaurez, ou l’effacez
+  pour de bon. Les sauvegardes déjà faites en gardent une copie.
 - Une réunion garde ses fichiers dans l’onglet **Tenue**. Un document garde ses versions dans la rubrique **Documents**.
 - Les nombres de commentaires et de pièces jointes se voient sur la carte du tableau et dans sa fiche, pas dans les autres vues.
 

@@ -207,7 +207,7 @@ export function CardFilesPanel({ model }: { model: CardFilesModel }) {
                 {model.confirming === f.id && (
                   <div className="card-comment-confirm" role="group" aria-label="Confirmer le retrait" data-testid="file-remove-confirm">
                     <p>
-                      {removeFileAsk(f.fileName)}
+                      {removeFileAsk(f.fileName, f.contentHere || f.state === 'available')}
                       {keptInFolder(f, f.state)}
                     </p>
                     <div className="card-comment-actions">

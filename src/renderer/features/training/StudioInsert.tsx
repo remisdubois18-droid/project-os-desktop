@@ -32,6 +32,7 @@ export const TRAINING_PARTS: readonly { key: Part; title: string; type: string; 
       { key: 'seatsField', label: 'Places', kinds: ['number'], optional: true },
       { key: 'placeField', label: 'Lieu', kinds: ['text'], optional: true },
       { key: 'trainerField', label: 'Qui forme', kinds: ['person', 'text'], optional: true },
+      { key: 'hoursField', label: 'Horaires', kinds: ['text'], optional: true },
     ],
   },
   {
@@ -43,6 +44,8 @@ export const TRAINING_PARTS: readonly { key: Part; title: string; type: string; 
       { key: 'courseField', label: 'Formation demandée', kinds: ['reference'], target: 'courses' },
       { key: 'sessionField', label: 'Session', kinds: ['reference'], target: 'sessions' },
       { key: 'trainedOnField', label: 'Formation suivie le', kinds: ['date'], optional: true, written: true },
+      { key: 'emailField', label: 'Courriel', kinds: ['text'], optional: true, written: true },
+      { key: 'calledField', label: 'Convocation envoyée le', kinds: ['date'], optional: true, written: true },
       { key: 'registeredState', label: 'Statut « inscrite »', state: 'open' },
       { key: 'absentState', label: 'Statut « absence »', state: 'open' },
       { key: 'trainedState', label: 'Statut « formation suivie »', state: 'done' },

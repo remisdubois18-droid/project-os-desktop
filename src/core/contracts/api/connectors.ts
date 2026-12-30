@@ -26,6 +26,7 @@ import { idSchema, noParams, revSchema, type ModuleApi } from './common';
 import { connectorsCanauxParams, mailLoginSchema, type ConnectorsCanauxResults, type MailLoginSummary } from './connectors-canaux';
 import type { ConnectorCatalogDescriptor } from '../../connectors/catalog';
 import { connectorsAgendaParams, type ConnectorsAgendaResults } from './connectors-agenda';
+import { connectorsSanteParams, type ConnectorsSanteResults } from './connectors-sante';
 import { connectorsLoginParams, type ConnectorsLoginResults, type ToolLoginSummary } from './connectors-login';
 import { connectorsGoogleParams, type ConnectorsGoogleResults } from './connectors-google';
 import { connectorsRenvoiParams, type ConnectorsRenvoiResults } from './connectors-renvoi';
@@ -345,6 +346,8 @@ export const connectorsParams = {
   // Google et documents hors du poste (D-587).
   ...connectorsGoogleParams,
   ...connectorsLoginParams,
+  // Santé des connexions et avis de changement (D-1020, D-1023).
+  ...connectorsSanteParams,
   // Renvoi vers l'outil (D-589).
   ...connectorsRenvoiParams,
   /** Connexions de l'espace, ou d'un projet ; retirées comprises sur demande. */
@@ -464,6 +467,8 @@ export const connectorsParams = {
   'connectors.mailSetSecret': z.strictObject({ id: idSchema, secret: z.string().min(1).max(4000) }),
   /** Test explicite : liaison, identification, boîte ouverte en lecture seule, présentation SMTP. Rien n'est lu ni envoyé. */
   'connectors.mailTest': z.strictObject({ id: idSchema }),
+  /** Courriel de test (D-1022) : un message fixe, envoyé à la seule adresse d'expédition du compte, tracé comme un autre. */
+  'connectors.mailTestSend': z.strictObject({ id: idSchema }),
   /** Derniers messages de la boîte (lecture seule : rien n'est marqué lu, déplacé ni supprimé). */
   'connectors.mailMessages': z.strictObject({ id: idSchema, limit: z.number().int().min(1).max(200).optional() }),
   /** Message → proposition d'objet (à valider par un humain, D-08) ; un message n'est proposé qu'une fois. */
@@ -873,7 +878,7 @@ export interface ConnectorComparisonReset {
   reset: number;
 }
 
-export interface ConnectorsResults extends ConnectorsAgendaResults, ConnectorsGoogleResults, ConnectorsLoginResults, ConnectorsCanauxResults, ConnectorsRenvoiResults {
+export interface ConnectorsResults extends ConnectorsAgendaResults, ConnectorsGoogleResults, ConnectorsLoginResults, ConnectorsCanauxResults, ConnectorsRenvoiResults, ConnectorsSanteResults {
   'connectors.catalog': ConnectorCatalogEntry[];
   'connectors.setSecret': ConnectorSummary;
   'connectors.clearSecret': ConnectorSummary;
@@ -896,6 +901,7 @@ export interface ConnectorsResults extends ConnectorsAgendaResults, ConnectorsGo
   'connectors.mailArchive': MailAccount;
   'connectors.mailSetSecret': MailAccount;
   'connectors.mailTest': ConnectorRemoteTest;
+  'connectors.mailTestSend': MailSendTrace;
   'connectors.mailMessages': MailListing;
   'connectors.mailPropose': MailProposalResult;
   'connectors.mailPreviewSend': MailSendPreview;

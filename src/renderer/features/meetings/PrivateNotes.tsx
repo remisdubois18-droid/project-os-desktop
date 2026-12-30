@@ -5,14 +5,14 @@
  * « Notes privées (restent sur ce poste, jamais dans le compte rendu) ». Elle est lue à part (`meetings.privateNotes`) et
  * enregistrée à part (`meetings.savePrivateNotes`, propre au poste, sans Journal) ; elle n'a **pas** de bouton
  * « Proposer… » (aucun extrait d'une note privée ne part dans une proposition). Une saisie pas encore enregistrée est gardée comme les
- * autres notes (`useRecoverableText`) : sa copie de secours reste elle aussi sur ce poste, hors du Journal et de tout export.
+ * autres notes (`useSelfSavingText`) : sa copie de secours reste elle aussi sur ce poste, hors du Journal et de tout export.
  */
 import { PRIVATE_NOTE_MAX, type MeetingPrivateNotes } from '../../../core/contracts/api/meetings';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner } from '../../components/ui';
-import { useRunner } from '../../components/use-runner';
-import { useRecoverableText } from './common';
+import { useToast } from '../../components/toast';
+import { useSelfSavingText } from './self-saving';
 import { RecoveredBanner } from './RecoveredBanner';
 import './before-session.css';
 
@@ -62,24 +62,22 @@ export function PrivateNoteField({ notes, ...rest }: PrivateNoteProps) {
 }
 
 function PrivateNoteText({ meetingId, agendaId, saved, editable, id, onSaved }: Omit<PrivateNoteProps, 'notes'> & { id: string; saved: string }) {
-  const text = useRecoverableText(agendaId === null ? `private-general:${meetingId}` : `private:${agendaId}`, saved);
-  const { run, error, busy } = useRunner();
+  const text = useSelfSavingText(agendaId === null ? `private-general:${meetingId}` : `private:${agendaId}`, saved, {
+    editable,
+    send: (value) => call('meetings.savePrivateNotes', { meetingId, agendaId, text: value }).then(onSaved),
+  });
+  const toast = useToast();
   // Des espaces seuls ne font pas une note : enregistrés, ils retirent celle qui y était.
   const dirty = text.dirty && !!(text.value.trim() || saved);
-  const save = () =>
-    void run(() => call('meetings.savePrivateNotes', { meetingId, agendaId, text: text.value }), PRIVATE_NOTES_TEXTS.saved).then((r) => {
-      if (!r) return;
-      text.markSaved();
-      onSaved();
-    });
+  const save = () => void text.save().then((ok) => ok && toast.success(PRIVATE_NOTES_TEXTS.saved));
   return (
     <>
       {text.recovered && editable && <RecoveredBanner what={agendaId === null ? 'note privée générale' : 'note privée de ce point'} copy={text.recovered} onRestore={text.restore} onDiscard={text.discard} />}
-      <textarea id={id} rows={2} maxLength={PRIVATE_NOTE_MAX} value={text.value} disabled={!editable} aria-describedby={`${id}-hint`} onChange={(e) => text.setValue(e.target.value)} />
-      <ErrorBanner error={error} />
+      <textarea id={id} rows={2} maxLength={PRIVATE_NOTE_MAX} value={text.value} disabled={!editable} aria-describedby={`${id}-hint`} onChange={(e) => text.setValue(e.target.value)} onBlur={(e) => !(e.relatedTarget as HTMLElement | null)?.closest('[data-note-save]') && void text.save()} />
+      <ErrorBanner error={text.error} />
       {editable && (
         <div className="meetings-point-tools">
-          <Button size="sm" disabled={!dirty || busy} onClick={save} data-private-save>
+          <Button size="sm" disabled={!dirty} onClick={save} data-private-save data-note-save>
             {PRIVATE_NOTES_TEXTS.save}
           </Button>
           {dirty && <span className="small meetings-dirty">Modifications non enregistrées</span>}

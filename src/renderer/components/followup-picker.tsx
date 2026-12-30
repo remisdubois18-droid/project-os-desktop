@@ -2,6 +2,7 @@
  * « À garder après la clôture » (D-793), dans la fenêtre « Clôturer le projet » : garanties, contrats, réserves et sommes encore en cours, à
  * cocher. Une ligne cochée devient une suite, reliée à son élément d'origine, écrite avec la clôture. Une ligne décochée n'écrit rien.
  */
+import { vatOf } from '../../core/vat';
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import type { Item, Project } from '../../core/contracts/entities';
 import type { MethodDefinition } from '../../core/contracts/method';
@@ -40,7 +41,7 @@ export function useFollowupPicker(project: Project, def: MethodDefinition | unde
   const links = useQuery(() => (offered ? call('links.list', { projectId: project.id, kind: CHAIN_LINK_KIND }) : Promise.resolve([])), [project.id, offered], (n) => n.some((x) => x.projectId === project.id));
   const today = toIsoDate(new Date());
   const [without, setWithout] = useState(false);
-  const proposals = useMemo(() => (offered && links.data ? followupProposals(def, config, items, links.data, today) : []), [offered, def, config, items, links.data, today]);
+  const proposals = useMemo(() => (offered && links.data ? followupProposals(def, config, items, links.data, today, vatOf(project.fields)) : []), [offered, def, config, items, links.data, project.fields, today]);
   const [changes, setChanges] = useState<ReadonlyMap<string, Change>>(new Map());
   const [person, setPerson] = useState('');
   const [result, setResult] = useState({ on: false, title: '', due: '' });

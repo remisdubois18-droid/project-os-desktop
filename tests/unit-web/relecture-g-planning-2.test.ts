@@ -16,7 +16,7 @@ vi.mock('../../src/renderer/features/projects/views/KanbanFilterBar', () => ({ K
 vi.mock('../../src/renderer/features/projects/views/export-scope-publisher', () => ({ ExportScopePublisher: () => null }));
 vi.mock('../../src/renderer/features/projects/views/KanbanArchivePanel', () => ({ ArchiveMention: () => null }));
 vi.mock('../../src/renderer/features/projects/views/use-shared-filter', () => ({
-  useViewFilter: (_ctx: unknown, _view: unknown, items: Item[]) => ({ kept: items, hidden: 0, archived: 0, active: false, allowed: items, viewEmpties: () => false, frameProps: {}, labels: {}, barProps: {} }),
+  useViewFilter: (_ctx: unknown, _view: unknown, items: Item[]) => ({ kept: items, hidden: 0, archived: 0, active: false, allowed: items, viewEmpties: () => false, frameProps: {}, labels: {}, barProps: {}, colors: { of: () => undefined, byId: new Map(), legend: [] } }),
 }));
 let mode = 'week';
 vi.mock('../../src/renderer/features/projects/views/view-display-memory', async (orig) => ({ ...(await orig<object>()), useDisplay: () => [{ mode, anchor: '2027-01-08' }, () => undefined] }));

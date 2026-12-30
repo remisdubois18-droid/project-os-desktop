@@ -10,6 +10,7 @@ import type { AutomaticBackup } from '../../src/core/contracts/api/backup';
 import type { HistoryEvent, Item } from '../../src/core/contracts/entities';
 import { ensureTestVault, launch, reglagesDuPoste, sandbox } from './app';
 import { choisirTheme, codePose, comparer, dire, empreintesDuDossier, INSTALLEE, peupler, poser, relever, lignesParTable, suivreOuverture, VERROU, type Ecart } from './helpers/mise-a-jour';
+import { COMPLETEES } from './helpers/mise-a-jour-complements';
 import { appelPont } from './helpers/pont';
 
 const { POS_MAJ_AVANT: AVANT, POS_MAJ_APRES: APRES } = process.env;
@@ -90,6 +91,7 @@ const VOULUES: Difference[] = [
     est: ({ ou, avant, apres }) => ou === 'export / tables / workspace_meta[+computed_fields_rule]' && avant === undefined && (apres as { key?: string }).key === 'computed_fields_rule',
   },
   { raison: 'La base inscrit chaque évolution de sa structure ; celles d’avant doivent rester inscrites à l’identique.', est: ({ ou, avant }) => ou.startsWith('export / tables / _migrations[+') && avant === undefined },
+  { raison: 'Marque des calculs refaits une fois à l’ouverture (D-876) ; un champ calculé qui changerait serait un autre écart, lui signalé.', est: ({ ou, avant }) => ou === 'export / tables / workspace_meta[+computed_fields_rule]' && avant === undefined },
 ];
 /** Une restauration refait l'emplacement de chaque fichier, dans le dossier de l'Espace restauré et sous le même nom ; le contenu est comparé par son empreinte. */
 const EMPLACEMENT: Difference = {
@@ -237,7 +239,7 @@ test('la version 2 installée par-dessus la version principale garde ce qui y a 
       expect((avant['journal'] as HistoryEvent[]).length).toBeGreaterThan(60);
       expect(avant['scellement']).toMatchObject({ ok: true, missing: 0, altered: 0, unchained: 0 });
       const lignes = lignesParTable(avant);
-      expect(REMPLIES.filter((t) => !lignes[t]), 'tables que l’essai dit comparer, et qui sont vides').toEqual([]);
+      expect([...REMPLIES, ...('flows' in lignes ? COMPLETEES : [])].filter((t) => !lignes[t]), 'tables que l’essai dit comparer, et qui sont vides').toEqual([]);
       const vides = Object.keys(lignes).filter((t) => lignes[t] === 0);
       console.log(`[mise-a-jour] ${vides.length} tables vides sur ${Object.keys(lignes).length}, non éprouvées par ce parcours : ${vides.join(', ')}`);
       expect(Object.values(avant)).toEqual(expect.arrayContaining([reperes.piece, ...reperes.versions, 'sombre']));

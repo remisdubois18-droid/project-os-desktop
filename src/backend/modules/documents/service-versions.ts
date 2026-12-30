@@ -3,11 +3,13 @@
  */
 import { inView, lstatSync } from '../../util/fs';
 import { basename, dirname, extname } from 'node:path';
-import type { ApartVersionView, Binding, DocumentDetail, DocumentSummary, DocumentVersion, GenerationReport, SearchHit, VersionSource, WorkingCopyStatus } from '../../../core/contracts/api/documents';
+import type { ApiResult } from '../../../core/contracts/api';
+import type { ApartVersionView, Binding, CommonDocument, DocumentDetail, DocumentSummary, DocumentVersion, GenerationReport, SearchHit, VersionSource, WorkingCopyStatus } from '../../../core/contracts/api/documents';
 import type { FieldValues, Item, Project, Provenance } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { isDiagramFileName } from '../../../core/diagrams';
 import { type LineageLink, NO_BASE, apartVersions, isStraight, lastCommon } from '../../../core/documents/lineage';
+import { citedInWord } from '../../../core/documents/citations';
 import { withoutSignature } from '../../../core/documents/missing-marker';
 import { excerptOfPhrase, searchFold } from '../../../core/domain/search-text';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
@@ -17,6 +19,8 @@ import { writeFileAtomic } from '../../util/files';
 import { presentSync, writeRefusal } from '../../util/temp-files';
 import { sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
+import { rethrowSilence } from '../../util/temp-files';
+import { ZipReader } from '../../util/zip';
 import { adapterFor } from './adapters';
 import { noteGeneratedOrigin } from './origin-mark';
 import { folderSilence, missingRefusal } from './folder';
@@ -29,6 +33,7 @@ import { ONE_TOO_LARGE_NOTE, oneBeyondReader } from './one';
 import { DOCUMENT_RECORD_LIMITS } from '../../../core/contracts/api/documents';
 import { DOCUMENT_ENTITY, type ConvertedPieceText, type DetailsRow, type PreparedPieceContent, type ReferenceValues, type TemplateRow, type VersionPlan, type VersionRow, WRITE_FAILURE, fileSize, missingVersion, publicReport, readDigest, versionRead, workingFileName } from './service-support';
 import { type KeptOriginal, type OriginalAnchor, type StagedFile, capacityNote, copyCheckedTo, copyToNewFile, publishVersionFile, removeLink, removeQuietly, removeTemp, replaceWithFile, tempBeside } from './copy-io';
+import { shownNote } from '../../util/pdf-text';
 import { DocumentRendering } from './service-rendering';
 import { wasShared } from '../../workspace/shared-projects';
 import { projectFoldersOf } from '../../workspace/project-folders';
@@ -109,7 +114,7 @@ export abstract class DocumentVersions extends DocumentRendering {
       templateVersionId: r.template_version_id,
       report: publicReport(parseJson<GenerationReport | null>(r.report, null)),
       stateAtCreation: r.state_at_creation,
-      note: r.note,
+      note: shownNote(r.note),
       createdAt: r.created_at,
       createdBy: r.created_by,
       // Affichage (marque « fichier altéré », boutons) : empreinte mémorisée admise ; ouverture, aperçu et exports
@@ -140,6 +145,7 @@ export abstract class DocumentVersions extends DocumentRendering {
       currentVersion: latest ? Number(latest.version) : null,
       ...(latest ? { currentVersionId: latest.id } : {}),
       archived: !!details?.archived_at,
+      ...(details?.common_at ? { common: true as const } : {}),
       workingCopy: this.workingStatus(details, latest, true),
       awaitingReview: validated !== null && latest !== undefined && Number(latest.version) > validated,
       updatedAt: latest && latest.created_at > item.updatedAt ? latest.created_at : item.updatedAt,
@@ -160,6 +166,17 @@ export abstract class DocumentVersions extends DocumentRendering {
       .map((item) => this.summary(item, def, this.details(item.id), this.versionRows(item.id)))
       .filter((d) => includeArchived || !d.archived)
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
+
+  /** Documents montrés dans tous les projets (D-1083), hors corbeille et hors archives, dans l'ordre des titres. */
+  commons(): CommonDocument[] {
+    return this.s.db
+      .all<CommonDocument>(
+        `SELECT d.document_id AS documentId, i.ref, i.title, p.id AS projectId, p.name AS projectName
+           FROM document_details d JOIN items i ON i.id = d.document_id JOIN projects p ON p.id = d.project_id
+          WHERE d.common_at IS NOT NULL AND d.archived_at IS NULL AND i.deleted_at IS NULL AND p.deleted_at IS NULL`,
+      )
+      .sort((a, b) => a.title.localeCompare(b.title, 'fr', { numeric: true }) || a.documentId.localeCompare(b.documentId));
   }
 
   get(documentId: string): DocumentDetail {
@@ -1165,6 +1182,47 @@ export abstract class DocumentVersions extends DocumentRendering {
   }
 
   /** Recherche d'une suite de mots, pliée comme la recherche générale (`searchFold` : accents, casse, œ, apostrophes, espaces). */
+  /** Fiches citées par un fichier, par empreinte : une version ne change plus. */
+  private readonly citedBy = new Map<string, ReadonlySet<string>>();
+
+  /**
+   * `documents.citing` (D-1081) : une référence de cette famille (« ACT- »), écrite avec la citation, désigne les documents à ouvrir ; le
+   * renvoi du fichier fait foi. Le numéro n'est pas regardé : une équipe peut l'avoir changé depuis.
+   */
+  citing(projectId: string, itemId: string): ApiResult<'documents.citing'> {
+    const item = this.s.items.get(itemId);
+    if (item.projectId !== projectId) throw new PosError('NOT_FOUND', 'Cette fiche n’est pas dans ce projet.');
+    const found: ApiResult<'documents.citing'> = { documents: [], unread: 0 };
+    for (const { item: doc } of this.list(projectId)) {
+      const v = this.s.db.get<VersionRow>('SELECT * FROM document_versions WHERE document_id = ? AND instr(content_text, ?) > 0 AND version = (SELECT MAX(version) FROM document_versions WHERE document_id = ?)', doc.id, item.ref.replace(/\d+$/, ''), doc.id);
+      if (!v || extname(v.file_name).toLowerCase() !== '.docx') continue;
+      const cited = this.citedIn(v);
+      if (!cited) found.unread++;
+      else if (cited.has(itemId)) found.documents.push({ id: doc.id, ref: doc.ref, title: doc.title, version: Number(v.version) });
+    }
+    return found;
+  }
+
+  private citedIn(v: VersionRow): ReadonlySet<string> | null {
+    const known = this.citedBy.get(v.sha256);
+    if (known) return known;
+    const path = this.contentPath(v, 'document_versions');
+    let zip: ZipReader | undefined;
+    try {
+      zip = ZipReader.open(path);
+      const main = zip.find('word/document.xml');
+      const cited = citedInWord(main ? zip.read(main, { maxBytes: READ_TOOL_MAX_BYTES }).toString('utf8') : '');
+      this.citedBy.set(v.sha256, cited);
+      return cited;
+    } catch (e) {
+      // Un dossier partagé qui se tait n'est pas un fichier illisible.
+      rethrowSilence(e, path);
+      return null;
+    } finally {
+      zip?.close();
+    }
+  }
+
   search(projectId: string, query: string, includeArchived = false): SearchHit[] {
     const q = searchFold(query).trim();
     const docs = this.list(projectId, includeArchived);

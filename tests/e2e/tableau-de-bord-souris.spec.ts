@@ -109,7 +109,7 @@ test('un projet composé à la souris, son graphique, et le projet voisin inchan
   await lisibleClairEtSombre(page, 'tableau de bord en composition');
 
   // Partir sans enregistrer pose la question.
-  await page.getByTestId('dashboard-customize').getByRole('button', { name: 'Annuler' }).click();
+  await page.getByTestId('dashboard-customize').getByRole('button', { name: 'Annuler', exact: true }).click();
   await page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' }).getByRole('button', { name: 'Continuer la saisie' }).click();
   await page.getByRole('button', { name: 'Enregistrer le tableau de bord' }).click();
   await expect(page.getByTestId('dashboard-customize')).toHaveCount(0);

@@ -3,13 +3,14 @@
  * saisie. Seuls les choix permis par le type d'élément sont proposés ; le service contrôle tout de nouveau.
  */
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { FLOW_ACTIONS_MAX, FLOW_CONDITIONS_MAX, FLOW_DAYS_MAX, FLOW_NAME_MAX, FLOW_TEXT_MAX, FLOW_TITLE_MAX, type FlowAction, type FlowCondition, type FlowSpec } from '../../../core/contracts/api/flows';
+import { FLOW_ACTIONS_MAX, FLOW_CONDITIONS_MAX, FLOW_DAYS_MAX, FLOW_NAME_MAX, FLOW_TEXT_MAX, FLOW_TITLE_MAX, type FlowAction, type FlowCondition, type FlowSpec, type FlowTrial } from '../../../core/contracts/api/flows';
 import type { FieldValue } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { dueField } from '../../../core/domain/work-due';
 import { actsOnce, creatableTypes, dateFields, decidedByPeople, hasDue, personFields, triggerFields, valueFields, watchableFields } from '../../../core/domain/flows';
 import { flowText } from '../../../core/domain/method-flows';
 import { findType } from '../../../core/domain/method-model';
+import { toApiError } from '../../api/client';
 import { FieldInput } from '../../components/FieldInput';
 import { Sign } from '../../components/icons';
 import { usePeople } from '../../components/people-context';
@@ -17,7 +18,9 @@ import { PersonInput } from '../../components/PersonInput';
 import { Button, ConfirmClose, FormField, Modal } from '../../components/ui';
 import { actionChoices, checkSpec, conditionChoices, newAction, newCondition, newTrigger, refitter, startValue, statesOf, triggerChoices, type Choice } from './flow-draft';
 import { FlowMessage } from './FlowMessage';
+import { FlowTrialView } from './FlowTrial';
 import { FlowSchedule } from './FlowSchedule';
+import { ProposalNotes } from '../../components/ai-propose/ProposalNotes';
 import { Pick } from './Pick';
 
 const MARKS = (type: ObjectTypeDef | null, of: string) => (type ? `${hasDue(type) ? '{titre}, {référence} et {échéance}' : '{titre} et {référence}'} sont remplacés par ceux de ${of}, {date} par le jour même.` : '{date} est remplacé par le jour même.');
@@ -188,19 +191,27 @@ function ActionList({ list, part, def, type, choices, onMoved, onChange }: { lis
 export interface FlowDraft {
   name: string;
   spec: FlowSpec;
+  /** `false` : enregistré sans agir (D-981). Absent : actif, ou comme il était. */
+  enabled?: boolean;
 }
 
 /** `onSave` rend la raison d'un refus, ou `null`. */
-export function FlowEditor({ def, start, isNew, forMethod = false, onSave, onClose }: { def: MethodDefinition; start: FlowDraft; isNew: boolean; /** Proposé par une méthode (D-634) : aucune personne nommée. */ forMethod?: boolean; onSave(d: FlowDraft): Promise<string | null>; onClose(): void }) {
+export function FlowEditor({ def, start, isNew, forMethod = false, proposed, onTry, onSave, onClose }: { def: MethodDefinition; start: FlowDraft; isNew: boolean; /** Proposé par une méthode (D-634) : aucune personne nommée. */ forMethod?: boolean; /** Proposé par une IA (D-1014) : ce qui n'a pas été repris. Quitter se confirme, et il s'enregistre sans agir tant que la personne ne le dit pas. */ proposed?: readonly string[] | undefined; /** Essai sans rien changer (D-980) ; absent, il n'est pas proposé. */ onTry?: ((spec: FlowSpec) => Promise<FlowTrial>) | undefined; onSave(d: FlowDraft): Promise<string | null>; onClose(): void }) {
   const id = useId();
   const [name, setName] = useState(start.name);
   const [spec, setSpec] = useState(start.spec);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [active, setActive] = useState(!proposed);
+  const [trial, setTrial] = useState<FlowTrial | null>(null);
+  const [trying, setTrying] = useState(false);
+  const latest = useRef(spec);
+  latest.current = spec;
+  const trialBox = useRef<HTMLElement>(null);
   const [leaving, setLeaving] = useState(false);
   const body = useRef<HTMLDivElement>(null);
   const type = findType(def, spec.typeKey);
-  const changed = name !== start.name || JSON.stringify(spec) !== JSON.stringify(start.spec);
+  const changed = proposed !== undefined || name !== start.name || JSON.stringify(spec) !== JSON.stringify(start.spec);
   const close = () => (changed ? setLeaving(true) : onClose());
   // Une ligne ajoutée reçoit le focus ; une ligne retirée le rend à la précédente, sinon au bouton d'ajout de sa partie.
   const [moved, setMoved] = useState<{ part: Part; line: number } | null>(null);
@@ -213,6 +224,7 @@ export function FlowEditor({ def, start, isNew, forMethod = false, onSave, onClo
   }, [moved]);
   const patch = (p: Partial<FlowSpec>) => {
     setError('');
+    setTrial(null); // il valait pour le réglage d'avant
     setSpec((s) => ({ ...s, ...p }));
   };
   const submit = async () => {
@@ -220,11 +232,31 @@ export function FlowEditor({ def, start, isNew, forMethod = false, onSave, onClo
     const checked = checkSpec(spec, def);
     if (!checked.ok) return setError(checked.message);
     setBusy(true);
-    const refused = await onSave({ name: name.trim(), spec: checked.spec });
+    const refused = await onSave({ name: name.trim(), spec: checked.spec, ...(isNew && !active ? { enabled: false } : {}) });
     setBusy(false);
     if (refused) setError(refused);
     else onClose();
   };
+  const tryIt = async () => {
+    if (trying || !onTry) return;
+    const checked = checkSpec(spec, def);
+    if (!checked.ok) return setError(checked.message);
+    setError('');
+    setTrying(true);
+    try {
+      const found = await onTry(checked.spec);
+      // Réglage changé pendant l'essai : ce résultat ne le décrit plus.
+      if (latest.current === spec) setTrial(found);
+    } catch (e) {
+      if (latest.current === spec) setError(toApiError(e).message);
+    } finally {
+      setTrying(false);
+    }
+  };
+  // Le résultat s'affiche sous la phrase, parfois hors de vue : la fenêtre y descend, et un lecteur d'écran le lit.
+  useEffect(() => {
+    if (trial) trialBox.current?.focus();
+  }, [trial]);
   const conditions = (t: ObjectTypeDef) => conditionChoices(def, t).filter((c) => !forMethod || c.kind !== 'person');
   const ready = checkSpec(spec, def).ok;
   const { when } = spec;
@@ -245,6 +277,7 @@ export function FlowEditor({ def, start, isNew, forMethod = false, onSave, onClo
   /** Un départ ou un type différent : ce qui n'est plus permis part. */
   const restart = (p: Partial<FlowSpec>) => {
     setError('');
+    setTrial(null);
     setSpec(refitted(spec, p));
   };
   const typePick = <Pick label="Type d’élément" value={spec.typeKey} options={def.objectTypes} onChange={(typeKey) => restart({ typeKey })} />;
@@ -257,6 +290,11 @@ export function FlowEditor({ def, start, isNew, forMethod = false, onSave, onClo
       footer={
         <>
           <Button onClick={close}>Annuler</Button>
+          {onTry && (
+            <Button aria-disabled={trying} onClick={() => void tryIt()}>
+              {trying ? 'Essai en cours…' : 'Essayer sans rien changer'}
+            </Button>
+          )}
           <Button data-shortcut="save" variant="primary" disabled={busy} onClick={() => void submit()}>
             Enregistrer
           </Button>
@@ -264,6 +302,7 @@ export function FlowEditor({ def, start, isNew, forMethod = false, onSave, onClo
       }
     >
       <div className="flow-editor" ref={body}>
+        <ProposalNotes notes={proposed} />
         <section className="flow-step" aria-labelledby={`${id}-when`}>
           <h3 id={`${id}-when`}>Quand</h3>
           <div className="flow-line-fields">
@@ -337,9 +376,17 @@ export function FlowEditor({ def, start, isNew, forMethod = false, onSave, onClo
             {flowText(spec, def)}
           </p>
         )}
+        {trial && (
+          <section ref={trialBox} tabIndex={-1} className="flow-trial-box" aria-label="Résultat de l’essai">
+            <FlowTrialView trial={trial} spec={spec} />
+          </section>
+        )}
         <FormField label={forMethod ? 'Nom' : 'Nom (facultatif)'} required={forMethod} htmlFor={`${id}-name`}>
           <input id={`${id}-name`} type="text" value={name} maxLength={FLOW_NAME_MAX} onChange={(e) => setName(e.target.value)} />
         </FormField>
+        {isNew && !forMethod && (
+          <label className="checkbox"><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />Actif dès l’enregistrement</label>
+        )}
         {error && (
           <p className="field-error" role="alert">
             {error}

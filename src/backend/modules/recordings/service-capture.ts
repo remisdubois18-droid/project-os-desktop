@@ -1,9 +1,10 @@
 /**
  * Enregistrements — captation au micro (début, pause, reprise, arrêt, reprise après interruption), consentement et import d'un son ou d'une transcription (US-053).
  */
-import { closeSync, existsSync, openSync, readFileSync, readSync, rmSync, statSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, openSync, readFileSync, readSync, rmSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
-import type { ApiParams } from '../../../core/contracts/api';
+import type { ApiParams, ApiResult } from '../../../core/contracts/api';
+import { DICTATION_MAX_MS } from '../../../core/providers/localStt';
 import { CAPTURE_CHUNK_MAX_BYTES, CAPTURE_MAX_SECONDS, RECORDING_AUDIO_TYPES, type CaptureAudioSource, type CaptureMimeType, type CaptureStarted, type CaptureStatus, type CaptureSummary, MICROPHONE_TEST_MAX_MS, type MicrophoneTestState, RECORDING_MAX_BYTES, type MeetingRecordingState, type RecordingSummary } from '../../../core/contracts/api/recordings';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
 import { plural } from '../../../core/domain/text';
@@ -110,23 +111,40 @@ export abstract class RecordingCapture extends RecordingServiceBase {
     if (p.testId) throw new PosError('VALIDATION', 'Un test du micro ne se renouvelle pas : lancez un nouveau test.');
     const m = await this.meetingInfo(p.meetingId);
     this.assertProjectWritable(m.projectId);
+    const { id, until } = this.openMicrophone(media, m.id, MICROPHONE_TEST_MAX_MS);
+    return { testId: id, until };
+  }
+
+  /** Micro ouvert pour une dictée courte (D-1104) : hors de toute réunion, rien n'est écrit. */
+  dictation(p: ApiParams<'recordings.dictation'>): ApiResult<'recordings.dictation'> {
+    const media = this.requireMedia();
+    if (p.action === 'stop') {
+      if (microphoneTests.get(media)?.meetingId === null) endMicrophoneTest(media, p.dictationId);
+      return { dictationId: p.dictationId, until: new Date().toISOString() };
+    }
+    const { id, until } = this.openMicrophone(media, null, DICTATION_MAX_MS);
+    return { dictationId: id, until };
+  }
+
+  /** Arme le micro sans rien enregistrer, pour un test (`meetingId`) ou une dictée (`null`) : un seul à la fois, jamais pendant une capture. */
+  private openMicrophone(media: MediaGate, meetingId: string | null, ms: number): { id: string; until: string } {
     const live = this.s.db.get<{ id: string }>("SELECT id FROM recording_captures WHERE status IN ('active', 'paused') LIMIT 1");
-    if (live) throw new PosError('CONFLICT', 'Une autre capture utilise déjà le micro : le test est refusé pendant une capture.');
+    if (live) throw new PosError('CONFLICT', meetingId === null ? 'Un enregistrement utilise déjà le micro : terminez-le avant de dicter.' : 'Une autre capture utilise déjà le micro : le test est refusé pendant une capture.');
     const current = microphoneTests.get(media);
     if (current) {
       const left = current.until - Date.now();
       if (left > 0) {
-        const seconds = Math.ceil(left / 1000);
-        throw new PosError('CONFLICT', `Un test du micro est déjà en cours (encore ${plural(seconds, 'seconde', 'secondes')}) : il ne se renouvelle pas.`);
+        const more = `(encore ${plural(Math.ceil(left / 1000), 'seconde', 'secondes')})`;
+        throw new PosError('CONFLICT', current.meetingId === null ? `Une dictée est déjà en cours ${more}.` : `Un test du micro est déjà en cours ${more} : il ne se renouvelle pas.`);
       }
       endMicrophoneTest(media, current.id);
     }
     const id = newId();
     // La garde refuse si une capture est armée (« Une autre capture utilise déjà le micro. »).
-    media.armMicrophone(id, MICROPHONE_TEST_MAX_MS);
-    const until = Date.now() + MICROPHONE_TEST_MAX_MS;
-    microphoneTests.set(media, { id, meetingId: m.id, until });
-    return { testId: id, until: new Date(until).toISOString() };
+    media.armMicrophone(id, ms);
+    const until = Date.now() + ms;
+    microphoneTests.set(media, { id, meetingId, until });
+    return { id, until: new Date(until).toISOString() };
   }
 
   /** Les opérations d'une même capture s'enchaînent (ordre des morceaux, arrêt après le dernier morceau). */
@@ -662,14 +680,19 @@ export abstract class RecordingCapture extends RecordingServiceBase {
     const authorizedBy = p.authorizedBy.trim();
     if (!platform || !authorizedBy) throw new PosError('VALIDATION', 'Indiquez la plateforme de la séance et qui a autorisé la collecte : rien n’a été importé.');
     let bytes: Uint8Array;
+    let fd: number | null = null;
     try {
-      const st = statSync(p.sourcePath);
+      // Même fichier ouvert pour la taille et le contenu : un remplacement entre les deux ne passe pas la limite.
+      fd = openSync(p.sourcePath, 'r');
+      const st = fstatSync(fd);
       if (!st.isFile()) throw new Error('pas un fichier');
       if (st.size > TRANSCRIPT_IMPORT_MAX_BYTES) throw new PosError('VALIDATION', `Le fichier dépasse ${TRANSCRIPT_IMPORT_MAX_BYTES / 1024 / 1024} Mio : rien n’a été importé.`);
-      bytes = new Uint8Array(readFileSync(p.sourcePath));
+      bytes = new Uint8Array(readFileSync(fd));
     } catch (e) {
       if (e instanceof PosError) throw e;
       throw new PosError('VALIDATION', 'Le fichier n’a pas pu être lu : rien n’a été importé.');
+    } finally {
+      if (fd !== null) closeSync(fd);
     }
     const original = p.sourcePath.split(/[\\/]/).pop() ?? 'transcription';
     const parsed = parseTranscriptFile(original, bytes, readDocxBody);

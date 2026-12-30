@@ -52,10 +52,10 @@ describe('TABLEAU-BLANC TB-4 — formes, notes et textes', () => {
     }
   });
 
-  it('libellé d’une forme ou d’un texte : une ligne (cleanLabel) ; note : lignes gardées, lignes vides des bouts retirées par l’écran', () => {
+  it('libellé d’une forme ou d’un texte : chaque ligne nettoyée (cleanLabel, D-1086) ; note : lignes gardées, lignes vides des bouts retirées par l’écran', () => {
     const m = sampleWhiteboard();
-    expect(node(ok(addElement(m, 'x1', 'rect', 0, 0, '  A\nB\tC  ')).model, 'x1').label).toBe('A B C');
-    expect(node(ok(addElement(m, 'x1', 'text', 0, 0, 'A B')).model, 'x1').label).toBe('A B');
+    expect(node(ok(addElement(m, 'x1', 'rect', 0, 0, '  A\nB\tC  ')).model, 'x1').label).toBe('A\nB C');
+    expect(node(ok(addElement(m, 'x1', 'text', 0, 0, 'A B')).model, 'x1').label).toBe('A\nB');
     expect(node(ok(addElement(m, 'x1', 'note', 0, 0, '\n \nA\n\nB\n  \n')).model, 'x1').label).toBe('A\n\nB');
     expect(cleanNoteText('\n\n')).toBe('');
   });
@@ -190,6 +190,6 @@ describe('TABLEAU-BLANC TB-4 — modèle rendu', () => {
     const bad = { ...sampleWhiteboard(), strokes: [{ id: 't1', color: 'blue', width: 'thin', points: [0, 0, Number.NaN, 1] }] } as WhiteboardModel;
     expect(ko(moveElement(bad, 'e1', 20, 0))).toBe('Tracé « t1 » : point 2 : nombre fini attendu.');
     const badNode = { ...sampleWhiteboard(), nodes: [...sampleWhiteboard().nodes, { id: 'e9', label: '<b>\n', shape: 'rect', x: 0, y: 0 }] } as WhiteboardModel;
-    expect(ko(eraseStroke(badNode, ['t1']))).toBe('Élément : le libellé ne peut contenir ni saut de ligne ni caractère de contrôle.');
+    expect(ko(eraseStroke(badNode, ['t1']))).toBe('Élément : ligne vide en tête ou en fin.');
   });
 });

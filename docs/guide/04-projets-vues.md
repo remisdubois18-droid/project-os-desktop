@@ -52,9 +52,20 @@ Un projet commencé simplement peut avoir besoin, plus tard, de suivre ses achat
 - Vos éléments et leur historique sont gardés.
 - Si la méthode vient de Project OS, ou si d’autres projets la suivent, ce projet reçoit sa propre copie. Les prochaines versions de la méthode d’origine ne lui sont plus proposées.
 - Si la méthode est à vous et que d’autres projets la suivent, choisissez : pour ce projet seulement, ou pour la méthode.
-- Pour revenir en arrière, ouvrez la **Fiche projet**, cadre **Version de la méthode**, puis **Annuler le changement de version**. C’est possible tant que rien d’autre n’a été fait dans le projet.
+- Pour revenir en arrière, ouvrez la **Fiche projet**, cadre **Version de la méthode**, puis **Annuler le changement de version**. Si vous avez travaillé depuis, le bouton **Revenir à la version … en gardant le travail…** le remplace.
 - Une rubrique ne peut pas être ajoutée si la méthode a déjà un type du même nom, réglé autrement. La fenêtre le dit.
 - Dans un projet partagé, seule la personne responsable du projet peut ajouter une rubrique.
+
+### Ajouter un champ
+
+Une information manque à la fiche d’une action, d’un risque ou du projet ? Ajoutez-la sans ouvrir le Studio.
+
+1. Ouvrez la fiche, puis cliquez sur **Ajouter un champ à cette fiche…**, en bas.
+2. Donnez un nom au champ et choisissez son genre. Pour une liste, écrivez un choix par ligne.
+3. Lisez **Ce qui change**, puis cliquez sur **Ajouter ce champ**. La fiche se rouvre avec son champ.
+
+**À savoir :** le champ paraît dans toutes les fiches de ce type. La méthode du projet change comme pour une rubrique ajoutée, et le
+retour en arrière est le même. Un calcul ou une référence à un autre élément se règle dans le [Studio](03-methodes-studio.md).
 
 ## Créer et modifier des actions
 
@@ -93,6 +104,8 @@ Cliquez un titre pour ouvrir la fiche. Changez une information directement dans 
 - **Totaux** additionne ou compte les éléments reliés et dit lesquels, si la méthode l’a prévu.
   Sur les cartes du Kanban, le bouton **Affichage** choisit les totaux à montrer.
 - **Temps passé** paraît si la méthode suit la charge. Vous y démarrez un minuteur ou ajoutez un temps (voir le [chapitre 6](06-risques-budget.md)).
+- Un fichier ou un courriel glissé sur la fiche rejoint ses **pièces jointes**, ou devient une tâche reliée
+  (voir le [chapitre 8](08-documents-modeles.md#glisser-des-fichiers-ou-un-courriel)).
 - Le cadre **Dates imposées** est décrit au [chapitre 20](20-planning-calendrier.md) et les rappels au [chapitre 21](21-ma-journee-rappels.md).
 - **Archiver** retire l’élément du Kanban et des autres vues, mais le garde dans le projet (voir le [chapitre 19](19-kanban.md)).
 - Un champ peut citer plusieurs personnes, 50 au plus. Chacune retrouve l’action dans « Mon travail », mais une seule reste responsable.
@@ -286,6 +299,28 @@ Avec deux lignes du même type, **Fusionner les deux…** en fait une seule (voi
 - Le changement de statut suit les règles de la méthode. Un motif peut vous être demandé.
 - Ces gestes demandent un projet que vous pouvez modifier.
 
+### Remplir la liste comme un tableur
+
+Vous pouvez choisir un bloc de cases, y coller un tableau copié d’Excel, ou recopier une valeur vers le bas.
+
+1. Appuyez sur une case et glissez jusqu’à la dernière. **Majuscule** + clic, ou **Majuscule** + flèches, étend le bloc.
+2. Une barre paraît sous la liste. Choisissez le geste :
+   - **Ctrl + V** colle le tableau copié d’Excel, à partir de la première case du bloc.
+   - **Recopier vers le bas** (Ctrl + D) met la première ligne du bloc dans les suivantes.
+   - **Copier** (Ctrl + C) prend le bloc pour un tableur.
+3. **Annuler**, dans le message, défait tout le geste.
+
+Pour coller sans choisir de bloc, cliquez la première case à remplir, puis **Ctrl + V**.
+
+**À savoir :**
+
+- Une personne, un choix et un statut se collent par leur nom. Une date s’écrit avec l’année entière, comme 31/12/2026.
+- Si une valeur ne se lit pas, une fenêtre le dit avant d’écrire. Vous pouvez changer le reste ou tout laisser.
+- Aucune ligne n’est créée. Le titre et la référence ne changent pas.
+- Une valeur seule remplit tout le bloc. Une case vide efface la valeur.
+- 500 lignes au plus à la fois. Un statut qui demande un motif se change seul.
+- **Échap** ou **Ne plus choisir** abandonne le bloc.
+
 ### Choisir l’affichage de la liste
 
 Le bouton **Affichage…** adapte la liste à votre façon de lire. Il ne change ni la méthode ni le projet.
@@ -294,7 +329,8 @@ Le bouton **Affichage…** adapte la liste à votre façon de lire. Il ne change
 2. Cochez les colonnes à montrer. Les flèches changent leur ordre.
 3. Pour retrouver cet affichage plus tard, donnez-lui un nom, puis cliquez **Enregistrer la vue**.
 
-Son nom paraît dans la même fenêtre : cliquez-le pour l’appliquer, ou **Supprimer** pour l’enlever.
+La vue garde les colonnes, le regroupement, le tri, les éléments masqués et le filtre en cours. Son nom paraît au-dessus de la liste :
+cliquez-le pour la retrouver. **Supprimer**, dans la fenêtre **Affichage…**, l’enlève.
 **Revenir à l’affichage de départ** efface vos choix.
 
 **À savoir :**
@@ -304,6 +340,31 @@ Son nom paraît dans la même fenêtre : cliquez-le pour l’appliquer, ou **Sup
 - Vos colonnes et votre regroupement restent d’une ouverture à l’autre. Pour garder aussi le tri et les éléments masqués, enregistrez la vue.
 - La colonne **Étiquettes** paraît dès qu’un élément en porte une. Elle ne va pas dans l’export.
 - Vous pouvez garder 20 affichages par liste.
+
+### Faire un total au pied de la liste
+
+Sous chaque colonne de nombres, le menu **Calculer…** propose **Somme**, **Moyenne**, **Plus petit** et **Plus grand**.
+
+- Le calcul porte sur toutes les lignes que le filtre laisse, même celles qui ne sont pas encore à l’écran.
+- Si la liste est regroupée, chaque groupe montre aussi son résultat.
+- Une ligne sans nombre ne compte pas.
+- Le choix est gardé avec l’affichage de la liste, et dans une vue enregistrée.
+
+### Colorer selon une condition
+
+Une couleur fait ressortir ce qui compte pour vous, par exemple les actions de priorité haute.
+
+1. Cliquez **Couleurs…**, au-dessus de la liste, du Kanban, du Planning ou du Calendrier.
+2. Cliquez **Ajouter une couleur** et choisissez-la.
+3. Sous **Quand**, ajoutez une ou plusieurs conditions. La vue change tout de suite.
+4. Cliquez **Fermer**.
+
+**À savoir :**
+
+- Vos couleurs sont à vous seul et valent pour ces quatre vues du projet. Une ligne au-dessus de la vue dit ce que chacune veut dire.
+- Si un élément remplit plusieurs conditions, la première donne sa couleur. Glissez une couleur par sa poignée pour changer l’ordre.
+- Dans le Planning et le Calendrier, un élément bloqué garde son rouge. Un jalon et une tâche qui en regroupe d’autres gardent leur aspect.
+- Vous pouvez poser 8 couleurs par projet.
 
 ### Voir en galerie
 
@@ -413,7 +474,8 @@ Si un de ces encarts contient une alerte, le titre le dit.
 - Un élément bloqué n’est montré qu’une fois, dans **Blocages**, même s’il est en retard.
 - Une liste montre ses premiers éléments, six en général. Le nombre total est à côté de son titre.
 - Un encart vide est souvent masqué. Il revient dès qu’il a quelque chose à montrer.
-- Dans un projet vide, **Commencez par** propose d’ajouter un élément, de planifier une réunion ou de compléter la fiche.
+- Dans un projet qui débute, **Commencez par** propose d’ajouter un élément, de planifier une réunion et de compléter la fiche.
+  Le cadre reste jusqu’au dernier geste.
 
 ### Comprendre l’avancement
 
@@ -454,6 +516,8 @@ Le bouton **…** de la barre propose deux autres gestes :
 
 - **Enregistrer pour tous mes projets de cette méthode** ;
 - **Revenir à la méthode**, qui annule vos choix.
+
+Les deux flèches courbes défont ou remettent le dernier geste. **Ctrl + Z** et **Ctrl + Y** font de même.
 
 Au clavier, les flèches déplacent l’encart depuis sa poignée, ou l’étirent depuis son coin. **Début** rend la hauteur au contenu.
 
@@ -678,6 +742,25 @@ Le fichier est aussi rangé dans les documents du projet :
 - Si le fichier est rangé mais pas encore lié au point, cliquez sur **Réessayer le rattachement**.
 - Il faut une méthode qui a des documents. « Tableau libre » n’en a pas : exportez alors le fichier sans le diffuser.
 
+### Tenir une page de suivi pour une personne extérieure
+
+La page de suivi montre où en est le projet à une personne qui n’a pas Project OS. C’est un fichier à ouvrir dans un navigateur.
+
+1. Dans **Points d’avancement**, sous **Page de suivi**, cliquez sur **Préparer la page…**.
+2. Écrivez votre texte si vous le souhaitez, puis cochez ce que la page montre.
+3. Relisez les lignes et décochez celles qui ne doivent pas sortir.
+4. Cliquez sur **Enregistrer la page…** et choisissez un dossier que l’autre personne ouvre déjà.
+
+Plus tard, **Mettre la page à jour** récrit le même fichier. Si un titre ou le commentaire de la météo a changé, le bouton devient **Relire et
+mettre à jour…** : rien de nouveau ne part sans que vous l’ayez vu.
+
+**À savoir :**
+
+- Project OS n’envoie rien et ne met pas la page à jour tout seul.
+- Toute personne qui a le fichier peut le lire, sans mot de passe.
+- Le commentaire de la météo et les actions sont décochés au départ, car vous les écrivez pour votre équipe.
+- Si quelqu’un a changé le fichier, Project OS refuse de l’écraser.
+
 ## Automatismes d’un projet
 
 Un automatisme fait à votre place un geste répété. Par exemple, il donne une échéance de sept jours à chaque action créée sans date.
@@ -690,7 +773,8 @@ Un automatisme fait à votre place un geste répété. Par exemple, il donne une
 2. Cliquez sur un des **Modèles prêts**, ou sur **Nouvel automatisme**.
 3. Réglez les parties ci-dessous.
 4. Relisez la phrase écrite en bas de la fenêtre. Au besoin, donnez un nom à l’automatisme.
-5. Cliquez sur **Enregistrer**.
+5. Cliquez sur **Essayer sans rien changer** pour voir ce qu’il ferait.
+6. Cliquez sur **Enregistrer**. Pour le garder sans qu’il agisse, décochez d’abord **Actif dès l’enregistrement**.
 
 | Partie | Vos choix |
 |---|---|
@@ -716,6 +800,19 @@ Les modèles prêts couvrent les besoins courants :
 - Un élément créé peut garder le même responsable, être rangé sous l’élément de départ et recevoir une échéance.
 - Une échéance fixée « dans 3 jours » qui tombe un jour non travaillé passe au jour de travail suivant.
 - Un modèle déjà ajouté tel quel n’est plus proposé.
+- Avec un service d’IA, vous pouvez aussi décrire l’automatisme en une phrase ([chapitre 12](12-connecteurs-assistants.md#décrire-son-besoin-et-laisser-lia-proposer)).
+
+### Essayer un automatisme avant de l’activer
+
+**Essayer sans rien changer**, dans la fenêtre d’un automatisme, montre les éléments qu’il toucherait et ce qu’il y changerait.
+Rien n’est gardé. Le bouton **Essayer** de chaque ligne fait la même chose, même pour un automatisme arrêté.
+
+- Pour une échéance, l’essai donne le jour où l’automatisme agirait. Pour une heure fixe, il donne la prochaine fois.
+- Pour une création, un statut ou un champ, rien n’est encore arrivé : l’essai montre les éléments ouverts, comme si cela leur arrivait maintenant.
+- Une action impossible est signalée avec sa raison.
+- Les éléments laissés de côté sont comptés à part.
+- Tous les éléments sont comptés, mais seuls les 20 premiers sont essayés un par un.
+- Après un changement dans la fenêtre, relancez l’essai.
 
 ### Agir à heure fixe
 
@@ -751,6 +848,8 @@ Quand le message est prêt, un avis le dit. Cliquez sur **Ouvrir**, relisez, pui
   et traite les échéances passées pendant la pause. À heure fixe, seule la dernière fois manquée est rattrapée.
 - **Modifier** rouvre la fenêtre. Après **Supprimer**, le message propose **Annuler**.
 - **Ce qui s’est passé** montre les dernières fois où ils ont agi. Si rien n’a pu être fait, la raison est écrite.
+- Pour un automatisme qui a un « Sinon », cette liste dit quelle partie a joué.
+- « Ce qu’il fait ne lance pas… » signale deux automatismes qui semblent s’enchaîner. Le second n’agira pas à la suite du premier.
 - « N’agit plus » signale un automatisme à corriger, par exemple si la méthode n’a plus le statut choisi.
 
 ### Ce qu’un automatisme ne fait pas
@@ -762,8 +861,8 @@ document, jalon, réunion et demande de changement. Pour eux, il peut vous prév
 - Un projet en exécute 100 par heure au plus.
 - Un import ne déclenche rien sur le moment. Les échéances à venir des éléments importés comptent ensuite.
 - Une modification dans un champ de texte long ne déclenche rien.
-- Dupliquer un projet ne copie pas ses automatismes. Le fichier du projet
-  ([chapitre 16](16-partage-de-projet.md)) les garde.
+- Dupliquer un projet ne copie pas ses automatismes. Un [modèle de projet](#partir-dun-modèle-de-projet) et le fichier du projet
+  ([chapitre 16](16-partage-de-projet.md)) les gardent.
 - Les cartes d’un Kanban sans statut ont leurs propres règles (voir le [chapitre 19](19-kanban.md)).
 
 ### Quand les échéances sont vérifiées
@@ -912,33 +1011,50 @@ La même tâche a été notée deux fois ? Gardez-en une, sans perdre ce que l�
 
 ## Partir d’un modèle de projet
 
-Un modèle prépare les tâches d’un futur projet : leur durée, leur ordre et le rôle qui les tient. Il ne contient ni date ni personne.
+Un modèle prépare les tâches d’un futur projet : leur durée, leur ordre et le rôle qui les tient. Il apporte aussi
+ses réunions, ses déroulés et ses automatismes. Il ne contient ni date ni personne.
 
 ### Garder un projet comme modèle
 
 1. Ouvrez la **Fiche projet**, puis cliquez sur **Garder comme modèle…**.
-2. Sous **Que garder ?**, cochez les types utiles. Les actions, les jalons et les livrables le sont déjà.
+2. Sous **Que garder ?**, cochez les types utiles. Les actions, les jalons, les livrables, les réunions et les automatismes le sont déjà.
 3. Sous **Rôles**, nommez le rôle de chaque personne, par exemple « Technicien ». Le même nom réunit deux rôles.
 4. Cliquez sur **Garder le modèle**.
 
 Le nom des personnes n’est pas gardé. S’il est écrit dans un titre ou un texte, la fenêtre dit où. Corrigez-le dans le modèle.
+Un automatisme qui nomme une personne laissée sans rôle n’est pas gardé.
 
 ### Composer un modèle
 
 1. Dans la partie **Studio**, ouvrez **Modèles**, cliquez sur **Projet**, puis sur **À partir d’une méthode**.
 2. Donnez un nom, choisissez la méthode, puis cliquez sur **Créer et composer**.
 3. Cliquez sur **Ajouter un rôle** et nommez-le.
-4. Cliquez sur **Ajouter un élément**. Donnez son titre, son jour, sa durée et le rôle qui le tient.
-5. Sous **Commence après**, choisissez ce que l’élément attend, et le délai. Il est repoussé s’il commence trop tôt.
-   Sous **Rangé dans**, placez-le sous un autre élément. Les flèches de la colonne **Ordre** le montent ou le descendent.
-6. Cliquez sur **Enregistrer**.
+4. Sous le planning, tapez un titre puis **Entrée**, et recommencez. Chaque élément commence après le précédent, sauf si vous décochez la case.
+5. Réglez les barres du planning :
+   - glissez une barre pour la déplacer ;
+   - tirez son bord droit pour changer sa durée ;
+   - tirez le rond qui paraît à sa droite jusqu’à une autre ligne : celle-ci commencera après.
+6. Cliquez sur un titre pour ouvrir l’élément : rôle, délai, rangement sous un autre.
+7. Cliquez sur **Enregistrer**.
+
+Les éléments qui suivent sont repoussés s’il le faut, jamais avancés. Cliquez sur un trait pour retirer l’enchaînement. Au clavier, les
+flèches déplacent la barre, **Maj** et les flèches changent sa durée, **Entrée** ouvre l’élément. **Tableau** montre les mêmes
+éléments en liste ; ses flèches changent leur ordre.
+
+**Annuler** (Ctrl + Z) défait le dernier geste, **Rétablir** (Ctrl + Y) le remet, même après un enregistrement.
 
 **Jour 1** est le début du projet. Les jours sont des jours de travail. Un nombre négatif place l’élément avant le début.
 
+**Réunions et automatismes d’un modèle**
+
+- **Ajouter une réunion** prépare son jour, ses heures, sa répétition, ses participants par rôle et son ordre du jour. Elle paraît aussi sur le planning.
+- Les automatismes viennent du projet gardé, ou de la méthode si elle en propose. Décochez **En marche** pour qu’un automatisme soit créé arrêté.
+
 ### Créer le projet
 
-1. Dans **Projets**, dépliez **Autres façons de créer**, puis cliquez sur **Partir d’un modèle de projet…**.
-2. Choisissez le modèle, donnez le nom du projet et sa **Date de début**.
+1. Dans **Projets**, cliquez sur **Nouveau projet**, puis choisissez le modèle sous son type. **Autres façons de créer** propose aussi
+   **Partir d’un modèle de projet…**.
+2. Donnez le nom du projet et sa **Date de début**.
 3. Choisissez qui tient chaque rôle. **À pourvoir plus tard** inscrit un profil à pourvoir, à confier ensuite ([chapitre 6](06-risques-budget.md)).
 4. Vérifiez la date de fin, en bas de la fenêtre, puis cliquez sur **Créer le projet**.
 
@@ -948,7 +1064,8 @@ Pas de modèle ? L’IA peut proposer un plan à partir de votre description : v
 
 - Le projet prend une copie. Changer le modèle ne change pas les projets déjà créés.
 - Si la création s’arrête, rien n’est créé.
-- Statuts, commentaires, fichiers, réunions, temps passés et automatismes ne viennent pas du modèle.
+- Statuts, commentaires, fichiers et temps passés ne viennent pas du modèle, ni les notes et les liens d’accès des réunions.
+- Les automatismes sont créés en dernier : ils n’agissent pas sur ce que le modèle apporte. Vous pouvez les décocher.
 - **Archiver**, dans le menu **…** de la page **Modèles**, retire un modèle des choix sans l’effacer.
 - En équipe, un modèle reste sur votre ordinateur jusqu’à **Proposer à l’équipe…**.
 
@@ -1014,7 +1131,7 @@ Chaque élément repart au **statut de départ** de la méthode, même s’il é
 
 Avant de démarrer un projet, relisez ce que les précédents vous ont appris.
 
-1. Cliquez sur **Nouveau projet** et choisissez une méthode.
+1. Cliquez sur **Nouveau projet** et choisissez un type de projet ou une méthode.
 2. Lisez le cadre **Enseignements des projets clos de cette méthode**, sous les méthodes. Il montre ce qu’ont appris les projets
    clôturés ou archivés qui suivent la même méthode : d’abord leur registre des enseignements, puis leurs bilans et retours d’expérience.
 3. Cliquez sur **Ouvrir** : le projet clos s’affiche sur cet enseignement ou ce document. Si vous aviez commencé votre saisie, l’application demande d’abord
@@ -1077,7 +1194,9 @@ Le cadre **Et les sauvegardes ?** dit ensuite quelles sauvegardes en gardent une
 
 - Rien ne quitte la corbeille tout seul.
 - Les points d’avancement et les sondages y vont aussi.
-- Un commentaire, une dépendance, une case à cocher ou une pièce jointe n’y va pas. Un participant ou un point de l’ordre du jour non plus.
+- Une pièce jointe retirée d’une fiche ou d’une réunion y va aussi, mais seulement sur l’ordinateur où vous l’avez retirée. Restaurée, elle revient
+  dans sa fiche ; si elle servait d’image à la carte, choisissez l’image de nouveau.
+- Un commentaire, une dépendance ou une case à cocher n’y va pas. Un participant ou un point de l’ordre du jour non plus.
 - Dans un projet clôturé, rouvrez d’abord le projet. S’il est archivé, sortez-le des archives, puis rouvrez-le.
 - Dans un projet partagé avec une équipe, restaurer demande le droit **Suppression** ([chapitre 17](17-equipe.md)). Effacer pour de bon le demande
   sur tous les éléments.

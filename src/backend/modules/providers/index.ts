@@ -13,6 +13,7 @@
 import type { AssistantFillApi, AssistantProposeApi, AssistantReadingApi, AssistantSettingsApi, ProvidersApi } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import type { SecretStore } from '../../app/secrets';
+import { keptContentsOf } from '../../workspace/kept-contents';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { AskService } from './ask-service';
@@ -20,6 +21,7 @@ import { providersMigrations } from './migrations';
 import { hasAssistantData } from './service-support';
 import { ProviderService } from './service';
 import { configureStationModels, localTranscriptionBusy } from './localEngine';
+import { dictate } from './dictate';
 import { cancelModelInstall, downloadModel, importModel, LocalModelError, modelInstallProgress } from './localModel';
 import { providerUsage } from './usage';
 import { AnswerStore } from './answers';
@@ -28,7 +30,9 @@ import { DataClassStore } from './data-classes';
 import { FillService } from './fill';
 import { FormulaService } from './formula';
 import { ProposeService } from './propose';
+import { aiRulesState, setAiRules } from './project-rules';
 import { purgeProjectReading, ReadingService } from './reading/service';
+import { AppProposals } from './reading/app-proposals';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
 // Le coffre (vue du module) est passé par le contexte ; la session ne le connaît pas.
@@ -56,19 +60,23 @@ const formulaService = (s: WorkspaceSession, ask: AskService, call: NonNullable<
 const proposeService = (s: WorkspaceSession, ask: AskService, call: NonNullable<ConstructorParameters<typeof ProviderService>[2]>) =>
   s.service('providers.propose', (x) => new ProposeService(x, ask.ledger, call as never));
 
+/** Propositions déposées par ces applications, gardées sur ce poste (D-1141). */
+const appProposals = (s: WorkspaceSession) => s.service('providers.appProposals', (x) => new AppProposals(x));
+
 /** Lecture par l'application Claude ou ChatGPT du poste (D-740) : `dispose()` ferme son adresse avec la session. */
 const readingService = (s: WorkspaceSession, ctx: ModuleContext) =>
-  s.service('providers.reading', (x) => new ReadingService(x, ctx.app, (method, params) => (ctx.app.call as (m: string, p: unknown) => Promise<unknown>)(method, params)));
+  s.service('providers.reading', (x) => new ReadingService(x, ctx.app, appProposals(x), (method, params) => (ctx.app.call as (m: string, p: unknown) => Promise<unknown>)(method, params)));
 
 export const providersModule: BackendModule = {
   id: 'providers',
   /** Suppression définitive (D-326, D-655) : traces des remplissages d'un élément effacé, et réponses gardées qui le citent. */
   purgeItemData: (session, { projectId, itemIds }) => {
     purgeItemAnswers(session, projectId, itemIds);
-    return owned(deleteRowsWhere(session.db, 'provider_fills', 'item_id', itemIds));
+    return owned(deleteRowsWhere(session.db, 'provider_fills', 'item_id', itemIds), deleteRowsWhere(session.db, 'provider_reading_proposals', 'item_id', itemIds));
   },
   purgeProjectData: (session, projectId) => purgeProjectAnswers(session, projectId) + purgeProjectReading(session, projectId),
   onWorkspaceReady: (session, ctx) => {
+    session.proposals.waiting = appProposals(session);
     // Une adresse prise par un autre programme ne gêne pas l'ouverture : l'écran le dit.
     void readingService(session, ctx).settle().catch(() => undefined);
   },
@@ -76,8 +84,11 @@ export const providersModule: BackendModule = {
   // Tables propres au poste : la clé d'une connexion est dans le coffre de ce poste, son adresse vise souvent ce poste, et
   // les accords comme les traces disent ce qui part d'ici. Elles n'entrent donc jamais dans le fichier d'un projet.
   replication: {
-    stationTables: ['provider_configs', 'provider_tests', 'provider_verifications', 'provider_runs', 'provider_answers', 'provider_data_settings', 'provider_data_consents', 'provider_fills', 'provider_formula_runs', 'provider_reading_access', 'provider_reading_log'],
+    stationTables: ['provider_configs', 'provider_tests', 'provider_verifications', 'provider_runs', 'provider_answers', 'provider_data_settings', 'provider_data_consents', 'provider_fills', 'provider_formula_runs', 'provider_reading_access', 'provider_reading_log', 'provider_reading_proposals'],
+    // Les règles de l'IA d'un projet le suivent : l'interdiction vaut chez chaque membre de l'équipe (D-1010).
+    replicatedTables: ['provider_project_rules'],
   },
+  tableScopes: { provider_project_rules: { kind: 'project', project: { column: 'project_id' } } },
   // Onglet de projet « Assistants » seulement si un assistant est activé, ou si le projet a déjà des envois.
   hasProjectData: (session, projectId) => hasAssistantData(session, projectId),
   createHandlers: (ctx): Handlers<(keyof ProvidersApi | keyof AssistantSettingsApi | keyof AssistantFillApi | keyof AssistantProposeApi | keyof AssistantReadingApi) & string> => {
@@ -119,6 +130,8 @@ export const providersModule: BackendModule = {
         dataClasses().accept(svc().get(p.configId), p.classes);
         return dataClassesState();
       },
+      'assistantSettings.projectRules': (p) => aiRulesState(ctx.requireSession(), p.projectId),
+      'assistantSettings.setProjectRules': (p) => setAiRules(ctx.requireSession(), p),
       'assistantFill.formulaPreview': (p) => formulas().preview(p),
       'assistantFill.formula': (p) => formulas().propose(p),
       'assistantFill.formulaRuns': (p) => formulas().runs(p ?? {}),
@@ -175,6 +188,7 @@ export const providersModule: BackendModule = {
       'providers.run': (p) => svc().run(p),
       'providers.runs': (p) => svc().runs(p ?? {}),
       'providers.transcribe': (p) => svc().transcribe(p),
+      'providers.dictate': (p) => dictate(p.wav, keptContentsOf(ctx.requireSession().db)!.privateDir()),
       'providers.askPreview': (p) => ask().askPreview(p),
       'providers.ask': (p) => ask().ask(p),
       'providers.cancelAsk': (p) => ask().cancelAsk(p),

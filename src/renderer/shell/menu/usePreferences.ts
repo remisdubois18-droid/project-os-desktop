@@ -4,7 +4,7 @@
  */
 import { createContext, useCallback, useContext } from 'react';
 import { DEFAULT_LATE_UNIT, type LateUnit } from '../../../core/domain/late-days';
-import { dashboardOverlayOf, lateUnitOf, projectDashboardScope, type DashboardOverlay, type HomeLayout, type ListsLayout, type UiDocument } from '../../../core/ui/layout';
+import { DAY_SCOPE, dashboardOverlayOf, dayMinutesOf, FAVORITES_SCOPE, lateUnitOf, NO_START, planScope, projectDashboardScope, START_SCOPE, type StartDocument, type DashboardOverlay, type HomeLayout, type ListsLayout, type PlanLayout, type UiDocument } from '../../../core/ui/layout';
 import { providedHome } from '../../../core/ui/templates';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -26,12 +26,23 @@ export interface Preferences {
   hasOwnDashboard(projectId: string): boolean;
   /** Affichage des listes d'un projet (D-561) ; `null` : rien d'enregistré. */
   lists(projectId: string): ListsLayout | null;
+  /** Colonnes du planning d'un projet (D-941) ; `null` : rien d'enregistré. */
+  plan?(projectId: string): PlanLayout | null;
   /** Comment compter un retard (D-620) ; `undefined` tant que les réglages ne sont pas lus. */
   lateUnit: LateUnit | undefined;
+  /** Durée d'une journée, en minutes (D-1100). */
+  dayMinutes: number;
+  /** Rubriques favorites du menu, dans l'ordre choisi (D-1103). */
+  favorites: readonly string[];
+  /** Projet d'exemple et premiers pas (D-1102, D-1108). */
+  start: StartDocument;
   save(scope: string, data: UiDocument): Promise<void>;
   /** Revient au modèle. */
   reset(scope: string): Promise<void>;
 }
+
+const NO_FAVORITES: readonly string[] = [];
+const favoritesOf = (doc: UiDocument | undefined): readonly string[] => (doc?.format === 'project-os/ui-favorites' ? doc.entries : NO_FAVORITES);
 
 export function usePreferences(): Preferences {
   const q = useQuery(() => call('ui.getPreferences', undefined), [], (n) => n.some((x) => x.entityKind === 'workspace' || x.entityKind.startsWith('ui_')));
@@ -60,7 +71,11 @@ export function usePreferences(): Preferences {
     projectDashboard: (projectId, methodKey) => dashboardOverlayOf(q.data?.entries, projectId, methodKey),
     hasOwnDashboard: (projectId) => entry(projectDashboardScope(projectId)) !== undefined,
     lists: (projectId) => (entry(`lists:${projectId}`) as ListsLayout | undefined) ?? null,
+    plan: (projectId) => (entry(planScope(projectId)) as PlanLayout | undefined) ?? null,
     lateUnit: q.data ? lateUnitOf(q.data.entries) : q.failed ? DEFAULT_LATE_UNIT : undefined,
+    dayMinutes: dayMinutesOf(entry(DAY_SCOPE)),
+    favorites: favoritesOf(entry(FAVORITES_SCOPE)),
+    start: (entry(START_SCOPE) as StartDocument | undefined) ?? NO_START,
     save,
     reset,
   };

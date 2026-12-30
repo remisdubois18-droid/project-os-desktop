@@ -27,7 +27,7 @@ son nom le remplace.
 Un clic sur une ligne ouvre l’élément. Quand vous fermez sa fiche, vous revenez sur **Mon travail**. Si vous passez de cette fiche à une
 autre, vous restez dans le projet.
 
-Tant que vous n’avez aucun projet, l’écran propose **Créer mon premier projet**. Les suivants se créent dans **Portefeuille**, rubrique
+Tant que vous n’avez aucun projet, l’écran propose **Créer mon premier projet** et **Ouvrir un projet d’exemple**. Les suivants se créent dans **Portefeuille**, rubrique
 **Projets**.
 
 ### Choisir ce que l’écran montre
@@ -58,6 +58,36 @@ Si rien n’est prévu dans les sept jours, les cases ne s’affichent pas.
 
 Les éléments bloqués viennent avant le reste, en rouge, avec une main. Chaque ligne dit le projet, la personne, depuis quand c’est bloqué, et
 le motif s’il a été écrit. Un élément bloqué et en retard n’est pas répété dans les retards.
+
+### Ajouter une tâche qui revient, ou la dicter
+
+- **Une tâche qui revient** : écrivez par exemple « Relire les messages tous les lundis 30 min ». Ce qui est compris s’affiche sous le champ
+  avant **Entrée**. Quand vous terminez une tâche personnelle, la suivante arrive.
+- **Dicter** : cliquez, parlez, puis cliquez sur **Terminer la dictée**. La phrase se place dans le champ : relisez-la, puis appuyez sur
+  **Entrée**. Le son est lu sur cet ordinateur et n’est pas gardé.
+
+### Voir le temps libre et faire le point
+
+- Dès qu’une tâche ou une réunion a une durée, **Mon plan du jour** dit le temps libre qui reste. Une journée compte sept heures. Vous
+  pouvez changer cette durée.
+- **Faire le point sur la semaine** réunit ce qui est à replacer, les tâches sans jour et les jours qui viennent. **Quel jour ?** place une
+  ligne.
+
+### Emporter sa journée sur un téléphone
+
+Sous votre plan du jour, **Emporter ma journée** enregistre une page à lire sur un téléphone, même sans réseau : vos réunions, vos tâches et
+vos retards, pour aujourd’hui ou les sept prochains jours. Copiez le fichier sur le téléphone, puis touchez-le. La page ne se met pas à jour, et
+toute personne qui a le fichier peut la lire.
+
+### Suivre une fiche et donner son lien
+
+Dans une fiche, **Suivre** montre dans **Fiches suivies** ce que d’autres y changent. **Copier le lien** donne une adresse à coller dans un
+message. Elle ouvre la fiche chez une personne qui a le même projet. Vous pouvez aussi la coller dans **Rechercher ou demander**.
+
+### Garder ses rubriques en haut du menu
+
+**Choisir mes favoris**, dans le menu de gauche, ouvre la liste des rubriques. Celles que vous cochez restent en haut du menu dans toutes
+les parties de l’application.
 
 ### Rattraper ses retards
 

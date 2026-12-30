@@ -5,6 +5,7 @@
  */
 import { z } from 'zod';
 import { DATA_CLASS_KEYS, type DataClassKey } from '../../providers/data-classes';
+import { RULE_WORD_CHARS, RULE_WORDS_MAX, type ProjectAiRules } from '../../providers/project-rules';
 import { idSchema, noParams, type ModuleApi } from './common';
 
 const classList = z
@@ -25,7 +26,17 @@ export const assistantSettingsParams = {
    * réglage ne coche pas, pour une connexion sans accord général en vigueur, ou qui ne nomme pas l'assistant Projet.
    */
   'assistantSettings.acceptDataClasses': z.strictObject({ configId: idSchema, classes: classList, consent: z.literal(true) }),
+  /** Règles de l'IA d'un projet (D-1010 à D-1012), et pourquoi la personne ne peut pas les changer. */
+  'assistantSettings.projectRules': z.strictObject({ projectId: idSchema }),
+  /** Remplace ces règles. Réservé au responsable d'un projet d'équipe. Réglage identique : rien n'est écrit. */
+  'assistantSettings.setProjectRules': z.strictObject({ projectId: idSchema, onlineForbidden: z.boolean(), alwaysPreview: z.boolean(), words: z.array(z.string().max(RULE_WORD_CHARS * 2)).max(RULE_WORDS_MAX * 2) }),
 };
+
+export interface ProjectAiRulesState extends ProjectAiRules {
+  projectId: string;
+  /** Pourquoi ces règles ne se changent pas ici ; `null` : elles se changent. */
+  locked: string | null;
+}
 
 /** Une classe et son état dans le réglage. */
 export interface DataClassState {
@@ -64,6 +75,8 @@ interface AssistantSettingsResults {
   'assistantSettings.dataClasses': DataClassesState;
   'assistantSettings.setDataClasses': DataClassesState;
   'assistantSettings.acceptDataClasses': DataClassesState;
+  'assistantSettings.projectRules': ProjectAiRulesState;
+  'assistantSettings.setProjectRules': ProjectAiRulesState;
 }
 
 export type AssistantSettingsApi = ModuleApi<typeof assistantSettingsParams, AssistantSettingsResults>;

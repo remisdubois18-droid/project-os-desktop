@@ -131,7 +131,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   return (
     <div className="view calendar" data-view={view.key} data-filter-frame="" {...filter.frameProps}>
       <ExportScopePublisher projectId={ctx.project.id} viewKey={view.key} scope={exportScope} />
-      <KanbanFilterBar {...filter.barProps} />
+      <KanbanFilterBar {...filter.barProps} colors={filter.colors} />
       <ArchiveMention count={filter.archived} withExport={true} exportRule="choice" />
       <div className="view-toolbar">
         <CalendarArrows display={display} today={today} onDisplay={setDisplay} />
@@ -168,6 +168,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
           move={move}
           fixed={{ why: fixedWhy, say: setFixedNote }}
           colorOf={colorOf}
+          tintOf={filter.colors.of}
           hours={hours}
           add={addIn}
           onOpen={(i) => ctx.openItem(i.id)}

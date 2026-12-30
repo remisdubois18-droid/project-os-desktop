@@ -1,0 +1,4 @@
+@layer ecrans {
+/* « Annuler » et « Rétablir » d'un éditeur (D-1109). */
+.undo-pair { display: inline-flex; flex: none; gap: 4px; }
+}

@@ -17,7 +17,7 @@ let env: TestEnv;
 afterEach(() => env?.cleanup());
 
 const NEW_SOURCES: Record<string, string[]> = {
-  document_versions: ['id', 'document_id', 'project_id', 'version', 'content_text', 'created_at'],
+  document_versions: ['id', 'document_id', 'project_id', 'version', 'file_name', 'relative_path', 'sha256', 'content_text', 'created_at'],
   document_details: ['document_id', 'project_id', 'archived_at'],
   doc_review_circuits: ['id', 'project_id', 'document_id', 'version_id', 'state'],
   doc_review_reviewers: ['circuit_id', 'project_id', 'verdict'],
@@ -46,7 +46,7 @@ describe('X-S — sources de la famille « Documents »', () => {
 
   it('famille ajoutée en fin, poids du texte d’une version égal à celui d’une note', () => {
     // D-322 : les pièces jointes (`file`) sont ajoutées après, en fin elles aussi.
-    expect(SEARCH_KINDS).toEqual(['project', 'card', 'meeting', 'comment', 'case', 'document', 'file', 'supplier', 'thing', 'runsheet']);
+    expect(SEARCH_KINDS).toEqual(['project', 'card', 'meeting', 'comment', 'case', 'document', 'file', 'supplier', 'thing', 'runsheet', 'spoken']);
     expect(FIELD_WEIGHT.content).toBe(10);
     expect(FIELD_WEIGHT.content).toBe(FIELD_WEIGHT.note);
   });

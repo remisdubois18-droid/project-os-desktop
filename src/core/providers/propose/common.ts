@@ -8,7 +8,7 @@ import { extractJsonObject } from '../assistants';
 export const PROPOSE_NEED_MAX = 4000;
 /** Réponse plus longue : illisible. Aucune proposition n'a besoin d'autant de texte. */
 export const PROPOSE_REPLY_MAX = 400_000;
-export const PROPOSE_KINDS = ['plan', 'diagram', 'method'] as const;
+export const PROPOSE_KINDS = ['plan', 'diagram', 'method', 'flow', 'form', 'report'] as const;
 export type ProposeKind = (typeof PROPOSE_KINDS)[number];
 
 export const PROPOSE_UNREADABLE =
@@ -76,3 +76,42 @@ export const textsOf = (value: unknown, count: number, max: number): string[] =>
 
 /** Sans accent ni majuscule : pour reconnaître un mot attendu. */
 export const plain = (s: string): string => foldText(s).trim();
+
+export const numberOf = (v: unknown): number => (typeof v === 'number' ? v : typeof v === 'string' && /^\s*[+−–-]?\d{1,6}([.,]\d+)?\s*$/.test(v) ? Number(v.replace(',', '.').replace(/[−–]/, '-')) : Number.NaN);
+/** Nombre entier, ramené entre deux bornes ; `null` : ce n'est pas un nombre. */
+export const whole = (v: unknown, min: number, max: number): number | null => {
+  const n = numberOf(v);
+  return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : null;
+};
+
+/** Nombre entier entre deux bornes, jamais ramené : un autre nombre dirait autre chose que la réponse. */
+export const exact = (v: unknown, min: number, max: number): number | null => {
+  const n = numberOf(v);
+  return Number.isInteger(n) && n >= min && n <= max ? n : null;
+};
+
+/** Une liste telle qu'elle est écrite, ou une seule chose écrite sans liste : rien de ce qui est mal formé ne disparaît sans être compté. */
+export const entries = (value: unknown): unknown[] => (Array.isArray(value) ? value : value === undefined || value === null || value === '' ? [] : [value]);
+
+/** « oui », « vrai » ou `true` ; `null` : ni oui ni non. */
+export function yes(v: unknown): boolean | null {
+  if (typeof v === 'boolean') return v;
+  const word = plain(said(v, 10));
+  return ['oui', 'vrai', 'true'].includes(word) ? true : ['non', 'faux', 'false'].includes(word) ? false : null;
+}
+
+/** Celui que la réponse cite, par sa clé, sinon par son libellé s'il est le seul à le porter. */
+export function cited<T extends { key: string; label: string }>(list: readonly T[], value: unknown): T | undefined {
+  const word = said(value, 200);
+  const named = list.filter((x) => plain(x.label) === plain(word));
+  return list.find((x) => x.key === word) ?? (named.length === 1 ? named[0] : undefined);
+}
+
+/** « clé = libellé », pour les choix d'une liste. */
+export const pairs = (list: readonly { key: string; label: string }[]): string => list.map((x) => `${oneLine(x.key, 200)} = ${oneLine(x.label, 120)}`).join(' ; ');
+
+/** Ce que l'assistant dit ne pas savoir faire : montré tel quel, sous son nom. */
+export function leftOut(reply: Json): string[] {
+  const text = said(reply['impossible'], 300);
+  return text === '' || yes(text) === false || ['aucun', 'rien', 'null'].includes(plain(text)) ? [] : [`L’assistant dit n’avoir pas pu faire ceci : ${text}`];
+}

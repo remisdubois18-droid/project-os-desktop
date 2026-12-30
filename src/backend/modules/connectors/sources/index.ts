@@ -11,7 +11,7 @@
  * colonnes reliées (forme canonique) et le budget restant de l'analyse.
  */
 import type { RemoteConfig, SourceRemoteKind } from '../../../../core/contracts/api/connectors';
-import type { RestSourceDescriptor } from '../../../../core/connectors/descriptor';
+import type { RestSourceDescriptor, SourceUnread } from '../../../../core/connectors/descriptor';
 import type { SheetTable } from '../../../../core/connectors/spreadsheet';
 import { carddavSource } from './carddav';
 import { feedSource } from './feed';
@@ -56,6 +56,8 @@ export interface SourceReading {
    * de l'empreinte d'application) ; une colonne non reliée coupée n'est pas comptée.
    */
   cut: number;
+  /** Enregistrements reçus mais illisibles, laissés de côté (D-1021) : jamais pris pour des enregistrements disparus. */
+  unread: SourceUnread[];
 }
 
 export interface ProbeStep {

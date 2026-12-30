@@ -92,6 +92,17 @@ export const LOCAL_STT_MODEL_ARCHIVE: LocalSttModelArchive = {
 /** Nom du fichier VAD Silero (dossier `engine/vad/`). */
 export const LOCAL_STT_VAD_FILE = 'silero_vad.onnx';
 
+/**
+ * Séparation des voix (D-1073, « qui a parlé »), livrée avec le moteur dans `engine/voices/` : `turns` repère les tours de
+ * parole (pyannote segmentation 3.0, MIT), `voiceprint` compare les voix entre elles (WeSpeaker ResNet34-LM, CC BY 4.0). Le
+ * calcul reste en mémoire dans le processus du moteur : aucune empreinte de voix n'est enregistrée ni rendue.
+ */
+export const LOCAL_VOICE_FILES = { turns: 'pyannote-segmentation-3-0.int8.onnx', voiceprint: 'wespeaker-voxceleb-resnet34-lm.onnx' } as const;
+
+/** Nombre de personnes que la personne peut indiquer avant la séparation des voix. */
+export const VOICES_MIN = 2;
+export const VOICES_MAX = 20;
+
 /** Fréquence attendue par le moteur (l'audio décodé est toujours converti en WAV 16 kHz mono). */
 export const LOCAL_STT_SAMPLE_RATE = 16000;
 
@@ -141,3 +152,7 @@ export function localWavSeconds(wav: Uint8Array): number | null {
   const b32 = (at: number) => (wav[at]! | (wav[at + 1]! << 8) | (wav[at + 2]! << 16) | (wav[at + 3]! << 24)) >>> 0;
   return b32(12 + 8 + b32(16) + 4) / 2 / LOCAL_STT_SAMPLE_RATE;
 }
+
+/** Dictée courte (D-1104) : durée la plus longue, et taille du son préparé qui lui correspond (une seconde de marge). */
+export const DICTATION_MAX_MS = 60_000;
+export const DICTATION_MAX_WAV_BYTES = 44 + LOCAL_STT_SAMPLE_RATE * 2 * (DICTATION_MAX_MS / 1000 + 1);

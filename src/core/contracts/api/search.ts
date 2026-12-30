@@ -33,8 +33,10 @@ import type { ModuleApi } from './common';
  * la réunion « … » ».
  * `supplier`, `thing`, `runsheet` (D-830, ajout en fin) : fournisseur de l'annuaire, salle ou matériel partagé, déroulé d'un projet. Les deux
  * premiers sont à l'Espace de travail : `projectId` est `null`. `typeLabel` dit les coordonnées, le lieu, ou l'état et le début prévu.
+ * `spoken` (D-1074, ajout en fin) : ce qui s'est dit en réunion, une ligne par enregistrement dont le texte porte tous les mots. `id` est
+ * la version du texte, `itemId` la réunion, `spoken` le premier passage qui convient, `typeLabel` qui l'a dit et à quel moment.
  */
-export const SEARCH_KINDS = ['project', 'card', 'meeting', 'comment', 'case', 'document', 'file', 'supplier', 'thing', 'runsheet'] as const;
+export const SEARCH_KINDS = ['project', 'card', 'meeting', 'comment', 'case', 'document', 'file', 'supplier', 'thing', 'runsheet', 'spoken'] as const;
 export type SearchKind = (typeof SEARCH_KINDS)[number];
 export type SearchState = 'archived' | 'trash' | null;
 /** Projet qui n'est plus actif : écrit sur chaque ligne qui en vient ; absent pour un projet actif. */
@@ -77,6 +79,14 @@ export interface SearchRawField {
   snippet: string;
 }
 
+/** Passage d'un enregistrement à ouvrir (`first` : son rang, depuis 0). */
+export interface SpokenPlace {
+  recordingId: string;
+  first: number;
+  startMs: number;
+  endMs: number;
+}
+
 /** Ligne brute du module : **jamais rendue à l'écran** (voir l'en-tête). */
 export interface SearchRawRow {
   kind: SearchKind;
@@ -102,6 +112,8 @@ export interface SearchRawRow {
   fields: SearchRawField[];
   /** Pièce jointe (`file`) seulement : élément qui la porte. */
   parent?: 'card' | 'meeting';
+  /** Ce qui s'est dit (`spoken`) seulement. */
+  spoken?: SpokenPlace;
   /** Élément ou réunion seulement : statut, responsable, échéance (D-600). */
   facts?: SearchFacts;
 }
@@ -137,6 +149,8 @@ export interface SearchHit {
   snippetField: SearchField | null;
   /** Pièce jointe (`file`) seulement : élément qui la porte (ouverture de la carte ou de la réunion). */
   parent?: 'card' | 'meeting';
+  /** Ce qui s'est dit (`spoken`) seulement. */
+  spoken?: SpokenPlace;
   /** Élément ou réunion seulement (D-600). */
   facts?: SearchFacts;
 }

@@ -8,7 +8,7 @@
  * de la méthode** — jamais en parcourant toutes les valeurs) ; réunion (titre, référence, type, notes générales et points de
  * l'ordre du jour) ; commentaire (texte non supprimé) ; case d'une liste à cocher (texte de la case, aidé du titre de sa liste) ;
  * version d'un document (texte de **chaque** version, aidé du titre du document ; mandat D-288, X-S ; jamais en espace d'équipe) ;
- * fournisseur, salle ou matériel, déroulé et ses étapes (D-830, `shared-rows.ts`). Un élément est carte ou réunion, jamais les deux. Cède la main entre deux pages et deux projets (`setImmediate`) : le moteur SQLite
+ * fournisseur, salle ou matériel, déroulé et ses étapes (D-830, `shared-rows.ts`) ; ce qui s'est dit en réunion (D-1074, `spoken-rows.ts`). Un élément est carte ou réunion, jamais les deux. Cède la main entre deux pages et deux projets (`setImmediate`) : le moteur SQLite
  * est synchrone.
  */
 import { withProjectCode } from '../../../core/domain/qualified-ref';
@@ -31,7 +31,9 @@ import { DOCUMENT_PAGE_SIZE, PAGE_SIZE, SQL, SQL_CANDIDATES } from './sources';
 import { NO_PROJECT_ID, SearchTextIndex, type Candidates, type IndexKind } from './text-index';
 import type { SheetRow, StepRow } from '../../../core/runsheets/rows';
 import { sheetHit, supplierHit, thingHit, type SupplierRow, type ThingRow } from './shared-rows';
-import { AttachmentTexts } from './attachment-text';
+import { spokenHit, type SpokenRow } from './spoken-rows';
+import { AttachmentTexts, type AttachmentSpace } from './attachment-text';
+import { ScanTexts } from './scan-texts';
 import { fieldTexts, itemSkip, parseFields } from './field-text';
 
 export interface SearchRunParams {
@@ -176,13 +178,17 @@ export class SearchService {
   private readonly index: SearchTextIndex | null;
   /** Textes des pièces jointes lus en tâche de fond (mémoire de la session seulement). */
   readonly files: AttachmentTexts;
+  /** Texte des scans (D-1084). */
+  readonly scans: ScanTexts;
 
   /**
    * `index: false` : lecture directe seulement (essais d'équivalence entre les deux chemins) ; `files` : textes des pièces jointes
    * déjà lus, partagés avec un autre service de la même session (essais).
    */
   constructor(private readonly s: WorkspaceSession, options: { index?: boolean; files?: AttachmentTexts } = {}) {
-    this.files = options.files ?? new AttachmentTexts(() => ({ directory: s.info.directory, contents: keptContentsOf(s.db) }), () => s.isClosed);
+    const space = (): AttachmentSpace => ({ directory: s.info.directory, contents: keptContentsOf(s.db) });
+    this.files = options.files ?? new AttachmentTexts(space, () => s.isClosed);
+    this.scans = new ScanTexts(s, this.files, space);
     this.index = options.index === false ? null : new SearchTextIndex(s.db, (key, version) => s.methods.definition(key, version), this.files);
   }
 
@@ -266,7 +272,7 @@ export class SearchService {
       if (projectDeleted && !p.includeTrash) continue;
       if (activeOnly && row.status !== 'active') continue;
       if (wants('project') && ids(row.id, 'project')?.length !== 0) this.projectRow(row, projectDeleted, words, add, this.definitionOf(row));
-      if (wants('card') || wants('meeting') || wants('comment') || wants('case') || documents || wants('file') || wants('runsheet')) {
+      if (wants('card') || wants('meeting') || wants('comment') || wants('case') || documents || wants('file') || wants('runsheet') || wants('spoken')) {
         let def: MethodDefinition | null = null;
         try {
           def = this.s.methods.definition(row.method_key, row.method_version);
@@ -279,6 +285,7 @@ export class SearchService {
           if (wants('comment') && !full) await this.commentRows(row, def, projectDeleted, words, p, add, () => full, archived, ids(row.id, 'comment'));
           if (wants('case') && !full) await this.caseRows(row, def, projectDeleted, words, p, add, () => full, archived, ids(row.id, 'case'));
           if (wants('runsheet') && !full) this.runsheetRows(row, projectDeleted, words, add, ids(row.id, 'runsheet'));
+          if (wants('spoken') && !full) await this.spokenRows(row, def, projectDeleted, words, p, add, () => full, ids(row.id, 'spoken'));
           if (documents && !full) await this.documentRows(row, def, projectDeleted, words, p, add, () => full, ids(row.id, 'version'));
           if (wants('file') && !full) await this.fileRows(row, def, projectDeleted, words, p, add, () => full, archived, 'card', ids(row.id, 'cardfile'));
           if (wants('file') && !full) await this.fileRows(row, def, projectDeleted, words, p, add, () => full, archived, 'meeting', ids(row.id, 'meetingfile'));
@@ -305,6 +312,27 @@ export class SearchService {
     for (const r of only === null ? this.s.db.all<SheetRow>(SQL.runsheets, project.id) : this.s.db.all<SheetRow>(SQL_CANDIDATES.runsheets, project.id, JSON.stringify(only))) {
       const hit = sheetHit(r, this.s.db.all<StepRow>(SQL.runsheetSteps, r.id), words);
       if (hit && !add({ ...hit, projectId: project.id, projectName: project.name, ...withProjectCode(project), state: projectDeleted ? 'trash' : null, projectDeleted })) return;
+    }
+  }
+
+  /** Ce qui s'est dit (D-1074) : une ligne par enregistrement ; l'état suit celui de la réunion. */
+  private async spokenRows(project: ProjectRow, def: MethodDefinition, projectDeleted: boolean, words: readonly string[], p: SearchRunParams, add: (r: SearchRawRow) => boolean, isCapped: () => boolean, only: Ids): Promise<void> {
+    if (only?.length === 0) return;
+    const onlyJson = JSON.stringify(only);
+    let after = '';
+    for (;;) {
+      const page = only === null ? this.s.db.all<SpokenRow>(SQL.spokenPage, project.id, after, DOCUMENT_PAGE_SIZE) : this.s.db.all<SpokenRow>(SQL_CANDIDATES.spokenPage, project.id, after, onlyJson, DOCUMENT_PAGE_SIZE);
+      if (page.length === 0) return;
+      after = page[page.length - 1]!.id;
+      for (const t of page) {
+        const trashed = projectDeleted || t.item_deleted_at !== null;
+        if (trashed && !p.includeTrash) continue;
+        if (!findType(def, t.type_key)?.traits.includes('meeting')) continue;
+        const hit = spokenHit(t, words, contentChunks);
+        if (hit && !add({ kind: 'spoken', id: t.id, projectId: project.id, itemId: t.meeting_id, projectName: project.name, ...withProjectCode(project), title: t.title, ref: t.ref, state: trashed ? 'trash' : null, projectDeleted, updatedAt: t.created_at, ...hit })) return;
+      }
+      if (isCapped()) return;
+      await yieldTurn();
     }
   }
 
@@ -658,7 +686,7 @@ export class SearchService {
         const fields: SearchRawField[] = [];
         const name = matchText(f.file_name, words);
         if (name.hits.length > 0) fields.push({ field: 'title', hits: name.hits, snippet: name.snippet });
-        const text = this.files.text(f.sha256);
+        const text = this.files.text(f.sha256) || this.scans.text(f.sha256);
         if (text) {
           for (const chunk of contentChunks(text)) {
             const m = matchText(chunk, words);
@@ -691,7 +719,8 @@ export class SearchService {
 
   /**
    * Lit toutes les pièces jointes, puis met l'index à jour (demande d'accès, FDP-08) ; rend les noms de celles dont le fichier est absent,
-   * remplacé, trop gros ou illisible. Un format sans texte (image, son) n'en fait pas partie.
+   * remplacé, trop gros ou illisible. Un scan pas encore reconnu, manqué ou reconnu en partie en fait partie (D-1084), un format sans
+   * texte (son, vidéo) non.
    */
   async readAllFiles(): Promise<string[]> {
     const rows = this.s.db.all<{ kind: 'cardfile' | 'meetingfile'; id: string; itemId: string; fileName: string; relativePath: string; sha256: string }>(
@@ -702,7 +731,7 @@ export class SearchService {
     await this.files.settled();
     await this.warm();
     await this.files.settled();
-    return rows.filter((r) => this.files.text(r.sha256) === null).map((r) => r.fileName);
+    return [...rows.filter((r) => this.files.text(r.sha256) === null || (this.files.text(r.sha256) === '' && this.scans.incomplete(r))), ...this.s.db.all<{ fileName: string; sha256: string }>("SELECT file_name AS fileName, sha256 FROM document_versions WHERE content_text = ''").filter((v) => this.scans.incomplete(v))].map((r) => r.fileName);
   }
 
   /** Fin des lectures de pièces jointes en cours (essais). */

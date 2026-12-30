@@ -9,8 +9,9 @@
  * Présentation uniquement : une section regroupe et ordonne des champs ; ce n'est jamais une permission (un champ
  * reste lu, validé, historisé, exporté et affiché dans les vues quelle que soit sa section).
  */
-import type { FieldDef, FormLayoutDef, FormSectionDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
-import { move, uniqueKey } from './editing';
+import type { FieldDef, FieldType, FormLayoutDef, FormSectionDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
+import { moveTo } from '../ui/drag-order';
+import { copyLabel, move, newField, uniqueFieldKey, uniqueKey } from './editing';
 
 /**
  * Place un champ en fin de section (`sectionKey`), ou le retire de toutes les sections (`null`). Une section vidée
@@ -128,6 +129,89 @@ export function moveFieldInSection(type: ObjectTypeDef, sectionKey: string, fiel
     type,
     sectionsOf(type).map((s) => (s.key === sectionKey ? { ...s, fields: move(s.fields, s.fields.indexOf(fieldKey), delta) } : s)),
   );
+}
+
+/* ------------------------------------------------------------------------------------------------------------
+ * Fiche composée à la souris (D-911) : mêmes règles que ci-dessus, à une place choisie.
+ * ------------------------------------------------------------------------------------------------------------ */
+
+const insertedAt = <T>(list: readonly T[], item: T, index: number): T[] => moveTo([...list, item], list.length, index);
+
+/**
+ * Pose un champ au rang `index` d'une section, ou parmi les champs non placés (`null`) ; sans section, c'est l'ordre des champs qui change.
+ * Le rang se compte sans le champ lui-même. Une section vidée est retirée.
+ */
+export function placeFieldAt(type: ObjectTypeDef, fieldKey: string, sectionKey: string | null, index: number): ObjectTypeDef {
+  const field = type.fields.find((f) => f.key === fieldKey);
+  if (!field) return type;
+  if (sectionKey !== null) {
+    if (!sectionsOf(type).some((s) => s.key === sectionKey)) return type;
+    return withSections(
+      type,
+      sectionsOf(type).map((s) => {
+        const others = s.fields.filter((k) => k !== fieldKey);
+        return { ...s, fields: s.key === sectionKey ? insertedAt(others, fieldKey, index) : others };
+      }),
+    );
+  }
+  const free = withSections(type, sectionsOf(type).map((s) => ({ ...s, fields: s.fields.filter((k) => k !== fieldKey) })));
+  const others = free.fields.filter((f) => f.key !== fieldKey);
+  // Le voisin qui suivra le champ : les champs placés dans une section ne comptent pas, ils se voient ailleurs.
+  const next = unplacedFields(free).filter((k) => k !== fieldKey)[Math.max(0, index)];
+  const at = next === undefined ? others.length : others.findIndex((f) => f.key === next);
+  return { ...free, fields: insertedAt(others, field, at) };
+}
+
+/** Pose une section au rang `index`, compté sans elle. */
+export function placeSectionAt(type: ObjectTypeDef, sectionKey: string, index: number): ObjectTypeDef {
+  const sections = sectionsOf(type);
+  return withSections(type, moveTo(sections, sections.findIndex((s) => s.key === sectionKey), index));
+}
+
+/** Champ neuf posé à une place de la fiche. */
+export function addFieldAt(type: ObjectTypeDef, label: string, kind: FieldType, sectionKey: string | null, index: number): { type: ObjectTypeDef; fieldKey: string } {
+  const field = newField(type.fields, label, kind);
+  return { type: placeFieldAt({ ...type, fields: [...type.fields, field] }, field.key, sectionKey, index), fieldKey: field.key };
+}
+
+export const NEW_SECTION_LABEL = 'Nouvelle section';
+
+/** Section neuve ouverte par le champ qu'on y dépose : un intitulé libre, à renommer sur place. */
+export function sectionFromField(type: ObjectTypeDef, fieldKey: string): { type: ObjectTypeDef; sectionKey: string } | null {
+  const labels = new Set(sectionsOf(type).map((s) => s.label));
+  let label = NEW_SECTION_LABEL;
+  for (let n = 2; labels.has(label); n += 1) label = `${NEW_SECTION_LABEL} ${n}`;
+  const next = addSection(type, label, [fieldKey]);
+  const section = next.form?.sections.at(-1);
+  return next === type || !section ? null : { type: next, sectionKey: section.key };
+}
+
+/** Au clavier : le champ avance ou recule d'un cran ; au bord de sa section, il passe dans la voisine. */
+export function stepField(type: ObjectTypeDef, fieldKey: string, delta: -1 | 1): ObjectTypeDef {
+  const sections = sectionsOf(type);
+  const at = sections.findIndex((s) => s.fields.includes(fieldKey));
+  const list = at < 0 ? unplacedFields(type) : sections[at]!.fields;
+  const to = list.indexOf(fieldKey) + delta;
+  if (to >= 0 && to < list.length) return placeFieldAt(type, fieldKey, at < 0 ? null : sections[at]!.key, to);
+  if (at < 0) {
+    const last = sections.at(-1);
+    return delta < 0 && last ? placeFieldAt(type, fieldKey, last.key, last.fields.length) : type;
+  }
+  const neighbour = sections[at + delta];
+  if (neighbour) return placeFieldAt(type, fieldKey, neighbour.key, delta < 0 ? neighbour.fields.length : 0);
+  return delta > 0 ? placeFieldAt(type, fieldKey, null, 0) : type;
+}
+
+/** Copie d'un champ, juste après lui, dans la même section. */
+export function duplicateField(type: ObjectTypeDef, fieldKey: string): { type: ObjectTypeDef; fieldKey: string } | null {
+  const at = type.fields.findIndex((f) => f.key === fieldKey);
+  const source = type.fields[at];
+  if (!source) return null;
+  const label = copyLabel(source.label, type.fields.map((f) => f.label));
+  const copy: FieldDef = { ...structuredClone(source), key: uniqueFieldKey(label, type.fields), label };
+  const next: ObjectTypeDef = { ...type, fields: insertedAt(type.fields, copy, at + 1) };
+  if (type.form) next.form = { ...type.form, sections: type.form.sections.map((s) => (s.fields.includes(fieldKey) ? { ...s, fields: insertedAt(s.fields, copy.key, s.fields.indexOf(fieldKey) + 1) } : s)) };
+  return { type: next, fieldKey: copy.key };
 }
 
 /* ------------------------------------------------------------------------------------------------------------

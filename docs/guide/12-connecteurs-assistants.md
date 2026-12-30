@@ -103,6 +103,18 @@ La fiche d’un élément repris indique d’où il vient, et quand. Chaque éch
 
 Une connexion reste sur le poste où vous la créez. Les autres personnes du projet ne la reçoivent pas.
 
+### Voir si vos connexions marchent
+
+En haut de **Connecteurs**, **État des connexions** dit pour chacune la dernière réussite, la dernière erreur et ce qu’il y a à faire.
+Le tableau s’ouvre seul quand une connexion demande un geste.
+
+- **Vérifier** relit la connexion, sans rien changer dans le projet ni dans l’outil.
+- **Fin du jeton** garde la date de fin du jeton ou du mot de passe : Project OS vous prévient quatorze jours avant.
+- **Me prévenir d’un changement** relit la connexion à l’ouverture de Project OS, puis environ toutes les trente minutes, coffre
+  déverrouillé. Si elle a changé, un avis s’affiche dans **Rappels**. Rien n’est appliqué : c’est vous qui comparez, ou cliquez **J’ai vu**.
+
+Quand un élément ne peut pas être lu, il est nommé avec la raison et les autres sont lus quand même.
+
 ### Appliquer sans confirmer chaque ligne
 
 Pour un tableur ou un agenda publié, vous pouvez accepter d’avance certains changements.
@@ -516,6 +528,11 @@ sauf dans l’action proposée. **Changer de dossier…** et **Pièces jointes**
 - Cette règle vaut aussi pour une invitation et pour un dépôt dans Microsoft 365.
 - Le dépliant **Envois** de la carte garde la date, l’auteur, les destinataires et l’objet, jamais le texte.
 
+### Vérifier l’envoi
+
+**M’envoyer un courriel de test** envoie un court message à votre propre adresse d’envoi, et à personne d’autre. Vérifiez ensuite qu’il
+arrive dans votre boîte.
+
 ### Envoyer sans boîte à lire
 
 Votre organisation a peut-être un serveur qui sert seulement à envoyer, appelé relais. À la création du compte, cochez
@@ -781,6 +798,19 @@ redemande aussi.
 - Si plusieurs services sont branchés, choisissez celui qui répond dans **Connexion de l’assistant**.
 - Si la question sort du poste, des étiquettes remplacent les noms de personnes, les coordonnées et les montants reconnus.
   La réponse les remet. Voir « Noms et montants remplacés avant l’envoi », plus loin.
+- Sous chaque question partie en ligne, une ligne compte les valeurs masquées.
+
+### Protéger un projet sensible
+
+Ouvrez la **Fiche projet**, puis la carte **Ce que l’IA peut recevoir**. Chaque choix est enregistré aussitôt.
+
+- **Interdire ce projet aux IA en ligne** : l’assistant, la transcription en ligne, Claude et ChatGPT n’en reçoivent plus rien.
+  Une IA installée sur ce poste reste possible. Ce qui est déjà parti n’est pas rappelé.
+- **Montrer ce qui part à chaque question** : l’aperçu revient avant chaque envoi, et plus seulement au début.
+- **Mots toujours masqués** : écrivez un nom de code, un client ou un lieu, puis cliquez sur **Ajouter**. Il part sous la forme
+  « Masqué 1 », depuis tous vos projets. Ajoutez aussi son pluriel ou ses autres écritures.
+
+Dans un projet d’équipe, seule la personne responsable du projet change ces choix. Les autres les voient.
 
 ### Accepter un changement proposé
 
@@ -798,6 +828,9 @@ Sous **Sources citées**, chaque réponse donne les éléments sur lesquels elle
 À côté d’une source vérifiée, **Voir** ouvre la fiche de l’élément. Si la source est un projet, le bouton est **Ouvrir le projet**.
 
 ![Assistant IA d’un projet : question, réponse et sources vérifiées](images/img-assistant.webp)
+
+Project OS compare aussi la réponse à vos éléments : état, retard, date et montant. Si elle dit autre chose, **1 écart** paraît en
+tête de la réponse, et l’explication sous la source. Sans écart signalé, relisez quand même : tout n’est pas comparé.
 
 Si aucune source n’est reconnue, l’assistant **refuse de répondre**. Le texte reçu reste lisible sous
 **Voir quand même la réponse non sourcée**. Si l’IA refuse elle-même une demande, l’écran le dit et rien n’est créé.
@@ -840,14 +873,15 @@ transcription en ligne, cochez « J’accepte que ces données soient envoyées 
 
 ## Lire vos projets depuis Claude ou ChatGPT
 
-Posez vos questions dans l’application Claude ou ChatGPT de votre ordinateur : elle lit les projets que vous avez ouverts. Elle ne peut
-rien modifier. Tout est coupé au départ.
+Posez vos questions dans l’application Claude ou ChatGPT de votre ordinateur : elle lit les projets que vous avez ouverts. Elle ne
+modifie rien. Tout est coupé au départ.
 
 1. Ouvrez **Paramètres**, puis **Lecture par une IA**.
 2. Cliquez sur **Ouvrir la lecture à Claude…** ou sur **Ouvrir la lecture à ChatGPT…**.
 3. Cochez les projets. Cochez en plus les textes longs, les personnes ou les montants, si vous le voulez.
-4. Cochez votre accord, puis cliquez sur **Ouvrir la lecture**.
-5. Reliez l’application, comme ci-dessous.
+4. Si vous le voulez, cochez **Laisser Claude proposer des changements** (ou ChatGPT).
+5. Cochez votre accord, puis cliquez sur **Ouvrir la lecture**.
+6. Reliez l’application, comme ci-dessous.
 
 | Application | Ce que vous faites |
 |---|---|
@@ -868,6 +902,21 @@ Posez ensuite votre question en citant Project OS : « Dans Project OS, quelles 
 - Carte « À terminer » : cliquez de nouveau sur **Ajouter à ChatGPT**.
 - **Tout couper** arrête aussitôt les deux applications.
 - Un seul Espace de travail à la fois : en ajouter un autre remplace le premier.
+
+### Laisser Claude ou ChatGPT proposer des changements
+
+Demandez par exemple : « Dans Project OS, propose une action pour relancer le prestataire vendredi ». L’application dépose une proposition.
+Votre projet ne change pas.
+
+1. Ouvrez le projet, puis **Propositions**. **Lecture par une IA** montre aussi les projets où une proposition vous attend.
+2. Relisez : ce qui change, et pourquoi selon l’application.
+3. Acceptez, corrigez puis acceptez, ou refusez.
+
+- Ce qui peut être proposé : un nouvel élément, un titre, une description, une échéance, un responsable ou un état. Pas de suppression.
+- Une proposition reste sur votre ordinateur jusqu’à votre accord. L’équipe et le dossier du projet ne la reçoivent pas avant.
+- « Personne 1 » redevient le vrai nom pour vous seul.
+- 50 changements au plus par jour et par projet.
+- Claude lit mais dit qu’il ne peut pas proposer : enregistrez de nouveau le fichier pour Claude et réinstallez-le.
 
 ## Assistant « Réunion — actions »
 
@@ -973,7 +1022,7 @@ L’assistant « Administration » répond sur vos méthodes publiées : types, 
 
 ### Décrire son besoin et laisser l’IA proposer
 
-Vous décrivez ce que vous voulez faire. L’IA propose un plan de projet, un schéma ou une méthode, que vous relisez avant de créer.
+Vous décrivez ce que vous voulez faire. L’IA propose un plan de projet, un schéma, une méthode, un automatisme, un formulaire ou un rapport. Vous relisez avant de créer.
 
 Il faut un service d’IA branché, avec votre accord pour l’assistant « Administration ». Sans service, ces boutons ne paraissent pas.
 
@@ -982,6 +1031,9 @@ Il faut un service d’IA branché, avec votre accord pour l’assistant « Admi
 | Un plan de projet | **Projets**, **Autres façons de créer** ; ou **Studio**, **Modèles**, **Projet**, carte **Avec l’IA** |
 | Un schéma | La fenêtre **Nouveau schéma**, dans un projet ; ou **Studio**, **Modèles**, **Schéma** |
 | Une méthode | **Studio**, **Méthodes**, **Nouvelle méthode** |
+| Un automatisme | Dans un projet, **Automatismes**, sous **Modèles prêts** |
+| Un formulaire | Dans un projet, **Formulaires** ; ou la page **Demandes** |
+| Un rapport | **Rapports**, **Nouveau rapport** ; ou **Modifier**, pour ajouter des encarts |
 
 1. Écrivez votre besoin : le résultat attendu, les délais, les métiers concernés. Pour un plan, choisissez la méthode.
 2. Cliquez sur **Voir ce qui part** et relisez le texte exact. Rien n’est encore parti.
@@ -990,6 +1042,9 @@ Il faut un service d’IA branché, avec votre accord pour l’assistant « Admi
 5. Continuez, ou cliquez sur **Changer ma description** pour recommencer.
    - Un plan : **Créer le projet…** demande la date de début et qui tient chaque rôle. **Garder comme modèle** le range dans vos modèles.
    - Un schéma : **Partir de ce schéma**, puis **Créer le schéma**. Il se corrige dans l’éditeur.
+   - Un automatisme : **Régler et essayer…** ouvre sa fenêtre. Il s’enregistre éteint : cochez **Actif dès l’enregistrement** pour qu’il agisse.
+   - Un formulaire : **Relire dans l’éditeur…**, puis **Enregistrer le formulaire**.
+   - Un rapport : décochez les encarts inutiles, puis **Créer ce rapport**.
    - Une méthode : **Relire page par page…**. Elle devient un brouillon, à publier vous-même.
 
 **À savoir :**

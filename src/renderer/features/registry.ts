@@ -14,6 +14,7 @@ import { financeFeature } from './finance';
 import { procurementFeature } from './procurement';
 import { allRisksFeature } from './all-risks';
 import { suppliersFeature } from './suppliers';
+import { vatFeature } from './vat';
 import { allTasksFeature } from './all-tasks';
 import { portfolioFeature } from './portfolio';
 import { importsFeature } from './imports';
@@ -63,15 +64,17 @@ import { complianceFeature } from './compliance';
 import { visitsFeature } from './visits';
 import { followupsFeature } from './followups';
 import { trainingFeature } from './training';
+import { guestsFeature } from './guests';
 import { incomeFeature } from './income';
 // Mode équipe (D-536).
 import { teamFeature } from './team';
 // Rappels posés par la personne (D-602).
 import { remindersFeature } from './reminders';
+import { everydayFeature } from './everyday';
 import { runsheetsFeature } from './runsheets';
 // Ajouter une tâche depuis n'importe quel logiciel (D-747).
 import { quickAddFeature } from './my-work/quick-window';
-import type { AnalysisRenderer, CockpitCard, DocumentGenerator, FeatureModule, ItemFieldMarks, MeetingPanel, MeetingTranscriber, ModulePanel, ModulePanelPlacement, ProjectSheetPanel, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
+import type { AnalysisRenderer, CockpitCard, DocumentGenerator, FeatureModule, ItemFieldMarks, MeetingPanel, MeetingRoomGesture, MeetingTranscriber, ModulePanel, ModulePanelPlacement, ProjectSheetPanel, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
   studioHomeFeature,
@@ -87,6 +90,7 @@ export const FEATURES: FeatureModule[] = [
   allTasksFeature,
   allRisksFeature,
   suppliersFeature,
+  vatFeature,
   bookingsFeature,
   importsFeature,
   connectorsFeature,
@@ -131,9 +135,11 @@ export const FEATURES: FeatureModule[] = [
   visitsFeature,
   followupsFeature,
   trainingFeature,
+  guestsFeature,
   incomeFeature,
   teamFeature,
   remindersFeature,
+  everydayFeature,
   runsheetsFeature,
 ];
 
@@ -187,6 +193,11 @@ export function documentGenerator(): DocumentGenerator | null {
 export function useEquipmentGesture(): ReturnType<NonNullable<FeatureModule['equipmentGesture']>> {
   const hook = FEATURES.find((f) => f.equipmentGesture)?.equipmentGesture;
   return hook ? hook() : () => null;
+}
+
+/** Salle réservée dès la planification d'une réunion (D-1070). */
+export function meetingRoomGesture(): MeetingRoomGesture | null {
+  return FEATURES.find((f) => f.meetingRoom)?.meetingRoom ?? null;
 }
 
 /** Éditeur de modèle de page du module des documents (D-736). */

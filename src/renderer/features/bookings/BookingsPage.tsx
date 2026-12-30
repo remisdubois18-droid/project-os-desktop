@@ -10,6 +10,7 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
+import { SharedHistoryButton } from '../../components/shared-history';
 import { useAsked } from '../../components/use-asked';
 import { sectionAnchorOf, useNavigation } from '../../shell/navigation';
 import { BookingDialog, morningOf, type BookingStart } from './BookingDialog';
@@ -92,6 +93,7 @@ export function BookingsPage() {
         </div>
         {all.length > 0 && (
           <div className="page-header-actions">
+            <SharedHistoryButton title="Journal du matériel et des salles" read={() => call('bookings.history', {})} inTeam={q.data?.inTeam ?? false} />
             {add}
             <Button variant="primary" onClick={() => setForm({ booking: null, start: days.includes(today) ? {} : { span: morningOf(monday) } })}>
               Réserver…

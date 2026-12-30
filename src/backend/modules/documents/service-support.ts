@@ -134,6 +134,7 @@ export interface DetailsRow {
   working_path: string;
   archived_at: string | null;
   archived_by: string | null;
+  common_at: string | null;
   created_at: string;
   created_by: string;
 }

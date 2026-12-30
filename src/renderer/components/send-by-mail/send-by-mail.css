@@ -32,4 +32,9 @@
 .send-mail-readable { display: grid; gap: 6px; }
 /* Dans une fenêtre, rien au-dessus à séparer. L'aperçu exact garde son bloc. */
 .send-mail.send-mail-plain { padding: 0; border: 0; }
+.send-each-people { margin: 0 0 var(--space-3); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); }
+.send-each-people ul { display: grid; gap: var(--space-1); max-height: 32vh; margin: 0 0 var(--space-2); padding: 0; overflow-y: auto; list-style: none; }
+.send-each-people li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3); }
+.send-each-people li .checkbox { flex: 1 1 14rem; min-width: 0; }
+.send-each-people li input[type='email'] { flex: 1 1 14rem; min-width: 0; }
 }

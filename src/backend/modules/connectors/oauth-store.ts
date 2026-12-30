@@ -20,6 +20,8 @@ export interface OAuthRecord {
   refreshToken: string | null;
   accessToken: string;
   expiresAt: string;
+  /** Fin annoncée de la connexion entière ; absente : inconnue. */
+  endsAt?: string;
   scopes: string[];
 }
 
@@ -47,6 +49,7 @@ function parse(stored: string): OAuthRecord | null {
     refreshToken: r.refreshToken ?? null,
     accessToken: r.accessToken,
     expiresAt: r.expiresAt,
+    ...(typeof r.endsAt === 'string' ? { endsAt: r.endsAt } : {}),
     scopes: Array.isArray(r.scopes) ? r.scopes.filter((s): s is string => typeof s === 'string') : [],
   };
 }
