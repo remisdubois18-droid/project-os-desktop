@@ -21,6 +21,7 @@ import type { FieldValue, FieldValues, Item, Proposal, ProposalDecisionMode, Pro
 import { jsonEqual } from '../../../core/domain/canonical';
 import { applyFieldPatch, initialFieldValues, isEmpty } from '../../../core/domain/fields';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
+import { typeForItem } from '../../../core/procurement/credit-notes';
 import { parseJson, readJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound } from './errors';
@@ -223,7 +224,8 @@ export class ProposalService {
               computed.map((f) => ({ path: `payload.fields.${f.key}`, message: `Le champ « ${f.label} » est calculé automatiquement et ne se saisit pas.` })),
             );
           }
-          const patched = applyFieldPatch(type.fields, target.fields, patch);
+          // Le montant d'un avoir s'écrit avec le signe moins (D-1215).
+          const patched = applyFieldPatch(typeForItem(def, type, target.fields).fields, target.fields, patch);
           if (patched.issues.length) throw new PosError('VALIDATION', 'La proposition contient des valeurs invalides.', patched.issues);
           const changedKeys = Object.keys(patch).filter((k) => !jsonEqual(patched.values[k] ?? null, target!.fields[k] ?? null));
           const titleChanged = title !== undefined && title !== target.title;

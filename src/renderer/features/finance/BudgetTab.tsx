@@ -229,6 +229,19 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                     </button>
                   </>
                 )}
+                {a.itemIds?.map((id) => {
+                  const item = ctx.items.find((i) => i.id === id);
+                  return (
+                    item && (
+                      <Fragment key={id}>
+                        {' '}
+                        <button type="button" className="link-button small" title={item.title} onClick={() => ctx.openItem(id)}>
+                          {item.ref}
+                        </button>
+                      </Fragment>
+                    )
+                  );
+                })}
               </li>
             ))}
           </ul>

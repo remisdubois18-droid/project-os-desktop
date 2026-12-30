@@ -19,6 +19,9 @@ export const PROJECT_COPY_NAME_REQUIRED = 'Donnez un nom au projet neuf.';
 export const PROJECT_COPY_NAME_TOO_LONG = 'Ce nom est trop long : 200 signes au plus.';
 export const PROJECT_COPY_TYPES = 'Éléments à dupliquer';
 export const PROJECT_COPY_TYPES_HELP = `Chaque élément part au statut de départ de la méthode. ${PROJECT_COPY_ITEMS_MAX} éléments au plus.`;
+/** Types décochés au départ (D-1222). */
+export const projectCopyLeft = (labels: readonly string[]): string =>
+  `${labels.map((l) => `« ${l} »`).join(' et ')} : décoché au départ. Une facture a été reçue pour le projet d’origine ; dupliquée, elle serait à payer une seconde fois.`;
 export const PROJECT_COPY_NO_TYPE = 'Cette méthode n’a aucun type d’élément à dupliquer : seules la fiche et les étapes le seront.';
 export const PROJECT_COPY_DATES = 'Dates';
 export const PROJECT_COPY_DATES_KEEP = 'Garder les dates';

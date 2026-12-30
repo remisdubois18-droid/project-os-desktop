@@ -8,7 +8,8 @@ import { computeProcurement, installmentsText, LAST_PAYMENT_FIELD, PAYMENTS_FIEL
 import { invoicePay, writtenPayment } from '../../src/core/procurement/invoice-pay';
 import { planMerge, type MergeInput } from '../../src/core/merge/item-merge';
 import { shownAmounts } from '../../src/core/vat/shown';
-import { bareCurrency, convert, convertedItem, fineAmount, ITEM_VAT, itemVat, newAmount, vatMarks, PROJECT_VAT, projectSheetFields, trackedItems, typesWithVat, vatOf, vatToolFields, withOwnVat, writtenAmount, type Vat } from '../../src/core/vat';
+import { typesWithTools } from '../../src/core/domain/tool-fields';
+import { bareCurrency, convert, convertedItem, fineAmount, ITEM_VAT, itemVat, newAmount, vatMarks, PROJECT_VAT, projectSheetFields, trackedItems, vatOf, vatToolFields, withOwnVat, writtenAmount, type Vat } from '../../src/core/vat';
 
 const HT: Vat = { tracked: 'ht', entered: 'ht', rate: 20 };
 const TTC_IN: Vat = { tracked: 'ht', entered: 'ttc', rate: 20 };
@@ -82,7 +83,7 @@ describe('réglage du projet', () => {
     expect(vatToolFields(DEF, 'note')).toEqual([]);
     expect(vatToolFields(DEF, 'ligne').map((x) => x.key)).not.toContain(ITEM_VAT.amount);
     expect(vatToolFields(DEF, 'facture').map((x) => x.key)).toContain(ITEM_VAT.amount);
-    expect(typesWithVat(DEF).find((t) => t.key === 'note')).toBe(DEF.objectTypes.find((t) => t.key === 'note'));
+    expect(typesWithTools(DEF).find((t) => t.key === 'note')).toBe(DEF.objectTypes.find((t) => t.key === 'note'));
   });
 });
 

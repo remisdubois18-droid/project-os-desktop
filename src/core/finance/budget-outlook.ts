@@ -20,12 +20,15 @@ import type {
   BudgetResourceAmounts,
   BudgetSummary,
   BudgetTypeConfig,
+  VatRoundings,
 } from '../contracts/api/finance';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { isIsoDate } from '../domain/dates';
 import { findType, roleDate } from '../domain/method-model';
 import { plural } from '../domain/text';
 import type { ResourceCost } from '../resources/cost';
+import { exceeds, remainder, slackBetween, vatSlack } from '../vat/convert';
+import { totalsSlack } from './budget-transfers';
 import { resolveFinanceConfig } from './config';
 import { formatAmount, formatMoney, roundAmount } from './format';
 
@@ -58,8 +61,12 @@ export interface LineOutlookInput {
   planned: number | null;
   committed: number | null;
   actual: number | null;
-  /** Voir `linePaidOverrun`. */
-  slack?: number;
+  /** La ligne est écrite dans l'autre base de TVA que celle du suivi. */
+  own?: boolean;
+  /** D-1216 : voir `BudgetLine.converted`. */
+  converted?: VatRoundings;
+  /** D-1215 : part du commandé que les avoirs retirent de ce qui reste attendu. */
+  credited?: number;
 }
 
 /** Date de la ligne : champ désigné seul s'il l'est (sans repli), sinon rôle `date` puis rôle `due` ; valide ou `null`. */
@@ -192,10 +199,10 @@ const toolAmount = (fields: FieldValues, key: string): number | null => {
  * Étape 4 (D-270) puis relance 1 (D-271) : dépassement du payé au-delà du commandé (vide compté 0), pour un type qui suit
  * les deux. Coût = coût de l'outil, sinon ancien champ, sinon payé − commandé. Cause = cause de l'outil, sinon ancien champ
  * (lu et montré ; sans somme gardée, il ne compte pas comme traité). Partagé avec le portefeuille (CH-12).
- * `slack` : centime d'écart admis avec la somme gardée quand la TVA convertit les montants (`VAT_SLACK`), chacun étant arrondi à part.
+ * `slack` : écart que l'arrondi de la TVA explique (D-1216), entre le payé et le commandé comme avec la somme gardée.
  */
 export function linePaidOverrun(cfg: BudgetTypeConfig, fields: FieldValues, committed: number | null, actual: number | null, type?: ObjectTypeDef, slack = 0): BudgetLineOutlook['paidOverrun'] {
-  if (!cfg.committedField || !cfg.actualField || actual === null || actual <= (committed ?? 0)) return null;
+  if (!cfg.committedField || !cfg.actualField || actual === null || !exceeds(actual, committed ?? 0, slack)) return null;
   const computed = roundAmount(actual - (committed ?? 0));
   /* Relance 2 (réponses 13 et 15) : marque posée → le geste d'avant ne vaut plus ; ses valeurs restent sur la ligne. */
   const lapsed = fields[TOOL.gone] === true;
@@ -350,19 +357,26 @@ export function paidOverrunGesture(paid: BudgetPaidOverrun, gesture: PaidOverrun
 /**
  * Coût final estimé d'une ligne (D-269, D-270) : (1) valeur saisie ; (2) sinon le commandé s'il est supérieur à 0 ; (3)
  * sinon le montant du devis ; (4) sinon le prévu ; puis jamais moins que le payé (une valeur saisie plus petite est
- * « relevée au payé »).
+ * « relevée au payé »). `due` : commandé encore attendu, avoirs déduits (D-1215).
  */
-export function lineEstimate(p: { quote: number | null; entered: number | null; planned: number | null; committed: number | null; actual: number | null }): Pick<BudgetLineOutlook, 'forecast' | 'estimateSource' | 'forecastRaised'> {
+export function lineEstimate(p: { quote: number | null; entered: number | null; planned: number | null; committed: number | null; due?: number | null; actual: number | null; slack?: number }): Pick<BudgetLineOutlook, 'forecast' | 'estimateSource' | 'forecastRaised'> {
   let forecast: number | null = null;
   let estimateSource: BudgetLineOutlook['estimateSource'] = null;
   if (p.entered !== null) [forecast, estimateSource] = [p.entered, 'entered'];
-  else if (p.committed !== null && p.committed > 0) [forecast, estimateSource] = [p.committed, 'committed'];
+  else if (p.committed !== null && p.committed > 0) [forecast, estimateSource] = [p.due ?? p.committed, 'committed'];
   else if (p.quote !== null) [forecast, estimateSource] = [p.quote, 'quote'];
   else if (p.planned !== null) [forecast, estimateSource] = [p.planned, 'planned'];
   if (p.actual !== null && (forecast === null || p.actual > forecast)) {
-    return { forecast: p.actual, estimateSource: 'actual', forecastRaised: p.entered !== null };
+    return { forecast: p.actual, estimateSource: 'actual', forecastRaised: p.entered !== null && exceeds(p.actual, forecast ?? 0, p.slack) };
   }
   return { forecast, estimateSource, forecastRaised: false };
+}
+
+/** D-1216 : arrondis du coût final estimé, ceux du montant dont il vient. */
+export function forecastRoundings(source: BudgetLine['estimateSource'], own: boolean, r: VatRoundings | undefined, credited: boolean): number {
+  if (source === 'committed') return (r?.committed ?? 0) + (credited ? (r?.credited ?? 0) : 0);
+  if (source === 'planned' || source === 'actual') return r?.[source] ?? 0;
+  return source && own ? 1 : 0;
 }
 
 export function lineOutlook(p: LineOutlookInput): BudgetLineOutlook {
@@ -373,23 +387,30 @@ export function lineOutlook(p: LineOutlookInput): BudgetLineOutlook {
   const nature = typeof raw === 'string' && raw !== '' ? raw : null;
   const quote = numberIn(p.fields, cfg.quoteAmountField);
   const forecastEntered = numberIn(p.fields, cfg.forecastField);
-  const estimate = lineEstimate({ quote, entered: forecastEntered, planned, committed, actual });
+  // D-1215 : ce qu'un avoir a rendu n'est plus attendu ; le commandé montré, lui, ne change pas.
+  const due = p.credited && committed !== null ? roundAmount(committed - p.credited) : committed;
+  const own = p.own === true;
+  const r = p.converted;
+  const estimate = lineEstimate({ quote, entered: forecastEntered, planned, committed, due, actual, slack: vatSlack((own ? 1 : 0) + (r?.actual ?? 0)) });
   const forecast = estimate.forecast;
+  const roundingsOf = (source: BudgetLine['estimateSource']) => forecastRoundings(source, own, r, !!p.credited);
   const both = (a: string | undefined, b: string | undefined) => !!a && !!b;
+  // D-1216 : une ligne entièrement commandée ou payée n'a pas un centime de reste.
+  const rest = (from: number | null, less: number | null, slack: number): number => (exceeds(from ?? 0, less ?? 0, slack) ? roundAmount((from ?? 0) - (less ?? 0)) : 0);
   return {
     date,
     year: yearOf(budgetPlannedDate({ plannedDate: enteredPlannedDate(cfg, p.fields), date })),
     nature,
     natureLabel: nature === null ? null : natureDef?.options?.find((o) => o.key === nature)?.label ?? nature,
     forecast,
-    toCommit: both(cfg.plannedField, cfg.committedField) ? roundAmount(Math.max(0, (planned ?? 0) - (committed ?? 0))) : null,
-    toPay: both(cfg.committedField, cfg.actualField) ? roundAmount(Math.max(0, (committed ?? 0) - (actual ?? 0))) : null,
-    forecastVariance: cfg.plannedField ? roundAmount((planned ?? 0) - (forecast ?? 0)) : null,
+    toCommit: both(cfg.plannedField, cfg.committedField) ? rest(planned, committed, slackBetween(r, 'planned', 'committed')) : null,
+    toPay: both(cfg.committedField, cfg.actualField) ? rest(due, actual, vatSlack(roundingsOf('committed') + (r?.actual ?? 0))) : null,
+    forecastVariance: cfg.plannedField ? remainder(roundAmount((planned ?? 0) - (forecast ?? 0)), vatSlack((r?.planned ?? 0) + roundingsOf(estimate.estimateSource))) : null,
     quote,
     forecastEntered,
     estimateSource: estimate.estimateSource,
     forecastRaised: estimate.forecastRaised,
-    paidOverrun: linePaidOverrun(cfg, p.fields, committed, actual, p.type, p.slack),
+    paidOverrun: linePaidOverrun(cfg, p.fields, committed, actual, p.type, slackBetween(r, 'committed', 'actual')),
   };
 }
 
@@ -403,6 +424,8 @@ export interface BudgetOutlookInput {
   totals: BudgetAmounts;
   hasPlanned: boolean;
   envelope: { label: string; value: number | null } | null;
+  /** Arrondis de TVA des lignes comptées et de l'enveloppe (`BudgetSummary.converted`, D-1216). */
+  converted?: VatRoundings;
   currency: string;
   /** Addition des montants d'une ligne de `budget.ts` (même arrondi, une seule façon de compter). */
   addAmounts: (totals: BudgetAmounts, line: BudgetLine) => void;
@@ -562,12 +585,16 @@ export function computeBudgetOutlook(p: BudgetOutlookInput): BudgetOutlook {
   const explanations: BudgetExplanation[] = [];
   const empty = counted.filter((l) => l.forecast === null).length;
   const raised = counted.filter((l) => l.forecastRaised).length;
+  // D-1215 : dit seulement là où un avoir compte.
+  const credited = counted.reduce((n, l) => roundAmount(n + (l.credited ?? 0)), 0);
+  const creditText = credited > 0 ? [`le commandé y compte sans les avoirs reçus (${money(credited)})`] : [];
   explanations.push({
     key: 'forecast',
     label: 'Coût final estimé',
     value: totals.forecast,
     text: [
       `Montant attendu à la fin : pour chaque ligne, la valeur saisie si elle existe, sinon le montant commandé s’il est supérieur à 0, sinon le montant du devis, sinon le montant prévu, et jamais moins que le montant payé ; somme de ${base}`,
+      ...creditText,
       ...(raised ? [plural(raised, 'ligne dont la valeur saisie est relevée au payé', 'lignes dont la valeur saisie est relevée au payé')] : []),
       ...(empty ? [`${plural(empty, 'ligne sans aucun montant comptée', 'lignes sans aucun montant comptées')} pour 0`] : []),
       ...excl,
@@ -577,12 +604,13 @@ export function computeBudgetOutlook(p: BudgetOutlookInput): BudgetOutlook {
     const isCommit = key === 'toCommit';
     const value = totals[key];
     const notMeasured = counted.filter((l) => l[key] === null).length;
-    const over = counted.filter((l) => l[key] !== null && (isCommit ? (l.committed ?? 0) > (l.planned ?? 0) : (l.actual ?? 0) > (l.committed ?? 0))).length;
+    const over = counted.filter((l) => l[key] !== null && (isCommit ? exceeds(l.committed ?? 0, l.planned ?? 0, slackBetween(l.converted, 'planned', 'committed')) : exceeds(l.actual ?? 0, l.committed ?? 0, slackBetween(l.converted, 'committed', 'actual')))).length;
     const parts = [
       isCommit
         ? `Montant prévu pas encore commandé : pour chaque ligne, prévu − commandé, ramené à 0 s’il est négatif (un montant vide compte 0) ; somme des valeurs par ligne de ${base}`
         : `Montant commandé pas encore payé : pour chaque ligne, commandé − payé, ramené à 0 s’il est négatif (un montant vide compte 0) ; somme des valeurs par ligne de ${base}`,
     ];
+    if (!isCommit) parts.push(...creditText);
     if (over) {
       parts.push(
         isCommit
@@ -653,13 +681,13 @@ export function computeBudgetOutlook(p: BudgetOutlookInput): BudgetOutlook {
 
   /* Alertes de prévision (projet seulement, aucun élément cité, aucun seuil). */
   const alerts: BudgetOutlookAlert[] = [];
-  if (p.hasPlanned && totals.forecast > p.totals.planned) {
+  if (p.hasPlanned && exceeds(totals.forecast, p.totals.planned, totalsSlack(counted, 'planned', 'forecast'))) {
     alerts.push({
       level: 'warning',
       message: `Coût final estimé au-delà du prévu : le coût final estimé (${money(totals.forecast)}) dépasse le total prévu (${money(p.totals.planned)}) de ${money(roundAmount(totals.forecast - p.totals.planned))}.`,
     });
   }
-  if (p.envelope && p.envelope.value !== null && totals.forecast > p.envelope.value) {
+  if (p.envelope && p.envelope.value !== null && exceeds(totals.forecast, p.envelope.value, slackBetween(p.converted, 'forecast', 'envelope'))) {
     alerts.push({
       level: 'warning',
       message: `Coût final estimé au-delà de l’enveloppe : le coût final estimé (${money(totals.forecast)}) dépasse « ${p.envelope.label} » (${money(p.envelope.value)}) de ${money(roundAmount(totals.forecast - p.envelope.value))}.`,
@@ -686,6 +714,8 @@ export interface ResourcesOutlookInput {
   forecast: number;
   /** Sous-étape 4b : enveloppe du projet (`summary.envelope`, aucune lecture nouvelle) ; absente ou vide : aucune alerte. */
   envelope?: { label: string; value: number | null } | null;
+  /** Arrondis de TVA des lignes et de l'enveloppe (`summary.converted`, D-1216). */
+  converted?: VatRoundings;
 }
 
 /** Ce coût ne compte que les charges saisies ; le temps passé valorisé se lit dans la section « Valeur acquise ». */
@@ -760,7 +790,7 @@ export function resourcesOutlook(p: ResourcesOutlookInput): BudgetOutlookResourc
   const complete = roundAmount(p.forecast + total.cost);
   const alerts: BudgetOutlookAlert[] = [];
   const envelope = p.envelope;
-  if (envelope && envelope.value !== null && complete > envelope.value) {
+  if (envelope && envelope.value !== null && exceeds(complete, envelope.value, slackBetween(p.converted, 'forecast', 'envelope'))) {
     alerts.push({
       level: 'warning',
       message: `Budget complet au-delà de l’enveloppe : le budget complet (${money(complete)}) dépasse « ${envelope.label} » (${money(envelope.value)}) de ${money(roundAmount(complete - envelope.value))}.`,
@@ -806,5 +836,5 @@ export function resourcesOutlook(p: ResourcesOutlookInput): BudgetOutlookResourc
 export function withResourcesOutlook(summary: BudgetSummary, cost: ResourceCostTotals | null): BudgetSummary {
   if (!summary.configured || !summary.outlook) return summary;
   const envelope = summary.envelope ? { label: summary.envelope.label, value: summary.envelope.value } : null;
-  return { ...summary, outlook: { ...summary.outlook, resources: resourcesOutlook({ cost, currency: summary.currency, forecast: summary.outlook.totals.forecast, envelope }) } };
+  return { ...summary, outlook: { ...summary.outlook, resources: resourcesOutlook({ cost, currency: summary.currency, forecast: summary.outlook.totals.forecast, envelope, ...(summary.converted ? { converted: summary.converted } : {}) }) } };
 }

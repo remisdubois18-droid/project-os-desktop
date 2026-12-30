@@ -5,6 +5,7 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { findType } from '../../../core/domain/method-model';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { roundAmount } from '../../../core/finance/format';
+import { isCreditNote } from '../../../core/procurement/credit-notes';
 import { bareCurrency, convertedItem, ITEM_VAT, itemVat, moneyPlans, parentsIn, VAT_BASIS_LABELS, VAT_RATE_MAX, vatOf, vatOfItem, type MoneyPlan, type Vat } from '../../../core/vat';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -12,7 +13,8 @@ import { Dialog } from '../../components/gesture-dialog';
 import { Money } from '../../components/money';
 import { Button, FormField } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
-import { rateText, typedNumber } from '../../components/vat/text';
+import { readNumber } from '../../components/number-text';
+import { rateText } from '../../components/vat/text';
 
 interface ItemVatProps {
   projectId: string;
@@ -92,9 +94,9 @@ function ItemVatDialog({ item, vat, plan, parent, mainLabel, currency, onClose }
   const [amount, setAmount] = useState(text(item.fields[ITEM_VAT.amount]));
   // Ce que la fiche reprend si elle ne dit rien : sa commande ou son marché, sinon le projet.
   const usual = itemVat(vat, {}, undefined, parent);
-  const typedRate = typedNumber(rate);
+  const typedRate = readNumber(rate);
   const rateError = rate.trim() !== '' && (typedRate === null || typedRate < 0 || typedRate > VAT_RATE_MAX) ? `Écrivez un nombre entre 0 et ${VAT_RATE_MAX}.` : undefined;
-  const typedAmount = typedNumber(amount);
+  const typedAmount = readNumber(amount);
   const fields = { [ITEM_VAT.entered]: entered === '' ? null : entered, [ITEM_VAT.rate]: rateError ? null : typedRate, ...(plan.main ? { [ITEM_VAT.amount]: typedAmount } : {}) };
   const amountError = amount.trim() === '' ? undefined : typedAmount === null ? 'Écrivez un nombre.' : itemVat(vat, { ...item.fields, ...fields }, plan.main, parent).wrongAmount ? 'Cette TVA ne va pas avec le montant de la fiche.' : undefined;
   const save = async () => {
@@ -113,7 +115,7 @@ function ItemVatDialog({ item, vat, plan, parent, mainLabel, currency, onClose }
         <input id={`${id}-rate`} type="text" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} />
       </FormField>
       {plan.main && (
-        <FormField label={`Montant exact de la TVA (${currency}), facultatif`} htmlFor={`${id}-amount`} error={amountError} hint={`Pour une pièce à plusieurs taux. Compte pour « ${mainLabel ?? 'Montant'} », à la place du taux.`}>
+        <FormField label={`Montant exact de la TVA (${currency}), facultatif`} htmlFor={`${id}-amount`} error={amountError} hint={`Pour une pièce à plusieurs taux. Compte pour « ${mainLabel ?? 'Montant'} », à la place du taux.${isCreditNote(item.fields) ? ' Pour un avoir, elle s’écrit avec le signe moins.' : ''}`}>
           <input id={`${id}-amount`} type="text" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </FormField>
       )}

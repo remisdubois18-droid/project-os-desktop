@@ -25,6 +25,7 @@ const SUBJECTS: Record<ProcurementAlertKind, string> = {
   paid_not_closed: 'Payé, statut à mettre à jour',
   agreement_changed: 'Montant changé depuis l’accord',
   paid_over_due: 'Payé plus que prévu',
+  paid_ahead: 'Date de paiement à venir',
   retention_due: 'Retenue de garantie à rendre',
   delivery_late: 'Livraison en retard',
   order_not_placed: 'Commande pas encore passée',

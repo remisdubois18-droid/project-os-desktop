@@ -14,6 +14,7 @@ import { dueKeyOf, startKeyOf } from '../domain/automation-dates';
 import { isPersonField, namesIn } from '../domain/fields';
 import { firstPlannedDate, planProjectCopy, type PlanSkipped, type ProjectCopyInput } from '../domain/project-copy';
 import { normalizeName } from '../domain/workcal-resolve';
+import { isCreditNote } from '../procurement/credit-notes';
 import type { WorkCalendar } from '../domain/workdays';
 import { isLinkField, linkedIds } from '../domain/link-fields';
 import { localDay, localTime } from '../reminders/personal';
@@ -69,6 +70,8 @@ export interface ProposedRole {
 export interface FromProjectLosses extends PlanSkipped {
   /** Dates sans place dans le modèle : trop loin du début, ou projet sans aucune date de planning. */
   datesDropped: number;
+  /** Avoirs reçus d'un fournisseur : de l'argent rendu dans ce projet-là, jamais prévu dans un autre. */
+  creditNotes: number;
 }
 
 /** `named` : éléments dont un texte cite une personne du projet ; l'écran demande de les relire. */
@@ -78,7 +81,8 @@ export const TOO_MANY_MEETINGS = `Ce projet a plus de ${PROJECT_TEMPLATE_MEETING
 export const TOO_MANY_PEOPLE = `Ce projet cite plus de ${PROJECT_TEMPLATE_ROLES_MAX} personnes : un modèle a ${PROJECT_TEMPLATE_ROLES_MAX} rôles au plus. Décochez des types.`;
 
 export function templateFromProject(a: FromProjectInput): FromProjectResult {
-  const planned = planProjectCopy({ ...a.source, typeKeys: a.typeKeys, dates: { mode: 'keep' } });
+  const credits = new Set(a.source.items.filter((i) => isCreditNote(i.fields)));
+  const planned = planProjectCopy({ ...a.source, items: a.source.items.filter((i) => !credits.has(i)), typeKeys: a.typeKeys, dates: { mode: 'keep' } });
   if (!planned.ok) return { ok: false, message: planned.message.replace('on en duplique', 'un modèle en garde') };
   const { plan } = planned;
   const typeOf = new Map(a.source.types.map((t) => [t.key, t]));
@@ -292,7 +296,7 @@ export function templateFromProject(a: FromProjectInput): FromProjectResult {
   const said = [...roles.filter((r) => !r.profile).map((r) => r.person), ...(a.profiles ?? []).flatMap((p) => p.aliases)].map(cites);
   const names = (value: unknown): boolean => (typeof value === 'string' ? said.some((s) => s(value)) : typeof value === 'object' && value !== null && Object.values(value).some(names));
   const named = [...(names(content.description) || names(projectFields) ? ['Fiche du projet'] : []), ...items.filter((i) => names([i.title, i.fields, i.labels, i.lists.map((l) => [l.title, l.entries.map((e) => e.text)])])).map((i) => i.title), ...runsheets.filter((r) => names([r.title, r.notes, r.steps.map((s) => [s.title, s.details])])).map((r) => r.title), ...meetings.filter((m) => names([m.title, m.fields, m.participants.map((p) => p.function), m.agenda.map((p) => p.title)])).map((m) => m.title), ...flows.filter((f) => names([f.name, f.spec])).map((f) => f.name || 'Automatisme sans nom')];
-  return { ok: true, content, roles, named, lost: { ...plan.skipped, projectRefsCleared: a.withSheet ? plan.skipped.projectRefsCleared : 0, datesDropped } };
+  return { ok: true, content, roles, named, lost: { ...plan.skipped, creditNotes: [...credits].filter((i) => i.deletedAt === null && a.typeKeys.includes(i.typeKey)).length, projectRefsCleared: a.withSheet ? plan.skipped.projectRefsCleared : 0, datesDropped } };
 }
 
 /**

@@ -2,14 +2,13 @@
 import type { FieldValue, HistoryEvent, Item, LinkEnd, MethodVersionRecord } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { RULE_SUMMARY } from '../../../core/domain/automation-rule-text';
-import { displayValue } from '../../../core/domain/fields';
 import { timingChangeText } from '../../../core/domain/link-timing';
 import { formatDateFr } from '../../../core/domain/dates';
 import { CONSTRAINT_LABELS, type ConstraintType } from '../../../core/domain/task-constraint';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { REPLACEMENT_END_LABEL } from '../../../core/portfolio/dependencies';
 // BAO-8, relance 1 de 4a (D-271, CH-218) : données de l'outil d'une ligne budgétaire, nommées par leur libellé.
-import { toolFieldDef, toolFields } from '../../../core/domain/tool-fields';
+import { historyValue, toolFieldDef, toolFields } from '../../../core/domain/tool-fields';
 import { KIND_LABELS } from '../../../core/journal/kind-labels';
 import { ACTION_LABELS as JOURNAL_ACTION_LABELS, KIND_ACTION_LABELS, flowNameOf, journalActionText } from './action-labels';
 import { parentChangeText, parentRefsOf } from './wbs/wbs-history';
@@ -206,7 +205,7 @@ export function describeItemEvent(ev: HistoryEvent, type: ObjectTypeDef | undefi
     if (field === 'state') return findState(wf, String(v))?.label ?? String(v);
     if (field === 'phase') return phaseLabel(method.definition, v);
     const def = fieldOf(field);
-    return referenceText(def, v, itemsById) ?? (displayValue(def, v as FieldValue) || String(v));
+    return referenceText(def, v, itemsById) ?? (historyValue(def, v as FieldValue) || String(v));
   };
   switch (ev.action) {
     case 'created':
@@ -283,7 +282,7 @@ export function describeProjectEvent(ev: HistoryEvent, method: MethodVersionReco
   const changeText = (c: HistoryEvent['changes'][number]) => {
     const f = [...(type?.fields ?? []), ...(item ? toolFields(def, item.typeKey) : [])].find((x) => `fields.${x.key}` === c.field) ?? (item ? toolFieldOf(c.field) : undefined);
     const label = c.field === 'title' ? 'Titre' : c.field === 'phase' ? 'Étape' : f?.label ?? c.field;
-    const show = (v: unknown) => (v === null || v === undefined ? '(vide)' : c.field === 'phase' ? phaseLabel(def, v) : referenceText(f, v, itemsById) ?? (displayValue(f, v as FieldValue) || String(v)));
+    const show = (v: unknown) => (v === null || v === undefined ? '(vide)' : c.field === 'phase' ? phaseLabel(def, v) : referenceText(f, v, itemsById) ?? (historyValue(f, v as FieldValue) || String(v)));
     return `${label} : ${show(c.before)} → ${show(c.after)}`;
   };
   if (ev.action === 'transitioned' && item) {

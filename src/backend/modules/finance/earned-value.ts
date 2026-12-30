@@ -26,7 +26,10 @@
  *
  * Limites écrites : à une date d'état passée, l'avancement est celui de ce jour-là (D-1053, `pastProgress`) ; le coût budgété (charge, taux) et les
  * montants des lignes du budget restent ceux d'**aujourd'hui** ; la date d'état par défaut est le jour du poste, heure locale (`session.today()`, RCD-12) ; une tâche à
- * plusieurs personnes est répartie avec les jours de la seule personne de son champ ; une ligne du budget n'a qu'une date.
+ * plusieurs personnes est répartie avec les jours de la seule personne de son champ.
+ *
+ * Payé d'une ligne (D-1218) : chaque facture liée compte le jour de son paiement ; un payé saisi sur la ligne, à la date de la ligne, sinon à
+ * celle de son paiement prévu.
  */
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { FieldValues, Item } from '../../../core/contracts/entities';
@@ -42,6 +45,7 @@ import {
   earnedValueReferenceText,
   earnedValueShown,
   earnedValueUnratedText,
+  enteredPlannedDate,
   usableDate,
   workloadDateKeys,
   workloadDaysResolver,
@@ -171,12 +175,16 @@ export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earn
           const cancelled = l.excluded || l.category === 'cancelled';
           const was = before.get(l.id);
           const cfg = config.budget!.types.find((t) => t.typeKey === l.typeKey);
-          const plannedDate = was && cfg ? budgetLineDate(findType(def, l.typeKey), cfg, was.fields) : null;
-          if (reference && !cancelled && plannedDate === null && l.date && l.planned) apart += 1;
+          const plannedDate = was && cfg ? (budgetLineDate(findType(def, l.typeKey), cfg, was.fields) ?? enteredPlannedDate(cfg, was.fields)) : null;
+          // D-1218 : sans date à elle, la ligne prend celle de son paiement prévu.
+          const date = l.date ?? l.plannedDate ?? null;
+          if (reference && !cancelled && plannedDate === null && date && l.planned) apart += 1;
+          // Factures liées : chaque paiement compte le jour où il a été fait, quelle que soit la date de la ligne.
+          const payments = l.linked?.counted?.paid ? l.linked.sources.filter((x) => x.kind === 'invoice' && x.paidDate).map((x) => ({ date: x.paidDate!, amount: x.amount ?? 0 })) : null;
           const it = byId.get(l.id);
           const now = { ...NO_PROGRESS, done: l.category === 'done' };
           const done = (it ? thenOf(it, now) : now).done === true;
-          return { planned: l.planned, actual: l.actual, date: l.date ?? null, plannedDate, done, cancelled };
+          return { planned: l.planned, actual: l.actual, ...(payments ? { payments } : {}), date, plannedDate, done, cancelled };
         })
       : [];
     /* Supprimés depuis : seulement ce qui comptait dans la référence, et jamais une fiche seulement illisible. */
@@ -207,8 +215,8 @@ export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earn
         key: 'note.lines',
         text: linesCounted
           ? reference
-            ? 'Une ligne du budget n’a qu’une date : son prévu est compté à celle de la référence, son payé à sa date actuelle.'
-            : 'Une ligne du budget n’a qu’une date : son prévu et son payé sont comptés à cette date.'
+            ? 'Le prévu d’une ligne du budget est compté à sa date dans la référence, sinon à celle de son paiement prévu. Une facture liée est comptée le jour où elle est payée ; un payé saisi sur la ligne, à sa date actuelle.'
+            : 'Le prévu d’une ligne du budget est compté à sa date, sinon à celle de son paiement prévu. Une facture liée est comptée le jour où elle est payée ; un payé saisi sur la ligne, à la date de la ligne.'
           : 'Les lignes du budget n’entrent pas dans ces chiffres : la méthode ne suit pas leur montant prévu.',
       },
     ];
