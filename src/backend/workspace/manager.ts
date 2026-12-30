@@ -719,6 +719,8 @@ export class WorkspaceManager {
         }
         throw new PosError('WORKSPACE_INVALID', DAMAGED_DATABASE_MESSAGE, {
           directory,
+          salvage: true, // D-1403
+          restore: true,
           message: e instanceof Error ? e.message : String(e),
         });
       }

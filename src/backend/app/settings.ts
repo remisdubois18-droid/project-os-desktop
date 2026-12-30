@@ -5,6 +5,8 @@
  * principal est abîmé ; l'accueil le dit (`repaired`).
  */
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync } from 'node:fs';
+import { PosError } from '../../core/contracts/errors';
+import { isDiskFull } from '../util/errors';
 import { writePrivateFileDurable } from '../util/files';
 import { join } from 'node:path';
 import { z } from 'zod';
@@ -270,6 +272,8 @@ export class AppSettingsStore {
     } catch (e) {
       this.data = previous;
       this.unreadable = wasUnreadable;
+      // Souvent un autre disque que celui de l'Espace de travail, que la phrase commune accuserait (D-1404).
+      if (isDiskFull(e)) throw new PosError('STORAGE', `L’opération n’a pas été enregistrée. Le disque où Project OS garde les réglages de cet ordinateur est plein (« ${this.dir} ») : libérez de la place, puis réessayez.`, { diskFull: true, systemCode: (e as { code?: unknown }).code });
       throw e;
     }
     // FSE-09 : copie de secours des réglages qui viennent d'être écrits (même contenu, privée). Jamais bloquant : l'écriture

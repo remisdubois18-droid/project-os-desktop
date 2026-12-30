@@ -22,6 +22,7 @@ import { EncryptedExportOpenButton } from './EncryptedExportOpen';
 import { lazyScreen } from '../../components/lazy-screen';
 
 export { RestoreBackupDialog } from './RestoreBackupDialog';
+export { SalvageDialog } from './SalvageDialog';
 
 export const backupFeature: FeatureModule = {
   id: 'backup',
