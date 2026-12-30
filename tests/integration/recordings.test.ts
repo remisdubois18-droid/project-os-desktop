@@ -837,7 +837,7 @@ describe('actions extraites : propositions du noyau (D2-6)', () => {
       }),
     ).toBe('VALIDATION Audio hors du dossier des enregistrements de l’Espace de travail : refusé.');
     expect(await attempt((abs) => truncateSync(abs, TRANSCRIPTION_MAX_UPLOAD_BYTES + 1))).toBe(
-      `VALIDATION L’audio dépasse la taille maximale d’envoi (${TRANSCRIPTION_MAX_UPLOAD_BYTES / 1024 / 1024} Mo) : rien n’a été envoyé.`,
+      `VALIDATION L’audio dépasse la taille maximale d’envoi (${TRANSCRIPTION_MAX_UPLOAD_BYTES / 1024 / 1024} Mo au plus) : rien n’a été envoyé.`,
     );
     expect(server.uploads).toHaveLength(0);
     expect(audioRequests() - before).toBe(0);

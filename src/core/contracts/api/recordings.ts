@@ -494,6 +494,8 @@ export interface SendPreview {
   dataSent: string[];
   url: string;
   maxUploadBytes: number;
+  /** Faux : ce modèle rend le texte sans les heures des passages (D-1255). */
+  timed: boolean;
   fingerprint: string;
 }
 

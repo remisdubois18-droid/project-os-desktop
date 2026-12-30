@@ -21,7 +21,7 @@ import { newId } from '../../../core/domain/ids';
 import { toIsoDate } from '../../../core/domain/dates';
 import { findType } from '../../../core/domain/method-model';
 import { meetingDate } from '../../../core/meetings/preparation';
-import { ASK_ASSISTANTS, ASSISTANTS, AssistantError, assistantConsentKinds, checkConsent, checkPreviewConsent, CONSENT_ASSISTANTS, DATA_KIND_LABELS, DATA_KINDS, LEGACY_CONSENT_ASSISTANT, MODEL_CAPABILITY_LABELS, PROVIDER_CATALOG, PROVIDER_STATUS_LABELS, buildChatRequest, buildModelsRequest, checkEndpoint, destinationLabel, findProvider, meetingActionsRequest, meetingReference, MEETING_DATE_SENT, consentKinds, assistantHeader, natureTypes, pointOf, codedWarningText, GENERIC_WARNING, keptWarningTexts, mergeActions, padWarningCodes, splitForAssistant, TRANSCRIPTION_MAX_UPLOAD_BYTES, LOCAL_STT_DESTINATION, LOCAL_STT_MAX_WAV_BYTES, LOCAL_STT_MODEL_ID, LOCAL_STT_MODEL_LABEL, LOCAL_STT_PROTOCOL, LOCAL_TESTED_LABEL, buildTranscriptionRequest, parseTranscriptionResponse, notActivatableReason, parseChatResponse, parseMeetingActions, parseModelsResponse, redactHeaders, scrubSecrets, bindSecret, originOf, rawSecret, readBoundSecret, SECRET_OTHER_ADDRESS, withAssistantNote, type BoundSecret, type CodedWarning, type HttpRequestSpec, type StoredConsent, type AssistantDefinition, type AssistantErrorKind, type AssistantKind, type AssistantUsage, type TranscriptionResult, type ModelInfo, type ProviderDescriptor } from '../../../core/providers';
+import { ASK_ASSISTANTS, ASSISTANTS, AssistantError, assistantConsentKinds, checkConsent, checkPreviewConsent, CONSENT_ASSISTANTS, DATA_KIND_LABELS, DATA_KINDS, LEGACY_CONSENT_ASSISTANT, MODEL_CAPABILITY_LABELS, PROVIDER_CATALOG, PROVIDER_STATUS_LABELS, buildChatRequest, buildModelsRequest, checkEndpoint, destinationLabel, findProvider, meetingActionsRequest, meetingReference, MEETING_DATE_SENT, consentKinds, assistantHeader, natureTypes, pointOf, codedWarningText, GENERIC_WARNING, keptWarningTexts, mergeActions, padWarningCodes, splitForAssistant, LOCAL_STT_DESTINATION, LOCAL_STT_MAX_WAV_BYTES, LOCAL_STT_MODEL_ID, LOCAL_STT_MODEL_LABEL, LOCAL_STT_PROTOCOL, LOCAL_TESTED_LABEL, buildTranscriptionRequest, refusesTimes, replyAskedOf, uploadLimit, parseTranscriptionResponse, notActivatableReason, parseChatResponse, parseMeetingActions, parseModelsResponse, redactHeaders, scrubSecrets, bindSecret, originOf, rawSecret, readBoundSecret, SECRET_OTHER_ADDRESS, withAssistantNote, type BoundSecret, type CodedWarning, type HttpRequestSpec, type StoredConsent, type AssistantDefinition, type AssistantErrorKind, type AssistantKind, type AssistantUsage, type TranscriptionResult, type ModelInfo, type ProviderDescriptor } from '../../../core/providers';
 import { isVaultLockedError, type SecretStore } from '../../app/secrets';
 import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
@@ -1231,17 +1231,24 @@ export class ProviderService {
     // Le fichier remis doit être le son gardé, ou être dans le dossier des enregistrements de l'espace (défense en profondeur).
     const path = soundPath(this.s.db, this.s.info.directory, { path: audio.audioPath, sha256: audio.sha256 });
     if (path === null) throw new PosError('NOT_FOUND', 'Le fichier audio de cet enregistrement est introuvable dans l’Espace de travail : rien n’a été envoyé.');
-    if (statSync(path).size > TRANSCRIPTION_MAX_UPLOAD_BYTES) throw new PosError('VALIDATION', `L’audio dépasse la taille maximale d’envoi (${TRANSCRIPTION_MAX_UPLOAD_BYTES / 1024 / 1024} Mo) : rien n’a été envoyé.`);
+    const limit = uploadLimit(endpoint.url);
+    if (statSync(path).size > limit.maxBytes) throw new PosError('VALIDATION', `L’audio dépasse la taille maximale d’envoi (${limit.text}) : rien n’a été envoyé.`);
     const bytes = new Uint8Array(readFileSync(path));
     if (sha256(bytes) !== audio.sha256) throw new PosError('CONFLICT', 'L’audio a changé depuis son import : rien n’a été envoyé.');
     try {
-      const spec = buildTranscriptionRequest({ baseUrl: endpoint.url!, model: r.model }, secret, bytes, endpoint.loopback ? audio : { ...audio, fileName: sentSoundName(audio.fileName) });
+      const asked = { baseUrl: endpoint.url!, model: r.model, untimedModel: o.untimedModel };
+      const spec = buildTranscriptionRequest(asked, secret, bytes, endpoint.loopback ? audio : { ...audio, fileName: sentSoundName(audio.fileName) });
       // Relu sans attente juste avant l'envoi (D-1010).
       if (!endpoint.loopback && audio.projectId && isOnlineForbidden(this.s, audio.projectId)) throw new AssistantError('bad_request', ONLINE_FORBIDDEN);
       const res = await sendHttp(spec, (o.timeoutSeconds ?? defaultLimits(d).timeoutSeconds) * 1000);
+      if (replyAskedOf(asked) === 'detailed' && refusesTimes(res.status, res.text)) {
+        this.rememberUntimed(r.id, r.model);
+        throw new PosError('CONFLICT', 'Ce service rend le texte sans les heures des passages. Rien n’a été gardé. Recommencez : le texte seul lui sera demandé.', { kind: 'untimed_only' });
+      }
       const result = parseTranscriptionResponse(res.status, res.text, r.model);
       return { result, configLabel: r.label, providerLabel: d.label, model: result.model, destination: destinationLabel(endpoint) };
     } catch (e) {
+      if (e instanceof PosError) throw e;
       const err = e instanceof AssistantError ? e : new AssistantError('invalid_response', errorMessages(e).join(' '));
       // Le module `recordings` inscrit le message de cette erreur à l'historique : il ne porte que le texte gardé, sans
       // message du moteur (qui peut recopier ce qu'il a reçu, sonde P10). Le message du moteur, épuré des secrets, n'est
@@ -1250,6 +1257,16 @@ export class ProviderService {
       const shown = this.#scrub(r.id, err.message);
       throw new PosError('CONFLICT', kept, shown === kept ? { kind: err.kind } : { kind: err.kind, providerMessage: shown });
     }
+  }
+
+  /** Le service a refusé la réponse avec les heures : retenu pour ce modèle, pour que l'aperçu suivant le dise (D-1255). */
+  private rememberUntimed(id: string, model: string): void {
+    this.s.tx(() => {
+      const r = this.row(id);
+      if (r.archived_at || r.model !== model) return;
+      this.s.db.run('UPDATE provider_configs SET options = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', JSON.stringify({ ...this.options(r), untimedModel: model }), this.s.now(), this.s.actor.name, r.id);
+      this.record(r.id, 'updated', `Connexion « ${r.label} » : le modèle rend le texte sans les heures`);
+    });
   }
 
   /**

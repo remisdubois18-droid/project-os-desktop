@@ -91,7 +91,7 @@ describe('G-reunions-5 — un son de plus de 100 Mo', () => {
     const before = server.uploads.length;
     await expect(app.call('recordings.previewSend', { recordingId: rec.id, configId: service.id })).rejects.toMatchObject({
       code: 'VALIDATION',
-      message: 'Cet enregistrement est trop gros pour un service en ligne (100 Mo au plus) : rien n’est envoyé. Transcrivez-le sur ce poste, ou découpez-le.',
+      message: 'Cet enregistrement est trop gros pour ce service en ligne (100 Mo au plus) : rien n’est envoyé. Transcrivez-le sur ce poste, ou découpez-le.',
     });
     expect(server.uploads.length).toBe(before);
   }, 60_000);
@@ -118,5 +118,29 @@ describe('G-reunions-15 — refus sans accord, sans code interne', () => {
       'Aucun accord d’enregistrement en vigueur pour la réunion « Comité » : rien n’est enregistré sans accord.',
       'Aucun accord d’enregistrement en vigueur pour la réunion « Comité » : rien n’est importé sans accord.',
     ]);
+  });
+});
+
+describe('service qui rend le texte sans les heures (D-1255)', () => {
+  it('refus expliqué, rien n’est gardé ; l’aperçu suivant le dit et le texte arrive', async () => {
+    await app.call('recordings.setNotice', { notice: NOTICE });
+    await app.call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: true });
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    let c = await app.call('providers.create', { providerId: 'transcription-external', baseUrl: server.base.openai, model: 'modele-simule-a' });
+    c = await app.call('providers.setKey', { id: c.id, key: KEY });
+    const service = await enabled(c.id);
+    server.set({ textOnly: true });
+    const first = await app.call('recordings.previewSend', { recordingId: rec.id, configId: service.id });
+    expect(first.timed).toBe(true);
+    await expect(app.call('recordings.transcribe', { recordingId: rec.id, configId: service.id, fingerprint: first.fingerprint, consent: true })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/sans les heures/), details: { kind: 'untimed_only' } });
+    // L'ancien accord ne sert pas au nouvel envoi : l'aperçu a changé.
+    await expect(app.call('recordings.transcribe', { recordingId: rec.id, configId: service.id, fingerprint: first.fingerprint, consent: true })).rejects.toMatchObject({ code: 'CONFLICT' });
+    const again = await app.call('recordings.previewSend', { recordingId: rec.id, configId: service.id });
+    expect(again.timed).toBe(false);
+    const t = await app.call('recordings.transcribe', { recordingId: rec.id, configId: service.id, fingerprint: again.fingerprint, consent: true });
+    expect(t.segments).toHaveLength(1);
+    expect(t.text).toContain('Alice enverra');
+    expect(await app.call('providers.get', { id: service.id })).toMatchObject({ enabled: true, options: { untimedModel: 'modele-simule-a' } });
+    server.set({ textOnly: false });
   });
 });
