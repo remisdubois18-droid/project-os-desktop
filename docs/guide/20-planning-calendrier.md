@@ -611,6 +611,7 @@ Vous pouvez envoyer le planning à une personne qui utilise Microsoft Project, p
 | Les tâches qui ont des dates et leurs sous-éléments | Les éléments sans date |
 | Les liens, avec leur type et leur décalage | Les liens vers un autre projet |
 | La personne en charge | Les absences et la charge de chacun |
+| Les jours fériés, les fermetures et les jours de travail de l’équipe | Les demi-journées : comptées entières |
 | L’avancement réel, les contraintes et les dates limites | Les coûts |
 | Les dates de la référence choisie | Les autres références |
 
