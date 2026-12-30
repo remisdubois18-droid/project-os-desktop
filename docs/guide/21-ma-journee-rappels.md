@@ -86,8 +86,8 @@ elle a été prévue dans un autre fuseau horaire. Une case ajoute le lieu, l’
 
 ### Suivre une fiche et donner son lien
 
-Dans une fiche, **Suivre** l’ajoute à **Fiches suivies**, dans la colonne de droite de **Mon travail**. Vous y lisez ce que d’autres ont changé
-depuis votre dernière visite. **Copier le lien** donne une adresse à coller dans un
+Dans une fiche, **Suivre** l’ajoute à **Fiches suivies**, dans la colonne de droite de **Mon travail**. **Du nouveau** y signale ce que
+d’autres ont changé depuis votre dernière visite : combien de changements, le jour du dernier et son auteur. **Copier le lien** donne une adresse à coller dans un
 message. Elle ouvre la fiche chez une personne qui a le même projet. Vous pouvez aussi la coller dans **Rechercher ou demander**.
 
 ### Garder ses rubriques en haut du menu

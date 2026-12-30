@@ -1,4 +1,4 @@
-/** D-1437 — une date tapée au clavier : l'année s'arrête à quatre chiffres, et une date commencée par l'année est comprise partout. */
+/** D-1437 — une date tapée au clavier est la date voulue : commencée par l'année, sans ses zéros, corrigée en route ; l'année a quatre chiffres. */
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
@@ -6,7 +6,7 @@ import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { appelPont } from './helpers/pont';
 
-test('une date commencée par l’année est enregistrée telle quelle, et une année n’a que quatre chiffres', async () => {
+test('une date tapée au clavier est enregistrée telle qu’elle a été voulue, et une année n’a que quatre chiffres', async () => {
   test.setTimeout(180_000);
   const s = sandbox();
   const { app, page } = await launch(s);
@@ -51,6 +51,31 @@ test('une date commencée par l’année est enregistrée telle quelle, et une a
     await expect(champ).toHaveValue('2028-11-11');
     await quitter();
     await expect.poll(echeance).toBe('2028-11-11');
+
+    // 3. Arrivée au clavier seul, faute de frappe corrigée : la correction compte.
+    await champ.focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(champ).not.toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(champ).toBeFocused();
+    await page.keyboard.type('2026-12-1');
+    await page.keyboard.press('Backspace');
+    await page.keyboard.type('09');
+    await expect(champ).toHaveValue('2026-12-09');
+    await quitter();
+    await expect.poll(echeance).toBe('2026-12-09');
+
+    // 4. Sans ses zéros, puis avec une année à deux chiffres, comprise quand on quitte le champ.
+    await champ.click({ position: { x: 14, y: 12 } });
+    await page.keyboard.type('7/7/2027');
+    await expect(champ).toHaveValue('2027-07-07');
+    await quitter();
+    await expect.poll(echeance).toBe('2027-07-07');
+    await champ.click({ position: { x: 14, y: 12 } });
+    await page.keyboard.type('08/08/28');
+    await quitter();
+    await expect(champ).toHaveValue('2028-08-08');
+    await expect.poll(echeance).toBe('2028-08-08');
   } finally {
     await app.close();
   }

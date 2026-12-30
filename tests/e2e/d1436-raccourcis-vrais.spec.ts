@@ -56,6 +56,10 @@ test('une douzaine de raccourcis arrivent à l’application et y font leur trav
     await fenetreActive(app, page);
     frapper('Control+Shift+3');
     await expect(page.locator('.project-spaces-list > li > button').nth(2), 'Ctrl + Maj + 3').toHaveAttribute('aria-expanded', 'true');
+    frapper('Control+2');
+    await expect(partie, 'Ctrl + 2').toHaveText('Portefeuille');
+    frapper('Control+3');
+    await expect(partie, 'Ctrl + 3').toHaveText('Projet');
     await ongletProjet(page, 'Kanban', { exact: true });
     const carte = page.locator('.kanban-card', { hasText: 'Préparer la recette' });
     const colonne = page.locator('.kanban-col', { has: carte });

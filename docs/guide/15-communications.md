@@ -328,7 +328,8 @@ les cochez, ils seront lus dans celui-ci.
 ### Si la rubrique n’apparaît pas
 
 La rubrique dépend de la méthode du projet. **Méthode simple**, **Méthode par phases**, **Événement** et **Accompagnement d’un changement** la
-prévoient. Dans un projet déjà commencé, cliquez sur **Ajouter une rubrique…**, sous son menu, puis cochez **Parties prenantes**.
+prévoient. Dans un projet déjà commencé, cliquez sur **Ajouter une rubrique…**, sous son menu, puis cochez **Parties prenantes** :
+voir le [chapitre 4](04-projets-vues.md#ajouter-une-rubrique).
 
 Pour l’ajouter à une méthode :
 
