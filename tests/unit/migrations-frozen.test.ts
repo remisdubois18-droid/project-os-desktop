@@ -323,6 +323,8 @@ const INTEGRATED: Record<string, string> = {
   'comments.0001_init': 'f16d89328a5aeed1862ac8b4ee3d2b5d10423b7de014da6e27a3deb87bd49af0',
   // D-726 (2026-12-27) : endroit commenté d'un PDF ou d'une image, quatre colonnes facultatives (DDL seul, aucune lecture).
   'comments.0002_place': '2030a1fbac5ad74db8baebdf7b4ddd788e1dcc4d90b5b8988f7245f5e89303bb',
+  // D-1390 (2026-12-30) : réponse à un commentaire, une colonne facultative ; fil réglé, une table créée vide (DDL seul, aucune lecture).
+  'comments.0003_fils': 'fc2348409332980af87bd8c740885b5b4b6da4609e04f1837817736a33fe61d9',
   // D2B (2026-10-28) : pièces jointes d'une carte, une table répliquée créée vide (DDL seul) ; figée dès l'intégration (règle 11).
   'cardfiles.0001_init': 'd07725fbbedc2a1982f95ad9435a1bd2f836a74e54a04dbb263c86df6595e3ad',
   // T11a (2026-11-02) : boutons du Kanban, interrupteur de pause, exécutions ; trois tables répliquées créées vides (DDL seul) ; figée dès l'intégration (règle 11).

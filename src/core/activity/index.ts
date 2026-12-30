@@ -34,10 +34,10 @@ export interface ActivityProjectInput {
   events: readonly HistoryEvent[];
 }
 
-export type ActivityKind = 'mention' | 'assigned' | 'comment' | 'visa_given' | 'visa_changed';
+export type ActivityKind = 'mention' | 'assigned' | 'comment' | 'reply' | 'visa_given' | 'visa_changed';
 
 export interface ActivityLine {
-  /** Clé stable : `mention:<commentaire>`, `comment:<commentaire>`, `assigned:<élément>` ou `visa:<circuit>:<relecteur>`. */
+  /** Clé stable : `mention:<commentaire>`, `comment:<commentaire>`, `reply:<réponse>`, `assigned:<élément>` ou `visa:<circuit>:<relecteur>`. */
   key: string;
   kind: ActivityKind;
   projectId: string;
@@ -82,6 +82,8 @@ interface CommentState {
   mine: boolean;
   mentionSince: HistoryEvent | null;
   onMine: HistoryEvent | null;
+  /** Réponse d'une autre personne à l'un de mes commentaires (D-1390). */
+  replied: HistoryEvent | null;
 }
 
 /** Circuit de visa tel que les événements lus le décrivent. */
@@ -222,14 +224,18 @@ export function computeForYou(
       const s = item(e.entityId);
       s.ref = str(data.ref) ?? s.ref;
       s.title = str(data.title) ?? s.title;
+      // Régler ou rouvrir un fil n'est pas toujours le geste de l'auteur, et ne dit rien de nouveau à lire.
+      if (e.action === 'comment.settled' || e.action === 'comment.reopened') continue;
       let c = comments.get(commentId);
       if (e.action === 'comment.added') {
-        c = { itemId: e.entityId, text: str(data[TEXT_AFTER]), mine: mine(e), mentionSince: null, onMine: null };
+        c = { itemId: e.entityId, text: str(data[TEXT_AFTER]), mine: mine(e), mentionSince: null, onMine: null, replied: null };
         comments.set(commentId, c);
         if (!c.mine && designates(s) === true) c.onMine = e;
+        const replyTo = str(data.replyTo);
+        if (!c.mine && replyTo !== null && (comments.get(replyTo)?.mine === true || actors.has(str(data.replyToAuthor)) || marks.some((mark) => replyTo.endsWith(mark)))) c.replied = e;
       } else if (!c) {
         // Ajout hors de l'horizon lu : l'auteur est celui de la modification (seul l'auteur modifie ou supprime).
-        c = { itemId: e.entityId, text: null, mine: mine(e), mentionSince: null, onMine: null };
+        c = { itemId: e.entityId, text: null, mine: mine(e), mentionSince: null, onMine: null, replied: null };
         comments.set(commentId, c);
       }
       if (e.action === 'comment.edited') c.text = str(data[TEXT_AFTER]);
@@ -249,6 +255,7 @@ export function computeForYou(
     for (const [id, c] of comments) {
       if (c.mine || c.text === null || items.get(c.itemId)!.deleted) continue;
       if (c.mentionSince) push('mention', `mention:${id}`, c.itemId, c.mentionSince);
+      else if (c.replied) push('reply', `reply:${id}`, c.itemId, c.replied);
       else if (c.onMine) push('comment', `comment:${id}`, c.itemId, c.onMine);
     }
     for (const [id, c] of circuits) {

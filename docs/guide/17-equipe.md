@@ -249,6 +249,7 @@ Vos droits dépendent de l’accès qu’on vous a donné. L’écran dit ce qui
 **À savoir :**
 
 - Même en **Lecture**, vous pouvez commenter un élément. Un commentaire se modifie seulement par la personne qui l’a écrit.
+  Vous pouvez aussi répondre, et marquer un commentaire comme réglé.
 - Chaque membre donne lui-même son visa sur un document. Un responsable du projet peut inscrire le visa qu’il a reçu d’un membre.
 
 ## Les profils
@@ -468,6 +469,7 @@ Une fiche en désaccord le dit aussi, juste sous son statut. Enregistrez d’abo
 ### Mentionner et confier
 
 - **Mentionner** : écrivez « @ » puis le nom dans un commentaire. La personne le retrouve dans **Rappels**, sous **Pour vous**.
+- **Répondre** : l’auteur du commentaire retrouve votre réponse au même endroit.
 - **Confier** : dans **Responsable**, choisissez le nom que la personne porte dans l’équipe. Elle voit l’élément dans **Mon travail**, sous
   **Confié par vos collègues**.
 - **Être prévenu** : si vous êtes dans une autre fenêtre, une notification dit combien de nouveautés vous attendent

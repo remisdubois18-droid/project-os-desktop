@@ -61,6 +61,7 @@ const TOGETHER: Readonly<Record<string, readonly (readonly string[])[]>> = {
   projects: [['method_key', 'method_version']],
   proposals: [['status', 'decided_at', 'decided_by', 'decision_note', 'decision_mode', 'decision_ref', 'decision_operation', 'result_item_id']],
   card_comments: [['version_id', 'place_page', 'place_x', 'place_y']],
+  card_comment_threads: [['settled_at', 'updated_at', 'updated_by']],
   checklist_items: [['done', 'done_at', 'done_by']],
   links: [['dep_type', 'lag_days']],
   board_card_covers: [['color', 'file_id']],

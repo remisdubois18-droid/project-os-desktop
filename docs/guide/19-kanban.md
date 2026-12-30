@@ -805,12 +805,31 @@ Vous pouvez modifier ou supprimer vos propres commentaires, pas ceux des autres.
 
 **À savoir :**
 
-- Un commentaire est du texte simple, de 2 000 signes au plus. Une adresse écrite n’est pas cliquable. Une carte en garde 500 au plus.
+- Un commentaire est du texte simple, de 2 000 signes au plus. Une carte en garde 500 au plus, réponses comprises.
 - Si l’application s’arrête pendant que vous écrivez, un bandeau vous le dit au retour. Ouvrez la fiche, puis **Reprendre ce commentaire**. Rien n’est
   publié sans vous.
 - Un commentaire supprimé laisse une ligne « Commentaire supprimé par… ». Son texte reste dans le Journal et dans les sauvegardes déjà faites.
 - Si vous fermez la fiche avant de publier, l’application vous demande **Continuer la saisie** ou **Quitter sans enregistrer**. Votre texte n’est perdu que dans le second cas.
 - Si vous travaillez seul et réinstallez l’application, vos anciens commentaires se lisent mais ne se modifient plus.
+
+### Répondre et marquer comme réglé
+
+- **Répondre** range votre texte sous le commentaire. Une réponse à une réponse va au même endroit.
+- **Réglé** replie le commentaire et ses réponses en une seule ligne. Un clic sur cette ligne montre tout, avec qui l’a réglé et quand.
+- **Rouvrir** remet le commentaire comme avant. Une nouvelle réponse le rouvre aussi. Pour répondre à un commentaire réglé, rouvrez-le d’abord.
+
+**À savoir :**
+
+- Toute personne qui peut commenter peut marquer comme réglé et rouvrir. Rien n’est supprimé.
+- Le nombre affiché sur la carte compte tous les commentaires, avec les réponses et ceux qui sont réglés. Seuls les supprimés n’y sont pas.
+- Si un commentaire est supprimé, ses réponses restent, sous la ligne « Commentaire supprimé par… ».
+
+### Ouvrir une adresse écrite dans un commentaire
+
+1. Écrivez l’adresse en entier, avec « https:// ».
+2. Une fois le commentaire publié, cliquez dessus. L’application montre l’adresse réelle et demande avant d’ouvrir votre navigateur.
+
+Le lien d’une fiche, pris avec **Copier le lien**, devient **Ouvrir la fiche** : elle s’ouvre dans l’application.
 
 ### Citer une personne
 

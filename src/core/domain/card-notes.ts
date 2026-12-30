@@ -2,8 +2,8 @@
  * Commentaires et pièces jointes d'une carte (D2B, UC-37, UC-42) : bornes et règles pures, sans état. Lu par le service, par
  * l'écran et par les essais : une seule source pour chaque borne. Ce fichier n'importe rien hors du noyau.
  *
- * Commentaire : texte brut, jamais interprété (ni mise en forme, ni lien cliquable). Les bornes sont proposées par D2B et
- * restent à ratifier ; les modifier ici suffit, aucun autre fichier n'écrit un chiffre.
+ * Commentaire : texte brut, gardé tel quel, sans mise en forme ; l'écran y reconnaît les mentions et les adresses (`text-links.ts`, D-1390).
+ * Les bornes sont proposées par D2B et restent à ratifier ; les modifier ici suffit, aucun autre fichier n'écrit un chiffre.
  */
 
 import { DIRECTION_CONTROLS } from './archive-paths';
@@ -52,6 +52,69 @@ export const COMMENT_PLACE_IMAGE_MESSAGE = 'Une image n’a qu’une page.';
 export function commentPlaceText(place: { version: number | null; page: number; kind: 'pdf' | 'image' | null }): string {
   const version = place.version === null ? 'd’une version absente de cet ordinateur' : `de la version ${place.version}`;
   return place.kind === 'image' ? `Sur l’image ${version}` : `Page ${place.page} ${version}`;
+}
+
+/* ------------------------------------------------------------------------------------------------ Réponses et fil réglé (D-1390) */
+
+export const REPLY_DELETED_MESSAGE = 'Ce commentaire a été supprimé : répondez à un autre commentaire.';
+export const REPLY_PLACE_MESSAGE = 'Une réponse suit l’endroit de son commentaire : elle n’en choisit pas un autre.';
+export const REPLY_ELSEWHERE_MESSAGE = 'Ce commentaire est sur un autre élément : rouvrez la fiche et recommencez.';
+export const THREAD_EMPTY_MESSAGE = 'Ce commentaire a été supprimé, et personne n’y a répondu : il n’y a rien à marquer comme réglé.';
+
+/** Ce qu'il faut savoir d'un commentaire pour le ranger. */
+export interface ThreadMember {
+  id: string;
+  /** Commentaire auquel il répond, tel qu'il est gardé. */
+  parentId: string | null;
+  createdAt: string;
+  deletedAt: string | null;
+}
+
+/**
+ * Commentaire sous lequel chacun se range : un seul niveau. Un commentaire dont le parent n'est pas là (pas encore arrivé, d'un autre élément) ou
+ * qui se répond en rond se lit à la première place, jamais caché.
+ */
+export function threadRoots(members: readonly ThreadMember[]): Map<string, string> {
+  const byId = new Map(members.map((m) => [m.id, m] as const));
+  const roots = new Map<string, string>();
+  for (const m of members) {
+    let at = m;
+    const seen = new Set([m.id]);
+    for (let up = at.parentId === null ? undefined : byId.get(at.parentId); up; up = up.parentId === null ? undefined : byId.get(up.parentId)) {
+      if (seen.has(up.id)) {
+        at = m;
+        break;
+      }
+      seen.add(up.id);
+      at = up;
+    }
+    roots.set(m.id, at.id);
+  }
+  return roots;
+}
+
+/**
+ * Le fil est-il réglé ? Une réponse écrite après le rouvre, même faite au même moment sur un autre ordinateur : personne ne doit la manquer. Un fil
+ * dont tout est supprimé n'est plus réglé, il ne reste rien à replier.
+ */
+export function threadSettled(members: readonly ThreadMember[], settledAt: string | null): boolean {
+  const living = members.filter((m) => m.deletedAt === null);
+  return settledAt !== null && living.length > 0 && living.every((m) => m.createdAt <= settledAt);
+}
+
+/** Fils dans l'ordre où ils ont commencé, chacun avec ses réponses dans l'ordre où elles sont écrites. */
+export function commentGroups<C extends { id: string; replyTo?: string }>(comments: readonly C[]): { root: C; replies: C[] }[] {
+  const ids = new Set(comments.map((c) => c.id));
+  const groups = new Map<string, { root: C; replies: C[] }>();
+  const isReply = (c: C): boolean => c.replyTo !== undefined && c.replyTo !== c.id && ids.has(c.replyTo);
+  for (const c of comments) if (!isReply(c)) groups.set(c.id, { root: c, replies: [] });
+  for (const c of comments) {
+    if (!isReply(c)) continue;
+    const group = groups.get(c.replyTo!);
+    if (group) group.replies.push(c);
+    else groups.set(c.id, { root: c, replies: [] });
+  }
+  return [...groups.values()];
 }
 
 /** Seul l'auteur modifie ou supprime son commentaire (aucune modération). Un auteur inconnu ne change rien. */

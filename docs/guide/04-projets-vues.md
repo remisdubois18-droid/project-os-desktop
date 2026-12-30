@@ -1020,7 +1020,7 @@ La même tâche a été notée deux fois ? Gardez-en une, sans perdre ce que l�
 3. Quand les deux ne disent pas la même chose, choisissez la bonne valeur. Un long texte ou une liste de choix peut garder les deux.
 4. Lisez ce qui suit et ce qui ne suit pas, puis cliquez sur **Fusionner**.
 
-- **Ce qui suit** : les informations qui manquaient, les étiquettes, les cases à cocher, les commentaires avec leur auteur et leur date,
+- **Ce qui suit** : les informations qui manquaient, les étiquettes, les cases à cocher, les commentaires et leurs réponses avec leur auteur et leur date,
   les pièces jointes, les personnes affectées, les liens, les déroulés, les réservations et les sous-éléments.
   Aussi ce que vous y avez posé pour vous : **Suivre**, vos rappels et sa place dans votre journée.
 - **Ce qui reste** : l’historique, l’avancement, le reste à faire, la couverture, les points de réunion de l’élément retiré, ses dates

@@ -4,7 +4,7 @@ import type { ChecklistList } from '../../src/core/contracts/api/checklists';
 import type { FieldValues, Item, Link } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { characterCount, COMMENT_TEXT_MAX } from '../../src/core/domain/card-notes';
-import { copiedComment, defaultKeep, dropRefusal, mergeableType, mergeDifferences, mergeLists, pairRefusal, planMerge, replannedBy, type MergeSide } from '../../src/core/merge/item-merge';
+import { copiedComment, copiedThreads, defaultKeep, dropRefusal, mergeableType, mergeDifferences, mergeLists, pairRefusal, planMerge, replannedBy, type MergeSide } from '../../src/core/merge/item-merge';
 import { simpleMethod } from '../../src/core/methods/builtin';
 
 const def = simpleMethod as MethodDefinition;
@@ -123,5 +123,11 @@ describe('listes et commentaires', () => {
     expect(made).toHaveLength(2);
     expect(made.every((t) => characterCount(t) <= COMMENT_TEXT_MAX && t.startsWith('Camille Martin, le 05/01/2027, sur A-2 :\n'))).toBe(true);
     expect(made.map((t) => t.split('\n')[1]).join('')).toBe(text);
+  });
+  it('les réponses suivent leur commentaire, un fil réglé le reste, un commentaire supprimé laisse ses réponses (D-1390)', () => {
+    const c = (id: string, text: string, more: object = {}) => ({ id, itemId: 'd', authorName: 'Camille', mine: true, text, createdAt: '2027-01-05T10:00:00Z', editedAt: null, deletedAt: null, deletedBy: null, ...more });
+    const parti = { text: '', deletedAt: '2027-01-06T10:00:00Z', deletedBy: 'Camille' };
+    const threads = copiedThreads([c('a', 'Un', { settled: { at: '2027-01-07T10:00:00Z', by: 'Camille' } }), c('b', 'Deux', parti), c('c', 'Réponse à deux', { replyTo: 'b' }), c('d', 'Réponse à un', { replyTo: 'a' }), c('e', '', parti)], 'A-2', (at) => at.slice(0, 10));
+    expect(threads.map((t) => [t.settled, t.texts.map((x) => x.split('\n')[1])])).toEqual([[true, ['Un', 'Réponse à un']], [false, ['Réponse à deux']]]);
   });
 });
