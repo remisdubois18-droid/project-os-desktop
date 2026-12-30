@@ -9,7 +9,7 @@
  *   dernière sous-tâche ; chacune garde donc une marge bornée par le successeur) ;
  * - les deux à la fois (deux parents reliés par « fin → début ») : aussi de chaque sous-tâche de l'un vers chaque sous-tâche de l'autre.
  * - lien qui **part** d'un parent par son début (« début → début », « début → fin »), quand les dates sont données (`startOf`, D-1238) : le même lien
- *   depuis la sous-tâche qui commence la première, puisqu'elle seule fixe ce début ; à égalité, chacune.
+ *   depuis la sous-tâche qui commence la première, puisqu'elle seule fixe ce début ; à égalité, chacune, sauf celle qui attend déjà ce lien (boucle).
  * Un lien « fin → fin » ou « début → fin » vers un parent reste posé sur le parent seul (sa barre, calculée par `wbs-rollup.ts`, est le début le plus
  * tôt et la fin la plus tardive de ses sous-tâches). Un lien entre une tâche et l'une de ses sous-tâches (refusé par
  * Microsoft Project) est retiré, de même qu'un lien posé sur une tâche hors du calcul (annulée). Un lien hérité est marqué `inherited` : le calcul
@@ -63,6 +63,8 @@ export function withParentLinks(
 
   const written: CriticalPathLink[] = [];
   const inherited: CriticalPathLink[] = [];
+  /** Liens tirés du début d'un parent, donc de ses dates : jamais au prix d'une boucle que les liens écrits n'ont pas. */
+  const dated: CriticalPathLink[] = [];
   for (const l of links) {
     if (l.external) {
       written.push(l);
@@ -75,12 +77,38 @@ export function withParentLinks(
     const type = l.type ?? 'fs';
     const timing = { ...(l.type ? { type: l.type } : {}), ...(l.lag ? { lag: l.lag } : {}) };
     const intoChildren = type === 'fs' || type === 'ss' ? descendants(l.succ) : [];
-    const fromChildren = type === 'fs' || type === 'ff' ? descendants(l.pred) : startOf ? firstBelow(l.pred, startOf) : [];
+    const byEnd = type === 'fs' || type === 'ff';
+    const fromChildren = byEnd ? descendants(l.pred) : startOf ? firstBelow(l.pred, startOf) : [];
+    const out = byEnd ? inherited : dated;
     for (const d of intoChildren) inherited.push({ pred: l.pred, succ: d, ...timing, inherited: true });
-    for (const d of fromChildren) inherited.push({ pred: d, succ: l.succ, ...timing, inherited: true });
-    if (type === 'fs' || type === 'ss') for (const a of fromChildren) for (const b of intoChildren) inherited.push({ pred: a, succ: b, ...timing, inherited: true });
+    for (const d of fromChildren) out.push({ pred: d, succ: l.succ, ...timing, inherited: true });
+    if (type === 'fs' || type === 'ss') for (const a of fromChildren) for (const b of intoChildren) out.push({ pred: a, succ: b, ...timing, inherited: true });
   }
-  return [...written, ...inherited.filter((l) => !computed || (computed.has(l.pred) && computed.has(l.succ)))];
+  const both = (l: CriticalPathLink): boolean => !computed || (computed.has(l.pred) && computed.has(l.succ));
+  const all = [...written, ...inherited.filter(both)];
+  if (dated.length === 0) return all;
+  const next = new Map<string, string[]>();
+  const follow = (l: CriticalPathLink) => (next.get(l.pred) ?? next.set(l.pred, []).get(l.pred)!).push(l.succ);
+  for (const l of all) if (!l.external) follow(l);
+  const reaches = (from: string, to: string): boolean => {
+    const seen = new Set([from]);
+    for (const stack = [from]; stack.length > 0; ) {
+      const x = stack.pop()!;
+      if (x === to) return true;
+      for (const y of next.get(x) ?? []) {
+        if (seen.has(y)) continue;
+        seen.add(y);
+        stack.push(y);
+      }
+    }
+    return false;
+  };
+  for (const l of dated) {
+    if (!both(l) || reaches(l.succ, l.pred)) continue;
+    all.push(l);
+    follow(l);
+  }
+  return all;
 }
 
 /**

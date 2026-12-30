@@ -64,9 +64,10 @@ export function planningMark(t: MarkedTask, day: PlanningDay = {}): PlanningMark
   const milestone = t.milestone && !t.summary;
   const lasting = milestone && days !== null && days > 0;
   const at = minutesOf(t.startTime);
+  const till = minutesOf(t.finishTime);
   const half = t.summary || milestone || t.elapsed || !days ? null : halfDaysOf(t, days, day, perDay);
   const mark: PlanningMark = {
-    ...(milestone && !lasting ? { milestone: true, ...(at !== null && at < NOON ? { morning: true as const } : {}) } : {}),
+    ...(milestone && !lasting ? { milestone: true, ...(at !== null && at < NOON && (till === null || till < NOON) ? { morning: true as const } : {}) } : {}),
     ...(lasting ? { milestoneDays: days } : {}),
     ...(t.inactive ? { inactive: true } : {}),
     ...(half ? { halfDays: half } : {}),

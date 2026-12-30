@@ -38,6 +38,8 @@ export function useLostDays(): { check(before: WorkcalState, after: WorkcalState
   const [open, setOpen] = useState(false);
   const [error, setError] = useState('');
   const turn = useRef(0);
+  /** Jours d'avant le premier enregistrement dont la recherche n'a pas encore répondu. */
+  const waiting = useRef<WorkcalState | null>(null);
 
   /** Rend vrai s'il reste quelque chose à montrer. */
   const find = async (before: WorkcalState, after: WorkcalState): Promise<boolean> => {
@@ -46,7 +48,10 @@ export function useLostDays(): { check(before: WorkcalState, after: WorkcalState
     try {
       const lost = await tasksLosingDays(call as CallFn, before, after, toIsoDate(new Date()));
       const some = count(lost) + lost.unread > 0;
-      if (mine === turn.current) setFound(some ? { before, after, lost } : null);
+      if (mine === turn.current) {
+        waiting.current = null;
+        setFound(some ? { before, after, lost } : null);
+      }
       return some;
     } catch (e) {
       if (mine === turn.current) setError(`Les tâches qui perdent des jours n’ont pas pu être cherchées : ${toApiError(e).message}`);
@@ -55,11 +60,12 @@ export function useLostDays(): { check(before: WorkcalState, after: WorkcalState
       if (mine === turn.current) setSearching(false);
     }
   };
-  // Une première recherche restée sans réponse compte encore : deux fermetures ajoutées de suite se comparent à l'état d'avant les deux.
+  // Une première recherche restée sans suite compte encore : deux fermetures ajoutées l'une après l'autre se comparent à l'état d'avant les deux.
   const check = (before: WorkcalState, after: WorkcalState) => {
     setDone(null);
     setError('');
-    return find(found?.before ?? before, after).then(() => undefined);
+    waiting.current ??= found?.before ?? before;
+    return find(waiting.current, after).then(() => undefined);
   };
   const keep = async (plans: readonly KeepPlan[], tasks: number): Promise<string | null> => {
     const refs = new Map(found!.lost.projects.flatMap((p) => [...p.ctx.projectItemIds].map((id) => [id, p.ctx.refOf(id)] as const)));
@@ -67,7 +73,10 @@ export function useLostDays(): { check(before: WorkcalState, after: WorkcalState
     if (!out.ok) {
       const why = `Rien n’a été écrit. ${out.why}`;
       // Les dates ont changé entre-temps : la liste est relue, la fenêtre reste ouverte s'il y a encore à choisir.
-      if (!(await find(found!.before, found!.after))) setError(why);
+      if (!(await find(found!.before, found!.after))) {
+        setError(why);
+        setOpen(false);
+      }
       return why;
     }
     const followers = plans.reduce((n, p) => n + p.followers.length, 0);

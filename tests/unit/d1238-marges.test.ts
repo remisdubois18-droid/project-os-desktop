@@ -53,6 +53,12 @@ describe('D-1238 : lien qui part du début d’une tâche découpée', () => {
     expect(links.filter((l) => l.inherited)).toEqual([{ pred: 'tot', succ: 'suite', type: 'ss', inherited: true }]);
     expect([float(tasks, 'tot', links).totalFloat, float(tasks, 'tard', links).totalFloat]).toEqual([0, 2]);
   });
+  it('à égalité, chacune, sauf celle qui attend déjà la suite : pas de boucle inventée', () => {
+    const same = tasks.map((t) => (t.id === 'tard' ? { ...t, start: '2027-02-01' } : t));
+    const links = withParentLinks(parentOf, [{ pred: 'parent', succ: 'suite', type: 'ss' }, { pred: 'suite', succ: 'tard', type: 'ss' }], undefined, (id) => same.find((t) => t.id === id)?.start ?? null);
+    expect(links.filter((l) => l.inherited).map((l) => l.pred)).toEqual(['tot']);
+    expect(criticalPath({ tasks: same, links, calendar: week }).excludedTasks).toEqual([]);
+  });
   it('sans les dates, il reste sur le parent (recalcul et gestes)', () => {
     expect(withParentLinks(parentOf, [{ pred: 'parent', succ: 'suite', type: 'ss' }]).filter((l) => l.inherited)).toEqual([]);
   });

@@ -104,7 +104,29 @@ describe('jalons d’un planning', () => {
     await run(path, KEEP);
     expect((await itemsByTitle()).get('Lancement')!.typeKey).toBe('action');
     // Un import plus tard avec le type des jalons : l'action déjà créée reste elle-même, jamais doublée.
-    expect((await preview(path, { ...KEEP, milestoneTypeKey: 'mise_en_production' })).counts).toMatchObject({ create: 0, unchanged: 4 });
+    const typed = { ...KEEP, milestoneTypeKey: 'mise_en_production' };
+    expect((await preview(path, typed)).counts).toMatchObject({ create: 0, unchanged: 4 });
+    // Ce jalon avance ou recule dans le fichier : l'action suit, toujours sur un seul jour.
+    for (const day of ['2027-03-03', '2027-03-10']) {
+      const moved = planning(PLANNING.map((t) => (t.uid === 3 ? { ...t, start: `${day}T17:00:00`, finish: `${day}T17:00:00` } : t)));
+      const p2 = await preview(moved, typed);
+      expect(p2.rows[2]).toMatchObject({ status: 'update', errors: [] });
+      expect(p2.rows[2]!.typeLabel).toBeUndefined();
+      await run(moved, typed);
+      expect((await itemsByTitle()).get('Local choisi')).toMatchObject({ typeKey: 'action', fields: { debut: day, echeance: day } });
+    }
+  });
+
+  it('un planning écrit par Project OS : le jalon est au soir de sa date, son lien garde son décalage', async () => {
+    const lancement = await app.call('items.create', { projectId, typeKey: 'mise_en_production', title: 'Lancement', fields: { debut: '2027-03-01' } });
+    const suite = await app.call('items.create', { projectId, typeKey: 'action', title: 'Aménager', fields: { debut: '2027-03-02', echeance: '2027-03-05' } });
+    await app.call('links.create', { projectId, fromId: suite.id, toId: lancement.id, kind: 'depends_on' });
+    const path = join(env.root, 'copie.xml');
+    await app.call('documents.exportProjectPlanXml', { projectId, viewKey: 'planning', targetPath: path });
+    const other = (await app.call('projects.create', { name: 'Copie', methodKey: 'builtin.simple' })).id;
+    const settings = { ...KEEP, milestoneTypeKey: 'mise_en_production' };
+    const p = await app.call('imports.preview', { target: { projectId: other }, sourcePath: path, typeKey: 'action', settings });
+    expect(p.links).toMatchObject({ created: 1, adjusted: 0 });
   });
 
   it('un « jalon » qui dure reste une tâche', async () => {
@@ -119,7 +141,14 @@ describe('ce que Project OS ne compte pas comme Microsoft Project', () => {
     const path = planning([{ ...PLANNING[1]!, after: 0 }, { uid: 5, name: 'Option abandonnée', start: '2027-03-01T08:00:00', finish: '2027-06-30T17:00:00', hours: 640, extra: '<Active>0</Active>' }]);
     const p = await preview(path, KEEP);
     expect(p.rows[1]).toMatchObject({ status: 'skip', allowed: ['create', 'skip'], warnings: [expect.stringContaining('Tâche désactivée')] });
-    expect((await preview(path, { ...KEEP, decisions: { 1: 'create' } })).rows[1]!.status).toBe('create');
+    const kept: ImportSettings = { ...KEEP, decisions: { 1: 'create' } };
+    expect((await preview(path, kept)).rows[1]!.status).toBe('create');
+    // Reprise puis annulée dans Project OS : le conseil de l'annuler n'est pas redonné.
+    await run(path, kept);
+    expect((await preview(path, KEEP)).rows[1]!.warnings).toEqual([expect.stringContaining('Annulez cet élément')]);
+    const item = (await itemsByTitle()).get('Option abandonnée')!;
+    await app.call('items.transition', { id: item.id, rev: item.rev, to: 'annulee' } as never);
+    expect((await preview(path, KEEP)).rows[1]!.warnings).toEqual([expect.not.stringContaining('Annulez cet élément')]);
   });
 
   it('deux jours d’un midi à un midi : trois journées, dit ligne par ligne', async () => {

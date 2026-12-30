@@ -112,6 +112,20 @@ describe('fermeture ajoutée après coup', () => {
     expect(planKeep(p, new Set()).writes).toEqual([]);
   });
 
+  it('la suite d’une tâche découpée est repoussée par son sous-élément ; une suivante que la personne ne peut pas changer reste, et c’est dit', async () => {
+    const lot = await make('Lot', '2027-05-07', '2027-05-11');
+    const dedans = await make('Dedans', '2027-05-07', '2027-05-11', { parentId: lot.id });
+    const suite = await make('Suite', '2027-05-12', '2027-05-14');
+    await waits(suite, lot);
+    const [before, after] = await close('2027-05-10', '2027-05-10');
+    const p = (await tasksLosingDays(call, before, after, TODAY)).projects[0]!;
+    expect(lines(p)).toEqual(['Dedans 2/3 2027-05-07 2027-05-12']);
+    expect(planKeep(p, all(p)).followers).toEqual([{ ref: suite.ref, title: 'Suite', from: { start: '2027-05-12', end: '2027-05-14' }, to: { start: '2027-05-13', end: '2027-05-18' } }]);
+    // Droits d'une équipe : le reste s'écrit quand même.
+    const limited = planKeep({ ...p, rightNote: () => 'Vous avez cette partie en lecture.' }, all(p));
+    expect(limited).toMatchObject({ writes: [{ item: { id: dedans.id } }], followers: [], notes: [`Les suivantes de ${dedans.ref} restent à leur date. Vous avez cette partie en lecture.`] });
+  });
+
   it('dit une date limite dépassée et une suivante qui ne bouge pas ; élément changé entre-temps : rien n’est écrit', async () => {
     const un = await make('Un', '2027-05-07', '2027-05-11');
     const deux = await make('Deux', '2027-05-12', '2027-05-14');
