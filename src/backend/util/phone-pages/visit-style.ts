@@ -38,5 +38,6 @@ summary{min-height:2.75rem;padding:.6rem 0;font-weight:600;cursor:pointer}
 .bar .help{margin-top:.25rem;text-align:center}
 .bar .warn{margin:0 0 .5rem;font-size:.9rem}
 .bar .summary{margin-bottom:.5rem}
+.elsewhere{margin-bottom:.75rem}
 .done .file{margin:0}
 `;

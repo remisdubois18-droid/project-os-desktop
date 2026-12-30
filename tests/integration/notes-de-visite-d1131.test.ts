@@ -147,6 +147,19 @@ describe('retour des notes', () => {
     expect(String((await get(visit.id)).fields.constats)).toContain(`${own}\n\nTemps sec.\nFuite`);
   });
 
+  it('deux points du même texte gardent chacun leur état (D-1257)', async () => {
+    const twice = await make('visite', 'Deux étages', { date_visite: '2026-12-15', constats: writeGrid('', [{ text: 'Éclairage', state: 'todo' }, { text: 'Éclairage', state: 'todo' }, { text: 'Issue', state: 'todo' }]) });
+    const { path } = await app.call('visits.exportSheet', { projectId, visitId: twice.id, withOpen: false, targetPath: join(env.root, 'd.html') });
+    expect([...readFileSync(path, 'utf8').matchAll(/data-point="([^"]*)"/g)].map((m) => m[1])).toEqual(['Éclairage', 'Éclairage (2)', 'Issue']);
+    const back = notes({ visitId: twice.id, notes: '', reserves: [], photos: [], points: [{ text: 'Éclairage (2)', state: 'ko' }] });
+    expect((await app.call('visits.readNotes', { projectId, filePath: put(back) })).points).toEqual([{ text: 'Éclairage (2)', from: 'todo', to: 'ko' }]);
+    await bring(back);
+    const grid = async () => readGrid(String((await get(twice.id)).fields.constats)).points;
+    expect(await grid()).toEqual([{ text: 'Éclairage', state: 'todo' }, { text: 'Éclairage', state: 'ko' }, { text: 'Issue', state: 'todo' }]);
+    await bring({ ...back, points: [{ text: 'Éclairage', state: 'ok' }, { text: 'Éclairage (2)', state: 'ko' }] });
+    expect((await grid()).map((p) => p.state)).toEqual(['ok', 'ko', 'todo']);
+  });
+
   it('dit une réserve corrigée sur le téléphone après son import', async () => {
     await bring(notes());
     const later = notes();
