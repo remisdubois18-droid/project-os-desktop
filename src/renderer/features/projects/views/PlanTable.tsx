@@ -7,7 +7,8 @@
  * - Aucune écriture ici : chaque saisie est rendue à la vue, qui la vérifie, l'écrit et offre « Annuler ».
  * - Tout le tableau se parcourt et se corrige au clavier seul : la case corrigée garde le focus pendant l'écriture, si elle échoue et si sa ligne change de place.
  */
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
+import { useSheetOrder } from '../sheet-order';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import { LateWords } from '../../../components/overdue';
 import { Sign } from '../../../components/icons';
 import { formatDateFr } from '../../../../core/domain/dates';
@@ -110,6 +111,7 @@ function heldPlace(rows: readonly PlanTableRow[], held: Held | null): number {
 }
 
 export function PlanTable(p: PlanTableProps) {
+  useSheetOrder(useMemo(() => p.rows.filter((r) => !r.phase).map((r) => r.id), [p.rows]));
   const pane = useRef<HTMLDivElement>(null);
   const held = useRef<Held | null>(null);
   const [view, setView] = useState({ top: 0, height: 600 });

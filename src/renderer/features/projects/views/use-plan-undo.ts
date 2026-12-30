@@ -2,6 +2,7 @@
  * Annuler et rétablir les gestes du planning (D-940, UC-16) : la suite (`plan-undo-stack.ts`) tenue par l'écran ouvert, et ses raccourcis. Ctrl + Z annule,
  * Ctrl + Y ou Ctrl + Maj + Z rétablit ; hors d'un champ de saisie et hors d'une fenêtre, comme sur le Kanban (D-605).
  */
+import { keyForWindow } from '../../../components/covering-window';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import { lastGestures } from '../../../components/undo/last-gestures';
@@ -56,7 +57,7 @@ export function useUndoKeys(active: boolean, go: (way: UndoWay) => void): void {
       const way = undoKey(e);
       if (!way) return;
       const target = e.target instanceof HTMLElement ? e.target : null;
-      if (target?.closest('input:not([type="checkbox"], [type="radio"]), textarea, select, [contenteditable="true"]') || document.querySelector('[role="dialog"]')) return;
+      if (target?.closest('input:not([type="checkbox"], [type="radio"]), textarea, select, [contenteditable="true"]') || keyForWindow(target)) return;
       e.preventDefault();
       latest.current(way);
     };

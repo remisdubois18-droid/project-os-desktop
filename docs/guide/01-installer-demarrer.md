@@ -280,6 +280,7 @@ Certains écrans ont plusieurs présentations. Choisissez la vôtre dans **Param
 | Éditeur de modèles | **Blocs, page, réglages**, **Outils en haut** ou **Page seule** |
 | Commentaires sur un PDF ou une image | **À côté de la page** ou **En bulle, sur la page** |
 | Page d’un formulaire à remplir | **Feuille**, **Cartes** ou **Deux colonnes** |
+| Fiche d’un élément | **Au centre** ou **À côté de la page** |
 
 Pour le menu de gauche :
 

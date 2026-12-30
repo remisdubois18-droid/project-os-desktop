@@ -10,9 +10,9 @@
  * transitions, phases, références, propositions). La liste des objets et l'historique restent des lectures.
  */
 import { missingRaidParts } from '../../../core/raid/config';
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { ChangeNotice } from '../../../core/contracts/entities';
+import type { ChangeNotice, Item } from '../../../core/contracts/entities';
 import type { ViewDef } from '../../../core/contracts/method';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -42,6 +42,7 @@ import { CopyBanner, CopyItemView, CopyItemsTable, CopyProjectSheet } from './co
 import { copyScopeCount, isCopy, methodHeaderLabel, methodHeaderTitle } from './copy-text';
 import { PhaseStepper, PhasesTab } from './PhasesTab';
 import { ItemEditor, type EditorTarget } from './ItemEditor';
+import { useSheetSteps } from './sheet-order';
 import { ModulePanels } from './module-panels';
 import { ProjectHistory } from './ProjectHistory';
 import { StatusRepeatWatcher } from './status-repeat/StatusRepeatWatcher';
@@ -104,6 +105,8 @@ function renderView(view: ViewDef, ctx: ProjectContext) {
       return <GalleryView key={`${ctx.project.id}\u0000${view.key}`} view={view} ctx={ctx} />;
   }
 }
+
+const NO_ITEMS: readonly Item[] = [];
 
 export function ProjectPage({
   projectId,
@@ -310,6 +313,9 @@ export function ProjectPage({
       if (!document.activeElement || document.activeElement === document.body) heading.current?.focus();
     }, 0);
   };
+
+  const showItem = useCallback((id: string) => afterLeaveGuards(() => setEditor({ mode: 'edit', itemId: id })), []);
+  const steps = useSheetSteps({ itemId: editor?.mode === 'edit' ? editor.itemId : null, items: items.data ?? NO_ITEMS, projectId, route, open: showItem, navigate });
 
   // Lien profond arrivé pendant que la page reste montée (autre onglet du même projet) ou changement de
   // projet : le repère demandé gagne ; sans lien, la mémoire du projet (vidée pour un autre projet).
@@ -567,6 +573,8 @@ export function ProjectPage({
             projectId={project.id}
             readOnly={followupReadOnlyReason(project, def, editingItem?.typeKey) ?? itemReadOnlyReason(project, def, editingItem?.typeKey ?? (editor.mode === 'edit' ? '' : editor.typeKey))}
             teamRights={project.teamRights}
+            steps={steps}
+            placeable
             deleteNote={editingItem ? itemRightNote(project, def, editingItem.typeKey, 'delete') : null}
             onClose={closeEditor}
             onSaved={(saved) => {

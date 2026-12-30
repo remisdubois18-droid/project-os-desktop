@@ -12,7 +12,7 @@ import { api, setupFree } from './helpers/t6-colonnes';
 const titres = (page: Page) => page.locator('.view-list thead .th-sort');
 const titre = (page: Page, nom: string) => page.locator('.view-list thead th').filter({ hasText: nom });
 const noms = async (page: Page) => (await titres(page).allTextContents()).map((t) => t.replace(/\s*(tri \d)?\s*$/, '').trim());
-const refs = (page: Page) => page.locator('.view-list tbody tr[data-item-ref]').evaluateAll((l) => l.map((r) => (r as HTMLElement).dataset.itemRef));
+const refs = (page: Page) => page.locator('.view-list tbody tr[data-item-ref]').evaluateAll((l) => l.map((r) => r.getAttribute('data-item-ref')));
 const largeur = async (l: Locator) => Math.round((await l.boundingBox())!.width);
 async function tirer(page: Page, de: [number, number], vers: [number, number], avantDeLacher?: () => Promise<unknown>): Promise<void> {
   await page.mouse.move(...de);
@@ -127,7 +127,7 @@ test('liste : colonnes rangées et élargies à la souris, plusieurs tris, group
     await expect.poll(() => noms(page)).toEqual([...la.slice(0, -2), la.at(-1), la.at(-2)]);
     await titre(page, 'Responsable').getByRole('button').click();
     await titre(page, 'Titre').getByRole('button').click({ modifiers: ['Shift'] });
-    await expect.poll(() => page.locator('.view-list tbody tr[data-item-ref]').evaluateAll((l) => l.map((r) => (r as HTMLElement).dataset.itemRef))).toEqual(['A-3', 'A-2', 'A-1', 'A-4']);
+    await expect.poll(() => page.locator('.view-list tbody tr[data-item-ref]').evaluateAll((l) => l.map((r) => r.getAttribute('data-item-ref')))).toEqual(['A-3', 'A-2', 'A-1', 'A-4']);
     const de = await milieu(titre(page, 'Titre').locator('.col-edge'));
     const avant = await largeur(titre(page, 'Titre'));
     await tirer(page, de, [de[0] + 50, de[1]]);

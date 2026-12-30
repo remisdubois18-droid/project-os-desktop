@@ -16,6 +16,7 @@
  */
 import {
   Heading,
+  PanelRight,
   Pilcrow,
   Columns2,
   Square,
@@ -292,6 +293,8 @@ const SIGNS = {
   timer: Timer,
   bell: Bell,
   back: ChevronLeft,
+  aside: PanelRight,
+  centered: Square,
   'block-title': Heading,
   'block-text': Pilcrow,
   'block-table': Table,
