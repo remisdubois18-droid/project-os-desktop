@@ -52,7 +52,7 @@ function TechCell({ cell }: { cell: MatrixCell }) {
 }
 
 /** Mentions de fabrication : fichiers et essais du dépôt, recette, références de décision, d'écart et de chantier. */
-const MAKING = /`|\bde R\b|\bprimitives des connecteurs\b|npm run|\.(?:test|spec)\.ts|tests\/|\be2e\b|\brecette\b|\b(?:ADR|D|EC|FMT|L|LIV|R)-[A-Z0-9]|\bmission \d|\bchantier\b|\bcoordination\b|convertisseur simulé|\bqualification\b|qualifié|témoin|\btests? de\b|\bDebian\b|épinglé/iu;
+const MAKING = /`|\bF[1-3]\b|\bde R\b|\bprimitives des connecteurs\b|npm run|\.(?:test|spec)\.ts|tests\/|\be2e\b|\brecette\b|\b(?:ADR|D|EC|FMT|L|LIV|R)-[A-Z0-9]|\bmission \d|\bchantier\b|\bcoordination\b|convertisseur simulé|\bqualification\b|qualifié|témoin|\btests? de\b|\bDebian\b|épinglé/iu;
 
 /**
  * Détail ou limite d'un format, sans ses mentions de fabrication : une parenthèse qui en porte une est retirée, puis chaque
@@ -60,7 +60,8 @@ const MAKING = /`|\bde R\b|\bprimitives des connecteurs\b|npm run|\.(?:test|spec
  * tout autre nom entre accents graves est un nom de code. Texte vide : rien pour la personne.
  */
 export function personText(source: string): string {
-  const text = source.replace(/`(\.[a-z0-9]{1,8})`/giu, '$1');
+  // Un code de fidélité collé à un nom (« Normalisation F3 des classeurs ») s'en va seul ; ailleurs, il emporte sa parenthèse ou sa phrase.
+  const text = source.replace(/`(\.[a-z0-9]{1,8})`/giu, '$1').replace(/(\p{L}) F[1-3]\b/gu, '$1');
   let out = '';
   let inside = '';
   let depth = 0;
