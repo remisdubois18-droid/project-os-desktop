@@ -789,7 +789,8 @@ Ces trois rubriques paraissent quand la méthode du projet suit la charge. Sinon
 
 ### Voir qui a trop de travail
 
-1. Sur chaque élément, renseignez la charge, le responsable, le début et l’échéance.
+1. Sur chaque élément, renseignez la charge, le responsable, le début et l’échéance. Pour ne pas deviner la charge, voyez
+   [Abaques : estimer une charge](08-documents-modeles.md#abaques-estimer-une-charge).
 2. Ouvrez **Charge**. Le tableau a une ligne par personne et une colonne par semaine ou par mois.
 3. Saisissez la **capacité** de la personne : ce qu’elle peut faire en une période, par exemple 5 j par semaine. Cliquez sur **Enregistrer**.
 

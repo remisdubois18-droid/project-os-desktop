@@ -498,6 +498,8 @@ const INTEGRATED: Record<string, string> = {
   'projecttemplates.0001_modeles_de_projet': 'bfae98eb0f4a2b9dfedf76249ab63629c3bd7d2bfbc4e1c72c19f2b575f2d515',
   // D-714 (2026-12-27) : modèles de page, de rapport, de sondage et de tâche, table neuve (DDL seul).
   'worktemplates.0001_autres_modeles': '0b72d23215169cb2164597c8e0bb71ac5cad85c32aefe46c7e8f36482ccc75b0',
+  // D-1345 (2026-12-30) : une sorte de plus, table refaite ligne à ligne, déclencheurs des autres modules remis.
+  'worktemplates.0002_abaques': '282a37a59dd96dabb887cf82b5c64a7ce9feb0126784b894177f88decb74138d',
   // D-738 (2026-12-27) : versions précédentes des modèles, table neuve et ses quatre déclencheurs.
   'bookings.0001_materiel_et_salles': '4ea3fc6413833da9865dd83fae4995036bc195c826146d40921e201f6a9f63d8',
   // D-820 (2026-12-29) : lien entre les réservations faites en une fois, une colonne et son index (DDL seul).

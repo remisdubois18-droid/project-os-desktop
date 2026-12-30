@@ -319,7 +319,7 @@ const CODE_WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'portfolio_requests.status': REQUEST_STATUS_LABELS,
   'portfolio_requests.urgency': REQUEST_URGENCY_LABELS,
   'diagram_templates.kind': { mindmap: 'Carte d’idées', procedure: 'Procédure', orgchart: 'Organigramme', whiteboard: 'Tableau blanc' },
-  'work_templates.kind': { page: 'Page', report: 'Rapport', survey: 'Sondage', task: 'Tâche et sous-tâches' },
+  'work_templates.kind': { page: 'Page', report: 'Rapport', survey: 'Sondage', task: 'Tâche et sous-tâches', abacus: 'Abaque' },
   'runsheet_steps.track': RUNSHEET_TRACK_LABELS,
   'runsheet_steps.kind': RUNSHEET_KIND_LABELS,
   'runsheet_steps.decision': RUNSHEET_DECISION_LABELS,
