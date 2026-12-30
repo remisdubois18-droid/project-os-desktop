@@ -127,8 +127,9 @@ class Days {
     return this.upTo(d - 1) + 1;
   }
   at(rank: number): number {
-    if (rank >= this.day.length) this.read(0, rank + 1);
-    return this.day[Math.min(Math.max(rank, 0), this.day.length - 1)]!;
+    const from = Math.max(rank, 0);
+    if (from >= this.day.length) this.read(0, from + 1);
+    return this.day[Math.min(from, this.day.length - 1)]!;
   }
   /** Dernier jour de travail au plus tard `d` ; `d` s'il n'y en a aucun. */
   last(d: number): number {
