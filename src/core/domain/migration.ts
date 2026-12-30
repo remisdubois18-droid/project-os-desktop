@@ -16,6 +16,7 @@ import type { GivenBack } from './migration-back';
 import { evaluateRules } from './rules';
 import { plural } from './text';
 import { isLinkField, linkedIds } from './link-fields';
+import { definitionsFor } from './signed-amount';
 // BAO-8, relance 1 de 4a (D-271, CH-215) : données de l'outil d'une ligne budgétaire, gardées si le type reste budgétaire.
 import { toolFields } from './tool-fields';
 
@@ -39,9 +40,10 @@ function carried(from: FieldDef | undefined, to: FieldDef, value: FieldValue): F
 export function migrateFieldValues(fromDefs: FieldDef[], toDefs: FieldDef[], values: FieldValues, title = '', given: FieldValues = {}): MigratedValues {
   const out: FieldValues = {};
   const dropped: { field: string; value: FieldValue }[] = [];
+  const places = definitionsFor(toDefs, values);
   for (const [key, value] of Object.entries(values)) {
     if (Object.hasOwn(given, key)) continue;
-    const def = toDefs.find((d) => d.key === key);
+    const def = places.find((d) => d.key === key);
     if (!def) {
       dropped.push({ field: key, value });
       continue;

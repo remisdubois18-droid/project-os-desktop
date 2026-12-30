@@ -32,6 +32,7 @@ import { plural } from '../domain/text';
 import { formatMoney, roundAmount } from '../finance/format';
 import { withUnit } from '../domain/spacing';
 import { invoiceAmounts, num, orderPending } from './amounts';
+import { CREDIT_LABEL, isCreditNote } from './credit-notes';
 import { installmentsOf, lastPaymentOf } from './payments';
 import { basisCurrency, trackedCurrency, trackedItems, VAT_BASIS_LABELS, type Vat } from '../vat';
 import { computeFollowUp, EMPTY_FOLLOW_UP, type AgreementHistory } from './follow-up';
@@ -203,12 +204,13 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
       note(previous);
       const d = cfg.dateField ? i.fields[cfg.dateField] : undefined;
       const paid = cfg.kind === 'invoice' && cfg.paymentDateField ? i.fields[cfg.paymentDateField] : undefined;
+      const credit = cfg.kind === 'invoice' && isCreditNote(i.fields);
       return {
         id: i.id,
         ref: i.ref,
         title: i.title,
         typeKey: i.typeKey,
-        typeLabel: type?.label ?? i.typeKey,
+        typeLabel: credit ? CREDIT_LABEL : (type?.label ?? i.typeKey),
         kind: cfg.kind,
         state: i.state,
         stateLabel: st.label,
@@ -226,6 +228,7 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
         previousId: previous.id,
         withoutOrder: cfg.kind === 'invoice' && !!cfg.orderField && previous.id === null,
         followed: null,
+        ...(credit ? { credit: true as const } : {}),
       };
     })
     .sort(byRef);
@@ -324,6 +327,8 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
         if (empty) parts.push(`${plural(empty, `${k.one} sans montant, comptée`, `${k.many} sans montant, comptées`)} pour 0`);
         if (cancelled) parts.push(plural(cancelled, `${k.one} annulée, non comptée`, `${k.many} annulées, non comptées`));
         if (key === 'ordered' && waiting.length) parts.push(`${plural(waiting.length, 'commande pas encore passée, non comptée', 'commandes pas encore passées, non comptées')} (${money(pending)})`);
+        const credits = list.filter((p) => p.credit).length;
+        if (credits) parts.push(`dont ${plural(credits, 'avoir, en moins', 'avoirs, en moins')}`);
         if (key === 'invoiced' && list.some((p) => p.amount !== null && p.net !== roundAmount(p.amount))) parts.push('acomptes déduits et pénalités retirés');
         const value = key === 'ordered' ? ordered : invoiced;
         ex.push({ key, label, value, text: `${parts.join(' ; ')} = ${money(value)}.` });
@@ -429,7 +434,7 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
 
   /* Alertes des pièces : facture sans commande (comptée en réalisé, signalée). */
   for (const p of pieces) {
-    if (p.withoutOrder && !p.excluded) alerts.push({ level: 'warning', kind: 'without_order', itemId: p.id, message: `${p.ref} « ${p.title} » : facture sans commande liée (comptée dans le facturé).` });
+    if (p.withoutOrder && !p.excluded && !p.credit) alerts.push({ level: 'warning', kind: 'without_order', itemId: p.id, message: `${p.ref} « ${p.title} » : facture sans commande liée (comptée dans le facturé).` });
   }
 
   const followUp = computeFollowUp(def, config, live, pieces, today, currency, history, vat && { vat, written: new Map(written.map((i) => [i.id, i])) });

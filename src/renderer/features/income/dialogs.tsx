@@ -12,7 +12,7 @@ import { useQuery } from '../../api/hooks';
 import { Money } from '../../components/money';
 import { FormField } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
-import { Dialog } from '../../components/gesture-dialog';
+import { Dialog, NOT_PASSED } from '../../components/gesture-dialog';
 import type { ProjectContext } from '../types';
 
 /** « 1 250,50 » → 1250.5 ; vide ou illisible → `null`. */
@@ -63,7 +63,7 @@ export function ReceiveDialog({ ctx, config, currency, today, row, item, onClose
         <input id={`${id}-sum`} inputMode="decimal" value={sum} onChange={(e) => setSum(e.target.value)} data-autofocus="" />
       </FormField>
       {dated && (
-        <FormField label="Reçue le" htmlFor={`${id}-date`} required error={future ? 'Ce jour n’est pas encore passé.' : undefined}>
+        <FormField label="Reçue le" htmlFor={`${id}-date`} required error={future ? NOT_PASSED : undefined}>
           <input id={`${id}-date`} type="date" max={today} value={date} onChange={(e) => setDate(e.target.value)} />
         </FormField>
       )}
