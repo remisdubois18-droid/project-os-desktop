@@ -16,7 +16,7 @@ import { ScreenExportButton } from '../../../components/print/ScreenExportDialog
 import { plural } from '../../../components/text';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
-import { NEW_FORM_ANCHOR, sectionAnchorOf, useNavigation } from '../../../shell/navigation';
+import { NEW_FORM_ANCHOR, readFormAnchor, sectionAnchorOf, useNavigation } from '../../../shell/navigation';
 import { SharingNote } from '../SharingNote';
 import { Rules, todayIso } from '../shared';
 import { AnswerTag, costLabel, scoreLabel, StatusTag } from './request-text';
@@ -82,7 +82,7 @@ export function RequestsPage() {
   const [newForm] = useState(() => sectionAnchorOf(route, 'requests') === NEW_FORM_ANCHOR);
   const [opening, setOpening] = useState<{ id: string; deciding?: RequestOutcome | boolean } | null>(() => {
     const id = sectionAnchorOf(route, 'requests');
-    return id && id !== NEW_FORM_ANCHOR ? { id } : null;
+    return id && id !== NEW_FORM_ANCHOR && !readFormAnchor(id) ? { id } : null;
   });
   const all = useMemo(() => requests.data?.requests ?? [], [requests.data]);
   // Le tableau montre toutes les colonnes : seul le filtre « en retard » et la recherche y comptent.
@@ -195,7 +195,7 @@ export function RequestsPage() {
         </>
       )}
       <OtherActions label="Faire remplir une demande par quelqu’un qui n’a pas Project OS" testId="demand-forms" openWhen={newForm}>
-        <FormsPanel projectId={null} startNew={newForm} onMade={(id) => setOpening({ id })} />
+        <FormsPanel projectId={null} startNew={newForm} show={readFormAnchor(sectionAnchorOf(route, 'requests'))} onMade={(id) => setOpening({ id })} />
       </OtherActions>
       {creating && (
         <RequestFormDialog

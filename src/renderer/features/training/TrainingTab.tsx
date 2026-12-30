@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react';
 import { toIsoDate } from '../../../core/domain/dates';
 import { findType } from '../../../core/domain/method-model';
 import { itemWritable } from '../../../core/domain/project-writable';
-import { PERSON_STATUS_LABELS, resolveTrainingConfig, sessionsToClose, toConvoke, trainingFigures, trainingOverview, type CourseRow, type PersonCell, type PersonStatus, type SessionRow } from '../../../core/training';
+import { PERSON_STATUS_LABELS, resolveTrainingConfig, sessionClashes, sessionClashText, sessionsToClose, toConvoke, trainingFigures, trainingOverview, type CourseRow, type PersonCell, type PersonStatus, type SessionClash, type SessionRow } from '../../../core/training';
 import { formatDate } from '../../components/dates';
 import { KeyFigures } from '../../components/KeyFigures';
 import { MoreHelp } from '../../components/MoreHelp';
@@ -27,7 +27,8 @@ function useOverview(ctx: ProjectContext) {
   const state = useMemo(() => resolveTrainingConfig(def), [def]);
   const today = toIsoDate(new Date());
   const overview = useMemo(() => (state.config ? trainingOverview(def, state.config, ctx.items, today) : null), [def, state, ctx.items, today]);
-  return { state, today, overview };
+  const clashes = useMemo(() => (overview ? sessionClashes(overview) : new Map<string, SessionClash[]>()), [overview]);
+  return { state, today, overview, clashes };
 }
 
 const datesOf = (s: Pick<SessionRow, 'date' | 'end'>) => (!s.date ? 'Date à fixer' : s.end ? `du ${formatDate(s.date)} au ${formatDate(s.end)}` : formatDate(s.date));
@@ -42,7 +43,7 @@ function Seats({ s }: { s: SessionRow }) {
   );
 }
 
-function Course({ ctx, course, may, onEnroll, onAttend, onConvoke }: { ctx: ProjectContext; course: CourseRow; may: { session: string | null; register: boolean }; onEnroll: (session: string) => void; onAttend: (s: SessionRow) => void; onConvoke: (s: SessionRow) => void }) {
+function Course({ ctx, course, clashes, may, onEnroll, onAttend, onConvoke }: { ctx: ProjectContext; course: CourseRow; clashes: ReadonlyMap<string, SessionClash[]>; may: { session: string | null; register: boolean }; onEnroll: (session: string) => void; onAttend: (s: SessionRow) => void; onConvoke: (s: SessionRow) => void }) {
   const sessionName = (may.session && findType(ctx.method.definition, may.session)?.label) ?? 'Session';
   const trained = course.people.filter((p) => p.cell.status === 'trained').length;
   const waiting = course.people.filter((p) => p.cell.status === 'to_place' || p.cell.status === 'absent');
@@ -135,6 +136,11 @@ function Course({ ctx, course, may, onEnroll, onAttend, onConvoke }: { ctx: Proj
                     <td>
                       {datesOf(s)}
                       {(s.hours || s.place) && <div className="small muted">{[s.hours, s.place].filter(Boolean).join(', ')}</div>}
+                      {clashes.get(s.id)?.map((c) => (
+                        <div key={c.id} className={`small ${c.sure ? 'training-over' : 'muted'}`} data-clash={c.ref}>
+                          {sessionClashText(c)}
+                        </div>
+                      ))}
                     </td>
                     <td>{s.cancelled ? <span className="muted">—</span> : <Seats s={s} />}</td>
                     <td>
@@ -195,7 +201,7 @@ function Cell({ ctx, cell, person, course }: { ctx: ProjectContext; cell: Person
 }
 
 export function TrainingTab({ ctx }: { ctx: ProjectContext }) {
-  const { state, today, overview: o } = useOverview(ctx);
+  const { state, today, overview: o, clashes } = useOverview(ctx);
   const [tab, setTab] = useState<'courses' | 'people'>('courses');
   const [show, setShow] = useState<'' | 'missing'>('');
   const [enrolling, setEnrolling] = useState<{ course: string; session: string } | null>(null);
@@ -255,7 +261,7 @@ export function TrainingTab({ ctx }: { ctx: ProjectContext }) {
             {tab === 'courses' ? (
               <div className="training-courses">
                 {o.courses.map((c) => (
-                  <Course key={c.id} ctx={ctx} course={c} may={may} onEnroll={(s) => setEnrolling({ course: c.id, session: s })} onAttend={(s) => setAttending(s.id)} onConvoke={(s) => setConvoking(s.id)} />
+                  <Course key={c.id} ctx={ctx} course={c} clashes={clashes} may={may} onEnroll={(s) => setEnrolling({ course: c.id, session: s })} onAttend={(s) => setAttending(s.id)} onConvoke={(s) => setConvoking(s.id)} />
                 ))}
               </div>
             ) : o.people.length === 0 ? (
@@ -315,13 +321,18 @@ export function TrainingTab({ ctx }: { ctx: ProjectContext }) {
 
 /** Encart du tableau de bord : les chiffres de l'onglet, puis les présences à noter et les formations à refaire. */
 export function TrainingCard({ ctx }: { ctx: ProjectContext }) {
-  const { overview: o } = useOverview(ctx);
+  const { overview: o, clashes } = useOverview(ctx);
   const courses = o?.courses.filter((c) => !c.cancelled) ?? [];
   const lines = o
     ? [
         ...courses.flatMap((c) => {
           const n = c.people.filter((p) => p.cell.status === 'redo').length;
           return n > 0 ? [{ id: c.id, text: `${c.title} : à refaire pour ${plural(n, 'personne', 'personnes')}`, danger: true }] : [];
+        }),
+        // Une fois par paire : la première des deux sessions le dit.
+        ...courses.flatMap((c) => c.sessions).flatMap((s) => {
+          const others = (clashes.get(s.id) ?? []).filter((x) => x.sure && s.ref.localeCompare(x.ref, 'fr', { numeric: true }) < 0);
+          return others.length > 0 ? [{ id: s.id, text: `${s.title} : mêmes personnes, en même temps que ${others.map((x) => x.ref).join(', ')}` }] : [];
         }),
         ...sessionsToClose(o).map((s) => ({ id: s.id, text: `${s.title} : présences à noter${s.date ? ` (${formatDate(s.date)})` : ''}` })),
         ...courses.flatMap((c) => c.sessions.filter((s) => !s.cancelled && !s.past && s.left !== null && s.left < 0).map((s) => ({ id: s.id, text: `${s.title} : ${plural(-s.left!, 'personne', 'personnes')} de trop` }))),

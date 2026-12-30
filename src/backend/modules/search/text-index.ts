@@ -38,13 +38,14 @@ import { projectFoldersOf } from '../../workspace/project-folders';
 import { fieldTexts, itemSkip, parseFields } from './field-text';
 import type { SheetRow, StepRow } from '../../../core/runsheets/rows';
 import { sheetTexts, supplierTexts, thingTexts, type FieldText, type SupplierRow, type ThingRow } from './shared-rows';
+import { bookingTexts, formTexts, modelTexts, reminderTexts } from './placed-rows';
 import { SQL } from './sources';
 import { spokenText } from './spoken-rows';
 
 /** Familles de sources de l'index (une version de document est une source à part entière). */
-export type IndexKind = 'project' | 'item' | 'comment' | 'case' | 'version' | 'cardfile' | 'meetingfile' | 'supplier' | 'thing' | 'runsheet' | 'spoken';
+export type IndexKind = 'project' | 'item' | 'comment' | 'case' | 'version' | 'cardfile' | 'meetingfile' | 'supplier' | 'thing' | 'runsheet' | 'spoken' | 'booking' | 'form' | 'reminder' | 'model';
 
-/** « Projet » des sources de l'Espace de travail (fournisseurs, salles et matériel). */
+/** « Projet » des sources de l'Espace de travail (fournisseurs, salles et matériel, modèles de projet, et ce qui n'a pas de projet ici). */
 export const NO_PROJECT_ID = '';
 
 /** Candidats d'une requête : par projet, identifiants des sources par famille. */
@@ -63,6 +64,8 @@ interface TriggerSpec {
   marks: string[];
   /** Colonnes dont la modification déclenche (UPDATE OF) ; toutes par défaut. */
   updateOf?: string[];
+  /** Seuls événements suivis ; tous par défaut. */
+  only?: readonly ('INSERT' | 'UPDATE' | 'DELETE')[];
 }
 
 const mark = (kind: IndexKind, idExpr: string): string => `INSERT OR IGNORE INTO search_dirty (kind, source_id) VALUES ('${kind}', ${idExpr});`;
@@ -90,6 +93,12 @@ const TRIGGERS: readonly TriggerSpec[] = [
   { table: 'bookings_things', marks: [mark('thing', 'R.id')] },
   { table: 'runsheets', marks: [mark('runsheet', 'R.id')] },
   { table: 'runsheet_steps', marks: [mark('runsheet', 'R.runsheet_id')] },
+  // D-1380. Le projet d'une réservation peut arriver après elle : elle change alors de place.
+  { table: 'bookings_slots', marks: [mark('booking', 'R.id')] },
+  { table: 'projects', only: ['INSERT', 'DELETE'], marks: ["INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'booking', id FROM main.bookings_slots WHERE project_id = R.id;"] },
+  { table: 'form_defs', marks: [mark('form', 'R.id')] },
+  { table: 'personal_reminders', marks: [mark('reminder', 'R.id')] },
+  { table: 'project_templates', marks: [mark('model', 'R.id')] },
   // Une version nouvelle, ou supprimée, change celle qui est cherchée : toutes celles de l'enregistrement sont relues.
   { table: 'recording_transcripts', marks: [mark('spoken', 'R.id'), "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'spoken', id FROM main.recording_transcripts WHERE recording_id = R.recording_id;"] },
   // D-1084 : texte reconnu d'un scan, gardé par empreinte.
@@ -125,6 +134,10 @@ const FULL: readonly { kind: IndexKind; sql: string; table: string }[] = [
   { kind: 'thing', table: 'bookings_things', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'thing', id FROM main.bookings_things" },
   { kind: 'runsheet', table: 'runsheets', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'runsheet', id FROM main.runsheets" },
   { kind: 'spoken', table: 'recording_transcripts', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'spoken', id FROM main.recording_transcripts WHERE deleted_at IS NULL" },
+  { kind: 'booking', table: 'bookings_slots', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'booking', id FROM main.bookings_slots WHERE label <> ''" },
+  { kind: 'form', table: 'form_defs', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'form', id FROM main.form_defs WHERE removed_at IS NULL" },
+  { kind: 'reminder', table: 'personal_reminders', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'reminder', id FROM main.personal_reminders WHERE note <> ''" },
+  { kind: 'model', table: 'project_templates', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'model', id FROM main.project_templates" },
 ];
 
 /** Texte d'un champ de rôle : une chaîne, ou une liste de chaînes jointes (même lecture que le service). */
@@ -314,7 +327,7 @@ export class SearchTextIndex {
     TRIGGERS.forEach((t, n) => {
       if (!this.hasTable(t.table)) return;
       for (const [event, row] of [['INSERT', 'NEW'], ['UPDATE', 'NEW'], ['UPDATE', 'OLD'], ['DELETE', 'OLD']] as const) {
-        if (t.updateOf && event !== 'UPDATE') continue;
+        if ((t.updateOf && event !== 'UPDATE') || (t.only && !t.only.includes(event))) continue;
         const on = event === 'UPDATE' && t.updateOf ? `UPDATE OF ${t.updateOf.join(', ')}` : event;
         const body = t.marks.map((m) => m.replace(/\bR\./g, `${row}.`)).join(' ');
         this.db.exec(`CREATE TEMP TRIGGER pos_search_${n}_${event.toLowerCase()}_${row.toLowerCase()} AFTER ${on} ON main.${t.table} BEGIN ${body} END`);
@@ -404,6 +417,22 @@ export class SearchTextIndex {
       case 'runsheet': {
         const r = this.db.get<SheetRow>('SELECT * FROM main.runsheets WHERE id = ?', id);
         return r ? { projectId: r.project_id, text: bodyOf(sheetTexts(r, this.db.all<StepRow>(SQL.runsheetSteps, id))) } : null;
+      }
+      case 'booking': {
+        const r = this.db.get<{ project: string; label: string }>("SELECT IFNULL(p.id, '') AS project, b.label AS label FROM main.bookings_slots b LEFT JOIN main.projects p ON p.id = b.project_id WHERE b.id = ? AND b.label <> ''", id);
+        return r ? { projectId: r.project, text: bodyOf(bookingTexts(r)) } : null;
+      }
+      case 'form': {
+        const r = this.db.get<{ project_id: string | null; title: string; definition: string }>('SELECT project_id, title, definition FROM main.form_defs WHERE id = ? AND removed_at IS NULL', id);
+        return r ? { projectId: r.project_id ?? NO_PROJECT_ID, text: bodyOf(formTexts(r)) } : null;
+      }
+      case 'reminder': {
+        const r = this.db.get<{ project_id: string | null; note: string }>("SELECT project_id, note FROM main.personal_reminders WHERE id = ? AND note <> ''", id);
+        return r ? { projectId: r.project_id ?? NO_PROJECT_ID, text: bodyOf(reminderTexts(r)) } : null;
+      }
+      case 'model': {
+        const r = this.db.get<{ title: string; method_name: string; content: string }>('SELECT title, method_name, content FROM main.project_templates WHERE id = ?', id);
+        return r ? { projectId: NO_PROJECT_ID, text: bodyOf(modelTexts(r)) } : null;
       }
       case 'spoken': {
         const t = this.db.get<{ project_id: string; text: string; segments: string }>(

@@ -40,6 +40,7 @@ const AUTRES_NOMBRES = [
   'Prévenir avant la fin (jours)',
   'Quantité',
   'Quantité livrée',
+  'Résolu en (jours)',
   'Température la plus basse (°C)',
   'Température la plus haute (°C)',
   'Tolérance de coût (%)',

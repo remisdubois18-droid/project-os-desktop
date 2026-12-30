@@ -8,12 +8,13 @@
  */
 import { Fragment, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { dayLongName, shiftWeeks, weekTitle } from '../../../core/domain/calendar-weeks';
-import { formatDateFr, isIsoDate } from '../../../core/domain/dates';
+import { formatDateFr, isIsoDate, toIsoDate } from '../../../core/domain/dates';
 import { formatAmount } from '../../../core/finance/format';
 import { nonWorkedText, TIME_DAY_MAX, TIME_DAY_MIN } from '../../../core/timesheets';
+import { timeDoubts } from '../../../core/timesheets/doubts';
 import { Button } from '../../components/ui';
 import { HeldCells } from './HeldCells';
-import { calendarOf, cellKey, cellText, DAY_SHORT, heldCells, nextEnabledRow, otherUnitGridText, parseQuantity, rowTotal, typeCell, WORKDAYS_UNREAD } from './model';
+import { calendarOf, cellKey, cellText, DAY_SHORT, enteredDays, heldCells, nextEnabledRow, otherUnitGridText, parseQuantity, rowTotal, typeCell, WORKDAYS_UNREAD } from './model';
 import { lockedDays, refusalText } from './review';
 import {
   failedText,
@@ -73,6 +74,7 @@ export function WeekAllView({ ids, data, drafts, open, sticky = false, busy, rep
   const held = projects.filter((p) => p.access.editable).map((p) => ({ id: p.projectId, project: p.name, unit: p.unit, draft: draftOf(p), cells: heldCells(p.week, draftOf(p)) }));
   const blocked = invalid || held.some((g) => g.cells.some((c) => c.why === 'changed'));
   const removedNotes = changes.flatMap((c) => noteRemovals(c.p, c.changes).map((n) => ({ ...n, project: c.p.name })));
+  const doubts = timeDoubts(enteredDays(changes.map(({ p, changes: c }) => ({ unit: p.unit, rows: p.week.rows, draft: draftOf(p), entries: c.entries }))), toIsoDate(new Date()));
   const editable = projects.some((p) => p.access.editable);
   const noPerson = data.self === null;
   const bodyId = `${ids}-corps`;
@@ -338,6 +340,11 @@ export function WeekAllView({ ids, data, drafts, open, sticky = false, busy, rep
               {removedNotes.length > 0 && (
                 <p className="timesheets-note" role="note" data-timesheets="tous-note-retiree">
                   Retirer ce temps retire aussi sa note : {removedNotes.map((n) => `${n.project}, ${n.ref} ${n.title}, ${dayLongName(n.day)}`).join(' ; ')}.
+                </p>
+              )}
+              {doubts && (
+                <p className="timesheets-note" role="status" data-timesheets="tous-a-verifier">
+                  {doubts}
                 </p>
               )}
               {editable && (

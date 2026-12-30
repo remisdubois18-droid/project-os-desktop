@@ -59,9 +59,6 @@ type Read = { value: FieldValue } | { why: string } | 'same';
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const plain = (text: string) => text.replace(/\s+/g, ' ').trim();
 
-/** Champ qu'un collage remplit : ceux d'une case, et les listes de choix ou de personnes. */
-const fills = (f: FieldDef): boolean => editsInPlace(f) || (!f.formula && (f.type === 'multienum' || f.type === 'people'));
-
 function readField(ctx: BlockContext, item: Item, field: FieldDef, values: Item['fields'], cell: BlockCell): Read {
   const text = cell.text.trim();
   if (!cell.source && plain(text) === plain(ctx.textOf(item, field.key))) return 'same';
@@ -105,7 +102,7 @@ function readCell(ctx: BlockContext, item: Item, values: Item['fields'], cell: B
     return key === (item.phase ?? null) ? 'same' : { value: key };
   }
   const field = findType(def, item.typeKey)?.fields.find((f) => f.key === column);
-  if (field && fills(field)) return readField(ctx, item, field, values, cell);
+  if (field && editsInPlace(field)) return readField(ctx, item, field, values, cell);
   // Référence, titre, valeur calculée : jamais changés, mais un tableau copié d'ici et recollé les contient.
   if (plain(text) === plain(ctx.textOf(item, column))) return 'same';
   if (column === 'title') return { why: 'le titre collé n’est pas celui de la ligne' };
@@ -183,4 +180,4 @@ export function planBlock(ctx: BlockContext, cells: readonly BlockCell[]): Block
 
 /** Colonnes qu'une recopie peut remplir : le titre, la référence et les calculs, pris dans le bloc, ne sont pas une erreur. */
 export const fillsColumn = (def: MethodDefinition, column: string): boolean =>
-  column === 'state' || column === 'phase' || def.objectTypes.some((t) => t.fields.some((f) => f.key === column && fills(f)));
+  column === 'state' || column === 'phase' || def.objectTypes.some((t) => t.fields.some((f) => f.key === column && editsInPlace(f)));

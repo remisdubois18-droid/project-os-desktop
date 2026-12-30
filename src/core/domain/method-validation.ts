@@ -7,7 +7,7 @@ import { RESERVED_FIELD_KEYS, type FieldDef, type FormLayoutDef, type MethodDefi
 import type { MethodRuleCondition } from '../contracts/method-v2';
 import { conditionFields } from './conditions';
 import { COMPUTABLE_TYPES, expressionFields, formulaOrder } from './expressions';
-import { normalizeFieldValue } from './fields';
+import { normalizeFieldValue, startValue } from './fields';
 import { isEmpty } from './empty';
 import { FORMAT_LABELS, formatsFor, RATING_LIMIT, RATING_MAX } from './number-format';
 import { autoCreateProblem } from './auto-create';
@@ -326,7 +326,7 @@ function checkFields(fields: FieldDef[], path: string, typeKeys: Set<string>, is
       issues.push({ path: p, message: `Le champ « ${f.label} » a un minimum supérieur au maximum.` });
     }
     if (f.defaultValue !== undefined && f.defaultValue !== null) {
-      const r = normalizeFieldValue(f, f.defaultValue);
+      const r = normalizeFieldValue(f, startValue(f));
       if (r.issue) issues.push({ path: `${p}.defaultValue`, message: `Valeur par défaut invalide : ${r.issue}` });
     }
     // Une pièce se joint à un élément qui existe déjà : exigée d'office, elle rendrait la création impossible. Un passage de statut peut la demander.
@@ -546,6 +546,7 @@ function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] 
   const roleKeys = new Set(projectRoles.map((r) => r.key));
   def.phases.forEach((ph, i) => {
     if (ph.ownerRole && !roleKeys.has(ph.ownerRole)) issues.push({ path: `phases[${i}].ownerRole`, message: `L’étape « ${ph.label} » cite un rôle de projet inconnu : ${ph.ownerRole}.` });
+    if (ph.endField && !def.projectFields.some((f) => f.key === ph.endField && f.type === 'date')) issues.push({ path: `phases[${i}].endField`, message: `L’étape « ${ph.label} » reprend une date que la fiche du projet n’a pas : ${ph.endField}.` });
     const decider = ph.exit?.deciderRole;
     if (decider && !roleKeys.has(decider)) issues.push({ path: `phases[${i}].exit.deciderRole`, message: `Le jalon de « ${ph.label} » cite un rôle de projet inconnu : ${decider}.` });
     if (ph.exit) approvalIssues(ph.exit, `phases[${i}].exit`, `Le jalon de « ${ph.label} »`, roleKeys, issues);

@@ -9,6 +9,7 @@ import { roundAmount } from '../../../core/finance/format';
 import { workloadDaysResolver } from '../../../core/finance/workload';
 import { personResolver } from '../../../core/people';
 import { cellChangedText, cleanNote, isOneLine, otherUnitText, TIME_NOTE_MAX, TIME_QUANTITY_MAX } from '../../../core/timesheets';
+import type { DayTime } from '../../../core/timesheets/doubts';
 import { dayLongName } from '../../../core/domain/calendar-weeks';
 import { lockedDays } from './review';
 
@@ -130,6 +131,16 @@ export function heldText(cell: HeldCell, unit: string, project?: string): string
 
 export const rowTotal = (row: TimesheetWeekRow, days: readonly string[], draft: Draft): number => roundAmount(days.reduce((n, d) => n + cellValue(row, d, draft), 0));
 export const dayTotal = (rows: readonly TimesheetWeekRow[], day: string, draft: Draft): number => roundAmount(rows.reduce((n, r) => n + cellValue(r, day, draft), 0));
+
+/** Total de chaque jour où la personne vient de saisir un temps, par unité, tous projets montrés compris (D-1381). */
+export function enteredDays(weeks: readonly { unit: string; rows: readonly TimesheetWeekRow[]; draft: Draft; entries: DraftChanges['entries'] }[]): DayTime[] {
+  const days = new Set(weeks.flatMap((w) => w.entries.filter((e) => e.quantity !== null && w.draft.has(cellKey(e.itemId, e.day))).map((e) => e.day)));
+  return [...days].map((day) => {
+    const totals = new Map<string, number>();
+    for (const w of weeks) totals.set(w.unit, roundAmount((totals.get(w.unit) ?? 0) + dayTotal(w.rows, day, w.draft)));
+    return { day, totals: [...totals].map(([unit, total]) => ({ unit, total })) };
+  });
+}
 
 export interface DraftChanges {
   /**

@@ -70,12 +70,13 @@ export const PROJECT_STATE_LABEL: Record<SearchProjectState, string> = { closed:
 /**
  * « Documents » (mandat D-288, X-S) : versions des documents, ajoutées en fin ; jamais proposées dans un espace d'équipe.
  * « Pièces jointes » (audit FUN-09, D-322) : pièces des cartes et des réunions, ajoutées en fin.
- * « Fournisseurs », « Salles et matériel », « Déroulés » (D-830) : après les réunions, avant ce qui se trouve dans un texte.
+ * « Fournisseurs », « Salles et matériel », « Déroulés » (D-830), « Réservations », « Formulaires », « Vos rappels » et « Modèles de projet » (D-1380) :
+ * après les réunions, avant ce qui se trouve dans un texte.
  */
 /** D-422 (UX-N14) : la famille « card » s'appelle « Éléments » (actions, marchés, décisions… et cartes du tableau). */
-export const KIND_LABEL: Record<SearchKind, string> = { project: 'Projets', card: 'Éléments', meeting: 'Réunions', comment: 'Commentaires', case: 'Cases à cocher', document: 'Documents', file: 'Pièces jointes', supplier: 'Fournisseurs', thing: 'Salles et matériel', runsheet: 'Déroulés', spoken: 'Dit en réunion' };
+export const KIND_LABEL: Record<SearchKind, string> = { project: 'Projets', card: 'Éléments', meeting: 'Réunions', comment: 'Commentaires', case: 'Cases à cocher', document: 'Documents', file: 'Pièces jointes', supplier: 'Fournisseurs', thing: 'Salles et matériel', runsheet: 'Déroulés', spoken: 'Dit en réunion', booking: 'Réservations', form: 'Formulaires', reminder: 'Vos rappels', model: 'Modèles de projet' };
 /** Ordre des familles à l'écran. */
-export const KIND_ORDER: readonly SearchKind[] = ['project', 'card', 'meeting', 'spoken', 'supplier', 'thing', 'runsheet', 'comment', 'case', 'document', 'file'];
+export const KIND_ORDER: readonly SearchKind[] = ['project', 'card', 'meeting', 'spoken', 'supplier', 'thing', 'booking', 'runsheet', 'form', 'reminder', 'model', 'comment', 'case', 'document', 'file'];
 
 export const SORT_LABEL: Record<SearchSort, string> = {
   relevance: 'Les plus utiles d’abord',
