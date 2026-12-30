@@ -434,6 +434,7 @@ export function IncomeCard({ ctx }: { ctx: ProjectContext }) {
       testId="argent"
       figures={o ? incomeFigures(o) : []}
       lines={lines}
+      nothing={!!o && o.funding.length + o.payments.length === 0}
       empty={o ? 'Aucune somme en retard, aucun justificatif à remettre bientôt.' : 'Réglage de la méthode à corriger dans le Studio.'}
       more="Voir l’argent à recevoir"
       onOpen={ctx.openItem}

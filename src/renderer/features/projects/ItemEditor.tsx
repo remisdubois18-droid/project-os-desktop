@@ -26,6 +26,7 @@ import { failureCauseText } from '../../../core/connectors/failure-cause';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { FieldInput } from '../../components/FieldInput';
+import { SectionFold } from '../../components/SectionFold';
 import { FileOwnerContext } from '../../components/FilesInput';
 import { typingRecord } from '../../components/typing-record';
 import { leaveAnswered, typingWatch } from '../../components/window-typing';
@@ -1076,7 +1077,7 @@ export function ItemEditor({
               }}
             />
             <section>
-              <h3>Provenance</h3>
+              <SectionFold filled={item.origin.kind !== 'manual'} heading={<h3>Provenance</h3>}>
               <p className="small">
                 Créée par {item.createdBy} le {formatDateTime(item.createdAt)}
                 {item.origin.kind === 'proposal' && (
@@ -1110,6 +1111,7 @@ export function ItemEditor({
                 {(item.origin.kind === 'import' || item.origin.kind === 'connector') && <TakenFrom item={item} projectId={projectId} />}
               </p>
               <Badge title="Référence stable, identique dans toutes les vues">{item.ref}</Badge>
+              </SectionFold>
             </section>
             {/* NOV-17, ERG-03 (audit du 21/12) : gestes rares sous un seul « Plus d'options », replié — copier, garder comme modèle,
                 automatismes, répétition. En dernier dans la colonne. En consultation, il n'en reste que la répétition, si elle existe. */}

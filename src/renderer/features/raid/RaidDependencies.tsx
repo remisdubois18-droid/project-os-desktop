@@ -36,22 +36,32 @@ export function RaidDependenciesSection(p: { ctx: ProjectContext; data: RaidDepe
   const { ctx, data } = p;
   const shown = data?.rows.length ?? 0;
   const rows = useSliced()(data?.rows ?? []);
+  // D-1187 : aucune dépendance dans le projet : le titre et le bouton suffisent.
+  const nothing = data?.total === 0;
+  const manage = (
+    <Button size="sm" variant="ghost" onClick={() => ctx.showTab('dependencies')}>
+      Gérer les dépendances
+    </Button>
+  );
   return (
-    <section className="raid-block" aria-labelledby="raid-dependencies-title" data-raid-section="dependencies">
-      <h2 id="raid-dependencies-title">
-        Dépendances{' '}
-        {data && <span className="muted small">({shown === data.total ? data.total : `${shown} sur ${data.total}`})</span>}
-      </h2>
-      <p className="small">
-        {data ? `${plural(data.blocking, 'dépendance bloquante', 'dépendances bloquantes')} : un élément ouvert attend un élément qui n’est pas terminé. ` : ''}
-        <Button size="sm" variant="ghost" onClick={() => ctx.showTab('dependencies')}>
-          Gérer les dépendances
-        </Button>
-      </p>
+    <section className={nothing ? 'raid-block is-empty' : 'raid-block'} aria-labelledby="raid-dependencies-title" data-raid-section="dependencies">
+      <div className="raid-head">
+        <h2 id="raid-dependencies-title">
+          Dépendances{' '}
+          {data && <span className="muted small">({shown === data.total ? data.total : `${shown} sur ${data.total}`})</span>}
+        </h2>
+        {nothing && manage}
+      </div>
+      {!nothing && (
+        <p className="small">
+          {data ? `${plural(data.blocking, 'dépendance bloquante', 'dépendances bloquantes')} : un élément ouvert attend un élément qui n’est pas terminé. ` : ''}
+          {manage}
+        </p>
+      )}
       <UncountedNotice counts={p.unreadable} />
       {p.loading && !data && <Spinner label="Lecture des dépendances…" />}
       {p.error && <ErrorBanner error={p.error} title="Impossible de lire les dépendances du projet." />}
-      {data && data.rows.length === 0 && <p className="muted small">Aucune dépendance dans cette sélection.</p>}
+      {data && !nothing && data.rows.length === 0 && <p className="muted small">Aucune dépendance dans cette sélection.</p>}
       {data && data.rows.length > 0 && (
         <div className="table-wrap">
           <table aria-label="Dépendances" className="table raid-table">

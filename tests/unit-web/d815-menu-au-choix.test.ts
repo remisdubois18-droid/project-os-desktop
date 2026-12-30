@@ -46,7 +46,8 @@ describe('rubriques réunies d’un projet', () => {
     expect(groups.flatMap((g) => g.tabs.map((t) => t.label)).filter((l) => /^Suivi des/.test(l))).toEqual([]);
   });
   it('sans l’écran du module, ou sans liste jumelle, chacun garde sa rubrique et son nom', () => {
-    expect(shownTabs(nav(phasesMethod, true, []))).toEqual(shownTabs(nav(phasesMethod, false, [])));
+    const plain = (merged: boolean) => shownTabs(nav(phasesMethod, merged, [])).map((t) => ({ key: t.key, label: t.label }));
+    expect(plain(true)).toEqual(plain(false));
     const alone = { ...phasesMethod, views: phasesMethod.views.filter((v) => v.kind !== 'list') };
     expect(menuTabOf(nav(alone, true), 'tab:changes')?.label).toBe('Suivi des changements');
   });

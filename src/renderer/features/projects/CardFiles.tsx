@@ -11,6 +11,7 @@ import { formatSize } from '../../../core/domain/text';
 import { canOpenDirectly, NOT_OPENABLE_SHOWN, PROGRAM_OPEN_REFUSAL } from '../../../core/documents/program-files';
 import { ApiError, call, hasBridge, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { SectionFold } from '../../components/SectionFold';
 import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import { useProjectWrite } from './CardComments';
 import {
@@ -171,14 +172,19 @@ export function CardFilesPanel({ model }: { model: CardFilesModel }) {
   const headingId = `files-h-${model.itemId}`;
   return (
     <section className="card-files" data-testid="files-block" aria-labelledby={headingId}>
-      <h3 id={headingId}>
-        {CARD_FILES_TITLE}{' '}
-        {list && (
-          <span className="small muted" data-testid="files-counter">
-            {cardFilesCount(list.files.length)}
-          </span>
-        )}
-      </h3>
+      <SectionFold
+        filled={(list?.files.length ?? 0) > 0 || !!model.error}
+        heading={
+          <h3 id={headingId}>
+            {CARD_FILES_TITLE}{' '}
+            {list && (
+              <span className="small muted" data-testid="files-counter">
+                {cardFilesCount(list.files.length)}
+              </span>
+            )}
+          </h3>
+        }
+      >
       <ErrorBanner error={model.error} />
       {list && list.files.length === 0 && <p className="small muted card-comments-note">{model.canWrite ? CARD_FILES_EMPTY : CARD_FILES_EMPTY_READ}</p>}
       {list && list.files.length > 0 && (
@@ -236,6 +242,7 @@ export function CardFilesPanel({ model }: { model: CardFilesModel }) {
           </p>
         </div>
       )}
+      </SectionFold>
       {/* ATQ-03 : un fichier montré dans son dossier (type qui peut lancer un programme) est dit à l'écran, pas seulement lu. */}
       <p className={model.status === NOT_OPENABLE_SHOWN ? 'banner banner-warning small' : 'sr-only'} role="status" aria-live="polite" data-testid="files-status">
         {model.status}

@@ -14,6 +14,7 @@ import { call, toApiError, withBatch } from '../../../api/client';
 import { undoNotSavedSentence } from '../../../api/atomic';
 import { useQuery } from '../../../api/hooks';
 import { refusalText } from '../../../api/refusal';
+import { SectionFold } from '../../../components/SectionFold';
 import { Button } from '../../../components/ui';
 import { isCopy } from '../copy-text';
 import { createDeletedItemsLoader } from '../deleted-items';
@@ -105,7 +106,7 @@ export function WbsSectionView(p: WbsSectionViewProps) {
   const addId = `wbs-add-${p.item.id}`;
   return (
     <section className="wbs-section" data-testid="wbs-section" aria-labelledby={`wbs-section-${p.item.id}`}>
-      <h3 id={`wbs-section-${p.item.id}`}>{SECTION_TITLE}</h3>
+      <SectionFold filled={!!p.item.parentId || children.length > 0} heading={<h3 id={`wbs-section-${p.item.id}`}>{SECTION_TITLE}</h3>}>
       {p.writable ? (
         <p className="small">
           <label htmlFor={selectId}>{PARENT_LABEL} </label>
@@ -187,6 +188,7 @@ export function WbsSectionView(p: WbsSectionViewProps) {
           </Button>
         )}
       </div>
+      </SectionFold>
     </section>
   );
 }

@@ -107,6 +107,9 @@ export async function ongletProjet(page: Page, nom: string, options: { exact?: b
       // Rubrique d'un espace fermé : l'espace est ouvert d'abord, le tour suivant clique la rubrique.
       if ((await bouton.count()) === 0) {
         await menu(page).locator(`[data-espace="${attr(cible.espace)}"]`).click({ timeout: CLIC_MS });
+        // Rubrique peu utilisée, rangée sous « Voir N de plus » hors du menu complet (D-1185) : l'espace est ouvert, on la montre.
+        const plus = menu(page).locator('[data-testid="project-menu-more"][aria-expanded="false"]');
+        if ((await bouton.count()) === 0 && (await plus.count()) > 0) await plus.click({ timeout: CLIC_MS });
         throw new Error(`${cherche} : espace « ${cible.espace} » ouvert, rubrique pas encore montrée.`);
       }
       if ((await bouton.getAttribute('aria-current')) !== 'page') await bouton.click({ timeout: CLIC_MS });
