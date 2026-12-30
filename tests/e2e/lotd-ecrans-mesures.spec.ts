@@ -35,7 +35,7 @@ async function fenetre(app: ElectronApplication, largeur: number, hauteur: numbe
 
 /** Animations d'entrée finies (0,18 s) avant toute mesure de position. */
 const calme = (page: Page) =>
-  expect.poll(() => page.evaluate('document.getAnimations().filter((a) => a.playState === "running").length'), { timeout: 5_000 }).toBe(0);
+  expect.poll(() => page.evaluate('document.getAnimations().filter((a) => a.timeline === document.timeline && a.playState === "running").length'), { timeout: 5_000 }).toBe(0);
 
 const boite = (page: Page, selecteur: string): Promise<Boite[]> =>
   page.evaluate(`[...document.querySelectorAll(${JSON.stringify(selecteur)})].filter((e) => e.getClientRects().length > 0).map((e) => {

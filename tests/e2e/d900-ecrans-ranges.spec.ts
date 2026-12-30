@@ -88,7 +88,7 @@ test('« Nouveau projet » : types de projet d’abord, bon nombre d’étapes, 
   await expect(types.getByRole('radio').first()).toBeVisible();
   await expect(types.locator('.method-choice').filter({ hasText: 'pas encore dans' })).toHaveCount(0);
   await expect(dialog.getByRole('radio', { name: /^Méthode simple/ }).first()).toBeChecked();
-  await expect(dialog.getByTestId('wizard-step')).toHaveText('Étape 1 sur 2');
+  await expect(dialog.getByTestId('wizard-step')).toHaveText('Étape 1');
   await shot(page, 'd901-nouveau-projet');
   const copies = dialog.getByTestId('wizard-project-copies');
   await expect(copies.locator('summary').first()).toHaveText('Copies faites pour un projet (1)');

@@ -71,6 +71,34 @@ describe('W5-1 — confirmLeaveGuards', () => {
     expect(askConfirm).toHaveBeenCalledTimes(1);
     off();
   });
+
+  it('« Enregistrer et quitter » (D-1298) : proposé si chaque saisie sait s’enregistrer ; un refus garde sur l’écran', async () => {
+    type Request = { message: string; save?: { label: string; run(): Promise<boolean> } };
+    const asked = () => askConfirm.mock.calls.at(-1)![0] as Request;
+    let ok = true;
+    const saves: string[] = [];
+    const guard = (name: string) => registerDirtyGuard({ dirty: () => true, save: async () => (saves.push(name), ok) });
+    const offs = [guard('fiche'), guard('temps')];
+    askConfirm.mockResolvedValue(false);
+    await confirmLeaveGuards();
+    expect(asked()).toMatchObject({ message: 'Des modifications ne sont pas enregistrées. Que souhaitez-vous faire ?', save: { label: 'Enregistrer et quitter' } });
+    expect(await asked().save!.run()).toBe(true);
+    expect(saves).toEqual(['fiche', 'temps']);
+    ok = false;
+    expect(await asked().save!.run()).toBe(false);
+    // Un enregistrement qui échoue sans réponse vaut un refus.
+    offs.push(registerDirtyGuard({ dirty: () => true, save: () => Promise.reject(new Error('coupé')) }));
+    ok = true;
+    expect(await asked().save!.run()).toBe(false);
+    // Suite qui dépend de ce qui était affiché avant : l'ancienne question.
+    await confirmLeaveGuards(false);
+    expect(asked().save).toBeUndefined();
+    // Une seule saisie sans enregistrement : l'ancienne question.
+    offs.push(registerDirtyGuard({ dirty: () => true }));
+    await confirmLeaveGuards();
+    expect(asked()).toEqual({ title: 'Quitter sans enregistrer ?', message: LEAVE_FORM_MESSAGE, confirmLabel: 'Quitter sans enregistrer', cancelLabel: 'Continuer la saisie' });
+    for (const off of offs) off();
+  });
 });
 
 // RCI-05 (audit du 21/12/2026) : `confirmLeaveDraft` est retiré ; l'éditeur de méthode déclare sa garde au registre commun et

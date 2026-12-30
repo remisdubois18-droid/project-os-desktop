@@ -670,6 +670,8 @@ Les cas de test, les campagnes et les anomalies se créent depuis le **Tableau d
 Le tableau **Campagnes** compte alors les exécutions réussies, en échec, à exécuter et abandonnées.
 Il compte aussi les anomalies et les réserves ouvertes.
 
+Plus bas, **Anomalies ouvertes** les compte par gravité. Cliquez sur un nombre pour lire ces anomalies, puis sur l’une d’elles pour ouvrir sa fiche.
+
 **À savoir :**
 
 - **En échec** demande le résultat obtenu. **Rejouer** remet l’exécution à faire.

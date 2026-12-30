@@ -513,9 +513,11 @@ export function NewProjectWizard({
   const [flowsOf, setFlowsOf] = useState<string | null>(null);
   const flowsKey = `${selectedKey}@${selectedVersion}`;
   const withFlows = flowsOf === flowsKey;
-  // UXI-11 : à l'étape du choix, le nombre d'étapes est celui de la méthode cochée ; rien n'est annoncé tant qu'elle n'est pas lue.
+  // UXI-11 : à l'étape du choix, le nombre d'étapes est celui de la méthode cochée ; rien n'est annoncé tant qu'elle n'est pas lue, ni tant
+  // que la personne n'a pas choisi : le choix fait d'avance dirait « sur 2 » avant un type qui en a 3.
   const stepsOf = picked && step === 1 ? starterItems(picked.definition) : starters;
-  const totalSteps = templateId && step === 1 ? null : !chosen && !(picked && step === 1) ? null : stepsOf.length > 0 ? 3 : 2;
+  const decided = methodKey !== null || picked !== null;
+  const totalSteps = (templateId || !decided) && step === 1 ? null : !chosen && !(picked && step === 1) ? null : stepsOf.length > 0 ? 3 : 2;
   // « Créer le projet et fermer » (garde de sortie) sauterait l'étape des éléments de départ : non proposé si la méthode
   // en a (stu-T7) ; la garde ne propose alors que de rester ou d'abandonner.
   const canSave = step === 2 && chosen !== undefined && name.trim() !== '' && selectedKey !== null && selectedVersion !== null && requiredMissing.length === 0 && starters.length === 0;
@@ -703,7 +705,10 @@ export function NewProjectWizard({
   /** « Continuer » : une méthode prête à l'emploi est d'abord ajoutée à l'espace, puis choisie ; un refus est montré, rien d'autre ne change. */
   const next = async () => {
     if (template) return setComposing(true);
-    if (!picked) return setStep(2);
+    if (!picked) {
+      setMethodKey(selectedKey);
+      return setStep(2);
+    }
     if (addingRef.current) return; // double clic : l'ajout en cours suffit
     addingRef.current = true;
     setAdding(true);

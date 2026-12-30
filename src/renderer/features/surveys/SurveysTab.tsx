@@ -561,7 +561,7 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
       <Button disabled={busy} onClick={() => afterLeaveGuards(() => setKeeping(true))}>
         {KEEP_ENTRY}
       </Button>
-      <Button variant="danger" disabled={busy || !mayRemove} title={removeNote} onClick={() => afterLeaveGuards(() => void remove())}>
+      <Button variant="danger" disabled={busy || !mayRemove} title={removeNote} onClick={() => afterLeaveGuards(() => void remove(), false)}>
         Retirer
       </Button>
     </>
@@ -601,7 +601,7 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
                 <Button variant="primary" disabled={busy || !mayAnswer} onClick={() => setAskCode(true)}>
                   Ouvrir l’urne
                 </Button>
-                <Button variant="danger" disabled={busy || !writable} onClick={() => afterLeaveGuards(() => void close())}>
+                <Button variant="danger" disabled={busy || !writable} onClick={() => afterLeaveGuards(() => void close(), false)}>
                   Clore le sondage
                 </Button>
                 {copyAndRemove}
@@ -652,7 +652,7 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
           )}
           {mayAnswer && <FilePanel survey={survey} shared={shared} replaceNote={removeNote} />}
           <p className="survey-actions">
-            <Button disabled={busy || !writable} onClick={() => afterLeaveGuards(() => void close())}>
+            <Button disabled={busy || !writable} onClick={() => afterLeaveGuards(() => void close(), false)}>
               Clore le sondage
             </Button>
             {copyAndRemove}
