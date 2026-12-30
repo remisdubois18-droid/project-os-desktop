@@ -8,6 +8,7 @@ import { dayNumber } from '../domain/dates';
 import { isMilestoneType } from '../domain/link-timing';
 import { stateCategory } from '../domain/method-model';
 import { referenceSpans } from '../domain/reference-spans';
+import { plannedFinish } from '../domain/wbs-rollup';
 import { planningSpan } from '../domain/workday-spans';
 
 export interface TrendRow {
@@ -23,10 +24,10 @@ export interface TrendRow {
 
 export const TREND_END = 'Fin du planning';
 
-export function trendRows(def: MethodDefinition, comparisons: readonly Pick<BaselineComparison, 'added' | 'changed' | 'milestones' | 'milestonesCaptured'>[], items: readonly Item[]): TrendRow[] {
+export function trendRows(def: MethodDefinition, comparisons: readonly Pick<BaselineComparison, 'added' | 'plan' | 'milestones' | 'milestonesCaptured'>[], items: readonly Item[]): TrendRow[] {
   const counted = items.filter((i) => !i.deletedAt && stateCategory(def, i.typeKey, i.state) !== 'cancelled');
   const columns: ((id: string) => string | null)[] = comparisons.map((cmp) => {
-    const spans = referenceSpans(def, cmp, items);
+    const spans = referenceSpans(cmp, items);
     return (id) => {
       const s = spans.get(id);
       return s && s !== 'absent' ? s.end : null;
@@ -39,10 +40,8 @@ export function trendRows(def: MethodDefinition, comparisons: readonly Pick<Base
     if (!first) return [];
     return [{ key, label, dates, slips: dates.map((d) => (d === null ? null : dayNumber(d) - dayNumber(first))), ...(itemId ? { itemId } : {}) }];
   };
-  // Comme `planEnd` : un parent suit ses sous-éléments, sa propre date ne compte pas.
-  const parents = new Set(items.flatMap((i) => (i.parentId ? [i.parentId] : [])));
-  const leaves = counted.filter((i) => !parents.has(i.id));
-  const ends = columns.map((at) => leaves.reduce<string | null>((m, i) => ((at(i.id) ?? '') > (m ?? '') ? at(i.id) : m), null));
+  // La fin de chaque référence vient d'elle seule (D-1235) : découper, annuler ou supprimer aujourd'hui ne la change pas.
+  const ends = [...comparisons.map((cmp) => cmp.plan.finish), plannedFinish(def, items)];
   const phases = new Map<string, { label: string; current: string | null }>();
   for (const cmp of comparisons) for (const m of cmp.milestones) phases.set(m.phaseKey, { label: m.label, current: m.current });
   const last = (r: TrendRow): number => Math.abs(r.slips.findLast((s) => s !== null) ?? 0);

@@ -100,6 +100,13 @@ export function TryBar({ row, scale, title, trial }: { row: { projectId: string;
   );
 }
 
+/** « 1 date limite dépassée et 2 dates imposées non tenues » (D-1242). */
+export function limitsText(limits: ProjectShiftTrial['limits']): string {
+  const late = limits.filter((l) => l.kind === 'deadline').length;
+  const held = limits.length - late;
+  return [late > 0 ? plural(late, 'date limite serait dépassée', 'dates limites seraient dépassées') : '', held > 0 ? plural(held, 'date imposée ne serait plus tenue', 'dates imposées ne seraient plus tenues') : ''].filter(Boolean).join(' et ');
+}
+
 function Effect({ r }: { r: ProjectShiftTrial }) {
   return (
     <ul className="roadmap-try-effect" data-testid="roadmap-try-effect">
@@ -136,6 +143,18 @@ function Effect({ r }: { r: ProjectShiftTrial }) {
           </ul>
         </li>
       )}
+      {r.limits.length > 0 && (
+        <li>
+          <Sign kind="warning" /> <strong>{limitsText(r.limits)}</strong>.
+          <ul>
+            {r.limits.slice(0, 5).map((l) => (
+              <li key={`${l.kind} ${l.itemId}`}>{l.message}</li>
+            ))}
+            {r.limits.length > 5 && <li>Et {r.limits.length - 5} de plus.</li>}
+          </ul>
+        </li>
+      )}
+      {r.limitsKept > 0 && <li>{plural(r.limitsKept, 'date limite ou imposée, dépassée aujourd’hui, serait tenue', 'dates limites ou imposées, dépassées aujourd’hui, seraient tenues')}.</li>}
       {r.overloads.length === 0 ? (
         <li>Aucune surcharge de plus.{r.relieved > 0 ? ` ${plural(r.relieved, 'surcharge disparaîtrait', 'surcharges disparaîtraient')}.` : ''}</li>
       ) : (

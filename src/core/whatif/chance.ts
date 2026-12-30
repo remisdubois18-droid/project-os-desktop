@@ -7,7 +7,8 @@
  * - une tâche terminée ne bouge plus ; une tâche commencée garde son début, et seule la part qui reste varie ;
  * - une tâche ne commence jamais avant sa date prévue, ni avant ce que permettent ses dépendances (types et décalages de `link-timing.ts`), ni avant
  *   aujourd'hui si elle aurait déjà dû commencer ; une tâche en retard ne finit pas avant aujourd'hui ;
- * - un risque allonge les tâches auxquelles il est lié ; sans tâche liée, il repousse la fin du planning ;
+ * - un risque allonge les tâches auxquelles il est lié ; sans tâche liée, il repousse la fin du planning ; une opportunité fait l'inverse, sans finir
+ *   avant aujourd'hui ni avant une tâche terminée (D-1238) ;
  * - les durées des tâches sont tenues pour indépendantes.
  */
 import { dayNumber, fromDayNumber } from '../domain/dates';
@@ -209,6 +210,8 @@ export function chanceOfEnd(a: ChanceInput): ChanceResult | null {
   const added = new Float64Array(nodes.length);
   const hit = a.risks.map(() => false);
   const finals: number[] = [];
+  // Une opportunité sans tâche liée avance la fin, jamais avant ce qui est déjà fait, ni avant aujourd'hui s'il reste du travail.
+  const soonest = nodes.reduce((m, x) => Math.max(m, x.task.state === 'done' ? x.end : today), base);
   for (let n = 0; n < draws; n += 1) {
     for (let r = 0; r < hit.length; r += 1) hit[r] = random() < a.risks[r]!.chance;
     let final = -1;
@@ -262,7 +265,8 @@ export function chanceOfEnd(a: ChanceInput): ChanceResult | null {
     }
     let late = 0;
     for (const r of loose) if (hit[r]) late += a.risks[r]!.days;
-    finals.push(late > 0 ? team.shift(ends[final]!, Math.round(late)) : ends[final]!);
+    const shift = Math.round(late);
+    finals.push(shift === 0 ? ends[final]! : shift > 0 ? team.shift(ends[final]!, shift) : Math.min(ends[final]!, Math.max(soonest, team.shift(ends[final]!, shift))));
     for (let i = final; i !== -1; i = driver[i]!) {
       decides[i] = decides[i]! + 1;
       added[i] = added[i]! + extra[i]!;

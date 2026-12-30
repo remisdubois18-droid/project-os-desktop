@@ -14,7 +14,7 @@ import { reserveLines } from '../../src/core/quality/reserve-follow';
 import { setDecisionField } from '../../src/core/raid/edit';
 import { deliverablesToAccept } from '../../src/core/deliverables/for-acceptor';
 import { resolveFinanceConfig } from '../../src/core/finance/config';
-import { compareBaseline } from '../../src/core/domain/baselines';
+import { compareBaseline, snapshotItems } from '../../src/core/domain/baselines';
 import { actualEndRows } from '../../src/core/changes/actual-ends';
 import { computeReminders } from '../../src/core/reminders/compute';
 import { referenceSpans } from '../../src/core/domain/reference-spans';
@@ -80,7 +80,7 @@ describe('décisions', () => {
     expect(planningSpan(def, limit)).toEqual({ start: '2026-06-30', end: '2026-06-30' });
     expect(isMilestoneType(def, 'decision')).toBe(true);
     // Référence prise, rien n'a changé : la même période, aucun faux écart.
-    expect(referenceSpans(def, { added: [], changed: [] }, [both]).get(both.id)).toEqual(planningSpan(def, both));
+    expect(referenceSpans(compareBaseline(def, snapshotItems(def, [both]), [both]), [both]).get(both.id)).toEqual(planningSpan(def, both));
     // Déplacer écrit la date montrée, jamais l'autre.
     expect(planSpan(def, both, { start: '2026-06-15', end: '2026-06-15' })).toMatchObject({ ok: true, fields: { date_decision: '2026-06-15' } });
     expect(planSpan(def, limit, { start: '2026-07-01', end: '2026-07-01' })).toMatchObject({ ok: true, fields: { date_limite: '2026-07-01' } });

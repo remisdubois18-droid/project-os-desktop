@@ -25,7 +25,8 @@ Ce chapitre décrit la frise, puis le calendrier. Le Gantt, le réseau, l’affi
 
 ## Lire la frise
 
-La frise dessine une ligne par élément, sous un calendrier qui défile. Elle s’ouvre sur aujourd’hui.
+La frise dessine une ligne par élément, sous un calendrier qui défile.
+Elle s’ouvre sur aujourd’hui, ou sur la tâche la plus proche si rien n’est prévu à cette période.
 
 ![La frise par semaine : une ligne par tâche, un retard, aujourd’hui](images/img-frise.webp)
 
@@ -366,7 +367,7 @@ Une tâche découpée est suivie de ses sous-éléments, en retrait. Le [chapitr
 - Avec un filtre, la tâche découpée reste visible, marquée « hors filtre ».
 - Un lien « fin → début » ou « début → début » posé sur elle vaut pour chaque sous-élément au recalcul.
   Les deux autres types ne concernent que sa barre.
-- Un geste du Gantt ne repousse pas ses sous-éléments. Utilisez **Recalculer le planning…**.
+- Un geste du Gantt qui repousse une tâche découpée repousse ses sous-éléments, puis ce qui la suit.
 
 ## Chemin critique et marges
 
@@ -378,12 +379,12 @@ Au-dessus du diagramme, une phrase donne la fin du planning et le nombre d’él
 
 | Colonne | Ce qu’elle dit |
 |---|---|
-| **Marge totale** | Le retard possible sans repousser la fin du planning ni dépasser une date limite |
+| **Marge totale** | Le retard possible sans repousser la fin du planning ni dépasser une date limite ou une date imposée |
 | **Marge libre** | Le retard possible sans gêner la tâche suivante |
 | **Critique** | « oui » quand la marge est nulle ou négative |
 | **Jours comptés** | Les jours utilisés : ceux de la personne en charge, sinon ceux de l’équipe |
 
-Une marge négative veut dire qu’un lien ou une date limite n’est pas tenu.
+Une marge négative veut dire qu’un lien, une date limite ou une date imposée n’est pas tenu.
 Les liens non tenus sont listés plus bas, sous **Retards sur une dépendance**.
 
 **À savoir :**
@@ -420,6 +421,7 @@ Enregistrer une contrainte ne déplace rien. Cliquez ensuite **Recalculer le pla
 **À savoir :**
 
 - La **Date limite** ne bloque rien. Elle réduit la marge et se voit sur le diagramme.
+- Une contrainte « au plus tard » ou « exactement » réduit aussi la marge, jusqu’à la fin de la tâche.
 - Une contrainte « au plus tard » ou « exactement » l’emporte sur un lien qui demande une date plus tardive.
   L’écran signale le conflit.
 - Avec les autres contraintes, la tâche suit le lien.
@@ -539,6 +541,8 @@ Une variante est une copie du planning où vous essayez d’autres dates et d’
 3. Cliquez **Comparer et reprendre…** : la fenêtre donne la fin du planning des deux côtés et la liste des changements.
 4. Cochez ce que vous voulez garder, puis cliquez **Reprendre … changements dans le projet**. Un seul **Annuler** défait tout.
 
+Si vous décochez une tâche dont une autre a besoin, la fenêtre nomme les dépendances qui ne seraient plus tenues et les jours qui manquent.
+
 ![La variante comparée au projet, changement par changement](images/img-variante.webp)
 
 **À savoir :**
@@ -554,7 +558,8 @@ longues et des risques qui arrivent ou non. Elle répond : « 62 % de chances de
 
 - **Date à tenir** est la fin prévue au départ. Choisissez-en une autre pour savoir ce qu’elle vaut.
 - **Incertitude des tâches** règle l’écart possible pour toutes. Dans la liste, chaque tâche peut avoir le sien.
-- Un risque ouvert compte avec sa probabilité et son délai. Décochez la case pour l’ignorer.
+- Un risque ouvert compte avec sa probabilité et son délai. Sans tâche liée, il repousse la fin. Décochez la case pour l’ignorer.
+- Une opportunité compte de même : elle raccourcit ses tâches, ou avance la fin si elle n’est liée à aucune.
 - La liste montre les tâches qui pèsent le plus sur la fin : ce sont elles qu’il faut suivre.
 
 ![La chance de finir à la date, jour par jour](images/img-chance.webp)
@@ -607,6 +612,7 @@ Vous pouvez envoyer le planning à une personne qui utilise Microsoft Project, p
 | Les tâches qui ont des dates et leurs sous-éléments | Les éléments sans date |
 | Les liens, avec leur type et leur décalage | Les liens vers un autre projet |
 | La personne en charge | Les absences et la charge de chacun |
+| Les jours fériés, les fermetures et les jours de travail de l’équipe | Les demi-journées : comptées entières |
 | L’avancement réel, les contraintes et les dates limites | Les coûts |
 | Les dates de la référence choisie | Les autres références |
 
@@ -656,6 +662,7 @@ Vous y déplacez les cases, puis vous l’exportez en PDF, en image ou pour Visi
 - Les cases se rangent seules. Pour les placer à la main, gardez le réseau comme schéma.
 - Le schéma gardé ne reçoit pas les liens ajoutés ensuite.
 - Le type et le décalage d’un lien se règlent dans la liste sous le dessin, avec **Changer…**.
+- Au-delà de 200 lignes, la suite de la liste s’écrit quand vous descendez, ou avec **Afficher plus de lignes**.
 - Au clavier, tout se fait dans cette liste. Les éléments sans date sont dessous, dans **Non planifiés**, avec leurs liens.
 
 ## Le plan de l’équipe
@@ -682,6 +689,7 @@ Cliquez une tâche pour ouvrir sa fiche. Aucun réglage n’est nécessaire.
 Les réglages sont au-dessus des lignes :
 
 - Les boutons ‹ et › reculent ou avancent d’une semaine. **Aujourd’hui** revient au jour courant.
+- Si rien n’est prévu sur la période, l’écran donne la date de la tâche la plus proche, avec un bouton pour y aller.
 - La durée affichée est de 2, 4 ou 8 semaines.
 - **Autres projets** ajoute les tâches de ces personnes dans les autres projets en cours. Elles se changent dans leur projet.
 - **Personnes sans tâche** ajoute les autres personnes de votre liste.
