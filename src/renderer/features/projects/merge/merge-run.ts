@@ -42,7 +42,7 @@ export async function readMergeSource(call: CopyCall, projectId: string, ids: re
   const links = (await call('links.list', { projectId, includeIncoming: true })) as Link[];
   const labels = (await call('label.get', { projectId })) as LabelState;
   const times = (await call('timesheets.summary', { projectId })) as TimesheetSummary;
-  const resources = (await call('resources.project', { projectId })) as ProjectResources;
+  const resources = (await call('resources.project', { projectId, cancelled: true })) as ProjectResources;
   const sheets = (await call('runsheet.list', { projectId })) as Runsheet[];
   const bookings = await readMovableBookings(call, projectId);
   const marks = await readMarks(call);

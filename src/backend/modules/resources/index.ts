@@ -23,7 +23,7 @@ const service = (s: WorkspaceSession): ResourcesService => s.service('resources'
 function createResourcesHandlers(ctx: ModuleContext): Handlers<keyof ResourcesApi & string> {
   const svc = () => service(ctx.requireSession());
   return {
-    'resources.project': (p) => svc().project(p.projectId),
+    'resources.project': (p) => svc().project(p.projectId, p.cancelled),
     'resources.person': (p) => svc().person(p.personId, p.projectId),
     'resources.setRate': (p) => svc().setRate(p.personId, p.amount, p.currency, p.unit, p.projectId),
     'resources.assign': (p) => svc().assign(p.projectId, p.itemId, p.parts),

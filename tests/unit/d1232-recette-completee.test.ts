@@ -78,4 +78,40 @@ describe('D-1232 — un cas de test suit son dernier résultat', () => {
     expect(follow(reserved, run('reussie'), test('a_executer'))).toMatchObject({ kept: { id: 'T' }, why: '' });
     expect(follow(def, run('reussie', null), test('a_executer'))).toMatchObject({ kept: { id: 'T' }, why: 'Notez le résultat obtenu.' });
   });
+
+  it('une campagne plus récente ne compte que si ce test y est noté, et si elle n’est pas abandonnée', () => {
+    const after = (state: string, recent: string) => {
+      const [t, e] = [test('a_executer'), run('reussie')];
+      const items = [t, item('C', 'campagne', 'en_cours', { fin: '2027-02-01' }), item('C2', 'campagne', recent, { fin: '2027-03-01' }), item('X2', 'execution', state, { cas_test: 'T', campagne: 'C2', resultat_obtenu: 'Non' })];
+      return caseFollow(def, config, items, e, t, '2027-03-01');
+    };
+    expect(def.workflows.find((w) => w.key === def.objectTypes.find((t) => t.key === 'campagne')!.workflow)!.states.map((s) => s.key)).toEqual(expect.arrayContaining(['preparee', 'en_cours', 'abandonnee']));
+    expect(after('a_executer', 'preparee')).toMatchObject({ move: { path: ['reussi'] } });
+    expect(after('en_echec', 'abandonnee')).toMatchObject({ move: { path: ['reussi'] } });
+    expect(after('en_echec', 'en_cours')).toMatchObject({ kept: { id: 'T' }, why: 'il suit une campagne plus récente.' });
+  });
+
+  it('deux façons de réussir : celle qui a été notée, sinon la première de la méthode ; jamais une autre', () => {
+    const two = structuredClone(def) as MethodDefinition;
+    const flow = (key: string) => two.workflows.find((w) => w.key === two.objectTypes.find((t) => t.key === key)!.workflow)!;
+    const add = (type: string, from: string, key: string, first: boolean) => {
+      const w = flow(type);
+      const state = { ...w.states.find((s) => s.key === from)!, key, label: 'Réussi avec réserve' };
+      if (first) w.states.unshift(state);
+      else w.states.push(state);
+      const copies = w.transitions!.filter((t) => t.to === from).map((t) => ({ ...t, to: key }));
+      w.transitions = first ? [...copies, ...w.transitions!] : [...w.transitions!, ...copies];
+    };
+    // Le statut « avec réserve » vient d'abord dans la liste des statuts, mais la recette le nomme en second.
+    add('cas_test', 'reussi', 'reussi_reserve', true);
+    add('execution', 'reussie', 'avec_reserve', false);
+    const quality = (two.modules as Record<string, { tests: { passedStates: string[] }; executions: { passedStates: string[] } }>).quality!;
+    quality.tests.passedStates = ['reussi', 'reussi_reserve'];
+    quality.executions.passedStates = ['reussie', 'avec_reserve'];
+    expect(follow(two, run('reussie'), test('a_executer'))).toMatchObject({ move: { path: ['reussi'] } });
+    expect(follow(two, run('avec_reserve'), test('a_executer'))).toMatchObject({ move: { path: ['reussi_reserve'] } });
+    // Fermé : le cas de test reste, il ne prend pas l'autre.
+    for (const t of flow('cas_test').transitions!) if (t.to === 'reussi_reserve') t.otherPerson = true;
+    expect(follow(two, run('avec_reserve'), test('a_executer'))).toMatchObject({ kept: { id: 'T' } });
+  });
 });

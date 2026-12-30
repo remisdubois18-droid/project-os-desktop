@@ -27,7 +27,7 @@ describe('D-1232 — campagnes d’un Cycle en V', () => {
   let projectId: string;
   let withBatch: Batch;
   let writeVerdict: (call: unknown, a: object) => Promise<Written>;
-  let undoVerdict: (call: unknown, w: Written, noted: boolean, back: (t: Item, before: string) => string[] | null) => Promise<{ execution: Item; test?: { item: Item; kept: boolean } }>;
+  let undoVerdict: (call: unknown, w: Written, noted: boolean, back: (t: Item, before: string) => string[] | null) => Promise<{ execution: Item; test?: { item: Item; kept: boolean; left?: string } }>;
   const mk = (typeKey: string, title: string, fields = {}) => app.call('items.create', { projectId, typeKey, title, fields }) as Promise<Item>;
   const get = (i: Item) => app.call('items.get', { id: i.id }) as Promise<Item>;
   const config = resolveQualityConfig(cycleV).config!;
@@ -101,6 +101,24 @@ describe('D-1232 — campagnes d’un Cycle en V', () => {
     await app.call('items.update', { id: t.id, rev: now.rev, title: 'Calcul du total TTC' });
     expect((await undo(w)).test).toMatchObject({ kept: true, item: { state: 'reussi' } });
     expect((await get(e)).state).toBe('a_executer');
+  });
+
+  it('la fiche du cas de test a un défaut sans rapport : le résultat se note, le cas de test reste, et c’est dit', async () => {
+    const need = await mk('exigence', 'Le total est juste');
+    const t = await mk('cas_test', 'Calcul du total', { niveau: 'unitaire', exigence: need.id });
+    const c = await campaign('Lot 1', '2027-02-01');
+    const first = await run(await passage(t, c), 'reussie', 'Total juste');
+    const e = await passage(t, await campaign('Lot 2', '2027-03-01'));
+    const now = await get(need);
+    await app.call('items.delete', { id: need.id, rev: now.rev });
+    const w = await run(e, 'en_echec', 'Total faux');
+    expect([w.execution.state, w.followed]).toEqual(['en_echec', undefined]);
+    expect(caseKeptWords(cycleV, w.notFollowed!)).toMatch(/^Le cas de test CT-1 garde le statut « Réussi » : « .+ » référence un élément introuvable\.$/);
+    expect(await get(t)).toMatchObject({ state: 'reussi', fields: { resultat_obtenu: 'Total juste' } });
+    // « Annuler » n'est pas bloqué non plus : le statut revient, et le texte qui ne peut pas être retiré est dit.
+    const back = await undo(first);
+    expect(back.execution.state).toBe('a_executer');
+    expect(back.test).toMatchObject({ kept: false, item: { state: 'a_executer' }, left: expect.stringContaining('introuvable') });
   });
 
   it('la méthode demande le résultat obtenu aussi quand le test réussit : rien n’est écrit sans lui', async () => {

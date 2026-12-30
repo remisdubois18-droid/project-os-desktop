@@ -199,7 +199,7 @@ export function CampaignRun({ ctx, config, request, onClose }: { ctx: ProjectCon
     const back = await run(() => withBatch((inBatch) => undoVerdict(inBatch as QualityCall, done, done.noted !== null, (test, before) => caseWayBack(def, config, test, before, toIsoDate(new Date())))));
     if (!back) return;
     keepWritten(back.execution, back.test?.item);
-    const also = [back.kept && ` L’anomalie ${back.kept.ref} a été modifiée depuis : elle est gardée.`, back.test && (back.test.kept || done.followed!.steps > 0) && ` ${back.test.kept ? caseKeptWords(def, { kept: back.test.item, why: '' }) : caseMovedWords(def, back.test.item, true)}`].filter(Boolean).join('');
+    const also = [back.kept && ` L’anomalie ${back.kept.ref} a été modifiée depuis : elle est gardée.`, back.test && (back.test.kept || done.followed!.steps > 0) && ` ${back.test.kept ? caseKeptWords(def, { kept: back.test.item, why: '' }) : caseMovedWords(def, back.test.item, true)}`, back.test?.left && ` Ce qui y était repris du test est resté, sa fiche est à corriger : ${back.test.left}`].filter(Boolean).join('');
     setSaid(`${done.execution.ref} : ${done.noted ? 'résultat annulé' : 'anomalie retirée'}.${also}`);
     setDone(null);
     goTo(done.execution.id);

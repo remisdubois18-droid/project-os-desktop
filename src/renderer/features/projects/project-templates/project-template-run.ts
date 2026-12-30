@@ -33,7 +33,7 @@ export interface TemplateSource {
   source: SourceRead['input'];
   method: { key: string; version: string; name: string };
   methodRoles: ProjectRoleView[];
-  awaited: (typeKey: string) => string[];
+  awaited: (typeKey: string, state?: string | null) => string[];
   /** Profils à pourvoir de la liste des personnes. */
   profiles: { name: string; aliases: string[] }[];
   calendar: WorkCalendar;
@@ -67,7 +67,7 @@ export async function readTemplateSource(call: CopyCall, projectId: string): Pro
   if (refusal) return { refusal: REFUSALS[refusal] ?? refusal, read: null };
   const hasRoles = (method.definition.projectRoles?.length ?? 0) > 0;
   const overview = hasRoles ? ((await call('phases.overview', { projectId })) as PhaseOverview) : null;
-  return { refusal: null, read: { profiles: await readOpenProfiles(call), source: input, method: { key: project.methodKey, version: project.methodVersion, name: method.name }, methodRoles: overview?.roles ?? [], awaited: (typeKey) => awaitedKeys(method.definition, typeKey), calendar: await readTeamCalendar(call), ...(await readExtras(call, projectId, method.definition)) } };
+  return { refusal: null, read: { profiles: await readOpenProfiles(call), source: input, method: { key: project.methodKey, version: project.methodVersion, name: method.name }, methodRoles: overview?.roles ?? [], awaited: (typeKey, state) => awaitedKeys(method.definition, typeKey, state), calendar: await readTeamCalendar(call), ...(await readExtras(call, projectId, method.definition)) } };
 }
 
 export interface TemplateMethod {

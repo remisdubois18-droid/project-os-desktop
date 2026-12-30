@@ -31,6 +31,12 @@ export interface CaseToFollow {
   decide: (execution: Item, test: Item) => CaseFollow | null;
 }
 
+/** Ce que la fiche du cas de test a d'invalide ; toute autre panne arrête le geste entier. */
+function sheetDefect(e: unknown): string {
+  if (e instanceof ApiError && e.code === 'VALIDATION') return e.issues[0]?.message ?? e.message;
+  throw e;
+}
+
 async function followCase(call: QualityCall, a: CaseToFollow, execution: Item): Promise<Pick<Written, 'followed' | 'notFollowed'>> {
   const before = await call('items.get', { id: a.id });
   const next = a.decide(execution, before);
@@ -38,7 +44,14 @@ async function followCase(call: QualityCall, a: CaseToFollow, execution: Item): 
   if ('kept' in next) return { notFollowed: next };
   const { fields, path } = next.move;
   let after = before;
-  if (Object.keys(fields).length > 0) after = await call('items.update', { id: after.id, rev: after.rev, fields });
+  if (Object.keys(fields).length > 0) {
+    // Sa fiche peut avoir un défaut sans rapport (exigence à la corbeille, champ demandé depuis) : le résultat du test se note quand même.
+    try {
+      after = await call('items.update', { id: after.id, rev: after.rev, fields });
+    } catch (e) {
+      return { notFollowed: { kept: before, why: sheetDefect(e) } };
+    }
+  }
   for (const to of path) after = await call('items.transition', { id: after.id, rev: after.rev, to });
   return { followed: { before, after, steps: path.length, wrote: Object.keys(fields) } };
 }
@@ -53,6 +66,13 @@ export async function writeVerdict(call: QualityCall, a: { execution: Item; chan
   return { execution: item, anomaly, before: a.execution.state, ...test };
 }
 
+/** Le cas de test après « Annuler » ; `kept` : modifié depuis, il n'a pas bougé ; `left` : son texte repris est resté, et pourquoi. */
+export interface UndoneCase {
+  item: Item;
+  kept: boolean;
+  left?: string;
+}
+
 export const VERDICT_CHANGED = 'Le résultat a changé depuis : rien n’est annulé.';
 
 /**
@@ -60,19 +80,23 @@ export const VERDICT_CHANGED = 'Le résultat a changé depuis : rien n’est ann
  * corbeille. Une anomalie ou un cas de test modifiés depuis sont gardés (`kept`, `test.kept`). Le texte saisi reste dans l'exécution. Le résultat a
  * changé depuis : refusé, rien n'est écrit. `wayBack` : chemin du cas de test vers son statut d'avant, quand il a fait deux passages.
  */
-export async function undoVerdict(call: QualityCall, w: Written, noted: boolean, wayBack: (test: Item, before: string) => string[] | null = () => null): Promise<{ execution: Item; kept: Item | null; test?: { item: Item; kept: boolean } }> {
+export async function undoVerdict(call: QualityCall, w: Written, noted: boolean, wayBack: (test: Item, before: string) => string[] | null = () => null): Promise<{ execution: Item; kept: Item | null; test?: UndoneCase }> {
   const { execution, kept } = await undoResult(call, w, noted);
   return { execution, kept, ...(w.followed ? { test: await undoCase(call, w.followed, wayBack) } : {}) };
 }
 
-async function undoCase(call: QualityCall, { before, after, steps, wrote }: NonNullable<Written['followed']>, wayBack: (test: Item, before: string) => string[] | null): Promise<{ item: Item; kept: boolean }> {
+async function undoCase(call: QualityCall, { before, after, steps, wrote }: NonNullable<Written['followed']>, wayBack: (test: Item, before: string) => string[] | null): Promise<UndoneCase> {
   let item = await call('items.get', { id: after.id });
   const path = steps > 1 && before.state !== null ? wayBack(item, before.state) : [];
   if (item.deletedAt || item.rev !== after.rev || path === null) return { item, kept: true };
   if (steps === 1) item = await call('items.undoTransition', { id: item.id, rev: item.rev, ...(before.state === null ? {} : { to: before.state }) });
   for (const to of path) item = await call('items.transition', { id: item.id, rev: item.rev, to });
-  if (wrote.length > 0) item = await call('items.update', { id: item.id, rev: item.rev, fields: Object.fromEntries(wrote.map((k) => [k, before.fields[k] ?? null])) });
-  return { item, kept: false };
+  if (wrote.length === 0) return { item, kept: false };
+  try {
+    return { item: await call('items.update', { id: item.id, rev: item.rev, fields: Object.fromEntries(wrote.map((k) => [k, before.fields[k] ?? null])) }), kept: false };
+  } catch (e) {
+    return { item, kept: false, left: sheetDefect(e) };
+  }
 }
 
 async function undoResult(call: QualityCall, w: Written, noted: boolean): Promise<{ execution: Item; kept: Item | null }> {

@@ -45,4 +45,19 @@ describe('D-1227 — ce qui part vide dans une copie', () => {
     const proof = item('P1', 'preuve', 'acceptee', { attendue_le: '2026-01-10', valable_du: '2026-01-01', valable_au: '2026-12-31', preavis_jours: 30 });
     expect(asNew(method('pret.travaux'), proof).fields).toEqual({ attendue_le: '2026-01-10', preavis_jours: 30 });
   });
+
+  it('la méthode d’une organisation : même clé ne veut pas dire même chose', () => {
+    const field = (key: string, label: string, type: 'date' | 'text' = 'date') => ({ key, label, type });
+    const own = (key: string, roles: Record<string, string>, fields: ReturnType<typeof field>[]) => ({ ...method('pret.flux'), key: 'perso', modules: {}, workflows: [], objectTypes: [{ key, label: 'x', labelPlural: 'x', refPrefix: 'X', traits: [], fields, roles }] }) as unknown as MethodDefinition;
+    // « Fin » est ici l'échéance de la carte : elle reste.
+    const card = own('carte', { due: 'fin' }, [field('fin', 'Fin'), field('echeance', 'Échéance')]);
+    expect([...happenedFields(card, 'carte')]).toEqual([]);
+    expect(asNew(card, item('C', 'carte', null, { fin: '2027-01-08' })).fields).toEqual({ fin: '2027-01-08' });
+    // Seule date du type, sans rôle : rien ne dit qu'elle est passée.
+    expect([...happenedFields(own('document', {}, [field('date_remise', 'Date de remise')]), 'document')]).toEqual([]);
+    expect([...happenedFields(own('execution', { assignee: 'testeur' }, [field('testeur', 'Testeur', 'text')]), 'execution')]).toEqual([]);
+    // Un autre libellé, une autre chose.
+    expect([...happenedFields(own('engagement', {}, [field('mesure', 'Mesure', 'text')]), 'engagement')]).toEqual([]);
+    expect([...happenedFields(own('engagement', {}, [field('mesure', 'Mesure constatée', 'text')]), 'engagement')]).toEqual(['mesure']);
+  });
 });

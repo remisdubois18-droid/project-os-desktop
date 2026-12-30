@@ -19,7 +19,7 @@ export const sharedTypes = (def: MethodDefinition): Set<string> => new Set(resol
 /** Partage de chaque élément du projet ; vide quand la méthode ne suit pas la charge. */
 export async function readShares(call: CopyCall, projectId: string, def: MethodDefinition): Promise<Map<string, AssignmentPart[]>> {
   if (sharedTypes(def).size === 0) return new Map();
-  const { items } = (await call('resources.project', { projectId })) as ProjectResources;
+  const { items } = (await call('resources.project', { projectId, cancelled: true })) as ProjectResources;
   return new Map(items.filter((i) => i.parts.length > 0).map((i) => [i.itemId, i.parts]));
 }
 
@@ -39,9 +39,9 @@ export async function repeatShare(call: CopyCall, def: MethodDefinition, from: I
 /** Répétition et son annulation : « Suivre » passe d'un élément à l'autre, sans s'accumuler sur les anciens. Un refus n'arrête rien. */
 export async function passFollow(call: CopyCall, fromId: string, toId: string): Promise<void> {
   try {
-    if (!((await call('myday.get', undefined)) as MyDay).follows.some((f) => f.id === fromId)) return;
-    await call('myday.follow', { itemId: fromId, on: false });
-    await call('myday.follow', { itemId: toId, on: true });
+    // Lu ici et non dans « Ma journée », qui ne montre pas un élément à la corbeille : l'action suivante peut y être déjà.
+    const { was } = (await call('myday.follow', { itemId: fromId, on: false })) as { was: boolean };
+    if (was) await call('myday.follow', { itemId: toId, on: true });
   } catch {
     // Un repère personnel ne fait jamais échouer le geste.
   }
@@ -88,14 +88,17 @@ export async function giveMarks(call: CopyCall, marks: PersonalMarks, fromId: st
       await call('myday.plan', { day: planned.day, targets: [target] });
       undo.unshift({ method: 'myday.unplan', params: target });
       if (planned.minutes !== null) {
-        await call('myday.setMinutes', { ...target, minutes: planned.minutes });
-        undo.unshift({ method: 'myday.setMinutes', params: { ...target, minutes: null } });
+        const { was } = (await call('myday.setMinutes', { ...target, minutes: planned.minutes })) as { was: number | null };
+        undo.unshift({ method: 'myday.setMinutes', params: { ...target, minutes: was } });
       }
       await call('myday.order', { targets: planned.line.map((t) => (t.id === fromId ? target : t)) });
     });
   for (const r of marks.reminders)
     await give(async () => {
-      const made = (await call('reminder.restore', { itemId: toId, ...r })) as PersonalReminder;
+      const { notified, ...reminder } = r;
+      const made = (await call('reminder.restore', { itemId: toId, ...reminder, notified: false })) as PersonalReminder;
+      // Déjà signalé, il ne l'est de nouveau que si l'échéance d'ici est encore à venir : la partie locale ne marque que ce qui est passé.
+      if (notified) await call('reminder.markNotified', { ids: [made.id] });
       undo.unshift({ method: 'reminder.remove', params: { id: made.id, itemId: toId } });
     });
   return { left, undo };

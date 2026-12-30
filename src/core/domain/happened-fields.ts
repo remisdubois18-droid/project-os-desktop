@@ -23,41 +23,54 @@ import { findWorkflow } from './method-model';
 const NONE: ReadonlySet<string> = new Set();
 
 /**
- * Champs des méthodes fournies, et de leurs copies, remplis à la main quand la chose est arrivée (D-1227). `[champ, autre]` : une date n'est un fait que si le
- * type a une autre date pour prévoir ; seule, elle sert aussi à prévoir, et reste. Un champ nouveau d'une méthode fournie se range ici ou dans la liste de ce
- * qui reste : `tests/unit/d1227-faits-saisis.test.ts` refuse un champ qu'aucune des deux ne connaît.
+ * Champs des méthodes fournies, et de leurs copies, remplis à la main quand la chose est arrivée (D-1227), avec leur libellé : dans la méthode d'une
+ * organisation, deux clés pareilles ne disent pas la même chose (« Mesure » d'un engagement se prévoit, « Mesure constatée » s'est produite). `[libellé, autre]` :
+ * une date n'est un fait que si le type a une autre date pour prévoir ; seule, elle sert aussi à prévoir, et reste. Un champ nouveau d'une méthode fournie se
+ * range ici ou dans la liste de ce qui reste : `tests/unit/d1227-faits-saisis.test.ts` refuse un champ qu'aucune des deux ne connaît.
  */
-const BY_HAND: Readonly<Record<string, readonly (string | readonly [field: string, other: string])[]>> = {
-  amelioration: ['effet'],
-  carte: ['fin'],
-  cas_test: ['resultat_obtenu'],
-  changement: ['bilan'],
-  cycle: ['bilan'],
-  decision: ['motif', 'consequences', ['date_decision', 'date_limite']],
-  dependance: ['accord'],
-  devis: ['motif_choix'],
-  document: ['date_mise_en_service', 'remis_a', 'date_remise', 'reserves'],
-  engagement: ['mesure'],
-  execution: ['resultat_obtenu', 'testeur'],
-  facture: ['numero_facture', 'penalites', ['date_piece', 'date_echeance']],
-  incident: ['resolution'],
-  iteration: ['bilan'],
-  ligne_budgetaire: [['date_commande', 'date_prevue']],
-  periode: ['bilan'],
-  probleme: ['resolution', 'cause'],
-  sprint: ['bilan', 'increment'],
-  suite: ['constate'],
-  visite: ['presents', 'constats'],
+const BY_HAND: Readonly<Record<string, Readonly<Record<string, string | readonly [label: string, other: string]>>>> = {
+  amelioration: { effet: 'Effet observé' },
+  carte: { fin: ['Fin', 'echeance'] },
+  cas_test: { resultat_obtenu: 'Résultat obtenu' },
+  changement: { bilan: 'Bilan après réalisation' },
+  cycle: { bilan: 'Bilan de la démonstration commune' },
+  decision: { motif: 'Pourquoi', consequences: 'Conséquences', date_decision: ['Date de décision', 'date_limite'] },
+  dependance: { accord: 'Ce qui a été convenu' },
+  devis: { motif_choix: 'Motif du choix' },
+  document: { date_mise_en_service: ['Mise en service', 'echeance'], remis_a: 'Remis à', date_remise: ['Date de remise', 'echeance'], reserves: 'Réserves' },
+  engagement: { mesure: 'Mesure constatée' },
+  execution: { resultat_obtenu: 'Résultat obtenu', testeur: 'Testeur' },
+  facture: { numero_facture: 'Numéro de facture', penalites: 'Pénalités', date_piece: ['Date', 'date_echeance'] },
+  incident: { resolution: 'Résolution' },
+  iteration: { bilan: 'Bilan de la démonstration' },
+  ligne_budgetaire: { date_commande: ['Date de commande', 'date_prevue'] },
+  periode: { bilan: 'Bilan de la revue' },
+  probleme: { resolution: 'Résolution', cause: 'Cause identifiée' },
+  sprint: { bilan: 'Bilan de la revue', increment: 'Incrément' },
+  suite: { constate: 'Ce qui a été constaté' },
+  visite: { presents: 'Personnes présentes', constats: 'Constats' },
 };
 
-const writtenByHand = (type: ObjectTypeDef): string[] => {
-  const has = (key: string) => type.fields.some((f) => f.key === key);
-  return (Object.hasOwn(BY_HAND, type.key) ? BY_HAND[type.key]! : []).flatMap((f) => (typeof f === 'string' ? [f] : has(f[1]) ? [f[0]] : [])).filter(has);
-};
+/** Le responsable, le début et l'échéance organisent le travail : ils restent, d'où que vienne la valeur. */
+const planningFields = (type: ObjectTypeDef): ReadonlySet<string | undefined> => new Set([type.roles?.assignee, type.roles?.start, type.roles?.due]);
 
-/** Ce que les passages de statut du type écrivent : qui l'a fait et quel jour. Le responsable, le début et l'échéance organisent le travail : ils restent. */
+function writtenByHand(type: ObjectTypeDef): string[] {
+  if (!Object.hasOwn(BY_HAND, type.key)) return [];
+  const known = BY_HAND[type.key]!;
+  const planning = planningFields(type);
+  return type.fields
+    .filter((f) => {
+      const told = Object.hasOwn(known, f.key) ? known[f.key]! : null;
+      if (told === null || planning.has(f.key)) return false;
+      const [label, other] = typeof told === 'string' ? [told, null] : told;
+      return f.label === label && (other === null || type.fields.some((x) => x.key === other));
+    })
+    .map((f) => f.key);
+}
+
+/** Ce que les passages de statut du type écrivent : qui l'a fait et quel jour. */
 function writtenByPassage(def: MethodDefinition, type: ObjectTypeDef): string[] {
-  const planning = new Set([type.roles?.assignee, type.roles?.start, type.roles?.due]);
+  const planning = planningFields(type);
   return (findWorkflow(def, type.key)?.transitions ?? [])
     .filter((t) => !t.typeKeys || t.typeKeys.includes(type.key))
     .flatMap((t) => t.set ?? [])

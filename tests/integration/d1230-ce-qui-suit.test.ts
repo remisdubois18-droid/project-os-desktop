@@ -36,7 +36,7 @@ async function inTheDay(id: string) {
   await app.call('myday.plan', { day: DAY, targets: [first.id, id, last.id].map((x) => ({ kind: 'item' as const, id: x })) });
   await app.call('myday.setMinutes', { kind: 'item', id, minutes: 45 });
 }
-const partsOf = async (itemId: string, project = projectId) => ((await app.call('resources.project', { projectId: project })).items.find((i) => i.itemId === itemId)?.parts ?? []).map((p) => `${p.name} ${p.percent}`).sort();
+const partsOf = async (itemId: string, project = projectId) => ((await app.call('resources.project', { projectId: project, cancelled: true })).items.find((i) => i.itemId === itemId)?.parts ?? []).map((p) => `${p.name} ${p.percent}`).sort();
 const day = async () => {
   const d = await app.call('myday.get', undefined);
   return { follows: d.follows.map((f) => f.id), plan: d.entries.filter((e) => e.day === DAY).map((e) => [e.item!.title, e.minutes]) };
@@ -98,6 +98,13 @@ describe('déplacer vers un autre projet', () => {
     expect(said).toEqual([0, 1]);
     expect(done.made).toHaveLength(1);
   });
+  it('une action annulée garde aussi son partage', async () => {
+    const item = await marked('Migration');
+    await app.call('items.transition', { id: item.id, rev: item.rev, to: 'annulee', comment: 'Sans objet' });
+    expect((await app.call('resources.project', { projectId })).items.map((i) => i.itemId)).not.toContain(item.id);
+    const { target, done } = await send(item.id, 'builtin.phases');
+    expect(await partsOf(done.made[0]!.id, target)).toEqual(BOTH);
+  });
   it('100 fiches suivies : la place de celle qui part sert à celle qui arrive', async () => {
     const item = await marked('Migration');
     for (let i = 0; i < 99; i += 1) await app.call('myday.follow', { itemId: (await make(`F${i}`)).id, on: true });
@@ -145,8 +152,32 @@ describe('fusionner deux doublons', () => {
   });
 });
 
+describe('fusionner : ce qui était déjà là', () => {
+  const merge = async (keepId: string, dropId: string) => performMerge(call, atomic, await readMergeSource(call, projectId, [keepId, dropId]), { keepId, picks: {} });
+
+  it('un rappel déjà signalé sonne de nouveau pour l’échéance de l’élément gardé, si elle est à venir', async () => {
+    const [keep, drop] = [await make('Commander', { echeance: '2099-04-01' }), await make('Commander !', { echeance: '2026-01-10' })];
+    await app.call('reminder.restore', { itemId: drop.id, note: 'Prévenir', when: EVE, notified: true });
+    await app.call('reminder.restore', { itemId: drop.id, note: 'Appeler', when: { kind: 'at', at: '2026-01-05T08:00:00.000Z' }, notified: true });
+    expect((await app.call('reminder.list', { itemId: drop.id })).map((r) => r.notified)).toEqual([true, true]);
+    await merge(keep.id, drop.id);
+    expect((await app.call('reminder.list', { itemId: keep.id })).map((r) => [r.note, r.notified])).toEqual([['Appeler', true], ['Prévenir', false]]);
+  });
+  it('« Annuler » rend la durée prévue que l’élément gardé avait sans jour', async () => {
+    const [keep, drop] = [await make('Commander'), await marked('Commander !')];
+    const target = { kind: 'item' as const, id: keep.id };
+    await app.call('myday.setMinutes', { ...target, minutes: 90 });
+    await inTheDay(drop.id);
+    const done = await merge(keep.id, drop.id);
+    expect((await day()).plan).toContainEqual(['Commander', 45]);
+    await undoMerge(call, atomic, done);
+    await app.call('myday.plan', { day: DAY, targets: [target] });
+    expect((await day()).plan).toContainEqual(['Commander', 90]);
+  });
+});
+
 describe('répéter une action', () => {
-  it('la suivante garde le partage et le suivi, pas les rappels ; « Annuler » rend le suivi à l’action terminée', async () => {
+  it.each([false, true])('la suivante garde le partage et le suivi, pas les rappels ; « Annuler » rend le suivi à l’action terminée (suivante déjà à la corbeille : %s)', async (isTrashed) => {
     const item = await marked('Relevé mensuel');
     const rule = { unit: 'month', every: 1, anchorDay: 10 } as const;
     const { series } = (await app.call('automation.setDueRepeat', { projectId, itemId: item.id, rule })).dueRepeats[0]!;
@@ -165,6 +196,7 @@ describe('répéter une action', () => {
     expect(await partsOf(r.next!.id)).toEqual(BOTH);
     expect((await day()).follows).toEqual([r.next!.id]);
     expect(await remindersOf(r.next!.id)).toEqual([]);
+    if (isTrashed) await app.call('items.delete', { id: r.next!.id, rev: (await app.call('items.get', { id: r.next!.id })).rev });
     expect(await undoStatusRepeat(call, { projectId, run: r.run!, nextId: r.next!.id, nextRev: r.nextRev, state: await app.call('automation.list', { projectId }) })).toMatchObject({ ok: true, trashed: true });
     expect((await day()).follows).toEqual([item.id]);
   });

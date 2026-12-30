@@ -9,7 +9,7 @@ import type { FieldValues, Item } from '../contracts/entities';
 import type { MethodDefinition, WorkflowDef } from '../contracts/method';
 import { isEmpty } from '../domain/empty';
 import { decideTransition } from '../domain/item-decisions';
-import { findState, findType, findWorkflow, roleField } from '../domain/method-model';
+import { findState, findType, findWorkflow, roleField, stateCategory } from '../domain/method-model';
 import { isDirectTransition, matchingTransitions, transitionOptions } from '../domain/workflow';
 import { outcomeOf, refField } from './campaigns';
 import type { QualityConfig } from './config';
@@ -24,8 +24,8 @@ export interface CaseMove {
 }
 export type CaseFollow = { move: CaseMove } | { kept: Item; why: string };
 
-/** Passages à faire depuis `item` jusqu'à un statut accepté, un ou deux ; jamais un passage réservé ou qui demande un mot ; un passage qui dépend d'éléments liés est tenu pour fermé. */
-function pathTo(def: MethodDefinition, workflow: WorkflowDef, item: Item, today: string, accepts: (state: string) => boolean, through: (state: string) => boolean): { path: string[] } | { why: string } {
+/** Passages à faire depuis `item` jusqu'à `goal`, un ou deux ; jamais un passage réservé ou qui demande un mot ; un passage qui dépend d'éléments liés est tenu pour fermé. */
+function pathTo(def: MethodDefinition, workflow: WorkflowDef, item: Item, today: string, goal: string, through: (state: string) => boolean): { path: string[] } | { why: string } {
   const type = findType(def, item.typeKey)!;
   let why = '';
   const open = (from: Item): string[] =>
@@ -33,17 +33,19 @@ function pathTo(def: MethodDefinition, workflow: WorkflowDef, item: Item, today:
       const reserved = matchingTransitions(workflow, from.state, o.to, type.key).some((t) => t.roles?.length || t.otherPerson);
       const decided = decideTransition({ workflow, type, item: from, to: o.to, today, me: '—' });
       if (isDirectTransition(o) && !reserved && decided.allowed) return [o.to];
-      if (accepts(o.to)) why ||= (!decided.allowed && decided.reasons[0]) || o.reasons[0] || '';
+      if (o.to === goal) why ||= (!decided.allowed && decided.reasons[0]) || o.reasons[0] || '';
       return [];
     });
   const first = open(item);
-  const direct = first.find(accepts);
-  if (direct) return { path: [direct] };
-  for (const step of first.filter(through)) {
-    const next = open({ ...item, state: step }).find(accepts);
-    if (next) return { path: [step, next] };
-  }
-  return { why };
+  if (first.includes(goal)) return { path: [goal] };
+  const step = first.filter(through).find((s) => open({ ...item, state: s }).includes(goal));
+  return step === undefined ? { why } : { path: [step, goal] };
+}
+
+/** Le même statut, par sa clé ou son nom : une méthode peut avoir deux façons de réussir (« Réussi », « Réussi avec réserve »). */
+function sameState(def: MethodDefinition, states: readonly string[], test: Item, execution: Item): string | undefined {
+  const label = (typeKey: string, key: string | null) => findState(findWorkflow(def, typeKey), key)?.label;
+  return states.find((s) => s === execution.state) ?? states.find((s) => label(test.typeKey, s) === label(execution.typeKey, execution.state));
 }
 
 /**
@@ -57,14 +59,20 @@ export function caseFollow(def: MethodDefinition, config: QualityConfig, items: 
   const noted = outcomeOf(def, exec, execution);
   const was = outcomeOf(def, tests, test);
   if ((noted !== 'passed' && noted !== 'failed') || was === 'cancelled') return null;
+  const states = noted === 'passed' ? tests.passedStates : tests.failedStates;
+  const same = sameState(def, states, test, execution);
+  const goal = same ?? (was === noted ? test.state! : states[0]!);
   const said = roleField(findType(def, exec.typeKey), 'description');
-  const same = said && findType(def, test.typeKey)?.fields.find((f) => f.key === said.key && f.type === said.type && !f.formula);
-  const text = same ? execution.fields[same.key] : undefined;
-  const fields: FieldValues = same && !isEmpty(text) && text !== test.fields[same.key] ? { [same.key]: text! } : {};
-  if (runsOfTest(def, config, [...items.filter((i) => i.id !== execution.id), execution])(test.id)[0]?.execution.id !== execution.id) return was === noted ? null : { kept: test, why: 'il suit une campagne plus récente.' };
-  if (was === noted) return Object.keys(fields).length > 0 ? { move: { test, fields, path: [] } } : null;
-  const at = (state: string) => outcomeOf(def, tests, { ...test, state });
-  const found = pathTo(def, workflow, { ...test, fields: { ...test.fields, ...fields } }, today, (s) => at(s) === noted, (s) => at(s) === 'todo');
+  const shared = said && findType(def, test.typeKey)?.fields.find((f) => f.key === said.key && f.type === said.type && !f.formula);
+  const text = shared ? execution.fields[shared.key] : undefined;
+  const fields: FieldValues = shared && !isEmpty(text) && text !== test.fields[shared.key] ? { [shared.key]: text! } : {};
+  // Seul un résultat déjà noté compte : une campagne préparée, ou abandonnée, ne dit encore rien du cas de test.
+  const live = [...items.filter((i) => i.id !== execution.id), execution];
+  const dropped = new Set(live.filter((i) => i.typeKey === config.campaigns?.typeKey && stateCategory(def, i.typeKey, i.state) === 'cancelled').map((i) => i.id));
+  const last = runsOfTest(def, config, live)(test.id).find((r) => r.execution.id === execution.id || (r.outcome !== 'todo' && !dropped.has(r.campaignId ?? '')));
+  if (last?.execution.id !== execution.id) return was === noted ? null : { kept: test, why: 'il suit une campagne plus récente.' };
+  if (test.state === goal) return Object.keys(fields).length > 0 ? { move: { test, fields, path: [] } } : null;
+  const found = pathTo(def, workflow, { ...test, fields: { ...test.fields, ...fields } }, today, goal, (s) => outcomeOf(def, tests, { ...test, state: s }) === 'todo');
   return 'path' in found ? { move: { test, fields, path: found.path } } : { kept: test, why: found.why };
 }
 
@@ -72,7 +80,7 @@ export function caseFollow(def: MethodDefinition, config: QualityConfig, items: 
 export function caseWayBack(def: MethodDefinition, config: QualityConfig, test: Item, before: string, today: string): string[] | null {
   const workflow = findWorkflow(def, test.typeKey);
   if (!workflow || !config.tests) return null;
-  const found = pathTo(def, workflow, test, today, (s) => s === before, (s) => outcomeOf(def, config.tests!, { ...test, state: s }) === 'todo');
+  const found = pathTo(def, workflow, test, today, before, (s) => outcomeOf(def, config.tests!, { ...test, state: s }) === 'todo');
   return 'path' in found ? found.path : null;
 }
 

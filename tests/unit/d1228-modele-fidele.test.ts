@@ -19,7 +19,7 @@ const item = (id: string, typeKey: string, fields: SourceItem['fields'], over: P
 const keep = (items: SourceItem[], over: Partial<ProjectCopyInput> = {}, d = def, meetings: { date: string }[] = []) => {
   const source = { description: '', projectFields: projectSheetFields(d), projectValues: {}, types: typesWithVat(d), phases: [], items, labels: [], assignments: [], archivedItemIds: new Set<string>(), listsOf: new Map(), links: [], factsOf: (k: string) => happenedFields(d, k), factTypes: happenedTypes(d), ...over };
   const r = templateFromProject({
-    source, method: { key: d.key, version: d.version, name: d.name }, methodRoles: [], calendar: cal, typeKeys: [...new Set(items.map((i) => i.typeKey))], withSheet: true, awaited: (k) => awaitedKeys(d, k),
+    source, method: { key: d.key, version: d.version, name: d.name }, methodRoles: [], calendar: cal, typeKeys: [...new Set(items.map((i) => i.typeKey))], withSheet: true, awaited: (k, state) => awaitedKeys(d, k, state),
     meetings: meetings.map((m) => ({ item: { typeKey: 'reunion', title: 'Lancement', fields: {}, phase: null }, meetingType: 'comite', date: m.date, hours: null, modality: null, repeat: null, participants: [], agenda: [] })),
   });
   if (!r.ok) throw new Error(r.message);
@@ -66,6 +66,19 @@ describe('D-1228 — première date', () => {
     expect(content.items.find((i) => i.typeKey === 'site_a_deployer')!.days).toEqual({ preparation_prevu: 0, mise_en_service_prevu: 14 });
     const market = keep([task, item('M', 'marche', { date_debut: '2025-01-06', date_fin: '2027-12-31' })]);
     expect(market.items[0]!.days).toMatchObject({ debut: 0 });
+  });
+  it('la date d’une pièce ou d’une décision déjà prise ne recule pas « Jour 1 »', () => {
+    for (const k of ['devis', 'commande', 'avenant', 'virement', 'ligne_budgetaire']) expect(awaitedKeys(def, k), k).toEqual([]);
+    expect(awaitedKeys(def, 'facture')).toEqual(['date_echeance']);
+    expect(awaitedKeys(def, 'ligne_commande')).toEqual(['date_attendue']);
+    expect(keep([task, item('Q', 'devis', { date_piece: '2026-10-01' })]).items[0]!.days).toMatchObject({ debut: 0 });
+    // Sans « date limite » dans la méthode, la date d'une décision s'attend tant qu'elle n'est pas prise.
+    const flux = METHOD_LIBRARY.map((e) => e.definition).filter((d) => d.key === 'pret.flux').at(-1)! as MethodDefinition;
+    const [open, taken] = ['todo', 'done'].map((c) => flux.workflows.find((w) => w.key === flux.objectTypes.find((t) => t.key === 'decision')!.workflow)!.states.find((s) => s.category === c)!.key);
+    const card = item('C', 'carte', { debut: '2026-12-30', echeance: '2027-01-08' });
+    const days = (state: string) => keep([card, item('D', 'decision', { date_decision: '2026-12-17' }, { state })], {}, flux).items.map((i) => i.days);
+    expect(days(open!)).toEqual([{ debut: 8, echeance: 14 }, { date_decision: 0 }]);
+    expect(days(taken!)).toEqual([{ debut: 0, echeance: 6 }, { date_decision: -8 }]);
   });
   it('un modèle qui prévoit quelque chose avant le début le garde, et la fenêtre peut le dire', () => {
     const content = keep([task]);

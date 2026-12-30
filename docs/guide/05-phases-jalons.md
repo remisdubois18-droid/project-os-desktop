@@ -686,7 +686,10 @@ Il compte aussi les anomalies et les réserves ouvertes.
 **Dans le Cycle en V, le cas de test suit.** Un cas de test y porte aussi un statut, que les fins d’étape lisent.
 Quand vous notez un résultat dans la fenêtre des tests, le cas de test prend le même statut et le même **Résultat obtenu**. La fenêtre le dit.
 
-- Seule la campagne la plus récente compte. Un résultat noté dans une campagne plus ancienne laisse le cas de test comme il est.
+- Seule compte la campagne la plus récente où ce test a déjà un résultat. Un résultat noté dans une campagne plus ancienne laisse le cas de
+  test comme il est.
+- La fiche du cas de test a une erreur, par exemple une exigence supprimée ? Le résultat est noté quand même, et la fenêtre dit ce qu’il faut
+  corriger.
 - **Annuler** rend aussi au cas de test son statut d’avant, sauf si quelqu’un l’a modifié depuis.
 - Un résultat noté depuis la fiche de l’exécution ne change pas le cas de test. Changez alors son statut dans sa fiche.
 
