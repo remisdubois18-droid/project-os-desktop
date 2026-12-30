@@ -5,7 +5,9 @@ import { afterEach, beforeEach, expect } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { idMark } from '../../src/backend/modules/team/changes/register';
+import { markOf } from '../../src/backend/modules/team/changes/same-view';
 import { teamChangesOf } from '../../src/backend/modules/team/changes/service';
+import { teamHere } from '../../src/backend/modules/team/rights/port';
 import { EXCHANGE_TIMES } from '../../src/backend/modules/team/transport/exchange';
 import { TEAM_WATCH } from '../../src/backend/modules/team/transport/folder/transport';
 import { REREAD_TIMES } from '../../src/backend/modules/team/transport/reread';
@@ -13,17 +15,22 @@ import type { WorkspaceSession } from '../../src/backend/workspace/session';
 import { TEAM_LIMITS } from '../../src/core/contracts/team';
 import { setIdMaker } from '../../src/core/domain/ids';
 import { testEnv, type TestEnv } from './backend';
+import { empreinte } from './etat-equipe';
 
 /** Un ordinateur : son application, son coffre. Un seul processus les porte tous : chaque demande reprend la marque du sien. */
 export class Ordinateur {
   readonly coffre = new MemorySecretStore();
   app!: BackendApp;
-  constructor(readonly env: TestEnv, readonly nom: string) {}
+  /** Version de Project OS ouverte au prochain démarrage. */
+  version = '0.0.0-test';
+  constructor(readonly env: TestEnv, readonly nom: string) {
+    ouverts.push(this);
+  }
   get espace(): string {
     return join(this.env.root, `${this.nom}-espace`);
   }
   async demarre(neuf = true): Promise<this> {
-    this.app = this.env.makeApp({ secrets: this.coffre, settingsDir: join(this.env.root, this.nom), defaultUserName: this.nom });
+    this.app = this.env.makeApp({ secrets: this.coffre, settingsDir: join(this.env.root, this.nom), defaultUserName: this.nom, appVersion: this.version });
     await (neuf ? this.app.call('workspace.create', { directory: this.espace, name: this.nom }) : this.app.call('workspace.open', { directory: this.espace }));
     return this;
   }
@@ -66,6 +73,24 @@ export class Ordinateur {
   async fiches(projectId: string) {
     return (await this.call('items.list', { projectId })).map((i) => i.title).sort();
   }
+}
+
+const ouverts: Ordinateur[] = [];
+/**
+ * Après chaque essai : deux ordinateurs qui ont reçu la même chose et n'auraient pas la même empreinte (D-1360) sont un vrai écart, ou une fausse
+ * alerte de la comparaison. Ni l'un ni l'autre ne doit arriver.
+ */
+function ecartsAMemeMarque(): string[] {
+  const vus = ouverts.splice(0).flatMap((o) => {
+    const s = o.app?.currentSession;
+    const ici = s && teamHere(s);
+    if (!s || !ici) return [];
+    const changes = teamChangesOf(s);
+    return changes.register.scopes().map(({ key, scope }) => ({ nom: o.nom, equipe: soi(o).team_id, key, marque: markOf(s, changes, ici.state, key), tables: empreinte({ s, changes }, scope) }));
+  });
+  return vus.flatMap((a, i) =>
+    vus.slice(i + 1).filter((b) => b.nom !== a.nom && b.equipe === a.equipe && b.key === a.key && b.marque === a.marque && JSON.stringify(b.tables) !== JSON.stringify(a.tables))
+      .map((b) => `${a.nom} et ${b.nom}, ${a.key} : ${[...new Set([...Object.keys(a.tables), ...Object.keys(b.tables)])].filter((t) => a.tables[t] !== b.tables[t]).join(', ')}`));
 }
 
 const TEMPS = { ...EXCHANGE_TIMES };
@@ -164,11 +189,13 @@ export function equipeAssemblee(avant: () => void = () => undefined): void {
     await ana.echange();
   });
   afterEach(() => {
+    const ecarts = ecartsAMemeMarque();
     Object.assign(EXCHANGE_TIMES, TEMPS);
     Object.assign(TEAM_WATCH, ECOUTE);
     Object.assign(REREAD_TIMES, RELECTURE);
     Object.assign(TEAM_LIMITS, TAILLES);
     setIdMaker(null);
     env.cleanup();
+    expect(ecarts, 'deux ordinateurs qui ont reçu les mêmes envois montrent la même chose').toEqual([]);
   });
 }

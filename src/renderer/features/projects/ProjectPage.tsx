@@ -33,7 +33,7 @@ import { useProjectMenuSlot } from '../../shell/project-menu-slot';
 import { publishProjectNav } from './current-project-nav';
 import { afterLeaveGuards } from '../../components/leave-guard';
 import { MenuButton } from '../../components/Menu';
-import { analysisRenderer, documentGenerator, projectTabs } from '../registry';
+import { analysisRenderer, documentGenerator, projectSharing, projectTabs } from '../registry';
 import { type DocumentGenerator, type GenerateDocumentRequest, type ProjectContext, type TabOpening } from '../types';
 import { entryTabOf, forgetNavTab, menuTabOf, projectNavGroups, shownTabs, rememberedNavTab, rememberNavTab, spaceOfTab, SPACE_PURPOSES, tabOfAddedSpace } from './projectNavAdapter';
 import { BaselinesTab, hasChangeType } from './BaselinesTab';
@@ -487,7 +487,7 @@ export function ProjectPage({
         <div className="page-actions page-export" ref={setExportSlot} />
         <div className="project-meta">
           <Badge title={methodHeaderTitle(ctx.method, project)}>{methodHeaderLabel(ctx.method)}</Badge>
-          {project.teamRights && <Badge title="Ce projet est partagé avec votre équipe.">Partagé</Badge>}
+          {!copy && projectSharing(project)}
           {project.status !== 'active' && <Badge tone="warning">{project.status === 'closed' ? 'Clôturé' : 'Archivé'}</Badge>}
           <span className="muted small" data-testid="project-item-count">{copy ? copyScopeCount(ctx.items.length) : plural(ctx.items.length, 'élément', 'éléments', 'Aucun élément')}</span>
           {phases.data && (

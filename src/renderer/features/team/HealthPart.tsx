@@ -5,7 +5,7 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { OtherActions } from '../../components/OtherActions';
 import { Button, ErrorBanner } from '../../components/ui';
-import { deviceAdvice, deviceFacts, deviceName, healthSummary, measureText, needsLook } from './health-texts';
+import { deviceAdvice, deviceFacts, deviceName, healthSummary, measureText, needsLook, updateAdvice } from './health-texts';
 import { useReread, useTeamRunner } from './use-team';
 
 const HEALTH_EVERY_MS = 60_000;
@@ -32,15 +32,19 @@ export function HealthPart({ team }: { team: Pick<TeamActiveView, 'id'> }) {
           <p className="muted small">{measureText(h)}</p>
           <ul className="team-list" aria-label="Ordinateurs de l’équipe">
             {h.devices.map((d) => {
-              const advice = deviceAdvice(d, h.place);
+              const advice = [deviceAdvice(d, h.place), updateAdvice(d, h.version)].filter((text) => text !== null);
               return (
                 <li key={d.id} className="team-row">
                   <div className="team-row-main">
                     <span className="team-row-title">{deviceName(d)}</span>
                     <span className="muted small">{deviceFacts(d)}</span>
-                    {advice !== null && <span className="small">{advice}</span>}
+                    {advice.map((text) => (
+                      <span key={text} className="small">
+                        {text}
+                      </span>
+                    ))}
                   </div>
-                  {needsLook(d) && <span className="badge badge-warning">À regarder</span>}
+                  {needsLook(d) ? <span className="badge badge-warning">À regarder</span> : d.update !== null && <span className="badge">À mettre à jour</span>}
                 </li>
               );
             })}

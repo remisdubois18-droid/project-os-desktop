@@ -57,7 +57,7 @@ const SANS_EFFET: Readonly<Record<string, number>> = {
   // Reprise d'un fichier de projet : la suite entière est comparée ou recopiée, sans croire une action.
   'modules/projectcopy/take-over.ts': 3, 'modules/projectfile/common-state.ts': 1, 'modules/projectfile/refresh.ts': 1, 'modules/projectfile/update.ts': 5, 'modules/projectfile/verify.ts': 2,
   // Échange de l'équipe lui-même, effacements, rangement des fichiers : la ligne sert de repère, pas de preuve.
-  'modules/team/changes/arrange.ts': 3, 'modules/team/changes/arrival.ts': 1, 'modules/team/changes/capture.ts': 1, 'modules/team/changes/engine.ts': 1, 'modules/team/changes/set-aside.ts': 1,
+  'modules/team/changes/arrange.ts': 3, 'modules/team/changes/arrival.ts': 1, 'modules/team/changes/capture.ts': 1, 'modules/team/changes/engine.ts': 1, 'modules/team/changes/same-view.ts': 1, 'modules/team/changes/set-aside.ts': 1,
   'modules/team/files/provenance.ts': 1, 'modules/team/rights/journal.ts': 1, 'modules/reports/migrations.ts': 1, 'modules/trash/files.ts': 1, 'modules/trash/purge-project.ts': 1, 'modules/trash/purge.ts': 1,
   'workspace/orphan-files.ts': 1, 'workspace/share-run.ts': 2,
 };

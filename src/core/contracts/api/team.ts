@@ -111,6 +111,8 @@ export const teamParams = {
   'team.exchange': noParams,
   /** « Échanger maintenant » : attend la fin du passage, bornée dans le temps. Une panne se lit dans `problem`, jamais en erreur. */
   'team.exchangeNow': noParams,
+  /** Relit tout ce qui a été reçu des portées où un autre ordinateur montre autre chose (`differences`), échange, et compare de nouveau (D-1360). */
+  'team.readAgain': noParams,
   /** L'état de l'endroit où l'équipe échange (D-1042), pour ses administrateurs seulement. `measure` : le dossier est mesuré avant de répondre. */
   'team.health': z.strictObject({ measure: z.boolean() }),
   /**
@@ -409,6 +411,21 @@ export interface TeamExchangeView {
   incoming?: { done: number; total: number } | undefined;
   /** Taille du dossier partagé à la dernière mesure, en octets. */
   placeBytes?: number;
+  /** Ordinateurs qui ont reçu les mêmes envois que celui-ci et ne montrent pas la même chose (D-1360) ; absent : aucun connu. */
+  differences?: TeamDifferenceView[];
+}
+
+/** Un autre ordinateur, et ce qu'il ne montre pas comme celui-ci (D-1360). */
+export interface TeamDifferenceView {
+  deviceId: string;
+  label: string;
+  memberName: string;
+  /** `null` : ce que toute l'équipe partage, hors des projets. */
+  projectName: string | null;
+  /** Ce qui diffère, en mots : « Tâche ou fiche ». */
+  what: string[];
+  /** Constaté pour la première fois. */
+  since: string;
 }
 
 /** Un ordinateur, vu par l'état du dossier partagé (D-1042). */
@@ -427,8 +444,20 @@ export interface TeamHealthDevice {
   state: 'ok' | 'damaged' | 'silent' | 'never';
   /** Date de son dernier envoi, s'il vient d'une autre version de Project OS que celle d'ici (D-1206) ; `null` : la même, ou rien reçu. */
   otherVersionAt: string | null;
+  /** Version de Project OS qui y tourne, dite par cet ordinateur (D-1361) ; `null` : pas encore connue, ou d'avant la 0.10.12. */
+  version: string | null;
+  /** Qui doit mettre à jour : `there`, cet ordinateur-là ; `here`, celui où cet écran se lit ; `null` : personne, ou on ne sait pas encore. */
+  update: 'there' | 'here' | null;
+  /** C'est un ordinateur de la personne qui lit cet écran. */
+  mine: boolean;
+  /** Dernière fois où ce qu'il montre a pu être comparé à cet ordinateur, depuis l'ouverture (D-1360). */
+  comparedAt: string | null;
+  /** Il a reçu les mêmes envois et ne montre pas la même chose. */
+  differs: boolean;
 }
 export interface TeamHealthView {
+  /** Version de Project OS ici. */
+  version: string;
   place: 'folder' | 'server' | null;
   /** Dernière mesure ; `null` : aucune depuis l'ouverture, ou un serveur. `files` : part des fichiers joints et des documents. */
   measure: { at: string; bytes: number; files: number } | null;
@@ -480,6 +509,7 @@ export interface TeamResults {
   'team.checkPlace': TeamPlaceCheck;
   'team.exchange': TeamExchangeView;
   'team.exchangeNow': TeamExchangeView;
+  'team.readAgain': TeamExchangeView;
   'team.health': TeamHealthView;
   'team.movePlace': TeamMoveView;
 }

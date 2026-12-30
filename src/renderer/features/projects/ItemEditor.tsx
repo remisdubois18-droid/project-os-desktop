@@ -41,6 +41,7 @@ import { ItemSaveBar } from './ItemSaveBar';
 import { saveState } from './item-save-text';
 import { useToast } from '../../components/toast';
 import { ItemHistoryList } from './item-history-list';
+import { PastTextButtons, type OpenSheet } from './PastTextButtons';
 import { describeItemEvent, PROPOSAL_SOURCE_LABELS } from './history-text';
 import { CopyItemView } from './copy';
 import './item-read-only.css';
@@ -831,6 +832,8 @@ export function ItemEditor({
 
   // Champs et gestes d'écriture inactifs : projet en lecture, ou élément supprimé (rien ne s'y enregistre).
   const writable = !readOnly && !item?.deletedAt;
+  // Un texte repris de l'Historique (D-1362) passe par la fiche : elle l'enregistre comme une frappe.
+  const sheetTexts: OpenSheet = { textOf: (key) => (typeof currentValues[key] === 'string' ? (currentValues[key] as string) : ''), take: (key, text) => change(`fields.${key}`, text, type.fields.find((f) => f.key === key) ?? null) };
 
   /** Sections à demander avant de sortir ; « Enregistrer et fermer » s'il y a quelque chose que ce bouton enregistre. */
   const waiting = confirmExit ? sectionDrafts() : [];
@@ -1100,7 +1103,7 @@ export function ItemEditor({
               <h3>Historique</h3>
               {history.error && <ReadFailed what="l’historique de l’élément" error={history.error} onRetry={history.reload} stale={!!history.data} testId="historique-non-lu" />}
               {/* ACC-N08 (lot G4) : liste qui défile, atteignable au clavier pour être lue en entier. */}
-              <ItemHistoryList events={history.data ?? []} describe={(ev) => describeItemEvent(ev, type, method, type.key, itemsById)} />
+              <ItemHistoryList events={history.data ?? []} describe={(ev) => describeItemEvent(ev, type, method, type.key, itemsById)} actions={writable ? (ev) => <PastTextButtons ev={ev} type={type} sheet={sheetTexts} /> : undefined} />
             </section>
             <ItemDoneSection item={item} def={method.definition} projectId={projectId} />
             <ItemArchiveSection
