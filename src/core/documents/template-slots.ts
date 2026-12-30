@@ -55,6 +55,14 @@ export function slotsIn(text: string): Set<string> {
   return out;
 }
 
+/** Liaisons des emplacements écrits dans ce texte, sans les colonnes qui n'y sont pas. */
+export function bindingsIn(text: string, bindings: readonly Binding[]): Binding[] {
+  const names = [...text.matchAll(PLACEHOLDER_RE)].map((m) => parsePlaceholder(m[1]!)).filter((p) => p !== null);
+  return bindings
+    .filter((b) => names.some((p) => p.slot === b.slot))
+    .map((b) => (b.kind === 'list' ? { ...b, columns: b.columns.filter((c) => names.some((p) => p.slot === b.slot && p.column === c.column)) } : b));
+}
+
 /** Une donnée simple : le même emplacement sert de nouveau si la donnée est déjà reliée. `used` : noms déjà écrits dans le modèle. */
 export function insertScalar(bindings: readonly Binding[], used: ReadonlySet<string>, choice: DataChoice): { text: string; bindings: Binding[] } {
   const known = bindings.find((b) => b.kind === 'scalar' && b.source === choice.source);

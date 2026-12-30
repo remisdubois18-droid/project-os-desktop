@@ -5,7 +5,7 @@
 import { DEFAULT_NODE_SIZE, DIAGRAM_KIND_LABELS, displayLabel, isTreeKind, laneBands, nodeBox, SHAPE_NAMES, shapeOf, type Box, type DiagramColor, type DiagramModel, type DiagramNode, type DiagramShape } from '../../../core/diagrams';
 import { foldText, plural } from '../../../core/domain/text';
 import { ALIGN_LABELS, alignShifts, distributeShifts, isStill, type AlignSide, type Shift } from './arrange';
-import { cleanLabel, finish, freeId, GAP_X, GAP_Y, refuse, SHAPE_LABELS, without, type OpResult } from './model-ops';
+import { cleanLabel, finish, freeId, GAP_X, GAP_Y, newLink, refuse, SHAPE_LABELS, without, type OpResult } from './model-ops';
 
 const forms = (n: number) => plural(n, 'forme', 'formes');
 const s = (n: number) => (n > 1 ? 's' : '');
@@ -243,7 +243,7 @@ export function addNext(model: DiagramModel, fromId: string, where: NextSide | {
     const own = laneBands(model).find((b) => b.id === from.lane);
     const stays = own !== undefined && typeof where !== 'object' && (where === 'right' || (middle >= own.y && middle <= own.y + own.h));
     const lane = stays ? from.lane : (laneAt(model, middle) ?? (typeof where === 'object' ? undefined : from.lane));
-    return finish({ ...model, nodes: [...model.nodes, { ...base, shape, ...(lane !== undefined ? { lane } : {}) }], edges: [...model.edges, { from: fromId, to: id }] }, id, said);
+    return finish({ ...model, nodes: [...model.nodes, { ...base, shape, ...(lane !== undefined ? { lane } : {}) }], edges: [...model.edges, newLink(model, fromId, id)] }, id, said);
   }
   const beside = where === (model.kind === 'mindmap' ? 'bottom' : 'right');
   const parent = beside ? from.parent : fromId;

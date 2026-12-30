@@ -30,9 +30,12 @@ export interface GoalStatus {
   lateDays: number;
 }
 
+/** Un oui ou non ne se constate que par 1 ou 0 : une autre valeur a été notée par un collègue pendant que l'objectif était un nombre (D-1170). */
+export const isFactValue = (value: number): boolean => value === 0 || value === 1;
+
 /** `count` : comment la personne compte un retard (D-620). */
 export function goalStatus(g: Pick<PortfolioGoal, 'kind' | 'start' | 'target' | 'startsOn' | 'dueOn' | 'measures' | 'owner'>, today: string, count: LateCounter = calendarLate): GoalStatus {
-  const last = g.measures.filter((m) => m.on <= today).at(-1) ?? null;
+  const last = g.measures.filter((m) => m.on <= today && (g.kind === 'number' || isFactValue(m.value))).at(-1) ?? null;
   const [start, target] = g.kind === 'fact' ? [0, 1] : [g.start, g.target];
   // Atteint se juge sur les valeurs telles qu'elles s'écrivent : « 100 % sur 100 % » est atteint.
   const progress = last === null ? null : roundAmount(last.value) === roundAmount(target) ? 1 : Math.min(1, Math.max(0, (last.value - start) / (target - start)));
@@ -51,9 +54,10 @@ export function goalStatus(g: Pick<PortfolioGoal, 'kind' | 'start' | 'target' | 
 
 /**
  * D-1060 : un objectif qui suit ses projets reçoit pour mesure du jour leur part faite, par la même règle que le programme (éléments terminés
- * sur éléments comptés, projets clôturés compris). Rien à compter : aucune mesure, jamais zéro. `rows` : tous les projets de la synthèse.
+ * sur éléments comptés, projets clôturés compris). Rien à compter : aucune mesure, jamais zéro. Un projet cité absent d'ici se dit (`leftOut`, D-1170). `rows` : tous les projets de la synthèse.
  */
 export function withProjectProgress<T extends PortfolioGoal>(goals: readonly T[], rows: readonly PortfolioProjectRow[], today: string): T[] {
+  const here = new Set(rows.map((r) => r.projectId));
   return goals.map((g) => {
     if (g.source !== 'projects') return g;
     let [done, counted] = [0, 0];
@@ -64,9 +68,13 @@ export function withProjectProgress<T extends PortfolioGoal>(goals: readonly T[]
     }
     // « 100 % » veut dire fini : un reste, même petit, se lit encore.
     const value = done === counted ? 100 : Math.min(99, Math.round((done / counted) * 100));
-    return { ...g, measures: counted === 0 ? [] : [{ on: today, value, note: '' }] };
+    const leftOut = g.projectIds.filter((id) => !here.has(id)).length;
+    return { ...g, ...(leftOut > 0 ? { leftOut } : {}), measures: counted === 0 ? [] : [{ on: today, value, note: '' }] };
   });
 }
+
+/** « 2 projets non comptés : absents de cet ordinateur, ou dans la corbeille » ; vide : tous sont comptés. */
+export const leftOutText = (n: number | undefined): string => (n ? `${plural(n, 'projet non compté : absent de cet ordinateur, ou dans la corbeille', 'projets non comptés : absents de cet ordinateur, ou dans la corbeille')}` : '');
 
 /** « 12 000 € », « 35 heures par mois ». */
 export const gainText = (amount: number, unit: string): string => `${formatAmount(amount)} ${unit}`;
@@ -92,7 +100,7 @@ export function gainSentence(gain: GoalGainStatus, unit: string): string {
 
 /** « 62 % », « 4 200 dossiers », « Oui ». */
 export function goalValue(g: Pick<PortfolioGoal, 'kind' | 'unit'>, value: number): string {
-  if (g.kind === 'fact') return value >= 1 ? 'Oui' : 'Non';
+  if (g.kind === 'fact' && isFactValue(value)) return value === 1 ? 'Oui' : 'Non';
   return g.unit ? `${formatAmount(value)} ${g.unit}` : formatAmount(value);
 }
 

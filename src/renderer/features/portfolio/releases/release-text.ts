@@ -31,7 +31,7 @@ export function freezeProjects(f: Pick<PortfolioFreeze, 'projectIds'>, nameOf: R
   const known = f.projectIds.flatMap((id) => nameOf.get(id) ?? []).sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
   const shown = known.length > 4 ? known.slice(0, 3) : known;
   const rest = f.projectIds.length - shown.length;
-  if (shown.length === 0) return plural(rest, 'projet', 'projets');
+  if (shown.length === 0) return plural(rest, 'projet absent de cet ordinateur ou dans la corbeille', 'projets absents de cet ordinateur ou dans la corbeille');
   return rest > 0 ? `${shown.join(', ')} et ${plural(rest, 'autre projet', 'autres projets')}` : shown.join(', ');
 }
 

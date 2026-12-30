@@ -1,21 +1,23 @@
 /**
  * Boutons « Annuler » et « Rétablir » d'un éditeur, avec Ctrl+Z et Ctrl+Y (D-1109). Dans un champ de saisie, le raccourci reste celui du
- * champ : il défait la frappe. Une fenêtre ouverte par-dessus l'éditeur garde aussi le clavier pour elle.
+ * champ : il défait la frappe, sauf dans les champs que l'éditeur désigne (`fields`, D-1160). Une fenêtre ouverte par-dessus l'éditeur garde aussi le clavier pour elle.
  */
 import { useEffect, useRef, useState } from 'react';
 import { Sign } from '../icons';
 import { Button, topModal } from '../ui';
-import { canRedo, canUndo, type History, type UndoStep } from './undo-history';
+import { canRedo, canUndo, type Depths, type UndoStep } from './undo-history';
 import './undo.css';
 
 const TYPING = 'input:not([type="checkbox"]):not([type="radio"]), textarea, [contenteditable="true"]';
 
-export function UndoButtons({ history, onStep, disabled = false, compact = false, className }: {
-  history: History<unknown>;
+export function UndoButtons({ history, onStep, disabled = false, compact = false, fields, className }: {
+  history: Depths;
   onStep: (step: UndoStep) => void;
   disabled?: boolean;
   /** Dessins seuls : l'écran a déjà un bouton « Annuler » qui le ferme. */
   compact?: boolean;
+  /** Champs (sélecteur) dont la frappe est dans cette pile : le raccourci y vaut pour tout l'éditeur. */
+  fields?: string;
   className?: string;
 }) {
   const group = useRef<HTMLSpanElement>(null);
@@ -26,9 +28,9 @@ export function UndoButtons({ history, onStep, disabled = false, compact = false
     onStep(kind);
     setSaid((s) => ({ text: kind === 'undo' ? 'Dernière modification annulée.' : 'Modification rétablie.', turn: s.turn + 1 }));
   };
-  const latest = useRef(step);
+  const latest = useRef({ step, fields });
   useEffect(() => {
-    latest.current = step;
+    latest.current = { step, fields };
   });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -38,11 +40,12 @@ export function UndoButtons({ history, onStep, disabled = false, compact = false
       if (key !== 'z' && !isRedo) return;
       const here = group.current;
       if (!here || !here.checkVisibility() || here.closest('fieldset:disabled')) return;
-      if (e.target instanceof Element && e.target.closest(TYPING)) return;
+      const field = e.target instanceof Element ? e.target.closest(TYPING) : null;
+      if (field && !(latest.current.fields && field.matches(latest.current.fields))) return;
       const top = topModal() ?? [...document.querySelectorAll('[role="dialog"]')].at(-1);
       if (top && !top.contains(here)) return;
       e.preventDefault();
-      latest.current(isRedo ? 'redo' : 'undo');
+      latest.current.step(isRedo ? 'redo' : 'undo');
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);

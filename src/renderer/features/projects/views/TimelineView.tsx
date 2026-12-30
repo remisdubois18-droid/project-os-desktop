@@ -68,9 +68,10 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const [printWaiting, setPrintWaiting] = useState(false);
   const hasDates = useMemo(() => filter.kept.some((i) => spans.of(i) !== null), [filter.kept, spans]);
   // Ce que l'export peut offrir (TL3C) : tout ce que le filtre retient est affiché (lignes datées et « Non planifiés »), chaque élément une fois.
+  const { legend, byId } = filter.colors;
   const exportScope = useMemo<ViewExportScope>(
-    () => ({ total: viewItems.length, shownIds: filter.kept.map((i) => i.id), filterActive: filter.narrowed, byView: filter.byView, archived: filter.archived, ...(hasDates ? { drawing: { label: TIMELINE_PRINT_ENTRY, hint: TIMELINE_PRINT_ENTRY_HINT, wait: printWaiting ? TIMELINE_PRINT_WAIT : null, open: () => openPrint.current() } } : {}) }),
-    [viewItems.length, filter.kept, filter.narrowed, filter.byView, filter.archived, hasDates, printWaiting],
+    () => ({ total: viewItems.length, shownIds: filter.kept.map((i) => i.id), filterActive: filter.narrowed, byView: filter.byView, archived: filter.archived, colors: { legend, byId }, ...(hasDates ? { drawing: { label: TIMELINE_PRINT_ENTRY, hint: TIMELINE_PRINT_ENTRY_HINT, wait: printWaiting ? TIMELINE_PRINT_WAIT : null, open: () => openPrint.current() } } : {}) }),
+    [viewItems.length, filter.kept, filter.narrowed, filter.byView, filter.archived, hasDates, printWaiting, legend, byId],
   );
 
   const rows = useMemo(

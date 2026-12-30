@@ -6,7 +6,7 @@ import { formatDateFr } from '../domain/dates';
 import { calendarLate, lateBy, type LateCounter } from '../domain/late-days';
 import { plural } from '../domain/text';
 import { formatMoney } from '../finance/format';
-import { gainSentence, goalGain, goalStatus, goalValue, programFigures, sortGoals } from '../portfolio/goals';
+import { gainSentence, goalGain, goalStatus, goalValue, leftOutText, programFigures, sortGoals } from '../portfolio/goals';
 import { NO_VALUE } from './dashboard-print';
 import { STATUS_LABELS as PROJECT_STATUS_WORDS } from './portfolio-print';
 import type { PrintDocument } from './print-html';
@@ -44,7 +44,7 @@ export function programPrintDocument({ program: p, rows, roadmap, goals, today, 
         rows: own.map((g) => {
           const s = goalStatus(g, today, count);
           const gain = goalGain(g, today);
-          return [g.title, s.label, s.last ? goalValue(g, s.last.value) : NO_VALUE, s.last ? formatDateFr(s.last.on) : NO_VALUE, goalValue(g, g.target), g.dueOn ? formatDateFr(g.dueOn) : NO_VALUE, gain ? gainSentence(gain, g.gainUnit) : NO_VALUE, g.owner || NO_VALUE];
+          return [g.title, g.leftOut ? `${s.label} (${leftOutText(g.leftOut)})` : s.label, s.last ? goalValue(g, s.last.value) : NO_VALUE, s.last ? formatDateFr(s.last.on) : NO_VALUE, goalValue(g, g.target), g.dueOn ? formatDateFr(g.dueOn) : NO_VALUE, gain ? gainSentence(gain, g.gainUnit) : NO_VALUE, g.owner || NO_VALUE];
         }),
       },
       {

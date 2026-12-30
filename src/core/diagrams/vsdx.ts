@@ -7,8 +7,9 @@ import { escapeXml } from '../documents/xml';
 import { VSDX_PX_PER_INCH, vsdxCell as cell, vsdxPackage, type VsdxPart } from '../formats/vsdx-writer';
 import { laneBands, LANE_HEADER, nodeBox, shapeOf, type Box } from './geometry';
 import type { DiagramModel, DiagramShape } from './model';
+import { labelSides, linkDetours, linkPoints } from './routes';
 import { shapeDrawing, shapeOutline } from './shapes';
-import { drawingBounds, linkEnds, placeLabel } from './svg-writer';
+import { drawingBounds, routeLabel } from './svg-writer';
 import { displayLabel, INK, LINE, MARGIN, PALETTE } from './svg-parts';
 
 /** Nom que Visio donne à la forme. */
@@ -132,26 +133,29 @@ export function diagramVsdxParts(model: DiagramModel, title: string): VsdxPart[]
 
   // Les formes d'abord numérotées : un trait s'accroche à leur numéro, et se dessine dessous.
   const boxes = new Map(model.nodes.map((n) => [n.id, { box: at(nodeBox(model, n)), diamond: shapeOf(model, n) === 'decision' }]));
+  const [detours, sides] = [linkDetours(model), labelSides(model)];
   const links = [
-    ...model.nodes.flatMap((n) => (n.parent !== undefined && boxes.has(n.parent) ? [{ from: n.parent, to: n.id, label: '', arrow: false }] : [])),
-    ...model.edges.filter((e) => boxes.has(e.from) && boxes.has(e.to)).map((e) => ({ from: e.from, to: e.to, label: e.label?.trim() ?? '', arrow: true })),
+    ...model.nodes.flatMap((n) => (n.parent !== undefined && boxes.has(n.parent) ? [{ from: n.parent, to: n.id, label: '', arrow: false, elbow: false, detour: undefined, side: undefined }] : [])),
+    ...model.edges.map((e, k) => ({ from: e.from, to: e.to, label: e.label?.trim() ?? '', arrow: true, elbow: e.route === 'elbow', detour: detours[k], side: sides[k] })).filter((e) => boxes.has(e.from) && boxes.has(e.to)),
   ];
   const sheets = new Map(model.nodes.map((n, k) => [n.id, bands.length + links.length + k + 1]));
   for (const l of links) {
     const [a, b] = [boxes.get(l.from)!, boxes.get(l.to)!];
-    const elbow = model.kind === 'orgchart';
-    const { from, to } = elbow ? { from: { x: a.box.x + a.box.w / 2, y: a.box.y + a.box.h }, to: { x: b.box.x + b.box.w / 2, y: b.box.y } } : linkEnds(a.box, b.box, a.diamond, b.diamond);
-    const middle = (from.y + to.y) / 2;
-    const points = elbow && from.x !== to.x ? [from, { x: from.x, y: middle }, { x: to.x, y: middle }, to] : [from, to];
+    const branch = model.kind === 'orgchart' && !l.arrow;
+    // Organigramme : du bas du responsable au haut de la personne, à angles droits.
+    const [top, foot] = [{ x: a.box.x + a.box.w / 2, y: a.box.y + a.box.h }, { x: b.box.x + b.box.w / 2, y: b.box.y }];
+    const half = (top.y + foot.y) / 2;
+    const points = !branch ? linkPoints(a.box, b.box, { aDiamond: a.diamond, bDiamond: b.diamond, elbow: l.elbow, detour: l.detour }) : top.x !== foot.x ? [top, { x: top.x, y: half }, { x: foot.x, y: half }, foot] : [top, foot];
+    const [from, to] = [points[0]!, points.at(-1)!];
     const left = Math.min(...points.map((p) => p.x));
     const bottom = Math.max(...points.map((p) => p.y));
     const [w, h] = [Math.max(...points.map((p) => p.x)) - left, bottom - Math.min(...points.map((p) => p.y))];
-    const label = l.label ? placeLabel(l.label, from, to, Math.min(a.box.y, b.box.y)) : null;
+    const label = l.label ? routeLabel(l.label, points, a.box, b.box, l.side) : null;
     const rows = points.map((p, i) => row(i === 0 ? 'MoveTo' : 'LineTo', i + 1, { X: inches(p.x - left), Y: inches(bottom - p.y) })).join('');
     shapes.push(
       open('Dynamic connector') + cell('PinX', inches(left)) + cell('PinY', inches(height - bottom)) + cell('Width', inches(w)) + cell('Height', inches(h)) + cell('LocPinX', 0) + cell('LocPinY', 0) +
         cell('BeginX', inches(from.x)) + cell('BeginY', inches(height - from.y)) + cell('EndX', inches(to.x)) + cell('EndY', inches(height - to.y)) +
-        cell('ObjType', 2) + cell('ShapeRouteStyle', elbow ? 1 : 2) + cell('LineWeight', inches(1.5)) + cell('LineColor', LINE) + cell('LinePattern', 1) + cell('EndArrow', l.arrow ? 4 : 0) +
+        cell('ObjType', 2) + cell('ShapeRouteStyle', branch || l.elbow ? 1 : 2) + cell('LineWeight', inches(1.5)) + cell('LineColor', LINE) + cell('LinePattern', 1) + cell('EndArrow', l.arrow ? 4 : 0) +
         (label ? cell('TextBkgnd', '#ffffff') + textBox(h, { x: label.box.x - left, y: label.box.y - (bottom - h), w: label.box.w, h: label.box.h }) + lettering(12) : '') +
         geometry(0, rows, false) + written(l.label) + '</Shape>',
     );

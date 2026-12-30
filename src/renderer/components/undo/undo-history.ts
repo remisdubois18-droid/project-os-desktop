@@ -51,8 +51,13 @@ export function redoChange<T>(h: History<T>, current: T): { state: T; history: H
   return { state, history: { past: [...h.past, current].slice(-HISTORY_LIMIT), future: h.future.slice(0, -1), lastSource: null, lastAt: 0 } };
 }
 
-export const canUndo = (h: History<unknown>): boolean => h.past.length > 0;
-export const canRedo = (h: History<unknown>): boolean => h.future.length > 0;
+/** Ce qu'il reste à annuler et à rétablir : une pile, ou la somme de plusieurs. */
+export interface Depths {
+  past: { length: number };
+  future: { length: number };
+}
+export const canUndo = (h: Depths): boolean => h.past.length > 0;
+export const canRedo = (h: Depths): boolean => h.future.length > 0;
 
 /** Un brouillon et sa pile, changés ensemble. */
 export interface Tracked<T> {

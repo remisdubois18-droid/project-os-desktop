@@ -13,6 +13,7 @@ import { shiftWorkdays } from '../../src/core/domain/link-timing';
 import { calendarFor, calendarsOf } from '../../src/core/domain/workcal-resolve';
 import { isoToday, launch, sandbox } from './app';
 import { ouvrirAffichage } from './helpers/affichage-planning';
+import { setPersonCapacity } from './helpers/capacite';
 import { ouvrirProjet, partie } from './helpers/espaces';
 import { CAMILLE, creerMesProjets, HUGO, INES, NADIA, reposer } from './helpers/guide-exemple';
 import { ongletProjet } from './helpers/onglets-projet';
@@ -177,6 +178,58 @@ test('images du guide : le Kanban, ses lignes et son filtre, la frise, le Gantt,
     await page.getByTestId('gantt-today').click();
     await reposer(page);
     await photoGuide(page, 'img-gantt');
+    // Ce que le Gantt sait dire : le planning vérifié, la chance de tenir la date, une variante comparée, la charge des personnes.
+    const plusDuGantt = async (geste: string) => {
+      await page.getByTestId('gantt-more').click();
+      await page.getByTestId(geste).click();
+    };
+    const fenetre = page.getByRole('dialog');
+    const fermer = async () => {
+      await fenetre.getByRole('button', { name: 'Fermer', exact: true }).last().click();
+      await expect(fenetre).toHaveCount(0);
+    };
+    await plusDuGantt('gantt-check');
+    await expect(fenetre).toContainText('à regarder');
+    await reposer(page);
+    await photoGuide(page, 'img-verifier-planning', { plis: false });
+    await fermer();
+    await plusDuGantt('gantt-chance');
+    await expect(page.getByTestId('chance-answer')).toContainText('de chances de finir au plus tard le');
+    await expect(page.locator('[data-chart="chance-fins"]')).toHaveAttribute('data-chart-status', 'ready');
+    await reposer(page);
+    await photoGuide(page, 'img-chance');
+    await fermer();
+    await page.getByTestId('plan-variants').click();
+    await page.getByTestId('plan-variant-new').click();
+    await page.getByLabel('Nom de la variante').fill('Développement plus tard');
+    await page.getByTestId('variant-name-save').click();
+    await expect(page.getByTestId('variant-summary')).toHaveText('Aucun changement pour l’instant.');
+    const barre = page.locator(`.wx-bar[data-task-id=":${taches.get('Développer les pages')!}"]`);
+    await barre.scrollIntoViewIfNeeded();
+    const place = (await barre.boundingBox())!;
+    await page.mouse.move(place.x + place.width / 2, place.y + place.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(place.x + place.width / 2 + 60, place.y + place.height / 2, { steps: 12 });
+    await page.mouse.up();
+    await expect(page.getByTestId('variant-summary')).toContainText(/\d+ changements/);
+    await page.getByTestId('variant-open-compare').click();
+    await expect(page.getByTestId('variant-compare').locator('tbody tr').first()).toBeVisible();
+    await reposer(page);
+    await photoGuide(page, 'img-variante');
+    await fermer();
+    await page.getByTestId('variant-close').click();
+    for (const name of [CAMILLE, NADIA, HUGO, INES]) await setPersonCapacity(page, name, 5);
+    for (const t of SITE) {
+      if (t.statut === 'terminee') continue;
+      const { id, rev } = await appelPont<Item>(page, 'items.get', { id: taches.get(t.titre)! });
+      await appelPont(page, 'items.update', { id, rev, fields: { charge: t.fin - t.debut + 1 } });
+    }
+    await plusDuGantt('gantt-load');
+    await expect(page.getByTestId('plan-load-title')).toContainText('surcharge');
+    await page.getByTestId('gantt-today').click();
+    await reposer(page);
+    await photoGuide(page, 'img-charge-gantt');
+    await plusDuGantt('gantt-load');
     await presentation.getByText('Réseau', { exact: true }).click();
     await expect(page.locator('[data-network-box]')).toHaveCount(11);
     await page.getByRole('button', { name: 'Tout afficher' }).click();

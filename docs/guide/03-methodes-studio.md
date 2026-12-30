@@ -422,6 +422,8 @@ Ouvrez l’onglet **Formulaire** du type : vous voyez la fiche, et vous la compo
 | Ouvrir une section | Glissez un champ sur « Glissez un champ ici pour ouvrir une nouvelle section » |
 | Régler un champ | Cliquez dessus : ses réglages s’affichent à droite |
 
+![La fiche d’un document en deux sections : les genres de champ, puis les réglages du champ choisi](images/img-studio-formulaire.webp)
+
 Vous pouvez aussi le faire sans glisser :
 
 1. Cliquez sur **Organiser en sections**. Une première section reçoit tous les champs. Si la fiche a déjà des sections, dépliez
@@ -429,8 +431,6 @@ Vous pouvez aussi le faire sans glisser :
 2. Écrivez l’**Intitulé de la nouvelle section**, choisissez son premier champ, puis cliquez sur **Ajouter la section**.
 3. Cliquez sur la ligne d’une section pour l’ouvrir.
 4. À côté de chaque champ, choisissez la section où il doit aller. L’aperçu montre la fiche.
-
-![Deux sections d’une fiche : « Suivi » est ouverte, avec ses champs](images/img-studio-formulaire.webp)
 
 **À savoir :**
 

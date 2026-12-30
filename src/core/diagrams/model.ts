@@ -23,10 +23,12 @@ import { checkWhiteboard, WHITEBOARD_KIND, whiteboardModelSchema, type Whiteboar
 /** Version du format rangé d'une carte d'idées ou d'une procédure sans rien de plus. */
 export const DIAGRAM_SCHEMA_VERSION = 1;
 /**
- * Version écrite dès qu'un schéma porte un organigramme, une forme ajoutée ou des données affichées (D-722 à D-724) ; la plus récente que ce
- * poste lit. Un schéma sans rien de cela reste en version 1 : une application plus ancienne l'ouvre encore.
+ * Version écrite dès qu'un schéma porte un organigramme, une forme ajoutée ou des données affichées (D-722 à D-724).
+ * Un schéma sans rien de cela reste en version 1 : une application plus ancienne l'ouvre encore.
  */
 export const DIAGRAM_RICH_SCHEMA_VERSION = 2;
+/** Version écrite dès qu'une flèche est à angle droit (D-1175) ; la plus récente que ce poste lit. */
+export const DIAGRAM_ROUTED_SCHEMA_VERSION = 3;
 /** Extension du fichier d'un schéma (format du produit, contenu JSON). */
 export const DIAGRAM_FILE_EXTENSION = '.posschema';
 
@@ -87,6 +89,8 @@ const edgeSchema = z.strictObject(
     from: id('Lien (départ)'),
     to: id('Lien (arrivée)'),
     label: labelText('Lien').optional(),
+    /** Tracé à angle droit (D-1175) ; absent : trait droit. */
+    route: z.literal('elbow', { error: 'Lien : tracé inconnu.' }).optional(),
   },
   strict('Lien'),
 );
@@ -95,7 +99,7 @@ const laneSchema = z.strictObject({ id: id('Couloir'), label: labelText('Couloir
 
 const shapeSchema = z.strictObject(
   {
-    schemaVersion: z.literal([DIAGRAM_SCHEMA_VERSION, DIAGRAM_RICH_SCHEMA_VERSION], { error: `Version de format inconnue : ce schéma a été écrit par une autre version de l’application (version ${DIAGRAM_SCHEMA_VERSION} ou ${DIAGRAM_RICH_SCHEMA_VERSION} attendue).` }),
+    schemaVersion: z.literal([DIAGRAM_SCHEMA_VERSION, DIAGRAM_RICH_SCHEMA_VERSION, DIAGRAM_ROUTED_SCHEMA_VERSION], { error: `Version de format inconnue : ce schéma a été écrit par une autre version de l’application (version ${DIAGRAM_SCHEMA_VERSION} à ${DIAGRAM_ROUTED_SCHEMA_VERSION} attendue).` }),
     kind: z.enum(DIAGRAM_KINDS, { error: 'Sorte de schéma inconnue (carte d’idées, procédure, organigramme ou tableau blanc attendu).' }),
     nodes: z.array(nodeSchema, { error: 'Schéma : liste de nœuds attendue.' }).max(DIAGRAM_LIMITS.nodes, `Schéma : plus de ${DIAGRAM_LIMITS.nodes} nœuds.`),
     edges: z.array(edgeSchema, { error: 'Schéma : liste de liens attendue.' }).max(DIAGRAM_LIMITS.edges, `Schéma : plus de ${DIAGRAM_LIMITS.edges} liens.`),
@@ -108,8 +112,9 @@ const shapeSchema = z.strictObject(
 type Shape = z.infer<typeof shapeSchema>;
 
 const isExtraShape = (shape: DiagramShape | undefined) => shape !== undefined && (EXTRA_SHAPES as readonly string[]).includes(shape);
-/** Version à écrire : 2 seulement si le schéma porte un ajout que la version 1 ne connaît pas. */
-export function diagramVersionOf(m: Pick<Shape, 'kind' | 'nodes' | 'show'>): 1 | 2 {
+/** Version à écrire : la plus ancienne qui connaît tout ce que porte le schéma. */
+export function diagramVersionOf(m: Pick<Shape, 'kind' | 'nodes' | 'edges' | 'show'>): 1 | 2 | 3 {
+  if (m.edges.some((e) => e.route !== undefined)) return DIAGRAM_ROUTED_SCHEMA_VERSION;
   return m.kind === 'orgchart' || m.show !== undefined || m.nodes.some((n) => isExtraShape(n.shape)) ? DIAGRAM_RICH_SCHEMA_VERSION : DIAGRAM_SCHEMA_VERSION;
 }
 
@@ -230,9 +235,9 @@ export function newerDiagramFormat(details: unknown): number | null {
 
 /** Valide une carte d'idées ou une procédure ; rend le modèle (copie neuve, clés connues seulement) ou lève un refus en français. */
 function checkNarrow(value: unknown): DiagramModel {
-  const newer = newerFormatIn(value, DIAGRAM_RICH_SCHEMA_VERSION);
+  const newer = newerFormatIn(value, DIAGRAM_ROUTED_SCHEMA_VERSION);
   if (newer !== null) {
-    throw new PosError('VALIDATION', `Schéma refusé : écrit par une version plus récente de l’application (format ${newer} ; ce poste lit le format ${DIAGRAM_RICH_SCHEMA_VERSION}). Mettez l’application à jour pour le modifier.`, { newerFormat: newer });
+    throw new PosError('VALIDATION', `Schéma refusé : écrit par une version plus récente de l’application (format ${newer} ; ce poste lit le format ${DIAGRAM_ROUTED_SCHEMA_VERSION}). Mettez l’application à jour pour le modifier.`, { newerFormat: newer });
   }
   const parsed = narrowModelSchema.safeParse(value);
   if (parsed.success) return parsed.data;
@@ -243,7 +248,7 @@ function checkNarrow(value: unknown): DiagramModel {
 /**
  * Valide une valeur quelconque ; rend le modèle (copie neuve, clés connues seulement) ou lève un refus en français.
  * « Plus récent » se juge **par sorte** : un tableau blanc (`kind === 'whiteboard'`) suit sa propre règle (`checkWhiteboard` :
- * sa propre suite de versions) ; une carte, une procédure, un organigramme ou une sorte inconnue, celle des schémas (au-delà de 2).
+ * sa propre suite de versions) ; une carte, une procédure, un organigramme ou une sorte inconnue, celle des schémas (au-delà de 3).
  */
 export function checkDiagram(value: unknown): AnyDiagramModel {
   return presentsWhiteboard(value) ? checkWhiteboard(value) : checkNarrow(value);
@@ -284,7 +289,7 @@ export function isDiagramFileName(name: string): boolean {
 /** Schéma vide d'une sorte donnée : un nœud de départ, pour que l'écran et le plan aient toujours un point d'entrée. */
 export function emptyDiagram(kind: DiagramKind, rootLabel: string): DiagramModel {
   return checkNarrow({
-    schemaVersion: diagramVersionOf({ kind, nodes: [] }),
+    schemaVersion: diagramVersionOf({ kind, nodes: [], edges: [] }),
     kind,
     nodes: [isTreeKind(kind) ? { id: 'n1', label: rootLabel, x: 0, y: 0 } : { id: 'n1', label: rootLabel, shape: 'start', x: 0, y: 0 }],
     edges: [],

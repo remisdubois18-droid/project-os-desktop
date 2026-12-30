@@ -39,14 +39,14 @@ test('déposer un courriel ou des fichiers sur Documents, une fiche et une réun
   const s = sandbox();
   const { app, page } = await launch(s);
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1440, 900));
-  await page.getByLabel('Nom de l’Espace de travail').fill('Dépôts');
+  await page.getByLabel('Nom de l’Espace de travail').fill('Mes projets');
   await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Depots'));
-  await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.getByLabel('Votre nom').fill('Nadia Leroy');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
-  await expect(page.locator('.sidebar-ws-name')).toHaveText('Dépôts');
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Mes projets');
   const project = await appelPont<{ id: string }>(page, 'projects.create', { name: 'Refonte', methodKey: 'builtin.simple' });
   await appelPont(page, 'meetings.schedule', { projectId: project.id, title: 'Point hebdomadaire', date: '2026-12-02' });
   await rubrique(page, 'Projets');
@@ -70,14 +70,14 @@ test('déposer un courriel ou des fichiers sur Documents, une fiche et une réun
   await expect(dialog.getByRole('checkbox', { name: /facture\.pdf\.exe/ })).toBeDisabled();
   await expect(dialog.getByRole('checkbox', { name: /logo\.png/ })).not.toBeChecked();
   await dialog.getByRole('checkbox', { name: /message-5\.eml/ }).uncheck();
-  await pickPerson(dialog.getByLabel('Responsable'), 'Camille Test');
+  await pickPerson(dialog.getByLabel('Responsable'), 'Nadia Leroy');
   await dialog.getByLabel('Échéance').fill('2026-12-15');
   await sansFauteGrave(page);
   await shot(page, 'd930-02-courriel-en-tache');
   await dialog.getByRole('button', { name: 'Créer la tâche' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const task = (await items()).find((i) => i.title === 'Devis à valider')!;
-  expect(Object.values(task.fields)).toEqual(expect.arrayContaining(['Camille Test', '2026-12-15', expect.stringContaining('Voici le devis à valider.')]));
+  expect(Object.values(task.fields)).toEqual(expect.arrayContaining(['Nadia Leroy', '2026-12-15', expect.stringContaining('Voici le devis à valider.')]));
   expect(await pieces(task.id)).toEqual(['Devis.eml', 'devis.pdf', 'lots.csv']);
 
   // Documents : plusieurs fichiers rangés d'un coup, le programme refusé et nommé.

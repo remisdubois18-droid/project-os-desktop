@@ -4,7 +4,7 @@
  */
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { REPORT_DIM_LABELS } from '../../../core/contracts/api/portfolio-reports';
-import type { ExportSheet } from '../../../core/contracts/api/documents-exports';
+import type { ExportSheet, ScreenExportFormat } from '../../../core/contracts/api/documents-exports';
 import { PosError } from '../../../core/contracts/errors';
 import { printedBy, type PrintDocument } from '../../../core/documents/print-html';
 import type { PrintWorkbookTyped } from '../../../core/documents/print-workbook';
@@ -38,7 +38,7 @@ interface SheetContent {
 }
 type SheetOf<K extends ExportSheet['kind']> = Extract<ExportSheet, { kind: K }>;
 
-const SHEETS: { [K in ExportSheet['kind']]: { stem: string; name: string; build: (ctx: ModuleContext, sheet: SheetOf<K>, today: string) => Promise<SheetContent> } } = {
+const SHEETS: { [K in ExportSheet['kind']]: { stem: string; name: string; build: (ctx: ModuleContext, sheet: SheetOf<K>, today: string, format: ScreenExportFormat) => Promise<SheetContent> } } = {
   requests: {
     stem: 'demandes',
     name: 'Demandes',
@@ -111,7 +111,7 @@ const SHEETS: { [K in ExportSheet['kind']]: { stem: string; name: string; build:
   tasks: {
     stem: 'taches',
     name: 'Tâches de tous les projets',
-    async build(ctx, sheet, today) {
+    async build(ctx, sheet, today, format) {
       const active = new Map((await ctx.app.call('projects.list', { status: ['active'] })).map((p) => [p.id, p]));
       const count = await lateCounterOf(ctx, today);
       const projects: TasksPrintProject[] = [];
@@ -123,11 +123,11 @@ const SHEETS: { [K in ExportSheet['kind']]: { stem: string; name: string; build:
         const items = [...new Set(ids)].flatMap((id) => byId.get(id) ?? []);
         // Carte d'un tableau libre : sa case « Terminé » lui tient lieu de statut.
         const boxed = items.some((i) => !findWorkflow(def, i.typeKey));
-        projects.push({ project, def, items, done: new Set(boxed ? (await ctx.app.call('board.getDone', { projectId })).done.map((r) => r.itemId) : []) });
+        projects.push({ project, def, items, all: [...byId.values()], done: new Set(boxed ? (await ctx.app.call('board.getDone', { projectId })).done.map((r) => r.itemId) : []) });
       }
       const total = projects.reduce((n, p) => n + p.items.length, 0);
       if (total === 0) throw new PosError('VALIDATION', 'Aucune tâche à exporter.');
-      const { doc, typed } = tasksPrintDocument({ projects, today, count, footer: printedBy(new Date()) });
+      const { doc, typed } = tasksPrintDocument({ projects, today, count, footer: printedBy(new Date()), colors: sheet.colors, list: sheet.list, sheet: format === 'xlsx' });
       return { doc, typed, count: total };
     },
   },
@@ -172,7 +172,7 @@ const SHEETS: { [K in ExportSheet['kind']]: { stem: string; name: string; build:
 export async function exportSheet(ctx: ModuleContext, p: ApiParams<'documents.exportSheet'>): Promise<ApiResult<'documents.exportSheet'>> {
   const sheet = SHEETS[p.sheet.kind];
   const target = screenExportTarget(ctx, p, `Le fichier « ${sheet.name} »`, sheet.stem);
-  const { doc, count, typed } = await (sheet.build as (ctx: ModuleContext, sheet: ExportSheet, today: string) => Promise<SheetContent>)(ctx, p.sheet, p.today);
+  const { doc, count, typed } = await (sheet.build as (ctx: ModuleContext, sheet: ExportSheet, today: string, format: ScreenExportFormat) => Promise<SheetContent>)(ctx, p.sheet, p.today, p.format);
   const written = await writeScreenExport(ctx, target, doc, p.format, {
     sheetName: sheet.name,
     typed,

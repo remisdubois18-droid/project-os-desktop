@@ -6,7 +6,7 @@
  */
 import { PosError } from '../../../core/contracts/errors';
 import { foldText } from '../../../core/domain/text';
-import { checkDiagram, DIAGRAM_COLORS, DIAGRAM_LIMITS, DIAGRAM_SHOWN_DATA, diagramVersionOf, displayLabel, isTreeKind, nodeBox, samePerson, SHAPE_NAMES, type DiagramColor, type DiagramModel, type DiagramNode, type DiagramShape, type DiagramShownData } from '../../../core/diagrams';
+import { checkDiagram, DIAGRAM_COLORS, DIAGRAM_LIMITS, DIAGRAM_SHOWN_DATA, diagramVersionOf, displayLabel, isTreeKind, nodeBox, samePerson, SHAPE_NAMES, type DiagramColor, type DiagramEdge, type DiagramModel, type DiagramNode, type DiagramShape, type DiagramShownData } from '../../../core/diagrams';
 
 /** `selection` : plusieurs nœuds à choisir ensuite (D-960) ; `selected` vaut alors `null`. */
 export type OpResult = { ok: true; model: DiagramModel; selected: string | null; selection?: readonly string[]; message: string } | { ok: false; message: string };
@@ -61,6 +61,10 @@ export const without = <T extends object, K extends keyof T>(value: T, key: K): 
   return copy;
 };
 
+/** Flèche nouvelle : à angle droit quand toutes celles du schéma le sont déjà (D-1175). */
+export const newLink = (model: DiagramModel, from: string, to: string, label = ''): DiagramEdge => ({ from, to, ...(label ? { label } : {}), ...(allElbow(model) ? { route: 'elbow' as const } : {}) });
+export const allElbow = (model: DiagramModel): boolean => model.edges.length > 0 && model.edges.every((e) => e.route === 'elbow');
+
 /** Place libre à partir de (x, y) : descend tant qu'un nœud occupe déjà l'endroit. */
 function freeSpot(model: DiagramModel, x: number, y: number, h: number): { x: number; y: number } {
   let at = y;
@@ -103,7 +107,7 @@ export function addBranch(model: DiagramModel, selectedId: string | null, label:
   }
   const base: DiagramNode = { id, label: text, shape: 'step', x: 0, y: 0, ...(anchor.lane !== undefined ? { lane: anchor.lane } : {}) };
   const spot = freeSpot(model, box.x + box.w + GAP_X, box.y, nodeBox(model, base).h);
-  return finish({ ...model, nodes: [...model.nodes, { ...base, x: spot.x, y: spot.y }], edges: [...model.edges, { from: anchor.id, to: id }] }, id, `Étape ${q(text)} ajoutée après ${q(anchor.label)}.`);
+  return finish({ ...model, nodes: [...model.nodes, { ...base, x: spot.x, y: spot.y }], edges: [...model.edges, newLink(model, anchor.id, id)] }, id, `Étape ${q(text)} ajoutée après ${q(anchor.label)}.`);
 }
 
 /** Ajoute un nœud libre : sans parent (carte d'idées), sans lien (procédure). */
@@ -162,7 +166,7 @@ export function linkNodes(model: DiagramModel, from: string, to: string, label?:
   if (from === to) return refuse('Un nœud ne se relie pas à lui-même.');
   if (model.edges.some((e) => e.from === from && e.to === to)) return refuse(`${q(a.label)} et ${q(b.label)} sont déjà reliés.`);
   const text = label === undefined ? '' : cleanLabel(label);
-  return finish({ ...model, edges: [...model.edges, text ? { from, to, label: text } : { from, to }] }, from, `${q(a.label)} relié à ${q(b.label)}.`);
+  return finish({ ...model, edges: [...model.edges, newLink(model, from, to, text)] }, from, `${q(a.label)} relié à ${q(b.label)}.`);
 }
 
 export function unlinkNodes(model: DiagramModel, from: string, to: string): OpResult {
@@ -175,7 +179,21 @@ export function unlinkNodes(model: DiagramModel, from: string, to: string): OpRe
 export function setLinkLabel(model: DiagramModel, from: string, to: string, label: string): OpResult {
   if (!model.edges.some((e) => e.from === from && e.to === to)) return refuse('Aucun lien entre ces deux nœuds.');
   const text = cleanLabel(label);
-  return finish({ ...model, edges: model.edges.map((e) => (e.from === from && e.to === to ? (text ? { from, to, label: text } : { from, to }) : e)) }, from, text ? `Libellé du lien : ${q(text)}.` : 'Libellé du lien retiré.');
+  return finish({ ...model, edges: model.edges.map((e) => (e.from === from && e.to === to ? (text ? { ...e, label: text } : without(e, 'label')) : e)) }, from, text ? `Libellé du lien : ${q(text)}.` : 'Libellé du lien retiré.');
+}
+
+const routed = (e: DiagramEdge, elbow: boolean): DiagramEdge => (elbow ? { ...e, route: 'elbow' } : without(e, 'route'));
+/** Tracé d'une flèche : à angle droit, ou droit (D-1175). La flèche reste choisie. */
+export function setLinkRoute(model: DiagramModel, from: string, to: string, elbow: boolean): OpResult {
+  if (!model.edges.some((e) => e.from === from && e.to === to)) return refuse('Aucun lien entre ces deux nœuds.');
+  return finish({ ...model, edges: model.edges.map((e) => (e.from === from && e.to === to ? routed(e, elbow) : e)) }, null, elbow ? 'Flèche à angle droit.' : 'Flèche droite.');
+}
+
+/** Tracé de toutes les flèches du schéma ; le choix des formes ne change pas. */
+export function setAllRoutes(model: DiagramModel, elbow: boolean, selection: readonly string[]): OpResult {
+  if (model.edges.length === 0) return refuse('Ce schéma n’a pas encore de flèche.');
+  const r = finish({ ...model, edges: model.edges.map((e) => routed(e, elbow)) }, null, elbow ? 'Toutes les flèches sont à angle droit ; les prochaines le seront aussi.' : 'Toutes les flèches sont droites.');
+  return r.ok ? { ...r, selection } : r;
 }
 
 const clamp = (v: number) => Math.max(-DIAGRAM_LIMITS.coord, Math.min(DIAGRAM_LIMITS.coord, Math.round(v)));

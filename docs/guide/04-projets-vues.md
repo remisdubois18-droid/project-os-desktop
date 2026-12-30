@@ -310,6 +310,8 @@ Vous pouvez choisir un bloc de cases, y coller un tableau copié d’Excel, ou r
    - **Copier** (Ctrl + C) prend le bloc pour un tableur.
 3. **Annuler**, dans le message, défait tout le geste.
 
+![Un bloc de cases choisi, et la barre qui propose de le copier ou de le recopier](images/img-bloc-cases.webp)
+
 Pour coller sans choisir de bloc, cliquez la première case à remplir, puis **Ctrl + V**.
 
 **À savoir :**
@@ -348,6 +350,7 @@ Sous chaque colonne de nombres, le menu **Calculer…** propose **Somme**, **Moy
 - Le calcul porte sur toutes les lignes que le filtre laisse, même celles qui ne sont pas encore à l’écran.
 - Si la liste est regroupée, chaque groupe montre aussi son résultat.
 - Une ligne sans nombre ne compte pas.
+- Quand le projet gère la TVA, un total de montants compte en HT ou en TTC, comme le budget, et il le dit.
 - Le choix est gardé avec l’affichage de la liste, et dans une vue enregistrée.
 
 ### Colorer selon une condition
@@ -358,6 +361,8 @@ Une couleur fait ressortir ce qui compte pour vous, par exemple les actions de p
 2. Cliquez **Ajouter une couleur** et choisissez-la.
 3. Sous **Quand**, ajoutez une ou plusieurs conditions. La vue change tout de suite.
 4. Cliquez **Fermer**.
+
+![Les actions de priorité haute en rouge, avec la légende au-dessus de la liste](images/img-couleurs.webp)
 
 **À savoir :**
 
@@ -418,6 +423,8 @@ La question de l’étape 2 paraît si un filtre ou la condition de la vue est a
 **À savoir :**
 
 - L’export ne change rien dans le projet. Les valeurs sont écrites en texte, sans formule.
+- Vos couleurs, leur sens et les totaux du pied de la liste sont dans le fichier, sauf en `.csv`. Les totaux de chaque groupe n’y sont pas.
+  Un PDF qui dessine le Kanban ou le planning n’a pas les couleurs.
 - Un fichier existant n’est remplacé qu’après votre confirmation.
 - Les nombres de lignes sont ceux du moment où vous ouvrez la fenêtre.
 
@@ -807,6 +814,8 @@ Les modèles prêts couvrent les besoins courants :
 **Essayer sans rien changer**, dans la fenêtre d’un automatisme, montre les éléments qu’il toucherait et ce qu’il y changerait.
 Rien n’est gardé. Le bouton **Essayer** de chaque ligne fait la même chose, même pour un automatisme arrêté.
 
+![L’essai nomme l’action qui recevrait une échéance](images/img-essai-automatisme.webp)
+
 - Pour une échéance, l’essai donne le jour où l’automatisme agirait. Pour une heure fixe, il donne la prochaine fois.
 - Pour une création, un statut ou un champ, rien n’est encore arrivé : l’essai montre les éléments ouverts, comme si cela leur arrivait maintenant.
 - Une action impossible est signalée avec sa raison.
@@ -1036,6 +1045,8 @@ Un automatisme qui nomme une personne laissée sans rôle n’est pas gardé.
    - tirez le rond qui paraît à sa droite jusqu’à une autre ligne : celle-ci commencera après.
 6. Cliquez sur un titre pour ouvrir l’élément : rôle, délai, rangement sous un autre.
 7. Cliquez sur **Enregistrer**.
+
+![Un modèle de projet composé sur un planning compté en jours](images/d992-02-planning.webp)
 
 Les éléments qui suivent sont repoussés s’il le faut, jamais avancés. Cliquez sur un trait pour retirer l’enchaînement. Au clavier, les
 flèches déplacent la barre, **Maj** et les flèches changent sa durée, **Entrée** ouvre l’élément. **Tableau** montre les mêmes
