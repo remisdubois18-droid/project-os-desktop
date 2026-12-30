@@ -6,7 +6,7 @@
  * **puis** activé l'effacement par un second geste. Chaque réglage exige l'empreinte de l'aperçu qui vient d'être montré.
  *
  * D-1431 : dans un projet en cours, `retention.oldData*` montre les données personnelles qui dépassent une durée choisie par famille, réglage de
- * l'ordinateur. Rien n'y est annoncé ni effacé sans une personne.
+ * l'ordinateur. Rien n'y est annoncé ni effacé sans une personne. D-1433 : `retention.exportRegister` écrit la fiche du registre.
  */
 import { z } from 'zod';
 import type { RetentionBlock, RetentionHold, RetentionMode } from '../../retention';
@@ -52,6 +52,8 @@ export const retentionParams = {
   'retention.oldDataList': z.strictObject({ kind: oldKind }),
   /** Efface pour de bon les données choisies dans cette liste ; une donnée qui n'y est plus est laissée. */
   'retention.eraseOldData': z.strictObject({ kind: oldKind, ids: z.array(idSchema).min(1).max(500) }),
+  /** Écrit en Word la fiche du registre des traitements, remplie d'après l'Espace de travail et les réglages de cet ordinateur (D-1433). */
+  'retention.exportRegister': z.strictObject({ targetPath: z.string().min(1).max(4096), overwrite: z.boolean().optional() }),
 };
 
 export interface RetentionProject {
@@ -150,6 +152,8 @@ export interface RetentionResults {
   'retention.setOldData': OldDataState;
   'retention.oldDataList': OldDataList;
   'retention.eraseOldData': OldDataErased;
+  /** `blanks` : passages laissés à la personne. */
+  'retention.exportRegister': { path: string; replaced: boolean; blanks: number };
 }
 
 export type RetentionApi = ModuleApi<typeof retentionParams, RetentionResults>;

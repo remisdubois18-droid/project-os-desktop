@@ -12,6 +12,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { retentionMigrations } from './migrations';
 import { OldData } from './old-data';
+import { exportRegister } from './register';
 import { RetentionService } from './service';
 import { StationMarks } from './station-mark';
 
@@ -75,6 +76,7 @@ function createRetentionHandlers(ctx: ModuleContext): Handlers<keyof RetentionAp
     },
     'retention.oldDataList': (p) => old().list(p.kind),
     'retention.eraseOldData': (p) => old().erase(p.kind, p.ids),
+    'retention.exportRegister': (p) => exportRegister(ctx, p),
   };
 }
 

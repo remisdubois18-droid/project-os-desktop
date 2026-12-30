@@ -807,7 +807,7 @@ Cette rubrique règle combien d’années garder un projet après sa clôture, e
 la protection des données ou au service des archives.
 
 **Ouvrir les modèles RGPD** mène à trois textes à compléter : la fiche du registre, l’analyse d’impact et l’information des participants. Ils sont
-aussi [dans ce guide](MODELES-RGPD.md).
+aussi [dans ce guide](MODELES-RGPD.md). **Enregistrer la fiche du registre remplie…** écrit la première en Word, d’après vos réglages.
 
 ### Choisir une durée
 

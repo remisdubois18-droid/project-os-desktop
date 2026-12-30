@@ -467,6 +467,8 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'retention.oldDataList',
   'retention.setOldData',
   'retention.eraseOldData',
+  // D-1433 : fichier écrit hors de l'espace, sans écriture dans un projet.
+  'retention.exportRegister',
   // D-485 : dossier d'un projet sur ce poste (chemin et fiche), sans écriture dans le projet.
   'projectfolder.state',
   'projectfolder.list',

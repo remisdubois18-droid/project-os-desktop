@@ -180,6 +180,7 @@ export const GUARDED_PATH_PARAMS: Readonly<Record<string, Readonly<Record<string
   'report.followWrite': { targetPath: W },
   'report.exportPdf': { targetPath: W },
   'report.exportWord': { targetPath: W },
+  'retention.exportRegister': { targetPath: W },
   'analysis.exportPdf': { targetPath: W },
   'finance.exportBudget': { targetPath: W },
   'portfolio.exportDependenciesVsdx': { targetPath: W },
