@@ -1523,6 +1523,8 @@ Une facture électronique est un PDF qui contient aussi ses données : numéro, 
 - Le fichier XML seul se lit aussi, au format CII. Le format UBL ne se lit pas.
 - Une facture dans une autre monnaie que le projet s’ajoute sans son montant : écrivez-le dans la fiche.
 - Le fichier est lu sur votre ordinateur. Rien n’est envoyé.
+- Les coordonnées bancaires du fichier ne sont pas lues. Elles restent seulement dans le PDF joint.
+
 ### Lire les montants d’un marché
 
 Chaque chiffre a son explication juste dessous.
