@@ -4,11 +4,11 @@
  */
 import { PosError } from '../../../core/contracts/errors';
 import { CROSS_PROJECT_LINK_KINDS, type DependencyType, type Link, type LinkEnd } from '../../../core/contracts/entities';
-import type { StateCategory } from '../../../core/contracts/method';
 import { effectiveTiming, isDependencyType, isValidLag, LAG_MAX, LAG_MIN } from '../../../core/domain/link-timing';
 import { liveEvent } from '../../workspace/aside-events';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound } from './errors';
+import { toLinkEnd, type LinkEndRow } from './link-end';
 
 /** Ligne `links` ; exportée avec `toLink` pour le portefeuille (une seule lecture du type et du décalage, CH-12). */
 export interface LinkRow {
@@ -43,33 +43,8 @@ const rowTiming = (r: LinkRow): { type: DependencyType; lag: number } =>
 
 const LINK_TIMING_KIND = 'depends_on';
 
-/**
- * Ligne `link_ends` (lot L5, gel L5-0 §D1) : la charge D8 est toujours renseignée par le port du point ;
- * les colonnes restent sans contrainte dans le schéma et la lecture replie une valeur absente plutôt que de mentir
- * sur le type (`''` / `null` / `false`).
- */
-interface LinkEndRow {
-  link_id: string;
-  item_id: string;
-  project_id: string;
-  ref: string | null;
-  title: string | null;
-  state_label: string | null;
-  category: string | null;
-  deleted: number | null;
-  computed_at: string | null;
-}
-
-const toLinkEnd = (r: LinkEndRow): LinkEnd => ({
-  itemId: r.item_id,
-  projectId: r.project_id,
-  ref: r.ref ?? '',
-  title: r.title ?? '',
-  stateLabel: r.state_label,
-  category: (r.category ?? null) as StateCategory | null,
-  deleted: r.deleted === 1,
-  computedAt: r.computed_at ?? '',
-});
+/** Extrémité et lien qui la porte. */
+type OwnedEndRow = LinkEndRow & { link_id: string };
 
 export const LINK_KIND_PATTERN = /^[a-z][a-z0-9_]*(\.[a-z0-9_]+)?$/;
 
@@ -106,14 +81,14 @@ export class LinkService {
   private replacementEnds(rows: readonly LinkRow[]): Map<string, LinkEnd> {
     const ends = new Map<string, LinkEnd>();
     if (!rows.length) return ends;
-    const marks = rows.map(() => '?').join(', ');
-    const found = this.s.db.all<LinkEndRow>(
+    // Une seule valeur pour toute la liste (D-1322) : un paramètre par lien échouait à 32 767 liens et laissait en mémoire une question par nombre de liens.
+    const found = this.s.db.all<OwnedEndRow>(
       `SELECT e.link_id, e.item_id, e.project_id, e.ref, e.title, e.state_label, e.category, e.deleted, e.computed_at
        FROM link_ends e
        JOIN links l ON l.id = e.link_id
        LEFT JOIN items i ON i.id = l.to_id
-       WHERE i.id IS NULL AND e.link_id IN (${marks})`,
-      ...rows.map((r) => r.id),
+       WHERE i.id IS NULL AND e.link_id IN (SELECT value FROM json_each(?))`,
+      JSON.stringify(rows.map((r) => r.id)),
     );
     for (const r of found) ends.set(r.link_id, toLinkEnd(r));
     return ends;
@@ -314,11 +289,11 @@ export class LinkService {
   }
 
   /** Extrémité de remplacement d'un lien (`link_ends`, lot L5), reposée sur le lien qui le remplace : même paire, donc même objet cible. */
-  private endOf(linkId: string): LinkEndRow | null {
-    return this.s.db.get<LinkEndRow>('SELECT * FROM link_ends WHERE link_id = ?', linkId) ?? null;
+  private endOf(linkId: string): OwnedEndRow | null {
+    return this.s.db.get<OwnedEndRow>('SELECT * FROM link_ends WHERE link_id = ?', linkId) ?? null;
   }
 
-  private insertRow(pair: Pair, r: ReserveRow, end: LinkEndRow | null): void {
+  private insertRow(pair: Pair, r: ReserveRow, end: OwnedEndRow | null): void {
     this.s.db.run(
       'INSERT INTO links (id, project_id, from_id, to_id, kind, created_at, created_by, dep_type, lag_days) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       r.id,
@@ -351,11 +326,11 @@ export class LinkService {
    * Après un retrait : la ligne de la paire, si elle est posée au plus tard à l'heure du dernier retrait, est retirée elle aussi ; puis le plus petit
    * des liens en réserve encore valables (posés après ce retrait, sur un autre poste) devient la ligne. Même calcul partout : mêmes lignes partout.
    */
-  private settlePair(pair: Pair, removedEnd: LinkEndRow | null = null): void {
+  private settlePair(pair: Pair, removedEnd: OwnedEndRow | null = null): void {
     const memory = this.pairMemory(pair);
     let row = this.s.db.get<LinkRow>('SELECT * FROM links WHERE from_id = ? AND to_id = ? AND kind = ?', pair.fromId, pair.toId, pair.kind) ?? null;
     // Extrémité du lien que le retrait vient d'emporter (CASCADE) : même paire, donc même objet cible ; reposée sur le lien qui revient.
-    let end: LinkEndRow | null = removedEnd;
+    let end: OwnedEndRow | null = removedEnd;
     if (row && memory.lastDelete !== null && row.created_at <= memory.lastDelete) {
       end = this.endOf(row.id);
       this.s.db.run('DELETE FROM links WHERE id = ?', row.id);

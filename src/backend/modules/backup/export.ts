@@ -14,8 +14,7 @@ import { createHash } from 'node:crypto';
 import { closeSync, fsyncSync, openSync, readSync, statSync, writeSync } from 'node:fs';
 import { basename } from 'node:path';
 import type { ExportResult } from '../../../core/contracts/api/backup';
-import type { Change, HistoryEvent, Item, Link, LinkEnd, MethodVersionRecord, Project, Proposal } from '../../../core/contracts/entities';
-import type { StateCategory } from '../../../core/contracts/method';
+import type { Change, HistoryEvent, Item, Link, MethodVersionRecord, Project, Proposal } from '../../../core/contracts/entities';
 import { isSecretRow } from '../../workspace/recovery-file';
 import type { WorkspaceSession } from '../../workspace/session';
 import { quoteIdent, type Db } from '../../db/sqlite';
@@ -24,6 +23,7 @@ import { PosError } from '../../../core/contracts/errors';
 import { streamExportFile, type ExportTarget, type ExportWritten } from '../../util/export-target';
 import { isDiskFull } from '../../util/errors';
 import { parseJson } from '../../util/json';
+import { toLinkEnd, type LinkEndRow } from '../core/link-end';
 import { buildExportAnonymizer, type ExportAnonymizer } from './anonymize';
 import { isWhole, keptContentsOf, type KeptContents } from '../../workspace/kept-contents';
 import { workspacePaths } from '../../workspace/layout';
@@ -191,28 +191,6 @@ interface EventRow {
   data: string | null;
   correlation_id: string | null;
 }
-
-interface LinkEndRow {
-  item_id: string;
-  project_id: string;
-  ref: string | null;
-  title: string | null;
-  state_label: string | null;
-  category: string | null;
-  deleted: number | null;
-  computed_at: string | null;
-}
-
-const toLinkEnd = (r: LinkEndRow): LinkEnd => ({
-  itemId: r.item_id,
-  projectId: r.project_id,
-  ref: r.ref ?? '',
-  title: r.title ?? '',
-  stateLabel: r.state_label,
-  category: (r.category ?? null) as StateCategory | null,
-  deleted: r.deleted === 1,
-  computedAt: r.computed_at ?? '',
-});
 
 /** `HistoryService.withEnd`, à l'identique : extrémité `link_ends` jointe au détail d'un lien. */
 function withLinkEnd(s: WorkspaceSession, ev: HistoryEvent): HistoryEvent {

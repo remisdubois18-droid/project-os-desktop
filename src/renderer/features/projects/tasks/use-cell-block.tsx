@@ -193,8 +193,9 @@ export function useCellBlock(o: CellBlockOptions) {
 
   const copy = () => {
     if (!block) return;
-    const text = writeTable(o.rows.slice(block.top, block.bottom + 1).map(({ item }) => o.columns.slice(block.left, block.right + 1).map((c) => o.textOf(item, c))));
-    if (text === '') return void toast.info('Cette case est vide.');
+    const cells = o.rows.slice(block.top, block.bottom + 1).map(({ item }) => o.columns.slice(block.left, block.right + 1).map((c) => o.textOf(item, c)));
+    if (size === 1 && cells[0]?.[0] === '') return void toast.info('Cette case est vide.');
+    const text = writeTable(cells);
     if (text.length > BLOCK_TEXT_MAX) return void toast.error('Rien n’a été copié', ['Ce bloc est trop grand. Choisissez moins de lignes.']);
     call('shell.copyText', { text }).then(
       () => toast.success(`${plural(size, 'case copiée', 'cases copiées')}.`),

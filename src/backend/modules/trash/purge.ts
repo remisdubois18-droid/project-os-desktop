@@ -116,18 +116,46 @@ export function eraseEvents(db: Db, purgeId: string, projectId: string, entityId
       token,
     ).changes;
   }
-  // Identifiant cité ailleurs (lien, pièce, ligne d'un autre module) : même effacement. Les identifiants sont des UUID.
-  for (const id of citedIds) {
-    n += db.run(
-      `UPDATE events SET changes = '[]', data = ? WHERE (project_id = ? OR project_id IS NULL) AND (instr(data, ?) > 0 OR instr(changes, ?) > 0) AND (data IS NULL OR data <> ?)`,
-      token,
-      projectId,
-      id,
-      id,
-      token,
-    ).changes;
+  // Identifiant cité ailleurs (lien, pièce, ligne d'un autre module) : même effacement.
+  return n + eraseCitedEvents(db, token, citedIds, '(project_id = ? OR project_id IS NULL)', projectId);
+}
+
+/** Un identifiant du produit, à toute place du texte : deux identifiants accolés se lisent tous les deux. */
+const UUID_ANYWHERE = /(?=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}))/g;
+const UUID_ALONE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** En dessous, une recherche par identifiant coûte moins qu'une lecture de tout le Journal. */
+const FEW_IDS = 4;
+const EVENTS_READ = 500;
+
+/**
+ * Efface le contenu des événements de cette portée qui citent l'un des identifiants (D-1320). Le Journal se lit une seule fois, quel que soit
+ * leur nombre : le relire pour chaque élément bloquait l'application plus de deux minutes pour un projet de 2 800 éléments.
+ */
+export function eraseCitedEvents(db: Db, token: string, citedIds: readonly string[], scope: string, projectId: string): number {
+  const uuids = new Set(citedIds.filter((id) => UUID_ALONE.test(id)));
+  const oneByOne = uuids.size <= FEW_IDS ? citedIds : citedIds.filter((id) => !uuids.has(id));
+  let n = 0;
+  for (const id of new Set(oneByOne)) {
+    n += db.run(`UPDATE events SET changes = '[]', data = ? WHERE ${scope} AND (instr(data, ?) > 0 OR instr(changes, ?) > 0) AND (data IS NULL OR data <> ?)`, token, projectId, id, id, token).changes;
   }
-  return n;
+  if (uuids.size <= FEW_IDS) return n;
+  const cites = (text: string | null): boolean => {
+    if (text !== null) for (const m of text.matchAll(UUID_ANYWHERE)) if (uuids.has(m[1]!)) return true;
+    return false;
+  };
+  // `NOT INDEXED` : la page suivante reprend après la dernière lue. Par l'index des projets, chaque page relirait et trierait tout ce qui reste.
+  for (let after = -1; ; ) {
+    const rows = db.all<{ seq: number; data: string | null; changes: string | null }>(
+      `SELECT seq, data, changes FROM events NOT INDEXED WHERE seq > ? AND ${scope} AND (data IS NULL OR data <> ?) ORDER BY seq LIMIT ${EVENTS_READ}`,
+      after,
+      projectId,
+      token,
+    );
+    if (rows.length === 0) return n;
+    const found = rows.filter((r) => cites(r.data) || cites(r.changes)).map((r) => r.seq);
+    if (found.length > 0) n += db.run("UPDATE events SET changes = '[]', data = ? WHERE seq IN (SELECT value FROM json_each(?))", token, JSON.stringify(found)).changes;
+    after = rows.at(-1)!.seq;
+  }
 }
 
 export function purgeTrash(s: WorkspaceSession, modules: readonly BackendModule[], projectId: string, targets: readonly TrashTarget[] | 'all'): TrashPurgeResult {

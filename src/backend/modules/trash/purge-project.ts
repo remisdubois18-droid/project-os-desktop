@@ -31,7 +31,7 @@ import { pruneDamagedFiles } from '../../workspace/file-checks';
 import { projectRowQueries } from '../projectfile/select';
 import type { BackendModule, PurgeOwned } from '../types';
 import { notePendingFiles, removePendingFiles } from './pending-files';
-import { eraseEvents, purgeableFile, TRASH_IN_BATCH_MESSAGE, withProtectionsLifted } from './purge';
+import { eraseCitedEvents, eraseEvents, purgeableFile, TRASH_IN_BATCH_MESSAGE, withProtectionsLifted } from './purge';
 
 
 export const PROJECT_NOT_TRASHED_MESSAGE = 'Seul un projet supprimé peut être effacé définitivement : supprimez-le d’abord. Rien n’a été effacé.';
@@ -170,16 +170,7 @@ export function eraseProjectRows(s: WorkspaceSession, modules: readonly BackendM
           token,
         ).changes;
       }
-      for (const id of options.copyOnly ? [] : [projectId, ...known]) {
-        n += db.run(
-          `UPDATE events SET changes = '[]', data = ? WHERE (project_id IS NULL OR project_id <> ?) AND (instr(data, ?) > 0 OR instr(changes, ?) > 0) AND (data IS NULL OR data <> ?)`,
-          token,
-          projectId,
-          id,
-          id,
-          token,
-        ).changes;
-      }
+      if (!options.copyOnly) n += eraseCitedEvents(db, token, [projectId, ...known], '(project_id IS NULL OR project_id <> ?)', projectId);
       if (db.get('SELECT 1 AS x FROM projects WHERE id = ?', projectId)) throw new PosError('INTERNAL', 'Le projet n’a pas pu être effacé : rien n’a été modifié.');
       if (db.all('PRAGMA foreign_key_check').length > 0) throw new PosError('INTERNAL', 'L’effacement laisserait une référence rompue : rien n’a été effacé.');
       // Fichiers à retirer : notés dans la même transaction (D-469). Un arrêt juste après elle ne laisse plus de fichier oublié :

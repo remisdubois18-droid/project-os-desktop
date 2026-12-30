@@ -41,7 +41,7 @@ export const docReviewsModule: BackendModule = {
   /** Suppression définitive (D-326) : circuits de visa d'un document effacé et leurs relecteurs. */
   purgeItemData: (session, { itemIds }) => {
     const db = session.db;
-    const circuits = db.all<{ id: string }>(`SELECT id FROM doc_review_circuits WHERE document_id IN (${itemIds.map(() => '?').join(', ')})`, ...itemIds).map((r) => r.id);
+    const circuits = db.all<{ id: string }>(`SELECT id FROM doc_review_circuits WHERE document_id IN (SELECT value FROM json_each(?))`, JSON.stringify(itemIds)).map((r) => r.id);
     return owned(deleteRowsWhere(db, 'doc_review_reviewers', 'circuit_id', circuits), deleteRowsWhere(db, 'doc_review_circuits', 'document_id', itemIds));
   },
   migrations: docReviewsMigrations,
