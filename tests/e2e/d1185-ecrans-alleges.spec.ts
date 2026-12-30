@@ -4,7 +4,6 @@
  */
 import { expect, test } from '@playwright/test';
 import { launch, sandbox } from './app';
-import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { appelPont } from './helpers/pont';
 import { fenetre } from './helpers/sm29-releves';
@@ -74,7 +73,7 @@ test('un projet simple ne montre que ce qui sert ; le reste est à un clic', asy
     await expect(listes).not.toHaveAttribute('open', '');
     await expect(fiche.locator('details.section-fold[open]')).toHaveCount(0);
     // Tout le contenu d'une fiche vide tient en deux fenêtres (près de trois avant).
-    const hauteur = await fiche.locator('.modal-body, .editor').first().evaluate((e) => e.scrollHeight / window.innerHeight);
+    const hauteur = await fiche.locator('.modal-body, .editor').first().evaluate((e) => e.scrollHeight / e.ownerDocument.documentElement.clientHeight);
     expect(hauteur).toBeLessThan(2);
     await listes.locator('summary').click();
     await expect(fiche.getByLabel('Nouvelle case')).toBeVisible();
