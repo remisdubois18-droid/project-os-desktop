@@ -218,8 +218,9 @@ export class TimesheetsService {
       if (!workload) return null;
       const entries = this.s.db.all<EntryRow>('SELECT item_id, person_id, day, quantity, unit FROM timesheets_entries WHERE project_id = ?', projectId).map(toEntry);
       const estimates = this.s.db.all<RemainingRow>('SELECT item_id, remaining, unit, updated_at, updated_by FROM timesheets_remaining WHERE project_id = ?', projectId).map(toEstimate);
-      const ids = [...new Set([...entries.map((e) => e.itemId), ...estimates.map((e) => e.itemId)])];
-      // Seuls les éléments qui portent un temps ou une réestimation sont chargés (éléments supprimés écartés par `summarize`).
+      const started = this.s.db.all<{ id: string }>('SELECT id FROM items WHERE project_id = ? AND deleted_at IS NULL AND percent_complete > 0', projectId).map((r) => r.id);
+      const ids = [...new Set([...entries.map((e) => e.itemId), ...estimates.map((e) => e.itemId), ...started])];
+      // Seuls les éléments qui portent un temps, une réestimation ou un avancement (D-1365) sont chargés (éléments supprimés écartés par `summarize`).
       const items = ids.length > 0 ? this.s.items.listReadable({ projectId, ids }) : [];
       return { asOf: this.today(), byItem: remainingByItem(summarize(def, workload, items, entries, estimates).rows) };
     } catch {
