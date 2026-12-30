@@ -85,7 +85,8 @@ export function ResponseReview({
         <p className="muted">Formulaire « {preview.formTitle} ». Relisez la réponse et corrigez-la au besoin. Rien n’est créé avant votre accord.</p>
         {preview.alreadyAt && (
           <p className="banner banner-warning" role="status">
-            Cette réponse a déjà été classée le {formatDayOf(preview.alreadyAt)}.
+            Cette réponse a déjà été classée le {formatDayOf(preview.alreadyAt)}
+            {preview.already ? ` par ${preview.already.by} : ${preview.already.ref} « ${preview.already.title} ».` : '.'}
           </p>
         )}
         {preview.setAside.length > 0 && (

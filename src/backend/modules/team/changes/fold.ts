@@ -4,6 +4,7 @@
  */
 import type { TeamCell, TeamRow, TeamSeen } from '../../../../core/contracts/team';
 import { jsonEqual } from '../../../../core/domain/canonical';
+import { joinVersions } from '../../../../core/domain/shared-text';
 import { sealedRank } from '../../../../core/team/sealed';
 import { presenceFrom, knewOp, viewPresence, writeCell, type Cell, type CellWrite, type OpRef, type Presence } from '../../../../core/team/merge';
 import type { ExchangedTable, Row, Value } from './catalog';
@@ -85,6 +86,13 @@ export function foldRow(table: ExchangedTable, writes: readonly Write[], textOf:
   const whole = new Map<string, CellWrite<Value>>();
   for (const [id, { column, key, cell }] of cells) {
     if (key !== undefined || cell.length === 0) continue;
+    const joined = joinedText(table, column, cell, writes, textOf);
+    if (joined !== null) {
+      since.set(column, cell[0]!.stamp);
+      whole.set(column, cell[0]!);
+      values[column] = joined === '' && !table.notNull.has(column) ? null : joined;
+      continue;
+    }
     const shown = show(id, column, cell);
     whole.set(column, shown);
     values[column] = shown.value;
@@ -112,6 +120,17 @@ export function foldRow(table: ExchangedTable, writes: readonly Write[], textOf:
     }
   }
   return { presence: 'present', values, conflicts: table.silent ? [] : conflicts, born: births.reduce((a, b) => (a < b ? a : b)), since };
+}
+
+/** Texte écrit par plusieurs personnes à la fois (D-1205) ; `null` : une seule version compte, ou la colonne ne se réunit pas. */
+function joinedText(table: ExchangedTable, column: string, cell: Cell<Value>, writes: readonly Write[], textOf: (sha256: string) => string): string | null {
+  const max = table.shared[column];
+  if (max === undefined || cell.length < 2) return null;
+  const versions = writes
+    .flatMap((w) => w.cells.filter((c) => c.column === column).map((c) => ({ w, text: String(('large' in c ? textOf(c.large) : c.value) ?? '') })))
+    .sort((a, b) => (a.w.stamp < b.w.stamp ? -1 : 1));
+  if (versions.some((v) => v.text.length > max)) return null;
+  return joinVersions(versions.map(({ w, text }) => ({ text, knows: (i) => knewOp(w, versions[i]!.w) })), max);
 }
 
 const isLoud = (table: ExchangedTable, w: Write): boolean => !w.cleaning && w.cells.some((c) => c.column !== table.trash && !table.quiet.has(c.column));

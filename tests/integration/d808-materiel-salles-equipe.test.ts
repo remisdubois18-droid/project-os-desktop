@@ -119,7 +119,7 @@ describe('D-808, équipe assemblée', () => {
     await tour(ana, bo);
     const [vueBo] = await jour(bo);
     // Bo se donne le même nom qu'Ana (deux homonymes, permis dans une équipe).
-    await bo.call('profile.update', { name: 'Ana', acknowledged: true });
+    await bo.call('profile.update', { name: 'Ana', acknowledged: true, sharedName: true });
     // La réservation porte « Ana », mais elle reste à Ana : l'identité ne suit pas le nom.
     expect(vueBo!.createdBy).toBe('Ana');
     expect(vueBo!.mine).toBe(false);
