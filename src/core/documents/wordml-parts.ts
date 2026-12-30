@@ -6,7 +6,7 @@
 import type { NativePicture } from '../contracts/api/documents-native';
 import { charterStyleOf } from './charter-styles';
 import { MAIN_PART_NAME, W_NS } from './wordml-build';
-import { attr, decodeXml, elements, escapeXml, firstElement, innerText, parseXml, rootElement, serializeXml, type XmlDocument, type XmlElement } from './xml';
+import { attr, elements, escapeXml, firstElement, innerText, parseXml, rootElement, serializeXml, type XmlDocument, type XmlElement } from './xml';
 
 const OFFICE_RELS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const PACKAGE_RELS = 'http://schemas.openxmlformats.org/package/2006/relationships';
@@ -243,7 +243,7 @@ export class NativeParts {
     const root = doc && rootElement(doc);
     if (!doc || !root?.attrs.some((a) => a.raw === LIVE_NS)) return;
     this.live = { relation, part, text: serializeXml(doc) };
-    for (const b of elements(root)) this.settings.set(decodeXml(attr(b, 'id') ?? ''), { projectId: decodeXml(attr(b, 'project') ?? ''), source: innerText(b) });
+    for (const b of elements(root)) this.settings.set(attr(b, 'id') ?? '', { projectId: attr(b, 'project') ?? '', source: innerText(b) });
   }
 
   liveSettings(id: string): LiveSettings | null {

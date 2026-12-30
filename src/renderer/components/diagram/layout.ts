@@ -6,7 +6,7 @@
  * Seul ce dossier importe dagre (`scripts/dependency-scopes.mjs`).
  */
 import dagre from '@dagrejs/dagre';
-import { DIAGRAM_LIMITS, isTreeKind, LANE_PADDING, nodeBox, type DiagramModel } from '../../../core/diagrams';
+import { aroundSteps, DIAGRAM_LIMITS, isTreeKind, LANE_PADDING, nodeBox, type DiagramModel } from '../../../core/diagrams';
 
 const NODE_SEP = 24;
 const RANK_SEP = 80;
@@ -82,8 +82,14 @@ function withinBounds(model: DiagramModel): DiagramModel {
   return { ...model, nodes: model.nodes.map((n) => ({ ...n, x: Math.trunc(n.x * ratio), y: Math.trunc(n.y * ratio) })) };
 }
 
-/** `down` : procédure de haut en bas (D-961) ; sans effet quand elle a des couloirs, qui sont des bandes couchées. */
-export const layoutDiagram = (model: DiagramModel, down = false): DiagramModel => withinBounds(arrange(model, down));
+/**
+ * `down` : procédure de haut en bas (D-961) ; sans effet quand elle a des couloirs, qui sont des bandes couchées. Dans une procédure, une
+ * flèche qui passerait derrière une autre étape devient à angle droit et la contourne (D-1276).
+ */
+export function layoutDiagram(model: DiagramModel, down = false): DiagramModel {
+  const placed = withinBounds(arrange(model, down));
+  return placed.kind === 'procedure' ? aroundSteps(placed) : placed;
+}
 
 function arrange(model: DiagramModel, down: boolean): DiagramModel {
   if (model.nodes.length === 0) return model;
