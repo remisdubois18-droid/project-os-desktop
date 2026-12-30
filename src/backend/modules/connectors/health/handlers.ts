@@ -10,6 +10,7 @@ import { healthOf, healthRank } from '../../../../core/connectors/health';
 import { PosError } from '../../../../core/contracts/errors';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { ModuleContext } from '../../types';
+import { connectorChosenHere, type ConnectorContact } from '../places';
 import { lookAt, noteAnalysis, ownAgendas, seenAgenda, seenAnalysis, vaultLocked, type BaseHandlers, type ConnectorHandlers } from './look';
 import { checkRow, checkRows, dismissChange, noteFailure, noteOk, noteReadError, noteSeen, noteThrown, restartWatch, resumeWatch, setEnd, setWatch, stoppedByRefusal, type CheckRow } from './store';
 
@@ -33,6 +34,8 @@ type Entry = Pick<ConnectionHealth, 'family' | 'id' | 'label' | 'what' | 'projec
 /** Gestes qui ne font que lire : leur erreur parle de la connexion, sauf un refus de Project OS. */
 const READS: ReadonlySet<Method> = new Set<Method>(['connectors.analyse', 'connectors.agendaAnalyse', 'connectors.mailMessages', 'connectors.mailReplies', 'connectors.m365Plans', 'connectors.googleCalendars', 'connectors.storagePlaces', 'connectors.storageBrowse']);
 
+/** Connexion que ce poste n'a pas encore choisie (D-1200) : rien ne la lit, la personne doit le savoir (D-1271). */
+const NOT_SAVED_HERE = 'Pas encore enregistrée sur cet ordinateur : vérifiez son adresse dans « Modifier », puis enregistrez-la.';
 const OTHER_PROFILE = 'Reliée sous un autre profil : reconnectez-la sous le vôtre.';
 const AGENDA_WHAT = { caldav: 'Agenda sur un serveur', google: 'Agenda Google', microsoft: 'Agenda Outlook' } as const;
 
@@ -131,17 +134,23 @@ export function withHealth(ctx: ModuleContext, base: BaseHandlers): ConnectorHan
 
   async function entries(projectId?: string): Promise<Entry[]> {
     const p = projectId ? { projectId } : {};
+    const s = ctx.requireSession();
     const locked = vaultLocked(ctx.secrets);
+    const contacts = new Map(s.db.all<ConnectorContact & { id: string }>('SELECT id, transport, file_path, remote FROM connector_connections WHERE archived_at IS NULL').map((r) => [r.id, r]));
+    const savedHere = (id: string) => {
+      const contact = contacts.get(id);
+      return !contact || connectorChosenHere(ctx.app.settings, s.info.id, id, contact);
+    };
     const connections = (await base['connectors.list'](p)).map((c): Entry => {
       const needs = !!c.remote && c.remote.auth !== 'none';
       const login = c.login && c.login.state !== 'connected' ? 'Connectez-vous à l’outil.' : null;
       return {
         family: 'connection', id: c.id, label: c.label, what: c.remote ? 'Outil ou serveur' : c.kind === 'calendar' ? 'Fichier d’agenda' : 'Fichier d’échange', projectId: c.projectId, projectName: c.projectName, endsAt: null,
         canEnd: needs && !c.login, canCheck: true, watchable: watchable(c), locked: needs && locked,
-        blocked: login ?? (needs && !c.login && !c.hasSecret ? 'Saisissez le mot de passe ou le jeton.' : null),
+        blocked: !savedHere(c.id) ? NOT_SAVED_HERE : (login ?? (needs && !c.login && !c.hasSecret ? 'Saisissez le mot de passe ou le jeton.' : null)),
       };
     });
-    const own = ownAgendas(ctx.requireSession());
+    const own = ownAgendas(s);
     const read = await base['connectors.agendaConnections'](p);
     const lost = read.some((a) => a.accountId) ? await lostAccounts() : new Set<string>();
     const agendas = read.map((a): Entry => ({
