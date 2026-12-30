@@ -139,10 +139,13 @@ L’application est rangée en **cinq parties**. Chacune a ses rubriques, toujou
 | **Studio** | Votre façon de gérer les projets | **Modèles**, **Méthodes**, **Charte** |
 | **Paramètres** | Les réglages et les services branchés | Trois groupes : **Application**, **Services branchés**, **Avancé** |
 
-Au départ, deux groupes de **Portefeuille** sont fermés. Cliquez sur leur nom pour les ouvrir :
+Au départ, trois groupes de **Portefeuille** sont fermés. Cliquez sur leur nom pour les ouvrir :
 
 - **Suivi commun** : **Registre des décisions**, **Risques et problèmes**, **Fournisseurs et marchés**.
+- **Planifier et décider** : huit vues, décrites au [chapitre 7](07-portefeuille.md).
 - **Personnes et moyens** : **Liste des personnes**, **Matériel et salles**, **Équipe**.
+
+Dans **Paramètres**, **Services branchés** et **Avancé** s’ouvrent de même.
 
 ### La barre de gauche
 

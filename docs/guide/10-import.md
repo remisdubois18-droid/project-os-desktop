@@ -6,7 +6,7 @@ L’import reprend ce que vous suivez déjà ailleurs : un tableau Excel, un pla
 Vous vérifiez d’abord un aperçu : rien n’est enregistré avant votre accord. Un import peut ensuite s’annuler.
 
 - **Dans un projet** : volet **Documents**, rubrique **Imports**, bouton **Importer un fichier…**.
-- **Avec un nouveau projet** : **Paramètres**, puis **Import**.
+- **Avec un nouveau projet** : **Paramètres**, groupe **Services branchés**, puis **Import**.
 
 ## Ce que vous pouvez importer
 

@@ -279,7 +279,8 @@ Le contenu de l’ancienne ne change pas.
 - **Tout montrer** montre de nouveau toute la liste.
 - Un clic sur le titre ouvre la fiche, le jalon ou l’arbitrage d’origine.
 
-Pour voir les décisions de **tous vos projets**, ouvrez la partie **Portefeuille**, puis **Registre des décisions**. Un filtre **Projet** s’ajoute.
+Pour voir les décisions de **tous vos projets**, ouvrez la partie **Portefeuille**, groupe **Suivi commun**, puis
+**Registre des décisions**. Un filtre **Projet** s’ajoute.
 
 ## Exporter un registre ou une liste
 

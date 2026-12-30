@@ -1081,7 +1081,7 @@ La ligne en haut du panneau **Transcription** dit si votre poste peut transcrire
 **Sans internet**, demandez les trois fichiers du modèle à la personne qui gère votre poste, par exemple sur une clé USB.
 Cliquez sur **Copier depuis un dossier…** et choisissez le dossier qui les contient.
 
-**Pour vérifier le moteur**, ouvrez **Services d’IA** (partie **Paramètres**). À côté de la transcription sur ce poste, cliquez
+**Pour vérifier le moteur**, ouvrez **Paramètres**, groupe **Services branchés**, puis **Services d’IA**. À côté de la transcription sur ce poste, cliquez
 sur **Régler**, ou sur **Configurer…** la première fois. Cliquez ensuite sur **Vérifier le moteur**.
 
 Sans transcription, vous pouvez toujours enregistrer vos réunions et importer une transcription.
