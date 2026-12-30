@@ -47,6 +47,13 @@ export function halvesChange(item: Parameters<typeof halvesOf>[0], after: DayHal
 /** « commence l'après-midi, finit à midi ». */
 export const halvesText = (h: DayHalves): string => [h.start ? 'commence l’après-midi' : null, h.end ? 'finit à midi' : null].filter(Boolean).join(', ');
 
+/** Ce qui suit la date de début, puis celle de fin : « (après-midi) », « (midi) » ; sur un seul jour, « (après-midi) » ou « (matin) » après sa date. */
+export function halvesAfterDates(s: { start: string; end: string }, h: DayHalves | undefined): [string, string] {
+  if (!h || (s.start === s.end && h.start === h.end)) return ['', ''];
+  if (s.start === s.end) return [h.start ? ' (après-midi)' : ' (matin)', ''];
+  return [h.start ? ' (après-midi)' : '', h.end ? ' (midi)' : ''];
+}
+
 /** Période d'une tâche, fin comprise. */
 export interface HalvedSpan {
   start: string;
