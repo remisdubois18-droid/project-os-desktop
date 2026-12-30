@@ -65,6 +65,12 @@ function spanEndingAt(span: { start: string; end: string }, target: string, cal:
   return back === null ? null : { start: back.start, end: target };
 }
 
+/** Bascule ou session qui commence ou finit un jour non travaillé : elle garde ses jours du calendrier, sans quoi son week-end se perdrait. */
+export function holdsOffDay(def: MethodDefinition, item: Item, cal: WorkCalendar): boolean {
+  const last = lastDay(def, item);
+  return last !== null && last.start < last.end && !(isWorkday(cal, last.start) && isWorkday(cal, last.end));
+}
+
 /**
  * Plan d'un geste : `target` est le jour visé ; `cal` les jours de la personne responsable (sinon de l'équipe), `null` s'ils ne sont pas lus.
  */
@@ -80,7 +86,7 @@ export function planCalendarMove(def: MethodDefinition, item: Item, target: stri
   // Session ou mise en production : ses deux dates partent ensemble, sinon la fin précéderait le début et le geste serait refusé (D-873, D-1226).
   const last = lastDay(def, item);
   if (last) {
-    const holdsOff = cal !== null && last.start < last.end && !(isWorkday(cal, last.start) && isWorkday(cal, last.end));
+    const holdsOff = cal !== null && holdsOffDay(def, item, cal);
     const to = spanEndingAt(last, target, holdsOff ? null : cal);
     if (to === null || !inRange(to.start)) return { ok: false, why: OUT_OF_RANGE };
     const first = type!.roles!.date!;

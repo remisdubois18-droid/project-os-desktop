@@ -15,6 +15,8 @@ import { pickLabel } from '../gantt/gantt-messages';
 import { chosenPlanColumns, columnsFor, EDIT_COLUMNS, NAME_MIN, type PlanColumn } from './plan-columns';
 import type { RowSide } from './plan-rows';
 import { KanbanCardPerson } from './KanbanCardPerson';
+import { PlanPredsCell } from './PlanPredsCell';
+import type { PredsCellText } from './plan-preds-write';
 import './plan-table.css';
 
 export { columnsFor };
@@ -58,6 +60,8 @@ export interface PlanTableRow {
   alert: string | null;
   /** Texte des colonnes choisies qui se lisent seulement (D-941). */
   texts?: Readonly<Record<string, string>>;
+  /** Prédécesseurs, quand leur colonne est choisie (D-1392). */
+  preds?: PredsCellText;
 }
 
 export interface PlanTableProps {
@@ -79,6 +83,8 @@ export interface PlanTableProps {
   onDuration: (id: string, text: string) => void;
   onPercent: (id: string, text: string) => void;
   onPerson: (id: string, name: string | null) => void;
+  /** Prédécesseurs tapés : rend pourquoi la saisie est refusée, ou `null`. */
+  onPreds: (id: string, text: string) => string | null;
   /** Valeur changée ailleurs pendant la saisie : elle reste, rien n'est écrit, et la vue le dit (coupures-14, même règle que la Liste). */
   onStale: (id: string) => void;
   /** Tâches choisies pour un déplacement d'ensemble (D-942) ; `onPick` absent : planning en lecture, aucune case. */
@@ -342,6 +348,7 @@ function cell(key: string, r: PlanTableRow, p: PlanTableProps, onClosed: () => v
   // Pendant une écriture, le bouton reste (il a peut-être le focus) : la vue répond qu'elle est occupée.
   if (key === 'person') return <KanbanCardPerson itemRef={r.ref} name={r.person} onChoose={r.personEditable ? (n) => p.onPerson(r.id, n) : undefined} />;
   const shared = { fixed: r.fixed, busy: p.busy, onClosed, onStale: () => p.onStale(r.id) };
+  if (key === 'preds') return r.preds && <PlanPredsCell label={planCell('Prédécesseurs', r.ref)} cell={r.preds} busy={p.busy} onClosed={onClosed} onStale={shared.onStale} onCommit={(v) => p.onPreds(r.id, v)} />;
   if (key === 'start') return r.milestone ? null : <EditCell {...shared} label={planCell('Début', r.ref)} text={formatDateFr(r.start)} value={r.start} type="date" onCommit={(v) => p.onStart(r.id, v)} />;
   if (key === 'end') return <EditCell {...shared} label={planCell('Fin', r.ref)} text={formatDateFr(r.end)} value={r.end} type="date" onCommit={(v) => p.onEnd(r.id, v)} />;
   if (key === 'days') return r.milestone ? 'jalon' : r.days === null ? '—' : <EditCell {...shared} label={planCell('Durée', r.ref)} text={`${r.days} j`} value={String(r.days)} type="text" onCommit={(v) => p.onDuration(r.id, v)} />;

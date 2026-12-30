@@ -10,11 +10,13 @@
  *   le plan de GANTT-LIENS (`successorWrites`, `planSuccessorShift`) ; le geste et les suivantes s'annulent alors en **un seul** « Annuler ».
  * - Ctrl + Z défait les dix derniers gestes, le dernier d'abord, tant que l'écran est ouvert (D-1296).
  * - Date imposée (D-555) : un geste qui ne la tient plus est écrit, et la phrase du Gantt le dit.
+ * - Une barre se prend par chacun de ses jours et se tire par ses bords (D-1387) : règles dans `calendar-stretch-plan.ts`, même écriture, même « Annuler ».
  * - Copie ou projet non modifiable : pas de glisser, pas de raccourci (Alt + flèche dit la phrase), une phrase sous la grille.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type ReactElement } from 'react';
 import type { ChangeNotice, Item } from '../../../../core/contracts/entities';
 import { toIsoDate } from '../../../../core/domain/dates';
+import { heldSpan } from '../../../../core/domain/last-day';
 import { findType } from '../../../../core/domain/method-model';
 import { hasItemRight, itemRightNote, projectWritable, typesWritable } from '../../../../core/domain/project-writable';
 import { schedulingOf } from '../../../../core/domain/task-constraint';
@@ -37,6 +39,7 @@ import { planRefresh } from '../views/plan-refresh';
 import { loadTeamCalendar } from '../views/use-plan-days';
 import { keyDelta, planCalendarMove, shownDateKey, spanAfterMove, successorsReport } from './calendar-move-plan';
 import * as M from './calendar-move-messages';
+import { carriedEnd, planCalendarStretch, stretchDelta, stretchRefusal, type CalendarEdge, type HeldBar } from './calendar-stretch-plan';
 import './calendar-move.css';
 
 const DRAG_TYPE = 'application/x-project-os-item';
@@ -66,6 +69,16 @@ export interface CalendarMove {
     onKeyDown: (e: KeyboardEvent<HTMLElement>) => void;
     'aria-keyshortcuts'?: string;
   };
+  /** Glisser d'un jour de la barre avant son dernier (D-1387) : le jour tenu suit la souris. */
+  tailProps: (item: Item, held: HeldBar) => {
+    draggable: boolean;
+    onDragStart: (e: DragEvent<HTMLElement>) => void;
+    onDragEnd: (e: DragEvent<HTMLElement>) => void;
+  };
+  /** Les bords de cet élément se tirent ici (D-1387). */
+  canStretch: (item: Item) => boolean;
+  /** Change un bord : au jour `to`, ou de `to` jours du calendrier. L'autre bord ne bouge pas ; même écriture, même « Annuler ». */
+  stretch: (id: string, edge: CalendarEdge, to: string | number, byKeyboard: boolean) => void;
   /** Zone `aria-live`, « Annuler », « Repousser les suivantes » et la phrase de lecture seule : rendue à la fin de la vue. */
   bar: ReactElement;
   /** Le dernier geste peut encore s'annuler. */
@@ -82,8 +95,8 @@ export interface CalendarMove {
   tell: (text: string, undo: GanttUndo | null) => void;
   /** Décale un élément de `days` jours du calendrier, et le pose chez une personne si `person` est donné ; même écriture, même « Annuler ». */
   place: (id: string, days: number, byKeyboard: boolean, person?: string | null) => void;
-  /** Pose un élément à une date ; même écriture, même « Annuler ». */
-  moveTo: (id: string, iso: string, byKeyboard: boolean) => void;
+  /** Pose un élément à une date, ou le jour tenu de sa barre ; même écriture, même « Annuler ». */
+  moveTo: (id: string, iso: string, byKeyboard: boolean, held?: HeldBar) => void;
   create: (payload: Parameters<typeof createItem>[1]) => ReturnType<typeof createItem>;
 }
 
@@ -123,7 +136,7 @@ export function useCalendarMove(ctx: CalendarMoveContext, typeKeys: readonly str
   const say = useCallback((text: string) => setMessage((prev) => ({ ...prev, text })), []);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
-  const dragged = useRef<string | null>(null);
+  const dragged = useRef<{ id: string; held?: HeldBar } | null>(null);
   /** Geste au clavier écrit : la pastille à reprendre au focus, dans la case de sa nouvelle date. */
   const focusAfter = useRef<{ ref: string; iso: string; person?: string | null | undefined } | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
@@ -204,20 +217,30 @@ export function useCalendarMove(ctx: CalendarMoveContext, typeKeys: readonly str
     return { ...m, gesture: lastGestures.remember({ undo: () => latestUndo.current(m.undo, what), owner }, false) };
   };
 
-  /** `person` : responsable à écrire avec la date (plan de l'équipe, D-558) ; absent : il ne change pas. */
-  const move = (id: string, target: string | null, byKeyboard: boolean, person?: string | null) => {
-    if (busyRef.current) return say(G.BUSY);
-    if (!can) return refusal ? say(refusal) : undefined;
+  /** L'élément d'un geste qui peut partir ; sinon la phrase dit pourquoi. */
+  const writableItem = (id: string): Item | null => {
     const item = currentItem(id);
-    if (!item) return say(G.ITEM_GONE);
-    const denied = itemRightNote(ctx.project, def, item.typeKey);
-    if (denied) return say(denied);
+    const why = busyRef.current ? G.BUSY : !can ? refusal : !item ? G.ITEM_GONE : itemRightNote(ctx.project, def, item.typeKey);
+    if (why) say(why);
+    return why || !can ? null : item!;
+  };
+  /** Suivantes d'un geste écrit, à la fin de sa phrase, et son entrée dans la suite de Ctrl + Z. */
+  const told = (id: string, parts: string[], undo: DatesUndo, late: ReturnType<typeof lateSuccessors>): Message => {
+    const report = successorsReport(late);
+    return done({ text: [...parts, ...report.parts].join(' '), undo, push: report.push ? { itemId: id, step: undo } : null }, parts[0]!);
+  };
+
+  /** `person` : responsable à écrire avec la date (plan de l'équipe, D-558) ; absent : il ne change pas. `held` : jour de la barre posé sur `day`. */
+  const move = (id: string, day: string | null, byKeyboard: boolean, person?: string | null, held?: HeldBar) => {
+    const item = writableItem(id);
+    if (!item) return undefined;
     const personKey = findType(def, item.typeKey)?.roles?.assignee;
     const changes = person !== undefined && person !== assigneeOf(def, item);
     if (changes && !personKey) return say(M.NO_PERSON);
     const personFields: Record<string, string | null> = changes ? { [personKey!]: person } : {};
     const personBefore: Record<string, string | null> = changes ? { [personKey!]: assigneeOf(def, item) } : {};
     const days = daysOf({ ...item, fields: { ...item.fields, ...personFields } });
+    const target = day !== null && held ? carriedEnd(def, item, held, day, days.calendar) : day;
     // Sans date montrée (une tâche qui n'a qu'un début) : seule la personne change.
     const plan = target === null ? ({ ok: false, why: changes ? null : M.NO_DATE } as const) : planCalendarMove(def, item, target, days.calendar);
     if (!plan.ok || target === null) {
@@ -247,9 +270,26 @@ export function useCalendarMove(ctx: CalendarMoveContext, typeKeys: readonly str
       }
       if (plan.offDay) parts.push(M.offDay(target, days.origin));
       parts.push(...brokenLimits(item, span, days.calendar));
-      const report = successorsReport(late);
-      parts.push(...report.parts);
-      return done({ text: parts.join(' '), undo: r.value, push: report.push ? { itemId: id, step: r.value } : null }, parts[0]!);
+      return told(id, parts, r.value, late);
+    });
+  };
+
+  const stretch: CalendarMove['stretch'] = (id, edge, to, byKeyboard) => {
+    const item = writableItem(id);
+    if (!item) return;
+    const shown = heldSpan(def, item);
+    if (!shown) return say(M.NO_DATE);
+    const days = daysOf(item);
+    const plan = planCalendarStretch(def, item, edge, typeof to === 'string' ? to : shiftDays(shown[edge], to), days.calendar);
+    if (!plan.ok) return plan.why === null ? undefined : say(plan.why);
+    const span = spanAfterMove(def, item, plan.fields) ?? { start: plan.start, end: plan.end };
+    const late = lateSuccessors(id, span);
+    void run(async () => {
+      const r = await writeDates(gcall, item, plan.fields, plan.before, keep);
+      if (!r.ok) return G.announceFailed(r.why);
+      if (byKeyboard) focusAfter.current = { ref: item.ref, iso: plan.end };
+      const parts = [G.announceResized(item.ref, plan.start, plan.end), ...(plan.offDay ? [M.offDay(edge === 'end' ? plan.end : plan.start, days.origin)] : []), ...brokenLimits(item, span, days.calendar)];
+      return told(id, parts, r.value, late);
     });
   };
 
@@ -331,25 +371,34 @@ export function useCalendarMove(ctx: CalendarMoveContext, typeKeys: readonly str
     onDragLeave: (e) => e.currentTarget.removeAttribute('data-drop-target'),
     onDrop: (e) => {
       e.currentTarget.removeAttribute('data-drop-target');
-      const id = dragged.current ?? e.dataTransfer.getData(DRAG_TYPE);
+      const { id, held } = dragged.current ?? { id: e.dataTransfer.getData(DRAG_TYPE) };
       dragged.current = null;
       if (!id) return;
       e.preventDefault();
-      move(id, iso, false);
+      move(id, iso, false, undefined, held);
     },
   });
-  const chipProps: CalendarMove['chipProps'] = (item) => ({
+  const dragProps = (item: Item, held?: HeldBar) => ({
     draggable: canMove(item),
-    onDragStart: (e) => {
+    onDragStart: (e: DragEvent<HTMLElement>) => {
       if (!canMove(item)) return e.preventDefault();
-      dragged.current = item.id;
+      dragged.current = { id: item.id, ...(held ? { held } : {}) };
       e.dataTransfer.effectAllowed = 'move';
       e.dataTransfer.setData(DRAG_TYPE, item.id);
     },
     onDragEnd: () => {
       dragged.current = null;
     },
+  });
+  const canStretch = (item: Item): boolean => canMove(item) && stretchRefusal(def, item) === null;
+  const chipProps: CalendarMove['chipProps'] = (item) => ({
+    ...dragProps(item),
     onKeyDown: (e) => {
+      const by = stretchDelta(e);
+      if (by !== null) {
+        e.preventDefault();
+        return stretch(item.id, 'end', by, true);
+      }
       const delta = keyDelta(e);
       if (delta === null) return;
       e.preventDefault();
@@ -358,7 +407,7 @@ export function useCalendarMove(ctx: CalendarMoveContext, typeKeys: readonly str
       if (!key) return say(M.NO_DATE);
       move(item.id, shiftDays(fresh.fields[key] as string, delta), true);
     },
-    ...(canMove(item) ? { 'aria-keyshortcuts': M.KEYSHORTCUTS } : {}),
+    ...(canMove(item) ? { 'aria-keyshortcuts': canStretch(item) ? M.KEYSHORTCUTS_STRETCH : M.KEYSHORTCUTS } : {}),
   });
 
   /** Annuler un ajout met à la corbeille : la Suppression est demandée (D-535). */
@@ -383,5 +432,5 @@ export function useCalendarMove(ctx: CalendarMoveContext, typeKeys: readonly str
     </div>
   );
   const ready = !busy && (!can || [team, dueDays, links].every((q) => q.failed || (!q.loading && q.data !== undefined)));
-  return { cellProps, chipProps, bar, undoable: message.undo !== null, undone, can, ready, canMove, tell: (text, undoOf) => setMessage(undoOf ? done({ text, undo: undoOf, push: null }, text) : { text, undo: null, push: null }), place, moveTo: move, create: (payload) => createItem(gcall, payload) };
+  return { cellProps, chipProps, tailProps: dragProps, canStretch, stretch, bar, undoable: message.undo !== null, undone, can, ready, canMove, tell: (text, undoOf) => setMessage(undoOf ? done({ text, undo: undoOf, push: null }, text) : { text, undo: null, push: null }), place, moveTo: (id, iso, byKeyboard, held) => move(id, iso, byKeyboard, undefined, held), create: (payload) => createItem(gcall, payload) };
 }

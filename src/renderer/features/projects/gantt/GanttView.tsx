@@ -87,6 +87,7 @@ import { constraintText, limitWarnings } from '../scheduling-text';
 import { DEADLINE_MISSED, PlanQuickAdd, PlanTable, TABLE_DEFAULT, TABLE_MAX, type PlanTableRow } from '../views/PlanTable';
 import { PlanColumnsDialog, PLAN_COLUMNS_OPEN } from '../views/PlanColumnsDialog';
 import { chosenPlanColumns, columnsFor, EDIT_COLUMNS, fieldColumns, READ_COLUMNS, widthOf } from '../views/plan-columns';
+import { planPreds, predsCell, writePreds, type PlanPredsInput } from '../views/plan-preds-write';
 import { planTexts } from '../views/plan-texts';
 import { usePlanColumns } from '../views/use-plan-columns';
 import { PlanPicked } from '../views/PlanPicked';
@@ -192,6 +193,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
   // « Chemin critique » (D-329) : état de l'écran, rien d'enregistré ; le calcul reste fait sur tout le planning.
   const [criticalOnly, setCriticalOnly] = useState(false);
   const shownRows = useMemo(() => (criticalOnly ? model.rows.filter((r) => scheduled.get(r.id)?.critical === true) : model.rows), [criticalOnly, model.rows, scheduled]);
+  const shownIds = useMemo(() => new Set(shownRows.map((r) => r.id)), [shownRows]);
   // V-21 : planning vidé par le filtre, dit une seule fois (pas de second message sur le chemin critique).
   const isPlanned = (i: Item) => planningSpan(def, i) !== null;
   const viewEmptied = model.rows.length === 0 && filter.viewEmpties(isPlanned);
@@ -466,6 +468,14 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
     () => [bySuccessor(writtenLinks, (l) => l.succ), bySuccessor(model.links, (l) => l.succ), bySuccessor(model.unseen, (l) => l.succ), bySuccessor(model.external, (x) => x.itemId)] as const,
     [writtenLinks, model],
   );
+  /** Prédécesseurs tapés dans le tableau (D-1392) : lus, vérifiés et écrits d'un bloc par `views/plan-preds-write.ts`. */
+  const predsInput: PlanPredsInput = { projectId, items: ctx.items, typeKeys: view.typeKeys, shown: shownIds, links: writtenLinks, writtenOf, unseenOf, externalOf, refOf, canEditRow, rightNote, freshSpan, shiftCtx };
+  const typePreds = (id: string, text: string): string | null => {
+    const gesture = busyRef.current ? M.BUSY : planPreds(predsInput, id, text);
+    if (typeof gesture === 'string') say(gesture);
+    else if (gesture) void run(() => writePreds(atomic, { projectId, succ: id, gesture, onSaved: keep }), (v) => v);
+    return typeof gesture === 'string' ? gesture : null;
+  };
   const addLink = (pred: string, succ: string, timing: Timing = { type: 'fs', lag: 0 }) => {
     const denied = rightNote(pred) ?? rightNote(succ);
     if (denied) return say(denied);
@@ -770,7 +780,6 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
       phase: r.phase,
       names,
       scheduled: scheduled.get(r.id),
-      preds: writtenOf(r.id).map((l) => M.predText(refOf(l.pred), l.type ?? 'fs', l.lag ?? 0)),
       actual: own,
       reference: refMap ? { start: refCell(r, 'start'), end: refCell(r, 'end'), gap: ref === undefined ? '' : M.refGapText(ref) } : null,
     });
@@ -808,6 +817,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
       late: late.has(r.id),
       alert,
       ...(columns ? { texts: readTexts(r, item) } : {}),
+      ...(columns?.includes('preds') && !r.phase ? { preds: predsCell(predsInput, r.id) } : {}),
     };
   });
   // Chaque flèche prend son vrai type (GANTT-LIENS) ; SVAR ne dessine pas le décalage : la liste et la phrase de l'annonce le disent en texte.
@@ -1153,6 +1163,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
           onDuration={(id, text) => typeDates(id, 'resize', (item, span, cal) => planDuration(def, item, span, text, cal))}
           onPercent={typePercent}
           onPerson={typePerson}
+          onPreds={typePreds}
           picked={picked}
           onPick={canEdit ? pick : undefined}
           onDrop={canEdit ? lines.drop : undefined}
