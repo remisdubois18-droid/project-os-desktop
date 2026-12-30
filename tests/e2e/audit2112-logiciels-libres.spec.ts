@@ -1,14 +1,14 @@
 /**
- * EFC-13 (audit du 21/12/2026), sur l'application construite : l'onglet « Logiciels libres » de l'Aide donne les composants livrés
+ * EFC-13 (audit du 21/12/2026) et D-1252, sur l'application construite : l'onglet « Licences » de l'Aide donne la licence de Project OS, puis les composants livrés
  * avec leur version et leur licence, où trouver leurs sources, et le texte complet des licences.
  */
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { launch, sandbox } from './app';
+import { launch, sandbox, shot } from './app';
 import { rubrique } from './helpers/espaces';
 
-test('aide › Logiciels libres : composants, versions, licences et textes', async () => {
+test('aide › Licences : Project OS, composants, versions, licences et textes', async () => {
   const react = (JSON.parse(readFileSync('node_modules/react/package.json', 'utf8')) as { version: string }).version;
   const s = sandbox();
   const { app, page } = await launch(s);
@@ -20,8 +20,12 @@ test('aide › Logiciels libres : composants, versions, licences et textes', asy
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
 
   await rubrique(page, 'Aide');
-  await page.getByRole('tab', { name: 'Logiciels libres' }).click();
+  await page.getByRole('tab', { name: 'Licences' }).click();
   const panel = page.getByTestId('help-logiciels-libres');
+  await expect(panel).toContainText('Tous droits réservés. Project OS n’est pas un logiciel libre');
+  await panel.getByRole('button', { name: 'Licence de Project OS' }).click();
+  await expect(panel.getByLabel('Licence de Project OS')).toContainText('Aucun autre droit n\'est accordé.');
+  await shot(page, 'd1252-licences');
   await expect(panel.getByRole('row', { name: /^mpxj .* LGPL-2\.1-or-later / })).toBeVisible();
   // Plus livrés depuis le 2026-12-22 (choix du propriétaire).
   await expect(panel.getByRole('row', { name: /^(LibreOffice|eSpeak NG) / })).toHaveCount(0);

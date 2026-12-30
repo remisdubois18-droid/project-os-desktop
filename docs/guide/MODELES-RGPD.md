@@ -63,8 +63,8 @@ Gardez les lignes qui vous concernent.
 
 | Données | Durée |
 |---|---|
-| Son des réunions | [durée réglée dans **Enregistrements**] |
-| Transcriptions | [durée réglée dans **Enregistrements**] |
+| Son des réunions | [durée réglée dans **Enregistrements**, par exemple 6 mois après le compte rendu, ou après l’ajout de l’enregistrement s’il n’y a pas de compte rendu] |
+| Transcriptions | [même durée que le son, ou celle réglée dans **Enregistrements**] |
 | Projets clos | [durée réglée dans **Durées de conservation**, et si l’effacement à l’échéance est activé] |
 | Copie de sécurité faite avant un effacement à l’échéance | 30 jours |
 | Sauvegardes | [nombre de sauvegardes gardées, et leur lieu] |
@@ -144,7 +144,7 @@ Project OS vous propose cette information dans la réunion, sous **Prévenir les
 
 > Cette réunion est enregistrée par [service, organisation] pour [rédiger le compte rendu]. Base légale : [votre accord].
 >
-> Le son [et sa transcription] est lu par [animateur, membres du projet]. Il est gardé, chiffré, sur l’ordinateur de [fonction] pendant [durée], puis effacé. [Il est envoyé à [service, pays] pour être transcrit.]
+> Le son [et sa transcription] est lu par [animateur, membres du projet]. Il est gardé, chiffré, sur l’ordinateur de [fonction], [durée, par exemple 6 mois après le compte rendu, ou après la réunion s’il n’y en a pas], puis effacé. [Il est envoyé à [service, pays] pour être transcrit.]
 >
 > Vous pouvez refuser d’être enregistré, ou retirer votre accord à tout moment. L’enregistrement en cours s’arrête alors, et rien n’en est gardé. Pour un enregistrement déjà terminé, demandez sa suppression.
 >

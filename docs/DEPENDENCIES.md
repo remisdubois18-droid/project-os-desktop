@@ -408,7 +408,7 @@ personne dans `<réglages du poste>/composants/mpp/` remplace le MPXJ livré ; s
 lecture qui l’emploie la note au journal technique). Les bibliothèques Java ne sont pas des paquets npm : hors de la liste `SHIPPED` de
 `scripts/licences-lib.mjs`, contrôlées par `scripts/check-package.mjs` (`inspectMppComponent`). Les droits
 de modification et d’ingénierie inverse pour déboguer (LGPL 2.1 § 6) sont accordés par l’avis `LOGICIELS-LIBRES.txt` livré
-(D-361), à reprendre dans la licence de Project OS (D-29).
+(D-361) ; la licence de Project OS y renvoie (`LICENSE`, D-1252).
 Sans le composant (paquet Linux), le produit refuse un `.mpp` avec la conduite à tenir (enregistrer en XML).
 
 Alternatives : XML de projet et MPX déjà lus sans dépendance ; écarter MPXJ (Q1,
@@ -494,7 +494,7 @@ attaquable juridiquement »).
   les sources, **offre écrite** d'une copie sur demande pendant au moins trois ans (pour qui a reçu Project OS autrement
   que depuis l'endroit de publication), droits accordés pour les bibliothèques LGPL (remplacement, modification pour son
   propre usage dans cette mesure, ingénierie inverse pour déboguer : LGPL 2.1 § 6, LGPL 3 § 4). Il prime sur toute
-  stipulation contraire de la future licence de Project OS (D-29), qui devra le reprendre.
+  stipulation contraire de la licence de Project OS (`LICENSE`, D-1252), qui y renvoie.
 - **À faire au moment de publier** : une adresse de contact de l'éditeur visible là où Project OS est publié (l'offre
   écrite y renvoie).
 - **Points ouverts** : autres parties de Chromium sous LGPL ou MPL compilées dans `Project OS.exe` (pointeur vers les
@@ -509,7 +509,8 @@ attaquable juridiquement »).
   bibliothèques contenues dans sherpa-onnx et ONNX Runtime, modèles de parole, dictionnaires, polices, programme d'installation. Livrée dans
   `resources/` et publiée à côté de l'installateur (`release/Project-OS-Setup-<version>.cdx.json`).
 - **Textes de licence** : `resources/THIRD_PARTY_NOTICES.txt`, complété par `scripts/components/notices/` pour les composants
-  natifs. Les deux fichiers et `LOGICIELS-LIBRES.txt` se lisent dans l'Aide, onglet « Logiciels libres ».
+  natifs. Les deux fichiers, `LOGICIELS-LIBRES.txt` et la licence de Project OS (`LICENCE-PROJECT-OS.txt`, copie de `LICENSE`, D-1252) se
+  lisent dans l'Aide, onglet « Licences ».
 - **Intérieur de l'installateur** (RGL-06, D-1250) : electron-builder ajoute au programme d'installation, et au désinstallateur,
   six modules que le dossier de l'application ne montre pas : `System`, `nsDialogs` (NSIS), `StdUtils` et `nsis7z`
   (LGPL-2.1), `UAC` (zlib), `WinShell` (gratuit). Ils sont déclarés avec leur empreinte dans `scripts/composants-livres.mjs` ;

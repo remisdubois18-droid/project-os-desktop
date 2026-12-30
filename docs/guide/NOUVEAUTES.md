@@ -123,8 +123,10 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 - « Tout ce qui la concerne » montre la fiche entière de la personne et ce qu’elle a dit en réunion. Vous pouvez aussi chercher une personne qui n’est pas dans la liste.
 - Un enregistrement se supprime à la main : le son, les transcriptions, ou les deux. Vous pouvez aussi enregistrer une copie du son.
+- Le son d’une réunion est proposé pour 6 mois, comptés à partir du compte rendu. Rien ne s’efface tant que vous n’avez pas activé l’effacement. Une durée déjà réglée ne change pas.
 - La notice lue aux participants d’une réunion enregistrée dit leurs droits et la durée de conservation que vous avez réglée.
 - L’Aide contient des modèles RGPD à jour : fiche du registre, analyse d’impact et information des participants.
+- L’Aide a un onglet pour les licences : les droits sur Project OS et la liste des logiciels libres qu’il contient.
 - Un fichier Word, Excel, PowerPoint, OpenDocument ou PDF qui contient du texte écrit par une IA le dit dans ses propriétés.
 - Dans une copie sans noms, le responsable écrit dans la notice des réunions est remplacé aussi.
 
