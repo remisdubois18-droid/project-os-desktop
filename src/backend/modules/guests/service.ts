@@ -15,7 +15,7 @@ import { sha256 } from '../../util/hash';
 import { doorPage } from '../../util/phone-pages/door-page';
 import type { WorkspaceSession } from '../../workspace/session';
 
-const IMPORTED = 'guests.arrivals_imported';
+const NOTED = 'guests.arrival_noted';
 const NOT_DOOR = 'Ce fichier n’est pas un fichier d’accueil. Choisissez celui que la page a enregistré sur le téléphone : il se termine par « .posaccueil », ou « .txt » s’il a été partagé.';
 const OTHER_PROJECT = 'Ces arrivées sont celles d’un autre projet. Ouvrez ce projet, puis recommencez.';
 const CHANGED = 'Ce fichier a changé depuis que vous l’avez ouvert. Choisissez-le de nouveau.';
@@ -57,9 +57,10 @@ export class DoorService {
       if (wanted.length > 0 && plan.problems.length > 0) throw new PosError('VALIDATION', plan.problems.join(' '));
       let arrived = 0;
       let corrected = 0;
-      const entries: Record<string, string> = {};
+      // Ce repère, sur la fiche de la personne, dit plus tard qui est déjà entré : sans lui, un second import doublerait les personnes ajoutées à la main.
+      const mark = (entityId: string, id: string) => this.s.record({ projectId: project.id, entityKind: 'item', entityId, action: NOTED, data: { summary: 'Arrivée notée sur un téléphone', mark: id } });
       for (const a of plan.arrived) {
-        for (const id of a.by) entries[id] = a.guestId;
+        for (const id of a.by) mark(a.guestId, id);
         const fields = arrivalFields(config, a, p.companions);
         if (!fields) continue;
         this.s.items.update({ id: a.guestId, rev: this.s.items.get(a.guestId).rev, fields });
@@ -69,12 +70,8 @@ export class DoorService {
       const added: string[] = [];
       for (const a of wanted) {
         const item = this.s.items.create({ projectId: project.id, typeKey: config.typeKey, title: GUEST_TITLE, fields: newcomerFields(def, config, a) });
-        entries[a.id] = item.id;
+        mark(item.id, a.id);
         added.push(item.ref);
-      }
-      // Ce repère dit plus tard qui est déjà entré : sans lui, un second import doublerait les personnes ajoutées. Aucun nom n'y est écrit.
-      if (arrived + corrected + added.length > 0) {
-        this.s.record({ projectId: project.id, entityKind: 'project', entityId: project.id, action: IMPORTED, data: { summary: 'Arrivées notées sur un téléphone importées', arrived, corrected, entries } });
       }
       return { arrived, corrected, added };
     });
@@ -103,8 +100,7 @@ export class DoorService {
   }
 
   private plan({ def, config, guests }: Place, file: DoorFile): DoorPlan {
-    const rows = this.s.db.all<{ entries: string | null }>(`SELECT json_extract(data, '$.entries') AS entries FROM events WHERE project_id = ? AND action = ?`, file.projectId, IMPORTED);
-    const before = new Set(rows.flatMap((r) => (r.entries ? Object.keys(JSON.parse(r.entries) as Record<string, string>) : [])));
-    return planArrivals(def, config, guests, file, before);
+    const rows = this.s.db.all<{ mark: string | null }>(`SELECT json_extract(data, '$.mark') AS mark FROM events WHERE project_id = ? AND action = ?`, file.projectId, NOTED);
+    return planArrivals(def, config, guests, file, new Set(rows.flatMap((r) => r.mark ?? [])));
   }
 }

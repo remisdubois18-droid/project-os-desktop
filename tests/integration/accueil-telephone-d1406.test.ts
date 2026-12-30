@@ -69,9 +69,9 @@ it('arrivées et accompagnants notés, personne ajoutée ; le même fichier repr
   expect(await bring(filePath)).toEqual({ arrived: 0, corrected: 0, added: [] });
   expect(await guests()).toHaveLength(2);
 
-  // Le Journal dit l'import, sans nom.
+  // Le Journal dit la personne ajoutée au téléphone, sans son nom.
   const events = (await app.call('history.list', { projectId } as never)) as unknown as { action: string; data: unknown }[];
-  const said = events.filter((e) => e.action === 'guests.arrivals_imported');
+  const said = events.filter((e) => e.action === 'guests.arrival_noted');
   expect(said).toHaveLength(1);
   expect(JSON.stringify(said)).not.toContain('Eli');
 });

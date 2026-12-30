@@ -297,7 +297,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'forms.exported': 'Formulaire enregistré pour être envoyé',
   'forms.answered': 'Réponse à un formulaire classée',
   'visits.notes_imported': 'Notes de visite importées',
-  'guests.arrivals_imported': 'Arrivées des invités importées',
+  'guests.arrival_noted': 'Arrivée notée sur un téléphone',
   'flows.undone': 'Annulation de ce qu’un automatisme avait fait',
   'automation.button_added': 'Bouton ajouté',
   'automation.button_saved': 'Bouton modifié',
