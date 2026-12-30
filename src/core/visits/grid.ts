@@ -94,9 +94,9 @@ export function pointsProblem(added: readonly GridPoint[], known: readonly GridP
 
 export const countPoints = (points: readonly GridPoint[], state: PointState): number => points.filter((p) => p.state === state).length;
 
-/** Points non conformes dont aucune réserve de la visite ne porte déjà le nom. */
+/** Points non conformes dont aucune réserve de la visite ne porte déjà le nom ; deux points de même texte y sont distingués (`pointLabels`). */
 export const pointsWithoutReserve = (points: readonly GridPoint[], titles: readonly string[]): GridPoint[] => {
   const known = new Set(titles.map(pointKey));
   const labels = pointLabels(points);
-  return points.filter((p, n) => p.state === 'ko' && !known.has(pointKey(p.text)) && !known.has(pointKey(labels[n]!)));
+  return points.map((p, n) => ({ ...p, text: labels[n]! })).filter((p) => p.state === 'ko' && !known.has(pointKey(p.text)));
 };

@@ -54,7 +54,7 @@ export function CalendarDayDialog({ iso, items, defOf, colorOf, before, late, bl
                 {blocked.has(i.id) && <span className="blocked-word" data-blocked="true"><Sign kind="blocked" />{blocked.get(i.id)} </span>}
                 {isLate && <span className="overdue-word" data-overdue="true">{LATE_WORD} </span>}
                 {before?.(i)}
-                <MeetingTime hours={hours?.get(i.id)} />
+                <MeetingTime hours={hours?.get(i.id)} date={iso} />
                 <span className={before ? 'sr-only' : 'ref'}>{i.ref}</span> {i.title}
               </button>
             </li>

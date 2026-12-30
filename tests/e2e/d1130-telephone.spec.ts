@@ -197,6 +197,10 @@ test('noter en visite sur un téléphone, puis emporter sa journée', async () =
         await autre.getByRole('button', { name: 'Garder celles d’ici' }).click();
         await autre.getByRole('button', { name: 'Toucher encore' }).click();
         await expect(autre.locator('#state')).toHaveText('Gardé sur ce téléphone.');
+        // De retour ici, les notes d'ici ne partent pas sans question : elles n'étaient pas contenues dans celles de l'autre page.
+        await tel.evaluate("document.dispatchEvent(new Event('visibilitychange'))");
+        await expect(tel.locator('#elsewhere')).toBeVisible();
+        await expect(tel.getByRole('group', { name: 'Réserve 3' }).getByLabel('Ce qui ne va pas')).toHaveValue('Gardée ici');
         await autre.close();
         await tel.reload();
         await expect(tel.getByRole('group', { name: 'Réserve 3' }).getByLabel('Lieu')).toHaveValue('Cour');

@@ -1,7 +1,7 @@
 /** D-1256 : une réunion d'un autre fuseau se dit à l'heure d'ici, au bon jour. */
 import { describe, expect, it } from 'vitest';
 import type { MeetingSummary } from '../../src/core/contracts/api/meetings';
-import { hoursHere, hoursWithHere, meetingHere } from '../../src/core/meetings/here';
+import { hoursHere, hoursWithHere, meetingHere, startWithHere } from '../../src/core/meetings/here';
 
 const PARIS = 'Europe/Paris';
 const at = (start: string, end: string, timeZone: string) => ({ start, end, timeZone });
@@ -21,6 +21,12 @@ describe('heure d’ici', () => {
     expect(hoursWithHere('2026-12-31', at('08:00', '09:00', 'Australia/Sydney'), PARIS)).toBe('08 h 00 – 09 h 00 (fuseau Australia/Sydney), soit 22 h 00 – 23 h 00 ici, le 30/12/2026');
     expect(hoursWithHere('2026-07-01', at('10:00', '11:30', 'Europe/London'), PARIS)).toBe('10 h 00 – 11 h 30 (fuseau Europe/London), soit 11 h 00 – 12 h 30 ici');
     expect(hoursWithHere(null, at('10:00', '11:00', 'Europe/London'), PARIS)).toBe('10 h 00 – 11 h 00 (fuseau Europe/London)');
+  });
+  it('devant un titre, à côté de la date de là-bas : les deux heures', () => {
+    expect(startWithHere('2026-12-31', at('08:00', '09:00', 'Australia/Sydney'), PARIS)).toBe('08 h 00 (22 h 00 ici, le 30/12/2026)');
+    expect(startWithHere('2026-07-01', at('10:00', '11:30', 'Europe/London'), PARIS)).toBe('10 h 00 (11 h 00 ici)');
+    expect(startWithHere('2026-07-01', at('10:00', '11:30', PARIS), PARIS)).toBe('10 h 00');
+    expect(startWithHere(null, at('10:00', '11:30', 'Europe/London'), PARIS)).toBe('10 h 00 (fuseau Europe/London)');
   });
   it('« Ma journée » la range à son jour d’ici ; une fin après minuit reste dite', () => {
     expect(meetingHere(meeting('2026-12-31', at('08:00', '09:00', 'Australia/Sydney')), PARIS)).toMatchObject({

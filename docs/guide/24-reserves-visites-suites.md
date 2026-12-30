@@ -81,7 +81,7 @@ Vous partez avec une page à remplir sur place, même sans réseau, puis vous ra
 3. Sur place, notez les réserves avec leurs photos, les points à contrôler et vos constats. À la fin, touchez **Enregistrer les notes**.
 4. Copiez le fichier obtenu sur votre ordinateur. Dans **Noter avec un téléphone…**, cliquez sur **Reprendre les notes…**.
 5. Relisez, décochez ce que vous ne voulez pas, puis cliquez sur **Ajouter au projet**.
-6. Si la visite était encore prévue, cliquez sur **Marquer la visite comme faite**.
+6. Si la visite était encore prévue, cliquez sur **Marquer la visite comme faite**. Selon votre méthode, le bouton ouvre sa fiche.
 
 ![La fenêtre qui prépare la page du téléphone, puis reprend les notes](images/d1131-preparer.webp)
 

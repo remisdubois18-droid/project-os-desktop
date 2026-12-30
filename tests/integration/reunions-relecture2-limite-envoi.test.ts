@@ -141,6 +141,10 @@ describe('service qui rend le texte sans les heures (D-1255)', () => {
     expect(t.segments).toHaveLength(1);
     expect(t.text).toContain('Alice enverra');
     expect(await app.call('providers.get', { id: service.id })).toMatchObject({ enabled: true, options: { untimedModel: 'modele-simule-a' } });
+    // Une autre adresse rend peut-être les heures : elles lui sont redemandées.
+    const known = await app.call('providers.get', { id: service.id });
+    const moved = await app.call('providers.update', { id: known.id, rev: known.rev, baseUrl: `${server.base.openai}/autre`, options: known.options });
+    expect(moved.options.untimedModel).toBeUndefined();
     server.set({ textOnly: false });
   });
 });

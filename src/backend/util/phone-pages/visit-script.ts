@@ -7,7 +7,8 @@
  * dangereux se confirme en touchant deux fois le bouton.
  *
  * La même page ouverte deux fois partage ce que le navigateur garde (D-1257). Chaque écriture porte une marque nouvelle, et ne se fait que si la
- * marque gardée est celle que la page connaît : sinon l'autre a écrit depuis, et la page le dit au lieu de l'effacer.
+ * marque gardée est celle que la page connaît : sinon l'autre a écrit depuis, et la page le dit au lieu de l'effacer. Ces écritures forment une
+ * suite (`line`) : la suite change quand des notes sont remplacées ou effacées exprès, et l'autre page demande alors avant de les suivre.
  */
 export const VISIT_SCRIPT = String.raw`(function () {
   'use strict';
@@ -26,6 +27,7 @@ export const VISIT_SCRIPT = String.raw`(function () {
   var working = 0;
   var stored = {};
   var stamp = null;
+  var line = null;
   var dropped = [];
   var pending = false;
   var elsewhere = false;
@@ -95,10 +97,15 @@ export const VISIT_SCRIPT = String.raw`(function () {
   }
   // Notes effacées par l'autre page : rien n'y est à perdre, celles d'ici se gardent.
   function same(kept) { return !kept || (kept.stamp || null) === stamp; }
+  // Gardé par l'autre page à la place de ce qui est écrit ici, et non à la suite.
+  function replaced(kept) { return line !== null && (kept.line || null) !== line && !!noted(); }
   function meet(found) {
     elsewhere = found;
     field('elsewhere').hidden = !found;
-    if (found) state.textContent = '';
+    if (!found) return;
+    state.textContent = '';
+    // Fichier tout juste enregistré : l'alerte passe avant la dernière étape.
+    if (form.hidden) { show(false); say('Le fichier enregistré ne contient que les notes d’ici.'); }
   }
   // Écrit seulement si personne d'autre n'a écrit depuis ; lire et écrire tiennent dans une seule opération.
   function commit(put, then) {
@@ -108,8 +115,14 @@ export const VISIT_SCRIPT = String.raw`(function () {
     var erased = false;
     write(function (notes, kept) {
       notes.get(place).onsuccess = function (event) {
-        if (!same(event.target.result)) { other = true; return; }
-        erased = !event.target.result;
+        var found = event.target.result;
+        if (!same(found)) {
+          other = true;
+          // Deux pages ouvertes vides sur une même nouvelle visite : leurs fichiers se réunissent dans une seule.
+          if (line === null) notesId = found.notes.notesId;
+          return;
+        }
+        erased = !found;
         try {
           gone.forEach(function (id) { kept.delete(place + '/' + id); });
           put(notes, next);
@@ -129,7 +142,10 @@ export const VISIT_SCRIPT = String.raw`(function () {
     clearTimeout(timer);
     timer = null;
     if (elsewhere) return;
-    commit(function (notes, next) { notes.put({ notes: snapshot(false), unsaved: unsaved, stamp: next }, place); }, function () { keepPhotos(Object.keys(photos).filter(function (id) { return !stored[id]; }), false); });
+    commit(function (notes, next) {
+      line = line || mark();
+      notes.put({ notes: snapshot(false), unsaved: unsaved, stamp: next, line: line }, place);
+    }, function () { keepPhotos(Object.keys(photos).filter(function (id) { return !stored[id]; }), false); });
   }
   function keepPhotos(ids, bad) {
     var id = ids.shift();
@@ -286,6 +302,7 @@ export const VISIT_SCRIPT = String.raw`(function () {
     if (field('date')) field('date').value = today();
     all(form, '.point').forEach(function (p) { p.removeAttribute('data-touched'); p.querySelector('input[value="' + p.getAttribute('data-was') + '"]').checked = true; });
     notesId = mark();
+    line = mark();
     arrange();
   }
   // Rend le nombre de choses que cette page ne sait pas remettre.
@@ -336,16 +353,26 @@ export const VISIT_SCRIPT = String.raw`(function () {
   }
   // Ce que l'autre page a gardé prend la place de ce qui est écrit ici.
   function take(kept, data) {
+    meet(false);
+    if (!kept) return again();
     empty();
     adopt(kept, data);
-    meet(false);
     show(false);
+  }
+  // L'autre page a tout effacé : ce qui est encore écrit ici se garde à nouveau, et la page le dit.
+  function again() {
+    stamp = null;
+    if (!noted()) return;
+    pending = true;
+    keep();
+    say('L’autre page a tout effacé. Les notes d’ici restent gardées.');
   }
   function notRead() { say('Les notes gardées n’ont pas pu être lues. Recommencez.'); }
   // Ce qui est écrit ici remplace ce que l'autre page a gardé, photos comprises.
   function insist() {
     read(function (kept) {
       stamp = (kept && kept.stamp) || null;
+      line = mark();
       stored = {};
       if (kept) idsOf(kept).forEach(function (id) { if (!photos[id]) dropped.push(id); });
       meet(false);
@@ -357,10 +384,13 @@ export const VISIT_SCRIPT = String.raw`(function () {
   function refresh() {
     if (!db || form.hidden || pending || timer || working || trouble || elsewhere) return;
     read(function (kept, data) {
-      if (same(kept) || pending || timer || working) return;
+      if (form.hidden || pending || timer || working || elsewhere) return;
+      if (!kept) return stamp ? again() : undefined;
+      if (same(kept)) return;
+      if (replaced(kept)) return meet(true);
       take(kept, data);
       if (!summary.textContent) say('Cette page montre maintenant les dernières notes gardées.');
-    }, function () { /* La prochaine écriture le dira. */ });
+    }, function () { /* La prochaine écriture le dira. */ }, function (kept) { return !same(kept) && !replaced(kept); });
   }
   function busy() {
     if (working) say('Une photo est encore en cours. Attendez un instant, puis recommencez.');
@@ -518,7 +548,7 @@ export const VISIT_SCRIPT = String.raw`(function () {
     show(true);
   });
   field('again').addEventListener('click', save);
-  field('back').addEventListener('click', function () { show(false); });
+  field('back').addEventListener('click', function () { show(false); refresh(); });
   field('share').addEventListener('click', function () {
     navigator.share({ files: [shareable()] }).catch(function () { /* Partage refermé : le fichier reste dans les téléchargements. */ });
   });
@@ -541,14 +571,15 @@ export const VISIT_SCRIPT = String.raw`(function () {
   }
   function unread() { db = null; warn(UNREAD); start(); }
   function idsOf(kept) { return [].concat.apply(kept.notes.photos, kept.notes.reserves.map(function (r) { return r.photos; })).map(function (p) { return p.id; }); }
-  function read(then, failed) {
+  // Avec « wanted », les photos ne se lisent que si elles serviront : revenir sur la page ne les relit pas toutes.
+  function read(then, failed, wanted) {
     try {
       var tx = db.transaction(['notes', 'photos'], 'readonly');
       var kept = null;
       var data = {};
       tx.objectStore('notes').get(place).onsuccess = function (event) {
         kept = event.target.result;
-        if (!kept) return;
+        if (!kept || (wanted && !wanted(kept))) return;
         idsOf(kept).forEach(function (id) { tx.objectStore('photos').get(place + '/' + id).onsuccess = function (e) { data[id] = e.target.result; }; });
       };
       tx.oncomplete = function () { then(kept, data); };
@@ -559,11 +590,11 @@ export const VISIT_SCRIPT = String.raw`(function () {
     stored = {};
     dropped = [];
     pending = false;
-    stamp = (kept && kept.stamp) || null;
-    unsaved = !!kept && kept.unsaved === true;
-    field('kept').hidden = !kept;
+    stamp = kept.stamp || null;
+    line = kept.line || null;
+    unsaved = kept.unsaved === true;
+    field('kept').hidden = false;
     say('');
-    if (!kept) return;
     Object.keys(data).forEach(function (id) { if (data[id]) stored[id] = true; });
     say(missing(fill(kept.notes, function (p) { return data[p.id]; })));
   }

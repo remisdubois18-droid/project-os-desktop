@@ -324,10 +324,12 @@ export class ProviderService {
       if (r.archived_at) throw new PosError('IMMUTABLE', 'Cette connexion est retirée : elle ne se modifie plus.');
       const d = this.descriptor(r);
       const before = this.options(r);
-      const options = p.options ?? before;
+      const options = { ...(p.options ?? before) };
       const local = d.transcriptionProtocol === LOCAL_STT_PROTOCOL;
       const baseUrl = local ? r.base_url : p.baseUrl !== undefined ? p.baseUrl.trim() || null : r.base_url;
       const model = local ? r.model : p.model !== undefined ? p.model.trim() || null : r.model;
+      // Une autre adresse ou un autre modèle rend peut-être les heures : elles sont redemandées (D-1255).
+      if (baseUrl !== r.base_url || model !== r.model) delete options.untimedModel;
       this.checkSettings(d, baseUrl, options);
       const label = p.label?.trim() ?? r.label;
       const scopeChanged = scopeOf(r, before) !== scopeOf({ base_url: baseUrl, model }, options);

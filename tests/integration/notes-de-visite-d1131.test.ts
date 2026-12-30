@@ -181,6 +181,12 @@ describe('retour des notes', () => {
     expect(await bring(own)).toMatchObject({ visit: { id: made.id, created: false }, reserves: [], photos: 0 });
     const renamed = await app.call('visits.readNotes', { projectId, filePath: put({ ...own, title: 'Une autre' }) });
     expect(renamed.renamed).toBe('Une autre, 20/12/2026');
+    // Deuxième page ouverte sur la même nouvelle visite : même repère, autres notes (D-1257). Une seule visite, rien en double.
+    const other = await bring({ ...own, notes: 'Sol propre.', photos: [], reserves: [{ id: mark(12), title: 'Vitre fêlée', place: '', company: '', photos: [] }] });
+    expect(other).toMatchObject({ visit: { id: made.id, created: false }, reserves: [expect.any(String)] });
+    expect(await reserves()).toHaveLength(2);
+    expect((await get(made.id)).fields.constats).toContain('Porte rayée.');
+    expect((await get(made.id)).fields.constats).toContain('Sol propre.');
   });
 
   it('nomme une photo illisible et garde le reste', async () => {

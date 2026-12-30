@@ -893,8 +893,8 @@ Vous avez déjà le son de la réunion ? Ajoutez-le.
 **À savoir :**
 
 - Formats acceptés : .wav, .mp3, .m4a, .aac, .ogg, .oga, .opus, .webm, .flac et .mp4, 500 Mo au plus. Une vidéo est gardée entière, image comprise ; seul son son est transcrit.
-- Un fichier de plus de 100 Mo se garde, mais ne peut pas être transcrit. Un service en ligne peut avoir une limite plus basse.
-- Les vidéos .mp4 de Teams ou de Zoom s’importent telles quelles. Trop lourde pour être transcrite, une vidéo se convertit d’abord en .mp3 avec un autre logiciel.
+- Un service de transcription en ligne accepte 100 Mo au plus, et OpenAI moins de 25 Mo. La transcription sur ce poste n’a pas cette limite.
+- Les vidéos .mp4 de Teams ou de Zoom s’importent telles quelles. Trop lourde pour un service en ligne, une vidéo se convertit d’abord en .mp3 avec un autre logiciel.
 
 ### Importer la transcription d’une séance organisée par un tiers
 
@@ -1085,7 +1085,7 @@ La transcription d’une longue réunion demande du temps et de la mémoire.
 |---|---|
 | 1 h ou plus | L’écran prévient que ce sera long. Gardez l’application ouverte. |
 | 2 h ou plus | La mémoire du poste peut manquer. Deux enregistrements plus courts sont plus sûrs. |
-| Plus de 4 h, ou plus de 100 Mo | La transcription est refusée. Il faut des enregistrements plus courts. |
+| Plus de 4 h | La transcription est refusée. Il faut des enregistrements plus courts. |
 
 **À savoir :**
 

@@ -239,7 +239,7 @@ export function CalendarGrid({ mode, anchor, today, entries, defOf, late, blocke
                   )}
                   <MilestoneWord def={def} typeKey={i.typeKey} />
                   {before}
-                  <MeetingTime hours={hours?.get(i.id)} />
+                  <MeetingTime hours={hours?.get(i.id)} date={entry.end} />
                   <span className={before ? 'sr-only' : 'ref'}>{i.ref}</span> <span className="calendar-chip-title">{i.title}</span>
                   {spans && <span className="sr-only"> depuis le {formatDateFr(entry.start)}</span>}
                 </button>
