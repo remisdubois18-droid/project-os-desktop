@@ -5,7 +5,6 @@ Scenario 'E1 poste neuf, ouverture, désinstallation par la commande du registre
   $i = Inscrit
   Verifier 'version 0.10.11 inscrite' ($i.Version -eq '0.10.11') $i.Version
   Verifier 'dossier proposé' ($i.Dossier -eq $ParCompte) $i.Dossier
-  Verifier 'ne retire que ses fichiers' ($i.Siens -eq '1')
   Etat 'après installation'
   Traces 'après installation'
   Verifier 'pas de copie de l installateur gardée' (-not (Test-Path "$env:LOCALAPPDATA\project-os-desktop-updater"))
@@ -57,6 +56,10 @@ foreach ($depart in $V10, $V11) {
   Scenario "E4 fichier tenu par un autre logiciel, départ $(Split-Path $depart -Leaf)" {
     Poser $depart '/S /currentuser'
     $avant = Empreinte $ParCompte; $v = (Inscrit).Version
+    $f = Tenir "$ParCompte\Uninstall Project OS.exe"
+    Poser $V12 '/S /currentuser' 5
+    Verifier 'désinstallateur tenu : ancienne version identique' ((Empreinte $ParCompte) -eq $avant)
+    $f.Close()
     $f = Tenir "$ParCompte\resources\app.asar"
     Poser $V12 '/S /currentuser' 5
     Verifier 'ancienne version identique, fichier par fichier' ((Empreinte $ParCompte) -eq $avant)
@@ -76,8 +79,21 @@ Scenario 'E5 dossiers refusés, dossier à part accepté' {
   Poser $V11 '/S /currentuser /D=C:\Outils' 3
   Poser $V11 "/S /currentuser /D=$Docs\Project OS" 3
   Poser $V11 "/S /currentuser /D=$env:USERPROFILE\Project OS" 3
+  Poser $V11 '/S /currentuser /D=Q:\Project OS' 3
+  Poser $V11 "/S /currentuser /D=C:\$('d' * 80)\$('e' * 80)\$('f' * 60)\Project OS" 3
+  Verifier 'aucun dossier laissé' (-not (Test-Path "C:\$('d' * 80)"))
   Verifier 'rien d installé' (($null -eq (Inscrit)) -and -not (Test-Path "$Docs\Project OS") -and @(Get-ChildItem C:\Outils).Count -eq 1)
   Poser $V11 '/S /currentuser /D=C:\Applis\Project OS'
   Verifier 'installé dans son dossier' ((VersionDe 'C:\Applis\Project OS') -like '0.10.11*')
+}
+Scenario 'E6 un fichier laissé près du programme : désinstaller, puis réinstaller' {
+  Poser $V11 '/S /currentuser'
+  Set-Content "$ParCompte\debug.log" 'x'; Set-Content "$ParCompte\resources\java\bin\ajout.dll" 'x'
+  Poser $V11 '/S /currentuser'
+  Verifier 'fichier ajouté dans resources retiré par la réinstallation' (-not (Test-Path "$ParCompte\resources\java\bin\ajout.dll"))
+  Retirer $ParCompte
+  Verifier 'fichier de la personne gardé, seul' (@(Get-ChildItem -LiteralPath $ParCompte -Recurse -File).Name -join ',' -eq 'debug.log')
+  Poser $V11 '/S /currentuser'
+  Verifier 'réinstallée' ((VersionDe $ParCompte) -like '0.10.11*')
 }
 Bilan

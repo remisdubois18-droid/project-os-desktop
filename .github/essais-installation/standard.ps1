@@ -18,6 +18,9 @@ if ($partie -eq 'seul') {
     Verifier 'application rouverte' (Ouverte $ParCompte)
     Verifier 'version inscrite' ((Inscrit).Version -eq '0.10.11')
     FermerAppli
+    $avant = Empreinte $ParCompte
+    Poser $V12 "/S /currentuser /D=$env:ProgramFiles\Outils\Project OS" 3
+    Verifier 'dossier fermé en écriture : ancienne version identique' ((Empreinte $ParCompte) -eq $avant)
     Retirer $ParCompte
     Verifier 'tout retiré' (($null -eq (Inscrit)) -and -not (Test-Path $ParCompte))
   }

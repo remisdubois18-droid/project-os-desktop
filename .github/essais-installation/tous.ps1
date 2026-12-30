@@ -33,6 +33,22 @@ Scenario 'T3 les deux à la fois, retrait de celle du compte' {
   Verifier 'démarrage avec la session gardé' ([bool](Get-ItemProperty $run -EA SilentlyContinue).'Project OS')
   Remove-ItemProperty $run 'Project OS' -EA SilentlyContinue
 }
+foreach ($depart in $V10, $V11) {
+  Scenario "T3b les deux à la fois, un fichier tenu, départ $(Split-Path $depart -Leaf)" {
+    Poser $depart '/S /allusers'
+    Poser $depart '/S /currentuser'
+    $a = Empreinte $Tous; $b = Empreinte $ParCompte
+    foreach ($tenu in $ParCompte, $Tous) {
+      $f = Tenir "$tenu\resources\app.asar"
+      Poser $V12 '/S /allusers' 5
+      $f.Close()
+      Verifier 'les deux identiques' ((Empreinte $Tous) -eq $a -and (Empreinte $ParCompte) -eq $b)
+      Verifier 'les deux inscrites' ((Inscrit HKLM) -and (Inscrit))
+    }
+    Poser $V12 '/S /allusers'
+    Verifier 'une seule ensuite' ((Inscrit HKLM).Version -eq '0.10.12' -and $null -eq (Inscrit) -and -not (Test-Path $ParCompte))
+  }
+}
 Scenario 'T4 compte sans droits d administrateur' {
   New-Item -ItemType Directory -Force C:\essai-std\installateurs | Out-Null
   Copy-Item $V10, $V11, $V12 C:\essai-std\installateurs; Copy-Item "$PSScriptRoot\*.ps1" C:\essai-std
