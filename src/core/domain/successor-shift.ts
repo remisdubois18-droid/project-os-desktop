@@ -23,6 +23,7 @@
 import type { StateCategory } from '../contracts/method';
 import { isIsoDate } from './dates';
 import { effectiveTiming, linkCalendar, linkGap, shifted, type DependencyType, type TimedTask } from './link-timing';
+import { barSpan } from './parent-links';
 import { constraintBreach, isCeiling, type TaskConstraint } from './task-constraint';
 import type { WorkCalendar } from './workdays';
 
@@ -136,9 +137,8 @@ export function planSuccessorShift(a: ShiftInput): ShiftPlan {
   // Barre d'un parent : du premier début à la dernière fin de ses sous-éléments ; sans sous-élément daté, ses propres dates.
   const bars = a.bars ?? new Map<string, readonly string[]>();
   const barOf = (id: string): TimedTask | null => {
-    const below = (bars.get(id) ?? []).flatMap((x) => dates.get(x) ?? []);
-    if (below.length === 0) return dates.get(id) ?? null;
-    return { start: below.reduce((m, x) => (x.start < m ? x.start : m), below[0]!.start), end: below.reduce((m, x) => (x.end > m ? x.end : m), below[0]!.end), milestone: false };
+    const span = barSpan(bars.get(id), (x) => dates.get(x));
+    return span ? { ...span, milestone: false } : (dates.get(id) ?? null);
   };
   for (const id of bars.keys()) {
     const bar = barOf(id);
