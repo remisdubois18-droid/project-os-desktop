@@ -228,7 +228,7 @@ export type TeamTableWho =
   | 'add'
   /** Réglage d'une méthode de l'équipe, sans contenu : qui peut ajouter le pose, le change et le retire. */
   | 'choice'
-  /** Annuaire des fournisseurs : qui a accès aux achats, c'est-à-dire la Modification sur le Budget d'un projet partagé (ou responsable, ou administrateur). */
+  /** Annuaire des fournisseurs : administrateur, ou qui en a reçu le droit de l'un d'eux (D-1207). */
   | 'procurement'
   /** Tenir la liste des personnes : administrateur, responsable d'un projet, ou Modification sur toutes les rubriques d'éléments d'un projet. */
   | 'people'
@@ -246,6 +246,8 @@ export interface TeamTableRule {
   published?: readonly string[];
   /** Colonnes que change aussi qui peut ajouter. */
   shared?: readonly string[];
+  /** Colonne du membre à qui la ligne s'adresse : lui seul l'efface. */
+  addressee?: string;
 }
 
 export const TEAM_TABLE_RULES: Readonly<Record<string, TeamTableRule>> = {
@@ -263,15 +265,14 @@ export const TEAM_TABLE_RULES: Readonly<Record<string, TeamTableRule>> = {
   portfolio_criteria: { key: byId, who: 'admin' },
   people: { key: byId, who: 'card', ownPerson: 'id' },
   resources_capacities: { key: ['person_id', 'unit', 'period'], who: 'card', ownPerson: 'person_id' },
-  // L'annuaire des fournisseurs ne se change que par qui a accès aux achats d'un projet partagé (D-788, D-855) : sinon une personne sans le Budget
-  // changerait un téléphone ou une adresse de paiement sans y avoir droit.
+  // Un droit donné personne par personne (D-1207) : chacun est responsable des projets qu'il partage, aucun droit sur un projet n'y suffit.
   suppliers_cards: { key: byId, who: 'procurement' },
   // Une salle prise l'est pour tous : qui travaille dans un projet partagé en ajoute, en réserve et en libère (D-808).
   bookings_things: { key: byId, who: 'choice' },
   bookings_slots: { key: byId, who: 'choice' },
-  // Avis d'annulation (EQ-6) : qui peut réserver (donc annuler) peut en écrire un, et chacun efface les siens. `for_member` nomme le destinataire,
-  // pas l'auteur de la ligne : ce n'est pas une colonne de signature, le contrôle `authored` ne s'y applique pas.
-  booking_cancel_notices: { key: byId, who: 'choice' },
+  // Avis d'annulation (EQ-6) : qui peut réserver (donc annuler) peut en écrire un. Il ne s'efface que par la personne à prévenir, ou avec la réservation
+  // qui lui est remise (D-1210). Qui a annulé se lit dans les envois signés, pas dans `by_name`.
+  booking_cancel_notices: { key: byId, who: 'choice', addressee: 'for_member' },
   workcal_team: { key: byId, who: 'admin' },
   workcal_team_days: { key: byId, who: 'admin' },
   workcal_team_rhythms: { key: byId, who: 'admin' },
@@ -353,7 +354,7 @@ export const PLAIN_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = Obje
   ...Object.entries(PROJECT_TABLE_RULES).map(([table, rule]) => {
     return [table, new Set([...rule.key, ...FIXED_COLUMNS[table]!, ...(rule.settled ?? []), ...(rule.hides ?? []), ...(rule.ownerColumns ?? []), ...(rule.signer ? [rule.signer] : []), ...(rule.signs ? [rule.signs] : []), ...(rule.authored ?? []), ...(READ_COLUMNS[table] ?? [])])] as const;
   }),
-  ...Object.entries(TEAM_TABLE_RULES).map(([table, rule]) => [table, new Set([...rule.key, ...(rule.ownName ? [rule.ownName] : []), ...(table === 'people' ? ['name'] : [])])] as const),
+  ...Object.entries(TEAM_TABLE_RULES).map(([table, rule]) => [table, new Set([...rule.key, ...(rule.ownName ? [rule.ownName] : []), ...(rule.addressee ? [rule.addressee] : []), ...(table === 'people' ? ['name'] : [])])] as const),
   ...Object.entries(ADMIN_TABLE_RULES).map(([table, rule]) => [table, new Set([...rule.key, ...(rule.signer ? [rule.signer] : []), ...(rule.settled ?? []), ...(table === 'portfolio_requests' ? ['status', 'project_id'] : [])])] as const),
 ]);
 

@@ -17,6 +17,7 @@ import { sectionAnchorOf, useNavigation } from '../../shell/navigation';
 import { BookingDialog, morningOf, type BookingStart } from './BookingDialog';
 import { BookingsPlan, weekSpan } from './BookingsPlan';
 import { nowMoment, useBookingGestures, useThings } from './data';
+import { ShowToTeam } from './ShowToTeam';
 import { ThingDialog } from './ThingDialog';
 
 /** La semaine et les filtres restent en place tant que l'application est ouverte. */
@@ -136,6 +137,7 @@ export function BookingsPage() {
               </label>
             )}
           </div>
+          {q.data?.inTeam && <ShowToTeam />}
           {conflicts.length > 0 && (
             <p className="bookings-warning" role="status">
               {plural(conflicts.length, 'réservation à venir est en conflit', 'réservations à venir sont en conflit')}.{' '}
