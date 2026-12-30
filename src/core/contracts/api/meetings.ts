@@ -605,6 +605,9 @@ export interface MinutesSourceRecording {
   hasTimings: boolean;
 }
 
+/** Nombre d'enregistrements réunis au plus dans un compte rendu (D-1409). */
+export const JOINED_RECORDINGS_MAX = 20;
+
 /**
  * Ce qui sert à préparer le compte rendu d'une réunion (lecture).
  * `effect` : caractères repris par point (ordre du jour) et non classés, pour l'enregistrement retenu et le mode « texte parlé ».
@@ -620,6 +623,8 @@ export interface MinutesSourceInfo {
   isDefault: boolean;
   recordings: MinutesSourceRecording[];
   selectedRecordingId: string | null;
+  /** Enregistrements réunis dans le compte rendu, dans leur ordre (D-1409) ; absent : un seul, le retenu. */
+  joinedRecordingIds?: string[];
   /**
    * Repères de point de l'enregistrement retenu. Mandat D-288, r2-seance (RD-2c), ajout : `origin` vaut `session` pour un
    * repère posé par la séance (journal de la console) ; absent ou `manual` : repère posé à la main (jamais remplacé).
@@ -904,7 +909,7 @@ export const meetingsParams = {
    * Choix du compte rendu (C1, propre au poste, espace individuel seulement). `recordingId` : enregistrement retenu (texte
    * parlé) ; `asDefault` : « pour mes prochaines réunions » (refusé pour `ia`). Ne régénère rien.
    */
-  'meetings.setMinutesMode': z.strictObject({ meetingId: idSchema, mode: z.enum(MINUTES_MODES), recordingId: idSchema.optional(), asDefault: z.boolean().optional() }),
+  'meetings.setMinutesMode': z.strictObject({ meetingId: idSchema, mode: z.enum(MINUTES_MODES), recordingId: idSchema.optional(), joined: z.array(idSchema).max(JOINED_RECORDINGS_MAX).optional(), asDefault: z.boolean().optional() }),
   /** Début d'un point de l'ordre du jour dans un enregistrement (ms) ; `null` retire le repère. */
   'meetings.setSpokenMark': z.strictObject({ meetingId: idSchema, agendaId: idSchema, recordingId: idSchema, startMs: z.number().int().min(0).max(360_000_000).nullable() }),
   /** Ce qui sert à préparer le compte rendu : mode, enregistrements, repères, effet du classement. */

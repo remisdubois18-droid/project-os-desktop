@@ -204,7 +204,7 @@ test('visite : réserves notées sur le plan, points contrôlés, lot de photos'
       await grandeur.getByRole('button', { name: 'Agrandir' }).click();
       await expect(grandeur.locator('output')).toHaveText('200 %');
       expect((await feuille.boundingBox())!.width).toBeGreaterThan(avant * 1.8);
-      await expect.poll(() => dialog.locator('[data-viewer-page-image]').evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(avant * 1.5);
+      await expect.poll(() => dialog.locator('[data-viewer-page-image]').evaluate((img) => (img as unknown as { naturalWidth: number }).naturalWidth)).toBeGreaterThan(avant * 1.5);
       const cadre = dialog.locator('.viewer-stage');
       await cadre.evaluate((el) => el.scrollTo(el.scrollWidth, 0));
       const grand = (await cible.boundingBox())!;

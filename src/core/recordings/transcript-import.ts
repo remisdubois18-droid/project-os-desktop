@@ -11,9 +11,12 @@
  * - locuteur retenu seulement quand le format le marque sans doute possible : la balise `<v Nom>` du WebVTT (une seule
  *   voix dans le passage). Ailleurs (« Nom: » dans le texte d'un export Zoom, `.srt`, `.txt`) : `speaker: null`, texte
  *   gardé tel quel, jamais un nom deviné ;
- * - passages rangés par début ; fin avant début : refus ; texte vide : passage ignoré ;
+ * - passages rangés par début ; texte vide : passage ignoré ;
+ * - un passage abîmé (horodatage absent ou illisible, fin avant début) est écarté, sa ligne est rendue (`skipped`) et dite à la personne (D-1409) ;
+ *   dans un `.txt`, la ligne reste dans le texte du passage d'avant (`untimed`). Plus de passages abîmés que de passages lus : refus ;
  * - bornes de la correction d'un texte (20 000 passages, 500 000 caractères) et 10 Mio par fichier.
  */
+import { plural } from '../domain/text';
 import type { TranscriptionSegment } from '../providers/catalog';
 import { DocxTranscriptError, docxParagraphs, parseTeamsDocxParagraphs } from './transcript-docx';
 import { TRANSCRIPT_IMPORT_MAX_BYTES, TRANSCRIPT_IMPORT_TYPES } from './transcript-import-types';
@@ -52,7 +55,7 @@ function splitLong(seg: TranscriptionSegment): TranscriptionSegment[] {
 }
 
 export type TranscriptImportResult =
-  | { ok: true; format: TranscriptFormat; mimeType: string; segments: TranscriptionSegment[]; text: string }
+  | { ok: true; format: TranscriptFormat; mimeType: string; segments: TranscriptionSegment[]; text: string; skipped: number[]; untimed: number[] }
   | { ok: false; line: number | null; message: string };
 
 class Refusal extends Error {
@@ -149,29 +152,47 @@ function blocks(lines: string[]): { start: number; lines: string[] }[] {
   return out;
 }
 
-function parseVtt(lines: string[]): TranscriptionSegment[] {
+/** Passages lus, et lignes de ceux qui ne se lisent pas. */
+interface Read {
+  segments: TranscriptionSegment[];
+  bad: Refusal[];
+}
+
+/** Lit chaque bloc ; un bloc abîmé est écarté et sa ligne notée, sans perdre les autres. */
+function eachBlock(list: { start: number; lines: string[] }[], read: (b: { start: number; lines: string[] }) => TranscriptionSegment | null): Read {
+  const out: Read = { segments: [], bad: [] };
+  for (const b of list) {
+    try {
+      const seg = read(b);
+      if (seg) out.segments.push(seg);
+    } catch (e) {
+      if (!(e instanceof Refusal)) throw e;
+      out.bad.push(e);
+    }
+  }
+  return out;
+}
+
+function parseVtt(lines: string[]): Read {
   if (!/^WEBVTT(?:[ \t].*)?$/.test(lines[0] ?? '')) throw new Refusal(1, 'en-tête « WEBVTT » absent : ce fichier n’est pas un WebVTT.');
-  const out: TranscriptionSegment[] = [];
   // Le premier bloc est l'en-tête ; un passage collé à l'en-tête (sans ligne vide) commence à sa ligne « --> » : il est coupé là.
   const all = blocks(lines);
   const head = all[0]!;
   const glued = head.lines.findIndex((l) => l.includes('-->'));
   const cues = glued > 0 ? [{ start: head.start + glued, lines: head.lines.slice(glued) }, ...all.slice(1)] : all.slice(1);
-  for (const b of cues) {
+  return eachBlock(cues, (b) => {
     const first = b.lines[0]!;
-    if (/^(NOTE|STYLE|REGION)(?:[ \t]|$)/.test(first)) continue;
+    if (/^(NOTE|STYLE|REGION)(?:[ \t]|$)/.test(first)) return null;
     const timedAt = first.includes('-->') ? 0 : b.lines[1]?.includes('-->') ? 1 : -1;
     if (timedAt < 0) throw new Refusal(b.start, 'passage sans horodatage « début --> fin ».');
     const t = timing(b.lines[timedAt]!, '.', b.start + timedAt)!;
     const { text, speaker } = vttCue(b.lines.slice(timedAt + 1).join('\n'));
-    if (text) out.push({ ...t, text, speaker });
-  }
-  return out;
+    return text ? { ...t, text, speaker } : null;
+  });
 }
 
-function parseSrt(lines: string[]): TranscriptionSegment[] {
-  const out: TranscriptionSegment[] = [];
-  for (const b of blocks(lines)) {
+function parseSrt(lines: string[]): Read {
+  return eachBlock(blocks(lines), (b) => {
     const timedAt = b.lines[0]!.includes('-->') ? 0 : /^\s*\d+\s*$/.test(b.lines[0]!) ? 1 : -1;
     if (timedAt < 0 || !b.lines[timedAt]) throw new Refusal(b.start, 'passage sans horodatage « début --> fin ».');
     const t = timing(b.lines[timedAt]!, ',.', b.start + timedAt);
@@ -181,21 +202,23 @@ function parseSrt(lines: string[]): TranscriptionSegment[] {
       .map((l) => l.trim())
       .filter(Boolean)
       .join('\n');
-    if (text) out.push({ ...t, text, speaker: null });
-  }
-  return out;
+    return text ? { ...t, text, speaker: null } : null;
+  });
 }
 
 const TXT_STAMP = /^\s*(\[)?(\d{1,2}):(\d{1,2}):(\d{1,2})(?:[.,](\d{1,3}))?(\])?(?=\s|$)\s*(.*)$/;
 
-function parseTxt(lines: string[]): TranscriptionSegment[] {
+function parseTxt(lines: string[]): { segments: TranscriptionSegment[]; untimed: number[] } {
+  const untimed: number[] = [];
   const opened: { line: number; startMs: number; text: string[] }[] = [];
   const before: string[] = [];
   lines.forEach((l, i) => {
     const m = TXT_STAMP.exec(l);
-    if (m && !!m[1] === !!m[6]) {
+    const stamped = m && !!m[1] === !!m[6];
+    const readable = stamped && Number(m[3]) <= 59 && Number(m[4]) <= 59 && m[3]!.length === 2 && m[4]!.length === 2;
+    if (stamped && !readable) untimed.push(i + 1);
+    if (readable) {
       const [h, mi, se] = [Number(m[2]), Number(m[3]), Number(m[4])];
-      if (mi > 59 || se > 59 || m[3]!.length !== 2 || m[4]!.length !== 2) throw new Refusal(i + 1, `horodatage illisible (« ${l.trim().slice(0, 80)} »).`);
       const ms = m[5] ? Number(m[5].padEnd(3, '0')) : 0;
       opened.push({ line: i + 1, startMs: ((h * 60 + mi) * 60 + se) * 1000 + ms, text: m[7] ? [m[7]] : [] });
     } else if (opened.length) opened[opened.length - 1]!.text.push(l);
@@ -205,7 +228,7 @@ function parseTxt(lines: string[]): TranscriptionSegment[] {
   // Aucun horodatage : un seul passage « sans repère de temps ».
   if (!opened.length) {
     const text = clean(lines);
-    return text ? [{ startMs: 0, endMs: 0, text, speaker: null }] : [];
+    return { segments: text ? [{ startMs: 0, endMs: 0, text, speaker: null }] : [], untimed };
   }
   const out: TranscriptionSegment[] = [];
   const head = clean(before);
@@ -216,11 +239,13 @@ function parseTxt(lines: string[]): TranscriptionSegment[] {
     const text = clean(o.text);
     if (text) out.push({ startMs: o.startMs, endMs, text, speaker: null });
   });
-  return out;
+  return { segments: out, untimed };
 }
 
 /** Contrôles communs aux formats : texte présent, bornes, passages trop longs découpés, rangement par début. */
-function finish(format: TranscriptFormat, mimeType: string, parsed: TranscriptionSegment[]): TranscriptImportResult {
+function finish(format: TranscriptFormat, mimeType: string, parsed: TranscriptionSegment[], bad: Refusal[] = [], untimed: number[] = []): TranscriptImportResult {
+  // Plus de passages abîmés que de passages lus : ce fichier n'est sans doute pas ce qu'il dit être. La première ligne fautive est nommée.
+  if (bad.length > parsed.length) throw bad[0]!;
   if (!parsed.length) throw new Refusal(null, 'Aucun passage de texte dans ce fichier : rien n’a été importé.');
   const chars0 = parsed.reduce((n, s) => n + s.text.length, 0);
   if (chars0 > TRANSCRIPT_IMPORT_MAX_CHARS) throw new Refusal(null, `Le texte dépasse 500 000 caractères : rien n’a été importé.`);
@@ -232,7 +257,20 @@ function finish(format: TranscriptFormat, mimeType: string, parsed: Transcriptio
   // Passages rangés par début (tri stable : l'ordre du fichier départage).
   const segments = parsed.map((s, i) => ({ s, i })).sort((a, b) => a.s.startMs - b.s.startMs || a.i - b.i).map((x) => x.s);
   const text = segments.map((s) => s.text.trim()).filter(Boolean).join(' ');
-  return { ok: true, format, mimeType, segments, text };
+  return { ok: true, format, mimeType, segments, text, skipped: bad.flatMap((b) => b.line ?? []), untimed };
+}
+
+const linesText = (at: number[]): string => {
+  const shown = at.slice(0, 10).join(', ');
+  return `${at.length > 1 ? 'lignes' : 'ligne'} ${shown}${at.length > 10 ? '…' : ''}`;
+};
+
+/** Ce qui n'a pas pu être lu dans un fichier importé, en clair ; `null` si tout l'a été. */
+export function importRemark(r: { skipped: number[]; untimed: number[] }): string | null {
+  const out: string[] = [];
+  if (r.skipped.length) out.push(`${plural(r.skipped.length, 'passage abîmé, écarté', 'passages abîmés, écartés')} (${linesText(r.skipped)} du fichier)`);
+  if (r.untimed.length) out.push(`${plural(r.untimed.length, 'heure illisible', 'heures illisibles')} : le texte reste avec le passage d’avant (${linesText(r.untimed)} du fichier)`);
+  return out.length ? `${out.join('. ')}.` : null;
 }
 
 /** Passages d'une transcription Teams en Word ; refus si l'archive ou son texte est illisible. */
@@ -279,8 +317,12 @@ export function parseTranscriptFile(name: string, bytes: Uint8Array, readDocxBod
     if (!content.trim()) throw new Refusal(null, 'Le fichier est vide : rien n’a été importé.');
     const lines = content.replace(/\r\n?/g, '\n').split('\n');
     const format: TranscriptFormat = ext === '.vtt' ? 'vtt' : ext === '.srt' ? 'srt' : 'txt';
-    const parsed = format === 'vtt' ? parseVtt(lines) : format === 'srt' ? parseSrt(lines) : parseTxt(lines);
-    return finish(format, mimeType, parsed);
+    if (format === 'txt') {
+      const { segments, untimed } = parseTxt(lines);
+      return finish(format, mimeType, segments, [], untimed);
+    }
+    const { segments, bad } = format === 'vtt' ? parseVtt(lines) : parseSrt(lines);
+    return finish(format, mimeType, segments, bad);
   } catch (e) {
     if (e instanceof Refusal) return { ok: false, line: e.line, message: e.message };
     throw e;

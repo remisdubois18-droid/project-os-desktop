@@ -202,8 +202,8 @@ export async function runClosure(meetingId: string, recordingId: string, opts: {
     }
     const draft = await call('meetings.generateMinutes', { meetingId, ...(rev !== undefined ? { expectedRev: rev } : {}) });
     // Choix déjà « texte parlé » avec un autre enregistrement retenu : rien n'est changé, c'est dit (lecture prudente, R3).
-    const kept = src.chosenMode === 'transcription' && src.selectedRecordingId && src.selectedRecordingId !== recordingId ? src.recordings.find((r) => r.recordingId === src.selectedRecordingId) : undefined;
-    const note = kept ? otherRetainedNote(kept.fileName, src.recordings.find((r) => r.recordingId === recordingId)?.fileName ?? 'le nouvel enregistrement') : undefined;
+    const kept = src.chosenMode === 'transcription' && src.selectedRecordingId && src.selectedRecordingId !== recordingId && !src.joinedRecordingIds?.includes(recordingId) ? src.recordings.find((r) => r.recordingId === src.selectedRecordingId) : undefined;
+    const note = kept ? otherRetainedNote(src.joinedRecordingIds ? null : kept.fileName, src.recordings.find((r) => r.recordingId === recordingId)?.fileName ?? 'le nouvel enregistrement') : undefined;
     setChain(meetingId, { phase: 'done', at: draft.generatedAt, ...(note ? { note } : {}) });
   } catch (e) {
     const d = e instanceof ApiError && e.code === 'CONFLICT' ? (e.details as { sections?: unknown } | undefined) : undefined;
@@ -240,8 +240,9 @@ export const ENGINE_UNREAD_NOTE = 'Le moteur de transcription n’a pas pu être
 type EngineKind = 'local' | 'online_only' | 'none' | 'unread';
 export const NO_ENGINE_NOTE = 'Aucun moteur de transcription activé : la transcription reste facultative. Le brouillon tiré de vos notes reste disponible.';
 /** Relance 1, R3 : enregistrement retenu (Y) différent de celui que la chaîne vient de transcrire (X). */
-export function otherRetainedNote(retained: string, transcribed: string): string {
-  return `Brouillon préparé avec « ${retained} », l’enregistrement retenu ; « ${transcribed} » est transcrit : changez l’enregistrement retenu dans « Compte rendu » si besoin.`;
+export function otherRetainedNote(retained: string | null, transcribed: string): string {
+  if (retained === null) return `Brouillon préparé avec les enregistrements réunis ; « ${transcribed} » est transcrit : ajoutez-le dans « Compte rendu » si besoin.`;
+  return `Brouillon préparé avec « ${retained} », l’enregistrement retenu ; « ${transcribed} » est transcrit : changez l’enregistrement retenu dans « Compte rendu » si besoin, ou réunissez-les.`;
 }
 
 export const OLD_DRAFT_TEXT = 'ancien, sans base de régénération : utilisez « Régénérer à partir de la réunion » ci-dessous, qui vous demandera confirmation.';

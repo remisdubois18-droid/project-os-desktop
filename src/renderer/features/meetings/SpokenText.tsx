@@ -10,7 +10,7 @@
  * passage marqué et le focus posé dessus (`requestPassage`, demande d'un seul usage).
  */
 import { useEffect, useRef, useState } from 'react';
-import type { AgendaPoint, MeetingDetail, MinutesSourceInfo } from '../../../core/contracts/api/meetings';
+import { JOINED_RECORDINGS_MAX, type AgendaPoint, type MeetingDetail, type MinutesSourceInfo } from '../../../core/contracts/api/meetings';
 import { sessionMarkTimes } from '../../../core/meetings/session-log';
 import { localClock } from '../../../core/recordings/collection-gaps';
 import type { TranscriptionSegment } from '../../../core/providers/catalog';
@@ -271,6 +271,44 @@ function Passages({ detail, recordingId, kept, segments, transcriptId, onChanged
   );
 }
 
+/** Enregistrements réunis (D-1409) : leurs textes se suivent dans le compte rendu, dans l'ordre de cette liste. */
+export function JoinedRecordings({ source, joined, busy, onJoin }: { source: MinutesSourceInfo; joined: string[]; busy: boolean; onJoin: (ids: string[]) => void }) {
+  const nameOf = (id: string) => source.recordings.find((r) => r.recordingId === id)?.fileName ?? '';
+  const others = source.recordings.filter((r) => !joined.includes(r.recordingId));
+  return (
+    <div className="small" role="group" aria-label="Enregistrements réunis" data-joined-recordings>
+      <p>Les textes de ces enregistrements se suivent dans le compte rendu :</p>
+      <ol>
+        {joined.map((id, i) => (
+          <li key={id}>
+            {nameOf(id)}{' '}
+            {i > 0 && (
+              <Button size="sm" variant="ghost" disabled={busy} aria-label={`Placer « ${nameOf(id)} » avant`} onClick={() => onJoin([...joined.slice(0, i - 1), id, joined[i - 1]!, ...joined.slice(i + 1)])}>
+                Placer avant
+              </Button>
+            )}
+            {joined.length > 2 && (
+              <Button size="sm" variant="ghost" disabled={busy} aria-label={`Ne pas reprendre « ${nameOf(id)} »`} onClick={() => onJoin(joined.filter((x) => x !== id))}>
+                Ne pas reprendre
+              </Button>
+            )}
+          </li>
+        ))}
+      </ol>
+      <p>
+        {others.map((r) => (
+          <Button key={r.recordingId} size="sm" variant="ghost" disabled={busy || joined.length >= JOINED_RECORDINGS_MAX} onClick={() => onJoin([...joined, r.recordingId])}>
+            Reprendre aussi « {r.fileName} »
+          </Button>
+        ))}
+        <Button size="sm" variant="ghost" disabled={busy} onClick={() => onJoin([])}>
+          N’en garder qu’un
+        </Button>
+      </p>
+    </div>
+  );
+}
+
 export function SpokenText({ detail, source, onChanged }: { detail: MeetingDetail; source: MinutesSourceInfo; onChanged: () => void }) {
   const { run, error, busy } = useRunner();
   const chosen = source.recordings.find((r) => r.recordingId === source.selectedRecordingId);
@@ -284,6 +322,8 @@ export function SpokenText({ detail, source, onChanged }: { detail: MeetingDetai
   const marks = marksList(detail.agenda, source.marks, source.session);
   const bySession = marks.filter((m) => m.origin === 'session').length;
   const choose = (recordingId: string) => run(() => call('meetings.setMinutesMode', { meetingId: detail.meeting.id, mode: source.chosenMode ?? 'transcription', recordingId, asDefault: source.isDefault })).then((r) => r && (setOtherId(null), onChanged()));
+  const joined = source.joinedRecordingIds ?? null;
+  const join = (ids: string[]) => run(() => call('meetings.setMinutesMode', { meetingId: detail.meeting.id, mode: source.chosenMode ?? 'transcription', joined: ids, asDefault: source.isDefault })).then((r) => r && onChanged());
   return (
     <div className="meetings-spoken" data-spoken>
       <h4>Texte parlé</h4>
@@ -298,9 +338,9 @@ export function SpokenText({ detail, source, onChanged }: { detail: MeetingDetai
       )}
       {kept && source.recordings.length > 1 ? (
         <p className="small">
-          Un seul enregistrement sert à un compte rendu.{' '}
+          {!joined && 'Un seul enregistrement sert au compte rendu. '}
           <label>
-            Enregistrement retenu{' '}
+            {joined ? 'Enregistrement affiché' : 'Enregistrement retenu'}{' '}
             <select value={selected.recordingId} disabled={busy} onChange={(e) => void choose(e.target.value)}>
               {source.recordings.map((r) => (
                 <option key={r.recordingId} value={r.recordingId}>
@@ -308,13 +348,19 @@ export function SpokenText({ detail, source, onChanged }: { detail: MeetingDetai
                 </option>
               ))}
             </select>
-          </label>
+          </label>{' '}
+          {!joined && detail.editable.content && (
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => void join(source.recordings.map((r) => r.recordingId).slice(0, JOINED_RECORDINGS_MAX))}>
+              Réunir les enregistrements
+            </Button>
+          )}
         </p>
       ) : kept ? (
         <p className="small">Enregistrement retenu : {selected.fileName}.</p>
       ) : null}
+      {joined && <JoinedRecordings source={source} joined={joined} busy={busy || !detail.editable.content} onJoin={(ids) => void join(ids)} />}
       <p className="small">
-        Texte de l’enregistrement : {selected.characters.toLocaleString('fr-FR')} caractères{selected.correctedFrom !== null ? ' (corrigé à la main)' : ''}.{' '}
+        Texte de l’enregistrement{joined ? ' affiché' : ''} : {selected.characters.toLocaleString('fr-FR')} caractères{selected.correctedFrom !== null ? ' (corrigé à la main)' : ''}.{' '}
         {selected.hasTimings ? '' : 'Ce texte ne porte aucun repère de temps : il ne peut pas être classé par point. '}
       </p>
       {kept && (
