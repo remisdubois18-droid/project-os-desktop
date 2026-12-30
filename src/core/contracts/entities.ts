@@ -109,9 +109,11 @@ export interface ShippedComponent {
   note: string | null;
 }
 
-/** Ce que l'onglet « Logiciels libres » de l'Aide montre. */
+/** Ce que l'onglet « Licences » de l'Aide montre. */
 export interface ShippedComponents {
   components: ShippedComponent[];
+  /** `LICENCE-PROJECT-OS.txt` : licence de Project OS lui-même (D-1252). */
+  licence: string;
   /** `LOGICIELS-LIBRES.txt` : codes sources et droits accordés. */
   freeSoftware: string;
   /** `THIRD_PARTY_NOTICES.txt` : textes des licences. */

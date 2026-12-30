@@ -208,7 +208,7 @@ Le menu du projet est décrit au [chapitre 4](04-projets-vues.md).
 | **Raccourcis** | Tous les raccourcis clavier |
 | **Guide complet** | Ce guide |
 | **Nouveautés** | La version installée et ce qu’elle apporte |
-| **Logiciels libres** | Les composants libres utilisés |
+| **Licences** | La licence de Project OS et les logiciels libres qu’il utilise |
 
 En bas de l’Aide, **Autres gestes** contient **Exporter le journal technique**, utile si l’on vous le demande pour un dépannage.
 
