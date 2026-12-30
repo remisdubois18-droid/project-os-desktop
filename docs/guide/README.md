@@ -65,6 +65,7 @@ Le même guide se lit dans l’application : **Aide**, onglet **Guide complet**.
 
 | Fiche | Vous y trouvez |
 |---|---|
+| [Déployer, sauvegarder, dépanner](../exploitation/GUIDE_DSI.md) | Installation sans question, réseau, lieux des données, sauvegardes, support |
 | [Installer le petit serveur d’équipe](SERVEUR-EQUIPE.md) | Facultatif : une équipe peut aussi échanger par un dossier partagé |
 | [Modèles pour la protection des données](MODELES-RGPD.md) | Fiche du registre, analyse d’impact, information des participants : à compléter |
 | [Microsoft 365](../exploitation/microsoft-365-dsi.md) | Ce qu’il faut déclarer chez Microsoft avant de relier Outlook, OneDrive ou Planner |
@@ -78,7 +79,8 @@ expliqués dans le [lexique](LEXIQUE.md). Ce qui a changé se lit dans les [nouv
 ## Les images et les exemples
 
 Les images montrent des **projets d’exemple**, jamais de vraies données. Votre écran peut être un peu différent : thème
-sombre, fenêtre plus petite, méthode qui n’a pas les mêmes volets. Elles montrent le menu de gauche en entier. Au départ, il
-est rangé en groupes : cliquez sur un groupe pour l’ouvrir.
+sombre, fenêtre plus petite, méthode qui n’a pas les mêmes volets. Au départ, le menu de gauche
+est rangé en groupes : cliquez sur un groupe pour l’ouvrir. Le [Départ rapide](00-depart-rapide.md) et le chapitre
+[Travailler en équipe](17-equipe.md) le montrent ainsi. Les autres images montrent souvent le menu **Complet**, tout ouvert.
 
 Les méthodes, les seuils et les modèles cités sont des exemples. Vous pouvez les changer, ou vous en passer.

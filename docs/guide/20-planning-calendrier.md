@@ -517,7 +517,7 @@ Dans la liste et dans la fiche :
 2. Vérifiez **Début réel** et **Fin réelle**. Les dates prévues y sont proposées, jamais après aujourd’hui.
 3. Cliquez **Enregistrer**.
 
-Pour changer une date réelle, tapez le jour, le mois puis l’année, par exemple 15/01/2027. Vous pouvez aussi la choisir dans le calendrier.
+Pour changer une date réelle, tapez-la, par exemple 15/01/2027, 15/1/27 ou 2027-01-15. Vous pouvez aussi la choisir dans le calendrier.
 La colonne **%** du tableau, elle, remplit ces dates toute seule.
 
 | Avancement | Dates demandées |
@@ -640,7 +640,8 @@ Vous pouvez envoyer le planning à une personne qui utilise Microsoft Project, p
 2. Ouvrez **…**, cliquez **Exporter vers MS Project…**, puis choisissez où enregistrer le fichier.
 3. Dans Microsoft Project, ouvrez-le par « Fichier > Ouvrir », avec le type « Format XML ».
 
-**Pour reprendre un fichier**, suivez le [chapitre 10](10-import.md).
+**Pour reprendre un fichier**, ouvrez **…**, puis cliquez **Importer depuis MS Project…**. La page **Imports** s’ouvre : suivez le
+[chapitre 10](10-import.md).
 
 | Sont dans le fichier | N’y sont pas |
 |---|---|

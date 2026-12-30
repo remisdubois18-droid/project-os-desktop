@@ -50,6 +50,13 @@ Pour une deuxième condition, cliquez sur **Ajouter une condition**. Choisissez 
 **À savoir :**
 
 - **Choisir un modèle…** prépare la condition d’une règle courante, comme la criticité ou le fournisseur. Ajoutez vous-même l’effet.
+- Le modèle cherche une question de la fiche du projet dont le nom contient un de ces mots :
+  - **Criticité** : la question cochée **Criticité du projet**, sinon « criticité », « urgence » ou « priorité ». C’est une liste de deux réponses ou plus ;
+  - **Type de projet** : « type ». C’est aussi une liste de deux réponses ou plus ;
+  - **Budget** : « budget », « coût » ou « montant ». La réponse est un nombre ou un texte ;
+  - **Fournisseur** : « fournisseur » ou « prestataire ». La réponse est oui ou non, ou une liste avec « Oui » ;
+  - **Données personnelles** : « données personnelles » ou « RGPD ». La réponse est oui ou non, ou une liste avec « Oui ».
+- **Décision d’un point** ne cherche aucune question : il prend le premier point de validation de la méthode qu’aucune règle n’ajoute ni ne retire.
 - Si deux règles se contredisent, « obligatoire » l’emporte sur « facultatif », et « ajouté » sur « retiré ». L’écran le dit.
 - Tant que le projet n’a pas répondu à un nombre ou à une date, la comparaison reste sans effet.
 - « Est ajouté » retire l’élément du départ : le projet ne le demande que quand la règle joue. Sur la fiche de l’élément, **Dans le projet** affiche alors « Seulement si une règle l’ajoute ».

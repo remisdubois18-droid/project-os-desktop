@@ -51,6 +51,8 @@ déplier. **Retour aux méthodes** ramène à la galerie.
 - **Copier**, **Nouvelle version**, **Exporter…** et **Archiver la version…** font la même chose que sur la carte.
 - **Fiche à imprimer…** écrit tout le contenu en PDF ou en Excel, à lire sans Project OS. Les règles et les rôles de la méthode se lisent là,
   pas sur la page.
+- Le bloc **Documents attendus et leurs modèles** relie un modèle à chaque document, ou en crée un. Aucune nouvelle version n’est
+  nécessaire. Il paraît si la méthode demande des documents.
 - Le bloc **Versions** liste toutes les versions de la méthode. Il paraît dès qu’il y en a deux.
 - Le bloc **Projets** dit quels projets suivent la méthode, et dans quelle version. Il permet aussi de passer plusieurs projets
   ensemble à une nouvelle version.
@@ -282,6 +284,18 @@ fiche.
 - **Ne plus proposer** retire une option des nouvelles saisies. Les éléments qui la portent la gardent.
 - L’onglet **Champs du projet** règle de la même façon la fiche du projet.
 
+### Donner une criticité aux projets
+
+La criticité dit l’importance d’un projet, par exemple « Faible », « Moyenne » ou « Forte ». Une règle peut ensuite demander plus aux projets
+importants.
+
+1. Dans l’onglet **Champs du projet**, ouvrez une question de type **Liste (un choix)**.
+2. Rangez ses choix du plus bas au plus haut.
+3. Cochez **Criticité du projet**. Dessous, l’écran montre les niveaux et ce que veut dire « au moins ».
+4. Écrivez la règle : voir « Règles de la méthode » plus bas.
+
+Une méthode n’a qu’une criticité. **Ne plus utiliser cette question comme criticité** l’enlève, et la question reste.
+
 ### Régler un type
 
 Un nouveau type s’ouvre sur l’onglet **Identité et usages**. Vérifiez-y ces points :
@@ -289,6 +303,7 @@ Un nouveau type s’ouvre sur l’onglet **Identité et usages**. Vérifiez-y ce
 - Le **Libellé au pluriel**, proposé par le Studio (« Bureau » → « Bureaux »). Corrigez-le au besoin : il ne suit pas un changement
   de libellé.
 - Le préfixe des références : « A » donne par exemple A-12.
+- Le **Libellé du titre (facultatif)** : le mot écrit au-dessus du titre dans la fiche, par exemple « Objet ». Vide, c’est « Titre ».
 - Les **Statuts** que suivent ses éléments. Un type peut n’en avoir aucun.
 - Les **Rôles des champs**, qui disent aux vues quel champ lire, par exemple pour l’échéance.
 
@@ -537,11 +552,15 @@ Une étape peut demander des documents et des réunions. Le projet les affiche e
 - **Obligation** : tout est facultatif au départ. Choisissez « Obligatoire » pour que le jalon l’exige.
   Si l’étape n’a ni jalon de sortie réglé ni point de validation, c’est un simple rappel.
 - **Demandé pour** choisit où l’attente est contrôlée : à la sortie de l’étape ou à un point de validation.
+- **Création dans le projet** laisse une personne créer l’élément, ou le crée d’office au début de l’étape. Un élément facultatif peut aussi
+  l’être quand il devient obligatoire. Pour une réunion, **Date proposée** compte les jours de travail après sa création.
 - **Modèle de document** relie le document au modèle qui sert à le rédiger. **Créer son modèle** en ouvre un neuf, déjà relié. Vous l’écrivez, puis vous revenez à la méthode. À la publication, cochez-le pour le publier en même temps.
 
 ![Documents à fournir : un cahier des charges obligatoire, un dossier facultatif](images/img-studio-documents.webp)
 
-Ce que la fin du projet demande se règle dans le panneau de la dernière étape.
+Ce que la fin du projet demande se règle dans le panneau de la dernière étape. Ce qui y est créé d’office l’est au début de cette étape.
+
+Le bloc **Activités** du panneau se lit seulement. Il montre les types d’éléments attendus dans l’étape et les éléments proposés au départ.
 
 **À savoir :** au départ, une réunion ne se termine qu’avec les présences indiquées. Pour changer cela, décochez
 **Contrôler les présences à la fin d’une réunion**, dans le panneau de la première étape.

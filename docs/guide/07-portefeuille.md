@@ -292,6 +292,8 @@ Pour réserver plusieurs dates en une fois :
 
 1. Dans **Répétition**, choisissez **Chaque semaine**, **Toutes les 2 semaines** ou **Chaque mois, le même jour de la semaine**.
 2. Donnez la dernière date dans **Jusqu’au**. La fenêtre dit combien de dates seront réservées.
+   **Sauter les jours non travaillés** est déjà coché : une date qui tombe un week-end, un jour férié ou un jour de fermeture n’est pas
+   réservée. La première date, choisie par vous, l’est toujours.
 3. Si certaines sont déjà prises, choisissez de réserver les dates libres seulement, ou toutes quand même.
 
 Pour une réunion qui se répète, cochez **Réserver aussi pour les réunions suivantes de la série** : chacune est réservée à ses heures.
