@@ -268,6 +268,7 @@ test('images du guide : les réglages du Studio', async () => {
     await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
     await ouvrirProjet(page, 'Refonte du site');
     await ongletProjet(page, 'Fiche projet');
+    await page.getByRole('button', { name: 'Version de la méthode', exact: true }).click();
     await page.getByRole('button', { name: 'Examiner le passage à la version 1.1.0' }).click();
     await dialog.getByLabel(/«\sÀ revoir\s» \(2 éléments\) devient/).selectOption({ label: 'En relecture' });
     const passer = dialog.getByRole('button', { name: 'Passer à la version 1.1.0' });
