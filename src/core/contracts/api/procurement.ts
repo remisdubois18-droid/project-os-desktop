@@ -22,6 +22,7 @@ import { z } from 'zod';
 import type { Item } from '../entities';
 import type { Issue } from '../errors';
 import type { StateCategory } from '../method';
+import type { VatRoundings } from './finance';
 import { idSchema, jsonDocumentSchema, METHOD_DEFINITION_MAX_BYTES, revSchema, type ModuleApi } from './common';
 
 /* ------------------------------------------------------------------ Configuration (bloc `modules.procurement`) */
@@ -479,6 +480,7 @@ export type ProcurementAlertKind =
   | 'paid_not_closed'
   | 'agreement_changed'
   | 'paid_over_due'
+  | 'paid_ahead'
   | 'retention_due'
   | 'delivery_late'
   | 'order_not_placed'
@@ -559,8 +561,10 @@ export interface ProcurementFeedLine {
    * de factures liées : « dont payé : non connu » ; entre 0 et ce nombre : « dont payé : N € ; k factures d'un type sans date de paiement ».
    */
   paidUnknownCount: number;
-  /** D-1216 : montants de ces pièces convertis d'une base de TVA à l'autre, donc arrondis à part ; absent sans conversion. */
-  converted?: number;
+  /** D-1216 : arrondis de TVA de ces pièces, par mesure ; absent sans conversion. */
+  converted?: VatRoundings;
+  /** D-1215 : avoirs qui baissent le prix (`priceCredits`) ; absent sans avoir. */
+  credited?: number;
   sources: ProcurementFeedSource[];
   /** Nombres et libellés de champs seulement. */
   explanation: string;

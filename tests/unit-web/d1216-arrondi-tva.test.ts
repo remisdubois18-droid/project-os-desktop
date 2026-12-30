@@ -61,6 +61,38 @@ describe('arrondi de la TVA (D-1216)', () => {
     expect(projectBudget(def, items, {}).lines[0]!.overruns).toEqual(['actual']);
   });
 
+  it('l’écart admis ne compte que les deux montants comparés : beaucoup de petites factures ne cachent pas une commande trop chère', () => {
+    const items = project(100, Array.from({ length: 40 }, () => 1.2));
+    items[2]!.fields.montant = 100.24;
+    const { budget } = read(items, 100);
+    expect(budget.totals).toMatchObject({ planned: 83.33, committed: 83.53 });
+    expect(budget.lines[0]!.overruns).toEqual(['committed']);
+    expect(budget.variances.committed).toBe(-0.2);
+    expect(budget.explanations.find((e) => e.key === 'variance_committed')!.text).toContain('(négatif : dépassement)');
+    expect(budget.lines[0]!.converted).toEqual({ planned: 1, committed: 1, actual: 40, forecast: 1 });
+    // Une autre ligne où prévu et commandé sont égaux n'élargit pas l'écart admis sur le total.
+    const quiet = Array.from({ length: 30 }, () => project(50, []).slice(1)).flat();
+    expect(read([...items, ...quiet], 9000).budget.variances.committed).toBe(-0.2);
+  });
+
+  it('un avoir rend sa somme au « reste disponible » et à la réserve, au centime malgré l’arrondi', () => {
+    const [market, line, order, invoice] = project(100, [100]);
+    line!.fields.categorie = 'reserve';
+    const credit = item('facture', { ...invoice!.fields, montant: -30.01, outil_avoir: true }, 'close');
+    const budget = projectBudget(def, [market!, line!, order!, invoice!, credit], { ...VAT, enveloppe_budgetaire: 100 });
+    expect(budget.lines[0]).toMatchObject({ committed: 83.33, actual: 58.32, credited: 25.01, toPay: 0, forecast: 58.32 });
+    expect(budgetHeadline(budget).parts.find((p) => p.key === 'remaining')!.value).toBe(25.01);
+    expect(budget.reserve).toEqual({ planned: 83.33, remaining: 25.01 });
+  });
+
+  it('un virement converti s’arrondit lui aussi', () => {
+    const [from, to] = [item('ligne_budgetaire', { montant_prevu: 100 }, null), item('ligne_budgetaire', { montant_prevu: 0 }, null)];
+    const order = item('commande', { montant: 100.02, ligne_budgetaire: to.id }, 'en_cours');
+    const moves = [1, 2, 3].map(() => item('virement', { ligne_origine: from.id, ligne_arrivee: to.id, montant: 33.34 }, 'valide'));
+    const line = projectBudget(def, [from, to, order, ...moves], VAT).lines.find((l) => l.id === to.id)!;
+    expect(line).toMatchObject({ planned: 83.34, committed: 83.35, overruns: [], toCommit: 0, converted: { planned: 4, committed: 1 } });
+  });
+
   it('l’écart admis suit le nombre de montants convertis', () => {
     expect([0, 1, 2, 3, 10].map(vatSlack)).toEqual([0, 0.01, 0.01, 0.02, 0.05]);
     expect(exceeds(100.01, 100)).toBe(true);

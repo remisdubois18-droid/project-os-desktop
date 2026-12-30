@@ -28,6 +28,7 @@ import { formatMoney, roundAmount } from '../finance/format';
 import { withUnit } from '../domain/spacing';
 import { agreementChange, agreementHolds, signingOf, type AgreementEvent } from './agreement';
 import { invoiceAmounts, num } from './amounts';
+import { priceCredits } from './credit-notes';
 import { installmentsTotal } from './payments';
 import { invoicePay } from './invoice-pay';
 import { basisCurrency, type Vat } from '../vat';
@@ -207,7 +208,8 @@ export function computeFollowUp(def: MethodDefinition, config: ProcurementConfig
       const delivery: DeliveryStatus | null =
         lines.length === 0 ? null : open.length > 0 ? (started || open.length < lines.length ? 'partial' : 'waiting') : lines.some((l) => l.status === 'closed') ? 'closed' : 'received';
       const invoices = invoicePieces.filter((f) => f.previousId === p.id);
-      const invoiced = roundAmount(total(invoices.map((f) => f.net ?? 0)));
+      // Un avoir qui baisse le prix laisse la commande facturée en entier (D-1215).
+      const invoiced = roundAmount(total(invoices.map((f) => f.net ?? 0)) + priceCredits(invoices.map((f) => ({ amount: f.net ?? 0, credit: f.credit === true, orderId: p.id }))));
       const invoicedShare = p.amount !== null && p.amount > 0 ? invoiced / p.amount : null;
       const receivedShare = linesTotal !== null && linesTotal > 0 ? total(lines.map((l) => Math.min(l.accepted, l.quantity!) * l.unitPrice!)) / linesTotal : null;
       const dates = open.flatMap((l) => (l.expected ? [l.expected] : [])).sort();
@@ -250,6 +252,8 @@ export function computeFollowUp(def: MethodDefinition, config: ProcurementConfig
         const [had, asked] = pay ? [pay, pay.toPay] : [{ partPaid, lastPaid: p.lastPaid }, amounts.toPay];
         const given = roundAmount(had.partPaid + (had.lastPaid ?? 0));
         if (given > 0 && asked !== null && given > asked) push(p, 'warning', 'paid_over_due', `${money(given, payCurrency)} déjà payés pour ${money(asked, payCurrency)} à payer : à vérifier par une personne.`);
+        // La fiche accepte toute date (D-1221) : écrite d'avance, elle compte déjà dans le payé, et cela se dit.
+        if (p.paidDate !== null && isIsoDate(today) && p.paidDate > today) push(p, 'warning', 'paid_ahead', `${p.credit ? 'réglé' : 'payée'} le ${formatDateFr(p.paidDate)}, une date à venir : la somme compte déjà dans le payé. Corrigez la date, ou retirez-la si rien n’est encore payé.`);
         if (approved === false && (p.paidDate !== null || partPaid > 0)) push(p, 'warning', 'paid_without_approval', `${p.paidDate !== null ? 'date de paiement écrite' : 'paiement partiel écrit'} sans « bon à payer » : à vérifier par une personne.`);
         // La clôture attend la date et le statut (D-778) : une date écrite seule sur la fiche laissait la facture à moitié payée.
         else if (p.paidDate !== null && st && st.category !== 'done' && doneLabel && !change) push(p, 'warning', 'paid_not_closed', `date de paiement écrite, mais le statut est encore « ${st.label} ». Passez-la à « ${doneLabel} ».`);

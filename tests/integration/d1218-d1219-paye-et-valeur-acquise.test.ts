@@ -9,7 +9,7 @@ import type { ProcurementConfig } from '../../src/core/contracts/api/procurement
 import type { FieldValues, Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { addDays } from '../../src/core/domain/dates';
-import { payInvoice, payPart, type GestureCall } from '../../src/core/procurement';
+import { addCreditNote, payInvoice, payPart, type GestureCall } from '../../src/core/procurement';
 import { passerCommande } from '../helpers/achats';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -119,6 +119,11 @@ describe('D-1219 — une facture payée ne manque plus au budget en silence', ()
     const alert = (await budget()).alerts[0]!;
     expect(alert.message.replace(/\s/g, ' ')).toBe('2 factures payées ne sont rattachées à aucune ligne du budget : 360,00 € ne comptent pas dans le payé.');
     expect(alert.itemIds).toEqual([a.id, part.id]);
+    // Un avoir réglé se nomme à part, et vient en moins.
+    const credit = await addCreditNote(call, projectId, cfg(), null, { title: 'Avoir', amount: 10 });
+    await app.call('items.transition', { id: credit.id, rev: credit.rev, to: 'bon_a_payer' });
+    await payInvoice(call, def, cfg(), await get(credit.id), -10, addDays(today, -1));
+    expect((await budget()).alerts[0]!.message.replace(/\s/g, ' ')).toBe('2 factures payées et 1 avoir réglé ne sont rattachés à aucune ligne du budget : 350,00 € ne comptent pas dans le payé.');
   }, 60_000);
 
   it('un projet sans ligne de budget n’est pas dérangé', async () => {

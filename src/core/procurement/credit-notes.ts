@@ -37,6 +37,29 @@ export const creditToolFieldDef = (key: string): FieldDef | undefined => (key ==
 
 export const isCreditNote = (fields: FieldValues): boolean => fields[CREDIT_FIELD] === true;
 
+/** Facture ou avoir d'une même commande ou d'une même ligne : ce qu'il compte, avec son signe. */
+export interface Billed {
+  amount: number;
+  credit: boolean;
+  orderId: string | null;
+}
+
+/**
+ * Parmi ces pièces, la somme (positive) des avoirs qui **baissent le prix** : ce qui est commandé ne sera pas payé en entier. Un avoir du montant
+ * d'une facture de la même commande l'annule, d'ordinaire pour la refaire : la commande reste alors à facturer, et lui ne baisse rien.
+ */
+export function priceCredits(list: readonly Billed[]): number {
+  const bills = list.filter((x) => !x.credit && x.amount > 0);
+  let sum = 0;
+  for (const credit of list.filter((x) => x.credit && x.amount < 0)) {
+    // Un centime : l'arrondi de la TVA, chacun converti de son côté.
+    const same = bills.findIndex((b) => b.orderId === credit.orderId && Math.abs(b.amount + credit.amount) < 0.011);
+    if (same >= 0) bills.splice(same, 1);
+    else sum = roundAmount(sum - credit.amount);
+  }
+  return sum;
+}
+
 /** Le type tel qu'il vaut pour cet élément : un avoir porte son nom, et son montant s'écrit avec le signe moins. Le même type pour tout autre élément. */
 export function typeForItem(def: MethodDefinition, type: ObjectTypeDef, fields: FieldValues): ObjectTypeDef {
   if (!isCreditNote(fields)) return type;
@@ -94,13 +117,31 @@ export function creditNoteFields(cfg: ProcurementPieceTypeConfig, invoice: Pick<
   return fields;
 }
 
+/** Ce que désigne la facture est à la corbeille ou effacé : l'avoir ne peut pas le désigner. `free` : un fournisseur peut être un simple texte, jamais « parti ». */
+async function isGone(call: GestureCall, value: FieldValues[string] | undefined, free: boolean): Promise<boolean> {
+  if (typeof value !== 'string' || value === '') return false;
+  try {
+    return !!(await call('items.get', { id: value })).deletedAt;
+  } catch (e) {
+    if (free) return false;
+    if ((e as { code?: unknown }).code === 'NOT_FOUND') return true;
+    throw e;
+  }
+}
+
+/** Ce que la facture désigne et que l'avoir n'a pas pu reprendre, à dire à la personne : clés de champ. */
+export const leftOnInvoice = (cfg: ProcurementPieceTypeConfig, invoice: Pick<Item, 'fields'>, made: Pick<Item, 'fields'>): string[] =>
+  Object.keys(defined(Object.fromEntries(sharedKeys(cfg).map((k) => [k, invoice.fields[k] ?? null])))).filter((k) => made.fields[k] === undefined || made.fields[k] === null);
+
 /**
  * Ajoute un avoir, relié à sa facture quand elle est connue (`invoice`, du même projet). Deux écritures : l'appelant passe l'appel d'un lot. La
  * facture n'est pas modifiée : l'avoir se vérifie puis se règle comme elle, remboursé ou déduit d'un paiement.
  */
 export async function addCreditNote(call: GestureCall, projectId: string, cfg: ProcurementPieceTypeConfig, invoice: Pick<Item, 'id' | 'fields'> | null, input: CreditNoteInput, vat: Vat | null = null): Promise<Item> {
   if (cfg.kind !== 'invoice') throw new PosError('VALIDATION', 'Un avoir s’ajoute sur une facture.');
-  const made = await call('items.create', { projectId, typeKey: cfg.typeKey, title: input.title, fields: creditNoteFields(cfg, invoice, input, vat) });
+  const fields = creditNoteFields(cfg, invoice, input, vat);
+  for (const key of sharedKeys(cfg)) if (input.fields?.[key] === undefined && (await isGone(call, fields[key], key === cfg.supplierField))) delete fields[key];
+  const made = await call('items.create', { projectId, typeKey: cfg.typeKey, title: input.title, fields });
   if (invoice) await call('links.create', { projectId, fromId: made.id, toId: invoice.id, kind: LINK });
   return made;
 }

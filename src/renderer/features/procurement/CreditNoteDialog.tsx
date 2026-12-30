@@ -4,8 +4,9 @@ import type { ProcurementPieceRow, ProcurementPieceTypeConfig } from '../../../c
 import type { Item } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
 import { TEXT_MAX } from '../../../core/domain/fields';
+import { findType } from '../../../core/domain/method-model';
 import { formatMoney, roundAmount } from '../../../core/finance/format';
-import { addCreditNote, num } from '../../../core/procurement';
+import { addCreditNote, leftOnInvoice, num } from '../../../core/procurement';
 import { basisCurrency, itemVat, vatOf } from '../../../core/vat';
 import { withBatch } from '../../api/client';
 import { Dialog } from '../../components/gesture-dialog';
@@ -31,7 +32,11 @@ export function CreditNoteDialog({ ctx, cfg, piece, item, currency, onClose }: {
   const send = async () => {
     const done = await runner.run(
       () => withBatch((c) => addCreditNote(c, ctx.project.id, cfg, item, { title: title.trim(), amount: amount!, date }, vat)),
-      (made) => `Avoir ${made.ref} ajouté : ${formatMoney(-amount!)} ${unit}.`,
+      (made) => {
+        const type = findType(ctx.method.definition, cfg.typeKey);
+        const lost = leftOnInvoice(cfg, item, made).map((k) => `« ${type?.fields.find((f) => f.key === k)?.label ?? k} »`);
+        return `Avoir ${made.ref} ajouté : ${formatMoney(-amount!)} ${unit}.${lost.length > 0 ? ` À la corbeille, donc non repris de la facture : ${lost.join(', ')}.` : ''}`;
+      },
     );
     if (done) onClose(true);
   };

@@ -7,9 +7,13 @@ import type { FieldValues, Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { toolFieldDef } from '../../src/core/domain/tool-fields';
 import { findType } from '../../src/core/domain/method-model';
-import { addCreditNote, creditNoteFields, CREDIT_FIELD, payInvoice, payPart, typeForItem, type GestureCall } from '../../src/core/procurement';
+import { planSheetSync } from '../../src/core/connectors';
+import { buildPlan, readTable } from '../../src/core/imports';
+import { boardContentFromSource } from '../../src/core/domain/board-copy';
+import { addCreditNote, creditNoteFields, CREDIT_FIELD, leftOnInvoice, payInvoice, payPart, priceCredits, typeForItem, type GestureCall } from '../../src/core/procurement';
 import { ITEM_VAT, PROJECT_VAT, vatOf } from '../../src/core/vat';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { passerCommande } from '../helpers/achats';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -74,6 +78,127 @@ it('le signe suit la marque : une facture ordinaire refuse le moins, un avoir re
   expect((await put({ montant: -90 })).fields.montant).toBe(-90);
   expect((await put({ [CREDIT_FIELD]: null, montant: 90 })).fields).toEqual({ montant: 90, net_a_payer: 90 });
   expect(toolFieldDef(CREDIT_FIELD)?.label).toBe('Avoir');
+});
+
+/** Ligne, commande et facture payée du même montant ; `credit` y ajoute un avoir, réglé ou non. */
+async function bought(amount: number) {
+  const line = await make('ligne_budgetaire', { montant_prevu: amount });
+  const order = await make('commande', { montant: amount, ligne_budgetaire: line.id });
+  await passerCommande(call as never, order.id);
+  const bill = async (montant: number, date?: string) => {
+    const made = await make('facture', { montant, commande: order.id, ligne_budgetaire: line.id });
+    if (date) {
+      await approve(made.id);
+      await payInvoice(call, def, cfg(), await get(made.id), montant, date);
+    }
+    return made;
+  };
+  const credit = async (invoice: Item, sum: number, date?: string) => {
+    const made = await addCreditNote(call, projectId, cfg(), await get(invoice.id), { title: 'Avoir', amount: sum });
+    if (date) {
+      await approve(made.id);
+      await payInvoice(call, def, cfg(), await get(made.id), -sum, date);
+    }
+    return made;
+  };
+  const row = async () => (await budget()).lines.find((l) => l.id === line.id)!;
+  return { line, order, bill, credit, row };
+}
+
+it('un avoir qui baisse le prix n’est ni attendu ni à payer : le coût final baisse, le commandé montré reste', async () => {
+  const { bill, credit, row, order } = await bought(1000);
+  const invoice = await bill(500, '2026-02-10');
+  const made = await credit(invoice, 100);
+  // Pas encore réglé : 500 payés, il reste 500 à payer moins 100 à recevoir.
+  expect(await row()).toMatchObject({ committed: 1000, actual: 500, toPay: 400, forecast: 900, credited: 100, estimateSource: 'committed', forecastVariance: 100 });
+  await approve(made.id);
+  await payInvoice(call, def, cfg(), await get(made.id), -100, '2026-03-05');
+  expect(await row()).toMatchObject({ committed: 1000, actual: 400, toPay: 500, forecast: 900 });
+  await bill(500, '2026-04-10');
+  expect(await row()).toMatchObject({ committed: 1000, actual: 900, toPay: 0, forecast: 900, paidOverrun: null });
+  const b = await budget();
+  expect(b.alerts).toEqual([]);
+  expect(b.outlook!.explanations.find((e) => e.key === 'to_pay')!.text).toContain('sans les avoirs reçus (100,00');
+  expect((await summary()).orders!.find((o) => o.id === order.id)).toMatchObject({ invoicedShare: 1 });
+});
+
+it('un avoir qui annule sa facture laisse la commande à facturer ; la facture refaite compte en entier', async () => {
+  const { bill, credit, row, order } = await bought(1000);
+  await credit(await bill(1000, '2026-02-10'), 1000, '2026-02-20');
+  expect(await row()).toMatchObject({ actual: 0, toPay: 1000, forecast: 1000 });
+  expect((await summary()).orders!.find((o) => o.id === order.id)).toMatchObject({ invoicedShare: 0 });
+  await bill(1000, '2026-03-10');
+  expect(await row()).toMatchObject({ actual: 1000, toPay: 0, forecast: 1000 });
+  expect((await summary()).orders!.find((o) => o.id === order.id)).toMatchObject({ invoicedShare: 1 });
+});
+
+it('un avoir sur une facture trop élevée, puis le reste facturé : rien ne manque au coût final', async () => {
+  const { bill, credit, row } = await bought(1000);
+  await credit(await bill(600, '2026-02-10'), 100, '2026-02-20');
+  await bill(500);
+  expect(await row()).toMatchObject({ actual: 500, toPay: 500, forecast: 1000 });
+});
+
+it('quels avoirs baissent le prix', () => {
+  const bill = (amount: number, orderId: string | null = 'a') => ({ amount, credit: amount < 0, orderId });
+  expect(priceCredits([])).toBe(0);
+  expect(priceCredits([bill(1000), bill(-100), bill(-50)])).toBe(150);
+  expect(priceCredits([bill(1000), bill(-1000), bill(-1000)])).toBe(1000);
+  expect(priceCredits([bill(1000, 'a'), bill(-1000, 'b')])).toBe(1000);
+  expect(priceCredits([bill(83.33), bill(-83.34)])).toBe(0);
+});
+
+it('commande ou ligne à la corbeille : l’avoir s’ajoute sans elles, et cela se dit', async () => {
+  const { bill, order, line } = await bought(300);
+  const invoice = await get((await bill(300)).id);
+  for (const id of [order.id, line.id]) await app.call('items.delete', { id, rev: (await get(id)).rev });
+  const made = await addCreditNote(call, projectId, cfg(), invoice, { title: 'Avoir', amount: 50 });
+  expect(made.fields).toEqual({ montant: -50, net_a_payer: -50, [CREDIT_FIELD]: true });
+  expect(leftOnInvoice(cfg(), invoice, made)).toEqual(['commande', 'ligne_budgetaire']);
+});
+
+it('une date de paiement à venir, écrite dans la fiche, est signalée', async () => {
+  const { bill, credit } = await bought(300);
+  const invoice = await bill(300);
+  await app.call('items.update', { id: invoice.id, rev: (await get(invoice.id)).rev, fields: { date_paiement: '2999-01-01' } });
+  const made = await credit(invoice, 50);
+  await app.call('items.update', { id: made.id, rev: (await get(made.id)).rev, fields: { date_paiement: '2999-01-01' } });
+  const ahead = (await summary()).alerts.filter((a) => a.kind === 'paid_ahead');
+  expect(ahead.map((a) => a.itemId)).toEqual([invoice.id, made.id]);
+  expect(ahead[0]!.message).toContain('payée le 01/01/2999, une date à venir');
+  expect(ahead[1]!.message).toContain('réglé le 01/01/2999');
+});
+
+it('la liste des factures relue depuis un fichier garde l’avoir, avec son signe', async () => {
+  const { bill, credit } = await bought(300);
+  const invoice = await bill(300);
+  const made = await credit(invoice, 50);
+  const items = await app.call('items.list', { projectId });
+  const type = findType(def, 'facture')!;
+  const label = type.fields.find((f) => f.key === 'montant')!.label;
+  const table = (amount: string) => readTable([['Référence', 'Titre', label], [invoice.ref, invoice.title, '300'], [made.ref, made.title, amount]].map((r) => r.join(';')).join('\n'), ';');
+  const read = (amount: string) => buildPlan({ table: table(amount), def, type, existing: items, currentPhase: null, settings: { mapping: ['ref', 'title', 'field:montant'] }, fileName: 'factures.csv' }).rows.map((r) => [r.status, r.errors.length, r.patch]);
+  expect(read('-50')).toEqual([['unchanged', 0, {}], ['unchanged', 0, {}]]);
+  expect(read('-80')[1]).toEqual(['update', 0, { montant: -80 }]);
+  expect(read('80')[1]).toEqual(['error', 1, {}]);
+  const synced = (amount: string) =>
+    planSheetSync({ def, type, config: { typeKey: 'facture', idColumn: 'Référence', fields: [{ target: 'title', column: 'Titre', master: 'file' }, { target: 'field:montant', column: label, master: 'file' }] }, table: table(amount), items, links: [], first: true, choices: {}, projectWritable: true, fileName: 'factures.csv', currentPhase: null }).rows.map((r) => [r.status, r.errors.length]);
+  expect(synced('-50').map((r) => r[1])).toEqual([0, 0]);
+  expect(synced('-80')).toEqual([synced('-50')[0], ['update', 0]]);
+  expect(synced('80')[1]).toEqual(['error', 1]);
+});
+
+it('une proposition change le montant d’un avoir avec son signe ; un tableau copié avec ses cartes le garde', async () => {
+  const made = await addCreditNote(call, projectId, cfg(), null, { title: 'Avoir', amount: 50 });
+  const propose = (montant: number) => app.call('proposals.create', { projectId, sourceKind: 'extension', sourceExcerpt: 'Extension « essai » 1.0.0', kind: 'update', itemId: made.id, baseRev: made.rev, payload: { fields: { montant } } } as never);
+  await expect(propose(70)).rejects.toMatchObject({ code: 'VALIDATION' });
+  const { item } = await app.call('proposals.accept', { id: ((await propose(-70)) as { id: string }).id });
+  expect(item.fields).toMatchObject({ montant: -70, [CREDIT_FIELD]: true });
+  const none = new Set<string>();
+  const copy = boardContentFromSource({ items: [item], types: def.objectTypes, columns: [], placements: [], limits: [], archivedColumnIds: none, archivedCardIds: none, intakeId: null, labels: [], assignments: [], templates: [], listsOf: new Map(), typeKeys: ['facture'], withCards: true });
+  if (!copy.ok) throw new Error(copy.message);
+  const card = copy.content.cards[0]!;
+  expect((await app.call('items.create', { projectId, typeKey: 'facture', title: card.title, fields: card.fields })).fields).toEqual(item.fields);
 });
 
 it('sans facture d’origine : aucune relation, aucune alerte « sans commande »', async () => {

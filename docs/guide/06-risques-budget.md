@@ -392,7 +392,7 @@ estimé, la quantité et le prix unitaire. Si le montant prévu est vide, il est
 ### Lire la rubrique
 
 En tête, de grands chiffres donnent l’enveloppe, le prévu, le commandé et le payé. Le **Reste disponible** est l’enveloppe, moins ce qui est
-commandé ou payé. Une barre montre la part de l’enveloppe déjà utilisée.
+commandé ou payé. Un avoir reçu lui rend sa somme. Une barre montre la part de l’enveloppe déjà utilisée.
 
 L’enveloppe est le montant total dont le projet dispose. Elle se saisit dans la fiche projet ; un lien y mène tant qu’elle est vide. Le champ
 s’appelle **Budget envisagé** dans la Méthode simple, la Méthode par phases et les méthodes par type de projet. Les méthodes prêtes par façon
@@ -411,6 +411,7 @@ des lignes est large : faites-le défiler vers la droite pour voir toutes ses co
 | **Attention** | Une ligne a un montant commandé ou payé, mais pas de montant prévu |
 | **Attention** | Un virement validé ne peut pas être compté |
 | **Attention** | Les commandes ou factures liées donnent un autre montant que la ligne |
+| **Attention** | Des factures payées ne sont rattachées à aucune ligne : elles manquent au payé |
 
 En bas, **Détail des calculs** s’ouvre d’un clic. Il range les écarts, la prévision, les graphiques et les tableaux. Son titre donne le nombre
 d’alertes qu’il contient. **Comment c’est calculé** explique chaque chiffre.
@@ -497,7 +498,7 @@ La section **Prévision**, sous **Détail des calculs**, estime ce que le projet
 Pour chaque ligne, le coût final estimé prend le premier montant connu, dans cet ordre :
 
 1. le coût final estimé que vous avez saisi ;
-2. le montant commandé, s’il y en a un ;
+2. le montant commandé, s’il y en a un, moins les [avoirs](#ajouter-un-avoir) qui baissent le prix ;
 3. le montant du devis ;
 4. le montant prévu.
 
@@ -573,6 +574,7 @@ Une dépense suit une autre règle ? Ouvrez sa fiche, puis **Changer la TVA de c
 - Les montants écrits dans les fiches ne changent jamais. Seul l’affichage est converti.
 - Un article reprend la TVA de sa commande, un avenant celle de son marché.
 - Une facture se paie toujours en TTC, même dans un projet suivi en HT. Un accord porte aussi sur le TTC.
+- Chaque montant converti est arrondi au centime. Un écart qui vient de cet arrondi n’ouvre aucune alerte.
 - Pour revenir en arrière, choisissez **Ne pas gérer la TVA** dans la même fenêtre.
 - Le logiciel ne remplace pas une comptabilité : il ne calcule ni TVA à récupérer, ni autoliquidation.
 
@@ -584,6 +586,9 @@ Dans la Méthode par phases, une commande ou une facture a un champ **Ligne budg
 - le **payé** devient le total de ses factures qui ont une **date de paiement**.
 
 Une facture sans date de paiement n’est pas comptée comme payée. Un devis n’est jamais compté. Les pièces annulées non plus.
+
+Une facture sans ligne prend celle de sa commande. Si sa commande n’en a pas non plus, le budget l’écrit dans ses alertes, avec la somme qui manque et un lien vers la facture.
+Ouvrez-la, puis choisissez sa **Ligne budgétaire**.
 
 Sous la ligne, une phrase donne le nombre de commandes, le montant facturé et la part payée.
 
@@ -737,7 +742,8 @@ référence, le calcul suit les dates actuelles : une tâche repoussée n’y mo
 | **Indice de coût (CPI)** | Valeur acquise ÷ coût réel ; moins de 1 : plus cher que prévu |
 | **Indice de délai (SPI)** | Valeur acquise ÷ valeur planifiée ; moins de 1 : en retard sur le prévu |
 
-Une ligne du budget compte à sa date : son prévu à celle de la référence, son payé à sa date actuelle. Son prévu est acquis quand elle est terminée, par exemple au statut « Payée ».
+Le prévu d’une ligne du budget compte à sa date dans la référence, sinon à celle de son paiement prévu. Il est acquis quand la ligne est terminée, par exemple au statut « Payée ».
+Côté payé, chaque facture liée compte le jour de son paiement. Un payé saisi sur la ligne compte à la date de la ligne.
 
 Sous ces chiffres, **Règle de calcul** explique chaque montant. Vous y trouvez aussi l’écart de coût, l’écart de délai et la **projection par
 la valeur acquise** : le budget à l’achèvement ÷ l’indice de coût. Elle peut différer du **coût final estimé** de la prévision, qui suit sa
@@ -1428,7 +1434,10 @@ Chaque offre est un devis du projet. Il en faut au moins deux.
 
 La date de paiement est déjà écrite sur la fiche ? Le bouton **Passer à « Payée »** finit le geste. La clôture du projet attend la date et le statut.
 
-Vous payez en plusieurs fois ? Écrivez la somme payée ce jour-là. La facture reste à payer pour le reste, et chaque paiement compte dans le budget à sa date.
+Vous payez en plusieurs fois ? Écrivez la somme payée ce jour-là. La facture reste à payer pour le reste, et chaque paiement compte dans le budget à sa date. La fiche de la facture
+montre alors ses paiements et ce qui reste.
+
+La date d’un paiement ne peut pas être à venir. Écrite d’avance dans la fiche, elle ouvre une alerte : la somme compte déjà dans le payé.
 
 Si un montant change après l’accord, l’application le signale. Cliquez sur **Redonner l’accord…** si le nouveau montant vous convient.
 
@@ -1440,6 +1449,23 @@ Si un montant change après l’accord, l’application le signale. Cliquez sur 
 
 Une fois la retenue rendue au fournisseur, cliquez sur **Rendre la retenue…**. Elle compte alors comme payée dans le budget. Un projet clos ne rappelle plus rien : rendez la retenue avant, ou rouvrez
 le projet.
+
+### Ajouter un avoir
+
+Le fournisseur vous rend une somme, ou baisse sa facture ? Notez son avoir. La facture, elle, ne change pas.
+
+1. Dans **Factures**, sur la ligne de la facture, cliquez sur **Ajouter un avoir…**.
+2. Écrivez la **Somme rendue**, sans signe. Vérifiez le nom et la date.
+3. Cliquez sur **Ajouter l’avoir**. Il prend la commande, le fournisseur et la ligne de budget de la facture.
+4. Vérifiez-le comme une facture. Quand la somme est remboursée ou déduite d’un paiement, cliquez sur **Régler…**.
+
+L’avoir vient en moins dans les factures, le marché et le budget. S’il baisse le prix, sa somme n’est plus à payer.
+
+**À savoir :**
+
+- Un avoir égal à la facture entière l’annule : la commande reste alors à facturer. Si vous avez tout rendu, annulez aussi la commande.
+- Le montant commandé affiché ne baisse pas.
+- Dans la fiche d’un avoir, le montant s’écrit avec le signe moins.
 
 ### Lire les montants d’un marché
 
@@ -1475,7 +1501,7 @@ En haut du suivi, la liste **Alertes** réunit celles de tous les marchés. **Ou
 | **Alerte** | Le plafond est dépassé, la date limite de préavis est passée ou le montant actuel est négatif |
 | **Attention** | Le facturé dépasse le commandé, ou une facture n’est liée à aucune commande |
 | **Attention** | Une commande est passée ou une facture est reçue alors que le marché n’est pas encore signé |
-| **Attention** | La date de paiement d’une facture est écrite, mais son statut n’a pas suivi |
+| **Attention** | La date de paiement d’une facture est écrite, mais son statut n’a pas suivi, ou cette date est à venir |
 | **Alerte** | L’échéance de paiement d’une facture est passée |
 | **Attention** | Une livraison est en retard, une retenue est à rendre, un ancien matériel n’est pas repris, ou un numéro de série sert deux fois |
 | **Attention**, si la méthode le règle | Le plafond ou le préavis approche, le montant ou la part des avenants atteint la limite fixée |

@@ -21,6 +21,7 @@ function Payments({ projectId, id }: { projectId: string; id: string }) {
   if (!s || !piece || piece.excluded || !follow) return null;
   const f = { ...follow, ...follow.pay };
   const parts = follow.pay?.installments ?? piece.installments;
+  const last = follow.pay ? follow.pay.lastPaid : piece.lastPaid;
   // Une facture simple dit déjà tout dans ses champs.
   if (f.toPay === null || (parts.length === 0 && s.payCurrency === undefined && f.retention === 0)) return null;
   const currency = s.payCurrency ?? s.currency;
@@ -46,7 +47,15 @@ function Payments({ projectId, id }: { projectId: string; id: string }) {
       )}
       <p>
         {f.paid ? (
-          <>Payée{piece.paidDate ? ` le ${formatDateFr(piece.paidDate)}` : ''}.</>
+          <>
+            Payée{piece.paidDate ? ` le ${formatDateFr(piece.paidDate)}` : ''}
+            {parts.length > 0 && last !== null && (
+              <>
+                , dernier paiement de <Money value={last} currency={currency} />
+              </>
+            )}
+            .
+          </>
         ) : (
           <>
             Reste à payer : <strong data-invoice="left"><Money value={f.left} currency={currency} /></strong>

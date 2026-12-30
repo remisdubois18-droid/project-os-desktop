@@ -13,17 +13,19 @@ import type {
   BudgetLine,
   BudgetMeasure,
   BudgetSummary,
+  BudgetTransfers,
   BudgetTypeConfig,
   FinanceConfigState,
+  VatRoundings,
 } from '../contracts/api/finance';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { findState, findType, findWorkflow } from '../domain/method-model';
 import { plural } from '../domain/text';
 import { formatMoney, roundAmount } from './format';
-import { computeTransfers, exceedsPlanned, invalidTransferText, lineOverruns, negativePlannedText, plannedOf } from './budget-transfers';
-import { computeBudgetOutlook, enteredPlannedDate, lineOutlook, paidOverrunAlertKind, paidOverrunMessage } from './budget-outlook';
+import { computeTransfers, exceedsPlanned, invalidTransferText, lineOverruns, negativePlannedText, plannedOf, totalsSlack } from './budget-transfers';
+import { computeBudgetOutlook, enteredPlannedDate, forecastRoundings, lineOutlook, paidOverrunAlertKind, paidOverrunMessage } from './budget-outlook';
 import { lineYearsOutlook } from './budget-years';
-import { convert, exceeds, remainder, trackedCurrency, trackedEnvelope, trackedItems, VAT_BASIS_LABELS, vatOf, vatOfItem, vatSlack, type Vat } from '../vat';
+import { convert, convertedIds, exceeds, remainder, slackBetween, sumRoundings, trackedCurrency, trackedEnvelope, trackedItems, VAT_BASIS_LABELS, vatOf, vatOfItem, type Vat } from '../vat';
 
 const FIELD_OF: Record<BudgetMeasure, keyof BudgetTypeConfig> = { planned: 'plannedField', committed: 'committedField', actual: 'actualField' };
 const MEASURE_NAME: Record<BudgetMeasure, string> = { planned: 'prévu', committed: 'commandé', actual: 'payé' };
@@ -52,10 +54,17 @@ function add(totals: BudgetAmounts, line: BudgetLine): void {
   totals.actual = (cents(totals.actual) + cents(line.actual)) / 100;
 }
 
-const overrun = (t: BudgetAmounts, has: Record<BudgetMeasure, boolean>, slack: number) =>
-  has.planned && ((has.committed && exceedsPlanned(t.committed, t.planned, slack)) || (has.actual && exceedsPlanned(t.actual, t.planned, slack)));
-/** Écart que l'arrondi de la TVA explique sur la somme de ces lignes (D-1216). */
-const convertedIn = (lines: readonly BudgetLine[]): number => lines.reduce((n, l) => n + (l.converted ?? 0), 0);
+const overrun = (t: BudgetAmounts, has: Record<BudgetMeasure, boolean>, lines: readonly Pick<BudgetLine, BudgetMeasure | 'converted'>[]) =>
+  has.planned && (['committed', 'actual'] as const).some((m) => has[m] && exceedsPlanned(t[m], t.planned, totalsSlack(lines, 'planned', m)));
+
+/** Un avoir réglé est de l'argent rendu : il se nomme à part et vient en moins dans la somme. */
+function looseText(loose: readonly { amount: number }[]): string {
+  const credits = loose.filter((x) => x.amount < 0).length;
+  const bills = loose.length - credits;
+  if (credits === 0) return plural(bills, 'facture payée n’est rattachée', 'factures payées ne sont rattachées');
+  if (bills === 0) return plural(credits, 'avoir réglé n’est rattaché', 'avoirs réglés ne sont rattachés');
+  return `${plural(bills, 'facture payée', 'factures payées')} et ${plural(credits, 'avoir réglé', 'avoirs réglés')} ne sont rattachés`;
+}
 
 function emptySummary(state: FinanceConfigState, config: BudgetConfig | undefined): BudgetSummary {
   return {
@@ -211,12 +220,46 @@ export function alignWithPiecesFields(l: Pick<BudgetLine, 'linked' | 'excluded'>
 }
 
 /** Ce que l'écran et l'historique savent de la saisie d'une ligne ; rien quand elle est déjà dans la base du suivi. */
-function lineVat(def: MethodDefinition, vat: Vat | null, item: Item | undefined, pieces: number): Pick<BudgetLine, 'vatRatio' | 'converted'> {
+function lineVat(def: MethodDefinition, vat: Vat | null, item: Item | undefined): Pick<BudgetLine, 'vatRatio'> {
   const x = vat && item && vatOfItem(def, vat, item);
-  const own = vat && x && x.entered !== vat.tracked && x.ratio !== 1 ? { vatRatio: convert(1, x.entered, vat.tracked, x.ratio) } : {};
-  // Le prévu et l'autre montant qu'on lui compare, puis les pièces comptées.
-  const converted = ('vatRatio' in own ? 2 : 0) + pieces;
-  return converted > 0 ? { ...own, converted } : own;
+  return vat && x && x.entered !== vat.tracked && x.ratio !== 1 ? { vatRatio: convert(1, x.entered, vat.tracked, x.ratio) } : {};
+}
+
+/**
+ * D-1216 : arrondis de TVA d'une ligne, mesure par mesure. `own` : la ligne est écrite dans l'autre base ; `moved` : virements convertis ajoutés à son
+ * prévu ; commandé et payé ont ceux de leurs pièces quand elles comptent à la place de la saisie. Partagé avec le portefeuille.
+ */
+export function lineRoundings(line: Record<BudgetMeasure, number | null>, own: boolean, moved: number, pieces: NonNullable<BudgetExtra['lines']>[string] | undefined, counted: { committed: boolean; paid: boolean }): VatRoundings | undefined {
+  const entered = (n: number | null) => (own && n ? 1 : 0);
+  const of = pieces?.converted;
+  return sumRoundings([
+    {
+      planned: entered(line.planned) + moved,
+      committed: counted.committed ? (of?.committed ?? 0) : entered(line.committed),
+      actual: counted.paid ? (of?.actual ?? 0) : entered(line.actual),
+      credited: of?.credited ?? 0,
+    },
+  ]);
+}
+
+/** Virements validés et convertis d'une base de TVA à l'autre, par ligne du budget. */
+export function convertedMoves(transfers: BudgetTransfers | null, turned: ReadonlySet<string>): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const t of transfers?.rows ?? []) {
+    if (t.status !== 'counted' || !turned.has(t.id)) continue;
+    for (const l of [t.from, t.to]) if (l) out.set(l.id, (out.get(l.id) ?? 0) + 1);
+  }
+  return out;
+}
+
+/**
+ * D-1215 : part du commandé que les avoirs retirent de ce qui reste attendu. Jamais plus que ce qui n'est pas encore facturé, avoirs compris : une
+ * facture refaite après un avoir compte en entier.
+ */
+function creditedPart(x: NonNullable<BudgetExtra['lines']>[string] | undefined, committed: number | null): number {
+  const credited = finite(x?.credited) ?? 0;
+  if (committed === null || credited <= 0) return 0;
+  return Math.min(credited, Math.max(0, roundAmount(committed - Math.max(0, finite(x?.actual) ?? 0))));
 }
 
 /**
@@ -236,6 +279,7 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
   const cfgOf = new Map(cfgs.map((c) => [c.typeKey, c]));
 
   const { transfers, net } = computeTransfers(def, config, items);
+  const moved = convertedMoves(transfers, convertedIds(def, raw, vat));
   const reserveKeys = new Set(config.reserveCategories ?? []);
 
   const lines: BudgetLine[] = items
@@ -254,9 +298,13 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
       const enteredCommitted = num(i.fields, cfg.committedField);
       const enteredActual = num(i.fields, cfg.actualField);
       // Audit US-036 : pièces liées comptées à la place de la saisie (une seule source par montant).
-      const { committed, actual } = countedAmounts(linked, cfg, { committed: enteredCommitted, actual: enteredActual });
-      const turned = lineVat(def, vat, written?.get(i.id), linked?.converted ?? 0);
-      const slack = vatSlack(turned.converted ?? 0);
+      const { committed, actual, counted } = countedAmounts(linked, cfg, { committed: enteredCommitted, actual: enteredActual });
+      const turned = lineVat(def, vat, written?.get(i.id));
+      const own = turned.vatRatio !== undefined;
+      const roundings = lineRoundings({ planned, committed, actual }, own, moved.get(i.id) ?? 0, linked, counted);
+      const credited = creditedPart(linked, committed);
+      const outlook = lineOutlook({ type, cfg, fields: i.fields, planned, committed, actual, own, ...(credited > 0 ? { credited } : {}), ...(roundings ? { converted: roundings } : {}) });
+      const converted = sumRoundings([roundings, { forecast: forecastRoundings(outlook.estimateSource, own, roundings, credited > 0) }]);
       return {
         id: i.id,
         ref: i.ref,
@@ -276,12 +324,14 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
         ...(cfg.plannedDateField ? { plannedDate: enteredPlannedDate(cfg, i.fields) } : {}),
         ...(catKey !== null && reserveKeys.has(catKey) ? { reserve: true } : {}),
         excluded: st?.category === 'cancelled',
-        overruns: lineOverruns({ planned, committed, actual }, slack),
-        ...lineOutlook({ type, cfg, fields: i.fields, planned, committed, actual, slack }),
+        overruns: lineOverruns({ planned, committed, actual }, roundings),
+        ...outlook,
         // Sous-étapes 4c-2 et 4c-3 : fin, prévu par année, payé et commandé par année ; pièces datées d'`extra` (pièces d'achat liées) rangées à leurs années.
         ...lineYearsOutlook({ type, cfg, fields: i.fields, planned, committed, actual, ...(linked?.sources ? { sources: linked.sources } : {}) }),
         ...(linked ? { linked: linkedAmounts(linked, cfg, enteredCommitted, enteredActual) } : {}),
         ...turned,
+        ...(converted ? { converted } : {}),
+        ...(credited > 0 ? { credited } : {}),
       };
     })
     .sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
@@ -290,8 +340,8 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
   const excluded = lines.length - counted.length;
   const totals = zero();
   for (const l of counted) add(totals, l);
-  const converted = { lines: convertedIn(counted), envelope: 0 };
-  const slack = vatSlack(converted.lines);
+  let converted = sumRoundings(counted.map((l) => l.converted));
+  const slackOf = (m: 'committed' | 'actual') => totalsSlack(counted, 'planned', m);
 
   const has: Record<BudgetMeasure, boolean> = {
     planned: cfgs.some((c) => c.plannedField),
@@ -321,7 +371,7 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
     explanations.push({ key: m.key, label: `Total ${MEASURE_NAME[m.key]}`, value: totals[m.key], text: `${parts.join(' ; ')} = ${money(totals[m.key])}.` });
   }
   const exact = { committed: roundAmount(totals.planned - totals.committed), actual: roundAmount(totals.planned - totals.actual) };
-  const variances = { committed: remainder(exact.committed, slack), actual: remainder(exact.actual, slack) };
+  const variances = { committed: remainder(exact.committed, slackOf('committed')), actual: remainder(exact.actual, slackOf('actual')) };
   for (const m of ['committed', 'actual'] as const) {
     if (!has.planned || !has[m]) continue;
     const v = variances[m];
@@ -329,7 +379,7 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
       key: `variance_${m}`,
       label: `Écart prévu − ${MEASURE_NAME[m]}`,
       value: v,
-      text: `Total prévu − total ${MEASURE_NAME[m]} = ${money(totals.planned)} − ${money(totals[m])} = ${money(exact[m])}${v !== exact[m] ? ' (arrondi de la TVA, compté pour 0)' : v >= 0 ? ' (marge restante)' : exceedsPlanned(totals[m], totals.planned, slack) ? ' (négatif : dépassement)' : ' (le prévu est négatif)'}.`,
+      text: `Total prévu − total ${MEASURE_NAME[m]} = ${money(totals.planned)} − ${money(totals[m])} = ${money(exact[m])}${v !== exact[m] ? ' (arrondi de la TVA, compté pour 0)' : v >= 0 ? ' (marge restante)' : exceedsPlanned(totals[m], totals.planned, slackOf(m)) ? ' (négatif : dépassement)' : ' (le prévu est négatif)'}.`,
     });
   }
 
@@ -339,7 +389,7 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
     const f = def.projectFields.find((x) => x.key === config.envelopeField);
     const value = trackedEnvelope(vat, num(projectFields, config.envelopeField));
     envelope = { label: f?.label ?? config.envelopeField, value };
-    if (vat && value !== null && vat.entered !== vat.tracked && vat.rate !== 0) converted.envelope = 1;
+    if (vat && value !== null && vat.entered !== vat.tracked && vat.rate !== 0) converted = { ...converted, envelope: 1 };
     explanations.push({
       key: 'envelope',
       label: envelope.label,
@@ -353,7 +403,7 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
   if (has.planned) {
     for (const m of ['committed', 'actual'] as const) {
       if (!has[m]) continue;
-      if (exceedsPlanned(totals[m], totals.planned, slack)) {
+      if (exceedsPlanned(totals[m], totals.planned, slackOf(m))) {
         alerts.push({ level: 'danger', itemId: null, message: `Dépassement : le total ${MEASURE_NAME[m]} (${money(totals[m])}) dépasse le total prévu (${money(totals.planned)}) de ${money(roundAmount(totals[m] - totals.planned))}.` });
       } else if (config.warningRatio !== undefined && totals.planned > 0 && totals[m] >= config.warningRatio * totals.planned) {
         alerts.push({
@@ -365,9 +415,8 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
     }
   }
   if (envelope?.value != null) {
-    const envelopeSlack = vatSlack(converted.lines + converted.envelope);
     for (const m of ['planned', 'committed', 'actual'] as const) {
-      if (has[m] && exceeds(totals[m], envelope.value, envelopeSlack)) {
+      if (has[m] && exceeds(totals[m], envelope.value, slackBetween(converted, m, 'envelope'))) {
         alerts.push({ level: 'danger', itemId: null, message: `Le total ${MEASURE_NAME[m]} (${money(totals[m])}) dépasse « ${envelope.label} » (${money(envelope.value)}).` });
       }
     }
@@ -411,7 +460,7 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
       itemId: null,
       kind: 'unattached',
       itemIds: loose.map((x) => x.itemId),
-      message: `${plural(loose.length, 'facture payée n’est rattachée', 'factures payées ne sont rattachées')} à aucune ligne du budget : ${money(sum)} ne comptent pas dans le payé.`,
+      message: `${looseText(loose)} à aucune ligne du budget : ${money(sum)} ne comptent pas dans le payé.`,
     });
   }
 
@@ -420,7 +469,7 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
   const reserve = reserveLines.length
     ? {
         planned: reserveLines.reduce((n, l) => n + cents(l.planned), 0) / 100,
-        remaining: reserveLines.reduce((n, l) => n + Math.max(0, cents(l.planned) - Math.max(cents(l.committed), cents(l.actual))), 0) / 100,
+        remaining: reserveLines.reduce((n, l) => n + Math.max(0, cents(l.planned) - Math.max(cents(l.committed) - cents(l.credited), cents(l.actual))), 0) / 100,
       }
     : null;
 
@@ -439,7 +488,7 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
     g.count++;
     add(g.totals, l);
   }
-  const byCategory = [...byCategoryMap.values()].filter((g) => g.count > 0).map((g) => ({ ...g, overrun: overrun(g.totals, has, vatSlack(convertedIn(counted.filter((l) => (l.budgetCategory ?? NONE) === g.key)))) }));
+  const byCategory = [...byCategoryMap.values()].filter((g) => g.count > 0).map((g) => ({ ...g, overrun: overrun(g.totals, has, counted.filter((l) => (l.budgetCategory ?? NONE) === g.key)) }));
   if (cfgs.some((c) => c.categoryField)) {
     explanations.push({
       key: 'by_category',
@@ -466,7 +515,7 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
     g.count++;
     add(g.totals, l);
   }
-  const byState = [...byStateMap.values()].filter((g) => g.count > 0).map((g) => ({ ...g, overrun: overrun(g.totals, has, vatSlack(convertedIn(lines.filter((l) => `${l.typeKey}:${l.state ?? ''}` === g.key)))) }));
+  const byState = [...byStateMap.values()].filter((g) => g.count > 0).map((g) => ({ ...g, overrun: overrun(g.totals, has, lines.filter((l) => `${l.typeKey}:${l.state ?? ''}` === g.key)) }));
   explanations.push({
     key: 'by_state',
     label: 'Ventilation par statut',
@@ -482,7 +531,7 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
     totals,
     variances,
     envelope,
-    ...(converted.lines + converted.envelope > 0 ? { converted: converted.lines + converted.envelope } : {}),
+    ...(converted ? { converted } : {}),
     lines,
     byCategory,
     byState,
@@ -491,7 +540,7 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
     types: cfgs.map((c) => ({ typeKey: c.typeKey, label: findType(def, c.typeKey)!.label })),
     ...(transfers ? { transfers } : {}),
     ...(reserve ? { reserve } : {}),
-    outlook: computeBudgetOutlook({ def, cfgs, lines, totals, hasPlanned: has.planned, envelope, converted, currency, addAmounts: add }),
+    outlook: computeBudgetOutlook({ def, cfgs, lines, totals, hasPlanned: has.planned, envelope, ...(converted ? { converted } : {}), currency, addAmounts: add }),
   };
 }
 

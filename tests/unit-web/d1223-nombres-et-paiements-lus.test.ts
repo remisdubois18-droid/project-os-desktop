@@ -15,10 +15,12 @@ const plain = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ');
 describe('un nombre écrit à la main', () => {
   it('se lit comme dans un devis ou un tableur', () => {
     for (const text of ['1250,50', '1250.50', '1 250,50', '1\u202f250,50', '1\u00a0250,50 €', '1.250,50', '1,250.50', ' 1250,5 ']) expect([text, readNumber(text)]).toEqual([text, 1250.5]);
+    // Écritures à la main et textes copiés : rien après ou avant la virgule, espace fine.
+    expect([',5', '-.5', '5,', '1 250,', '1\u2009250,50', '5, €'].map(readNumber)).toEqual([0.5, -0.5, 5, 1250, 1250.5, 5]);
     expect([readNumber('−80'), readNumber('-80,5'), readNumber('0')]).toEqual([-80, -80.5, 0]);
   });
   it('ce qui n’en est pas un attend ; une case vide n’est pas une erreur', () => {
-    for (const text of ['beaucoup', '12 5', '1 2500', '20 %', '1,2,3']) expect([text, readNumber(text), unreadable(text)]).toEqual([text, null, true]);
+    for (const text of ['beaucoup', '12 5', '1 2500', '20 %', '1,2,3', ',', '1250 TTC', '5,,']) expect([text, readNumber(text), unreadable(text)]).toEqual([text, null, true]);
     expect([readNumber('  '), unreadable('  ')]).toEqual([null, false]);
   });
   it('la valeur proposée se relit', () => {
