@@ -19,6 +19,8 @@ import { awayFromQueue } from '../../shared/call-place';
 import { sha256 } from '../../util/hash';
 import { ZipWriter } from '../../util/zip';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
+import { markedPackage } from '../../util/ai-mark';
+import { markAiFile } from '../../workspace/ai-mark';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { ModuleContext } from '../types';
 import { safeFileName } from './service-support';
@@ -44,14 +46,21 @@ function docxBytes(parts: { name: string; text: string }[]): Buffer {
  * Compte rendu validé écrit dans le dossier de son projet (D-485) : l'export Word simple, sans modèle. Il se fait sans convertisseur ni
  * réglage, s'ouvre partout, et deux rendus de la même version sont égaux à l'octet.
  */
-export function minutesFile(session: WorkspaceSession, version: MinutesVersion): Buffer {
-  return docxBytes(minutesDocxParts(headOf(session, version.meetingId), version, version.sections));
+export const minutesFile = (session: WorkspaceSession, version: MinutesVersion): Buffer => markAiFile(session, plainMinutesFile(session, version));
+
+function plainMinutesFile(session: WorkspaceSession, version: MinutesVersion, older = false): Buffer {
+  const head = headOf(session, version.meetingId);
+  return docxBytes(minutesDocxParts(older ? { ...head, project: null } : head, version, version.sections));
 }
 
-/** Même version avec la tête d'avant (sans projet, jour ni heures) : un fichier déjà écrit ainsi se reconnaît, il n'est pas écrit deux fois. */
-export function olderMinutesFile(session: WorkspaceSession, version: MinutesVersion): Buffer {
-  return docxBytes(minutesDocxParts({ ...headOf(session, version.meetingId), project: null }, version, version.sections));
-}
+/**
+ * Même version telle qu'elle a pu être écrite avant : sans la marque du texte d'une IA (D-1249), ou avec la tête d'avant (sans projet, jour ni
+ * heures). Un fichier déjà écrit ainsi se reconnaît, il n'est pas écrit deux fois.
+ */
+export const olderMinutesFiles = (session: WorkspaceSession, version: MinutesVersion): Buffer[] => {
+  const plain = plainMinutesFile(session, version);
+  return [plain, markedPackage(plain) ?? plain, plainMinutesFile(session, version, true)];
+};
 
 /** Réunion telle qu'elle est au moment de l'export ; un fuseau autre que celui du poste est nommé, comme à l'écran. */
 function headOf(session: WorkspaceSession, meetingId: string): MinutesHead {
