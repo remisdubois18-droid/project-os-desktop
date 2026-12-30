@@ -27,6 +27,9 @@ describe('ce qui compte', () => {
     const r = run([source('p', [version('b', '2031-05-01'), version('a', TODAY), version('c', '2031-02-28'), version('d', '2031-05-01', 'livree'), version('e', '2031-05-01', 'abandonnee'), version('f', null)]), source('q', [version('g', '2031-04-01')], 'closed')]);
     expect(r.releases.map((x) => x.itemId)).toEqual(['a', 'b']);
     expect(r.undated).toBe(1);
+    // À la corbeille : ni comptée, ni dite sans date (D-1327).
+    const gone = run([source('p', [version('b', '2031-05-01'), version('f', null)].map((v) => ({ ...v, deletedAt: '2031-02-01T08:00:00.000Z' })))]);
+    expect([gone.releases, gone.undated]).toEqual([[], 0]);
   });
   it('la version agile compte d’office, un nom clair aussi ; le réglage de la personne l’emporte', () => {
     expect([...releaseTypeKeys(def, new Map())]).toEqual(['version_produit']);

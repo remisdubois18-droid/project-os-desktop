@@ -6,7 +6,7 @@ import type { CheckResult, ExpectedObligationView, FieldValues, Item, LeftBehind
 import type { FieldDef, MethodDefinition } from '../contracts/method';
 import type { ConditionalRule, Deliverable, DeliverableEvidence, EvidenceLevel, ExpectedMeeting, MethodRuleCondition, PointState, ReservesRule, VisaTarget } from '../contracts/method-v2';
 import { evaluateCondition } from './conditions';
-import { formatDateFr, isIsoDate, toIsoDate } from './dates';
+import { formatDateFr, isIsoDate, localDay, toIsoDate } from './dates';
 import { findState, findWorkflow } from './method-model';
 import type { MethodModel, PointModel } from './method-reader';
 import type { VisaStanding } from '../doc-reviews';
@@ -1281,8 +1281,7 @@ export function currentLeftBehind<T extends { key: string; migrationReverted?: b
 /** Jour local d'un instant ISO (AAAA-MM-JJ) ; `null` si illisible. */
 export function dayOfInstant(at: string | null): string | null {
   if (!at) return null;
-  const when = new Date(at);
-  const day = Number.isNaN(when.getTime()) ? at.slice(0, 10) : toIsoDate(when);
+  const day = localDay(at);
   return isIsoDate(day) ? day : null;
 }
 

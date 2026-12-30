@@ -174,7 +174,7 @@ describe('une équipe par un dossier partagé', () => {
     } finally {
       espion.mockRestore();
     }
-    expect(Math.max(...parts)).toBe(200);
+    expect(Math.max(...parts)).toBe(50);
     expect(vues.length).toBeGreaterThan(1);
     expect((await cy.call('items.get', { id: fiche })).title).toBe('Titre 449');
     expect((await cy.call('team.exchange')).incoming).toBeUndefined();

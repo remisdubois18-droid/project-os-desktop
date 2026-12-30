@@ -6,7 +6,7 @@
 import type { MeetingHours, Preparation, PreparationEntry, PreparationSection } from '../contracts/api/meetings';
 import type { Item, Link, Proposal } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
-import { addDays, formatDateFr, isIsoDate } from '../domain/dates';
+import { addDays, formatDateFr, isIsoDate, localDay } from '../domain/dates';
 import { displayValue } from '../domain/fields';
 import { DECIDED_IN } from '../raid/decisions';
 import { findState, findType, findWorkflow, roleDate, roleField, roleValue, stateCategory } from '../domain/method-model';
@@ -123,7 +123,7 @@ export function buildPreparation(input: PreparationInput): Preparation {
           proposalId: p.id,
           ref: null,
           title: p.payload.title,
-          detail: `Proposition (${findType(method, p.targetTypeKey)?.label ?? p.targetTypeKey}) du ${formatDateFr(p.createdAt.slice(0, 10))}`,
+          detail: `Proposition (${findType(method, p.targetTypeKey)?.label ?? p.targetTypeKey}) du ${formatDateFr(localDay(p.createdAt))}`,
           inAgenda: false,
         })),
     },
@@ -135,7 +135,7 @@ export function buildPreparation(input: PreparationInput): Preparation {
     const producedIds = new Set(input.links.filter((l) => (l.kind === 'produced_by' || l.kind === DECIDED_IN) && l.toId === prev.id).map((l) => l.fromId));
     const produced = others.filter((i) => producedIds.has(i.id));
     const shown = new Set([...overdue, ...dueSoon, ...remaining, ...decisions, ...produced].map((i) => i.id));
-    const since = others.filter((i) => !shown.has(i.id) && i.createdAt.slice(0, 10) >= prevDate);
+    const since = others.filter((i) => !shown.has(i.id) && localDay(i.createdAt) >= prevDate);
     sections.push(
       { key: 'previous_outputs', title: `Suites de la réunion précédente (${prev.ref})`, entries: produced.map(entry) },
       { key: 'since_previous', title: `Autres éléments créés depuis le ${formatDateFr(prevDate)}`, entries: since.map(entry) },

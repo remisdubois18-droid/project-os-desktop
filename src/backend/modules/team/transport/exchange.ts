@@ -28,6 +28,8 @@ import { ServerTransport } from './server/transport';
 
 /** Durées ; les essais les raccourcissent. */
 export const EXCHANGE_TIMES = {
+  /** Travail dans la base au plus, avant de laisser passer un geste de la personne. */
+  workMs: 40,
   /** Après un geste, le temps que les suivants le rejoignent. */
   soonMs: 2_000,
   /** Après un passage pendant lequel une nouveauté est arrivée. */
@@ -604,7 +606,17 @@ class Pass {
     }
   }
 
+  /** Dernière fois que cette boucle a laissé passer le reste de l'application. */
+  private rested = performance.now();
+  /**
+   * Entre dans la base. La boucle y revient sans cesse : passé `EXCHANGE_TIMES.workMs`, elle laisse d'abord passer les gestes de la personne (D-1323).
+   * Attendre une promesse déjà tenue ne rend pas la main.
+   */
   private readonly local: InBase = async (fn) => {
+    if (performance.now() - this.rested >= EXCHANGE_TIMES.workMs) {
+      await new Promise<void>((done) => setImmediate(done));
+      this.rested = performance.now();
+    }
     while (!this.s.isClosed && !this.signal.aborted && this.s.inBatch) await new Promise((done) => setTimeout(done, 100));
     this.signal.throwIfAborted();
     if (this.s.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', 'L’Espace de travail est fermé.');

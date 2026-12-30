@@ -3,6 +3,7 @@
  * lus une seule fois dans l'historique, depuis le début du plus ancien sprint terminé, ou à défaut du plus ancien en cours. Rien n'est lu sans l'un ni l'autre, ni sur
  * une copie partielle, qui n'a pas tout l'historique.
  */
+import { localDay } from '../../../core/domain/dates';
 import { useMemo } from 'react';
 import type { BurndownEvent } from '../../../core/agile/burndown';
 import { carriedOver, type CarriedItem } from '../../../core/agile/carried';
@@ -20,7 +21,7 @@ import { burndownRefresh, loadItemEvents } from './burndown-load';
  */
 export function firstUsefulDay(def: MethodDefinition, config: AgileConfig, items: readonly Item[]): string | null {
   const type = findType(def, config.sprintType);
-  const daysOf = (category: 'done' | 'active') => items.filter((i) => i.typeKey === config.sprintType && stateCategory(def, i.typeKey, i.state) === category).map((i) => roleDate(type, i.fields, 'start') ?? i.createdAt.slice(0, 10));
+  const daysOf = (category: 'done' | 'active') => items.filter((i) => i.typeKey === config.sprintType && stateCategory(def, i.typeKey, i.state) === category).map((i) => roleDate(type, i.fields, 'start') ?? localDay(i.createdAt));
   const closed = daysOf('done');
   const days = closed.length > 0 ? closed : daysOf('active');
   return days.length > 0 ? days.reduce((a, b) => (a < b ? a : b)) : null;

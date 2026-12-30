@@ -44,6 +44,7 @@ export const ACTION_LABELS: Record<string, string> = {
   act_void: 'Geste resté sans effet',
   // D-1020 : avis interne, l'état d'une connexion a changé.
   'connector_check.changed': 'État d’une connexion',
+  'connector_channel.waiting': 'Avis à envoyer par un canal',
   'imports.reverted': 'Annulation d’import',
   'imports.mapping_saved': 'Correspondance d’import enregistrée',
   'imports.mapping_updated': 'Correspondance d’import remplacée',
