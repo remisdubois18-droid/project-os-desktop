@@ -599,6 +599,8 @@ const INTEGRATED: Record<string, string> = {
   'providers.0014_lecture_par_une_application': 'eef2b81ea01dbb51077d64b5afed7855a376b6bd966ea3f35624a34a7ab4279c',
   // D-1105 et D-1107 : tâche personnelle qui se répète, fiches suivies ; propre au poste.
   'myday.0002_repeat_follow': '642f7037e5e5383aadeab781513032b46932deb321ac595658b88662412ff45e',
+  // D-1391 : heure choisie d'une ligne du plan du jour ; colonne vide au départ, propre au poste, aucune lecture.
+  'myday.0003_start_time': '7f48c576144934ef3a93ddde9a529d5b9e56bdba60d3855a06e672c4299c904d',
   // D-1335 : changements datés d'un taux ; colonne remplie par sa valeur de départ, propre au poste, aucune lecture.
   'resources.0004_dated_rates': '0daf6cdaf4fcef3474a39b00b581ebe2e0bc3b248cbf5eb9ebf80e9f5ab47a11',
   // D-1031 : pièces jointes retirées, gardées dans la corbeille ; propre au poste.

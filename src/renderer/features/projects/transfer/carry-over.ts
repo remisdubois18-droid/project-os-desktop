@@ -87,6 +87,7 @@ export async function giveMarks(call: CopyCall, marks: PersonalMarks, fromId: st
     await give(async () => {
       await call('myday.plan', { day: planned.day, targets: [target] });
       undo.unshift({ method: 'myday.unplan', params: target });
+      if (planned.start !== null) await call('myday.setTime', { ...target, day: planned.day, start: planned.start });
       if (planned.minutes !== null) {
         const { was } = (await call('myday.setMinutes', { ...target, minutes: planned.minutes })) as { was: number | null };
         undo.unshift({ method: 'myday.setMinutes', params: { ...target, minutes: was } });

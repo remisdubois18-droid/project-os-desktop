@@ -36,7 +36,7 @@ const DRAG_START = 5;
 const REACH = 40;
 const EDGE = 48;
 
-const scrollerOf = (el: HTMLElement): HTMLElement => {
+export const scrollerOf = (el: HTMLElement): HTMLElement => {
   for (let p = el.parentElement; p; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY) && p.scrollHeight > p.clientHeight) return p;
   return document.documentElement;
 };

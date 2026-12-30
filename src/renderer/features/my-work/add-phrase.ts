@@ -59,14 +59,16 @@ export async function addPhrase(read: QuickAdd, ctx: AddPhraseContext): Promise<
   const { today, me } = ctx;
   const repeat = partOf(read, 'repeat') ?? null;
   const date = dateOf(read);
-  const minutes = partOf(read, 'minutes')?.minutes ?? null;
+  const time = partOf(read, 'time');
+  // « de 14 h à 15 h 30 » donne aussi la durée (D-1391).
+  const minutes = partOf(read, 'minutes')?.minutes ?? time?.minutes ?? null;
   const person = partOf(read, 'person')?.name ?? null;
   const high = !!partOf(read, 'priority');
   const target = partOf(read, 'project');
   // Pour aujourd'hui, ou sans date : la tâche entre dans le plan du jour. Pour plus tard, elle attend son jour.
-  const day = date === null || date <= today ? today : null;
+  const day = date === null ? (time?.day ?? today) : date <= today ? today : null;
   if (!target) {
-    await writeMyDay('myday.addTask', { title: read.title, dueOn: date, high, minutes, day, repeat: repeat?.rule ?? null });
+    await writeMyDay('myday.addTask', { title: read.title, dueOn: date, high, minutes, day, start: time?.time ?? null, repeat: repeat?.rule ?? null });
     return { ok: true, item: null, missed: [] };
   }
   const def = await ctx.methodOf(target.id);
@@ -78,9 +80,11 @@ export async function addPhrase(read: QuickAdd, ctx: AddPhraseContext): Promise<
   if (repeat && !(await setRepeat(def, item, repeat.rule))) missed.push('la répétition');
   const mine = person === null || person === me;
   // La tâche existe : un refus du plan ne doit pas la faire créer deux fois.
+  if (time && !mine) missed.push('l’heure');
   try {
-    if (minutes !== null) await writeMyDay('myday.setMinutes', { kind: 'item', id: item.id, minutes });
-    if (day && mine) await writeMyDay('myday.plan', { day, targets: [{ kind: 'item', id: item.id }] });
+    if (time && mine) await writeMyDay('myday.setTime', { kind: 'item', id: item.id, day: day ?? date, start: time.time, minutes });
+    else if (minutes !== null) await writeMyDay('myday.setMinutes', { kind: 'item', id: item.id, minutes });
+    if (day && mine && !time) await writeMyDay('myday.plan', { day, targets: [{ kind: 'item', id: item.id }] });
   } catch (e) {
     missed.push(`votre plan du jour (${toApiError(e).message.replace(/\.$/, '')})`);
   }
