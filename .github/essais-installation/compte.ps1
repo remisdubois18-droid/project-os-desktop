@@ -82,6 +82,11 @@ Scenario 'E5 dossiers refusés, dossier à part accepté' {
   Poser $V11 '/S /currentuser /D=Q:\Project OS' 3
   Poser $V11 "/S /currentuser /D=C:\$('d' * 80)\$('e' * 80)\$('f' * 60)\Project OS" 3
   Verifier 'aucun dossier laissé' (-not (Test-Path "C:\$('d' * 80)"))
+  New-Item -ItemType Directory -Force 'C:\Vide' | Out-Null; Start-Sleep 2
+  Poser $V11 '/S /allusers /D=C:\Vide\Un\Project OS' 3
+  Verifier 'dossier vide de la personne gardé, les autres retirés' ((Test-Path 'C:\Vide') -and -not (Test-Path 'C:\Vide\Un'))
+  Poser $V11 '/S /allusers /D=C:\Vide' 3
+  Verifier 'dossier vide de la personne gardé' (Test-Path 'C:\Vide')
   Verifier 'rien d installé' (($null -eq (Inscrit)) -and -not (Test-Path "$Docs\Project OS") -and @(Get-ChildItem C:\Outils).Count -eq 1)
   Poser $V11 '/S /currentuser /D=C:\Applis\Project OS'
   Verifier 'installé dans son dossier' ((VersionDe 'C:\Applis\Project OS') -like '0.10.11*')
