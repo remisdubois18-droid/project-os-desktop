@@ -102,9 +102,9 @@ test('grand zoom : rien ne dépasse, le contenu paraît sur le premier écran, l
   expect(carte.y + carte.height).toBeLessThan(384);
   // Les outils repliés restent à un clic ; « Exporter… » est à côté du titre (D-1286).
   const outils = page.getByTestId('view-tools');
-  await expect(outils.getByRole('button', { name: /^Filtrer/ })).toBeHidden();
+  await expect(outils.getByRole('button', { name: 'Affichage' })).toBeHidden();
   await outils.getByRole('button', { name: 'Outils' }).click();
-  await expect(outils.getByRole('button', { name: /^Filtrer/ })).toBeVisible();
+  await expect(outils.getByRole('button', { name: 'Affichage' })).toBeVisible();
   await expect(page.locator('.page-export').getByRole('button', { name: 'Exporter…' })).toBeVisible();
 
   // DSA-01 : à 400 %, les cinq parties sont sous un bouton qui porte le nom de la partie ouverte.

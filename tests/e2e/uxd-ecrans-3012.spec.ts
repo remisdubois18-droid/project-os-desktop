@@ -60,7 +60,7 @@ test('écrans : analyser depuis la Frise, créer depuis Recette, listes en petit
     await ongletProjet(page, 'Recette');
     await page.getByRole('button', { name: '+ Campagne de recette' }).click();
     const creer = page.getByRole('dialog', { name: 'Ajouter : Campagne de recette' });
-    await creer.getByRole('textbox', { name: /^Titre/ }).fill('Version de janvier');
+    await creer.getByLabel('Objet de la campagne').fill('Version de janvier');
     await creer.getByRole('button', { name: 'Créer', exact: true }).click();
     await expect(page.getByRole('heading', { level: 2, name: 'Campagnes' })).toBeVisible();
     await page.keyboard.press('Escape');

@@ -32,3 +32,6 @@ export const PORTFOLIO_VIEWS: readonly PortfolioView[] = [
   // Arbitrages enregistrés (FUN-08).
   view('arbitrations', 'Arbitrages', 'Les décisions de comité qui touchent plusieurs projets, gardées avec les priorités du jour.', false),
 ];
+
+/** « Inclure les projets clôturés et archivés » : gardé d'une vue à l'autre, oublié quand l'Espace de travail se ferme (`WorkspaceLayout`). */
+export const portfolioChoices = { withClosed: false };
