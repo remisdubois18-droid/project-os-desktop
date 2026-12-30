@@ -586,8 +586,8 @@ Un administrateur déplie **État du dossier partagé**, en bas de la page **Éq
 La liste dit aussi la place que prend chaque ordinateur. **Vérifier maintenant** relit tous les envois du dossier et refait le calcul. Sur un
 gros dossier, cela peut durer plusieurs minutes : vous pouvez continuer à travailler.
 
-Chaque ordinateur relit aussi ses propres envois, à l’ouverture puis plusieurs fois par jour. Il remet tout seul ceux qui sont abîmés, et ceux
-d’un ordinateur retiré de l’équipe.
+Chaque ordinateur relit aussi ses propres envois au moins une fois par jour, quand Project OS est ouvert. Il remet tout seul ceux qui sont abîmés.
+Celui d’un administrateur le fait aussi pour un ordinateur retiré de l’équipe.
 
 ### Si le dossier partagé est perdu ou vidé
 
