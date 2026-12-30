@@ -90,7 +90,7 @@ export function BookingsCard({ ctx }: { ctx: ProjectContext }) {
   const clashes = (q.data ?? []).filter((b) => b.clash).length;
   useFoldAlerts('bookings', clashes, true);
   return (
-    <DashboardCard title="Matériel et salles" count={q.data?.length} tone={clashes > 0 ? 'warning' : undefined} testId="bookings">
+    <DashboardCard title="Matériel et salles" count={q.data?.length} tone={clashes > 0 ? 'warning' : undefined} testId="bookings" empty={q.data?.length === 0}>
       {!q.data ? (
         q.error ? <ErrorBanner error={q.error} /> : <Spinner />
       ) : q.data.length === 0 ? (

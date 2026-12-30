@@ -472,10 +472,11 @@ L’application vous prévient en haut de l’écran quand vos données ne sont 
 | **Sauvegarde ancienne.** | Avec une programmation, après plus de 7 jours sans sauvegarde réussie |
 | **Fichiers de projet non sauvegardés.** | Le dossier d’un projet manque aux sauvegardes depuis plus de 7 jours |
 
-**Le premier message** règle tout pour vous. Cliquez sur **Choisir le dossier de la copie…** : une sauvegarde se fera chaque vendredi à 12 h 00, et
-les 10 dernières seront gardées. **Plus tard** ferme la proposition.
+**Le premier message** règle tout pour vous. Cliquez sur **Garder une copie…**, puis sur **Choisir le dossier de la copie…** : une sauvegarde se
+fera chaque vendredi à 12 h 00, et les 10 dernières seront gardées. **Plus tard** ferme la proposition.
 
-L’écran vous demande un mot de passe pour ces copies. Si vous venez de créer l’Espace de travail avec **Se souvenir sur ce poste**, il prend le même.
+L’écran vous demande un mot de passe pour ces copies. Si vous venez de créer l’Espace de travail avec **Se souvenir sur ce poste**, il prend le même,
+et le choix du dossier est proposé tout de suite.
 Si vous changez ce mot de passe plus tard, les copies gardent l’ancien.
 
 **Les deux suivants** proposent **Sauvegarder maintenant**, **Programmer** ou **Me le rappeler dans 30 jours**.

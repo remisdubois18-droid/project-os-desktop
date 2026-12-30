@@ -14,6 +14,7 @@ import { call, toApiError } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { Sign } from '../../../components/icons';
 import { ReadFailed } from '../../../components/query-state';
+import { SectionFold } from '../../../components/SectionFold';
 import { plural } from '../../../components/text';
 import { useToast } from '../../../components/toast';
 import { TaskLine } from './TaskLine';
@@ -181,9 +182,14 @@ export function ItemLinksSection({ item, def, projectId, items, writable, onOpen
   const listId = `${base}-found`;
   return (
     <section className="item-links" data-testid="item-links" aria-labelledby={`${base}-title`}>
-      <h3 id={`${base}-title`}>
-        Dépendances {pending > 0 && <span className="task-lines-note">{plural(pending, 'élément à finir avant', 'éléments à finir avant')}</span>}
-      </h3>
+      <SectionFold
+        filled={waits.length + blocks.length + hidden > 0 || !!links.error}
+        heading={
+          <h3 id={`${base}-title`}>
+            Dépendances {pending > 0 && <span className="task-lines-note">{plural(pending, 'élément à finir avant', 'éléments à finir avant')}</span>}
+          </h3>
+        }
+      >
       {links.error && <ReadFailed what="les dépendances" error={links.error} onRetry={links.reload} stale={!!links.data} testId="dependances-non-lues" />}
       {list('Attend', waits, 'item-links-waits')}
       {list('Bloque', blocks, 'item-links-blocks')}
@@ -233,6 +239,7 @@ export function ItemLinksSection({ item, def, projectId, items, writable, onOpen
           </div>
         </div>
       )}
+      </SectionFold>
       {gestures.dialog}
     </section>
   );

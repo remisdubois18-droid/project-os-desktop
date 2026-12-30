@@ -37,8 +37,10 @@ export function BudgetCockpitCard({ ctx }: { ctx: ProjectContext }) {
   const danger = alerts.some((a) => a.level === 'danger');
   const amount = (v: number) => `${formatMoney(v)} ${s.currency}`;
   const measures = s.measures.filter((m) => m.available);
+  // D-1187 : ni ligne, ni enveloppe, ni alerte : rien à montrer encore.
+  const nothing = s.lines.length === 0 && (s.envelope?.value ?? null) === null && alerts.length === 0;
   return (
-    <DashboardCard title="Budget" count={alerts.length || undefined} tone={danger ? 'danger' : alerts.length ? 'warning' : undefined} testId="budget">
+    <DashboardCard title="Budget" count={alerts.length || undefined} tone={danger ? 'danger' : alerts.length ? 'warning' : undefined} testId="budget" empty={nothing}>
       <dl className="cockpit-figures">
         {measures.map((m) => (
           <div key={m.key}>

@@ -1,5 +1,6 @@
 /** D-814 — repères en haut d'une longue fiche : ce qui est plus bas (pièces jointes, commentaires, historique) se trouve sans faire défiler. */
 import type { RefObject } from 'react';
+import { unfoldAround } from '../../components/SectionFold';
 
 const PARTS = [
   ['[data-testid="files-block"]', 'Pièces jointes'],
@@ -11,6 +12,10 @@ const PARTS = [
 export function jumpTo(root: ParentNode | null, target: string): void {
   const part = root?.querySelector<HTMLElement>(target);
   if (!part) return;
+  unfoldAround(part);
+  // Une partie vide est repliée sur son titre (D-1186) : y aller la déplie.
+  const own = part.querySelector<HTMLDetailsElement>(':scope > details.section-fold');
+  if (own) own.open = true;
   if (!part.hasAttribute('tabindex')) part.tabIndex = -1;
   part.scrollIntoView({ block: 'start' });
   part.focus({ preventScroll: true });

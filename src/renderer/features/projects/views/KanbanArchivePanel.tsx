@@ -10,6 +10,7 @@ import type { BoardArchivedCardRecord, BoardArchivedColumnRecord } from '../../.
 import { restoreTarget } from '../../../../core/domain/board-archive';
 import { toApiError } from '../../../api/client';
 import { Sign } from '../../../components/icons';
+import { SectionFold } from '../../../components/SectionFold';
 import { Button, Modal, formatDateTime } from '../../../components/ui';
 import { useToast } from '../../../components/toast';
 import { useProjectWrite } from '../CardComments';
@@ -312,7 +313,7 @@ export function ItemArchiveSection({ item, kanbanViewKey, inKanban, projectId, c
   };
   return (
     <section className="item-archive-section" data-testid="item-archive-section" {...(isArchived ? { 'data-archived': 'true' } : {})}>
-      <h3>{ARCHIVE_SECTION_TITLE}</h3>
+      <SectionFold filled={isArchived} heading={<h3>{ARCHIVE_SECTION_TITLE}</h3>}>
       {isArchived ? (
         <>
           <p data-testid="item-archived-note">{ITEM_ARCHIVED}</p>
@@ -344,6 +345,7 @@ export function ItemArchiveSection({ item, kanbanViewKey, inKanban, projectId, c
           </MoreHelp>
         </>
       )}
+      </SectionFold>
       <p className="sr-only" role="status" aria-live="polite" data-testid="item-archive-status">
         {status}
       </p>

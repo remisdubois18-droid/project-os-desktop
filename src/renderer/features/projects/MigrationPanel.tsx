@@ -6,8 +6,9 @@
  * du tableau de bord (rangée par clé de méthode) est reprise pour la copie si aucun projet ne l'utilise encore (stu-T4-c).
  */
 import { projectSheetFields } from '../../../core/vat';
+import { METHOD_VERSION_ANCHOR } from '../../components/anchor-focus';
 import { WordHelp } from '../../components/word-help';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { FieldValue, LeftBehindDecision, LeftBehindItem, LeftBehindRecord, MethodVersionSummary, MigrationPlan, MigrationStop, Project } from '../../../core/contracts/entities';
 import { diffMethods } from '../../../core/domain/method-diff';
 import { CHANGES, changeLines, limitNote, summaryLine } from '../../../core/studio/diff';
@@ -583,7 +584,7 @@ export function VersionTarget({ version: m, newer, onExamine }: { version: Metho
   );
 }
 
-export function MigrationPanel({ project, methodName }: { project: Project; methodName: string }) {
+export function MigrationPanel({ project, methodName, onAttention }: { project: Project; methodName: string; /** Mots à montrer quand l'encart est replié ; `null` : rien à faire (D-1188). */ onAttention?: ((words: string | null) => void) | undefined }) {
   const toast = useToast();
   const concerns = (n: { projectId: string | null; entityKind: string }[]) => n.some((x) => x.projectId === project.id || x.entityKind === 'method');
   // Brouillons compris : une copie faite depuis un brouillon garde sa filiation (même règle que le noyau, `ancestorsOf`).
@@ -636,8 +637,10 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
   const lastLive = migrations.data?.find((m) => !m.revertedAt)?.id;
   // Projet partagé (D-535) : changer de version est réservé à la personne responsable.
   const mayChange = project.status === 'active' && ownsProject(project);
+  const attention = mayChange && newer.length > 0 ? `version ${newer[0]!.version} disponible` : null;
+  useEffect(() => onAttention?.(attention), [attention, onAttention]);
   return (
-    <section className="card migration-panel" aria-labelledby="method-version-title">
+    <section className="card migration-panel" data-anchor={METHOD_VERSION_ANCHOR} aria-labelledby="method-version-title">
       <div className="title-with-help">
         <h2 id="method-version-title">Version de la méthode</h2>
         <WordHelp word="changement-version" />
