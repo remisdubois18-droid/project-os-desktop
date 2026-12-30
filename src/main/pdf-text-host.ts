@@ -5,6 +5,7 @@
  * « illisible » : le document est gardé sans texte cherchable.
  */
 import { checkPdfTextResult, type PdfTextResult } from '../core/documents/pdf-text-extract';
+import { checkPdfXmlResult, type PdfXmlResult } from '../core/documents/pdf-xml-extract';
 import { SealedPage, type SealedPageLimits } from './sealed-page';
 
 /** Délai maximal d'une lecture (même délai que le lecteur sous Node). */
@@ -39,5 +40,13 @@ export class ElectronPdfTextReader {
     if (!(bytes instanceof Uint8Array) || bytes.length === 0 || bytes.length > PDF_TEXT_READ_MAX_BYTES) return UNREADABLE;
     const outcome = await page.run(bytes, {}, this.limits);
     return outcome.ok ? (checkPdfTextResult(outcome.value) ?? UNREADABLE) : UNREADABLE;
+  }
+
+  /** Fichiers XML joints au PDF (D-1330), dans la même page ; ne rejette jamais. */
+  async readXml(bytes: Uint8Array): Promise<PdfXmlResult> {
+    const unreadable: PdfXmlResult = { ok: false, error: 'unreadable' };
+    if (!(bytes instanceof Uint8Array) || bytes.length === 0 || bytes.length > PDF_TEXT_READ_MAX_BYTES) return unreadable;
+    const outcome = await page.run({ xml: bytes }, {}, this.limits);
+    return outcome.ok ? (checkPdfXmlResult(outcome.value) ?? unreadable) : unreadable;
   }
 }

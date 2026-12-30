@@ -268,6 +268,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'portfolio.workload',
   'procurement.config',
   'procurement.summary',
+  'procurement.readInvoice',
   'procurement.validateConfig',
   'profile.get',
   'profile.nameStatus',
