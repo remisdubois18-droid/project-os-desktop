@@ -49,6 +49,8 @@ export interface LotAuthor {
   projects: ReadonlyMap<string, ProjectRight>;
   /** Édition des règles qui vaut pour ce lot (D-1206) : une règle durcie ne juge que ce qui suit son départ. */
   edition: number;
+  /** Membres que l'auteur connaissait. */
+  members: ReadonlySet<string>;
   /** Un administrateur lui a donné le droit « Fournisseurs » (D-1207). */
   suppliers: boolean;
 }
@@ -755,6 +757,18 @@ export const handlesProcurement = (author: LotAuthor): boolean => (author.editio
 export const followsProcurement = (author: LotAuthor): boolean =>
   author.admin || author.suppliers || [...author.projects.values()].some((p) => p.owner || teamProfileRight(p.cells, 'budget') !== 'read');
 
+/**
+ * Un avis se range par la personne à qui il s'adresse. Qui a annulé sa réservation ne l'efface qu'en la lui remettant, du même geste ; administrateur compris.
+ * Adressé à un membre inconnu (le profil d'avant l'équipe), il est à qui le lit.
+ */
+function takesNotice(row: TeamRow, keys: readonly string[], column: string, author: LotAuthor, lot: LotReader): boolean {
+  if (row.kind === 'insert') return false;
+  const to = lot.birth(row.table, keys, row.key, column);
+  if (to === author.memberId || typeof to !== 'string' || !author.members.has(to)) return false;
+  if (!isGone(row)) return row.cells.some((c) => c.column === column && shown(c) !== to);
+  return !lot.rows.some((r) => r.table === 'bookings_slots' && r.kind === 'insert' && valueOf(r, 'created_by_member') === to);
+}
+
 function judgeTeamRow(row: TeamRow, author: LotAuthor, lot: LotReader): Refusal | null {
   const rule = Object.hasOwn(TEAM_TABLE_RULES, row.table) ? TEAM_TABLE_RULES[row.table]! : null;
   if (!rule || row.key.length !== rule.key.length || row.kind === 'purge') return { code: 'unexpected', table: row.table };
@@ -769,6 +783,7 @@ function judgeTeamRow(row: TeamRow, author: LotAuthor, lot: LotReader): Refusal 
   // Une salle se retire de la liste ; effacée, elle emporterait ses réservations chez les uns et pas chez les autres.
   if ((row.table === 'people' || row.table === 'bookings_things') && isGone(row)) return unexpected;
   if (!hasSoundValues(row, rule.key)) return { code: 'value', table: row.table };
+  if (rule.addressee && author.edition >= 2 && takesNotice(row, rule.key, rule.addressee, author, lot)) return unexpected;
   if (author.admin) return null;
   switch (rule.who) {
     case 'card': {

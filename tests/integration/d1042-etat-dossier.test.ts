@@ -25,6 +25,17 @@ describe('dans une équipe', () => {
     expect(apres.devices.find((d) => d.id === soi(bo).device_id)).toMatchObject({ removed: true, memberName: 'Bo', state: 'ok' });
   });
 
+  it('dit quel ordinateur a envoyé avec une autre version (D-1206)', async () => {
+    const { bo, projet } = await projetPartage();
+    await bo.call('items.create', { projectId: projet, typeKey: 'action', title: 'De Bo' });
+    await tour(bo, ana);
+    const autres = async () => (await ana.call('team.health', { measure: false })).devices.filter((d) => d.otherVersionAt !== null).map((d) => d.memberName);
+    expect(await autres()).toEqual([]);
+    // Ana passe à une version qui range une chose de plus.
+    ana.s.db.run("INSERT INTO _migrations (id, module, description, applied_at, app_version) VALUES ('zz.essai', 'essai', 'essai', ?, '0')", ana.s.now());
+    expect(await autres()).toEqual(['Bo']);
+  });
+
   it('réservé aux administrateurs', async () => {
     const { bo } = await projetPartage();
     await expect(bo.call('team.health', { measure: false })).rejects.toMatchObject({ code: 'FORBIDDEN' });

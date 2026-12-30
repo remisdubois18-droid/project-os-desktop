@@ -5,6 +5,7 @@
 import { PORTFOLIO_SHARING_SERVICE, TEAM_CRITERIA_SERVICE, type PortfolioSharingOf, type TeamCriteriaOf } from '../../../core/portfolio/sharing';
 import { SUPPLIERS_RIGHT_SERVICE, type SuppliersRightOf } from '../../../core/suppliers/right';
 import { TEAM_HISTORY_SERVICE, type TeamHistory } from '../../../core/team/history';
+import { TEAM_WHO_SERVICE, type TeamWho } from '../../../core/team/who';
 import { TEAM_PLACES_SERVICE, type TeamPlacesOf } from '../../../core/team/places';
 import { TEAM_DOUBLE_SERVICE, type TeamDouble } from '../../../core/domain/team-double';
 import { owned } from '../../util/purge-rows';
@@ -13,7 +14,7 @@ import { arrivalMigrations } from './changes/arrival';
 import { changesMigrations, CHANGES_STATION_TABLES } from './changes/migrations';
 import { filesMigrations, FILES_STATION_TABLES } from './files/migrations';
 import { connectTeam, openTeam } from './here';
-import { headsAtEntry, isReceivedEvent, receivedHeads, teamHistory } from './history';
+import { headsAtEntry, isReceivedEvent, receivedHeads, teamHistory, whoOf } from './history';
 import { createLifeHandlers } from './life/handlers';
 import { LIFE_STATION_TABLES, lifeMigrations } from './life/migrations';
 import { leavePresence, startPresence } from './life/presence';
@@ -40,6 +41,7 @@ export const teamModule: BackendModule = {
     session.service<PortfolioSharingOf>(PORTFOLIO_SHARING_SERVICE, (s) => () => portfolioSharing(s));
     session.service<TeamHistory>(TEAM_HISTORY_SERVICE, (s) => ({ writes: (tables) => teamHistory(s, tables), isReceived: (id) => isReceivedEvent(s, id), received: () => receivedHeads(s), knownAtEntry: () => headsAtEntry(s) }));
     session.service<SuppliersRightOf>(SUPPLIERS_RIGHT_SERVICE, (s) => () => suppliersRight(s));
+    session.service<TeamWho>(TEAM_WHO_SERVICE, whoOf);
     session.service<TeamCriteriaOf>(TEAM_CRITERIA_SERVICE, (s) => () => teamCriteria(s));
   },
   onWorkspaceReady: (session, ctx) => {

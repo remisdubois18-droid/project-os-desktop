@@ -425,6 +425,8 @@ export interface TeamHealthDevice {
   bytes: number | null;
   /** `damaged` : un de ses envois est abîmé et les suivants attendent ; `silent` : plus aucun signe depuis longtemps ; `never` : ajouté depuis longtemps, jamais vu. */
   state: 'ok' | 'damaged' | 'silent' | 'never';
+  /** Date de son dernier envoi, s'il vient d'une autre version de Project OS que celle d'ici (D-1206) ; `null` : la même, ou rien reçu. */
+  otherVersionAt: string | null;
 }
 export interface TeamHealthView {
   place: 'folder' | 'server' | null;
