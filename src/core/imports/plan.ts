@@ -20,7 +20,7 @@ import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { jsonEqual } from '../domain/canonical';
 import { currentName, type PersonResolver } from '../people';
 import { applyFieldPatch, displayValue } from '../domain/fields';
-import { findState, findType, findWorkflow } from '../domain/method-model';
+import { findState, findType, findWorkflow, stateCategory } from '../domain/method-model';
 import { columnValueChoices, convertCell, normalizeLabel, readTargetCell } from './convert';
 import { formatCount, type CsvTable } from './csv';
 import { importTargets, planningRowNumber, statePath, suggestMapping } from './mapping';
@@ -330,6 +330,14 @@ export function buildPlan(input: PlanInput): Plan {
     const titled = (milestoneByTitle.get(normalizeLabel(cells[titleColumn] ?? '')) ?? []).filter((i) => !back.ids.has(i.id) && (!key || !hasOtherKey(i, key)));
     return titled.length === 1 ? { item: titled[0]!, by: 'title' } : null;
   };
+  /** Jalon déjà importé comme élément ordinaire, avant d'avoir un type à lui : il garde son type, donc ses colonnes de dates. */
+  const keepsType = (index: number): boolean => {
+    const cells = table.rows[index]!.cells;
+    const key = planningUid >= 0 ? cells[planningUid]!.trim() : '';
+    if (key && uidTrusted && (byExternal.get(normalizeKey(key)) ?? []).filter((i) => !back.ids.has(i.id)).length === 1) return true;
+    if (titleColumn < 0) return false;
+    return (byTitle.get(normalizeLabel(cells[titleColumn] ?? '')) ?? []).filter((i) => !back.ids.has(i.id) && (!key || !hasOtherKey(i, key))).length === 1;
+  };
   const personName = currentName(input.people);
   const lookupRef = (ref: string) => {
     const it = byRef.get(ref.trim().toUpperCase());
@@ -362,7 +370,7 @@ export function buildPlan(input: PlanInput): Plan {
     const reached = known ? null : knownMilestone(index);
     const updates = requested === 'create' ? null : (known ?? reached?.item ?? null);
     /** Jalon à créer sous son propre type. */
-    const milestoneType = !updates && mark?.milestone ? (milestones?.type ?? null) : null;
+    const milestoneType = !updates && mark?.milestone && milestones?.type && (requested === 'create' || !keepsType(index)) ? milestones.type : null;
     const rowType = (updates && findType(def, updates.typeKey)) ?? milestoneType ?? type;
     const workflow = findWorkflow(def, rowType.key);
     const cells: ImportRowPreview['cells'] = [];
@@ -522,8 +530,6 @@ export function buildPlan(input: PlanInput): Plan {
       if (allowed.length === 0) errors.push({ column: null, message: rv ? 'Titre vide et référence introuvable : la ligne ne peut ni créer ni mettre à jour un objet.' : 'Titre vide : la ligne ne peut pas créer d’objet.' });
       else allowed.push('skip');
     }
-    // D-1236 : une tâche désactivée ne compte pas dans le planning du fichier ; la personne peut la reprendre quand même.
-    if (mark?.inactive) warn('method_rule', match ? `Tâche désactivée dans le fichier : ${match.ref} garde ses valeurs. Annulez cet élément s’il n’a plus lieu d’être.` : 'Tâche désactivée dans le fichier : elle n’est pas importée. Choisissez « Créer » pour la reprendre.');
     const proposed: ImportDecision | null = errors.length ? null : duplicateOf !== null || mark?.inactive ? 'skip' : match ? 'update' : 'create';
     const decision: ImportDecision | null = errors.length ? null : requested && allowed.includes(requested) ? requested : proposed;
 
@@ -532,6 +538,11 @@ export function buildPlan(input: PlanInput): Plan {
     let state: ImportRowPreview['state'] = null;
     const changes: ImportRowPreview['changes'] = [];
     const current = known ?? (match ? matchItems.find((i) => i.id === match!.itemId) ?? null : null);
+    // D-1236 : une tâche désactivée ne compte pas dans le planning du fichier ; la personne peut la reprendre quand même.
+    if (mark?.inactive) {
+      const gone = !!current && stateCategory(def, current.typeKey, current.state) === 'cancelled';
+      warn('method_rule', match ? `Tâche désactivée dans le fichier : ${match.ref} garde ses valeurs.${gone ? '' : ' Annulez cet élément s’il n’a plus lieu d’être.'}` : 'Tâche désactivée dans le fichier : elle n’est pas importée. Choisissez « Créer » pour la reprendre.');
+    }
     if (workflow && decision && decision !== 'skip') {
       const from = decision === 'update' && current ? current.state : workflow.initial;
       const to = stateKey ?? (decision === 'create' ? workflow.initial : from);

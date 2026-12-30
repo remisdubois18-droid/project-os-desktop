@@ -10,7 +10,7 @@ import type { WorkcalState } from '../../../core/contracts/api/workcal';
 import type { Item, Project } from '../../../core/contracts/entities';
 import { isMilestoneType, spanFrom } from '../../../core/domain/link-timing';
 import { stateCategory } from '../../../core/domain/method-model';
-import { hasItemRight, projectWritable } from '../../../core/domain/project-writable';
+import { hasItemRight, itemRightNote, projectWritable } from '../../../core/domain/project-writable';
 import { schedulingOf } from '../../../core/domain/task-constraint';
 import { calendarsForProject } from '../../../core/domain/workcal-lent';
 import { calendarFor } from '../../../core/domain/workcal-resolve';
@@ -50,6 +50,8 @@ export interface LostProject {
   writable: boolean;
   tasks: LostTask[];
   ctx: ShiftContext;
+  /** Pourquoi la personne ne peut pas changer un élément de ce type ; `null` : elle le peut. */
+  rightNote: (typeKey: string) => string | null;
 }
 export interface LostDays {
   projects: LostProject[];
@@ -97,6 +99,7 @@ async function readProject(call: CallFn, project: Project, was: ReturnType<typeo
     name: project.name,
     writable: projectWritable(detail.project) && tasks.every((t) => hasItemRight(detail.project, def, byId.get(t.id)!.typeKey)),
     tasks: tasks.sort((a, b) => (a.from.start < b.from.start ? -1 : a.from.start > b.from.start ? 1 : a.ref.localeCompare(b.ref, 'fr', { numeric: true }))),
+    rightNote: (typeKey) => itemRightNote(detail.project, def, typeKey),
     ctx: {
       def,
       model: buildGanttModel({ def, viewItems: items, kept: items, projectItems: items, links, phases: null }),
@@ -134,8 +137,18 @@ export interface KeepPlan {
   notes: string[];
 }
 
-/** Écritures qui gardent la durée des tâches choisies d'un projet, suivantes comprises. Rien n'est écrit. */
+const lastPlan = new WeakMap<LostProject, { key: string; plan: KeepPlan }>();
+/** Écritures qui gardent la durée des tâches choisies d'un projet, suivantes comprises. Rien n'est écrit. Même choix : même calcul, fait une fois. */
 export function planKeep(p: LostProject, chosen: ReadonlySet<string>): KeepPlan {
+  const key = p.tasks.filter((t) => chosen.has(t.id)).map((t) => t.id).join(' ');
+  const known = lastPlan.get(p);
+  if (known?.key === key) return known.plan;
+  const plan = computeKeep(p, chosen);
+  lastPlan.set(p, { key, plan });
+  return plan;
+}
+
+function computeKeep(p: LostProject, chosen: ReadonlySet<string>): KeepPlan {
   const { def } = p.ctx;
   const fresh = new Map<string, Item>();
   const currentItem = (id: string): Item | undefined => fresh.get(id) ?? p.ctx.currentItem(id);
@@ -151,11 +164,28 @@ export function planKeep(p: LostProject, chosen: ReadonlySet<string>): KeepPlan 
     if (plan.ok) put(t.id, plan.fields);
     else kept.set(t.ref, { ref: t.ref, why: { text: plan.why } });
   }
-  // Une tâche à la fois : une tâche choisie peut aussi être la suivante d'une autre, avec sa durée déjà retrouvée.
+  // Une tâche à la fois : une tâche choisie peut aussi être la suivante d'une autre, avec sa durée déjà retrouvée. Sans rien qui l'attende, elle ou l'un de
+  // ses parents, il n'y a rien à repousser.
+  const awaited = new Set(p.ctx.model.cpmLinks.map((l) => l.pred));
+  const leads = (id: string): boolean => {
+    const seen = new Set<string>();
+    for (let x: string | null = id; x !== null && !seen.has(x); x = currentItem(x)?.parentId ?? null) {
+      if (awaited.has(x)) return true;
+      seen.add(x);
+    }
+    return false;
+  };
   for (const t of picked) {
+    if (!leads(t.id)) continue;
     const w = successorWrites({ ...p.ctx, currentItem }, { id: t.id, ...planningSpan(def, currentItem(t.id)!)! });
     if (!w.ok) {
       notes.add(`Les suivantes de ${t.ref} restent à leur date. ${w.why}`);
+      continue;
+    }
+    // Une suivante que la personne ne peut pas changer ferait refuser tout le reste : celles-là restent, et c'est dit.
+    const refused = w.writes.map((x) => p.rightNote(currentItem(x.item.id)!.typeKey)).find((why) => why !== null);
+    if (refused) {
+      notes.add(`Les suivantes de ${t.ref} restent à leur date. ${refused}`);
       continue;
     }
     for (const x of w.writes) put(x.item.id, x.fields);
