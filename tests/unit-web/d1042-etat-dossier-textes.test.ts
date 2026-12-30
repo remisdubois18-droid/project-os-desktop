@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest';
 import type { TeamHealthDevice, TeamHealthView } from '../../src/core/contracts/api/team';
 import { bannedWordsIn, MAX_SENTENCE_WORDS, sentencesOf, wordCount } from '../../src/core/ui/lexique';
-import { differenceLine, differenceTitle } from '../../src/renderer/features/team/difference-texts';
+import { differenceAdvice, differenceLine, differenceTitle, isToAnnounce } from '../../src/renderer/features/team/difference-texts';
 import { deviceAdvice, deviceFacts, deviceName, healthSummary, measureText, updateAdvice } from '../../src/renderer/features/team/health-texts';
 
 const poste = (plus: Partial<TeamHealthDevice> = {}): TeamHealthDevice => ({ id: 'a', label: 'Portable', memberName: 'Yann', here: false, removed: false, lastSeenAt: new Date().toISOString(), bytes: 2048, state: 'ok', otherVersionAt: null, version: null, update: null, mine: false, comparedAt: null, differs: false, ...plus });
@@ -79,9 +79,15 @@ it('la version de chacun, et qui doit mettre à jour (D-1361)', () => {
 
 it('un écart entre deux ordinateurs (D-1360)', () => {
   expect(healthSummary(etat({ devices: [poste({ differs: true })] }))).toEqual({ ok: false, text: 'À regarder : 1 ordinateur ne montre pas la même chose qu’ici.' });
-  const ecart = { deviceId: 'a', label: 'Portable', memberName: 'Yann', projectName: 'Site public', what: ['Tâche ou fiche', 'Case à cocher', 'Commentaire', 'Lien', 'Journal', 'Document'], since: '' };
+  const ecart = { deviceId: 'a', label: 'Portable', memberName: 'Yann', projectName: 'Site public', what: ['Tâche ou fiche', 'Case à cocher', 'Commentaire', 'Lien', 'Journal', 'Document'], since: '', step: 'found' as const };
   expect(differenceTitle([ecart, { ...ecart, projectName: null }])).toBe('Cet ordinateur et «\u00a0Portable\u00a0» (Yann) ne montrent pas la même chose');
   expect(differenceTitle([ecart, { ...ecart, deviceId: 'b' }])).toContain('plusieurs autres');
   expect(differenceLine(ecart, true)).toBe('projet «\u00a0Site public\u00a0» : Tâche ou fiche, Case à cocher, Commentaire, Lien et 2 autres.');
   expect(differenceLine({ ...ecart, projectName: null, what: ['Méthode'] }, false)).toBe('«\u00a0Portable\u00a0» (Yann), réglages de l’équipe : Méthode.');
+  // Relu ici : la page dit la suite, et l'annonce en tête de tout écran s'arrête.
+  const relu = { ...ecart, step: 'reread' as const };
+  expect([isToAnnounce([ecart, relu]), isToAnnounce([relu]), isToAnnounce([{ ...ecart, step: 'still' }]), isToAnnounce(undefined)]).toEqual([true, false, false, false]);
+  expect(differenceAdvice([ecart, relu])).toContain('peut tout relire');
+  expect(differenceAdvice([relu])).toContain('quand l’autre ordinateur aura échangé');
+  expect(differenceAdvice([relu, { ...ecart, step: 'still' }])).toContain('toujours là');
 });

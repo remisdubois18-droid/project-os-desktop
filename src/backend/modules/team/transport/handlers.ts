@@ -42,6 +42,7 @@ export function createTransportHandlers(ctx: ModuleContext): Partial<Handlers<Tr
     'team.exchange': () => compared(exchange().view()),
     'team.exchangeNow': async () => compared(await exchange().now()),
     'team.readAgain': async () => {
+      if (ctx.requireSession().inBatch) throw new PosError('VALIDATION', 'Une opération en plusieurs étapes est en cours. Réessayez dans un instant.');
       const at = exchange();
       const { same } = at;
       const apart = new Set(same?.seen().differences.map((d) => d.scope));

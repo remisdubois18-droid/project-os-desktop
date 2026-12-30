@@ -146,7 +146,7 @@ export const schemaOf = (db: WorkspaceSession['db']): string => sha256(JSON.stri
 export class TeamChanges {
   readonly register: Register;
   private readonly capture: Capture;
-  private readonly arranger: Arranger;
+  readonly arranger: Arranger;
   private readonly schema: string;
   private law: TeamLaw | null = null;
   /** Cet ordinateur est retiré de l'équipe : ce que l'équipe avait en commun redevient le sien, et ne se relève plus. */

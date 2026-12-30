@@ -9,6 +9,8 @@ import { PastTextDialog } from './PastTextDialog';
 /** La fiche ouverte, qui tient elle-même le texte de ses champs ; un texte de réunion s'écrit toujours directement. */
 export interface OpenSheet {
   textOf: (field: string) => string;
+  /** Ce champ a une saisie pas encore enregistrée : elle n'est pas dans l'Historique. */
+  isUnsaved: (field: string) => boolean;
   take: (field: string, text: string) => void;
 }
 
@@ -17,7 +19,7 @@ export function PastTextButtons({ ev, type, sheet }: { ev: HistoryEvent; type: O
   const texts = pastTexts(ev, type);
   if (texts.length === 0) return null;
   const at = past?.place;
-  const held = sheet && at?.kind === 'field' ? { now: sheet.textOf(at.field), onTake: (text: string) => sheet.take(at.field, text) } : {};
+  const held = sheet && at?.kind === 'field' ? { now: sheet.textOf(at.field), isUnsaved: sheet.isUnsaved(at.field), onTake: (text: string) => sheet.take(at.field, text) } : {};
   return (
     <span className="past-text-buttons">
       {texts.map((t) => (

@@ -8,8 +8,8 @@ import { rowWord } from '../review/words';
 import { teamHere } from '../rights/port';
 
 /** « À vérifier » dit une fiche par sa référence, et jamais le Journal. */
-const OTHERS: Readonly<Record<string, string>> = { items: 'Tâche ou fiche', events: 'Journal' };
-const wordOf = (table: string): string => OTHERS[table] ?? rowWord(table);
+const OTHERS: ReadonlyMap<string, string> = new Map([['items', 'Tâche ou fiche'], ['events', 'Journal']]);
+const wordOf = (table: string): string => OTHERS.get(table) ?? rowWord(table);
 
 export function differencesOf(s: WorkspaceSession, differences: readonly Difference[]): TeamDifferenceView[] {
   if (differences.length === 0) return [];
@@ -18,7 +18,7 @@ export function differencesOf(s: WorkspaceSession, differences: readonly Differe
   const devices = new Map(state.listDevices().map((d) => [d.device.id, d]));
   const names = new Map(state.listMembers().map((m) => [m.id, m.name]));
   const scopes = new Map(teamChangesOf(s).register.scopes().map(({ key, scope }) => [key, scope]));
-  return differences.flatMap(({ deviceId, scope: at, tables, at: since }) => {
+  return differences.flatMap(({ deviceId, scope: at, tables, at: since, step }) => {
     const there = devices.get(deviceId);
     const scope = scopes.get(at);
     if (!there || !scope) return [];
@@ -26,6 +26,6 @@ export function differencesOf(s: WorkspaceSession, differences: readonly Differe
     const name = project === null ? null : (s.db.get<{ name: string }>('SELECT name FROM projects WHERE id = ?', project)?.name ?? null);
     // Projet parti d'ici depuis : la comparaison suivante l'oubliera.
     if (project !== null && name === null) return [];
-    return [{ deviceId, label: there.label, memberName: names.get(there.device.memberId) ?? '', projectName: name, what: [...new Set(tables.map(wordOf))], since }];
+    return [{ deviceId, label: there.label, memberName: names.get(there.device.memberId) ?? '', projectName: name, what: [...new Set(tables.map(wordOf))], since, step }];
   });
 }

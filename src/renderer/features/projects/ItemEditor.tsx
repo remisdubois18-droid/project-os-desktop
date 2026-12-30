@@ -833,7 +833,7 @@ export function ItemEditor({
   // Champs et gestes d'écriture inactifs : projet en lecture, ou élément supprimé (rien ne s'y enregistre).
   const writable = !readOnly && !item?.deletedAt;
   // Un texte repris de l'Historique (D-1362) passe par la fiche : elle l'enregistre comme une frappe.
-  const sheetTexts: OpenSheet = { textOf: (key) => (typeof currentValues[key] === 'string' ? (currentValues[key] as string) : ''), take: (key, text) => change(`fields.${key}`, text, type.fields.find((f) => f.key === key) ?? null) };
+  const sheetTexts: OpenSheet = { textOf: (key) => (typeof currentValues[key] === 'string' ? (currentValues[key] as string) : ''), isUnsaved: (key) => auto.unsaved.has(`fields.${key}`), take: (key, text) => change(`fields.${key}`, text, type.fields.find((f) => f.key === key) ?? null) };
 
   /** Sections à demander avant de sortir ; « Enregistrer et fermer » s'il y a quelque chose que ce bouton enregistre. */
   const waiting = confirmExit ? sectionDrafts() : [];
