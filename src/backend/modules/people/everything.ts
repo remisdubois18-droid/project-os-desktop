@@ -320,14 +320,17 @@ class Gatherer {
 }
 
 /** Personne cherchée : sa fiche, ou un nom qui n'est pas dans la liste (un invité, le contact d'un fournisseur ; D-1245). */
-export type PersonWanted = { id: string } | { name: string };
+export interface PersonWanted {
+  id?: string | undefined;
+  name?: string | undefined;
+}
 
 function wantedPerson(people: readonly PersonRecord[], wanted: PersonWanted): { person: PersonRecord | null; names: string[] } {
-  const written = 'name' in wanted ? wanted.name.trim() : null;
+  const written = wanted.name === undefined ? null : wanted.name.trim();
   // Un nom déjà dans la liste, sous l'une de ses écritures : sa fiche, avec les autres écritures.
-  const person = people.find((x) => ('id' in wanted ? x.id === wanted.id : nameMatcher([x.name, ...x.aliases.map((a) => a.name)]).whole(wanted.name))) ?? null;
+  const person = people.find((x) => (written === null ? x.id === wanted.id : nameMatcher([x.name, ...x.aliases.map((a) => a.name)]).whole(written))) ?? null;
   if (person) return { person, names: [person.name, ...person.aliases.map((a) => a.name)] };
-  if (written === null) throw new PosError('NOT_FOUND', 'Personne introuvable dans la liste de cet Espace de travail.', { ...wanted });
+  if (written === null) throw new PosError('NOT_FOUND', 'Personne introuvable dans la liste de cet Espace de travail.', { id: wanted.id });
   // Un mot seul trouverait trop de monde : « Martin » donnerait à l'un les données des autres.
   if (written.split(/[^\p{L}\p{N}]+/u).filter(Boolean).length < 2) throw new PosError('VALIDATION', 'Écrivez le prénom et le nom : un mot seul désignerait plusieurs personnes.');
   return { person: null, names: [written] };

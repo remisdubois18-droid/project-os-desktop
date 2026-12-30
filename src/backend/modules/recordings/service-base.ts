@@ -17,7 +17,7 @@ import { audioPurgePending, retryAudioPurges } from './purge';
 import type { TranscriptionMeasure } from '../../../core/contracts/api/recordings';
 import { MEASURE_MAX_ROWS, appendMeasure, buildMeasure, type MeasureInput } from '../../../core/recordings/transcription-measure';
 import { NOTICE_FIELD_LABELS, noticePlaceholders } from '../../../core/recordings/notice-default';
-import { type Call, type CaptureRow, type ConsentRow, NO_SOUND_MESSAGE, RECORDING_CONSENT_ENTITY, RECORDING_RETENTION_ENTITY, type RecordingRow, type SendStop, type StoredRule, type TranscriptRow, isTranscriptSource } from './service-support';
+import { type Call, type CaptureRow, type ConsentRow, NO_SOUND_MESSAGE, RECORDING_CONSENT_ENTITY, RECORDING_RETENTION_ENTITY, REMOVED_BY_HAND, type RecordingRow, type SendStop, type StoredRule, type TranscriptRow, isTranscriptSource, textGoneBy } from './service-support';
 
 /** Socle commun des couches du service des enregistrements (voir `service.ts`). */
 export abstract class RecordingServiceBase {
@@ -282,6 +282,14 @@ export abstract class RecordingServiceBase {
     return this.performRetention(p.kind, preview, this.s.actor.name, false);
   }
 
+  /** Mots d'une transcription effacés de la base ; `run` : règle de conservation qui le demande, `null` : geste d'une personne (D-1246). */
+  protected eraseText(transcriptId: string, at: string, who: string, run: string | null): void {
+    this.s.db.run("UPDATE recording_transcripts SET text = '', segments = '[]', deleted_at = ?, deleted_by = ?, retention_run_id = ? WHERE id = ?", at, who, run, transcriptId);
+    // Citations des actions extraites, dérivées du texte : retirées avec lui (R-31, MC30-M-2, choix prudent de la
+    // coordination, réversible), même transaction et même trace.
+    for (const proposalId of this.extractedProposalIds(transcriptId)) this.s.db.run('DELETE FROM recording_excerpts WHERE proposal_id = ?', proposalId);
+  }
+
   protected performRetention(kind: RetentionKind, preview: RetentionPreview, who: string, automatic: boolean): RetentionRun {
     const p = { kind };
     const id = newId();
@@ -293,10 +301,7 @@ export abstract class RecordingServiceBase {
           this.s.db.run('INSERT INTO recording_audio_purges (recording_id, run_id, requested_at) VALUES (?, ?, ?)', c.id, id, now);
           this.s.db.run('UPDATE recordings SET audio_deleted_at = ?, audio_deleted_by = ?, retention_run_id = ? WHERE id = ?', now, who, id, c.id);
         } else {
-          this.s.db.run("UPDATE recording_transcripts SET text = '', segments = '[]', deleted_at = ?, deleted_by = ?, retention_run_id = ? WHERE id = ?", now, who, id, c.id);
-          // Citations des actions extraites, dérivées du texte : retirées avec lui (R-31, MC30-M-2, choix prudent de la
-          // coordination, réversible), même transaction et même trace.
-          for (const proposalId of this.extractedProposalIds(c.id)) this.s.db.run('DELETE FROM recording_excerpts WHERE proposal_id = ?', proposalId);
+          this.eraseText(c.id, now, who, id);
         }
       }
       this.s.db.run(
@@ -438,9 +443,9 @@ export abstract class RecordingServiceBase {
   /** Relu par `providers.run` avant chaque partie d'une extraction et avant de conserver les propositions. */
   sendAllowed(p: { transcriptId: string; consentId: string }): { allowed: boolean; reason: string | null } {
     const t = this.transcriptRow(p.transcriptId);
-    // Transcription supprimée par la conservation pendant l'envoi : arrêt (M2R2-M-3).
+    // Transcription supprimée pendant l'envoi : arrêt (M2R2-M-3).
     const stop = t.deleted_at
-      ? { cause: 'transcription supprimée (conservation)', message: `La transcription a été supprimée (conservation) le ${t.deleted_at.slice(0, 16).replace('T', ' ')} pendant l’envoi.` }
+      ? { cause: textGoneBy(t).cause, message: `La transcription a été supprimée ${textGoneBy(t).words} le ${t.deleted_at.slice(0, 16).replace('T', ' ')} pendant l’envoi.` }
       : (this.sendRefusal(t.meeting_id) ?? this.withdrawnSince(t.meeting_id, p.consentId));
     return { allowed: !stop, reason: stop?.message ?? null };
   }
@@ -473,6 +478,7 @@ export abstract class RecordingServiceBase {
       createdAt: t.created_at,
       createdBy: t.created_by,
       deletedAt: t.deleted_at,
+      deletedBy: !t.deleted_at ? null : t.retention_run_id ? 'retention' : 'by_hand',
       correctedFrom: t.corrected_from === null || t.corrected_from === undefined ? null : Number(t.corrected_from),
       extractions,
       ...this.partialOf(t),
@@ -505,7 +511,7 @@ export abstract class RecordingServiceBase {
       transcripts: this.transcripts(r.id),
       source: isTranscriptSource(r) ? 'transcript' : 'audio',
       gaps: this.recordingGaps(r.id),
-      audioDeletedBy: isTranscriptSource(r) || !r.audio_deleted_at ? null : r.retention_run_id ? 'retention' : 'after_transcription',
+      audioDeletedBy: isTranscriptSource(r) || !r.audio_deleted_at ? null : r.retention_run_id ? 'retention' : r.audio_deleted_cause === REMOVED_BY_HAND ? 'by_hand' : 'after_transcription',
       audioRetention: isTranscriptSource(r) ? null : this.dueOf('audio', r.created_at, r.audio_deleted_at),
       provenance: isTranscriptSource(r) ? { platform: r.source_platform ?? '', authorizedBy: r.authorized_by ?? '', authorizedOn: r.authorized_on ?? null } : null,
     };

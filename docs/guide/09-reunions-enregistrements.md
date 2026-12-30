@@ -792,7 +792,7 @@ Le panneau **Transcription** suit l’ordre des gestes :
 Les réglages communs à toutes les réunions sont dans la rubrique **Enregistrements** (partie **Portefeuille**).
 Vous y retrouvez aussi les enregistrements de chaque réunion : choisissez le **Projet**, puis la **Réunion**.
 
-Si le projet est clôturé ou la réunion annulée, vous pouvez seulement consulter ce qui est gardé dans la réunion.
+Si le projet est clôturé ou la réunion annulée, vous pouvez seulement consulter, copier ou supprimer ce qui est gardé.
 
 ### Prévenir les participants et donner l’accord
 
@@ -816,7 +816,8 @@ Pour revenir sur l’accord, ouvrez la rubrique **Enregistrements** et choisisse
 - La notice se modifie ensuite dans la rubrique **Enregistrements**, sous **Réglages : notice et conservation**.
 - L’accord vaut pour une seule réunion. Il est aussi demandé pour un fichier que vous possédez déjà.
 - Retirer ou refuser l’accord arrête l’enregistrement en cours, et rien n’en est gardé.
-- Le son déjà gardé reste après un retrait, mais vous ne pouvez plus le transcrire.
+- Le son déjà gardé reste après un retrait, mais vous ne pouvez plus le transcrire. L’écran vous propose de le
+  [supprimer](#supprimer-un-enregistrement-ou-en-garder-une-copie).
 - L’**Historique des accords** garde chaque décision, avec sa date et son auteur.
 
 ### Enregistrer avec le micro
@@ -962,10 +963,32 @@ transcriptions y ont chacun leur règle.
 - La date d’effacement prévue s’affiche avec chaque enregistrement et chaque transcription. Sans durée, il n’y a pas de date.
 - Ces règles n’effacent jamais un compte rendu publié, même s’il reprend le texte parlé.
 
+### Supprimer un enregistrement, ou en garder une copie
+
+Vous n’avez pas à attendre la fin de la durée choisie. Les deux boutons sont au bas de chaque enregistrement, dans la réunion
+ou dans la rubrique **Enregistrements**.
+
+**Pour supprimer :**
+
+1. Cliquez sur **Supprimer cet enregistrement…**. Pour un texte sans son, le bouton s’appelle **Supprimer cette transcription…**.
+2. Choisissez ce qui part : le son et la transcription, le son seulement, ou la transcription seulement.
+3. Cliquez sur **Supprimer définitivement**.
+
+**Pour garder une copie du son**, par exemple pour la remettre à une personne qui la demande, cliquez sur
+**Enregistrer une copie du son…** et choisissez l’emplacement.
+
+**À savoir :**
+
+- Toutes les versions de la transcription partent ensemble, car elles portent les mêmes paroles.
+- Les actions tirées du texte restent, sans leur citation. Vos notes et le compte rendu restent aussi : relisez-les.
+- Le nom du fichier, la date et l’auteur de la suppression restent affichés.
+- La copie du son n’est pas chiffrée. Gardez-la en lieu sûr.
+- La suppression est refusée pendant une transcription, et dans un projet gelé.
+
 ### Effacement et sauvegardes
 
 Les sauvegardes déjà faites gardent une copie de ce que vous effacez. Le cadre **Et les sauvegardes ?** vous dit lesquelles.
-Il s’affiche quand vous appliquez une règle, supprimez définitivement un élément, videz la corbeille ou effacez un projet.
+Il s’affiche quand vous appliquez une règle, supprimez un enregistrement ou définitivement un élément, videz la corbeille ou effacez un projet.
 
 | Sauvegardes faites avant l’effacement | Ce qu’elles deviennent |
 |---|---|
@@ -978,12 +1001,17 @@ Il s’affiche quand vous appliquez une règle, supprimez définitivement un él
 | De sécurité, avant l’effacement d’un projet clos | Chacune s’efface seule après 30 jours. |
 | Faites à la main | Elles restent. Effacez-les à la main si besoin. |
 
-**Si une personne demande l’effacement de sa voix**, vous pouvez effacer tout de suite une seule réunion :
+**Si une personne demande l’effacement de sa voix :**
 
-1. Dans la réunion, cliquez sur **Fiche et statut**, puis supprimez-la. Ses notes et son compte rendu partent avec elle.
-2. Dans la corbeille du projet, cliquez sur **Supprimer définitivement** ([chapitre 4](04-projets-vues.md)).
+1. [Supprimez l’enregistrement](#supprimer-un-enregistrement-ou-en-garder-une-copie), son et transcription. La réunion, ses notes
+   et son compte rendu restent.
+2. Relisez les notes et le compte rendu. Si ses paroles y sont reprises, corrigez-les. Un compte rendu publié garde ses
+   anciennes versions : seule la suppression de la réunion les efface.
 3. Faites une nouvelle sauvegarde.
 4. Effacez les anciennes sauvegardes qui contiennent encore cette voix ([chapitre 2](02-espace-sauvegarde.md)).
+
+Pour ne rien garder de la réunion, supprimez-la dans **Fiche et statut**, puis dans la corbeille du projet
+([chapitre 4](04-projets-vues.md)).
 
 ## Transcrire depuis l’écran de la réunion
 

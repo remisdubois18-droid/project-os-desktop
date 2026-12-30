@@ -88,7 +88,7 @@ export interface SettledFolders {
 }
 
 /** Méthodes qui inscrivent leur export au Journal avant que le fichier soit à sa place. */
-export const JOURNALLED: ReadonlySet<string> = new Set(['packs.export', 'studio.exportPack', 'extensions.create', 'people.exportEverything', 'backup.exportData', 'form.exportFile', 'template.exportFile']);
+export const JOURNALLED: ReadonlySet<string> = new Set(['packs.export', 'studio.exportPack', 'extensions.create', 'people.exportEverything', 'backup.exportData', 'form.exportFile', 'template.exportFile', 'recordings.exportAudio']);
 
 interface Chosen {
   key: string;
