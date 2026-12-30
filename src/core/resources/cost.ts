@@ -277,7 +277,7 @@ export function computeResourceCost(def: MethodDefinition, state: FinanceConfigS
       `Un taux n’est appliqué que s’il est saisi en ${ctx.currency} par ${ctx.unit} : la devise du budget et l’unité de charge de la méthode. Sinon, il n’est ni appliqué ni converti. Deux taux pour une même personne après une fusion : aucun n’est appliqué tant qu’un seul n’est pas choisi.`,
       'La charge sans taux appliqué n’entre dans aucun coût. C’est le cas d’une personne sans taux, hors de la liste des personnes ou retirée de la liste, et d’une charge non attribuée. Le coût affiché porte sur la seule charge qui a un taux.',
       'Coût total : éléments terminés compris ; coût restant : éléments non terminés seulement ; éléments annulés exclus des deux.',
-      'Quand un taux change à une date, la charge est comptée au taux en vigueur pendant le travail prévu, du début à la fin de l’élément, selon les jours de travail de la personne. Sans aucune date, un élément est compté au taux d’aujourd’hui ; terminé, au taux de sa fin réelle, sinon de sa dernière modification.',
+      'Quand un taux change à une date, la charge est comptée au taux en vigueur pendant le travail prévu. Ce travail va du début à la fin de l’élément, sur les jours de travail de la personne. Sans aucune date, un élément est compté au taux d’aujourd’hui ; terminé, au taux de sa fin réelle, sinon de sa dernière modification.',
     ],
   };
 }
