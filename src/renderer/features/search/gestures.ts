@@ -187,6 +187,13 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Montrer un document dans tous les projets', words: 'document commun partager tous projets', tab: hasTab('tab:documents'), space: 'documents' },
   { label: 'Préparer une page de suivi pour quelqu’un sans Project OS', words: 'page suivi partager externe exterieur client direction html consulter', tab: hasTab('tab:reports') },
   { label: 'Interdire ce projet aux IA en ligne', words: 'interdire ia sensible confidentiel claude chatgpt assistant bloquer', tab: hasTab('sheet') },
+  // Fonctions de la 0.10.11.
+  { label: 'Lire une facture électronique (Factur-X)', words: 'facture electronique factur x zugferd xml pdf lire avoir fournisseur', tab: hasTab('tab:procurement'), space: 'procurement' },
+  { label: 'Ajouter un avoir sur une facture', words: 'avoir facture rembourser remboursement fournisseur rendre somme', tab: hasTab('tab:procurement'), space: 'procurement' },
+  { label: 'Estimer une charge avec un abaque', words: 'abaque estimer estimation charge taille complexite', tab: firstIn('taches') },
+  { label: 'Essayer un déplacement dans le planning', words: 'essayer deplacement simuler decaler date limite effet', tab: viewIn('planning') },
+  { label: 'Analyser le planning', words: 'analyser analyse verifier charge chance jalon planning', tab: viewIn('planning') },
+  { label: 'Disposer automatiquement un schéma', words: 'disposer automatiquement ranger aligner schema procedure fleche', tab: hasTab('tab:diagrams') },
   { label: 'Importer dans ce projet', words: 'importer import excel csv tableur fichier', tab: hasTab('tab:imports') },
 ];
 
@@ -258,6 +265,11 @@ export const APP_GESTURES: readonly AppGesture[] = [
   { label: 'Revenir à la version d’avant d’une méthode', words: 'methode version avant precedente annuler revenir', entry: 'studio' },
   { label: 'Choisir des mots toujours masqués pour l’IA', words: 'masquer masque mot anonymiser anonyme confidentiel cacher', entry: 'providers' },
   { label: 'Laisser Claude ou ChatGPT lire vos projets', words: 'claude chatgpt lire lecture proposer proposition changement mcp', entry: 'lecture-ia' },
+  { label: 'Voir tous mes éléments ouverts', words: 'tous mes elements ouverts nom tache incident anomalie exigence', entry: 'shell:my-work' },
+  { label: 'Exporter les données', words: 'exporter donnees extraction tout sortir json archive', entry: 'backup' },
+  { label: 'Tout ce qui concerne une personne', words: 'tout ce qui la concerne personne rgpd donnees droit acces', entry: 'people' },
+  { label: 'Voir l’état des connexions', words: 'etat connexion enregistrer panne surveiller reconnecter agenda', entry: 'connectors' },
+  { label: 'Prévenir automatiquement un autre outil', words: 'prevenir automatiquement canal teams slack mattermost webhook avis message', entry: 'connectors' },
   { label: 'Transcrire un enregistrement ou une vidéo', words: 'transcription transcrire voix son video enregistrement reunion audio', entry: 'recordings' },
 ];
 
