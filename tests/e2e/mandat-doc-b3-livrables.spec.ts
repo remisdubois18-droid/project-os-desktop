@@ -228,7 +228,8 @@ test('PV de mise en production (Agile 1.0.0) : créé, éditeur ouvert d’offic
   await expect(editor.getByTestId('native-read')).toContainText('Procès-verbal de mise en production — Portail fictif');
   await expect(editor.getByTestId('native-read')).toContainText('Décision (go / no-go) : (à compléter)');
   await expect(editor.getByTestId('native-read').locator('table')).toHaveCount(2);
-  await expect(editor.getByTestId('native-read').locator('table').first()).toContainText('Aucun élément');
+  // Agile 1.0.0 n'a pas de mises en production : le tableau dit « À compléter », et non « Aucun élément » (D-1312).
+  await expect(editor.getByTestId('native-read').locator('table').first()).toContainText('À compléter');
   await modifier(editor);
   const decision = editor.getByLabel('Décision (go / no-go)', { exact: true });
   await expect(decision).toHaveValue('');
