@@ -201,6 +201,9 @@ test('noter en visite sur un téléphone, puis emporter sa journée', async () =
         await tel.evaluate("document.dispatchEvent(new Event('visibilitychange'))");
         await expect(tel.locator('#elsewhere')).toBeVisible();
         await expect(tel.getByRole('group', { name: 'Réserve 3' }).getByLabel('Ce qui ne va pas')).toHaveValue('Gardée ici');
+        await tel.getByRole('button', { name: 'Prendre les notes de l’autre page' }).click();
+        await tel.getByRole('button', { name: 'Toucher encore' }).click();
+        await expect(tel.getByRole('group', { name: 'Réserve 3' }).getByLabel('Lieu')).toHaveValue('Cour');
         await autre.close();
         await tel.reload();
         await expect(tel.getByRole('group', { name: 'Réserve 3' }).getByLabel('Lieu')).toHaveValue('Cour');
