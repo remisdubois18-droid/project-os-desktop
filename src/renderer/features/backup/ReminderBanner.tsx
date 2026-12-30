@@ -286,7 +286,7 @@ function CopyOffer({ onAnswered }: { onAnswered: () => void }) {
         <ErrorBanner error={error} />
         <div className="input-row">
           <Button onClick={() => setAsked(true)} disabled={busy}>
-            Garder une copie…
+            Faire une copie…
           </Button>
           <Button variant="ghost" onClick={() => void later()} disabled={busy}>
             Plus tard
