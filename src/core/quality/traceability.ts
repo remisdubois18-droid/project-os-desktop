@@ -59,6 +59,31 @@ export interface TraceMatrix {
 
 export const TRACE_LINK_KINDS: readonly string[] = ['relates', 'produced_by'];
 
+export interface RankedRun {
+  execution: Item;
+  outcome: Outcome;
+  campaignId: string | null;
+}
+
+/** Exécutions d'un cas de test, celle de la campagne la plus récente d'abord ; une exécution abandonnée est passée. */
+export function runsOfTest(def: MethodDefinition, config: QualityConfig, items: readonly Item[]): (testId: string) => RankedRun[] {
+  const exec = config.executions;
+  if (!exec) return () => [];
+  const live = items.filter((i) => i.deletedAt === null);
+  const byId = new Map(live.map((i) => [i.id, i]));
+  const executions = live.filter((i) => i.typeKey === exec.typeKey);
+  const campaignType = config.campaigns ? findType(def, config.campaigns.typeKey) : undefined;
+  const campaignOrder = (id: string | null) => {
+    const c = id ? byId.get(id) : undefined;
+    return { end: c ? roleDate(campaignType, c.fields, 'due') : null, start: c ? roleDate(campaignType, c.fields, 'start') : null, ref: c?.ref ?? '' };
+  };
+  return (testId) =>
+    executions
+      .filter((e) => refOf(e, exec.testField) === testId)
+      .map((execution) => ({ execution, outcome: outcomeOf(def, exec, execution), campaignId: refOf(execution, exec.campaignField) }))
+      .filter((x) => x.outcome !== 'cancelled')
+      .sort((a, b) => compareCampaigns(campaignOrder(a.campaignId), campaignOrder(b.campaignId)) || byRef(b.execution, a.execution));
+}
 
 export function traceabilityMatrix(def: MethodDefinition, config: QualityConfig, items: readonly Item[], links: readonly Link[] = []): TraceMatrix {
   const live = items.filter((i) => i.deletedAt === null).sort(byRef);
@@ -68,11 +93,7 @@ export function traceabilityMatrix(def: MethodDefinition, config: QualityConfig,
   if (!tests || !config.requirements) return { rows: [], orphanTests: [], hiddenRequirementTests: [] };
 
   const exec = config.executions;
-  const campaignType = config.campaigns ? findType(def, config.campaigns.typeKey) : undefined;
-  const campaignOrder = (id: string | null) => {
-    const c = id ? byId.get(id) : undefined;
-    return { end: c ? roleDate(campaignType, c.fields, 'due') : null, start: c ? roleDate(campaignType, c.fields, 'start') : null, ref: c?.ref ?? '' };
-  };
+  const runsOf = runsOfTest(def, config, live);
   const executions = ofType(exec?.typeKey);
   const anomalies = ofType(config.anomalies?.typeKey).filter((a) => isOpen(def, a));
   const actionTypes = new Set(def.objectTypes.filter((t) => t.traits.includes('action')).map((t) => t.key));
@@ -95,13 +116,9 @@ export function traceabilityMatrix(def: MethodDefinition, config: QualityConfig,
 
   const traceTest = (t: Item): TraceTest => {
     const own = exec ? executions.filter((e) => refOf(e, exec.testField) === t.id) : [];
-    const ranked = own
-      .map((e) => ({ e, outcome: outcomeOf(def, exec!, e), campaignId: refOf(e, exec!.campaignField) }))
-      .filter((x) => x.outcome !== 'cancelled')
-      .sort((a, b) => compareCampaigns(campaignOrder(a.campaignId), campaignOrder(b.campaignId)) || byRef(b.e, a.e));
-    const top = ranked[0];
+    const top = runsOf(t.id)[0];
     const last: LastResult = top
-      ? { outcome: top.outcome, source: 'execution', executionId: top.e.id, campaignId: top.campaignId }
+      ? { outcome: top.outcome, source: 'execution', executionId: top.execution.id, campaignId: top.campaignId }
       : { outcome: notRun(t), source: 'test', executionId: null, campaignId: null };
     const targets = new Set([t.id, ...own.map((e) => e.id)]);
     const openAnomalyIds = anomalies.filter((a) => targets.has(refOf(a, config.anomalies?.linkField) ?? '')).map((a) => a.id);

@@ -54,8 +54,8 @@ describe('D-783 : espaces à ajouter', () => {
       expect(r.definition.views.slice(0, def.views.length)).toEqual(def.views);
     }
     expect(JSON.stringify(def)).toBe(frozen);
-    // Sans « Marchés et achats », ses deux parties renvoient à la rubrique, qui les comprend.
-    const parts = def.modules?.procurement === undefined ? ['payments', 'receipts'] : [];
+    // Sans « Marchés et achats », ses deux parties renvoient à la rubrique, qui les comprend. De même les campagnes sans « Recette ».
+    const parts = [...(def.modules?.procurement === undefined ? ['payments', 'receipts'] : []), ...(space('quality').isPresent(def, key) ? [] : ['campaigns'])];
     expect([...refused].sort()).toEqual([...parts, ...(REFUSED[key] ?? [])].sort());
     const all = addSpaces(def, key, PROJECT_SPACES.map((s) => s.id).filter((id) => !refused.includes(id)));
     expect(all.refusal).toBeNull();
