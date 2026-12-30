@@ -157,14 +157,16 @@ export class ProjectMigrationService {
       );
     const mappings = parseJson<{ stateMappings?: StateMappings }>(done?.data ?? null, {}).stateMappings ?? {};
     const out = new Map<string, GivenBack>();
-    const fields = settle(projectSheetFields(left), fieldsGivenBack(projectSheetFields(left), projectSheetFields(now), snap.project.fields, project.fields, project.name, touched.get(project.id)));
-    if (Object.keys(fields).length > 0) out.set('', { fields });
+    const aside: FieldValues = {};
+    const fields = settle(projectSheetFields(left), fieldsGivenBack(projectSheetFields(left), projectSheetFields(now), snap.project.fields, project.fields, project.name, touched.get(project.id), aside));
+    const unfit = Object.keys(aside).length > 0;
+    if (Object.keys(fields).length > 0 || unfit) out.set('', { fields, ...(unfit && { aside }) });
     for (const kept of snap.items) {
       const item = byId.get(kept.id);
       const given = item && itemGivenBack({ left, now, item, kept, mappings, touched: touched.get(kept.id) });
       if (!given) continue;
       const settled = { ...given, fields: settle(findType(left, item.typeKey)?.fields ?? [], given.fields) };
-      if (Object.keys(settled.fields).length > 0 || settled.state !== undefined || settled.phase !== undefined) out.set(kept.id, settled);
+      if (Object.keys(settled.fields).length > 0 || settled.state !== undefined || settled.phase !== undefined || settled.aside) out.set(kept.id, settled);
     }
     return out;
   }

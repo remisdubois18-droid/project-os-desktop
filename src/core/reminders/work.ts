@@ -58,7 +58,7 @@ export function reminderWork(cal: WorkCalendar, today: string, date: string): Re
 }
 
 /** La personne nommée responsable de l'élément (champ du rôle « responsable »), sinon `null` : l'équipe. */
-export function assigneeOf(def: MethodDefinition, item: Item): string | null {
+export function assigneeOf(def: MethodDefinition, item: Pick<Item, 'typeKey' | 'fields'>): string | null {
   const key = findType(def, item.typeKey)?.roles?.assignee;
   const value = key ? item.fields[key] : null;
   return typeof value === 'string' && value.trim() !== '' ? value : null;

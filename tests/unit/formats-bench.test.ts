@@ -136,6 +136,25 @@ function placeholderCells(entries: { name: string; data: Buffer }[]): Map<string
 /** Réglages d'impression posés à la génération (D-883) : titres de tableau répétés, feuille ajustée à la largeur. */
 const withoutPrintSetup = (xml: string) => xml.replace('<w:trPr><w:cantSplit/><w:tblHeader/></w:trPr>', '').replace('<w:trPr><w:cantSplit/></w:trPr>', '').replace('<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>', '').replace('<pageSetup fitToHeight="0"/>', '');
 
+/**
+ * Colonnes égales d'un tableau rempli par une liste : elles prennent la place de leur contenu (D-1422). Comparées par la largeur de chaque
+ * tableau, qui ne change pas ; les autres largeurs du fichier restent comparées telles quelles (`before` n'a pas de colonnes égales).
+ */
+const evenColumns = (xml: string, before: string) => {
+  const grids = (x: string) => [...x.matchAll(/<w:tblGrid>(.*?)<\/w:tblGrid>/gs)].map((m) => [...m[1]!.matchAll(/w:w="(\d+)"/g)].map((w) => Number(w[1])));
+  const [now, was] = [grids(xml), grids(before)];
+  const sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0);
+  let out = xml;
+  for (const [k, widths] of was.entries()) {
+    const got = now[k] ?? [];
+    if (JSON.stringify(got) === JSON.stringify(widths)) continue;
+    expect(new Set(widths).size, 'seules des colonnes égales changent').toBe(1);
+    expect(Math.abs(sum(got) - sum(widths)), 'la largeur du tableau reste').toBeLessThanOrEqual(widths.length);
+    for (const w of got) out = out.replaceAll(`w:w="${w}"`, `w:w="${widths[0]}"`);
+  }
+  return out;
+};
+
 /** Classeur sans les noms définis de relecture, les titres répétés à l'impression (D-883) ni la demande de recalcul à l'ouverture (D-670, classeur à formules), posés à la génération. */
 const withoutPosNames = (xml: string) => xml.replace(/<definedName name="_pos\.[^"]*"[^>]*>[^<]*<\/definedName>/g, '').replace(/<definedName name="_xlnm\.Print_Titles"[^>]*>[^<]*<\/definedName>/g, '').replace('<definedNames></definedNames>', '').replace(/<calcPr fullCalcOnLoad="1"\/>/, '');
 
@@ -194,7 +213,7 @@ describe.each(valid.map((f) => [f.format, f] as const))('%s — banc du corpus',
       if (TEXT_PARTS.test(b.name)) {
         // Présentations : valeurs générées non balisées (PowerPoint ; ODF depuis la mission 4, aucun signet) : repérées par leur rang.
         const ranks = ['pptx', 'pptm', 'odp'].includes(format) ? placeholderRanks(tb) : undefined;
-        expect(withoutPrintSetup(skeleton(ta, ranks)), b.name).toBe(skeleton(tb, ranks));
+        expect(evenColumns(withoutPrintSetup(skeleton(ta, ranks)), tb), b.name).toBe(skeleton(tb, ranks));
       } else if (cells && SHEET_PARTS.test(b.name)) expect(withoutPrintSetup(sheetSkeleton(ta, cells.get(b.name) ?? new Set())), b.name).toBe(sheetSkeleton(tb, cells.get(b.name) ?? new Set()));
       else if (cells && b.name === 'xl/workbook.xml') expect(withoutPosNames(ta), b.name).toBe(tb);
       else if (!PACKAGE_TYPE_PARTS.has(b.name)) expect(a.data.equals(b.data), b.name).toBe(true);

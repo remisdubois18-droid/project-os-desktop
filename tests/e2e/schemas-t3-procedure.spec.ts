@@ -99,11 +99,11 @@ test('procédure de dix étapes : formes, couloirs, retour, disposition, plan, e
 
   // Formes : la septième est une décision, la dernière une fin.
   await plan.locator('[data-plan-node="n7"]').click();
-  await page.getByLabel('Forme').selectOption({ label: 'Décision' });
+  await page.getByLabel('Forme', { exact: true }).selectOption({ label: 'Décision' });
   await expect(announce).toHaveText('« Avis favorable ? » : décision.');
   await expect(canvas.locator('[data-diagram-node="n7"]')).toHaveAttribute('data-shape', 'decision');
   await plan.locator('[data-plan-node="n10"]').click();
-  await page.getByLabel('Forme').selectOption({ label: 'Fin' });
+  await page.getByLabel('Forme', { exact: true }).selectOption({ label: 'Fin' });
   await expect(canvas.locator('[data-diagram-node="n10"]')).toHaveAttribute('data-shape', 'end');
 
   // Liens de la décision : « Oui » vers la suite, « Non » en retour vers « Instruire ».

@@ -1,9 +1,13 @@
 /** Qui fait un changement de statut, et à qui il est réservé (D-631) : la règle est dans `core/domain/passage-who.ts`. */
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { passageWho, type PassageFacts, type PassageWho } from '../../../core/domain/passage-who';
+import { dueKey } from '../../../core/domain/work-due';
+import type { EffectContext } from '../../../core/domain/workflow';
 import { sameName } from '../../../core/domain/workcal-resolve';
+import { assigneeOf } from '../../../core/reminders/work';
 import { memberNameKey } from '../../../core/team/names';
 import type { WorkspaceSession } from '../../workspace/session';
+import { dueOnWorkday } from '../workcal/read';
 import { ownPersonName } from './person-names';
 
 /**
@@ -32,3 +36,9 @@ export function passageWhoOf(s: WorkspaceSession, def: MethodDefinition, project
     lastAuthor,
   });
 }
+
+/** Jour où tombe une échéance posée par un passage (D-1424) : les jours de travail sont lus au besoin, pour la personne qui a l'élément. */
+export const dueOfPassage = (s: WorkspaceSession, def: MethodDefinition, projectId: string, typeKey: string): EffectContext['due'] => ({
+  key: dueKey(def, typeKey),
+  on: (day, fields) => dueOnWorkday(s.db, projectId, assigneeOf(def, { typeKey, fields }), day),
+});

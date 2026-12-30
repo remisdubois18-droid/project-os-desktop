@@ -4,7 +4,7 @@
  * propriétés. Logique pure.
  */
 import type { NativeTableLook } from '../contracts/api/documents-native';
-import { ordered, type NativeLook, type RunProp } from './wordml-look';
+import { ordered, RUN_ORDER, type NativeLook, type RunProp } from './wordml-look';
 import { attr, el, elements, firstElement, type XmlElement } from './xml';
 
 const SIDES = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'] as const;
@@ -13,7 +13,7 @@ const WHITE: RunProp = { name: 'w:color', xml: '<w:color w:val="FFFFFF"/>' };
 const BOLD: RunProp = { name: 'w:b', xml: '<w:b/>' };
 /** Ordre des propriétés voulu par le schéma. */
 const TABLE_ORDER = ['tblStyle', 'tblpPr', 'tblOverlap', 'bidiVisual', 'tblStyleRowBandSize', 'tblStyleColBandSize', 'tblW', 'jc', 'tblCellSpacing', 'tblInd', 'tblBorders', 'shd', 'tblLayout', 'tblCellMar', 'tblLook', 'tblCaption', 'tblDescription', 'tblPrChange'].map((n) => `w:${n}`);
-const CELL_ORDER = ['cnfStyle', 'tcW', 'gridSpan', 'hMerge', 'vMerge', 'tcBorders', 'shd', 'noWrap', 'tcMar', 'textDirection', 'tcFitText', 'vAlign', 'hideMark'].map((n) => `w:${n}`);
+const CELL_ORDER = ['cnfStyle', 'tcW', 'gridSpan', 'hMerge', 'vMerge', 'tcBorders', 'shd', 'noWrap', 'tcMar', 'textDirection', 'tcFitText', 'vAlign', 'hideMark', 'cellIns', 'cellDel', 'cellMerge', 'tcPrChange'].map((n) => `w:${n}`);
 
 /** Place une propriété à son rang ; `null` : la retire. */
 function put(parent: XmlElement, name: string, made: XmlElement | null, order: readonly string[]): void {
@@ -23,6 +23,9 @@ function put(parent: XmlElement, name: string, made: XmlElement | null, order: r
   const at = parent.children.findIndex((c) => c.type === 'element' && order.indexOf(c.name) > rank);
   parent.children.splice(at < 0 ? parent.children.length : at, 0, made);
 }
+
+/** Pose une propriété de caractère à son rang. */
+export const putRunProp = (props: XmlElement, made: XmlElement): void => put(props, made.name, made, RUN_ORDER);
 
 /** Un fond sombre demande un texte blanc (luminance relative, seuil où blanc et noir se lisent aussi bien). */
 export function darkFill(fill: string): boolean {
@@ -62,7 +65,8 @@ export function readTableLook(table: XmlElement, heads: readonly (NativeLook | u
   const flags = tblPr && firstElement(tblPr, 'w:tblLook');
   const plain = flags && attr(flags, 'w:firstRow') === '0' && !heads.some((h) => h && isBold(h));
   const [lines, widths] = [linesOf(tblPr), widthsOf(table)];
-  const look: NativeTableLook = { ...(fill ? { fill } : {}), ...(lines ? { lines } : {}), ...(plain ? { plain } : {}), ...(widths ? { widths } : {}) };
+  const even = !widths && tblPr && attr(firstElement(tblPr, 'w:tblLayout') ?? el('x'), 'w:type') === 'fixed';
+  const look: NativeTableLook = { ...(fill ? { fill } : {}), ...(lines ? { lines } : {}), ...(plain ? { plain } : {}), ...(widths ? { widths } : {}), ...(even ? { even } : {}) };
   return Object.keys(look).length ? look : undefined;
 }
 
@@ -107,6 +111,7 @@ export function dressTable(table: XmlElement, was: NativeTableLook, now: NativeT
   }
   if (was.fill !== now.fill) for (const c of rows[0] ? elements(rows[0], 'w:tc') : []) put(propsOf(c), 'w:shd', now.fill ? el('w:shd', { 'w:val': 'clear', 'w:color': 'auto', 'w:fill': now.fill }) : null, CELL_ORDER);
   if (!!was.plain !== !!now.plain) put(tblPr, 'w:tblLook', el('w:tblLook', { 'w:val': now.plain ? '0400' : '0420', 'w:firstRow': now.plain ? '0' : '1', 'w:lastRow': '0', 'w:firstColumn': '0', 'w:lastColumn': '0', 'w:noHBand': '0', 'w:noVBand': '1' }), TABLE_ORDER);
+  if (!!was.even !== !!now.even) put(tblPr, 'w:tblLayout', now.even ? el('w:tblLayout', { 'w:type': 'fixed' }) : null, TABLE_ORDER);
   if (JSON.stringify(was.widths ?? []) !== JSON.stringify(now.widths ?? [])) {
     const count = rows[0] ? elements(rows[0], 'w:tc').length : 0;
     const parts = now.widths?.length === count ? now.widths : Array.from({ length: count }, () => 1);
