@@ -22,7 +22,7 @@ import { PosError, errorMessages } from '../../../core/contracts/errors';
 import { plural } from '../../../core/domain/text';
 import { newId } from '../../../core/domain/ids';
 import { ONLINE_FORBIDDEN, sentSoundName } from '../../../core/providers/project-rules';
-import { TRANSCRIPTION_MAX_UPLOAD_BYTES } from '../../../core/providers/transcription';
+import { replyAskedOf, uploadLimit } from '../../../core/providers/transcription';
 import { LOCAL_STT_MAX_WAV_BYTES, localWavProblem } from '../../../core/providers/localStt';
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from '../../util/fs';
 import { checksumOf, sha256 } from '../../util/hash';
@@ -72,9 +72,11 @@ export class RecordingService extends RecordingCapture {
     if (!config.enabled) throw new PosError('VALIDATION', `La connexion « ${config.label} » n’est pas activée : activez-la dans « Services d’IA » avant tout envoi.`);
     if (config.sendsOutside && r.project_id && (await this.call('assistantSettings.projectRules', { projectId: r.project_id })).onlineForbidden) throw new PosError('FORBIDDEN', ONLINE_FORBIDDEN);
     // Limite d'envoi : le moteur du poste n'envoie rien, seule la durée du son le borne (`LOCAL_STT_MAX_SECONDS`, G-reunions-5).
-    if (!config.embedded && Number(r.size) > TRANSCRIPTION_MAX_UPLOAD_BYTES) {
-      throw new PosError('VALIDATION', `Cet enregistrement est trop gros pour un service en ligne (${TRANSCRIPTION_MAX_UPLOAD_BYTES / 1024 / 1024} Mo au plus) : rien n’est envoyé. Transcrivez-le sur ce poste, ou découpez-le.`);
+    const limit = uploadLimit(config.baseUrl);
+    if (!config.embedded && Number(r.size) > limit.maxBytes) {
+      throw new PosError('VALIDATION', `Cet enregistrement est trop gros pour ce service en ligne (${limit.text}) : rien n’est envoyé. Transcrivez-le sur ce poste, ou découpez-le.`);
     }
+    const timed = config.embedded || replyAskedOf({ baseUrl: config.baseUrl ?? '', model: config.model ?? '', untimedModel: config.options.untimedModel }) !== 'text';
     const isVideo = r.mime_type.startsWith('video/');
     const dataSent = config.embedded
       ? [`${isVideo ? 'le son de la vidéo' : 'le fichier audio'} « ${r.file_name} » (${Math.ceil(Number(r.size) / 1024)} Ko), préparé et transcrit sur ce poste`, `la langue demandée${p.language ? ` (${p.language})` : ' si elle est choisie'}`, 'aucune donnée ne quitte le poste : le moteur de transcription est inclus dans l’application']
@@ -86,8 +88,9 @@ export class RecordingService extends RecordingCapture {
       language: p.language ?? null,
       dataSent,
       url: config.embedded ? 'aucune adresse — moteur de transcription sur ce poste' : `${(config.baseUrl ?? '').replace(/\/+$/, '')}/audio/transcriptions`,
-      maxUploadBytes: config.embedded ? RECORDING_MAX_BYTES : TRANSCRIPTION_MAX_UPLOAD_BYTES,
-      fingerprint: checksumOf({ recording: [r.id, r.sha256], config: [config.id, config.rev, config.baseUrl, config.model], language: p.language ?? null }),
+      maxUploadBytes: config.embedded ? RECORDING_MAX_BYTES : limit.maxBytes,
+      timed,
+      fingerprint: checksumOf({ recording: [r.id, r.sha256], config: [config.id, config.rev, config.baseUrl, config.model], language: p.language ?? null, timed }),
     };
     return { r, config, preview };
   }
@@ -458,8 +461,10 @@ export class RecordingService extends RecordingCapture {
     if (audioPath === null) throw new PosError('NOT_FOUND', 'Le fichier audio de cet enregistrement est introuvable dans l’Espace de travail : rien n’est envoyé.', { cause: 'fichier audio introuvable' });
     // Fichier remis contrôlé ici, avant de consommer le jeton (M2R6-M-3) : dans le dossier des enregistrements (`soundPath`), taille
     // d'envoi (service en ligne seulement), contenu inchangé depuis l'import. `providers.transcribe` refait ces contrôles (défense en profondeur).
-    if (statSync(audioPath).size > TRANSCRIPTION_MAX_UPLOAD_BYTES && !(await this.call('providers.get', { id: p.configId })).embedded) {
-      throw new PosError('VALIDATION', `L’audio dépasse la taille maximale d’envoi (${TRANSCRIPTION_MAX_UPLOAD_BYTES / 1024 / 1024} Mo) : rien n’a été envoyé.`, { cause: 'audio trop grand' });
+    const service = await this.call('providers.get', { id: p.configId });
+    const limit = uploadLimit(service.baseUrl);
+    if (!service.embedded && statSync(audioPath).size > limit.maxBytes) {
+      throw new PosError('VALIDATION', `L’audio dépasse la taille maximale d’envoi (${limit.text}) : rien n’a été envoyé.`, { cause: 'audio trop grand' });
     }
     if (!(await isSameSound(audioPath, r.sha256))) throw new PosError('CONFLICT', 'L’audio a changé depuis son import : rien n’a été envoyé.', { cause: 'fichier audio modifié' });
     const again = check();
