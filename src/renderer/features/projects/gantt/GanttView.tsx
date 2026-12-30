@@ -115,7 +115,7 @@ registerMondayWeek();
 const PlanNetwork = lazy(() => import('../network/PlanNetwork'));
 
 /** `load`, `analysis` (D-1290) : ce que « Analyser » demande. `desk` (D-1050) : les gestes vont dans une variante, pas dans le projet. `drawing` : les barres, ou le réseau des tâches (D-744) à leur place ; outils, calcul, écritures et liste sont les mêmes. */
-export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, analysis = null, onAnalysed }: { view: ViewDef; ctx: ProjectContext; drawing?: 'bars' | 'network'; desk?: PlanDesk | undefined; load?: boolean; analysis?: 'check' | 'chance' | null; onAnalysed?: () => void }) {
+export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, analysis = null, onAnalysed, onProjectDays }: { view: ViewDef; ctx: ProjectContext; drawing?: 'bars' | 'network'; desk?: PlanDesk | undefined; load?: boolean; analysis?: 'check' | 'chance' | null; onAnalysed?: () => void; onProjectDays?: (() => void) | undefined }) {
   const isNetwork = drawing === 'network';
   const def = ctx.method.definition;
   const projectId = ctx.project.id;
@@ -1021,6 +1021,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
     ...(!desk && isNetwork && links.data && canKeepNetwork(ctx) ? [{ key: 'keep', label: <span title={N.KEEP_HINT}>{N.KEEP}</span>, testId: 'network-keep', onSelect: whenFree(() => void keepAsDiagram()) }] : []),
     ...(!isNetwork && !copy && shownRows.length > 0 ? [{ key: 'print', label: GANTT_PRINT_OPEN, testId: 'gantt-print', onSelect: () => setPrinting(true) }] : []),
     ...(desk ? [] : [{ key: 'msp', label: <span title={M.EXPORT_MSP_HINT}>{M.EXPORT_MSP}</span>, testId: 'gantt-export-msp', onSelect: whenFree(() => void exportMsp()) }]),
+    ...(!desk && onProjectDays ? [{ key: 'days', label: M.PROJECT_DAYS_OPEN, testId: 'gantt-project-days', onSelect: whenFree(onProjectDays) }] : []),
     ...(!desk && !copy && everyTypeWritable(ctx.project) ? [{ key: 'msp-import', label: M.IMPORT_MSP, onSelect: whenFree(() => ctx.showTab('imports')) }] : []),
   ];
 

@@ -40,6 +40,7 @@ export const ADDED_SINCE: Readonly<Record<string, Readonly<Record<string, readon
   'runsheets.0001_init': { runsheets: 'table', runsheet_steps: 'table' },
   'providers.0015_regles_ia_du_projet': { provider_project_rules: 'table' },
   'whatif.0001_etudes': { plan_studies: 'table' },
+  'workcal.0007_project_days': { workcal_project_days: 'table' },
 };
 
 const ID = /^([a-z]+)\.(\d{4})_/;
@@ -81,9 +82,12 @@ export interface OlderTable {
   rows: readonly (readonly Scalar[])[];
 }
 
-/** Même état, sans les ajouts restés vides : la forme qu'en notait la version 0.9.1. Un ajout rempli reste, et fait donc différer l'état. */
-export function withoutEmptyAdditions<T extends OlderTable>(tables: readonly T[], defaultOf: (table: string, column: string) => Scalar): OlderTable[] {
-  const added = additionsOf(Object.keys(ADDED_SINCE));
+/**
+ * Même état, sans les ajouts restés vides de ces évolutions : la forme qu'en notait la version d'avant elles, la 0.9.1 si `ids` manque. Un ajout
+ * rempli reste, et fait donc différer l'état.
+ */
+export function withoutEmptyAdditions<T extends OlderTable>(tables: readonly T[], defaultOf: (table: string, column: string) => Scalar, ids: readonly string[] = Object.keys(ADDED_SINCE)): OlderTable[] {
+  const added = additionsOf(ids);
   return tables
     .filter((t) => !added.tables.has(t.name) || t.rows.length > 0)
     .map((t) => {

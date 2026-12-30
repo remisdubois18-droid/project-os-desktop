@@ -4,7 +4,7 @@
  */
 import type { ProjectFileBody } from '../../../core/contracts/project-file';
 import { canonicalRows, type CanonicalTable } from '../../../core/domain/project-relay';
-import { additionsOf, missingAdditions, withoutEmptyAdditions, type Scalar } from '../../../core/domain/project-file-older';
+import { ADDED_SINCE, additionsOf, missingAdditions, withoutEmptyAdditions, type Scalar } from '../../../core/domain/project-file-older';
 import type { Db } from '../../db/sqlite';
 import { sha256 } from '../../util/hash';
 import type { Schema } from './schema-info';
@@ -52,9 +52,30 @@ export function completeOlderBody(db: Db, body: ProjectFileBody, migrations: rea
 
 export const stateSha256 = (tables: readonly CanonicalTable[]): string => sha256(Buffer.from(canonicalRows(commonStateTables(tables)), 'utf8'));
 
-/** Vrai si l'état d'un projet est celui noté au moment d'un prêt, par cette version ou par une version plus ancienne. */
-export const isSameState = (db: Db, tables: readonly CanonicalTable[], noted: string | null): boolean =>
-  noted !== null && (stateSha256(tables) === noted || stateSha256(withoutEmptyAdditions(tables, defaultsOf(db))) === noted);
+/** Évolutions déclarées, de la dernière mise à jour de ce poste à la première : chaque groupe ajoute au précédent ce que la mise à jour d'avant a apporté. */
+function updatesBack(db: Db): string[][] {
+  const out: string[][] = [];
+  let at: string | null = null;
+  for (const m of db.all<{ id: string; applied_at: string }>('SELECT id, applied_at FROM _migrations ORDER BY rowid DESC')) {
+    if (!(m.id in ADDED_SINCE)) continue;
+    const known = out.at(-1) ?? [];
+    if (m.applied_at === at) known.push(m.id);
+    else out.push([...known, m.id]);
+    at = m.applied_at;
+  }
+  return out;
+}
+
+/**
+ * Vrai si l'état d'un projet est celui noté au moment d'un prêt, par cette version ou par une version plus ancienne : on remonte une mise à jour de ce
+ * poste après l'autre, car l'état noté comptait les ajouts connus alors, même vides (D-1369).
+ */
+export function isSameState(db: Db, tables: readonly CanonicalTable[], noted: string | null): boolean {
+  if (noted === null) return false;
+  if (stateSha256(tables) === noted) return true;
+  const defaultOf = defaultsOf(db);
+  return [...updatesBack(db), undefined].some((ids) => stateSha256(withoutEmptyAdditions(tables, defaultOf, ids)) === noted);
+}
 
 /** Vrai si un fichier de cette structure s'ouvre ici : même version, ou version plus ancienne qu'on sait compléter. */
 export const isOpenableHere = (mine: readonly string[], theirs: readonly string[]): boolean => missingAdditions(mine, theirs) !== null;

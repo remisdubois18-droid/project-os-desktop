@@ -117,6 +117,28 @@ export interface WorkcalCarried {
   calendar: WorkcalProjectCalendar | null;
 }
 
+/** Jours propres à un projet (D-1367), posés par-dessus ceux de l'équipe : ce qui n'est pas réglé ici reste comme pour l'équipe. */
+export interface WorkcalProjectDays {
+  /** Semaine du projet ; `null` : celle de l'équipe. */
+  rhythm: WorkcalRhythm | null;
+  /** Fermetures du projet, en plus de celles de l'équipe. */
+  closed: WorkcalSpan[];
+  /** Jours travaillés dans ce projet, quoi qu'en dise l'équipe. */
+  worked: WorkcalSpan[];
+  /** Le projet continue pendant les fermetures de l'équipe. */
+  openOnClosures: boolean;
+  /** Le projet continue les jours fériés. */
+  openOnHolidays: boolean;
+  /** La semaine du projet vaut aussi pour les personnes qui ont leur propre rythme ; leurs absences comptent toujours. */
+  everyone: boolean;
+}
+
+/** `days` `null` : jours illisibles (« jours non lus », jamais ceux de l'équipe à leur place). */
+export interface WorkcalProjectEntry {
+  projectId: string;
+  days: WorkcalProjectDays | null;
+}
+
 /** Une date retirée, gardée et restaurable (D-64). */
 export interface WorkcalWithdrawn {
   scope: 'team' | 'person';
@@ -163,6 +185,8 @@ export interface WorkcalState {
    * par un prêt, pour que les réponses d'avant restent égales.
    */
   carried?: WorkcalCarried[];
+  /** Projets qui ont leurs propres jours (D-1367). Absent : aucun. */
+  projects?: WorkcalProjectEntry[];
   /** Dates retirées, restaurables. */
   withdrawn: WorkcalWithdrawn[];
   /** Les fériés proposés sont-ils confirmés par le propriétaire ? Faux tant que la liste reste une hypothèse [H]. */
@@ -217,6 +241,16 @@ export const lentPersonCopySchema = z.strictObject({
   worked: z.array(copySpan).max(WORKCAL_LIST_MAX),
 });
 
+/** Jours propres à un projet, tels qu'ils sont gardés : une valeur reçue d'un fichier ou d'un autre poste est jugée par cette même forme. */
+export const projectDaysSchema = z.strictObject({
+  rhythm: copyRhythm.nullable(),
+  closed: z.array(copySpan).max(WORKCAL_LIST_MAX),
+  worked: z.array(copySpan).max(WORKCAL_LIST_MAX),
+  openOnClosures: z.boolean(),
+  openOnHolidays: z.boolean(),
+  everyone: z.boolean(),
+});
+
 export const workcalParams = {
   /** Jours de l'équipe et des personnes ; l'identité de l'appelant (`self`). */
   'workcal.get': noParams,
@@ -252,6 +286,19 @@ export const workcalParams = {
     alsaceMoselle: z.boolean(),
     holidaysOff: z.array(holidayOff).max(WORKCAL_LIST_MAX),
   }),
+  /**
+   * Jours propres à un projet (D-1367), **valeurs absolues**. Tout vide : le projet reprend les jours de l'équipe. Rythme vide, date hors 2000 à 2999 ou
+   * intervalle à l'envers : refusé en entier, rien n'est écrit. Inscrit au Journal du projet avec les dates.
+   */
+  'workcal.setProject': z.strictObject({
+    projectId: z.string().min(1).max(100),
+    rhythm: rhythm.nullable(),
+    closed: z.array(span).max(WORKCAL_LIST_MAX),
+    worked: z.array(span).max(WORKCAL_LIST_MAX),
+    openOnClosures: z.boolean(),
+    openOnHolidays: z.boolean(),
+    everyone: z.boolean(),
+  }),
 };
 
 export interface WorkcalResults {
@@ -259,6 +306,7 @@ export interface WorkcalResults {
   'workcal.people': Pick<WorkcalState, 'people' | 'withdrawn'>;
   'workcal.setPerson': WorkcalState;
   'workcal.setTeam': WorkcalState;
+  'workcal.setProject': WorkcalState;
 }
 
 export type WorkcalApi = ModuleApi<typeof workcalParams, WorkcalResults>;

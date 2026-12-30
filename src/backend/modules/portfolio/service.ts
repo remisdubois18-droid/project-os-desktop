@@ -49,7 +49,7 @@ import { NO_CAPACITIES_SOURCE, RESOURCE_CAPACITIES_SERVICE, type ResourceCapacit
 import { dbStamp } from '../../db/sqlite';
 import { liveEvent } from '../../workspace/aside-events';
 import type { WorkspaceSession } from '../../workspace/session';
-import { carriedStateOf, readCalendars } from '../workcal/read';
+import { carriedStateOf, hasOwnDays, readCalendars } from '../workcal/read';
 
 const ACTION_LABELS: Record<string, string> = {
   created: 'Création',
@@ -755,9 +755,7 @@ export class PortfolioService {
       if (!byProject.has(projectId)) {
         let v: WorkcalCalendars | null;
         try {
-          const carried = carriedStateOf(this.s.db, projectId);
-          if (carried === 'unreadable') v = null;
-          else if (carried === 'carried') v = readCalendars(this.s.db, { projectId });
+          if (hasOwnDays(this.s.db, projectId)) v = readCalendars(this.s.db, { projectId });
           else v = common === undefined ? (common = readCalendars(this.s.db)) : common;
         } catch {
           v = null;
@@ -924,6 +922,7 @@ export class PortfolioService {
       def: cache.def(project),
       items,
       carried: this.carriedDays(project.id),
+      ownDays: carriedStateOf(this.s.db, project.id) === null,
       assignments: assignmentsOf.forProject(project.id),
       remaining: remainingOf.forProject(project.id)?.byItem ?? null,
     }));
@@ -978,12 +977,10 @@ export class PortfolioService {
     };
   }
 
-  /** Jours d'un projet tenu par un prêt (CAL-l) : `undefined` si ce poste ne le tient pas ainsi ; `null` si la copie est illisible (jours du calendrier, jamais ceux de l'espace). */
+  /** Jours d'un projet tenu par un prêt (CAL-l) ou qui a les siens (D-1367) : `undefined` si les jours communs lui valent ; `null` s'ils sont illisibles (jours du calendrier, jamais ceux de l'espace). */
   private carriedDays(projectId: string) {
     try {
-      const state = carriedStateOf(this.s.db, projectId);
-      if (state === null) return undefined;
-      if (state === 'unreadable') return null;
+      if (!hasOwnDays(this.s.db, projectId)) return undefined;
       return { calendars: readCalendars(this.s.db, { projectId }), asOf: this.s.today() };
     } catch {
       return null;

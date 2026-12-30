@@ -93,7 +93,9 @@ const WORKCAL_FIELDS: Record<string, string> = {
   closed: 'Fermetures de l’équipe',
   worked: 'Jours travaillés exceptionnels',
   holidaysOff: 'Jours fériés travaillés',
+  projectDays: 'Jours propres au projet',
 };
+const isWorkcal = (ev: AuditEvent): boolean => ev.entityKind === 'workcal_team' || ev.entityKind === 'workcal_project';
 
 /** Valeur d'un de ces champs : le rythme et le jour férié en toutes lettres, les dates JJ/MM/AAAA. */
 function workcalText(field: string, v: string): string {
@@ -118,7 +120,7 @@ function fieldDef(ev: AuditEvent, key: string, method: JournalMethod | null): Fi
 
 export function changeLabel(ev: AuditEvent, field: string, method: JournalMethod | null): string {
   if (PORTFOLIO_FIELDS[field] && ev.entityKind.startsWith('portfolio_')) return PORTFOLIO_FIELDS[field]!;
-  if (ev.entityKind === 'workcal_team' && WORKCAL_FIELDS[field]) return WORKCAL_FIELDS[field]!;
+  if (isWorkcal(ev) && WORKCAL_FIELDS[field]) return WORKCAL_FIELDS[field]!;
   if (GENERIC_FIELDS[field]) return GENERIC_FIELDS[field]!;
   if (RETENTION_FIELDS[field]) return RETENTION_FIELDS[field]!;
   const key = field.replace(/^fields\./, '');
@@ -155,9 +157,9 @@ export const changesLink = (ev: AuditEvent, method: JournalMethod | null): boole
 
 export function changeValue(ev: AuditEvent, field: string, v: unknown, method: JournalMethod | null, names?: ItemNames): string {
   if (v === null || v === undefined || v === '') return '(vide)';
-  if (ev.entityKind === 'workcal_team' && typeof v !== 'boolean') {
+  if (isWorkcal(ev) && typeof v !== 'boolean') {
     const lines = (Array.isArray(v) ? v : [v]).map((x) => workcalText(field, String(x)));
-    return lines.length > 0 ? lines.join(' ; ') : 'Aucun';
+    return lines.length > 0 ? lines.join(' ; ') : ev.entityKind === 'workcal_project' ? 'Ceux de l’équipe' : 'Aucun';
   }
   if (field === 'status') return PROJECT_STATUS_LABELS[String(v)] ?? String(v);
   if (field === 'retention.mode') return RETENTION_MODES[String(v)] ?? String(v);

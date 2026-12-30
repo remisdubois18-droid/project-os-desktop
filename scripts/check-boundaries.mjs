@@ -133,7 +133,8 @@ const DECLARED_EXCEPTIONS = [
   { from: 'backend/modules/resources/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendars'] },
   // CAL-l (D-183 (3), D-184 QL-5, D-185) : la charge partagée lit aussi l'état de la copie portée de chaque projet vu (`carriedStateOf`, sans date ni nom) et compte
   // un projet tenu par un prêt avec les jours portés, comme son onglet « Charge » ; la capacité reste celle de l'espace.
-  { from: 'backend/modules/portfolio/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendars', 'carriedStateOf'] },
+  { from: 'backend/modules/portfolio/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendars', 'carriedStateOf', 'hasOwnDays'] },
+  // D-1367 : un projet qui a ses propres jours de travail se lit à part, par la même règle.
   // CAL-h (D-136 Q1 et Q2 (1), D-175) : la lecture serveur du planning (`planning.workdays`) lit les calendriers par le lecteur unique des jours de travail,
   // jamais ceux de l'écran ; module neuf, car CAL-i tient le module des jours de travail pendant son lot. Passage accordé le 2026-11-08 par ORCH (P-6).
   { from: 'backend/modules/planning/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendars'] },

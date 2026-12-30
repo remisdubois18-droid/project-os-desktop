@@ -46,7 +46,7 @@ export const PROJECT_COPY_COPIED: readonly string[] = [
   'Les étiquettes posées sur un élément dupliqué ; les autres étiquettes du projet ne sont pas recréées.',
   'Les contraintes de date et les dates limites des éléments. « Le plus tard possible » est gardé, même si vous videz les dates.',
   'Le rangement des éléments (parent) et les dépendances entre eux, avec leur type et leur décalage.',
-  'Les fins prévues des étapes.',
+  'Les fins prévues des étapes, et les jours de travail propres au projet.',
   'Les déroulés heure par heure, avec leurs étapes, leurs responsables et leurs horaires prévus. Un déroulé garde toujours une date.',
 ];
 
