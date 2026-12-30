@@ -7,14 +7,14 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 ### Installation et données
 
 - L’installateur ne touche plus qu’aux fichiers de Project OS. Vos dossiers rangés au même endroit restent en place.
-- **Project OS est installé dans vos Documents ?** Ne désinstallez pas l’ancienne version : installez la nouvelle par-dessus.
+- Project OS est installé dans vos Documents ? Ne désinstallez pas l’ancienne version : installez la nouvelle par-dessus.
 - L’installateur vérifie la place avant de commencer et chaque fichier après la copie. S’il doit s’arrêter avant, votre ancienne version reste entière.
 - L’assistant d’installation dit quelle version il remplace, et prévient si celle que vous installez est plus ancienne.
 - Installé pour tous les comptes de l’ordinateur, Project OS va toujours dans Program Files.
 - Le téléchargement d’une mise à jour montre son avancement et peut être annulé.
 - « Exporter les données » prend tout au même instant, même si vous continuez à travailler pendant l’export.
 - Une restauration n’est annoncée finie qu’une fois écrite sur le disque : une coupure de courant juste après ne la fait plus disparaître.
-- Le petit fichier `project-os-workspace.json` a disparu ou est abîmé ? L’accueil propose de le refaire d’après vos données, sans passer par une sauvegarde.
+- Le petit fichier project-os-workspace.json a disparu ou est abîmé ? L’accueil propose de le refaire d’après vos données, sans passer par une sauvegarde.
 - Disque trop plein : le message dit combien de place il faut, et si votre mot de passe a changé ou non.
 
 ### Écrans et gestes communs
@@ -26,15 +26,18 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Fiche projet : la version de la méthode, le dossier, l’archive et la suppression sont réunis sous « Autres réglages du projet ».
 - La question « Où garder une copie de cet Espace de travail ? » tient en une phrase. Le mot de passe n’est demandé que si vous gardez une copie.
 - Les titres de colonnes et les dates restent en haut quand vous descendez dans une liste, un Kanban, une frise ou un calendrier.
-- **Ctrl + Z** annule vos derniers gestes dans les listes et les calendriers, comme déjà dans le Kanban et le Gantt.
-- **Clic droit** dans un texte : corriger un mot souligné, couper, copier, coller.
-- Quitter la Fiche projet ou la grille « Temps » avec une saisie en cours propose **Enregistrer et quitter**.
+- Ctrl + Z annule vos derniers gestes dans les listes et les calendriers, comme déjà dans le Kanban et le Gantt.
+- Clic droit dans un texte : corriger un mot souligné, couper, copier, coller.
+- Quitter la Fiche projet ou la grille « Temps » avec une saisie en cours propose d’enregistrer avant de quitter.
 - Portefeuille : la feuille de route, les priorités, la charge partagée, les arbitrages et les autres vues sont dans le menu de gauche, sous « Planifier et décider ».
 - La recherche trouve les fonctions des dernières versions, et l’annonce d’une nouvelle version ouvre ses nouveautés.
 - « Exporter… » est au même endroit sur toutes les pages : au bout de la ligne du titre.
 - Dans une petite fenêtre, les filtres se rangent sous « Filtrer » et la liste se voit tout de suite.
 - Fiche d’un élément : les petits gestes tiennent sur une ligne, et le statut actuel se voit mieux.
 - Les favoris se choisissent dans une fenêtre, rangés par groupes, depuis « Choisir mes favoris ».
+- Effacer définitivement un gros projet prend une à deux secondes au lieu de plusieurs minutes.
+- Copier une colonne qui finit par une case vide colle maintenant chaque valeur dans la bonne case.
+- Après minuit, les documents et les messages portent la date du jour, et non celle de la veille.
 
 ### Tâches et modèles de projet
 
@@ -64,12 +67,14 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Équipe et Frise mènent à la tâche la plus proche quand la période affichée est vide.
 - « Essayer un déplacement » dit aussi les dates limites et les dates imposées qui ne tiendraient plus.
 - Un menu « Analyser » réunit, dans tous les affichages, la vérification du planning, la charge, la chance de tenir la date et les jalons qui glissent.
+- Une année mal tapée ne ralentit plus le planning, et la fiche vous dit de vérifier une date à plus de vingt ans.
+- « Chance de tenir la date » : la date à tenir se tape sans attendre un calcul à chaque touche.
 
 ### Budget et achats
 
-- Une facture reçue en PDF Factur-X se remplit seule : **Marchés et achats**, **Factures**, **Lire une facture électronique…**. Vous relisez, puis vous l’ajoutez ; le PDF est joint.
+- Une facture reçue en PDF Factur-X se remplit seule : dans les achats, « Lire une facture électronique… ». Vous relisez, puis vous l’ajoutez ; le PDF est joint.
 - Un avoir électronique est reconnu et relié à sa facture.
-- Un fournisseur vous rend de l’argent ? Sur sa facture, **Ajouter un avoir…** le note en moins dans les achats et le budget.
+- Un fournisseur vous rend de l’argent ? Sur sa facture, « Ajouter un avoir… » le note en moins dans les achats et le budget.
 - Avec la TVA, un centime d’arrondi n’ouvre plus de fausse alerte de dépassement.
 - Une facture payée qui n’est rattachée à aucune ligne du budget est signalée, avec la somme qui manque.
 - La valeur acquise compte chaque paiement le jour où il est fait.
@@ -81,7 +86,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ### Studio et documents
 
-- Un texte calculé par votre méthode s’écrit comme à l’écran : le nom du choix, la date en clair, « Oui » ou « Non ». Les textes déjà enregistrés se corrigent à la première ouverture. Si une règle, un automatisme ou un filtre comparait un tel texte à une valeur comme `opt_1`, choisissez-y maintenant le nom affiché.
+- Un texte calculé par votre méthode s’écrit comme à l’écran : le nom du choix, la date en clair, « Oui » ou « Non ». Les textes déjà enregistrés se corrigent à la première ouverture. Si une règle, un automatisme ou un filtre comparait un tel texte à une valeur comme opt_1, choisissez-y maintenant le nom affiché.
 - « Disposer automatiquement » : dans une procédure, une flèche qui passerait derrière une étape la contourne.
 - Un formulaire à remplir garde votre saisie quand la page se recharge, même sur un ordinateur très chargé.
 - Modèle Word : une donnée placée dans un lien se pose juste après lui, et ne bloque plus la publication.
@@ -101,6 +106,10 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Dans les notes de réunion, « Annuler » défait aussi une liste ou une case.
 - La transcription en ligne accepte les modèles récents, et dit la limite de taille de chaque service.
 
+### Équipe
+
+- L’application reste utilisable pendant l’envoi ou la réception de nombreux changements.
+
 ### Vie privée
 
 - « Tout ce qui la concerne » montre la fiche entière de la personne et ce qu’elle a dit en réunion. Vous pouvez aussi chercher une personne qui n’est pas dans la liste.
@@ -112,7 +121,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ### Connexions et IA
 
-- Une connexion (fichier partagé ou serveur) n’est contactée qu’après avoir été enregistrée sur cet ordinateur. **Vos connexions actuelles attendent donc un geste :** « État des connexions » les nomme ; pour chacune, « Modifier », puis « Enregistrer la connexion ».
+- Une connexion (fichier partagé ou serveur) n’est contactée qu’après avoir été enregistrée sur cet ordinateur. Vos connexions actuelles attendent donc un geste : « État des connexions » les nomme ; pour chacune, « Modifier », puis « Enregistrer la connexion ».
 - Un canal Teams, Slack ou autre peut prévenir tout seul quand un élément change : « Connecteurs », « Prévenir automatiquement… ». C’est coupé tant que vous ne l’activez pas.
 - Un canal peut aussi viser un autre outil, par l’adresse d’un webhook.
 - Claude et ChatGPT peuvent aussi vous proposer de relier deux tâches et de remplir les autres champs d’une fiche, dont les vôtres. Rien ne change sans votre accord.

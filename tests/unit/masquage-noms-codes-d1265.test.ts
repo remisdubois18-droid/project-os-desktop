@@ -60,7 +60,7 @@ describe('personnes d’un texte long ou d’un titre', () => {
       'Sapeurs Pompiers',
       'Anciens Combattants',
       'Maire Adjoint',
-      'Mairie Annexe',
+      'Caserne Annexe',
       'Finances Publiques',
       'Parc Naturel',
       'Compte Rendu',

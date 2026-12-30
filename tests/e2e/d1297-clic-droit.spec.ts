@@ -49,8 +49,9 @@ test('le clic droit offre les gestes du texte et la correction, sans prendre la 
   });
 
   await test.step('hors d’un texte : aucun menu', async () => {
+    await page.evaluate(`window.__clicsDroits = 0; addEventListener('contextmenu', () => (window.__clicsDroits += 1), true)`);
     await page.locator('main h1').first().click({ button: 'right' });
-    await page.waitForTimeout(200);
+    await expect.poll(() => page.evaluate<number>('window.__clicsDroits')).toBe(1);
     const menus = await seen();
     // Windows choisit parfois le mot sous le clic : « Copier » est alors la seule entrée.
     for (const m of menus) expect(m.labels).toEqual(['Copier']);

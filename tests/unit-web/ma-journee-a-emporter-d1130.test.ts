@@ -52,10 +52,10 @@ describe('page de la journée', () => {
   });
 
   it('le lieu écrit dans la fiche part, sans redire la salle réservée (D-1256)', () => {
-    expect(placeOf('Mairie, salle Horizon', ['Salle Horizon'])).toBe('Mairie, salle Horizon');
-    expect(placeOf('Mairie', ['Horizon', 'Horizon'])).toBe('Mairie, Horizon');
+    expect(placeOf('Atelier, salle Horizon', ['Salle Horizon'])).toBe('Atelier, salle Horizon');
+    expect(placeOf('Atelier', ['Horizon', 'Horizon'])).toBe('Atelier, Horizon');
     expect(placeOf('Salle 12', ['Salle 1'])).toBe('Salle 12, Salle 1');
-    expect([placeOf('Mairie', []), placeOf('', ['Horizon']), placeOf('', [])]).toEqual(['Mairie', 'Horizon', '']);
+    expect([placeOf('Atelier', []), placeOf('', ['Horizon']), placeOf('', [])]).toEqual(['Atelier', 'Horizon', '']);
   });
 
   it('dit combien de lignes ne tiennent pas', () => {

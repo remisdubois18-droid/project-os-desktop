@@ -6,6 +6,7 @@
  * F3D (D-132 (4)) : chez celui qui a **rendu** le projet, la copie se lit mais ne se modifie plus ; les phrases le disent, sans pronom. Un nom venu d'un fichier passe par `displayText` avant d'arriver ici (l'appelant). Proposé, à relire
  * par le propriétaire (P-9).
  */
+import { localDay } from './dates';
 import type { RelayClosedReason, RelayKind, RelayRole } from '../contracts/project-relay';
 import type { LateUnit } from './late-days';
 import { relayDue, type RelayDue } from './project-relay';
@@ -67,7 +68,7 @@ const who = (name: string | null): string => (name === null || name === '' ? 'un
 
 /** Phrase du bandeau d'un projet : dit ce qui est, jamais « verrouillé ». */
 export function bannerText(line: RelayLineView): string {
-  const day = formatRelayDay(line.openedAt.slice(0, 10));
+  const day = formatRelayDay(localDay(line.openedAt));
   if (!line.open) return '';
   if (line.role === 'gave') return line.kind === 'lend' && line.until ? `Chez ${who(line.counterpartName)} jusqu’au ${formatRelayDay(line.until)}` : `Donné à ${who(line.counterpartName)} le ${day}`;
   if (line.kind === 'lend') return `Prêté par ${who(line.counterpartName)}${line.until ? ` jusqu’au ${formatRelayDay(line.until)}` : ''}`;
@@ -82,7 +83,7 @@ export interface HandedBackText {
   handedBackAt: string;
 }
 
-const handedBackWhen = (v: HandedBackText): string => `Rendu à ${v.counterpartName}${v.handedBackAt ? ` le ${formatRelayDay(v.handedBackAt.slice(0, 10))}` : ''}`;
+const handedBackWhen = (v: HandedBackText): string => `Rendu à ${v.counterpartName}${v.handedBackAt ? ` le ${formatRelayDay(localDay(v.handedBackAt))}` : ''}`;
 
 /** Bandeau de la fiche d'une copie rendue : dit ce qui est et ce qui rend l'écriture. */
 export function handedBackBannerText(v: HandedBackText): string {

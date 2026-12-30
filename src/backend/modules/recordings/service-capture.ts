@@ -1,6 +1,7 @@
 /**
  * Enregistrements — captation au micro (début, pause, reprise, arrêt, reprise après interruption), consentement et import d'un son ou d'une transcription (US-053).
  */
+import { localDay } from '../../../core/domain/dates';
 import { closeSync, existsSync, fstatSync, openSync, readFileSync, readSync, rmSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
@@ -257,7 +258,7 @@ export abstract class RecordingCapture extends RecordingServiceBase {
           now,
           this.s.actor.name,
         );
-        this.record(m.projectId, RECORDING_CAPTURE_ENTITY, id, 'started', `${what} démarrée pour la réunion « ${m.title} » (accord du ${consent.at.slice(0, 10)} par ${consent.by_name})`, { meetingId: m.id });
+        this.record(m.projectId, RECORDING_CAPTURE_ENTITY, id, 'started', `${what} démarrée pour la réunion « ${m.title} » (accord du ${localDay(consent.at)} par ${consent.by_name})`, { meetingId: m.id });
       });
     } catch (e) {
       media.disarmMicrophone(id);
@@ -673,7 +674,7 @@ export abstract class RecordingCapture extends RecordingServiceBase {
           this.s.now(),
           this.s.actor.name,
         );
-        this.record(m.projectId, RECORDING_ENTITY, id, 'imported', `Audio « ${name} » importé pour la réunion « ${m.title} » (accord du ${consent.at.slice(0, 10)} par ${consent.by_name})`, { meetingId: m.id });
+        this.record(m.projectId, RECORDING_ENTITY, id, 'imported', `Audio « ${name} » importé pour la réunion « ${m.title} » (accord du ${localDay(consent.at)} par ${consent.by_name})`, { meetingId: m.id });
       }),
     );
     return this.toSummary(this.row(id), m.title);

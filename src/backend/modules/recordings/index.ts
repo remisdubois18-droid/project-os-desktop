@@ -58,11 +58,12 @@ export const recordingsModule: BackendModule = {
   /** Suppression définitive (D-326) : enregistrements d'une réunion effacée (fichiers audio compris), transcriptions, extraits, accords. */
   purgeItemData: (session, { itemIds }) => {
     const db = session.db;
-    const recordings = db.all<{ id: string }>(`SELECT id FROM recordings WHERE meeting_id IN (${itemIds.map(() => '?').join(', ')})`, ...itemIds).map((r) => r.id);
-    const transcripts = db.all<{ id: string }>(`SELECT id FROM recording_transcripts WHERE meeting_id IN (${itemIds.map(() => '?').join(', ')})`, ...itemIds).map((r) => r.id);
+    const listed = JSON.stringify(itemIds);
+    const recordings = db.all<{ id: string }>(`SELECT id FROM recordings WHERE meeting_id IN (SELECT value FROM json_each(?))`, listed).map((r) => r.id);
+    const transcripts = db.all<{ id: string }>(`SELECT id FROM recording_transcripts WHERE meeting_id IN (SELECT value FROM json_each(?))`, listed).map((r) => r.id);
     // Une capture interrompue ou en cours garde son audio dans `<fichier>.project-os-partial` (service.ts) : effacé aussi.
     const partials = db
-      .all<{ file_path: string | null }>(`SELECT file_path FROM recording_captures WHERE meeting_id IN (${itemIds.map(() => '?').join(', ')})`, ...itemIds)
+      .all<{ file_path: string | null }>(`SELECT file_path FROM recording_captures WHERE meeting_id IN (SELECT value FROM json_each(?))`, listed)
       .flatMap((c) => (c.file_path ? [`${c.file_path}.project-os-partial`] : []));
     return owned(
       { ids: [], files: partials, contents: [] },

@@ -20,6 +20,7 @@ import type { ObjectTypeDef } from '../../../../core/contracts/method';
 import { compareFreeColumns } from '../../../../core/domain/board';
 import { intakeColumnId } from '../../../../core/domain/board-archive';
 import { copyRecipe, planCopyRanks, type CopyList } from '../../../../core/domain/card-copy';
+import { pushTo } from '../../../../core/domain/grouping';
 import { isLinkField, linkedIds, mapLinked } from '../../../../core/domain/link-fields';
 import { compareItemsByRank } from '../../../../core/domain/rank';
 import { hasScheduling, schedulingOf, type TaskScheduling } from '../../../../core/domain/task-constraint';
@@ -287,7 +288,7 @@ export function planCopyPlacements(input: PlacementInput, originals: readonly st
       continue;
     }
     const col = columnOf(id);
-    groups.set(col, [...(groups.get(col) ?? []), id]);
+    pushTo(groups, col, id);
   }
   for (const [col, ids] of groups) {
     const column = cards.filter((i) => columnOf(i.id) === col).sort(compareItemsByRank);

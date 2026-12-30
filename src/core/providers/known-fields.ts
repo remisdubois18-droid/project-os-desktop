@@ -106,7 +106,7 @@ const AROUND_A_NAME = new Set(
   ('m mr mm mme mmes mlle mlles madame monsieur mademoiselle mesdames messieurs docteur dr maitre me professeur pr maire ' +
     'present presents presente presentes excuse excuses excusee excusees absent absents absente absentes participants participantes invites invitees contacts liste membres personnes copie ' +
     'appeler avertir confirmer consulter contacter convier convoquer demander ecrire informer inviter joindre prevenir relancer rencontrer remercier solliciter voir avec sauf selon pour par ' +
-    'action actions adjoint adjointe agglomeration anciens ancienne assistant assistante bibliotheque caserne combattants credit credits compte croix delegue deleguee departemental departementale departements dsi elu elue finances habitat intercommunal intercommunale logement logements mairie maison ' +
+    'action actions adjoint adjointe agglomeration anciens ancienne assistant assistante bibliotheque caserne combattants credit credits compte croix delegue deleguee departemental departementale departements dsi elu elue finances habitat intercommunal intercommunale logement logements maison ' +
     'maitrise mission municipal municipale municipaux nationale national naturel oeuvre office ouvrage parc pays pompiers poste president presidente publiques publics quartier referent referente regional regionale rendu reseau reseaux reunion sante sapeurs secours social sociale sociaux ' +
     'syndical syndicale syndicales territoire territoires territorial territoriale travail urbaine urbain usager val voirie').split(' '),
 );

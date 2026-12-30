@@ -6,12 +6,14 @@ import { useMemo, useRef, useState } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import { formatDateFr, isIsoDate } from '../../../../core/domain/dates';
 import { projectWritable } from '../../../../core/domain/project-writable';
+import { MIN_YEAR } from '../../../../core/domain/workdays';
 import { chanceBy, chanceOfEnd, endAt, endBins, type ChanceResult } from '../../../../core/whatif/chance';
 import { DEFAULT_CHANCE, SPREADS, type ChanceContent, type ChanceStudy, type Spread } from '../../../../core/whatif/model';
 import { call, toApiError } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { Chart } from '../../../components/chart/Chart';
 import type { ChartModel } from '../../../components/chart/model';
+import { useCommitField } from '../../../components/commit-field';
 import { HowComputed } from '../../../components/MoreHelp';
 import { plural } from '../../../components/text';
 import { Button, Modal, Spinner } from '../../../components/ui';
@@ -27,6 +29,8 @@ const HOW =
   'Un risque retarde les tâches auxquelles il est lié, sinon la fin du projet ; son délai compte en jours de travail. Une opportunité fait l’inverse : elle raccourcit ses tâches, sinon avance la fin, jamais avant aujourd’hui. Une tâche terminée ne bouge plus, et une tâche en retard repart d’aujourd’hui. ' +
   'Les tâches sont supposées indépendantes, et les dépendances vers un autre projet ne comptent pas : la réponse est un ordre de grandeur, pas une promesse.';
 const SHOWN = 10;
+/** Une année en cours de frappe (« 0202 ») n'est pas encore une date à tenir. */
+const isTarget = (date: string): boolean => isIsoDate(date) && Number(date.slice(0, 4)) >= MIN_YEAR;
 
 export interface PlanChanceProps extends Omit<ChanceSource, 'links' | 'calendar'> {
   ctx: ProjectContext;
@@ -90,7 +94,7 @@ function Shell({ onClose, children }: { onClose: () => void; children: React.Rea
 function Loaded({ ctx, source, study, canSave, finish, itemOf, onOpen, onClose }: Pick<PlanChanceProps, 'ctx' | 'finish' | 'itemOf' | 'onOpen' | 'onClose'> & { source: ChanceSource; study: ChanceStudy | null; canSave: boolean }) {
   const [settings, setSettings] = useState<ChanceContent>(study?.content ?? DEFAULT_CHANCE);
   const [error, setError] = useState('');
-  const kept = useRef<Pick<ChanceStudy, 'id' | 'rev'> | null>(study);
+  const saved = useRef<Pick<ChanceStudy, 'id' | 'rev'> | null>(study);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const change = (next: ChanceContent) => {
     setSettings(next);
@@ -98,8 +102,8 @@ function Loaded({ ctx, source, study, canSave, finish, itemOf, onOpen, onClose }
     // L'un après l'autre : chaque enregistrement part de la révision du précédent.
     queue.current = queue.current.then(async () => {
       try {
-        const { id, rev } = kept.current ? await call('study.update', { ...idRev(kept.current), content: next }) : await call('study.create', { projectId: ctx.project.id, kind: 'chance', name: PLAN_CHANCE, content: next });
-        kept.current = { id, rev };
+        const { id, rev } = saved.current ? await call('study.update', { ...idRev(saved.current), content: next }) : await call('study.create', { projectId: ctx.project.id, kind: 'chance', name: PLAN_CHANCE, content: next });
+        saved.current = { id, rev };
         setError('');
       } catch (e) {
         const err = toApiError(e);
@@ -108,11 +112,24 @@ function Loaded({ ctx, source, study, canSave, finish, itemOf, onOpen, onClose }
     });
   };
   const risks = useMemo(() => chanceRisks(source), [source]);
-  const result = useMemo(() => chanceOfEnd(chanceInput(source, settings, risks)), [source, settings, risks]);
-  const target = settings.target ?? finish;
-  const setSpread = (id: string, spread: Spread | '') => {
-    const { [id]: _own, ...items } = settings.items;
-    change({ ...settings, items: spread === '' ? items : { ...items, [id]: spread } });
+  // La date à tenir se compare au résultat : elle ne fait pas rejouer le planning (D-1325).
+  const { spread, items, risks: withRisks } = settings;
+  const result = useMemo(() => chanceOfEnd(chanceInput(source, { spread, items, risks: withRisks }, risks)), [source, spread, items, withRisks, risks]);
+  const kept = settings.target ?? finish;
+  const [typed, setTyped] = useState<string | null>(null);
+  const target = typed !== null && isTarget(typed) ? typed : kept;
+  // Gardée quand on quitte le champ : pas d'enregistrement à chaque touche.
+  const leaveTarget = useCommitField({
+    pending: target !== kept,
+    valid: true,
+    commit: () => {
+      setTyped(null);
+      if (target !== kept) change({ ...settings, target: target === finish ? null : target });
+    },
+  });
+  const setSpread = (id: string, own: Spread | '') => {
+    const { [id]: _own, ...others } = items;
+    change({ ...settings, items: own === '' ? others : { ...others, [id]: own } });
   };
   const weights = (result?.weights ?? []).slice(0, SHOWN);
   // Une tâche réglée à part reste montrée, même quand elle ne pèse plus.
@@ -142,7 +159,7 @@ function Loaded({ ctx, source, study, canSave, finish, itemOf, onOpen, onClose }
           <div className="plan-chance-settings">
             <label>
               Date à tenir
-              <input type="date" defaultValue={target} onChange={(e) => isIsoDate(e.target.value) && change({ ...settings, target: e.target.value === finish ? null : e.target.value })} data-testid="chance-target" />
+              <input type="date" value={typed ?? target} onChange={(e) => setTyped(e.target.value)} onBlur={leaveTarget} onKeyDown={(e) => e.key === 'Enter' && leaveTarget()} data-testid="chance-target" />
             </label>
             <label>
               Incertitude des tâches

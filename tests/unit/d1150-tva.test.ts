@@ -91,6 +91,9 @@ describe('ce que dit une fiche', () => {
   it('saisie, taux et TVA exacte ; une TVA impossible laisse le taux compter', () => {
     expect(itemVat(HT, { [ITEM_VAT.entered]: 'ttc', [ITEM_VAT.rate]: 5.5 })).toMatchObject({ entered: 'ttc', rate: 5.5, ratio: 1.055 });
     expect(itemVat(HT, { m: 1000, [ITEM_VAT.amount]: 120 }, 'm')).toMatchObject({ exact: 120, rate: 12, wrongAmount: false });
+    // Saisi toutes taxes comprises : le taux se lit sur le montant hors taxes, donc sans la TVA (D-1327).
+    expect(itemVat(HT, { m: 1120, [ITEM_VAT.entered]: 'ttc', [ITEM_VAT.amount]: 120 }, 'm')).toMatchObject({ exact: 120, rate: 12, ratio: 1.12, wrongAmount: false });
+    expect(itemVat(HT, { m: 120, [ITEM_VAT.entered]: 'ttc', [ITEM_VAT.amount]: 120 }, 'm')).toMatchObject({ exact: null, wrongAmount: true });
     expect(itemVat(HT, { m: 1000, [ITEM_VAT.amount]: -5 }, 'm')).toMatchObject({ exact: null, rate: 20, wrongAmount: true });
     // Un avoir : montant et TVA négatifs vont ensemble.
     expect(itemVat(HT, { m: -1000, [ITEM_VAT.amount]: -200 }, 'm')).toMatchObject({ exact: -200, wrongAmount: false });

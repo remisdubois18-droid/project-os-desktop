@@ -24,7 +24,7 @@ import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { typeProgress } from '../../../core/domain/cockpit';
-import { formatDateFr } from '../../../core/domain/dates';
+import { formatDateFr, localDay } from '../../../core/domain/dates';
 import { findState, findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { normalizedExtension } from '../../../core/documents/program-files';
 import { expectedDocumentCarriers } from '../../../core/reports/edition-progress';
@@ -495,6 +495,6 @@ export async function retryAttach(call: Caller, reportId: string, stored: Stored
 
 /** Ligne d'une édition diffusée : « Version 2 — fichier.pdf — rangée le 14/01/2027 — empreinte 1a2b3c4d5e6f… ». */
 export function editionLine(e: { version: number; fileName: string; at: string; sha256: string }): string {
-  const day = formatDateFr(e.at.slice(0, 10)) || e.at;
+  const day = formatDateFr(localDay(e.at)) || e.at;
   return `Version ${e.version} — ${e.fileName} — rangée le ${day} — empreinte ${e.sha256.slice(0, 12)}…`;
 }

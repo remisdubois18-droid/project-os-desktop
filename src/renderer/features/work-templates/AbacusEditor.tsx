@@ -67,7 +67,7 @@ export function AbacusEditor({ template, content, onClose, onCopied, onRestored 
         </FormField>
       </div>
       <div className="abacus-scroll" role="region" aria-label="Grille des charges" tabIndex={0}>
-        <table className="abacus-grid">
+        <table className="abacus-grid" aria-label="Charge par taille et par complexité">
           <thead>
             <tr>
               <th scope="col">Taille</th>
