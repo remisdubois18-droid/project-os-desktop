@@ -51,6 +51,7 @@ describe('automatismes-11 — la liste des raccourcis est complète', () => {
     ['planning', [GANTT_HINT], ['Planning (Gantt), dans la liste sous le diagramme']],
     ['équipe', [TEAM_HINT], ['Planning, affichage « Équipe »']],
     ['calendrier', [CALENDAR_HINT], ['Calendrier']],
+    ['planning d’un modèle', [/(?<=pour les enchaîner\. )Au clavier : [^<]*/.exec(source('features/projects/project-templates/TemplatePlanning.tsx'))![0]], ['Planning d’un modèle de projet']],
     ['schéma', [helpOf('features/diagrams/DiagramEditor.tsx')], ['Partout', 'Tableau blanc et schémas', 'Schémas (carte d’idées, procédure, organigramme)']],
     ['tableau blanc', [helpOf('features/diagrams/WhiteboardEditor.tsx')], ['Partout', 'Tableau blanc et schémas', 'Tableau blanc']],
   ] as const)('%s : chaque touche de ses phrases d’aide y est', (_, hints, titles) => {

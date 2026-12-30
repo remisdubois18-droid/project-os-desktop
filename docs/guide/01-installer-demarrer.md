@@ -303,7 +303,7 @@ Sauf dans **Complet**, des rubriques qui se ressemblent n’en font plus qu’un
 
 Dans un projet, cela vaut quand sa méthode a une liste nommée **Changements** ou **Livrables** qui montre tout. Une liste d’un autre nom, comme **Carnet de produit**, garde sa rubrique.
 
-Les images de ce guide montrent le menu **Complet**. Avec **Groupes à ouvrir**, une rubrique que vous ne voyez pas est dans un groupe fermé. **Rechercher ou demander** l’ouvre aussi.
+La plupart des images de ce guide montrent le menu **Complet**. Le [Départ rapide](00-depart-rapide.md) montre **Groupes à ouvrir**. Avec **Groupes à ouvrir**, une rubrique que vous ne voyez pas est dans un groupe fermé. **Rechercher ou demander** l’ouvre aussi.
 
 **À savoir :** votre choix reste sur ce poste. Un éditeur déjà ouvert et un formulaire déjà enregistré gardent leur présentation.
 

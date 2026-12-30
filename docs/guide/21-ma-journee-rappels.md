@@ -86,7 +86,8 @@ elle a été prévue dans un autre fuseau horaire. Une case ajoute le lieu, l’
 
 ### Suivre une fiche et donner son lien
 
-Dans une fiche, **Suivre** montre dans **Fiches suivies** ce que d’autres y changent. **Copier le lien** donne une adresse à coller dans un
+Dans une fiche, **Suivre** l’ajoute à **Fiches suivies**, dans la colonne de droite de **Mon travail**. Vous y lisez ce que d’autres ont changé
+depuis votre dernière visite. **Copier le lien** donne une adresse à coller dans un
 message. Elle ouvre la fiche chez une personne qui a le même projet. Vous pouvez aussi la coller dans **Rechercher ou demander**.
 
 ### Garder ses rubriques en haut du menu
@@ -121,6 +122,7 @@ La colonne de droite montre seulement les listes qui ont quelque chose à dire. 
 | **Jalons à surveiller** | Les jalons et la fin de l’étape en cours, s’ils sont dépassés ou à trois jours de travail au plus. Les jalons qu’un élément en retard menace | Le jalon, l’élément en retard, ou **Étapes et jalons** |
 | **Propositions à valider** | Les projets où des propositions attendent votre accord ([chapitre 9](09-reunions-enregistrements.md)) | Les propositions du projet |
 | **Confié par vos collègues** | Ce que votre équipe vous a donné à faire ([voir plus bas](#confié-par-vos-collègues)) | L’élément |
+| **Fiches suivies** | Les fiches où vous avez choisi **Suivre**, avec **Du nouveau** si une autre personne y a changé quelque chose | La fiche |
 | **Mes projets** | Pour chaque projet actif, les éléments terminés, une barre, les blocages et les retards | Le projet |
 
 **Mes projets** compte tous les éléments d’un projet, pas seulement les vôtres. Les projets bloqués viennent en premier. Au-delà de six,
@@ -262,6 +264,7 @@ Pour changer ces touches ou couper le raccourci, ouvrez **Paramètres**, groupe 
 Une tâche personnelle n’appartient à aucun projet. Elle sert à noter ce que vous ne voulez pas oublier, sans créer d’élément.
 
 - **Modifier** : cliquez sur son titre. Vous changez le titre, l’échéance et la case **Priorité haute**.
+- **La répéter** : dans la même fenêtre, donnez une échéance, puis choisissez une **Répétition**. Une fois terminée, la tâche revient à la date suivante.
 - **La mettre dans un projet** : dans le menu « … », choisissez **Mettre dans un projet…**. Elle garde son échéance, sa durée et son jour.
 - **La reprendre** : décochez-la. Elle n’est plus dans le plan ? Dépliez d’abord « 3 tâches personnelles terminées », sous le plan.
 - **Supprimer** : menu « … », puis **Supprimer**. Le message en bas à droite propose **Annuler**.

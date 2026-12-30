@@ -133,7 +133,8 @@ Dans un projet existant, vous enregistrez vos correspondances pour les retrouver
 - **Classeur.** L’onglet est retrouvé par son nom. S’il a changé de nom, l’onglet ouvert est lu à sa place, et l’écran le dit.
 - **Numéros de lignes.** Si votre fichier donne un numéro fixe à chaque ligne, reliez cette colonne à **Clé externe**.
   L’élément est alors retrouvé même si son titre change.
-- **Portée.** La correspondance sert pour ce projet et ce type d’élément. Elle garde aussi les valeurs reliées.
+- **Portée.** La correspondance sert pour ce projet et ce type d’élément. Elle garde aussi les valeurs reliées, l’onglet lu et, pour un
+  fichier texte, son encodage et son séparateur.
 - **Changer ou retirer.** Enregistrez sous le même nom pour la remplacer. **Supprimer** la retire.
 - **Pas de total.** Une ligne du fichier donne un élément : plusieurs lignes ne s’additionnent pas.
 
