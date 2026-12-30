@@ -74,6 +74,18 @@ const COUNTS: Record<string, number> = { un: 1, une: 1, deux: 2, trois: 3, quatr
 /** « 3 », « trois » ; `null` : pas un nombre lu. */
 export const countOf = (w: Word | undefined): number | null => (isNumber(w, 3) ? Number(w.t) : w ? (COUNTS[w.t] ?? null) : null);
 
+const TENS: Record<string, number> = { vingt: 20, trente: 30, quarante: 40, cinquante: 50 };
+/** Nombre en lettres, de un à cinquante-neuf : « dix-huit », « vingt et une », « quarante-cinq ». `[place d'après, nombre]`. */
+export function spelledAt(words: readonly Word[], at: number): [to: number, n: number] | null {
+  const word = (i: number): string => (i === at || follows(words[i]) ? (words[i]?.t ?? '') : '');
+  const unit = COUNTS[word(at + 1)] ?? 0;
+  if (word(at) === 'dix' && unit >= 7 && unit <= 9) return [at + 2, 10 + unit];
+  const tens = TENS[word(at)];
+  if (tens === undefined) return COUNTS[word(at)] === undefined ? null : [at + 1, COUNTS[word(at)]!];
+  if (word(at + 1) === 'et' && /^une?$/.test(word(at + 2))) return [at + 3, tens + 1];
+  return unit >= 2 && unit <= 9 ? [at + 2, tens + unit] : [at + 1, tens];
+}
+
 const HOUR = phrase('h|heure|heures');
 /** Une heure de la journée commence ici : « 14h », « 14:30 », « à 14h », « de 9h », « à midi ». */
 export function clockAt(words: readonly Word[], at: number): boolean {

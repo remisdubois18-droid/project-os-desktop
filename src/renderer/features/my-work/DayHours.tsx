@@ -3,7 +3,7 @@
  * étapes de déroulé du jour déjà placées, qui ne se déplacent pas d'ici. Ce qui n'a pas d'heure reste à côté, dans « Sans heure ».
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
-import { DAY_END, endOf, hourText, lanesOf, minuteOf, NOMINAL, overlapsOf, shownHours, SNAP, snapped, stepped, stretched, type Span } from '../../../core/domain/day-hours';
+import { DAY_END, endOf, hourText, lanesOf, minuteOf, moved, NOMINAL, overlapsOf, shownHours, SNAP, stretched, type Span } from '../../../core/domain/day-hours';
 import type { DayLine } from '../../../core/domain/day-plan';
 import { clockText, minutesText } from '../../../core/domain/quick-add';
 import { clockIn } from '../../../core/meetings/order';
@@ -133,8 +133,8 @@ export function DayHours({ today, lines, meetings, steps, placing, work, off, fo
     const { start, minutes } = placing.shown(l);
     const from = minuteOf(start!);
     const length = minutes ?? NOMINAL;
-    const to = e.shiftKey ? { start: start!, minutes: stretched(from, length, dir) } : { start: clockText(snapped(stepped(from, dir), length)), minutes };
-    if (to.start === start && to.minutes === minutes) return;
+    const to = e.shiftKey ? { start: start!, minutes: stretched(from, length, dir) } : { start: clockText(moved(from, length, dir)), minutes };
+    if (to.start === start && (to.minutes ?? NOMINAL) === length) return;
     typing.current = l.id;
     placing.place(l, to, true);
   };

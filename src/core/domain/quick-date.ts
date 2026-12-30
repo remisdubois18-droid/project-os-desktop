@@ -108,7 +108,21 @@ const AFTER_DAY = /^(?:a|au|aux|pour|avec|chez|dans|en|sur|par)$/;
 /** Entre deux dates : une plage ou une liste. */
 const LINKS = new Set(['et', 'ou', 'puis', 'soit', 'ni', 'a', 'au', 'jusqu', 'jusque']);
 /** « Reporter la réunion lundi » : le jour du report, ou la nouvelle date ? */
-export const MOVES = /^(?:report|decal|repouss|deplac)(?:er|ez|e|ons)$/;
+const MOVES = /^(?:report|decal|repouss|deplac)(?:er|ez|e|ons)$/;
+/** « Passer la réunion à 16 h », « changer l'heure » : le moment est ce qu'on change. « Passer à la pharmacie à 16 h » est une tâche à 16 h. */
+const CHANGES = ['pass|chang|modifi'.split('|').flatMap((v) => ['er', 'ez', 'e', 'ons', 'eons'].map((end) => v + end)).join('|'), 'mettre|mettez|mets|mettons a jour'].map(phrase);
+const ITS = phrase('le|la|les|l|mon|ma|mes|notre|nos|votre|vos|son|sa|ses|leur|leurs|ce|cette|ces|un|une?');
+const SET_TIME = /^(?:heures?|horaires?|creneaux?|dates?|reunions?|rdv|rendez|points?|seances?|visios?|comites?|ateliers?)$/;
+/** Place du verbe qui change quelque chose, quel que soit son objet ; -1 : aucun. */
+export const changesAt = (words: readonly Word[]): number => words.findIndex((_, i) => firstOf(CHANGES, words, i) > 0);
+/** Place du verbe qui déplace un moment ; -1 : aucun. Ce qui suit est le nouveau moment, pas celui de la tâche. */
+export const movesAt = (words: readonly Word[]): number =>
+  words.findIndex((w, i) => {
+    if (MOVES.test(w.t)) return true;
+    const to = firstOf(CHANGES, words, i);
+    const object = to < 0 || !follows(words[to]) ? to : ITS(words, to);
+    return to > 0 && follows(words[object]) && SET_TIME.test(words[object].t);
+  });
 /** « Préparer la semaine prochaine » : la semaine est l'objet du travail, pas son échéance. « 30 jours fin de mois » est un délai de paiement. */
 const PREPARES = /^(?:(?:prepar|organis|planifi|anticip)(?:er|ez|e|ons)|prevoir|prevoyez)$/;
 /** « la réunion prévue lundi », « le devis signé le 12 » : la date est celle de la réunion ou du devis. Les accents comptent (« livre », « livré »). */
@@ -146,7 +160,9 @@ function readerOf(words: readonly Word[], text: string, today: string) {
     const [a, b, c] = [words[at], words[at + 1], words[at + 2]];
     // « 15.01.2027 », « pour le 2027-01-15 ». Sans « le » ou « pour », « 1.2.2027 » ou « facture 2026-12-30 » peut être un numéro.
     if (isNumber(a, 4) && isNumber(b, 4) && isNumber(c, 4) && /^[-/.]$/.test(b.gap) && c.gap === b.gap && (b.gap !== '/' || a.t.length === 4)) {
-      const written = likely(a.t) || likely(c.t) ? writtenDate(text.slice(a.start, c.end)) : null;
+      // « le 15.1.27 », « lundi 15.1.27 ». Sans cela, l'année en deux chiffres fait un numéro : « la 15.1.27 », « version 15.1.27 ».
+      const said = follows(a) && isNumber(a) && isNumber(b) && c.t.length === 2 && ['le', ...DAYS].includes(words[at - 1]?.t ?? '');
+      const written = said || likely(a.t) || likely(c.t) ? writtenDate(text.slice(a.start, c.end)) : null;
       const sure = named || (a.t.length === 2 && b.t.length === 2);
       if (written !== null) return { to: at + 3, date: sure ? written : null, kind: 'calendar' };
     }
@@ -279,7 +295,7 @@ function readerOf(words: readonly Word[], text: string, today: string) {
 
   // « ne pas livrer avant lundi » : lundi n'est pas une échéance ; « ne pas oublier de payer avant lundi », si.
   const refusal = refusalAt(words);
-  const move = words.findIndex((w) => MOVES.test(w.t));
+  const move = movesAt(words);
   const between = words.findIndex((w) => w.t === 'entre');
   const max = addMonths(today, 120);
 

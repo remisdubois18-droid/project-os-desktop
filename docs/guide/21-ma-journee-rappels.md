@@ -199,7 +199,7 @@ Le plan du jour est la liste de ce que vous choisissez de faire aujourd’hui, d
 |---|---|
 | « demain », « lundi », « le 12 janvier », « 15/1/27 », « dans 3 jours », « fin du mois » | L’échéance |
 | « vendredi prochain » | Le vendredi de la semaine suivante |
-| « à 14 h », « 14h30 », « dans une heure » | L’heure, dans votre journée |
+| « à 14 h », « 14h30 », « à midi et demi », « dans une heure » | L’heure, dans votre journée |
 | « de 14 h à 15 h 30 » | L’heure et la durée |
 | « 30 min », « 1h30 » | La durée prévue |
 | « tous les lundis », « tous les trimestres », « le 1er lundi du mois » | Une tâche qui se répète |
@@ -219,6 +219,7 @@ Où va la tâche ?
 - Le début d’un nom suffit s’il désigne un seul projet ou une seule personne. Sinon, l’écran vous demande de préciser.
 - Une heure sans date est celle d’aujourd’hui. Elle est déjà passée ? L’écran le dit : ajoutez « demain » si c’est pour demain.
 - « à 3 h » peut vouloir dire deux choses. Écrivez « 15 h », ou « 3 h du matin ».
+- « avant 18 h », « à 18 h au plus tard » ou « passer la réunion à 16 h » restent dans le titre : ce n’est pas l’heure de votre tâche.
 - L’heure ne prévient pas. Pour être prévenu, posez un rappel ([voir plus bas](#me-le-rappeler)).
 - Une tâche avec « @ » demande aussi un projet.
 - Si la méthode du projet exige d’autres informations, rien n’est ajouté. Créez alors la tâche dans le projet.

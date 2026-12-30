@@ -59,6 +59,44 @@ describe('D-1391 — l’heure', () => {
     expect(read(text)).toBe(text);
   });
 
+  it.each([
+    ['Déjeuner demain à midi et demi', 'Déjeuner | 2026-12-25 | 2026-12-25 12:30'],
+    ['Déjeuner demain à midi et quart', 'Déjeuner | 2026-12-25 | 2026-12-25 12:15'],
+    ['Déjeuner demain à midi moins le quart', 'Déjeuner | 2026-12-25 | 2026-12-25 11:45'],
+    ['Déjeuner demain à midi 30', 'Déjeuner | 2026-12-25 | 2026-12-25 12:30'],
+    ['Déjeuner demain à midi pile', 'Déjeuner | 2026-12-25 | 2026-12-25 12:00'],
+    ['Appeler Nadia à dix-sept heures', 'Appeler Nadia | 2026-12-24 17:00'],
+    ['Appeler Nadia à dix-sept heures trente demain', 'Appeler Nadia | 2026-12-25 17:30 | 2026-12-25'],
+    ['Appeler Nadia demain à neuf heures quarante-cinq', 'Appeler Nadia | 2026-12-25 | 2026-12-25 09:45'],
+    ['Appeler Nadia à vingt et une heures', 'Appeler Nadia | 2026-12-24 21:00'],
+    ['Appeler Nadia demain à 9 heures moins le quart', 'Appeler Nadia | 2026-12-25 | 2026-12-25 08:45'],
+    ['Appeler Nadia à 16 heures précises', 'Appeler Nadia | 2026-12-24 16:00'],
+    ['Appeler Nadia à minuit moins le quart', 'Appeler Nadia | 2026-12-24 23:45'],
+    ['Atelier demain de 10h à midi et demi', 'Atelier | 2026-12-25 | 2026-12-25 10:00 +150'],
+    ['Atelier demain de quatorze heures à quinze heures trente', 'Atelier | 2026-12-25 | 2026-12-25 14:00 +90'],
+    ['Fermer le site de 22h à minuit', 'Fermer le site | 2026-12-24 22:00 +120'],
+    // Ce qui suit l'heure est une durée ou un compte, pas des minutes.
+    ['Marcher demain à midi 30 min', 'Marcher | 2026-12-25 | 2026-12-25 12:00 | 30 min'],
+    ['Recevoir à seize heures deux clients', 'Recevoir deux clients | 2026-12-24 16:00'],
+  ])('minutes et heures en toutes lettres : « %s »', (text, wanted) => expect(read(text)).toBe(wanted));
+
+  it.each(['Déjeuner à midi trente personnes', 'Recevoir à seize heures vingt clients', 'Appeler Nadia à minuit', 'Appeler Nadia à minuit et demi', 'Appeler Nadia à une heure et demie', 'Fermer le site de 22h à minuit et demi', 'Atelier 10h à midi trente personnes'])(
+    'dans le doute, « %s » reste un titre entier',
+    (text) => expect(read(text)).toBe(text),
+  );
+
+  it.each([
+    'Passer la réunion de 14h à 16h', 'Passer la réunion à 16h', 'Changer l’heure de 14h à 16h', 'Modifier le point de 14h à 15h30', 'Mettre à jour le créneau 14h-16h', 'Passer le train de 14h à 16h', 'Passer la réunion lundi',
+    'Appeler à 18h au plus tard', 'Appeler au plus tard à 18h', 'Appeler à 18h dernier délai', 'Appeler à 9h au plus tôt',
+  ])('« %s » : un moment à changer ou une limite, pas l’heure de la tâche', (text) => expect(read(text)).toBe(text));
+
+  it('les mêmes verbes, sans moment à changer, laissent l’heure et la date à la tâche', () => {
+    expect(read('Passer à la pharmacie à 16h')).toBe('Passer à la pharmacie | 2026-12-24 16:00');
+    expect(read('Changer les filtres demain à 9h')).toBe('Changer les filtres | 2026-12-25 | 2026-12-25 09:00');
+    expect(read('Mettre à jour le site demain')).toBe('Mettre à jour le site | 2026-12-25');
+    expect(read('Rentrer tard à 23h')).toBe('Rentrer tard | 2026-12-24 23:00');
+  });
+
   it('« 3 h » et « 2h » restent une durée', () => {
     expect(read('Relire le dossier 3 h')).toBe('Relire le dossier | 180 min');
     expect(read('Relire la version 2h')).toBe('Relire la version | 120 min');
@@ -113,13 +151,13 @@ describe('D-1391 — dates en mots', () => {
 });
 
 describe('D-1391 — une date en chiffres se lit comme dans un champ de date (D-1437)', () => {
-  it.each(['15/1/27', '15/01/27', '15/01/2027', '15-01-2027', '15.01.2027', 'le 15.1.2027', 'le 2027-01-15', 'pour 2027/01/15', 'avant le 2027-1-15'])('%s', (date) => {
+  it.each(['15/1/27', '15/01/27', '15/01/2027', '15-01-2027', '15.01.2027', 'le 15.1.2027', 'le 2027-01-15', 'pour 2027/01/15', 'avant le 2027-1-15', 'le 15.1.27', 'pour le 15-1-27', 'avant le 15.01.27', 'vendredi 15.1.27'])('%s', (date) => {
     expect(read(`Livrer ${date}`)).toBe('Livrer | 2027-01-15');
   });
   it('avec une heure après', () => {
     expect(read('Point le 2027-01-15 à 9h')).toBe('Point | 2027-01-15 | 2027-01-15 09:00');
   });
-  it.each(['Livrer 31/2/2027', 'Livrer le 2027-02-31', 'Payer la facture 2027-01-15', 'Installer la version 1.2.2027', 'Changer la pièce 15-1-27', 'Relire export-15-01-2027', 'Relire 15.01.2027.csv', 'Traiter le 2027-01-15-16'])(
+  it.each(['Livrer 31/2/2027', 'Livrer le 2027-02-31', 'Payer la facture 2027-01-15', 'Installer la version 1.2.2027', 'Changer la pièce 15-1-27', 'Relire export-15-01-2027', 'Relire 15.01.2027.csv', 'Traiter le 2027-01-15-16', 'Installer la 15.1.27', 'Installer pour 15.1.27', 'Traiter le 15.1.27.3', 'Rappeler le 06.12.34.56.78', 'Relire le 15-1-27/B', 'Livrer lundi 15.1.27'])(
     '%s : aucune date, rien n’est retiré',
     (text) => {
       expect(read(text)).toBe(text);

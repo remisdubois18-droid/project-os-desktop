@@ -40,8 +40,14 @@ export const snapped = (from: number, length: number): number => Math.max(0, Mat
 /** Un cran plus tôt ou plus tard : 9 h 10 va à 9 h 15, puis à 9 h 30. */
 export const stepped = (at: number, dir: -1 | 1): number => (dir > 0 ? Math.floor(at / SNAP) * SNAP + SNAP : Math.ceil(at / SNAP) * SNAP - SNAP);
 
+/** Au bout de sa course, un cran ne ramène pas en arrière : la ligne reste où elle est. */
+const onward = (was: number, to: number, dir: -1 | 1): number => (dir > 0 ? Math.max(was, to) : Math.min(was, to));
+
+/** Début après un cran, la ligne tenant dans le jour. */
+export const moved = (from: number, length: number, dir: -1 | 1): number => onward(from, snapped(stepped(from, dir), length), dir);
+
 /** Durée après un cran ; au moins un quart d'heure, sans dépasser minuit. */
-export const stretched = (from: number, length: number, dir: -1 | 1): number => Math.max(SNAP, Math.min(DAY_END - from, stepped(length, dir)));
+export const stretched = (from: number, length: number, dir: -1 | 1): number => onward(length, Math.max(SNAP, Math.min(DAY_END - from, stepped(length, dir))), dir);
 
 /** Colonnes côte à côte des lignes qui se touchent : `lane` sur `lanes`. Une ligne très courte occupe au moins un quart d'heure à l'écran. */
 export function lanesOf(blocks: readonly Placed[]): Map<string, { lane: number; lanes: number }> {

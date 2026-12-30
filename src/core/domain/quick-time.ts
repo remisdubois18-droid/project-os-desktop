@@ -4,9 +4,9 @@
  * (« ticket 14 ») restent dans le titre. « à 3 h » a deux sens : rien n'en est pris, et l'écran le dit.
  */
 import type { DateSpan } from './quick-date';
-import { isPlanned, MOVES, refusalAt } from './quick-date';
+import { changesAt, isPlanned, movesAt, refusalAt } from './quick-date';
 import { AFTER_MINUTES, lengthAt, TAKES_TIME, type DurationSpan } from './quick-duration';
-import { clockAt, countOf, follows, gluedAfter, gluedBefore, isNumber, phrase, type Word } from './quick-words';
+import { clockAt, firstOf, follows, gluedAfter, gluedBefore, isNumber, phrase, spelledAt, type Word } from './quick-words';
 
 /** Une tournure d'heure, du mot `from` au mot `to` exclu. */
 export interface TimeSpan {
@@ -27,12 +27,16 @@ const DAY_FROM = 6 * 60;
 /** « 1h à 14h » : une heure de travail, à quatorze heures. « 2h à 4h » : une plage dont on ne sait pas le moment. */
 const MEETING_FROM = 8 * 60;
 const NOON = 12 * 60;
+/** « de 22 h à minuit ». Seul, « à minuit » ne dit pas de quel jour : rien n'en est pris. */
+const MIDNIGHT = 24 * 60;
 /** « dans 48h » donne un délai, pas l'heure d'un rendez-vous. */
 const DELAY_MAX = 24 * 60;
 
 const HOURS = phrase('h|heure|heures');
 const MINUTE = /^(?:min|mn|minutes?)$/;
 const DASH = /^\s*[-‐‑–—]\s*$/;
+const QUARTER = phrase('le|un? quart');
+const SHARP = phrase('pile|precise|precises|tapante|tapantes');
 const OF_MORNING = phrase('du matin');
 const OF_AFTERNOON = phrase('de l apres midi');
 const OF_EVENING = phrase('du soir');
@@ -41,6 +45,8 @@ const OF_EVENING = phrase('du soir');
 const NOT_AFTER = new Set('a au aux de des du d l la les le vers entre et ou avant apres pour dans sous ici chaque tous toutes toute sur par moins plus depuis en pendant durant environ jusque premiere derniere cette x fois'.split(' '));
 /** « jusqu'à 14h », « d'ici à 14h ». */
 const NOT_BEFORE_AT = /^(?:jusqu|jusque|ici)$/;
+/** « à 18h au plus tard », « au plus tard à 18h » : une limite. */
+const LIMITS = ['au plus tard|tot', 'dernier delai'].map(phrase);
 /** « 14h de formation », « 8h par jour », « 9h max ». */
 const NOT_BEFORE = /^(?:de|du|des|d|par|max|maxi|maximum|environ|chacun|chacune|moins|plus)$/;
 const LISTS = /^(?:et|ou|puis)$/;
@@ -69,34 +75,54 @@ function atMoment(at: number, moment: Moment): number | null {
   return at >= from && at < to ? at + NOON : null;
 }
 
+/** Minutes dites après une heure : « 30 », « trente », « et demie », « moins le quart ». `null` : aucune ; `'doubt'` : des minutes, ou autre chose. */
+function minutesAfter(words: readonly Word[], at: number, hour: { spoken: boolean; named: boolean; short: boolean }, starts: ReadonlySet<number>): [to: number, minutes: number] | 'doubt' | null {
+  const c = words[at];
+  // « 14h-15h » : le second nombre finit la plage, ce ne sont pas des minutes.
+  if (!follows(c) || !/^\s*$/.test(c.gap) || starts.has(at)) return null;
+  const wordAt = (i: number): string => (follows(words[i]) ? words[i].t : '');
+  if (c.t === 'et') return /^(?:demie?|quart)$/.test(wordAt(at + 1)) ? [at + 2, wordAt(at + 1) === 'quart' ? 15 : 30] : null;
+  if (c.t === 'moins') return QUARTER(words, at + 1) > 0 ? [QUARTER(words, at + 1), -15] : 'doubt';
+  const isDigits = isNumber(c, 9);
+  if (isDigits && !hour.named) {
+    // « 14 h 30 min » est une durée ; « 8 h 30 pages », un compte.
+    if (c.t.length !== 2 || Number(c.t) > 59 || MINUTE.test(wordAt(at + 1))) return 'doubt';
+    if (!hour.spoken && c.gap !== '' && /[sx]$/.test(wordAt(at + 1)) && !AFTER_MINUTES.test(wordAt(at + 1))) return 'doubt';
+    return [at + 1, Number(c.t)];
+  }
+  const read = isDigits ? ([at + 1, Number(c.t)] as const) : spelledAt(words, at);
+  if (!read) return c.t === 'zero' ? 'doubt' : null;
+  const [to, n] = read;
+  const after = wordAt(to);
+  // « à midi 30 min », « à quatorze heures deux heures » : la durée suit l'heure.
+  if (after !== '' && (MINUTE.test(after) || HOURS(words, to) > 0)) return null;
+  const isSure = after === '' || starts.has(to) || AFTER_MINUTES.test(after) || firstOf([SHARP, OF_MORNING, OF_AFTERNOON, OF_EVENING, ...LIMITS], words, to) > 0 || lengthAt(words, to, false, starts) !== null;
+  if (isSure) return n < 60 && (!isDigits || c.t.length === 2) ? [to, n] : 'doubt';
+  // « à midi trente personnes » : des minutes, ou un compte ? « à midi 4 personnes » : un compte.
+  return !hour.short && (n % 5 === 0 || n > 20) ? 'doubt' : null;
+}
+
 /** L'heure écrite à cette place ; `spoken` : « quatorze heures » aussi. `starts` : mots où commence une date, qui ne sont pas des minutes. */
 function clock(words: readonly Word[], i: number, spoken: boolean, starts: ReadonlySet<number>): Clock | null {
   const w = words[i];
   if (!w) return null;
-  if (spoken && w.t === 'midi') return { to: i + 1, at: NOON, said: true };
-  const hour = isNumber(w) ? Number(w.t) : spoken && !/^une?$/.test(w.t) ? countOf(w) : null;
-  if (hour === null || hour > 23) return null;
-  const next = words[i + 1];
-  if (next?.gap === ':' && isNumber(next) && next.t.length === 2 && Number(next.t) < 60) return words[i + 2]?.gap === ':' ? null : { to: i + 2, at: hour * 60 + Number(next.t), said: false };
-  if (!follows(next) || HOURS(words, i + 1) < 0) return null;
-  let to = i + 2;
-  let minutes = 0;
-  const c = words[to];
-  // « 14h-15h » : le second nombre finit la plage, ce ne sont pas des minutes.
-  if (follows(c) && /^\s*$/.test(c.gap) && !starts.has(to)) {
-    const after = follows(words[to + 1]) ? words[to + 1]!.t : '';
-    if (isNumber(c, 9)) {
-      // « 14 h 30 min » est une durée ; « 8 h 30 pages », un compte.
-      if (c.t.length !== 2 || Number(c.t) > 59 || MINUTE.test(after)) return null;
-      if (!spoken && c.gap !== '' && /[sx]$/.test(after) && !AFTER_MINUTES.test(after)) return null;
-      minutes = Number(c.t);
-      to += 1;
-    } else if (c.t === 'et' && /^(?:demie?|quart)$/.test(after)) {
-      minutes = after === 'quart' ? 15 : 30;
-      to += 2;
-    } else if (c.t === 'moins') return null;
+  const named = !spoken ? undefined : w.t === 'midi' ? NOON : w.t === 'minuit' ? MIDNIGHT : undefined;
+  let at = named;
+  let to = i + 1;
+  if (at === undefined) {
+    const read = isNumber(w) ? ([to, Number(w.t)] as const) : spoken && !/^une?$/.test(w.t) ? spelledAt(words, i) : null;
+    if (!read || read[1] > 23) return null;
+    const next = words[read[0]];
+    if (isNumber(w) && next?.gap === ':' && isNumber(next) && next.t.length === 2 && Number(next.t) < 60) return words[i + 2]?.gap === ':' ? null : { to: i + 2, at: read[1] * 60 + Number(next.t), said: false };
+    if (!follows(next) || HOURS(words, read[0]) < 0) return null;
+    at = read[1] * 60;
+    to = read[0] + 1;
   }
-  const at = hour * 60 + minutes;
+  const more = minutesAfter(words, to, { spoken, named: named !== undefined, short: words[to - 1]!.t === 'h' }, starts);
+  if (more === 'doubt' || (more && at + more[1] < 0)) return null;
+  if (more) [to, at] = [more[0], at + more[1]];
+  if (follows(words[to]) && SHARP(words, to) > 0) to = SHARP(words, to);
+  if (named !== undefined) return { to, at, said: true };
   if (follows(words[to]))
     for (const [read, moment] of [[OF_MORNING, 'matin'], [OF_AFTERNOON, 'aprem'], [OF_EVENING, 'soir']] as const) {
       const end = read(words, to);
@@ -111,7 +137,8 @@ export function readTimes(words: readonly Word[], text: string, dates: readonly 
   const starts = new Set(dates.map((d) => d.from));
   const taken = new Map([...dates, ...durations.filter((d) => d.minutes !== null)].flatMap((d) => Array.from({ length: d.to - d.from }, (_, i) => [d.from + i, d.to] as const)));
   const refusal = refusalAt(words);
-  const move = words.findIndex((w) => MOVES.test(w.t));
+  const move = movesAt(words);
+  const change = changesAt(words);
   const out: TimeSpan[] = [];
 
   /** Rend la tournure lue à cette place ; `null` : aucune. */
@@ -127,9 +154,9 @@ export function readTimes(words: readonly Word[], text: string, dates: readonly 
     const other = (to: number): boolean => {
       const after = follows(words[to]) ? words[to] : undefined;
       return (
-        words[from]!.quoted || gluedBefore(words, from) || gluedAfter(words, to) || (before !== undefined && (isPlanned(before, text) || NOT_BEFORE_AT.test(before.t))) ||
+        words[from]!.quoted || gluedBefore(words, from) || gluedAfter(words, to) || (before !== undefined && (isPlanned(before, text) || NOT_BEFORE_AT.test(before.t) || (/^(?:tard|tot)$/.test(before.t) && words[from - 2]?.t === 'plus'))) ||
         (previous !== undefined && previous.date === null) || nextDate(to)?.date === null ||
-        (after !== undefined && (NOT_BEFORE.test(after.t) || (LISTS.test(after.t) && clockAt(words, to + 1)) || (after.t === 'sur' && isNumber(words[to + 1])))) ||
+        (after !== undefined && (NOT_BEFORE.test(after.t) || firstOf(LIMITS, words, to) > 0 || (LISTS.test(after.t) && clockAt(words, to + 1)) || (after.t === 'sur' && isNumber(words[to + 1])))) ||
         (move >= 0 && move < from) || (refusal >= 0 && refusal < from)
       );
     };
@@ -154,16 +181,19 @@ export function readTimes(words: readonly Word[], text: string, dates: readonly 
       const [start, end] = [first, second].map((c) => (c.said || !moment ? c.at : atMoment(c.at, moment)));
       const sure = first.said || moment !== null || first.at >= DAY_FROM;
       const attached = !leads && before !== undefined && (NOT_AFTER.has(before.t) || TAKES_TIME.test(before.t));
-      return !sure || start === null || end === null || end! <= start! || attached || other(second.to) ? none(second.to) : { ...none(second.to), at: start!, minutes: end! - start! };
+      // « Passer le train de 14 h à 16 h » : l'ancienne heure et la nouvelle.
+      const isChange = lead === 'de' && change >= 0 && change < from;
+      return !sure || start === null || end === null || end! <= start! || end! > MIDNIGHT || attached || isChange || other(second.to) ? none(second.to) : { ...none(second.to), at: start!, minutes: end! - start! };
     }
 
     // « la réunion de 14h » : l'heure de la réunion.
     if (lead === 'de' && leads) return none(first.to);
-    if (other(first.to)) return none(first.to);
+    // « 10h à midi trente personnes » : la fin de la plage est douteuse, le début aussi.
+    if (other(first.to) || (follows(link) && link.t === 'a' && !second && clockAt(words, first.to))) return none(first.to);
     if (!leads && first.at < DAY_FROM) return null;
     // « le 12 14h » : ce nombre est celui de la date ; « 1 250 14h », on ne sait pas.
     if (!leads && before !== undefined && (NOT_AFTER.has(before.t) || TAKES_TIME.test(before.t) || (isNumber(before, 9) && !taken.has(from - 1)))) return none(first.to);
-    if (first.said) return { ...none(first.to), at: first.at };
+    if (first.said) return { ...none(first.to), at: first.at < MIDNIGHT ? first.at : null };
     const moment = momentOf(words, previous) ?? momentOf(words, nextDate(first.to));
     if (moment) return { ...none(first.to), at: atMoment(first.at, moment) };
     // « 0 h 30 » ne se dit que de la nuit.

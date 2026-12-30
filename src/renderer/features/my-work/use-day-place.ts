@@ -8,7 +8,7 @@ import { spanText } from '../../../core/domain/day-hours';
 import type { DayLine } from '../../../core/domain/day-plan';
 import { toApiError } from '../../api/client';
 import { useToast } from '../../components/toast';
-import { afterRefusal, useUndoOwner, type UndoOutcome } from '../../components/undo/last-gestures';
+import { afterRefusal, lastGestures, useUndoOwner, type UndoOutcome } from '../../components/undo/last-gestures';
 import { writeMyDay } from '../projects/time/my-day-store';
 
 export interface HourAndLength {
@@ -34,6 +34,8 @@ export function useDayPlace(day: MyDay, today: string): DayPlacing {
   const busy = useRef(new Map<string, number>());
   const known = useRef(new Map<string, DayPlace>());
   const turn = useRef<Promise<void>>(Promise.resolve());
+  /** La dernière écriture a laissé de quoi l'annuler. */
+  const kept = useRef(false);
 
   const release = useCallback((left: (id: string) => boolean) => {
     setWaiting((w) => ([...w.keys()].every(left) ? w : new Map([...w].filter(([id]) => left(id)))));
@@ -54,6 +56,18 @@ export function useDayPlace(day: MyDay, today: string): DayPlacing {
       left.clear();
     };
   }, []);
+  // Ctrl + Z juste après une flèche : elle s'écrit d'abord, et c'est elle qui se défait.
+  useEffect(
+    () =>
+      lastGestures.writesLate(() => {
+        for (const { run, timer } of [...soon.current.values()]) {
+          window.clearTimeout(timer);
+          run();
+        }
+        return busy.current.size === 0 ? null : turn.current.then(() => kept.current);
+      }),
+    [],
+  );
 
   const undo = async (l: DayLine, was: DayPlace, now: DayPlace, byKey: boolean): Promise<UndoOutcome> => {
     try {
@@ -68,6 +82,7 @@ export function useDayPlace(day: MyDay, today: string): DayPlacing {
     }
   };
   const write = async (l: DayLine, to: HourAndLength): Promise<void> => {
+    kept.current = false;
     const from: DayPlace = known.current.get(l.id) ?? { day: l.day, start: l.start, minutes: l.minutes };
     // Revenue où elle était : rien à écrire, rien à relire.
     if (from.start === to.start && from.minutes === to.minutes) return void (soon.current.has(l.id) || release((id) => id !== l.id));
@@ -80,6 +95,7 @@ export function useDayPlace(day: MyDay, today: string): DayPlacing {
       owner,
       actions: [{ label: 'Annuler', run: (byKey) => undo(l, done.was, done.now, byKey === true) }],
     });
+    kept.current = true;
   };
   const queue = (l: DayLine, to: HourAndLength) => {
     busy.current.set(l.id, (busy.current.get(l.id) ?? 0) + 1);
