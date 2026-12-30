@@ -147,18 +147,20 @@ export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earn
       const dated = planned !== null && (planned.start !== null || planned.end !== null);
       const current = spanOf(it.fields);
       const { start, end } = dated ? planned : current;
-      // Un taux change pendant la tâche (D-1335) : chaque tronçon garde son coût. Déplacée depuis la référence : ses tronçons ne sont plus aux mêmes jours.
-      const spans = start === current.start && end === current.end ? (c.spans ?? null) : null;
+      // Un taux change pendant la tâche (D-1335) : le travail fait vaut le coût de ses tronçons. Le prévu aussi, sauf si la tâche a d'autres dates dans la référence.
+      const spans = c.spans ?? null;
+      const moved = start !== current.start || end !== current.end;
       if (reference && !dated && (start !== null || end !== null) && c.cost !== null && c.cost > 0) apart += 1;
       const calendar = days === null ? null : daysOf(person.get(c.itemId) ?? null).calendar;
       const q = quantities.get(c.itemId);
       const now = { done: c.done, spent: q?.spent ?? null, remaining: q?.remaining ?? null, planned: q?.planned ?? null, remainingSource: q?.remainingSource ?? null };
       tasks.push({
         cost: c.cost,
-        shares: start !== null || end !== null ? sharesOf(spans ?? [{ start, end, cost: c.cost }], calendar) : null,
+        shares: start !== null || end !== null ? sharesOf((moved ? null : spans) ?? [{ start, end, cost: c.cost }], calendar) : null,
         start,
         end,
         spans,
+        moved,
         calendar,
         ...thenOf(it, now),
         actuals: actualsOf(c.itemId),
