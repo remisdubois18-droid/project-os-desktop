@@ -10,7 +10,7 @@ import { unitText } from '../portfolio/chart-look';
 import { liveChartSize, liveChartXml, readLiveChart } from './live-chart';
 import { textRuns } from './wordml-build';
 import type { NativeParts } from './wordml-parts';
-import { attr, cloneNode, decodeXml, el, elements, escapeXml, firstElement, innerText, walk, xmlSafeText, type XmlElement, type XmlNode } from './xml';
+import { attr, cloneNode, el, elements, escapeXml, firstElement, innerText, walk, xmlSafeText, type XmlElement, type XmlNode } from './xml';
 
 const TAG = 'poslive:';
 const EMU = 36_000;
@@ -183,7 +183,7 @@ const MOST_NOTES = 40;
 const tagOf = (sdt: XmlElement): string => {
   const pr = firstElement(sdt, 'w:sdtPr');
   const tag = pr && firstElement(pr, 'w:tag');
-  return decodeXml((tag && attr(tag, 'w:val')) ?? '');
+  return (tag && attr(tag, 'w:val')) ?? '';
 };
 /** Même bloc, sous un autre repère : une copie faite dans Word garde celui de l'original. */
 export function retagged(sdt: XmlElement, id: string): XmlElement {

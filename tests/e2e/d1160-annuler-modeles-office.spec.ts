@@ -154,6 +154,44 @@ test('un geste de trop se défait dans les modèles Office et de message', async
     await terminer();
   });
 
+  await test.step('Word : une première couleur se défait après l’enregistrement, et une donnée ne reste pas dans un lien (D-1278)', async () => {
+    await creer(page, 'docx', 'Couleur et lien', /^Page vide/);
+    const texte = page.locator('.page-input');
+    const paysage = page.getByTestId('template-page-settings').getByRole('button', { name: 'Paysage' });
+    const titres = page.getByTestId('template-look-settings').getByRole('group', { name: 'Couleur des titres' });
+    const vert = titres.getByRole('radio', { name: 'Vert', exact: true });
+    await paysage.click();
+    await enregistre();
+    await titres.getByTitle('Vert', { exact: true }).click();
+    await enregistre();
+    await expect(vert).toBeChecked();
+    await annuler(page).click();
+    await expect(titres.getByRole('radio', { checked: true })).toHaveCount(0);
+    await expect(paysage).toHaveAttribute('aria-pressed', 'true');
+    await enregistre();
+    await expect(titres.getByRole('radio', { checked: true })).toHaveCount(0);
+    await annuler(page).click();
+    await expect(paysage).toHaveAttribute('aria-pressed', 'false');
+
+    await texte.locator('p').last().click();
+    await page.keyboard.type('Voir ');
+    await page.keyboard.press('Control+k');
+    const lien = page.getByRole('dialog');
+    await lien.locator('#rich-link-text').fill('le site');
+    await lien.locator('#rich-link-address').fill('https://exemple.org/');
+    await lien.locator('#rich-link-address').press('Enter');
+    await expect(lien).toHaveCount(0);
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft');
+    await page.getByTestId('template-data').getByRole('button', { name: 'Placer : Projet — Code' }).click();
+    await expect(texte.locator('.rich-editor-link')).toHaveText('le site');
+    await expect(texte).toContainText('Voir le site ‹Projet — Code›');
+    await expect(page.getByText('Un lien ne contient pas de donnée : elle est placée juste après lui.')).toBeVisible();
+    await shot(page, 'd1278-donnee-apres-lien');
+    // Publié : le modèle est accepté tel quel.
+    await page.getByTestId('template-publish').click();
+    await expect(page.locator('button[data-template="Couleur et lien"]')).toContainText('Publiée v1');
+  });
+
   await test.step('Excel : la case, puis la feuille d’à côté', async () => {
     await creer(page, 'xlsx', 'Suivi', /^Tableau de suivi/);
     const cellule = (l: number, c: number) => page.locator(`.template-grid td[data-r="${l}"][data-c="${c}"] input`);

@@ -4,7 +4,7 @@
  */
 import { $createTextNode, $getSelection, $isRangeSelection, type LexicalNode } from 'lexical';
 import { $createRichLinkNode, $isRichLinkNode, type RichLinkNode } from './RichLinkNode';
-import { $wholeSelectedText, $wholeSlots, $writtenText } from './SlotNode';
+import { $isSlotNode, $wholeSelectedText, $wholeSlots, $writtenText } from './SlotNode';
 
 function $linkOf(node: LexicalNode | null): RichLinkNode | null {
   for (let n: LexicalNode | null = node; n; n = n.getParent()) if ($isRichLinkNode(n)) return n;
@@ -43,9 +43,10 @@ export function $applyLink(text: string, address: string): boolean {
   if (existing) {
     existing.setAddress(fresh.getAddress());
     if (existing.getTextContent() !== text) {
-      const written = $writtenText(text, existing.getAllTextNodes());
-      existing.clear();
-      existing.append($createTextNode(written));
+      // Le nouveau texte d'abord : un lien vidé, même un instant, disparaît (`canBeEmpty`).
+      const old = existing.getChildren();
+      existing.append($createTextNode($writtenText(text, existing.getAllTextNodes())));
+      for (const child of old) child.remove();
     }
     existing.selectEnd();
     return true;
@@ -53,6 +54,49 @@ export function $applyLink(text: string, address: string): boolean {
   fresh.append($createTextNode($writtenText(text, selection.getNodes())));
   selection.insertNodes([fresh]);
   return true;
+}
+
+/** Vrai si une donnée placée est choisie, même en partie : un lien ne se remplit pas (D-1278). */
+export function $slotChosen(): boolean {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection) || selection.isCollapsed()) return false;
+  const [from, to] = selection.isBackward() ? [selection.focus, selection.anchor] : [selection.anchor, selection.focus];
+  return selection.getNodes().some((n) => $isSlotNode(n) && !(from.key === n.getKey() && from.offset === n.getTextContentSize()) && !(to.key === n.getKey() && to.offset === 0));
+}
+
+/**
+ * Place une donnée au curseur, jamais dans un lien, qui ne se remplit pas (D-1278) : au bord d'un lien elle va à côté, ailleurs juste
+ * après lui. Rend vrai si elle n'est pas là où était le curseur.
+ */
+export function $insertBesideLink(text: string): boolean {
+  let selection = $getSelection();
+  if (!$isRangeSelection(selection)) return false;
+  if (!selection.isCollapsed() && ($linkOf(selection.anchor.getNode()) || $linkOf(selection.focus.getNode()))) {
+    // Un nom de donnée part entier : ses morceaux ne voudraient plus rien dire.
+    $wholeSlots(selection);
+    selection.removeText();
+    selection = $getSelection();
+    if (!$isRangeSelection(selection)) return false;
+  }
+  const link = $linkOf(selection.anchor.getNode());
+  if (!link) {
+    selection.insertText(text);
+    return false;
+  }
+  const { before, after } = $aroundCaret(link, selection.anchor.getNode(), selection.anchor.offset);
+  const moved = before && after;
+  const node = $createTextNode(moved && !/\s$/.test(link.getTextContent()) ? ` ${text}` : text);
+  if (before) link.insertAfter(node);
+  else link.insertBefore(node);
+  node.selectEnd();
+  return moved;
+}
+
+/** Reste-t-il du texte du lien avant le curseur, et après lui ? */
+function $aroundCaret(link: RichLinkNode, at: LexicalNode, offset: number): { before: boolean; after: boolean } {
+  const size = (nodes: readonly LexicalNode[]) => nodes.reduce((n, x) => n + x.getTextContentSize(), 0);
+  const passed = at.is(link) ? size(link.getChildren().slice(0, offset)) : size(at.getPreviousSiblings()) + offset;
+  return { before: passed > 0, after: passed < link.getTextContentSize() };
 }
 
 /** Retire le lien sous le curseur : son texte reste. */
