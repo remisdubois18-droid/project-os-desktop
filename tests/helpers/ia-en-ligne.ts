@@ -77,3 +77,15 @@ export async function startIaStation(reply: (text: string) => string = () => JSO
     bodies: () => server.requests.filter((r) => r.method === 'POST' && !r.body.includes('Test de connexion')).map((r) => r.body),
   };
 }
+
+/** Texte rendu par un outil de la lecture ouverte à Claude (`assistantReading.open` d'abord). */
+export async function appelLecture(app: BackendApp, name: string, args: unknown = {}): Promise<string> {
+  const { code } = await app.call('assistantReading.newCode', { app: 'claude' });
+  const { port } = Object.values(app.settings.get().assistantReading)[0]!;
+  const r = await fetch(`http://127.0.0.1:${port}/mcp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${code}` },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+  });
+  return ((await r.json()) as { result: { content: { text: string }[] } }).result.content[0]!.text;
+}

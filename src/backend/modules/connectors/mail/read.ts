@@ -6,7 +6,7 @@ import type { ImapFlow } from 'imapflow';
 import type { ReplyMail } from '../../../../core/connectors/mail/invited';
 import { receivedParts, RECEIVED_FILE_MAX_BYTES, tooBigReceived, type PartNode, type ReceivedPart } from '../../../../core/connectors/mail/received';
 import { PosError } from '../../../../core/contracts/errors';
-import { checkReceived, decodeBytes, decodeTransfer, imapInputProblem, imapSession, MAIL_TIMEOUT_MS, parseHeaders, type MailAuth, type MailServer } from '../mail-wire';
+import { checkReceived, decodeBytes, decodeTransfer, imapInputProblem, imapSession, MAIL_TIMEOUT_MS, receivedHeaders, type MailAuth, type MailServer } from '../mail-wire';
 
 type Step = (what: string) => void;
 const FOLDERS_MAX = 500;
@@ -127,7 +127,7 @@ export async function imapReplies(s: MailServer, auth: MailAuth, mailbox: string
         step('Lecture des réponses');
         for await (const m of c.fetch(uids.join(','), { uid: true, bodyStructure: true, headers: ['from'] }, { uid: true })) {
           const node = replyPart(m.bodyStructure as PartNode | undefined);
-          const from = parseHeaders(m.headers ? m.headers.toString('utf8') : '').get('from') ?? '';
+          const from = receivedHeaders(m.headers).get('from') ?? '';
           if (node) found.push({ uid: m.uid, node, from: (/<([^<>\s]+)>\s*$/.exec(from)?.[1] ?? from).trim() });
         }
       }

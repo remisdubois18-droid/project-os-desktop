@@ -13,7 +13,7 @@ import { startSimulatedMail, type SimulatedMail } from '../helpers/simulated/mai
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { createServer, type AddressInfo } from 'node:net';
-import { IMAP_MAX_RESPONSE_BYTES, MAIL_MAX_BYTES, imapClientOptions, imapList, imapProbe } from '../../src/backend/modules/connectors/mail-wire';
+import { IMAP_MAX_RESPONSE_BYTES, MAIL_MAX_BYTES, imapClientOptions, imapList, imapProbe, smtpProbe } from '../../src/backend/modules/connectors/mail-wire';
 
 let mail: SimulatedMail;
 let env: TestEnv;
@@ -354,12 +354,56 @@ describe('garde-fous de la messagerie (MC11-M-1 à MC11-M-3)', () => {
     const t0 = Date.now();
     try {
       await expect(imapProbe({ host: '127.0.0.1', port, security: 'none', username: mail.user }, mail.password, 'INBOX', 300)).rejects.toMatchObject({
-        message: expect.stringMatching(/^Serveur IMAP « 127\.0\.0\.1 » : délai dépassé\. Rien n’a été modifié\.$/),
+        message: expect.stringMatching(/^Serveur IMAP « 127\.0\.0\.1 » : délai dépassé\. Le serveur n’a rien répondu, ce port attend sans doute une liaison TLS directe : choisissez « TLS » dans « Sécurité IMAP » en recréant le compte\. Rien n’a été modifié\.$/),
       });
     } finally {
       mute.close();
     }
     expect(Date.now() - t0).toBeLessThan(5000);
+  });
+
+  /** Serveur d'un port en clair, qui répond `reply` à chaque ligne reçue. */
+  async function plainServer<T>(hello: string, reply: (line: string) => string, use: (port: number) => Promise<T>): Promise<T> {
+    const server = createServer((sock) => {
+      sock.on('error', () => undefined);
+      sock.on('data', (d) => d.toString('latin1').split('\r\n').filter(Boolean).forEach((l) => sock.write(reply(l))));
+      sock.write(hello);
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    try {
+      return await use((server.address() as AddressInfo).port);
+    } finally {
+      server.close();
+    }
+  }
+  const refusal = (p: Promise<unknown>): Promise<string> => p.then(() => 'aucun refus', (e: Error) => e.message);
+
+  it('D-1270 : l’autre réglage de sécurité est proposé (TLS directe vers un port STARTTLS, et l’inverse)', async () => {
+    const tls = { host: '127.0.0.1', security: 'tls' as const, username: mail.user };
+    expect(await refusal(imapProbe({ ...tls, port: mail.imapPort }, mail.password, 'INBOX', 3000))).toMatch(/Ce port n’attend pas une liaison TLS directe : choisissez « STARTTLS » dans « Sécurité IMAP »/);
+    expect(await refusal(smtpProbe({ ...tls, port: mail.smtpPort }, mail.password))).toMatch(/Ce port n’attend pas une liaison TLS directe : choisissez « STARTTLS » dans « Sécurité SMTP »/);
+    const starttls = { ...tls, security: 'starttls' as const, port: mail.imapsPort };
+    expect(await refusal(imapProbe(starttls, mail.password, 'INBOX', 400))).toMatch(/délai dépassé\. Le serveur n’a rien répondu, .* choisissez « TLS » dans « Sécurité IMAP »/);
+    // Serveur injoignable : aucun réglage n'est mis en cause.
+    const closed = await plainServer('', () => '', async (port) => port);
+    expect(await refusal(imapProbe({ ...tls, port: closed }, mail.password, 'INBOX', 3000))).toMatch(/injoignable \(ECONNREFUSED\)\. Rien n’a été modifié\.$/);
+  });
+
+  it('D-1270 : identification refusée sur une liaison en clair : la liaison chiffrée est nommée, le texte du serveur jamais repris', async () => {
+    const plain = { host: '127.0.0.1', security: 'none' as const, username: mail.user };
+    const imap = (code: string) => (l: string) => {
+      const [tag, cmd] = l.split(' ');
+      return cmd === 'CAPABILITY' ? `* CAPABILITY IMAP4rev1\r\n${tag} OK fait\r\n` : cmd === 'LOGIN' ? `${tag} NO [${code}] texte du serveur\r\n` : `${tag} OK fait\r\n`;
+    };
+    const login = (code: string) => plainServer('* OK prêt\r\n', imap(code), (port) => refusal(imapProbe({ ...plain, port }, mail.password, 'INBOX', 3000)));
+    expect(await login('PRIVACYREQUIRED')).toBe('Identification : refusé par le serveur IMAP. Ce serveur demande une liaison chiffrée : choisissez « STARTTLS » ou « TLS » dans « Sécurité IMAP » en recréant le compte.');
+    expect(await login('AUTHENTICATIONFAILED')).toBe('Identification : refusé par le serveur IMAP.');
+    expect(await login('ALERT')).toMatch(/^Identification : refusé par le serveur IMAP\. Si le mot de passe est juste, ce serveur demande peut-être une liaison chiffrée/);
+    const smtp = (code: number, starttls: boolean) =>
+      plainServer('220 prêt\r\n', (l) => (l.startsWith('EHLO') ? `250${starttls ? '-essai\r\n250 STARTTLS' : ' essai'}\r\n` : `${code} texte du serveur\r\n`), (port) => refusal(smtpProbe({ ...plain, port }, mail.password)));
+    expect(await smtp(538, true)).toBe('Identification : refusé par le serveur SMTP (538). Ce serveur demande une liaison chiffrée : choisissez « STARTTLS » ou « TLS » dans « Sécurité SMTP » en recréant le compte. Rien n’a été envoyé.');
+    // Mot de passe refusé : la liaison n'y est pour rien, même si le serveur propose STARTTLS.
+    for (const starttls of [false, true]) expect(await smtp(535, starttls)).toMatch(/\(535\)\. Identifiant ou mot de passe refusé : [^:]*\. Rien n’a été envoyé\.$/);
   });
 
   it('MC86-M-1 : réponses moyennes dont le total dépasse 8 Mio : arrêt pendant l’échange, liaison fermée', async () => {
@@ -424,6 +468,18 @@ describe('garde-fous de la messagerie (MC11-M-1 à MC11-M-3)', () => {
     mail.mode = { hugeFetch: true };
     await expect(app.call('connectors.mailMessages', { id: a.id })).rejects.toMatchObject({ message: expect.stringMatching(/trop volumineuse/) });
     mail.mode = {};
+  });
+
+  it('D-1269 : message avec pièce jointe : son texte est dans l’extrait ; objet et expéditeur accentués sans codage lisibles', async () => {
+    const parts = (...p: string[]) => `${p.map((x) => `--ext\r\n${x}\r\n`).join('')}--ext--\r\n`;
+    const inner = `Content-Type: multipart/alternative; boundary="int"\r\n\r\n--int\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\nLe devis est joint, r=C3=A9ponse avant vendredi.\r\n--int\r\nContent-Type: text/html\r\n\r\n<p>HTML</p>\r\n--int--`;
+    const file = `Content-Type: application/pdf; name="devis.pdf"\r\nContent-Disposition: attachment\r\nContent-Transfer-Encoding: base64\r\n\r\n${'QUJD'.repeat(8000)}`;
+    const head = (from: string, subject: string) => `From: ${from} <a@exemple.test>\r\nSubject: ${subject}\r\nDate: Thu, 01 Oct 2026 09:00:00 +0200\r\nContent-Type: multipart/mixed; boundary="ext"`;
+    mail.inbox.push({ uid: 14, headers: head('Zoé', 'Devis révisé'), body: parts(inner, file) }, { uid: 15, latin1: true, headers: head('Zoé', 'Devis révisé'), body: parts(inner, file) });
+    const a = await account();
+    const l = await app.call('connectors.mailMessages', { id: a.id, limit: 2 });
+    expect(l.messages.map((m) => [m.from, m.subject])).toEqual([['Zoé <a@exemple.test>', 'Devis révisé'], ['Zoé <a@exemple.test>', 'Devis révisé']]);
+    expect(l.messages.map((m) => m.snippet)).toEqual(Array(2).fill('Le devis est joint, réponse avant vendredi.'));
   });
 
   it('message HTML : réduit à du texte, aucune balise dans l’extrait', async () => {

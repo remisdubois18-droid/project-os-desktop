@@ -8,11 +8,18 @@ import { CLAUDE_MAX_TOKENS, CLAUDE_TEST_MAX_TOKENS, CLAUDE_TIMEOUT_SECONDS } fro
 import type { EndpointSettings } from './protocols';
 import { retentionPlan } from './retention';
 
-/** Limite et délai d'une IA du poste ou d'une adresse libre (modèles modestes, petite mémoire). */
+/** Limite et délai d'une IA du poste ou d'une adresse libre (modèles modestes, petite mémoire, souvent sans carte graphique : D-1266). */
 export const LOCAL_MAX_TOKENS = 2048;
-export const LOCAL_TIMEOUT_SECONDS = 60;
+export const LOCAL_TIMEOUT_SECONDS = 300;
+/** Connexion de transcription : son vrai délai suit la durée du son (`service.ts`). */
+const TRANSCRIPTION_TIMEOUT_SECONDS = 60;
 /** Services en ligne compatibles OpenAI : place pour la réflexion, sous la limite connue de leurs modèles. */
 export const COMPATIBLE_MAX_TOKENS = 8000;
+
+/** Délai du test de connexion d'un service en ligne, et d'une lecture de la liste des modèles. */
+export const TEST_TIMEOUT_SECONDS = 30;
+/** Claude Code démarre avant de répondre. */
+const CLAUDE_CODE_TEST_SECONDS = 120;
 
 /** Azure : le modèle déployé n'est pas connu, et certains plafonnent leur réponse à cette longueur. */
 export const AZURE_MAX_TOKENS = 4096;
@@ -41,12 +48,18 @@ export function endpointSettings(d: ProviderDescriptor, p: { url: string; model:
 
 /** Limite et délai sans réglage saisi : les modèles en ligne réfléchissent avant de répondre, et cela compte dans la limite. */
 export function defaultLimits(d: ProviderDescriptor): { maxTokens: number; timeoutSeconds: number } {
-  if (d.runsLocally || d.id === 'generic' || d.capability !== 'assistant') return { maxTokens: LOCAL_MAX_TOKENS, timeoutSeconds: LOCAL_TIMEOUT_SECONDS };
+  if (d.capability !== 'assistant') return { maxTokens: LOCAL_MAX_TOKENS, timeoutSeconds: TRANSCRIPTION_TIMEOUT_SECONDS };
+  if (d.runsLocally || d.id === 'generic') return { maxTokens: LOCAL_MAX_TOKENS, timeoutSeconds: LOCAL_TIMEOUT_SECONDS };
   const compatible = d.protocol === 'openai' && d.id !== 'openai';
   return { maxTokens: d.protocol === 'azure-openai' ? AZURE_MAX_TOKENS : compatible ? COMPATIBLE_MAX_TOKENS : CLAUDE_MAX_TOKENS, timeoutSeconds: CLAUDE_TIMEOUT_SECONDS };
 }
 
-/** Limite de la courte demande du test de connexion (la réflexion compte aussi). */
-export function testMaxTokens(d: ProviderDescriptor): number {
-  return d.runsLocally || d.id === 'generic' ? 16 : CLAUDE_TEST_MAX_TOKENS;
+/** Limite de la courte demande du test de connexion : une IA qui réfléchit avant de répondre y passe d'abord, sur ce poste aussi (D-1266). */
+export const testMaxTokens = (chosen: number | undefined): number => Math.max(CLAUDE_TEST_MAX_TOKENS, chosen ?? 0);
+
+/** Délai du test : court pour un service en ligne ; une IA de ce poste ou du réseau charge d'abord son modèle, et garde le délai de la connexion. */
+export function testTimeoutSeconds(d: ProviderDescriptor, onStation: boolean, chosen: number | undefined): number {
+  const own = chosen ?? defaultLimits(d).timeoutSeconds;
+  if (d.protocol === 'claude-code') return Math.max(Math.min(own, TEST_TIMEOUT_SECONDS), CLAUDE_CODE_TEST_SECONDS);
+  return onStation || d.runsLocally ? own : Math.min(own, TEST_TIMEOUT_SECONDS);
 }
