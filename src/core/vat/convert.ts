@@ -15,6 +15,15 @@ export const VAT_BASIS_LABELS: Record<VatBasis, string> = { ht: 'HT', ttc: 'TTC'
 export const VAT_RATE_MAX = 100;
 /** Écart admis entre deux montants convertis chacun de leur côté. */
 export const VAT_SLACK = 0.01;
+/**
+ * Écart admis entre deux sommes dont `converted` montants ont été convertis puis arrondis chacun de leur côté (D-1216) : un demi-centime pour
+ * chacun. Sans montant converti, aucun écart n'est admis.
+ */
+export const vatSlack = (converted: number): number => Math.ceil(converted / 2) / 100;
+/** Vrai dépassement : au-delà de l'écart que l'arrondi de la TVA explique. */
+export const exceeds = (amount: number, limit: number, slack = 0): boolean => (slack > 0 ? amount - limit > slack + 0.001 : amount > limit);
+/** Reste à montrer : un manque que l'arrondi de la TVA explique est un reste nul. */
+export const remainder = (rest: number, slack = 0): number => (rest < 0 && !exceeds(0, rest, slack) ? 0 : rest);
 
 /** Données de l'outil sur la fiche du projet : aucune méthode n'a à les déclarer. */
 export const PROJECT_VAT = { tracked: 'outil_tva_suivi', entered: 'outil_tva_saisie', rate: 'outil_tva_taux' } as const;

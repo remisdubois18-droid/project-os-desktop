@@ -31,10 +31,10 @@ import { findState, findType, findWorkflow } from '../domain/method-model';
 import { plural } from '../domain/text';
 import { formatMoney, roundAmount } from '../finance/format';
 import { withUnit } from '../domain/spacing';
-import { invoiceAmounts, num, orderPending } from './amounts';
+import { amountRoundings, invoiceAmounts, num, orderPending } from './amounts';
 import { CREDIT_LABEL, isCreditNote } from './credit-notes';
 import { installmentsOf, lastPaymentOf } from './payments';
-import { basisCurrency, trackedCurrency, trackedItems, VAT_BASIS_LABELS, type Vat } from '../vat';
+import { basisCurrency, convertedIds, exceeds, remainder, trackedCurrency, trackedItems, VAT_BASIS_LABELS, vatSlack, type Vat } from '../vat';
 import { computeFollowUp, EMPTY_FOLLOW_UP, type AgreementHistory } from './follow-up';
 
 function fieldIn(type: ObjectTypeDef | undefined, key: string | undefined): FieldDef | undefined {
@@ -127,6 +127,7 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
   const written = items.filter((i) => !i.deletedAt);
   // D-1151 : montants dans la base du suivi ; l'accord et le paiement, eux, partent de ce qui est écrit.
   const live = trackedItems(def, written, vat);
+  const turned = convertedIds(def, written, vat);
   const ctx: Ctx = {
     def,
     byId: new Map(live.map((i) => [i.id, i])),
@@ -238,6 +239,7 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
   for (const p of pieces) if (p.kind === 'quote' && quotesTracked) p.followed = followedQuotes.has(p.id);
 
   /* Marchés. */
+  const turnedIn = (list: readonly ProcurementPieceRow[]) => list.reduce((n, p) => n + (turned.has(p.id) ? amountRoundings(pieceCfgOf.get(p.typeKey)!, ctx.byId.get(p.id)?.fields ?? {}) : 0), 0);
   const alerts: ProcurementAlert[] = [];
   const contracts: ProcurementContractRow[] = live
     .filter((i) => contractCfgOf.has(i.typeKey))
@@ -286,7 +288,12 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
       const pending = sum(waiting.map((p) => p.amount ?? 0));
       const invoiced = sum(invoices.map((p) => p.net ?? 0));
       const consumed = Math.max(ordered, invoiced);
-      const remaining = cap === null ? null : roundAmount(cap - consumed);
+      // D-1216 : ce que l'arrondi de la TVA explique n'est ni un dépassement ni un reste négatif.
+      const roundings = { orders: turnedIn(orders), waiting: turnedIn(waiting), invoices: turnedIn(invoices) };
+      const limitRoundings = (turned.has(i.id) ? 1 : 0) + (ceiling === null ? amsCounted.filter((a) => turned.has(a.id)).length : 0);
+      const capSlack = vatSlack(limitRoundings + (ordered >= invoiced ? roundings.orders : roundings.invoices));
+      const left = cap === null ? null : roundAmount(cap - consumed);
+      const remaining = left === null ? null : remainder(left, capSlack);
       const quotesPending = quotesTracked ? quotes.filter((q) => q.followed === false).length : null;
 
       /* Explications (nombres et libellés de champs seulement). */
@@ -341,7 +348,7 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
         text:
           cap === null
             ? 'Ni plafond ni montant actuel : pas de reste calculé.'
-            : `${capSource === 'ceiling' ? `Champ « ${fLabel(cfg.ceilingField, 'Plafond')} »` : 'Montant actuel (aucun plafond saisi)'} − consommé = ${money(cap)} − ${money(consumed)} = ${money(remaining!)}.`,
+            : `${capSource === 'ceiling' ? `Champ « ${fLabel(cfg.ceilingField, 'Plafond')} »` : 'Montant actuel (aucun plafond saisi)'} − consommé = ${money(cap)} − ${money(consumed)} = ${money(left!)}${left === remaining ? '' : ' (arrondi de la TVA, compté pour 0)'}.`,
       });
       if (quotesPending !== null) {
         ex.push({ key: 'quotes_pending', label: 'Devis non suivis', value: quotesPending, text: `${plural(quotes.length, 'devis non annulé lié', 'devis non annulés liés')}, dont ${plural(quotesPending, 'sans commande qui le suit', 'sans commande qui les suit')}.` });
@@ -406,15 +413,15 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
         }
         if (cap !== null && cap > 0) {
           const capName = capSource === 'ceiling' ? 'plafond' : 'montant actuel';
-          if (consumed > cap) push('danger', 'ceiling', `consommé ${money(consumed)} supérieur au ${capName} (${money(cap)}) de ${money(roundAmount(consumed - cap))}.`);
+          if (exceeds(consumed, cap, capSlack)) push('danger', 'ceiling', `consommé ${money(consumed)} supérieur au ${capName} (${money(cap)}) de ${money(roundAmount(consumed - cap))}.`);
           else if (config.warningRatio !== undefined && consumed >= config.warningRatio * cap) {
             push('warning', 'ceiling', `consommé ${money(consumed)}, soit ${Math.round((consumed / cap) * 100)} % du ${capName} (seuil d’alerte : ${Math.round(config.warningRatio * 100)} %).`);
           }
         }
-        if (cap !== null && cap > 0 && pending > 0 && consumed <= cap && consumed + pending > cap) {
+        if (cap !== null && cap > 0 && pending > 0 && !exceeds(consumed, cap, capSlack) && exceeds(roundAmount(consumed + pending), cap, vatSlack(limitRoundings + roundings.waiting + (ordered >= invoiced ? roundings.orders : roundings.invoices)))) {
           push('warning', 'pending_over_cap', `les commandes en attente (${money(pending)}) feraient dépasser le ${capSource === 'ceiling' ? 'plafond' : 'montant actuel'} (${money(cap)}).`);
         }
-        if (invoiced > ordered && orders.length > 0) push('warning', 'invoiced_over_ordered', `facturé ${money(invoiced)} supérieur au commandé ${money(ordered)}.`);
+        if (exceeds(invoiced, ordered, vatSlack(roundings.orders + roundings.invoices)) && orders.length > 0) push('warning', 'invoiced_over_ordered', `facturé ${money(invoiced)} supérieur au commandé ${money(ordered)}.`);
         if (open && noticeDeadline !== null && noticeDaysLeft !== null) {
           if (noticeDaysLeft < 0) push('danger', 'notice', `date limite de préavis passée (${formatDateFr(noticeDeadline)}).`);
           else if (config.noticeHorizonDays !== undefined && noticeDaysLeft <= config.noticeHorizonDays) {

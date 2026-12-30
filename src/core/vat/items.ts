@@ -183,6 +183,17 @@ export function trackedItems<T extends Fielded>(def: MethodDefinition, items: re
   return items.map((i) => convertedItem(def, vat, i, vat.tracked, parentOf));
 }
 
+/** Éléments dont les montants changent de base à la lecture, donc arrondis à part (D-1216). */
+export function convertedIds(def: MethodDefinition, items: readonly Fielded[], vat: Vat | null): ReadonlySet<string> {
+  if (!vat) return new Set();
+  const parentOf = parentsIn(items);
+  const turned = (i: Fielded) => {
+    const x = vatOfItem(def, vat, i, parentOf);
+    return x !== null && x.entered !== vat.tracked && x.ratio !== 1;
+  };
+  return new Set(items.filter(turned).map((i) => i.id));
+}
+
 export function parentsIn(items: readonly Fielded[]): ParentOf {
   let byId: Map<string, FieldValues> | undefined;
   return (id) => (byId ??= new Map(items.map((i) => [i.id, i.fields]))).get(id);

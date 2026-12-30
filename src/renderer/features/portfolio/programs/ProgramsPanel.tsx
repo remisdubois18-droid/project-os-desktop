@@ -179,7 +179,7 @@ function ProgramCard({ program: p, rows, goals, today, onOpen }: { program: Port
           )}
           {t.overdue > 0 && <span className="report-late">{`${t.overdue} en retard`}</span>}
           {f.lateDays > 0 && <span className="report-late">{lateBy('Fin dépassée', countLate(p.endsOn!, today, p.owner))}</span>}
-          {f.over !== null && <span className="program-over">{`Enveloppe dépassée de ${money(f.over, p.currency)}`}</span>}
+          {f.over !== null && <span className="program-over">{`Enveloppe dépassée de ${money(f.over, f.overCurrency)}`}</span>}
         </span>
       )}
       {f.gain && <span className="program-card-goals">{`Gain : ${gainSentence(f.gain, p.currency)}`}</span>}

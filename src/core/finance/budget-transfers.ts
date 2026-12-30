@@ -8,6 +8,7 @@ import type { FieldValues, Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { findType, stateCategory } from '../domain/method-model';
 import { resolveFinanceConfig } from './config';
+import { exceeds } from '../vat/convert';
 import { roundAmount } from './format';
 
 const numberIn = (fields: FieldValues, key: string | undefined): number | null => {
@@ -28,12 +29,15 @@ export function plannedOf(cfg: BudgetTypeConfig, fields: FieldValues, transferre
   return { planned: transferred === undefined ? initial : roundAmount((initial ?? 0) + transferred), initial, fromQuantity };
 }
 
-/** Règle unique du dépassement (ligne, groupe, total) : rien de commandé ni de payé ne dépasse rien, même un prévu rendu négatif par un virement. */
-export const exceedsPlanned = (amount: number | null, planned: number | null): boolean => !!amount && planned !== null && amount > planned;
+/**
+ * Règle unique du dépassement (ligne, groupe, total) : rien de commandé ni de payé ne dépasse rien, même un prévu rendu négatif par un
+ * virement. `slack` : écart que l'arrondi de la TVA explique (D-1216).
+ */
+export const exceedsPlanned = (amount: number | null, planned: number | null, slack = 0): boolean => !!amount && planned !== null && exceeds(amount, planned, slack);
 
 /** Montants d'une ligne au-delà de son prévu, partagés avec le portefeuille. */
-export const lineOverruns = (l: { planned: number | null; committed: number | null; actual: number | null }): Exclude<BudgetMeasure, 'planned'>[] =>
-  (['committed', 'actual'] as const).filter((m) => exceedsPlanned(l[m], l.planned));
+export const lineOverruns = (l: { planned: number | null; committed: number | null; actual: number | null }, slack = 0): Exclude<BudgetMeasure, 'planned'>[] =>
+  (['committed', 'actual'] as const).filter((m) => exceedsPlanned(l[m], l.planned, slack));
 
 /** Alerte d'une ligne, au tableau et dans l'export. */
 export const lineAlertText = (l: Pick<BudgetLine, 'planned' | 'overruns'>): string | null =>

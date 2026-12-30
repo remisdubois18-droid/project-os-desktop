@@ -6,7 +6,8 @@
  *     **au prorata de ses jours de travail jusqu'à la date d'état incluse** (jours du calendrier si `calendar` vaut `null`) ;
  *     une ligne budgétaire compte son prévu si sa date est au plus tard la date d'état ;
  *   - VA (valeur acquise) = Σ (avancement × coût budgété total de la tâche) + Σ (prévu des lignes terminées) ;
- *   - CR (coût réel) = Σ réalisé valorisé daté jusqu'à la date d'état incluse + Σ réalisé des lignes datées jusqu'à cette date,
+ *   - CR (coût réel) = Σ réalisé valorisé daté jusqu'à la date d'état incluse + Σ payé des lignes jusqu'à cette date (D-1218 : chaque
+ *     facture liée au jour de son paiement ; un payé saisi sur la ligne, à la date de la ligne),
  *     éléments écartés compris (D-264 : l'argent déjà dépensé compte, même pour une tâche annulée) ;
  *   - écart de coût = VA − CR ; écart de délai = VA − VP ; CPI = VA ÷ CR ; SPI = VA ÷ VP ; diviseur nul → `null` (« non calculable »,
  *     jamais 0 ni l'infini) ;
@@ -85,10 +86,12 @@ export interface EarnedValueTaskInput {
   cancelled?: boolean;
 }
 
-/** Ligne budgétaire (coût direct) : une seule date pour son prévu et son réalisé. */
+/** Ligne budgétaire (coût direct) : une date pour son prévu, et pour son payé quand il est saisi sur elle. */
 export interface EarnedValueLineInput {
   planned: number | null;
   actual: number | null;
+  /** Paiements des factures liées, chacun à sa date (D-1218) ; absent : `actual`, à la date de la ligne. */
+  payments?: readonly EarnedValueActual[];
   date: string | null;
   /** Date de la ligne dans la référence du planning (D-865) : celle de son prévu ; absente : `date`. Son payé garde `date`. */
   plannedDate?: string | null;
@@ -277,8 +280,7 @@ interface CountedTask {
 
 interface CountedLine {
   planned: number;
-  actual: number;
-  day: number;
+  actuals: { day: number; amount: number }[];
   /** Jour du prévu : celui de la référence du planning s'il y en a une (D-865). */
   plannedDay: number;
   done: boolean;
@@ -369,11 +371,15 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
   for (const l of input.lines) {
     const actual = finite(l.actual) ? l.actual : 0;
     const planned = finite(l.planned) ? l.planned : 0;
-    const own = [{ date: l.date, amount: actual }];
+    const own = l.payments ?? [{ date: l.date, amount: actual }];
     if (l.cancelled) exclude('line', 'cancelled', own);
     else if (planned === 0 && actual === 0) exclude('line', 'noCost', own);
     else if (!l.date || !isIsoDate(l.date)) exclude('line', 'undated', own);
-    else lines.push({ planned, actual, day: dayNumber(l.date), plannedDay: dayNumber(l.plannedDate && isIsoDate(l.plannedDate) ? l.plannedDate : l.date), done: l.done });
+    else {
+      const day = dayNumber(l.date);
+      const actuals = own.map((a) => ({ day: a.date && isIsoDate(a.date) ? dayNumber(a.date) : day, amount: a.amount }));
+      lines.push({ planned, actuals, plannedDay: l.plannedDate && isIsoDate(l.plannedDate) ? dayNumber(l.plannedDate) : day, done: l.done });
+    }
   }
 
   /* Chiffres à la date d'état (montants bruts, arrondis ensuite). */
@@ -381,6 +387,7 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
   let ev = 0;
   let ac = 0;
   let bac = 0;
+  let latePaid = 0;
   for (const t of tasks) {
     bac += t.cost;
     ev += t.progress * t.cost;
@@ -394,7 +401,8 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
     bac += l.planned;
     if (l.done) ev += l.planned;
     if (l.plannedDay <= asOf) pv += l.planned;
-    if (l.day <= asOf) ac += l.actual;
+    for (const a of l.actuals) if (a.day <= asOf) ac += a.amount;
+      else latePaid += a.amount;
   }
   let excludedSpent = 0;
   for (const a of excludedActuals) excludedSpent += a.amount; // déjà bornés à la date d'état
@@ -415,7 +423,10 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
     for (const s of t.shares) days.push(dayNumber(s.period.start), dayNumber(s.period.end));
     for (const a of t.actuals) if (a.day <= asOf) days.push(a.day);
   }
-  for (const l of lines) days.push(l.day, l.plannedDay);
+  for (const l of lines) {
+    days.push(l.plannedDay);
+    for (const a of l.actuals) if (a.day <= asOf) days.push(a.day);
+  }
   for (const a of excludedActuals) days.push(a.day);
   let periods: WorkloadPeriod[] = [];
   if (days.length > 0) {
@@ -444,7 +455,7 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
     }
     for (const l of lines) {
       if (l.plannedDay >= ps && l.plannedDay <= pe) planned += l.planned;
-      if (l.day >= ps && l.day <= pe && l.day <= asOf) actual += l.actual;
+      for (const a of l.actuals) if (a.day >= ps && a.day <= pe && a.day <= asOf) actual += a.amount;
     }
     for (const a of excludedActuals) if (a.day >= ps && a.day <= pe) actual += a.amount;
     plannedRun += planned;
@@ -505,11 +516,11 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
     },
     {
       key: 'actualCost',
-      text: `Coût réel : ${formatMoney(actualCost)} — réalisé valorisé daté jusqu’au ${date} inclus, plus le payé des lignes budgétaires datées jusqu’à cette date${
+      text: `Coût réel : ${formatMoney(actualCost)} — réalisé valorisé daté jusqu’au ${date} inclus, plus le payé des lignes budgétaires jusqu’à cette date (une facture liée compte le jour de son paiement, un payé saisi sur la ligne à la date de la ligne)${
         excludedSpentRounded !== 0
           ? `, dont ${formatMoney(excludedSpentRounded)} de réalisé valorisé ou de payé d’éléments écartés de la valeur acquise (annulés, sans coût, sans date, sans avancement)`
           : ''
-      } ; un réalisé valorisé ou un payé sans date n’est pas compté.`,
+      } ; un réalisé valorisé ou un payé sans date n’est pas compté${roundAmount(latePaid) !== 0 ? `, ni ${formatMoney(roundAmount(latePaid))} de payé daté après cette date` : ''}.`,
     },
     { key: 'costVariance', text: `Écart de coût : ${formatMoney(costVariance)} — valeur acquise − coût réel (négatif : plus cher que prévu).` },
     { key: 'scheduleVariance', text: `Écart de délai : ${formatMoney(scheduleVariance)} — valeur acquise − valeur planifiée (négatif : en retard sur le prévu).` },

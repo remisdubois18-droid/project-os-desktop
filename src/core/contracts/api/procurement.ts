@@ -559,6 +559,8 @@ export interface ProcurementFeedLine {
    * de factures liées : « dont payé : non connu » ; entre 0 et ce nombre : « dont payé : N € ; k factures d'un type sans date de paiement ».
    */
   paidUnknownCount: number;
+  /** D-1216 : montants de ces pièces convertis d'une base de TVA à l'autre, donc arrondis à part ; absent sans conversion. */
+  converted?: number;
   sources: ProcurementFeedSource[];
   /** Nombres et libellés de champs seulement. */
   explanation: string;
@@ -573,6 +575,8 @@ export interface ProcurementBudgetFeed {
   configured: boolean;
   lines: ProcurementFeedLine[];
   unattached: ProcurementFeedSource[];
+  /** D-1219 : factures payées liées à aucune ligne, ni par elles-mêmes ni par leur commande, avec ce qui en est payé. */
+  unattachedPaid: { itemId: string; amount: number }[];
 }
 
 /** Forme du paramètre `extra` de `computeBudget` : celle du contrat du budget, reprise telle quelle (une seule forme, CH-12 ; D-274). */
