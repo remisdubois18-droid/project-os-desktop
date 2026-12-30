@@ -10,6 +10,7 @@ import { PosError } from '../../../../core/contracts/errors';
 import { TEAM_ENVELOPE_FORMAT, TEAM_ENVELOPE_VERSION, TEAM_LIMITS, teamScopeKey, type TeamAct, type TeamCut, type TeamDevice, type TeamHead, type TeamHeader, type TeamHeads, type TeamScope } from '../../../../core/contracts/team';
 import { TeamState, type TeamActOp } from '../../../../core/team/acts';
 import { admittedDevices, boundedHeads, maybeAdmins, REFILLS, type Admitted } from '../../../../core/team/devices';
+import { rulesStart } from '../../../../core/team/editions';
 import { formatHlc, parseHlc } from '../../../../core/team/hlc';
 import { covers, seqsOf } from '../../../../core/team/merge';
 import type { SecretStore } from '../../../app/secrets';
@@ -71,6 +72,8 @@ const NO_VOICE = 'Ces personnes ne vous connaissaient pas comme administrateur q
 export const SENIOR_DEVICE = 'Cette personne a été nommée administrateur avant vous : elle ajoute elle-même ses ordinateurs. Si elle n’en a plus, retirez-la, puis invitez-la de nouveau.';
 /** Retraits complétés d'un même lot. */
 const CUTS = 100;
+/** Un envoi présent dans le dossier mais illisible ne retient pas plus le départ de nouvelles règles (D-1206). */
+const START_WAIT_MS = 10 * 60_000;
 /** Preuves de double d'un même lot, en octets : chacune peut citer un millier d'ordinateurs. */
 const PROOF_BYTES = TEAM_LIMITS.opBytes / 4;
 const NONE: Admitted = { shares: new Map(), members: new Map(), spent: new Set(), refills: new Map() };
@@ -110,6 +113,7 @@ const dropped = new WeakMap<WorkspaceSession, Map<string, string>>();
 
 export class Membership {
   private known: Known | null = null;
+  private startDueAt: number | null = null;
   private ringOf: { ops: readonly TeamActOp[]; mark: string; at: string; ring: Keyring } | null = null;
   /** Clés de signature vues dans l'équipe, et celles des seuls ordinateurs admis. */
   private readonly signKeys = new Map<string, string>();
@@ -470,13 +474,14 @@ export class Membership {
    * Après une réception : complète les retraits à qui il manque une coupure, d'après les lots reçus et contrôlés ici, change et remet les clés dues.
    * Rend vrai si un lot est à envoyer. Coffre verrouillé, ou opération en plusieurs étapes en cours : ne fait rien, ce sera pour un passage suivant.
    * `hasRead` : tout ce que la place annonce à l'équipe est lu. Sinon, un retour avec une feuille attend : son annulation est peut-être en route.
+   * `isBehind` : des envois présents ne se lisent pas encore, donc ce qu'ils disent ne se cite pas.
    */
-  settle(hasRead = true): boolean {
+  settle(hasRead = true, isBehind = false): boolean {
     if (this.s.inBatch || this.standing() !== 'in' || this.identityState().state !== 'ready') return false;
     return this.s.tx(() => {
       const removals = this.useful(this.missingCuts(this.state()!, 'removals'));
       const returns = hasRead ? this.confirmedReturns(removals) : [];
-      const acts = [...removals, ...returns, ...this.useful(this.missingCuts(this.tryOut(removals).state, 'accesses'), removals), ...this.refills(this.state()!)];
+      const acts = [...removals, ...returns, ...this.useful(this.missingCuts(this.tryOut(removals).state, 'accesses'), removals), ...this.refills(this.state()!), ...this.startRules(this.state()!, isBehind)];
       const plan = this.tryOut(acts);
       const due = this.turnsFor(plan);
       if (acts.length + due.turns.length === 0 && !this.owesReceipt(this.state()!)) return false;
@@ -551,6 +556,20 @@ export class Membership {
       })
       .map(({ device }): TeamAct => ({ kind: 'device-add', device }))
       .slice(0, CUTS);
+  }
+
+  /**
+   * Départ des règles de cette version (D-1206), redit pour les portées qu'aucun départ ne cite encore et que cet ordinateur lit. Un envoi pas encore
+   * lisible n'attend que `START_WAIT_MS` : un seul ordinateur muet garderait sinon les anciennes règles à toute l'équipe.
+   */
+  private startRules(state: TeamState, isBehind: boolean): TeamAct[] {
+    const { member_id: me, device_id: here } = this.self()!;
+    if (!state.listMembers().some((m) => m.id === me && m.admin && !m.removed) || state.isSuspended(me, here)) return [];
+    const { isStarted, scopes } = state.scopesBeforeStart();
+    const cut = this.cutAt(scopes, () => true);
+    if (isStarted && Object.keys(cut).length === 0) return [];
+    this.startDueAt ??= performance.now();
+    return isBehind && performance.now() - this.startDueAt < START_WAIT_MS ? [] : rulesStart(cut);
   }
 
   /** Derniers lots reçus ici dans ces portées. Une portée non suivie ici ne se cite pas : la dire vide effacerait le travail honnête. Qui la suit complétera. */

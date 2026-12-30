@@ -1,7 +1,7 @@
 /**
  * Imports — lecture des sources (classeur, texte, base Access, projet MS Project) et analyse simulée sans écriture (US-053).
  */
-import { readFileSync, statSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import { basename, extname } from 'node:path';
 import type { ImportDelimiter, ImportLinksSummary, ImportPreview, ImportSettings, ImportSource, ImportTarget } from '../../../core/contracts/api/imports';
 import { IMPORT_APPLY_LIMITS, IMPORT_LINK_DETAILS_MAX, IMPORT_MAX_BYTES, IMPORT_MAX_LINKS, IMPORT_MAX_ROWS, IMPORT_MAX_XLSX_PART_BYTES } from '../../../core/contracts/api/imports';
@@ -126,7 +126,8 @@ export abstract class ImportSources extends ImportServiceBase {
       const content = readBoundedFile(sourcePath, IMPORT_MAX_BYTES, ext === '.odb' ? 'Le fichier ODB' : 'Le fichier Access');
       return { content, size: content.byteLength };
     }
-    return { content: new Uint8Array(readFileSync(sourcePath)), size };
+    const content = new Uint8Array(readBoundedFile(sourcePath, IMPORT_MAX_BYTES));
+    return { content, size: content.byteLength };
   }
 
   /** Tableau lu dans le fichier : CSV (encodage et séparateur) ou feuille simple d'un classeur XLSX. */

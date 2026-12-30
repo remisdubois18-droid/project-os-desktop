@@ -135,6 +135,29 @@ export class FolderTransport implements TeamTransport {
     });
   }
 
+  /**
+   * Relit des lots déjà déposés, un fichier après l'autre, et rend les suites qui ne se lisent plus (D-1213). `breathe` : entre deux fichiers, avec le temps
+   * pris par le dernier. Un lot qu'aucun nom n'annonce n'est pas abîmé, il manque : la boucle d'échange s'en charge.
+   */
+  reread({ scope, deviceId, from, to }: { scope: string; deviceId: string; from: number; to: number }, signal: AbortSignal, breathe: (ms: number) => Promise<void>): Promise<{ from: number; to: number }[]> {
+    return this.call(signal, async () => {
+      this.requireNames(scope, deviceId);
+      const runs = await this.runs(deviceId, scope, signal);
+      const spoiled: { from: number; to: number }[] = [];
+      for (let at = from; at <= to; ) {
+        const end = Math.min(to, Math.max(0, ...runs.filter((r) => r.from <= at && r.to >= at).map((r) => r.to)));
+        const began = performance.now();
+        const { envelopes, damaged } = end < at ? { envelopes: [], damaged: false } : await this.collect(deviceId, scope, runs, at, end, signal);
+        if (envelopes.length === 0 && !damaged) break;
+        if (envelopes.length === 0) spoiled.push({ from: at, to: end });
+        at = envelopes.length === 0 ? end + 1 : at + envelopes.length;
+        if (at <= to) await breathe(performance.now() - began);
+        signal.throwIfAborted();
+      }
+      return spoiled;
+    });
+  }
+
   /** `afterErased` : ce qui manque avant `from` a été effacé pour de bon ; la suite repart de là, et qui ne l'avait pas reçu attend un instantané. */
   append(scope: string, from: number, envelopes: readonly Uint8Array[], signal: AbortSignal, afterErased = false): Promise<void> {
     return this.call(signal, () => {

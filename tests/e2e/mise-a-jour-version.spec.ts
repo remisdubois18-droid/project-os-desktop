@@ -56,6 +56,8 @@ const PHRASES: Readonly<Record<string, string>> = {
     'Un taux n’est appliqué que s’il est saisi en € par j : la devise du budget et l’unité de charge de la méthode. Sinon, il n’est ni appliqué ni converti. Deux taux pour une même personne après une fusion : aucun n’est appliqué tant qu’un seul n’est pas choisi.',
   'La charge sans taux appliqué (personne sans taux, hors de la liste des personnes, retirée de la liste, ou non attribuée) n’entre dans aucun coût : le coût affiché porte sur la seule charge qui a un taux.':
     'La charge sans taux appliqué n’entre dans aucun coût. C’est le cas d’une personne sans taux, hors de la liste des personnes ou retirée de la liste, et d’une charge non attribuée. Le coût affiché porte sur la seule charge qui a un taux.',
+  'Coût total : éléments terminés compris ; coût restant : éléments non terminés seulement ; éléments annulés exclus des deux. Le taux est le taux actuel : il n’a pas de date d’effet.':
+    'Coût total : éléments terminés compris ; coût restant : éléments non terminés seulement ; éléments annulés exclus des deux.',
 };
 /** La phrase de la charge à faire porte une date et un nombre d'éléments : seuls ces morceaux changent, la date et le nombre restent. */
 const MORCEAUX: readonly (readonly [string, string])[] = [
@@ -90,6 +92,9 @@ const VOULUES: Difference[] = [
     fois: 1,
     est: ({ ou, avant, apres }) => ou === 'export / tables / workspace_meta[+computed_fields_rule]' && avant === undefined && (apres as { key?: string }).key === 'computed_fields_rule',
   },
+  { raison: 'Un taux peut changer à une date (D-1335) : une explication de plus sous le coût des personnes.', est: ({ ou, avant, apres }) => / · ressources \/ cost \/ explanations\[\d+\]$/.test(ou) && avant === undefined && String(apres).startsWith('Quand un taux change à une date, ') },
+  { raison: 'Les arbitrages ont leur rubrique dans le menu (D-1287) : la décision y mène.', est: ({ ou, avant, apres }) => /^registre des décisions \/ entries\[arbitrage:[^\]]+\] \/ target \/ section$/.test(ou) && avant === 'portfolio' && apres === 'portfolio-arbitrations' },
+  { raison: 'Premier repère de l’annuaire des fournisseurs, pour dire ensuite ce qu’un collègue y change (D-1207).', fois: 1, est: ({ ou, avant, apres }) => ou === 'export / tables / workspace_meta[+fournisseurs_vus]' && avant === undefined && (apres as { value?: string }).value === '{}' },
   { raison: 'La base inscrit chaque évolution de sa structure ; celles d’avant doivent rester inscrites à l’identique.', est: ({ ou, avant }) => ou.startsWith('export / tables / _migrations[+') && avant === undefined },
   { raison: 'Marque des calculs refaits une fois à l’ouverture (D-876) ; un champ calculé qui changerait serait un autre écart, lui signalé.', est: ({ ou, avant }) => ou === 'export / tables / workspace_meta[+computed_fields_rule]' && avant === undefined },
 ];

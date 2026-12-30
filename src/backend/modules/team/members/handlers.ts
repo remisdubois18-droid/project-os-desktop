@@ -6,7 +6,7 @@ import { changeMember, createTeam, knowReturn, overviewOf, rename, teamMembersOf
 
 type MembersMethod =
   | 'team.overview' | 'team.create' | 'team.invite' | 'team.cancelInvitation' | 'team.join' | 'team.cancelJoin' | 'team.close'
-  | 'team.sheetPrepare' | 'team.sheetConfirm' | 'team.sheetCancel' | 'team.sheetUse' | 'team.sheetFinish' | 'team.knowReturn' | 'team.answerRequest' | 'team.setAdmin' | 'team.removeMember' | 'team.removeDevice' | 'team.rename';
+  | 'team.sheetPrepare' | 'team.sheetConfirm' | 'team.sheetCancel' | 'team.sheetUse' | 'team.sheetFinish' | 'team.knowReturn' | 'team.answerRequest' | 'team.setAdmin' | 'team.setSuppliersRight' | 'team.removeMember' | 'team.removeDevice' | 'team.rename';
 
 /** Une demande d'entrée lit le dossier de l'équipe : au-delà, il ne répond pas. */
 const JOIN_MS = 60_000;
@@ -41,6 +41,7 @@ export function createMembersHandlers(ctx: ModuleContext): Partial<Handlers<Memb
     'team.knowReturn': (p) => after(knowReturn(ctx.requireSession(), ctx, p.deviceId)),
     'team.answerRequest': (p) => after(entrance().answer(p.requestId, p.accept)),
     'team.setAdmin': (p) => after(changeMember(ctx.requireSession(), ctx, { kind: 'admin', ...p })),
+    'team.setSuppliersRight': (p) => after(changeMember(ctx.requireSession(), ctx, { kind: 'suppliers', ...p })),
     'team.removeMember': async (p) => {
       const { sheets, membership } = members();
       // Partir annule sa propre feuille ; retirer quelqu'un d'autre ne passe pas par elle.

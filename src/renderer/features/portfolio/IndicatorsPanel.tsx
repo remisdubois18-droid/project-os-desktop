@@ -161,7 +161,7 @@ function PriorityRow({ row }: { row: PortfolioProjectRow }) {
           ind={row.nextMilestone}
           render={(m) =>
             m ? (
-              <SourceLink projectId={row.projectId} tab={row.tabs.nextMilestone} label={`Prochain jalon : ${m.label}${m.date ? `, prévu le ${formatDateFr(m.date)}` : ', sans date'}${m.late ? ', date dépassée' : ''} — ouvrir le projet ${row.name}`} testId="milestone">
+              <SourceLink projectId={row.projectId} tab={row.tabs.nextMilestone} label={`${m.label} (${m.date ? formatDateFr(m.date) : 'sans date'})${m.late ? ' Date dépassée' : ''} — prochain jalon, ouvrir le projet ${row.name}`} testId="milestone">
                 {m.label}
                 <span className="muted small"> ({m.date ? formatDateFr(m.date) : 'sans date'})</span>
                 {m.late && <span className="portfolio-flag portfolio-flag-warning">Date dépassée</span>}
@@ -209,7 +209,7 @@ function DetailRow({ row, weather }: { row: PortfolioProjectRow; weather: Portfo
           ind={row.nextMilestone}
           render={(m) =>
             m ? (
-              <SourceLink projectId={row.projectId} tab={row.tabs.nextMilestone} label={`Prochain jalon : ${m.label}${m.date ? `, prévu le ${formatDateFr(m.date)}` : ', sans date'}${m.late ? ', date dépassée' : ''} — ouvrir le projet ${row.name}`} testId="milestone">
+              <SourceLink projectId={row.projectId} tab={row.tabs.nextMilestone} label={`${m.label} (${m.date ? formatDateFr(m.date) : 'sans date'})${m.late ? ' Date dépassée' : ''} — prochain jalon, ouvrir le projet ${row.name}`} testId="milestone">
                 {m.label}
                 <span className="muted small"> ({m.date ? formatDateFr(m.date) : 'sans date'})</span>
                 {m.late && <span className="portfolio-flag portfolio-flag-warning">Date dépassée</span>}

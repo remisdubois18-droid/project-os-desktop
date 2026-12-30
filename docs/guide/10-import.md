@@ -80,7 +80,7 @@ La première ligne remplie du tableau donne le nom des colonnes. Chaque ligne su
 ### Vérifier les dates
 
 - Écrivez les dates en JJ/MM/AAAA ou en AAAA-MM-JJ, avec l’année sur quatre chiffres et sans l’heure.
-- « 1.500 » peut dire mille cinq cents ou un et demi. L’aperçu vous le signale, avec la valeur retenue. En cas de doute, écrivez « 1500 » ou « 1,5 ».
+- « 1.500 » peut dire mille cinq cents ou un et demi. L’aperçu vous le signale, avec la valeur retenue, sauf si c’est un vrai nombre d’Excel. En cas de doute, écrivez « 1500 » ou « 1,5 ».
 - « 10/09/2026 » est toujours lu 10 septembre. Si l’export est américain, mettez ses dates en AAAA-MM-JJ.
 - L’aperçu signale les dates qui peuvent se lire des deux façons. Une date impossible, ou écrite autrement, met la ligne en erreur.
 
@@ -131,6 +131,7 @@ Dans un projet existant, vous enregistrez vos correspondances pour les retrouver
 **À savoir :**
 
 - **Colonnes.** Elles sont reconnues par leur nom, dans n’importe quel ordre. Une colonne absente ou nouvelle est signalée.
+- **Classeur.** L’onglet est retrouvé par son nom. S’il a changé de nom, l’onglet ouvert est lu à sa place, et l’écran le dit.
 - **Numéros de lignes.** Si votre fichier donne un numéro fixe à chaque ligne, reliez cette colonne à **Clé externe**.
   L’élément est alors retrouvé même si son titre change.
 - **Portée.** La correspondance sert pour ce projet et ce type d’élément. Elle garde aussi les valeurs reliées.

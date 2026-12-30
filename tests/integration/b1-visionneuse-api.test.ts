@@ -3,7 +3,7 @@
  * Premier essai du dépôt qui importe un PDF et des images comme documents. LibreOffice réel quand il est présent (les
  * essais « réels » ne se sautent pas en silence : sans LibreOffice, ils échouent).
  */
-import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -122,11 +122,13 @@ describe('PDF et images : octets rendus tels quels, sans LibreOffice', () => {
     }
   });
 
-  it('(e) format non pris en charge : UNSUPPORTED qui renvoie à l’aperçu du texte ou à l’éditeur du poste', async () => {
-    for (const name of ['note.txt', 'mail.eml', 'archive.zip', 'sansextension', 'dessin.svg']) {
+  it('(e) format non pris en charge : UNSUPPORTED qui renvoie à l’éditeur du poste, et à l’aperçu du texte seulement s’il lit ce format (D-1317)', async () => {
+    for (const [name, text] of [['note.txt', false], ['notes.md', false], ['mail.eml', true], ['archive.zip', false], ['sansextension', false], ['dessin.svg', false]] as const) {
       const doc = await importBytes(name, Buffer.from('contenu'));
       const e = await rejects(app.call('documents.viewVersion', { documentId: doc.item.id }), 'UNSUPPORTED');
-      expect(e.message, name).toMatch(/Aperçu du texte/);
+      expect(e.message.includes('Aperçu du texte'), name).toBe(text);
+      // Le conseil tient : l'aperçu du texte refuse les formats que la visionneuse n'y renvoie pas.
+      if (!text) await rejects(app.call('documents.previewFile', { documentId: doc.item.id }), 'UNSUPPORTED');
       expect(e.message, name).toMatch(/éditeur du poste/);
     }
   });
@@ -156,7 +158,6 @@ describe('(c) intégrité : jamais d’octets d’une version altérée', () => 
     const doc = await importBytes('alt.pdf', makePdf(2));
     const v = doc.versions[0]!;
     const abs = surDisque(app, v.absolutePath);
-    expect(existsSync(abs)).toBe(true);
     const { chmodSync } = await import('node:fs');
     chmodSync(abs, 0o644);
     writeFileSync(abs, makePdf(5));

@@ -18,6 +18,8 @@ export interface FactureEssai {
   gross?: number;
   prepaid?: number;
   toPay?: number;
+  /** IBAN d'essai, rangé partout où la norme le permet. */
+  iban?: string;
   /** Préfixes d'un autre logiciel. */
   prefixes?: { rsm: string; ram: string; udt: string };
 }
@@ -33,10 +35,11 @@ export function cii(f: FactureEssai = {}): string {
   const tax = f.tax === undefined ? sum(taxes.map((t) => t[2])) : f.tax;
   const gross = f.gross ?? sum([net ?? 0, tax ?? 0]);
   const currency = f.currency ?? 'EUR';
+  const account = f.iban ? `<ram:IBANID>${f.iban}</ram:IBANID><ram:AccountName>Compte ${f.iban}</ram:AccountName><ram:ProprietaryID>${f.iban}</ram:ProprietaryID>` : '';
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100" xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">
 <rsm:ExchangedDocumentContext><ram:GuidelineSpecifiedDocumentContextParameter><ram:ID>urn:cen.eu:en16931:2017</ram:ID></ram:GuidelineSpecifiedDocumentContextParameter></rsm:ExchangedDocumentContext>
-<rsm:ExchangedDocument><ram:ID>${f.number ?? 'F-2026-118'}</ram:ID><ram:TypeCode>${f.type ?? '380'}</ram:TypeCode>${date('IssueDateTime', f.date ?? '2026-11-20')}</rsm:ExchangedDocument>
+<rsm:ExchangedDocument><ram:ID>${f.number ?? 'F-2026-118'}</ram:ID><ram:TypeCode>${f.type ?? '380'}</ram:TypeCode>${date('IssueDateTime', f.date ?? '2026-11-20')}${f.iban ? `<ram:IncludedNote><ram:Content>Virement sur ${f.iban}</ram:Content></ram:IncludedNote>` : ''}</rsm:ExchangedDocument>
 <rsm:SupplyChainTradeTransaction>
 <ram:ApplicableHeaderTradeAgreement>
 <ram:SellerTradeParty><ram:Name>${f.seller ?? 'Lumen &amp; Fils'}</ram:Name><ram:SpecifiedLegalOrganization><ram:ID schemeID="0002">123456782</ram:ID>${tag('TradingBusinessName', f.brand)}</ram:SpecifiedLegalOrganization></ram:SellerTradeParty>
@@ -45,7 +48,8 @@ ${ref('BuyerOrderReferencedDocument', f.order)}${ref('ContractReferencedDocument
 </ram:ApplicableHeaderTradeAgreement>
 <ram:ApplicableHeaderTradeDelivery/>
 <ram:ApplicableHeaderTradeSettlement>
-<ram:InvoiceCurrencyCode>${currency}</ram:InvoiceCurrencyCode>
+${f.iban ? `<ram:CreditorReferenceID>${f.iban}</ram:CreditorReferenceID><ram:PaymentReference>${f.iban}</ram:PaymentReference>` : ''}<ram:InvoiceCurrencyCode>${currency}</ram:InvoiceCurrencyCode>
+${f.iban ? `<ram:SpecifiedTradeSettlementPaymentMeans><ram:TypeCode>58</ram:TypeCode><ram:PayerPartyDebtorFinancialAccount>${account}</ram:PayerPartyDebtorFinancialAccount><ram:PayeePartyCreditorFinancialAccount>${account}</ram:PayeePartyCreditorFinancialAccount><ram:PayeeSpecifiedCreditorFinancialInstitution><ram:BICID>ESSAIFRPPXXX</ram:BICID></ram:PayeeSpecifiedCreditorFinancialInstitution></ram:SpecifiedTradeSettlementPaymentMeans>` : ''}
 ${taxes.map(([rate, base, vat]) => `<ram:ApplicableTradeTax>${tag('CalculatedAmount', vat)}<ram:TypeCode>VAT</ram:TypeCode>${tag('BasisAmount', base)}<ram:CategoryCode>S</ram:CategoryCode>${tag('RateApplicablePercent', rate)}</ram:ApplicableTradeTax>`).join('')}
 ${f.due ? `<ram:SpecifiedTradePaymentTerms>${date('DueDateDateTime', f.due)}</ram:SpecifiedTradePaymentTerms>` : ''}
 <ram:SpecifiedTradeSettlementHeaderMonetarySummation>${tag('TaxBasisTotalAmount', net)}${tag('TaxTotalAmount', tax, ` currencyID="${currency}"`)}${tag('GrandTotalAmount', gross)}${tag('TotalPrepaidAmount', f.prepaid)}${tag('DuePayableAmount', f.toPay ?? sum([gross, -(f.prepaid ?? 0)]))}</ram:SpecifiedTradeSettlementHeaderMonetarySummation>

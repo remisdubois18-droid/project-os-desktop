@@ -27,11 +27,11 @@ Ouvrez la partie **Paramètres**, groupe **Avancé**, rubrique **Partage de proj
 
 - le bouton **Donner un projet…** ;
 - **Prêts en cours**, si vous avez prêté, donné ou reçu un projet ;
-- **Ouvrir un projet du dossier partagé**, dès que le dossier contient un fichier ;
+- **Ouvrir un projet du dossier partagé**, dès qu’un dossier est choisi ;
 - **Personnes reconnues**, dès que vous échangez avec quelqu’un ;
 - **Autres gestes**, à déplier : dossier partagé, enregistrer, exporter, **Mon nom**.
 
-Tant que le dossier est vide ou injoignable, **Ouvrir un projet du dossier partagé** se trouve sous **Autres gestes**.
+Tant qu’aucun dossier n’est choisi, **Ouvrir un projet du dossier partagé** se trouve sous **Autres gestes**.
 
 ## Préparer le dossier partagé
 
@@ -142,7 +142,6 @@ Vous pouvez toujours lire un projet prêté ou donné. Avant de le changer, Proj
 **À savoir :**
 
 - Un lecteur réseau peut montrer un nouveau fichier avec retard : cliquez sur **Actualiser**.
-  Si la liste est vide, ce bouton est sous **Autres gestes**.
 - À l’ouverture, un message peut dire « Un fichier d’une personne non reconnue est dans le dossier partagé. »
   Cliquez alors sur **Voir dans Partage de projets**.
 - Un don ou un prêt ne se reprend qu’une fois sur un même ordinateur.
@@ -324,7 +323,7 @@ Pour l’ouvrir, l’autre personne :
 
 Vos actions sur un projet partagé portent votre nom dans l’historique.
 
-- **Avant votre premier partage**, changez-le librement avec **Modifier mon nom**, en bas de la barre de gauche.
+- **Avant votre premier partage**, changez-le librement avec **Modifier**, à côté de votre nom, en bas de la barre de gauche.
 - **Au premier partage**, **Garder ce nom** le confirme. Vérifiez bien l’orthographe.
 - **Ensuite**, vous pouvez le changer une seule fois : **Autres gestes**, **Mon nom**, **Changer mon nom (une seule fois)**.
 

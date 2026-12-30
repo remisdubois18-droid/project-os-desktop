@@ -29,8 +29,8 @@ test('les titres de colonnes et les dates suivent la page dans chaque vue', asyn
       for (const part of [0.5, 0.9]) {
         const y = depart + (max - depart) * part;
         await main.evaluate((m, to) => m.scrollTo(0, to), y);
-        await expect.poll(haut, { message: `${nom} : titres en haut, page descendue de ${Math.round(y)}` }).toBeLessThan(16);
-        expect(await haut(), `${nom} : titres en haut`).toBeGreaterThan(-4);
+        // Les deux bornes ensemble : juste après le défilement, avant l'image suivante, le titre n'a pas encore suivi (vu sous Windows).
+        await expect.poll(async () => { const h = await haut(); return h > -4 && h < 16 ? 'en haut' : Math.round(h); }, { message: `${nom} : titres en haut, page descendue de ${Math.round(y)}` }).toBe('en haut');
       }
       // Rien ne passe devant le titre.
       const [t, m] = [(await titre.boundingBox())!, (await main.boundingBox())!];

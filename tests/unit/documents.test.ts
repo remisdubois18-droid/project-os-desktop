@@ -363,7 +363,7 @@ describe('Doc-B1 — relevé de décisions et procès-verbal de mise en producti
     expect(LIBRARY.slice(-3, -1).map((t) => t.name)).toEqual(['Relevé de décisions (modèle générique)', 'Procès-verbal de mise en production (modèle générique)']);
     // Les sept modèles d'avant gardent leur clé, leur version et leur place.
     expect(LIBRARY.slice(0, 7).map((t) => `${t.key} v${t.version}`)).toEqual([
-      'generique.note v1', 'generique.compte_rendu v1', 'generique.suivi v1', 'generique.note_cadrage v1', 'generique.fiche_projet v1', 'generique.pv_recette v2', 'generique.bilan_projet v2',
+      'generique.note v1', 'generique.compte_rendu v1', 'generique.suivi v1', 'generique.note_cadrage v1', 'generique.fiche_projet v1', 'generique.pv_recette v3', 'generique.bilan_projet v2',
     ]);
   });
 

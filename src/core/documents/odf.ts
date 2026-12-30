@@ -19,7 +19,7 @@ import {
   elementNodeCount,
   elementTextSize,
   emptyListTag,
-  EMPTY_LIST_TEXT,
+  emptyListText,
   emptyText,
   parsePlaceholder,
   parseTag,
@@ -629,7 +629,7 @@ export class OdfRenderer {
       const clone = fill(cloneNode(tr), () => {
         if (!first) return [];
         first = false;
-        return this.marked(emptyListTag(slot), odfTextNodes(EMPTY_LIST_TEXT));
+        return this.marked(emptyListTag(slot), odfTextNodes(emptyListText(list)));
       });
       if (!this.report.filled.includes(slot)) this.report.filled.push(slot);
       return [clone];

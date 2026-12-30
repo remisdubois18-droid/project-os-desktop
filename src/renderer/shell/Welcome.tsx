@@ -7,6 +7,7 @@ import type { ApiParams } from '../../core/contracts/api';
 import type { PosErrorData } from '../../core/contracts/errors';
 import { ApiError, call, joinPath, toApiError } from '../api/client';
 import { useQuery } from '../api/hooks';
+import { focusLost } from '../components/focus-back';
 import { neverChanges } from '../api/refresh';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../components/ui';
 import { RestoreBackupDialog, SalvageDialog } from '../features/backup';
@@ -163,6 +164,8 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   const [wsRemember, setWsRemember] = useState(false);
   /** UX-N04 (C5) : erreurs de la création rattachées à leur champ, en français, effacées dès que la saisie change. */
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<'ws-dir' | 'ws-password' | 'ws-password2' | 'ws-synced-ok', string>>>({});
+  /** Champ en défaut où le curseur vient d'être posé : son erreur est lue avec lui, pas une seconde fois à part (D-1315). */
+  const [readWithField, setReadWithField] = useState<string | null>(null);
   /** « Afficher le mot de passe » (UX-N04) : les deux saisies en clair, à la demande. */
   const [showPassword, setShowPassword] = useState(false);
   /** S1 (D-431) : options de la création (dossier, « Se souvenir », votre nom), repliées ; rouvertes par une erreur sur le dossier. */
@@ -242,7 +245,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   // de l'espace à créer ; jamais s'il est déjà ailleurs (mot de passe demandé, saisie commencée).
   const recentLoaded = recent.data !== null && recent.data !== undefined;
   useEffect(() => {
-    if (!recentLoaded || (document.activeElement && document.activeElement !== document.body)) return;
+    if (!recentLoaded || !focusLost()) return;
     (document.querySelector<HTMLElement>('.recent-open') ?? document.getElementById('ws-name'))?.focus();
   }, [recentLoaded]);
 
@@ -313,6 +316,8 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
     const first = (['ws-dir', 'ws-password', 'ws-password2', 'ws-synced-ok'] as const).find((k) => found[k]);
     if (first) {
       setError(null);
+      // Curseur déjà dans ce champ (Entrée tapée depuis lui) : il ne bouge pas, l'erreur est donc annoncée.
+      setReadWithField(document.activeElement?.id === first ? null : first);
       if (first === 'ws-dir') setOptionsOpen(true);
       // Le bloc replié s'ouvre au rendu suivant : le curseur s'y pose ensuite.
       setTimeout(() => document.getElementById(first)?.focus(), 0);
@@ -669,6 +674,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
           required
           hint={`${WORKSPACE_PASSWORD_MIN} caractères au minimum. Notez-le sur papier : personne ne pourra le retrouver.`}
           error={fieldErrors['ws-password']}
+          errorAtField={readWithField === 'ws-password'}
         >
           {/* D-396 : la robustesse s'affiche sur la ligne du champ (F1 : « Créer l'espace » reste visible sans défiler à 1366×768). */}
           <div className="ws-password-row" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -697,11 +703,13 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
           <p>{UNPROTECTED_FILES}</p>
           <p>Il sert aussi à rouvrir l’Espace de travail sur un autre poste ou après une réinstallation de Windows.</p>
         </MoreHelp>
-        <FormField label="Confirmer le mot de passe" htmlFor="ws-password2" required error={fieldErrors['ws-password2']}>
+        <FormField label="Confirmer le mot de passe" htmlFor="ws-password2" required error={fieldErrors['ws-password2']} errorAtField={readWithField === 'ws-password2'}>
           <div className="input-row">
             <input
               id="ws-password2"
               aria-invalid={fieldErrors['ws-password2'] ? true : undefined}
+              aria-labelledby="ws-password2-label"
+              aria-describedby={fieldErrors['ws-password2'] ? 'ws-password2-error' : undefined}
               type={showPassword ? 'text' : 'password'}
               autoComplete="new-password"
               value={wsPassword2}
@@ -843,7 +851,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
         <section className="card" aria-labelledby="ws-key-title" data-workspace-key-prompt>
           <h2 id="ws-key-title">{lockedHere ? `« ${lockedHere.name} » est verrouillé` : nameOf(keyPrompt.directory) ? `Ouvrir « ${nameOf(keyPrompt.directory)} »` : 'Mot de passe de l’Espace de travail'}</h2>
           {lockedHere ? (
-            <p className="muted" data-workspace-locked>
+            <p className="muted" id="ws-key-why" data-workspace-locked>
               L’Espace de travail s’est verrouillé {lockedHere.why}. Saisissez {sheetWords ? 'les mots de votre feuille' : 'son mot de passe'} pour reprendre : si vous étiez en train d’écrire, votre saisie vous sera proposée.
             </p>
           ) : (
@@ -902,7 +910,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
             <form onSubmit={openWithPassword}>
               <FormField label="Mot de passe de l’Espace de travail" htmlFor={keyId} required>
                 <div className="input-row">
-                  <input id={keyId} type={showOpenPassword ? 'text' : 'password'} autoComplete="current-password" autoFocus value={openPassword} onChange={(e) => setOpenPassword(e.target.value)} required />
+                  <input id={keyId} aria-describedby={lockedHere ? 'ws-key-why' : undefined} type={showOpenPassword ? 'text' : 'password'} autoComplete="current-password" autoFocus value={openPassword} onChange={(e) => setOpenPassword(e.target.value)} required />
                   {/* NOV-23 (audit du 21/12/2026) : comme à la création, la saisie se lit en clair à la demande. */}
                   <label className="checkbox" htmlFor={`${keyId}-show`}>
                     <input id={`${keyId}-show`} type="checkbox" checked={showOpenPassword} onChange={(e) => setShowOpenPassword(e.target.checked)} /> Afficher le mot de passe

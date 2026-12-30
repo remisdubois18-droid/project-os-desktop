@@ -95,8 +95,8 @@ test('version d’un document : « Exporter en PDF… » avec un convertisseur s
     await rubrique(nav, 'Types de fichiers lus');
     await expect(page.locator('[data-converter-state="available"]')).toContainText('disponible');
     await expect(page.locator('.documents-formats-table tr[data-format="pdf"][data-module="documents"] td[data-operation="export"]')).toHaveText('pris en charge avec convertisseur');
-    await expect(page.locator('.documents-formats-tech tr[data-format="pdf"][data-module="documents"] td[data-operation="export"]')).toHaveText('couvert F3 avec convertisseur');
-    await expect(page.locator('.documents-formats-tech tr[data-format="pdf"][data-module="documents"] td[data-operation="preview"]')).toHaveText('couvert F3 avec convertisseur');
+    await expect(page.locator('.documents-formats-tech tr[data-format="pdf"][data-module="documents"] td[data-operation="export"]')).toHaveText('pris en charge avec convertisseur : fidèle');
+    await expect(page.locator('.documents-formats-tech tr[data-format="pdf"][data-module="documents"] td[data-operation="preview"]')).toHaveText('pris en charge avec convertisseur : fidèle');
     await app.close();
     // Purge à la sortie de l'application (écouteur `exit`, MC11-L-2) : dossier privé des aperçus retiré.
     expect(existsSync(dirname(opened!))).toBe(false);

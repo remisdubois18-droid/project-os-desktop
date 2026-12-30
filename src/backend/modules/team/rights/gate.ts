@@ -2,11 +2,12 @@
 import type { ProjectTeamRights } from '../../../../core/contracts/entities';
 import type { TeamProjectScope } from '../../../../core/contracts/team';
 import { teamScopeKey } from '../../../../core/contracts/team';
+import type { SuppliersRight } from '../../../../core/suppliers/right';
 import { UP_TO_DATE_MS, type TeamPlaces } from '../../../../core/team/places';
 import { TEAM_RUBRICS, teamRightAtLeast } from '../../../../core/team/profiles';
 import type { TeamState } from '../../../../core/team/acts';
 import { lotAuthor } from '../../../../core/team/rights/author';
-import { contributes, projectKey, projectRight, rightOn, type ProjectRight } from '../../../../core/team/rights/judge';
+import { contributes, followsProcurement, handlesProcurement, projectKey, projectRight, rightOn, type ProjectRight } from '../../../../core/team/rights/judge';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { ProjectTeamNames } from '../../types';
 import { teamChangesOf } from '../changes/service';
@@ -58,6 +59,16 @@ export const isTeamAdmin = ({ state, memberId }: Me): boolean => state.listMembe
 export function addsToTeam(here: Pick<TeamHere, 'state' | 'nextRef'>): boolean {
   const verdict = lotAuthor(here.state, here.nextRef({ kind: 'team' }));
   return verdict.ok && (verdict.author.admin || contributes(verdict.author));
+}
+
+/** Droit de la personne d'ici sur l'annuaire des fournisseurs (D-1207) : la même règle que pour juger son prochain lot. `null` : pas d'équipe. */
+export function suppliersRight(session: WorkspaceSession): SuppliersRight | null {
+  const here = teamHere(session);
+  if (!here) return null;
+  const verdict = lotAuthor(here.state, here.nextRef({ kind: 'team' }));
+  const present = presentMembers(here.state);
+  const admins = here.state.listMembers().filter((m) => m.admin && !m.removed && present.has(m.id)).map((m) => m.name);
+  return { mayWrite: verdict.ok && handlesProcurement(verdict.author), follows: verdict.ok && followsProcurement(verdict.author), admins: admins.sort((a, b) => a.localeCompare(b, 'fr')) };
 }
 
 /** Nomme et retire un responsable, et arrête le partage. Mêmes règles que `readAccess` de l'état de l'équipe. */

@@ -17,6 +17,8 @@ export const RECORDING_RETENTION_ENTITY = 'recording_retention';
 /** Règle de conservation enregistrée (réglage `retention.<genre>`). */
 export interface StoredRule {
   days: number | null;
+  /** Absent d'une règle enregistrée avant D-1251 : la durée partait de la création. */
+  from?: RetentionRule['from'];
   justification: string | null;
   setBy?: string | null;
   setAt?: string | null;
