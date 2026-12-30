@@ -177,6 +177,9 @@ describe('croisements et accueil (D-1260)', () => {
     ['Alix Noir, chargée de mission', 'Bruno Petit, chargée de mission'],
     ['M. et Mme Roux', 'M. et Mme Petit'],
     ['Alix Noir', 'Alix Petit'],
+    ['Alix Noir, Service Exemple', 'Bruno Petit, Service Exemple'],
+    ['Alix Noir, Directrice générale', 'Bruno Petit, Directrice générale'],
+    ['Alix Noir / Service des sports', 'Bruno Petit / Service des sports'],
   ])('« %s » et « %s » : deux personnes', (a, b) => expect(who(a, b)).toBe(false));
   it('une séance qui passe minuit tient encore la salle le lendemain', () => {
     const next = (hours: string) => m('T2', hours, 'Salle 1', { date_temps: '2027-01-16' });

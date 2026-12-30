@@ -28,6 +28,12 @@ export function hoursWithHere(date: string | null | undefined, hours: MeetingHou
   return `${label}, soit ${clockLabel(here.start)} – ${clockLabel(here.end)} ici${here.date === date ? '' : `, le ${formatDateFr(here.date)}`}`;
 }
 
+/** Début écrit devant un titre, à côté d'une date qui reste celle de là-bas : « 08 h 00 (22 h 00 ici, le 30/12/2026) ». */
+export function startWithHere(date: string | null | undefined, hours: MeetingHours, station = stationZone()): string {
+  const here = date ? hoursHere(date, hours, station) : null;
+  return here ? `${clockLabel(hours.start)} (${clockLabel(here.start)} ici${here.date === date ? '' : `, le ${formatDateFr(here.date)}`})` : meetingStartLabel(hours, station);
+}
+
 /** Réunion placée à son jour et à son heure d'ici ; `away` : les heures d'origine, à écrire à côté. */
 export type MeetingHere = MeetingSummary & { away?: { start: string; whole: string } };
 

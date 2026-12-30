@@ -62,22 +62,25 @@ const DAY = 24 * 60;
 
 /** Une civilité seule (« M. et Mme Roux ») n'est pas un nom. */
 const CIVILITY = /^(?:m|mm|mr|mme|mmes|mlle|dr|pr|me)\.?$/;
-/** Noms écrits dans un même champ : « Alix Noir, Bruno », « Alix et Bruno ». `rank` : place entre des virgules, `null` quand il n'y en a pas. */
-function namesIn(text: string): { name: string; rank: number | null }[] {
+/** Ce qui est écrit dans un champ, morceau par morceau : « Alix Noir, Bruno », « Alix et Bruno ». `rank` : place après une virgule ou une barre. */
+function namesIn(text: string): { name: string; rank: number; alone: boolean }[] {
   return text
     .replace(/\([^)]*\)/g, ' ')
-    .split(/[;/&+]|\s(?:et|avec)\s/i)
+    .split(/[;&+]|\s(?:et|avec)\s/i)
     .flatMap((part) => {
-      const said = part.split(',').map((p) => p.replace(/\s+/g, ' ').trim());
+      const said = part.split(/[,/]/).map((p) => p.replace(/\s+/g, ' ').trim()).filter(Boolean);
       // « Alix Noir, chargée de mission » : sans majuscule, ce qui suit la virgule dit un métier.
-      return said.flatMap((p, rank) => (p && !CIVILITY.test(foldText(p)) && (rank === 0 || /^\p{Lu}/u.test(p)) ? [{ name: foldText(p), rank: said.length > 1 ? rank : null }] : []));
+      return said.flatMap((p, rank) => (!CIVILITY.test(foldText(p)) && (rank === 0 || /^\p{Lu}/u.test(p)) ? [{ name: foldText(p), rank, alone: said.length === 1 }] : []));
     });
 }
-/** Une même personne dans les deux champs. Un mot seul à la même place des deux côtés (« Noir, Alix » et « Noir, Bruno », « …, DSI ») ne suffit pas. */
+/**
+ * Une même personne dans les deux champs. Après une virgule vient un autre nom ou un service (« Alix Noir, Service Achats ») : le même
+ * morceau n'y compte que s'il est en tête d'un des deux champs. Un mot seul en tête des deux (« Noir, Alix » et « Noir, Bruno ») ne suffit pas.
+ */
 function sharePerson(a: string, b: string): boolean {
   if (foldText(a) === foldText(b)) return true;
   const other = namesIn(b);
-  return namesIn(a).some((x) => other.some((y) => x.name === y.name && (x.name.includes(' ') || x.rank === null || x.rank !== y.rank)));
+  return namesIn(a).some((x) => other.some((y) => x.name === y.name && (x.rank === 0 || y.rank === 0) && (x.name.includes(' ') || x.alone || y.alone || x.rank !== y.rank)));
 }
 
 /** Lignes tenues par les temps d'une salle ; ceux qui se chevauchent partagent la même case. */

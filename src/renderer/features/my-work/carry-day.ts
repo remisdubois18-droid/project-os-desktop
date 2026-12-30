@@ -27,7 +27,9 @@ const secure = (link: string | null): string | null => (link && link.length <= 2
 
 /** Le lieu écrit dans la fiche, puis les salles réservées qu'il ne nomme pas déjà (D-1256). */
 export function placeOf(written: string, rooms: readonly string[]): string {
-  const more = [...new Set(rooms)].filter((r) => !foldText(written).includes(foldText(r)));
+  // Mots entiers : « Salle 12 » ne nomme pas « Salle 1 ».
+  const spoken = (text: string) => ` ${foldText(text).replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+  const more = [...new Set(rooms)].filter((r) => !spoken(written).includes(spoken(r)));
   return [written, ...more].filter(Boolean).join(', ');
 }
 
