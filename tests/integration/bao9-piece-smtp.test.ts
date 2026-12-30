@@ -236,8 +236,8 @@ describe('BAO-9 étape 2 — messagerie du projet (SMTP) : compte rendu publié 
     await publish();
     await expect(preview(withPiece({ version: 2, format: 'docx' }))).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/version 2.*n’est pas publiée.*Rien n’a été envoyé/) });
     await expect(preview(mail({ minutes: { version: 1, format: 'docx' } }))).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/réunion.*Rien n’a été envoyé/) });
-    // Format hors de la liste commune (Word, page web) : refusé par le contrat.
-    await expect(preview(withPiece({ version: 1, format: 'pdf' as 'docx' }))).rejects.toMatchObject({ code: 'VALIDATION' });
+    // Format hors de la liste commune (Word, PDF, page web) : refusé par le contrat.
+    await expect(preview(withPiece({ version: 1, format: 'odt' as 'docx' }))).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(sim.received).toHaveLength(0);
     expect(workFolders()).toEqual([]);
   });

@@ -957,7 +957,7 @@ export const meetingsParams = {
    *
    * **Contrat v3 (CR-MODELE, D-282, CH-312)** — modèle de l'organisation, à côté des exports « sans modèle » (C-a) :
    * - sans `templateId` : `html` (défaut) ou `docx`, à l'identique d'avant (SCR-A5, SCR-A6, courriels BAO-9 et CONN-M365-2) ;
-   *   `odt` et `pdf` sont refusés sans modèle (D-259 : pas de PDF simple) ;
+   *   `pdf` est imprimé par l'application (D-1405) ; `odt` est refusé sans modèle ;
    * - avec `templateId` : `format` obligatoire, jamais `html` ; il doit être l'un de ceux que donne le format du modèle
    *   (`MINUTES_TEMPLATE_OUTPUTS` de `documents.ts` : modèle `docx` → `docx` ou `pdf`, modèle `odt` → `odt` ou `pdf`), sinon
    *   `VALIDATION` au module. Le modèle doit être un modèle de compte rendu (marque déduite de ses correspondances, C-d) avec
@@ -980,15 +980,15 @@ export const meetingsParams = {
       version: z.number().int().min(1),
       /** Le compte rendu que la personne a choisi : refus si ce numéro en désigne maintenant un autre (D-538). */
       minutesId: idSchema.optional(),
-      /** Format du fichier : `html` par défaut, `docx` (Word, SCR-A6 ; nom `CR-<référence>-v<n>.docx`) ; `odt`, `pdf` avec un modèle seulement. */
+      /** Format du fichier : `html` par défaut, `docx` (Word, SCR-A6 ; nom `CR-<référence>-v<n>.docx`), `pdf` (D-1405) ; `odt` avec un modèle seulement. */
       format: z.enum(MINUTES_EXPORT_FORMATS).optional(),
       /** Modèle de compte rendu de l'organisation (contrat v3) ; absent : export simple, inchangé. */
       templateId: idSchema.optional(),
       targetPath: z.string().min(1).max(4096).optional(),
       overwrite: z.boolean().optional(),
     })
-    .refine((p) => p.templateId !== undefined || (p.format !== 'odt' && p.format !== 'pdf'), {
-      message: 'Les formats ODT et PDF passent par un modèle de compte rendu : choisissez un modèle, ou exportez en Word ou en page web.',
+    .refine((p) => p.templateId !== undefined || p.format !== 'odt', {
+      message: 'Le format ODT passe par un modèle de compte rendu : choisissez un modèle, ou exportez en Word, en PDF ou en page web.',
       path: ['format'],
     })
     .refine((p) => p.templateId === undefined || (p.format !== undefined && p.format !== 'html'), {
