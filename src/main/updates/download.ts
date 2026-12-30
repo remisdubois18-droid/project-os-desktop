@@ -6,6 +6,8 @@ import { open, statfs } from 'node:fs/promises';
 
 /** Sans une donnée pendant ce temps, la source est tenue pour figée. Une connexion lente mais vivante n'est jamais coupée. */
 export const SILENCE_MS = 60_000;
+/** Avant la toute première donnée, un proxy d'entreprise peut lire le fichier entier : l'attente est trois fois plus longue. */
+const FIRST_WAIT = 3;
 
 /** « Annuler » pendant le téléchargement. */
 export class DownloadCancelled extends Error {}
@@ -31,13 +33,15 @@ async function before<T>(work: Promise<T>, ms: number, late: () => Error, signal
   }
 }
 
-/** Les morceaux de `chunks`, tant qu'il en arrive un au moins toutes les `silenceMs`. */
+/** Les morceaux de `chunks`, tant qu'il en arrive un au moins toutes les `silenceMs` (le premier : trois fois ce temps). */
 export async function* watched(chunks: AsyncIterable<Uint8Array>, silenceMs: number, late: () => Error, signal: AbortSignal): AsyncGenerator<Uint8Array> {
   const it = chunks[Symbol.asyncIterator]();
+  let wait = silenceMs * FIRST_WAIT;
   try {
     for (;;) {
-      const r = await before(it.next(), silenceMs, late, signal);
+      const r = await before(it.next(), wait, late, signal);
       if (r.done) return;
+      wait = silenceMs;
       yield r.value;
     }
   } finally {

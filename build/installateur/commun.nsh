@@ -12,8 +12,14 @@
 ; -----------------------------------------------------------------------------
 Var posFolder   ; dossier du programme visé, sans barre finale
 Var posList     ; liste des fichiers de ce programme
+Var posAside    ; où ranger à part les fichiers de ce programme
 Var posProblem  ; "" : réussi ; sinon le fichier qui a résisté
+Var posBroken   ; "" : version en place entière ; sinon le fichier qui n'a pas pu y revenir
 Var posKill     ; "1" : les processus trouvés sont arrêtés
+Var posSecure   ; "1" : chaque dossier est contrôlé puis tenu avant d'y toucher
+Var posHeldName ; dossier tenu ; posHeld : son identifiant ; posHeldOk : "1" s'il est bien à sa place
+Var posHeld
+Var posHeldOk
 
 ; Lit une ligne de $R9 : $R6 = F, D ou "" à la fin ; $R7 = taille ; $R8 = chemin.
 Function ${POS_UN}posNextLine
@@ -32,19 +38,58 @@ Function ${POS_UN}posNextLine
   StrCpy $R8 $R5 "" 13
 FunctionEnd
 
-; Range à part ($PLUGINSDIR\ancien) les fichiers de $posList qui sont dans $posFolder. Un fichier retenu par un autre logiciel :
-; tout est remis en place et $posProblem le nomme.
+; Tient ouvert le dossier qui contient $posFolder\$R8, le temps d'y travailler ; $posHeldOk = "1" s'il est bien à cette place.
+; Utile seulement à une installation pour tous ($posSecure = "1"), qui travaille avec les droits d'administrateur dans un dossier que
+; d'autres comptes peuvent modifier : un dossier tenu ne peut plus être déplacé ni remplacé par un lien.
+Function ${POS_UN}posHold
+  ${If} $posSecure != "1"
+    StrCpy $posHeldOk "1"
+    Return
+  ${EndIf}
+  Push $0
+  Push $1
+  ${GetParent} "$posFolder\$R8" $0
+  ${If} $0 != $posHeldName
+    Call ${POS_UN}posRelease
+    StrCpy $posHeldName $0
+    ; FILE_LIST_DIRECTORY, partage en lecture et écriture sans effacement, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS (liens suivis)
+    System::Call 'kernel32::CreateFileW(w r0, i 1, i 3, p 0, i 3, i 0x02000000, p 0) p .s'
+    Pop $posHeld
+    ${If} $posHeld P<> -1
+      System::Call 'kernel32::GetFinalPathNameByHandleW(p $posHeld, w .r1, i ${NSIS_MAX_STRLEN}, i 0) i .n'
+      System::Call 'kernel32::GetLongPathNameW(w r0, w .r0, i ${NSIS_MAX_STRLEN}) i .n'
+      ${If} $1 == "\\?\$0"
+        StrCpy $posHeldOk "1"
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
+  Pop $1
+  Pop $0
+FunctionEnd
+
+Function ${POS_UN}posRelease
+  ${If} $posHeldName != ""
+  ${AndIf} $posHeld P<> -1
+    System::Call 'kernel32::CloseHandle(p $posHeld)'
+  ${EndIf}
+  StrCpy $posHeldName ""
+  StrCpy $posHeld -1
+  StrCpy $posHeldOk "0"
+FunctionEnd
+
+; Range à part (dans $posAside) les fichiers de $posList qui sont dans $posFolder. Un fichier retenu par un autre logiciel : tout est
+; remis en place et $posProblem le nomme. Les dossiers restent, jusqu'à posRemoveListed.
 Function ${POS_UN}posMoveOut
   StrCpy $posProblem ""
   SetOutPath $TEMP
-  CreateDirectory "$PLUGINSDIR\ancien"
+  CreateDirectory "$posAside"
   FileOpen $R9 $posList r
   ${Do}
     Call ${POS_UN}posNextLine
     ${If} $R6 == ""
       ${ExitDo}
     ${ElseIf} $R6 == "D"
-      CreateDirectory "$PLUGINSDIR\ancien\$R8"
+      CreateDirectory "$posAside\$R8"
     ${EndIf}
   ${Loop}
   FileSeek $R9 0
@@ -55,38 +100,59 @@ Function ${POS_UN}posMoveOut
     ${EndIf}
     ${If} $R6 == "F"
     ${AndIf} ${FileExists} "$posFolder\$R8"
-      ClearErrors
-      Rename "$posFolder\$R8" "$PLUGINSDIR\ancien\$R8"
-      ; Vers un autre disque, Windows copie puis efface, et dit « réussi » même si l'original, tenu, est resté.
-      ${If} ${Errors}
-      ${OrIf} ${FileExists} "$posFolder\$R8"
-        StrCpy $posProblem "$posFolder\$R8"
-      ${EndIf}
-      ${If} $R8 == "${UNINSTALL_FILENAME}" ; le désinstallateur en cours d'exécution
-        StrCpy $posProblem ""
-      ${ElseIf} $posProblem != ""
-        ${ExitDo}
+    ${AndIf} "$posFolder\$R8" != $EXEPATH ; le désinstallateur, s'il s'exécute depuis sa place
+      Call ${POS_UN}posHold
+      ${If} $posHeldOk == "1"
+        ClearErrors
+        Rename "$posFolder\$R8" "$posAside\$R8"
+        ; Vers un autre disque, Windows copie puis efface, et dit « réussi » même si l'original, tenu, est resté.
+        ${If} ${Errors}
+        ${OrIf} ${FileExists} "$posFolder\$R8"
+          StrCpy $posProblem "$posFolder\$R8"
+          ${ExitDo}
+        ${EndIf}
       ${EndIf}
     ${EndIf}
   ${Loop}
+  FileClose $R9
+  Call ${POS_UN}posRelease
   ${If} $posProblem != ""
-    FileSeek $R9 0
-    ${Do}
-      Call ${POS_UN}posNextLine
-      ${If} $R6 == ""
-        ${ExitDo}
-      ${EndIf}
-      ${If} $R6 == "F"
-      ${AndIf} ${FileExists} "$PLUGINSDIR\ancien\$R8"
-        Rename "$PLUGINSDIR\ancien\$R8" "$posFolder\$R8"
-      ${EndIf}
-    ${Loop}
-    FileClose $R9
-  ${Else}
-    FileClose $R9
-    Call ${POS_UN}posRemoveListed
-    StrCpy $posProblem "" ; tout est rangé à part : ce qui resterait (le désinstallateur) sera remplacé
+    Call ${POS_UN}posMoveBack
   ${EndIf}
+  ClearErrors
+FunctionEnd
+
+; Remet à leur place les fichiers rangés dans $posAside. $posBroken nomme le premier qui n'a pas pu l'être ("" : tout est revenu).
+Function ${POS_UN}posMoveBack
+  StrCpy $posBroken ""
+  FileOpen $R9 $posList r
+  ${Do}
+    Call ${POS_UN}posNextLine
+    ${If} $R6 == ""
+      ${ExitDo}
+    ${EndIf}
+    ${If} $R6 == "F"
+    ${AndIf} ${FileExists} "$posAside\$R8"
+    ${AndIfNot} ${FileExists} "$posFolder\$R8"
+      Call ${POS_UN}posHold
+      StrCpy $R5 0
+      ${DoWhile} $posHeldOk == "1"
+        Rename "$posAside\$R8" "$posFolder\$R8"
+        IntOp $R5 $R5 + 1
+        ${If} ${FileExists} "$posFolder\$R8"
+        ${OrIf} $R5 > 20 ; un antivirus tient souvent quelques secondes un fichier qui vient de bouger
+          ${ExitDo}
+        ${EndIf}
+        Sleep 500
+      ${Loop}
+      ${If} $posBroken == ""
+      ${AndIfNot} ${FileExists} "$posFolder\$R8"
+        StrCpy $posBroken "$posFolder\$R8"
+      ${EndIf}
+    ${EndIf}
+  ${Loop}
+  FileClose $R9
+  Call ${POS_UN}posRelease
   ClearErrors
 FunctionEnd
 
@@ -99,7 +165,12 @@ Function ${POS_UN}posRemoveListed
     Call ${POS_UN}posNextLine
     ${If} $R6 == ""
       ${ExitDo}
-    ${ElseIf} $R6 == "D"
+    ${EndIf}
+    Call ${POS_UN}posHold
+    ${If} $posHeldOk != "1"
+      ${Continue}
+    ${EndIf}
+    ${If} $R6 == "D"
       RMDir "$posFolder\$R8"
     ${ElseIf} ${FileExists} "$posFolder\$R8"
       ClearErrors
@@ -111,6 +182,7 @@ Function ${POS_UN}posRemoveListed
     ${EndIf}
   ${Loop}
   FileClose $R9
+  Call ${POS_UN}posRelease
   RMDir "$posFolder"
   ClearErrors
 FunctionEnd
@@ -177,7 +249,8 @@ Function ${POS_UN}posStopApp
       Pop $R1
     ${Loop}
   ${ElseIf} $R0 > 0
-    MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION|MB_TOPMOST "${PRODUCT_NAME} est ouvert (peut-être seulement près de l'horloge).$\r$\n$\r$\nEnregistrez votre travail, puis cliquez sur OK : ${PRODUCT_NAME} sera fermé." /SD IDOK IDOK +2
+    MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION|MB_TOPMOST "${PRODUCT_NAME} est ouvert (peut-être seulement près de l'horloge).$\r$\n$\r$\nEnregistrez votre travail, puis cliquez sur OK : ${PRODUCT_NAME} sera fermé." /SD IDOK IDOK +3
+    SetErrorLevel 1
     Quit
   ${EndIf}
   ${If} $R0 > 0

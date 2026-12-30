@@ -42,7 +42,7 @@ describe('liste des fichiers posés', () => {
   it('édition complète reconnue ; en-tête relu par le script', () => {
     const out = join(scratch, 'genere');
     writeInstalledList(app({ 'resources/engine/models/whisper-small/encodeur.onnx': 'm' }), out);
-    expect(readFileSync(join(out, 'liste.nsh'), 'utf8')).toMatch(/!define POS_LISTE_ECRITE\n!define POS_COMPLET/);
+    expect(readFileSync(join(out, 'liste.nsh'), 'utf8')).toMatch(/!define POS_LISTE_ECRITE\n!define POS_PLUS_LONG 51 .*\n!define POS_COMPLET/);
     expect(rows(readFileSync(join(out, 'fichiers.txt'), 'latin1')).length).toBeGreaterThan(4);
   });
 
@@ -67,8 +67,16 @@ describe('script de l’installateur', () => {
   const code = [main, common, setup].join('\n').split('\n').filter((l) => !/^\s*;/.test(l)).join('\n');
 
   it('aucun dossier du programme vidé en bloc : seuls le dossier temporaire, l’ancien LibreOffice et les réglages choisis le sont', () => {
-    expect([...new Set(code.match(/RMDir \/r .*/g))].sort()).toEqual(['RMDir /r "$PLUGINSDIR\\ancien"', 'RMDir /r "${POS_OLD_LO_DIR}"', 'RMDir /r "${POS_SETTINGS_DIR}"']);
+    expect([...new Set(code.match(/RMDir \/r .*/g))].sort()).toEqual(['RMDir /r "$PLUGINSDIR\\$0"', 'RMDir /r "${POS_OLD_LO_DIR}"', 'RMDir /r "${POS_SETTINGS_DIR}"']);
     expect(main).toMatch(/!macro customRemoveFiles\n[\s\S]*fichiers\.txt[\s\S]*un\.posMoveOut[\s\S]*un\.posRemoveListed[\s\S]*!macroend/);
+  });
+
+  it('les versions en place sont rangées à part avant d’en effacer une seule, et leur désinstallateur n’est jamais lancé', () => {
+    const prepare = setup.slice(setup.indexOf('Function posPrepare'), setup.indexOf('Function posStopChecked'));
+    expect(prepare.lastIndexOf('Call posStopChecked')).toBeLessThan(prepare.indexOf('Call posSetAside'));
+    expect(prepare.lastIndexOf('Call posSetAside')).toBeLessThan(prepare.indexOf('Call posDropAside'));
+    expect(prepare.indexOf('Call posDropAside')).toBeLessThan(prepare.indexOf('DeleteRegKey SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}"'));
+    expect(code).not.toMatch(/\bExec(Wait|Shell)?\b/);
   });
 
   it('aucune instruction que le NSIS d’electron-builder ignore sans le dire', () => {

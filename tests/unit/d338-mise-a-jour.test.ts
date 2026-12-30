@@ -4,10 +4,10 @@
  * fin), source dossier et adresse https, signature Windows exigée quand un éditeur est posé, outils de publication
  * (`update:keygen`, `update:sign`), réglage du poste dans `settings.json` et méthodes `shell.*`.
  */
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash, createPrivateKey, generateKeyPairSync, randomBytes, sign, type KeyObject } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -528,6 +528,41 @@ describe('téléchargement figé, annulé, disque plein, mise à jour qui n’ab
     expect(h.reopened('0.9.0').state()).toMatchObject({ installProblem: first.installProblem, installProblemIsNew: false });
     expect(h.reopened('1.0.0').state()).toMatchObject({ installProblem: null, installProblemIsNew: false });
     expect(h.reopened('0.9.0').state().installProblem).toBeNull();
+  });
+
+  it('première donnée lente (proxy qui lit le fichier entier) : attendue trois fois plus longtemps que les suivantes', async () => {
+    const slow = async function* () {
+      await new Promise((r) => setTimeout(r, 250));
+      yield bytes;
+    };
+    expect(await urlHarness(slow, { silenceMs: 150 }).u.install('1.0.0')).toEqual({ outcome: 'restarting' });
+  });
+
+  it('application fermée pendant un téléchargement : le fichier entamé est retiré au lancement suivant, pas l’installateur gardé', async () => {
+    const h = urlHarness(whole);
+    await h.u.install('1.0.0');
+    writeFileSync(join(h.downloads, '1.0.0', 'Project-OS-Setup-1.0.0.exe.part'), 'entamé');
+    h.reopened('0.9.0');
+    expect(leftovers(h)).toEqual(['Project-OS-Setup-1.0.0.exe']);
+  });
+
+  it('application rouverte pendant que l’installateur travaille : rien n’est encore jugé, le lancement suivant le fera', async () => {
+    const h = urlHarness(whole);
+    await h.u.install('1.0.0');
+    h.u.launchPendingAtQuit();
+    const running = join(h.downloads, '1.0.0', 'Project-OS-Setup-1.0.0.exe');
+    rmSync(running);
+    copyFileSync(process.execPath, running);
+    const child = spawn(running, ['-e', 'process.stdout.write("pret"); setInterval(Date.now, 1000)'], { stdio: ['ignore', 'pipe', 'ignore'] });
+    try {
+      await new Promise((r) => child.stdout.once('data', r));
+      expect(h.reopened('0.9.0').state()).toMatchObject({ installProblem: null, installProblemIsNew: false });
+    } finally {
+      const ended = new Promise((r) => child.once('exit', r));
+      child.kill();
+      await ended;
+    }
+    expect(h.reopened('0.9.0').state().installProblemIsNew).toBe(true);
   });
 });
 
