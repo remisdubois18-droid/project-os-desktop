@@ -64,8 +64,7 @@ test('formulaire en sections : ordre, section repliée ouverte sur erreur, autre
   await expect(details).not.toHaveAttribute('open', '');
   // Depuis l'éditeur riche (EDITEUR, D-258), la description se saisit dans l'éditeur, pas dans une zone de texte (EDITEUR-D2).
   await expect(dialog.getByTestId('rich-editor-input')).toBeHidden();
-  const others = dialog.getByRole('group', { name: 'Autres informations' });
-  await expect(others.getByLabel('Début')).toBeVisible();
+  await expect(lead.getByLabel('Début')).toBeVisible();
 
   // Champ obligatoire d'une section repliée : l'erreur ouvre la section.
   await dialog.getByLabel('Titre').fill('Préparer le comité');

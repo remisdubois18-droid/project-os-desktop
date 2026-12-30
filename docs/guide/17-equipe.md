@@ -9,7 +9,7 @@ Première fois ? Suivez le [Départ rapide](00-depart-rapide.md) : il vous mène
 Plusieurs personnes travaillent sur les mêmes projets, chacune avec Project OS sur son ordinateur. Chacun garde ses projets chez lui et
 peut travailler sans réseau. Les ordinateurs s’échangent ensuite les modifications.
 
-La page **Équipe** se trouve dans la partie **Portefeuille**, groupe **Projets**, après **Liste des personnes**.
+La page **Équipe** se trouve dans la partie **Portefeuille**, groupe **Personnes et moyens**, après **Matériel et salles**.
 
 **Rien n’est partagé d’office.** Vos projets restent à vous seul tant que vous ne les partagez pas, un par un.
 
@@ -91,7 +91,7 @@ Un administrateur donne un code, la personne le saisit, puis vous comparez trois
 | 5 | Attendez : la fenêtre se ferme seule quand la demande arrive | Attend : trois mots vont s’afficher |
 | 6 | Lisez les trois mots sous « Nadia Leroy demande à entrer » | Lit les trois mots sur son écran |
 | 7 | Mots identiques : **Faire entrer…**, puis **Oui, faire entrer** | Attend : la page de l’équipe s’ouvre |
-| 8 | Choisissez l’accès de chaque projet, puis **Enregistrer les accès** | Retrouve ces projets parmi les siens |
+| 8 | Si des projets sont déjà partagés : choisissez l’accès de chacun, puis **Enregistrer les accès** | Retrouve ces projets parmi les siens |
 
 ![Le code à donner, affiché une seule fois](images/eq-02-code.webp)
 
@@ -107,7 +107,8 @@ Un administrateur donne un code, la personne le saisit, puis vous comparez trois
 - **Copier le code** le garde quelques secondes seulement dans le presse-papiers : collez-le tout de suite.
 - **Copier l’adresse** donne l’adresse du serveur sans son code : vous pouvez l’envoyer.
 - La demande arrive seulement sur l’ordinateur qui a créé le code. Gardez-y Project OS ouvert. L’écran de la personne invitée nomme cet ordinateur.
-- La fenêtre de l’étape 8 s’ouvre si vous avez au moins un projet à lui ouvrir. Vous pouvez la fermer et le faire plus tard.
+- La fenêtre de l’étape 8 s’ouvre si au moins un projet est déjà partagé. Vous pouvez la fermer et le faire plus tard. Sinon, passez à
+  [Partager un projet](#partager-un-projet).
 - Si la personne renonce, ou si vous annulez l’invitation, l’autre écran le dit.
 - La personne n’est pas dans la liste à l’étape 2 ? Choisissez **Ajouter une personne…** et écrivez son nom. C’est celui que l’équipe verra.
 - Cochez **Administrateur de l’équipe** si elle doit pouvoir inviter, retirer une personne et changer les profils.
@@ -124,7 +125,7 @@ Votre second ordinateur reçoit les mêmes projets, avec les mêmes droits. Vous
 2. Cliquez sur **Obtenir le code**.
 3. Sur le second, ouvrez **Équipe** et cliquez sur **J’ai reçu un code…**.
 4. Saisissez le code, indiquez le même endroit et cliquez sur **Demander à entrer**.
-5. Sur le premier, la demande dit « Camille Martin ajoute un ordinateur ». Comparez les trois mots entre vos deux écrans.
+5. Sur le premier, la demande dit « Votre autre ordinateur demande à entrer ». Comparez les trois mots entre vos deux écrans.
 6. Mots identiques : cliquez sur **Faire entrer…**, puis sur **Oui, faire entrer**.
 
 Un administrateur peut aussi le faire pour une autre personne.
@@ -633,9 +634,10 @@ sienne. Ce n’est pas la clé de secours de l’Espace de travail.
 ### L’imprimer et la garder
 
 1. Onglet **Membres**, sous votre nom, cliquez sur **Imprimer une feuille de secours…**.
-2. Imprimez-la sur du papier, ou recopiez les mots à la main. Ils ne seront plus jamais montrés.
-3. Recopiez les trois mots demandés, puis cliquez sur **Garder cette feuille**. Elle servira après le prochain échange.
-4. Gardez-la sous clé, loin de l’ordinateur. La personne qui la trouve peut prendre votre place dans l’équipe.
+2. Donnez le **Mot de passe de l’Espace de travail**, puis cliquez sur **Montrer la feuille**.
+3. Imprimez-la sur du papier, ou recopiez les mots à la main. Ils ne seront plus jamais montrés. Cliquez ensuite sur **J’ai ma feuille**.
+4. Recopiez les trois mots demandés, puis cliquez sur **Garder cette feuille**. Elle servira après le prochain échange.
+5. Gardez-la sous clé, loin de l’ordinateur. La personne qui la trouve peut prendre votre place dans l’équipe.
 
 N’en faites pas de fichier PDF. Si l’équipe échange par un serveur, notez sur la feuille à qui demander son adresse.
 
@@ -755,5 +757,5 @@ liste, retirez la ligne qui ne porte pas « (celui-ci) ».
 
 **Qui change les jours de travail de l’équipe ?** Un administrateur. Chacun note ses propres jours ([chapitre 13](13-jours-de-travail.md)).
 
-**La Fiche projet a deux boutons « Partager ce projet… ».** Celui de la carte **Partage avec l’équipe** ouvre le projet à l’équipe. Celui de la carte
-**Dossier du projet** met un mot de passe sur la copie du projet ([chapitre 8](08-documents-modeles.md)).
+**La Fiche projet a deux boutons de partage.** « Partager avec l’équipe… », dans la carte **Partage avec l’équipe**, ouvre le projet à
+l’équipe. « Partager ce projet… », dans la carte **Dossier du projet**, met un mot de passe sur la copie du projet ([chapitre 8](08-documents-modeles.md)).

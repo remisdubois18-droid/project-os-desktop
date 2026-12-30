@@ -179,7 +179,7 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   const register = page.locator('[data-project-panel]');
   await expect(register.getByRole('table')).toContainText('Marché de maintenance');
   await expect(register.getByRole('table')).toContainText('M-2026-01');
-  await expect(register.getByRole('button', { name: 'Exporter…' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('button', { name: 'Exporter…' })).toBeVisible();
 
   // Projet clos : lecture seule (aucun bouton de création), montants toujours lus.
   const rev = (await api<{ project: { rev: number } }>(page, 'projects.get', { id: project.id })).project.rev;

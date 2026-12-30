@@ -77,7 +77,7 @@ afterEach(() => env.cleanup());
  */
 async function copieV1Orpheline(): Promise<{ templateId: string; versionId: string }> {
   const v2 = libraryTemplate('generique.pv_recette')!;
-  const v1 = { ...v2, version: 1, blocks: v2.blocks.filter((b) => !('list' in b && b.list === ORPHAN)) };
+  const v1 = { ...v2, version: 1, blocks: v2.blocks.filter((b) => !('list' in b && (b.list === ORPHAN || b.list === 'anomalies_campagne'))) };
   const path = join(env.root, 'pv-v1.docx');
   writeLibraryPackage(v1, path);
   const t = await app.call('documents.importTemplate', { sourcePath: path, name: 'PV v1', methodKey: KEY, typeKey: 'document' });

@@ -22,13 +22,13 @@ afterEach(() => env.cleanup());
 const NOUVEAUX = ['generique.note_cadrage', 'generique.fiche_projet', 'generique.pv_recette', 'generique.bilan_projet'];
 
 describe('BAO-13 R1 — catalogue', () => {
-  it('trois modèles d’avant inchangés dans le même ordre, puis les quatre nouveaux (procès-verbal et bilan en version 2)', async () => {
+  it('trois modèles d’avant inchangés dans le même ordre, puis les quatre nouveaux (procès-verbal en version 3, bilan en version 2)', async () => {
     const lib = await app.call('documents.library');
     // MANDAT-AUTONOMIE Doc-B1 (D-288) : deux livrables ajoutés à la fin (passage de la coordination).
     // Mandat D-288, x-e (EXT-E3) : dossier d'exploitation ajouté à la fin (essai recalé, dit dans la note x-e).
     expect(lib.map((l) => l.key)).toEqual(['generique.note', 'generique.compte_rendu', 'generique.suivi', ...NOUVEAUX, 'generique.releve_decisions', 'generique.pv_mep', 'generique.dossier_exploitation']);
     expect(lib.slice(0, 3).map((l) => l.version)).toEqual([1, 1, 1]);
-    expect(lib.slice(3).map((l) => l.version)).toEqual([1, 1, 2, 2, 1, 1, 1]);
+    expect(lib.slice(3).map((l) => l.version)).toEqual([1, 1, 3, 2, 1, 1, 1]);
     expect(lib[0]!.slots.map((x) => x.slot)).toEqual(['contenu', 'date', 'objet', 'projet', 'redacteur', 'reference', 'titre']);
     expect(lib.map((l) => l.name).join(' ')).not.toMatch(/expression/i);
   });
@@ -47,9 +47,9 @@ describe('BAO-13 R2-R6 — emplacements et intitulés attendus (écrits à la ma
       paragraphes: ['Identité', 'Dates', 'Objectifs', 'Budget envisagé', 'Étape en cours', 'Prochaines actions'],
     },
     'generique.pv_recette': {
-      slots: ['date_decision', 'decision', 'nom', 'objet', 'participants', 'periode', 'reserves', 'reserves_campagne', 'signataires', 'verifications', 'version_recettee'],
-      lists: { reserves_campagne: ['ref', 'statut', 'titre'], verifications: ['ref', 'statut', 'titre'] },
-      paragraphes: ['Vérifications et anomalies', 'Réserves', 'Décision', 'Visas', 'Nom, fonction, date, visa : '],
+      slots: ['anomalies_campagne', 'date_decision', 'decision', 'nom', 'objet', 'participants', 'periode', 'reserves', 'reserves_campagne', 'signataires', 'verifications', 'version_recettee'],
+      lists: { anomalies_campagne: ['ref', 'statut', 'titre'], reserves_campagne: ['ref', 'statut', 'titre'], verifications: ['ref', 'statut', 'titre'] },
+      paragraphes: ['Vérifications', 'Anomalies', 'Réserves', 'Décision', 'Visas', 'Nom, fonction, date, visa : '],
     },
     'generique.bilan_projet': {
       slots: ['chef_projet', 'code', 'date', 'decisions', 'ecarts_couts', 'ecarts_delais', 'ecarts_perimetre', 'elements_ouverts', 'elements_termines', 'en_retard', 'enseignements', 'etape_actuelle', 'etapes', 'jalon_a_franchir', 'livre', 'nom', 'objectifs', 'ouverts', 'risques', 'suites', 'termines', 'totaux_du_budget'],
@@ -96,7 +96,7 @@ describe('BAO-13 R7 — ajout puis génération pour chacun des quatre modèles,
   for (const key of NOUVEAUX) {
     it(`${key} : addFromLibrary, association, correspondances partielles, génération`, async () => {
       const t = await app.call('documents.addFromLibrary', { libraryKey: key });
-      const version = key === 'generique.bilan_projet' || key === 'generique.pv_recette' ? 2 : 1;
+      const version = key === 'generique.pv_recette' ? 3 : key === 'generique.bilan_projet' ? 2 : 1;
       expect(t).toMatchObject({ origin: 'library', originRef: `${key} v${version}`, methodKey: null, draftVersion: 1 });
       const v = t.versions[0]!;
       await lierTout(t.id, v.id, v.slots as never, true);

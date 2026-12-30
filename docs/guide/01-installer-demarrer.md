@@ -134,10 +134,15 @@ L’application est rangée en **cinq parties**. Chacune a ses rubriques, toujou
 | Partie | Ce qu’on y trouve | Rubriques |
 |---|---|---|
 | **Ma journée** | Ce que vous faites aujourd’hui | **Mon travail**, **Assistant IA**, puis vos **Projets en cours** |
-| **Portefeuille** | Ce qui relie tous les projets | **Vue d’ensemble**, **Toutes les tâches**, **Projets**, **Demandes**, **Rapports**, **Registre des décisions**, **Risques et problèmes**, **Fournisseurs et marchés**, **Liste des personnes**, **Équipe**, **Réunions**, **Enregistrements** |
+| **Portefeuille** | Ce qui relie tous les projets | **Vue d’ensemble**, **Toutes les tâches**, **Projets**, **Demandes**, **Rapports**, **Registre des décisions**, **Risques et problèmes**, **Fournisseurs et marchés**, **Liste des personnes**, **Matériel et salles**, **Équipe**, **Réunions** (avec les **Enregistrements**) |
 | **Projet** | Le projet ouvert | **Tableau de bord**, **Tâches**, **Planning**, **Risques et décisions**, **Réunions et communication**, **Budget et achats**, **Documents**, **Fiche projet** |
 | **Studio** | Votre façon de gérer les projets | **Modèles**, **Méthodes**, **Charte** |
 | **Paramètres** | Les réglages et les services branchés | Trois groupes : **Application**, **Services branchés**, **Avancé** |
+
+Au départ, deux groupes de **Portefeuille** sont fermés. Cliquez sur leur nom pour les ouvrir :
+
+- **Suivi commun** : **Registre des décisions**, **Risques et problèmes**, **Fournisseurs et marchés**.
+- **Personnes et moyens** : **Liste des personnes**, **Matériel et salles**, **Équipe**.
 
 ### La barre de gauche
 
@@ -422,12 +427,12 @@ montre ce qu’elle contient.
 | Type de projet | Méthode utilisée |
 |---|---|
 | **Achat de matériel** | Achat de matériel |
-| **Déploiement** | Déploiement |
-| **Travaux** | Travaux |
+| **Déploiement** | Déploiement sur plusieurs sites |
+| **Travaux** | Travaux et aménagement |
 | **Événement** | Événement |
 | **Nouvel outil ou nouvelle organisation** | Accompagnement d’un changement |
 | **Logiciel ou application** | Agile itératif |
-| **Service à mettre en place** | Services |
+| **Service à mettre en place** | Services et changements (inspirée d’ITIL®) |
 | **Autre projet** | Méthode simple, sans étape imposée |
 
 ![Nouveau projet : le type de projet se choisit avant la méthode](images/img-nouveau-projet.webp)
