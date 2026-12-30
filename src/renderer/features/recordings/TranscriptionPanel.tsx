@@ -18,6 +18,7 @@ import { MeetingRecordingPanel } from './MeetingRecordingPanel';
 import { MIC_TEST_BLOCKS_CAPTURE, MicrophoneTest, useMicrophoneTestActive } from './MicrophoneTest';
 import { NoticeStepView } from './NoticeStep';
 import { captureSecondsOf, NoticeForm, RecordingCard } from './RecordingsPage';
+import { LeftAfterWithdrawal } from './RemoveRecording';
 import { RetentionFirstChoice } from './RetentionFirstChoice';
 import { TranscriptImportDialog } from './TranscriptImportDialog';
 import type { Access } from './TranscribeStep';
@@ -131,12 +132,13 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
       {(engineQ.data || engineQ.error) && <EngineStatusView view={engineView(engineQ.data ?? null)} />}
       <NoticeStepView
         notice={s.notice}
+        duration={s.noticeDuration}
         consentInForce={consentInForce}
         informed={informed}
         onInformed={setInformed}
-        form={<NoticeForm key="draft" notice={null} draft={DEFAULT_NOTICE} onSaved={() => state.reload()} />}
+        form={<NoticeForm key="draft" notice={null} draft={DEFAULT_NOTICE} duration={s.noticeDuration} onSaved={() => state.reload()} />}
       />
-      {/* D-421 (SEC-N15) : à la mise en route, une durée de conservation est proposée (12 mois), jamais imposée. */}
+      {/* D-421 (SEC-N15) : à la mise en route, une durée de conservation est proposée (6 mois après le compte rendu, D-1251), jamais imposée. */}
       {s.notice && <RetentionFirstChoice />}
       <div className="transcription-source" data-step="source">
         <h4>Source du son</h4>
@@ -169,6 +171,7 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
       </div>
       <div className="transcription-list" data-step="recordings">
         <h4>Enregistrements de la réunion</h4>
+        <LeftAfterWithdrawal state={s} onChanged={() => state.reload()} />
         {s.recordings.length === 0 ? (
           <p className="small muted">Aucun enregistrement pour l’instant : enregistrez avec le micro ou importez un fichier.</p>
         ) : (

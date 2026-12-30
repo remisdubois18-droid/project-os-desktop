@@ -71,7 +71,7 @@ export function PolicyPanel() {
         />{' '}
         Exiger une signature valide pour toute extension installée dans cet Espace de travail
       </label>
-      <h4>Éditeurs approuvés</h4>
+      <h4 aria-level={2}>Éditeurs approuvés</h4>
       {approved.length === 0 ? (
         <p className="small muted">Aucun pour l’instant : une clé s’approuve ici, ou à la première installation d’une extension qu’elle signe.</p>
       ) : (
@@ -106,7 +106,7 @@ export function PolicyPanel() {
           Approuver l’éditeur
         </Button>
       </div>
-      <h4>Plafond des accords</h4>
+      <h4 aria-level={2}>Plafond des accords</h4>
       <p className="small muted">
         Le plafond limite ce qui peut être accordé aux extensions de cet Espace de travail ; un accord existant hors du plafond n’ouvre plus rien. Sans plafond, seules
         les permissions demandées et accordées explicitement comptent.

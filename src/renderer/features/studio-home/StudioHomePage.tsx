@@ -41,6 +41,7 @@ const HINTS: Record<TemplateKind, string> = {
   diagram: 'Carte d’idées, procédure',
   report: 'Encarts et graphiques',
   survey: 'Questions prêtes',
+  abacus: 'Charge selon la taille',
 };
 /** Ces sortes demandent un nom ici même ; les autres se créent dans leur page. */
 const CREATED_ELSEWHERE: Partial<Record<TemplateKind, Route>> = {
@@ -187,7 +188,7 @@ export function StudioHomePage() {
         {rows && rows.length > 0 && (
           <>
             <div className="studio-home-tools">
-              <input type="search" value={query} placeholder="Chercher un modèle" aria-label="Chercher un modèle" onChange={(e) => setQuery(e.target.value)} />
+              <input type="search" value={query} placeholder="Rechercher un modèle" aria-label="Rechercher un modèle" onChange={(e) => setQuery(e.target.value)} />
               {look !== 'kinds' && <div className="studio-home-kinds" role="group" aria-label="Sorte de modèle">
                 <button type="button" aria-pressed={filter === null} onClick={() => setKind(null)}>Tous ({kept.length})</button>
                 {counts.map((c) => <button key={c.kind} type="button" aria-pressed={filter === c.kind} onClick={() => setKind(filter === c.kind ? null : c.kind)}>{TEMPLATE_KINDS[c.kind]} ({c.count})</button>)}

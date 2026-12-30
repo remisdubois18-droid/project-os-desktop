@@ -10,13 +10,18 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { focusZone } from './focus-back';
 import { Sign, StatusIcon } from './icons';
 import { modalOpen, restoreFocus } from './ui';
+import { lastGestures, type UndoOutcome, type UndoOwner } from './undo/last-gestures';
 import './toast-actions.css';
 
 /** Geste porté par une notification (NOV-19, ERG-05). */
 export interface ToastAction {
   label: string;
-  run: () => void;
+  /** `byKey` : « Annuler » demandé par Ctrl + Z. */
+  run: (byKey?: true) => Promise<UndoOutcome> | UndoOutcome;
 }
+
+/** Geste d'une notification que Ctrl + Z refait (D-1296). */
+const UNDO_LABEL = 'Annuler';
 
 export interface Toast {
   id: number;
@@ -37,6 +42,8 @@ export interface ToastOptions {
   actions?: ToastAction[];
   group?: string;
   about?: readonly string[];
+  /** Écran où Ctrl + Z défait encore le geste une fois l'annonce partie (`useUndoOwner`). */
+  owner?: UndoOwner;
 }
 
 export interface ToastApi {
@@ -127,23 +134,53 @@ const droppers = new Set<(erased: ReadonlySet<string>) => void>();
 /** Retire les annonces dont tous les éléments viennent d'être effacés pour de bon (corbeille vidée). */
 export function dropToastsAbout(ids: readonly string[]): void {
   const erased = new Set(ids);
+  lastGestures.forgetErased(erased);
   droppers.forEach((drop) => drop(erased));
 }
 
 const clearers = new Set<() => void>();
 /** Retire toutes les notifications, erreurs comprises : espace fermé (verrouillage, FDP-04), elles citeraient son contenu. */
 export function clearToasts(): void {
+  lastGestures.clear();
   clearers.forEach((clear) => clear());
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const push = useCallback((t: Omit<Toast, 'id'>) => {
-    const id = ++counter;
-    const at = Date.now();
-    setToasts((all) => addToast(all, { ...t, id, at }));
-  }, []);
+  /** Annonces dont Ctrl + Z fait le geste : numéro de l'annonce, numéro dans la suite. */
+  const undoable = useRef(new Map<number, number>());
   const close = useCallback((id: number) => setToasts((all) => all.filter((x) => x.id !== id)), []);
+  const push = useCallback(
+    ({ owner, ...t }: Omit<Toast, 'id'> & Pick<ToastOptions, 'owner'>) => {
+      const id = ++counter;
+      const at = Date.now();
+      const undo = t.actions?.find((a) => a.label === UNDO_LABEL);
+      if (!undo) return setToasts((all) => addToast(all, { ...t, id, at }));
+      const gesture = lastGestures.remember({
+        undo: (byKey) => {
+          close(id);
+          return undo.run(byKey);
+        },
+        owner,
+        about: t.about,
+      });
+      undoable.current.set(id, gesture);
+      const run = () => {
+        lastGestures.forget(gesture);
+        return undo.run();
+      };
+      setToasts((all) => addToast(all, { ...t, id, at, actions: t.actions!.map((a) => (a === undo ? { ...a, run } : a)) }));
+    },
+    [close],
+  );
+  useEffect(() => {
+    const shown = new Set(toasts.map((t) => t.id));
+    for (const [id, gesture] of undoable.current) {
+      if (shown.has(id)) continue;
+      undoable.current.delete(id);
+      lastGestures.hidden(gesture);
+    }
+  }, [toasts]);
   useLayoutEffect(() => {
     const clear = () => setToasts([]);
     const drop = (erased: ReadonlySet<string>) => setToasts((all) => withoutErased(all, erased));
@@ -155,9 +192,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     };
   }, []);
   const api: ToastApi = {
-    success: (title, options) => push({ tone: 'success', title, ...(options?.actions?.length ? { actions: options.actions } : {}), ...(options?.group ? { group: options.group } : {}), ...(options?.about ? { about: options.about } : {}) }),
+    success: (title, options) => push({ tone: 'success', title, ...(options?.actions?.length ? { actions: options.actions } : {}), ...(options?.group ? { group: options.group } : {}), ...(options?.about ? { about: options.about } : {}), ...(options?.owner ? { owner: options.owner } : {}) }),
     error: (title, lines) => push({ tone: 'error', title, ...(lines ? { lines } : {}) }),
-    info: (title, options) => push({ tone: 'info', title, ...(options?.actions?.length ? { actions: options.actions } : {}), ...(options?.about ? { about: options.about } : {}) }),
+    info: (title, options) => push({ tone: 'info', title, ...(options?.actions?.length ? { actions: options.actions } : {}), ...(options?.about ? { about: options.about } : {}), ...(options?.owner ? { owner: options.owner } : {}) }),
   };
   return (
     <ToastContext.Provider value={api}>
@@ -354,7 +391,7 @@ function ToastCard({ toast: t, onClose, onLeave }: { toast: Toast; onClose: (id:
               onClick={(e) => {
                 onLeave(e);
                 onClose(t.id);
-                a.run();
+                void a.run();
               }}
             >
               {a.label}

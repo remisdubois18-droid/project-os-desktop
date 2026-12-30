@@ -23,6 +23,7 @@ import { Badge, Button, FormField, Modal, Spinner } from '../../components/ui';
 import { PageActions } from '../../components/page-actions';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
+import { createTitle } from '../../components/create-words';
 import { isCopy } from '../projects/copy-text';
 import './comm-plan.css';
 
@@ -93,7 +94,7 @@ function NewLineDialog({
 
   return (
     <Modal
-      title={`Nouvel élément : ${type.label}`}
+      title={createTitle(type.label)}
       onClose={onClose}
       footer={
         <>

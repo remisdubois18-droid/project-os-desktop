@@ -528,7 +528,7 @@ export function StudioPage() {
                     <tr key={`${m.key}@${m.version}`} data-method={`${m.key}@${m.version}`}>
                       <td>
                         {i === 0 ? (
-                          <strong title={`Nom court : ${m.key}`}>{m.name}</strong>
+                          <strong>{m.name}</strong>
                         ) : (
                           <span className="sr-only">{m.name}</span>
                         )}

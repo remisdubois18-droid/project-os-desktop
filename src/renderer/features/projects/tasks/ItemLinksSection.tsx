@@ -216,7 +216,7 @@ export function ItemLinksSection({ item, def, projectId, items, writable, onOpen
               aria-expanded={found.length > 0}
               aria-controls={listId}
               aria-activedescendant={found.length > 0 ? `${listId}-${Math.min(active, found.length - 1)}` : undefined}
-              placeholder="Chercher un élément à relier"
+              placeholder="Rechercher un élément à relier"
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);

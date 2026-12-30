@@ -1,6 +1,6 @@
 /**
  * Section d'espace « Enregistrements » (UC-30, UC-31 ; R-31) : notice aux participants et conservation (audio,
- * transcription : règles séparées, 12 mois proposés à la mise en route (D-421), aperçu, application explicite) ; par réunion : accord
+ * transcription : règles séparées, 6 mois après le compte rendu proposés à la mise en route (D-1251), aperçu, application explicite) ; par réunion : accord
  * d'enregistrement, import d'un fichier audio, transcription (aperçu des données envoyées, accord pour chaque envoi),
  * extraction d'actions en propositions à valider. La capture du micro se fait dans le panneau de la réunion
  * (`MeetingRecordingPanel`).
@@ -8,11 +8,12 @@
 import { MoreHelp } from '../../components/MoreHelp';
 import { OtherActions } from '../../components/OtherActions';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import type { CaptureSummary, RecordingConsentState, RecordingNotice, RetentionRule, RecordingSummary, RetentionKind, RetentionPreview, TranscriptDetail, TranscriptSummary, ExtractionPreview } from '../../../core/contracts/api/recordings';
+import type { CaptureSummary, RecordingConsentState, RecordingNotice, RetentionRule, RecordingSummary, RetentionKind, RetentionPreview, RetentionStart, TranscriptDetail, TranscriptSummary, ExtractionPreview } from '../../../core/contracts/api/recordings';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { exceptProjectContent } from '../../api/refresh';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner, formatDateTime } from '../../components/ui';
+import { LeftAfterWithdrawal, RecordingFiles } from './RemoveRecording';
 import { VoicesStep } from './VoicesStep';
 import { TranscriptExcerpts } from './TranscriptExcerpts';
 import { DEFAULT_NOTICE, NoticeSummary, placeholdersSentence } from './NoticeStep';
@@ -25,7 +26,8 @@ import { plural } from '../../components/text';
 import { DATA_KIND_LABELS, type DataKind } from '../../../core/providers/consent';
 import { gapSentences } from '../../../core/recordings/collection-gaps';
 import { formatDateFr } from '../../../core/domain/dates';
-import { RECORDING_NOTES, RETENTION_DEFAULT_DAYS, retentionChoicePending, retentionDueSentence } from '../../../core/recordings/retention';
+import { NOTICE_FIELD_LABELS, noticeToReview } from '../../../core/recordings/notice-default';
+import { RECORDING_NOTES, RETENTION_DEFAULT_DAYS, RETENTION_WITHOUT_MINUTES, noticeDurationSentence, retentionChoicePending, retentionDueSentence } from '../../../core/recordings/retention';
 import { ErasedCopiesNotice } from '../../components/erased-copies';
 import { RetentionFirstChoice } from './RetentionFirstChoice';
 import { useRunner } from '../../components/use-runner';
@@ -46,14 +48,14 @@ function ConsentState({ st }: { st: RecordingConsentState }) {
 const RETENTION_TITLES: Record<RetentionKind, string> = { audio: 'Audio des enregistrements', transcript: 'Transcriptions' };
 
 /** `draft` : valeur de départ proposée quand aucune notice n'est enregistrée (brouillon de `notice-default.ts`). */
-export function NoticeForm({ notice, draft, onSaved }: { notice: RecordingNotice | null; draft?: RecordingNotice | undefined; onSaved: () => void }) {
+export function NoticeForm({ notice, draft, duration, onSaved }: { notice: RecordingNotice | null; draft?: RecordingNotice | undefined; duration?: string | undefined; onSaved: () => void }) {
   const uid = useId();
-  const [n, setN] = useState<RecordingNotice>(notice ?? draft ?? { purpose: '', controller: '', recipients: '', contact: '', other: '' });
+  const [n, setN] = useState<RecordingNotice>((notice && noticeToReview(notice)) ?? draft ?? { purpose: '', controller: '', recipients: '', contact: '', other: '' });
   const todo = placeholdersSentence(n);
   const { busy, error, run } = useRunner();
-  const field = (key: keyof RecordingNotice, label: string, rows = 2) => (
-    <FormField label={label} htmlFor={`${uid}-${key}`}>
-      <textarea id={`${uid}-${key}`} rows={rows} value={n[key]} onChange={(e) => setN({ ...n, [key]: e.target.value })} />
+  const field = (key: keyof RecordingNotice, label: string, rows = 2, hint?: string) => (
+    <FormField label={label} htmlFor={`${uid}-${key}`} hint={hint}>
+      <textarea id={`${uid}-${key}`} rows={rows} value={n[key] ?? ''} onChange={(e) => setN({ ...n, [key]: e.target.value })} />
     </FormField>
   );
   return (
@@ -62,9 +64,16 @@ export function NoticeForm({ notice, draft, onSaved }: { notice: RecordingNotice
       <p className="muted small">Rédigée par votre organisation (Project OS ne fournit aucun texte juridique) ; affichée avant chaque accord d’enregistrement.</p>
       <ErrorBanner error={error} />
       {field('purpose', 'Finalité')}
+      {field('legalBasis', NOTICE_FIELD_LABELS.legalBasis, 2, 'À vérifier avec votre délégué à la protection des données. Ce peut être aussi une mission d’intérêt public ou un intérêt légitime.')}
       {field('controller', 'Responsable', 1)}
       {field('recipients', 'Destinataires (dont un moteur de transcription externe, s’il est utilisé)')}
+      {duration && (
+        <p className="small" data-notice-duration>
+          <strong>Durée de conservation :</strong> {duration} Cette phrase suit vos règles de conservation et s’ajoute seule à la notice.
+        </p>
+      )}
       {field('contact', 'À qui s’adresser', 2)}
+      {field('rights', NOTICE_FIELD_LABELS.rights, 3)}
       {field('other', 'Autres informations', 2)}
       {todo && (
         <p className="small transcription-warning" role="status">
@@ -81,9 +90,10 @@ export function NoticeForm({ notice, draft, onSaved }: { notice: RecordingNotice
 function RetentionBlock({ kind, rule, onSaved }: { kind: RetentionKind; rule: RetentionRule; onSaved: () => void }) {
   const { days, justification } = rule;
   const uid = useId();
-  // D-421 : règle jamais choisie → 12 mois (365 jours) proposés dans le champ ; rien n'est enregistré sans « Enregistrer la règle ».
+  // D-421, D-1251 : règle jamais choisie → 6 mois (180 jours) après le compte rendu proposés dans le champ ; rien n'est enregistré sans « Enregistrer la règle ».
   const never = rule.setAt === null;
   const [d, setD] = useState(days === null ? (never ? String(RETENTION_DEFAULT_DAYS) : '') : String(days));
+  const [from, setFrom] = useState(rule.from);
   const [j, setJ] = useState(justification ?? '');
   const [preview, setPreview] = useState<RetentionPreview | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -93,13 +103,19 @@ function RetentionBlock({ kind, rule, onSaved }: { kind: RetentionKind; rule: Re
     <fieldset className="recordings-box" data-retention={kind}>
       <legend>Conservation — {RETENTION_TITLES[kind]}</legend>
       <p className="small">
-        Règle en vigueur : <strong>{days === null ? 'aucune (rien n’est supprimé)' : plural(days, 'jour', 'jours')}</strong>
+        Règle en vigueur : <strong>{days === null ? 'aucune (rien n’est supprimé)' : `${plural(days, 'jour', 'jours')}${rule.from === 'minutes' ? ' après le compte rendu' : ''}`}</strong>
         {justification ? ` — « ${justification} »` : ''}
       </p>
       <ErrorBanner error={error} />
       <div className="recordings-row">
         <FormField label="Durée (jours) — vide : aucune règle" htmlFor={`${uid}-days`}>
           <input id={`${uid}-days`} type="number" min={1} value={d} onChange={(e) => setD(e.target.value)} />
+        </FormField>
+        <FormField label="Compter à partir de" htmlFor={`${uid}-from`} hint={from === 'minutes' ? RETENTION_WITHOUT_MINUTES : undefined}>
+          <select id={`${uid}-from`} value={from} onChange={(e) => setFrom(e.target.value as RetentionStart)}>
+            <option value="minutes">La publication du compte rendu</option>
+            <option value="created">{kind === 'audio' ? 'L’enregistrement' : 'La transcription'}</option>
+          </select>
         </FormField>
         <FormField label="Justification (finalité)" htmlFor={`${uid}-just`}>
           <input id={`${uid}-just`} value={j} onChange={(e) => setJ(e.target.value)} />
@@ -110,7 +126,7 @@ function RetentionBlock({ kind, rule, onSaved }: { kind: RetentionKind; rule: Re
           disabled={busy}
           onClick={() =>
             run(async () => {
-              await call('recordings.setRetention', { kind, days: d.trim() ? Number(d) : null, ...(j.trim() ? { justification: j.trim() } : {}) });
+              await call('recordings.setRetention', { kind, days: d.trim() ? Number(d) : null, from, ...(j.trim() ? { justification: j.trim() } : {}) });
               setPreview(null);
               onSaved();
             })
@@ -280,7 +296,7 @@ export function TranscriptPanel({ transcriptId, projectId, recordingId, afterTex
     <div className="recordings-transcript" data-transcript={t.version} {...(partial ? { 'data-partial': t.partialUntilMs } : {})}>
       <p className="small" data-transcript-header>
         Transcription n° {t.version} — {t.characters} caractères — {formatDateTime(t.createdAt)} par {t.createdBy}
-        {t.deletedAt ? ' — supprimée (conservation)' : ''}
+        {t.deletedAt ? (t.deletedBy === 'by_hand' ? ' — supprimée à la main' : ' — supprimée (conservation)') : ''}
         {partial && (
           <>
             {' '}
@@ -523,6 +539,7 @@ export function RecordingCard({
             ))}
         </details>
       )}
+      <RecordingFiles rec={rec} onChanged={onChanged} />
     </li>
   );
 }
@@ -534,10 +551,10 @@ export function provenanceText(p: NonNullable<RecordingSummary['provenance']>): 
   return `${p.platform} — autorisée par ${p.authorizedBy}${on}`;
 }
 
-/** Badge du son supprimé : par la conservation, ou après la transcription au choix de la personne (RD-4d). */
+/** Badge du son supprimé : par la conservation, après la transcription (RD-4d), ou à la main (D-1246). */
 function AudioDeletedBadge({ rec }: { rec: RecordingSummary }) {
   if (rec.audioPurgePending) return <Badge tone="warning">Audio inaccessible — suppression physique en attente</Badge>;
-  return <Badge tone="neutral">{rec.audioDeletedBy === 'after_transcription' ? 'Son supprimé après la transcription' : 'Audio supprimé (conservation)'}</Badge>;
+  return <Badge tone="neutral">{rec.audioDeletedBy === 'by_hand' ? 'Son supprimé à la main' : rec.audioDeletedBy === 'after_transcription' ? 'Son supprimé après la transcription' : 'Audio supprimé (conservation)'}</Badge>;
 }
 
 /**
@@ -599,7 +616,7 @@ function MeetingPanel({ meetingId }: { meetingId: string }) {
       <fieldset className="recordings-box">
         <legend>Accord d’enregistrement</legend>
         {s.notice ? (
-          <NoticeSummary notice={s.notice} />
+          <NoticeSummary notice={s.notice} duration={s.noticeDuration} />
         ) : (
           <p className="recordings-warning">Aucune notice : renseignez-la dans les réglages ci-dessus avant tout accord.</p>
         )}
@@ -616,6 +633,7 @@ function MeetingPanel({ meetingId }: { meetingId: string }) {
           <input type="checkbox" checked={informed} onChange={(e) => setInformed(e.target.checked)} />{' '}
           {s.recordingConsent ? 'Les participants sont informés de ce retrait ou de ce refus' : 'Les participants ont reçu l’information ci-dessus'}
         </label>
+        <LeftAfterWithdrawal state={s} onChanged={() => state.reload()} />
         <ConsentActions inForce={!!s.recordingConsent} canGrant={!busy && informed && !!s.notice} busy={busy} onDecide={decide} />
       </fieldset>
       <fieldset className="recordings-box">
@@ -712,7 +730,7 @@ export function RecordingsPage() {
           <MoreHelp lead="Choisissez une réunion pour retrouver ses enregistrements et transcriptions.">
             <p>
               Facultatifs. Rien n’est enregistré sans accord pour la réunion, rien n’est envoyé sans accord pour chaque envoi, et la durée de conservation se choisit à la
-              mise en route (12 mois proposés). Les actions tirées d’une transcription sont des propositions à valider.
+              mise en route (6 mois après le compte rendu proposés). Les actions tirées d’une transcription sont des propositions à valider.
             </p>
           </MoreHelp>
         </div>
@@ -750,7 +768,7 @@ export function RecordingsPage() {
         <OtherActions label="Réglages : notice et conservation" testId="recordings-settings" openWhen={retentionChoicePending(settings.data.retention)}>
         <section className="card recordings-settings" aria-label="Réglages">
           <SettingsNotes notes={settings.data.notes} />
-          <NoticeForm key={JSON.stringify(settings.data.notice)} notice={settings.data.notice} draft={DEFAULT_NOTICE} onSaved={() => settings.reload()} />
+          <NoticeForm key={JSON.stringify(settings.data.notice)} notice={settings.data.notice} draft={DEFAULT_NOTICE} duration={noticeDurationSentence(settings.data.retention)} onSaved={() => settings.reload()} />
           <RetentionFirstChoice settings={settings.data} onSaved={() => settings.reload()} />
           {(['audio', 'transcript'] as const).map((k) => (
             <RetentionBlock

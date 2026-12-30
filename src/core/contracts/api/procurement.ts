@@ -22,6 +22,7 @@ import { z } from 'zod';
 import type { Item } from '../entities';
 import type { Issue } from '../errors';
 import type { StateCategory } from '../method';
+import type { VatRoundings } from './finance';
 import { idSchema, jsonDocumentSchema, METHOD_DEFINITION_MAX_BYTES, revSchema, type ModuleApi } from './common';
 
 /* ------------------------------------------------------------------ Configuration (bloc `modules.procurement`) */
@@ -303,6 +304,8 @@ export interface ProcurementPieceRow {
   withoutOrder: boolean;
   /** Devis suivi d'une commande ; null pour une autre nature ou si aucun type de commande ne désigne de devis. */
   followed: boolean | null;
+  /** Facture qui est un avoir (D-1215) : son montant est négatif, et `typeLabel` dit « Avoir ». */
+  credit?: true | undefined;
 }
 
 export interface ProcurementAmendmentRow {
@@ -477,6 +480,7 @@ export type ProcurementAlertKind =
   | 'paid_not_closed'
   | 'agreement_changed'
   | 'paid_over_due'
+  | 'paid_ahead'
   | 'retention_due'
   | 'delivery_late'
   | 'order_not_placed'
@@ -557,6 +561,10 @@ export interface ProcurementFeedLine {
    * de factures liées : « dont payé : non connu » ; entre 0 et ce nombre : « dont payé : N € ; k factures d'un type sans date de paiement ».
    */
   paidUnknownCount: number;
+  /** D-1216 : arrondis de TVA de ces pièces, par mesure ; absent sans conversion. */
+  converted?: VatRoundings;
+  /** D-1215 : avoirs qui baissent le prix (`priceCredits`) ; absent sans avoir. */
+  credited?: number;
   sources: ProcurementFeedSource[];
   /** Nombres et libellés de champs seulement. */
   explanation: string;
@@ -571,12 +579,51 @@ export interface ProcurementBudgetFeed {
   configured: boolean;
   lines: ProcurementFeedLine[];
   unattached: ProcurementFeedSource[];
+  /** D-1219 : factures payées liées à aucune ligne, ni par elles-mêmes ni par leur commande, avec ce qui en est payé. */
+  unattachedPaid: { itemId: string; amount: number }[];
 }
 
 /** Forme du paramètre `extra` de `computeBudget` : celle du contrat du budget, reprise telle quelle (une seule forme, CH-12 ; D-274). */
 export type { BudgetExtra } from './finance';
 
+/* ------------------------------------------------------------------ Facture électronique (D-1330) */
+
+export type EInvoiceKind = 'invoice' | 'credit' | 'deposit' | 'corrected';
+
+/** Ce que dit une facture électronique reçue. Rien n'est enregistré ; `null` : absent ou illisible. Un avoir porte des sommes positives. */
+export interface EInvoice {
+  kind: EInvoiceKind;
+  number: string;
+  date: string | null;
+  /** Première échéance de paiement. */
+  due: string | null;
+  /** Code à trois lettres, « EUR ». */
+  currency: string;
+  seller: string | null;
+  /** Autre nom du vendeur : son enseigne. */
+  sellerOther: string | null;
+  /** SIREN, SIRET ou autre numéro d'entreprise. */
+  sellerId: string | null;
+  buyer: string | null;
+  /** Commande, marché et facture d'origine, tels que le vendeur les cite. */
+  order: string | null;
+  contract: string | null;
+  previous: string | null;
+  net: number | null;
+  tax: number | null;
+  gross: number;
+  /** Déjà versé d'après le vendeur, et ce qu'il demande encore. */
+  prepaid: number;
+  toPay: number;
+  /** Taux de TVA cités, en pour cent, sans double. */
+  rates: number[];
+  /** Faux : HT et TVA ne font pas le TTC. */
+  coherent: boolean;
+}
+
 /* ------------------------------------------------------------------ Méthodes */
+
+const pathParam = z.string().min(1).max(4096);
 
 export const procurementParams = {
   /** Configuration effective du module pour la méthode du projet. */
@@ -590,6 +637,8 @@ export const procurementParams = {
   'procurement.summary': z.strictObject({ projectId: idSchema }),
   /** Redonne l'accord pour le montant d'aujourd'hui (D-817) ; `amount` : le montant que la personne a sous les yeux. */
   'procurement.confirmAmount': z.strictObject({ itemId: idSchema, rev: revSchema, amount: z.number().nullable() }),
+  /** Lit une facture électronique reçue, PDF Factur-X ou son fichier XML (D-1330). Rien n'est enregistré. */
+  'procurement.readInvoice': z.strictObject({ sourcePath: pathParam }),
 } as const;
 
 export interface ProcurementResults {
@@ -598,6 +647,7 @@ export interface ProcurementResults {
   'procurement.summary': ProcurementSummary;
   /** `reserve` : l'accord revient à quelqu'un d'autre ; il est gardé avec cette réserve sur un ordinateur seul. */
   'procurement.confirmAmount': { item: Item; reserve: string | null };
+  'procurement.readInvoice': EInvoice;
 }
 
 export type ProcurementApi = ModuleApi<typeof procurementParams, ProcurementResults>;

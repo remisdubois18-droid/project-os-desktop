@@ -14,7 +14,8 @@ import { addOrderLines, deliveryTypes, handOver, quantityText, receiveDelivery, 
 import { call, withBatch } from '../../api/client';
 import { FieldInput } from '../../components/FieldInput';
 import { FileChoice } from '../../components/file-choice';
-import { Dialog } from '../../components/gesture-dialog';
+import { Dialog, NOT_PASSED } from '../../components/gesture-dialog';
+import { readNumber } from '../../components/number-text';
 import { plural } from '../../components/text';
 import { Button, FormField } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
@@ -22,14 +23,16 @@ import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 
 const today = () => toIsoDate(new Date());
+/** Quantité ou prix : jamais négatif. */
 const number = (s: string): number | null => {
-  const n = Number(s.trim().replace(',', '.'));
-  return s.trim() === '' || !Number.isFinite(n) || n < 0 ? null : n;
+  const n = readNumber(s);
+  return n === null || n < 0 ? null : n;
 };
 
 /** Case remplie par autre chose qu'un nombre positif : le geste attend, rien n'est compté à zéro en silence. */
 const unread = (s: string): boolean => s.trim() !== '' && number(s) === null;
-const NOT_A_NUMBER = 'Une quantité ou un prix n’est pas un nombre.';
+/** Dit quelle case attend, et comment l'écrire. */
+const wrongText = (what: string) => `${what} : écrivez un nombre positif, par exemple 1 250,50.`;
 
 /** Champ de la méthode, tel que la fiche le montre (personne, texte, liste). */
 function MethodField({ ctx, typeKey, field, value, onChange }: { ctx: ProjectContext; typeKey: string; field: string | undefined; value: string; onChange: (v: string) => void }) {
@@ -58,7 +61,7 @@ export function OrderLinesDialog({ ctx, config, order, onClose }: { ctx: Project
   const set = (i: number, patch: Partial<LineRow>) => setRows((all) => all.map((r, k) => (k === i ? { ...r, ...patch } : r)));
   const filled = rows.filter((r) => r.article.trim() !== '');
   const drafts: OrderLineDraft[] = filled.map((r) => ({ article: r.article.trim(), quantity: number(r.quantity) ?? 0, unitPrice: number(r.price), expected: r.expected || null }));
-  const wrong = rows.some((r) => unread(r.quantity) || unread(r.price));
+  const wrong = rows.flatMap((r, i) => [...(unread(r.quantity) ? [`Quantité ${i + 1}`] : []), ...(unread(r.price) ? [`Prix unitaire ${i + 1}`] : [])]);
   const save = async () => {
     const n = await runner.run(
       () => withBatch((c) => addOrderLines(c, ctx.project.id, cfg, order.id, drafts)),
@@ -67,7 +70,7 @@ export function OrderLinesDialog({ ctx, config, order, onClose }: { ctx: Project
     if (n !== undefined) onClose();
   };
   return (
-    <Dialog title={`Ajouter des articles à ${order.ref}`} submit="Ajouter" ready={!wrong && drafts.length > 0 && drafts.every((d) => d.quantity > 0)} runner={runner} onSubmit={() => void save()} onClose={onClose} wide>
+    <Dialog title={`Ajouter des articles à ${order.ref}`} submit="Ajouter" ready={wrong.length === 0 && drafts.length > 0 && drafts.every((d) => d.quantity > 0)} runner={runner} onSubmit={() => void save()} onClose={onClose} wide>
       <div className="table-wrap">
         <table className="table procurement-entry" aria-label="Articles à ajouter">
           <thead>
@@ -102,7 +105,7 @@ export function OrderLinesDialog({ ctx, config, order, onClose }: { ctx: Project
           </tbody>
         </table>
       </div>
-      {wrong && <p className="error small">{NOT_A_NUMBER}</p>}
+      {wrong.length > 0 && <p className="error small" role="alert">{wrongText(wrong[0]!)}</p>}
       <Button size="sm" onClick={() => setRows((all) => [...all, { ...EMPTY, expected: all.at(-1)?.expected ?? '' }])}>
         Ajouter une ligne
       </Button>
@@ -124,7 +127,9 @@ export function ReceiveDialog({ ctx, config, order, lines, onClose }: { ctx: Pro
   const of = (l: ProcurementOrderLineRow) => got[l.id] ?? { delivered: '', refused: '', reason: '' };
   const set = (l: ProcurementOrderLineRow, patch: Partial<ReturnType<typeof of>>) => setGot((g) => ({ ...g, [l.id]: { ...of(l), ...patch } }));
   const entered = lines.map((line) => ({ line, delivered: number(of(line).delivered) ?? 0, refused: number(of(line).refused) ?? 0, reason: of(line).reason.trim() }));
-  const wrong = lines.some((l) => unread(of(l).delivered) || unread(of(l).refused));
+  const wrong = lines.flatMap((l) => [...(unread(of(l).delivered) ? [`${l.title}, livré`] : []), ...(unread(of(l).refused) ? [`${l.title}, refusé`] : [])]);
+  // Une livraison notée est une livraison arrivée (D-1221).
+  const future = date > today();
   const save = async () => {
     const done = await runner.run(
       () => withBatch((c) => receiveDelivery(c, ctx.method.definition, config, { id: order.id, projectId: ctx.project.id, typeKey: order.typeKey }, { date, note: note.trim(), person, checked, lines: entered })),
@@ -144,10 +149,10 @@ export function ReceiveDialog({ ctx, config, order, lines, onClose }: { ctx: Pro
     onClose();
   };
   return (
-    <Dialog title={`Recevoir une livraison de ${order.ref}`} submit="Enregistrer la réception" ready={!wrong && date !== '' && entered.some((l) => l.delivered > 0)} runner={runner} onSubmit={() => void save()} onClose={onClose} wide>
+    <Dialog title={`Recevoir une livraison de ${order.ref}`} submit="Enregistrer la réception" ready={wrong.length === 0 && date !== '' && !future && entered.some((l) => l.delivered > 0)} runner={runner} onSubmit={() => void save()} onClose={onClose} wide>
       <div className="procurement-entry-head">
-        <FormField label="Reçu le" htmlFor={`${id}-date`} required>
-          <input id={`${id}-date`} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        <FormField label="Reçu le" htmlFor={`${id}-date`} required error={future ? NOT_PASSED : undefined}>
+          <input id={`${id}-date`} type="date" max={today()} value={date} onChange={(e) => setDate(e.target.value)} />
         </FormField>
         {cfg.receipt?.noteField && (
           <FormField label="Numéro du bon de livraison" htmlFor={`${id}-note`}>
@@ -200,7 +205,7 @@ export function ReceiveDialog({ ctx, config, order, lines, onClose }: { ctx: Pro
           </tbody>
         </table>
       </div>
-      {wrong && <p className="error small">{NOT_A_NUMBER}</p>}
+      {wrong.length > 0 && <p className="error small" role="alert">{wrongText(wrong[0]!)}</p>}
       <label className="check">
         <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} /> La livraison est contrôlée
       </label>
@@ -235,7 +240,7 @@ export function EquipmentDialog({ ctx, cfg, line, waiting = 0, onClose }: { ctx:
         </FormField>
       )}
       {cfg.quantityField && list.length === 0 && (
-        <FormField label="Quantité" htmlFor={`${id}-quantity`}>
+        <FormField label="Quantité" htmlFor={`${id}-quantity`} error={unread(quantity) ? wrongText('Quantité') : undefined}>
           <input id={`${id}-quantity`} inputMode="decimal" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
         </FormField>
       )}
@@ -256,12 +261,13 @@ export function HandoverDialog({ ctx, cfg, row, item, onClose }: { ctx: ProjectC
   const [place, setPlace] = useState(kept(cfg.placeField));
   const [old, setOld] = useState(cfg.oldReturnedField && item.fields[cfg.oldReturnedField] ? '' : kept(cfg.oldField));
   const [date, setDate] = useState(today());
+  const future = cfg.handoverField !== undefined && date > today();
   const save = async () => {
     const done = await runner.run(() => withBatch((c) => handOver(c, ctx.method.definition, cfg, item, { holder, place, date, old })), `${row.ref} est remis.`);
     if (done) onClose(true);
   };
   return (
-    <Dialog title={`Remettre ${row.ref}`} submit="Remettre" ready={holder.trim() + place.trim() !== ''} runner={runner} onSubmit={() => void save()} onClose={() => onClose(false)}>
+    <Dialog title={`Remettre ${row.ref}`} submit="Remettre" ready={holder.trim() + place.trim() !== '' && !future} runner={runner} onSubmit={() => void save()} onClose={() => onClose(false)}>
       <p>
         <strong>{row.title}</strong>
         {row.serial && ` (${row.serial})`}
@@ -269,8 +275,8 @@ export function HandoverDialog({ ctx, cfg, row, item, onClose }: { ctx: ProjectC
       <MethodField ctx={ctx} typeKey={row.typeKey} field={cfg.holderField} value={holder} onChange={setHolder} />
       <MethodField ctx={ctx} typeKey={row.typeKey} field={cfg.placeField} value={place} onChange={setPlace} />
       {cfg.handoverField && (
-        <FormField label="Remis le" htmlFor={`${id}-date`}>
-          <input id={`${id}-date`} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        <FormField label="Remis le" htmlFor={`${id}-date`} error={future ? NOT_PASSED : undefined}>
+          <input id={`${id}-date`} type="date" max={today()} value={date} onChange={(e) => setDate(e.target.value)} />
         </FormField>
       )}
       <MethodField ctx={ctx} typeKey={row.typeKey} field={cfg.oldField} value={old} onChange={setOld} />

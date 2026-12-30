@@ -39,8 +39,16 @@ export interface GuestsOverview {
     /** Personnes attendues : celles qui viennent, avec leurs accompagnants. */
     expected: number;
     arrived: number;
+    /** À l'accueil : celles qui viennent, et celles qui sont arrivées sans l'avoir dit (D-1260). */
+    atDoor: number;
   };
 }
+
+/** Attendue, ou déjà arrivée : la feuille d'accueil les porte toutes. */
+export const isAtDoor = (g: GuestRow): boolean => g.status === 'coming' || g.present;
+
+/** À l'accueil, ce que la personne avait répondu ; `null` : elle avait dit oui. */
+export const DOOR_NOTES: Record<GuestStatus, string | null> = { to_invite: 'Invitation pas encore envoyée', invited: 'N’avait pas répondu', coming: null, declined: 'Avait dit ne pas venir' };
 
 const textOf = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.replace(/\s+/g, ' ').trim() : null);
 
@@ -77,6 +85,7 @@ export function guestsOverview(def: MethodDefinition, config: GuestsPart, items:
       declined: n('declined'),
       expected: guests.filter((g) => g.status === 'coming').reduce((sum, g) => sum + 1 + g.companions, 0),
       arrived: guests.filter((g) => g.present).length,
+      atDoor: guests.filter(isAtDoor).length,
     },
   };
 }

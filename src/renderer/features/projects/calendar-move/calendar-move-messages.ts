@@ -15,6 +15,7 @@ export const readOnlySentence = (copy: boolean): string => (copy ? READONLY_COPY
 
 export const announceMoved = (ref: string, date: string): string => `${ref} déplacé au ${formatDateFr(date)}.`;
 export const startKept = (start: string, origin: string): string => `Début au ${formatDateFr(start)} : durée gardée en jours de travail${origin ? ` (${origin})` : ''}.`;
+export const startKeptOff = (start: string): string => `Début au ${formatDateFr(start)} : la période comprend un jour non travaillé, elle garde sa durée en jours du calendrier.`;
 export const START_CALENDAR_DAYS = 'Jours de l’équipe non lus : durée gardée en jours du calendrier.';
 export const offDay = (date: string, origin: string): string =>
   `Le ${formatDateFr(date)} n’est pas un jour de travail${origin ? ` (${origin})` : ''} : la date est gardée telle quelle.`;

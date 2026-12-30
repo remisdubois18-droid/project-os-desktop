@@ -1,5 +1,5 @@
 /**
- * Aide › « Logiciels libres » (EFC-13, audit du 21/12/2026) : les composants tiers livrés avec leur version et leur licence, où
+ * Aide › « Licences » (EFC-13, audit du 21/12/2026 ; D-1252) : la licence de Project OS, puis les composants tiers livrés avec leur version et leur licence, où
  * trouver leurs codes sources, et le texte de chaque licence. Tout vient de fichiers écrits à la construction ; aucun réseau.
  */
 import type { ShippedComponent } from '../../../core/contracts/entities';
@@ -51,14 +51,22 @@ export function FreeSoftwareHelp() {
   if (components.error) return <ErrorBanner error={components.error} />;
   const data = components.data;
   if (components.loading) return <Spinner />;
-  if (!data) return <p className="muted">La liste des logiciels libres est écrite à la construction de l’application : elle n’est pas disponible ici.</p>;
+  if (!data) return <p className="muted">Les licences sont écrites à la construction de l’application : elles ne sont pas disponibles ici.</p>;
   const main = data.components.filter((c) => c.role !== null);
   const libraries = data.components.filter((c) => c.role === null);
   return (
     <section className="help-logiciels-libres" data-testid="help-logiciels-libres">
+      <h2>Project OS</h2>
+      <p>Tous droits réservés. Project OS n’est pas un logiciel libre : le copier, le modifier ou le redistribuer demande l’accord écrit de son propriétaire.</p>
+      <MoreHelp label="Licence de Project OS">
+        <pre className="help-licences" tabIndex={0} aria-label="Licence de Project OS">
+          {data.licence}
+        </pre>
+      </MoreHelp>
+      <h2>Logiciels libres</h2>
       <p>
         Project OS est livré avec des logiciels libres, chacun sous sa propre licence. Les mêmes informations sont dans le dossier « resources » de l’application :
-        LOGICIELS-LIBRES.txt, THIRD_PARTY_NOTICES.txt et composants.cdx.json.
+        LICENCE-PROJECT-OS.txt, LOGICIELS-LIBRES.txt, THIRD_PARTY_NOTICES.txt et composants.cdx.json.
       </p>
       <ComponentsTable caption="Logiciels livrés avec Project OS" components={main} roles />
       <MoreHelp label={`Voir les ${libraries.length} bibliothèques de l’application`}>

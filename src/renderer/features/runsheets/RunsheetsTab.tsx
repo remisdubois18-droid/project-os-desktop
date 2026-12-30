@@ -37,7 +37,7 @@ export function RunsheetsTab({ ctx }: { ctx: ProjectContext }) {
   const sheet = list.find((r) => r.id === shown);
   const newButton = (
     <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>
-      Nouveau déroulé
+      + Déroulé
     </Button>
   );
   return (

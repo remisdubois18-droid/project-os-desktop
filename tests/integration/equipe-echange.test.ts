@@ -155,10 +155,11 @@ describe('échanges entre deux ordinateurs', () => {
       recevoir(scope, de, from, envois);
     };
     await b.echange.now();
-    expect(vus).toEqual([null, { done: 200, total: 1_000 }, { done: 400, total: 1_000 }]);
-    expect(b.journal.de(A)).toHaveLength(400);
+    expect(vus).toEqual([null, { done: 50, total: 1_000 }, { done: 100, total: 1_000 }]);
+    expect(b.journal.de(A)).toHaveLength(100);
     await b.echange.now();
-    expect(debuts).toEqual([1, 201, 401, 401, 601, 801]);
+    // Des parts de 50 lots (D-1323) ; la troisième, arrêtée, est la seule relue.
+    expect(debuts).toEqual([1, 51, 101, ...Array.from({ length: 18 }, (_, i) => 101 + i * 50)]);
     expect(textes(b.journal.de(A))).toEqual(textes(a.journal.miens.team!));
     expect(b.echange.view().incoming).toBeUndefined();
   });

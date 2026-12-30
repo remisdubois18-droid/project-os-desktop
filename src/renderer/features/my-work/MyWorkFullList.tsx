@@ -50,6 +50,7 @@ export function MyWorkFullList({
     <Modal title={title} onClose={onClose} wide>
       <p className="muted small">
         {scope === 'mine' ? 'Éléments dont vous êtes responsable et actions où votre nom figure, dans vos projets actifs.' : 'Éléments de vos projets actifs.'}
+        {kind === 'open' && ' Avec ou sans échéance. Les réunions ont leur propre liste.'}
       </p>
       <div className="view-toolbar" role="group" aria-label="Filtres de la liste">
         <label className="sr-only" htmlFor={`${base}-search`}>
@@ -83,7 +84,7 @@ export function MyWorkFullList({
             setProjectId('');
           }}
         >
-          Réinitialiser les filtres
+          Tout montrer
         </Button>
         <span className="muted small" role="status" data-testid={`${base}-total`}>
           {filtersActive ? `${plural(shown.length, 'élément affiché', 'éléments affichés')} sur ${rows.length}` : plural(shown.length, 'élément', 'éléments')}
@@ -107,7 +108,7 @@ export function MyWorkFullList({
               <button type="button" className="link-button" onClick={() => onOpen(p.project.id, e.id)}>
                 <span className="ref">{qualifiedRef(p.project, e.ref)}</span> {e.title}
               </button>
-              <LateMark date={e.date} today={work.today} who={e.assignee} projectId={p.project.id} />
+              <LateMark date={e.dateLabel ? null : e.date} today={work.today} who={e.assignee} projectId={p.project.id} />
               <span className="small muted">{rowMeta(kind, { p, e })}</span>
             </li>
           ))}

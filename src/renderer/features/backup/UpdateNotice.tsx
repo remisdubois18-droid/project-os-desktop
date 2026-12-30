@@ -9,6 +9,7 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { neverChanges } from '../../api/refresh';
 import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
+import { requestHelpNews } from '../../shell/menu/help-request';
 import { NavigationContext } from '../../shell/navigation';
 import { BACKUP_ANCHORS } from './ReminderBanner';
 
@@ -37,12 +38,20 @@ export function UpdateNotice() {
       busy={busy}
       error={error}
       onClose={() => void close()}
+      onOpenNews={
+        nav
+          ? () => {
+              requestHelpNews();
+              nav.navigate({ kind: 'help' });
+            }
+          : null
+      }
       onOpenBackups={nav ? () => nav.navigate({ kind: 'section', key: 'backup', anchor: BACKUP_ANCHORS.autos }) : null}
     />
   );
 }
 
-export function UpdateNoticeBanner(props: { notice: BackupUpdateNotice; busy: boolean; error: ApiError | null; onClose: () => void; onOpenBackups: (() => void) | null }) {
+export function UpdateNoticeBanner(props: { notice: BackupUpdateNotice; busy: boolean; error: ApiError | null; onClose: () => void; onOpenNews: (() => void) | null; onOpenBackups: (() => void) | null }) {
   const { notice, busy, error } = props;
   return (
     <div className="banner banner-info backup-update-notice" role="status" data-testid="backup-update-notice">
@@ -56,6 +65,11 @@ export function UpdateNoticeBanner(props: { notice: BackupUpdateNotice; busy: bo
       </p>
       <ErrorBanner error={error} />
       <div className="input-row">
+        {props.onOpenNews && (
+          <Button size="sm" onClick={props.onOpenNews} disabled={busy}>
+            Voir les nouveautés
+          </Button>
+        )}
         {props.onOpenBackups && (
           <Button size="sm" onClick={props.onOpenBackups} disabled={busy}>
             Voir les sauvegardes

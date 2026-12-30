@@ -48,13 +48,3 @@ export function endGap(cal: WorkCalendar | null, current: { end: string }, ref: 
   if (!cal || !ref || ref === 'absent') return null;
   return workdayGap(cal, ref.end, current.end) ?? null;
 }
-
-/** Fin la plus tardive à la référence, parmi les éléments calculés qui y avaient une date ; `null` : aucune. */
-export function referenceFinish(ids: readonly string[], spans: ReadonlyMap<string, ReferenceSpan>): string | null {
-  let out: string | null = null;
-  for (const id of ids) {
-    const s = spans.get(id);
-    if (s && s !== 'absent' && (out === null || s.end > out)) out = s.end;
-  }
-  return out;
-}

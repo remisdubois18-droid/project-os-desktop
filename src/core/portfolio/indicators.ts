@@ -11,7 +11,7 @@
  * est identique à la composition computeCockpit + computeRiskRegister + computeBudget (l'équivalence est épinglée
  * par le banc `portfolio-bench.test.ts` : la composition directe reste la référence).
  */
-import { trackedCurrency, trackedEnvelope, trackedItems, VAT_SLACK, vatOf } from '../vat';
+import { convertedIds, exceeds, slackBetween, sumRoundings, trackedCurrency, trackedEnvelope, trackedItems, vatOf } from '../vat';
 import type { FieldValues, HistoryEvent, Item, Project } from '../contracts/entities';
 import type { MethodDefinition, ObjectTypeDef, RoleKey, WorkflowStateDef } from '../contracts/method';
 import type {
@@ -26,17 +26,17 @@ import type {
   PortfolioRisks,
   PortfolioTotal,
 } from '../contracts/api/portfolio';
-import type { BudgetMeasure, BudgetTransfers, BudgetTypeConfig, FinanceConfigState } from '../contracts/api/finance';
+import type { BudgetMeasure, BudgetTransfers, BudgetTypeConfig, FinanceConfigState, VatRoundings } from '../contracts/api/finance';
 import type { RiskLevelRef, RisksConfigState, RiskTypeConfig } from '../contracts/api/risks';
 import { progressTypeFilter } from '../domain/cockpit';
 import { isIsoDate } from '../domain/dates';
 import { plural } from '../domain/text';
 import { isFreeCard, dueOr, hasDueRule } from '../domain/work-due';
 import { formatMoney, linePaidOverrun, paidOverrunAlertKind, paidOverrunMessage, resolveFinanceConfig, roundAmount } from '../finance';
-import { countedAmounts } from '../finance/budget';
+import { convertedMoves, countedAmounts, lineRoundings } from '../finance/budget';
 import { procurementBudgetFeed, toBudgetExtra } from '../procurement/budget-feed';
 import { resolveProcurementConfig } from '../procurement/config';
-import { computeTransfers, exceedsPlanned, invalidTransferText, lineOverruns, negativePlannedText, plannedOf } from '../finance/budget-transfers';
+import { computeTransfers, exceedsPlanned, invalidTransferText, lineOverruns, negativePlannedText, plannedOf, totalsSlack } from '../finance/budget-transfers';
 import { isOpportunity, levelOf, resolveRisksConfig } from '../risks';
 
 /**
@@ -330,6 +330,8 @@ interface BudgetLineLite {
   committed: number | null;
   actual: number | null;
   overruns: BudgetMeasure[];
+  /** D-1216 : comme `BudgetLine.converted`. */
+  converted?: VatRoundings | undefined;
   /**
    * BAO-8, étape 4 et relance 1 (CH-180, CH-212) : alerte du dépassement du payé au-delà du commandé — sorte (`kind`),
    * dépassement calculé et cause obligatoire, tirés de la même aide que `computeBudget`. Jamais la cause, ni la marque, ni la somme gardée.
@@ -358,11 +360,12 @@ function budgetIndicator(prepared: Prepared, lines: BudgetLineLite[], transfers:
     totals.committed = roundAmount(totals.committed + (l.committed ?? 0));
     totals.actual = roundAmount(totals.actual + (l.actual ?? 0));
   }
+  const converted = sumRoundings(lines.map((l) => l.converted));
   const alerts: { level: 'danger' | 'warning'; message: string }[] = [];
   if (has.planned) {
     for (const m of ['committed', 'actual'] as const) {
       if (!has[m]) continue;
-      if (exceedsPlanned(totals[m], totals.planned)) {
+      if (exceedsPlanned(totals[m], totals.planned, totalsSlack(lines, 'planned', m))) {
         alerts.push({ level: 'danger', message: `Dépassement : le total ${MEASURE_FR[m]} (${money(totals[m])}) dépasse le total prévu (${money(totals.planned)}) de ${money(roundAmount(totals[m] - totals.planned))}.` });
       } else if (config.warningRatio !== undefined && totals.planned > 0 && totals[m] >= config.warningRatio * totals.planned) {
         alerts.push({ level: 'warning', message: `Seuil d’alerte atteint : le total ${MEASURE_FR[m]} (${money(totals[m])}) atteint ${Math.round((totals[m] / totals.planned) * 100)} % du prévu (seuil : ${Math.round(config.warningRatio * 100)} %).` });
@@ -371,8 +374,9 @@ function budgetIndicator(prepared: Prepared, lines: BudgetLineLite[], transfers:
   }
   const envelopeValue = config.envelopeField ? trackedEnvelope(vat, numOf(project.fields, config.envelopeField)) : null;
   if (config.envelopeField && envelopeValue !== null) {
+    const all = { ...converted, envelope: vat && vat.entered !== vat.tracked && vat.rate !== 0 ? 1 : 0 };
     for (const m of ['planned', 'committed', 'actual'] as const) {
-      if (has[m] && totals[m] > envelopeValue) {
+      if (has[m] && exceeds(totals[m], envelopeValue, slackBetween(all, m, 'envelope'))) {
         alerts.push({ level: 'danger', message: `Le total ${MEASURE_FR[m]} (${money(totals[m])}) dépasse « ${prepared.envelopeLabel} » (${money(envelopeValue)}).` });
       }
     }
@@ -396,6 +400,7 @@ function budgetIndicator(prepared: Prepared, lines: BudgetLineLite[], transfers:
     actual: has.actual ? totals.actual : null,
     entered: (['planned', 'committed', 'actual'] as const).filter((m) => has[m] && lines.some((l) => l[m] !== null)),
     overrun,
+    ...(converted ? { converted } : {}),
     alerts: alerts.map((a) => a.message),
     // CH-180 (D-271, réponse 21) : sorte la plus forte des lignes comptées, lue sur leur `kind` — jamais sur le texte d'une alerte.
     paidOverrunKind: lines.some((l) => l.paidOverrun?.kind === 'paid_overrun') ? 'paid_overrun' : lines.some((l) => l.paidOverrun?.kind === 'paid_overrun_optional') ? 'paid_overrun_optional' : null,
@@ -414,6 +419,7 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
   // D-1151 : mêmes montants, dans la même base HT ou TTC, que le budget du projet.
   const vat = prep.budgetCfgByType.size ? vatOf(project.fields) : null;
   const items = trackedItems(def, input.items, vat);
+  const turned = convertedIds(def, input.items, vat);
   const live = items.filter((i) => !i.deletedAt);
   // Audit US-036 (D-335) : mêmes montants comptés que le budget du projet (pièces d'achat liées à la place de la saisie).
   const pieces = prep.budgetCfgByType.size ? toBudgetExtra(procurementBudgetFeed(def, resolveProcurementConfig(def), input.items, vat)).lines : undefined;
@@ -426,6 +432,7 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
   let lateMilestone: PortfolioItemRef | null = null;
   const riskRows = new Map<string, RiskRowLite[]>();
   const moves = prep.finance.config?.budget ? computeTransfers(def, prep.finance.config.budget, items) : { transfers: null, net: new Map<string, number>() };
+  const moved = convertedMoves(moves.transfers, turned);
   const budgetLines: BudgetLineLite[] = [];
 
   for (const i of live) {
@@ -480,10 +487,11 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
     const bc = prep.budgetCfgByType.get(i.typeKey);
     if (bc && category !== 'cancelled') {
       const { planned, initial } = plannedOf(bc, i.fields, moves.net.get(i.id));
-      const { committed, actual } = countedAmounts(pieces?.[i.id], bc, { committed: numOf(i.fields, bc.committedField), actual: numOf(i.fields, bc.actualField) });
-      const paid = linePaidOverrun(bc, i.fields, committed, actual, slot?.type, vat ? VAT_SLACK : 0);
+      const { committed, actual, counted } = countedAmounts(pieces?.[i.id], bc, { committed: numOf(i.fields, bc.committedField), actual: numOf(i.fields, bc.actualField) });
+      const converted = lineRoundings({ planned, committed, actual }, turned.has(i.id), moved.get(i.id) ?? 0, pieces?.[i.id], counted);
+      const paid = linePaidOverrun(bc, i.fields, committed, actual, slot?.type, slackBetween(converted, 'committed', 'actual'));
       const kind = paidOverrunAlertKind(paid);
-      budgetLines.push({ ref: i.ref, title: i.title, typeKey: i.typeKey, planned, initial, committed, actual, overruns: lineOverruns({ planned, committed, actual }), paidOverrun: paid && kind ? { kind, computed: paid.computed, required: paid.required } : null });
+      budgetLines.push({ ref: i.ref, title: i.title, typeKey: i.typeKey, planned, initial, committed, actual, overruns: lineOverruns({ planned, committed, actual }, converted), converted, paidOverrun: paid && kind ? { kind, computed: paid.computed, required: paid.required } : null });
     }
   }
   overdue.sort(byDateThenRef);

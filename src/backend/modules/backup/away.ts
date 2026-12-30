@@ -11,7 +11,6 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fsErrorMessage } from '../../../core/backup/errors';
 import { PosError } from '../../../core/contracts/errors';
-import { formatSize } from '../../../core/domain/text';
 import { awayFromQueue } from '../../shared/call-place';
 import { stampSync } from '../../shared/files-io';
 import { sharedFolders } from '../../shared/folders';
@@ -26,9 +25,9 @@ import { temporaryFolder } from '../../util/private-dir';
 import { isSilent } from '../../util/temp-files';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { ModuleContext } from '../types';
-import { FREE_SPACE_MARGIN_BYTES, freeSpace } from './archive';
 import { cancelledError, cleanStaleTemps, finishTemp, writeMarker, type RunControl } from './operation';
 import { peekPosencHeader } from './posenc-header';
+import { FREE_SPACE_MARGIN_BYTES, freeSpace, roomPhrase } from './room';
 import { ON_DISK, type Sight } from './rotation';
 import { detectSyncedFolder, type SyncedFolder } from './synced-folder';
 
@@ -59,7 +58,7 @@ export function requireRoom(bytes: number, action: string, wayOut = 'Libérez de
   if (free === null || free >= bytes + FREE_SPACE_MARGIN_BYTES) return;
   throw new PosError(
     'VALIDATION',
-    `Il manque de la place sur ce poste pour ${action} : il faut ${formatSize(bytes + FREE_SPACE_MARGIN_BYTES)}, il reste ${formatSize(free)}. Rien n’a été écrit. ${wayOut}`,
+    `Il manque de la place sur ce poste pour ${action} : ${roomPhrase(bytes, free)}. Rien n’a été écrit. ${wayOut}`,
     { code: 'ENOSPC', required: bytes, available: free, stationFull: true },
   );
 }

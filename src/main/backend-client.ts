@@ -32,7 +32,7 @@ export interface BackendClientDeps {
   extensionHost: ExtensionHost;
   nodeHost: NodeProcessHost;
   /** SAP-06 : lecteur du texte des PDF en bac à sable (`pdf-text-host.ts`) ; absent : la partie locale lit par son processus séparé. */
-  pdfTextReader?: { read(bytes: Uint8Array): Promise<unknown> };
+  pdfTextReader?: { read(bytes: Uint8Array): Promise<unknown>; readXml(bytes: Uint8Array): Promise<unknown> };
   /** D-652 : proxy réglé dans Windows pour une origine (`proxy-finder.ts`) ; absent : liaison directe. */
   findProxy?: (origin: unknown) => Promise<string>;
   /** SAP-06 : sections OneNote et export XLSB en bac à sable (`received-file-hosts.ts`) ; absents : la lecture est refusée. */
@@ -87,6 +87,7 @@ export class BackendClient {
     // SAP-06 : sans lecteur ici, la partie locale reçoit « illisible » plutôt qu'une lecture hors bac à sable cachée.
     const pdfTextReader = deps.pdfTextReader;
     peer.handle<{ bytes: Uint8Array }>('pdf.text', ({ bytes }) => (pdfTextReader ? pdfTextReader.read(Uint8Array.from(bytes)) : { ok: false, error: 'unreadable' }));
+    peer.handle<{ bytes: Uint8Array }>('pdf.xml', ({ bytes }) => (pdfTextReader ? pdfTextReader.readXml(Uint8Array.from(bytes)) : { ok: false, error: 'unreadable' }));
     const { readOne, convertXlsb, readOdb, readScan } = deps;
     const unavailable: SealedOutcome = { ok: false, reason: 'stopped' };
     peer.handle<{ input: OnePageInput; timeoutMs: number }>('one.read', ({ input, timeoutMs }) => (readOne ? readOne({ mode: input.mode, module: Uint8Array.from(input.module), input: Uint8Array.from(input.input) }, { timeoutMs }) : unavailable));

@@ -735,7 +735,7 @@ export function dossierCheckText(c: DossierCheckCounts): string {
 export function dossierSizeRefusal(s: { declared: number; max: number; free: number | null; needed: number; margin: number }): string | null {
   if (s.declared > s.max) return `Cette archive déclare ${formatSize(s.declared)}, au-delà de la taille maximale admise (${formatSize(s.max)}) : rien n’a été lu ni écrit.`;
   if (s.needed > 0 && s.free !== null && s.free < s.needed + s.margin) {
-    return `Espace disque insuffisant pour la copie de l’archive : ${formatSize(s.needed)} nécessaires, ${formatSize(s.free)} disponibles. Rien n’a été écrit.`;
+    return `Espace disque insuffisant pour la copie de l’archive : il faut ${formatSize(s.needed + s.margin)}, il reste ${formatSize(s.free)}. Rien n’a été écrit.`;
   }
   return null;
 }

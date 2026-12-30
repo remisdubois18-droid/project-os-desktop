@@ -8,13 +8,13 @@ import { compareSummaries } from '../../../core/meetings/order';
 import { dayInWords, weekdayOf } from '../../components/dates';
 import { MeetingTime } from '../../components/MeetingTime';
 import { plural } from '../../components/text';
-import type { MeetingSummary } from '../../../core/contracts/api/meetings';
+import type { MeetingHere } from '../../../core/meetings/here';
 import { weekDays, workRows, type MyWork, type MyWorkRow, type ProjectWork } from './data';
 
 export interface WeekDay {
   date: string;
   due: MyWorkRow[];
-  meetings: { p: ProjectWork; m: MeetingSummary }[];
+  meetings: { p: ProjectWork; m: MeetingHere }[];
   off: boolean;
 }
 
@@ -49,8 +49,10 @@ export function WeekStrip({
     <section className="my-work-week" aria-label="Les sept prochains jours" data-testid="my-work-week">
       <ol className="my-work-days">
         {days.map((d, i) => {
+          const due = d.due.filter(({ e }) => !e.dateLabel);
           const parts = [
-            d.due.length > 0 ? plural(d.due.length, 'échéance', 'échéances') : null,
+            due.length > 0 ? plural(due.length, 'échéance', 'échéances') : null,
+            d.due.length > due.length ? plural(d.due.length - due.length, 'prévu', 'prévus') : null,
             d.meetings.length > 0 ? plural(d.meetings.length, 'réunion', 'réunions') : null,
           ].filter(Boolean);
           const body = (
@@ -87,7 +89,7 @@ export function WeekStrip({
               {open.meetings.map(({ p, m }) => (
                 <li key={m.item.id} className="cockpit-entry">
                   <button type="button" className="link-button" onClick={() => onMeeting(p.project.id, m.item.id)}>
-                    <MeetingTime hours={m.hours} />
+                    <MeetingTime hours={m.hours} away={m.away} />
                     <span className="ref">{qualifiedRef(p.project, m.item.ref)}</span> {m.item.title}
                   </button>
                   <span className="small muted">Réunion · {p.project.name}</span>
@@ -98,7 +100,7 @@ export function WeekStrip({
                   <button type="button" className="link-button" onClick={() => onOpen(p.project.id, e.id)}>
                     <span className="ref">{qualifiedRef(p.project, e.ref)}</span> {e.title}
                   </button>
-                  <span className="small muted">{['À rendre', p.project.name, e.assignee].filter(Boolean).join(' · ')}</span>
+                  <span className="small muted">{[e.dateLabel ?? 'À rendre', p.project.name, e.assignee].filter(Boolean).join(' · ')}</span>
                 </li>
               ))}
             </ul>

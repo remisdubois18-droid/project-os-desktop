@@ -134,6 +134,9 @@ export function compareItemsByRank(a: RankedItem, b: RankedItem): number {
   return compareRank(ra, rb) || refNumber(a.ref) - refNumber(b.ref) || compareRank(a.typeKey, b.typeKey) || compareRank(a.id, b.id);
 }
 
+/** Rang de planning d'un projet neuf (D-1228) : dans l'ordre donné, et avant tout élément créé ensuite, dont la place vient de sa référence. */
+export const rankAhead = (index: number): string => '0'.repeat(8) + rankFromIndex(index + 1).slice(-4);
+
 /** Élément rangé dans le planning (D-945) : sa place choisie, sinon celle de sa référence. */
 export interface PlanRankedItem {
   id: string;

@@ -54,6 +54,7 @@ const preview = (sendsOutside: boolean) =>
     dataSent: ['le fichier audio « comite.wav » (2 Ko)'],
     url: 'https://stt.example/v1/audio/transcriptions',
     maxUploadBytes: 1,
+    timed: true,
     fingerprint: 'f',
   }) as never;
 const service = { choices: [{ id: 's1', label: 'Service', embedded: false }], choiceId: 's1' };

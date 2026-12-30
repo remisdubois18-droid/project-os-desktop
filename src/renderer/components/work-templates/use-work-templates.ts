@@ -12,7 +12,7 @@ const isTemplateNotice = (n: { entityKind: string; entityId: string }[]) => n.so
 export const useWorkTemplates = (kind?: WorkTemplateKind, includeArchived = false) =>
   useQuery(() => call('worktemplate.list', { ...(kind ? { kind } : {}), ...(includeArchived ? { includeArchived } : {}) }), [kind, includeArchived], isTemplateNotice);
 
-const PARTS: Record<WorkTemplateKind, [string, string]> = { page: ['paragraphe', 'paragraphes'], report: ['encart', 'encarts'], survey: ['question', 'questions'], task: ['élément', 'éléments'] };
+const PARTS: Record<WorkTemplateKind, [string, string]> = { page: ['paragraphe', 'paragraphes'], report: ['encart', 'encarts'], survey: ['question', 'questions'], task: ['élément', 'éléments'], abacus: ['taille', 'tailles'] };
 /** « 4 questions ». */
 export const partsOf = (t: { kind: WorkTemplateKind; parts: number }): string => plural(t.parts, ...PARTS[t.kind]);
 /** Sous le nom d'un modèle, dans une fenêtre de création. */

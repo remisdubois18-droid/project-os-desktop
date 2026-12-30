@@ -28,6 +28,8 @@ export interface CockpitEntry {
   stateLabel: string | null;
   /** Date utile à l'affichage (échéance, date de réunion…), AAAA-MM-JJ. */
   date: string | null;
+  /** Nom de la date quand elle n'est pas une échéance (« Date prévue ») : elle ne se dit ni en retard, ni à reporter (D-1225). */
+  dateLabel?: string;
   assignee: string | null;
   /** Heures de la prochaine réunion, si elles sont données au calcul ; absentes : journée entière, ou autre élément. */
   hours?: MeetingHours;
@@ -112,7 +114,8 @@ export function openDue(def: MethodDefinition, items: readonly Item[]): (Cockpit
 /** Ordre des références, créé une seule fois (EC-19, R-5) : même ordre que `localeCompare(…, 'fr', { numeric: true })`. */
 const REF_ORDER = new Intl.Collator('fr', { numeric: true });
 
-function byDateThenRef(a: CockpitEntry, b: CockpitEntry): number {
+/** Par date, sans date à la fin, puis par référence. */
+export function byDateThenRef(a: CockpitEntry, b: CockpitEntry): number {
   if (a.date !== b.date) return (a.date ?? '9999') < (b.date ?? '9999') ? -1 : 1;
   return REF_ORDER.compare(a.ref, b.ref);
 }
@@ -252,7 +255,7 @@ export function progressTotal(progress: readonly TypeProgress[]): { done: number
 }
 
 /**
- * Phrase d'explication de l'avancement (FUN-N23, D-422), au survol des trois écrans qui le montrent (tableau de bord, portefeuille,
+ * Phrase d'explication de l'avancement (FUN-N23, D-422), dépliée au tableau de bord, au survol ailleurs (portefeuille,
  * liste des projets) : « Avancement : éléments terminés (actions, documents et jalons), parmi ceux qui ne sont pas annulés. Les autres
  * éléments (parties prenantes, marchés…) n'y entrent pas. » (tournure neutre : « éléments » porte l'accord, quel que soit le genre des types).
  */
@@ -337,7 +340,7 @@ export function computeCockpit(def: MethodDefinition, items: Item[], today: stri
     .map((i) => {
       const type = findType(def, i.typeKey);
       const messages = type ? evaluateRules(type, { title: i.title, state: i.state, fields: i.fields }).warnings.map((w) => w.message) : [];
-      return { ...cockpitEntry(def, i, roleDate(type, i.fields, 'due')), messages };
+      return { ...cockpitEntry(def, i, dueOr(def, i, roleDate(type, i.fields, 'due'))), messages };
     })
     .filter((e) => e.messages.length > 0)
     .sort(byDateThenRef);

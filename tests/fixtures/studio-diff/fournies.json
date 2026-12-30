@@ -344,6 +344,12 @@
       "~ Description de la méthode : modification"
     ]
   },
+  "builtin.board@1.2.0→1.3.0": {
+    "synthese": "~ 1 type d’élément modifié",
+    "detail": [
+      "~ Type d’élément « Carte » modifié : contrôles modifiés"
+    ]
+  },
   "builtin.simple@1.15.0→1.16.0": {
     "synthese": "+ 1 nouveau type d’élément, ~ 3 types d’éléments modifiés, + 25 nouveaux champs, ~ 2 champs modifiés, + 1 nouveau réglage, ~ 1 réglage modifié",
     "detail": [

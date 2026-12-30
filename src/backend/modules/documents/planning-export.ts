@@ -80,10 +80,10 @@ export async function exportProjectPlanXml(ctx: ModuleContext, p: ApiParams<'doc
   } catch {
     calendar = null;
   }
-  const reference = p.baselineId ? referenceSpans(def, await ctx.app.call('baselines.compare', { projectId: p.projectId, baselineId: p.baselineId }), projectItems) : null;
+  const reference = p.baselineId ? referenceSpans(await ctx.app.call('baselines.compare', { projectId: p.projectId, baselineId: p.baselineId, typeKeys: view.typeKeys }), projectItems) : null;
   const plan = planningToMspdi({ def, viewItems, projectItems, links, calendar, reference, today: toIsoDate(new Date(session.now())) });
   if (plan.tasks.length === 0) throw new PosError('VALIDATION', 'Aucune tâche datée à exporter.');
-  const xml = mspdiXml({ name: `${portableFileName(detail.project.name, 'Planning', 120)}.xml`, title: detail.project.name, tasks: plan.tasks, resources: plan.resources, startDate: plan.startDate });
+  const xml = mspdiXml({ name: `${portableFileName(detail.project.name, 'Planning', 120)}.xml`, title: detail.project.name, tasks: plan.tasks, resources: plan.resources, startDate: plan.startDate, calendar: plan.calendar });
   // Relecture par la lecture de l'import : le fichier écrit est celui que Project OS sait relire, tâche pour tâche.
   const reread = parseMspdi(xml);
   if (reread.issues.length > 0 || reread.tasks.length !== plan.tasks.length) {

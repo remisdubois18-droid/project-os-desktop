@@ -27,7 +27,10 @@ vi.mock('../../src/renderer/components/runsheet-steps', async (orig) => ({ ...(a
 vi.mock('../../src/renderer/features/reminders/data', async (orig) => ({ ...(await orig<object>()), loadRemindersShared: () => world.projects() }));
 vi.mock('../../src/renderer/features/reminders/PersonalSection', async (orig) => ({ ...(await orig<object>()), useDueReminders: () => world.personal }));
 vi.mock('../../src/renderer/features/reminders/BookingClashes', async (orig) => ({ ...(await orig<object>()), useBookingClashes: () => world.clashes }));
+// Les fiches de fournisseurs changées (D-1207) ont leurs propres essais.
+vi.mock('../../src/renderer/features/reminders/SupplierChanges', async (orig) => ({ ...(await orig<object>()), useSupplierChanges: () => ({ data: { changes: [], to: '' }, error: null, loading: false, reload: () => undefined }) }));
 vi.mock('../../src/renderer/features/reminders/ConnectionChanges', async (orig) => ({ ...(await orig<object>()), useConnectionChanges: () => ({ data: [], error: null, loading: false, reload: () => undefined }) }));
+vi.mock('../../src/renderer/features/reminders/AutoStops', async (orig) => ({ ...(await orig<object>()), useAutoStops: () => [] }));
 
 const { ReminderCenter, ReminderPanel } = await import('../../src/renderer/features/reminders/ReminderCenter');
 const { PersonalSection } = await import('../../src/renderer/features/reminders/PersonalSection');

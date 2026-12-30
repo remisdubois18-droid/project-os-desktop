@@ -42,6 +42,8 @@ export interface WorkspaceInfo {
    * seule personne à la fois ; le travail à plusieurs n'est pas pris en charge.
    */
   networkShare: boolean;
+  /** Vrai si l'espace est rangé dans le dossier où Project OS est installé (D-1300) : avertissement non bloquant, à déplacer. */
+  inProgramFolder?: true;
 }
 
 /**
@@ -107,9 +109,11 @@ export interface ShippedComponent {
   note: string | null;
 }
 
-/** Ce que l'onglet « Logiciels libres » de l'Aide montre. */
+/** Ce que l'onglet « Licences » de l'Aide montre. */
 export interface ShippedComponents {
   components: ShippedComponent[];
+  /** `LICENCE-PROJECT-OS.txt` : licence de Project OS lui-même (D-1252). */
+  licence: string;
   /** `LOGICIELS-LIBRES.txt` : codes sources et droits accordés. */
   freeSoftware: string;
   /** `THIRD_PARTY_NOTICES.txt` : textes des licences. */
@@ -821,6 +825,8 @@ export interface BaselineItem {
   start: string | null;
   due: string | null;
   fields: FieldValues;
+  /** Élément parent au jour de la référence (D-1235) ; absent d'une référence enregistrée avant la 0.10.11. */
+  parentId?: Id | null;
 }
 
 /** Référence approuvée du projet : instantané immuable du périmètre et du planning. */
@@ -897,6 +903,15 @@ export interface BaselineComparison {
     title: string;
     changes: { field: string; label: string; baseline: unknown; current: unknown; days?: number }[];
   }[];
+  /** Planning tel que la référence le montrait (D-1235), d'après elle seule. */
+  plan: BaselinePlan;
+}
+
+export interface BaselinePlan {
+  /** Barre de chaque élément daté ; un parent va du premier au dernier jour de ses sous-éléments d'alors. */
+  bars: { id: Id; start: string; end: string }[];
+  /** Dernier jour du planning, annulés d'alors exclus ; `null` : rien de daté. */
+  finish: string | null;
 }
 
 /* ------------------------------------------------------------------- Liens */
@@ -987,6 +1002,12 @@ export interface ProposalExpected {
   state?: string | null;
 }
 
+/** Lien ajouté par une modification (D-1355) : `depends_on`, l'objet visé attend `toId` ; `relates`, les deux sont reliés. */
+export interface ProposedLink {
+  toId: Id;
+  kind: 'depends_on' | 'relates';
+}
+
 /**
  * Proposition d'objet (action, décision…) issue d'une réunion, d'un import ou d'une IA.
  * Elle n'entre dans les registres officiels qu'après acceptation explicite par un humain (D-08).
@@ -1003,9 +1024,10 @@ export interface Proposal {
   targetTypeKey: string;
   /**
    * Création : titre et valeurs de l'objet à créer. Modification : titre (nouveau si modifié, sinon actuel) et valeurs
-   * nouvelles des seuls champs modifiés. Transition : titre de l'objet, aucun champ.
+   * nouvelles des seuls champs modifiés. Transition : titre de l'objet, aucun champ. Modification qui porte `link` : le
+   * lien à ajouter, et rien d'autre (D-1355).
    */
-  payload: { title: string; fields: FieldValues };
+  payload: { title: string; fields: FieldValues; link?: ProposedLink };
   status: ProposalStatus;
   createdAt: Timestamp;
   createdBy: string;

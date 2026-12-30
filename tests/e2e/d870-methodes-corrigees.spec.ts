@@ -25,8 +25,8 @@ test('recette, retards, dépendances et suivi des livrables des méthodes fourni
     await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Methodes');
 
-    const projet = async (key: string, name: string): Promise<string> => {
-      const definition = METHOD_LIBRARY.filter((e) => e.definition.key === key).at(-1)?.definition;
+    const projet = async (key: string, name: string, version?: string): Promise<string> => {
+      const definition = METHOD_LIBRARY.filter((e) => e.definition.key === key && (!version || e.definition.version === version)).at(-1)?.definition;
       if (definition) await api(page, 'methods.importDefinition', { definition });
       return (await api<{ id: string }>(page, 'projects.create', { name, methodKey: key, fields: {} })).id;
     };
@@ -37,13 +37,15 @@ test('recette, retards, dépendances et suivi des livrables des méthodes fourni
       await ouvrirProjet(page, name);
     };
 
-    // 1. Cycle en V : la page vide ne parle pas de campagnes ; l'exigence et son essai sont dans la matrice.
-    const v = await projet('pret.cycle_v', 'Portail en V');
+    // 1. Cycle en V 2.6.0, sans campagnes (la 2.7.0 en a, D-1232) : la page vide ne parle pas de campagnes ; l'exigence et son essai sont dans la matrice.
+    const v = await projet('pret.cycle_v', 'Portail en V', '2.6.0');
     await ouvre('Portail en V');
     await ongletProjet(page, 'Recette', { exact: true });
     const recette = page.locator('[data-quality="onglet"]');
     await expect(recette).toBeVisible();
-    await expect(recette).not.toContainText(/campagne/i);
+    await expect(recette.locator('[data-quality="vide"]')).toBeVisible();
+    await expect(recette.locator('[data-quality="vide"]')).not.toContainText(/campagne/i);
+    await expect(recette.locator('[data-method-update="quality"]')).toContainText('La version 2.7.0 de la méthode ajoute ici : les campagnes.');
     await shot(page, 'd870-cycle-v-depart');
     const exigence = await cree(v, 'exigence', 'Répondre en deux secondes');
     const essai = await cree(v, 'cas_test', 'Mesurer le temps de réponse', { exigence: exigence.id, niveau: 'validation' });
@@ -52,13 +54,15 @@ test('recette, retards, dépendances et suivi des livrables des méthodes fourni
     await expect(page.locator('[data-quality="vide"]')).toHaveCount(0);
     await shot(page, 'd870-cycle-v-matrice');
 
-    // 2. Méthode par phases : « + Exigence » ouvre la fenêtre de création ; la matrice paraît ensuite.
+    // 2. Méthode par phases : « + Campagne de recette » est le bouton principal, « Exigence » vient dans « Autre élément… » (D-1289) ; la matrice paraît ensuite.
     await projet('builtin.phases', 'Site par phases');
     await ouvre('Site par phases');
     await ongletProjet(page, 'Recette', { exact: true });
     await expect(page.locator('[data-quality="vide"]')).toContainText('Aucune campagne, anomalie ouverte ni réserve');
     await shot(page, 'd870-phases-vide');
-    await page.getByRole('button', { name: '+ Exigence', exact: true }).click();
+    await expect(page.getByRole('button', { name: '+ Campagne de recette', exact: true })).toBeVisible();
+    await page.getByTestId('create-other').click();
+    await page.getByRole('menuitem', { name: 'Exigence', exact: true }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Énoncé').fill('Fonctionner sans réseau');
     await dialog.getByRole('button', { name: 'Créer', exact: true }).click();

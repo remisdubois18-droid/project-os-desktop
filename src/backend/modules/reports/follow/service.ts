@@ -6,6 +6,7 @@ import { extname } from 'node:path';
 import type { FollowContent, FollowLine, FollowOptions, FollowPage } from '../../../../core/contracts/api/reports';
 import { PosError } from '../../../../core/contracts/errors';
 import { progressTotal, typeProgress } from '../../../../core/domain/cockpit';
+import { lastDay } from '../../../../core/domain/last-day';
 import { buildReportSnapshot, followContent, FOLLOW_DEFAULTS } from '../../../../core/reports';
 import { editionsOutOfProgress } from '../../../../core/reports/edition-progress';
 import type { BackendApp } from '../../../app/backend-app';
@@ -114,6 +115,10 @@ export class FollowPageService {
       snapshot: snap.snapshot,
       progress: progressTotal(typeProgress(def, items, editionsOutOfProgress(def, items, editionDocumentIdsOf(this.s, projectId)))).ratio,
       latest: latest?.report ?? null,
+      until: new Map(items.flatMap((i) => {
+        const last = lastDay(def, i);
+        return last && last.end > last.start ? [[i.id, last.end] as const] : [];
+      })),
       options,
     });
   }

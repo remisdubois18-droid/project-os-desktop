@@ -446,11 +446,12 @@ La demande avance ensuite depuis sa fiche :
 Une demande approuvée ou rejetée ne change plus de statut. Pour revenir sur la décision, créez une autre demande.
 
 **À savoir :** la méthode « Management de projet » a aussi des demandes de changement. Leurs impacts restent à régler dans le Studio, comme
-expliqué plus bas. Une méthode sans demande de changement ne montre ni **Changements**, ni **Suivi des changements**, ni **Références du planning**.
+expliqué plus bas. Une méthode sans demande de changement ne montre ni **Changements**, ni **Références du planning**.
 
 ### Suivre les demandes et leur effet
 
-Dans **Risques et décisions**, **Suivi des changements** montre ce qui attend une réponse et ce que les changements coûtent.
+Dans **Risques et décisions**, ouvrez **Changements**, affichage **À décider et effets**. Il montre ce qui attend une réponse et ce que les
+changements coûtent. Le menu **Complet** l’appelle **Suivi des changements**.
 
 En tête :
 
@@ -539,7 +540,7 @@ L’enveloppe passe à 11 000 €. Les autres lignes du [budget](06-risques-budg
 - Si l’enveloppe du projet n’est pas remplie, seule la ligne est créée. La page le dit.
 - **Annuler** est proposé tant que vous restez sur la page. Une ligne modifiée depuis est gardée, avec l’enveloppe relevée.
 - Une enveloppe changée à la main entre-temps n’est pas touchée.
-- Une demande ne se reporte qu’une fois au budget.
+- Une demande ne se reporte qu’une fois au budget. Pour recommencer, supprimez d’abord la ligne créée.
 
 ### Choisir l’effet d’une économie
 
@@ -637,9 +638,12 @@ Ce que la rubrique contient dépend de la méthode :
 | Méthode | Recette |
 | --- | --- |
 | **Méthode par phases** | Complète : exigences, cas de test, campagnes, exécutions, anomalies et réserves |
-| **Cycle en V** | Exigences, cas de test, anomalies et réserves, sans campagnes |
+| **Cycle en V** | Complète, elle aussi, depuis sa version 2.7.0 ; les versions d’avant n’ont pas de campagnes |
 | Autres méthodes prêtes à l’emploi | Les réserves seulement |
 | Méthode simple, Méthode vierge, Tableau libre | Pas de rubrique **Recette** |
+
+Votre projet est déjà commencé, et sa recette n’a pas de campagnes ? Cliquez sur **Ajouter une rubrique…**, sous le menu du projet,
+puis choisissez **Recette : campagnes et résultats**. Vos exigences, vos cas de test et vos anomalies restent en place.
 
 ### Les mots de la recette
 
@@ -650,10 +654,10 @@ Ce que la rubrique contient dépend de la méthode :
 
 ### Préparer et dérouler une campagne
 
-Les cas de test, les campagnes et les anomalies se créent depuis le **Tableau de bord** du projet, avec **Autre élément…**, à côté de **+ Action**.
+Tout se crée depuis **Recette** : le bouton **+ Campagne de recette**, puis **Autre élément…** pour un cas de test, une exigence ou une anomalie.
 
 1. Créez vos **Cas de test** : ce qui est vérifié, le scénario et le **Résultat attendu**.
-2. Créez une **Campagne de recette**, avec ses dates et son périmètre.
+2. Créez une **Campagne de recette**, avec ses dates et son périmètre. Dans le **Cycle en V**, elle s’appelle **Campagne de tests**.
 3. Dans **Recette**, sous **Préparer une campagne**, choisissez la campagne et cochez les cas de test.
 4. Cliquez sur **Préparer 5 exécutions**. Le bouton dit le nombre. La page donne ensuite leurs références, par exemple « EX-1, EX-2 ».
 5. Cliquez sur **Dérouler les tests**. Le même bouton se trouve sous le nom de la campagne, dans le tableau **Campagnes**.
@@ -667,24 +671,37 @@ Les cas de test, les campagnes et les anomalies se créent depuis le **Tableau d
 Le tableau **Campagnes** compte alors les exécutions réussies, en échec, à exécuter et abandonnées.
 Il compte aussi les anomalies et les réserves ouvertes.
 
+Plus bas, **Anomalies ouvertes** les compte par gravité. Cliquez sur un nombre pour lire ces anomalies, puis sur l’une d’elles pour ouvrir sa fiche.
+
 **À savoir :**
 
 - **En échec** demande le résultat obtenu. **Rejouer** remet l’exécution à faire.
 - **Annuler**, dans la fenêtre des tests, défait le dernier résultat pendant dix minutes, avec l’anomalie créée.
 - Vous pouvez fermer la fenêtre et revenir plus tard : le bouton s’appelle alors **Reprendre les tests**.
-- Une anomalie déjà ouverte sur le même test est montrée. Une seconde n’est créée que si vous cochez la case.
+- Une anomalie déjà ouverte sur le même test est montrée. **En échec** n’en crée une seconde que si vous cochez la case.
 - Une pièce jointe ou un abandon se note dans la fiche de l’exécution : **Ouvrir la fiche** y mène.
-- Il faut une méthode qui a des campagnes, comme la **Méthode par phases**.
+- Il faut une méthode qui a des campagnes, comme la **Méthode par phases** ou le **Cycle en V**.
+- Dans le **Cycle en V**, le résultat obtenu est demandé aussi quand le test réussit.
 - Pour retrouver toutes les exécutions, choisissez le type **Exécution** dans la fenêtre de recherche.
 - Un cas de test déjà présent dans la campagne n’est pas ajouté une seconde fois.
 - **Annuler**, après la préparation, met les exécutions à la corbeille, sauf celles déjà modifiées.
+
+**Dans le Cycle en V, le cas de test suit.** Un cas de test y porte aussi un statut, que les fins d’étape lisent.
+Quand vous notez un résultat dans la fenêtre des tests, le cas de test prend le même statut et le même **Résultat obtenu**. La fenêtre le dit.
+
+- Seule compte la campagne la plus récente où ce test a déjà un résultat. Un résultat noté dans une campagne plus ancienne laisse le cas de
+  test comme il est.
+- La fiche du cas de test a une erreur, par exemple une exigence supprimée ? Le résultat est noté quand même, et la fenêtre dit ce qu’il faut
+  corriger.
+- **Annuler** rend aussi au cas de test son statut d’avant, sauf si quelqu’un l’a modifié depuis.
+- Un résultat noté depuis la fiche de l’exécution ne change pas le cas de test. Changez alors son statut dans sa fiche.
 
 ### Suivre les réserves de la recette
 
 Une réserve est un point qui reste à corriger. Le tableau **Réserves** les montre ouvertes, bloquantes et levées, avec leur origine.
 
 - **Exécutions en échec** liste ce qui a échoué. **Ouvrir une réserve** crée une réserve reliée à l’exécution et à sa campagne.
-  **Créer une anomalie…** ouvre l’anomalie déjà remplie, si aucune n’est ouverte sur ce test.
+  **Créer une anomalie…** ouvre une anomalie déjà remplie. Si une autre est ouverte sur ce test, la fenêtre vous la montre d’abord.
 - Pour lever une réserve ou la rendre bloquante, ouvrez sa fiche et cliquez sur **Levée** ou **Bloquante**.
 - **Réserves des décisions de jalon** reprend les réserves écrites dans une décision.
   **Suivre ces réserves…** en fait des réserves à lever une à une, chacune avec son action.
@@ -696,8 +713,8 @@ L’entreprise, les photos et l’endroit sur le plan se suivent dans **Réserve
 ### Faire le procès-verbal
 
 1. Dans le tableau **Campagnes**, cliquez sur **Procès-verbal** sur la ligne de la campagne.
-2. Écrivez la décision, sa date et les signataires.
-3. Générez le document. Il ne liste que les exécutions, les anomalies et les réserves de cette campagne.
+2. Écrivez la version recettée, la période, la décision, sa date et les signataires. Une case laissée vide devient « À rédiger » dans le document.
+3. Générez le document. Ses trois tableaux se remplissent tout seuls : vérifications, anomalies et réserves de cette campagne seulement.
 
 Le modèle « Procès-verbal de recette » est préparé tout seul la première fois. Voir [Documents et modèles](08-documents-modeles.md).
 
@@ -728,7 +745,7 @@ Pour changer un réglage déjà en place, choisissez de nouveau tous les rôles 
 Une exigence est ce que le projet doit respecter. La **Matrice de traçabilité** montre si chaque exigence est vérifiée.
 Elle paraît dans **Recette** dès que vous créez une exigence. Le **Cycle en V** et la **Méthode par phases** sont déjà réglés.
 
-1. Dans **Recette**, cliquez sur **+ Exigence** et écrivez ce que le résultat doit faire ou respecter.
+1. Dans **Recette**, cliquez sur **Autre élément…**, puis sur **Exigence**, et écrivez ce que le résultat doit faire ou respecter.
 2. Dans la fiche d’un cas de test, choisissez l’exigence qu’il vérifie.
 
 Pour chaque exigence, vous y lisez les cas de test, le dernier résultat, les anomalies, les actions et les réserves.
@@ -736,7 +753,7 @@ Elle signale aussi les exigences sans cas de test et les cas de test sans exigen
 
 **À savoir :**
 
-- Un cas de test jamais exécuté reste **À exécuter**. Dans le **Cycle en V**, qui n’a pas d’exécutions, son propre statut donne le résultat.
+- Un cas de test jamais exécuté reste **À exécuter**. Dans le **Cycle en V**, son propre statut donne alors le résultat.
 - Une exigence abandonnée ne paraît plus. Un cas de test abandonné ne compte pas.
 - Le dernier résultat vient de la campagne la plus récente, d’après sa date de fin, sinon sa date de début.
 - Votre méthode peut relier les anomalies au cas de test, et non à l’exécution. Une anomalie compte alors dans chaque campagne qui a ce cas.
@@ -744,7 +761,8 @@ Elle signale aussi les exigences sans cas de test et les cas de test sans exigen
 
 ## Suivre les livrables
 
-Dans **Documents**, **Suivi des livrables** montre où en est chaque livrable : à produire, à valider, validé, avec des réserves.
+Dans **Tâches**, ouvrez **Livrables**, affichage **À valider et à produire**. Il montre où en est chaque livrable : à produire, à valider,
+validé, avec des réserves. Dans le menu **Complet**, et avec certaines méthodes, c’est **Suivi des livrables**, dans **Documents**.
 Vous y remettez et validez un livrable sans ouvrir sa fiche.
 
 ### Préparer un livrable
@@ -859,7 +877,7 @@ Une fois le projet clôturé, vous avez deux boutons au même endroit :
 
 - Dans **Portefeuille**, rubrique **Projets**, les boutons **Actifs**, **Clôturés**, **Archivés** et **Tous** retrouvent ces projets.
 - **Sortir des archives** remet le projet parmi les projets clôturés. Rouvrez-le ensuite pour y travailler.
-- Les éléments d’un projet clôturé ne paraissent plus dans **Mon travail** ni dans les rappels.
+- Les éléments d’un projet clôturé ne paraissent plus dans **Mon travail** ni dans les rappels, sauf les suites que vous avez gardées.
 - Dans un [projet partagé](17-equipe.md), seule la personne responsable peut clôturer, rouvrir ou archiver.
 - Le menu du tableau [Kanban](19-kanban.md) permet aussi de clôturer et de rouvrir le projet.
 - Pour remettre le projet à lire, ou régler combien d’années le garder, voir [Espace de travail et sauvegarde](02-espace-sauvegarde.md).

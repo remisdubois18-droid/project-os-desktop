@@ -19,6 +19,7 @@
  */
 import { PosError } from '../../../core/contracts/errors';
 import { CONNECTOR_MAX_BYTES, type RemoteConfig } from '../../../core/contracts/api/connectors';
+import { httpRefusal } from '../../../core/connectors/http-refusal';
 import { keyTokenAuthorization } from '../../../core/connectors/key-token';
 import { checkEndpoint, hostOf } from '../../../core/providers/endpoint';
 import { TransportError, boundedFetch, type BoundedResponse } from '../../../core/providers/transport';
@@ -238,7 +239,8 @@ const send = exchange;
 /** Erreur HTTP lisible (jamais de secret ; le corps de la réponse n'est jamais repris). */
 function httpProblem(res: { status: number }, what: string): PosError {
   const s = res.status;
-  if (s === 401 || s === 403) return new PosError('CONFLICT', `${what} : accès refusé par le serveur (${s}). Vérifiez l’identifiant et le secret enregistrés. Rien n’a été modifié.`);
+  const refused = httpRefusal(s, 'le serveur', { login: 'Vérifiez l’identifiant et le secret enregistrés.', rights: 'Vérifiez les droits de ce compte à cette adresse.' });
+  if (refused) return new PosError('CONFLICT', `${what} : ${refused} Rien n’a été modifié.`);
   if (s >= 300 && s < 400) return new PosError('CONFLICT', `${what} : le serveur répond par une redirection (${s}), jamais suivie automatiquement. Vérifiez l’adresse. Rien n’a été modifié.`);
   if (s === 409) return new PosError('NOT_FOUND', `${what} : le dossier du fichier n’existe pas sur le serveur (409). Rien n’a été modifié.`);
   if (s === 412) return new PosError('CONFLICT', `${what} : le fichier a été modifié sur le serveur depuis sa lecture (412). Rien n’a été modifié ; relancez l’analyse.`);

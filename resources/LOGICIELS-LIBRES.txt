@@ -11,7 +11,10 @@ stipulation contraire de la licence de Project OS ; la licence de Project OS ne 
 - FFmpeg, livré avec Electron dans ffmpeg.dll — LGPL-2.1 ou ultérieure.
 - MPXJ 16.11.0 (lecteur des plannings .mpp) — LGPL-2.1 ou ultérieure. Texte : resources\mpp.
 - Lecteur OneNote (onenote_parser et ses dépendances sous MPL-2.0). Textes : resources\one\win32-x64\licenses.
-- Dictionnaires du correcteur (fr-FR, en-US) — licences : resources\dictionaries\LICENSES-hunspell_dictionaries.txt.
+- Dictionnaire français du correcteur (Dicollecte) — MPL-2.0. Avis et texte de la licence : resources\dictionaries
+  (README_fr_FR.txt et LICENSE-MPL-2.0.txt).
+- StdUtils 1.14 et Nsis7z 19.00, deux modules du programme d'installation, repris sans modification ; StdUtils reste aussi
+  dans le programme de désinstallation — LGPL-2.1 ou ultérieure. Texte : resources\THIRD_PARTY_NOTICES.txt.
 
 2. Autres logiciels libres
 
@@ -22,8 +25,12 @@ Bibliothèques de l'interface et de l'application (React, pdf.js, Lexical, Apach
 les autres), moteur de transcription (sherpa-onnx, ONNX Runtime, Silero VAD, modèles de séparation des voix) et base de
 données (SQLite3 Multiple Ciphers) : textes complets des licences dans resources\THIRD_PARTY_NOTICES.txt.
 Lecteurs de fichiers (Access, .mpp, .xlsb) : textes dans resources\access, resources\mpp et resources\sheetjs.
+Dictionnaire anglais du correcteur (SCOWL, de Kevin Atkinson) : avis de ses auteurs dans
+resources\dictionaries\README_en_US.txt. Autres avis de l'archive d'origine : LICENSES-hunspell_dictionaries.txt.
+Programme d'installation et de désinstallation (NSIS, avec ses modules UAC et WinShell) : textes dans
+resources\THIRD_PARTY_NOTICES.txt.
 Liste de tous les composants livrés, avec leur version et leur licence : resources\composants.cdx.json (format
-CycloneDX), publiée aussi à côté de l'installateur. Le tout se lit dans l'application : Aide, « Logiciels libres ».
+CycloneDX), publiée aussi à côté de l'installateur. Le tout se lit dans l'application : Aide, onglet « Licences ».
 
 Liste des mots de la clé de secours à imprimer : liste française de BIP-39 (projet python-mnemonic), sous licence MIT :
 
@@ -58,6 +65,9 @@ Téléchargez tous les fichiers dans un même dossier et extrayez-y chaque archi
 « sources-tierces » (index : SOURCES-TIERCES.txt ; empreintes : SHA256SUMS). Le même dossier peut aussi être fourni
 avec l'installateur, au même endroit. Les sources de MPXJ et du lecteur OneNote sont dans l'installateur lui-même
 (resources\mpp\sources et resources\one\win32-x64\sources).
+Les sources des deux modules du programme d'installation sont publiées par leurs auteurs :
+  StdUtils 1.14 : https://github.com/lordmulder/stdutils/archive/refs/tags/1.14.tar.gz
+  Nsis7z 19.00 : https://nsis.sourceforge.io/Nsis7z_plug-in
 
 Que Project OS ait été reçu en ligne ou autrement (copie, clé USB, partage), toute personne peut aussi obtenir ces
 sources sur simple demande écrite à l'éditeur de Project OS, déposée à l'adresse :
@@ -67,7 +77,7 @@ dernière diffusion de cette version.
 
 4. Droits accordés pour les bibliothèques sous LGPL
 
-Pour chaque bibliothèque livrée sous la licence GNU LGPL (version 2.1 ou 3, notamment MPXJ et FFmpeg), et par
+Pour chaque bibliothèque livrée sous la licence GNU LGPL (version 2.1 ou 3, notamment MPXJ, FFmpeg, StdUtils et Nsis7z), et par
 dérogation à toute stipulation contraire de la licence de Project OS, vous êtes autorisé à :
 - remplacer cette bibliothèque par une version modifiée, et modifier Project OS pour votre propre usage dans la mesure
   nécessaire pour qu'il emploie cette version modifiée ;

@@ -41,7 +41,7 @@ Le même guide se lit dans l’application : **Aide**, onglet **Guide complet**.
 | 6 | [Risques et budget](06-risques-budget.md) | Risques, décisions, budget, achats, temps passé |
 | 22 | [Exigences, preuves et formations](22-exigences-formations.md) | Certificats et assurances à renouveler, contrôles, inscriptions, convocations, invités et programme |
 | 23 | [Argent à recevoir](23-argent-a-recevoir.md) | Subventions, versements, factures aux clients, prix d’une journée, justificatifs |
-| 24 | [Réserves, visites et suites après la clôture](24-reserves-visites-suites.md) | Défauts à corriger, plan, compte rendu avec photos, garanties et contrats à suivre |
+| 24 | [Réserves, visites et suites après la clôture](24-reserves-visites-suites.md) | Défauts à corriger, plan, compte rendu avec photos, journal de chantier, garanties et contrats à suivre |
 | 7 | [Portefeuille](07-portefeuille.md) | Tous les projets ensemble : tâches, charge, demandes, rapports |
 | 14 | [Historique](14-historique.md) | Qui a fait quoi, et quand |
 
@@ -66,6 +66,7 @@ Le même guide se lit dans l’application : **Aide**, onglet **Guide complet**.
 | Fiche | Vous y trouvez |
 |---|---|
 | [Installer le petit serveur d’équipe](SERVEUR-EQUIPE.md) | Facultatif : une équipe peut aussi échanger par un dossier partagé |
+| [Modèles pour la protection des données](MODELES-RGPD.md) | Fiche du registre, analyse d’impact, information des participants : à compléter |
 | [Microsoft 365](../exploitation/microsoft-365-dsi.md) | Ce qu’il faut déclarer chez Microsoft avant de relier Outlook, OneDrive ou Planner |
 | [Google Agenda et Drive](../exploitation/google-administrateur.md) | Ce qu’il faut déclarer chez Google avant de relier un agenda ou un Drive |
 
@@ -77,6 +78,7 @@ expliqués dans le [lexique](LEXIQUE.md). Ce qui a changé se lit dans les [nouv
 ## Les images et les exemples
 
 Les images montrent des **projets d’exemple**, jamais de vraies données. Votre écran peut être un peu différent : thème
-sombre, fenêtre plus petite, méthode qui n’a pas les mêmes volets.
+sombre, fenêtre plus petite, méthode qui n’a pas les mêmes volets. Elles montrent le menu de gauche en entier. Au départ, il
+est rangé en groupes : cliquez sur un groupe pour l’ouvrir.
 
 Les méthodes, les seuils et les modèles cités sont des exemples. Vous pouvez les changer, ou vous en passer.

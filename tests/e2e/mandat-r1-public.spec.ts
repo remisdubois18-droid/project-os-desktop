@@ -145,7 +145,15 @@ test('r1-public (c) : fermeture brutale pendant la capture → « Enregistrement
       await arretBrutal(app);
       ({ app, page } = await launch(s, { fakeMedia: true }));
       await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace salle');
+      // D-1258 : dit dès l'ouverture, sur tout écran ; « Plus tard » le range, et la réunion le montre en tête.
+      const coupe = page.locator('[data-cut-recording]');
+      await expect(coupe).toContainText('L’enregistrement de « ');
+      await expect(coupe).toContainText('a été coupé');
+      if (geste === 'Supprimer') await shot(page, 'd1258-coupe');
+      await coupe.getByRole('button', { name: 'Plus tard' }).click();
+      await expect(coupe).toHaveCount(0);
       const r1 = await ouvrirTenue(page);
+      await expect(coupe).toContainText('L’enregistrement de cette réunion');
       // La reprise de séance peut être proposée : on projette par « Projeter » (ou par la reprise si elle est affichée).
       const reprise = r1.locator('[data-seance-reprendre]');
       let pub: Page;
@@ -159,6 +167,7 @@ test('r1-public (c) : fermeture brutale pendant la capture → « Enregistrement
       const panel2 = page.locator(`[data-recording-panel="${meetingId}"]`);
       await panel2.locator('[data-capture-interrupted]').getByRole('button', { name: geste, exact: true }).click();
       await expect(panel2.locator('[data-capture-interrupted]')).toHaveCount(0);
+      await expect(coupe).toHaveCount(0);
       await expect(bandeau(pub)).toBeHidden();
       await expect(r1.locator('[data-public-collecte]')).toHaveCount(0);
       const closed = pub.waitForEvent('close');

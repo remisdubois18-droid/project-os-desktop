@@ -139,30 +139,30 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   await expect(page.locator('.documents-formats-table tr[data-format="docm"]')).not.toContainText('EC-31');
   await expect(page.locator('.documents-formats-tech tr[data-format="docm"]')).not.toContainText('EC-31');
   const odt = page.locator('.documents-formats-tech tr[data-format="odt"][data-module="documents"]');
-  for (const op of ['import', 'generate', 'export']) await expect(odt.locator(`td[data-operation="${op}"]`)).toHaveText('couvert F3');
-  await expect(odt.locator('td[data-operation="preview"]')).toHaveText('couvert F1');
-  await expect(page.locator('.documents-formats-tech tr[data-format="one"][data-module="documents"] td[data-operation="import"]')).toHaveText(`partiel F1 — ${oneLimit}`);
-  await expect(page.locator('.documents-formats-tech tr[data-format="xlsb"][data-module="documents"] td[data-operation="export"]')).toHaveText(`partiel F2 — ${xlsbLimit}`);
+  for (const op of ['import', 'generate', 'export']) await expect(odt.locator(`td[data-operation="${op}"]`)).toHaveText('pris en charge : fidèle');
+  await expect(odt.locator('td[data-operation="preview"]')).toHaveText('pris en charge : texte seul');
+  await expect(page.locator('.documents-formats-tech tr[data-format="one"][data-module="documents"] td[data-operation="import"]')).toHaveText(`partiellement pris en charge : texte seul — ${oneLimit}`);
+  await expect(page.locator('.documents-formats-tech tr[data-format="xlsb"][data-module="documents"] td[data-operation="export"]')).toHaveText(`partiellement pris en charge : structure conservée — ${xlsbLimit}`);
   // Mission 4 (FMT-6) : formats importés comme pièce, texte lu.
-  await expect(page.locator('.documents-formats-tech tr[data-format="wordxml"] td[data-operation="preview"]')).toHaveText('couvert F1');
+  await expect(page.locator('.documents-formats-tech tr[data-format="wordxml"] td[data-operation="preview"]')).toHaveText('pris en charge : texte seul');
   // Mission 4 : texte enrichi natif ; binaires anciens par conversion (convertisseur facultatif).
-  await expect(page.locator('.documents-formats-tech tr[data-format="rtf"] td[data-operation="generate"]')).toHaveText('couvert F3');
-  await expect(page.locator('.documents-formats-tech tr[data-format="doc"] td[data-operation="import"]')).toHaveText('couvert F2 avec convertisseur');
-  await expect(page.locator('.documents-formats-tech tr[data-format="xlsx"][data-module="imports"] td[data-operation="import"]')).toHaveText('couvert F2');
-  await expect(page.locator('.documents-formats-tech tr[data-format="accdb"][data-module="imports"] td[data-operation="import"]')).toHaveText('couvert F2');
-  await expect(page.locator('.documents-formats-tech tr[data-format="odb"][data-module="imports"] td[data-operation="import"]')).toHaveText('couvert F2');
+  await expect(page.locator('.documents-formats-tech tr[data-format="rtf"] td[data-operation="generate"]')).toHaveText('pris en charge : fidèle');
+  await expect(page.locator('.documents-formats-tech tr[data-format="doc"] td[data-operation="import"]')).toHaveText('pris en charge avec convertisseur : structure conservée');
+  await expect(page.locator('.documents-formats-tech tr[data-format="xlsx"][data-module="imports"] td[data-operation="import"]')).toHaveText('pris en charge : structure conservée');
+  await expect(page.locator('.documents-formats-tech tr[data-format="accdb"][data-module="imports"] td[data-operation="import"]')).toHaveText('pris en charge : structure conservée');
+  await expect(page.locator('.documents-formats-tech tr[data-format="odb"][data-module="imports"] td[data-operation="import"]')).toHaveText('pris en charge : structure conservée');
   await expect(page.locator('.documents-formats-table tr[data-format="odb"][data-module="imports"] td[data-operation="import"]')).toContainText('pris en charge');
-  await expect(page.locator('.documents-formats-tech tr[data-format="ics"][data-module="connectors"] td[data-operation="import"]')).toHaveText('couvert F2');
-  await expect(page.locator('.documents-formats-tech tr[data-format="xlsx"][data-module="connectors"] td[data-operation="import"]')).toHaveText('couvert F2');
+  await expect(page.locator('.documents-formats-tech tr[data-format="ics"][data-module="connectors"] td[data-operation="import"]')).toHaveText('pris en charge : structure conservée');
+  await expect(page.locator('.documents-formats-tech tr[data-format="xlsx"][data-module="connectors"] td[data-operation="import"]')).toHaveText('pris en charge : structure conservée');
   // Lot R6 (chantier R), branché par L : planification importée (MPX, XML de projet).
-  await expect(page.locator('.documents-formats-tech tr[data-format="mpp"][data-module="imports"] td[data-operation="import"]')).toHaveText('partiel F2 — MPX et XML de projet ; MPP binaire seulement avec le lecteur facultatif préparé sur le poste (MPXJ 16.11.0, Java 21)'); // IMP-MPP (D-253)
-  await expect(page.locator('.documents-formats-tech tr[data-format="mpp"][data-module="documents"] td[data-operation="export"]')).toHaveText('partiel F2 — MPX et XML de projet seulement ; MPP binaire non pris en charge');
+  await expect(page.locator('.documents-formats-tech tr[data-format="mpp"][data-module="imports"] td[data-operation="import"]')).toHaveText('partiellement pris en charge : structure conservée — MPX et XML de projet ; MPP binaire seulement avec le lecteur facultatif préparé sur le poste (MPXJ 16.11.0, Java 21)'); // IMP-MPP (D-253)
+  await expect(page.locator('.documents-formats-tech tr[data-format="mpp"][data-module="documents"] td[data-operation="export"]')).toHaveText('partiellement pris en charge : structure conservée — MPX et XML de projet seulement ; MPP binaire non pris en charge');
   // Ligne `.vsdx` : export du graphe des dépendances couvert, libellé et case cohérents (MC19-L-1, MC19-L-4).
   await expect(page.locator('.documents-formats-table tr[data-format="vsdx"][data-module="documents"]')).toContainText('export du graphe des dépendances');
   const vsdx = page.locator('.documents-formats-tech tr[data-format="vsdx"][data-module="documents"]');
-  await expect(vsdx.locator('td[data-operation="export"]')).toHaveText('couvert F2');
-  await expect(vsdx.locator('td[data-operation="import"]')).toHaveText('couvert F1');
-  await expect(page.locator('.documents-formats-tech tr[data-format="mpp"][data-module="documents"] td[data-operation="preview"]')).toHaveText('partiel F1 — MPX et XML de projet seulement ; MPP binaire non pris en charge');
+  await expect(vsdx.locator('td[data-operation="export"]')).toHaveText('pris en charge : structure conservée');
+  await expect(vsdx.locator('td[data-operation="import"]')).toHaveText('pris en charge : texte seul');
+  await expect(page.locator('.documents-formats-tech tr[data-format="mpp"][data-module="documents"] td[data-operation="preview"]')).toHaveText('partiellement pris en charge : texte seul — MPX et XML de projet seulement ; MPP binaire non pris en charge');
   await page.getByLabel('État').selectOption('covered');
   // Mission 3 de L : variantes avec macros (.docm, .xlsm, .pptm), documents ODF à plat (.fodt, .fods, .fodp) et export
   // des vues de la méthode (.xlsx, .ods, .csv : module « Export des vues ») ; mission 4 : export PDF avec convertisseur,
@@ -170,19 +170,19 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   // (XML Word 2003, message, dessin, formule, diagramme), publication (aperçu et export PDF avec convertisseur).
   // Lot R6 : contacts (vCard) et planification (MPX, XML de projet) dans l'import ; aperçu d'un planning (Documents).
   await expect(page.locator('.documents-formats-table tbody tr')).toHaveCount(41);
-  for (const format of ['xlsx', 'ods', 'csv']) await expect(page.locator(`.documents-formats-tech tr[data-format="${format}"][data-module="views"] td[data-operation="export"]`)).toHaveText('couvert F2');
-  for (const format of ['docm', 'xlsm', 'pptm', 'fodt', 'fods', 'fodp']) await expect(page.locator(`.documents-formats-tech tr[data-format="${format}"][data-module="documents"] td[data-operation="generate"]`)).toHaveText('couvert F3');
+  for (const format of ['xlsx', 'ods', 'csv']) await expect(page.locator(`.documents-formats-tech tr[data-format="${format}"][data-module="views"] td[data-operation="export"]`)).toHaveText('pris en charge : structure conservée');
+  for (const format of ['docm', 'xlsm', 'pptm', 'fodt', 'fods', 'fodp']) await expect(page.locator(`.documents-formats-tech tr[data-format="${format}"][data-module="documents"] td[data-operation="generate"]`)).toHaveText('pris en charge : fidèle');
   await page.getByLabel('Famille').selectOption({ label: 'Tableur' });
   // Import CSV et XLSX, export CSV du journal (coordination, EC-45), classeur et tableur d'échange (connecteurs, M),
   // modèles de classeurs .xlsx, .xltx et .ods (documents, mission 2 du chantier L), .xlsm et .fods (mission 3), export
   // des vues en .xlsx, .ods et .csv ; .xls et .xlsb par conversion ; export .xlt ajouté après audit.
   await expect(page.locator('.documents-formats-table tbody tr')).toHaveCount(15);
-  for (const format of ['xlsx', 'xltx', 'ods']) await expect(page.locator(`.documents-formats-tech tr[data-format="${format}"][data-module="documents"] td[data-operation="generate"]`)).toHaveText('couvert F3');
+  for (const format of ['xlsx', 'xltx', 'ods']) await expect(page.locator(`.documents-formats-tech tr[data-format="${format}"][data-module="documents"] td[data-operation="generate"]`)).toHaveText('pris en charge : fidèle');
   await page.getByLabel('Famille').selectOption({ label: 'Présentation' });
   // Modèles de présentations .pptx (et .potx, .ppsx) et .odp (et .otp) (documents, mission 2 du chantier L), .pptm et
   // .fodp (mission 3) ; .ppt par conversion (mission 4).
   await expect(page.locator('.documents-formats-table tbody tr')).toHaveCount(5);
-  await expect(page.locator('.documents-formats-tech tr[data-format="pptx"][data-module="documents"] td[data-operation="preview"]')).toHaveText('couvert F1');
+  await expect(page.locator('.documents-formats-tech tr[data-format="pptx"][data-module="documents"] td[data-operation="preview"]')).toHaveText('pris en charge : texte seul');
   await page.getByLabel('État').selectOption('all');
   await page.getByLabel('Famille').selectOption('all');
   await expect(page.locator('.documents-formats-table tr[data-format="csv"]').first()).toBeVisible();

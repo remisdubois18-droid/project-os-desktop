@@ -241,6 +241,7 @@ const baselineItemSnapshot = z.strictObject({
   start: z.string().max(40).nullable(),
   due: z.string().max(40).nullable(),
   fields: fieldValuesSchema,
+  parentId: idSchema.nullable().optional(),
 });
 const baselineMilestoneSnapshot = z.strictObject({ phaseKey: methodLocalKey, label: z.string().max(500), plannedEnd: z.string().max(40).nullable() });
 const baselineAmount = z.number().finite().nullable();
@@ -326,7 +327,8 @@ export const coreParams = {
 
   'profile.get': noParams,
   /** `acknowledged` : posé seulement par la fenêtre qui a montré « ce sera la seule fois » (F2) ; sans lui, un nom confirmé ne se change pas. */
-  'profile.update': z.strictObject({ name: shortText(120).min(1), acknowledged: z.boolean().optional() }),
+  /** `sharedName` : l'écran a dit qu'un autre membre de l'équipe porte déjà ce nom, et la personne le garde (D-857, D-1211). */
+  'profile.update': z.strictObject({ name: shortText(120).min(1), acknowledged: z.boolean().optional(), sharedName: z.boolean().optional() }),
   /** État du nom de session du poste : confirmé, verrouillé, anciens noms (F2). */
   'profile.nameStatus': noParams,
   /** Confirme le nom du profil tel qu'il est, sans saisie (premier geste de partage, F2). */
@@ -372,6 +374,11 @@ export const coreParams = {
      */
     updateWithoutFiles: z.string().regex(/^[0-9a-f]{64}$/).optional(),
     /**
+     * D-1284 : le refus `details.rebuild` propose de refaire le fichier d'identité absent ou abîmé d'après la base ; la personne l'a demandé.
+     * Sans effet si le fichier se lit.
+     */
+    rebuildManifest: z.boolean().optional(),
+    /**
      * Accord pour protéger un espace antérieur au chiffrement (SEC-N02, réponse à `WORKSPACE_NOT_PROTECTED`) : mot de passe
      * choisi pour lui (12 caractères au moins, pas un mot de passe courant). Sa base est alors chiffrée, une fois, et le journal le dit.
      */
@@ -412,6 +419,7 @@ export const coreParams = {
     documentsFolderPath: z.string().min(1).max(1024).optional(),
     withoutMissingDocuments: z.boolean().optional(),
     updateWithoutFiles: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+    rebuildManifest: z.boolean().optional(),
   }),
   /** Nouveau mot de passe d'un espace que sa feuille vient d'ouvrir ; refusé dans tout autre cas. */
   'workspace.recoverySetPassword': z.strictObject({ password: workspacePassword }),
@@ -515,10 +523,15 @@ export const coreParams = {
 
   /**
    * `deleted` (A5) : par défaut les projets supprimés ne sont pas listés ; `'only'` ne rend qu'eux (liste « Supprimés »),
-   * `'include'` rend tout (export complet).
+   * `'include'` rend tout (export complet). `order: 'activity'` : dernière activité en tête, la date que montre la page « Projets »
+   * (D-1317) ; sinon, dernière écriture de la fiche du projet.
    */
   'projects.list': z
-    .strictObject({ status: z.array(z.enum(PROJECT_STATUSES)).max(PROJECT_STATUSES.length).optional(), deleted: z.enum(['only', 'include']).optional() })
+    .strictObject({
+      status: z.array(z.enum(PROJECT_STATUSES)).max(PROJECT_STATUSES.length).optional(),
+      deleted: z.enum(['only', 'include']).optional(),
+      order: z.literal('activity').optional(),
+    })
     .optional(),
   'projects.get': z.strictObject({ id: idSchema }),
   /**
@@ -617,7 +630,8 @@ export const coreParams = {
   /** Références (UC-19) : instantanés immuables, liés le cas échéant à un changement approuvé. */
   'baselines.list': z.strictObject({ projectId: idSchema }),
   'baselines.capture': z.strictObject({ projectId: idSchema, label: shortText(200).min(1), changeId: idSchema.optional() }),
-  'baselines.compare': z.strictObject({ projectId: idSchema, baselineId: idSchema }),
+  /** `typeKeys` : types de la vue du planning, pour le planning de la référence (`plan`) seulement ; tous par défaut. */
+  'baselines.compare': z.strictObject({ projectId: idSchema, baselineId: idSchema, typeKeys: z.array(methodLocalKey).max(200).optional() }),
 
   /** Phases et jalons (UC-09, UC-20). */
   'phases.overview': z.strictObject({ projectId: idSchema }),

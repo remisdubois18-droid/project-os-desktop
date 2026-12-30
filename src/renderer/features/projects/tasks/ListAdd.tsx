@@ -9,6 +9,7 @@ import { toApiError, withBatch } from '../../../api/client';
 import { refusalText } from '../../../api/refusal';
 import { plural } from '../../../components/text';
 import { useToast } from '../../../components/toast';
+import { afterRefusal, screenOwner, type UndoOutcome } from '../../../components/undo/last-gestures';
 import { Button } from '../../../components/ui';
 import type { ProjectContext } from '../../types';
 import { addedOutsideList } from '../views/kanban-filter-messages';
@@ -40,13 +41,15 @@ export function ListAdd({ ctx, types, preset, view, id, onClose }: ListAddProps)
   const start = viewStartFields(ctx, view, type.key);
   const fields = { ...start, ...presetFields(type, preset, types, start) };
 
-  const undo = async (made: readonly Item[]) => {
+  const undo = async (made: readonly Item[]): Promise<UndoOutcome> => {
     try {
       const { removed, skipped } = await undoAdded(withBatch, made);
       if (removed > 0) toast.success([`C’est annulé : ${plural(removed, 'élément mis', 'éléments mis')} à la corbeille.`, skippedLine(skipped)].filter(Boolean).join(' '));
       else toast.error('Rien n’a été annulé', [skippedLine(skipped)]);
     } catch (e) {
-      toast.error('Rien n’a été annulé', [undoNotSavedSentence(toApiError(e).message)]);
+      const err = toApiError(e);
+      toast.error('Rien n’a été annulé', [undoNotSavedSentence(err.message)]);
+      return afterRefusal(err);
     }
   };
   const add = async (titles: readonly string[]) => {
@@ -67,7 +70,7 @@ export function ListAdd({ ctx, types, preset, view, id, onClose }: ListAddProps)
         return items;
       });
       for (const i of made) publishCardCreated(ctx.project.id, i.id);
-      if (made.length > 1) toast.success(`${plural(made.length, 'élément ajouté', 'éléments ajoutés')}.`, { actions: [{ label: 'Annuler', run: () => void undo(made) }] });
+      if (made.length > 1) toast.success(`${plural(made.length, 'élément ajouté', 'éléments ajoutés')}.`, { actions: [{ label: 'Annuler', run: () => undo(made) }], owner: screenOwner() });
       const hidden = made.filter((i) => !staysInView(ctx, view, i)).length;
       if (hidden > 0) toast.info(addedOutsideList(hidden));
       setTitle('');

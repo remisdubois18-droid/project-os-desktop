@@ -74,6 +74,21 @@ describe('copie de secours d’une saisie de réunion, côté écran (SAP-01)', 
     expect([...store.keys()]).toEqual([]);
   });
 
+  it('sans la moindre pause, la copie part quand même toutes les deux secondes (D-1261)', async () => {
+    vi.useFakeTimers();
+    for (let i = 1; i <= 50; i++) {
+      writeRecoveryCopy('general:m1', 'x'.repeat(i));
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    const written = calls.map((c) => String((c.params as { value: string }).value).length);
+    expect(written).toHaveLength(2);
+    expect(written[0]).toBeLessThanOrEqual(21);
+    expect(written[1]! - written[0]!).toBeLessThanOrEqual(21);
+    await vi.advanceTimersByTimeAsync(RECOVERY_WRITE_DELAY_MS);
+    expect(calls).toHaveLength(3);
+    expect(calls[2]!.params).toEqual({ key: 'general:m1', value: 'x'.repeat(50) });
+  });
+
   it('retrait juste après une frappe : la frappe en attente n’est pas écrite, la copie est retirée', async () => {
     vi.useFakeTimers();
     writeRecoveryCopy('notes:p1', 'texte');

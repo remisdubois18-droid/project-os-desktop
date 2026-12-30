@@ -3,9 +3,12 @@
  * Gantt est le même ; seul l'endroit où il écrit change (`use-variant-desk.ts`).
  */
 import { useState, type ReactNode } from 'react';
-import { formatDateFr } from '../../../../core/domain/dates';
+import { formatDateFr, toIsoDate } from '../../../../core/domain/dates';
+import { plannedFinish } from '../../../../core/domain/wbs-rollup';
 import { EMPTY_VARIANT, STUDY_NAME_MAX, type VariantStudy } from '../../../../core/whatif/model';
-import { LINK_KIND, planEnd, variantChanges, withChanges, withoutChanges, type VariantChange } from '../../../../core/whatif/variant';
+import { LINK_KIND, variantChanges, withChanges, withoutChanges, type VariantChange } from '../../../../core/whatif/variant';
+import { unheldAfterAdopt } from '../../../../core/whatif/variant-holds';
+import { assigneeOf } from '../../../../core/reminders/compute';
 import { call, toApiError, withBatch } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
@@ -14,7 +17,10 @@ import { plural } from '../../../components/text';
 import { useToast } from '../../../components/toast';
 import { Button, FormField, Modal } from '../../../components/ui';
 import type { ProjectContext } from '../../types';
+import { rowDaysOf } from '../gantt/gantt-row-days';
 import type { Atomic, GanttCall } from '../gantt/gantt-write';
+import { loadDueDays } from './use-automations';
+import { loadTeamCalendar } from './use-plan-days';
 import { VARIANT_READONLY, type PlanDesk } from './variant-calls';
 import { useVariantDesk } from './use-variant-desk';
 import { adoptChanges, undoAdopted } from './variant-adopt';
@@ -125,8 +131,19 @@ export function VariantPlanning({ study, ctx, canManage, refusal, onClose, child
   const { desk, content, items, edit } = useVariantDesk(study, ctx.items, def, canManage);
   const links = useQuery(() => call('links.list', { projectId, kind: LINK_KIND, includeIncoming: true }), [projectId], (n) => n.some((x) => x.projectId === projectId || x.projectId === null));
   const [tool, setTool] = useState<'compare' | 'rename' | 'remove' | null>(null);
+  const comparing = tool === 'compare';
+  const days = useQuery(
+    async () => (comparing ? { team: await loadTeamCalendar(projectId), of: await loadDueDays(toIsoDate(new Date()), projectId) } : null),
+    [projectId, comparing],
+    (n) => n.some((x) => x.action.startsWith('workcal.')),
+  );
+  const unheldWith = (chosen: readonly VariantChange[]) => {
+    const team = days.data?.team;
+    if (!team || !links.data) return [];
+    return unheldAfterAdopt({ def, items: ctx.items, links: links.data, chosen, calendarOf: (item) => rowDaysOf(assigneeOf(def, item), days.data!.of, team).calendar ?? team.calendar });
+  };
   const changes = variantChanges(def, ctx.items, links.data ?? [], content);
-  const ends = { from: planEnd(def, ctx.items), to: planEnd(def, items) };
+  const ends = { from: plannedFinish(def, ctx.items), to: plannedFinish(def, items) };
   const itemOf = (id: string) => ctx.items.find((i) => i.id === id);
   const refOf = (id: string) => itemOf(id)?.ref ?? 'un élément d’un autre projet';
 
@@ -177,7 +194,7 @@ export function VariantPlanning({ study, ctx, canManage, refusal, onClose, child
         </Button>
       </div>
       {children({ ...ctx, items }, desk)}
-      {tool === 'compare' && <VariantCompareDialog name={study.name} changes={changes} ends={ends} itemOf={itemOf} refusal={refusal} onAdopt={adopt} onClose={() => setTool(null)} />}
+      {tool === 'compare' && <VariantCompareDialog name={study.name} changes={changes} ends={ends} itemOf={itemOf} unheldWith={unheldWith} refusal={refusal} onAdopt={adopt} onClose={() => setTool(null)} />}
       {tool === 'rename' && (
         <VariantNameDialog title="Renommer la variante" initial={study.name} action="Renommer" onSave={async (name) => void (await call('study.update', { id: study.id, rev: study.rev, name }))} onClose={() => setTool(null)} />
       )}

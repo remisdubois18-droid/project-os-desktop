@@ -76,8 +76,11 @@ test('essais de budget, comparaison et décision gardée ; relance', async () =>
   await page.getByRole('button', { name: 'Enregistrer la décision…' }).click();
   const form = page.getByRole('dialog', { name: 'Enregistrer un arbitrage' });
   await expect(form.locator('#arb-decision')).toHaveValue(/^1 élément retenu sur 3, pour 6/);
+  // Une saisie en plus : une fois enregistrée, la page des arbitrages s'ouvre sans demander « Quitter sans enregistrer ? » (D-1287).
+  await form.locator('#arb-decision').fill('Portail retenu, le reste en 2028');
   await form.getByRole('button', { name: 'Enregistrer l’arbitrage' }).click();
   await expect(form).toBeHidden();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Arbitrages');
   const arbitrages = await invoke<{ inputs: { selection?: { name: string } } }[]>(page, 'portfolio.arbitrations', {});
   expect(arbitrages.map((a) => a.inputs.selection?.name)).toEqual(['Portail d’abord']);
 

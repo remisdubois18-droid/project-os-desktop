@@ -5,8 +5,8 @@
  * Principes :
  * - un **taux** et une **affectation** visent une personne de la liste des personnes (`people.*`), par son identifiant ; les éléments
  *   gardent le nom saisi dans leur champ « personne », rien n'y est réécrit ;
- * - **taux** : un par personne, saisi avec sa devise et son unité de charge (« 450 € par j »), valable pour tous les projets, sans
- *   date d'effet ; appliqué à un projet seulement si l'unité de charge de sa méthode et la devise de son budget sont les mêmes, jamais
+ * - **taux** : un par personne, saisi avec sa devise et son unité de charge (« 450 € par j »), valable pour tous les projets ; il
+ *   peut changer à des dates données (D-1335, `later`), chaque travail prenant le taux de son jour ; appliqué à un projet seulement si l'unité de charge de sa méthode et la devise de son budget sont les mêmes, jamais
  *   converti ; deux taux après une fusion : aucun n'est appliqué tant qu'un seul n'est pas choisi (`resources.setRate` le choisit) ;
  * - **affectation** : part (%) de la charge d'un élément donnée à une personne ; total au plus 100 % ; le reste reste sur la personne
  *   du champ « personne » de l'élément, sinon « sans ressource » ; la charge du projet (`finance.workload`) compte par part ;
@@ -22,7 +22,7 @@
  */
 import { z } from 'zod';
 import { WORKLOAD_PERIODS } from './finance';
-import { ASSIGNMENT_PARTS_MAX, CAPACITY_MAX, RATE_AMOUNT_MAX, RATE_CURRENCY_MAX, RATE_UNIT_MAX } from '../../resources';
+import { ASSIGNMENT_PARTS_MAX, CAPACITY_MAX, RATE_AMOUNT_MAX, RATE_CURRENCY_MAX, RATE_STEPS_MAX, RATE_UNIT_MAX, type RateStep } from '../../resources';
 import type { ResourceCost } from '../../resources/cost';
 import { idSchema, noParams, type ModuleApi } from './common';
 
@@ -33,8 +33,19 @@ export interface RateEntry {
   amount: number;
   currency: string;
   unit: string;
+  /** Changements datés, dans l'ordre des dates ; vide : le même taux depuis le début. */
+  later: RateStep[];
   updatedAt: string;
   updatedBy: string;
+}
+
+/** D-1336 : temps déjà notés dont le coût changerait, par unité et devise : leur quantité, et leur coût avant et après. */
+export interface RateEffect {
+  unit: string;
+  currency: string;
+  quantity: number;
+  before: number;
+  after: number;
 }
 
 /** Taux d'une personne de la liste : un seul en usage normal ; plusieurs après une fusion (`conflict`), aucun n'est alors appliqué. */
@@ -167,23 +178,34 @@ const part = z.strictObject({
   percent: z.number().gt(0, 'Une part est supérieure à 0 %.').max(100, 'Une part ne dépasse pas 100 %.'),
 });
 
+const rateValue = {
+  currency: z.string().trim().min(1, 'La devise du taux est obligatoire.').max(RATE_CURRENCY_MAX),
+  unit: z.string().trim().min(1, 'L’unité de charge du taux est obligatoire.').max(RATE_UNIT_MAX),
+};
+const rateAmount = z.number().min(0, 'Un taux est positif ou nul.').max(RATE_AMOUNT_MAX, 'Ce montant dépasse la borne d’un taux.');
+const wantedRate = z.strictObject({
+  personId: idSchema,
+  /** Taux du début ; `null` : aucun taux, ni daté ni autre. */
+  amount: rateAmount.nullable(),
+  ...rateValue,
+  /** Changements datés, en valeurs absolues (`stepsFit` les borne, avec une phrase claire) : la liste remplace celle d'avant (absente : aucun). */
+  later: z.array(z.strictObject({ from: z.string().max(10), amount: rateAmount, ...rateValue })).max(10 * RATE_STEPS_MAX).optional(),
+  /** Projet d'où le taux est saisi. Partagé avec l'équipe : c'est le taux de ce projet, réservé à ses responsables (D-544). */
+  projectId: idSchema.optional(),
+});
+
 export const resourcesParams = {
-  /** Ressources d'un projet : éléments affectables, affectations, personnes, taux et coût prévu. */
-  'resources.project': z.strictObject({ projectId: idSchema }),
+  /** Ressources d'un projet : éléments affectables, affectations, personnes, taux et coût prévu. `cancelled` : `items` a aussi les éléments annulés, dont le partage est gardé (D-1230). */
+  'resources.project': z.strictObject({ projectId: idSchema, cancelled: z.literal(true).optional() }),
   /** Fiche ressource d'une personne de la liste, avec son taux et ses coûts. */
   'resources.person': z.strictObject({ personId: idSchema, projectId: idSchema.optional() }),
   /**
    * Enregistre le taux d'une personne de la liste (`amount: null` le retire). Il remplace tout taux de la personne : après une
    * fusion qui en laisse deux, c'est ainsi qu'un seul est choisi. Journal : qui, pour qui, jamais le montant.
    */
-  'resources.setRate': z.strictObject({
-    personId: idSchema,
-    amount: z.number().min(0, 'Un taux est positif ou nul.').max(RATE_AMOUNT_MAX, 'Ce montant dépasse la borne d’un taux.').nullable(),
-    currency: z.string().trim().min(1, 'La devise du taux est obligatoire.').max(RATE_CURRENCY_MAX),
-    unit: z.string().trim().min(1, 'L’unité de charge du taux est obligatoire.').max(RATE_UNIT_MAX),
-    /** Projet d'où le taux est saisi. Partagé avec l'équipe : c'est le taux de ce projet, réservé à ses responsables (D-544). */
-    projectId: idSchema.optional(),
-  }),
+  'resources.setRate': wantedRate,
+  /** D-1336 : ce que ce taux changerait au coût des temps déjà notés, sans rien écrire ; vide : rien. */
+  'resources.rateEffect': wantedRate,
   /**
    * Affectations d'un élément, en valeurs absolues : la liste remplace les parts de l'élément (vide : plus aucune affectation).
    * Refusée en entier, sans rien écrire : total au-delà de 100 %, personne absente de la liste, élément d'un type sans charge,
@@ -215,6 +237,7 @@ export interface ResourcesResults {
   'resources.project': ProjectResources;
   'resources.person': ResourceCard;
   'resources.setRate': PersonRate;
+  'resources.rateEffect': RateEffect[];
   'resources.assign': ResourceItem;
   'resources.leftovers': LeftoverWork[];
   'resources.takeOver': LeftoverWork[];

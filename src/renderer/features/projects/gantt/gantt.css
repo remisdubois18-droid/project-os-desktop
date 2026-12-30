@@ -46,7 +46,7 @@
   --wx-gantt-task-critical-color: var(--primary);
   --wx-gantt-task-critical-fill-color: var(--primary);
   --wx-gantt-critical-color: var(--text);
-  --wx-gantt-milestone-color: var(--warning-accent);
+  --wx-gantt-milestone-color: var(--timeline-todo);
   --wx-gantt-milestone-border-radius: 2px;
   --wx-gantt-link-color: var(--text-2);
   --wx-gantt-link-color-hovered: var(--primary);
@@ -149,8 +149,9 @@
   font-weight: var(--weight-strong);
   padding: var(--space-2) 0;
 }
-.gantt-table tr.is-critical th,
-.gantt-table tr.is-critical td {
+/* Une phrase courte par ligne, pas un mot (UXD-14). */
+.gantt-table th[scope='row'], .gantt-table .gantt-days-cell { min-width: 190px; }
+.gantt-table tr.is-critical > :first-child {
   border-left: 3px solid var(--text);
 }
 .gantt-preds {

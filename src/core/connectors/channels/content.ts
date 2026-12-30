@@ -12,6 +12,7 @@ import { findState, findType, findWorkflow, roleDate, roleField } from '../../do
 import { EMPTY_SECTION } from '../../meetings/minutes';
 import { AI_SUMMARY_SECTION_KEY } from '../../meetings/spoken';
 import { resolveRaidConfig } from '../../raid/config';
+import type { AutoNotice } from './auto';
 import { oneLine } from './text';
 
 export interface ChannelSection {
@@ -28,6 +29,8 @@ export interface ChannelMessage {
   sections: ChannelSection[];
   /** Vrai : rien ne peut être raccourci (texte de la personne) ; un message trop long est refusé. */
   whole: boolean;
+  /** Avis automatique (D-1350) : les mêmes changements, en données, pour un autre outil. */
+  changes?: AutoNotice[];
 }
 
 const MILESTONES_MAX = 5;

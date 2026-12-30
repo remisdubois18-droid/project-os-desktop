@@ -130,7 +130,7 @@ describe('D-809 — un projet ordinaire va jusqu’à la clôture', () => {
     }, version);
   }, 60_000);
 
-  it.each(VERSIONS_D1110)('Travaux et aménagement : un lot décrit, puis attribué, fini, et réceptionné à la dernière étape (%s)', async (version) => {
+  it.each([...VERSIONS_D1110, '1.3.0'])('Travaux et aménagement : un lot décrit, puis attribué, fini, et réceptionné à la dernière étape (%s)', async (version) => {
     let lot = '';
     await walk('pret.travaux', {
       steps: [
@@ -144,6 +144,8 @@ describe('D-809 — un projet ordinaire va jusqu’à la clôture', () => {
         async (k) => {
           await k.go(lot, ['en_travaux', 'fini']);
           await k.add('visite', ['faite'], { date_visite: '2027-03-01' });
+          // Une journée notée n'a pas de statut : elle ne retient pas la clôture.
+          if (version === '1.3.0') await k.add('journee_chantier', [], { jour: '2027-03-01' });
         },
         async (k) => {
           await k.go(lot, ['receptionne']);

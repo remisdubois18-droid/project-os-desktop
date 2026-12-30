@@ -121,7 +121,7 @@ test('saisie non enregistrée : dialogue de sortie dans les formulaires du proje
   // Saisie puis « Annuler » : dialogue ; « Continuer la saisie » garde le titre. « + Action » est sur le tableau de bord (D-434).
   await ongletProjet(page, 'Tableau de bord', { exact: true });
   await page.getByRole('button', { name: '+ Action' }).click();
-  const createDialog = page.getByRole('dialog', { name: 'Action — création' });
+  const createDialog = page.getByRole('dialog', { name: 'Ajouter : Action' });
   await createDialog.getByLabel('Titre').fill('Première tâche');
   await createDialog.getByRole('button', { name: 'Annuler' }).click();
   await expect(CONFIRM(page)).toBeVisible();
@@ -139,13 +139,13 @@ test('saisie non enregistrée : dialogue de sortie dans les formulaires du proje
   await CONFIRM(page).getByRole('button', { name: 'Abandonner les modifications' }).click();
   await expect(createDialog).toBeHidden();
   await page.getByRole('button', { name: '+ Action' }).click();
-  await page.getByRole('dialog', { name: 'Action — création' }).getByRole('button', { name: 'Fermer', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Action — création' })).toBeHidden();
+  await page.getByRole('dialog', { name: 'Ajouter : Action' }).getByRole('button', { name: 'Fermer', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Ajouter : Action' })).toBeHidden();
   await expect(CONFIRM(page)).toHaveCount(0);
 
   // Double clic sur « Créer » : un seul élément enregistré (double soumission empêchée).
   await page.getByRole('button', { name: '+ Action' }).click();
-  const singleDialog = page.getByRole('dialog', { name: 'Action — création' });
+  const singleDialog = page.getByRole('dialog', { name: 'Ajouter : Action' });
   await singleDialog.getByLabel('Titre').fill('Une seule');
   await singleDialog.getByRole('button', { name: 'Créer' }).dblclick();
   await expect(singleDialog).toBeHidden();
@@ -154,8 +154,8 @@ test('saisie non enregistrée : dialogue de sortie dans les formulaires du proje
 
   // ---------------------------------------------------------------- Fiche d'un objet : modification
   await page.getByRole('button', { name: '+ Action' }).click();
-  await page.getByRole('dialog', { name: 'Action — création' }).getByLabel('Titre').fill('Tâche gardée');
-  await page.getByRole('dialog', { name: 'Action — création' }).getByRole('button', { name: 'Créer' }).click();
+  await page.getByRole('dialog', { name: 'Ajouter : Action' }).getByLabel('Titre').fill('Tâche gardée');
+  await page.getByRole('dialog', { name: 'Ajouter : Action' }).getByRole('button', { name: 'Créer' }).click();
   await ongletProjet(page, 'Actions');
   await page.getByRole('button', { name: 'Tâche gardée' }).click();
   const editDialog = page.getByRole('dialog', { name: /— Tâche gardée/ });
@@ -204,6 +204,6 @@ test('saisie non enregistrée : dialogue de sortie dans les formulaires du proje
   expect(seen).toHaveLength(2);
 
   expect(natives, 'aucune boîte du système').toEqual([]);
-  expect(seen.every((m) => m === 'Des modifications ne sont pas enregistrées. Quitter sans les enregistrer ?')).toBe(true);
+  expect(seen.every((m) => m === 'Des modifications ne sont pas enregistrées. Que souhaitez-vous faire ?')).toBe(true);
   await app.close();
 });

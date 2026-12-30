@@ -23,12 +23,15 @@ export const MPP_LAG_UNITS = ['m', 'h', 'd', 'w', 'mo', 'y', '%', 'em', 'eh', 'e
 
 const text = (max: number) => z.string().max(max);
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable();
+const time = z.string().regex(/^\d{2}:\d{2}$/);
 const link = z.strictObject({ uid: text(20).min(1), type: z.enum(['FS', 'SS', 'FF', 'SF']), lag: z.number().finite(), lagUnit: z.enum(MPP_LAG_UNITS) });
 const task = z.strictObject({
   uid: text(20).min(1), id: text(20), name: text(100_001), outlineLevel: z.number().int().min(0).max(1000).nullable(),
   outlineNumber: text(1000), wbs: text(1000), start: date, finish: date, durationHours: z.number().finite().nullable(),
   milestone: z.boolean(), summary: z.boolean(), percentComplete: z.number().finite().nullable(), notes: text(100_001),
   predecessors: z.array(link).max(10_000), resourceNames: z.array(text(1000)).max(10_000),
+  // D-1236 : absents d'un lecteur préparé avant (heures, tâche désactivée, durée en temps écoulé).
+  startTime: time.optional(), finishTime: time.optional(), active: z.boolean().optional(), elapsed: z.boolean().optional(),
 });
 const resource = z.strictObject({ uid: text(20).min(1), id: text(20), name: text(100_001), initials: text(1000), group: text(1000), email: text(1000) });
 const resultSchema = z.strictObject({
@@ -81,7 +84,14 @@ export function mppLag(value: number, unit: (typeof MPP_LAG_UNITS)[number]): str
 export function mppAsMspdi(r: MppResult): MspdiProject {
   return {
     name: r.name, title: r.title,
-    tasks: r.tasks.map((t) => ({ ...t, predecessors: t.predecessors.map((l) => ({ uid: l.uid, type: l.type })) })),
+    tasks: r.tasks.map(({ active, elapsed, startTime, finishTime, ...t }) => ({
+      ...t,
+      predecessors: t.predecessors.map((l) => ({ uid: l.uid, type: l.type })),
+      ...(startTime ? { startTime } : {}),
+      ...(finishTime ? { finishTime } : {}),
+      ...(active === false ? { inactive: true as const } : {}),
+      ...(elapsed ? { elapsed: true as const } : {}),
+    })),
     resources: r.resources, issues: [], cut: [],
   };
 }
@@ -112,7 +122,7 @@ export function mppTaskTable(r: MppResult, limits: Readonly<PlanningLimits> = PL
       return { ...l, lagDays: src.lag === 0 ? 0 : mppLagDays(src.lag, src.lagUnit), raw: `${l.raw}${src.lag === 0 ? '' : mppLag(src.lag, src.lagUnit).replace(/ /g, '')}` };
     }) };
   });
-  return { headers: [...base.headers, ...MPP_LINK_HEADERS], headerLine: 0, rows, emptyLines: 0, issues, cut: project.cut, ...(planningLinks ? { planningLinks } : {}) };
+  return { headers: [...base.headers, ...MPP_LINK_HEADERS], headerLine: 0, rows, emptyLines: 0, issues, cut: project.cut, ...(planningLinks ? { planningLinks } : {}), ...(base.planningMarks ? { planningMarks: base.planningMarks } : {}) };
 }
 
 /** Table des ressources (celle du XML de projet). */

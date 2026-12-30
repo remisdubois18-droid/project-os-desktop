@@ -19,7 +19,10 @@ export const DEFAULT_NOTICE: RecordingNotice = {
   controller: '[à compléter : nom de l’organisation ou de la personne responsable]',
   recipients: 'Le son et le texte restent sur ce poste. Rien n’est envoyé ailleurs sans un choix visible à l’écran, pour chaque envoi.',
   contact: '[à compléter : adresse ou téléphone pour poser une question ou retirer son accord]',
-  other: 'L’accord d’enregistrement peut être retiré à tout moment dans l’application : l’enregistrement s’arrête alors.',
+  other: 'Si vous retirez votre accord pendant la réunion, l’enregistrement s’arrête et rien n’en est gardé. Un enregistrement déjà terminé reste : demandez sa suppression à l’adresse ci-dessus.',
+  legalBasis: 'Votre accord, que vous pouvez retirer à tout moment.',
+  rights:
+    'Vous pouvez demander à consulter ce qui vous concerne, à en recevoir une copie, à le corriger, à le faire effacer ou à en limiter l’usage, et vous y opposer. Vous pouvez aussi adresser une réclamation à la CNIL (cnil.fr).',
 };
 
 export const NOTICE_FIELD_LABELS: Record<keyof RecordingNotice, string> = {
@@ -28,11 +31,26 @@ export const NOTICE_FIELD_LABELS: Record<keyof RecordingNotice, string> = {
   recipients: 'Destinataires',
   contact: 'À qui s’adresser',
   other: 'Autres informations',
+  legalBasis: 'Base légale',
+  rights: 'Droits des participants',
 };
+
+/** Ordre de lecture d'une notice ; la durée de conservation, lue dans les règles, se place après les destinataires. */
+export const NOTICE_ORDER = ['purpose', 'legalBasis', 'controller', 'recipients', 'contact', 'rights', 'other'] as const satisfies readonly (keyof RecordingNotice)[];
+
+/** Ce que le règlement demande et qu'une notice enregistrée avant D-1247 ne dit pas encore. */
+export function noticeMissing(notice: RecordingNotice): (keyof RecordingNotice)[] {
+  return (['legalBasis', 'rights'] as const).filter((k) => !notice[k]?.trim());
+}
+
+/** Notice à relire : ce qui lui manque est proposé, le reste est gardé tel quel. */
+export function noticeToReview(notice: RecordingNotice): RecordingNotice {
+  return { ...notice, ...Object.fromEntries(noticeMissing(notice).map((k) => [k, DEFAULT_NOTICE[k]])) };
+}
 
 /** Champs de la notice qui gardent un passage « [à compléter : … ] ». */
 export function noticePlaceholders(notice: RecordingNotice): (keyof RecordingNotice)[] {
-  return (Object.keys(NOTICE_FIELD_LABELS) as (keyof RecordingNotice)[]).filter((k) => notice[k].toLowerCase().includes(NOTICE_PLACEHOLDER));
+  return (Object.keys(NOTICE_FIELD_LABELS) as (keyof RecordingNotice)[]).filter((k) => notice[k]?.toLowerCase().includes(NOTICE_PLACEHOLDER));
 }
 
 export function noticeHasPlaceholders(notice: RecordingNotice): boolean {

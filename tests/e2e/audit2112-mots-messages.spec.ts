@@ -3,12 +3,13 @@
  * 1) NOV-08 : à la création, un mot de passe trop court est compté (« 5 caractères sur 12 »), pas « Refusé » ;
  * 2) NOV-21 : à la réouverture, l'espace est nommé et son chemin est derrière « Détails » ;
  * 3) FSE-14 : il manque un fichier dans le dossier de l'espace → il est nommé et « Restaurer une sauvegarde… » est proposé ;
+ * 3 bis) D-1284 : le petit fichier d'identité manque → il se refait d'un clic, et l'espace s'ouvre ;
  * 4) NOV-04 : un mot métier s'explique au clavier (« ? »), et Échap ferme l'explication sans fermer la fenêtre qui la porte.
  */
 import { expect, test } from '@playwright/test';
-import { renameSync } from 'node:fs';
+import { existsSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { DB_FILE } from '../../src/backend/workspace/layout';
+import { DB_FILE, MANIFEST_FILE } from '../../src/backend/workspace/layout';
 import { BUSINESS_WORDS } from '../../src/core/ui/lexique';
 import { launch, sandbox, shot } from './app';
 import { rubrique } from './helpers/espaces';
@@ -77,6 +78,20 @@ test('mots et messages : mot de passe compté, espace nommé, fichier manquant d
     await demande.getByLabel('Mot de passe de l’Espace de travail').fill(PHRASE);
     await demande.getByRole('button', { name: 'Ouvrir l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Atelier');
+    await page.getByRole('button', { name: 'Changer d’Espace de travail' }).click();
+
+    // D-1284 : le petit fichier d'identité n'est plus là ; il se refait d'ici, avec le mot de passe, et l'espace s'ouvre.
+    await expect(recent).toBeVisible();
+    rmSync(join(dir, MANIFEST_FILE));
+    await page.reload();
+    await recent.click();
+    await expect(page.locator('.banner-error').first()).toContainText(`« ${MANIFEST_FILE} »`);
+    await shot(page, 'mots-messages-fichier-identite', { hideNotifications: true });
+    await page.getByRole('button', { name: 'Refaire ce fichier et ouvrir' }).click();
+    await demande.getByLabel('Mot de passe de l’Espace de travail').fill(PHRASE);
+    await demande.getByRole('button', { name: 'Ouvrir l’Espace de travail' }).click();
+    await expect(page.locator('.sidebar-ws-name')).toHaveText('Atelier');
+    expect(existsSync(join(dir, MANIFEST_FILE))).toBe(true);
     await page.getByRole('button', { name: 'Changer d’Espace de travail' }).click();
 
     // 3) Le fichier des données n'est plus là : il est nommé, et la sauvegarde est proposée sous le message.

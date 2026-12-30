@@ -65,6 +65,25 @@ export function pastedPoints(text: string, known: readonly GridPoint[]): GridPoi
 /** Même point, écrit avec une autre casse ou d'autres blancs. */
 export const pointKey = (text: string): string => text.toLocaleLowerCase('fr').replace(/\s+/g, ' ').trim();
 
+/** Nom propre à chaque point : le second « Éclairage » se dit « Éclairage (2) », sinon l'un des deux perdrait son état (D-1257). La grille garde ses mots. */
+export function pointLabels(points: readonly Pick<GridPoint, 'text'>[]): string[] {
+  const taken = new Set(points.map((p) => pointKey(p.text)));
+  const seen = new Set<string>();
+  return points.map(({ text }) => {
+    if (!seen.has(pointKey(text))) {
+      seen.add(pointKey(text));
+      return text;
+    }
+    for (let n = 2; ; n++) {
+      const tail = ` (${n})`;
+      const label = `${text.slice(0, GRID_POINT_CHARS - tail.length).trimEnd()}${tail}`;
+      if (taken.has(pointKey(label))) continue;
+      taken.add(pointKey(label));
+      return label;
+    }
+  });
+}
+
 /** Pourquoi ces points ne s'ajoutent pas tels quels ; `null` : rien à redire. Rien n'est coupé en silence. */
 export function pointsProblem(added: readonly GridPoint[], known: readonly GridPoint[]): string | null {
   const long = added.find((p) => p.text.length > GRID_POINT_CHARS);
@@ -75,8 +94,9 @@ export function pointsProblem(added: readonly GridPoint[], known: readonly GridP
 
 export const countPoints = (points: readonly GridPoint[], state: PointState): number => points.filter((p) => p.state === state).length;
 
-/** Points non conformes dont aucune réserve de la visite ne porte déjà le nom. */
+/** Points non conformes dont aucune réserve de la visite ne porte déjà le nom ; deux points de même texte y sont distingués (`pointLabels`). */
 export const pointsWithoutReserve = (points: readonly GridPoint[], titles: readonly string[]): GridPoint[] => {
   const known = new Set(titles.map(pointKey));
-  return points.filter((p) => p.state === 'ko' && !known.has(pointKey(p.text)));
+  const labels = pointLabels(points);
+  return points.map((p, n) => ({ ...p, text: labels[n]! })).filter((p) => p.state === 'ko' && !known.has(pointKey(p.text)));
 };

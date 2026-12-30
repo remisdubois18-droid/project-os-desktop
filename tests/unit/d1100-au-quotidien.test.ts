@@ -102,6 +102,19 @@ it('D-1102 — l’exemple n’emploie que des champs et des statuts de la « M�
   expect(exampleProject('2026-12-29', null).items.every((i) => !('responsable' in i.fields))).toBe(true);
 });
 
+it('D-1294 — l’exemple ne pose rien un week-end ni un jour férié, et garde ses dates dans l’ordre', () => {
+  // Du 21/12 au 10/01 : Noël, le 1er janvier et trois week-ends.
+  for (let d = 21; d <= 31; d += 1) {
+    const x = exampleProject(`2026-12-${d}`, null);
+    const dates = [...x.items.flatMap((i) => [i.fields.debut, i.fields.echeance, i.fields.date_limite]), x.meeting.date].filter((v): v is string => typeof v === 'string' && v !== `2026-12-${d}`);
+    for (const date of dates) {
+      expect([0, 6], date).not.toContain(new Date(`${date}T00:00:00Z`).getUTCDay());
+      expect(['2026-12-25', '2027-01-01'], date).not.toContain(date);
+    }
+    for (const i of x.items) if (i.fields.debut && i.fields.echeance) expect(String(i.fields.debut) <= String(i.fields.echeance), i.title).toBe(true);
+  }
+});
+
 it('D-1104 — phrase dictée : une seule ligne, sans le point final', () => {
   expect(dictatedPhrase(' Appeler Paul\n demain. ')).toBe('Appeler Paul demain');
   expect(dictatedPhrase('Voir plus tard...')).toBe('Voir plus tard...');

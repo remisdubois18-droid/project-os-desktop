@@ -174,7 +174,7 @@ export class ConnectorService extends ConnectorSettings {
         links: links.flatMap((l) => (l.item_id === null ? [] : [{ itemId: l.item_id, rowKey: l.row_key ?? '', base: parseJson<SheetLink['base']>(l.base, {}) }])),
         erasedKeys: links.flatMap((l) => (l.item_id === null && l.row_key !== null ? [l.row_key] : [])),
         // Outil connecté remplacé (D-310 Q9) : un objet encore suivi par une autre connexion active n'est pas rapproché par titre.
-        ...(isSrc ? { followedElsewhere: this.followedElsewhere(conn) } : {}),
+        ...(isSrc ? { followedElsewhere: this.followedElsewhere(conn), awaited: this.awaitedCreations(conn.id) } : {}),
         projectLinks: this.s.links.list({ projectId: project.id }),
         today: toIsoDate(new Date(this.s.now())),
         who: (item) => passageWhoOf(this.s, def, project.id, () => (item ? this.s.items.lastStateAuthor(item) : { name: ownPersonName(this.s), created: true })),
@@ -709,6 +709,7 @@ export class ConnectorService extends ConnectorSettings {
         row.ref = item.ref;
       }
     }
+    if (this.isSource(conn)) this.settleAwaited(conn.id);
     return sheet!.rows;
   }
 

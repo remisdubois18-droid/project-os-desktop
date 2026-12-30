@@ -495,6 +495,9 @@ export function renderXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, w
         throw new Error(`la liste « ${slot} » (${rows.length} lignes à partir de la ligne ${line}) dépasserait la dernière ligne du tableur (${MAX_SHEET_LINES.toLocaleString('fr-FR')}) dans la feuille « ${sheet.name} »`);
       }
       copies.push({ line, lines: rows.length, empty: rows[0] === null });
+      // Cases vides mises en forme après la dernière case remplie : elles se recopient aussi.
+      const bare = [...cellStyles(sheet.xml).keys()].filter((k) => k.startsWith(`${line}:`) && Number(k.slice(k.indexOf(':') + 1)) >= template.cells.length).length;
+      if (rows.length > 1) budget.spend(0, bare * CELL_NODES * (rows.length - 1));
       grown.set(sheet.path, (grown.get(sheet.path) ?? new Map<number, number>()).set(line, line + rows.length - 1));
       rows.forEach((row, k) => {
         const target = line + k;
@@ -515,7 +518,7 @@ export function renderXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, w
       styleFrom = line;
     }
 
-    const result = editSheetXml(sheet.xml, { cells: edits, appended, cleared: [], ...(styleFrom !== undefined ? { styleFrom } : {}) }, { dates: ctx.dates, date1904: ctx.date1904 });
+    const result = editSheetXml(sheet.xml, { cells: edits, appended, cleared: [], ...(styleFrom !== undefined ? { styleFrom, styleEmpty: true } : {}) }, { dates: ctx.dates, date1904: ctx.date1904 });
     if (result.blocked.length) {
       throw new Error(`cellules calculées visées par un emplacement (${result.blocked.join(', ')}) dans la feuille « ${sheet.name} »`);
     }

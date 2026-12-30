@@ -236,7 +236,7 @@ const EXCEPTIONS: Record<string, string> = {
   'extensions.run': 'opération de service : ses écritures passent par les services (garde au service, refus sans jeton)',
   'extensions.panelAction': 'opération de service : ses écritures passent par les services (garde au service, refus sans jeton)',
   ...Object.fromEntries(['connectors.mailCreate', 'connectors.mailArchive', 'connectors.mailTest', 'connectors.mailMessages', 'connectors.mailPreviewSend', 'connectors.mailTestSend', 'connectors.mailConnect', 'connectors.mailDisconnect', 'connectors.mailSetFolder'].map((m) => [m, 'connexion de messagerie du poste, aucune ligne de projet'])),
-  ...Object.fromEntries(['connectors.channelSetAddress', 'connectors.channelArchive', 'connectors.channelSend'].map((m) => [m, 'canal de discussion du poste (D-588) : table propre au poste, aucune ligne de projet'])),
+  ...Object.fromEntries(['connectors.channelSetAddress', 'connectors.channelArchive', 'connectors.channelSend', 'connectors.channelAutoPreview', 'connectors.channelAutoStart', 'connectors.channelAutoStop', 'connectors.channelAutoFlush'].map((m) => [m, 'canal de discussion du poste (D-588) : table propre au poste, aucune ligne de projet'])),
   ...Object.fromEntries(['ui.setPreferences', 'ui.resetPreferences'].map((m) => [m, 'préférences d’affichage, aucune ligne de projet'])),
   ...Object.fromEntries(['ui.keepUnsaved', 'ui.claimUnsaved', 'ui.discardUnsaved'].map((m) => [m, 'saisie mise à l’abri avant le verrouillage (FDP-04), table propre au poste, aucune ligne de projet'])),
   ...Object.fromEntries(['ui.keepDraft', 'ui.discardDraft'].map((m) => [m, 'brouillon gardé pendant l’écriture, table propre au poste, aucune ligne de projet'])),
@@ -365,6 +365,8 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'recordings.importAudio',
   'recordings.importTranscript',
   'recordings.transcribe',
+  'recordings.exportAudio',
+  'recordings.remove',
   'recordings.cancelTranscription',
   'recordings.setMeasure',
   'recordings.redeemSendConsent',
@@ -416,6 +418,7 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   // D-786 : l'annuaire des fournisseurs est à l'espace ; il n'écrit jamais dans un projet.
   'suppliers.list',
   'suppliers.history',
+  'suppliers.changesSeen',
   'suppliers.add',
   'suppliers.update',
   'suppliers.addNames',
@@ -440,6 +443,7 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   // EQ-6, EQ-8 : avis d'annulation et réservations dans une salle hors service, à l'espace comme le reste des réservations (les autres lisent ; chacun n'écarte que les siens).
   'bookings.cancelledForMe',
   'bookings.dismissCancelNotice',
+  'bookings.showToTeam',
   'bookings.inRetired',
   // FDP-08 (D-469) : lecture de l'espace et fichiers écrits hors de lui ; seule écriture, un événement d'espace sans projet.
   'people.everything',
@@ -567,6 +571,7 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'team.knowReturn',
   'team.answerRequest',
   'team.setAdmin',
+  'team.setSuppliersRight',
   'team.removeMember',
   'team.removeDevice',
   'team.rename',

@@ -87,7 +87,7 @@ describe('canaux de discussion (D-588)', () => {
       expect(sent).toMatchObject({ outcome: 'sent', kind: 'text', error: null });
     }
     // Discord ne confirme une publication qu'avec « wait ».
-    expect(sim.received.at(-1)!.url).toContain('wait=true');
+    expect(sim.received.find((r) => r.url.startsWith('/api/webhooks'))!.url).toContain('wait=true');
     expect(JSON.stringify(db().all('SELECT * FROM connector_channel_sends'))).not.toContain('Point de midi');
     expect(JSON.stringify(db().all("SELECT * FROM events WHERE entity_kind = 'connector_channel'"))).not.toContain('Point de midi');
   });
@@ -143,7 +143,7 @@ describe('canaux de discussion (D-588)', () => {
       for (const forbidden of ['@channel', '@everyone', '<!everyone>', '<users/all>', '<@123>', '](', '{{DATE'])
         for (const t of [...texts, preview.readable]) expect(t.includes(forbidden), `${tool} : ${forbidden} dans ${t}`).toBe(false);
     }
-    expect(sim.received.at(-1)!.body).toMatchObject({ allowed_mentions: { parse: [] } });
+    expect(sim.received.find((r) => r.url.startsWith('/api/webhooks'))!.body).toMatchObject({ allowed_mentions: { parse: [] } });
   });
 
   it('point d’avancement et compte rendu publié viennent du projet, sans les notes de séance', async () => {

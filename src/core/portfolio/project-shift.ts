@@ -1,15 +1,17 @@
 /**
  * Essayer un projet plus tôt ou plus tard dans la feuille de route (D-1052, UC-21, UC-16). Noyau pur, qui n'écrit rien : dates déplacées, dépendances qui ne
- * tiendraient plus, surcharges en plus ou en moins. Les règles sont celles du produit : durée gardée en jours de travail (`spanFrom`), dépendances de la
- * rubrique « Dépendances » (arêtes données par l'appelant), charge partagée (deux états donnés par l'appelant).
+ * tiendraient plus, dates limites ou imposées dépassées (D-1242), surcharges en plus ou en moins. Les règles sont celles du produit : durée gardée en jours de
+ * travail (`spanFrom`), dépendances de la rubrique « Dépendances » (arêtes données par l'appelant), charge partagée (deux états donnés par l'appelant).
  */
 import type { DependencyEdge, ProjectShiftTrial, SharedWorkload } from '../contracts/api/portfolio';
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { progressOf } from '../domain/actual-progress';
-import { addDays } from '../domain/dates';
-import { spanFrom } from '../domain/link-timing';
+import { addDays, formatDateFr } from '../domain/dates';
+import { isMilestoneType, spanFrom } from '../domain/link-timing';
 import { stateCategory } from '../domain/method-model';
+import { constraintBreach, constraintWords, deadlineMissed, schedulingOf } from '../domain/task-constraint';
+import { shownSpans } from '../domain/wbs-rollup';
 import { countWorkdays, type WorkCalendar } from '../domain/workdays';
 import { timedTaskOf } from './dependencies';
 import { resolveFinanceConfig } from '../finance/config';
@@ -88,6 +90,29 @@ export function brokenEdges(before: readonly DependencyEdge[], after: readonly D
     else if (!now && then) mended += 1;
   }
   return { broken: broken.sort((a, b) => Number(b.crossProject) - Number(a.crossProject)), mended };
+}
+
+/**
+ * Dates limites et dates imposées qu'un déplacement ferait manquer (D-1242), et nombre de celles qu'il ferait tenir de nouveau. Mêmes règles que « Vérifier le
+ * planning » : période des sous-éléments pour un parent, dont la date limite seule compte ; rien pour un élément terminé ou annulé.
+ */
+export function limitChange(def: MethodDefinition, before: readonly Item[], after: readonly Item[], calendarOf: (item: Item) => WorkCalendar | null): Pick<ProjectShiftTrial, 'limits' | 'limitsKept'> {
+  const missed = (items: readonly Item[]) => {
+    const out = new Map<string, ProjectShiftTrial['limits'][number]>();
+    const spans = shownSpans(def, items, def.objectTypes.map((t) => t.key));
+    for (const item of items) {
+      const { constraint, deadline } = schedulingOf(item);
+      const read = (constraint || deadline) && !item.deletedAt ? spans.of(item) : null;
+      if (!read || ['done', 'cancelled'].includes(stateCategory(def, item.typeKey, item.state) ?? '') || progressOf(item).actualEnd !== null) continue;
+      const span = isMilestoneType(def, item.typeKey) ? { start: read.end, end: read.end } : read;
+      const name = `${item.ref} ${item.title}`;
+      if (deadline && deadlineMissed(deadline, span.end)) out.set(`deadline ${item.id}`, { itemId: item.id, kind: 'deadline', message: `${name} : fin le ${formatDateFr(span.end)}, date limite le ${formatDateFr(deadline)}` });
+      if (constraint && !spans.parentIds.has(item.id) && constraintBreach(constraint, span, calendarOf(item)) !== null) out.set(`constraint ${item.id}`, { itemId: item.id, kind: 'constraint', message: `${name} : ${constraintWords(constraint)}` });
+    }
+    return out;
+  };
+  const [was, now] = [missed(before), missed(after)];
+  return { limits: [...now].flatMap(([key, x]) => (was.has(key) ? [] : [x])), limitsKept: [...was.keys()].filter((k) => !now.has(k)).length };
 }
 
 /** Périodes où une personne passerait en surcharge, et nombre de surcharges qui disparaîtraient. */

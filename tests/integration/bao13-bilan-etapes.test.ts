@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { Binding, TemplateSlot } from '../../src/core/contracts/api/documents';
 import { computeCockpit } from '../../src/core/domain/cockpit';
-import { toIsoDate } from '../../src/core/domain/dates';
+import { localDay, toIsoDate } from '../../src/core/domain/dates';
 import { formatMoney } from '../../src/core/finance/format';
 import { hybride_1_0_0 } from '../../src/core/methods/library';
 import { isMissingMarker } from '../../src/core/documents/missing-marker';
@@ -124,7 +124,7 @@ describe('BAO-13 étape 2 — bilan v2 généré par le propriétaire (mode indi
     const fr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
     const ov = await w.app.call('phases.overview', { projectId: w.projectId });
     const exited = ov.phases.find((p) => p.key === 'cadrage')!.exitedAt!;
-    expect(exited.slice(0, 10)).toBe(today);
+    expect(localDay(exited)).toBe(today);
     const row = (key: string) => ['etape', 'statut', 'jalon', 'fin_prevue', 'validee_le'].map((c) => slotTextOrNull(xml, `etapes[${key}].${c}`));
     expect(row('cadrage')).toEqual(['Cadrage', 'Passée', 'Lancement décidé', '01/10/2026', fr(today)]);
     expect(row('conception')).toEqual(['Conception générale', 'En cours', 'Conception validée', '15/12/2026', '']);

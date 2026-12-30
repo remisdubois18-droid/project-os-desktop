@@ -149,7 +149,7 @@ describe('réglages : aucune durée par défaut', () => {
     expect(s.retention.transcript).toMatchObject({ days: null });
     expect(s.notice).toBeNull();
     expect(s.limits.maxBytes).toBe(500 * 1024 * 1024);
-    expect(s.notes.join(' ')).toMatch(/durée de conservation de 12 mois est proposée\. Vous pouvez choisir une autre durée, ou aucune limite\. Rien n’est réglé ni supprimé tant que vous n’avez pas validé/);
+    expect(s.notes.join(' ')).toMatch(/durée de conservation de 6 mois après le compte rendu est proposée\. Sans compte rendu publié, elle part du jour où l’enregistrement est ajouté\. Vous pouvez choisir une autre durée, ou aucune limite\. Rien n’est réglé ni supprimé tant que vous n’avez pas validé/);
     expect(s.notes.join(' ')).toMatch(/sauvegarde déjà faite n’est pas modifiée/);
     await expect(app.call('recordings.setRetention', { kind: 'audio', days: 30 })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/incomplète/) });
     const p = await app.call('recordings.previewRetention', { kind: 'audio' });
@@ -837,7 +837,7 @@ describe('actions extraites : propositions du noyau (D2-6)', () => {
       }),
     ).toBe('VALIDATION Audio hors du dossier des enregistrements de l’Espace de travail : refusé.');
     expect(await attempt((abs) => truncateSync(abs, TRANSCRIPTION_MAX_UPLOAD_BYTES + 1))).toBe(
-      `VALIDATION L’audio dépasse la taille maximale d’envoi (${TRANSCRIPTION_MAX_UPLOAD_BYTES / 1024 / 1024} Mo) : rien n’a été envoyé.`,
+      `VALIDATION L’audio dépasse la taille maximale d’envoi (${TRANSCRIPTION_MAX_UPLOAD_BYTES / 1024 / 1024} Mo au plus) : rien n’a été envoyé.`,
     );
     expect(server.uploads).toHaveLength(0);
     expect(audioRequests() - before).toBe(0);
@@ -1147,13 +1147,22 @@ describe('capture du micro (mission 3, point 1 ; R-31, D3-6)', () => {
     const c = await app.call('recordings.startCapture', { meetingId, mimeType: 'audio/webm' });
     await app.call('recordings.appendCapture', { captureId: c.id, seq: 0, chunk: webm(300) });
     await app.call('recordings.appendCapture', { captureId: c.id, seq: 1, chunk: chunk(200) });
+    expect(await app.call('recordings.cutCaptures')).toEqual([]);
     await app.call('workspace.close');
     await app.call('workspace.open', { directory: wsDir });
     let st = await app.call('recordings.meeting', { meetingId });
     expect(st.captures[0]).toMatchObject({ status: 'interrupted', bytes: 500 });
+    // D-1258 : dit à l'ouverture, toutes réunions comprises, tant que rien n'est décidé ; pas pour une réunion à la corbeille.
+    expect(await app.call('recordings.cutCaptures')).toEqual([{ id: c.id, projectId: expect.any(String), meetingId, title: expect.any(String), startedAt: c.startedAt, seconds: expect.any(Number) }]);
+    const held = await app.call('items.get', { id: meetingId });
+    const { rev } = await app.call('items.delete', { id: meetingId, rev: held.rev });
+    expect(await app.call('recordings.cutCaptures')).toEqual([]);
+    await app.call('items.restore', { id: meetingId, rev });
+    expect(await app.call('recordings.cutCaptures')).toHaveLength(1);
     await expect(app.call('recordings.appendCapture', { captureId: c.id, seq: 2, chunk: chunk(10) })).rejects.toMatchObject({ code: 'VALIDATION' });
     const kept = await app.call('recordings.recoverCapture', { captureId: c.id, keep: true });
     expect(kept.status).toBe('recovered');
+    expect(await app.call('recordings.cutCaptures')).toEqual([]);
     st = await app.call('recordings.meeting', { meetingId });
     expect(st.recordings).toEqual([expect.objectContaining({ size: 500, fileName: expect.stringMatching(/partielle\.webm$/) })]);
     // Auteur d'une capture récupérée (MC30-M-3) : la personne qui récupère (`created_by`).

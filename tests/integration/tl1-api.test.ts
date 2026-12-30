@@ -41,12 +41,12 @@ const dump = (app: BackendApp) => {
 };
 
 describe('méthodes et création (a, b)', () => {
-  it('(a) methods.list contient 1.0.0 et 1.2.0 publiées ; (b) création sans version = 1.2.0, versions inconnues refusées', async () => {
+  it('(a) methods.list contient 1.0.0, 1.2.0 et 1.3.0 publiées ; (b) création sans version = 1.3.0, versions inconnues refusées', async () => {
     const app = await setup();
     const list = await app.call('methods.list');
-    expect(list.filter((m) => m.key === 'builtin.board').map((m) => `${m.version}:${m.status}`).sort()).toEqual(['1.0.0:published', '1.2.0:published']);
+    expect(list.filter((m) => m.key === 'builtin.board').map((m) => `${m.version}:${m.status}`).sort()).toEqual(['1.0.0:published', '1.2.0:published', '1.3.0:published']);
     const neuf = await app.call('projects.create', { name: 'Neuf', methodKey: 'builtin.board' });
-    expect(neuf.methodVersion).toBe('1.2.0');
+    expect(neuf.methodVersion).toBe('1.3.0');
     const ancien = await app.call('projects.create', { name: 'Ancien', methodKey: 'builtin.board', methodVersion: '1.0.0' });
     expect(ancien.methodVersion).toBe('1.0.0');
     const avant = (await app.call('projects.list')).length;
@@ -63,6 +63,9 @@ describe('saisie du responsable et des dates (c)', () => {
     const p = await app.call('projects.create', { name: 'T', methodKey: 'builtin.board' });
     const c = await app.call('items.create', { projectId: p.id, typeKey: 'carte', title: 'Carte', fields: { responsable: 'Camille', debut: '2026-11-02', echeance: '2026-11-20' } });
     expect(c.fields).toMatchObject({ responsable: 'Camille', debut: '2026-11-02', echeance: '2026-11-20' });
+    // D-1231 : une échéance avant le début est refusée, à la création comme à la modification.
+    await rejected(app.call('items.create', { projectId: p.id, typeKey: 'carte', title: 'Inversée', fields: { debut: '2026-11-20', echeance: '2026-11-02' } }), 'VALIDATION');
+    await rejected(app.call('items.update', { id: c.id, rev: c.rev, fields: { echeance: '2026-11-01' } }), 'VALIDATION');
     const u = await app.call('items.update', { id: c.id, rev: c.rev, fields: { echeance: '2026-12-01' } });
     expect(u.fields).toMatchObject({ echeance: '2026-12-01', responsable: 'Camille' });
     const journal = await app.call('history.list', { projectId: p.id, limit: 50 });

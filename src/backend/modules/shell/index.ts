@@ -47,5 +47,6 @@ export const shellModule: BackendModule = {
     'shell.setUpdateSettings': unsupported,
     'shell.checkForUpdate': unsupported,
     'shell.installUpdate': unsupported,
+    'shell.cancelUpdateDownload': unsupported,
   }),
 };

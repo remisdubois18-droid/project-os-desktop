@@ -28,7 +28,7 @@ const copy = (def: MethodDefinition, items: SourceItem[], over: Partial<Paramete
 describe('ce qui est arrivé, lu de la méthode', () => {
   it('commande et facture : accord, bon à payer, date écrite par le passage, paiement', () => {
     expect(facts(rollout, 'commande')).toEqual(['accord_le', 'accord_par', 'date_piece']);
-    expect(facts(rollout, 'facture')).toEqual(['bon_a_payer_le', 'bon_a_payer_par', 'date_paiement', 'retenue_liberee_le']);
+    expect(facts(rollout, 'facture')).toEqual(['bon_a_payer_le', 'bon_a_payer_par', 'date_paiement', 'date_piece', 'numero_facture', 'penalites', 'retenue_liberee_le']);
   });
   it('site déployé : les étapes faites et la raison d’un blocage, jamais la date prévue ni l’étape sans objet', () => {
     const site = rollout.modules!.rollout as { grids: { typeKey: string; skippedField: string; steps: { plannedField: string; doneField: string }[] }[] };

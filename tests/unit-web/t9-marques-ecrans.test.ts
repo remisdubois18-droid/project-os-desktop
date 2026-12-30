@@ -120,7 +120,7 @@ describe('blocs « Favoris » et « Récents »', () => {
 describe('champ de recherche', () => {
   it('étiquette, aide, région status présente avant le message (vide sans texte)', () => {
     const out = html(createElement(ProjectSearchField, { value: '', found: 9, onChange: noop }));
-    expect(out).toContain('>Chercher un projet<');
+    expect(out).toContain('>Rechercher un projet<');
     expect(out).toContain('Cherche dans le nom et dans le code du projet.');
     expect(out).toContain('role="search"');
     expect(out).toMatch(/role="status"[^>]*><\/p>/);

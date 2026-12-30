@@ -1,0 +1,17 @@
+Nsis7z, module NSIS fondé sur 7-Zip
+Copyright (C) 1999-2016 Igor Pavlov, Nik Medved, Marek Mizanin, Stuart Welch
+
+Module sous la licence de 7-Zip : GNU Lesser General Public License, version 2.1 ou ultérieure. La licence de 7-Zip traite
+à part son code « unRAR » : aucune méthode de décompression RAR n'a été trouvée dans ce module.
+
+    This library is free software; you can redistribute it and/or
+    modify it under the terms of the GNU Lesser General Public
+    License as published by the Free Software Foundation; either
+    version 2.1 of the License, or (at your option) any later version.
+
+    This library is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+    Lesser General Public License for more details.
+
+Module repris sans modification, tel que le fournit electron-builder. Texte complet de la licence : donné avec StdUtils.

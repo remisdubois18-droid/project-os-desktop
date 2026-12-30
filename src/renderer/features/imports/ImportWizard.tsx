@@ -30,6 +30,7 @@ import { progressText } from '../../../core/imports/progress';
 import { schedulingText } from '../../../core/imports/scheduling';
 import { ImportHierarchyField } from '../projects/wbs/ImportHierarchyField';
 import { ImportProgressField, referenceRowsText } from '../projects/wbs/ImportProgressField';
+import { ImportMilestoneField } from '../projects/wbs/ImportMilestoneField';
 import { ImportLinksField, ImportLinksSummaryView, linksOnlyConfirm } from '../projects/wbs/ImportLinksField';
 import { SavedMappingBar, ToolProfileBar } from './SavedMappingBar';
 
@@ -215,7 +216,7 @@ export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fi
             void analyse({}, 'mapping');
           }}
         >
-          <h2>1. Projet, fichier et type d’élément</h2>
+          <h2 data-screen-title>1. Projet, fichier et type d’élément</h2>
           {!fixedProjectId && (
             <fieldset className="imports-fieldset">
               <legend>Projet cible</legend>
@@ -301,7 +302,7 @@ export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fi
       )}
       {step === 'done' && result && (
         <section className="imports-card" aria-labelledby="imports-done-title">
-          <h2 id="imports-done-title">4. Compte rendu</h2>
+          <h2 id="imports-done-title" data-screen-title>4. Compte rendu</h2>
           <p role="status" className="imports-done">
             Import terminé : {plural(result.counts.created, 'créé', 'créés')}, {plural(result.counts.updated, 'mis à jour', 'mis à jour')}, {plural(result.counts.unchanged, 'inchangé', 'inchangés')}, {plural(result.counts.skipped, 'ignoré', 'ignorés')},{' '}
             {plural(result.counts.error, 'en erreur', 'en erreur')}.
@@ -376,6 +377,7 @@ export function SourceSummary({ preview, settings, onChange }: { preview: Import
             <ImportHierarchyField preview={preview} settings={settings} onChange={onChange} />
             <ImportProgressField preview={preview} settings={settings} onChange={onChange} />
             <ImportLinksField preview={preview} settings={settings} onChange={onChange} />
+            <ImportMilestoneField preview={preview} settings={settings} onChange={onChange} />
             <FormField label="Encodage" htmlFor="imports-encoding" hint={!unread && s.encodingDetected && s.encoding ? `Détecté : ${ENCODING_LABELS[s.encoding]}${s.bom ? ' (avec BOM)' : ''}` : undefined}>
               <select
                 id="imports-encoding"
@@ -479,7 +481,7 @@ function MappingStep({
   const pending = preview.valueChoices.filter((c) => c.mappedTo === null).length;
   return (
     <section className="imports-card" aria-labelledby="imports-mapping-title">
-      <h2 id="imports-mapping-title">2. Correspondances</h2>
+      <h2 id="imports-mapping-title" data-screen-title>2. Correspondances</h2>
       <SourceSummary preview={preview} settings={settings} onChange={onChange} />
       <Problems problems={preview.problems} />
       <ToolProfileBar preview={preview} settings={settings} busy={busy} onApply={onChange} />
@@ -657,7 +659,7 @@ function PreviewStep({
   const columns = preview.columns.filter((c) => c.target && c.target !== 'title');
   return (
     <section className="imports-card" aria-labelledby="imports-preview-title">
-      <h2 id="imports-preview-title">3. Aperçu (rien n’est encore enregistré)</h2>
+      <h2 id="imports-preview-title" data-screen-title>3. Aperçu (rien n’est encore enregistré)</h2>
       <Counts counts={preview.counts} />
       {preview.counts.skip > 0 && (
         // D-379 (DATA-N09) : les lignes écartées se voient avant l'import, pas seulement en lisant l'aperçu ligne à ligne.
@@ -709,6 +711,7 @@ function PreviewStep({
                 <td>
                   <Badge tone={STATUS_TONES[r.status]}>{STATUS_LABELS[r.status]}</Badge>
                   {r.duplicateOf !== null && <div className="small">Doublon de la ligne {r.duplicateOf}</div>}
+                  {r.typeLabel && <div className="small" data-imports="type-du-jalon">type : {r.typeLabel}</div>}
                   {r.parentLine !== undefined && <div className="small" data-imports="sous-la-ligne">sous la ligne {r.parentLine}</div>}
                   {r.status === 'create' && r.progress && (
                     <div className="small" data-imports="avancement">

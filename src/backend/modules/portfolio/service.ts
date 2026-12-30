@@ -17,7 +17,7 @@ import type {
   WorkloadScenarioRequest,
 } from '../../../core/contracts/api/portfolio';
 import type { FieldValues, HistoryEvent, Item, Link, LinkEnd, Project, ProjectStatus, ProjectSummary, Provenance, UnreadableCount } from '../../../core/contracts/entities';
-import type { ObjectTypeDef, StateCategory, WorkflowStateDef } from '../../../core/contracts/method';
+import type { ObjectTypeDef, WorkflowStateDef } from '../../../core/contracts/method';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import type { PhaseStatus } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
@@ -33,6 +33,7 @@ import { toEvent } from '../core/history';
 import { fieldIssues, isFieldValue, ORIGIN_KINDS } from '../core/items';
 // GANTT-LIENS (relance 1) : même lecture des liens que `links.list`, type et décalage compris (CH-12 : plus de copie locale).
 import { toLink, type LinkRow } from '../core/links';
+import { toLinkEnd, type LinkEndRow } from '../core/link-end';
 import { parseJson } from '../../util/json';
 import { buildEdges, type EdgeContext, computeProjectRow, computeSharedWorkload, computeTotals, DEPENDENCY_KIND, DEPENDENCY_RULES, portfolioRules, REPLACEMENT_END_LABEL, type PortfolioPhasesView } from '../../../core/portfolio';
 import { reportEditionsOf } from '../../../core/reports/edition-port';
@@ -40,7 +41,7 @@ import { editionsOutOfProgress } from '../../../core/reports/edition-progress';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, type PeopleDirectorySource } from '../../../core/people';
 import { NO_ASSIGNMENTS_SOURCE, RESOURCE_ASSIGNMENTS_SERVICE, type ResourceAssignmentsSource } from '../../../core/resources';
 import { NO_REMAINING_SOURCE, TIMESHEETS_REMAINING_SERVICE, type WorkloadRemainingSource } from '../../../core/timesheets';
-import { brokenEdges, loadChange, shiftProjectItems } from '../../../core/portfolio/project-shift';
+import { brokenEdges, limitChange, loadChange, shiftProjectItems } from '../../../core/portfolio/project-shift';
 import { computeRoadmapRow } from '../../../core/portfolio/roadmap';
 import { levelShared } from '../../../core/portfolio/shared-leveling';
 import { simulateWorkloadScenario, type WorkloadScenarioBase } from '../../../core/portfolio/workload-scenario';
@@ -99,32 +100,6 @@ interface LazyTargets {
 }
 /** Même ordre que `localeCompare(…, 'fr')`, collateur créé une fois (PERF-N03). */
 const NAME_ORDER = new Intl.Collator('fr');
-
-/**
- * Ligne `link_ends` (lot L5, §D8 — même lecture que `links.ts`, recopiée ici : ce fichier-là appartient au lot
- * L5-3 en vol). La charge servie par le lien est renvoyée telle que stockée ; les valeurs absentes replient.
- */
-interface LinkEndRow {
-  item_id: string;
-  project_id: string;
-  ref: string | null;
-  title: string | null;
-  state_label: string | null;
-  category: string | null;
-  deleted: number | null;
-  computed_at: string | null;
-}
-
-const toLinkEnd = (r: LinkEndRow): LinkEnd => ({
-  itemId: r.item_id,
-  projectId: r.project_id,
-  ref: r.ref ?? '',
-  title: r.title ?? '',
-  stateLabel: r.state_label,
-  category: (r.category ?? null) as StateCategory | null,
-  deleted: r.deleted === 1,
-  computedAt: r.computed_at ?? '',
-});
 
 /** Ligne `items` (mêmes colonnes que `ItemService`, recopiées pour la lecture groupée EC-19). */
 interface ItemRow {
@@ -973,7 +948,8 @@ export class PortfolioService {
     const input = base.projects.find((p) => p.project.id === projectId);
     if (!input) throw new PosError('NOT_FOUND', 'Ce projet n’est pas dans la feuille de route.');
     const ctx = this.edgeContext(cache, today);
-    const shifted = shiftProjectItems(input.def, input.items, days, today, (item) => ctx.calendarOf!({ item, def: input.def, project: input.project }));
+    const calendarOf = (item: Item) => ctx.calendarOf!({ item, def: input.def, project: input.project });
+    const shifted = shiftProjectItems(input.def, input.items, days, today, calendarOf);
     const moved = new Map(shifted.items.map((i) => [i.id, i]));
     const links = this.ownedLinks(this.selected(cache, includeClosed).map((p) => p.id));
     cache.ensureItems(links.flatMap((l) => [l.fromId, l.toId]));
@@ -997,6 +973,7 @@ export class PortfolioService {
       past: shifted.past,
       unread: shifted.unread,
       ...brokenEdges(buildEdges(links, ctx, today), buildEdges(links, tried, today)),
+      ...limitChange(input.def, input.items, shifted.items, calendarOf),
       ...loadChange(load(base.projects), load(base.projects.map((p) => (p === input ? { ...p, items: shifted.items } : p)))),
     };
   }

@@ -5,6 +5,7 @@
  */
 import { useEffect, useState } from 'react';
 import type { UpdateCheck } from '../../../core/contracts/api/shell';
+import { call } from '../../api/client';
 import { Button, Modal } from '../../components/ui';
 import type { FeatureModule } from '../types';
 import { lazyScreen } from '../../components/lazy-screen';
@@ -71,6 +72,35 @@ function UpdateBanner() {
   );
 }
 
+/** Bandeau « la mise à jour n'a pas abouti » (D-1306) : au lancement qui suit l'échec seulement ; l'écran « Mises à jour » le garde ensuite. */
+let problemClosed = false;
+function UpdateProblemBanner() {
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    if (!problemClosed)
+      void call('shell.getUpdateState')
+        .then((s) => live && s.installProblemIsNew && setProblem(s.installProblem))
+        .catch(() => {}); // Hors application installée : rien à dire.
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (!problem) return null;
+  const close = () => {
+    problemClosed = true;
+    setProblem(null);
+  };
+  return (
+    <div className="banner banner-warning" role="status" data-update-problem-banner>
+      {problem}{' '}
+      <Button variant="ghost" size="sm" onClick={close}>
+        Masquer
+      </Button>
+    </div>
+  );
+}
+
 export const updatesFeature: FeatureModule = {
   id: 'updates',
   sections: [{ key: UPDATES_SECTION_KEY, label: 'Mises à jour', order: 92, render: () => (
@@ -81,5 +111,8 @@ export const updatesFeature: FeatureModule = {
         </div>
       ) }],
   welcomeActions: [{ key: 'updates', order: 25, render: () => <UpdatesWelcomeAction /> }],
-  moduleBanners: [{ key: 'update-available', order: 20, render: () => <UpdateBanner /> }],
+  moduleBanners: [
+    { key: 'update-problem', order: 19, render: () => <UpdateProblemBanner /> },
+    { key: 'update-available', order: 20, render: () => <UpdateBanner /> },
+  ],
 };

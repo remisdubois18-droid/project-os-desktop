@@ -162,7 +162,7 @@ function Passages({ detail, recordingId, kept, segments, transcriptId, onChanged
       {segments.length > 1 && (
         <div className="meetings-spoken-search" role="search">
           <label>
-            Chercher dans ce texte{' '}
+            Rechercher dans ce texte{' '}
             <input type="search" maxLength={200} value={query} onChange={(e) => (setQuery(e.target.value), setPage(0))} />
           </label>
           {speakers.length > 0 && (

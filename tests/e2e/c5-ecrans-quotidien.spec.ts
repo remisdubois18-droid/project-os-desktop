@@ -63,23 +63,25 @@ test('écrans du quotidien : accueil, tableau de bord, planning, Kanban, créati
   await page.locator('#ws-password').fill('court');
   await page.locator('#ws-password2').fill('court');
   await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
-  const erreur = page.locator('.field-error[role="alert"]');
+  // D-1315 : le curseur va dans le champ en défaut, son erreur est lue avec lui, sans annonce à part.
+  const erreur = page.locator('.field-error');
   await expect(erreur).toHaveCount(1);
   await expect(erreur).toContainText(/12 caractères/);
   await expect(page.locator('#ws-password')).toBeFocused();
+  await expect(page.locator('#ws-password')).toHaveAttribute('aria-describedby', /ws-password-error/);
   await expect(page.locator('.welcome .banner-error, .welcome [role="alert"].banner')).toHaveCount(0);
   await page.screenshot({ path: join(SORTIE, 'accueil-erreur-1366x768.png') });
   await page.locator('#ws-password').fill('essai-chiffrement');
   await expect(erreur).toHaveCount(0);
   await page.locator('#ws-password2').fill('essai-chiffremenT');
   await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
-  await expect(page.locator('.field-error[role="alert"]')).toHaveCount(1);
+  await expect(erreur).toHaveCount(1);
   await expect(page.locator('#ws-password2')).toBeFocused();
   await page.getByLabel('Afficher le mot de passe').check();
   await expect(page.locator('#ws-password')).toHaveAttribute('type', 'text');
   await page.getByLabel('Afficher le mot de passe').uncheck();
   await page.locator('#ws-password2').fill('essai-chiffrement');
-  await expect(page.locator('.field-error[role="alert"]')).toHaveCount(0);
+  await expect(erreur).toHaveCount(0);
   await page.locator('#ws-remember').check();
   const creerEspace = page.getByRole('button', { name: 'Créer l’Espace de travail' });
   const boite = (await creerEspace.boundingBox())!;

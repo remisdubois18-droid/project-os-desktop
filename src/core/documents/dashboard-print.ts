@@ -35,6 +35,8 @@ import { complianceFigures, complianceOverview } from '../compliance/compute';
 import { resolveComplianceConfig } from '../compliance/config';
 import { followupsFigures, followupsOverview } from '../followups/compute';
 import { resolveFollowupsConfig } from '../followups/config';
+import { siteDays, sitelogFigures, sitelogTotals } from '../sitelog/compute';
+import { resolveSitelogConfig } from '../sitelog/config';
 import { visitsFigures, visitsOverview } from '../visits/compute';
 import { resolveVisitsConfig } from '../visits/config';
 import { guestFigures, guestsOverview } from '../guests/guests';
@@ -72,7 +74,7 @@ export interface DashboardExportPlan {
 }
 
 /** Encarts de modules repris dans le fichier et leurs lectures (les autres encarts de modules affichés sont nommés dans `omitted`). */
-const EXPORTED_MODULE_CARDS: Readonly<Record<string, readonly DashboardExportSection[]>> = { reports: ['weather'], risks: ['risks'], finance: ['budget', 'budgetChart'], procurement: ['procurement'], documents: ['documents'], compliance: [], training: [], guests: [], income: [], visits: [], followups: [], bookings: ['bookings'] };
+const EXPORTED_MODULE_CARDS: Readonly<Record<string, readonly DashboardExportSection[]>> = { reports: ['weather'], risks: ['risks'], finance: ['budget', 'budgetChart'], procurement: ['procurement'], documents: ['documents'], compliance: [], training: [], guests: [], income: [], visits: [], sitelog: [], followups: [], bookings: ['bookings'] };
 /** Lecture facultative d'un encart fixe. */
 const BUILTIN_SECTIONS: Partial<Record<DashboardBuiltinCard, DashboardExportSection>> = { 'prochain-jalon': 'milestone', propositions: 'proposals', activite: 'activity' };
 /** Raison écrite pour un encart affiché non repris. */
@@ -432,6 +434,10 @@ function moduleTables(key: string, input: DashboardPrintInput): PrintTable[] {
   if (key === 'visits') {
     const { config } = resolveVisitsConfig(input.def);
     return [figuresTable('Réserves et visites', config ? visitsFigures(visitsOverview(input.def, config, input.items, input.today, input.links)) : [])];
+  }
+  if (key === 'sitelog') {
+    const { config } = resolveSitelogConfig(input.def);
+    return [figuresTable('Journal de chantier', config ? sitelogFigures(sitelogTotals(siteDays(input.def, config, input.items)), config) : [])];
   }
   if (key === 'followups') {
     const { config } = resolveFollowupsConfig(input.def);

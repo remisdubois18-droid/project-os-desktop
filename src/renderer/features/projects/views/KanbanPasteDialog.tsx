@@ -73,7 +73,7 @@ export function KanbanPasteDialog({ phase, columnLabel, limitNote, hiddenCount, 
         {PASTE_STOP}
       </Button>
     ) : (
-      <Button variant="primary" onClick={onClose} data-testid="paste-close">
+      <Button onClick={onClose} data-testid="paste-close">
         {PASTE_CLOSE}
       </Button>
     );

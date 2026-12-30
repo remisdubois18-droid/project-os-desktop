@@ -7,6 +7,7 @@ import { modulePanels } from '../registry';
 import type { ModulePanelContext, ModulePanelPlacement } from '../types';
 import { ModulePanelList } from './module-panel-list';
 
-export function ModulePanels({ placement, projectId, openItem }: { placement: ModulePanelPlacement; projectId: string | null; openItem: ModulePanelContext['openItem'] }) {
-  return <ModulePanelList ctx={{ placement, projectId, openItem }} panels={modulePanels(placement)} />;
+/** `without` : panneau que la personne a masqué. */
+export function ModulePanels({ placement, projectId, openItem, without }: { placement: ModulePanelPlacement; projectId: string | null; openItem: ModulePanelContext['openItem']; without?: string | undefined }) {
+  return <ModulePanelList ctx={{ placement, projectId, openItem }} panels={modulePanels(placement).filter((p) => p.key !== without)} />;
 }

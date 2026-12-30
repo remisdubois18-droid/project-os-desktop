@@ -100,7 +100,7 @@ describe('G-reunions-4 — délai dépassé', () => {
 describe('G-reunions-5 — la limite de 100 Mo est celle des services en ligne', () => {
   it('service en ligne et son trop gros : dit avant l’envoi, bouton grisé', () => {
     const html = view({ choiceId: 'svc', sizeBytes: 230 * MO });
-    expect(strip(html)).toContain('Cet enregistrement pèse 230 Mo. Un service en ligne accepte 100 Mo au plus.');
+    expect(strip(html)).toContain('Cet enregistrement pèse 230 Mo. Ce service en ligne accepte 100 Mo au plus.');
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Voir les données envoyées<\/button>/);
   });
 
@@ -122,7 +122,7 @@ describe('G-reunions-5 — la limite de 100 Mo est celle des services en ligne',
     const html = renderToStaticMarkup(h(TranscriptionPanel, { ctx: ctx as never }));
     const step = strip(html.slice(html.indexOf('data-step="source"'), html.indexOf('data-step="recordings"')));
     expect(step).toContain('500 Mo au plus');
-    expect(step).toContain('Un service de transcription en ligne accepte 100 Mo au plus. La transcription sur ce poste n’a pas cette limite.');
+    expect(step).toContain('Un service de transcription en ligne accepte 100 Mo au plus, et OpenAI moins de 25 Mo. La transcription sur ce poste n’a pas cette limite.');
   });
 });
 

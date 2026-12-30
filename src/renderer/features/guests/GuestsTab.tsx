@@ -8,7 +8,7 @@ import { toIsoDate } from '../../../core/domain/dates';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { itemWritable } from '../../../core/domain/project-writable';
 import { foldText } from '../../../core/domain/text';
-import { declinedStateOf, expectedAt, GUEST_STATUS_LABELS, guestFigures, guestsOverview, inOrder, programmeOverview, resolveGuestsConfig, toInvite, type GuestRow, type GuestsPart, type GuestStatus } from '../../../core/guests';
+import { declinedStateOf, DOOR_NOTES, expectedAt, GUEST_STATUS_LABELS, guestFigures, guestsOverview, inOrder, isAtDoor, programmeOverview, resolveGuestsConfig, toInvite, type GuestRow, type GuestsPart, type GuestStatus } from '../../../core/guests';
 import { call } from '../../api/client';
 import { formatDate } from '../../components/dates';
 import { KeyFigures } from '../../components/KeyFigures';
@@ -145,6 +145,7 @@ function Arrivals({ ctx, field, rows, may }: { ctx: ProjectContext; field: strin
                 <th scope="row">
                   {g.name}
                   {g.organisation && <div className="small muted">{g.organisation}</div>}
+                  {DOOR_NOTES[g.status] && <div className="small muted">{DOOR_NOTES[g.status]}</div>}
                 </th>
                 <td>{g.companions || '—'}</td>
               </tr>
@@ -182,14 +183,15 @@ export function GuestsTab({ ctx }: { ctx: ProjectContext }) {
   const moments = programme ? inOrder(programme) : [];
   const titles = new Map(moments.map((m) => [m.id, m.title]));
   const rows = (guests?.guests ?? []).filter((g) => (show === '' || g.status === show) && finds(g, text));
-  const coming = (guests?.guests ?? []).filter((g) => g.status === 'coming' && finds(g, text));
+  // Une personne qui n'avait pas répondu se présente quand même : la recherche la trouve parmi tous les invités (D-1260).
+  const atDoor = (guests?.guests ?? []).filter((g) => (isAtDoor(g) || text.trim() !== '') && finds(g, text)).sort((a, b) => Number(isAtDoor(b)) - Number(isAtDoor(a)));
   const tabs: { key: View; label: string }[] = [
     ...(programme ? [{ key: 'programme' as const, label: `Programme (${programme.moments.length})` }] : []),
     ...(guests ? [{ key: 'guests' as const, label: `Invités (${guests.counts.guests})` }] : []),
-    ...(guests && part?.presentField ? [{ key: 'arrivals' as const, label: `Accueil (${guests.counts.arrived} sur ${guests.counts.coming})` }] : []),
+    ...(guests && part?.presentField ? [{ key: 'arrivals' as const, label: `Accueil (${guests.counts.arrived} sur ${guests.counts.atDoor})` }] : []),
   ];
   const search = (
-    <FormField label="Chercher" htmlFor="guests-search">
+    <FormField label="Rechercher" htmlFor="guests-search">
       <input id="guests-search" type="search" value={text} onChange={(e) => setText(e.target.value)} />
     </FormField>
   );
@@ -224,10 +226,12 @@ export function GuestsTab({ ctx }: { ctx: ProjectContext }) {
     return (
       <>
         <div className="guests-head">
-          {search}
-          {guests.counts.coming > 0 && <RegisterExportButton register="guests" project={ctx.project} arrivals />}
+          <FormField label="Chercher parmi tous les invités" htmlFor="guests-search">
+            <input id="guests-search" type="search" value={text} onChange={(e) => setText(e.target.value)} />
+          </FormField>
+          {guests.counts.atDoor > 0 && <RegisterExportButton register="guests" project={ctx.project} arrivals />}
         </div>
-        {coming.length === 0 ? <p className="muted">{guests.counts.coming === 0 ? 'Personne n’a encore dit qu’il viendrait.' : 'Personne de ce nom parmi les personnes attendues.'}</p> : <Arrivals ctx={ctx} field={part.presentField!} rows={coming} may={mayGuest} />}
+        {atDoor.length === 0 ? <p className="muted">{text.trim() ? 'Personne de ce nom parmi les invités.' : 'Personne n’a encore dit qu’il viendrait. Cherchez un nom pour noter son arrivée.'}</p> : <Arrivals ctx={ctx} field={part.presentField!} rows={atDoor} may={mayGuest} />}
       </>
     );
   };
@@ -245,7 +249,7 @@ export function GuestsTab({ ctx }: { ctx: ProjectContext }) {
         )}
         {mayMoment && (
           <Button variant={guestFirst ? 'secondary' : 'primary'} data-shortcut={guestFirst ? undefined : 'new'} onClick={() => ctx.createItem(config.programme!.typeKey)}>
-            Ajouter : {findType(def, config.programme!.typeKey)!.label.toLowerCase()}
+            + {findType(def, config.programme!.typeKey)!.label}
           </Button>
         )}
         {mayGuest && guests && toInvite(guests, null).length > 0 && <Button onClick={() => setOpen('invite')}>Inviter…</Button>}

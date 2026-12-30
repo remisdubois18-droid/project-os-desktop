@@ -23,9 +23,9 @@ Les cartes sont rangées en groupes :
 Une carte dit l’état et la version, par exemple « Publiée · version 1.0.0 ». Elle montre aussi les étapes, le nombre de points de
 validation et le nombre de projets qui utilisent la méthode.
 
-### Chercher une méthode
+### Rechercher une méthode
 
-Écrivez un ou plusieurs mots dans **Chercher une méthode**, au-dessus des cartes. La recherche lit le nom, la description, les
+Écrivez un ou plusieurs mots dans **Rechercher une méthode**, au-dessus des cartes. La recherche lit le nom, la description, les
 étapes et les types d’éléments.
 
 **À savoir :** les accents et les majuscules ne comptent pas. Si vous écrivez plusieurs mots, la méthode doit les contenir tous.
@@ -44,12 +44,13 @@ validation et le nombre de projets qui utilisent la méthode.
 
 ### La page d’une version
 
-Cliquez sur **Ouvrir**, sur une carte, pour lire tout le contenu de la version publiée. Chaque partie est repliée : cliquez sur son
-titre pour la déplier. **Retour aux méthodes** ramène à la galerie.
+Cliquez sur **Ouvrir**, sur une carte, pour lire la version publiée. Quand une partie est repliée, cliquez sur son titre pour la
+déplier. **Retour aux méthodes** ramène à la galerie.
 
 - **Utiliser pour un projet** crée un projet avec cette version.
 - **Copier**, **Nouvelle version**, **Exporter…** et **Archiver la version…** font la même chose que sur la carte.
-- **Fiche à imprimer…** écrit tout le contenu en PDF ou en Excel, à lire sans Project OS.
+- **Fiche à imprimer…** écrit tout le contenu en PDF ou en Excel, à lire sans Project OS. Les règles et les rôles de la méthode se lisent là,
+  pas sur la page.
 - Le bloc **Versions** liste toutes les versions de la méthode. Il paraît dès qu’il y en a deux.
 - Le bloc **Projets** dit quels projets suivent la méthode, et dans quelle version. Il permet aussi de passer plusieurs projets
   ensemble à une nouvelle version.
@@ -99,7 +100,7 @@ Vous partez d’une copie, que vous changez à votre goût.
 Vous tirez une méthode d’un projet. Ses éléments seront proposés à la création de chaque nouveau projet.
 
 1. Choisissez le **Projet** et relisez le **Nom de la méthode**.
-2. Dans **Éléments à reprendre**, cochez les types utiles.
+2. Dans **Éléments à reprendre**, tous les types sont cochés : décochez les types inutiles. 50 éléments au plus sont repris.
 3. Au besoin, cochez **Reprendre aussi les textes, les choix et les nombres des fiches**.
 4. Si l’écran en signale, ouvrez **Voir les éléments laissés de côté** pour vérifier ce qui manque.
 5. Cliquez sur **Créer le brouillon**.
@@ -175,7 +176,7 @@ Choisissez l’une de ces cinq méthodes quand votre projet ressemble à sa desc
 |---|---|---|
 | **Achat de matériel** | Acheter, recevoir, remettre et payer du matériel | Demandes de matériel, marchés et achats, livraisons, factures |
 | **Déploiement sur plusieurs sites** | Installer la même chose à plusieurs endroits, après un site pilote | Grille des sites et des étapes, achats, formations, déroulés |
-| **Travaux et aménagement** | Rénover ou aménager des locaux avec des entreprises | Lots, achats, réserves et visites, exigences et preuves, changements |
+| **Travaux et aménagement** | Rénover ou aménager des locaux avec des entreprises | Lots, achats, réserves et visites, journal de chantier, exigences et preuves, changements |
 | **Événement** | Préparer un salon, une inauguration, un séminaire | Invités et programme, déroulés, matériel et salles, argent à recevoir, communication |
 | **Accompagnement d’un changement** | Aider des équipes à passer à un nouvel outil ou une nouvelle organisation | Grille des groupes, formations, parties prenantes, communication |
 
@@ -388,7 +389,8 @@ Le type de champ **Fichier ou image** montre une photo, un plan ou un devis à s
 - Un fichier se joint une fois l’élément créé. Ce champ n’est donc jamais obligatoire à la création.
 - Pour l’exiger plus tard, demandez-le au changement de statut (voir [plus bas](#champs-demandés-et-mises-à-jour-automatiques)).
 - Un fichier ajouté pendant un changement de statut reste joint à la fiche, même si vous annulez le changement.
-- Ce type n’existe pas pour un document, une réunion ou la fiche du projet : ils ne reçoivent pas de pièce jointe.
+- Ce type n’existe pas pour un document ou une réunion. Ne le mettez pas non plus dans la fiche du projet : la méthode ne pourrait pas être
+  publiée.
 - Une copie de l’élément part avec un champ vide.
 - En équipe, installez la même version partout avant de partager une méthode qui emploie ces deux types.
 
@@ -501,7 +503,7 @@ Ils restent visibles quand vous faites défiler la page.
 
 - **Annuler** (Ctrl + Z) défait la dernière modification du brouillon. **Rétablir** (Ctrl + Y) la remet.
 - **Enregistrer le brouillon** garde votre travail.
-- **Archiver ce brouillon…** le range sans l’effacer.
+- **Archiver ce brouillon…**, dans le menu **…** à droite de **Publier…**, le range sans l’effacer.
 - **Essayer ma méthode** et **Publier…** sont décrits plus loin dans ce chapitre.
 
 **À savoir :** pendant que vous écrivez dans un champ, Ctrl + Z n’annule que la frappe de ce champ.
@@ -511,7 +513,7 @@ Ils restent visibles quand vous faites défiler la page.
 Le **Schéma** suffit pour la plupart des changements. Dessous, la liste **Ce que vous pouvez adapter** ouvre d’un clic les autres réglages
 courants : champs du projet, types d’éléments, vues, nom et description.
 
-La bascule **Réglages avancés** montre toute la méthode, en trois familles d’onglets :
+La bascule **Réglages avancés** montre toute la méthode, en trois familles d’onglets séparées par un trait :
 
 | Famille | Onglets |
 |---|---|
@@ -531,7 +533,7 @@ Le bouton **Ouvrir les réglages de l’étape** y mène depuis le schéma. Voir
 Une étape peut demander des documents et des réunions. Le projet les affiche et les contrôle au jalon.
 
 - **Ajouter un document** : donnez son nom et sa catégorie. Vous créez les catégories sous **Catégories de documents**.
-- **Ajouter une réunion** : donnez son nom, son type, son objectif et les rôles attendus.
+- **Ajouter une réunion** : donnez son nom, son objectif et les rôles attendus. Son type est demandé si la méthode a des types de réunion.
 - **Obligation** : tout est facultatif au départ. Choisissez « Obligatoire » pour que le jalon l’exige.
   Si l’étape n’a ni jalon de sortie réglé ni point de validation, c’est un simple rappel.
 - **Demandé pour** choisit où l’attente est contrôlée : à la sortie de l’étape ou à un point de validation.
@@ -644,7 +646,7 @@ Dans le dessin d’un brouillon, tout se fait aussi à la souris :
 
 - **Déplacer un statut** : glissez sa case. Au clavier, choisissez-la, puis tenez **Alt** et appuyez sur une flèche.
 - **Ajouter un passage** : tirez le rond, à droite d’une case, jusqu’à un autre statut.
-- **Ranger automatiquement** remet les cases à leur place calculée.
+- **Ranger automatiquement** remet les cases à leur place calculée. Ce bouton paraît quand une case a été déplacée.
 
 Si les statuts sont libres, cliquez d’abord sur **Dessiner le parcours**. Chaque statut mène alors au suivant, et vous complétez.
 
@@ -757,14 +759,17 @@ Dans le passage, sous **Éléments liés**, cliquez sur **Ajouter une condition 
 - **Statuts des éléments liés** : sans case cochée, tous les statuts comptent.
 - **Message d’explication** : écrivez « {n} » à l’endroit où le nombre d’éléments doit s’afficher.
 
-Pour un lien, écrivez son **Genre de lien** exactement comme ici :
+Pour un lien, choisissez son **Genre de lien** dans la liste :
 
-| Éléments à contrôler | Genre de lien à écrire |
+| Éléments à contrôler | Genre de lien à choisir |
 |---|---|
-| Créés à partir des notes d’une réunion | `produced_by` (déjà écrit) |
-| Inscrits à l’ordre du jour d’une réunion | `meetings.agenda_item` |
-| « Reliée à », dans la fiche | `relates` |
-| « Attend » ou « Bloque », dans la fiche | `depends_on` |
+| Créés à partir des notes d’une réunion | **Issu de la réunion** (déjà choisi) |
+| Décidés pendant une réunion | **Décision prise en réunion** |
+| « Reliée à », dans la fiche | **Lien simple entre deux éléments** |
+| « Attend » ou « Bloque », dans la fiche | **Dépendance** |
+| Livrables portés par un document | **Livrable porté par le document** |
+| Décisions remplacées par une autre | **Décision remplacée par une autre** |
+| Réserves posées sur un livrable | **Réserve sur un livrable** |
 
 Si la condition n’est pas remplie, le passage est refusé avec ce message. Une exception justifiée reste possible si le passage la permet.
 
@@ -818,7 +823,7 @@ Un élément « ajouté » par une règle n’est pas demandé au départ du pro
 |---|---|
 | Nombre | « est », « est inférieur à », « est inférieur ou égal à », « est supérieur à », « est supérieur ou égal à » |
 | Date | « est », « est avant le », « est au plus tard le », « est après le », « est au plus tôt le » |
-| Liste | « est », « au moins » |
+| Liste | « est », et « au moins » à partir de trois choix |
 | Autre question | « est » |
 | Toutes les questions | « est renseigné », « n’est pas renseigné » |
 | Décision d’un point, d’un jalon de sortie ou de la clôture | « est accordé », « est refusé », « est passé par exception », « n’est pas encore décidé » |
@@ -863,7 +868,7 @@ Sous **À l’ouverture**, choisissez le point de départ de la vue. Chacun gard
 |---|---|---|
 | **Trier par** et **Ordre** | Liste, Galerie | Range les lignes |
 | **Regrouper par** | Liste, Galerie | Range les lignes par groupes |
-| **Masquer les éléments terminés ou annulés** | Liste, Galerie | Ne garde que les éléments ouverts |
+| **Masquer les terminés** | Liste, Galerie | Ne garde que les éléments ouverts : ni terminés, ni annulés |
 | **Lignes du tableau** | Kanban | Partage le tableau en lignes |
 | **Montrer seulement certains éléments** | Toutes | Applique une condition, par exemple « Criticité est égal à Forte » |
 | **Montrer seulement une période** | Toutes | Ne garde que les éléments dont la date tombe dans la période |
@@ -941,7 +946,7 @@ Réglez ensuite cette section :
 - **Type d’élément listé** : il est obligatoire. En changer efface les statuts et les champs choisis.
 - **Statuts retenus** : sans case cochée, tous les statuts sont pris.
 - **Champs affichés dans la ligne du compte rendu** : ils s’ajoutent à chaque ligne, avec leur libellé.
-- **Genre de lien** (facultatif) : laissez-le vide pour lister les éléments de l’ordre du jour.
+- **Éléments listés** : gardez « Ceux de l’ordre du jour », ou choisissez un autre lien avec la réunion.
 
 **À savoir :** un élément saisi en séance rejoint l’ordre du jour, donc cette liste.
 
@@ -1111,7 +1116,7 @@ La version n’est plus proposée aux nouveaux projets ni aux changements de ver
 
 **Archiver un brouillon**
 
-1. Dans l’éditeur, cliquez sur **Archiver ce brouillon…**. Le motif est facultatif.
+1. Dans l’éditeur, ouvrez le menu **…**, à droite de **Publier…**, puis cliquez sur **Archiver ce brouillon…**. Le motif est facultatif.
 2. S’il reste des modifications, choisissez **Enregistrer puis archiver** pour les garder.
 
 Vous pouvez aussi l’archiver sans l’ouvrir. En bas de la page **Méthodes**, dépliez **Plus d’options**.

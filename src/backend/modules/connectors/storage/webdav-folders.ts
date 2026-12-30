@@ -30,6 +30,7 @@ function refused(res: { status: number }, what: string): PosError {
   const s = res.status;
   if (s === 401) return new PosError('CONFLICT', `${what} : identifiant ou mot de passe d’application refusé par le serveur.`);
   if (s === 403) return new PosError('FORBIDDEN', `${what} : le serveur ne le permet pas dans ce dossier.`);
+  if (s === 429) return new PosError('CONFLICT', `${what} : trop d’essais ou de demandes en peu de temps (429). Attendez une demi-heure, puis réessayez.`);
   if (s === 404 || s === 409) return new PosError('NOT_FOUND', `${what} : introuvable sur le serveur.`);
   if (s >= 300 && s < 400) return new PosError('CONFLICT', `${what} : le serveur renvoie vers une autre adresse, jamais suivie. Vérifiez l’adresse du dossier.`);
   if (s === 423) return new PosError('CONFLICT', `${what} : élément verrouillé sur le serveur.`);

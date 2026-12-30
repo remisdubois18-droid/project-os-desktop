@@ -331,6 +331,7 @@ export class ImportService extends ImportSources {
       mapping: a.preview.columns.map((c) => c.target),
       valueMappings: a.settings.valueMappings ?? {},
       decisions: Object.fromEntries(a.plan.filter((r) => r.decision).map((r) => [String(r.index), r.decision!])),
+      ...(a.preview.milestones ? { milestoneTypeKey: a.preview.milestones.typeKey } : {}),
     };
   }
 
@@ -359,7 +360,7 @@ export class ImportService extends ImportSources {
       for (const linkId of parseJson<ImportLinksWritten | null>(b.links ?? 'null', null)?.createdIds ?? []) {
         const link = this.s.db.get<{ from_id: string; to_id: string }>('SELECT from_id, to_id FROM links WHERE id = ?', linkId);
         if (!link) continue;
-        const changed = this.s.db.get(`SELECT 1 FROM events WHERE entity_id = ? AND action = 'updated' AND ${liveEvent(this.s.db, 'events')} LIMIT 1`, linkId) !== undefined;
+        const changed = this.s.db.get(`SELECT 1 FROM events WHERE entity_kind = 'link' AND entity_id = ? AND action = 'updated' AND ${liveEvent(this.s.db, 'events')} LIMIT 1`, linkId) !== undefined;
         if (changed && !created.has(link.from_id) && !created.has(link.to_id)) continue;
         this.s.links.delete(linkId);
         unlinked++;

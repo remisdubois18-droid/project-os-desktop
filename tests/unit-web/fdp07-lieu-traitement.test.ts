@@ -24,6 +24,7 @@ describe('catalogue : lieu du traitement de chaque fournisseur (FDP-07)', () => 
     const z = (id: string) => PROVIDER_CATALOG.find((d) => d.id === id)!.processing;
     expect(z('deepseek')).toEqual({ zone: 'china', country: 'Chine', contract: 'unknown' });
     expect(z('xai').zone).toBe('us');
+    expect(z('xai')).toEqual({ zone: 'us', country: 'États-Unis', contract: 'no_personal' });
     expect(z('mistral')).toEqual({ zone: 'eu', country: 'France', contract: 'business' });
     expect(z('chatgpt-account').contract).toBe('personal');
     expect(z('claude-code').contract).toBe('personal');
@@ -72,6 +73,9 @@ describe('écran (FDP-07)', () => {
     expect(processingLines({ zone: 'region', country: 'États-Unis', contract: 'business' }).join(' ')).toMatch(/« Global ».*« Data Zone EU »/);
     expect(processingLines({ zone: 'us', country: 'États-Unis', contract: 'personal' }).join(' ')).toMatch(/Business, Team ou Enterprise/);
     expect(processingLines({ zone: 'us', country: 'États-Unis', contract: 'business' }).join(' ')).toMatch(/offre gratuite ou d’essai/);
+    // RGL-08 : l'interdiction de l'accord de xAI est dite avant l'envoi et dans le tableau.
+    expect(processingLines(processingPlaceOf({ provider: 'xai', sendsOutside: true, host: null })).join(' ')).toMatch(/interdit de lui envoyer des données personnelles sans l’option « zéro conservation »/);
+    expect(withoutTags(renderToStaticMarkup(createElement(ProcessingPlaceShort, { provider: 'xai', sendsOutside: true })))).toContain('données personnelles interdites');
     // Connexions, assistants et moteurs de transcription : la colonne est dans les trois tableaux.
     expect(providersPage.match(/<th>Lieu du traitement<\/th>/g)).toHaveLength(3);
   });

@@ -130,6 +130,7 @@ const DECLARED_EXCEPTIONS = [
   { from: 'backend/modules/finance/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendars'] },
   // BAO-24 étape 2a (D-274, CH-252) : la valeur acquise répartit le coût budgété avec les jours de travail que le serveur lit lui-même, comme la charge du projet.
   { from: 'backend/modules/finance/earned-value.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendars'] },
+  { from: 'backend/modules/resources/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendars'] },
   // CAL-l (D-183 (3), D-184 QL-5, D-185) : la charge partagée lit aussi l'état de la copie portée de chaque projet vu (`carriedStateOf`, sans date ni nom) et compte
   // un projet tenu par un prêt avec les jours portés, comme son onglet « Charge » ; la capacité reste celle de l'espace.
   { from: 'backend/modules/portfolio/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendars', 'carriedStateOf'] },
@@ -183,7 +184,7 @@ const DECLARED_EXCEPTIONS = [
   {
     from: 'backend/modules/backup/archive.ts',
     to: 'node:fs',
-    names: ['existsSync', 'lstatSync', 'mkdirSync', 'mkdtempSync', 'readdirSync', 'readFileSync', 'rmdirSync', 'rmSync', 'statfsSync', 'statSync', 'writeFileSync'],
+    names: ['existsSync', 'lstatSync', 'mkdirSync', 'mkdtempSync', 'readdirSync', 'readFileSync', 'rmdirSync', 'rmSync', 'statSync'],
   },
   { from: 'backend/modules/backup/archive.ts', to: 'node:fs/promises', names: ['open', 'rename'] },
   {

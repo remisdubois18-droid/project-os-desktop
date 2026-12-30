@@ -84,7 +84,7 @@ test('les gestes de tous les jours', async () => {
   const favorites = page.getByRole('dialog', { name: 'Mes favoris' });
   await favorites.getByRole('checkbox').nth(1).check();
   await shot('choisir-favoris');
-  const label = (await favorites.locator('label').nth(1).innerText()).trim();
+  const label = (await favorites.locator('.favorites-list label').nth(1).innerText()).trim();
   await favorites.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(favorites).toBeHidden();
   await partie(page, 'Paramètres');
