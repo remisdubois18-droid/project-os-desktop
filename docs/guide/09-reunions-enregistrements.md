@@ -954,16 +954,28 @@ Fixez une durée pour le son et pour les transcriptions. Tant que vous n’avez 
 **La première fois**, le cadre **Combien de temps garder les enregistrements ?** s’affiche dans la réunion, une fois la notice
 enregistrée. Il est aussi dans la rubrique **Enregistrements**. Il ne vous empêche pas d’enregistrer.
 
-1. Choisissez **12 mois (proposé)**, **Une autre durée** (en jours) ou **Sans limite : rien n’est effacé**.
-2. Si vous fixez une durée, complétez **Pourquoi cette durée (obligatoire)**. Une phrase est proposée pour les 12 mois.
+1. Choisissez **6 mois après le compte rendu (proposé)**, **Une autre durée** (en jours) ou **Sans limite : rien n’est effacé**.
+2. Si vous fixez une durée, complétez **Pourquoi cette durée (obligatoire)**. Une phrase est proposée pour les 6 mois.
 3. Cochez **Effacer automatiquement ce qui dépasse cette durée (à chaque ouverture de l’Espace de travail)** si vous le voulez.
    Sinon, vous effacerez vous-même.
 4. Cliquez sur **Valider cette durée**.
 
+**D’où part la durée**
+
+| Cas | La durée part |
+|---|---|
+| Le compte rendu est publié | De sa première publication. Une correction publiée ensuite ne change pas la date. |
+| Aucun compte rendu n’est publié | Du jour où l’enregistrement est ajouté dans Project OS. |
+| L’enregistrement est ajouté après la publication | Du jour où il est ajouté dans Project OS. |
+
+Le son et le texte d’un enregistrement partent en même temps s’ils ont la même durée. Un brouillon de compte rendu ne compte pas : publiez-le
+pour garder le son plus longtemps.
+
 **Pour changer d’avis**, ouvrez la rubrique **Enregistrements**, puis **Réglages : notice et conservation**. Le son et les
 transcriptions y ont chacun leur règle.
 
-1. Modifiez **Durée (jours) — vide : aucune règle** et **Justification (finalité)**, puis cliquez sur **Enregistrer la règle**.
+1. Modifiez **Durée (jours) — vide : aucune règle**, **Compter à partir de** et **Justification (finalité)**, puis cliquez sur
+   **Enregistrer la règle**.
 2. Cliquez sur **Aperçu de ce qui serait supprimé** et lisez la liste.
 3. Cliquez sur **Appliquer la règle** pour effacer ces éléments maintenant.
 4. Pour un effacement automatique, refaites l’aperçu, puis cliquez sur
@@ -976,6 +988,7 @@ transcriptions y ont chacun leur règle.
 - Si des éléments dépassent déjà la durée choisie la première fois, rien n’est effacé et l’effacement automatique n’est pas
   activé pour eux. Passez par l’aperçu.
 - La date d’effacement prévue s’affiche avec chaque enregistrement et chaque transcription. Sans durée, il n’y a pas de date.
+- Une durée choisie avant la version 0.10.11 ne change pas : elle part toujours de l’enregistrement ou de la transcription.
 - Ces règles n’effacent jamais un compte rendu publié, même s’il reprend le texte parlé.
 
 ### Supprimer un enregistrement, ou en garder une copie

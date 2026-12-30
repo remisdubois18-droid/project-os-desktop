@@ -1,12 +1,12 @@
 /**
- * Mise en route de la conservation des enregistrements (D-421, SEC-N15 ; choix du propriétaire du 17/12/2026 : « laisser
- * le choix à l'utilisateur mais par défaut proposer 12 mois »). Montré tant qu'aucune règle n'a été choisie pour l'espace :
- * 12 mois présélectionnés, une autre durée ou « sans limite » au choix ; rien n'est réglé ni effacé avant « Valider ».
+ * Mise en route de la conservation des enregistrements (D-421, SEC-N15 ; D-1251, choix du propriétaire du 30/12/2026 : 6 mois à
+ * partir du compte rendu). Montré tant qu'aucune règle n'a été choisie pour l'espace : 6 mois après le compte rendu
+ * présélectionnés, une autre durée ou « sans limite » au choix ; rien n'est réglé ni effacé avant « Valider ».
  * Le choix ne bloque pas l'enregistrement : sans validation, rien n'est supprimé (comportement d'avant).
  */
 import { useId, useState } from 'react';
 import type { RecordingSettings, RetentionSetup } from '../../../core/contracts/api/recordings';
-import { RETENTION_DEFAULT_DAYS, RETENTION_DEFAULT_JUSTIFICATION, RETENTION_DEFAULT_LABEL, RETENTION_LABELS, retentionChoicePending } from '../../../core/recordings/retention';
+import { RETENTION_DEFAULT_DAYS, RETENTION_DEFAULT_JUSTIFICATION, RETENTION_DEFAULT_LABEL, RETENTION_LABELS, RETENTION_WITHOUT_MINUTES, retentionChoicePending, retentionSpan } from '../../../core/recordings/retention';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { MoreHelp } from '../../components/MoreHelp';
@@ -18,7 +18,7 @@ type Choice = 'default' | 'other' | 'none';
 /** Phrase rendue après la validation (pure, essayée à part). */
 export function setupDoneSentence(r: Pick<RetentionSetup, 'autoEnabled' | 'overdue'>, days: number | null): string {
   if (days === null) return 'Choix enregistré : sans limite de durée, rien n’est effacé. Vous pouvez le changer dans la rubrique « Enregistrements ».';
-  const base = `Choix enregistré : ${days === RETENTION_DEFAULT_DAYS ? RETENTION_DEFAULT_LABEL : plural(days, 'jour', 'jours')} pour le son et pour les transcriptions.`;
+  const base = `Choix enregistré : ${retentionSpan(days, 'minutes')}, pour le son et pour les transcriptions.`;
   const auto = r.autoEnabled.length > 0 ? ' Ce qui dépasse cette durée sera effacé à l’ouverture de l’Espace de travail ; chaque enregistrement dit sa date d’effacement.' : ' L’effacement se fera quand vous appliquerez la règle (rubrique « Enregistrements ») ; chaque enregistrement dit sa date.';
   const late = r.overdue.length > 0
     ? ` ${r.overdue.map((o) => `${RETENTION_LABELS[o.kind]} : ${plural(o.count, 'élément dépasse', 'éléments dépassent')} déjà cette durée`).join(' ; ')} — rien n’a été effacé ; revoyez l’aperçu dans la rubrique « Enregistrements » avant d’activer l’effacement automatique.`
@@ -56,8 +56,8 @@ export function RetentionFirstChoiceView({ onSaved, main = true }: { onSaved: (m
       <legend>Combien de temps garder les enregistrements ?</legend>
       <MoreHelp lead="Rien n’est réglé ni effacé tant que vous n’avez pas validé.">
         <p>
-          Le son et le texte des réunions sont des données personnelles : mieux vaut ne pas les garder plus longtemps qu’utile. Project OS propose 12 mois ; choisissez
-          ce qui convient à votre usage.
+          Le son et le texte des réunions sont des données personnelles : mieux vaut ne pas les garder plus longtemps qu’utile. Une fois le compte rendu publié, ils
+          servent surtout à le vérifier. Choisissez ce qui convient à votre usage.
         </p>
         <p>
           La durée vaut pour le son et pour les transcriptions ; vous pourrez la changer, ou les régler séparément, dans la rubrique « Enregistrements ». Les sauvegardes
@@ -73,7 +73,7 @@ export function RetentionFirstChoiceView({ onSaved, main = true }: { onSaved: (m
           <input type="radio" name={`${uid}-c`} checked={choice === 'other'} onChange={() => setChoice('other')} /> Une autre durée
         </label>
         {choice === 'other' && (
-          <FormField label="Durée en jours" htmlFor={`${uid}-d`}>
+          <FormField label="Durée en jours, après le compte rendu" htmlFor={`${uid}-d`}>
             <input id={`${uid}-d`} type="number" min={1} max={36500} value={other} onChange={(e) => setOther(e.target.value)} />
           </FormField>
         )}
@@ -83,6 +83,7 @@ export function RetentionFirstChoiceView({ onSaved, main = true }: { onSaved: (m
       </div>
       {choice !== 'none' && (
         <>
+          <p className="small muted">{RETENTION_WITHOUT_MINUTES}</p>
           <FormField label="Pourquoi cette durée (obligatoire)" htmlFor={`${uid}-j`}>
             <input id={`${uid}-j`} value={justification} onChange={(e) => setJust(e.target.value)} />
           </FormField>

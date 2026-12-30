@@ -16,8 +16,8 @@
  *   extraction déjà faite pour la même version de la transcription est signalée et exige une confirmation ;
  * - conservation : deux réglages (audio, transcription), **sans durée réglée d'office** ; justification obligatoire ;
  *   aperçu de ce qui serait supprimé ; application **explicite** et tracée ; une sauvegarde déjà faite n'est pas modifiée
- *   (l'écran le dit). D-421 (SEC-N15) : à la mise en route, une durée de 12 mois est **proposée** (`setupRetention`),
- *   validée par la personne ; chaque son et chaque transcription disent leur date d'effacement prévue.
+ *   (l'écran le dit). D-421, D-1251 : à la mise en route, une durée de 6 mois après le compte rendu est **proposée**
+ *   (`setupRetention`), validée par la personne ; chaque son et chaque transcription disent leur date d'effacement prévue.
  */
 import { z } from 'zod';
 import type { TranscriptionRequest, TranscriptionSegment } from '../../providers/catalog';
@@ -64,6 +64,12 @@ export type CaptureStatus = (typeof CAPTURE_STATUSES)[number];
 
 export const RETENTION_KINDS = ['audio', 'transcript'] as const;
 export type RetentionKind = (typeof RETENTION_KINDS)[number];
+/**
+ * Départ d'une durée de conservation (D-1251) : `minutes`, la première publication du compte rendu (sans compte rendu, ou si
+ * l'enregistrement est ajouté ensuite : son ajout) ; `created`, l'ajout du son ou la création du texte, seul départ avant D-1251.
+ */
+export const RETENTION_STARTS = ['minutes', 'created'] as const;
+export type RetentionStart = (typeof RETENTION_STARTS)[number];
 
 /** Durée maximale saisissable (jours) : une borne de saisie, pas une règle ; aucun minimum légal n'est codé. */
 export const RETENTION_MAX_DAYS = 36_500;
@@ -116,12 +122,13 @@ export const recordingsParams = {
   'recordings.setNotice': z.strictObject({ notice: noticeSchema }),
   /**
    * Règle de conservation d'un genre de données : `days` = durée en jours, justification obligatoire ; `null` = aucune
-   * règle (rien n'est supprimé). Aucune valeur par défaut.
+   * règle (rien n'est supprimé). Aucune valeur par défaut. `from` : départ de la durée, le compte rendu s'il n'est pas dit (D-1251).
    */
   'recordings.setRetention': z.strictObject({
     kind: z.enum(RETENTION_KINDS),
     days: z.number().int().min(1).max(RETENTION_MAX_DAYS).nullable(),
     justification: text(2000).optional(),
+    from: z.enum(RETENTION_STARTS).optional(),
   }),
   /**
    * Application automatique de la règle (R-31, mission 3) : **désactivée par défaut**, activée seulement par le
@@ -131,7 +138,7 @@ export const recordingsParams = {
   'recordings.setAutoRetention': z.strictObject({ kind: z.enum(RETENTION_KINDS), enabled: z.boolean(), fingerprint: z.string().min(1).max(128).optional() }),
   /**
    * Mise en route de la conservation (D-421, SEC-N15) : **une** durée pour le son et la transcription (`null` : sans
-   * limite), justification obligatoire avec une durée, `auto` : effacement automatique à l'ouverture de l'espace. Refusé
+   * limite), comptée à partir du compte rendu (D-1251), justification obligatoire avec une durée, `auto` : effacement automatique à l'ouverture de l'espace. Refusé
    * (`CONFLICT`, rien de modifié) dès qu'une règle a déjà été choisie : le choix de la personne n'est jamais remplacé. Avec
    * `auto`, l'effacement automatique n'est activé que pour un genre où rien ne dépasse déjà la durée (sinon `overdue` le
    * dit : l'aperçu se revoit dans les réglages, comme `setAutoRetention`). Rien n'est effacé par cet appel.
@@ -336,6 +343,8 @@ export interface RetentionRule {
   kind: RetentionKind;
   /** Durée en jours, `null` : aucune règle (rien n'est supprimé). */
   days: number | null;
+  /** Départ de la durée (D-1251) ; `created` pour une règle enregistrée avant ce choix. */
+  from: RetentionStart;
   justification: string | null;
   setBy: string | null;
   setAt: string | null;
@@ -346,12 +355,14 @@ export interface RetentionRule {
 }
 
 /**
- * Échéance de conservation d'un son ou d'une transcription (D-421) : `dueAt` = création + durée de la règle en vigueur ;
- * `automatic` : l'effacement automatique est activé (sinon il attend une application à la main).
+ * Échéance de conservation d'un son ou d'une transcription (D-421) : `dueAt` = départ + durée de la règle en vigueur ;
+ * `automatic` : l'effacement automatique est activé (sinon il attend une application à la main). `since` : départ retenu pour cet
+ * élément (D-1251) ; `no_minutes` : la règle part du compte rendu, mais aucun n'est publié.
  */
 export interface RetentionDue {
   dueAt: string;
   days: number;
+  since: RetentionStart | 'no_minutes';
   automatic: boolean;
 }
 
