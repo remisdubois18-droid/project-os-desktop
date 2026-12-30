@@ -57,6 +57,22 @@ describe('cas relevés à la relecture', () => {
     expect(readHours('après-midi')).toBeNull();
     expect(readHours('9 h – 12 h, 14 h – 17 h')).toEqual({ start: 540, end: 1020, slots: [{ start: 540, end: 720 }, { start: 840, end: 1020 }] });
   });
+  it.each(['9h-12h / 14h-17h', '9 h – 12 h/14 h – 17 h', 'de 9h à 12h / de 14h à 17h', '9-12h / 14-17h', '9h-12 / 14h-17'])('une barre entre deux plages garde leur trou : %s (D-1260)', (text) => {
+    expect(readHours(text)).toEqual({ start: 540, end: 1020, slots: [{ start: 540, end: 720 }, { start: 840, end: 1020 }] });
+  });
+  it.each([
+    ['9h/12h', { start: 540, end: 720 }],
+    ['9/12 h', { start: 540, end: 720 }],
+    ['9h/12h, 14h/17h', { start: 540, end: 1020, slots: [{ start: 540, end: 720 }, { start: 840, end: 1020 }] }],
+  ])('entre deux heures seules, la barre dit « à » : %s', (text, out) => expect(readHours(text)).toEqual(out));
+  it.each([
+    ['"Martin, Claire" <claire@exemple.test>', 'Martin, Claire'],
+    ['"Martin, Claire"<claire@exemple.test>', 'Martin, Claire'],
+    ["'Alix Martin' <alix@exemple.test>", 'Alix Martin'],
+    ['« Alix Martin »', 'Alix Martin'],
+    ["Alix O'Brien <alix@exemple.test>", "Alix O'Brien"],
+    ['Alix "Lili" Martin', 'Alix "Lili" Martin'],
+  ])('les guillemets autour du nom partent : %s (D-1260)', (line, name) => expect(splitAddress(line).text).toBe(name));
   it('une adresse avec apostrophe reste entière ; une adresse mal formée est refusée', () => {
     expect(splitAddress("Sean O'Brien <sean.o'brien@exemple.test>")).toEqual({ text: "Sean O'Brien", email: "sean.o'brien@exemple.test" });
     expect(splitAddress("'alix@exemple.test'")).toEqual({ text: '', email: 'alix@exemple.test' });

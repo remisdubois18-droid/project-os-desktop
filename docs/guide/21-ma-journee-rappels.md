@@ -79,6 +79,9 @@ Sous votre plan du jour, **Emporter ma journée** enregistre une page à lire su
 vos retards, pour aujourd’hui ou les sept prochains jours. Copiez le fichier sur le téléphone, puis touchez-le. La page ne se met pas à jour, et
 toute personne qui a le fichier peut la lire.
 
+La page reprend ce que l’écran montre : **Ce qui me concerne** ou **Tous mes projets**. Chaque réunion y est à l’heure d’ici, même si
+elle a été prévue dans un autre fuseau horaire. Une case ajoute le lieu, l’adresse à distance et l’ordre du jour.
+
 ![Choisir ce que la page emportée contient](images/d1130-emporter.webp)
 
 ### Suivre une fiche et donner son lien

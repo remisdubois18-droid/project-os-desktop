@@ -245,6 +245,9 @@ describe('r3-avant — lien saisi et console de la Tenue (RD-1a)', () => {
     expect(accessLinkProblem(LINK)).toBeNull();
     expect(accessLinkProblem('javascript:alert(1)')).toContain('seules les adresses https:// et http:// sont permises');
     expect(accessLinkProblem('file:///C:/x')).not.toBeNull();
+    // Sans « https:// », l'adresse se lit quand même ; un mot, un courriel ou un autre protocole restent refusés (D-1261).
+    expect(accessLinkProblem('teams.example.test/l/meetup-join/19?p=a@b')).toBeNull();
+    for (const t of ['à préciser', 'Teams', 'alix@exemple.test', 'exemple.test@ailleurs.test/x', 'javascript.test:alert(1)', 'exemple.test:80:x']) expect(accessLinkProblem(t), t).not.toBeNull();
   });
 
   it('console : « À distance », Ouvrir le lien ; sans modalité : « Non précisé »', () => {

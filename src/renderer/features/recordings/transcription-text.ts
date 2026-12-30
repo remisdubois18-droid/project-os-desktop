@@ -3,7 +3,7 @@
  * Mots du glossaire : « poste » (jamais « machine » ou « ordinateur »), « rubrique » (jamais « section »). Les noms du
  * moteur (`sherpa-onnx`, `Whisper`, `ONNX`) n'apparaissent que dans les blocs repliés « Détails techniques ».
  */
-import { TRANSCRIPTION_MAX_UPLOAD_BYTES } from '../../../core/providers/transcription';
+import { uploadLimit } from '../../../core/providers/transcription';
 
 export const DEFAULT_LANGUAGE = 'fr';
 
@@ -30,14 +30,17 @@ export const EMPTY_RESULT = 'Aucune parole n’a été reconnue dans cet enregis
 export const ONLINE_CANNOT_CANCEL = 'Un service en ligne ne peut pas être arrêté une fois l’envoi parti.';
 
 /** Limite d'un service en ligne, dite avant d'enregistrer ou d'importer (G-reunions-5) ; le moteur du poste n'envoie rien. */
-const ONLINE_MAX_MB = TRANSCRIPTION_MAX_UPLOAD_BYTES / 1024 / 1024;
-export const ONLINE_LIMIT_NOTE = `Un service de transcription en ligne accepte ${ONLINE_MAX_MB} Mo au plus. La transcription sur ce poste n’a pas cette limite.`;
+export const ONLINE_LIMIT_NOTE = `Un service de transcription en ligne accepte ${uploadLimit(null).text}, et OpenAI ${uploadLimit('https://api.openai.com/v1').text}. La transcription sur ce poste n’a pas cette limite.`;
 
-/** Son trop gros pour un service en ligne : ce qui est possible à la place ; `null` s'il peut partir. */
-export function onlineTooBig(sizeBytes: number | undefined): string | null {
-  if (sizeBytes === undefined || sizeBytes <= TRANSCRIPTION_MAX_UPLOAD_BYTES) return null;
-  return `Cet enregistrement pèse ${Math.ceil(sizeBytes / 1024 / 1024)} Mo. Un service en ligne accepte ${ONLINE_MAX_MB} Mo au plus. Transcrivez-le sur ce poste, ou découpez-le.`;
+/** Son trop gros pour le service en ligne choisi : ce qui est possible à la place ; `null` s'il peut partir. */
+export function onlineTooBig(sizeBytes: number | undefined, baseUrl?: string | null): string | null {
+  const limit = uploadLimit(baseUrl);
+  if (sizeBytes === undefined || sizeBytes <= limit.maxBytes) return null;
+  return `Cet enregistrement pèse ${Math.ceil(sizeBytes / 1024 / 1024)} Mo. Ce service en ligne accepte ${limit.text}. Transcrivez-le sur ce poste, ou découpez-le.`;
 }
+
+/** Modèle qui rend le texte seul (D-1255) : dit avant l'accord. */
+export const UNTIMED_NOTE = 'Ce modèle rend le texte sans l’heure des passages ni les voix. Il arrivera en un seul bloc, à répartir vous-même entre les points de l’ordre du jour.';
 
 /** Délai dépassé sans aucun passage gardé (G-reunions-4). */
 export const NOTHING_KEPT = 'Rien n’a été conservé.';
@@ -82,6 +85,7 @@ export const FAILURES: Record<string, FailureText> = {
   cancelled: { message: CANCELLED_SENTENCE, advice: '' },
   sound_unreadable: { message: 'Ce fichier audio n’a pas pu être lu sur ce poste.', advice: 'Vérifiez qu’il s’ouvre dans un lecteur ; sinon, importez-le dans un autre format (par exemple MP3).' },
   memory: { message: 'La mémoire du poste n’a pas suffi pour préparer ce son.', advice: 'Fermez les autres applications, ou découpez l’enregistrement en parties plus courtes.' },
+  untimed_only: { message: 'Ce service rend le texte sans les heures des passages. Rien n’a été gardé.', advice: 'Recommencez : le texte seul lui sera demandé, avec votre accord.' },
   engine_not_ready: { message: 'Le moteur de transcription n’a pas pu être préparé.', advice: 'Voyez les détails techniques ; la rubrique « Services d’IA » permet de le vérifier à la main.' },
   unknown: { message: 'La transcription n’a pas abouti.', advice: 'Recommencez. Si cela se répète, notez le message des détails techniques et signalez-le.' },
 };
