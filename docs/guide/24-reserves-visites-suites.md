@@ -2,7 +2,7 @@
 
 [Retour au sommaire](README.md)
 
-Ce chapitre vous aide à faire lever chaque réserve, à écrire un compte rendu de visite, à noter chaque journée du chantier, et à ne rien oublier une fois le projet clôturé.
+Ce chapitre vous aide à faire lever chaque réserve, à écrire un compte rendu de visite, à noter chaque journée de travaux, et à ne rien oublier une fois le projet clôturé.
 
 | Vous voulez… | Lisez |
 |---|---|
@@ -120,7 +120,7 @@ projet, puis **Journal de chantier**.
 ### Noter la journée
 
 1. Cliquez sur **Noter la journée**. La date du jour est déjà remplie ; vous pouvez choisir un jour passé.
-2. Choisissez la météo et, si le chantier s’est arrêté, les heures perdues.
+2. Choisissez la météo et, si les travaux se sont arrêtés, les heures perdues.
 3. Dans **Effectifs**, écrivez chaque entreprise et son nombre de personnes. **Reprendre les entreprises du…** recopie les noms d’une journée passée, pas les nombres.
 4. Notez une livraison ou un incident par ligne, puis cliquez sur **Enregistrer**.
 
@@ -129,7 +129,7 @@ Les photos s’ajoutent ensuite dans la fiche de la journée : cliquez sur sa da
 ### Relire et compléter
 
 - **Montrer** choisit un mois. Les chiffres du haut suivent ce choix.
-- **Jours travaillés sans journal** montre les jours oubliés depuis la première journée notée. Cliquez sur une date pour la noter.
+- **Jours travaillés sans journal** montre les jours oubliés des 30 derniers jours, ou du mois choisi. Cliquez sur une date pour la noter.
 - **Modifier…** rouvre une journée. L’historique de sa fiche garde qui l’a changée.
 - **Suivre…**, à côté d’un incident, prépare un problème ou une action à son nom.
 - Une réception notée dans **Marchés et achats** à la même date s’affiche dans la colonne des livraisons.

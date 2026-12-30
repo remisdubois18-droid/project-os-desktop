@@ -25,6 +25,12 @@ describe('effectifs', () => {
     });
     for (const nothing of [null, undefined, '', 12]) expect(readCrew(nothing)).toEqual({ lines: [], other: [] });
   });
+  it('une heure ou un total n’est pas un effectif, et ne peut pas nommer une entreprise', () => {
+    const text = ['Départ à 17:30', 'Arrivée à 8 h : 30', 'Total : 6', 'Total général : 6'];
+    expect(readCrew(text.join('\n'))).toEqual({ lines: [], other: text });
+    expect(readCrew('Totalis : 6').lines).toHaveLength(1);
+    expect(crewFrom([{ company: 'Total', people: '6' }]).problem).toContain('ne peut pas servir de nom');
+  });
   it('écrits puis relus, ils sont les mêmes', () => {
     const lines = [{ company: 'Maçonnerie', people: 4 }, { company: 'Lot 3 : peinture', people: 0 }];
     expect(readCrew(writeCrew(lines, ['Un stagiaire']))).toEqual({ lines, other: ['Un stagiaire'] });
@@ -68,8 +74,9 @@ describe('totaux', () => {
     const t = sitelogTotals(run(day('JC1', '2027-01-04', { effectifs: 'A : 4\nB : 1', heures_perdues: 1.5 }), day('JC2', '2027-01-05', { effectifs: 'a : 0' }), day('JC3', '2027-01-06', { incidents: 'x\ny' }), day('JC4', '2027-01-04', { effectifs: 'A : 1', livraisons: 'z' })));
     expect(t).toMatchObject({ days: 3, average: 3, lostHours: 1.5, deliveries: 1, incidents: 2 });
     expect(t.companies).toEqual([{ company: 'a', days: 1, people: 5 }, { company: 'B', days: 1, people: 1 }]);
-    expect(sitelogFigures(t).map((f) => [f.key, f.value])).toEqual([['days', 3], ['people', '3'], ['lost', '1,5'], ['incidents', 2]]);
-    expect(sitelogFigures(sitelogTotals([])).map((f) => f.key)).toEqual(['days', 'lost', 'incidents']);
+    expect(sitelogFigures(t, config).map((f) => [f.key, f.value])).toEqual([['days', 3], ['people', '3'], ['lost', '1,5'], ['incidents', 2]]);
+    expect(sitelogFigures(sitelogTotals([]), config).map((f) => f.key)).toEqual(['days', 'lost', 'incidents']);
+    expect(sitelogFigures(sitelogTotals([]), { typeKey: 'journee_chantier', dateField: 'jour' }).map((f) => f.key)).toEqual(['days']);
   });
   it('mois : les plus récents d’abord ; une journée sans date se montre partout', () => {
     const days = run(day('JC1', '2026-12-31'), day('JC2', '2027-01-04'), day('JC3', null));
@@ -85,6 +92,11 @@ it('jours sans journal : jours travaillés entre la première journée et la vei
   expect(daysToNote(days, '2027-01-08', worked)).toEqual(['2027-01-01', '2027-01-04', '2027-01-06', '2027-01-07']);
   expect(daysToNote(days, '2027-01-08', worked, '2026-12')).toEqual([]);
   expect(daysToNote(days, '2027-01-08', worked, '2027-01')).toEqual(['2027-01-01', '2027-01-04', '2027-01-06', '2027-01-07']);
+  // Une année mal tapée ne bloque rien, un chantier sans journée depuis plus de 30 jours ne réclame rien, et seuls les 30 derniers jours comptent.
+  expect(daysToNote(run(day('JC1', '0202-01-04'), day('JC2', '2027-01-06')), '2027-01-08', worked)).toEqual(['2027-01-07']);
+  expect(daysToNote(run(day('JC1', '0202-01-04')), '2027-01-08', worked)).toEqual([]);
+  expect(daysToNote(run(day('JC1', '2026-11-02')), '2027-01-08', worked)).toEqual([]);
+  expect(daysToNote(run(day('JC1', '2020-11-02'), day('JC2', '2027-01-07')), '2027-01-08', worked)[0]).toBe('2026-12-09');
   expect(daysToNote([], '2027-01-08', worked)).toEqual([]);
   expect(daysToNote(run(day('JC1', null)), '2027-01-08', worked)).toEqual([]);
 });
@@ -104,6 +116,9 @@ describe('réglage', () => {
   it('refuse un type qui a un usage, un champ inconnu, du mauvais type ou utilisé deux fois', () => {
     const say = (patch: Record<string, unknown>) => validateSitelogConfig({ ...config, ...patch }, def).issues.map((i) => `${i.path} ${i.message}`).join('\n');
     expect(say({ typeKey: 'action' })).toContain('demande un type à part');
+    const visite = validateSitelogConfig({ typeKey: 'visite', dateField: 'date_visite' }, travaux_1_3_0).issues.map((i) => i.message).join(' ');
+    expect(visite).toContain('demande un type à part');
+    expect(visite).toContain('a un statut ou une échéance');
     expect(say({ typeKey: 'inconnu' })).toContain('modules.sitelog.typeKey');
     expect(say({ crewField: 'inconnu' })).toContain('modules.sitelog.crewField');
     expect(say({ lowField: 'effectifs' })).toContain('modules.sitelog.lowField');

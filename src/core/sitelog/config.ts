@@ -7,6 +7,7 @@ import type { Issue } from '../contracts/errors';
 import { keySchema, type MethodDefinition } from '../contracts/method';
 import { BlockCheck } from '../domain/block-check';
 import { readDeclared } from '../domain/method-reader';
+import { usedElsewhere } from '../followups/config';
 
 export const SITELOG_MODULE_ID = 'sitelog';
 
@@ -45,7 +46,8 @@ function crossCheck(config: SitelogConfig, def: MethodDefinition): Issue[] {
   const type = c.type('typeKey', config.typeKey);
   if (!type) return c.issues;
   // Une réunion, un document ou une action a déjà ses écrans et ses dates : une journée de chantier est un simple constat.
-  if (type.traits.length > 0) c.add('typeKey', `Le type « ${type.label} » a déjà un usage dans la méthode : le journal demande un type à part.`);
+  if (type.traits.length > 0 || usedElsewhere(def, type.key, SITELOG_MODULE_ID)) c.add('typeKey', `Le type « ${type.label} » a déjà un usage dans la méthode : le journal demande un type à part.`);
+  if (type.workflow !== undefined || type.roles?.due) c.add('typeKey', `Le type « ${type.label} » a un statut ou une échéance : une journée notée n’est pas un travail à faire.`);
   c.field('dateField', type, config.dateField, 'Date', ['date'], true);
   c.field('morningField', type, config.morningField, 'Météo du matin', ['enum'], true);
   c.field('afternoonField', type, config.afternoonField, 'Météo de l’après-midi', ['enum'], true);

@@ -437,7 +437,7 @@ function moduleTables(key: string, input: DashboardPrintInput): PrintTable[] {
   }
   if (key === 'sitelog') {
     const { config } = resolveSitelogConfig(input.def);
-    return [figuresTable('Journal de chantier', config ? sitelogFigures(sitelogTotals(siteDays(input.def, config, input.items))) : [])];
+    return [figuresTable('Journal de chantier', config ? sitelogFigures(sitelogTotals(siteDays(input.def, config, input.items)), config) : [])];
   }
   if (key === 'followups') {
     const { config } = resolveFollowupsConfig(input.def);

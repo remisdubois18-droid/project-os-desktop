@@ -10,6 +10,8 @@ export const CREW_LINES_MAX = 100;
 export const CREW_PEOPLE_MAX = 9999;
 export const CREW_COMPANY_CHARS = 200;
 
+/** Une heure (« 17:30 », « 8 h : 30 ») ou un total n'est pas une entreprise. */
+const NOT_CREW = /\d:\d|\d\s*h\s*:|^\s*(?:sous-)?total(?:\s+général)?\s*:/iu;
 const LINE = /^\s*(?:[-*•]\s+)?(\S.*?)\s*:\s*(\d{1,4})(?:\s+personnes?)?\s*$/iu;
 
 /** Texte d'une ou plusieurs lignes, sans ligne vide ni puce : une livraison, un incident ou une ligne non lue par ligne. */
@@ -27,7 +29,7 @@ export function readCrew(value: unknown): { lines: CrewLine[]; other: string[] }
   const lines: CrewLine[] = [];
   const other: string[] = [];
   for (const text of textLines(value)) {
-    const m = LINE.exec(text);
+    const m = NOT_CREW.test(text) ? null : LINE.exec(text);
     if (m) lines.push({ company: m[1]!.trim(), people: Number(m[2]) });
     else other.push(text);
   }
@@ -55,6 +57,8 @@ export function crewFrom(drafts: readonly CrewDraft[]): { lines: CrewLine[]; pro
     if (!/^\d{1,4}$/.test(people)) return { lines, problem: `Le nombre de personnes de « ${company} » est un nombre entier, de 0 à ${CREW_PEOPLE_MAX}.` };
     if (seen.has(companyKey(company))) return { lines, problem: `« ${company} » est notée deux fois : gardez une seule ligne.` };
     seen.add(companyKey(company));
+    // Un nom qui ne se relirait pas (« Total », une heure) sortirait du compte sans qu'on le voie.
+    if (readCrew(writeCrew([{ company, people: Number(people) }])).lines.length === 0) return { lines, problem: `« ${company} » ne peut pas servir de nom d’entreprise : écrivez-le autrement.` };
     lines.push({ company, people: Number(people) });
   }
   return { lines, problem: null };
