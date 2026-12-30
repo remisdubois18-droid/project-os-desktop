@@ -337,10 +337,10 @@ function AddToMinutesDialog({ meetingId, surveyId, onClose }: { meetingId: strin
       wide
       footer={
         <>
+          <Button onClick={onClose}>Annuler</Button>
           <Button variant="primary" disabled={busy || !ready} onClick={() => void add()} data-survey="ajouter-confirmer">
             Ajouter ce texte au compte rendu
           </Button>
-          <Button onClick={onClose}>Annuler</Button>
         </>
       }
     >

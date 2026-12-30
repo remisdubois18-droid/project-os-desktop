@@ -7,8 +7,8 @@ import type { ProjectSummary } from '../../../core/contracts/entities';
 import { withProjectBoards } from '../../../core/domain/project-boards';
 import { typesWithTrait } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
-import type { CurrentProjectNav } from '../projects/current-project-nav';
-import { projectNavGroups } from '../projects/projectNavAdapter';
+import type { CurrentProjectNav } from './current-project-nav';
+import { projectNavGroups } from './projectNavAdapter';
 import { getLook } from '../../shell/looks';
 import { projectTabs } from '../registry';
 import type { ProjectContext } from '../types';
@@ -25,8 +25,10 @@ export function pickRecent(recent: readonly string[], active: readonly ProjectSu
 
 const nothing = () => undefined;
 
-async function navOf(projectId: string): Promise<CurrentProjectNav | null> {
+/** Espaces et rubriques d'un projet qui n'est pas à l'écran ; aucun pour un projet archivé ou à la corbeille. */
+export async function navOf(projectId: string): Promise<CurrentProjectNav | null> {
   const detail = await call('projects.get', { id: projectId });
+  if (detail.project.status === 'archived' || detail.project.deletedAt) return null;
   const method = { ...detail.method, definition: withProjectBoards(detail.method.definition, detail.boards) };
   const ctx: ProjectContext = { project: detail.project, method, boards: detail.boards, items: [], moduleData: detail.moduleData, openItem: nothing, createItem: nothing, showTab: nothing, showView: nothing };
   const groups = projectNavGroups({
@@ -35,7 +37,7 @@ async function navOf(projectId: string): Promise<CurrentProjectNav | null> {
     moduleTabs: projectTabs().filter((t) => t.isAvailable(ctx)),
     baselines: typesWithTrait(method.definition, 'change').length > 0,
     proposals: false,
-    copy: false,
+    copy: !!detail.project.copy,
     merged: getLook('menu') !== 'full',
   });
   return { projectId, projectName: detail.project.name, groups, openTab: nothing };

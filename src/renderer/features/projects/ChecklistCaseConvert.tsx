@@ -87,11 +87,11 @@ export function ChecklistCaseConvert({
       onClose={onClose}
       footer={
         <>
-          <Button variant="primary" data-autofocus disabled={busy || !board.ready} onClick={() => void go()}>
-            {busy ? CONVERT_BUSY : CONVERT_CONFIRM}
-          </Button>
           <Button variant="ghost" disabled={busy} onClick={onClose}>
             {CONVERT_CANCEL}
+          </Button>
+          <Button variant="primary" data-autofocus disabled={busy || !board.ready} onClick={() => void go()}>
+            {busy ? CONVERT_BUSY : CONVERT_CONFIRM}
           </Button>
         </>
       }

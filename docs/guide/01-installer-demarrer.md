@@ -203,7 +203,7 @@ Le menu du projet est décrit au [chapitre 4](04-projets-vues.md).
 |---|---|
 | **Pour commencer** | Les cinq parties et le menu du projet, en quelques lignes |
 | **Comment faire…** | Les gestes courants, pas à pas |
-| **Les fonctions principales** | Où se trouve chaque fonction, avec un bouton **Y aller** |
+| **Toutes les fonctions** | Tout ce que fait Project OS, rangé par besoin, avec un lien vers chaque fonction |
 | **Comprendre les champs** | Le sens des mots et des champs |
 | **Raccourcis** | Tous les raccourcis clavier |
 | **Guide complet** | Ce guide |
@@ -275,6 +275,7 @@ Certains écrans ont plusieurs présentations. Choisissez la vôtre dans **Param
 | Éditeur de modèles | **Blocs, page, réglages**, **Outils en haut** ou **Page seule** |
 | Commentaires sur un PDF ou une image | **À côté de la page** ou **En bulle, sur la page** |
 | Page d’un formulaire à remplir | **Feuille**, **Cartes** ou **Deux colonnes** |
+| Lignes des listes | **Normales** ou **Serrées**, pour voir plus de lignes sans faire défiler |
 
 Pour le menu de gauche :
 
@@ -294,6 +295,8 @@ Sauf dans **Complet**, des rubriques qui se ressemblent n’en font plus qu’un
 | **Livrables**, dans un projet | **À valider et à produire** (le suivi des livrables) ou **Liste complète** |
 
 Dans un projet, cela vaut quand sa méthode a une liste nommée **Changements** ou **Livrables** qui montre tout. Une liste d’un autre nom, comme **Carnet de produit**, garde sa rubrique.
+
+Un point bleu à côté d’une rubrique signale une fonction nouvelle. Il part quand vous ouvrez cette rubrique. La case sous **Fonctions nouvelles**, dans **Apparence**, le coupe.
 
 Les images de ce guide montrent le menu **Complet**. Avec **Groupes à ouvrir**, une rubrique que vous ne voyez pas est dans un groupe fermé. **Rechercher ou demander** l’ouvre aussi.
 
@@ -332,6 +335,7 @@ Les images de ce guide montrent le menu **Complet**. Avec **Groupes à ouvrir**,
   Si rien ne répond à tous vos mots, la fenêtre propose les gestes les plus proches et le dit.
   Si une rubrique manque dans le projet ouvert, elle propose de l’ajouter.
   Ouvrez d’abord un projet pour y trouver ses gestes, comme « ajouter une tâche » ou « budget ».
+  Les gestes de la page ouverte passent devant, avec la mention **Sur cette page** : écrivez « exporter », « imprimer » ou « filtrer ».
 - **Aide** : les fiches pas à pas, sous la forme « Aide : … ».
 - **Rechercher dans le guide** : vos mots, cherchés dans le guide de l’Aide.
 - **Demander à l’assistant** : ce choix paraît quand un service d’IA est branché. Vous relisez votre question avant de l’envoyer.

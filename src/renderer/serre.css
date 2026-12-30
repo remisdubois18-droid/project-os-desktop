@@ -1,0 +1,6 @@
+/* Lignes serrées (D-1418), au choix de la personne : plus de lignes à la fois, mêmes boutons (24 px au moins). Couche « accessibilite », en dernier : elle passe devant les hauteurs de chaque écran. */
+:root[data-tight-rows] .table :is(th, td):not(.page-table *) { padding-block: 3px; }
+:root[data-tight-rows] .table thead th { padding-block: 5px; }
+:root[data-tight-rows] .view-list .table tbody .list-group > th { padding-block: 8px 3px; }
+:root[data-tight-rows] .list-cell { min-height: 24px; margin-block: -1px; padding-block: 0; }
+:root[data-tight-rows] .view-list .table .overdue-tag { margin-block: 0; }

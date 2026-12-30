@@ -1,11 +1,19 @@
 /**
- * Aide › « Les fonctions principales » (A1-MENU-SIMPLE ; D-59) : six fonctions, chacune en deux ou trois phrases (à
- * quoi ça sert, où la trouver) avec un bouton « Y aller ». Le libellé de la rubrique est **lu au registre** des
- * rubriques (jamais recopié) ; le texte décrit ce qui existe à la tête de départ du chantier et reste général :
- * aucune promesse sur ce que d'autres chantiers ajoutent.
+ * Aide › « Toutes les fonctions » (D-1415) : ce que fait Project OS, rangé par besoin (`shell/menu/all-functions.ts`), un lien par fonction. Celles d'un
+ * projet s'ouvrent dans le projet choisi en haut. Dessous, huit fonctions expliquées en deux ou trois phrases (A1-MENU-SIMPLE ; D-59) : le
+ * libellé de la rubrique y est **lu au registre** des rubriques, jamais recopié.
  */
+import { useId, useState } from 'react';
+import { call } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { neverChanges } from '../../api/refresh';
+import { plural } from '../../components/text';
+import { askAddSpace, type CurrentProjectNav } from '../projects/current-project-nav';
+import { navOf, readRecentNavs } from '../projects/recent-projects';
+import { allFunctions, answers, NEEDS, type FunctionLine } from '../../shell/menu/all-functions';
+import './functions-help.css';
 import { workspaceSections } from '../registry';
-import { Button } from '../../components/ui';
+import { Button, FormField } from '../../components/ui';
 import { routeOf, SHELL_ENTRIES } from '../../shell/menu/model';
 import { useNavigation } from '../../shell/navigation';
 
@@ -75,30 +83,123 @@ export function labelOfEntry(key: string): string | undefined {
   return SHELL_ENTRIES.find((e) => e.key === key)?.label ?? workspaceSections().find((s) => s.key === key)?.label;
 }
 
-/** Onglet de l'Aide à ouvrir d'emblée : « Les fonctions principales » quand on vient d'une rubrique qui y correspond. */
+/** Onglet de l'Aide à ouvrir d'emblée : « Toutes les fonctions » quand on vient d'une rubrique qui y correspond. */
 export function panelFor(fromKey: string | null | undefined): 'start' | 'fonctions' {
   return fromKey && FUNCTION_TOPICS.some((t) => t.entry === fromKey) ? 'fonctions' : 'start';
 }
 
-export function FunctionsHelp() {
+/** `from` : rubrique d'où l'on vient ; les explications sont ouvertes quand l'une d'elles en parle. */
+export function FunctionsHelp({ from }: { from?: string | null }) {
   const nav = useNavigation();
+  const id = useId();
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const projects = useQuery(() => call('projects.list', { status: ['active'] }), []).data ?? [];
+  const [asked, setAsked] = useState('');
+  const read = useQuery(async () => (asked ? navOf(asked) : ((await readRecentNavs())[0] ?? null)), [asked], neverChanges).data ?? null;
+  // Le projet d'avant n'ouvre plus rien pendant que le nouveau se lit.
+  const project = asked && read?.projectId !== asked ? null : read;
+  const all = allFunctions([...SHELL_ENTRIES, ...workspaceSections()]);
+  const found = all.filter((l) => answers(l, query));
+  const lines = (list: readonly FunctionLine[]) => (
+    <ul className="functions-list">
+      {list.map((l) => (
+        <FunctionLink key={l.id} line={l} project={project} />
+      ))}
+    </ul>
+  );
   return (
     <section className="help-fonctions" data-testid="help-fonctions">
-      <p className="muted small">Quelques fonctions pour s’y retrouver. Chacune a un bouton qui mène à son écran.</p>
-      <ul className="plain-list">
-        {FUNCTION_TOPICS.map((t) => {
-          const label = labelOfEntry(t.entry) ?? t.title;
-          return (
-            <li key={t.id} data-topic={t.id}>
-              <h3>{t.title}</h3>
-              <p>{t.text.replace('{rubrique}', label)}</p>
-              <Button size="sm" variant="secondary" aria-label={`Y aller : ${t.title}`} onClick={() => nav.navigate(routeOf(t.entry))}>
-                Y aller
-              </Button>
-            </li>
-          );
-        })}
-      </ul>
+      <p className="muted small">Tout ce que fait Project OS, rangé par besoin. Cliquez sur une fonction pour y aller.</p>
+      <div className="functions-tools">
+        <FormField label="Rechercher une fonction" htmlFor={`${id}-q`}>
+          <input id={`${id}-q`} type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </FormField>
+        {projects.length > 0 && (
+          <FormField label="Ouvrir les fonctions d’un projet dans" htmlFor={`${id}-p`}>
+            <select id={`${id}-p`} value={asked || (project?.projectId ?? '')} onChange={(e) => setAsked(e.target.value)}>
+              {!asked && !project && <option value="">Chargement…</option>}
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </FormField>
+        )}
+      </div>
+      <p className="sr-only" role="status">
+        {query.trim() ? plural(found.length, 'fonction trouvée', 'fonctions trouvées', 'Aucune fonction trouvée') : ''}
+      </p>
+      {found.length === 0 && <p className="muted">Aucune fonction ne répond à « {query.trim()} ». Essayez un autre mot, ou cherchez dans le guide.</p>}
+      {[{ key: 'nouveau', title: 'Nouveautés' } as const, ...NEEDS].map((n) => {
+        // Une nouveauté est aussi rangée à sa place : une recherche ne la montre qu'une fois.
+        const mine = found.filter((l) => (n.key === 'nouveau' ? l.since && !query.trim() : l.need === n.key));
+        if (mine.length === 0) return null;
+        const shown = open.has(n.key) || query.trim() !== '';
+        return (
+          <details
+            key={n.key}
+            data-need={n.key}
+            open={shown}
+            onToggle={(e) => {
+              const now = e.currentTarget.open;
+              if (now === shown) return;
+              setOpen((o) => new Set(now ? [...o, n.key] : [...o].filter((k) => k !== n.key)));
+            }}
+          >
+            <summary>
+              {n.title} <span className="muted small">{plural(mine.length, 'fonction', 'fonctions')}</span>
+            </summary>
+            {lines(mine)}
+          </details>
+        );
+      })}
+      <details open={panelFor(from) === 'fonctions' || undefined} data-need="expliquees">
+        <summary>Huit fonctions expliquées</summary>
+        <ul className="plain-list">
+          {FUNCTION_TOPICS.map((t) => {
+            const label = labelOfEntry(t.entry) ?? t.title;
+            return (
+              <li key={t.id} data-topic={t.id}>
+                <h3>{t.title}</h3>
+                <p>{t.text.replace('{rubrique}', label)}</p>
+                <Button size="sm" variant="secondary" aria-label={`Y aller : ${t.title}`} onClick={() => nav.navigate(routeOf(t.entry))}>
+                  Y aller
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      </details>
     </section>
   );
+}
+
+/** Une fonction et son lien ; absente du projet choisi, elle propose d'ajouter sa rubrique ou dit qu'elle n'y est pas. */
+function FunctionLink({ line, project }: { line: FunctionLine; project: CurrentProjectNav | null }) {
+  const nav = useNavigation();
+  const link = (go: () => void, note?: string) => (
+    <li>
+      <button type="button" className="link-button" onClick={go}>
+        {line.label}
+      </button>
+      {note && <span className="muted small"> {note}</span>}
+    </li>
+  );
+  if (line.entry) return link(() => nav.navigate(routeOf(line.entry!)));
+  if (!project) return <li>{line.label}</li>;
+  const tab = line.tab?.(project);
+  if (tab) return link(() => nav.navigate({ kind: 'project', projectId: project.projectId, tab }));
+  const { space } = line;
+  if (!space)
+    return (
+      <li>
+        {line.label} <span className="muted small">(pas dans la méthode de ce projet)</span>
+      </li>
+    );
+  return link(() => {
+    nav.navigate({ kind: 'project', projectId: project.projectId });
+    askAddSpace(project.projectId, space);
+  }, '(rubrique à ajouter à ce projet)');
 }

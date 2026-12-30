@@ -30,6 +30,7 @@ import { ProjectMenu } from './project-menu/ProjectMenu';
 import { useLook } from '../../shell/looks';
 import { ViewChoice } from '../../components/view-choice';
 import { useProjectMenuSlot } from '../../shell/project-menu-slot';
+import { canBeFavorite, useFavoriteTab } from '../../shell/menu/project-favorites';
 import { publishProjectNav } from './current-project-nav';
 import { afterLeaveGuards } from '../../components/leave-guard';
 import { MenuButton } from '../../components/Menu';
@@ -122,6 +123,7 @@ export function ProjectPage({
   const dropping = useRunner({ once: true });
   const toast = useToast();
   const menuSlot = useProjectMenuSlot();
+  const favorites = useFavoriteTab(projectId);
   const menuStyle = useLook('menu');
   // Changement d'espace : les lectures du projet repartent.
   const concerns = (n: ChangeNotice[]) =>
@@ -461,6 +463,7 @@ export function ProjectPage({
         });
       }}
       onAddSpace={canAddSpace ? () => afterLeaveGuards(() => setAddingSpace([])) : undefined}
+      favorite={favorites && menuTab && canBeFavorite(menuTab.key) ? { on: favorites.has(menuTab.key), toggle: () => void favorites.toggle(menuTab.key, menuTab.label) } : undefined}
     />
   );
 
