@@ -130,7 +130,7 @@ let parts: readonly GuidePart[] | null = null;
 /** Découpé à la première recherche seulement. */
 const allParts = () => (parts ??= GUIDE_CHAPTERS.flatMap(guideParts));
 
-const SEARCH_LABEL = 'Chercher dans le guide';
+const SEARCH_LABEL = 'Rechercher dans le guide';
 
 /** Le même champ, à l'ouverture de l'Aide : il mène au guide, sur les réponses. */
 export function GuideStart({ onSearch }: { onSearch: (query: string) => void }) {
@@ -145,7 +145,7 @@ export function GuideStart({ onSearch }: { onSearch: (query: string) => void }) 
       <label htmlFor={id}>{SEARCH_LABEL}</label>
       <input id={id} type="search" value={query} maxLength={200} autoComplete="off" onChange={(e) => setQuery(e.target.value)} />
       <Button type="submit" disabled={query.trim() === ''}>
-        Chercher
+        Rechercher
       </Button>
     </form>
   );

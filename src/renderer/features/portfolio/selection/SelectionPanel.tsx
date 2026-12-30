@@ -416,7 +416,7 @@ export function SelectionPanel({ today, onRecorded, onShowPriorities }: { today:
               />
             </section>
           )}
-          <OtherActions testId="essai-gestes">
+          <OtherActions what="Mettre de côté" testId="essai-gestes">
             <Button size="sm" disabled={actions.busy} onClick={() => afterLeaveGuards(() => void archive(saved.id, true))}>
               Mettre cet essai de côté
             </Button>

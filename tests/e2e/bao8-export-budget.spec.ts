@@ -81,9 +81,6 @@ test('budget : « Exporter… » en Excel (cellules typées, risques) et en PDF 
   await ongletProjet(page, 'Budget');
   const open = page.locator('[data-export="budget"]');
   await expect(open).toHaveText('Exporter…');
-  const risks = page.locator('[data-finance-export-risks]');
-  await expect(risks).toBeVisible();
-  await risks.check();
   const out = join(s.root, 'sorties');
   mkdirSync(out);
 
@@ -92,6 +89,8 @@ test('budget : « Exporter… » en Excel (cellules typées, risques) et en PDF 
   await stubSave(app, xlsx);
   await open.click();
   const dialog = page.getByRole('dialog', { name: 'Exporter le budget' });
+  // « Inclure les risques » se choisit dans la fenêtre d'export (D-1286).
+  await dialog.locator('[data-finance-export-risks]').check();
   await expect(dialog).toContainText('avec le registre des risques');
   await expect(dialog).toContainText('un montant est un nombre au format de la devise du budget');
   await dialog.getByRole('radio', { name: /^Excel/ }).check();

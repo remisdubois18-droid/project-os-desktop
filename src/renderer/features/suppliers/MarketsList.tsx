@@ -79,7 +79,7 @@ export function MarketsList(p: MarketsShared) {
           <table className="table" aria-label="Marchés de tous les projets">
             <thead>
               <tr>
-                <th scope="col">Marché</th>
+                <th scope="col" className="col-title">Marché</th>
                 <th scope="col">Projet</th>
                 <th scope="col">Fournisseur</th>
                 <th scope="col">Statut</th>

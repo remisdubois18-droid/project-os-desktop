@@ -473,7 +473,7 @@ function ReportView({
         />
       )}
       {editing && (
-        <OtherActions testId="rapport-gestes">
+        <OtherActions what="Copier, garder comme modèle, mettre de côté" testId="rapport-gestes">
           <Button size="sm" onClick={() => afterLeaveGuards(onCopy)}>
             Copier ce rapport
           </Button>{' '}

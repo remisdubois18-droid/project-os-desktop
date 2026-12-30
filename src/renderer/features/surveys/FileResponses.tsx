@@ -172,19 +172,37 @@ export function AnswerFileDialog({ onClose }: { onClose: () => void }) {
     });
 
   return (
-    <Modal title="Répondre à un questionnaire reçu" onClose={() => (typing ? afterLeaveGuards(onClose) : onClose())} wide>
+    <Modal
+      title="Répondre à un questionnaire reçu"
+      onClose={() => (typing ? afterLeaveGuards(onClose) : onClose())}
+      wide
+      footer={
+        written ? (
+          <Button onClick={onClose} data-autofocus>
+            Fermer
+          </Button>
+        ) : (
+          <>
+            <Button onClick={onClose}>Annuler</Button>
+            {form ? (
+              <Button variant="primary" type="submit" form={`${id}-form`} disabled={busy}>
+                Enregistrer mon fichier de réponse
+              </Button>
+            ) : (
+              <Button variant="primary" disabled={busy} onClick={() => void choose()} data-autofocus>
+                Ouvrir un fichier de questionnaire
+              </Button>
+            )}
+          </>
+        )
+      }
+    >
       <div data-survey="repondre-fichier">
         {!form ? (
           <>
             <p>Ouvrez le fichier de questionnaire que vous avez reçu. Vous répondez ici, puis vous enregistrez un fichier de réponse à renvoyer à la personne qui vous a invité.</p>
             <p className="small muted" role="note">
               Rien n’est enregistré dans cet Espace de travail : seul le fichier de réponse est écrit, à l’emplacement que vous choisissez. La réponse est nominative : elle porte votre nom.
-            </p>
-            <p className="survey-actions">
-              <Button variant="primary" disabled={busy} onClick={() => void choose()} data-autofocus>
-                Ouvrir un fichier de questionnaire
-              </Button>
-              <Button onClick={onClose}>Fermer</Button>
             </p>
           </>
         ) : written ? (
@@ -193,14 +211,10 @@ export function AnswerFileDialog({ onClose }: { onClose: () => void }) {
               Votre fichier de réponse est enregistré. Renvoyez-le à la personne qui vous a invité.
             </p>
             <p className="small muted">{written}</p>
-            <p className="survey-actions">
-              <Button onClick={onClose} data-autofocus>
-                Fermer
-              </Button>
-            </p>
           </>
         ) : (
           <form
+            id={`${id}-form`}
             autoComplete="off"
             noValidate
             onSubmit={(e) => {
@@ -217,12 +231,6 @@ export function AnswerFileDialog({ onClose }: { onClose: () => void }) {
               <input id={`${id}-name`} type="text" autoComplete="off" maxLength={200} value={name} onChange={(e) => setName(e.target.value)} data-autofocus />
             </div>
             <AnswerForm idPrefix={`${id}-q`} questions={form.questionnaire.questions} layout={form.questionnaire.layout} values={values} onChange={setValues} issues={issues} disabled={busy} />
-            <p className="survey-actions">
-              <Button variant="primary" type="submit" disabled={busy}>
-                Enregistrer mon fichier de réponse
-              </Button>
-              <Button onClick={onClose}>Fermer sans enregistrer</Button>
-            </p>
           </form>
         )}
         {error && (

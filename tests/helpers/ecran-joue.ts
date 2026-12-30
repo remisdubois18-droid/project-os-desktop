@@ -48,7 +48,9 @@ export function playScreen(root: unknown, props: object, opened: readonly string
     } finally {
       active = null;
     }
-    return elements(tree).flatMap((e) => (typeof e.type === 'function' && opened.includes((e.type as { name: string }).name) ? play(e.type as never, e.props) : [e]));
+    // Les boutons d'une fenêtre sont dans son pied (`footer`), pas dans ses enfants.
+    const footed = (e: ReactElement): ReactElement[] => [e, ...elements((e.props as { footer?: ReactNode }).footer)];
+    return elements(tree).flatMap(footed).flatMap((e) => (typeof e.type === 'function' && opened.includes((e.type as { name: string }).name) ? play(e.type as never, e.props) : [e]));
   };
   const render = (): ReactElement[] => {
     let list = play(root as never, props);

@@ -22,6 +22,7 @@
 .people-page[data-people] > section { margin-top: 24px; }
 .people-page[data-people] > section + section { padding-top: 16px; border-top: 1px solid var(--line); }
 .people-page[data-people] > section > h3 { margin: 0 0 10px; font-size: var(--size-lead); }
+.people-tools { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 0 24px; }
 .people-page .people-form { margin-bottom: 14px; }
 .people-page .table :is(th, td) { padding: 8px 14px; vertical-align: middle; }
 .people-page .table tbody th { color: var(--text); font-size: var(--size-body); font-weight: var(--weight-medium); background: inherit; }

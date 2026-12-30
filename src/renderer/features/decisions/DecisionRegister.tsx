@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { qualifiedRef } from '../../../core/domain/qualified-ref';
 import { DECISION_OUTCOMES, DECISION_OUTCOME_LABELS, decisionCounts, decisionSources, filterDecisions, type DecisionCounts, type DecisionEntry, type DecisionOutcome, type DecisionRegister } from '../../../core/decisions';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
+import { filterWord } from '../../components/ListFilters';
 import { KeyFigures, type KeyFigure } from '../../components/KeyFigures';
 import { DecisionDetails, DecisionSigns, type DecisionProject } from './DecisionFollow';
 import { call } from '../../api/client';
@@ -133,7 +134,7 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
           <input id="decisions-text" type="search" value={text} placeholder="Titre, décideur…" onChange={(e) => setText(e.target.value)} />
         </FormField>
         <details className="decision-register-more" open={moreOpen} onToggle={(e) => setMoreOpen(e.currentTarget.open)}>
-          <summary>Filtrer</summary>
+          <summary>{filterWord([source, outcome, alert, projectId, from, to, inMeeting].filter(Boolean).length)}</summary>
           <div className="decision-register-filters">
         <FormField label="Origine" htmlFor="decisions-source">
           <select id="decisions-source" value={source} onChange={(e) => setSource(e.target.value)}>
@@ -210,7 +211,7 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
           <>
             {' '}
             <button type="button" className="link-button" onClick={reset}>
-              Retirer les filtres
+              Tout montrer
             </button>
           </>
         )}
@@ -227,7 +228,7 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
                 <th scope="col">Date</th>
                 {workspace && <th scope="col">Projet</th>}
                 <th scope="col">Origine</th>
-                <th scope="col">Décision</th>
+                <th scope="col" className="col-title">Décision</th>
                 <th scope="col">Issue</th>
                 <th scope="col">Décideur</th>
                 <th scope="col">Pourquoi</th>

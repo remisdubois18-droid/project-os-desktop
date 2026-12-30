@@ -130,7 +130,7 @@ décochée ne crée rien. Une ligne sans date reste dans la liste, sans rappel.
 
 Dans un projet clôturé ou archivé, les suites sont la seule liste qui se modifie encore. Vous pouvez :
 
-- cliquer sur **Ajouter une suite** ;
+- cliquer sur **+ Suite** ;
 - changer une date ou une personne avec **Modifier…** ;
 - noter ce qui a été constaté avec **Terminer…** ;
 - classer une ligne avec **Sans suite…**, en disant pourquoi ;

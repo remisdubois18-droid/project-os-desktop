@@ -650,7 +650,7 @@ Ce que la rubrique contient dépend de la méthode :
 
 ### Préparer et dérouler une campagne
 
-Les cas de test, les campagnes et les anomalies se créent depuis le **Tableau de bord** du projet, avec **Autre élément…**, à côté de **+ Action**.
+Tout se crée depuis **Recette** : le bouton **+ Campagne de recette**, puis **Autre élément…** pour un cas de test, une exigence ou une anomalie.
 
 1. Créez vos **Cas de test** : ce qui est vérifié, le scénario et le **Résultat attendu**.
 2. Créez une **Campagne de recette**, avec ses dates et son périmètre.

@@ -100,11 +100,12 @@ test('grand zoom : rien ne dépasse, le contenu paraît sur le premier écran, l
   await zoom(app, page, 200);
   const carte = (await page.locator('.kanban-card').first().boundingBox())!;
   expect(carte.y + carte.height).toBeLessThan(384);
-  // Les outils repliés restent à un clic.
+  // Les outils repliés restent à un clic ; « Exporter… » est à côté du titre (D-1286).
   const outils = page.getByTestId('view-tools');
-  await expect(outils.getByRole('button', { name: 'Exporter…' })).toBeHidden();
+  await expect(outils.getByRole('button', { name: /^Filtrer/ })).toBeHidden();
   await outils.getByRole('button', { name: 'Outils' }).click();
-  await expect(outils.getByRole('button', { name: 'Exporter…' })).toBeVisible();
+  await expect(outils.getByRole('button', { name: /^Filtrer/ })).toBeVisible();
+  await expect(page.locator('.page-export').getByRole('button', { name: 'Exporter…' })).toBeVisible();
 
   // DSA-01 : à 400 %, les cinq parties sont sous un bouton qui porte le nom de la partie ouverte.
   await zoom(app, page, 400);
@@ -277,7 +278,7 @@ test('clavier : ordre de la barre du haut, un arrêt par colonne de cartes, Gant
   // D-601 : la liste des raccourcis par-dessus l'écran, puis un espace du projet par son rang.
   await page.keyboard.press('Control+/');
   const raccourcis = page.getByRole('dialog', { name: 'Raccourcis clavier' });
-  await raccourcis.getByLabel('Chercher un raccourci').fill('enregistrer');
+  await raccourcis.getByLabel('Rechercher un raccourci').fill('enregistrer');
   await expect(raccourcis.getByRole('rowheader', { name: 'Ctrl + S' })).toBeVisible();
   await expect(raccourcis.getByRole('rowheader', { name: 'Ctrl + K' })).toHaveCount(0);
   if (process.env.D600_CAPTURES) await page.screenshot({ path: join(process.env.D600_CAPTURES, 'raccourcis.png') });

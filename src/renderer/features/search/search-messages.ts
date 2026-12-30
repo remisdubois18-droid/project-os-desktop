@@ -22,7 +22,7 @@ export const gesturesCountText = (n: number): string => `${plural(n, 'geste prop
 export const CLOSE_GESTURES_HEAD = 'Au plus proche';
 export const closeGesturesText = (query: string): string => `Rien ne répond exactement à « ${query.trim()} ». Voici le plus proche.`;
 /** D-813 : la même demande, cherchée dans le guide complet de l'Aide. */
-export const SEARCH_GUIDE = 'Chercher dans le guide';
+export const SEARCH_GUIDE = 'Rechercher dans le guide';
 export const ASK_ASSISTANT = 'Demander à l’assistant';
 export const ASK_ASSISTANT_NOTE = 'La question est recopiée dans l’assistant : vous la relisez et voyez ce qui part avant de l’envoyer.';
 export const SEARCH_ARCHIVED_LABEL = 'Chercher aussi dans les éléments archivés et les projets clôturés';

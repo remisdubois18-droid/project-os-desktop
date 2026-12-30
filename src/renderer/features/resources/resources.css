@@ -24,6 +24,10 @@
   align-items: end;
   margin: 0.5rem 0;
 }
+.resources-rate-form > div {
+  display: grid;
+  gap: 4px;
+}
 .resources-rate-form input {
   width: 8rem;
 }
@@ -36,7 +40,7 @@
 }
 .resources-card dl {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: fit-content(14rem) 1fr;
   gap: 0.25rem 1rem;
   margin: 0;
 }

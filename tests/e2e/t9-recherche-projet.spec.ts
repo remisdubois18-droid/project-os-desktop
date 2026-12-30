@@ -29,7 +29,7 @@ const goProjects = async (page: Page) => {
   await rubrique(page, 'Projets');
   await expect(title(page)).toBeVisible();
 };
-const field = (page: Page) => page.getByRole('searchbox', { name: 'Chercher un projet' });
+const field = (page: Page) => page.getByRole('searchbox', { name: 'Rechercher un projet' });
 const status = (page: Page) => page.getByTestId('project-search-status');
 const names = (page: Page) => page.locator('.project-grid:not(.mark-grid) .project-card-title');
 const filterBtn = (page: Page, name: string) => page.getByRole('group', { name: 'Filtrer les projets' }).getByRole('button', { name, exact: true });

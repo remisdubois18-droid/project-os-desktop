@@ -10,6 +10,7 @@ export const remindersFeature: FeatureModule = {
       key: 'reminders-item',
       order: 30,
       placement: 'status',
+      row: true,
       render: ({ item, type }) => (item.deletedAt ? null : <ItemReminders key={item.id} itemId={item.id} due={roleDate(type, item.fields, 'due', 'date')} />),
     },
   ],
