@@ -13,7 +13,7 @@ function clock(ms: number): string {
 export function saidInTranscript(segments: unknown, names: NameMatcher): string {
   if (!Array.isArray(segments)) return '';
   return (segments as ({ speaker?: unknown; text?: unknown; startMs?: unknown } | null)[])
-    .flatMap((x) => (typeof x?.speaker === 'string' && typeof x.text === 'string' && names.test(x.speaker) ? [`[${clock(Number(x.startMs) || 0)}] ${x.text.trim()}`] : []))
+    .flatMap((x) => (typeof x?.speaker === 'string' && typeof x.text === 'string' && names.designates(x.speaker) ? [`[${clock(Number(x.startMs) || 0)}] ${x.text.trim()}`] : []))
     .join(' ');
 }
 
@@ -26,7 +26,7 @@ export function saidInMinutes(text: string, speakers: readonly string[], names: 
   let hers = false;
   for (const paragraph of text.split(/\n{2,}/)) {
     const speaker = speakers.find((s) => paragraph.startsWith(`${s} : `));
-    if (speaker !== undefined) hers = names.test(speaker);
+    if (speaker !== undefined) hers = names.designates(speaker);
     if (hers) out.push(paragraph);
   }
   return out.join('\n\n');

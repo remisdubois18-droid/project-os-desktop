@@ -29,6 +29,26 @@ describe('fiche qui décrit la personne', () => {
   });
 });
 
+describe('texte qui désigne la personne', () => {
+  const marie = nameMatcher(['Marie Martin', 'Martin']);
+  it('son nom complet, seul ou à côté d’une civilité, d’une fonction ou d’une autre personne', () => {
+    for (const text of ['Marie Martin', 'MARTIN Marie', 'martin, marie', 'Mme Marie Martin', 'M.Marie Martin', 'Marie Martin, direction', 'Marie Martin (accueil)', 'Marie Martin - accueil', 'Direction : Marie Martin', 'Alix Roc et Marie Martin', 'Alix Roc, Marie Martin', 'marie.martin@exemple.test', 'Marie Martin 0600000001', 'Marie Martin SARL', `Marie Martin, ${'a'.repeat(80)}`]) {
+      expect(marie.designates(text), text).toBe(true);
+    }
+  });
+  it('jamais un nom plus long que le sien, avec un trait d’union, un point ou un blanc', () => {
+    for (const text of ['Anne-Marie Martin', 'Anne‑Marie Martin', 'Marie Martin-Lopez', 'Marie Martin–Lopez', 'Marie Martin Lopez', 'Anne Marie Martin', 'anne.marie.martin@exemple.test', 'Mme Anne-Marie Martin', 'Appeler Marie Martin', `${'a'.repeat(80)} Marie Martin`]) {
+      expect(marie.test(text), text).toBe(true);
+      expect(marie.designates(text), text).toBe(false);
+    }
+  });
+  it('une écriture d’un seul mot, seulement si le texte n’est que ce mot', () => {
+    expect(marie.designates('MARTIN')).toBe(true);
+    for (const text of ['Paul Martin', 'Mme Martin', 'Martin, direction']) expect(marie.designates(text), text).toBe(false);
+    expect(nameMatcher(['…']).designates('…')).toBe(false);
+  });
+});
+
 describe('ce que la personne a dit', () => {
   it('dans une transcription : ses passages, avec leur instant', () => {
     const segments = [{ startMs: 65_000, text: ' Bonjour. ', speaker: 'Q. Dupont' }, { startMs: 0, text: 'Quetzal Dupont arrive', speaker: null }, null, { startMs: 3_700_000, text: 'Fin', speaker: 'Quetzal Dupont' }];

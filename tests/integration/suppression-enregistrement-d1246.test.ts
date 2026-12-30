@@ -129,6 +129,23 @@ describe('supprimer un enregistrement à la main', () => {
     await expect(app.call('recordings.remove', { recordingIds: [rec.id], what: 'audio' })).resolves.toMatchObject({ sounds: 1 });
   });
 
+  it('pendant l’envoi à un service en ligne : refusé ; ce qui est supprimé ensuite ne revient pas', async () => {
+    const { rec } = await transcribed();
+    const [config] = await app.call('providers.list', {});
+    const pv = await app.call('recordings.previewSend', { recordingId: rec.id, configId: config!.id, language: 'fr' });
+    server.set({ mode: 'delay', delayMs: 400 });
+    try {
+      const sent = app.call('recordings.transcribe', { recordingId: rec.id, configId: config!.id, language: 'fr', fingerprint: pv.fingerprint, consent: true });
+      await new Promise((r) => setTimeout(r, 100));
+      await expect(app.call('recordings.remove', { recordingIds: [rec.id], what: 'transcripts' })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('est en cours') });
+      expect((await sent).version).toBe(3);
+    } finally {
+      server.set({ mode: 'ok', delayMs: 0 });
+    }
+    await expect(app.call('recordings.remove', { recordingIds: [rec.id], what: 'transcripts' })).resolves.toMatchObject({ transcripts: 3 });
+    expect(wordsLeft().join('')).not.toMatch(/\p{L}/u);
+  });
+
   it('tout ou rien : un enregistrement inconnu dans la demande, rien ne part', async () => {
     const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
     await expect(app.call('recordings.remove', { recordingIds: [rec.id, '00000000-0000-4000-8000-000000000000'], what: 'all' })).rejects.toMatchObject({ code: 'NOT_FOUND' });

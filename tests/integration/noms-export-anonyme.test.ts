@@ -43,3 +43,24 @@ it('aucun nom posé par l’application ne reste dans la copie sans noms, même 
   expect(places(await read(true)).length).toBeGreaterThan(30);
   expect(places(await read(false))).toEqual([]);
 }, 60_000);
+
+it('responsable de la notice : un seul mot est remplacé dans la notice et reste ailleurs ; un nom complet part partout', async () => {
+  env = testEnv();
+  const app = env.makeApp();
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Espace' });
+  const projectId = (await app.call('projects.create', { name: 'Direction et Xabo Zuki', methodKey: 'builtin.simple' })).id;
+  const copy = async (controller: string) => {
+    const meetingId = (await app.call('meetings.schedule', { projectId, title: 'Point', date: '2026-12-30' })).meeting.id;
+    await app.call('recordings.setNotice', { notice: { purpose: 'compte rendu', controller, recipients: 'Le comité', contact: 'x@exemple.invalid', other: '' } });
+    await app.call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: true });
+    const destination = join(env.root, `copie-${controller.replace(' ', '-')}.json`);
+    await app.call('backup.exportData', { destination, plain: true, privacy: { anonymizeOthers: true } });
+    return readFileSync(destination, 'utf8').replaceAll('\\"', '"');
+  };
+  const one = await copy('Direction');
+  expect(one).not.toContain('"controller":"Direction"');
+  expect(one).toContain('Direction et Xabo Zuki');
+  const full = await copy('Xabo Zuki');
+  expect(full).not.toContain('Zuki');
+  expect(full).toContain('Direction et Personne');
+});

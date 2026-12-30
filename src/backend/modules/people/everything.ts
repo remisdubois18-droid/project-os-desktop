@@ -110,7 +110,7 @@ class Gatherer {
     }
     // Celui qui a répondu à un formulaire : la fiche créée porte ses réponses.
     for (const x of s.db.all<{ item: string; respondent_name: string }>('SELECT item, respondent_name FROM form_receipts WHERE item IS NOT NULL AND respondent_name IS NOT NULL')) {
-      if (names.test(x.respondent_name)) this.subjects.add(x.item);
+      if (names.designates(x.respondent_name)) this.subjects.add(x.item);
     }
   }
 
@@ -148,9 +148,14 @@ class Gatherer {
     else if (table === 'meeting_minutes' || table === 'meeting_minutes_drafts') {
       const kept = parsed(row.speakers);
       const speakers = Array.isArray(kept) ? (kept as { speaker?: unknown }[]).flatMap((x) => (typeof x?.speaker === 'string' ? [x.speaker] : [])) : [];
-      if (speakers.some((x) => this.names.test(x))) text = cellTexts(row.sections).map((x) => saidInMinutes(x.text, speakers, this.names)).filter(Boolean).join('\n\n');
+      if (speakers.some((x) => this.names.designates(x))) text = cellTexts(row.sections).map((x) => saidInMinutes(x.text, speakers, this.names)).filter(Boolean).join('\n\n');
     }
     return this.exported || text.length <= SPOKEN_SHOWN ? text : `${text.slice(0, SPOKEN_SHOWN)}… (la suite est dans l’export)`;
+  }
+
+  /** Vrai si cette valeur désigne la personne, et pas seulement un nom plus long que le sien. */
+  private designated(value: unknown): boolean {
+    return cellTexts(value).some((x) => this.names.designates(x.text));
   }
 
   private words(table: string): readonly [PersonTraceGroup, string] {
@@ -226,7 +231,7 @@ class Gatherer {
     // V-08 : texte non enregistré d'une autre personne que celle de ce poste.
     const othersText = (t.name === 'ui_unsaved_copies' || t.name === 'ui_drafts') && typeof row.kept_by === 'string' && row.kept_by !== this.reader;
     if (isAuthor) {
-      if (t.name === 'card_comments' && row.deleted_at === null) {
+      if (t.name === 'card_comments' && row.deleted_at === null && authors.some((c) => this.designated(row[c]))) {
         this.add('commentaires', 'Commentaire écrit par elle', at, where, null, String(row.text ?? ''));
         return;
       }
@@ -262,8 +267,8 @@ class Gatherer {
       this.add(group, label, at, { projectId: null }, null, `Un texte non enregistré de « ${String(row.kept_by_name)} » cite cette personne. Il est gardé pour son auteur : son contenu n’est pas montré.`, isPrivate);
       return;
     }
-    const describes = WHOLE_WHEN[t.name]?.some((c) => typeof row[c] === 'string' && this.names.test(row[c] as string)) ?? false;
-    if (linked || attached || describes || WHOLE_ROW.has(t.name)) {
+    const describes = (WHOLE_WHEN[t.name] ?? (WHOLE_ROW.has(t.name) ? t.text.filter((c) => !authors.includes(c)) : [])).some((c) => this.designated(row[c]));
+    if (linked || attached || describes) {
       const text = this.wholeRow(t, row);
       // Un commentaire supprimé n'a plus de texte.
       if (text !== '') this.add(group, label, at, where, null, text, isPrivate);

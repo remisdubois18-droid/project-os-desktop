@@ -33,7 +33,7 @@ export function describesPerson(def: MethodDefinition | null, item: { typeKey: s
   if (names.whole(item.title)) return true;
   const keys = personFieldsOf(def, item.typeKey);
   if (keys === null) return false;
-  if (keys.some((k) => typeof item.fields[k] === 'string' && names.test(item.fields[k]))) return true;
+  if (keys.some((k) => typeof item.fields[k] === 'string' && names.designates(item.fields[k]))) return true;
   // Partie prenante nommée par son seul titre (« Quetzal Dupont, direction »).
-  return keys.every((k) => !item.fields[k]) && names.test(item.title);
+  return keys.every((k) => !item.fields[k]) && names.designates(item.title);
 }

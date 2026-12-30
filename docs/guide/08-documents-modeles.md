@@ -1150,11 +1150,14 @@ rédigé par une IA.
 
 **À savoir :**
 
-- Une phrase gardée telle quelle suffit. Si vous récrivez tout le texte, la marque ne paraît plus dans les fichiers suivants.
+- Une phrase gardée telle quelle suffit. Si vous récrivez tout le texte, les fichiers produits ensuite n’ont plus la marque.
+- Une page Word déjà marquée garde sa marque dans ses versions suivantes. Si plus rien n’y vient d’une IA, retirez-la dans les propriétés
+  du fichier.
 - Un titre ou un texte de quelques mots n’est pas reconnu, ni un texte copié à la main depuis une réponse de l’assistant.
 - Un plan, un schéma ou une méthode proposés par une IA ne sont pas reconnus non plus.
 - Une page web, un fichier CSV, un message ou un fichier Visio n’ont pas cette marque.
 - Dans un projet partagé, un champ rempli par l’assistant n’est reconnu que sur l’ordinateur où il a été rempli.
+- Certains PDF faits avec un autre logiciel ne peuvent pas recevoir la marque. Le fichier Word, lui, la porte.
 - Un document déjà produit garde ses propriétés. Il reçoit la marque à sa version suivante.
 - La marque aide, elle ne remplace pas votre jugement : si vous publiez un texte écrit par une IA, dites-le aussi à vos lecteurs.
 
