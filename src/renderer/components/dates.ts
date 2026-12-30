@@ -30,14 +30,6 @@ export function dayInWords(iso: string): string {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 }
 
-/** Au-delà, une date saisie est sans doute une année mal tapée (« 2227 » pour « 2027 »). */
-const FAR_YEARS = 20;
-/** Années d'ici là quand la date est très lointaine, sinon 0 (D-1321). */
-export function farYears(value: unknown, now = new Date()): number {
-  const years = typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value) ? Number(value.slice(0, 4)) - now.getFullYear() : 0;
-  return years > FAR_YEARS ? years : 0;
-}
-
 /** « jeudi » : nom du jour (date civile). */
 export function weekdayOf(iso: string): string {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'long', timeZone: 'UTC' });
@@ -49,4 +41,12 @@ export const nearDay = (iso: string, today = toIsoDate(new Date())): string => (
 
 export function shortDay(iso: string): string {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+}
+
+/** Au-delà, une date saisie est sans doute une année mal tapée (« 2227 » pour « 2027 »). */
+const FAR_YEARS = 20;
+/** Années d'ici là quand la date est très lointaine, sinon 0 (D-1321). */
+export function farYears(value: unknown, now = new Date()): number {
+  const years = typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value) ? Number(value.slice(0, 4)) - now.getFullYear() : 0;
+  return years > FAR_YEARS ? years : 0;
 }
