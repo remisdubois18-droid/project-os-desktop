@@ -21,6 +21,7 @@ async function trois() {
 }
 /** Le contrôle de l'ordinateur qui envoie ne joue plus : celui des autres suffit. */
 function ecrit(o: Ordinateur, ligne: RecordInput): void {
+  o.triche = true;
   o.marque();
   teamChangesOf(o.s).useLaw(regles());
   o.s.tx(() => o.s.record(ligne));
