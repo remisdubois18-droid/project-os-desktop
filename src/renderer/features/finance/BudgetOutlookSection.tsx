@@ -11,6 +11,7 @@ import type {
 } from '../../../core/contracts/api/finance';
 import { BUDGET_NOT_TRACKED, outlookColumns } from '../../../core/finance/budget-export';
 import { formatMoney } from '../../../core/finance/format';
+import { remainder, vatSlack } from '../../../core/vat';
 import { Chart } from '../../components/chart/Chart';
 import type { ChartModel } from '../../components/chart/model';
 
@@ -77,7 +78,7 @@ export function budgetHeadline(summary: BudgetSummary): BudgetHeadline {
   if (!env || env.value === null) return { parts: amounts, envelopeLabel: env?.label ?? null, envelopeMissing: !!env };
   const spentKeys = tracked.map((m) => m.key).filter((k): k is 'committed' | 'actual' => k === 'committed' || k === 'actual');
   const engaged = summary.lines.filter((l) => !l.excluded).reduce((n, l) => n + Math.max(0, ...spentKeys.map((k) => l[k] ?? 0)), 0);
-  const remaining = spentKeys.length > 0 ? [{ key: 'remaining', label: 'Reste disponible', value: Math.round((env.value - engaged) * 100) / 100 }] : [];
+  const remaining = spentKeys.length > 0 ? [{ key: 'remaining', label: 'Reste disponible', value: remainder(Math.round((env.value - engaged) * 100) / 100, vatSlack(summary.converted ?? 0)) }] : [];
   return { parts: [{ key: 'envelope', label: env.label, value: env.value }, ...amounts, ...remaining], envelopeLabel: env.label, envelopeMissing: false };
 }
 

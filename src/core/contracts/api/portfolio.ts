@@ -92,6 +92,8 @@ export interface PortfolioBudget {
   entered?: ('planned' | 'committed' | 'actual')[];
   /** Dépassement : engagé ou réalisé supérieur au prévu (totaux du projet ou d'une ligne). */
   overrun: boolean;
+  /** D-1216 : montants convertis d'une base de TVA à l'autre, donc arrondis à part ; absent sans conversion. */
+  converted?: number;
   /** Messages d'alerte du module Finance (dépassements, seuil). */
   alerts: string[];
   /**

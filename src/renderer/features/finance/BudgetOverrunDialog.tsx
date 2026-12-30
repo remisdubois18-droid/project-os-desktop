@@ -12,7 +12,7 @@
  * Relance 2 (D-271, réponses 13 et 15) : pour un dépassement nouveau (marque « dépassement disparu »), la boîte s'ouvre vide
  * (la cause d'avant reste dans l'historique) ; le geste remet la marque à vide (aide du noyau `paidOverrunGesture`).
  */
-import { convertedItem, VAT_SLACK, writtenAmount, type Vat } from '../../../core/vat';
+import { convertedItem, vatSlack, writtenAmount, type Vat } from '../../../core/vat';
 import { useEffect, useState } from 'react';
 import type { BudgetLine, BudgetTypeConfig } from '../../../core/contracts/api/finance';
 import type { Item } from '../../../core/contracts/entities';
@@ -36,10 +36,10 @@ interface Deps {
 }
 
 /** Relit la ligne et son dépassement (même aide que le budget ; montants comptés d'après les pièces liées de la ligne, D-335). */
-async function reread(line: Pick<BudgetLine, 'id' | 'linked'>, deps: Deps): Promise<{ item: Item; paid: BudgetPaidOverrun | null }> {
+async function reread(line: Pick<BudgetLine, 'id' | 'linked' | 'converted'>, deps: Deps): Promise<{ item: Item; paid: BudgetPaidOverrun | null }> {
   const item = (await call('items.get', { id: line.id })) as Item;
   const read = deps.vat ? convertedItem(deps.def, deps.vat, item, deps.vat.tracked) : item;
-  return { item, paid: itemPaidOverrun(deps.def, deps.cfgs, read, countedFromLine(line), deps.vat ? VAT_SLACK : 0) };
+  return { item, paid: itemPaidOverrun(deps.def, deps.cfgs, read, countedFromLine(line), vatSlack(line.converted ?? 0)) };
 }
 
 /** Écrit un geste sur une ligne relue ; rend le message d'erreur à dire, ou `null` si c'est fait. */

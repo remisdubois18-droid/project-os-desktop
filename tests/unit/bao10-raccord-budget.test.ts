@@ -97,7 +97,7 @@ describe('procurementBudgetFeed', () => {
   });
 
   it('non configuré : vide', () => {
-    expect(procurementBudgetFeed(simpleMethod, resolveProcurementConfig(simpleMethod), items)).toEqual({ configured: false, lines: [], unattached: [] });
+    expect(procurementBudgetFeed(simpleMethod, resolveProcurementConfig(simpleMethod), items)).toEqual({ configured: false, lines: [], unattached: [], unattachedPaid: [] });
   });
 });
 
