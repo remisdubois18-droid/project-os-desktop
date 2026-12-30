@@ -1,5 +1,5 @@
 /**
- * Export d'une version publiée du compte rendu en HTML ou Word, ou avec un modèle de l'organisation en Word, ODT ou PDF (UC-32, UC-23, UC-25 ; SCR-A5, décision du propriétaire du
+ * Export d'une version publiée du compte rendu en HTML, Word ou PDF (D-1405), ou avec un modèle de l'organisation en Word, ODT ou PDF (UC-32, UC-23, UC-25 ; SCR-A5, décision du propriétaire du
  * 2026-10-25) : sans `targetPath`, copie rangée comme pièce jointe de la réunion (circuit `files.stage` puis
  * `meetings.addAttachment`) ; avec `targetPath`, fichier écrit au chemin choisi, jamais dans l'espace (R-41,
  * `prepareExportTarget` / `writeExportFile`). Source : version publiée seulement.
@@ -11,17 +11,19 @@ import { PosError } from '../../../core/contracts/errors';
 import { printHtml } from '../../../core/documents/print-html';
 import { chosenMinutes } from '../../../core/meetings/chosen-minutes';
 import { minutesDocxParts } from '../../../core/meetings/minutes-docx';
-import { minutesPrintDocument, type MinutesHead } from '../../../core/meetings/minutes-print';
+import { minutesPdfDocument, minutesPrintDocument, type MinutesHead } from '../../../core/meetings/minutes-print';
 import { meetingDate } from '../../../core/meetings/preparation';
 import { MINUTES_RENDER_SERVICE, type MinutesOutputFormat, type MinutesRenderService, type MinutesRendering } from '../../../core/documents/minutes-sources';
 import { meetingHoursLabel, meetingHoursOfRow, MINUTES_TEMPLATE_NAME_MAX, type MeetingHoursColumns, type MinutesVersion } from '../../../core/contracts/api/meetings';
 import { awayFromQueue } from '../../shared/call-place';
 import { sha256 } from '../../util/hash';
+import { pdfDatedAt } from '../../util/pdf-date';
 import { ZipWriter } from '../../util/zip';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { markedPackage } from '../../util/ai-mark';
 import { markAiFile } from '../../workspace/ai-mark';
 import type { WorkspaceSession } from '../../workspace/session';
+import { charterHeads, charterPrint } from '../documents/charter';
 import type { ModuleContext } from '../types';
 import { safeFileName } from './service-support';
 import { removeWorkDirectory } from '../../util/files';
@@ -107,11 +109,23 @@ function minutesPieceName(ref: string, version: number, r: MinutesRendering): st
   return `${base}-m${r.templateVersion}-${r.digest}.${r.extension}`;
 }
 
+/**
+ * Compte rendu publié en PDF, sans modèle ni convertisseur (D-1405) : à la charte, par l'impression de l'application. Ses dates internes sont
+ * celles de la publication : une même version donne le même fichier, que l'envoi par courriel compare à celui de l'aperçu.
+ */
+async function minutesPdf(ctx: ModuleContext, session: WorkspaceSession, version: MinutesVersion): Promise<Buffer> {
+  const project = session.projects.get(session.items.get(version.meetingId).projectId);
+  const html = printHtml(minutesPdfDocument(headOf(session, version.meetingId), version, version.sections, !charterHeads(session)));
+  const pdf = Buffer.from(await ctx.print.htmlToPdf(charterPrint(session, html, project), { orientation: 'portrait', pageSize: 'A4' }));
+  if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', 'L’impression du compte rendu n’a pas produit un PDF ; rien n’a été écrit.');
+  return pdfDatedAt(pdf, version.publishedAt);
+}
+
 export async function exportMinutes(ctx: ModuleContext, p: ApiParams<'meetings.exportMinutes'>): Promise<ApiResult<'meetings.exportMinutes'>> {
   const session = ctx.requireSession();
   // Destination contrôlée avant toute lecture ou écriture : refus d'un chemin dans l'espace (R-41).
-  // Avec un modèle : le format demandé (`docx`, `odt`, `pdf`, contrat v3) ; sans modèle : `docx` ou `html`, comme avant.
-  const ext = p.templateId !== undefined ? (p.format as 'docx' | 'odt' | 'pdf') : p.format === 'docx' ? 'docx' : 'html';
+  // Avec un modèle : le format demandé (`docx`, `odt`, `pdf`, contrat v3) ; sans modèle : `docx`, `pdf` ou `html` (défaut).
+  const ext = p.format ?? 'html';
   const target = p.targetPath
     ? prepareExportTarget(p.targetPath, {
         workspaceDir: session.info.directory,
@@ -136,7 +150,7 @@ export async function exportMinutes(ctx: ModuleContext, p: ApiParams<'meetings.e
     content = Buffer.from(rendering.bytes);
     fileName = minutesPieceName(detail.meeting.ref, version.version, rendering);
   } else {
-    content = ext === 'docx' ? minutesFile(session, version) : printHtml(minutesPrintDocument(headOf(session, version.meetingId), version, version.sections));
+    content = ext === 'docx' ? minutesFile(session, version) : ext === 'pdf' ? await minutesPdf(ctx, session, version) : printHtml(minutesPrintDocument(headOf(session, version.meetingId), version, version.sections));
     fileName = safeFileName(`CR-${detail.meeting.ref}-v${version.version}.${ext}`);
   }
 

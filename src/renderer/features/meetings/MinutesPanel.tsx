@@ -438,7 +438,8 @@ export function templatedFormats(templateFormat: 'docx' | 'odt', pdfAvailable: b
 export function preselectedTemplate<T extends { id: string }>(templates: readonly T[]): string {
   return templates[0]?.id ?? '';
 }
-const FILE_FILTERS: Record<'html' | TemplatedFormat | 'docx', { name: string; extensions: string[] }> = {
+type PlainFormat = 'html' | 'docx' | 'pdf';
+const FILE_FILTERS: Record<PlainFormat | TemplatedFormat, { name: string; extensions: string[] }> = {
   html: { name: 'Page web (HTML)', extensions: ['html'] },
   docx: { name: 'Document Word (DOCX)', extensions: ['docx'] },
   odt: { name: 'Document ODT', extensions: ['odt'] },
@@ -474,14 +475,14 @@ async function loadMinutesTemplates(): Promise<MinutesTemplateOption[]> {
 
 /**
  * Export d'une version publiée (SCR-A5) : copie rangée dans la réunion, ou fichier à un emplacement choisi hors de l'espace (R-41).
- * Sans modèle (par défaut, inchangé) : page web ou Word simple. Avec un modèle de l'organisation (CR-MODELE) : Word ou ODT selon le
+ * Sans modèle (par défaut) : page web, Word simple ou PDF (D-1405). Avec un modèle de l'organisation (CR-MODELE) : Word ou ODT selon le
  * modèle, PDF si Word ou LibreOffice est installé ; le modèle se choisit à chaque création, le dernier publié est présélectionné.
  */
 function VersionExport({ detail, version }: { detail: MeetingDetail; version: MinutesVersion }) {
   const { run, error, busy } = useRunner();
   const toast = useToast();
   const meetingId = detail.meeting.id;
-  const [format, setFormat] = useState<'html' | 'docx'>('html');
+  const [format, setFormat] = useState<PlainFormat>('html');
   const templates = useQuery(loadMinutesTemplates, []);
   const templateList = templates.data ?? [];
   const converter = useQuery(() => call('documents.converterStatus'), [], exceptProjectContent);
@@ -493,7 +494,7 @@ function VersionExport({ detail, version }: { detail: MeetingDetail; version: Mi
   const formats = template ? templatedFormats(template.format, pdfAvailable) : [];
   const templated = withTemplate && !!template;
   const tFormat = formats.find((f) => f.format === chosenFormat && !f.disabledReason)?.format ?? formats.find((f) => !f.disabledReason)?.format ?? 'docx';
-  const ext: 'html' | 'docx' | TemplatedFormat = templated ? tFormat : format;
+  const ext: PlainFormat | TemplatedFormat = templated ? tFormat : format;
   const request = () => ({ meetingId, version: version.version, minutesId: version.id, ...(templated ? { templateId: template.id, format: tFormat } : { format }) });
   const store = () => run(() => call('meetings.exportMinutes', request()), (r) => `Copie rangée dans la réunion : ${r.fileName}`);
   const saveAs = async () => {
@@ -515,9 +516,10 @@ function VersionExport({ detail, version }: { detail: MeetingDetail; version: Mi
       {!withTemplate && (
         <label>
           Format{' '}
-          <select value={format} onChange={(e) => setFormat(e.target.value === 'docx' ? 'docx' : 'html')} disabled={busy}>
+          <select value={format} onChange={(e) => setFormat(e.target.value as PlainFormat)} disabled={busy}>
             <option value="html">Page web (HTML)</option>
             <option value="docx">Document Word (DOCX)</option>
+            <option value="pdf">Document PDF</option>
           </select>
         </label>
       )}
