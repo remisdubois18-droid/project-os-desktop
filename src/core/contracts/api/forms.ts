@@ -36,8 +36,18 @@ export interface FormRecord {
   sentAt: Timestamp | null;
   /** Réponses classées. */
   received: number;
+  /** Une même réponse classée par plusieurs personnes avant d'avoir échangé : ses fiches, la plus ancienne d'abord (D-1214). */
+  twins: FiledAnswer[][];
   rev: number;
   updatedAt: Timestamp;
+}
+
+/** Fiche née d'une réponse. `by` : qui l'a classée. */
+export interface FiledAnswer {
+  id: Id;
+  ref: string;
+  title: string;
+  by: string;
 }
 
 /** Réponse lue, pas encore classée. */
@@ -57,6 +67,8 @@ export interface FormResponsePreview {
   unknown: number;
   /** Le même contenu a déjà été classé, le jour dit. */
   alreadyAt: Timestamp | null;
+  /** La fiche qui en est née, si elle est encore là ; `null` pour une demande. */
+  already: FiledAnswer | null;
 }
 
 const pathParam = z.string().min(1).max(4096);

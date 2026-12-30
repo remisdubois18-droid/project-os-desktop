@@ -104,7 +104,7 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
     );
     if (!points.length) return [];
     const transitions = (entityId: string) =>
-      withoutUndoneMoves(this.s.db.all<{ seq: number; at: string; changes: string; data: string | null }>(`SELECT seq, at, changes, data FROM events WHERE entity_id = ? AND action = 'transitioned' AND ${liveEvent(this.s.db, 'events')} ORDER BY seq`, entityId).map((e) => ({ ...e, seq: Number(e.seq), entityId, action: 'transitioned', data: parseJson<unknown>(e.data ?? 'null', null) }))).map((e) => {
+      withoutUndoneMoves(this.s.db.all<{ seq: number; at: string; changes: string; data: string | null }>(`SELECT seq, at, changes, data FROM events WHERE entity_id = ? AND entity_kind = 'item' AND action = 'transitioned' AND ${liveEvent(this.s.db, 'events')} ORDER BY seq`, entityId).map((e) => ({ ...e, seq: Number(e.seq), entityId, action: 'transitioned', data: parseJson<unknown>(e.data ?? 'null', null) }))).map((e) => {
         const to = parseJson<{ field: string; after?: unknown }[]>(e.changes, []).find((ch) => ch.field === 'state')?.after;
         return { seq: e.seq, at: e.at, to: typeof to === 'string' ? to : null };
       });
@@ -181,7 +181,7 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
   protected itemAtDayEnd(c: MeetingContext, item: Item, end: string, shown: ReadonlySet<string>): { item: Item | null; gap: DayGap | null } {
     const label = findWorkflow(c.def, item.typeKey)?.states.find((st) => st.key === item.state)?.label ?? item.state ?? 'sans état';
     const gap = (why: DayGap['why'], parts?: string[]): DayGap => ({ ref: item.ref, title: item.title, why, stateLabel: label, ...(parts ? { parts } : {}) });
-    const events = this.s.db.all<{ at: string; action: string; changes: string; data: string | null }>(`SELECT at, action, changes, data FROM events WHERE entity_id = ? AND ${liveEvent(this.s.db, 'events')} ORDER BY at, seq`, item.id);
+    const events = this.s.db.all<{ at: string; action: string; changes: string; data: string | null }>(`SELECT at, action, changes, data FROM events WHERE entity_id = ? AND entity_kind = 'item' AND ${liveEvent(this.s.db, 'events')} ORDER BY at, seq`, item.id);
     const created = events.find((e) => e.action === 'created');
     if (!created) return item.deletedAt ? { item: null, gap: gap('deleted') } : { item, gap: gap('history') };
     if (created.at >= end) return item.deletedAt ? { item: null, gap: null } : { item, gap: gap('after') };

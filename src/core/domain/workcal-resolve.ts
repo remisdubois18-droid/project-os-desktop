@@ -51,6 +51,7 @@ export function sameName(a: string | null | undefined, b: string | null | undefi
   return x !== '' && x === normalizeName(b);
 }
 
+export const MIXED_SCRIPTS_PHRASE = 'Ce nom mêle plusieurs alphabets qui se ressemblent (latin, cyrillique, grec) : écrivez-le dans un seul.';
 /**
  * Un nom qui mêle les alphabets latin, cyrillique et grec : leurs lettres se ressemblent à l'œil (« Ана » cyrillique et « Ana » latin), ce qui
  * sert à se faire passer pour quelqu'un d'autre. On refuse ce mélange ; un nom écrit dans un seul de ces alphabets, ou dans un autre système
