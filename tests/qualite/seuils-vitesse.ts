@@ -12,9 +12,10 @@ export interface Seuil {
 const SEUILS: readonly { nom: RegExp; seuil: Seuil }[] = [
   // Chargements du départ : la personne lit déjà son premier écran.
   { nom: /^Première minute/, seuil: { ms: 3_000, blocage: 500 } },
-  // Tableau de toutes les lignes sous le diagramme, et listes pour ajouter un lien : 4 à 8 s le 30/12/2026, comme en 0.10.7 (VIT-17). À ramener à 3 s quand le
-  // chantier du planning les aura bornés.
-  { nom: /^Grand projet : Planning, /, seuil: { ms: 8_000, blocage: 3_000 } },
+  // Diagramme de 3 000 éléments : 1,1 à 2,1 s et 820 ms de blocage au plus le 30/12/2026, lignes bornées (D-1241). 8 s avant elle.
+  { nom: /^Grand projet : Planning, /, seuil: { ms: 3_000, blocage: 1_200 } },
+  // Ouverture de l'onglet : 440 à 580 ms de blocage d'un passage à l'autre, sur le même code. À 500 ms, le contrôle échouait une fois sur deux.
+  { nom: /^Grand projet : Planning$/, seuil: { ms: 2_000, blocage: 700 } },
   // Diagramme de 500 éléments, lu comme un document : 1 à 1,9 s le 30/12/2026.
   { nom: / : Planning, /, seuil: { ms: 2_500, blocage: 800 } },
   // Fabrique le projet qu'elle efface ; l'effacement seul a son seuil (`EFFACEMENT_MS`).

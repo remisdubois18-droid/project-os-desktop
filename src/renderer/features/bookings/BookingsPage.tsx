@@ -9,6 +9,7 @@ import { plural } from '../../../core/domain/text';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
+import { LiveTitle } from '../../components/live-title';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { SharedHistoryButton } from '../../components/shared-history';
 import { useAsked } from '../../components/use-asked';
@@ -123,7 +124,7 @@ export function BookingsPage() {
             <Button size="sm" aria-label="Semaine suivante" onClick={() => change({ monday: shiftWeeks(monday, 1) })}>
               ›
             </Button>
-            <strong aria-live="polite">{weekTitle(monday)}</strong>
+            <LiveTitle as="strong">{weekTitle(monday)}</LiveTitle>
             <select aria-label="Sorte" value={shown.kind} onChange={(e) => change({ kind: e.target.value as '' | ThingKind })}>
               <option value="">Salles et matériel</option>
               <option value="room">Salles</option>

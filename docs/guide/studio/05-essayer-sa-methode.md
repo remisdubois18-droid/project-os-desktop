@@ -41,7 +41,7 @@ La partie **Simulation** signale ce qui peut bloquer, par exemple un statut que 
 1. Dans l’éditeur, cliquez sur **Réglages avancés**, puis sur **Simulation**.
 2. Lisez **Contrôles de la méthode**. Sur une alerte, **Voir** mène au réglage à corriger.
 3. Sous **Simulateur interactif**, remplissez un élément d’exemple.
-   Chaque passage est alors marqué « autorisée », « bloquée » ou « non prévue », avec la raison.
+   Chaque passage est alors marqué « autorisé », « bloqué » ou « non prévu », avec la raison.
 
 ## Si ça ne marche pas
 

@@ -5,6 +5,8 @@
 Deux parcours, geste par geste. Le premier met en route **votre premier projet**, seul. Le second fait entrer **une autre
 personne** pour travailler à deux. Comptez dix minutes pour chacun.
 
+Les images montrent le menu de gauche en entier. Chez vous, il est d’abord rangé en groupes : cliquez sur un groupe pour l’ouvrir.
+
 **Project OS n’est pas encore installé ?** Commencez par le chapitre [Installer et démarrer](01-installer-demarrer.md).
 
 ## Seul : votre premier projet
@@ -28,7 +30,7 @@ Faites-la maintenant, ou cliquez **Plus tard**.
 ### 2. Créez un projet
 
 1. Cliquez **Créer mon premier projet**.
-2. Gardez **Méthode simple**, puis **Continuer**.
+2. Gardez **Autre projet**, puis **Continuer**.
 3. Donnez un nom au projet, par exemple « Refonte du site ». Tout le reste peut attendre.
 4. Cliquez **Créer le projet** : il s’ouvre sur son tableau de bord.
 
@@ -72,7 +74,7 @@ réseau. Project OS y dépose des échanges chiffrés. N’y touchez pas.
 
 ### 1. Camille crée l’équipe
 
-1. Ouvrez **Portefeuille**, puis **Équipe**.
+1. Ouvrez **Portefeuille**, puis le groupe **Personnes et moyens**, puis **Équipe**.
 2. Cliquez **Créer une équipe…**.
 3. Donnez un nom à l’équipe et vérifiez votre nom.
 4. Laissez **Un dossier partagé** coché, puis **Choisir le dossier…**.
@@ -96,7 +98,7 @@ Le code n’est montré qu’une fois. Il sert une seule fois, pendant sept jour
 
 ### 3. Nadia demande à entrer
 
-1. Sur votre ordinateur, ouvrez **Portefeuille**, puis **Équipe**.
+1. Sur votre ordinateur, ouvrez **Portefeuille**, puis le groupe **Personnes et moyens**, puis **Équipe**.
 2. Cliquez **J’ai reçu un code…**.
 3. Collez le code, puis choisissez **le même dossier** avec **Choisir le dossier…**.
 4. Cliquez **Demander à entrer**.

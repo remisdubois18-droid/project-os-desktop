@@ -523,10 +523,15 @@ export const coreParams = {
 
   /**
    * `deleted` (A5) : par défaut les projets supprimés ne sont pas listés ; `'only'` ne rend qu'eux (liste « Supprimés »),
-   * `'include'` rend tout (export complet).
+   * `'include'` rend tout (export complet). `order: 'activity'` : dernière activité en tête, la date que montre la page « Projets »
+   * (D-1317) ; sinon, dernière écriture de la fiche du projet.
    */
   'projects.list': z
-    .strictObject({ status: z.array(z.enum(PROJECT_STATUSES)).max(PROJECT_STATUSES.length).optional(), deleted: z.enum(['only', 'include']).optional() })
+    .strictObject({
+      status: z.array(z.enum(PROJECT_STATUSES)).max(PROJECT_STATUSES.length).optional(),
+      deleted: z.enum(['only', 'include']).optional(),
+      order: z.literal('activity').optional(),
+    })
     .optional(),
   'projects.get': z.strictObject({ id: idSchema }),
   /**
