@@ -72,6 +72,8 @@ export interface ProjectTableRule {
   settled?: readonly string[];
   /** Lignes citées à la création, qui doivent être du même projet : colonne → table. */
   parents?: Readonly<Record<string, string>>;
+  /** Ligne citée (`parents`) dont la nôtre répète une colonne : les deux disent la même chose. Colonne qui cite → colonne répétée. */
+  repeats?: Readonly<Record<string, string>>;
   /** Comment le projet de la ligne se lit, quand elle n'a pas de colonne `project_id`. */
   project?: { column: string; table: string } | 'self';
 }
@@ -119,8 +121,8 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   links: { key: byId, place: { at: 'item', columns: ['from_id', 'to_id'] }, remove: 'edit' },
   proposals: { key: byId, place: { at: 'type', column: 'target_type_key' }, remove: 'delete' },
   card_comments: { key: byId, place: at.item, remove: 'delete', readers: true, own: true, once: true, parents: { ...ofItem, version_id: 'document_versions', parent_id: 'card_comments' }, settled: ['place_page', 'place_x', 'place_y'], signer: 'created_by' },
-  // Fil réglé ou rouvert (D-1390) : par toute personne qui commente, sous son nom.
-  card_comment_threads: { key: ['comment_id'], place: at.item, remove: 'edit', readers: true, parents: { ...ofItem, comment_id: 'card_comments' }, signs: 'updated_by' },
+  // Fil réglé ou rouvert (D-1390) : par toute personne qui commente, sous son nom, et sur l'élément du commentaire.
+  card_comment_threads: { key: ['comment_id'], place: at.item, remove: 'edit', readers: true, parents: { ...ofItem, comment_id: 'card_comments' }, repeats: { comment_id: 'item_id' }, signs: 'updated_by' },
   card_files: { key: byId, place: at.item, remove: 'delete', parents: ofItem, authored: ['added_by'] },
   checklist_lists: { key: byId, derived: { from: ['item_id'], id: defaultListId }, place: at.item, remove: 'edit', parents: ofItem },
   checklist_items: { key: byId, place: at.item, remove: 'edit', parents: ofItem, authored: ['done_by'] },
@@ -346,6 +348,12 @@ const READ_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   automation_buttons: ['steps', 'paused'],
   automation_card_repeats: ['template_id', 'paused'],
   automation_due_repeats: ['target_card', 'paused'],
+};
+
+/** La clé est un identifiant fait pour la ligne, et non celui d'une autre ligne qu'elle complète. */
+export const hasOwnId = (table: string): boolean => {
+  const key = Object.hasOwn(PROJECT_TABLE_RULES, table) ? PROJECT_TABLE_RULES[table]!.key : byId;
+  return key.length === 1 && (key[0] === 'id' || key[0] === 'series');
 };
 
 /** Une personne en Lecture peut-elle créer et changer les siennes dans cette table ? */

@@ -455,6 +455,7 @@ La section **Pour vous**, dans le panneau **Rappels**, montre ce que d’autres 
 |---|---|
 | Un commentaire vous mentionne | « Nadia Leroy vous a mentionné » |
 | Quelqu’un répond à votre commentaire | « Nadia Leroy a répondu à votre commentaire » |
+| Quelqu’un répond là où vous avez aussi répondu | « Nadia Leroy a répondu à un commentaire auquel vous avez aussi répondu » |
 | Une action a été mise à votre nom | « Nadia Leroy vous a désigné » |
 | Une action à votre nom a reçu un commentaire | « Nadia Leroy a commenté un élément qui vous désigne » |
 | Un visa est posé ou changé sur un document que vous avez fait relire ([chapitre 8](08-documents-modeles.md)) | « Nadia Leroy a posé son visa sur la version 2 : Favorable » |

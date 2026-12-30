@@ -60,7 +60,7 @@ describe('D2B : migration comments.0001_init', () => {
       migrate(db, migrationsOf(true), '0.0.0-test', '2026-10-28T00:00:00.000Z');
       const cols = db.all<{ name: string }>(`PRAGMA table_info("card_comments")`).map((c) => c.name);
       expect(cols).toEqual(['id', 'item_id', 'project_id', 'author_id', 'text', 'edited_at', 'deleted_at', 'deleted_by', 'created_at', 'created_by', 'updated_at', 'updated_by', 'version_id', 'place_page', 'place_x', 'place_y', 'parent_id']);
-      expect(db.all<{ name: string }>(`PRAGMA table_info("card_comment_threads")`).map((c) => c.name)).toEqual(['comment_id', 'item_id', 'project_id', 'settled_at', 'updated_at', 'updated_by']);
+      expect(db.all<{ name: string }>(`PRAGMA table_info("card_comment_threads")`).map((c) => c.name)).toEqual(['comment_id', 'item_id', 'project_id', 'settled_ids', 'updated_at', 'updated_by']);
       const idx = db.all<{ name: string }>(`PRAGMA index_list("card_comments")`).map((i) => i.name);
       expect(idx).toEqual(expect.arrayContaining(['card_comments_item', 'card_comments_project']));
     } finally {

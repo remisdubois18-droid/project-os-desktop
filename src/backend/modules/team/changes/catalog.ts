@@ -72,7 +72,7 @@ const TOGETHER: Readonly<Record<string, readonly (readonly string[])[]>> = {
   projects: [['method_key', 'method_version']],
   proposals: [['status', 'decided_at', 'decided_by', 'decision_note', 'decision_mode', 'decision_ref', 'decision_operation', 'result_item_id']],
   card_comments: [['version_id', 'place_page', 'place_x', 'place_y']],
-  card_comment_threads: [['settled_at', 'updated_at', 'updated_by']],
+  card_comment_threads: [['settled_ids', 'updated_at', 'updated_by']],
   checklist_items: [['done', 'done_at', 'done_by']],
   links: [['dep_type', 'lag_days']],
   board_card_covers: [['color', 'file_id']],
@@ -312,8 +312,11 @@ function parentsFirst(tables: readonly ExchangedTable[]): ExchangedTable[] {
 }
 
 const QUIET = /_(at|by)$|_account_id$|_actor_id$/;
-/** `device` : l'ordinateur chargé d'un automatisme (D-603) ; le dernier réglage l'emporte, et personne n'a à choisir entre deux identifiants. */
-const QUIET_NAMES = new Set(['rank', 'plan_rank', 'position', 'ref', 'seq', 'updated_at', 'updated_by', 'device']);
+/**
+ * `device` : l'ordinateur chargé d'un automatisme (D-603) ; le dernier réglage l'emporte, et personne n'a à choisir entre deux identifiants.
+ * `settled_ids` : de même pour un fil de commentaires réglé (D-1390).
+ */
+const QUIET_NAMES = new Set(['rank', 'plan_rank', 'position', 'ref', 'seq', 'updated_at', 'updated_by', 'device', 'settled_ids']);
 
 export function buildCatalog(db: Pick<Db, 'all'>, modules: readonly BackendModule[]): Catalog {
   const schema = readSchema(db);

@@ -69,7 +69,7 @@ import {
   type CommentsAbout,
 } from './card-notes-text';
 import './card-notes.css';
-import { commentGroups, commentPlaceText } from '../../../core/domain/card-notes';
+import { commentGroups, commentPlaceText, threadView } from '../../../core/domain/card-notes';
 import { commentNote, itemRightNote, teamRightNote } from '../../../core/domain/project-writable';
 import type { TeamCellRight } from '../../../core/team/profiles';
 
@@ -100,6 +100,9 @@ interface Reply {
   to: string;
   text: string;
 }
+
+/** Où rendre le focus quand un geste est fait. `from` : commentaires attendus, les commandes du fil passent sous sa première réponse. `before` : le fil d'avant le geste. */
+type FocusAfter = { kind: 'field' } | { kind: 'edit-button'; id: string } | { kind: 'reply'; id: string; from?: number } | { kind: 'settle' | 'fold'; id: string; before: CommentThread | undefined };
 
 /** Ce que la fiche montre : le fil et la raison d'une lecture seule. */
 export interface CommentsModel {
@@ -208,7 +211,10 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
   const [topic, setTopic] = useState<string | null>(firstTopic);
   useEffect(() => setTopic(firstTopic), [firstTopic]);
   // Où rendre le focus quand le geste est fait : le champ, le bouton « Modifier » du commentaire modifié, ou une commande du fil.
-  const [focusAfter, setFocusAfter] = useState<{ kind: 'field' } | { kind: 'edit-button'; id: string } | { kind: 'reply' | 'settle' | 'fold'; id: string; /** Commentaires attendus : les commandes du fil passent sous sa première réponse. */ from?: number } | null>(null);
+  const [focusAfter, setFocusAfter] = useState<FocusAfter | null>(null);
+  /** Dernier fil lu, pour un geste qui finit après son affichage. */
+  const shown = useRef(thread.data);
+  shown.current = thread.data;
   // La page d'un document le dit par sa portée, avant toute lecture ; sa fiche, par le type de l'élément.
   const about: CommentsAbout = idScope === 'document' || write.document ? 'document' : 'card';
   const readOnlyNote = cardDeleted ? commentsDeleted(about) : !write.active ? COMMENTS_PROJECT_CLOSED : write.note;
@@ -250,8 +256,9 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
       const inComment = `[data-comments-scope="${idScope ?? 'fiche'}"] [data-comment-id="${focusAfter.id}"]`;
       const button = document.querySelector<HTMLElement>(focusAfter.kind === 'edit-button' ? `${inComment} [data-action="edit"]` : `${inComment} [data-thread-action="${focusAfter.kind}"]`);
       // La commande d'un fil réglé ou rouvert n'apparaît qu'avec le fil relu.
-      if (!button && focusAfter.kind !== 'edit-button') return;
-      button?.focus();
+      if (!button && 'before' in focusAfter && focusAfter.before === thread.data) return;
+      // Relu, il ne la montre pas toujours : une réponse a pu le rouvrir. Le focus va à la commande qu'il montre, sans attendre une autre lecture.
+      (button ?? document.querySelector<HTMLElement>(`${inComment} [data-thread-action]`))?.focus();
     }
     setFocusAfter(null);
   }, [focusAfter, thread.data, idScope]);
@@ -275,7 +282,8 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
     }
   };
 
-  const settle = (id: string, settled: boolean): Promise<CommentThread> => call('comment.settle', { id, settled });
+  /** `seen` : le fil tel que la personne le lit ; une réponse arrivée depuis n'est ni repliée ni effacée par une annulation. */
+  const settle = (id: string, settled: boolean, seen: CommentThread | undefined): Promise<CommentThread> => call('comment.settle', { id, settled, ...(seen ? { from: threadView(seen.comments, id) } : {}) });
   const fold = useCallback((id: string, open?: true): void => setUnfolded((now) => (open || !now.has(id) ? new Set([...now, id]) : new Set([...now].filter((x) => x !== id)))), []);
   const foldAway = (id: string): void => setUnfolded((open) => new Set([...open].filter((x) => x !== id)));
 
@@ -388,15 +396,15 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
         setReplying(null);
       },
       settle: (id, settled) =>
-        void run(() => settle(id, settled), '', () => {
+        void run(() => settle(id, settled, thread.data), '', (written) => {
           foldAway(id);
-          setFocusAfter({ kind: settled ? 'fold' : 'settle', id });
+          setFocusAfter({ kind: settled ? 'fold' : 'settle', id, before: shown.current });
           toast.success(settled ? THREAD_SETTLED : THREAD_REOPENED, {
             actions: [
               {
                 label: 'Annuler',
                 run: (byKey) =>
-                  settle(id, !settled).then(
+                  settle(id, !settled, written).then(
                     () => {
                       if (byKey) toast.info(settled ? THREAD_REOPENED : THREAD_SETTLED);
                     },

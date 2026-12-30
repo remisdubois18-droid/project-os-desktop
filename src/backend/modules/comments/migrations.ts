@@ -53,12 +53,13 @@ export const commentsMigrations: Migration[] = [
         -- commentaire peut arriver après sa réponse.
         ALTER TABLE card_comments ADD COLUMN parent_id TEXT;
         -- État d'un fil, à part du commentaire : seul l'auteur change sa ligne, alors que toute personne qui commente règle un fil.
-        -- settled_at : NULL quand le fil est rouvert. updated_by est la personne qui l'a réglé ou rouvert, updated_at le moment.
+        -- settled_ids : les commentaires que lisait la personne qui l'a réglé (liste JSON d'identifiants) ; un autre qui arrive le rouvre. NULL
+        -- quand le fil est rouvert. updated_by est la personne qui l'a réglé ou rouvert, updated_at le moment.
         CREATE TABLE card_comment_threads (
           comment_id TEXT PRIMARY KEY REFERENCES card_comments (id),
           item_id TEXT NOT NULL REFERENCES items (id),
           project_id TEXT NOT NULL REFERENCES projects (id),
-          settled_at TEXT,
+          settled_ids TEXT,
           updated_at TEXT NOT NULL,
           updated_by TEXT NOT NULL
         );
