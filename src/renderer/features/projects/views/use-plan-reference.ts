@@ -4,7 +4,6 @@
  * l'édition PRO de SVAR (`tests/unit/bao3-garde-licence.test.ts`), et la méthode du produit porte le même mot.
  */
 import type { Baseline, Item } from '../../../../core/contracts/entities';
-import type { MethodDefinition } from '../../../../core/contracts/method';
 import { referenceSpans, type ReferenceSpan } from '../../../../core/domain/reference-spans';
 import { call } from '../../../api/client';
 
@@ -16,10 +15,15 @@ export async function loadPlanReferences(projectId: string): Promise<PlanReferen
   return list ? [...list].sort((a, b) => b.number - a.number).map(({ id, number, label, capturedAt }) => ({ id, number, label, capturedAt })) : null;
 }
 
-/** Période de chaque élément à la référence `referenceId` (voir `reference-spans.ts`) ; `null` : non lue. */
-export async function loadReferenceSpans(def: MethodDefinition, projectId: string, referenceId: string, items: readonly Item[]): Promise<Map<string, ReferenceSpan> | null> {
-  const cmp = await call('baselines.compare', { projectId, baselineId: referenceId });
-  return cmp ? referenceSpans(def, cmp, items) : null;
+/** Référence comparée : période de chaque élément (`reference-spans.ts`) et dernier jour du planning d'alors, pour les types de la vue. */
+export interface ReferencePlan {
+  spans: Map<string, ReferenceSpan>;
+  finish: string | null;
+}
+
+export async function loadReferencePlan(projectId: string, referenceId: string, typeKeys: string[], items: readonly Item[]): Promise<ReferencePlan | null> {
+  const cmp = await call('baselines.compare', { projectId, baselineId: referenceId, typeKeys });
+  return cmp ? { spans: referenceSpans(cmp, items), finish: cmp.plan.finish } : null;
 }
 
 /** Enregistre l'état actuel du projet comme nouvelle référence (instantané immuable, jamais écrasé). */

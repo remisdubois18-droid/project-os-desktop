@@ -76,11 +76,11 @@ import { GanttBarText, PickedRows } from './GanttBar';
 import { dropPlan, dueDaysRefresh, gestureBlocked, mouseSpan, parseLag, shiftPlan, shiftText, successorWrites, TYPE_TO_SVAR, typeOfSvar, withLink, workspaceChanged, type ShiftContext } from './gantt-shift';
 import { followDrag, onceMeasured, scrollToToday } from './gantt-chart';
 import { ganttTasks } from './gantt-tasks';
-import { endGap, referenceFinish } from './gantt-reference';
+import { endGap } from './gantt-reference';
 import { completeDraft, draftOf, endForGap, progressByItem, readDraft } from './gantt-progress';
 import { GanttProgressForm } from './GanttProgressForm';
 import { progressOf } from '../../../../core/domain/actual-progress';
-import { capturePlanReference, loadPlanReferences, loadReferenceSpans } from '../views/use-plan-reference';
+import { capturePlanReference, loadPlanReferences, loadReferencePlan } from '../views/use-plan-reference';
 import { exportPlanToMsProject } from '../views/plan-ms-project';
 import { constraintBreach, schedulingOf } from '../../../../core/domain/task-constraint';
 import { constraintText, limitWarnings } from '../scheduling-text';
@@ -203,12 +203,13 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
   const [refChoice, setRefChoice] = useState<string | null | undefined>(undefined);
   const refId = refChoice === undefined ? (references.data?.[0]?.id ?? null) : refChoice;
   const refShown = references.data?.find((x) => x.id === refId) ?? null;
-  const refSpans = useQuery(() => (refShown ? loadReferenceSpans(def, projectId, refShown.id, ctx.items) : Promise.resolve(null)), [refShown?.id, def, projectId, ctx.items], concerns);
+  const refPlan = useQuery(() => (refShown ? loadReferencePlan(projectId, refShown.id, view.typeKeys, ctx.items) : Promise.resolve(null)), [refShown?.id, view.typeKeys, projectId, ctx.items], concerns);
   // Pendant une lecture, la réponse précédente (autre référence) n'est jamais montrée (relecture D-329).
-  const refMap = refShown && !refSpans.loading ? (refSpans.data ?? null) : null;
+  const refRead = refShown && !refPlan.loading ? (refPlan.data ?? null) : null;
+  const refMap = refRead?.spans ?? null;
   const [capture, setCapture] = useState<string | null>(null);
   const planFinish = cpm.finish;
-  const refFinish = refMap ? referenceFinish(cpm.tasks.map((t) => t.id).filter((id) => !model.parentIds.has(id)), refMap) : null;
+  const refFinish = refRead?.finish ?? null;
   const refFinishGap = refFinish && planFinish && calendar ? endGap(calendar, { end: planFinish }, { start: refFinish, end: refFinish }) : null;
   const refOf = (id: string): string => itemById.get(id)?.ref ?? model.otherRefs.get(id) ?? M.ABSENT_END;
   const critical = cpm.tasks.filter((t) => t.critical && !model.parentIds.has(t.id));
@@ -1067,7 +1068,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
         </p>
       )}
       {capture !== null && <GanttReferenceForm name={capture} paused={paused} hint={`${M.REF_CAPTURE_HINT}${hasChangeType(ctx) ? ` ${M.REF_CAPTURE_WHERE}` : ''}`} onName={setCapture} onSubmit={() => void submitCapture()} onClose={() => setCapture(null)} />}
-      {refShown && !refSpans.loading && refSpans.data === null && (
+      {refShown && !refPlan.loading && refPlan.data === null && (
         <p className="muted small" role="note" data-testid="gantt-ref-unread">
           {M.REF_UNREAD}
         </p>

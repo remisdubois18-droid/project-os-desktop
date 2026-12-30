@@ -137,7 +137,7 @@ export class BaselineService {
         const before = new Map(latestItems.map((b) => [b.id, b]));
         // D-559 : un planning exporté porte la période que montre le Gantt (une seule date sert de début et de fin, un parent suit ses sous-éléments).
         const current = this.s.items.list({ projectId: project.id });
-        const shown = referenceSpans(def, compareBaseline(def, latestItems, current), current);
+        const shown = referenceSpans(compareBaseline(def, latestItems, current, { parentNow: this.parentNow(project.id, latestItems) }), current);
         const same = items.every((b) => {
           const span = params.spans.get(b.id);
           if (!span || (before.get(b.id)?.start === b.start && before.get(b.id)?.due === b.due)) return true;
@@ -196,7 +196,15 @@ export class BaselineService {
     return { captured: true, comparison: compareBudgetSnapshots(baseline, current) };
   }
 
-  compare(projectId: string, baselineId: string): BaselineComparison {
+  /** Parent actuel de chaque élément, corbeille comprise : pour une référence enregistrée avant qu'elle garde son découpage (D-1235). */
+  private parentNow(projectId: string, snapshot: readonly BaselineItem[]): ((id: string) => string | null) | undefined {
+    if (snapshot.every((b) => b.parentId !== undefined)) return undefined;
+    const rows = this.s.db.all<{ id: string; parent_id: string }>('SELECT id, parent_id FROM items WHERE project_id = ? AND parent_id IS NOT NULL', projectId);
+    const parents = new Map(rows.map((r) => [r.id, r.parent_id]));
+    return (id) => parents.get(id) ?? null;
+  }
+
+  compare(projectId: string, baselineId: string, typeKeys?: readonly string[]): BaselineComparison {
     const project = this.s.projects.get(projectId);
     const row = this.s.db.get<BaselineRow>('SELECT * FROM project_baselines WHERE id = ? AND project_id = ?', baselineId, projectId);
     if (!row) throw notFound('Référence', baselineId);
@@ -212,7 +220,7 @@ export class BaselineService {
       milestones,
       budgetCaptured: cost.captured,
       budget: cost.comparison,
-      ...compareBaseline(def, snap.items, this.s.items.listReadable({ projectId })),
+      ...compareBaseline(def, snap.items, this.s.items.listReadable({ projectId }), { typeKeys, parentNow: this.parentNow(projectId, snap.items) }),
     };
   }
 }
