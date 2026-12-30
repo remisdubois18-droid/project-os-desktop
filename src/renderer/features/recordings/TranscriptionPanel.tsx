@@ -138,7 +138,7 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
         onInformed={setInformed}
         form={<NoticeForm key="draft" notice={null} draft={DEFAULT_NOTICE} duration={s.noticeDuration} onSaved={() => state.reload()} />}
       />
-      {/* D-421 (SEC-N15) : à la mise en route, une durée de conservation est proposée (12 mois), jamais imposée. */}
+      {/* D-421 (SEC-N15) : à la mise en route, une durée de conservation est proposée (6 mois après le compte rendu, D-1251), jamais imposée. */}
       {s.notice && <RetentionFirstChoice />}
       <div className="transcription-source" data-step="source">
         <h4>Source du son</h4>

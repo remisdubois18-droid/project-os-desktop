@@ -108,13 +108,15 @@ export function pvDialogProps(p: {
    * geste « procès-verbal de refus ou d'ajournement » : leur phrase vient en tête des notes. Absentes ou vides : sortie identique.
    */
   blocking?: readonly Pick<Item, 'ref'>[] | undefined;
+  /** D-1312 : copie retenue par l'appelant quand le modèle a plusieurs copies ; sinon la règle `pvTemplateChoice`. */
+  chosen?: string | null | undefined;
 }): { templateId: string | null; restrictLists: ListRestriction[]; restrictNotes: string[] } {
   const out = pvDialogBase(p);
   return p.blocking && p.blocking.length > 0 ? { ...out, restrictNotes: [pvRefusalNote(p.blocking), ...out.restrictNotes] } : out;
 }
 
 function pvDialogBase(p: Parameters<typeof pvDialogProps>[0]): { templateId: string | null; restrictLists: ListRestriction[]; restrictNotes: string[] } {
-  const templateId = pvTemplateChoice(p.templates, p.docTypes);
+  const templateId = p.chosen ?? pvTemplateChoice(p.templates, p.docTypes);
   const typeKey = p.templates.find((t) => t.id === templateId)?.typeKey ?? null;
   const warning = templateId && typeKey && p.bindings ? signatairesWarning(p.def, typeKey, p.bindings) : null;
   const restriction = campaignRestriction(p.def, p.config, p.items, p.campaign.id);

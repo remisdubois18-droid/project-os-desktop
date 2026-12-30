@@ -1,10 +1,10 @@
 /** D-1330 — une facture électronique choisie est lue par l'application, PDF ou XML, sans rien enregistrer ; puis ajoutée, elle se paie au centime. */
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { ProcurementConfig } from '../../src/core/contracts/api/procurement';
-import { E_INVOICE_REFUSALS, eInvoiceFields } from '../../src/core/procurement';
+import { E_INVOICE_REFUSALS, eInvoiceFields, eInvoiceTitle } from '../../src/core/procurement';
 import { PROJECT_VAT, vatOf } from '../../src/core/vat';
 import { cii, pdfWithFiles } from '../fixtures/facture-electronique';
 import { makePdf, makeTruncatedPdf } from '../fixtures/visionneuse/pdf-builder';
@@ -38,6 +38,28 @@ it('le PDF Factur-X et son fichier XML disent la même chose ; les autres fichie
   await refused(file('coupe.pdf', makeTruncatedPdf().subarray(0, 60)), E_INVOICE_REFUSALS.unreadable);
   await refused(file('ubl.xml', '<Invoice/>'), E_INVOICE_REFUSALS.ubl);
   await expect(read(join(env.root, 'absente.pdf'))).rejects.toMatchObject({ code: 'NOT_FOUND' });
+});
+
+it('D-1333 : l’IBAN d’une facture n’est ni rendu à l’écran, ni écrit dans l’espace, journal compris ; le fichier joint reste tel que reçu', async () => {
+  const iban = 'FR1420041010050500013M02606';
+  const pdf = pdfWithFiles([{ name: 'factur-x.xml', content: cii({ iban, seller: `Lumen ${iban}` }) }]);
+  const sourcePath = file('iban.pdf', pdf);
+  const inv = await read(sourcePath);
+  expect(JSON.stringify(inv)).not.toContain(iban);
+  const p = await app.call('projects.create', { name: 'Écrans', methodKey: 'builtin.phases', methodVersion: '1.16.0' });
+  const { definition: def } = await app.call('methods.get', { key: 'builtin.phases', version: '1.16.0' });
+  const cfg = (def.modules!.procurement as ProcurementConfig).pieces!.find((c) => c.kind === 'invoice')!;
+  const supplier = await app.call('items.create', { projectId: p.id, typeKey: 'fournisseur', title: inv.seller! });
+  const fields = eInvoiceFields(def, cfg, null, inv, { supplier: supplier.id, orderId: null, contractId: null, budgetLineId: null, basis: 'ttc', amounts: true, deposit: false });
+  const made = await app.call('items.create', { projectId: p.id, typeKey: cfg.typeKey, title: eInvoiceTitle(inv), fields });
+  const { files } = await app.call('cardfile.add', { itemId: made.id, sourcePath });
+
+  const db = app.requireSession().db;
+  const tables = db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'");
+  const written = tables.map((t) => JSON.stringify(db.all(`SELECT * FROM "${t.name}"`).map((row) => Object.values(row as object).map((v: unknown) => (v instanceof Uint8Array ? Buffer.from(v).toString('latin1') : String(v)))))).join('\n');
+  expect(written).toContain('F-2026-118');
+  expect(written).not.toContain(iban);
+  expect(readFileSync(files[0]!.absolutePath!).equals(pdf)).toBe(true);
 });
 
 it('ajoutée à un projet suivi en HT, elle se paie du montant exact de la facture', async () => {

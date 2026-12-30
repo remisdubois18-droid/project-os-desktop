@@ -11,6 +11,7 @@
  * forme conditionnelle, plusieurs tableaux dans une même feuille, calcul des formules (valeur enregistrée seulement).
  */
 import { PosError } from '../contracts/errors';
+import { isAmbiguousThousands } from '../domain/values';
 import { depthError, sizeError } from '../documents/active-content';
 import { attr, innerText, MAX_XML_ELEMENTS, parseXml, rawDepthExceeds, rawElementsExceed, rootElement, type XmlElement } from '../documents/xml';
 import { formatCount, type CsvIssue, type CsvParseResult, type CsvRecord } from './csv';
@@ -499,6 +500,7 @@ export function readSheet(
     const line = Number(attrLocal(row, 'r') ?? expectedRow);
     expectedRow = line + 1;
     const cells: string[] = [];
+    const doubtful: number[] = [];
     let next = 0;
     for (const c of children(row, 'c')) {
       const ref = attrLocal(c, 'r');
@@ -544,8 +546,9 @@ export function readSheet(
       }
       while (cells.length < col) cells.push('');
       cells[col] = text;
+      if (type !== 'n' && isAmbiguousThousands(text)) doubtful.push(col);
     }
-    records.push({ line, cells });
+    records.push({ line, cells, ...(doubtful.length ? { doubtful } : {}) });
   }
   return done();
 }

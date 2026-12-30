@@ -1,6 +1,6 @@
 /** Qui est là (D-540) : dans la fiche d'un élément, dans la fiche d'un projet, et le réglage de la page « Équipe ». */
 import { useEffect, useRef, useState } from 'react';
-import type { ItemFieldMarksContext } from '../types';
+import type { ItemFieldMarksContext, OpenedByContext } from '../types';
 import { call } from '../../api/client';
 import { Avatar } from '../../components/Avatar';
 import { ErrorBanner } from '../../components/ui';
@@ -11,11 +11,16 @@ import { HIDDEN_NOTE, PRESENCE_LABEL, sheetLines, withPresent, type SheetLine } 
 
 /** « Bo modifie cette fiche en ce moment. » Rien quand personne d'autre ne l'a ouverte. */
 export function ItemPresence({ ctx: { projectId, item, dirty = false } }: { ctx: ItemFieldMarksContext }) {
-  useOpenSheet(projectId, item.id, dirty);
-  const lines = sheetLines(byPerson(usePresence().present), item.id);
+  return <OpenedBy ctx={{ projectId, itemId: item.id, dirty }} />;
+}
+
+/** La même chose pour un écran qui n'est pas une fiche (D-1205) : « Bo écrit aussi dans cette réunion. » */
+export function OpenedBy({ ctx: { projectId, itemId, dirty, what } }: { ctx: Omit<OpenedByContext, 'what'> & Partial<Pick<OpenedByContext, 'what'>> }) {
+  useOpenSheet(projectId, itemId, dirty);
+  const lines = sheetLines(byPerson(usePresence().present), itemId, what);
   return (
     <>
-      <Announced key={item.id} lines={lines} />
+      <Announced key={itemId} lines={lines} />
       <div data-testid="item-presence" className={lines.length > 0 ? 'item-presence' : undefined}>
         {lines.map((l) => (
           <p key={l.key} className={l.editing ? 'is-editing' : undefined}>

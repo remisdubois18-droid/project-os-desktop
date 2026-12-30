@@ -6,6 +6,7 @@ import type { EInvoice, EInvoiceKind } from '../contracts/api/procurement';
 import { isIsoDate } from '../domain/dates';
 import { attr, depthExceeds, elements, innerText, parseXml, rawElementsExceed, rootElement, type XmlElement } from '../documents/xml';
 import { roundAmount } from '../finance/format';
+import { withoutBankAccount } from './bank-account';
 
 export const E_INVOICE_MAX_BYTES = 5 * 1024 * 1024;
 const MAX_ELEMENTS = 200_000;
@@ -49,7 +50,9 @@ export function invoiceXmlText(bytes: Uint8Array): string | null {
 
 /** Contrôles et marques de sens de lecture : invisibles, ils maquilleraient un nom. */
 const HIDDEN = /[\p{Cc}\p{Cf}]/gu;
-const oneLine = (text: string, max = 200): string | null => text.replace(/\s+/g, ' ').replace(HIDDEN, '').trim().slice(0, max).trim() || null;
+/** Bien plus que le texte gardé : un IBAN à cheval sur la coupe est vu en entier, et un fichier hostile ne coûte rien. */
+const SCANNED = 2000;
+const oneLine = (text: string, max = 200): string | null => withoutBankAccount(text.replace(/\s+/g, ' ').replace(HIDDEN, '').trim().slice(0, SCANNED)).trim().slice(0, max).trim() || null;
 
 const local = (e: XmlElement): string => e.name.slice(e.name.indexOf(':') + 1);
 const children = (e: XmlElement | undefined, name: string): XmlElement[] => (e ? elements(e).filter((c) => local(c) === name) : []);

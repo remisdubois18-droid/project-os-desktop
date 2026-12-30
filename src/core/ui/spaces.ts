@@ -95,7 +95,6 @@ const PORTFOLIO_GROUPS: Readonly<Record<Exclude<MenuStyle, 'full'>, readonly Spa
   columns: [
     { key: 'projets', label: 'Projets', entries: OVERVIEW },
     { key: 'suivi', label: 'Suivi', entries: [...FOLLOW_UP, ...REGISTERS] },
-    DECIDE_GROUP,
     { key: 'moyens', label: 'Moyens', entries: MEANS },
     { key: 'reunions', label: null, entries: [SHELL_KEYS.meetings] },
   ],
@@ -108,8 +107,9 @@ export const isInnerPage = (key: string): boolean => Object.hasOwn(INNER_PAGES, 
 /** Entrée du menu marquée pour un écran. */
 export const menuEntryOf = (key: string, style: MenuStyle = 'full'): string => {
   if (isInnerPage(key)) return INNER_PAGES[key]!;
-  // « Liste courte » : ces vues s'ouvrent depuis « Autres vues » de la vue d'ensemble, qui reste marquée.
-  if (style === 'short' && (DECIDE_ENTRIES as readonly string[]).includes(key)) return 'portfolio';
+  // « Liste courte » et « Deux colonnes » se voient sans défiler (D-815) : ces vues s'ouvrent depuis « Autres vues » de la vue d'ensemble, qui
+  // reste marquée.
+  if ((style === 'short' || style === 'columns') && (DECIDE_ENTRIES as readonly string[]).includes(key)) return 'portfolio';
   return style === 'full' ? key : (TWIN_ENTRIES[key] ?? key);
 };
 

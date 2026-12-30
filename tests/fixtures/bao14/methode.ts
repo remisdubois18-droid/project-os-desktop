@@ -148,6 +148,18 @@ export const PV_BINDINGS = [
     ],
   },
   {
+    slot: 'anomalies_campagne',
+    kind: 'list',
+    typeKey: 'anomalie',
+    label: 'Anomalies',
+    filter: 'all',
+    columns: [
+      { column: 'ref', source: 'ref', label: 'Réf.' },
+      { column: 'titre', source: 'title', label: 'Titre' },
+      { column: 'statut', source: 'state', label: 'Statut' },
+    ],
+  },
+  {
     slot: 'reserves_campagne',
     kind: 'list',
     typeKey: 'reserve',
