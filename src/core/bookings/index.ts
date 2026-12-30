@@ -17,6 +17,8 @@ export const THING_PLACE_MAX = 200;
 export const THING_NOTES_MAX = 2000;
 export const THING_COUNT_MAX = 10_000;
 export const BOOKING_LABEL_MAX = 200;
+/** Motif d'une réservation montrée à l'équipe sans dire pourquoi (D-1210). */
+export const BUSY_LABEL = 'Occupé';
 /** Une réservation plus longue est presque toujours une année mal saisie. */
 export const BOOKING_DAYS_MAX = 366;
 

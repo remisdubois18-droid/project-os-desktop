@@ -140,6 +140,9 @@ Un administrateur peut aussi le faire pour une autre personne.
 Le nouveau nom d’une personne paraît aussi sur sa fiche et dans les projets partagés. Le nom d’un autre membre ne peut pas être repris, même
 ancien.
 
+Dans **Modifier mon nom**, en bas de la barre de gauche, un avertissement paraît si un autre membre porte déjà ce nom. Deux personnes ont
+vraiment le même ? Cliquez sur **Garder ce nom quand même**.
+
 ## Partager un projet
 
 Vous choisissez qui ouvre le projet, et ce que chaque personne peut y faire. Chaque membre peut partager ses projets.
@@ -282,6 +285,10 @@ partagez pas.
 | Changer les critères du portefeuille | Un administrateur |
 | Publier une méthode, un modèle de document ou un modèle de message pour l’équipe | Un administrateur, ou une personne qui peut modifier un projet partagé |
 | Archiver une méthode ou un modèle de l’équipe | Un administrateur |
+| Ajouter, changer ou retirer une fiche de fournisseur | Un administrateur, ou une personne qui a le droit **Fournisseurs** |
+
+Pour donner le droit **Fournisseurs**, un administrateur ouvre l’onglet **Membres**, puis le menu « … » de la personne, et clique sur
+**Donner le droit « Fournisseurs »…**. Les autres lisent l’annuaire ([chapitre 7](07-portefeuille.md#fournisseurs)).
 
 Si personne ne vous a encore ouvert de projet en modification, vous pouvez préparer un brouillon de méthode, mais pas le publier. L’écran répond
 « Ce geste vaut pour toute l’équipe ». Demandez alors à un administrateur. Vos modèles de documents et de messages, eux, se créent et se
@@ -434,8 +441,9 @@ l’Espace de travail** ne retire rien du dossier commun.
 
 ## Quand deux personnes changent la même chose
 
-Deux personnes changent deux champs différents ? Les deux changements sont gardés, vous n’avez rien à faire. Le reste attend dans l’onglet
-**À vérifier** de la page **Équipe**. Rien n’y est perdu et rien ne s’y règle sans vous.
+Deux personnes changent deux champs différents ? Les deux changements sont gardés, vous n’avez rien à faire. Les notes d’une réunion se
+réunissent aussi seules, ligne par ligne. Le reste attend dans l’onglet **À vérifier** de la page **Équipe**. Rien n’y est perdu et rien ne
+s’y règle sans vous.
 
 Le nombre de l’onglet compte ce que vous pouvez régler ou ranger. **Pour information** réunit ce qui est seulement à lire. Les choix qui attendent
 une autre personne sont à part.
@@ -446,7 +454,7 @@ une autre personne sont à part.
 | Deux résultats pour un champ calculé | **Recalculer** : l’application refait le calcul |
 | Un élément supprimé par l’un et modifié par l’autre | L’élément reste. **C’est vu**, ou **Supprimer quand même…** |
 | Une de vos saisies n’a pas été retenue, par exemple car vos droits ont changé | Lisez la raison, puis **Proposer à nouveau** ou **Écarter…** |
-| Un numéro ou un nom changé, car deux éléments avaient le même | Lisez l’ancien et le nouveau, puis **C’est vu** |
+| Un numéro ou un nom changé, car deux éléments avaient le même | Lisez l’ancien et le nouveau, puis **C’est vu**. Si deux personnes ont classé la même réponse de formulaire, l’avis le dit |
 | Un lien mis de côté, car il ne va plus avec le reste | Lisez l’avis, puis **C’est vu** |
 | Deux décisions sur le même jalon | Si l’étape est passée, la décision favorable s’applique. Pour en changer, prenez une nouvelle décision dans le projet |
 
@@ -479,7 +487,7 @@ Si le projet n’est pas ouvert à la personne que vous mentionnez, l’écran v
 
 - L’onglet **Membres** dit qui est « Là maintenant » et dans quel projet, ou depuis quand la personne n’a pas été vue.
 - La carte **Partage avec l’équipe** d’un projet dit aussi qui est là.
-- En haut d’une fiche, une ligne dit si un collègue l’a ouverte ou la modifie en ce moment. Vous pouvez quand même écrire.
+- En haut d’une fiche ou d’une réunion, une ligne dit si un collègue l’a ouverte ou y écrit en ce moment. Vous pouvez quand même écrire.
 
 Pour ne pas être vu, décochez **Montrer à l’équipe quand je suis là et la fiche que j’ai ouverte**, sous la liste des membres. Vous ne voyez
 alors plus les autres non plus. Ce choix vaut pour cet ordinateur.
@@ -570,11 +578,16 @@ Un administrateur déplie **État du dossier partagé**, en bas de la page **Éq
 
 | Ce qui est écrit | À faire |
 |---|---|
-| Un envoi est abîmé | Demandez à la personne nommée d’ouvrir Project OS sur cet ordinateur |
+| Un envoi est abîmé | Demandez à la personne nommée d’ouvrir Project OS sur cet ordinateur, ou d’y cliquer sur **Échanger maintenant** |
 | Un ordinateur ne donne plus signe | S’il ne sert plus, retirez-le dans **Membres** |
 | Des fichiers sont attendus | Demandez à la personne qui les a ajoutés d’ouvrir Project OS |
+| Un envoi vient d’une autre version de Project OS | Mettez les deux ordinateurs à la même version |
 
-La liste dit aussi la place que prend chaque ordinateur. **Mesurer maintenant** refait le calcul.
+La liste dit aussi la place que prend chaque ordinateur. **Vérifier maintenant** relit tous les envois du dossier et refait le calcul. Sur un
+gros dossier, cela peut durer plusieurs minutes : vous pouvez continuer à travailler.
+
+Chaque ordinateur relit aussi ses propres envois au moins une fois par jour, quand Project OS est ouvert. Il remet tout seul ceux qui sont abîmés.
+Celui d’un administrateur le fait aussi pour un ordinateur retiré de l’équipe.
 
 ### Si le dossier partagé est perdu ou vidé
 

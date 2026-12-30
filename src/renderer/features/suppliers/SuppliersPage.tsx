@@ -36,6 +36,7 @@ export function SuppliersPage() {
 
   const projects = markets.data?.projects;
   const cards = directory.data?.suppliers;
+  const mayWrite = directory.data?.mayWrite ?? false;
   const known = useMemo(() => new SupplierDirectory(cards ?? []), [cards]);
   const lines = useMemo(() => (projects && cards ? supplierLines(projects, cards) : undefined), [projects, cards]);
   const ready = projects !== undefined && lines !== undefined;
@@ -81,9 +82,11 @@ export function SuppliersPage() {
           {shown.tab === 'suppliers' && cards && (
             <>
             <SharedHistoryButton title="Journal des fournisseurs" read={() => call('suppliers.history', {})} inTeam={directory.data?.inTeam ?? false} />
-            <Button variant="primary" onClick={() => setAdding(true)}>
-              Ajouter un fournisseur…
-            </Button>
+            {mayWrite && (
+              <Button variant="primary" onClick={() => setAdding(true)}>
+                Ajouter un fournisseur…
+              </Button>
+            )}
             </>
           )}
           <span className="page-export" ref={setExportSlot} />
@@ -117,7 +120,7 @@ export function SuppliersPage() {
         ) : shown.tab === 'alerts' ? (
           <AlertsList {...shared} />
         ) : (
-          <SuppliersList cards={cards!} lines={lines} wanted={wanted} onShown={() => setWanted(null)} onMarkets={(supplier) => change({ tab: 'markets', filters: { ...NO_FILTER, supplier } })} />
+          <SuppliersList cards={cards!} lines={lines} mayWrite={mayWrite} admins={directory.data?.admins ?? []} wanted={wanted} onShown={() => setWanted(null)} onMarkets={(supplier) => change({ tab: 'markets', filters: { ...NO_FILTER, supplier } })} />
         )}
       </Tabs>
       </PageExportSlot>

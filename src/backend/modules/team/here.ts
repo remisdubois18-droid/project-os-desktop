@@ -4,6 +4,7 @@
  */
 import { addsToTeam } from './rights/gate';
 import { NAME_MAX, NO_NAME } from '../../../core/domain/session-name';
+import { mixesConfusableScripts } from '../../../core/domain/workcal-resolve';
 import { PosError } from '../../../core/contracts/errors';
 import { teamScopeKey } from '../../../core/contracts/team';
 import { TEAM_PEOPLE_SERVICE, type TeamPeople } from '../../../core/people/team';
@@ -12,6 +13,7 @@ import type { SecretStore } from '../../app/secrets';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, ModuleContext } from '../types';
 import { TeamBook } from './changes/book';
+import { catchUp } from './changes/catch-up';
 import { openTeamChanges, teamChangesOf } from './changes/service';
 import { readIdentity } from './keys/identity';
 import { settleNotices } from './life/notices';
@@ -173,7 +175,7 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
   const nameProfile = (): void => {
     if (ctx.app.profile().name !== NO_NAME || ctx.app.settings.get().profileNameLock !== null || membership.standing() !== 'in') return;
     const name = membership.state()?.listMembers().find((m) => m.id === membership.self()!.member_id)?.name.slice(0, NAME_MAX);
-    if (name && name !== NO_NAME) ctx.app.updateProfile(name);
+    if (name && name !== NO_NAME && !mixesConfusableScripts(name)) ctx.app.updateProfile(name, { sharedName: true });
   };
   let running = '';
   let filesTimer: NodeJS.Timeout | undefined;
@@ -191,6 +193,7 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
   teamChangesOf(session).useSealer(sealed);
   const book = new TeamBook(session, teamChangesOf(session), members, {
     settled: () => {
+      catchUp(session);
       cards.pass();
       nameProfile();
       sealed.pass();

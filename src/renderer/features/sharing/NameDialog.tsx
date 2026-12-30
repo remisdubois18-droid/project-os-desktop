@@ -9,7 +9,7 @@ import { Button, FormField, Modal } from '../../components/ui';
 
 export type NameDialogMode = { kind: 'confirm'; name: string } | { kind: 'change'; name: string };
 
-export function NameDialog({ mode, busy, error, onCancel, onConfirm }: { mode: NameDialogMode; busy: boolean; error: string | null; onCancel: () => void; onConfirm: (newName: string | null) => void }) {
+export function NameDialog({ mode, busy, error, sharedName = null, onCancel, onConfirm }: { mode: NameDialogMode; busy: boolean; error: string | null; /** Nom qu'un autre membre porte déjà, déjà dit à la personne. */ sharedName?: string | null; onCancel: () => void; onConfirm: (newName: string | null) => void }) {
   const fieldId = useId();
   const [value, setValue] = useState(mode.name);
   if (mode.kind === 'confirm') {
@@ -54,7 +54,7 @@ export function NameDialog({ mode, busy, error, onCancel, onConfirm }: { mode: N
             Annuler
           </Button>
           <Button variant="primary" type="submit" form={`${fieldId}-form`} disabled={busy || !value.trim() || value.trim() === mode.name}>
-            Changer mon nom
+            {sharedName !== null && sharedName === value.trim() ? 'Garder ce nom quand même' : 'Changer mon nom'}
           </Button>
         </>
       }
