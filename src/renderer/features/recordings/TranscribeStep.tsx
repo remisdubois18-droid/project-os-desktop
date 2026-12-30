@@ -448,7 +448,10 @@ export function TranscribeStep({
       if (!mounted.current) return;
       const failed = failureOf(e);
       // Le service ne rend pas les heures : l'accord suivant porte sur un nouvel aperçu, qui le dit.
-      if (failed.kind === 'untimed_only') (setPreview(null), setChecked(false));
+      if (failed.kind === 'untimed_only') {
+        setPreview(null);
+        setChecked(false);
+      }
       setFailure(failed);
       setPhase('failed');
     } finally {
