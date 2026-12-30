@@ -158,7 +158,7 @@ export async function readProjectList(ctx: ModuleContext, key: ProjectListKey, p
     const guests = config.guests ? guestsOverview(def, config.guests, items) : null;
     if (p.arrivals) {
       if (!guests) throw unset('les invités');
-      return content(guests.counts.coming, `${plural(guests.counts.expected, 'personne attendue', 'personnes attendues')}, accompagnants compris.`, arrivalsList(guests, programme));
+      return content(guests.counts.atDoor, `${plural(guests.counts.expected, 'personne attendue', 'personnes attendues')}, accompagnants compris.`, arrivalsList(guests, programme));
     }
     const said = [programme && plural(programme.moments.length, 'temps du programme', 'temps du programme'), guests && `${guests.counts.coming} réponses « vient » sur ${plural(guests.counts.guests, 'invité', 'invités')}`].filter(Boolean);
     return content((programme?.moments.length ?? 0) + (guests?.counts.guests ?? 0), `${said.join(', ')}.`, guestsList(programme, guests));

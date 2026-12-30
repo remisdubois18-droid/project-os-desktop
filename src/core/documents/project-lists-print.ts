@@ -7,7 +7,7 @@ import { FUNDING_STATUS_LABELS, PAYMENT_STATUS_LABELS, PROOF_STATUS_LABELS as SE
 import { FOLLOWUP_STATUS_LABELS, type FollowupsOverview } from '../followups/compute';
 import { RESERVE_STATUS_WORDS, type VisitsOverview } from '../visits/compute';
 import { planSpotText } from '../visits/place';
-import { GUEST_STATUS_LABELS, type GuestsOverview } from '../guests/guests';
+import { GUEST_STATUS_LABELS, isAtDoor, type GuestsOverview } from '../guests/guests';
 import { clashText, inOrder, NO_ROOM, type ProgrammeOverview } from '../guests/programme';
 import { PERSON_STATUS_LABELS, type SessionRow, type TrainingOverview } from '../training/compute';
 import type { ProcurementSummary } from '../contracts/api/procurement';
@@ -437,7 +437,7 @@ export function arrivalsList(guests: GuestsOverview, programme: ProgrammeOvervie
     filled({
       heading: 'Personnes attendues',
       columns: ['Nom', 'Organisation', 'Accompagnants', 'Invité à', 'Arrivée'],
-      rows: guests.guests.filter((g) => g.status === 'coming').map((g) => [g.name, or(g.organisation), num(g.companions), g.momentIds.flatMap((id) => titles.get(id) ?? []).join(', ') || 'Tout l’événement', '']),
+      rows: guests.guests.filter(isAtDoor).map((g) => [g.name, or(g.organisation), num(g.companions), g.momentIds.flatMap((id) => titles.get(id) ?? []).join(', ') || 'Tout l’événement', '']),
     }),
   );
 }
