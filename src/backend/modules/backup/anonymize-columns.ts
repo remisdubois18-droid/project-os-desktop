@@ -107,6 +107,9 @@ export const PERSON_NAME_TABLE_COLUMNS: Readonly<Record<string, ReadonlySet<stri
  */
 export const PERSON_NAME_JSON_COLUMNS: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
   recording_transcripts: { segments: ['[].speaker'] },
+  // RGL-09 : responsable écrit dans la notice aux participants, en vigueur et telle que gardée avec chaque accord.
+  recording_settings: { value: ['controller'] },
+  recording_consents: { notice: ['controller'] },
   meeting_minutes_drafts: { speakers: ['[].speaker'] },
   meeting_minutes: { speakers: ['[].speaker'] },
   projects: { role_assignments: ['*.person', '*.absences[].holder.person', '*.absences[].delegates[].person'] },

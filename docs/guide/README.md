@@ -66,6 +66,7 @@ Le même guide se lit dans l’application : **Aide**, onglet **Guide complet**.
 | Fiche | Vous y trouvez |
 |---|---|
 | [Installer le petit serveur d’équipe](SERVEUR-EQUIPE.md) | Facultatif : une équipe peut aussi échanger par un dossier partagé |
+| [Modèles pour la protection des données](MODELES-RGPD.md) | Fiche du registre, analyse d’impact, information des participants : à compléter |
 | [Microsoft 365](../exploitation/microsoft-365-dsi.md) | Ce qu’il faut déclarer chez Microsoft avant de relier Outlook, OneDrive ou Planner |
 | [Google Agenda et Drive](../exploitation/google-administrateur.md) | Ce qu’il faut déclarer chez Google avant de relier un agenda ou un Drive |
 

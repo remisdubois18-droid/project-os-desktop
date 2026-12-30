@@ -143,7 +143,7 @@ const TRACES = [
   [/\(ancien écran|image à refaire|capture à refaire/i, 'note sur une capture'],
 ];
 const pagesGuide = [
-  ...readdirSync(guide).filter((f) => /^(\d\d-.*|README|LEXIQUE|SERVEUR-EQUIPE)\.md$/.test(f)),
+  ...readdirSync(guide).filter((f) => /^(\d\d-.*|README|LEXIQUE|SERVEUR-EQUIPE|MODELES-RGPD)\.md$/.test(f)),
   ...(existsSync(join(guide, 'studio')) ? readdirSync(join(guide, 'studio')).filter((f) => f.endsWith('.md')).map((f) => `studio/${f}`) : []),
   // Fiches à remettre au service informatique, lues aussi dans l'Aide.
   '../exploitation/microsoft-365-dsi.md',
