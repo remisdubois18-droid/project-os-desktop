@@ -4,9 +4,13 @@
  */
 import { useId, useState } from 'react';
 import type { FieldNotesImported, FieldNotesPreview } from '../../../core/contracts/api/visits';
+import type { MethodDefinition } from '../../../core/contracts/method';
 import { portableFileName } from '../../../core/domain/archive-paths';
+import { findState, findWorkflow } from '../../../core/domain/method-model';
+import { isDirectTransition } from '../../../core/domain/workflow';
 import { FIELD_NOTES_EXTENSION, POINT_WORDS, type VisitLine } from '../../../core/visits';
 import { call } from '../../api/client';
+import { useQuery } from '../../api/hooks';
 import { formatDate } from '../../components/dates';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
@@ -18,10 +22,10 @@ interface Received {
   preview: FieldNotesPreview;
 }
 
-export function PhoneDialog({ projectId, projectName, visits, pending, onClose }: { projectId: string; projectName: string; visits: readonly VisitLine[]; pending: number; onClose: () => void }) {
+export function PhoneDialog({ projectId, projectName, definition, openItem, visits, pending, onClose }: { projectId: string; projectName: string; definition: MethodDefinition; openItem: (id: string) => void; visits: readonly VisitLine[]; pending: number; onClose: () => void }) {
   const [received, setReceived] = useState<Received | null>(null);
   const [done, setDone] = useState<FieldNotesImported | null>(null);
-  if (done) return <Done done={done} onClose={onClose} />;
+  if (done) return <Done done={done} definition={definition} openItem={openItem} onClose={onClose} />;
   if (received) return <Review projectId={projectId} received={received} onDone={setDone} onBack={() => setReceived(null)} onClose={onClose} />;
   return <Prepare projectId={projectId} projectName={projectName} visits={visits} pending={pending} onRead={setReceived} onClose={onClose} />;
 }
@@ -193,13 +197,48 @@ function Review({ projectId, received: { filePath, preview: p }, onDone, onBack,
   );
 }
 
-function Done({ done, onClose }: { done: FieldNotesImported; onClose: () => void }) {
+/** Notée sur place, la visite a eu lieu : la passer à « faite » se propose, rien ne change sans ce geste (D-1259). */
+function MarkDone({ visitId, definition, openItem, onClose }: { visitId: string; definition: MethodDefinition; openItem: (id: string) => void; onClose: () => void }) {
+  const { run, error, busy } = useRunner({ once: true });
+  const [marked, setMarked] = useState(false);
+  const read = useQuery(async () => ({ item: await call('items.get', { id: visitId }), moves: await call('items.availableTransitions', { id: visitId }) }), [visitId]);
+  if (marked) return <p role="status">La visite est marquée comme faite.</p>;
+  if (!read.data) return null;
+  const { item, moves } = read.data;
+  const workflow = findWorkflow(definition, item.typeKey);
+  const category = (key: string | null) => (key === null ? undefined : findState(workflow, key)?.category);
+  const targets = moves.filter((m) => category(m.to) === 'done');
+  if (category(item.state) === 'done' || category(item.state) === 'cancelled' || targets.length === 0) return null;
+  const direct = targets.length === 1 && isDirectTransition(targets[0]!) ? targets[0]! : null;
+  const mark = async () => {
+    // Plusieurs statuts, un commentaire ou une condition : la fiche le demande.
+    if (!direct) {
+      onClose();
+      return openItem(item.id);
+    }
+    if (await run(() => call('items.transition', { id: item.id, rev: item.rev, to: direct.to }), `${item.ref} est faite.`)) setMarked(true);
+  };
+  return (
+    <div className="visits-phone" data-visit-done>
+      <p>
+        {item.ref} est encore « {(item.state && findState(workflow, item.state)?.label) || 'à faire'} ».
+      </p>
+      <Button disabled={busy} onClick={() => void mark()}>
+        {direct ? 'Marquer la visite comme faite' : 'Ouvrir sa fiche pour changer le statut'}
+      </Button>
+      <ErrorBanner error={error} title="Le statut n’a pas changé." />
+    </div>
+  );
+}
+
+function Done({ done, definition, openItem, onClose }: { done: FieldNotesImported; definition: MethodDefinition; openItem: (id: string) => void; onClose: () => void }) {
   return (
     <Modal title="Notes ajoutées" onClose={onClose} footer={<Button variant="primary" onClick={onClose}>Terminer</Button>}>
       <p role="status">
         {done.visit.created ? 'Visite créée' : 'Visite complétée'} : {done.visit.ref}. {plural(done.reserves.length, 'réserve créée', 'réserves créées', 'Aucune réserve créée')}
         {done.reserves.length > 0 && ` (${done.reserves.join(', ')})`}, {plural(done.photos, 'photo ajoutée', 'photos ajoutées', 'aucune photo ajoutée')}.
       </p>
+      <MarkDone visitId={done.visit.id} definition={definition} openItem={openItem} onClose={onClose} />
       {done.failed.length > 0 && (
         <div className="banner banner-warning" role="alert">
           <strong>Des photos n’ont pas été ajoutées.</strong> Reprenez le même fichier pour réessayer : ce qui est déjà entré ne sera pas doublé.

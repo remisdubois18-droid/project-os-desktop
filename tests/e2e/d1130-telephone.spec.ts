@@ -27,7 +27,7 @@ const repondre = (app: ElectronApplication, open: string | null, save: string | 
   );
 
 /** Un navigateur ordinaire, hors réseau, à la taille d'un téléphone ; ce qu'il enregistre va dans `to`. */
-async function telephone(dir: string, file: string, to: string, use: (page: Page) => Promise<void>): Promise<void> {
+async function telephone(dir: string, file: string, to: string, use: (page: Page, another: () => Promise<Page>) => Promise<void>): Promise<void> {
   const main = join(dir, 'telephone.cjs');
   writeFileSync(
     main,
@@ -36,16 +36,23 @@ async function telephone(dir: string, file: string, to: string, use: (page: Page
     app.whenReady().then(() => {
       session.defaultSession.enableNetworkEmulation({ offline: true });
       session.defaultSession.on('will-download', (_e, item) => item.setSavePath(${JSON.stringify(to)}));
-      new BrowserWindow({ width: 390, height: 844, useContentSize: true, webPreferences: { sandbox: true, contextIsolation: true } }).loadFile(${JSON.stringify(file)});
+      global.ouvrir = () => new BrowserWindow({ width: 390, height: 844, useContentSize: true, webPreferences: { sandbox: true, contextIsolation: true } }).loadFile(${JSON.stringify(file)});
+      global.ouvrir();
     });`,
   );
   const browser = await electron.launch({ args: [...(process.platform === 'linux' ? ['--no-sandbox'] : []), main], env: { ...process.env, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' } as Record<string, string> });
   try {
-    const page = await browser.firstWindow();
     const errors: string[] = [];
-    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-    page.on('pageerror', (e) => errors.push(e.message));
-    await use(page);
+    const watched = (page: Page) => {
+      page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+      page.on('pageerror', (e) => errors.push(e.message));
+      return page;
+    };
+    await use(watched(await browser.firstWindow()), async () => {
+      const opened = browser.waitForEvent('window');
+      await browser.evaluate(() => (globalThis as unknown as { ouvrir: () => void }).ouvrir());
+      return watched(await opened);
+    });
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
@@ -94,7 +101,7 @@ test('noter en visite sur un téléphone, puis emporter sa journée', async () =
     });
 
     await test.step('elle se remplit, se garde et se rouvre', async () => {
-      await telephone(dir, feuille, notes, async (tel) => {
+      await telephone(dir, feuille, notes, async (tel, another) => {
         await expect(tel.getByRole('heading', { name: 'Visite de réception' })).toBeVisible();
         await expect(tel.locator('#blocked')).toBeHidden();
         await expect(tel.locator('#volatile')).toBeHidden();
@@ -170,6 +177,31 @@ test('noter en visite sur un téléphone, puis emporter sa journée', async () =
         await expect(une.getByLabel('Ce qui ne va pas')).toHaveValue('Porte à changer');
         await expect(une.getByRole('img', { name: 'Photo' })).toBeVisible();
 
+        // La même page ouverte deux fois : la seconde écriture n'efface pas la première, et la page propose quoi garder (D-1257).
+        const autre = await another();
+        await autre.getByRole('button', { name: 'Ajouter une réserve' }).click();
+        await autre.getByRole('group', { name: 'Réserve 3' }).getByLabel('Ce qui ne va pas').fill('Notée dans l’autre');
+        await expect(autre.locator('#state')).toHaveText('Gardé sur ce téléphone.');
+        await une.getByLabel('Lieu').fill('Sas');
+        await expect(tel.locator('#elsewhere')).toBeVisible();
+        await tientEtSeLit(tel);
+        await tel.getByRole('button', { name: 'Prendre les notes de l’autre page' }).click();
+        await tel.getByRole('button', { name: 'Toucher encore' }).click();
+        await expect(tel.locator('#elsewhere')).toBeHidden();
+        await expect(tel.getByRole('group', { name: 'Réserve 3' }).getByLabel('Ce qui ne va pas')).toHaveValue('Notée dans l’autre');
+        await expect(une.getByRole('img', { name: 'Photo' })).toBeVisible();
+        // Et l'inverse : l'autre page écrit, celle-ci garde ses notes.
+        await tel.getByRole('group', { name: 'Réserve 3' }).getByLabel('Ce qui ne va pas').fill('Gardée ici');
+        await expect(tel.locator('#state')).toHaveText('Gardé sur ce téléphone.');
+        await autre.getByRole('group', { name: 'Réserve 3' }).getByLabel('Lieu').fill('Cour');
+        await autre.getByRole('button', { name: 'Garder celles d’ici' }).click();
+        await autre.getByRole('button', { name: 'Toucher encore' }).click();
+        await expect(autre.locator('#state')).toHaveText('Gardé sur ce téléphone.');
+        await autre.close();
+        await tel.reload();
+        await expect(tel.getByRole('group', { name: 'Réserve 3' }).getByLabel('Lieu')).toHaveValue('Cour');
+        await expect(une.getByRole('img', { name: 'Photo' })).toBeVisible();
+
         // Notes gardées illisibles à l'ouverture : c'est dit, et rien ne les remplace. La question posée au départ est écartée : Electron y resterait bloqué.
         await tel.addInitScript("if (!sessionStorage.panne) { sessionStorage.panne = '1'; addEventListener('beforeunload', (e) => e.stopImmediatePropagation(), true); IDBObjectStore.prototype.get = function () { throw new Error('illisible'); }; }");
         await tel.clock.install();
@@ -197,7 +229,10 @@ test('noter en visite sur un téléphone, puis emporter sa journée', async () =
       await dialog.getByRole('button', { name: 'Ajouter au projet' }).click();
       await expect(dialog).toContainText('2 réserves créées');
       await expect(dialog).toContainText('1 photo ajoutée');
+      await expect(dialog.locator('[data-visit-done]')).toContainText('est encore « Prévue »');
       await shot(page, 'd1131-ajoute');
+      await dialog.getByRole('button', { name: 'Marquer la visite comme faite' }).click();
+      await expect(dialog).toContainText('La visite est marquée comme faite.');
       await dialog.getByRole('button', { name: 'Terminer' }).click();
       const porte = (await reserves()).find((r) => r.title === 'Porte voilée')!;
       expect(porte.fields).toMatchObject({ visite: visite.id, lieu: 'Salle 12', entreprise: societe.id });
