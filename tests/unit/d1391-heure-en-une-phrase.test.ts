@@ -111,3 +111,18 @@ describe('D-1391 — dates en mots', () => {
   ])('« %s »', (text, wanted) => expect(read(text)).toBe(wanted));
   it.each(['Préparer le comité du 1er lundi du mois', 'Livrer début du mois', 'Livrer courant mars'])('« %s » reste un titre', (text) => expect(read(text)).toBe(text));
 });
+
+describe('D-1391 — une date en chiffres se lit comme dans un champ de date (D-1437)', () => {
+  it.each(['15/1/27', '15/01/27', '15/01/2027', '15-01-2027', '15.01.2027', 'le 15.1.2027', 'le 2027-01-15', 'pour 2027/01/15', 'avant le 2027-1-15'])('%s', (date) => {
+    expect(read(`Livrer ${date}`)).toBe('Livrer | 2027-01-15');
+  });
+  it('avec une heure après', () => {
+    expect(read('Point le 2027-01-15 à 9h')).toBe('Point | 2027-01-15 | 2027-01-15 09:00');
+  });
+  it.each(['Livrer 31/2/2027', 'Livrer le 2027-02-31', 'Payer la facture 2027-01-15', 'Installer la version 1.2.2027', 'Changer la pièce 15-1-27', 'Relire export-15-01-2027', 'Relire 15.01.2027.csv', 'Traiter le 2027-01-15-16'])(
+    '%s : aucune date, rien n’est retiré',
+    (text) => {
+      expect(read(text)).toBe(text);
+    },
+  );
+});
