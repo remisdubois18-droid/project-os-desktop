@@ -901,8 +901,9 @@ function birthHits(text: string): Hit[] {
   return hits;
 }
 
-function patternHits(text: string, known: KnownData): Hit[] {
-  const hits: Hit[] = [];
+/** Courriels et téléphones d'un texte ; `key` : la même pour toutes les écritures d'un numéro (aussi cherchés par la demande d'accès, D-1432). */
+export function contactHits(text: string): (Hit & { kind: 'email' | 'phone' })[] {
+  const hits: (Hit & { kind: 'email' | 'phone' })[] = [];
   for (const m of emailMatches(text)) hits.push({ start: m.index, end: m.index + m[0].length, kind: 'email', key: m[0].toLowerCase() });
   for (const m of text.matchAll(PHONE)) {
     if (isWordChar(text[m.index - 1]) || isWordChar(text[m.index + m[0].length])) continue;
@@ -910,6 +911,11 @@ function patternHits(text: string, known: KnownData): Hit[] {
     const digits = m[0].replace(/^\(0\)/, '0').replace(/\(0\)/g, '').replace(/[^\d+]/g, '').replace(/^(?:\+|00)33/, '0').replace(/^00/, '0');
     hits.push({ start: m.index, end: m.index + m[0].length, kind: 'phone', key: digits });
   }
+  return hits;
+}
+
+function patternHits(text: string, known: KnownData): Hit[] {
+  const hits: Hit[] = contactHits(text);
   for (const m of text.matchAll(IBAN)) {
     if (isWordChar(text[m.index - 1]) || isWordChar(text[m.index + m[0].length])) continue;
     hits.push({ start: m.index, end: m.index + m[0].length, kind: 'iban', key: m[0].replace(/[^A-Za-z0-9]/g, '').toUpperCase() });
