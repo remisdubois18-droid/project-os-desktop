@@ -704,6 +704,8 @@ Si la connexion est déjà activée sans cette case, cliquez sur **Modifier l’
 - L’accord d’enregistrement de la réunion doit être valable du début à la fin. S’il est retiré pendant l’envoi, le résumé n’est
   pas gardé.
 - Le résumé repris porte la mention « Proposition rédigée par une IA — non officielle, à relire », l’IA utilisée, votre nom et la date.
+- Le compte rendu exporté porte aussi une marque dans ses propriétés (voir le
+  [chapitre 8](08-documents-modeles.md#un-fichier-qui-contient-du-texte-écrit-par-une-ia)).
 - Un résumé non repris n’est gardé nulle part.
 - Le résumé ne remplace jamais les décisions et les actions validées. Relisez-le toujours : sa qualité dépend de l’IA choisie.
 

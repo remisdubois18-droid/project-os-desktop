@@ -34,6 +34,7 @@ export const SHARED_SECRET_KEYS: Readonly<Record<string, readonly string[]>> = {
 import { createVaultHandlers, type VaultManager } from './vault';
 import { MicrophoneGate, scopedMediaGate } from './media-gate';
 import { LOCK_CALM_WAIT_MS, lockedError, type LockOutcome, type LockReadiness, type LockReason } from './workspace-lock';
+import { markAiPrint } from '../workspace/ai-mark';
 import { scopedPrintPort, type HtmlPrinter } from './print-gate';
 import { stationProjectFolders, storeStationFolder } from '../workspace/station-folder';
 import { openKeyFile, readKeyFile, rewrapKeyFile, StationKeyStore, writeKeyFile, type KeyCipher, type WorkspaceKeyFile } from '../workspace/keys';
@@ -221,7 +222,7 @@ export class BackendApp {
           secrets: scopedSecrets(store, m.id, SHARED_SECRET_KEYS[m.id] ?? []),
           media: scopedMediaGate(this.microphone, m.id),
           files: this.filesPort,
-          print: scopedPrintPort(printer ?? null, m.id),
+          print: scopedPrintPort(printer ?? null, m.id, (html, pdf) => (this.session ? markAiPrint(this.session, html, pdf) : pdf)),
         },
       ]),
     ));

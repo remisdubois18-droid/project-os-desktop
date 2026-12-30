@@ -22,6 +22,7 @@ import type { Documents } from './on-shares';
 import { exportXlsbValues, XLSB_LIMITS, XLSB_WARNINGS, type XlsbExportResult } from './xlsb';
 import { removeWorkDirectory } from '../../util/files';
 import { temporaryFolder } from '../../util/private-dir';
+import { markAiFile } from '../../workspace/ai-mark';
 
 export async function exportOfficeFile(ctx: ModuleContext, d: Documents, p: ApiParams<'documents.exportOfficeFile'>): Promise<ApiResult<'documents.exportOfficeFile'>> {
   const session = ctx.requireSession();
@@ -91,7 +92,7 @@ export async function exportOfficeFile(ctx: ModuleContext, d: Documents, p: ApiP
       readerFor(file)!.paragraphs(file);
     } finally { await removeWorkDirectory(dir); }
   }
-  const w = writeExportFile(target, bytes, 'Le document exporté n’a pas pu être écrit à cet emplacement.');
+  const w = writeExportFile(target, converter ? markAiFile(session, bytes) : bytes, 'Le document exporté n’a pas pu être écrit à cet emplacement.');
   return { path: w.path, sha256: w.sha256, size: w.size, version: v.version, converter: converter?.title ?? null, replaced: w.replaced };
 }
 

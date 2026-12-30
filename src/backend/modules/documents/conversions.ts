@@ -26,6 +26,7 @@ import { withOutboundSource } from './pptx-outbound';
 import { LIBREOFFICE_MISSING, libreOfficeModuleMissing } from '../../../core/documents/view-formats';
 import { removeWorkDirectory } from '../../util/files';
 import { PREVIEW_PREFIX, PrivateDir, temporaryFolder } from '../../util/private-dir';
+import { markAiConversion } from '../../workspace/ai-mark';
 
 const WHAT = 'Export PDF';
 
@@ -93,7 +94,7 @@ export async function exportPdf(ctx: ModuleContext, d: Documents, p: ApiParams<'
   const pdf = await withOutboundSource(v, WHAT, (src) => convertFile(converter.path, src, 'pdf', WHAT));
   if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', `${WHAT} : le convertisseur a produit un fichier qui n’est pas un PDF ; il n’a pas été gardé.`);
   // Un fichier apparu depuis le contrôle n'est jamais remplacé sans confirmation (`writeExportFile`, R-7).
-  const w = writeExportFile(target, pdf, 'Le fichier PDF n’a pas pu être écrit à cet emplacement.');
+  const w = writeExportFile(target, markAiConversion(session, () => readFileSync(v.path), pdf), 'Le fichier PDF n’a pas pu être écrit à cet emplacement.');
   return { path: w.path, sha256: w.sha256, size: w.size, version: v.version, converter: converter.title, replaced: w.replaced };
 }
 

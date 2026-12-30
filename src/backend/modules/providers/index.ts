@@ -13,6 +13,8 @@
 import type { AssistantFillApi, AssistantProposeApi, AssistantReadingApi, AssistantSettingsApi, ProvidersApi } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import type { SecretStore } from '../../app/secrets';
+import { aiTextsOf } from '../../workspace/ai-mark';
+import { filledAiTexts } from './ai-texts';
 import { keptContentsOf } from '../../workspace/kept-contents';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
@@ -75,6 +77,7 @@ export const providersModule: BackendModule = {
     return owned(deleteRowsWhere(session.db, 'provider_fills', 'item_id', itemIds), deleteRowsWhere(session.db, 'provider_reading_proposals', 'item_id', itemIds));
   },
   purgeProjectData: (session, projectId) => purgeProjectAnswers(session, projectId) + purgeProjectReading(session, projectId),
+  onSessionOpen: (session) => aiTextsOf(session).add('providers.fills', () => filledAiTexts(session)),
   onWorkspaceReady: (session, ctx) => {
     session.proposals.waiting = appProposals(session);
     // Une adresse prise par un autre programme ne gêne pas l'ouverture : l'écran le dit.

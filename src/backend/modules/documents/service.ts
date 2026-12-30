@@ -39,6 +39,7 @@ import { provideDocumentEvidence } from '../core/phases';
 import { type CarryOverParam, type ConvertedPieceText, DOCUMENT_ENTITY, type DetailsRow, type PreparedPieceContent, RESTRICTION_REPORT_KEY, type ReleveStaging, type VersionPlan, restrictionMap, storedRestriction, versionRead, workingFileName, writtenIds } from './service-support';
 import { copyToNewFile, refuseProgramFile, removeQuietly, removeTemp } from './copy-io';
 import { applyMergedValues, MERGE_REPORT_KEY, mergeNotice, storedMerge, type StoredMerge } from '../../../core/documents/merge-list';
+import { markAiFile } from '../../workspace/ai-mark';
 import { DocumentReuse } from './service-reuse';
 
 export class DocumentService extends DocumentReuse {
@@ -188,7 +189,7 @@ export class DocumentService extends DocumentReuse {
         ensureFolderOf(temp);
         written.push(temp);
         const rendered = adapter.render(templatePath, carry ? applyCarriedValues(built, carry.slotValues).model : built.model, temp);
-        const content = readFileSync(temp);
+        const content = markAiFile(this.s, readFileSync(temp));
         // Relecture de contrôle : le fichier produit doit être lisible et contenir ses emplacements balisés.
         const readBack = adapter.read(temp);
         removeQuietly(temp);
