@@ -2,8 +2,8 @@
 import type { TeamHead } from '../../../../core/contracts/team';
 import type { InBase, TeamLedger } from './ledger';
 
-/** Lots gardés d'un coup, environ une seconde de travail : les gestes de la personne passent entre deux, et un arrêt ne perd que la dernière part. */
-const PART_LOTS = 200;
+/** Lots gardés d'un coup, environ un quart de seconde de travail : les gestes de la personne passent entre deux, et un arrêt ne perd que la dernière part. */
+const PART_LOTS = 50;
 /** En dessous, la réception est finie avant d'être lue à l'écran. */
 const TOLD_LOTS = 400;
 /** Une fiche n'est pas signée : un numéro démesuré ne compte pas. */

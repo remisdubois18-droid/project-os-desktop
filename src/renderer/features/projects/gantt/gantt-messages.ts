@@ -2,7 +2,7 @@
  * Libellés de la vue Gantt (BAO-3) : SVAR n'a pas de traduction française du Gantt ; tout le texte montré par la vue vient d'ici.
  * Les dates s'écrivent par `formatDateFr` (`core/domain/dates.ts`).
  */
-import { formatDateFr } from '../../../../core/domain/dates';
+import { formatDateFr, localDay } from '../../../../core/domain/dates';
 import { DEPENDENCY_TYPE_LABELS, effectiveTiming, isDefaultTiming, lagShort, timingLong, timingShort, type DependencyType } from '../../../../core/domain/link-timing';
 import { plural } from '../../../../core/domain/text';
 import { REPLACEMENT_END_LABEL } from '../../../../core/portfolio/dependencies';
@@ -260,7 +260,7 @@ export const CRITICAL_ONLY_EMPTY = 'Aucun élément critique : le chemin critiqu
 export const CRITICAL_ONLY_HIDDEN = 'Les éléments critiques sont archivés ou masqués : aucun n’est montré ici.';
 export const REF_LABEL = 'Comparer à la référence';
 export const REF_NONE = 'aucune';
-export const refOption = (number: number, label: string, at: string): string => `n° ${number} — ${label} (${formatDateFr(at.slice(0, 10))})`;
+export const refOption = (number: number, label: string, at: string): string => `n° ${number} — ${label} (${formatDateFr(localDay(at))})`;
 export const REF_UNREAD = 'La référence choisie ne se lit pas : aucune barre de référence.';
 export const REF_LEGEND = 'Trait fin après une barre : marge totale. Barre grise sous la barre : dates de la référence.';
 export const MORE_ACTIONS = 'Autres gestes sur le planning';

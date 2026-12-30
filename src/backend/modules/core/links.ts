@@ -106,14 +106,14 @@ export class LinkService {
   private replacementEnds(rows: readonly LinkRow[]): Map<string, LinkEnd> {
     const ends = new Map<string, LinkEnd>();
     if (!rows.length) return ends;
-    const marks = rows.map(() => '?').join(', ');
+    // Une seule valeur pour toute la liste (D-1322) : un paramètre par lien échouait à 32 767 liens et laissait en mémoire une question par nombre de liens.
     const found = this.s.db.all<LinkEndRow>(
       `SELECT e.link_id, e.item_id, e.project_id, e.ref, e.title, e.state_label, e.category, e.deleted, e.computed_at
        FROM link_ends e
        JOIN links l ON l.id = e.link_id
        LEFT JOIN items i ON i.id = l.to_id
-       WHERE i.id IS NULL AND e.link_id IN (${marks})`,
-      ...rows.map((r) => r.id),
+       WHERE i.id IS NULL AND e.link_id IN (SELECT value FROM json_each(?))`,
+      JSON.stringify(rows.map((r) => r.id)),
     );
     for (const r of found) ends.set(r.link_id, toLinkEnd(r));
     return ends;

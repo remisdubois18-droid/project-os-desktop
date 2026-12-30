@@ -1,6 +1,7 @@
 /**
  * Enregistrements — socle du service : réglages, avis, conservation, consentement, résumés des enregistrements et des transcriptions (US-053).
  */
+import { localDay } from '../../../core/domain/dates';
 import { RECORDING_AUDIO_TYPES, type CaptureAudioSource, RECORDING_MAX_BYTES, type RecordingConsent, type RecordingConsentState, type RecordingNotice, type RecordingSettings, type RecordingSummary, type RetentionDue, type RetentionKind, type RetentionPreview, type RetentionRule, type RetentionRun, type RetentionSetup, type TranscriptDetail, type TranscriptSummary } from '../../../core/contracts/api/recordings';
 import { PosError } from '../../../core/contracts/errors';
 import { plural } from '../../../core/domain/text';
@@ -266,7 +267,7 @@ export abstract class RecordingServiceBase {
       if (!rule.auto || rule.days === null) continue;
       const preview = this.previewRetention(kind);
       if (!preview.candidates.length) continue;
-      runs.push(this.performRetention(kind, preview, `Conservation automatique (activée par ${rule.auto.enabledBy} le ${rule.auto.enabledAt.slice(0, 10)})`, true));
+      runs.push(this.performRetention(kind, preview, `Conservation automatique (activée par ${rule.auto.enabledBy} le ${localDay(rule.auto.enabledAt)})`, true));
     }
     return runs;
   }

@@ -4,6 +4,7 @@
  * **ne promettent jamais un verrou** : le prêt est souple (chez celui qui a donné ; F3D : chez celui qui a rendu, la copie se lit mais ne se modifie plus, et le bandeau le dit). Tout texte venu d'un fichier arrive déjà nettoyé par le backend
  * (`displayText`) ; l'écran n'insère jamais de HTML et ne construit jamais de chemin. Mots à relire par le propriétaire (P-9).
  */
+import { localDay } from '../../../core/domain/dates';
 import type { ProjectFileGivePreview, ProjectFileInspection, ProjectFileTaken, ProjectRelayView } from '../../../core/contracts/api/projectfile';
 import { MOTIVE_LENGTH } from '../../../core/contracts/project-relay';
 import { handedBackVerdict } from '../../../core/domain/relay-guard';
@@ -72,7 +73,7 @@ export function relayWord(r: ProjectRelayView): string {
 
 /** Texte d'une ligne : projet, état, échéance dite avec des mots. */
 export function relayRowView(r: ProjectRelayView): { title: string; word: string; detail: string; due: string; needsAttention: boolean } {
-  const detail = r.state === 'closed' ? (r.closedAt ? `le ${formatRelayDay(r.closedAt.slice(0, 10))}` : '') : r.until ? `jusqu’au ${formatRelayDay(r.until)}` : r.kind === 'lend' ? '' : 'définitivement';
+  const detail = r.state === 'closed' ? (r.closedAt ? `le ${formatRelayDay(localDay(r.closedAt))}` : '') : r.until ? `jusqu’au ${formatRelayDay(r.until)}` : r.kind === 'lend' ? '' : 'définitivement';
   return { title: r.projectName || 'Projet', word: relayWord(r), detail, due: r.state === 'open' ? r.due.text : '', needsAttention: r.state === 'open' && (r.due.state === 'today' || r.due.state === 'overdue' || (r.role === 'gave' && !r.fileWritten)) };
 }
 

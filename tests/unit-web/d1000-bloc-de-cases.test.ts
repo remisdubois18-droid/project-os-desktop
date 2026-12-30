@@ -23,6 +23,19 @@ describe('tableau d’un tableur', () => {
     expect(text.startsWith("'=1+1\t-12,5\r\n")).toBe(true);
     expect(readTable(text)).toEqual(rows);
   });
+  it('une colonne qui finit par des cases vides se relit entière, et les mêmes textes au hasard aussi (D-1324)', () => {
+    expect(writeTable([['31/12/2026'], ['']])).toBe('31/12/2026\r\n\r\n');
+    // Une ligne qui a plusieurs cases n'a pas besoin de cette fin de ligne : un champ de texte la montrerait.
+    expect([writeTable([['Camille']]), writeTable([['a', ''], ['', '']])]).toEqual(['Camille', 'a\t\r\n\t']);
+    const bouts = ['a', '"', '\t', '\n', '\r\n', '\r', '1', ',', ' ', 'é', ';', '=', '-', ''];
+    let graine = 5;
+    const hasard = (n: number) => ((graine = (graine * 1103515245 + 12345) & 0x7fffffff) >> 12) % n;
+    for (let i = 0; i < 5_000; i += 1) {
+      const cols = 1 + hasard(3);
+      const rows = Array.from({ length: 1 + hasard(4) }, () => Array.from({ length: cols }, () => Array.from({ length: hasard(5) }, () => bouts[hasard(bouts.length)]!).join('')));
+      expect(readTable(writeTable(rows))).toEqual(rows);
+    }
+  });
   it('se répartit : une valeur ou un multiple remplit tout le choix, le reste garde sa taille, le trop-plein est compté', () => {
     const room = { rows: 10, cols: 5 };
     expect(spread([['x']], { rows: 4, cols: 2 }, room)).toMatchObject({ rows: 4, cols: 2, lostRows: 0 });
