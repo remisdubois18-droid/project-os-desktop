@@ -21,6 +21,8 @@ Le menu de gauche vous mène à chaque partie du projet. Il montre le nom du pro
 
 - Cliquez un volet : ses rubriques paraissent sous son nom, et la dernière consultée s’affiche.
 - Cliquez une autre rubrique pour l’afficher à droite.
+- **Voir … de plus**, sous les rubriques d’un volet, montre celles qui servent moins souvent. Votre choix est gardé sur ce poste. Le menu
+  **Complet** les montre toujours, et **Rechercher ou demander** les ouvre aussi.
 - Le lien **Changer**, à côté du nom du projet, ouvre un autre projet.
 - Le bouton **+ Action**, en haut à droite, crée un élément. Son nom suit la rubrique, par exemple **+ Livrable** ou **+ Risque**.
 - Certaines rubriques ont leur propre bouton, comme **Planifier une réunion** ou **Ajouter** dans **Documents**. D’autres n’en ont pas.
@@ -99,6 +101,7 @@ Cliquez un titre pour ouvrir la fiche. Changez une information directement dans 
 
 **À savoir :**
 
+- Une partie encore vide est repliée : cliquez sur son nom pour l’ouvrir. Dès qu’elle a un contenu, elle s’ouvre seule.
 - La méthode choisit les champs. Certains champs ne paraissent que dans une situation donnée.
 - Un champ calculé, comme une durée, se lit mais ne se modifie pas.
 - **Totaux** additionne ou compte les éléments reliés et dit lesquels, si la méthode l’a prévu.
@@ -480,7 +483,7 @@ Si un de ces encarts contient une alerte, le titre le dit.
 
 - Un élément bloqué n’est montré qu’une fois, dans **Blocages**, même s’il est en retard.
 - Une liste montre ses premiers éléments, six en général. Le nombre total est à côté de son titre.
-- Un encart vide est souvent masqué. Il revient dès qu’il a quelque chose à montrer.
+- Un encart vide est masqué : budget, marchés, invités ou réservations sans rien de saisi, par exemple. Il revient dès qu’il a quelque chose à montrer.
 - Dans un projet qui débute, **Commencez par** propose d’ajouter un élément, de planifier une réunion et de compléter la fiche.
   Le cadre reste jusqu’au dernier geste.
 
@@ -928,7 +931,8 @@ Contrairement à la fiche d’une tâche, celle-ci ne s’enregistre pas toute s
 - **À corriger**, en haut de la fiche, signale une information contraire à une règle de la méthode. **À vérifier** est un simple avertissement.
 - La fiche d’un projet clôturé ou archivé se lit, mais ne se modifie plus.
 
-Plus bas, la même page réunit les gestes qui touchent tout le projet :
+Plus bas, la même page réunit les gestes qui touchent tout le projet. Le partage et la clôture sont visibles. Cliquez sur **Autres réglages du
+projet** pour les autres :
 
 | Cadre | À quoi il sert |
 |---|---|

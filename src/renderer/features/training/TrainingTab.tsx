@@ -333,6 +333,7 @@ export function TrainingCard({ ctx }: { ctx: ProjectContext }) {
       testId="formations"
       figures={o ? trainingFigures(o) : []}
       lines={lines}
+      nothing={!!o && o.courses.length === 0}
       empty={o ? 'Aucune présence à noter, aucune formation à refaire.' : 'Réglage de la méthode à corriger dans le Studio.'}
       more="Voir les formations"
       onOpen={ctx.openItem}

@@ -65,6 +65,8 @@ export interface NavTab {
   views?: NavTab[];
   /** Rubrique réunie : son autre nom, dans le menu complet, pour la recherche. */
   aliases?: string;
+  /** Rubrique peu utilisée : rangée sous « Voir N de plus » hors du menu complet (D-1185). */
+  rare?: boolean;
 }
 
 /** Rubriques que l'écran sait afficher : une rubrique réunie compte pour chacun de ses affichages, sous son nom à elle. */
@@ -147,6 +149,17 @@ const MODULE_SPACES: readonly (readonly [string, ProjectSpace])[] = [
   ['flows', 'fiche'],
   ['trash', 'fiche'],
 ];
+/**
+ * D-1185 : rubriques rangées sous « Voir N de plus » hors du menu complet. Ce sont des outils ponctuels du projet, jamais ce que la
+ * méthode choisie ajoute d'elle-même (invités, visites, achats…). La recherche et les liens y mènent toujours.
+ */
+const RARE_TABS: ReadonlySet<string> = new Set([
+  ...['analyses', 'timesheets', 'dependencies', 'workload', 'resources', 'leveling', 'stakeholders', 'communications', 'surveys', 'forms'],
+  ...['diagrams', 'imports', 'followups', 'assistants', 'connectors', 'flows', 'trash'],
+].map((k) => `tab:${k}`).concat('baselines', 'history'));
+/** Listes de la méthode rangées de même tant qu'elles n'ont rien à montrer. */
+const RARE_WHEN_EMPTY: ReadonlySet<string> = new Set([GO_LIVE_TYPE, LESSON_TYPE]);
+
 const MODULE_SPACE: ReadonlyMap<string, ProjectSpace> = new Map(MODULE_SPACES);
 
 /** Onglet qui montre chaque rubrique ajoutée à un projet (clés de `PROJECT_SPACES`, D-783) : il s'ouvre après l'ajout (D-887). */
@@ -277,7 +290,13 @@ export function projectNavGroups(input: ProjectNavInput): NavGroup[] {
     const taken = new Set(tabs.filter((t) => !t.key.startsWith('view:')).map((t) => plainName(t.label)));
     return tabs.map((t) => (t.key.startsWith('view:') && taken.has(plainName(t.label)) ? { ...t, label: `${t.label} (liste)` } : t));
   };
-  return SPACE_ORDER.filter((k) => buckets.has(k)).map((k) => ({ key: k, label: SPACE_LABELS[k], tabs: named(buckets.get(k)!) }));
+  const isRare = (t: NavTab): boolean => {
+    if (RARE_TABS.has(t.key)) return true;
+    const view = t.key.startsWith('view:') ? def.views.find((v) => `view:${v.key}` === t.key) : undefined;
+    return !!view && view.typeKeys.length > 0 && view.typeKeys.every((k) => RARE_WHEN_EMPTY.has(k)) && !input.items.some((i) => !i.deletedAt && view.typeKeys.includes(i.typeKey));
+  };
+  const ranked = (tabs: NavTab[]): NavTab[] => (input.merged && !copy ? tabs.map((t) => (isRare(t) ? { ...t, rare: true } : t)) : tabs);
+  return SPACE_ORDER.filter((k) => buckets.has(k)).map((k) => ({ key: k, label: SPACE_LABELS[k], tabs: ranked(named(buckets.get(k)!)) }));
 }
 
 /** Espace qui contient une rubrique, pour l'écran, les essais et la mémoire de session ; `undefined` si absente. */

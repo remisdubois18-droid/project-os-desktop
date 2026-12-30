@@ -124,14 +124,16 @@ describe('raccourci « Exporter une archive du projet (à lire)… » de la fich
     expect(calls).toEqual([]);
   });
 
-  it('présent près de « Clôturer » ; absent pour une copie partielle ou un projet à la corbeille', () => {
+  it('présent dans la fiche ; absent pour une copie partielle ou un projet à la corbeille', () => {
     expect(shortcut()).toContain('Exporter une archive du projet (à lire)…');
     expect(shortcut({ ...project, copy: { from: 'x' } })).toBe('');
     expect(shortcut({ ...project, deletedAt: '2026-11-01T00:00:00.000Z' })).toBe('');
-    // Fiche : encarts des modules (`projectSheetPanels`) avant « Clôturer » ; le module « backup » y déclare le raccourci.
-    const at = projectSheetSource.indexOf('projectSheetPanels().map(');
-    expect(at).toBeGreaterThan(0);
-    expect(projectSheetSource.indexOf('<ClosurePanel')).toBeGreaterThan(at);
+    // Fiche : encarts des modules (`projectSheetPanels`) sous « Autres réglages du projet » (D-1188), après « Clôturer » ; le module
+    // « backup » y déclare le raccourci.
+    const fold = projectSheetSource.indexOf('className="sheet-more"');
+    expect(projectSheetSource).toContain('projectSheetPanels()');
+    expect(fold).toBeGreaterThan(projectSheetSource.indexOf('<ClosurePanel'));
+    expect(projectSheetSource.indexOf('{panels(false)}')).toBeGreaterThan(fold);
     expect(projectSheetSource).not.toContain('features/backup');
     expect(projectSheetSource).not.toContain("'../backup/");
     expect(backupIndexSource).toContain("projectSheetPanels: [{ key: 'backup-dossier-shortcut'");

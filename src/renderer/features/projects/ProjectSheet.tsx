@@ -5,9 +5,9 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useShownFields } from '../../components/use-shown-fields';
 import { FieldInput } from '../../components/FieldInput';
 import { fieldDiffers, focusField, issueTargetId, useDirtyGuard } from '../../components/leave-guard';
-import { Button, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
+import { Badge, Button, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
-import { useAnchorFocus } from '../../components/anchor-focus';
+import { METHOD_VERSION_ANCHOR, useAnchorFocus } from '../../components/anchor-focus';
 import type { ProjectContext } from '../types';
 import { projectFormSections } from '../../../core/domain/method-model';
 import { changeField } from '../../../core/domain/field-rules';
@@ -21,6 +21,9 @@ import { projectSheetPanels } from '../registry';
 import { PanelBoundary } from './module-panel-list';
 import { rebaseSheet, sheetValues, type SheetValues } from './sheet-rebase';
 import { projectWritable } from '../../../core/domain/project-writable';
+
+/** Encart de l'équipe (module team) : il reste visible sous la fiche (D-1188). */
+const TEAM_PANEL = 'team';
 
 /** Choix d'un champ « Référence à un élément » : éléments du projet du type visé, libellé « référence — titre » (comme ItemEditor). */
 export function projectReferenceOptions(items: ProjectContext['items'], refType: string | undefined) {
@@ -67,7 +70,17 @@ export function ProjectSheet({ project, method, ctx, onAddField }: { project: Pr
   // NOV-01 : ouverte par « Remplir la fiche projet » (onglet Documents), la fiche déplie la section demandée et s'y place.
   const anchor = ctx.opening?.anchor;
   const openSection = anchor?.startsWith('fiche-section:') ? anchor.slice('fiche-section:'.length) : undefined;
-  useAnchorFocus(openSection ? anchor : null, true, ctx.opening ?? null);
+  useAnchorFocus(openSection || anchor === METHOD_VERSION_ANCHOR ? anchor : null, true, ctx.opening ?? null);
+  // D-1188 : la version de la méthode attend un geste : dit sur la ligne repliée.
+  const [attention, setAttention] = useState<string | null>(null);
+  const panels = (inTeam: boolean) =>
+    projectSheetPanels()
+      .filter((p) => (p.key === TEAM_PANEL) === inTeam)
+      .map((p) => (
+        <PanelBoundary key={p.key} panelKey={p.key}>
+          {p.render({ project: ctx })}
+        </PanelBoundary>
+      ));
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -175,15 +188,18 @@ export function ProjectSheet({ project, method, ctx, onAddField }: { project: Pr
         </>
       )}
     </form>
-    <MigrationPanel project={project} methodName={method.name} />
-    {/* Mandat D-288, s36a2 : encarts des modules près de « Clôturer » (`projectSheetPanels`), dont « Exporter une archive du projet (à lire)… ». */}
-    {projectSheetPanels().map((p) => (
-      <PanelBoundary key={p.key} panelKey={p.key}>
-        {p.render({ project: ctx })}
-      </PanelBoundary>
-    ))}
+    {panels(true)}
     <ClosurePanel ctx={ctx} project={project} />
-    <ProjectTrashPanel project={project} ctx={ctx} />
+    {/* D-1188 : gestes rares du projet et encarts des modules (`projectSheetPanels`), sous un seul repli. */}
+    <details className="sheet-more" data-testid="sheet-more">
+      <summary>
+        Autres réglages du projet : version de la méthode, dossier, archive, suppression
+        {attention && <Badge>{attention}</Badge>}
+      </summary>
+      <MigrationPanel project={project} methodName={method.name} onAttention={setAttention} />
+      {panels(false)}
+      <ProjectTrashPanel project={project} ctx={ctx} />
+    </details>
     </div>
   );
 }

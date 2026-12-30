@@ -281,6 +281,7 @@ export function GuestsCard({ ctx }: { ctx: ProjectContext }) {
       testId="invites"
       figures={guests && guests.counts.guests > 0 ? guestFigures(guests) : programme ? [{ key: 'moments', label: 'Temps du programme avec une date', value: `${fixed} sur ${programme.moments.length}` }] : []}
       lines={lines}
+      nothing={!!state.config && !!programme && !!guests && programme.moments.length === 0 && guests.counts.guests === 0}
       empty={state.config ? 'Aucun croisement dans le programme.' : 'Réglage de la méthode à corriger dans le Studio.'}
       more="Voir le programme et les invités"
       onOpen={ctx.openItem}

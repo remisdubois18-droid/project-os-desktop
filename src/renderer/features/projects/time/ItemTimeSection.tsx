@@ -8,6 +8,7 @@ import { call, toApiError } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { ProgressBar } from '../../../components/progress-bar';
 import { Sign } from '../../../components/icons';
+import { SectionFold } from '../../../components/SectionFold';
 import { useToast } from '../../../components/toast';
 import { Button } from '../../../components/ui';
 import { TimeDialog } from './TimeDialog';
@@ -35,7 +36,7 @@ function TimeBlock({ item, projectId, writable }: { item: Item; projectId: strin
     writeMyDay('myday.startTimer', { itemId: item.id }).catch((e: unknown) => toast.error('Le minuteur n’a pas démarré', [toApiError(e).message]));
   return (
     <section className="item-time" aria-labelledby="item-time-title" data-testid="item-time">
-      <h3 id="item-time-title">Temps passé</h3>
+      <SectionFold filled={(!!row && (row.actual > 0 || (row.planned ?? 0) > 0)) || running?.itemId === item.id} heading={<h3 id="item-time-title">Temps passé</h3>}>
       {row && (
         <p className="item-time-facts">
           <span>{facts.join(' · ')}</span>
@@ -59,6 +60,7 @@ function TimeBlock({ item, projectId, writable }: { item: Item; projectId: strin
           </Button>
         </div>
       )}
+      </SectionFold>
       {adding && <TimeDialog target={{ projectId, itemId: item.id, ref: item.ref, title: item.title }} onSaved={() => setAdding(false)} onClose={() => setAdding(false)} />}
     </section>
   );

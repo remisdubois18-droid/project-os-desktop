@@ -20,6 +20,7 @@ import { itemWritable } from '../../../../core/domain/project-writable';
 import { isDoneStatus, offerNextAction, statusRepeatApplies } from '../../../../core/domain/status-repeat';
 import { call, toApiError } from '../../../api/client';
 import { MoreHelp } from '../../../components/MoreHelp';
+import { SectionFold } from '../../../components/SectionFold';
 import { useQuery } from '../../../api/hooks';
 import { Button } from '../../../components/ui';
 import { isCopy } from '../copy-text';
@@ -111,7 +112,7 @@ export function StatusRepeatPanel(p: StatusRepeatPanelProps) {
 
   return (
     <section ref={section} className="card-automations due-repeat" data-testid="status-repeat" aria-labelledby={`status-repeat-title-${item.id}`}>
-      <h3 id={`status-repeat-title-${item.id}`}>{DUE_SECTION}</h3>
+      <SectionFold filled={repeat !== null || !!offer || p.note !== null || error !== null} heading={<h3 id={`status-repeat-title-${item.id}`}>{DUE_SECTION}</h3>}>
       {writable && (
         <div className="automation-row" data-testid="status-repeat-cadence">
           <CadenceFields cadence={cadence} repeat={repeat} due={due} testPrefix="status-repeat" />
@@ -194,6 +195,7 @@ export function StatusRepeatPanel(p: StatusRepeatPanelProps) {
           {error}
         </p>
       )}
+      </SectionFold>
       {mode && repeat && due !== null && (
         <DueModeChangeDialog
           repeat={repeat}

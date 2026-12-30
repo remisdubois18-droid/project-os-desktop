@@ -35,8 +35,10 @@ export function ProcurementCockpitCard({ ctx }: { ctx: ProjectContext }) {
   }
   const f = figures ?? procurementCockpitFigures(s);
   const alerts = f.alerts;
+  // D-1187 : aucun marché, aucune pièce, aucune alerte : rien à montrer encore.
+  const nothing = [s.contracts, s.pieces, s.orders, s.invoices, s.receipts, s.equipment, alerts].every((l) => l.length === 0);
   return (
-    <DashboardCard title={TITLE} count={f.alertCount || undefined} tone={f.tone ?? undefined} testId="marches">
+    <DashboardCard title={TITLE} count={f.alertCount || undefined} tone={f.tone ?? undefined} testId="marches" empty={nothing}>
       <dl className="cockpit-figures">
         <div>
           <dt>Marchés ouverts</dt>
