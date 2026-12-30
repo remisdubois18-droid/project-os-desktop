@@ -37,6 +37,12 @@ export interface AnomalyCounts {
   bySeverity: SeverityCount[];
 }
 
+/** Anomalie ouverte et sa gravité (`null` : non renseignée ou non déclarée), rangée comme dans le compte. */
+export interface OpenAnomaly {
+  item: Item;
+  severity: string | null;
+}
+
 export type ReserveStatus = 'open' | 'blocked' | 'lifted' | 'cancelled';
 export type ReserveCounts = Record<ReserveStatus, number>;
 
@@ -81,6 +87,8 @@ export interface QualityOverview {
   campaigns: CampaignSummary[];
   anomalyScope: AnomalyScope;
   anomalies: AnomalyCounts;
+  /** Les anomalies que compte `anomalies`. */
+  openAnomalies: OpenAnomaly[];
   reserves: ReserveRow[];
   reserveCounts: ReserveCounts;
 }
@@ -169,17 +177,30 @@ function stateLabel(def: MethodDefinition, item: Item): string | null {
   return findState(findWorkflow(def, item.typeKey), item.state)?.label ?? item.state;
 }
 
+/** Champ de gravité déclaré par la méthode, avec ses choix. */
+function severityField(def: MethodDefinition, config: QualityConfig) {
+  const part = config.anomalies;
+  return part?.severityField ? findType(def, part.typeKey)?.fields.find((f) => f.key === part.severityField) : undefined;
+}
+
+function openAnomaliesOf(def: MethodDefinition, config: QualityConfig, anomalies: readonly Item[]): OpenAnomaly[] {
+  const field = severityField(def, config);
+  return anomalies
+    .filter((a) => isOpen(def, a))
+    .map((item) => {
+      const v = field ? item.fields[field.key] : undefined;
+      return { item, severity: field?.options?.find((o) => o.key === v)?.key ?? null };
+    });
+}
+
 /** Anomalies ouvertes par gravité, dans l'ordre des options déclarées, puis « non renseignée ». */
 export function countAnomalies(def: MethodDefinition, config: QualityConfig, anomalies: readonly Item[]): AnomalyCounts {
-  const open = anomalies.filter((a) => isOpen(def, a));
-  const part = config.anomalies;
-  const field = part?.severityField ? findType(def, part.typeKey)?.fields.find((f) => f.key === part.severityField) : undefined;
-  const options = field?.options ?? [];
+  const open = openAnomaliesOf(def, config, anomalies);
+  const options = severityField(def, config)?.options ?? [];
   const bySeverity: SeverityCount[] = options.map((o) => ({ key: o.key, label: o.label, count: 0 }));
   let none = 0;
   for (const a of open) {
-    const v = field ? a.fields[field.key] : undefined;
-    const slot = typeof v === 'string' ? bySeverity.find((s) => s.key === v) : undefined;
+    const slot = bySeverity.find((s) => s.key === a.severity);
     if (slot) slot.count += 1;
     else none += 1;
   }
@@ -242,7 +263,7 @@ export function qualityOverview(def: MethodDefinition, config: QualityConfig, it
   });
   // Campagne la plus récente d'abord (date de fin, sinon de début, puis référence) : même ordre que le « dernier résultat » de la matrice.
   campaigns.sort(compareCampaigns);
-  return { campaigns, anomalyScope, anomalies: countAnomalies(def, config, anomalies), reserves, reserveCounts: countReserves(reserves) };
+  return { campaigns, anomalyScope, anomalies: countAnomalies(def, config, anomalies), openAnomalies: openAnomaliesOf(def, config, anomalies), reserves, reserveCounts: countReserves(reserves) };
 }
 
 /** Portée des anomalies par campagne, lue dans le type visé par le champ de lien déclaré (voir `AnomalyScope`). */

@@ -82,6 +82,8 @@ export const announceMilestone = (ref: string, date: string) => `${ref} déplac�
 export const announceLinked = (succ: string, pred: string) => `Lien ajouté : ${succ} dépend de ${pred}.`;
 export const announceUnlinked = (succ: string, pred: string) => `Lien retiré : ${succ} ne dépend plus de ${pred}.`;
 export const announceUndone = 'Changement annulé.';
+/** `what` : phrase du geste défait. */
+export const undoneWhat = (what: string) => `Changement annulé. C’était : ${what}`;
 export const announceFailed = (why: string) => `Le changement n’a pas été enregistré : ${why}`;
 export const undoRefused = (why: string) => `Impossible d’annuler : ${why}`;
 

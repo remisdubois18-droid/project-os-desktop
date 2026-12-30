@@ -5,6 +5,7 @@
 .quality-block h2 { font-size: var(--size-body); }
 .quality-table .ref { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: var(--size-small); white-space: nowrap; }
 .quality-inline { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 8px; padding: 0; }
+.quality-count { min-width: 24px; min-height: 24px; font-weight: var(--weight-strong); }
 .quality-quote { margin: 4px 0; padding-left: 10px; border-left: 3px solid var(--border-strong); white-space: pre-wrap; }
 .quality-tests { border: 1px solid var(--border); border-radius: var(--radius); margin: 10px 0; padding: 8px 12px; max-height: 260px; overflow: auto; }
 .quality-check { display: block; margin: 2px 0; }
