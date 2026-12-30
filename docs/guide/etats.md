@@ -36,7 +36,7 @@ projet par fichier entre deux postes reste décrit au [chapitre 16](16-partage-d
 | UC-15 | Cockpit | vérifié (Linux) | [4](04-projets-vues.md) |
 | UC-16 | Actions multi-vues | vérifié (Linux) | [4](04-projets-vues.md) |
 | UC-17 | Risques, RAID (hypothèses, dépendances) | vérifié (Linux), sur les méthodes fournies simple et par phases (D-352) | [6](06-risques-budget.md) |
-| UC-18 | Budget, achats, ressources | vérifié (Linux) ; marchés et achats dans la Méthode par phases fournie (D-352), budget sur méthode configurée ; TVA gérée au choix du projet, montants en HT ou en TTC (D-1150 à D-1154) | [6](06-risques-budget.md) |
+| UC-18 | Budget, achats, ressources | vérifié (Linux) ; marchés et achats dans la Méthode par phases fournie (D-352), budget sur méthode configurée ; TVA gérée au choix du projet, montants en HT ou en TTC (D-1150 à D-1154) ; facture électronique Factur-X lue depuis son PDF (D-1330 à D-1332) | [6](06-risques-budget.md) |
 | UC-19 | Changement majeur | vérifié (Linux), coût dans les références compris | [5](05-phases-jalons.md) |
 | UC-20 | Valider un jalon | vérifié (Linux) ; éléments restés ouverts d’une étape passée comptés et reportables (D-366) | [5](05-phases-jalons.md) |
 | UC-21 | Portefeuille | vérifié (Linux) | [7](07-portefeuille.md) |

@@ -26,6 +26,7 @@ import type { ProjectContext } from '../types';
 import { AgreementNote } from './AgreementNote';
 import { CreditNoteDialog } from './CreditNoteDialog';
 import { PayDialog } from './PayDialog';
+import { ReadInvoiceButton } from './ReadInvoiceDialog';
 import { DateDialog } from '../../components/gesture-dialog';
 import { Money } from '../../components/money';
 import { MoreRow, useSliced } from '../../components/slice-row';
@@ -86,10 +87,11 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
             + {findType(def, type.typeKey)?.label ?? 'Facture'}
           </Button>
         )}
+        {type && <ReadInvoiceButton ctx={ctx} s={s} config={config} typeKey={type.typeKey} />}
         {rows.length > 0 && <RegisterExportButton register="procurement" project={ctx.project} />}
       </PageActions>
       {rows.length === 0 ? (
-        <EmptyState title="Aucune facture dans ce projet">Une facture se vérifie, reçoit son « bon à payer », puis sa date de paiement.</EmptyState>
+        <EmptyState title="Aucune facture dans ce projet">Une facture se vérifie, reçoit son « bon à payer », puis sa date de paiement. Reçue en PDF Factur-X, elle se remplit seule.</EmptyState>
       ) : (
         <>
           <KeyFigures

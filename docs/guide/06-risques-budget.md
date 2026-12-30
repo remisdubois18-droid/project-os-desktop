@@ -1441,6 +1441,25 @@ Si un montant change après l’accord, l’application le signale. Cliquez sur 
 Une fois la retenue rendue au fournisseur, cliquez sur **Rendre la retenue…**. Elle compte alors comme payée dans le budget. Un projet clos ne rappelle plus rien : rendez la retenue avant, ou rouvrez
 le projet.
 
+### Lire une facture électronique
+
+Une facture électronique est un PDF qui contient aussi ses données : numéro, dates, montants. On l’appelle **Factur-X**. Project OS lit ces données et remplit la facture à votre place.
+
+1. Dans **Factures**, cliquez sur **Lire une facture électronique…**, puis choisissez le PDF reçu.
+2. Comparez ce qui s’affiche avec le PDF.
+3. Choisissez le fournisseur, la commande et la ligne de budget. Ce que l’application a reconnu est déjà rempli.
+4. Cliquez sur **Ajouter la facture**. Le PDF est joint à sa fiche.
+
+**À savoir :**
+
+- Rien n’est enregistré avant le dernier clic. La facture attend ensuite son **Bon à payer**, comme les autres.
+- Une facture déjà dans le projet, avec le même numéro et le même fournisseur, est signalée.
+- Un avoir est reconnu. Choisissez la facture concernée : il vient en moins dans les achats et le budget.
+- Un PDF ordinaire ou numérisé n’a pas de données à lire. Ajoutez la facture à la main.
+- Le fichier XML seul se lit aussi, au format CII. Le format UBL ne se lit pas.
+- Une facture dans une autre monnaie que le projet s’ajoute sans son montant : écrivez-le dans la fiche.
+- Le fichier est lu sur votre ordinateur. Rien n’est envoyé.
+
 ### Lire les montants d’un marché
 
 Chaque chiffre a son explication juste dessous.
