@@ -8,6 +8,7 @@ import { BOOKING_LABEL_MAX, isMoment, THING_COUNT_MAX, THING_KINDS, THING_NAME_M
 import { isIsoDate } from '../../domain/dates';
 import { roundAmount } from '../../finance/format';
 import { normalizeName } from '../../domain/workcal-resolve';
+import { RUNSHEET_DURATION_MAX, RUNSHEET_OFFSET_MAX } from '../../runsheets/model';
 import { PERSON_NAME_MAX } from '../../people';
 import { arbitrationRef, requestRef } from '../../portfolio/shared-rows';
 import { isSealed, isWrap } from '../sealed';
@@ -81,15 +82,27 @@ const CHECKS: Readonly<Record<string, Readonly<Record<string, Check>>>> = {
   portfolio_release_types: { type_key: (v) => isText(v) && atMost(100)(v), counted: (v) => v === 0 || v === 1 },
 };
 
+/** Une heure du calendrier, comme l'application les écrit. */
+const isInstant: Check = (v) => typeof v === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/.test(v) && Number.isFinite(Date.parse(v));
+const isMinutes = (max: number): Check => (v) => Number.isInteger(v) && from(0, max)(v);
+/** Depuis l'édition 2 des règles (D-1206, D-1212). */
+const LATER_CHECKS: typeof CHECKS = {
+  runsheets: { start_at: isInstant, started_at: isInstant, back_at: isInstant, ended_at: isInstant },
+  runsheet_steps: { offset_min: isMinutes(RUNSHEET_OFFSET_MAX), duration_min: isMinutes(RUNSHEET_DURATION_MAX), started_at: isInstant, ended_at: isInstant },
+};
+
 /** Une valeur absente ou vidée par le ménage n'est pas jugée : la base refuse d'elle-même de montrer une ligne incomplète. */
-export function hasSoundValues(row: TeamRow, keyColumns: readonly string[]): boolean {
+export function hasSoundValues(row: TeamRow, keyColumns: readonly string[], edition = 1): boolean {
+  if (edition >= 2 && Object.hasOwn(LATER_CHECKS, row.table) && (row.kind === 'insert' || row.kind === 'update') && !row.cells.every((c) => isSound(LATER_CHECKS[row.table]![c.column], c))) return false;
   const checks = Object.hasOwn(CHECKS, row.table) ? CHECKS[row.table]! : null;
   if (!checks || (row.kind !== 'insert' && row.kind !== 'update')) return true;
   if (!keyColumns.every((column, i) => checks[column]?.(row.key[i] ?? null) ?? true)) return false;
   return row.cells.every((c) => isSoundCell(row.table, c));
 }
 export function isSoundCell(table: string, c: TeamCell): boolean {
-  const check = Object.hasOwn(CHECKS, table) ? CHECKS[table]![c.column] : undefined;
+  return [CHECKS, LATER_CHECKS].every((all) => isSound(Object.hasOwn(all, table) ? all[table]![c.column] : undefined, c));
+}
+function isSound(check: Check | undefined, c: TeamCell): boolean {
   if (!check || (!('large' in c) && c.value === null)) return true;
   return c.key === undefined && 'value' in c && check(c.value);
 }

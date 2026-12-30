@@ -47,6 +47,8 @@ const ROWS: Record<string, Record<string, TeamValue>> = {
   'doc_review_reviewers/dehors': { project_id: P, circuit_id: 'v1' },
   'import_rows/b1,1': {},
   'method_versions/m,1': {},
+  'runsheets/rs': { project_id: P },
+  'runsheet_steps/pas': { project_id: P, runsheet_id: 'rs' },
   'document_templates/dt': {},
 };
 const automatisme = (...then: Record<string, unknown>[]): string => JSON.stringify({ typeKey: 'task', when: { kind: 'created' }, only: [], then });
@@ -536,6 +538,15 @@ describe('ligne de Journal relue comme une vérité : droit de la rubrique cité
     it('parmi les temps, aucune ligne ne parle d’autre chose', () => {
       expect(judgeTime(author(everywhere('edit')), ligne('item', 'updated', 't1'))).toEqual({ code: 'unexpected', table: 'events' });
     });
+  });
+  it('refuse l’heure illisible d’un déroulé, même de la personne responsable (D-1212)', () => {
+    const deroule = (start_at: string) => row('update', 'runsheets', ['rs'], { start_at });
+    const pas = (cells: Record<string, TeamValue>) => row('update', 'runsheet_steps', ['pas'], cells);
+    expect(judge(owner, deroule('9999-99-99T99:99:99Z'))).toEqual({ code: 'value', table: 'runsheets' });
+    expect(judge(owner, deroule('2027-01-10T20:00:00.000Z'))).toBeNull();
+    expect(judge({ ...owner, edition: 1 }, deroule('demain'))).toBeNull();
+    for (const faux of [{ offset_min: -1 }, { offset_min: 1e9 }, { duration_min: 0.5 }, { ended_at: 'hier' }] as Record<string, TeamValue>[]) expect(judge(owner, pas(faux))).toEqual({ code: 'value', table: 'runsheet_steps' });
+    expect(judge(owner, pas({ offset_min: 30, duration_min: 5, ended_at: null }))).toBeNull();
   });
   it('lit l’action en clair : écrite comme un texte long, la ligne est refusée', () => {
     const base = ligneJournal('amount_agreed', 'c1');

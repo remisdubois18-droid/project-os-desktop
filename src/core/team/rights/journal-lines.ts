@@ -46,6 +46,9 @@ const BY_ACTION: Readonly<Record<string, JournalPlace>> = {
 /** Édition 1 (D-856) : seules ces deux actions se jugeaient, sur l'élément cité. */
 const FIRST_RULED: ReadonlySet<string> = new Set([TRANSITION_ACTION, AMOUNT_AGREED]);
 
+/** Actions dont dépend le jugement : une ligne effacée les garde, pour se juger toujours de même. */
+export const isRuledAction = (action: string): boolean => Object.hasOwn(BY_ACTION, action) || Object.values(KINDS).some((k) => k.but !== undefined && Object.hasOwn(k.but, action));
+
 export const journalPlace = (kind: string, action: string, edition: number): JournalPlace => {
   if (edition < 2) return FIRST_RULED.has(action) ? 'item' : 'trace';
   if (Object.hasOwn(BY_ACTION, action)) return BY_ACTION[action]!;
