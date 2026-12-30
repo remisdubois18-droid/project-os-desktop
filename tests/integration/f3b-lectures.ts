@@ -297,6 +297,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'providers.usage',
   'recordings.audioData',
   'recordings.captures',
+  'recordings.cutCaptures',
   'recordings.list',
   'recordings.measures',
   'recordings.meeting',

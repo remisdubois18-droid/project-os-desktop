@@ -5,7 +5,7 @@ import { closeSync, existsSync, fstatSync, openSync, readFileSync, readSync, rmS
 import { extname, join } from 'node:path';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { DICTATION_MAX_MS } from '../../../core/providers/localStt';
-import { CAPTURE_CHUNK_MAX_BYTES, CAPTURE_MAX_SECONDS, RECORDING_AUDIO_TYPES, type CaptureAudioSource, type CaptureMimeType, type CaptureStarted, type CaptureStatus, type CaptureSummary, MICROPHONE_TEST_MAX_MS, type MicrophoneTestState, RECORDING_MAX_BYTES, type MeetingRecordingState, type RecordingSummary } from '../../../core/contracts/api/recordings';
+import { CAPTURE_CHUNK_MAX_BYTES, CAPTURE_MAX_SECONDS, RECORDING_AUDIO_TYPES, type CaptureAudioSource, type CaptureMimeType, type CaptureStarted, type CaptureStatus, type CaptureSummary, type CutCapture, MICROPHONE_TEST_MAX_MS, type MicrophoneTestState, RECORDING_MAX_BYTES, type MeetingRecordingState, type RecordingSummary } from '../../../core/contracts/api/recordings';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
 import { plural } from '../../../core/domain/text';
 import { newId } from '../../../core/domain/ids';
@@ -92,6 +92,18 @@ export abstract class RecordingCapture extends RecordingServiceBase {
 
   captures(meetingId: string): CaptureSummary[] {
     return this.s.db.all<CaptureRow>('SELECT * FROM recording_captures WHERE meeting_id = ? ORDER BY started_at, rowid', meetingId).map((c) => this.toCapture(c));
+  }
+
+  /** Coupés par un arrêt de l'application, avec un son à garder ; une réunion à la corbeille ne se rappelle pas (D-1258). */
+  cutCaptures(): CutCapture[] {
+    return this.s.db
+      .all<CaptureRow & { title: string }>(
+        "SELECT c.*, i.title FROM recording_captures c JOIN items i ON i.id = c.meeting_id AND i.deleted_at IS NULL WHERE c.status IN ('active', 'paused', 'interrupted') ORDER BY c.started_at, c.rowid",
+      )
+      .flatMap((c) => {
+        const { keepable, seconds, startedAt } = this.toCapture(c);
+        return keepable ? [{ id: c.id, projectId: c.project_id, meetingId: c.meeting_id, title: c.title, startedAt, seconds }] : [];
+      });
   }
 
   /**
