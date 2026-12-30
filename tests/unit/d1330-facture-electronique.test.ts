@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { EInvoice, ProcurementConfig, ProcurementPieceTypeConfig } from '../../src/core/contracts/api/procurement';
 import type { SupplierCard } from '../../src/core/contracts/api/suppliers';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { cites, creditNoteFields, eInvoiceCredit, eInvoiceDeposit, eInvoiceFields, eInvoiceVatMarks, guessEInvoice, invoiceAmong, invoiceNumberField, invoicePay, invoiceXmlText, readEInvoice, sameCurrency, withRecommendedProcurement, type EInvoiceChoice } from '../../src/core/procurement';
+import { cites, creditNoteFields, eInvoiceCredit, eInvoiceDeposit, eInvoiceFields, eInvoiceOddDue, eInvoiceVatMarks, guessEInvoice, invoiceAmong, invoiceNumberField, invoicePay, invoiceXmlText, readEInvoice, sameCurrency, withRecommendedProcurement, type EInvoiceChoice } from '../../src/core/procurement';
 import { checkPdfXmlResult, PDF_XML_LIMITS } from '../../src/core/documents/pdf-xml-extract';
 import { ITEM_VAT, type Vat } from '../../src/core/vat';
 import { cii, type FactureEssai } from '../fixtures/facture-electronique';
@@ -109,6 +109,15 @@ describe('ce qui s’écrit', () => {
     for (const inv of cases) for (const vat of [HT, TTC]) expect(invoicePay(cfg, eInvoiceFields(def, cfg, vat, inv, choice), vat).toPay).toBe(inv.toPay);
   });
 
+  it('une TVA qu’une fiche ne sait pas dire laisse la somme à payer juste ; un taux cité seul s’écrit', () => {
+    for (const inv of [read({ taxes: [[20, 0, 20]] }), read({ taxes: [[20, 100, 150]] })]) for (const vat of [HT, TTC]) expect(invoicePay(cfg, eInvoiceFields(def, cfg, vat, inv, choice), vat).toPay).toBe(inv.gross);
+    expect(eInvoiceVatMarks({ net: null, gross: 105.5, rates: [5.5] }, 'ttc')).toEqual({ [ITEM_VAT.entered]: 'ttc', [ITEM_VAT.rate]: 5.5 });
+  });
+
+  it('un reste à payer qui ne suit pas du TTC est signalé', () => {
+    expect([read(), read({ prepaid: 300 }), read({ prepaid: 1200 }), read({ toPay: 1200.05 }), read({ prepaid: 300, toPay: 850 }), read({ toPay: 700 })].map(eInvoiceOddDue)).toEqual([false, false, false, true, true, true]);
+  });
+
   it('un avoir s’écrit en moins, au centime de son TTC, quoi que porte la facture d’origine', () => {
     const originals = [null, { fields: { montant: 1000, commande: 'c1', [ITEM_VAT.entered]: 'ttc', [ITEM_VAT.amount]: 100 } }, { fields: { montant: 1000, [ITEM_VAT.rate]: 5.5 } }];
     const credits = [read({ type: '381' }), read({ type: '381', taxes: [[20, 833.33, 166.67], [5.5, 10.01, 0.55]] }), read({ taxes: [[20, -50, -10]] })];
@@ -141,25 +150,29 @@ describe('ce qui se retrouve seul', () => {
     expect(guessEInvoice(def, s(), [], [], read()).supplierId).toBe('f1');
     expect(guessEInvoice(def, s(), [], [], read({ seller: 'Holding', brand: 'Autre' })).supplierId).toBe('f2');
     expect(guessEInvoice(def, s(), [], [card('Autre', ['Société Z'])], read({ seller: 'Société Z' })).supplierId).toBe('f2');
-    expect(guessEInvoice(def, s(), [], [], read({ seller: 'Lumen' })).supplierId).toBeNull();
+    expect(guessEInvoice(def, s(), [], [], read({ seller: 'Lumen' }))).toMatchObject({ supplierId: null, supplierKnown: false });
+    // Deux du même nom : aucun n'est choisi, et il n'y a pas lieu d'en ajouter un troisième.
+    expect(guessEInvoice(def, s([], [{ id: 'f1', title: 'Lumen & Fils' }, { id: 'f3', title: 'LUMEN & FILS' }]), [], [], read())).toMatchObject({ supplierId: null, supplierKnown: true });
   });
 
   it('la commande et son marché ; deux commandes possibles : aucune', () => {
     const one = piece('bc-4', 'order', 'Écrans (AB/12)', { contractId: 'm9' });
-    expect(guessEInvoice(def, s([one]), [], [], read({ order: 'BC-4' }))).toMatchObject({ orderId: 'bc-4', contractId: 'm9' });
+    expect(guessEInvoice(def, s([one]), [], [], read({ order: 'BC-4' }))).toMatchObject({ orderId: 'bc-4', contractId: null });
     expect(guessEInvoice(def, s([one]), [], [], read({ order: 'ab/12' })).orderId).toBe('bc-4');
     expect(guessEInvoice(def, s([one, piece('bc-5', 'order', 'AB/12 suite')]), [], [], read({ order: 'AB/12' })).orderId).toBeNull();
     expect(guessEInvoice(def, s(), [], [], read({ contract: 'm-7' })).contractId).toBe('m1');
   });
 
   it('le double : même numéro et même fournisseur, pas la facture annulée', () => {
-    const double = (p: object, fields: object = {}) => guessEInvoice(def, s([p]), [{ id: 'fa-1', fields: fields as never }], [], read()).double?.id ?? null;
-    expect(double(piece('fa-1', 'invoice', 'Écrans'), { numero_facture: 'f-2026-118 ' })).toBe('fa-1');
-    expect(double(piece('fa-1', 'invoice', 'Facture F-2026-118'))).toBe('fa-1');
+    const double = (p: object, fields: object = {}) => guessEInvoice(def, s([p]), [{ id: 'fa-1', fields: fields as never }], [], read()).double;
+    expect(double(piece('fa-1', 'invoice', 'Écrans'), { numero_facture: 'f-2026-118 ' })).toMatchObject({ ref: 'FA-1', same: true });
+    expect(double(piece('fa-1', 'invoice', 'Facture F-2026-118'))).toMatchObject({ ref: 'FA-1', same: true });
     expect(double(piece('fa-1', 'invoice', 'Facture F-2026-1180'))).toBeNull();
-    expect(double(piece('fa-1', 'invoice', 'Facture F-2026-118', { supplier: { itemId: 'f2', label: 'Autre' } }))).toBeNull();
-    expect(double(piece('fa-1', 'invoice', 'Facture F-2026-118', { supplier: { itemId: 'f1', label: 'Lumen & Fils' } }))).toBe('fa-1');
+    // Le projet peut appeler ce fournisseur autrement : le numéro est signalé quand même.
+    expect(double(piece('fa-1', 'invoice', 'Facture F-2026-118', { supplier: { itemId: 'f2', label: 'Autre' } }))).toEqual({ ref: 'FA-1', supplier: 'Autre', same: false });
+    expect(double(piece('fa-1', 'invoice', 'Facture F-2026-118', { supplier: { itemId: 'f1', label: 'Lumen & Fils' } }))).toMatchObject({ ref: 'FA-1', same: true });
     expect(double(piece('fa-1', 'invoice', 'Facture F-2026-118', { excluded: true }))).toBeNull();
+    expect(guessEInvoice(def, s([piece('fa-1', 'invoice', 'Facture 12')]), [], [], read({ number: '12' })).double).toMatchObject({ same: true });
     // Un avoir qui cite la facture n'est pas cette facture, et la retrouve.
     expect(double(piece('fa-1', 'invoice', 'Avoir sur Facture F-2026-118', { credit: true }))).toBeNull();
     expect(guessEInvoice(def, s([piece('fa-1', 'invoice', 'Facture F-7'), piece('av-1', 'invoice', 'Avoir sur F-7', { credit: true })]), [], [], read({ type: '381', previous: 'F-7' }))).toMatchObject({ originalId: 'fa-1', double: null });

@@ -47,10 +47,13 @@ export function cites(text: string, reference: string): boolean {
 
 export interface EInvoiceGuess {
   supplierId: string | null;
+  /** Le projet a déjà un fournisseur de ce nom, ou plusieurs : alors aucun n'est choisi. */
+  supplierKnown: boolean;
   orderId: string | null;
+  /** Marché que le fichier cite. */
   contractId: string | null;
-  /** Facture déjà dans le projet, avec ce numéro et ce fournisseur. */
-  double: { id: string; ref: string } | null;
+  /** Facture du projet qui porte ce numéro. `same` : du même fournisseur, ou sans fournisseur écrit ; `supplier` : celui de sa fiche. */
+  double: { ref: string; supplier: string | null; same: boolean } | null;
   /** Avoir : la facture du projet qu'il cite. */
   originalId: string | null;
 }
@@ -62,7 +65,8 @@ export function guessEInvoice(def: MethodDefinition, s: Pick<ProcurementSummary,
   /** Deux écritures réunies dans l'annuaire désignent le même fournisseur. */
   const identity = (name: string): string => directory.find(name)?.id ?? supplierKey(name);
   const sellers = [inv.seller, inv.sellerOther].flatMap((n) => (n === null ? [] : [identity(n)]));
-  const supplierId = sellers.map((k) => only(s.suppliers.filter((x) => identity(x.title) === k))).find((x) => x !== null)?.id ?? null;
+  const named = sellers.map((k) => s.suppliers.filter((x) => identity(x.title) === k));
+  const supplierId = named.map(only).find((x) => x !== null)?.id ?? null;
   const live = s.pieces.filter((p) => !p.excluded);
   const order = inv.order === null ? null : only(live.filter((p) => p.kind === 'order' && (folded(p.ref) === folded(inv.order!) || cites(p.title, inv.order!))));
   const contract = inv.contract === null ? null : only(s.contracts.filter((c) => !c.excluded && [c.ref, c.number ?? ''].some((x) => folded(x) === folded(inv.contract!))));
@@ -71,20 +75,33 @@ export function guessEInvoice(def: MethodDefinition, s: Pick<ProcurementSummary,
     if (p.kind !== 'invoice' || (p.credit === true) !== credit) return false;
     const field = invoiceNumberField(def, p.typeKey);
     const own = field ? fieldsOf.get(p.id)?.[field] : undefined;
-    const same = typeof own === 'string' && own.trim() !== '' ? folded(own) === folded(number) : cites(p.title, number);
-    // Deux fournisseurs peuvent avoir le même numéro ; sans fournisseur écrit d'un côté, mieux vaut prévenir.
-    return same && (p.supplier === null || sellers.length === 0 || sellers.includes(identity(p.supplier.label)));
+    return typeof own === 'string' && own.trim() !== '' ? folded(own) === folded(number) : cites(p.title, number) || Object.values(EINVOICE_TITLES).some((t) => folded(p.title) === folded(`${t} ${number}`));
   };
+  // Deux fournisseurs peuvent avoir le même numéro ; sans fournisseur écrit d'un côté, mieux vaut prévenir.
+  const sameSeller = (p: (typeof live)[number]): boolean => p.supplier === null || sellers.length === 0 || sellers.includes(identity(p.supplier.label));
   const credit = inv.kind === 'credit';
-  const double = live.find(numbered(inv.number, credit));
-  const original = credit && inv.previous !== null ? only(live.filter(numbered(inv.previous, false))) : null;
-  return { supplierId, orderId: order?.id ?? null, contractId: order?.contractId ?? contract?.id ?? null, double: double ? { id: double.id, ref: double.ref } : null, originalId: original?.id ?? null };
+  const doubles = live.filter(numbered(inv.number, credit));
+  const double = doubles.find(sameSeller) ?? doubles[0];
+  const original = credit && inv.previous !== null ? only(live.filter(numbered(inv.previous, false)).filter(sameSeller)) : null;
+  return {
+    supplierId,
+    supplierKnown: named.some((x) => x.length > 0),
+    orderId: order?.id ?? null,
+    contractId: contract?.id ?? null,
+    double: double ? { ref: double.ref, supplier: double.supplier?.label ?? null, same: sameSeller(double) } : null,
+    originalId: original?.id ?? null,
+  };
 }
 
 /* ------------------------------------------------------------------ Écriture */
 
-/** Saisie de la facture : celle du projet quand il gère la TVA, sinon celle que la personne choisit. Sans HT dans le fichier, le TTC. */
-export const eInvoiceBasis = (inv: Pick<EInvoice, 'net'>, vat: Vat | null, chosen: VatBasis): VatBasis => (inv.net === null ? 'ttc' : (vat?.entered ?? chosen));
+/** Une fiche porte une TVA de 0 à 100 % de son HT, pas plus. */
+const expressible = (inv: Pick<EInvoice, 'net' | 'gross'>): boolean => inv.net !== null && inv.net > 0 && inv.gross >= inv.net && inv.gross <= 2 * inv.net;
+/** Saisie de la facture : celle du projet quand il gère la TVA, sinon celle que la personne choisit. Sans HT utilisable dans le fichier, le TTC : la somme à payer reste juste. */
+export const eInvoiceBasis = (inv: Pick<EInvoice, 'net' | 'gross'>, vat: Vat | null, chosen: VatBasis): VatBasis => (expressible(inv) ? (vat?.entered ?? chosen) : 'ttc');
+
+/** Le fichier demande une autre somme que son TTC moins ce qui est déjà versé : un arrondi, une retenue. La fiche ne le porte pas, la personne doit le savoir. */
+export const eInvoiceOddDue = (inv: Pick<EInvoice, 'gross' | 'prepaid' | 'toPay'>): boolean => inv.toPay > 0 && roundAmount(inv.gross - inv.prepaid) !== inv.toPay;
 
 /** Acompte à déduire. Une facture déjà payée en entier garde son montant : son paiement s'écrit ensuite, avec sa date. */
 export const eInvoiceDeposit = (inv: Pick<EInvoice, 'prepaid' | 'toPay'>): number => (inv.prepaid > 0 && inv.toPay > 0 ? inv.prepaid : 0);
@@ -93,10 +110,9 @@ export const eInvoiceDeposit = (inv: Pick<EInvoice, 'prepaid' | 'toPay'>): numbe
 export function eInvoiceVatMarks(inv: Pick<EInvoice, 'net' | 'gross' | 'rates'>, basis: VatBasis): FieldValues {
   const { net, gross } = inv;
   const marks: FieldValues = { [ITEM_VAT.entered]: basis };
-  if (net === null || net <= 0) return marks;
-  const share = (gross - net) / net;
-  if (share < 0 || share > 1) return marks;
   const rate = only(inv.rates);
+  if (net === null) return rate === null ? marks : { ...marks, [ITEM_VAT.rate]: rate };
+  if (!expressible(inv)) return marks;
   const ratio = 1 + (rate ?? 0) / 100;
   const exact = rate !== null && (basis === 'ht' ? roundAmount(convert(net, 'ht', 'ttc', ratio)) === gross : roundAmount(convert(gross, 'ttc', 'ht', ratio)) === net);
   return exact ? { ...marks, [ITEM_VAT.rate]: rate } : { ...marks, [ITEM_VAT.amount]: roundAmount(gross - net) };
