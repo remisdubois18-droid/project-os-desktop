@@ -247,7 +247,7 @@ function readPlainParagraph(p: XmlElement): NativeParagraph | Refusal {
     } else if (c.name === 'w:sdt') {
       const pr = firstElement(c, 'w:sdtPr');
       const tagEl = pr ? firstElement(pr, 'w:tag') : undefined;
-      const tag = tagEl ? decodeXml(attr(tagEl, 'w:val') ?? '') : '';
+      const tag = tagEl ? (attr(tagEl, 'w:val') ?? '') : '';
       if (!pr || !parseTag(tag)) return refuse('contrôle de contenu');
       if (elements(pr).some((x) => !['w:rPr', 'w:alias', 'w:tag', 'w:id'].includes(x.name))) return refuse('contrôle de contenu particulier');
       const prRun = firstElement(pr, 'w:rPr');
@@ -256,7 +256,7 @@ function readPlainParagraph(p: XmlElement): NativeParagraph | Refusal {
       const aliasEl = firstElement(pr, 'w:alias');
       const idEl = firstElement(pr, 'w:id');
       // Identifiant du contrôle (posé par la génération) : recopié à la réécriture.
-      controls.push({ tag, alias: aliasEl ? decodeXml(attr(aliasEl, 'w:val') ?? '') : null, id: idEl ? decodeXml(attr(idEl, 'w:val') ?? '') : null, lang: langOf(prRun) ?? null });
+      controls.push({ tag, alias: aliasEl ? (attr(aliasEl, 'w:val') ?? '') : null, id: idEl ? (attr(idEl, 'w:val') ?? '') : null, lang: langOf(prRun) ?? null });
       const content = firstElement(c, 'w:sdtContent');
       for (const r of content ? content.children : []) {
         if (r.type !== 'element' || NATIVE_DROPPABLE.has(r.name)) continue;
