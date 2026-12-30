@@ -30,7 +30,7 @@ resources\dictionaries\README_en_US.txt. Autres avis de l'archive d'origine : LI
 Programme d'installation et de désinstallation (NSIS, avec ses modules UAC et WinShell) : textes dans
 resources\THIRD_PARTY_NOTICES.txt.
 Liste de tous les composants livrés, avec leur version et leur licence : resources\composants.cdx.json (format
-CycloneDX), publiée aussi à côté de l'installateur. Le tout se lit dans l'application : Aide, « Logiciels libres ».
+CycloneDX), publiée aussi à côté de l'installateur. Le tout se lit dans l'application : Aide, onglet « Licences ».
 
 Liste des mots de la clé de secours à imprimer : liste française de BIP-39 (projet python-mnemonic), sous licence MIT :
 
