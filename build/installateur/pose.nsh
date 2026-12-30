@@ -32,6 +32,35 @@ Var posKeepMenu
 
 ; ----- Fins sans installation -----------------------------------------------------------------------------------------------
 
+; Retire les dossiers vides que ce lancement a créés pour $INSTDIR : electron-builder crée celui de /D= dès le départ, avant tout contrôle.
+; Un dossier plus ancien que ce lancement, même vide, est à la personne et reste.
+Function posForgetFolder
+  SetOutPath $TEMP ; le dossier courant ne peut pas être retiré
+  System::Call 'kernel32::GetProcessTimes(p -1, *l .r1, *l .r3, *l .r3, *l .r3)'
+  System::Call '*(i, l, l, l, i, i) p .r4' ; WIN32_FILE_ATTRIBUTE_DATA
+  StrCpy $2 $INSTDIR
+  ${Do}
+    System::Call 'kernel32::GetFileAttributesExW(w r2, i 0, p r4) i .r3'
+    ${If} $3 = 0
+      ${ExitDo}
+    ${EndIf}
+    System::Call '*$4(i, l .r3)'
+    System::Int64Op $3 < $1
+    Pop $3
+    ${If} $3 = 1
+      ${ExitDo}
+    ${EndIf}
+    ClearErrors
+    RMDir "$2"
+    ${If} ${Errors}
+      ${ExitDo}
+    ${EndIf}
+    ${GetParent} "$2" $2
+  ${LoopUntil} $2 == ""
+  System::Free $4
+  ClearErrors
+FunctionEnd
+
 ; Dit $posText puis arrête avec $posExitCode. En silencieux, aucune fenêtre : un outil de déploiement lit le code.
 Function posStop
   ${If} $posText != "" ; vide : déjà dit
@@ -42,6 +71,9 @@ Function posStop
   ${AndIf} $posExitCode != ${POS_EXIT_COPY}
   ${AndIf} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
     ${StdUtils.ExecShellAsUser} $0 "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "open" ""
+  ${EndIf}
+  ${If} $posExitCode != ${POS_EXIT_COPY}
+    Call posForgetFolder
   ${EndIf}
   SetErrorLevel $posExitCode
   Quit
