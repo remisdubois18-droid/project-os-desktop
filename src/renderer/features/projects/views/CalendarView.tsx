@@ -32,7 +32,8 @@ import { useCalendarMove } from '../calendar-move/use-calendar-move';
 import { PARENT_FIXED } from '../gantt/gantt-messages';
 import { CalendarDayDialog, useDayDialogFocus } from './CalendarDayDialog';
 import { CalendarArrows, CalendarGrid, CalendarModes, CalendarTitle, entriesOfDay, inDayOrder, listDays, placeEntry, shownMonth } from './CalendarGrid';
-import { START_FIXED, addName, announceAdded, laterTitle } from './calendar-messages';
+import { addFields, addTypes, addedText, oneDay, placesFor, type AddDays, type AddPlace } from './calendar-add';
+import { NO_RANGE_TYPE, START_FIXED, addName, laterTitle } from './calendar-messages';
 import { CALENDAR_DEFAULT, useDisplay, type CalendarDisplay } from './view-display-memory';
 import { CalendarList, DayAdd } from './CalendarParts';
 
@@ -75,28 +76,26 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const team = useMemo(() => (days ? calendarFor(null, days) : null), [days]);
   const markOf = (iso: string): DayMark | undefined => (days && team ? dayMark(iso, team, days, people) : undefined);
   const colorOf = (i: Item): string => typeColor(def, i.typeKey);
-  const isAction = (typeKey: string): boolean => findType(def, typeKey)?.traits.includes('action') === true;
-  const [addDay, setAddDay] = useState<string | null>(null);
+  /** Jours de l'ajout en cours : un seul (bouton « + »), ou ceux que la souris a parcourus (D-1387). */
+  const [adding, setAdding] = useState<AddDays | null>(null);
   /** Types que la case peut créer : ceux de la vue qui ont une date ; les actions d'abord. */
-  const addTypes = useMemo(
-    () => view.typeKeys.filter((k) => dateKeyOf(k) !== null && hasItemRight(ctx.project, def, k)).sort((a, b) => Number(isAction(b)) - Number(isAction(a))),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [view.typeKeys, def, ctx.project],
-  );
-  function dateKeyOf(typeKey: string): string | null {
-    const roles = findType(def, typeKey)?.roles;
-    return roles?.date ?? roles?.due ?? null;
-  }
-  const addItem = async (iso: string, typeKey: string, title: string): Promise<string | null> => {
-    const r = await move.create({ projectId: ctx.project.id, typeKey, title, fields: { ...viewStartFields(ctx, view, typeKey), [dateKeyOf(typeKey)!]: iso } });
+  const places = useMemo<AddPlace[]>(() => [{ id: ctx.project.id, name: ctx.project.name, def, typeKeys: addTypes(def, view.typeKeys, (k) => hasItemRight(ctx.project, def, k)) }], [view.typeKeys, def, ctx.project]);
+  const canAdd = move.can && placesFor(places, oneDay(today)).length > 0;
+  const addItem = async (days: AddDays, typeKey: string, title: string): Promise<string | null> => {
+    const r = await move.create({ projectId: ctx.project.id, typeKey, title, fields: { ...viewStartFields(ctx, view, typeKey), ...addFields(def, typeKey, days) } });
     if (!r.ok) return r.why;
-    move.tell(announceAdded(r.value.item.ref, dayLongName(iso)), r.value.undo);
+    move.tell(addedText(r.value.item.ref, days), r.value.undo);
     return null;
   };
 
   // Pastille dont la date ne se change pas ici : la phrase est dite à part, l'annulation du geste d'avant reste offerte (comme dans le Gantt).
   const [fixedNote, setFixedNote] = useState('');
   useEffect(() => setFixedNote(''), [ctx.items]);
+  const pickDays = (days: { start: string; end: string }, at: string) => {
+    const offered = placesFor(places, days).length > 0;
+    setFixedNote(offered ? '' : NO_RANGE_TYPE);
+    setAdding(offered ? { ...days, at } : null);
+  };
   const fixedWhy = (i: Item): string | null => (!move.canMove(i) ? null : spans.parentIds.has(i.id) ? PARENT_FIXED : shownDateKey(def, i) === null ? START_FIXED : null);
   const moreSelector = useCallback((iso: string) => `[data-date="${iso}"] .calendar-more`, []);
   useDayDialogFocus(openDay, modeButton, moreSelector);
@@ -121,12 +120,12 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   );
   /** Bouton « + » d'une case et sa saisie. */
   const addIn = (iso: string) => ({
-    button: move.can && addTypes.length > 0 && (
-      <button type="button" className="calendar-add" tabIndex={iso === today ? 0 : -1} aria-label={addName(dayLongName(iso))} title={addName(dayLongName(iso))} onClick={() => setAddDay(iso)}>
+    button: canAdd && (
+      <button type="button" className="calendar-add" tabIndex={iso === today ? 0 : -1} aria-label={addName(dayLongName(iso))} title={addName(dayLongName(iso))} onClick={() => setAdding(oneDay(iso))}>
         +
       </button>
     ),
-    form: addDay === iso && <DayAdd iso={iso} def={def} typeKeys={addTypes} onAdd={(k, t) => addItem(iso, k, t)} onClose={() => setAddDay(null)} />,
+    form: adding?.at === iso && <DayAdd key={`${adding.start} ${adding.end}`} days={adding} places={placesFor(places, adding)} onAdd={(_, k, t) => addItem(adding, k, t)} onClose={() => setAdding(null)} />,
   });
 
   return (
@@ -172,6 +171,8 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
           tintOf={filter.colors.of}
           hours={hours}
           add={addIn}
+          onRange={canAdd ? pickDays : undefined}
+          picked={adding}
           onOpen={(i) => ctx.openItem(i.id)}
           onMore={setOpenDay}
         />
