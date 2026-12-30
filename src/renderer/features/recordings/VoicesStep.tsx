@@ -12,6 +12,7 @@ import { plural } from '../../components/text';
 import { useToast } from '../../components/toast';
 import { useLockGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner } from '../../components/ui';
+import { ATTENDANCE_LABELS } from '../../components/attendance';
 import { useRunner } from '../../components/use-runner';
 import { decodeAudioToWav } from './decodeAudio';
 import { FailureBox } from './TranscribeStep';
@@ -132,7 +133,7 @@ export function VoicesStep({ transcript: t, meetingId, hasSound, readOnly, onCha
               <Button size="sm" disabled={attendance.busy} onClick={() => void notePresent()}>
                 Noter « présent »
               </Button>
-              <span className="small muted">Entendu dans ce son, pas encore noté : {absent.map((p) => p.name).join(', ')}.</span>
+              <span className="small muted">Entendu dans ce son, pas noté présent : {absent.map((p) => (p.attendance === 'unknown' ? p.name : `${p.name} (${ATTENDANCE_LABELS[p.attendance].toLowerCase()})`)).join(', ')}.</span>
             </div>
           )}
           <ErrorBanner error={attendance.error} />

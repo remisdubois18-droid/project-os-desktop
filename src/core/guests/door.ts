@@ -34,7 +34,8 @@ const FileSchema = z
     format: z.literal(DOOR_FORMAT),
     version: z.literal(DOOR_VERSION),
     projectId: itemId,
-    arrived: z.array(z.strictObject({ id: itemId, companions })).max(DOOR_GUESTS_MAX),
+    /** `companions` : seulement si quelqu'un l'a changé sur la page. */
+    arrived: z.array(z.strictObject({ id: itemId, companions: companions.optional() })).max(DOOR_GUESTS_MAX),
     added: z.array(z.strictObject({ id: z.string().regex(/^[0-9a-f]{32}$/), name: line.pipe(z.string().min(1)), organisation: line, companions })).max(DOOR_ADDED_MAX),
   })
   .refine((f) => new Set(f.arrived.map((g) => g.id)).size === f.arrived.length && new Set(f.added.map((g) => g.id)).size === f.added.length);
@@ -85,15 +86,19 @@ export interface DoorArrival {
   organisation: string | null;
   /** Arrivée déjà notée dans le projet. */
   already: boolean;
-  /** Accompagnants comptés à la porte, et ceux que la fiche annonce ; égaux : rien à corriger. */
+  /** Accompagnants comptés à la porte, et ceux que la fiche annonce ; égaux, ou pas comptés : rien à corriger. */
   companions: number;
   was: number;
+  /** Lignes ajoutées à la main sur la page et reconnues dans la liste : le même fichier, repris, ne les ajoute pas. */
+  by: string[];
 }
 export interface DoorNewcomer {
   id: string;
   name: string;
   organisation: string;
   companions: number;
+  /** Un invité du même nom est déjà arrivé : la même personne, ou une autre. */
+  twin: boolean;
 }
 export interface DoorPlan {
   arrived: DoorArrival[];
@@ -117,15 +122,12 @@ export function planArrivals(def: MethodDefinition, config: GuestsPart, o: Guest
   const byId = new Map(o.guests.map((g) => [g.id, g]));
   const arrived = new Map<string, DoorArrival>();
   const counts = !!config.companionsField;
-  const note = (g: GuestRow, n: number) => {
-    const seen = arrived.get(g.id);
-    // Notée deux fois à la porte, sur la liste et à la main : le plus grand nombre l'emporte.
-    arrived.set(g.id, { guestId: g.id, name: g.name, organisation: g.organisation, already: g.present, companions: counts ? Math.max(n, seen?.companions ?? 0) : g.companions, was: g.companions });
-  };
+  const note = (g: GuestRow, n: number | undefined, by: string[]) =>
+    arrived.set(g.id, { guestId: g.id, name: g.name, organisation: g.organisation, already: g.present, companions: counts && n !== undefined ? n : g.companions, was: g.companions, by });
   let gone = 0;
   for (const a of file.arrived) {
     const g = byId.get(a.id);
-    if (g) note(g, a.companions);
+    if (g) note(g, a.companions, []);
     else gone++;
   }
   const added: DoorNewcomer[] = [];
@@ -133,14 +135,15 @@ export function planArrivals(def: MethodDefinition, config: GuestsPart, o: Guest
   for (const a of file.added) {
     const g = before.has(a.id) ? undefined : listed(o, a.name, a.organisation);
     if (before.has(a.id)) known++;
-    else if (g) note(g, a.companions);
-    else added.push(a);
+    // Une personne n'arrive qu'une fois : si celle de ce nom est déjà là, c'est peut-être un homonyme. La personne qui relit le dit.
+    else if (g && !g.present && !arrived.has(g.id)) note(g, a.companions || undefined, [a.id]);
+    else added.push({ ...a, twin: g !== undefined });
   }
   return { arrived: [...arrived.values()], added, known, gone, problems: added.length > 0 && !mayAdd(def, config) ? ['La méthode demande d’autres champs pour ajouter un invité. Ajoutez d’abord ces personnes à la liste, puis reprenez le fichier.'] : [] };
 }
 
 /** Champs d'une personne ajoutée à la porte. */
-export const newcomerFields = (def: MethodDefinition, config: GuestsPart, a: DoorNewcomer): FieldValues =>
+export const newcomerFields = (def: MethodDefinition, config: GuestsPart, a: Omit<DoorNewcomer, 'twin'>): FieldValues =>
   ({
     ...guestFields(def, config, { name: a.name, organisation: a.organisation || null, email: null }, []),
     ...(config.companionsField && a.companions > 0 ? { [config.companionsField]: a.companions } : {}),

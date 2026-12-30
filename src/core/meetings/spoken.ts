@@ -45,31 +45,44 @@ export interface SpokenSource {
    * Mandat D-288, r2-seance (RD-4f) : intervalles non recueillis de la capture qui a produit l'enregistrement ; absent ou
    * vide : aucun (son ou transcription importés, capture sans intervalle).
    */
-  gaps?: CollectionGap[];
+  gaps?: PlacedGap[];
 }
+
+/** Intervalle, et sa place dans des textes réunis (`placeMs`) : la phrase garde l'instant de son propre enregistrement. */
+export type PlacedGap = CollectionGap & { placeMs?: number };
+
+/** Voix sans nom : « Voix 1 », ou le numéro que donne l'outil d'une transcription importée. */
+const NUMBERED_VOICE = /^(voix|speaker|intervenante?|participante?|locuteur|locutrice|orateur|oratrice)[ _-]?(\d{1,4})$/i;
 
 /**
  * Réunit les textes de plusieurs enregistrements d'une même réunion, dans l'ordre donné (D-1409) : chacun est décalé à la suite du précédent, avec
  * ses repères et ses intervalles. Un point peut donc commencer deux fois : son texte se suit. Le début d'un enregistrement, avant son premier
- * repère, continue le point en cours à la fin du précédent. Un seul texte : rendu tel quel, son empreinte ne change pas.
+ * repère, continue le point en cours à la fin du précédent. Une voix sans nom prend un numéro à la suite : « Voix 1 » n'est pas la même personne
+ * d'un enregistrement à l'autre. Un seul texte : rendu tel quel, son empreinte ne change pas.
  */
 export function joinSpoken(sources: readonly SpokenSource[]): SpokenSource | null {
   if (sources.length < 2) return sources[0] ?? null;
   const out: SpokenSource = { recordingId: '', transcriptId: '', version: 0, textSha256: '', segments: [], marks: [], gaps: [] };
   const all = (read: (s: SpokenSource) => string) => sources.map(read).join('+');
   let from = 0;
+  let voices = 0;
   for (const s of sources) {
     let end = 0;
+    let most = voices;
     for (const x of s.segments) {
-      out.segments.push({ ...x, startMs: x.startMs + from, endMs: x.endMs + from });
+      const voice = NUMBERED_VOICE.exec(x.speaker ?? '');
+      if (voice) most = Math.max(most, voices + Number(voice[2]));
+      out.segments.push({ ...x, startMs: x.startMs + from, endMs: x.endMs + from, ...(voice && voices > 0 ? { speaker: `${voice[1]} ${voices + Number(voice[2])}` } : {}) });
       end = Math.max(end, x.endMs);
     }
-    for (const m of s.marks) out.marks.push({ agendaId: m.agendaId, startMs: m.startMs + from });
     for (const g of s.gaps ?? []) {
-      out.gaps!.push({ ...g, atMs: g.atMs + from });
+      out.gaps!.push({ ...g, placeMs: g.atMs + from });
       end = Math.max(end, g.atMs);
     }
+    // Un repère placé après la fin (texte remplacé par un plus court) ne tombe pas dans l'enregistrement suivant.
+    for (const m of s.marks) if (m.startMs <= end) out.marks.push({ agendaId: m.agendaId, startMs: m.startMs + from });
     from += end + SPOKEN_PARAGRAPH_GAP_MS;
+    voices = most;
   }
   const { gaps, ...rest } = out;
   return { ...rest, recordingId: all((s) => s.recordingId), transcriptId: all((s) => s.transcriptId), version: Math.max(...sources.map((s) => s.version)), textSha256: all((s) => s.textSha256), ...(gaps!.length ? { gaps: gaps! } : {}) };
@@ -115,14 +128,14 @@ type SpokenLine = (SpokenSegment & { gap?: false }) | GapLine;
  * phrases rendues forment une sous-suite des intervalles : chacune est rattachée, dans l'ordre, au premier intervalle restant
  * dont la phrase est la même.
  */
-export function placedGapSentences(gaps: readonly CollectionGap[] | null | undefined, clock: (iso: string) => string = localClock): GapLine[] {
+export function placedGapSentences(gaps: readonly PlacedGap[] | null | undefined, clock: (iso: string) => string = localClock): GapLine[] {
   if (!gaps?.length) return [];
   const out: GapLine[] = [];
   let i = 0;
   for (const text of gapSentences(gaps, clock)) {
     while (i < gaps.length && gapSentence(gaps[i]!, clock) !== text) i++;
     if (i >= gaps.length) break;
-    out.push({ gap: true, startMs: gaps[i]!.atMs, text });
+    out.push({ gap: true, startMs: gaps[i]!.placeMs ?? gaps[i]!.atMs, text });
     i++;
   }
   return out;
@@ -163,7 +176,7 @@ export function classifySpoken(
   segments: SpokenSegment[],
   agenda: { id: string }[],
   marks: { agendaId: string; startMs: number }[],
-  gaps?: readonly CollectionGap[] | null,
+  gaps?: readonly PlacedGap[] | null,
   clock: (iso: string) => string = localClock,
 ): ClassifiedSpoken {
   const order = new Map(agenda.map((p, i) => [p.id, i]));

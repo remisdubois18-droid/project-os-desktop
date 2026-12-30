@@ -93,6 +93,7 @@ function Review({ projectId, received: { filePath, preview: p }, onDone, onBack,
   const [companions, setCompanions] = useState(true);
   const { run, error, busy } = useRunner({ once: true });
   const fresh = p.arrived.filter((a) => !a.already);
+  const known = p.arrived.length - fresh.length + p.known;
   const wanted = p.added.filter((a) => !skip.includes(a.id));
   const blocked = wanted.length > 0 && p.problems.length > 0;
   const nothing = fresh.length + wanted.length + (companions ? differ.length : 0) === 0;
@@ -123,7 +124,7 @@ function Review({ projectId, received: { filePath, preview: p }, onDone, onBack,
         </div>
       )}
       <p role="status">
-        {nothing ? 'Ces arrivées sont déjà dans le projet : il n’y a rien à ajouter.' : `${plural(fresh.length, 'invité arrivé', 'invités arrivés', 'Aucun nouvel invité arrivé')}${p.arrived.length > fresh.length ? `, ${p.arrived.length - fresh.length} déjà ${p.arrived.length - fresh.length > 1 ? 'notés' : 'noté'}` : ''}.`}
+        {nothing ? 'Ces arrivées sont déjà dans le projet : il n’y a rien à ajouter.' : `${plural(fresh.length, 'invité arrivé', 'invités arrivés', 'Aucun nouvel invité arrivé')}${known > 0 ? `, ${known} déjà ${known > 1 ? 'notés' : 'noté'}` : ''}.`}
       </p>
       {p.gone > 0 && <p className="small muted">{plural(p.gone, 'invité de la page n’est plus dans ce projet : il est laissé de côté', 'invités de la page ne sont plus dans ce projet : ils sont laissés de côté')}.</p>}
       {fresh.length > 0 && (
@@ -164,6 +165,7 @@ function Review({ projectId, received: { filePath, preview: p }, onDone, onBack,
                   {a.organisation && `, ${a.organisation}`}
                   {a.companions > 0 && ` (avec ${persons(a.companions)})`}
                 </label>
+                {a.twin && <div className="small muted">Un invité de ce nom est déjà arrivé. Si c’est la même personne, décochez-la.</div>}
               </li>
             ))}
           </ul>

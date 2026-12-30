@@ -669,8 +669,10 @@ L’écran les compte, par exemple « 4 points sur 4 ont un repère ». Vous pou
 
 - Chaque passage va au point dont le repère le précède. Si vous revenez plus tard à un point, la suite reste sous le point d’avant.
 - Le texte sans repère, ou placé avant le premier, va dans « Texte parlé non classé ».
-- Avec des enregistrements réunis, **Placer avant** change leur ordre et **N’en garder qu’un** revient au départ. Le début d’un
-  enregistrement continue le dernier point du précédent, jusqu’à son premier repère. Le résumé par une IA les lit tous.
+- Avec des enregistrements réunis, **Placer avant** change leur ordre et **Ne garder que…** revient à un seul. Le début
+  d’un enregistrement continue le dernier point du précédent, jusqu’à son premier repère. Le résumé par une IA les lit tous.
+- Les voix sans nom prennent alors des numéros à la suite : « Voix 1 » du second enregistrement devient « Voix 3 » si le premier en a
+  deux. Donnez les noms d’abord, le texte sera plus clair.
 - Pour un enregistrement importé, ou après une coupure dont l’heure est inconnue, posez les repères à la main. Un
   texte importé sans horaires ne peut pas être rangé par point.
 - Le texte d’un point incertain va avec les points à confirmer, si le compte rendu a cette section.

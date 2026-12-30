@@ -29,7 +29,7 @@ const PER_LINE = 3;
 export const cleanCaption = (text: string): string => text.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim();
 
 /** Mots que les téléphones et les applications donnent d'eux-mêmes à une photo : ils ne disent rien de ce qu'elle montre. */
-const DEVICE_WORDS = new Set(['img', 'dsc', 'dscn', 'dscf', 'pxl', 'mvimg', 'photo', 'photos', 'image', 'images', 'screenshot', 'capture', 'ecran', 'whatsapp', 'signal', 'camera', 'burst', 'edited', 'copie', 'copy', 'scan', 'received', 'facebook', 'messenger']);
+const DEVICE_WORDS = new Set(['img', 'dsc', 'dscn', 'dscf', 'pxl', 'mvimg', 'photo', 'photos', 'image', 'images', 'screenshot', 'capture', 'ecran', 'whatsapp', 'signal', 'camera', 'burst', 'edited', 'copie', 'copy', 'scan', 'received', 'facebook', 'messenger', 'dji', 'gopr', 'gopro', 'sam', 'cimg', 'pict', 'imgp', 'hdr', 'pano', 'panorama', 'portrait', 'night', 'snapchat', 'instagram', 'telegram', 'fullsizerender', 'vid', 'video', 'cover', 'collage', 'untitled', 'sans', 'titre']);
 /**
  * Légende que dit le nom d'un fichier : « Fissure au plafond.jpg » donne « Fissure au plafond ». Un nom d'appareil (« IMG_2034.jpg »), un
  * identifiant ou une date ne disent rien : pas de légende.

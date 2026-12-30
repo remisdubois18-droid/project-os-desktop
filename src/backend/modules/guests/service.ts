@@ -57,14 +57,15 @@ export class DoorService {
       if (wanted.length > 0 && plan.problems.length > 0) throw new PosError('VALIDATION', plan.problems.join(' '));
       let arrived = 0;
       let corrected = 0;
+      const entries: Record<string, string> = {};
       for (const a of plan.arrived) {
+        for (const id of a.by) entries[id] = a.guestId;
         const fields = arrivalFields(config, a, p.companions);
         if (!fields) continue;
         this.s.items.update({ id: a.guestId, rev: this.s.items.get(a.guestId).rev, fields });
         if (!a.already) arrived++;
         if (config.companionsField && config.companionsField in fields) corrected++;
       }
-      const entries: Record<string, string> = {};
       const added: string[] = [];
       for (const a of wanted) {
         const item = this.s.items.create({ projectId: project.id, typeKey: config.typeKey, title: GUEST_TITLE, fields: newcomerFields(def, config, a) });

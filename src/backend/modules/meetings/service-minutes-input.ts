@@ -342,7 +342,7 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
     // Les passages ne sont lus que si le texte parlé est repris (mode effectif « transcription »).
     let state = this.spokenState(meetingId);
     if (state.effective.mode === 'transcription') state = this.spokenState(meetingId, true);
-    const partial = (state.joined.length ? state.joined : state.selected ? [state.selected] : []).flatMap((t) => (t.partialUntilMs === null || t.partialUntilMs === undefined ? [] : [partialSpokenSentence(t.partialUntilMs)]));
+    const partial = (state.joined.length ? state.joined : state.selected ? [state.selected] : []).flatMap((t) => (t.partialUntilMs === null || t.partialUntilMs === undefined ? [] : [`${state.joined.length ? `« ${t.fileName} » : ` : ''}${partialSpokenSentence(t.partialUntilMs)}`]));
     const resultItems = this.resultItemsOf(proposals);
     const lifts = this.agendaLifts(c);
     const decidedHere = this.decidedHereOf(c, resultItems);
@@ -409,8 +409,9 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
     const chosen = choice?.mode ?? null;
     const defaultMode = this.defaultMode();
     const transcripts = readSpokenTranscripts(this.s.db, meetingId, withSegments);
-    const selected = transcripts.find((t) => t.recordingId === choice?.recording_id) ?? transcripts[transcripts.length - 1] ?? null;
-    const joined = joinedOf(choice?.joined_ids ?? null, transcripts);
+    const wanted = joinedOf(choice?.joined_ids ?? null, transcripts);
+    const joined = wanted.length > 1 ? wanted : [];
+    const selected = (wanted.length === 1 ? wanted[0] : undefined) ?? transcripts.find((t) => t.recordingId === choice?.recording_id) ?? transcripts[transcripts.length - 1] ?? null;
     const order = new Map(this.agenda(meetingId).map((p, i) => [p.id, i]));
     const own = selected && this.spokenOf(meetingId, selected, order, withSegments);
     // Aucun enregistrement retenu : la séance se lit quand même (journal vide), comme avant.

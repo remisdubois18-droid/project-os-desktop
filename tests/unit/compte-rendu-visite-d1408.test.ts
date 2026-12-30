@@ -43,7 +43,7 @@ describe('légende dite par le nom du fichier', () => {
   it('un nom clair est repris, un nom d’appareil, une date ou un identifiant ne l’est pas', () => {
     expect(captionOfName('Fissure_au_plafond.jpg')).toBe('Fissure au plafond');
     expect(captionOfName('Porte 12.JPEG')).toBe('Porte 12');
-    for (const name of ['IMG_2034.jpg', 'IMG-20261230-WA0001.jpg', 'PXL_20261230_101112.jpg', 'DSC00012.JPG', '20261230_101112.jpg', 'photo-1a2b3c4d5e6fface.jpg', '5F3A2B1C-ABCD-4EFA-8123-DEADBEEF0001.jpg', 'WhatsApp Image 2026-12-30 at 10.11.12.jpeg', 'Capture d’écran 2026-12-30.png', 'photo (2).jpg']) expect(captionOfName(name), name).toBe('');
+    for (const name of ['IMG_2034.jpg', 'IMG-20261230-WA0001.jpg', 'PXL_20261230_101112.jpg', 'DSC00012.JPG', '20261230_101112.jpg', 'photo-1a2b3c4d5e6fface.jpg', '5F3A2B1C-ABCD-4EFA-8123-DEADBEEF0001.jpg', 'WhatsApp Image 2026-12-30 at 10.11.12.jpeg', 'Capture d’écran 2026-12-30.png', 'photo (2).jpg', 'DJI_0042.JPG', 'GOPR0042.JPG', 'SAM_0042.jpg', 'FullSizeRender.jpg', 'Snapchat-1234567.jpg', 'IMG_0042_HDR.jpg', 'Portrait 3.jpg']) expect(captionOfName(name), name).toBe('');
   });
   it('une légende ne garde ni saut de ligne ni signe caché', () => {
     expect(cleanCaption('  Mur\n nord\u202e \u0007fin ')).toBe('Mur nord fin');
