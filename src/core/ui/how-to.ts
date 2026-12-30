@@ -28,7 +28,7 @@ export const HOW_TO: readonly HowTo[] = [
     from: ['shell:projects', 'shell:my-work'],
     steps: [
       'Dans la partie « Portefeuille », rubrique « Projets », cliquez « Nouveau projet ». Dans un Espace de travail tout neuf, « Créer mon premier projet » fait la même chose.',
-      'Choisissez une méthode : « Méthode simple » convient pour commencer ; « Voir le détail » dit ce qu’elle contient. Cliquez « Continuer ».',
+      'Choisissez ce qui ressemble à votre projet : « Autre projet » convient pour commencer. « Voir le détail » dit ce que contient la méthode proposée. Cliquez « Continuer ».',
       'Donnez un nom au projet. Les autres champs sont facultatifs, sauf ceux que la méthode marque comme obligatoires.',
       'Cliquez « Créer le projet » : le projet s’ouvre.',
       'Le reste du cadrage (objectifs, contexte…) se complète quand vous voulez, dans le volet « Fiche projet » du projet.',
@@ -113,7 +113,7 @@ export const HOW_TO: readonly HowTo[] = [
     entry: 'shell:meetings',
     steps: [
       'Ouvrez la réunion : depuis la rubrique « Réunions » du projet, ou depuis « Réunions » dans la partie « Portefeuille ».',
-      'Pendant ou après la séance, notez les décisions et les actions. Puis « Marquer la réunion comme tenue ».',
+      'Pendant ou après la séance, notez les décisions et les actions. Puis, en haut de la réunion, cliquez « Fiche et statut », puis « Tenue ».',
       'Le brouillon se prépare alors tout seul, dans l’onglet « Compte rendu ». Pour l’avoir plus tôt : « Commencer le compte rendu ».',
       'Relisez-le, corrigez-le, puis « Enregistrer les corrections ».',
       '« Valider le compte rendu » le fige : il peut ensuite être exporté ou envoyé par courriel.',
@@ -127,7 +127,7 @@ export const HOW_TO: readonly HowTo[] = [
     steps: [
       'Ouvrez le projet, volet « Documents », rubrique « Documents ».',
       'Cliquez « Ajouter », puis « Créer un livrable (note de cadrage…) » : les documents proposés s’affichent, « Note de cadrage » en fait partie.',
-      'Cliquez « Créer ce livrable » : le document est préparé avec les informations déjà saisies dans le projet ; une information absente est signalée, jamais inventée.',
+      'Cliquez « Créer ce livrable » : le document est préparé avec les informations déjà saisies dans le projet ; une information absente est signalée, jamais inventée. Si l’application dit que des rubriques de la fiche projet sont vides, choisissez « Remplir la fiche projet » ou « Générer quand même ».',
       'Cliquez « Modifier dans Project OS » pour compléter le document, puis « Enregistrer comme version ».',
       'Si la rubrique « Documents » n’existe pas, la méthode du projet ne prévoit pas de documents.',
     ],
@@ -193,7 +193,7 @@ export const HOW_TO: readonly HowTo[] = [
     from: ['team'],
     steps: [
       'Préparez un dossier vide que tous vos ordinateurs peuvent ouvrir et modifier, par exemple sur un lecteur réseau.',
-      'Dans la partie « Portefeuille », ouvrez « Équipe », puis cliquez « Créer une équipe… ». Choisissez ce dossier.',
+      'Dans la partie « Portefeuille », groupe « Personnes et moyens », ouvrez « Équipe », puis cliquez « Créer une équipe… ». Choisissez ce dossier.',
       'Cliquez « Inviter une personne… », choisissez-la, puis « Obtenir le code ». Donnez-lui le code de vive voix ou par message, jamais dans le dossier.',
       'Laissez Project OS ouvert : sa demande arrive sur cette page, sur cet ordinateur seulement, avec trois mots. Appelez-la : si elle voit les mêmes mots, cliquez « Faire entrer… ».',
       'Dans « Projets partagés », cliquez « Partager un projet… » et dites ce que cette personne peut faire. Sans cela, elle ne voit aucun projet.',
@@ -205,7 +205,7 @@ export const HOW_TO: readonly HowTo[] = [
     words: 'equipe rejoindre entrer code recu invitation invite collegue plusieurs mots',
     entry: 'team',
     steps: [
-      'Dans la partie « Portefeuille », ouvrez « Équipe », puis cliquez « J’ai reçu un code… ».',
+      'Dans la partie « Portefeuille », groupe « Personnes et moyens », ouvrez « Équipe », puis cliquez « J’ai reçu un code… ».',
       'Collez le code. Puis choisissez le dossier que l’on vous a indiqué, ou collez l’adresse du serveur.',
       'Cliquez « Demander à entrer » et gardez cet écran ouvert. Trois mots s’affichent si Project OS est ouvert chez la personne qui vous invite, sur l’ordinateur où elle a créé le code.',
       'Au téléphone, vérifiez que la personne qui vous invite voit les mêmes mots. Elle vous fait entrer.',
@@ -233,7 +233,7 @@ export const HOW_TO: readonly HowTo[] = [
     entry: 'all-risks',
     from: ['all-risks'],
     steps: [
-      'Dans la partie « Portefeuille », ouvrez « Risques et problèmes ». Le niveau le plus haut est en premier.',
+      'Dans la partie « Portefeuille », groupe « Suivi commun », ouvrez « Risques et problèmes ». Le niveau le plus haut est en premier.',
       'Filtrez par nature, par projet, par responsable ou par échéance. Cochez « Montrer les terminés » pour tout voir.',
       'Cliquez une ligne pour ouvrir sa fiche. En la fermant, vous revenez ici.',
       '« Exporter… » écrit ce que la page montre, en PDF ou en Excel.',
@@ -246,7 +246,7 @@ export const HOW_TO: readonly HowTo[] = [
     entry: 'suppliers',
     from: ['suppliers'],
     steps: [
-      'Dans la partie « Portefeuille », ouvrez « Fournisseurs et marchés », puis l’onglet « Fournisseurs ».',
+      'Dans la partie « Portefeuille », groupe « Suivi commun », ouvrez « Fournisseurs et marchés », puis l’onglet « Fournisseurs ».',
       'Les fournisseurs de vos projets sont proposés en haut : cliquez « Ajouter », ou « Tout ajouter ». Pour un nouveau : « Ajouter un fournisseur… ».',
       'Cliquez un nom pour écrire son téléphone et son courriel. Chaque projet qui a un fournisseur de ce nom les montre dans sa fiche.',
       'Dans un projet, la rubrique « Marchés et achats » a un bouton « Choisir dans l’annuaire… ».',
@@ -262,7 +262,7 @@ export const HOW_TO: readonly HowTo[] = [
     steps: [
       'Dans la partie « Studio », ouvrez « Modèles », puis cliquez ce que vous voulez créer.',
       'Donnez un nom, choisissez un point de départ, puis cliquez « Créer et écrire ».',
-      'Pour une donnée du projet, cliquez à l’endroit voulu, puis sur la donnée, à droite.',
+      'Pour une donnée du projet, cliquez à l’endroit voulu, puis sur la donnée, à gauche. Dans un message, elle est à droite.',
       'Cliquez « Publier » : le modèle est proposé dans les projets. Un modèle de message l’est dès qu’il est enregistré.',
     ],
   },
@@ -274,9 +274,9 @@ export const HOW_TO: readonly HowTo[] = [
     from: ['studio-home'],
     steps: [
       'Dans la partie « Studio », ouvrez « Modèles » : tous vos modèles sont dans une seule liste. Cherchez un mot, ou cliquez une sorte.',
-      'Le menu « … » d’un modèle permet de le renommer, de le dupliquer, de l’exporter ou de l’archiver.',
+      'Le menu « … » d’un modèle permet de le renommer, de le dupliquer ou de l’archiver.',
       '« Versions précédentes… » montre ce qu’il contenait avant, et permet d’y revenir. Pour Word, Excel et PowerPoint, les versions sont dans la fiche.',
-      '« Exporter… » écrit un fichier. Sur un autre ordinateur, « Importer un modèle… » le relit et vous le montre avant de le garder.',
+      '« Exporter… », dans ce même menu, écrit un fichier. Pour un modèle Word, Excel ou PowerPoint : dans sa fiche, « Versions et fichiers », puis « Récupérer le fichier… ». Sur un autre ordinateur, « Importer un modèle… » le relit et vous le montre avant de le garder.',
     ],
   },
   {
@@ -327,7 +327,7 @@ export const HOW_TO: readonly HowTo[] = [
     steps: [
       'Dans la partie « Studio », ouvrez « Modèles », puis cliquez « Page », « Rapport », « Sondage » ou « Tâche ».',
       'Donnez un nom et un point de départ, écrivez, puis cliquez « Enregistrer ».',
-      'Vous pouvez aussi partir de l’existant : « Garder comme modèle… » dans une page, un rapport ou un sondage. Dans une tâche : « Garder pour tous les projets… ».',
+      'Vous pouvez aussi partir de l’existant : « Garder comme modèle… » dans une page, un rapport ou un sondage. Dans une tâche : « Plus d’options », puis « Garder pour tous les projets… ».',
       'Pour vous en servir, créez une page, un rapport ou un sondage : vos modèles sont proposés. Pour une tâche, cliquez « Autre élément… », puis « Depuis un modèle… ».',
     ],
   },

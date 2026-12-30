@@ -4,6 +4,8 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { findType } from '../../src/core/domain/method-model';
 import { isAmbiguousThousands } from '../../src/core/domain/values';
 import { buildPlan, readTable } from '../../src/core/imports';
+import { tableFromRecords } from '../../src/core/imports/csv';
+import { readSheet } from '../../src/core/imports/xlsx';
 import { AMBIGUOUS_NUMBERS_PREFIX } from '../../src/core/imports/plan';
 import { simpleMethod } from '../../src/core/methods/builtin';
 
@@ -35,4 +37,18 @@ describe('aperçu d’un fichier CSV', () => {
   });
   it('l’autre signe ne lève pas le doute', () => expect(told(plan(['1.500', '12,5']))).toEqual([0]));
   it('classeur, dont les nombres sont de vrais nombres : rien', () => expect(told(plan(['1.500'], false))).toEqual([]));
+});
+
+it('classeur (D-1317) : un nombre à deux lectures écrit en texte avertit, un vrai nombre jamais', () => {
+  const sheet = `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>
+    <row r="1"><c r="A1" t="inlineStr"><is><t>Titre</t></is></c><c r="B1" t="inlineStr"><is><t>Coût</t></is></c></row>
+    <row r="2"><c r="A2" t="inlineStr"><is><t>Texte</t></is></c><c r="B2" t="s"><v>0</v></c></row>
+    <row r="3"><c r="A3" t="inlineStr"><is><t>Nombre</t></is></c><c r="B3"><v>12.345</v></c></row>
+    <row r="4"><c r="A4" t="inlineStr"><is><t>Autre nombre</t></is></c><c r="B4"><v>12.5</v></c></row>
+  </sheetData></worksheet>`;
+  const table = tableFromRecords(readSheet(sheet, ['1.500'], new Set(), false));
+  const p = buildPlan({ table, def, type: findType(def, 'action')!, existing: [], currentPhase: null, settings: {}, fileName: 'suivi.xlsx' });
+  expect(p.rows.map((r) => r.patch.cout)).toEqual([1.5, 12.345, 12.5]);
+  expect(told(p)).toEqual([0]);
+  expect(p.rows[0]!.warnings.join()).toContain('1 nombre de la colonne « Coût » (par exemple « 1.500 », lu 1,5) pourrait compter des milliers');
 });

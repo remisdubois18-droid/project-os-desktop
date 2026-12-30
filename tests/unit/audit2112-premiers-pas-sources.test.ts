@@ -48,7 +48,7 @@ describe('NOV-02 — fiches fidèles à l’application', () => {
         }
     expect(missing).toEqual([]);
     const minutes = HOW_TO.find((t) => t.id === 'compte-rendu')!.steps.join('\n');
-    for (const b of ['Marquer la réunion comme tenue', 'Commencer le compte rendu', 'Enregistrer les corrections', 'Valider le compte rendu']) expect(minutes).toContain(`« ${b} »`);
+    for (const b of ['Fiche et statut', 'Tenue', 'Commencer le compte rendu', 'Enregistrer les corrections', 'Valider le compte rendu']) expect(minutes).toContain(`« ${b} »`);
     expect(HOW_TO.flatMap((t) => t.steps).join('\n')).not.toMatch(/[Pp]ubliez/);
   });
 

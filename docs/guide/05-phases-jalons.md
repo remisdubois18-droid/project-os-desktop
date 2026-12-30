@@ -446,11 +446,12 @@ La demande avance ensuite depuis sa fiche :
 Une demande approuvée ou rejetée ne change plus de statut. Pour revenir sur la décision, créez une autre demande.
 
 **À savoir :** la méthode « Management de projet » a aussi des demandes de changement. Leurs impacts restent à régler dans le Studio, comme
-expliqué plus bas. Une méthode sans demande de changement ne montre ni **Changements**, ni **Suivi des changements**, ni **Références du planning**.
+expliqué plus bas. Une méthode sans demande de changement ne montre ni **Changements**, ni **Références du planning**.
 
 ### Suivre les demandes et leur effet
 
-Dans **Risques et décisions**, **Suivi des changements** montre ce qui attend une réponse et ce que les changements coûtent.
+Dans **Risques et décisions**, ouvrez **Changements**, affichage **À décider et effets**. Il montre ce qui attend une réponse et ce que les
+changements coûtent. Le menu **Complet** l’appelle **Suivi des changements**.
 
 En tête :
 
@@ -539,7 +540,7 @@ L’enveloppe passe à 11 000 €. Les autres lignes du [budget](06-risques-budg
 - Si l’enveloppe du projet n’est pas remplie, seule la ligne est créée. La page le dit.
 - **Annuler** est proposé tant que vous restez sur la page. Une ligne modifiée depuis est gardée, avec l’enveloppe relevée.
 - Une enveloppe changée à la main entre-temps n’est pas touchée.
-- Une demande ne se reporte qu’une fois au budget.
+- Une demande ne se reporte qu’une fois au budget. Pour recommencer, supprimez d’abord la ligne créée.
 
 ### Choisir l’effet d’une économie
 
@@ -672,7 +673,7 @@ Il compte aussi les anomalies et les réserves ouvertes.
 - **En échec** demande le résultat obtenu. **Rejouer** remet l’exécution à faire.
 - **Annuler**, dans la fenêtre des tests, défait le dernier résultat pendant dix minutes, avec l’anomalie créée.
 - Vous pouvez fermer la fenêtre et revenir plus tard : le bouton s’appelle alors **Reprendre les tests**.
-- Une anomalie déjà ouverte sur le même test est montrée. Une seconde n’est créée que si vous cochez la case.
+- Une anomalie déjà ouverte sur le même test est montrée. **En échec** n’en crée une seconde que si vous cochez la case.
 - Une pièce jointe ou un abandon se note dans la fiche de l’exécution : **Ouvrir la fiche** y mène.
 - Il faut une méthode qui a des campagnes, comme la **Méthode par phases**.
 - Pour retrouver toutes les exécutions, choisissez le type **Exécution** dans la fenêtre de recherche.
@@ -684,7 +685,7 @@ Il compte aussi les anomalies et les réserves ouvertes.
 Une réserve est un point qui reste à corriger. Le tableau **Réserves** les montre ouvertes, bloquantes et levées, avec leur origine.
 
 - **Exécutions en échec** liste ce qui a échoué. **Ouvrir une réserve** crée une réserve reliée à l’exécution et à sa campagne.
-  **Créer une anomalie…** ouvre l’anomalie déjà remplie, si aucune n’est ouverte sur ce test.
+  **Créer une anomalie…** ouvre une anomalie déjà remplie. Si une autre est ouverte sur ce test, la fenêtre vous la montre d’abord.
 - Pour lever une réserve ou la rendre bloquante, ouvrez sa fiche et cliquez sur **Levée** ou **Bloquante**.
 - **Réserves des décisions de jalon** reprend les réserves écrites dans une décision.
   **Suivre ces réserves…** en fait des réserves à lever une à une, chacune avec son action.
@@ -696,8 +697,8 @@ L’entreprise, les photos et l’endroit sur le plan se suivent dans **Réserve
 ### Faire le procès-verbal
 
 1. Dans le tableau **Campagnes**, cliquez sur **Procès-verbal** sur la ligne de la campagne.
-2. Écrivez la décision, sa date et les signataires.
-3. Générez le document. Il ne liste que les exécutions, les anomalies et les réserves de cette campagne.
+2. Écrivez la version recettée, la période, la décision, sa date et les signataires. Une case laissée vide devient « À rédiger » dans le document.
+3. Générez le document. Ses trois tableaux se remplissent tout seuls : vérifications, anomalies et réserves de cette campagne seulement.
 
 Le modèle « Procès-verbal de recette » est préparé tout seul la première fois. Voir [Documents et modèles](08-documents-modeles.md).
 
@@ -744,7 +745,8 @@ Elle signale aussi les exigences sans cas de test et les cas de test sans exigen
 
 ## Suivre les livrables
 
-Dans **Documents**, **Suivi des livrables** montre où en est chaque livrable : à produire, à valider, validé, avec des réserves.
+Dans **Tâches**, ouvrez **Livrables**, affichage **À valider et à produire**. Il montre où en est chaque livrable : à produire, à valider,
+validé, avec des réserves. Dans le menu **Complet**, et avec certaines méthodes, c’est **Suivi des livrables**, dans **Documents**.
 Vous y remettez et validez un livrable sans ouvrir sa fiche.
 
 ### Préparer un livrable
@@ -859,7 +861,7 @@ Une fois le projet clôturé, vous avez deux boutons au même endroit :
 
 - Dans **Portefeuille**, rubrique **Projets**, les boutons **Actifs**, **Clôturés**, **Archivés** et **Tous** retrouvent ces projets.
 - **Sortir des archives** remet le projet parmi les projets clôturés. Rouvrez-le ensuite pour y travailler.
-- Les éléments d’un projet clôturé ne paraissent plus dans **Mon travail** ni dans les rappels.
+- Les éléments d’un projet clôturé ne paraissent plus dans **Mon travail** ni dans les rappels, sauf les suites que vous avez gardées.
 - Dans un [projet partagé](17-equipe.md), seule la personne responsable peut clôturer, rouvrir ou archiver.
 - Le menu du tableau [Kanban](19-kanban.md) permet aussi de clôturer et de rouvrir le projet.
 - Pour remettre le projet à lire, ou régler combien d’années le garder, voir [Espace de travail et sauvegarde](02-espace-sauvegarde.md).

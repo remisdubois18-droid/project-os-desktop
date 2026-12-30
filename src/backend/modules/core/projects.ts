@@ -15,6 +15,7 @@ import { progressTypeFilter } from '../../../core/domain/cockpit';
 import { boardHolds, boardLabelOf, withProjectBoards } from '../../../core/domain/project-boards';
 import { isBlankText } from '../../../core/domain/text';
 import { parseJson } from '../../util/json';
+import { liveEvent } from '../../workspace/aside-events';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound, requireRev } from './errors';
 import { followupType } from '../../../core/followups/config';
@@ -215,12 +216,30 @@ export class ProjectService {
       : `Le code projet « ${code} » est déjà utilisé.`;
   }
 
-  list(opts: { status?: ProjectStatus[]; deleted?: 'only' | 'include' } = {}): ProjectSummary[] {
+  /**
+   * Place de chaque projet d'après sa dernière activité : le même événement que « Dernière activité » du portefeuille, dont la page
+   * « Projets » montre la date (événements mis de côté exclus ; projet partagé : demandes et arbitrages exclus, D-543).
+   */
+  private activityRanks(ids: readonly string[]): Map<string, number> {
+    const shared = JSON.stringify(ids.filter((id) => this.s.teamRightsOf?.(this.s, id)));
+    const rows = this.s.db.all<{ id: string; seq: number | null }>(
+      `SELECT p.id, (SELECT MAX(e.seq) FROM events e WHERE e.project_id = p.id AND ${liveEvent(this.s.db, 'e')}
+                       AND NOT (e.action LIKE 'portfolio.%' AND p.id IN (SELECT value FROM json_each(?)))) AS seq FROM projects p`,
+      shared,
+    );
+    return new Map(rows.map((r) => [r.id, Number(r.seq ?? 0)]));
+  }
+
+  list(opts: { status?: ProjectStatus[]; deleted?: 'only' | 'include'; order?: 'activity' } = {}): ProjectSummary[] {
     const rows = this.s.db.all<ProjectRow & { method_name: string }>(
       `SELECT p.*, m.name AS method_name FROM projects p
        JOIN method_versions m ON m.method_key = p.method_key AND m.version = p.method_version
        ORDER BY p.updated_at DESC`,
     );
+    if (opts.order === 'activity') {
+      const rank = this.activityRanks(rows.map((r) => r.id));
+      rows.sort((a, b) => (rank.get(b.id) ?? 0) - (rank.get(a.id) ?? 0));
+    }
     const counts = this.s.db.all<{ project_id: string; type_key: string; state: string | null; n: number }>(
       `SELECT project_id, type_key, state, COUNT(*) AS n FROM items WHERE deleted_at IS NULL GROUP BY project_id, type_key, state`,
     );
