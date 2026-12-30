@@ -52,6 +52,8 @@ Vous pouvez ensuite la changer.
 - Une date dépassée est signalée au tableau de bord, au portefeuille et dans les rappels.
 - **Mon travail** montre les jalons proches ou dépassés, sous **Jalons à surveiller**.
 - Pour retirer une date, videz la case. La date d’une étape passée ne se modifie plus.
+- Dans la méthode **Événement**, l’étape **Jour de l’événement** prend la date écrite dans la **Fiche projet**, et la suit si elle change.
+  Une date que vous choisissez vous-même pour ce jalon reste.
 
 ### Les éléments restés ouverts
 
@@ -375,6 +377,8 @@ La fiche **Clôture du projet** se règle de la même façon. Ses prérequis com
 
 - Après le retrait d’un type, d’un champ, d’un statut ou d’une option, relisez les prérequis qui le citaient.
 - L’onglet **Simulation** signale un prérequis qui ne pourra jamais être rempli.
+- **Fin de l’étape, reprise de la fiche du projet** donne au jalon une date de la fiche, par exemple une ouverture. Ce choix paraît si la
+  fiche a un champ de type **Date**.
 
 ### Les rôles et les durées
 
@@ -682,7 +686,9 @@ Plus bas, **Anomalies ouvertes** les compte par gravité. Cliquez sur un nombre 
 - Il faut une méthode qui a des campagnes, comme la **Méthode par phases** ou le **Cycle en V**.
 - Dans le **Cycle en V**, le résultat obtenu est demandé aussi quand le test réussit.
 - Pour retrouver toutes les exécutions, choisissez le type **Exécution** dans la fenêtre de recherche.
-- Un cas de test déjà présent dans la campagne n’est pas ajouté une seconde fois.
+- Un cas de test déjà présent dans la campagne n’est pas ajouté une seconde fois. Un cas de test abandonné n’est pas proposé.
+- Quand vous terminez une campagne, Project OS dit ce qu’il y reste : tests en échec, tests à exécuter, anomalies ouvertes. Vous pouvez
+  la terminer quand même.
 - **Annuler**, après la préparation, met les exécutions à la corbeille, sauf celles déjà modifiées.
 
 **Dans le Cycle en V, le cas de test suit.** Un cas de test y porte aussi un statut, que les fins d’étape lisent.
