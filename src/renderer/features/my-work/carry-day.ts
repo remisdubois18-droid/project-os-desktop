@@ -33,15 +33,15 @@ export function dayPageOf(work: MyWork, meetings: MyWork, d: MyDay, week: boolea
     left += Math.max(0, rows.length - max);
     return rows.slice(0, max);
   };
-  const task = (l: Pick<ReviewLine, 'id' | 'title' | 'ref' | 'projectName' | 'dueOn'>): DayPageTask => {
+  const task = (l: Pick<ReviewLine, 'id' | 'title' | 'ref' | 'projectName' | 'dueOn' | 'dateLabel'>): DayPageTask => {
     const time = minutes.get(l.id) ?? null;
     // Sans code, la référence porte déjà le nom du projet.
-    const notes = [l.projectName && l.ref?.startsWith(l.projectName) ? null : l.projectName, time === null ? null : minutesText(time), l.dueOn ? (l.dueOn === today ? 'à rendre aujourd’hui' : `échéance ${nearDay(l.dueOn, today)}`) : null];
-    return { title: words(l.title, 500), ref: l.ref && words(l.ref, 100), notes: words(notes.filter(Boolean).join(' · '), 1000), late: l.dueOn !== null && l.dueOn < today };
+    const notes = [l.projectName && l.ref?.startsWith(l.projectName) ? null : l.projectName, time === null ? null : minutesText(time), l.dueOn ? (l.dateLabel ? `${l.dateLabel} : ${nearDay(l.dueOn, today)}` : l.dueOn === today ? 'à rendre aujourd’hui' : `échéance ${nearDay(l.dueOn, today)}`) : null];
+    return { title: words(l.title, 500), ref: l.ref && words(l.ref, 100), notes: words(notes.filter(Boolean).join(' · '), 1000), late: !l.dateLabel && l.dueOn !== null && l.dueOn < today };
   };
   const plan = dayView(d, today).today.filter((l) => !l.done).map((l) => ({ id: l.id, title: l.title, ref: l.item ? qualifiedRef({ code: l.item.projectCode }, l.item.ref) : null, projectName: l.item?.projectName ?? null, dueOn: l.dueOn }));
   const planned = new Set(d.entries.map((e) => e.id));
-  const due = workRows(work, 'week').filter(({ e }) => e.date === today && !planned.has(e.id)).map(({ p, e }) => ({ id: e.id, title: e.title, ref: qualifiedRef(p.project, e.ref), projectName: p.project.name, dueOn: e.date }));
+  const due = workRows(work, 'week').filter(({ e }) => e.date === today && !planned.has(e.id)).map(({ p, e }) => ({ id: e.id, title: e.title, ref: qualifiedRef(p.project, e.ref), projectName: p.project.name, dueOn: e.date, dateLabel: e.dateLabel }));
   const met = weekMeetings(meetings);
   const attended = new Set(met.map(({ m }) => m.item.id));
   const now = [...plan, ...due].filter((l) => !attended.has(l.id));

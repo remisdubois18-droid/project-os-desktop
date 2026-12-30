@@ -11,7 +11,7 @@ import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { resolveAgileConfig } from '../agile/config';
 import { findType, stateCategory } from '../domain/method-model';
 import { foldText } from '../domain/text';
-import { planningSpan } from '../domain/workday-spans';
+import { heldSpan } from '../domain/last-day';
 
 /** Déroulé préparé pour un élément, pas terminé. */
 export interface ReleaseRunsheet {
@@ -58,7 +58,7 @@ export function releaseTypes(defs: readonly MethodDefinition[], chosen: Readonly
 
 /** Jours et heures d'une mise en production ; `null` sans date ni déroulé. */
 export function releaseWindow(def: MethodDefinition, item: Item, runsheets: readonly ReleaseRunsheet[]): Pick<PortfolioRelease, 'start' | 'end' | 'from' | 'to'> | null {
-  const span = planningSpan(def, item);
+  const span = heldSpan(def, item);
   // Une répétition, un autre jour, ne donne pas les heures de la vraie bascule.
   const near = span ? runsheets.filter((r) => r.startDay <= span.end && r.endDay >= span.start) : [...runsheets].sort((a, b) => b.from.localeCompare(a.from)).slice(0, 1);
   if (near.length === 0) return span && { ...span, from: null, to: null };
