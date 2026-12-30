@@ -426,6 +426,8 @@ export interface TeamDifferenceView {
   what: string[];
   /** Constaté pour la première fois. */
   since: string;
+  /** `found` : à relire ; `reread` : relu ici, et la comparaison attend un échange de l'autre ordinateur ; `still` : relu, comparé, et toujours là. */
+  step: 'found' | 'reread' | 'still';
 }
 
 /** Un ordinateur, vu par l'état du dossier partagé (D-1042). */
@@ -450,7 +452,7 @@ export interface TeamHealthDevice {
   update: 'there' | 'here' | null;
   /** C'est un ordinateur de la personne qui lit cet écran. */
   mine: boolean;
-  /** Dernière fois où ce qu'il montre a pu être comparé à cet ordinateur, depuis l'ouverture (D-1360). */
+  /** Depuis quand tout ce qu'il partage avec cet ordinateur a été trouvé pareil (D-1360) ; `null` : pas encore, ou pas partout. */
   comparedAt: string | null;
   /** Il a reçu les mêmes envois et ne montre pas la même chose. */
   differs: boolean;

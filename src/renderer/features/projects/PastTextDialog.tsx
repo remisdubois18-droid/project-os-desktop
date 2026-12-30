@@ -17,6 +17,7 @@ interface Now {
 }
 
 const GONE = 'Ce point n’est plus à l’ordre du jour : son texte se lit ici, il ne se remet plus.';
+const UNSAVED = 'Ce champ a une saisie qui n’est pas encore enregistrée. Fermez cette fenêtre et terminez-la d’abord : elle serait perdue.';
 const CLOSED = 'Cette réunion ne se modifie plus : le texte se lit ici, il ne se remet plus.';
 
 async function readNow(place: TextPlace): Promise<Now> {
@@ -35,13 +36,17 @@ async function readNow(place: TextPlace): Promise<Now> {
   return { text: point.notes, label: `Notes du point « ${point.title} »`, ...closed, write: (notes) => call('meetings.updateAgendaPoint', { id: point.id, notes, notesBefore: point.notes }) };
 }
 
-/** `now` et `onTake` : la fiche ouverte tient elle-même son texte, avec ce qui y est tapé. */
-export function PastTextDialog({ past, when, now: open, onTake, onClose }: { past: PastText; when: string; now?: string | undefined; onTake?: ((text: string) => void) | undefined; onClose: () => void }) {
+/** `now`, `isUnsaved` et `onTake` : la fiche ouverte tient elle-même son texte, avec ce qui y est tapé. */
+export function PastTextDialog({ past, when, now: open, isUnsaved = false, onTake, onClose }: { past: PastText; when: string; now?: string | undefined; isUnsaved?: boolean; onTake?: ((text: string) => void) | undefined; onClose: () => void }) {
   const name = useId();
   const runner = useRunner({ once: true });
-  const q = useQuery<Now>(() => (onTake ? Promise.resolve({ text: open ?? '', write: (text) => Promise.resolve(onTake(text)) }) : readNow(past.place)), [past, open]);
+  const q = useQuery<Now>(() => (onTake ? Promise.resolve({ text: open ?? '', ...(isUnsaved ? { closed: UNSAVED } : {}), write: (text) => Promise.resolve(onTake(text)) }) : readNow(past.place)), [past, open, isUnsaved]);
   const [chosen, setChosen] = useState<'before' | 'after' | null>(null);
   const now = q.data;
+  /** Le texte d'aujourd'hui à l'ouverture de cette fenêtre : un collègue a pu en écrire un autre depuis. */
+  const [first, setFirst] = useState<string | null>(null);
+  if (now && first === null) setFirst(now.text);
+  const hasMoved = now !== undefined && now !== null && first !== null && now.text !== first;
   const side = chosen ?? firstShown(past, now?.text ?? '');
   const text = past[side];
   const label = now?.label ?? past.label;
@@ -83,7 +88,11 @@ export function PastTextDialog({ past, when, now: open, onTake, onClose }: { pas
       <div className="past-text" tabIndex={0} role="region" aria-label={side === 'after' ? 'Texte après ce changement' : 'Texte avant ce changement'}>
         {text === '' ? <span className="muted">Aucun texte.</span> : text}
       </div>
-      {now && <p className="muted small">{now.closed ?? (isSame ? 'C’est déjà le texte d’aujourd’hui.' : 'Il remplacera le texte d’aujourd’hui, qui reste dans l’Historique.')}</p>}
+      {now && (
+        <p className={hasMoved ? 'small' : 'muted small'} role="status">
+          {now.closed ?? (isSame ? 'C’est déjà le texte d’aujourd’hui.' : `${hasMoved ? 'Le texte d’aujourd’hui vient de changer. ' : ''}Il remplacera le texte d’aujourd’hui, qui reste dans l’Historique.`)}
+        </p>
+      )}
     </Modal>
   );
 }

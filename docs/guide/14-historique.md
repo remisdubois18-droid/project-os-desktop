@@ -38,7 +38,7 @@ Une description ou des notes de réunion effacées par erreur se retrouvent ici.
 4. Cliquez sur **Reprendre ce texte**.
 
 Il remplace le texte d’aujourd’hui, qui reste lui aussi dans l’Historique : vous pouvez revenir en arrière. Le bouton est là pour les longs textes
-d’une fiche, les notes générales d’une réunion, les notes d’un point et la page à lire avant. Il disparaît si vous ne pouvez pas modifier l’élément.
+d’une fiche, les notes générales d’une réunion, les notes d’un point et la page à lire avant. Il disparaît si vous ne pouvez pas modifier l’élément. Une saisie de ce champ pas encore enregistrée ? Terminez-la d’abord.
 
 **À savoir :** la case des exceptions cherche dans les lignes déjà affichées. Cliquez sur **Afficher plus** pour remonter plus loin.
 

@@ -17,8 +17,8 @@ const cases = (o: Ordinateur) => o.s.db.all<{ project_id: string; quantity: numb
 /** Les cases de cet ordinateur, et ce qui y est mis de côté. */
 const photo = (o: Ordinateur) => [...TABLES, 'team_aside'].map((t) => [t, o.s.db.all<object>(`SELECT * FROM ${t}`).map((r) => JSON.stringify(r)).sort()]);
 
-/** Un projet d'Ana et deux fiches ; Bo y a la Modification, Cléo la Lecture seule. Cléo partage aussi le sien avec eux. */
-async function deuxProjets() {
+/** Un projet d'Ana et deux fiches ; Bo y a la Modification, sauf `deBo`, Cléo la Lecture seule. Cléo partage aussi le sien avec eux. */
+async function deuxProjets(deBo: 'Aucun' | 'Modification' = 'Modification') {
   const [bo, cleo] = [await ordinateur('Bo'), await ordinateur('Cléo')];
   for (const o of [bo, cleo]) await admet(ana, o);
   await ana.call('methods.importDefinition', { definition: pilotageSimpleMethod() });
@@ -26,7 +26,7 @@ async function deuxProjets() {
   const fiche = async (title: string) => (await ana.call('items.create', { projectId: projet, typeKey: 'action', title, fields: { charge: 10 } })).id;
   const fiches = [await fiche('Migration'), await fiche('Recette')];
   const avec = async (...qui: [Ordinateur, 'Aucun' | 'Lecture' | 'Modification'][]) => Promise.all(qui.map(async ([o, nom]) => ({ memberId: (await membre(o)).id, access: await acces(nom) })));
-  await ana.call('team.shareProject', { projectId: projet, access: await avec([bo, 'Modification'], [cleo, 'Lecture']) });
+  await ana.call('team.shareProject', { projectId: projet, access: await avec([bo, deBo], [cleo, 'Lecture']) });
   await tour(ana, bo, cleo);
   const autre = (await cleo.call('projects.create', { name: 'Autre', code: 'AUT', methodKey: 'exemple.simple_pilotage' })).id;
   await cleo.call('team.shareProject', { projectId: autre, access: await avec([ana, 'Modification'], [bo, 'Modification']) });
@@ -95,6 +95,16 @@ it('écrite après la vraie : la vraie reste', async () => {
   await tour(cleo, bo, ana);
   for (const o of [ana, bo]) recu(o, autre);
   await chacunVoit([ana, bo], projet, [2]);
+});
+
+it('qui n’ouvre que l’autre projet ne sait pas que la case est prise : les deux ordinateurs ne se disent pas différents pour autant', async () => {
+  const { bo, cleo, autre, fiches } = await deuxProjets('Aucun');
+  prend(cleo, autre, await idDe(ana, 'Bo'), fiches);
+  await tour(cleo, ana, bo, ana, bo);
+  // Ana, qui a la fiche, cache la case ; Bo la montre. À même marque, ce qu'elle dit compte pareil.
+  expect([ana, bo].map((o) => o.s.db.all("SELECT 1 AS x FROM team_aside WHERE tbl = 'timesheets_entries' AND hidden = 1").length)).toEqual([2, 0]);
+  // L'ordinateur de Cléo, dont le programme est modifié, est le seul à montrer vraiment autre chose.
+  for (const o of [ana, bo]) expect(((await o.call('team.exchange')).differences ?? []).filter((d) => d.memberName !== 'Cléo'), o.nom).toEqual([]);
 });
 
 it.each(['saisies avant', 'saisies après'])('la fiche arrive ensuite chez un membre : les heures du projet s’y montrent (%s)', async (quand) => {

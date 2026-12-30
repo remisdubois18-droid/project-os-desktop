@@ -1,8 +1,8 @@
-/** En tête de tout écran : une demande d'entrée à répondre, deux administrateurs (D-545) ou deux ordinateurs à départager, une saisie de la personne à vérifier (D-537), ou une panne d'échange qui demande un geste ; à défaut, un écart avec un autre ordinateur (D-1360). Rien le reste du temps. */
+/** En tête de tout écran : une demande d'entrée à répondre, deux administrateurs (D-545) ou deux ordinateurs à départager, une saisie de la personne à vérifier (D-537), ou une panne d'échange qui demande un geste ; à défaut, un écart avec un autre ordinateur, pas encore relu ici (D-1360). Rien le reste du temps. */
 import { useContext, useEffect, useState } from 'react';
 import { Button } from '../../components/ui';
 import { NavigationContext } from '../../shell/navigation';
-import { differenceTitle } from './difference-texts';
+import { differenceTitle, isToAnnounce } from './difference-texts';
 import { disputeTitle, isParty } from './dispute-texts';
 import { bannerText, REVIEW_ANCHOR } from './review/review-texts';
 import { useReview } from './review/use-review';
@@ -28,7 +28,7 @@ export function TeamBanner() {
   const dispute = team.disputes.find((d) => d.canSettle || isParty(team, d));
   const toCheck = bannerText(review.data?.mine ?? 0);
   const isCalm = !first && !problem && !conflict && !dispute && toCheck === null;
-  const differences = isCalm ? exchange.data?.differences : undefined;
+  const differences = isCalm && isToAnnounce(exchange.data?.differences) ? exchange.data?.differences : undefined;
   if (isCalm && !differences) return null;
   return (
     <div className={`banner ${problem || conflict || dispute ? 'banner-warning' : 'banner-info'} team-banner`} role="status" data-testid="team-banner">

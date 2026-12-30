@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { cpSync, realpathSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { noteNames } from '../../src/backend/modules/team/changes/same-view';
 import { relayName } from '../../src/backend/modules/team/changes/relay';
 import { sealOp } from '../../src/backend/modules/team/keys/envelope';
 import type { ScopeKey } from '../../src/backend/modules/team/keys/scope-keys';
@@ -74,8 +75,13 @@ export const donne = async (projectId: string, qui: Ordinateur) => ana.call('tea
 /** Ana retire la personne de ce nom, même si elle a déjà été écartée de fait. */
 export const retire = async (nom: string) => ana.call('team.removeMember', { memberId: (await ana.equipe()).members.find((m) => m.name === nom)!.id });
 
+/** Noms des fiches par lesquelles les ordinateurs se comparent (D-1360) : elles sont là en tout temps, et ne sont ni un envoi ni un fichier. */
+export function fiches(): Set<string> {
+  const devices = etat(ana).listDevices().map((d) => d.device.id);
+  return new Set(moi(ana).ring()!.keysOf({ kind: 'team' }).flatMap((key) => noteNames(soi(ana).team_id, devices, key)));
+}
 /** Noms des exemplaires que `o` a dans le dossier partagé. */
-export const exemplaires = async (o: Ordinateur, scope = 'team') => (await depot(o).listBlobs(scope, 'file', signal)).map((b) => b.name);
+export const exemplaires = async (o: Ordinateur, scope = 'team') => (await depot(o).listBlobs(scope, 'file', signal)).map((b) => b.name).filter((name) => !fiches().has(name));
 export type Lot = { seq: number; sha256: string; bytes: Buffer };
 /** Lot signé par `o`, vide sauf `rows`, sans passer par sa base. `wall` : heure qu'il porte. */
 export function scelle(o: Ordinateur, scope: TeamScope, seq: number, previous: string | null, { seen = {}, teamSeen = {}, key = cle(o, scope), wall = Date.now() + seq, rows = [] }: { seen?: TeamHeads; teamSeen?: TeamHeads; key?: ScopeKey; wall?: number; rows?: TeamRow[] } = {}): Lot {

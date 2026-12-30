@@ -34,7 +34,7 @@ import { ELSEWHERE, putLeft, readLeft } from './left-note';
 import { LongTexts } from './long-texts';
 import { firstDifference, lostLots } from './lost-lots';
 import { Citations, fullBudget, ifThere, isLocal, Relay, Taker, type Budget, type MissingLot, type Span, type Taken } from './relay';
-import { SameView } from './same-view';
+import { noteNames, SameView } from './same-view';
 import { Sealing } from './sealing';
 import { sealsIn, VERSIONS, VERSIONS_LIMITS } from './versions-note';
 import { timeScopeOf } from './time-scope';
@@ -1384,7 +1384,7 @@ export class TeamBook implements TeamLedger, TeamLog {
     const [identity, state] = [this.identity(), this.membership.state()];
     if (!identity || !state) return new Set();
     const devices = state.listDevices().map(({ device }) => device.id);
-    return new Set([...this.ring()!.keysOf(TEAM_SCOPE).flatMap((key) => devices.map((id) => contentName(notePlace(identity.teamId, ELSEWHERE, id), key))), ...this.files.receiptNames(devices)]);
+    return new Set([...this.ring()!.keysOf(TEAM_SCOPE).flatMap((key) => devices.map((id) => contentName(notePlace(identity.teamId, ELSEWHERE, id), key)).concat(noteNames(identity.teamId, devices, key))), ...this.files.receiptNames(devices)]);
   }
   lookAgain = (): void => {
     this.versionsAt = -Infinity;

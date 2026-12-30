@@ -385,8 +385,9 @@ Les ordinateurs de l’équipe se comparent tout seuls, toutes les dix minutes e
 les mêmes envois doivent montrer la même chose. Sinon, la page **Équipe** nomme l’autre ordinateur, le projet et ce qui diffère.
 
 1. Cliquez sur **Relire les envois**. Votre ordinateur relit tout ce qu’il a reçu, puis compare de nouveau.
-2. L’écart est toujours là ? Faites la même chose sur l’autre ordinateur.
-3. Il reste encore ? Modifiez l’élément en cause sur l’un des deux : cette saisie vaudra pour tous.
+2. L’écran dit que la comparaison attend ? L’autre ordinateur n’a pas encore tout reçu. Elle se refera toute seule.
+3. L’écart est toujours là ? Faites la même chose sur l’autre ordinateur.
+4. Il reste encore ? Modifiez l’élément en cause sur l’un des deux : cette saisie vaudra pour tous.
 
 **À savoir :**
 
