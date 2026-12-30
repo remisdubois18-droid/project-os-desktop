@@ -1,0 +1,45 @@
+name: Essais d'installation (temporaire)
+# Audit du 30/12 : installateurs déjà fabriqués, posés et retirés sur des machines jetables, avec des données d'essai.
+on:
+  push:
+    branches: [claude/project-thread-dnujjs]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: essais-installation
+  cancel-in-progress: true
+jobs:
+  essai:
+    name: ${{ matrix.partie }}
+    runs-on: windows-2022
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        partie: [dossiers, comptes, pannes, assistant]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: installateur-version-2-84b9577de1d88a62cd73e37caa8203ebddc4bad3
+          run-id: 52647426050
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/avant
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: installateur-version-2-5197a06a62754c7ad2b23c56195419b74a35d552
+          run-id: 52665038404
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/apres
+      - name: Essais
+        shell: pwsh
+        env:
+          ESSAI_AVANT: ${{ runner.temp }}/avant
+          ESSAI_APRES: ${{ runner.temp }}/apres
+        run: |
+          & ".github/essais-installation/${{ matrix.partie }}.ps1"
+          exit 0
