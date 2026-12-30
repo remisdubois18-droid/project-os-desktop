@@ -67,7 +67,7 @@ import { createDeletedItemsLoader } from './deleted-items';
 import { useRecordRecent } from './use-record-recent';
 import { plural } from '../../components/text';
 import { followupReadOnlyReason } from '../../../core/followups/config';
-import { closedNote, hasItemRight, itemReadOnlyReason, itemRightNote, ownsProject, projectWritable } from '../../../core/domain/project-writable';
+import { closedNote, hasItemRight, isBeside, isShared, itemReadOnlyReason, itemRightNote, ownsProject, projectWritable } from '../../../core/domain/project-writable';
 import { teamTabNote } from '../../../core/domain/team-tabs';
 import { absorbingModule } from '../../../core/ui/register-views';
 import { groupedCreateTypes, primaryCreateType } from './create-menu';
@@ -378,7 +378,7 @@ export function ProjectPage({
   const canAddSpace = !!ctx && !isCopy(ctx.project) && projectWritable(ctx.project) && ownsProject(ctx.project);
   // Publier coûte une affectation : refait à chaque nouveau contexte ou menu, sans comparer.
   useEffect(() => {
-    if (ctx) publishProjectNav({ projectId: ctx.project.id, projectName: ctx.project.name, groups, activeLabel, raidMissing: missingRaidParts(ctx.method.definition), openTab: (tab) => openTabRef.current(tab), addSpace: canAddSpace ? (space) => setAddingSpace(space ? [space] : []) : undefined });
+    if (ctx) publishProjectNav({ projectId: ctx.project.id, projectName: ctx.project.name, groups, activeKey: active ?? undefined, activeLabel, raidMissing: missingRaidParts(ctx.method.definition), openTab: (tab) => openTabRef.current(tab), addSpace: canAddSpace ? (space) => setAddingSpace(space ? [space] : []) : undefined });
   });
   useEffect(() => () => publishProjectNav(null), []);
   // S6 (D-443) : la rubrique est aussi retenue pour son espace, rouverte quand on y revient.
@@ -432,7 +432,8 @@ export function ProjectPage({
   };
   const activeModuleTab = active?.startsWith('tab:') ? moduleTabs.find((t) => `tab:${t.key}` === active) : undefined;
   const closed = copy ? undefined : project.teamRights?.closed;
-  const teamNote = copy ? null : closed ? closedNote(closed) : teamTabNote(project, def, active);
+  // La fenêtre « à côté » dit elle-même, dans sa barre, que tout s'y lit seulement (D-1393).
+  const teamNote = copy || isBeside(project) ? null : closed ? closedNote(closed) : teamTabNote(project, def, active);
   const creatable = def.objectTypes.filter((t) => hasItemRight(project, def, t.key));
   // S2 (audit de simplicité) : le tableau de bord propose une action ; une rubrique sans type déclaré n'a pas de bouton dans l'en-tête.
   // S6 (D-443) puis audit du 21/12/2026 (ERG-06, choix du propriétaire du 21/12) : la frise et le Gantt proposent le seul bouton du
@@ -494,7 +495,7 @@ export function ProjectPage({
         <div className="page-actions page-export" ref={setExportSlot} />
         <div className="project-meta">
           <Badge title={methodHeaderTitle(ctx.method, project)}>{methodHeaderLabel(ctx.method)}</Badge>
-          {project.teamRights && <Badge title="Ce projet est partagé avec votre équipe.">Partagé</Badge>}
+          {isShared(project) && <Badge title="Ce projet est partagé avec votre équipe.">Partagé</Badge>}
           {project.status !== 'active' && <Badge tone="warning">{project.status === 'closed' ? 'Clôturé' : 'Archivé'}</Badge>}
           <span className="muted small" data-testid="project-item-count">{copy ? copyScopeCount(ctx.items.length) : plural(ctx.items.length, 'élément', 'éléments', 'Aucun élément')}</span>
           {phases.data && (

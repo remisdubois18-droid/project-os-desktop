@@ -110,6 +110,22 @@ main.content,
 .spaces-toggle:hover {
   background: var(--topbar-hover);
 }
+/* Page précédente, page suivante (D-1393) : à côté du bouton « Menu ». */
+.trail-buttons { display: inline-flex; flex: none; gap: 2px; }
+.trail-button {
+  display: inline-grid; place-items: center; min-width: 30px; min-height: 32px; padding: 0; border: 1px solid transparent; border-radius: 8px;
+  background: transparent; color: var(--topbar-text); cursor: pointer;
+}
+.trail-button:hover { background: var(--topbar-hover); }
+.trail-button[aria-disabled='true'] { opacity: 0.4; cursor: default; background: transparent; }
+@media (max-width: 480px) { .trail-buttons { display: none; } }
+/* Une moitié d'écran : tout tient dans la barre. « Page suivante » reste au clavier et à la souris (Alt + flèche). */
+@media (max-width: 860px) {
+  .trail-button:last-child { display: none; }
+  .space-tab { padding-left: 6px; padding-right: 6px; }
+  .nav-toggle { position: relative; inset: auto; }
+  .nav-toggle-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+}
 @media (min-width: 721px) {
   .layout.nav-hidden {
     grid-template-columns: minmax(0, 1fr);
@@ -147,22 +163,6 @@ main.content,
   .spaces-bar {
     padding: 8px 152px 8px 8px;
     min-height: 50px;
-  }
-  .space-tab {
-    padding-left: 9px;
-    padding-right: 9px;
-  }
-  .nav-toggle-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-  }
-  /* Repère du libellé caché ; annule la place que l'ancien bouton flottant prenait dans la page. */
-  .nav-toggle {
-    position: relative;
-    inset: auto;
   }
   .reminders {
     right: 8px;

@@ -30,6 +30,7 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
       { keys: 'F8', does: 'Aller au dernier avis affiché, par exemple pour choisir « Annuler ».' },
       { keys: 'Clic droit, Maj + F10', does: 'Dans un texte : couper, copier, coller, ou corriger un mot souligné en rouge. Sur une tâche : le menu de ses gestes.' },
       { keys: 'Alt + Page suivante ou précédente', does: 'Dans la fiche d’un élément : passer à la fiche suivante ou précédente de l’écran.' },
+      { keys: 'Alt + flèche gauche ou droite', does: 'Revenir à la page précédente, ou aller à la suivante. Les boutons de côté de la souris font de même.' },
       { keys: 'Tab, Maj + Tab', does: 'Passer à la commande suivante ou précédente.' },
       { keys: 'Échap', does: 'Fermer la fenêtre ou le menu ouvert.' },
     ],

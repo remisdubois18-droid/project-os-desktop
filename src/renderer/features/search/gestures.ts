@@ -37,7 +37,7 @@ export interface Gesture {
 }
 
 /** Gestes du cadre, sans page à eux : la fenêtre des favoris, le verrouillage, la fermeture de l'Espace de travail (D-1288). */
-export type FrameAct = 'favorites' | 'lock' | 'leave';
+export type FrameAct = 'favorites' | 'beside' | 'back' | 'lock' | 'leave';
 
 /** « Ajouter une rubrique » du projet affiché, une rubrique déjà cochée ou non ; réglages du panneau « Rappels » ; nouveautés de l'Aide. */
 export type GestureAction = { kind: 'add-space'; space?: string } | { kind: 'reminder-settings' } | { kind: 'news' } | { kind: 'frame'; act: FrameAct };
@@ -208,6 +208,8 @@ const ADD_SPACE = { label: 'Ajouter une rubrique au projet', words: 'rubrique on
 /** Gestes du cadre (D-1288) : dans cet ordre, ceux que `acts` permet. */
 const FRAME_GESTURES: readonly { act: FrameAct; label: string; words: string; where: string }[] = [
   { act: 'favorites', label: 'Choisir mes favoris', words: 'favori epingler etoile raccourci rubrique menu marque page', where: 'Menu de gauche' },
+  { act: 'beside', label: 'Regarder deux projets côte à côte', words: 'comparer deuxieme second fenetre ecran split partage simultane autre projet cote', where: 'Menu du projet' },
+  { act: 'back', label: 'Revenir à la page précédente', words: 'retour arriere precedent avant historique navigation derniere page fleche', where: 'En haut du menu' },
   { act: 'lock', label: 'Verrouiller l’Espace de travail', words: 'verrouiller verrou bloquer mot passe absence session proteger', where: 'Menu de gauche' },
   { act: 'leave', label: 'Fermer ou changer d’Espace de travail', words: 'quitter fermer changer sortir deconnecter espace travail autre', where: 'Menu de gauche' },
 ];

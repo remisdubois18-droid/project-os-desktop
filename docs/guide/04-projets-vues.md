@@ -72,6 +72,23 @@ Une information manque à la fiche d’une action, d’un risque ou du projet ? 
 **À savoir :** le champ paraît dans toutes les fiches de ce type. La méthode du projet change comme pour une rubrique ajoutée, et le
 retour en arrière est le même. Un calcul ou une référence à un autre élément se règle dans le [Studio](03-methodes-studio.md).
 
+### Regarder deux projets côte à côte
+
+Pour comparer deux projets, ou lire l’un pendant que vous remplissez l’autre :
+
+1. Ouvrez le projet où vous travaillez.
+2. En haut de son menu, cliquez **Regarder un autre projet à côté**, le bouton aux deux colonnes.
+3. Dans la seconde fenêtre, choisissez le projet à regarder dans la liste, puis ses rubriques dans **Menu**.
+
+La seconde fenêtre sert à lire : rien ne s’y modifie. Elle se met à jour quand vous changez quelque chose dans la première.
+**Ouvrir dans la fenêtre principale** y ouvre ce projet, sur la même rubrique.
+
+**À savoir :**
+
+- Le bouton paraît dès que vous avez deux projets actifs.
+- L’écran se partage en deux. Fermez la seconde fenêtre, et la première reprend sa place.
+- Pour exporter ou imprimer, passez par la fenêtre principale.
+
 ## Créer et modifier des actions
 
 Une action est un travail à faire, avec une personne et une échéance.

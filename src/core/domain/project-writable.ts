@@ -18,6 +18,17 @@ import { handedBackBannerText } from './relay-text';
 type TeamInput = { teamRights?: ProjectTeamRights | undefined };
 type WritableInput = Pick<Project, 'status'> & { copy?: true | undefined; handedBack?: Project['handedBack'] | undefined } & TeamInput;
 
+/** Projet montré par la fenêtre « à côté » (D-1393) : tout s'y lit, rien ne s'y change, quels que soient les droits de la personne. */
+export const shownBeside = <P extends TeamInput>(project: P): P => ({
+  ...project,
+  teamRights: {
+    owner: false,
+    rights: Object.fromEntries(TEAM_RUBRICS.map((r) => [r, 'read'])) as ProjectTeamRights['rights'],
+    closed: project.teamRights?.closed ?? { why: 'beside', at: null, removable: false, ...(project.teamRights ? { shared: true } : {}) },
+  },
+});
+export const isBeside = (project: TeamInput): boolean => project.teamRights?.closed?.why === 'beside';
+
 export const writesSomething = (team: ProjectTeamRights): boolean => team.owner || TEAM_RUBRICS.some((r) => team.rights[r] !== 'read');
 
 /** Vrai si la personne a ce droit sur cette rubrique ; toujours vrai pour un projet non partagé. Ne regarde pas l'état du projet. */
@@ -33,7 +44,7 @@ export function projectWritable(project: WritableInput, rubric?: TeamRubric, rig
 }
 
 /** Projet partagé avec une équipe : le service remplit `teamRights` pour lui seul. */
-export const isShared = (project: TeamInput): boolean => project.teamRights !== undefined;
+export const isShared = (project: TeamInput): boolean => project.teamRights !== undefined && (!isBeside(project) || project.teamRights.closed?.shared === true);
 
 /** Gestes du projet entier (clôturer, archiver, supprimer, changer de méthode) : au responsable, dans un projet partagé. */
 export const ownsProject = (project: TeamInput): boolean => project.teamRights === undefined || project.teamRights.owner;
@@ -51,6 +62,8 @@ export function closedNote({ why, at }: ClosedProject): string {
       return `Cet ordinateur ne fait plus partie de l’équipe${since}. Le projet s’y consulte seulement. Pour le modifier, ouvrez-le sur votre autre ordinateur.`;
     case 'waiting':
       return `L’équipe attend la réponse d’un administrateur pour cet ordinateur. ${KEPT}`;
+    case 'beside':
+      return 'Cette fenêtre montre le projet en lecture. Pour le modifier, ouvrez-le dans la fenêtre principale.';
   }
 }
 

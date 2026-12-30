@@ -41,8 +41,6 @@ const HelpPage = lazyScreen(() => import('../features/help/HelpPage'), 'HelpPage
 
 /** Rubriques où l'on choisit une personne (D-575) : responsable d'une demande, commanditaire d'un programme, rôles d'un projet neuf (D-696). */
 const PEOPLE_SECTIONS: ReadonlySet<string> = new Set(['requests', 'portfolio', ...PORTFOLIO_VIEWS.map((v) => v.key), 'all-tasks', 'studio-home', 'project-templates', 'work-templates']);
-const FRAME_ACTS: readonly FrameAct[] = ['favorites', 'lock', 'leave'];
-const FRAME_ACTS_UNLOCKED: readonly FrameAct[] = ['favorites', 'leave'];
 // Écran d'arrivée par défaut (« Mon travail ») et pages des projets : lus avec le cadre, sans attendre leur
 // premier affichage ni la lecture en tâche de fond (ouvrir un projet est le geste le plus courant).
 preloadScreen(MyWorkPage);
@@ -63,6 +61,8 @@ import { keepMenuShown, menuShown, onWindowSize, windowSize } from './menu-fold'
 import { appShortcut, newButton, projectSpaceButton, saveButton } from './shortcuts';
 import './espaces.css';
 import './titres-fixes.css';
+import { useBeside } from './beside/use-beside';
+import { TrailButtons, useTrail } from './TrailButtons';
 import { startLaunchReminder } from './launch-reminder';
 import { NavigationContext, type LeaveGuard, type Route } from './navigation';
 import { DueFlows } from '../features/flows/DueFlows';
@@ -171,10 +171,11 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
     bar.addEventListener('keydown', onKey);
     return () => bar.removeEventListener('keydown', onKey);
   }, []);
-  const go = (next: Route) => {
+  const goTo = (next: Route): Promise<boolean> => {
     setNavOpen(false);
-    void navigator.current!.go(next);
+    return navigator.current!.go(next);
   };
+  const go = (next: Route) => void goTo(next);
   const openEntry = (key: string) => {
     setNavOpen(false);
     const next = routeOf(key);
@@ -346,7 +347,13 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   };
 
   /** Gestes du cadre choisis dans « Rechercher ou demander ». */
-  const act = (what: FrameAct) => (what === 'favorites' ? setChoosingFavorites(true) : what === 'lock' ? lockWorkspaceNow() : void close());
+  const act = (what: FrameAct) => {
+    if (what === 'favorites') setChoosingFavorites(true);
+    else if (what === 'beside') beside.show();
+    else if (what === 'back') trail.go(-1);
+    else if (what === 'lock') lockWorkspaceNow();
+    else void close();
+  };
 
   const nav = {
     route,
@@ -381,6 +388,9 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
       : available.find((e) => e.key === activeKey)?.label;
   // DSA-05 (audit du 21/12/2026) : dans un projet, la rubrique affichée d'abord (« Kanban — Intranet — … »).
   const projectNav = useSyncExternalStore(subscribeProjectNav, currentProjectNav, currentProjectNav);
+  const trail = useTrail(route, projectNav, goTo);
+  const beside = useBeside(openProjectId, projects.data);
+  const acts: FrameAct[] = ['favorites', ...(beside.offered ? (['beside'] as const) : []), ...(trail.back ? (['back'] as const) : []), ...(canLock ? (['lock'] as const) : []), 'leave'];
   const tabName = openProjectId && projectNav?.projectId === openProjectId ? projectNav.activeLabel : undefined;
   useEffect(() => {
     document.title = [tabName, screenName, workspace.name, 'Project OS'].filter(Boolean).join(' — ');
@@ -498,6 +508,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           >
             <Sign kind="menu" /> <span className="nav-toggle-label">Menu</span>
           </button>
+          <TrailButtons trail={trail} />
           {/* Frise : nom de l'application en tête de la barre de gauche (cadre.css) ; déjà dans le titre de la fenêtre pour un lecteur d'écran. */}
           <span className="rail-brand" aria-hidden="true">
             {menuStyle === 'columns' ? SPACES.find((s) => s.key === space)?.label : 'Project OS'}
@@ -560,6 +571,11 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
                   <button type="button" className="sidebar-link" title="Ouvrir un autre projet" onClick={() => go({ kind: 'project-choice' })}>
                     Autre projet
                   </button>
+                  {beside.offered && (
+                    <button type="button" className="sidebar-link" aria-label="Regarder un autre projet à côté" title="Regarder un autre projet à côté, dans une seconde fenêtre" onClick={beside.show}>
+                      <Sign kind="beside" />
+                    </button>
+                  )}
                 </div>
               )}
               {/* Place vide, réservée au portail du menu du projet : React n'y rend rien lui-même. */}
@@ -673,7 +689,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           <RelayEndNotices />
           <LaunchHost onSearch={() => setSearchOpen(true)} />
           {searchOpen && (
-            <SearchWindow people={people} entries={available} acts={canLock ? FRAME_ACTS : FRAME_ACTS_UNLOCKED} onAct={act} onClose={() => setSearchOpen(false)} />
+            <SearchWindow people={people} entries={available} acts={acts} onAct={act} onClose={() => setSearchOpen(false)} />
           )}
           {shortcutsOpen && <ShortcutsWindow onClose={() => setShortcutsOpen(false)} />}
           <LentConfirmGate />

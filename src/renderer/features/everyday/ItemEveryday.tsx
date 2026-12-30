@@ -2,6 +2,7 @@
 import { useEffect } from 'react';
 import type { Item } from '../../../core/contracts/entities';
 import { itemLink } from '../../../core/ui/launch-request';
+import { besideBridge } from '../../api/beside';
 import { toApiError } from '../../api/client';
 import { CopyButton } from '../../components/CopyButton';
 import { useToast } from '../../components/toast';
@@ -15,7 +16,7 @@ export function ItemEveryday({ item }: { item: Item }) {
   const news = !!followed?.news;
   // La fiche est ouverte : ce que d'autres y ont fait est vu, y compris un changement qui arrive pendant la lecture.
   useEffect(() => {
-    if (news) void writeMyDay('myday.seen', { itemId: item.id }).catch(() => undefined);
+    if (news && !besideBridge()) void writeMyDay('myday.seen', { itemId: item.id }).catch(() => undefined);
   }, [news, item.id]);
   const follow = (on: boolean) =>
     void writeMyDay('myday.follow', { itemId: item.id, on }).then(
@@ -24,7 +25,7 @@ export function ItemEveryday({ item }: { item: Item }) {
     );
   return (
     <div className="item-everyday" data-testid="item-everyday">
-      {day.data && (
+      {day.data && !besideBridge() && (
         <Button size="sm" aria-pressed={!!followed} title={followed ? 'Ne plus suivre cette fiche' : 'Voir dans « Mon travail » ce que d’autres y changent'} onClick={() => follow(!followed)}>
           {followed ? 'Suivie' : 'Suivre'}
         </Button>

@@ -309,6 +309,13 @@ La plupart des images de ce guide montrent le menu **Complet**. Le [Départ rapi
 
 **À savoir :** votre choix reste sur ce poste. Un éditeur déjà ouvert et un formulaire déjà enregistré gardent leur présentation.
 
+### Revenir à la page précédente
+
+Dès la deuxième page ouverte, deux flèches paraissent à côté du bouton **Menu**. Cliquez **Page précédente** pour revenir d’où vous venez,
+**Page suivante** pour repartir. Un projet revient sur la rubrique que vous regardiez.
+
+Au clavier : **Alt + ←** et **Alt + →**. Les boutons de côté de la souris servent aussi. Sur une carte ou une date, ces touches la déplacent.
+
 ### Raccourcis clavier
 
 | Touches | Effet |
@@ -319,6 +326,7 @@ La plupart des images de ce guide montrent le menu **Complet**. Le [Départ rapi
 | Ctrl + S | Enregistrer la saisie en cours, mais jamais une décision, un visa (l’avis d’un relecteur) ou un vote |
 | Ctrl + 1 à 5 | Ouvrir **Ma journée**, **Portefeuille**, **Projet**, **Studio** ou **Paramètres** |
 | Ctrl + Maj + 1 à 8 | Dans un projet, ouvrir un des huit volets, dans l’ordre du menu |
+| Alt + ← ou → | Revenir à la page précédente, ou aller à la suivante |
 | Ctrl + / | Voir et chercher tous les raccourcis, sans quitter l’écran |
 | Ctrl + Z | Annuler le dernier geste |
 | Maj + F10 | Dans un texte : couper, copier, coller, ou corriger un mot |
@@ -424,6 +432,7 @@ Le projet s’ouvre sur son **Tableau de bord**. Un cadre **Commencez par** prop
 élément, planifier une réunion, compléter la fiche du projet. Chaque geste fait est coché. **Masquer** ferme le cadre.
 
 Pour regarder avant de commencer, cliquez **Ouvrir un projet d’exemple** dans **Mon travail**, tant que vous n’avez aucun projet.
+Ensuite, il reste dans **Projets**, sous **Autres façons de créer**.
 **Effacer l’exemple…**, en haut de ce projet, le retire pour de bon.
 
 Le type choisi donne la méthode : étapes, rubriques et documents déjà en place. Son nom est écrit sous les choix, et **Voir le détail**
