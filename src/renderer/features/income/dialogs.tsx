@@ -6,7 +6,7 @@ import { useId, useState } from 'react';
 import type { Item } from '../../../core/contracts/entities';
 import { isIsoDate } from '../../../core/domain/dates';
 import { formatAmount, formatMoney, roundAmount } from '../../../core/finance/format';
-import { askMoney, daysBilled, daysToBill, invoiceDays, leftOf, receiveMoney, type FundingRow, type IncomeConfig, type IncomeOverview, type PaymentRow } from '../../../core/income';
+import { askMoney, daysBilled, daysToBill, invoiceDays, leftOf, overOf, receiveMoney, type FundingRow, type IncomeConfig, type IncomeOverview, type PaymentRow } from '../../../core/income';
 import { call, withBatch } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Money } from '../../components/money';
@@ -38,6 +38,8 @@ export function ReceiveDialog({ ctx, config, currency, today, row, item, onClose
   const [last, setLast] = useState(false);
   const amount = readAmount(sum);
   const left = row.amount === null || amount === null ? null : leftOf(row.amount, row.received + amount);
+  // Dit, jamais refusé : un versement plus fort que prévu existe, une faute de frappe aussi (D-1413).
+  const over = row.amount === null || amount === null ? 0 : overOf(row.amount, row.received + amount);
   const future = isIsoDate(date) && date > today;
   const dated = config.payments.receivedOnField !== undefined;
   const save = async () => {
@@ -66,6 +68,11 @@ export function ReceiveDialog({ ctx, config, currency, today, row, item, onClose
         <FormField label="Reçue le" htmlFor={`${id}-date`} required error={future ? NOT_PASSED : undefined}>
           <input id={`${id}-date`} type="date" max={today} value={date} onChange={(e) => setDate(e.target.value)} />
         </FormField>
+      )}
+      {over > 0 && (
+        <p className="income-warn" role="status">
+          C’est <Money value={over} currency={currency} /> de plus que le montant attendu. Vérifiez la somme avant de la noter.
+        </p>
       )}
       {left !== 0 && (
         <>

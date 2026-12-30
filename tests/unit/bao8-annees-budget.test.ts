@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { BudgetExtra, BudgetOutlookGroup, BudgetSummary } from '../../src/core/contracts/api/finance';
 import type { FieldValues, Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { budgetExportDocument, computeBudget, resolveFinanceConfig, withRecommendedFinance } from '../../src/core/finance';
+import { budgetExportDocument, computeBudget, elsewhereText, resolveFinanceConfig, withRecommendedFinance } from '../../src/core/finance';
 import { simpleMethod_1_3_0 as simpleMethod } from '../../src/core/methods/builtin';
 
 let savedTz: string | undefined;
@@ -207,6 +207,39 @@ describe('égalité : pour chaque colonne, la somme des rangées égale les tota
     for (const g of s.outlook!.byYear.filter((x) => x.count === 0)) {
       expect([g.label, g.totals.committed, g.totals.actual, g.forecast, g.toCommit, g.toPay, g.variance]).toEqual([g.label, 0, 0, 0, 0, 0, 0]);
     }
+  });
+});
+
+describe('un payé plus grand que le coût final de son année (D-1412)', () => {
+  const invoice = (line: string, amount: number, paidDate: string) => ({ [`id-${line}`]: { sources: [{ itemId: `f-${line}`, kind: 'invoice' as const, amount, date: paidDate, paidDate }] } });
+  const A = item('B-1', { date_commande: '2026-03-01', montant_prevu: 15000, montant_realise: 15000 });
+  const B = item('B-2', { date_commande: '2027-02-01', montant_prevu: 8000, montant_realise: 8000 });
+  const told = (s: BudgetSummary) => s.outlook!.byYear.map((g) => [g.label, g.totals.actual, g.forecast, elsewhereText(g, 'actual', (n) => `${n} €`)]);
+
+  it('la rangée dit d’où vient l’écart ; les sommes ne changent pas', () => {
+    const s = run([A, B], { lines: { ...invoice('B-1', 15000, '2026-05-01'), ...invoice('B-2', 8000, '2026-12-15') } });
+    expect(told(s)).toEqual([['2026', 23000, 15000, 'dont 8000 € pour des lignes de 2027'], ['2027', 0, 8000, null]]);
+    expect(s.outlook!.explanations.find((e) => e.key === 'by_year')!.text).toMatch(/même quand elle est commandée ou payée une autre année\.$/);
+    const { doc } = budgetExportDocument({ summary: s, projectName: 'Refonte', projectCode: 'PRJ', today: '2026-06-01', footer: '' });
+    const years = doc.tables.find((t) => /^Par année/.test(t.heading ?? ''))!;
+    expect(years.columns.at(-1)).toBe('Lignes d’une autre année');
+    expect(years.rows.map((r) => r.at(-1)!.replace(/\s/g, ' '))).toEqual(['Montant payé : dont 8 000,00 € pour des lignes de 2027', '—']);
+  });
+  it('rien n’est dit quand le coût final couvre le payé, et la colonne du fichier n’existe pas', () => {
+    const s = run([{ ...A, fields: { ...A.fields, montant_realise: 2000 } }, B], { lines: { ...invoice('B-1', 2000, '2026-05-01'), ...invoice('B-2', 8000, '2026-12-15') } });
+    expect(told(s).map((r) => r[3])).toEqual([null, null]);
+    const { doc } = budgetExportDocument({ summary: s, projectName: 'Refonte', projectCode: 'PRJ', today: '2026-06-01', footer: '' });
+    expect(doc.tables.find((t) => /^Par année/.test(t.heading ?? ''))!.columns).not.toContain('Lignes d’une autre année');
+  });
+  it('plusieurs origines, ligne sur plusieurs années, ligne sans date', () => {
+    const C = item('B-3', { date_commande: '2028-02-01', montant_prevu: 500, montant_realise: 500 });
+    const D = item('B-4', { montant_prevu: 700, montant_realise: 700 });
+    expect(told(run([B, C], { lines: { ...invoice('B-2', 8000, '2026-12-15'), ...invoice('B-3', 500, '2026-12-15') } }))[0]).toEqual(['2026', 8500, 0, 'pour des lignes d’autres années']);
+    expect(told(run([TWO_YEARS], { lines: invoice('B-1', 3000, '2026-12-15') }))[0]).toEqual(['2026', 3000, 0, 'pour des lignes d’année non connue']);
+    expect(told(run([D], { lines: invoice('B-4', 700, '2026-12-15') }))[0]).toEqual(['2026', 700, 0, 'pour des lignes sans date']);
+    // Un avoir de l'année rend la part des autres lignes plus grande que le total.
+    const less = { ...A, fields: { ...A.fields, montant_prevu: 0, montant_realise: -3000 } };
+    expect(told(run([less, B], { lines: invoice('B-2', 8000, '2026-12-15') }))[0]).toEqual(['2026', 5000, 0, 'y compris 8000 € pour des lignes de 2027']);
   });
 });
 

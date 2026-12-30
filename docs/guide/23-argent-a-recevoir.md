@@ -56,7 +56,7 @@ si plusieurs clients paient au temps passé.
 2. Vérifiez la somme et la date, puis cliquez sur **Noter la somme**.
 
 Une somme peut arriver en plusieurs fois : chaque arrivée s’ajoute à la précédente. Quand le montant est atteint, la ligne est terminée.
-Si rien d’autre ne viendra, cochez la case qui le dit.
+Si rien d’autre ne viendra, cochez la case qui le dit. Si la somme dépasse le montant attendu, la fenêtre le dit et vous laisse la noter.
 
 ## Remettre un justificatif
 
@@ -72,4 +72,5 @@ justificatif à remettre dans les 30 jours. S’il y a les deux, le rappel dit l
 
 - Le logiciel n’encaisse rien et n’envoie aucune facture. Il ne remplace pas une comptabilité.
 - Il ne convertit pas les sommes à recevoir. Écrivez-les toutes avec taxes, ou toutes sans taxes, comme le budget du projet.
+- À la clôture du projet, les sommes encore attendues peuvent rester dans les [suites](24-reserves-visites-suites.md#suites-du-projet).
 - Seul le total reçu est gardé dans la fiche. Le détail de chaque arrivée se lit dans l’historique.

@@ -5,6 +5,8 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { closureRemaining, closureRemainingLines } from '../../src/core/domain/closure-remaining';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
 import { followupDeadlines, followupDraft, followupProposals, followupsOverview, followupType, followupWritable, resolveFollowupsConfig, validateFollowupsConfig, withRecommendedFollowups } from '../../src/core/followups';
+import { withRecommendedIncome } from '../../src/core/income';
+import { vatOf } from '../../src/core/vat';
 import { blankMethod } from '../../src/core/methods/builtin';
 import { phasesMethod_1_15_0 } from '../../src/core/methods/builtin/phases-1.15.0';
 import { phasesMethod_1_16_0 } from '../../src/core/methods/builtin/phases-1.16.0';
@@ -73,6 +75,48 @@ describe('ce que la clôture propose', () => {
     const read = (a: string, b: string) => followupProposals(def, twice, [item('risque', 'Toit', { a, b })], [], TODAY);
     expect(new Set(read('2027-05-01', '2028-05-01').map((p) => p.key)).size).toBe(2);
     expect(read('2027-05-01', '2027-05-01').map((p) => p.sources.length)).toEqual([1]);
+  });
+  it('une facture à payer, son reste et son échéance ; payée, annulée ou soldée en plusieurs fois, elle n’y est pas (D-1411)', () => {
+    const due = item('facture', 'Peinture', { montant: 1200, retenue_garantie: 60, date_echeance: '2027-01-31' }, 'recue');
+    expect(offered([due])).toMatchObject([
+      { kind: 'autre', title: 'Facture à payer : Peinture', due: '2027-01-31', detail: expect.stringMatching(/Reste à payer : 1\s140,00 €\.$/), sources: [due.id] },
+      { kind: 'somme', title: 'Retenue de garantie à rendre : Peinture', due: null, detail: expect.stringMatching(/Montant retenu : 60,00 €\.$/) },
+    ]);
+    const paid = item('facture', 'Payée', { montant: 100, date_paiement: '2026-12-01' }, 'payee');
+    const dropped = item('facture', 'Annulée', { montant: 100 }, def.workflows.find((w) => w.key === 'cycle_facture')!.states.find((x) => x.category === 'cancelled')!.key);
+    expect(offered([paid, dropped])).toEqual([]);
+    expect(offered([item('facture', 'Sans montant', {}, 'recue')])).toMatchObject([{ title: 'Facture à payer : Sans montant', detail: expect.stringContaining('Montant non écrit.') }]);
+  });
+  it('un avoir pas encore réglé se dit comme une somme à recevoir du fournisseur', () => {
+    expect(offered([item('facture', 'Retour', { montant: -80, outil_avoir: true }, 'recue')])).toMatchObject([{ title: 'Avoir à régler : Retour', detail: expect.stringMatching(/^Avoir .*À recevoir du fournisseur : 80,00 €\.$/) }]);
+  });
+  it('TVA gérée : ce qui reste à payer se dit en TTC, comme sur l’écran des factures', () => {
+    const vat = vatOf({ outil_tva_suivi: 'ht', outil_tva_saisie: 'ht', outil_tva_taux: 20 });
+    expect(followupProposals(def, config, [item('facture', 'Peinture', { montant: 100 }, 'recue')], [], TODAY, vat)).toMatchObject([{ detail: expect.stringContaining('Reste à payer : 120,00 € TTC.') }]);
+  });
+  it('argent à recevoir : la somme attendue, le justificatif d’abord, et le solde accordé que rien ne prévoit', () => {
+    const d = withRecommendedIncome(def);
+    const read = (items: Item[]) => followupProposals(d, config, items, [], TODAY).map((p) => [p.title, p.due, p.detail.split(/\. (?=Reste|Accordé|À remettre|Montant)/).slice(1).join(' | ').replace(/\s/g, ' ')]);
+    const granted = item('financement', 'Subvention', { montant: 10000 }, 'accorde');
+    const line = (title: string, fields: FieldValues, state = 'demandee') => item('somme_a_recevoir', title, { financement: granted.id, ...fields }, state);
+    expect(read([granted, line('Acompte', { montant: 4000, deja_recu: 4000 }, 'recue'), line('Solde', { montant: 6000, deja_recu: 1000, attendue_le: '2027-03-01' })])).toEqual([['Somme à recevoir : Solde', '2027-03-01', 'Reste à recevoir : 5 000,00 €, attendu le 01/03/2027.']]);
+    expect(read([granted, line('Solde', { montant: 10000, attendue_le: '2027-03-01', justificatif_avant: '2027-02-01' })])).toEqual([['Justificatif à remettre : Solde', '2027-02-01', 'À remettre avant le 01/02/2027 | Reste à recevoir : 10 000,00 €, attendu le 01/03/2027.']]);
+    expect(read([granted, line('Acompte', { montant: 4000, deja_recu: 4000 }, 'recue')])).toEqual([['Solde à recevoir : Subvention', null, 'Accordé et pas encore reçu : 6 000,00 €.']]);
+    expect(read([granted, line('Reste', {})])).toEqual([['Somme à recevoir : Reste', null, 'Montant non écrit.']]);
+    // Rien d'accordé, ou tout reçu : rien à attendre.
+    const asked = item('financement', 'Demandée', { montant: 500 }, 'demande');
+    expect(read([asked, item('somme_a_recevoir', 'Attendue', { financement: asked.id, montant: 500 }, 'prevue'), item('financement', 'Soldé', { montant: 900 }, 'solde')])).toEqual([]);
+    // Le justificatif suit la même règle, sauf si une somme est déjà versée.
+    const proof = (fields: FieldValues) => read([asked, item('somme_a_recevoir', 'Avance', { financement: asked.id, montant: 500, justificatif_avant: '2027-02-01', ...fields }, 'prevue')]).map((r) => r[0]);
+    expect([proof({}), proof({ deja_recu: 200 })]).toEqual([[], ['Justificatif à remettre : Avance']]);
+    expect(read([item('financement', 'Participation', {}, 'accorde')])).toEqual([['Solde à recevoir : Participation', null, 'Montant non écrit.']]);
+  });
+  it('un avoir côté recettes se rend, et ne grossit pas le solde à recevoir', () => {
+    const d = withRecommendedIncome(def);
+    const granted = item('financement', 'Subvention', { montant: 10000 }, 'accorde');
+    const line = (title: string, montant: number) => item('somme_a_recevoir', title, { financement: granted.id, montant }, 'demandee');
+    const titles = (items: Item[]) => followupProposals(d, config, items, [], TODAY).map((p) => [p.title, p.detail.replace(/\s/g, ' ').split('. ').at(-1)]);
+    expect(titles([granted, line('Versement', 10000), line('Trop facturé', -500)])).toEqual([['Avoir à rendre : Trop facturé', 'À rendre : 500,00 €.'], ['Somme à recevoir : Versement', 'Reste à recevoir : 10 000,00 €.']]);
   });
   it('un élément déjà relié à une suite n’est pas proposé deux fois', () => {
     const open = item('reserve', 'Joint', {}, 'ouverte');

@@ -31,7 +31,7 @@ import type { PrintDocument, PrintTable } from '../documents/print-html';
 import type { PrintWorkbookCell, PrintWorkbookTyped } from '../documents/print-workbook';
 import { linkedPiecesText } from './budget';
 import { lineAlertText } from './budget-transfers';
-import { budgetPlannedDate, paidOverrunAlertKind, plannedSplitSignal } from './budget-outlook';
+import { budgetPlannedDate, elsewhereText, paidOverrunAlertKind, plannedSplitSignal } from './budget-outlook';
 import { BUDGET_OVERRUN_END_LABEL, BUDGET_OVERRUN_GESTURE_LABEL, BUDGET_OVERRUN_LOOSE, overrunActor, overrunDay, overrunGestureLabel, overrunPresentText, overrunStepText, type BudgetOverrunEpisode, type BudgetOverrunSection } from './budget-overruns';
 import { riskLevelText } from '../risks/register';
 import { formatMoney, roundAmount } from './format';
@@ -286,11 +286,24 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
     blocks.push({ heading: counted('Alertes', alerts.length), columns: ['Niveau', 'Message'], rows: alerts });
 
     // Année : clé d'un groupe d'année (`String(année)`) écrite en nombre entier ; « Sans année » reste du texte.
-    const outlookGroup = (heading: string, header: string, groups: BudgetOutlookGroup[], years = false): Block => ({
-      heading,
-      columns: [header, 'Lignes', ...measures.map((m) => m.label), ...cols.map((c) => c.label)],
-      rows: groups.map((g) => [years && /^\d+$/.test(g.key) ? numeric(Number(g.key)) : text(g.label), numeric(g.count), ...measures.map((m) => money(g.totals[m.key as keyof BudgetAmounts])), ...cols.map((c) => money(g[c.key]))]),
-    });
+    const outlookGroup = (heading: string, header: string, groups: BudgetOutlookGroup[], years = false): Block => {
+      const away = groups.map((g) => measures.flatMap((m) => {
+          const t = elsewhereText(g, m.key, (n) => `${formatMoney(n)} ${currency}`);
+          return t ? [`${m.label} : ${t}`] : [];
+        }).join(' ; '));
+      const told = away.some((t) => t !== '');
+      return {
+        heading,
+        columns: [header, 'Lignes', ...measures.map((m) => m.label), ...cols.map((c) => c.label), ...(told ? ['Lignes d’une autre année'] : [])],
+        rows: groups.map((g, i) => [
+          years && /^\d+$/.test(g.key) ? numeric(Number(g.key)) : text(g.label),
+          numeric(g.count),
+          ...measures.map((m) => money(g.totals[m.key as keyof BudgetAmounts])),
+          ...cols.map((c) => money(g[c.key])),
+          ...(told ? [text(away[i] || null)] : []),
+        ]),
+      };
+    };
     if (o) {
       blocks.push(outlookGroup('Par année', 'Année', o.byYear, true));
       if (o.natureConfigured) blocks.push(outlookGroup('Par nature', 'Nature', o.byNature));
