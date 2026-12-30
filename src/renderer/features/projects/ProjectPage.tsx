@@ -41,6 +41,7 @@ import { BaselinesTab, hasChangeType } from './BaselinesTab';
 import { CockpitView } from './CockpitView';
 import { CopyBanner, CopyItemView, CopyItemsTable, CopyProjectSheet } from './copy';
 import { copyScopeCount, isCopy, methodHeaderLabel, methodHeaderTitle } from './copy-text';
+import { canAddSpaceTo } from './recent-projects';
 import { PhaseStepper, PhasesTab } from './PhasesTab';
 import { ItemEditor, type EditorTarget } from './ItemEditor';
 import { ModulePanels } from './module-panels';
@@ -66,7 +67,7 @@ import { createDeletedItemsLoader } from './deleted-items';
 import { useRecordRecent } from './use-record-recent';
 import { plural } from '../../components/text';
 import { followupReadOnlyReason } from '../../../core/followups/config';
-import { closedNote, hasItemRight, itemReadOnlyReason, itemRightNote, ownsProject, projectWritable } from '../../../core/domain/project-writable';
+import { closedNote, hasItemRight, itemReadOnlyReason, itemRightNote, projectWritable } from '../../../core/domain/project-writable';
 import { teamTabNote } from '../../../core/domain/team-tabs';
 import { absorbingModule } from '../../../core/ui/register-views';
 import { groupedCreateTypes, primaryCreateType } from './create-menu';
@@ -370,7 +371,7 @@ export function ProjectPage({
     setReopen(null);
     setEditor({ mode: 'edit', itemId: reopen.itemId });
   }, [reopen, followed]);
-  const canAddSpace = !!ctx && !isCopy(ctx.project) && projectWritable(ctx.project) && ownsProject(ctx.project);
+  const canAddSpace = !!ctx && canAddSpaceTo(ctx.project);
   // Publier coûte une affectation : refait à chaque nouveau contexte ou menu, sans comparer.
   useEffect(() => {
     if (ctx) publishProjectNav({ projectId: ctx.project.id, projectName: ctx.project.name, groups, activeLabel, raidMissing: missingRaidParts(ctx.method.definition), openTab: (tab) => openTabRef.current(tab), addSpace: canAddSpace ? (space) => setAddingSpace(space ? [space] : []) : undefined });
@@ -463,7 +464,7 @@ export function ProjectPage({
         });
       }}
       onAddSpace={canAddSpace ? () => afterLeaveGuards(() => setAddingSpace([])) : undefined}
-      favorite={favorites && menuTab && canBeFavorite(menuTab.key) ? { on: favorites.has(menuTab.key), toggle: () => void favorites.toggle(menuTab.key, menuTab.label) } : undefined}
+      favorite={favorites && menuTab && canBeFavorite(menuTab.key) ? { on: favorites.has(menuTab), toggle: () => void favorites.toggle(menuTab) } : undefined}
     />
   );
 

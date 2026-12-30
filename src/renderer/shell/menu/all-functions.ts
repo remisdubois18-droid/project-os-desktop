@@ -45,6 +45,8 @@ export interface FunctionLine {
   entry?: string;
   /** Rubrique du projet où elle mène, si ce projet l'a. */
   tab?(nav: CurrentProjectNav): string | undefined;
+  /** Rubrique de l'application où elle se prépare, tant que le projet ne la montre pas. */
+  before?: string;
   /** Rubrique à ajouter au projet quand elle manque. */
   space?: keyof typeof SPACE_NAMES;
 }
@@ -58,6 +60,7 @@ const PROJECT_LINES: readonly FunctionLine[] = PROJECT_GESTURES.map((g) => ({
   ...(isRecent(g) ? { since: g.since! } : {}),
   tab: (nav) => (nav.raidMissing?.some((part) => part === g.space) ? undefined : g.tab(nav.groups)),
   ...(g.space ? { space: g.space } : {}),
+  ...(g.before ? { before: g.before } : {}),
 }));
 
 const needOfEntry = (key: string): NeedKey => OF_ENTRY[key] ?? OF_PART[spaceOfEntry(menuEntryOf(key))];

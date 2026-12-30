@@ -94,7 +94,8 @@ export function FunctionsHelp({ from }: { from?: string | null }) {
   const id = useId();
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
-  const projects = useQuery(() => call('projects.list', { status: ['active'] }), []).data ?? [];
+  const active = useQuery(() => call('projects.list', { status: ['active'] }), []).data;
+  const projects = active ?? [];
   const [asked, setAsked] = useState('');
   const read = useQuery(async () => (asked ? navOf(asked) : ((await readRecentNavs())[0] ?? null)), [asked], neverChanges).data ?? null;
   // Le projet d'avant n'ouvre plus rien pendant que le nouveau se lit.
@@ -118,7 +119,7 @@ export function FunctionsHelp({ from }: { from?: string | null }) {
         {projects.length > 0 && (
           <FormField label="Ouvrir les fonctions d’un projet dans" htmlFor={`${id}-p`}>
             <select id={`${id}-p`} value={asked || (project?.projectId ?? '')} onChange={(e) => setAsked(e.target.value)}>
-              {!asked && !project && <option value="">Chargement…</option>}
+              {!asked && !project && <option value="">Choisir un projet</option>}
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -131,6 +132,7 @@ export function FunctionsHelp({ from }: { from?: string | null }) {
       <p className="sr-only" role="status">
         {query.trim() ? plural(found.length, 'fonction trouvée', 'fonctions trouvées', 'Aucune fonction trouvée') : ''}
       </p>
+      {active?.length === 0 && <p className="muted small">Les fonctions d’un projet s’ouvrent dès que vous en avez un.</p>}
       {found.length === 0 && <p className="muted">Aucune fonction ne répond à « {query.trim()} ». Essayez un autre mot, ou cherchez dans le guide.</p>}
       {[{ key: 'nouveau', title: 'Nouveautés' } as const, ...NEEDS].map((n) => {
         // Une nouveauté est aussi rangée à sa place : une recherche ne la montre qu'une fois.
@@ -139,7 +141,8 @@ export function FunctionsHelp({ from }: { from?: string | null }) {
         const shown = open.has(n.key) || query.trim() !== '';
         return (
           <details
-            key={n.key}
+            // Un autre mot rouvre un groupe replié à la main : ses réponses ont changé.
+            key={`${n.key} ${query.trim()}`}
             data-need={n.key}
             open={shown}
             onToggle={(e) => {
@@ -188,14 +191,15 @@ function FunctionLink({ line, project }: { line: FunctionLine; project: CurrentP
     </li>
   );
   if (line.entry) return link(() => nav.navigate(routeOf(line.entry!)));
+  const tab = project && line.tab?.(project);
+  if (project && tab) return link(() => nav.navigate({ kind: 'project', projectId: project.projectId, tab }));
+  const { space, before } = line;
+  if (before) return link(() => nav.navigate(routeOf(before)), `(à préparer dans « ${labelOfEntry(before)} »)`);
   if (!project) return <li>{line.label}</li>;
-  const tab = line.tab?.(project);
-  if (tab) return link(() => nav.navigate({ kind: 'project', projectId: project.projectId, tab }));
-  const { space } = line;
-  if (!space)
+  if (!space || !project.addSpace)
     return (
       <li>
-        {line.label} <span className="muted small">(pas dans la méthode de ce projet)</span>
+        {line.label} <span className="muted small">(pas dans ce projet)</span>
       </li>
     );
   return link(() => {

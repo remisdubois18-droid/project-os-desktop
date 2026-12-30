@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { MenuFavoritesSchema } from '../../src/core/ui/layout';
 import { everySpace } from '../../src/renderer/features/projects/projectNavAdapter';
 import type { CurrentProjectNav } from '../../src/renderer/features/projects/current-project-nav';
-import { canBeFavorite, projectEntries, projectFavoriteKey, readProjectFavorite } from '../../src/renderer/shell/menu/project-favorites';
+import { canBeFavorite, favoritesIn, projectEntries, projectFavoriteKey, readProjectFavorite } from '../../src/renderer/shell/menu/project-favorites';
 
 const ID = '0198a1b2-1111-7000-8000-00000000abcd';
 const nav: CurrentProjectNav = {
@@ -29,6 +29,12 @@ describe('D-1417 : favoris d’un projet', () => {
       { key: projectFavoriteKey(ID, 'view:kanban'), label: 'Kanban', project: 'Refonte du portail' },
     ]);
     expect(canBeFavorite('proposals')).toBe(false);
+  });
+
+  it('une rubrique réunie retrouve le favori choisi dans le menu « Complet »', () => {
+    const merged: CurrentProjectNav = { ...nav, groups: [{ key: 'risques', label: 'Risques et décisions', tabs: [{ key: 'tab:changes', label: 'Changements', views: [{ key: 'tab:changes' }, { key: 'view:changements' }] }] }] };
+    expect(favoritesIn(merged).map((e) => [readProjectFavorite(e.key)!.tab, e.label])).toEqual([['tab:changes', 'Changements'], ['view:changements', 'Changements']]);
+    expect(projectEntries(merged)).toHaveLength(1);
   });
 
   it('se garde avec les autres favoris, sans migration', () => {

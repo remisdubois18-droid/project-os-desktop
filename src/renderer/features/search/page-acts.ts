@@ -8,7 +8,7 @@ import { matchScore } from './gestures';
 import { queryWords } from '../../../core/ui/request-words';
 
 /** Où les pages posent leurs gestes (docs/ergonomie/MODELES_ECRAN.md) : en-tête, emplacements communs, barres d'outils. */
-export const ACT_ZONES = ['.page-actions', '.page-export', '.page-header-actions', '[class$="-toolbar"]', '[class*="-toolbar "]', '[class$="-filters"]', '.kanban-filter-row', '[data-testid="view-tools"]', '[data-testid="list-filters"]'].join();
+export const ACT_ZONES = ['.create-group', '.page-actions', '.page-export', '.page-header-actions', '[class$="-toolbar"]', '[class*="-toolbar "]', '[class$="-filters"]', '.kanban-filter-row', '[data-testid="view-tools"]', '[data-testid="list-filters"]'].join();
 /** Une aide, pas une liste : les gestes de la page passent devant, ils ne prennent pas la place des autres. */
 const ACTS_MAX = 3;
 export const PAGE_ACT_WHERE = 'Sur cette page';
@@ -26,21 +26,28 @@ const AROUND: readonly (readonly [RegExp, string])[] = [
   [/^affichage/i, 'colonne regrouper grouper trier vue affichage'],
   [/^couleur/i, 'colorer surligner condition'],
   [/^import/i, 'importer excel csv fichier'],
-  [/^(nouve|ajouter|creer|créer)/i, 'ajouter creer nouveau nouvelle'],
+  [/^(\+|nouve|ajouter|creer|créer)/i, 'ajouter creer nouveau nouvelle'],
 ];
 
 const nameOf = (b: HTMLButtonElement): string => (b.getAttribute('aria-label') ?? b.innerText).replace(/\s+/g, ' ').trim();
-const usable = (b: HTMLButtonElement): boolean => !b.disabled && b.getAttribute('aria-disabled') !== 'true' && b.getClientRects().length > 0 && !b.closest('[inert], dialog, [role="dialog"], [role="tablist"], table');
+const usable = (b: HTMLButtonElement): boolean => !b.disabled && b.getAttribute('aria-disabled') !== 'true' && b.getClientRects().length > 0 && !b.closest('[inert], dialog, [role="dialog"], [role="tablist"], .kanban-people, table');
 
-/** Boutons nommés que la page montre maintenant ; un même nom n'est proposé qu'une fois. */
+/** L'en-tête de la page : ses gestes n'y sont qu'une fois, et passent devant ceux d'une liste. */
+const HEAD = '.create-group, .page-actions, .page-export, .page-header-actions';
+
+/** Boutons nommés que la page montre maintenant. Un nom porté par plusieurs boutons (une carte par marché…) n'est pas proposé : rien ne dit
+ * lequel la personne veut. Celui de l'en-tête l'est quand même, s'il est seul. */
 export function readPageActs(page: ParentNode | null = document.getElementById('contenu')): PageAct[] {
-  const found = new Map<string, PageAct>();
-  for (const zone of page?.querySelectorAll(ACT_ZONES) ?? [])
-    for (const button of zone.querySelectorAll('button')) {
-      const name = nameOf(button);
-      if (/\p{L}{3}/u.test(name) && !found.has(name) && usable(button)) found.set(name, { name, button });
-    }
-  return [...found.values()];
+  const buttons = new Set([...(page?.querySelectorAll(ACT_ZONES) ?? [])].flatMap((zone) => [...zone.querySelectorAll('button')]));
+  const found = new Map<string, HTMLButtonElement[]>();
+  for (const button of buttons) {
+    const name = nameOf(button);
+    if (/\p{L}{3}/u.test(name) && usable(button)) found.set(name, [...(found.get(name) ?? []), button]);
+  }
+  return [...found].flatMap(([name, same]) => {
+    const [button, ...others] = same.length === 1 ? same : same.filter((b) => b.closest(HEAD));
+    return button && others.length === 0 ? [{ name, button }] : [];
+  });
 }
 
 /** Gestes de la page qui répondent à tous les mots écrits, le nom avant les mots voisins. */

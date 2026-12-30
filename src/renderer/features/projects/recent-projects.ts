@@ -3,11 +3,14 @@
  * derniers projets ouverts : leurs espaces et rubriques, rangés par la même règle que le menu du projet (`projectNavGroups`).
  * Lecture seule, faite quand la fenêtre s'ouvre hors d'un projet ; un projet qui ne se lit pas est laissé de côté.
  */
-import type { ProjectSummary } from '../../../core/contracts/entities';
+import type { Project, ProjectSummary } from '../../../core/contracts/entities';
+import { ownsProject, projectWritable } from '../../../core/domain/project-writable';
 import { withProjectBoards } from '../../../core/domain/project-boards';
 import { typesWithTrait } from '../../../core/domain/method-model';
+import { missingRaidParts } from '../../../core/raid/config';
 import { call } from '../../api/client';
 import type { CurrentProjectNav } from './current-project-nav';
+import { isCopy } from './copy-text';
 import { projectNavGroups } from './projectNavAdapter';
 import { getLook } from '../../shell/looks';
 import { projectTabs } from '../registry';
@@ -24,6 +27,8 @@ export function pickRecent(recent: readonly string[], active: readonly ProjectSu
 }
 
 const nothing = () => undefined;
+/** Une rubrique s'ajoute à un projet entier, ouvert, par la personne qui en change la méthode (D-783). */
+export const canAddSpaceTo = (project: Project): boolean => !isCopy(project) && projectWritable(project) && ownsProject(project);
 
 /** Espaces et rubriques d'un projet qui n'est pas à l'écran ; aucun pour un projet archivé ou à la corbeille. */
 export async function navOf(projectId: string): Promise<CurrentProjectNav | null> {
@@ -40,7 +45,7 @@ export async function navOf(projectId: string): Promise<CurrentProjectNav | null
     copy: !!detail.project.copy,
     merged: getLook('menu') !== 'full',
   });
-  return { projectId, projectName: detail.project.name, groups, openTab: nothing };
+  return { projectId, projectName: detail.project.name, groups, raidMissing: missingRaidParts(method.definition), openTab: nothing, ...(canAddSpaceTo(detail.project) ? { addSpace: nothing } : {}) };
 }
 
 export async function readRecentNavs(): Promise<CurrentProjectNav[]> {

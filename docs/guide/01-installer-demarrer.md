@@ -203,7 +203,7 @@ Le menu du projet est décrit au [chapitre 4](04-projets-vues.md).
 |---|---|
 | **Pour commencer** | Les cinq parties et le menu du projet, en quelques lignes |
 | **Comment faire…** | Les gestes courants, pas à pas |
-| **Toutes les fonctions** | Tout ce que fait Project OS, rangé par besoin, avec un lien vers chaque fonction |
+| **Toutes les fonctions** | Tout ce que fait Project OS, rangé par besoin, avec un lien pour y aller |
 | **Comprendre les champs** | Le sens des mots et des champs |
 | **Raccourcis** | Tous les raccourcis clavier |
 | **Guide complet** | Ce guide |
