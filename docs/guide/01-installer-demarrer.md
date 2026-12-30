@@ -139,10 +139,13 @@ L’application est rangée en **cinq parties**. Chacune a ses rubriques, toujou
 | **Studio** | Votre façon de gérer les projets | **Modèles**, **Méthodes**, **Charte** |
 | **Paramètres** | Les réglages et les services branchés | Trois groupes : **Application**, **Services branchés**, **Avancé** |
 
-Au départ, deux groupes de **Portefeuille** sont fermés. Cliquez sur leur nom pour les ouvrir :
+Au départ, trois groupes de **Portefeuille** sont fermés. Cliquez sur leur nom pour les ouvrir :
 
 - **Suivi commun** : **Registre des décisions**, **Risques et problèmes**, **Fournisseurs et marchés**.
+- **Planifier et décider** : huit vues, décrites au [chapitre 7](07-portefeuille.md).
 - **Personnes et moyens** : **Liste des personnes**, **Matériel et salles**, **Équipe**.
+
+Dans **Paramètres**, **Services branchés** et **Avancé** s’ouvrent de même.
 
 ### La barre de gauche
 
@@ -302,7 +305,7 @@ Sauf dans **Complet**, des rubriques qui se ressemblent n’en font plus qu’un
 
 Dans un projet, cela vaut quand sa méthode a une liste nommée **Changements** ou **Livrables** qui montre tout. Une liste d’un autre nom, comme **Carnet de produit**, garde sa rubrique.
 
-Les images de ce guide montrent le menu **Complet**. Avec **Groupes à ouvrir**, une rubrique que vous ne voyez pas est dans un groupe fermé. **Rechercher ou demander** l’ouvre aussi.
+La plupart des images de ce guide montrent le menu **Complet**. Le [Départ rapide](00-depart-rapide.md) montre **Groupes à ouvrir**. Avec **Groupes à ouvrir**, une rubrique que vous ne voyez pas est dans un groupe fermé. **Rechercher ou demander** l’ouvre aussi.
 
 **À savoir :** votre choix reste sur ce poste. Un éditeur déjà ouvert et un formulaire déjà enregistré gardent leur présentation.
 
