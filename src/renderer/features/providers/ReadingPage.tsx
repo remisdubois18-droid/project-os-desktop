@@ -117,7 +117,7 @@ function AccessDialog({ state, app, onClose, onDone }: { state: ReadingState; ap
           <label className="checkbox-row" htmlFor={`${uid}-propose`}>
             <input id={`${uid}-propose`} type="checkbox" checked={propose} onChange={(e) => choose(() => setPropose(e.target.checked))} />
             <span>
-              <strong>Laisser {name} proposer des changements</strong> : un nouvel élément, un titre, une description, une échéance, un responsable ou un état. Vous acceptez ou refusez chacun, dans « Propositions » du projet.
+              <strong>Laisser {name} proposer des changements</strong> : un nouvel élément, un titre, une description, une échéance, un responsable, un état, un autre champ ou un lien entre deux éléments. {name} lit alors aussi les états possibles, et le nom et les choix des champs. Vous acceptez ou refusez chaque changement, dans « Propositions » du projet.
             </span>
           </label>
         </fieldset>
@@ -268,8 +268,11 @@ function AppCard({ state, app, onChoose, onCut, onDone }: { state: ReadingState;
           <p data-testid="reading-propose">
             {access.propose ? `${READER_LABELS[app]} peut proposer des changements. Vous acceptez ou refusez chacun.` : `${READER_LABELS[app]} ne peut que lire.`}
           </p>
+          {access.propose && !access.fields && (
+            <p className="small muted">Pour que {READER_LABELS[app]} propose aussi de remplir les autres champs, ouvrez « Changer ce choix… » et redonnez votre accord : il lira leur nom et leurs choix.</p>
+          )}
           {access.propose && app === 'claude' && access.hasCode && (
-            <p className="small muted">Claude lit, mais dit qu’il ne peut pas proposer ? Son fichier est plus ancien : enregistrez-le de nouveau et réinstallez-le.</p>
+            <p className="small muted">Claude lit, mais dit qu’il ne peut pas proposer, relier ou remplir un champ ? Son fichier est plus ancien : enregistrez-le de nouveau et réinstallez-le.</p>
           )}
           {app === 'claude' ? <ClaudeSteps access={access} onDone={onDone} /> : <ChatGptSteps access={access} found={state.chatGptFound} onDone={onDone} />}
           <div className="providers-actions">

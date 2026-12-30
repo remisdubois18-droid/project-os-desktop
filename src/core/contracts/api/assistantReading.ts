@@ -44,6 +44,8 @@ export interface ReaderAccess {
   projectIds: string[];
   classes: DataClassKey[];
   propose: boolean;
+  /** Son accord couvre aussi les autres champs (D-1356) ; faux pour un accord plus ancien, à refaire. */
+  fields: boolean;
   at: string | null;
   by: string | null;
   /** Un code a été donné : l'application peut se présenter. */
