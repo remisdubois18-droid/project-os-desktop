@@ -10,7 +10,7 @@ import { findType } from '../../src/core/domain/method-model';
 import { planSheetSync } from '../../src/core/connectors';
 import { buildPlan, readTable } from '../../src/core/imports';
 import { boardContentFromSource } from '../../src/core/domain/board-copy';
-import { addCreditNote, creditNoteFields, CREDIT_FIELD, leftOnInvoice, payInvoice, payPart, priceCredits, typeForItem, type GestureCall } from '../../src/core/procurement';
+import { addCreditNote, creditNoteFields, CREDIT_FIELD, leftOnInvoice, payInvoice, paymentMention, payPart, priceCredits, typeForItem, type GestureCall } from '../../src/core/procurement';
 import { ITEM_VAT, PROJECT_VAT, vatOf } from '../../src/core/vat';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { passerCommande } from '../helpers/achats';
@@ -49,6 +49,8 @@ it('un avoir garde la commande, le marché et la ligne de la facture, et vient e
   let s = await summary();
   const row = s.pieces.find((p) => p.id === made.id)!;
   expect(row).toMatchObject({ credit: true, typeLabel: 'Avoir', amount: -200, net: -200, withoutOrder: false });
+  expect(paymentMention(row!, new Set(['facture']))).toBe('Pas encore réglé');
+  expect(paymentMention({ ...row!, paidDate: '2026-12-01' }, new Set(['facture']))).toBe('Réglé le 01/12/2026');
   expect(s.invoices.find((f) => f.id === made.id)).toMatchObject({ toPay: -200, left: -200, paid: false });
   expect(s.contracts[0]).toMatchObject({ invoiced: 750 });
   // Comme une facture : rien n'est rendu tant que l'avoir n'est pas réglé.
