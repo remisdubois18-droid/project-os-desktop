@@ -1,6 +1,7 @@
 /** CONTRAT DE MODULE « suppliers » (D-786 à D-788 ; UC-18, UC-21) : l'annuaire des fournisseurs, commun à tous les projets. */
 import { z } from 'zod';
 import { isSupplierEmail, isSupplierName, supplierKey, supplierName, SUPPLIER_ADDRESS_MAX, SUPPLIER_CONTACT_MAX, SUPPLIER_EMAIL_MAX, SUPPLIER_NAME_MAX, SUPPLIER_NOTES_MAX, SUPPLIER_OTHER_NAMES_MAX, SUPPLIER_PHONE_MAX } from '../../suppliers';
+import type { SupplierChange } from '../../suppliers/right';
 import type { SharedHistory } from '../../team/history';
 import { idSchema, revSchema, type ModuleApi } from './common';
 
@@ -48,6 +49,10 @@ export const suppliersParams = {
   'suppliers.add': z.strictObject({ ...card, restoring: z.boolean().optional() }),
   /** Renommer garde l'ancien nom parmi les autres écritures : les projets s'y retrouvent. */
   'suppliers.update': z.strictObject({ id: idSchema, rev: revSchema, ...card }),
+  /** Fiches changées par d'autres et pas encore vues, pour qui suit des achats (D-1207). */
+  'suppliers.changes': z.strictObject({}),
+  /** « J'ai vu », jusqu'au repère rendu avec la liste : ce qui est arrivé depuis reste à voir. */
+  'suppliers.changesSeen': z.strictObject({ to: z.string().max(100_000) }),
   /** Une fiche par nom qui n'en a pas encore ; les autres sont ignorés. */
   'suppliers.addNames': z.strictObject({ names: z.array(name).min(1).max(SUPPLIERS_ADDED_MAX) }),
   /** « C'est le même » : ce nom désigne aussi cette fiche. */
@@ -60,7 +65,10 @@ export const suppliersParams = {
 
 export interface SuppliersResults {
   'suppliers.history': SharedHistory;
-  'suppliers.list': { suppliers: SupplierCard[]; inTeam: boolean };
+  /** `mayWrite` : dans une équipe, les administrateurs et qui a reçu d'eux le droit « Fournisseurs » (D-1207) ; `admins` : à qui le demander. */
+  'suppliers.list': { suppliers: SupplierCard[]; inTeam: boolean; mayWrite: boolean; admins: string[] };
+  'suppliers.changes': { changes: SupplierChange[]; to: string };
+  'suppliers.changesSeen': { ok: true };
   'suppliers.add': SupplierCard;
   'suppliers.update': SupplierCard;
   'suppliers.addNames': { added: SupplierCard[] };

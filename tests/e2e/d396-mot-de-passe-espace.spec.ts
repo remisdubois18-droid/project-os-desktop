@@ -27,7 +27,9 @@ test('mot de passe courant refusé, indicateur, puis clé renouvelée au changem
     await expect(strength).toContainText('phrase de quatre mots');
     await page.locator('#ws-password2').fill('azertyuiop12');
     await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
-    await expect(page.getByRole('alert').filter({ hasText: 'trop courant' })).toBeVisible();
+    // D-1315 : lue une fois, avec le champ où le clavier est revenu.
+    await expect(page.locator('#ws-password')).toBeFocused();
+    await expect(page.locator('#ws-password-error')).toContainText('trop courant');
     await expect(page.locator('.sidebar-ws-name')).toHaveCount(0);
     await page.locator('#ws-password').fill('girafe cartable orage velours');
     await expect(strength).toHaveAttribute('data-password-strength', 'bon');

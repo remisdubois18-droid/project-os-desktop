@@ -108,6 +108,15 @@ export function savedSourceSettings(saved: SavedMappingSource): ImportSettings {
   return out;
 }
 
+/**
+ * Réglages de lecture utilisables sur ce classeur (D-1317) : la feuille enregistrée n'y est plus (onglet « Janvier » devenu « Février »),
+ * la feuille ouverte sert à sa place et l'écart est dit. Les colonnes, elles, se retrouvent toujours par leur nom.
+ */
+export function readableSource(reading: ImportSettings, source: { sheets: readonly string[]; sheet: string | null }): { reading: ImportSettings; warnings: string[] } {
+  if (reading.sheet === undefined || source.sheet === null || source.sheets.includes(reading.sheet)) return { reading, warnings: [] };
+  return { reading: { ...reading, sheet: source.sheet }, warnings: [`La feuille « ${reading.sheet} » n’est pas dans ce classeur : la feuille « ${source.sheet} » est lue à sa place. Vérifiez que c’est la bonne.`] };
+}
+
 /** Paramètres d'aperçu complets : réglages de lecture, correspondance par index, correspondances de valeurs enregistrées. */
 export function settingsFromSaved(saved: SavedMappingSource, applied: AppliedSavedMapping): ImportSettings {
   const settings: ImportSettings = { ...savedSourceSettings(saved), mapping: applied.mapping };

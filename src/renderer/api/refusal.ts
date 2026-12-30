@@ -21,3 +21,6 @@ export function refusalText(refused: Refused): string {
   const { title, lines } = refusal(refused);
   return [title, ...lines].join(' ');
 }
+
+/** Un autre membre de l'équipe porte déjà ce nom : la personne peut le garder, en le sachant (D-1211). */
+export const saysSharedName = (e: { details?: unknown }): boolean => (e.details as { reason?: unknown } | undefined)?.reason === 'shared_name';

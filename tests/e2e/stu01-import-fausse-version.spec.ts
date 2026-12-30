@@ -98,6 +98,7 @@ test('STU-01 — fichier de méthode forgé, non signé : aperçu prudent, saisi
   await ouvrirProjet(page, 'Projet suivi');
   await ongletProjet(page, 'Fiche projet');
   const cible = page.locator('.migration-targets li', { hasText: 'Version 2.0.0' });
+  await page.getByText('Autres réglages du projet').click();
   await expect(cible).toContainText('importée d’un fichier');
   await expect(cible.locator('.badge-warning', { hasText: 'importée d’un fichier' })).toBeVisible();
 });

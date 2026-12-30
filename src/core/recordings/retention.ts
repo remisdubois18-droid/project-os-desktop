@@ -3,11 +3,12 @@
  * une règle absente ne supprime rien ; aucun minimum légal n'est codé (le responsable de l'espace fixe la durée selon
  * la finalité et la justifie). Fonctions pures : l'application est toujours explicite.
  *
- * D-421 (SEC-N15, choix du propriétaire du 17/12/2026 : « laisser le choix à l'utilisateur mais par défaut proposer
- * 12 mois ») : à la mise en route des enregistrements, une durée de **12 mois** est **proposée** (présélectionnée,
- * modifiable, « sans limite » compris) ; rien n'est réglé ni effacé tant que la personne ne l'a pas validée.
+ * D-421 (SEC-N15, choix du propriétaire du 17/12/2026 : « laisser le choix à l'utilisateur ») et D-1251 (son choix du
+ * 30/12/2026 : « 6 mois à partir du moment où le compte rendu est fait ») : à la mise en route des enregistrements, une durée de
+ * **6 mois après le compte rendu** est **proposée** (présélectionnée, modifiable, « sans limite » compris) ; rien n'est réglé ni
+ * effacé tant que la personne ne l'a pas validée.
  */
-import type { RetentionDue, RetentionKind, RetentionRule } from '../contracts/api/recordings';
+import type { RetentionDue, RetentionKind, RetentionRule, RetentionStart } from '../contracts/api/recordings';
 
 export const RETENTION_LABELS: Record<RetentionKind, string> = {
   audio: 'Audio des enregistrements',
@@ -16,11 +17,42 @@ export const RETENTION_LABELS: Record<RetentionKind, string> = {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Durée proposée à la mise en route (D-421) : 12 mois, comptés 365 jours (la règle se compte en jours). */
-export const RETENTION_DEFAULT_DAYS = 365;
-export const RETENTION_DEFAULT_LABEL = '12 mois';
+/** Durée proposée à la mise en route (D-1251) : 6 mois, comptés 180 jours (la règle se compte en jours ; jamais plus de 6 mois). */
+export const RETENTION_DEFAULT_DAYS = 180;
 /** Justification proposée avec la durée par défaut, modifiable (la justification reste obligatoire). */
-export const RETENTION_DEFAULT_JUSTIFICATION = 'Durée proposée par Project OS (12 mois), acceptée à la mise en route des enregistrements.';
+export const RETENTION_DEFAULT_JUSTIFICATION = 'Durée proposée par Project OS (6 mois après le compte rendu), acceptée à la mise en route des enregistrements.';
+
+const YEAR_DAYS = 365;
+
+/** Durée d'une règle en toutes lettres : « 6 mois », « 12 mois », « 2 ans », sinon en jours. */
+export function retentionLength(days: number): string {
+  if (days === RETENTION_DEFAULT_DAYS) return '6 mois';
+  if (days === YEAR_DAYS) return '12 mois';
+  return days % YEAR_DAYS === 0 ? `${days / YEAR_DAYS} ans` : days === 1 ? '1 jour' : `${days} jours`;
+}
+
+/** Durée et départ d'une règle : « 6 mois après le compte rendu » (D-1251), « 30 jours ». */
+export const retentionSpan = (days: number, from: RetentionStart): string => `${retentionLength(days)}${from === 'minutes' ? ' après le compte rendu' : ''}`;
+export const RETENTION_DEFAULT_LABEL = retentionSpan(RETENTION_DEFAULT_DAYS, 'minutes');
+
+/**
+ * Départ de la durée d'un son ou d'un texte (D-1251). Règle `minutes` : la première publication du compte rendu, qu'une correction
+ * publiée plus tard ne repousse pas ; sans compte rendu, ou si l'enregistrement est ajouté ensuite, l'ajout de l'enregistrement : la
+ * garde a toujours une fin. Le texte part avec le son : son départ est celui de l'enregistrement, pas celui de sa dernière version. Une
+ * exception : un son transcrit alors que cette durée est déjà passée (`firstTextAt`, première version encore gardée). Sa durée part alors de
+ * la transcription : un texte ne naît jamais échu, ce qui l'effacerait à l'ouverture suivante.
+ */
+export function retentionStartOf(
+  rule: { from: RetentionStart; days: number | null },
+  item: { createdAt: string; recordedAt: string; minutesAt: string | null; firstTextAt?: string | null },
+): { at: string; since: RetentionDue['since'] } {
+  if (rule.from === 'created') return { at: item.createdAt, since: 'created' };
+  const published = item.minutesAt !== null && Date.parse(item.minutesAt) >= Date.parse(item.recordedAt);
+  const at = published ? item.minutesAt! : item.recordedAt;
+  const due = retentionDueAt(at, rule.days);
+  if (item.firstTextAt && due !== null && Date.parse(item.firstTextAt) >= Date.parse(due)) return { at: item.firstTextAt, since: 'created' };
+  return { at, since: published ? 'minutes' : item.minutesAt === null ? 'no_minutes' : 'created' };
+}
 
 /**
  * Mise en route à proposer (D-421) : aucune des deux règles n'a encore été choisie (ni durée, ni « sans limite »). Dès
@@ -31,13 +63,13 @@ export function retentionChoicePending(retention: Record<RetentionKind, Pick<Ret
 }
 
 /**
- * Échéance d'un élément (D-421) : instant à partir duquel la règle le supprime (créé + durée) ; `null` sans durée. Un élément
+ * Échéance d'un élément (D-421) : instant à partir duquel la règle le supprime (départ + durée) ; `null` sans durée. Un élément
  * est supprimé par la première application de la règle **après** cet instant (à l'ouverture de l'espace si l'application
  * automatique est activée, sinon quand la règle est appliquée à la main).
  */
-export function retentionDueAt(createdAt: string, days: number | null): string | null {
+export function retentionDueAt(startAt: string, days: number | null): string | null {
   if (days === null) return null;
-  const t = Date.parse(createdAt);
+  const t = Date.parse(startAt);
   return Number.isNaN(t) ? null : new Date(t + days * DAY_MS).toISOString();
 }
 
@@ -50,40 +82,48 @@ export function dayFr(iso: string): string {
 export function retentionDueSentence(due: RetentionDue, now: Date): string {
   const day = dayFr(due.dueAt);
   const past = Date.parse(due.dueAt) <= now.getTime();
+  // Sans compte rendu, la phrase le dit : le publier repousse la date (D-1251).
+  const why = due.since === 'minutes' ? retentionSpan(due.days, 'minutes') : due.since === 'no_minutes' ? `${retentionLength(due.days)} après l’ajout de l’enregistrement, car aucun compte rendu n’est publié` : null;
+  const late = `durée de conservation dépassée depuis le ${day}${why ? ` (${why})` : ''}`;
   if (due.automatic) {
     return past
-      ? `durée de conservation dépassée depuis le ${day} : effacement à la prochaine ouverture de l’Espace de travail.`
-      : `effacement prévu le ${day} (conservation de ${due.days} jours), à la première ouverture de l’Espace de travail après cette date.`;
+      ? `${late} : effacement à la prochaine ouverture de l’Espace de travail.`
+      : `effacement prévu le ${day} (${why ?? `conservation de ${due.days} jours`}), à la première ouverture de l’Espace de travail après cette date.`;
   }
   const manual = 'effacement quand la règle sera appliquée (rubrique « Enregistrements » ; l’effacement automatique n’est pas activé).';
-  return past ? `durée de conservation dépassée depuis le ${day} : ${manual}` : `durée de conservation atteinte le ${day} (${due.days} jours) : ${manual}`;
+  return past ? `${late} : ${manual}` : `durée de conservation atteinte le ${day} (${why ?? `${due.days} jours`}) : ${manual}`;
 }
 
 /**
  * Durée de conservation dite aux participants (D-1247) : tirée des règles en vigueur, elle ne peut pas les contredire. Sans règle, la
- * phrase le dit au lieu de promettre une durée.
+ * phrase le dit au lieu de promettre une durée. Une durée qui part du compte rendu dit aussi ce qui se passe sans lui (D-1251).
  */
-export function noticeDurationSentence(retention: Record<RetentionKind, { days: number | null; auto: unknown }>): string {
+export function noticeDurationSentence(retention: Record<RetentionKind, NoticeRule>): string {
   const { audio, transcript } = retention;
-  const length = (days: number) => (days === RETENTION_DEFAULT_DAYS ? RETENTION_DEFAULT_LABEL : days % RETENTION_DEFAULT_DAYS === 0 ? `${days / RETENTION_DEFAULT_DAYS} ans` : days === 1 ? '1 jour' : `${days} jours`);
-  const one = (what: string, r: { days: number | null; auto: unknown }) =>
-    r.days === null ? `Aucune durée n’est fixée pour ${what.toLowerCase()} : il est gardé jusqu’à ce que le responsable le supprime.` : `${what} est gardé ${length(r.days)}, puis effacé${r.auto ? '' : ' par le responsable'}.`;
+  const one = (what: string, r: NoticeRule) =>
+    r.days === null ? `Aucune durée n’est fixée pour ${what.toLowerCase()} : il est gardé jusqu’à ce que le responsable le supprime.` : `${what} est gardé ${retentionSpan(r.days, r.from)}, puis effacé${r.auto ? '' : ' par le responsable'}.`;
   if (audio.days === null && transcript.days === null) return 'Aucune durée n’est fixée : le son et le texte sont gardés jusqu’à ce que le responsable les supprime.';
-  if (audio.days !== null && audio.days === transcript.days && !audio.auto === !transcript.auto) return `Le son et le texte sont gardés ${length(audio.days)}, puis effacés${audio.auto ? '' : ' par le responsable'}.`;
-  return `${one('Le son', audio)} ${one('Le texte', transcript)}`;
+  const same = audio.days !== null && audio.days === transcript.days && audio.from === transcript.from && !audio.auto === !transcript.auto;
+  const said = same ? `Le son et le texte sont gardés ${retentionSpan(audio.days!, audio.from)}, puis effacés${audio.auto ? '' : ' par le responsable'}.` : `${one('Le son', audio)} ${one('Le texte', transcript)}`;
+  return [audio, transcript].some((r) => r.days !== null && r.from === 'minutes') ? `${said} ${RETENTION_WITHOUT_MINUTES}` : said;
 }
 
-/** Date limite : un élément créé strictement avant elle serait supprimé ; `null` sans règle (rien n'est supprimé). */
+type NoticeRule = { days: number | null; from: RetentionStart; auto: unknown };
+
+/** Ce que devient la durée sans compte rendu (D-1251) : dite aux participants et au moment du choix. */
+export const RETENTION_WITHOUT_MINUTES = 'Sans compte rendu publié, ou si l’enregistrement arrive après lui, la durée part du jour où l’enregistrement est ajouté dans Project OS.';
+
+/** Date limite : un élément dont la durée part strictement avant elle serait supprimé ; `null` sans règle (rien n'est supprimé). */
 export function retentionCutoff(days: number | null, now: Date): Date | null {
   if (days === null) return null;
   return new Date(now.getTime() - days * DAY_MS);
 }
 
-/** Éléments qui seraient supprimés : créés avant la date limite et pas encore supprimés. */
-export function retentionCandidates<T extends { createdAt: string; deletedAt: string | null }>(items: readonly T[], days: number | null, now: Date): T[] {
+/** Éléments qui seraient supprimés : durée partie avant la date limite et pas encore supprimés. */
+export function retentionCandidates<T extends { startAt: string; deletedAt: string | null }>(items: readonly T[], days: number | null, now: Date): T[] {
   const cutoff = retentionCutoff(days, now);
   if (!cutoff) return [];
-  return items.filter((i) => !i.deletedAt && new Date(i.createdAt).getTime() < cutoff.getTime());
+  return items.filter((i) => !i.deletedAt && new Date(i.startAt).getTime() < cutoff.getTime());
 }
 
 /** Problèmes d'une règle saisie (justification exigée quand une durée est fixée). */
@@ -94,7 +134,7 @@ export function retentionRuleProblems(days: number | null, justification: string
 
 /** Rappels affichés dans l'écran des réglages (information ; aucune règle juridique). */
 export const RECORDING_NOTES = [
-  'À la mise en route des enregistrements, une durée de conservation de 12 mois est proposée. Vous pouvez choisir une autre durée, ou aucune limite. Rien n’est réglé ni supprimé tant que vous n’avez pas validé. Sans règle, rien n’est supprimé. Project OS n’applique aucun « minimum légal » : la durée se fixe selon la finalité, par le responsable de l’Espace de travail.',
+  'À la mise en route des enregistrements, une durée de conservation de 6 mois après le compte rendu est proposée. Sans compte rendu publié, elle part du jour où l’enregistrement est ajouté. Vous pouvez choisir une autre durée, ou aucune limite. Rien n’est réglé ni supprimé tant que vous n’avez pas validé. Sans règle, rien n’est supprimé. Project OS n’applique aucun « minimum légal » : la durée se fixe selon la finalité, par le responsable de l’Espace de travail.',
   'Appliquer une règle de conservation supprime les éléments de l’Espace de travail ; une sauvegarde déjà faite n’est pas modifiée. Le texte d’une transcription est effacé de la base (effacement sécurisé). Un fichier audio est supprimé par le système de fichiers, sans écrasement de ses octets sur le disque.',
   'L’application automatique d’une règle n’est jamais activée sans votre accord. À la mise en route, sa case est proposée décochée. Cochée, elle s’active à la validation si rien ne dépasse déjà la durée. Sinon, le responsable l’active après avoir vu l’aperçu. Elle s’applique ensuite à chaque ouverture de l’Espace de travail, tracée dans l’historique. Modifier la règle la désactive.',
   'Si l’accord d’enregistrement d’une réunion est retiré ou refusé, son audio et sa transcription ne peuvent pas être envoyés. Un accord d’envoi n’y change rien. Les enregistrements déjà faits restent sur ce poste : l’écran propose de les supprimer.',

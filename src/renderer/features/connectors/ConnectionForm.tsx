@@ -163,7 +163,7 @@ export function ConnectionForm({ existing, tool = false, onDone, onCancel }: { e
   const touched = useRef(false);
   const snapshot = JSON.stringify([projectId, kind, label, filePath, transport, remoteKind, sourceValues, auth, username, allowInsecure, timeoutSeconds, typeKey, idColumn, sheet, fields, calendar, calendarDirection]);
   const savedSnapshot = useRef(snapshot);
-  // Les suggestions chargées automatiquement ne sont pas une saisie à perdre.
+  // Les suggestions chargées automatiquement ne sont pas une saisie à perdre, celles d'un outil comprises : `onChangeCapture` marque la vraie saisie (D-1317).
   if (!touched.current) savedSnapshot.current = snapshot;
   useDirtyGuard(() => touched.current && snapshot !== savedSnapshot.current);
   const cancel = () => { if (!busy) afterLeaveGuards(onCancel); };
@@ -398,7 +398,7 @@ export function ConnectionForm({ existing, tool = false, onDone, onCancel }: { e
             <input id={`${uid}-url`} value={filePath} onChange={(e) => setFilePath(e.target.value)} placeholder="https://…" />
           </FormField>
           {/* Emplacement du sous-formulaire d'une source (tranche CF0) : vide, rempli par la tranche de chaque genre. */}
-          {SourceForm && <SourceForm value={sourceValues} onChange={(v) => { touched.current = true; setSourceValues(v); }} idBase={`${uid}-source`} catalog={catalog.data ?? []} />}
+          {SourceForm && <SourceForm value={sourceValues} onChange={setSourceValues} idBase={`${uid}-source`} catalog={catalog.data ?? []} />}
           <div className="connectors-grid">
             <FormField label="Authentification" htmlFor={`${uid}-auth`}>
               <select id={`${uid}-auth`} value={auth} onChange={(e) => setAuth(e.target.value as WebdavAuth)}>

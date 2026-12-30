@@ -1,7 +1,6 @@
 /**
- * D-421 (SEC-N15 ; choix du propriétaire du 17/12/2026 : « laisser le choix à l'utilisateur mais par défaut proposer
- * 12 mois ») — parcours réel dans l'application assemblée :
- * 1. rubrique « Enregistrements », espace neuf : le bloc « Combien de temps garder les enregistrements ? » propose 12 mois,
+ * D-421 (SEC-N15) et D-1251 (choix du propriétaire du 30/12/2026 : 6 mois à partir du compte rendu) — parcours réel dans l'application assemblée :
+ * 1. rubrique « Enregistrements », espace neuf : le bloc « Combien de temps garder les enregistrements ? » propose 6 mois après le compte rendu,
  *    cochés d'avance ; rien n'est réglé avant « Valider cette durée » (« Règle en vigueur : aucune ») ;
  * 2. une autre durée (2 jours) est choisie et validée : les deux règles sont enregistrées, le bloc ne revient plus ;
  * 3. un son importé dit sa date d'effacement prévue ;
@@ -28,7 +27,7 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   );
 }
 
-test('conservation : 12 mois proposés, choix validé, date d’effacement, sauvegardes après effacement', async () => {
+test('conservation : 6 mois après le compte rendu proposés, choix validé, date d’effacement, sauvegardes après effacement', async () => {
   test.skip(!!process.env.PROJECT_OS_E2E_EXECUTABLE, 'application installée : l’horloge des essais ne peut pas y être décalée (aiguillage d’essai ignoré)');
   const s = sandbox();
   const clockFile = join(s.root, 'decalage-horloge.txt');
@@ -48,15 +47,15 @@ test('conservation : 12 mois proposés, choix validé, date d’effacement, sauv
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
     const { meeting } = await api<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'Comité de pilotage', date: '2026-10-01' });
 
-    // 1. Premier réglage : 12 mois cochés d'avance, rien n'est réglé tant que ce n'est pas validé.
+    // 1. Premier réglage : 6 mois cochés d'avance, rien n'est réglé tant que ce n'est pas validé.
     const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Enregistrements');
     const first = page.locator('[data-retention-first]');
     await expect(first).toBeVisible();
-    await expect(first.getByRole('radio', { name: '12 mois (proposé)' })).toBeChecked();
+    await expect(first.getByRole('radio', { name: '6 mois après le compte rendu (proposé)' })).toBeChecked();
     await expect(first.getByRole('radio', { name: 'Une autre durée' })).not.toBeChecked();
     await expect(first.getByRole('radio', { name: 'Sans limite : rien n’est effacé' })).not.toBeChecked();
-    await expect(first.getByLabel('Pourquoi cette durée (obligatoire)')).toHaveValue(/12 mois/);
+    await expect(first.getByLabel('Pourquoi cette durée (obligatoire)')).toHaveValue(/6 mois après le compte rendu/);
     await expect(first.getByRole('checkbox', { name: /Effacer automatiquement ce qui dépasse cette durée/ })).not.toBeChecked();
     for (const k of ['audio', 'transcript']) await expect(page.locator(`[data-retention="${k}"]`)).toContainText('aucune (rien n’est supprimé)');
     await first.scrollIntoViewIfNeeded();
@@ -64,15 +63,15 @@ test('conservation : 12 mois proposés, choix validé, date d’effacement, sauv
 
     // 2. Une autre durée : justification exigée, puis validée ; effacement automatique laissé décoché (application à la main).
     await first.getByRole('radio', { name: 'Une autre durée' }).check();
-    await first.getByLabel('Durée en jours').fill('2');
+    await first.getByLabel('Durée en jours, après le compte rendu').fill('2');
     await expect(first.getByLabel('Pourquoi cette durée (obligatoire)')).toHaveValue('');
     await first.getByRole('button', { name: 'Valider cette durée' }).click();
     await expect(first.getByRole('alert')).toContainText('incomplète');
     await first.getByLabel('Pourquoi cette durée (obligatoire)').fill('Le temps de rédiger le compte rendu');
     await first.getByRole('button', { name: 'Valider cette durée' }).click();
-    await expect(page.locator('[data-retention-first-done]')).toContainText('Choix enregistré : 2 jours pour le son et pour les transcriptions.');
+    await expect(page.locator('[data-retention-first-done]')).toContainText('Choix enregistré : 2 jours après le compte rendu, pour le son et pour les transcriptions.');
     await expect(page.locator('[data-retention-first]')).toHaveCount(0);
-    for (const k of ['audio', 'transcript']) await expect(page.locator(`[data-retention="${k}"]`)).toContainText('2 jours — « Le temps de rédiger le compte rendu »');
+    for (const k of ['audio', 'transcript']) await expect(page.locator(`[data-retention="${k}"]`)).toContainText('2 jours après le compte rendu — « Le temps de rédiger le compte rendu »');
 
     // 3. Un son importé dit sa date d'effacement prévue.
     await api(page, 'recordings.setNotice', { notice: NOTICE });
@@ -81,7 +80,7 @@ test('conservation : 12 mois proposés, choix validé, date d’effacement, sauv
     await page.getByLabel('Projet', { exact: true }).selectOption({ label: 'Refonte intranet' });
     await page.getByLabel('Réunion', { exact: true }).selectOption({ index: 1 });
     const card = page.locator('[data-recording="comite.wav"]');
-    await expect(card.locator('[data-retention-due="audio"]')).toContainText(/Son\s: durée de conservation atteinte le \d\d\/\d\d\/\d{4} \(2 jours\)\s: effacement quand la règle sera appliquée/);
+    await expect(card.locator('[data-retention-due="audio"]')).toContainText(/Son\s: durée de conservation atteinte le \d\d\/\d\d\/\d{4} \(2 jours après l’ajout de l’enregistrement, car aucun compte rendu n’est publié\)\s: effacement quand la règle sera appliquée/);
     await card.scrollIntoViewIfNeeded();
     await shot(page, 'd421-02-date-effacement');
 

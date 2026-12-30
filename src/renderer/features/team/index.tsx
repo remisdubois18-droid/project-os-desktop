@@ -1,7 +1,7 @@
 /** Module d'interface « team » (D-536) : rubrique « Équipe », bandeau, avis, et partage d'un projet dans sa Fiche. */
 import type { FeatureModule } from '../types';
 import { lazyScreen } from '../../components/lazy-screen';
-import { ItemPresence } from './Presence';
+import { ItemPresence, OpenedBy } from './Presence';
 import { PresenceBeat } from './presence-store';
 import { ProjectTeamCard } from './ProjectTeamCard';
 import { ItemReview } from './review/ItemReview';
@@ -24,5 +24,6 @@ export const teamFeature: FeatureModule = {
     { key: 'team-review', order: 5, placement: 'status', render: (ctx) => <ItemReview ctx={ctx} /> },
     { key: 'team-presence', order: 6, placement: 'status', render: (ctx) => <ItemPresence key={ctx.item.id} ctx={ctx} /> },
   ],
+  openedBy: (ctx) => <OpenedBy key={ctx.itemId} ctx={ctx} />,
   projectSheetPanels: [{ key: 'team', order: 5, render: (ctx) => <ProjectTeamCard project={ctx.project.project} /> }],
 };

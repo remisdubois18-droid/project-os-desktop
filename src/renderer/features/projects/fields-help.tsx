@@ -306,7 +306,7 @@ export function FieldsHelp({ type, method }: { type?: ObjectTypeDef | undefined;
       <section aria-labelledby={tRegles}>
         <h3 id={tRegles}>Dans tous les formulaires</h3>
         <ul className="plain-list">
-          <li>Un champ suivi d’une astérisque (*) est obligatoire : la fiche ne s’enregistre pas tant qu’il est vide.</li>
+          <li>Un champ suivi d’un astérisque (*) est obligatoire : la fiche ne s’enregistre pas tant qu’il est vide.</li>
           <li>Un champ marqué « calculé » est rempli par l’application ; vous ne le saisissez pas.</li>
           <li>La phrase sous le nom d’un champ explique quoi saisir ; elle vient de votre méthode.</li>
           <li>Une section repliée s’ouvre d’un clic ; une erreur la déplie d’elle-même.</li>

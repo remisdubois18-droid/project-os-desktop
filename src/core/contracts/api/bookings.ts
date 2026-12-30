@@ -143,6 +143,10 @@ export const bookingsParams = {
   'bookings.dismissCancelNotice': z.strictObject({ id: idSchema }),
   /** Réservations à venir de la personne d'ici dont la salle ou le matériel a été retiré de la liste (EQ-8). */
   'bookings.inRetired': z.strictObject({}),
+  /** Réservations à venir de la personne, faites avant l'équipe, que ses collègues ne voient pas alors qu'ils voient la salle (D-1210). */
+  'bookings.hiddenFromTeam': z.strictObject({}),
+  /** Les montre à toute l'équipe ; `busy` : « Occupé » remplace leur motif. */
+  'bookings.showToTeam': z.strictObject({ busy: z.boolean() }),
 };
 
 export interface BookingsResults {
@@ -163,6 +167,8 @@ export interface BookingsResults {
   'bookings.cancelledForMe': { id: string; title: string; when: string; byName: string }[];
   'bookings.dismissCancelNotice': void;
   'bookings.inRetired': Booking[];
+  'bookings.hiddenFromTeam': Booking[];
+  'bookings.showToTeam': Booking[];
 }
 
 export type BookingsApi = ModuleApi<typeof bookingsParams, BookingsResults>;

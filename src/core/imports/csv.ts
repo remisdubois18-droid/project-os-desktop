@@ -15,6 +15,8 @@ export interface CsvRecord {
   /** Numéro de la première ligne physique de l'enregistrement (1 = première ligne du fichier). */
   line: number;
   cells: string[];
+  /** Classeur : colonnes où un nombre à deux lectures (« 1.500 ») est écrit en texte (D-1317) ; absent s'il n'y en a pas. */
+  doubtful?: number[];
   /**
    * Avec l'option `raw` seulement : texte exact de l'enregistrement (guillemets, espaces et fins de ligne internes
    * compris) et fin de ligne qui le termine (`''` en fin de fichier), pour réécrire tel quel un enregistrement
@@ -310,7 +312,7 @@ export function detectDelimiter(text: string): { delimiter: ImportDelimiter; con
 export interface CsvTable {
   headers: string[];
   headerLine: number;
-  rows: { line: number; cells: string[]; issue: string | null }[];
+  rows: { line: number; cells: string[]; issue: string | null; doubtful?: number[] }[];
   emptyLines: number;
   issues: CsvIssue[];
   /** Lecture arrêtée à la borne `maxRecords` alors que du texte restait (EC-58) : le tableau est incomplet. */
@@ -372,7 +374,7 @@ export function tableFromRecords(parsed: CsvParseResult): CsvTable {
       header = r;
       continue;
     }
-    rows.push({ line: r.line, cells: r.cells, issue: null });
+    rows.push({ line: r.line, cells: r.cells, issue: null, ...(r.doubtful ? { doubtful: r.doubtful } : {}) });
   }
   const truncated = parsed.truncated ? { truncated: true as const } : {};
   if (!header) return { headers: [], headerLine: 0, rows: [], emptyLines, issues: parsed.issues, ...truncated };
