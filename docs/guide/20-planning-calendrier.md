@@ -268,7 +268,7 @@ Le planning se compte en demi-journées. Dans la colonne **Durée**, tapez par e
 
 Une tâche qui attend une matinée de travail commence alors l’après-midi du même jour, au lieu du lendemain.
 
-- Dans le tableau, **après-midi** ou **midi** est écrit à côté de la date. Sur le diagramme, la barre est à moitié vide du côté libre.
+- Sur le diagramme, la barre est à moitié vide du côté libre. Dans le tableau, passez la souris sur une date : **Commence l’après-midi** ou **Finit à midi** s’affiche.
 - Pour choisir vous-même, ouvrez la fiche, puis **Imposer une date…** : cochez **Commence l’après-midi** ou **Finit à midi**.
 - Un jalon est au soir de sa date. Cochez **À midi, et non le soir** pour que la suite commence l’après-midi.
 - Déplacer une barre la déplace de jours entiers : elle garde sa demi-journée.
