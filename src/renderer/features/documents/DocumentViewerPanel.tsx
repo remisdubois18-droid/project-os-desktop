@@ -50,9 +50,8 @@ export function DocumentViewerPanel({
   const [state, setState] = useState<State>({ kind: 'loading' });
   const token = useRef(0);
   const [reload, setReload] = useState(0);
+  // « Aperçu du texte » : rien à y lire pour un PDF ou une image ; un format que la visionneuse ne montre pas a déjà sa phrase, avec la suite.
   const converted = viewKindOf(fileName) === 'converted';
-  // « Aperçu du texte » n'existe que pour les fichiers qui ont du texte à lire : ni un PDF ni une image n'en ont.
-  const textHint = viewKindOf(fileName) !== 'pdf' && viewKindOf(fileName) !== 'image';
 
   useEffect(() => {
     const mine = ++token.current;
@@ -88,7 +87,7 @@ export function DocumentViewerPanel({
       {state.kind === 'error' && !state.help && (
         <div className="banner banner-error viewer-error" role="alert" data-viewer-error>
           <p>{state.message}</p>
-          {textHint && !state.message.includes('Aperçu du texte') && <p className="small">{TEXT_PREVIEW_HINT}</p>}
+          {converted && !state.message.includes('Aperçu du texte') && <p className="small">{TEXT_PREVIEW_HINT}</p>}
           <div>
             <Button size="sm" onClick={onOpenInEditor}>
               Ouvrir dans l’éditeur du poste

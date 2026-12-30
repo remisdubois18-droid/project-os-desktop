@@ -26,7 +26,7 @@ Ouvrez le volet **Budget et achats** du projet, puis **Argent à recevoir**.
 1. Cliquez sur **+ Financement**. Donnez son nom, le payeur et le montant.
 2. Quand l’accord est écrit, passez-le au statut **Accordé**.
 3. Sur sa ligne, cliquez sur **Ajouter une somme** pour chaque versement prévu. Notez la date dans **Attendue le**.
-4. Quand vous demandez le versement, cliquez sur **Demander ou facturer…**.
+4. Quand vous demandez le versement, ouvrez **Toutes les sommes**, puis cliquez sur **Demander ou facturer…**, sur la ligne de la somme.
 
 | Chiffre | Ce qu’il compte |
 |---|---|
@@ -41,8 +41,8 @@ Si le projet suit un budget dans la même monnaie, une phrase dit ce qui reste �
 
 ## Facturer des jours
 
-1. Dans la fiche du financement, remplissez **Prix d’une journée**.
-2. Cliquez sur **Facturer des jours…**. Écrivez le nombre de jours et le numéro de la facture.
+1. Dans la fiche du financement, remplissez **Prix d’une journée**. Le financement doit être **Accordé**.
+2. Sur sa ligne, cliquez sur **Facturer des jours…**. Écrivez le nombre de jours et le numéro de la facture.
 3. Vérifiez le montant, puis cliquez sur **Ajouter la facture**.
 
 Le montant est gardé tel quel. Si le prix d’une journée change ensuite, les factures déjà notées ne changent pas.
@@ -61,7 +61,7 @@ Si rien d’autre ne viendra, cochez la case qui le dit.
 ## Remettre un justificatif
 
 Un financeur demande souvent une preuve de dépense avant de payer. Remplissez **Justificatif à remettre avant le** dans la fiche de la somme.
-Une fois le document envoyé, cliquez sur **Justificatif remis…** et vérifiez la date.
+Une fois le document envoyé, ouvrez **Toutes les sommes**. Sur la ligne de la somme, cliquez sur **Justificatif remis…** et vérifiez la date.
 
 ## Être prévenu et exporter
 

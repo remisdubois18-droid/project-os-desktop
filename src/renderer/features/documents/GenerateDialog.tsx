@@ -5,6 +5,8 @@ import type { ReuseLine, ReusePlan } from '../../../core/contracts/api/documents
 import { typesWithTrait } from '../../../core/domain/method-model';
 import { originLine } from '../../../core/documents/template-serving';
 import { isRedactionMissing } from '../../../core/documents/sources';
+import { askedSlots, documentFieldHints, WRITTEN_MAX } from '../../../core/documents/written-slots';
+import { formatDateFr } from '../../../core/domain/dates';
 import { signatairesWarning } from '../../../core/quality/proces-verbal';
 import { checkGenerationValues, generationFieldGroups, generationStartValues, issuesByField, usedDocFieldKeys } from '../../../core/documents/generation-fields';
 import { call } from '../../api/client';
@@ -68,6 +70,8 @@ export function GenerateDialog({
   /** Valeurs des champs du document saisies ici (nouveau document seulement) ; l'état reste à cette fenêtre. */
   const [values, setValues] = useState<FieldValues>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
+  /** D-1312 : réponses aux emplacements « à rédiger » d'un procès-verbal, par emplacement (une date reste au format du champ). */
+  const [written, setWritten] = useState<Record<string, string>>({});
   const inFlight = useRef(false);
   /** Reprise (B3) : choix de la source, cases cochées ; le plan est calculé par le serveur. */
   const [reuseMode, setReuseMode] = useState<ReuseMode>('none');
@@ -92,13 +96,19 @@ export function GenerateDialog({
   const gaps = useMemo(() => (initialTitle ? [] : sheetGaps(ctx.method.definition, ctx.project, shownVersion?.bindings ?? [])), [ctx.method.definition, ctx.project, shownVersion, initialTitle]);
   const fillSheet = async () => {
     // La fenêtre se ferme : ce qui y a été saisi serait perdu, la question est posée d'abord.
-    const typed = !!typedTitle?.trim() || JSON.stringify(values) !== JSON.stringify(startValues);
+    const typed = !!typedTitle?.trim() || JSON.stringify(values) !== JSON.stringify(startValues) || Object.values(written).some((v) => v.trim());
     if (typed && !(await askConfirm({ title: 'Fermer cette fenêtre ?', message: MOTS.saisiePerdue, confirmLabel: MOTS.remplirFiche, cancelLabel: 'Rester ici', danger: false }))) return;
     const section = sectionToOpen(gaps);
     onClose();
     ctx.showTab('sheet', section ? { anchor: sheetSectionAnchor(section) } : undefined);
   };
-  const groups = useMemo(() => generationFieldGroups(docType?.fields ?? [], usedDocFieldKeys(shownVersion?.bindings ?? [])), [docType, shownVersion]);
+  const groups = useMemo(() => {
+    const bindings = shownVersion?.bindings ?? [];
+    const hints = documentFieldHints(template?.originRef, bindings);
+    const fields = (docType?.fields ?? []).map((f) => (hints.has(f.key) ? { ...f, description: hints.get(f.key)! } : f));
+    return generationFieldGroups(fields, usedDocFieldKeys(bindings));
+  }, [docType, shownVersion, template?.originRef]);
+  const asked = useMemo(() => askedSlots(template?.originRef, shownVersion?.bindings ?? []), [template?.originRef, shownVersion]);
   const ordered = [...groups.main, ...groups.others];
   const referenceOptions = (refType: string | undefined) => ctx.items.filter((i) => i.typeKey === refType).map((i) => ({ id: i.id, label: `${i.ref} — ${i.title}` }));
 
@@ -168,6 +178,7 @@ export function GenerateDialog({
   useEffect(() => {
     setValues(generationStartValues(docType?.fields ?? []));
     setErrors({});
+    setWritten({});
     setReuseMode('none');
     setFromDocumentId(null);
     setFromProjectId(null);
@@ -192,7 +203,9 @@ export function GenerateDialog({
     }
     // Reprise : des clés seulement ; un champ n'est déclaré repris que s'il porte encore la valeur préremplie.
     const fieldKeys = (activePlan?.fields ?? []).filter((l) => checked.has(lineKey(l)) && sameValue(fields?.[l.key], l.value)).map((l) => l.key);
-    const slotKeys = (activePlan?.slots ?? []).filter((l) => checked.has(lineKey(l))).map((l) => l.key);
+    const answers = Object.fromEntries(asked.map((a) => [a.slot, a.date ? formatDateFr(written[a.slot]) : (written[a.slot] ?? '').trim()]).filter(([, v]) => v));
+    // Une réponse écrite ici passe devant la même valeur reprise d'un autre document.
+    const slotKeys = (activePlan?.slots ?? []).filter((l) => checked.has(lineKey(l)) && !(l.key in answers)).map((l) => l.key);
     const carryOver =
       activePlan && fieldKeys.length + slotKeys.length > 0
         ? { fromDocumentId: activePlan.fromDocumentId, ...(activePlan.fromVersionId ? { fromVersionId: activePlan.fromVersionId } : {}), fields: fieldKeys, slots: slotKeys }
@@ -208,6 +221,7 @@ export function GenerateDialog({
             ...(version ? { templateVersionId: version } : {}),
             ...(carryOver ? { carryOver } : {}),
             ...(restriction ? { restrictLists: restriction } : {}),
+            ...(Object.keys(answers).length ? { written: answers } : {}),
           }),
         (g) => {
           // Mandat D-288, Doc-B3 (relecture R2, passage de la coordination) : les sections « à rédiger » sont dites à part des
@@ -359,6 +373,22 @@ export function GenerateDialog({
               notes={reuseNotes}
             />
           </>
+        )}
+        {asked.length > 0 && (
+          <fieldset className="form-section" data-generate-written>
+            <legend>{MOTS.aEcrire}</legend>
+            <p className="muted small">{documentId ? MOTS.aEcrireEncore : MOTS.aEcrireAide}</p>
+            <div className="form-grid">
+              {asked.map((a) => {
+                const id = `documents-generate-w-${a.slot}`;
+                return (
+                  <FormField key={a.slot} label={a.label} htmlFor={id} hint={a.hint}>
+                    <input id={id} type={a.date ? 'date' : 'text'} maxLength={a.date ? undefined : WRITTEN_MAX} value={written[a.slot] ?? ''} onChange={(e) => setWritten((cur) => ({ ...cur, [a.slot]: e.target.value }))} />
+                  </FormField>
+                );
+              })}
+            </div>
+          </fieldset>
         )}
         <p className="muted small">
           {MOTS.generationAide} Une valeur absente est signalée dans le

@@ -4,12 +4,12 @@
  * charge sans preuve (test automatisé du dépôt) ; aucun format de l'inventaire n'est masqué (R-02, R-20).
  *
  * Textes (demande U-4 du chantier U, guide du ton `docs/ergonomie/TON.md` ; choix réversible R-42) : le tableau
- * principal montre un état court par opération ; la partie de l'application et la fidélité (« couvert F3 ») sont dans un
+ * principal montre un état court par opération ; la partie de l'application et la fidélité (« structure conservée ») sont dans un
  * bloc replié « Détails techniques » par famille. Responsable, lot, essais et références de décision restent dans
  * `MATRICE.md` : ils ne servent pas à la personne (G-documents-17).
  */
 import { useMemo, useState } from 'react';
-import { buildMatrix, cellLabel, cellShortLabel, essentialCells, type CellState, type MatrixCell, type MatrixRow } from '../../../core/formats/matrix';
+import { buildMatrix, cellFullLabel, cellShortLabel, essentialCells, type CellState, type MatrixCell, type MatrixRow } from '../../../core/formats/matrix';
 import { FAMILY_LABELS, FIDELITY_LABELS, FORMAT_FAMILIES, FORMAT_MODULES, FORMAT_OPERATIONS, OPERATION_LABELS, type Fidelity, type FormatFamily } from '../../../core/formats/types';
 import { plural } from '../../components/text';
 import { Badge, ErrorBanner, FormField, Spinner } from '../../components/ui';
@@ -34,12 +34,12 @@ const TONES: Record<CellState, string> = {
 
 type StateFilter = 'all' | 'covered' | 'pending';
 
-/** Case du tableau principal : état court ; libellé complet et détail en infobulle. */
+/** Case du tableau principal : état court ; le détail est écrit sous le tableau (« détail et limites »). */
 function Cell({ cell }: { cell: MatrixCell }) {
   if (cell.state === 'na') return <span className="muted small">sans objet</span>;
   return (
     <span>
-      <Badge tone={TONES[cell.state]} title={[cellLabel(cell), cell.detail].filter(Boolean).join(' — ')}>{cellShortLabel(cell)}</Badge>
+      <Badge tone={TONES[cell.state]}>{cellShortLabel(cell)}</Badge>
       {cell.partial && <span className="small" style={{ display: 'block' }}>{cell.partial}</span>}
     </span>
   );
@@ -48,17 +48,20 @@ function Cell({ cell }: { cell: MatrixCell }) {
 /** Case de « Détails techniques » : libellé complet avec la fidélité. */
 function TechCell({ cell }: { cell: MatrixCell }) {
   if (cell.state === 'na') return <span className="muted small">sans objet</span>;
-  return <span title={cell.fidelity ? `F${cell.fidelity} : ${FIDELITY_LABELS[cell.fidelity]}` : undefined}>{cellLabel(cell)}</span>;
+  return <span>{cellFullLabel(cell)}</span>;
 }
 
 /** Mentions de fabrication : fichiers et essais du dépôt, recette, références de décision, d'écart et de chantier. */
-const MAKING = /`(?:tests|core|docs|portfolio\.|documents\.)|npm run|\.(?:test|spec)\.ts|tests\/|\be2e\b|\brecette\b|\b(?:ADR|D|EC|FMT|L|LIV|R)-[A-Z0-9]|\bmission \d|\bchantier\b|\bcoordination\b|convertisseur simulé|\bqualification\b|qualifié|témoin|\btests? de\b|\bDebian\b|épinglé/iu;
+const MAKING = /`|\bF[1-3]\b|\bde R\b|\bprimitives des connecteurs\b|npm run|\.(?:test|spec)\.ts|tests\/|\be2e\b|\brecette\b|\b(?:ADR|D|EC|FMT|L|LIV|R)-[A-Z0-9]|\bmission \d|\bchantier\b|\bcoordination\b|convertisseur simulé|\bqualification\b|qualifié|témoin|\btests? de\b|\bDebian\b|épinglé/iu;
 
 /**
  * Détail ou limite d'un format, sans ses mentions de fabrication : une parenthèse qui en porte une est retirée, puis chaque
- * phrase qui en porte une. Texte vide : rien pour la personne.
+ * phrase, ou chaque partie de phrase entre points-virgules, qui en porte une. Une extension (« .eml ») reste, sans ses accents graves ;
+ * tout autre nom entre accents graves est un nom de code. Texte vide : rien pour la personne.
  */
-export function personText(text: string): string {
+export function personText(source: string): string {
+  // Un code de fidélité collé à un nom (« Normalisation F3 des classeurs ») s'en va seul ; ailleurs, il emporte sa parenthèse ou sa phrase.
+  const text = source.replace(/`(\.[a-z0-9]{1,8})`/giu, '$1').replace(/(\p{L}) F[1-3]\b/gu, '$1');
   let out = '';
   let inside = '';
   let depth = 0;
@@ -72,8 +75,16 @@ export function personText(text: string): string {
     out = MAKING.test(inside) ? out.trimEnd() : out + inside;
     inside = '';
   }
-  const kept = (out + inside).split(/(?<=\.) (?=[\p{Lu}«])/u).filter((sentence) => !MAKING.test(sentence)).join(' ').trim();
+  const kept = (out + inside).split(/(?<=\.) (?=[\p{Lu}«])/u).map(withoutMaking).filter(Boolean).join(' ').trim();
   return kept.charAt(0).toUpperCase() + kept.slice(1);
+}
+
+/** Une phrase sans ses parties de fabrication ; sa tête retirée (« Contenu actif : … »), le reste n'aurait plus de sujet. */
+function withoutMaking(sentence: string): string {
+  const parts = sentence.split(' ; ');
+  if (MAKING.test(parts[0]!)) return '';
+  const kept = parts.filter((p) => !MAKING.test(p)).join(' ; ');
+  return kept === sentence || /[.!?…]$/.test(kept) ? kept : `${kept}${sentence.endsWith('.') ? '.' : ''}`;
 }
 
 const covers = (r: MatrixRow) => FORMAT_OPERATIONS.some((op) => r.cells[op].state === 'covered');
@@ -247,7 +258,7 @@ export function FormatsPage() {
             </div>
             <details className="content-review documents-formats-details">
               <summary>Détails techniques</summary>
-              <p className="small">Fidélité : {([1, 2, 3] as Fidelity[]).map((f) => `F${f} ${FIDELITY_LABELS[f]}`).join(' · ')}.</p>
+              <p className="small">Fidélité : {([1, 2, 3] as Fidelity[]).map((f) => FIDELITY_LABELS[f]).join(', ')}, du moins au plus complet.</p>
               <div className="table-wrap" tabIndex={0} role="region" aria-label={`Détails techniques : ${FAMILY_LABELS[f]}`}>
                 <table aria-label={`Détails techniques : ${FAMILY_LABELS[f]}`} className="documents-formats-tech">
                   <thead>

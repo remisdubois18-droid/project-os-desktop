@@ -13,9 +13,9 @@ Le Kanban montre les tâches d’un projet sous forme de cartes, rangées en col
 Selon la méthode du projet, la rubrique porte un autre nom, par exemple « Tableau des tâches ».
 Certaines méthodes ont plusieurs Kanban.
 
-Une seule ligne d’outils se trouve au-dessus des colonnes : **Filtrer**, les initiales des responsables, **Affichage**,
-**Menu du tableau** et **Exporter…**. Les initiales paraissent dès que deux personnes ont des cartes.
-Dans une petite fenêtre, les trois derniers outils sont réunis sous **Outils**.
+Une seule ligne d’outils se trouve au-dessus des colonnes : **Filtrer**, **Couleurs…**, les initiales des responsables,
+**Affichage**, **Menu du tableau** et **Exporter…**. Les initiales paraissent dès que deux personnes ont des cartes.
+Avec un affichage très agrandi, les trois derniers outils sont réunis sous **Outils**.
 
 Un autre Kanban, **Toutes les tâches**, réunit les cartes de tous vos projets actifs (voir le [chapitre 7](07-portefeuille.md)).
 
@@ -558,7 +558,7 @@ Pour voir les cartes d’une seule personne, cliquez sur ses initiales, à côt�
 |---|---|
 | Mots | Des mots du titre, de la référence ou de la description, dans n’importe quel ordre |
 | Étiquettes | Une ou plusieurs étiquettes, ou **Sans étiquette** |
-| Personne | **Mes cartes**, une ou plusieurs personnes, ou **Sans responsable** |
+| Personne | **À mon nom**, une ou plusieurs personnes, ou **Sans responsable** |
 | Échéance | **Sans échéance**, **En retard**, **Aujourd’hui**, **Dans les 7 jours**, **Cette semaine**, **Ce mois-ci** |
 | Cartes terminées | **Masquer les cartes terminées** ou **Seulement les terminées**, si les cartes ont une case « Terminé » |
 
@@ -567,15 +567,15 @@ Deux choix d’un même critère s’ajoutent : « Urgent » et « Client » mon
 
 Tant qu’un filtre est actif, l’écran le rappelle : « 4 cartes masquées par le filtre ». Le haut d’une colonne écrit « 2 sur 5 ».
 
-![Un Kanban filtré : quatre cartes masquées, deux affichages gardés au-dessus](images/img-kanban-filtre.webp)
+![Un Kanban filtré : quatre cartes masquées, deux vues enregistrées au-dessus](images/img-kanban-filtre.webp)
 
 **À savoir :**
 
 - Le même filtre vaut pour le Kanban, la Liste, le Calendrier et le Planning du projet.
-- Il s’oublie quand vous fermez l’application, changez de projet ou changez de compte. Pour le retrouver, gardez un
-  affichage (voir plus bas), ou une vue dans la Liste.
+- Il s’oublie quand vous fermez l’application, changez de projet ou changez de compte. Pour le retrouver, enregistrez une
+  vue : ici (voir plus bas), ou dans la Liste.
 - **Dans les 7 jours** compte aujourd’hui et les six jours suivants. **Cette semaine** va du lundi au dimanche.
-- **Mes cartes** apparaît quand l’application connaît votre nom.
+- **À mon nom** apparaît quand l’application connaît votre nom.
 - À l’export, vous choisissez entre tout et seulement ce qui est affiché.
 - La méthode peut limiter elle-même une vue. L’écran dit alors « Cette vue montre seulement : … ».
 - **Tout montrer** enlève cette limite jusqu’à la fermeture de l’application. **Appliquer la condition de la vue** la remet.
@@ -657,23 +657,23 @@ Dans la fenêtre **Affichage**, sous « Sur les cartes », cochez ce que vous vo
 - **Cartes serrées** fait tenir plus de cartes à l’écran.
 - **Total en tête de colonne** additionne un champ chiffré, si votre méthode en a un.
 
-### Garder un affichage
+### Enregistrer une vue
 
-Gardez un affichage pour le retrouver en un clic. Il retient les lignes, les colonnes, le contenu des cartes et le filtre.
+Enregistrez une vue pour la retrouver en un clic. Elle retient les lignes, les colonnes, le contenu des cartes et le filtre.
 
 1. Réglez le tableau, puis cliquez sur **Affichage**.
-2. Sous « Affichages gardés », donnez un nom, par exemple « Retards par personne ».
-3. Cliquez sur **Garder**. Le nom apparaît au-dessus du tableau : cliquez dessus pour retrouver cet affichage.
+2. Sous « Vues enregistrées », donnez un nom, par exemple « Retards par personne ».
+3. Cliquez sur **Enregistrer la vue**. Le nom apparaît au-dessus du tableau : cliquez dessus pour retrouver cette vue.
 
-Dans la même fenêtre, **Remplacer**, **Renommer** et **Supprimer** changent un affichage gardé.
-**À l’ouverture de l’application, afficher** choisit celui qui s’ouvre en premier.
+Dans la même fenêtre, **Remplacer**, **Renommer** et **Supprimer** changent une vue enregistrée.
+**À l’ouverture de l’application, afficher** choisit celle qui s’ouvre en premier.
 
 **À savoir :**
 
-- Les affichages gardés, et celui qui s’ouvre en premier, sont les mêmes pour toutes les personnes du projet.
+- Les vues enregistrées, et celle qui s’ouvre en premier, sont les mêmes pour toutes les personnes du projet.
 - L’affichage en cours ne vaut que sur votre poste.
-- Un tableau garde 20 affichages au plus. En équipe, en garder un demande le droit de modifier **Projet et étapes**.
-- Sur un projet clôturé, vous pouvez encore filtrer et changer l’affichage, mais pas le garder.
+- Un tableau garde 20 vues au plus. En équipe, en enregistrer une demande le droit de modifier **Projet et étapes**.
+- Sur un projet clôturé, vous pouvez encore filtrer et changer l’affichage, mais pas l’enregistrer.
 
 ## Description d’une carte
 
@@ -1014,7 +1014,7 @@ La copie laisse toujours de côté :
 
 - les colonnes et les cartes archivées ;
 - la couleur, la consigne et le minimum d’une colonne ;
-- les boutons, les règles, les répétitions et les affichages gardés ;
+- les boutons, les règles, les répétitions et les vues enregistrées ;
 - les commentaires, les pièces jointes, les couvertures et la case « Terminé » ;
 - les membres, les documents, les réunions et le code du projet.
 
@@ -1387,7 +1387,7 @@ Ces règles n’agissent pas si les automatismes sont en pause, ou si le projet 
 Dans la fenêtre **Règles des cartes sans statut…**, chaque règle a son état et ses boutons :
 
 - **Désactiver** l’arrête, **Activer** la relance.
-- **Mettre de côté** la sort de la liste, **Remettre en service** la fait revenir.
+- **Archiver** la range sous **Règles archivées**, **Remettre en service** la fait revenir.
 - « À corriger » signale une colonne ou une étiquette disparue. La règle attend : cliquez sur **Modifier**.
 
 **Règles sautées** dit pourquoi une règle n’a pas agi. Votre geste, lui, reste fait.

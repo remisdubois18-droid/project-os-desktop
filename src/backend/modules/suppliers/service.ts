@@ -29,7 +29,7 @@ type Content = Omit<SupplierCard, 'id' | 'rev' | 'updatedBy' | 'updatedAt'>;
 const told = (r: CardRow): SupplierCard => ({ id: r.id, name: r.name, otherNames: JSON.parse(r.other_names) as string[], contact: r.contact, phone: r.phone, email: r.email, address: r.address, notes: r.notes, rev: r.rev, updatedBy: r.updated_by, updatedAt: r.updated_at });
 
 /** Dernier lot de chaque ordinateur dont les changements de fiches ont été vus ici. */
-const SEEN_META = 'fournisseurs_vus';
+export const SEEN_META = 'fournisseurs_vus';
 const headsSchema = z.record(z.string(), z.number().int().nonnegative());
 const jsonOf = (text: string): unknown => {
   try {
