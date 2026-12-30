@@ -3,6 +3,7 @@
  * texte reste lisible partout (`note-text.ts`).
  */
 import { useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
+import { caretAfter } from '../../../core/domain/shared-text';
 import { continueNoteList, noteBoxes, setNoteBox, toggleNoteMark, type NoteEdit, type NoteMark } from '../../../core/meetings/note-text';
 import { Button } from '../../components/ui';
 import './notes.css';
@@ -19,7 +20,7 @@ export function NoteArea({ id, value, rows, editable, what, onChange, onLeave, m
   const caret = useCaret(field, value);
   const apply = (e: NoteEdit | null): boolean => {
     if (!e || (maxLength !== undefined && e.text.length > maxLength)) return false;
-    caret.current = { start: e.start, end: e.end };
+    caret.wanted.current = { start: e.start, end: e.end };
     onChange(e.text);
     return true;
   };
@@ -61,7 +62,10 @@ export function NoteArea({ id, value, rows, editable, what, onChange, onLeave, m
           ))}
         </div>
       )}
-      <textarea ref={field} id={id} rows={rows} value={value} disabled={!editable} maxLength={maxLength} onKeyDown={key} onChange={(e) => onChange(e.target.value)} />
+      <textarea ref={field} id={id} rows={rows} value={value} disabled={!editable} maxLength={maxLength} onKeyDown={key} onSelect={caret.keep} onChange={(e) => {
+        caret.keep();
+        onChange(e.target.value);
+      }} />
       {boxes.length > 0 && (
         <ul className="note-boxes" aria-label={`Cases : ${what}`}>
           {boxes.map((b) => (
@@ -78,15 +82,27 @@ export function NoteArea({ id, value, rows, editable, what, onChange, onLeave, m
   );
 }
 
-/** Une valeur posée par le code renvoie le curseur à la fin : il revient à la place voulue. */
+/**
+ * Une valeur posée par le code renvoie le curseur à la fin : il revient à la place voulue. Un texte changé ailleurs (D-1205) le laisse dans la ligne où la
+ * personne écrit : la suite de sa phrase irait sinon dans celle d'un collègue.
+ */
 function useCaret(field: RefObject<HTMLTextAreaElement | null>, value: string) {
   const wanted = useRef<{ start: number; end: number } | null>(null);
+  const last = useRef<NoteEdit | null>(null);
+  const keep = () => {
+    const f = field.current;
+    if (f) last.current = { text: f.value, start: f.selectionStart, end: f.selectionEnd };
+  };
   useLayoutEffect(() => {
-    if (!wanted.current) return;
-    field.current?.setSelectionRange(wanted.current.start, wanted.current.end);
+    const f = field.current;
+    const at = last.current;
+    const place = wanted.current ?? (at && at.text !== value && document.activeElement === f ? { start: caretAfter(at.text, value, at.start), end: caretAfter(at.text, value, at.end) } : null);
     wanted.current = null;
+    if (!f || !place) return;
+    f.setSelectionRange(place.start, place.end);
+    last.current = { text: value, ...place };
   }, [value, field]);
-  return wanted;
+  return { wanted, keep };
 }
 
 /** État d'un texte qui s'enregistre seul, lu par un lecteur d'écran seulement quand il a fini. */

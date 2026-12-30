@@ -1,10 +1,11 @@
 /**
  * Texte de réunion qui s'enregistre seul (D-1071) : après une pause de frappe, en quittant le champ, l'étape ou l'application. Entre deux
  * enregistrements, la copie de secours (`useRecoverableText`) garde chaque frappe. Un texte changé ailleurs entre-temps n'est jamais écrasé :
- * l'envoi dit ce que l'écran croyait enregistré (`before`), et les deux textes sont réunis (`joinTyping`).
+ * l'envoi dit ce que l'écran croyait enregistré (`before`), et les deux textes sont réunis ligne à ligne, comme entre deux ordinateurs (D-1205).
  */
 import { useEffect, useRef, useState } from 'react';
 import { CHANGED_ELSEWHERE } from '../../../core/contracts/api/meetings';
+import { joinTwo } from '../../../core/domain/shared-text';
 import { toApiError, type ApiError } from '../../api/client';
 import { registerBeforeClose } from '../../components/before-close';
 import { joinTyping, useRecoverableText } from './common';
@@ -34,7 +35,7 @@ export function useSelfSavingText(key: string, saved: string, options: { editabl
     const a = at.current;
     if (theirs === a.base) return;
     const mine = a.value !== a.base;
-    a.value = mine ? joinTyping(a.base, theirs, a.value) : theirs;
+    a.value = mine ? (joinTwo(a.base, theirs, a.value) ?? joinTyping(a.base, theirs, a.value)) : theirs;
     a.base = theirs;
     if (mine) setJoined(true);
     setBase(theirs);
