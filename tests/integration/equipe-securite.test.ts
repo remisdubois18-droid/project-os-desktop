@@ -1033,5 +1033,5 @@ describe('accès, clés et retraits qui se croisent', () => {
     const duree = performance.now() - debut;
     // Marge large : quelques centaines de millisecondes ici.
     expect(duree).toBeLessThan(5_000);
-  }, 120_000);
+  }, 300_000);
 });

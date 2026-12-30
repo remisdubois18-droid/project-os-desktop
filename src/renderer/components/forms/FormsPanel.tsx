@@ -2,11 +2,11 @@
  * Formulaires à faire remplir par quelqu'un qui n'a pas Project OS (D-702 à D-704) : ceux d'un projet, ou ceux des demandes (`projectId` nul).
  * On règle un formulaire, on l'enregistre pour l'envoyer, puis on importe la réponse, que l'on relit avant de la classer.
  */
+import { formatDayOf } from '../dates';
 import { useRef, useState, type ReactNode } from 'react';
 import type { FormRecord, FormResponsePreview } from '../../../core/contracts/api/forms';
 import type { Item } from '../../../core/contracts/entities';
 import type { FieldDef, ObjectTypeDef } from '../../../core/contracts/method';
-import { formatDateFr } from '../../../core/domain/dates';
 import { REQUEST_SLOTS, type FormDefinition } from '../../../core/forms';
 import { SURVEY_RESPONSE_EXTENSION } from '../../../core/surveys';
 import { call, toApiError } from '../../api/client';
@@ -141,7 +141,7 @@ export function FormsPanel({
                   <div className="forms-body">
                     <strong>{f.title}</strong>
                     <span className="small muted">
-                      {[def && `Crée : ${kindOf(def).toLowerCase()}`, f.sentAt ? `enregistré pour l’envoi le ${formatDateFr(f.sentAt.slice(0, 10))}` : 'pas encore envoyé', plural(f.received, 'réponse classée', 'réponses classées', 'aucune réponse classée')].filter(Boolean).join(' · ')}
+                      {[def && `Crée : ${kindOf(def).toLowerCase()}`, f.sentAt ? `enregistré pour l’envoi le ${formatDayOf(f.sentAt)}` : 'pas encore envoyé', plural(f.received, 'réponse classée', 'réponses classées', 'aucune réponse classée')].filter(Boolean).join(' · ')}
                     </span>
                     {f.problem && <span className="forms-problem">{f.problem}</span>}
                   </div>
