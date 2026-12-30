@@ -8,8 +8,8 @@ import type { ReminderWhen } from '../reminders/personal';
 
 export interface PersonalMarks {
   followed: boolean;
-  /** Jour où il est prévu, durée prévue, et les lignes de ce jour, dans l'ordre. */
-  planned: { day: string; minutes: number | null; line: { kind: 'item' | 'own'; id: string }[] } | null;
+  /** Jour où il est prévu, heure choisie, durée prévue, et les lignes de ce jour, dans l'ordre. */
+  planned: { day: string; start: string | null; minutes: number | null; line: { kind: 'item' | 'own'; id: string }[] } | null;
   reminders: { note: string; when: ReminderWhen; notified: boolean }[];
 }
 export const NO_MARKS: PersonalMarks = { followed: false, planned: null, reminders: [] };
@@ -18,7 +18,7 @@ export function marksOf(day: MyDay, reminders: readonly PersonalReminder[], item
   const entry = day.entries.find((e) => e.kind === 'item' && e.id === itemId);
   return {
     followed: day.follows.some((f) => f.id === itemId),
-    planned: entry ? { day: entry.day, minutes: entry.minutes, line: day.entries.filter((e) => e.day === entry.day).map(({ kind, id }) => ({ kind, id })) } : null,
+    planned: entry ? { day: entry.day, start: entry.start, minutes: entry.minutes, line: day.entries.filter((e) => e.day === entry.day).map(({ kind, id }) => ({ kind, id })) } : null,
     reminders: reminders.filter((r) => r.itemId === itemId).map(({ note, when, notified }) => ({ note, when, notified })),
   };
 }

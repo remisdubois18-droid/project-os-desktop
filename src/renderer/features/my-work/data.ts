@@ -35,11 +35,12 @@ import type { Item, PhaseOverview, ProjectSummary, Proposal } from '../../../cor
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { deliverablesToAccept } from '../../../core/deliverables/for-acceptor';
 import { computeCockpit, type CockpitEntry } from '../../../core/domain/cockpit';
-import { addDays, formatDateFr, toIsoDate } from '../../../core/domain/dates';
+import { addDays, dayNumber, formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { dueThisWeek, openFreeCards, openWork } from '../../../core/domain/my-work-week';
 import { hiddenIds } from '../../../core/domain/board-archive';
 import { cardHasDoneBox } from '../../../core/domain/board-done';
 import { isSetAside } from '../../../core/domain/work-due';
+import { offPartOf } from '../../../core/domain/workday-spans';
 import { isWorkday } from '../../../core/domain/workdays';
 import { searchFold } from '../../../core/domain/search-text';
 import { holderAbsenceText } from '../../../core/domain/role-absence';
@@ -183,6 +184,8 @@ export interface MyWork {
   workdaysUnread?: boolean;
   /** Jours non travaillés de la personne, d'aujourd'hui à `weekEnd` (D-516) ; absent : jours de travail non lus. */
   daysOff?: string[];
+  /** Aujourd'hui, une demi-journée non travaillée (D-1391). */
+  halfOff?: 'am' | 'pm';
 }
 
 export type MyWorkScope = 'mine' | 'all';
@@ -542,10 +545,11 @@ export async function loadMyWork(resolveMe?: () => Promise<Me | null>, opts: { s
 }
 
 /** Jours de la semaine de l'écran où la personne ne travaille pas, d'après les jours de travail déjà lus. */
-function daysOffOf(ctx: WatchContext | null, me: Me | null, today: string): { daysOff?: string[] } {
+function daysOffOf(ctx: WatchContext | null, me: Me | null, today: string): Pick<MyWork, 'daysOff' | 'halfOff'> {
   if (!ctx?.common) return {};
   const cal = ctx.common(me?.name || null);
-  return { daysOff: weekDays(today).filter((d) => !isWorkday(cal, d)) };
+  const half = offPartOf(cal, dayNumber(today));
+  return { daysOff: weekDays(today).filter((d) => !isWorkday(cal, d)), ...(half === 'am' || half === 'pm' ? { halfOff: half } : {}) };
 }
 
 /** Les sept jours de l'écran, à partir d'aujourd'hui. */

@@ -16,12 +16,12 @@ const ctx = {
 const read = (text: string, refused: string[] = []) => {
   const r = parseQuickAdd(text, { ...ctx, refused });
   const get = <K extends string>(k: K) => r.parts.find((p) => p.kind === k) as Record<string, unknown> | undefined;
-  return { title: r.title, date: get('date')?.['date'], project: get('project')?.['id'], person: get('person')?.['name'], high: !!get('priority'), minutes: get('minutes')?.['minutes'], unknown: r.unknown };
+  return { title: r.title, date: get('date')?.['date'], project: get('project')?.['id'], person: get('person')?.['name'], high: !!get('priority'), minutes: get('minutes')?.['minutes'], time: get('time')?.['time'], unknown: r.unknown };
 };
 
 describe('D-563 — ajout rapide', () => {
   it('lit tout d’une seule phrase, et le titre reste propre', () => {
-    expect(read('Appeler le fournisseur demain #SITE @Marie !haute 30 min')).toEqual({ title: 'Appeler le fournisseur', date: '2026-12-25', project: 'p1', person: 'Marie Martin', high: true, minutes: 30, unknown: [] });
+    expect(read('Appeler le fournisseur demain #SITE @Marie !haute 30 min')).toEqual({ title: 'Appeler le fournisseur', date: '2026-12-25', project: 'p1', person: 'Marie Martin', high: true, minutes: 30, time: undefined, unknown: [] });
   });
 
   it.each([
@@ -53,7 +53,7 @@ describe('D-563 — ajout rapide', () => {
   });
 
   it('laisse dans le titre ce qui n’est pas une échéance ni une durée', () => {
-    for (const text of ['Relire le compte rendu de lundi', 'Passer au 12 rue des Lilas', 'Livrer le 12 cartons', 'Réunion à 14h', 'Point de 9 h à 10 h', 'Payer le 31/02', 'Écrire à paul@exemple-sa.fr', 'Lire le C#', 'Le lendemain de fête', 'Version 2/3/4/5', 'Support 24/7', 'Lire 2/3 du rapport', 'Poser 1/2 journée', 'Compte rendu du lundi 28 décembre', 'Bilan de la semaine prochaine', 'Bilan de la fin du mois', 'Envoyer avant 18h', 'Rappeler dans 2 h', 'Réunion 9h-10h', 'Réunion 14h30', 'Point 9 h - 10 h']) {
+    for (const text of ['Relire le compte rendu de lundi', 'Passer au 12 rue des Lilas', 'Livrer le 12 cartons', 'Payer le 31/02', 'Écrire à paul@exemple-sa.fr', 'Lire le C#', 'Le lendemain de fête', 'Version 2/3/4/5', 'Support 24/7', 'Lire 2/3 du rapport', 'Poser 1/2 journée', 'Compte rendu du lundi 28 décembre', 'Bilan de la semaine prochaine', 'Bilan de la fin du mois', 'Envoyer avant 18h', 'Rappeler dans 2 h']) {
       const r = parseQuickAdd(text, ctx);
       expect([r.title, r.parts], text).toEqual([text, []]);
     }
@@ -74,10 +74,10 @@ describe('D-563 — ajout rapide', () => {
   });
 
   it('une heure de rendez-vous n’est pas une durée, une vraie durée l’est', () => {
-    expect(read('Appeler Paul lundi 14h')).toMatchObject({ title: 'Appeler Paul 14h', date: '2026-12-28', minutes: undefined });
-    expect(read('Réunion demain 9h30')).toMatchObject({ title: 'Réunion 9h30', minutes: undefined });
-    expect(read('Réunion demain 7h')).toMatchObject({ title: 'Réunion 7h', minutes: undefined });
-    expect(read('Relire demain 2h')).toMatchObject({ title: 'Relire', date: '2026-12-25', minutes: 120 });
+    expect(read('Appeler Paul lundi 14h')).toMatchObject({ title: 'Appeler Paul', date: '2026-12-28', time: '14:00', minutes: undefined });
+    expect(read('Réunion demain 9h30')).toMatchObject({ title: 'Réunion', time: '09:30', minutes: undefined });
+    expect(read('Réunion demain 7h')).toMatchObject({ title: 'Réunion', time: '07:00', minutes: undefined });
+    expect(read('Relire demain 2h')).toMatchObject({ title: 'Relire', date: '2026-12-25', time: undefined, minutes: 120 });
     expect(['Relire 1,5 h', 'Relire 0.5h', 'Relire 2,5 heures', 'Relire 1h30min'].map((t) => [read(t).title, read(t).minutes])).toEqual([['Relire', 90], ['Relire', 30], ['Relire', 150], ['Relire', 90]]);
     expect(read('Voir avec @Marie.')).toMatchObject({ title: 'Voir avec.', person: 'Marie Martin' });
   });
