@@ -13,6 +13,8 @@ import { FORM_FILE_EXTENSIONS } from '../../../core/contracts/api/forms';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { formPage, type FormSheet } from '../../util/form-files/page';
 import { formWorkbook } from '../../util/form-files/workbook';
+import { markAiFile } from '../../workspace/ai-mark';
+import type { WorkspaceSession } from '../../workspace/session';
 
 const UNREADABLE = 'Ce fichier n’a pas pu être lu.';
 
@@ -34,8 +36,9 @@ function write(workspaceDir: string | null, content: string | Buffer, targetPath
   return { path: written.path, replaced: written.replaced };
 }
 
-export function writeFormFile(workspaceDir: string | null, { text, sheet }: { text: string; sheet: FormSheet }, p: ApiParsedParams<'survey.exportForm'>): { path: string; replaced: boolean } {
-  if (p.kind) return write(workspaceDir, p.kind === 'page' ? formPage(sheet, p.look) : formWorkbook(sheet), p.targetPath, p.overwrite, FORM_FILE_EXTENSIONS[p.kind], 'Le formulaire');
+export function writeFormFile(session: WorkspaceSession, { text, sheet }: { text: string; sheet: FormSheet }, p: ApiParsedParams<'survey.exportForm'>): { path: string; replaced: boolean } {
+  const workspaceDir = session.info.directory;
+  if (p.kind) return write(workspaceDir, p.kind === 'page' ? formPage(sheet, p.look) : markAiFile(session, formWorkbook(sheet)), p.targetPath, p.overwrite, FORM_FILE_EXTENSIONS[p.kind], 'Le formulaire');
   return write(workspaceDir, text, p.targetPath, p.overwrite, SURVEY_FORM_EXTENSION, 'Le fichier de questionnaire');
 }
 

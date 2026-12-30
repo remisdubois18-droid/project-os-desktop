@@ -145,7 +145,7 @@ import type { FieldValue, HistoryEvent, Item, Link, MethodVersionRecord, Project
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { quoteIdent } from '../../db/sqlite';
 import type { WorkspaceSession } from '../../workspace/session';
-import { type TableDumpLike, PERSON_NAME_COLUMNS, PERSON_NAME_TABLE_COLUMNS, PERSON_NAME_JSON_COLUMNS, jsonPathValues, eventPersonNames, speakerLabel, PERSON_ID_COLUMN, PERSON_ID_TABLE_COLUMNS, ADDRESS_COLUMNS, ADDRESS_LIST_COLUMNS, JSON_IDENTIFIER_COLUMNS, LABEL_COLUMNS, WITHHELD_COLUMNS, fictitiousAddress, pseudonym, numberOf, ID_NAME_BINDINGS, NON_PERSON_LABELS, norm, isIdentityId, tableExists, personFieldValues } from './anonymize-columns';
+import { type TableDumpLike, PERSON_NAME_COLUMNS, PERSON_NAME_TABLE_COLUMNS, PERSON_NAME_JSON_COLUMNS, IN_PLACE_JSON, IN_PLACE_VALUE, jsonPathValues, eventPersonNames, speakerLabel, PERSON_ID_COLUMN, PERSON_ID_TABLE_COLUMNS, ADDRESS_COLUMNS, ADDRESS_LIST_COLUMNS, JSON_IDENTIFIER_COLUMNS, LABEL_COLUMNS, WITHHELD_COLUMNS, fictitiousAddress, pseudonym, numberOf, ID_NAME_BINDINGS, NON_PERSON_LABELS, norm, isIdentityId, tableExists, personFieldValues } from './anonymize-columns';
 import { addressShaped, addressKey, escapeRegExp, columnOnlyWord, NUMERIC, NAME_AFTER, PROTECTED_AFTER, NAME_BEFORE, PROTECTED_BEFORE, AFTER_ESCAPE, multiWord, gapped, foldKey, CASE_UNSAFE, loweredForNames, wordIn, portAt, partOfDateOrAmount, jsonStrings, jsonSegments, SENDER_EXCERPT, namedAddress, NAME_BEFORE_ADDRESS, LOCAL_CHAR, HOST_CHAR, parseStored, eachText, type Span } from './anonymize-text';
 import { isPersonField, NAME_SEPARATOR } from '../../../core/domain/fields';
 import { guestNameKey } from '../../../core/guests/config';
@@ -392,7 +392,7 @@ export function buildExportAnonymizer(
         const stored = parseStored(row[c]);
         if (stored === undefined) continue;
         for (const path of paths) {
-          for (const v of jsonPathValues(stored, path)) if (typeof v === 'string' && !speakerLabel(v)) loggedName(v);
+          for (const v of jsonPathValues(stored, path)) if (typeof v === 'string' && !speakerLabel(v) && (!IN_PLACE_JSON[t.name]?.[c] || multiWord(v))) loggedName(v);
         }
       }
     }
@@ -1164,6 +1164,11 @@ export function buildExportAnonymizer(
   };
   const row = (table: string, source: Record<string, unknown>): Record<string, unknown> => {
     const withheld = WITHHELD_COLUMNS[table];
+    for (const [column, key] of Object.entries(IN_PLACE_JSON[table] ?? {})) {
+      const stored = parseStored(source[column]) as Record<string, unknown> | null | undefined;
+      const value = stored?.[key];
+      if (typeof value === 'string' && value.trim() !== '' && !multiWord(value)) source = { ...source, [column]: JSON.stringify({ ...stored, [key]: IN_PLACE_VALUE }) };
+    }
     if (!withheld) return source;
     return Object.fromEntries(Object.entries(source).map(([k, v]) => [k, withheld.has(k) ? null : v]));
   };

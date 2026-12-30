@@ -1070,6 +1070,8 @@ Dépliez **Répondre à une personne qui n’est pas dans la liste…**, écrive
 
 - La recherche se fait par le nom et ses autres écritures. Un surnom, une faute de frappe, un prénom seul ou des initiales ne sont pas trouvés.
   Un homonyme peut l’être à tort.
+- Un nom plus long peut être celui d’une autre personne : « Anne-Marie Martin » pour « Marie Martin ». Seul le passage est montré. Si c’est
+  bien elle, ouvrez la fiche pour voir le reste.
 - Le son et les images ne sont pas cherchés. La fenêtre nomme les pièces jointes qu’elle n’a pas pu lire.
 - Les sauvegardes, les fichiers déjà exportés et les documents rangés ailleurs ne sont pas cherchés non plus.
 - Vos notes privées ne vont pas dans l’export. L’écran dit combien de passages n’y sont pas : relisez-les à l’écran.

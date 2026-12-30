@@ -44,6 +44,9 @@ import { RecordingCapture } from './service-capture';
 
 
 export class RecordingService extends RecordingCapture {
+  /** Enregistrements dont une transcription est en cours, sur ce poste ou par un service en ligne. */
+  private readonly transcribing = new Set<{ recordingId: string }>();
+
   list(p: { projectId?: string | undefined; meetingId?: string | undefined } = {}): RecordingSummary[] {
     // Sans filtre, les enregistrements d'un projet supprimé ne sont pas listés (A5, Q3) ; par projet ou par réunion, la
     // lecture par identifiant reste permise, et la règle de conservation les voit toujours (elle ne passe pas par ici).
@@ -123,6 +126,8 @@ export class RecordingService extends RecordingCapture {
     let produced: { text: string; passages: number } | null = null;
     let failure: unknown = null;
     const audioSeconds = embedded && p.decodedWav ? Math.max(0, p.decodedWav.byteLength - 44) / 32000 : null;
+    const running = { recordingId: r.id };
+    this.transcribing.add(running);
     try {
     if (wavPath) writeFileSync(wavPath, p.decodedWav!, { flag: 'wx', mode: 0o600 });
     // Accord d'envoi tracé pour CET envoi : jeton à usage unique, seulement son empreinte est conservée.
@@ -268,6 +273,7 @@ export class RecordingService extends RecordingCapture {
       failure = e;
       throw e;
     } finally {
+      this.transcribing.delete(running);
       // Fichier de travail du moteur embarqué : toujours effacé (succès, refus, panne), jamais laissé dans l'espace ;
       // le relevé des passages reçus (rd-4g) avec lui.
       if (wavPath) {
@@ -449,7 +455,7 @@ export class RecordingService extends RecordingCapture {
     for (const r of rows) {
       const held = holds.reason(r.project_id);
       if (held !== null) throw new PosError('FORBIDDEN', `Ce projet est gelé (motif : ${held}) : dégelez-le dans « Durées de conservation » avant de supprimer un enregistrement. Rien n’a été supprimé.`);
-      if (readTranscriptionRun(r.id)) throw new PosError('CONFLICT', `Une transcription de « ${r.file_name} » est en cours : annulez-la, ou attendez sa fin, puis recommencez. Rien n’a été supprimé.`);
+      if (readTranscriptionRun(r.id) || [...this.transcribing].some((x) => x.recordingId === r.id)) throw new PosError('CONFLICT', `Une transcription de « ${r.file_name} » est en cours : annulez-la, ou attendez sa fin, puis recommencez. Rien n’a été supprimé.`);
     }
     const at = this.s.now();
     const removed = this.s.tx(() => {

@@ -156,7 +156,9 @@ export async function exportMinutes(ctx: ModuleContext, p: ApiParams<'meetings.e
     }
     // Sans modèle, le nom ne dit que le numéro, qui a pu être celui d'un autre compte rendu (D-538) : le contenu décide.
     const digest = p.templateId === undefined ? sha256(Buffer.from(content)) : null;
-    const existing = current.attachments.find((a) => (digest === null ? a.fileName === fileName : a.sha256 === digest));
+    // La même version rangée avant une mise à jour de l'application compte aussi : pas de seconde pièce pour un même compte rendu.
+    const known = digest === null ? null : [digest, ...(ext === 'docx' ? olderMinutesFiles(session, version).map((x) => sha256(x)) : [])];
+    const existing = current.attachments.find((a) => (known === null ? a.fileName === fileName : known.includes(a.sha256)));
     if (existing) return { fileName: existing.fileName, attachment: existing, written: null };
     // Ce nom est pris par un autre contenu (réunion renommée, autre compte rendu) : la pièce neuve s'en distingue, l'ancienne reste.
     if (digest !== null && current.attachments.some((a) => a.fileName === fileName)) fileName = safeFileName(`CR-${detail.meeting.ref}-v${version.version}-${digest.slice(0, 8)}.${ext}`);

@@ -88,6 +88,25 @@ describe('D-1245 : une demande d’accès complète', () => {
     expect(flat(r).filter((t) => t.group === 'journal').map((t) => t.label)).toEqual(['Fournisseur ajouté à l’annuaire']);
   });
 
+  it('un nom plus long, ou un nom de famille commun, n’ouvre pas la fiche d’une autre personne : le passage seul', async () => {
+    const p = await project('pret.evenement');
+    const guests: Item[] = [];
+    for (const [i, nom] of ['Quetzal Dupont-Lopez', 'Anne-Quetzal Dupont', 'Alix Dupont', 'Mme Quetzal Dupont'].entries()) {
+      const guest = await make(p, 'invite', 'Invité', { nom, organisation: `Club ${i}`, courriel: `adresse${i}@exemple.test` });
+      await app.call('comment.add', { itemId: guest.id, text: `Remarque numéro ${i}.` });
+      guests.push(guest);
+    }
+    await app.call('suppliers.add', { otherNames: [], address: '', phone: '0600000009', email: '', notes: '', name: 'Société S', contact: 'Quetzal Dupont-Lopez' });
+    await app.call('people.add', { name: NAME });
+    await app.call('people.merge', { keep: NAME, absorb: 'Dupont', confirmed: true });
+    const r = await app.call('people.everything', { name: NAME });
+    expect(r.names).toEqual([NAME, 'Dupont']);
+    for (const said of ['adresse3@exemple.test', 'Remarque numéro 3']) expect(texts(r)).toContain(said);
+    for (const hidden of ['adresse0', 'adresse1', 'adresse2', 'Remarque numéro 0', 'Remarque numéro 1', 'Remarque numéro 2', '0600000009']) expect(texts(r)).not.toContain(hidden);
+    // Rien n'est caché : chaque fiche écartée reste nommée, par son passage.
+    for (const guest of guests) expect(flat(r).some((t) => t.itemId === guest.id && t.label === 'Élément')).toBe(true);
+  });
+
   it('une partie prenante nommée par son titre est montrée en entier ; une tâche confiée ne montre que le champ', async () => {
     const p = await project('builtin.simple');
     const def = (await app.call('projects.get', { id: p })).method.definition;

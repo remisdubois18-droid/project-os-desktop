@@ -26,11 +26,27 @@ const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\
 /** Entre deux mots d'un même nom : quelques signes qui ne sont ni une lettre ni un chiffre (blanc, trait d'union, point, virgule…). */
 const GAP = String.raw`[^\p{L}\p{N}]{1,6}`;
 
+/** Mots qui peuvent toucher un nom complet sans en faire celui d'une autre personne : civilité, forme d'une société, « et ». */
+const TITLES = 'm|mr|mme|mlle|monsieur|madame|mademoiselle|dr|docteur|pr|professeur|me|maitre|et|ou|cabinet|entreprise|societe|ets|etablissements';
+const FORMS = 'et|ou|sarl|sas|sasu|eurl|eirl|ei|sa|sci|snc|scop|selarl|cie';
+/** Signes qui finissent ou commencent une autre partie du texte : « Direction, Jean Dupont », « Jean Dupont (accueil) ». */
+const SEPARATOR = String.raw`[,;:/|()\[\]{}<>«»"“”&+*•!?@\n\t]`;
+const CLEAR_BEFORE = new RegExp(String.raw`(?:^[^\p{L}\p{N}]*|(?:${SEPARATOR}|\s[-–—]|\p{N})[^\p{L}\p{N}]*|(?<![\p{L}\p{N}])(?:${TITLES})\.?\s*)$`, 'u');
+const CLEAR_AFTER = new RegExp(String.raw`^(?:[^\p{L}\p{N}]*$|\s*${SEPARATOR}|\s+[-–—]|\.\s|[^\p{L}\p{N}]*\p{N}|\s+(?:${FORMS})(?![\p{L}\p{N}]))`, 'u');
+/** Signes lus de part et d'autre d'un nom pour dire s'il est complet. */
+const NEAR = 40;
+
 export interface NameMatcher {
   /** Vrai si le texte cite l'une des écritures. */
   test(text: string): boolean;
   /** Vrai si le texte est l'une des écritures, et rien d'autre. */
   whole(text: string): boolean;
+  /**
+   * Vrai si le texte, court (champ « personne », intervenant, contact), désigne la personne : l'une de ses écritures seule, ou son nom complet
+   * à côté d'une civilité, d'une fonction ou d'une autre personne. Un nom plus long (« Anne-Marie Martin » pour « Marie Martin ») est celui
+   * d'une autre personne ; une écriture d'un seul mot ne désigne que si elle est seule.
+   */
+  designates(text: string): boolean;
   /** Passages du texte autour de chaque citation (`around` signes de part et d'autre ; citations voisines réunies). */
   passages(text: string, around: number): string[];
 }
@@ -38,6 +54,7 @@ export interface NameMatcher {
 /** Cherche l'une des écritures d'une personne. Une écriture sans aucune lettre ni chiffre est ignorée. */
 export function nameMatcher(names: readonly string[]): NameMatcher {
   const patterns = new Set<string>();
+  const complete = new Set<string>();
   for (const name of names) {
     const words = fold(name)
       .split(/[^\p{L}\p{N}]+/u)
@@ -45,14 +62,33 @@ export function nameMatcher(names: readonly string[]): NameMatcher {
       .map(escapeRegExp);
     if (words.length === 0) continue;
     // Le nom écrit devant le prénom (« DUPONT, Jean », « LE GOFF Marie ») : les mêmes mots à la suite, en partant de chacun.
-    for (let i = 0; i < words.length; i++) patterns.add([...words.slice(i), ...words.slice(0, i)].join(GAP));
+    for (let i = 0; i < words.length; i++) {
+      const pattern = [...words.slice(i), ...words.slice(0, i)].join(GAP);
+      patterns.add(pattern);
+      if (words.length > 1) complete.add(pattern);
+    }
   }
   const source = patterns.size === 0 ? null : `(?<!\\p{L})(?:${[...patterns].join('|')})(?!\\p{L})`;
   const quick = source === null ? null : new RegExp(source, 'u');
   const alone = source === null ? null : new RegExp(`^[^\\p{L}\\p{N}]*(?:${[...patterns].join('|')})[^\\p{L}\\p{N}]*$`, 'u');
+  const whole = (text: string) => alone !== null && alone.test(fold(text));
+  const full = complete.size === 0 ? null : new RegExp(`(?<!\\p{L})(?:${[...complete].join('|')})(?!\\p{L})`, 'gu');
   return {
     test: (text) => quick !== null && quick.test(fold(text)),
-    whole: (text) => alone !== null && alone.test(fold(text)),
+    whole,
+    designates(text) {
+      if (whole(text)) return true;
+      if (full === null) return false;
+      const folded = fold(text);
+      for (const m of folded.matchAll(full)) {
+        const end = m.index + m[0].length;
+        // Texte coupé : la lettre ajoutée dit qu'il continue.
+        const before = `${m.index > NEAR ? 'x' : ''}${folded.slice(Math.max(0, m.index - NEAR), m.index)}`;
+        const after = `${folded.slice(end, end + NEAR)}${folded.length > end + NEAR ? 'x' : ''}`;
+        if (CLEAR_BEFORE.test(before) && CLEAR_AFTER.test(after)) return true;
+      }
+      return false;
+    },
     passages(text, around) {
       if (source === null || !quick!.test(fold(text))) return [];
       // Places dans le texte d'origine : le pli peut changer la longueur (accents décomposés, ligatures).
@@ -136,6 +172,7 @@ export interface PersonTraces {
 /** Limites de la recherche, dites à l'écran et dans l'export. */
 export const PERSON_TRACE_LIMITS: readonly string[] = [
   'La recherche se fait par le nom et ses autres écritures : un surnom, une faute de frappe, un prénom seul ou des initiales ne sont pas trouvés, et un homonyme peut l’être à tort.',
+  'Un nom plus long que le sien (« Anne-Marie Martin » pour « Marie Martin ») peut être celui d’une autre personne : seul le passage est montré. Vérifiez-le, et ouvrez la fiche si c’est bien elle.',
   'Une fiche qui décrit la personne (invité, inscription, partie prenante, contact d’un fournisseur, réponse à un formulaire) est montrée en entier, avec ses commentaires. Ailleurs, seul le passage qui la cite est montré. Ses paroles ne sont trouvées que si la transcription dit que c’est elle qui parle.',
   'Le contenu d’une pièce jointe n’est trouvé que si Project OS sait lire son texte ; celui d’une image ou d’un scan est reconnu avec des fautes possibles, et le son n’est pas cherché.',
   'Les réponses d’un sondage anonyme ne sont jamais rattachées à une personne. Les sauvegardes déjà faites, les fichiers exportés et les documents rangés ailleurs ne sont pas lus.',

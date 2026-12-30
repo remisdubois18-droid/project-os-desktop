@@ -136,6 +136,16 @@ export const PERSON_NAME_JSON_COLUMNS: Readonly<Record<string, Readonly<Record<s
   ui_preferences: { data: ['searches[].person.name', 'lists.*.saved[].display.filter.people[]', 'lists.*.saved[].display.filter.rules.groups[].rules[].people[]', 'colors[].rules.groups[].rules[].people[]'] },
 };
 
+/**
+ * Responsable d'une notice : souvent un service. D'un seul mot (« Direction »), il est remplacé sur place, sans quoi ce mot changerait partout
+ * dans la copie ; un nom de plusieurs mots suit la règle des noms ci-dessus.
+ */
+export const IN_PLACE_JSON: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  recording_settings: { value: 'controller' },
+  recording_consents: { notice: 'controller' },
+};
+export const IN_PLACE_VALUE = 'Responsable';
+
 /** Valeurs d'un JSON au chemin donné (forme de `PERSON_NAME_JSON_COLUMNS`) ; une forme inattendue ne rend rien. */
 export function jsonPathValues(value: unknown, path: string): unknown[] {
   let current: unknown[] = [value];

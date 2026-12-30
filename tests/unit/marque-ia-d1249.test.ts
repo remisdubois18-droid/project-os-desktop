@@ -19,6 +19,13 @@ describe('reconnaître un passage', () => {
     expect(has([two], '<p>Les postes arrivent en deux livraisons.</p>')).toBe(false);
     expect(passageFinder(['Vu en comité', 'https://exemple.invalid/une-adresse-tres-longue', ''])).toBeNull();
   });
+  it('une phrase courte et courante ne marque pas un texte écrit par la personne ; avec celle qui la suit, elle se reconnaît', () => {
+    expect(passageFinder(['Merci de votre retour rapide.'])).toBeNull();
+    const list = 'Valider le budget.\nPrévenir les équipes.';
+    expect(has([list], '<w:p>Valider le budget.</w:p><w:p>Prévenir les équipes.</w:p>')).toBe(true);
+    expect(has([list], '<w:p>Valider le budget.</w:p><w:p>Fermer la salle.</w:p>')).toBe(false);
+    expect(has(['Vu.\nValider le budget et prévenir les équipes.'], '<p>Valider le budget et prévenir les équipes.</p>')).toBe(true);
+  });
   it('le début d’une longue phrase suffit (cellule coupée)', () => {
     const long = `Le comité demande ${'un point précis sur chaque lot '.repeat(6)}avant la fin du mois.`;
     expect(has([long], `<t>${long.slice(0, 120)}…</t>`)).toBe(true);

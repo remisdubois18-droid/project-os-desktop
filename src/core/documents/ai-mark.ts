@@ -3,7 +3,8 @@
  *
  * Deux propriétés de document, lues par Office, LibreOffice et les lecteurs PDF : le type d'origine de l'IPTC, fait pour les machines,
  * et la même chose en clair. Un fichier la reçoit quand son texte reprend un passage écrit par une IA ; un passage que la personne a
- * entièrement récrit ne compte plus. Chaque module qui garde de tels passages les annonce dans le registre `AiTexts`.
+ * entièrement récrit ne compte plus. Un fichier déjà marqué garde sa marque : le passage peut venir d'un autre ordinateur, inconnu ici.
+ * Chaque module qui garde de tels passages les annonce dans le registre `AiTexts`.
  */
 import { attr, decodeXml, el, elements, parseXml, rootElement, serializeXml, textNode, type XmlElement } from './xml';
 
@@ -30,8 +31,12 @@ export class AiTexts {
   }
 }
 
-/** Longueur, en lettres et chiffres, à partir de laquelle une phrase se reconnaît ; au-delà de la seconde, seul son début compte. */
-const PASSAGE_MIN = 20;
+/**
+ * Longueur, en lettres et chiffres, à partir de laquelle un passage se reconnaît ; au-delà de la seconde, seul son début compte. Plus court,
+ * il serait trouvé dans un texte que personne n'a demandé à une IA (« Merci de votre retour rapide ») : une phrase courte se reconnaît avec
+ * celles qui la suivent.
+ */
+const PASSAGE_MIN = 32;
 const PASSAGE_MAX = 80;
 
 /** Lettres et chiffres seuls : ni la mise en forme, ni les espaces, ni la ponctuation n'empêchent de reconnaître une phrase. */
@@ -41,11 +46,14 @@ const lettersOf = (text: string): string => text.normalize('NFKC').replace(/[^\p
 export function passageFinder(texts: readonly string[]): ((plain: string) => boolean) | null {
   const byStart = new Map<string, Set<string>>();
   for (const text of texts) {
-    for (const sentence of text.split(/[\r\n]+|(?<=[.!?…])\s+/u)) {
+    const sentences = text.split(/[\r\n]+|(?<=[.!?…])\s+/u);
+    for (const [i, sentence] of sentences.entries()) {
       // Un seul mot (adresse, identifiant) n'est pas une phrase.
       if (!/\S\s+\S/u.test(sentence)) continue;
-      const key = lettersOf(sentence).slice(0, PASSAGE_MAX);
+      let key = lettersOf(sentence);
+      for (let next = i + 1; key.length < PASSAGE_MIN && next < sentences.length; next++) key += lettersOf(sentences[next]!);
       if (key.length < PASSAGE_MIN) continue;
+      key = key.slice(0, PASSAGE_MAX);
       const start = key.slice(0, PASSAGE_MIN);
       const known = byStart.get(start);
       if (known) known.add(key);

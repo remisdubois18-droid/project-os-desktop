@@ -55,7 +55,7 @@ test('RGPD : réponse à une personne hors de la liste, suppression d’un enreg
     await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace RGPD');
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
-    const { meeting } = await api<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'Comité de pilotage', date: '2026-10-01' });
+    await api(page, 'meetings.schedule', { projectId: project.id, title: 'Comité de pilotage', date: '2026-10-01' });
     await api(page, 'suppliers.add', { name: 'Société Q', contact: 'Quentin Exemple', otherNames: [], address: '3 rue des Lilas', phone: '0600000001', email: 'accueil@exemple.test', notes: '' });
 
     // 1. Une personne hors de la liste : son nom suffit, sa fiche est montrée en entier, et elle n'entre pas dans la liste.

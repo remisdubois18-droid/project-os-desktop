@@ -2,10 +2,11 @@
  * D-1249 : un fichier Word, Excel, PowerPoint, OpenDocument ou PDF produit par l'application porte une marque quand son texte reprend un
  * passage écrit par une IA (proposition acceptée, champ rempli par l'assistant, résumé d'un compte rendu) ; sinon il n'en porte aucune.
  */
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
+import { olderMinutesFiles } from '../../src/backend/modules/meetings/minutes-export';
 import { ZipReader } from '../../src/backend/util/zip';
 import { AI_SOURCE_TYPE } from '../../src/core/documents/ai-mark';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
@@ -71,6 +72,24 @@ describe('résumé d’une IA dans un compte rendu', () => {
   });
 });
 
+describe('compte rendu déjà rangé avec la réunion', () => {
+  it('avant la mise à jour, sans la marque : reconnu, aucune seconde pièce', async () => {
+    const meetingId = (await app.call('meetings.schedule', { projectId, title: 'Comité', date: '2026-10-01' })).meeting.id;
+    await app.call('meetings.setMinutesMode', { meetingId, mode: 'ia' });
+    const draft = await app.call('meetings.generateMinutes', { meetingId });
+    await app.call('meetings.saveMinutesDraft', { meetingId, rev: draft.rev, sections: [{ key: '_resume_ia', body: 'Le comité retient deux livraisons, la seconde après la recette.' }] });
+    await app.call('meetings.publishMinutes', { meetingId });
+    const version = (await app.call('meetings.get', { meetingId })).minutesVersions[0]!;
+    const before = join(out, 'CR.docx');
+    writeFileSync(before, olderMinutesFiles(app.currentSession!, version)[0]!);
+    expect(markOf(before)).toBe(false);
+    const piece = await app.call('meetings.addAttachment', { meetingId, sourcePath: before });
+    const again = await app.call('meetings.exportMinutes', { meetingId, version: 1, format: 'docx' });
+    expect(again.attachment?.id).toBe(piece.id);
+    expect((await app.call('meetings.get', { meetingId })).attachments).toHaveLength(1);
+  });
+});
+
 describe('proposition d’une IA acceptée', () => {
   it('Excel, OpenDocument et PDF d’une liste : marqués ; la même liste écrite à la main ne l’est pas', async () => {
     const byHand = await app.call('items.create', { projectId, typeKey: 'action', title: 'Commander les badges pour les invités du lancement' });
@@ -110,6 +129,9 @@ describe('proposition d’une IA acceptée', () => {
     // Phrase ajoutée dans une page déjà là.
     await app.call('documents.saveNativeVersion', { documentId: id(plain), baseVersion: 1, blocks: [{ kind: 'text', text: `${TITLE} (à revoir)` }] } as never);
     expect(await copy(id(plain), 'docx', 'ajout.docx')).toBe(true);
+    // Déjà marquée, puis récrite : la marque reste, la personne la retire dans les propriétés du fichier.
+    await app.call('documents.saveNativeVersion', { documentId: id(plain), baseVersion: 2, blocks: [{ kind: 'text', text: 'Tout est récrit.' }] } as never);
+    expect(await copy(id(plain), 'docx', 'recrite.docx')).toBe(true);
   });
 
   it('rapport d’un point (Word) et diaporama (PowerPoint)', async () => {
