@@ -40,6 +40,13 @@ describe('vérifier le planning', () => {
     );
     expect(r).toEqual({ no_dates: ['vide'], unlinked: ['seule'], no_pred: ['tard'], no_succ: ['bout'] });
   });
+  it('une date voulue explique le début ; « pas après » ne l’explique pas (D-1242)', () => {
+    const late = (constraintType: string) =>
+      check([{ id: 'a', span: ['2027-02-01', '2027-02-05'] }, { id: 'b', span: ['2027-02-15', '2027-02-19'], constraintType, constraintDate: '2027-02-15' } as T, { id: 'c', span: ['2027-02-22', '2027-02-26'] }], [link('a', 'c'), link('b', 'c')]).no_pred;
+    expect(late('snet')).toBeUndefined();
+    expect(late('mso')).toBeUndefined();
+    expect(late('snlt')).toEqual(['b']);
+  });
   it('dépendance non tenue, marge négative, décalage négatif', () => {
     const r = check([{ id: 'a', span: ['2027-02-01', '2027-02-05'] }, { id: 'b', span: ['2027-02-04', '2027-02-12'] }], [link('a', 'b')]);
     expect(r).toEqual({ broken_link: ['b : 2 jours de travail trop tôt après A'], negative_float: ['a : -2 jours de travail'] });
