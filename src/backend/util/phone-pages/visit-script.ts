@@ -28,6 +28,7 @@ export const VISIT_SCRIPT = String.raw`(function () {
   var stored = {};
   var stamp = null;
   var line = null;
+  var twin = null;
   var dropped = [];
   var pending = false;
   var elsewhere = false;
@@ -98,7 +99,7 @@ export const VISIT_SCRIPT = String.raw`(function () {
   // Notes effacées par l'autre page : rien n'y est à perdre, celles d'ici se gardent.
   function same(kept) { return !kept || (kept.stamp || null) === stamp; }
   // Gardé par l'autre page à la place de ce qui est écrit ici, et non à la suite.
-  function replaced(kept) { return line !== null && (kept.line || null) !== line && !!noted(); }
+  function replaced(kept) { return line !== null && (kept.line || null) !== line; }
   function meet(found) {
     elsewhere = found;
     field('elsewhere').hidden = !found;
@@ -106,6 +107,12 @@ export const VISIT_SCRIPT = String.raw`(function () {
     state.textContent = '';
     // Fichier tout juste enregistré : l'alerte passe avant la dernière étape.
     if (form.hidden) { show(false); say('Le fichier enregistré ne contient que les notes d’ici.'); }
+  }
+  // Deux pages ouvertes vides sur une même nouvelle visite : leurs fichiers se réunissent, sauf si l'objet écrit ici en dit une autre.
+  function join() {
+    var title = field('title') ? clean(field('title').value) : '';
+    if (twin && (!title || title.toLowerCase() === (twin.title || '').toLowerCase())) notesId = twin.id;
+    twin = null;
   }
   // Écrit seulement si personne d'autre n'a écrit depuis ; lire et écrire tiennent dans une seule opération.
   function commit(put, then) {
@@ -118,8 +125,7 @@ export const VISIT_SCRIPT = String.raw`(function () {
         var found = event.target.result;
         if (!same(found)) {
           other = true;
-          // Deux pages ouvertes vides sur une même nouvelle visite : leurs fichiers se réunissent dans une seule.
-          if (line === null) notesId = found.notes.notesId;
+          if (line === null) twin = { id: found.notes.notesId, title: found.notes.title };
           return;
         }
         erased = !found;
@@ -303,6 +309,7 @@ export const VISIT_SCRIPT = String.raw`(function () {
     all(form, '.point').forEach(function (p) { p.removeAttribute('data-touched'); p.querySelector('input[value="' + p.getAttribute('data-was') + '"]').checked = true; });
     notesId = mark();
     line = mark();
+    twin = null;
     arrange();
   }
   // Rend le nombre de choses que cette page ne sait pas remettre.
@@ -373,6 +380,7 @@ export const VISIT_SCRIPT = String.raw`(function () {
     read(function (kept) {
       stamp = (kept && kept.stamp) || null;
       line = mark();
+      join();
       stored = {};
       if (kept) idsOf(kept).forEach(function (id) { if (!photos[id]) dropped.push(id); });
       meet(false);
@@ -536,6 +544,7 @@ export const VISIT_SCRIPT = String.raw`(function () {
       return wrong[0].focus();
     }
     if (field('date') && !field('date').validity.valid) { say('Écrivez une date complète, avec l’année en quatre chiffres.'); return field('date').focus(); }
+    join();
     var now = snapshot(true);
     if (!now.reserves.length && !now.photos.length && !now.points.length && !now.notes) return say('Rien n’est encore noté.');
     last = { name: fileName(), text: JSON.stringify(now) };
@@ -597,6 +606,8 @@ export const VISIT_SCRIPT = String.raw`(function () {
     say('');
     Object.keys(data).forEach(function (id) { if (data[id]) stored[id] = true; });
     say(missing(fill(kept.notes, function (p) { return data[p.id]; })));
+    // Gardées par une page d'avant les marques : elles en reçoivent une tout de suite, sinon une autre page les remplacerait sans que rien le dise.
+    if (!kept.stamp) { pending = true; keep(); }
   }
   open(function () {
     if (!db) { warn(NOTHING); return start(); }

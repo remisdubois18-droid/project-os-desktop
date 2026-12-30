@@ -62,15 +62,20 @@ const DAY = 24 * 60;
 
 /** Une civilité seule (« M. et Mme Roux ») n'est pas un nom. */
 const CIVILITY = /^(?:m|mm|mr|mme|mmes|mlle|dr|pr|me)\.?$/;
-/** Ce qui est écrit dans un champ, morceau par morceau : « Alix Noir, Bruno », « Alix et Bruno ». `rank` : place après une virgule ou une barre. */
+/** Ce qui est écrit dans un champ, morceau par morceau : « Alix Noir, Bruno », « Alix et Bruno ». `rank` : nombre de virgules ou de barres avant. */
 function namesIn(text: string): { name: string; rank: number; alone: boolean }[] {
   return text
     .replace(/\([^)]*\)/g, ' ')
-    .split(/[;&+]|\s(?:et|avec)\s/i)
+    .split(';')
     .flatMap((part) => {
-      const said = part.split(/[,/]/).map((p) => p.replace(/\s+/g, ' ').trim()).filter(Boolean);
+      const said = part.split(/[,/]/).filter((p) => p.trim());
       // « Alix Noir, chargée de mission » : sans majuscule, ce qui suit la virgule dit un métier.
-      return said.flatMap((p, rank) => (!CIVILITY.test(foldText(p)) && (rank === 0 || /^\p{Lu}/u.test(p)) ? [{ name: foldText(p), rank, alone: said.length === 1 }] : []));
+      return said.flatMap((piece, rank) =>
+        piece
+          .split(/[&+]|\s(?:et|avec)\s/i)
+          .map((p) => p.replace(/\s+/g, ' ').trim())
+          .flatMap((p) => (p && !CIVILITY.test(foldText(p)) && (rank === 0 || /^\p{Lu}/u.test(p)) ? [{ name: foldText(p), rank, alone: said.length === 1 }] : [])),
+      );
     });
 }
 /**

@@ -12,11 +12,12 @@ interface Here {
   endDate: string;
 }
 
-/** Jour et heures d'ici ; `null` : même fuseau, ou fuseau que ce poste ne connaît pas. */
+/** Jour et heures d'ici ; `null` : mêmes heures qu'ici, ou fuseau que ce poste ne connaît pas. */
 export function hoursHere(date: string, hours: MeetingHours | null | undefined, station = stationZone()): Here | null {
   if (!hours || hours.timeZone === station || !isKnownTimeZone(hours.timeZone) || !isKnownTimeZone(station)) return null;
   const from = civilOf(zonedInstant(date, hours.start, hours.timeZone), station);
   const to = civilOf(zonedInstant(date, hours.end, hours.timeZone), station);
+  if (from.date === date && to.date === date && from.time === hours.start && to.time === hours.end) return null;
   return { date: from.date, start: from.time, end: to.time, endDate: to.date };
 }
 

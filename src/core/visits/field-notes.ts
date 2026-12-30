@@ -279,6 +279,8 @@ export function planFieldNotes(def: MethodDefinition, config: VisitsConfig, item
   const shown = new Set(v?.photosField && item ? fileLinks(item.fields[v.photosField]).map(fileLinkName) : []);
   const day = file.date ?? today;
   const visitText = noteMark(JSON.stringify([file.title, file.date]));
+  // Sans objet, avec la même date : la seconde page n'a rien changé, elle ne dit simplement pas l'objet.
+  const silent = file.title === '' && (file.date === null || file.date === line?.date);
   return {
     visit: { id: visitId, ref: item?.ref ?? null, title: item?.title ?? (file.title || `Visite du ${day.split('-').reverse().join('/')}`), date: item ? (line?.date ?? null) : day },
     reserves,
@@ -286,7 +288,7 @@ export function planFieldNotes(def: MethodDefinition, config: VisitsConfig, item
     notes,
     written: long && (points.length > 0 || notes) ? written : null,
     visitPhotos: v?.photosField ? file.photos.filter((p) => !before.photos.has(p.id) && !shown.has(fieldPhotoName(p.id))).length : 0,
-    renamed: file.visitId === null && before.visitId !== null && before.texts.get('visit') !== visitText ? [file.title, file.date?.split('-').reverse().join('/')].filter(Boolean).join(', ') : null,
+    renamed: file.visitId === null && before.visitId !== null && before.texts.get('visit') !== visitText && !silent ? [file.title, file.date?.split('-').reverse().join('/')].filter(Boolean).join(', ') : null,
     marks: {
       lines,
       points: Object.fromEntries(file.points.map((p) => [noteMark(pointKey(p.text)), p.state])),
