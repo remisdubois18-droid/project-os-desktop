@@ -5,12 +5,13 @@ import { stationZone } from '../../core/meetings/order';
 /** « 14 h 00 – 15 h 30 » ; vide pour une journée entière. */
 export const meetingHoursText = (hours: MeetingHours | null | undefined): string => (hours ? meetingHoursLabel(hours, stationZone()) : '');
 
-export function MeetingTime({ hours }: { hours: MeetingHours | null | undefined }) {
+/** `away` : heures d'une réunion posée dans un autre fuseau, déjà ramenée à l'heure d'ici (D-1256). */
+export function MeetingTime({ hours, away }: { hours: MeetingHours | null | undefined; away?: { start: string; whole: string } | undefined }) {
   if (!hours) return null;
   return (
     <>
-      <span data-meeting-time={hours.start} title={meetingHoursText(hours)}>
-        {meetingStartLabel(hours, stationZone())}
+      <span data-meeting-time={hours.start} title={away?.whole ?? meetingHoursText(hours)}>
+        {away?.start ?? meetingStartLabel(hours, stationZone())}
       </span>{' '}
     </>
   );

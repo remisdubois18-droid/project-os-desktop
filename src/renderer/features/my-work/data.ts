@@ -27,6 +27,7 @@
  */
 import { qualifiedRef } from '../../../core/domain/qualified-ref';
 import type { MeetingSummary } from '../../../core/contracts/api/meetings';
+import { meetingHere, type MeetingHere } from '../../../core/meetings/here';
 import { concernsPerson } from '../../../core/people/designation';
 import { MY_WORK_ENCARTS } from '../../../core/ui/templates';
 import type { DependencyEdge } from '../../../core/contracts/api/portfolio';
@@ -141,7 +142,8 @@ export interface ProjectWork {
   upcoming?: CockpitEntry[];
   /** Tous les éléments ouverts des types qui portent une échéance, quelle que soit la date (UX-N11, liste « Tous mes éléments ouverts »). */
   open?: CockpitEntry[];
-  meetings: MeetingSummary[];
+  /** À leur jour et à leur heure d'ici (D-1256). */
+  meetings: MeetingHere[];
   proposals: Proposal[];
   /** Méthodes dont l'appel a échoué. */
   failed: string[];
@@ -573,7 +575,7 @@ async function loadProject(project: ProjectSummary, isLatest: () => boolean, tod
   const cockpit = detail ? computeCockpit(detail.method.definition, items, today) : null;
   const meetings = await read('meetings.list', () => call('meetings.list', { projectId: project.id }), [] as MeetingSummary[]);
   const proposals = await read('proposals.list', () => call('proposals.list', { projectId: project.id, status: ['pending'] }), [] as Proposal[]);
-  const week = meetings.filter((m) => !!m.date && m.date >= today && m.date <= weekEnd && m.category !== 'cancelled');
+  const week = meetings.map((m) => meetingHere(m)).filter((m) => !!m.date && m.date >= today && m.date <= weekEnd && m.category !== 'cancelled');
   // Ce qui me concerne (PIL-M) : éléments à mon nom parmi les éléments lus ; réunions dont je suis participant, parmi celles de la
   // semaine et les sources des propositions ; participants non lus : la réunion n'est pas comptée, et c'est dit (`meetingsUnread`).
   const def = detail?.method.definition;
