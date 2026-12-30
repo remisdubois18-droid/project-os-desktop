@@ -78,6 +78,6 @@ export function caseWayBack(def: MethodDefinition, config: QualityConfig, test: 
 
 const stateOf = (def: MethodDefinition, i: Item): string => findState(findWorkflow(def, i.typeKey), i.state)?.label ?? '';
 /** Ce que la fenêtre dit du cas de test : ce qu'il est devenu, ou pourquoi il n'a pas bougé. */
-export const caseMovedWords = (def: MethodDefinition, after: Item): string => `Le cas de test ${after.ref} passe à « ${stateOf(def, after)} ».`;
+export const caseMovedWords = (def: MethodDefinition, after: Item, back = false): string => `Le cas de test ${after.ref} ${back ? 'revient' : 'passe'} à « ${stateOf(def, after)} ».`;
 export const caseKeptWords = (def: MethodDefinition, kept: { kept: Item; why: string }): string =>
   `Le cas de test ${kept.kept.ref} garde le statut « ${stateOf(def, kept.kept)} »${kept.why ? ` : ${kept.why.replace(/[.\s]*$/, '.')}` : ', à changer dans sa fiche.'}`;

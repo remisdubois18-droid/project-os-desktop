@@ -6,7 +6,7 @@ import type { InvokeOptions, ProjectOsBridge } from '../../src/core/contracts/br
 import type { Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { METHOD_LIBRARY } from '../../src/core/methods/library';
-import { caseFollow, caseKeptWords, caseWayBack, type CaseFollow } from '../../src/core/quality/case-follow';
+import { caseFollow, caseKeptWords, caseMovedWords, caseWayBack, type CaseFollow } from '../../src/core/quality/case-follow';
 import { resolveQualityConfig } from '../../src/core/quality/config';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -75,7 +75,8 @@ describe('D-1232 — campagnes d’un Cycle en V', () => {
     const w = await run(await passage(t, await campaign('Lot 2', '2027-03-01')), 'en_echec', 'Total faux');
     expect(w.followed!.steps).toBe(2);
     expect(await get(t)).toMatchObject({ state: 'en_echec', fields: { resultat_obtenu: 'Total faux' } });
-    expect((await undo(w)).test).toMatchObject({ kept: false });
+    const back = (await undo(w)).test!;
+    expect([back.kept, caseMovedWords(cycleV, back.item, true)]).toEqual([false, 'Le cas de test CT-1 revient à « Réussi ».']);
     expect(await get(t)).toMatchObject({ state: 'reussi', fields: { resultat_obtenu: 'Total juste' } });
   });
 

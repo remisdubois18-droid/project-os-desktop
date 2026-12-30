@@ -124,7 +124,7 @@ test('(i) espace neuf : rubriques, six méthodes de référence visibles sans ge
   for (const nom of REFERENCES) {
     await expect(carte(page, nom)).toBeVisible();
     await expect(carte(page, nom)).toContainText('Pas encore dans l’Espace de travail');
-    const version = nom.startsWith('Scrum') ? '2.7.0' : /^(Cycle en V|Services)/.test(nom) ? '2.6.0' : nom.startsWith('Kanban') ? '2.5.0' : '2.4.0'; // D-811, D-870, D-871
+    const version = /^(Scrum|Cycle en V)/.test(nom) ? '2.7.0' : /^(Services|Kanban)/.test(nom) ? '2.6.0' : nom.startsWith('Management de projet') ? '2.5.0' : '2.4.0'; // D-811, D-870, D-871, D-1231, D-1232
     await expect(carte(page, nom)).toContainText(`version ${version}`);
     await expect(bouton(carte(page, nom), `Utiliser la version ${version} de « ${nom} »`)).toHaveCount(0);
   }
@@ -337,15 +337,15 @@ test('(iii) carte : utiliser, ouvrir, copier, plus (nouvelle version, exporter, 
   await expect(rubrique(page, 'provided').getByText(ADD_NOTE)).toBeAttached();
   await expect(bouton(page, 'Ajouter à l’Espace de travail la méthode « Cycle en V »')).toHaveAccessibleDescription(ADD_NOTE);
   await bouton(page, 'Ajouter à l’Espace de travail la méthode « Cycle en V »').click();
-  await expect(bouton(page, 'Utiliser la version 2.6.0 de « Cycle en V »')).toBeVisible();
-  await expect(carte(page, 'Cycle en V')).toContainText('Publiée · version 2.6.0');
+  await expect(bouton(page, 'Utiliser la version 2.7.0 de « Cycle en V »')).toBeVisible();
+  await expect(carte(page, 'Cycle en V')).toContainText('Publiée · version 2.7.0');
   await expect(carte(page, 'Cycle en V')).not.toContainText('Pas encore dans l’Espace de travail');
   expect(await nomsDesCartes(rubrique(page, 'provided'))).toEqual(['Méthode simple', 'Méthode par phases', 'Méthode vierge', 'Tableau libre', ...REFERENCES]);
   await expect(bouton(page, 'Ajouter à l’Espace de travail la méthode « Cycle en V »')).toHaveCount(0);
-  await bouton(page, 'Utiliser la version 2.6.0 de « Cycle en V »').click();
+  await bouton(page, 'Utiliser la version 2.7.0 de « Cycle en V »').click();
   // NOV-09 (audit du 21/12/2026) : la version n'est plus dans la phrase, elle reste dans « Paramètres avancés ».
   await expect(dialog).toContainText('Méthode : Cycle en V.');
-  await expect(dialog.locator('#np-version')).toHaveValue('2.6.0');
+  await expect(dialog.locator('#np-version')).toHaveValue('2.7.0');
   await creerLeProjet(page, 'Projet en V', true);
   expect((await api<{ name: string; methodKey: string }[]>(page, 'projects.list', {})).find((p) => p.name === 'Projet en V')!.methodKey).toBe('pret.cycle_v');
 
@@ -578,7 +578,7 @@ test('(vii) clavier seul : chaque sorte d’action de la vue simple, focus rendu
 
   // « Ajouter … à l’espace ».
   await activer(page, bouton(page, 'Ajouter à l’Espace de travail la méthode « Kanban : flux continu »'));
-  await expect(bouton(page, 'Utiliser la version 2.5.0 de « Kanban : flux continu »')).toBeVisible();
+  await expect(bouton(page, 'Utiliser la version 2.6.0 de « Kanban : flux continu »')).toBeVisible();
 
   // Liste « Versions » : « Restaurer », « Ouvrir la version », « Ouvrir le brouillon ».
   await publierVersion(page, 'user.clavier', '1.0.0', '1.1.0');
