@@ -333,7 +333,7 @@ export class ResourcesService {
     }
   }
 
-  project(projectId: string): ProjectResources {
+  project(projectId: string, withCancelled = false): ProjectResources {
     const project = this.s.projects.get(projectId);
     const def = this.s.projects.methodOf(project);
     const state = resolveFinanceConfig(def);
@@ -349,7 +349,7 @@ export class ResourcesService {
     if (!ctx) return { configured: false, unit: '', currency: budgetCurrencyOf(state), items: [], people, loads: [], rates, cost: null, ...ratesHidden };
     const read = this.readItems(project, state);
     const parts = this.partsOf(projectId, resolve);
-    const items = read.filter((i) => stateCategory(def, i.typeKey, i.state) !== 'cancelled').map((i) => ResourcesService.resourceItem(def, state, i, parts.get(i.id) ?? [], names));
+    const items = read.filter((i) => withCancelled || stateCategory(def, i.typeKey, i.state) !== 'cancelled').map((i) => ResourcesService.resourceItem(def, state, i, parts.get(i.id) ?? [], names));
     // Un seul calcul de la charge, celui du coût (`computeResourceCost`).
     const computed = this.costOf(projectId, def, state, read, dir, parts, byPerson);
     const loads = computed.people.map((p): PersonLoad => ({ personId: p.personId, name: p.name, load: p.load }));

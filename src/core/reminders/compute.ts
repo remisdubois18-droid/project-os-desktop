@@ -11,6 +11,7 @@ import type { MethodDefinition } from '../contracts/method';
 import { computeCockpit } from '../domain/cockpit';
 import { OPEN_STATE_CATEGORIES } from '../domain/dashboard';
 import { dayNumber } from '../domain/dates';
+import { dayAhead } from '../domain/last-day';
 import { findState, findType, findWorkflow, roleDate } from '../domain/method-model';
 import { calendarFor, type WorkcalCalendars } from '../domain/workcal-resolve';
 import { compareMeetingStart } from '../meetings/order';
@@ -189,7 +190,7 @@ export function computeReminders(projects: readonly ReminderProject[], today: st
       if (placed.has(i.id) || !isOpen(i)) continue;
       // 2. Jalons : élément de trait « jalon » proche ou dépassé.
       if (hasTrait(i, 'milestone')) {
-        const date = plannedDateOf(def, i);
+        const date = dayAhead(def, i, today) ?? plannedDateOf(def, i);
         if (date !== null && (dayNumber(date) < base || afterOf(i, date) <= SOON_DAYS)) add('milestones', i, date);
         continue;
       }

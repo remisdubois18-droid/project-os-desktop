@@ -95,6 +95,9 @@ import { travaux_1_2_0 } from './travaux-1.2.0';
 import { travaux_1_3_0 } from './travaux-1.3.0';
 import { accompagnement_1_1_0 } from './accompagnement-1.1.0';
 import { accompagnement_1_2_0 } from './accompagnement-1.2.0';
+import { cycleV_2_7_0 } from './cycle-v-2.7.0';
+import { flux_2_6_0 } from './flux-2.6.0';
+import { cinqTemps_2_5_0 } from './cinq-temps-2.5.0';
 
 /** Préfixe réservé des clés de la bibliothèque. */
 export const METHOD_LIBRARY_PREFIX = 'pret.' as const;
@@ -211,6 +214,10 @@ export const METHOD_LIBRARY: readonly MethodLibraryEntry[] = [
   { definition: accompagnement_1_2_0, projectType: true, idea: 'Un nouvel outil ou une nouvelle organisation : groupes accompagnés étape par étape, communication, formations, résultats mesurés.' },
   // Journal de chantier (D-1343) ; idée reprise de la source.
   { definition: travaux_1_3_0, projectType: true, idea: 'Lots confiés à des entreprises, visites de chantier et réserves, assurances et autorisations suivies, réception des travaux.' },
+  // Audit du 2026-12-30 (D-1231, D-1232) : campagnes et exécutions du Cycle en V, fin jamais avant le début ; idée reprise de la source.
+  { definition: cycleV_2_7_0, idea: 'Exigences, conception et réalisation, puis vérification en miroir ; documents et revues attendus à chaque fin d’étape, jusqu’à la recette.' },
+  { definition: flux_2_6_0, idea: 'Travail en flux continu sur un tableau ; on limite le travail en cours ; règles du flux écrites, cadences tenues à titre d’information.' },
+  { definition: cinqTemps_2_5_0, idea: 'Initialisation, planification, exécution avec maîtrise des écarts, clôture ; valeur attendue, parties prenantes, documents et réunions attendus.' },
 ];
 
 export {

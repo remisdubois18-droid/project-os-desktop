@@ -267,7 +267,7 @@ test('Méthode vierge et Tableau libre : un élément chacun, puis clôture', as
 
     await rubrique(nav, 'Projets');
     const t = await nouveauProjet(page, /Tableau libre/, 'Idées');
-    expect([t.methodKey, t.methodVersion]).toEqual(['builtin.board', '1.2.0']);
+    expect([t.methodKey, t.methodVersion]).toEqual(['builtin.board', '1.3.0']);
     await page.getByRole('button', { name: /^\+ Carte/ }).first().click();
     await dialog.getByLabel('Titre').fill('Boîte à idées');
     await dialog.getByRole('button', { name: 'Créer' }).click();

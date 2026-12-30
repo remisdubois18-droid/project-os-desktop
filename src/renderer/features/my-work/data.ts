@@ -35,7 +35,7 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { deliverablesToAccept } from '../../../core/deliverables/for-acceptor';
 import { computeCockpit, type CockpitEntry } from '../../../core/domain/cockpit';
 import { addDays, formatDateFr, toIsoDate } from '../../../core/domain/dates';
-import { dueThisWeek, openFreeCards, openWithDue } from '../../../core/domain/my-work-week';
+import { dueThisWeek, openFreeCards, openWork } from '../../../core/domain/my-work-week';
 import { hiddenIds } from '../../../core/domain/board-archive';
 import { cardHasDoneBox } from '../../../core/domain/board-done';
 import { isSetAside } from '../../../core/domain/work-due';
@@ -381,7 +381,7 @@ export function listUnreadProjects(w: MyWork, kind: MyWorkListKind): number {
 export function rowMeta(kind: MyWorkListKind, { p, e }: MyWorkRow): string {
   const parts =
     kind !== 'decisions'
-      ? [p.project.name, e.assignee, e.date ? `échéance ${formatDateFr(e.date)}` : null]
+      ? [p.project.name, e.assignee, e.date ? `${e.dateLabel ? `${e.dateLabel} :` : 'échéance'} ${formatDateFr(e.date)}` : kind === 'open' ? 'sans date' : null]
       : e.accept
         ? [p.project.name, 'livrable à valider par vous', e.assignee ? `produit par ${e.assignee}` : null, e.date ? `échéance ${formatDateFr(e.date)}` : null]
         : [p.project.name, e.stateLabel, e.assignee ? `décideur : ${e.assignee}` : 'décideur non renseigné', e.date ? `attendue le ${formatDateFr(e.date)}` : null];
@@ -637,8 +637,8 @@ async function loadProject(project: ProjectSummary, isLatest: () => boolean, tod
     overdue: dated(cockpit?.overdue ?? [], '', addDays(today, -1)),
     ...(cockpit?.blocked.length ? { blocked: cockpit.blocked.map((e) => ({ ...e, state: items.find((i) => i.id === e.id)?.state })) } : {}),
     week: dated(def ? dueThisWeek(def, items, today, weekEnd) : [], today, weekEnd),
-    upcoming: dated(def ? dueThisWeek(def, items, addDays(weekEnd, 1), addDays(today, UPCOMING_DAYS)) : [], addDays(weekEnd, 1), addDays(today, UPCOMING_DAYS)),
-    open: [...(def ? openWithDue(def, items).filter((e) => !aside.has(e.id)) : []), ...cards],
+    upcoming: dated(def ? dueThisWeek(def, items, addDays(weekEnd, 1), addDays(today, UPCOMING_DAYS), today) : [], addDays(weekEnd, 1), addDays(today, UPCOMING_DAYS)),
+    open: [...(def ? openWork(def, items, today).filter((e) => !aside.has(e.id)) : []), ...cards],
     decisions: [...(cockpit?.pendingDecisions ?? []), ...toAccept],
     meetings: week,
     proposals,

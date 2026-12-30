@@ -1,5 +1,5 @@
 /** Module d'interface « reminders » (D-602) : « Me le rappeler » dans la fiche d'un élément. Le panneau « Rappels » est monté par le cadre. */
-import { roleDate } from '../../../core/domain/method-model';
+import { dueShown } from '../../../core/domain/work-due';
 import type { FeatureModule } from '../types';
 import { ItemReminders } from './RemindMe';
 
@@ -10,7 +10,7 @@ export const remindersFeature: FeatureModule = {
       key: 'reminders-item',
       order: 30,
       placement: 'status',
-      render: ({ item, type }) => (item.deletedAt ? null : <ItemReminders key={item.id} itemId={item.id} due={roleDate(type, item.fields, 'due', 'date')} />),
+      render: ({ def, item }) => (item.deletedAt ? null : <ItemReminders key={item.id} itemId={item.id} due={dueShown(def, item)} />),
     },
   ],
 };

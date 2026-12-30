@@ -9,7 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { DocReviewCircuit, DocReviewList, DocReviewReviewer } from '../../src/core/contracts/api/docReviews';
 import type { Item } from '../../src/core/contracts/entities';
-import type { ObjectTypeDef } from '../../src/core/contracts/method';
+import type { MethodDefinition, ObjectTypeDef } from '../../src/core/contracts/method';
 import { VISA_LIMIT_MESSAGE } from '../../src/core/doc-reviews';
 import { docReviewsFeature } from '../../src/renderer/features/docreviews';
 import { VisaPanelView, VisasUnread, type VisaPanelViewProps } from '../../src/renderer/features/docreviews/VisaPanelView';
@@ -195,9 +195,10 @@ describe('point d’extension', () => {
     expect(mark).toBeDefined();
     expect(docReviewsFeature.itemFieldMarks).toHaveLength(1);
     const item = { id: 'i1' } as Item;
+    const def = { objectTypes: [] } as unknown as MethodDefinition;
     const action = { key: 'action', traits: ['action'] } as unknown as ObjectTypeDef;
-    expect(mark!.render({ projectId: 'p1', item, type: action })).toBeNull();
-    expect(mark!.render({ projectId: 'p1', item, type: { key: 'note', traits: ['document'] } as unknown as ObjectTypeDef })).not.toBeNull();
+    expect(mark!.render({ projectId: 'p1', item, type: action, def })).toBeNull();
+    expect(mark!.render({ projectId: 'p1', item, type: { key: 'note', traits: ['document'] } as unknown as ObjectTypeDef, def })).not.toBeNull();
   });
 });
 

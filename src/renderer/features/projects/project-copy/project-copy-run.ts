@@ -377,6 +377,7 @@ export async function readProjectSource(call: CopyCall, sourceId: string): Promi
         phase: i.phase,
         rank: i.rank,
         ref: i.ref,
+        state: i.state,
         deletedAt: i.deletedAt,
         ...(i.methodElement !== undefined ? { methodElement: i.methodElement } : {}),
         ...(i.parentId !== undefined ? { parentId: i.parentId } : {}),

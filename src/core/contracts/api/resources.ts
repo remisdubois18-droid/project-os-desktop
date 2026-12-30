@@ -195,8 +195,8 @@ const wantedRate = z.strictObject({
 });
 
 export const resourcesParams = {
-  /** Ressources d'un projet : éléments affectables, affectations, personnes, taux et coût prévu. */
-  'resources.project': z.strictObject({ projectId: idSchema }),
+  /** Ressources d'un projet : éléments affectables, affectations, personnes, taux et coût prévu. `cancelled` : `items` a aussi les éléments annulés, dont le partage est gardé (D-1230). */
+  'resources.project': z.strictObject({ projectId: idSchema, cancelled: z.literal(true).optional() }),
   /** Fiche ressource d'une personne de la liste, avec son taux et ses coûts. */
   'resources.person': z.strictObject({ personId: idSchema, projectId: idSchema.optional() }),
   /**

@@ -11,11 +11,13 @@ import type { FlowSpec } from '../contracts/api/flows';
 import type { AgendaPurpose } from '../contracts/api/meetings';
 import type { FieldValues } from '../contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
+import { typesForCopy } from '../domain/tool-fields';
 import { isRequiredNow } from '../domain/field-rules';
 import { applyFormulas } from '../domain/expressions';
 import { initialFieldValues, isEmpty, isPersonField, normalizeFieldValue, splitNames } from '../domain/fields';
 import { sameName } from '../domain/workcal-resolve';
 import { decideCreation } from '../domain/item-decisions';
+import { comparePlanOrder, rankAhead } from '../domain/rank';
 import { interpretMethod } from '../domain/method-reader';
 import { happenedFields } from '../domain/happened-fields';
 import { findWorkflow, typesWithTrait } from '../domain/method-model';
@@ -30,7 +32,8 @@ import { localInstant } from '../reminders/personal';
 import { isLinkField } from '../domain/link-fields';
 import { WBS_DEPTH_MESSAGE, WBS_MAX_DEPTH } from '../domain/wbs-tree';
 import { closeNames } from '../people';
-import { dateOf, isProjectStart, onWorkday } from './days';
+import { projectSheetFields } from '../vat';
+import { awaitedKeys, dateOf, isProjectStart, onWorkday } from './days';
 import { heldBy, levels, mapRunsheets, withExtras, type TemplateExtras } from './edit';
 import { flowRoles, mapFlowNames, type ProjectTemplateContent, type ProjectTemplateItem, type ProjectTemplateMeeting } from './model';
 
@@ -92,10 +95,10 @@ function fitValues(defs: readonly FieldDef[], from: Kept, targets: ReadonlySet<s
   return out;
 }
 
-/** Le modèle à la forme de cette version de la méthode, et ce qui n'y a plus de place. Le modèle reçu n'est jamais changé. */
+/** Le modèle à la forme de cette version de la méthode, et ce qui n'y a plus de place. Le modèle reçu n'est jamais changé. La TVA, que la méthode ne déclare pas, a sa place (D-1228). */
 export function fitTemplate(content: ProjectTemplateContent, def: MethodDefinition): { content: ProjectTemplateContent; lost: TemplateLosses } {
   const lost: TemplateLosses = { items: [], values: 0, phases: 0, links: 0, roles: 0, meetings: [], flows: [] };
-  const types = new Map(def.objectTypes.filter((t) => !t.traits.includes('meeting')).map((t) => [t.key, t]));
+  const types = new Map(typesForCopy(def).filter((t) => !t.traits.includes('meeting')).map((t) => [t.key, t]));
   const phases = new Set(def.phases.map((p) => p.key));
   const expected = new Map(interpretMethod(def).deliverables.map((d) => [d.id, d.typeKey]));
   const kept = content.items.filter((i) => types.has(i.typeKey));
@@ -113,7 +116,7 @@ export function fitTemplate(content: ProjectTemplateContent, def: MethodDefiniti
     if (lists.length !== i.lists.length) lost.values += i.lists.length;
     return { ...rest, ...fitValues(type.fields, i, keys, lost), phase, lists, ...(hasElement ? { methodElement } : {}), ...(parent !== undefined && keys.has(parent) ? { parent } : {}) };
   });
-  const sheet = fitValues(def.projectFields, { fields: content.projectFields, days: content.projectDays, people: content.projectPeople, refs: {} }, keys, lost);
+  const sheet = fitValues(projectSheetFields(def), { fields: content.projectFields, days: content.projectDays, people: content.projectPeople, refs: {} }, keys, lost);
   const ends = content.phases.filter((p) => phases.has(p.phaseKey));
   lost.phases += content.phases.length - ends.length;
   const links = content.links.filter((l) => keys.has(l.from) && keys.has(l.to));
@@ -199,6 +202,8 @@ export type FromTemplateResult =
       methodRoles: { roleKey: string; person: string }[];
       /** Premier jour de travail à partir de la date choisie : « Jour 1 ». */
       start: string;
+      /** Éléments, réunions et fins d'étape attendus avant ce jour (un modèle peut le vouloir), et la première de leurs dates : l'écran le dit avant de créer (D-1228). */
+      before: { count: number; first: string } | null;
       /** Dernière date du planning ; `null` : le modèle n'a pas de date. */
       finish: string | null;
       obstacles: TemplateObstacle[];
@@ -226,6 +231,26 @@ export interface PlannedFlow {
 export const START_UNUSABLE = 'Choisissez une date de début entre 2000 et 2999.';
 export const DAY_OUT_OF_RANGE = 'Avec ce début, une date du modèle sort des années 2000 à 2999. Choisissez une autre date de début.';
 
+/** Place des lignes au planning (D-1228) : l'ordre du modèle, écrit seulement quand les références du projet neuf en donneraient un autre. */
+function placed(items: ProjectCopyPlan['items'], content: ProjectTemplateContent, def: MethodDefinition): ProjectCopyPlan['items'] {
+  const at = new Map(content.items.map((i, n) => [i.key, n]));
+  const prefix = new Map(def.objectTypes.map((t) => [t.key, t.refPrefix]));
+  const made = new Map<string, number>();
+  const rows = items.map((i) => {
+    const letters = prefix.get(i.typeKey) ?? '';
+    made.set(letters, (made.get(letters) ?? 0) + 1);
+    return { id: i.sourceId, ref: `${letters}-${made.get(letters)}`, parent: i.parentSourceId };
+  }).sort(comparePlanOrder);
+  const last = new Map<string | null, number>();
+  const isKept = rows.every((r) => {
+    const n = at.get(r.id)!;
+    const isAfter = n > (last.get(r.parent) ?? -1);
+    last.set(r.parent, n);
+    return isAfter;
+  });
+  return isKept ? items : items.map((i) => ({ ...i, planRank: rankAhead(at.get(i.sourceId)!) }));
+}
+
 export function planFromTemplate(a: FromTemplateInput): FromTemplateResult {
   const { content, def, people } = a;
   const start = onWorkday(a.calendar, a.startsOn, 1);
@@ -250,7 +275,8 @@ export function planFromTemplate(a: FromTemplateInput): FromTemplateResult {
   const scheduling = (s: ProjectTemplateItem['scheduling']): TaskScheduling | undefined =>
     s && { constraint: s.constraint && { type: s.constraint.type, date: s.constraint.day === null ? null : on(s.constraint.day) }, deadline: s.deadline === null ? null : on(s.deadline) };
 
-  const typeOf = new Map(def.objectTypes.map((t) => [t.key, t]));
+  const objectTypes = typesForCopy(def);
+  const typeOf = new Map(objectTypes.map((t) => [t.key, t]));
   // Un lien obligatoire se remplit dès la création : l'élément cité passe avant celui qui le cite.
   const itemOf = new Map(content.items.map((i) => [i.key, i]));
   const inOrder = new Set<ProjectTemplateItem>();
@@ -283,16 +309,17 @@ export function planFromTemplate(a: FromTemplateInput): FromTemplateResult {
     entries: l.entries.map((e) => e.text),
     details: l.entries.map((e) => ({ assignee: (e.role && people.get(e.role)?.trim()) || null, dueOn: e.day === undefined ? null : on(e.day) })),
   }))]));
-  const sheet = values(def.projectFields, { fields: content.projectFields, days: content.projectDays, people: content.projectPeople });
+  const sheetFields = projectSheetFields(def);
+  const sheet = values(sheetFields, { fields: content.projectFields, days: content.projectDays, people: content.projectPeople });
   // Un modèle composé à la main ne dit pas le début du projet : c'est le jour choisi.
   const begins = def.projectFields.find((f) => isProjectStart(f) && !f.formula && !/reel|actual/i.test(f.key));
   if (begins && sheet[begins.key] === undefined) sheet[begins.key] = start;
   for (const [key, value] of Object.entries(a.sheet ?? {})) if (value !== null) sheet[key] = value;
   const planned = planProjectCopy({
     description: content.description,
-    projectFields: def.projectFields,
+    projectFields: sheetFields,
     projectValues: sheet,
-    types: def.objectTypes,
+    types: objectTypes,
     initialOf: (t) => findWorkflow(def, t.key)?.initial ?? null,
     // Un modèle gardé avant D-860 peut encore dire un accord ou une étape faite : le projet neuf ne les reprend pas.
     factsOf: (typeKey) => happenedFields(def, typeKey),
@@ -332,7 +359,7 @@ export function planFromTemplate(a: FromTemplateInput): FromTemplateResult {
   });
   if (isOut) return { ok: false, message: DAY_OUT_OF_RANGE };
   if (!planned.ok) return planned;
-  const { plan } = planned;
+  const plan = { ...planned.plan, items: placed(planned.plan.items, content, def) };
 
   // Un modèle déjà gardé reste ouvrable et réparable : trop de niveaux se dit ici, pas à la lecture.
   const level = levels(content);
@@ -361,13 +388,15 @@ export function planFromTemplate(a: FromTemplateInput): FromTemplateResult {
     return { name: f.name, spec: mapFlowNames(f.spec, (r) => nameOf(r) ?? r), enabled: f.off !== true };
   });
   for (const p of plan.phases) if (finish === null || p.plannedEnd > finish) finish = p.plannedEnd;
+  const awaited = [...plan.items.map((i) => awaitedKeys(def, i.typeKey).map((k) => i.fields[k])), ...meetings.map((m) => [m.fields[typeOf.get(m.typeKey)!.roles?.date ?? '']]), ...plan.phases.map((p) => [p.plannedEnd])];
+  const early = awaited.flatMap((dates) => dates.filter((d): d is string => typeof d === 'string' && d < start).sort()[0] ?? []).sort();
   const methodRoles = Object.entries(content.methodRoles).flatMap(([roleKey, r]) => {
     const person = people.get(r)?.trim();
     return person ? [{ roleKey, person }] : [];
   });
   const told = applyFormulas(def.projectFields, initialFieldValues(def.projectFields, plan.projectFields).values, '');
   const missing = def.projectFields.filter((f) => isEmpty(told[f.key]) && isRequiredNow(f, def.projectFields, told));
-  return { ok: true, plan, methodRoles, start, finish, obstacles, meetings, flows, missing };
+  return { ok: true, plan, methodRoles, start, before: early.length > 0 ? { count: early.length, first: early[0]! } : null, finish, obstacles, meetings, flows, missing };
 }
 
 /**

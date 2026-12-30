@@ -250,6 +250,7 @@ export interface ItemFieldMarksContext {
   projectId: string;
   item: Item;
   type: ObjectTypeDef;
+  def: MethodDefinition;
   /** Chantier IA-ANON (relance 1) : vrai si la fiche a des modifications non enregistrées (le module peut alors bloquer une écriture). */
   dirty?: boolean;
   /** ERG-12 (audit du 21/12/2026) : ce que la fiche sait déjà du projet ; absent quand la fiche ne peut pas ouvrir une autre fiche. */

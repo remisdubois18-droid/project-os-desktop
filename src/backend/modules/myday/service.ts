@@ -163,13 +163,13 @@ export class MyDayService {
     });
   }
 
-  setMinutes(t: Target, minutes: number | null): { minutes: number | null } {
+  setMinutes(t: Target, minutes: number | null): { minutes: number | null; was: number | null } {
     return this.s.tx(() => {
       this.exists(t);
       const row = this.row(t);
       if (!row && minutes !== null) this.put(t, null, minutes);
       else if (row) this.s.db.run('UPDATE myday_plan SET minutes = ? WHERE kind = ? AND ref_id = ?', minutes, t.kind, t.id);
-      return { minutes };
+      return { minutes, was: row?.minutes ?? null };
     });
   }
 
@@ -190,8 +190,9 @@ export class MyDayService {
   }
 
   /** Suit ou ne suit plus une fiche. Ce qui s'y est fait jusqu'ici est connu : seule la suite compte. */
-  follow(itemId: string, on: boolean): { following: boolean } {
+  follow(itemId: string, on: boolean): { following: boolean; was: boolean } {
     return this.s.tx(() => {
+      const was = this.s.db.get('SELECT 1 AS x FROM myday_follows WHERE item_id = ?', itemId) !== undefined;
       if (!on) this.s.db.run('DELETE FROM myday_follows WHERE item_id = ?', itemId);
       else {
         if (!this.plannedItem(itemId, new Map())) throw new PosError('NOT_FOUND', 'Cet élément n’est pas dans un projet actif : il ne peut pas être suivi.');
@@ -201,7 +202,7 @@ export class MyDayService {
         if (others.length >= FOLLOWS_MAX && others.filter((o) => this.plannedItem(o.item_id, projects)).length >= FOLLOWS_MAX) throw new PosError('VALIDATION', `Vous suivez déjà ${FOLLOWS_MAX} fiches : arrêtez d’en suivre une d’abord.`);
         this.s.db.run('INSERT INTO myday_follows (item_id, created_at, seen_seq) VALUES (?, ?, ?) ON CONFLICT (item_id) DO NOTHING', itemId, this.s.now(), this.lastSeq());
       }
-      return { following: on };
+      return { following: on, was };
     });
   }
 

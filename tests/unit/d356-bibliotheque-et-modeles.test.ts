@@ -22,7 +22,7 @@ describe('D-356 — méthodes prêtes à l’emploi proposées dans « Nouveau p
     const keys = [...new Set(METHOD_LIBRARY.map((e) => e.definition.key))];
     expect(all.map((e) => e.definition.key)).toEqual(keys);
     expect(all).toHaveLength(15);
-    expect(versionOf('pret.cycle_v')).toBe('2.6.0');
+    expect(versionOf('pret.cycle_v')).toBe('2.7.0');
     expect(versionOf('pret.agile')).toBe('1.7.0');
   });
 

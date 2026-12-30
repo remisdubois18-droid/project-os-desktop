@@ -6,7 +6,7 @@ import { useId, useState } from 'react';
 import { FOLLOW_MESSAGE_MAX, FOLLOW_PARTS, type FollowOptions, type FollowPage as Page, type FollowPart } from '../../../core/contracts/api/reports';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { formatDateFr } from '../../../core/domain/dates';
-import { FOLLOW_PART_LABELS, followShown } from '../../../core/reports';
+import { FOLLOW_PART_LABELS, followShown, followWhen } from '../../../core/reports';
 import { plural } from '../../../core/domain/text';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -204,7 +204,7 @@ function FollowDialog({ projectId, projectName, start, onClose, onDone }: { proj
                         {l.title} {fresh.has(l.id) && <Badge>À relire</Badge>}
                       </span>
                       <span className="small muted">
-                        {l.date ? formatDateFr(l.date) : 'Sans date'} · {l.state}
+                        {followWhen(l)} · {l.state}
                       </span>
                     </label>
                   </li>
