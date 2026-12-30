@@ -230,12 +230,12 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
                                   Rendre la retenue…<span className="sr-only"> {p.ref}</span>
                                 </Button>
                               )}
+                              {!settled && workflow && <TransitionButtons item={item!} openItem={ctx.openItem} targets={cfg?.paymentDateField ? open : undefined} workflow={workflow} />}
                               {cfg && !p.credit && type && p.amount !== null && (
                                 <Button size="sm" variant="ghost" onClick={ask('credit')}>
                                   Ajouter un avoir…<span className="sr-only"> sur {p.ref}</span>
                                 </Button>
                               )}
-                              {!settled && workflow && <TransitionButtons item={item!} openItem={ctx.openItem} targets={cfg?.paymentDateField ? open : undefined} workflow={workflow} />}
                             </div>
                           )}
                         </td>
