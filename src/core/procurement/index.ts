@@ -15,3 +15,5 @@ export * from './recommended-follow-up';
 export * from './filter';
 export * from './screen';
 export * from './reminders';
+export * from './e-invoice';
+export * from './e-invoice-prefill';

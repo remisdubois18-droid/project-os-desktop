@@ -1467,6 +1467,20 @@ L’avoir vient en moins dans les factures, le marché et le budget. S’il bais
 - Le montant commandé affiché ne baisse pas.
 - Dans la fiche d’un avoir, le montant s’écrit avec le signe moins.
 
+### Lire une facture électronique
+Une facture électronique est un PDF qui contient aussi ses données : numéro, dates, montants. On l’appelle **Factur-X**. Project OS lit ces données et remplit la facture à votre place.
+1. Dans **Factures**, cliquez sur **Lire une facture électronique…**, puis choisissez le PDF reçu.
+2. Comparez ce qui s’affiche avec le PDF.
+3. Choisissez le fournisseur, la commande et la ligne de budget. Ce que l’application a reconnu est déjà rempli.
+4. Cliquez sur **Ajouter la facture**. Le PDF est joint à sa fiche.
+- Rien n’est enregistré avant le dernier clic. La facture attend ensuite son **Bon à payer**, comme les autres.
+- Une facture déjà dans le projet, avec le même numéro et le même fournisseur, est signalée.
+- Un acompte est déjà versé ? Cochez **Déduire l’acompte** si sa facture est dans le projet. Sinon, écrivez-le comme un premier paiement avec **Payer…**.
+- Un avoir est reconnu. Choisissez la facture concernée : il vient en moins dans les achats et le budget.
+- Un PDF ordinaire ou numérisé n’a pas de données à lire. Ajoutez la facture à la main.
+- Le fichier XML seul se lit aussi, au format CII. Le format UBL ne se lit pas.
+- Une facture dans une autre monnaie que le projet s’ajoute sans son montant : écrivez-le dans la fiche.
+- Le fichier est lu sur votre ordinateur. Rien n’est envoyé.
 ### Lire les montants d’un marché
 
 Chaque chiffre a son explication juste dessous.
