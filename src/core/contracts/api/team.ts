@@ -61,6 +61,8 @@ export const teamParams = {
   'team.answerRequest': z.strictObject({ requestId: idSchema, accept: z.boolean() }),
   /** Refusé sur soi-même, sur quelqu'un nommé administrateur avant soi, et sur la personne qui a créé l'équipe. */
   'team.setAdmin': z.strictObject({ memberId: idSchema, admin: z.boolean() }),
+  /** Droit de tenir l'annuaire des fournisseurs (D-1207). Un administrateur l'a toujours. */
+  'team.setSuppliersRight': z.strictObject({ memberId: idSchema, given: z.boolean() }),
   /**
    * Par un administrateur, quel que soit le rang de l'autre, la personne qui a créé l'équipe comprise (D-545) ; ou par la personne elle-même, qui quitte
    * l'équipe : cela s'écrit, dans les échanges, comme le retrait de tous ses ordinateurs. Refusé pour le dernier administrateur qui a encore un ordinateur
@@ -140,6 +142,8 @@ export interface TeamMemberView {
   senior: boolean;
   /** La personne de cet ordinateur. */
   me: boolean;
+  /** Tient l'annuaire des fournisseurs (D-1207), par ce droit ou comme administrateur. */
+  suppliers: boolean;
   /** Vide : la personne a quitté l'équipe ; elle reste ici jusqu'à son retrait ou un nouveau code. */
   devices: TeamDeviceView[];
   /** Projets partagés ouverts à cette personne et connus de cet ordinateur. */
@@ -421,11 +425,15 @@ export interface TeamHealthDevice {
   bytes: number | null;
   /** `damaged` : un de ses envois est abîmé et les suivants attendent ; `silent` : plus aucun signe depuis longtemps ; `never` : ajouté depuis longtemps, jamais vu. */
   state: 'ok' | 'damaged' | 'silent' | 'never';
+  /** Date de son dernier envoi, s'il vient d'une autre version de Project OS que celle d'ici (D-1206) ; `null` : la même, ou rien reçu. */
+  otherVersionAt: string | null;
 }
 export interface TeamHealthView {
   place: 'folder' | 'server' | null;
   /** Dernière mesure ; `null` : aucune depuis l'ouverture, ou un serveur. `files` : part des fichiers joints et des documents. */
   measure: { at: string; bytes: number; files: number } | null;
+  /** Tous les envois du dossier ont été relus depuis, ceux que cet ordinateur avait déjà reçus compris (D-1213) ; `null` : pas tous, ou un serveur. */
+  rereadAt: string | null;
   /** À regarder d'abord, puis les autres ; un ordinateur retiré n'y est que s'il occupe de la place. */
   devices: TeamHealthDevice[];
   /** Fichiers que cet ordinateur attend et que personne n'a encore déposés. */
@@ -455,6 +463,7 @@ export interface TeamResults {
   'team.knowReturn': TeamOverview;
   'team.answerRequest': TeamOverview;
   'team.setAdmin': TeamOverview;
+  'team.setSuppliersRight': TeamOverview;
   'team.removeMember': TeamOverview;
   'team.removeDevice': TeamOverview;
   'team.rename': TeamOverview;

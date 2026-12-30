@@ -312,7 +312,9 @@ liste, et une seconde fois **Entrée** la termine. Les cases se cochent sous le 
 **Annuler une saisie.** Les deux flèches au-dessus du champ, ou Ctrl + Z et Ctrl + Y, défont et refont vos changements dans ce champ.
 Une liste posée par un bouton se défait aussi.
 
-**Si une autre personne change les mêmes notes**, les deux textes sont réunis et l’écran vous demande de les relire.
+**À plusieurs.** En équipe, chacun peut écrire dans les mêmes notes. Les lignes de chacun sont gardées et l’écran vous demande de relire. Si
+deux personnes corrigent la même ligne en même temps, les deux lignes restent : gardez la bonne. En haut de la réunion, une phrase dit qui
+d’autre y écrit.
 
 **Notes privées.** Sous chaque point et sous les notes générales, une zone à part reçoit vos **Notes privées**. Elles restent sur ce
 poste et n’entrent jamais dans le compte rendu. Elles n’entrent pas non plus dans un export, dans la recherche ni dans une demande
@@ -1474,6 +1476,8 @@ Le nom de la personne s’ajoute au texte de la fiche.
 - Les champs qui choisissent une personne ou une autre fiche ne se demandent pas. Remplissez-les en relisant la réponse, ou ensuite.
 - Une question peut dépendre d’une autre, comme dans [un sondage](#créer-un-sondage) : réglez **Poser cette question**.
 - Dupliquer un projet ne copie pas ses formulaires.
+- Une réponse déjà classée dit par qui, et en quelle fiche. Si deux personnes l’ont classée chacune de leur côté, la ligne du formulaire cite
+  les deux fiches. **Fusionner les deux…** en garde une.
 - Avec un service d’IA, vous pouvez décrire le formulaire en une phrase ([chapitre 12](12-connecteurs-assistants.md#décrire-son-besoin-et-laisser-lia-proposer)).
 - Le reste marche comme pour les demandes ([chapitre 7](07-portefeuille.md)).
 

@@ -245,6 +245,10 @@ L’annuaire garde une seule fiche par fournisseur : personne à joindre, télé
 - Si vous changez le nom d’une fiche, l’ancien nom reste reconnu. Rien ne change dans vos projets.
 - **Réunir avec une autre fiche…**, dans le menu **…** d’une ligne, corrige un doublon.
 - Dans une équipe, l’annuaire est commun. Une fiche écrite avant d’entrer dans l’équipe n’arrive chez les autres qu’une fois modifiée.
+- Dans une équipe, tout le monde lit l’annuaire. Pour le changer, il faut le droit **Fournisseurs**, que donne un administrateur
+  ([chapitre 17](17-equipe.md#ce-qui-est-réglé-pour-toute-léquipe)).
+- Quand une autre personne change une fiche, **Rappels** vous le dit si vous suivez des achats. Avant un paiement, confirmez avec le
+  fournisseur, à un numéro que vous connaissiez déjà.
 - **Retirer de l’annuaire…** efface les coordonnées communes. Les projets gardent leur fournisseur.
 - **Journal…**, en haut de la page, dit qui a ajouté, changé ou retiré une fiche, et quand.
 
@@ -292,7 +296,12 @@ Si elle fait partie d’une série, **Annuler aussi les suivantes** libère tout
 ### Être prévenu d’un conflit
 
 **Rappels** montre vos réservations à venir qui sont en conflit, avec celles qui les gênent. Il suffit que l’une des deux change pour que la
-ligne disparaisse.
+ligne disparaisse. Une réservation annulée par une autre personne y paraît aussi. Si elle est remise, l’avis disparaît.
+
+### Vos réservations d’avant l’équipe
+
+Une réservation faite avant d’entrer dans l’équipe reste à vous, et ne se voit pas chez vos collègues : la salle leur paraît libre. La page
+vous le dit. Cliquez sur **Montrer à l’équipe…**, puis choisissez ce qui se voit : votre nom et « Occupé », ou votre nom et le motif.
 
 ### Dans un projet
 

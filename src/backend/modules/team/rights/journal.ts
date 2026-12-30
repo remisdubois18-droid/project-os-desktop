@@ -6,6 +6,7 @@ import { teamScopeKey, type TeamAccess, type TeamAct, type TeamProjectScope } fr
 import { jsonEqual } from '../../../../core/domain/canonical';
 import { journalActionText } from '../../../../core/journal/action-labels';
 import type { TeamActOp, TeamState } from '../../../../core/team/acts';
+import { givesSuppliers, isRulesStart } from '../../../../core/team/editions';
 import { covers, seqsOf } from '../../../../core/team/merge';
 import { sha256 } from '../../../util/hash';
 import type { WorkspaceSession } from '../../../workspace/session';
@@ -44,6 +45,8 @@ function linesOf(s: WorkspaceSession, here: TeamHere, ops: readonly TeamActOp[],
   const admins = new Set<string>();
   const live = new Set<string>();
   const profiles = new Map<string, { name: string; cells: unknown }>();
+  /** Qui a le droit « Fournisseurs » (D-1207). */
+  const suppliers = new Set<string>();
   const shared = new Set<string>();
   const access = new Map<string, TeamAccess>();
   const accessOf = (key: string, id: string): TeamAccess => access.get(`${key} ${id}`) ?? { kind: 'none' };
@@ -90,6 +93,13 @@ function linesOf(s: WorkspaceSession, here: TeamHere, ops: readonly TeamActOp[],
       }
       case 'profile-set': {
         const { id, name, cells } = act.profile;
+        // Signé par l'application, pas par la personne (D-1206).
+        if (isRulesStart(id)) return null;
+        if (names.has(id)) {
+          if (suppliers.has(id) || !givesSuppliers(cells)) return null;
+          suppliers.add(id);
+          return ['suppliers_give', `${who} a donné à ${nameOf(id)} le droit « Fournisseurs »`];
+        }
         const before = profiles.get(id);
         if (before && jsonEqual(before, { name, cells })) return null;
         profiles.set(id, { name, cells });
@@ -97,6 +107,7 @@ function linesOf(s: WorkspaceSession, here: TeamHere, ops: readonly TeamActOp[],
         return ['profile_change', `${who} a changé le profil ${quoted(before.name)}${before.name === name ? '' : `, devenu ${quoted(name)}`}`];
       }
       case 'profile-remove': {
+        if (names.has(act.profileId)) return suppliers.delete(act.profileId) ? ['suppliers_take', `${who} a retiré à ${nameOf(act.profileId)} le droit « Fournisseurs »`] : null;
         const before = profiles.get(act.profileId);
         return before && profiles.delete(act.profileId) ? ['profile_remove', `${who} a supprimé le profil ${quoted(before.name)}`] : null;
       }

@@ -94,6 +94,19 @@ describe('enregistrement seul', () => {
     expect(f.now()).toMatchObject({ value: 'Un, revu deux fois\nDeux\nTrois', dirty: false, joined: true });
   });
 
+  it('ce qu’un collègue retire quitte l’écran, même si le texte redevient un de nos envois', async () => {
+    const f = open();
+    f.type('Un');
+    await f.now().save();
+    f.read('Un');
+    f.type('Un\nDeux');
+    await f.now().save();
+    f.read('Un\nDeux');
+    f.server.text = 'Un';
+    f.read('Un');
+    expect(f.now()).toMatchObject({ value: 'Un', dirty: false });
+  });
+
   it('un refus se dit et garde la copie ; la fermeture de l’application enregistre', async () => {
     const f = open();
     f.server.fail = new ApiError('INTERNAL', 'Disque plein.');
