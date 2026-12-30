@@ -8,12 +8,11 @@
  */
 import type { TeamCell, TeamProjectScope, TeamRow, TeamScope, TeamValue } from '../../contracts/team';
 import { teamScopeKey } from '../../contracts/team';
-import { TRANSITION_ACTION } from '../../changes/actual-ends';
-import { AMOUNT_AGREED } from '../../procurement/agreement';
 import { UUID_PATTERN } from '../../domain/ids';
 import { addedBoardId } from '../../domain/project-boards';
 import { memberNameKey } from '../names';
 import { TEAM_RIGHT_LABELS, TEAM_RUBRIC_LABELS, TEAM_RUBRICS, teamProfileRight, teamRightAtLeast, type TeamCellRight, type TeamProfileCells, type TeamRight, type TeamRubric } from '../profiles';
+import { journalPlace, type JournalPlace } from './journal-lines';
 import { ELEMENT_RUBRICS, rubricOfTraits } from './rubrics';
 import { isErased } from './marks';
 import { hasSoundValues } from './values';
@@ -284,12 +283,13 @@ class ProjectJudge {
 
   /**
    * Un lot qui se dépose même en Lecture : des lignes ouvertes aux lecteurs (ses commentaires) et leur trace au Journal, rien d'autre ; ou une trace
-   * seule, sans commentaire : exporter ou sauvegarder s'inscrit au Journal sans rien changer au projet.
+   * seule, sans commentaire : exporter ou sauvegarder s'inscrit au Journal sans rien dire de ce que contient le projet.
    */
   private onlyReads(): boolean {
     const spoken = new Set(this.lot.rows.filter((r) => readersWrite(r.table)).map((r) => this.lot.birth(r.table, ['id'], r.key, 'item_id')));
     return this.lot.rows.every((r) => {
       if (r.table !== 'events') return readersWrite(r.table);
+      if (this.toldPlace(r) !== 'trace') return false;
       const told = valueOf(r, 'entity_kind') === 'comment';
       return spoken.size > 0 ? told && spoken.has(valueOf(r, 'entity_id') ?? null) : !told;
     });
@@ -357,6 +357,8 @@ class ProjectJudge {
     if (row.table === 'sealed_keys' && !isGone(row) && !this.facts.ownDevice(String(row.key[4]))) return unexpected;
     // Le Journal ne perd jamais une ligne : `purge` y efface un contenu.
     if (row.table === 'events' && row.kind === 'delete') return unexpected;
+    // Les temps n'ont pas de ligne qui parle d'autre chose qu'eux : les faits qu'elle demande ne sont pas forcément connus ici.
+    if (row.table === 'events' && this.scope.kind === 'time' && this.author.edition >= 2 && !isGone(row) && this.toldPlace(row) !== 'trace') return unexpected;
     // Un circuit terminé ou retiré ne se rouvre pas.
     if (row.table === 'doc_review_circuits' && row.kind === 'update' && valueOf(row, 'state') === 'open') return unexpected;
     if (row.kind === 'update' && rule.frozen) return unexpected;
@@ -448,11 +450,8 @@ class ProjectJudge {
   private need(row: TeamRow): Need | Refusal {
     const rule = PROJECT_TABLE_RULES[row.table]!;
     const gone = isGone(row);
-    // Une ligne de Journal que l'application relit comme une vérité se juge sur la rubrique de l'élément cité, jamais comme une trace de lecteur.
-    if (row.table === 'events' && !gone && JOURNAL_RULED_ACTIONS.has(String(valueOf(row, 'action') ?? ''))) {
-      const cited = valueOf(row, 'entity_id');
-      return this.ofTypes('events', [this.lot.itemType(typeof cited === 'string' ? cited : null)], 'edit');
-    }
+    // L'application relit son Journal : la ligne demande le droit du geste qu'elle raconte.
+    if (row.table === 'events' && !gone) return this.toldNeed(row);
     if (rule.place.at === 'owner' && !(this.purging && gone)) return { code: 'owner' };
     if (rule.ownerColumns && (row.kind !== 'update' || row.cells.some((c) => rule.ownerColumns!.includes(c.column)))) return { code: 'owner' };
     // Suppression définitive : elle demande déjà la Suppression sur tous les éléments, et emporte tout ce qui s'y rattache.
@@ -491,6 +490,33 @@ class ProjectJudge {
     const work = this.workNeed(row);
     if ('code' in work) return work;
     return 'code' in need ? need : need.map((all) => [...all, ...work]);
+  }
+
+  private toldNeed(row: TeamRow): Need | Refusal {
+    const cited = valueOf(row, 'entity_id');
+    const id = typeof cited === 'string' ? cited : null;
+    const place = this.toldPlace(row);
+    switch (place) {
+      case 'trace':
+        return [[]];
+      case 'owner':
+        return { code: 'owner' };
+      case 'station':
+        return { code: 'unexpected', table: 'events' };
+      case 'emptied':
+        return [this.every('delete')];
+      case 'item':
+        return this.ofTypes('events', [this.lot.itemType(id)], 'edit');
+      case 'link':
+        // Un lien que l'équipe n'a jamais montré n'a pas de bouts à lire.
+        return this.linkNeed({ ...row, table: 'links', key: [id ?? ''] }, 'edit');
+      default:
+        return [[{ rubric: place, right: 'edit' }]];
+    }
+  }
+
+  private toldPlace(row: TeamRow): JournalPlace {
+    return journalPlace(String(valueOf(row, 'entity_kind') ?? ''), String(valueOf(row, 'action') ?? ''), this.author.edition);
   }
 
   private wanted(row: TeamRow, rule: ProjectTableRule): TeamCellRight {
@@ -737,16 +763,6 @@ export const keepsPeople = (author: LotAuthor): boolean =>
 
 /** Fait entrer dans l'équipe une méthode ou un modèle dont un de ses projets se sert. */
 export const contributes = (author: LotAuthor): boolean => [...author.projects.values()].some((p) => p.owner || editsSomething(p));
-
-/**
- * Actions du Journal que l'application relit comme une vérité, et non comme une simple trace (D-855) : l'accord redonné sur un montant (D-817) et
- * le passage de statut. Une telle ligne `events` n'est pas déposable par un lecteur : elle demande le droit de la rubrique de l'élément qu'elle
- * cite, comme le changement qu'elle raconte. Sinon une personne en Lecture écrirait un faux accord qui efface l'alerte de montant changé.
- */
-// Actions du Journal relues ailleurs comme des vérités (accord sur un montant, passage de statut) : on reprend les constantes d'origine pour
-// qu'un changement de libellé côté application n'ouvre pas ce garde en silence (D-856). Les décisions de jalon et les clôtures, elles, ne se lisent
-// pas d'une ligne de Journal mais de leur table signée : une fausse ligne n'y change rien.
-const JOURNAL_RULED_ACTIONS: ReadonlySet<string> = new Set([TRANSITION_ACTION, AMOUNT_AGREED]);
 
 /**
  * Tient l'annuaire des fournisseurs (D-1207) : un administrateur, ou qui a reçu ce droit de l'un d'eux. Un droit sur un projet n'y suffit pas, puisque chacun

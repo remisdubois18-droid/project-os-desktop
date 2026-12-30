@@ -210,9 +210,10 @@ describe('rubrique et droit d’une ligne', () => {
       expect(judge(lit, ecrit(), trace(), row('update', 'items', ['t1'], { title: 'x' }))).toMatchObject({ code: 'right' });
       expect(judge(lit, ecrit(), trace(), row('update', 'items', ['t1'], { updated_at: 'x' }))).toMatchObject({ code: 'right' });
       expect(judge(lit, ecrit(), trace(), row('insert', 'automation_runs', ['a'], { id: 'a', project_id: P }))).toEqual({ code: 'readOnly' });
-      for (const faux of [trace('t1', 'item'), trace(P, 'project'), trace('t1', 'document'), trace('r1')]) expect(judge(lit, ecrit(), faux)).toEqual({ code: 'readOnly' });
+      for (const faux of [trace('t1', 'item'), trace(P, 'project'), trace('t1', 'document')]) expect(judge(lit, ecrit(), faux)).toMatchObject({ code: 'right' });
+      expect(judge(lit, ecrit(), trace('r1'))).toEqual({ code: 'readOnly' });
       expect(judge(lit, trace())).toEqual({ code: 'readOnly' });
-      expect(judge(lit, trace('t1', 'document'))).toBeNull();
+      expect(judge(lit, trace('t1', 'storage_file'))).toBeNull();
       expect(judge(lit, ecrit('away'), trace('away'))).toMatchObject({ code: 'unexpected' });
     });
     it('attend avec une fiche que l’équipe n’a pas retenue', () => {
@@ -495,6 +496,46 @@ describe('ligne de Journal relue comme une vérité : droit de la rubrique cité
   });
   it('refuse une action réglée qui cite un élément inconnu', () => {
     expect(judge(author({ budget: 'edit' }), ligneJournal('amount_agreed', 'inconnu'))).toEqual({ code: 'unknown', table: 'events' });
+  });
+  const everywhere = (right: 'edit' | 'delete'): TeamProfileCells => Object.fromEntries(['pilotage', 'taches', 'risques', 'decisions', 'budget', 'reunions', 'documents', 'autres'].map((r) => [r, right])) as TeamProfileCells;
+  describe('de même pour toute ligne qui dit ce que devient le projet (D-1208)', () => {
+    const ligne = (kind: string, action: string, id: string) => row('insert', 'events', ['fe'], { id: 'fe', project_id: P, actor_id: ME, entity_kind: kind, entity_id: id, action });
+    const manque = (rubric: string) => ({ code: 'right', missing: [{ rubric, right: 'edit' }] });
+    it.each([
+      ['item', 'updated', 'c1', 'budget'],
+      ['item', 'une action à venir', 't1', 'taches'],
+      ['document', 'documents.versions_seen', 'd1', 'documents'],
+      ['meeting', 'meetings.proposal_presented', 'm1', 'reunions'],
+      ['project', 'updated', P, 'pilotage'],
+      ['project', 'milestone_decided', P, 'pilotage'],
+    ] as const)('%s %s demande sa rubrique', (kind, action, id, rubric) => {
+      expect(judge(author({}), ligne(kind, action, id))).toEqual(manque(rubric));
+      expect(judge(author({ [rubric]: 'edit' }), ligne(kind, action, id))).toBeNull();
+      expect(judge(owner, ligne(kind, action, id))).toBeNull();
+    });
+    it('clôture, réouverture et version de la méthode : la personne responsable', () => {
+      for (const action of ['closed', 'reopened', 'migrated']) for (const qui of [author({}), author(everywhere('delete'))]) expect(judge(qui, ligne('project', action, P)), action).toEqual({ code: 'owner' });
+      expect(judge(owner, ligne('project', 'closed', P))).toBeNull();
+    });
+    it('laisse les traces qui ne disent rien du projet : export, sauvegarde, copie refaite à l’ouverture', () => {
+      for (const l of [ligne('storage_file', 'connectors.file_stored', 'f1'), ligne('document', 'documents.copy_recreated', 'd1'), ligne('item', 'flows.fired', 'c1')]) expect(judge(author({}), l)).toBeNull();
+    });
+    it('une action relue pour elle-même se juge quelle que soit la sorte écrite, et l’histoire d’un ordinateur n’entre pas dans un projet', () => {
+      expect(judge(author({}), ligne('autre', 'documents.versions_seen', 't1'))).toEqual(manque('documents'));
+      expect(judge(author(everywhere('delete')), ligne('workspace', 'backup.created', 'espace'))).toEqual({ code: 'unexpected', table: 'events' });
+    });
+    it('vider la corbeille se dit avec la Suppression partout', () => {
+      expect(judge(author(everywhere('edit')), ligne('project', 'purged', P))).toMatchObject({ code: 'right' });
+      expect(judge(author(everywhere('delete')), ligne('project', 'purged', P))).toBeNull();
+    });
+    it('un lot d’avant se juge comme avant (D-1206)', () => {
+      const avant = { ...author({}), edition: 1 };
+      expect(judge(avant, ligne('project', 'reopened', P))).toBeNull();
+      expect(judge(avant, ligne('item', 'transitioned', 'c1'))).toEqual(manque('budget'));
+    });
+    it('parmi les temps, aucune ligne ne parle d’autre chose', () => {
+      expect(judgeTime(author(everywhere('edit')), ligne('item', 'updated', 't1'))).toEqual({ code: 'unexpected', table: 'events' });
+    });
   });
   it('lit l’action en clair : écrite comme un texte long, la ligne est refusée', () => {
     const base = ligneJournal('amount_agreed', 'c1');
