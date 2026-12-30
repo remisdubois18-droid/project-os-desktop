@@ -52,7 +52,7 @@ déplier. **Retour aux méthodes** ramène à la galerie.
 - **Fiche à imprimer…** écrit tout le contenu en PDF ou en Excel, à lire sans Project OS. Les règles et les rôles de la méthode se lisent là,
   pas sur la page.
 - Le bloc **Documents attendus et leurs modèles** relie un modèle à chaque document, ou en crée un. Aucune nouvelle version n’est
-  nécessaire.
+  nécessaire. Il paraît si la méthode demande des documents.
 - Le bloc **Versions** liste toutes les versions de la méthode. Il paraît dès qu’il y en a deux.
 - Le bloc **Projets** dit quels projets suivent la méthode, et dans quelle version. Il permet aussi de passer plusieurs projets
   ensemble à une nouvelle version.
@@ -558,7 +558,7 @@ Une étape peut demander des documents et des réunions. Le projet les affiche e
 
 ![Documents à fournir : un cahier des charges obligatoire, un dossier facultatif](images/img-studio-documents.webp)
 
-Ce que la fin du projet demande se règle dans le panneau de la dernière étape.
+Ce que la fin du projet demande se règle dans le panneau de la dernière étape. Ce qui y est créé d’office l’est au début de cette étape.
 
 Le bloc **Activités** du panneau se lit seulement. Il montre les types d’éléments attendus dans l’étape et les éléments proposés au départ.
 

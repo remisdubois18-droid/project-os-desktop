@@ -11,7 +11,7 @@ Ce chapitre vous aide à suivre l’argent que le projet attend : une subvention
 | Savoir ce qui est arrivé et ce qui tarde | « Noter une somme reçue » |
 | Ne pas oublier un justificatif | « Remettre un justificatif » |
 
-**Avant de commencer.** Cette rubrique paraît seulement si la méthode du projet la suit, comme **Événement**. Dans un projet déjà commencé, cliquez sur **Ajouter une rubrique…**, sous son menu. Pour l’ajouter à une autre méthode :
+**Avant de commencer.** Cette rubrique paraît seulement si la méthode du projet la suit, comme **Événement**. Dans un projet déjà commencé, cliquez sur **Ajouter une rubrique…**, sous son menu : voir le [chapitre 4](04-projets-vues.md#ajouter-une-rubrique). Pour l’ajouter à une autre méthode :
 
 1. Dans le Studio, ouvrez votre méthode, puis **Réglages avancés** et l’onglet **Types d’éléments**.
 2. Dépliez **Ajouts prêts à l’emploi et réglages des modules**, puis **Argent à recevoir**.

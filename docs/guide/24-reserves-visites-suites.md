@@ -12,7 +12,7 @@ Ce chapitre vous aide à faire lever chaque réserve, à écrire un compte rendu
 | Noter la météo, les effectifs et les livraisons du jour | « Journal de chantier » |
 | Être prévenu d’une fin de garantie après la clôture | « Garder des suites à la clôture » |
 
-**Avant de commencer.** La **Méthode par phases** a ces deux rubriques. **Travaux et aménagement** les a aussi, avec le **Journal de chantier**. La **Méthode simple** et les autres méthodes par type de projet ont **Suites du projet**. Dans un projet déjà commencé, cliquez sur **Ajouter une rubrique…**, sous son menu. Pour les ajouter à une autre méthode :
+**Avant de commencer.** La **Méthode par phases** a ces deux rubriques. **Travaux et aménagement** les a aussi, avec le **Journal de chantier**. La **Méthode simple** et les autres méthodes par type de projet ont **Suites du projet**. Dans un projet déjà commencé, cliquez sur **Ajouter une rubrique…**, sous son menu : voir le [chapitre 4](04-projets-vues.md#ajouter-une-rubrique). Pour les ajouter à une autre méthode :
 
 1. Dans le Studio, ouvrez votre méthode, puis **Réglages avancés** et l’onglet **Types d’éléments**.
 2. Dépliez **Ajouts prêts à l’emploi et réglages des modules**, puis **Réserves et visites**, **Journal de chantier** ou **Suites du projet**.
@@ -26,8 +26,8 @@ Une **réserve** est un défaut ou un manque qui reste à corriger. Une **visite
 
 ### Créer une visite
 
-1. Cliquez sur **+ Visite**, à côté de **+ Réserve**.
-2. Donnez son titre et sa date, puis cliquez sur **Créer**.
+1. Cliquez sur **+ Visite**, en haut de la page.
+2. Remplissez **Objet de la visite** et **Date de la visite**, puis cliquez sur **Créer**.
 3. Ouvrez l’onglet **Visites** : la visite y a sa ligne. Les gestes décrits plus bas partent de là.
 
 ### Noter une réserve

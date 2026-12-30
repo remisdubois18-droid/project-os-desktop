@@ -401,7 +401,8 @@ commandé ou payé. Un avoir reçu lui rend sa somme. Une barre montre la part d
 
 L’enveloppe est le montant total dont le projet dispose. Elle se saisit dans la fiche projet ; un lien y mène tant qu’elle est vide. Le champ
 s’appelle **Budget envisagé** dans la Méthode simple, la Méthode par phases et les méthodes par type de projet. Les méthodes prêtes par façon
-de gérer l’appellent **Enveloppe budgétaire**. S’il n’est pas visible, dépliez **Cadrage** dans la fiche.
+de gérer l’appellent **Enveloppe budgétaire**. S’il n’est pas visible dans la Méthode simple ou la
+Méthode par phases, dépliez **Cadrage** dans la fiche.
 
 Viennent ensuite les alertes, les dépassements, les lignes, puis les virements. Une alerte sur une ligne propose **Ouvrir la fiche**. Le tableau
 des lignes est large : faites-le défiler vers la droite pour voir toutes ses colonnes.
@@ -1647,7 +1648,7 @@ Une analyse garde ce que vous y écrivez. Elle ne décide rien et n’ajoute rie
 
 - Les méthodes prêtes à l’emploi l’ont déjà, par exemple **Cycle en V** ou **Hybride : jalons et itérations**.
 - La **Méthode simple** et la **Méthode par phases** ne l’ont pas. Dans un projet déjà commencé, cliquez sur **Ajouter une rubrique…**, sous son
-  menu, puis cochez **Analyses**. Pour l’ajouter à votre méthode, voyez « Proposer les analyses aux projets » au
+  menu, puis cochez **Analyses** : voir le [chapitre 4](04-projets-vues.md#ajouter-une-rubrique). Pour l’ajouter à votre méthode, voyez « Proposer les analyses aux projets » au
   [chapitre 3](03-methodes-studio.md).
 - Un projet qui a déjà des analyses garde toujours la rubrique.
 
