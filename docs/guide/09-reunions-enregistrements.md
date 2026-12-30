@@ -122,7 +122,9 @@ Une série crée toutes les réunions d’un coup. Chacune a son ordre du jour, 
    Les choix suivent la date, par exemple « Chaque mois, le premier mardi ».
 3. Dans **Fin de la série**, donnez un nombre de réunions ou une dernière date possible.
 4. Si l’une des dates tombe un jour férié ou fermé, choisissez quoi faire dans **Si le jour n’est pas travaillé**.
-5. Lisez le nombre de réunions et les dates annoncés, puis cliquez sur **Planifier**.
+5. Si le titre porte un numéro, comme « Réunion de chantier n°1 », la case **Numéroter à la suite** le fait avancer d’une réunion à l’autre.
+   Décochez-la si ce numéro désigne autre chose, un lot par exemple.
+6. Lisez le nombre de réunions et les dates annoncés, puis cliquez sur **Planifier**.
 
 Pour changer la série ensuite, ouvrez l’une de ses réunions. Dans l’onglet **Préparation**, dépliez le bloc **Répétition**. Les boutons
 datés mènent d’une réunion à l’autre. Les autres agissent à partir de la réunion ouverte :
@@ -151,6 +153,7 @@ datés mènent d’une réunion à l’autre. Les autres agissent à partir de l
 - Une réunion ajoutée par **Répéter** ou **Prolonger** reprend le titre, l’horaire, le lien, les participants et vos points libres.
 - Un point libre est un point que vous avez écrit. Un point relié à un élément du projet n’est pas repris.
 - L’horaire, la modalité, le lien et le titre cochés remplacent ceux des suivantes. Les personnes et les points libres s’y ajoutent.
+- Avec **Titre**, chaque réunion garde son propre numéro. Si elles portent toutes le même, cochez **Numéroter à la suite**.
 - Un décalage va jusqu’à 60 jours. Il est refusé s’il place une réunion suivante avant la réunion ouverte, ou le même jour.
 - Une réunion déjà tenue ou annulée ne change pas.
 - **Arrêter la série…** garde les réunions déjà travaillées : notes, pièce jointe, proposition, compte rendu ou enregistrement.
@@ -432,7 +435,7 @@ motif est obligatoire et reste dans l’historique.
 Une proposition garde une idée de la séance sans modifier le projet. Vous l’acceptez ou la rejetez plus tard.
 
 1. Sous un point, ou sous les notes générales, cliquez sur **Proposer…**.
-2. Choisissez la nature : action ou décision. Certaines méthodes ajoutent l’exigence.
+2. Choisissez la nature : action, décision ou risque. Selon la méthode, aussi une exigence ou une réserve.
 3. Donnez l’**Intitulé** et, au besoin, le **Responsable** et l’**Échéance**. L’extrait source reprend votre note.
 4. Cliquez sur **Enregistrer la proposition**.
 
@@ -938,12 +941,14 @@ Une fois le son transcrit, Project OS peut séparer les voix. Il ne devine aucun
 2. Cliquez sur **Reconnaître les voix**. Comptez quelques minutes pour une heure de réunion.
 3. En face de **Voix 1** et des suivantes, écrivez le nom. Les participants sont proposés, et un extrait aide à reconnaître la personne.
 4. Cliquez sur **Enregistrer les noms**.
+5. Si une personne entendue n’est pas encore notée présente, **Noter « présent »** le fait pour vous.
 
 **À savoir :**
 
 - Tout se fait sur ce poste. Rien n’est envoyé et aucune empreinte de voix n’est gardée.
 - Le même nom donné à deux voix les réunit.
-- Un passage porte une seule voix, celle qui y parle le plus. Relisez les échanges rapides.
+- Un passage porte une seule voix, celle qui y parle le plus. Il peut mêler deux personnes sous un seul nom, surtout dans un échange rapide.
+  Relisez avant de citer quelqu’un.
 - Chaque geste crée une nouvelle version du texte ; la précédente reste lisible.
 - Il faut le son, et un texte avec des repères de temps.
 

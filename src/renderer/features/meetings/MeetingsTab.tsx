@@ -44,7 +44,7 @@ import { prefillFromReport, prefillSentence, requestSeanceReport } from './Prepa
 import { RegisterTabs } from '../projects/RegisterTabs';
 import { meetingToClose, PastMeetingClose } from './PastMeetingClose';
 import { FollowUps } from './FollowUps';
-import { NO_REPEAT, RepeatFields, repeatToSend, useWorkdays, type RepeatChoice } from './RepeatFields';
+import { NO_REPEAT, RepeatFields, repeatToSend, useWorkdays, withNumbers, type RepeatChoice } from './RepeatFields';
 import { useRunner } from '../../components/use-runner';
 import { PageActions } from '../../components/page-actions';
 import './meetings-frise.css';
@@ -476,7 +476,7 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
             ...(meetingType ? { meetingType } : {}),
             ...access,
             ...(hours ? { hours } : {}),
-            ...(repeat ? { repeat } : {}),
+            ...(repeat ? { repeat: withNumbers(repeat, repetition, title) } : {}),
             ...invitationFields,
           }),
         (d) => (d.series ? `${plural(d.series.meetings.length, 'réunion planifiée', 'réunions planifiées')}, à partir de ${d.meeting.ref}` : `Réunion planifiée : ${d.meeting.ref}`),
@@ -576,7 +576,7 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
         <FormField label="Participants" htmlFor="meetings-schedule-people" hint="Facultatif. Un invité extérieur s’ajoute ensuite, dans la réunion.">
           <PeopleInput id="meetings-schedule-people" label="Participants" labelledBy={undefined} describedBy={undefined} invalid={undefined} disabled={busy} required={false} value={invited} onChange={setInvited} choices={people} />
         </FormField>
-        {!starter && objectType?.roles?.date && <RepeatFields idPrefix="meetings-schedule" date={date} choice={repetition} onChange={setRepetition} workdays={workdays} />}
+        {!starter && objectType?.roles?.date && <RepeatFields idPrefix="meetings-schedule" title={title} date={date} choice={repetition} onChange={setRepetition} workdays={workdays} />}
         <FormField label="Type de réunion" htmlFor="meetings-meeting-type" hint="Détermine les sections du compte rendu.">
           <select id="meetings-meeting-type" value={types[0]?.key === meetingType ? '' : meetingType} disabled={!!starter} onChange={(e) => setMeetingType(e.target.value)}>
             {types.map((t, i) => (

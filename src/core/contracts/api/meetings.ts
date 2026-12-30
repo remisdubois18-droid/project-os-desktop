@@ -116,6 +116,8 @@ export interface MeetingRepeat {
   until?: string | undefined;
   /** Absent : `keep`. */
   offDays?: RepeatOffDays | undefined;
+  /** D-1407 : le numéro écrit dans le titre avance d'une réunion à l'autre (« n°1 », « n°2 »). Absent : même titre partout. */
+  numbered?: true | undefined;
 }
 
 /** D-566 : une réunion d'une série, telle que les autres la citent. */
@@ -683,7 +685,7 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format
 const agendaDuration = z.number().int().min(1).max(AGENDA_DURATION_MAX);
 /** D-566 : répétition ; un nombre de réunions ou une dernière date (au moins l'un des deux). */
 const repeatSchema = z
-  .strictObject({ unit: z.enum(REPEAT_UNITS), interval: z.number().int().min(1).max(12), count: z.number().int().min(2).max(60).optional(), until: isoDate.optional(), offDays: z.enum(REPEAT_OFF_DAYS).optional() })
+  .strictObject({ unit: z.enum(REPEAT_UNITS), interval: z.number().int().min(1).max(12), count: z.number().int().min(2).max(60).optional(), until: isoDate.optional(), offDays: z.enum(REPEAT_OFF_DAYS).optional(), numbered: z.literal(true).optional() })
   .refine((r) => r.count !== undefined || r.until !== undefined, 'Donnez un nombre de réunions ou une dernière date.');
 
 /** Copies de réunion déjà reçues par ce poste au temps de la synchronisation : liste, filtrable par dates, et lecture d'une copie. */
@@ -803,7 +805,10 @@ export const meetingsParams = {
   /** D-566 : reporte sur les réunions suivantes de la série, pas encore tenues, ce que porte celle-ci. */
   'meetings.updateFollowing': z.strictObject({
     meetingId: idSchema,
+    /** Une suivante qui a son propre numéro dans le titre le garde. */
     title: z.literal(true).optional(),
+    /** D-1407 : avec `title`, le numéro écrit dans le titre reprend à la suite de celui de cette réunion. */
+    numbered: z.literal(true).optional(),
     hours: z.literal(true).optional(),
     access: z.literal(true).optional(),
     participants: z.literal(true).optional(),

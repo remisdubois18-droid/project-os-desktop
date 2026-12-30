@@ -119,7 +119,7 @@ test('images du guide : réunions', async () => {
     await liste.getByRole('button', { name: /R-2 Comité de suivi/ }).click();
     await reunion.getByRole('tab', { name: 'Tenue' }).click();
     await reunion.getByRole('button', { name: 'Suivant', exact: true }).click();
-    await reunion.locator('li.meetings-point').nth(1).getByRole('button', { name: /Proposer une action ou une décision/ }).click();
+    await reunion.locator('li.meetings-point').nth(1).getByRole('button', { name: /^Proposer une action/ }).click();
     const fenetre = page.getByRole('dialog');
     await fenetre.getByLabel('Intitulé').fill('Reprendre les vingt pages les plus lues');
     await pickPerson(fenetre.getByLabel('Responsable', { exact: true }), HUGO);
