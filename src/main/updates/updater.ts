@@ -217,7 +217,41 @@ export class AppUpdater {
   private problemIsNew = false;
 
   constructor(private readonly deps: UpdaterDeps) {
+    this.dropPartial();
     this.judgeLastInstall();
+  }
+
+  /** Application fermée pendant un téléchargement : le fichier entamé ne garde pas sa place sur le disque. */
+  private dropPartial(): void {
+    try {
+      const root = this.deps.downloadsDir();
+      if (!existsSync(root)) return;
+      assertRealDirectory(root);
+      for (const version of readdirSync(root, { withFileTypes: true })) {
+        if (!version.isDirectory()) continue;
+        for (const name of readdirSync(join(root, version.name))) if (name.endsWith('.part')) rmSync(join(root, version.name, name), { force: true });
+      }
+    } catch {
+      // Dossier refusé ou fichier tenu : le prochain téléchargement le retirera.
+    }
+  }
+
+  /** L'installateur de `version` tourne-t-il encore ? Un programme en marche ne s'ouvre pas en écriture. */
+  private installerRuns(version: string): boolean {
+    try {
+      const dir = join(this.deps.downloadsDir(), version);
+      for (const name of readdirSync(dir)) {
+        if (!name.endsWith('.exe')) continue;
+        try {
+          closeSync(openSync(join(dir, name), 'r+'));
+        } catch (e) {
+          if (codeOf(e) === 'EBUSY' || codeOf(e) === 'ETXTBSY') return true;
+        }
+      }
+    } catch {
+      // Plus de téléchargement gardé : rien ne tourne.
+    }
+    return false;
   }
 
   private readLastInstall(): LastInstall | null {
@@ -251,6 +285,7 @@ export class AppUpdater {
     const last = this.readLastInstall();
     if (!last) return;
     if (compareVersions(last.to, this.deps.currentVersion) <= 0) return this.forgetLastInstall();
+    if (this.installerRuns(last.to)) return; // Rouverte à la main trop tôt : l'installateur va la fermer, le lancement suivant jugera.
     this.problemIsNew = !last.said;
     this.noteLastInstall({
       to: last.to,

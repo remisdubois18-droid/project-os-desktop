@@ -50,16 +50,17 @@ export function installedList(dir) {
   return {
     text: [...files.map((f) => line('F', f.size, f.path)), ...WRITTEN_BY_INSTALLER.map((p) => line('F', '', p)), ...folders.map((p) => line('D', '', p))].join(''),
     complete: files.some((f) => f.path.startsWith(MODEL)),
+    longest: Math.max(...files.map((f) => f.path.length), ...WRITTEN_BY_INSTALLER.map((p) => p.length)),
   };
 }
 
 /** Écrit la liste et son en-tête pour makensis. */
 export function writeInstalledList(dir, out = LIST_DIR) {
   rmSync(out, { recursive: true, force: true });
-  const { text, complete } = installedList(dir);
+  const { text, complete, longest } = installedList(dir);
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, 'fichiers.txt'), text, 'latin1');
-  writeFileSync(join(out, 'liste.nsh'), `; Écrit par scripts/liste-installateur.mjs, jamais à la main.\n!define POS_LISTE_ECRITE\n${complete ? '!define POS_COMPLET ; édition complète : modèle de transcription livré\n' : ''}`);
+  writeFileSync(join(out, 'liste.nsh'), `; Écrit par scripts/liste-installateur.mjs, jamais à la main.\n!define POS_LISTE_ECRITE\n!define POS_PLUS_LONG ${longest} ; caractères du plus long chemin sous le dossier du programme\n${complete ? '!define POS_COMPLET ; édition complète : modèle de transcription livré\n' : ''}`);
 }
 
 /** Crochet d'electron-builder. L'application prête est à côté de l'installateur, ou nommée par POS_APP_PRETE (`--prepackaged`). */

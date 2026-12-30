@@ -8,7 +8,7 @@
 ;
 ;   customWelcomePage, customPageAfterChangeDir — pages de l'assistant : contrôle après « pour qui ? », puis page du dossier
 ;   customHeader      — fonctions du projet et section « -preparer », avant la section d'electron-builder
-;   customCheckAppRunning, customUnInstallCheck — application ouverte, retrait de la version en place refusé
+;   customCheckAppRunning — application ouverte
 ;   customInstall     — après la copie des fichiers
 ;   customUnWelcomePage, customUninstallPage, customRemoveFiles — pages et retrait du désinstallateur
 ;   customUnInstall   — exécuté par le désinstallateur (section un.*, juste après
@@ -111,19 +111,16 @@
   !endif
 !macroend
 
-; Le désinstallateur de la version en place a échoué (fichier tenu) : il a tout remis. En silencieux, un code et aucune fenêtre.
-!macro customUnInstallCheck
-  ${If} ${Errors}
-    DetailPrint "Désinstallateur de la version en place introuvable : ses fichiers sont remplacés."
-  ${ElseIf} $R0 != 0
-    StrCpy $posText "La version en place n'a pas pu être retirée : un autre logiciel tient un de ses fichiers.$\r$\n$\r$\nFermez ce logiciel, ou redémarrez l'ordinateur, puis recommencez. L'ancienne version est toujours là."
-    StrCpy $posExitCode ${POS_EXIT_OLD}
-    Call posStop
-  ${EndIf}
-!macroend
-
 !macro customInstall
-  WriteRegStr SHELL_CONTEXT "${INSTALL_REGISTRY_KEY}" "${POS_OWN_FILES_VALUE}" "1"
+  ${If} $posKeepLinks == "1"
+    WinShell::UninstShortcut "$newDesktopLink"
+    Delete "$newDesktopLink"
+  ${EndIf}
+  ${If} $posKeepMenu == "1"
+    WinShell::UninstShortcut "$newStartMenuLink"
+    Delete "$newStartMenuLink"
+    StrCpy $launchLink "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+  ${EndIf}
   !insertmacro posRemoveInstallerCopy
   Call posVerifyCopy
   !insertmacro posRemoveOldLibreOffice
@@ -340,15 +337,16 @@ UninstPage custom un.posSettingsPage un.posSettingsLeave
   File "/oname=$PLUGINSDIR\fichiers.txt" "${BUILD_RESOURCES_DIR}\installateur-genere\fichiers.txt"
   StrCpy $posFolder $INSTDIR
   StrCpy $posList "$PLUGINSDIR\fichiers.txt"
-  ${If} ${isUpdated}
+  StrCpy $posAside "$PLUGINSDIR\ancien"
+  StrCpy $posSecure "0"
+  ${If} ${isUpdated} ; lancé par l'installateur d'une version plus ancienne
     Call un.posMoveOut ; tout ou rien : un fichier tenu par un autre logiciel laisse la version en place
     ${If} $posProblem != ""
       Abort "Fichier tenu par un autre logiciel : $posProblem"
     ${EndIf}
-  ${Else}
-    Call un.posRemoveListed
-    ${If} $posProblem != ""
-      DetailPrint "Fichier resté en place : $posProblem"
-    ${EndIf}
+  ${EndIf}
+  Call un.posRemoveListed
+  ${If} $posProblem != ""
+    DetailPrint "Fichier resté en place : $posProblem"
   ${EndIf}
 !macroend
