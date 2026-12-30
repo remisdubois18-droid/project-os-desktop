@@ -2,6 +2,8 @@
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
+# PowerShell 7 lègue son chemin de modules aux programmes qu'il lance ; l'Explorateur, lui, donne celui de Windows.
+$env:PSModulePath = [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine')
 function Dire([string]$t) { Write-Host "[essai] $t" }
 $Avant = (Get-ChildItem "$env:ESSAI_AVANT" -Recurse -Filter 'Project-OS-Setup-*.exe' -EA SilentlyContinue | Where-Object Name -NotLike '*complet*' | Select-Object -First 1).FullName
 $Apres = (Get-ChildItem "$env:ESSAI_APRES" -Recurse -Filter 'Project-OS-Setup-*.exe' -EA SilentlyContinue | Where-Object Name -NotLike '*complet*' | Select-Object -First 1).FullName
@@ -56,7 +58,7 @@ function Fenetres([string]$titre = '') {
     foreach ($c in $f.C) { if ($c.Texte.Trim() -ne '') { Dire ("    #{0} {1} actif={2} coché={3} : {4}" -f $c.Id, $c.Classe, $c.Actif, $c.Etat, ($c.Texte -replace "`r?`n", ' / ')) } }
   }
 }
-function Boite { @([Win]::Toutes() | Where-Object { $_.Classe -eq '#32770' })[0] }
+function Boite { @([Win]::Toutes() | Where-Object { $_.Classe -eq '#32770' -and (Get-Process -Id $_.Pid -EA SilentlyContinue).ProcessName -notlike 'SystemProperties*' })[0] }
 function Cliquer([int]$id) { $b = Boite; if ($b) { $c = @($b.C | Where-Object { $_.Id -eq $id })[0]; if ($c) { [Win]::Clic($c.H); return $true } }; return $false }
 function CliquerTexte([string]$motif) { $b = Boite; if ($b) { $c = @($b.C | Where-Object { $_.Texte -match $motif -and $_.Classe -eq 'Button' })[0]; if ($c) { [Win]::Clic($c.H); return $true } }; return $false }
 function Image([string]$nom) {
@@ -105,14 +107,14 @@ function Etat([string]$titre, [string[]]$dossiers = @($ParCompte)) {
   $w = New-Object -ComObject WScript.Shell
   foreach ($d in 'Desktop', 'CommonDesktopDirectory', 'Programs', 'CommonPrograms') {
     $f = Join-Path ([Environment]::GetFolderPath($d)) 'Project OS.lnk'
-    if (Test-Path -LiteralPath $f) { Dire "  raccourci $d -> $($w.CreateShortcut($f).TargetPath)" }
+    if (Test-Path -LiteralPath $f) { $x = $w.CreateShortcut($f); Dire "  raccourci $d -> $($x.TargetPath) ; infobulle=$($x.Description)" }
   }
   $r = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -EA SilentlyContinue).'Project OS'; if ($r) { Dire "  démarrage avec la session : $r" }
   $c = (Get-ItemProperty 'HKCU:\Software\Classes\project-os\shell\open\command' -EA SilentlyContinue).'(default)'; if ($c) { Dire "  liens project-os: -> $c" }
   foreach ($d in $dossiers) {
     $e = Join-Path $d 'Project OS.exe'
-    if (Test-Path -LiteralPath $e) { $v = (Get-Item -LiteralPath $e).VersionInfo; $n = @(Get-ChildItem -LiteralPath $d -Recurse -File -EA SilentlyContinue); Dire "  programme $d : version du fichier=$($v.FileVersion) produit=$($v.ProductVersion) société=$($v.CompanyName) ; $($n.Count) fichiers, $([int](($n | Measure-Object Length -Sum).Sum/1MB)) Mio" }
-    elseif (Test-Path -LiteralPath $d) { $n = @(Get-ChildItem -LiteralPath $d -Recurse -File -EA SilentlyContinue); Dire "  dossier $d : pas de programme, $($n.Count) fichiers" }
+    if (Test-Path -LiteralPath $e) { $v = (Get-Item -LiteralPath $e).VersionInfo; $n = @(Get-ChildItem -LiteralPath $d -Recurse -File -EA SilentlyContinue); Dire "  programme $d : version du fichier=$($v.FileVersion) produit=$($v.ProductVersion) société=$($v.CompanyName) ; $($n.Count) fichiers, $([int](($n | Measure-Object Length -Sum).Sum/1MB)) Mio ; description=$($v.FileDescription) ; droits=$($v.LegalCopyright)" }
+    elseif ($d -and (Test-Path -LiteralPath $d)) { $n = @(Get-ChildItem -LiteralPath $d -Recurse -File -EA SilentlyContinue); Dire "  dossier $d : pas de programme, $($n.Count) fichiers" }
     else { Dire "  dossier $d : absent" }
   }
   $p = @(Get-Process 'Project OS' -EA SilentlyContinue); Dire "  application en marche : $($p.Count) processus $(($p | Where-Object MainWindowTitle | ForEach-Object { '« ' + $_.MainWindowTitle + ' »' }) -join ' ')"
@@ -137,8 +139,9 @@ function Traces([string]$titre) {
       if ($_.PSIsContainer) { Get-ChildItem -LiteralPath $_.FullName -Force -EA SilentlyContinue | Select-Object -First 12 | ForEach-Object { Dire "      $($_.Name)" } }
     }
   }
-  foreach ($r in 'HKCU\Software', 'HKLM\Software') { foreach ($m in 'Project OS', 'project-os', 'projectos') { reg.exe query $r /f $m /s 2>$null | Where-Object { $_ -match '\S' -and $_ -notmatch 'End of search' } | Select-Object -First 14 | ForEach-Object { Dire "  reg($m) $_" } } }
+  foreach ($r in 'HKCU\Software') { foreach ($m in 'Project OS', 'project-os', 'projectos') { reg.exe query $r /f $m /s 2>$null | Where-Object { $_ -match '\S' -and $_ -notmatch 'End of search' } | Select-Object -First 14 | ForEach-Object { Dire "  reg($m) $_" } } }
 }
 function Scenario([string]$nom, [scriptblock]$b) { Write-Host "::group::$nom"; Dire "==== $nom"; try { & $b } catch { Dire "ERREUR DU SCRIPT : $_ $($_.InvocationInfo.PositionMessage)" }; FermerAppli; Write-Host '::endgroup::' }
 Dire "avant : $Avant"
 Dire "après : $Apres"
+Get-Process SystemPropertiesPerformance -EA SilentlyContinue | Stop-Process -Force
