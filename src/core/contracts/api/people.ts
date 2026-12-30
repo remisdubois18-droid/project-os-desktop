@@ -35,6 +35,7 @@
 import { z } from 'zod';
 import { PERSON_NAME_MAX } from '../../people';
 import { SKILL_MAX, SKILLS_MAX } from '../../people/profiles';
+import { CONTACTS_MAX } from '../../people/contacts';
 import type { PersonTraces } from '../../people/everything';
 import { backupPassword } from './backup';
 import { idSchema, noParams, type ModuleApi } from './common';
@@ -94,7 +95,12 @@ const name = z.string().trim().min(1, 'Le nom de la personne est obligatoire.').
 
 const exportPath = z.string().min(1).max(4096);
 /** Personne d'une demande d'accès : sa fiche, ou un nom hors de la liste (D-1245) ; l'un ou l'autre. */
-const personWanted = { id: idSchema.optional(), name: name.optional() };
+const personWanted = {
+  id: idSchema.optional(),
+  name: name.optional(),
+  /** D-1432 : courriels et téléphones à chercher, ceux-là seulement ; absent, ceux des fiches qui décrivent la personne. */
+  contacts: z.array(z.string().trim().min(1).max(200)).max(CONTACTS_MAX, `${CONTACTS_MAX} courriels ou téléphones au plus.`).optional(),
+};
 const onePerson = (p: { id?: string | undefined; name?: string | undefined }) => (p.id === undefined) !== (p.name === undefined);
 const ONE_PERSON = { message: 'Indiquez une fiche de la liste, ou un nom.' };
 
