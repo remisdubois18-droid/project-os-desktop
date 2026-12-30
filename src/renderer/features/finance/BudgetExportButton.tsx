@@ -5,6 +5,7 @@
  * Étape 4d (D-271, réponses 14 et 20) : l'historique des dépassements (`overrunHistory`) est toujours demandé.
  */
 import { useState } from 'react';
+import { PageExport } from '../../components/page-actions';
 import type { ScreenExportFormat } from '../../../core/contracts/api/documents-exports';
 import { call } from '../../api/client';
 import { ScreenExportButton } from '../../components/print/ScreenExportDialog';
@@ -43,20 +44,22 @@ export async function sendBudgetExport(
 export function BudgetExportButton({ projectId, projectName, projectCode }: { projectId: string; projectName: string; projectCode: string | null }) {
   const [withRisks, setWithRisks] = useState(false);
   return (
-    <>
-      <label className="checkbox">
-        <input type="checkbox" checked={withRisks} onChange={(e) => setWithRisks(e.target.checked)} data-finance-export-risks="" />
-        Inclure les risques
-      </label>
+    <PageExport>
       <ScreenExportButton
         testId="budget"
         title="Exporter le budget"
         intro={`Le budget du projet à la date du jour${withRisks ? ', avec le registre des risques' : ''}.`}
         notes={BUDGET_EXPORT_NOTES}
         formatDetails={BUDGET_EXPORT_FORMAT_DETAILS}
+        options={
+          <label className="checkbox">
+            <input type="checkbox" checked={withRisks} onChange={(e) => setWithRisks(e.target.checked)} data-finance-export-risks="" />
+            Inclure les risques
+          </label>
+        }
         fileStem={`Budget ${projectCode ? `${projectCode} ` : ''}${projectName}`}
         onExport={(format, target) => sendBudgetExport(projectId, { format, targetPath: target.path, overwrite: target.replaceConfirmed, withRisks: withRisks })}
       />
-    </>
+    </PageExport>
   );
 }

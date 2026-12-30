@@ -33,7 +33,7 @@ export const favoriteAnnounced = (projectName: string, added: boolean): string =
 
 export const RECENT_CLEARED = 'La liste des récents est vide.';
 
-export const SEARCH_LABEL = 'Chercher un projet';
+export const SEARCH_LABEL = 'Rechercher un projet';
 export const SEARCH_HINT = 'Cherche dans le nom et dans le code du projet.';
 export const SEARCH_NONE = 'Aucun projet trouvé.';
 export const searchFound = (n: number): string => plural(n, 'projet trouvé', 'projets trouvés', SEARCH_NONE);

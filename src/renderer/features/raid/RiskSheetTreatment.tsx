@@ -24,7 +24,7 @@ export function RiskSheetTreatment({ projectId, item, method, items, writable, t
   const treatments = useMemo(() => (data.data ? computeTreatments(def, state, items, data.data) : null), [data.data, def, state, items]);
   if (types.actions.length + types.problems.length === 0) return null;
   return (
-    <section className="raid" data-testid="risk-sheet-treatment">
+    <section className="raid raid-sheet" data-testid="risk-sheet-treatment">
       <h3>Traitement</h3>
       {data.error && <ReadFailed what="le traitement du risque" error={data.error} onRetry={data.reload} stale={!!data.data} />}
       {treatments && (

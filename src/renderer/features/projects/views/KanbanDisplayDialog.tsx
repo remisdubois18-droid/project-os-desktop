@@ -66,7 +66,7 @@ export function KanbanDisplayDialog({ projectId, viewKey, display, onChange, sta
           <Button disabled={sameDisplay(display, start)} data-testid="kanban-display-reset" onClick={() => onChange(start)}>
             Revenir à l’affichage de départ
           </Button>
-          <Button variant="primary" onClick={onClose}>
+          <Button onClick={onClose}>
             Fermer
           </Button>
         </>

@@ -524,7 +524,7 @@ Une barre grise paraît sous chaque barre, aux dates de la référence. Pour un 
 
 ### Voir les jalons qui glissent
 
-Ouvrez **…**, puis cliquez **Jalons qui glissent…**. La fenêtre suit chaque jalon et la fin du planning, d’une référence à l’autre, puis aujourd’hui.
+Ouvrez **Analyser**, puis cliquez **Jalons qui glissent…**. La fenêtre suit chaque jalon et la fin du planning, d’une référence à l’autre, puis aujourd’hui.
 Une courbe qui monte est un jalon qui recule. Le tableau donne toutes les dates.
 
 ![Deux jalons qui ont reculé, un jalon tenu](images/d1053-jalons.webp)
@@ -553,7 +553,7 @@ Si vous décochez une tâche dont une autre a besoin, la fenêtre nomme les dép
 
 ## Chance de tenir la date
 
-Ouvrez **…**, puis cliquez **Chance de tenir la date…**. L’application rejoue le planning jusqu’à 2 000 fois, avec des tâches un peu plus courtes ou plus
+Ouvrez **Analyser**, puis cliquez **Chance de tenir la date…**. L’application rejoue le planning jusqu’à 2 000 fois, avec des tâches un peu plus courtes ou plus
 longues et des risques qui arrivent ou non. Elle répond : « 62 % de chances de finir au plus tard le 14/11 ».
 
 - **Date à tenir** est la fin prévue au départ. Choisissez-en une autre pour savoir ce qu’elle vaut.
@@ -568,7 +568,7 @@ La réponse est un ordre de grandeur : les tâches sont supposées indépendante
 
 ## Voir la charge sous le Gantt
 
-Ouvrez **…**, puis cliquez **Montrer la charge**. Chaque personne a une ligne sous le diagramme, à la même échelle. Une surcharge est rouge et porte
+Ouvrez **Analyser**, puis cliquez **Montrer la charge**. Chaque personne a une ligne sous le diagramme, à la même échelle. Une surcharge est rouge et porte
 un « ! ». Dans une variante, la charge suit les dates essayées. Ce sont les chiffres de l’onglet **Charge** ([chapitre 6](06-risques-budget.md)),
 pour ce projet seulement.
 
@@ -576,7 +576,7 @@ pour ce projet seulement.
 
 ## Vérifier le planning
 
-Dans le Gantt ou le réseau, ouvrez **…**, puis cliquez **Vérifier le planning…**. La fenêtre range ce qui fragilise le planning :
+Ouvrez **Analyser**, puis cliquez **Vérifier le planning…**. Ce menu est le même dans la frise, le Gantt, le réseau et l’équipe. La fenêtre range ce qui fragilise le planning :
 
 - **à corriger** : dépendances en boucle ou non tenues, dates limites et contraintes dépassées, marges négatives, avancement qui n’est pas à jour ;
 - **à regarder** : tâches sans date, reliées à rien, que rien n’attend, dates imposées, durées ou marges de plus de 44 jours de travail.
@@ -734,7 +734,7 @@ Reprenez l’opération : les rappels reviennent.
 Les étapes du jour sont dans **Mon travail**. Celles dont vous êtes responsable, aujourd’hui et demain, sont aussi dans **Rappels**.
 Dix minutes avant votre étape, un message et une notification vous préviennent.
 
-Le projet a maintenant une rubrique **Déroulés**, dans le volet **Planning**. **Nouveau déroulé** en crée un autre.
+Le projet a maintenant une rubrique **Déroulés**, dans le volet **Planning**. **+ Déroulé** en crée un autre.
 Les méthodes **Déploiement sur plusieurs sites** et **Événement** l’ont d’office. Pour une autre, ouvrez la méthode dans le Studio. Cochez **Rubrique « Déroulés » dans les projets de cette méthode**.
 
 ### Suivre l’opération

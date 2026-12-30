@@ -76,6 +76,7 @@ import { DeletedItemBanner, useRestoreItem } from '../../components/restore-item
 import { hasItemRight } from '../../../core/domain/project-writable';
 import { ConfirmDialog } from '../../components/confirm-dialog';
 import { itemFieldMarks } from '../registry';
+import type { ItemFieldMarks } from '../types';
 import { heldMessages, issuePlace, messagesByPlace, missingLeadText } from './item-issues';
 import { MoreHelp } from '../../components/MoreHelp';
 import { DropZone } from '../../components/drop/DropZone';
@@ -90,6 +91,7 @@ import { isWideField } from '../../../core/domain/fields';
 import { filledLater } from '../../../core/domain/filled-later';
 import './item-editor-lead.css';
 import './item-sheet.css';
+import { createTitle } from '../../components/create-words';
 import { assigneeOf } from '../../../core/reminders/compute';
 import { stepDues } from '../../../core/domain/work-due';
 
@@ -725,8 +727,9 @@ export function ItemEditor({
   };
 
   // NOV-10 point 3, ERG-03 (audit du 21/12) : champs « responsable » et « échéance » de la méthode (rôles), montrés sous le titre ;
-  // les autres sections gardent leur ordre. Rien n'est masqué ni retiré.
-  const leadKeys = [...new Set([type.roles?.assignee, type.roles?.due].filter((k): k is string => !!k))];
+  // les autres sections gardent leur ordre. Rien n'est masqué ni retiré. D-1293 : le début juste avant l'échéance, une période se lit
+  // dans l'ordre, quel que soit celui des champs de la méthode.
+  const leadKeys = [...new Set([type.roles?.assignee, type.roles?.due && type.roles.start, type.roles?.due].filter((k): k is string => !!k))];
   const leadFields = leadKeys.map((k) => shown.find((f) => f.key === k)).filter((f): f is NonNullable<typeof f> => !!f);
   const leadSet = new Set(leadFields.map((f) => f.key));
   // Frise (D-514) : une information courte est une case sous le statut ; un texte long vient après. Les sections nommées de la méthode
@@ -786,7 +789,19 @@ export function ItemEditor({
     item &&
     itemFieldMarks()
       .filter((m) => m.placement === placement)
-      .map((m) => <div key={m.key}>{m.render({ projectId, item, type, def: method.definition, dirty, ...(onOpenItem ? { sheet: { method, items, writable: !readOnly, teamRights, openItem: onOpenItem } } : {}) })}</div>);
+      .reduce<ItemFieldMarks[][]>((lines, m) => {
+        const last = lines.at(-1);
+        if (m.row && last?.[0]!.row) last.push(m);
+        else lines.push([m]);
+        return lines;
+      }, [])
+      .map((line) => (
+        <div key={line[0]!.key} className={line[0]!.row && 'item-gestures'}>
+          {line.map((m) => (
+            <div key={m.key}>{m.render({ projectId, item, type, def: method.definition, dirty, ...(onOpenItem ? { sheet: { method, items, writable: !readOnly, teamRights, openItem: onOpenItem } } : {}) })}</div>
+          ))}
+        </div>
+      ));
 
   // D-930 : fichiers et courriels déposés sur la fiche, joints ici ou repris en tâche reliée.
   const dropTarget: DropTarget | null =
@@ -804,7 +819,7 @@ export function ItemEditor({
         }
       : null;
 
-  const heading = target.mode === 'create' ? `${type.label} — création` : item ? (
+  const heading = target.mode === 'create' ? createTitle(type.label) : item ? (
       // Le titre est écrit en grand juste dessous : ici, la référence seule se voit ; le nom lu de la fenêtre reste entier.
       <>
         {item.ref}
@@ -846,7 +861,7 @@ export function ItemEditor({
           ) : engine ? (
             <>
               {item && <ItemSaveBar snapshot={auto} type={type} onRetry={() => void engine.flush()} onUndo={() => void undo()} />}
-              <Button variant="primary" onClick={requestClose}>
+              <Button onClick={requestClose}>
                 Fermer
               </Button>
             </>

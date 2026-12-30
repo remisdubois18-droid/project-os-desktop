@@ -129,4 +129,32 @@ describe('D-1091 : revenir à la version d’avant après avoir travaillé', () 
     expect(back.project).toMatchObject({ methodKey: 'org.evol', methodVersion: '1.1.0' });
     expect((await app.call('items.list', { projectId: p.id })).length).toBe(3);
   });
+
+  it('une case laissée vide, calculée par la version suivante, revient vide, et c’est annoncé (D-1279)', async () => {
+    const v1 = await app.call('methods.createDraft', { from: { key: 'builtin.simple', version: '1.1.0' }, key: 'org.calcul', name: 'Calcul' });
+    const premiere = structuredClone(v1.definition);
+    premiere.objectTypes.find((t) => t.key === 'action')!.fields.push({ key: 'suivi', label: 'À suivre', type: 'boolean' }, { key: 'jour', label: 'Jour dit', type: 'text' });
+    await app.call('methods.updateDraft', { key: v1.key, version: v1.version, definition: premiere });
+    await app.call('methods.publish', { key: v1.key, version: v1.version });
+    const p = await app.call('projects.create', { name: 'Calculs', methodKey: v1.key });
+    const item = await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'A', fields: { jour: '2027-03-04' } });
+    const v2 = await app.call('methods.createDraft', { from: { key: v1.key, version: v1.version } });
+    const seconde = structuredClone(v2.definition);
+    const champs = seconde.objectTypes.find((t) => t.key === 'action')!.fields;
+    champs.find((f) => f.key === 'suivi')!.formula = { value: true };
+    champs.find((f) => f.key === 'jour')!.type = 'date';
+    await app.call('methods.updateDraft', { key: v2.key, version: v2.version, definition: seconde });
+    await app.call('methods.publish', { key: v2.key, version: v2.version });
+    const { migration } = await app.call('projects.migrate', { id: p.id, rev: await rev(p.id), toVersion: v2.version });
+    expect((await app.call('items.get', { id: item.id })).fields).toMatchObject({ suivi: true, jour: '2027-03-04' });
+    // Un travail fait depuis : le retour simple n'est plus possible, le retour après travail l'est.
+    await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'B' });
+
+    const plan = await app.call('projects.migrationPlan', { id: p.id, toVersion: v1.version, back: migration.id });
+    expect(plan.givenBack!.map((g) => `${g.ref} ${g.label} ${g.shown}`)).toEqual([`${item.ref} À suivre vide`, `${item.ref} Jour dit 2027-03-04`]);
+    await app.call('projects.migrate', { id: p.id, rev: await rev(p.id), toVersion: v1.version, back: migration.id, acceptDataLoss: true });
+    const { fields } = await app.call('items.get', { id: item.id });
+    expect(fields.jour).toBe('2027-03-04');
+    expect('suivi' in fields).toBe(false);
+  });
 });

@@ -2,7 +2,7 @@
  * BAO-7, étape 1, résultat 5 (UC-15) — écrans, rendu statique (`react-dom/server`, sans DOM) : les lectures (`useQuery`)
  * sont remplacées par des valeurs données, pour rendre l'encart et l'onglet dans chaque état.
  * Preuves : météo dite par un symbole et un mot (jamais la couleur seule) ; encart vide « Aucun point d'avancement. » ; lien
- * « Points d'avancement » ; boutons « Nouveau point » et « Modifier la météo » absents sur un projet clôturé ; choix de la météo par
+ * « Points d'avancement » ; boutons « + Point d’avancement » et « Modifier la météo » absents sur un projet clôturé ; choix de la météo par
  * trois boutons radio sans niveau présélectionné (le produit ne propose aucune météo calculée).
  * Le parcours réel (créer un point, voir la météo au tableau de bord, thème sombre, compte en lecture seule) est prouvé par
  * `tests/e2e/bao-7-meteo.spec.ts`.
@@ -102,10 +102,10 @@ describe('BAO-7 — l’encart montre le texte de la règle du noyau `weatherCar
 });
 
 describe('BAO-7 — onglet « Points d’avancement »', () => {
-  it('projet modifiable : « Nouveau point » et « Modifier la météo » ; chaque météo en symbole et mot', () => {
+  it('projet modifiable : « + Point d’avancement » et « Modifier la météo » ; chaque météo en symbole et mot', () => {
     state.data = [summary(), summary({ id: 'r0', reportDate: '2026-11-01', weather: 'good', weatherNote: '' })];
     const html = tab();
-    expect(plain(html)).toContain('Nouveau point');
+    expect(plain(html)).toContain('+ Point d’avancement');
     expect((html.match(/Modifier la météo/g) ?? []).length).toBeGreaterThanOrEqual(2);
     expect(plain(html)).toContain('Bon');
     expect(html).toContain('sign-weather-good');
@@ -122,7 +122,7 @@ describe('BAO-7 — onglet « Points d’avancement »', () => {
   it('projet clôturé : aucun bouton d’écriture, la liste reste lue', () => {
     state.data = [summary()];
     const html = tab('closed');
-    expect(plain(html)).not.toContain('Nouveau point');
+    expect(plain(html)).not.toContain('+ Point d’avancement');
     expect(html).not.toContain('Modifier la météo');
     expect(plain(html)).toContain('À surveiller');
     expect(plain(html)).toContain('Préparer le rapport');

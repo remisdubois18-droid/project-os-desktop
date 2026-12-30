@@ -5,6 +5,9 @@ import { historySeries } from './history-groups';
 import { SeriesDetail, seriesDate, seriesText } from './item-history-list';
 import { actionLabel, describeProjectEvent, isDerogation, linkEventDetail, withFlowNames } from './history-text';
 
+/** Détail qui ne répète pas l'action : « créé » deux fois sur la même ligne n'apprend rien (D-1294). */
+const beyond = (action: string, detail: string): string => (detail.trim().toLocaleLowerCase('fr') === action.trim().toLocaleLowerCase('fr') ? '' : detail);
+
 /** `openItem` absent : les sujets restent du texte, jamais de navigation forcée. */
 export function HistoryEventsTable({
   events,
@@ -55,7 +58,7 @@ export function HistoryEventsTable({
                   )}
                 </td>
                 <td>{actionLabel(ev)}</td>
-                <td>{d.detail}</td>
+                <td>{beyond(actionLabel(ev), d.detail)}</td>
               </tr>
             );
           }
@@ -75,7 +78,7 @@ export function HistoryEventsTable({
               </td>
               <td>{isDerogation(ev) ? 'exception justifiée' : actionLabel(ev)}</td>
               <td>
-                {seriesText(series, detailOf)}
+                {beyond(actionLabel(ev), seriesText(series, detailOf))}
                 <SeriesDetail series={series} describe={detailOf} />
               </td>
             </tr>

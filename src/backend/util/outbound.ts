@@ -5,7 +5,7 @@
  */
 import { request as httpRequest, type IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
-import type { Socket } from 'node:net';
+import { connect as netConnect, type Socket } from 'node:net';
 import { pipeline, Readable } from 'node:stream';
 import { connect as tlsConnect } from 'node:tls';
 import { constants, createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
@@ -19,6 +19,8 @@ export interface OutboundInit {
   body?: string | Uint8Array | ReadableStream<Uint8Array>;
   redirect?: 'manual' | 'follow';
   signal?: AbortSignal;
+  /** Durée laissée à l'échange par l'appelant, qui l'arrête lui-même (`signal`). */
+  timeoutMs?: number;
   duplex?: 'half';
 }
 
@@ -35,9 +37,50 @@ export async function outboundFetch(url: string, init: OutboundInit = {}): Promi
   const hops = await hopsTo(new URL(url).origin, init.signal).catch((e: unknown) => {
     throw failed(e);
   });
-  if (hops[0]?.kind === 'direct') return fetch(url, init as RequestInit);
+  if (hops[0]?.kind === 'direct') return directly(url, init);
   if (init.redirect === 'manual') return throughProxy(url, init, hops);
   return following(url, init, hops);
+}
+
+/** Sans proxy : le `fetch` de Node, sauf délai plus long que le sien. */
+const directly = (url: string, init: OutboundInit): Promise<Response> => (init.redirect === 'manual' && (init.timeoutMs ?? 0) > IDLE_MS ? patiently(url, init) : fetch(url, init as RequestInit));
+
+/** Liaison directe à long délai : le `fetch` de Node renonce après cinq minutes sans réponse, une IA de ce poste peut en demander dix (D-1266). */
+async function patiently(url: string, init: OutboundInit): Promise<Response> {
+  const u = new URL(url);
+  const secure = u.protocol === 'https:';
+  const host = u.hostname.replace(/^\[|\]$/g, '');
+  const headers = headersOf(u, init);
+  let socket: Socket | null = null;
+  try {
+    socket = await reached(host, Number(u.port) || (secure ? 443 : 80), init.signal);
+    if (secure) socket = await secured(socket, host, init.signal);
+    return answered(await send(u, true, secure, init, headers, socket));
+  } catch (e) {
+    socket?.destroy();
+    // Aucun proxy ici : un arrêt demandé se dit comme par `fetch`.
+    throw init.signal?.aborted ? init.signal.reason : failed(e);
+  }
+}
+
+/** Liaison ouverte avec le serveur lui-même ; l'erreur du système est rendue telle quelle. */
+function reached(host: string, port: number, signal?: AbortSignal): Promise<Socket> {
+  return new Promise((resolve, reject) => {
+    const socket = netConnect({ host, port });
+    const done = (e: Error | null) => {
+      signal?.removeEventListener('abort', stop);
+      socket.removeListener('error', done);
+      socket.on('error', () => undefined);
+      if (!e) return resolve(socket);
+      socket.destroy();
+      reject(e);
+    };
+    const stop = () => done(new DOMException('Demande arrêtée.', 'AbortError'));
+    if (signal?.aborted) return stop();
+    signal?.addEventListener('abort', stop, { once: true });
+    socket.once('error', done);
+    socket.once('connect', () => done(null));
+  });
 }
 
 /** Lecture qui suit les redirections (modèle de transcription) : chaque adresse est cherchée à neuf, une adresse chiffrée n'en désigne pas une en clair. */
@@ -90,9 +133,9 @@ async function throughProxy(url: string, init: OutboundInit, hops: readonly Hop[
     if (!secure) return await inClear(u, init, hops, headers);
     socket = await reachThrough(hops, { host, port: Number(u.port) || 443 }, init.signal);
     // Aucun proxy ne répond et Windows permet alors la liaison directe.
-    if (!socket) return await fetch(url, { ...init, redirect: 'manual' } as RequestInit);
+    if (!socket) return await directly(url, { ...init, redirect: 'manual' });
     socket = await secured(socket, host, init.signal);
-    return answered(await send(u, secure, init, headers, socket));
+    return answered(await send(u, true, secure, init, headers, socket));
   } catch (e) {
     socket?.destroy();
     // Même forme que l'échec de `fetch` : la cause porte le code.
@@ -116,16 +159,18 @@ async function inClear(u: URL, init: OutboundInit, hops: readonly Hop[], headers
         const passage = again || mustLogIn(hop) || init.body instanceof ReadableStream ? await passThrough(hop, target, init.signal) : null;
         return { passage, socket: passage?.socket ?? (await dial(hop, init.signal)) };
       });
-      if (!way) return await fetch(u, { ...init, redirect: 'manual' } as RequestInit);
+      if (!way) return await directly(u.toString(), { ...init, redirect: 'manual' });
       socket = way.socket;
       const proof = way.passage?.header({ method, uri });
       if (proof) headers.set('proxy-authorization', proof);
       // Laissée en pause par l'identification ; le proxy ne dit rien avant la demande.
       socket.resume();
-      const res = await send(u, false, init, headers, socket);
-      if (res.statusCode !== 407) return answered(res);
+      const res = await send(u, false, false, init, headers, socket);
+      const refused = refusedByProxy(res);
+      if (res.statusCode !== 407 && !refused) return answered(res);
       res.resume();
       socket.destroy();
+      if (refused) throw new ProxyFailure(`POS_PROXY_REFUSED_${res.statusCode!}`);
       if (way.passage) throw new ProxyFailure('POS_PROXY_AUTH_KIND');
     }
   } catch (e) {
@@ -133,6 +178,12 @@ async function inClear(u: URL, init: OutboundInit, hops: readonly Hop[], headers
     throw e;
   }
 }
+
+/**
+ * Page de refus du proxy, à la place de la réponse du serveur (D-1272) : Squid, le plus courant, la signe. Seuls les refus donnés avant de
+ * transmettre la demande comptent : rien n'est parti.
+ */
+const refusedByProxy = (res: IncomingMessage): boolean => /^ERR_(ACCESS_DENIED|DNS_FAIL|CONNECT_FAIL|CANNOT_FORWARD)\b/.test(String(res.headers['x-squid-error'] ?? ''));
 
 const failed = (cause: unknown): TypeError => new TypeError('fetch failed', { cause });
 
@@ -155,14 +206,14 @@ function* pieces(body: string | Uint8Array): Generator<Buffer> {
   for (let i = 0; i < all.length; i += PIECE_BYTES) yield all.subarray(i, i + PIECE_BYTES);
 }
 
-/** Une liaison par demande, jamais gardée. */
-function send(u: URL, secure: boolean, { body, method = 'GET', signal }: OutboundInit, headers: Headers, socket: Socket): Promise<IncomingMessage> {
+/** Une liaison par demande, jamais gardée. `toServer` : elle va au serveur ; sinon à un proxy, à qui l'adresse entière est dite. */
+function send(u: URL, toServer: boolean, secure: boolean, { body, method = 'GET', signal, timeoutMs = 0 }: OutboundInit, headers: Headers, socket: Socket): Promise<IncomingMessage> {
   return new Promise((resolve, reject) => {
-    // Serveur devenu muet : `fetch` a la même limite.
-    socket.setTimeout(IDLE_MS, () => socket.destroy(new Error('serveur muet')));
+    // Serveur devenu muet : `fetch` a la même limite, sauf délai plus long demandé.
+    socket.setTimeout(Math.max(IDLE_MS, timeoutMs), () => socket.destroy(new Error('serveur muet')));
     const req = (secure ? httpsRequest : httpRequest)({
       method: method.toUpperCase(),
-      path: secure ? `${u.pathname}${u.search}` : `${u.origin}${u.pathname}${u.search}`,
+      path: toServer ? `${u.pathname}${u.search}` : `${u.origin}${u.pathname}${u.search}`,
       headers: Object.fromEntries(headers),
       createConnection: () => socket,
       ...(signal ? { signal } : {}),

@@ -20,4 +20,6 @@
 .guests-table th[scope='row'] { text-align: left; font-weight: var(--weight-strong); }
 .guests-gestures { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .guests-moments { max-height: 24vh; margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); overflow-y: auto; }
+.guests-moments { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
+.guests-moments > p { flex: 1 1 100%; margin: 0; }
 }

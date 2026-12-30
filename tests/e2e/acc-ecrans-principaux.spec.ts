@@ -116,7 +116,7 @@ test('écrans principaux : aucune violation axe grave ou critique, en clair et e
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // D-348 : chaque partie de l'application, puis chaque rubrique de son menu (sauf les gestes qui ne sont pas des écrans).
-  const gestes = new Set(['Modifier mon nom', 'Changer d’Espace de travail', 'Rechercher', 'Changer de projet']);
+  const gestes = new Set(['Modifier mon nom', 'Changer d’Espace de travail', 'Rechercher', 'Autre projet']);
   let vues = 0;
   for (const nomPartie of ['Ma journée', 'Portefeuille', 'Studio', 'Paramètres'] as const) {
     await partie(page, nomPartie);

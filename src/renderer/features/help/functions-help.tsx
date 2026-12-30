@@ -30,7 +30,7 @@ export const FUNCTION_TOPICS: readonly FunctionTopic[] = [
     id: 'retrouver-projet',
     title: 'Retrouver un projet',
     entry: 'shell:projects',
-    text: 'Dans « {rubrique} » (partie « Portefeuille »), mettez un projet en favori avec l’étoile : il est rangé dans le bloc « Favoris ». Les projets ouverts en dernier sont dans « Récents », et « Chercher un projet » trouve un projet par son nom ou son code. Les projets en cours sont aussi listés dans le menu de « Ma journée » et de « Projet », et favoris et récents ne sont vus que par vous.',
+    text: 'Dans « {rubrique} » (partie « Portefeuille »), mettez un projet en favori avec l’étoile : il est rangé dans le bloc « Favoris ». Les projets ouverts en dernier sont dans « Récents », et « Rechercher un projet » trouve un projet par son nom ou son code. Les projets en cours sont aussi listés dans le menu de « Ma journée » et de « Projet », et favoris et récents ne sont vus que par vous.',
   },
   {
     id: 'chercher-partout',

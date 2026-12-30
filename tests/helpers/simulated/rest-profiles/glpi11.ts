@@ -38,6 +38,10 @@ export interface SimulatedGlpi11 {
   scope: string;
   /** Retire l'accord : tout renouvellement est refusé. */
   revoke(): void;
+  /** Oublie les jetons d'accès, comme après le retour d'une sauvegarde de GLPI. */
+  forgetAccess(): void;
+  /** Refuse tout jeton d'accès, même nouveau. */
+  refuseAll: boolean;
   /** Ce que fait la personne sur la page de GLPI ; rend la page de retour de Project OS. */
   approve(authorizationUrl: string, deny?: boolean): Promise<Response>;
   reset(): void;
@@ -79,7 +83,9 @@ export async function startSimulatedGlpi11(): Promise<SimulatedGlpi11> {
         refresh.add(r);
         return send(200, { token_type: 'Bearer', expires_in: sim.expiresIn, access_token: a, refresh_token: r, ...(sim.scope ? { scope: sim.scope } : {}) });
       }
-      if (!access.has((req.headers.authorization ?? '').replace(/^Bearer /, ''))) return send(401, { status: 'ERROR_UNAUTHENTICATED' });
+      if (!req.headers.authorization) return send(401, { status: 'ERROR_UNAUTHENTICATED' });
+      // Relevé sur GLPI 11.0.14 : un jeton inconnu reçoit 400, pas 401.
+      if (sim.refuseAll || !access.has(req.headers.authorization.replace(/^Bearer /, ''))) return send(400, { status: 'ERROR_INVALID_PARAMETER', title: 'Invalid OAuth token', detail: 'The JWT string must have two dots' });
       const list = (rows: unknown[]) => {
         const start = Number(u.searchParams.get('start') ?? 0);
         const limit = Number(u.searchParams.get('limit') ?? 100);
@@ -102,8 +108,9 @@ export async function startSimulatedGlpi11(): Promise<SimulatedGlpi11> {
     });
   });
   const sim: SimulatedGlpi11 = {
-    url: '', tickets: [], log: [], issued: [], expiresIn: 3600, old: false, scope: '',
+    url: '', tickets: [], log: [], issued: [], expiresIn: 3600, old: false, scope: '', refuseAll: false,
     revoke: () => refresh.clear(),
+    forgetAccess: () => access.clear(),
     async approve(authorizationUrl, deny = false) {
       const u = new URL(authorizationUrl);
       const q = u.searchParams;
@@ -127,7 +134,7 @@ export async function startSimulatedGlpi11(): Promise<SimulatedGlpi11> {
       codes.clear();
       access.clear();
       refresh.clear();
-      Object.assign(sim, { expiresIn: 3600, old: false, scope: '' });
+      Object.assign(sim, { expiresIn: 3600, old: false, scope: '', refuseAll: false });
     },
     close: () =>
       new Promise<void>((resolve) => {

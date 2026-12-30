@@ -42,11 +42,12 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
   const [guide, setGuide] = useState<{ query: string; chapter?: string; request: number }>(
     request && 'guide' in request ? { query: request.guide, request: 1 } : request && 'chapter' in request ? { query: '', chapter: request.chapter, request: 1 } : { query: '', request: 0 },
   );
-  const [panel, setPanel] = useState<Panel>(initialPanel ?? (guide.request > 0 ? 'guide' : shown.topic ? 'comment' : panelFor(from)));
+  const [panel, setPanel] = useState<Panel>(initialPanel ?? (request && 'news' in request ? 'nouveautes' : guide.request > 0 ? 'guide' : shown.topic ? 'comment' : panelFor(from)));
   // Aide déjà affichée : une fiche demandée par la recherche s'ouvre ici.
   useEffect(
     () =>
       onHelpRequest((r) => {
+        if ('news' in r) return setPanel('nouveautes');
         if ('guide' in r || 'chapter' in r) {
           setGuide((g) => ({ ...('guide' in r ? { query: r.guide } : { query: '', chapter: r.chapter }), request: g.request + 1 }));
           setPanel('guide');
@@ -140,7 +141,7 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
         {panel === 'logiciels' && <FreeSoftwareHelp />}
       </Tabs>
       {/* Audit de simplicité (S4) : geste rare, en bas de l'Aide sous « Autres gestes », plus en tête de page. */}
-      <OtherActions>
+      <OtherActions what="Exporter le journal technique">
         <Button onClick={() => void exportTechLog()}>Exporter le journal technique</Button>
         <ErrorBanner error={exportError} />
         {exportDone && (

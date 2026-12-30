@@ -10,7 +10,7 @@ import { foldText } from './text';
 export const FAVORITES_MAX = 30;
 /** Nombre de récents au plus. */
 export const RECENT_MAX = 8;
-/** Le champ « Chercher un projet » n'apparaît qu'à partir de ce nombre de projets dans la liste affichée. */
+/** Le champ « Rechercher un projet » n'apparaît qu'à partir de ce nombre de projets dans la liste affichée. */
 export const SEARCH_MIN_PROJECTS = 6;
 /** Longueur au plus du texte cherché, en signes. */
 export const SEARCH_MAX_CHARS = 100;

@@ -18,6 +18,7 @@ export function SpaceMenu({
   marked,
   folding,
   entry,
+  onChooseFavorites,
   children,
 }: {
   space: SpaceKey;
@@ -28,6 +29,8 @@ export function SpaceMenu({
   marked: string | null;
   folding: boolean;
   entry(e: MenuEntry, favorite?: boolean): ReactNode;
+  /** Ouvre la fenêtre des favoris : en tête du menu dès qu'il y en a un. */
+  onChooseFavorites(): void;
   children?: ReactNode;
 }) {
   const home = groups.find((g) => g.entries.some((e) => e.key === marked))?.key;
@@ -45,9 +48,14 @@ export function SpaceMenu({
     <ul className="sidebar-nav" data-space-menu={space}>
       {favorites.length > 0 && (
         <li className="sidebar-group" data-menu-favorites="">
-          <span className="sidebar-group-label" id="menu-group-favoris">
-            Favoris
-          </span>
+          <div className="favorites-head">
+            <span className="sidebar-group-label" id="menu-group-favoris">
+              Favoris
+            </span>
+            <button type="button" className="sidebar-link" aria-label="Modifier mes favoris" onClick={onChooseFavorites}>
+              Modifier
+            </button>
+          </div>
           <ul className="sidebar-group-entries" aria-labelledby="menu-group-favoris">
             {favorites.map((e) => (
               <li key={e.key}>{entry(e, true)}</li>

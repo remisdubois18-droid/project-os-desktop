@@ -6,11 +6,11 @@
  */
 import type { FeatureModule } from '../types';
 import { QualityInsert } from './QualityInsert';
-import { qualityAvailable, RecetteTab } from './RecetteTab';
+import { qualityAvailable, recetteCreateTypes, RecetteTab } from './RecetteTab';
 import './quality.css';
 
 export const qualityFeature: FeatureModule = {
   id: 'quality',
-  projectTabs: [{ key: 'quality', label: 'Recette', order: 37, group: 'pilotage', isAvailable: (ctx) => qualityAvailable(ctx.method.definition), render: (ctx) => <RecetteTab ctx={ctx} /> }],
+  projectTabs: [{ key: 'quality', label: 'Recette', order: 37, group: 'pilotage', isAvailable: (ctx) => qualityAvailable(ctx.method.definition), createTypes: (ctx) => recetteCreateTypes(ctx.method.definition), render: (ctx) => <RecetteTab ctx={ctx} /> }],
   studioInserts: [{ key: 'quality', target: 'types', order: 50, render: (ctx) => <QualityInsert {...ctx} /> }],
 };

@@ -123,9 +123,9 @@ main.content,
 .spaces-toggle {
   display: none;
 }
-/* « Rappels » (DSA-16) : toujours à droite de la barre du haut, son panneau dans la fenêtre. */
+/* « Rappels » (DSA-16) : toujours à droite de la barre du haut, sous un bandeau du coffre s'il y en a un (D-1294) ; son panneau dans la fenêtre. */
 .reminders {
-  position: fixed;
+  position: absolute;
   top: 10px;
   right: 16px;
   z-index: 40;
@@ -244,9 +244,6 @@ main.content,
   flex: 1 1 0;
   min-width: 0;
 }
-.kanban-filter-row .small-group-body > .gantt-plan-bar > p {
-  flex-basis: auto;
-}
 .kanban-filter-row .view-toolbar-inline input[type='search'] {
   max-width: 270px;
 }
@@ -290,6 +287,45 @@ main.content,
   .project-header .create-group .btn {
     min-height: 32px;
     padding: 4px 10px;
+  }
+}
+
+/* ---------- D-1291 : fenêtre basse. Les filtres sous un bouton, la phrase d'en-tête lue seulement, et la page défile seule. ---------- */
+@media (max-height: 700px) {
+  .small-group.is-low > .small-group-toggle {
+    display: inline-flex;
+    min-height: 36px;
+  }
+  .small-group.is-low:not(.is-open) > .small-group-body {
+    display: none;
+  }
+  .small-group.is-low.is-open > .small-group-body {
+    order: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    flex-basis: 100%;
+    width: 100%;
+    margin: 0;
+  }
+  .page {
+    padding-top: 18px;
+  }
+  .page-header {
+    margin-bottom: 12px;
+  }
+  .page-header > div:first-child > h1 + p.muted {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  main.content .table-wrap:not(.report-card .table-wrap) {
+    max-height: none;
   }
 }
 

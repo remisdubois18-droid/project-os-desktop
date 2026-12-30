@@ -20,6 +20,8 @@ const TLS_OPTS = { key: readFileSync(join(TLS_DIR, 'serveur-essai.key')), cert: 
 export interface SimMessage {
   uid: number;
   headers: string;
+  /** En-têtes en ISO-8859-1, tels qu'un vieux logiciel les écrit (sinon en UTF-8). */
+  latin1?: boolean;
   body: string;
   /** Structure IMAP (`BODYSTRUCTURE`) et octets tels que transmis de chaque partie (D-588). */
   structure?: string;
@@ -242,7 +244,7 @@ export async function startSimulatedMail(tls: { key: string | Buffer; cert: stri
             const head = cmd.includes('HEADER.FIELDS') ? ` BODY[${fields}] {${from.length}}\r\n${from.toString('latin1')}` : '';
             return w(`* ${i + 1} FETCH (UID ${msg.uid} BODYSTRUCTURE ${msg.structure ?? '("TEXT" "PLAIN" NIL NIL NIL "7BIT" 1 1 NIL NIL NIL)'}${head})\r\n`);
           }
-          const head = Buffer.from(msg.headers + '\r\n', 'utf8');
+          const head = Buffer.from(msg.headers + '\r\n', msg.latin1 ? 'latin1' : 'utf8');
           const body = Buffer.from(msg.body, 'utf8').subarray(0, 16384);
           const size = head.length + Buffer.byteLength(msg.body, 'utf8');
           sock.write(`* ${i + 1} FETCH (UID ${msg.uid} RFC822.SIZE ${size} BODY[${fields}] {${head.length}}\r\n`);

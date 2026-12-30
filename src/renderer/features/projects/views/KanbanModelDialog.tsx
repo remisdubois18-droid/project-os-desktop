@@ -42,7 +42,7 @@ export function KanbanModelDialog({ project, view, types, cardCount, onClose }: 
             </Button>
           </>
         ) : (
-          <Button variant="primary" onClick={onClose} data-testid="board-model-close">
+          <Button onClick={onClose} data-testid="board-model-close">
             {MODEL_CLOSE}
           </Button>
         )

@@ -16,12 +16,12 @@ Le portefeuille réunit tous vos projets. Il montre ce qui bloque, ce qui attend
 | Réserver une salle ou du matériel | **Matériel et salles** |
 | Noter un besoin et y répondre | **Demandes** |
 | Composer une page de chiffres | **Rapports** |
-| Comparer, choisir, répartir le travail | **Vue d’ensemble**, puis **Autres vues** |
+| Comparer, choisir, répartir le travail | Le groupe **Planifier et décider** |
 
 Une rubrique manque dans votre menu ? Elle est dans un groupe fermé. **Suivi commun** contient les décisions, les risques et les
 fournisseurs. **Personnes et moyens** contient les personnes, le matériel et les salles, et l’équipe.
 
-**Autres vues**, à droite de la **Vue d’ensemble**, ouvre huit écrans. **← Projets à surveiller** vous ramène au premier.
+Le groupe **Planifier et décider** du menu réunit huit écrans. **Autres vues**, à droite de la **Vue d’ensemble**, les ouvre aussi.
 
 | Vue | La question à laquelle elle répond |
 |---|---|
@@ -60,7 +60,7 @@ ouvrir le projet au bon endroit.
   **Dépassement de budget** et **Dépendances en conflit**.
 
 Un filtre paraît seulement si un projet est concerné, et dit combien le sont. Si vous en posez plusieurs, un projet doit répondre à tous.
-Le compteur dit ce qui reste, par exemple « 3 projets affichés sur 12 ». **Réinitialiser** remontre la liste entière.
+Le compteur dit ce qui reste, par exemple « 3 projets affichés sur 12 ». **Tout montrer** remontre la liste entière.
 
 ### Voir plus de détails
 

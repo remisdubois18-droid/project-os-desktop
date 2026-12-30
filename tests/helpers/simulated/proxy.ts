@@ -68,6 +68,8 @@ export interface SimulatedProxy {
   known: Map<string, number>;
   /** Réponse donnée à tout le monde à la place du passage (407, 403…). */
   refuse: number | null;
+  /** Signature de Squid dans cette réponse (`X-Squid-Error`). */
+  signed: string | null;
   /** Identification exigée ; `null` : aucune. */
   login: SimulatedLogin | null;
   /** Valeurs de `Proxy-Authorization` reçues. */
@@ -95,7 +97,7 @@ function digestGood(l: SimulatedLogin, method: string, uri: string, value: strin
 
 export async function startSimulatedProxy(tls?: { key: string; cert: string }): Promise<SimulatedProxy> {
   const open = new Set<Socket>();
-  const p: SimulatedProxy = { port: 0, answer: '', known: new Map(), refuse: null, login: null, proofs: [], cut: false, mute: false, asked: [], heads: [], open: () => open.size, close: async () => undefined };
+  const p: SimulatedProxy = { port: 0, answer: '', known: new Map(), refuse: null, signed: null, login: null, proofs: [], cut: false, mute: false, asked: [], heads: [], open: () => open.size, close: async () => undefined };
   const identified = new WeakSet<Socket>();
   /** En-têtes du 407 à rendre, ou `null` si la demande passe. */
   const judge = async (socket: Socket, method: string, uri: string, proof: string | undefined): Promise<string[] | null> => {
@@ -136,7 +138,7 @@ export async function startSimulatedProxy(tls?: { key: string; cert: string }): 
   server.on('request', async (req, res) => {
     p.asked.push(`${req.method} ${req.url}`);
     p.heads.push(req.headers);
-    if (p.refuse !== null) return void res.writeHead(p.refuse, p.refuse === 407 ? { 'proxy-authenticate': 'Negotiate' } : {}).end('refus du proxy');
+    if (p.refuse !== null) return void res.writeHead(p.refuse, { ...(p.refuse === 407 ? { 'proxy-authenticate': 'Negotiate' } : {}), ...(p.signed ? { 'x-squid-error': p.signed } : {}) }).end('refus du proxy');
     const asks = await judge(req.socket, req.method ?? '', req.url ?? '', req.headers['proxy-authorization']);
     if (asks) return void res.writeHead(407, { 'proxy-authenticate': asks, ...(p.login?.cuts ? { connection: 'close' } : {}) }).end('refus du proxy');
     const u = new URL(req.url ?? '');

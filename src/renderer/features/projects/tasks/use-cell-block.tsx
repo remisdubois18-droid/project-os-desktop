@@ -325,7 +325,7 @@ function AskPaste({ plan, lost, labelOf, onClose, onWrite }: { plan: BlockPlan; 
             </Button>
           </>
         ) : (
-          <Button variant="primary" onClick={onClose}>
+          <Button onClick={onClose}>
             Fermer
           </Button>
         )

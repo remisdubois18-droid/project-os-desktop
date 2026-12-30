@@ -235,7 +235,7 @@ export function MethodGallery({
         <h2>{GALLERY.allVersions}</h2>
         {children}
       </details>
-      {otherActions && <OtherActions label={GALLERY.otherActions}>{otherActions}</OtherActions>}
+      {otherActions && <OtherActions label={GALLERY.otherActions} what="Éléments réutilisables">{otherActions}</OtherActions>}
     </div>
   );
 }

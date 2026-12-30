@@ -14,6 +14,7 @@ import { searchFold } from '../../../core/domain/search-text';
 import { paidOverrunAlertLabel } from '../../../core/finance/budget-export';
 import { qualifiedRef } from '../../../core/domain/qualified-ref';
 import { formatMoney } from '../../../core/finance/format';
+import { ListFilters } from '../../components/ListFilters';
 import { Button, EmptyState, formatDateTime } from '../../components/ui';
 import { useCreateProject } from '../projects/use-create-project';
 import { NotApplicable, ProjectName, Rules, SourceLink, useOpenProject } from './shared';
@@ -386,49 +387,51 @@ export function IndicatorsPanel({
           Rechercher un projet par nom ou code
         </label>
         <input id="portfolio-search" type="search" placeholder="Rechercher un projet (nom ou code)" value={query} onChange={(e) => setQuery(e.target.value)} />
-        {(programChoices.some((g) => g.key !== NO_GROUP) || directionChoices.some((g) => g.key !== NO_GROUP)) && (
-          <>
-            <label className="sr-only" htmlFor="portfolio-program">
-              Programme
-            </label>
-            <select id="portfolio-program" value={program ?? '*'} onChange={(e) => setProgram(e.target.value === '*' ? undefined : e.target.value)}>
-              <option value="*">Tous les programmes</option>
-              {programChoices.map((g) => (
-                <option key={g.key || '—'} value={g.key}>
-                  {g.label} ({g.projectIds.length})
-                </option>
-              ))}
-            </select>
-            <label className="sr-only" htmlFor="portfolio-direction">
-              Direction
-            </label>
-            <select id="portfolio-direction" value={direction ?? '*'} onChange={(e) => setDirection(e.target.value === '*' ? undefined : e.target.value)}>
-              <option value="*">Toutes les directions</option>
-              {directionChoices.map((g) => (
-                <option key={g.key || '—'} value={g.key}>
-                  {g.label} ({g.projectIds.length})
-                </option>
-              ))}
-            </select>
-          </>
-        )}
-        {/* Audit de simplicité (S4, D-447) : seuls les signaux présents sur au moins un projet (ou déjà cochés) sont proposés. */}
-        {offeredFilters.length > 0 && (
-        <fieldset className="portfolio-filters">
-          <legend className="sr-only">Filtrer par indicateur</legend>
-          {offeredFilters.map((f) => (
-            <label key={f.key} className="portfolio-filter" data-tone={f.key === 'blocked' ? 'blocked' : f.key === 'overdue' ? 'late' : undefined}>
-              <input type="checkbox" checked={filters.has(f.key)} onChange={() => toggle(f.key)} data-filter={f.key} />
-              {f.key === 'blocked' && <Sign kind="blocked" />}
-              {f.key === 'overdue' && <Sign kind="late" />}
-              {f.label} <span className="muted">({data.rows.filter(f.active).length})</span>
-            </label>
-          ))}
-        </fieldset>
-        )}
+        <ListFilters active={filters.size + (program === undefined ? 0 : 1) + (direction === undefined ? 0 : 1)}>
+          {(programChoices.some((g) => g.key !== NO_GROUP) || directionChoices.some((g) => g.key !== NO_GROUP)) && (
+            <>
+              <label className="sr-only" htmlFor="portfolio-program">
+                Programme
+              </label>
+              <select id="portfolio-program" value={program ?? '*'} onChange={(e) => setProgram(e.target.value === '*' ? undefined : e.target.value)}>
+                <option value="*">Tous les programmes</option>
+                {programChoices.map((g) => (
+                  <option key={g.key || '—'} value={g.key}>
+                    {g.label} ({g.projectIds.length})
+                  </option>
+                ))}
+              </select>
+              <label className="sr-only" htmlFor="portfolio-direction">
+                Direction
+              </label>
+              <select id="portfolio-direction" value={direction ?? '*'} onChange={(e) => setDirection(e.target.value === '*' ? undefined : e.target.value)}>
+                <option value="*">Toutes les directions</option>
+                {directionChoices.map((g) => (
+                  <option key={g.key || '—'} value={g.key}>
+                    {g.label} ({g.projectIds.length})
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
+          {/* Audit de simplicité (S4, D-447) : seuls les signaux présents sur au moins un projet (ou déjà cochés) sont proposés. */}
+          {offeredFilters.length > 0 && (
+          <fieldset className="portfolio-filters">
+            <legend className="sr-only">Filtrer par indicateur</legend>
+            {offeredFilters.map((f) => (
+              <label key={f.key} className="portfolio-filter" data-tone={f.key === 'blocked' ? 'blocked' : f.key === 'overdue' ? 'late' : undefined}>
+                <input type="checkbox" checked={filters.has(f.key)} onChange={() => toggle(f.key)} data-filter={f.key} />
+                {f.key === 'blocked' && <Sign kind="blocked" />}
+                {f.key === 'overdue' && <Sign kind="late" />}
+                {f.label} <span className="muted">({data.rows.filter(f.active).length})</span>
+              </label>
+            ))}
+          </fieldset>
+          )}
+        </ListFilters>
         {filtering && (
           <Button size="sm" variant="ghost" onClick={reset}>
-            Réinitialiser
+            Tout montrer
           </Button>
         )}
         <span className="muted small" role="status" data-portfolio="compteur">

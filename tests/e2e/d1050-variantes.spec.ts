@@ -91,7 +91,7 @@ test('variante : essayer, comparer, reprendre, annuler ; chance de tenir la date
   expect(await real()).toEqual(before);
 
   // D-1051 : chance de tenir la date ; un réglage changé est retrouvé à la réouverture.
-  await page.getByTestId('gantt-more').click();
+  await page.getByTestId('plan-analyse').click();
   await page.getByTestId('gantt-chance').click();
   await expect(page.getByTestId('chance-answer')).toContainText('de chances de finir au plus tard le 14/11/2031');
   await expect(page.getByTestId('chance-weights').locator('tbody tr')).toHaveCount(3);
@@ -104,7 +104,7 @@ test('variante : essayer, comparer, reprendre, annuler ; chance de tenir la date
   await expect(page.getByTestId('chance-answer')).toContainText('plus de 99 %');
   await expect.poll(async () => (await api<{ content: { target: string } }[]>(page, 'study.list', { projectId, kind: 'chance' }))[0]?.content.target).toBe('2032-02-27');
   await page.getByRole('button', { name: 'Fermer', exact: true }).last().click();
-  await page.getByTestId('gantt-more').click();
+  await page.getByTestId('plan-analyse').click();
   await page.getByTestId('gantt-chance').click();
   await expect(page.getByTestId('chance-spread')).toHaveValue('high');
   expect(await real()).toEqual(before);

@@ -104,7 +104,7 @@ test('Q26 et Q13 : point diffusé hors de l’avancement ; point de juin avec «
 
   // 2. Point de juin, puis son diaporama : « Retards » nomme Marie Martin.
   await ongletProjet(page, 'Points d’avancement');
-  await page.getByRole('button', { name: 'Nouveau point' }).click();
+  await page.getByRole('button', { name: '+ Point d’avancement' }).click();
   const form = page.getByRole('form', { name: 'Enregistrer le point' });
   await form.getByLabel('Date du point').fill('2027-06-15');
   await form.getByRole('radio', { name: 'À surveiller' }).check();

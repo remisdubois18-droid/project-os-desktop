@@ -1,4 +1,4 @@
-/** Fenêtres ouvertes depuis « … » dans le Gantt : imprimer (D-943), vérifier le planning (D-944), chance de tenir la date (D-1051), jalons qui glissent (D-1053), sur les données que la vue a déjà lues. */
+/** Fenêtres du Gantt sur les données que la vue a déjà lues : imprimer (D-943), depuis « … » ; vérifier le planning (D-944) et chance de tenir la date (D-1051), depuis « Analyser ». */
 import type { Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
 import type { CriticalPathResult } from '../../../../core/domain/critical-path';
@@ -10,9 +10,8 @@ import type { GanttModel, GanttRow } from '../gantt/gantt-model';
 import { GanttPrintDialog } from './GanttPrintDialog';
 import { PlanChanceDialog } from './PlanChanceDialog';
 import { PlanCheckDialog } from './PlanCheckDialog';
-import { PlanTrendDialog } from './PlanTrendDialog';
 
-export type PlanTool = 'print' | 'check' | 'chance' | 'trend';
+export type PlanTool = 'print' | 'check' | 'chance';
 
 export interface PlanToolsProps {
   tool: PlanTool;
@@ -49,7 +48,6 @@ export function PlanTools({ tool, ctx, view, items, rows, model, cpm, level, ref
   };
   const itemOf = (id: string) => ctx.items.find((i) => i.id === id);
   if (tool === 'chance') return <PlanChanceDialog {...{ ctx, model, calendar, calendarOf, today, itemOf, onClose }} def={ctx.method.definition} items={ctx.items} finish={cpm.finish} onOpen={open} />;
-  if (tool === 'trend') return <PlanTrendDialog ctx={ctx} onOpen={open} onClose={onClose} />;
   return (
     <PlanCheckDialog
       findings={checkPlan({ def: ctx.method.definition, items, tasks: model.cpmTasks, parentIds: model.parentIds, links: model.cpmLinks, cpm, calendarOf, refOf, today })}

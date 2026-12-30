@@ -7,20 +7,20 @@ import type { ModuleContext } from '../../types';
 import { LIVE_PROJECT } from '../trashed';
 import { baseOf } from './handlers';
 import { lookAt } from './look';
-import type { CheckRow } from './store';
+import { stoppedByRefusal, type CheckRow } from './store';
 
 const FIRST_LOOK_MS = 30_000;
 const TICK_MS = 5 * 60_000;
 /** Temps entre deux lectures d'une même connexion. */
 export const LOOK_EVERY_MS = 30 * 60_000;
 
-/** Relit une fois les connexions surveillées qui l'attendent (`all` : toutes) ; rend celles qui ont été lues. */
+/** Relit une fois les connexions surveillées qui l'attendent (`all` : toutes, sauf un mot de passe refusé) ; rend celles qui ont été lues. */
 export async function lookOnce(s: WorkspaceSession, ctx: ModuleContext, all = false): Promise<string[]> {
   const base = baseOf(ctx);
   const looked: string[] = [];
   if (!base || s.isClosed) return looked;
   const before = new Date(Date.parse(s.clockNow()) - LOOK_EVERY_MS).toISOString();
-  const due = s.db.all<CheckRow>(`SELECT * FROM connector_checks WHERE watch = 1 AND ${LIVE_PROJECT} AND (? OR looked_at IS NULL OR looked_at <= ?) ORDER BY looked_at`, all ? 1 : 0, before);
+  const due = s.db.all<CheckRow>(`SELECT * FROM connector_checks WHERE watch = 1 AND ${LIVE_PROJECT} AND (? OR looked_at IS NULL OR looked_at <= ?) ORDER BY looked_at`, all ? 1 : 0, before).filter((r) => !stoppedByRefusal(r));
   for (const r of due) {
     if (s.isClosed) return looked;
     if (await lookAt(s, base, ctx.secrets, r)) looked.push(r.target_id);

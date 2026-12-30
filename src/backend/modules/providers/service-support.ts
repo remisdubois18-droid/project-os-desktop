@@ -11,8 +11,6 @@ import type { WorkspaceSession } from '../../workspace/session';
 export const PROVIDER_ENTITY = 'provider';
 export const PROVIDER_RUN_ENTITY = 'provider_run';
 
-/** Délai du test de connexion (secondes) : le plus court du réglage et de cette valeur. */
-export const TEST_TIMEOUT_SECONDS = 30;
 /** Message fixe envoyé par le test de connexion (aucune donnée de l'espace). */
 export const TEST_PROMPT = 'Test de connexion de Project OS : réponds simplement « OK ».';
 

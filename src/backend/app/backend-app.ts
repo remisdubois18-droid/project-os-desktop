@@ -1103,7 +1103,7 @@ export class BackendApp {
   }
 
   suggestDirectory(name: string): string {
-    const base = sanitizeFileName(name) || 'Mon Espace de travail';
+    const base = sanitizeFileName(name) || 'Mes projets';
     let candidate = join(this.opts.defaultWorkspacesDir, base);
     for (let i = 2; existsSync(candidate); i++) candidate = join(this.opts.defaultWorkspacesDir, `${base} (${i})`);
     return candidate;

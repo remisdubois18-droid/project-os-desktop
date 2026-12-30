@@ -5,7 +5,7 @@
  * le 2026-12-15, branches `10.0/bugfixes`, `11.0/bugfixes` et `12.0/bugfixes` : `src/Api/API.php` et
  * `src/Glpi/Api/API.php` (`initSession`, `searchItems`, `returnError`), `APIRest.php` (en-têtes `Content-Range`, 206),
  * `src/Project.php` (`rawSearchOptionsToAdd` : option de recherche 450 « Projet » des tickets), `src/CommonITILObject.php`
- * et `src/Ticket.php` (options 1, 2, 3, 7, 10, 12, 14 à 19, 80 ; statuts, priorités, types). Aucun GLPI réel essayé.
+ * et `src/Ticket.php` (options 1, 2, 3, 7, 10, 12, 14 à 19, 80 ; statuts, priorités, types). Essayé sur de vrais GLPI 10.0.28 et 11.0.14 le 2026-12-30.
  *
  * - Session : `GET apirest.php/initSession/` avec `Authorization: user_token <clé>` (« Jeton d'API » des préférences de la
  *   personne, onglet « Clés d'accès distant ») ; jeton d'application `App-Token` envoyé seulement si l'installation en
@@ -15,6 +15,7 @@
  *   répond 400) : il n'est plus soutenu par son éditeur.
  * - Pagination `range=<début>-<fin>` posée par le moteur, total lu dans `Content-Range`, 206 pour une page partielle ;
  *   50 par page (plafond `list_limit_max` par défaut de GLPI) ; une page plus courte est un refus, jamais un saut.
+ * - Titre, catégorie et entité : GLPI 10 rend « & », « < » et « > » codés (« &#38; »), GLPI 11 tels quels (vérifié sur GLPI 10.0.28 et 11.0.14).
  * - Aucun résultat : GLPI omet la liste `data` et dit `totalcount: 0` (`absentIfZero`).
  * - Statut, priorité, urgence et type sont rendus en nombre : leurs libellés sont **fixés par le code de GLPI** (mêmes
  *   mots que le profil d'import CSV, `profiles.ts`), donc écrits ici ; la catégorie et l'entité sont lues telles quelles.
@@ -30,6 +31,8 @@ const DISPLAYED = ['2', '1', '12', '3', '10', '14', '7', '15', '18', '17', '16',
 
 const STATUS = { '1': 'Nouveau', '2': 'En cours (Attribué)', '3': 'En cours (Planifié)', '4': 'En attente', '5': 'Résolu', '6': 'Clos', '10': 'Validation' };
 const LEVELS = { '1': 'Très basse', '2': 'Basse', '3': 'Moyenne', '4': 'Haute', '5': 'Très haute' };
+/** Pages de GLPI que l'on copie avec son adresse. */
+const GLPI_PAGES = ['apirest.php', 'api.php', 'index.php', 'front', 'plugins', 'marketplace'];
 const TYPES = { '1': 'Incident', '2': 'Demande' };
 
 export const GLPI_DESCRIPTOR: RestSourceDescriptor = {
@@ -39,7 +42,7 @@ export const GLPI_DESCRIPTOR: RestSourceDescriptor = {
   version: 1,
   label: 'GLPI : tickets d’un projet',
   family: 'Gestion de projet',
-  baseUrl: { suggested: null, hint: 'Adresse de votre GLPI telle qu’elle s’ouvre dans le navigateur (par exemple https://glpi.mon-organisation.fr), sans « /apirest.php ».' },
+  baseUrl: { suggested: null, hint: 'Adresse de votre GLPI telle qu’elle s’ouvre dans le navigateur (par exemple https://glpi.mon-organisation.fr), sans « /apirest.php ».', cutAt: GLPI_PAGES },
   auth: ['session-key'],
   tokenHint:
     'Clé d’accès : votre « Jeton d’API » GLPI (Mes préférences, onglet « Clés d’accès distant », Régénérer puis copier). Elle donne les droits de votre compte GLPI ; rien n’est renvoyé à GLPI. L’administrateur de GLPI doit avoir activé l’API et la « connexion avec un jeton externe » (Configuration, Générale, API) ; s’il a fixé un jeton d’application, saisissez-le aussi.',
@@ -61,7 +64,7 @@ export const GLPI_DESCRIPTOR: RestSourceDescriptor = {
     id: '/2',
     absentIfZero: '/totalcount',
     columns: [
-      { label: 'Titre', pointer: '/1', as: 'text' },
+      { label: 'Titre', pointer: '/1', as: 'text', coded: 'text' },
       {
         label: 'Statut',
         pointer: '/12',
@@ -71,13 +74,13 @@ export const GLPI_DESCRIPTOR: RestSourceDescriptor = {
       { label: 'Priorité', pointer: '/3', as: 'text', labels: { ...LEVELS, '6': 'Majeure' } },
       { label: 'Urgence', pointer: '/10', as: 'text', labels: LEVELS },
       { label: 'Type', pointer: '/14', as: 'text', labels: TYPES },
-      { label: 'Catégorie', pointer: '/7', as: 'text' },
+      { label: 'Catégorie', pointer: '/7', as: 'text', coded: 'path' },
       { label: 'Ouverture', pointer: '/15', as: 'datetime' },
       { label: 'Échéance', pointer: '/18', as: 'date' },
       { label: 'Résolution', pointer: '/17', as: 'datetime' },
       { label: 'Clôture', pointer: '/16', as: 'datetime' },
       { label: 'Mis à jour', pointer: '/19', as: 'datetime' },
-      { label: 'Entité', pointer: '/80', as: 'text' },
+      { label: 'Entité', pointer: '/80', as: 'text', coded: 'path' },
     ],
   },
   errorCodes: {
@@ -103,7 +106,7 @@ export const GLPI_DESCRIPTOR: RestSourceDescriptor = {
     close: { path: 'apirest.php/killSession/' },
   },
   docsUrl: 'https://github.com/glpi-project/glpi/blob/11.0/bugfixes/apirest.md',
-  checkedAgainst: 'code de GLPI 10.0, 11.0 et 12.0 (branches bugfixes), lu le 2026-12-15 ; aucun GLPI réel essayé',
+  checkedAgainst: 'code de GLPI 10.0, 11.0 et 12.0 (branches bugfixes), lu le 2026-12-15 ; vrais GLPI 10.0.28 et 11.0.14 essayés le 2026-12-30',
 };
 
 /**
@@ -118,6 +121,7 @@ export const GLPI_DESCRIPTOR: RestSourceDescriptor = {
  * - `Project/{id}/Ticket` existe depuis la version 2.3 de l'API et ne rend que les numéros des tickets liés : d'où la lecture
  *   en deux temps. Une version plus ancienne répond 404.
  * - `Assistance/Ticket` : filtre RSQL `id=in=(…)` ; `Content-Range`, 206 si d'autres pages suivent.
+ * - Un jeton que GLPI ne reconnaît plus reçoit 400 « Invalid OAuth token », pas 401 (vérifié sur GLPI 11.0.14).
  * - Mêmes règles de données que ci-dessus : aucune personne, aucun texte libre n'est gardé.
  */
 export const GLPI_LOGIN_DESCRIPTOR: RestSourceDescriptor = {
@@ -127,7 +131,7 @@ export const GLPI_LOGIN_DESCRIPTOR: RestSourceDescriptor = {
   version: 1,
   label: 'GLPI 11 : tickets d’un projet, par sa page de connexion',
   family: 'Gestion de projet',
-  baseUrl: { suggested: null, hint: 'Adresse de votre GLPI telle qu’elle s’ouvre dans le navigateur, en https (par exemple https://glpi.mon-organisation.fr), sans « /api.php ».' },
+  baseUrl: { suggested: null, hint: 'Adresse de votre GLPI telle qu’elle s’ouvre dans le navigateur, en https (par exemple https://glpi.mon-organisation.fr), sans « /api.php ».', cutAt: GLPI_PAGES },
   auth: ['oauth2'],
   tokenHint:
     'L’administrateur de GLPI crée un client OAuth (Configuration, Clients OAuth) avec le droit « api » et l’adresse de retour http://127.0.0.1/project-os. Il vous donne l’identifiant et le secret du client. Vous vous connectez ensuite sur la page de GLPI, avec votre compte habituel.',
@@ -157,7 +161,7 @@ export const GLPI_LOGIN_DESCRIPTOR: RestSourceDescriptor = {
       { label: 'Entité', pointer: '/entity/completename', as: 'text' },
     ],
   },
-  oauth: { grant: 'authorization-code', authorizePath: 'api.php/authorize', tokenPath: 'api.php/token', scopes: ['api'], redirectPath: '/project-os', clientAuth: 'secret-in-body' },
+  oauth: { grant: 'authorization-code', authorizePath: 'api.php/authorize', tokenPath: 'api.php/token', scopes: ['api'], redirectPath: '/project-os', clientAuth: 'secret-in-body', tokenRefused: { status: 400, pointer: '/title', value: 'Invalid OAuth token' } },
   docsUrl: 'https://help.glpi-project.org/documentation/modules/configuration/oauth-clients',
-  checkedAgainst: 'code de GLPI 11.0 (branche bugfixes, API 2.3), lu le 2026-12-24 ; aucun GLPI réel essayé',
+  checkedAgainst: 'code de GLPI 11.0 (branche bugfixes, API 2.3), lu le 2026-12-24 ; vrai GLPI 11.0.14 essayé le 2026-12-30',
 };

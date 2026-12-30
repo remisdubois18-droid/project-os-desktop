@@ -110,7 +110,7 @@ const FORGOTTEN_OPEN_AFTER = 5;
 const PLACEHOLDER_NAME = 'Utilisateur';
 
 function sanitize(name: string): string {
-  return name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Mon Espace de travail';
+  return name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Mes projets';
 }
 
 export function Welcome({ startupError, startupDirectory = null }: { startupError: PosErrorData | null; startupDirectory?: string | null }) {
@@ -123,7 +123,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   useEffect(() => () => {
     if (settingsRepairedRead) settingsNotice.done = true;
   }, [settingsRepairedRead]);
-  const [name, setName] = useState('Mon Espace de travail');
+  const [name, setName] = useState('Mes projets');
   const [directory, setDirectory] = useState('');
   const [dirEdited, setDirEdited] = useState(false);
   const [userName, setUserName] = useState('');

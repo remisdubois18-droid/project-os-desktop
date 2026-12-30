@@ -8,7 +8,7 @@ import { METHOD_LIBRARY } from '../../src/core/methods/library';
 import { qualityOverview } from '../../src/core/quality/campaigns';
 import { resolveQualityConfig } from '../../src/core/quality/config';
 import { matrixShown } from '../../src/core/quality/traceability';
-import { nothingText, RecetteView } from '../../src/renderer/features/quality/RecetteTab';
+import { nothingText, recetteCreateTypes, RecetteView } from '../../src/renderer/features/quality/RecetteTab';
 import { item } from '../fixtures/bao14/items';
 
 const cycleV = METHOD_LIBRARY.find((e) => e.definition.key === 'pret.cycle_v' && e.definition.version === '2.6.0')!.definition;
@@ -16,7 +16,7 @@ const cfg = (d: typeof cycleV) => resolveQualityConfig(d).config!;
 const page = (def: typeof cycleV, items: Item[]) =>
   renderToStaticMarkup(
     createElement(RecetteView, {
-      ctx: { openItem: () => undefined, items, project: { id: 'p1', name: 'P', status: 'active' } as Project, createItem: () => undefined },
+      ctx: { openItem: () => undefined, items, project: { id: 'p1', name: 'P', status: 'active' } as Project },
       def,
       config: cfg(def),
       overview: qualityOverview(def, cfg(def), items),
@@ -30,7 +30,7 @@ describe('D-870 — page « Recette »', () => {
     const html = page(cycleV, []);
     expect(html).toContain('Aucune anomalie ouverte ni réserve pour l’instant');
     expect(html).not.toMatch(/campagne/i);
-    expect(html).toContain('Exigence');
+    expect(recetteCreateTypes(cycleV)).toContain('exigence');
   });
 
   it.each([
@@ -42,8 +42,10 @@ describe('D-870 — page « Recette »', () => {
     expect(html).toContain('data-quality="matrice"');
   });
 
-  it('recette déjà commencée : « + Exigence » reste à portée, une seule fois', () => {
-    for (const items of [[], [item('A1', 'anomalie', 'ouverte')], [item('E1', 'exigence', 'proposee')]]) expect(page(cycleV, items).match(/\+ Exigence</g), JSON.stringify(items)).toHaveLength(1);
+  it('D-1289 : la campagne se crée d’ici, puis ce que la page liste, selon la méthode ; la page n’a plus de bouton à elle', () => {
+    expect(recetteCreateTypes(phasesMethod)).toEqual(['campagne', 'cas_de_test', 'exigence', 'reserve', 'anomalie']);
+    expect(recetteCreateTypes(cycleV)).toEqual(['cas_test', 'exigence', 'reserve', 'anomalie']);
+    expect(page(cycleV, [item('E1', 'exigence', 'proposee')])).not.toContain('+ Exigence<');
   });
 
   it('sans exigence, le résumé ne dit pas « toutes ont un cas de test »', () => {

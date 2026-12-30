@@ -24,6 +24,8 @@
 .calendar-items > li.is-lane-end > .calendar-chip.is-done { background: var(--success-soft); }
 /* Retard : « 4 j de retard » sur sa ligne ; au bout d'une barre, « 4 j » laisse la place au titre. */
 .calendar-items > li.is-lane .late-short-word { display: none; }
+/* Fenêtre étroite : « 7 j » entier plutôt que « 7 j de ret » coupé ; la phrase est au survol (D-1294). */
+@media (max-width: 1180px) { .calendar-items .late-short-word { display: none; } }
 .calendar-items > li.is-lane > .calendar-chip > :is(.overdue-word, .blocked-word) { flex: none; }
 /* Au bout d'une barre, la pastille tient sur une ligne, le lundi aussi : les autres barres de la semaine gardent leur hauteur. */
 .calendar-items > li.is-lane > .calendar-chip { display: flex; align-items: center; gap: 6px; height: 24px; min-height: 24px; white-space: nowrap; }
