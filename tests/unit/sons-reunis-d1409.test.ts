@@ -20,12 +20,24 @@ describe('textes réunis', () => {
     ])!;
     expect(joined.segments.map((s) => s.startMs)).toEqual([1000, 6000, 8000, 11_000]);
     expect(joined.marks).toEqual([{ agendaId: 'p1', startMs: 0 }, { agendaId: 'p2', startMs: 8000 }, { agendaId: 'p1', startMs: 11_000 }]);
-    expect(joined.gaps).toMatchObject([{ atMs: 7500 }]);
+    // Rangé à sa place, il garde l'instant de son propre enregistrement.
+    expect(joined.gaps).toMatchObject([{ atMs: 1500, placeMs: 7500 }]);
     expect(joined).toMatchObject({ recordingId: 'a+b', transcriptId: 't-a+t-b', textSha256: 'sha-a+sha-b' });
     const { byPoint, unclassified } = classifySpoken(joined.segments, [{ id: 'p1' }, { id: 'p2' }], joined.marks, joined.gaps);
     expect(byPoint.get('p1')).toMatch(/^Texte a\.\n\nSuite\.[\s\S]*Retour\.$/);
     expect(byPoint.get('p2')).toBe('Autre point.');
     expect(unclassified).toBe('');
+  });
+
+  it('« Voix 1 » de deux enregistrements reste deux voix ; un nom ne change pas', () => {
+    const said = (...who: string[]) => ({ segments: who.map((speaker, i) => ({ startMs: i * 1000, endMs: i * 1000 + 500, text: 'Oui.', speaker })) });
+    const joined = joinSpoken([source('a', said('Voix 1', 'Voix 2')), source('b', said('Voix 1', 'Alix Martin')), source('c', said('Speaker 1'))])!;
+    expect(joined.segments.map((s) => s.speaker)).toEqual(['Voix 1', 'Voix 2', 'Voix 3', 'Alix Martin', 'Speaker 4']);
+  });
+
+  it('un repère placé après la fin d’un texte ne range pas le début du suivant', () => {
+    const joined = joinSpoken([source('a', { marks: [{ agendaId: 'p1', startMs: 0 }, { agendaId: 'p2', startMs: 60_000 }] }), source('b')])!;
+    expect(joined.marks).toEqual([{ agendaId: 'p1', startMs: 0 }]);
   });
 
   it('un texte sans aucune heure ne recouvre pas le suivant', () => {
@@ -42,13 +54,14 @@ describe('sous-titres abîmés', () => {
     expect(r.ok && importRemark(r)).toBe('2 passages abîmés, écartés (lignes 6, 10 du fichier).');
   });
 
-  it('TXT : une heure illisible laisse son texte avec le passage d’avant', () => {
+  it('TXT : une heure illisible laisse son texte avec le passage voisin', () => {
     const r = read('a.txt', '00:00:00 Bonjour.\n00:75:00 Suite.\n00:00:09 Fin.\n');
     expect(r).toMatchObject({ ok: true, untimed: [2], text: 'Bonjour.\n00:75:00 Suite. Fin.' });
-    expect(r.ok && importRemark(r)).toBe('1 heure illisible : le texte reste avec le passage d’avant (ligne 2 du fichier).');
+    expect(r.ok && importRemark(r)).toBe('1 heure illisible : le texte est gardé avec le passage voisin (ligne 2 du fichier).');
   });
 
   it('plus de passages abîmés que de passages lus : refus, la première ligne fautive est nommée', () => {
+    expect(read('a.txt', '00:75:00 Un.\n00:76:00 Deux.\n')).toMatchObject({ ok: false, line: 1 });
     expect(read('a.vtt', 'WEBVTT\n\nbla\nbla\n\nbli\nbli\n\n00:00:01.000 --> 00:00:02.000\nUn.\n')).toMatchObject({ ok: false, line: 3 });
   });
 

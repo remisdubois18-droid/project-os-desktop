@@ -59,6 +59,11 @@ describe('ce qui changera', () => {
     expect(p.arrived.map((a) => [a.guestId, a.companions])).toEqual([[id(1), 1]]);
     expect(p.added.map((a) => a.id)).toEqual([mark(2), mark(3)]);
   });
+  it('deux personnes du même nom à la porte : la première est l’invité, la seconde est montrée à part', () => {
+    const p = plan(list(g(1, 'Alix Martin', 'vient', { accompagnants: 2 })), { arrived: [{ id: id(1) }], added: [{ id: mark(1), name: 'Alix Martin', organisation: '', companions: 4 }, { id: mark(2), name: 'Eli', organisation: '', companions: 0 }] });
+    expect(p.arrived).toMatchObject([{ guestId: id(1), companions: 2, was: 2 }]);
+    expect(p.added.map((a) => [a.id, a.twin])).toEqual([[mark(1), true], [mark(2), false]]);
+  });
   it('le même fichier repris n’ajoute pas deux fois une personne', () => {
     const p = plan(list(), { added: [{ id: mark(1), name: 'Eli', organisation: 'Asso', companions: 2 }] }, [mark(1)]);
     expect([p.added, p.known]).toEqual([[], 1]);

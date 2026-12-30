@@ -127,13 +127,14 @@ Ouvrez le volet **Réunions et communication** du projet, puis **Invités et pro
 
 Vous partez avec la liste des invités, même sans réseau, puis vous rapportez les arrivées.
 
-1. Dans **Accueil**, cliquez sur **Accueil au téléphone…**, puis sur **Enregistrer la liste d’accueil**.
+1. Dans **Accueil**, cliquez sur **Accueil au téléphone…**, puis sur **Enregistrer la page**.
 2. Copiez le fichier sur le téléphone et ouvrez-le avant de partir. La fenêtre dit comment, sur Android et sur iPhone.
 3. À la porte, cochez chaque arrivée, avec le nombre d’accompagnants. Une personne absente de la liste s’ajoute par son nom.
 4. À la fin, enregistrez les arrivées et copiez ce fichier sur votre ordinateur.
-5. Dans **Accueil au téléphone…**, reprenez le fichier, relisez, puis cliquez sur **Noter ces arrivées**.
+5. Dans **Accueil au téléphone…**, cliquez sur **Reprendre les arrivées…**, relisez, puis cliquez sur **Noter ces arrivées**.
 
-Avec plusieurs téléphones, reprenez leurs fichiers l’un après l’autre. La page n’est pas protégée et porte les noms des invités :
+Avec plusieurs téléphones, reprenez leurs fichiers l’un après l’autre. Un nombre d’accompagnants que personne n’a changé à la porte ne
+corrige rien. La page n’est pas protégée et porte les noms des invités :
 effacez-la du téléphone après l’événement.
 
 **À savoir :**

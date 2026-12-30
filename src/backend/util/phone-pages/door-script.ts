@@ -57,13 +57,14 @@ export const DOOR_SCRIPT = String.raw`(function () {
 
   /* ---- Les personnes de la liste, et celles ajoutées ici */
   var listed = all(form, '.guest');
-  var byId = {};
+  var byId = Object.create(null);
   listed.forEach(function (li) { byId[li.getAttribute('data-id')] = li; });
   var extra = field('extra');
   function box(li) { return li.querySelector('.who input'); }
   function count(li) { return li.querySelector('.count'); }
   function came(li) { var b = box(li); return b ? b.checked : true; }
-  function withOf(li) { return count(li) ? whole(count(li).value) : Number(li.getAttribute('data-was') || 0); }
+  function was(li) { return Number(li.getAttribute('data-was') || 0); }
+  function withOf(li) { return count(li) ? whole(count(li).value) : was(li); }
   function named(li) { return li.querySelector('strong').textContent; }
 
   function total() {
@@ -97,6 +98,8 @@ export const DOOR_SCRIPT = String.raw`(function () {
     total();
   }
 
+  var FULL = 'Une page tient ' + form.getAttribute('data-added') + ' personnes ajoutées. Enregistrez, puis prenez une nouvelle page.';
+  function tooMany() { return all(extra, '.guest').length >= Number(form.getAttribute('data-added')); }
   function addExtra(one) {
     var li = byId[one.id];
     if (!li) {
@@ -209,7 +212,10 @@ export const DOOR_SCRIPT = String.raw`(function () {
     Object.keys(byId).forEach(function (id) {
       var li = byId[id];
       if (li.hasAttribute('data-extra')) out.added.push({ id: id, name: named(li), organisation: li.querySelector('.small').textContent, companions: withOf(li) });
-      else if (came(li) && !li.hasAttribute('data-already')) out.arrived.push({ id: id, companions: withOf(li) });
+      else if (came(li) && !li.hasAttribute('data-already')) {
+        // Le nombre ne part que s'il a été changé ici : sinon, un second téléphone effacerait celui que le premier a compté.
+        out.arrived.push(withOf(li) === was(li) ? { id: id } : { id: id, companions: withOf(li) });
+      }
     });
     return out;
   }
@@ -244,22 +250,24 @@ export const DOOR_SCRIPT = String.raw`(function () {
   }
   function resume(file) {
     var lost = 0;
+    var full = false;
     file.arrived.forEach(function (one) {
       var li = one && byId[one.id];
       if (!li || li.hasAttribute('data-extra')) { lost++; return; }
       if (li.hasAttribute('data-already')) return;
       box(li).checked = true;
-      if (count(li)) count(li).value = whole(one.companions);
+      if (count(li) && one.companions !== undefined) count(li).value = whole(one.companions);
       keep(li);
     });
     file.added.forEach(function (one) {
       var name = one && typeof one.name === 'string' ? clean(one.name).slice(0, 200) : '';
       if (!name || !/^[0-9a-f]{32}$/.test(one.id) || !field('add')) { lost++; return; }
+      if (!byId[one.id] && tooMany()) { full = true; return; }
       keep(addExtra({ id: one.id, name: name, organisation: typeof one.organisation === 'string' ? clean(one.organisation).slice(0, 200) : '', companions: whole(one.companions) }));
     });
     show();
-    say(lost ? (lost === 1 ? 'Une personne de ce fichier n’est pas sur cette page.' : lost + ' personnes de ce fichier ne sont pas sur cette page.') : '');
-    if (!lost) state.textContent = 'Arrivées du fichier reprises.';
+    say(full ? FULL : lost ? (lost === 1 ? 'Une personne de ce fichier n’est pas sur cette page.' : lost + ' personnes de ce fichier ne sont pas sur cette page.') : '');
+    if (!lost && !full) state.textContent = 'Arrivées du fichier reprises.';
   }
 
   // Un geste qui efface se fait en deux fois ; sans second geste, le bouton redevient ce qu'il était.
@@ -283,7 +291,7 @@ export const DOOR_SCRIPT = String.raw`(function () {
       var name = clean(field('new-name').value);
       field('new-error').hidden = name !== '';
       if (!name) return field('new-name').focus();
-      if (all(extra, '.guest').length >= Number(form.getAttribute('data-added'))) return say('Une page tient ' + form.getAttribute('data-added') + ' personnes ajoutées. Enregistrez, puis prenez une nouvelle page.');
+      if (tooMany()) return say(FULL);
       field('search').value = '';
       field('only').checked = false;
       keep(addExtra({ id: mark(), name: name, organisation: field('new-organisation') ? clean(field('new-organisation').value) : '', companions: field('new-count') ? whole(field('new-count').value) : 0 }));
@@ -323,7 +331,7 @@ export const DOOR_SCRIPT = String.raw`(function () {
     if (!x.classList.contains('count')) return;
     var li = x.closest('.guest');
     // Écrire combien de personnes l'accompagnent, c'est dire qu'elle est là.
-    if (box(li) && x.value !== '' && !box(li).checked && whole(x.value) !== Number(li.getAttribute('data-was'))) box(li).checked = true;
+    if (box(li) && x.value !== '' && !box(li).checked && whole(x.value) !== was(li)) box(li).checked = true;
     keep(li);
   });
   form.addEventListener('change', function (event) {

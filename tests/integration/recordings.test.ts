@@ -341,7 +341,9 @@ describe('UC-31 : transcription, accord à chaque envoi', () => {
   it('E2 : jeton non utilisé : autre enregistrement, autre réunion, autre moteur, expiré : refusés ; valable : une seule fois', async () => {
     await granted();
     const rec1 = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
-    const rec2 = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const second = join(root, 'sources', 'second.wav');
+    writeFileSync(second, Buffer.concat([readFileSync(audio), Buffer.from([1])]));
+    const rec2 = await app.call('recordings.importAudio', { meetingId, sourcePath: second });
     const other = (await app.call('meetings.schedule', { projectId, title: 'Autre réunion', date: '2026-10-02' })).meeting.id;
     await app.call('recordings.recordConsent', { meetingId: other, decision: 'granted', participantsInformed: true });
     const rec3 = await app.call('recordings.importAudio', { meetingId: other, sourcePath: audio });
@@ -818,8 +820,11 @@ describe('actions extraites : propositions du noyau (D2-6)', () => {
     const e = await config('transcription-external');
     const audioRequests = () => server.requests.filter((x) => x.path.endsWith('/audio/transcriptions')).length;
     const before = audioRequests();
+    let tries = 0;
     const attempt = async (alter: (abs: string) => void) => {
-      const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+      const son = join(root, 'sources', `son-${++tries}.wav`); // le même son deux fois est refusé (D-1409)
+      writeFileSync(son, Buffer.concat([readFileSync(audio), Buffer.from([tries])]));
+      const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: son });
       alter(sonEnClair(app, rec.id)); // laissé en clair par une version d'avant D-500
       const pv = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id });
       return app.call('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: pv.fingerprint, consent: true }).then(

@@ -13,7 +13,7 @@
  *   gardé tel quel, jamais un nom deviné ;
  * - passages rangés par début ; texte vide : passage ignoré ;
  * - un passage abîmé (horodatage absent ou illisible, fin avant début) est écarté, sa ligne est rendue (`skipped`) et dite à la personne (D-1409) ;
- *   dans un `.txt`, la ligne reste dans le texte du passage d'avant (`untimed`). Plus de passages abîmés que de passages lus : refus ;
+ *   dans un `.txt`, la ligne reste dans le texte du passage voisin (`untimed`). Plus de passages abîmés que de passages lus : refus ;
  * - bornes de la correction d'un texte (20 000 passages, 500 000 caractères) et 10 Mio par fichier.
  */
 import { plural } from '../domain/text';
@@ -208,15 +208,15 @@ function parseSrt(lines: string[]): Read {
 
 const TXT_STAMP = /^\s*(\[)?(\d{1,2}):(\d{1,2}):(\d{1,2})(?:[.,](\d{1,3}))?(\])?(?=\s|$)\s*(.*)$/;
 
-function parseTxt(lines: string[]): { segments: TranscriptionSegment[]; untimed: number[] } {
-  const untimed: number[] = [];
+function parseTxt(lines: string[]): Read {
+  const bad: Refusal[] = [];
   const opened: { line: number; startMs: number; text: string[] }[] = [];
   const before: string[] = [];
   lines.forEach((l, i) => {
     const m = TXT_STAMP.exec(l);
     const stamped = m && !!m[1] === !!m[6];
     const readable = stamped && Number(m[3]) <= 59 && Number(m[4]) <= 59 && m[3]!.length === 2 && m[4]!.length === 2;
-    if (stamped && !readable) untimed.push(i + 1);
+    if (stamped && !readable) bad.push(new Refusal(i + 1, `horodatage illisible (« ${l.trim().slice(0, 80)} »).`));
     if (readable) {
       const [h, mi, se] = [Number(m[2]), Number(m[3]), Number(m[4])];
       const ms = m[5] ? Number(m[5].padEnd(3, '0')) : 0;
@@ -225,10 +225,12 @@ function parseTxt(lines: string[]): { segments: TranscriptionSegment[]; untimed:
     else before.push(l);
   });
   const clean = (t: string[]) => t.map((x) => x.trimEnd()).join('\n').trim();
+  // Plus d'heures illisibles que d'heures lues : même refus que pour les autres formats, avant de tout ranger dans un seul passage.
+  if (bad.length > opened.length) throw bad[0]!;
   // Aucun horodatage : un seul passage « sans repère de temps ».
   if (!opened.length) {
     const text = clean(lines);
-    return { segments: text ? [{ startMs: 0, endMs: 0, text, speaker: null }] : [], untimed };
+    return { segments: text ? [{ startMs: 0, endMs: 0, text, speaker: null }] : [], bad };
   }
   const out: TranscriptionSegment[] = [];
   const head = clean(before);
@@ -239,7 +241,7 @@ function parseTxt(lines: string[]): { segments: TranscriptionSegment[]; untimed:
     const text = clean(o.text);
     if (text) out.push({ startMs: o.startMs, endMs, text, speaker: null });
   });
-  return { segments: out, untimed };
+  return { segments: out, bad };
 }
 
 /** Contrôles communs aux formats : texte présent, bornes, passages trop longs découpés, rangement par début. */
@@ -269,7 +271,7 @@ const linesText = (at: number[]): string => {
 export function importRemark(r: { skipped: number[]; untimed: number[] }): string | null {
   const out: string[] = [];
   if (r.skipped.length) out.push(`${plural(r.skipped.length, 'passage abîmé, écarté', 'passages abîmés, écartés')} (${linesText(r.skipped)} du fichier)`);
-  if (r.untimed.length) out.push(`${plural(r.untimed.length, 'heure illisible', 'heures illisibles')} : le texte reste avec le passage d’avant (${linesText(r.untimed)} du fichier)`);
+  if (r.untimed.length) out.push(`${plural(r.untimed.length, 'heure illisible', 'heures illisibles')} : le texte est gardé avec le passage voisin (${linesText(r.untimed)} du fichier)`);
   return out.length ? `${out.join('. ')}.` : null;
 }
 
@@ -318,8 +320,8 @@ export function parseTranscriptFile(name: string, bytes: Uint8Array, readDocxBod
     const lines = content.replace(/\r\n?/g, '\n').split('\n');
     const format: TranscriptFormat = ext === '.vtt' ? 'vtt' : ext === '.srt' ? 'srt' : 'txt';
     if (format === 'txt') {
-      const { segments, untimed } = parseTxt(lines);
-      return finish(format, mimeType, segments, [], untimed);
+      const { segments, bad } = parseTxt(lines);
+      return finish(format, mimeType, segments, [], bad.flatMap((b) => b.line ?? []));
     }
     const { segments, bad } = format === 'vtt' ? parseVtt(lines) : parseSrt(lines);
     return finish(format, mimeType, segments, bad);

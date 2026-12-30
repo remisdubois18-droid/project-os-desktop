@@ -2,7 +2,7 @@
  * Onglet « Invités et programme » (D-1110 à D-1113 ; UC-16) : la grille du programme par salle, les invités et leur réponse, puis l'accueil du
  * jour. Ajouter, inviter, noter une réponse et une arrivée se font d'ici.
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { deliverableMove } from '../../../core/deliverables/follow-up';
 import { toIsoDate } from '../../../core/domain/dates';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
@@ -124,9 +124,20 @@ function Companions({ guest, off, onSave }: { guest: GuestRow; off: boolean; onS
 }
 
 function Arrivals({ ctx, config, rows, may }: { ctx: ProjectContext; config: GuestsPart; rows: readonly GuestRow[]; may: boolean }) {
-  const { run, error, busy } = useRunner({ once: true });
+  const { run, error } = useRunner();
   const items = useMemo(() => new Map(ctx.items.map((i) => [i.id, i])), [ctx.items]);
-  const write = (g: GuestRow, fields: Record<string, unknown>) => run(() => call('items.update', { id: g.id, rev: items.get(g.id)!.rev, fields } as never));
+  // L'un après l'autre : quitter la case du nombre en cochant l'arrivée fait deux écritures de la même fiche, aucune ne se perd.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const revs = useRef(new Map<string, number>());
+  const write = (g: GuestRow, fields: Record<string, unknown>) =>
+    run(() => {
+      const next = queue.current.then(async () => {
+        const saved = await call('items.update', { id: g.id, rev: Math.max(items.get(g.id)!.rev, revs.current.get(g.id) ?? 0), fields } as never);
+        revs.current.set(g.id, saved.rev);
+      });
+      queue.current = next.catch(() => undefined);
+      return next;
+    });
   return (
     <>
       <ErrorBanner error={error} title="Accueil non enregistré." />
@@ -148,7 +159,7 @@ function Arrivals({ ctx, config, rows, may }: { ctx: ProjectContext; config: Gue
                     type="checkbox"
                     aria-label={`Arrivée : ${g.name}`}
                     checked={g.present}
-                    disabled={!may || busy}
+                    disabled={!may}
                     onChange={(e) => void write(g, { [config.presentField!]: e.target.checked })}
                   />
                 </td>
@@ -157,7 +168,7 @@ function Arrivals({ ctx, config, rows, may }: { ctx: ProjectContext; config: Gue
                   {g.organisation && <div className="small muted">{g.organisation}</div>}
                   {DOOR_NOTES[g.status] && <div className="small muted">{DOOR_NOTES[g.status]}</div>}
                 </th>
-                <td>{config.companionsField ? <Companions key={`${g.companions}-${error ? 1 : 0}`} guest={g} off={!may || busy} onSave={(n) => void write(g, { [config.companionsField!]: n })} /> : '—'}</td>
+                <td>{config.companionsField ? <Companions key={`${g.companions}-${error ? 1 : 0}`} guest={g} off={!may} onSave={(n) => void write(g, { [config.companionsField!]: n })} /> : '—'}</td>
               </tr>
             ))}
           </tbody>

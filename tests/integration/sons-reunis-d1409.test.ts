@@ -121,4 +121,14 @@ describe('enregistrements réunis', () => {
     expect(await app.call('meetings.minutesSource', { meetingId })).toMatchObject({ selectedRecordingId: b.id });
     expect(await app.call('meetings.minutesSource', { meetingId })).not.toHaveProperty('joinedRecordingIds');
   });
+
+  it('un seul texte reste sur deux réunis : c’est lui qui sert, jamais un troisième ; choisir l’autre reste possible', async () => {
+    const [a, b, c] = [await bring(put('a.vtt', vtt(['01', 'Un.']))), await bring(put('b.vtt', vtt(['01', 'Deux.']))), await bring(put('c.vtt', vtt(['01', 'Trois.'])))];
+    await mode([a.id, b.id], { recordingId: b.id });
+    app.currentSession!.db.run('UPDATE recording_transcripts SET deleted_at = ? WHERE recording_id = ?', '2026-12-11T00:00:00Z', b.id);
+    expect(await app.call('meetings.minutesSource', { meetingId })).toMatchObject({ selectedRecordingId: a.id });
+    expect(await body()).not.toContain('Trois.');
+    expect(await mode(undefined, { recordingId: c.id })).toMatchObject({ selectedRecordingId: c.id });
+    expect(await body()).toContain('Trois.');
+  });
 });

@@ -272,7 +272,9 @@ function Passages({ detail, recordingId, kept, segments, transcriptId, onChanged
 }
 
 /** Enregistrements réunis (D-1409) : leurs textes se suivent dans le compte rendu, dans l'ordre de cette liste. */
-export function JoinedRecordings({ source, joined, busy, onJoin }: { source: MinutesSourceInfo; joined: string[]; busy: boolean; onJoin: (ids: string[]) => void }) {
+export function JoinedRecordings({ source, joined, busy, onJoin }: { source: MinutesSourceInfo; joined: string[]; busy: boolean; onJoin: (ids: string[], keep?: string) => void }) {
+  // Celui qui reste si l'on n'en garde qu'un : l'affiché, s'il est de la liste.
+  const only = joined.includes(source.selectedRecordingId ?? '') ? source.selectedRecordingId! : joined[0]!;
   const nameOf = (id: string) => source.recordings.find((r) => r.recordingId === id)?.fileName ?? '';
   const others = source.recordings.filter((r) => !joined.includes(r.recordingId));
   return (
@@ -301,8 +303,8 @@ export function JoinedRecordings({ source, joined, busy, onJoin }: { source: Min
             Reprendre aussi « {r.fileName} »
           </Button>
         ))}
-        <Button size="sm" variant="ghost" disabled={busy} onClick={() => onJoin([])}>
-          N’en garder qu’un
+        <Button size="sm" variant="ghost" disabled={busy} onClick={() => onJoin([], only)}>
+          Ne garder que « {nameOf(only)} »
         </Button>
       </p>
     </div>
@@ -323,16 +325,16 @@ export function SpokenText({ detail, source, onChanged }: { detail: MeetingDetai
   const bySession = marks.filter((m) => m.origin === 'session').length;
   const choose = (recordingId: string) => run(() => call('meetings.setMinutesMode', { meetingId: detail.meeting.id, mode: source.chosenMode ?? 'transcription', recordingId, asDefault: source.isDefault })).then((r) => r && (setOtherId(null), onChanged()));
   const joined = source.joinedRecordingIds ?? null;
-  const join = (ids: string[]) => run(() => call('meetings.setMinutesMode', { meetingId: detail.meeting.id, mode: source.chosenMode ?? 'transcription', joined: ids, asDefault: source.isDefault })).then((r) => r && onChanged());
+  const join = (ids: string[], keep?: string) => run(() => call('meetings.setMinutesMode', { meetingId: detail.meeting.id, mode: source.chosenMode ?? 'transcription', joined: ids, ...(keep ? { recordingId: keep } : {}), asDefault: source.isDefault })).then((r) => r && onChanged());
   return (
     <div className="meetings-spoken" data-spoken>
       <h4>Texte parlé</h4>
       <ErrorBanner error={error} />
       {!kept && (
         <p className="small" role="note">
-          Vous lisez {selected.fileName}, qui n’est pas l’enregistrement retenu pour le compte rendu.{' '}
+          Vous lisez {selected.fileName}, {joined?.includes(selected.recordingId) ? 'l’un des enregistrements réunis' : 'qui n’est pas repris dans le compte rendu'}.{' '}
           <Button size="sm" onClick={() => setOtherId(null)}>
-            Revenir à l’enregistrement retenu
+            Revenir à {chosen?.fileName ?? 'l’enregistrement retenu'}
           </Button>
         </p>
       )}
@@ -358,7 +360,7 @@ export function SpokenText({ detail, source, onChanged }: { detail: MeetingDetai
       ) : kept ? (
         <p className="small">Enregistrement retenu : {selected.fileName}.</p>
       ) : null}
-      {joined && <JoinedRecordings source={source} joined={joined} busy={busy || !detail.editable.content} onJoin={(ids) => void join(ids)} />}
+      {joined && <JoinedRecordings source={source} joined={joined} busy={busy || !detail.editable.content} onJoin={(ids, keep) => void join(ids, keep)} />}
       <p className="small">
         Texte de l’enregistrement{joined ? ' affiché' : ''} : {selected.characters.toLocaleString('fr-FR')} caractères{selected.correctedFrom !== null ? ' (corrigé à la main)' : ''}.{' '}
         {selected.hasTimings ? '' : 'Ce texte ne porte aucun repère de temps : il ne peut pas être classé par point. '}

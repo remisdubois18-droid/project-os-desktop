@@ -55,7 +55,7 @@ it('la page porte les noms, jamais une adresse, et rien d’actif venu du projet
 it('arrivées et accompagnants notés, personne ajoutée ; le même fichier repris ne change plus rien', async () => {
   const filePath = put({ arrived: [{ id: alix.id, companions: 2 }], added: [{ id: mark(1), name: 'Eli Roux', organisation: 'Asso', companions: 1 }] });
   const plan = await app.call('guests.readArrivals', { projectId, filePath });
-  expect(plan.arrived).toEqual([{ guestId: alix.id, name: 'Alix <script>', organisation: 'Atelier', already: false, companions: 2, was: 3 }]);
+  expect(plan.arrived).toEqual([{ guestId: alix.id, name: 'Alix <script>', organisation: 'Atelier', already: false, companions: 2, was: 3, by: [] }]);
   const done = await app.call('guests.importArrivals', { projectId, filePath, digest: plan.digest, companions: true, skip: [] });
   expect(done).toMatchObject({ arrived: 1, corrected: 1 });
   expect(done.added).toHaveLength(1);
@@ -74,6 +74,26 @@ it('arrivées et accompagnants notés, personne ajoutée ; le même fichier repr
   const said = events.filter((e) => e.action === 'guests.arrivals_imported');
   expect(said).toHaveLength(1);
   expect(JSON.stringify(said)).not.toContain('Eli');
+});
+
+it('deux téléphones, l’un après l’autre : le nombre que le second n’a pas changé n’efface pas celui du premier', async () => {
+  await bring(put({ arrived: [{ id: alix.id, companions: 5 }] }));
+  expect(await bring(put({ arrived: [{ id: alix.id }, { id: bo.id }] }))).toEqual({ arrived: 1, corrected: 0, added: [] });
+  expect((await get(alix.id)).fields).toMatchObject({ arrivee: true, accompagnants: 5 });
+  expect((await get(bo.id)).fields).toMatchObject({ arrivee: true });
+});
+
+it('un homonyme ajouté à la porte ne remplace pas l’invité déjà arrivé ; le même fichier, repris, ne le redemande pas', async () => {
+  // Reconnu dans la liste une première fois : son arrivée est notée, puis le même fichier ne change plus rien.
+  const first = put({ added: [{ id: mark(1), name: 'Bo Lambert', organisation: '', companions: 2 }] });
+  expect(await bring(first)).toEqual({ arrived: 1, corrected: 1, added: [] });
+  expect(await app.call('guests.readArrivals', { projectId, filePath: first })).toMatchObject({ arrived: [], added: [], known: 1 });
+
+  const second = put({ added: [{ id: mark(2), name: 'Bo Lambert', organisation: '', companions: 0 }] });
+  expect(await app.call('guests.readArrivals', { projectId, filePath: second })).toMatchObject({ arrived: [], added: [{ id: mark(2), twin: true }] });
+  expect((await bring(second)).added).toHaveLength(1);
+  expect((await get(bo.id)).fields).toMatchObject({ arrivee: true, accompagnants: 2 });
+  expect(await guests()).toHaveLength(3);
 });
 
 it('sans corriger les accompagnants, sans une personne décochée', async () => {

@@ -173,7 +173,7 @@ function Review({ projectId, received: { filePath, preview: p }, onDone, onBack,
                 </div>
                 {r.twin && (
                   <div className="visits-note visits-late">
-                    Ressemble à {r.twin.ref} « {r.twin.title} », encore à lever. Si c’est la même, décochez-la.
+                    Ressemble à {r.twin.ref} « {r.twin.title} », encore à lever. Si c’est la même, décochez-la.{r.photos > 0 && ' Ses photos resteront dans le fichier du téléphone.'}
                   </div>
                 )}
                 {r.unmatched.length > 0 && !r.known?.gone && <div className="visits-note visits-late">Pas trouvé dans le projet, à choisir ensuite dans la fiche. {r.unmatched.join(' ; ')}</div>}

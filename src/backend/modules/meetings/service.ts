@@ -157,7 +157,9 @@ export class MeetingService extends MeetingAcrossSessions {
         now,
         this.s.actor.name,
       );
-      if (ids) this.s.db.run('UPDATE meeting_minutes_choice SET joined_ids = ? WHERE meeting_id = ?', ids.length > 1 ? JSON.stringify(ids) : null, p.meetingId);
+      // Un seul des enregistrements réunis a encore son texte : en choisir un autre défait la liste.
+      const undone = !ids && p.recordingId !== undefined && joinedOf(this.choiceRow(p.meetingId)?.joined_ids ?? null, readSpokenTranscripts(this.s.db, p.meetingId, false)).length < 2;
+      if (ids || undone) this.s.db.run('UPDATE meeting_minutes_choice SET joined_ids = ? WHERE meeting_id = ?', ids && ids.length > 1 ? JSON.stringify(ids) : null, p.meetingId);
     });
     return this.minutesSource(p.meetingId);
   }
