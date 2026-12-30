@@ -1102,11 +1102,17 @@ jobs:
             $ancien = Join-Path $env:LOCALAPPDATA 'Programs\Project OS LibreOffice'
             New-Item -ItemType Directory -Force -Path (Join-Path $ancien 'program') | Out-Null
             Set-Content -LiteralPath (Join-Path $ancien 'program\soffice.exe') -Value 'imitation'
+            # D-1300 : un fichier de la personne rangé près du programme survit ; tout ce que l'installateur a posé s'en va.
+            $dossier = Split-Path -Parent $uninstaller
+            New-Item -ItemType Directory -Force -Path (Join-Path $dossier 'Mes notes') | Out-Null
+            Set-Content -LiteralPath (Join-Path $dossier 'Mes notes\note.txt') -Value 'a moi'
             $p = Start-Process -FilePath $uninstaller -ArgumentList '/S' -Wait -PassThru
             Write-Host "[recette] uninstall exit=$($p.ExitCode)"
             Start-Sleep -Seconds 5
             Write-Host ("[recette] install folder still present: " + (Test-Path (Join-Path $env:LOCALAPPDATA 'Programs/Project OS/Project OS.exe')))
             if (Test-Path -LiteralPath $ancien) { throw 'OLD_LIBREOFFICE_NOT_REMOVED_BY_UNINSTALL' }
+            $reste = @(Get-ChildItem -LiteralPath $dossier -Recurse -File -Force | ForEach-Object { $_.FullName.Substring($dossier.Length + 1) })
+            if ("$reste" -ne 'Mes notes\note.txt') { throw "UNEXPECTED_FILES_AFTER_UNINSTALL: $($reste -join ', ')" }
           } else { Write-Host '[recette] no uninstaller found' }
       - name: Preserve bounded logs (never the installer)
         if: ${{ always() }}

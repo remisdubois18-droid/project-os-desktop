@@ -26,19 +26,21 @@ import { isNetworkDirectory } from './network';
 import { attachAcceptedFolders, type AcceptedFolders } from './project-folders';
 import { attachKeptContents, keptContentsOf, type KeptContents } from './kept-contents';
 import {
+  DAMAGED_DATABASE_MESSAGE,
   MANIFEST_FILE,
   WORKSPACE_FORMAT,
   WORKSPACE_FORMAT_VERSION,
-  readManifest,
   workspacePaths,
   type WorkspaceManifest,
 } from './layout';
+import { readManifestOrOffer, rebuildManifest } from './manifest-rebuild';
 import { emptyPassage } from './passage';
 import { pendingWritesOf } from './pending-writes';
 import { WorkspaceSession, type Clock } from './session';
 import { checkNewStationFolder, folderHoldsDocument } from './station-folder';
 import { sha256 } from '../util/hash';
 import { refuseBroadFolder } from '../util/system-folders';
+import { isInProgramFolder } from '../util/program-folder';
 import { setAsideOrphans, setAsideSummary } from './orphan-files';
 import {
   KEY_COPY_FILE,
@@ -131,6 +133,8 @@ export interface OpenOptions {
    * Vérifiée avant de toucher au verrou ; rien n'est gardé sur ce poste.
    */
   recovery?: RecoverySecret;
+  /** D-1284 : la personne demande de refaire le fichier d'identité absent ou abîmé d'après la base ; sans effet s'il se lit. */
+  rebuildManifest?: boolean;
 }
 
 /**
@@ -232,6 +236,7 @@ export function workspaceInfo(db: Db, directory: string): WorkspaceInfo {
     createdAt: meta.created_at ?? '',
     modules,
     networkShare: isNetworkDirectory(directory),
+    ...(isInProgramFolder(directory) ? { inProgramFolder: true as const } : {}),
   };
 }
 
@@ -244,6 +249,9 @@ export function requireFullPath(directory: string): string {
 
 export class WorkspaceManager {
   private readonly verified: VerifiedFiles;
+  /** Fichier d'identité refait (D-1284) d'un espace pas encore ouvert depuis, par dossier : l'ouverture d'après peut être refusée. */
+  private readonly rebuiltManifests = new Map<string, string>();
+
   constructor(private readonly opts: ManagerOptions) {
     this.verified = opts.verifiedFiles ?? new VerifiedFiles(null);
   }
@@ -510,10 +518,17 @@ export class WorkspaceManager {
   async open(directoryInput: string, actor: Actor, opts: OpenOptions = {}): Promise<WorkspaceSession> {
     const directory = resolve(requireFullPath(directoryInput));
     const paths = workspacePaths(directory);
-    let manifest: ReturnType<typeof readManifest>;
+    let manifest: WorkspaceManifest;
     let lock: WorkspaceLock;
+    const takeLock = () =>
+      WorkspaceLock.acquire(paths.lock, this.opts.appVersion, this.now(), {
+        ...this.lockIdentity(actor),
+        ...(opts.takeOverLock ? { takeOver: opts.takeOverLock } : {}),
+      });
     try {
-      manifest = readManifest(directory);
+      const rebuilt = opts.rebuildManifest === true && rebuildManifest(directory, this.opts.keys, opts, takeLock);
+      manifest = readManifestOrOffer(directory);
+      if (rebuilt) this.rebuiltManifests.set(directory, manifest.id);
       if (emptyDatabase(paths.db)) throw new PosError('WORKSPACE_INVALID', DAMAGED_DATABASE_MESSAGE, { directory }); // DON-16
       // SEC-N02 : une base en clair n'est jamais prise pour celle d'un espace chiffré. Tri fait avant le verrou et le
       // durcissement du dossier : un refus n'écrit rien dans l'espace.
@@ -526,10 +541,7 @@ export class WorkspaceManager {
       // un mot de passe manquant ou faux est demandé sans que l'autre poste perde son verrou (lecture seule, rien n'est écrit).
       if (opts.recovery) openWithRecoverySecret(directory, paths.db, manifest.id, opts.recovery);
       else if (opts.takeOverLock) precheckWorkspaceKey(directory, paths.db, this.opts.keys, opts.password);
-      lock = WorkspaceLock.acquire(paths.lock, this.opts.appVersion, this.now(), {
-        ...this.lockIdentity(actor),
-        ...(opts.takeOverLock ? { takeOver: opts.takeOverLock } : {}),
-      });
+      lock = takeLock();
     } catch (e) {
       throw explainWorkspaceFsFailure(e, directory, 'ouvert');
     }
@@ -926,6 +938,18 @@ export class WorkspaceManager {
           }),
         );
       }
+      if (this.rebuiltManifests.get(directory) === session.info.id) {
+        session.tx(() =>
+          session.record({
+            projectId: null,
+            entityKind: 'workspace',
+            entityId: session.info.id,
+            action: 'manifest_rebuilt',
+            data: { summary: `Fichier « ${MANIFEST_FILE} » de l’Espace de travail absent ou abîmé : refait d’après les données, à la demande de la personne` },
+          }),
+        );
+        this.rebuiltManifests.delete(directory);
+      }
       if (encryptedNow) {
         session.tx(() =>
           session.record({
@@ -1028,11 +1052,7 @@ function precheckWorkspaceKey(directory: string, dbPath: string, keys: StationKe
   resolveWorkspaceKey(file, keys, directory, password);
 }
 
-/**
- * Base réellement endommagée (D-372, point 5) : refus maintenu, avec la marche à suivre. Texte vérifié par les essais.
- */
-export const DAMAGED_DATABASE_MESSAGE =
-  'La base de données de l’Espace de travail est endommagée ou illisible. Ne modifiez pas le dossier de l’Espace de travail : faites-en d’abord une copie complète, puis restaurez votre dernière sauvegarde (« Restaurer une sauvegarde » sur l’accueil). La copie garde les données d’origine si une récupération est tentée plus tard.';
+export { DAMAGED_DATABASE_MESSAGE };
 
 /** Avant une mise à jour, le contrôle des fichiers rend la main au moins à ce rythme, entre deux fichiers. */
 const INSPECT_SLICE_MS = 40;

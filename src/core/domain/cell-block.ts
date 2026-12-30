@@ -42,9 +42,14 @@ export function readTable(text: string): string[][] {
   return rows;
 }
 
-/** Écrit un bloc pour un tableur. Un texte qui passerait pour une formule est protégé, un nombre ne l'est pas. */
-export const writeTable = (rows: readonly (readonly string[])[]): string =>
-  rows.map((r) => r.map((c) => csvCell(/^-?\d[\d\s.,]*$/.test(c) ? csvVerbatim(c) : c, '\t')).join('\t')).join('\r\n');
+/**
+ * Écrit un bloc pour un tableur. Un texte qui passerait pour une formule est protégé, un nombre ne l'est pas. Une dernière ligne faite d'une seule
+ * case vide garde sa fin de ligne : sans elle, `readTable` et un tableur la perdent, et la case où elle devait aller garde son ancienne valeur (D-1324).
+ */
+export function writeTable(rows: readonly (readonly string[])[]): string {
+  const lines = rows.map((r) => r.map((c) => csvCell(/^-?\d[\d\s.,]*$/.test(c) ? csvVerbatim(c) : c, '\t')).join('\t'));
+  return lines.join('\r\n') + (lines.at(-1) === '' ? '\r\n' : '');
+}
 
 /** Plusieurs cases, et non un simple texte ? */
 export const isTable = (text: string): boolean => /[\t\r\n]/.test(text.replace(/(\r\n|\r|\n)$/, ''));

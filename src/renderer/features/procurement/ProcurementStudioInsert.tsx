@@ -14,6 +14,7 @@ import type { FieldType, MethodDefinition } from '../../../core/contracts/method
 import { attemptProcurementDraft, percentText, PROCUREMENT_MODULE_ID, validateProcurementConfig, withRecommendedProcurement } from '../../../core/procurement';
 import { withoutLostEquipment } from '../../../core/rollout';
 import { fieldsOfType, setModuleBlock } from '../../../core/studio/module-blocks';
+import { readNumber } from '../../components/number-text';
 import { Button } from '../../components/ui';
 import { FollowUpSettings } from './FollowUpSettings';
 import type { StudioDraftContext } from '../types';
@@ -27,12 +28,7 @@ const CONTRACT_FIELDS: { key: keyof ProcurementContractTypeConfig; label: string
   { key: 'procedureField', label: 'Procédure', types: ['enum'] },
 ];
 
-const numberOrUndefined = (s: string): number | undefined => {
-  const t = s.trim().replace(',', '.');
-  if (t === '') return undefined;
-  const n = Number(t);
-  return Number.isFinite(n) ? n : undefined;
-};
+const numberOrUndefined = (s: string): number | undefined => readNumber(s) ?? undefined;
 
 export function ProcurementStudioInsert({ draft, apply }: StudioDraftContext) {
   const [open, setOpen] = useState(false);

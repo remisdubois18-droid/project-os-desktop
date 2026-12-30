@@ -44,7 +44,7 @@ const people: PeopleDirectory = {
 };
 const rate = (personId: string, amount: number, unit = 'j', currency = '€'): StoredRate => ({ personId, amount, currency, unit });
 const parts = (entries: Record<string, { personId: string | null; percent: number }[]>): CostParts => new Map(Object.entries(entries));
-const cost = (items: Item[], rates: StoredRate[], p: CostParts = new Map()) => computeResourceCost(def, state, items, { people, parts: p, rates });
+const cost = (items: Item[], rates: StoredRate[], p: CostParts = new Map()) => computeResourceCost(def, state, items, { people, parts: p, rates, today: '2026-12-30' });
 const byId = (c: ReturnType<typeof cost>, id: string | null) => c.people.find((x) => x.personId === id && (id !== null || x.name === null));
 
 describe('BAO-5 — coût prévu : charge × part × taux appliqué', () => {
@@ -130,7 +130,7 @@ describe('BAO-5 — coût prévu : charge × part × taux appliqué', () => {
     const d2: MethodDefinition = structuredClone(def);
     (d2.modules!.finance as { workload: { includeDone?: boolean } }).workload.includeDone = true;
     const done = action({ responsable: 'Marie Durand', charge: 4 }, { state: 'terminee' });
-    const c = computeResourceCost(d2, resolveFinanceConfig(d2), [done], { people, parts: new Map(), rates: [rate('marie', 100)] });
+    const c = computeResourceCost(d2, resolveFinanceConfig(d2), [done], { people, parts: new Map(), rates: [rate('marie', 100)], today: '2026-12-30' });
     expect(c.items[0]).toMatchObject({ cost: 400, done: true, counted: true });
     expect(c.total.cost).toBe(400);
     expect(c.remaining).toEqual({ load: 0, cost: 0, unratedLoad: 0 });
@@ -138,7 +138,7 @@ describe('BAO-5 — coût prévu : charge × part × taux appliqué', () => {
 
   it('méthode sans charge configurée : rien n’est calculé, et c’est dit', () => {
     const bare: MethodDefinition = { ...simpleMethod, key: 'test.bao5.nue', version: '1.0.0' };
-    const c = computeResourceCost(bare, resolveFinanceConfig(bare), [action({ responsable: 'Marie Durand', charge: 2 })], { people, parts: new Map(), rates: [rate('marie', 100)] });
+    const c = computeResourceCost(bare, resolveFinanceConfig(bare), [action({ responsable: 'Marie Durand', charge: 2 })], { people, parts: new Map(), rates: [rate('marie', 100)], today: '2026-12-30' });
     expect(c).toMatchObject({ configured: false, people: [], items: [], total: { load: 0, cost: 0, unratedLoad: 0 } });
     expect(c.explanations[0]).toContain('ne configure pas la charge');
   });

@@ -1,9 +1,10 @@
 /**
  * Projet d'exemple (D-1102) : un petit projet neutre, dans la « Méthode simple », pour voir les écrans remplis avant de créer le sien. Les dates
- * partent d'aujourd'hui. Ce sont des éléments ordinaires : rien ne les distingue des vrais, sauf l'identifiant du projet gardé dans les réglages.
+ * partent d'aujourd'hui et tombent un jour de travail : ni week-end ni jour férié (D-1294). Ce sont des éléments ordinaires : rien ne les distingue des vrais, sauf l'identifiant du projet gardé dans les réglages.
  */
 import type { FieldValues } from '../contracts/entities';
 import { addDays } from './dates';
+import { holidayDates } from './public-holidays';
 
 export const EXAMPLE_NAME = 'Projet d’exemple : aménager une salle';
 export const EXAMPLE_CODE = 'EXEMPLE';
@@ -17,8 +18,15 @@ export interface ExampleItem {
   to?: string;
 }
 
+const isRest = (date: string): boolean => [0, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay()) || holidayDates(Number(date.slice(0, 4))).includes(date);
+
 export function exampleProject(today: string, me: string | null): { name: string; description: string; items: ExampleItem[]; meeting: { title: string; date: string } } {
-  const day = (n: number) => addDays(today, n);
+  /** Le jour voulu, ou le jour de travail voisin : après pour une date à venir, avant pour une date passée. L'ordre des dates est gardé. */
+  const day = (n: number) => {
+    let date = addDays(today, n);
+    while (isRest(date)) date = addDays(date, n < 0 ? -1 : 1);
+    return date;
+  };
   const mine: FieldValues = me ? { responsable: me } : {};
   return {
     name: EXAMPLE_NAME,

@@ -209,8 +209,8 @@ export const templatePageSchema = z
   .refine((p) => p.width - p.margins.left - p.margins.right >= 30 && p.height - p.margins.top - p.margins.bottom >= 30, 'Ces marges ne laissent plus de place au texte.');
 export type TemplatePage = z.infer<typeof templatePageSchema>;
 
-/** Couleurs et polices d'un modèle Word (D-755) : celles de ses titres et de son texte. */
-export const templateAspectSchema = z.strictObject({ accent, second: accent, titleFont: charterFont, textFont: charterFont });
+/** Couleurs et polices d'un modèle Word (D-755) : celles de ses titres et de son texte. Une couleur `null` : ses titres n'en ont pas (D-1278). */
+export const templateAspectSchema = z.strictObject({ accent: accent.nullable(), second: accent.nullable(), titleFont: charterFont, textFont: charterFont });
 export type TemplateAspect = z.infer<typeof templateAspectSchema>;
 
 /** Contenu d'une version de modèle, lu pour l'éditeur (`documents.readTemplateContent`). */

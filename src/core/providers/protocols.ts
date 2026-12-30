@@ -253,6 +253,7 @@ const KNOWN_PROVIDER_CODES: Readonly<Record<string, string>> = {
   rate_limit_exceeded: 'trop de requêtes',
   model_not_found: 'modèle introuvable',
   context_length_exceeded: 'texte trop long pour le modèle',
+  exceed_context_size_error: 'texte trop long pour le modèle',
   authentication_error: 'clé refusée',
   permission_error: 'droit refusé pour cette clé',
   not_found_error: 'modèle ou ressource introuvable',
@@ -277,6 +278,10 @@ const KNOWN_PROVIDER_CODES: Readonly<Record<string, string>> = {
   chatpass_v2_scope_not_authorized: 'droit d’usage de l’abonnement non accordé à la connexion',
   chatpass_v2_invalid_authorization_context: 'compte ChatGPT à reconnecter',
 };
+
+const CONTEXT_EXCEEDED = /\b(?:available context size|maximum context length|context (?:length|window|size|overflow))/i;
+export const CONTEXT_TOO_LONG =
+  'Trop de texte pour ce modèle : choisissez moins de types d’éléments. Avec une IA de ce poste, vous pouvez aussi agrandir le contexte du modèle dans Ollama ou LM Studio.';
 
 /** Motif fixe du premier code connu du corps, comparé par égalité exacte ; `null` sinon. Aucun texte du serveur. */
 function knownReason(j: unknown): string | null {
@@ -322,6 +327,8 @@ export function httpError(status: number, bodyText: string): AssistantError {
   if (status === 401 || status === 403 || (status === 400 && reason === KNOWN_PROVIDER_CODES.API_KEY_INVALID)) return make('auth', `Accès refusé par le fournisseur (${status}) : vérifiez la clé enregistrée.`);
   if (status === 404) return make('not_found', 'Point d’accès ou modèle introuvable (404) : vérifiez l’adresse et le modèle.');
   if (status === 429) return make('rate_limit', 'Limite d’utilisation atteinte (429) : réessayez plus tard ou vérifiez votre offre auprès du fournisseur.');
+  // Texte plus long que ce que le modèle peut lire (D-1266) : code connu, ou phrase des IA de ce poste (Ollama, LM Studio, vLLM), sans code.
+  if (status === 400 && (reason === KNOWN_PROVIDER_CODES.context_length_exceeded || CONTEXT_EXCEEDED.test(detail))) return make('too_large', CONTEXT_TOO_LONG);
   if (status === 413) return make('too_large', 'Requête trop volumineuse pour le fournisseur (413) : réduisez le texte envoyé.');
   if (status >= 500) return make('server', `Le fournisseur a rencontré une erreur (${status}) : réessayez plus tard.`);
   if (status >= 300 && status < 400) return new AssistantError('redirect', `Le fournisseur a répondu par une redirection (${status}), qui n’est jamais suivie automatiquement : vérifiez l’adresse.`, status);

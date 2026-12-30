@@ -93,7 +93,7 @@ export function ReuseDialog({ ctx, config, onClose }: { ctx: ProjectContext; con
 
   if (outcome) {
     return (
-      <Modal title="Reprise terminée" onClose={onClose} footer={<Button variant="primary" onClick={onClose}>Fermer</Button>}>
+      <Modal title="Reprise terminée" onClose={onClose} footer={<Button onClick={onClose}>Fermer</Button>}>
         <div data-stk="reprise-resultat" role="status">
           <p>
             <strong>

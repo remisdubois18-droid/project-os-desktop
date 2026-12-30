@@ -1,10 +1,10 @@
 /**
  * Champs d'une méthode dont la valeur est à masquer avant un envoi à une IA, quel que soit le module qui les lit (D-846) : tout nombre qui dit
- * une somme d'argent, tout texte court qui nomme des personnes. Le nom d'un champ suffit : une méthode d'équipe ou un module nouveau n'a rien à
+ * une somme d'argent, tout texte qui nomme des personnes, tout titre d'un élément qui en est une (D-1265). Le nom d'un champ suffit : une méthode d'équipe ou un module nouveau n'a rien à
  * déclarer. L'essai `masquage-champs-relies` échoue dès qu'un champ d'une méthode fournie n'est rangé d'aucun côté.
  */
 import type { FieldValues } from '../contracts/entities';
-import type { FieldDef, MethodDefinition } from '../contracts/method';
+import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { shownField } from '../domain/amount-fields';
 import { foldText } from '../domain/text';
 import { civilityNames } from './anonymize';
@@ -28,6 +28,20 @@ const PEOPLE_WORDS = /\b(?:personnes?|pour qui|remis a|payeurs?|contacts?|interl
 /** Texte court qui nomme des personnes (« Personnes consultées », « Remis à »). */
 export const isPeopleText = (field: FieldDef): boolean => field.type === 'text' && !field.format && PEOPLE_WORDS.test(foldText(field.label));
 
+/** Texte long qui liste des personnes (« Participants », « Contacts ») : seules celles écrites comme un nom y sont prises (D-1265). */
+export const isPeopleList = (field: FieldDef): boolean => field.type === 'longtext' && (PEOPLE_WORDS.test(foldText(field.label)) || /\bparties prenantes\b/.test(foldText(field.label)));
+
+const COMPANY_TYPE = /\b(?:fournisseurs?|prestataires?|clients?|clientes?)\b/;
+const PERSON_TYPE = /\b(?:parties? prenantes?|membres?|candidats?|candidates?|stagiaires?|benevoles?|inscrits?|inscrites?|elus?|elues?|acteurs?)\b/;
+/**
+ * Ce que dit le titre d'un élément de ce type : une personne (« Partie prenante »), une entreprise qui peut être une personne
+ * (« Fournisseur »), ou ni l'une ni l'autre (D-1265).
+ */
+export function titleNames(type: Pick<ObjectTypeDef, 'label'>): 'person' | 'company' | null {
+  const label = foldText(type.label);
+  return COMPANY_TYPE.test(label) ? 'company' : PERSON_TYPE.test(label) || PEOPLE_WORDS.test(label) ? 'person' : null;
+}
+
 /* ------------------------------------------------------------------------------------------------ Noms d'une saisie libre */
 
 /** Ce qui sépare un nom d'un autre, ou d'une précision, dans une saisie libre (« Jean Martin et Mia Durand », « Mia Durand (achats) »). */
@@ -36,14 +50,15 @@ const NAME_WORD = /^(?:\p{Lu}[\p{L}'’-]*|(?:de|du|des|la|le|van|von|der|di|da|
 /** Mots d'une organisation : la saisie désigne une entreprise ou un service, qui ne sont pas masqués. */
 const ORGANISATION = new Set(
   ('agence association assurance assurances banque bureau cabinet clinique college comite commune communaute conseil departement direction ecole entreprise equipe equipes etablissement etablissements ' +
-    'garage groupe hopital imprimerie lycee metropole ministere mutuelle pole prefecture region sarl sas service services societe syndicat transports tous toutes universite ville').split(' '),
+    'associations caisse chambre federation fondation garage gendarmerie groupe hopital imprimerie lycee metropole ministere mutuelle police pole prefecture region sarl sas service services societe syndicat ' +
+    'syndicats transports tresorerie tous toutes universite ville').split(' '),
 );
 /** Mots d'un service, d'un rôle ou d'un accueil : jamais le nom d'une personne. */
 const NOT_A_PERSON = new Set(
-  ('accueil achat achats administratif administration agence agent agents assistance astreinte atelier bureau cabinet cellule centre chef clientele clients comite commercial commerciale commerciaux ' +
-    'communication comptabilite conseil contact depot direction directeur directrice division equipe equipes exploitation facturation financier general generale gestion groupe informatique ' +
-    'interne juridique livraison logistique maintenance marketing metier metiers planning pole production projet projets public qualite reception regie relation relations responsable ressources ' +
-    'humaines secretariat section securite service services siege site societe standard support technicien technicienne technique techniques travaux unite usagers utilisateurs vente ventes').split(' '),
+  ('accueil achat achats acteurs administratif administration agence agent agents assistance astreinte atelier bureau cabinet cellule centre chef clientele clients comite commercial commerciale commerciaux ' +
+    'citoyens collaborateurs communication comptabilite conseil contact depot direction directeur directrice division elus enfants equipe equipes exploitation facturation familles financier fournisseurs general generale gestion groupe habitants informatique ' +
+    'interne juridique livraison logistique maintenance marketing medias metier metiers parents partenaires planning pole presse prestataires production projet projets public qualite reception regie relation relations responsable ressources ' +
+    'humaines riverains salaries secretariat section securite service services siege site societe standard support technicien technicienne technique techniques travaux unite usagers utilisateurs vente ventes').split(' '),
 );
 
 /** Noms d'une saisie libre : la saisie entière, le nom sans sa civilité, et chaque partie d'au moins deux mots. */
@@ -65,11 +80,91 @@ export interface NamesFound {
   whole: string[];
 }
 
+const isOrganisation = (n: string): boolean => foldText(n).split(/[^\p{L}]+/u).some((w) => ORGANISATION.has(w));
+
 export function namesOf(raw: string): NamesFound {
   const found = namesWritten(raw);
-  const organisation = (n: string) => foldText(n).split(/[^\p{L}]+/u).some((w) => ORGANISATION.has(w));
   // La saisie entière compte pour chacune de ses parties : « Service achats et Mia Durand » garde la personne.
-  return { people: found.filter((n) => looksLikePerson(n) && !organisation(n)), whole: found.filter((n) => !looksLikePerson(n) && !organisation(n)) };
+  return { people: found.filter((n) => looksLikePerson(n) && !isOrganisation(n)), whole: found.filter((n) => !looksLikePerson(n) && !isOrganisation(n)) };
+}
+
+/** Ce qui sépare deux noms dans une liste : ponctuation, signes d'une liste, d'un tableau ou d'une adresse, chiffres, fin de phrase. */
+const LIST_BREAK = /[,;:/&()|\r\n\t<>«»"“”*_~#=[\]{}+@•·▪►\d]|(?<=\p{L}{2})[.!?…]|\s[-–—]|[-–—]\s/u;
+/**
+ * Une à trois initiales devant un nom de famille (« J. Martin », « J.-P. Martin »), en tête d'un morceau ou après « et », « avec »… Le nom finit le
+ * morceau, ou un de ces mots le suit : « Bâtiment B. Prévoir un badge » n'en donne pas.
+ */
+const INITIALS = /(?:^\s*|\s(?:et|ou|avec|pour|par|de|à)\s+)(?:\p{Lu}\.[ -]?){1,3}(\p{Lu}[\p{L}'’-]+)(?=\s*$|\s+(?:et|ou|avec|pour|par|de|à|\p{Lu}[\p{L}'’-]*)(?!\p{L}))/gu;
+/** Particule (« de », « van ») ; « d’Ormesson » porte le nom avec elle. */
+const PARTICLE = /^\p{Ll}+$/u;
+/** Ce qui porte souvent le nom de quelqu'un sans le désigner (« Lycée Jean Moulin »). */
+const NAMED_AFTER = new Set('association associations cabinet clinique college ecole entreprise fondation garage gymnase hopital imprimerie lycee mediatheque musee residence societe stade theatre universite'.split(' '));
+/** Titres qui sont aussi des noms de famille : « Paul Maître » et « Jean Maire » se lisent en entier. */
+const TITLE_OR_NAME = new Set(['maire', 'maitre']);
+/** En plus des mots d'un service, ceux qui entourent un nom dans une liste : civilité, présence, verbe, organisme. */
+const AROUND_A_NAME = new Set(
+  ('m mr mm mme mmes mlle mlles madame monsieur mademoiselle mesdames messieurs docteur dr maitre me professeur pr maire ' +
+    'present presents presente presentes excuse excuses excusee excusees absent absents absente absentes participants participantes invites invitees contacts liste membres personnes copie ' +
+    'appeler avertir confirmer consulter contacter convier convoquer demander ecrire informer inviter joindre prevenir relancer rencontrer remercier solliciter voir avec sauf selon pour par ' +
+    'action actions adjoint adjointe agglomeration anciens ancienne assistant assistante bibliotheque caserne combattants credit credits compte croix delegue deleguee departemental departementale departements dsi elu elue finances habitat intercommunal intercommunale logement logements maison ' +
+    'maitrise mission municipal municipale municipaux nationale national naturel oeuvre office ouvrage parc pays pompiers poste president presidente publiques publics quartier referent referente regional regionale rendu reseau reseaux reunion sante sapeurs secours social sociale sociaux ' +
+    'syndical syndicale syndicales territoire territoires territorial territoriale travail urbaine urbain usager val voirie').split(' '),
+);
+/** Mot qui ne fait pas un nom à deux avec son voisin (« Anne Le » de « Anne Le Goff »). */
+const ARTICLE = /^(?:d[eu]s?|l[ae]s?|van|von|der|di|da|del|el|ben)$/iu;
+const SMALL_WORDS = new Set('le la les un une des ce cette ces dans tous toutes il elle ils elles nous vous on en au aux'.split(' '));
+const NAME_WORDS_MAX = 4;
+
+export interface PeopleWritten {
+  /** Noms entiers, tels qu'écrits. */
+  names: string[];
+  /** Leurs mots : chacun se reconnaît seul, avec une capitale. */
+  words: string[];
+}
+
+/** Suites de mots écrits comme un nom, dans un morceau de texte : un mot de service, d'organisme ou de civilité en sépare deux. */
+function nameRuns(piece: string): string[][] {
+  const runs: string[][] = [[]];
+  for (const word of piece.split(/\s+/u)) {
+    const plain = foldText(word);
+    if (NAMED_AFTER.has(plain)) runs.push([word]);
+    else if (NAME_WORD.test(word) && ((TITLE_OR_NAME.has(plain) && runs.at(-1)!.length === 1) || ![NOT_A_PERSON, ORGANISATION, AROUND_A_NAME].some((s) => s.has(plain)))) runs.at(-1)!.push(word);
+    else runs.push([]);
+  }
+  return runs.flatMap((run) => {
+    if (NAMED_AFTER.has(foldText(run[0] ?? ''))) return [];
+    const first = run.findIndex((w) => !PARTICLE.test(w));
+    const last = run.findLastIndex((w) => !PARTICLE.test(w));
+    return last - first >= 1 ? [run.slice(first, last + 1)] : [];
+  });
+}
+
+/**
+ * Personnes d'un titre ou d'une liste, écrites comme un nom (« Mia Durand <mia@…> », « DURAND Mia », « J. Durand », « Mme Durand ») : une
+ * organisation, un groupe (« Direction », « Riverains ») ou une phrase ne donne rien (D-1265).
+ */
+export function peopleWritten(raw: string): PeopleWritten {
+  const text = raw.normalize('NFC');
+  const pieces = text.split(LIST_BREAK);
+  const runs = pieces.flatMap(nameRuns);
+  // Trois mots ou plus : un nom composé, ou un nom suivi d'autre chose (« Paul Roy Zoé Vauquelin ») ; deux mots voisins en sont aussi un.
+  const pairs = runs.flatMap((run) => (run.length < 3 ? [] : run.slice(1).flatMap((w, i) => (ARTICLE.test(w) || ARTICLE.test(run[i]!) ? [] : [`${run[i]!} ${w}`]))));
+  const names = [...runs.filter((run) => run.length <= NAME_WORDS_MAX).map((run) => run.join(' ')), ...pairs];
+  const surnames = [...pieces.flatMap((piece) => [...piece.matchAll(INITIALS)].map((m) => m[1]!)), ...civilityNames(text)].filter((n) => !SMALL_WORDS.has(foldText(n)) && !NOT_A_PERSON.has(foldText(n)) && !AROUND_A_NAME.has(foldText(n)));
+  return { names: [...new Set([...names, ...surnames])], words: [...new Set(runs.flat())] };
+}
+
+const fieldLabels = (f: FieldDef): string[] => [f.label, ...(f.options ?? []).map((o) => o.label)];
+
+/** Mots des libellés d'une méthode (types, états, champs, choix) : le mot « Action » d'« Action Logement » n'est pas un nom (D-1265). */
+export function labelWords(method: MethodDefinition): Set<string> {
+  const labels = [
+    ...method.objectTypes.flatMap((t) => [t.label, t.pluralLabel, ...t.fields.flatMap(fieldLabels)]),
+    ...method.projectFields.flatMap(fieldLabels),
+    ...method.workflows.flatMap((w) => [w.label, ...w.states.map((x) => x.label)]),
+    ...method.phases.map((x) => x.label),
+  ];
+  return new Set(labels.flatMap((l) => foldText(l).split(/[^\p{L}]+/u)).filter(Boolean));
 }
 
 /** Plus petite somme reconnue sans « € » : en dessous, elle se confond avec un nombre de jours, de lots ou de personnes. */

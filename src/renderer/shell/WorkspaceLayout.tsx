@@ -14,15 +14,17 @@ import { useQuery } from '../api/hooks';
 import { exceptProjectContent } from '../api/refresh';
 import { ReadFailures } from '../components/read-failures';
 import { Button, ConfirmClose, FormField, Modal } from '../components/ui';
-import { answerClose, dirtyGuards, registerGeneralClosePresenter } from '../components/leave-guard';
+import { answerClose, dirtyGuards, registerGeneralClosePresenter, saveDirtyGuards } from '../components/leave-guard';
 import { lockWorkspaceNow } from '../components/typing-shelter';
 import { leaveField, windowTyping } from '../components/window-typing';
 import { MenuIcon, Sign } from '../components/icons';
 import { NetworkShareNotice } from './NetworkShareNotice';
+import { ProgramFolderNotice } from './ProgramFolderNotice';
 import { DeepFolderNotice } from './DeepFolderNotice';
 import { RecoveryGate } from './RecoveryGate';
 import { OpenFolderGate } from '../features/projectfolder/OpenFolderGate';
 import { useToast } from '../components/toast';
+import { useLastGestureKey } from '../components/undo/last-gestures';
 import { notifyPeopleChanged, PeopleContext, peopleFrom } from '../components/people-context';
 import { PeopleListProvider } from '../features/people/PeopleListProvider'; // RES-PERS
 import { useMovedWaves } from '../features/rollout/wave-notices';
@@ -38,7 +40,9 @@ const MyWorkPage = lazyScreen(() => import('../features/my-work/MyWorkPage'), 'M
 const HelpPage = lazyScreen(() => import('../features/help/HelpPage'), 'HelpPage');
 
 /** Rubriques où l'on choisit une personne (D-575) : responsable d'une demande, commanditaire d'un programme, rôles d'un projet neuf (D-696). */
-const PEOPLE_SECTIONS: ReadonlySet<string> = new Set(['requests', 'portfolio', 'all-tasks', 'studio-home', 'project-templates', 'work-templates']);
+const PEOPLE_SECTIONS: ReadonlySet<string> = new Set(['requests', 'portfolio', ...PORTFOLIO_VIEWS.map((v) => v.key), 'all-tasks', 'studio-home', 'project-templates', 'work-templates']);
+const FRAME_ACTS: readonly FrameAct[] = ['favorites', 'lock', 'leave'];
+const FRAME_ACTS_UNLOCKED: readonly FrameAct[] = ['favorites', 'leave'];
 // Écran d'arrivée par défaut (« Mon travail ») et pages des projets : lus avec le cadre, sans attendre leur
 // premier affichage ni la lecture en tâche de fond (ouvrir un projet est le geste le plus courant).
 preloadScreen(MyWorkPage);
@@ -58,6 +62,7 @@ import { ProjectChoicePage } from './ProjectChoicePage';
 import { keepMenuShown, menuShown, onWindowSize, windowSize } from './menu-fold';
 import { appShortcut, newButton, projectSpaceButton, saveButton } from './shortcuts';
 import './espaces.css';
+import './titres-fixes.css';
 import { startLaunchReminder } from './launch-reminder';
 import { NavigationContext, type LeaveGuard, type Route } from './navigation';
 import { DueFlows } from '../features/flows/DueFlows';
@@ -70,6 +75,8 @@ import { RelayEndNotices } from '../features/sharing/RelayEndNotices';
 import { SearchButton } from '../features/search/SearchDialog';
 import { ShortcutsWindow } from '../features/help/shortcuts-help';
 import { SearchWindow } from './SearchWindow';
+import { PORTFOLIO_VIEWS, portfolioChoices } from '../features/portfolio/views';
+import type { FrameAct } from '../features/search/gestures';
 import { otherDialogOpen, shortcutOpensSearch } from '../features/search/use-search';
 import { lazyScreen, preloadLazyScreens, preloadScreen } from '../components/lazy-screen';
 import { ErrorBoundary } from '../components/error-boundary';
@@ -81,6 +88,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   const [closeAsk, setCloseAsk] = useState(false);
   const [closeBusy, setCloseBusy] = useState(false);
   useEffect(() => registerGeneralClosePresenter(() => setCloseAsk(true)), []);
+  useLastGestureKey(); // D-1296
   // Premier écran monté : les morceaux des autres écrans sont lus en tâche de fond (US-018), la navigation reste immédiate.
   useEffect(() => preloadLazyScreens(), []);
   // Écran d'arrivée : « Mon travail », dans « Ma journée » (R-50 Q2 ; D-348) ; après un verrouillage, la page où l'on était (D-888).
@@ -337,6 +345,9 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
     if (r.outcome === 'failed') toast.error('Impossible de fermer l’Espace de travail', [String((r.error as Error).message)]);
   };
 
+  /** Gestes du cadre choisis dans « Rechercher ou demander ». */
+  const act = (what: FrameAct) => (what === 'favorites' ? setChoosingFavorites(true) : what === 'lock' ? lockWorkspaceNow() : void close());
+
   const nav = {
     route,
     navigate: go,
@@ -375,6 +386,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
     document.title = [tabName, screenName, workspace.name, 'Project OS'].filter(Boolean).join(' — ');
   }, [tabName, screenName, workspace.name]);
   useEffect(() => () => void (document.title = 'Project OS'), []);
+  useEffect(() => () => void (portfolioChoices.withClosed = false), []);
   // D-336 (RGAA 12.7, WCAG 2.4.1) : lien d'évitement vers la zone principale, premier arrêt de la tabulation.
   const mainRef = useRef<HTMLElement>(null);
   // Focalisable le temps du saut seulement : un clic dans une zone vide ne doit pas lui donner le focus.
@@ -545,8 +557,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
                 <div className="project-menu-head">
                   <span className="sidebar-ws-label">Projet ouvert</span>
                   <strong className="project-menu-name" title={screenName}>{screenName ?? '…'}</strong>
-                  <button type="button" className="sidebar-link" title="Changer de projet" onClick={() => go({ kind: 'project-choice' })}>
-                    Changer<span className="rail-word"> de projet</span>
+                  <button type="button" className="sidebar-link" title="Ouvrir un autre projet" onClick={() => go({ kind: 'project-choice' })}>
+                    Autre projet
                   </button>
                 </div>
               )}
@@ -561,6 +573,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
               groups={menuGroups}
               marked={markedKey}
               folding={menuStyle === 'groups'}
+              onChooseFavorites={() => setChoosingFavorites(true)}
               entry={(e: MenuEntry, favorite) => (
                 <>
                   {entryButton(e.key, e.label, favorite)}
@@ -568,6 +581,14 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
                 </>
               )}
             >
+              {/* Avant la liste des projets, qui peut être longue (D-1288). Dès qu'il y a un favori, le bouton est en tête du menu. */}
+              {favorites.length === 0 && (
+                <li className="sidebar-group">
+                  <button type="button" className="sidebar-link favorites-choose" onClick={() => setChoosingFavorites(true)}>
+                    Choisir mes favoris
+                  </button>
+                </li>
+              )}
               {space === 'journee' && projectLinks && (
                 // Accès direct aux projets en cours depuis la journée (le même accès que sous « Projets » du portefeuille).
                 <li className="sidebar-group">
@@ -577,11 +598,6 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
                   {projectLinks}
                 </li>
               )}
-              <li className="sidebar-group">
-                <button type="button" className="sidebar-link favorites-choose" onClick={() => setChoosingFavorites(true)}>
-                  Choisir mes favoris
-                </button>
-              </li>
             </SpaceMenu>
           )}
           {help && (
@@ -593,7 +609,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             <div className="muted small">
               <span className="rail-word">Vous êtes : </span>{profile.data?.name ?? '…'}{' '}
               <button type="button" className="sidebar-link" title="Modifier mon nom" onClick={() => setEditingName(profile.data?.name ?? '')}>
-                Modifier<span className="rail-word"> mon nom</span>
+                Modifier mon nom
               </button>
             </div>
             <div className="sidebar-ws-acts">
@@ -649,6 +665,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             </div>
           )}
           {workspace.networkShare && <NetworkShareNotice />}
+          {workspace.inProgramFolder && <ProgramFolderNotice />}
           <DeepFolderNotice directory={workspace.directory} />
           {/* D-485 : proposée à l'arrivée dans un espace neuf seulement, avant son premier projet. */}
           <RecoveryGate workspaceId={workspace.id} offerHere={route.kind === 'my-work' && projects.data?.length === 0} />
@@ -656,7 +673,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           <RelayEndNotices />
           <LaunchHost onSearch={() => setSearchOpen(true)} />
           {searchOpen && (
-            <SearchWindow people={people} entries={available} onClose={() => setSearchOpen(false)} />
+            <SearchWindow people={people} entries={available} acts={canLock ? FRAME_ACTS : FRAME_ACTS_UNLOCKED} onAct={act} onClose={() => setSearchOpen(false)} />
           )}
           {shortcutsOpen && <ShortcutsWindow onClose={() => setShortcutsOpen(false)} />}
           <LentConfirmGate />
@@ -698,8 +715,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
               ? () => {
                   setCloseBusy(true);
                   void (async () => {
-                    let saved = true;
-                    for (const g of dirtyGuards()) saved = (await g.save!().catch(() => false)) && saved;
+                    const saved = await saveDirtyGuards();
                     setCloseBusy(false);
                     setCloseAsk(false);
                     if (saved) answerClose(true);

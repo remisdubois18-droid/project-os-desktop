@@ -77,6 +77,7 @@ import { ZipWriter } from '../../util/zip';
 import { meetingHoursOf } from '../../workspace/meeting-hours';
 import type { WorkspaceSession } from '../../workspace/session';
 import { scrubPurgedJson, type TrashEntry } from '../../../core/trash';
+import { markAiFile } from '../../workspace/ai-mark';
 import type { PurgeOwned } from '../types';
 import { charterDeck, charterPrint } from '../documents/charter';
 
@@ -483,7 +484,7 @@ export class ReportService {
   }
 
   private written(target: ExportTarget, bytes: Buffer, failure: string): ReportExport {
-    const w = writeExportFile(target, bytes, failure);
+    const w = writeExportFile(target, markAiFile(this.s, bytes), failure);
     return { fileName: basename(w.path), written: { path: w.path, size: w.size, sha256: w.sha256, replaced: w.replaced } };
   }
 

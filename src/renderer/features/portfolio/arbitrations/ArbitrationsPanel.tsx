@@ -12,6 +12,7 @@ import { call, toApiError, type ApiError } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { useFormDraft } from '../../../components/leave-guard';
 import { plural } from '../../../components/text';
+import { PageActions } from '../../../components/page-actions';
 import { Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../../components/ui';
 import { useAnchorFocus } from '../../../components/anchor-focus';
 import { arbitrationDecisionAnchor } from '../../../../core/decisions';
@@ -36,7 +37,7 @@ export function ArbitrationForm({ draft, onClose, onSaved }: { draft?: Arbitrati
   // Simulation qui compte les projets clos : ils restent proposés (et cochés) ici.
   const includeClosed = draft?.workload?.includeClosed === true;
   const overview = useQuery<PortfolioOverview>(() => call('portfolio.overview', { today: todayIso(), includeClosed }), [includeClosed]);
-  const { value: v, set, dirty } = useFormDraft({
+  const { value: v, set, dirty, reset } = useFormDraft({
     title: draft?.title ?? '',
     decidedOn: todayIso(),
     decision: draft?.decision ?? '',
@@ -69,6 +70,8 @@ export function ArbitrationForm({ draft, onClose, onSaved }: { draft?: Arbitrati
         ...(withWorkload && draft?.workload ? { workload: { period: draft.workload.period, includeClosed: draft.workload.includeClosed, scenario: draft.workload.scenario } } : {}),
         ...(draft?.selection ? { selection: { id: draft.selection.id, today: todayIso() } } : {}),
       });
+      // La page des arbitrages s'ouvre aussitôt : plus rien n'est à perdre ici.
+      reset();
       onSaved(saved);
     } catch (err) {
       setError(toApiError(err));
@@ -271,12 +274,11 @@ export function ArbitrationsPanel({ anchor = null }: { anchor?: { anchor: string
   const [creating, setCreating] = useState(false);
   return (
     <div className="portfolio-panel demand-arbitrations">
-      <p className="portfolio-summary">
+      <PageActions>
         <Button variant="primary" onClick={() => setCreating(true)}>
           Enregistrer un arbitrage
-        </Button>{' '}
-        <span className="muted">Une décision de comité qui touche plusieurs projets, gardée avec les priorités du jour.</span>
-      </p>
+        </Button>
+      </PageActions>
       <SharingNote />
       <ErrorBanner error={list.error} />
       {!list.data ? !list.error && <Spinner /> : list.data.length === 0 ? <p className="muted">Aucun arbitrage enregistré.</p> : list.data.map((a) => <ArbitrationCard key={a.id} a={a} />)}

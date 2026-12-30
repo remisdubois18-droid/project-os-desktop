@@ -510,6 +510,11 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
       onClose={onClose}
       footer={
         <>
+          {linkProblem && (
+            <span className="small" role="status">
+              Lien de la réunion à corriger avant de planifier.
+            </span>
+          )}
           <Button onClick={onClose}>Annuler</Button>
           <Button variant="primary" type="submit" form="meetings-schedule" disabled={busy || !title.trim() || !!linkProblem || !!hoursRefusal || (!starter && repeat === undefined)}>
             Planifier
@@ -624,7 +629,7 @@ function NextMeeting({ m, today, onOpen }: { m: MeetingSummary; today: string; o
       <p className="meetings-next-title">{m.item.title}</p>
       <p className="muted">
         {dayInWords(date)}
-        {m.hours && `, ${hoursText(m.hours)}`}
+        {m.hours && `, ${hoursText(m.hours, date)}`}
       </p>
       <Button variant="secondary" onClick={onOpen}>
         Ouvrir cette réunion
@@ -649,7 +654,7 @@ export function MeetingRow({ m, ctx, selected, onSelect, today, toClose }: { m: 
             <span data-meeting-hours>
               {/* Réunion passée : rien ne se voit avant l'heure, la virgule ne sert qu'à la lecture à voix haute (la date y est dite). */}
               <span className={m.date && !delay ? 'sr-only' : undefined}>, </span>
-              {hoursText(m.hours)}
+              {hoursText(m.hours, m.date)}
             </span>
           )}
           <span className={m.date && !m.hours && !delay ? 'sr-only' : undefined}> · </span>

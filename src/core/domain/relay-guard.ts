@@ -3,6 +3,7 @@
  * confirmation de la personne, d'après **la seule ligne de relais de ce poste** (jamais une date ni une horloge de l'autre
  * poste). Le noyau n'importe aucun module ; le service (`projectfile/lent-guard.ts`) l'appelle.
  */
+import { localDay } from './dates';
 import type { RelayClosedReason, RelayKind, RelayRole, RelayState } from '../contracts/project-relay';
 import { displayText } from './project-file';
 import { relayDue } from './project-relay';
@@ -35,7 +36,7 @@ export function lentVerdict(line: LentLine | null, today: string): LentVerdict {
     kind: 'ask',
     relayKind: line.kind === 'lend' ? 'lend' : 'transfer',
     counterpartName: name === '' ? NO_NAME : name,
-    since: line.openedAt.slice(0, 10),
+    since: localDay(line.openedAt),
     until: line.kind === 'lend' ? line.until : null,
     overdueDays: due.state === 'overdue' ? due.days : 0,
   };

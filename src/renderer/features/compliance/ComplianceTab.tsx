@@ -132,7 +132,7 @@ function Requirements({ ctx, rows, config, items, onCheck }: { ctx: ProjectConte
                     <div className="compliance-gestures">
                       {provable.map((p) => (
                         <Button key={p.typeKey} size="sm" aria-label={`Ajouter une preuve à ${r.ref}${provable.length > 1 ? ` : ${findType(def, p.typeKey)!.label}` : ''}`} onClick={() => ctx.createItem(p.typeKey, proofPreset(def, p, r.id, r.proofs, r.needed) ?? {})}>
-                          {provable.length > 1 ? `Ajouter : ${findType(def, p.typeKey)!.label}` : 'Ajouter une preuve'}
+                          {provable.length > 1 ? `+ ${findType(def, p.typeKey)!.label}` : 'Ajouter une preuve'}
                         </Button>
                       ))}
                       {mayCheck && items.has(r.id) && (
@@ -365,7 +365,7 @@ export function ComplianceCard({ ctx }: { ctx: ProjectContext }) {
   const lines = o
     ? [
         ...o.proofs.filter((p) => p.status === 'expired').map((p) => ({ id: p.id, text: `${p.title} : échue${day(p.end)}`, danger: true })),
-        ...o.requirements.filter((r) => r.check === 'late').map((r) => ({ id: r.id, text: `${r.title} : contrôle en retard${day(r.nextCheck)}`, danger: true })),
+        ...o.requirements.filter((r) => r.check === 'late').map((r) => ({ id: r.id, text: `${r.title} : contrôle en retard${day(r.nextCheck)}` })),
         ...o.proofs.filter((p) => p.status === 'soon').map((p) => ({ id: p.id, text: `${p.title} : à renouveler${day(p.end)}` })),
         ...o.requirements.filter((r) => r.check === 'soon').map((r) => ({ id: r.id, text: `${r.title} : contrôle à faire${day(r.nextCheck)}` })),
       ]

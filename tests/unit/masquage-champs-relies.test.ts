@@ -6,7 +6,7 @@ import { expect, it } from 'vitest';
 import { BUILTIN_METHODS } from '../../src/core/methods/builtin';
 import { METHOD_LIBRARY } from '../../src/core/methods/library';
 import type { FieldDef, MethodDefinition } from '../../src/core/contracts/method';
-import { isMoneyField, isPeopleText, moneyValues } from '../../src/core/providers/known-fields';
+import { isMoneyField, isPeopleList, isPeopleText, moneyValues, titleNames } from '../../src/core/providers/known-fields';
 
 const definitions = (): MethodDefinition[] => [...BUILTIN_METHODS, ...METHOD_LIBRARY.map((m) => m.definition)];
 const champs = (): { m: MethodDefinition; type: string | null; f: FieldDef }[] =>
@@ -26,6 +26,7 @@ const AUTRES_NOMBRES = [
   'Délai si le risque arrive (jours)',
   'Estimation (jours)',
   'Estimation (points)',
+  'Heures perdues à cause du temps',
   'Impact sur le délai (jours)',
   'Itérations par cycle de planification',
   'Jours facturés',
@@ -39,6 +40,8 @@ const AUTRES_NOMBRES = [
   'Prévenir avant la fin (jours)',
   'Quantité',
   'Quantité livrée',
+  'Température la plus basse (°C)',
+  'Température la plus haute (°C)',
   'Tolérance de coût (%)',
   'Tolérance de délai (jours)',
   'À refaire après (mois)',
@@ -94,6 +97,22 @@ it('chaque texte court nomme quelqu’un, ou est rangé ici', () => {
   const courts = champs().filter(({ f }) => f.type === 'text');
   expect([...new Set(courts.filter(({ f }) => isPeopleText(f)).map(({ f }) => f.label))].sort()).toEqual(['Nom', 'Payeur', 'Personnes consultées', 'Pour qui', 'Remis à']);
   expect([...new Set(courts.filter(({ f }) => !isPeopleText(f)).map(({ f }) => f.label))].sort()).toEqual([...AUTRES_TEXTES].sort());
+});
+
+/** Textes longs qui listent des personnes (D-1265) : un champ voisin d'une méthode nouvelle doit être rangé ici ou là. */
+it('chaque texte long qui liste des personnes est reconnu', () => {
+  const longs = champs().filter(({ f }) => f.type === 'longtext');
+  const libelles = (dedans: boolean) => [...new Set(longs.filter(({ f }) => isPeopleList(f) === dedans).map(({ f }) => f.label))].sort();
+  expect(libelles(true)).toEqual(['Contacts', 'Matériel et personnes nécessaires', 'Participants', 'Parties prenantes', 'Personnes concernées', 'Pour qui']);
+  expect(libelles(false).filter((l) => /person|contact|particip|invit|intervenant|signataire|destinataire|à qui|parties/i.test(l))).toEqual([]);
+});
+
+it('chaque type d’élément dont le titre nomme quelqu’un est reconnu', () => {
+  const types = (quoi: 'person' | 'company' | null) => [...new Set(definitions().flatMap((m) => m.objectTypes.filter((t) => titleNames(t) === quoi).map((t) => t.label)))].sort();
+  expect(types('person')).toEqual(['Invité', 'Partie prenante']);
+  expect(types('company')).toEqual(['Fournisseur']);
+  // Le nom de l'inscrit est dans un champ ; un groupe à accompagner n'est pas une personne.
+  expect(types(null).filter((l) => /person|contact|particip|invit|intervenant|inscri|agent|membre|groupe|candidat|stagiaire/i.test(l))).toEqual(['Groupe à accompagner', 'Inscription']);
 });
 
 it('une méthode d’équipe n’a rien à déclarer : le nom ou l’unité du champ suffit', () => {

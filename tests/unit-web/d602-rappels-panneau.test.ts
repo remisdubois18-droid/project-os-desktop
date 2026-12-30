@@ -30,6 +30,7 @@ vi.mock('../../src/renderer/features/reminders/BookingClashes', async (orig) => 
 // Les fiches de fournisseurs changées (D-1207) ont leurs propres essais.
 vi.mock('../../src/renderer/features/reminders/SupplierChanges', async (orig) => ({ ...(await orig<object>()), useSupplierChanges: () => ({ data: { changes: [], to: '' }, error: null, loading: false, reload: () => undefined }) }));
 vi.mock('../../src/renderer/features/reminders/ConnectionChanges', async (orig) => ({ ...(await orig<object>()), useConnectionChanges: () => ({ data: [], error: null, loading: false, reload: () => undefined }) }));
+vi.mock('../../src/renderer/features/reminders/AutoStops', async (orig) => ({ ...(await orig<object>()), useAutoStops: () => [] }));
 
 const { ReminderCenter, ReminderPanel } = await import('../../src/renderer/features/reminders/ReminderCenter');
 const { PersonalSection } = await import('../../src/renderer/features/reminders/PersonalSection');

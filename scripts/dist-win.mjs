@@ -10,6 +10,7 @@
 // package.json inutilisable comme nom de fichier ne valent jamais acceptation ; un retrait qui résiste (installateur
 // verrouillé par l'antivirus) n'empêche pas de tenter l'autre fichier, bloque electron-builder s'il a lieu avant, et
 // n'est jamais annoncé comme réussi (« ne pas diffuser »).
+// L'intérieur de l'installateur est relu ensuite (`check-installer.mjs`, RGL-06) : un module non déclaré le fait retirer.
 // La liste des composants livrés (EFC-06, audit du 21/12/2026) est copiée du paquet accepté à côté de l'installateur
 // (release/Project-OS-Setup-<version>.cdx.json) ; elle suit son sort : sans elle, l'installateur est retiré aussi.
 import { spawnSync } from 'node:child_process';
@@ -178,13 +179,18 @@ export function distWin({ run, probe, rm, copy, readFile, error, platform, env: 
       launching = 'le lancement de l’inspection';
       r = run('node', ['scripts/check-package.mjs', UNPACKED]);
       uninspected = '';
+      reason = 'le paquet a été refusé par l’inspection';
+      if (passed(r)) {
+        launching = 'le lancement du contrôle de l’installateur';
+        r = run('node', ['scripts/check-installer.mjs', installer[0]]);
+        reason = 'son contenu a été refusé (module non déclaré, ou fichier illisible)';
+      }
       if (passed(r)) {
         launching = 'la copie de la liste des composants';
         copy(`${UNPACKED}/resources/${COMPONENTS_FILE}`, componentsCopy);
         return 0;
       }
       code = failureCode(r);
-      reason = 'le paquet a été refusé par l’inspection';
     }
   } catch (e) {
     // Exception synchrone du lancement (argument refusé par spawnSync…) : un échec, jamais une acceptation.

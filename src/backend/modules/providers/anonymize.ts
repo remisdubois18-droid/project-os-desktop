@@ -8,13 +8,14 @@ import { vatOf } from '../../../core/vat';
 import { shownAmounts } from '../../../core/vat/shown';
 import type { Item, ProjectDetail, ProjectSummary } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
+import { foldText } from '../../../core/domain/text';
 import type { PeopleState } from '../../../core/contracts/api/people';
 import { directoryOf, personResolver, type PeopleDirectory } from '../../../core/people';
 import { assertNoListedWord, assertOnlineAllowed, alwaysMasked } from './project-rules';
 import { announcedValues, civilityNames, maskCounts, maskNotices, maskText, sourcePartsOf, unmaskReply, unmaskReplyChecked, unmaskText, writtenIn, maskKindOf, type KnownData, type MaskKind, type SourcePart, type TextMask } from '../../../core/providers/anonymize';
 import type { SaidValue } from '../../../core/providers/anonymize-shapes';
 import { readSigns } from '../../../core/providers/anonymize-signs';
-import { isPeopleText, moneyValues, namesOf, namesWritten } from '../../../core/providers/known-fields';
+import { isPeopleList, isPeopleText, labelWords, moneyValues, namesOf, namesWritten, peopleWritten, titleNames } from '../../../core/providers/known-fields';
 import type { ApiResult } from '../../../core/contracts/api';
 import type { WorkspaceSession } from '../../workspace/session';
 import { classValuesOf } from './contexts/classes';
@@ -63,6 +64,9 @@ export async function knownData(session: WorkspaceSession, call: AnonymizeCall, 
   };
   const amounts = new Set<number>();
   const met = new Set<string>();
+  /** Mots des noms écrits dans un titre ou une liste, et mots des libellés des méthodes, qui n'en sont pas (D-1265). */
+  const nameWords = new Set<string>();
+  const labels = new Set<string>();
   /** Personnes de la liste et profil de ce poste, sous le nom que la liste leur donne. */
   const inList = new Set<string>();
   const addListed = (raw: unknown) => {
@@ -82,6 +86,13 @@ export async function knownData(session: WorkspaceSession, call: AnonymizeCall, 
     names.people.forEach(add);
     names.whole.forEach((n) => met.add(n));
   };
+  /** Texte long ou titre : seules les personnes écrites comme un nom (D-1265). */
+  const addPeople = (raw: unknown) => {
+    if (typeof raw !== 'string' || !raw.trim()) return;
+    const { names, words } = peopleWritten(raw);
+    names.forEach((n) => met.add(n));
+    words.forEach((w) => nameWords.add(w));
+  };
   // Annuaire des fournisseurs, commun à tous les projets (D-846) : ses contacts, et leurs coordonnées telles qu'écrites.
   const said: SaidValue[] = [];
   const directorySuppliers = (await optional(() => call('suppliers.list', {}) as Promise<ApiResult<'suppliers.list'>>))?.suppliers ?? [];
@@ -100,10 +111,12 @@ export async function knownData(session: WorkspaceSession, call: AnonymizeCall, 
     const detail = await optional(() => call('projects.get', { id: pid }) as Promise<ProjectDetail>);
     if (detail) {
       const method = detail.method.definition;
+      labelWords(method).forEach((w) => labels.add(w));
       const own = detail.project.fields;
       for (const f of method.projectFields) {
         if (isPersonField(f)) for (const n of namesIn(own[f.key])) add(n);
         else if (isPeopleText(f)) addWritten(own[f.key]);
+        else if (isPeopleList(f)) addPeople(own[f.key]);
       }
       if (sending.has(pid)) for (const n of moneyValues(method, null, method.projectFields, own)) amounts.add(n);
       // TVA gérée (D-1151) : le budget et les achats montrent des montants convertis ; ils se masquent comme ceux qui sont écrits.
@@ -117,10 +130,16 @@ export async function knownData(session: WorkspaceSession, call: AnonymizeCall, 
         const items: Item[] = session.items.list({ projectId: pid, typeKeys: [type.key] });
         const guestKey = guestNameKey(method, type.key);
         const named = type.fields.filter((f) => isPeopleText(f) && f.key !== guestKey);
+        const lists = type.fields.filter(isPeopleList);
+        const titled = titleNames(type);
         for (const it of items) {
           add(it.createdBy);
           add(it.updatedBy);
           for (const f of named) addWritten(it.fields[f.key]);
+          for (const f of lists) addPeople(it.fields[f.key]);
+          if (titled === 'person') addPeople(it.title);
+          // Une entreprise a souvent un nom fait de mots courants : il n'est reconnu qu'en entier.
+          else if (titled) for (const n of peopleWritten(it.title).names) met.add(n);
           const guest = guestKey ? it.fields[guestKey] : null;
           // Désigné comme un nom par la méthode : masqué même en un seul mot, ou s'il ressemble à une organisation.
           if (typeof guest === 'string' && guest.trim()) add(guest);
@@ -149,6 +168,7 @@ export async function knownData(session: WorkspaceSession, call: AnonymizeCall, 
     people: [...groups.values()],
     amounts: [...amounts],
     wholeNames: [...met],
+    nameWords: [...nameWords].filter((w) => !labels.has(foldText(w))),
     said,
     ...alwaysMasked(session),
     personOf: (name) => {

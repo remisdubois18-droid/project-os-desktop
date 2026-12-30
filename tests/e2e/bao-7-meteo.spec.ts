@@ -41,7 +41,7 @@ test('météo du projet : point créé à l’écran, météo au tableau de bord
   await card(page).getByRole('button', { name: 'Points d’avancement' }).click();
   const tab = page.getByTestId('reports-tab');
   await expect(tab).toBeVisible();
-  await page.getByRole('button', { name: 'Nouveau point' }).click();
+  await page.getByRole('button', { name: '+ Point d’avancement' }).click();
   const form = page.getByRole('form', { name: 'Enregistrer le point' });
   // Aucune météo proposée d'avance : la personne la choisit.
   for (const label of ['Bon', 'À surveiller', 'En difficulté']) await expect(form.getByRole('radio', { name: label })).not.toBeChecked();

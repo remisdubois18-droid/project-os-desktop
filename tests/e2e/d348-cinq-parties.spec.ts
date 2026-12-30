@@ -21,7 +21,7 @@ const partieOuverte = (page: Page) => parties(page).locator('[aria-current="true
 const MENUS: Record<'Ma journée' | 'Portefeuille' | 'Studio' | 'Paramètres', string[]> = {
   'Ma journée': ['Mon travail', 'Assistant IA'],
   // NOV-13 (audit du 21/12, choix du propriétaire) : la synthèse, « Vue d’ensemble », en tête.
-  Portefeuille: ['Vue d’ensemble', 'Toutes les tâches', 'Projets', 'Demandes', 'Rapports', 'Registre des décisions', 'Risques et problèmes', 'Fournisseurs et marchés', 'Liste des personnes', 'Matériel et salles', 'Équipe', 'Réunions', 'Enregistrements'],
+  Portefeuille: ['Vue d’ensemble', 'Toutes les tâches', 'Projets', 'Demandes', 'Rapports', 'Registre des décisions', 'Risques et problèmes', 'Fournisseurs et marchés', 'Liste des personnes', 'Matériel et salles', 'Équipe', 'Feuille de route', 'Mises en production', 'Charge partagée', 'Dépendances', 'Priorités', 'Programmes et objectifs', 'Choix selon le budget', 'Arbitrages', 'Réunions', 'Enregistrements'],
   Studio: ['Modèles', 'Méthodes', 'Charte'],
   Paramètres: [
     'Sauvegarde et restauration',
@@ -132,7 +132,7 @@ test('cinq parties, menu de chaque partie, menu du projet, reprise du dernier é
 
   // « Changer de projet » : le choix d'un projet, qui liste le projet actif.
   await partie(page, 'Projet');
-  await page.locator('.project-menu-head').getByRole('button', { name: 'Changer de projet' }).click();
+  await page.locator('.project-menu-head').getByRole('button', { name: 'Autre projet' }).click();
   await expect(page.getByRole('heading', { name: 'Choisir un projet', exact: true })).toBeVisible();
   await page.locator('.project-choice-list').getByRole('button', { name: /Refonte du portail/ }).click();
   await expect(page.getByRole('heading', { name: /Refonte du portail/ })).toBeVisible();

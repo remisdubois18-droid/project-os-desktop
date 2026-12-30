@@ -36,7 +36,8 @@ voyage en octets JSON, `src/core/contracts/bridge-pack.ts`) et garde un **miroir
 impression en PDF, hôte des extensions à code, lancement des processus Node séparés, lecture du texte des PDF reçus dans
 une fenêtre cachée **en bac à sable**, sans réseau ni fichiers, à qui la partie locale passe les octets du PDF et jamais son
 chemin (SAP-06, audit du 21/12/2026 : `src/main/sealed-page.ts`, `src/main/pdf-text-host.ts`, page `src/renderer/components/viewer/pdf-text-page.ts`,
-résultat revérifié par `src/core/documents/pdf-text-extract.ts` ; sous Node, dans les essais, le processus séparé
+résultat revérifié par `src/core/documents/pdf-text-extract.ts` ; la même page lit les fichiers XML joints au PDF, pour les factures
+électroniques, revérifiés par `src/core/documents/pdf-xml-extract.ts`, D-1330 ; sous Node, dans les essais, le processus séparé
 `src/backend/pdf-text-worker.ts` reste employé), sections OneNote sous Windows et conversion XLSB dans des pages du même genre
 (`src/main/received-file-hosts.ts`, pages `src/renderer/sealed/`), et la **clé du poste** ouverte par la
 protection du système (`src/main/station-key.ts`, `src/backend/app/station-cipher.ts`). Échanges : un seul canal ordonné,
@@ -146,7 +147,7 @@ configuré dans le Studio ne demande aucune migration de schéma.
 ## 4. Persistance locale et format d'espace
 
 - Un espace = un **dossier** (sauvegardable, déplaçable) : manifeste `project-os-workspace.json`
-  (`format`, `formatVersion`, `id`), base `workspace.sqlite`, dossier `files/` pour les fichiers gérés,
+  (`format`, `formatVersion`, `id` ; absent ou abîmé, il se refait à la demande d'après la base, D-1284), base `workspace.sqlite`, dossier `files/` pour les fichiers gérés,
   verrou `.project-os.lock` pendant l'ouverture.
 - SQLite chiffré (SQLite3 Multiple Ciphers via `better-sqlite3-multiple-ciphers`, module natif précompilé, D-315) derrière
   le port `Db` (`src/backend/db/sqlite.ts`), seul moteur de base ; `node:sqlite` est refusé dans `src/` (D-342) ; clé par espace : `src/backend/workspace/keys.ts`, `docs/formats/WORKSPACE_KEY.md`.

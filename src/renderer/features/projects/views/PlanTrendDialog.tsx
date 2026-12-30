@@ -15,7 +15,6 @@ import type { ProjectContext } from '../../types';
 import { loadPlanReferences, type PlanReference } from './use-plan-reference';
 
 export const PLAN_TREND = 'Jalons qui glissent';
-export const PLAN_TREND_OPEN = 'Jalons qui glissent…';
 /** Au plus autant de références lues, les plus récentes. */
 const REFERENCES_MAX = 12;
 /** Une courbe de plus ne se lirait plus : les autres jalons restent dans le tableau. */
@@ -28,7 +27,7 @@ const LINES: { tone: ChartTone; dashed: boolean }[] = [
 ];
 const HOW =
   'Chaque colonne est une référence du planning, à la date où elle a été enregistrée ; la dernière est le planning d’aujourd’hui. Une courbe qui monte est un jalon qui recule, une courbe qui descend un jalon qui avance, une courbe plate un jalon tenu. ' +
-  'Le glissement se compte en jours du calendrier depuis la première date connue du jalon. Les éléments annulés ou supprimés depuis ne comptent pas, et une étape dont la date n’a jamais changé n’est pas listée.';
+  'Le glissement se compte en jours du calendrier depuis la première date connue du jalon. La fin du planning d’une référence reste celle qu’elle avait alors, même si des éléments ont été découpés, annulés ou supprimés depuis. Un jalon annulé ou supprimé n’est plus listé, et une étape dont la date n’a jamais changé n’est pas listée.';
 
 /** « + 12 j », « − 3 j », « tenu ». */
 export const slipText = (days: number): string => (days === 0 ? 'tenu' : `${days > 0 ? '+' : '−'} ${Math.abs(days).toLocaleString('fr-FR')} j`);

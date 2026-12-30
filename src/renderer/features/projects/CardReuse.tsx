@@ -21,6 +21,7 @@ import { asNew } from '../../../core/domain/happened-fields';
 import { cleanLine } from '../../../core/domain/board-paste';
 import { TEMPLATE_TITLE_MAX } from '../../../core/domain/board-templates';
 import { copyRecipe } from '../../../core/domain/card-copy';
+import { isCreditNote } from '../../../core/procurement/credit-notes';
 import { isCopy } from './copy-text';
 import { planCopyPlacements, readCopySource, type CopyCall } from './views/card-copy-run';
 import { SAVE_BUSY, SAVE_BUTTON, SAVE_CANCEL, SAVE_CONFIRM, SAVE_DONE, SAVE_EMPTY, SAVE_FIELD, SAVE_SAVE_FIRST, SAVE_TITLE, SAVE_TOO_LONG, saveFailed } from './views/kanban-template-messages';
@@ -84,6 +85,7 @@ export function CardReuse({ item, def, projectId, items, dirty, onOpenItem }: { 
   const focusSave = () => actions.current?.querySelector<HTMLElement>('[data-testid="card-reuse-save"]')?.focus();
   /** Enregistre le modèle : la recette de la carte (la même que la copie). Rend la phrase de résultat. */
   const saveTemplate = async (name: string): Promise<string> => {
+    if (isCreditNote(item.fields)) throw new Error('Un avoir ne devient pas un modèle : il s’ajoute depuis sa facture, dans « Achats ».');
     const source = await readCopySource(call as unknown as CopyCall, item, type);
     const recipe = copyRecipe(asNew(def, item), type, source.labels.map((l) => l.name), source.entries);
     const labelNames = [...new Set(recipe.labelNames.map(cleanLine).filter((n) => n !== ''))];

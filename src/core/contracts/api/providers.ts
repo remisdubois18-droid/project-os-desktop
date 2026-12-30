@@ -63,6 +63,8 @@ const optionsSchema = z.strictObject({
   costNote: z.string().trim().max(2000).optional(),
   /** Modèles saisis ou lus, et capacités déclarées ou mesurées. */
   models: z.array(modelEntrySchema).max(500).optional(),
+  /** Transcription : modèle dont le service a refusé la réponse avec les heures (D-1255). */
+  untimedModel: z.string().trim().max(200).optional(),
 });
 export type ProviderOptions = z.infer<typeof optionsSchema>;
 

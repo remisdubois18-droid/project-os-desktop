@@ -19,6 +19,8 @@ import { leftOutSentences, runsheetsRefusedText } from '../project-copy/project-
 import type { CopyCall } from '../project-copy/project-copy-run';
 import { RepeatNotice } from '../status-repeat/RepeatNotice';
 import { TimerNotice } from '../time/StopTimer';
+import { tellMyDay } from '../time/my-day-store';
+import { MARKS_LEFT } from './carry-over';
 import { moveRefusal, performTransfer, readTransferSource, sourceTransferRefusal, transferPlan, undoTransfer, type TransferDone, type TransferSource } from './transfer-run';
 
 export const TRANSFER_ENTRY = 'Vers un autre projet…';
@@ -52,7 +54,7 @@ export function transferNotes(mode: TransferMode, t: TransferPlan | null): strin
   const s = t?.plan.skipped;
   return [
     mode === 'move'
-      ? 'Les commentaires, les pièces jointes, le temps passé et l’historique restent avec l’élément d’origine, dans la corbeille de ce projet.'
+      ? 'Les commentaires, les pièces jointes, le temps passé, l’historique et ses dates dans les variantes du planning restent avec l’élément d’origine, dans la corbeille de ce projet.'
       : 'Les commentaires, les pièces jointes, le temps passé et l’historique ne sont pas copiés. Chaque copie commence au statut de départ, cases décochées.',
     ...(t && t.lost.length > 0 ? [`Sans place dans l’autre projet, donc non repris : ${t.lost.map((l) => `« ${l} »`).join(', ')}.`] : []),
     ...(s && s.linksOutside > 0 ? [`${plural(s.linksOutside, 'dépendance', 'dépendances')} avec des éléments qui ne partent pas : non ${s.linksOutside > 1 ? 'reprises' : 'reprise'}.`] : []),
@@ -63,6 +65,7 @@ export function transferNotes(mode: TransferMode, t: TransferPlan | null): strin
     ...(t && t.runsheetsStay > 0 ? [`${plural(t.runsheetsStay, 'déroulé déjà lancé reste', 'déroulés déjà lancés restent')} dans ce projet : ${t.runsheetsStay > 1 ? 'ils racontent' : 'il raconte'} ce qui s’est passé.`] : []),
     ...(t && t.bookings.length > 0 ? [`${plural(t.bookings.length, 'réservation suit', 'réservations suivent')}, à la même heure.`] : []),
     ...(t && t.bookingsStay > 0 ? [mode === 'copy' ? `${plural(t.bookingsStay, 'réservation reste', 'réservations restent')} à l’élément d’ici : la copie n’en a pas.` : `${plural(t.bookingsStay, 'réservation reste', 'réservations restent')} au nom de ce projet : vous ne pouvez pas ${t.bookingsStay > 1 ? 'les' : 'la'} changer.`] : []),
+    ...(t && t.sharesLeft > 0 ? [`${plural(t.sharesLeft, 'élément est partagé', 'éléments sont partagés')} entre plusieurs personnes : l’autre projet ne garde que ${t.sharesLeft > 1 ? 'leur' : 'son'} responsable.`] : []),
     ...(t && t.archivedLeft > 0 ? [`${plural(t.archivedLeft, 'sous-élément archivé n’est pas copié', 'sous-éléments archivés ne sont pas copiés')}.`] : []),
     ...(t && t.pointing > 0 ? [`${plural(t.pointing, 'élément qui reste ici désigne un élément qui part : ce lien sera perdu', 'éléments qui restent ici désignent un élément qui part : ces liens seront perdus')}.`] : []),
     ...(t && t.statusReset > 0 ? [`${plural(t.statusReset, 'élément reprendra', 'éléments reprendront')} au statut de départ : l’autre projet n’a pas ce statut.`] : []),
@@ -78,6 +81,7 @@ export function doneText(done: TransferDone, projectName: string): string {
     done.statusLeft > 0 ? `${plural(done.statusLeft, 'statut n’a pas pu être remis', 'statuts n’ont pas pu être remis')} : l’autre projet demande un motif ou une information.` : '',
     runsheetsRefusedText(done.plan.runsheetsRefused),
     done.bookingsLeft > 0 ? `${plural(done.bookingsLeft, 'réservation est restée', 'réservations sont restées')} au nom du projet de départ.` : '',
+    done.marksLeft > 0 ? MARKS_LEFT : '',
     ...leftOutSentences(done.peopleLeftOut),
   ].filter(Boolean).join(' ');
 }
@@ -105,7 +109,10 @@ function TransferForm({ projectId, itemIds, onClose, onMoved, openMoved, source 
   const verb = mode === 'move' ? 'Déplacer' : 'Copier';
 
   const undo = (done: TransferDone) => void undoTransfer(atomic, done).then(
-    () => toast.success('C’est annulé.'),
+    () => {
+      tellMyDay();
+      toast.success('C’est annulé.');
+    },
     (e: unknown) => toast.error('Rien n’a été annulé', [(e as Error).message]),
   );
   const submit = async () => {
@@ -114,6 +121,7 @@ function TransferForm({ projectId, itemIds, onClose, onMoved, openMoved, source 
     setError('');
     try {
       const done = await performTransfer(callAny, atomic, projectId, targetId, { mode, itemIds, types });
+      tellMyDay();
       const open = () => navigate({ kind: 'project', projectId: targetId, itemId: done.made[0]!.id });
       onClose();
       if (mode === 'move') onMoved?.();

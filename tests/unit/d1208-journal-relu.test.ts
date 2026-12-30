@@ -48,6 +48,8 @@ const SANS_EFFET: Readonly<Record<string, number>> = {
   'modules/flows/service.ts': 2,
   // Annuler un déplacement remet une date déjà écrite sur la ligne ; une réservation annulée avec sa réunion se propose, elle ne revient pas seule.
   'modules/bookings/service.ts': 2,
+  // Textes écrits par l'assistant : la ligne se trouve par l'identifiant gardé sur cet ordinateur, pour marquer un document produit.
+  'modules/providers/ai-texts.ts': 1,
   // Import défait, d'après des lignes propres à cet ordinateur.
   'modules/imports/service-base.ts': 1,
   // Accords, versions de méthode, fiches : lignes sans projet, qui ne voyagent pas.
@@ -56,7 +58,7 @@ const SANS_EFFET: Readonly<Record<string, number>> = {
   'modules/projectcopy/take-over.ts': 3, 'modules/projectfile/common-state.ts': 1, 'modules/projectfile/refresh.ts': 1, 'modules/projectfile/update.ts': 5, 'modules/projectfile/verify.ts': 2,
   // Échange de l'équipe lui-même, effacements, rangement des fichiers : la ligne sert de repère, pas de preuve.
   'modules/team/changes/arrange.ts': 3, 'modules/team/changes/arrival.ts': 1, 'modules/team/changes/capture.ts': 1, 'modules/team/changes/engine.ts': 1, 'modules/team/changes/set-aside.ts': 1,
-  'modules/team/files/provenance.ts': 1, 'modules/team/rights/journal.ts': 1, 'modules/reports/migrations.ts': 1, 'modules/trash/files.ts': 1, 'modules/trash/purge-project.ts': 1,
+  'modules/team/files/provenance.ts': 1, 'modules/team/rights/journal.ts': 1, 'modules/reports/migrations.ts': 1, 'modules/trash/files.ts': 1, 'modules/trash/purge-project.ts': 1, 'modules/trash/purge.ts': 1,
   'workspace/orphan-files.ts': 1, 'workspace/share-run.ts': 2,
 };
 

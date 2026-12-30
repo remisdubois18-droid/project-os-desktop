@@ -5,8 +5,8 @@
  *
  * Règles : pièces supprimées absentes ; pièces annulées (catégorie `cancelled`) exclues ; devis jamais comptés (un devis
  * n'engage rien) ; une ligne est retenue si le champ `budgetLineField` vise un objet non supprimé du type `refType` de ce
- * champ (type validé par la configuration comme ligne budgétaire de `modules.finance`) ; sinon la pièce est « liée à
- * aucune ligne ». Calcul à la lecture : aucune valeur saisie d'une ligne n'est lue ni remplacée.
+ * champ (type validé par la configuration comme ligne budgétaire de `modules.finance`) ; une facture sans ligne prend celle de sa
+ * commande (D-1219) ; sinon la pièce est « liée à aucune ligne ». Calcul à la lecture : aucune valeur saisie d'une ligne n'est lue ni remplacée.
  *
  * Étape 4 (D-270, réponses 3 et 6 ; D-271, réponse 10 ; demande BAO-8-D15) : chaque source porte la date de la pièce
  * (`dateField`) et, pour une facture, sa date de paiement (`paymentDateField`) ; `null` si vide, illisible ou non désignée.
@@ -22,22 +22,33 @@ import { isIsoDate } from '../domain/dates';
 import { findState, findType, findWorkflow } from '../domain/method-model';
 import { plural } from '../domain/text';
 import { formatMoney, roundAmount } from '../finance/format';
-import { invoiceAmounts, num, orderPending } from './amounts';
+import { amountRoundings, invoiceAmounts, num, orderPending } from './amounts';
 import { procurementCurrency } from './compute';
+import { isCreditNote, priceCredits, type Billed } from './credit-notes';
 import { installmentsOf, installmentsTotal } from './payments';
-import { trackedCurrency, trackedItems, type Vat } from '../vat';
+import { convertedIds, sumRoundings, trackedCurrency, trackedItems, type Vat, type VatRoundings } from '../vat';
 
 /** `vat` (D-1151) : pièces dans la base du suivi, chacune avec sa propre TVA ; `null` : telles qu'écrites. */
 export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementConfigState, raw: Item[], vat: Vat | null = null): ProcurementBudgetFeed {
   const config = state.config;
-  if (!config) return { configured: false, lines: [], unattached: [] };
+  if (!config) return { configured: false, lines: [], unattached: [], unattachedPaid: [] };
   const items = trackedItems(def, raw, vat);
+  const turned = convertedIds(def, raw, vat);
   const currency = trackedCurrency(procurementCurrency(def, config), vat);
   const live = items.filter((i) => !i.deletedAt);
   const byId = new Map(live.map((i) => [i.id, i]));
   const cfgOf = new Map((config.pieces ?? []).filter((c) => c.kind !== 'quote' && findType(def, c.typeKey)).map((c) => [c.typeKey, c]));
-  const lines = new Map<string, { sources: ProcurementFeedSource[]; empty: number; unknown: number; labels: Set<string> }>();
+  const lines = new Map<string, { sources: ProcurementFeedSource[]; empty: number; unknown: number; converted: VatRoundings[]; billed: Billed[]; byOrder: number; labels: Set<string> }>();
   const unattached: ProcurementFeedSource[] = [];
+  const unattachedPaid: ProcurementBudgetFeed['unattachedPaid'] = [];
+  /** Champ de la ligne d'une pièce, et la ligne non supprimée qu'il désigne. */
+  const ownLine = (i: Item) => {
+    const key = cfgOf.get(i.typeKey)?.budgetLineField;
+    const field = key ? findType(def, i.typeKey)?.fields.find((f) => f.key === key) : undefined;
+    const target = field ? i.fields[field.key] : undefined;
+    const line = typeof target === 'string' ? byId.get(target) : undefined;
+    return { field, line: line && field?.refType && line.typeKey === field.refType ? line : undefined };
+  };
 
   for (const i of live) {
     const cfg = cfgOf.get(i.typeKey);
@@ -67,16 +78,30 @@ export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementC
       ...(partial.length === 0 || rest.amount !== 0 ? [rest] : []),
       ...(parts.retention > 0 ? [{ ...source, amount: parts.retention, paidDate: isIsoDate(released) ? released : null }] : []),
     ];
-    const lineField = cfg.budgetLineField ? type?.fields.find((f) => f.key === cfg.budgetLineField) : undefined;
-    const target = lineField ? i.fields[lineField.key] : undefined;
-    const line = typeof target === 'string' ? byId.get(target) : undefined;
-    if (!line || !lineField?.refType || line.typeKey !== lineField.refType) {
+    const mine = ownLine(i);
+    const ordered = cfg.kind === 'invoice' && cfg.orderField ? i.fields[cfg.orderField] : undefined;
+    const order = typeof ordered === 'string' && !mine.line ? byId.get(ordered) : undefined;
+    const ofOrder = order && cfgOf.get(order.typeKey)?.kind === 'order' ? ownLine(order) : undefined;
+    const line = mine.line ?? ofOrder?.line;
+    if (!line) {
       unattached.push(...own);
+      const paid = own.reduce((n, s) => roundAmount(n + (s.paidDate ? s.amount : 0)), 0);
+      // Une méthode qui ne relie pas ses factures au budget n'a rien à signaler.
+      if (cfg.kind === 'invoice' && paid !== 0 && (mine.field || ofOrder?.field)) unattachedPaid.push({ itemId: i.id, amount: paid });
       continue;
     }
-    const entry = lines.get(line.id) ?? { sources: [], empty: 0, unknown: 0, labels: new Set<string>() };
+    const entry = lines.get(line.id) ?? { sources: [], empty: 0, unknown: 0, converted: [], billed: [], byOrder: 0, labels: new Set<string>() };
     entry.sources.push(...own);
+    // Arrondis : montant, acomptes, pénalités ; tant que le reste n'est pas payé, chaque somme payée en TTC sur un suivi en HT.
+    const written = turned.has(i.id) ? amountRoundings(cfg, i.fields) : 0;
+    if (cfg.kind === 'order') entry.converted.push({ committed: written });
+    else {
+      const apart = parts.retention > 0 && isIsoDate(paid) !== isIsoDate(released) && written > 0 ? 1 : 0;
+      entry.converted.push({ actual: (isIsoDate(paid) ? written : vat?.tracked === 'ht' ? partial.length : 0) + apart, ...(isCreditNote(i.fields) ? { credited: written } : {}) });
+      entry.billed.push({ amount: parts.net ?? 0, credit: isCreditNote(i.fields), orderId: typeof ordered === 'string' ? ordered : null });
+    }
     if (amount === null) entry.empty++;
+    if (!mine.line) entry.byOrder++;
     if (cfg.kind === 'invoice' && !cfg.paymentDateField) entry.unknown++;
     entry.labels.add(type?.fields.find((f) => f.key === cfg.amountField)?.label ?? 'Montant');
     lines.set(line.id, entry);
@@ -100,12 +125,18 @@ export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementC
       `facturé selon les pièces : ${formatMoney(actual)} ${currency} (${plural(invoiceCount, 'facture non annulée liée', 'factures non annulées liées')}), dont payé : ${paidText}`,
       `d’après ${[...e.labels].map((x) => `« ${x} »`).join(' et ')} des pièces`,
     ];
+    if (e.byOrder) parts.push(plural(e.byOrder, 'facture rattachée par sa commande', 'factures rattachées par leur commande'));
+    const credited = priceCredits(e.billed);
+    if (credited > 0) parts.push(`avoirs qui baissent le prix : ${formatMoney(credited)} ${currency}, ni attendus ni à payer`);
     if (e.empty) parts.push(`${plural(e.empty, 'pièce sans montant comptée', 'pièces sans montant comptées')} pour 0`);
-    return { lineId, committed, actual, paid, paidUnknownCount: e.unknown, sources, explanation: `${parts.join(' ; ')}. Montants saisis gardés sur la ligne ; les pièces liées comptent à leur place.` };
+    const converted = sumRoundings(e.converted);
+    return { lineId, committed, actual, paid, paidUnknownCount: e.unknown, ...(converted ? { converted } : {}), ...(credited > 0 ? { credited } : {}), sources, explanation: `${parts.join(' ; ')}. Montants saisis gardés sur la ligne ; les pièces liées comptent à leur place.` };
   });
   out.sort((a, b) => (byId.get(a.lineId)?.ref ?? '').localeCompare(byId.get(b.lineId)?.ref ?? '', 'fr', { numeric: true }));
   unattached.sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
-  return { configured: true, lines: out, unattached };
+  const refOf = (id: string) => byId.get(id)?.ref ?? '';
+  unattachedPaid.sort((a, b) => refOf(a.itemId).localeCompare(refOf(b.itemId), 'fr', { numeric: true }));
+  return { configured: true, lines: out, unattached, unattachedPaid };
 }
 
 /**
@@ -121,8 +152,10 @@ export function toBudgetExtra(feed: ProcurementBudgetFeed): BudgetExtra {
       paid: l.paid ?? 0,
       paidUnknownCount: l.paidUnknownCount ?? 0,
       explanation: l.explanation,
+      ...(l.converted ? { converted: l.converted } : {}),
+      ...(l.credited ? { credited: l.credited } : {}),
       sources: l.sources.map((s) => ({ itemId: s.itemId, kind: s.kind, amount: s.amount, date: s.date ?? null, paidDate: s.paidDate ?? null })),
     };
   }
-  return { lines };
+  return { lines, ...(feed.unattachedPaid.length > 0 ? { unattachedPaid: feed.unattachedPaid } : {}) };
 }

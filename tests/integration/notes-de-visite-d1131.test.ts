@@ -147,6 +147,19 @@ describe('retour des notes', () => {
     expect(String((await get(visit.id)).fields.constats)).toContain(`${own}\n\nTemps sec.\nFuite`);
   });
 
+  it('deux points du même texte gardent chacun leur état (D-1257)', async () => {
+    const twice = await make('visite', 'Deux étages', { date_visite: '2026-12-15', constats: writeGrid('', [{ text: 'Éclairage', state: 'todo' }, { text: 'Éclairage', state: 'todo' }, { text: 'Issue', state: 'todo' }]) });
+    const { path } = await app.call('visits.exportSheet', { projectId, visitId: twice.id, withOpen: false, targetPath: join(env.root, 'd.html') });
+    expect([...readFileSync(path, 'utf8').matchAll(/data-point="([^"]*)"/g)].map((m) => m[1])).toEqual(['Éclairage', 'Éclairage (2)', 'Issue']);
+    const back = notes({ visitId: twice.id, notes: '', reserves: [], photos: [], points: [{ text: 'Éclairage (2)', state: 'ko' }] });
+    expect((await app.call('visits.readNotes', { projectId, filePath: put(back) })).points).toEqual([{ text: 'Éclairage (2)', from: 'todo', to: 'ko' }]);
+    await bring(back);
+    const grid = async () => readGrid(String((await get(twice.id)).fields.constats)).points;
+    expect(await grid()).toEqual([{ text: 'Éclairage', state: 'todo' }, { text: 'Éclairage', state: 'ko' }, { text: 'Issue', state: 'todo' }]);
+    await bring({ ...back, points: [{ text: 'Éclairage', state: 'ok' }, { text: 'Éclairage (2)', state: 'ko' }] });
+    expect((await grid()).map((p) => p.state)).toEqual(['ok', 'ko', 'todo']);
+  });
+
   it('dit une réserve corrigée sur le téléphone après son import', async () => {
     await bring(notes());
     const later = notes();
@@ -168,6 +181,15 @@ describe('retour des notes', () => {
     expect(await bring(own)).toMatchObject({ visit: { id: made.id, created: false }, reserves: [], photos: 0 });
     const renamed = await app.call('visits.readNotes', { projectId, filePath: put({ ...own, title: 'Une autre' }) });
     expect(renamed.renamed).toBe('Une autre, 20/12/2026');
+    // Deuxième page ouverte sur la même nouvelle visite : même repère, autres notes (D-1257). Une seule visite, rien en double.
+    const twin = { ...own, title: '', notes: 'Sol propre.', photos: [], reserves: [{ id: mark(12), title: 'Vitre fêlée', place: '', company: '', photos: [] }] };
+    expect((await app.call('visits.readNotes', { projectId, filePath: put(twin) })).renamed).toBeNull();
+    expect((await app.call('visits.readNotes', { projectId, filePath: put({ ...twin, date: '2026-12-21' }) })).renamed).toBe('21/12/2026');
+    const other = await bring(twin);
+    expect(other).toMatchObject({ visit: { id: made.id, created: false }, reserves: [expect.any(String)] });
+    expect(await reserves()).toHaveLength(2);
+    expect((await get(made.id)).fields.constats).toContain('Porte rayée.');
+    expect((await get(made.id)).fields.constats).toContain('Sol propre.');
   });
 
   it('nomme une photo illisible et garde le reste', async () => {

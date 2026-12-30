@@ -12,6 +12,7 @@ import { OtherActions } from '../../../components/OtherActions';
 import { ScreenExportButton } from '../../../components/print/ScreenExportDialog';
 import { ProgressBar } from '../../../components/progress-bar';
 import { plural } from '../../../components/text';
+import { PageExport } from '../../../components/page-actions';
 import { Button, ErrorBanner } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
 import { STATUS_WORD } from '../../projects/project-trash-model';
@@ -44,13 +45,15 @@ export function ProgramSheet({ program: p, rows, goals, today, onBack, onGoal, o
           ← Tous les programmes
         </Button>
         <span className="report-end">
-          <ScreenExportButton
-            testId="programme"
-            title="Exporter le programme"
-            intro={`La fiche du programme « ${p.name} » : chiffres, objectifs et projets.`}
-            fileStem={`Programme ${p.name} ${today}`}
-            onExport={(format, target) => call('documents.exportSheet', { sheet: { kind: 'program', id: p.id }, today, format, targetPath: target.path, overwrite: target.replaceConfirmed })}
-          />
+          <PageExport>
+            <ScreenExportButton
+              testId="programme"
+              title="Exporter le programme"
+              intro={`La fiche du programme « ${p.name} » : chiffres, objectifs et projets.`}
+              fileStem={`Programme ${p.name} ${today}`}
+              onExport={(format, target) => call('documents.exportSheet', { sheet: { kind: 'program', id: p.id }, today, format, targetPath: target.path, overwrite: target.replaceConfirmed })}
+            />
+          </PageExport>
           {!archived && (
             <Button size="sm" onClick={() => setEditing(true)}>
               Modifier
@@ -88,11 +91,11 @@ export function ProgramSheet({ program: p, rows, goals, today, onBack, onGoal, o
         </div>
         <div data-alerte={f.over ? 'blocked' : undefined} className="is-wide">
           <dt>Budget</dt>
-          <dd>{p.envelope === null ? money(main, p.currency) : `${money(main, p.currency)} sur ${money(p.envelope, p.currency)}`}</dd>
+          <dd>{p.envelope === null ? money(main, f.currency) : `${money(main, f.currency)} sur ${money(p.envelope, p.currency)}`}</dd>
           {p.envelope !== null && <ProgressBar done={main ?? 0} counted={p.envelope} />}
           <small>
-            {f.over ? `Enveloppe dépassée de ${money(f.over, p.currency)}. ` : ''}
-            {`Prévu ${money(f.planned, p.currency)}, commandé ${money(f.committed, p.currency)}, payé ${money(f.actual, p.currency)}.`}
+            {f.over ? `Enveloppe dépassée de ${money(f.over, f.overCurrency)}. ` : ''}
+            {`Prévu ${money(f.planned, f.currency)}, commandé ${money(f.committed, f.currency)}, payé ${money(f.actual, f.currency)}.`}
           </small>
           {f.notes.map((n) => (
             <small key={n}>{n}</small>
@@ -141,7 +144,7 @@ export function ProgramSheet({ program: p, rows, goals, today, onBack, onGoal, o
         {mine.length === 0 ? <p className="muted">Aucun projet rattaché.</p> : <ProjectTimeline program={p} rows={mine} today={today} busy={busy} onRemove={archived ? undefined : (r) => void classify(r, null)} />}
       </section>
 
-      <OtherActions testId="programme-gestes">
+      <OtherActions what={archived ? 'Remettre' : 'Mettre de côté'} testId="programme-gestes">
         <Button size="sm" disabled={busy} onClick={() => void run(() => call('portfolio.archiveProgram', { id: p.id, archived: !archived }))}>
           {archived ? 'Remettre ce programme' : 'Mettre ce programme de côté'}
         </Button>

@@ -12,6 +12,8 @@ import { nextRank } from './typing-ledger';
 import { LEAVE_TITLE, windowTyping } from './window-typing';
 
 export const LEAVE_FORM_MESSAGE = 'Des modifications ne sont pas enregistrées. Quitter sans les enregistrer ?';
+export const LEAVE_OR_SAVE_MESSAGE = 'Des modifications ne sont pas enregistrées. Que souhaitez-vous faire ?';
+export const SAVE_AND_LEAVE = 'Enregistrer et quitter';
 
 /** Garde d'un formulaire : `dirty` dit s'il y a quelque chose à perdre ; `save` tente d'enregistrer (facultatif). */
 export interface DirtyGuard {
@@ -67,13 +69,17 @@ export function useLockGuard(dirty: boolean, onLock: LockChoice, save?: () => Pr
 
 let leaving: Promise<boolean> | null = null;
 
-/** La question elle-même, une seule fenêtre à la fois : une demande de plus pendant qu'elle est ouverte reçoit la même réponse. */
-export function askLeaveForm(): Promise<boolean> {
+/**
+ * La question elle-même, une seule fenêtre à la fois : une demande de plus pendant qu'elle est ouverte reçoit la même réponse. `save` :
+ * « Enregistrer et quitter » est proposé aussi.
+ */
+export function askLeaveForm(save?: () => Promise<boolean>): Promise<boolean> {
   leaving ??= askConfirm({
     title: LEAVE_TITLE,
-    message: LEAVE_FORM_MESSAGE,
+    message: save ? LEAVE_OR_SAVE_MESSAGE : LEAVE_FORM_MESSAGE,
     confirmLabel: 'Quitter sans enregistrer',
     cancelLabel: 'Continuer la saisie',
+    ...(save ? { save: { label: SAVE_AND_LEAVE, run: save } } : {}),
   }).finally(() => {
     leaving = null;
   });
@@ -98,19 +104,30 @@ export function sendsDone(): Promise<unknown> | null {
   return Promise.race([Promise.allSettled([...sends]), new Promise((r) => (timer = setTimeout(r, SENDS_WAIT_MS)))]).finally(() => clearTimeout(timer));
 }
 
+/** Enregistre toutes les saisies de l'écran ; vrai si toutes sont parties. */
+export async function saveDirtyGuards(): Promise<boolean> {
+  let saved = true;
+  for (const g of dirtyGuards()) saved = ((await g.save?.().catch(() => false)) ?? false) && saved;
+  return saved;
+}
+
+/** « Enregistrer et quitter » n'est proposé que si chaque saisie sait s'enregistrer, comme à la fermeture de l'application. */
+const askLeaveGuards = (canSave: boolean): Promise<boolean> => askLeaveForm(canSave && !windowTyping() && dirtyGuards().every((g) => g.save) ? saveDirtyGuards : undefined);
+
 /**
  * Confirmation de sortie, dans la fenêtre de l'application (W5-1) : aucune fenêtre quand rien n'est à perdre. `true` = quitter,
- * `false` = continuer.
+ * `false` = continuer. `canSave` faux : la suite part de ce qui était affiché avant l'enregistrement (reprendre une ancienne version, retirer) ;
+ * le service la refuserait, « Enregistrer et quitter » n'est pas proposé.
  */
-export function confirmLeaveGuards(): Promise<boolean> {
+export function confirmLeaveGuards(canSave = true): Promise<boolean> {
   if (dirtyGuards().length === 0) return Promise.resolve(true);
   const sending = sendsDone();
-  return sending ? sending.then(() => dirtyGuards().length === 0 || askLeaveForm()) : askLeaveForm();
+  return sending ? sending.then(() => dirtyGuards().length === 0 || askLeaveGuards(canSave)) : askLeaveGuards(canSave);
 }
 
 /** Fait `go` seulement si la personne accepte de quitter (ou si rien n'est à perdre) ; sinon l'écran et la saisie restent intacts. */
-export function afterLeaveGuards(go: () => void): void {
-  void confirmLeaveGuards().then((ok) => {
+export function afterLeaveGuards(go: () => void, canSave = true): void {
+  void confirmLeaveGuards(canSave).then((ok) => {
     if (ok) go();
   });
 }
@@ -169,11 +186,15 @@ export function useFormDraft<T>(initial: T, save?: () => Promise<boolean>): Form
   const [base, setBase] = useState<T>(initial);
   const [value, setValue] = useState<T>(initial);
   const dirty = JSON.stringify(value) !== JSON.stringify(base);
-  useDirtyGuard(dirty, save);
+  // Enregistré : propre tout de suite, sans attendre le rendu suivant (l'écran peut changer de page juste après).
+  const clean = useRef(false);
+  clean.current = false;
+  useDirtyGuard(() => dirty && !clean.current, save);
   const valueRef = useRef(value);
   valueRef.current = value;
   const reset = useCallback((next?: T) => {
     const v = next === undefined ? valueRef.current : next;
+    clean.current = true;
     setBase(v);
     setValue(v);
   }, []);

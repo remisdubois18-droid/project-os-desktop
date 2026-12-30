@@ -1,0 +1,28 @@
+@layer ecrans {
+/* Abaques (D-1345) : la grille à remplir, et la même grille où l'on choisit pour estimer. */
+.abacus-unit { max-width: 420px; }
+.abacus-unit .form-field { margin: 0; }
+.abacus-scroll { overflow-x: auto; }
+.abacus-grid { border-collapse: collapse; }
+.abacus-grid th, .abacus-grid td { padding: 6px; border: 1px solid var(--border); text-align: left; vertical-align: middle; }
+.abacus-grid thead th, .abacus-grid tbody th { background: var(--surface-2); font-weight: var(--weight-strong); }
+.abacus-grid td input { width: 110px; text-align: right; }
+.abacus-head { display: flex; gap: 2px; align-items: center; }
+.abacus-head input { min-width: 110px; }
+.abacus-grid tbody .abacus-head input { min-width: 170px; }
+.abacus-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+/* Estimer. */
+.estimate-link { margin: 4px 0 0; }
+.estimate-dialog { display: grid; gap: 16px; }
+.estimate-dialog > * { margin: 0; }
+.estimate-dialog .form-field { margin: 0; }
+.estimate-pick { min-width: 84px; min-height: 34px; padding: 4px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-btn); background: var(--surface); color: inherit; font: inherit; cursor: pointer; }
+.estimate-pick:hover { border-color: var(--primary); }
+.estimate-pick[aria-pressed='true'] { border-color: var(--action); background: var(--action); color: var(--on-action); font-weight: var(--weight-strong); }
+.estimate-lines { display: grid; gap: 6px; padding: 0; list-style: none; }
+.estimate-lines li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.estimate-lines input { width: 84px; }
+.estimate-lines strong { margin-inline-start: auto; }
+.estimate-total { font-size: var(--size-lead); }
+.estimate-hours { max-width: 180px; }
+}

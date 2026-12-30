@@ -154,11 +154,13 @@ export const GUARDED_PATH_PARAMS: Readonly<Record<string, Readonly<Record<string
   'imports.recordDocuments': { directory: RD },
   // Autres lectures et exports
   'cardfile.add': { sourcePath: R },
+  'procurement.readInvoice': { sourcePath: R },
   'meetings.addAttachment': { sourcePath: R },
   'meetings.exportMinutes': { targetPath: W },
   'meetings.exportBriefing': { targetPath: W },
   'recordings.importAudio': { sourcePath: R },
   'recordings.importTranscript': { sourcePath: R },
+  'recordings.exportAudio': { targetPath: W },
   'providers.transcribe': { localWavPath: R },
   'providers.localModelImport': { directory: RD },
   'survey.readForm': { filePath: R },

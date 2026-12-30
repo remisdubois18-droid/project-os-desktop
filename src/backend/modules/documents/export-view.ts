@@ -5,6 +5,7 @@
  * (`core/domain/csv.ts`). Toute valeur est écrite comme du texte (jamais une formule).
  */
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
+import { markAiFile } from '../../workspace/ai-mark';
 import { PosError } from '../../../core/contracts/errors';
 import { editSheetXml, minimalWorkbook } from '../../../core/connectors/xlsx-sheet';
 import { csvVerbatim, toCsv } from '../../../core/domain/csv';
@@ -135,6 +136,7 @@ export async function exportView(ctx: ModuleContext, p: ApiParams<'documents.exp
       const parts = odsTablePackage(sheetNameOf(view.label), header, sheetRows, dress);
       content = packageBytes(parts.map((x) => ({ name: x.name, data: Buffer.from(x.text, 'utf8') })), ODF_WRITE.first, ODF_WRITE.stored);
     }
+    if (typeof content !== 'string') content = markAiFile(session, content);
     written = writeExportFile(target, content, 'Le fichier de la vue n’a pas pu être écrit à cet emplacement.');
   } catch (e) {
     if (PosError.is(e)) throw e;

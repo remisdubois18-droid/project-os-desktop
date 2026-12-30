@@ -134,7 +134,7 @@ export interface ProjectTab {
   /** Onglet affiché seulement si la méthode du projet le permet (ex. un type de trait `meeting`). */
   isAvailable(ctx: ProjectContext): boolean;
   render(ctx: ProjectContext): ReactNode;
-  /** Types d'élément que crée le bouton principal quand la rubrique est affichée (UX-N07), dans l'ordre de préférence. */
+  /** Types d'élément que crée le bouton principal quand la rubrique est affichée (UX-N07), dans l'ordre de préférence ; les suivants viennent en tête d'« Autre élément… » (D-1289). */
   createTypes?(ctx: ProjectContext): readonly string[];
 }
 
@@ -250,6 +250,7 @@ export interface ItemFieldMarksContext {
   projectId: string;
   item: Item;
   type: ObjectTypeDef;
+  def: MethodDefinition;
   /** Chantier IA-ANON (relance 1) : vrai si la fiche a des modifications non enregistrées (le module peut alors bloquer une écriture). */
   dirty?: boolean;
   /** ERG-12 (audit du 21/12/2026) : ce que la fiche sait déjà du projet ; absent quand la fiche ne peut pas ouvrir une autre fiche. */
@@ -262,6 +263,8 @@ export interface ItemFieldMarks {
   order: number;
   /** ERG-12 : `status`, juste après le statut ; absent, près de l'historique. */
   placement?: 'status';
+  /** D-1293 : encart fait d'abord d'un bouton ; ceux qui se suivent tiennent sur une ligne. */
+  row?: true;
   render(ctx: ItemFieldMarksContext): ReactNode;
   /** Chantier IA-ANON (relance 1) : marque rendue **à côté d'un champ** de la fiche (facultatif ; rien si le module n'a rien à dire). */
   renderField?(ctx: ItemFieldMarksContext & { fieldKey: string }): ReactNode;
@@ -282,6 +285,8 @@ export interface MeetingPanel {
   order: number;
   /** À côté de l'horaire et du lieu, toujours visible ; sinon, dans le bloc replié de l'enregistrement. */
   withPlace?: true;
+  /** En tête de la réunion, au-dessus des onglets : ce qui attend une décision (D-1258). */
+  top?: true;
   render(ctx: MeetingPanelContext): ReactNode;
 }
 

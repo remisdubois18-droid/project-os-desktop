@@ -157,14 +157,14 @@ test('clavier seul : Ctrl + K, saisie, Tab dans l’ordre, flèches, Entrée ; �
   await expect(field(page)).toBeFocused();
   await field(page).fill('déménagement');
   await announces(page, '3 résultats');
-  // Ordre de tabulation : champ, les quatre critères et « Enregistrer » (D-600), la liste (un seul arrêt), « Chercher dans le guide » (D-813), puis « Plus de critères »
+  // Ordre de tabulation : champ, les quatre critères et « Enregistrer » (D-600), la liste (un seul arrêt), « Rechercher dans le guide » (D-813), puis « Plus de critères »
   // (NOV-16 : après les résultats) : projet, mots à écarter, ordre, archivées, corbeille. Les flèches mènent à la liste depuis le champ.
   const d = dialog(page);
   const stops = [
     ...['Type', 'Statut', 'Responsable', 'Échéance'].map((name) => d.getByRole('combobox', { name, exact: true })),
     d.getByRole('button', { name: 'Enregistrer cette recherche' }),
     d.getByRole('listbox'),
-    d.getByRole('button', { name: /^Chercher dans le guide/ }),
+    d.getByRole('button', { name: /^Rechercher dans le guide/ }),
     d.locator('[data-search-criteria] > summary'),
     d.getByLabel('Projet', { exact: true }),
     d.getByLabel('Sans les mots'),
@@ -231,7 +231,7 @@ test('la barre de gauche et les colonnes du Kanban ne changent pas ; le bouton d
   const col = page.locator('.kanban-col').first();
   await expect(col).toBeVisible();
   // Mesure après l'animation d'entrée de la page (D-374) : pendant la translation, la hauteur peut différer d'un centième de pixel.
-  const animationsFinies = () => page.evaluate('Promise.all(document.getAnimations().map((a) => a.finished)).then(() => true)');
+  const animationsFinies = () => page.evaluate('Promise.all(document.getAnimations().filter((a) => a.timeline === document.timeline).map((a) => a.finished)).then(() => true)');
   await animationsFinies();
   const h1 = (await col.boundingBox())!.height;
   await rubrique(page, 'Rechercher');

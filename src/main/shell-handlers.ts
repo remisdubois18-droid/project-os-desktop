@@ -440,6 +440,10 @@ export function createShellHandlers(
       if (!updater) throw new PosError('UNSUPPORTED', 'La mise à jour n’est pas disponible ici.');
       return updater.install(p.version);
     },
+    'shell.cancelUpdateDownload': () => {
+      updater?.cancelDownload();
+      return null;
+    },
   };
 }
 

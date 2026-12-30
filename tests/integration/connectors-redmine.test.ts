@@ -128,7 +128,7 @@ describe('clé absente, refusée, API non activée : message clair, rien n’est
     const id = await createSource();
     const t = await g.app.call('connectors.testRemote', { id });
     expect(t.ok).toBe(false);
-    expect(JSON.stringify(t)).toContain('accès refusé par l’outil (403). Vérifiez le jeton');
+    expect(JSON.stringify(t)).toContain('accès refusé par l’outil (403). Vérifiez les droits de ce compte dans l’outil');
     expect(JSON.stringify(t)).not.toContain(REDMINE_API_KEY);
   });
 });

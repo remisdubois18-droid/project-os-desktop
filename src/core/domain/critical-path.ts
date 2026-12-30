@@ -25,6 +25,7 @@
  */
 import { isIsoDate } from './dates';
 import { dependencyGap, effectiveTiming, lastWorkdayAtOrBefore, linkCalendar, predLateBound, shiftWorkdays, type DependencyType } from './link-timing';
+import { heldDate, type TaskConstraint } from './task-constraint';
 import { workdayGap } from './workday-spans';
 import { MAX_DATE, MIN_DATE, countWorkdays, type WorkCalendar } from './workdays';
 
@@ -40,6 +41,8 @@ export interface CriticalPathTask {
   calendar?: WorkCalendar | null;
   /** Date limite (D-555) : borne la fin au plus tard, donc la marge (négative si la fin prévue la dépasse) ; sans effet sur les dates. */
   deadline?: string | null;
+  /** Contrainte de date (D-555, D-1238) : « au plus tard » et « exactement » bornent la fin au plus tard comme une date limite ; sans effet sur les dates. */
+  constraint?: TaskConstraint | null;
 }
 
 /**
@@ -111,6 +114,7 @@ interface Node {
   milestone: boolean;
   calendar: WorkCalendar | null;
   deadline: string | null;
+  constraint: TaskConstraint | null;
 }
 
 /** Composantes fortement connexes (Tarjan, itératif) : les nœuds d'un cycle (taille > 1, ou boucle sur soi). */
@@ -190,7 +194,7 @@ export function criticalPath(a: CriticalPathInput): CriticalPathResult {
       continue;
     }
     const [start, end] = s <= e ? [s, e] : [e, s];
-    nodes.set(task.id, { id: task.id, start: task.milestone ? end : start, end, milestone: task.milestone === true, calendar: task.calendar ?? null, deadline: isIsoDate(task.deadline) && inRange(task.deadline) ? task.deadline : null });
+    nodes.set(task.id, { id: task.id, start: task.milestone ? end : start, end, milestone: task.milestone === true, calendar: task.calendar ?? null, deadline: isIsoDate(task.deadline) && inRange(task.deadline) ? task.deadline : null, constraint: task.constraint ?? null });
     order.push(task.id);
   }
 
@@ -277,6 +281,10 @@ export function criticalPath(a: CriticalPathInput): CriticalPathResult {
     };
     if (n.deadline !== null) tighten(n.deadline);
     const startBounds: (string | null)[] = [];
+    // Date qu'une contrainte ne laisse pas dépasser : sur la fin, ou sur le début (reporté sur la fin par la durée, plus bas).
+    const held = n.constraint ? heldDate(n.constraint, c) : null;
+    if (held !== null && (n.constraint!.type === 'fnlt' || n.constraint!.type === 'mfo')) tighten(held);
+    if (held !== null && (n.constraint!.type === 'snlt' || n.constraint!.type === 'mso')) startBounds.push(held);
     for (const e of out.get(id) ?? []) {
       const s = nodes.get(e.succ)!;
       const b = predLateBound(linkCal(e), e.type, e.lag, n, s, { start: ls.get(e.succ)!, end: lf.get(e.succ)! });

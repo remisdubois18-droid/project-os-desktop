@@ -21,7 +21,7 @@
  * déjà posé (trace) : aucun bouton, la phrase le dit ; il refuse aussi le report au budget de la même demande (relecture, R-B). Seul « Confirmer l’effet »
  * écrit ; un seul « Annuler », aussitôt après le geste, comme le report. L'écran n'appelle jamais `finance.budget` (D-267).
  */
-import { trackedEnvelope, vatOf } from '../../../core/vat';
+import { trackedCurrency, trackedEnvelope, vatOf } from '../../../core/vat';
 import { MoreHelp } from '../../components/MoreHelp';
 import { useRef, useState, type ReactNode } from 'react';
 import { budgetLineParams, budgetReportAmount, budgetVariances, missingAsked, savingAmount, type BudgetDecision, type BudgetRefusal } from '../../../core/changes/report-budget';
@@ -536,14 +536,14 @@ export function BudgetReportSection({ ctx, rows, trashed = [] }: { ctx: ProjectC
         />
       )}
       {approved.length > 0 && reported.data && savingLinks.data && (
-        <BudgetVarianceBlock comparison={readFailed(initial) ? null : initial.data} decisions={decisions.map((d) => ({ ...d, amount: trackedEnvelope(vatOf(ctx.project.fields), d.amount) }))} currency={setup.currency} />
+        <BudgetVarianceBlock comparison={readFailed(initial) ? null : initial.data} decisions={decisions.map((d) => ({ ...d, amount: trackedEnvelope(vatOf(ctx.project.fields), d.amount) }))} currency={trackedCurrency(setup.currency, vatOf(ctx.project.fields))} />
       )}
       <p role="status" aria-live="polite" data-changes="budget-message">
         {message.text}
         {message.undo && (
           <>
             {' '}
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => void undo()} data-testid="changes-budget-undo">
+            <Button size="sm" disabled={busy} onClick={() => void undo()} data-testid="changes-budget-undo">
               Annuler
             </Button>
           </>
@@ -554,7 +554,7 @@ export function BudgetReportSection({ ctx, rows, trashed = [] }: { ctx: ProjectC
         {savingMessage.undo && (
           <>
             {' '}
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => void undoSaving()} data-testid="changes-saving-undo">
+            <Button size="sm" disabled={busy} onClick={() => void undoSaving()} data-testid="changes-saving-undo">
               Annuler
             </Button>
           </>

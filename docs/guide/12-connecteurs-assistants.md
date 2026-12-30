@@ -114,6 +114,12 @@ Le tableau s’ouvre seul quand une connexion demande un geste.
 - **Fin du jeton** garde la date de fin du jeton ou du mot de passe : Project OS vous prévient quatorze jours avant.
 - **Me prévenir d’un changement** relit la connexion à l’ouverture de Project OS, puis environ toutes les trente minutes, coffre
   déverrouillé. Si elle a changé, un avis s’affiche dans **Rappels**. Rien n’est appliqué : c’est vous qui comparez, ou cliquez **J’ai vu**.
+- **Pas encore enregistrée sur cet ordinateur** : Project OS ne contacte un fichier ou un serveur que si vous l’avez choisi sur ce poste. C’est le
+  cas d’un Espace de travail venu d’un autre ordinateur, et de vos connexions d’avant la version 0.10.11. Cliquez **Modifier**, vérifiez que
+  l’adresse est bien la vôtre, puis **Enregistrer la connexion**.
+- **Agendas et outils à reconnecter**, dans **Rappels** : le mot de passe ou le jeton est refusé. Project OS ne le redonne plus tout seul, pour
+  ne pas bloquer votre compte. Saisissez le nouveau : la surveillance reprend, et ce qui a changé entre-temps est annoncé. **Ne plus surveiller**
+  écarte l’avis.
 
 Quand un élément ne peut pas être lu, il est nommé avec la raison et les autres sont lus quand même.
 
@@ -330,12 +336,12 @@ retour `http://127.0.0.1/project-os`. Il vous remet l’identifiant et le secret
 - **À demander à l’administrateur** : activer l’API REST et la connexion avec un jeton externe, dans Configuration, Générale, API.
 - **À lui demander aussi** : un client d’API qui accepte l’adresse de votre poste, et son jeton d’application s’il en existe un.
 - **Votre clé** : dans GLPI, Mes préférences, onglet « Clés d’accès distant », « Jeton d’API ».
-- **Adresse** : celle de GLPI dans votre navigateur, par exemple `https://glpi.mon-organisation.fr`.
+- **Adresse** : celle de GLPI dans votre navigateur, par exemple `https://glpi.mon-organisation.fr`. Une page copiée avec elle est retirée.
 
 **À savoir :**
 
 - La clé et le jeton d’application se saisissent ensemble, après la création. Pour changer l’un, ressaisissez les deux.
-- **0 ticket lu.** Vérifiez le numéro du projet : un numéro inconnu ne donne pas d’erreur.
+- **« Rien n’a été trouvé ».** Vérifiez le numéro du projet : pour GLPI, un numéro inconnu n’est pas une erreur.
 - GLPI 9.5 ne convient pas : passez par l’import d’un fichier.
 
 ## GitLab
@@ -504,6 +510,8 @@ Vous pouvez aussi vous connecter avec un compte Google ou Microsoft, sans mot de
 - Le mot de passe reste dans le coffre de ce poste. Si vous n’avez pas encore de coffre, Project OS vous propose de le créer.
 - La liaison avec un serveur extérieur est toujours chiffrée (TLS ou STARTTLS).
 - Un message d’erreur dit la cause : certificat non reconnu, identifiant ou mot de passe refusé, destinataire refusé par le serveur.
+- Si la **Sécurité IMAP** ou **SMTP** choisie n’est pas la bonne, le message dit laquelle prendre. Elle se choisit à la création : retirez le
+  compte, puis recréez-le.
 
 ### Lire les messages et en tirer une action
 
@@ -762,7 +770,9 @@ Acceptez dans cette page. Un modèle est choisi et essayé tout seul.
 **Clé API.** Choisissez le **Service**, collez la clé, puis **Vérifier la clé**. Un modèle est proposé, que vous pouvez changer.
 Avec une clé gratuite, Google peut réutiliser vos textes.
 
-**IA du poste.** Choisissez le **Logiciel**, démarrez-le, puis cliquez sur **Détecter**.
+**IA du poste.** Choisissez le **Logiciel**, démarrez-le, puis cliquez sur **Détecter**. Le premier essai peut prendre quelques minutes, le
+temps que le modèle se charge. Si l’écran dit « Trop de texte pour ce modèle », choisissez moins de types d’éléments, ou agrandissez le
+contexte du modèle dans Ollama ou LM Studio.
 
 Les clés et l’accès ChatGPT restent dans le coffre de ce poste. Project OS ne voit jamais vos identifiants Claude.
 Ne donnez jamais une clé ou un mot de passe à quelqu’un, ni dans une conversation.
@@ -919,10 +929,16 @@ Votre projet ne change pas.
 ![Deux propositions à relire : une action à créer, un titre à changer](images/d1140-03-relire.webp)
 
 - Ce qui peut être proposé : un nouvel élément, un titre, une description, une échéance, un responsable ou un état. Pas de suppression.
+- Un lien aussi : « Dans Project OS, propose que A-2 attende A-1 ». L’application peut dire qu’un élément en attend un autre, le bloque, ou lui
+  est simplement relié. **Lien impossible** : ils sont déjà reliés, ou le lien formerait une boucle.
+- Les autres champs de la fiche aussi, dont ceux que vous avez ajoutés : « Mets la priorité de A-2 à haute ». Vous voyez la valeur d’avant et celle
+  d’après. Un texte long, une personne ou un montant demande que sa case soit cochée. Ni calcul, ni fichier, ni champ qui désigne un élément.
+- Pour cela, l’application lit le nom et les choix de ces champs, sans leur valeur. Si vous l’aviez déjà laissée proposer dans une version
+  plus ancienne, redonnez votre accord avec **Changer ce choix…**.
 - Une proposition reste sur votre ordinateur jusqu’à votre accord. L’équipe et le dossier du projet ne la reçoivent pas avant.
 - « Personne 1 » redevient le vrai nom pour vous seul.
 - 50 changements au plus par jour et par projet.
-- Claude lit mais dit qu’il ne peut pas proposer : enregistrez de nouveau le fichier pour Claude et réinstallez-le.
+- Claude lit mais dit qu’il ne peut pas proposer, relier ou remplir un champ : enregistrez de nouveau le fichier pour Claude et réinstallez-le.
 
 ## Assistant « Réunion — actions »
 
@@ -1010,6 +1026,11 @@ jetons envoyés et reçus. Un jeton vaut environ trois quarts d’un mot.
 
 Le remplissage d’un champ, les formules et **Vérifier les réponses** n’y sont pas comptés. Si le service ne donne pas ses chiffres,
 l’écran écrit « Consommation inconnue ».
+
+### Le texte d’une IA dans vos fichiers
+
+Un fichier Word, Excel, PowerPoint ou PDF qui reprend du texte écrit par une IA porte une marque dans ses propriétés. Le
+[chapitre 8](08-documents-modeles.md#un-fichier-qui-contient-du-texte-écrit-par-une-ia) dit ce qu’elle signifie et où la voir.
 
 ### Poser une question sur les méthodes
 
@@ -1141,15 +1162,17 @@ remise en clair sur ce poste, avec les vrais noms.
 
 | Étiquette | Ce qu’elle remplace |
 |---|---|
-| « Personne 1 » | Un nom connu de ce poste, ou un nom écrit après « M. » ou « Mme » |
+| « Personne 1 » | Un nom connu de ce poste, un nom écrit après « M. » ou « Mme », ou un pseudonyme tiré d’un nom connu, comme « @mdurand » |
 | « Courriel 1 », « Téléphone 1 », « Adresse 1 », « IBAN 1 » | Les coordonnées |
 | « Montant A » | Un nombre écrit avec sa devise, ou un montant du budget |
-| « Identifiant 1 » | Un numéro de sécurité sociale, une plaque d’immatriculation, un poste téléphonique, une date de naissance annoncée |
+| « Identifiant 1 » | Un numéro de sécurité sociale, une plaque d’immatriculation, un poste téléphonique, une date de naissance ou un numéro de titre d’identité annoncés |
 | « Santé 1 » | Une mention de santé courante, comme « arrêt maladie » |
-| « Secret 1 » | Un mot de passe ou une clé annoncés |
+| « Secret 1 » | Un mot de passe, une clé ou un code de Wi-Fi annoncés ; un code de porte ou d’alarme s’il porte un chiffre |
 
 Les noms connus sont le vôtre et ceux de la **Liste des personnes**, avec leurs autres écritures. S’y ajoutent les noms du projet : champs
-« personne » et auteurs des éléments. Les participants et les intervenants des réunions sont remplacés par leur nom entier seulement.
+« personne » et auteurs des éléments. Le titre d’une partie prenante ou d’un membre compte aussi, comme les champs longs « Participants »
+ou « Contacts » : écrivez-y prénom et nom, car un prénom seul n’est pas reconnu. Un fournisseur est remplacé par son nom entier
+seulement, s’il est écrit comme celui d’une personne. Les participants et les intervenants des réunions sont remplacés par leur nom entier seulement.
 
 ### Relire ce qui part
 
@@ -1427,8 +1450,8 @@ Pour Nextcloud ou WebDAV, **Retirer le dossier** efface le mot de passe de ce po
 
 ## Envoyer un message dans un canal de discussion
 
-Prévenez une équipe dans Microsoft Teams, Slack, Mattermost, Rocket.Chat, Google Chat ou Discord. Project OS écrit dans le canal, mais
-ne le lit jamais.
+Prévenez une équipe dans Microsoft Teams, Slack, Mattermost, Rocket.Chat, Google Chat, Discord, ou dans un autre outil. Project OS écrit
+dans le canal, mais ne le lit jamais.
 
 ### Relier le canal
 
@@ -1439,6 +1462,8 @@ ne le lit jamais.
 
 Votre service informatique doit parfois autoriser cette adresse. Dans Teams, créez-la avec « Flux de travail » : les adresses des anciens
 connecteurs Office 365 sont refusées.
+
+Pour un outil absent de la liste, choisissez **Autre outil (webhook)**. Il doit savoir recevoir un message en JSON à une adresse web.
 
 **L’adresse est un mot de passe** : qui la connaît peut écrire dans le canal. Elle reste dans le coffre de ce poste et n’est plus montrée.
 Si elle a circulé, supprimez le webhook dans l’outil, puis utilisez **Remplacer l’adresse**.
@@ -1469,7 +1494,28 @@ Dans une réunion, cherchez-le sous **Enregistrement, transcription, sondages et
 - **Autre poste.** Le canal n’existe que sur ce poste. Chaque personne relie le sien.
 - **Ne plus s’en servir.** **Retirer…** efface l’adresse de ce poste.
 
-Aucun envoi n’est automatique. Ces liaisons n’ont pas encore été essayées avec de vrais outils : commencez par un canal d’essai.
+### Prévenir automatiquement
+
+Un canal peut annoncer tout seul les changements de vos éléments. C’est coupé tant que vous ne l’activez pas.
+
+1. Dans **Connecteurs**, sur la carte du canal, cliquez sur **Prévenir automatiquement…**.
+2. Choisissez les changements à annoncer et les éléments à suivre.
+3. Relisez la destination, les informations envoyées et l’exemple.
+4. Cochez votre accord, puis cliquez sur **Activer les avis**.
+
+Les changements sont réunis. Un message part 2 minutes après votre dernier geste, 10 minutes au plus après le premier.
+**Envoyer maintenant** n’attend pas. **Arrêter les avis** coupe tout de suite et oublie ce qui attendait.
+
+**À savoir :**
+
+- **Vos gestes seulement.** Sont annoncés les changements que vous faites sur cet ordinateur, pas ceux d’un import ou d’une synchronisation.
+- **Application ouverte.** Rien ne part quand Project OS est fermé. Ce qui attend part à la prochaine ouverture.
+- **Geste annulé.** S’il est annulé avant l’envoi, il n’est pas annoncé.
+- **Non annoncés.** Un titre modifié, et la case « Terminé » d’une carte sans statut.
+- **Outil en panne.** Project OS réessaie, de moins en moins souvent. Si l’outil refuse l’adresse, les avis s’arrêtent et **Rappels** le dit.
+- **Accord à redonner.** Après une nouvelle adresse, ou dans un Espace de travail copié. Une sauvegarde restaurée peut aussi le demander.
+
+Ces liaisons n’ont pas encore été essayées avec de vrais outils : commencez par un canal d’essai.
 
 ## Messagerie : compte Google ou Microsoft, pièces reçues, réponses des invités
 
@@ -1600,7 +1646,8 @@ GLPI, Jira Data Center, Azure DevOps en ligne, Asana et Todoist se lisent seulem
 - **Statuts.** Un statut sans correspondance ne part jamais. Jira et Redmine n’acceptent que les changements permis pour ce ticket.
 - **Responsable.** Il n’est renvoyé que vers GitHub. Il ne part pas si le ticket a plusieurs responsables.
 - **Issue inconnue.** La liaison a coupé pendant l’envoi. Cliquez sur **Préparer de nouveau** : Project OS relit l’outil et dit si
-  l’envoi est arrivé.
+  l’envoi est arrivé. Si c’était une création, la lecture suivante propose de relier l’élément de même titre trouvé dans l’outil, au lieu
+  d’en créer un second. Si une valeur diffère, vous choisissez.
 - **Même élément.** Évitez de le changer dans l’outil pendant que vous envoyez.
 - **Quantité.** Un aperçu prend 100 éléments au plus et sert pendant 10 minutes. Le reste vient à l’aperçu suivant.
 - **Réglages.** **Régler le renvoi…** change les champs et les statuts. C’est aussi là que se trouve **Désactiver le renvoi**.
@@ -1633,6 +1680,7 @@ transcription. Les serveurs que Windows laisse sans proxy sont joints directemen
 
 - « demande une identification » ou « a refusé votre identification » : voyez ci-dessous ;
 - « refuse cette adresse » : demandez au service informatique d’autoriser l’adresse ;
+- « n’a pas pu joindre ce serveur » : vérifiez d’abord l’adresse saisie ;
 - « ne répond pas » : vous êtes peut-être hors du réseau de l’organisation, par exemple sans le VPN.
 
 **Quand le proxy demande une identification.** Un bandeau apparaît en haut de l’écran, une seule fois par proxy. Choisissez

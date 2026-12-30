@@ -345,6 +345,64 @@ describe('issue inconnue', () => {
     expect((await g.app.call('connectors.analyse', { id })).nothingToDo).toBe(true);
     expect(await g.app.call('connectors.writebackGet', { id })).toMatchObject({ unknown: 0, creatable: [] });
   });
+
+  it('D-1268 : la lecture propose de relier la création restée sans réponse, au lieu d’en faire un double', async () => {
+    const { sim, id } = await linked('redmine');
+    const made = await g.app.call('items.create', { projectId: g.projectId, typeKey: 'action', title: 'Recette' });
+    // Même titre qu'un autre enregistrement nouveau, sans envoi : création ordinaire.
+    await g.app.call('items.create', { projectId: g.projectId, typeKey: 'action', title: 'Formation' });
+    await enable(id, 'redmine');
+    const p = await prepare(id, { create: { [made.id]: 'ask' } });
+    sim.next = 'cut';
+    expect((await apply(id, p.fingerprint)).lines[0]).toMatchObject({ outcome: 'unknown', cause: expect.stringContaining('La prochaine lecture proposera aussi de le relier') });
+    sim.records.push({ ...sim.records[0]!, id: '900', title: 'Formation' });
+    const a = await g.app.call('connectors.analyse', { id });
+    const row = a.rows.find((r) => r.title === 'Recette')!;
+    expect(row).toMatchObject({ kind: 'matched', itemId: made.id, decision: 'link', allowed: ['link', 'create'], warnings: expect.arrayContaining([expect.stringContaining('sans que sa réponse arrive')]) });
+    expect(a.rows.find((r) => r.title === 'Formation')).toMatchObject({ kind: 'new_in_file', status: 'create', itemId: null });
+    // Refusé par la personne : créé à part, comme demandé.
+    const apart = await g.app.call('connectors.analyse', { id, choices: { rows: { [row.id]: 'create' } } });
+    expect(apart).toMatchObject({ problems: [], rows: expect.arrayContaining([expect.objectContaining({ title: 'Recette', status: 'create', decision: 'create' })]) });
+    await g.app.call('connectors.apply', { id, fingerprint: a.fingerprint, confirmDecisionsTaken: true });
+    expect((await items()).filter((i) => i.title === 'Recette').map((i) => i.id)).toEqual([made.id]);
+    expect((await g.app.call('connectors.analyse', { id })).nothingToDo).toBe(true);
+    expect((await g.app.call('connectors.writebackGet', { id })).unknown).toBe(0);
+  });
+
+  it('D-1268 : relier la création restée sans réponse ne remplace aucune valeur du projet', async () => {
+    const { sim, id } = await linked('redmine');
+    const made = await g.app.call('items.create', { projectId: g.projectId, typeKey: 'action', title: 'Recette', fields: { echeance: '2026-12-12' } });
+    await g.app.call('items.transition', { id: made.id, rev: made.rev, to: 'en_cours' });
+    // Le titre seul est envoyé : l'outil n'a ni l'état, ni l'échéance.
+    await enable(id, 'redmine', ['title']);
+    const p = await prepare(id, { create: { [made.id]: 'ask' } });
+    sim.next = 'cut';
+    await apply(id, p.fingerprint);
+    const a = await g.app.call('connectors.analyse', { id });
+    const row = a.rows.find((r) => r.title === 'Recette')!;
+    expect(row).toMatchObject({ kind: 'matched', itemId: made.id, status: 'conflict', allowed: ['link', 'create'] });
+    expect(row.changes.map((c) => [c.target, c.direction])).toEqual([['state', 'conflict'], ['field:echeance', 'conflict']]);
+    expect(row.changes.every((c) => c.note?.startsWith('Cet élément n’a encore jamais été comparé'))).toBe(true);
+    // Garder les valeurs du projet : l'élément est relié, rien ne change ; la suite se tranche plus tard.
+    const conflicts = Object.fromEntries(row.changes.map((c) => [c.conflictId!, 'ignore' as const]));
+    const kept = await g.app.call('connectors.analyse', { id, choices: { conflicts } });
+    await g.app.call('connectors.apply', { id, choices: { conflicts }, fingerprint: kept.fingerprint, confirmDecisionsTaken: true });
+    expect((await items()).filter((i) => i.title === 'Recette')).toMatchObject([{ id: made.id, state: 'en_cours', fields: { echeance: '2026-12-12' } }]);
+    expect((await g.app.call('connectors.writebackGet', { id })).unknown).toBe(0);
+    expect((await g.app.call('connectors.analyse', { id })).rows.find((r) => r.itemId === made.id)).toMatchObject({ kind: 'linked', status: 'conflict' });
+  });
+
+  it('D-1268 : deux enregistrements du même titre, rien n’est rapproché ni créé d’office', async () => {
+    const { sim, id } = await linked('redmine');
+    const made = await g.app.call('items.create', { projectId: g.projectId, typeKey: 'action', title: 'Recette' });
+    await enable(id, 'redmine');
+    const p = await prepare(id, { create: { [made.id]: 'ask' } });
+    sim.next = 'cut';
+    await apply(id, p.fingerprint);
+    sim.records.push({ ...sim.records[0]!, id: '900', title: 'Recette' });
+    const a = await g.app.call('connectors.analyse', { id });
+    expect(a.rows.filter((r) => r.title === 'Recette').map((r) => [r.status, r.decision, r.allowed])).toEqual([['skip', 'skip', ['create', 'skip']], ['skip', 'skip', ['create', 'skip']]]);
+  });
 });
 
 describe('particularités', () => {

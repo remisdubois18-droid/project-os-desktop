@@ -263,7 +263,11 @@ public final class ProjectOsMpp {
       b.append(",\"wbs\":"); str(b, clip(nz(t.getWBS()), 1000));
       b.append(",\"start\":"); date(b, t.getStart());
       b.append(",\"finish\":"); date(b, t.getFinish());
+      if (t.getStart() != null) { b.append(",\"startTime\":"); str(b, clip(t.getStart().toLocalTime().toString(), 5)); }
+      if (t.getFinish() != null) { b.append(",\"finishTime\":"); str(b, clip(t.getFinish().toLocalTime().toString(), 5)); }
+      b.append(",\"active\":").append(t.getActive());
       Duration d = t.getDuration();
+      b.append(",\"elapsed\":").append(d != null && d.getUnits() != null && d.getUnits().isElapsed());
       b.append(",\"durationHours\":").append(d == null ? "null" : num(d.convertUnits(TimeUnit.HOURS, pp).getDuration()));
       b.append(",\"milestone\":").append(t.getMilestone());
       b.append(",\"summary\":").append(t.getSummary());

@@ -44,6 +44,10 @@ describe('D-1077, la grille dans les constats', () => {
   it('une réserve déjà notée pour ce point n’est pas proposée de nouveau', () => {
     expect(pointsWithoutReserve(P, []).map((p) => p.text)).toEqual(['Issue de secours dégagée']);
     expect(pointsWithoutReserve(P, ['issue de secours  dégagée'])).toEqual([]);
+    // Deux points de même texte : la réserve du premier ne cache pas le second (D-1257).
+    const twice: GridPoint[] = [{ text: 'Éclairage', state: 'ko' }, { text: 'Éclairage', state: 'ko' }];
+    expect(pointsWithoutReserve(twice, []).map((p) => p.text)).toEqual(['Éclairage', 'Éclairage (2)']);
+    expect(pointsWithoutReserve(twice, ['Éclairage']).map((p) => p.text)).toEqual(['Éclairage (2)']);
   });
   it('compte rendu : constats, puis tableau, ce qui ne va pas d’abord', () => {
     const report = { visit: { notes: writeGrid('Temps sec.', P), photos: [], people: null }, seen: [], earlier: [] } as unknown as VisitReport;

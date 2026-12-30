@@ -8,6 +8,7 @@ import { useMemo, type CSSProperties } from 'react';
 import type { CockpitEntry } from '../../../core/domain/cockpit';
 import { dayNumber, formatDateFr } from '../../../core/domain/dates';
 import { lateText, type LateCounter } from '../../../core/domain/late-days';
+import { dueOr } from '../../../core/domain/work-due';
 import { shortDay } from '../../components/dates';
 import { useLateCount } from '../../components/late-days';
 import { useMoreRows } from '../../components/more-rows';
@@ -29,7 +30,7 @@ export function friseRows(ctx: ProjectContext, entries: readonly CockpitEntry[],
   const byId = new Map(ctx.items.map((i) => [i.id, i]));
   return entries.map((entry) => {
     const item = byId.get(entry.id);
-    const due = item ? dateOf(ctx.method.definition, item, 'due') : null;
+    const due = item ? dueOr(ctx.method.definition, item, dateOf(ctx.method.definition, item, 'due')) : null;
     const start = item ? dateOf(ctx.method.definition, item, 'start') : null;
     return { entry, blocked: blockedIds.has(entry.id), span: due ? { start: start && start < due ? start : due, due } : null };
   });

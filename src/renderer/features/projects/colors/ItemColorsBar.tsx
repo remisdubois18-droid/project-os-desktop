@@ -78,7 +78,7 @@ function ItemColorsDialog({ colors, onClose }: { colors: ItemColors; onClose: ()
       title="Couleurs selon une condition"
       onClose={close}
       footer={
-        <Button variant="primary" onClick={close}>
+        <Button onClick={close}>
           Fermer
         </Button>
       }

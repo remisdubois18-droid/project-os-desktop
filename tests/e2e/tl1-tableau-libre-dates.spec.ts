@@ -246,7 +246,7 @@ test('« Nouveau tableau » : un nom, Entrée ; un seul tableau malgré les doub
   await expect(page.locator('.kanban-card')).toHaveCount(0);
   const created = await names();
   expect((await api<{ columns: unknown[] }>(page, 'board.get', { projectId: (await api<{ id: string }[]>(page, 'projects.list', {}))[0]!.id, viewKey: 'kanban' })).columns).toEqual([]); // aucune colonne créée d'office (P3)
-  expect(created.map((p) => [p.name, p.methodKey, p.methodVersion])).toEqual([['Plan d’été', 'builtin.board', '1.2.0']]);
+  expect(created.map((p) => [p.name, p.methodKey, p.methodVersion])).toEqual([['Plan d’été', 'builtin.board', '1.3.0']]);
   await shot(page, 'tl1-nouveau-tableau-cree');
 
   // 4. Clic puis Entrée, et un second tableau de même nom : permis (deux projets). Parcours au clavier seul (Tab, Entrée).

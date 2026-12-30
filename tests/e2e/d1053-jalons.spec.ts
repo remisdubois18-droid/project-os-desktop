@@ -44,7 +44,7 @@ test('jalons qui glissent : une courbe et un tableau, des références à aujour
   await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Planning');
   await page.getByTestId('planning-switch').getByText('Gantt').click();
-  await page.getByTestId('gantt-more').click();
+  await page.getByTestId('plan-analyse').click();
   await page.getByTestId('gantt-trend').click();
   const dialog = page.getByRole('dialog', { name: 'Jalons qui glissent' });
   await expect(dialog).toContainText('Aucune référence enregistrée');

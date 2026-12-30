@@ -1,7 +1,7 @@
 /** Liste des demandes → document imprimable (D-575) : mêmes valeurs qu'à l'écran, une absence écrite « — », jamais 0. Fonction pure. */
 import type { PortfolioRequest } from '../contracts/api/portfolio-demand';
 import { REQUEST_STATUS_LABELS, REQUEST_URGENCY_LABELS } from '../contracts/api/portfolio-demand';
-import { formatDateFr } from '../domain/dates';
+import { formatDateFr, localDay } from '../domain/dates';
 import { calendarLate, lateText, type LateCounter } from '../domain/late-days';
 import { plural } from '../domain/text';
 import { formatAmount, formatMoney, sumAmounts } from '../finance/format';
@@ -57,7 +57,7 @@ export function requestsPrintDocument({ requests, total, today, count = calendar
         columns: ['Réf.', 'Besoin exprimé', 'Résultat attendu', 'Dernière décision'],
         rows: requests.map((r) => {
           const last = r.decisions[r.decisions.length - 1];
-          return [r.ref, or(r.need), or(r.expectedResult), last ? `${REQUEST_STATUS_LABELS[last.outcome]} le ${formatDateFr(last.decidedAt.slice(0, 10))} : ${last.note}` : NO_VALUE];
+          return [r.ref, or(r.need), or(r.expectedResult), last ? `${REQUEST_STATUS_LABELS[last.outcome]} le ${formatDateFr(localDay(last.decidedAt))} : ${last.note}` : NO_VALUE];
         }),
       },
     ],

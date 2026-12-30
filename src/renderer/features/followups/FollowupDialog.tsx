@@ -9,6 +9,7 @@ import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { referenceChoices } from '../../../core/domain/reference-choices';
 import type { FollowupLine, FollowupsConfig } from '../../../core/followups';
 import { call, withBatch } from '../../api/client';
+import { createTitle } from '../../components/create-words';
 import { FieldInput } from '../../components/FieldInput';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
@@ -32,7 +33,7 @@ export function FollowupDialog({ ctx, config, item, onClose }: { ctx: ProjectCon
   };
   return (
     <Modal
-      title={item ? `Modifier ${item.ref}` : 'Ajouter une suite'}
+      title={item ? `Modifier ${item.ref}` : createTitle(type.label)}
       onClose={() => onClose(false)}
       footer={
         <>

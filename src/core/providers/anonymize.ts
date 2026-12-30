@@ -64,6 +64,8 @@ export interface KnownData {
    * une équipe (« Équipe technique »). Un nom d'un seul mot n'est reconnu qu'écrit avec une majuscule.
    */
   wholeNames?: readonly string[];
+  /** Mots d'un nom écrit dans un titre ou une liste de personnes (D-1265) : chacun est reconnu seul, écrit avec une capitale. */
+  nameWords?: readonly string[];
   /** Valeurs déjà reconnues (secret, date de naissance, contact…) : masquées aussi là où plus rien ne les annonce (D-845). */
   said?: readonly SaidValue[];
   /** Mots que la personne a demandé de toujours masquer (D-1012), tels qu'elle les a écrits. */
@@ -138,11 +140,11 @@ const DATE = /\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?\b|\b\d{1,2}\/\d
 /**
  * Téléphones : dix chiffres français quel que soit le groupement (« 06 12 34 56 78 », « 0612 345 678 »), numéro spécial
  * au zéro détaché (« 0 800 123 456 » ; une suite « 0 5 10 15 20 25 » n'en est pas un),
- * forme +33, forme internationale générale avec parenthèses (« +44 (0)20 7946 0958 », « +1 (555) 123-4567 »).
+ * zéro ou indicatif entre parenthèses (« (0)6 12 34 56 78 », « (06) 12 34 56 78 »), forme +33, forme internationale générale avec parenthèses (« +44 (0)20 7946 0958 », « +1 (555) 123-4567 »).
  */
 const PHONE_SEP = String.raw`[${SP}.-]`;
 const PHONE = new RegExp(
-  String.raw`(?:\+|00)33${PHONE_SEP}?\(?0?\)?${PHONE_SEP}?[1-9](?:${PHONE_SEP}?\d){8}|\+\d{1,3}(?:${PHONE_SEP}?\(?\d{1,4}\)?){2,6}|0${PHONE_SEP}8\d{2}(?:${PHONE_SEP}?\d{3}){2}|0[1-9](?:${PHONE_SEP}?\d){8}`,
+  String.raw`(?:\+|00)33${PHONE_SEP}?\(?0?\)?${PHONE_SEP}?[1-9](?:${PHONE_SEP}?\d){8}|\+\d{1,3}(?:${PHONE_SEP}?\(?\d{1,4}\)?){2,6}|0${PHONE_SEP}8\d{2}(?:${PHONE_SEP}?\d{3}){2}|0[1-9](?:${PHONE_SEP}?\d){8}|\((?:0\)${PHONE_SEP}?[1-9]|0[1-9]\))(?:${PHONE_SEP}?\d){8}`,
   'g',
 );
 /** Un numéro international compte au moins huit chiffres (sinon « +1 2 3 » serait un téléphone). */
@@ -280,8 +282,12 @@ const HEALTH = new RegExp(
  * sans signe d'affectation (« le mot de passe est Soleil2026! »), seulement une valeur qui ne ressemble pas à un mot
  * ordinaire (chiffre, signe, ou capitale après la première lettre) : « mot de passe oublié » reste lisible.
  */
+/** Code d'une porte ou d'une alarme : seulement une valeur qui porte un chiffre (« Revue de code du portail : terminée » reste, D-1265). */
+const DOOR_CODE = String.raw`codes?[ \u00A0\u202F]+(?:de l['’]|d['’]|(?:de la|du|de|des)[ \u00A0\u202F]+)?(?:alarme|portail|porte|coffre|entr[ée]e|immeuble)`;
+const DOOR_CODE_SAID = new RegExp(`^${DOOR_CODE}`, 'iu');
 const SECRET_INTRO = [
   'mots? de passe', 'mdp', 'passwords?', 'passwd', 'pwd', 'passphrase', 'phrases? de passe', "codes? d['’]acc[eè]s", 'codes? pin',
+  String.raw`(?:codes?|cl[ée]s?)[ \u00A0\u202F]+(?:d['’]|de l['’]|(?:de la|du|de|des)[ \u00A0\u202F]+)?(?:wi-?fi|wpa2?)`, DOOR_CODE, 'digicodes?',
   'codes? confidentiels?', "cl[ée]s? d['’]api", 'cl[ée]s? api', 'api[ _-]?keys?', "jetons?(?: d['’]acc[eè]s)?", 'tokens?', 'secrets?(?: client)?',
   'client[ _-]?secrets?', "cl[ée]s? (?:secr[eè]tes?|priv[ée]es?|de chiffrement|d['’]activation|de licence)",
 ].join('|');
@@ -311,6 +317,8 @@ const SECRET_SHAPES = new RegExp(
     String.raw`(?<![\w-])AIza[0-9A-Za-z_-]{35}`,
     String.raw`(?<![\w-])eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}`,
     String.raw`-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----[\s\S]{0,10000}?-----END [A-Z ]{0,40}PRIVATE KEY-----`,
+    // Clé coupée avant sa fin (D-1265) : l'annonce et les blocs de lettres et de chiffres qui la suivent.
+    String.raw`-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----(?:(?:\s|\\[nr])*(?:Proc-Type|DEK-Info):[^\n\\]{0,100}){0,3}(?:(?:\s|\\[nr])*[A-Za-z0-9+/=]{16,}(?:(?:\s|\\[nr])+[A-Za-z0-9+/=]{16,})*(?:(?:\s|\\[nr])+[A-Za-z0-9+/]{1,64}={1,2})?)?`,
   ].join('|'),
   'g',
 );
@@ -344,6 +352,7 @@ function secretHits(text: string): Hit[] {
     const core = value.replace(/[!?]+$/u, '');
     if (core.length < 3) continue;
     if (!assigned && !looksSecret(core)) continue;
+    if (DOOR_CODE_SAID.test(m[0]) && !/\d/.test(value)) continue;
     hits.push({ start, end: start + value.length, kind: 'secret', key: value });
     announced.add(m.index);
   }
@@ -656,9 +665,9 @@ export function civilityNames(text: string): string[] {
  * Noms connus dans un texte. Les groupes à partir de `discoveredFrom` sont des noms pris après une civilité (D-344) :
  * jamais reconnus en minuscules seulement, et chacun de leurs mots (parties d'un mot composé comprises) est cherché seul
  * avec une capitale initiale. `whole` : noms reconnus entiers seulement (`KnownData.wholeNames`) ; le même nom d'une personne
- * connue l'emporte.
+ * connue l'emporte. `nameWords` : mots d'un nom, reconnus seuls avec une capitale (`KnownData.nameWords`).
  */
-function personHits(text: string, people: KnownData['people'], discoveredFrom = people.length, whole: readonly string[] = []): Hit[] {
+function personHits(text: string, people: KnownData['people'], discoveredFrom = people.length, whole: readonly string[] = [], nameWords: readonly string[] = []): Hit[] {
   interface Candidate {
     words: string[];
     group: number;
@@ -683,6 +692,14 @@ function personHits(text: string, people: KnownData['people'], discoveredFrom = 
   const surnames = new Map<number, Set<string>>();
   /** Mot seul d'un nom pris après une civilité (D-344) : nombre de mots → mots ; reconnu seulement écrit avec une capitale initiale. */
   const givens = new Map<number, Set<string>>();
+  const addGivens = (name: string) => {
+    for (const word of new Set(name.split(/[\s'’-]+/u))) {
+      const folded = normalizeLabel(word);
+      if (!folded || folded.includes(' ') || lettersCount(folded) < SURNAME_MIN_LETTERS || NAME_PARTICLES.has(folded)) continue;
+      givens.set(1, (givens.get(1) ?? new Set<string>()).add(folded));
+    }
+  };
+  nameWords.forEach(addGivens);
   people.forEach((group, index) => {
     const original = (group[0] ?? '').trim();
     for (const name of group) {
@@ -691,11 +708,7 @@ function personHits(text: string, people: KnownData['people'], discoveredFrom = 
       const discovered = index >= discoveredFrom;
       addWhole(words, { group: index, original: original || name.trim(), capital: discovered });
       if (discovered) {
-        for (const word of new Set(name.split(/[\s'’-]+/u))) {
-          const folded = normalizeLabel(word);
-          if (!folded || folded.includes(' ') || lettersCount(folded) < SURNAME_MIN_LETTERS || NAME_PARTICLES.has(folded)) continue;
-          givens.set(1, (givens.get(1) ?? new Set<string>()).add(folded));
-        }
+        addGivens(name);
         continue;
       }
       // Nom de famille, et chaque partie d'un nom composé ou élidé (« Lefèvre » de « Dubois-Lefèvre », « Ormesson » de
@@ -774,8 +787,42 @@ function personHits(text: string, people: KnownData['people'], discoveredFrom = 
       for (const order of [words, [words.at(-1)!, ...words.slice(0, -1)], [...words.slice(1), words[0]!]]) if (!glued.has(order.join(''))) glued.set(order.join(''), whole);
     }
   });
-  hits.push(...gluedNames(text, tokens, glued));
+  hits.push(...gluedNames(text, tokens, glued), ...loginHits(text, tokens, [...people.slice(0, discoveredFrom), whole]));
   return hits;
+}
+
+/**
+ * Sans « @ » devant lui, un pseudonyme n'est pris que s'il commence par le prénom ou son initiale (« marchande » n'est pas Emma Marchand), que le
+ * nom de famille a six lettres (« proche » n'est pas Paul Roche), et qu'il n'est pas l'un de ces mots courants.
+ */
+const LOGIN_SURNAME_MIN = 6;
+const NOT_A_LOGIN = new Set(['branche', 'brochet', 'clavier', 'crochet', 'cruelle', 'pallier', 'planche', 'tranche']);
+
+/**
+ * Pseudonymes tirés d'un nom de la liste (D-1265) : « @skerguelen », « @kerguelens », « solenekerguelen ». Chacun garde sa propre étiquette,
+ * retraduite telle qu'elle était écrite.
+ */
+function loginHits(text: string, tokens: readonly { start: number; end: number; folded: string }[], people: KnownData['people']): Hit[] {
+  /** Pseudonyme → vrai s'il se reconnaît aussi sans « @ ». */
+  const logins = new Map<string, boolean>();
+  for (const name of people.flat()) {
+    const given = givenNamesOf(name)[0];
+    if (!given) continue;
+    const firsts = normalizeLabel(given).split(' ').filter(Boolean);
+    for (const written of surnamesOf(name)) {
+      const surname = normalizeLabel(written).replace(/ /g, '');
+      if (firsts.length === 0 || lettersCount(surname) < SURNAME_MIN_LETTERS) continue;
+      for (const first of [firsts[0]![0]!, firsts.map((w) => w[0]).join(''), firsts.join('')]) {
+        const long = surname.length >= LOGIN_SURNAME_MIN;
+        logins.set(first + surname, logins.get(first + surname) || (long && !NOT_A_LOGIN.has(first + surname)));
+        logins.set(surname + first, logins.get(surname + first) || (long && first.length > 2));
+      }
+    }
+  }
+  return tokens.flatMap((t) => {
+    const alone = logins.get(t.folded);
+    return alone === undefined || (!alone && text[t.start - 1] !== '@') ? [] : [{ start: t.start, end: t.end, kind: 'person' as const, key: `s:${t.folded}` }];
+  });
 }
 
 /** Morceaux d'un mot écrit avec des capitales au milieu (« CRMiaDurand » : CR, Mia, Durand). */
@@ -860,7 +907,7 @@ function patternHits(text: string, known: KnownData): Hit[] {
   for (const m of text.matchAll(PHONE)) {
     if (isWordChar(text[m.index - 1]) || isWordChar(text[m.index + m[0].length])) continue;
     if (m[0].replace(/\D/g, '').length < PHONE_MIN_DIGITS) continue;
-    const digits = m[0].replace(/\(0\)/g, '').replace(/[^\d+]/g, '').replace(/^(?:\+|00)33/, '0').replace(/^00/, '0');
+    const digits = m[0].replace(/^\(0\)/, '0').replace(/\(0\)/g, '').replace(/[^\d+]/g, '').replace(/^(?:\+|00)33/, '0').replace(/^00/, '0');
     hits.push({ start: m.index, end: m.index + m[0].length, kind: 'phone', key: digits });
   }
   for (const m of text.matchAll(IBAN)) {
@@ -1086,8 +1133,8 @@ export function maskText(raw: string, known: KnownData, options: MaskOptions = {
   const from = signs.read(options.from ?? 0);
   // Noms annoncés par une civilité (D-344) : après la liste, pour qu'un nom de la liste garde l'étiquette de sa personne.
   const people = [...known.people, ...new Set([...civilityNames(text), ...(apart ? civilityNames(apart.text) : [])])].map((p) => (typeof p === 'string' ? [p] : p));
-  const named = personHits(text, people, known.people.length, known.wholeNames);
-  if (apart) named.push(...personHits(apart.text, people, known.people.length, known.wholeNames).map(here));
+  const named = personHits(text, people, known.people.length, known.wholeNames, known.nameWords);
+  if (apart) named.push(...personHits(apart.text, people, known.people.length, known.wholeNames, known.nameWords).map(here));
   const hidden = [...wordHits(text, known.hidden?.names ?? []), ...codeHits(text, known.hidden?.codes ?? [])];
   if (apart) hidden.push(...[...wordHits(apart.text, known.hidden?.names ?? []), ...codeHits(apart.text, known.hidden?.codes ?? [])].map(here));
   // Un mot de la liste l'emporte à égalité ; il vaut aussi dans la structure envoyée telle quelle (avant `from`) et dans une date écrite.

@@ -131,6 +131,12 @@ describe('j2b (a) — Studio : réglage gardé au niveau « visas » seulement ;
         expect((quality as { reserves: unknown }).reserves).toEqual({ typeKey: 'reserve' });
         continue;
       }
+      if (`${e.definition.key}@${e.definition.version}` === 'pret.cycle_v@2.7.0') {
+        // D-1232 : campagnes et exécutions ; la réserve peut nommer sa campagne, jamais la preuve.
+        expect(Object.keys(quality as object)).toEqual(['requirements', 'tests', 'campaigns', 'executions', 'anomalies', 'reserves']);
+        expect((quality as { reserves: unknown }).reserves).toEqual({ typeKey: 'reserve', campaignField: 'campagne' });
+        continue;
+      }
       const exigences = ['pret.cycle_v@2.3.0', 'pret.agilepm@1.3.0', 'pret.cycle_v@2.4.0', 'pret.agilepm@1.4.0', 'pret.cycle_v@2.5.0', 'pret.agilepm@1.5.0', 'pret.agilepm@1.6.0'].includes(`${e.definition.key}@${e.definition.version}`);
       if (quality !== undefined) expect(quality, e.definition.key).toEqual(exigences ? { requirements: { typeKey: 'exigence' }, reserves: { typeKey: 'reserve' } } : { reserves: { typeKey: 'reserve' } });
     }

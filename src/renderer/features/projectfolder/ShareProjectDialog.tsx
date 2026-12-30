@@ -71,7 +71,7 @@ export function ShareProjectDialog({ projectId, hasPassword, onClose, onDone }: 
         title={changingKey ? T.KEY_TITLE : T.SHARE_TITLE}
         onClose={close}
         footer={
-          <Button variant="primary" data-autofocus onClick={close}>
+          <Button data-autofocus onClick={close}>
             Fermer
           </Button>
         }

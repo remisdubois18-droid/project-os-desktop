@@ -2,7 +2,8 @@
  * Ce que fait la page à remplir dans le navigateur de la personne (D-703) : contrôler les réponses, puis enregistrer le fichier de réponse. Rien
  * n'est envoyé : la page n'a accès à aucun réseau (règle de sécurité posée par `page.ts`). Ce texte est fixe, sans aucune donnée du formulaire :
  * son empreinte est la seule que la page autorise à s'exécuter. Les réponses en cours sont gardées dans l'onglet (D-973) : elles survivent à un
- * rechargement et partent avec l'onglet. Écrit pour un navigateur d'il y a plusieurs années, sans outil de construction.
+ * rechargement et partent avec l'onglet. Elles y sont écrites à deux endroits (D-1277), car un ordinateur très chargé peut perdre la dernière
+ * écriture de `sessionStorage` ; la plus récente des deux est remise. Écrit pour un navigateur d'il y a plusieurs années, sans outil de construction.
  */
 export const PAGE_SCRIPT = String.raw`(function () {
   'use strict';
@@ -10,6 +11,8 @@ export const PAGE_SCRIPT = String.raw`(function () {
   var done = document.getElementById('done');
   var summary = document.getElementById('summary');
   var changed = false;
+  // Rang de la dernière écriture gardée : la plus récente des deux est remise.
+  var turn = 0;
   var last = null;
   var preview = form.hasAttribute('data-preview');
   var place = 'project-os-formulaire:' + form.getAttribute('data-form');
@@ -96,15 +99,26 @@ export const PAGE_SCRIPT = String.raw`(function () {
   function keep() {
     if (preview) return;
     var filled = controls.some(function (x) { return ticked(x) ? x.checked : x.value !== ''; });
-    try {
-      if (filled) sessionStorage.setItem(place, JSON.stringify({ changed: changed, values: controls.map(function (x) { return ticked(x) ? x.checked : x.value; }) }));
-      else sessionStorage.removeItem(place);
-    } catch (e) { /* Navigateur qui ne garde rien : la page marche sans. */ }
+    turn += 1;
+    var text = JSON.stringify({ form: place, turn: turn, changed: changed, values: filled ? controls.map(function (x) { return ticked(x) ? x.checked : x.value; }) : null });
+    // Navigateur qui ne garde rien, à l'un des deux endroits ou aux deux : la page marche sans.
+    try { history.replaceState(text, ''); } catch (e) { /* Rien à faire. */ }
+    // Une page vidée s'écrit aussi : son rang l'emporte sur d'anciennes réponses restées à l'autre endroit.
+    try { sessionStorage.setItem(place, text); } catch (e) { /* Rien à faire. */ }
+  }
+  function latest() {
+    var found = null;
+    [function () { return history.state; }, function () { return sessionStorage.getItem(place); }].forEach(function (get) {
+      try {
+        var one = JSON.parse(get());
+        if (one && one.form === place && one.turn > turn) { found = one; turn = one.turn; }
+      } catch (e) { /* Rien de lisible à cet endroit. */ }
+    });
+    return found;
   }
   function restore() {
     if (preview) return;
-    var kept = null;
-    try { kept = JSON.parse(sessionStorage.getItem(place)); } catch (e) { return; }
+    var kept = latest();
     if (!kept || !Array.isArray(kept.values) || kept.values.length !== controls.length) return;
     controls.forEach(function (x, i) {
       if (ticked(x)) x.checked = kept.values[i] === true;

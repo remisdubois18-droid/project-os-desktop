@@ -15,6 +15,7 @@
  * recalcule une tâche planifiée automatiquement à l'ouverture du fichier, la contrainte la garde à la date écrite (règle « seulement repousser » du
  * recalcul de Project OS). Durée : `DurationFormat` 7 (jours) quand le modèle la donne en jours de 8 h.
  * D-559 : référence et identifiant de l'élément de Project OS (`origin`), et dates réelles remplies par l'export, en champs texte personnalisés. Ordre du
+ * D-1239 : calendrier de l'équipe (`mspdi-calendar.ts`), quand il est donné, avec la journée de 8 h à 17 h ; `Calendars` vient avant `Tasks`. Ordre du
  * schéma de Microsoft : `ExtendedAttributes` avant `Tasks` dans `Project` ; `ExtendedAttribute` entre `PredecessorLink` et `Baseline` dans `Task`.
  */
 import type { MpxProject } from '../imports/mpx';
@@ -29,6 +30,7 @@ import type { TaskScheduling } from '../domain/task-constraint';
 import { PROJECT_OS_FIELDS } from '../imports/planning-return';
 import { constraintCode } from '../imports/scheduling';
 import { escapeXml } from '../documents/xml';
+import { calendarSettingsXml, calendarsXml, resourceCalendarUid, type MspdiCalendar } from './mspdi-calendar';
 
 const NS = 'http://schemas.microsoft.com/project';
 /** Types de lien du format (valeurs 0 à 3), comme la lecture de R. */
@@ -81,8 +83,9 @@ const EXTENDED_ATTRIBUTES = `<ExtendedAttributes>${Object.values(PROJECT_OS_FIEL
   .join('')}</ExtendedAttributes>`;
 const extendedAttribute = (fieldId: string, value: string) => `<ExtendedAttribute><FieldID>${fieldId}</FieldID><Value>${escapeXml(value)}</Value></ExtendedAttribute>`;
 
-/** Texte XML de projet (MSPDI) d'un planning. `startDate` (D-337) : début du projet (AAAA-MM-JJ), écrit s'il est donné. */
-export function mspdiXml(p: Pick<MspdiProject, 'name' | 'title' | 'resources'> & { tasks: readonly MspdiWriteTask[]; startDate?: string | null }): string {
+/** Texte XML de projet (MSPDI) d'un planning. `startDate` (D-337) : début du projet (AAAA-MM-JJ) ; `calendar` (D-1239) : jours de l'équipe ; écrits s'ils sont donnés. */
+export function mspdiXml(p: Pick<MspdiProject, 'name' | 'title' | 'resources'> & { tasks: readonly MspdiWriteTask[]; startDate?: string | null; calendar?: MspdiCalendar | null }): string {
+  const calendar = p.calendar ?? null;
   const taskUid = numericUids(p.tasks.map((t) => t.uid));
   const resUid = numericUids(p.resources.map((r) => r.uid));
   const taskUidAt = (k: number) => taskUid.byIndex[k]!;
@@ -129,7 +132,7 @@ export function mspdiXml(p: Pick<MspdiProject, 'name' | 'title' | 'resources'> &
     );
   });
   const resources = p.resources.map(
-    (r, k) => '<Resource>' + el('UID', resUid.byIndex[k]) + el('ID', r.id) + el('Name', r.name) + el('Initials', r.initials) + el('Group', r.group) + el('EmailAddress', r.email) + '</Resource>',
+    (r, k) => '<Resource>' + el('UID', resUid.byIndex[k]) + el('ID', r.id) + el('Name', r.name) + el('Initials', r.initials) + el('Group', r.group) + el('EmailAddress', r.email) + (calendar ? `<CalendarUID>${resourceCalendarUid(k)}</CalendarUID>` : '') + '</Resource>',
   );
   let n = 0;
   const assignments = p.tasks.flatMap((t, k) =>
@@ -140,7 +143,9 @@ export function mspdiXml(p: Pick<MspdiProject, 'name' | 'title' | 'resources'> &
   return (
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Project xmlns="${NS}">` +
     el('Name', p.name) + el('Title', p.title) + (p.startDate ? `<ScheduleFromStart>1</ScheduleFromStart>${el('StartDate', at(p.startDate, '08:00:00'))}` : '') +
+    (calendar ? calendarSettingsXml(calendar) : '') +
     (p.tasks.some((t) => t.origin) ? EXTENDED_ATTRIBUTES : '') +
+    (calendar ? calendarsXml(calendar, p.resources) : '') +
     `<Tasks>${tasks.join('')}</Tasks><Resources>${resources.join('')}</Resources><Assignments>${assignments.join('')}</Assignments></Project>\n`
   );
 }

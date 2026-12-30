@@ -2,9 +2,12 @@
  * Propositions d'un lissage (BAO-26, étape 4 et sa relance 1, D-274) : tableaux « Dans les marges » puis « Repoussent la fin du projet », surcharges
  * qui restent, bouton « Appliquer les propositions cochées ». Rendu seul, sans lecture ni écriture.
  *
+ * Un choix de cases qui ne tiendrait plus une dépendance le dit avant l'enregistrement, et propose de cocher ce qui manque (D-1237).
+ *
  * Sans `can` (copie ou projet clos), **rien** n'est rendu — ni ligne, ni case, ni bouton.
  */
-import { LEVEL_MAX, type LevelingResult, type LevelProposal } from '../../../core/leveling/leveling';
+import { unheldText } from '../../../core/domain/link-holds';
+import { LEVEL_MAX, type LevelingResult, type LevelProposal, type UnheldChoice } from '../../../core/leveling/leveling';
 import { EXCLUSION_WORDS, LEVEL_STARTED_NOTE, MARGIN_WORDS, levelBounded } from '../../../core/leveling/messages';
 import { Button } from '../../components/ui';
 import * as M from './leveling-messages';
@@ -53,14 +56,19 @@ export interface LevelingProposalsProps {
   result: Extract<LevelingResult, { status: 'ok' }>;
   checked: ReadonlySet<string>;
   toggle: (id: string) => void;
+  /** Dépendances que les cases cochées, seules, ne tiendraient plus. */
+  unheld: readonly UnheldChoice[];
+  refOf: (id: string) => string;
+  onAdd: (ids: readonly string[]) => void;
   busy: boolean;
   onApply: () => void;
 }
 
-export function LevelingProposals({ can, result, checked, toggle, busy, onApply }: LevelingProposalsProps) {
+export function LevelingProposals({ can, result, checked, toggle, unheld, refOf, onAdd, busy, onApply }: LevelingProposalsProps) {
   if (!can) return null;
   const inMargins = result.proposals.filter((p) => p.margin !== 'end');
   const pushesEnd = result.proposals.filter((p) => p.margin === 'end');
+  const missing = [...new Set(unheld.flatMap((u) => u.add))];
   return (
     <>
       {result.bounded && <p role="note">{levelBounded(LEVEL_MAX)}</p>}
@@ -89,6 +97,18 @@ export function LevelingProposals({ can, result, checked, toggle, busy, onApply 
           </ul>
         </div>
       )}
+      <div role="status" data-leveling="choix">
+        {unheld.length > 0 && (
+          <p className="field-error">
+            {M.UNHELD_LEAD(unheld.length)} {unheldText(unheld, refOf)}{' '}
+            {missing.length > 0 && (
+              <Button size="sm" onClick={() => onAdd(missing)} disabled={busy}>
+                {M.addMissing(missing.map(refOf))}
+              </Button>
+            )}
+          </p>
+        )}
+      </div>
       {result.proposals.length > 0 && (
         <Button onClick={onApply} disabled={busy || checked.size === 0}>
           {busy ? M.WORKING : M.APPLY}

@@ -15,6 +15,7 @@ import { odsTablePackage } from '../../../core/spreadsheets/ods-write';
 import { commentsTable, responsesTable, summaryTable, type ExportTable } from '../../../core/surveys';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { ZipWriter } from '../../util/zip';
+import { markAiFile } from '../../workspace/ai-mark';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { SurveyService } from './service';
 
@@ -42,7 +43,7 @@ function write(session: WorkspaceSession, table: ExportTable, sheet: string, for
       w.add(part.name, Buffer.from(part.text, 'utf8'), undefined, { store: part.name === ODS_MIMETYPE });
     }
     w.finish();
-    content = w.bytes();
+    content = markAiFile(session, w.bytes());
   }
   const written = writeExportFile(target, content, FAILURE);
   return { path: written.path, format, rows: table.rows.length, sha256: written.sha256, replaced: written.replaced };

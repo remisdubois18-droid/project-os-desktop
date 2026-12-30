@@ -63,10 +63,10 @@ test('registre des décisions : chaque ligne ouvre la demande, l’arbitrage ou 
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
 
-  // Arbitrage : onglet « Arbitrages » du portefeuille, fiche de cet arbitrage montrée et focalisée.
+  // Arbitrage : rubrique « Arbitrages » du portefeuille (D-1287), fiche de cet arbitrage montrée et focalisée.
   table = await openRegister();
   await table.locator('tr[data-decision-source="arbitrage"]').filter({ hasText: 'Comité de décembre' }).getByRole('button', { name: /Comité de décembre/ }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Portefeuille' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Arbitrages' })).toBeVisible();
   await expect(page.locator('#portfolio-view-title')).toHaveText('Arbitrages');
   const card = page.locator(`[data-anchor="arbitrage:${arbitration.id}"]`);
   await expect(card).toBeFocused();

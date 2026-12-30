@@ -65,6 +65,8 @@ function isSecretUrl(written: string): boolean {
 const BARE_KEY = /(?<![\w/+=-])[A-Za-z0-9/+]{40}(?![\w/+=-])/g;
 /** « login admin / Soleil2026! » : la valeur après la barre, si elle mêle lettres et chiffres. */
 const LOGIN_PAIR = /(?<![\p{L}\p{N}])(?:logins?|identifiants?|users?|usernames?)[ \t]{0,3}[:=]?[ \t]{0,3}[^\s/|]{1,64}[ \t]{0,3}\/[ \t]{0,3}(?<value>[^\s|]{3,200})/giu;
+/** Numéro d'un titre d'identité, annoncé (« passeport 12AB34567 », « CNI n° X4RTBPFW4 ») : huit à quinze signes, deux chiffres au moins (D-1265). */
+const ID_PAPER = /(?<![\p{L}\p{N}])(?:[Pp]asseports?|PASSEPORT|(?:[Cc]artes?|CARTE) (?:nationales? |NATIONALE )?[dD]['’](?:identit[ée]|IDENTIT[EÉ])|CNI|(?:[Tt]itres?|[Cc]artes?) de s[ée]jour|[Pp]ermis de conduire)(?:[ \u00A0\u202F]{0,3}(?:fran[çc]aise?|n[°ºo]\.?|num[ée]ro|est|[:=,]))*[ \u00A0\u202F]{0,3}(?<value>\d{2} ?[A-Za-z]{2} ?\d{5}|[A-Z0-9]{8,15})(?![\p{L}\p{N}])/gu;
 /** Signes de ponctuation qui ferment une phrase après la valeur. */
 const TRAIL = /[.,;:)\]»”"'’]+$/u;
 
@@ -82,6 +84,11 @@ export function shapeHits(text: string): ShapeHit[] {
     if (isSecretUrl(url)) hits.push({ start: m.index, end: m.index + url.length, kind: 'secret', key: url });
   }
   for (const m of text.matchAll(BARE_KEY)) if (/[A-Z]/.test(m[0]) && /[a-z]/.test(m[0]) && /\d/.test(m[0])) hits.push({ start: m.index, end: m.index + m[0].length, kind: 'secret', key: m[0] });
+  for (const m of text.matchAll(ID_PAPER)) {
+    const value = m.groups!.value!;
+    const start = m.index + m[0].length - value.length;
+    if (value.replace(/\D/g, '').length >= 2) hits.push({ start, end: start + value.length, kind: 'identifier', key: `titre:${value.replace(/ /g, '')}` });
+  }
   for (const m of text.matchAll(LOGIN_PAIR)) {
     const value = m.groups!.value!.replace(TRAIL, '');
     const start = m.index + m[0].length - m.groups!.value!.length;

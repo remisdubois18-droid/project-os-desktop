@@ -4,36 +4,57 @@
  * ce que le chantier ajoute : taux, affectations, charge et coût prévus. Ni classement, ni note, ni comparaison entre personnes.
  */
 import { useId, useState, type FormEvent } from 'react';
-import type { PersonRate, ResourceCard } from '../../../core/contracts/api/resources';
+import type { PersonRate, RateEffect, ResourceCard } from '../../../core/contracts/api/resources';
+import { isIsoDate, toIsoDate } from '../../../core/domain/dates';
 import { sameName } from '../../../core/domain/workcal-resolve';
 import { formatAmount } from '../../../core/finance/format';
 import { workloadDaysLabel } from '../../../core/finance/workload';
-import { rateText, RATE_CURRENCY_MAX, RATE_UNIT_MAX } from '../../../core/resources';
+import { rateHistoryText, rateOn, rateText, RATE_CURRENCY_MAX, RATE_UNIT_MAX, type RateStep, type RateValue } from '../../../core/resources';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { usePeopleChanged } from '../../components/people-context';
 import { PersonCapacityEditor } from '../../components/PersonCapacityEditor';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, formatDateTime, Modal, Spinner } from '../../components/ui';
-import { costText, parseAmount, PROJECT_RATE_NOTE, RATE_RULE, RATES_HIDDEN, RESOURCES_STATION_NOTE } from './resources-messages';
+import { costText, parseAmount, PROJECT_RATE_NOTE, RATE_RULE, rateEffectText, type RatePeriod, ratePeriods, RATES_HIDDEN, RESOURCES_STATION_NOTE, withoutRate, withRate } from './resources-messages';
 
 
-/** Saisie du taux : montant, devise, unité de charge (proposées : celles du projet d'où la fiche est ouverte). */
+type WantedRate = Omit<RateValue, 'amount'> & { amount: number | null; later: RateStep[] };
+
+/**
+ * Taux de la personne : ses périodes, puis la saisie. Un nouveau taux part d'une date, aujourd'hui d'office, et laisse le passé tel quel (D-1335) ; « Corriger »
+ * change une période en place. Ce qui changerait le coût de temps déjà notés se confirme (D-1336). Devise et unité proposées : celles du projet.
+ */
 function RateForm({ card, projectId, rate, unit, currency, onSaved }: { card: ResourceCard; projectId: string; rate: PersonRate; unit: string; currency: string; onSaved: () => void }) {
   const toast = useToast();
   const id = useId();
-  const current = rate.entries.length === 1 ? rate.entries[0]! : null;
-  const [amount, setAmount] = useState(current ? String(current.amount).replace('.', ',') : '');
-  const [cur, setCur] = useState(current?.currency ?? currency);
-  const [un, setUn] = useState(current?.unit ?? unit);
+  const today = toIsoDate(new Date());
+  const entry = rate.entries.length === 1 ? rate.entries[0]! : null;
+  const periods = entry ? ratePeriods(entry, today) : [];
+  const now = entry ? rateOn(entry, today) : null;
+  const text = (amount: number | undefined) => (amount === undefined ? '' : String(amount).replace('.', ','));
+  /** Période corrigée ; `null` : un nouveau taux. */
+  const [fixing, setFixing] = useState<RatePeriod | null>(null);
+  const [amount, setAmount] = useState(text(now?.amount));
+  const [cur, setCur] = useState(now?.currency ?? currency);
+  const [un, setUn] = useState(now?.unit ?? unit);
+  const [from, setFrom] = useState(today);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [invalid, setInvalid] = useState<string | null>(null);
-  const save = async (value: number | null, c: string, u: string, done: string) => {
+  /** Saisie qui changerait le coût de temps déjà notés : à confirmer. */
+  const [asked, setAsked] = useState<{ wanted: WantedRate; done: string; effects: RateEffect[]; isNew: boolean } | null>(null);
+  const isDated = entry !== null && fixing?.from !== null;
+
+  const write = async (wanted: WantedRate, done: string, { isConfirmed = false, isNew = false } = {}) => {
     setBusy(true);
     setError(null);
     try {
-      await call('resources.setRate', { personId: card.person.id, amount: value, currency: c, unit: u, projectId });
+      const params = { personId: card.person.id, amount: wanted.amount, currency: wanted.currency, unit: wanted.unit, later: wanted.later, projectId };
+      const effects = isConfirmed ? [] : await call('resources.rateEffect', params);
+      if (effects.length > 0) return setAsked({ wanted, done, effects, isNew });
+      await call('resources.setRate', params);
+      setAsked(null);
       toast.success(done);
       onSaved();
     } catch (e) {
@@ -42,14 +63,31 @@ function RateForm({ card, projectId, rate, unit, currency, onSaved }: { card: Re
       setBusy(false);
     }
   };
+  const edit = (p: RatePeriod | null) => {
+    const v = p ?? now!;
+    setFixing(p);
+    setAmount(text(v.amount));
+    setCur(v.currency);
+    setUn(v.unit);
+    setFrom(p?.from ?? today);
+    setInvalid(null);
+    setAsked(null);
+  };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    setAsked(null);
     const value = parseAmount(amount);
     if (value === null || Number.isNaN(value)) return setInvalid('Saisissez un montant positif ou nul (par exemple 450).');
     if (!cur.trim() || !un.trim()) return setInvalid('Indiquez la devise et l’unité de charge du taux.');
+    if (isDated && !isIsoDate(from)) return setInvalid('Indiquez le premier jour où ce taux vaut.');
+    if (isDated && from !== fixing?.from && periods.some((p) => p.from === from)) return setInvalid('Un autre taux commence déjà ce jour-là : choisissez une autre date, ou corrigez-le.');
     setInvalid(null);
-    await save(value, cur.trim(), un.trim(), `Taux de ${card.person.name} enregistré`);
+    const typed = { amount: value, currency: cur.trim(), unit: un.trim() };
+    const wanted = entry ? withRate(periods, typed, isDated ? from : null, fixing?.from) : { ...typed, later: [] };
+    await write(wanted, `Taux de ${card.person.name} enregistré`, { isNew: entry !== null && !fixing });
   };
+  const clear = () => void write({ amount: null, currency: cur.trim() || currency, unit: un.trim() || unit, later: [] }, `Taux de ${card.person.name} retiré`);
+
   return (
     <>
       <ErrorBanner error={error} title="Taux non enregistré." />
@@ -61,16 +99,45 @@ function RateForm({ card, projectId, rate, unit, currency, onSaved }: { card: Re
           <ul>
             {rate.entries.map((e) => (
               <li key={e.sourcePersonId}>
-                {rateText(e)} — saisi le {formatDateTime(e.updatedAt)} par {e.updatedBy}{' '}
-                <Button size="sm" disabled={busy} onClick={() => void save(e.amount, e.currency, e.unit, `Taux de ${card.person.name} choisi`)} data-resources="garder-taux">
-                  Garder {rateText(e)}
+                {rateHistoryText(e)} — saisi le {formatDateTime(e.updatedAt)} par {e.updatedBy}{' '}
+                <Button size="sm" disabled={busy} onClick={() => void write(e, `Taux de ${card.person.name} choisi`)} data-resources="garder-taux">
+                  Garder {rateHistoryText(e)}
                 </Button>
               </li>
             ))}
           </ul>
         </div>
       )}
-      <form className="resources-rate-form" onSubmit={submit} data-resources="taux-saisie">
+      {entry && now && (
+        <p data-resources="taux-actuel">
+          <strong>Taux actuel : {rateText(now)}</strong>
+          <span className="small muted">
+            {' '}
+            — saisi le {formatDateTime(entry.updatedAt)} par {entry.updatedBy}.
+          </span>
+        </p>
+      )}
+      {periods.length > 0 && (
+        <ul className="resources-periods" aria-label="Taux par période" data-resources="taux-periodes">
+          {periods.map((p) => (
+            <li key={p.from ?? 'debut'} data-from={p.from ?? 'debut'} aria-current={p.current ? 'true' : undefined}>
+              <span>
+                {rateText(p)}, {p.when}
+              </span>
+              <Button size="sm" disabled={busy} onClick={() => edit(p)} aria-label={`Corriger ${rateText(p)}, ${p.when}`}>
+                Corriger
+              </Button>
+              {p.from !== null && (
+                <Button size="sm" disabled={busy} onClick={() => void write(withoutRate(periods, p.from!), `Taux de ${card.person.name} enregistré`)} aria-label={`Retirer ${rateText(p)}, ${p.when}`}>
+                  Retirer
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {entry && <h4>{fixing ? `Corriger le taux ${fixing.when}` : 'Nouveau taux'}</h4>}
+      <form className="resources-rate-form" onSubmit={submit} onChange={() => setAsked(null)} data-resources="taux-saisie">
         <div>
           <label htmlFor={`${id}-amount`}>Taux (montant)</label>
           <input id={`${id}-amount`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} disabled={busy} aria-invalid={invalid ? true : undefined} aria-describedby={invalid ? `${id}-error` : undefined} />
@@ -83,12 +150,23 @@ function RateForm({ card, projectId, rate, unit, currency, onSaved }: { card: Re
           <label htmlFor={`${id}-unit`}>Par (unité de charge)</label>
           <input id={`${id}-unit`} className="resources-short" value={un} maxLength={RATE_UNIT_MAX} onChange={(e) => setUn(e.target.value)} disabled={busy} />
         </div>
+        {isDated && (
+          <div>
+            <label htmlFor={`${id}-from`}>À partir du</label>
+            <input id={`${id}-from`} type="date" min="2000-01-01" max="2999-12-31" value={from} onChange={(e) => setFrom(e.target.value)} disabled={busy} />
+          </div>
+        )}
         <Button data-shortcut="save" type="submit" variant="primary" disabled={busy}>
           Enregistrer le taux
         </Button>
-        {rate.entries.length > 0 && (
-          <Button disabled={busy} onClick={() => void save(null, cur.trim() || currency, un.trim() || unit, `Taux de ${card.person.name} retiré`)} data-resources="retirer-taux">
-            Retirer le taux
+        {fixing && (
+          <Button disabled={busy} onClick={() => edit(null)}>
+            Ne pas corriger
+          </Button>
+        )}
+        {rate.entries.length > 0 && !fixing && (
+          <Button disabled={busy} onClick={clear} data-resources="retirer-taux">
+            {periods.length > 1 ? 'Retirer tous les taux' : 'Retirer le taux'}
           </Button>
         )}
         {invalid && (
@@ -97,10 +175,21 @@ function RateForm({ card, projectId, rate, unit, currency, onSaved }: { card: Re
           </span>
         )}
       </form>
-      {current && (
-        <p className="small muted" data-resources="taux-actuel">
-          Taux actuel : {rateText(current)} — saisi le {formatDateTime(current.updatedAt)} par {current.updatedBy}.
-        </p>
+      {asked && (
+        <div className="finance-ignored" role="alert" data-resources="taux-effet">
+          {asked.effects.map((e) => (
+            <p key={`${e.unit} ${e.currency}`}>
+              <strong>{rateEffectText(e)}</strong>
+            </p>
+          ))}
+          {asked.isNew && <p>Pour garder ces coûts, donnez au nouveau taux une date de début plus tardive.</p>}
+          <Button size="sm" autoFocus disabled={busy} onClick={() => setAsked(null)}>
+            Revenir à la saisie
+          </Button>{' '}
+          <Button size="sm" disabled={busy} onClick={() => void write(asked.wanted, asked.done, { isConfirmed: true })}>
+            Recompter et enregistrer
+          </Button>
+        </div>
       )}
       <p className="small muted">{card.rateScope === 'project' ? PROJECT_RATE_NOTE : RATE_RULE}</p>
     </>

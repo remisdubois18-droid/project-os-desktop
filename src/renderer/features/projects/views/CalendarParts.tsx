@@ -142,7 +142,7 @@ export function CalendarList({ days, later, defOf, colorOf, tintOf, before, late
           <Avatar name={person} />
           <span className="calendar-list-title">
             {before?.(i)}
-            <MeetingTime hours={hours?.get(i.id)} />
+            <MeetingTime hours={hours?.get(i.id)} date={end} />
             {i.title} <span className={before ? 'sr-only' : 'ref'}>{i.ref}</span>
           </span>
           {period !== null && <span className="muted">{period}</span>}

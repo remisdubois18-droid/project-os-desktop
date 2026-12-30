@@ -14,6 +14,7 @@ import { NavigationContext, sectionAnchorOf } from '../../shell/navigation';
 import { TaskTemplateEditor } from '../projects/task-templates/TaskTemplateEditor';
 import { pageTemplateEditor } from '../registry';
 import type { WorkTemplateEditorProps } from '../types';
+import { AbacusEditor } from './AbacusEditor';
 import { ReportTemplateEditor } from './ReportTemplateEditor';
 import { SurveyTemplateEditor } from './SurveyTemplateEditor';
 import '../../components/templates/templates.css';
@@ -57,5 +58,7 @@ function EditorOf({ content, ...rest }: WorkTemplateEditorProps<WorkTemplateCont
       return <SurveyTemplateEditor {...rest} content={content} />;
     case 'task':
       return <TaskTemplateEditor {...rest} content={content as WorkTemplateOf<'task'>} />;
+    case 'abacus':
+      return <AbacusEditor {...rest} content={content} />;
   }
 }

@@ -15,7 +15,7 @@
  * récente (`withAsOf`). Des heures retirées gardent leur note, qui revient avec elles si le retrait ne vaut pas ; ressaisies, elles la remplacent.
  */
 import { teamScopeKey, type TeamDevice, type TeamProjectScope, type TeamRow } from '../../../../core/contracts/team';
-import { type ListedRate, NO_PROJECT_RATES, PROJECT_RATES_SERVICE, RATE_AMOUNT_MAX, RATE_CURRENCY_MAX, RATE_UNIT_MAX, type ProjectRatesPort } from '../../../../core/resources';
+import { type ListedRate, NO_PROJECT_RATES, packSteps, PROJECT_RATES_SERVICE, RATE_AMOUNT_MAX, RATE_CURRENCY_MAX, RATE_UNIT_MAX, unpackSteps, type ProjectRatesPort, type RateStep } from '../../../../core/resources';
 import { BY_ITSELF, dateOf, SEALED_TABLES, withAsOf } from '../../../../core/team/sealed';
 import { TEAM_RUBRICS, teamProfileRight, teamRightAtLeast, type TeamProfileCells } from '../../../../core/team/profiles';
 import { cleanNote, isOneLine, TIME_NOTE_MAX } from '../../../../core/timesheets';
@@ -53,6 +53,8 @@ interface Rate {
   amount: number | null;
   currency: string;
   unit: string;
+  /** Changements datés (D-1335) ; absent s'il n'y en a pas, comme dans une valeur fermée avant eux. */
+  later?: readonly RateStep[];
   at: string;
   by: string;
 }
@@ -96,13 +98,14 @@ export class SealedValues implements Sealer {
       for (const { person_id: before } of db.all<{ person_id: string }>('SELECT person_id FROM resources_project_rates WHERE project_id = ? AND sealed IS NULL', id)) {
         // Le taux désigne la personne partout sous la même fiche.
         const person = this.changes.settleCard(before);
-        const row = db.get<{ amount: number | null; currency: string; unit: string; updated_at: string; updated_by: string; due_at: string | null }>('SELECT * FROM resources_project_rates WHERE project_id = ? AND person_id = ?', id, person);
+        const row = db.get<{ amount: number | null; currency: string; unit: string; later: string; updated_at: string; updated_by: string; due_at: string | null }>('SELECT * FROM resources_project_rates WHERE project_id = ? AND person_id = ?', id, person);
         if (!row) continue;
         const known = db.get('SELECT 1 AS x FROM sealed_rates WHERE project_id = ? AND person_id = ?', id, person) !== undefined;
         // Un autre responsable en a fixé un depuis : le sien vaut, et se montre à l'ouverture suivante.
         const isLate = known && row.due_at !== null && (this.sealedAt(id, 'sealed_rates', [id, person]) ?? '') > dateOf(row.due_at);
         const rate: Rate = { amount: row.amount, currency: row.currency, unit: row.unit, at: row.updated_at, by: row.updated_by.slice(0, 200) };
-        const sealed = isLate ? '' : withAsOf(this.close(at.identity, project, rateAt(id, person), JSON.stringify(rate)), row.due_at);
+        const later = row.amount === null ? [] : packSteps({ amount: row.amount, currency: row.currency, unit: row.unit }, (readJson(row.later) as RateStep[] | null) ?? []);
+        const sealed = isLate ? '' : withAsOf(this.close(at.identity, project, rateAt(id, person), JSON.stringify(later.length > 0 ? { ...rate, later } : rate)), row.due_at);
         if (!isLate) db.run('INSERT INTO sealed_rates (project_id, person_id, sealed) VALUES (?, ?, ?) ON CONFLICT (project_id, person_id) DO UPDATE SET sealed = excluded.sealed', id, person, sealed);
         db.run('UPDATE resources_project_rates SET sealed = ?, due_at = NULL WHERE project_id = ? AND person_id = ?', sealed, id, person);
       }
@@ -381,10 +384,10 @@ export class SealedValues implements Sealer {
       here.delete(person);
       out.push(() =>
         db.run(
-          `INSERT INTO resources_project_rates (project_id, person_id, amount, currency, unit, updated_at, updated_by, sealed) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-           ON CONFLICT (project_id, person_id) DO UPDATE SET amount = excluded.amount, currency = excluded.currency, unit = excluded.unit, updated_at = excluded.updated_at,
+          `INSERT INTO resources_project_rates (project_id, person_id, amount, currency, unit, later, updated_at, updated_by, sealed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT (project_id, person_id) DO UPDATE SET amount = excluded.amount, currency = excluded.currency, unit = excluded.unit, later = excluded.later, updated_at = excluded.updated_at,
              updated_by = excluded.updated_by, sealed = excluded.sealed`,
-          project.id, person, rate.amount, rate.currency, rate.unit, rate.at, rate.by, sealed,
+          project.id, person, rate.amount, rate.currency, rate.unit, JSON.stringify(rate.later ?? []), rate.at, rate.by, sealed,
         ),
       );
     }
@@ -403,7 +406,7 @@ export class SealedValues implements Sealer {
   }
   /** Sans valeur fermée : à fermer. `dueAt` sans date : venu de lui-même de la liste, il ne remplace aucun taux saisi pour ce projet. */
   private addRate(projectId: string, r: ListedRate, cards: Iterable<string>, dueAt: typeof BY_ITSELF | null): void {
-    for (const id of new Set(cards)) this.s.db.run('INSERT OR REPLACE INTO resources_project_rates (project_id, person_id, amount, currency, unit, updated_at, updated_by, sealed, due_at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)', projectId, id, r.amount, r.currency, r.unit, r.updatedAt, r.updatedBy, dueAt);
+    for (const id of new Set(cards)) this.s.db.run('INSERT OR REPLACE INTO resources_project_rates (project_id, person_id, amount, currency, unit, later, updated_at, updated_by, sealed, due_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)', projectId, id, r.amount, r.currency, r.unit, JSON.stringify(r.later ?? []), r.updatedAt, r.updatedBy, dueAt);
   }
   private rates(): ProjectRatesPort {
     return this.s.service<ProjectRatesPort>(PROJECT_RATES_SERVICE, () => NO_PROJECT_RATES);
@@ -593,10 +596,14 @@ function soundNote(text: string | null): string | null {
   return note !== null && note.length <= TIME_NOTE_MAX && isOneLine(note) ? note : null;
 }
 function soundRate(text: string | null): Rate | null {
-  const r = text === null ? null : (readJson(text) as Partial<Rate> | null);
+  const r = text === null ? null : (readJson(text) as (Omit<Partial<Rate>, 'later'> & { later?: unknown }) | null);
   if (r === null || typeof r !== 'object') return null;
   const isText = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max;
-  const { amount, currency, unit, at, by } = r;
+  const { amount, currency, unit, at, by, later = [] } = r;
+  const isAmount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= RATE_AMOUNT_MAX;
   if (!isText(currency, RATE_CURRENCY_MAX) || !isText(unit, RATE_UNIT_MAX) || !isText(at, 40) || !isText(by, 200)) return null;
-  return amount === null || (typeof amount === 'number' && Number.isFinite(amount) && amount >= 0 && amount <= RATE_AMOUNT_MAX) ? { amount, currency, unit, at, by } : null;
+  if (amount === null) return { amount, currency, unit, at, by };
+  if (!isAmount(amount)) return null;
+  const steps = unpackSteps({ amount, currency, unit }, later);
+  return steps && { amount, currency, unit, later: steps, at, by };
 }

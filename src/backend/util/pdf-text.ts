@@ -5,9 +5,10 @@
  * avec un délai, une mémoire et une sortie bornés. Un échec ne refuse jamais le document : il est gardé sans texte cherchable et
  * la note de sa version le dit.
  */
-import { copyFileSync, existsSync, readFileSync, realpathSync, rmSync, statSync } from './fs';
+import { copyFileSync, existsSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from './fs';
 import { join } from 'node:path';
 import { checkPdfTextResult } from '../../core/documents/pdf-text-extract';
+import { checkPdfXmlResult, type PdfXmlResult } from '../../core/documents/pdf-xml-extract';
 import { appIsPackaged } from '../app/packaged';
 import { nodeProcessHost, runNodeModule, type NodeProcessHost } from './node-process';
 import { temporaryFolder } from './private-dir';
@@ -63,6 +64,12 @@ export function registerPdfPageReader(reader: PdfPageReader | null): void {
   pageReader = reader;
 }
 
+let xmlReader: PdfPageReader | null = null;
+/** Même page, pour les fichiers XML joints à un PDF (D-1330). */
+export function registerPdfXmlReader(reader: PdfPageReader | null): void {
+  xmlReader = reader;
+}
+
 /** Texte et note d'après un résultat de lecteur (non sûr : vérifié par `checkPdfTextResult`). */
 function fromResult(value: unknown): PdfText {
   const parsed = checkPdfTextResult(value);
@@ -94,11 +101,33 @@ export async function readPdfText(file: string, host: NodeProcessHost = nodeProc
   }
   // Application installée : jamais hors de la page en bac à sable (SAP-06).
   if (appIsPackaged()) return { text: '', note: PDF_TEXT_NOTES.unreadable };
+  return fromResult(await runWorker((input) => copyFileSync(file, input), [], host));
+}
+
+/**
+ * Fichiers XML joints au PDF `bytes` (D-1330), revérifiés ; même lecteur isolé que le texte. L'appelant a borné la taille (`PDF_TEXT_MAX_BYTES`).
+ */
+export async function readPdfXml(bytes: Uint8Array, host: NodeProcessHost = nodeProcessHost(), reader: PdfPageReader | null = xmlReader): Promise<PdfXmlResult> {
+  const unreadable: PdfXmlResult = { ok: false, error: 'unreadable' };
+  try {
+    if (reader) return checkPdfXmlResult(await reader(new Uint8Array(bytes))) ?? unreadable;
+    if (appIsPackaged()) return unreadable;
+    const told = (await runWorker((input) => writeFileSync(input, bytes), ['xml'], host)) as { ok?: unknown; files?: unknown } | null;
+    if (told?.ok !== true || !Array.isArray(told.files)) return checkPdfXmlResult(told) ?? unreadable;
+    const files = (told.files as { name?: unknown; base64?: unknown }[]).map((f) => ({ name: f.name, bytes: new Uint8Array(Buffer.from(String(f.base64), 'base64')) }));
+    return checkPdfXmlResult({ ok: true, files }) ?? unreadable;
+  } catch {
+    return unreadable;
+  }
+}
+
+/** Processus séparé des essais et du développement : dernière ligne de sa sortie, ou `null` s'il n'a rien rendu d'utilisable. */
+async function runWorker(place: (input: string) => void, args: readonly string[], host: NodeProcessHost): Promise<unknown> {
   const directory = temporaryFolder('project-os-pdf-text-');
   try {
     const real = realpathSync.native(directory);
     const input = join(real, 'input.pdf');
-    copyFileSync(file, input);
+    place(input);
     const source = workerSource();
     // Le fichier regroupé est copié hors de l'archive de l'application (il y est chargé comme un fichier ordinaire) ; la source
     // des essais est lue en place (ses importations se résolvent depuis le dépôt).
@@ -111,7 +140,7 @@ export async function readPdfText(file: string, host: NodeProcessHost = nodeProc
     if (process.platform === 'win32' && process.env.SystemRoot) env.SystemRoot = process.env.SystemRoot;
     const result = await runNodeModule({
       modulePath,
-      args: [input],
+      args: [input, ...args],
       execArgv: ['--no-warnings', '--max-old-space-size=512'],
       cwd: real,
       env,
@@ -121,17 +150,11 @@ export async function readPdfText(file: string, host: NodeProcessHost = nodeProc
       maxStdoutBytes: MAX_STDOUT,
       maxStderrBytes: 64 * 1024,
     }, host);
-    if (result.timedOut || result.outputExceeded) return { text: '', note: PDF_TEXT_NOTES.unreadable };
+    if (result.timedOut || result.outputExceeded) return null;
     const line = result.stdout.trim().split('\n').pop() ?? '';
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(line);
-    } catch {
-      return { text: '', note: PDF_TEXT_NOTES.unreadable };
-    }
-    return fromResult(parsed);
+    return JSON.parse(line) as unknown;
   } catch {
-    return { text: '', note: PDF_TEXT_NOTES.unreadable };
+    return null;
   } finally {
     try {
       rmSync(directory, { recursive: true, force: true });

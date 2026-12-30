@@ -4,7 +4,7 @@
 .closure-todo > summary { cursor: pointer; }
 .closure-todo h4 { margin: var(--space-3) 0 var(--space-1); }
 .closure-todo ul { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
-.closure-todo-late { color: var(--danger); }
+.closure-todo-late { color: var(--warning); }
 .closure-release { margin-bottom: var(--space-3); }
 .closure-release p { margin: var(--space-1) 0 0; }
 }

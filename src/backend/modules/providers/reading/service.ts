@@ -54,6 +54,8 @@ const BUSY = 'Project OS enregistre des changements. Recommencez dans un instant
 const TOO_MANY = 'Trop de lectures en une minute. Attendez un instant, puis demandez moins de choses à la fois.';
 const NOT_ALLOWED = 'La personne n’a pas permis à cette application de proposer des changements. Elle peut le faire dans Project OS, partie « Paramètres », rubrique « Lecture par une IA ».';
 const NOT_ACTIVE = 'Ce projet ne peut pas recevoir de changement pour l’instant.';
+/** Accord dont le texte annonce la lecture des noms et des choix de champs (D-1356). */
+const PROPOSE_FIELDS = 2;
 /** Changements reçus par projet en 24 heures. */
 const PER_DAY = 50;
 const DAY_FULL = `Trop de changements pour ce projet : ${PER_DAY} au plus par jour. Réessayez demain, ou avec moins de changements.`;
@@ -66,6 +68,7 @@ interface AccessRow {
   classes: string;
   at: string;
   by_name: string;
+  /** 0 : lecture seule. 1 : accord d'avant D-1356, sans les autres champs. 2 : accord en vigueur. */
   propose: number;
 }
 interface LogRow {
@@ -200,6 +203,7 @@ export class ReadingService {
           projectIds: row ? idsIn(row.projects) : [],
           classes: row ? readClasses(row.classes) : [],
           propose: row !== null && row.propose !== 0,
+          fields: row !== null && row.propose >= PROPOSE_FIELDS,
           at: row?.at ?? null,
           by: row?.by_name ?? null,
           hasCode: row !== null && (this.#door.isOpen ? this.#hashOf(app) : this.#givenHash(app)) !== null,
@@ -233,7 +237,7 @@ export class ReadingService {
       JSON.stringify(classes),
       at,
       this.s.actor.name,
-      propose ? 1 : 0,
+      propose ? PROPOSE_FIELDS : 0,
     );
     const what = `${projectIds.length} projet${projectIds.length > 1 ? 's' : ''}, ${classes.length ? `avec ${classNouns(classes)}` : 'sans texte long, personne ni montant'}${propose ? ' ; peut proposer des changements' : ''}`;
     this.#journal(action, app, `Lecture par ${READER_LABELS[app]} : ${what}`);
@@ -401,7 +405,7 @@ export class ReadingService {
       const stamp = this.#stamp();
       const row = this.#access(app);
       if (this.#gone() || !row) return { text: CUT, isError: true };
-      const scope = { app, projectIds: idsIn(row.projects), classes: readClasses(row.classes), propose: row.propose !== 0 };
+      const scope = { app, projectIds: idsIn(row.projects), classes: readClasses(row.classes), propose: row.propose !== 0, fields: row.propose >= PROPOSE_FIELDS };
       let answer: ReadAnswer;
       let trace: { projectIds: string[]; items: number };
       let labels: string[] = [];
@@ -485,8 +489,10 @@ export class ReadingService {
       const named = new Set(readableItems(this.s, method, project.id).flatMap((x) => classValuesOf(method, x.typeKey, x.fields).filter((v) => v.key === 'project.people').map((v) => v.value.trim())));
       const people = [...named].filter((n) => listedNames.has(n)).map((name) => ({ name, hidden: listedWordIn(plainText(name), known.words ?? []) !== null }));
       const seen = this.#seen.get(`${app}|${project.id}`);
+      const shown = { people: classes.includes('project.people'), amounts: classes.includes('project.amounts') };
+      const shownAs = (values: readonly string[]) => this.#mask.apply(values, known, shown).map((v) => v.replace(/\|/g, '/'));
       return this.s.tx(() => {
-        const r = depositChanges({ s: this.s, store: this.proposals, app, project, method, classes, people, mask: this.#mask, seen: (label) => seen?.has(label) === true }, args.changements);
+        const r = depositChanges({ s: this.s, store: this.proposals, app, project, method, classes, people, mask: this.#mask, fields: row.propose >= PROPOSE_FIELDS, shownAs, seen: (label) => seen?.has(label) === true }, args.changements);
         const answer = { text: r.text, isError: r.received === 0 };
         this.#log(app, 'proposer', { projectIds: [project.id], items: r.received }, answer);
         return answer;
@@ -517,7 +523,7 @@ export class ReadingService {
     const data = await knownData(this.s, this.call, projectIds);
     // Mêmes signes que dans le texte où ils sont cherchés.
     const plain = (names: Iterable<string>) => [...new Set([...names].map(plainText))].filter(Boolean);
-    const full = { ...data, people: data.people.map(plain).filter((g) => g.length > 0), wholeNames: plain(data.wholeNames ?? []), words: plain(data.words ?? []), hidden: { names: plain(data.hidden?.names ?? []), codes: plain(data.hidden?.codes ?? []) } };
+    const full = { ...data, people: data.people.map(plain).filter((g) => g.length > 0), wholeNames: plain(data.wholeNames ?? []), nameWords: plain(data.nameWords ?? []), words: plain(data.words ?? []), hidden: { names: plain(data.hidden?.names ?? []), codes: plain(data.hidden?.codes ?? []) } };
     this.#known = { stamp, key, data: full };
     return full;
   }

@@ -172,8 +172,10 @@ export function leaveStep(go: () => void): void {
 
 /** Pause de frappe après laquelle la copie est écrite. */
 export const RECOVERY_WRITE_DELAY_MS = 300;
+/** Sans la moindre pause, la copie est écrite au moins aussi souvent : un arrêt brutal ne coûte que les derniers mots (D-1261). */
+export const RECOVERY_WRITE_MAX_WAIT_MS = 2_000;
 
-const pending = new Map<string, { timer: ReturnType<typeof setTimeout>; value: string }>();
+const pending = new Map<string, { timer: ReturnType<typeof setTimeout>; value: string; /** Première frappe pas encore écrite. */ since: number }>();
 let flushOnLeave = false;
 
 function save(key: string, value: string | null): Promise<unknown> {
@@ -206,11 +208,15 @@ export async function flushRecoveryCopiesAndWait(): Promise<void> {
 
 registerBeforeClose(flushRecoveryCopiesAndWait);
 
-/** Copie de secours de la saisie, écrite après une courte pause de frappe. */
+/** Copie de secours de la saisie, écrite après une courte pause de frappe, ou sans pause au bout du délai le plus long. */
 export function writeRecoveryCopy(key: string, value: string): void {
   const p = pending.get(key);
   if (p) clearTimeout(p.timer);
-  pending.set(key, { value, timer: setTimeout(() => flushRecoveryCopy(key), RECOVERY_WRITE_DELAY_MS) });
+  const now = Date.now();
+  // Heure du poste reculée entre-temps : l'attente reste bornée.
+  const since = p && p.since <= now ? p.since : now;
+  const wait = Math.max(0, Math.min(RECOVERY_WRITE_DELAY_MS, since + RECOVERY_WRITE_MAX_WAIT_MS - now));
+  pending.set(key, { value, since, timer: setTimeout(() => flushRecoveryCopy(key), wait) });
   if (!flushOnLeave && typeof window !== 'undefined') {
     flushOnLeave = true;
     window.addEventListener('pagehide', flushRecoveryCopies);

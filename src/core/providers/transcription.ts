@@ -6,13 +6,43 @@
 import { AssistantError, httpError, type UploadRequestSpec } from './protocols';
 import type { TranscriptionRequest, TranscriptionResult, TranscriptionSegment } from './catalog';
 
-/** Taille maximale d'un audio envoyé à un moteur externe (octets), affichée avant l'envoi. */
+/** Taille maximale d'un audio envoyé à un moteur externe (octets), affichée avant l'envoi ; un service peut en accepter moins (`uploadLimit`). */
 export const TRANSCRIPTION_MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
 
 export interface TranscriptionSettings {
   baseUrl: string;
   model: string;
+  /** Modèle dont le service a refusé la réponse avec les heures : le texte seul lui est demandé ensuite (D-1255). */
+  untimedModel?: string | undefined;
 }
+
+const hostOf = (baseUrl: string): string => {
+  try {
+    return new URL(baseUrl.trim()).hostname.toLowerCase();
+  } catch {
+    return '';
+  }
+};
+
+/** Taille acceptée par le service de cette adresse. OpenAI compte aussi le reste de la demande : une petite marge lui est laissée. */
+export function uploadLimit(baseUrl: string | null | undefined): { maxBytes: number; text: string } {
+  if (hostOf(baseUrl ?? '') === 'api.openai.com') return { maxBytes: 25 * 1024 * 1024 - 64 * 1024, text: 'moins de 25 Mo' };
+  return { maxBytes: TRANSCRIPTION_MAX_UPLOAD_BYTES, text: `${TRANSCRIPTION_MAX_UPLOAD_BYTES / 1024 / 1024} Mo au plus` };
+}
+
+/**
+ * Ce qui se demande à ce service (D-1255) : `detailed`, passages avec leurs heures (`verbose_json`) ; `segments`, la même chose à la
+ * façon de Mistral, voix comprises ; `text`, le texte seul, quand le modèle ne rend rien d'autre.
+ */
+export type TranscriptionReply = 'detailed' | 'segments' | 'text';
+export function replyAskedOf(s: TranscriptionSettings): TranscriptionReply {
+  if (hostOf(s.baseUrl) === 'api.mistral.ai') return 'segments';
+  const model = s.model.trim();
+  return /(?:^|\/)gpt-(?:[\w.]+-)*transcribe/i.test(model) || s.untimedModel === model ? 'text' : 'detailed';
+}
+
+/** Le service refuse la réponse avec les heures : seule cette cause fait demander ensuite le texte seul. */
+export const refusesTimes = (status: number, bodyText: string): boolean => (status === 400 || status === 422) && /response_format|verbose_json/i.test(bodyText);
 
 const enc = new TextEncoder();
 
@@ -68,13 +98,16 @@ export function buildTranscriptionRequest(
 ): UploadRequestSpec {
   const { fileName, mimeType, language } = req;
   if (!settings.model.trim()) throw new AssistantError('bad_request', 'Choisissez ou saisissez un modèle de transcription.');
-  if (audio.length > TRANSCRIPTION_MAX_UPLOAD_BYTES) {
-    throw new AssistantError('too_large', `L’audio dépasse la taille maximale d’envoi (${TRANSCRIPTION_MAX_UPLOAD_BYTES / 1024 / 1024} Mo) : rien n’a été envoyé.`);
-  }
+  const limit = uploadLimit(settings.baseUrl);
+  if (audio.length > limit.maxBytes) throw new AssistantError('too_large', `L’audio dépasse la taille maximale d’envoi (${limit.text}) : rien n’a été envoyé.`);
   const boundary = boundaryFor(audio);
   const field = (name: string, value: string) => enc.encode(`--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`);
-  const parts: Uint8Array[] = [field('model', settings.model), field('response_format', 'verbose_json')];
-  if (language) parts.push(field('language', language));
+  const reply = replyAskedOf(settings);
+  const parts: Uint8Array[] = [field('model', settings.model)];
+  if (reply === 'segments') parts.push(field('timestamp_granularities', 'segment'), field('diarize', 'true'));
+  else parts.push(field('response_format', reply === 'text' ? 'json' : 'verbose_json'));
+  // `gpt-transcribe` a remplacé `language` par une liste et refuse l'ancien champ.
+  if (language) parts.push(field(/(?:^|\/)gpt-transcribe/i.test(settings.model.trim()) ? 'languages[]' : 'language', language));
   parts.push(enc.encode(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${safeName(fileName)}"\r\nContent-Type: ${mimeType}\r\n\r\n`), audio, enc.encode(`\r\n--${boundary}--\r\n`));
   const total = parts.reduce((n, p) => n + p.length, 0);
   const body = new Uint8Array(total);
@@ -105,13 +138,16 @@ export function parseTranscriptionResponse(status: number, bodyText: string, req
   const text = typeof j.text === 'string' ? j.text.trim() : null;
   const raw = Array.isArray(j.segments) ? j.segments : [];
   const segments: TranscriptionSegment[] = [];
+  // Un repère de voix (« speaker_1 ») n'est pas un nom : « Voix 1 », comme sur ce poste (D-1073).
+  const voices = new Map<string, string>();
+  const voiceOf = (id: string) => voices.get(id) ?? voices.set(id, `Voix ${voices.size + 1}`).get(id)!;
   for (const s of raw) {
     if (!s || typeof s !== 'object') continue;
     const o = s as Record<string, unknown>;
     const start = num(o.start);
     const end = num(o.end);
     if (typeof o.text !== 'string' || start === null || end === null) continue;
-    segments.push({ startMs: Math.round(start * 1000), endMs: Math.round(end * 1000), text: o.text.trim(), speaker: typeof o.speaker === 'string' ? o.speaker : null });
+    segments.push({ startMs: Math.round(start * 1000), endMs: Math.round(end * 1000), text: o.text.trim(), speaker: typeof o.speaker === 'string' ? o.speaker : typeof o.speaker_id === 'string' && o.speaker_id ? voiceOf(o.speaker_id) : null });
   }
   if (text === null && segments.length === 0) throw new AssistantError('invalid_response', 'Réponse du moteur de transcription sans texte : rien n’a été enregistré.');
   const full = text ?? segments.map((s) => s.text).join(' ');

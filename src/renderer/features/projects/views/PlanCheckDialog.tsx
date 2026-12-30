@@ -6,7 +6,6 @@ import { Button, Modal } from '../../../components/ui';
 import './plan-check.css';
 
 export const PLAN_CHECK = 'Vérifier le planning';
-export const PLAN_CHECK_OPEN = 'Vérifier le planning…';
 export const PLAN_CHECK_NONE = 'Rien à signaler : les dates, les dépendances et l’avancement se tiennent.';
 export const PLAN_CHECK_UNREAD = 'Les jours de travail ne sont pas lus : les marges, les durées et les dépendances ne sont pas vérifiées.';
 const SCOPE = 'Tout le planning est vérifié, même ce que le filtre cache. Les tâches terminées ou annulées ne comptent pas.';
@@ -24,7 +23,7 @@ export function PlanCheckDialog({ findings, unread, itemOf, onOpen, onClose }: {
       title={PLAN_CHECK}
       onClose={onClose}
       footer={
-        <Button variant="primary" onClick={onClose}>
+        <Button onClick={onClose}>
           Fermer
         </Button>
       }

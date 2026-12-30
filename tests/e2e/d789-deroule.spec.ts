@@ -38,7 +38,7 @@ test('déroulé : préparer, suivre le jour J, revenir en arrière, terminer, co
     await page.getByRole('option', { name: /Bascule de la messagerie/ }).first().click();
     const encart = page.getByTestId('item-runsheets');
     await encart.getByRole('button', { name: 'Préparer un déroulé' }).click();
-    const creer = page.getByRole('dialog', { name: 'Nouveau déroulé' });
+    const creer = page.getByRole('dialog', { name: 'Ajouter : Déroulé' });
     await expect(creer.getByLabel('Nom')).toHaveValue('Bascule de la messagerie');
     await creer.getByRole('button', { name: 'Créer le déroulé' }).click();
     const fenetre = page.getByRole('dialog', { name: 'Déroulé heure par heure' });

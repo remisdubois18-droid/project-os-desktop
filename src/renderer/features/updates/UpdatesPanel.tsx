@@ -3,17 +3,24 @@
  * https), vérification au lancement, « Vérifier maintenant » et « Installer et redémarrer ». Tout contrôle (signature de
  * l'avis, empreinte de l'installateur, confirmation) est fait par le processus principal : cet écran ne fait que demander.
  */
-import { useEffect, useState, type FormEvent } from 'react';
+import { useContext, useEffect, useState, type FormEvent } from 'react';
 import type { UpdateCheck, UpdateState } from '../../../core/contracts/api/shell';
 import { call, toApiError } from '../../api/client';
+import { ProgressBar } from '../../components/progress-bar';
 import { Badge, Button, FormField } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { requestHelpNews } from '../../shell/menu/help-request';
+import { NavigationContext } from '../../shell/navigation';
 import { formatUpdateSize, rememberUpdateCheck } from './update-check';
 
 type SourceKind = 'none' | 'folder' | 'url';
+type Download = UpdateState['download'];
+const DOWNLOAD_POLL_MS = 500;
 
 export function UpdatesPanel() {
   const toast = useToast();
+  // À l'accueil, sans Espace de travail ouvert, l'Aide n'est pas là : le lien non plus.
+  const nav = useContext(NavigationContext);
   const [state, setState] = useState<UpdateState | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [kind, setKind] = useState<SourceKind>('none');
@@ -22,6 +29,7 @@ export function UpdatesPanel() {
   const [busy, setBusy] = useState<'save' | 'check' | 'install' | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [check, setCheck] = useState<UpdateCheck | null>(null);
+  const [download, setDownload] = useState<Download>(null);
 
   const apply = (s: UpdateState) => {
     setState(s);
@@ -30,6 +38,7 @@ export function UpdatesPanel() {
     setFolder(src?.kind === 'folder' ? src.path : '');
     setUrl(src?.kind === 'url' ? src.url : '');
     setCheck(s.lastCheck);
+    setDownload(s.download);
   };
 
   useEffect(() => {
@@ -37,6 +46,14 @@ export function UpdatesPanel() {
       .then(apply)
       .catch((e: unknown) => setLoadError(toApiError(e).message));
   }, []);
+
+  // Avancement relu tant qu'une installation est en route, même commencée avant que cet écran soit rouvert.
+  const following = busy === 'install' || download !== null;
+  useEffect(() => {
+    if (!following) return undefined;
+    const timer = setInterval(() => void call('shell.getUpdateState').then((s) => setDownload(s.download)).catch(() => {}), DOWNLOAD_POLL_MS);
+    return () => clearInterval(timer);
+  }, [following]);
 
   if (loadError) {
     return (
@@ -102,14 +119,34 @@ export function UpdatesPanel() {
         else if (r.outcome === 'failed') setFailure(r.message ?? 'La mise à jour n’a pas pu être installée.');
       })
       .catch((err: unknown) => setFailure(toApiError(err).message))
-      .finally(() => setBusy(null));
+      .finally(() => {
+        setBusy(null);
+        setDownload(null);
+      });
   };
+
+  const cancelDownload = () => void call('shell.cancelUpdateDownload').catch((err: unknown) => setFailure(toApiError(err).message));
 
   return (
     <section className="card" aria-labelledby="updates-title" data-updates-panel>
       <h2 id="updates-title">Mises à jour de Project OS</h2>
       <p>
         Version installée : <strong data-current-version>{state.currentVersion}</strong>
+        {nav && (
+          <>
+            {' '}
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => {
+                requestHelpNews();
+                nav.navigate({ kind: 'help' });
+              }}
+            >
+              Voir les nouveautés
+            </button>
+          </>
+        )}
       </p>
       {state.installProblem && (
         <p className="banner banner-warning" role="status" data-update-problem>
@@ -168,7 +205,7 @@ export function UpdatesPanel() {
               {busy === 'check' ? 'Vérification…' : 'Vérifier maintenant'}
             </Button>
           </p>
-          {check && <CheckResult check={check} canInstall={state.canInstall} cannotInstallReason={state.cannotInstallReason} installing={busy === 'install'} onInstall={install} />}
+          {check && <CheckResult check={check} canInstall={state.canInstall} cannotInstallReason={state.cannotInstallReason} installing={following} download={download} onInstall={install} onCancel={cancelDownload} />}
           <p className="muted" data-updates-signature>
             {state.windowsSignature === 'required'
               ? 'Chaque nouvelle version est contrôlée avant d’être installée : avis de version signé par l’éditeur, empreinte de l’installateur et signature Windows de l’éditeur.'
@@ -190,13 +227,17 @@ function CheckResult({
   canInstall,
   cannotInstallReason,
   installing,
+  download,
   onInstall,
+  onCancel,
 }: {
   check: UpdateCheck;
   canInstall: boolean;
   cannotInstallReason: string | undefined;
   installing: boolean;
+  download: Download;
   onInstall: (version: string) => void;
+  onCancel: () => void;
 }) {
   if (check.outcome === 'up_to_date') return <p data-update-result="up_to_date"><Badge tone="ok">À jour</Badge> {check.message ?? 'Vous avez la dernière version déposée.'}</p>;
   if (check.outcome === 'failed')
@@ -213,9 +254,18 @@ function CheckResult({
         <strong>Version {a.version} disponible</strong> (publiée le {a.publishedAt.split('-').reverse().join('/')}, {formatUpdateSize(a.size)}).
       </p>
       {a.notes && <p style={{ whiteSpace: 'pre-wrap' }}>{a.notes}</p>}
-      {canInstall ? (
+      {download ? (
+        <div data-update-download>
+          <p>
+            Téléchargement : {formatUpdateSize(download.received)} sur {formatUpdateSize(download.total)} <ProgressBar done={download.received} counted={download.total} />
+          </p>
+          <Button variant="secondary" onClick={onCancel}>
+            Annuler le téléchargement
+          </Button>
+        </div>
+      ) : canInstall ? (
         <Button variant="primary" onClick={() => onInstall(a.version)} disabled={installing}>
-          {installing ? 'Téléchargement et contrôle…' : 'Installer et redémarrer'}
+          {installing ? 'Contrôle…' : 'Installer et redémarrer'}
         </Button>
       ) : (
         <p className="muted">{cannotInstallReason ?? 'Lancez l’installateur à la main.'}</p>

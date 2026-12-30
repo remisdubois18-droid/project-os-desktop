@@ -50,6 +50,7 @@ import { cancelActivity, loadActivity, type ActivityLoad } from './activity-data
 import { activityBadgeCount, activityNoticesRelevant, arrivedForYou, withActivityName } from './activity-model';
 import { ActivitySection } from './activity-section';
 import { PersonalSection, useDueReminders } from './PersonalSection';
+import { AutoStops, useAutoStops } from './AutoStops';
 import { ConnectionChanges, useConnectionChanges } from './ConnectionChanges';
 import { BookingClashes, useBookingClashes } from './BookingClashes';
 import { SupplierChanges, useSupplierChanges } from './SupplierChanges';
@@ -93,7 +94,7 @@ function ReminderGroups({ reminders, onOpen, level: Title = 'h3', others = false
             {g.lines.map((l) => (
               <li key={`${l.group}:${l.itemId ?? l.phaseKey}`}>
                 <button type="button" className="reminders-line" data-reminder-ref={l.ref ?? undefined} onClick={() => onOpen(lineRoute(l))}>
-                  <MeetingTime hours={l.hours} />
+                  <MeetingTime hours={l.hours} date={l.date} />
                   {l.ref && <span className="ref">{codedRef(l, l.ref)}</span>}
                   {l.title}
                   {l.blocked && <BlockedTag label="Bloqué" />}
@@ -588,7 +589,8 @@ export function ReminderCenter() {
   const clashes = useBookingClashes((route) => navigate(route));
   const clashCount = clashes.data?.length ?? 0;
   const changes = useConnectionChanges();
-  const changeCount = changes.data?.length ?? 0;
+  const autoStops = useAutoStops();
+  const changeCount = (changes.data?.length ?? 0) + autoStops.length;
   const supplierNews = useSupplierChanges();
   const supplierCount = supplierNews.data?.changes.length ?? 0;
   const steps = useRunsheetSteps(2);
@@ -662,7 +664,12 @@ export function ReminderCenter() {
               steps={steps.mine}
               bookings={<BookingClashes read={clashes} onOpen={(route) => { setOpen(false); navigate(route); }} />}
               bookingClashes={clashCount}
-              connections={<ConnectionChanges read={changes} onOpen={(route) => { setOpen(false); navigate(route); }} />}
+              connections={
+                <>
+                  <AutoStops list={autoStops} onOpen={(route) => { setOpen(false); navigate(route); }} />
+                  <ConnectionChanges read={changes} onOpen={(route) => { setOpen(false); navigate(route); }} />
+                </>
+              }
               connectionChanges={changeCount}
               suppliers={<SupplierChanges read={supplierNews} onOpen={(route) => { setOpen(false); navigate(route); }} />}
               supplierChanges={supplierCount}

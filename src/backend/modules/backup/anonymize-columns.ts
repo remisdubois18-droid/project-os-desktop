@@ -107,6 +107,9 @@ export const PERSON_NAME_TABLE_COLUMNS: Readonly<Record<string, ReadonlySet<stri
  */
 export const PERSON_NAME_JSON_COLUMNS: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
   recording_transcripts: { segments: ['[].speaker'] },
+  // RGL-09 : responsable écrit dans la notice aux participants, en vigueur et telle que gardée avec chaque accord.
+  recording_settings: { value: ['controller'] },
+  recording_consents: { notice: ['controller'] },
   meeting_minutes_drafts: { speakers: ['[].speaker'] },
   meeting_minutes: { speakers: ['[].speaker'] },
   projects: { role_assignments: ['*.person', '*.absences[].holder.person', '*.absences[].delegates[].person'] },
@@ -132,6 +135,16 @@ export const PERSON_NAME_JSON_COLUMNS: Readonly<Record<string, Readonly<Record<s
   // D-600 : responsable d'une recherche enregistrée.
   ui_preferences: { data: ['searches[].person.name', 'lists.*.saved[].display.filter.people[]', 'lists.*.saved[].display.filter.rules.groups[].rules[].people[]', 'colors[].rules.groups[].rules[].people[]'] },
 };
+
+/**
+ * Responsable d'une notice : souvent un service. D'un seul mot (« Direction »), il est remplacé sur place, sans quoi ce mot changerait partout
+ * dans la copie ; un nom de plusieurs mots suit la règle des noms ci-dessus.
+ */
+export const IN_PLACE_JSON: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  recording_settings: { value: 'controller' },
+  recording_consents: { notice: 'controller' },
+};
+export const IN_PLACE_VALUE = 'Responsable';
 
 /** Valeurs d'un JSON au chemin donné (forme de `PERSON_NAME_JSON_COLUMNS`) ; une forme inattendue ne rend rien. */
 export function jsonPathValues(value: unknown, path: string): unknown[] {
@@ -167,14 +180,42 @@ const EVENT_NAME_DATA: readonly [action: RegExp, path: string][] = [
   [/^docReview\./, 'reviewers[].name'],
   [/^docReview\./, 'givenAs.delegations[].holder'],
 ];
+/** Un nom par groupe pris dans une expression. */
+const phrase = (re: RegExp) => (summary: string): readonly (string | undefined)[] => re.exec(summary)?.slice(1) ?? [];
+
+/**
+ * « … reprise par <qui> (avant : <avant>) » : les noms sont relevés par des repères plutôt que par une expression à deux
+ * groupes « .+ » gloutons dont le retour arrière grandit vite sur un Journal fabriqué. Relevé identique à cette expression :
+ * <qui> va du premier « reprise par » jusqu'au dernier « (avant : » qui laisse un ancien non vide avant la parenthèse
+ * finale, <avant> va de là jusqu'à cette parenthèse, les deux non vides.
+ */
+const RESUMED_BY = ' reprise par ';
+const BEFORE_MARK = ' (avant : ';
+function resumedByNames(summary: string): readonly (string | undefined)[] {
+  if (!summary.endsWith(')')) return [];
+  const start = summary.indexOf(RESUMED_BY);
+  if (start < 0) return [];
+  const nameStart = start + RESUMED_BY.length;
+  // Dernier « (avant : » qui laisse au moins un caractère avant la parenthèse finale. Comme l'ancienne expression gloutonne,
+  // un « (avant : » collé à « ) » (ancien vide) fait reculer sur un « (avant : » plus à gauche ; chaque caractère n'est lu
+  // qu'un nombre borné de fois, donc le relevé reste linéaire.
+  const close = summary.length - 1;
+  let before = summary.lastIndexOf(BEFORE_MARK);
+  while (before >= 0 && before + BEFORE_MARK.length >= close) before = summary.lastIndexOf(BEFORE_MARK, before - 1);
+  if (before <= nameStart) return [];
+  const who = summary.slice(nameStart, before);
+  const previous = summary.slice(before + BEFORE_MARK.length, -1);
+  return who && previous ? [who, previous] : [];
+}
+
 /** Phrases du Journal qui portent un nom : chaque groupe pris est un nom. */
-const EVENT_NAME_PHRASES: readonly [action: RegExp, phrase: RegExp][] = [
-  [/^timesheets\.entries_set$/, /^Temps passés de (.+) saisis$/],
-  [/^meetings\.participant_/, /^Participant (?:ajouté|modifié|retiré) : (.+?)(?: \(adresse (?:ajoutée|modifiée|retirée)\))?$/],
-  [/^people\.profile_filled$/, /^Profil « ([^«»]+) » confié à « ([^«»]+) »$/],
-  [/^resources\.taken_over$/, / reprise par (.+) \(avant : (.+)\)$/],
+const EVENT_NAME_PHRASES: readonly [action: RegExp, names: (summary: string) => readonly (string | undefined)[]][] = [
+  [/^timesheets\.entries_set$/, phrase(/^Temps passés de (.+) saisis$/)],
+  [/^meetings\.participant_/, phrase(/^Participant (?:ajouté|modifié|retiré) : (.+?)(?: \(adresse (?:ajoutée|modifiée|retirée)\))?$/)],
+  [/^people\.profile_filled$/, phrase(/^Profil « ([^«»]+) » confié à « ([^«»]+) »$/)],
+  [/^resources\.taken_over$/, resumedByNames],
   // Personne renommée ou fusionnée, profil confié : l'objet réécrit garde les deux noms (« renommée » : lignes d'avant la 0.10.3).
-  [/./, /« ([^«»]+) » (?:renommée|devient) « ([^«»]+) »$/],
+  [/./, phrase(/« ([^«»]+) » (?:renommée|devient) « ([^«»]+) »$/)],
 ];
 /** Affectations d'un élément, « Nom 60 % » : le texte de chaque part. */
 const PART_TEXT = /^(.+) [\d\s.,]+ %$/;
@@ -190,7 +231,7 @@ export function eventPersonNames(e: Pick<HistoryEvent, 'action' | 'changes' | 'd
   }
   for (const [action, path] of EVENT_NAME_DATA) if (action.test(e.action)) out.push(...jsonPathValues(e.data, path));
   const summary = (e.data as { summary?: unknown } | null)?.summary;
-  if (typeof summary === 'string') for (const [action, phrase] of EVENT_NAME_PHRASES) if (action.test(e.action)) out.push(...(phrase.exec(summary)?.slice(1) ?? []));
+  if (typeof summary === 'string') for (const [action, names] of EVENT_NAME_PHRASES) if (action.test(e.action)) out.push(...names(summary));
   return out;
 }
 
@@ -268,13 +309,13 @@ export const LABEL_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
 /**
  * Colonnes **retirées** de l'export anonymisé (valeur rendue `null` par `row`) : ni un nom ni une adresse, mais une donnée
  * que ce fichier ne doit pas emporter.
- * - `resources_rates.amount` (BAO-5 D1) : montant du taux d'une personne ;
+ * - `resources_rates.amount` (BAO-5 D1) et `later` (D-1335) : montants du taux d'une personne ;
  * - `resources_known_people.name_key` (BAO-5 D1) : empreinte du nom d'une personne (retrouvable par essais sur des noms) ;
  */
 export const WITHHELD_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
-  resources_rates: new Set(['amount']),
+  resources_rates: new Set(['amount', 'later']),
   // D-544 : les mêmes, dans un projet partagé ; valeurs fermées et clés remises, illisibles hors de l'équipe.
-  resources_project_rates: new Set(['amount', 'sealed']),
+  resources_project_rates: new Set(['amount', 'later', 'sealed']),
   sealed_rates: new Set(['sealed']),
   sealed_notes: new Set(['sealed']),
   sealed_keys: new Set(['wrap']),

@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import viewSource from '../../src/renderer/features/projects/gantt/GanttView.tsx?raw';
+import formSource from '../../src/renderer/features/projects/views/PlanLinkForm.tsx?raw';
 import type { Item, Link } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { createWorkCalendar } from '../../src/core/domain/workdays';
@@ -102,8 +103,8 @@ describe('clavier : type et décalage saisis', () => {
     expect(parseLag(' -365 ')).toBe(-365);
     expect(parseLag('')).toBe(0);
     for (const bad of ['1,5', '366', '-366', 'deux', '2j']) expect(parseLag(bad), bad).toBeNull();
-    expect(viewSource).toContain('data-testid="gantt-link-type"');
-    expect(viewSource).toContain('data-testid="gantt-link-lag"');
+    expect(formSource).toContain('data-testid="gantt-link-type"');
+    expect(formSource).toContain('data-testid="gantt-link-lag"');
     expect(viewSource).toContain('{M.CHANGE_LINK_TEXT}');
     expect(viewSource).toContain('{canEdit && (');
   });
