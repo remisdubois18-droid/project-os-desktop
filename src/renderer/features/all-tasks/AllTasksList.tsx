@@ -4,8 +4,9 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Item } from '../../../core/contracts/entities';
-import { TASK_GROUPS, groupTaskLines, ownFields, shownTaskColumns, sortTaskLines, taskTotals, type TaskLine } from '../../../core/domain/all-tasks-list';
+import { TASK_GROUPS, ownFields, shownTaskColumns, sortTaskLines, taskGroupLevels, taskTotals, type TaskLine } from '../../../core/domain/all-tasks-list';
 import type { RuleField } from '../../../core/domain/filter-rules';
+import { groupsOf, sortsOf, storedSorts, type ColumnSort } from '../../../core/domain/list-levels';
 import { itemWritable } from '../../../core/domain/project-writable';
 import { codedRef, qualifiedRef } from '../../../core/domain/qualified-ref';
 import { referenceChoices } from '../../../core/domain/reference-choices';
@@ -16,6 +17,7 @@ import { useStableCallbacks } from '../../components/stable-callbacks';
 import { Button, EmptyState } from '../../components/ui';
 import type { CellEdit } from '../projects/tasks/ListCellEditor';
 import { ListDisplayDialog } from '../projects/tasks/ListDisplayDialog';
+import { useListHead } from '../projects/tasks/ListHead';
 import { ListRow } from '../projects/tasks/ListRow';
 import { GroupTotals, ListTotals } from '../projects/tasks/ListTotals';
 import { ListViewsRow } from '../projects/tasks/ListViewsRow';
@@ -46,9 +48,9 @@ const NO_CELLS = {};
 /** Colonnes montrées. L'avancement commun est un filtre et un regroupement : le statut est déjà une colonne. */
 export const listColumns = (fields: readonly RuleField[], display: Pick<ListDisplay, 'columns'>): string[] => shownTaskColumns(display.columns, fields.flatMap((f) => (f.key === 'progress' ? [] : [f.key])));
 /** Lignes dans l'ordre de l'écran, tri puis groupes. */
-export function listLines(projects: readonly ProjectTasks[], { sort, groupBy }: Pick<ListDisplay, 'sort' | 'groupBy'>, fields: ReadonlyMap<string, RuleField>): Line[] {
-  const lines = sortTaskLines(projects.flatMap((owner) => owner.tasks.map((task): Line => ({ owner, task }))), sort, fields);
-  return groupTaskLines(lines, groupBy)?.flatMap((g) => g.lines) ?? lines;
+export function listLines(projects: readonly ProjectTasks[], display: Pick<ListDisplay, 'sort' | 'sortThen' | 'groupBy' | 'groupThen'>, fields: ReadonlyMap<string, RuleField>): Line[] {
+  const lines = sortTaskLines(projects.flatMap((owner) => owner.tasks.map((task): Line => ({ owner, task }))), sortsOf(display), fields);
+  return taskGroupLevels(lines, groupsOf(display))?.flatMap((g) => (g.leaf ? g.lines : [])) ?? lines;
 }
 
 export interface AllTasksListProps extends CommonViewProps {
@@ -67,12 +69,13 @@ export function AllTasksList({ projects, everyProject, tools, onOpen, colorOf, b
   const byKey = useMemo(() => new Map(fields.map((f) => [f.key, f])), [fields]);
   const choices = useMemo(() => ({ columns: fields.filter((f) => f.key !== 'progress').map(({ key, label }) => ({ key, label })), groups: TASK_GROUPS }), [fields]);
   const columns = useMemo(() => listColumns(fields, display), [fields, display]);
-  const { sort, groupBy } = display;
+  const { sort, sortThen, groupBy, groupThen } = display;
+  const sorts = useMemo(() => sortsOf({ sort, sortThen }), [sort, sortThen]);
   const lines = useMemo(() => {
     const all = projects.flatMap((owner) => owner.tasks.map((task): Line => ({ owner, task })));
-    return sortTaskLines(all, sort, byKey);
-  }, [projects, sort, byKey]);
-  const groups = useMemo(() => groupTaskLines(lines, groupBy), [lines, groupBy]);
+    return sortTaskLines(all, sorts, byKey);
+  }, [projects, sorts, byKey]);
+  const groups = useMemo(() => taskGroupLevels(lines, groupsOf({ groupBy, groupThen })), [lines, groupBy, groupThen]);
   const totals = {
     columns: useMemo(() => columns.map((key) => ({ key, total: byKey.get(key)?.kind === 'number' ? byKey.get(key)!.label : null })), [columns, byKey]),
     totals: display.totals ?? {},
@@ -109,12 +112,25 @@ export function AllTasksList({ projects, everyProject, tools, onOpen, colorOf, b
 
   let room = limit;
   let hidden = 0;
-  const shown = (groups ?? [{ key: '', label: '', lines }]).map((g) => {
-    if (folded.has(g.key)) return { ...g, rows: [] as Line[] };
+  // Un groupe replié cache aussi les siens (D-1386).
+  const open = (groups ?? [{ key: '', label: '', lines, depth: 0, parents: [], leaf: true }]).filter((g) => !g.parents.some((p) => folded.has(p)));
+  const shown = open.map((g) => {
+    if (!g.leaf || folded.has(g.key)) return { ...g, rows: [] as Line[] };
     const rows = g.lines.slice(0, Math.max(0, room));
     room -= rows.length;
     hidden += g.lines.length - rows.length;
     return { ...g, rows };
+  });
+  const head = useListHead({
+    columns: columns.map((key) => ({ key, label: byKey.get(key)!.label })),
+    sorts,
+    onSort: (next: ColumnSort[]) => {
+      const { sortThen: _then, ...rest } = display;
+      onDisplay({ ...rest, ...storedSorts(next) });
+    },
+    onColumns: (next) => onDisplay({ ...display, columns: next }),
+    widths: display.widths,
+    onWidths: (widths) => onDisplay({ ...display, widths }),
   });
   const fold = (key: string) => {
     const next = new Set(folded);
@@ -141,22 +157,13 @@ export function AllTasksList({ projects, everyProject, tools, onOpen, colorOf, b
         <EmptyState title="Aucune tâche avec ces filtres">{display.hideClosed ? '« Tout montrer » les retire. Les tâches terminées sont masquées.' : '« Tout montrer » les retire.'}</EmptyState>
       ) : (
         <div className="table-wrap">
-          <table aria-label="Toutes les tâches" className="table" onKeyDown={moveInTable}>
-            <thead>
-              <tr>
-                {columns.map((c) => (
-                  <th key={c} scope="col" aria-sort={sort.key === c ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
-                    <button type="button" className="th-sort" onClick={() => onDisplay({ ...display, sort: { key: c, dir: sort.key === c && sort.dir === 1 ? -1 : 1 } })}>
-                      {byKey.get(c)!.label} {sort.key === c ? <Sign kind={sort.dir === 1 ? 'up' : 'down'} /> : null}
-                    </button>
-                  </th>
-                ))}
-              </tr>
-            </thead>
+          <table aria-label="Toutes les tâches" className="table" onKeyDown={moveInTable} {...head.table}>
+            {head.cols}
+            {head.head}
             {shown.map((g) => (
               <tbody key={g.key}>
                 {groups && (
-                  <tr className="list-group">
+                  <tr className="list-group" data-depth={g.depth || undefined}>
                     <th scope="rowgroup" colSpan={columns.length}>
                       <button type="button" className="list-group-name" aria-expanded={!folded.has(g.key)} onClick={() => fold(g.key)}>
                         <Sign kind={folded.has(g.key) ? 'closed' : 'open'} /> {g.label} <span className="list-group-count">{g.lines.length}</span>
@@ -210,6 +217,7 @@ export function AllTasksList({ projects, everyProject, tools, onOpen, colorOf, b
             )}
             <ListTotals {...totals} rows={lines} extra={0} onChange={(next) => onDisplay({ ...display, totals: next })} />
           </table>
+          {head.layer}
         </div>
       )}
       {everyProject.map((p) => (

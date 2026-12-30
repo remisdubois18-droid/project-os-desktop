@@ -176,6 +176,8 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Garder une vue enregistrée de la liste', words: 'vue enregistree enregistrer garder affichage colonne tri filtre retrouver', tab: firstIn('taches') },
   { label: 'Colorer les lignes selon une condition', words: 'couleur colorer condition ligne carte barre surligner mise forme', tab: firstIn('taches') },
   { label: 'Faire le total d’une colonne', words: 'total somme moyenne colonne nombre additionner', tab: firstIn('taches') },
+  { label: 'Ranger ou élargir les colonnes d’une liste', words: 'colonne largeur elargir etroite ordre deplacer ranger titre tete souris', tab: firstIn('taches') },
+  { label: 'Trier ou regrouper une liste sur plusieurs colonnes', words: 'tri trier regrouper regroupement groupe plusieurs niveau puis par responsable statut echeance', tab: firstIn('taches') },
   { label: 'Coller un tableau d’Excel dans la liste', words: 'coller copier excel tableau bloc case recopier vers bas', tab: firstIn('taches') },
   { label: 'Suivre une fiche ou copier son lien', words: 'suivre abonner prevenir changement fiche lien copier adresse cloche', tab: firstIn('taches') },
   { label: 'Mettre des étiquettes sur les tâches', words: 'etiquette tag couleur carte kanban classer', tab: (groups) => groups.find((g) => g.key === 'taches')?.tabs.find((t) => searchFold(t.label).includes('kanban'))?.key },

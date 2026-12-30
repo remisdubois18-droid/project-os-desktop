@@ -281,6 +281,8 @@ La liste se remplit et se corrige sans ouvrir de fiche.
   Collez plusieurs lignes pour créer plusieurs éléments, 200 au plus. **Annuler** les retire.
 - **Revenir en arrière** : **Ctrl + Z** annule le dernier geste, puis les précédents, dix au plus. Ils sont oubliés quand vous quittez la liste.
 - **Trier** : cliquez un en-tête de colonne. Un second clic inverse l’ordre. Les titres restent en haut quand vous descendez.
+  **Maj** et un clic sur un autre en-tête ajoutent un tri, trois au plus : par responsable, puis par échéance.
+- **Ranger les colonnes** : glissez un en-tête vers sa place. Tirez son bord droit pour élargir la colonne.
 - **Rechercher** : tapez un titre ou une référence. La case **Masquer les terminés** allège la liste : elle cache aussi les éléments annulés.
 - **Filtrer** : le bouton **Filtrer** est le même dans toutes les vues (voir le [chapitre 19](19-kanban.md)).
 
@@ -337,18 +339,22 @@ Pour coller sans choisir de bloc, cliquez la première case à remplir, puis **C
 Le bouton **Affichage…** adapte la liste à votre façon de lire. Il ne change ni la méthode ni le projet.
 
 1. Dans **Regrouper par**, choisissez statut, échéance, responsable, priorité, étape, étiquette, élément relié ou un autre champ à liste.
-2. Cochez les colonnes à montrer. Les flèches changent leur ordre.
-3. Pour retrouver cet affichage plus tard, donnez-lui un nom, puis cliquez **Enregistrer la vue**.
+   **Puis, dans chaque groupe** range chaque groupe à son tour : par responsable, puis par statut.
+2. Dans **Trier par**, choisissez l’ordre des lignes. **Puis par** départage celles qui sont à égalité.
+3. Cochez les colonnes à montrer. Les flèches changent leur ordre.
+4. Pour retrouver cet affichage plus tard, donnez-lui un nom, puis cliquez **Enregistrer la vue**.
 
-La vue garde les colonnes, le regroupement, le tri, les éléments masqués et le filtre en cours. Son nom paraît au-dessus de la liste :
+La vue garde les colonnes et leur largeur, les regroupements, les tris, les éléments masqués et le filtre en cours. Son nom paraît au-dessus de la liste :
 cliquez-le pour la retrouver. **Supprimer**, dans la fenêtre **Affichage…**, l’enlève.
 **Revenir à l’affichage de départ** efface vos choix.
 
 **À savoir :**
 
 - Un clic sur le titre d’un groupe le replie. Si un groupe a un bouton **Ajouter**, la ligne créée y est déjà rangée.
-- Un élément qui a deux étiquettes, ou qui cite deux personnes ou deux éléments, paraît dans deux groupes.
-- Vos colonnes et votre regroupement restent d’une ouverture à l’autre. Pour garder aussi le tri et les éléments masqués, enregistrez la vue.
+- Un élément qui a deux étiquettes, ou qui cite deux personnes, deux éléments ou deux choix, paraît dans deux groupes.
+- Un double clic sur le bord d’un en-tête rend toutes les largeurs automatiques.
+- Au clavier, depuis un en-tête : **Alt** et une flèche déplacent la colonne. Avec **Maj** en plus, elle change de largeur.
+- Vos colonnes et vos regroupements restent d’une ouverture à l’autre. Pour garder aussi le tri et les éléments masqués, enregistrez la vue.
 - La colonne **Étiquettes** paraît dès qu’un élément en porte une. Elle ne va pas dans l’export.
 - Vous pouvez garder 20 affichages par liste.
 

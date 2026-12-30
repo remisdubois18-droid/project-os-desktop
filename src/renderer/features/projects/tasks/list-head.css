@@ -1,0 +1,18 @@
+@layer apparence {
+/* Titres d'une liste (D-1386). Le bord est dans sa case : collé, le titre voisin passe devant ce qui dépasse. Les titres se tirent vers leur place, se tirent par leur bord pour changer de largeur, portent le rang de chaque tri. */
+.view-list .table thead th[data-sort-item] { position: sticky; }
+.view-list .table thead th[data-sort-held] { opacity: 1; color: var(--border-strong); }
+.th-sort[data-sort-grip] { touch-action: pan-x; }
+.th-rank { display: inline-grid; place-content: center; min-width: 16px; height: 16px; margin-left: 2px; padding: 0 4px; border-radius: 8px; background: var(--surface-2); color: var(--text-2); font-size: 0.8em; line-height: 1; vertical-align: middle; }
+.col-edge { position: absolute; z-index: 1; top: 0; right: 0; bottom: 0; width: 9px; cursor: col-resize; touch-action: none; }
+.col-edge::after { content: ''; position: absolute; top: 20%; bottom: 20%; right: 0; width: 2px; border-radius: 1px; background: transparent; }
+tr:hover > th > .col-edge::after { background: var(--border-strong); }
+.col-edge:is(:hover, :active)::after { top: 0; bottom: 0; background: var(--primary); }
+.list-levels { display: grid; gap: 8px; margin: 0 0 16px; padding: 0; border: 0; }
+.list-levels > legend { padding: 0; margin-bottom: 4px; }
+.list-levels > div { display: flex; align-items: center; gap: 8px; }
+.list-levels > div > span { flex: none; min-width: 72px; color: var(--muted); }
+.list-levels select { flex: 1 1 auto; }
+@media print { .col-edge { display: none; } }
+@media (forced-colors: active) { .col-edge:hover::after { background: Highlight; } }
+}

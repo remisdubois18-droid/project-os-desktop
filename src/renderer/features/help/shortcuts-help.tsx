@@ -70,6 +70,9 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
       { keys: 'Flèches', does: 'Passer d’une case à l’autre.' },
       { keys: 'Entrée', does: 'Ouvrir la case, puis garder ce qui est écrit.' },
       { keys: 'Échap', does: 'Quitter la case sans rien changer.' },
+      { keys: 'Maj + clic, Maj + Entrée', does: 'Sur le titre d’une colonne : ajouter un tri, qui départage les lignes à égalité.' },
+      { keys: 'Alt + flèche gauche ou droite', does: 'Sur le titre d’une colonne : la déplacer.' },
+      { keys: 'Alt + Maj + flèche gauche ou droite', does: 'Sur le titre d’une colonne : la rendre plus étroite ou plus large.' },
     ],
   },
   {

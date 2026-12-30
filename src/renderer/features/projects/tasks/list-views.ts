@@ -3,6 +3,7 @@
  * avant et passe par une file unique : un geste, ou un « Annuler » cliqué après d'autres gestes, ne remet jamais une liste ancienne.
  */
 import { SAVED_LISTS_MAX, type ColorRule, type ListDisplay, type ListsLayout, type UiDocument } from '../../../../core/ui/layout';
+import { groupsOf, sortsOf, storedSorts, type ColumnSort } from '../../../../core/domain/list-levels';
 import { call } from '../../../api/client';
 import { sameStoredFilter } from '../views/kanban-view-config';
 
@@ -16,8 +17,20 @@ const placeOf = (saved: SavedViews, name: string) => saved.findIndex((s) => name
 const sameFilterOf = (a: ListDisplay, b: ListDisplay) => a.project === b.project && (a.filter === undefined) === (b.filter === undefined) && sameStoredFilter(a.filter ?? null, b.filter ?? null);
 /** L'affichage seul : le filtre en cours ne se garde que sous un nom (D-84, D-921). */
 export const withoutFilter = ({ filter: _filter, project: _project, ...display }: ListDisplay): ListDisplay => display;
+/** Ce que l'écran montre : le tri et le masquage de la session, le reste comme la personne l'a gardé. */
+export const shownDisplay = (kept: ListDisplay | null, now: Pick<ListDisplay, 'groupBy' | 'hideClosed'> & { sorts: readonly ColumnSort[] }): ListDisplay => ({
+  columns: kept?.columns ?? null,
+  groupBy: now.groupBy,
+  ...storedSorts(now.sorts),
+  hideClosed: now.hideClosed,
+  ...(kept?.groupThen && { groupThen: kept.groupThen }),
+  ...(kept?.totals && { totals: kept.totals }),
+  ...(kept?.widths && { widths: kept.widths }),
+});
 const totalsKey = (d: ListDisplay) => Object.entries(d.totals ?? {}).sort(([x], [y]) => (x < y ? -1 : 1));
-const same = (a: ListDisplay, b: ListDisplay) => sameFilterOf(a, b) && JSON.stringify([a.columns, a.groupBy, a.sort.key, a.sort.dir, a.hideClosed, totalsKey(a)]) === JSON.stringify([b.columns, b.groupBy, b.sort.key, b.sort.dir, b.hideClosed, totalsKey(b)]);
+const widthsKey = (d: ListDisplay) => Object.entries(d.widths ?? {}).sort(([x], [y]) => (x < y ? -1 : 1));
+const looks = (d: ListDisplay) => JSON.stringify([d.columns, groupsOf(d), sortsOf(d).map((s) => [s.key, s.dir]), d.hideClosed, totalsKey(d), widthsKey(d)]);
+const same = (a: ListDisplay, b: ListDisplay) => sameFilterOf(a, b) && looks(a) === looks(b);
 /** L'écran montre exactement cette vue ; une vue d'avant D-921 n'a pas d'avis sur le filtre. */
 export const isShownView = (view: ListDisplay, shown: ListDisplay): boolean => same(view, view.filter === undefined ? withoutFilter(shown) : shown);
 

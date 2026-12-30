@@ -425,6 +425,9 @@ export function viewOptions(
     entry.options = { ...entry.options, sort: { ...DEFAULT_VIEW_TABLE_OPTIONS.sort } };
     entry.resetNote = VIEW_OPTIONS_RESET_NOTE;
   }
+  // Un tri de plus dont la colonne est partie s'en va sans bruit : le premier tri tient toujours (D-1386).
+  const then = entry.options.sortThen;
+  if (then?.some((s) => !validSortKeys.includes(s.key))) entry.options = { ...entry.options, sortThen: then.filter((s) => validSortKeys.includes(s.key)) };
   return { options: entry.options, resetNote: entry.resetNote };
 }
 
