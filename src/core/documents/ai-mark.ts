@@ -72,7 +72,7 @@ export function passageFinder(texts: readonly string[]): ((plain: string) => boo
 
 /** Texte d'un XML ou d'une page HTML, réduit à ses lettres et chiffres. */
 export function plainOf(markup: string): string {
-  const text = markup.split(/<style\b[^>]*>[\s\S]*?<\/style\s*>|<script\b[^>]*>[\s\S]*?<\/script\s*>/i).join('').split(/<[^>]*>/).join('');
+  const text = markup.split(/<style\b[^>]*>[\s\S]*?<\/style\b[^>]*>|<script\b[^>]*>[\s\S]*?<\/script\b[^>]*>/i).join('').split(/<[^>]*>/).join('');
   return lettersOf(decodeXml(text).replace(/&nbsp;/g, ' '));
 }
 
