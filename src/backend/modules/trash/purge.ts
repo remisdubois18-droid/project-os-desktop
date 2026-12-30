@@ -143,9 +143,10 @@ export function eraseCitedEvents(db: Db, token: string, citedIds: readonly strin
     if (text !== null) for (const m of text.matchAll(UUID_ANYWHERE)) if (uuids.has(m[1]!)) return true;
     return false;
   };
+  // `NOT INDEXED` : la page suivante reprend après la dernière lue. Par l'index des projets, chaque page relirait et trierait tout ce qui reste.
   for (let after = -1; ; ) {
     const rows = db.all<{ seq: number; data: string | null; changes: string | null }>(
-      `SELECT seq, data, changes FROM events WHERE seq > ? AND ${scope} AND (data IS NULL OR data <> ?) ORDER BY seq LIMIT ${EVENTS_READ}`,
+      `SELECT seq, data, changes FROM events NOT INDEXED WHERE seq > ? AND ${scope} AND (data IS NULL OR data <> ?) ORDER BY seq LIMIT ${EVENTS_READ}`,
       after,
       projectId,
       token,
