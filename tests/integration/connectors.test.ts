@@ -22,7 +22,7 @@ import { excelSerial, writeXlsx } from '../fixtures/imports/xlsx-builder';
 import { workbookEntries, writeExchange } from '../../src/backend/modules/connectors/files';
 import { TEMP_SUFFIX } from '../../src/backend/util/files';
 import { simpleMethod } from '../../src/core/methods/builtin/simple';
-import { testEnv, type TestEnv } from '../helpers/backend';
+import { chooseConnectorHere, testEnv, type TestEnv } from '../helpers/backend';
 import { partage, retablirPartage } from '../helpers/partage-coupe';
 import { ecrireFichier } from '../helpers/lire-fichier';
 
@@ -589,6 +589,8 @@ describe('relance 2 (NOUVEAU-J-5 à J-8)', () => {
   it('refus d’un autre format à l’analyse (chemin enregistré avant la règle), avec le message de la création', async () => {
     const c = await connect();
     db().run('UPDATE connector_connections SET file_path = ? WHERE id = ?', join(env.root, 'echange', 'suivi.ods'), c.id);
+    // Chemin changé directement en base (comme un chemin enregistré avant la règle) : la connexion reste celle de ce poste.
+    chooseConnectorHere(app, c.id);
     const a = await analyse(c.id);
     expect(a.problems).toEqual(['Le tableur d’échange est un fichier CSV ou un classeur Excel (.xlsx) : enregistrez la feuille dans l’un de ces formats depuis votre tableur, puis choisissez ce fichier.']);
   });
