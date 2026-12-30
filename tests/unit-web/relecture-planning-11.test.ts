@@ -289,12 +289,13 @@ describe('D-1030 : le commentaire commencé est gardé en cas d’arrêt', () =>
     const lock = guardsForLock().find((g) => g.onLock === 'save')!;
     expect(await lock.save!()).toBe(true);
     expect(drafts()).toEqual([{ text: 'Prévoir deux salles', topic: null, place: null, edit: null }]);
-    expect(dirtyGuards()).toEqual([]);
+    const toCopy = () => guardsForLock().filter((g) => g.onLock === 'copy');
+    expect(toCopy()).toEqual([]);
     fake.handlers['ui.keepDraft'] = () => Promise.reject(new Error('disque plein'));
     c.act().setDraft('Prévoir trois salles');
     c.draw();
     expect(await lock.save!()).toBe(true);
-    expect(dirtyGuards()).toHaveLength(1);
+    expect(toCopy()).toHaveLength(1);
   });
 
   it('repris : l’endroit et la mention suivent le texte, rien n’est publié d’office ; publié, la copie part', async () => {

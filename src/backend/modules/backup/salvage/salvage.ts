@@ -13,6 +13,7 @@ import type { ModuleMigrations } from '../../../db/migrations';
 import { PageReader } from '../../../db/page-reader';
 import { SqliteDb } from '../../../db/sqlite';
 import { copyFileAtomic, writeFileAtomic } from '../../../util/files';
+import { readAsync, withReadFd } from '../../../util/fs';
 import { refuseInsideDirectory } from '../../../util/paths';
 import { requireDataIntegrity } from '../../../workspace/integrity';
 import { readRenewKeyFile } from '../../../workspace/key-renewal';
@@ -21,7 +22,7 @@ import { DB_FILE, FILES_DIR, MANIFEST_FILE, MANIFEST_PARTIAL_FILE, readManifest,
 import { openWithRecoverySecret } from '../../../workspace/recovery-file';
 import type { RecoverySecret } from '../../../workspace/recovery-key';
 import { TABLE_WORDS } from '../../people/everything-labels';
-import { publishWorkspace, type PublishWords } from '../archive';
+import { explain, publishWorkspace, type PublishWords } from '../archive';
 import { runAsync, throwIfAborted, type RunControl } from '../operation';
 import { FREE_SPACE_MARGIN_BYTES, freeSpace, roomPhrase } from '../room';
 import { fillFrom, type Filled } from './fill';
@@ -52,6 +53,9 @@ const FAMILY_WORDS: readonly (readonly [RegExp, string])[] = [
 ];
 /** Refaites par la récupération, ou par l'application à l'ouverture. */
 const REMADE: ReadonlySet<string> = new Set(['event_chain', 'stored_contents', 'ref_counters']);
+
+/** Les bases créées depuis vident toujours leurs pages au rebut (`secure_delete`, `db/sqlite.ts`). */
+const WIPED_SINCE = '2026-09-30';
 
 const NOTHING_LEFT = 'Plus rien ne se lit dans le fichier des données de cet Espace de travail : il ne peut pas être récupéré. Utilisez « Restaurer une sauvegarde… ».';
 
@@ -172,8 +176,10 @@ export async function salvageWorkspace(input: SalvageInput, ctl: RunControl): Pr
   const files = filesOf(source, unread);
   const bytes = files.reduce((n, f) => n + f.size, 0);
   const before = stamp(dbPath);
+  // Journal de SQLite encore plein : un enregistrement coupé, que rien n'a annulé ni fini.
+  const cutWrite = (statSync(`${dbPath}-journal`, { throwIfNoEntry: false })?.size ?? 0) > 0;
 
-  const { value, leftovers } = await publishWorkspace(target, WORDS, async (staging) => {
+  const { value, leftovers } = await publishWorkspace(target, WORDS, (staging) => inPlainWords(async () => {
     const free = freeSpace(dirname(staging));
     if (free !== null && free < size + bytes + FREE_SPACE_MARGIN_BYTES) throw new PosError('STORAGE', `Espace disque insuffisant pour la récupération : ${roomPhrase(size + bytes, free)}.`, { diskFull: true });
     const tell = (phase: string, doneBytes: number, totalBytes: number) => ctl.onProgress?.({ phase, doneBytes, totalBytes, currentEntry: null });
@@ -184,7 +190,7 @@ export async function salvageWorkspace(input: SalvageInput, ctl: RunControl): Pr
     try {
       await runAsync(steps(reader.scan(), 500, (n) => tell('Lecture des données', (n / reader.pages) * size, size)), ctl);
       if (reader.damaged.size >= reader.pages) throw new PosError('WORKSPACE_INVALID', NOTHING_LEFT, { directory: source, restore: true });
-      const filled = await runAsync(steps(fillFrom(reader, db, input.modules, input.appVersion, input.now), 1, (part) => tell('Remise en place des données', part * size, size)), ctl);
+      const filled = await runAsync(steps(fillFrom(reader, db, input.modules, input.appVersion, input.now, (manifest?.createdAt ?? '') > WIPED_SINCE), 1, (part) => tell('Remise en place des données', part * size, size)), ctl);
       if (stamp(dbPath) !== before) throw new PosError('CONFLICT', 'Cet Espace de travail a changé pendant la récupération : il est sans doute ouvert ailleurs. Fermez-le, puis recommencez.', { directory: source });
       tell('Réparation des liens', 0, 0);
       const repaired = new Repair(db, filled, input.now).run({
@@ -195,7 +201,7 @@ export async function salvageWorkspace(input: SalvageInput, ctl: RunControl): Pr
       });
       const meta = Object.fromEntries(db.all<{ key: string; value: string }>("SELECT key, value FROM workspace_meta WHERE key IN ('id', 'name', 'created_at', 'format_version')").map((r) => [r.key, r.value]));
       identity = { id: meta['id']!, name: meta['name']!, createdAt: meta['created_at']!, formatVersion: Number(meta['format_version']) };
-      result = resultOf({ target, identity, reader, filled, repaired, db, unread });
+      result = resultOf({ target, identity, reader, filled, repaired, db, unread, cutWrite });
       throwIfAborted(ctl);
       recordSalvage(db, { id: newId(), at: input.now, actor: input.actor, workspaceId: identity.id, data: journalData(result) });
       db.exec('PRAGMA foreign_keys = ON');
@@ -211,13 +217,21 @@ export async function salvageWorkspace(input: SalvageInput, ctl: RunControl): Pr
     for (const f of files) {
       throwIfAborted(ctl);
       tell('Copie des fichiers', done, bytes);
-      try {
-        await copyFileAtomic(f.path, join(staging, ...f.rel.split('/')), { failure: `Le fichier « ${basename(f.rel)} » n’a pas pu être copié.`, readOnly: (statSync(f.path).mode & 0o222) === 0, within: staging, progress: () => throwIfAborted(ctl) });
-        copied++;
-      } catch (e) {
-        // Illisible sur le disque d'origine : nommé, et la suite continue. Tout autre refus (place, droits du dossier choisi) arrête.
-        if (ctl.signal?.aborted || !isReadFailure(e, f.path)) throw e;
-        unread.push(f.rel);
+      for (let attempt = 1; ; attempt++) {
+        try {
+          await copyFileAtomic(f.path, join(staging, ...f.rel.split('/')), { failure: `Le fichier « ${basename(f.rel)} » n’a pas pu être copié.`, readOnly: (statSync(f.path).mode & 0o222) === 0, within: staging, progress: () => throwIfAborted(ctl) });
+          copied++;
+          break;
+        } catch (e) {
+          throwIfAborted(ctl);
+          // Illisible sur le disque d'origine : nommé, et la suite continue. Tout autre refus (place, droits du dossier choisi) arrête.
+          if (!(await readsWhole(f.path, ctl))) {
+            unread.push(f.rel);
+            break;
+          }
+          // Il se lit pourtant : un disque qui faiblit hésite, une seconde copie passe souvent.
+          if (attempt === 2) throw e;
+        }
       }
       done += f.size;
     }
@@ -225,8 +239,19 @@ export async function salvageWorkspace(input: SalvageInput, ctl: RunControl): Pr
     const written: WorkspaceManifest = { format: WORKSPACE_FORMAT, formatVersion: identity.formatVersion, id: identity.id, createdAt: identity.createdAt };
     writeFileAtomic(join(staging, MANIFEST_PARTIAL_FILE), JSON.stringify(written, null, 2), { failure: `Le fichier « ${MANIFEST_FILE} » n’a pas pu être écrit.` });
     return { ...result, files: { copied, unread } };
-  });
+  }));
   return { ...value, ...(leftovers.length > 0 ? { leftovers } : {}), key };
+}
+
+/** Un échec que rien n'explique se dit sans le texte technique de SQLite, gardé dans les détails. */
+async function inPlainWords<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (e) {
+    const explained = explain(e, WORDS.failed, {});
+    if (PosError.is(e) || explained.code !== 'INTERNAL') throw e;
+    throw new PosError('INTERNAL', `${WORDS.failed} : Project OS n’a pas su relire ce fichier de données`, { reason: explained.message });
+  }
 }
 
 /** Un pas rendu sur `every`, après l'avoir dit : relever chaque page à la main ferait durer la lecture. */
@@ -242,13 +267,24 @@ function* steps<R>(work: Generator<number, R>, every: number, tell: (n: number) 
   return r.value;
 }
 
-/** L'échec vient-il de la source ? Relue seule : si elle ne s'ouvre ou ne se lit pas, oui. */
-function isReadFailure(e: unknown, path: string): boolean {
-  const code = (e as { details?: { code?: unknown } } | null)?.details?.code ?? (e as NodeJS.ErrnoException | null)?.code;
-  return code === 'EIO' || (e as NodeJS.ErrnoException | null)?.path === path || lstatSync(path, { throwIfNoEntry: false }) === undefined;
+/** Un fichier de l'original se lit-il en entier, seul ? Sinon, l'échec de sa copie vient de lui, et non du dossier choisi. */
+async function readsWhole(path: string, ctl: RunControl): Promise<boolean> {
+  try {
+    await withReadFd(path, async (fd) => {
+      const chunk = Buffer.allocUnsafe(1024 * 1024);
+      for (let at = 0, n = 1; n > 0; at += n) {
+        throwIfAborted(ctl);
+        n = await readAsync(fd, chunk, at);
+      }
+    });
+    return true;
+  } catch {
+    throwIfAborted(ctl);
+    return false;
+  }
 }
 
-function resultOf(x: { target: string; identity: { id: string; name: string }; reader: PageReader; filled: Filled; repaired: Repaired; db: SqliteDb; unread: string[] }): SalvageResult {
+function resultOf(x: { target: string; identity: { id: string; name: string }; reader: PageReader; filled: Filled; repaired: Repaired; db: SqliteDb; unread: string[]; cutWrite: boolean }): SalvageResult {
   const { filled, repaired, reader, db } = x;
   const named = (all: SalvagedThing[]) => ({ count: all.length, names: all.slice(0, SALVAGE_NAMES) });
   const count = (table: string) => db.get<{ n: number }>(`SELECT count(*) AS n FROM ${table}`)?.n ?? 0;
@@ -269,6 +305,7 @@ function resultOf(x: { target: string; identity: { id: string; name: string }; r
     }
   }
   for (const [table, n] of repaired.removed) add(table, n);
+  if (x.cutWrite) others.set('Dernier enregistrement avant l’arrêt', null);
   return {
     directory: x.target,
     workspace: { id: x.identity.id, name: x.identity.name },
@@ -278,6 +315,8 @@ function resultOf(x: { target: string; identity: { id: string; name: string }; r
     lost: named(repaired.lost),
     others: [...others].map(([label, n]) => ({ label, count: n })),
     unplaced: filled.unplaced,
+    unlinked: repaired.unlinked,
+    projectFolders: filled.tables.some((t) => t.name === 'project_folders') && count('project_folders') > 0,
     methods: repaired.methods,
     files: { copied: 0, unread: x.unread },
     filesKeyLost: repaired.filesKeyLost,
@@ -291,6 +330,6 @@ function journalData(r: SalvageResult): Record<string, unknown> {
   parts.push(`projets et fiches perdus : ${r.lost.count}`);
   return {
     summary: `Espace de travail récupéré d’une base abîmée (${parts.join(' ; ')})`,
-    pages: r.pages, rebuilt: r.rebuilt, lost: r.lost, others: r.others, unplaced: r.unplaced, methods: r.methods, team: r.team, filesKeyLost: r.filesKeyLost,
+    pages: r.pages, rebuilt: r.rebuilt, lost: r.lost, others: r.others, unplaced: r.unplaced, unlinked: r.unlinked, methods: r.methods, team: r.team, filesKeyLost: r.filesKeyLost,
   };
 }

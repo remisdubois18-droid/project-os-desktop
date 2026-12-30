@@ -32,7 +32,10 @@ export function byRecord(all: readonly Snapshot[]): Snapshot[][] {
   return [...groups.values()];
 }
 
-/** Copies tenues par l'écriture en cours dans cette fenêtre : elles n'attendent personne, l'écran d'accueil ne les propose pas. */
+/**
+ * Copies tenues par l'écriture en cours dans cette fenêtre : elles n'attendent personne, l'écran d'accueil ne les propose pas. Une copie retirée
+ * y reste : la liste de l'écran, relue avant, la dirait perdue.
+ */
 const held = new Set<string>();
 export const heldByNet = (id: string): boolean => held.has(id);
 
@@ -112,7 +115,6 @@ export class TypingNet {
 
   private async remove(id: string): Promise<void> {
     await this.steps.discard(id).catch(() => undefined);
-    held.delete(id);
   }
 
   /** L'espace va se verrouiller : la mise à l'abri reprend ces copies (une par fiche) sous le même identifiant. */

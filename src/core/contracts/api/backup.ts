@@ -883,6 +883,10 @@ export interface SalvageResult {
   others: { label: string; count: number | null }[];
   /** Lignes lues dont la nature n'est pas sûre, laissées de côté. */
   unplaced: number;
+  /** Liens retirés d'une ligne revenue : ils menaient à une ligne perdue. */
+  unlinked: number;
+  /** Des projets ont leur propre dossier : la copie y travaille aussi, comme l'original. */
+  projectFolders: boolean;
   /** Projets dont la méthode est perdue, et celle qui la remplace. */
   methods: { project: string; method: string; instead: string }[];
   /** Fichiers qui ne se lisent plus ; ils sont dans « Fichiers à vérifier » de l'Espace de travail récupéré. */

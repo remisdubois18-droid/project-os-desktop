@@ -61,6 +61,17 @@ describe('disque des réglages plein', () => {
     expect(await app.call('projectfolder.state', { projectId })).toEqual(before);
     expect(await app.call('projectfolder.move', { projectId, folderPath: folder })).not.toEqual(before);
   });
+
+  it('deux projets rangés en même temps : aucun n’oublie le dossier de l’autre', async () => {
+    const made = [];
+    for (const name of ['Agence', 'Dépôt']) {
+      const folderPath = join(env.root, name);
+      mkdirSync(folderPath);
+      made.push({ projectId: (await app.call('projects.create', { name, methodKey: 'builtin.simple' })).id, folderPath });
+    }
+    await Promise.all(made.map((p) => app.call('projectfolder.move', p)));
+    for (const { projectId, folderPath } of made) expect(await app.call('projectfolder.state', { projectId })).toMatchObject({ status: 'reachable', folder: folderPath, move: null });
+  });
 });
 
 describe('fichier étranger dans le dossier du verrou', () => {

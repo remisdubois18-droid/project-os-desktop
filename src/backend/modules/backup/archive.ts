@@ -1287,7 +1287,7 @@ export async function publishWorkspace<T>(target: string, words: PublishWords, b
     // seulement vides — la personne a pu y enregistrer un fichier pendant la restauration (`removeCreatedDirectories`).
     if (createdRoot && left === null) await removeCreatedDirectories(parent, createdRoot);
     const explained = explain(e, words.failed, { directory: target });
-    const err = explained.code === 'INTERNAL' ? new PosError('INTERNAL', `${explained.message}. Aucun Espace de travail n’a été créé.`, explained.details) : explained;
+    const err = explained.code === 'INTERNAL' ? new PosError('INTERNAL', `${explained.message.replace(/\.$/, '')}. Aucun Espace de travail n’a été créé.`, explained.details) : explained;
     // Préparation retirée : erreur d'origine rendue telle quelle ; restée : expliquée de même, suivie de l'avertissement.
     throw left === null ? err : withLeftoverNotice(err, left, words.leftover);
   } finally {

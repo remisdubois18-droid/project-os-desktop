@@ -6,13 +6,27 @@ import { closeSync, copyFileSync, cpSync, existsSync, mkdirSync, openSync, readF
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-const disk = vi.hoisted(() => ({ unreadable: null as RegExp | null }));
-vi.mock('../../src/backend/util/files', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../../src/backend/util/files')>();
+const disk = vi.hoisted(() => ({ unreadable: null as RegExp | null, failures: Infinity }));
+/** Le système d'exploitation refuse de lire ; la copie, elle, est la vraie. */
+vi.mock('../../src/backend/util/fs', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../src/backend/util/fs')>();
+  const failing = new Set<number>();
   return {
     ...real,
-    copyFileAtomic: (...args: Parameters<typeof real.copyFileAtomic>) =>
-      disk.unreadable?.test(args[0]) ? Promise.reject(Object.assign(new Error('EIO: i/o error, read'), { code: 'EIO' })) : real.copyFileAtomic(...args),
+    withReadFd: <T>(path: string, use: (fd: number) => Promise<T>) =>
+      real.withReadFd(path, async (fd) => {
+        if (disk.unreadable?.test(path)) failing.add(fd);
+        try {
+          return await use(fd);
+        } finally {
+          failing.delete(fd);
+        }
+      }),
+    readAsync: (...args: Parameters<typeof real.readAsync>) => {
+      if (!failing.has(args[0]) || disk.failures === 0) return real.readAsync(...args);
+      disk.failures--;
+      return Promise.reject(Object.assign(new Error('EIO: i/o error, read'), { code: 'EIO', syscall: 'read' }));
+    },
   };
 });
 
@@ -249,6 +263,19 @@ describe('récupération', () => {
       app.dispose();
     } finally {
       disk.unreadable = null;
+    }
+  });
+
+  it('un disque qui hésite : le fichier refusé une fois est relu, et copié', async () => {
+    const bad = copyOf();
+    smash(bad, roots.projects!);
+    Object.assign(disk, { unreadable: /[\\/]files[\\/]documents/, failures: 1 });
+    try {
+      const { app, result } = await salvage(bad);
+      expect(result.files).toEqual({ copied: 2, unread: [] });
+      app.dispose();
+    } finally {
+      Object.assign(disk, { unreadable: null, failures: Infinity });
     }
   });
 });

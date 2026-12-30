@@ -19,6 +19,8 @@ const LEAF = 0x0d;
 const INTERIOR = 0x05;
 const INDEX_LEAF = 0x0a;
 const INDEX_INTERIOR = 0x02;
+/** SQLite ne descend jamais plus bas : au-delà, les pages se citent en rond ou ont été forgées. */
+const MAX_DEPTH = 20;
 
 /** Une valeur, ou la page qui en porte la suite, ne se lit plus. */
 class Unreadable extends Error {}
@@ -89,12 +91,16 @@ export class PageReader {
   readonly declared: number;
   /** Pages qui ne se déchiffrent plus, relevées par `scan`. */
   readonly damaged = new Set<number>();
+  /** Toutes les pages mises au rebut sont connues ; sinon, un morceau détaché est peut-être l'une d'elles. Relevé par `scan`. */
+  freeListWhole = false;
   private readonly fd: number;
   private readonly macKey: Buffer;
   /** Pages de table déjà rattachées, ou mises au rebut par SQLite. */
   private readonly seen = new Set<number>();
   /** Pages de table du fichier, et ce qui en part ; relevées par `scan`. */
   private readonly trees = new Map<number, number[]>();
+  /** Case à qui appartient chaque page de suite : une page n'en sert qu'une, sinon une base forgée ferait relire la même sans fin. */
+  private readonly owners = new Map<number, number>();
 
   constructor(path: string, private readonly key: Uint8Array) {
     this.fd = openSync(path, 'r');
@@ -139,27 +145,35 @@ export class PageReader {
       yield n;
     }
     const first = this.page(1);
+    this.freeListWhole = first !== null;
     for (let trunk = first?.readUInt32BE(32) ?? 0; trunk !== 0 && !this.seen.has(trunk); ) {
       this.seen.add(trunk);
       const page = this.page(trunk);
-      if (!page) break;
+      if (!page) {
+        this.freeListWhole = false;
+        break;
+      }
       const count = Math.min(page.readUInt32BE(4), USABLE / 4 - 2);
       for (let i = 0; i < count; i++) this.seen.add(page.readUInt32BE(8 + i * 4));
       trunk = page.readUInt32BE(0);
     }
   }
 
-  /** Contenu d'une case, suite comprise : `max` et `min`, bornes de ce qui tient dans la page elle-même. */
-  private payload(page: Buffer, at: number, size: number, max: number): Buffer {
+  /** Contenu d'une case (`owner` la nomme), suite comprise : `max` et `min`, bornes de ce qui tient dans la page elle-même. */
+  private payload(page: Buffer, owner: number, at: number, size: number, max: number): Buffer {
+    if (size < 0 || size > this.pages * PAGE) throw new Unreadable();
     const min = Math.floor(((USABLE - 12) * 32) / 255) - 23;
     const wanted = min + ((size - min) % (USABLE - 4));
     const local = size <= max ? size : wanted <= max ? wanted : min;
     if (at + local > USABLE) throw new Unreadable();
     const parts = [page.subarray(at, at + local)];
     let left = size - local;
-    for (let next = left > 0 ? page.readUInt32BE(at + local) : 0, hops = 0; left > 0; hops++) {
-      const more = hops > this.pages ? null : this.page(next);
+    const chain = new Set<number>();
+    for (let next = left > 0 ? page.readUInt32BE(at + local) : 0; left > 0; ) {
+      const more = chain.has(next) || (this.owners.get(next) ?? owner) !== owner ? null : this.page(next);
       if (!more) throw new Unreadable();
+      chain.add(next);
+      this.owners.set(next, owner);
       const take = Math.min(left, USABLE - 4);
       parts.push(more.subarray(4, 4 + take));
       left -= take;
@@ -177,20 +191,20 @@ export class PageReader {
     return { type, at: Array.from({ length: count }, (_, i) => page.readUInt16BE(start + i * 2)), right: inner ? page.readUInt32BE(head + 8) : 0 };
   }
 
-  private row(page: Buffer, cell: number): TableRow {
+  private row(page: Buffer, n: number, cell: number): TableRow {
     const [size, afterSize] = varint(page, cell);
     const [rowid, body] = varint(page, afterSize);
-    return { rowid: fits(rowid), values: decode(this.payload(page, body, Number(size), USABLE - 35)) };
+    return { rowid: fits(rowid), values: decode(this.payload(page, n * PAGE + cell, body, Number(size), USABLE - 35)) };
   }
 
   /** Première ligne d'un morceau de table, sans le rattacher ; `null` : aucune. */
   first(root: number): TableRow | null {
-    for (let n = root, hops = 0; hops < 20; hops++) {
+    for (let n = root, hops = 0; hops < MAX_DEPTH; hops++) {
       const page = this.page(n);
       const cells = page && readable(() => PageReader.cells(page, n));
       const cell = cells?.at[0];
       if (!page || !cells || cell === undefined) return null;
-      if (cells.type === LEAF) return readable(() => this.row(page, cell));
+      if (cells.type === LEAF) return readable(() => this.row(page, n, cell));
       n = readable(() => page.readUInt32BE(cell)) ?? 0;
     }
     return null;
@@ -202,8 +216,8 @@ export class PageReader {
   }
 
   /** Lignes lisibles de la table dont l'arbre part de la page `root` ; ce qui manque est ajouté à `holes`. */
-  *rows(root: number, holes: Hole[], after: bigint | null = null, upTo: bigint | null = null): Generator<TableRow> {
-    const page = this.seen.has(root) ? null : this.page(root);
+  *rows(root: number, holes: Hole[], after: bigint | null = null, upTo: bigint | null = null, depth = 1): Generator<TableRow> {
+    const page = this.seen.has(root) || depth > MAX_DEPTH ? null : this.page(root);
     const { type, at, right } = page ? PageReader.cells(page, root) : { type: 0, at: [], right: 0 };
     if (!page || (type !== LEAF && type !== INTERIOR)) {
       holes.push({ after, upTo });
@@ -214,21 +228,21 @@ export class PageReader {
     for (const cell of at) {
       if (type === INTERIOR) {
         const child = readable(() => ({ page: page.readUInt32BE(cell), last: varint(page, cell + 4)[0] }));
-        if (child) yield* this.rows(child.page, holes, from, child.last);
+        if (child) yield* this.rows(child.page, holes, from, child.last, depth + 1);
         else holes.push({ after: from, upTo });
         from = child?.last ?? from;
         continue;
       }
-      const row = readable(() => this.row(page, cell));
+      const row = readable(() => this.row(page, root, cell));
       if (row) yield row;
       else holes.push({ after, upTo });
     }
-    if (type === INTERIOR) yield* this.rows(right, holes, from, upTo);
+    if (type === INTERIOR) yield* this.rows(right, holes, from, upTo, depth + 1);
   }
 
   /** Enregistrements d'un index (ses colonnes, puis le numéro de ligne) ; `null` : une partie de l'index ne se lit pas. */
-  *entries(root: number, visited: Set<number> = new Set()): Generator<SqlValue[] | null> {
-    const page = visited.has(root) ? null : this.page(root);
+  *entries(root: number, visited: Set<number> = new Set(), depth = 1): Generator<SqlValue[] | null> {
+    const page = visited.has(root) || depth > MAX_DEPTH ? null : this.page(root);
     const { type, at, right } = page ? PageReader.cells(page, root) : { type: 0, at: [], right: 0 };
     if (!page || (type !== INDEX_LEAF && type !== INDEX_INTERIOR)) {
       yield null;
@@ -236,13 +250,13 @@ export class PageReader {
     }
     visited.add(root);
     for (const cell of at) {
-      if (type === INDEX_INTERIOR) yield* this.entries(readable(() => page.readUInt32BE(cell)) ?? 0, visited);
+      if (type === INDEX_INTERIOR) yield* this.entries(readable(() => page.readUInt32BE(cell)) ?? 0, visited, depth + 1);
       yield readable(() => {
         const [size, body] = varint(page, type === INDEX_INTERIOR ? cell + 4 : cell);
-        return decode(this.payload(page, body, Number(size), Math.floor(((USABLE - 12) * 64) / 255) - 23));
+        return decode(this.payload(page, root * PAGE + cell, body, Number(size), Math.floor(((USABLE - 12) * 64) / 255) - 23));
       });
     }
-    if (type === INDEX_INTERIOR) yield* this.entries(right, visited);
+    if (type === INDEX_INTERIOR) yield* this.entries(right, visited, depth + 1);
   }
 
   /** Pages de table qu'aucun arbre lu n'a atteintes : la page qui y menait est perdue. Une page par morceau, la plus haute. Après `scan`. */

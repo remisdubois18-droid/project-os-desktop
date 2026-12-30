@@ -235,6 +235,7 @@ L’application relit la base morceau par morceau. Un élément qui ne se lit pl
 - L’Espace de travail abîmé n’est jamais modifié. Gardez-le jusqu’à ce que vous ayez vérifié l’autre.
 - Le compte rendu nomme les projets et les éléments perdus ou refaits. Quand l’application ne peut pas savoir s’il manquait autre chose, elle le dit.
 - Une sauvegarde récente reste préférable : elle rend tout.
+- Les projets qui ont leur propre dossier y restent rangés. Ne vous servez plus de l’ancien Espace de travail.
 - En équipe, l’Espace de travail récupéré ne fait plus partie de l’équipe. Demandez un code d’invitation à un administrateur pour y revenir.
 - Si le tout début du fichier est détruit, rien ne se relit : seule une sauvegarde aide.
 
