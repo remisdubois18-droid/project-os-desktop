@@ -57,7 +57,7 @@ async function generatePv(): Promise<string> {
 
 const fieldIndex = (blocks: readonly NativeBlock[], label: string) => blocks.findIndex((b) => b.kind === 'field' && b.label === label);
 const fieldText = (blocks: readonly NativeBlock[], label: string) => (blocks[fieldIndex(blocks, label)] as Field).text;
-const reservesIndex = (blocks: readonly NativeBlock[]) => blocks.flatMap((b, i) => (b.kind === 'table' ? [i] : []))[1]!;
+const reservesIndex = (blocks: readonly NativeBlock[]) => blocks.flatMap((b, i) => (b.kind === 'table' ? [i] : []))[2]!;
 const keepAll = (blocks: readonly NativeBlock[]): NativeEditBlock[] => blocks.map((_, i) => ({ kind: 'keep', from: i }));
 
 /** Demande d'un bloc de la version reprise, comme l'écran (`draftEdit` : rang dans la version gardée, ou réécrit sans rang). */

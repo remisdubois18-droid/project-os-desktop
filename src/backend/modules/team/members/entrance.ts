@@ -9,7 +9,7 @@ import type { TeamInvitationView, TeamOverview, TeamRequestView } from '../../..
 import { PosError } from '../../../../core/contracts/errors';
 import type { TeamAct, TeamTransport } from '../../../../core/contracts/team';
 import { newId } from '../../../../core/domain/ids';
-import { mixesConfusableScripts } from '../../../../core/domain/workcal-resolve';
+import { MIXED_SCRIPTS_PHRASE, mixesConfusableScripts } from '../../../../core/domain/workcal-resolve';
 import type { TeamActOp, TeamMemberState, TeamState } from '../../../../core/team/acts';
 import { memberNameKey } from '../../../../core/team/names';
 import type { SecretStore } from '../../../app/secrets';
@@ -121,7 +121,7 @@ export class Entrance {
     const former = who.kind === 'new' ? formerHolder(state, who.name, who.personId) : null;
     if (former) throw new PosError('CONFLICT', `${former} a porté ce nom dans l’équipe. Invitez cette personne sous un autre nom.`, { reason: 'teamNameTaken' });
     // Un nom qui mêle des alphabets sosies (latin, cyrillique, grec) imite celui d'un autre membre sans se laisser distinguer à l'œil (EQ-12).
-    if (who.kind === 'new' && mixesConfusableScripts(who.name)) throw new PosError('VALIDATION', 'Ce nom mêle plusieurs alphabets qui se ressemblent (latin, cyrillique, grec) : écrivez-le dans un seul.');
+    if (who.kind === 'new' && mixesConfusableScripts(who.name)) throw new PosError('VALIDATION', MIXED_SCRIPTS_PHRASE);
     const identity = this.team.identity();
     const code = drawInvitationCode();
     const nonce = drawNonce();

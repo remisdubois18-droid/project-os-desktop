@@ -82,7 +82,7 @@ export interface ProjectContext {
    * D-386 (FUN-N18) : prépare dans « Modèles de documents » la copie d'un modèle fourni (clé de bibliothèque) pour un type Document de la
    * méthode, par le geste de « Créer un livrable… ». Présent avec `generateDocument` quand le fournisseur sait le faire. Droits gardés.
    */
-  prepareDocumentTemplate?(def: MethodDefinition, libraryKey: string, docTypeKey: string): Promise<{ ok: true } | { ok: false; message: string }>;
+  prepareDocumentTemplate?(def: MethodDefinition, libraryKey: string, docTypeKey: string): Promise<PreparedTemplate>;
   /** D-797 : éditeur d'une analyse du projet, montré dans l'écran d'un autre module (comparaison des offres). Absent sans fournisseur. */
   renderAnalysis?: AnalysisRenderer;
 }
@@ -116,8 +116,11 @@ export interface GenerateDocumentRequest {
 export interface DocumentGenerator {
   render(ctx: ProjectContext, request: GenerateDocumentRequest, close: () => void): ReactNode;
   /** D-386 (FUN-N18) : copie préparée d'un modèle fourni (voir `ProjectContext.prepareDocumentTemplate`). */
-  prepareTemplate?(def: MethodDefinition, libraryKey: string, docTypeKey: string): Promise<{ ok: true } | { ok: false; message: string }>;
+  prepareTemplate?(def: MethodDefinition, libraryKey: string, docTypeKey: string): Promise<PreparedTemplate>;
 }
+
+/** Résultat de la préparation d'un modèle fourni : la copie prête, ou la phrase du refus. */
+export type PreparedTemplate = { ok: true; templateId?: string } | { ok: false; message: string };
 
 /**
  * Groupes d'onglets de la page projet : pilotage (tableau de bord, jalons, risques, budget…), vues de la méthode,
@@ -270,6 +273,16 @@ export interface ItemFieldMarks {
   renderField?(ctx: ItemFieldMarksContext & { fieldKey: string }): ReactNode;
 }
 
+/** D-1205 : un écran qui montre un élément hors de sa fiche dit qu'il est ouvert, et qui d'autre y est. */
+export interface OpenedByContext {
+  projectId: string;
+  itemId: string;
+  /** La personne écrit en ce moment. */
+  dirty: boolean;
+  /** Le mot de l'écran : « Bo écrit aussi dans cette réunion ». */
+  what: 'réunion';
+}
+
 export interface MeetingPanel {
   key: string;
   order: number;
@@ -345,6 +358,8 @@ export interface FeatureModule {
   studioInserts?: StudioInsert[];
   /** Chantier IA-ANON : encarts dans la fiche d'un élément, près de l'historique (marques d'un champ). */
   itemFieldMarks?: ItemFieldMarks[];
+  /** Qui d'autre a ouvert cet élément (D-1205), sous le titre de l'écran qui le montre. */
+  openedBy?: (ctx: OpenedByContext) => ReactNode;
   /** Actions dans la barre des vues de la méthode (export des vues, FMT-2). */
   viewActions?: ViewAction[];
   /** Panneaux dans l'écran d'une réunion (enregistrement, R-31). */

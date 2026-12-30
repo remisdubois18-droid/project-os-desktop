@@ -77,8 +77,8 @@ test('D-478 : chaque champ s’enregistre seul, se corrige, s’annule et reste 
     const titre = fiche.locator('#item-title');
     await expect(fiche.getByRole('button', { name: /^Enregistrer$/ })).toHaveCount(0);
     await expect(phraseFiche(fiche)).toHaveText('Chaque champ s’enregistre quand vous le quittez.');
-    // D-886 : la fiche s'ouvre sur sa fenêtre, une touche tapée ne change pas le titre ; Tab et Maj + Tab restent dans la fiche.
-    await expect(fiche).toBeFocused();
+    // D-886 : la fiche s'ouvre sur son titre affiché (D-1314), une touche tapée ne change pas le titre ; Tab et Maj + Tab restent dans la fiche.
+    await expect(fiche.locator('.modal-header h2')).toBeFocused();
     await page.keyboard.type('zz ');
     await expect(titre).toHaveValue('Commander le matériel');
     await page.keyboard.press('Shift+Tab');

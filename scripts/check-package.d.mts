@@ -28,6 +28,9 @@ export const MPP_PINNED_FILES: Readonly<Record<string, string>>;
 /** Avis des logiciels libres livré à la racine de `resources` (D-361). */
 export const FREE_SOFTWARE_NOTICE: string;
 export function inspectFreeSoftwareNotice(resourcesDir: string, required?: boolean): string[];
+/** Licence de Project OS livrée à la racine de `resources`, au contenu de `LICENSE` (D-1252). */
+export const PRODUCT_LICENCE: string;
+export function inspectProductLicence(resourcesDir: string, required?: boolean): string[];
 /** Avis de licence et liste des composants livrés (EFC-06, EFC-13) : présents, au contenu de `built` (dist/ par défaut), aucun fichier hors liste. */
 export function inspectComponentsList(dir: string, built?: string): string[];
 /** Java et moteur de transcription du paquet, comparés au relevé d'empreintes de son app.asar (V-21). */

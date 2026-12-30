@@ -61,3 +61,9 @@ revues et la coordination sont **archivés** depuis le 2026-12-15 (US-023) : ils
 - Aucune validation officielle ni décision métier prise à la place d'une personne.
 - La méthodologie d'une organisation est un pack facultatif, jamais une règle du noyau.
 - « Expression de besoin » n'est plus un livrable autonome : son contenu est dans la note de cadrage.
+
+## Licence
+
+Project OS n'est pas un logiciel libre. © 2026 remisdubois18-droid, tous droits réservés : voir [LICENSE](LICENSE). Pouvoir lire ce dépôt ne donne
+pas le droit de le copier, de le modifier ou de le redistribuer. Les logiciels libres qu'il emploie gardent chacun leur licence
+([docs/DEPENDENCIES.md](docs/DEPENDENCIES.md)).

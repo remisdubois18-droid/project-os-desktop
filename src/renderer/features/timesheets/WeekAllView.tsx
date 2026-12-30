@@ -12,6 +12,7 @@ import { formatDateFr, isIsoDate, toIsoDate } from '../../../core/domain/dates';
 import { formatAmount } from '../../../core/finance/format';
 import { nonWorkedText, TIME_DAY_MAX, TIME_DAY_MIN } from '../../../core/timesheets';
 import { timeDoubts } from '../../../core/timesheets/doubts';
+import { LiveTitle } from '../../components/live-title';
 import { Button } from '../../components/ui';
 import { HeldCells } from './HeldCells';
 import { calendarOf, cellKey, cellText, DAY_SHORT, enteredDays, heldCells, nextEnabledRow, otherUnitGridText, parseQuantity, rowTotal, typeCell, WORKDAYS_UNREAD } from './model';
@@ -168,9 +169,9 @@ export function WeekAllView({ ids, data, drafts, open, sticky = false, busy, rep
         {WEEK_ALL_NOTE}
       </p>
       <div className="timesheets-toolbar">
-        <span data-timesheets="tous-semaine" aria-live="polite">
+        <LiveTitle as="span" data-timesheets="tous-semaine">
           <strong>{weekTitle(days[0]!)}</strong>
-        </span>
+        </LiveTitle>
         <span>
           Total de la semaine :{' '}
           <strong className="timesheets-num" data-timesheets="tous-total-semaine">

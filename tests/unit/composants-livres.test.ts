@@ -186,16 +186,16 @@ describe('lecture par l’Aide (app.components)', () => {
 
   it('installée : resources/ d’abord, sinon à côté de la partie locale', () => {
     const resources = folder({ 'composants.cdx.json': JSON.stringify(list()), 'THIRD_PARTY_NOTICES.txt': 'avis' });
-    const dist = folder({ 'LOGICIELS-LIBRES.txt': 'sources', 'THIRD_PARTY_NOTICES.txt': 'autre' });
+    const dist = folder({ 'LICENCE-PROJECT-OS.txt': 'licence', 'LOGICIELS-LIBRES.txt': 'sources', 'THIRD_PARTY_NOTICES.txt': 'autre' });
     const r = shippedComponents([resources, dist]);
-    expect(r).toMatchObject({ freeSoftware: 'sources', notices: 'avis' });
+    expect(r).toMatchObject({ licence: 'licence', freeSoftware: 'sources', notices: 'avis' });
     expect(r?.components.find((c) => c.name === 'react')).toMatchObject({ license: 'MIT', role: null, parts: 0 });
     expect(r?.components.find((c) => c.name === 'onenote_parser')).toMatchObject({ license: 'MPL-2.0', role: expect.stringContaining('OneNote') as string, parts: expect.any(Number) as number, note: expect.stringContaining('construction') as string });
     expect(r?.components.find((c) => c.name.startsWith('Dictionnaire anglais'))?.license).toBe('SCOWL');
   });
 
   it('les fichiers d’un modèle ne sont pas comptés comme des composants', () => {
-    const dir = folder({ 'composants.cdx.json': JSON.stringify(list({ complet: true })), 'THIRD_PARTY_NOTICES.txt': 'avis', 'LOGICIELS-LIBRES.txt': 'sources' });
+    const dir = folder({ 'composants.cdx.json': JSON.stringify(list({ complet: true })), 'THIRD_PARTY_NOTICES.txt': 'avis', 'LICENCE-PROJECT-OS.txt': 'licence', 'LOGICIELS-LIBRES.txt': 'sources' });
     expect(shippedComponents([dir])?.components.find((c) => c.name.startsWith('Whisper'))).toMatchObject({ parts: 0, note: null });
   });
 

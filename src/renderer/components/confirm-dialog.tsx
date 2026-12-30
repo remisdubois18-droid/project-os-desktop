@@ -41,7 +41,7 @@ export function ConfirmDialog({ request, onConfirm, onCancel, children }: { requ
         </>
       }
     >
-      <p style={{ whiteSpace: 'pre-line' }}>{request.message}</p>
+      <p data-modal-message style={{ whiteSpace: 'pre-line' }}>{request.message}</p>
       {children}
     </Modal>
   );

@@ -88,11 +88,11 @@ test('matrice des formats : « Modifier dans Project OS », « Diffuser », éca
   await details.locator('summary').click();
   await expect(details.locator('.documents-formats-tech thead')).toContainText('Modifier dans Project OS');
   const techWord = page.locator('.documents-formats-tech tr[data-format="docx"][data-module="documents"]');
-  await expect(techWord.locator('td[data-operation="edit"]')).toContainText('partiel F2 — Titre, intertitres');
-  await expect(techWord.locator('td[data-operation="distribute"]')).toContainText('partiel F3 — Geste « Exporter une copie… » du menu de la version : copie à l’identique');
+  await expect(techWord.locator('td[data-operation="edit"]')).toContainText('partiellement pris en charge : structure conservée — Titre, intertitres');
+  await expect(techWord.locator('td[data-operation="distribute"]')).toContainText('partiellement pris en charge : fidèle — Geste « Exporter une copie… » du menu de la version : copie à l’identique');
   await page.getByLabel('Famille').selectOption({ label: 'Tableur' });
   await page.locator('.documents-formats-details').first().locator('summary').click();
-  await expect(page.locator('.documents-formats-tech tr[data-format="xlsx"][data-module="documents"] td[data-operation="edit"]')).toContainText('partiel F2 — Valeurs des cellules sans formule');
+  await expect(page.locator('.documents-formats-tech tr[data-format="xlsx"][data-module="documents"] td[data-operation="edit"]')).toContainText('partiellement pris en charge : structure conservée — Valeurs des cellules sans formule');
   await page.getByLabel('Famille').selectOption('all');
 
   // Textes visibles : aucun mot interdit (introduction, ligne des écarts, colonnes nouvelles).

@@ -37,7 +37,7 @@ Gardez les mêmes informations dans un projet et dans un fichier CSV ou Excel, q
 1. Dans **Nouvelle connexion**, choisissez le **Projet** et donnez un **Nom de la connexion**.
 2. Laissez **Tableur d’échange (CSV ou Excel)** et **Sur ce poste**.
 3. Cliquez sur **Nouveau fichier…**, ou sur **Fichier existant…** pour un tableau déjà commencé.
-4. Choisissez le **Type d’objet synchronisé** : les actions, par exemple.
+4. Choisissez le **Type d’élément synchronisé** : les actions, par exemple.
 5. Pour un classeur Excel, vérifiez la **Feuille synchronisée**.
 6. Cochez les champs à échanger. Dans **Système maître**, dites qui fait foi pour chacun : **Project OS** ou **Fichier**.
 7. Cliquez sur **Créer la connexion**.
@@ -230,7 +230,7 @@ Il vous faut une clé ou un jeton : un long code, créé dans l’outil, qui rem
 trouver. Seul GLPI 11 permet de s’en passer.
 
 1. Dans **Nouvelle connexion**, choisissez le projet et donnez un nom.
-2. Laissez **Tableur d’échange (CSV ou Excel)**, puis choisissez **Depuis un outil**.
+2. Sous **Que voulez-vous relier ?**, choisissez **Un outil**.
 3. Choisissez l’outil dans la liste **Connecteur**. L’authentification est alors déjà choisie.
 4. Remplissez l’**Adresse de base de l’outil (API)** et les champs demandés.
 5. Choisissez le type d’élément à créer et cochez les champs utiles.
@@ -1059,7 +1059,7 @@ Il faut un service d’IA branché, avec votre accord pour l’assistant « Admi
 | Un schéma | La fenêtre **Nouveau schéma**, dans un projet ; ou **Studio**, **Modèles**, **Schéma** |
 | Une méthode | **Studio**, **Méthodes**, **Nouvelle méthode** |
 | Un automatisme | Dans un projet, **Automatismes**, sous **Modèles prêts** |
-| Un formulaire | Dans un projet, **Formulaires** ; ou la page **Demandes** |
+| Un formulaire | Dans un projet, **Formulaires** ; ou la page **Demandes**, sous **Faire remplir une demande par quelqu’un qui n’a pas Project OS** |
 | Un rapport | **Rapports**, **Nouveau rapport** ; ou **Modifier**, pour ajouter des encarts |
 
 1. Écrivez votre besoin : le résultat attendu, les délais, les métiers concernés. Pour un plan, choisissez la méthode.
@@ -1344,7 +1344,7 @@ Quand un projet a déjà une connexion, sa rubrique **Connecteurs** montre ses a
 | Élément supprimé, annulé ou sans date dans le projet | Retirer l’événement de l’agenda ou ne plus le suivre |
 
 Le résultat s’affiche ensuite. Si une ligne échoue, les autres sont quand même faites. Si l’agenda n’a pas répondu, cliquez sur
-**Analyser de nouveau** : Project OS retrouve l’événement, sans doublon.
+**Comparer** : Project OS retrouve l’événement, sans doublon.
 
 Dans **Autres actions**, **Réglages** change ce qui est échangé et **Historique** montre les mises à jour passées. **Détacher…** arrête
 l’échange, sans rien supprimer des deux côtés.

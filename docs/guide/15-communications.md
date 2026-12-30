@@ -328,7 +328,8 @@ les cochez, ils seront lus dans celui-ci.
 
 ### Si la rubrique n’apparaît pas
 
-La rubrique dépend de la méthode du projet. **Méthode simple** et **Méthode par phases** la prévoient. Pour une autre méthode, ajoutez-la :
+La rubrique dépend de la méthode du projet. **Méthode simple**, **Méthode par phases**, **Événement** et **Accompagnement d’un changement** la
+prévoient. Pour une autre méthode, ajoutez-la :
 
 1. Dans **Méthodes**, ouvrez un brouillon de votre méthode, puis **Réglages avancés** et l’onglet **Types d’éléments**.
 2. Dépliez **Ajouts prêts à l’emploi et réglages des modules (risques, qualité, marchés…)**, puis **Parties prenantes**.
