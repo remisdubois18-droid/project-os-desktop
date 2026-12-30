@@ -29,6 +29,8 @@ const GAP = String.raw`[^\p{L}\p{N}]{1,6}`;
 export interface NameMatcher {
   /** Vrai si le texte cite l'une des écritures. */
   test(text: string): boolean;
+  /** Vrai si le texte est l'une des écritures, et rien d'autre. */
+  whole(text: string): boolean;
   /** Passages du texte autour de chaque citation (`around` signes de part et d'autre ; citations voisines réunies). */
   passages(text: string, around: number): string[];
 }
@@ -47,8 +49,10 @@ export function nameMatcher(names: readonly string[]): NameMatcher {
   }
   const source = patterns.size === 0 ? null : `(?<!\\p{L})(?:${[...patterns].join('|')})(?!\\p{L})`;
   const quick = source === null ? null : new RegExp(source, 'u');
+  const alone = source === null ? null : new RegExp(`^[^\\p{L}\\p{N}]*(?:${[...patterns].join('|')})[^\\p{L}\\p{N}]*$`, 'u');
   return {
     test: (text) => quick !== null && quick.test(fold(text)),
+    whole: (text) => alone !== null && alone.test(fold(text)),
     passages(text, around) {
       if (source === null || !quick!.test(fold(text))) return [];
       // Places dans le texte d'origine : le pli peut changer la longueur (accents décomposés, ligatures).
@@ -132,6 +136,7 @@ export interface PersonTraces {
 /** Limites de la recherche, dites à l'écran et dans l'export. */
 export const PERSON_TRACE_LIMITS: readonly string[] = [
   'La recherche se fait par le nom et ses autres écritures : un surnom, une faute de frappe, un prénom seul ou des initiales ne sont pas trouvés, et un homonyme peut l’être à tort.',
+  'Une fiche qui décrit la personne (invité, inscription, partie prenante, contact d’un fournisseur, réponse à un formulaire) est montrée en entier, avec ses commentaires. Ailleurs, seul le passage qui la cite est montré. Ses paroles ne sont trouvées que si la transcription dit que c’est elle qui parle.',
   'Le contenu d’une pièce jointe n’est trouvé que si Project OS sait lire son texte ; celui d’une image ou d’un scan est reconnu avec des fautes possibles, et le son n’est pas cherché.',
   'Les réponses d’un sondage anonyme ne sont jamais rattachées à une personne. Les sauvegardes déjà faites, les fichiers exportés et les documents rangés ailleurs ne sont pas lus.',
   'Un passage peut citer d’autres personnes : relisez tout, et masquez ce qui ne concerne pas la personne avant de remettre quoi que ce soit.',
