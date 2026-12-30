@@ -432,6 +432,8 @@ export interface TeamHealthView {
   place: 'folder' | 'server' | null;
   /** Dernière mesure ; `null` : aucune depuis l'ouverture, ou un serveur. `files` : part des fichiers joints et des documents. */
   measure: { at: string; bytes: number; files: number } | null;
+  /** Tous les envois du dossier ont été relus depuis, ceux que cet ordinateur avait déjà reçus compris (D-1213) ; `null` : pas tous, ou un serveur. */
+  rereadAt: string | null;
   /** À regarder d'abord, puis les autres ; un ordinateur retiré n'y est que s'il occupe de la place. */
   devices: TeamHealthDevice[];
   /** Fichiers que cet ordinateur attend et que personne n'a encore déposés. */

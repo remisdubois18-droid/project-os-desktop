@@ -34,15 +34,17 @@ export function teamHealth(team: Pick<TeamActiveView, 'members'>, state: Pick<Te
   const present = new Set(devices.map((d) => d.id));
   const known = new Map(state.listDevices().map((d) => [d.device.id, d]));
   const names = new Map(state.listMembers().map((m) => [m.id, m.name]));
-  for (const [id, { total }] of seen.weights?.of ?? []) {
+  for (const id of new Set([...(seen.weights?.of.keys() ?? []), ...seen.damaged])) {
     const device = known.get(id);
-    if (present.has(id) || total === 0) continue;
-    devices.push({ id, label: device?.label ?? null, memberName: device ? (names.get(device.device.memberId) ?? null) : null, here: false, removed: true, lastSeenAt: null, bytes: total, state: 'ok', otherVersionAt: null });
+    const bytes = weightOf(id);
+    if (present.has(id) || (!bytes && !seen.damaged.has(id))) continue;
+    devices.push({ id, label: device?.label ?? null, memberName: device ? (names.get(device.device.memberId) ?? null) : null, here: false, removed: true, lastSeenAt: null, bytes, state: seen.damaged.has(id) ? 'damaged' : 'ok', otherVersionAt: null });
   }
   const sum = (of: 'total' | 'files'): number => [...seen.weights!.of.values()].reduce((n, w) => n + w[of], 0);
   return {
     place: seen.place,
     measure: seen.weights && { at: seen.weights.at, bytes: sum('total'), files: sum('files') },
+    rereadAt: seen.rereadAt,
     devices: devices.sort((a, b) => RANK[a.state] - RANK[b.state] || Number(a.removed) - Number(b.removed) || (b.bytes ?? 0) - (a.bytes ?? 0) || `${a.memberName} ${a.label}`.localeCompare(`${b.memberName} ${b.label}`, 'fr')),
     expected: seen.expected,
   };

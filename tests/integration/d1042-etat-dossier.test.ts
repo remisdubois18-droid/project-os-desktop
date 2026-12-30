@@ -66,7 +66,7 @@ describe('ordinateurs muets', () => {
   const jour = 24 * 3600_000;
   const personne = (name: string, plus: Partial<TeamMemberView['devices'][number]>) => ({ id: name, name, devices: [{ id: `poste-${name}`, label: 'Portable', here: false, addedAt: ilYa(90 * jour), lastSeenAt: ilYa(jour), ...plus }] }) as unknown as TeamMemberView;
   const etat = { listDevices: () => [], listMembers: () => [] };
-  const vu = (...members: TeamMemberView[]): TeamHealthView => teamHealth({ members }, etat, { place: 'folder', weights: { at: ilYa(0), of: new Map([['poste-Zoé', { total: 10, files: 4 }], ['inconnu', { total: 7, files: 0 }]]) }, damaged: new Set(), expected: 2 }, NOW);
+  const vu = (...members: TeamMemberView[]): TeamHealthView => teamHealth({ members }, etat, { place: 'folder', weights: { at: ilYa(0), of: new Map([['poste-Zoé', { total: 10, files: 4 }], ['inconnu', { total: 7, files: 0 }]]) }, damaged: new Set(), rereadAt: null, expected: 2 }, NOW);
 
   it('muet, jamais vu, tout neuf, celui d’ici', () => {
     const h = vu(
