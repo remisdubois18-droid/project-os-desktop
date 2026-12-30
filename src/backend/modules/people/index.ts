@@ -19,7 +19,7 @@ import { SEARCH_FILES_PORT, type SearchFiles } from '../../../core/search/port';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
-import { gatherPerson } from './everything';
+import { gatherPerson, type PersonWanted } from './everything';
 import { peopleFiches } from './fiches';
 import { peopleMigrations } from './migrations';
 import { readPeople, readPeopleDirectory } from './read';
@@ -33,9 +33,9 @@ function createPeopleHandlers(ctx: ModuleContext): Handlers<keyof PeopleApi & st
     });
   /** Pièces jointes : lues et cherchées par le module de recherche. */
   const files = (s: WorkspaceSession) => s.service<SearchFiles>(SEARCH_FILES_PORT, () => ({ readAll: () => Promise.resolve([]), find: () => Promise.resolve({ hits: [], cut: false }) }));
-  const everything = (id: string, max: number, exported: boolean) => {
+  const everything = (wanted: PersonWanted, max: number, exported: boolean) => {
     const s = ctx.requireSession();
-    return gatherPerson(s, readPeople(s.db).people, id, files(s), max, exported);
+    return gatherPerson(s, readPeople(s.db).people, wanted, files(s), max, exported);
   };
   return {
     'people.list': () => svc().list(),
@@ -53,14 +53,14 @@ function createPeopleHandlers(ctx: ModuleContext): Handlers<keyof PeopleApi & st
     'people.openProfiles': () => svc().openProfiles(),
     'people.fillProfile': (p) => svc().fillProfile(p.projectId, p.from, p.to),
     // FDP-08 (D-469) : demande d'accès d'une personne ; lecture seule de l'espace.
-    'people.everything': (p) => everything(p.id, EVERYTHING_SHOWN_MAX, false),
+    'people.everything': (p) => everything(p, EVERYTHING_SHOWN_MAX, false),
     'people.exportEverything': async (p) => {
       const s = ctx.requireSession();
       let found: PersonTraces | null = null;
       const written = await port(s).encryptedExport(
         { destination: p.destination, overwrite: p.overwrite, password: p.password, what: 'L’export', example: 'C:\\Users\\vous\\Documents\\demande-d-acces.posexport', phase: 'Tout ce qui concerne une personne' },
         async () => {
-          found = await everything(p.id, Number.POSITIVE_INFINITY, true);
+          found = await everything({ id: p.id, name: p.name }, Number.POSITIVE_INFINITY, true);
           return personTracesHtml(found, s.info.name);
         },
       );

@@ -160,6 +160,7 @@ export const GUARDED_PATH_PARAMS: Readonly<Record<string, Readonly<Record<string
   'meetings.exportBriefing': { targetPath: W },
   'recordings.importAudio': { sourcePath: R },
   'recordings.importTranscript': { sourcePath: R },
+  'recordings.exportAudio': { targetPath: W },
   'providers.transcribe': { localWavPath: R },
   'providers.localModelImport': { directory: RD },
   'survey.readForm': { filePath: R },

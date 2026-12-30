@@ -9,7 +9,7 @@ import { exampleMeetingsConfig } from '../../../core/meetings/examples';
 import type { BackendModule, Handlers, ModuleContext, ProjectPath } from '../types';
 import { meetingsMigrations } from './migrations';
 import { exportBriefing } from './briefing-export';
-import { exportMinutes, minutesFile, olderMinutesFile } from './minutes-export';
+import { exportMinutes, minutesFile, olderMinutesFiles } from './minutes-export';
 import { awaitedRefusal, awaitedState } from '../../workspace/awaited-contents';
 import { attachmentPlace, attachmentSource } from '../../workspace/integrity';
 import { keptContentsOf } from '../../workspace/kept-contents';
@@ -18,6 +18,8 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { attachFolderSources, folderFileName, projectFoldersOf, whenFolderReady } from '../../workspace/project-folders';
 import type { Db } from '../../db/sqlite';
 import { type MinutesRow, toVersion } from './service-support';
+import { aiTextsOf } from '../../workspace/ai-mark';
+import { summaryAiTexts } from './ai-texts';
 import { PERSON_NAME_HOLDERS_SERVICE, PersonNameHolders } from '../../../core/people/fields';
 import { MeetingPersonNames } from './person-names';
 import { MeetingService } from './service';
@@ -207,6 +209,7 @@ export const meetingsModule: BackendModule = {
   onSessionOpen: (session) => {
     const { db } = session;
     session.service(PERSON_NAME_HOLDERS_SERVICE, () => new PersonNameHolders()).add('meetings', new MeetingPersonNames(session));
+    aiTextsOf(session).add('meetings', () => summaryAiTexts(session));
     session.service<MeetingTypeSetter>(MEETING_TYPE_SERVICE, (s) => (meetingId, meetingType) => void s.service('meetings', (x) => new MeetingService(x)).setMeetingType(meetingId, meetingType));
     attachFolderSources(db, {
       minutes: (projectId) =>
@@ -217,7 +220,7 @@ export const meetingsModule: BackendModule = {
           )
           .map((m) => ({ id: m.id, meetingId: m.meetingId, wanted: folderFileName(m, `Compte rendu v${m.version}.docx`) })),
       minutesContent: (id) => minutesFile(session, toVersion(db.get<MinutesRow>('SELECT * FROM meeting_minutes WHERE id = ?', id)!)),
-      minutesOlderContent: (id) => olderMinutesFile(session, toVersion(db.get<MinutesRow>('SELECT * FROM meeting_minutes WHERE id = ?', id)!)),
+      minutesOlderContents: (id) => olderMinutesFiles(session, toVersion(db.get<MinutesRow>('SELECT * FROM meeting_minutes WHERE id = ?', id)!)),
     });
   },
   /** Clôture (UC-30, SCR-A2b) : brouillon du compte rendu généré dans la transaction de la transition. */

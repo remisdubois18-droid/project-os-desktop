@@ -8,6 +8,9 @@ export declare const SQLITE3MC_VERSION: string;
 export declare const SHERPA_VERSION: string;
 export declare const ONNXRUNTIME_VERSION: string;
 export declare const NSIS_VERSION: string;
+export declare const NSIS_RESOURCES_VERSION: string;
+/** Programmes attendus à l'intérieur de l'installateur (RGL-06), relus par `check-installer.mjs`. */
+export declare const INSTALLER_PROGRAMS: readonly { file: string; sha256: string }[];
 /** Paquet npm regroupé, tel que le rend `shippedClosure` (`licences-lib.mjs`). */
 export interface BundledPackage {
   name: string;
@@ -26,7 +29,7 @@ export interface CycloneDxComponent {
   licenses?: ({ expression: string } | { license: { name: string } })[];
   cpe?: string;
   purl?: string;
-  externalReferences?: { type: string; url: string; hashes: { alg: string; content: string }[] }[];
+  externalReferences?: { type: string; url: string; hashes?: { alg: string; content: string }[] }[];
   components?: CycloneDxComponent[];
   properties?: { name: string; value: string }[];
 }

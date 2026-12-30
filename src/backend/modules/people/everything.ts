@@ -5,24 +5,36 @@
  * Trois façons d'être concernée : son nom (ou une autre écriture) est dans un texte ; une ligne est rattachée à sa fiche (temps passés,
  * affectation, taux…) ; elle est l'auteur d'une ligne. Ce dernier cas est compté par nature et par projet, sauf un commentaire, montré.
  * Les pièces jointes sont cherchées par la recherche de l'application, qui lit déjà leur texte.
+ *
+ * D-1245 : une fiche qui **décrit** la personne (invité, inscription, partie prenante, contact d'un fournisseur, réponse à un formulaire) est
+ * montrée en entier, avec ses commentaires, ses pièces et son Journal ; d'une transcription, on montre ce que la personne a dit.
  */
-import type { MethodDefinition } from '../../../core/contracts/method';
+import type { FieldValue, FieldValues } from '../../../core/contracts/entities';
+import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { formatDateFr } from '../../../core/domain/dates';
+import { displayValue } from '../../../core/domain/fields';
+import { findState, findWorkflow } from '../../../core/domain/method-model';
 import { plural } from '../../../core/domain/text';
 import { journalActionText } from '../../../core/journal/action-labels';
 import { groupTraces, nameMatcher, type NameMatcher, type PersonTrace, type PersonTraceGroup, type PersonTraces } from '../../../core/people/everything';
+import { saidInMinutes, saidInTranscript } from '../../../core/people/spoken';
+import { describesPerson } from '../../../core/people/subject';
 import type { SearchHit } from '../../../core/contracts/api/search';
 import type { PersonRecord } from '../../../core/contracts/api/people';
 import { PosError } from '../../../core/contracts/errors';
 import type { WorkspaceSession } from '../../workspace/session';
 import { rateStepsText, type RateStep } from '../../../core/resources';
 import { readJson } from '../../util/json';
-import { COLUMN_WORDS, PRIVATE_TABLES, TABLE_WORDS, VALUE_WORDS, WHOLE_ROW } from './everything-labels';
+import { COLUMN_WORDS, PRIVATE_TABLES, SUBJECT_ROWS, TABLE_WORDS, VALUE_WORDS, WHOLE_ROW, WHOLE_WHEN } from './everything-labels';
 import { cellTexts, scanPages, scanTables, type ScanTable } from './scan';
 
 /** Signes gardés de part et d'autre d'une citation. */
 const AROUND = 200;
 const JOIN = ' […] ';
+/** Paroles d'une personne montrées à l'écran au plus, en signes ; l'export les a toutes. */
+const SPOKEN_SHOWN = 4000;
+/** Une valeur vide dans une phrase du Journal. */
+const EMPTY = '(vide)';
 /** Colonnes qui disent l'auteur d'une ligne. */
 const AUTHOR = /(^|_)by(_name)?$/;
 /** Colonnes qui rattachent une ligne à un élément, une réunion ou un document. */
@@ -60,8 +72,18 @@ interface Owner {
   trashed: boolean;
 }
 
+function parsed(value: unknown): unknown {
+  try {
+    return typeof value === 'string' ? JSON.parse(value) : null;
+  } catch {
+    return null;
+  }
+}
+
 class Gatherer {
-  private readonly items = new Map<string, Owner>();
+  private readonly items = new Map<string, Owner & { ref: string; title: string }>();
+  /** Éléments qui décrivent la personne (D-1245). */
+  private readonly subjects = new Set<string>();
   private readonly projects = new Map<string, { name: string; trashed: boolean; method: MethodDefinition | null }>();
   readonly traces: PersonTrace[] = [];
   private readonly authored = new Map<string, { label: string; projectId: string | null; n: number; from: string | null; to: string | null }>();
@@ -71,8 +93,9 @@ class Gatherer {
 
   constructor(
     s: WorkspaceSession,
-    private readonly person: PersonRecord,
+    private readonly person: PersonRecord | null,
     private readonly names: NameMatcher,
+    private readonly exported: boolean,
   ) {
     this.reader = s.actor.id;
     for (const p of s.db.all<{ id: string; name: string; method_key: string; method_version: string; deleted_at: string | null }>('SELECT id, name, method_key, method_version, deleted_at FROM projects')) {
@@ -87,6 +110,54 @@ class Gatherer {
     for (const i of s.db.all<{ id: string; project_id: string; ref: string; title: string; type_key: string; deleted_at: string | null }>('SELECT id, project_id, ref, title, type_key, deleted_at FROM items')) {
       this.items.set(i.id, { projectId: i.project_id, ref: i.ref, title: i.title, type: i.type_key, trashed: i.deleted_at !== null });
     }
+    // Celui qui a répondu à un formulaire : la fiche créée porte ses réponses.
+    for (const x of s.db.all<{ item: string; respondent_name: string }>('SELECT item, respondent_name FROM form_receipts WHERE item IS NOT NULL AND respondent_name IS NOT NULL')) {
+      if (names.designates(x.respondent_name)) this.subjects.add(x.item);
+    }
+  }
+
+  /** Repère une fiche qui décrit la personne ; à lire pour tous les éléments avant les autres tables. */
+  spot(row: Record<string, unknown>): void {
+    const [title, raw] = [String(row.title), String(row.fields)];
+    if (!this.names.test(title) && !this.names.test(raw)) return;
+    const fields = (parsed(raw) ?? {}) as FieldValues;
+    if (describesPerson(this.projects.get(row.project_id as string)?.method ?? null, { typeKey: row.type_key as string, title, fields }, this.names)) this.subjects.add(row.id as string);
+  }
+
+  private typeOf(projectId: string | null, type: string | null): ObjectTypeDef | undefined {
+    return projectId === null ? undefined : this.projects.get(projectId)?.method?.objectTypes.find((t) => t.key === type);
+  }
+
+  /** Une fiche entière : titre, statut et tous ses champs remplis, avec les mots de sa méthode. */
+  private wholeItem(row: Record<string, unknown>): string {
+    const projectId = row.project_id as string;
+    const type = this.typeOf(projectId, row.type_key as string);
+    const def = this.projects.get(projectId)?.method;
+    const state = (def ? findState(findWorkflow(def, row.type_key as string), row.state as string | null)?.label : undefined) ?? (row.state as string | null);
+    const values = (parsed(row.fields) ?? {}) as FieldValues;
+    const fields = Object.entries(values).flatMap(([key, value]) => {
+      const field = type?.fields.find((f) => f.key === key);
+      const text = displayValue(field, value, this.items);
+      return text === '' ? [] : [`${field?.label ?? key} : ${text}`];
+    });
+    return [`Titre : ${String(row.title)}`, ...(state ? [`Statut : ${state}`] : []), ...fields].join(' · ');
+  }
+
+  /** Ce que la personne a dit dans une transcription ou un compte rendu ; chaîne vide : elle n'y parle pas. */
+  private said(table: string, row: Record<string, unknown>): string {
+    let text = '';
+    if (table === 'recording_transcripts') text = saidInTranscript(parsed(row.segments), this.names);
+    else if (table === 'meeting_minutes' || table === 'meeting_minutes_drafts') {
+      const kept = parsed(row.speakers);
+      const speakers = Array.isArray(kept) ? (kept as { speaker?: unknown }[]).flatMap((x) => (typeof x?.speaker === 'string' ? [x.speaker] : [])) : [];
+      if (speakers.some((x) => this.names.designates(x))) text = cellTexts(row.sections).map((x) => saidInMinutes(x.text, speakers, this.names)).filter(Boolean).join('\n\n');
+    }
+    return this.exported || text.length <= SPOKEN_SHOWN ? text : `${text.slice(0, SPOKEN_SHOWN)}… (la suite est dans l’export)`;
+  }
+
+  /** Vrai si cette valeur désigne la personne, et pas seulement un nom plus long que le sien. */
+  private designated(value: unknown): boolean {
+    return cellTexts(value).some((x) => this.names.designates(x.text));
   }
 
   private words(table: string): readonly [PersonTraceGroup, string] {
@@ -129,10 +200,10 @@ class Gatherer {
   private wholeRow(t: ScanTable, row: Record<string, unknown>): string {
     return t.columns
       .filter((c) => COLUMN_WORDS[c] !== undefined && row[c] !== null && row[c] !== '' && !(c === 'later' && row[c] === '[]'))
-      .map((c) => {
+      .flatMap((c) => {
         const v = row[c];
         const words = c === 'later' ? rateStepsText(readJson(String(v)) as RateStep[]) : typeof v !== 'string' ? String(v) : /^\d{4}-\d{2}-\d{2}$/.test(v) ? formatDateFr(v) : (VALUE_WORDS[v] ?? cellTexts(v).map((x) => x.text).join(' ; '));
-        return `${COLUMN_WORDS[c]} : ${words}`;
+        return words === '' ? [] : [`${COLUMN_WORDS[c]} : ${words}`];
       })
       .join(' · ');
   }
@@ -162,19 +233,28 @@ class Gatherer {
     // V-08 : texte non enregistré d'une autre personne que celle de ce poste.
     const othersText = (t.name === 'ui_unsaved_copies' || t.name === 'ui_drafts') && typeof row.kept_by === 'string' && row.kept_by !== this.reader;
     if (isAuthor) {
-      if (t.name === 'card_comments' && row.deleted_at === null) {
+      if (t.name === 'card_comments' && row.deleted_at === null && authors.some((c) => this.designated(row[c]))) {
         this.add('commentaires', 'Commentaire écrit par elle', at, where, null, String(row.text ?? ''));
         return;
       }
       this.countAuthored(label, othersText ? null : projectId, at);
     }
 
-    const linked = row.person_id === this.person.id || (t.name === 'people' && row.id === this.person.id);
+    const linked = this.person !== null && (row.person_id === this.person.id || (t.name === 'people' && row.id === this.person.id));
+    const subject = itemId !== null && this.subjects.has(itemId);
+    if (subject && t.name === 'items') {
+      this.add(group, label, at, where, null, this.wholeItem(row));
+      return;
+    }
+    const said = this.said(t.name, row);
+    if (said !== '') this.add(group, label, at, where, 'Ses paroles', said, isPrivate);
     const found: { field: string | null; passages: string[] }[] = [];
     for (const c of t.text) {
       if (authors.includes(c)) continue;
       const byField = new Map<string | null, string[]>();
       for (const { key, text } of cellTexts(row[c])) {
+        // Son nom devant chaque passage n'apprend rien de plus que ses paroles, montrées plus haut.
+        if (said !== '' && key === 'speaker') continue;
         const passages = this.names.passages(text, AROUND);
         if (passages.length === 0) continue;
         const field = (c === 'fields' ? this.fieldWord(t.name, projectId, t.name === 'items' ? (owner?.type ?? null) : null, key) : null) ?? COLUMN_WORDS[c] ?? null;
@@ -182,14 +262,18 @@ class Gatherer {
       }
       for (const [field, passages] of byField) found.push({ field, passages });
     }
-    if (!linked && found.length === 0) return;
+    const attached = subject && SUBJECT_ROWS.has(t.name);
+    if (!linked && !attached && found.length === 0) return;
     // Le relevé dit que ce texte la cite, jamais ce qu'il contient ni d'où il vient.
     if (othersText) {
       this.add(group, label, at, { projectId: null }, null, `Un texte non enregistré de « ${String(row.kept_by_name)} » cite cette personne. Il est gardé pour son auteur : son contenu n’est pas montré.`, isPrivate);
       return;
     }
-    if (linked || WHOLE_ROW.has(t.name)) {
-      this.add(group, label, at, where, null, this.wholeRow(t, row), isPrivate);
+    const describes = (WHOLE_WHEN[t.name] ?? (WHOLE_ROW.has(t.name) ? t.text.filter((c) => !authors.includes(c)) : [])).some((c) => this.designated(row[c]));
+    if (linked || attached || describes) {
+      const text = this.wholeRow(t, row);
+      // Un commentaire supprimé n'a plus de texte.
+      if (text !== '') this.add(group, label, at, where, null, text, isPrivate);
       return;
     }
     for (const f of found) this.add(group, label, at, where, f.field, f.passages.join(JOIN), isPrivate);
@@ -202,6 +286,7 @@ class Gatherer {
     const itemId = this.items.has(row.entity_id as string) ? (row.entity_id as string) : null;
     if (typeof row.actor_name === 'string' && this.names.test(row.actor_name)) this.countAuthored('Geste inscrit au Journal', projectId, at);
     const passages = [row.changes, row.data].flatMap((v) => cellTexts(v).flatMap((x) => this.names.passages(x.text, AROUND)));
+    if (itemId !== null && this.subjects.has(itemId)) passages.push(...this.changed(row.changes, projectId, itemId));
     if (passages.length === 0) return;
     this.add(
       'journal',
@@ -215,6 +300,22 @@ class Gatherer {
     );
   }
 
+  /** Ce qui a changé dans une fiche qui décrit la personne : « Courriel : avant → après ». */
+  private changed(changes: unknown, projectId: string | null, itemId: string): string[] {
+    const list = parsed(changes);
+    if (!Array.isArray(list)) return [];
+    const type = this.typeOf(projectId, this.items.get(itemId)!.type);
+    const def = projectId === null ? null : this.projects.get(projectId)?.method;
+    return (list as { field?: unknown; before?: unknown; after?: unknown }[]).flatMap((c) => {
+      if (typeof c?.field !== 'string') return [];
+      const field = type?.fields.find((f) => `fields.${f.key}` === c.field);
+      const word = field?.label ?? (c.field === 'title' ? 'Titre' : c.field === 'state' ? 'Statut' : null);
+      if (word === null) return [];
+      const show = (v: unknown): string => (c.field === 'state' && def ? (findState(findWorkflow(def, type?.key ?? ''), String(v))?.label ?? String(v)) : displayValue(field, v as FieldValue) || EMPTY);
+      return [`${word} : ${show(c.before)} → ${show(c.after)}`];
+    });
+  }
+
   finish(): PersonTrace[] {
     for (const a of this.authored.values()) {
       const span = a.from === null || a.to === null ? '' : `, du ${formatDateFr(a.from.slice(0, 10))} au ${formatDateFr(a.to.slice(0, 10))}`;
@@ -225,14 +326,35 @@ class Gatherer {
   }
 }
 
+/** Personne cherchée : sa fiche, ou un nom qui n'est pas dans la liste (un invité, le contact d'un fournisseur ; D-1245). */
+export interface PersonWanted {
+  id?: string | undefined;
+  name?: string | undefined;
+}
+
+function wantedPerson(people: readonly PersonRecord[], wanted: PersonWanted): { person: PersonRecord | null; names: string[] } {
+  const written = wanted.name === undefined ? null : wanted.name.trim();
+  // Un nom déjà dans la liste, sous l'une de ses écritures : sa fiche, avec les autres écritures.
+  const person = people.find((x) => (written === null ? x.id === wanted.id : nameMatcher([x.name, ...x.aliases.map((a) => a.name)]).whole(written))) ?? null;
+  if (person) return { person, names: [person.name, ...person.aliases.map((a) => a.name)] };
+  if (written === null) throw new PosError('NOT_FOUND', 'Personne introuvable dans la liste de cet Espace de travail.', { id: wanted.id });
+  // Un mot seul trouverait trop de monde : « Martin » donnerait à l'un les données des autres.
+  if (written.split(/[^\p{L}\p{N}]+/u).filter(Boolean).length < 2) throw new PosError('VALIDATION', 'Écrivez le prénom et le nom : un mot seul désignerait plusieurs personnes.');
+  return { person: null, names: [written] };
+}
+
 /** Rassemble tout ce qui concerne une personne. `max` : lignes rendues par famille (les totaux restent entiers). */
-export async function gatherPerson(s: WorkspaceSession, people: readonly PersonRecord[], id: string, searchFiles: FileSearch, max: number, exported: boolean): Promise<PersonTraces> {
-  const p = people.find((x) => x.id === id);
-  if (!p) throw new PosError('NOT_FOUND', 'Personne introuvable dans la liste de cet Espace de travail.', { id });
-  const names = [p.name, ...p.aliases.map((a) => a.name)];
+export async function gatherPerson(s: WorkspaceSession, people: readonly PersonRecord[], wanted: PersonWanted, searchFiles: FileSearch, max: number, exported: boolean): Promise<PersonTraces> {
+  const { person, names } = wantedPerson(people, wanted);
   const matcher = nameMatcher(names);
-  const g = new Gatherer(s, p, matcher);
-  for (const t of scanTables(s.db)) {
+  const g = new Gatherer(s, person, matcher, exported);
+  const tables = scanTables(s.db);
+  for (const rows of scanPages(s.db, tables.find((t) => t.name === 'items')!)) {
+    for (const row of rows) g.spot(row);
+    await yieldTurn();
+    if (s.isClosed) throw new PosError('CONFLICT', CLOSED_MESSAGE);
+  }
+  for (const t of tables) {
     for (const rows of scanPages(s.db, t)) {
       for (const row of rows) {
         if (t.name === 'events') g.event(row);
@@ -260,5 +382,5 @@ export async function gatherPerson(s: WorkspaceSession, people: readonly PersonR
   }
   const all = g.finish();
   const kept = exported ? all.filter((t) => !t.privateToStation) : all;
-  return { name: p.name, names, at: s.now(), total: kept.length, groups: groupTraces(kept, max), privateCount: all.filter((t) => t.privateToStation).length, missing: missingSentences(unread, cut) };
+  return { name: names[0]!, names, at: s.now(), total: kept.length, groups: groupTraces(kept, max), privateCount: all.filter((t) => t.privateToStation).length, missing: missingSentences(unread, cut) };
 }

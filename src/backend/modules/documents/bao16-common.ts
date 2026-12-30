@@ -4,6 +4,7 @@
  * rendu d'un `PrintDocument` en PDF (port d'impression du module, contrôle `%PDF-`) ou en classeur (brique commune
  * `core/documents/print-workbook.ts`, archive par `packageBytes`), écriture nommée. Lecture seule.
  */
+import { markAiFile } from '../../workspace/ai-mark';
 import { PosError } from '../../../core/contracts/errors';
 import type { RiskRegister } from '../../../core/contracts/api/risks';
 import type { ScreenExportFormat, ScreenExportResult } from '../../../core/contracts/api/documents-exports';
@@ -47,7 +48,7 @@ export async function writeScreenExport(
     // Même borne en lignes que le PDF (20 000), contrôlée par `printWorkbook` avant toute archive ni écriture.
     const wb = printWorkbook(doc, opts.sheetName, opts.typed);
     truncated = wb.truncated;
-    content = packageBytes(wb.parts.map((x) => ({ name: x.name, data: Buffer.from(x.text, 'utf8') })), ['[Content_Types].xml']);
+    content = markAiFile(ctx.requireSession(), packageBytes(wb.parts.map((x) => ({ name: x.name, data: Buffer.from(x.text, 'utf8') })), ['[Content_Types].xml']));
   }
   let written;
   try {

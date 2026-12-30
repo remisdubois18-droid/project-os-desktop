@@ -1093,10 +1093,21 @@ Une personne peut demander quelles données vous avez sur elle. Le bouton **Tout
 4. Pour en faire une page à lire et à imprimer, dépliez **Ouvrir un export déjà enregistré**. Tapez le mot de passe de l’export, puis cliquez
    sur **Enregistrer la page lisible…**.
 
+**La personne n’est pas dans la liste ?** Un invité, une personne inscrite à une formation ou le contact d’un fournisseur n’y sont pas toujours.
+Dépliez **Répondre à une personne qui n’est pas dans la liste…**, écrivez son prénom et son nom, puis cliquez sur **Tout ce qui la concerne**.
+
+**Ce que vous voyez :**
+
+- La fiche entière, avec son courriel ou son téléphone, quand la fiche décrit cette personne : invité, inscrit, partie prenante, fournisseur.
+- Tout ce qu’elle a dit dans une transcription, si son nom est donné à sa voix.
+- Ailleurs, le passage qui cite son nom.
+
 **À savoir :**
 
 - La recherche se fait par le nom et ses autres écritures. Un surnom, une faute de frappe, un prénom seul ou des initiales ne sont pas trouvés.
   Un homonyme peut l’être à tort.
+- Un nom plus long peut être celui d’une autre personne : « Anne-Marie Martin » pour « Marie Martin ». Seul le passage est montré. Si c’est
+  bien elle, ouvrez la fiche pour voir le reste.
 - Le son et les images ne sont pas cherchés. La fenêtre nomme les pièces jointes qu’elle n’a pas pu lire.
 - Les sauvegardes, les fichiers déjà exportés et les documents rangés ailleurs ne sont pas cherchés non plus.
 - Vos notes privées ne vont pas dans l’export. L’écran dit combien de passages n’y sont pas : relisez-les à l’écran.

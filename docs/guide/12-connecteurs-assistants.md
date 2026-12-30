@@ -1011,6 +1011,11 @@ jetons envoyés et reçus. Un jeton vaut environ trois quarts d’un mot.
 Le remplissage d’un champ, les formules et **Vérifier les réponses** n’y sont pas comptés. Si le service ne donne pas ses chiffres,
 l’écran écrit « Consommation inconnue ».
 
+### Le texte d’une IA dans vos fichiers
+
+Un fichier Word, Excel, PowerPoint ou PDF qui reprend du texte écrit par une IA porte une marque dans ses propriétés. Le
+[chapitre 8](08-documents-modeles.md#un-fichier-qui-contient-du-texte-écrit-par-une-ia) dit ce qu’elle signifie et où la voir.
+
 ### Poser une question sur les méthodes
 
 L’assistant « Administration » répond sur vos méthodes publiées : types, champs, états et étapes. Il ne lit ni vos projets, ni le journal.

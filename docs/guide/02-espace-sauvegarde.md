@@ -798,6 +798,9 @@ Cette rubrique règle combien d’années garder un projet après sa clôture. E
 **Au départ, aucune durée n’est choisie : rien n’est signalé, rien n’est effacé.** Project OS n’en conseille aucune. Demandez-la à votre délégué à
 la protection des données ou au service des archives.
 
+**Ouvrir les modèles RGPD** mène à trois textes à compléter : la fiche du registre, l’analyse d’impact et l’information des participants. Ils sont
+aussi [dans ce guide](MODELES-RGPD.md).
+
 ### Choisir une durée
 
 1. Cliquez sur **Choisir une durée…** et indiquez un nombre d’années, de 1 à 50.

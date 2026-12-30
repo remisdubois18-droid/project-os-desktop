@@ -1118,6 +1118,8 @@ describe('inventaire fermé de l’export anonymisé (R5)', () => {
     expect(treated('doc_review_reviewers', 'given_as')).toEqual(['noms de personnes dans un JSON']);
     expect(PERSON_NAME_JSON_COLUMNS).toEqual({
       recording_transcripts: { segments: ['[].speaker'] },
+      recording_settings: { value: ['controller'] },
+      recording_consents: { notice: ['controller'] },
       meeting_minutes_drafts: { speakers: ['[].speaker'] },
       meeting_minutes: { speakers: ['[].speaker'] },
       projects: { role_assignments: ['*.person', '*.absences[].holder.person', '*.absences[].delegates[].person'] },

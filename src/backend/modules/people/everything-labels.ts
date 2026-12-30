@@ -173,7 +173,7 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   trash_files: ['autres', 'Pièce jointe retirée, encore dans la corbeille (sur ce poste)'],
 };
 
-/** Tables dont une ligne trouvée est montrée en entier : elle décrit la personne, pas seulement un texte qui la cite. */
+/** Tables dont une ligne qui désigne la personne est montrée en entier : elle la décrit, ce n'est pas seulement un texte qui la cite. */
 export const WHOLE_ROW: ReadonlySet<string> = new Set([
   'meeting_participants',
   'people_cited',
@@ -187,9 +187,18 @@ export const WHOLE_ROW: ReadonlySet<string> = new Set([
   'workcal_people',
   'workcal_person_days',
   'workcal_person_rhythms',
-  'survey_responses',
   'doc_review_reviewers',
 ]);
+
+/** Tables dont la ligne n'est montrée en entier que si l'une de ces colonnes nomme la personne (D-1245) : une note qui la cite n'y suffit pas. */
+export const WHOLE_WHEN: Readonly<Record<string, readonly string[]>> = {
+  suppliers_cards: ['name', 'other_names', 'contact'],
+  portfolio_requests: ['requester'],
+  survey_responses: ['respondent_name'],
+};
+
+/** Lignes rattachées à une fiche qui décrit la personne : montrées même sans son nom (D-1245). */
+export const SUBJECT_ROWS: ReadonlySet<string> = new Set(['card_comments', 'checklist_items', 'card_files']);
 
 /**
  * Données propres à ce poste, gardées hors de tout export (`STATION_ONLY_TABLES` de la sauvegarde ; D-260, D-299, F1B, FDP-09) : montrées à
@@ -281,7 +290,11 @@ export const COLUMN_WORDS: Readonly<Record<string, string>> = {
   reason: 'Motif',
   subject: 'Objet',
   recipients: 'Destinataires',
-  email: 'Adresse',
+  email: 'Courriel',
+  phone: 'Téléphone',
+  address: 'Adresse',
+  contact: 'Personne à joindre',
+  other_names: 'Autres écritures',
   username: 'Compte',
   display_name: 'Nom affiché',
   role: 'Rôle',

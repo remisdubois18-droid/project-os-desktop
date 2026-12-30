@@ -97,6 +97,10 @@ extraResources:
       - en-US-10-1.bdic
       - NOTICE.txt
       - LICENSES-hunspell_dictionaries.txt
+      # Avis des auteurs et texte de la MPL 2.0 (RGL-07), à joindre à toute copie des dictionnaires.
+      - README_fr_FR.txt
+      - LICENSE-MPL-2.0.txt
+      - README_en_US.txt
   # Textes de licence des composants regroupés et des composants natifs (EFC-13, audit du 21/12/2026), écrits par
   # scripts/build.mjs : lisibles sans ouvrir app.asar, comme le demande chaque licence.
   - from: dist/THIRD_PARTY_NOTICES.txt
