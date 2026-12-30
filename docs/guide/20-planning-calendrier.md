@@ -145,15 +145,26 @@ L’ajout se fait en **Mois** ou en **Semaine**.
 L’élément est créé à cette date. **Annuler**, sous le calendrier, le met à la corbeille.
 Avant **Entrée**, la touche **Échap** referme sans rien créer. Au clavier, **Tab** mène au bouton « + » du jour courant.
 
+Pour un élément de plusieurs jours, glissez la souris sur des jours vides, du premier au dernier.
+Le début et la fin sont remplis. Il reste à taper le titre.
+
 Pour remplir toute la fiche dès le départ, utilisez plutôt les boutons en haut à droite, comme **+ Action** et **Autre élément…**.
 
 ## Glisser une date dans le calendrier
 
 En **Mois** et en **Semaine**, vous changez une date sans ouvrir la fiche.
 
-- **À la souris** : glissez la pastille sur un autre jour. Pour une barre, prenez la pastille au bout.
+- **À la souris** : glissez l’élément sur un autre jour. Une barre se prend par n’importe quel jour, et ce jour suit la souris.
 - **Au clavier** : placez-vous sur la pastille. **Alt + ←** ou **Alt + →** la déplace d’un jour.
   **Alt + ↑** ou **Alt + ↓** la déplace d’une semaine.
+
+Pour changer la durée :
+
+- **À la souris** : tirez le bord de début ou le bord de fin de la barre. **Échap** abandonne.
+- **Au clavier**, sur la pastille : **Alt + Maj + →** ou **Alt + Maj + ←** déplace la fin d’un jour.
+  **Alt + Maj + ↓** ou **Alt + Maj + ↑** la déplace d’une semaine.
+
+Une barre coupée par la fin de la semaine se prend par chacun de ses morceaux.
 
 Une phrase confirme la nouvelle date, sous le calendrier. **Annuler** remet l’ancienne. **Ctrl + Z** aussi, puis il défait les gestes d’avant, dix au plus.
 Au clavier, si la pastille sort de la période affichée, la phrase le dit aussi.
@@ -172,7 +183,8 @@ Cliquez alors **Repousser les suivantes** :
 
 **À savoir :**
 
-- Une barre ne s’allonge pas ici. Changez la durée dans le Gantt ou dans la fiche.
+- Une réunion et un jalon ne s’allongent pas. Un parent suit ses sous-éléments. Une phrase le dit.
+- Au clavier, pour changer le début : allongez l’élément, puis déplacez-le.
 - **Annuler** ne touche pas à une date que quelqu’un a changée entre-temps, et le dit.
 - Chaque changement figure dans l’historique du projet.
 - Dans un projet clôturé ou archivé, ou sans le droit de modifier, rien ne se glisse ni ne s’ajoute. Une phrase le dit sous le calendrier.

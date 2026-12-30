@@ -20,13 +20,15 @@ import { Sign } from '../../../components/icons';
 import { MeetingTime } from '../../../components/MeetingTime';
 import { LateWords } from '../../../components/overdue';
 import { Button } from '../../../components/ui';
+import type { CalendarEdge } from '../calendar-move/calendar-stretch-plan';
 import type { CalendarMove } from '../calendar-move/use-calendar-move';
 import { MilestoneWord } from '../milestones/MilestoneWord';
-import { DayAbsences, SpanTail, fixedChipProps, type CalendarEntry } from './CalendarParts';
+import { BarEdge, DayAbsences, SpanTail, fixedChipProps, type CalendarEntry } from './CalendarParts';
 import {
   DAY_NAMES, MODE_GROUP, MODE_LIST, MODE_MONTH, MODE_WEEK, NEXT_MONTH, NEXT_WEEK, OFF_DAY, PREVIOUS_MONTH, PREVIOUS_WEEK, TODAY_BUTTON, moreName, moreText, weekHeader,
 } from './calendar-messages';
 import { dateOf } from './common';
+import { useCalendarPointer, type DayRange } from './use-calendar-pointer';
 import type { CalendarDisplay } from './view-display-memory';
 import './calendar-week.css';
 import './calendar-frise.css';
@@ -152,7 +154,7 @@ export interface CalendarGridProps {
   blocked: ReadonlyMap<string, string>;
   /** Jour non travaillé, férié, absences ; rien si les jours ne sont pas lus. */
   markOf: (iso: string) => DayMark | undefined;
-  move: Pick<CalendarMove, 'cellProps' | 'chipProps'>;
+  move: Pick<CalendarMove, 'cellProps' | 'chipProps'> & Partial<Pick<CalendarMove, 'tailProps' | 'canStretch' | 'stretch'>>;
   /** Pourquoi la date de cette pastille ne se change pas ici, dit quand on essaie ; `null` : elle se change. */
   fixed?: { why: (item: Item) => string | null; say: (why: string) => void };
   /** Couleur du trait à gauche d'un élément ; absente : la couleur principale. */
@@ -165,11 +167,17 @@ export interface CalendarGridProps {
   hours?: MeetingHoursById | undefined;
   /** Ajout dans une case : son bouton dans l'en-tête du jour, sa saisie dessous. */
   add?: (iso: string) => { button: ReactNode; form: ReactNode };
+  /** Jours vides parcourus à la souris (D-1387) ; `at` : la case du lâcher. Absent : rien ne s'ajoute ici. */
+  onRange?: ((days: DayRange, at: string) => void) | undefined;
+  /** Jours de l'ajout en cours de saisie, laissés marqués. */
+  picked?: DayRange | null;
   onOpen: (item: Item) => void;
   onMore: (iso: string) => void;
 }
 
-export function CalendarGrid({ mode, anchor, today, entries, defOf, late, blocked, markOf, move, fixed, colorOf, tintOf, markBefore, hours, add, onOpen, onMore }: CalendarGridProps) {
+export function CalendarGrid({ mode, anchor, today, entries, defOf, late, blocked, markOf, move, fixed, colorOf, tintOf, markBefore, hours, add, onRange, picked, onOpen, onMore }: CalendarGridProps) {
+  const pointer = useCalendarPointer();
+  const marked = pointer.range ?? (picked && picked.start < picked.end ? picked : null);
   const month = monthOf(anchor);
   const week = weekOf(anchor);
   const byDate = useMemo(() => {
@@ -197,8 +205,22 @@ export function CalendarGrid({ mode, anchor, today, entries, defOf, late, blocke
     const unseen = Math.max(0, list.length - room) + long.filter((e) => lanes.hidden.has(e.id) && e.start <= iso && iso < e.end).length;
     const mark = markOf(iso);
     const adding = add?.(iso);
+    /** Bord à tirer. Lâché sur place, il ouvre la fiche comme le reste de la barre ; la pastille du jour garde le focus. */
+    const edgeOf = (entry: PlacedEntry, edge: CalendarEdge) => (
+      <BarEdge
+        key={edge}
+        edge={edge}
+        onPull={(e) => {
+          const chip = e.currentTarget.parentElement?.querySelector<HTMLElement>('.calendar-chip');
+          pointer.pull(e, entry, edge, (to) => move.stretch!(entry.id, edge, to, false), () => {
+            chip?.focus();
+            onOpen(entry.item);
+          });
+        }}
+      />
+    );
     return (
-      <td key={iso} className={`${outside ? 'outside' : ''} ${iso === today ? 'today' : ''}${mark?.off === 'full' ? ' is-off' : ''}`} data-date={iso} {...move.cellProps(iso)}>
+      <td key={iso} className={`${outside ? 'outside' : ''} ${iso === today ? 'today' : ''}${mark?.off === 'full' ? ' is-off' : ''}`} data-date={iso} data-range={marked && marked.start <= iso && iso <= marked.end ? 'true' : undefined} onPointerDown={onRange && ((e) => pointer.pick(e, iso, onRange))} {...move.cellProps(iso)}>
         <div className="calendar-day-head">
           <div className="calendar-day-number">{dayOfMonth}</div>
           {mark?.off === 'full' && !mark.holiday && <span className="sr-only">{OFF_DAY}</span>}
@@ -218,9 +240,14 @@ export function CalendarGrid({ mode, anchor, today, entries, defOf, late, blocke
             const def = defOf(i);
             const spans = entry.start < entry.end;
             const before = markBefore?.(i);
-            if (entry.end !== iso) return <SpanTail key={i.id} entry={entry} def={def} color={colorOf?.(i)} tint={blocked.has(i.id) ? undefined : tintOf?.(i.id)} before={before} first={entry.start === iso} titled={entry.start === iso || iso === monday ? tailDays(iso, monday, entry.end) : 0} onOpen={() => onOpen(i)} />;
-            const cat = stateCategory(def, i.typeKey, i.state);
             const why = fixed?.why(i) ?? null;
+            const pulls = why === null && move.stretch !== undefined && move.canStretch?.(i) === true;
+            if (entry.end !== iso) {
+              const first = entry.start === iso;
+              const drag = move.tailProps && { ...move.tailProps(i, { day: iso, start: entry.start, end: entry.end }), ...(why === null ? {} : { onDragStart: fixedChipProps(() => fixed!.say(why)).onDragStart }) };
+              return <SpanTail key={i.id} entry={entry} def={def} color={colorOf?.(i)} tint={blocked.has(i.id) ? undefined : tintOf?.(i.id)} before={before} first={first} titled={first || iso === monday ? tailDays(iso, monday, entry.end) : 0} drag={drag} edge={first && pulls && edgeOf(entry, 'start')} onOpen={() => onOpen(i)} />;
+            }
+            const cat = stateCategory(def, i.typeKey, i.state);
             // Bout d'une barre : le titre est déjà écrit au début. Sans ligne libre, il n'y a pas de barre et la pastille dit tout.
             return (
               <li key={i.id} data-item-ref={i.ref} data-item-id={i.id} data-item-color={blocked.has(i.id) ? undefined : tintOf?.(i.id)} className={lanes.laneOf.has(i.id) ? `is-lane${iso === monday ? '' : ' is-lane-end'}` : undefined}>
@@ -246,6 +273,7 @@ export function CalendarGrid({ mode, anchor, today, entries, defOf, late, blocke
                   <span className={before ? 'sr-only' : 'ref'}>{i.ref}</span> <span className="calendar-chip-title">{i.title}</span>
                   {spans && <span className="sr-only"> depuis le {formatDateFr(entry.start)}</span>}
                 </button>
+                {pulls && [!spans && edgeOf(entry, 'start'), edgeOf(entry, 'end')]}
               </li>
             );
           })}

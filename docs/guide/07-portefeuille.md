@@ -160,7 +160,10 @@ Choisissez **Mois**, **Semaine** ou **Liste**. Un même jour montre d’abord le
 Pour changer une date :
 
 1. Glissez l’élément sur un autre jour, ou sélectionnez-le et faites **Alt + flèche**. Il garde sa durée.
+   Pour changer sa durée, tirez un bord de la barre, ou faites **Alt + Maj + flèche**.
 2. Lisez la phrase sous la grille. Elle propose **Annuler**, et **Repousser les suivantes** si d’autres tâches ne suivent plus.
+
+Pour ajouter un élément, cliquez le « + » d’un jour ou glissez sur des jours vides. Choisissez le projet, puis tapez le titre.
 
 **+3 autres**, dans un jour chargé, ouvre la liste entière de ce jour. Les éléments sans date sont comptés au-dessus de la grille.
 
