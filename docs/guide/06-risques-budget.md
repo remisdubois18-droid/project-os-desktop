@@ -766,7 +766,7 @@ les mêmes cumuls. La valeur acquise n’est connue qu’à la date d’état : 
 - À un jour passé, le statut et le reste à faire réestimé sont ceux de ce jour-là, relus dans le Journal. Le temps passé s’arrête à ce jour. La charge
   prévue et les montants du budget restent ceux d’aujourd’hui.
 - Chaque travail est compté au taux de son jour (« Changer un taux à une date », plus bas).
-- Une tâche à cheval sur deux taux, et déplacée depuis la référence, garde le coût de ses dates actuelles. Il est réparti également sur les dates de la référence.
+- Une tâche à cheval sur deux taux a changé de dates depuis la référence ? Sa valeur planifiée est approchée : son coût est réparti également sur les dates de la référence.
 - Un élément saisi dans l’application après ce jour garde son avancement d’aujourd’hui, sauf s’il a une fin réelle. La section en donne le nombre.
 - Un élément ajouté après la référence, ou qui n’y avait pas de date, compte à ses dates actuelles. La section en donne le nombre.
 - Un indice impossible à calculer s’affiche « — ». L’explication dit « non calculable ».

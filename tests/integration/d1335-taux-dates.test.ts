@@ -118,6 +118,9 @@ describe('un nouveau taux daté', () => {
     await a.call('baselines.capture', { projectId, label: 'Départ' });
     expect(await at('2026-12-20')).toMatchObject({ plannedValue: 2500, earnedValue: 2500, cpi: 1 });
     expect(await at('2026-12-22', null)).toMatchObject({ plannedValue: 4500 });
+    // Fin repoussée au 28/12, 10 j : le travail fait garde son coût, donc pas de fausse économie ; seul le prévu est réparti également sur les dates de la référence.
+    await a.call('items.update', { id: item.id, rev: (await a.call('items.get', { id: item.id })).rev, fields: { charge: 10, echeance: '2026-12-28' } });
+    expect(await at('2026-12-20')).toMatchObject({ plannedValue: 4166.67, earnedValue: 2500, actualCost: 2500, cpi: 1, budgetAtCompletion: 7500, estimateAtCompletion: 7500 });
   });
 
   it('« Tout ce qui la concerne » dit chaque taux et sa date', async () => {

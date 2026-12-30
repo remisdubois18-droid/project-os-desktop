@@ -66,6 +66,8 @@ export interface EarnedValueTaskInput {
    * travail prévu jusque-là, dans l'ordre des dates, au lieu d'une part égale du coût total. Absents : un seul taux.
    */
   spans?: readonly { start: string; end: string; load: number; cost: number }[] | null;
+  /** La tâche a d'autres dates dans la référence : ses tronçons ne donnent que la VA ; la VP suit `shares`. */
+  moved?: boolean;
   /** Calendrier propre à la tâche pour le prorata ; absent : celui du calcul ; `null` : jours du calendrier. */
   calendar?: WorkCalendar | null;
   /** État de catégorie « terminé » ; `null` : état inconnu. */
@@ -299,6 +301,7 @@ interface CountedTask {
   calendar: WorkCalendar | null;
   progress: number;
   spans: readonly Span[] | null;
+  moved: boolean;
   actuals: { day: number; amount: number }[];
 }
 
@@ -389,6 +392,7 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
       calendar: t.calendar === undefined ? input.calendar : t.calendar,
       progress,
       spans: spanned > 0 ? t.spans!.map((s) => ({ ...s, cost: (s.cost * t.cost!) / spanned })) : null,
+      moved: t.moved === true,
       actuals,
     });
   }
@@ -413,7 +417,7 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
   for (const t of tasks) {
     bac += t.cost;
     ev += t.spans ? spanEarned(t.spans, t.progress, t.calendar) : t.progress * t.cost;
-    if (t.spans) for (const s of t.spans) pv += s.cost * spanElapsed(s, asOf, t.calendar);
+    if (t.spans && !t.moved) for (const s of t.spans) pv += s.cost * spanElapsed(s, asOf, t.calendar);
     else for (const s of t.shares) {
       if (dayNumber(s.period.end) < asOf) pv += s.amount;
       else if (dayNumber(s.period.start) <= asOf) pv += s.amount * elapsedShare(s.period, asOf, t.calendar, t.start, t.end);
