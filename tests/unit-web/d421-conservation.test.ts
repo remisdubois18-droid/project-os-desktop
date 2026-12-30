@@ -24,7 +24,7 @@ describe('durée proposée : 6 mois après le compte rendu, jamais imposée', ()
   it('écran de mise en route : 6 mois cochés, autre durée et sans limite offertes, effacement automatique proposé mais décoché, rien avant « Valider »', () => {
     const html = renderToStaticMarkup(createElement(RetentionFirstChoiceView, { onSaved: () => {} }));
     expect(html).toMatch(/<input type="radio"[^>]*checked=""[^>]*\/> 6 mois après le compte rendu \(proposé\)/);
-    expect(html).toContain('Sans compte rendu publié, la durée part du jour où l’enregistrement est ajouté dans Project OS.');
+    expect(html).toContain('Sans compte rendu publié, ou si l’enregistrement arrive après lui, la durée part du jour où l’enregistrement est ajouté dans Project OS.');
     expect(html).toContain('Une autre durée');
     expect(html).toContain('Sans limite : rien n’est effacé');
     expect(html).toContain(`value="${RETENTION_DEFAULT_JUSTIFICATION}"`);
@@ -50,11 +50,15 @@ describe('date d’effacement prévue', () => {
   });
   it('départ de la durée : le compte rendu publié ; sinon l’ajout de l’enregistrement, jamais « sans fin » (D-1251)', () => {
     const item = { createdAt: '2027-02-01T12:00:00.000Z', recordedAt: created, minutesAt: null as string | null };
-    expect(retentionStartOf('created', { ...item, minutesAt: '2027-03-01T12:00:00.000Z' })).toEqual({ at: item.createdAt, since: 'created' });
-    expect(retentionStartOf('minutes', item)).toEqual({ at: created, since: 'no_minutes' });
-    expect(retentionStartOf('minutes', { ...item, minutesAt: '2027-01-10T12:00:00.000Z' })).toEqual({ at: '2027-01-10T12:00:00.000Z', since: 'minutes' });
+    expect(retentionStartOf({ from: 'created', days: 180 }, { ...item, minutesAt: '2027-03-01T12:00:00.000Z' })).toEqual({ at: item.createdAt, since: 'created' });
+    expect(retentionStartOf({ from: 'minutes', days: 180 }, item)).toEqual({ at: created, since: 'no_minutes' });
+    expect(retentionStartOf({ from: 'minutes', days: 180 }, { ...item, minutesAt: '2027-01-10T12:00:00.000Z' })).toEqual({ at: '2027-01-10T12:00:00.000Z', since: 'minutes' });
+    // Un texte transcrit une fois la durée passée ne naît pas échu ; transcrit avant, il part avec le son.
+    expect(retentionStartOf({ from: 'minutes', days: 30 }, { ...item, firstTextAt: item.createdAt })).toEqual({ at: item.createdAt, since: 'created' });
+    expect(retentionStartOf({ from: 'minutes', days: 180 }, { ...item, firstTextAt: item.createdAt })).toEqual({ at: created, since: 'no_minutes' });
+    expect(retentionStartOf({ from: 'minutes', days: null }, { ...item, firstTextAt: item.createdAt })).toEqual({ at: created, since: 'no_minutes' });
     // Enregistrement ajouté après la publication : sa durée ne commence pas avant lui.
-    expect(retentionStartOf('minutes', { ...item, minutesAt: '2026-10-01T12:00:00.000Z' })).toEqual({ at: created, since: 'created' });
+    expect(retentionStartOf({ from: 'minutes', days: 180 }, { ...item, minutesAt: '2026-10-01T12:00:00.000Z' })).toEqual({ at: created, since: 'created' });
   });
   it('phrases : automatique ou à appliquer, à venir ou dépassée', () => {
     const due = { dueAt: '2027-12-17T12:00:00.000Z', days: 365, since: 'created' as const, automatic: true };
@@ -68,6 +72,7 @@ describe('date d’effacement prévue', () => {
     // Départ au compte rendu : la phrase dit d'où part la durée, et qu'un compte rendu manque (D-1251).
     expect(retentionDueSentence({ ...due, days: 180, since: 'minutes' }, before)).toContain(`effacement prévu le ${d} (6 mois après le compte rendu), à la`);
     expect(retentionDueSentence({ ...due, days: 180, since: 'no_minutes' }, before)).toContain(`effacement prévu le ${d} (6 mois après l’ajout de l’enregistrement, car aucun compte rendu n’est publié), à la`);
+    expect(retentionDueSentence({ ...due, days: 180, since: 'no_minutes' }, after)).toMatch(/^durée de conservation dépassée depuis le .* \(6 mois après l’ajout de l’enregistrement, car aucun compte rendu n’est publié\) : effacement à la prochaine/);
     expect(retentionDueSentence({ ...due, days: 90, since: 'minutes', automatic: false }, before)).toMatch(/\(90 jours après le compte rendu\) : effacement quand/);
   });
 });

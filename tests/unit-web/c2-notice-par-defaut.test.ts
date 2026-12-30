@@ -59,7 +59,7 @@ describe('ce que la notice doit aussi dire (D-1247)', () => {
   });
 
   it('une durée qui part du compte rendu le dit, et dit ce qui se passe sans lui (D-1251)', () => {
-    const without = 'Sans compte rendu publié, la durée part du jour où l’enregistrement est ajouté dans Project OS.';
+    const without = 'Sans compte rendu publié, ou si l’enregistrement arrive après lui, la durée part du jour où l’enregistrement est ajouté dans Project OS.';
     expect(noticeDurationSentence({ audio: rule(180, true, 'minutes'), transcript: rule(180, true, 'minutes') })).toBe(`Le son et le texte sont gardés 6 mois après le compte rendu, puis effacés. ${without}`);
     expect(noticeDurationSentence({ audio: rule(180, true, 'minutes'), transcript: rule(180, true) })).toBe(`Le son est gardé 6 mois après le compte rendu, puis effacé. Le texte est gardé 6 mois, puis effacé. ${without}`);
     // Sans durée, le départ ne compte pas.

@@ -967,8 +967,9 @@ enregistrée. Il est aussi dans la rubrique **Enregistrements**. Il ne vous emp�
 | Le compte rendu est publié | De sa première publication. Une correction publiée ensuite ne change pas la date. |
 | Aucun compte rendu n’est publié | Du jour où l’enregistrement est ajouté dans Project OS. |
 | L’enregistrement est ajouté après la publication | Du jour où il est ajouté dans Project OS. |
+| Le son est transcrit une fois sa durée passée | Du jour de la transcription, pour le texte. |
 
-Le son et le texte d’un enregistrement partent en même temps s’ils ont la même durée. Un brouillon de compte rendu ne compte pas : publiez-le
+Réglés de la même façon, le son et le texte d’un enregistrement partent en même temps. Un brouillon de compte rendu ne compte pas : publiez-le
 pour garder le son plus longtemps.
 
 **Pour changer d’avis**, ouvrez la rubrique **Enregistrements**, puis **Réglages : notice et conservation**. Le son et les

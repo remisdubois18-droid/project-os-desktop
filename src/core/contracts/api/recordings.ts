@@ -66,7 +66,7 @@ export const RETENTION_KINDS = ['audio', 'transcript'] as const;
 export type RetentionKind = (typeof RETENTION_KINDS)[number];
 /**
  * Départ d'une durée de conservation (D-1251) : `minutes`, la première publication du compte rendu (sans compte rendu, ou si
- * l'enregistrement est ajouté ensuite : son ajout) ; `created`, l'ajout du son ou la création du texte, seul départ avant D-1251.
+ * l'enregistrement est ajouté ensuite : son ajout ; pour un texte transcrit une fois la durée passée : la transcription) ; `created`, l'ajout du son ou la création du texte, seul départ avant D-1251.
  */
 export const RETENTION_STARTS = ['minutes', 'created'] as const;
 export type RetentionStart = (typeof RETENTION_STARTS)[number];
@@ -122,7 +122,8 @@ export const recordingsParams = {
   'recordings.setNotice': z.strictObject({ notice: noticeSchema }),
   /**
    * Règle de conservation d'un genre de données : `days` = durée en jours, justification obligatoire ; `null` = aucune
-   * règle (rien n'est supprimé). Aucune valeur par défaut. `from` : départ de la durée, le compte rendu s'il n'est pas dit (D-1251).
+   * règle (rien n'est supprimé). Aucune valeur par défaut. `from` : départ de la durée (D-1251) ; non dit, celui de
+   * la règle en place, ou le compte rendu si aucune durée n'était réglée.
    */
   'recordings.setRetention': z.strictObject({
     kind: z.enum(RETENTION_KINDS),
