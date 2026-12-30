@@ -36,7 +36,7 @@ describe('C2 — notice proposée', () => {
 
 describe('ce que la notice doit aussi dire (D-1247)', () => {
   const old = { purpose: 'Compte rendu', controller: 'Direction', recipients: '', contact: 'p@x.fr', other: '' };
-  const rule = (days: number | null, auto = false) => ({ days, auto });
+  const rule = (days: number | null, auto = false, from: 'created' | 'minutes' = 'created') => ({ days, auto, from });
 
   it('texte proposé : base légale, droits, réclamation à la CNIL, ce que devient le son après un retrait', () => {
     expect(DEFAULT_NOTICE.legalBasis).toMatch(/retirer à tout moment/);
@@ -56,6 +56,14 @@ describe('ce que la notice doit aussi dire (D-1247)', () => {
     expect(noticeDurationSentence({ audio: rule(30, true), transcript: rule(730) })).toBe('Le son est gardé 30 jours, puis effacé. Le texte est gardé 2 ans, puis effacé par le responsable.');
     expect(noticeDurationSentence({ audio: rule(90, true), transcript: rule(null) })).toBe('Le son est gardé 90 jours, puis effacé. Aucune durée n’est fixée pour le texte : il est gardé jusqu’à ce que le responsable le supprime.');
     expect(noticeDurationSentence({ audio: rule(null), transcript: rule(null) })).toMatch(/^Aucune durée n’est fixée/);
+  });
+
+  it('une durée qui part du compte rendu le dit, et dit ce qui se passe sans lui (D-1251)', () => {
+    const without = 'Sans compte rendu publié, ou si l’enregistrement arrive après lui, la durée part du jour où l’enregistrement est ajouté dans Project OS.';
+    expect(noticeDurationSentence({ audio: rule(180, true, 'minutes'), transcript: rule(180, true, 'minutes') })).toBe(`Le son et le texte sont gardés 6 mois après le compte rendu, puis effacés. ${without}`);
+    expect(noticeDurationSentence({ audio: rule(180, true, 'minutes'), transcript: rule(180, true) })).toBe(`Le son est gardé 6 mois après le compte rendu, puis effacé. Le texte est gardé 6 mois, puis effacé. ${without}`);
+    // Sans durée, le départ ne compte pas.
+    expect(noticeDurationSentence({ audio: rule(null, false, 'minutes'), transcript: rule(null, false, 'minutes') })).not.toContain(without);
   });
 
   it('notice affichée : la durée suit les destinataires, les droits suivent le contact', () => {

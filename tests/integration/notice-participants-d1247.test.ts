@@ -30,7 +30,7 @@ describe('notice aux participants (D-1247)', () => {
   it('la durée suit la règle réglée ; l’accord garde la phrase lue ce jour-là', async () => {
     await app.call('recordings.setNotice', { notice: { ...DEFAULT_NOTICE, purpose: 'Compte rendu', controller: 'Direction', contact: 'projet@exemple.invalid' } });
     for (const kind of ['audio', 'transcript'] as const) await app.call('recordings.setRetention', { kind, days: 90, justification: 'Essai' });
-    expect((await app.call('recordings.meeting', { meetingId })).noticeDuration).toMatch(/^Le son et le texte sont gardés 90 jours, puis effacés/);
+    expect((await app.call('recordings.meeting', { meetingId })).noticeDuration).toMatch(/^Le son et le texte sont gardés 90 jours après le compte rendu, puis effacés/);
     const after = await app.call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: true });
     expect(after.notice).toMatchObject({ legalBasis: DEFAULT_NOTICE.legalBasis, rights: DEFAULT_NOTICE.rights });
     await app.call('recordings.setRetention', { kind: 'audio', days: 30, justification: 'Essai' });
