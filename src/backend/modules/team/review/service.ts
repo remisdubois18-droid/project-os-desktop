@@ -462,7 +462,7 @@ export class TeamReview {
       const [before, now] = [wanted[column], shown[column]];
       return typeof now === 'number'
         ? `Le numéro ${String(before)} était déjà pris par une saisie plus ancienne : c’est maintenant le ${now}.`
-        : `« ${String(before)} » était déjà pris par une saisie plus ancienne : c’est maintenant « ${String(now)} ».`;
+        : `« ${String(before)} » était déjà pris par une saisie plus ancienne : c’est maintenant « ${String(now)} ».${a.tbl === 'items' ? this.sameAnswer(a.key) : ''}`;
     }
     if (a.reason === 'twin') return 'Votre demande n’est pas montrée : une autre demande est déjà devenue ce projet.';
     if (a.reason === 'cycle') return a.tbl === 'links' ? 'Cette dépendance n’est pas montrée : avec une autre, ajoutée au même moment, elle tournerait en rond.' : 'Deux rattachements faits au même moment tournaient en rond : le plus récent est retiré.';
@@ -474,6 +474,15 @@ export class TeamReview {
     const hidden = a.hidden === 0 ? this.hiddenFields(a, row) : '';
     if (hidden !== '') return `La méthode du projet n’a plus ces champs, ou n’accepte pas ces valeurs : ${hidden}. Elles ne sont plus montrées, mais l’équipe les garde.`;
     return 'Votre saisie n’est pas montrée : réunie avec celle d’une autre personne, elle n’est plus valable.';
+  }
+
+  /** La réponse de formulaire dont cette fiche est née a aussi été classée par quelqu'un d'autre (D-1214). */
+  private sameAnswer(key: string): string {
+    const other = this.s.db.get<{ ref: string; by: string }>(
+      'SELECT i.ref, i.created_by AS by FROM form_receipts r JOIN form_receipts o ON o.form = r.form AND o.digest = r.digest AND o.item <> r.item JOIN items i ON i.id = o.item WHERE r.item = ? AND i.deleted_at IS NULL ORDER BY o.at LIMIT 1',
+      JSON.parse(key)[0],
+    );
+    return other ? ` La même réponse de formulaire a aussi été classée par ${other.by}, en ${other.ref} : fusionnez les deux fiches depuis « Formulaires ».` : '';
   }
 
   /** Champs saisis que la fiche ne montre pas, avec leur valeur. */
