@@ -77,6 +77,7 @@ expliqués dans le [lexique](LEXIQUE.md). Ce qui a changé se lit dans les [nouv
 ## Les images et les exemples
 
 Les images montrent des **projets d’exemple**, jamais de vraies données. Votre écran peut être un peu différent : thème
-sombre, fenêtre plus petite, méthode qui n’a pas les mêmes volets.
+sombre, fenêtre plus petite, méthode qui n’a pas les mêmes volets. Elles montrent le menu de gauche en entier. Au départ, il
+est rangé en groupes : cliquez sur un groupe pour l’ouvrir.
 
 Les méthodes, les seuils et les modèles cités sont des exemples. Vous pouvez les changer, ou vous en passer.

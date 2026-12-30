@@ -60,7 +60,7 @@ export function ProjectsPage() {
     requestedOnce.current = route;
     if (route.kind === 'projects' && route.filter) setFilter(route.filter);
   }, [route]);
-  const projects = useQuery(() => (filter === 'trashed' ? Promise.resolve([]) : call('projects.list', filter === 'all' ? {} : { status: [filter] })), [filter]);
+  const projects = useQuery(() => (filter === 'trashed' ? Promise.resolve([]) : call('projects.list', { order: 'activity', ...(filter === 'all' ? {} : { status: [filter] }) })), [filter]);
   // Favoris, récents et recherche (T9a) : raccourcis de la personne, rien n'est écrit dans un projet. Les blocs lisent la
   // liste sans filtre d'état (un favori clôturé ou archivé s'y montre avec son statut même quand le filtre vaut « Actifs »).
   const [query, setQuery] = useState('');

@@ -36,8 +36,9 @@ Vous écrivez une note, un mode d’emploi ou une liste de contrôle sans quitte
 Pour reprendre la page un autre jour :
 
 1. Dans la liste des documents, cliquez sur la page.
-2. Cliquez sur **Modifier dans Project OS** : la page s’affiche plus bas, pour être lue.
-3. Au-dessus du texte, cliquez de nouveau sur **Modifier dans Project OS**, puis écrivez.
+2. Cliquez sur **Modifier dans Project OS** : la page s’affiche plus bas, prête à écrire.
+
+Pour la relire sans l’ouvrir en écriture : menu **…** au bout de la ligne de sa version, puis **Lire dans Project OS**.
 
 **À savoir :**
 
@@ -191,7 +192,7 @@ Vous rangez dans le projet un fichier que vous avez déjà : PDF, image, Word, E
 4. Cliquez sur **Ajouter**.
 
 Le fichier est copié dans l’Espace de travail et devient la version 1. Votre original n’est pas modifié.
-**Voir dans l’application** l’affiche.
+**Voir ici** l’affiche.
 
 Pour ranger tout un dossier d’un coup, voir [Importer un projet déjà commencé](10-import.md).
 
@@ -235,8 +236,8 @@ Sans glisser : en bas de la page, cliquez sur **choisissez-le sur l’ordinateur
 Un fichier `.doc`, `.xls` ou `.ppt` est converti en `.docx`, `.xlsx` ou `.pptx` au moment de l’ajout.
 La conversion utilise LibreOffice ou, sous Windows, Word, Excel ou PowerPoint. Sans eux, l’ajout est refusé et rien n’est créé.
 
-Le fichier d’origine est gardé avec la version. Dans la page du document, le tableau **Versions** a un bouton
-**Exporter l’original (.doc)…**. Il en écrit une copie identique où vous voulez, hors de l’Espace de travail.
+Le fichier d’origine est gardé avec la version. Dans le tableau **Versions** de la page du document, ouvrez le menu
+**…** de la ligne, puis **Exporter l’original (.doc)…**. Project OS en écrit une copie identique où vous voulez, hors de l’Espace de travail.
 
 **À savoir :** `.dot`, `.xlt`, `.xlsb`, `.pot` et `.pps` sont convertis de la même façon.
 
@@ -290,7 +291,7 @@ Pour suivre et valider vos livrables, voir [Étapes, jalons, changements et clô
 1. Complétez le dossier, enregistrez-le, puis remettez-le au support.
 2. Cliquez sur **Fiche et statut**. Dans le cadre **Visas**, cliquez sur **Ouvrir un circuit de visa**.
 3. Ajoutez la personne du support comme relecteur.
-4. À sa réponse, cliquez sur **Inscrire le visa reçu de…**, puis donnez la date et la source.
+4. À sa réponse, cliquez sur **Inscrire le visa reçu : …**, puis donnez la date et la source.
 
 La date ne peut pas être dans le futur. Les visas sont expliqués plus loin dans ce chapitre.
 
@@ -315,7 +316,7 @@ Dans un document texte, ces manques sont surlignés en jaune : remplacez-les par
 - **Reprendre les valeurs d’un autre document (facultatif)** évite de ressaisir : voir « Reprendre les valeurs d’un document », plus loin.
 - **Version du modèle** paraît si plusieurs versions sont publiées. La dernière est choisie.
 - Sans modèle prêt, la fenêtre propose **Créer une note de cadrage** ou **Autre modèle fourni…**.
-- **Régénérer depuis le modèle** crée une nouvelle version avec les données du jour. Vos parties rédigées restent dans la version
+- **Régénérer depuis le modèle**, dans le menu **…** à droite de **Fiche et statut**, crée une nouvelle version avec les données du jour. Vos parties rédigées restent dans la version
   précédente.
 
 ### Un document par ligne d’une liste
@@ -893,12 +894,11 @@ copié, et une nouvelle version se voit partout. **Montrer dans ce projet seulem
 
 Vous corrigez un fichier `.docx` sans ouvrir Word. Chaque enregistrement crée une nouvelle version, et les anciennes ne changent pas.
 
-1. Ouvrez le document, puis cliquez sur **Modifier dans Project OS**. La dernière version s’affiche plus bas, en lecture.
-2. Cliquez de nouveau sur **Modifier dans Project OS**, au-dessus du texte.
-3. Écrivez, mettez en forme et déplacez les blocs comme dans **Écrire une page**.
-4. Dans un tableau, utilisez **Ajouter une ligne** ou **Ajouter une colonne**.
-5. Complétez les champs vides. Project OS ne remplit jamais à votre place une décision, une date ou un signataire.
-6. Ajoutez au besoin une note, puis cliquez sur **Enregistrer comme version 2**.
+1. Ouvrez le document, puis cliquez sur **Modifier dans Project OS**. La dernière version s’affiche plus bas, prête à écrire.
+2. Écrivez, mettez en forme et déplacez les blocs comme dans **Écrire une page**.
+3. Dans un tableau, utilisez **Ajouter une ligne** ou **Ajouter une colonne**.
+4. Complétez les champs vides. Project OS ne remplit jamais à votre place une décision, une date ou un signataire.
+5. Ajoutez au besoin une note, puis cliquez sur **Enregistrer comme version 2**.
 
 Ce que vous pouvez rencontrer dans la page :
 
@@ -912,7 +912,7 @@ Pendant la saisie, **Mettre à jour depuis les données** reprend les valeurs du
 
 **À savoir :**
 
-- **Lire dans Project OS**, sur la ligne d’une version, la relit sans la modifier. **Comparer avec la version 1** y montre ce qui a changé.
+- **Lire dans Project OS**, dans le menu **…** d’une version, la relit sans la modifier. **Comparer avec la version 1** y montre ce qui a changé.
 - Un passage est verrouillé, par exemple, par des cellules fusionnées, une image flottante ou plusieurs polices dans un paragraphe.
 - **Fermer sans enregistrer** abandonne votre saisie.
 - Un visa reste sur la version où il a été donné.
@@ -965,7 +965,7 @@ Un document Word annoté s’ouvre aussi dans Project OS. La liste des commentai
 ## Modifier une présentation ou un classeur
 
 **Modifier dans Project OS** corrige aussi une présentation `.pptx` ou un classeur `.xlsx`, même reçu d’un partenaire.
-Comme pour Word, cliquez une première fois pour lire le fichier, puis une seconde pour le modifier.
+Cliquez une première fois pour lire le fichier, puis une seconde, au-dessus de son contenu, pour le modifier.
 Un bandeau dit ce qui ne se modifie pas ici. Si une autre version arrive, vous avez les mêmes choix que pour Word, sauf la fusion.
 
 ### Une présentation
@@ -1043,7 +1043,7 @@ La mention **fichier en chemin** dit que le fichier d’un collègue n’est pas
 
 ## Voir un document dans l’application
 
-**Voir ici** montre la dernière version sans ouvrir Word, Excel ou PowerPoint. **Voir**, sur la ligne d’une version, montre
+**Voir ici** montre la dernière version sans ouvrir Word, Excel ou PowerPoint. Le même bouton, sur la ligne d’une version, montre
 celle-là. **Fermer la visionneuse** referme le cadre.
 
 | Fichier | Ce que vous voyez |
@@ -1055,7 +1055,7 @@ celle-là. **Fermer la visionneuse** referme le cadre.
 
 Un long document met du temps à se convertir en pages. L’écran dit alors depuis combien de temps ; la conversion s’arrête au bout de deux minutes.
 
-Un courriel enregistré se lit avec **Aperçu du texte**, sur la ligne de la version. Un fichier `.txt`, `.md` ou `.csv` se lit dans le
+Un courriel enregistré se lit avec **Aperçu du texte**, dans le menu **…** de la version. Un fichier `.txt`, `.md` ou `.csv` se lit dans le
 logiciel du poste : **Ouvrir pour modifier**.
 
 ### Si l’écran demande LibreOffice
@@ -1099,6 +1099,8 @@ Le commentaire est aussi dans **Commentaires**, avec le reste de l’échange. *
 
 Son contenu devient une version nouvelle, la version en cours. Les autres versions restent dans la liste.
 
+Pour un schéma, suivez le [chapitre 18](18-schemas.md#revenir-à-une-version-précédente).
+
 ### Si le fichier est abîmé
 
 Une copie interrompue ou un disque plein peut laisser un fichier Word, Excel, PowerPoint ou PDF qui ne s’ouvre plus. Project OS le voit et garde
@@ -1113,7 +1115,7 @@ Si le fichier est encore en cours de copie, attendez la fin : le message dispara
 
 ## Donner une copie à quelqu’un
 
-Les boutons sont sur la ligne de chaque version. Une copie exportée ne crée jamais de nouvelle version.
+Ouvrez le menu **…**, au bout de la ligne de la version. Une copie exportée ne crée jamais de nouvelle version.
 
 | Bouton | Ce que vous obtenez |
 |---|---|
@@ -1136,7 +1138,7 @@ Les boutons sont sur la ligne de chaque version. Une copie exportée ne crée ja
 - **Fiche et statut** fait avancer le document dans les statuts prévus par la méthode. Project OS ne change jamais un statut seul.
 - Une version arrive après une version validée ? Le document est marqué « Version 3 à examiner ».
 - Ces documents sont aussi au tableau de bord, dans **Documents à examiner**. La version validée reste consultable.
-- **Archiver** fige le document et garde toutes ses versions. **Désarchiver** le rouvre.
+- **Archiver**, dans le menu **…** à droite de **Fiche et statut**, fige le document et garde toutes ses versions. **Désarchiver** le rouvre.
 - Dans **Commentaires**, **Rattacher le commentaire** dit de quelle version vous parlez.
 
 ![Version 2 à examiner, arrivée après la version 1 validée](images/img-version-examiner.webp)
@@ -1158,7 +1160,7 @@ Rien n’est corrigé sans vous.
 **À savoir :**
 
 - **Ouvrir la fiche** montre l’élément du projet d’où vient la valeur.
-- **Voir les écarts avec les données**, sur la ligne d’une version, montre les écarts de cette version.
+- **Voir les écarts avec les données**, dans le menu **…** d’une version, montre les écarts de cette version.
 - Si une liste du projet a gagné ou perdu des lignes, régénérez le document : la mise à jour ne les ajoute pas.
 - Un document qui ne vient pas d’un modèle n’a rien à comparer. Les présentations `.pptm` et `.odp` ne sont pas relues non plus.
 - Dans PowerPoint, changez la valeur seule, sans retaper la phrase autour : des repères invisibles l’entourent.
@@ -1196,7 +1198,7 @@ Une valeur qui manque ou ne peut pas être reprise reste affichée, avec la rais
 
 ## Voir ce qui a changé dans le fichier
 
-**Ce qui a changé depuis la version 1**, sur la ligne d’une version Word, Excel ou PowerPoint, compare les parties du fichier.
+**Ce qui a changé depuis la version 1**, dans le menu **…** d’une version Word, Excel ou PowerPoint, compare les parties du fichier.
 Vous vérifiez ainsi qu’un partenaire n’a pas touché aux styles, aux en-têtes ou aux images.
 
 - Chaque partie est identique, modifiée, ajoutée ou retirée : texte, styles, en-têtes, commentaires, images, propriétés.
@@ -1208,7 +1210,7 @@ Vous vérifiez ainsi qu’un partenaire n’a pas touché aux styles, aux en-tê
 
 Une page ou un document Word s’enregistre aussi dans un format qui se lit partout.
 
-1. Sur la ligne de la version, cliquez sur **Lire dans Project OS**.
+1. Dans le menu **…** de la version, cliquez sur **Lire dans Project OS**.
 2. Cliquez sur **Exporter**, puis choisissez OpenDocument (`.odt`), page web (`.html`), Markdown (`.md`) ou texte simple (`.txt`).
 3. Lisez le message final : il dit ce que le format ne reprend pas.
 
@@ -1245,7 +1247,7 @@ Un visa ne change jamais le statut du document. Le valider reste votre geste.
 
 Le relecteur vous a répondu par courriel, sur papier ou en réunion ? Notez sa réponse.
 
-1. Sous son nom, cliquez sur le bouton « Inscrire le visa reçu de Nadia Leroy ».
+1. Sous son nom, cliquez sur le bouton « Inscrire le visa reçu : Nadia Leroy ».
 2. Choisissez **Favorable**, **Favorable avec réserves** ou **Défavorable**.
 3. Écrivez le **Motif**. Il est obligatoire pour une réserve ou un refus.
 4. Vérifiez la **Date du visa reçu**. Le jour même est proposé.
@@ -1283,7 +1285,7 @@ Dans un projet [partagé avec une équipe](17-equipe.md), chaque membre donne so
 
 Un relecteur a changé d’avis, ou vous corrigez une erreur ?
 
-1. Cliquez sur « Changer le visa reçu de Nadia Leroy ». Pour votre propre visa dans une équipe, le bouton est **Changer mon visa**.
+1. Cliquez sur « Changer le visa reçu : Nadia Leroy ». Pour votre propre visa dans une équipe, le bouton est **Changer mon visa**.
 2. Choisissez le nouvel avis et écrivez la **Cause du changement**. Elle est obligatoire.
 3. Cliquez sur **Enregistrer le changement**.
 
@@ -1592,7 +1594,7 @@ Cet écran dit ce que Project OS sait faire de chaque type de fichier.
 1. Ouvrez **Paramètres**, groupe **Avancé**, rubrique **Types de fichiers lus**.
 2. Dans **Quel fichier ?**, écrivez un nom ou une extension, par exemple « Excel » ou « .mpp ».
 
-La réponse s’affiche aussitôt. Elle dit si vous pouvez importer, voir, créer, exporter ou modifier ce type de fichier.
+La réponse s’affiche aussitôt. Elle dit si vous pouvez importer, prévisualiser, exporter, générer, modifier ou diffuser ce type de fichier.
 
 | Type de fichier | Dans Project OS |
 |---|---|
@@ -1617,5 +1619,5 @@ Pour reprendre un courriel, un agenda ou un planning, voir [Importer](10-import.
 **À savoir :**
 
 - Dans un document Word, les commentaires et les révisions se lisent sans se modifier. Les passages qui en portent sont verrouillés.
-- Dans la liste complète, « Diffuser » veut dire enregistrer une copie du fichier. Le bouton, par exemple
-  **Exporter une copie (.xlsx)…**, est sur la page du document, à la ligne de la version.
+- Dans la liste complète, « Diffuser » veut dire enregistrer une copie du fichier. Le geste, par exemple
+  **Exporter une copie (.xlsx)…**, est sur la page du document, dans le menu **…** de la version.

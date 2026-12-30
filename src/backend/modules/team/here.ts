@@ -32,7 +32,7 @@ const NO_VAULT: SecretStore = { available: () => false, set: () => undefined, ge
 /** Un geste qui prévient les autres en passant n'attend pas plus longtemps une place qui se tait. */
 const ASIDE_MS = 4_000;
 const LOCKED = 'Ouvrez le coffre à mots de passe de cet ordinateur pour reprendre les échanges de l’équipe.';
-const OUT_OF_SERVICE = 'Le coffre à mots de passe de cet ordinateur ne répond pas : les échanges de l’équipe attendent. Ouvrez Paramètres, puis Coffre.';
+const OUT_OF_SERVICE = 'Le coffre à mots de passe de cet ordinateur ne répond pas : les échanges de l’équipe attendent. Ouvrez Paramètres, puis « Coffre à mots de passe ».';
 /** Coffre verrouillé ou hors service : on regarde de temps en temps s'il a été ouvert. */
 export const VAULT_LOOK = { everyMs: 3_000 };
 /** Fichier attendu que personne n'a encore déposé. */

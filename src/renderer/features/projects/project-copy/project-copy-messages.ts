@@ -58,7 +58,7 @@ export const PROJECT_COPY_NEVER: readonly string[] = [
   'Les réunions, les décisions de jalon, les références (lignes de base), les points d’avancement et les sondages.',
   'Les temps passés, les affectations de personnes et les personnes qui tiennent les rôles du projet.',
   'Les automatismes, les règles, les boutons, les répétitions et les rappels.',
-  'Les tableaux ajoutés au projet, les modèles de carte et les affichages gardés.',
+  'Les tableaux ajoutés au projet, les modèles de carte et les vues enregistrées.',
   'Les réglages du tableau (colonnes, couleurs, consignes, limites) : le projet neuf a les colonnes de départ.',
   'Les dépendances vers un autre projet et les liens d’un autre genre.',
   'Les cartes archivées du tableau.',
