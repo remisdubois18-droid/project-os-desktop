@@ -869,7 +869,22 @@ export class BackendApp {
     const attempts = this.attemptsKeyOf(target);
     const proves = opts.password !== undefined || opts.recovery !== undefined;
     if (proves) this.requirePasswordAttemptAllowed(attempts, target, 'WORKSPACE_KEY_NEEDED');
-    if (this.session) await this.settleModules();
+    /** Mot de passe saisi qui n'ouvre pas l'espace : compté pour le délai croissant (D-396, SEC-N08). */
+    const countRefusal = (e: unknown): void => {
+      if (!proves || !PosError.is(e) || e.code !== 'WORKSPACE_KEY_NEEDED') return;
+      const d = e.details as { wrongPassword?: unknown; wrongRecovery?: unknown } | undefined;
+      if (d?.wrongPassword === true || d?.wrongRecovery === true) this.passwordAttempts.failed(attempts);
+    };
+    if (this.session) {
+      // D-1311 : mot de passe à demander ou faux, dit avant de quitter l'espace en cours : l'écran qui le demande reste ouvert.
+      try {
+        this.manager.requireKeyBeforeLeaving(target, opts, [this.sessionKeyId, this.sessionRenewalKeyId]);
+      } catch (e) {
+        countRefusal(e);
+        throw e;
+      }
+      await this.settleModules();
+    }
     this.closeWorkspace();
     this.forgetReopenError();
     let settle!: () => void;
@@ -893,11 +908,7 @@ export class BackendApp {
       if (proves) this.passwordAttempts.succeeded(attempts);
       return this.attach(session);
     } catch (e) {
-      // Mot de passe saisi qui n'ouvre pas l'espace : compté pour le délai croissant (D-396, SEC-N08).
-      if (proves && PosError.is(e) && e.code === 'WORKSPACE_KEY_NEEDED') {
-        const d = e.details as { wrongPassword?: unknown; wrongRecovery?: unknown } | undefined;
-        if (d?.wrongPassword === true || d?.wrongRecovery === true) this.passwordAttempts.failed(attempts);
-      }
+      countRefusal(e);
       throw e;
     } finally {
       this.opening = null;

@@ -17,7 +17,7 @@ export const INSERT_CANCEL = 'Annuler';
 
 /** Nom accessible de l'en-tête (cible du focus et du clavier) : le nom et la place. */
 export const headerName = (column: string, position: number, total: number): string => `Colonne « ${cutColumnName(column)} », ${ordinalFr(position)} sur ${total}`;
-export const HEADER_HINT = 'Alt + Maj + flèche gauche ou droite déplace la colonne.';
+export const HEADER_HINT = 'Alt + Maj + flèche gauche ou droite déplace la colonne. Sur une carte, Alt + flèche déplace la carte.';
 /** Annonce après un déplacement ou une insertion. */
 export const columnPlace = (column: string, position: number, total: number): string => `Colonne « ${cutColumnName(column)} » : ${ordinalFr(position)} sur ${total}`;
 export const columnInserted = (column: string, side: 'before' | 'after', anchor: string): string =>
