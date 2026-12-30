@@ -464,6 +464,8 @@ export interface RestoreResult {
   copiedFrom: { id: string; name: string } | null;
   /** Diagnostic des pièces (x-b1, EXT-B1) ; absent : ancien producteur, l'écran reste celui d'avant. */
   documents?: RestoredDocumentsDiagnostic;
+  /** Dossiers cachés laissés à côté par une restauration interrompue, que ce ménage n'a pas pu retirer ; absent : aucun. */
+  leftovers?: string[];
 }
 
 export interface ExportResult {

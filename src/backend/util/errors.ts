@@ -41,6 +41,13 @@ export function storageErrorData(e: unknown): PosErrorData | null {
   return why === null ? null : { code: 'STORAGE', message: `L’opération n’a pas été enregistrée. ${why}`, details: { systemCode: code } };
 }
 
+/** Place manquante, que l'erreur vienne du système, de la base, ou d'une écriture qui l'a déjà expliquée (`systemCode`). */
+export function isDiskFull(e: unknown): boolean {
+  const own = (e as { code?: unknown } | null)?.code;
+  const code = PosError.is(e) ? (e.details as { systemCode?: unknown } | undefined)?.systemCode : own;
+  return typeof code === 'string' && (code.startsWith('SQLITE_FULL') || code === 'ENOSPC' || code === 'EDQUOT');
+}
+
 /** Appel de fichier resté sans réponse. Les mêmes codes viennent aussi d'une connexion ou d'un programme lancé : sans chemin, ou `spawn`. */
 function isCutFolder(e: object, code: string): boolean {
   const { path, syscall } = e as { path?: unknown; syscall?: unknown };

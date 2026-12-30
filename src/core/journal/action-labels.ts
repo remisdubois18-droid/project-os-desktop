@@ -108,6 +108,7 @@ export const ACTION_LABELS: Record<string, string> = {
   file_recovered: 'Pièce déclarée perdue retrouvée',
   key_file_repaired: 'Fichier de clé de l’Espace de travail réparé',
   key_file_recreated: 'Fichier de clé de l’Espace de travail recréé',
+  manifest_rebuilt: 'Fichier d’identité de l’Espace de travail refait',
   // D-420 (DATA-N04) : fichiers que plus rien ne cite, mis de côté hors des sauvegardes (nombre et dossier dans les données).
   orphan_files_set_aside: 'Fichiers sans propriétaire mis de côté',
   // D-499 : écriture coupée sur un dossier partagé, que Project OS n'a pas pu remettre en ordre seul (fichiers dans le résumé).

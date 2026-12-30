@@ -19,7 +19,7 @@
  */
 import { extendEventChain, lastEventSeq } from '../../workspace/event-chain';
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { open as openAsync, rename as renameAsync } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, posix, resolve, sep, win32, type PlatformPath } from 'node:path';
@@ -58,9 +58,9 @@ import { TRASHED_PIECE, type BackupInfo, type RestoredDocumentsDiagnostic } from
 import type { Actor } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
-import { ApartUnavailable, runApart, worthApart, type ApartRun } from '../../db/apart';
-import { dbStamp, quoteIdent, requireSoundDatabase, SqliteDb, type Db, type HeldKey } from '../../db/sqlite';
-import { removeWorkDirectory, renameWithRetrySync, WORK_DIRECTORY_REMOVAL_ATTEMPTS } from '../../util/files';
+import { ApartUnavailable, runApart, worthApart } from '../../db/apart';
+import { quoteIdent, requireSoundDatabase, SqliteDb, type Db } from '../../db/sqlite';
+import { removeWorkDirectory, renameWithRetrySync, settleRename, WORK_DIRECTORY_REMOVAL_ATTEMPTS } from '../../util/files';
 import { expectedSchemaObjects, requireExpectedSchema, type MigrationsModule } from './schema';
 import { SHA256_HEX } from '../../../core/contracts/capture';
 import { isAltered, keptContentsOf, keptName, type KeptContents } from '../../workspace/kept-contents';
@@ -68,17 +68,21 @@ import { contentUse, knownContents, STORED_CONTENTS_TABLE } from '../../workspac
 import { CONTENTS_DIR, FILES_DIR, isSealedContent, ManifestSchema, WORKSPACE_FORMAT_VERSION, workspacePaths } from '../../workspace/layout';
 import { parseKeyFile, plainDatabase, readKeyFileBytes, withRecovery, type WorkspaceKeyFile } from '../../workspace/keys';
 import { refuseTooBigForSupport, stoppedAtSizeLimit } from './file-size-limit';
-import { CREATE_TEMP_PREFIX, MARKER_FILE, cancelledError, cleanStaleTemps, finishTemp, releaseTemp, runAsync, throwIfAborted, writeMarker, yieldToLoop, type RunControl } from './operation';
+import { CREATE_TEMP_PREFIX, MARKER_FILE, cleanStaleTemps, finishTemp, releaseTemp, runAsync, sweepTemps, throwIfAborted, writeMarker, yieldToLoop, type RunControl } from './operation';
 import { copyShared, sharedContents } from './shared-contents';
 import { StreamZipReader, StreamZipWriter, type EntrySource, type StreamZipEntry } from './stream-zip';
 import { PosencEncryptor, PosencReader, PosencSink, peekPosencHeader, type PosencKeySource } from './crypto';
 import { ensureOpensWithSheet, sheetOfDatabase, type BackupSheet } from './sheet';
+import { FREE_SPACE_MARGIN_BYTES, freeSpace, roomPhrase } from './room';
+import { apart, compactedApart, copiedApart, settled, unlessAborted, type TakenFolders } from './snapshot';
 import { temporaryFolder } from '../../util/private-dir';
 
 export { CREATE_TEMP_PREFIX };
 /** Préfixe commun (dossiers des versions antérieures compris). */
 export const LEGACY_CREATE_TEMP_PREFIX = '.posbackup-';
 const restoreTempPrefix = (target: string) => `.${basename(target)}.restauration-`;
+/** Dossier de préparation d'une restauration, quel que soit l'Espace de travail. */
+const RESTORE_TEMP = /^\..+\.restauration-[^.]{6}$/;
 const PARTIAL_SUFFIX = '.partiel';
 
 /* ------------------------------------------------------------------ Lecture de la base */
@@ -188,19 +192,6 @@ async function renameWithRetry(from: string, to: string): Promise<void> {
       if (attempt >= 8 || !isTransientFsError(errCode(e))) throw e;
       await new Promise((r) => setTimeout(r, 50 * (attempt + 1)));
     }
-  }
-}
-
-/** Marge de place libre exigée en plus des octets à écrire (restauration ; relecture d'un dossier, s36a2). */
-export const FREE_SPACE_MARGIN_BYTES = 16 * 1024 * 1024;
-
-/** Espace libre (octets) sur le volume d'un dossier, ou `null` si le système ne le fournit pas. */
-export function freeSpace(dir: string): number | null {
-  try {
-    const s = statfsSync(dir);
-    return Number(s.bavail) * Number(s.bsize);
-  } catch {
-    return null;
   }
 }
 
@@ -398,107 +389,6 @@ export function excludedDocuments(db: Db): string[] {
   }
 }
 
-/** Copie de la base telle quelle, dans le dossier de travail, le temps de la compacter. */
-const RAW_DB_NAME = 'base-copiee.sqlite';
-/** Une base sans cesse modifiée finit par être prise sur place, comme avant. */
-const COPY_TRIES = 3;
-
-/** Copie encore tenue (antivirus) : elle part avec le dossier de travail. */
-function dropCopy(raw: string): void {
-  try {
-    rmSync(raw, { force: true });
-  } catch {
-    /* voir ci-dessus */
-  }
-}
-
-/** Travail mené par le programme à part : `false` s'il n'a pas pu répondre. Une annulation, ou l'espace fermé, l'arrête. */
-function* apart(start: () => ApartRun, input: Pick<CreateArchiveInput, 'isClosed'>, ctl?: RunControl): Generator<unknown, boolean> {
-  const run = start();
-  try {
-    yield unlessAborted(run.done, ctl?.signal, input.isClosed ?? (() => false)).finally(() => run.stop());
-    return true;
-  } catch (e) {
-    if (e instanceof ApartUnavailable) return false;
-    throw e;
-  }
-}
-
-/** Relevé des dossiers de projet de la sauvegarde en cours, `null` si aucun projet n'a son dossier ; `retake` : le même, refait. */
-interface TakenFolders {
-  now: FolderBackup | null;
-  retake: () => Promise<FolderBackup> | null;
-}
-
-/** Attente entre deux regards sur une opération en plusieurs étapes, qui tient la base. */
-const BATCH_WAIT_MS = 100;
-
-/**
- * Après une attente : l'instantané redevient possible, hors de toute opération en plusieurs étapes, et le relevé des dossiers de projet est
- * refait si la base ne le décrit plus. Sans cela, une version enregistrée pendant la copie partirait avec une copie de travail plus ancienne.
- */
-function* settled(input: CreateArchiveInput, folders: TakenFolders, ctl?: RunControl): Generator<unknown, void> {
-  for (;;) {
-    if (input.isClosed?.() || ctl?.signal?.aborted) throw cancelledError();
-    if (input.db.inTransaction) yield new Promise((done) => setTimeout(done, BATCH_WAIT_MS));
-    else if (folders.now?.current()) return;
-    else {
-      folders.now?.dispose();
-      // Un projet rangé dans son dossier pendant l'attente se relève aussi ; sans aucun dossier, il n'y a rien à attendre.
-      folders.now = null;
-      const again = folders.retake();
-      if (again === null) return;
-      yield unlessAborted(again, ctl?.signal, input.isClosed ?? (() => false));
-    }
-  }
-}
-
-/**
- * Copie du fichier de la base faite par le programme à part, si rien n'a été écrit pendant ce temps ; `null` : à prendre sur place. Hors
- * transaction, en journal classique, ce fichier est complet à lui seul. Le code qui suit s'exécute dans le même pas que le dernier contrôle.
- */
-function* copiedApart(input: CreateArchiveInput, tmp: string, folders: TakenFolders, ctl?: RunControl): Generator<unknown, string | null> {
-  const source = workspacePaths(input.directory).db;
-  const raw = join(tmp, RAW_DB_NAME);
-  const state = () => (input.db.inTransaction ? null : `${dbStamp(input.db)}:${input.db.get<{ schema_version: number }>('PRAGMA schema_version')?.schema_version}`);
-  let waited = false;
-  for (let attempt = 0; attempt < COPY_TRIES && worthApart(source); attempt++) {
-    if (waited) yield* settled(input, folders, ctl);
-    // La copie, la base compactée et l'archive tiennent ensemble dans ce dossier un moment : sans cette place, comme avant.
-    const free = freeSpace(tmp);
-    if (free === null || free < 3 * statSync(source).size + FREE_SPACE_MARGIN_BYTES) return null;
-    const before = state();
-    if (before === null) return null;
-    waited = true;
-    try {
-      if (!(yield* apart(() => runApart({ kind: 'copy', source, target: raw }), input, ctl))) break;
-    } catch (e) {
-      if (PosError.is(e)) throw e;
-      break; // copie refusée par le système : l'instantané sur place dira pourquoi, s'il l'est aussi
-    }
-    if (input.isClosed?.()) throw cancelledError();
-    if (state() === before) return raw;
-    dropCopy(raw);
-  }
-  dropCopy(raw);
-  if (waited) yield* settled(input, folders, ctl);
-  return null;
-}
-
-/** Base compactée depuis la copie, par le programme à part, sinon sur place. */
-function* compactedApart(raw: string, snapshot: string, held: HeldKey, input: CreateArchiveInput, ctl?: RunControl): Generator<unknown, void> {
-  if (!(yield* apart(() => held.give((key) => runApart({ kind: 'compact', source: raw, target: snapshot, key })), input, ctl))) {
-    rmSync(snapshot, { force: true });
-    const db = held.open(raw, { readOnly: true });
-    try {
-      db.run('VACUUM INTO ?', snapshot);
-    } finally {
-      db.close();
-    }
-  }
-  dropCopy(raw);
-}
-
 /** Archive en cours d'écriture, dans le dossier de travail placé à côté de la destination. */
 const ARCHIVE_TEMP_NAME = 'archive.zip';
 
@@ -518,13 +408,15 @@ function* createSteps(input: CreateArchiveInput, taken: TakenFolders, ctl?: RunC
   const now = input.now ?? new Date();
   // Restes d'une sauvegarde interrompue brutalement vers ce même dossier.
   cleanStaleTemps(destDir, CREATE_TEMP_PREFIX);
+  // Relevée avant d'écrire : après un échec, ce qui vient d'être retiré peut encore compter (programme à part pas encore fini).
+  const free = freeSpace(destDir);
   let tmp = '';
   try {
     tmp = mkdtempSync(join(destDir, CREATE_TEMP_PREFIX));
     writeMarker(tmp, 'sauvegarde');
   } catch (e) {
     if (tmp !== '') finishTemp(tmp); // disque plein : le dossier est créé, sa marque non
-    throw explain(e, 'Impossible d’écrire dans le dossier de destination de la sauvegarde', { destination });
+    throw withRoomNeeded(explain(e, 'Impossible d’écrire dans le dossier de destination de la sauvegarde', { destination }), input.directory, free);
   }
   const progress = (phase: string, doneBytes: number, totalBytes: number, currentEntry: string | null) =>
     ctl?.onProgress?.({ phase, doneBytes, totalBytes, currentEntry });
@@ -750,11 +642,31 @@ function* createSteps(input: CreateArchiveInput, taken: TakenFolders, ctl?: RunC
     }
   } catch (e) {
     const tooBig = !PosError.is(e) && stoppedAtSizeLimit(e, join(tmp, ARCHIVE_TEMP_NAME));
-    throw explain(tooBig ? Object.assign(new Error(errMessage(e)), { code: 'EFBIG' }) : e, 'La sauvegarde n’a pas pu être créée', { destination });
+    throw withRoomNeeded(explain(tooBig ? Object.assign(new Error(errMessage(e)), { code: 'EFBIG' }) : e, 'La sauvegarde n’a pas pu être créée', { destination }), input.directory, free);
   } finally {
     // Retrait refusé : la sauvegarde publiée n'est pas déclarée échouée.
     finishTemp(tmp);
   }
+}
+
+/**
+ * Sauvegarde arrêtée faute de place : le refus dit combien il en faut (D-1283). C'est une estimation, faite après coup et jamais opposée
+ * d'avance : la base est copiée, puis rangée avec les fichiers dans l'archive, à côté de cette copie. Chiffres tus s'ils n'expliquent
+ * pas le refus (quota, place prise entre-temps par un autre programme).
+ */
+function withRoomNeeded(err: PosError, directory: string, free: number | null): PosError {
+  const code = (err.details as { code?: unknown } | undefined)?.code;
+  const plain = fsErrorMessage('ENOSPC')!;
+  if (free === null || (code !== 'ENOSPC' && code !== 'SQLITE_FULL') || !err.message.includes(plain)) return err;
+  let needed = 0;
+  try {
+    needed = 2 * statSync(workspacePaths(directory).db).size + listManagedFiles(directory).reduce((n, f) => n + statSync(f.abs).size, 0);
+  } catch {
+    return err;
+  }
+  if (free >= needed) return err;
+  const told = `Espace disque insuffisant à l’emplacement choisi : il faut environ ${formatSize(needed)} de libre, il reste ${formatSize(free)}. Libérez de la place ou choisissez un autre support.`;
+  return new PosError(err.code, err.message.replace(plain, told), { ...(err.details as object), required: needed, available: free });
 }
 
 /** Pièces exigées absentes ou modifiées, toutes à la fois ; l'erreur dite est celle de la première. */
@@ -829,23 +741,6 @@ export async function createArchive(input: CreateArchiveInput, ctl?: RunControl)
 
 const FOLDERS_TEMP_PREFIX = 'project-os-dossiers-';
 
-/** Rend `work`, ou l'annulation dès qu'elle est demandée ou que l'Espace de travail est fermé. */
-async function unlessAborted<T>(work: Promise<T>, signal: AbortSignal | undefined, isClosed: () => boolean): Promise<T> {
-  work.catch(() => undefined);
-  let timer: NodeJS.Timeout | undefined;
-  const stopped = new Promise<never>((_, fail) => {
-    const check = () => (signal?.aborted || isClosed() ? fail(cancelledError()) : undefined);
-    check();
-    timer = setInterval(check, STOP_CHECK_MS);
-  });
-  try {
-    return await Promise.race([work, stopped]);
-  } finally {
-    clearInterval(timer);
-  }
-}
-/** Un dossier muet retient son appel jusqu'à trente secondes : l'arrêt demandé est vu bien avant. */
-const STOP_CHECK_MS = 100;
 
 export function toInfo(path: string, m: BackupManifest, encrypted = false): BackupInfo {
   return {
@@ -1057,7 +952,7 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
       // est tentée ; chaque écriture reste bornée par sa taille déclarée et la borne ci-dessus.
       checks.push('Espace disque disponible illisible : restauration tentée sans contrôle de place.');
     } else if (free < total + FREE_SPACE_MARGIN_BYTES) {
-      throw new PosError('VALIDATION', `Espace disque insuffisant pour restaurer : ${formatSize(total)} nécessaires, ${formatSize(free)} disponibles.`, {
+      throw new PosError('VALIDATION', `Espace disque insuffisant pour restaurer : ${roomPhrase(total, free)}. Rien n’a été restauré. Libérez de la place, ou choisissez un autre disque.`, {
         required: total,
         available: free,
       });
@@ -1273,6 +1168,8 @@ export interface RestoredArchive {
   copiedFrom: { id: string; name: string } | null;
   /** Diagnostic des pièces du dossier partagé (x-b1, EXT-B1), calculé une fois avant la publication de l'espace. */
   documents: RestoredDocumentsDiagnostic;
+  /** Restes d'une restauration interrompue, à côté, qui n'ont pas pu être retirés : des copies de données, à dire à la personne. */
+  leftovers?: string[];
   /** Clé de la base restaurée (D-315) ; absente pour une sauvegarde faite avant le chiffrement. */
   dbKey?: Uint8Array;
 }
@@ -1337,6 +1234,11 @@ export async function restoreArchive(
   dbKey?: (file: WorkspaceKeyFile, archived: Uint8Array | undefined) => Uint8Array,
 ): Promise<RestoredArchive> {
   const target = resolve(directoryInput);
+  const parent = dirname(target);
+  // Restes d'une restauration interrompue brutalement, retirés avant tout refus : l'endroit déjà occupé les protégeait (D-1282). Vers la même
+  // cible, même sans marque ; vers une autre, marqués seulement.
+  cleanStaleTemps(parent, restoreTempPrefix(target), { legacyWithoutMarker: true });
+  const { left } = sweepTemps(parent, RESTORE_TEMP);
   if (existsSync(target)) {
     if (!statSync(target).isDirectory()) throw new PosError('WORKSPACE_EXISTS', 'Un fichier porte déjà ce nom : choisissez un dossier vide ou un nouveau dossier.', { directory: target });
     if (readdirSync(target).length > 0) {
@@ -1347,14 +1249,11 @@ export async function restoreArchive(
       );
     }
   }
-  const parent = dirname(target);
   let createdRoot: string | undefined;
   let staging: string | null = null;
   let marked: string | null = null;
   try {
     createdRoot = mkdirSync(parent, { recursive: true });
-    // Restes d'une restauration interrompue brutalement vers la même cible.
-    cleanStaleTemps(parent, restoreTempPrefix(target), { legacyWithoutMarker: true });
     staging = mkdtempSync(join(parent, restoreTempPrefix(target)));
     writeMarker(staging, 'restauration');
     marked = staging;
@@ -1403,7 +1302,10 @@ export async function restoreArchive(
     if (existsSync(target)) rmdirSync(target); // dossier vide vérifié ci-dessus ; rmdir échoue s'il ne l'est plus
     await renameWithRetry(staging, target);
     staging = null;
-    return { directory: target, manifest, workspace, copiedFrom: copy ? { id: manifest.workspace.id, name: manifest.workspace.name } : null, documents, ...(verified.dbKey ? { dbKey: verified.dbKey } : {}) };
+    // Dite faite seulement une fois le dossier à sa place sur le disque : une coupure dans les secondes d'après l'y faisait disparaître (D-1281).
+    settleRename(parent);
+    if (createdRoot) settleRename(dirname(createdRoot));
+    return { directory: target, manifest, workspace, ...(left.length > 0 ? { leftovers: left } : {}), copiedFrom: copy ? { id: manifest.workspace.id, name: manifest.workspace.name } : null, documents, ...(verified.dbKey ? { dbKey: verified.dbKey } : {}) };
   } catch (e) {
     // Préparation retirée par le contrat partagé, qui ne lève jamais (constat M1 de l'audit des retraits récursifs) :
     // après l'extraction, elle contient les contenus du magasin en 0o400. Constaté sous Windows (recette XLSB du
