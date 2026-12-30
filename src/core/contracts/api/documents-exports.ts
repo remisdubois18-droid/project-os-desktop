@@ -51,6 +51,8 @@ export const VISIT_PHOTOS_MAX = 40;
 export const VISIT_PHOTO_MAX_CHARS = 1_400_000;
 /** Toutes ensemble : un document imprimé ne dépasse pas 20 Mio. */
 export const VISIT_PHOTOS_MAX_CHARS = 14 * 1024 * 1024;
+/** Légende d'une photo, en caractères. */
+export const VISIT_CAPTION_MAX = 200;
 
 /** Lignes au plus d'un Gantt imprimé (D-943). */
 export const GANTT_PRINT_MAX_ROWS = 2000;
@@ -148,9 +150,10 @@ export const documentsExportsParams = {
     arrivals: z.literal(true).optional(),
     /**
      * Réserves et visites seulement : le compte rendu de cette visite, à la place de la liste (D-792). `photos` : pièces des réserves et de la
-     * visite, réduites par l'écran ; chacune est contrôlée sur ses octets, une pièce étrangère à la visite est ignorée.
+     * visite, réduites par l'écran ; chacune est contrôlée sur ses octets, une pièce étrangère à la visite est ignorée. `caption` : sa légende
+     * (D-1408) ; vide, aucune ; absente, celle que dit son nom de fichier.
      */
-    visit: z.strictObject({ id: idSchema, photos: z.array(z.strictObject({ id: idSchema, data: z.string().max(VISIT_PHOTO_MAX_CHARS) })).max(VISIT_PHOTOS_MAX).optional() }).optional(),
+    visit: z.strictObject({ id: idSchema, photos: z.array(z.strictObject({ id: idSchema, data: z.string().max(VISIT_PHOTO_MAX_CHARS), caption: z.string().max(VISIT_CAPTION_MAX).optional() })).max(VISIT_PHOTOS_MAX).optional() }).optional(),
     today: isoDate,
     format: z.enum(SCREEN_EXPORT_FORMATS),
     ...exportTarget,

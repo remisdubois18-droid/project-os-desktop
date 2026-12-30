@@ -14,6 +14,9 @@
 .viewer-nav { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 .viewer-goto input { width: 5em; }
 .viewer-stage img { width: 100%; height: auto; border: 1px solid var(--border); background: var(--paper); }
+/* Page agrandie (D-1408) : elle défile dans son cadre, et les repères la suivent. */
+.viewer-stage[data-zoomed] { overflow: auto; max-height: 70vh; border: 1px solid var(--border); }
+.viewer-pages[data-alone] { grid-template-columns: minmax(0, 1fr); }
 /* Commentaires posés sur la page (D-727) : la feuille porte les repères, la colonne de droite leurs textes. */
 .viewer-sheet { position: relative; }
 .viewer-sheet > img { display: block; }

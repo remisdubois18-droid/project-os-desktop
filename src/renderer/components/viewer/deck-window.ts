@@ -31,8 +31,14 @@ export function thumbWindow(first: number, last: number, count: number, margin =
   return out;
 }
 
-/** Largeur de rendu pour un conteneur de `containerPx` pixels à la densité `dpr`, bornée. */
-export function renderWidthFor(containerPx: number, dpr: number): number {
+/** Grandeurs proposées pour un plan (D-1408) : 1, la page ajustée à la largeur. */
+export const ZOOMS = [1, 1.5, 2, 3, 4] as const;
+/** Largeur de rendu maximale d'une page agrandie : une seule est alors gardée. */
+export const MAX_ZOOMED_WIDTH = 4800;
+
+/** Largeur de rendu pour un conteneur de `containerPx` pixels à la densité `dpr`, bornée ; `zoom` : page agrandie d'autant. */
+export function renderWidthFor(containerPx: number, dpr: number, zoom = 1): number {
+  if (zoom > 1) return Math.min(MAX_ZOOMED_WIDTH, Math.round(containerPx * Math.max(dpr, 1) * zoom));
   return Math.min(MAX_RENDER_WIDTH, Math.max(MIN_RENDER_WIDTH, Math.round(containerPx * Math.max(dpr, 1))));
 }
 

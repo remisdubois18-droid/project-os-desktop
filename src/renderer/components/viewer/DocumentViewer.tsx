@@ -4,11 +4,11 @@
  * (`DeckSession`) ; images fixes seulement, rien n'est enregistré. Le panneau garde le dernier PDF ouvert : le changer de
  * version ou de document libère l'ancien (le parent change la clé).
  */
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Button } from '../ui';
 import { DeckSession, pageAfter, slideKeyCommand } from './deck-session';
 import { clampPage, evictExcept, renderWidthFor, THUMB_WIDTH, thumbWindow, viewerWindow } from './deck-window';
-import { ImageView, PageNav, THUMB_ROW, ThumbnailStrip } from './PageParts';
+import { ImageView, PageNav, THUMB_ROW, ThumbnailStrip, ZoomNav } from './PageParts';
 import { bytesFromBase64, pageNoun, pdfErrorMessage } from './viewer-text';
 import './viewer.css';
 
@@ -16,6 +16,8 @@ import './viewer.css';
 export interface ViewerOverlay {
   layer?: (page: number) => ReactNode;
   jump?: { page: number; turn: number } | null;
+  /** La page s'agrandit (D-1408) : un plan se lit de près. Un document d'une seule page n'a alors ni vignettes ni barre de pages. */
+  zoomable?: boolean;
 }
 
 export interface ViewerContent {
@@ -40,7 +42,7 @@ export function ViewerFrame({ title, onClose, children }: { title: string; onClo
 }
 
 /** Pages d'un PDF : colonne de vignettes, page courante ajustée à la largeur, notes de l'orateur éventuelles. */
-export function PagesView({ pdf, presentation, notes, layer, jump, onError }: ViewerOverlay & { pdf: Uint8Array; presentation: boolean; notes?: Array<string | null>; onError: (message: string) => void }) {
+export function PagesView({ pdf, presentation, notes, layer, jump, zoomable = false, onError }: ViewerOverlay & { pdf: Uint8Array; presentation: boolean; notes?: Array<string | null>; onError: (message: string) => void }) {
   const noun = pageNoun(presentation);
   const session = useRef<DeckSession | null>(null);
   const token = useRef(0);
@@ -50,7 +52,10 @@ export function PagesView({ pdf, presentation, notes, layer, jump, onError }: Vi
   const [thumbs, setThumbs] = useState<Record<number, string>>({});
   const [visible, setVisible] = useState<[number, number]>([1, 8]);
   const [width, setWidth] = useState(900);
+  const [zoom, setZoom] = useState(1);
   const cache = useRef(new Map<number, string>());
+  /** Largeur à laquelle chaque page gardée a été rendue : agrandie, elle se rend de nouveau, et l'ancienne image reste en attendant. */
+  const drawn = useRef(new Map<number, number>());
   const thumbCache = useRef(new Map<number, string>());
   const stage = useRef<HTMLDivElement>(null);
   const onErrorRef = useRef(onError);
@@ -62,8 +67,10 @@ export function PagesView({ pdf, presentation, notes, layer, jump, onError }: Vi
     const t = s.begin();
     token.current = t;
     cache.current.clear();
+    drawn.current.clear();
     thumbCache.current.clear();
     setCount(0);
+    setZoom(1);
     setPage(1);
     setImages({});
     setThumbs({});
@@ -83,13 +90,13 @@ export function PagesView({ pdf, presentation, notes, layer, jump, onError }: Vi
   useEffect(() => {
     const el = stage.current;
     if (!el) return;
-    const measure = () => setWidth(renderWidthFor(el.clientWidth || 900, window.devicePixelRatio || 1));
+    const measure = () => setWidth(renderWidthFor(el.clientWidth || 900, window.devicePixelRatio || 1, zoom));
     measure();
     if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [hasPages]);
+  }, [hasPages, zoom]);
 
   // Page courante, puis suivante et précédente ; les autres sont oubliées. Une page à la fois.
   useEffect(() => {
@@ -97,16 +104,17 @@ export function PagesView({ pdf, presentation, notes, layer, jump, onError }: Vi
     if (!s || count === 0) return;
     const t = token.current;
     let live = true;
-    const wanted = viewerWindow(page, count);
+    const wanted = zoom > 1 ? [page] : viewerWindow(page, count);
     evictExcept(cache.current, wanted);
     setImages(Object.fromEntries(cache.current));
     void (async () => {
       for (const n of wanted) {
-        if (!cache.current.has(n)) {
+        if (!cache.current.has(n) || (zoomable && (drawn.current.get(n) ?? 0) < width)) {
           try {
             const url = await s.render(t, n, width);
             if (url === null) return;
             cache.current.set(n, url);
+            drawn.current.set(n, width);
           } catch (e) {
             if (live && s.isCurrent(t) && n === page) onErrorRef.current(pdfErrorMessage(e));
             return;
@@ -119,7 +127,7 @@ export function PagesView({ pdf, presentation, notes, layer, jump, onError }: Vi
     return () => {
       live = false;
     };
-  }, [page, count, width]);
+  }, [page, count, width, zoom, zoomable]);
 
   // Vignettes : seulement celles qui sont visibles (plus une marge), une à la fois.
   useEffect(() => {
@@ -156,9 +164,12 @@ export function PagesView({ pdf, presentation, notes, layer, jump, onError }: Vi
     if (target !== undefined && count > 0) setPage(clampPage(target, count));
   }, [target, turn, count]);
 
+  const middle = useZoomMiddle(stage, zoom);
   const go = (n: number) => setPage(clampPage(n, count));
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).tagName === 'INPUT') return;
+    // Page agrandie : les touches la font défiler.
+    if (zoom > 1 && e.target === stage.current) return;
     const to = viewerKeyPage(e.key, page, count);
     if (to === null) return;
     e.preventDefault();
@@ -172,14 +183,24 @@ export function PagesView({ pdf, presentation, notes, layer, jump, onError }: Vi
   const note = notes?.[page - 1] ?? null;
   const current = images[page];
   if (count === 0) return <p className="muted" role="status" data-viewer-wait>Ouverture du document…</p>;
+  const alone = zoomable && count === 1;
   return (
-    <div className="viewer-pages" tabIndex={0} onKeyDown={onKey} aria-label={`Lecture : ${noun.toLowerCase()} ${page} sur ${count}`} data-viewer-pages>
-      <ThumbnailStrip noun={noun} count={count} current={page} images={thumbs} onSelect={go} onScroll={onThumbScroll} />
+    <div className="viewer-pages" data-alone={alone || undefined} tabIndex={0} onKeyDown={onKey} aria-label={`Lecture : ${noun.toLowerCase()} ${page} sur ${count}`} data-viewer-pages>
+      {!alone && <ThumbnailStrip noun={noun} count={count} current={page} images={thumbs} onSelect={go} onScroll={onThumbScroll} />}
       <div className="viewer-main">
-        <PageNav noun={noun} page={page} count={count} onPage={go} />
-        <div className="viewer-stage" ref={stage}>
+        {!alone && <PageNav noun={noun} page={page} count={count} onPage={go} />}
+        {zoomable && (
+          <ZoomNav
+            zoom={zoom}
+            onZoom={(z) => {
+              middle();
+              setZoom(z);
+            }}
+          />
+        )}
+        <div className="viewer-stage" ref={stage} data-zoomed={zoom > 1 || undefined} {...(zoom > 1 ? { tabIndex: 0, role: 'group', 'aria-label': `${noun} agrandie : les flèches la font défiler` } : {})}>
           {current ? (
-            <div className="viewer-sheet">
+            <div className="viewer-sheet" style={zoom > 1 ? { width: `${zoom * 100}%` } : undefined}>
               <img src={current} alt={`${noun} ${page}`} data-viewer-page-image data-page={page} />
               {layer?.(page)}
             </div>
@@ -198,6 +219,28 @@ export function PagesView({ pdf, presentation, notes, layer, jump, onError }: Vi
   );
 }
 
+/** Agrandir ou réduire garde sous les yeux le repère choisi, sinon le milieu de ce qu'on voyait. Rend le geste qui note ce milieu avant le changement. */
+function useZoomMiddle(stage: { current: HTMLDivElement | null }, zoom: number): () => void {
+  const seen = useRef<{ x: number; y: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = stage.current;
+    const at = seen.current;
+    seen.current = null;
+    if (!el || !at) return;
+    const pin = el.querySelector<HTMLElement>('.place-pin-draft') ?? el.querySelector<HTMLElement>(".place-pin[aria-pressed='true']");
+    if (pin && zoom > 1) {
+      pin.scrollIntoView({ block: 'center', inline: 'center' });
+      return;
+    }
+    el.scrollLeft = at.x * el.scrollWidth - el.clientWidth / 2;
+    el.scrollTop = at.y * el.scrollHeight - el.clientHeight / 2;
+  }, [stage, zoom]);
+  return () => {
+    const el = stage.current;
+    if (el) seen.current = { x: (el.scrollLeft + el.clientWidth / 2) / Math.max(1, el.scrollWidth), y: (el.scrollTop + el.clientHeight / 2) / Math.max(1, el.scrollHeight) };
+  };
+}
+
 /**
  * Page visée par une touche dans la visionneuse (tranche seance-points, suite de B-1) : **même table** que la séance
  * (`slideKeyCommand`, `pageAfter` de `deck-session.ts`), aucune seconde liste de touches. La touche d'écran noir n'y tourne
@@ -209,8 +252,8 @@ export function viewerKeyPage(key: string, page: number, count: number): number 
 }
 
 /** Contenu d'une vue prête : pages d'un PDF ou image. */
-export function ViewerContentView({ content, presentation, alt, layer, jump, onError }: ViewerOverlay & { content: ViewerContent; presentation: boolean; alt: string; onError: (message: string) => void }) {
+export function ViewerContentView({ content, presentation, alt, layer, jump, zoomable, onError }: ViewerOverlay & { content: ViewerContent; presentation: boolean; alt: string; onError: (message: string) => void }) {
   const pdf = useMemo(() => (content.kind === 'pdf' ? bytesFromBase64(content.dataBase64) : null), [content]);
   if (content.kind === 'image') return <ImageView src={`data:${content.imageType ?? 'image/png'};base64,${content.dataBase64}`} alt={alt} layer={layer} />;
-  return pdf ? <PagesView pdf={pdf} presentation={presentation} notes={content.notes} layer={layer} jump={jump ?? null} onError={onError} /> : null;
+  return pdf ? <PagesView pdf={pdf} presentation={presentation} notes={content.notes} layer={layer} jump={jump ?? null} zoomable={zoomable} onError={onError} /> : null;
 }

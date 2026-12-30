@@ -98,6 +98,21 @@ describe('retour des notes', () => {
     expect(readdirSync(tmpdir()).filter((f) => f.startsWith(`pos-visite-p${process.pid}-`))).toEqual([]);
   });
 
+  it('la même réserve notée par un second téléphone se signale, sans être bloquée (D-1408)', async () => {
+    await bring(notes());
+    const [first] = await reserves();
+    const second = (title: string, place: string) => notes({ notesId: mark(21), notes: '', points: [], photos: [], reserves: [{ id: mark(22), title, place, company: '', photos: [] }] });
+    const read = async (content: unknown) => (await app.call('visits.readNotes', { projectId, filePath: put(content) })).reserves[0]!.twin;
+    expect(await read(second('Joints à refaire', 'hall'))).toEqual({ ref: first!.ref, title: 'Joint à refaire' });
+    expect(await read(second('Joint à refaire', ''))).toEqual({ ref: first!.ref, title: 'Joint à refaire' });
+    expect(await read(second('Joint à refaire', 'Cuisine'))).toBeNull();
+    expect(await read(second('Plinthe manquante', 'Hall'))).toBeNull();
+    // Le même fichier relu ne se compare pas à ce qu'il a déjà créé.
+    expect(await read(notes())).toBeNull();
+    expect(await bring(second('Joint à refaire', 'Hall'))).toMatchObject({ reserves: [expect.any(String)] });
+    expect(await reserves()).toHaveLength(2);
+  });
+
   it('importé deux fois, ou complété sur place, n’ajoute que ce qui manque', async () => {
     await bring(notes());
     const again = await bring(notes());
