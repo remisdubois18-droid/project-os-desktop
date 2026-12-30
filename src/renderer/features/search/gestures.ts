@@ -179,6 +179,8 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Ranger ou élargir les colonnes d’une liste', words: 'colonne largeur elargir etroite ordre deplacer ranger titre tete souris', tab: firstIn('taches') },
   { label: 'Trier ou regrouper une liste sur plusieurs colonnes', words: 'tri trier regrouper regroupement groupe plusieurs niveau puis par responsable statut echeance', tab: firstIn('taches') },
   { label: 'Coller un tableau d’Excel dans la liste', words: 'coller copier excel tableau bloc case recopier vers bas', tab: firstIn('taches') },
+  { label: 'Agir sur une tâche d’un clic droit', words: 'clic droit menu contextuel souris terminer statut responsable echeance corbeille ligne barre calendrier', tab: firstIn('taches') },
+  { label: 'Ranger les lignes de l’arbre à la souris', words: 'arbre decoupage glisser ordre ligne sous element parent wbs ranger', tab: firstIn('taches') },
   { label: 'Passer à la fiche suivante, ou garder la fiche à côté de la liste', words: 'fiche suivante precedente cote droite panneau lateral liste ouverte enchainer', tab: firstIn('taches') },
   { label: 'Suivre une fiche ou copier son lien', words: 'suivre abonner prevenir changement fiche lien copier adresse cloche', tab: firstIn('taches') },
   { label: 'Mettre des étiquettes sur les tâches', words: 'etiquette tag couleur carte kanban classer', tab: (groups) => groups.find((g) => g.key === 'taches')?.tabs.find((t) => searchFold(t.label).includes('kanban'))?.key },

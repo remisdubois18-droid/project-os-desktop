@@ -2,23 +2,24 @@
  * Vue en arbre d'une vue Liste (BAO-2, D-259, UC-16) : les mêmes éléments, colonnes, recherche, masquage et filtre que la
  * Liste, plus le numéro hiérarchique et les cumuls (charge, dates, avancement ; calculés, jamais écrits). Motif `treegrid`
  * de WAI-ARIA : une ligne active (tabindex 0), ↑ ↓ → ← Entrée, Alt + Maj + → « abaisser », Alt + Maj + ← « remonter ».
- * Chaque changement est annoncé (`aria-live`) avec « Annuler ». Les gestes ne s'affichent que si le projet est modifiable.
+ * La souris range aussi (D-1389) : un titre se glisse avant, après ou sous une autre ligne, comme dans le Gantt. Chaque geste est annoncé avec
+ * « Annuler ». Les gestes ne s'affichent que si le projet est modifiable.
  * Copie partielle : arbre à plat, aucune écriture, une phrase.
  */
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
+import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition, ViewDef } from '../../../../core/contracts/method';
 import { formatDateFr } from '../../../../core/domain/dates';
 import { itemNames, type ItemNames } from '../../../../core/domain/fields';
 import { findWorkflow } from '../../../../core/domain/method-model';
-import { typesWritable } from '../../../../core/domain/project-writable';
+import { itemRightNote, typesWritable } from '../../../../core/domain/project-writable';
 import { availableColumns } from '../../../../core/domain/list-display';
 import { startOptions } from '../../../../core/domain/view-start';
 import { isModuleColumn } from '../../../../core/domain/view-columns';
 import { viewCellText, viewColumn, viewColumnKeys, viewRows } from '../../../../core/domain/view-table';
 import type { WbsRollup, WbsRollups } from '../../../../core/domain/wbs-rollup';
-import { call, toApiError } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
-import { Button, EmptyState } from '../../../components/ui';
+import { EmptyState } from '../../../components/ui';
 import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
 import { createDeletedItemsLoader } from '../deleted-items';
@@ -38,15 +39,15 @@ import {
   DETACHED_TEXT,
   KEYS_HELP,
   KEYS_HELP_READ,
-  movedText,
   OUT_OF_FILTER,
   SEEN_ONLY,
   TREE_LABEL,
-  UNDO,
 } from './wbs-messages';
 import { wbsKeyAction } from './wbs-keys';
-import { lostParents, moveTarget, wbsModel, type TreeSort, type WbsRow } from './wbs-model';
-import { undoParentMove, type ParentMove } from './wbs-undo';
+import { ancestorsIn, lostParents, wbsModel, type TreeSort, type WbsRow } from './wbs-model';
+import type { RowSide } from '../views/plan-rows';
+import { useSheetOrder } from '../sheet-order';
+import { useTreeMoves } from './use-tree-moves';
 import { Sign } from '../../../components/icons';
 import { percentText } from '../../../../core/domain/spacing';
 
@@ -76,6 +77,8 @@ export interface WbsTreeTableProps {
   activeId: string | null;
   sort: TreeSort;
   canMove: boolean;
+  /** Ranger une ligne en glissant son titre ; absent : lecture. */
+  onDrop?: ((id: string, target: string, side: RowSide) => void) | undefined;
   onSort(key: string): void;
   onToggle(id: string): void;
   onOpen(id: string): void;
@@ -90,6 +93,40 @@ export function WbsTreeTable(p: WbsTreeTableProps) {
   const unit = p.rollups.loadUnit;
   const loadHeader = unit ? `${COL_LOAD} (${unit})` : COL_LOAD;
   const activeId = p.activeId ?? p.rows[0]?.item.id ?? null;
+  const pulled = useRef<string | null>(null);
+  const [over, setOver] = useState<{ id: string; side: RowSide } | null>(null);
+  const letGo = () => {
+    pulled.current = null;
+    setOver(null);
+  };
+  const dropOn = (id: string) =>
+    p.onDrop && {
+      onDragOver: (e: DragEvent<HTMLElement>) => {
+        if (pulled.current === null || pulled.current === id) return;
+        e.preventDefault();
+        const box = e.currentTarget.getBoundingClientRect();
+        const at = (e.clientY - box.top) / box.height;
+        // Un tri range déjà les lignes : seul « sous » a un sens.
+        const side: RowSide = p.sort ? 'inside' : at < 0.3 ? 'before' : at > 0.7 ? 'after' : 'inside';
+        if (over?.id !== id || over.side !== side) setOver({ id, side });
+      },
+      onDrop: (e: DragEvent<HTMLElement>) => {
+        if (pulled.current === null || !over) return;
+        e.preventDefault();
+        p.onDrop!(pulled.current, over.id, over.side);
+        letGo();
+      },
+    };
+  const pull = (i: Item) =>
+    p.onDrop && {
+      draggable: true,
+      onDragStart: (e: DragEvent<HTMLElement>) => {
+        pulled.current = i.id;
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', i.ref);
+      },
+      onDragEnd: letGo,
+    };
   return (
     <div className="table-wrap">
       <table className="table wbs-tree" role="treegrid" aria-label={TREE_LABEL} aria-describedby="wbs-keys-help" data-testid="wbs-tree">
@@ -124,7 +161,8 @@ export function WbsTreeTable(p: WbsTreeTableProps) {
                 {...(row.hasChildren ? { 'aria-expanded': row.expanded } : {})}
                 data-item-ref={i.ref}
                 data-wbs-number={row.number}
-                className={row.outOfFilter ? 'is-out-of-filter' : undefined}
+                className={[row.outOfFilter ? 'is-out-of-filter' : '', over?.id === i.id ? `wbs-drop-${over.side}` : ''].filter(Boolean).join(' ') || undefined}
+                {...dropOn(i.id)}
                 onFocus={() => p.onFocusRow(i.id)}
                 onKeyDown={(e) => p.onKey(e, index)}
               >
@@ -146,7 +184,7 @@ export function WbsTreeTable(p: WbsTreeTableProps) {
                     )}
                     {c === 'ref' && <span className="ref">{i.ref}</span>}
                     {c === 'title' && (
-                      <button type="button" className="link-button" tabIndex={-1} onClick={() => p.onOpen(i.id)}>
+                      <button type="button" className="link-button" tabIndex={-1} {...pull(i)} onClick={() => p.onOpen(i.id)}>
                         {i.title}
                       </button>
                     )}
@@ -205,9 +243,9 @@ export function WbsTreeView({ view, ctx }: { view: ViewDef; ctx: ProjectContext 
   const writable = !copy && typesWritable(ctx.project, ctx.method.definition, view.typeKeys);
   const canMove = writable;
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [live, setLive] = useState<{ text: string; move: ParentMove | null } | null>(null);
   const rowsEl = useRef(new Map<string, HTMLTableRowElement>());
   const pendingFocus = useRef<string | null>(null);
+  useSheetOrder(useMemo(() => model.rows.map((r) => r.item.id), [model.rows]));
   useEffect(() => {
     const id = pendingFocus.current;
     if (id && rowsEl.current.get(id)) {
@@ -230,29 +268,22 @@ export function WbsTreeView({ view, ctx }: { view: ViewDef; ctx: ProjectContext 
       return next;
     });
 
-  const move = async (kind: 'indent' | 'outdent', index: number) => {
-    const row = model.rows[index];
-    if (!row) return;
-    const target = moveTarget(kind, model.rows, index, ctx.items);
-    if (!target.ok) return setLive({ text: target.message, move: null });
-    const before = row.item.parentId ?? null;
-    try {
-      await call('items.setParent', { id: row.item.id, parentId: target.parentId });
-      if (target.parentId) toggle(target.parentId, true);
-      pendingFocus.current = row.item.id;
-      setLive({ text: movedText(row.item.ref, target.parentRef), move: { itemId: row.item.id, ref: row.item.ref, before, after: target.parentId } });
-    } catch (e) {
-      setLive({ text: toApiError(e).message, move: null });
-    }
-  };
-  const undo = async (m: ParentMove) => {
-    const out = await undoParentMove(m, {
-      get: (id) => call('items.get', { id }),
-      setParent: (id, parentId) => call('items.setParent', { id, parentId }),
-    });
-    pendingFocus.current = m.itemId;
-    setLive({ text: out.text, move: null });
-  };
+  const viewItems = useMemo(() => ctx.items.filter((i) => view.typeKeys.includes(i.typeKey)), [ctx.items, view.typeKeys]);
+  const moves = useTreeMoves({
+    projectItems: ctx.items,
+    viewItems,
+    rows: model.rows,
+    sorted: sort !== null,
+    refusal: (id) => {
+      const typeKey = ctx.items.find((i) => i.id === id)?.typeKey;
+      return typeKey === undefined ? null : itemRightNote(ctx.project, def, typeKey);
+    },
+    onMoved: (id, parentId) => {
+      pendingFocus.current = id;
+      // Rangée sous une ligne repliée, elle ne se verrait plus.
+      if (parentId) setCollapsed((prev) => new Set([...prev].filter((x) => x !== parentId && !ancestorsIn(ctx.items, parentId).includes(x))));
+    },
+  });
 
   const onKey = (e: KeyboardEvent<HTMLTableRowElement>, index: number) => {
     if (e.target !== e.currentTarget) return;
@@ -280,9 +311,13 @@ export function WbsTreeView({ view, ctx }: { view: ViewDef; ctx: ProjectContext 
         return focusRow(row.parentId ?? undefined);
       case 'open':
         return ctx.openItem(row.item.id);
-      case 'indent':
-      case 'outdent':
-        return void move(action, index);
+      case 'in':
+      case 'out':
+        return moves.move(action, row.item.id);
+      case 'moveUp':
+        return moves.move('up', row.item.id);
+      case 'moveDown':
+        return moves.move('down', row.item.id);
     }
   };
 
@@ -315,14 +350,6 @@ export function WbsTreeView({ view, ctx }: { view: ViewDef; ctx: ProjectContext 
         </p>
       )}
       <p className="muted small">{SEEN_ONLY}</p>
-      <div className="wbs-live" role="status" aria-live="polite" data-testid="wbs-live">
-        {live && <span>{live.text}</span>}
-        {live?.move && (
-          <Button size="sm" variant="ghost" onClick={() => void undo(live.move!)} data-testid="wbs-undo">
-            {UNDO}
-          </Button>
-        )}
-      </div>
       {model.rows.length === 0 && filter.viewEmpties() ? (
         <ViewHidesAll text={options.query.trim() || options.hideClosed ? VIEW_EMPTY_FOUND : VIEW_EMPTY_LIST} condition={filter.barProps.condition} />
       ) : model.rows.length === 0 ? (
@@ -338,6 +365,7 @@ export function WbsTreeView({ view, ctx }: { view: ViewDef; ctx: ProjectContext 
           activeId={activeId && model.rows.some((r) => r.item.id === activeId) ? activeId : null}
           sort={sort}
           canMove={canMove}
+          onDrop={canMove ? moves.drop : undefined}
           onSort={(key) => setSort((s) => (s?.key === key ? (s.dir === 1 ? { key, dir: -1 } : null) : { key, dir: 1 }))}
           onToggle={(id) => toggle(id)}
           onOpen={(id) => ctx.openItem(id)}

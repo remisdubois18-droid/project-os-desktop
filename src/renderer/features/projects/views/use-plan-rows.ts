@@ -9,7 +9,7 @@ export interface PlanRowsProps {
   /** Éléments du projet ; un tableau neuf dit qu'ils ont été relus. */
   projectItems: readonly Item[];
   viewItems: readonly Item[];
-  rows: readonly GanttRow[];
+  rows: readonly Pick<GanttRow, 'id' | 'phase'>[];
   picked: ReadonlySet<string>;
   /** Ce qui empêche de ranger, sinon `null`. */
   refusal: (id: string) => string | null;

@@ -244,6 +244,7 @@ Faites un clic droit dans un champ ou un texte. Au clavier : **Maj + F10**.
 - **Couper**, **Copier**, **Coller** et **Tout sélectionner** sont proposés.
 - Sur un mot souligné en rouge, cinq corrections au plus viennent d’abord. Cliquez sur la bonne : elle remplace le mot.
 - Sur un texte qui ne se modifie pas, sélectionnez-le d’abord pour voir **Copier**.
+- Sur une tâche, hors d’un texte, le clic droit ouvre le menu de la tâche ([chapitre 4](04-projets-vues.md)).
 
 ### Quitter un écran sans perdre sa saisie
 

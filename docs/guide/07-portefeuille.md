@@ -153,7 +153,7 @@ Pour déplacer une carte :
 
 **Annuler**, dans le message qui suit, remet la carte à sa place. Deux autres gestes déplacent une carte :
 
-- Le menu **…** de la carte, ou un clic droit, puis **Déplacer vers…**.
+- Le menu **…** de la carte, puis **Déplacer vers…**. Ou un clic droit, puis **Changer le statut…**.
 - **Alt + flèche gauche** ou **Alt + flèche droite**, au clavier.
 
 ### Le calendrier de tous les projets
