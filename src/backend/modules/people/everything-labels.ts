@@ -297,6 +297,7 @@ export const COLUMN_WORDS: Readonly<Record<string, string>> = {
   period: 'Période',
   amount: 'Montant',
   currency: 'Monnaie',
+  later: 'Changements datés du taux',
   cost: 'Coût prévu',
   load_days: 'Charge prévue (jours)',
   answer_due: 'Réponse promise pour le',

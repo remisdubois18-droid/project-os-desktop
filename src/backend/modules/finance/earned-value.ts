@@ -24,8 +24,8 @@
  * Prévu (D-865) : aux dates d'une référence du planning (la plus récente, celle demandée, ou aucune) ; un élément absent ou sans date dans la
  * référence compte à ses dates actuelles, et c'est dit.
  *
- * Limites écrites : à une date d'état passée, l'avancement est celui de ce jour-là (D-1053, `pastProgress`) ; le coût budgété (charge, taux) et les
- * montants des lignes du budget restent ceux d'**aujourd'hui** ; la date d'état par défaut est le jour du poste, heure locale (`session.today()`, RCD-12) ; une tâche à
+ * Limites écrites : à une date d'état passée, l'avancement est celui de ce jour-là (D-1053, `pastProgress`) ; la charge et les montants des lignes
+ * du budget restent ceux d'**aujourd'hui** ; les taux sont ceux du jour du travail (D-1335) ; la date d'état par défaut est le jour du poste, heure locale (`session.today()`, RCD-12) ; une tâche à
  * plusieurs personnes est répartie avec les jours de la seule personne de son champ ; une ligne du budget n'a qu'une date.
  */
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
@@ -52,6 +52,7 @@ import {
 import { NO_VALUED_SOURCE, TIMESHEET_REMAINING_EVENT_KIND, TIMESHEETS_VALUED_SERVICE, type TimesheetsValuedSource } from '../../../core/timesheets';
 import type { BurndownEvent } from '../../../core/agile/burndown';
 import { pastProgress, type PastProgress } from '../../../core/finance/earned-past';
+import type { WorkCalendar } from '../../../core/domain/workdays';
 import { liveEvent } from '../../workspace/aside-events';
 import type { ModuleContext } from '../types';
 import { readCalendars } from '../workcal/read';
@@ -127,6 +128,11 @@ export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earn
     const actualsOf = (itemId: string) => (valued.byItem.get(itemId) ?? []).map((a) => ({ date: a.date, amount: a.amount }));
     const tasks: EarnedValueTaskInput[] = [];
     const costed = new Set<string>();
+    const sharesOf = (parts: readonly { start: string | null; end: string | null; cost: number }[], calendar: WorkCalendar | null) => {
+      const out: Record<string, number> = {};
+      for (const s of parts) for (const [key, amount] of distributeLoad(kind, s.cost, s.start, s.end, calendar)) out[key] = (out[key] ?? 0) + amount;
+      return out;
+    };
     for (const c of cost.items) {
       const it = byId.get(c.itemId);
       if (!it) continue; // élément supprimé entre les deux lectures
@@ -139,16 +145,20 @@ export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earn
       const was = before.get(c.itemId);
       const planned = was ? spanOf(was.fields) : null;
       const dated = planned !== null && (planned.start !== null || planned.end !== null);
-      const { start, end } = dated ? planned : spanOf(it.fields);
+      const current = spanOf(it.fields);
+      const { start, end } = dated ? planned : current;
+      // Un taux change pendant la tâche (D-1335) : chaque tronçon garde son coût. Déplacée depuis la référence : ses tronçons ne sont plus aux mêmes jours.
+      const spans = start === current.start && end === current.end ? (c.spans ?? null) : null;
       if (reference && !dated && (start !== null || end !== null) && c.cost !== null && c.cost > 0) apart += 1;
       const calendar = days === null ? null : daysOf(person.get(c.itemId) ?? null).calendar;
       const q = quantities.get(c.itemId);
       const now = { done: c.done, spent: q?.spent ?? null, remaining: q?.remaining ?? null, planned: q?.planned ?? null, remainingSource: q?.remainingSource ?? null };
       tasks.push({
         cost: c.cost,
-        shares: start !== null || end !== null ? Object.fromEntries(distributeLoad(kind, c.cost, start, end, calendar)) : null,
+        shares: start !== null || end !== null ? sharesOf(spans ?? [{ start, end, cost: c.cost }], calendar) : null,
         start,
         end,
+        spans,
         calendar,
         ...thenOf(it, now),
         actuals: actualsOf(c.itemId),
@@ -199,8 +209,8 @@ export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earn
       {
         key: 'note.progress',
         text: past
-          ? 'À cette date passée, le statut et le reste à faire réestimé sont ceux de ce jour-là, relus dans le Journal, et le temps passé s’arrête à ce jour. La charge prévue, les montants des lignes du budget et les taux sont ceux d’aujourd’hui.' + (undatedPast === 0 ? '' : undatedPast === 1 ? ' Un élément saisi dans l’application après cette date garde son avancement d’aujourd’hui.' : ` ${undatedPast} éléments saisis dans l’application après cette date gardent leur avancement d’aujourd’hui.`)
-          : 'Le temps passé, le reste à faire, la charge et les taux sont ceux d’aujourd’hui.',
+          ? 'À cette date passée, le statut et le reste à faire réestimé sont ceux de ce jour-là, relus dans le Journal, et le temps passé s’arrête à ce jour. La charge prévue et les montants des lignes du budget sont ceux d’aujourd’hui. Le taux compté est celui du jour de chaque travail.' + (undatedPast === 0 ? '' : undatedPast === 1 ? ' Un élément saisi dans l’application après cette date garde son avancement d’aujourd’hui.' : ` ${undatedPast} éléments saisis dans l’application après cette date gardent leur avancement d’aujourd’hui.`)
+          : 'Le temps passé, le reste à faire et la charge sont ceux d’aujourd’hui. Le taux compté est celui du jour de chaque travail.',
       },
       ...(unrated !== null ? [{ key: 'note.unrated', text: unrated }] : []),
       {

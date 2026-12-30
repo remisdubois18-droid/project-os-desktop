@@ -30,6 +30,26 @@
 .resources-rate-form .resources-short {
   width: 5rem;
 }
+.resources-periods {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
+}
+.resources-periods li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.resources-periods li[aria-current='true'] > span {
+  font-weight: var(--weight-strong);
+}
+.resources-card h4 {
+  margin: 0.75rem 0 0;
+  font-size: var(--size-body);
+}
 .resources-card h3 {
   margin: 1rem 0 0.25rem;
   font-size: var(--size-body);
