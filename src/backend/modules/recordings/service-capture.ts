@@ -1,7 +1,7 @@
 /**
  * Enregistrements — captation au micro (début, pause, reprise, arrêt, reprise après interruption), consentement et import d'un son ou d'une transcription (US-053).
  */
-import { closeSync, existsSync, openSync, readFileSync, readSync, rmSync, statSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, openSync, readFileSync, readSync, rmSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { DICTATION_MAX_MS } from '../../../core/providers/localStt';
@@ -680,14 +680,19 @@ export abstract class RecordingCapture extends RecordingServiceBase {
     const authorizedBy = p.authorizedBy.trim();
     if (!platform || !authorizedBy) throw new PosError('VALIDATION', 'Indiquez la plateforme de la séance et qui a autorisé la collecte : rien n’a été importé.');
     let bytes: Uint8Array;
+    let fd: number | null = null;
     try {
-      const st = statSync(p.sourcePath);
+      // Même fichier ouvert pour la taille et le contenu : un remplacement entre les deux ne passe pas la limite.
+      fd = openSync(p.sourcePath, 'r');
+      const st = fstatSync(fd);
       if (!st.isFile()) throw new Error('pas un fichier');
       if (st.size > TRANSCRIPT_IMPORT_MAX_BYTES) throw new PosError('VALIDATION', `Le fichier dépasse ${TRANSCRIPT_IMPORT_MAX_BYTES / 1024 / 1024} Mio : rien n’a été importé.`);
-      bytes = new Uint8Array(readFileSync(p.sourcePath));
+      bytes = new Uint8Array(readFileSync(fd));
     } catch (e) {
       if (e instanceof PosError) throw e;
       throw new PosError('VALIDATION', 'Le fichier n’a pas pu être lu : rien n’a été importé.');
+    } finally {
+      if (fd !== null) closeSync(fd);
     }
     const original = p.sourcePath.split(/[\\/]/).pop() ?? 'transcription';
     const parsed = parseTranscriptFile(original, bytes, readDocxBody);
