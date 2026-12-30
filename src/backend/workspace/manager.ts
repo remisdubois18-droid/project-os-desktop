@@ -57,6 +57,8 @@ import {
   writeKeyFile,
   openKeyFile,
   keyFileCopies,
+  recoverySheetOf,
+  workspacePasswordNeededError,
   type StationKeyStore,
   type WorkspaceKeyFile,
 } from './keys';
@@ -501,6 +503,30 @@ export class WorkspaceManager {
     } catch {
       /* liste des espaces protégés illisible ou réglages du poste en lecture seule : voir ci-dessus */
     }
+  }
+
+  /**
+   * D-1311 : ce qui empêcherait d'ouvrir cet espace faute de mot de passe se sait avant de fermer l'espace en cours, que l'écran quitte
+   * pour lui (« Ouvrir l'Espace de travail restauré »). Lecture seule. Mêmes refus que `open` : clé à demander ou mot de passe faux
+   * (`WORKSPACE_KEY_NEEDED`), base en clair (`WORKSPACE_NOT_PROTECTED`). `leaving` : clés oubliées à la fermeture de l'espace en cours, donc
+   * inutilisables pour celui-ci. Tout autre défaut du dossier est laissé à `open`, qui sait l'expliquer.
+   */
+  requireKeyBeforeLeaving(directoryInput: string, opts: Pick<OpenOptions, 'password' | 'recovery' | 'protectWithPassword'>, leaving: readonly (string | null)[]): void {
+    const directory = resolve(requireFullPath(directoryInput));
+    const paths = workspacePaths(directory);
+    let id: string;
+    try {
+      id = readManifest(directory).id;
+      if (plainDatabase(paths.db)) {
+        if (opts.protectWithPassword === undefined && !keyFilePresent(directory) && !this.opts.keys.knownProtected(id, directory)) throw notProtectedError(directory);
+        return;
+      }
+    } catch (e) {
+      if (PosError.is(e) && e.code === 'WORKSPACE_NOT_PROTECTED') throw e;
+      return;
+    }
+    if (opts.recovery) openWithRecoverySecret(directory, paths.db, id, opts.recovery);
+    else precheckWorkspaceKey(directory, paths.db, this.opts.keys, opts.password, leaving);
   }
 
   /**
@@ -1014,7 +1040,7 @@ export class WorkspaceManager {
  * `WORKSPACE_KEY_NEEDED` (mot de passe à demander, ou faux). Cas laissés à la suite de l'ouverture (qui remet le verrou
  * d'origine en cas d'échec) : base en clair, fichier de clé illisible ou absent, renouvellement de clé en cours.
  */
-function precheckWorkspaceKey(directory: string, dbPath: string, keys: StationKeyStore, password: string | undefined): void {
+function precheckWorkspaceKey(directory: string, dbPath: string, keys: StationKeyStore, password: string | undefined, leaving: readonly (string | null)[] = []): void {
   if (plainDatabase(dbPath)) return;
   let file: WorkspaceKeyFile | null;
   let renewal: WorkspaceKeyFile | null;
@@ -1025,6 +1051,13 @@ function precheckWorkspaceKey(directory: string, dbPath: string, keys: StationKe
     return;
   }
   if (!file || (renewal && renewal.keyId !== file.keyId)) return;
+  // D-1311 : clé tenue en mémoire par l'espace que l'on quitte ; elle part avec lui, seul le mot de passe compte.
+  const goes = leaving.includes(file.keyId) && !keys.remembered(file.keyId);
+  if (goes && file.password) {
+    if (password === undefined) throw workspacePasswordNeededError(directory, 'needed', recoverySheetOf(file));
+    if (!openKeyFile(file, password)) throw workspacePasswordNeededError(directory, 'wrong', recoverySheetOf(file));
+    return;
+  }
   resolveWorkspaceKey(file, keys, directory, password);
 }
 

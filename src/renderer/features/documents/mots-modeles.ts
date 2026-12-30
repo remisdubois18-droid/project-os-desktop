@@ -77,6 +77,9 @@ export const MOTS = {
   autresInformations: 'Autres informations (facultatif)',
   champObligatoire: 'Ce champ est obligatoire.',
   generationAide: 'Les valeurs proviennent des données du projet selon les liens du modèle.',
+  /** D-1312 : réponses demandées pour un procès-verbal. */
+  aEcrire: 'À écrire dans le procès-verbal (facultatif)',
+  aEcrireAide: 'Une case laissée vide reste « À rédiger » dans le document. Aucune décision n’est proposée à votre place.',
   /** NOV-01 : l'impasse propose le chemin qui aboutit (modèles fournis), puis seulement l'import d'un modèle à soi. */
   aucunModele: 'Ce projet n’a pas encore de modèle de document prêt. Les modèles fournis (note de cadrage, relevé de décisions, procès-verbal…) se préparent en un clic :',
   /** Même impasse, là où la fenêtre ne sait pas préparer un modèle fourni (régénération, génération depuis une liste, autre module). */

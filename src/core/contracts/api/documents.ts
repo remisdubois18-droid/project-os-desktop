@@ -781,6 +781,11 @@ export const documentsParams = {
       })
       .optional(),
     /**
+     * Réponses écrites par la personne dans la fenêtre (D-1312), par emplacement « à rédiger dans le document » du modèle : nouveau
+     * document seulement. Écrites dans le fichier produit, jamais dans la fiche ni dans le compte rendu.
+     */
+    written: z.record(slotName, text(500).min(1)).optional(),
+    /**
      * Restriction des listes (BAO-14 étape 4, UC-25 : procès-verbal d'une campagne). Chaque liste du modèle qui porte un type
      * donné ne garde que ces identifiants, parmi les éléments vivants de ce type du projet, dans l'ordre des références ; un
      * identifiant inconnu, d'un autre type, d'un autre projet ou supprimé est ignoré sans le dire ; une liste vide d'un type
