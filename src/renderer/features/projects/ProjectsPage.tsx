@@ -33,6 +33,8 @@ import { lazyScreen } from '../../components/lazy-screen';
 import { ErasedCopiesNotice } from '../../components/erased-copies';
 import { OtherActions } from '../../components/OtherActions';
 import { askOpenFolder, OPEN_FOLDER } from '../../components/open-folder-request';
+import { usePrefs } from '../../shell/menu/usePreferences';
+import { OpenExampleButton } from './OpenExampleButton';
 
 /** Repli des façons de créer autres que « Nouveau projet » (S4, D-450). */
 export const OTHER_WAYS_TO_CREATE = 'Autres façons de créer';
@@ -132,6 +134,7 @@ export function ProjectsPage() {
   // Aucun projet actif : tant que la liste complète n'est pas lue, « mon premier projet » pourrait être faux.
   const emptyActive = filter === 'active' && projects.data?.length === 0;
   const everyoneRead = !!everyone.data || everyone.failed;
+  const prefs = usePrefs();
   const byId = useMemo(() => new Map((everyone.data ?? []).map((p) => [p.id, p] as const)), [everyone.data]);
   // Liste non lue : tous les favoris sont dits connus, sinon le 31e effacerait les 30 autres (`addFavorite`).
   const knownIds = useMemo(() => new Set(everyone.data ? byId.keys() : marks.favorites), [everyone.data, byId, marks.favorites]);
@@ -194,6 +197,7 @@ export function ProjectsPage() {
             {PROJECT_COPY_ENTRY}
           </Button>
           <Button onClick={() => askOpenFolder(true)}>{OPEN_FOLDER}</Button>
+          <OpenExampleButton today={toIsoDate(new Date())} existing={(everyone.data ?? []).find((p) => p.id === prefs?.start.example)?.id} />
         </div>
       </OtherActions>
       {newBoard && (

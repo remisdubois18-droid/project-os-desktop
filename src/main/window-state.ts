@@ -114,7 +114,7 @@ export interface TrackedWindow {
  * Suit la fenêtre : état écrit après un redimensionnement ou un déplacement (regroupés sur `delayMs`), à l'agrandissement
  * et à la fermeture. Rend la fonction d'écriture immédiate (fin de session Windows, fermeture de l'application).
  */
-export function trackWindowState(win: TrackedWindow, settingsDir: string, delayMs = 500, background?: () => WindowBackground | undefined): () => void {
+export function trackWindowState(win: TrackedWindow, settingsDir: string, delayMs = 500, background?: () => WindowBackground | undefined, arranged?: () => Pick<WindowState, 'bounds' | 'maximized'> | null): () => void {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let last: WindowState | null = null;
   const snapshot = (): void => {
@@ -128,7 +128,8 @@ export function trackWindowState(win: TrackedWindow, settingsDir: string, delayM
       return;
     }
     const shown = background?.();
-    last = { bounds: win.getNormalBounds(), maximized: win.isMaximized(), ...(shown ? { background: shown } : {}) };
+    // Rangée à côté d'une autre fenêtre (D-1393) : la place d'avant est gardée, pas cette moitié d'écran.
+    last = { ...(arranged?.() ?? { bounds: win.getNormalBounds(), maximized: win.isMaximized() }), ...(shown ? { background: shown } : {}) };
     saveWindowState(settingsDir, last);
   };
   const later = (): void => {

@@ -18,6 +18,7 @@ import { aclStatusMessage, hardenStationStorage, stationAclNotices } from '../ba
 import { IPC_EVENT_CHANNEL, IPC_INVOKE_CHANNEL, type AppEventMap } from '../core/contracts/bridge';
 import { createExtensionHost } from './extension-host';
 import { BoardDesktopReminders, readBoardSettings, writeBoardSettings } from './board-reminders';
+import { createBesideWindow, type BesideWindow } from './beside-window-host';
 import { KeyShortcuts, readShortcutSettings, writeShortcutSettings } from './key-shortcuts';
 import { createQuickWindow } from './quick-window-host';
 import { createFormPreview, type FormPreview } from './form-preview-host';
@@ -180,6 +181,7 @@ function hideMainWindow(): void {
   // Une projection en cours ne reste pas à l'écran sans sa console (L2bis) : elle est arrêtée avec la fenêtre.
   closePublicWindow();
   formPreview?.close();
+  beside?.close();
   sendPublicState();
   mainWindow.hide();
   background?.hidden();
@@ -196,6 +198,8 @@ let quickWindow: QuickWindow | null = null;
 let launches: LaunchRequests | null = null;
 /** Aperçu d’un formulaire avant l’envoi (D-971). */
 let formPreview: FormPreview | null = null;
+/** Second projet montré à côté, en lecture (D-1393). */
+let beside: BesideWindow | null = null;
 /** Lancement à l'ouverture de la session Windows : fenêtre cachée tant que la personne ne l'ouvre pas. */
 const hiddenStart = startedInBackground(process.argv);
 /**
@@ -591,7 +595,7 @@ function createWindow(): void {
   });
   // Lancement caché (arrière-plan) : l'état agrandi est rendu à la première apparition.
   if (startHidden && savedWindow?.maximized) mainWindow.once('show', () => mainWindow?.maximize());
-  const saveWindowNow = trackWindowState(mainWindow, settingsDir, 500, () => windowColor);
+  const saveWindowNow = trackWindowState(mainWindow, settingsDir, 500, () => windowColor, () => beside?.mainBefore() ?? null);
   mainWindow.webContents.on('did-change-theme-color', (_event, color) => {
     const next = windowBackground(color);
     if (!next || next === windowColor) return;
@@ -664,6 +668,7 @@ function createWindow(): void {
     mainWindow = null;
     closePublicWindow();
     formPreview?.close();
+    beside?.close();
     quickWindow?.dispose();
     // Les fenêtres cachées (exécutions isolées, lecture des fichiers reçus) ne doivent ni survivre à l'interface ni empêcher la fermeture.
     extensionHost?.dispose();
@@ -706,11 +711,11 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
     session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
       const url = ('requestingUrl' in details && typeof details.requestingUrl === 'string' ? details.requestingUrl : '') || contents.getURL();
       const mediaTypes = 'mediaTypes' in details && Array.isArray(details.mediaTypes) ? details.mediaTypes : undefined;
-      callback(!!backend && isTrustedSender(url) && backend.microphone.allows(permission, mediaTypes));
+      callback(!!backend && !beside?.owns(contents.id) && isTrustedSender(url) && backend.microphone.allows(permission, mediaTypes));
     });
     session.defaultSession.setPermissionCheckHandler((contents, permission, _origin, details) => {
       const url = details.requestingUrl || contents?.getURL() || '';
-      return !!backend && isTrustedSender(url) && backend.microphone.allows(permission, details.mediaType ? [details.mediaType] : undefined);
+      return !!backend && !beside?.owns(contents?.id) && isTrustedSender(url) && backend.microphone.allows(permission, details.mediaType ? [details.mediaType] : undefined);
     });
     // Son du poste (mandat D-288, tranche rd-0e ; RD-0e) : demande d'écran (`getDisplayMedia`) de la fenêtre principale,
     // pendant une capture armée **avec le son du poste** seulement (`displayMediaGrant`). Seul le son du système
@@ -878,6 +883,20 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
     launches = launched;
     ipcMain.on('pos:launch-host-ready', (event) => {
       if (!!event.senderFrame && isTrustedSender(event.senderFrame.url) && isMainWindowSender(event.sender.id, hostContents()?.id ?? null)) launched.hostReady();
+    });
+    beside = createBesideWindow({
+      url: DEV_URL ?? interfaceUrl('index.html'),
+      isTrustedSender,
+      mainWindow: () => mainWindow,
+      workspaceOpen: () => !appQuitting && !!backend?.currentInfo && !backend.isOpening,
+      invoke: (method, params) => client().invoke(method, params),
+      toMain: (request) => launched.show(request),
+      background: () => loadWindowState(app.getPath('userData'))?.background ?? WINDOW_BACKGROUND.light,
+      noteInput: (type) => {
+        if (ACTIVE_INPUT.has(type)) workspaceLock?.noteActivity();
+      },
+      refused: app.isPackaged ? undefined : (method) => console.warn(`[a-cote] appel refusé : ${method}`),
+      devTools: !app.isPackaged,
     });
     if (process.platform === 'win32' && app.isPackaged) registerWithWindows(app, process.execPath);
     launched.from(process.argv);
@@ -1120,7 +1139,10 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       }
       return b.invoke(payload.method, payload.params, batch === undefined ? undefined : { batch });
     });
-    b.onChange((notices) => send('data.changed', notices));
+    b.onChange((notices) => {
+      send('data.changed', notices);
+      beside?.tell('data.changed', notices);
+    });
     b.onWorkspaceChanged((info) => {
       if (info) workspaceLock?.noteActivity();
       // Verrouillé entre deux passages de la minuterie : la personne était là, l'invitation du jour n'a plus lieu d'être.
@@ -1130,6 +1152,7 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       // La petite fenêtre d'ajout non plus ne garde rien de l'Espace de travail qui se ferme.
       quick.closed();
       preview.close();
+      beside?.close();
       sendPublicState();
       send('workspace.changed', info);
     });

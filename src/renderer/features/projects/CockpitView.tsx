@@ -39,6 +39,7 @@ import { hiddenIds } from '../../../core/domain/board-archive';
 import { cardHasDoneBox } from '../../../core/domain/board-done';
 import type { BoardMarks } from '../../../core/domain/work-due';
 import { typesWithTrait } from '../../../core/domain/method-model';
+import { isShared } from '../../../core/domain/project-writable';
 import { joinReasons } from '../../../core/domain/text';
 import { useQuery } from '../../api/hooks';
 import { useCockpitMeetings } from '../../api/meeting-hours';
@@ -310,10 +311,10 @@ function CockpitBody({ ctx, onComposing }: { ctx: ProjectContext; onComposing: (
   const span = useFriseWindow(allRows, today);
   const pending = useQuery(() => call('proposals.list', { projectId: ctx.project.id, status: ['pending'] }), [ctx.project.id], concerns);
   // Projet partagé : cette page s'imprime, les demandes et les arbitrages du portefeuille n'y paraissent pas (D-543).
-  const isShared = ctx.project.teamRights !== undefined;
+  const shared = isShared(ctx.project);
   const recent = useQuery(
-    async () => (await call('history.list', { projectId: ctx.project.id, limit: isShared ? 50 : 8 })).filter((e) => !isShared || !isPortfolioEvent(e.action)).slice(0, 8),
-    [ctx.project.id, isShared],
+    async () => (await call('history.list', { projectId: ctx.project.id, limit: shared ? 50 : 8 })).filter((e) => !shared || !isPortfolioEvent(e.action)).slice(0, 8),
+    [ctx.project.id, shared],
     concerns,
   );
   const byId = useMemo(() => new Map(ctx.items.map((i) => [i.id, i])), [ctx.items]);

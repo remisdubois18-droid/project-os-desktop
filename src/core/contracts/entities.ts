@@ -234,10 +234,13 @@ export interface ProjectTeamRights {
 export interface ClosedProject {
   /**
    * `access` : accès retiré ; `left` : équipe quittée ; `device` : cet ordinateur en est sorti, la personne y est encore par un autre ; `waiting` : un
-   * administrateur doit répondre (entrée en cours, ou deux ordinateurs à départager).
+   * administrateur doit répondre (entrée en cours, ou deux ordinateurs à départager). `beside` : jamais dit par le service, posé par la fenêtre
+   * « à côté », qui montre tout projet en lecture (D-1393).
    */
-  why: 'access' | 'left' | 'device' | 'waiting';
+  why: 'access' | 'left' | 'device' | 'waiting' | 'beside';
   at: string | null;
+  /** Avec `beside` : ce projet est partagé avec l'équipe. */
+  shared?: true;
   /** La copie se retire de cet ordinateur : ni un projet de la personne, ni un projet qui peut lui revenir d'un instant à l'autre. */
   removable: boolean;
 }
