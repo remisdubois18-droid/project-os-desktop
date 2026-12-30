@@ -59,14 +59,16 @@ function dataOf(s: WorkspaceSession): Record<RegisterData, boolean> {
 async function factsOf(ctx: ModuleContext): Promise<RegisterFacts> {
   const s = ctx.requireSession();
   const call = ctx.app.call.bind(ctx.app);
-  const [recordings, providers, reading, connections, folders, team, schedule] = [
+  const [recordings, providers, reading, connections, folders, team, exchange, schedule, key] = [
     await call('recordings.settings'),
     await call('providers.list'),
     await call('assistantReading.state'),
     await call('connectors.health'),
     await call('projectfolder.list'),
     await call('team.overview'),
+    await call('team.exchange'),
     await call('backup.scheduleGet'),
+    await call('workspace.keyStatus'),
   ];
   const kinds = new Map<string, number>();
   for (const c of connections) kinds.set(c.what, (kinds.get(c.what) ?? 0) + 1);
@@ -75,10 +77,10 @@ async function factsOf(ctx: ModuleContext): Promise<RegisterFacts> {
     on: s.today(),
     controller: recordings.notice?.controller.trim() || null,
     data: dataOf(s),
-    passwordSet: (await call('workspace.keyStatus')).passwordSet,
+    password: !key.passwordSet ? 'none' : key.remembered ? 'remembered' : 'asked',
     lockAfterMinutes: (await call('workspace.lockSettings')).afterMinutes,
     recoverySheet: (await call('workspace.recoveryStatus')).sheet !== null,
-    team: team.kind === 'active' ? { members: team.members.length, projects: team.projects.length } : null,
+    team: team.kind === 'active' ? { members: team.members.length, projects: team.projects.length, place: exchange.place?.kind ?? null } : null,
     projectFolders: folders.filter((f) => f.folder !== null).length,
     services: providers
       .filter((p) => p.enabled && p.archivedAt === null)
@@ -88,7 +90,7 @@ async function factsOf(ctx: ModuleContext): Promise<RegisterFacts> {
     recordings: recordings.retention,
     closed: (await call('retention.state')).rule,
     old: (await call('retention.oldData')).kinds,
-    backups: schedule.settings && { rhythm: schedule.settings.rhythm, keep: schedule.settings.keep, destination: schedule.settings.destination },
+    backups: schedule.settings && { rhythm: schedule.settings.rhythm, keep: schedule.settings.keep, synced: schedule.synced?.service ?? null, network: /^[\\/]{2}/.test(schedule.settings.destination) },
     keepPhotoPlace: (await call('cardfile.photoPlace')).keep,
   };
 }

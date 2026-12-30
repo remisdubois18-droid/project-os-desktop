@@ -3,22 +3,26 @@
  * famille part par le geste que l'écran offre déjà (corbeille puis suppression définitive, réponse retirée, réponse de l'assistant effacée), avec
  * ses droits et ses refus. La trace d'un envoi n'avait pas de geste : elle part ici, avec ce que le Journal en dit (`TrashPort.eraseRows`).
  *
- * Ne sont jamais proposés : un projet clos (sa propre durée), prêté, supprimé ou gelé ; un événement sans date ; une fiche de formulaire pas
- * terminée ; une invitation à une réunion à venir ; un envoi d'un projet partagé, dont le Journal est aussi chez les autres.
+ * Ne sont jamais proposés : un projet clos (sa propre durée), prêté, supprimé ou gelé, réponses de l'assistant comprises ; un événement dont un temps
+ * n'a pas de date ; une fiche de formulaire pas terminée, ou qui est un invité ou un inscrit (« Vient » est un état terminé) ; un envoi pour une
+ * réunion, un événement ou une session à venir ; un envoi d'un projet partagé, dont le Journal est aussi chez les autres.
  */
 import type { OldDataEntry, OldDataErased, OldDataList, OldDataState } from '../../../core/contracts/api/retention';
 import type { FieldValues, Item } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
-import { localDay } from '../../../core/domain/dates';
+import { isIsoDate, localDay } from '../../../core/domain/dates';
 import { displayValue } from '../../../core/domain/fields';
+import { lastDay } from '../../../core/domain/last-day';
+import { linkedIds } from '../../../core/domain/link-fields';
 import { stateCategory } from '../../../core/domain/method-model';
 import { resolveGuestsConfig } from '../../../core/guests/config';
 import { meetingDate } from '../../../core/meetings/preparation';
 import { countWords, isOld, monthsBefore, OLD_DATA_KINDS, type OldDataKind, type OldDataMonths } from '../../../core/retention/old-data';
+import { resolveTrainingConfig } from '../../../core/training/config';
 import { TRASH_PORT, type TrashPort } from '../../../core/trash/port';
 import { parseJson } from '../../util/json';
-import { wasShared } from '../../workspace/shared-projects';
+import { teamOfProject, wasShared } from '../../workspace/shared-projects';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { ModuleContext } from '../types';
 
@@ -29,6 +33,9 @@ const QUESTION_SHOWN = 90;
 /** `item` : une fiche, qui passe par la corbeille. */
 type Found = OldDataEntry & { via: 'item' | 'response' | 'send' | 'answer' };
 type Months = Partial<Record<OldDataKind, OldDataMonths>>;
+type Dated = Pick<Item, 'typeKey' | 'fields'>;
+
+const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 export class OldData {
   constructor(
@@ -62,7 +69,7 @@ export class OldData {
         erased += entries.length;
       } catch (e) {
         if (this.s.isClosed) throw new PosError('CONFLICT', 'L’Espace de travail a été fermé pendant l’effacement : ouvrez-le et reprenez la liste.');
-        for (const x of entries) refused.push({ label: x.label, reason: e instanceof Error ? e.message : String(e) });
+        for (const x of entries) refused.push({ label: x.label, reason: message(e) });
       }
     };
     for (const e of wanted.filter((x) => x.via === 'response')) await attempt([e], () => this.call('survey.removeResponse', { id: e.id }));
@@ -75,10 +82,14 @@ export class OldData {
           await this.call('items.delete', { id: e.id, rev: this.s.items.get(e.id).rev });
           inTrash.push(e);
         } catch (err) {
-          refused.push({ label: e.label, reason: err instanceof Error ? err.message : String(err) });
+          refused.push({ label: e.label, reason: message(err) });
         }
       }
-      if (inTrash.length > 0) await attempt(inTrash, () => this.call('trash.purge', { projectId, targets: inTrash.map((e) => ({ kind: 'item' as const, id: e.id })) }));
+      if (inTrash.length === 0) continue;
+      const before = refused.length;
+      await attempt(inTrash, () => this.call('trash.purge', { projectId, targets: inTrash.map((e) => ({ kind: 'item' as const, id: e.id })) }));
+      // Effacement refusé (droits d'équipe) : les fiches reviennent, rien n'a changé.
+      if (refused.length > before) for (const [i, e] of inTrash.entries()) if (!(await this.putBack(e.id))) refused[before + i]!.reason += ' La fiche est restée dans « Éléments supprimés ».';
     }
     // Nature et nombre seulement : le Journal ne garde pas le nom de ce qui vient d'être effacé.
     if (erased > 0) {
@@ -87,6 +98,15 @@ export class OldData {
       );
     }
     return { erased, refused, state: this.state() };
+  }
+
+  private async putBack(id: string): Promise<boolean> {
+    try {
+      await this.call('items.restore', { id, rev: this.s.items.get(id).rev });
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   private eraseSends(projectId: string, entries: readonly Found[]): void {
@@ -123,21 +143,49 @@ export class OldData {
     return out;
   }
 
-  private itemsOf(projectId: string, typeKey: string): { id: string; ref: string; title: string; fields: FieldValues }[] {
+  private itemsOf(projectId: string, typeKey: string): { id: string; ref: string; title: string; state: string | null; created_at: string; fields: FieldValues }[] {
     return this.s.db
-      .all<{ id: string; ref: string; title: string; fields: string }>('SELECT id, ref, title, fields FROM items WHERE project_id = ? AND type_key = ? AND deleted_at IS NULL', projectId, typeKey)
+      .all<{ id: string; ref: string; title: string; state: string | null; created_at: string; fields: string }>('SELECT id, ref, title, state, created_at, fields FROM items WHERE project_id = ? AND type_key = ? AND deleted_at IS NULL', projectId, typeKey)
       .map((r) => ({ ...r, fields: parseJson<FieldValues>(r.fields, {}) }));
+  }
+
+  /** Partagé avec l'équipe : l'effacement d'une fiche ou d'une réponse y vaut pour tous. */
+  private shared = (projectId: string): boolean => teamOfProject(this.s.db, projectId) !== null;
+
+  /** Dernier jour du programme, sans ses temps annulés ; `null` : aucun temps, ou un temps sans date, qui peut être à venir. */
+  private programmeEnd(projectId: string, def: MethodDefinition): string | null {
+    const programme = resolveGuestsConfig(def).config?.programme;
+    if (!programme) return null;
+    const days = this.itemsOf(projectId, programme.typeKey)
+      .filter((i) => stateCategory(def, programme.typeKey, i.state) !== 'cancelled')
+      .map(({ fields }) => fields[programme.dateField]);
+    return days.every(isIsoDate) ? ([...days].sort().at(-1) ?? null) : null;
+  }
+
+  /** Jour que cette fiche attend : réunion, programme pour un invité, session pour un inscrit. `null` : inconnu. */
+  private dayOf(projectId: string, def: MethodDefinition, item: Dated): string | null {
+    if (resolveGuestsConfig(def).config?.guests?.typeKey === item.typeKey) return this.programmeEnd(projectId, def);
+    const training = resolveTrainingConfig(def).config;
+    if (training?.registrations.typeKey !== item.typeKey) return meetingDate(def, item as Item);
+    const id = linkedIds(item.fields[training.registrations.sessionField])[0];
+    const session = this.itemsOf(projectId, training.sessions.typeKey).find((s) => s.id === id);
+    if (!session) return null;
+    const day = session.fields[training.sessions.dateField];
+    return lastDay(def, { typeKey: training.sessions.typeKey, fields: session.fields })?.end ?? (isIsoDate(day) ? day : null);
   }
 
   private guests(cutoff: string): Found[] {
     return [...this.openProjects()].flatMap(([projectId, { name, def }]) => {
-      const { config } = resolveGuestsConfig(def);
-      if (!config?.guests || !config.programme) return [];
-      const { guests, programme } = config;
-      const days = this.itemsOf(projectId, programme.typeKey).flatMap(({ fields }) => (typeof fields[programme.dateField] === 'string' ? [fields[programme.dateField] as string] : []));
-      const last = days.sort().at(-1) ?? null;
-      if (!isOld(last, cutoff)) return [];
-      return this.itemsOf(projectId, guests.typeKey).map((g): Found => ({ id: g.id, label: displayValue(undefined, g.fields[guests.nameField]) || g.title, detail: g.ref, projectId, projectName: name, on: last, via: 'item' }));
+      const guests = resolveGuestsConfig(def).config?.guests;
+      const last = guests ? this.programmeEnd(projectId, def) : null;
+      if (!guests || !isOld(last, cutoff)) return [];
+      const shared = this.shared(projectId);
+      return this.itemsOf(projectId, guests.typeKey).flatMap((g): Found[] => {
+        // Ajouté après le programme : sans doute pour une prochaine fois. Sa durée part de son ajout.
+        const added = localDay(g.created_at);
+        const on = added > last ? added : last;
+        return isOld(on, cutoff) ? [{ id: g.id, label: displayValue(undefined, g.fields[guests.nameField]) || g.title, detail: g.ref, projectId, projectName: name, on, shared, via: 'item' }] : [];
+      });
     });
   }
 
@@ -150,7 +198,7 @@ export class OldData {
       .flatMap((r): Found[] => {
         const project = open.get(r.project_id);
         const on = localDay(r.closed_at);
-        return project && isOld(on, cutoff) ? [{ id: r.id, label: r.name, detail: `Sondage « ${r.title} »`, projectId: r.project_id, projectName: project.name, on, via: 'response' }] : [];
+        return project && isOld(on, cutoff) ? [{ id: r.id, label: r.name, detail: `Sondage « ${r.title} »`, projectId: r.project_id, projectName: project.name, on, shared: this.shared(r.project_id), via: 'response' }] : [];
       });
     // Une fiche née de deux réponses n'est citée qu'une fois, à la plus récente. Une fiche qui en porte d'autres reste.
     const filed = this.s.db
@@ -162,8 +210,11 @@ export class OldData {
         const project = open.get(r.project_id);
         const on = localDay(r.at);
         if (!project || !isOld(on, cutoff)) return [];
+        // Un invité suit sa propre durée ; un inscrit garde la preuve de sa formation.
+        const people = [resolveGuestsConfig(project.def).config?.guests?.typeKey, resolveTrainingConfig(project.def).config?.registrations.typeKey];
+        if (people.includes(r.type_key)) return [];
         const category = stateCategory(project.def, r.type_key, r.state);
-        return category === 'done' || category === 'cancelled' ? [{ id: r.id, label: r.title, detail: `Fiche ${r.ref}, créée par un formulaire`, projectId: r.project_id, projectName: project.name, on, via: 'item' }] : [];
+        return category === 'done' || category === 'cancelled' ? [{ id: r.id, label: r.title, detail: `Fiche ${r.ref}, créée par un formulaire`, projectId: r.project_id, projectName: project.name, on, shared: this.shared(r.project_id), via: 'item' }] : [];
       });
     return [...given, ...filed];
   }
@@ -171,13 +222,14 @@ export class OldData {
   private sends(cutoff: string): Found[] {
     const open = this.openProjects();
     const [today, coming] = [this.s.today(), new Map<string, boolean>()];
-    // Invitation à une réunion à venir : l'annuler ou la changer demande encore sa trace.
+    // Invitation à une réunion, un événement ou une session à venir : l'annuler ou la changer demande encore sa trace.
     const isComing = (id: string | null): boolean => {
       if (id === null) return false;
       if (!coming.has(id)) {
         const m = this.s.db.get<{ project_id: string; type_key: string; fields: string }>('SELECT project_id, type_key, fields FROM items WHERE id = ? AND deleted_at IS NULL', id);
         const def = m && open.get(m.project_id)?.def;
-        coming.set(id, !!def && (meetingDate(def, { typeKey: m.type_key, fields: parseJson<FieldValues>(m.fields, {}) } as Item) ?? '') >= today);
+        // Jour inconnu : la rencontre peut être à venir, sa trace reste.
+        coming.set(id, !!def && (this.dayOf(m.project_id, def, { typeKey: m.type_key, fields: parseJson<FieldValues>(m.fields, {}) }) ?? today) >= today);
       }
       return coming.get(id)!;
     };
@@ -190,17 +242,23 @@ export class OldData {
         const project = open.get(r.project_id);
         const on = localDay(r.at);
         if (!project || !isOld(on, cutoff) || isComing(r.meeting_id) || wasShared(this.s.db, r.project_id)) return [];
-        return [{ id: r.id, label: r.subject, detail: `À ${parseJson<string[]>(r.recipients, []).join(', ')}`, projectId: r.project_id, projectName: project.name, on, via: 'send' }];
+        return [{ id: r.id, label: r.subject, detail: `À ${parseJson<string[]>(r.recipients, []).join(', ')}`, projectId: r.project_id, projectName: project.name, on, shared: false, via: 'send' }];
       });
   }
 
   private assistant(cutoff: string): Found[] {
+    const open = this.openProjects();
+    const held = new Set(this.s.db.all<{ id: string }>('SELECT project_id AS id FROM retention_holds').map((h) => h.id));
     return this.s.db
-      .all<{ id: string; question: string; at: string; project_id: string | null; name: string | null }>('SELECT a.id, a.question, a.at, p.id AS project_id, p.name FROM provider_answers a LEFT JOIN projects p ON p.id = a.scope_project_id WHERE a.deleted_at IS NULL')
+      .all<{ id: string; question: string; sources: string; at: string; project_id: string | null; name: string | null }>('SELECT a.id, a.question, a.sources, a.at, p.id AS project_id, p.name FROM provider_answers a LEFT JOIN projects p ON p.id = a.scope_project_id WHERE a.deleted_at IS NULL')
       .flatMap((r): Found[] => {
+        if (r.project_id !== null && !open.has(r.project_id)) return [];
+        // Question sur tous les projets : elle reste si elle cite un projet gelé.
+        const cited = parseJson<{ sources?: unknown }>(r.sources, {}).sources;
+        if (Array.isArray(cited) && cited.some((c: { projectId?: unknown } | null) => held.has(String(c?.projectId)))) return [];
         const on = localDay(r.at);
         const question = r.question.replace(/\s+/g, ' ').trim();
-        return isOld(on, cutoff) ? [{ id: r.id, label: question.length > QUESTION_SHOWN ? `${question.slice(0, QUESTION_SHOWN)}…` : question || 'Question sans texte', detail: '', projectId: r.project_id, projectName: r.name, on, via: 'answer' }] : [];
+        return isOld(on, cutoff) ? [{ id: r.id, label: question.length > QUESTION_SHOWN ? `${question.slice(0, QUESTION_SHOWN)}…` : question || 'Question sans texte', detail: '', projectId: r.project_id, projectName: r.name, on, shared: false, via: 'answer' }] : [];
       });
   }
 }

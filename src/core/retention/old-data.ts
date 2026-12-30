@@ -25,7 +25,7 @@ export interface OldDataWords {
 export const OLD_DATA_WORDS: Readonly<Record<OldDataKind, OldDataWords>> = {
   guests: {
     label: 'Invités d’un événement',
-    since: 'après le dernier jour du programme',
+    since: 'après le dernier jour du programme, ou après l’ajout de l’invité s’il est plus tardif',
     one: 'invité',
     many: 'invités',
     gone: 'La fiche de l’invité part, avec ses commentaires, ses pièces et ce que le Journal en disait. Pensez à garder d’abord le nombre de présents.',

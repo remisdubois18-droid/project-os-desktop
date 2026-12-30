@@ -22,6 +22,7 @@ function OldDataDialog({ kind, onClose, onChanged }: { kind: OldDataKind; onClos
   const [refused, setRefused] = useState<{ label: string; reason: string }[]>([]);
   const entries = list.data?.entries ?? [];
   const all = entries.length > 0 && picked.size === entries.length;
+  const shared = [...new Set(entries.flatMap((e) => (e.shared && picked.has(e.id) && e.projectName ? [`« ${e.projectName} »`] : [])))];
   const toggle = (id: string) =>
     setPicked((was) => {
       const next = new Set(was);
@@ -75,6 +76,11 @@ function OldDataDialog({ kind, onClose, onChanged }: { kind: OldDataKind; onClos
               </li>
             ))}
           </ul>
+        </div>
+      )}
+      {shared.length > 0 && (
+        <div className="banner banner-warning" role="status">
+          L’effacement vaut aussi chez toutes les personnes qui ont accès {shared.length > 1 ? 'aux projets partagés' : 'au projet partagé'} {shared.join(', ')}.
         </div>
       )}
       {!list.data && !list.error && <Spinner />}

@@ -1,8 +1,9 @@
 /** D-1430 : le lieu de la prise de vue quitte la photo ; tout le reste du fichier est gardé, et un fichier mal formé n'est pas touché. */
 import { describe, expect, it } from 'vitest';
 import { photoKind, photoPlaceRemoved, withoutPhotoPlace } from '../../src/core/documents/photo-place';
+import { inflateBounded } from '../../src/backend/util/photo-place';
 import { readPngChunks } from '../../src/core/diagrams/whiteboard-image';
-import { DEVICE, heic, jpeg, LAT_SECONDS, LON_SECONDS, motionTail, png, tiff, webp, XMP } from '../helpers/photo-lieu';
+import { DEVICE, heic, heifTable, jpeg, LAT_SECONDS, LON_SECONDS, motionTail, png, pngTexts, tiff, webp, XMP } from '../helpers/photo-lieu';
 
 const u32 = (v: number, little: boolean) => {
   const b = Buffer.alloc(4);
@@ -11,7 +12,7 @@ const u32 = (v: number, little: boolean) => {
   return b;
 };
 const clean = (bytes: Buffer) => {
-  const out = withoutPhotoPlace(bytes);
+  const out = withoutPhotoPlace(bytes, inflateBounded);
   return out === null ? null : Buffer.from(out);
 };
 /** Plus aucune trace du lieu, sous aucune forme. */
@@ -60,6 +61,42 @@ describe('lieu de la prise de vue', () => {
     expect([jpeg(null), png(tiff(true)), webp(tiff(true)), heic(tiff(true)), tiff(false), Buffer.from('%PDF-1.7 texte')].map((b) => photoKind(b))).toEqual(['jpeg', 'png', 'webp', 'heif', 'tiff', null]);
   });
 
+  it('HEIC et AVIF : bloc Exif sans en-tête, trouvé par la table du fichier', () => {
+    for (const inIdat of [false, true]) {
+      const before = heifTable(tiff(true), inIdat);
+      const out = clean(before)!;
+      expect(out.length).toBe(before.length);
+      expectNoPlace(out, true);
+      expect(out.toString('latin1')).toContain(DEVICE);
+      expect(clean(heifTable(tiff(false, 'none'), inIdat))).toBeNull();
+    }
+  });
+
+  it('PNG converti par un logiciel : lieu en textes, clairs ou compressés', () => {
+    const out = clean(pngTexts(tiff(true)))!;
+    // Un texte clair est vidé ; un texte compressé qui dit le lieu part ; les autres restent.
+    expect(readPngChunks(out).types).toEqual(['IHDR', 'tEXt', 'tEXt', 'zTXt', 'IDAT', 'IEND']);
+    expect(out.toString('latin1')).toContain('exif:Make\0Appareil');
+    expect(out.toString('latin1')).not.toContain('20.1');
+    expect(clean(out)).toBeNull();
+    expect(readPngChunks(clean(pngTexts(tiff(true, 'none')))!).types).toEqual(['IHDR', 'tEXt', 'tEXt', 'zTXt', 'zTXt', 'IDAT', 'IEND']);
+  });
+
+  it('XMP sans son enveloppe', () => {
+    const bare = `<rdf:RDF>${XMP.replace(/<\/?x:xmpmeta[^>]*>/g, '')}</rdf:RDF>`;
+    expectNoPlace(clean(jpeg(null, bare))!, true);
+  });
+
+  it('fichier piégé, plein de blocs Exif : lu sans attendre', () => {
+    const block = Buffer.from('Exif\0\0II*\0\x08\0\0\0', 'latin1');
+    const evil = Buffer.alloc(16e6, 1);
+    Buffer.from('\0\0\0\x18ftypheic', 'latin1').copy(evil);
+    for (let at = 40; at < evil.length - 40; at += 40) block.copy(evil, at);
+    const start = performance.now();
+    clean(evil);
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+
   it('rien à retirer : aucun lieu, un bloc GPS sans position, un autre fichier', () => {
     expect(clean(jpeg(null))).toBeNull();
     expect(clean(jpeg(tiff(true, 'none')))).toBeNull();
@@ -69,7 +106,7 @@ describe('lieu de la prise de vue', () => {
   });
 
   it('fichier coupé ou abîmé n’importe où : jamais d’erreur, jamais une autre taille', () => {
-    for (const whole of [jpeg(tiff(true), XMP, motionTail()), png(tiff(false)), webp(tiff(true)), heic(tiff(false)), tiff(true)]) {
+    for (const whole of [jpeg(tiff(true), XMP, motionTail()), png(tiff(false)), webp(tiff(true)), heic(tiff(false)), heifTable(tiff(true)), tiff(true)]) {
       for (let n = 0; n < whole.length; n++) {
         const cut = clean(whole.subarray(0, n));
         if (cut) expect(cut.length).toBe(n);
@@ -78,6 +115,13 @@ describe('lieu de la prise de vue', () => {
         const out = clean(bent);
         if (out) expect(out.length).toBe(whole.length);
       }
+    }
+    // Un texte compressé part en entier : ce PNG peut raccourcir, jamais grandir.
+    const texts = pngTexts(tiff(true));
+    for (let n = 0; n < texts.length; n++) {
+      const bent = Buffer.from(texts);
+      bent[n] = 0xff;
+      expect(clean(bent)?.length ?? 0).toBeLessThanOrEqual(texts.length);
     }
   });
 

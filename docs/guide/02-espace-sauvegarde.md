@@ -899,7 +899,7 @@ durée à quatre sortes de données, de 1 mois à 3 ans :
 
 | Données | La durée part |
 |---|---|
-| **Invités d’un événement** | du dernier jour du programme |
+| **Invités d’un événement** | du dernier jour du programme, ou du jour où l’invité a été ajouté s’il est plus tardif |
 | **Réponses aux sondages et aux formulaires** | de la clôture du sondage, ou de la réponse si la fiche créée est terminée |
 | **Courriels et invitations envoyés** | de l’envoi |
 | **Questions à l’assistant et ses réponses** | de la question |
@@ -913,15 +913,16 @@ Rien ne s’efface tout seul, et rien n’est coché d’avance.
 **Ne sont jamais proposés :**
 
 - un projet clos, gelé ou prêté ;
-- les invités d’un événement dont le programme n’a pas de date ;
+- les invités d’un événement dont le programme n’a pas de date, ou pas pour tous ses temps ;
 - la fiche d’un formulaire tant qu’elle n’est pas terminée ;
-- l’invitation à une réunion à venir ;
+- l’invitation à une réunion, à un événement ou à une formation à venir ;
 - les courriels d’un projet partagé avec votre équipe.
 
 **À savoir :**
 
 - L’effacement est définitif : il ne passe pas par la corbeille. Vos sauvegardes gardent ce qu’elles contenaient déjà.
 - Effacer un envoi retire ses destinataires et son objet de Project OS. Le message reste dans votre messagerie.
+- Dans un projet partagé, ce que vous effacez l’est chez tous ceux qui y ont accès.
 - Ces durées valent sur cet ordinateur.
 
 ### Photos jointes

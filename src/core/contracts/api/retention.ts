@@ -124,6 +124,8 @@ export interface OldDataEntry {
   projectName: string | null;
   /** Jour d'où part la durée. */
   on: string;
+  /** Projet partagé avec l'équipe : l'effacement y vaut pour tous. */
+  shared: boolean;
 }
 
 export interface OldDataList {

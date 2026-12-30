@@ -9,8 +9,8 @@
  * D-1245 : une fiche qui **décrit** la personne (invité, inscription, partie prenante, contact d'un fournisseur, réponse à un formulaire) est
  * montrée en entier, avec ses commentaires, ses pièces et son Journal ; d'une transcription, on montre ce que la personne a dit.
  *
- * D-1432 : les courriels et téléphones de ces fiches sont cherchés aussi. Une donnée trouvée ainsi n'est montrée que par le passage : une
- * adresse ou un numéro peut être partagé.
+ * D-1432 : les courriels et téléphones de ces fiches sont cherchés aussi, sauf ceux d'un service ou d'une autre personne. Une donnée trouvée
+ * ainsi n'est montrée que par le passage : une adresse ou un numéro peut être partagé sans qu'aucune fiche ne le dise.
  */
 import type { FieldValue, FieldValues } from '../../../core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
@@ -19,10 +19,10 @@ import { displayValue } from '../../../core/domain/fields';
 import { findState, findWorkflow } from '../../../core/domain/method-model';
 import { plural } from '../../../core/domain/text';
 import { journalActionText } from '../../../core/journal/action-labels';
-import { CONTACTS_MAX, contactMatcher, contactsOf, ownContactsOf, uniqueContacts, type ContactMatcher, type PersonContact } from '../../../core/people/contacts';
+import { CONTACTS_MAX, contactMatcher, contactsOf, isServiceBox, uniqueContacts, type ContactMatcher, type PersonContact } from '../../../core/people/contacts';
 import { groupTraces, nameMatcher, passagesAt, type NameMatcher, type PersonTrace, type PersonTraceGroup, type PersonTraces } from '../../../core/people/everything';
 import { saidInMinutes, saidInTranscript } from '../../../core/people/spoken';
-import { describesPerson } from '../../../core/people/subject';
+import { describesPerson, personFieldsOf } from '../../../core/people/subject';
 import type { SearchHit } from '../../../core/contracts/api/search';
 import type { PersonRecord } from '../../../core/contracts/api/people';
 import { PosError } from '../../../core/contracts/errors';
@@ -98,6 +98,8 @@ class Gatherer {
   private readonly reader: string;
   /** Courriels et téléphones lus dans les fiches qui la décrivent, ou donnés à la main (D-1432). */
   contacts: PersonContact[] = [];
+  /** Contacts portés par la fiche de quelqu'un d'autre : pas cherchés d'office. */
+  private readonly others = new Set<string>();
   private reached: ContactMatcher = contactMatcher([]);
 
   constructor(
@@ -129,19 +131,36 @@ class Gatherer {
   spot(row: Record<string, unknown>): void {
     const [title, raw] = [String(row.title), String(row.fields)];
     const known = this.subjects.has(row.id as string);
-    if (!known && !this.names.test(title) && !this.names.test(raw)) return;
+    const method = this.projects.get(row.project_id as string)?.method ?? null;
+    const typeKey = row.type_key as string;
+    const describesSomeone = personFieldsOf(method, typeKey) !== null;
+    if (!known && !describesSomeone && !this.names.test(title) && !this.names.test(raw)) return;
     const fields = (parsed(raw) ?? {}) as FieldValues;
-    if (!known && !describesPerson(this.projects.get(row.project_id as string)?.method ?? null, { typeKey: row.type_key as string, title, fields }, this.names)) return;
-    this.subjects.add(row.id as string);
-    for (const v of Object.values(fields)) if (typeof v === 'string') this.contacts.push(...ownContactsOf(v));
+    const own = known || describesPerson(method, { typeKey, title, fields }, this.names);
+    if (!own && !describesSomeone) return;
+    if (own) this.subjects.add(row.id as string);
+    for (const v of Object.values(fields)) if (typeof v === 'string') this.note(v, own);
+  }
+
+  private note(value: string, own: boolean): void {
+    if (own) this.contacts.push(...contactsOf(value));
+    else for (const c of contactsOf(value)) this.others.add(c.key);
+  }
+
+  /** Contacts à chercher d'office, et ceux qui restent de côté parce qu'ils sont aussi à d'autres. */
+  ownContacts(): { own: PersonContact[]; aside: PersonContact[] } {
+    const all = uniqueContacts(this.contacts);
+    const shared = (c: PersonContact) => isServiceBox(c) || this.others.has(c.key);
+    return { own: all.filter((c) => !shared(c)), aside: all.filter(shared) };
   }
 
   /** Contacts des autres fiches qui la décrivent : fournisseur, participant à une réunion. */
   spotContacts(s: WorkspaceSession): void {
     for (const x of s.db.all<{ name: string; other_names: string; contact: string; phone: string; email: string }>('SELECT name, other_names, contact, phone, email FROM suppliers_cards')) {
-      if ([x.name, x.other_names, x.contact].some((v) => this.designated(v))) this.contacts.push(...ownContactsOf(x.email), ...ownContactsOf(x.phone));
+      const own = [x.name, x.other_names, x.contact].some((v) => this.designated(v));
+      for (const v of [x.email, x.phone]) this.note(v, own);
     }
-    for (const x of s.db.all<{ name: string; email: string }>('SELECT name, email FROM meeting_participants WHERE email IS NOT NULL')) if (this.names.designates(x.name)) this.contacts.push(...ownContactsOf(x.email));
+    for (const x of s.db.all<{ name: string; email: string }>('SELECT name, email FROM meeting_participants WHERE email IS NOT NULL')) this.note(x.email, this.names.designates(x.name));
   }
 
   /** Contacts cherchés avec le nom ; à fixer avant de lire les tables. */
@@ -410,7 +429,8 @@ export async function gatherPerson(s: WorkspaceSession, people: readonly PersonR
     if (s.isClosed) throw new PosError('CONFLICT', CLOSED_MESSAGE);
   }
   g.spotContacts(s);
-  const contacts = uniqueContacts(given ?? g.contacts);
+  const { own, aside } = g.ownContacts();
+  const contacts = given === null ? own : uniqueContacts(given);
   g.reach(contacts.slice(0, CONTACTS_MAX));
   for (const t of tables) {
     for (const rows of scanPages(s.db, t)) {
@@ -441,5 +461,5 @@ export async function gatherPerson(s: WorkspaceSession, people: readonly PersonR
   for (const f of searchFiles.texts()) if (!seen.has(f.id)) g.file(f);
   const all = g.finish();
   const kept = exported ? all.filter((t) => !t.privateToStation) : all;
-  return { name: names[0]!, names, contacts: g.contacts.map((c) => c.shown), at: s.now(), total: kept.length, groups: groupTraces(kept, max), privateCount: all.filter((t) => t.privateToStation).length, missing: [...missingSentences(unread, cut), ...(contacts.length > CONTACTS_MAX ? [`Seuls ${CONTACTS_MAX} courriels et téléphones sur ${contacts.length} ont été cherchés.`] : [])] };
+  return { name: names[0]!, names, contacts: g.contacts.map((c) => c.shown), at: s.now(), total: kept.length, groups: groupTraces(kept, max), privateCount: all.filter((t) => t.privateToStation).length, missing: [...missingSentences(unread, cut), ...(given === null && aside.length > 0 ? [`Non cherché, car aussi à un service ou à une autre personne : ${aside.map((c) => c.shown).join(' ; ')}.`] : []), ...(contacts.length > CONTACTS_MAX ? [`Seuls ${CONTACTS_MAX} courriels et téléphones sur ${contacts.length} ont été cherchés.`] : [])] };
 }

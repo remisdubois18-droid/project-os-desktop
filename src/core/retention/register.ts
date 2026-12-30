@@ -25,10 +25,12 @@ export interface RegisterFacts {
   /** Responsable écrit dans la notice aux participants ; `null` : pas de notice. */
   controller: string | null;
   data: Record<RegisterData, boolean>;
-  passwordSet: boolean;
+  /** `remembered` : retenu sur cet ordinateur, l'Espace de travail s'ouvre sans le demander et ne se verrouille pas. */
+  password: 'none' | 'asked' | 'remembered';
   lockAfterMinutes: number | null;
   recoverySheet: boolean;
-  team: { members: number; projects: number } | null;
+  /** `place` : où l'équipe échange ; `null` : pas connu ici. */
+  team: { members: number; projects: number; place: 'folder' | 'server' | null } | null;
   /** Projets rangés dans leur propre dossier. */
   projectFolders: number;
   /** Services d'IA et de transcription activés. */
@@ -39,7 +41,8 @@ export interface RegisterFacts {
   recordings: RecordingSettings['retention'];
   closed: RetentionState['rule'];
   old: OldDataState['kinds'];
-  backups: { rhythm: ScheduleRhythmView; keep: number | null; destination: string } | null;
+  /** Nature du lieu, jamais son chemin : il peut porter le nom d'une personne. `synced` : service qui synchronise le dossier. */
+  backups: { rhythm: ScheduleRhythmView; keep: number | null; synced: string | null; network: boolean } | null;
   keepPhotoPlace: boolean;
 }
 
@@ -79,6 +82,11 @@ function soundRule(f: RegisterFacts, kind: 'audio' | 'transcript'): string {
   return `${retentionSpan(rule.days, rule.from)}${without}. ${rule.auto ? 'Effacement automatique, à l’ouverture de l’Espace de travail' : 'Effacement à lancer à la main'}`;
 }
 
+function backupPlace(b: NonNullable<RegisterFacts['backups']>): string {
+  if (b.synced !== null) return `dans un dossier synchronisé par ${b.synced}`;
+  return b.network ? 'dans un dossier en réseau [lequel, et qui l’administre]' : '[où : disque de l’ordinateur, disque externe, dossier en réseau]';
+}
+
 function durations(f: RegisterFacts): string[][] {
   const rows: string[][] = [];
   if (f.data.recordings || !retentionChoicePending(f.recordings)) rows.push(['Son des réunions', soundRule(f, 'audio')], ['Transcriptions', soundRule(f, 'transcript')]);
@@ -101,7 +109,7 @@ function durations(f: RegisterFacts): string[][] {
     'Sauvegardes',
     b === null
       ? '[aucune sauvegarde programmée sur cet ordinateur : dire où elles sont faites, et combien sont gardées]'
-      : `${b.rhythm.kind === 'daily' ? 'Chaque jour' : `Chaque ${DAYS[b.rhythm.day - 1]}`}, dans ${b.destination}. ${b.keep === null ? 'Toutes sont gardées [nombre à décider]' : plural(b.keep, 'dernière gardée', 'dernières gardées')}`,
+      : `${b.rhythm.kind === 'daily' ? 'Chaque jour' : `Chaque ${DAYS[b.rhythm.day - 1]}`}, ${backupPlace(b)}. ${b.keep === null ? 'Toutes sont gardées [nombre à décider]' : plural(b.keep, 'dernière gardée', 'dernières gardées')}`,
   ]);
   rows.push(['Fichiers remis à la main', '[règle de votre organisation : Project OS ne peut pas les effacer]']);
   return rows;
@@ -125,6 +133,13 @@ export function registerBlocks(f: RegisterFacts): RegisterBlock[] {
     ...f.services.filter((s) => s.place.zone !== 'station').map((s) => ({ name: s.label, place: s.place })),
     ...f.readers.map((r) => READERS[r.app]),
   ];
+  const outsideEu = outside.filter((o) => o.place.zone !== 'eu');
+  // Leur pays n'est pas connu de Project OS : toujours à vérifier, même quand un service d'IA est déjà nommé.
+  const toCheck = [
+    f.connections.length > 0 && 'les outils reliés',
+    f.team !== null && 'le lieu d’échange de l’équipe',
+    f.backups !== null && f.backups.synced !== null && `${f.backups.synced}, pour les sauvegardes`,
+  ].filter((x) => x !== false);
   const unused = [
     f.services.length === 0 && 'service d’IA ou de transcription',
     f.readers.length === 0 && 'lecture par l’application Claude ou ChatGPT',
@@ -150,7 +165,7 @@ export function registerBlocks(f: RegisterFacts): RegisterBlock[] {
 
     heading('Qui peut lire les données'),
     bullet('Les personnes qui ouvrent l’Espace de travail sur leur ordinateur.'),
-    ...(f.team ? [bullet(`Les ${plural(f.team.members, 'membre', 'membres')} de l’équipe, selon l’accès donné dans chaque projet (${plural(f.team.projects, 'projet partagé', 'projets partagés')}). Les administrateurs voient aussi les demandes et les arbitrages du portefeuille.`)] : []),
+    ...(f.team ? [bullet(`Les ${plural(f.team.members, 'membre', 'membres')} de l’équipe, selon l’accès donné dans chaque projet (${plural(f.team.projects, 'projet partagé', 'projets partagés')}). Les administrateurs voient aussi les demandes et les arbitrages du portefeuille.`), bullet(`Le lieu d’échange de l’équipe${f.team.place === null ? '' : f.team.place === 'server' ? ', un petit serveur' : ', un dossier partagé'} [où, et qui l’administre]. Ce qui y passe est chiffré.`)] : []),
     ...(f.projectFolders > 0 ? [bullet(`Toute personne qui a accès au dossier d’un projet (${plural(f.projectFolders, 'projet a son dossier', 'projets ont leur dossier')}). Elle y lit les documents, les pièces jointes et les comptes rendus validés sans Project OS.`)] : []),
     ...f.services.map((s) => bullet(`${s.label}, ${s.transcription ? 'transcription' : 'assistant'}. ${processingLines(s.place).join(' ')}`)),
     ...f.readers.map((r) => bullet(`L’application ${READERS[r.app].name}, pour ${plural(r.projects, 'projet choisi', 'projets choisis')}. ${processingLines(READERS[r.app].place).join(' ')}`)),
@@ -159,9 +174,10 @@ export function registerBlocks(f: RegisterFacts): RegisterBlock[] {
     ...(outside.length > 0 ? [text(`Pays et contrats des services ci-dessus. ${PROCESSING_CAVEAT}`)] : []),
 
     heading('Envoi hors de l’Union européenne'),
-    ...(outside.some((o) => o.place.zone !== 'eu')
-      ? outside.filter((o) => o.place.zone !== 'eu').map((o) => bullet(`${o.name} : ${o.place.zone === 'us' || o.place.zone === 'china' ? o.place.country : 'selon l’adresse ou la région choisie'}. [Garantie prévue par le contrat.]`))
-      : [text(`Aucun par un service d’IA${f.connections.length > 0 ? '. [Outils reliés : à vérifier pour chacun.]' : ' ni par un outil relié sur cet ordinateur.'}`)]),
+    ...(outsideEu.length > 0
+      ? outsideEu.map((o) => bullet(`${o.name} : ${o.place.zone === 'us' || o.place.zone === 'china' ? o.place.country : 'selon l’adresse ou la région choisie'}. [Garantie prévue par le contrat.]`))
+      : [text(`Aucun par un service d’IA${f.connections.length > 0 ? '' : ' ni par un outil relié'} sur cet ordinateur.`)]),
+    ...(toCheck.length > 0 ? [text(`À vérifier aussi : ${toCheck.join(' ; ')}. [Pays, et garantie prévue par le contrat.]`)] : []),
 
     heading('Combien de temps'),
     { kind: 'table', columns: ['Données', 'Durée'], rows: durations(f) },
@@ -172,8 +188,12 @@ export function registerBlocks(f: RegisterFacts): RegisterBlock[] {
 
     heading('Comment les données sont protégées'),
     bullet('La base, le son, les transcriptions, les anciennes versions et les fichiers importés sont chiffrés sur l’ordinateur. Les sauvegardes aussi.'),
-    bullet(f.passwordSet ? 'L’Espace de travail a un mot de passe.' : '[L’Espace de travail n’a pas de mot de passe : toute personne qui ouvre la session Windows peut le lire. À décider.]'),
-    ...(f.passwordSet ? [bullet(f.lockAfterMinutes === null ? '[Il ne se verrouille pas tout seul. À décider.]' : `Il se verrouille après ${plural(f.lockAfterMinutes, 'minute', 'minutes')} sans activité.`)] : []),
+    bullet({
+      none: '[L’Espace de travail n’a pas de mot de passe : toute personne qui ouvre la session Windows peut le lire. À décider.]',
+      asked: 'L’Espace de travail demande son mot de passe à l’ouverture.',
+      remembered: '[Cet ordinateur retient le mot de passe de l’Espace de travail : toute personne qui ouvre la session Windows peut le lire. À décider.]',
+    }[f.password]),
+    ...(f.password === 'asked' ? [bullet(f.lockAfterMinutes === null ? '[Il ne se verrouille pas tout seul. À décider.]' : `Il se verrouille après ${plural(f.lockAfterMinutes, 'minute', 'minutes')} sans activité.`)] : []),
     ...(f.recoverySheet ? [bullet('Une clé de secours imprimée ouvre tout l’Espace de travail. [Où elle est rangée, et qui peut la prendre.]')] : []),
     ...(outside.length > 0 ? [bullet('Avant l’envoi d’un texte à une IA en ligne, les noms, coordonnées, mentions de santé et mots de passe reconnus sont masqués. Une voix ne peut pas l’être.')] : []),
     ...(f.readers.length > 0 ? [bullet('La lecture par l’application Claude ou ChatGPT est masquée aussi, mais sans aperçu.')] : []),
