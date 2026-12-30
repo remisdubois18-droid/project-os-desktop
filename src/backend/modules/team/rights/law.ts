@@ -267,6 +267,6 @@ function isKnownTo(state: TeamState, lot: JudgedLot, deviceId: string): boolean 
 function standing(state: TeamState, ref: TeamOpRef): string {
   const verdict = lotAuthor(state, ref);
   if (!verdict.ok) return verdict.reason;
-  const { projects, names, otherNames, ...rest } = verdict.author;
-  return JSON.stringify({ ...rest, projects: [...projects].sort(([a], [b]) => (a < b ? -1 : 1)), names: [...names].sort(), otherNames: [...otherNames].sort() });
+  const { projects, names, otherNames, members, ...rest } = verdict.author;
+  return JSON.stringify({ ...rest, projects: [...projects].sort(([a], [b]) => (a < b ? -1 : 1)), names: [...names].sort(), otherNames: [...otherNames].sort(), members: [...members].sort() });
 }
