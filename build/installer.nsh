@@ -339,6 +339,9 @@ UninstPage custom un.posSettingsPage un.posSettingsLeave
   StrCpy $posList "$PLUGINSDIR\fichiers.txt"
   StrCpy $posAside "$PLUGINSDIR\ancien"
   StrCpy $posSecure "0"
+  ${If} $installMode == "all" ; mêmes contrôles que l'installateur
+    StrCpy $posSecure "1"
+  ${EndIf}
   ${If} ${isUpdated} ; lancé par l'installateur d'une version plus ancienne
     Call un.posMoveOut ; tout ou rien : un fichier tenu par un autre logiciel laisse la version en place
     ${If} $posProblem != ""
