@@ -452,6 +452,30 @@ export function syncDirectory(dir: string): void {
 }
 
 /**
+ * Attend que ce qui vient d'être renommé ou créé dans `dir` soit sur le disque, avant de dire une opération faite (D-1281). Windows ne
+ * synchronise pas un dossier : un petit fichier y est écrit jusqu'au disque, puis retiré. NTFS inscrit ses changements dans l'ordre, le
+ * renommage d'avant part donc avec lui (déduit de son fonctionnement, non essayé sur une vraie coupure). Refus : rien n'échoue, le contenu,
+ * lui, est déjà sur le disque.
+ */
+export function settleRename(dir: string, platform: NodeJS.Platform = process.platform): void {
+  if (platform !== 'win32') return syncDirectory(dir);
+  const witness = temporaryFor(join(dir, '.project-os'));
+  try {
+    sweepLeftovers(dir);
+    const fd = openSync(witness, 'wx', 0o600);
+    try {
+      writeFileSync(fd, 'Project OS');
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+  } catch {
+    /* dossier où rien ne s'écrit : voir ci-dessus */
+  }
+  removeTemporary(witness);
+}
+
+/**
  * Refus passagers du retrait d'un dossier de travail (fichier tout juste écrit ouvert par l'antivirus ou l'indexation,
  * poignée d'un processus fils pas encore relâchée) : repris. Même liste que `station.ts` (`LOCKED`).
  */

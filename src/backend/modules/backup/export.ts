@@ -11,23 +11,27 @@
  * (`decryptPayload`, tests, consommateurs tiers) restent compatibles.
  */
 import { createHash } from 'node:crypto';
-import { closeSync, fsyncSync, openSync, statSync, writeSync } from 'node:fs';
+import { closeSync, fsyncSync, openSync, readSync, statSync, writeSync } from 'node:fs';
+import { basename } from 'node:path';
 import type { ExportResult } from '../../../core/contracts/api/backup';
 import type { Change, HistoryEvent, Item, Link, LinkEnd, MethodVersionRecord, Project, Proposal } from '../../../core/contracts/entities';
 import type { StateCategory } from '../../../core/contracts/method';
 import { isSecretRow } from '../../workspace/recovery-file';
 import type { WorkspaceSession } from '../../workspace/session';
-import { quoteIdent } from '../../db/sqlite';
+import { quoteIdent, type Db } from '../../db/sqlite';
 import { fsErrorMessage } from '../../../core/backup/errors';
 import { PosError } from '../../../core/contracts/errors';
 import { streamExportFile, type ExportTarget, type ExportWritten } from '../../util/export-target';
+import { isDiskFull } from '../../util/errors';
 import { parseJson } from '../../util/json';
 import { buildExportAnonymizer, type ExportAnonymizer } from './anonymize';
-import { isWhole, keptContentsOf } from '../../workspace/kept-contents';
+import { isWhole, keptContentsOf, type KeptContents } from '../../workspace/kept-contents';
+import { workspacePaths } from '../../workspace/layout';
 import { listManagedFiles, storedDocuments } from './archive';
+import { newStationWork, requireRoom } from './away';
 import { PosencEncryptor, PosencSink, type PosencKind } from './crypto';
-import { throwIfAborted, yieldToLoop, type RunControl } from './operation';
-import { readRangeChunks } from './stream-zip';
+import { finishTemp, throwIfAborted, yieldToLoop, type RunControl } from './operation';
+import { frozenCopy } from './snapshot';
 
 export const EXPORT_FORMAT = 'project-os/export';
 export const EXPORT_FORMAT_VERSION = 1;
@@ -137,6 +141,8 @@ function otherTables(s: WorkspaceSession): TableDump[] {
 
 /** Taille d'une page de lignes lues par table (export en flux : mémoire bornée à une page). */
 const TABLE_ROW_PAGE = 500;
+/** Place d'une ligne dans sa table, lue avec elle ; jamais écrite dans l'export (`toDumpRow` ne prend que les colonnes de la table). */
+const ROW_AT = 'project-os:rowid';
 
 /**
  * Variante en flux de `otherTables` : même ordre (nom de table, `rowid`), mêmes lignes transformées,
@@ -149,10 +155,13 @@ function* otherTablesStreaming(s: WorkspaceSession): Generator<TableSection> {
     const quoted = quoteIdent(t.name);
     const columns = s.db.all<{ name: string }>(`PRAGMA table_info(${quoted})`).map((c) => c.name);
     const rows = function* (): Generator<Record<string, unknown>> {
-      for (let offset = 0; ; offset += TABLE_ROW_PAGE) {
-        const page = s.db.all<Record<string, unknown>>(`SELECT * FROM ${quoted} ORDER BY rowid LIMIT ? OFFSET ?`, TABLE_ROW_PAGE, offset);
+      // Reprise après la dernière ligne lue, jamais au rang suivant : une ligne n'est ni sautée ni relue, et la fin ne se paie pas plus cher.
+      for (let after: unknown = null; ; ) {
+        const [where, from] = after === null ? ['', []] : ['WHERE rowid > ?', [after]];
+        const page = s.db.all<Record<string, unknown>>(`SELECT rowid AS ${quoteIdent(ROW_AT)}, * FROM ${quoted} ${where} ORDER BY rowid LIMIT ?`, ...from, TABLE_ROW_PAGE);
         for (const row of page) if (!isSecretRow(t.name, row)) yield toDumpRow(columns, row);
         if (page.length < TABLE_ROW_PAGE) return;
+        after = page[page.length - 1]![ROW_AT];
       }
     };
     yield { name: t.name, columns, rows: rows() };
@@ -512,6 +521,150 @@ async function writeExportDocument(
 const ANONYMIZATION_DOC =
   'Export anonymisé (EC-61 bis) : les identifiants et les noms des comptes autres que celui de l’exportateur sont remplacés par des pseudonymes stables — « Personne 1 », « Personne 2 »… — identiques dans tout le document (sections structurées et tables ligne à ligne, textes libres compris). Les adresses électroniques (destinataires des courriels envoyés, adresses des comptes, identifiants de connexion, adresses citées dans un texte) sont remplacées par des adresses fictives « personne-N » du domaine réservé anonyme.invalid : la même adresse reçoit partout la même adresse fictive, avec le numéro de sa personne quand elle est connue. Le libellé d’un compte de courriel ou d’une connexion reçoit lui aussi un pseudonyme. Sont retirés (valeur vide) : le montant du taux d’une personne, l’empreinte de son nom, et les paramètres des opérations du journal du poste restées sur ce poste (propres au poste, interrompues ou en attente d’envoi). Toute chaîne du document est traitée, quelle que soit sa clé : une valeur de structure (nom d’une table ou d’une colonne, clé d’un type, état) égale à un nom relevé est remplacée elle aussi, de même qu’un segment d’un identifiant technique égal à ce nom (avec le titre « people », « people_aliases » devient « Personne N_aliases »). Les clés des objets suivent la même règle : une clé qui porte un nom relevé est remplacée ; si deux clés d’un même objet tombent sur le même texte, la deuxième reçoit le suffixe « (2) », la suivante « (3) » (dans un JSON rangé en texte, elles portent le même texte, sans suffixe). Un nom relevé est remplacé entre bornes de mot. Un nom de plusieurs mots (nom, titre ou libellé) l’est quelle que soit sa casse et quel que soit le blanc entre ses mots : espace, espace insécable, tabulation, retour à la ligne réel ou échappé (« \\n ») — quarante au plus ; un nom d’un seul mot, un nombre et un identifiant le sont dans leur écriture exacte (même casse, mêmes blancs : un numéro de téléphone relevé « 04 65 71 55 55 » reste s’il est écrit avec d’autres espaces) ; l’identifiant technique d’un compte est aussi remplacé écrit tout en majuscules. Un titre ou un libellé fait de mots courants fait remplacer ces mots partout où ils se suivent, quelle que soit leur casse. Une autre casse du nom d’un compte, écrite là où l’on désigne une personne ou dans le titre d’une partie prenante, reçoit le numéro de ce compte ; rangée à part dans la liste des personnes ou dans les jours de travail, elle garde son propre numéro. Un nom est remplacé aussi : juste après une élision — l’, d’, j’, m’, n’, s’, t’, c’, qu’, jusqu’, lorsqu’, puisqu’, quoiqu’, presqu’, quelqu’, toutes casses, apostrophe droite, courbe ou U+02BC, l’élision restant écrite (« d’Personne 2 ») ; entre apostrophes, quand l’apostrophe ouvrante suit un non-mot (« ‘Personne 2’ ») ; suivi d’une apostrophe puis d’un non-mot ou de « s » en fin de mot (« Personne 2’s ») ; collé derrière ou devant « _ » ou « - » (« CR_Personne 2.docx », « Personne 2-v2.docx ») ; juste après un échappement d’un JSON rangé en texte (« \\n », « \\t »…), élision ou apostrophe ouvrante comprises. Suivi d’une apostrophe puis d’un autre mot, il reste. Un nom relevé qui commence à l’intérieur d’un autre est remplacé lui aussi, le blanc entre les deux gardé. Un nombre relevé est remplacé collé à « _ », jamais collé à « - », devant ou derrière. Un nombre servant d’identifiant ou de libellé n’est jamais remplacé comme valeur nue d’un JSON (JSON entier, ou objet JSON écrit dans un texte, dans la limite de 200 lectures par texte, lectures qui n’aboutissent pas comprises), ni dans le port d’une adresse (« ://hôte:port », « hôte.à.point:port », « localhost:port »), ni dans un montant (un ou deux chiffres après la virgule ou le point — limite : dans une liste de matricules, « 104233,12 » est lu comme un montant et le matricule reste ; €, k€, M€, EUR, euro, euros, $, £, CHF, USD, GBP, HT, TTC ou % derrière ; €, $, £, CHF, USD, GBP ou EUR devant), ni — pour un nombre de quatre chiffres — dans une date de l’une de ces formes : jj/mm/aaaa, aaaa/mm/jj (aussi avec des points), mois en toutes lettres ou abrégé avec ou sans point devant l’année (« 19 novembre 2026 », « 19 nov. 2026 », « Sept. 2026 »), mm/aaaa (« 11/2026 »), aaaa/aaaa (« 2025/2026 »), trimestre « T1 » à « T4 » devant l’année (« T4 2026 »), avec une à trois espaces, aaaa/mm (« 2026/11 », année 19xx ou 20xx), aaaa–aaaa avec un tiret demi-cadratin sans espace (« 2026–2027 »), aaaa_mm_jj et jj_mm_aaaa (« export_2026_11_19.json », année 19xx ou 20xx, mois de 1 à 12, jour de 1 à 31 ; aaaa_mm seul n’est pas reconnu) ; mm/aaaa, aaaa/aaaa, aaaa/mm et aaaa–aaaa ne sont pas reconnus dans un chemin. Une chaîne d’un JSON exactement égale à ce nombre est remplacée. Le titre d’une partie prenante est remplacé partout où il est écrit, quelle que soit sa forme (nom d’une personne ou d’un groupe), sous le même pseudonyme ; un titre fait d’un seul signe, d’un nombre d’un à trois chiffres, d’un mot réservé (« true », « false », « null ») ou d’un petit mot courant n’est remplacé que là où il sert de titre ; un titre qui est « Project OS », un identifiant technique (UUID) ou le nom de l’exportateur n’est pas relevé comme un nom. Le compte exportateur garde son nom : ce nom reste entier même si l’un de ses mots est par ailleurs un nom ou un titre relevé — quelle que soit sa casse et quel que soit le blanc entre ses mots s’il en a plusieurs, dans son écriture exacte s’il n’en a qu’un. Ne sont pas protégés : ce mot écrit seul, le nom collé à « - » (devant ou derrière), ses mots écrits dans un autre ordre, et le nom à cheval sur un nom relevé qui commence plus à gauche. La correspondance n’est pas réversible depuis ce seul fichier.';
 
+/* ------------------------------------------------------------------ un seul instant (D-1280) */
+
+interface ManagedFile {
+  rel: string;
+  abs: string;
+  size: number;
+  mtimeMs: number;
+}
+
+/** Ce que l'export lit : la base figée, et la liste des fichiers relevée dans le même pas. */
+interface Frozen {
+  s: WorkspaceSession;
+  managed: ManagedFile[];
+  /** Documents gardés chiffrés (D-500), sous le nom que la base leur donne ; `there` : leur contenu était présent. */
+  kept: { rel: string; sha256: string; there: boolean }[];
+  close(): void;
+}
+
+async function freeze(s: WorkspaceSession, ctl: RunControl | undefined): Promise<Frozen> {
+  const directory = s.info.directory;
+  ctl?.onProgress?.({ phase: 'Instantané de la base', doneBytes: 0, totalBytes: 0, currentEntry: null });
+  requireRoom(statSync(workspacePaths(directory).db).size, 'préparer l’export');
+  const work = newStationWork('export des données');
+  let db: Db | null = null;
+  const close = () => {
+    db?.close();
+    finishTemp(work);
+  };
+  try {
+    const contents = keptContentsOf(s.db);
+    const copy = await frozenCopy(
+      { db: s.db, directory, isClosed: () => s.isClosed },
+      work,
+      (frozen) => ({
+        s: s.onFrozenCopy(frozen),
+        managed: listManagedFiles(directory).flatMap((f): ManagedFile[] => {
+          const at = statSync(f.abs, { throwIfNoEntry: false });
+          return at ? [{ ...f, size: at.size, mtimeMs: at.mtimeMs }] : [];
+        }),
+        kept: contents === null ? [] : storedDocuments(s.db).map(({ rel, sha256 }) => ({ rel, sha256, there: contents.find(sha256) !== null })),
+      }),
+      ctl,
+    );
+    db = copy.db;
+    return { ...copy.seen, close };
+  } catch (e) {
+    close();
+    // La copie est sur ce poste : ni le disque de l'Espace de travail ni celui de la destination n'y est pour quelque chose.
+    if (isDiskFull(e)) throw new PosError('VALIDATION', 'Il manque de la place sur ce poste pour préparer l’export. Rien n’a été écrit. Libérez de la place, puis réessayez.', { code: 'ENOSPC', stationFull: true });
+    throw explainWriteFailure(e, 'L’export n’a pas pu être préparé sur ce poste.');
+  }
+}
+
+/** Le fichier n'est plus celui du relevé : modifié, remplacé ou retiré depuis. */
+class FileMoved extends Error {
+  constructor(readonly rel: string) {
+    super(rel);
+  }
+}
+
+const HASH_CHUNK = 256 * 1024;
+
+/** Empreinte d'un fichier du relevé, lu en entier. */
+async function hashOf(f: ManagedFile, step: (bytes: number) => Promise<void>): Promise<string> {
+  const h = createHash('sha256');
+  try {
+    const fd = openSync(f.abs, 'r');
+    try {
+      const block = Buffer.allocUnsafe(HASH_CHUNK);
+      for (let read = 0; ; ) {
+        const n = readSync(fd, block, 0, block.length, null);
+        read += n;
+        if (read > f.size || (n === 0 && read < f.size)) throw new FileMoved(f.rel);
+        if (n === 0) break;
+        h.update(block.subarray(0, n));
+        await step(n);
+      }
+    } finally {
+      closeSync(fd);
+    }
+    const now = statSync(f.abs, { throwIfNoEntry: false });
+    if (now?.size !== f.size || now.mtimeMs !== f.mtimeMs) throw new FileMoved(f.rel);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') throw new FileMoved(f.rel);
+    throw e instanceof FileMoved ? e : explainWriteFailure(e, `Le fichier « ${basename(f.rel)} » n’a pas pu être lu.`);
+  }
+  return h.digest('hex');
+}
+
+/** Inventaire des fichiers du relevé. `known` : empreintes déjà calculées, gardées d'un essai à l'autre. */
+async function inventory(frozen: Frozen, contents: KeptContents | null, known: Map<string, string>, ctl: RunControl | undefined): Promise<ExportSections['files']> {
+  const files: ExportSections['files'] = [];
+  const total = frozen.managed.reduce((n, f) => n + f.size, 0);
+  let done = 0;
+  for (const f of frozen.managed) {
+    const mark = JSON.stringify([f.rel, f.size, f.mtimeMs]);
+    let sha256 = known.get(mark);
+    if (sha256 === undefined) {
+      const before = done;
+      sha256 = await hashOf(f, async (bytes) => {
+        done += bytes;
+        ctl?.onProgress?.({ phase: 'Inventaire des fichiers', doneBytes: done, totalBytes: total, currentEntry: f.rel });
+        await yieldToLoop();
+        throwIfAborted(ctl);
+      });
+      done = before;
+      known.set(mark, sha256);
+    }
+    done += f.size;
+    files.push({ path: f.rel, size: f.size, sha256 });
+  }
+  if (contents === null) return files;
+  // Abîmé, ou déjà absent au moment du relevé, un document gardé n'y est pas.
+  for (const d of frozen.kept) {
+    throwIfAborted(ctl);
+    if (!d.there) continue;
+    if (!known.has(d.sha256) && (await isWhole(contents, d.sha256))) known.set(d.sha256, d.sha256);
+    const now = contents.find(d.sha256);
+    if (now === null) throw new FileMoved(d.rel);
+    if (known.has(d.sha256)) files.push({ path: d.rel, size: now.size, sha256: d.sha256 });
+  }
+  return files;
+}
+
+/** Un fichier enregistré ou effacé pendant l'inventaire fait reprendre un instantané ; au-delà, la personne recommence plus tard. */
+const FREEZE_TRIES = 3;
+
+async function freezeWithFiles(s: WorkspaceSession, ctl: RunControl | undefined): Promise<Frozen & { files: ExportSections['files'] }> {
+  const known = new Map<string, string>();
+  const contents = keptContentsOf(s.db);
+  for (let n = 1; ; n++) {
+    const frozen = await freeze(s, ctl);
+    try {
+      return { ...frozen, files: await inventory(frozen, contents, known, ctl) };
+    } catch (e) {
+      frozen.close();
+      if (!(e instanceof FileMoved)) throw e;
+      if (n === FREEZE_TRIES) {
+        throw new PosError('CONFLICT', `Le fichier « ${basename(e.rel)} » a changé pendant l’export. Rien n’a été écrit. Fermez-le s’il est ouvert, puis recommencez.`, { path: e.rel });
+      }
+    }
+  }
+}
+
 /**
  * Écrit l'export à la destination contrôlée par l'appelant (`prepareExportTarget`, décision R-41 : jamais dans
  * l'espace ; remplacement atomique seulement s'il a été confirmé, `CONFLICT` sinon).
@@ -539,31 +692,28 @@ export async function exportData(
    */
   encryption: { password: string } | null,
 ): Promise<ExportResult> {
+  // Tout se lit au même instant : ce que la personne change pendant l'export y est en entier ou pas du tout (D-1280).
+  // L'Espace de travail fermé en chemin arrête l'export : le Journal ne pourrait plus dire qu'il a eu lieu.
+  const run: RunControl = { ...ctl, isClosed: () => s.isClosed };
+  const frozen = await freezeWithFiles(s, run);
+  try {
+    return await writeFrozen(frozen.s, frozen.files, target, run, privacy, encryption);
+  } finally {
+    frozen.close();
+  }
+}
+
+async function writeFrozen(
+  s: WorkspaceSession,
+  files: ExportSections['files'],
+  target: ExportTarget,
+  ctl: RunControl | undefined,
+  privacy: { anonymizeOthers?: boolean } | undefined,
+  encryption: { password: string } | null,
+): Promise<ExportResult> {
   const methods = s.methods.list({ includeDrafts: true }).map((m) => s.methods.get(m.key, m.version));
   // Les projets supprimés y sont aussi (A5) : supprimer n'efface rien, l'export complet garde tout.
   const projects = s.projects.list({ deleted: 'include' }).map(({ counts: _c, methodName: _m, ...p }) => p);
-  // Inventaire des fichiers : empreintes calculées par blocs (mémoire bornée), en rendant la main entre deux blocs.
-  const files: { path: string; size: number; sha256: string }[] = [];
-  const managed = listManagedFiles(s.info.directory).map((f) => ({ ...f, size: statSync(f.abs).size }));
-  const total = managed.reduce((n, f) => n + f.size, 0);
-  let done = 0;
-  for (const f of managed) {
-    const h = createHash('sha256');
-    for (const chunk of readRangeChunks(f.abs, 0, f.size)) {
-      h.update(chunk);
-      done += chunk.length;
-      ctl?.onProgress?.({ phase: 'Inventaire des fichiers', doneBytes: done, totalBytes: total, currentEntry: f.rel });
-      await yieldToLoop();
-      throwIfAborted(ctl);
-    }
-    files.push({ path: f.rel, size: f.size, sha256: h.digest('hex') });
-  }
-  // Documents gardés chiffrés (D-500) : même inventaire, sous le nom que la base leur donne. Abîmé, un fichier n'y est pas.
-  const contents = keptContentsOf(s.db);
-  for (const d of contents === null ? [] : storedDocuments(s.db)) {
-    throwIfAborted(ctl);
-    if (await isWhole(contents!, d.sha256)) files.push({ path: d.rel, size: contents!.find(d.sha256)!.size, sha256: d.sha256 });
-  }
   // EC-61 bis : l'annuaire des pseudonymes exige le balayage complet des données lues — les sections
   // sont alors matérialisées (volume des données, jamais le document sérialisé).
   const anonymize = privacy?.anonymizeOthers === true;
@@ -621,6 +771,7 @@ export async function exportData(
       transform,
       ctl,
     );
+    throwIfAborted(ctl);
   };
   const failure = 'Impossible d’écrire l’export à l’emplacement choisi.';
   const written = encryption !== null ? await writePosencExport(target, 'export', encryption.password, failure, produce) : await writePlainExport(target, failure, produce);
