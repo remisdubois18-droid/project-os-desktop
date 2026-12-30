@@ -29,7 +29,7 @@ import type { WorkCalendar } from '../domain/workdays';
 import { formatAmount, formatMoney } from '../finance/format';
 import { unknownRemainingText } from '../timesheets/summary';
 import { ADDED_PIECES_TITLE, pieceLines, type ReportDeckInput } from './deck';
-import { sinceLastReport, type ReportScope } from './since';
+import { sinceLastReport, type PreviousPoint, type ReportScope } from './since';
 import { weatherText } from './weather';
 
 /** Repli dit quand les jours de travail de l'équipe ne se lisaient pas (S07-b) : ligne ajoutée après les écarts. */
@@ -119,7 +119,7 @@ export interface ReportValuesInput {
   /** Portée gardée avec le cliché (`null` : tout le projet). */
   scope?: ReportScope;
   /** Point précédent (cliché réduit de même, portée gardée), ou `null` pour le premier point. */
-  previous: { reportDate: string; snapshot: readonly ReportSnapshotItem[]; scope?: ReportScope } | null;
+  previous: PreviousPoint | null;
   /** Lignes d'écarts déjà mises en phrases ; `null` : aucune section d'écarts lue (variable absente). */
   gaps: string[] | null;
 }

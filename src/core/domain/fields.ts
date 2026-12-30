@@ -5,7 +5,7 @@
 import type { FieldValue, FieldValues } from '../contracts/entities';
 import type { Issue } from '../contracts/errors';
 import type { FieldDef } from '../contracts/method';
-import { isIsoDate } from './dates';
+import { isIsoDate, toIsoDate } from './dates';
 import { clearDependents } from './field-rules';
 import { formatNumber, formatPlainNumber, isFormattedNumber, numberBounds, textFormatIssue, withoutUnit } from './number-format';
 import { amountToReview, definitionsFor } from './signed-amount';
@@ -154,11 +154,17 @@ export function applyFieldPatch(defs: FieldDef[], current: FieldValues, patch: R
   return { values: clearDependents(defs, current, values, new Set(Object.keys(patch))), issues };
 }
 
+/** Valeur par défaut d'un champ « date » : le jour de la création (D-1377). */
+export const TODAY = 'today';
+export const startsToday = (def: Pick<FieldDef, 'type' | 'defaultValue'>): boolean => def.type === 'date' && def.defaultValue === TODAY;
+/** Valeur de départ d'un champ, celle qu'un élément créé maintenant reçoit ; `undefined` : aucune. */
+export const startValue = (def: Pick<FieldDef, 'type' | 'defaultValue'>, today = toIsoDate(new Date())): unknown => (startsToday(def) ? today : def.defaultValue);
+
 /** Valeurs initiales d'un nouvel objet : valeurs par défaut de la définition puis saisie. */
 export function initialFieldValues(defs: FieldDef[], input: Record<string, unknown> = {}): NormalizeResult {
   const defaults: Record<string, unknown> = {};
   for (const def of defs) {
-    if (def.defaultValue !== undefined && !(def.key in input)) defaults[def.key] = def.defaultValue;
+    if (def.defaultValue !== undefined && !(def.key in input)) defaults[def.key] = startValue(def);
   }
   return applyFieldPatch(defs, {}, { ...defaults, ...input });
 }

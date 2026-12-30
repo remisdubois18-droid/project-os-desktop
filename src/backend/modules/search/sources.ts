@@ -51,6 +51,11 @@ export const SEARCH_SOURCES: readonly SearchSource[] = [
   { table: 'runsheet_steps', owner: 'runsheets', columns: ['id', 'runsheet_id', 'project_id', 'title', 'details', 'assignee', 'note', 'ended_at', 'decision'] },
   // D-1074 : ce qui s'est dit en réunion (texte de chaque enregistrement, dernière version gardée).
   { table: 'recording_transcripts', owner: 'recordings', columns: ['id', 'recording_id', 'meeting_id', 'project_id', 'version', 'text', 'segments', 'created_at', 'deleted_at'] },
+  // D-1380 : réservations (par leur motif), formulaires, rappels de la personne, modèles de projet.
+  { table: 'bookings_slots', owner: 'bookings', columns: ['id', 'thing_id', 'project_id', 'start_at', 'end_at', 'label', 'series_id', 'updated_at'] },
+  { table: 'form_defs', owner: 'forms', columns: ['id', 'project_id', 'title', 'definition', 'updated_at', 'removed_at'] },
+  { table: 'personal_reminders', owner: 'reminders', columns: ['id', 'project_id', 'item_id', 'note', 'remind_at', 'days_before', 'time_of_day', 'updated_at'] },
+  { table: 'project_templates', owner: 'projecttemplates', columns: ['id', 'title', 'method_name', 'content', 'archived_at', 'updated_at'] },
 ];
 
 /** Lignes lues par page : la lecture cède la main entre deux pages. */
@@ -134,6 +139,20 @@ export const SQL = {
     'WHERE t.project_id = ? AND t.deleted_at IS NULL AND NOT EXISTS ' +
     '(SELECT 1 FROM recording_transcripts n WHERE n.recording_id = t.recording_id AND n.deleted_at IS NULL AND n.version > t.version) ' +
     'AND t.id > ? ORDER BY t.id LIMIT ?',
+  /**
+   * Réservations qui ont un motif, formulaires et rappels (D-1380) d'un projet, ou de l'Espace de travail (projet vide). Une réservation dont le projet
+   * n'est pas ici se lit avec celles de l'Espace de travail ; le rappel d'un élément à la corbeille se tait, comme dans le panneau « Rappels ».
+   */
+  bookings:
+    'SELECT b.id AS id, b.start_at AS start_at, b.end_at AS end_at, b.label AS label, b.series_id AS series_id, b.updated_at AS updated_at, t.name AS thing_name ' +
+    'FROM bookings_slots b JOIN bookings_things t ON t.id = b.thing_id LEFT JOIN projects p ON p.id = b.project_id ' +
+    "WHERE b.label <> '' AND IFNULL(p.id, '') = ? ORDER BY b.start_at, b.id",
+  forms: "SELECT id, title, definition, updated_at FROM form_defs WHERE removed_at IS NULL AND IFNULL(project_id, '') = ? ORDER BY id",
+  reminders:
+    'SELECT r.id AS id, r.item_id AS item_id, r.note AS note, r.remind_at AS remind_at, r.days_before AS days_before, r.time_of_day AS time_of_day, r.updated_at AS updated_at, i.title AS item_title ' +
+    "FROM personal_reminders r LEFT JOIN items i ON i.id = r.item_id AND i.deleted_at IS NULL WHERE r.note <> '' AND IFNULL(r.project_id, '') = ? AND (r.item_id IS NULL OR i.id IS NOT NULL) ORDER BY r.id",
+  /** Modèles de projet (D-1380) : à l'Espace de travail, lus une fois par recherche. */
+  models: 'SELECT id, title, method_name, content, archived_at, updated_at FROM project_templates ORDER BY id',
 } as const;
 
 /**
@@ -151,4 +170,8 @@ export const SQL_CANDIDATES = {
   suppliers: SQL.suppliers.replace('ORDER BY', 'WHERE id IN (SELECT value FROM json_each(?)) ORDER BY'),
   things: SQL.things.replace('ORDER BY', 'WHERE id IN (SELECT value FROM json_each(?)) ORDER BY'),
   runsheets: SQL.runsheets.replace('ORDER BY', 'AND id IN (SELECT value FROM json_each(?)) ORDER BY'),
+  bookings: SQL.bookings.replace('ORDER BY', 'AND b.id IN (SELECT value FROM json_each(?)) ORDER BY'),
+  forms: SQL.forms.replace('ORDER BY', 'AND id IN (SELECT value FROM json_each(?)) ORDER BY'),
+  reminders: SQL.reminders.replace('ORDER BY', 'AND r.id IN (SELECT value FROM json_each(?)) ORDER BY'),
+  models: SQL.models.replace('ORDER BY', 'WHERE id IN (SELECT value FROM json_each(?)) ORDER BY'),
 } as const;

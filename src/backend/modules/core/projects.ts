@@ -308,6 +308,7 @@ export class ProjectService {
         action: 'created',
         data: { name: params.name.trim(), code, method: `${method.key}@${method.version}`, fields: values },
       });
+      this.s.phases.followSheet(id, null);
       const created = this.get(id);
       for (const hook of this.s.projectCreateHooks.values()) hook(this.s, { project: created });
       return created;
@@ -372,6 +373,7 @@ export class ProjectService {
         current.id,
       );
       this.s.record({ projectId: current.id, entityKind: 'project', entityId: current.id, action: 'updated', changes });
+      this.s.phases.followSheet(current.id, current.fields);
       this.s.expectedItems.appeared(current.id, expected);
       return this.get(current.id);
     });

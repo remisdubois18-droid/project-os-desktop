@@ -14,6 +14,8 @@ import { applyFieldPatch, missingRequired } from '../../../core/domain/fields';
 import { dependentIssues } from '../../../core/domain/field-rules';
 import { evaluateRules } from '../../../core/domain/rules';
 import { findType, findWorkflow, stateCategory } from '../../../core/domain/method-model';
+import { futureDecisionWarning } from '../../../core/decisions/future-date';
+import { campaignWarning } from '../../../core/quality/campaigns';
 import { waveWarning } from '../../../core/rollout/waves';
 import { linkedResolver, type LinkedResolver } from '../../../core/domain/conditions';
 import { fileLinkId, fileLinkName, linkedIds, mapLinked } from '../../../core/domain/link-fields';
@@ -537,8 +539,9 @@ export class ItemService {
     const workflow = findWorkflow(def, type.key);
     if (!workflow || item.deletedAt) return [];
     const options = transitionOptions(workflow, item, type.fields, type.key, itemLinkedResolver(this.s, def, item), passageWhoOf(this.s, def, item.projectId, () => this.lastStateAuthor(item)));
-    // Une vague se termine quand même avec des lignes ouvertes ; la personne le sait avant (D-864).
-    const warning = waveWarning(def, item, () => this.listReadable({ projectId: item.projectId }));
+    // Une vague ou une campagne se termine quand même avec des lignes ouvertes, des tests en échec… ; une décision se prend avec une date à venir. La personne le sait avant (D-864, D-1379, D-1384).
+    const items = () => this.listReadable({ projectId: item.projectId });
+    const warning = waveWarning(def, item, items) ?? campaignWarning(def, item, items) ?? futureDecisionWarning(def, item, toIsoDate(new Date(this.s.now())));
     return warning === null ? options : options.map((o) => (stateCategory(def, type.key, o.to) === 'done' ? { ...o, warning } : o));
   }
 

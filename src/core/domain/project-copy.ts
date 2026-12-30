@@ -20,6 +20,7 @@ import { copyRecipe, type DetailedCopyList } from './card-copy';
 import { dueKeyOf, startKeyOf } from './automation-dates';
 import { dependentIssues, isRequiredNow } from './field-rules';
 import { dayNumber, fromDayNumber, isIsoDate } from './dates';
+import { sheetDate } from './project-target';
 import { compareItemsByRank } from './rank';
 import { checkScheduling, hasScheduling, redateScheduling, type TaskScheduling } from './task-constraint';
 import { isLinkField, linkedIds } from './link-fields';
@@ -173,7 +174,8 @@ export interface ProjectCopyInput {
   types: readonly ObjectTypeDef[];
   /** Statut de départ d'un type, pour les champs exigés selon le statut (D-595). */
   initialOf?: (type: ObjectTypeDef) => string | null;
-  phases: readonly Pick<PhaseState, 'key' | 'plannedEnd'>[];
+  /** `endField` : champ de la fiche que la fin de l'étape reprend d'elle-même à la création (D-1376). */
+  phases: readonly (Pick<PhaseState, 'key' | 'plannedEnd'> & { endField?: string | undefined })[];
   /** Éléments du projet (supprimés compris : écartés ici). */
   items: readonly SourceItem[];
   /** Cartes archivées du tableau (`board.getArchive`, T4a, clé = l'élément) : jamais copiées, comme dans la copie d'un tableau (T9). */
@@ -263,7 +265,8 @@ export interface PlanSkipped {
 export interface ProjectCopyPlan {
   description: string;
   projectFields: FieldValues;
-  phases: { phaseKey: string; plannedEnd: string }[];
+  /** `from` : date que la création aura déjà posée d'après la fiche. */
+  phases: { phaseKey: string; plannedEnd: string; from: string | null }[];
   labels: { name: string; color: string }[];
   items: PlanItem[];
   links: PlanLink[];
@@ -311,11 +314,11 @@ export function planProjectCopy(source: ProjectCopyInput): ProjectPlanResult {
     projectFields[def.key] = Array.isArray(value) ? [...value] : value;
   }
 
-  const phases: { phaseKey: string; plannedEnd: string }[] = [];
+  const phases: ProjectCopyPlan['phases'] = [];
   for (const p of input.phases) {
     if (p.plannedEnd === null || !isIsoDate(p.plannedEnd)) continue;
     const end = applyDate(p.plannedEnd, dates);
-    if (end !== null) phases.push({ phaseKey: p.key, plannedEnd: end });
+    if (end !== null) phases.push({ phaseKey: p.key, plannedEnd: end, from: sheetDate(p.endField, projectFields) });
   }
 
   const live = input.items.filter((i) => i.deletedAt === null);

@@ -42,7 +42,7 @@ const BY_HAND: Readonly<Record<string, Readonly<Record<string, string | readonly
   engagement: { mesure: 'Mesure constatée' },
   execution: { resultat_obtenu: 'Résultat obtenu', testeur: 'Testeur' },
   facture: { numero_facture: 'Numéro de facture', penalites: 'Pénalités', date_piece: ['Date', 'date_echeance'] },
-  incident: { resolution: 'Résolution' },
+  incident: { resolution: 'Résolution', signale_le: 'Signalé le' },
   iteration: { bilan: 'Bilan de la démonstration' },
   ligne_budgetaire: { date_commande: ['Date de commande', 'date_prevue'] },
   periode: { bilan: 'Bilan de la revue' },

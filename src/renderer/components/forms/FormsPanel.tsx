@@ -3,7 +3,7 @@
  * On règle un formulaire, on l'enregistre pour l'envoyer, puis on importe la réponse, que l'on relit avant de la classer.
  */
 import { formatDayOf } from '../dates';
-import { useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import type { FormRecord, FormResponsePreview } from '../../../core/contracts/api/forms';
 import type { Item } from '../../../core/contracts/entities';
 import type { FieldDef, ObjectTypeDef } from '../../../core/contracts/method';
@@ -15,6 +15,7 @@ import { ReadFailed } from '../query-state';
 import { plural } from '../text';
 import { askConfirm } from '../confirm-dialog';
 import { useToast } from '../toast';
+import { useAsked } from '../use-asked';
 import { Button, Modal, Spinner } from '../ui';
 import { PROPOSE_ENTRY, useHasAssistant } from '../ai-propose/use-proposal';
 import { FormEditor, startOf } from './FormEditor';
@@ -37,6 +38,7 @@ export function FormsPanel({
   removable = writable,
   canFile = true,
   startNew = false,
+  show = null,
   actions,
   onMade,
 }: {
@@ -51,6 +53,8 @@ export function FormsPanel({
   canFile?: boolean;
   /** Ouvre un nouveau formulaire dès l'arrivée (accueil du Studio). Pour les demandes seulement. */
   startNew?: boolean;
+  /** Formulaire trouvé par la recherche : sa ligne vient à l'écran (D-1380). */
+  show?: string | null | undefined;
   /** Pose les boutons de tête ailleurs que sur la page (en-tête du projet). */
   actions?: (buttons: ReactNode, empty: boolean) => ReactNode;
   onMade: (id: string) => void;
@@ -67,6 +71,12 @@ export function FormsPanel({
   const typeOf = (d: FormDefinition | null): ObjectTypeDef | undefined => (d?.target.kind === 'item' ? types.find((t) => t.key === (d.target as { typeKey: string }).typeKey) : undefined);
   const kindOf = (d: FormDefinition): string => (request ? REQUEST_SLOTS.label : (typeOf(d)?.label ?? 'Élément'));
   const close = () => setOpen(null);
+  const asked = useMemo(() => (show ? { id: show } : null), [show]);
+  useAsked(asked, q.data !== undefined, ({ id }) => {
+    const line = document.querySelector<HTMLElement>(`.forms-row[data-form-id="${CSS.escape(id)}"]`);
+    line?.scrollIntoView({ block: 'center' });
+    line?.focus({ preventScroll: true });
+  });
 
   const attempt = async (what: string, run: () => Promise<void>) => {
     if (busy.current) return;
@@ -137,7 +147,7 @@ export function FormsPanel({
             {forms.map((f) => {
               const def = f.definition;
               return (
-                <li key={f.id} className="forms-row" data-form={f.title}>
+                <li key={f.id} className={f.id === show ? 'forms-row is-found' : 'forms-row'} data-form={f.title} data-form-id={f.id} tabIndex={f.id === show ? -1 : undefined}>
                   <div className="forms-body">
                     <strong>{f.title}</strong>
                     <span className="small muted">

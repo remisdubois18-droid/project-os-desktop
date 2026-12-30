@@ -20,6 +20,8 @@ import { fieldHint } from '../../../core/domain/sample-options';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { clearDependents } from '../../../core/domain/field-rules';
 import { useShownFields } from '../../components/use-shown-fields';
+import { toIsoDate } from '../../../core/domain/dates';
+import { futureDecisionText } from '../../../core/decisions/future-date';
 import { findState, findType, findWorkflow, formSections } from '../../../core/domain/method-model';
 import { referenceChoices } from '../../../core/domain/reference-choices';
 import { evaluateRules } from '../../../core/domain/rules';
@@ -67,6 +69,7 @@ import { ItemSchedulingSection } from './ItemSchedulingSection';
 import { ItemRollups } from './ItemRollups';
 import { ItemLinksSection } from './tasks/ItemLinksSection';
 import { ItemTimeSection } from './time/ItemTimeSection';
+import { BookingNotice } from './BookingNotice';
 import { RepeatNotice } from './status-repeat/RepeatNotice';
 import { TimerNotice } from './time/StopTimer';
 import { Sign } from '../../components/icons';
@@ -87,7 +90,7 @@ import { Avatar } from '../../components/Avatar';
 import { overdueIds } from '../../components/overdue';
 import { ItemBlockedBox, ItemLabels, ItemLabelsDialog, ItemStateAdvice, ItemTitleField, LateDays, useItemLabels } from './ItemSheetParts';
 import { isEmpty } from '../../../core/domain/empty';
-import { isWideField } from '../../../core/domain/fields';
+import { isWideField, startValue } from '../../../core/domain/fields';
 import { filledLater } from '../../../core/domain/filled-later';
 import './item-editor-lead.css';
 import './item-sheet.css';
@@ -368,7 +371,7 @@ export function ItemEditor({
     if (item) return item.fields;
     const preset = target.mode === 'create' ? target.preset?.fields ?? {} : {};
     const defaults: Record<string, FieldValue> = {};
-    for (const f of type?.fields ?? []) if (f.defaultValue !== undefined) defaults[f.key] = f.defaultValue as FieldValue;
+    for (const f of type?.fields ?? []) if (f.defaultValue !== undefined) defaults[f.key] = startValue(f) as FieldValue;
     return { ...defaults, ...(preset as Record<string, FieldValue>) };
   }, [item, type, target]);
   // Saisie gardée telle quelle : jamais remplacée sous les doigts de la personne.
@@ -399,6 +402,7 @@ export function ItemEditor({
   // Champs montrés et obligatoires dans la situation du moment (D-595).
   const shown = useShownFields(type?.fields ?? [], currentValues, { title: currentTitle, state: itemState }, item?.id ?? `new:${typeKey}`);
   const ruleCheck = type ? evaluateRules(type, { title: currentTitle, state: itemState, fields: currentValues }) : { errors: [], warnings: [] };
+  const futureDecision = type ? futureDecisionText(method.definition, { typeKey, state: itemState ?? null, fields: currentValues }, toIsoDate(new Date())) : null;
   // Fiche existante : une erreur se lit une fois le champ quitté, pas pendant la frappe (`auto.held`) ; s'y ajoute ce que l'élément
   // enregistré ne respecte déjà pas.
   const ruleErrors = item && type ? evaluateRules(type, { title: item.title, state: item.state, fields: item.fields }).errors : ruleCheck.errors;
@@ -1018,7 +1022,7 @@ export function ItemEditor({
           )}
           {/* D-386 (FUN-N28) : projet clôturé ou archivé, champs figés ; les gestes de lecture (aide, pièces, liens) restent actifs. */}
           <fieldset className="item-read-only-frame" disabled={!writable}>
-          {(looseRules.length > 0 || ruleCheck.warnings.length > 0) && (
+          {(looseRules.length > 0 || ruleCheck.warnings.length > 0 || futureDecision) && (
             <div className="rule-panel" role="status" aria-live="polite">
               {looseRules.map((e) => (
                 <div key={e.path} className="rule rule-error">
@@ -1030,6 +1034,11 @@ export function ItemEditor({
                   <strong>À vérifier :</strong> {w.message}
                 </div>
               ))}
+              {futureDecision && (
+                <div className="rule rule-warning" data-testid="future-decision">
+                  <strong>À vérifier :</strong> {futureDecision}
+                </div>
+              )}
             </div>
           )}
           {/* NOV-10 point 3, ERG-03 (audit du 21/12) : responsable et échéance en tête (rôles de la méthode) ; puis les autres informations courtes. */}
@@ -1191,6 +1200,7 @@ export function ItemEditor({
       <ConfirmDialog request={{ title: 'Supprimer cet élément ?', message: removing, confirmLabel: 'Supprimer l’élément', cancelLabel: 'Garder l’élément' }} onConfirm={() => void remove()} onCancel={() => setRemoving(null)}>
         <TimerNotice scope={{ itemIds: [item.id] }} once="l’élément supprimé" />
         <RepeatNotice projectId={projectId} itemIds={[item.id]} />
+        <BookingNotice projectId={projectId} itemIds={[item.id]} />
       </ConfirmDialog>
     )}
     {confirmExit && (

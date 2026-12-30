@@ -39,6 +39,7 @@ import { hiddenIds } from '../../../core/domain/board-archive';
 import { cardHasDoneBox } from '../../../core/domain/board-done';
 import type { BoardMarks } from '../../../core/domain/work-due';
 import { typesWithTrait } from '../../../core/domain/method-model';
+import { countdownText, projectTarget, targetText } from '../../../core/domain/project-target';
 import { joinReasons } from '../../../core/domain/text';
 import { useQuery } from '../../api/hooks';
 import { useCockpitMeetings } from '../../api/meeting-hours';
@@ -260,6 +261,17 @@ function dashboardDetailOpen(): boolean {
   } catch {
     return false;
   }
+}
+
+/** Date visée du projet et jours restants (D-1376) : une ligne, seulement si la fiche porte cette date et que le projet est en cours. */
+function TargetDate({ ctx, today }: { ctx: ProjectContext; today: string }) {
+  const target = projectTarget(ctx.method.definition, ctx.project.fields ?? {});
+  if (!target || ctx.project.status !== 'active') return null;
+  return (
+    <p className="cockpit-target" data-testid="date-visee">
+      {targetText(target)}, <strong className={target.date < today ? 'text-warning' : undefined}>{countdownText(target.date, today)}</strong>
+    </p>
+  );
 }
 
 function CockpitBody({ ctx, onComposing }: { ctx: ProjectContext; onComposing: (on: boolean) => void }) {
@@ -637,6 +649,7 @@ function CockpitBody({ ctx, onComposing }: { ctx: ProjectContext; onComposing: (
   if (composed || overlay) {
     return (
       <div className={composed ? 'cockpit cockpit-composed' : 'cockpit'} data-dashboard={composed ? 'composed' : 'default'} data-personal={overlay ? 'true' : undefined}>
+        <TargetDate ctx={ctx} today={today} />
         <GettingStarted ctx={ctx} />
         {personalBar}
         <BlockGrid
@@ -672,6 +685,7 @@ function CockpitBody({ ctx, onComposing }: { ctx: ProjectContext; onComposing: (
 
   return (
     <div className="cockpit">
+      <TargetDate ctx={ctx} today={today} />
       <GettingStarted ctx={ctx} />
       {personalBar}
       {/* Frise : blocages, retards, puis les échéances à venir dessinées dans le temps ; décisions, réunion, jalon et prochaine action

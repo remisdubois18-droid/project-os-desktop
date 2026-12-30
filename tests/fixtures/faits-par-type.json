@@ -28,7 +28,7 @@
   "groupe_a_accompagner": { "vide": ["formation_fait","information_fait","passage_fait","raison_blocage","suivi_fait"], "reste": ["etapes_sans_objet","formation_prevu","information_prevu","lieu","nature","notes","passage_prevu","responsable","suivi_prevu","vague"] },
   "histoire": { "vide": [], "reste": ["criteres_acceptation","description","equipe","estimation","fonctionnalite","iteration","sprint","valeur","version"] },
   "hypothese": { "vide": [], "reste": ["consequence","date_verification","description","verificateur"] },
-  "incident": { "vide": ["resolution"], "reste": ["description","gravite","traitant"] },
+  "incident": { "vide": ["resolu_le","resolution","signale_le"], "reste": ["a_resoudre_avant","delai_tenu","description","gravite","resolu_en","traitant"] },
   "inscription": { "vide": ["convoquee_le","formee_le"], "reste": ["courriel","formation","personne","session"] },
   "invite": { "vide": ["arrivee","invitation_le"], "reste": ["accompagnants","courriel","nom","organisation","temps_forts"] },
   "iteration": { "vide": ["bilan"], "reste": ["debut","equipe","fin","objectif"] },

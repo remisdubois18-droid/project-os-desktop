@@ -51,7 +51,41 @@ export function StepRoleField({ def, index: i, as, onChange }: StepFieldProps & 
   );
 }
 
-/** Description, durée indicative et rôle pilote de l'étape. */
+/** Date de la fiche du projet que la fin de l'étape reprend (D-1376) ; rien tant que la fiche n'a pas de champ « date ». */
+function StepSheetDate({ def, index: i, onChange }: StepFieldProps) {
+  const p = def.phases[i];
+  const dates = def.projectFields.filter((f) => f.type === 'date');
+  if (!p || (dates.length === 0 && !p.endField)) return null;
+  const id = fid('phases', i, 'endField');
+  return (
+    <div className="studio-label">
+      <label htmlFor={id}>Fin de l’étape {i + 1}, reprise de la fiche du projet</label>
+      <select
+        id={id}
+        value={p.endField ?? ''}
+        onChange={(e) =>
+          onChange(
+            withStep(def, i, (x) => {
+              const { endField: _e, ...rest } = x;
+              return e.target.value ? { ...rest, endField: e.target.value } : rest;
+            }),
+          )
+        }
+      >
+        <option value="">— Aucune —</option>
+        {p.endField && !dates.some((f) => f.key === p.endField) && <option value={p.endField}>Champ retiré de la fiche</option>}
+        {dates.map((f) => (
+          <option key={f.key} value={f.key}>
+            {f.label}
+          </option>
+        ))}
+      </select>
+      <span className="hint">Le jalon de sortie prend cette date, et la suit tant que personne n’en choisit une autre.</span>
+    </div>
+  );
+}
+
+/** Description, durée indicative, date reprise de la fiche et rôle pilote de l'étape. */
 export function StepAbout({ def, index: i, onChange }: StepFieldProps) {
   const p = def.phases[i];
   if (!p) return null;
@@ -96,6 +130,7 @@ export function StepAbout({ def, index: i, onChange }: StepFieldProps) {
         />
         <span className="hint">Sert à suggérer la date du jalon de sortie ; jamais imposée.</span>
       </div>
+      <StepSheetDate def={def} index={i} onChange={onChange} />
       <StepRoleField def={def} index={i} as="owner" onChange={onChange} />
     </>
   );

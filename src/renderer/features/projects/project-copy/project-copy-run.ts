@@ -173,8 +173,8 @@ export async function runProjectCopy(call: CopyCall, target: ProjectCopyTarget, 
     progress();
     for (const p of plan.phases) {
       check();
-      // Projet neuf : aucune date prévue encore (contrôle de version D-351).
-      await call('phases.plan', { projectId, phaseKey: p.phaseKey, plannedEnd: p.plannedEnd, previousPlannedEnd: null });
+      // Projet neuf : aucune date prévue encore, sinon celle reprise de la fiche (contrôle de version D-351).
+      await call('phases.plan', { projectId, phaseKey: p.phaseKey, plannedEnd: p.plannedEnd, previousPlannedEnd: p.from });
       result.phasesDone += 1;
     }
 
@@ -368,7 +368,7 @@ export async function readProjectSource(call: CopyCall, sourceId: string): Promi
       initialOf: (t) => findWorkflow(def, t.key)?.initial ?? null,
       factsOf: (typeKey) => happenedFields(def, typeKey),
       factTypes: happenedTypes(def),
-      phases: phases.map((p) => ({ key: p.key, plannedEnd: p.plannedEnd })),
+      phases: phases.map((p) => ({ key: p.key, plannedEnd: p.plannedEnd, endField: def.phases.find((x) => x.key === p.key)?.endField })),
       items: items.map((i) => ({
         id: i.id,
         typeKey: i.typeKey,

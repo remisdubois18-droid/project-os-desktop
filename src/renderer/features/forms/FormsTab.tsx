@@ -18,6 +18,7 @@ export function FormsTab({ ctx }: { ctx: ProjectContext }) {
       writable={projectWritable(project, 'pilotage')}
       removable={projectWritable(project, 'pilotage', 'delete')}
       canFile={active}
+      show={ctx.opening?.anchor}
       onMade={(id) => ctx.openItem(id)}
       actions={(buttons, empty) => (
         <>
