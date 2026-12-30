@@ -107,7 +107,7 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
           { key: 'raccourcis', label: 'Raccourcis' },
           { key: 'guide', label: 'Guide complet' },
           { key: 'nouveautes', label: 'Nouveautés' },
-          { key: 'logiciels', label: 'Logiciels libres' },
+          { key: 'logiciels', label: 'Licences' },
         ]}
       >
         {panel === 'start' && (

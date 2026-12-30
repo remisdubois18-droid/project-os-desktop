@@ -30,7 +30,7 @@
  */
 import type { Binding, LibraryEntry, TemplateDetail, TemplateSlot, TemplateSummary } from '../../../core/contracts/api/documents';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
-import { proposeDeliverableBindings } from '../../../core/documents/library-deliverables';
+import { campaignListsLeftToFill, proposeDeliverableBindings } from '../../../core/documents/library-deliverables';
 import { isRedactionSource, validateBindings } from '../../../core/documents/sources';
 import { MOTS } from './mots-modeles';
 import { compareSemver } from '../../../core/domain/semver';
@@ -113,14 +113,18 @@ export function otherVersionMessage(name: string, readyFor: string | null, proje
 /**
  * Copie préparée par le geste pour une version plus ancienne de la méthode, et qui laisse « à rédiger » une rubrique dont la donnée de
  * même nom existe maintenant. Une copie que la personne a revue (nouvelle version du fichier, autres liens) n'est jamais concernée.
+ * D-1312 : même suite, quelle que soit la version de la méthode, pour un procès-verbal de recette dont les listes sont restées à remplir.
  */
 function outdatedCopy(t: TemplateDetail, pub: TemplateDetail['versions'][number], env: DeliverableEnv, docType: ObjectTypeDef): boolean {
-  if (t.versions.length !== 1 || !pub.validatedMethodVersion || compareSemver(pub.validatedMethodVersion, env.def.version) >= 0) return false;
+  if (t.versions.length !== 1) return false;
+  const listsToFill = campaignListsLeftToFill(pub.bindings, env.def);
+  if (!listsToFill && (!pub.validatedMethodVersion || compareSemver(pub.validatedMethodVersion, env.def.version) >= 0)) return false;
   const now = proposeDeliverableBindings(env.libraryKey, pub.slots, [], env.def, docType);
   if (now.remaining.length > 0) return false;
   const sourceNow = new Map(now.bindings.flatMap((b) => (b.kind === 'scalar' ? [[b.slot, b.source] as const] : [])));
   const scalars = pub.bindings.flatMap((b) => (b.kind === 'scalar' ? [b] : []));
   const untouched = scalars.every((b) => isRedactionSource(b.source) || sourceNow.get(b.slot) === b.source);
+  if (listsToFill) return untouched && !campaignListsLeftToFill(now.bindings, env.def);
   return untouched && scalars.some((b) => isRedactionSource(b.source) && !isRedactionSource(sourceNow.get(b.slot) ?? b.source));
 }
 

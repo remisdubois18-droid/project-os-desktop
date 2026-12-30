@@ -33,6 +33,8 @@ export interface UpcomingSource {
   sheet: Runsheet;
 }
 
+const isShown = (at: number): boolean => Number.isFinite(new Date(at).getTime());
+
 export function upcomingSteps(sources: readonly UpcomingSource[], now: number, from: number, until: number): UpcomingStep[] {
   const out: UpcomingStep[] = [];
   for (const { project, sheet } of sources) {
@@ -41,6 +43,8 @@ export function upcomingSteps(sources: readonly UpcomingSource[], now: number, f
     if (!live && sheet.itemStopped !== null) continue;
     const { main, back } = runsheetTiming(sheet, now);
     for (const { step, state, start, plannedStart } of [...main, ...back]) {
+      // Une heure illisible ne coupe pas les étapes des autres projets : ce déroulé se corrige sur sa page.
+      if (start !== null && !(isShown(start) && isShown(plannedStart ?? start))) continue;
       if ((state !== 'todo' && state !== 'running') || start === null || start >= until || (!live && start < from)) continue;
       out.push({
         projectId: project.id, projectName: project.name, projectCode: project.code, sheetId: sheet.id, sheetTitle: sheet.title,

@@ -7,15 +7,20 @@
 import type { SuppliersApi } from '../../../core/contracts/api';
 import { supplierTeller } from '../../../core/suppliers/history';
 import { readSharedHistory } from '../../util/shared-history';
+import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { suppliersMigrations } from './migrations';
 import { SuppliersService } from './service';
 
+const serviceOf = (session: WorkspaceSession): SuppliersService => session.service('suppliers', (s) => new SuppliersService(s));
+
 function createSuppliersHandlers(ctx: ModuleContext): Handlers<keyof SuppliersApi & string> {
-  const svc = () => ctx.requireSession().service('suppliers', (s) => new SuppliersService(s));
+  const svc = () => serviceOf(ctx.requireSession());
   return {
     'suppliers.history': () => readSharedHistory(ctx.requireSession(), ['suppliers_cards'], ['supplier'], supplierTeller),
     'suppliers.list': () => svc().list(),
+    'suppliers.changes': () => svc().changes(),
+    'suppliers.changesSeen': (p) => svc().changesSeen(p.to),
     'suppliers.add': (p) => svc().add(p),
     'suppliers.update': (p) => svc().update(p),
     'suppliers.addNames': (p) => svc().addNames(p.names),
@@ -28,6 +33,7 @@ function createSuppliersHandlers(ctx: ModuleContext): Handlers<keyof SuppliersAp
 export const suppliersModule: BackendModule = {
   id: 'suppliers',
   migrations: suppliersMigrations,
+  onWorkspaceReady: (session) => serviceOf(session).startSeen(),
   createHandlers: createSuppliersHandlers,
   tableScopes: { suppliers_cards: { kind: 'workspace' } },
 };

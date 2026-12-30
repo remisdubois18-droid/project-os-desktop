@@ -133,8 +133,8 @@ test('PV de recette de bout en bout dans Project OS : générer, viser V1, compl
   await decision.fill('prononcée avec réserves');
   await editor.getByLabel('Date de la décision', { exact: true }).fill('12/10/2031');
   await editor.getByLabel('Signataires', { exact: true }).fill('Camille Martin, cheffe de projet');
-  // Tableau des réserves (second tableau) : la ligne générée reste, une ligne est ajoutée.
-  const reservesTable = editor.locator('[data-native-table]').nth(1);
+  // Tableau des réserves (troisième, après les vérifications et les anomalies, D-1312) : la ligne générée reste, une ligne est ajoutée.
+  const reservesTable = editor.locator('[data-native-table]').nth(2);
   const tableIndex = await reservesTable.getAttribute('data-native-table');
   await reservesTable.getByRole('button', { name: `Ajouter une ligne au tableau ${Number(tableIndex) + 1}` }).click();
   await reservesTable.getByLabel(`Intitulé — ligne 2 du tableau ${Number(tableIndex) + 1}`).fill('Export comptable à vérifier');
@@ -269,7 +269,7 @@ test('PV : mise à jour depuis les données, puis copie modifiée dans l’édit
   const docView = page.locator(`.documents-document[data-document-ref="${ref}"]`);
   await docView.getByTestId('document-native').click();
   let editor = page.getByTestId('native-editor');
-  const reservesTable = editor.locator('[data-native-table]').nth(1);
+  const reservesTable = editor.locator('[data-native-table]').nth(2);
   const n = Number(await reservesTable.getAttribute('data-native-table')) + 1;
   const cellule = reservesTable.getByLabel(`Intitulé — ligne 1 du tableau ${n}`);
   await expect(cellule).toHaveValue('Bulletin de décembre à revoir');
