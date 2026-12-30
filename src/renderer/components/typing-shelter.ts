@@ -25,6 +25,8 @@ export const SHELTER_TIMEOUT_MS = 10_000;
 const VEIL_MAX_MS = 40_000;
 /** Attente au plus de la fin des appels en cours. */
 const QUIET_WAIT_MS = 5000;
+/** Au-delà de `SHELTER_TIMEOUT_MS`, pour retirer les copies devenues inutiles. */
+const DROP_WAIT_MS = 2000;
 
 /** Écran affiché, pour dire d'où vient la saisie et y revenir. */
 export interface TypingPlace {
@@ -352,6 +354,9 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
     const at = place();
     unveil();
     last = null;
+    // Un seul délai pour tout : le processus principal n'attend pas plus (`SHELTER_ANSWER_TIMEOUT_MS`).
+    const end = performance.now() + SHELTER_TIMEOUT_MS;
+    const left = (more = 0): Promise<void> => pause(Math.max(0, end + more - performance.now()));
     const held = await Promise.race([net.handOver(), pause(QUIET_WAIT_MS).then(() => new Map<string, string>())]);
     const steps: ShelterSteps = {
       ledger,
@@ -378,9 +383,9 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
     /** Copies faites pendant l'écriture, sans objet désormais : tout est enregistré, ou la copie du verrouillage les remplace. */
     const dropRest = (): Promise<unknown> => Promise.allSettled([...held.values()].map((id) => call('ui.discardUnsaved', { id })));
     const work = shelterTyping(steps).catch(() => result('failed'));
-    const done = await Promise.race([work, pause(SHELTER_TIMEOUT_MS).then(() => null)]);
+    const done = await Promise.race([work, left().then(() => null)]);
     if (turn !== mine) return 'busy';
-    await Promise.race([dropRest(), pause(QUIET_WAIT_MS)]);
+    await Promise.race([dropRest(), left(DROP_WAIT_MS)]);
     if (done?.answer === 'ok') {
       last = done;
       return 'ok';

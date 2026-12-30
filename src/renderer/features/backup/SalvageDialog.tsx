@@ -38,7 +38,7 @@ export function SalvagedWorkspace({ done }: { done: SalvageResult }) {
   const { lost, rebuilt, files } = done;
   const missing = done.others.filter((o) => o.count !== null);
   const unsure = done.others.filter((o) => o.count === null);
-  const whole = lost.count + done.others.length + done.unplaced + done.methods.length + files.unread.length === 0 && !done.filesKeyLost;
+  const whole = lost.count + done.others.length + done.unplaced + done.unlinked + done.methods.length + files.unread.length === 0 && !done.filesKeyLost;
   return (
     <>
       <div role="status">
@@ -48,7 +48,7 @@ export function SalvagedWorkspace({ done }: { done: SalvageResult }) {
           <span className="backup-path">{done.directory}</span>
         </p>
         <p>
-          Il contient {plural(done.summary.projects, 'projet', 'projets')} et {plural(done.summary.items, 'élément', 'éléments')}.{whole && <strong> Rien ne manque.</strong>}
+          Il contient {plural(done.summary.projects, 'projet', 'projets')} et {plural(done.summary.items, 'élément', 'éléments')}.{whole && <strong> Aucune perte n’a été trouvée.</strong>}
         </p>
       </div>
       {rebuilt.count > 0 && (
@@ -78,6 +78,9 @@ export function SalvagedWorkspace({ done }: { done: SalvageResult }) {
             {done.unplaced > 0 && (
               <li>{done.unplaced > 1 ? `${done.unplaced} lignes lues ont été laissées de côté : rien ne dit où elles allaient.` : 'Une ligne lue a été laissée de côté : rien ne dit où elle allait.'}</li>
             )}
+            {done.unlinked > 0 && (
+              <li>{done.unlinked > 1 ? `${done.unlinked} liens menaient à une information perdue : ils ont été retirés.` : 'Un lien menait à une information perdue : il a été retiré.'}</li>
+            )}
             {done.methods.map((m) => (
               <li key={m.project}>
                 La méthode du projet « {m.project} » est perdue. « {m.instead} » la remplace.
@@ -101,6 +104,7 @@ export function SalvagedWorkspace({ done }: { done: SalvageResult }) {
         </div>
       )}
       {done.team && <p>Cet Espace de travail ne fait plus partie de l’équipe, pour ne rien abîmer chez vos collègues. Pour y revenir, demandez un code d’invitation à un administrateur de l’équipe.</p>}
+      {done.projectFolders && <p>Les projets qui ont leur propre dossier y restent rangés. N’utilisez plus que cet Espace de travail : l’ancien écrirait dans les mêmes dossiers.</p>}
       {done.leftovers && (
         <div className="banner banner-warning" role="status" data-restore-leftovers>
           <p>Un dossier de préparation est resté à côté. Il peut contenir une copie de vos données. Si aucune récupération n’est en cours, supprimez-le :</p>

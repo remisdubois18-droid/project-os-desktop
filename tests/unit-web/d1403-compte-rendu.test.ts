@@ -1,4 +1,4 @@
-/** D-1403 : compte rendu d'une récupération. Ce qui manque est dit, compté et nommé ; « rien ne manque » seulement si c'est vrai. */
+/** D-1403 : compte rendu d'une récupération. Ce qui manque est dit, compté et nommé ; « aucune perte » seulement si rien n'en dit une. */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -15,6 +15,8 @@ const base: SalvageResult = {
   lost: none,
   others: [],
   unplaced: 0,
+  unlinked: 0,
+  projectFolders: false,
   methods: [],
   files: { copied: 4, unread: [] },
   filesKeyLost: false,
@@ -25,7 +27,7 @@ const text = (over: Partial<SalvageResult> = {}) => html(over).replace(/<[^>]+>/
 
 describe('compte rendu d’une récupération', () => {
   it('tout est revenu : dit une fois, sans cadre d’alerte', () => {
-    expect(text()).toContain('Il contient 1 projet et 12 éléments. Rien ne manque.');
+    expect(text()).toContain('Il contient 1 projet et 12 éléments. Aucune perte n’a été trouvée.');
     expect(html()).not.toContain('data-salvage-missing');
     expect(text()).toContain('n’a pas été modifié. Gardez-le');
     expect(text()).not.toContain('équipe');
@@ -35,7 +37,7 @@ describe('compte rendu d’une récupération', () => {
     const t = text({ rebuilt: { count: 1, names: [{ ref: 'A-3', name: 'Poser les prises', project: 'Accueil' }] } as never });
     expect(t).toContain('Un projet ou un élément ne se lisait plus : il a été refait d’après l’historique.');
     expect(t).toContain('A-3 « Poser les prises » (Accueil)');
-    expect(t).toContain('Rien ne manque.');
+    expect(t).toContain('Aucune perte n’a été trouvée.');
   });
 
   it.each<[string, Partial<SalvageResult>, string]>([
@@ -44,15 +46,21 @@ describe('compte rendu d’une récupération', () => {
     ['lignes comptées', { others: [{ label: 'commentaires', count: 4 }] }, 'Lignes perdues : commentaires (4).'],
     ['nombre inconnu', { others: [{ label: 'Journal', count: null }] }, 'Le fichier abîmé ne dit plus s’il y avait autre chose ici : Journal.'],
     ['ligne laissée de côté', { unplaced: 1 }, 'Une ligne lue a été laissée de côté'],
+    ['lien vidé', { unlinked: 2 }, '2 liens menaient à une information perdue : ils ont été retirés.'],
     ['méthode perdue', { methods: [{ project: 'Accueil', method: 'Maison', instead: 'Projet simple' }] }, 'La méthode du projet « Accueil » est perdue. « Projet simple » la remplace.'],
     ['fichiers illisibles', { files: { copied: 0, unread: Array.from({ length: 23 }, (_, i) => `files/${i}`) } }, 'et 3 de plus'],
     ['clé des fichiers perdue', { filesKeyLost: true }, 'ces fichiers ne s’ouvriront plus'],
-  ])('%s : dit, et jamais « rien ne manque »', (_, over, said) => {
+  ])('%s : dit, et jamais « aucune perte »', (_, over, said) => {
     const t = text(over);
     expect(t).toContain(said);
     expect(t).toContain('Ce qui manque ou reste à vérifier');
-    expect(t).not.toContain('Rien ne manque');
+    expect(t).not.toContain('Aucune perte');
     expect(t).not.toContain('(s)');
+  });
+
+  it('projets rangés dans leur dossier : l’ancien Espace de travail ne doit plus servir', () => {
+    expect(text({ projectFolders: true })).toContain('N’utilisez plus que cet Espace de travail');
+    expect(text()).not.toContain('N’utilisez plus');
   });
 
   it('équipe quittée et restes à côté : dits avec quoi faire', () => {

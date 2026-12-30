@@ -49,17 +49,21 @@ function placedOf({ values: [type, name, table, root, sql] }: TableRow): Placed 
   return { type: String(type), name, table, root: Number(root ?? 0), sql: typeof sql === 'string' ? sql : null };
 }
 
-/** Tables et index du fichier ; ceux d'une page perdue manquent. */
-function schemaOf(reader: PageReader): Placed[] {
+/** Tables et index du fichier ; ceux d'une page perdue manquent, et `holes` compte ces pages. */
+function schemaOf(reader: PageReader): { placed: Placed[]; holes: number } {
   const holes: Hole[] = [];
   const rows = [...reader.rows(1, holes)];
   // Page de tête perdue : les pages qui en partaient se reconnaissent à leur contenu.
-  if (holes.length > 0) for (const root of reader.orphans()) if (reader.first(root)?.values.length === 5 && placedOf(reader.first(root)!)) rows.push(...reader.rows(root, []));
-  return rows.flatMap((r) => placedOf(r) ?? []);
+  if (holes.length > 0) for (const root of reader.orphans()) if (reader.first(root)?.values.length === 5 && placedOf(reader.first(root)!)) rows.push(...reader.rows(root, holes));
+  return { placed: rows.flatMap((r) => placedOf(r) ?? []), holes: holes.length };
 }
 
-/** Migrations que la base avait reçues. Celles que ni leur carnet ni son index ne disent plus se reconnaissent à ce qu'elles ont créé. */
-function appliedOf(reader: PageReader, placed: readonly Placed[], modules: readonly ModuleMigrations[], appVersion: string, now: string): ModuleMigrations[] {
+/**
+ * Migrations que la base avait reçues. Quand ni leur carnet ni son index ne les disent toutes, elles se reconnaissent à la structure du fichier :
+ * une migration est faite si un texte qu'elle a écrit s'y trouve, pas faite si un texte qu'elle remplace s'y trouve encore. Sans l'un ni l'autre,
+ * elle est crue faite quand des pages de la structure sont perdues : c'est le cas courant, une base ouverte par cette version-ci.
+ */
+function appliedOf(reader: PageReader, { placed, holes: lostPages }: { placed: readonly Placed[]; holes: number }, modules: readonly ModuleMigrations[], appVersion: string, now: string): ModuleMigrations[] {
   const known = new Set(modules.flatMap((m) => m.migrations.map((x) => x.id)));
   const table = placed.find((p) => p.type === 'table' && p.name === '_migrations');
   const index = placed.find((p) => p.name === 'sqlite_autoindex__migrations_1');
@@ -69,9 +73,11 @@ function appliedOf(reader: PageReader, placed: readonly Placed[], modules: reado
   for (const entry of cited) if (entry) found.add(entry[0]);
   const unknown = [...found].filter((id) => typeof id === 'string' && !known.has(id));
   if (unknown.length > 0) throw new PosError('WORKSPACE_TOO_NEW', 'Cet Espace de travail a été créé ou modifié par une version plus récente du logiciel. Mettez le logiciel à jour, puis recommencez la récupération.', { unknownMigrations: unknown });
+  const upTo = (end: (ids: readonly string[]) => number): ModuleMigrations[] => modules.map((m) => ({ module: m.module, migrations: m.migrations.slice(0, end(m.migrations.map((x) => x.id))) }));
+  const afterFound = (ids: readonly string[]): number => ids.findLastIndex((id) => found.has(id)) + 1;
   if ((!table || holes.length > 0) && cited.includes(null)) {
     const texts = new Set(placed.map((p) => p.sql));
-    if (texts.size === 0) return [...modules];
+    const undone = new Set<string>();
     const scratch = new SqliteDb(':memory:');
     try {
       const structure = () => new Set(scratch.all<{ sql: string | null }>("SELECT sql FROM sqlite_master WHERE name <> '_migrations'").map((x) => x.sql));
@@ -84,6 +90,7 @@ function appliedOf(reader: PageReader, placed: readonly Placed[], modules: reado
             x.up(db);
             const after = structure();
             for (const sql of after) if (!before.has(sql) && texts.has(sql)) found.add(x.id);
+            for (const sql of before) if (!after.has(sql) && texts.has(sql)) undone.add(x.id);
             before = after;
           },
         })),
@@ -94,8 +101,22 @@ function appliedOf(reader: PageReader, placed: readonly Placed[], modules: reado
     } finally {
       scratch.close();
     }
+    const guessed = upTo((ids) => {
+      const refuted = ids.findIndex((id) => undone.has(id));
+      return Math.max(afterFound(ids), lostPages === 0 ? 0 : refuted < 0 ? ids.length : refuted);
+    });
+    // Un module peut s'appuyer sur la migration d'un autre : un point d'arrêt où elles ne se jouent pas n'a jamais existé.
+    const trial = new SqliteDb(':memory:');
+    try {
+      migrate(trial, guessed, appVersion, now);
+      return guessed;
+    } catch {
+      return [...modules];
+    } finally {
+      trial.close();
+    }
   }
-  return modules.map((m) => ({ module: m.module, migrations: m.migrations.slice(0, m.migrations.findLastIndex((x) => found.has(x.id)) + 1) }));
+  return upTo(afterFound);
 }
 
 interface Column {
@@ -160,21 +181,29 @@ interface CitedRows {
 }
 const same = (a: SqlValue | undefined, b: SqlValue): boolean => (a instanceof Uint8Array && b instanceof Uint8Array ? Buffer.compare(a, b) === 0 : a === b);
 
-const refused = (e: unknown): boolean => String((e as { code?: unknown } | null)?.code).startsWith('SQLITE_CONSTRAINT') || String((e as { code?: unknown } | null)?.code) === 'SQLITE_MISMATCH';
+/** Refus dû à la ligne : contrainte, type, ou index calculé qui ne sait pas la lire (`SQLITE_ERROR`, « malformed JSON »). Pas un disque plein. */
+const refused = (e: unknown): boolean => /^SQLITE_(CONSTRAINT|MISMATCH$|ERROR$|TOOBIG$)/.test(String((e as { code?: unknown } | null)?.code));
+
+/** Tables tenues par SQLite ou par `migrate` : rien de la personne. */
+const OWN_TABLE = /^(sqlite_|_migrations$)/;
 
 /** Lignes écrites d'un geste : au-delà, la main est rendue. */
 const BATCH = 2000;
 
-/** Un pas par lot de lignes ; la valeur rendue est la part faite, de 0 à 1. */
-export function* fillFrom(reader: PageReader, target: SqliteDb, modules: readonly ModuleMigrations[], appVersion: string, now: string): Generator<number, Filled> {
-  const placed = schemaOf(reader);
+/**
+ * Un pas par lot de lignes ; la valeur rendue est la part faite, de 0 à 1. `wiped` : dans cette base, une page mise au rebut a toujours été
+ * vidée ; un morceau détaché n'y est donc jamais un ancien contenu.
+ */
+export function* fillFrom(reader: PageReader, target: SqliteDb, modules: readonly ModuleMigrations[], appVersion: string, now: string, wiped: boolean): Generator<number, Filled> {
+  const schema = schemaOf(reader);
+  const { placed } = schema;
   const roots = new Map(placed.flatMap((p) => (p.type === 'table' ? [[p.name, p] as const] : [])));
   const indexes = new Map<string, Placed[]>();
   // Un index partiel ne cite qu'une partie des lignes.
   for (const p of placed) if (p.type === 'index' && !/\bWHERE\b/i.test(p.sql ?? '')) pushTo(indexes, p.table, p);
 
   target.exec('PRAGMA foreign_keys = OFF');
-  migrate(target, appliedOf(reader, placed, modules, appVersion, now), appVersion, now);
+  migrate(target, appliedOf(reader, schema, modules, appVersion, now), appVersion, now);
   const triggers = target.all<Trigger>("SELECT name, tbl_name AS \"table\", sql FROM sqlite_master WHERE type = 'trigger'");
   // Le carnet des migrations vient d'être écrit par `migrate`.
   const names = target.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND name <> '_migrations' ORDER BY rowid").map((r) => r.name);
@@ -218,6 +247,13 @@ export function* fillFrom(reader: PageReader, target: SqliteDb, modules: readonl
     for (const { values } of rows) target.run('UPDATE sqlite_sequence SET seq = max(seq, ?) WHERE name = ?', values[1], values[0]);
   };
   if (sequence) setSequence(reader.rows(sequence.root, []));
+  let unplaced = 0;
+  // Les autres tables du fichier : celles de SQLite et des migrations, et une table que cette version ne connaît pas, dont les lignes sont comptées.
+  for (const [name, { root }] of roots) {
+    if (counts.has(name)) continue;
+    const rows = [...reader.rows(root, [])].length;
+    if (!OWN_TABLE.test(name)) unplaced += rows;
+  }
 
   /** Entrées de l'index d'une table, s'il se lit en entier. */
   const cited = new Map<string, CitedRows | null>();
@@ -237,14 +273,14 @@ export function* fillFrom(reader: PageReader, target: SqliteDb, modules: readonl
   };
 
   // Morceaux détachés : la page qui menait à eux est perdue. Chacun est rendu à sa table seulement si une seule peut être la sienne.
-  const rootless = names.filter((n) => !roots.has(n)).length + (sequence ? 0 : 1);
-  const detached = missing.size > 0 ? reader.orphans() : [];
+  const migrationIds = new Set<unknown>(modules.flatMap((m) => m.migrations.map((x) => x.id)));
+  /** Morceau de la structure ou du carnet des migrations : rien de la personne. */
+  const own = ({ values }: TableRow): boolean => values.length === 5 && (SCHEMA_TYPES.has(values[0]) || migrationIds.has(values[0]));
   const inside: Hole[] = [];
-  let unplaced = 0;
-  for (const root of detached) {
+  for (const root of missing.size > 0 ? reader.orphans() : []) {
     const rows = [...reader.rows(root, inside)];
     yield 1;
-    if (rows.length === 0) continue;
+    if (rows.length === 0 || rows.every(own)) continue;
     if (!sequence && rows.every(({ values }) => values.length === 2 && counts.has(String(values[0])) && typeof values[1] === 'number')) {
       setSequence(rows);
       continue;
@@ -255,18 +291,46 @@ export function* fillFrom(reader: PageReader, target: SqliteDb, modules: readonl
       rows.every((r) => writers.get(name)!.suits(r, citedBy(name))) &&
       accepted(target, () => rows.forEach((r) => writers.get(name)!.write(r)));
     const possible = [...missing].filter(([name, holes]) => fits(name, holes));
-    if (possible.length === 1) put(possible[0]![0], rows, []);
+    // Liste des pages au rebut perdue : ce morceau est peut-être un vieux contenu. Il ne revient que si l'index de la table le cite.
+    if (possible.length === 1 && (wiped || reader.freeListWhole || citedBy(possible[0]![0]) !== null)) put(possible[0]![0], rows, []);
     else unplaced += rows.length;
   }
-  // Seules des tables dont la place était perdue manquaient, et chacune a retrouvé son morceau : rien n'y manque.
-  const located = [...missing.keys()].every((n) => !roots.has(n)) && detached.length === rootless && inside.length === 0 && unplaced === 0;
+  // Seules des pages de la structure manquaient, et chaque morceau a retrouvé sa table : aucune ligne n'est perdue.
+  const located = [...missing.keys()].every((n) => !roots.has(n)) && schema.holes >= reader.damaged.size && reader.declared <= reader.pages && inside.length === 0 && unplaced === 0;
 
-  const tables = names.map((name): FilledTable => {
+  /**
+   * Un index entier et sa table ne disent pas la même chose : l'une de leurs pages, pourtant bien signée, est restée à un état ancien (écriture
+   * perdue lors d'une coupure). Rien ne dit laquelle.
+   */
+  function* disagrees(table: string): Generator<number, boolean> {
+    for (const index of indexes.get(table) ?? []) {
+      const columns = target.all<{ name: string | null }>(`PRAGMA index_info(${quoteIdent(index.name)})`).map((c) => c.name);
+      if (columns.length === 0 || columns.includes(null)) continue;
+      const there = `SELECT 1 AS x FROM ${quoteIdent(table)} WHERE rowid = ?${columns.map((c) => ` AND ${quoteIdent(c!)} IS ?`).join('')}`;
+      let entries = 0;
+      let [readable, odd] = [true, false];
+      for (const entry of reader.entries(index.root)) {
+        readable = entry?.length === columns.length + 1;
+        if (!readable || odd) break;
+        odd = !target.get(there, entry!.at(-1)!, ...entry!.slice(0, -1));
+        if (++entries % BATCH === 0) yield 1;
+      }
+      if (readable && (odd || entries !== counts.get(table))) return true;
+    }
+    return false;
+  }
+  const tables: FilledTable[] = [];
+  for (const name of names) {
     const read = counts.get(name)!;
-    if (located || !missing.has(name)) return { name, read, expected: read, whole: true };
-    const expected = citedBy(name)?.rows.size ?? null;
-    return { name, read, expected, whole: expected !== null && expected <= read };
-  });
+    if (located || !missing.has(name)) {
+      const whole = !(yield* disagrees(name));
+      tables.push({ name, read, expected: whole ? read : null, whole });
+    } else {
+      const expected = citedBy(name)?.rows.size ?? null;
+      tables.push({ name, read, expected, whole: expected !== null && expected <= read });
+    }
+    yield 1;
+  }
   return {
     tables,
     unplaced,

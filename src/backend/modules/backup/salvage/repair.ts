@@ -29,6 +29,8 @@ export interface Repaired {
   unknown: Map<string, number>;
   /** Lignes retirées parce qu'elles désignaient une ligne perdue, par table. */
   removed: Map<string, number>;
+  /** Liens vidés : ils menaient à une ligne perdue. */
+  unlinked: number;
 }
 
 interface Story {
@@ -95,7 +97,7 @@ const ITEM_COLUMNS = {
 } as const;
 
 export class Repair {
-  private readonly out: Repaired = { rebuilt: [], lost: [], methods: [], team: false, filesKeyLost: false, unknown: new Map(), removed: new Map() };
+  private readonly out: Repaired = { rebuilt: [], lost: [], methods: [], team: false, filesKeyLost: false, unknown: new Map(), removed: new Map(), unlinked: 0 };
 
   constructor(private readonly db: Db, private readonly filled: Filled, private readonly now: string) {}
 
@@ -309,7 +311,10 @@ export class Repair {
         const from = db.all<{ id: number; from: string }>(`PRAGMA foreign_key_list(${quoteIdent(table)})`).filter((f) => Number(f.id) === Number(fkid)).map((f) => f.from);
         const strict = new Set(db.all<{ name: string; notnull: number; pk: number }>(`PRAGMA table_info(${quoteIdent(table)})`).flatMap((c) => (c.notnull || c.pk ? [c.name] : [])));
         const free = from.find((c) => !strict.has(c));
-        if (free !== undefined && this.cleared(table, free, rowid)) continue;
+        if (free !== undefined && this.cleared(table, free, rowid)) {
+          this.out.unlinked++;
+          continue;
+        }
         this.out.removed.set(table, (this.out.removed.get(table) ?? 0) + db.run(`DELETE FROM ${quoteIdent(table)} WHERE rowid = ?`, rowid).changes);
       }
     }
