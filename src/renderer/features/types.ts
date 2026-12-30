@@ -272,6 +272,8 @@ export interface MeetingPanel {
   order: number;
   /** À côté de l'horaire et du lieu, toujours visible ; sinon, dans le bloc replié de l'enregistrement. */
   withPlace?: true;
+  /** En tête de la réunion, au-dessus des onglets : ce qui attend une décision (D-1258). */
+  top?: true;
   render(ctx: MeetingPanelContext): ReactNode;
 }
 

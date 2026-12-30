@@ -1147,13 +1147,22 @@ describe('capture du micro (mission 3, point 1 ; R-31, D3-6)', () => {
     const c = await app.call('recordings.startCapture', { meetingId, mimeType: 'audio/webm' });
     await app.call('recordings.appendCapture', { captureId: c.id, seq: 0, chunk: webm(300) });
     await app.call('recordings.appendCapture', { captureId: c.id, seq: 1, chunk: chunk(200) });
+    expect(await app.call('recordings.cutCaptures')).toEqual([]);
     await app.call('workspace.close');
     await app.call('workspace.open', { directory: wsDir });
     let st = await app.call('recordings.meeting', { meetingId });
     expect(st.captures[0]).toMatchObject({ status: 'interrupted', bytes: 500 });
+    // D-1258 : dit à l'ouverture, toutes réunions comprises, tant que rien n'est décidé ; pas pour une réunion à la corbeille.
+    expect(await app.call('recordings.cutCaptures')).toEqual([{ id: c.id, projectId: expect.any(String), meetingId, title: expect.any(String), startedAt: c.startedAt, seconds: expect.any(Number) }]);
+    const held = await app.call('items.get', { id: meetingId });
+    const { rev } = await app.call('items.delete', { id: meetingId, rev: held.rev });
+    expect(await app.call('recordings.cutCaptures')).toEqual([]);
+    await app.call('items.restore', { id: meetingId, rev });
+    expect(await app.call('recordings.cutCaptures')).toHaveLength(1);
     await expect(app.call('recordings.appendCapture', { captureId: c.id, seq: 2, chunk: chunk(10) })).rejects.toMatchObject({ code: 'VALIDATION' });
     const kept = await app.call('recordings.recoverCapture', { captureId: c.id, keep: true });
     expect(kept.status).toBe('recovered');
+    expect(await app.call('recordings.cutCaptures')).toEqual([]);
     st = await app.call('recordings.meeting', { meetingId });
     expect(st.recordings).toEqual([expect.objectContaining({ size: 500, fileName: expect.stringMatching(/partielle\.webm$/) })]);
     // Auteur d'une capture récupérée (MC30-M-3) : la personne qui récupère (`created_by`).

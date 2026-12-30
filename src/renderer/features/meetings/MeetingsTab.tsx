@@ -510,6 +510,11 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
       onClose={onClose}
       footer={
         <>
+          {linkProblem && (
+            <span className="small" role="status">
+              Lien de la réunion à corriger avant de planifier.
+            </span>
+          )}
           <Button onClick={onClose}>Annuler</Button>
           <Button variant="primary" type="submit" form="meetings-schedule" disabled={busy || !title.trim() || !!linkProblem || !!hoursRefusal || (!starter && repeat === undefined)}>
             Planifier

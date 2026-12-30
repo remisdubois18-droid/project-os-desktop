@@ -158,6 +158,7 @@ export const recordingsModule: BackendModule = {
       'recordings.stopCapture': (p) => svc().stopCapture(p),
       'recordings.abortCapture': (p) => svc().abortCapture(p),
       'recordings.captures': (p) => svc().captures(p.meetingId),
+      'recordings.cutCaptures': () => svc().cutCaptures(),
       // Test du micro (r3-micro ; D-304) : rien n'est écrit ; à la fermeture de l'espace, le test en cours est retiré
       // aussitôt (service sans état, libéré avec les autres : `WorkspaceSession.disposeServices`).
       'recordings.testMicrophone': (p) => {
