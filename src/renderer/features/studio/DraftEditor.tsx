@@ -17,7 +17,7 @@ import { simulateMethod, type SimulationReport } from '../../../core/studio/simu
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Sign } from '../../components/icons';
-import { DraftNotKept, useDraftCopy, useWaitingDrafts, WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
+import { DraftNotKept, ownCopy, useDraftCopy, useWaitingDrafts, WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
 import { MenuButton } from '../../components/Menu';
 import { typingRecord } from '../../components/typing-record';
 import { Badge, Button, ErrorBanner, Modal, Spinner, TabGroups, Tabs } from '../../components/ui';
@@ -723,7 +723,7 @@ export function DraftEditor({
   const removingCitations = removing ? stepCitations(def, removing) : null;
 
   return (
-    <div className="page studio-editor" {...typingRecord('method', `${methodKey}@${version}`)}>
+    <div className="page studio-editor" {...ownCopy(copy)} {...typingRecord('method', `${methodKey}@${version}`)}>
       <header className="page-header" ref={barRef}>
         <div>
           <h1>

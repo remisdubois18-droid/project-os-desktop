@@ -14,7 +14,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, 
 import { DIAGRAM_COLORS, DIAGRAM_LIMITS, displayLabel, isTreeKind, newerDiagramFormat, outlineEntries, PROCEDURE_PROBLEM_LABELS, procedureIssues, SHAPE_NAMES, treeLinksTitle, type DiagramColor, type DiagramModel, type DiagramShape } from '../../../core/diagrams';
 import { toApiError, type ApiError } from '../../api/client';
 import { askConfirm } from '../../components/confirm-dialog';
-import { DraftNotKept, useDraftCopy, WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
+import { DraftNotKept, ownCopy, useDraftCopy, WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
 import { useDirtyGuard } from '../../components/leave-guard';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
@@ -596,7 +596,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
   const addLabel = words.add;
 
   return (
-    <div className="diagrams-root" data-testid="diagram-editor" data-diagram-kind={model.kind} data-dirty={dirty ? 'true' : 'false'} data-version={loaded.baseVersion} onKeyDown={onKeyDown} onCopy={onCopy} onCut={(e) => onCopy(e, true)} onPasteCapture={onPaste} onDropCapture={refuseDrop} onDragOverCapture={refuseDrop}>
+    <div className="diagrams-root" {...ownCopy(copy)} data-testid="diagram-editor" data-diagram-kind={model.kind} data-dirty={dirty ? 'true' : 'false'} data-version={loaded.baseVersion} onKeyDown={onKeyDown} onCopy={onCopy} onCut={(e) => onCopy(e, true)} onPasteCapture={onPaste} onDropCapture={refuseDrop} onDragOverCapture={refuseDrop}>
       <div className="diagrams-toolbar" role="toolbar" aria-label="Actions du schéma">
         <div className="diagrams-toolbar-name">
           <h2 className="diagrams-toolbar-title">{loaded.title}</h2>

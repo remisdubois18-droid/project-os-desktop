@@ -18,6 +18,7 @@ import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { errorNameOf, stackFramesOf } from '../../core/domain/error-trace';
 import type {} from '../api/client'; // déclaration de `window.projectOs`
 import { DialogReadZone, ReadZone } from './read-failures';
+import { typingNet } from './typing-net';
 
 export type ErrorBoundaryLevel = 'window' | 'screen' | 'dialog';
 
@@ -92,6 +93,8 @@ export class ErrorBoundary extends Component<Props, State> {
 
   override componentDidCatch(error: unknown, _info: ErrorInfo): void {
     reportRenderError(this.props.level, error);
+    // Le texte qui était à l'écran a disparu avec lui : sa copie reste, et se propose tout de suite (D-1400).
+    typingNet.get()?.screenFailed();
     this.props.onFail?.();
   }
 

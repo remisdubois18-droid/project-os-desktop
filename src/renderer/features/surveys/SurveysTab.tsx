@@ -5,7 +5,7 @@
  * Lectures par `call` ; les gestes d'écriture ne sont proposés que sur un projet modifiable.
  * Un bulletin anonyme n'écrit aucun événement : l'écran recharge lui-même le nombre de bulletins après un dépôt.
  */
-import { Fragment, useContext, useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useCallback, useContext, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { surveyDefinition, type Survey, type SurveyDefinition, type SurveyExportContent, type SurveyExportFormat, type SurveyListEntry, type SurveyResponse } from '../../../core/contracts/api/surveys';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import {
@@ -27,6 +27,7 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { mayCoverWindow } from '../../components/before-close';
 import { askConfirm } from '../../components/confirm-dialog';
+import { SAME_AS_SAVED, WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
 import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { useToast } from '../../components/toast';
 import { Badge, Button, EmptyState, ErrorBanner, Modal, Spinner, formatDateTime } from '../../components/ui';
@@ -53,7 +54,8 @@ import {
   BACKUP_OPEN_NOTE,
   openNotes,
 } from './messages';
-import { DraftPanel } from './QuestionsEditor';
+import { keptSurvey } from './draft';
+import { DraftPanel, type ResumedSurvey } from './QuestionsEditor';
 import { SummaryView } from './SummaryView';
 import { openUrn } from './Urn';
 
@@ -251,7 +253,7 @@ export function EntryForm({
   const [busy, setBusy] = useState(false);
   const [cancelled, setCancelled] = useState(false);
   const typing = name !== (start?.name ?? '') || hasAnswers(values);
-  // Un bulletin anonyme en cours de recopie n'est jamais mis en copie de secours : elle porterait son heure.
+  // Un bulletin anonyme en cours de recopie n'est jamais mis en copie de secours : elle porterait son heure (`data-typing-private`, plus bas).
   useDirtyGuard(typing, undefined, anonymous ? 'refuse' : 'copy');
   useEffect(() => onTyping?.(typing), [typing, onTyping]);
 
@@ -320,7 +322,7 @@ export function EntryForm({
   };
 
   return (
-    <form className="survey-entry" autoComplete="off" noValidate onSubmit={(e) => void submit(e)} data-survey={anonymous ? 'recopie' : 'saisie'}>
+    <form className="survey-entry" autoComplete="off" noValidate onSubmit={(e) => void submit(e)} data-survey={anonymous ? 'recopie' : 'saisie'} data-typing-private={anonymous || undefined}>
       <p className="small muted" role="note">
         {anonymous ? COPY_BALLOT_NOTE : NAMED_ENTRY_NOTE}
       </p>
@@ -478,6 +480,11 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
   const [askCode, setAskCode] = useState(false);
   const [keeping, setKeeping] = useState(false);
   const [typing, setTyping] = useState(false);
+  const [resumed, setResumed] = useState<ResumedSurvey | null>(null);
+  const onTyping = useCallback((now: boolean) => {
+    setTyping(now);
+    if (!now) setResumed(null);
+  }, []);
   const survey = detail.data ?? null;
   const writable = projectWritable(project, 'pilotage');
   const mayRemove = projectWritable(project, 'pilotage', 'delete');
@@ -506,7 +513,7 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
   // Tant que le sondage est ouvert, `updatedBy` est la personne qui l'a ouvert : rien ne le réécrit.
   const notes = openNotes({ mode: survey.mode, urn: survey.urn, shared, mayAnswer, reader: project.status === 'active' && !hasTeamRight(project), openedBy: survey.updatedBy });
   // Une saisie non enregistrée reste à l'écran même si quelqu'un d'autre vient d'ouvrir ce brouillon.
-  const state = typing ? 'draft' : survey.state;
+  const state = typing || resumed ? 'draft' : survey.state;
   // La révision envoyée est celle d'où part la saisie : l'enregistrement est refusé si le brouillon a changé depuis.
   const save = (base: Survey, values: SurveyDefinition) => run(() => call('survey.update', { id: base.id, rev: base.rev, questionnaire: values.questionnaire, mode: values.mode, threshold: values.threshold }));
   // L'ouverture dit ce qu'elle fige (questionnaire, mode, seuil) : elle est refusée si le sondage a changé depuis.
@@ -517,6 +524,13 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
       toast.success(`« ${r.title} » créé en brouillon`);
       onSelect(r.id);
     }
+    return r !== null;
+  };
+  /** Le sondage a pu s'ouvrir depuis : la saisie reprise se garde alors en nouveau brouillon. */
+  const resume = (kept: DraftCopy) => {
+    const values = keptSurvey(kept);
+    if (JSON.stringify(values) === JSON.stringify(surveyDefinition(survey))) return SAME_AS_SAVED;
+    setResumed({ id: kept.id, values });
   };
   const close = async () => {
     const message = anonymous
@@ -576,8 +590,9 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
         </span>
       </header>
       <ErrorBanner error={detail.error ?? error} />
+      {!typing && !resumed && <WaitingDrafts kind="survey" subjectId={survey.id} latestVersion={survey.rev} closed={writable ? undefined : 'Vous ne pouvez pas modifier ce sondage pour l’instant.'} onResume={resume} />}
       {state === 'draft' && (
-        <DraftPanel survey={survey} shared={shared} writable={writable} busy={busy} onSave={save} onOpen={open} onKeepAsNew={keepAsNew} onTyping={setTyping}>
+        <DraftPanel survey={survey} shared={shared} writable={writable} busy={busy} onSave={save} onOpen={open} onKeepAsNew={keepAsNew} onTyping={onTyping} resumed={resumed}>
           {copyAndRemove}
         </DraftPanel>
       )}
@@ -697,7 +712,8 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
 export function SurveysTab({ ctx }: { ctx: ProjectContext }) {
   const projectId = ctx.project.id;
   const list = useQuery(() => call('survey.list', { projectId }), [projectId], isSurveyNotice);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Ouvert depuis l'annonce d'un brouillon qui attend (D-1401).
+  const [selectedId, setSelectedId] = useState<string | null>(ctx.opening?.anchor ?? null);
   const [creating, setCreating] = useState(false);
   const [answering, setAnswering] = useState(false);
 

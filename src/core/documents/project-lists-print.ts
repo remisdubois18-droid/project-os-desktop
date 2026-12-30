@@ -37,7 +37,7 @@ import type { PrintTable } from './print-html';
 import type { PrintWorkbookCell } from './print-workbook';
 
 /** Case d'une liste : un texte, ou une valeur écrite en toutes lettres dans le PDF et en nombre dans le classeur. */
-type Cell = string | { text: string; value: PrintWorkbookCell };
+export type Cell = string | { text: string; value: PrintWorkbookCell };
 export interface ListTable {
   heading?: string;
   columns: string[];
@@ -57,8 +57,13 @@ export const build = (tables: readonly ListTable[]): ProjectList => ({
 const filled = (t: ListTable): ListTable[] => (t.rows.length > 0 ? [t] : []);
 
 const or = (v: string | null | undefined) => (v && v.trim() ? v : NO_VALUE);
-const day = (v: string | null | undefined): Cell => (v ? { text: formatDateFr(v), value: { kind: 'date', value: v } } : NO_VALUE);
+export const day = (v: string | null | undefined): Cell => (v ? { text: formatDateFr(v), value: { kind: 'date', value: v } } : NO_VALUE);
 const num = (v: number | null | undefined): Cell => (v === null || v === undefined ? NO_VALUE : { text: formatAmount(v), value: { kind: 'number', value: v } });
+
+/** Échéance d'une ligne et son retard, en mots : dans la même case à l'impression ; dans un classeur, une vraie date, puis le retard à part. */
+export const dueColumns = (label: string, sheet: boolean): string[] => [label, ...(sheet ? ['Retard'] : [])];
+export const dueCells = (due: string | null | undefined, late: string | null, sheet: boolean): Cell[] =>
+  sheet ? [day(due), late ? late[0]!.toUpperCase() + late.slice(1) : ''] : [due && late ? `${formatDateFr(due)} (${late})` : day(due)];
 
 /** Temps d'une personne, un jour, sur un élément. */
 export interface TimeLine {
@@ -126,17 +131,17 @@ export function stakeholdersList(def: MethodDefinition, registers: readonly Stak
 
 const COMMUNICATION_NOTES: Partial<Record<CommunicationPlan['rows'][number]['communication']['status'], string>> = { missing: 'introuvable', archived: 'archivée', ambiguous: 'plusieurs portent ce titre' };
 
-export function communicationsList(def: MethodDefinition, plan: CommunicationPlan, today: string, count: LateCounter = calendarLate): ProjectList {
+export function communicationsList(def: MethodDefinition, plan: CommunicationPlan, today: string, count: LateCounter = calendarLate, sheet = false): ProjectList {
   return build([
     {
-      columns: ['Réf.', 'Action', plan.dueLabel, 'Statut', plan.audienceLabel, ...(plan.communicationLabel ? [plan.communicationLabel] : [])],
+      columns: ['Réf.', 'Action', ...dueColumns(plan.dueLabel, sheet), 'Statut', plan.audienceLabel, ...(plan.communicationLabel ? [plan.communicationLabel] : [])],
       rows: plan.rows.map((r) => {
         const c = r.communication;
         const note = COMMUNICATION_NOTES[c.status];
         return [
           r.ref,
           r.title,
-          r.late && r.due ? `${formatDateFr(r.due)} (${lateBy('en retard', count(r.due, today, null))})` : day(r.due),
+          ...dueCells(r.due, r.late && r.due ? lateBy('en retard', count(r.due, today, null)) : null, sheet),
           or(findState(findWorkflow(def, plan.typeKey), r.state)?.label),
           r.audience.status === 'found' ? `${r.audience.ref} ${r.audience.title}` : r.audience.status === 'missing' ? 'Partie prenante introuvable' : NO_VALUE,
           ...(plan.communicationLabel ? [c.status === 'none' ? NO_VALUE : note ? `${c.title} (${note})` : c.title] : []),

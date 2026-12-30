@@ -199,5 +199,5 @@ export async function readProjectList(ctx: ModuleContext, key: ProjectListKey, p
   }
   const plan = computeCommunicationPlan(def, config, items, config.plan?.communicationField ? await ctx.app.call('communications.list', { projectId, includeArchived: true }) : [], today);
   if (!plan) throw unset('le plan de communication');
-  return content(plan.rows.length, `${plural(plan.rows.length, 'action', 'actions')}.`, communicationsList(def, plan, today, await lateCounterOf(ctx, today, projectId)));
+  return content(plan.rows.length, `${plural(plan.rows.length, 'action', 'actions')}.`, communicationsList(def, plan, today, await lateCounterOf(ctx, today, projectId), p.format === 'xlsx'));
 }

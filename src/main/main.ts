@@ -189,6 +189,8 @@ function hideMainWindow(): void {
  * comprise) au lieu d'être cachée par le mode arrière-plan (EP-14). Remis à faux si la personne répond « pas maintenant ».
  */
 let quitRequested = false;
+/** « Quitter » dont la question est à l'écran : accepter de perdre la saisie quitte alors vraiment, sans seulement cacher la fenêtre. */
+let quitAsked = false;
 /** Arrière-plan des rappels (EP-14, US-048) : posé après la construction du backend (il lit le réglage du poste). */
 let background: BackgroundMode | null = null;
 /** Ajout d'une tâche depuis n'importe quel logiciel (D-747). */
@@ -640,6 +642,7 @@ function createWindow(): void {
     if (!w || w.isDestroyed() || wc.isDestroyed() || wc.isCrashed() || wc.isLoading()) return;
     // Retenue : l'écran répond (fermer ou non) ; sans réponse en 3 s, la fenêtre se ferme.
     e.preventDefault();
+    quitAsked = false;
     wc.send(CLOSE_REQUEST_CHANNEL);
     clearCloseAskTimer();
     closeAskTimer = setTimeout(closeMainWindowNow, CLOSE_ANSWER_TIMEOUT_MS);
@@ -1080,9 +1083,10 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       if (!event.senderFrame || !isTrustedSender(event.senderFrame.url)) return;
       if (!isMainWindowSender(event.sender.id, mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents.id : null)) return;
       // La croix, en arrière-plan : l'enregistrement est arrêté et gardé, la fenêtre se cache comme d'habitude.
-      if (answer && background?.hidesOnClose(quitRequested)) hideMainWindow();
+      if (answer && background?.hidesOnClose(quitRequested || quitAsked)) hideMainWindow();
       else if (answer) closeMainWindowNow();
       else {
+        quitAsked = quitRequested;
         quitRequested = false;
         // « Pas maintenant » : une mise à jour qui attendait la fermeture est oubliée (D-338).
         updater?.cancelPending();

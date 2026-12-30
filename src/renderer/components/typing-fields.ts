@@ -127,6 +127,14 @@ function savingFrame(el: HTMLElement): HTMLElement | null {
   return el.closest(DIALOG) === frame.closest(DIALOG) ? frame : null;
 }
 
+/**
+ * Éditeur qui garde lui-même sa saisie pendant l'écriture (`ownCopy`, `draft-copy.tsx`). Une fenêtre ouverte par-dessus n'est pas dans sa
+ * copie tant qu'elle n'est pas validée.
+ */
+const ownCopyOf = (el: Element): string | null => el.closest(`${DIALOG}, [data-own-copy]`)?.getAttribute('data-own-copy') ?? null;
+/** Champ que le filet commun laisse de côté ; `data-typing-private` : rien n'est gardé avant l'envoi (un bulletin anonyme porterait son heure). */
+const isApart = (el: Element): boolean => ownCopyOf(el) !== null || el.closest('[data-typing-private]') !== null;
+
 /** Un mot de passe montré en clair (« Afficher le mot de passe ») reste un mot de passe. */
 const secrets = new WeakSet<HTMLElement>();
 
@@ -139,6 +147,7 @@ export function trackedField(el: HTMLElement): TrackedField {
   // Noté dès maintenant : un éditeur remplacé (texte mis en forme, puis texte avec ses marques) quitte la page, son cadre reste.
   const frame = savingFrame(el);
   const record = typingRecordAt(el);
+  let apart = isApart(el);
   return {
     // Une case ou un bouton radio garde son identité par l'élément : plusieurs partagent parfois le même groupe.
     id: frame?.dataset.typingControl ?? el.id,
@@ -149,6 +158,9 @@ export function trackedField(el: HTMLElement): TrackedField {
     connected: () => el.isConnected,
     present: () => el.isConnected || dialog?.isConnected === true,
     awaitsButton: () => awaitsButton(el),
+    apart: () => (el.isConnected ? (apart = isApart(el)) : apart),
+    sheltered: () => el.isConnected && ownCopyOf(el) === 'sheltered',
+    brief: el instanceof HTMLInputElement,
     saving: () => (frame?.dataset.typingSaving as FieldSaving | undefined) ?? null,
     // Un secret n'est jamais lu : seulement « rempli » ou non.
     read: () => (kind === 'secret' ? ((el as HTMLInputElement).value ? '•' : '') : readOf(el)),

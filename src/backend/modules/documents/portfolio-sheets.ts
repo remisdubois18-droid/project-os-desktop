@@ -101,9 +101,10 @@ const SHEETS: { [K in ExportSheet['kind']]: { stem: string; name: string; build:
       const shown = [...new Set(sheet.keys)].flatMap((k) => byKey.get(k) ?? []);
       if (shown.length === 0) throw new PosError('VALIDATION', 'Aucune décision à exporter.');
       const names = new Map(projects.map((p) => [p.id, p.name]));
-      const tables = decisionsTables(shown, today, await lateCounterOf(ctx, today), (e) => (e.projectIds.length === 0 ? 'Portefeuille' : e.projectIds.map((id) => names.get(id) ?? 'Projet').join(', ')));
+      const { tables, typed } = decisionsTables(shown, today, await lateCounterOf(ctx, today), (e) => (e.projectIds.length === 0 ? 'Portefeuille' : e.projectIds.map((id) => names.get(id) ?? 'Projet').join(', ')));
       return {
         doc: { title: 'Décisions de tous les projets', subtitle: `Situation au ${formatDateFr(today)} — ${plural(shown.length, 'décision affichée', 'décisions affichées')} sur ${entries.length}`, orientation: 'landscape', footer: printedBy(new Date()), tables },
+        typed: { currency: '', tables: typed },
         count: shown.length,
       };
     },

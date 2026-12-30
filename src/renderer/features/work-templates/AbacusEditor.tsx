@@ -17,6 +17,7 @@ const WORDS = {
 export function AbacusEditor({ template, content, onClose, onCopied, onRestored }: WorkTemplateEditorProps<WorkTemplateOf<'abacus'>>) {
   const id = useId();
   const draft = useTemplateDraft<AbacusDraft>({
+    family: 'work',
     template,
     content: draftOf(content),
     ready: (d) => {

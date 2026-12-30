@@ -252,7 +252,7 @@ test('question ouverte par-dessus l’écran : elle part avec l’espace, le mot
   }
 });
 
-test('feuille de temps : les notes de deux cases sont gardées ; analyse réglée par des listes : l’espace reste ouvert', async () => {
+test('feuille de temps : les notes de deux cases sont gardées ; analyse réglée par des listes : elle se reprend (D-1401)', async () => {
   test.setTimeout(180_000);
   const s = sandbox();
   const { app, page } = await launch(s);
@@ -287,7 +287,11 @@ test('feuille de temps : les notes de deux cases sont gardées ; analyse réglé
     const matrix = page.locator('[data-analyses="editeur"]');
     await matrix.getByRole('button', { name: 'Ajouter un critère' }).click();
     await power(app, 'lock-screen');
-    await expect(page.locator('[data-lock-failed]')).toBeVisible();
+    await expect(page.locator('[data-workspace-locked]')).toBeVisible();
+    await reopen(page, 'Cases');
+    await expect(copy).not.toContainText('critère');
+    await page.locator('[data-interrupted-draft]').getByRole('button', { name: 'Ouvrir l’analyse' }).click();
+    await matrix.getByRole('button', { name: 'Reprendre ce texte' }).click();
     await expect(matrix.getByLabel('Nom du critère 1')).toBeVisible();
   } finally {
     await app.close();

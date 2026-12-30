@@ -17,7 +17,9 @@ import { askConfirm } from '../confirm-dialog';
 import { useToast } from '../toast';
 import { Button, Modal, Spinner } from '../ui';
 import { PROPOSE_ENTRY, useHasAssistant } from '../ai-propose/use-proposal';
-import { FormEditor, startOf } from './FormEditor';
+import { newFormSubject } from '../../../core/contracts/api/ui';
+import { SAME_AS_SAVED, WaitingDrafts, type DraftCopy } from '../draft-copy';
+import { FormEditor, keptForm, startOf } from './FormEditor';
 import { ProposeFormDialog } from './ProposeFormDialog';
 import { ResponseReview } from './ResponseReview';
 import { SendForm } from './SendForm';
@@ -27,7 +29,7 @@ import './forms.css';
 /** Réponse à un formulaire : fichier de la page, ou classeur rempli. */
 export const RESPONSE_FILTER = [{ name: 'Réponse à un formulaire', extensions: [SURVEY_RESPONSE_EXTENSION, 'xlsx'] }];
 
-type Open = { kind: 'edit'; form: FormRecord | null; start: FormDefinition; proposed?: readonly string[] } | { kind: 'describe' } | { kind: 'send'; form: FormRecord } | { kind: 'review'; preview: FormResponsePreview; filePath: string; definition: FormDefinition };
+type Open = { kind: 'edit'; form: FormRecord | null; start: FormDefinition; proposed?: readonly string[]; resumed?: { id: string; subjectId: string } } | { kind: 'describe' } | { kind: 'send'; form: FormRecord } | { kind: 'review'; preview: FormResponsePreview; filePath: string; definition: FormDefinition };
 
 export function FormsPanel({
   projectId,
@@ -84,6 +86,12 @@ export function FormsPanel({
     const start = request ? startOf({ kind: 'request' }, []) : types[0] && startOf({ kind: 'item', typeKey: (types.find((t) => t.traits.includes('risk')) ?? types[0]).key }, types);
     if (start) setOpen({ kind: 'edit', form: null, start });
   };
+  /** Déjà envoyé entre-temps, un formulaire ne se modifie plus : le brouillon continue dans une copie. */
+  const resume = (form: FormRecord | null) => (kept: DraftCopy) => {
+    const start = keptForm(kept, types);
+    if (form && JSON.stringify(start) === JSON.stringify(form.definition)) return SAME_AS_SAVED;
+    setOpen({ kind: 'edit', form: form?.sentAt ? null : form, start, resumed: { id: kept.id, subjectId: kept.subjectId } });
+  };
   const importResponse = () =>
     attempt('La réponse n’a pas pu être lue.', async () => {
       const filePath = await call('shell.chooseFile', { title: 'Choisir la réponse reçue', filters: RESPONSE_FILTER });
@@ -131,6 +139,7 @@ export function FormsPanel({
           Pour quelqu’un qui n’a pas Project OS : il remplit une page ou un classeur Excel et vous renvoie sa réponse. {request ? 'Vous la relisez, puis elle devient une demande. Pour un risque ou une action, ouvrez « Formulaires » dans le projet.' : 'Vous la relisez, puis elle rejoint le projet.'}
         </p>
         {q.failed && <ReadFailed what="les formulaires" error={q.error!} onRetry={q.reload} stale />}
+        {writable && <WaitingDrafts kind="form" subjectId={newFormSubject(projectId)} onResume={resume(null)} />}
         {actions ? actions(buttons, forms.length === 0) : <div className="forms-buttons">{buttons}</div>}
         {forms.length > 0 && (
           <ul className="forms-list" aria-label="Formulaires">
@@ -144,6 +153,7 @@ export function FormsPanel({
                       {[def && `Crée : ${kindOf(def).toLowerCase()}`, f.sentAt ? `enregistré pour l’envoi le ${formatDayOf(f.sentAt)}` : 'pas encore envoyé', plural(f.received, 'réponse classée', 'réponses classées', 'aucune réponse classée')].filter(Boolean).join(' · ')}
                     </span>
                     {f.problem && <span className="forms-problem">{f.problem}</span>}
+                    {writable && <WaitingDrafts kind="form" subjectId={f.id} latestVersion={f.rev} onResume={resume(f)} />}
                   </div>
                   {writable && (
                     <div className="forms-gestures">
@@ -183,6 +193,7 @@ export function FormsPanel({
           form={open.form}
           start={open.start}
           proposed={open.proposed}
+          resumed={open.resumed}
           onClose={close}
           onSaved={() => {
             close();

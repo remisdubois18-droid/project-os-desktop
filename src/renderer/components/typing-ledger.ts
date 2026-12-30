@@ -36,6 +36,12 @@ export interface TrackedField {
   saving(): FieldSaving | null;
   /** Valeur telle que la personne la lit ; `null` : rien à garder (bouton radio qui n'est plus choisi). */
   read(): string | null;
+  /** Pendant l'écriture (D-1400) : l'éditeur tient déjà sa propre copie, ou la saisie ne se garde jamais (bulletin anonyme). */
+  apart?(): boolean;
+  /** L'éditeur vient de mettre toute sa saisie à l'abri pour le verrouillage (`draft-copy.tsx`) : ses champs n'ont pas à être recopiés. */
+  sheltered?(): boolean;
+  /** Champ d'une ligne, hors de tout formulaire : souvent un réglage de l'affichage (date d'un filtre, nombre de jours). */
+  brief?: boolean;
 }
 
 export interface KeptField {
@@ -66,6 +72,8 @@ interface Entry {
   answered: boolean;
   /** Dernière frappe partie dans un envoi réussi, même sans rien écrire dans l'espace (export, message envoyé). */
   sent: boolean;
+  /** L'écran a déjà écrit lui-même une copie de ce champ (réunion) : il continue, le filet commun n'en fait pas une seconde. */
+  ownCopy?: boolean;
 }
 
 /** Saisie relevée à un instant : garde sa valeur même si le champ disparaît ensuite (sortie de champ qui referme l'éditeur). */
@@ -73,7 +81,12 @@ export interface Snapshot {
   key: object;
   about: UnsavedAboutRef | null;
   fields: KeptField[];
+  /** Un texte y a été écrit : une copie faite de seuls choix ne vaut pas une annonce après un arrêt. */
+  typed: boolean;
 }
+
+/** `lock` : l'espace va se fermer, tout ce qui attend part ; `net` : pendant l'écriture, ce qu'un arrêt brutal ferait perdre (D-1400). */
+export type CollectFor = 'lock' | 'net';
 
 /** D'où part un envoi. Une valeur égale tapée ailleurs n'est pas partie avec lui. */
 export interface SentFrom {
@@ -214,7 +227,10 @@ export class TypingLedger {
     }
     for (const e of this.reached(from, sentAt, holds)) {
       e.pieces = e.pieces.filter((p) => !holds(e, p));
-      if (e.last !== '' && e.pieces.length === 0 && holds(e, e.last!)) e.kept = how;
+      if (e.last !== '' && e.pieces.length === 0 && holds(e, e.last!)) {
+        e.kept = how;
+        if (how === 'copy') e.ownCopy = true;
+      }
     }
   }
 
@@ -285,28 +301,34 @@ export class TypingLedger {
   }
 
   /** Saisies à garder maintenant ; `since` : rang du plus ancien formulaire modifié, `null` sans formulaire modifié. */
-  collect(since: number | null): Snapshot[] {
+  collect(since: number | null, why: CollectFor = 'lock'): Snapshot[] {
+    const net = why === 'net';
     const out: Snapshot[] = [];
-    const live = [...this.entries].filter(([, e]) => e.touched > 0 || (since !== null && this.filled(e, since)));
+    const add = (key: object, e: Entry, fields: KeptField[]): void => {
+      const typed = (e.field.kind === 'text' || e.field.kind === 'rich') && fields.some((f) => f.value !== null && f.value.trim() !== '');
+      out.push({ key, about: e.field.about(), fields, typed });
+    };
+    const apart = (e: Entry): boolean => (net ? e.ownCopy === true || e.field.apart?.() === true : e.field.sheltered?.() === true);
+    const live = [...this.entries].filter(([, e]) => !apart(e) && (e.touched > 0 || (since !== null && this.filled(e, since))));
     // Champs d'un écran qui enregistre seul : son mot suffit, quelle que soit la valeur de départ (une échéance refusée peut lui être égale).
     for (const [key, e] of this.entries) {
       const saving = e.field.saving();
       // Fenêtre refermée : la personne a enregistré ou abandonné.
-      if (saving === null || saving === 'saved' || e.kept === 'copy' || !e.field.present()) continue;
+      if (saving === null || saving === 'saved' || e.kept === 'copy' || !e.field.present() || apart(e)) continue;
       const connected = e.field.connected();
       if (saving === 'unreadable') {
-        if (connected) out.push({ key, about: e.field.about(), fields: [{ label: e.label, value: INCOMPLETE_INPUT }] });
+        if (connected && !net) add(key, e, [{ label: e.label, value: INCOMPLETE_INPUT }]);
         continue;
       }
       const value = connected ? e.field.read() : e.last;
       if (e.touched === 0 || value === null || (!connected && this.replaced(key, e))) continue;
-      out.push({ key, about: e.field.about(), fields: [{ label: e.label, value: e.field.kind === 'secret' ? null : value }] });
+      add(key, e, [{ label: e.label, value: e.field.kind === 'secret' ? null : value }]);
     }
     for (const [key, e] of live) {
       if (e.field.saving() !== null) continue;
       if (e.touched === 0) {
         const value = e.field.read();
-        if (value !== null) out.push({ key, about: e.field.about(), fields: [{ label: e.label, value }] });
+        if (value !== null) add(key, e, [{ label: e.label, value }]);
         continue;
       }
       this.settleCleared(e);
@@ -315,14 +337,17 @@ export class TypingLedger {
       const inForm = since !== null && e.touched > since;
       if (e.kept === 'copy' || (e.kept === 'write' && !inForm)) continue;
       if (!inForm && !this.standing(e, connected)) continue;
+      // Hors d'un formulaire modifié : déjà envoyé (export, message), ou réglage de l'affichage.
+      if (net && !inForm && (e.sent || (e.field.brief && !e.field.inDialog && !e.field.awaitsButton()))) continue;
       if (e.field.kind === 'secret') {
-        if (e.last) out.push({ key, about: e.field.about(), fields: [{ label: e.label, value: null }] });
+        if (e.last) add(key, e, [{ label: e.label, value: null }]);
         continue;
       }
-      const fields = e.pieces.map((p) => ({ label: e.label, value: p }));
+      const pieces = net && (e.answered || e.sent) ? [] : e.pieces.filter((p) => !net || !e.gone.has(p));
+      const fields: KeptField[] = pieces.map((p) => ({ label: e.label, value: p }));
       const changed = e.field.kind === 'rich' ? inForm || e.last !== e.initial : e.last !== e.initial;
       if (e.last !== null && changed && (inForm || e.last !== '')) fields.push({ label: e.label, value: e.last });
-      if (fields.length > 0) out.push({ key, about: e.field.about(), fields });
+      if (fields.length > 0) add(key, e, fields);
     }
     return out;
   }

@@ -428,7 +428,9 @@ La question de l’étape 2 paraît si un filtre ou la condition de la vue est a
 
 **À savoir :**
 
-- L’export ne change rien dans le projet. Les valeurs sont écrites en texte, sans formule.
+- L’export ne change rien dans le projet.
+- Dans un classeur, un nombre et une date sont de vraies valeurs : ils s’additionnent et se trient. Le reste est du texte, sans formule.
+  Un montant y est écrit sans sa devise.
 - Vos couleurs, leur sens et les totaux du pied de la liste sont dans le fichier, sauf en `.csv`. Les totaux de chaque groupe n’y sont pas.
   Un PDF qui dessine le Kanban ou le planning n’a pas les couleurs.
 - Un fichier existant n’est remplacé qu’après votre confirmation.
