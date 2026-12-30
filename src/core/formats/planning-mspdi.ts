@@ -22,11 +22,12 @@ import type { MethodDefinition } from '../contracts/method';
 import { isMilestoneType } from '../domain/link-timing';
 import { stateCategory } from '../domain/method-model';
 import type { ReferenceSpan } from '../domain/reference-spans';
-import { schedulingOf } from '../domain/task-constraint';
+import { countedHalves, halvesOf, WHOLE_DAYS, workDuration, type DayHalves } from '../domain/day-halves';
+import { hasScheduling, schedulingOf, storedScheduling } from '../domain/task-constraint';
 import { computeWbsRollups } from '../domain/wbs-rollup';
 import { comparePlanOrder } from '../domain/rank';
 import { buildWbsTree, type WbsNode } from '../domain/wbs-tree';
-import { countWorkdays, type WorkCalendar } from '../domain/workdays';
+import type { WorkCalendar } from '../domain/workdays';
 import { DEPENDENCY_KIND } from '../portfolio/dependencies';
 import { assigneeOf } from '../reminders/work';
 import type { MspdiResource } from '../imports/mspdi';
@@ -121,16 +122,20 @@ export function planningToMspdi(a: PlanningExportInput): PlanningExport {
     const item = r.item;
     const cancelled = stateCategory(a.def, item.typeKey, item.state) === 'cancelled';
     // Durée en heures de travail (8 h par jour ouvré du calendrier du projet) ; jalon : 0 ; sans calendrier lisible : non écrite.
-    const hoursOf = (start: string, end: string): number | null => {
+    const hoursOf = (start: string, end: string, halves?: DayHalves): number | null => {
       if (r.milestone) return 0;
       if (!a.calendar) return null;
       try {
-        return Math.max(1, countWorkdays(a.calendar, start, end)) * 8;
+        return Math.max(halves ? 0.5 : 1, workDuration(a.calendar, { start, end, halves })) * 8;
       } catch {
         return null;
       }
     };
-    const durationHours = hoursOf(r.start, r.end);
+    // Demi-journées qui comptent dans le calendrier écrit (D-1368) ; sans lui, des journées entières.
+    const counted = r.summary || !a.calendar ? undefined : countedHalves(a.calendar, { start: r.start, end: r.end, milestone: r.milestone, halves: halvesOf(item) });
+    const halves = counted && (counted.start || counted.end) ? counted : undefined;
+    const imposed = storedScheduling({ ...schedulingOf(item), constraint: r.summary ? null : schedulingOf(item).constraint, halves: halves ?? WHOLE_DAYS });
+    const durationHours = hoursOf(r.start, r.end, halves);
     const assignee = r.summary ? null : assigneeOf(a.def, item);
     if (assignee && !resourceOf.has(assignee)) {
       const uid = String(resources.length + 1);
@@ -166,7 +171,7 @@ export function planningToMspdi(a: PlanningExportInput): PlanningExport {
       baselineFinish: span ? span.end : null,
       baselineDurationHours: span ? hoursOf(span.start, span.end) : null,
       constraintStart: held,
-      ...(item.constraintType || item.deadline ? { scheduling: r.summary ? { constraint: null, deadline: item.deadline ?? null } : schedulingOf(item) } : {}),
+      ...(hasScheduling(imposed) ? { scheduling: imposed } : {}),
       ...(cancelled ? { inactive: true } : {}),
     };
   });

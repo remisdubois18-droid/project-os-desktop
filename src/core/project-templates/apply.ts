@@ -273,7 +273,7 @@ export function planFromTemplate(a: FromTemplateInput): FromTemplateResult {
     return out;
   };
   const scheduling = (s: ProjectTemplateItem['scheduling']): TaskScheduling | undefined =>
-    s && { constraint: s.constraint && { type: s.constraint.type, date: s.constraint.day === null ? null : on(s.constraint.day) }, deadline: s.deadline === null ? null : on(s.deadline) };
+    s && { constraint: s.constraint && { type: s.constraint.type, date: s.constraint.day === null ? null : on(s.constraint.day) }, deadline: s.deadline === null ? null : on(s.deadline), ...(s.halves ? { halves: s.halves } : {}) };
 
   const objectTypes = typesForCopy(def);
   const typeOf = new Map(objectTypes.map((t) => [t.key, t]));

@@ -4,6 +4,7 @@ import { Sign } from '../../../components/icons';
 import { BlockedTag, OverdueTag } from '../../../components/overdue';
 import { formatDateFr } from '../../../../core/domain/dates';
 import type { ScheduledTask } from '../../../../core/domain/critical-path';
+import { decimalText } from '../../../../core/domain/text';
 import type { Look } from '../../../shell/looks';
 import type { NetworkBox } from './network-model';
 import * as N from './network-messages';
@@ -80,9 +81,9 @@ export function NetworkBoxView({ box: b, look = 'card', plan }: { box: NetworkBo
     );
     return (
       <div className={boxClass(b, look)} title={hint}>
-        {look === 'detail' && <Cells of={[[N.EARLY_START, dayOf(plan?.earlyStart ?? b.start)], [N.DURATION, b.days === null ? '—' : `${b.days} j`], [N.EARLY_FINISH, dayOf(plan?.earlyFinish ?? b.end)]]} />}
+        {look === 'detail' && <Cells of={[[N.EARLY_START, dayOf(plan?.earlyStart ?? b.start)], [N.DURATION, b.days === null ? '—' : `${decimalText(b.days)} j`], [N.EARLY_FINISH, dayOf(plan?.earlyFinish ?? b.end)]]} />}
         {line}
-        {look === 'detail' && <Cells of={[[N.LATE_START, dayOf(plan?.lateStart)], [N.FLOAT, plan ? `${plan.totalFloat} j` : '—'], [N.LATE_FINISH, dayOf(plan?.lateFinish)]]} />}
+        {look === 'detail' && <Cells of={[[N.LATE_START, dayOf(plan?.lateStart)], [N.FLOAT, plan ? `${decimalText(plan.totalFloat)} j` : '—'], [N.LATE_FINISH, dayOf(plan?.lateFinish)]]} />}
         {bar}
       </div>
     );
@@ -98,7 +99,7 @@ export function NetworkBoxView({ box: b, look = 'card', plan }: { box: NetworkBo
       <span className="network-line network-foot">
         <span>
           {datesOf(b)}
-          {b.days !== null && b.days > 0 && <span className="muted"> · {b.days} j</span>}
+          {b.days !== null && b.days > 0 && <span className="muted"> · {decimalText(b.days)} j</span>}
         </span>
         {b.person && (
           <span title={b.person}>

@@ -60,6 +60,8 @@ export function chanceInput(s: ChanceSource, settings: Omit<ChanceContent, 'targ
         state: done ? 'done' : started ? 'started' : 'todo',
         progress: Math.min(1, real.percentComplete / 100),
         spread: settings.items[t.id] ?? settings.spread,
+        // Une date réelle remplace la date prévue : la demi-journée prévue n'y dit plus rien.
+        ...(t.halves ? { halves: { start: t.halves.start && start === t.start, end: t.halves.end && end === t.end } } : {}),
       },
     ];
   });

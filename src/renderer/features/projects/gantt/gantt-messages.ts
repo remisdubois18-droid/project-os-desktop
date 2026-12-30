@@ -4,7 +4,8 @@
  */
 import { formatDateFr, localDay } from '../../../../core/domain/dates';
 import { DEPENDENCY_TYPE_LABELS, effectiveTiming, isDefaultTiming, lagShort, timingLong, timingShort, type DependencyType } from '../../../../core/domain/link-timing';
-import { plural } from '../../../../core/domain/text';
+import type { DayHalves } from '../../../../core/domain/day-halves';
+import { decimalText, plural } from '../../../../core/domain/text';
 import { REPLACEMENT_END_LABEL } from '../../../../core/portfolio/dependencies';
 
 export const SWITCH_LABEL = 'Affichage du planning';
@@ -82,11 +83,15 @@ export const CHOOSE = '— choisir —';
 export const UNDO = 'Annuler';
 export const WORKING = 'Enregistrement…';
 
-export const days = (n: number): string => `${n} ${Math.abs(n) > 1 ? 'jours' : 'jour'}`;
+export const days = (n: number): string => `${decimalText(n)} ${Math.abs(n) >= 2 ? 'jours' : 'jour'}`;
 export const floatText = (n: number | null): string => (n === null ? NOT_COMPUTED : n < 0 ? `${days(n)} (retard)` : days(n));
 
-export const announceMoved = (ref: string, start: string, end: string) => `${ref} déplacé : du ${formatDateFr(start)} au ${formatDateFr(end)}.`;
-export const announceResized = (ref: string, start: string, end: string) => `${ref} : du ${formatDateFr(start)} au ${formatDateFr(end)}.`;
+export const STARTS_AFTERNOON = 'Commence l’après-midi';
+export const ENDS_NOON = 'Finit à midi';
+/** « du 04/01/2027 (après-midi) au 05/01/2027 (midi) » : les demi-journées (D-1368) se disent avec la date qu'elles coupent. */
+export const halvedDates = (start: string, end: string, halves?: DayHalves): string => `du ${formatDateFr(start)}${halves?.start ? ' (après-midi)' : ''} au ${formatDateFr(end)}${halves?.end ? ' (midi)' : ''}`;
+export const announceMoved = (ref: string, start: string, end: string, halves?: DayHalves) => `${ref} déplacé : ${halvedDates(start, end, halves)}.`;
+export const announceResized = (ref: string, start: string, end: string, halves?: DayHalves) => `${ref} : ${halvedDates(start, end, halves)}.`;
 export const announceMilestone = (ref: string, date: string) => `${ref} déplacé au ${formatDateFr(date)}.`;
 export const announceLinked = (succ: string, pred: string) => `Lien ajouté : ${succ} dépend de ${pred}.`;
 export const announceUnlinked = (succ: string, pred: string) => `Lien retiré : ${succ} ne dépend plus de ${pred}.`;
@@ -252,7 +257,10 @@ export const RESCHEDULE_COL_TASK = 'Tâche';
 export const RESCHEDULE_COL_BEFORE = 'Avant';
 export const RESCHEDULE_COL_AFTER = 'Après';
 export const RESCHEDULE_COL_SHIFT = 'Écart';
-export const rescheduleSpan = (s: { start: string; end: string }) => (s.start === s.end ? formatDateFr(s.start) : `${formatDateFr(s.start)} → ${formatDateFr(s.end)}`);
+export const rescheduleSpan = (s: { start: string; end: string }, halves?: DayHalves) => {
+  const [am, pm] = [halves?.start ? ' (après-midi)' : '', halves?.end ? ' (midi)' : ''];
+  return s.start === s.end ? `${formatDateFr(s.start)}${am || (pm && ' (matin)')}` : `${formatDateFr(s.start)}${am} → ${formatDateFr(s.end)}${pm}`;
+};
 export const rescheduleShift = (n: number) => (n > 0 ? `+ ${days(n)} de travail` : n < 0 ? `− ${days(-n)} de travail` : 'durée recalée');
 export const rescheduleCount = (n: number) => `${n} ${n > 1 ? 'tâches à déplacer' : 'tâche à déplacer'}.`;
 export const rescheduleFinish = (before: string | null, after: string | null) =>

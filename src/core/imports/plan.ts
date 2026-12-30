@@ -660,7 +660,10 @@ export function buildPlan(input: PlanInput): Plan {
     const byId = new Map(input.existing.map((i) => [i.id, i]));
     const hasChildren = (id: string) => parentIds.has(id);
     assignProgress(rows, table, (id) => byId.get(id), input.today, hasChildren);
-    assignScheduling(rows, table, (id) => byId.get(id), hasChildren, (i) => table.planningOrigins?.[i]?.heldStart ?? null);
+    // Des demi-journées ne valent que pour les dates qui viennent du même fichier (D-1368).
+    const mapped = [startColumn, endColumn].every((c) => c >= 0 && mapping[c] !== '');
+    const dated = (i: number) => startColumn >= 0 && endColumn >= 0 && (mapped || !!rows[i]?.point || !!back.items[i]);
+    assignScheduling(rows, table, (id) => byId.get(id), hasChildren, (i) => table.planningOrigins?.[i]?.heldStart ?? null, dated);
   }
 
   warnWholeDays(rows, table, settings.keepLinks === true);

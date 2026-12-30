@@ -34,6 +34,7 @@ import type {
 } from '../contracts/api/finance';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { dayNumber, formatDateFr, fromDayNumber, isIsoDate } from '../domain/dates';
+import { freeHalves, halvesOf, type DayHalves } from '../domain/day-halves';
 import { findType, stateCategory } from '../domain/method-model';
 import { plural } from '../domain/text';
 import { DEPARTURE_DAYS } from '../domain/workday-words';
@@ -137,7 +138,8 @@ const DEPARTURE = calendarFor(null, NO_CALENDARS).calendar;
 
 /**
  * Répartition d'une charge : période → part de charge, et `fallback` quand l'élément a été réparti en jours du calendrier faute de jour de travail entre début
- * et fin (ou aux dates hors 2000–2999). `days` : calendrier de la ressource ; absent = jours de départ ; `null` = jours du calendrier.
+ * et fin (ou aux dates hors 2000–2999). `days` : calendrier de la ressource ; absent = jours de départ ; `null` = jours du calendrier. `halves` (D-1368) :
+ * le premier ou le dernier jour n'est pris qu'à moitié.
  */
 export function distributeLoadDetailed(
   kind: WorkloadPeriodKind,
@@ -145,6 +147,7 @@ export function distributeLoadDetailed(
   start: string | null,
   end: string | null,
   days?: WorkCalendar | null,
+  halves?: DayHalves,
 ): { shares: Map<string, number>; fallback: boolean } {
   if (start && end && dayNumber(end) >= dayNumber(start)) {
     const s = dayNumber(start);
@@ -158,6 +161,9 @@ export function distributeLoadDetailed(
       const w = s <= ps && e >= pe ? periodWeight(cal, kind, p) : weightBetween(cal, Math.max(s, ps), Math.min(e, pe));
       return { key: p.key, weight: w.inside };
     });
+    const half = freeHalves(cal, { start, end, halves });
+    if (half.start) weights[0]!.weight -= 0.5;
+    if (half.end) weights.at(-1)!.weight -= 0.5;
     const total = weights.reduce((acc, x) => acc + x.weight, 0);
     if (total <= 0) return { shares: distributeByCalendarDays(kind, load, s, e), fallback: true };
     const out = new Map<string, number>();
@@ -544,6 +550,8 @@ export function computeWorkloadDetailed(
     let start = usableDate(rawStart);
     let end = usableDate(rawEnd);
     if ((rawStart !== null && start === null) || (rawEnd !== null && end === null)) unusableDates++;
+    // Demi-journées du planning (D-1368) : seulement si la charge suit les dates du planning, et tant que le début n'est pas ramené à aujourd'hui.
+    let halves = r.startKey === r.type.roles?.start && r.endKey === r.type.roles?.due ? halvesOf(it) : undefined;
     let late = false;
     if (asOf !== null) {
       // Le reste part d'aujourd'hui, ce jour compris : une fin (ou une seule date) avant aujourd'hui ne le place nulle part ; un début passé est ramené à aujourd'hui.
@@ -555,7 +563,10 @@ export function computeWorkloadDetailed(
         lateRemaining++;
         late = true;
         lateItems.add(it.id);
-      } else if (known !== undefined && start !== null && end !== null && start < asOf) start = asOf;
+      } else if (known !== undefined && start !== null && end !== null && start < asOf) {
+        start = asOf;
+        if (halves) halves = { start: false, end: halves.end };
+      }
     }
     // BAO-5 : élément affecté — une entrée par personne (parts d'une même personne réunies, reste compris), chacune avec ses jours de travail.
     const parts = assignments?.get(it.id);
@@ -570,14 +581,14 @@ export function computeWorkloadDetailed(
       let fallback = false;
       for (const [who, percent] of byResource) {
         const partLoad = roundAmount((load * percent) / 100);
-        const partSpread = distributeLoadDetailed(kind, partLoad, start, end, days === null ? null : daysOf(who).calendar);
+        const partSpread = distributeLoadDetailed(kind, partLoad, start, end, days === null ? null : daysOf(who).calendar, halves);
         if (partSpread.fallback) fallback = true;
         entries.push({ resource: who, contribution: { itemId: it.id, ref: it.ref, title: it.title, load: partLoad }, shares: partSpread.shares, late });
       }
       if (fallback) calendarFallback++;
       continue;
     }
-    const spread = distributeLoadDetailed(kind, load, start, end, days === null ? null : daysOf(resource).calendar);
+    const spread = distributeLoadDetailed(kind, load, start, end, days === null ? null : daysOf(resource).calendar, halves);
     if (spread.fallback) calendarFallback++;
     entries.push({ resource, contribution: { itemId: it.id, ref: it.ref, title: it.title, load }, shares: spread.shares, late });
   }

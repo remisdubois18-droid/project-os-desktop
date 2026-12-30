@@ -550,6 +550,12 @@ export interface Item {
   constraintType?: ConstraintType;
   constraintDate?: string;
   deadline?: string;
+  /**
+   * Demi-journées (D-1368) : commence l'après-midi de son premier jour, finit à midi de son dernier. Absents : journées entières. Écrits par
+   * `items.setScheduling` seulement ; règles : `day-halves.ts`.
+   */
+  startHalf?: true;
+  endHalf?: true;
   /** Rendu d'une copie partielle (voir `Project.copy`) — jamais une ligne réelle. */
   copy?: true;
 }

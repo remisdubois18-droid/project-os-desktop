@@ -123,6 +123,8 @@ interface ItemRow {
   constraint_type?: string | null;
   constraint_date?: string | null;
   deadline?: string | null;
+  start_half?: number | null;
+  end_half?: number | null;
 }
 
 /** Même construction que `toItem` du noyau (`items.list`) : lecture groupée seulement, aucune règle nouvelle. */
@@ -148,6 +150,8 @@ const toCachedItem = (r: ItemRow): Item => ({
   ...(r.constraint_type ? { constraintType: r.constraint_type as ConstraintType } : {}),
   ...(r.constraint_type && r.constraint_date ? { constraintDate: r.constraint_date } : {}),
   ...(r.deadline ? { deadline: r.deadline } : {}),
+  ...(r.start_half ? { startHalf: true as const } : {}),
+  ...(r.end_half ? { endHalf: true as const } : {}),
 });
 
 /** Méthode d'un projet : sa version (`clé@version`) et sa définition, `null` si elle manque (les calculs du projet le disent). */
@@ -226,7 +230,8 @@ export class ItemSnapshot {
                   SUM(length(id) + length(type_key) + length(ref) + length(title) + IFNULL(length(state), 0) + length(fields) + length(origin)
                       + IFNULL(length(phase), 0) + IFNULL(length(deleted_at), 0) + IFNULL(length(method_element), 0) + length(updated_by)
                       + length(created_by) + length(created_at)) || ':' ||
-                  IFNULL(GROUP_CONCAT(id || constraint_type || IFNULL(constraint_date, ''), ','), '') || ':' || IFNULL(GROUP_CONCAT(id || deadline, ','), '') AS sig
+                  IFNULL(GROUP_CONCAT(id || constraint_type || IFNULL(constraint_date, ''), ','), '') || ':' || IFNULL(GROUP_CONCAT(id || deadline, ','), '') || ':' ||
+                  IFNULL(GROUP_CONCAT(CASE WHEN start_half + 0 > 0 OR end_half + 0 > 0 THEN id || IFNULL(start_half, 0) || IFNULL(end_half, 0) END, ','), '') AS sig
            FROM items GROUP BY project_id`,
         )
         .map((r) => [r.project_id, r.sig]),

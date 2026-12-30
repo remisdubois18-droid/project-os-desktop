@@ -222,6 +222,8 @@ const COLUMN_WORDS: Readonly<Record<string, string>> = {
   actual_end: 'Fin réelle',
   constraint_type: 'Contrainte de date',
   constraint_date: 'Date de la contrainte',
+  start_half: 'Commence l’après-midi',
+  end_half: 'Finit à midi',
   method_key: 'Méthode',
   method_version: 'Version de la méthode',
   role_assignments: 'Rôles du projet',
@@ -306,6 +308,8 @@ export const columnWord = (table: string, column: string): string | null => TABL
 /** Valeurs rangées sous un code, quand la méthode ne les nomme pas. */
 const CODE_WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'items.constraint_type': CONSTRAINT_LABELS,
+  'items.start_half': { 1: 'Oui' },
+  'items.end_half': { 1: 'Oui' },
   'projects.status': { active: 'Actif', closed: 'Clôturé', archived: 'Archivé' },
   'project_phases.status': { pending: 'À venir', active: 'En cours', passed: 'Passée' },
   'method_versions.status': { draft: 'Brouillon', published: 'Publiée', deprecated: 'Abandonnée' },

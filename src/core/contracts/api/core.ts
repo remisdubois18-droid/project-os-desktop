@@ -775,13 +775,15 @@ export const coreParams = {
     actualEnd: actualDate.nullable(),
   }),
   /**
-   * Contrainte de date et date limite d'un élément (D-555), les deux valeurs voulues ensemble (`null` : aucune). Ni `rev`, ni dates, ni auteur de la
-   * fiche, comme `items.setProgress` ; aucune date de la tâche ne change. Règles : `task-constraint.ts`.
+   * Contrainte de date, date limite (D-555 ; `null` : aucune) et demi-journées (D-1368) d'un élément ; un paramètre absent reste comme il est. Ni `rev`,
+   * ni dates, ni auteur de la fiche, comme `items.setProgress` ; aucune date de la tâche ne change. Règles : `task-constraint.ts`, `day-halves.ts`.
    */
   'items.setScheduling': z.strictObject({
     id: idSchema,
-    constraint: z.strictObject({ type: z.enum(CONSTRAINT_TYPES), date: actualDate.nullable() }).nullable(),
-    deadline: actualDate.nullable(),
+    constraint: z.strictObject({ type: z.enum(CONSTRAINT_TYPES), date: actualDate.nullable() }).nullable().optional(),
+    deadline: actualDate.nullable().optional(),
+    /** Commence l'après-midi (`start`), finit à midi (`end`). */
+    halves: z.strictObject({ start: z.boolean(), end: z.boolean() }).optional(),
   }),
   'items.delete': z.strictObject({ id: idSchema, rev: revSchema }),
   'items.restore': z.strictObject({ id: idSchema, rev: revSchema }),
