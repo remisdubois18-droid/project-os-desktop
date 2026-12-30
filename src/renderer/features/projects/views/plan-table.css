@@ -18,7 +18,7 @@
 .plan-table .is-number { text-align: right; font-variant-numeric: tabular-nums; }
 .plan-table tbody tr:hover { background: var(--surface-2); }
 .plan-table-corner .gantt-scale-choice { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--muted); }
-.plan-table-corner select { width: auto; min-height: 0; height: 24px; padding: 0 22px 0 6px; font-size: var(--size-small); }
+.plan-table-corner select { width: auto; min-height: 0; height: 24px; padding: 0 26px 0 8px; background-position: right 8px center; font-size: var(--size-small); }
 .plan-table-name { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .plan-table-title { flex: 1 1 auto; min-width: 0; padding: 0; border: 0; overflow: hidden; background: none; color: var(--text); font: inherit; font-weight: var(--weight-medium); text-align: left; text-overflow: ellipsis; white-space: nowrap; }
 button.plan-table-title { cursor: pointer; }

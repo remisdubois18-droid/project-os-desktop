@@ -149,8 +149,9 @@
   font-weight: var(--weight-strong);
   padding: var(--space-2) 0;
 }
-.gantt-table tr.is-critical th,
-.gantt-table tr.is-critical td {
+/* Une phrase courte par ligne, pas un mot (UXD-14). */
+.gantt-table th[scope='row'], .gantt-table .gantt-days-cell { min-width: 190px; }
+.gantt-table tr.is-critical > :first-child {
   border-left: 3px solid var(--text);
 }
 .gantt-preds {

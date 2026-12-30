@@ -34,6 +34,11 @@ describe('menu « Autre élément… »', () => {
     expect(g.map((x) => x.type.key)).toEqual(['action', 'livrable', 'reunion', 'risque', 'changement', 'ligne', 'note']);
     expect(g.map((x) => x.separatorBefore)).toEqual([false, false, true, true, false, true, true]);
   });
+  it('D-1289 : ce que la rubrique montre vient en tête, dans son ordre ; le reste suit par famille', () => {
+    const g = groupedCreateTypes(types, ['note', 'inconnu', 'risque']);
+    expect(g.map((x) => x.type.key)).toEqual(['note', 'risque', 'action', 'livrable', 'reunion', 'changement', 'ligne']);
+    expect(g.map((x) => x.separatorBefore)).toEqual([false, false, true, false, true, true, true]);
+  });
   it('un type sans trait connu va dans la dernière famille', () => {
     expect(familyOf({ key: 'x' })).toBe(familyOf({ key: 'y', traits: ['autre'] }));
     expect(familyOf({ key: 'x' })).toBeGreaterThan(familyOf({ key: 'z', traits: ['cost'] }));

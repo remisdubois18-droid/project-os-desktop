@@ -728,7 +728,7 @@ Pour changer un réglage déjà en place, choisissez de nouveau tous les rôles 
 Une exigence est ce que le projet doit respecter. La **Matrice de traçabilité** montre si chaque exigence est vérifiée.
 Elle paraît dans **Recette** dès que vous créez une exigence. Le **Cycle en V** et la **Méthode par phases** sont déjà réglés.
 
-1. Dans **Recette**, cliquez sur **+ Exigence** et écrivez ce que le résultat doit faire ou respecter.
+1. Dans **Recette**, cliquez sur **Autre élément…**, puis sur **Exigence**, et écrivez ce que le résultat doit faire ou respecter.
 2. Dans la fiche d’un cas de test, choisissez l’exigence qu’il vérifie.
 
 Pour chaque exigence, vous y lisez les cas de test, le dernier résultat, les anomalies, les actions et les réserves.

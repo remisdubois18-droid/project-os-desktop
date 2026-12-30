@@ -15,7 +15,6 @@ import type { ProjectContext } from '../../types';
 import { loadPlanReferences, type PlanReference } from './use-plan-reference';
 
 export const PLAN_TREND = 'Jalons qui glissent';
-export const PLAN_TREND_OPEN = 'Jalons qui glissent…';
 /** Au plus autant de références lues, les plus récentes. */
 const REFERENCES_MAX = 12;
 /** Une courbe de plus ne se lirait plus : les autres jalons restent dans le tableau. */

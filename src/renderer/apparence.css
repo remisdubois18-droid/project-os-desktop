@@ -220,7 +220,6 @@ main.content > .page, main.content > .app-content > .page { animation: apparence
 .kanban-filter-row > .gantt-plan-bar { margin: 0; gap: 6px 12px; flex: 1 1 0; min-width: 0; }
 .gantt-help-toggle { min-height: 24px; font-size: var(--size-small); }
 .view.gantt .pos-gantt { margin-top: 4px; }
-.kanban-filter-row > .gantt-plan-bar > p { flex-basis: auto; }
 .view .kanban-filter { margin-bottom: 10px; }
 
 .gantt-help { margin: 4px 0 10px; max-width: 72rem; }
