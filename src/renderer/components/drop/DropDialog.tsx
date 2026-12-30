@@ -3,6 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'rea
 import type { FieldValue, FieldValues, Item, ProjectTeamRights } from '../../../core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { CARD_FILE_TYPE_REFUSAL, isRefusedCardFileType } from '../../../core/domain/card-notes';
+import { photoPlaceRemoved } from '../../../core/documents/photo-place';
 import { changeField } from '../../../core/domain/field-rules';
 import { isWideField } from '../../../core/domain/fields';
 import { formatSize, plural } from '../../../core/domain/text';
@@ -90,6 +91,7 @@ function DropForm({ target, files, note, onClose }: { target: DropTarget; files:
   const [task, setTask] = useState<Item | null>(null);
   const [failed, setFailed] = useState<Failure[]>([]);
   const done = useRef(new Map<string, string | null>());
+  const placesRemoved = useRef(0);
   const [placed, setPlaced] = useState(0);
   const started = task !== null || placed > 0;
 
@@ -100,7 +102,9 @@ function DropForm({ target, files, note, onClose }: { target: DropTarget; files:
   const ready = mode === 'task' ? !!type && title.trim() !== '' : picked.length > 0 && (!oneDocument || docTitle.trim() !== '');
 
   const send = async (into: (p: Part) => PlaceInto): Promise<Failure[]> => {
-    const left = await placeParts(files, picked, into, done.current, call as DropCall, (e) => refusalText(toApiError(e)));
+    const left = await placeParts(files, picked, into, done.current, call as DropCall, (e) => refusalText(toApiError(e)), (p) => {
+      if (p.placeRemoved) placesRemoved.current += 1;
+    });
     setPlaced(done.current.size);
     setFailed(left);
     return left;
@@ -131,7 +135,7 @@ function DropForm({ target, files, note, onClose }: { target: DropTarget; files:
       });
       if (!r || r.left.length > 0) return;
       const open = target.onOpenItem;
-      toast.success(`${r.item.ref} créée${picked.length > 0 ? ` avec ${plural(picked.length, 'pièce jointe', 'pièces jointes')}` : ''}.`, open ? { actions: [{ label: 'Ouvrir', run: () => open(r.item.id) }], about: [r.item.id] } : undefined);
+      toast.success(`${r.item.ref} créée${picked.length > 0 ? ` avec ${plural(picked.length, 'pièce jointe', 'pièces jointes')}` : ''}.${photoPlaceRemoved(placesRemoved.current)}`, open ? { actions: [{ label: 'Ouvrir', run: () => open(r.item.id) }], about: [r.item.id] } : undefined);
       return onClose();
     }
     const r = await run(async () => {
@@ -147,7 +151,7 @@ function DropForm({ target, files, note, onClose }: { target: DropTarget; files:
       return { left, documents };
     });
     if (!r || r.left.length > 0) return;
-    toast.success(here!.kind === 'document' ? plural(picked.length, 'document ajouté', 'documents ajoutés') + '.' : plural(picked.length, 'pièce jointe ajoutée', 'pièces jointes ajoutées') + '.');
+    toast.success(here!.kind === 'document' ? plural(picked.length, 'document ajouté', 'documents ajoutés') + '.' : plural(picked.length, 'pièce jointe ajoutée', 'pièces jointes ajoutées') + '.' + photoPlaceRemoved(placesRemoved.current));
     if (here!.kind === 'document') here!.onAdded(r.documents);
     onClose();
   };

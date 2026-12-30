@@ -227,6 +227,7 @@ const EXCEPTIONS: Record<string, string> = {
   'documents.discardTemplateDraft': 'modèles de documents de l’espace (bibliothèque), pas d’un projet',
   'documents.syncExternal': 'écriture de fond de version de document (`syncOne`) : fichier non attribué, Demande 3 de la fiche F3B ; limite écrite',
   'documents.setFolder': 'réglage du poste (Dossier des documents), pas une ligne de projet',
+  'cardfile.setPhotoPlace': 'réglage du poste (lieu des photos jointes, D-1430), pas une ligne de projet',
   'projects.migrate': 'écriture de fond de version de méthode (`project-migration.ts`, fichier non attribué) : Demande 3 de la fiche F3B ; limite écrite',
   'projects.addSpaces': 'ajout d’un espace (D-783) : prépare la méthode puis passe par `projects.migrate`, même classement et mêmes refus',
   'projects.addField': 'ajout d’un champ depuis un projet (D-915) : même chemin que `projects.addSpaces`, même classement et mêmes refus',

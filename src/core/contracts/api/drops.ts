@@ -33,6 +33,8 @@ export interface DropPlaced {
   fileName: string;
   /** Document créé ; `null` pour une pièce jointe. */
   document: { id: string; ref: string } | null;
+  /** D-1430 : photo dont le lieu de la prise de vue a été retiré. Absent sinon. */
+  placeRemoved?: true;
 }
 
 export interface DropResults {

@@ -207,6 +207,8 @@ export interface Attachment {
   addedBy: string;
   /** État du fichier sur ce poste, relevé à chaque lecture. */
   file: AttachmentFile;
+  /** D-1430 : photo ajoutée à l'instant, dont le lieu de la prise de vue a été retiré. Absent sinon. */
+  placeRemoved?: true;
 }
 
 export const ALERT_KINDS = ['duplicate_item', 'duplicate_proposal', 'already_decided'] as const;
@@ -849,6 +851,8 @@ export const meetingsParams = {
     sourcePath: z.string().min(1).max(4096).optional(),
     fileRef: fileRefSchema.optional(),
     projectId: idSchema.optional(),
+    /** D-1430 : jointe octet pour octet, photo comprise (version d'un document, dont l'empreinte est comparée ensuite). */
+    asIs: z.literal(true).optional(),
   }),
   /** `unwanted` : pièce jointe à l'instant par l'application et refusée ; elle ne passe pas par la corbeille (D-1031). */
   'meetings.removeAttachment': z.strictObject({ id: idSchema, unwanted: z.literal(true).optional() }),

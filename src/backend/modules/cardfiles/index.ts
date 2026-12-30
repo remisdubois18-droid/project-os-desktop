@@ -12,10 +12,11 @@ import { whenFolderReady } from '../../workspace/project-folders';
 import type { Db } from '../../db/sqlite';
 
 function createCardFileHandlers(ctx: ModuleContext): Handlers<keyof CardFileApi & string> {
+  const keepsPlace = () => ctx.app.settings.get().keepPhotoPlace === true;
   // Le service est gardé en cache par session ; `attachDeps` pose le canal contenus (magasin de l'espace + appel capturable).
   const c = () => {
     const svc = ctx.requireSession().service('cardfiles', (s) => new CardFileService(s));
-    svc.attachDeps({ files: ctx.files, call: (p) => ctx.app.call('cardfile.add', p) });
+    svc.attachDeps({ files: ctx.files, call: (p) => ctx.app.call('cardfile.add', p), keepsPhotoPlace: () => keepsPlace() });
     return svc;
   };
   return {
@@ -24,6 +25,13 @@ function createCardFileHandlers(ctx: ModuleContext): Handlers<keyof CardFileApi 
     'cardfile.remove': (p) => c().remove(p.id, p.unchanged),
     'cardfile.counts': (p) => c().counts(p.projectId),
     'cardfile.image': (p) => c().image(p.id),
+    'cardfile.photoPlace': () => ({ keep: keepsPlace() }),
+    'cardfile.setPhotoPlace': ({ keep }) => {
+      ctx.app.settings.update((draft) => {
+        draft.keepPhotoPlace = keep;
+      });
+      return { keep };
+    },
   };
 }
 

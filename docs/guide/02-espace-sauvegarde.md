@@ -890,3 +890,17 @@ Si la copie échoue, rien n’est effacé et l’écran dit pourquoi. Elle a bes
 - Dans une sauvegarde restaurée, la durée s’applique de nouveau, avec un délai entier de 30 jours.
 
 Le son et les transcriptions ont leur propre durée ([chapitre 9](09-reunions-enregistrements.md)).
+
+### Photos jointes
+
+Un téléphone écrit dans chaque photo l’endroit où elle a été prise. Quand vous joignez une photo à un élément, à une réunion ou à une visite,
+Project OS retire ce lieu de la copie qu’il garde. Votre fichier d’origine n’est pas touché.
+
+Pour garder le lieu, cochez **Garder le lieu de la prise de vue (sur cet ordinateur)**, dans **Durées de conservation**.
+
+**À savoir :**
+
+- L’image, sa date et le nom de l’appareil ne changent pas.
+- Les photos déjà jointes gardent leur lieu. Pour l’enlever, retirez la photo et joignez-la de nouveau.
+- Une photo ajoutée dans la rubrique **Documents** reste identique à votre fichier, lieu compris.
+- Une vidéo garde son lieu. Un lieu écrit à la main dans une légende reste aussi.

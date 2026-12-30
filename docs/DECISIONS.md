@@ -652,3 +652,4 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-1351 | Canal « Autre outil (webhook) » : un message en JSON vers l’adresse choisie | Suite de D-1350, forme choisie par la session, réversible, 2026-12-30. [détail](decisions/D-1351.md) |
 | D-1355 | Claude et ChatGPT proposent de relier deux éléments, la personne accepte | Chantier demandé par le propriétaire, forme choisie par la session, réversible, 2026-12-30. [détail](decisions/D-1355.md) |
 | D-1356 | Claude et ChatGPT proposent de remplir les autres champs d’un élément | Chantier demandé par le propriétaire, forme choisie par la session, réversible, 2026-12-30. [détail](decisions/D-1356.md) |
+| D-1430 | Une photo jointe perd le lieu de la prise de vue, sauf réglage de l’ordinateur | Améliorations de l’audit du 30/12 lancées par le propriétaire, forme choisie par la session, réversible, 2026-12-30. [détail](decisions/D-1430.md) |

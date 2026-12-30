@@ -76,6 +76,8 @@ const SettingsSchema = z.object({
   boardLeadDays: z.union([z.literal(0), z.literal(1), z.literal(3), z.literal(7)]).optional().catch(undefined),
   /** Touches `f` et `x` du filtre (TL3) : réglage de ce poste, jamais synchronisé ; absent ou illisible = activé (une valeur illisible ne fait perdre ni le profil ni les espaces récents). */
   keyShortcuts: z.boolean().optional().catch(undefined),
+  /** Garder le lieu de la prise de vue dans les photos jointes (D-1430) : réglage de ce poste ; absent ou illisible = le lieu est retiré. */
+  keepPhotoPlace: z.boolean().optional().catch(undefined),
   /** Raccourci d'ajout d'une tâche (D-747) : réglage de ce poste, jamais synchronisé ; absent ou illisible = actif, touches de départ. */
   quickAdd: z.object({ enabled: z.boolean().optional().catch(undefined), keys: z.string().optional().catch(undefined) }).optional().catch(undefined),
   /**

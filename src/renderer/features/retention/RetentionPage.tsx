@@ -19,6 +19,7 @@ import { Badge, Button, EmptyState, ErrorBanner, formatDateTime, Modal, Spinner 
 import { requestGuideChapter } from '../../shell/menu/help-request';
 import { NavigationContext } from '../../shell/navigation';
 import { PROJECT_ARCHIVE_ANCHOR } from '../../components/anchor-focus';
+import { PhotoPlaceCard } from './PhotoPlaceCard';
 import './retention.css';
 
 const contents = (p: RetentionProject) => `${plural(p.items, 'élément', 'éléments')}, ${plural(p.meetings, 'réunion', 'réunions')}, ${plural(p.files, 'fichier', 'fichiers')}`;
@@ -359,6 +360,8 @@ export function RetentionPage() {
           </Button>
         </div>
       </section>
+
+      <PhotoPlaceCard />
 
       <section className="card" aria-labelledby="retention-models-title">
         <h2 id="retention-models-title">Modèles à compléter</h2>

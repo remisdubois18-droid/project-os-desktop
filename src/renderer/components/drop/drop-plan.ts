@@ -119,7 +119,7 @@ export interface Failure {
 }
 
 /** Fait entrer chaque partie choisie ; une partie refusée n'arrête pas les autres. `done` garde ce qui est entré : un nouvel essai ne le refait pas. */
-export async function placeParts(files: readonly Dropped[], parts: readonly Part[], into: (part: Part) => PlaceInto, done: Map<string, string | null>, call: DropCall, why: (e: unknown) => string): Promise<Failure[]> {
+export async function placeParts(files: readonly Dropped[], parts: readonly Part[], into: (part: Part) => PlaceInto, done: Map<string, string | null>, call: DropCall, why: (e: unknown) => string, onPlaced: (placed: ApiResult<'drop.place'>) => void = () => undefined): Promise<Failure[]> {
   const failed: Failure[] = [];
   for (const part of parts) {
     if (done.has(part.key)) continue;
@@ -128,6 +128,7 @@ export async function placeParts(files: readonly Dropped[], parts: readonly Part
     try {
       const placed = await call('drop.place', { name: files[part.file]!.name, bytes, ...(part.piece === undefined ? {} : { piece: part.piece }), into: into(part) });
       done.set(part.key, placed.document?.id ?? null);
+      onPlaced(placed);
     } catch (e) {
       failed.push({ part, why: why(e) });
     }

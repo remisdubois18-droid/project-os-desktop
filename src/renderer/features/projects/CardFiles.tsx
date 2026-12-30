@@ -9,9 +9,11 @@ import type { CardFile, CardFileList } from '../../../core/contracts/api/cardfil
 import { AWAITED_LABELS, awaitedSentence, REFUSED_LABEL, REFUSED_SENTENCES } from '../../../core/domain/team-files';
 import { formatSize } from '../../../core/domain/text';
 import { canOpenDirectly, NOT_OPENABLE_SHOWN, PROGRAM_OPEN_REFUSAL } from '../../../core/documents/program-files';
+import { photoPlaceRemoved } from '../../../core/documents/photo-place';
 import { ApiError, call, hasBridge, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { SectionFold } from '../../components/SectionFold';
+import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import { useProjectWrite } from './CardComments';
 import {
@@ -75,6 +77,7 @@ export function useCardFiles(itemId: string, projectId: string, cardDeleted: boo
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [status, setStatus] = useState('');
+  const toast = useToast();
   const inFlight = useRef(false);
   const readOnlyNote = cardDeleted ? CARD_FILES_CARD_DELETED : !write.active ? CARD_FILES_PROJECT_CLOSED : write.note;
   const canWrite = readOnlyNote === null;
@@ -121,7 +124,8 @@ export function useCardFiles(itemId: string, projectId: string, cardDeleted: boo
         void run(async () => {
           const chosen = await call('shell.chooseFile', { title: CARD_FILES_ADD_TITLE });
           if (!chosen) return false;
-          await call('cardfile.add', { itemId, sourcePath: chosen });
+          const added = await call('cardfile.add', { itemId, sourcePath: chosen });
+          if (added.placeRemoved) toast.info(photoPlaceRemoved(1).trim());
           return true;
         }, FILE_ADDED);
       },
