@@ -26,6 +26,8 @@ test('listes, temps, recherche, suppression, décision et date visée', async ()
   method.views = method.views.map((v) => (v.kind === 'list' && v.typeKeys.includes('action') ? { ...v, columns: ['ref', 'title', 'zones', 'equipe', 'echeance'] } : v));
   await api(page, 'methods.importDefinition', { definition: method });
   for (const name of ['Alex Petit', 'Louise Martin']) await api(page, 'people.add', { name });
+  // Écrites sans passer par un écran : la liste des personnes se relit au rechargement.
+  await page.reload();
   const { id: projectId } = await api<{ id: string }>(page, 'projects.create', { name: 'Travaux', methodKey: method.key });
   const make = (typeKey: string, title: string, fields: Record<string, unknown> = {}) => api<ItemLite>(page, 'items.create', { projectId, typeKey, title, fields });
   const [a, b] = [await make('action', 'Percer', { zones: ['est'] }), await make('action', 'Peindre')];
@@ -79,7 +81,8 @@ test('listes, temps, recherche, suppression, décision et date visée', async ()
 
   // Un temps de neuf jours, puis un jour à venir : dit, et l'enregistrement reste permis.
   await ongletProjet(page, 'Temps', { exact: true });
-  const time = page.locator('.timesheets-grid input, table input').first();
+  await page.getByLabel('Personne', { exact: true }).selectOption({ label: 'Louise Martin' });
+  const time = page.getByLabel(/^A-1 Percer, .*, temps en j$/).first();
   await time.fill('9');
   await expect(page.locator('[data-timesheets="a-verifier"]')).toContainText('plus d’une journée');
   await expect(page.getByRole('button', { name: 'Enregistrer la semaine' })).toBeEnabled();
@@ -97,7 +100,8 @@ test('listes, temps, recherche, suppression, décision et date visée', async ()
   await expect(search.getByText('Essai de sonorisation').first()).toBeVisible();
   await shot(page, 's3-recherche-reservation');
   await search.getByText('Essai de sonorisation').first().click();
-  await expect(page.getByRole('dialog').getByText('Horizon').first()).toBeVisible();
+  const booking = page.getByRole('dialog', { name: 'Modifier la réservation' });
+  await expect(booking).toContainText('Pour A-1, Percer.');
   await shot(page, 's3-reservation-ouverte');
   await page.keyboard.press('Escape');
 
@@ -109,7 +113,7 @@ test('listes, temps, recherche, suppression, décision et date visée', async ()
   await page.getByRole('menuitem', { name: /supprimer|corbeille/i }).click();
   await expect(page.getByTestId('booking-notice')).toContainText('La réservation de « Horizon »');
   await shot(page, 's3-suppression-reservation');
-  await page.getByRole('button', { name: 'Annuler', exact: true }).click();
+  await page.getByTestId('list-bulk').getByRole('button', { name: 'Annuler', exact: true }).click();
 
   // L'événement : sa date sur le tableau de bord, et la fin de son étape.
   await api(page, 'methods.importDefinition', { definition: METHOD_LIBRARY.find((e) => e.definition.key === 'pret.evenement' && e.definition.version === '1.2.0')!.definition });

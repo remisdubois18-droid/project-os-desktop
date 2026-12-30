@@ -160,6 +160,15 @@ export const startsToday = (def: Pick<FieldDef, 'type' | 'defaultValue'>): boole
 /** Valeur de départ d'un champ, celle qu'un élément créé maintenant reçoit ; `undefined` : aucune. */
 export const startValue = (def: Pick<FieldDef, 'type' | 'defaultValue'>, today = toIsoDate(new Date())): unknown => (startsToday(def) ? today : def.defaultValue);
 
+/**
+ * Valeurs d'un élément repris d'ailleurs ou copié (D-1377) : il n'est pas arrivé aujourd'hui, un champ « le jour de la création » reste donc vide si
+ * rien ne le remplit. Obligatoire, il prend quand même le jour.
+ */
+export function withoutToday<T>(defs: readonly FieldDef[], input: Readonly<Record<string, T>> = {}): Record<string, T | null> {
+  const left = defs.filter((d) => startsToday(d) && !d.required && !(d.key in input)).map((d) => [d.key, null] as const);
+  return left.length === 0 ? { ...input } : { ...Object.fromEntries(left), ...input };
+}
+
 /** Valeurs initiales d'un nouvel objet : valeurs par défaut de la définition puis saisie. */
 export function initialFieldValues(defs: FieldDef[], input: Record<string, unknown> = {}): NormalizeResult {
   const defaults: Record<string, unknown> = {};

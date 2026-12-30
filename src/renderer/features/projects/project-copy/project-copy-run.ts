@@ -27,6 +27,8 @@ import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../../core
 import { createsExpected } from '../../../../core/domain/auto-create';
 import type { DetailedCopyList } from '../../../../core/domain/card-copy';
 import { foldText } from '../../../../core/domain/text';
+import { withoutToday } from '../../../../core/domain/fields';
+import { sheetDate } from '../../../../core/domain/project-target';
 import { happenedFields, happenedTypes } from '../../../../core/domain/happened-fields';
 import { findWorkflow } from '../../../../core/domain/method-model';
 import {
@@ -173,8 +175,9 @@ export async function runProjectCopy(call: CopyCall, target: ProjectCopyTarget, 
     progress();
     for (const p of plan.phases) {
       check();
-      // Projet neuf : aucune date prévue encore, sinon celle reprise de la fiche (contrôle de version D-351).
-      await call('phases.plan', { projectId, phaseKey: p.phaseKey, plannedEnd: p.plannedEnd, previousPlannedEnd: p.from });
+      // Projet neuf : aucune date prévue encore, sinon celle que l'étape vient de reprendre de sa fiche (contrôle de version D-351).
+      const reprise = target.into ? null : sheetDate(p.endField, project.fields ?? {});
+      if (reprise !== p.plannedEnd) await call('phases.plan', { projectId, phaseKey: p.phaseKey, plannedEnd: p.plannedEnd, previousPlannedEnd: reprise });
       result.phasesDone += 1;
     }
 
@@ -206,11 +209,12 @@ export async function runProjectCopy(call: CopyCall, target: ProjectCopyTarget, 
       // Références vers un élément déjà créé : identifiant neuf (le plan ne les met ici que dans ce cas).
       const type = target.types.find((t) => t.key === item.typeKey);
       for (const def of type?.fields ?? []) if (isLinkField(def) && fields[def.key] !== undefined) fields[def.key] = mapLinked(fields[def.key]!, mapped);
+      const sent = withoutToday(type?.fields ?? [], fields);
       const made = (await createWithPeople(call, 'items.create', {
         projectId,
         typeKey: item.typeKey,
         title: item.title,
-        ...(Object.keys(fields).length > 0 ? { fields } : {}),
+        ...(Object.keys(sent).length > 0 ? { fields: sent } : {}),
         ...(item.phase !== undefined ? { phase: item.phase } : {}),
         ...(item.methodElement !== undefined ? { methodElement: item.methodElement } : {}),
         ...(item.parentSourceId !== null ? { parentId: mapped(item.parentSourceId) } : {}),

@@ -79,6 +79,7 @@ export function RequestsPage() {
   // D-332 : arrivée depuis le registre des décisions (suite donnée à une demande) → la fiche de la demande s'ouvre d'emblée.
   const { route } = useNavigation();
   // Accueil du Studio : l'ancre demande un nouveau formulaire, pas une fiche.
+  const form = readFormAnchor(sectionAnchorOf(route, 'requests'));
   const [newForm] = useState(() => sectionAnchorOf(route, 'requests') === NEW_FORM_ANCHOR);
   const [opening, setOpening] = useState<{ id: string; deciding?: RequestOutcome | boolean } | null>(() => {
     const id = sectionAnchorOf(route, 'requests');
@@ -194,8 +195,8 @@ export function RequestsPage() {
           <Rules rules={requests.data.rules} />
         </>
       )}
-      <OtherActions label="Faire remplir une demande par quelqu’un qui n’a pas Project OS" testId="demand-forms" openWhen={newForm}>
-        <FormsPanel projectId={null} startNew={newForm} show={readFormAnchor(sectionAnchorOf(route, 'requests'))} onMade={(id) => setOpening({ id })} />
+      <OtherActions label="Faire remplir une demande par quelqu’un qui n’a pas Project OS" testId="demand-forms" openWhen={newForm || form !== null}>
+        <FormsPanel projectId={null} startNew={newForm} show={form} onMade={(id) => setOpening({ id })} />
       </OtherActions>
       {creating && (
         <RequestFormDialog
