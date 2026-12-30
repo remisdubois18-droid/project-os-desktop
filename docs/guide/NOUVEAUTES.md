@@ -35,6 +35,9 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Dans une petite fenêtre, les filtres se rangent sous « Filtrer » et la liste se voit tout de suite.
 - Fiche d’un élément : les petits gestes tiennent sur une ligne, et le statut actuel se voit mieux.
 - Les favoris se choisissent dans une fenêtre, rangés par groupes, depuis « Choisir mes favoris ».
+- Effacer définitivement un gros projet prend une à deux secondes au lieu de plusieurs minutes.
+- Copier une colonne qui finit par une case vide colle maintenant chaque valeur dans la bonne case.
+- Après minuit, les documents et les messages portent la date du jour, et non celle de la veille.
 
 ### Tâches et modèles de projet
 
@@ -64,6 +67,8 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Équipe et Frise mènent à la tâche la plus proche quand la période affichée est vide.
 - « Essayer un déplacement » dit aussi les dates limites et les dates imposées qui ne tiendraient plus.
 - Un menu « Analyser » réunit, dans tous les affichages, la vérification du planning, la charge, la chance de tenir la date et les jalons qui glissent.
+- Une année mal tapée ne ralentit plus le planning, et la fiche vous dit de vérifier une date à plus de vingt ans.
+- « Chance de tenir la date » : la date à tenir se tape sans attendre un calcul à chaque touche.
 
 ### Budget et achats
 
@@ -100,6 +105,10 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Le programme signale mieux une salle ou une personne prise deux fois, même après minuit.
 - Dans les notes de réunion, « Annuler » défait aussi une liste ou une case.
 - La transcription en ligne accepte les modèles récents, et dit la limite de taille de chaque service.
+
+### Équipe
+
+- L’application reste utilisable pendant l’envoi ou la réception de nombreux changements.
 
 ### Vie privée
 
