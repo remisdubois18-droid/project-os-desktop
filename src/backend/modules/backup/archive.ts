@@ -19,7 +19,7 @@
  */
 import { extendEventChain, lastEventSeq } from '../../workspace/event-chain';
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync, statSync } from 'node:fs';
 import { open as openAsync, rename as renameAsync } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, posix, resolve, sep, win32, type PlatformPath } from 'node:path';
@@ -60,7 +60,7 @@ import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
 import { ApartUnavailable, runApart, worthApart } from '../../db/apart';
 import { quoteIdent, requireSoundDatabase, SqliteDb, type Db } from '../../db/sqlite';
-import { removeWorkDirectory, renameWithRetrySync, settleRename, WORK_DIRECTORY_REMOVAL_ATTEMPTS } from '../../util/files';
+import { removeWorkDirectory, renameWithRetrySync, settleRename, WORK_DIRECTORY_REMOVAL_ATTEMPTS, writeFileAtomic } from '../../util/files';
 import { expectedSchemaObjects, requireExpectedSchema, type MigrationsModule } from './schema';
 import { SHA256_HEX } from '../../../core/contracts/capture';
 import { isAltered, keptContentsOf, keptName, type KeptContents } from '../../workspace/kept-contents';
@@ -1218,7 +1218,8 @@ function makeCopy(staging: string, path: string, manifest: BackupManifest, copy:
   }
   const partial = join(staging, WORKSPACE_MANIFEST_ENTRY + PARTIAL_SUFFIX);
   const wsManifest = JSON.parse(readFileSync(partial, 'utf8')) as Record<string, unknown>;
-  writeFileSync(partial, JSON.stringify({ ...wsManifest, id }, null, 2), 'utf8');
+  // Jusqu'au disque, comme les fichiers extraits : une coupure juste après la fin annoncée le laissait vide (D-1281).
+  writeFileAtomic(partial, JSON.stringify({ ...wsManifest, id }, null, 2), { failure: `Le fichier « ${WORKSPACE_MANIFEST_ENTRY} » de la copie n’a pas pu être écrit.` });
   return { id, name };
 }
 
@@ -1237,8 +1238,8 @@ export async function restoreArchive(
   const parent = dirname(target);
   // Restes d'une restauration interrompue brutalement, retirés avant tout refus : l'endroit déjà occupé les protégeait (D-1282). Vers la même
   // cible, même sans marque ; vers une autre, marqués seulement.
-  cleanStaleTemps(parent, restoreTempPrefix(target), { legacyWithoutMarker: true });
-  const { left } = sweepTemps(parent, RESTORE_TEMP);
+  const own = sweepTemps(parent, restoreTempPrefix(target), { legacyWithoutMarker: true });
+  const left = [...new Set([...own.left, ...sweepTemps(parent, RESTORE_TEMP).left])];
   if (existsSync(target)) {
     if (!statSync(target).isDirectory()) throw new PosError('WORKSPACE_EXISTS', 'Un fichier porte déjà ce nom : choisissez un dossier vide ou un nouveau dossier.', { directory: target });
     if (readdirSync(target).length > 0) {

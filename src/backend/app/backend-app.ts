@@ -770,6 +770,8 @@ export class BackendApp {
             throw new PosError('STORAGE', PASSWORD_CHANGED_UNRECORDED, { passwordChanged: true });
           }
         }
+        // Verrou perdu après l'écriture : le nouveau fichier de clé est resté, « rien n'a changé » serait faux.
+        if (written && session.lockLost) throw e;
         throw passwordKeptError(e, file.password !== null && !bySheet) ?? e;
       }
     }

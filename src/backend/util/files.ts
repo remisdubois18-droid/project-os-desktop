@@ -459,8 +459,9 @@ export function syncDirectory(dir: string): void {
  */
 export function settleRename(dir: string, platform: NodeJS.Platform = process.platform): void {
   if (platform !== 'win32') return syncDirectory(dir);
-  const witness = join(dir, `.project-os-${process.pid}-${Date.now()}.tmp`);
+  const witness = temporaryFor(join(dir, '.project-os'));
   try {
+    sweepLeftovers(dir);
     const fd = openSync(witness, 'wx', 0o600);
     try {
       writeFileSync(fd, 'Project OS');
@@ -471,7 +472,7 @@ export function settleRename(dir: string, platform: NodeJS.Platform = process.pl
   } catch {
     /* dossier où rien ne s'écrit : voir ci-dessus */
   }
-  removeQuietly(witness);
+  removeTemporary(witness);
 }
 
 /**

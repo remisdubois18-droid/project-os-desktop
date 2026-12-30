@@ -96,7 +96,8 @@ describe('mot de passe changé sur un disque plein', () => {
     expect(await opens(PW)).toBe(true);
   });
 
-  it('fichier de clé écrit, Journal refusé, ancien fichier impossible à remettre : le nouveau mot de passe est annoncé, et il ouvre', async () => {
+  /** Tout geste est refusé au moment d'être validé. */
+  const refuseCommits = () => {
     const commit = SqliteDb.prototype.transaction;
     vi.spyOn(SqliteDb.prototype, 'transaction').mockImplementation(function (this: SqliteDb, fn: () => unknown) {
       return commit.call(this, () => {
@@ -104,12 +105,31 @@ describe('mot de passe changé sur un disque plein', () => {
         throw Object.assign(new Error('database or disk is full'), { code: 'SQLITE_FULL' });
       });
     } as never);
+  };
+
+  it('fichier de clé écrit, Journal refusé, ancien fichier impossible à remettre : le nouveau mot de passe est annoncé, et il ouvre', async () => {
+    refuseCommits();
     fill(/project-os-key/, 2); // le fichier et sa copie passent, plus rien ensuite
     const e = await failure(app.call('workspace.setPassword', { current: PW, password: NEXT, renewKey: false }));
     expect(e).toMatchObject({ code: 'STORAGE', details: { passwordChanged: true } });
     expect(e.message).toContain('seul le nouveau l’ouvre désormais');
     vi.restoreAllMocks();
     empty();
+    expect(await opens(PW)).toBe(false);
+    expect(await opens(NEXT)).toBe(true);
+  });
+
+  it('clé renouvelée, Journal refusé : le changement a eu lieu, et il est annoncé', async () => {
+    const renew = SqliteDb.prototype.replaceFile;
+    // Le disque se remplit juste après la bascule de la base.
+    vi.spyOn(SqliteDb.prototype, 'replaceFile').mockImplementation(function (this: SqliteDb, ...a: Parameters<typeof renew>) {
+      const r = renew.apply(this, a);
+      refuseCommits();
+      return r;
+    });
+    const e = await failure(app.call('workspace.setPassword', { current: PW, password: NEXT, renewKey: true }));
+    expect(e).toMatchObject({ code: 'STORAGE', details: { passwordChanged: true } });
+    vi.restoreAllMocks();
     expect(await opens(PW)).toBe(false);
     expect(await opens(NEXT)).toBe(true);
   });

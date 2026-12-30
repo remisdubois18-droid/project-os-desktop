@@ -518,8 +518,8 @@ Le Journal d’une copie indique qu’elle vient d’une restauration.
 - Un dossier synchronisé est signalé : voir [Choisir un bon dossier](#choisir-un-bon-dossier).
 - Sur un nouveau PC, installez la même version de Project OS, ou une plus récente. Une version plus ancienne peut refuser la sauvegarde.
 - Ne restaurez que des fichiers dont vous connaissez la provenance.
-- Une coupure de courant a arrêté la restauration ? Recommencez-la au même endroit : ce qu’elle avait laissé est retiré. Si un dossier caché résiste,
-  l’écran le nomme : supprimez-le, il peut contenir une copie de vos données.
+- Une coupure de courant a arrêté la restauration ? Recommencez-la au même endroit : ce qu’elle avait laissé est retiré. Si un dossier résiste,
+  l’écran le nomme. Il peut contenir une copie de vos données : supprimez-le, sauf si une autre restauration est en cours.
 
 ### Mot de passe de la sauvegarde oublié
 

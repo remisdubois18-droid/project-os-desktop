@@ -9,7 +9,7 @@ import { PosError } from '../../core/contracts/errors';
 import { SqliteDb } from '../db/sqlite';
 import { writeFileAtomic } from '../util/files';
 import { keyOpensDatabase, readRenewKeyFile, renewalInterruptedError, renewalKey } from './key-renewal';
-import { plainDatabase, readKeyFile, resolveWorkspaceKey, type StationKeyStore } from './keys';
+import { plainDatabase, readKeyFile, resolveWorkspaceKey, type StationKeyStore, type WorkspaceKeyFile } from './keys';
 import { DAMAGED_DATABASE_MESSAGE, MANIFEST_FILE, MANIFEST_PARTIAL_FILE, OPERATION_MARKER_FILE, readManifest, tooNewError, WORKSPACE_FORMAT, WORKSPACE_FORMAT_VERSION, workspacePaths, type WorkspaceManifest } from './layout';
 import type { WorkspaceLock } from './lock';
 import { openWithRecoverySecret } from './recovery-file';
@@ -37,6 +37,7 @@ export function readManifestOrOffer(directory: string): WorkspaceManifest {
     if (unfinishedRestoration(directory)) {
       throw new PosError(e.code, 'Ce dossier vient d’une restauration arrêtée en route : il est peut-être incomplet et ne peut pas s’ouvrir. Recommencez : « Restaurer une sauvegarde… ».', { directory, restore: true });
     }
+    if (statSync(paths.db, { throwIfNoEntry: false })?.size === 0) throw new PosError('WORKSPACE_INVALID', DAMAGED_DATABASE_MESSAGE, { directory, restore: true });
     if (!usableDatabase(paths.db)) throw e;
     const what = existsSync(paths.manifest)
       ? `Le fichier « ${MANIFEST_FILE} » de cet Espace de travail est abîmé.`
@@ -50,7 +51,15 @@ export function readManifestOrOffer(directory: string): WorkspaceManifest {
 
 /** Clé qui ouvre la base, comme à l'ouverture (poste, mot de passe, feuille de secours) ; rien n'est écrit ni gardé ici. */
 function databaseKey(directory: string, dbPath: string, keys: StationKeyStore, secret: { password?: string; recovery?: RecoverySecret }): Uint8Array {
-  const file = readKeyFile(directory);
+  let file: WorkspaceKeyFile | null = null;
+  let damaged: PosError | null = null;
+  try {
+    file = readKeyFile(directory);
+  } catch (e) {
+    // Les deux exemplaires abîmés : ce poste garde peut-être la clé, comme à l'ouverture. Illisibles pour l'instant : à refaire.
+    if (!PosError.is(e) || e.code !== 'WORKSPACE_INVALID' || (e.details as { keyFileUnreadable?: unknown } | undefined)?.keyFileUnreadable) throw e;
+    damaged = e;
+  }
   if (secret.recovery) return openWithRecoverySecret(directory, dbPath, file?.recovery?.workspaceId ?? '', secret.recovery).key;
   const renewal = readRenewKeyFile(directory);
   const pending = renewal && renewal.keyId !== file?.keyId ? renewal : null;
@@ -63,6 +72,7 @@ function databaseKey(directory: string, dbPath: string, keys: StationKeyStore, s
   }
   const kept = keys.candidates().find((c) => keyOpensDatabase(dbPath, c.key) === 'yes');
   if (kept) return kept.key;
+  if (damaged) throw new PosError(damaged.code, damaged.message, { ...(damaged.details as object), restore: true });
   throw new PosError('WORKSPACE_INVALID', 'Le fichier de clé de l’Espace de travail (project-os-key.json) manque aussi, et ce poste ne garde pas la clé : ses données ne peuvent pas être lues ici. Remettez ce fichier dans le dossier, ou utilisez « Restaurer une sauvegarde… ».', { directory, restore: true });
 }
 
