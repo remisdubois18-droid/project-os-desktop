@@ -4,7 +4,7 @@
  */
 import { formatDayOf } from '../dates';
 import { useRef, useState, type ReactNode } from 'react';
-import type { FormRecord, FormResponsePreview } from '../../../core/contracts/api/forms';
+import type { FiledAnswer, FormRecord, FormResponsePreview } from '../../../core/contracts/api/forms';
 import type { Item } from '../../../core/contracts/entities';
 import type { FieldDef, ObjectTypeDef } from '../../../core/contracts/method';
 import { REQUEST_SLOTS, type FormDefinition } from '../../../core/forms';
@@ -39,6 +39,7 @@ export function FormsPanel({
   startNew = false,
   actions,
   onMade,
+  onMerge,
 }: {
   projectId: string | null;
   /** Types d'élément que la personne peut créer ici ; vide pour les demandes. */
@@ -54,6 +55,8 @@ export function FormsPanel({
   /** Pose les boutons de tête ailleurs que sur la page (en-tête du projet). */
   actions?: (buttons: ReactNode, empty: boolean) => ReactNode;
   onMade: (id: string) => void;
+  /** Compare deux fiches nées de la même réponse, pour les fusionner ; `undefined` : la personne ne le peut pas. */
+  onMerge?: (pair: readonly [string, string], done: () => void) => (() => void) | undefined;
 }) {
   const toast = useToast();
   const [open, setOpen] = useState<Open | null>(() => {
@@ -62,7 +65,7 @@ export function FormsPanel({
   });
   const busy = useRef(false);
   const hasAssistant = useHasAssistant();
-  const q = useQuery<FormRecord[]>(() => call('form.list', { projectId }), [projectId], (notices) => notices.some((n) => n.entityKind === 'form'));
+  const q = useQuery<FormRecord[]>(() => call('form.list', { projectId }), [projectId], (notices) => notices.some((n) => n.entityKind === 'form' || n.entityKind === 'item'));
   const request = projectId === null;
   const typeOf = (d: FormDefinition | null): ObjectTypeDef | undefined => (d?.target.kind === 'item' ? types.find((t) => t.key === (d.target as { typeKey: string }).typeKey) : undefined);
   const kindOf = (d: FormDefinition): string => (request ? REQUEST_SLOTS.label : (typeOf(d)?.label ?? 'Élément'));
@@ -144,6 +147,30 @@ export function FormsPanel({
                       {[def && `Crée : ${kindOf(def).toLowerCase()}`, f.sentAt ? `enregistré pour l’envoi le ${formatDayOf(f.sentAt)}` : 'pas encore envoyé', plural(f.received, 'réponse classée', 'réponses classées', 'aucune réponse classée')].filter(Boolean).join(' · ')}
                     </span>
                     {f.problem && <span className="forms-problem">{f.problem}</span>}
+                    {f.twins.map((group) => {
+                      const [one, two] = group as [FiledAnswer, FiledAnswer];
+                      const merge = onMerge?.([one.id, two.id], q.reload);
+                      return (
+                        <div key={one.id} className="banner banner-warning" role="status" data-testid="forms-twin">
+                          La même réponse a été classée par plusieurs personnes :{' '}
+                          {group.map((a, n) => (
+                            <span key={a.id}>
+                              {n > 0 && (n === group.length - 1 ? ' et ' : ', ')}
+                              <button type="button" className="link-button" onClick={() => onMade(a.id)}>
+                                {a.ref}
+                              </button>{' '}
+                              par {a.by}
+                            </span>
+                          ))}
+                          .{' '}
+                          {merge && (
+                            <Button size="sm" aria-label={`Fusionner ${one.ref} et ${two.ref}`} onClick={merge}>
+                              Fusionner les deux…
+                            </Button>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                   {writable && (
                     <div className="forms-gestures">

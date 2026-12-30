@@ -75,10 +75,8 @@ export function PastMeetingClose({ m, ctx, writable }: { m: MeetingSummary; ctx:
   if (!writable) return null;
   return (
     <div className="meetings-to-close" data-testid="meeting-to-close" data-meeting-ref={item.ref}>
-      <span className="meetings-to-close-badge" title="La date est passée : marquez la réunion tenue ou annulez-la.">
-        À clore
-      </span>
-      <span className="sr-only">Date passée, réunion encore « {(workflow && findState(workflow, item.state)?.label) ?? item.state} ».</span>
+      <span className="meetings-to-close-badge">À clore, date passée</span>
+      <span className="sr-only">Réunion encore « {(workflow && findState(workflow, item.state)?.label) ?? item.state} » : marquez-la tenue ou annulez-la.</span>
       {held}
       {cancel}
       <ErrorBanner error={error} />

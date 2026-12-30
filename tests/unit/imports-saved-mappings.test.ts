@@ -1,6 +1,6 @@
 /** Correspondances enregistrées par nom de colonne (UC-06, P4a) : logique pure. */
 import { describe, expect, it } from 'vitest';
-import { appliedWarnings, applySavedMapping, entriesFromColumns, savedSourceSettings, settingsFromSaved } from '../../src/core/imports/saved-mappings';
+import { appliedWarnings, applySavedMapping, entriesFromColumns, readableSource, savedSourceSettings, settingsFromSaved } from '../../src/core/imports/saved-mappings';
 
 const TARGETS = ['title', 'ref', 'field:montant_prevu', 'field:montant_engage'];
 
@@ -82,6 +82,16 @@ describe('réglages de lecture et paramètres', () => {
   it('ne reprend encodage et séparateur que s’ils avaient été choisis (pas `auto`)', () => {
     expect(savedSourceSettings({ valueMappings: {}, sheet: null, encoding: 'auto', delimiter: 'auto' })).toEqual({});
     expect(savedSourceSettings({ valueMappings: {}, sheet: 'Budget', encoding: 'windows-1252', delimiter: ';' })).toEqual({ encoding: 'windows-1252', delimiter: ';', sheet: 'Budget' });
+  });
+  it('feuille renommée (D-1317) : la feuille ouverte sert à sa place, et c’est dit ; sinon rien ne change', () => {
+    const source = { sheets: ['Février', 'Notes'], sheet: 'Février' };
+    const renamed = readableSource({ sheet: 'Janvier', delimiter: ';' }, source);
+    expect(renamed.reading).toEqual({ sheet: 'Février', delimiter: ';' });
+    expect(renamed.warnings).toEqual(['La feuille « Janvier » n’est pas dans ce classeur : la feuille « Février » est lue à sa place. Vérifiez que c’est la bonne.']);
+    expect(readableSource({ sheet: 'Notes' }, source)).toEqual({ reading: { sheet: 'Notes' }, warnings: [] });
+    expect(readableSource({}, source)).toEqual({ reading: {}, warnings: [] });
+    // Fichier CSV : pas de feuille à remplacer.
+    expect(readableSource({ sheet: 'Janvier' }, { sheets: [], sheet: null })).toEqual({ reading: { sheet: 'Janvier' }, warnings: [] });
   });
   it('assemble correspondance par index et correspondances de valeurs', () => {
     const applied = applySavedMapping([{ header: 'libelle', target: 'title' }], ['Libellé'], TARGETS);

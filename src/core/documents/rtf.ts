@@ -18,7 +18,7 @@
  * pour chaque élément. Le reste de la source est repris à l'identique.
  */
 import { PosError } from '../contracts/errors';
-import { cellTag, emptyListTag, EMPTY_LIST_TEXT, emptyText, parsePlaceholder, parseTag, PLACEHOLDER_RE, RenderBudget, scalarTag, type PartInspection, type ReadControl, type RenderCell, type RenderModel, type RenderReport } from './wordml';
+import { cellTag, emptyListTag, emptyListText, emptyText, parsePlaceholder, parseTag, PLACEHOLDER_RE, RenderBudget, scalarTag, type PartInspection, type ReadControl, type RenderCell, type RenderModel, type RenderReport } from './wordml';
 import { readValue } from './missing-marker';
 import { xmlLineText } from './xml';
 
@@ -697,7 +697,7 @@ export function renderRtf(p: RtfParse, model: RenderModel, budget = new RenderBu
       out.push(
         edit(row.start, row.end, inRow, (m) => {
           if (m.name!.slot === slot && m.name!.column) {
-            const t = first ? bookmarked(emptyListTag(slot), EMPTY_LIST_TEXT) : '';
+            const t = first ? bookmarked(emptyListTag(slot), emptyListText(list)) : '';
             first = false;
             return t;
           }

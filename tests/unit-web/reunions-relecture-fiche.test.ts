@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { services_2_4_0 } from '../../src/core/methods/library/services-2.4.0';
 
-vi.mock('../../src/renderer/features/registry', () => ({ meetingPanels: () => [], meetingPreparationPanels: () => [] }));
+vi.mock('../../src/renderer/features/registry', () => ({ openedBy: () => null, meetingPanels: () => [], meetingPreparationPanels: () => [] }));
 (globalThis as unknown as { window: object }).window = {};
 
 const { ToastProvider } = await import('../../src/renderer/components/toast');

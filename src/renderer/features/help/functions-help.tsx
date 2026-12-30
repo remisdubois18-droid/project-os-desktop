@@ -54,13 +54,13 @@ export const FUNCTION_TOPICS: readonly FunctionTopic[] = [
     id: 'transcription',
     title: 'La transcription d’un enregistrement',
     entry: 'recordings',
-    text: 'Dans l’écran d’une réunion, le panneau « Transcription » enchaîne l’enregistrement (ou l’import d’un fichier son), la transcription sur ce poste, l’avancement et le résultat. Les enregistrements restent aussi rangés dans « {rubrique} » (partie « Portefeuille »). Relisez toujours le texte obtenu : une transcription automatique fait des erreurs.',
+    text: 'Dans l’écran d’une réunion, le panneau « Transcription » enchaîne l’enregistrement (ou l’import d’un fichier son), la transcription sur ce poste, l’avancement et le résultat. Les enregistrements de tous les projets se retrouvent dans la partie « Portefeuille », rubrique « Réunions », affichage « {rubrique} ». Relisez toujours le texte obtenu : une transcription automatique fait des erreurs.',
   },
   {
     id: 'modeles',
     title: 'Les modèles de documents',
     entry: 'documents',
-    text: 'Dans « {rubrique} » (partie « Studio »), importez un modèle Word ou tableur, faites-le correspondre aux données de vos projets, puis générez un document. Une valeur absente est signalée, jamais inventée.',
+    text: 'Dans la partie « Studio », ouvrez « Modèles », puis « {rubrique} », sous « Voir aussi ». Importez un modèle Word ou tableur, faites-le correspondre aux données de vos projets, puis générez un document. Une valeur absente est signalée, jamais inventée.',
   },
   {
     id: 'methodes',

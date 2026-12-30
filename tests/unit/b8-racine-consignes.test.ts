@@ -24,6 +24,7 @@ const ATTENDUES = [
   '.vitest', // réglages partagés de Vitest
   'AGENTS.md', // renvoi vers CLAUDE.md pour les autres outils d'agents
   'CLAUDE.md',
+  'LICENSE', // tous droits réservés (D-1252)
   'README.md',
   'build', // ressources de l'installateur
   'deploy',

@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { SupplierDirectory } from '../../../core/suppliers';
 import { supplierLines } from '../../../core/suppliers/markets';
 import { call } from '../../api/client';
+import { focusLost } from '../../components/focus-back';
 import { SharedHistoryButton } from '../../components/shared-history';
 import { plural } from '../../components/text';
 import { PageExportSlot } from '../../components/page-actions';
@@ -36,6 +37,7 @@ export function SuppliersPage() {
 
   const projects = markets.data?.projects;
   const cards = directory.data?.suppliers;
+  const mayWrite = directory.data?.mayWrite ?? false;
   const known = useMemo(() => new SupplierDirectory(cards ?? []), [cards]);
   const lines = useMemo(() => (projects && cards ? supplierLines(projects, cards) : undefined), [projects, cards]);
   const ready = projects !== undefined && lines !== undefined;
@@ -57,7 +59,7 @@ export function SuppliersPage() {
   useEffect(() => {
     if (!ready || back === null) return;
     setBack(null);
-    if (document.activeElement && document.activeElement !== document.body) return;
+    if (!focusLost()) return;
     const line = document.querySelector<HTMLElement>(`.suppliers-page [data-item-id="${CSS.escape(back)}"] .link-button`);
     line?.scrollIntoView({ block: 'center' });
     (line ?? heading.current)?.focus({ preventScroll: true });
@@ -81,9 +83,11 @@ export function SuppliersPage() {
           {shown.tab === 'suppliers' && cards && (
             <>
             <SharedHistoryButton title="Journal des fournisseurs" read={() => call('suppliers.history', {})} inTeam={directory.data?.inTeam ?? false} />
-            <Button variant="primary" onClick={() => setAdding(true)}>
-              Ajouter un fournisseur…
-            </Button>
+            {mayWrite && (
+              <Button variant="primary" onClick={() => setAdding(true)}>
+                Ajouter un fournisseur…
+              </Button>
+            )}
             </>
           )}
           <span className="page-export" ref={setExportSlot} />
@@ -117,7 +121,7 @@ export function SuppliersPage() {
         ) : shown.tab === 'alerts' ? (
           <AlertsList {...shared} />
         ) : (
-          <SuppliersList cards={cards!} lines={lines} wanted={wanted} onShown={() => setWanted(null)} onMarkets={(supplier) => change({ tab: 'markets', filters: { ...NO_FILTER, supplier } })} />
+          <SuppliersList cards={cards!} lines={lines} mayWrite={mayWrite} admins={directory.data?.admins ?? []} wanted={wanted} onShown={() => setWanted(null)} onMarkets={(supplier) => change({ tab: 'markets', filters: { ...NO_FILTER, supplier } })} />
         )}
       </Tabs>
       </PageExportSlot>

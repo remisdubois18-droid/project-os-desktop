@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { componentsList, declaredPaths, nativeNotices, type CycloneDxList } from '../../scripts/composants-livres.mjs';
-import { EXPECTED_FUSES, RECETTE_FUSES, inspectComponentsList, inspectExtraResources, inspectFuses, inspectJavaComponent, inspectKoffiComponent, inspectMppComponent, MPP_LIBRARY_HASHES, inspectSherpaLibrary, inspectSqliteComponent, inspectUnpacked, isRecetteBuild, testFingerprints } from '../../scripts/check-package.mjs';
+import { EXPECTED_FUSES, RECETTE_FUSES, inspectComponentsList, inspectExtraResources, inspectFuses, inspectJavaComponent, inspectKoffiComponent, inspectMppComponent, MPP_LIBRARY_HASHES, inspectSherpaLibrary, inspectSqliteComponent, inspectUnpacked, isRecetteBuild, PRODUCT_LICENCE, testFingerprints } from '../../scripts/check-package.mjs';
 // @ts-expect-error Script de préparation hors ligne en JavaScript.
 import { prepareSheetjs } from '../../scripts/sheetjs/prepare.mjs';
 import { PINNED_FOLDERS, PINS_FILE, deliveredPins } from '../../scripts/empreintes-composants.mjs';
@@ -95,6 +95,8 @@ function unpacked(opts: Opts = {}): string {
     mkdirSync(join(dir, 'resources', 'sqlite'), { recursive: true });
     cpSync(join(root, 'node_modules/better-sqlite3-multiple-ciphers/prebuilds', name), join(dir, 'resources', 'sqlite', name));
   }
+  // Licence de Project OS (D-1252), copie de LICENSE comme le fait la construction.
+  if (opts.components !== false && (opts.win || opts.real)) cpSync(join(root, 'LICENSE'), join(dir, 'resources', PRODUCT_LICENCE));
   // Identification de Windows (D-749) : comparée au paquet npm seulement quand il est installé (Windows).
   if (opts.win) {
     const source = join(root, 'node_modules/@koromix/koffi-win32-x64/win32_x64/koffi.node');

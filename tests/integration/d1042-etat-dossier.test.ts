@@ -25,6 +25,17 @@ describe('dans une équipe', () => {
     expect(apres.devices.find((d) => d.id === soi(bo).device_id)).toMatchObject({ removed: true, memberName: 'Bo', state: 'ok' });
   });
 
+  it('dit quel ordinateur a envoyé avec une autre version (D-1206)', async () => {
+    const { bo, projet } = await projetPartage();
+    await bo.call('items.create', { projectId: projet, typeKey: 'action', title: 'De Bo' });
+    await tour(bo, ana);
+    const autres = async () => (await ana.call('team.health', { measure: false })).devices.filter((d) => d.otherVersionAt !== null).map((d) => d.memberName);
+    expect(await autres()).toEqual([]);
+    // Ana passe à une version qui range une chose de plus.
+    ana.s.db.run("INSERT INTO _migrations (id, module, description, applied_at, app_version) VALUES ('zz.essai', 'essai', 'essai', ?, '0')", ana.s.now());
+    expect(await autres()).toEqual(['Bo']);
+  });
+
   it('réservé aux administrateurs', async () => {
     const { bo } = await projetPartage();
     await expect(bo.call('team.health', { measure: false })).rejects.toMatchObject({ code: 'FORBIDDEN' });
@@ -55,7 +66,7 @@ describe('ordinateurs muets', () => {
   const jour = 24 * 3600_000;
   const personne = (name: string, plus: Partial<TeamMemberView['devices'][number]>) => ({ id: name, name, devices: [{ id: `poste-${name}`, label: 'Portable', here: false, addedAt: ilYa(90 * jour), lastSeenAt: ilYa(jour), ...plus }] }) as unknown as TeamMemberView;
   const etat = { listDevices: () => [], listMembers: () => [] };
-  const vu = (...members: TeamMemberView[]): TeamHealthView => teamHealth({ members }, etat, { place: 'folder', weights: { at: ilYa(0), of: new Map([['poste-Zoé', { total: 10, files: 4 }], ['inconnu', { total: 7, files: 0 }]]) }, damaged: new Set(), expected: 2 }, NOW);
+  const vu = (...members: TeamMemberView[]): TeamHealthView => teamHealth({ members }, etat, { place: 'folder', weights: { at: ilYa(0), of: new Map([['poste-Zoé', { total: 10, files: 4 }], ['inconnu', { total: 7, files: 0 }]]) }, damaged: new Set(), rereadAt: null, expected: 2 }, NOW);
 
   it('muet, jamais vu, tout neuf, celui d’ici', () => {
     const h = vu(
