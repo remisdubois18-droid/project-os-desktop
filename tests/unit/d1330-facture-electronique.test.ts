@@ -5,6 +5,7 @@ import type { SupplierCard } from '../../src/core/contracts/api/suppliers';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { cites, creditNoteFields, eInvoiceCredit, eInvoiceDeposit, eInvoiceFields, eInvoiceOddDue, eInvoiceVatMarks, guessEInvoice, invoiceAmong, invoiceNumberField, invoicePay, invoiceXmlText, readEInvoice, sameCurrency, withRecommendedProcurement, type EInvoiceChoice } from '../../src/core/procurement';
 import { checkPdfXmlResult, PDF_XML_LIMITS } from '../../src/core/documents/pdf-xml-extract';
+import { withoutBankAccount } from '../../src/core/procurement/bank-account';
 import { ITEM_VAT, type Vat } from '../../src/core/vat';
 import { cii, type FactureEssai } from '../fixtures/facture-electronique';
 
@@ -49,6 +50,40 @@ describe('ce que dit le fichier', () => {
     expect(read({ date: '2026-02-31', due: 'bientôt' })).toMatchObject({ date: null, due: null });
     expect(read({ seller: '  Lu\u202Emen\n  SA ' }).seller).toBe('Lumen SA');
     expect(read({ seller: 'x'.repeat(5000) }).seller).toHaveLength(200);
+  });
+
+  it('D-1333 : aucune donnée bancaire n’en sort, ni des champs de paiement, ni d’un IBAN écrit ailleurs', () => {
+    const iban = 'FR1420041010050500013M02606';
+    expect(read({ iban })).toEqual(read());
+    const spaced = iban.replace(/(.{4})/g, '$1 ').trim();
+    for (const written of [iban, spaced, iban.toLowerCase(), spaced.replaceAll(' ', '-')]) {
+      const inv = read({ iban, seller: `Lumen, IBAN ${written} Paris`, brand: written, order: `BC-4 ${written}`, contract: written, previous: written });
+      expect(inv).toMatchObject({ seller: 'Lumen, IBAN Paris', sellerOther: null, order: 'BC-4', contract: null, previous: null });
+      expect(JSON.stringify(inv).replace(/[ -]/g, '').toUpperCase()).not.toContain(iban.slice(4, 20));
+    }
+    expect(read({ order: `BC12 ${spaced}` }).order).toBe('BC12');
+    // Un IBAN à la place du numéro : la facture n'a pas de numéro.
+    expect(reason(cii({ number: iban }))).toBe('incomplete');
+  });
+
+  it('D-1333 : un compte se reconnaît collé, coupé ou en RIB ; un numéro ordinaire reste entier', () => {
+    const iban = 'FR1420041010050500013M02606';
+    const spaced = iban.replace(/(.{4})/g, '$1 ').trim();
+    for (const written of [`IBAN${iban}`, `IBAN${spaced}`, `IBAN ${iban}BIC`, `IBAN ${spaced}Paris`, ...['/', '_', ':', '\u2011', ' – ', ' - ', '. '].map((x) => `IBAN ${spaced.replaceAll(' ', x)}`), `IBAN FR ${spaced.slice(2)}`, `IBAN ${iban.replace(/[A-Z0-9]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0xfee0))}`, 'IBAN DE89 3704 0044 0532 0130 00', 'IBAN BE68539007547034', 'RIB 20041 01005 0500013M026 06']) {
+      expect(withoutBankAccount(`Lumen ${written}`), written).toMatch(/^Lumen (IBAN|RIB) ?(BIC|Paris)?$/);
+    }
+    expect(withoutBankAccount(`BC20 20 ${spaced} 46 Paris`)).toBe('BC20 20 46 Paris');
+    expect(withoutBankAccount('BC-4 20041 01005 0500013M026 06')).toBe('BC-4 ');
+    for (let i = 0; i < 5000; i++) {
+      const n = String(i).padStart(6, '0');
+      for (const number of [`FA2026-1120-0000-${n}`, `FA20261120${n}`, `BC2026 ${n} Mairie lot 3`, `F-2026-${n}`]) if (withoutBankAccount(number) !== number) expect(withoutBankAccount(number)).toBe(number);
+    }
+  });
+
+  it('un champ énorme ne bloque pas la lecture', () => {
+    const start = performance.now();
+    expect(read({ seller: 'FR14 '.repeat(900_000) }).seller).toHaveLength(199);
+    expect(performance.now() - start).toBeLessThan(5000);
   });
 
   it('refus dits clairement', () => {
