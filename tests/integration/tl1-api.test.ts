@@ -63,6 +63,9 @@ describe('saisie du responsable et des dates (c)', () => {
     const p = await app.call('projects.create', { name: 'T', methodKey: 'builtin.board' });
     const c = await app.call('items.create', { projectId: p.id, typeKey: 'carte', title: 'Carte', fields: { responsable: 'Camille', debut: '2026-11-02', echeance: '2026-11-20' } });
     expect(c.fields).toMatchObject({ responsable: 'Camille', debut: '2026-11-02', echeance: '2026-11-20' });
+    // D-1231 : une échéance avant le début est refusée, à la création comme à la modification.
+    await rejected(app.call('items.create', { projectId: p.id, typeKey: 'carte', title: 'Inversée', fields: { debut: '2026-11-20', echeance: '2026-11-02' } }), 'VALIDATION');
+    await rejected(app.call('items.update', { id: c.id, rev: c.rev, fields: { echeance: '2026-11-01' } }), 'VALIDATION');
     const u = await app.call('items.update', { id: c.id, rev: c.rev, fields: { echeance: '2026-12-01' } });
     expect(u.fields).toMatchObject({ echeance: '2026-12-01', responsable: 'Camille' });
     const journal = await app.call('history.list', { projectId: p.id, limit: 50 });
