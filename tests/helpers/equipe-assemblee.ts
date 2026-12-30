@@ -24,8 +24,11 @@ export class Ordinateur {
   app!: BackendApp;
   /** Version de Project OS ouverte au prochain démarrage. */
   version = '0.0.0-test';
-  /** Un programme modifié a écrit ici sans se juger : cet ordinateur montre autre chose jusqu'à sa prochaine relecture. */
-  triche = false;
+  /**
+   * Un programme modifié a écrit ici sans se juger : cet ordinateur montre autre chose jusqu'à sa prochaine relecture. `sans retour` : son envoi n'a pas la
+   * forme d'un envoi, ce qui se vérifie seulement à l'arrivée ; il ne se compare plus.
+   */
+  triche: boolean | 'sans retour' = false;
   constructor(readonly env: TestEnv, readonly nom: string) {
     ouverts.push(this);
   }
@@ -94,7 +97,7 @@ function ecartsAMemeMarque(): string[] {
   const vus = ouverts.splice(0).flatMap((o) => {
     const s = o.app?.currentSession;
     const ici = s && teamHere(s);
-    if (!s || !ici) return [];
+    if (!s || !ici || o.triche === 'sans retour') return [];
     const changes = teamChangesOf(s);
     if (o.triche) relit(o);
     return changes.register.scopes().map(({ key, scope }) => ({ nom: o.nom, poste: soi(o).device_id, equipe: soi(o).team_id, key, marque: markOf(s, changes, ici.state, key), tables: empreinte({ s, changes }, scope) }));
