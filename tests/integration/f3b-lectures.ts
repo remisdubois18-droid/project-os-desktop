@@ -86,6 +86,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'connectors.health',
   'connectors.healthChanges',
   'suppliers.changes',
+  'bookings.hiddenFromTeam',
   'connectors.syncs',
   // D-589 : réglages et trace du renvoi, choix lus dans l'outil ; aucune écriture.
   'connectors.writebackGet',

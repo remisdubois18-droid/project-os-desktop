@@ -1,6 +1,7 @@
 /** Écritures acceptées de la portée « équipe », avec leur auteur prouvé par la signature du lot (D-1041) : ce que lit le journal commun. */
 import { teamScopeKey, type TeamAct, type TeamCell } from '../../../core/contracts/team';
 import type { TeamWrite } from '../../../core/team/history';
+import type { TeamWho } from '../../../core/team/who';
 import type { WorkspaceSession } from '../../workspace/session';
 import { MAX_AHEAD_MS, parseHlc } from '../../../core/team/hlc';
 import { keyText, keyValues } from './changes/register';
@@ -69,3 +70,11 @@ export function isReceivedEvent(s: WorkspaceSession, eventId: string): boolean {
   const memberId = teamHere(s)?.memberId ?? '';
   return s.db.get("SELECT 1 AS x FROM team_rows r JOIN team_ops o ON o.scope = r.scope AND o.device_id = r.device_id AND o.seq = r.seq WHERE r.tbl = 'events' AND r.key = ? AND o.member_id <> ? LIMIT 1", keyText([eventId]), memberId) !== undefined;
 }
+
+export const whoOf = (s: WorkspaceSession): TeamWho => ({
+  members: () => {
+    const here = teamHere(s);
+    return here ? here.state.listMembers().map((m) => ({ id: m.id, name: m.name, me: m.id === here.memberId })) : [];
+  },
+  isShared: (table, id) => s.db.get('SELECT 1 AS x FROM team_rows WHERE scope = ? AND tbl = ? AND key = ? LIMIT 1', TEAM, table, keyText([id])) !== undefined,
+});

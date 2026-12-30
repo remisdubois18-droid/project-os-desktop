@@ -35,6 +35,29 @@ describe('en équipe', () => {
     expect(JSON.stringify([a, b])).not.toContain('0102030405');
   }, 90_000);
 
+  it('une horloge en retard ne range pas un changement avant ce qu’il change ; son heure est à vérifier (D-1209)', async () => {
+    const { bo } = await projetPartage();
+    await tientLesFournisseurs(bo);
+    await ana.call('suppliers.add', { ...vide, name: 'Nord' });
+    await tour(ana, bo);
+    const chezBo = (await bo.call('suppliers.list', {})).suppliers[0]!;
+    const { now, clockNow } = bo.s;
+    Object.assign(bo.s, { now: () => '2024-01-05T09:00:00.000Z', clockNow: () => '2024-01-05T09:00:00.000Z' });
+    await bo.call('suppliers.update', { ...chezBo, phone: '02' });
+    Object.assign(bo.s, { now, clockNow });
+    await ana.call('suppliers.add', { ...vide, name: 'Sud' });
+    await tour(bo, ana, bo);
+    for (const o of [ana, bo]) {
+      const { lines } = await o.call('suppliers.history', {});
+      expect(lines.map((l) => [l.text, l.late ?? false])).toEqual([
+        ['Fiche de « Sud » ajoutée à l’annuaire', false],
+        ['Fiche de « Nord » modifiée (Téléphone)', true],
+        ['Fiche de « Nord » ajoutée à l’annuaire', false],
+      ]);
+    }
+    expect((await ana.call('suppliers.changes', {})).changes).toMatchObject([{ name: 'Nord', late: true }]);
+  }, 90_000);
+
   it('salles et réservations : ajout, réservation, déplacement, annulation par un autre', async () => {
     const { bo } = await projetPartage();
     const s = await ana.call('bookings.addThing', { ...salle, name: 'Salle bleue' });

@@ -86,6 +86,7 @@ const author = (cells: TeamProfileCells, more: Partial<Pick<ProjectRight, 'owner
   admin: more.admin ?? false,
   projects: new Map([[HERE, { owner: more.owner ?? false, cells }]]),
   edition: more.edition ?? RULES.edition,
+  members: new Set(['moi']),
   suppliers: more.suppliers ?? false,
 });
 const row = (kind: TeamRow['kind'], table: string, key: TeamRow['key'], cells: Record<string, TeamValue> = {}): TeamRow => ({ kind, table, key, cells: Object.entries(cells).map(([column, value]) => ({ column, value })) });

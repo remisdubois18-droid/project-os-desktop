@@ -40,6 +40,7 @@ export function deviceAdvice(d: TeamHealthDevice, place: TeamHealthView['place']
     return place === 'server'
       ? 'Un de ses envois est abîmé et les suivants attendent. Prévenez la personne qui gère le serveur.'
       : `Un de ses envois est abîmé et les suivants attendent. ${d.memberName ?? 'Son propriétaire'} doit y ouvrir Project OS : il le remettra tout seul.`;
-  if (d.state === 'ok') return null;
+  if (d.state === 'ok')
+    return d.otherVersionAt === null ? null : `Son dernier envoi, ${agoText(d.otherVersionAt)}, vient d’une autre version de Project OS que la vôtre. Mettez les deux à la même version : d’ici là, certains de ses changements peuvent être refusés ici.`;
   return `${d.state === 'never' ? 'Ajouté depuis longtemps, il n’a jamais échangé.' : 'Il ne donne plus signe depuis longtemps.'} S’il ne sert plus, retirez-le dans « Membres » : les anciennes versions de documents restent au dossier tant qu’il ne les a pas reçues.`;
 }
