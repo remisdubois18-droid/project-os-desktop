@@ -1454,6 +1454,7 @@ Une facture électronique est un PDF qui contient aussi ses données : numéro, 
 
 - Rien n’est enregistré avant le dernier clic. La facture attend ensuite son **Bon à payer**, comme les autres.
 - Une facture déjà dans le projet, avec le même numéro et le même fournisseur, est signalée.
+- Un acompte est déjà versé ? Cochez **Déduire l’acompte** si sa facture est dans le projet. Sinon, écrivez-le comme un premier paiement avec **Payer…**.
 - Un avoir est reconnu. Choisissez la facture concernée : il vient en moins dans les achats et le budget.
 - Un PDF ordinaire ou numérisé n’a pas de données à lire. Ajoutez la facture à la main.
 - Le fichier XML seul se lit aussi, au format CII. Le format UBL ne se lit pas.

@@ -64,6 +64,7 @@ test('lire une facture électronique, l’ajouter, la reconnaître, la payer', a
   await expect(dialog.getByTestId('e-invoice')).toContainText(/1\s010,56/);
   await expect(dialog.getByRole('option', { name: 'Ajouter « Lumen & Fils » au projet' })).toBeAttached();
   await expect(dialog.getByText(`Le fichier cite « ${cde.ref} ».`)).toBeVisible();
+  await dialog.getByLabel(/Déduire l’acompte/).check();
   await shot(page, 'd1330-02-relire');
   expect((await api<{ typeKey: string }[]>(page, 'items.list', { projectId: p.id })).filter((i) => i.typeKey === 'facture')).toHaveLength(0);
   await dialog.getByRole('button', { name: 'Ajouter la facture' }).click();
@@ -85,6 +86,15 @@ test('lire une facture électronique, l’ajouter, la reconnaître, la payer', a
   await shot(page, 'd1330-04-deja-la');
   await dialog.getByLabel('L’ajouter quand même').check();
   await expect(dialog.getByRole('button', { name: 'Ajouter la facture' })).toBeEnabled();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+
+  // Le même numéro sous un autre nom de fournisseur : signalé, puis bloqué si la personne choisit celui de la fiche.
+  await prendre('autre-nom.pdf', { ...facture, seller: 'Lumen Groupe' });
+  await expect(dialog).toContainText('porte déjà ce numéro, chez Lumen & Fils');
+  await expect(dialog.getByRole('button', { name: 'Ajouter la facture' })).toBeEnabled();
+  await dialog.getByLabel('Fournisseur').selectOption({ index: 2 });
+  await expect(dialog.getByRole('button', { name: 'Ajouter la facture' })).toBeDisabled();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 

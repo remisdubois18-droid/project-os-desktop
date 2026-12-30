@@ -8,7 +8,7 @@ import type { SupplierCard } from '../../../core/contracts/api/suppliers';
 import { formatDateFr } from '../../../core/domain/dates';
 import { findType } from '../../../core/domain/method-model';
 import { itemWritable } from '../../../core/domain/project-writable';
-import { addCreditNote, eInvoiceBasis, eInvoiceCredit, eInvoiceDeposit, eInvoiceFields, eInvoiceTitle, guessEInvoice, sameCurrency } from '../../../core/procurement';
+import { addCreditNote, eInvoiceBasis, eInvoiceCredit, eInvoiceDeposit, eInvoiceFields, eInvoiceOddDue, eInvoiceTitle, guessEInvoice, sameCurrency } from '../../../core/procurement';
 import { supplierKey } from '../../../core/suppliers';
 import { bareCurrency, vatOf, type VatBasis } from '../../../core/vat';
 import { call, withBatch } from '../../api/client';
@@ -86,21 +86,24 @@ function ReadInvoiceDialog({ ctx, s, config, typeKey, invoice: inv, sourcePath, 
     const target = fieldOf(key)?.refType;
     return target ? ctx.items.filter((i) => i.typeKey === target && !i.deletedAt).map((i) => ({ id: i.id, label: `${i.ref} ${i.title}` })) : [];
   };
+  /** Seulement ce que la liste de ce champ montre : une valeur gardée sans être visible serait refusée sans que la personne voie pourquoi. */
+  const listed = (key: string | undefined, wanted: string | null | undefined): string => named(key).find((o) => o.id === wanted)?.id ?? '';
   const pieceOf = (pieceId: string) => s.pieces.find((p) => p.id === pieceId);
 
   const supplierField = fieldOf(cfg.supplierField);
   const supplierType = supplierField?.type === 'reference' ? supplierField.refType! : null;
   const mayAdd = inv.seller !== null && supplierType !== null && itemWritable(ctx.project, def, supplierType);
-  const [supplier, setSupplier] = useState(guess.supplierId ?? (mayAdd ? NEW : ''));
+  const [supplier, setSupplier] = useState(listed(cfg.supplierField, guess.supplierId) || (mayAdd && !guess.supplierKnown ? NEW : ''));
   const [original, setOriginal] = useState(guess.originalId ?? '');
-  const [order, setOrder] = useState(guess.orderId ?? '');
-  // Sans choix de la personne, le marché et la ligne du budget suivent la commande.
+  const [order, setOrder] = useState(listed(cfg.orderField, guess.orderId));
+  // Sans choix de la personne, le marché et la ligne du budget suivent la commande ; à défaut, le marché cité par le fichier.
   const [contract, setContract] = useState<string | null>(null);
   const [line, setLine] = useState<string | null>(null);
-  const contractId = contract ?? (order ? pieceOf(order)?.contractId : guess.contractId) ?? '';
-  const lineId = line ?? pieceOf(order)?.budgetLineId ?? '';
+  const contractId = contract ?? (listed(cfg.contractField, pieceOf(order)?.contractId) || listed(cfg.contractField, guess.contractId));
+  const lineId = line ?? listed(cfg.budgetLineField, pieceOf(order)?.budgetLineId);
   const [chosen, setChosen] = useState<VatBasis>(/\sHT$/u.test(s.currency) ? 'ht' : 'ttc');
-  const [deposit, setDeposit] = useState(true);
+  // L'acompte à déduire est celui d'une autre facture du projet ; sinon le budget perdrait cette somme.
+  const [deposit, setDeposit] = useState(false);
   const [again, setAgain] = useState(false);
 
   const amounts = sameCurrency(inv.currency, s.currency);
@@ -111,12 +114,16 @@ function ReadInvoiceDialog({ ctx, s, config, typeKey, invoice: inv, sourcePath, 
   const credit = inv.kind === 'credit';
   /** L'avoir reprend le fournisseur, la commande, le marché et la ligne du budget de sa facture : rien d'autre à choisir. */
   const follows = credit && original !== '';
-  const ready = (guess.double === null || again) && (!credit || (amounts && inv.gross > 0));
+  const double = guess.double;
+  /** Le fournisseur choisi compte autant que celui du fichier : le projet peut l'appeler autrement. */
+  const twice = double !== null && (double.same || (supplierName !== null && supplierKey(double.supplier ?? '') === supplierKey(supplierName)));
+  const ready = (!twice || again) && (!credit || (amounts && inv.gross > 0));
 
   const save = async () => {
+    let attached = true;
     const made = await runner.run(
-      () =>
-        withBatch(async (c) => {
+      async () => {
+        const x = await withBatch(async (c) => {
           const added = follows ? '' : supplier === NEW ? (await c('items.create', { projectId: ctx.project.id, typeKey: supplierType!, title: inv.seller! })).id : supplier;
           const choice = {
             supplier: follows ? null : supplierField?.type === 'text' ? inv.seller : added || null,
@@ -127,16 +134,17 @@ function ReadInvoiceDialog({ ctx, s, config, typeKey, invoice: inv, sourcePath, 
           };
           if (credit) return addCreditNote(c, ctx.project.id, cfg, ctx.items.find((i) => i.id === original) ?? null, eInvoiceCredit(def, cfg, vat, inv, choice), vat);
           return c('items.create', { projectId: ctx.project.id, typeKey, title: eInvoiceTitle(inv), fields: eInvoiceFields(def, cfg, vat, inv, { ...choice, amounts, deposit }) });
-        }),
+        });
+        // Le fichier se joint à la facture une fois créée, sans rendre la main : s'il ne se copie pas, la facture reste et la personne le sait.
+        await call('cardfile.add', { itemId: x.id, sourcePath }).catch(() => {
+          attached = false;
+        });
+        return x;
+      },
       (x) => (credit ? `Avoir ${x.ref} ajouté. Il vient en moins dans les achats et le budget.` : `${x.ref} ajoutée. Vérifiez-la, puis donnez son « bon à payer ».`),
     );
     if (!made) return;
-    // Le fichier se joint à la facture une fois créée : s'il ne se copie pas, la facture reste et la personne le sait.
-    try {
-      await call('cardfile.add', { itemId: made.id, sourcePath });
-    } catch {
-      toast.error(`Le fichier n’a pas été joint à ${made.ref}. Ajoutez-le depuis sa fiche.`);
-    }
+    if (!attached) toast.error(`Le fichier n’a pas été joint à ${made.ref}. Ajoutez-le depuis sa fiche.`);
     onClose();
   };
 
@@ -168,6 +176,11 @@ function ReadInvoiceDialog({ ctx, s, config, typeKey, invoice: inv, sourcePath, 
               <Money value={inv.prepaid} currency={shown} />
             </Line>
           )}
+          {!credit && inv.toPay !== inv.gross && (
+            <Line label="Reste à payer">
+              <Money value={inv.toPay} currency={shown} />
+            </Line>
+          )}
         </tbody>
       </table>
       {credit && (
@@ -193,7 +206,11 @@ function ReadInvoiceDialog({ ctx, s, config, typeKey, invoice: inv, sourcePath, 
           {credit ? 'Cet avoir' : 'Cette facture'} est en {inv.currency}, le projet compte en {bareCurrency(s.currency)}. {credit ? 'Convertissez la somme, puis passez par « Ajouter un avoir… » sur la facture.' : 'Son montant ne sera pas rempli : écrivez-le dans la fiche.'}
         </p>
       )}
-      {!credit && inv.prepaid > 0 && inv.toPay <= 0 && <p className="muted">D’après le fichier, tout est déjà payé. Une fois la facture ajoutée, écrivez son paiement avec « Payer… ».</p>}
+      {credit && inv.gross <= 0 && <p className="text-warning">Cet avoir est à zéro : il n’y a rien à ajouter.</p>}
+      {!credit && amounts && eInvoiceOddDue(inv) && (
+        <p className="text-warning">Le reste à payer du fichier n’est pas le TTC moins ce qui est déjà versé. La fiche partira du TTC : vérifiez la somme avant de payer.</p>
+      )}
+      {!credit && inv.gross > 0 && inv.toPay <= 0 && <p className="muted">D’après le fichier, tout est déjà payé. Une fois la facture ajoutée, écrivez son paiement avec « Payer… ».</p>}
       {!follows && supplierField && supplierType !== null && (
         <Pick label={supplierField.label} value={supplier} onChange={setSupplier} empty="Aucun" options={named(cfg.supplierField)}>
           {mayAdd && <option value={NEW}>Ajouter « {inv.seller} » au projet</option>}
@@ -205,7 +222,7 @@ function ReadInvoiceDialog({ ctx, s, config, typeKey, invoice: inv, sourcePath, 
       {!follows && orderSupplier && supplierName && supplierKey(orderSupplier.label) !== supplierKey(supplierName) && <p className="text-warning">Cette commande a un autre fournisseur : {orderSupplier.label}.</p>}
       {!follows && cfg.contractField && fieldOf(cfg.contractField) && <Pick label={fieldOf(cfg.contractField)!.label} value={contractId} onChange={setContract} empty="Aucun" options={named(cfg.contractField)} />}
       {!follows && cfg.budgetLineField && fieldOf(cfg.budgetLineField) && <Pick label={fieldOf(cfg.budgetLineField)!.label} value={lineId} onChange={setLine} empty="Aucune" options={named(cfg.budgetLineField)} hint="Sans elle, le montant peut manquer au budget." />}
-      {amounts && vat === null && inv.net !== null && inv.net !== inv.gross && (
+      {amounts && vat === null && inv.net !== inv.gross && eInvoiceBasis(inv, null, 'ht') === 'ht' && (
         <FormField label="Montant à écrire" htmlFor={`${id}-basis`} hint="Comme vos autres factures.">
           <select id={`${id}-basis`} value={chosen} onChange={(e) => setChosen(e.target.value as VatBasis)}>
             <option value="ttc">Toutes taxes comprises (TTC)</option>
@@ -214,15 +231,25 @@ function ReadInvoiceDialog({ ctx, s, config, typeKey, invoice: inv, sourcePath, 
         </FormField>
       )}
       {amounts && vat !== null && <p className="small muted">Le montant s’écrit en {eInvoiceBasis(inv, vat, chosen) === 'ht' ? 'HT' : 'TTC'}, avec la TVA du fichier.</p>}
-      {!credit && amounts && paid > 0 && (
-        <label className="check">
-          <input type="checkbox" checked={deposit} onChange={(e) => setDeposit(e.target.checked)} /> Déduire les <Money value={paid} currency={shown} /> déjà versés
-        </label>
+      {!credit && amounts && inv.prepaid > 0 && inv.toPay > 0 && (
+        <>
+          {paid > 0 && (
+            <label className="check">
+              <input type="checkbox" checked={deposit} onChange={(e) => setDeposit(e.target.checked)} /> Déduire l’acompte de <Money value={paid} currency={shown} />
+            </label>
+          )}
+          <p className="small muted">{paid > 0 ? 'Cochez si la facture de cet acompte est déjà dans le projet. Sinon, écrivez cette somme comme un premier paiement, avec « Payer… ».' : 'Écrivez la somme déjà versée comme un premier paiement, avec « Payer… ».'}</p>
+        </>
       )}
-      {guess.double && (
+      {double && !twice && (
+        <p className="text-warning">
+          <strong>{double.ref}</strong> porte déjà ce numéro, chez {double.supplier}. Vérifiez que ce n’est pas la même.
+        </p>
+      )}
+      {twice && (
         <>
           <p className="text-danger">
-            {credit ? 'Cet avoir' : 'Cette facture'} est déjà dans le projet : <strong>{guess.double.ref}</strong>.
+            {credit ? 'Cet avoir' : 'Cette facture'} est déjà dans le projet : <strong>{double.ref}</strong>.
           </p>
           <label className="check">
             <input type="checkbox" checked={again} onChange={(e) => setAgain(e.target.checked)} /> L’ajouter quand même
