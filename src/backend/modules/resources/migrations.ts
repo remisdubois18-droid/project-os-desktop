@@ -84,4 +84,16 @@ export const resourcesMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'resources.0004_dated_rates',
+    description: 'Taux datés (D-1335) : les changements du taux d’une personne, chacun avec sa date',
+    up(db) {
+      db.exec(`
+        -- later : changements datés du taux, dans l'ordre des dates, en JSON (from, amount, currency, unit). amount, currency et unit restent le taux du
+        -- début : un taux d'avant cette version vaut comme avant, sans date. Une seule ligne par personne : fusion et partage inchangés.
+        ALTER TABLE resources_rates ADD COLUMN later TEXT NOT NULL DEFAULT '[]';
+        ALTER TABLE resources_project_rates ADD COLUMN later TEXT NOT NULL DEFAULT '[]';
+      `);
+    },
+  },
 ];

@@ -79,7 +79,7 @@ describe('BAO-4 étape 2 — réalisé valorisé', () => {
     expect(empty.periods).toEqual([]);
     expect(empty.total).toEqual({ quantity: 0, cost: 0, unratedQuantity: 0 });
     expect(empty.explanations).toEqual([
-      'Réalisé valorisé = temps passés × taux de la personne (en € par j), compté au jour du temps saisi. Le taux est le taux actuel : il n’a pas de date d’effet.',
+      'Réalisé valorisé = temps passés × taux de la personne (en € par j), compté au jour du temps saisi. Le taux est celui en vigueur ce jour-là : un nouveau taux daté ne change pas le coût des temps d’avant.',
       'Un temps sans taux appliqué (personne sans taux, retirée de la liste, taux dans une autre unité ou une autre devise, deux taux depuis une fusion) n’entre dans aucun coût : il est compté « sans taux ». Un temps saisi dans une autre unité que « j » n’est ni compté ni converti.',
     ]);
   });

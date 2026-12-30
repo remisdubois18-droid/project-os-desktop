@@ -5,6 +5,7 @@
  */
 import { useId, useState } from 'react';
 import type { ProjectResources, ResourceItem } from '../../../core/contracts/api/resources';
+import { toIsoDate } from '../../../core/domain/dates';
 import { projectWritable, readOnlyNote } from '../../../core/domain/project-writable';
 import { formatAmount } from '../../../core/finance/format';
 import { ASSIGNMENT_PARTS_MAX } from '../../../core/resources';
@@ -159,6 +160,7 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
   }
   const writable = projectWritable(ctx.project, 'temps');
   const rows = personRows(r);
+  const today = toIsoDate(new Date());
   const [items, costs] = [cut(r.items, 'charge'), cut(r.cost?.items ?? [], 'cout')];
   return (
     <div className="finance" data-resources="onglet">
@@ -253,7 +255,7 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
                       )}
                     </th>
                     <td className="finance-num">{p.load === null ? <span className="muted">—</span> : formatAmount(p.load)}</td>
-                    <td data-resources="taux">{rateCellText(p.rate)}</td>
+                    <td data-resources="taux">{rateCellText(p.rate, today)}</td>
                     <td className="finance-num" data-resources="cout">
                       {p.cost && !r.ratesHidden ? costText(p.cost, r.currency, r.unit) : <span className="muted">—</span>}
                     </td>

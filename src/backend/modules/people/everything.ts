@@ -15,6 +15,8 @@ import type { SearchHit } from '../../../core/contracts/api/search';
 import type { PersonRecord } from '../../../core/contracts/api/people';
 import { PosError } from '../../../core/contracts/errors';
 import type { WorkspaceSession } from '../../workspace/session';
+import { rateStepsText, type RateStep } from '../../../core/resources';
+import { readJson } from '../../util/json';
 import { COLUMN_WORDS, PRIVATE_TABLES, TABLE_WORDS, VALUE_WORDS, WHOLE_ROW } from './everything-labels';
 import { cellTexts, scanPages, scanTables, type ScanTable } from './scan';
 
@@ -126,10 +128,10 @@ class Gatherer {
 
   private wholeRow(t: ScanTable, row: Record<string, unknown>): string {
     return t.columns
-      .filter((c) => COLUMN_WORDS[c] !== undefined && row[c] !== null && row[c] !== '')
+      .filter((c) => COLUMN_WORDS[c] !== undefined && row[c] !== null && row[c] !== '' && !(c === 'later' && row[c] === '[]'))
       .map((c) => {
         const v = row[c];
-        const words = typeof v !== 'string' ? String(v) : /^\d{4}-\d{2}-\d{2}$/.test(v) ? formatDateFr(v) : (VALUE_WORDS[v] ?? cellTexts(v).map((x) => x.text).join(' ; '));
+        const words = c === 'later' ? rateStepsText(readJson(String(v)) as RateStep[]) : typeof v !== 'string' ? String(v) : /^\d{4}-\d{2}-\d{2}$/.test(v) ? formatDateFr(v) : (VALUE_WORDS[v] ?? cellTexts(v).map((x) => x.text).join(' ; '));
         return `${COLUMN_WORDS[c]} : ${words}`;
       })
       .join(' · ');
