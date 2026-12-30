@@ -6,7 +6,11 @@
 ; fois dans l'installateur et dans le script qui produit le désinstallateur.
 ; Seules des macros utilisées par les crochets d'electron-builder sont définies :
 ;
-;   customInit        — exécuté par l'installateur (.onInit, après initMultiUser)
+;   customWelcomePage, customPageAfterChangeDir — pages de l'assistant : contrôle après « pour qui ? », puis page du dossier
+;   customHeader      — fonctions du projet et section « -preparer », avant la section d'electron-builder
+;   customCheckAppRunning, customUnInstallCheck — application ouverte, retrait de la version en place refusé
+;   customInstall     — après la copie des fichiers
+;   customUnWelcomePage, customUninstallPage, customRemoveFiles — pages et retrait du désinstallateur
 ;   customUnInstall   — exécuté par le désinstallateur (section un.*, juste après
 ;                       setLinkVars et AVANT la suppression des raccourcis et
 ;                       des fichiers par le code amont)
@@ -20,20 +24,30 @@
 ;       non redirigé à la désinstallation ; la suppression vérifiée garantit
 ;       qu'un raccourci qui pointe réellement vers l'installation est retiré ;
 ;   (1) en installation interactive, l'utilisateur est averti qu'une
-;       installation existante va être désinstallée (annulation possible).
+;       installation existante va être remplacée (annulation possible) : posFolderPre, une fois le mode choisi.
 ;
 ; Limites assumées (non corrigeables par script NSIS, documentées au registre) :
 ;   (1) en mode silencieux /S aucune interaction n'est possible : une seconde
-;       installation désinstalle toujours l'existante silencieusement
-;       (uninstallOldVersion lance l'ancien désinstallateur avec /S) ;
+;       installation remplace toujours l'existante du même mode, sans question ;
 ;   (3) l'identité de désinstallation (clé GUID appId) est partagée par
 ;       conception : une seconde installation écrase l'entrée Uninstall de la
 ;       précédente — changer la clé casserait la détection de mise à niveau.
+;
+; Audit du 30/12/2026 (D-1300 à D-1305) : le corps est dans build/installateur/ (commun.nsh, pose.nsh). La liste des fichiers posés
+; (build/installateur-genere/) est écrite à chaque construction par scripts/liste-installateur.mjs, crochet d'electron-builder.yml.
 ; -----------------------------------------------------------------------------
 
+!include "installateur-genere\liste.nsh"
 !include LogicLib.nsh
 !include Win\COM.nsh
 !include nsDialogs.nsh
+
+; Préfixe exigé par NSIS pour une fonction du désinstallateur.
+!ifdef BUILD_UNINSTALLER
+  !define POS_UN "un."
+!else
+  !define POS_UN ""
+!endif
 
 ; -----------------------------------------------------------------------------
 ; LibreOffice n'est plus livré (choix du propriétaire du 2026-12-22, remplace la partie LibreOffice de D-341) : Word,
@@ -57,39 +71,81 @@
   ${EndIf}
 !macroend
 
-!macro customInstall
-  !insertmacro posRemoveOldLibreOffice
+!macro customHeader
+  !include "installateur\textes.nsh"
+  !include "installateur\commun.nsh"
+  !ifndef BUILD_UNINSTALLER
+    !include "installateur\pose.nsh"
+  !endif
 !macroend
 
-!macro customInit
-  !ifndef INSTALL_MODE_PER_ALL_USERS
-    ; Une installation antérieure éventuelle sera désinstallée par
-    ; uninstallOldVersion (ancien désinstallateur relancé en /S — silencieux par
-    ; construction, aucune confirmation possible en mode /S). En mode
-    ; interactif : avertissement et possibilité d'annuler avant toute écriture.
-    ${If} $hasPerUserInstallation == "1"
-    ${OrIf} $hasPerMachineInstallation == "1"
-      StrCpy $0 ""
-      ${If} $hasPerUserInstallation == "1"
-        StrCpy $0 $perUserInstallationFolder
-      ${ElseIf} $hasPerMachineInstallation == "1"
-        StrCpy $0 $perMachineInstallationFolder
-      ${EndIf}
-      DetailPrint "Installation existante de ${PRODUCT_NAME} détectée : $0 — elle sera remplacée (données utilisateur conservées)."
-      ${IfNot} ${Silent}
-        MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION|MB_TOPMOST "Une installation existante de ${PRODUCT_NAME} a été trouvée :$\r$\n$0$\r$\n$\r$\nContinuer la désinstallera avant d'installer cette version (vos données personnelles sont conservées).$\r$\n$\r$\nContinuer ?" IDOK +2
-        Quit
-      ${EndIf}
+; ----- Pages de l'installateur ------------------------------------------------------------------------------------------------------
+
+; Fonction appelée à la sortie de la page suivante, « pour qui ? » (multiUserUi.nsh).
+!macro customWelcomePage
+  !define MUI_PAGE_CUSTOMFUNCTION_LEAVE posModeLeave
+!macroend
+
+; Page du dossier, à la place de celle d'electron-builder (`allowToChangeInstallationDirectory: false`) : elle seule peut refuser un
+; dossier et le dire. La constante est rétablie ensuite : installUtil.nsh s'en sert pour recréer les raccourcis à une installation à la main.
+!macro customPageAfterChangeDir
+  !define MUI_PAGE_CUSTOMFUNCTION_PRE posFolderPre
+  !define MUI_PAGE_CUSTOMFUNCTION_LEAVE posFolderLeave
+  !define MUI_DIRECTORYPAGE_TEXT_TOP "${PRODUCT_NAME} va être installé dans le dossier ci-dessous. Le dossier proposé convient dans presque tous les cas.$\r$\n$\r$\nCe dossier est celui du programme, pas celui de vos Espaces de travail."
+  !insertmacro MUI_PAGE_DIRECTORY
+  !define MUI_PAGE_CUSTOMFUNCTION_PRE posInstallPre
+  !define allowToChangeInstallationDirectory
+!macroend
+
+; ----- Installation -----------------------------------------------------------------------------------------------------------------
+
+; L'installateur s'en est occupé dans la section « -preparer » ; electron-builder ne le fait pas quand l'installateur est élevé.
+!macro customCheckAppRunning
+  !ifdef BUILD_UNINSTALLER
+    StrCpy $posFolder $INSTDIR
+    Call un.posStopApp
+    ${If} $posProblem != ""
+      SetErrorLevel 7
+      Quit
     ${EndIf}
   !endif
 !macroend
 
-!ifdef BUILD_UNINSTALLER
+; Le désinstallateur de la version en place a échoué (fichier tenu) : il a tout remis. En silencieux, un code et aucune fenêtre.
+!macro customUnInstallCheck
+  ${If} ${Errors}
+    DetailPrint "Désinstallateur de la version en place introuvable : ses fichiers sont remplacés."
+  ${ElseIf} $R0 != 0
+    StrCpy $posText "La version en place n'a pas pu être retirée : un autre logiciel tient un de ses fichiers.$\r$\n$\r$\nFermez ce logiciel, ou redémarrez l'ordinateur, puis recommencez. L'ancienne version est toujours là."
+    StrCpy $posExitCode ${POS_EXIT_OLD}
+    Call posStop
+  ${EndIf}
+!macroend
+
+!macro customInstall
+  WriteRegStr SHELL_CONTEXT "${INSTALL_REGISTRY_KEY}" "${POS_OWN_FILES_VALUE}" "1"
+  !insertmacro posRemoveInstallerCopy
+  Call posVerifyCopy
+  !insertmacro posRemoveOldLibreOffice
+!macroend
+
+; electron-builder garde une copie de l'installateur (environ 200 Mo) pour ses propres mises à jour, dont Project OS ne se sert pas.
+!macro posRemoveInstallerCopy
+  SetShellVarContext current
+  ${GetParent} "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}" $0
+  Delete "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}"
+  RMDir "$0"
+  ${If} $installMode == "all"
+    SetShellVarContext all
+  ${EndIf}
+  ClearErrors
+!macroend
+
 ; Lit la cible d'un raccourci .lnk via COM (IPersistFile::Load puis
 ; IShellLinkW::GetPath, SLGP_RAWPATH) — aucun plugin additionnel : le plugin
 ; System de NSIS suffit (appels vtable `objet->index`).
 ; Entrée : chemin du .lnk sur la pile ; sortie : cible absolue ou "" si illisible.
-Function un.posReadShortcutTarget
+Function ${POS_UN}posReadShortcutTarget
   Exch $0            ; $0 = chemin du .lnk ; pile : [$0_orig]
   Push $1            ; $1 = cible lue (résultat)
   Push $2            ; $2 = IShellLinkW*
@@ -149,7 +205,6 @@ FunctionEnd
     ${EndIf}
   ${EndIf}
 !macroend
-!endif
 
 ; -----------------------------------------------------------------------------
 ; Effacer aussi les réglages du poste à la désinstallation (OPS-N05, D-427).
@@ -167,8 +222,13 @@ FunctionEnd
 ; -----------------------------------------------------------------------------
 !define POS_SETTINGS_DIR "$APPDATA\${PRODUCT_NAME}"
 
+; La page vient après « quelle installation retirer ? » (IW-14, D-1305) : avant, une case cochée ne disait rien si la personne
+; choisissait ensuite l'installation pour tous. electron-builder place cette question après les pages du projet : elle est posée ici, et
+; la constante INSTALL_MODE_PER_ALL_USERS, retirée par customUninstallPage avant toute autre lecture, l'empêche de la poser deux fois.
 !macro customUnWelcomePage
 !insertmacro MUI_UNPAGE_WELCOME
+!insertmacro PAGE_INSTALL_MODE
+!define INSTALL_MODE_PER_ALL_USERS
 Var posEraseSettings
 Var posEraseCheckbox
 
@@ -205,6 +265,10 @@ FunctionEnd
 UninstPage custom un.posSettingsPage un.posSettingsLeave
 !macroend
 
+!macro customUninstallPage
+  !undef INSTALL_MODE_PER_ALL_USERS
+!macroend
+
 !macro customUnInstall
   ; Inséré avant la suppression amont des raccourcis : même garde `isKeepShortcuts`
   ; que le code amont (mise à jour demandant de conserver les raccourcis).
@@ -221,15 +285,20 @@ UninstPage custom un.posSettingsPage un.posSettingsLeave
   ; état « approuvé » du gestionnaire des tâches. Une mise à jour ne la touche pas (choix de la personne gardé, entrée
   ; désactivée comprise) : le chemin de l'exécutable ne change pas.
   ${IfNot} ${isUpdated}
-    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Project OS"
-    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "Project OS"
-    ; Liens d'une fiche (D-1105) : l'application inscrit « project-os: » pour le compte (src/main/launch-requests.ts). La clé n'est retirée
-    ; que si elle ouvre bien l'exécutable désinstallé.
+    ; Ni l'un ni l'autre n'est retiré s'il ouvre un autre Project OS que celui-ci (installation pour tous restée en place).
     Push $0
     Push $1
     Push $2
-    ReadRegStr $0 HKCU "Software\Classes\project-os\shell\open\command" ""
     StrLen $1 '"$INSTDIR\${APP_EXECUTABLE_FILENAME}"'
+    ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Project OS"
+    StrCpy $2 $0 $1
+    ${If} $2 == '"$INSTDIR\${APP_EXECUTABLE_FILENAME}"'
+      DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Project OS"
+      DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "Project OS"
+    ${EndIf}
+    ; Liens d'une fiche (D-1105) : l'application inscrit « project-os: » pour le compte (src/main/launch-requests.ts). La clé n'est retirée
+    ; que si elle ouvre bien l'exécutable désinstallé.
+    ReadRegStr $0 HKCU "Software\Classes\project-os\shell\open\command" ""
     StrCpy $2 $0 $1
     ${If} $2 == '"$INSTDIR\${APP_EXECUTABLE_FILENAME}"'
       DeleteRegKey HKCU "Software\Classes\project-os"
@@ -237,6 +306,7 @@ UninstPage custom un.posSettingsPage un.posSettingsLeave
     Pop $2
     Pop $1
     Pop $0
+    !insertmacro posRemoveInstallerCopy
   ${EndIf}
   ; Case « Effacer aussi les réglages » : cochée par la personne dans l'assistant seulement (jamais en mode silencieux,
   ; jamais pendant une mise à jour, jamais pour une installation « pour tous les utilisateurs », où la page n'est pas
@@ -260,5 +330,25 @@ UninstPage custom un.posSettingsPage un.posSettingsLeave
         ${EndIf}
       ${EndIf}
     !endif
+  ${EndIf}
+!macroend
+
+; Retrait des fichiers (IW-01, D-1300) : seulement ceux que cette version a posés, puis les dossiers restés vides. Un Espace de travail ou un
+; document rangé au même endroit n'est jamais touché. electron-builder, lui, vidait tout le dossier.
+!macro customRemoveFiles
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\fichiers.txt" "${BUILD_RESOURCES_DIR}\installateur-genere\fichiers.txt"
+  StrCpy $posFolder $INSTDIR
+  StrCpy $posList "$PLUGINSDIR\fichiers.txt"
+  ${If} ${isUpdated}
+    Call un.posMoveOut ; tout ou rien : un fichier tenu par un autre logiciel laisse la version en place
+    ${If} $posProblem != ""
+      Abort "Fichier tenu par un autre logiciel : $posProblem"
+    ${EndIf}
+  ${Else}
+    Call un.posRemoveListed
+    ${If} $posProblem != ""
+      DetailPrint "Fichier resté en place : $posProblem"
+    ${EndIf}
   ${EndIf}
 !macroend

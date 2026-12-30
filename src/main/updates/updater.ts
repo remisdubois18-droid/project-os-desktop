@@ -13,11 +13,12 @@
  * Toutes les entrées-sorties propres à Electron sont des ports (`UpdaterDeps`) : `electron-ports.ts` les fournit.
  */
 import { createHash } from 'node:crypto';
-import { closeSync, createReadStream, createWriteStream, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync, type WriteStream } from 'node:fs';
+import { closeSync, createReadStream, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import type { UpdateCheck, UpdateInstallResult, UpdateSettings, UpdateSource, UpdateState } from '../../core/contracts/api/shell';
 import { compareVersions, installerUrlOf, isSafeInstallerName, manifestUrlOf, parseUpdateEnvelope, UPDATE_MANIFEST_MAX_BYTES, UPDATE_MANIFEST_NAME, type UpdateEdition, type UpdateInstaller, type UpdatePayload } from '../../core/updates/manifest';
+import { DownloadCancelled, freeBytes, SILENCE_MS, watched, writeChunks } from './download';
 import type { TrustedUpdateKey } from './trusted-keys';
 import { ExpiredNoticeError, verifyUpdateManifest } from './verify';
 import { sha256File } from '../../backend/util/hash';
@@ -41,6 +42,19 @@ export interface WindowsSignature {
 
 /** Délai de lecture de l'avis dans un dossier (partage réseau figé). */
 const FOLDER_MANIFEST_TIMEOUT_MS = 30_000;
+/** Place gardée libre en plus de l'installateur téléchargé (Mo) ; ce qu'il lui faut pour s'installer, il le contrôle lui-même. */
+const SPARE_MB = 50;
+const MB = 1024 * 1024;
+
+/**
+ * Dernière installation lancée par l'application (`problemFile`) : écrite juste avant de lancer l'installateur, relue au lancement suivant.
+ * `message` : ce qui a empêché l'installation, `null` tant que l'on n'en sait rien. `said` : déjà dit une fois à l'ouverture.
+ */
+interface LastInstall {
+  to: string;
+  message: string | null;
+  said: boolean;
+}
 
 export interface UpdaterDeps {
   currentVersion: string;
@@ -62,12 +76,16 @@ export interface UpdaterDeps {
   now(): Date;
   /** Lit une adresse https (avis de version) : au plus `maxBytes` octets, sinon erreur. Redirections https suivies. */
   fetchText(url: string, maxBytes: number): Promise<string>;
-  /** Flux d'octets d'une adresse https (installateur). */
-  openUrl(url: string): AsyncIterable<Uint8Array>;
+  /** Flux d'octets d'une adresse https (installateur) ; `signal` levé : la connexion est fermée. */
+  openUrl(url: string, signal: AbortSignal): AsyncIterable<Uint8Array>;
   /** Dossier de travail des téléchargements, propre au poste (sous le dossier des réglages). */
   downloadsDir(): string;
+  /** Place libre du disque d'un dossier (essais). */
+  freeBytes?(dir: string): Promise<number | null>;
+  /** Attente sans une donnée avant de tenir la source pour figée (essais). */
+  silenceMs?: number;
   /**
-   * Fichier où une installation manquée à la fermeture est notée (dite au lancement suivant). Écrit par ce processus, hors de
+   * Fichier où l'installation lancée à la fermeture est notée, avec son échec (dit au lancement suivant). Écrit par ce processus, hors de
    * `downloadsDir` : à la fermeture, la partie locale qui tient les réglages est déjà arrêtée.
    */
   problemFile(): string;
@@ -155,30 +173,20 @@ function assertRealDirectory(path: string): void {
   if (st.isSymbolicLink() || !st.isDirectory()) throw new UpdateError(`Le dossier des téléchargements « ${path} » n’est pas un vrai dossier : mise à jour refusée.`);
 }
 
-function endStream(out: WriteStream): Promise<void> {
-  return new Promise((resolve, reject) => {
-    out.once('error', reject);
-    out.end(() => resolve());
-  });
-}
-
 /** Copie des morceaux dans `dest` en comptant et en calculant l'empreinte ; refuse dès qu'on dépasse la taille annoncée. */
-async function saveChecked(chunks: AsyncIterable<Uint8Array>, dest: string, expected: { size: number; sha256: string }): Promise<void> {
+async function saveChecked(chunks: AsyncIterable<Uint8Array>, dest: string, expected: { size: number; sha256: string }, onReceived: (bytes: number) => void): Promise<void> {
   const h = createHash('sha256');
   let size = 0;
-  const out = createWriteStream(dest, { flags: 'w' });
-  try {
+  const counted = async function* () {
     for await (const chunk of chunks) {
       size += chunk.byteLength;
       if (size > expected.size) throw new UpdateError('L’installateur est plus gros que ce qu’annonce l’avis de version : il est refusé.');
       h.update(chunk);
-      if (!out.write(chunk)) await new Promise<void>((resolve) => out.once('drain', () => resolve()));
+      yield chunk;
+      onReceived(size);
     }
-    await endStream(out);
-  } catch (e) {
-    out.destroy();
-    throw e;
-  }
+  };
+  await writeChunks(counted(), dest);
   if (size !== expected.size) throw new UpdateError('L’installateur est incomplet (taille différente de celle annoncée) : il est refusé.');
   if (h.digest('hex') !== expected.sha256) throw new UpdateError('L’empreinte de l’installateur ne correspond pas à l’avis de version signé : il est refusé.');
 }
@@ -194,22 +202,63 @@ function installerOf(p: UpdatePayload, edition: UpdateEdition): UpdateInstaller 
 
 /** Phrase d'une erreur, sans pile. */
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const codeOf = (e: unknown) => (e as NodeJS.ErrnoException | null)?.code;
+const missing = (e: unknown) => codeOf(e) === 'ENOENT' || codeOf(e) === 'ENOTDIR';
+const inMb = (bytes: number) => Math.ceil(bytes / MB).toLocaleString('fr-FR');
 
 export class AppUpdater {
   private lastCheck: UpdateCheck | null = null;
   private busy = false;
   /** Installateur contrôlé, à lancer quand l'application se termine (`launchPendingAtQuit`). */
-  private pending: { path: string; sha256: string } | null = null;
+  private pending: { path: string; sha256: string; version: string } | null = null;
+  /** Téléchargement en cours : ce qui est arrivé, et de quoi l'arrêter. */
+  private download: { received: number; total: number; stop: AbortController } | null = null;
+  /** Échec de la dernière installation, pas encore dit : le bandeau le montre à ce lancement seulement. */
+  private problemIsNew = false;
 
-  constructor(private readonly deps: UpdaterDeps) {}
+  constructor(private readonly deps: UpdaterDeps) {
+    this.judgeLastInstall();
+  }
 
-  private readProblem(): string | null {
+  private readLastInstall(): LastInstall | null {
     try {
-      const t = readFileSync(this.deps.problemFile(), 'utf8').trim();
-      return t ? t.slice(0, 1000) : null;
+      const o = JSON.parse(readFileSync(this.deps.problemFile(), 'utf8').slice(0, 5000)) as Partial<LastInstall>;
+      return typeof o.to === 'string' && /^\d{1,5}(\.\d{1,5}){2}$/.test(o.to) ? { to: o.to, message: typeof o.message === 'string' ? o.message.slice(0, 1000) : null, said: o.said === true } : null;
     } catch {
       return null;
     }
+  }
+
+  private noteLastInstall(note: LastInstall): void {
+    try {
+      writeFileSync(this.deps.problemFile(), JSON.stringify(note));
+    } catch {
+      // Dossier des réglages inaccessible : rien de plus à faire.
+    }
+  }
+
+  private forgetLastInstall(): void {
+    this.problemIsNew = false;
+    try {
+      rmSync(this.deps.problemFile(), { force: true });
+    } catch {
+      // Tenu par un autre logiciel : la note sera jugée de nouveau au prochain lancement.
+    }
+  }
+
+  /** Au lancement : la version attendue est-elle là ? L'installateur travaille sans fenêtre, lui seul ne pourrait pas le dire. */
+  private judgeLastInstall(): void {
+    const last = this.readLastInstall();
+    if (!last) return;
+    if (compareVersions(last.to, this.deps.currentVersion) <= 0) return this.forgetLastInstall();
+    this.problemIsNew = !last.said;
+    this.noteLastInstall({
+      to: last.to,
+      message:
+        last.message ??
+        `La mise à jour vers la version ${last.to} n’a pas abouti : la version ${this.deps.currentVersion} est toujours là, et vos données sont intactes. Un autre logiciel tenait peut-être un fichier, ou la place manquait sur le disque. Redémarrez l’ordinateur, puis recommencez depuis « Mises à jour ».`,
+      said: true,
+    });
   }
 
   private get enabled(): boolean {
@@ -226,7 +275,9 @@ export class AppUpdater {
       ...(this.deps.cannotInstall !== null ? { cannotInstallReason: this.deps.cannotInstall } : {}),
       windowsSignature: this.deps.windowsThumbprints.length > 0 ? 'required' : 'not_yet',
       lastCheck: this.lastCheck,
-      installProblem: this.readProblem(),
+      installProblem: this.readLastInstall()?.message ?? null,
+      installProblemIsNew: this.problemIsNew,
+      download: this.download && { received: this.download.received, total: this.download.total },
     };
   }
 
@@ -263,9 +314,12 @@ export class AppUpdater {
   private async readManifest(source: UpdateSource): Promise<UpdatePayload> {
     let text: string;
     if (source.kind === 'folder') {
-      const path = join(source.path, UPDATE_MANIFEST_NAME);
-      if (!existsSync(path)) throw new UpdateError(`Aucun avis de version « ${UPDATE_MANIFEST_NAME} » dans le dossier « ${source.path} » (dossier absent, débranché ou vide).`);
-      text = await withTimeout(readSmallRegularFile(path, UPDATE_MANIFEST_MAX_BYTES), FOLDER_MANIFEST_TIMEOUT_MS, `Le dossier « ${source.path} » ne répond pas (partage réseau injoignable ?).`);
+      // Aucune lecture bloquante (`existsSync`) : un partage injoignable figerait la fenêtre une vingtaine de secondes.
+      const reading = readSmallRegularFile(join(source.path, UPDATE_MANIFEST_NAME), UPDATE_MANIFEST_MAX_BYTES).catch((e: unknown) => {
+        if (e instanceof UpdateError) throw e;
+        throw new UpdateError(`Aucun avis de version « ${UPDATE_MANIFEST_NAME} » lisible dans le dossier « ${source.path} » (dossier absent, débranché ou vide).`);
+      });
+      text = await withTimeout(reading, FOLDER_MANIFEST_TIMEOUT_MS, `Le dossier « ${source.path} » ne répond pas (partage réseau injoignable ?).`);
     } else {
       const url = manifestUrlOf(source.url);
       if (!url) throw new UpdateError('Adresse de mise à jour refusée (https exigé).');
@@ -362,22 +416,14 @@ export class AppUpdater {
       const already = existsSync(dest) && statSync(dest).size === inst.size && (await sha256File(dest)) === inst.sha256;
       if (!already) {
         rmSync(dest, { force: true });
-        let chunks: AsyncIterable<Uint8Array>;
-        if (s.source.kind === 'folder') {
-          const src = join(s.source.path, inst.file);
-          if (!existsSync(src)) return { outcome: 'failed', message: `L’installateur « ${inst.file} » est absent du dossier de mise à jour.` };
-          chunks = createReadStream(src);
-        } else {
-          const url = installerUrlOf(manifestUrlOf(s.source.url)!, inst.file);
-          if (!url) return { outcome: 'failed', message: 'Adresse de l’installateur refusée (https exigé).' };
-          chunks = this.deps.openUrl(url);
+        rmSync(part, { force: true });
+        const free = await (this.deps.freeBytes ?? freeBytes)(dir);
+        const needed = inst.size + SPARE_MB * MB;
+        if (free !== null && free < needed) {
+          return { outcome: 'failed', message: `Il n’y a pas assez de place sur ce poste pour télécharger la nouvelle version : il faut ${inMb(needed)} Mo libres, il en reste ${inMb(free)}. Libérez de la place, puis recommencez. Rien n’a changé.` };
         }
-        try {
-          await saveChecked(chunks, part, inst);
-        } catch (e) {
-          rmSync(part, { force: true });
-          throw e;
-        }
+        const refused = await this.fetchInstaller(s.source, inst, part);
+        if (refused !== null) return refused;
         await renameWithRetry(part, dest);
       }
 
@@ -394,8 +440,8 @@ export class AppUpdater {
       }
 
       if (!(await this.deps.confirm({ version: p.version, notes: p.notes, windowsSigned }))) return { outcome: 'cancelled' };
-      this.pending = { path: dest, sha256: inst.sha256 };
-      rmSync(this.deps.problemFile(), { force: true });
+      this.pending = { path: dest, sha256: inst.sha256, version: p.version };
+      this.forgetLastInstall();
       this.deps.requestQuit();
       return { outcome: 'restarting' };
     } catch (e) {
@@ -403,6 +449,46 @@ export class AppUpdater {
     } finally {
       this.busy = false;
     }
+  }
+
+  /**
+   * Copie l'installateur dans `part`, contrôlé au passage. `null` : fait. Un échec ou « Annuler » ne laisse ni fichier entamé, ni connexion
+   * ouverte, ni installation « déjà en cours ».
+   */
+  private async fetchInstaller(source: UpdateSource, inst: UpdateInstaller, part: string): Promise<UpdateInstallResult | null> {
+    const stop = new AbortController();
+    let chunks: AsyncIterable<Uint8Array>;
+    if (source.kind === 'folder') chunks = createReadStream(join(source.path, inst.file), { signal: stop.signal });
+    else {
+      const url = installerUrlOf(manifestUrlOf(source.url)!, inst.file);
+      if (!url) return { outcome: 'failed', message: 'Adresse de l’installateur refusée (https exigé).' };
+      chunks = this.deps.openUrl(url, stop.signal);
+    }
+    const download = { received: 0, total: inst.size, stop };
+    this.download = download;
+    const silent = () => new UpdateError('La source des mises à jour ne répond plus : le téléchargement est arrêté. Vérifiez la connexion, puis recommencez.');
+    try {
+      await saveChecked(watched(chunks, this.deps.silenceMs ?? SILENCE_MS, silent, stop.signal), part, inst, (bytes) => void (download.received = bytes));
+      return null;
+    } catch (e) {
+      try {
+        rmSync(part, { force: true });
+      } catch {
+        // Tenu un instant par l'antivirus : retiré au prochain essai.
+      }
+      if (e instanceof DownloadCancelled) return { outcome: 'cancelled' };
+      if (source.kind === 'folder' && missing(e)) return { outcome: 'failed', message: `L’installateur « ${inst.file} » est absent du dossier de mise à jour.` };
+      if (codeOf(e) === 'ENOSPC') return { outcome: 'failed', message: 'Le disque de ce poste est plein : le téléchargement est arrêté. Libérez de la place, puis recommencez. Rien n’a changé.' };
+      throw e;
+    } finally {
+      this.download = null;
+      stop.abort(new DownloadCancelled('téléchargement terminé')); // Ferme la connexion ou le fichier, même figés.
+    }
+  }
+
+  /** « Annuler » pendant le téléchargement ; sans effet quand il est fini. */
+  cancelDownload(): void {
+    this.download?.stop.abort(new DownloadCancelled('téléchargement annulé'));
   }
 
   /** La personne a répondu « pas maintenant » à la fermeture : l'installation prévue est oubliée. */
@@ -427,11 +513,7 @@ export class AppUpdater {
     this.pending = null;
     if (!p) return false;
     const fail = (why: string) => {
-      try {
-        writeFileSync(this.deps.problemFile(), why);
-      } catch {
-        // Dossier des réglages inaccessible à la fermeture : rien de plus à faire.
-      }
+      this.noteLastInstall({ to: p.version, message: why, said: false });
       return false;
     };
     let hash: string;
@@ -441,6 +523,7 @@ export class AppUpdater {
       return fail('La mise à jour n’a pas été installée : l’installateur téléchargé a disparu avant d’être lancé. Recommencez depuis « Mises à jour ».');
     }
     if (hash !== p.sha256) return fail('La mise à jour n’a pas été installée : l’installateur téléchargé a été modifié avant d’être lancé. Recommencez depuis « Mises à jour ».');
+    this.noteLastInstall({ to: p.version, message: null, said: false });
     try {
       this.deps.launchInstaller(p.path);
     } catch (e) {

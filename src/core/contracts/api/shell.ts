@@ -102,8 +102,12 @@ export interface UpdateState {
   canInstall: boolean;
   /** Pourquoi l'installation automatique n'est pas possible ici (`canInstall` faux). */
   cannotInstallReason?: string;
-  /** Installation prévue qui n'a pas pu être lancée à la dernière fermeture, sinon `null`. */
+  /** Dernière mise à jour lancée qui n'a pas abouti (installateur non lancé, ou version attendue absente), sinon `null`. */
   installProblem: string | null;
+  /** Vrai au premier lancement qui suit cet échec : il est aussi dit en bandeau. */
+  installProblemIsNew: boolean;
+  /** Téléchargement de l'installateur en cours, en octets, sinon `null`. */
+  download: { received: number; total: number } | null;
   /**
    * Contrôle de la signature Windows de l'installateur : `required` quand cette version attend un éditeur signé (certificat
    * acheté, empreinte du certificat épinglée), `not_yet` tant que l'installateur n'est pas signé (l'avis de version signé reste exigé dans les deux cas).
@@ -129,7 +133,7 @@ export interface UpdateCheck {
 export interface UpdateInstallResult {
   /**
    * `restarting` : installateur vérifié, l'application se ferme puis il s'exécute et relance la nouvelle version ;
-   * `cancelled` : la personne a répondu « Plus tard » ; `failed` : rien n'est installé, `message` dit pourquoi.
+   * `cancelled` : la personne a répondu « Plus tard » ou annulé le téléchargement ; `failed` : rien n'est installé, `message` dit pourquoi.
    */
   outcome: 'restarting' | 'cancelled' | 'failed';
   message?: string;
@@ -267,6 +271,8 @@ export const shellParams = {
    * l'application se ferme normalement (garde des modifications comprise) et l'installateur s'exécute.
    */
   'shell.installUpdate': z.strictObject({ version: z.string().min(5).max(20) }),
+  /** « Annuler » pendant le téléchargement de l'installateur : `shell.installUpdate` rend alors `cancelled`. Sans effet ensuite. */
+  'shell.cancelUpdateDownload': noParams,
 } as const;
 
 /** Destination choisie ; `replaceConfirmed` : la cible existe et son remplacement a été confirmé (EC-51). */
@@ -317,6 +323,7 @@ export interface ShellResults {
   'shell.setUpdateSettings': UpdateState;
   'shell.checkForUpdate': UpdateCheck;
   'shell.installUpdate': UpdateInstallResult;
+  'shell.cancelUpdateDownload': null;
 }
 
 export type ShellApi = ModuleApi<typeof shellParams, ShellResults>;

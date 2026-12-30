@@ -2,7 +2,7 @@
 # à arbitrer avant diffusion (docs/OPEN_QUESTIONS.md).
 appId: org.projectos.desktop
 productName: Project OS
-copyright: Project OS — nom provisoire
+copyright: Project OS
 directories:
   output: release
   buildResources: build
@@ -105,6 +105,9 @@ extraResources:
 # l'application (D-338) passe par un avis de version signé, écrit à côté de l'installateur par `npm run update:sign`
 # (docs/exploitation/MISES_A_JOUR.md). La construction ne dépend donc pas des métadonnées git.
 publish: null
+# Liste des fichiers posés, incluse dans l'installateur et son désinstallateur (build/installer.nsh, D-1300) : ce qui est contrôlé après la
+# copie, et tout ce que le désinstallateur a le droit d'effacer.
+artifactBuildStarted: ./scripts/liste-installateur.mjs
 win:
   target:
     - target: nsis
@@ -196,7 +199,12 @@ nsis:
   # d'une installation existante en mode interactif ; le désinstallateur ne retire plus un
   # raccourci que si sa cible pointe vers l'exécutable désinstallé (et non plus « par nom »).
   include: installer.nsh
-  allowToChangeInstallationDirectory: true
+  # Audit du 30/12/2026 (D-1300) : le dossier reste au choix, mais la page est posée par build/installer.nsh, qui sait refuser un dossier
+  # déjà occupé ; celle d'electron-builder ne le peut pas.
+  allowToChangeInstallationDirectory: false
+  # Un seul français partout (IW-16) : l'application, les pages du projet et l'assistant.
+  installerLanguages: [fr_FR]
+  language: '1036'
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: Project OS
