@@ -320,7 +320,7 @@ UninstPage custom un.posSettingsPage un.posSettingsLeave
           RMDir /r "${POS_SETTINGS_DIR}"
           ${If} ${Errors}
             DetailPrint "Certains réglages n'ont pas pu être effacés : ${POS_SETTINGS_DIR}"
-            MessageBox MB_OK|MB_ICONEXCLAMATION "Certains réglages n'ont pas pu être effacés (un fichier était peut-être encore ouvert).$\r$\n$\r$\nVous pouvez supprimer vous-même ce dossier :$\r$\n${POS_SETTINGS_DIR}" /SD IDOK
+            MessageBox MB_OK|MB_ICONEXCLAMATION "Certains réglages n'ont pas pu être effacés (un fichier était peut-être encore ouvert).$\r$\n$\r$\nVous pouvez supprimer vous-même ce dossier :$\r$\n${POS_SETTINGS_DIR}" /SD IDOK
           ${Else}
             DetailPrint "Réglages du poste effacés : ${POS_SETTINGS_DIR}"
           ${EndIf}
