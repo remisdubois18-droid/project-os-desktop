@@ -1,5 +1,5 @@
 /** Qui tient l'annuaire des fournisseurs dans une équipe (D-1207), et ce que les autres y ont changé. Noyau pur. */
-import { historySteps, textOf, type HistoryStep, type TeamWrite } from '../team/history';
+import { historySteps, textOf, type HistoryRow, type HistoryStep, type TeamWrite } from '../team/history';
 import { SUPPLIER_DETAIL_LABELS, supplierKey } from './index';
 
 /** Inscrit par le module `team`. */
@@ -29,8 +29,19 @@ export interface SupplierChange {
 
 const WORDS: Readonly<Record<string, string>> = { name: 'Nom', other_names: 'Autres écritures', ...SUPPLIER_DETAIL_LABELS };
 
+/** Tout ce par quoi un achat retrouve cette fiche : son nom et ses autres écritures. */
+function keysOf(row: HistoryRow | null): string[] {
+  let others: unknown = [];
+  try {
+    others = JSON.parse(textOf(row, 'other_names') || '[]');
+  } catch {
+    /* trop longues pour être dans l'envoi : le nom suffit */
+  }
+  return [textOf(row, 'name'), ...(Array.isArray(others) ? others.filter((o): o is string => typeof o === 'string') : [])].map(supplierKey).filter((k) => k !== '');
+}
+
 /**
- * Fiches changées par les autres depuis `seen` (dernier lot vu de chaque ordinateur). Une fiche refaite sous un nom déjà connu compte aussi : ses
+ * Fiches changées par les autres depuis `seen` (dernier lot vu de chaque ordinateur). Une fiche neuve qui reprend un nom déjà connu compte aussi : ses
  * coordonnées remplacent celles d'avant. La plus récente d'abord.
  */
 export function supplierChanges(writes: readonly TeamWrite[], isSeen: (w: TeamWrite) => boolean): SupplierChange[] {
@@ -44,13 +55,13 @@ export function supplierChanges(writes: readonly TeamWrite[], isSeen: (w: TeamWr
     found.set(w.id, { id: w.id, name: textOf(after, 'name'), what: [...new Set([...(before?.what ?? []), ...what])], by: [...new Set([...(before?.by ?? []), w.by])], at: w.at, late: w.late || (before?.late ?? false) });
   };
   for (const step of historySteps(writes)) {
-    const key = supplierKey(textOf(step.after ?? step.before, 'name'));
+    const keys = keysOf(step.after ?? step.before);
     if (step.after === null) gone.add(step.write.id);
     else if (step.before === null) {
       gone.delete(step.write.id);
-      if (known.has(key)) note(step, ['Fiche refaite']);
+      if (keys.some((k) => known.has(k))) note(step, ['Fiche refaite']);
     } else note(step, Object.entries(WORDS).flatMap(([column, word]) => (step.changed.has(column) ? [word] : [])));
-    known.add(key);
+    for (const k of keys) known.add(k);
   }
   return [...found.values()].filter((c) => !gone.has(c.id)).reverse();
 }

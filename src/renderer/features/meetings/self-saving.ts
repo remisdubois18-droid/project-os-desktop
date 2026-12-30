@@ -93,8 +93,11 @@ export function useSelfSavingText(key: string, saved: string, options: { editabl
   saveRef.current = save;
 
   useEffect(() => {
-    // Relu après un de nos envois : une lecture partie avant le suivant peut rendre un texte à nous, déjà dépassé.
-    if (!at.current.sent.includes(saved)) take(saved);
+    // Relu après un de nos envois : une lecture partie avant le suivant peut rendre un texte à nous, déjà dépassé. Le dernier relu, plus aucun ne l'est :
+    // le même texte, revenu ensuite, vient d'un collègue.
+    const a = at.current;
+    if (!a.sent.includes(saved)) take(saved);
+    else if (a.sent.at(-1) === saved) a.sent = [];
   }, [saved]);
   useEffect(() => {
     const done = registerBeforeClose(() => saveRef.current());

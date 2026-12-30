@@ -17,6 +17,7 @@ const JUGEES: Readonly<Record<string, { n: number; lit: readonly (readonly [stri
   'modules/core/links.ts': { n: 3, lit: [['link', 'deleted'], ['link', 'created'], ['link', 'updated']] },
   'modules/core/phases.ts': { n: 2, lit: [['project', 'migrated'], ['project', 'updated']] },
   'modules/core/project-migration.ts': { n: 3, lit: [['project', 'migrated'], ['project', 'updated'], ['item', 'updated']] },
+  'modules/docreviews/service.ts': { n: 1, lit: [['document_review', 'docReview.opened'], ['document_review', 'docReview.visaInscribed']] },
   'modules/documents/migrations.ts': { n: 2, lit: [['document', 'documents.imported'], ['autre', 'documents.version_imported']] },
   'modules/documents/service-reuse.ts': { n: 1, lit: [['document', 'documents.imported'], ['document', 'documents.version_imported']] },
   'modules/documents/service-versions.ts': { n: 4, lit: [['autre', 'documents.versions_seen'], ['autre', 'documents.version_imported'], ['autre', 'documents.imported']] },
@@ -28,6 +29,7 @@ const JUGEES: Readonly<Record<string, { n: number; lit: readonly (readonly [stri
   'modules/procurement/service.ts': { n: 1, lit: [['item', 'amount_agreed'], ['item', 'transitioned'], ['item', 'updated']] },
   'modules/projectcopy/deposit.ts': { n: 6, lit: [['project', 'purged']] },
   'modules/retention/service.ts': { n: 3, lit: [['project', 'closed']] },
+  'modules/runsheets/service.ts': { n: 1, lit: [['runsheet', 'runsheet.moved']] },
   'modules/visits/service.ts': { n: 1, lit: [['item', 'visits.notes_imported']] },
   'modules/backup/schedule.ts': { n: 1, lit: [['workspace', 'backup.created']] },
   'modules/backup/erased-copies.ts': { n: 1, lit: [['workspace', 'backup.created']] },
@@ -45,9 +47,9 @@ const SANS_EFFET: Readonly<Record<string, number>> = {
   // La création d'un élément par un automatisme se lit avec l'élément ; la suivre plus loin ne fait qu'éviter une répétition.
   'modules/flows/service.ts': 2,
   // Annuler un déplacement remet une date déjà écrite sur la ligne ; une réservation annulée avec sa réunion se propose, elle ne revient pas seule.
-  'modules/bookings/service.ts': 2, 'modules/runsheets/service.ts': 1,
-  // Nom affiché à côté d'un visa ancien ; import défait, d'après des lignes propres à cet ordinateur.
-  'modules/docreviews/service.ts': 1, 'modules/imports/service-base.ts': 1,
+  'modules/bookings/service.ts': 2,
+  // Import défait, d'après des lignes propres à cet ordinateur.
+  'modules/imports/service-base.ts': 1,
   // Accords, versions de méthode, fiches : lignes sans projet, qui ne voyagent pas.
   'modules/core/migrations.ts': 1, 'modules/extensions/service.ts': 1, 'modules/people/fiches.ts': 1,
   // Reprise d'un fichier de projet : la suite entière est comparée ou recopiée, sans croire une action.

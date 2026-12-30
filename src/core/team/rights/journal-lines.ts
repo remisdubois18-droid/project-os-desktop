@@ -31,7 +31,9 @@ const KINDS: Readonly<Record<string, KindRule>> = {
   link: { place: 'link' },
   // Faites à l'ouverture ou à la relecture du dossier, sans rien changer au document.
   document: { place: 'documents', but: { 'documents.copy_recreated': 'trace', 'projectfolder.file_found': 'trace' } },
+  document_review: { place: 'documents' },
   meeting: { place: 'reunions' },
+  runsheet: { place: 'pilotage' },
   // Sauvegardes, clés, dossiers : l'histoire d'un ordinateur, jamais celle d'un projet.
   workspace: { place: 'station' },
 };

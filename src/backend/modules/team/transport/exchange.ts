@@ -194,7 +194,7 @@ export class TeamExchange {
     }
     this.transport = this.make(this.s, this.place, { ...who, deviceId: who.as ?? who.deviceId });
     const { door } = who;
-    if (this.transport instanceof FolderTransport && door !== undefined && who.as == null) this.reread = new Reread(this.transport, who.ledger, { isKnown: (id) => id === who.deviceId || door.signKeyOf(id) !== null, isAdmin: door.isAdmin }, inBaseOf(this.s, this.stopped.signal), this.stopped.signal);
+    if (this.transport instanceof FolderTransport && door !== undefined && who.as == null) this.reread = new Reread(this.transport, who.ledger, { isKnown: (id) => id === who.deviceId || door.signKeyOf(id) !== null, isAdmin: door.isAdmin }, inBaseOf(this.s, this.stopped.signal), this.stopped.signal, { kept: this.place.reread ?? {}, keep: (reread) => this.keep({ reread }) });
     this.unwatch = this.transport.watch(() => this.wake('any', 0));
     this.wake('any', EXCHANGE_TIMES.openMs);
   }
@@ -538,8 +538,9 @@ export class TeamExchange {
     this.problem = { kind, message, since: known?.kind === kind ? known.since : this.s.now() };
     if (this.place !== null && this.place.failing?.since !== this.problem.since) this.keep({ failing: { kind, since: this.problem.since } });
   }
-  private keep(change: Pick<TeamPlaceSetting, 'lastOkAt' | 'seen'> | { failing: TeamPlaceSetting['failing'] }): void {
-    this.place = { ...this.place!, ...change };
+  private keep(change: Pick<TeamPlaceSetting, 'lastOkAt' | 'seen'> | Pick<TeamPlaceSetting, 'failing'> | Pick<TeamPlaceSetting, 'reread'>): void {
+    if (this.place === null) return;
+    this.place = { ...this.place, ...change };
     try {
       storeTeamPlace(this.settings, this.s.info.id, this.place);
     } catch {

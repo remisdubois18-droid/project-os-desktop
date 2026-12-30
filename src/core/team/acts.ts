@@ -356,8 +356,16 @@ export class TeamState {
   private startsOf(edition: number): Change<unknown>[] {
     return (this.profileChanges.get(startIdOf(edition)) ?? []).filter((c) => c.value !== null);
   }
+  /**
+   * Deux administrateurs peuvent signer chacun un départ sans se voir : ce que l'un des deux avait déjà reçu garde la règle d'alors. Un départ signé en
+   * connaissant l'autre ne dit rien de plus d'une portée que l'autre citait, sinon il rendrait l'ancienne règle à ce qui l'a suivi.
+   */
   private isAfterStart(starts: readonly Change<unknown>[], ref: TeamOpRef): boolean {
-    if (starts.some((start) => applies(start, ref))) return true;
+    if (starts.some((start) => knows(ref.teamSeen, start))) return true;
+    const scope = teamScopeKey(ref.scope);
+    const citing = starts.filter((start) => ref.scope.kind === 'team' || start.cut[scope]);
+    const first = citing.filter((start) => !citing.some((other) => other !== start && knows(start.seen, other)));
+    if (first.length > 0) return first.every((start) => applies(start, ref));
     if (starts.length === 0 || ref.scope.kind === 'team' || ref.scope.kind === 'admins') return false;
     // Un départ ne cite pas un projet que son auteur ne lit pas, ou partagé depuis. Le partage, ou l'accès de cette personne, écrit en le connaissant, le remplace.
     const project = teamScopeKey({ ...ref.scope, kind: 'project' });
