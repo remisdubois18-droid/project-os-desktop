@@ -4,7 +4,7 @@
  */
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
-import { isIsoDate } from '../domain/dates';
+import { dayNumber, isIsoDate } from '../domain/dates';
 import { readHours, type HoursSpan } from '../domain/hours-text';
 import { findState, findWorkflow, stateCategory } from '../domain/method-model';
 import { foldText } from '../domain/text';
@@ -56,7 +56,29 @@ const byRef = (a: { ref: string }, b: { ref: string }) => a.ref.localeCompare(b.
 /** Sans fin écrite, un temps ne tient que sa première minute. */
 const endOf = (s: HoursSpan) => s.end ?? s.start + 1;
 const slotsOf = (s: HoursSpan) => s.slots ?? [{ start: s.start, end: endOf(s) }];
-const meet = (a: HoursSpan, b: HoursSpan) => slotsOf(a).some((x) => slotsOf(b).some((y) => x.start < y.end && y.start < x.end));
+/** `later` : minutes entre le jour de l'un et celui de l'autre. Une séance « 22 h – 2 h » tient encore la salle le lendemain à 1 h (D-1260). */
+const meet = (a: HoursSpan, b: HoursSpan, later: number) => slotsOf(a).some((x) => slotsOf(b).some((y) => x.start < y.end + later && y.start + later < x.end));
+const DAY = 24 * 60;
+
+/** Une civilité seule (« M. et Mme Roux ») n'est pas un nom. */
+const CIVILITY = /^(?:m|mm|mr|mme|mmes|mlle|dr|pr|me)\.?$/;
+/** Noms écrits dans un même champ : « Alix Noir, Bruno », « Alix et Bruno ». `rank` : place entre des virgules, `null` quand il n'y en a pas. */
+function namesIn(text: string): { name: string; rank: number | null }[] {
+  return text
+    .replace(/\([^)]*\)/g, ' ')
+    .split(/[;/&+]|\s(?:et|avec)\s/i)
+    .flatMap((part) => {
+      const said = part.split(',').map((p) => p.replace(/\s+/g, ' ').trim());
+      // « Alix Noir, chargée de mission » : sans majuscule, ce qui suit la virgule dit un métier.
+      return said.flatMap((p, rank) => (p && !CIVILITY.test(foldText(p)) && (rank === 0 || /^\p{Lu}/u.test(p)) ? [{ name: foldText(p), rank: said.length > 1 ? rank : null }] : []));
+    });
+}
+/** Une même personne dans les deux champs. Un mot seul à la même place des deux côtés (« Noir, Alix » et « Noir, Bruno », « …, DSI ») ne suffit pas. */
+function sharePerson(a: string, b: string): boolean {
+  if (foldText(a) === foldText(b)) return true;
+  const other = namesIn(b);
+  return namesIn(a).some((x) => other.some((y) => x.name === y.name && (x.name.includes(' ') || x.rank === null || x.rank !== y.rank)));
+}
 
 /** Lignes tenues par les temps d'une salle ; ceux qui se chevauchent partagent la même case. */
 function cellsOf(room: string, moments: readonly Moment[], times: readonly number[]): GridCell[] {
@@ -107,9 +129,10 @@ export function programmeOverview(def: MethodDefinition, config: ProgrammeConfig
   let clashes = 0;
   for (const [n, a] of timed.entries())
     for (const b of timed.slice(n + 1)) {
-      if (a.date !== b.date || !meet(a.span!, b.span!)) continue;
+      const days = dayNumber(b.date!) - dayNumber(a.date!);
+      if (Math.abs(days) > 1 || !meet(a.span!, b.span!, days * DAY)) continue;
       const sameRoom = a.room !== null && a.room === b.room;
-      const sameSpeaker = a.speaker !== null && b.speaker !== null && foldText(a.speaker) === foldText(b.speaker);
+      const sameSpeaker = a.speaker !== null && b.speaker !== null && sharePerson(a.speaker, b.speaker);
       if (sameRoom) {
         a.roomClash.push(b.ref);
         b.roomClash.push(a.ref);

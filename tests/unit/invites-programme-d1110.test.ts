@@ -76,7 +76,7 @@ describe('programme par salle', () => {
 describe('invités', () => {
   it('se comptent avec leurs accompagnants, en tout et à un temps du programme', () => {
     const o = list(g('I1', 'Alix', 'vient', { accompagnants: 2, temps_forts: ['T1'] }), g('I2', 'Bo', 'vient'), g('I3', 'Cam', 'invitation_envoyee'), g('I4', 'Dany', 'ne_vient_pas'), g('I5', 'Eli'));
-    expect(o.counts).toEqual({ guests: 5, toInvite: 1, waiting: 1, coming: 2, declined: 1, expected: 4, arrived: 0 });
+    expect(o.counts).toEqual({ guests: 5, toInvite: 1, waiting: 1, coming: 2, declined: 1, expected: 4, arrived: 0, atDoor: 2 });
     expect([expectedAt(o, 'T1'), expectedAt(o, 'T2')]).toEqual([4, 1]);
     // Qui a dit non n'est plus dérangé.
     expect(toInvite(o, 'T2').map((x) => x.id)).toEqual(['I2', 'I3', 'I5']);
@@ -159,5 +159,35 @@ describe('cas relevés à la relecture', () => {
   });
   it('le champ du nom est désigné par la méthode, quel que soit son libellé', () => {
     expect([guestNameKey(def, 'invite'), guestNameKey(def, 'temps_fort'), guestNameKey(def, null), guestNameKey(simpleMethod, 'invite')]).toEqual(['nom', null, null, null]);
+  });
+});
+
+describe('croisements et accueil (D-1260)', () => {
+  const who = (a: string, b: string) => grid(m('T1', '9h-10h', 'Salle 1', { anime_par: a }), m('T2', '9h-10h', 'Salle 2', { anime_par: b })).moments[0]!.speakerClash.length === 1;
+  it.each([
+    ['Alix Noir, Bruno', 'Bruno'],
+    ['Alix Noir et Bruno Petit', 'bruno petit'],
+    ['Alix Noir / Bruno Petit', 'Chloé Roux ; Alix Noir'],
+    ['Alix Noir (animation)', 'Alix Noir'],
+    ['Alix, Bruno', 'Bruno, Chloé'],
+  ])('« %s » et « %s » : la même personne', (a, b) => expect([who(a, b), who(b, a)]).toEqual([true, true]));
+  it.each([
+    ['Noir, Alix', 'Noir, Bruno'],
+    ['Alix Noir, DSI', 'Bruno Petit, DSI'],
+    ['Alix Noir, chargée de mission', 'Bruno Petit, chargée de mission'],
+    ['M. et Mme Roux', 'M. et Mme Petit'],
+    ['Alix Noir', 'Alix Petit'],
+  ])('« %s » et « %s » : deux personnes', (a, b) => expect(who(a, b)).toBe(false));
+  it('une séance qui passe minuit tient encore la salle le lendemain', () => {
+    const next = (hours: string) => m('T2', hours, 'Salle 1', { date_temps: '2027-01-16' });
+    expect(grid(m('T1', '22h-2h', 'Salle 1'), next('1h-3h')).clashes).toBe(1);
+    expect(grid(next('1h-3h'), m('T1', '22h-2h', 'Salle 1')).clashes).toBe(1);
+    expect(grid(m('T1', '22h-2h', 'Salle 1'), next('2h-3h')).clashes).toBe(0);
+    expect(grid(m('T1', '9h-10h', 'Salle 1'), next('9h-10h')).clashes).toBe(0);
+  });
+  it('« 9h-12h / 14h-17h » laisse la salle libre à midi', () => expect(grid(m('T1', '9h-12h / 14h-17h', 'Salle 1'), m('T2', '12 h 30 – 13 h 30', 'Salle 1')).clashes).toBe(0));
+  it('la feuille d’accueil porte aussi une personne arrivée sans avoir répondu', () => {
+    const o = list(g('I1', 'Alix', 'vient'), g('I2', 'Bruno', 'a_inviter', { [guests!.presentField!]: true }), g('I3', 'Chloé'));
+    expect([o.counts.coming, o.counts.arrived, o.counts.atDoor]).toEqual([1, 1, 2]);
   });
 });

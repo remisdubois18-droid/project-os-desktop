@@ -18,7 +18,7 @@ const TIME = /(?<!\d)([01]?\d|2[0-4])\s*(?:h(?:eures?)?(?![a-zà-ÿ])|:(?=\d))\s
 const BARE_START = /(?<![\d:h]|[h:]\s)\b([01]?\d|2[0-3])(\s*(?:-|–|—|à|\/)\s*(?:[01]?\d|2[0-4])\s*h)/gi;
 
 /** « de 9 h 30 à 11 » : la dernière heure n'a pas son « h ». */
-const BARE_END = /(h\s*(?:[0-5]\d)?\s*(?:-|–|—|à)\s*)([01]?\d|2[0-4])(?=\s*(?:$|[,;)]))/gi;
+const BARE_END = /(h\s*(?:[0-5]\d)?\s*(?:-|–|—|à)\s*)([01]?\d|2[0-4])(?=\s*(?:$|[,;)/]))/gi;
 /** Une durée n'est pas une heure ; « midi » et « minuit » en sont une, pas « après-midi ». */
 const plain = (text: string) =>
   text
@@ -34,12 +34,17 @@ export function readHours(text: unknown): HoursSpan | null {
   const read = plain(text);
   const whole = spanOf(read);
   if (whole?.end == null) return whole;
-  const slots = read.split(/[,;]|\s(?:et|puis)\s/i).flatMap((part) => {
-    const s = spanOf(part);
-    return s?.end != null ? [{ start: s.start, end: s.end }] : [];
-  });
+  const slots = read.split(/[,;]|\s(?:et|puis)\s/i).flatMap(rangesOf);
   const apart = slots.length > 1 && slots.every((s, i) => i === 0 || s.start >= slots[i - 1]!.end);
   return apart ? { ...whole, slots } : whole;
+}
+
+/** Une barre sépare deux plages entières (« 9h-12h / 14h-17h ») ; entre deux heures seules (« 9h/12h »), elle dit « à » (D-1260). */
+function rangesOf(part: string): { start: number; end: number }[] {
+  const ranges = (texts: string[]) => texts.map(spanOf).flatMap((s) => (s?.end != null ? [{ start: s.start, end: s.end }] : []));
+  const halves = part.split('/');
+  const apart = ranges(halves);
+  return apart.length > 1 && apart.length === halves.length ? apart : ranges([part]);
 }
 
 function spanOf(text: string): HoursSpan | null {
