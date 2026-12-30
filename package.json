@@ -3,7 +3,7 @@
   "productName": "Project OS",
   "version": "0.10.11",
   "private": true,
-  "description": "Logiciel desktop local de gestion de projets configurable (nom de produit provisoire).",
+  "description": "Project OS, la gestion de vos projets sur votre ordinateur",
   "main": "dist/main/main.js",
   "author": "Project OS",
   "license": "UNLICENSED",

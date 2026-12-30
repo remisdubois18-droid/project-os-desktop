@@ -13,8 +13,10 @@ import { homedir, hostname, networkInterfaces } from 'node:os';
 import { posix, win32 } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { isNetworkPath, realPathOf } from './paths';
+import { isInProgramFolder } from './program-folder';
 
 export type BroadFolder = 'home' | 'root' | 'system';
+const BROAD_WHY = 'Ce dossier est la racine d’un disque ou un dossier du système';
 
 /**
  * Disques et partages montés par le bureau de Linux sous `/run` (dossier du système) : `/run/media/<personne>/<disque>/…` (clé USB,
@@ -218,13 +220,13 @@ export function broadFolderOf(path: string, opts: BroadFolderOptions = {}): Broa
 }
 
 /**
- * Refus d'un dossier trop large ou du système pour y créer ou y ranger un espace (D-461) : `what` dit ce qui serait rangé
- * (« un espace de travail », « le dossier des documents »…), `after` termine la phrase (« Rien n’a été créé. »).
+ * Refus d'un dossier trop large, du système (D-461) ou du programme (D-1300) pour y créer ou y ranger un espace : `what` dit ce qui serait
+ * rangé (« un espace de travail », « le dossier des documents »…), `after` termine la phrase (« Rien n’a été créé. »).
  */
-export function refuseBroadFolder(path: string, what: string, after: string, opts: BroadFolderOptions = {}): void {
-  const reason = broadFolderOf(path, opts);
+export function refuseBroadFolder(path: string, what: string, after: string, opts: BroadFolderOptions & { execPath?: string } = {}): void {
+  const reason = broadFolderOf(path, opts) ?? (isInProgramFolder(path, opts) ? 'program' : null);
   if (reason === null) return;
-  const why = reason === 'home' ? 'Ce dossier contient votre dossier personnel' : 'Ce dossier est la racine d’un disque ou un dossier du système';
+  const why = { home: 'Ce dossier contient votre dossier personnel', program: 'Ce dossier est celui où Project OS est installé', root: BROAD_WHY, system: BROAD_WHY }[reason];
   throw new PosError('VALIDATION', `${why} : ${what} ne peut pas s’y trouver. Choisissez ou créez un dossier à vous, par exemple dans vos Documents. ${after}`, {
     path,
     broadFolder: reason,

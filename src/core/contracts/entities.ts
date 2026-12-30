@@ -42,6 +42,8 @@ export interface WorkspaceInfo {
    * seule personne à la fois ; le travail à plusieurs n'est pas pris en charge.
    */
   networkShare: boolean;
+  /** Vrai si l'espace est rangé dans le dossier où Project OS est installé (D-1300) : avertissement non bloquant, à déplacer. */
+  inProgramFolder?: true;
 }
 
 /**
