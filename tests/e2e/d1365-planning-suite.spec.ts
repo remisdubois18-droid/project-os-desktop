@@ -139,6 +139,14 @@ test('un geste qui déplace plus de 200 tâches : il se confirme, s’écrit en 
   expect(await place(page, first.id)).toBe('2031-10-13 au 2031-10-15');
   await page.getByTestId('gantt-undo').click();
   await expect.poll(async () => [await place(page, first.id), await place(page, last)], { timeout: 30_000 }).toEqual(['2031-10-13 au 2031-10-14', '2031-10-15 au 2031-10-16']);
+  // La tâche change pendant la question : l'ancien geste n'écrase rien et ne déplace personne.
+  await allonger();
+  await expect(question).toBeVisible();
+  const { rev } = await appelPont<{ rev: number }>(page, 'items.get', { id: first.id });
+  await appelPont(page, 'items.update', { id: first.id, rev, fields: { echeance: '2031-10-20' } });
+  await question.getByRole('button', { name: 'Déplacer les 206 tâches' }).click();
+  await expect(page.getByTestId('gantt-announce')).toContainText(/changé/);
+  expect([await place(page, first.id), await place(page, last)]).toEqual(['2031-10-13 au 2031-10-20', '2031-10-15 au 2031-10-16']);
   await app.close();
 });
 
