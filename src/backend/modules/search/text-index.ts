@@ -419,7 +419,7 @@ export class SearchTextIndex {
         return r ? { projectId: r.project_id, text: bodyOf(sheetTexts(r, this.db.all<StepRow>(SQL.runsheetSteps, id))) } : null;
       }
       case 'booking': {
-        const r = this.db.get<{ project: string; label: string }>("SELECT IFNULL(p.id, '') AS project, b.label AS label FROM main.bookings_slots b LEFT JOIN main.projects p ON p.id = b.project_id WHERE b.id = ? AND b.label <> ''", id);
+        const r = this.db.get<{ project: string; label: string }>("SELECT IFNULL(p.id, '') AS project, b.label AS label FROM main.bookings_slots b LEFT JOIN main.projects p ON p.id = b.project_id WHERE b.id = ? AND b.label <> '' AND (b.project_id IS NULL OR p.id IS NOT NULL)", id);
         return r ? { projectId: r.project, text: bodyOf(bookingTexts(r)) } : null;
       }
       case 'form': {

@@ -1,7 +1,7 @@
 /**
  * Réservations trouvées par leur motif, formulaires, rappels de la personne et modèles de projet (D-1380) : textes cherchés et lignes rendues.
- * L'index (`text-index.ts`) et le service lisent les mêmes champs. Une réservation, un formulaire ou un rappel suit son projet s'il en a un ici ;
- * sinon il est à l'Espace de travail, comme un modèle de projet.
+ * L'index (`text-index.ts`) et le service lisent les mêmes champs. Une réservation, un formulaire ou un rappel suit son projet ; sans projet, il est à
+ * l'Espace de travail, comme un modèle de projet.
  */
 import type { SearchRawRow } from '../../../core/contracts/api/search';
 import { dayOf } from '../../../core/bookings';
