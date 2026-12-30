@@ -7,7 +7,7 @@
  * Les pièces jointes sont cherchées par la recherche de l'application, qui lit déjà leur texte.
  */
 import type { MethodDefinition } from '../../../core/contracts/method';
-import { formatDateFr } from '../../../core/domain/dates';
+import { formatDateFr, localDay } from '../../../core/domain/dates';
 import { plural } from '../../../core/domain/text';
 import { journalActionText } from '../../../core/journal/action-labels';
 import { groupTraces, nameMatcher, type NameMatcher, type PersonTrace, type PersonTraceGroup, type PersonTraces } from '../../../core/people/everything';
@@ -215,7 +215,7 @@ class Gatherer {
 
   finish(): PersonTrace[] {
     for (const a of this.authored.values()) {
-      const span = a.from === null || a.to === null ? '' : `, du ${formatDateFr(a.from.slice(0, 10))} au ${formatDateFr(a.to.slice(0, 10))}`;
+      const span = a.from === null || a.to === null ? '' : `, du ${formatDateFr(localDay(a.from))} au ${formatDateFr(localDay(a.to))}`;
       this.add('auteur', a.label, a.to, { projectId: a.projectId }, null, `${plural(a.n, 'ligne porte', 'lignes portent')} son nom d’auteur${span}`);
     }
     // Les plus récentes d'abord dans chaque famille ; à date égale, l'ordre de lecture.

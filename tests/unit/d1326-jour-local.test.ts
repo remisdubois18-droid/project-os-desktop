@@ -4,6 +4,7 @@ import { join, relative } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { localDay } from '../../src/core/domain/dates';
 import { dayOfInstant } from '../../src/core/domain/obligations';
+import { summarizeAbsence } from '../../src/core/domain/project-relay';
 import { formatDayOf } from '../../src/renderer/components/dates';
 
 const ZONE = process.env.TZ;
@@ -26,6 +27,14 @@ describe('jour d’un moment enregistré', () => {
     expect([localDay(at), dayOfInstant(at)]).toEqual([jour, jour]);
     if (at.length > 10) expect(formatDayOf(at)).toBe(jour.split('-').reverse().join('/'));
   });
+  it('ce qui s’est passé en l’absence de la personne se range au jour de l’ordinateur', () => {
+    process.env.TZ = 'Europe/Paris';
+    const e = { id: 'e', at: '2027-01-04T23:30:00.000Z', actorName: 'Ana', action: 'created', entityKind: 'item', entityId: 'x' };
+    const resume = summarizeAbsence([e as never], new Set(), '2027-01-04T23:10:00.000Z');
+    expect(JSON.stringify(resume)).toContain('2027-01-05');
+    expect(JSON.stringify(resume)).not.toContain('2027-01-04');
+    expect(resume.inconsistentDates).toBe(false);
+  });
   it('un texte illisible reste ce qu’il est', () => {
     expect([localDay('jamais'), dayOfInstant('jamais'), dayOfInstant(null)]).toEqual(['jamais', null, null]);
   });
@@ -43,7 +52,7 @@ it('aucun moment enregistré n’est coupé à ses dix premiers signes pour en f
       else if (/\.tsx?$/.test(f.name)) {
         const nom = relative(racine, chemin).replaceAll('\\', '/');
         if (ADMIS.some((a) => a.test(nom))) continue;
-        for (const m of readFileSync(chemin, 'utf8').matchAll(/\b\w+(?:At|_at)!?\.slice\(0, 10\)/g)) fautes.push(`${nom} : ${m[0]}`);
+        for (const m of readFileSync(chemin, 'utf8').matchAll(/(?:\w(?:At|_at)|\.(?:at|from|to|since))!?\.slice\(0, 10\)/g)) fautes.push(`${nom} : ${m[0]}`);
       }
     }
   };

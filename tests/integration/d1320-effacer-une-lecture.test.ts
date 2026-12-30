@@ -70,18 +70,25 @@ describe('contenu du Journal qui cite un élément effacé', () => {
       const obtenu = essai((db) => {
         remplir(db, ids, autre);
         let lectures = 0;
+        const plans = new Set<string>();
         const compte: Db = Object.assign(Object.create(db) as Db, {
-          all: (sql: string, ...p: unknown[]) => ((lectures += 1), db.all(sql, ...p)),
+          all: (sql: string, ...p: unknown[]) => {
+            lectures += 1;
+            for (const r of db.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${sql}`, ...p)) plans.add(r.detail);
+            return db.all(sql, ...p);
+          },
           run: (sql: string, ...p: unknown[]) => ((lectures += sql.includes('instr(') ? 1 : 0), db.run(sql, ...p)),
         });
         const n = eraseCitedEvents(compte, JETON, ids, SCOPE, projectId);
-        return { n, apres: contenus(db).map((r) => [r['data'], r['changes']]), lectures };
+        return { n, apres: contenus(db).map((r) => [r['data'], r['changes']]), lectures, plans: [...plans] };
       });
-      const efface = (rows: readonly unknown[][]) => rows.map(([data]) => data === JETON);
+      const efface = (rows: readonly unknown[][]) => rows.map(([data, changes]) => (data === JETON ? changes : null));
       expect(obtenu.n).toBe(attendu.n);
       expect(efface(obtenu.apres)).toEqual(efface(attendu.apres));
       expect(attendu.n).toBeGreaterThan(100);
       expect(obtenu.lectures).toBeLessThan(12);
+      // Chaque page reprend après la précédente : ni tri, ni relecture de ce qui reste du Journal.
+      expect(obtenu.plans).toEqual(combien === 2 ? [] : ['SEARCH events USING INTEGER PRIMARY KEY (rowid>?)']);
     }
   });
 });
