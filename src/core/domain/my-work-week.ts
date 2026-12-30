@@ -11,7 +11,6 @@ import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { resolveComplianceConfig } from '../compliance/config';
 import { cockpitEntry, byDateThenRef, openDue, viewCardEntries, type CockpitEntry } from './cockpit';
 import { isIsoDate } from './dates';
-import { happenedFields } from './happened-fields';
 import { dayAhead, dayFields } from './last-day';
 import { findType, findWorkflow, stateCategory } from './method-model';
 import { dueDate, hasDueRule, isFreeCard, isSetAside, type BoardMarks } from './work-due';
@@ -19,13 +18,13 @@ import { dueDate, hasDueRule, isFreeCard, isSetAside, type BoardMarks } from './
 const has = (type: ObjectTypeDef, ...traits: ObjectTypeDef['traits']): boolean => type.traits.some((t) => traits.includes(t));
 const isOpen = (def: MethodDefinition, item: Item): boolean => !item.deletedAt && !['done', 'cancelled'].includes(stateCategory(def, item.typeKey, item.state) ?? '');
 
-/** Jour prévu d'un élément sans échéance, et le nom de cette date ; une date qui dit un fait passé (« payé le ») n'en est pas une. */
+/** Jour prévu d'un élément sans échéance, et le nom de cette date. */
 function plannedDay(def: MethodDefinition, item: Item, today: string): { date: string; label: string } | null {
   const type = findType(def, item.typeKey);
   if (!type) return null;
   const said = (key: string | undefined, date: unknown = key && item.fields[key]) => {
     const field = type.fields.find((f) => f.key === key);
-    return field && isIsoDate(date) && !happenedFields(def, type.key).has(field.key) ? { date, label: field.label } : null;
+    return field && isIsoDate(date) ? { date, label: field.label } : null;
   };
   const ahead = dayAhead(def, item, today);
   if (ahead !== null) return said(dayFields(def, type.key)?.last, ahead);

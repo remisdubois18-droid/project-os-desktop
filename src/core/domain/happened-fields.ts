@@ -2,7 +2,8 @@
  * Informations qui disent ce qui **est arrivé** à un élément (D-860) : un accord donné, un paiement fait, une étape finie, un matériel remis. Une copie
  * repart du statut de départ : ces informations y seraient fausses, elles partent vides. Règles pures, d'après la méthode du projet seulement.
  *
- * Deux sources : ce que les passages de statut écrivent d'eux-mêmes (« moi », « aujourd'hui »), et ce que les rubriques de la méthode désignent comme fait.
+ * Trois sources : ce que les passages de statut écrivent d'eux-mêmes (« moi », « aujourd'hui »), ce que les rubriques de la méthode désignent comme fait, et ce
+ * qu'une personne écrit au moment où la chose arrive (`BY_HAND`, D-1227) : un motif, un résultat, un bilan. Rien dans la méthode ne dit ces derniers.
  * Une date prévue, un responsable, un montant prévu ou une étape sans objet restent : ils décrivent le travail, pas ce qui s'est passé.
  */
 import type { FieldValues } from '../contracts/entities';
@@ -20,6 +21,39 @@ import { isRequiredNow } from './field-rules';
 import { findWorkflow } from './method-model';
 
 const NONE: ReadonlySet<string> = new Set();
+
+/**
+ * Champs des méthodes fournies, et de leurs copies, remplis à la main quand la chose est arrivée (D-1227). `[champ, autre]` : une date n'est un fait que si le
+ * type a une autre date pour prévoir ; seule, elle sert aussi à prévoir, et reste. Un champ nouveau d'une méthode fournie se range ici ou dans la liste de ce
+ * qui reste : `tests/unit/d1227-faits-saisis.test.ts` refuse un champ qu'aucune des deux ne connaît.
+ */
+const BY_HAND: Readonly<Record<string, readonly (string | readonly [field: string, other: string])[]>> = {
+  amelioration: ['effet'],
+  carte: ['fin'],
+  cas_test: ['resultat_obtenu'],
+  changement: ['bilan'],
+  cycle: ['bilan'],
+  decision: ['motif', 'consequences', ['date_decision', 'date_limite']],
+  dependance: ['accord'],
+  devis: ['motif_choix'],
+  document: ['date_mise_en_service', 'remis_a', 'date_remise', 'reserves'],
+  engagement: ['mesure'],
+  execution: ['resultat_obtenu', 'testeur'],
+  facture: ['numero_facture', 'penalites', ['date_piece', 'date_echeance']],
+  incident: ['resolution'],
+  iteration: ['bilan'],
+  ligne_budgetaire: [['date_commande', 'date_prevue']],
+  periode: ['bilan'],
+  probleme: ['resolution', 'cause'],
+  sprint: ['bilan', 'increment'],
+  suite: ['constate'],
+  visite: ['presents', 'constats'],
+};
+
+const writtenByHand = (type: ObjectTypeDef): string[] => {
+  const has = (key: string) => type.fields.some((f) => f.key === key);
+  return (Object.hasOwn(BY_HAND, type.key) ? BY_HAND[type.key]! : []).flatMap((f) => (typeof f === 'string' ? [f] : has(f[1]) ? [f[0]] : [])).filter(has);
+};
 
 /** Ce que les passages de statut du type écrivent : qui l'a fait et quel jour. Le responsable, le début et l'échéance organisent le travail : ils restent. */
 function writtenByPassage(def: MethodDefinition, type: ObjectTypeDef): string[] {
@@ -43,7 +77,7 @@ function read(def: MethodDefinition) {
     for (const k of keys) if (k !== undefined) set.add(k);
     fields.set(typeKey, set);
   };
-  for (const type of def.objectTypes) add(type.key, ...writtenByPassage(def, type));
+  for (const type of def.objectTypes) add(type.key, ...writtenByPassage(def, type), ...writtenByHand(type));
 
   const rollout = resolveRolloutConfig(def).config;
   for (const g of rollout?.grids ?? []) add(g.typeKey, g.reasonField, ...g.steps.map((s) => s.doneField));
@@ -64,8 +98,10 @@ function read(def: MethodDefinition) {
   add(guests?.typeKey, guests?.invitedOnField, guests?.presentField);
   const reserves = resolveVisitsConfig(def).config?.reserves;
   add(reserves?.typeKey, reserves?.liftedField);
-  const requirements = resolveComplianceConfig(def).config?.requirements;
-  add(requirements?.typeKey, requirements?.lastCheckField);
+  const compliance = resolveComplianceConfig(def).config;
+  add(compliance?.requirements?.typeKey, compliance?.requirements?.lastCheckField);
+  // La copie d'une preuve est à fournir de nouveau : sa validité partait d'une preuve reçue. Sans statut, elle compterait comme valable sans limite : elle garde ses dates.
+  for (const p of compliance?.proofs ?? []) if (findWorkflow(def, p.typeKey)) add(p.typeKey, p.startField, p.endField);
   for (const r of resolveRaidConfig(def).config?.riskReviews ?? []) add(r.typeKey, r.lastReviewField);
 
   const out = { fields, events: new Set([...(procurement?.receipts ?? []), ...(procurement?.receiptLines ?? [])].map((r) => r.typeKey)) };

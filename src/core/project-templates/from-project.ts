@@ -11,6 +11,8 @@ import type { AgendaPoint, MeetingModality, RepeatUnit } from '../contracts/api/
 import type { FieldValues, Item, ProjectRoleView } from '../contracts/entities';
 import { DEPENDENCY_TYPES, type DependencyType } from '../contracts/entities';
 import { dueKeyOf, startKeyOf } from '../domain/automation-dates';
+import { isIsoDate } from '../domain/dates';
+import { compareRank } from '../domain/rank';
 import { isPersonField, namesIn } from '../domain/fields';
 import { firstPlannedDate, planProjectCopy, type PlanSkipped, type ProjectCopyInput } from '../domain/project-copy';
 import { normalizeName } from '../domain/workcal-resolve';
@@ -45,6 +47,8 @@ export interface FromProjectInput {
   /** Jours de travail de l'équipe. */
   calendar: WorkCalendar;
   typeKeys: readonly string[];
+  /** Champs dont la date attend quelque chose (`awaitedKeys`) : « Jour 1 » n'en laisse aucune derrière lui. Absent : la première tâche seule compte. */
+  awaited?: ((typeKey: string) => readonly string[]) | undefined;
   /** Reprendre aussi la description et les champs de la fiche du projet (hors dates et personnes, toujours reprises). */
   withSheet: boolean;
 }
@@ -80,12 +84,18 @@ export const TOO_MANY_PEOPLE = `Ce projet cite plus de ${PROJECT_TEMPLATE_ROLES_
 export function templateFromProject(a: FromProjectInput): FromProjectResult {
   const planned = planProjectCopy({ ...a.source, typeKeys: a.typeKeys, dates: { mode: 'keep' } });
   if (!planned.ok) return { ok: false, message: planned.message.replace('on en duplique', 'un modèle en garde') };
-  const { plan } = planned;
+  // Des lignes rangées à la main (D-945) donnent l'ordre du modèle, qui n'en a qu'un.
+  const isRanged = planned.plan.items.some((i) => i.planRank !== undefined);
+  const plan = isRanged ? { ...planned.plan, items: [...planned.plan.items].sort((x, y) => compareRank(x.planRank ?? '', y.planRank ?? '')) } : planned.plan;
   const typeOf = new Map(a.source.types.map((t) => [t.key, t]));
   let datesDropped = 0;
 
-  // Le premier jour du planning devient « Jour 1 ».
-  const first = firstPlannedDate(plan.items, a.source.types, a.source.phases) ?? (a.meetings ?? []).flatMap((m) => m.date ?? []).sort()[0] ?? null;
+  // Le premier jour du projet devient « Jour 1 » : première tâche, ou décision, visite, réunion, fin d'étape attendue avant elle (D-1228).
+  const awaited = a.awaited
+    ? [...plan.items.flatMap((i) => a.awaited!(i.typeKey).map((k) => i.fields[k])), ...(a.meetings ?? []).map((m) => m.date), ...plan.phases.map((p) => p.plannedEnd), ...plan.runsheets.map((r) => localDay(new Date(r.startAt)))]
+    : (a.meetings ?? []).map((m) => m.date);
+  const planning = firstPlannedDate(plan.items, a.source.types, a.source.phases);
+  const first = [...(planning === null ? [] : [planning]), ...(a.awaited || planning === null ? awaited.filter(isIsoDate) : [])].sort()[0] ?? null;
   const startsThen = first !== null && plan.items.some((i) => {
     const key = startKeyOf(typeOf.get(i.typeKey));
     return key !== null && i.fields[key] === first;

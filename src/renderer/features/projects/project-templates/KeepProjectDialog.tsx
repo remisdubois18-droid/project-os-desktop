@@ -166,7 +166,7 @@ export function KeepProjectDialog({ project, projects = [], onClose, onKept }: {
             )}
             {left.length > 0 && <p className="small muted">Ne sera pas pris : {left.join(' ')}</p>}
             <p className="small muted">
-              Les statuts, commentaires, fichiers, réservations et temps passés ne sont pas gardés{meetings > 0 && ', ni les notes, les liens d’accès et les adresses des réunions'}. Relisez ensuite les titres et les textes dans le modèle.
+              Les statuts, commentaires, fichiers, réservations, temps passés, formulaires et variantes du planning ne sont pas gardés{meetings > 0 && ', ni les notes, les liens d’accès et les adresses des réunions'}. Relisez ensuite les titres et les textes dans le modèle.
               {inTeam && ' Le modèle reste sur cet ordinateur tant que vous ne le proposez pas à l’équipe.'}
             </p>
           </>

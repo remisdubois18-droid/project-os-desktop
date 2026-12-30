@@ -1059,6 +1059,8 @@ flèches déplacent la barre, **Maj** et les flèches changent sa durée, **Entr
 **Annuler** (Ctrl + Z) défait le dernier geste, **Rétablir** (Ctrl + Y) le remet, même après un enregistrement.
 
 **Jour 1** est le début du projet. Les jours sont des jours de travail. Un nombre négatif place l’élément avant le début.
+Dans un modèle tiré d’un projet, **Jour 1** est la première date du projet : celle d’une tâche, d’une décision, d’une réunion ou d’une
+fin d’étape. L’ordre des lignes du planning est gardé.
 
 **Réunions et automatismes d’un modèle**
 
@@ -1071,7 +1073,7 @@ flèches déplacent la barre, **Maj** et les flèches changent sa durée, **Entr
    **Partir d’un modèle de projet…**.
 2. Donnez le nom du projet et sa **Date de début**.
 3. Choisissez qui tient chaque rôle. **À pourvoir plus tard** inscrit un profil à pourvoir, à confier ensuite ([chapitre 6](06-risques-budget.md)).
-4. Vérifiez la date de fin, en bas de la fenêtre, puis cliquez sur **Créer le projet**.
+4. Vérifiez les dates, en bas de la fenêtre : elle prévient si le modèle prévoit quelque chose avant le début. Puis cliquez sur **Créer le projet**.
 
 Pas de modèle ? L’IA peut proposer un plan à partir de votre description : voir le [chapitre 12](12-connecteurs-assistants.md).
 
@@ -1113,9 +1115,11 @@ Chaque élément repart au **statut de départ** de la méthode, même s’il é
 
 ### Ce qui n’est pas repris
 
-- **Du projet** : code, historique, personnes des rôles, décisions de jalon, références de planning, points d’avancement, sondages et automatismes.
+- **Du projet** : code, historique, personnes des rôles, décisions de jalon, références et variantes de planning, points d’avancement, sondages,
+  formulaires et automatismes.
 - **Des éléments** : les commentaires, les pièces jointes, les temps passés, les affectations de personnes et les répétitions.
-- **De ce qui est arrivé** : les accords donnés, les paiements, les étapes faites, les réserves levées et les formations suivies.
+- **De ce qui est arrivé** : les accords donnés, les motifs des décisions, les résultats de tests, les bilans, les constats, les paiements,
+  les étapes faites, les réserves levées et les formations suivies.
 - **Les réservations** de salles et de matériel : le projet neuf fait les siennes.
 - **Des documents** : le fichier et ses versions. Seule leur fiche est reprise.
 - **Du tableau** : les colonnes que vous avez créées, les tableaux ajoutés et les cartes archivées du tableau.
