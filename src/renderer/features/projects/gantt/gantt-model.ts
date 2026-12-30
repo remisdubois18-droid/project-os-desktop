@@ -254,12 +254,15 @@ export function buildGanttModel(a: GanttModelInput): GanttModel {
     const roll = tree.byId.get(item.id)?.children.length ? rollups?.byId.get(item.id)?.dates : undefined;
     const span = roll ? { start: roll.start, end: roll.end } : planningSpan(a.def, item);
     const parent = !!roll;
-    cpmTasks.push({ id: item.id, start: span?.start ?? null, end: span?.end ?? null, milestone: !parent && isMilestoneType(a.def, item.typeKey), assignee: assigneeOf(a.def, item), ...(item.deadline ? { deadline: item.deadline } : {}) });
+    // Contrainte qui borne la marge (D-1238) : pas celle d'une tâche finie, ni d'un parent, qui suit ses sous-éléments.
+    const holds = item.constraintType && !item.actualEnd && !tree.byId.get(item.id)?.children.length && stateCategory(a.def, item.typeKey, item.state) !== 'done';
+    cpmTasks.push({ id: item.id, start: span?.start ?? null, end: span?.end ?? null, milestone: !parent && isMilestoneType(a.def, item.typeKey), assignee: assigneeOf(a.def, item), ...(item.deadline ? { deadline: item.deadline } : {}), ...(holds ? { constraint: schedulingOf(item).constraint } : {}) });
   }
   const parentIds = new Set([...tree.byId.values()].filter((n) => n.children.length > 0).map((n) => n.item.id));
   // Liens posés sur un parent : valent pour ses sous-éléments dans le calcul (D-329 (2), `parent-links.ts`).
   const parentOf = new Map<string, string | null>(a.viewItems.map((i) => [i.id, i.parentId && viewIds.has(i.parentId) ? i.parentId : null]));
-  const cpmTreeLinks = parentIds.size > 0 ? withParentLinks(parentOf, cpmLinks, new Set(cpmTasks.map((t) => t.id))) : cpmLinks;
+  const startOf = new Map(cpmTasks.map((t) => [t.id, t.start]));
+  const cpmTreeLinks = parentIds.size > 0 ? withParentLinks(parentOf, cpmLinks, new Set(cpmTasks.map((t) => t.id)), (id) => startOf.get(id) ?? null) : cpmLinks;
   return { rows, unplanned, links, external, otherRefs, unseen, cpmTasks, cpmLinks, cpmTreeLinks, cancelled, planTasks, parentIds };
 }
 

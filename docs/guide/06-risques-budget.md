@@ -864,6 +864,9 @@ La marge est le retard qu’une tâche peut prendre sans gêner la suite ([chapi
 | dans sa marge totale | L’élément et les tâches qui le suivent, pas la fin du projet | Cochée |
 | repousse la fin du projet | L’élément, parfois des tâches qui le suivent, et la fin du projet | Décochée |
 
+Une proposition peut avoir besoin d’une autre. Si vos cases ne tiennent plus une dépendance, un message la nomme et propose de cocher ce qui
+manque. Une proposition qui a besoin d’une case décochée est décochée aussi au départ.
+
 Les règles sont rappelées à l’écran :
 
 - Le lissage repousse seulement. Il n’avance jamais une date et n’applique rien de lui-même.

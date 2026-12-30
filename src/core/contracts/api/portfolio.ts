@@ -614,6 +614,9 @@ export interface ProjectShiftTrial {
   /** Dépendances qui ne tiendraient plus ; `mended` : nombre de celles qui tiendraient de nouveau. */
   broken: { linkId: Id; crossProject: boolean; message: string }[];
   mended: number;
+  /** Dates limites et dates imposées qui ne seraient plus tenues (D-1242) ; `limitsKept` : nombre de celles qui le seraient de nouveau. */
+  limits: { itemId: Id; kind: 'deadline' | 'constraint'; message: string }[];
+  limitsKept: number;
   /** Semaines où une personne passerait en surcharge ; `relieved` : nombre de surcharges qui disparaîtraient. */
   overloads: { resource: string; unit: string; periods: string[] }[];
   relieved: number;

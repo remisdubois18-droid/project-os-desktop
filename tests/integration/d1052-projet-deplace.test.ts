@@ -45,3 +45,30 @@ it('dit la fin, ce qui reste en place, les dépendances rompues et les surcharge
   await app.call('items.transition', { id: begun.id, rev: begun.rev, to: 'en_cours' } as never);
   expect(await app.call('portfolio.tryShift', { today, projectId: p1, days: 7 })).toMatchObject({ after: { start: '2031-10-06', end: '2031-10-24' }, moved: 1, held: 1 });
 });
+
+it('dit les dates limites et les dates imposées qui ne seraient plus tenues, et celles qui le seraient de nouveau (D-1242)', async () => {
+  const p = (await app.call('projects.create', { name: 'Salle', methodKey: 'builtin.simple' })).id;
+  const { roles } = (await app.call('projects.get', { id: p })).method.definition.objectTypes.find((t) => t.key === 'action')!;
+  const add = (title: string, start: string, due: string, parentId?: string) =>
+    app.call('items.create', { projectId: p, typeKey: 'action', title, fields: { [roles!.start!]: start, [roles!.due!]: due }, ...(parentId ? { parentId } : {}) });
+  const set = async (id: string, s: { constraint?: { type: 'mso' | 'snet' | 'fnlt'; date: string }; deadline?: string }) =>
+    app.call('items.setScheduling', { id, constraint: s.constraint ?? null, deadline: s.deadline ?? null });
+  const lot = await add('Travaux', '2031-10-06', '2031-10-10');
+  await add('Peindre', '2031-10-06', '2031-10-10', lot.id);
+  const floor = await add('Poser le sol', '2031-10-13', '2031-10-17');
+  const visit = await add('Visite', '2031-10-20', '2031-10-20');
+  const late = await add('Rapport', '2031-10-20', '2031-10-24');
+  await set(lot.id, { deadline: '2031-10-15' });
+  await set(floor.id, { constraint: { type: 'fnlt', date: '2031-10-24' }, deadline: '2031-10-31' });
+  await set(visit.id, { constraint: { type: 'mso', date: '2031-10-20' } });
+  await set(late.id, { deadline: '2031-10-20' });
+  const at = async (days: number) => {
+    const r = await app.call('portfolio.tryShift', { today, projectId: p, days });
+    return { limits: r.limits.map((l) => `${l.kind} ${l.message.replace(/^\S+ /, '')}`).sort(), kept: r.limitsKept };
+  };
+  // Une semaine plus tard : le lot dépasse par sa sous-tâche, la visite quitte son jour ; le rapport, déjà en dépassement, n'est pas redit.
+  expect(await at(7)).toEqual({ limits: ['constraint Visite : Commencer exactement le 20/10/2031', 'deadline Travaux : fin le 17/10/2031, date limite le 15/10/2031'], kept: 0 });
+  expect((await at(21)).limits).toHaveLength(4);
+  // Plus tôt, le rapport tient sa date limite.
+  expect(await at(-7)).toEqual({ limits: ['constraint Visite : Commencer exactement le 20/10/2031'], kept: 1 });
+});

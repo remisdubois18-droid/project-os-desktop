@@ -13,7 +13,7 @@ describe('lecture seule du Gantt', () => {
     expect(viewSource).toContain('const canEdit = !copy && writableProject;');
     expect(viewSource).toContain('readonly={!canEdit}');
     expect(viewSource).toContain('aria-keyshortcuts={canEditRow(r.id) ? M.KEYSHORTCUTS : undefined}');
-    expect(viewSource).toContain('{canEdit && linkable.length > 1 && (');
+    expect(viewSource).toContain('{canEdit && linkable.length > 1 && <PlanLinkForm');
     // Dépendances non lues : dit, et aucun recalcul proposé sans elles (les dates ne suivraient pas les liens).
     expect(viewSource).toContain('{links.error && <ReadFailed what="les dépendances"');
     expect(viewSource).toContain('{canEdit && calendar !== null && links.data && !links.error && recalc === null && (');

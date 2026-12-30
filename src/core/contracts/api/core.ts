@@ -241,6 +241,7 @@ const baselineItemSnapshot = z.strictObject({
   start: z.string().max(40).nullable(),
   due: z.string().max(40).nullable(),
   fields: fieldValuesSchema,
+  parentId: idSchema.nullable().optional(),
 });
 const baselineMilestoneSnapshot = z.strictObject({ phaseKey: methodLocalKey, label: z.string().max(500), plannedEnd: z.string().max(40).nullable() });
 const baselineAmount = z.number().finite().nullable();
@@ -617,7 +618,8 @@ export const coreParams = {
   /** Références (UC-19) : instantanés immuables, liés le cas échéant à un changement approuvé. */
   'baselines.list': z.strictObject({ projectId: idSchema }),
   'baselines.capture': z.strictObject({ projectId: idSchema, label: shortText(200).min(1), changeId: idSchema.optional() }),
-  'baselines.compare': z.strictObject({ projectId: idSchema, baselineId: idSchema }),
+  /** `typeKeys` : types de la vue du planning, pour le planning de la référence (`plan`) seulement ; tous par défaut. */
+  'baselines.compare': z.strictObject({ projectId: idSchema, baselineId: idSchema, typeKeys: z.array(methodLocalKey).max(200).optional() }),
 
   /** Phases et jalons (UC-09, UC-20). */
   'phases.overview': z.strictObject({ projectId: idSchema }),

@@ -613,6 +613,7 @@ Un clic sur un projet l’ouvre. « 2 dépendances en conflit » mène à la vue
 
 Que se passe-t-il si ce projet commence plus tard ? Glissez sa barre, ou cliquez **Essayer un déplacement** et choisissez le projet et les semaines.
 L’application dit sa nouvelle fin, les dépendances qui ne tiendraient plus et les personnes qui passeraient en surcharge.
+Elle dit aussi les dates limites qui seraient dépassées et les dates imposées qui ne seraient plus tenues.
 
 Rien n’est écrit. Une tâche commencée ou terminée garde ses dates. Pour déplacer vraiment le projet, ouvrez son planning.
 
