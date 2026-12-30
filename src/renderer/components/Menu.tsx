@@ -78,7 +78,7 @@ export function MenuButton({ label, ariaLabel, entries, testId, size, shortcut, 
     // la liste passe alors devant tout, où ses mesures repartent du coin de la fenêtre.
     const origin = l.getBoundingClientRect();
     if ((origin.left !== 0 || origin.top !== 0) && !l.popover) {
-      Object.assign(l.style, { bottom: 'auto', color: getComputedStyle(l).color });
+      Object.assign(l.style, { bottom: 'auto', color: 'inherit' });
       l.popover = 'manual';
       l.showPopover();
     }

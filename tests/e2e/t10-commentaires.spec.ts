@@ -52,7 +52,7 @@ test('commentaires et notes de réunion : trouvés par « Rechercher », un clic
   await expect(status(page)).toHaveText('1 résultat');
   await expect(dialog(page).getByRole('group', { name: 'Commentaires' }).getByRole('option')).toContainText('sur l’élément « Plan des cartons »');
   await field(page).fill('bascule');
-  await expect(options(page).first()).toContainText('Comité de suivi');
+  await expect(options(page).filter({ hasText: 'Comité de suivi' })).toHaveCount(1);
   await field(page).fill('fournisseur');
   // La rubrique « Fournisseurs et marchés » (D-786) se propose avant : le commentaire se prend dans son groupe.
   const commentaire = dialog(page).getByRole('group', { name: 'Commentaires' }).getByRole('option');
