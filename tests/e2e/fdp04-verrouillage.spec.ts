@@ -381,10 +381,13 @@ test('V-13 : la saisie retrouvée nomme l’élément ou la réunion, et « Ouvr
     await power(app, 'lock-screen');
     await expect(page.locator('[data-workspace-locked]')).toBeVisible();
     await reopen(page, 'Fiches');
+    // Un commentaire se reprend dans sa fiche (D-1030) : une seule annonce, la sienne (D-1401).
     const copy = page.locator('[data-unsaved-copy]');
-    await expect(copy).toContainText(`Saisie retrouvée : « ${item.ref} Commander les chaises » (Actions — Salle des fêtes).`);
+    const begun = page.locator('[data-interrupted-draft]');
+    await expect(begun).toContainText(`Vous étiez en train d’écrire un commentaire sur « ${item.ref} Commander les chaises ».`);
+    await expect(copy).toHaveCount(0);
     await shot(page, 'v13-01-saisie-nommee');
-    await copy.getByRole('button', { name: 'Ouvrir la page' }).click();
+    await begun.getByRole('button', { name: 'Ouvrir la fiche' }).click();
     const fiche = page.getByRole('dialog');
     await expect(fiche.getByRole('textbox', { name: 'Titre' })).toHaveValue('Commander les chaises');
     await fiche.locator('.modal-footer').getByRole('button', { name: 'Fermer' }).click();
@@ -394,12 +397,14 @@ test('V-13 : la saisie retrouvée nomme l’élément ou la réunion, et « Ouvr
     await api(page, 'items.delete', { id: item.id, rev: (await api<{ rev: number }>(page, 'items.get', { id: item.id })).rev });
     await power(app, 'lock-screen');
     await reopen(page, 'Fiches');
-    await expect(copy).toContainText('Cet élément a été supprimé depuis. Vous pouvez encore copier votre texte.');
-    await expect(copy).toContainText('Vu avec le fournisseur 4T2B');
-    await expect(copy.getByRole('button', { name: 'Copier : ', exact: false })).toBeVisible();
-    await copy.getByRole('button', { name: 'Supprimer cette saisie…' }).click();
-    await page.getByRole('dialog', { name: 'Supprimer cette saisie ?' }).getByRole('button', { name: 'Supprimer' }).click();
-    await expect(copy).toHaveCount(0);
+    await expect(begun).toContainText('Cet élément a été supprimé depuis. Vous pouvez encore copier votre texte.');
+    await expect(begun).toContainText('Vu avec le fournisseur 4T2B');
+    await expect(begun.getByRole('button', { name: 'Copier : ', exact: false })).toBeVisible();
+    await expect(begun.getByRole('button', { name: 'Ouvrir la fiche' })).toHaveCount(0);
+    await shot(page, 'v13-02-element-supprime');
+    await begun.getByRole('button', { name: 'Supprimer…' }).click();
+    await page.getByRole('dialog', { name: 'Supprimer ce brouillon ?' }).getByRole('button', { name: 'Supprimer' }).click();
+    await expect(begun).toHaveCount(0);
 
     // Point commencé dans une réunion : elle se rouvre, même si l'onglet en montre déjà une autre.
     await ouvrirProjet(page, 'Salle des fêtes');

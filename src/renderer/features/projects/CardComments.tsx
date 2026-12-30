@@ -16,6 +16,7 @@ import { MentionText, MentionTextarea } from '../../components/mentions';
 import { CopyButton } from '../../components/CopyButton';
 import { MentionReach } from './MentionReach';
 import { ownCopy, useDraftCopy, WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
+import { readKeptComment, type KeptComment } from '../../components/kept-comment';
 import {
   COMMENT_CANCEL,
   COMMENT_DELETE,
@@ -65,14 +66,6 @@ export function commentWithTopic(topic: string | null, text: string): string {
 }
 
 const NO_TOPICS: readonly string[] = [];
-
-/** Commentaire commencé, tel que gardé en cas d'arrêt (D-1030) : le nouveau texte, sa mention, son endroit, et le commentaire repris. */
-interface KeptComment {
-  text: string;
-  topic: string | null;
-  place: CommentPlace | null;
-  edit: { id: string; text: string } | null;
-}
 
 /** Ce que la fiche montre : le fil et la raison d'une lecture seule. */
 export interface CommentsModel {
@@ -293,7 +286,7 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
         });
       },
       resume: (keptCopy) => {
-        const k = JSON.parse(keptCopy.content) as KeptComment;
+        const k = readKeptComment(keptCopy.content);
         const known = k.edit && thread.data?.comments.find((c) => c.id === k.edit!.id && c.mine && !c.deletedAt);
         // Mention que ce fil ne propose pas (fiche du document) : écrite en tête, comme elle l'aurait été.
         const offered = k.topic === null || topics.includes(k.topic);

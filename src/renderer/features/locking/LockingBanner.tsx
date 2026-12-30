@@ -7,9 +7,11 @@ import { askConfirm } from '../../components/confirm-dialog';
 import { afterLeaveGuards, confirmLeaveGuards } from '../../components/leave-guard';
 import { onOldNoteRemoved, removeOldNote, takeOldNotes, type OldNote } from '../../components/old-meeting-notes';
 import { confirmDropDraft, dropWaitingDraft, useWaitingDrafts } from '../../components/draft-copy';
+import { keptCommentText, readKeptComment } from '../../components/kept-comment';
 import { useToast } from '../../components/toast';
 import { heldByNet } from '../../components/typing-net';
 import { installTypingShelter, lockNotice, onCopyLeft, type TypingPlace } from '../../components/typing-shelter';
+import { CopyButton } from '../../components/CopyButton';
 import { Button } from '../../components/ui';
 import { requestDocument, takeRequestedDocument } from '../../shell/menu/document-request';
 import { requestMeeting, takeRequestedMeeting } from '../../shell/menu/meeting-request';
@@ -338,6 +340,19 @@ const titled = (d: Pick<WaitingDraft, 'ref' | 'title'>): string => [d.ref, d.tit
 /** Ce qui s'écrivait, dit avec son nom (D-1401). */
 const HELD_NAMES: Partial<Record<DraftKind, string>> = { form: 'le formulaire', survey: 'le sondage', analysis: 'l’analyse', 'project-template': 'le modèle de projet', 'work-template': 'le modèle' };
 
+/** Texte d'un commentaire dont l'élément a été supprimé depuis : aucune fiche où le reprendre, il se lit et se copie ici. */
+function LostComment({ id }: { id: string }) {
+  const kept = useQuery(() => call('ui.readDraft', { id }), [id], () => false);
+  if (!kept.data) return null;
+  const text = keptCommentText(readKeptComment(kept.data.content));
+  return (
+    <p className="unsaved-copy-lost">
+      <span className="unsaved-copy-value">{text}</span>
+      <CopyButton text={text} label="Copier" name="Copier : votre commentaire" />
+    </p>
+  );
+}
+
 /**
  * Documents dont l'écriture a été coupée par un arrêt de l'application : dits à la réouverture. La reprise elle-même se fait dans le
  * document, où la personne voit ce qu'elle reprend. Un brouillon de méthode se retrouve en ouvrant la méthode dans le Studio, un commentaire
@@ -400,10 +415,11 @@ function InterruptedDrafts() {
       {shown.map((d) => (
         <section key={d.id} className="banner banner-info unsaved-copy" aria-label={`Brouillon de ${titled(d)}`} data-interrupted-draft={d.subjectId}>
           <p>
-            <strong>{said(d).what}</strong> Votre texte du {formatDateTime(d.at)} {said(d).rest}
+            <strong>{said(d).what}</strong> {d.gone && `${REMOVED.item} Vous pouvez encore copier votre texte. `}Votre texte du {formatDateTime(d.at)} {said(d).rest}
           </p>
+          {d.gone && <LostComment id={d.id} />}
           <p className="unsaved-copy-actions">
-            {nav && (
+            {nav && !d.gone && (
               <Button size="sm" onClick={() => open(d)}>
                 {OPEN_LABELS[d.kind] ?? 'Ouvrir le modèle'}
               </Button>

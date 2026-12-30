@@ -92,6 +92,8 @@ export interface WaitingDraft {
   /** Vrai : l'écran d'écriture était ouvert (arrêt brutal, fenêtre fermée) ; faux : quitté sans enregistrer. */
   interrupted: boolean;
   at: string;
+  /** Commentaire commencé sur un élément supprimé depuis : il ne se reprend plus, son texte se lit et se copie. */
+  gone?: true;
 }
 
 const draftSubject = { kind: z.enum(DRAFT_KINDS), subjectId: z.string().min(1).max(200) };

@@ -97,7 +97,7 @@ export function useTemplateDraft<C>({ family, template, content: first, ready, o
     onCopied(made.id);
   };
   const copyOf: DraftSubject = { kind: family === 'project' ? 'project-template' : 'work-template', subjectId: base.head.id };
-  const copy = useDraftCopy({ ...copyOf, baseVersion: base.head.rev, dirty: isDirty, stamp: draft, dropOnExit: true, read: () => JSON.stringify(latest.current.draft) });
+  const copy = useDraftCopy({ ...copyOf, subjectId: base.head.id, baseVersion: base.head.rev, dirty: isDirty, stamp: draft, dropOnExit: true, read: () => JSON.stringify(latest.current.draft) });
   const resume = (from: DraftCopy): unknown => {
     const { title, content } = readKept(from, first);
     if (JSON.stringify({ title, content }) === JSON.stringify({ title: base.head.title, content: base.content })) return SAME_AS_SAVED;
