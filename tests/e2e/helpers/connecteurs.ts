@@ -12,7 +12,7 @@ const GENRES = {
   microsoft: 'Un compte Microsoft 365',
   google: 'Un compte Google (Agenda, Drive)',
   dossier: 'Un dossier Nextcloud ou WebDAV',
-  canal: 'Un canal de discussion (Teams, Slack…)',
+  canal: 'Un canal de discussion (Teams, Slack, autre outil…)',
 } as const;
 
 export async function nouvelleConnexion(page: Page, genre: keyof typeof GENRES = 'fichier'): Promise<void> {

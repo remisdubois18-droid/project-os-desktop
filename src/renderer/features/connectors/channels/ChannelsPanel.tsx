@@ -12,8 +12,9 @@ import { MoreHelp } from '../../../components/MoreHelp';
 import { Badge, Button, ErrorBanner, FormField, formatDateTime } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
 import { AccountHead } from '../AccountSection';
+import { AutoNotices } from './AutoNotices';
 
-const KINDS: Record<ChannelContentKind, string> = { progress: 'Point d’avancement', minutes: 'Compte rendu', item: 'Élément', text: 'Texte' };
+const KINDS: Record<ChannelContentKind, string> = { progress: 'Point d’avancement', minutes: 'Compte rendu', item: 'Élément', text: 'Texte', auto: 'Avis automatique' };
 const OUTCOMES: Record<ChannelSend['outcome'], { label: string; tone: 'success' | 'danger' | 'warning' }> = {
   sent: { label: 'Envoyé', tone: 'success' },
   failed: { label: 'Échec', tone: 'danger' },
@@ -122,6 +123,7 @@ function ChannelCard({ c }: { c: ChannelSummary }) {
         </div>
       )}
       <ErrorBanner error={error} />
+      {c.ready || c.auto ? <AutoNotices c={c} /> : null}
       {confirming && (
         <div className="connectors-actions" role="group" aria-label={`Retirer « ${c.label} »`}>
           <span className="small">L’adresse sera effacée de ce poste. La trace des envois reste.</span>
@@ -158,7 +160,7 @@ export function ChannelsPanel({ creating, onCreatingChange }: { creating: boolea
   return (
     <section className="connectors-region" aria-labelledby={`${uid}-title`}>
       <h2 id={`${uid}-title`}>Canaux de discussion</h2>
-      <MoreHelp lead="Envoyez un point d’avancement ou un compte rendu dans un canal ; chaque message est montré puis confirmé.">
+      <MoreHelp lead="Envoyez un point d’avancement ou un compte rendu dans un canal, après l’avoir relu. Un canal peut aussi prévenir tout seul, si vous l’activez.">
         <p>Testé sur serveur simulé. Votre service informatique peut devoir autoriser les webhooks. Project OS ne lit jamais le canal.</p>
       </MoreHelp>
       {creating && <NewChannel onDone={() => onCreatingChange(false)} onCancel={() => onCreatingChange(false)} />}

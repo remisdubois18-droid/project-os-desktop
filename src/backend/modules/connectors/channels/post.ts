@@ -7,7 +7,8 @@ import { TransportError, boundedFetch } from '../../../../core/providers/transpo
 import { isLinkRefusal, linkCause } from '../../../util/link-refusal';
 import { outboundFetch } from '../../../util/outbound';
 
-export type PostOutcome = { outcome: 'sent' } | { outcome: 'failed' | 'unknown'; error: string };
+/** `lasting` : l'outil refuse et refusera encore (adresse retirée, message rejeté) ; sinon, un nouvel essai peut réussir. */
+export type PostOutcome = { outcome: 'sent' } | { outcome: 'failed' | 'unknown'; error: string; lasting?: boolean };
 
 const LIMITS = { timeoutMs: 20_000, maxBytes: 256 * 1024 };
 /** Échecs survenus avant que le corps ne parte : rien n'a pu être publié. */
@@ -56,14 +57,16 @@ export async function postToChannel(tool: ChannelTool, url: string, body: string
   const text = new TextDecoder().decode(res.body.slice(0, 4096)).trim();
   if (res.status < 200 || res.status > 299) {
     const slack = tool === 'slack' ? SLACK_CODES[text] : undefined;
+    // Un outil générique peut avoir traité la demande, puis répondre par une redirection.
+    if (tool === 'webhook' && res.status >= 300 && res.status < 400) return { outcome: 'unknown', error: `Issue inconnue : ${name} répond par une redirection (${res.status}), jamais suivie. Regardez dans l’outil si le message est arrivé.` };
     // Panne du service (5xx) : le message a pu être pris avant.
     if (res.status >= 500) return { outcome: 'unknown', error: `Issue inconnue : ${name}, ${refusal(res.status)} (${res.status}). Regardez le canal avant de recommencer.` };
-    return { outcome: 'failed', error: `${name} : ${slack ?? refusal(res.status)} (${res.status}). Rien n’a été publié.` };
+    return { outcome: 'failed', error: `${name} : ${slack ?? refusal(res.status)} (${res.status}). Rien n’a été publié.`, lasting: res.status !== 408 && res.status !== 429 };
   }
   // Refus dit dans une réponse 200 : Teams (« Microsoft Teams endpoint returned HTTP error 429 »), Rocket.Chat (`success: false`).
   if (tool === 'teams' && /endpoint returned HTTP error/i.test(text)) {
-    return { outcome: 'failed', error: `${name} : ${/\b429\b/.test(text) ? refusal(429) : refusal(400)}. Rien n’a été publié.` };
+    return { outcome: 'failed', error: `${name} : ${/\b429\b/.test(text) ? refusal(429) : refusal(400)}. Rien n’a été publié.`, lasting: !/\b429\b/.test(text) };
   }
-  if (tool === 'rocketchat' && /"success"\s*:\s*false/.test(text)) return { outcome: 'failed', error: `${name} : ${refusal(400)}. Rien n’a été publié.` };
+  if (tool === 'rocketchat' && /"success"\s*:\s*false/.test(text)) return { outcome: 'failed', error: `${name} : ${refusal(400)}. Rien n’a été publié.`, lasting: true };
   return { outcome: 'sent' };
 }

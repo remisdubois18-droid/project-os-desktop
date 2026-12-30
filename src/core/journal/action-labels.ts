@@ -139,6 +139,8 @@ export const ACTION_LABELS: Record<string, string> = {
   key_set: 'Clé enregistrée',
   key_cleared: 'Clé retirée',
   secret_set: 'Secret enregistré',
+  auto_started: 'Avis automatiques activés',
+  auto_stopped: 'Avis automatiques arrêtés',
   secret_cleared: 'Secret retiré',
   policy_set: 'Politique d’écriture',
   // Messagerie d'un projet (M) : message proposé comme objet, envoi accordé (MC26-COORD-6 ; le détail est dans le résumé).

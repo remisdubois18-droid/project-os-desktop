@@ -150,6 +150,16 @@ export async function nameEverywhere(app: BackendApp, name: NameOf): Promise<{ p
   });
   await app.call('items.update', { id: borne.id, rev: borne.rev, fields: { responsable: null } });
 
+  /* Avis automatiques d'un canal (D-1350) : un responsable posé puis retiré, pas encore annoncé. Rien ne part : aucun envoi n'est lancé ici. */
+  const channel = await app.call('connectors.channelCreate', { projectId, label: 'Avis', tool: 'webhook', address: 'https://avis.exemple.test/essai' });
+  const spec = { types: ['action'], events: ['assignee' as const] };
+  const { fingerprint } = await app.call('connectors.channelAutoPreview', { id: channel.id, spec });
+  for (const [first, then] of [[name('avis automatique', 'apres'), null], [null, name('avis automatique', 'apres')]] as const) {
+    const told = await app.call('items.create', { projectId, typeKey: 'action', title: 'Prévenir', fields: first ? { responsable: first } : {} });
+    if (first) await app.call('connectors.channelAutoStart', { id: channel.id, spec, fingerprint, consent: true });
+    await app.call('items.update', { id: told.id, rev: told.rev, fields: { responsable: then } });
+  }
+
   /* Proposition, sondage nominatif, collecte d'une transcription. */
   await app.call('proposals.create', { projectId, sourceKind: 'meeting', sourceExcerpt: 'Point 1', targetTypeKey: 'action', payload: { title: 'Chiffrer la suite', fields: { responsable: name('proposition', 'apres') } } });
   const survey = await app.call('survey.create', { projectId, mode: 'named', questionnaire: fromTemplate('satisfaction') });

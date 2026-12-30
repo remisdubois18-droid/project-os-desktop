@@ -4,7 +4,9 @@
  *
  * - L'adresse est un secret : reçue, gardée au coffre du poste, jamais rendue (seul le nom du serveur l'est). Un canal est
  *   propre au poste.
- * - Rien ne part sans l'aperçu exact (`channelPreview`) et l'accord (`channelSend`, empreinte de l'aperçu). Aucun envoi automatique.
+ * - Un message envoyé à la main ne part qu'après l'aperçu exact (`channelPreview`) et l'accord (`channelSend`, empreinte de l'aperçu).
+ * - Avis automatiques (D-1350) : coupés d'office. L'accord (`channelAutoStart`) vaut pour un canal, une adresse, des types et des
+ *   changements nommés, montrés avec un exemple (`channelAutoPreview`) ; il se retire à tout moment (`channelAutoStop`).
  * - La trace garde qui, quand, quoi (nature et élément), l'issue et une empreinte ; jamais le texte.
  *
  * Seconde partie : suites de la messagerie du projet (`connectors.mail…`) : connexion par compte Google ou Microsoft, dossier lu,
@@ -12,6 +14,7 @@
  */
 import { z } from 'zod';
 import type { LoginState, PendingLogin } from './connectors-login';
+import { AUTO_EVENTS, type AutoSpec } from '../../connectors/channels/auto';
 import { CHANNEL_TOOLS, type ChannelTool } from '../../connectors/channels/tools';
 import type { GuestReply } from '../../connectors/mail/invited';
 import { MAIL_LOGIN_PROVIDERS, type MailLoginProvider } from '../../connectors/mail/login';
@@ -30,7 +33,14 @@ export const channelContentSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('text'), text: z.string().trim().min(1, 'Écrivez le texte à envoyer.').max(CHANNEL_TEXT_MAX) }),
 ]);
 export type ChannelContent = z.infer<typeof channelContentSchema>;
-export type ChannelContentKind = ChannelContent['kind'];
+/** `auto` : avis automatique, seulement dans la trace. */
+export type ChannelContentKind = ChannelContent['kind'] | 'auto';
+
+const unique = (list: readonly string[]) => new Set(list).size === list.length;
+export const autoSpecSchema = z.strictObject({
+  types: z.array(z.string().min(1).max(200)).min(1, 'Choisissez au moins un type d’élément.').max(200).refine(unique, 'Un type est cité deux fois.'),
+  events: z.array(z.enum(AUTO_EVENTS)).min(1, 'Choisissez au moins un changement.').refine(unique, 'Un changement est cité deux fois.'),
+});
 
 const address = z.string().trim().min(1, 'L’adresse est obligatoire.').max(4000);
 
@@ -55,6 +65,14 @@ export const connectorsCanauxParams = {
   'connectors.channelSend': z.strictObject({ id: idSchema, content: channelContentSchema, fingerprint: z.string().min(1).max(128), consent: z.literal(true) }),
   /** Trace des envois d'un canal, du plus récent au plus ancien (100 au plus). */
   'connectors.channelSends': z.strictObject({ id: idSchema }),
+  /** Avis automatiques : ce qui partirait, avec un exemple inventé ; rien n'est envoyé ni activé. */
+  'connectors.channelAutoPreview': z.strictObject({ id: idSchema, spec: autoSpecSchema }),
+  /** Active les avis, ou remplace leur réglage ; `fingerprint` : celle de l'exemple montré. */
+  'connectors.channelAutoStart': z.strictObject({ id: idSchema, spec: autoSpecSchema, fingerprint: z.string().min(1).max(128), consent: z.literal(true) }),
+  /** Arrête les avis ; ce qui attendait n'est pas envoyé. */
+  'connectors.channelAutoStop': z.strictObject({ id: idSchema }),
+  /** Envoie tout de suite ce qui attend, sans attendre la fin du délai. */
+  'connectors.channelAutoFlush': z.strictObject({ id: idSchema }),
 
   /** Ouvre la page de connexion du fournisseur. `appSecret` : seulement si le fournisseur en a donné un ; gardé au coffre. */
   'connectors.mailConnect': z.strictObject({ id: idSchema, appSecret: z.string().trim().min(4).max(500).optional() }),
@@ -73,6 +91,36 @@ export const connectorsCanauxParams = {
   'connectors.mailReplies': z.strictObject({ id: idSchema, meetingId: idSchema }),
 } as const;
 
+/** Avis automatiques d'un canal. */
+export interface ChannelAuto {
+  active: boolean;
+  spec: AutoSpec;
+  /** Dernière activation. */
+  since: string;
+  /** Personne qui a donné l'accord ; ses gestes seuls sont annoncés. */
+  by: string;
+  mine: boolean;
+  /** Pourquoi Project OS les a arrêtés lui-même ; `null` : en marche, ou arrêtés par la personne. */
+  stopped: string | null;
+  /** Éléments changés, pas encore annoncés. */
+  waiting: number;
+  /** Dernier envoi manqué ou d'issue inconnue ; `again` : il sera refait. */
+  problem: { text: string; again: boolean } | null;
+  /** Noms des types suivis. */
+  typeLabels: string[];
+}
+
+export interface ChannelAutoPreview {
+  channelId: string;
+  label: string;
+  tool: ChannelTool;
+  host: string;
+  information: string[];
+  readable: string;
+  body: string;
+  fingerprint: string;
+}
+
 export interface ChannelSummary {
   id: string;
   projectId: string;
@@ -87,6 +135,8 @@ export interface ChannelSummary {
   createdAt: string;
   createdBy: string;
   archivedAt: string | null;
+  /** `null` : jamais activés. */
+  auto: ChannelAuto | null;
 }
 
 export interface ChannelPreview {
@@ -178,4 +228,8 @@ export interface ConnectorsCanauxResults {
   'connectors.channelPreview': ChannelPreview;
   'connectors.channelSend': ChannelSend;
   'connectors.channelSends': ChannelSend[];
+  'connectors.channelAutoPreview': ChannelAutoPreview;
+  'connectors.channelAutoStart': ChannelSummary;
+  'connectors.channelAutoStop': ChannelSummary;
+  'connectors.channelAutoFlush': ChannelSummary;
 }

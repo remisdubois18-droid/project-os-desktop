@@ -65,6 +65,7 @@ export function purgeConnectorItems(s: WorkspaceSession, itemIds: readonly strin
     deleteRowsWhere(db, 'connector_m365_sends', 'meeting_id', itemIds),
     deleteRowsWhere(db, 'connector_agenda_links', 'item_id', itemIds),
     deleteRowsWhere(db, 'connector_channel_sends', 'item_id', itemIds),
+    deleteRowsWhere(db, 'connector_channel_waiting', 'item_id', itemIds),
     deleteRowsWhere(db, 'connector_mail_files', 'document_id', itemIds),
   );
 }
