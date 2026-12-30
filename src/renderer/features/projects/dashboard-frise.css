@@ -37,7 +37,7 @@
 .cockpit-frise [data-cockpit='blocages'] .small.muted { color: var(--text-2); }
 .cockpit-frise [data-cockpit='blocages'] .cockpit-entry.is-late { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; }
 .cockpit-frise [data-cockpit='blocages'] .cockpit-entry-late { grid-area: 1 / 2 / span 2; align-self: center; }
-.cockpit-entry-late { color: var(--danger); }
+.cockpit-entry-late { color: var(--warning); }
 .cockpit-late-elsewhere { margin: 8px 0 0; }
 .cockpit-next { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 20px 32px; border-top: 1px solid var(--border); padding-top: 18px; }
 .cockpit-frise .cockpit-next .link-button { color: var(--text); font-weight: var(--weight-medium); }

@@ -5,5 +5,5 @@ import './everyday.css';
 
 export const everydayFeature: FeatureModule = {
   id: 'everyday',
-  itemFieldMarks: [{ key: 'everyday-item', order: 31, placement: 'status', render: ({ item }) => (item.deletedAt ? null : <ItemEveryday key={item.id} item={item} />) }],
+  itemFieldMarks: [{ key: 'everyday-item', order: 31, placement: 'status', row: true, render: ({ item }) => (item.deletedAt ? null : <ItemEveryday key={item.id} item={item} />) }],
 };

@@ -186,11 +186,15 @@ export function useFormDraft<T>(initial: T, save?: () => Promise<boolean>): Form
   const [base, setBase] = useState<T>(initial);
   const [value, setValue] = useState<T>(initial);
   const dirty = JSON.stringify(value) !== JSON.stringify(base);
-  useDirtyGuard(dirty, save);
+  // Enregistré : propre tout de suite, sans attendre le rendu suivant (l'écran peut changer de page juste après).
+  const clean = useRef(false);
+  clean.current = false;
+  useDirtyGuard(() => dirty && !clean.current, save);
   const valueRef = useRef(value);
   valueRef.current = value;
   const reset = useCallback((next?: T) => {
     const v = next === undefined ? valueRef.current : next;
+    clean.current = true;
     setBase(v);
     setValue(v);
   }, []);

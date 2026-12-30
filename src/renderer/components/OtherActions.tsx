@@ -9,12 +9,15 @@ import { Sign } from './icons';
 
 export function OtherActions({
   label = 'Autres gestes',
+  what,
   openWhen = false,
   children,
   testId,
 }: {
   /** Texte du bouton qui déplie. */
   label?: string;
+  /** Ce que la partie repliée contient, écrit à côté du bouton (D-1294) : « vérifier, restaurer, exporter ». */
+  what?: string;
   /** Vrai : la partie repliée s'ouvre (et le reste tant que la personne ne la replie pas). */
   openWhen?: boolean;
   children: ReactNode;
@@ -31,9 +34,14 @@ export function OtherActions({
   const id = useId();
   return (
     <section className="other-actions" {...(testId ? { 'data-testid': testId } : {})}>
-      <button type="button" className="disclosure other-actions-toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)}>
+      <button type="button" className="disclosure other-actions-toggle" aria-expanded={open} aria-controls={id} aria-describedby={what ? `${id}-what` : undefined} onClick={() => setOpen((v) => !v)}>
         <Sign kind={open ? 'open' : 'closed'} /> {label}
       </button>
+      {what && (
+        <span className="muted small other-actions-what" id={`${id}-what`}>
+          {what}
+        </span>
+      )}
       <div id={id} className="other-actions-body" hidden={!open}>
         {children}
       </div>

@@ -153,7 +153,7 @@ export function KanbanLabelsDialog({ item, projectId, state, canEdit, project, o
       title={item ? labelsDialogTitle(item.ref) : LABELS_PROJECT_TITLE}
       onClose={onClose}
       footer={
-        <Button variant="primary" onClick={onClose}>
+        <Button onClick={onClose}>
           {LABELS_CLOSE}
         </Button>
       }

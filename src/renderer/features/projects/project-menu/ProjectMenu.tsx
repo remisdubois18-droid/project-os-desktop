@@ -7,7 +7,7 @@
  * Choisir un espace appelle `onSpace(espace)` (la page ouvre la dernière rubrique de l'espace dans la session, sinon la première) ;
  * choisir une rubrique appelle `onChange(clé)`, garde « saisie non enregistrée » UI-02 comprise, côté `ProjectPage`. La rubrique
  * affichée porte `aria-current="page"` ; le bouton de l'espace qui la contient porte `aria-current="true"` (ou `"page"` s'il est
- * lui-même la rubrique). Le nom du projet et « Changer de projet » sont au-dessus, posés par le cadre de l'espace.
+ * lui-même la rubrique). Le nom du projet et « Autre projet » sont au-dessus, posés par le cadre de l'espace.
  *
  * Aide d'essai (`tests/e2e/helpers/onglets-projet.ts`) : chaque espace porte sa clé (`data-espace`) et la liste de ses rubriques
  * (`data-rubriques`, JSON `[{ key, label }]`) ; chaque bouton qui ouvre une rubrique porte sa clé (`data-tab`) et son nom

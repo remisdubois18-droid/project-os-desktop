@@ -4,6 +4,7 @@
  */
 import { useState } from 'react';
 import type { DecisionEntry } from '../../../core/decisions';
+import { PageExportSlot } from '../../components/page-actions';
 import { WordHelp } from '../../components/word-help';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -13,6 +14,7 @@ import { DecisionRegisterTable } from './DecisionRegister';
 
 export function DecisionsPage() {
   const nav = useNavigation();
+  const [exportSlot, setExportSlot] = useState<HTMLElement | null>(null);
   const reg = useQuery(() => call('decisions.register', {}), []);
   /** Décision dont la fiche vient d'être fermée : sa ligne revient à l'écran avec le clavier. */
   const [back, setBack] = useState(() => sectionAnchorOf(nav.route, 'decisions'));
@@ -35,10 +37,13 @@ export function DecisionsPage() {
           </div>
           <p className="muted">Toutes les décisions de vos projets en un seul endroit : décisions, jalons prononcés et visas de documents.</p>
         </div>
+        <div className="page-header-actions" ref={setExportSlot} />
       </header>
       <ErrorBanner error={reg.error} title="Registre des décisions non lu." />
       {!reg.data && !reg.error && <Spinner />}
+      <PageExportSlot value={exportSlot}>
       {reg.data && <DecisionRegisterTable register={reg.data} workspace onOpen={open} onOpenItem={(itemId, e) => nav.navigate({ kind: 'project', projectId: e.projectIds[0]!, itemId, returnTo: 'decisions' })} back={back} onBack={() => setBack(null)} onOpenProject={(projectId) => nav.navigate({ kind: 'project', projectId, tab: 'tab:decisions' })} />}
+      </PageExportSlot>
     </div>
   );
 }

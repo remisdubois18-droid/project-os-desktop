@@ -7,6 +7,7 @@ import { KeyFigures } from '../../components/KeyFigures';
 import { ScreenExportButton } from '../../components/print/ScreenExportDialog';
 import { MoreButton, SLICE, sliceWith } from '../../components/slices';
 import { plural } from '../../components/text';
+import { PageExport } from '../../components/page-actions';
 import { Badge, EmptyState } from '../../components/ui';
 import { Money } from '../../components/money';
 import { MarketFilterBar, marketMatcher, type MarketsShared } from './MarketFilterBar';
@@ -50,14 +51,8 @@ export function MarketsList(p: MarketsShared) {
           { key: 'alerts', label: 'Alertes', value: alerts, tone: alerts > 0 ? 'warning' : undefined, note: alerts > 0 ? 'À vérifier' : undefined },
         ]}
       />
-      <MarketFilterBar {...p} active={active} count={active ? `${shown.length} sur ${plural(counted.length, 'marché', 'marchés')}` : plural(counted.length, 'marché', 'marchés')}>
-        <label className="check">
-          <input type="checkbox" checked={f.alerts} onChange={(e) => onFilters({ alerts: e.target.checked })} /> Avec une alerte
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={f.closed} onChange={(e) => onFilters({ closed: e.target.checked })} /> Montrer les terminés
-        </label>
-        {shown.length > 0 && (
+      {shown.length > 0 && (
+        <PageExport>
           <ScreenExportButton
             testId="markets"
             title="Exporter les marchés"
@@ -67,7 +62,15 @@ export function MarketsList(p: MarketsShared) {
             fileStem={`marches-${today}`}
             onExport={(format, target) => call('documents.exportSheet', { sheet: { kind: 'markets', rows: shown.map((l) => ({ projectId: l.project.id, id: l.contract.id })) }, today, format, targetPath: target.path, overwrite: target.replaceConfirmed })}
           />
-        )}
+        </PageExport>
+      )}
+      <MarketFilterBar {...p} active={active} count={active ? `${shown.length} sur ${plural(counted.length, 'marché', 'marchés')}` : plural(counted.length, 'marché', 'marchés')}>
+        <label className="check">
+          <input type="checkbox" checked={f.alerts} onChange={(e) => onFilters({ alerts: e.target.checked })} /> Avec une alerte
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={f.closed} onChange={(e) => onFilters({ closed: e.target.checked })} /> Montrer les terminés
+        </label>
       </MarketFilterBar>
       {shown.length === 0 ? (
         <p className="muted">{active ? 'Rien ne correspond à ces filtres.' : 'Aucun marché en cours.'}</p>
@@ -76,7 +79,7 @@ export function MarketsList(p: MarketsShared) {
           <table className="table" aria-label="Marchés de tous les projets">
             <thead>
               <tr>
-                <th scope="col">Marché</th>
+                <th scope="col" className="col-title">Marché</th>
                 <th scope="col">Projet</th>
                 <th scope="col">Fournisseur</th>
                 <th scope="col">Statut</th>

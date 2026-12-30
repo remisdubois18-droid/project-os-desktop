@@ -1,5 +1,5 @@
 /**
- * Champ « Chercher un projet » (T9a) : cherche dans le nom et dans le code, s'ajoute au choix « Actifs / Clôturés /
+ * Champ « Rechercher un projet » (T9a) : cherche dans le nom et dans le code, s'ajoute au choix « Actifs / Clôturés /
  * Archivés / Tous ». Échap vide le champ et le focus y reste. Une région `status` (présente avant le message) dit combien
  * de projets sont trouvés. Le texte est un état d'écran : rien n'est écrit.
  */

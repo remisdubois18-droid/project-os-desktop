@@ -345,13 +345,14 @@ export function PeopleList() {
           <section aria-labelledby="people-list-title" data-people="liste">
             <h3 id="people-list-title" aria-level={2}>Personnes ({people.length})</h3>
             {/* Audit de simplicité (S4, D-450) : inscrire une personne, le geste de la page, avant la liste. */}
+            <div className="people-tools">
             <form className="people-form" onSubmit={add} data-people="ajout">
               <div>
                 <label htmlFor="people-new-name">{asProfile ? 'Profil à inscrire' : 'Personne à inscrire'}</label>
                 <input id="people-new-name" value={name} maxLength={PERSON_NAME_MAX} onChange={(e) => setName(e.target.value)} disabled={busy} />
               </div>
               <Button type="submit" disabled={busy || !name.trim()}>
-                Inscrire dans la liste
+                {asProfile ? '+ Profil' : '+ Personne'}
               </Button>
               <label className="check">
                 <input type="checkbox" checked={asProfile} disabled={busy} onChange={(e) => setAsProfile(e.target.checked)} /> {PROFILE_CHECK}
@@ -360,11 +361,12 @@ export function PeopleList() {
             {(people.length >= SEARCH_FROM || search !== '') && (
               <div className="people-form" role="search">
                 <div>
-                  <label htmlFor="people-search">Chercher un nom ou une compétence</label>
+                  <label htmlFor="people-search">Rechercher un nom ou une compétence</label>
                   <input id="people-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
                 </div>
               </div>
             )}
+            </div>
             {people.length === 0 ? (
               <p className="muted">Aucune personne inscrite. Une personne choisie dans un champ « personne » y est inscrite.</p>
             ) : shown.length === 0 ? (

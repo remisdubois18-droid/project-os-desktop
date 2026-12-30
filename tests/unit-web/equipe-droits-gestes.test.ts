@@ -145,8 +145,8 @@ describe('livrables, décisions et changements', () => {
   });
   it('créer un livrable demande sa rubrique', () => {
     const tab = (team: ProjectTeamRights | undefined) => draw(createElement(DeliverablesTab, { ctx: context(team) }));
-    expect(tab(undefined)).toContain('Créer un livrable');
-    expect(tab(rights({ taches: 'delete' }))).not.toContain('Créer un livrable');
+    expect(tab(undefined)).toContain('+ Livrable');
+    expect(tab(rights({ taches: 'delete' }))).not.toContain('+ Livrable');
   });
   it('créer une action depuis une décision ou un changement demande la rubrique Tâches', () => {
     const entry = { ref: 'D-1', title: 'Choix', source: 'item', sourceLabel: decision.label, outcome: 'taken', target: { kind: 'item', itemId: 'd1' }, projectIds: ['p1'] } as unknown as DecisionEntry;

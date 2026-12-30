@@ -195,7 +195,7 @@ describe('liste complète de la catégorie', () => {
     expect(html).toContain('<option value="p-1">Chantier nord</option>');
     expect(html).toContain('<option value="p-2">Suivi sud</option>');
     // Réinitialisation présente, inactive tant qu'aucun filtre n'est posé (même convention que le Journal).
-    expect(html).toContain('Réinitialiser les filtres');
+    expect(html).toContain('Tout montrer');
     expect(html).toContain('disabled=""');
   });
 

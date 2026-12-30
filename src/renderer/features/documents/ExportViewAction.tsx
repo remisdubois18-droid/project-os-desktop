@@ -76,7 +76,7 @@ export function ExportViewAction({ ctx }: { ctx: ViewActionContext }) {
 
   return (
     <>
-      <Button size="sm" variant="secondary" onClick={() => { setError(null); setSnapshot(ctx.readScope?.()); setChoice('all'); setOpen(true); }} data-view-export={ctx.view.key}>
+      <Button onClick={() => { setError(null); setSnapshot(ctx.readScope?.()); setChoice('all'); setOpen(true); }} data-view-export={ctx.view.key}>
         Exporter…
       </Button>
       {open && (
@@ -85,7 +85,7 @@ export function ExportViewAction({ ctx }: { ctx: ViewActionContext }) {
           onClose={() => setOpen(false)}
           footer={
             <>
-              <Button variant="secondary" onClick={() => setOpen(false)}>
+              <Button onClick={() => setOpen(false)}>
                 Annuler
               </Button>
               <Button variant="primary" disabled={busy} onClick={() => void exportTo()}>

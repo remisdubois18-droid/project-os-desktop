@@ -164,7 +164,7 @@ test('plusieurs barres, annuler et rétablir, colonnes, impression, vérificatio
   await page.getByTestId('gantt-print-close').click();
 
   // Vérifier : la dépendance et la tâche isolée sont nommées, la fiche s'ouvre.
-  await page.getByTestId('gantt-more').click();
+  await page.getByTestId('plan-analyse').click();
   await page.getByTestId('gantt-check').click();
   const check = page.getByRole('dialog', { name: 'Vérifier le planning' });
   await expect(check.getByTestId('plan-check-headline')).toContainText('à regarder');

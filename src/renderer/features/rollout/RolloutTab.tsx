@@ -293,7 +293,7 @@ function GridScreen({ ctx, config, grid, onGrid }: { ctx: ProjectContext; config
             ]}
           />
           <div className="view-toolbar">
-            <input type="search" aria-label="Chercher une ligne" placeholder="Chercher…" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input type="search" aria-label="Rechercher une ligne" placeholder="Rechercher…" value={search} onChange={(e) => setSearch(e.target.value)} />
             <select aria-label="Lignes à montrer" value={show} onChange={(e) => setShow(e.target.value as RolloutShow)}>
               {(Object.keys(SHOW_LABELS) as RolloutShow[]).map((k) => (
                 <option key={k} value={k}>

@@ -196,9 +196,9 @@ describe('recherche par nom ou code et filtres sur les indicateurs retournés', 
   });
 
   it('réinitialisation : absente sans filtre, active dès qu’une recherche ou un filtre est posé', () => {
-    const buttonTag = (html: string) => html.slice(html.lastIndexOf('<button', html.indexOf('Réinitialiser')), html.indexOf('Réinitialiser'));
+    const buttonTag = (html: string) => html.slice(html.lastIndexOf('<button', html.indexOf('Tout montrer')), html.indexOf('Tout montrer'));
     // Audit de simplicité (S4, D-447) : rien d'inactif affiché.
-    expect(render(overview(rows))).not.toContain('Réinitialiser');
+    expect(render(overview(rows))).not.toContain('Tout montrer');
     expect(buttonTag(render(overview(rows), { initialQuery: 'suivi' }))).not.toContain('disabled');
     expect(buttonTag(render(overview(rows), { initialFilters: ['lateMilestone'] }))).not.toContain('disabled');
   });

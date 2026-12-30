@@ -3,12 +3,14 @@
  * https), vérification au lancement, « Vérifier maintenant » et « Installer et redémarrer ». Tout contrôle (signature de
  * l'avis, empreinte de l'installateur, confirmation) est fait par le processus principal : cet écran ne fait que demander.
  */
-import { useEffect, useState, type FormEvent } from 'react';
+import { useContext, useEffect, useState, type FormEvent } from 'react';
 import type { UpdateCheck, UpdateState } from '../../../core/contracts/api/shell';
 import { call, toApiError } from '../../api/client';
 import { ProgressBar } from '../../components/progress-bar';
 import { Badge, Button, FormField } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { requestHelpNews } from '../../shell/menu/help-request';
+import { NavigationContext } from '../../shell/navigation';
 import { formatUpdateSize, rememberUpdateCheck } from './update-check';
 
 type SourceKind = 'none' | 'folder' | 'url';
@@ -17,6 +19,8 @@ const DOWNLOAD_POLL_MS = 500;
 
 export function UpdatesPanel() {
   const toast = useToast();
+  // À l'accueil, sans Espace de travail ouvert, l'Aide n'est pas là : le lien non plus.
+  const nav = useContext(NavigationContext);
   const [state, setState] = useState<UpdateState | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [kind, setKind] = useState<SourceKind>('none');
@@ -128,6 +132,21 @@ export function UpdatesPanel() {
       <h2 id="updates-title">Mises à jour de Project OS</h2>
       <p>
         Version installée : <strong data-current-version>{state.currentVersion}</strong>
+        {nav && (
+          <>
+            {' '}
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => {
+                requestHelpNews();
+                nav.navigate({ kind: 'help' });
+              }}
+            >
+              Voir les nouveautés
+            </button>
+          </>
+        )}
       </p>
       {state.installProblem && (
         <p className="banner banner-warning" role="status" data-update-problem>

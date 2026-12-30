@@ -33,6 +33,7 @@ import { RowsDialog } from '../../../components/report/RowsDialog';
 import { WidgetCard } from '../../../components/report/WidgetCard';
 import { WidgetDialog, type ChartScope } from '../../../components/report/WidgetDialog';
 import { ScreenExportButton } from '../../../components/print/ScreenExportDialog';
+import { PageExport, PageExportSlot } from '../../../components/page-actions';
 import { Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../../components/ui';
 import { UncountedNotice } from '../../../components/UncountedNotice';
 import { READ_LOADING } from '../../../components/query-state';
@@ -105,6 +106,7 @@ export function ReportsPage() {
       await call('portfolio.archiveReport', { id, archived: value });
       setEditing(false);
     });
+  const [exportSlot, setExportSlot] = useState<HTMLElement | null>(null);
   const starters = <Starters busy={actions.busy} onPick={create} onDescribe={() => { setCreating(false); setDescribing(true); }} />;
 
   return (
@@ -114,11 +116,14 @@ export function ReportsPage() {
           <h1>Rapports</h1>
           <p className="muted">Tous les projets en une page. Cliquez une barre pour filtrer, un nombre pour voir d’où il vient.</p>
         </div>
-        {current && !editing && (
-          <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>
-            Nouveau rapport
-          </Button>
-        )}
+        <div className="page-header-actions">
+          {current && !editing && (
+            <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>
+              Nouveau rapport
+            </Button>
+          )}
+          <span className="page-export" ref={setExportSlot} />
+        </div>
       </header>
       <ErrorBanner error={q.error} />
       <ErrorBanner error={edits.error} />
@@ -138,6 +143,7 @@ export function ReportsPage() {
               ))}
             </div>
           )}
+          <PageExportSlot value={exportSlot}>
           <ReportView
             key={current.id}
             report={current}
@@ -150,6 +156,7 @@ export function ReportsPage() {
             onArchive={() => void archive(current.id, true)}
             onCopy={() => void create(`${current.name.slice(0, 106)} (copie)`, current.definition, true)}
           />
+          </PageExportSlot>
         </>
       )}
       {archived.length > 0 && (
@@ -359,7 +366,7 @@ function ReportView({
           ) : (
             <>
               {def.widgets.length > 0 && (
-                <ScreenExportButton
+                <PageExport><ScreenExportButton
                   testId="rapport"
                   title="Exporter le rapport"
                   intro={`Les valeurs du rapport « ${report.name} », avec les filtres affichés.`}
@@ -369,7 +376,7 @@ function ReportView({
                     if (refused) throw refused;
                     return call('documents.exportSheet', { sheet: { kind: 'report', id: report.id, reading }, today, format, targetPath: target.path, overwrite: target.replaceConfirmed });
                   }}
-                />
+                /></PageExport>
               )}
               <Button size="sm" onClick={() => onEditing(true)}>
                 Modifier
@@ -466,7 +473,7 @@ function ReportView({
         />
       )}
       {editing && (
-        <OtherActions testId="rapport-gestes">
+        <OtherActions what="Copier, garder comme modèle, mettre de côté" testId="rapport-gestes">
           <Button size="sm" onClick={() => afterLeaveGuards(onCopy)}>
             Copier ce rapport
           </Button>{' '}

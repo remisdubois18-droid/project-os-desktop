@@ -59,6 +59,8 @@ import {
   mineIncomplete,
   myWorkEncarts,
   MY_WORK_FOLLOWS,
+  MY_WORK_PLAN,
+  MY_WORK_TIMES,
   MY_WORK_HANDED,
   MY_WORK_MILESTONES,
   MY_WORK_PROJECTS,
@@ -73,6 +75,7 @@ import {
   watchRows,
   watchUnreadOf,
   withoutBlocked,
+  lateToAcceptCount,
   workRows,
   type MyWork,
   type MyWorkListKind,
@@ -89,6 +92,7 @@ import { useMyDay } from '../projects/time/my-day-store';
 import { DayPlan } from './DayPlan';
 import { keepPlace, useReturnToPlace } from './return-place';
 import { BlockedSection } from './MyWorkBlocked';
+import { afterLeaveGuards } from '../../components/leave-guard';
 import { HANDED_TITLE, HandedOver, useHandedOver } from './MyWorkHanded';
 import { FollowedItems, FOLLOWS_TITLE } from './FollowedItems';
 import { MyProjects } from './MyWorkProjects';
@@ -104,21 +108,30 @@ import './my-work-frise.css';
 import { useLateUnit } from '../../components/late-days';
 
 const ENCART_LABELS: Record<string, string> = {
+  [MY_WORK_PLAN]: 'Mon plan du jour',
   overdue: 'À faire aujourd’hui : bloqué et en retard',
   'meetings-week': 'Réunions de la semaine',
   decisions: 'Décisions à prendre',
   proposals: 'Propositions à valider',
-  [MY_WORK_WEEK]: 'À faire aujourd’hui : cette semaine',
+  [MY_WORK_WEEK]: 'À faire aujourd’hui et plus tard cette semaine',
   [MY_WORK_MILESTONES]: 'Jalons à surveiller',
   [MY_WORK_HANDED]: HANDED_TITLE,
   [MY_WORK_FOLLOWS]: FOLLOWS_TITLE,
   [MY_WORK_PROJECTS]: 'Mes projets',
+  [MY_WORK_TIMES]: 'Mes temps de la semaine',
 };
+
+/** Panneau du module des temps passés que « Mes temps de la semaine » masque (`timesheets/index.tsx`). */
+const WEEK_TIMES_PANEL = 'timesheets-week-all';
+
+/** Encarts qui ont leur place à eux dans la page : ils se masquent sans se déplacer. */
+const PLACED: ReadonlySet<string> = new Set([MY_WORK_PLAN, MY_WORK_TIMES]);
 
 /**
  * Tous les encarts connus, dans l'ordre de la disposition, avec leur masquage ; un encart inconnu de l'application est ignoré. Un encart que
  * la disposition ne connaît pas encore s'ajoute à la fin, sauf « Jalons à surveiller » (X-F2), placé juste après « Décisions à prendre »
- * pour répondre dès l'ouverture à « quel jalon risque de glisser » (à la fin si « Décisions à prendre » n'est pas dans la disposition).
+ * pour répondre dès l'ouverture à « quel jalon risque de glisser » (à la fin si « Décisions à prendre » n'est pas dans la disposition), et
+ * « Mon plan du jour », en tête comme à l'écran.
  */
 export function orderedEncarts(home: HomeLayout): { key: string; hidden: boolean }[] {
   const known = new Set<string>(myWorkEncarts());
@@ -126,6 +139,7 @@ export function orderedEncarts(home: HomeLayout): { key: string; hidden: boolean
   for (const key of myWorkEncarts().filter((k) => !out.some((e) => e.key === k))) {
     const after = key === MY_WORK_MILESTONES ? out.findIndex((e) => e.key === 'decisions') : -1;
     if (after >= 0) out.splice(after + 1, 0, { key, hidden: false });
+    else if (key === MY_WORK_PLAN) out.unshift({ key, hidden: false });
     else out.push({ key, hidden: false });
   }
   return out;
@@ -203,6 +217,8 @@ function Customizer({ home, handed, follows, onSave, onReset, onClose, canSave, 
   // Même ordre que l'écran (`orderedEncarts`), chaque encart une fois.
   const all = orderedEncarts(home).filter((e, i, every) => every.findIndex((x) => x.key === e.key) === i);
   const [list, setList] = useState(all.filter((e) => (handed || e.key !== MY_WORK_HANDED) && (follows || e.key !== MY_WORK_FOLLOWS)));
+  const firstFree = list.findIndex((e) => !PLACED.has(e.key));
+  const lastFree = list.findLastIndex((e) => !PLACED.has(e.key));
   // L'encart pas proposé garde sa place et son masquage.
   const saved = all.reduce((l, e, i) => (l.some((x) => x.key === e.key) ? l : l.toSpliced(i, 0, e)), list);
   const move = (i: number, d: number) => {
@@ -222,12 +238,16 @@ function Customizer({ home, handed, follows, onSave, onReset, onClose, canSave, 
               <input type="checkbox" checked={!e.hidden} onChange={(ev) => setList(list.map((x) => (x.key === e.key ? { ...x, hidden: !ev.target.checked } : x)))} />
               {ENCART_LABELS[e.key]}
             </label>
-            <Button size="sm" variant="ghost" atEdge={i === 0} onClick={() => move(i, -1)} aria-label={`Monter « ${ENCART_LABELS[e.key]} »`}>
-              ↑
-            </Button>
-            <Button size="sm" variant="ghost" atEdge={i === list.length - 1} onClick={() => move(i, 1)} aria-label={`Descendre « ${ENCART_LABELS[e.key]} »`}>
-              ↓
-            </Button>
+            {!PLACED.has(e.key) && (
+              <>
+                <Button size="sm" variant="ghost" atEdge={i === firstFree} onClick={() => move(i, -1)} aria-label={`Monter « ${ENCART_LABELS[e.key]} »`}>
+                  ↑
+                </Button>
+                <Button size="sm" variant="ghost" atEdge={i === lastFree} onClick={() => move(i, 1)} aria-label={`Descendre « ${ENCART_LABELS[e.key]} »`}>
+                  ↓
+                </Button>
+              </>
+            )}
           </li>
         ))}
       </ul>
@@ -332,7 +352,7 @@ export function MyWorkPage() {
   // Temps libre (D-1100) : les réunions où la personne participe, quelle que soit l'étendue affichée ; sans nom connu, toutes.
   const attended = loaded && (loaded.me ? scopeWork(loaded, 'mine') : loaded);
   const follows = day.data?.follows ?? [];
-  const plan = w && all && attended && day.data && <DayPlan work={w} whole={all} everything={scope === 'all'} attended={attended} day={day.data} people={people.data?.people.map((p) => p.name) ?? []} onOpen={openItem} />;
+  const plan = encarts.includes(MY_WORK_PLAN) && w && all && attended && day.data && <DayPlan work={w} whole={all} everything={scope === 'all'} attended={attended} day={day.data} people={people.data?.people.map((p) => p.name) ?? []} onOpen={openItem} />;
 
   const render: Record<string, () => ReactNode> = {
     // D-454 (audit de simplicité, « Ma journée ») et ERG-15 : retards et jour même sous « À faire aujourd’hui », puis « Plus tard cette
@@ -532,7 +552,7 @@ export function MyWorkPage() {
   render[MY_WORK_FOLLOWS] = () => w && <FollowedItems rows={follows} today={w.today} onOpen={openItem} />;
 
   // S1 (D-431, règle C5 « rien de vide affiché ») : un encart sans élément ni note ne s'affiche pas ; tous vides, une phrase les remplace.
-  const shown = w ? todayLayout(encarts).filter((k) => k !== MY_WORK_PROJECTS && (k === TODAY ? todayHasContent(encarts, w, loaded, scope) : k === MY_WORK_HANDED ? handed.length > 0 : k === MY_WORK_FOLLOWS ? follows.length > 0 : encartHasContent(k, w, loaded, scope))) : [];
+  const shown = w ? todayLayout(encarts).filter((k) => k !== MY_WORK_PROJECTS && !PLACED.has(k) && (k === TODAY ? todayHasContent(encarts, w, loaded, scope) : k === MY_WORK_HANDED ? handed.length > 0 : k === MY_WORK_FOLLOWS ? follows.length > 0 : encartHasContent(k, w, loaded, scope))) : [];
 
   // Étapes de déroulé du jour (D-819) : une opération à la minute passe avant une liste de la journée ; « Personnaliser » les masque avec la semaine.
   const steps = encarts.includes(MY_WORK_WEEK) ? (scope === 'mine' ? runsheets.mine : runsheets.all) : [];
@@ -540,7 +560,9 @@ export function MyWorkPage() {
   const active = !!w && w.activeCount > 0;
   const side = active ? todayLayout(encarts).filter((k) => k === MY_WORK_PROJECTS || (k !== TODAY && shown.includes(k))) : [];
   const calm = shown.length === 0 && blocked.length === 0 && steps.length === 0;
-  const lateCount = encarts.includes('overdue') ? workRows(w, 'overdue').length : 0;
+  const lateRows = encarts.includes('overdue') ? workRows(w, 'overdue') : [];
+  const lateToAccept = encarts.includes('overdue') && encarts.includes('decisions') ? lateToAcceptCount(w) : 0;
+  const lateCount = lateRows.length + lateToAccept;
   const todayCount = encarts.includes(MY_WORK_WEEK) ? workRows(w, 'week').filter(({ e }) => e.date === w?.today).length : 0;
   const firstName = firstNameOf(loaded?.me?.name);
 
@@ -583,15 +605,19 @@ export function MyWorkPage() {
           canSave={prefs.canSave}
           reason={prefs.cannotSaveReason}
           onClose={() => setCustomizing(false)}
-          onSave={(h) =>
-            void prefs
-              .save('home', h)
-              .then(() => {
-                toast.success('Disposition enregistrée');
-                setCustomizing(false);
-              })
-              .catch((e: Error) => toast.error('Impossible d’enregistrer la disposition', [e.message]))
-          }
+          onSave={(h) => {
+            const save = () =>
+              void prefs
+                .save('home', h)
+                .then(() => {
+                  toast.success('Disposition enregistrée');
+                  setCustomizing(false);
+                })
+                .catch((e: Error) => toast.error('Impossible d’enregistrer la disposition', [e.message]));
+            // Masquer « Mon plan du jour » ou « Mes temps » efface ce qui y est en train de s'écrire : demandé avant.
+            if (h.encarts.some((e) => e.hidden && PLACED.has(e.key) && encarts.includes(e.key))) afterLeaveGuards(save);
+            else save();
+          }}
           onReset={() =>
             void prefs
               .reset('home')
@@ -621,7 +647,7 @@ export function MyWorkPage() {
         >
           {otherExist
             ? 'Vos projets clôturés ou archivés restent dans « Projets ».'
-            : 'Choisissez une méthode fournie ou la méthode vierge, puis donnez un nom au projet.'}
+            : 'Dites de quel projet il s’agit, puis donnez-lui un nom : ses rubriques sont prêtes.'}
         </EmptyState>
       )}
       {active && blocked.length + lateCount + todayCount > 0 && (
@@ -633,7 +659,7 @@ export function MyWorkPage() {
           )}
           {lateCount > 0 && (
             <span className="is-late">
-              <Sign kind="late" /> {lateCount} en retard
+              <Sign kind="late" /> {lateCount} en retard{lateToAccept > 0 && `, dont ${lateToAccept} à valider`}
             </span>
           )}
           {todayCount > 0 && <span>{todayCount} à rendre aujourd’hui</span>}
@@ -716,7 +742,7 @@ export function MyWorkPage() {
           }}
         />
       )}
-      <ModulePanels placement="workspace" projectId={null} openItem={openItem} />
+      <ModulePanels placement="workspace" projectId={null} openItem={openItem} without={encarts.includes(MY_WORK_TIMES) ? undefined : WEEK_TIMES_PANEL} />
       {creating && (
         <NewProjectWizard
           onClose={() => setCreating(false)}

@@ -7,6 +7,7 @@ import { plural } from '../../components/text';
 import { useState } from 'react';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { call, toApiError, type ApiError } from '../../api/client';
+import { PageExport } from '../../components/page-actions';
 import { Button, ErrorBanner } from '../../components/ui';
 import { useToast } from '../../components/toast';
 
@@ -41,8 +42,8 @@ export function ExportDependenciesAction({ today, projectId, includeClosed, file
   return (
     <div className="portfolio-export">
       <ErrorBanner error={error} title="Graphe non exporté." />
+      <PageExport>
       <Button
-        size="sm"
         disabled={busy || disabled}
         onClick={() => void exportTo()}
         data-portfolio="export-vsdx"
@@ -50,6 +51,7 @@ export function ExportDependenciesAction({ today, projectId, includeClosed, file
       >
         Exporter le graphe (.vsdx)…
       </Button>
+      </PageExport>
     </div>
   );
 }
