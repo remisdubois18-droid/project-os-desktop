@@ -10,13 +10,14 @@ import { formatAmount, formatMoney, sumAmounts } from '../../../../core/finance/
 import { answerLateDays, requestMove, requestTotals, sortRequests, type RequestColumnKey, type RequestSort } from '../../../../core/portfolio/request-follow';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
+import { useAnchorFocus } from '../../../components/anchor-focus';
 import { FormsPanel } from '../../../components/forms/FormsPanel';
 import { OtherActions } from '../../../components/OtherActions';
 import { ScreenExportButton } from '../../../components/print/ScreenExportDialog';
 import { plural } from '../../../components/text';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
-import { NEW_FORM_ANCHOR, sectionAnchorOf, useNavigation } from '../../../shell/navigation';
+import { FORMS_ANCHOR, NEW_FORM_ANCHOR, sectionAnchorOf, useNavigation } from '../../../shell/navigation';
 import { SharingNote } from '../SharingNote';
 import { Rules, todayIso } from '../shared';
 import { AnswerTag, costLabel, scoreLabel, StatusTag } from './request-text';
@@ -82,8 +83,11 @@ export function RequestsPage() {
   const [newForm] = useState(() => sectionAnchorOf(route, 'requests') === NEW_FORM_ANCHOR);
   const [opening, setOpening] = useState<{ id: string; deciding?: RequestOutcome | boolean } | null>(() => {
     const id = sectionAnchorOf(route, 'requests');
-    return id && id !== NEW_FORM_ANCHOR ? { id } : null;
+    return id && id !== NEW_FORM_ANCHOR && id !== FORMS_ANCHOR ? { id } : null;
   });
+  // Un brouillon de formulaire attend (D-1401) : la partie repliée s'ouvre et se montre.
+  const toForms = sectionAnchorOf(route, 'requests') === FORMS_ANCHOR;
+  useAnchorFocus(toForms ? FORMS_ANCHOR : null, requests.data !== undefined, route);
   const all = useMemo(() => requests.data?.requests ?? [], [requests.data]);
   // Le tableau montre toutes les colonnes : seul le filtre « en retard » et la recherche y comptent.
   const shown = useMemo(
@@ -194,8 +198,10 @@ export function RequestsPage() {
           <Rules rules={requests.data.rules} />
         </>
       )}
-      <OtherActions label="Faire remplir une demande par quelqu’un qui n’a pas Project OS" testId="demand-forms" openWhen={newForm}>
-        <FormsPanel projectId={null} startNew={newForm} onMade={(id) => setOpening({ id })} />
+      <OtherActions label="Faire remplir une demande par quelqu’un qui n’a pas Project OS" testId="demand-forms" openWhen={newForm || toForms}>
+        <div data-anchor={FORMS_ANCHOR}>
+          <FormsPanel projectId={null} startNew={newForm} onMade={(id) => setOpening({ id })} />
+        </div>
       </OtherActions>
       {creating && (
         <RequestFormDialog

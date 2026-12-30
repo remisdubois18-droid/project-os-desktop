@@ -1,6 +1,7 @@
 /** Cadre commun des éditeurs de modèles (D-736) : retour, nom, versions précédentes, copie et enregistrement. */
 import { useId, useState, type ReactNode } from 'react';
 import type { TemplateFamily } from '../../../core/templates';
+import { DraftNotKept, ownCopy, WaitingDrafts } from '../draft-copy';
 import { useInTeam } from '../message-templates';
 import { Button, ErrorBanner, FormField } from '../ui';
 import { UndoButtons } from '../undo/UndoButtons';
@@ -27,7 +28,7 @@ export function TemplateFrame<C>({ family, draft, kind, className, testId, onRes
   const [versions, setVersions] = useState(false);
   const { saved, isDirty, busy, canSave } = draft;
   return (
-    <div className={`page template-frame ${className ?? ''}`} data-testid={testId}>
+    <div className={`page template-frame ${className ?? ''}`} data-testid={testId} {...ownCopy(draft.copy)}>
       <header className="template-frame-head">
         <Button variant="ghost" onClick={() => void draft.back()}>{BACK_TO_TEMPLATES}</Button>
         <div>
@@ -42,6 +43,8 @@ export function TemplateFrame<C>({ family, draft, kind, className, testId, onRes
         <Button variant="primary" data-shortcut="save" disabled={busy || !isDirty || !canSave} onClick={() => void draft.save()}>Enregistrer</Button>
       </header>
       <ErrorBanner error={draft.error} />
+      {!isDirty && <WaitingDrafts {...draft.copyOf} latestVersion={saved.rev} onResume={draft.resume} />}
+      <DraftNotKept copy={draft.copy} />
       <div className="template-frame-name">
         <FormField label="Nom du modèle" htmlFor={`${id}-title`} required>
           <input id={`${id}-title`} value={draft.title} maxLength={TEMPLATE_TITLE_LIMIT} onChange={(e) => draft.setTitle(e.target.value)} />

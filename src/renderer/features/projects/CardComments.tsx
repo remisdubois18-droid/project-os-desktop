@@ -15,7 +15,7 @@ import { askLeaveForm, useDirtyGuard, useLockSave } from '../../components/leave
 import { MentionText, MentionTextarea } from '../../components/mentions';
 import { CopyButton } from '../../components/CopyButton';
 import { MentionReach } from './MentionReach';
-import { useDraftCopy, WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
+import { ownCopy, useDraftCopy, WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
 import {
   COMMENT_CANCEL,
   COMMENT_DELETE,
@@ -107,6 +107,8 @@ export interface CommentsModel {
   unsaved?: boolean;
   /** Dernière copie de secours refusée : un arrêt perdrait le texte. */
   notKept?: boolean;
+  /** Marque des cadres où l'on écrit : le brouillon du commentaire les garde déjà. */
+  ownCopy?: ReturnType<typeof ownCopy>;
   /** Un commentaire repris vise l'endroit choisi avant l'arrêt. */
   heldPlace?: boolean;
   /** Montre l'endroit d'un commentaire (page d'un document) ; absent : l'endroit se lit seulement. */
@@ -185,13 +187,8 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
   const stamp = JSON.stringify(kept);
   const copy = useDraftCopy({ kind: 'comment', subjectId: itemId, baseVersion: 0, dirty: unsaved, stamp, read: () => stamp });
   // Verrouillage de l'espace : la copie suffit, et se reprend dans le fil ; celle des champs ne vaut plus que si elle a été refusée.
-  const sheltered = useRef(false);
-  sheltered.current = false;
-  useDirtyGuard(() => unsaved && !sheltered.current);
-  useLockSave(unsaved, async () => {
-    sheltered.current = await copy.keepNow();
-    return true;
-  });
+  useDirtyGuard(unsaved, undefined, 'copy', { isSheltered: copy.isSheltered });
+  useLockSave(unsaved, () => copy.keepNow().then(() => true));
   /** Quitte le commentaire repris pour un autre geste : une question s'il a changé. */
   const leaveEdit = (go: () => void): void => {
     if (!reworded) return go();
@@ -242,6 +239,7 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
     fieldRef,
     unsaved,
     notKept: copy.failed,
+    ownCopy: ownCopy(copy),
     heldPlace: heldPlace !== null,
     ...(topics.length ? { topics, topic } : {}),
     ...(idScope ? { idScope } : {}),
@@ -367,7 +365,7 @@ export function CommentEntry({ model, comment: c, place, active = false }: { mod
       </div>
       {place}
       {isEditing ? (
-        <div className="card-comment-edit">
+        <div className="card-comment-edit" {...model.ownCopy}>
           <label className="small" htmlFor={`comment-edit-${scope}${c.id}`}>
             {COMMENT_EDIT_FIELD}
           </label>
@@ -442,7 +440,7 @@ export function CommentWriting({ model, extra }: { model: CommentsModel; extra?:
         </p>
       )}
       {canWrite && (
-        <form className="card-comment-form" onSubmit={submit}>
+        <form className="card-comment-form" onSubmit={submit} {...model.ownCopy}>
           {model.topics && model.topics.length > 0 && actions.setTopic && (
             <div className="card-comment-topic">
               <label className="small" htmlFor={`${fieldId}-topic`}>

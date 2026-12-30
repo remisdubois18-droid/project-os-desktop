@@ -1,0 +1,92 @@
+/**
+ * D-1401 — brouillon d'un formulaire, d'un sondage, d'une analyse ou d'un modèle, partie locale réelle : il se relit après un arrêt, dit ce qui
+ * s'écrivait, et n'est refusé que là où l'écriture l'est. Un formulaire jamais enregistré se retrouve dans son projet.
+ */
+import { join } from 'node:path';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { uiModule } from '../../src/backend/modules/ui';
+import { newFormProject, newFormSubject, type DraftKind } from '../../src/core/contracts/api/ui';
+import { slotsOf, starterForm } from '../../src/core/forms';
+import { fromTemplate } from '../../src/core/surveys';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+const PW = 'essai-chiffrement';
+let e: TestEnv;
+let app: BackendApp;
+let directory: string;
+let projectId: string;
+beforeEach(async () => {
+  e = testEnv();
+  app = e.makeApp();
+  directory = join(e.workspacesDir, 'reprise');
+  await app.call('workspace.create', { directory, name: 'Reprise', password: PW });
+  projectId = (await app.call('projects.create', { name: 'Salle', methodKey: 'builtin.simple' })).id;
+});
+afterEach(() => e.cleanup());
+
+const keep = (kind: DraftKind, subjectId: string, id?: string) => app.call('ui.keepDraft', { ...(id ? { id } : {}), kind, subjectId, baseVersion: 1, content: '{"écrit":"4T9M"}', open: true });
+const waiting = async () => (await app.call('ui.waitingDrafts', {})).map((d) => [d.kind, d.ref, d.title, d.projectId]);
+const requestForm = () => starterForm({ kind: 'request' }, slotsOf({ kind: 'request' }, [])!);
+const survey = async () => (await app.call('survey.create', { projectId, questionnaire: fromTemplate('satisfaction'), mode: 'named', threshold: 5 })).id;
+
+it('après une réouverture, chaque brouillon dit son nom et se relit', async () => {
+  const form = await app.call('form.save', { projectId: null, definition: requestForm() });
+  const surveyId = await survey();
+  const analysis = await app.call('analysis.create', { projectId, kind: 'swot', title: 'Forces' });
+  const work = await app.call('worktemplate.create', { title: 'Avis', content: { kind: 'survey', questionnaire: fromTemplate('satisfaction') } });
+  const { id } = await keep('form', form.id);
+  await keep('survey', surveyId);
+  await keep('analysis', analysis.id);
+  await keep('work-template', work.id);
+  await app.call('workspace.close');
+  await app.call('workspace.open', { directory, password: PW });
+  expect((await waiting()).reverse()).toEqual([
+    ['form', 'Formulaire', form.title, null],
+    ['survey', 'Sondage', fromTemplate('satisfaction').title, projectId],
+    ['analysis', 'Analyse', 'Forces', projectId],
+    ['work-template', 'Modèle', 'Avis', null],
+  ]);
+  expect(await app.call('ui.readDraft', { id })).toMatchObject({ kind: 'form', subjectId: form.id, baseVersion: 1, content: '{"écrit":"4T9M"}' });
+});
+
+it('un formulaire jamais enregistré attend dans son projet, ou dans les demandes, et part avec le projet', async () => {
+  expect([newFormProject(newFormSubject(projectId)), newFormProject(newFormSubject(null)), newFormProject('01J')]).toEqual([projectId, null, undefined]);
+  await keep('form', newFormSubject(projectId));
+  await keep('form', newFormSubject(null));
+  expect((await waiting()).reverse()).toEqual([
+    ['form', '', 'Nouveau formulaire', projectId],
+    ['form', '', 'Nouveau formulaire', null],
+  ]);
+  expect(await app.call('ui.waitingDrafts', { of: { kind: 'form', subjectId: newFormSubject(projectId) } })).toHaveLength(1);
+  app.currentSession!.db.run("UPDATE projects SET status = 'closed' WHERE id = ?", projectId);
+  await expect(keep('form', newFormSubject(projectId))).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  uiModule.purgeProjectData!(app.currentSession!, projectId);
+  expect(await waiting()).toEqual([['form', '', 'Nouveau formulaire', null]]);
+});
+
+it('objet supprimé ou archivé : rien ne s’écrit plus, et rien ne s’annonce ; restauré, le brouillon revient', async () => {
+  const surveyId = await survey();
+  const analysis = await app.call('analysis.create', { projectId, kind: 'swot', title: 'Forces' });
+  const work = await app.call('worktemplate.create', { title: 'Avis', content: { kind: 'survey', questionnaire: fromTemplate('satisfaction') } });
+  await keep('survey', surveyId);
+  await keep('analysis', analysis.id);
+  await keep('work-template', work.id);
+  await app.call('survey.remove', { id: surveyId, rev: (await app.call('survey.get', { id: surveyId })).rev });
+  await app.call('analysis.archive', { projectId, id: analysis.id, rev: analysis.rev });
+  await app.call('worktemplate.archive', { id: work.id, archived: true });
+  expect(await waiting()).toEqual([]);
+  await expect(keep('survey', surveyId)).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'Ce sondage a été supprimé.' });
+  await expect(keep('analysis', analysis.id)).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'Cette analyse est archivée.' });
+  await expect(keep('work-template', work.id)).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'Ce modèle est archivé.' });
+  await app.call('worktemplate.archive', { id: work.id, archived: false });
+  expect(await waiting()).toEqual([['work-template', 'Modèle', 'Avis', null]]);
+});
+
+it('une sorte ne prend pas la copie d’une autre', async () => {
+  const surveyId = await survey();
+  const { id } = await keep('survey', surveyId);
+  const analysis = await app.call('analysis.create', { projectId, kind: 'swot', title: 'Forces' });
+  await expect(keep('analysis', analysis.id, id)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  await expect(keep('analysis', surveyId)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+});

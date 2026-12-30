@@ -78,6 +78,8 @@ export const ENCRYPTED_EXPORT_ANCHOR = 'backup-export-open';
 
 /** Repère de « Demandes » : l'accueil du Studio y ouvre un nouveau formulaire à remplir (D-702). */
 export const NEW_FORM_ANCHOR = 'nouveau-formulaire';
+/** Repère des formulaires de demande, repliés dans « Demandes » : un brouillon y attend (D-1401). */
+export const FORMS_ANCHOR = 'formulaires';
 
 export const NavigationContext = createContext<NavigationApi | null>(null);
 

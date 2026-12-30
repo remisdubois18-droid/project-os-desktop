@@ -32,6 +32,8 @@ export interface UnsavedCopy {
   at: string;
   /** Faux : gardée par une version qui ne notait pas l'auteur (avant V-08) ; elle est montrée à tous plutôt que perdue. */
   authorKnown: boolean;
+  /** Vrai : gardée pendant l'écriture (D-1400). Trouvée à l'ouverture, c'est que l'application s'est arrêtée au milieu de la saisie. */
+  running: boolean;
 }
 
 /** Fiche où la personne écrivait (V-13). `method` : brouillon de méthode, `id` = `clé@version` ; les autres : identifiant de l'élément. */
@@ -61,17 +63,28 @@ export interface UnsavedWaiting {
   at: string;
 }
 
-/** Ce qui s'écrit : un document (`subjectId` : son élément), un brouillon de méthode du Studio (« clé@version »), un modèle (sa version), un modèle de message ou un modèle de schéma. */
-export type DraftKind = 'document' | 'method' | 'template' | 'message' | 'diagram' | 'comment';
+/**
+ * Ce qui s'écrit : un document (`subjectId` : son élément), un brouillon de méthode du Studio (« clé@version »), un modèle (sa version), un modèle
+ * de message ou de schéma ; un commentaire (son élément) ; un formulaire (ou `newFormSubject`), un sondage, une analyse, un modèle de projet ou un
+ * modèle de travail, chacun par son identifiant (D-1401).
+ */
+export const DRAFT_KINDS = ['document', 'method', 'template', 'message', 'diagram', 'comment', 'form', 'survey', 'analysis', 'project-template', 'work-template'] as const;
+export type DraftKind = (typeof DRAFT_KINDS)[number];
+
+const NEW_FORM = 'nouveau:';
+/** Formulaire pas encore enregistré d'un projet, ou des demandes (`null`). */
+export const newFormSubject = (projectId: string | null): string => `${NEW_FORM}${projectId ?? ''}`;
+/** Projet d'un formulaire pas encore enregistré ; `undefined` : ce sujet n'en est pas un. */
+export const newFormProject = (subjectId: string): string | null | undefined => (subjectId.startsWith(NEW_FORM) ? subjectId.slice(NEW_FORM.length) || null : undefined);
 
 /** Brouillon qui attend sa reprise ; son contenu se lit par `ui.readDraft`. */
 export interface WaitingDraft {
   id: string;
   kind: DraftKind;
   subjectId: string;
-  /** `null` : méthode, modèle ou modèle de message. */
+  /** `null` : méthode, modèle, ou formulaire de demande. */
   projectId: string | null;
-  /** Référence du document, version de la méthode ou du modèle, ou « Message ». */
+  /** Référence du document, version de la méthode ou du modèle, ou sorte de l'objet (« Message », « Sondage ») ; vide : le titre dit tout. */
   ref: string;
   title: string;
   /** Dernière version du document, ou révision de la méthode, connue pendant l'écriture. */
@@ -81,7 +94,7 @@ export interface WaitingDraft {
   at: string;
 }
 
-const draftSubject = { kind: z.enum(['document', 'method', 'template', 'message', 'diagram', 'comment']), subjectId: z.string().min(1).max(200) };
+const draftSubject = { kind: z.enum(DRAFT_KINDS), subjectId: z.string().min(1).max(200) };
 
 export const uiParams = {
   /** Préférences, toutes portées ; rien d'enregistré : liste vide (le modèle par défaut s'applique). */
@@ -93,8 +106,11 @@ export const uiParams = {
   /**
    * Saisies pas encore enregistrées, mises à l'abri dans la base chiffrée juste avant le verrouillage de l'espace (FDP-04, D-465),
    * puis proposées à la réouverture. Propres au poste : jamais dans le Journal, la réplication, le fichier du projet ni les exports.
+   * `running` : gardée pendant l'écriture, pour un arrêt brutal (D-1400) ; `id` : la même copie, refaite.
    */
   'ui.keepUnsaved': z.strictObject({
+    id: idSchema.optional(),
+    running: z.boolean().optional(),
     place: z.string().trim().min(1).max(UNSAVED_LABEL_MAX),
     route: unsavedRouteSchema.nullable(),
     projectId: idSchema.nullable(),
@@ -118,8 +134,8 @@ export const uiParams = {
    */
   'ui.discardUnsaved': z.strictObject({ id: idSchema, confirmedOther: z.literal(true).optional() }),
   /**
-   * Garde le brouillon d'un document (page, présentation, classeur, tableau blanc, schéma) ou d'une méthode pendant l'écriture, dans la base chiffrée de ce poste ; mêmes
-   * exclusions que `ui.keepUnsaved`. `id` absent : nouvelle copie. `content` : propre à l'éditeur, rendu tel quel. Projet clos : `FORBIDDEN`.
+   * Garde le brouillon d'un document (page, présentation, classeur, tableau blanc, schéma), d'une méthode ou d'un autre objet (`DraftKind`) pendant l'écriture,
+   * dans la base chiffrée de ce poste ; mêmes exclusions que `ui.keepUnsaved`. `id` absent : nouvelle copie. `content` : propre à l'éditeur, rendu tel quel. Projet clos : `FORBIDDEN`.
    */
   'ui.keepDraft': z.strictObject({ id: idSchema.optional(), ...draftSubject, baseVersion: z.number().int().min(0), content: z.string().min(1).max(DRAFT_CONTENT_MAX), open: z.boolean() }),
   /** Brouillons de la personne pour un document ou une méthode ; sans `of` : ceux qu'un arrêt a coupés, dans tout l'Espace de travail. */

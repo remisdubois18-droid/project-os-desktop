@@ -1,7 +1,8 @@
 /** Brouillon d'un modèle ouvert dans son éditeur (D-736) : nom et contenu, enregistrés ensemble ; rien n'est écrit avant « Enregistrer ». */
 import { useEffect, useRef, useState } from 'react';
-import type { AnyTemplate } from '../../../core/templates';
+import type { AnyTemplate, TemplateFamily } from '../../../core/templates';
 import { ApiError } from '../../api/client';
+import { SAME_AS_SAVED, useDraftCopy, type DraftCopy, type DraftCopyState, type DraftSubject } from '../draft-copy';
 import { useDirtyGuard } from '../leave-guard';
 import { typingSource } from '../undo/typing-source';
 import { emptyHistory, tracked, trackChange, trackStep, type History, type UndoStep } from '../undo/undo-history';
@@ -24,15 +25,34 @@ export interface TemplateDraft<C> {
   save: () => Promise<boolean>;
   saveCopy: () => Promise<void>;
   back: () => void;
+  /** Copie tenue pendant l'écriture (D-1401), et sa reprise après un arrêt. */
+  copy: DraftCopyState;
+  copyOf: DraftSubject;
+  resume: (kept: DraftCopy) => unknown;
 }
 
-export function useTemplateDraft<C>({ template, content: first, ready, ownUndo = false, onClose, onCopied }: {
+const DAMAGED = 'Ce brouillon est abîmé. Le modèle enregistré n’a pas changé.';
+
+function readKept<C>(copy: DraftCopy, like: C): { title: string; content: C } {
+  try {
+    const kept = JSON.parse(copy.content) as { title?: unknown; content?: unknown } | null;
+    if (typeof kept?.title === 'string' && kept.content && typeof kept.content === typeof like) return kept as { title: string; content: C };
+  } catch {
+    /* Dit plus bas. */
+  }
+  throw new ApiError('VALIDATION', DAMAGED);
+}
+
+export function useTemplateDraft<C>({ family, template, content: first, ready, ownUndo = false, refit, onClose, onCopied }: {
+  family: TemplateFamily;
   template: TemplateHead;
   content: C;
   /** Contenu prêt à enregistrer, ou la phrase qui dit ce qui manque ; `clean` : le contenu tel qu'il sera relu. */
   ready: (content: C) => { template: AnyTemplate; clean: C } | { problem: string };
   /** Le contenu défait lui-même ses gestes (la feuille d'une page). */
   ownUndo?: boolean;
+  /** Ramène un brouillon repris à ce que l'écran sait montrer (la méthode a pu changer depuis). */
+  refit?: (content: C) => C;
   onClose: () => void;
   onCopied: (id: string) => void;
 }): TemplateDraft<C> {
@@ -71,9 +91,22 @@ export function useTemplateDraft<C>({ template, content: first, ready, ownUndo =
   const saveCopy = async () => {
     const r = checked(draft.content);
     const made = r && (await run(() => createTemplate(copyTitle(draft.title), r.template), 'Copie enregistrée'));
-    if (made) onCopied(made.id);
+    if (!made) return;
+    // Tout est dans la copie qui s'ouvre.
+    copy.drop();
+    onCopied(made.id);
   };
-  useDirtyGuard(isDirty, canSave ? save : undefined, 'save');
+  const copyOf: DraftSubject = { kind: family === 'project' ? 'project-template' : 'work-template', subjectId: base.head.id };
+  const copy = useDraftCopy({ ...copyOf, baseVersion: base.head.rev, dirty: isDirty, stamp: draft, dropOnExit: true, read: () => JSON.stringify(latest.current.draft) });
+  const resume = (from: DraftCopy): unknown => {
+    const { title, content } = readKept(from, first);
+    if (JSON.stringify({ title, content }) === JSON.stringify({ title: base.head.title, content: base.content })) return SAME_AS_SAVED;
+    const back = { title, content: refit ? refit(content) : content };
+    change(() => back);
+    copy.adopt(from.id);
+    return undefined;
+  };
+  useDirtyGuard(isDirty, canSave ? save : undefined, 'save', copy);
   const quick = useRef(save);
   quick.current = save;
   useEffect(() => {
@@ -101,5 +134,8 @@ export function useTemplateDraft<C>({ template, content: first, ready, ownUndo =
     saveCopy,
     // Revenir à la liste change d'écran : la garde pose la question, une seule fois.
     back: onClose,
+    copy,
+    copyOf,
+    resume,
   };
 }
