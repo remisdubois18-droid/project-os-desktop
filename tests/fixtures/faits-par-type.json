@@ -18,7 +18,7 @@
   "document": { "vide": ["date_mise_en_service","date_remise","remis_a","reserves"], "reste": ["contacts","description","echeance","exploitation","fenetre","nature","objet","participants","redacteur","reprise","responsable_service","retour_arriere","sauvegardes","service","supervision","version_livree"] },
   "engagement": { "vide": ["mesure"], "reste": ["cible","description","indicateur"] },
   "enseignement": { "vide": [], "reste": ["description","recommandation"] },
-  "execution": { "vide": ["resultat_obtenu","testeur"], "reste": ["campagne","cas_de_test"] },
+  "execution": { "vide": ["resultat_obtenu","testeur"], "reste": ["campagne","cas_de_test","cas_test"] },
   "exigence": { "vide": ["dernier_controle"], "reste": ["controle_mois","critere_verification","criteres_acceptation","description","detail","estimation","importance","nature","origine","periode","preuves_demandees","prochain_controle","representant","responsable"] },
   "facture": { "vide": ["bon_a_payer_le","bon_a_payer_par","date_paiement","date_piece@date_echeance","numero_facture","penalites","retenue_liberee_le"], "reste": ["acompte_deduit","commande","date_echeance","fournisseur","ligne_budgetaire","marche","montant","net_a_payer","retenue_a_liberer_le","retenue_garantie"] },
   "financement": { "vide": [], "reste": ["convention","documents","montant","nature","payeur","prix_journee","remarques","responsable"] },

@@ -187,13 +187,13 @@ describe('T9b : arrêt, échec, droits', () => {
     const { app, project } = await make();
     const before = await snapshot(app, project.id);
     const projectsBefore = (await app.call('projects.list', {})).length;
-    await app.call('methods.deprecate', { key: 'builtin.board', version: '1.2.0', reason: 'Essai' });
+    await app.call('methods.deprecate', { key: 'builtin.board', version: '1.3.0', reason: 'Essai' });
     const { result } = await copyLikeTheScreen(app, project.id, { withCards: false });
     expect(result.project).toBeNull();
     expect(result.failure).toMatchObject({ stage: 'project', code: 'VALIDATION' });
     expect(result.failure!.message).toMatch(/archivée/);
     expect((await app.call('projects.list', {})).length).toBe(projectsBefore);
-    await app.call('methods.reinstate', { key: 'builtin.board', version: '1.2.0' });
+    await app.call('methods.reinstate', { key: 'builtin.board', version: '1.3.0' });
     expect(await snapshot(app, project.id)).toBe(before);
   });
   it('création refusée : rien n’est écrit', async () => {

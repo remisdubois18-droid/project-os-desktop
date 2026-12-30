@@ -2,7 +2,7 @@
  * « Dérouler les tests » (D-950, D-951 ; UC-16) : une fenêtre qui montre les tests d'une campagne l'un après l'autre. À gauche la liste, à droite ce qu'il
  * faut vérifier et ce qui a été constaté. « Réussi et suivant » note le résultat et passe au test suivant ; « En échec… » montre d'abord
  * l'anomalie déjà remplie, à relire, puis écrit les deux ensemble. Chaque résultat est un geste de la personne, par le passage ordinaire de la
- * méthode ; ni la campagne, ni le cas de test ne changent d'état.
+ * méthode ; la campagne ne change pas d'état, et le cas de test non plus, sauf s'il porte lui-même un résultat (Cycle en V, D-1232) : il suit.
  *
  * Ce qui est saisi pour un test non noté (constat, commentaire, anomalie) reste dans la fenêtre pendant qu'on en regarde un autre ; la fermeture
  * demande avant de le perdre. Le test montré ne change que par un geste de la personne, et un champ changé ailleurs pendant la saisie n'est
@@ -20,6 +20,7 @@ import { hasItemRight, itemRightNote } from '../../../core/domain/project-writab
 import { referenceChoices } from '../../../core/domain/reference-choices';
 import { anomalyDraft, anomalyFields, campaignRun, nextToRun, openAnomalies, resultFields, testDetails, testerField, verdictOptions, verdictRefusals, type AnomalyDraft, type RunTest } from '../../../core/quality/campaign-run';
 import { OUTCOME_LABELS, type Outcome, type OutcomeCounts } from '../../../core/quality/campaigns';
+import { caseFollow, caseKeptWords, caseMovedWords, caseWayBack } from '../../../core/quality/case-follow';
 import type { QualityConfig } from '../../../core/quality/config';
 import { withBatch } from '../../api/client';
 import { FieldInput } from '../../components/FieldInput';
@@ -150,6 +151,14 @@ export function CampaignRun({ ctx, config, request, onClose }: { ctx: ProjectCon
     setMoves((n) => n + 1);
   };
 
+  const keepWritten = (...changed: (Item | undefined)[]) => setWritten((was) => new Map([...was, ...changed.flatMap((i) => (i ? [[i.id, i] as const] : []))]));
+  /** Le cas de test qui porte lui-même un résultat suit celui-ci ; sans le droit de le modifier, il reste et c'est dit. */
+  const followWith = (after: Item, test: Item) => {
+    const next = caseFollow(def, config, items, after, test, toIsoDate(new Date()));
+    const locked = itemRightNote(ctx.project, def, test.typeKey);
+    return next && 'move' in next && locked ? { kept: test, why: locked } : next;
+  };
+
   const write = async (outcome: 'passed' | 'failed' | 'todo' | null, anomaly: { title: string; fields: FieldValues } | null) => {
     if (!current || !execution || !type) return;
     // « Rejouer » n'écrit pas la saisie ; un passage d'avant le résultat (« En cours »), si : la méthode peut l'exiger.
@@ -167,11 +176,12 @@ export function CampaignRun({ ctx, config, request, onClose }: { ctx: ProjectCon
           to,
           comment,
           anomaly: anomaly ? { typeKey: anomalyKey!, ...anomaly } : null,
+          test: current.test && config.tests?.failedStates.length ? { id: current.test.id, decide: followWith } : undefined,
         }),
       );
     });
     if (!saved) return;
-    setWritten((was) => new Map(was).set(saved.execution.id, saved.execution));
+    keepWritten(saved.execution, saved.followed?.after);
     if (outcome !== 'todo') setDrafts((was) => new Map([...was].filter(([id]) => id !== execution.id)));
     if (outcome === 'passed' || outcome === 'failed') {
       const name = tester && tester.key in typed.edits && saved.execution.fields[tester.key];
@@ -179,16 +189,18 @@ export function CampaignRun({ ctx, config, request, onClose }: { ctx: ProjectCon
     }
     setDone({ ...saved, noted: outcome });
     const result = outcome ? `${execution.ref} : ${OUTCOME_LABELS[outcome].toLowerCase()}.` : '';
-    setSaid([result, saved.anomaly ? `Anomalie ${saved.anomaly.ref} créée.` : ''].filter(Boolean).join(' '));
+    const test = saved.followed && saved.followed.steps > 0 ? caseMovedWords(def, saved.followed.after) : saved.notFollowed ? caseKeptWords(def, saved.notFollowed) : '';
+    setSaid([result, test, saved.anomaly ? `Anomalie ${saved.anomaly.ref} créée.` : ''].filter(Boolean).join(' '));
     if (outcome === 'todo' || outcome === null) goTo(execution.id);
     else goTo(nextToRun(tests, execution.id));
   };
   const undo = async () => {
     if (!done) return;
-    const back = await run(() => withBatch((inBatch) => undoVerdict(inBatch as QualityCall, done, done.noted !== null)));
+    const back = await run(() => withBatch((inBatch) => undoVerdict(inBatch as QualityCall, done, done.noted !== null, (test, before) => caseWayBack(def, config, test, before, toIsoDate(new Date())))));
     if (!back) return;
-    setWritten((was) => new Map(was).set(back.execution.id, back.execution));
-    setSaid(`${done.execution.ref} : ${done.noted ? 'résultat annulé' : 'anomalie retirée'}.${back.kept ? ` L’anomalie ${back.kept.ref} a été modifiée depuis : elle est gardée.` : ''}`);
+    keepWritten(back.execution, back.test?.item);
+    const kept = [back.kept && ` L’anomalie ${back.kept.ref} a été modifiée depuis : elle est gardée.`, back.test?.kept && ` ${caseKeptWords(def, { kept: back.test.item, why: '' })}`].filter(Boolean).join('');
+    setSaid(`${done.execution.ref} : ${done.noted ? 'résultat annulé' : 'anomalie retirée'}.${kept}`);
     setDone(null);
     goTo(done.execution.id);
   };
