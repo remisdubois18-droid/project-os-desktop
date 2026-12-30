@@ -26,16 +26,13 @@ import { PrintButton, PrintHeading } from '../../components/print/PrintButton';
 import { sectionAnchorOf, useNavigation } from '../../shell/navigation';
 import { useCreateProject } from '../projects/use-create-project';
 import { isArbitrationAnchor } from '../../../core/decisions';
-import { PORTFOLIO_VIEWS, type PortfolioView, type PortfolioViewKey } from './views';
+import { PORTFOLIO_VIEWS, portfolioChoices, type PortfolioView, type PortfolioViewKey } from './views';
 
 /**
  * Audit de simplicité du 17/12/2026 (lot S4, D-447) : la vue d'ensemble sert une action, voir quels projets vont mal. Les autres vues
  * sont des rubriques à elles (D-1287), aussi rangées sous « Autres vues ».
  */
 export const MAIN_VIEW_LABEL = 'Projets à surveiller';
-
-/** « Inclure les projets clôturés et archivés » : gardé d'une vue à l'autre, comme quand elles étaient sur une seule page. */
-let keptClosed = false;
 
 function DependenciesPanel({ includeClosed }: { includeClosed: boolean }) {
   const today = todayIso();
@@ -69,7 +66,7 @@ export function PortfolioPage({ view }: { /** Absent : la vue d'ensemble. */ vie
     const anchor = sectionAnchorOf(route, 'portfolio-arbitrations');
     return anchor && isArbitrationAnchor(anchor) ? { anchor } : null;
   });
-  const [includeClosed, setIncludeClosed] = useState(keptClosed);
+  const [includeClosed, setIncludeClosed] = useState(portfolioChoices.withClosed);
   const show = (next: PortfolioViewKey) => navigate({ kind: 'section', key: `portfolio-${next}` });
   const create = useCreateProject({ quiet: true });
   const today = todayIso();
@@ -86,7 +83,7 @@ export function PortfolioPage({ view }: { /** Absent : la vue d'ensemble. */ vie
         type="checkbox"
         checked={includeClosed}
         onChange={(e) => {
-          keptClosed = e.target.checked;
+          portfolioChoices.withClosed = e.target.checked;
           setIncludeClosed(e.target.checked);
         }}
       />
@@ -103,7 +100,7 @@ export function PortfolioPage({ view }: { /** Absent : la vue d'ensemble. */ vie
         </div>
         <div className="page-header-actions" data-print-hide="">
           <div className="page-actions" ref={setActionsSlot} />
-          {!view && (overview.data?.rows.length ?? 0) > 0 && create.button}
+          {(overview.data?.rows.length ?? 0) > 0 && create.button}
           <MenuButton
             label="Autres vues"
             testId="portfolio-other-views"

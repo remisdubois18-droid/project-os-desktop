@@ -19,6 +19,9 @@ describe('bouton principal', () => {
     expect(primaryCreateType(types, ['changement', 'risque'])?.key).toBe('changement');
     expect(primaryCreateType(types, ['inconnu', 'risque'])?.key).toBe('risque');
   });
+  it('D-1289 : rubrique dont aucun type ne peut être créé par la personne : aucun bouton, jamais une action à la place', () => {
+    expect(primaryCreateType(types, ['campagne', 'cas_test'])).toBeUndefined();
+  });
   it('liste vide (tous les types, tableau de bord) : une action, sinon le premier type', () => {
     expect(primaryCreateType(types, [])?.key).toBe('action');
     expect(primaryCreateType([{ key: 'a' }, { key: 'b' }], [])?.key).toBe('a');

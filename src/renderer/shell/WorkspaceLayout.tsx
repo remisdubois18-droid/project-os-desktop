@@ -71,7 +71,7 @@ import { RelayEndNotices } from '../features/sharing/RelayEndNotices';
 import { SearchButton } from '../features/search/SearchDialog';
 import { ShortcutsWindow } from '../features/help/shortcuts-help';
 import { SearchWindow } from './SearchWindow';
-import { PORTFOLIO_VIEWS } from '../features/portfolio/views';
+import { PORTFOLIO_VIEWS, portfolioChoices } from '../features/portfolio/views';
 import type { FrameAct } from '../features/search/gestures';
 import { otherDialogOpen, shortcutOpensSearch } from '../features/search/use-search';
 import { lazyScreen, preloadLazyScreens, preloadScreen } from '../components/lazy-screen';
@@ -377,6 +377,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
     document.title = [tabName, screenName, workspace.name, 'Project OS'].filter(Boolean).join(' — ');
   }, [tabName, screenName, workspace.name]);
   useEffect(() => () => void (document.title = 'Project OS'), []);
+  useEffect(() => () => void (portfolioChoices.withClosed = false), []);
   // D-336 (RGAA 12.7, WCAG 2.4.1) : lien d'évitement vers la zone principale, premier arrêt de la tabulation.
   const mainRef = useRef<HTMLElement>(null);
   // Focalisable le temps du saut seulement : un clic dans une zone vide ne doit pas lui donner le focus.

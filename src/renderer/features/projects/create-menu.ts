@@ -43,5 +43,7 @@ export function groupedCreateTypes<T extends CreatableType>(types: readonly T[],
 export function primaryCreateType<T extends CreatableType>(types: readonly T[], shown: readonly string[] | undefined): T | undefined {
   if (shown === undefined) return undefined;
   const fromShown = shown.map((k) => types.find((t) => t.key === k)).find((t) => t !== undefined);
-  return fromShown ?? types.find((t) => (t.traits ?? []).includes('action')) ?? types[0];
+  // Une rubrique dont la personne ne peut créer aucun type (droits de l'équipe) ne propose pas une action à la place (D-1289).
+  if (shown.length > 0) return fromShown;
+  return types.find((t) => (t.traits ?? []).includes('action')) ?? types[0];
 }

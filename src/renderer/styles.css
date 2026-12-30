@@ -225,7 +225,7 @@ body:has(.modal-backdrop, .opening-overlay) .toasts .toast-close, body:has(.moda
 .modal-close { display: grid; place-items: center; flex: none; width: 32px; height: 32px; margin: -3px -8px 0 0; }
 .modal-close:hover { background: var(--surface-2); color: var(--text); }
 .modal-body { padding: 8px 24px 20px; overflow-y: auto; }
-.modal-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 24px; border-top: 1px solid var(--line); }
+.modal-footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 14px 24px; border-top: 1px solid var(--line); }
 .footer-left { margin-right: auto; }
 
 /* ---------- Fiche d'élément ---------- */

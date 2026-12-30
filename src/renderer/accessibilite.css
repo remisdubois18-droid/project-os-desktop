@@ -324,7 +324,7 @@ main.content,
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  main.content .table-wrap {
+  main.content .table-wrap:not(.report-card .table-wrap) {
     max-height: none;
   }
 }

@@ -37,7 +37,7 @@ export function ArbitrationForm({ draft, onClose, onSaved }: { draft?: Arbitrati
   // Simulation qui compte les projets clos : ils restent proposés (et cochés) ici.
   const includeClosed = draft?.workload?.includeClosed === true;
   const overview = useQuery<PortfolioOverview>(() => call('portfolio.overview', { today: todayIso(), includeClosed }), [includeClosed]);
-  const { value: v, set, dirty } = useFormDraft({
+  const { value: v, set, dirty, reset } = useFormDraft({
     title: draft?.title ?? '',
     decidedOn: todayIso(),
     decision: draft?.decision ?? '',
@@ -70,6 +70,8 @@ export function ArbitrationForm({ draft, onClose, onSaved }: { draft?: Arbitrati
         ...(withWorkload && draft?.workload ? { workload: { period: draft.workload.period, includeClosed: draft.workload.includeClosed, scenario: draft.workload.scenario } } : {}),
         ...(draft?.selection ? { selection: { id: draft.selection.id, today: todayIso() } } : {}),
       });
+      // La page des arbitrages s'ouvre aussitôt : plus rien n'est à perdre ici.
+      reset();
       onSaved(saved);
     } catch (err) {
       setError(toApiError(err));

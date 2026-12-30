@@ -73,7 +73,9 @@ export function SuppliersPage() {
           <h1 ref={heading} tabIndex={-1}>
             Fournisseurs et marchés
           </h1>
-          <p className="muted">Les marchés de tous vos projets actifs, et les coordonnées de vos fournisseurs.{directory.data?.inTeam ? ' Ce qui s’écrit dans l’annuaire est vu de toute l’équipe.' : ''}</p>
+          <p className="muted">Les marchés de tous vos projets actifs, et les coordonnées de vos fournisseurs.</p>
+          {/* À part : la phrase de la page se cache dans une fenêtre basse, pas celle-ci. */}
+          {directory.data?.inTeam && <p className="muted">Ce qui s’écrit dans l’annuaire est vu de toute l’équipe.</p>}
         </div>
         <div className="page-header-actions">
           {shown.tab === 'suppliers' && cards && (
