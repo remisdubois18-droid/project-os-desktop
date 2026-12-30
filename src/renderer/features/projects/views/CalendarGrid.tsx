@@ -17,6 +17,7 @@ import { assigneeOf } from '../../../../core/reminders/compute';
 import type { MeetingHoursById } from '../../../api/meeting-hours';
 import { Sign } from '../../../components/icons';
 import { MeetingTime } from '../../../components/MeetingTime';
+import { LiveTitle } from '../../../components/live-title';
 import { LateWords } from '../../../components/overdue';
 import { Button } from '../../../components/ui';
 import type { CalendarMove } from '../calendar-move/use-calendar-move';
@@ -122,12 +123,12 @@ export function CalendarModes({ display: { mode, anchor }, onDisplay, current }:
   );
 }
 
-/** Mois ou semaine affichés, annoncés à chaque changement. */
+/** Mois ou semaine affichés, annoncés à chaque changement, pas à l'ouverture. */
 export function CalendarTitle({ display: { mode, anchor }, today }: Omit<NavProps, 'onDisplay'>) {
   return (
-    <h2 className="calendar-title" aria-live="polite">
+    <LiveTitle as="h2" className="calendar-title">
       {mode === 'week' ? weekTitle(anchor ?? today) : shownMonth(anchor ?? today).name}
-    </h2>
+    </LiveTitle>
   );
 }
 

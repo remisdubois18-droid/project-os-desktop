@@ -93,7 +93,7 @@ export function CardReuse({ item, def, projectId, items, dirty, onOpenItem }: { 
   };
   const openCopy = () => {
     if (!outcome?.copyId || !onOpenItem) return;
-    // La fiche d'origine est remplacée : la nouvelle prend le clavier sur sa fenêtre (D-886).
+    // La fiche d'origine est remplacée : la nouvelle prend le clavier sur son titre (D-1314).
     onOpenItem(outcome.copyId);
   };
   return (

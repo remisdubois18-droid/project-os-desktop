@@ -7,6 +7,7 @@ import { useFocusBack } from './focus-back';
 import { EmptyDrawing } from './frise-drawing';
 import { Sign, StatusIcon } from './icons';
 import { ErrorBoundary } from './error-boundary';
+import { useWaitLive } from './live-region';
 import { leaveAnswered, leaveField, typingWatch, watchWindow } from './window-typing';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -40,8 +41,9 @@ export function Spinner({ label = 'Chargement…' }: { label?: string }) {
     const t = setInterval(() => setSlow(hasSlowReads()), SLOW_READ_MS / 4);
     return () => clearInterval(t);
   }, []);
+  const live = useWaitLive(label);
   return (
-    <div className="spinner" role="status" aria-live="polite">
+    <div className="spinner" role="status" aria-live={live}>
       <span className="spinner-dot" aria-hidden="true" />
       {label}
       {offered && slow && (
@@ -135,10 +137,13 @@ export function FormField({
   required,
   children,
   htmlFor,
+  errorAtField = false,
 }: {
   label: string;
   hint?: string | undefined;
   error?: string | undefined;
+  /** L'appelant relie l'erreur au champ et y met le curseur : elle est lue avec lui, pas une seconde fois à part (D-1315). */
+  errorAtField?: boolean;
   required?: boolean | undefined;
   children: ReactNode;
   htmlFor: string;
@@ -170,7 +175,7 @@ export function FormField({
         </div>
       )}
       {error && (
-        <div className="field-error" role="alert" id={`${htmlFor}-error`}>
+        <div className="field-error" role={errorAtField ? undefined : 'alert'} id={`${htmlFor}-error`}>
           {error}
         </div>
       )}
@@ -268,6 +273,12 @@ function focusablesOf(root: HTMLElement): HTMLElement[] {
   });
 }
 
+/** Texte assez court pour être dit d'un trait à l'ouverture d'une fenêtre, et rien à y remplir. */
+function isShortText(body: Element | null): boolean {
+  const text = body?.textContent?.trim() ?? '';
+  return text !== '' && text.length <= 400 && !body!.querySelector('input, select, textarea, [contenteditable], [role="status"], [role="alert"], table');
+}
+
 /**
  * Fenêtre commune. Échap, un clic à côté, la croix et « Fermer » quittent d'abord le champ où est le curseur, comme un clic ailleurs, puis
  * demandent avant de perdre un texte tapé que rien n'a enregistré (`window-typing.ts`) ; « Annuler » ne demande rien.
@@ -281,6 +292,7 @@ export function Modal({
   ownQuestion = false,
   unsaved = false,
   startOnWindow = false,
+  describedBy,
 }: {
   title: ReactNode;
   onClose: () => void;
@@ -292,11 +304,16 @@ export function Modal({
   ownQuestion?: boolean | (() => boolean);
   /** Saisie faite par des boutons ou des listes, qu'aucune frappe ne montre : à demander aussi. */
   unsaved?: boolean;
-  /** Fiche qui s'enregistre toute seule (D-886) : à l'ouverture, le clavier est sur la fenêtre et non dans un champ, une touche ne change rien. */
+  /** Fiche qui s'enregistre toute seule (D-886) : à l'ouverture, le clavier est sur le titre de la fenêtre et non dans un champ, une touche
+   * ne change rien. Sur la fenêtre entière, le lecteur d'écran lisait toute la fiche d'un trait (D-1314). */
   startOnWindow?: boolean;
+  /** Phrase que le lecteur d'écran doit dire à l'ouverture (D-1314). Sans elle : le texte de la fenêtre, s'il est court et sans rien à remplir. */
+  describedBy?: string;
 }) {
   const titleId = useId();
+  const bodyId = `${titleId}-text`;
   const ref = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const startsOnWindow = useRef(startOnWindow);
   // Lu au moment du geste : quitter le champ a pu redessiner l'écran.
   const latest = useRef({ onClose, ownQuestion, unsaved });
@@ -356,8 +373,10 @@ export function Modal({
     // remplir (ACC-N08, lot G4 : jamais une aide ou un bouton d'import placé avant lui), sinon le premier bouton autre que la
     // croix, sinon le premier contrôle visible et disponible.
     const focusables = focusablesOf(el);
+    // Avant de poser le clavier : c'est à ce moment que le lecteur d'écran dit la fenêtre.
+    if (!el.hasAttribute('aria-describedby') && isShortText(el.querySelector(':scope > .modal-body'))) el.setAttribute('aria-describedby', bodyId);
     const first =
-      (startsOnWindow.current ? el : undefined) ??
+      (startsOnWindow.current ? titleRef.current : undefined) ??
       focusables.find((x) => x.hasAttribute('data-autofocus')) ??
       focusables.find((x) => x.matches('input:not([readonly]):not([type="hidden"]), textarea:not([readonly]), select')) ??
       focusables.find((x) => x.tagName === 'BUTTON' && !x.classList.contains('modal-close')) ??
@@ -377,7 +396,7 @@ export function Modal({
       // Seulement si une fenêtre reste ouverte : sinon la page rend elle-même le focus (résultat affiché, etc.).
       if (!atteignable && fallback && prev?.isConnected && prev.matches(':disabled')) restoreFocus(prev, 3000, cible);
     };
-  }, [me, before]);
+  }, [me, before, bodyId]);
 
   useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -400,8 +419,8 @@ export function Modal({
         }
         const first = focusables[0]!;
         const last = focusables[focusables.length - 1]!;
-        // Clavier sur la fenêtre elle-même : comme s'il en venait, sans jamais passer à la page derrière.
-        if (!ref.current.contains(document.activeElement) || document.activeElement === ref.current) {
+        // Clavier sur la fenêtre elle-même ou sur son titre : comme s'il en venait, sans jamais passer à la page derrière.
+        if (!ref.current.contains(document.activeElement) || document.activeElement === ref.current || document.activeElement === titleRef.current) {
           e.preventDefault();
           (e.shiftKey ? last : first).focus();
         } else if (e.shiftKey && document.activeElement === first) {
@@ -429,15 +448,17 @@ export function Modal({
 
   return (
     <div className="modal-backdrop" style={level > 0 ? { zIndex: 50 + level } : undefined} onMouseDown={(e) => e.target === e.currentTarget && e.detail < 2 && topModalIs(me) && !surUneNotification(e.clientX, e.clientY) && dismiss()}>
-      <div className={`modal ${wide ? 'modal-wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={ref} tabIndex={-1}>
+      <div className={`modal ${wide ? 'modal-wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId} {...(describedBy ? { 'aria-describedby': describedBy } : {})} ref={ref} tabIndex={-1}>
         <header className="modal-header">
-          <h2 id={titleId}>{title}</h2>
+          <h2 id={titleId} ref={titleRef} tabIndex={startOnWindow ? -1 : undefined}>
+            {title}
+          </h2>
           <button type="button" className="modal-close" aria-label="Fermer" onClick={dismiss}>
             <Sign kind="no" />
           </button>
         </header>
         {/* RCI-02 : une erreur d'affichage du contenu reste dans la fenêtre ; sa croix de fermeture reste disponible. */}
-        <div className="modal-body">
+        <div className="modal-body" id={bodyId}>
           <ErrorBoundary level="dialog">{children}</ErrorBoundary>
         </div>
         {footer && (
@@ -476,9 +497,11 @@ export function ConfirmClose({
   /** La fiche n'est plus modifiable : y revenir ne sert qu'à copier sa saisie, « Continuer la saisie » serait faux. */
   isLost?: boolean | undefined;
 }) {
+  const messageId = useId();
   return (
     <Modal
       title="Quitter sans enregistrer ?"
+      describedBy={messageId}
       onClose={busy ? () => undefined : onContinue}
       footer={
         <>
@@ -496,7 +519,7 @@ export function ConfirmClose({
         </>
       }
     >
-      <p>{message}</p>
+      <p id={messageId}>{message}</p>
     </Modal>
   );
 }

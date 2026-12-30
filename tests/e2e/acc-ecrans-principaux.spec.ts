@@ -58,8 +58,9 @@ test('écrans principaux : aucune violation axe grave ou critique, en clair et e
   await mesurer(page, 'Mon travail (espace neuf)', releve);
 
   // Clavier : premier arrêt = « Aller au contenu », qui porte le focus dans la zone principale.
-  await page.evaluate('document.activeElement && document.activeElement.blur && document.activeElement.blur()');
-  await page.evaluate('document.body.focus()');
+  // Le clavier attend sur le titre de l'écran ouvert (D-1313) : l'essai repart du haut du document.
+  await expect(page.locator('main h1')).toBeFocused();
+  await page.evaluate(`(() => { document.body.tabIndex = -1; document.body.focus(); document.body.removeAttribute('tabindex'); })()`);
   await page.keyboard.press('Tab');
   const lien = page.getByRole('button', { name: 'Aller au contenu' });
   await expect(lien).toBeFocused();

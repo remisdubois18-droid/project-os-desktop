@@ -252,7 +252,7 @@ export function progressTotal(progress: readonly TypeProgress[]): { done: number
 }
 
 /**
- * Phrase d'explication de l'avancement (FUN-N23, D-422), au survol des trois écrans qui le montrent (tableau de bord, portefeuille,
+ * Phrase d'explication de l'avancement (FUN-N23, D-422), dépliée au tableau de bord, au survol ailleurs (portefeuille,
  * liste des projets) : « Avancement : éléments terminés (actions, documents et jalons), parmi ceux qui ne sont pas annulés. Les autres
  * éléments (parties prenantes, marchés…) n'y entrent pas. » (tournure neutre : « éléments » porte l'accord, quel que soit le genre des types).
  */
