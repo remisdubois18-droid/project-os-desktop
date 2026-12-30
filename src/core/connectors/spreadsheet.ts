@@ -39,6 +39,7 @@ import type {
 } from '../contracts/api/connectors';
 import { CONNECTOR_MAX_ROWS, type ConnectorValueChoice } from '../contracts/api/connectors';
 import { formatCount } from '../imports/csv';
+import { typeForItem } from '../procurement/credit-notes';
 import type { ImportWarningCode } from '../contracts/api/imports';
 import type { FieldValues, Item } from '../contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
@@ -318,11 +319,9 @@ function chosen(allowed: ConnectorRowDecision[], proposed: ConnectorRowDecision,
   return requested && allowed.includes(requested) ? requested : proposed;
 }
 
-/** Liens du projet de la synchronisation en cours, par contexte (même règle que `itemLinkedResolver` du service des objets). */
-const PROJECT_LINKS = new WeakMap<ValueContext, readonly LinkedLink[] | undefined>();
+/** Même règle que `itemLinkedResolver` du service des objets. Un objet à créer n'a encore aucun lien : la voie « lien » s'évalue sur une table vide. */
 function linkedOf(ctx: ValueContext, itemId: string | null): LinkedResolver {
-  // Un objet à créer n'a encore aucun lien : la voie « lien » est alors évaluée sur une table vide.
-  return linkedResolver(ctx.def, itemId, { items: ctx.items, links: itemId === null ? [] : PROJECT_LINKS.get(ctx) });
+  return linkedResolver(ctx.def, itemId, { items: ctx.items, links: itemId === null ? [] : ctx.links });
 }
 
 /** Tableau entrant (agenda local ou source d'enregistrements) : rien n'est écrit dans le fichier ni dans la source. */
@@ -334,8 +333,7 @@ export function planSheetSync(input: SheetInput): SheetPlan {
   const incoming = calendarIncoming || input.mode === 'incoming';
   const what = calendarIncoming ? 'Agenda entrant' : 'Source entrante';
   const keyOf = (key: string) => incoming ? key : key.toUpperCase();
-  const ctx: ValueContext = { def, type, items, valueMappings: config.valueMappings, today: input.today, people: input.people, who: input.who };
-  PROJECT_LINKS.set(ctx, input.projectLinks);
+  const ctx: ValueContext = { def, type, items, valueMappings: config.valueMappings, today: input.today, people: input.people, who: input.who, links: input.projectLinks };
   const problems = [...configProblems(def, type, config)];
   if (calendarIncoming && (config.idColumn !== 'UID' || config.fields.some((f) => f.master !== 'file'))) problems.push('Agenda entrant : UID est la clé et le fichier est maître des champs associés.');
   // Source seulement (mode `incoming`) : des liens gardés en empreinte ne se comparent pas sans la clé de la connexion ;
@@ -1028,7 +1026,7 @@ function deletedRow(item: Item, line: number, fileIndex: number, warnings: strin
 
 /** Comparaison à trois points d'une ligne reliée (ou rapprochée à la première synchronisation). */
 function compareRow(
-  ctx: ValueContext,
+  context: ValueContext,
   input: SheetInput,
   item: Item,
   line: number,
@@ -1040,6 +1038,8 @@ function compareRow(
   by: 'link' | 'ref' | 'title',
   notes: { errors: string[]; warnings: string[] } | undefined,
 ): PlannedSheetRow {
+  // Un avoir se lit et s'écrit avec le signe moins (D-1215).
+  const ctx = { ...context, type: typeForItem(context.def, context.type, item.fields) };
   const id = `item:${item.id}`;
   const errors = [...(notes?.errors ?? [])];
   const warnings = [...(notes?.warnings ?? [])];

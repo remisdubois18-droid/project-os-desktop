@@ -187,7 +187,7 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
                       </td>
                       <td>
                         <StateBadge workflow={workflow} state={p.state} />
-                        {p.paidDate && <div className="small muted">payée le {formatDateFr(p.paidDate)}</div>}
+                        {p.paidDate && <div className="small muted">{p.credit ? 'réglé' : 'payée'} le {formatDateFr(p.paidDate)}</div>}
                         {p.installments.length > 0 && (
                           <details className="small" data-invoice="installments">
                             <summary>{plural(p.installments.length, 'paiement partiel', 'paiements partiels')}</summary>

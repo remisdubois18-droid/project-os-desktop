@@ -24,8 +24,9 @@ import { plural } from '../domain/text';
 import { formatMoney, roundAmount } from '../finance/format';
 import { amountRoundings, invoiceAmounts, num, orderPending } from './amounts';
 import { procurementCurrency } from './compute';
+import { isCreditNote, priceCredits, type Billed } from './credit-notes';
 import { installmentsOf, installmentsTotal } from './payments';
-import { convertedIds, trackedCurrency, trackedItems, type Vat } from '../vat';
+import { convertedIds, sumRoundings, trackedCurrency, trackedItems, type Vat, type VatRoundings } from '../vat';
 
 /** `vat` (D-1151) : pièces dans la base du suivi, chacune avec sa propre TVA ; `null` : telles qu'écrites. */
 export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementConfigState, raw: Item[], vat: Vat | null = null): ProcurementBudgetFeed {
@@ -37,7 +38,7 @@ export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementC
   const live = items.filter((i) => !i.deletedAt);
   const byId = new Map(live.map((i) => [i.id, i]));
   const cfgOf = new Map((config.pieces ?? []).filter((c) => c.kind !== 'quote' && findType(def, c.typeKey)).map((c) => [c.typeKey, c]));
-  const lines = new Map<string, { sources: ProcurementFeedSource[]; empty: number; unknown: number; converted: number; byOrder: number; labels: Set<string> }>();
+  const lines = new Map<string, { sources: ProcurementFeedSource[]; empty: number; unknown: number; converted: VatRoundings[]; billed: Billed[]; byOrder: number; labels: Set<string> }>();
   const unattached: ProcurementFeedSource[] = [];
   const unattachedPaid: ProcurementBudgetFeed['unattachedPaid'] = [];
   /** Champ de la ligne d'une pièce, et la ligne non supprimée qu'il désigne. */
@@ -78,8 +79,8 @@ export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementC
       ...(parts.retention > 0 ? [{ ...source, amount: parts.retention, paidDate: isIsoDate(released) ? released : null }] : []),
     ];
     const mine = ownLine(i);
-    const orderId = cfg.kind === 'invoice' && !mine.line && cfg.orderField ? i.fields[cfg.orderField] : undefined;
-    const order = typeof orderId === 'string' ? byId.get(orderId) : undefined;
+    const ordered = cfg.kind === 'invoice' && cfg.orderField ? i.fields[cfg.orderField] : undefined;
+    const order = typeof ordered === 'string' && !mine.line ? byId.get(ordered) : undefined;
     const ofOrder = order && cfgOf.get(order.typeKey)?.kind === 'order' ? ownLine(order) : undefined;
     const line = mine.line ?? ofOrder?.line;
     if (!line) {
@@ -89,11 +90,16 @@ export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementC
       if (cfg.kind === 'invoice' && paid !== 0 && (mine.field || ofOrder?.field)) unattachedPaid.push({ itemId: i.id, amount: paid });
       continue;
     }
-    const entry = lines.get(line.id) ?? { sources: [], empty: 0, unknown: 0, converted: 0, byOrder: 0, labels: new Set<string>() };
+    const entry = lines.get(line.id) ?? { sources: [], empty: 0, unknown: 0, converted: [], billed: [], byOrder: 0, labels: new Set<string>() };
     entry.sources.push(...own);
-    // Montant, acomptes, pénalités, puis chaque somme payée en TTC sur un suivi en HT : autant d'arrondis.
-    if (turned.has(i.id)) entry.converted += amountRoundings(cfg, i.fields);
-    if (vat?.tracked === 'ht') entry.converted += partial.length;
+    // Arrondis : montant, acomptes, pénalités ; tant que le reste n'est pas payé, chaque somme payée en TTC sur un suivi en HT.
+    const written = turned.has(i.id) ? amountRoundings(cfg, i.fields) : 0;
+    if (cfg.kind === 'order') entry.converted.push({ committed: written });
+    else {
+      const apart = parts.retention > 0 && isIsoDate(paid) !== isIsoDate(released) && written > 0 ? 1 : 0;
+      entry.converted.push({ actual: (isIsoDate(paid) ? written : vat?.tracked === 'ht' ? partial.length : 0) + apart, ...(isCreditNote(i.fields) ? { credited: written } : {}) });
+      entry.billed.push({ amount: parts.net ?? 0, credit: isCreditNote(i.fields), orderId: typeof ordered === 'string' ? ordered : null });
+    }
     if (amount === null) entry.empty++;
     if (!mine.line) entry.byOrder++;
     if (cfg.kind === 'invoice' && !cfg.paymentDateField) entry.unknown++;
@@ -120,8 +126,11 @@ export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementC
       `d’après ${[...e.labels].map((x) => `« ${x} »`).join(' et ')} des pièces`,
     ];
     if (e.byOrder) parts.push(plural(e.byOrder, 'facture rattachée par sa commande', 'factures rattachées par leur commande'));
+    const credited = priceCredits(e.billed);
+    if (credited > 0) parts.push(`avoirs qui baissent le prix : ${formatMoney(credited)} ${currency}, ni attendus ni à payer`);
     if (e.empty) parts.push(`${plural(e.empty, 'pièce sans montant comptée', 'pièces sans montant comptées')} pour 0`);
-    return { lineId, committed, actual, paid, paidUnknownCount: e.unknown, ...(e.converted > 0 ? { converted: e.converted } : {}), sources, explanation: `${parts.join(' ; ')}. Montants saisis gardés sur la ligne ; les pièces liées comptent à leur place.` };
+    const converted = sumRoundings(e.converted);
+    return { lineId, committed, actual, paid, paidUnknownCount: e.unknown, ...(converted ? { converted } : {}), ...(credited > 0 ? { credited } : {}), sources, explanation: `${parts.join(' ; ')}. Montants saisis gardés sur la ligne ; les pièces liées comptent à leur place.` };
   });
   out.sort((a, b) => (byId.get(a.lineId)?.ref ?? '').localeCompare(byId.get(b.lineId)?.ref ?? '', 'fr', { numeric: true }));
   unattached.sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
@@ -144,6 +153,7 @@ export function toBudgetExtra(feed: ProcurementBudgetFeed): BudgetExtra {
       paidUnknownCount: l.paidUnknownCount ?? 0,
       explanation: l.explanation,
       ...(l.converted ? { converted: l.converted } : {}),
+      ...(l.credited ? { credited: l.credited } : {}),
       sources: l.sources.map((s) => ({ itemId: s.itemId, kind: s.kind, amount: s.amount, date: s.date ?? null, paidDate: s.paidDate ?? null })),
     };
   }

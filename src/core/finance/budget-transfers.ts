@@ -3,12 +3,12 @@
  * monte celui de la ligne d'arrivée du même montant : le total ne change jamais. Un virement impossible à compter n'est compté d'aucun
  * côté et son motif est donné. Fonction pure.
  */
-import type { BudgetConfig, BudgetLine, BudgetMeasure, BudgetTransfer, BudgetTransfers, BudgetTypeConfig } from '../contracts/api/finance';
+import type { BudgetConfig, BudgetLine, BudgetMeasure, BudgetTransfer, BudgetTransfers, BudgetTypeConfig, VatRoundings } from '../contracts/api/finance';
 import type { FieldValues, Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { findType, stateCategory } from '../domain/method-model';
 import { resolveFinanceConfig } from './config';
-import { exceeds } from '../vat/convert';
+import { exceeds, slackBetween, sumRoundings } from '../vat/convert';
 import { roundAmount } from './format';
 
 const numberIn = (fields: FieldValues, key: string | undefined): number | null => {
@@ -36,8 +36,17 @@ export function plannedOf(cfg: BudgetTypeConfig, fields: FieldValues, transferre
 export const exceedsPlanned = (amount: number | null, planned: number | null, slack = 0): boolean => !!amount && planned !== null && exceeds(amount, planned, slack);
 
 /** Montants d'une ligne au-delà de son prévu, partagés avec le portefeuille. */
-export const lineOverruns = (l: { planned: number | null; committed: number | null; actual: number | null }, slack = 0): Exclude<BudgetMeasure, 'planned'>[] =>
-  (['committed', 'actual'] as const).filter((m) => exceedsPlanned(l[m], l.planned, slack));
+export const lineOverruns = (l: { planned: number | null; committed: number | null; actual: number | null }, roundings?: VatRoundings): Exclude<BudgetMeasure, 'planned'>[] =>
+  (['committed', 'actual'] as const).filter((m) => exceedsPlanned(l[m], l.planned, slackBetween(roundings, 'planned', m)));
+
+/**
+ * Écart que l'arrondi de la TVA explique entre deux totaux de ces lignes (D-1216) : les arrondis des deux mesures, sur les lignes où elles diffèrent.
+ * Une ligne où elles sont égales au centime n'apporte rien à l'écart.
+ */
+export const totalsSlack = <K extends BudgetMeasure | 'forecast'>(lines: readonly (Partial<Record<K, number | null>> & Pick<BudgetLine, 'converted'>)[], a: K, b: K): number => {
+  const r = sumRoundings(lines.filter((l) => (l[a] ?? 0) !== (l[b] ?? 0)).map((l) => l.converted));
+  return slackBetween(r, a, b);
+};
 
 /** Alerte d'une ligne, au tableau et dans l'export. */
 export const lineAlertText = (l: Pick<BudgetLine, 'planned' | 'overruns'>): string | null =>

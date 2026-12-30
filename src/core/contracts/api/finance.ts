@@ -138,6 +138,12 @@ export interface FinanceConfigState {
 export const BUDGET_MEASURES = ['planned', 'committed', 'actual'] as const;
 export type BudgetMeasure = (typeof BUDGET_MEASURES)[number];
 
+/**
+ * D-1216 : de combien de montants convertis d'une base de TVA à l'autre, donc arrondis chacun de leur côté, chaque mesure est faite. Comparer deux
+ * mesures n'admet que leurs deux arrondis. `credited` : les avoirs.
+ */
+export type VatRoundings = Partial<Record<BudgetMeasure | 'forecast' | 'envelope' | 'credited', number>>;
+
 export type BudgetAmounts = Record<BudgetMeasure, number>;
 
 export interface BudgetLine {
@@ -225,8 +231,10 @@ export interface BudgetLine {
   linked?: BudgetLinkedAmounts;
   /** TVA (D-1151) : la ligne est écrite dans l'autre base que celle du suivi ; un montant écrit × ce nombre = le montant montré. */
   vatRatio?: number;
-  /** D-1216 : nombre de montants de la ligne et de ses pièces convertis d'une base de TVA à l'autre, donc arrondis à part ; absent sans conversion. */
-  converted?: number;
+  /** D-1216 : arrondis de TVA de la ligne et de ses pièces, par mesure ; absent sans conversion. */
+  converted?: VatRoundings;
+  /** D-1215 : part du commandé que des avoirs ont rendue : ni attendue, ni à payer, ni prise sur l'enveloppe ; absente sans avoir. */
+  credited?: number;
   /*
    * BAO-8, sous-étape 4c (D-269, D-270) : plusieurs années, répartition prévue, réel par année ; remplis par `computeBudget`
    * à partir de la sous-étape 4c-2, absents avant. Aucun n'entre dans les totaux de la ligne ni du projet.
@@ -305,7 +313,7 @@ export interface BudgetLinkedAmounts {
 export interface BudgetExtra {
   /** D-1219 : factures payées qui ne comptent dans aucune ligne, avec ce qui en est payé. */
   unattachedPaid?: { itemId: string; amount: number }[];
-  lines?: Record<string, { committed?: number; actual?: number; paid?: number; paidUnknownCount?: number; explanation?: string; converted?: number; sources: BudgetLinkedSource[] }>;
+  lines?: Record<string, { committed?: number; actual?: number; paid?: number; paidUnknownCount?: number; explanation?: string; converted?: VatRoundings; credited?: number; sources: BudgetLinkedSource[] }>;
 }
 
 /** BAO-8 : montants de prévision d'un ensemble de lignes non annulées (projet, année ou nature). */
@@ -439,8 +447,8 @@ export interface BudgetSummary {
   /** Écarts : prévu − engagé, prévu − réalisé (positif = marge restante). */
   variances: { committed: number; actual: number };
   envelope: { label: string; value: number | null } | null;
-  /** D-1216 : montants convertis des lignes comptées et de l'enveloppe ; absent sans conversion. */
-  converted?: number;
+  /** D-1216 : arrondis de TVA des lignes comptées et de l'enveloppe, par mesure ; absent sans conversion. */
+  converted?: VatRoundings;
   lines: BudgetLine[];
   byCategory: BudgetGroup[];
   byState: BudgetGroup[];

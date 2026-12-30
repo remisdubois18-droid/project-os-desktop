@@ -2,7 +2,7 @@
  * État d'un objectif et chiffres d'un programme (D-578), calculés à la lecture. Le logiciel compare la mesure à la cible et au temps
  * passé ; il ne juge pas un programme. Un montant inconnu, une autre devise ou un objectif sans mesure est dit, jamais compté pour zéro.
  */
-import { bareCurrency, exceeds, vatSlack } from '../vat';
+import { bareCurrency, exceeds, sumRoundings, vatSlack } from '../vat';
 import type { PortfolioProjectRow } from '../contracts/api/portfolio';
 import type { PortfolioProgram } from '../contracts/api/portfolio-demand';
 import type { GoalMeasure, PortfolioGoal } from '../contracts/api/portfolio-goals';
@@ -153,7 +153,9 @@ export function programFigures(p: PortfolioProgram, rows: readonly PortfolioProj
     };
     const amounts = { planned: sum('planned'), committed: sum('committed'), actual: sum('actual') };
     const most = Math.max(...Object.values(amounts).map((v) => v ?? 0));
-    const slack = vatSlack(known.reduce((n, b) => n + (b.converted ?? 0), 0));
+    // D-1216 : les arrondis du plus grand total seulement ; l'enveloppe du programme, elle, est telle qu'écrite.
+    const converted = sumRoundings(known.map((b) => b.converted));
+    const slack = vatSlack(Math.max(0, ...(['planned', 'committed', 'actual'] as const).filter((m) => amounts[m] === most).map((m) => converted?.[m] ?? 0)));
     return { currency, projects: known.length, amounts, most, over: p.envelope !== null && exceeds(most, p.envelope, slack) ? sumAmounts([most, -p.envelope]) : null };
   };
   const main = totalsIn(usual);

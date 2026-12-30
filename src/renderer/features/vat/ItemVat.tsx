@@ -5,6 +5,7 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { findType } from '../../../core/domain/method-model';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { roundAmount } from '../../../core/finance/format';
+import { isCreditNote } from '../../../core/procurement/credit-notes';
 import { bareCurrency, convertedItem, ITEM_VAT, itemVat, moneyPlans, parentsIn, VAT_BASIS_LABELS, VAT_RATE_MAX, vatOf, vatOfItem, type MoneyPlan, type Vat } from '../../../core/vat';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -114,7 +115,7 @@ function ItemVatDialog({ item, vat, plan, parent, mainLabel, currency, onClose }
         <input id={`${id}-rate`} type="text" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} />
       </FormField>
       {plan.main && (
-        <FormField label={`Montant exact de la TVA (${currency}), facultatif`} htmlFor={`${id}-amount`} error={amountError} hint={`Pour une pièce à plusieurs taux. Compte pour « ${mainLabel ?? 'Montant'} », à la place du taux.`}>
+        <FormField label={`Montant exact de la TVA (${currency}), facultatif`} htmlFor={`${id}-amount`} error={amountError} hint={`Pour une pièce à plusieurs taux. Compte pour « ${mainLabel ?? 'Montant'} », à la place du taux.${isCreditNote(item.fields) ? ' Pour un avoir, elle s’écrit avec le signe moins.' : ''}`}>
           <input id={`${id}-amount`} type="text" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </FormField>
       )}

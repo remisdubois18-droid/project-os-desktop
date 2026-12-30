@@ -995,6 +995,7 @@ Une tâche notée au mauvais endroit, ou qui change de projet, se déplace avec 
 
 - **Ce qui suit** : le titre, les informations que l’autre projet connaît aussi, les dates, les étiquettes, les listes à cocher et les
   dépendances entre les éléments choisis. Un déplacement garde aussi le statut et les cases cochées.
+- **Une facture déplacée** garde ses paiements et sa TVA. Une facture copiée repart à payer.
 - **Ses déroulés** partent aussi, remis en préparation. Lors d’un déplacement, celui qui est déjà lancé ne part pas,
   et l’original des autres reste ici, avec l’élément mis à la corbeille.
 - **Ses réservations** de salles et de matériel suivent un déplacement, à la même heure. Une copie n’en prend pas.
@@ -1092,7 +1093,7 @@ Un projet terminé peut servir de modèle au suivant. La duplication crée un pr
 2. Cliquez sur **Dupliquer un projet…**.
 3. Choisissez le **Projet à dupliquer**. Un projet clôturé ou archivé convient aussi.
 4. Changez au besoin le **Nom du projet neuf**.
-5. Sous **Éléments à dupliquer**, décochez les types inutiles. Tous sont cochés au départ.
+5. Sous **Éléments à dupliquer**, décochez les types inutiles. Tous sont cochés au départ, sauf les factures : dupliquées, elles seraient à payer une seconde fois.
 6. Sous **Dates**, choisissez **Garder les dates**, **Faire commencer le projet le**, **Décaler les dates de** ou **Vider les dates**.
    Avec une date de début, la première date du planning tombe ce jour-là. Les autres suivent, et un jour de travail reste un jour de travail.
 7. Cliquez sur **Dupliquer**, puis sur **Ouvrir le projet**.
@@ -1126,7 +1127,7 @@ Chaque élément repart au **statut de départ** de la méthode, même s’il é
 
 - **Les responsables.** Chaque élément garde la personne inscrite dans le projet d’origine.
   Un nom presque pareil à celui d’une personne de votre liste, à un accent ou une majuscule près, reste vide. Le bilan dit où le choisir.
-- **Les montants.** Les lignes budgétaires, les commandes et les factures sont des types comme les autres. Pour partir d’un budget vide, décochez-les.
+- **Les montants.** Les lignes budgétaires et les commandes sont reprises. Pour partir d’un budget vide, décochez-les.
 - **Les informations de la fiche projet.** Dates et montants restent ceux du projet d’origine. Votre choix sous **Dates** ne vaut que pour les
   éléments et les étapes.
 - **Les dates obligatoires.** Elles ne sont jamais vidées.

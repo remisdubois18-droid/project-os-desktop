@@ -83,7 +83,7 @@ describe('chiffres d’un programme', () => {
     expect(programFigures(program, [row('a', money(10, null)), row('u', money(9000, null, 'USD'))], [], TODAY).over).toBeNull();
   });
   it('un centime d’arrondi de la TVA ne dépasse pas l’enveloppe', () => {
-    const over = (planned: number, converted?: number) => programFigures(program, [row('a', { ...money(planned, null, '€ HT'), ...(converted ? { converted } : {}) })], [], TODAY).over;
+    const over = (planned: number, converted?: number) => programFigures(program, [row('a', { ...money(planned, null, '€ HT'), ...(converted ? { converted: { planned: converted } } : {}) })], [], TODAY).over;
     expect([over(1000.01), over(1000.01, 2), over(1000.02, 2)]).toEqual([0.01, null, 0.02]);
   });
   it('projet clôturé : la synthèse rend ses alertes sans objet, son avancement compte encore', () => {

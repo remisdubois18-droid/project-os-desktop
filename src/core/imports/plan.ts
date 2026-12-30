@@ -27,6 +27,7 @@ import { importTargets, planningRowNumber, statePath, suggestMapping } from './m
 import { formatNumber } from '../domain/number-format';
 import { isAmbiguousSlashDate, isAmbiguousThousands, parseDate, parseNumber, slashDateOrder } from '../domain/values';
 import { isLinkField, linkedIds } from '../domain/link-fields';
+import { typeForItem } from '../procurement/credit-notes';
 import { hierarchyOf, OUTLINE_LEVEL_HEADER, readOutlineLevel } from './hierarchy';
 import { followedPeriods, PLANNING_END_HEADER, PLANNING_PERSON_HEADER, PLANNING_START_HEADER, planningReturn, returnedFields, type Period } from './planning-return';
 import { assignProgress, SUMMARY_HEADER } from './progress';
@@ -428,6 +429,22 @@ export function buildPlan(input: PlanInput): Plan {
         ambiguous = same.map((i) => ({ itemId: i.id, ref: i.ref, title: i.title }));
         warn('ambiguous_title', `${same.length} objets portent déjà ce titre (${same.map((i) => i.ref).join(', ')}) : aucun rapprochement proposé.`);
       }
+    }
+    // Un avoir reconnu (D-1215) : son montant se relit avec le signe moins, que la facture refuse.
+    const own = match && requested !== 'create' ? (known ?? typeItems.find((i) => i.id === match!.itemId)) : undefined;
+    const signed = own ? typeForItem(def, rowType, own.fields) : rowType;
+    if (signed !== rowType) {
+      mapping.forEach((key, ci) => {
+        const at = rowType.fields.findIndex((x) => !x.formula && `field:${x.key}` === key);
+        const [was, now, header] = [rowType.fields[at], signed.fields[at], table.headers[ci]!];
+        if (!was || !now || (was.min === now.min && was.max === now.max)) return;
+        const read = readTargetCell(targetByKey.get(key!)!, now, r.cells[ci]!, { lookupRef, personName });
+        errors.splice(0, errors.length, ...errors.filter((e) => e.column !== header), ...(read.error ? [{ column: header, message: read.error.replace(`« ${now.label} » : `, '') }] : []));
+        delete patch[now.key];
+        if (!read.error && read.value !== null) patch[now.key] = read.value;
+        const cell = cells.find((c) => c.target === key);
+        if (cell) cell.display = read.display;
+      });
     }
     const note = match ? undefined : back.notes.get(index);
     if (note) warn('unknown_ref', note);
