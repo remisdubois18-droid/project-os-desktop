@@ -2,10 +2,11 @@
 import { expect, it } from 'vitest';
 import type { TeamHealthDevice, TeamHealthView } from '../../src/core/contracts/api/team';
 import { bannedWordsIn, MAX_SENTENCE_WORDS, sentencesOf, wordCount } from '../../src/core/ui/lexique';
-import { deviceAdvice, deviceFacts, deviceName, healthSummary, measureText } from '../../src/renderer/features/team/health-texts';
+import { differenceLine, differenceTitle } from '../../src/renderer/features/team/difference-texts';
+import { deviceAdvice, deviceFacts, deviceName, healthSummary, measureText, updateAdvice } from '../../src/renderer/features/team/health-texts';
 
-const poste = (plus: Partial<TeamHealthDevice> = {}): TeamHealthDevice => ({ id: 'a', label: 'Portable', memberName: 'Yann', here: false, removed: false, lastSeenAt: new Date().toISOString(), bytes: 2048, state: 'ok', otherVersionAt: null, ...plus });
-const etat = (plus: Partial<TeamHealthView> = {}): TeamHealthView => ({ place: 'folder', measure: { at: new Date().toISOString(), bytes: 4096, files: 1024 }, rereadAt: new Date().toISOString(), devices: [poste()], expected: 0, ...plus });
+const poste = (plus: Partial<TeamHealthDevice> = {}): TeamHealthDevice => ({ id: 'a', label: 'Portable', memberName: 'Yann', here: false, removed: false, lastSeenAt: new Date().toISOString(), bytes: 2048, state: 'ok', otherVersionAt: null, version: null, update: null, mine: false, comparedAt: null, differs: false, ...plus });
+const etat = (plus: Partial<TeamHealthView> = {}): TeamHealthView => ({ version: '0.10.12', place: 'folder', measure: { at: new Date().toISOString(), bytes: 4096, files: 1024 }, rereadAt: new Date().toISOString(), devices: [poste()], expected: 0, ...plus });
 
 it('rien à regarder, ou quoi', () => {
   expect(healthSummary(etat())).toMatchObject({ ok: true, text: expect.stringContaining('aucun envoi abîmé') });
@@ -50,4 +51,37 @@ it('dit qu’un ordinateur a envoyé avec une autre version, sans dire qu’il n
   expect(bannedWordsIn(conseil)).toEqual([]);
   expect(deviceAdvice(poste(), 'folder')).toBeNull();
   expect(healthSummary(etat({ devices: [autre] })).ok).toBe(true);
+});
+
+it('la version de chacun, et qui doit mettre à jour (D-1361)', () => {
+  const vieux = poste({ version: '0.10.11', update: 'there' });
+  expect(deviceFacts(poste({ version: '0.10.12', bytes: null }))).toMatch(/^vu .+ · version 0\.10\.12$/);
+  const dits = [
+    updateAdvice(vieux, '0.10.12')!,
+    updateAdvice(poste({ update: 'there', otherVersionAt: new Date().toISOString() }), '0.10.12')!,
+    updateAdvice(poste({ version: '0.10.11', update: 'there', mine: true }), '0.10.12')!,
+    updateAdvice(poste({ version: '0.10.13', update: 'here' }), '0.10.12')!,
+    healthSummary(etat({ devices: [vieux, vieux] })).text,
+    healthSummary(etat({ devices: [poste({ update: 'here' })] })).text,
+  ];
+  expect(dits[0]).toBe('Yann doit mettre à jour Project OS : il y a la version 0.10.11, vous avez la 0.10.12.');
+  expect(dits[1]).toBe('Yann doit mettre à jour Project OS : sa version est plus ancienne que la vôtre.');
+  expect(dits[2]).toContain('sur cet autre ordinateur');
+  expect(dits[3]).toContain('où vous lisez ceci');
+  expect(dits[4]).toContain('2 ordinateurs sont à mettre à jour.');
+  expect(dits[5]).toContain('Project OS est à mettre à jour ici.');
+  expect([updateAdvice(poste(), '0.10.12'), deviceAdvice(poste({ update: 'there', otherVersionAt: new Date().toISOString() }), 'folder')]).toEqual([null, null]);
+  for (const dit of dits) {
+    expect(bannedWordsIn(dit), dit).toEqual([]);
+    for (const phrase of sentencesOf(dit)) expect(wordCount(phrase), phrase).toBeLessThanOrEqual(MAX_SENTENCE_WORDS);
+  }
+});
+
+it('un écart entre deux ordinateurs (D-1360)', () => {
+  expect(healthSummary(etat({ devices: [poste({ differs: true })] }))).toEqual({ ok: false, text: 'À regarder : 1 ordinateur ne montre pas la même chose qu’ici.' });
+  const ecart = { deviceId: 'a', label: 'Portable', memberName: 'Yann', projectName: 'Site public', what: ['Tâche ou fiche', 'Case à cocher', 'Commentaire', 'Lien', 'Journal', 'Document'], since: '' };
+  expect(differenceTitle([ecart, { ...ecart, projectName: null }])).toBe('Cet ordinateur et «\u00a0Portable\u00a0» (Yann) ne montrent pas la même chose');
+  expect(differenceTitle([ecart, { ...ecart, deviceId: 'b' }])).toContain('plusieurs autres');
+  expect(differenceLine(ecart, true)).toBe('projet «\u00a0Site public\u00a0» : Tâche ou fiche, Case à cocher, Commentaire, Lien et 2 autres.');
+  expect(differenceLine({ ...ecart, projectName: null, what: ['Méthode'] }, false)).toBe('«\u00a0Portable\u00a0» (Yann), réglages de l’équipe : Méthode.');
 });

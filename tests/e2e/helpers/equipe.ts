@@ -23,7 +23,7 @@ export interface AppelSimule {
 }
 
 /** État du dossier partagé (D-1042) : rien à regarder, sauf si l'essai en dit autrement. */
-const SANTE: TeamHealthView = { place: 'folder', measure: null, rereadAt: null, devices: [], expected: 0 };
+const SANTE: TeamHealthView = { version: '0.0.0', place: 'folder', measure: null, rereadAt: null, devices: [], expected: 0 };
 
 export async function installerEquipe(app: ElectronApplication, reponses: Reponses): Promise<void> {
   await app.evaluate(

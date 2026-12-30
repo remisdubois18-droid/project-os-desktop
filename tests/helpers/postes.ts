@@ -14,9 +14,9 @@ import { teamChangesOf } from '../../src/backend/modules/team/changes/service';
 import { sha256 } from '../../src/backend/util/hash';
 import type { WorkspaceSession } from '../../src/backend/workspace/session';
 import { testEnv, type TestEnv } from './backend';
-import { etat } from './etat-equipe';
+import { empreinte, etat } from './etat-equipe';
 
-export { etat };
+export { empreinte, etat };
 
 export interface Envoi {
   header: TeamHeader;
@@ -136,6 +136,9 @@ export async function partage(...noms: string[]): Promise<{ postes: Poste[]; sco
 export const memeEtat = (liste: readonly Poste[], scope: TeamScope): void => {
   const reference = etat(liste[0]!, scope);
   for (const p of liste.slice(1)) expect(etat(p, scope), p.nom).toEqual(reference);
+  // La comparaison que fait l'application (D-1360) ne voit pas d'écart là où il n'y en a pas.
+  const print = empreinte(liste[0]!, scope);
+  for (const p of liste.slice(1)) expect(empreinte(p, scope), p.nom).toEqual(print);
 };
 
 export const parent = (p: Poste, id: string): string | null => p.s.db.get<{ parent_id: string | null }>('SELECT parent_id FROM items WHERE id = ?', id)!.parent_id;

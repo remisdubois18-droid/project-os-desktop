@@ -34,6 +34,7 @@ import { ELSEWHERE, putLeft, readLeft } from './left-note';
 import { LongTexts } from './long-texts';
 import { firstDifference, lostLots } from './lost-lots';
 import { Citations, fullBudget, ifThere, isLocal, Relay, Taker, type Budget, type MissingLot, type Span, type Taken } from './relay';
+import { SameView } from './same-view';
 import { Sealing } from './sealing';
 import { sealsIn, VERSIONS, VERSIONS_LIMITS } from './versions-note';
 import { timeScopeOf } from './time-scope';
@@ -69,6 +70,8 @@ export class TeamBook implements TeamLedger, TeamLog {
   private readonly relay: Relay;
   private readonly taker = new Taker();
   private readonly sealing: Sealing;
+  /** Ce que les ordinateurs montrent, comparé (D-1360). */
+  readonly same: SameView;
   private relayAt = -Infinity;
   /** D'où repart la recherche des lots cités : une fausse suite ne prend pas la place des autres. */
   private missingFrom = 0;
@@ -128,6 +131,11 @@ export class TeamBook implements TeamLedger, TeamLog {
       current: (scope) => this.currentKey(scope),
       isRenewing: () => this.isRenewing(),
       teamSealed: () => this.syncTeam(),
+    });
+    this.same = new SameView(s, changes, () => {
+      const [identity, state, team] = [this.identity(), this.membership.state(), this.currentTeamKey()];
+      if (!identity || !state || !team || !this.mayPlaceFiles()) return null;
+      return { identity, state, ring: this.ring()!, team, scopes: changes.register.scopes().filter((x) => this.roleIn(state, x.key) === 'read').map((x) => x.scope) };
     });
     changes.whenForked((scope, ref) => this.isVouched(scope, ref));
     this.base = async (fn) => {
@@ -1191,6 +1199,7 @@ export class TeamBook implements TeamLedger, TeamLog {
         this.hooks.filesLeft(left);
       },
       () => this.giveMissing(transport, signal, local),
+      () => this.same.tend(transport, signal, local),
     ]);
   }
 
@@ -1377,7 +1386,10 @@ export class TeamBook implements TeamLedger, TeamLog {
     const devices = state.listDevices().map(({ device }) => device.id);
     return new Set([...this.ring()!.keysOf(TEAM_SCOPE).flatMap((key) => devices.map((id) => contentName(notePlace(identity.teamId, ELSEWHERE, id), key))), ...this.files.receiptNames(devices)]);
   }
-  lookAgain = (): void => void (this.versionsAt = -Infinity);
+  lookAgain = (): void => {
+    this.versionsAt = -Infinity;
+    this.same.soon();
+  };
   gone(): string | null {
     const state = this.membership.state();
     const owner = this.goneDevice === null ? undefined : state?.listComputers().find((d) => !d.removed && d.device.id === this.goneDevice);
