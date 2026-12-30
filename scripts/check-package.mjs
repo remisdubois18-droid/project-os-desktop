@@ -107,16 +107,17 @@ export function testFingerprints(testsDir) {
 export function inspectUnpacked(dir, prints) {
   const problems = [];
   const asarPath = join(dir, 'resources', 'app.asar');
-  if (!existsSync(asarPath)) return [`${dir} : resources/app.asar absent (paquet incomplet ou asar désactivé).`];
+  let fd;
+  try { fd = openSync(asarPath, 'r'); } catch { return [`${dir} : resources/app.asar absent (paquet incomplet ou asar désactivé).`]; }
   let asar;
   try {
     asar = listAsar(asarPath);
   } catch (e) {
+    closeSync(fd);
     return [`app.asar illisible : ${e instanceof Error ? e.message : String(e)}`];
   }
   for (const name of asar.root) if (!ASAR_ROOT.has(name)) problems.push(`app.asar : entrée « ${name} » à la racine (seuls ${[...ASAR_ROOT].join(' et ')} sont attendus).`);
   for (const name of ASAR_ROOT) if (!asar.root.includes(name)) problems.push(`app.asar : « ${name} » absent de la racine (paquet incomplet).`);
-  const fd = openSync(asarPath, 'r');
   try {
     for (const f of asar.files) {
       if (f.path.endsWith('.map')) problems.push(`app.asar : carte de source ${f.path}.`);
@@ -142,9 +143,12 @@ export function inspectUnpacked(dir, prints) {
       problems.push(`${posix(relative(dir, f))} : lien symbolique (non suivi ; un paquet n'en contient pas).`);
       continue;
     }
-    if (f === asarPath || statSync(f).size < MIN_COMPARED) continue;
-    const hit = prints.get(sha256(readFileSync(f)));
-    if (hit && mppTexts.get(f) !== sha256(readFileSync(f)) && verifiedFormatFiles.get(resolvePackageDir(dir))?.get(f) !== sha256(readFileSync(f))) problems.push(`${posix(relative(dir, f))} a le contenu de ${hit}.`);
+    if (f === asarPath) continue;
+    const bytes = readFileSync(f);
+    if (bytes.length < MIN_COMPARED) continue;
+    const print = sha256(bytes);
+    const hit = prints.get(print);
+    if (hit && mppTexts.get(f) !== print && verifiedFormatFiles.get(resolvePackageDir(dir))?.get(f) !== print) problems.push(`${posix(relative(dir, f))} a le contenu de ${hit}.`);
   }
   // extraResources (SEC-H-3). `win` : paquet Windows (exécutable `.exe` à la racine) — le runtime sherpa-onnx y est
   // embarqué par les extraResources de la clé `win:` et la transcription n'existe pas sans lui. Le moteur est exigé
@@ -327,10 +331,11 @@ const ODB_HASH = /^[a-f0-9]{64}$/;
 function readOdbResource(path, max, label) {
   let fd;
   try {
+    // Le nom se contrôle après l'ouverture : il doit encore désigner ce fichier, et pas un lien.
+    fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0), 0o600);
+    const info = fstatSync(fd);
     const entry = lstatSync(path);
     if (!entry.isFile() || entry.isSymbolicLink()) throw new Error('not regular');
-    fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
-    const info = fstatSync(fd);
     if (!info.isFile() || info.dev !== entry.dev || info.ino !== entry.ino) throw new Error('changed type');
     if (info.size === 0 || info.size > max) throw new Error('size');
     const bytes = Buffer.alloc(info.size + 1);
@@ -544,10 +549,13 @@ export function inspectMppComponent(dir, required = false) {
 export const FREE_SOFTWARE_NOTICE = 'LOGICIELS-LIBRES.txt';
 export function inspectFreeSoftwareNotice(resourcesDir, required = false) {
   const f = join(resourcesDir, FREE_SOFTWARE_NOTICE);
-  if (!existsSync(f)) return required ? [`${FREE_SOFTWARE_NOTICE} : avis des logiciels libres absent du paquet Windows (sources et droits LGPL, D-361).`] : [];
-  if (!lstatSync(f).isFile() || lstatSync(f).isSymbolicLink()) return [`${FREE_SOFTWARE_NOTICE} : fichier ordinaire attendu.`];
+  const delivered = readRegularFile(f);
+  if (!delivered) {
+    if (lstatSync(f, { throwIfNoEntry: false })) return [`${FREE_SOFTWARE_NOTICE} : fichier ordinaire attendu.`];
+    return required ? [`${FREE_SOFTWARE_NOTICE} : avis des logiciels libres absent du paquet Windows (sources et droits LGPL, D-361).`] : [];
+  }
   const expected = readFileSync(fileURLToPath(new URL(`../resources/${FREE_SOFTWARE_NOTICE}`, import.meta.url)));
-  return readFileSync(f).equals(expected) ? [] : [`${FREE_SOFTWARE_NOTICE} : contenu différent de resources/${FREE_SOFTWARE_NOTICE} du dépôt.`];
+  return delivered.equals(expected) ? [] : [`${FREE_SOFTWARE_NOTICE} : contenu différent de resources/${FREE_SOFTWARE_NOTICE} du dépôt.`];
 }
 
 /** Licence de Project OS (D-1252) : à la racine de `resources`, au contenu exact de `LICENSE` du dépôt, dans tout paquet réel. */
@@ -566,7 +574,7 @@ const NOTICE_OR_MANIFEST = /\.(txt|json)$|(^|\/)LICENSE$/i;
 function readRegularFile(path) {
   let fd;
   try { fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0)); } catch { return null; }
-  try { return fstatSync(fd).isFile() ? readFileSync(fd) : null; } finally { closeSync(fd); }
+  try { return fstatSync(fd).isFile() && !lstatSync(path).isSymbolicLink() ? readFileSync(fd) : null; } finally { closeSync(fd); }
 }
 
 /**
@@ -668,8 +676,9 @@ export function inspectExtraResources(dir, { win = false, required = false, mode
     const dirModel = join(engine, 'models', 'whisper-small');
     for (const f of MODEL_FILES) {
       const p = join(dirModel, f.name);
-      if (!existsSync(p) || !statSync(p).isFile()) problems.push(`resources/engine/models/whisper-small/${f.name} : fichier du modèle absent (installateur complet).`);
-      else if (statSync(p).size !== f.bytes || sha256(readFileSync(p)) !== f.sha256) problems.push(`resources/engine/models/whisper-small/${f.name} : taille ou empreinte différente du modèle attendu.`);
+      const bytes = readRegularFile(p);
+      if (!bytes) problems.push(`resources/engine/models/whisper-small/${f.name} : fichier du modèle absent (installateur complet).`);
+      else if (bytes.length !== f.bytes || sha256(bytes) !== f.sha256) problems.push(`resources/engine/models/whisper-small/${f.name} : taille ou empreinte différente du modèle attendu.`);
     }
     if (existsSync(join(engine, 'models'))) {
       const expected = new Set(MODEL_FILES.map((f) => `models/whisper-small/${f.name}`));
