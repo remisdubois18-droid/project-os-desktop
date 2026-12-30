@@ -39,6 +39,7 @@ const REPERES_DU_GUIDE = new Set([
   'Du côté de la personne :',
   'Les passages manqués.',
   'Pour changer d’avis',
+  'D’où part la durée',
   'Pour vérifier le moteur',
   'Proposer une action ou une exigence',
   'Retrouver un enregistrement coupé.',
@@ -49,7 +50,7 @@ const REPERES_DU_GUIDE = new Set([
   'Sondage nominatif',
   'Sondage nominatif.',
   'Trois précautions :',
-  '12 mois (proposé)',
+  '6 mois après le compte rendu (proposé)',
 ]);
 
 /** Exemples écrits à titre d'illustration (rapport calculé, valeur de l'essai) et titre du guide cité par lui-même : jamais recopiés d'un écran. */

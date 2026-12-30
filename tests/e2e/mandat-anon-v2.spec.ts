@@ -157,7 +157,7 @@ test('COPIL publié, transcription effacée par la conservation, rôles du proje
     await rule.getByLabel('Durée (jours) — vide : aucune règle').fill('1');
     await rule.getByLabel('Justification (finalité)').fill('Transcription utile jusqu’au compte rendu');
     await rule.getByRole('button', { name: 'Enregistrer la règle' }).click();
-    await expect(page.locator('[data-retention="transcript"]')).toContainText('1 jour — « Transcription utile jusqu’au compte rendu »');
+    await expect(page.locator('[data-retention="transcript"]')).toContainText('1 jour après le compte rendu — « Transcription utile jusqu’au compte rendu »');
     // Panne (donnée pas encore échue) : l'aperçu ne propose rien à supprimer.
     await page.locator('[data-retention="transcript"]').getByRole('button', { name: 'Aperçu de ce qui serait supprimé' }).click();
     await expect(page.getByLabel('Aperçu de la conservation : Transcriptions')).toContainText('Rien ne serait supprimé maintenant.');
