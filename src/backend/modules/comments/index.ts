@@ -19,7 +19,7 @@ function createCommentHandlers(ctx: ModuleContext): Handlers<keyof CommentApi & 
     'comment.add': (p) => c().add(p.itemId, p.text, p.place, p.replyTo),
     'comment.edit': (p) => c().edit(p.id, p.text),
     'comment.remove': (p) => c().remove(p.id),
-    'comment.settle': (p) => c().settle(p.id, p.settled),
+    'comment.settle': (p) => c().settle(p.id, p.settled, p.from),
     'comment.counts': (p) => c().counts(p.projectId),
   };
 }

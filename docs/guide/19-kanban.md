@@ -816,11 +816,13 @@ Vous pouvez modifier ou supprimer vos propres commentaires, pas ceux des autres.
 
 - **Répondre** range votre texte sous le commentaire. Une réponse à une réponse va au même endroit.
 - **Réglé** replie le commentaire et ses réponses en une seule ligne. Un clic sur cette ligne montre tout, avec qui l’a réglé et quand.
-- **Rouvrir** remet le commentaire comme avant. Une nouvelle réponse le rouvre aussi. Pour répondre à un commentaire réglé, rouvrez-le d’abord.
+- **Rouvrir** remet le commentaire comme avant. Pour répondre à un commentaire réglé, rouvrez-le d’abord.
+- Une réponse que la personne n’avait pas lue en le réglant le rouvre toute seule. Rien ne reste caché.
 
 **À savoir :**
 
 - Toute personne qui peut commenter peut marquer comme réglé et rouvrir. Rien n’est supprimé.
+- **« Ce commentaire a changé entre-temps » ?** Une réponse vient d’arriver. Lisez-la, puis recommencez si besoin.
 - Le nombre affiché sur la carte compte tous les commentaires, avec les réponses et ceux qui sont réglés. Seuls les supprimés n’y sont pas.
 - Si un commentaire est supprimé, ses réponses restent, sous la ligne « Commentaire supprimé par… ».
 

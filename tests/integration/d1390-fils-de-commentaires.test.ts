@@ -8,24 +8,29 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { computeForYou } from '../../src/core/activity';
 import { newId } from '../../src/core/domain/ids';
-import { commentGroups, threadRoots, threadSettled, type ThreadMember } from '../../src/core/domain/card-notes';
+import { commentGroups, settledIds, threadRoots, threadSettled, threadView, type ThreadMember } from '../../src/core/domain/card-notes';
 import { simpleMethod } from '../../src/core/methods/builtin';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { admet, ana, equipeAssemblee, membre, ordinateur, parFichier, profil, projetPartage, soi, tour } from '../helpers/equipe-assemblee';
 import { fermerPostes, partage, type Envoi } from '../helpers/postes';
 
 describe('ranger et régler, sans base', () => {
-  const m = (id: string, parentId: string | null = null, createdAt = '1', deletedAt: string | null = null): ThreadMember => ({ id, parentId, createdAt, deletedAt });
+  const m = (id: string, parentId: string | null = null, deletedAt: string | null = null): ThreadMember => ({ id, parentId, deletedAt });
   it('un seul niveau ; parent absent, soi-même ou en rond : à la première place, jamais caché', () => {
     expect([...threadRoots([m('a'), m('b', 'a'), m('c', 'b'), m('d', 'absent')])]).toEqual([['a', 'a'], ['b', 'a'], ['c', 'a'], ['d', 'd']]);
     expect([...threadRoots([m('x', 'x'), m('y', 'z'), m('z', 'y')])]).toEqual([['x', 'x'], ['y', 'y'], ['z', 'z']]);
   });
-  it('réglé, sauf si une réponse est venue après ou si tout est supprimé', () => {
-    expect(threadSettled([m('a'), m('b', 'a', '2')], '2')).toBe(true);
-    expect(threadSettled([m('a'), m('b', 'a', '3')], '2')).toBe(false);
-    expect(threadSettled([m('a'), m('b', 'a', '3', '4')], '2')).toBe(true);
-    expect(threadSettled([m('a', null, '1', '2')], '3')).toBe(false);
+  it('réglé, sauf si une réponse n’était pas lue ou si tout est supprimé', () => {
+    expect(threadSettled([m('a'), m('b', 'a')], ['a', 'b'])).toBe(true);
+    expect(threadSettled([m('a'), m('b', 'a')], ['a'])).toBe(false);
+    expect(threadSettled([m('a'), m('b', 'a', '4')], ['a'])).toBe(true);
+    expect(threadSettled([m('a', null, '2')], ['a'])).toBe(false);
     expect(threadSettled([m('a')], null)).toBe(false);
+    // Une réponse lue puis retirée ne compense pas une réponse jamais lue.
+    expect(threadSettled([m('a'), m('c', 'a')], ['a', 'b'])).toBe(false);
+  });
+  it('une liste illisible ne cache rien', () => {
+    expect([null, '["a",3]', '{}', 'x'].map(settledIds)).toEqual([null, ['a'], [], []]);
   });
   it('chaque commentaire se montre une fois, dans l’ordre', () => {
     const groups = commentGroups([{ id: 'a' }, { id: 'b' }, { id: 'c', replyTo: 'a' }, { id: 'd', replyTo: 'absent' }, { id: 'e', replyTo: 'a' }, { id: 'f', replyTo: 'c' }]);
@@ -112,12 +117,36 @@ describe('un ordinateur', () => {
     expect((await app.call('comment.settle', { id: premier.id, settled: true })).comments[0]).toHaveProperty('settled');
   });
 
-  it('une réponse datée en avance par un autre ordinateur n’empêche pas de régler après l’avoir lue', async () => {
+  it('l’heure d’un autre ordinateur ne compte pas : une réponse lue se règle, même datée en avance', async () => {
     const premier = await ecrire('Quel modèle ?');
     const une = await ecrire('Le petit', premier.id);
     app.requireSession().db.run("UPDATE card_comments SET created_at = '2099-01-01T00:00:00.000Z' WHERE id = ?", une.id);
     const [racine] = (await app.call('comment.settle', { id: premier.id, settled: true })).comments;
     expect(racine!.settled!.at < '2099').toBe(true);
+  });
+
+  it('un geste dit ce que la personne lisait : changé depuis, il est refusé et rien ne s’écrit', async () => {
+    const premier = await ecrire('Quel modèle ?');
+    const lu = async () => threadView(await lire(), premier.id);
+    const vide = await lu();
+    await ecrire('Le petit', premier.id);
+    await expect(app.call('comment.settle', { id: premier.id, settled: true, from: vide })).rejects.toMatchObject({ code: 'CONFLICT', message: 'Ce commentaire a changé entre-temps : relisez-le avant de le marquer comme réglé.' });
+    expect((await lire())[0]).not.toHaveProperty('settled');
+    await app.call('comment.settle', { id: premier.id, settled: true, from: await lu() });
+    const regle = await lu();
+    expect(regle.settledAt).not.toBeNull();
+    // Rouvert, une réponse arrive, puis « Annuler » : le fil ne se referme pas sur elle.
+    const rouvert = threadView((await app.call('comment.settle', { id: premier.id, settled: false, from: regle })).comments, premier.id);
+    expect(rouvert).toEqual({ settledAt: null, ids: regle.ids });
+    await ecrire('Attends', premier.id);
+    await expect(app.call('comment.settle', { id: premier.id, settled: true, from: rouvert })).rejects.toMatchObject({ code: 'CONFLICT' });
+    // Réglé, puis rouvert par une réponse : « Annuler » n'a plus rien à défaire, et ne s'en plaint pas.
+    const encore = threadView((await app.call('comment.settle', { id: premier.id, settled: true })).comments, premier.id);
+    await ecrire('Encore', premier.id);
+    expect((await app.call('comment.settle', { id: premier.id, settled: false, from: encore })).comments[0]).not.toHaveProperty('settled');
+    // Réglé de nouveau, autrement : l'annulation d'avant ne le rouvre pas.
+    await app.call('comment.settle', { id: premier.id, settled: true });
+    await expect(app.call('comment.settle', { id: premier.id, settled: false, from: encore })).rejects.toMatchObject({ code: 'CONFLICT', message: 'Ce commentaire a changé entre-temps : relisez-le avant de le rouvrir.' });
   });
 
   it('un commentaire supprimé garde ses réponses sous sa ligne ; on y répond encore ; tout supprimé, rien n’est à régler', async () => {
@@ -235,15 +264,40 @@ describe('équipe', () => {
     expect((await vue(bo, itemId))[0]).toEqual(['Quel modèle ?', null, null]);
   }, 120_000);
 
-  it('réglé ici pendant une réponse là-bas : le fil reste ouvert chez les deux, la réponse ne se manque pas', async () => {
+  it.each([['avant', false], ['après', true]])('réglé ici pendant une réponse là-bas, écrite %s : le fil reste ouvert chez les deux, la réponse ne se manque pas', async (_quand, after) => {
     const { bo, fiche: itemId } = await projetPartage();
     const premier = (await ana.call('comment.add', { itemId, text: 'Quel modèle ?' })).comments[0]!;
     await tour(ana, bo);
-    await ana.call('comment.settle', { id: premier.id, settled: true });
+    const regler = () => ana.call('comment.settle', { id: premier.id, settled: true });
+    if (after) await regler();
     await new Promise((fait) => setTimeout(fait, 5));
     await bo.call('comment.add', { itemId, text: 'Attends', replyTo: premier.id });
+    await new Promise((fait) => setTimeout(fait, 5));
+    if (!after) await regler();
     await tour(ana, bo, ana, bo);
     for (const o of [ana, bo]) expect(await vue(o, itemId), o.nom).toEqual([['Quel modèle ?', null, null], ['Attends', premier.id, null]]);
+    // Lue, elle se règle avec le reste.
+    await regler();
+    await tour(ana, bo, ana, bo);
+    for (const o of [ana, bo]) expect((await vue(o, itemId))[0], o.nom).toEqual(['Quel modèle ?', null, 'Ana']);
+  }, 120_000);
+
+  it('une réponse prévient l’auteur du commentaire et ceux qui y ont répondu, chacun avec ses mots', async () => {
+    const { bo, fiche: itemId, projet } = await projetPartage();
+    const premier = (await ana.call('comment.add', { itemId, text: 'Quel modèle ?' })).comments[0]!;
+    await tour(ana, bo);
+    await bo.call('comment.add', { itemId, text: 'Le petit', replyTo: premier.id });
+    await tour(bo, ana);
+    await ana.call('comment.add', { itemId, text: 'D’accord', replyTo: premier.id });
+    await tour(ana, bo);
+    const pour = async (o: typeof ana, seulement?: string) => {
+      const events = (await o.call('history.list', { projectId: projet, limit: 200 })).filter((e) => seulement === undefined || e.actorName === seulement);
+      return computeForYou([{ id: projet, name: 'Site', definition: simpleMethod, events }], { actorId: o.s.actor.id, name: o.nom }, []).lines.filter((l) => l.kind === 'reply').map((l) => [l.by, l.alsoReplied ?? false]);
+    };
+    expect(await pour(ana)).toEqual([['Bo', false]]);
+    expect(await pour(bo)).toEqual([['Ana', true]]);
+    // Sa propre réponse n'est plus parmi ce qui est lu : la nouvelle réponse le nomme quand même.
+    expect(await pour(bo, 'Ana')).toEqual([['Ana', true]]);
   }, 120_000);
 
   it('réglé par les deux en même temps, ou réglé et rouvert : même état partout, aucun désaccord à trancher', async () => {
@@ -263,6 +317,32 @@ describe('équipe', () => {
       expect(o.s.db.all("SELECT * FROM team_ops WHERE state = 'refused'"), o.nom).toEqual([]);
     }
     expect(soi(bo).device_id).not.toBe(soi(ana).device_id);
+  }, 120_000);
+
+  it('réglé en même temps sans avoir lu la même chose : ouvert partout tant qu’une réponse n’est pas lue, et rien à trancher', async () => {
+    const { bo, fiche: itemId } = await projetPartage();
+    const premier = (await ana.call('comment.add', { itemId, text: 'Quel modèle ?' })).comments[0]!;
+    await tour(ana, bo);
+    for (const [o, text] of [[ana, 'Le petit'], [bo, 'Le grand']] as const) {
+      await o.call('comment.add', { itemId, text, replyTo: premier.id });
+      await o.call('comment.settle', { id: premier.id, settled: true });
+    }
+    await tour(ana, bo, ana, bo);
+    const rienATrancher = async () => {
+      for (const o of [ana, bo]) {
+        expect(o.s.db.all('SELECT * FROM team_conflicts'), o.nom).toEqual([]);
+        expect((await o.call('team.review', {})).total, o.nom).toBe(0);
+      }
+    };
+    for (const o of [ana, bo]) expect((await vue(o, itemId)).map((v) => v[2]), o.nom).toEqual([null, null, null]);
+    await rienATrancher();
+    // Ana le règle après avoir tout lu, pendant que Bo le règle puis le rouvre.
+    await ana.call('comment.settle', { id: premier.id, settled: true });
+    await bo.call('comment.settle', { id: premier.id, settled: true });
+    await bo.call('comment.settle', { id: premier.id, settled: false });
+    await tour(ana, bo, ana, bo);
+    expect(await vue(ana, itemId)).toEqual(await vue(bo, itemId));
+    await rienATrancher();
   }, 120_000);
 
   it('commentaire supprimé ici pendant une réponse là-bas : la réponse arrive sous la ligne « supprimé »', async () => {

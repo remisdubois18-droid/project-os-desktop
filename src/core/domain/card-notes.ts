@@ -66,7 +66,6 @@ export interface ThreadMember {
   id: string;
   /** Commentaire auquel il répond, tel qu'il est gardé. */
   parentId: string | null;
-  createdAt: string;
   deletedAt: string | null;
 }
 
@@ -93,13 +92,38 @@ export function threadRoots(members: readonly ThreadMember[]): Map<string, strin
   return roots;
 }
 
+/** Commentaires d'un fil qui se lisent encore. */
+export const livingIds = (members: readonly { id: string; deletedAt: string | null }[]): string[] => members.flatMap((m) => (m.deletedAt === null ? [m.id] : [])).sort();
+
+/** Commentaires que lisait la personne qui a réglé le fil, tels qu'ils sont gardés. Contenu illisible : elle n'en lisait aucun. */
+export function settledIds(kept: string | null): string[] | null {
+  if (kept === null) return null;
+  try {
+    const ids = JSON.parse(kept) as unknown;
+    return Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
 /**
- * Le fil est-il réglé ? Une réponse écrite après le rouvre, même faite au même moment sur un autre ordinateur : personne ne doit la manquer. Un fil
- * dont tout est supprimé n'est plus réglé, il ne reste rien à replier.
+ * Le fil est-il réglé ? `known` : les commentaires que lisait la personne qui l'a réglé. Un autre le rouvre dès qu'il arrive, quelle que soit l'heure
+ * des ordinateurs : personne ne doit le manquer. Un fil dont tout est supprimé n'est plus réglé, il ne reste rien à replier.
  */
-export function threadSettled(members: readonly ThreadMember[], settledAt: string | null): boolean {
-  const living = members.filter((m) => m.deletedAt === null);
-  return settledAt !== null && living.length > 0 && living.every((m) => m.createdAt <= settledAt);
+export function threadSettled(members: readonly ThreadMember[], known: readonly string[] | null): boolean {
+  const living = livingIds(members);
+  return known !== null && living.length > 0 && living.every((id) => known.includes(id));
+}
+
+export const threadChangedMessage = (settled: boolean): string => `Ce commentaire a changé entre-temps : relisez-le avant de le ${settled ? 'marquer comme réglé' : 'rouvrir'}.`;
+
+/** Ce que la personne lit d'un fil : réglé quand, et avec quels commentaires. Un geste qui le dit est refusé si le fil a changé. */
+export interface ThreadView {
+  settledAt: string | null;
+  ids: string[];
+}
+export function threadView(comments: readonly { id: string; deletedAt: string | null; replyTo?: string; settled?: { at: string } }[], rootId: string): ThreadView {
+  return { settledAt: comments.find((c) => c.id === rootId)?.settled?.at ?? null, ids: livingIds(comments.filter((c) => c.id === rootId || c.replyTo === rootId)) };
 }
 
 /** Fils dans l'ordre où ils ont commencé, chacun avec ses réponses dans l'ordre où elles sont écrites. */
