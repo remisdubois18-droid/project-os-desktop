@@ -141,7 +141,13 @@ function Traces([string]$titre) {
   }
   foreach ($r in 'HKCU\Software') { foreach ($m in 'Project OS', 'project-os', 'projectos') { reg.exe query $r /f $m /s 2>$null | Where-Object { $_ -match '\S' -and $_ -notmatch 'End of search' } | Select-Object -First 14 | ForEach-Object { Dire "  reg($m) $_" } } }
 }
-function Scenario([string]$nom, [scriptblock]$b) { Write-Host "::group::$nom"; Dire "==== $nom"; try { & $b } catch { Dire "ERREUR DU SCRIPT : $_ $($_.InvocationInfo.PositionMessage)" }; FermerAppli; Write-Host '::endgroup::' }
+# Machine jetable : retire ce qu'un scénario précédent a laissé (installateur encore ouvert, installation).
+function TableRase {
+  Get-Process | Where-Object { $_.ProcessName -like 'Project-OS-Setup*' -or $_.ProcessName -in 'Un_A', 'old-uninstaller' } | Stop-Process -Force -EA SilentlyContinue
+  FermerAppli
+  foreach ($h in 'HKCU', 'HKLM') { foreach ($k in Get-ChildItem "${h}:\Software\Microsoft\Windows\CurrentVersion\Uninstall" -EA SilentlyContinue) { if ((Get-ItemProperty $k.PSPath).DisplayName -like 'Project OS*') { $d = (Get-ItemProperty "${h}:\Software\$($k.PSChildName)").InstallLocation; $null = Desinstaller $d } } }
+}
+function Scenario([string]$nom, [scriptblock]$b) { Write-Host "::group::$nom"; if ($script:Raser) { TableRase }; Dire "==== $nom"; try { & $b } catch { Dire "ERREUR DU SCRIPT : $_ $($_.InvocationInfo.PositionMessage)" }; FermerAppli; Write-Host '::endgroup::' }
 Dire "avant : $Avant"
 Dire "après : $Apres"
 Get-Process SystemPropertiesPerformance -EA SilentlyContinue | Stop-Process -Force
