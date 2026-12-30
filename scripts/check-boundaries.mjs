@@ -45,6 +45,7 @@ const DECLARED_EXCEPTIONS = [
   { from: 'backend/modules/analyses/export-pdf.ts', to: 'backend/modules/documents/charter.ts', names: ['charterPrint'] },
   { from: 'backend/modules/finance/budget-export.ts', to: 'backend/modules/documents/charter.ts', names: ['charterPrint'] },
   { from: 'backend/modules/meetings/briefing-export.ts', to: 'backend/modules/documents/charter.ts', names: ['charterPrint'] },
+  { from: 'backend/modules/meetings/minutes-export.ts', to: 'backend/modules/documents/charter.ts', names: ['charterHeads', 'charterPrint'] },
   // D-1073 : séparation des voix, par le même moteur du poste (une seule tâche à la fois) ; aucun envoi.
   { from: 'backend/modules/recordings/service-voices.ts', to: 'backend/modules/providers/localEngine.ts', names: ['LocalSttError', 'runVoiceSeparation'] },
   { from: 'backend/modules/reports/service.ts', to: 'backend/modules/documents/charter.ts', names: ['charterDeck', 'charterPrint'] },

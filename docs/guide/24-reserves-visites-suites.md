@@ -50,6 +50,8 @@ Un repère vaut pour la version du plan où il a été posé. Si le plan change,
 2. Cliquez à l’endroit du défaut, écrivez son titre, puis faites **Entrée**.
 3. Recommencez pour le défaut suivant. À la fin, cliquez sur **Terminer**.
 
+Un plan détaillé se lit mal en petit ? Cliquez sur **Agrandir**, jusqu’à 400 %, puis faites défiler le plan. **Réduire** revient en arrière.
+
 **Remplir toute la fiche…** ouvre la fiche complète, avec l’endroit déjà placé. Depuis une visite, chaque réserve lui est reliée.
 
 ### Contrôler une liste de points
@@ -89,6 +91,7 @@ Vous partez avec une page à remplir sur place, même sans réseau, puis vous ra
 **À savoir :**
 
 - Reprendre deux fois le même fichier n’ajoute rien en double.
+- Si une réserve ressemble à une autre encore à lever, au même endroit, la relecture vous le dit. Décochez-la si c’est la même, par exemple notée par deux téléphones.
 - Gardez une seule page ouverte. Si elle l’est deux fois, celle qui n’a pas les dernières notes vous laisse choisir lesquelles garder.
 - Une entreprise ou un lieu que le projet ne connaît pas n’est pas créé. La relecture vous le dit, et vous le choisissez dans la fiche.
 - La page et le fichier de notes ne sont pas protégés : toute personne qui les a peut les lire.
@@ -108,7 +111,9 @@ Si votre méthode réserve ce geste à une personne, la fiche s’ouvre à la pl
 2. Choisissez **PDF**, avec ou sans les photos, ou **Excel**.
 3. Cliquez sur le bouton d’export et choisissez où ranger le fichier.
 
-Le compte rendu donne les réserves vues ce jour-là, puis les autres réserves à lever.
+Le compte rendu donne les réserves vues ce jour-là, puis les autres réserves à lever. Les photos se suivent par trois, sous leur réserve.
+
+Pour écrire une phrase sous une photo, ouvrez **Légendes des photos** avant l’export. Sans cela, un nom de fichier parlant sert de légende, par exemple « joint du quai.jpg ».
 
 **À savoir :**
 
