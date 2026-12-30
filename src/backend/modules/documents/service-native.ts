@@ -38,6 +38,7 @@ import type { VersionRow } from './service-support';
 import { DocumentSync } from './service-sync';
 import { DocumentShelving } from './shelves';
 import { removeWhatCan, temporaryFolder } from '../../util/private-dir';
+import { markAiFile } from '../../workspace/ai-mark';
 
 const PAGE_EXTENSION = '.docx';
 const emptyFile = () => new PosError('VALIDATION', 'Ce fichier est vide.');
@@ -341,7 +342,7 @@ export abstract class DocumentNative extends DocumentSync {
           if (!src.package) throw new PosError('VALIDATION', `${src.refusal ?? 'Cette version ne se modifie pas dans Project OS.'} Rien n’a été enregistré.`);
           const { doc, body } = src.package;
           const offered = offerPictures(body.parts, p.blocks, p.pictures ?? [], () => this.otherPackages(c.item.id, sourceRow.id));
-          content = this.nativePackage(src.package, nativeDocumentXml(doc, body, applyNativeEdits(body, p.blocks, live)), offered);
+          content = markAiFile(this.s, this.nativePackage(src.package, nativeDocumentXml(doc, body, applyNativeEdits(body, p.blocks, live)), offered));
           if (offered.length > 0) assertPageSize(content);
         } else {
           // D-288 (Doc-G) : paquet de la version de départ dont seules les parties touchées sont réécrites (adaptateur).
@@ -349,7 +350,7 @@ export abstract class DocumentNative extends DocumentSync {
           const src = this.nativeOffice(c.item.id, sourceRow.id);
           if (!src.entries) throw new PosError('VALIDATION', `${src.refusal ?? 'Cette version ne se modifie pas dans Project OS.'} Rien n’a été enregistré.`);
           const edited = ext === '.pptx' ? editNativeSlides(src.entries, p.slides ?? [], p.slideOrder) : editNativeWorkbook(src.entries, p.cells ?? []);
-          content = packageBytes(edited, ['[Content_Types].xml']);
+          content = markAiFile(this.s, packageBytes(edited, ['[Content_Types].xml']));
         }
         const text = this.nativeText(content, ext);
         const origin = merged
@@ -401,7 +402,7 @@ export abstract class DocumentNative extends DocumentSync {
   createPage(p: { projectId: string; typeKey: string; title: string; fields?: FieldValues | undefined; blocks?: NativeEditBlock[] | undefined; pictures?: NativePictureInput[] | undefined; folderId?: string | undefined }, live: LiveWrite | null = null): DocumentDetail {
     const written: string[] = [];
     try {
-      const content = this.newWordPage([{ kind: 'title', text: p.title }, ...(p.blocks ?? [{ kind: 'text' as const, text: '' }])], live, p.pictures);
+      const content = markAiFile(this.s, this.newWordPage([{ kind: 'title', text: p.title }, ...(p.blocks ?? [{ kind: 'text' as const, text: '' }])], live, p.pictures));
       if (p.pictures?.length) assertPageSize(content);
       const text = this.nativeText(content, PAGE_EXTENSION);
       const id = this.inOneInstant(() => {
@@ -445,7 +446,7 @@ export abstract class DocumentNative extends DocumentSync {
     const body = this.nativeSource(documentId, doc.versionId).package?.body.blocks ?? [];
     const blocks = doc.blocks.map((b, i) => (b.kind === 'locked' && body[i] ? { ...b, preview: lockedFullText(body[i]) } : b));
     const bytes = format === 'odt'
-      ? packageBytes(pageOdtParts(doc.title, blocks, doc.pictures).map((p) => ({ name: p.name, data: p.base64 === undefined ? Buffer.from(p.text, 'utf8') : Buffer.from(p.base64, 'base64') })), ['mimetype'], ['mimetype'])
+      ? markAiFile(this.s, packageBytes(pageOdtParts(doc.title, blocks, doc.pictures).map((p) => ({ name: p.name, data: p.base64 === undefined ? Buffer.from(p.text, 'utf8') : Buffer.from(p.base64, 'base64') })), ['mimetype'], ['mimetype']))
       : Buffer.from((format === 'html' ? pageHtml : format === 'md' ? pageMarkdown : pageText)(doc.title, blocks, doc.pictures), 'utf8');
     return { version: doc.version, bytes, losses: openFormatLosses(doc, format) };
   }

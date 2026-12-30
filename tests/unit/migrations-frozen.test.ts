@@ -602,6 +602,8 @@ const INTEGRATED: Record<string, string> = {
   // D-1010 à D-1012 : ce que l'IA peut recevoir d'un projet ; table neuve, aucune lecture.
   'providers.0015_regles_ia_du_projet': 'f54aaf23b77ba066d00678e120b866b778b0810a027fab1d9446d89862f7ccc0',
   'providers.0016_propositions_d_une_application': '5d95243c77a63e120df5df59ceb31eebe7e0eaa308e1809f68295e83d8a2c481',
+  // D-1246 : son supprimé à la main.
+  'recordings.0016_removed_by_hand': '5f3f29d9755de13193225549e706ae8897b1e154f726caf1040e71ae64adb09c',
 };
 
 /**

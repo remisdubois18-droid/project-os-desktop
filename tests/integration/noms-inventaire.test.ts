@@ -219,7 +219,7 @@ recording_excerpts excerpt
 recording_retention_runs justification
 recording_settings value
 recording_transcripts text provider_label model destination
-recordings file_name mime_type source_platform
+recordings file_name mime_type source_platform audio_deleted_cause
 ref_counters prefix
 resources_project_rates later sealed
 resources_rates later

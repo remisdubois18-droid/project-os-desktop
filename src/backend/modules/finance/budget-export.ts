@@ -13,6 +13,7 @@ import { budgetExportDocument } from '../../../core/finance/budget-export';
 import { budgetOverrunSection, readOverrunHistory } from '../../../core/finance/budget-overruns';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { ZipWriter } from '../../util/zip';
+import { markAiFile } from '../../workspace/ai-mark';
 import type { ModuleContext } from '../types';
 import { charterPrint } from '../documents/charter';
 
@@ -72,7 +73,7 @@ export async function exportBudget(ctx: ModuleContext, p: ApiParams<'finance.exp
     const zip = ZipWriter.inMemory();
     for (const part of [...wb.parts.filter((x) => x.name === FIRST_PART), ...wb.parts.filter((x) => x.name !== FIRST_PART)]) zip.add(part.name, Buffer.from(part.text, 'utf8'));
     zip.finish();
-    content = zip.bytes();
+    content = markAiFile(session, zip.bytes());
   }
   let written;
   try {

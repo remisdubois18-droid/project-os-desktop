@@ -1,3 +1,5 @@
+import { acceptedAiTexts } from './ai-texts';
+import { aiTextsOf } from '../../workspace/ai-mark';
 import { PERSON_NAME_HOLDERS_SERVICE, PERSON_NAMES_SERVICE, PersonNameHolders, type PersonNamesPort } from '../../../core/people/fields';
 import type { BackendModule } from '../types';
 import { createCoreHandlers } from './handlers';
@@ -19,6 +21,7 @@ export const coreModule: BackendModule = {
     session.service<PersonNamesPort>(PERSON_NAMES_SERVICE, (s) => new PersonNames(s));
     // D-328 : la personne d'un rôle de projet suit aussi la fiche (renommage, fusion, retrait).
     session.service(PERSON_NAME_HOLDERS_SERVICE, () => new PersonNameHolders()).add('core.roles', new RoleNames(session));
+    aiTextsOf(session).add('core.proposals', () => acceptedAiTexts(session));
     cardFileFollowers(session).set('items', (fileId, itemId) => session.items.forgetFile(itemId, fileId));
   },
   // Registre unique des décisions (D-317) : éléments de trait `decision` et décisions de jalon.

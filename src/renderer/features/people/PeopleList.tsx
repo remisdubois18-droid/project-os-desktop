@@ -282,6 +282,9 @@ export function PeopleList() {
   const [keep, setKeep] = useState('');
   const [absorb, setAbsorb] = useState('');
   const [merging, setMerging] = useState<readonly [string, string] | null>(null);
+  // D-1245 : demande d'accès d'une personne hors de la liste (un invité, le contact d'un fournisseur).
+  const [outside, setOutside] = useState('');
+  const [answering, setAnswering] = useState<string | null>(null);
 
   const people = useMemo(() => list.data?.people ?? [], [list.data]);
   // Un nom, une autre écriture ou une compétence ; ni casse ni accents.
@@ -435,6 +438,27 @@ export function PeopleList() {
             </form>
             </OtherActions>
           </section>
+          <OtherActions label="Répondre à une personne qui n’est pas dans la liste…" openWhen={outside !== ''} testId="people-hors-liste">
+            <form
+              className="people-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                setAnswering(outside.trim());
+              }}
+            >
+              <div>
+                <label htmlFor="people-outside">Prénom et nom</label>
+                <input id="people-outside" value={outside} maxLength={PERSON_NAME_MAX} aria-describedby="people-outside-why" onChange={(e) => setOutside(e.target.value)} />
+              </div>
+              <Button type="submit" disabled={!outside.trim()}>
+                Tout ce qui la concerne
+              </Button>
+            </form>
+            <p className="hint" id="people-outside-why">
+              Pour un invité, un inscrit ou le contact d’un fournisseur qui demande ses données. Son nom n’est pas ajouté à la liste.
+            </p>
+          </OtherActions>
+          {answering !== null && <EverythingDialog person={{ name: answering }} onClose={() => setAnswering(null)} />}
           {distinct.length > 0 && (
             <section aria-labelledby="people-distinct-title" data-people="distinctes">
               <h3 id="people-distinct-title" aria-level={2}>

@@ -15,9 +15,9 @@
  * extraction des actions). Aides sans état : `service-support.ts`.
  */
 import { randomBytes } from 'node:crypto';
-import { join } from 'node:path';
+import { extname, join } from 'node:path';
 import type { AssistantRunResult } from '../../../core/contracts/api/providers';
-import { RECORDING_MAX_BYTES, type ExtractionPreview, type RecordingAudioData, type RecordingSummary, type RedeemedSend, type SendPreview, type TranscriptDetail } from '../../../core/contracts/api/recordings';
+import { RECORDING_MAX_BYTES, type ExtractionPreview, type RecordingAudioData, type RecordingRemoval, type RecordingRemoved, type RecordingSummary, type RedeemedSend, type SendPreview, type TranscriptDetail } from '../../../core/contracts/api/recordings';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
 import { plural } from '../../../core/domain/text';
 import { newId } from '../../../core/domain/ids';
@@ -26,6 +26,8 @@ import { TRANSCRIPTION_MAX_UPLOAD_BYTES } from '../../../core/providers/transcri
 import { LOCAL_STT_MAX_WAV_BYTES, localWavProblem } from '../../../core/providers/localStt';
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from '../../util/fs';
 import { checksumOf, sha256 } from '../../util/hash';
+import { prepareExportTarget, writeExportFile } from '../../util/export-target';
+import { RETENTION_HOLDS_PORT, type RetentionHolds } from '../../../core/retention/port';
 import { parseJson } from '../../util/json';
 import { isSameSound, soundPath } from '../../workspace/sound-file';
 import { audioPurgePending } from './purge';
@@ -37,11 +39,14 @@ import { hasTimings, withVoices } from '../../../core/recordings/voices';
 import { separateTurns } from './service-voices';
 import { measureOutcome, medianRatio } from '../../../core/recordings/transcription-measure';
 import { cpus, platform, release, totalmem } from 'node:os';
-import { type ConsentRow, GENERIC_SEND_CAUSE, PARTIAL_MAX_PASSAGES, RECORDING_CONSENT_ENTITY, RECORDING_ENTITY, RECORDING_TRANSCRIPT_ENTITY, type RecordingRow, SEND_CAUSES, SEND_TOKEN_MINUTES, type SendStop, type TranscriptRow, goneBy, tokenHash } from './service-support';
+import { type ConsentRow, GENERIC_SEND_CAUSE, PARTIAL_MAX_PASSAGES, RECORDING_CONSENT_ENTITY, RECORDING_ENTITY, RECORDING_TRANSCRIPT_ENTITY, REMOVED_BY_HAND, type RecordingRow, SEND_CAUSES, SEND_TOKEN_MINUTES, type SendStop, type TranscriptRow, goneBy, isTranscriptSource, textGoneBy, tokenHash } from './service-support';
 import { RecordingCapture } from './service-capture';
 
 
 export class RecordingService extends RecordingCapture {
+  /** Enregistrements dont une transcription est en cours, sur ce poste ou par un service en ligne. */
+  private readonly transcribing = new Set<{ recordingId: string }>();
+
   list(p: { projectId?: string | undefined; meetingId?: string | undefined } = {}): RecordingSummary[] {
     // Sans filtre, les enregistrements d'un projet supprimé ne sont pas listés (A5, Q3) ; par projet ou par réunion, la
     // lecture par identifiant reste permise, et la règle de conservation les voit toujours (elle ne passe pas par ici).
@@ -121,6 +126,8 @@ export class RecordingService extends RecordingCapture {
     let produced: { text: string; passages: number } | null = null;
     let failure: unknown = null;
     const audioSeconds = embedded && p.decodedWav ? Math.max(0, p.decodedWav.byteLength - 44) / 32000 : null;
+    const running = { recordingId: r.id };
+    this.transcribing.add(running);
     try {
     if (wavPath) writeFileSync(wavPath, p.decodedWav!, { flag: 'wx', mode: 0o600 });
     // Accord d'envoi tracé pour CET envoi : jeton à usage unique, seulement son empreinte est conservée.
@@ -266,6 +273,7 @@ export class RecordingService extends RecordingCapture {
       failure = e;
       throw e;
     } finally {
+      this.transcribing.delete(running);
       // Fichier de travail du moteur embarqué : toujours effacé (succès, refus, panne), jamais laissé dans l'espace ;
       // le relevé des passages reçus (rd-4g) avec lui.
       if (wavPath) {
@@ -422,6 +430,59 @@ export class RecordingService extends RecordingCapture {
     return { fileName: r.file_name, mimeType: r.mime_type, size: Number(r.size), sha256: r.sha256, data };
   }
 
+  /**
+   * Copie du son hors de l'Espace de travail (D-1246) : pour répondre à la personne enregistrée, ou garder le son ailleurs. Mêmes contrôles
+   * que la lecture. La copie n'est pas chiffrée ; le fichier garde l'extension du son.
+   */
+  exportAudio(p: { recordingId: string; targetPath: string; overwrite?: boolean | undefined }): { path: string; size: number; replaced: boolean } {
+    const audio = this.audioData({ recordingId: p.recordingId });
+    const r = this.row(p.recordingId);
+    const extension = extname(audio.fileName);
+    const target = prepareExportTarget(p.targetPath, { workspaceDir: this.s.info.directory, overwrite: p.overwrite, what: 'La copie du son', example: `C:\\Users\\vous\\Documents\\reunion${extension || '.wav'}`, extension: extension || undefined });
+    const written = writeExportFile(target, audio.data, 'La copie du son n’a pas pu être écrite à cet emplacement.');
+    this.s.tx(() => this.record(r.project_id, RECORDING_ENTITY, r.id, 'audio_copied', 'Copie du son enregistrée hors de l’Espace de travail', { meetingId: r.meeting_id }));
+    return { path: written.path, size: written.size, replaced: written.replaced };
+  }
+
+  /**
+   * Suppression par une personne (D-1246) : le son, les transcriptions (toutes leurs versions, qui portent les mêmes paroles), ou les deux.
+   * Permise après un retrait d'accord et dans un projet clôturé : une voix s'efface sans attendre la durée de conservation. La ligne
+   * reste, sans son ni paroles, pour dire ce qui a été supprimé, quand et par qui. Tout ou rien.
+   */
+  remove(p: { recordingIds: string[]; what: RecordingRemoval }): RecordingRemoved {
+    const rows = [...new Set(p.recordingIds)].map((id) => this.row(id));
+    const holds = this.s.service<RetentionHolds>(RETENTION_HOLDS_PORT, () => ({ reason: () => null }));
+    for (const r of rows) {
+      const held = holds.reason(r.project_id);
+      if (held !== null) throw new PosError('FORBIDDEN', `Ce projet est gelé (motif : ${held}) : dégelez-le dans « Durées de conservation » avant de supprimer un enregistrement. Rien n’a été supprimé.`);
+      if (readTranscriptionRun(r.id) || [...this.transcribing].some((x) => x.recordingId === r.id)) throw new PosError('CONFLICT', `Une transcription de « ${r.file_name} » est en cours : annulez-la, ou attendez sa fin, puis recommencez. Rien n’a été supprimé.`);
+    }
+    const at = this.s.now();
+    const removed = this.s.tx(() => {
+      const total = { sounds: 0, transcripts: 0 };
+      for (const r of rows) {
+        const sound = p.what !== 'transcripts' && !r.audio_deleted_at && !isTranscriptSource(r);
+        const texts = p.what === 'audio' ? [] : this.s.db.all<{ id: string }>('SELECT id FROM recording_transcripts WHERE recording_id = ? AND deleted_at IS NULL', r.id);
+        if (!sound && texts.length === 0) continue;
+        if (sound) {
+          this.s.db.run('INSERT INTO recording_audio_purges (recording_id, run_id, requested_at) VALUES (?, NULL, ?) ON CONFLICT (recording_id) DO NOTHING', r.id, at);
+          this.s.db.run('UPDATE recordings SET audio_deleted_at = ?, audio_deleted_by = ?, audio_deleted_cause = ? WHERE id = ?', at, this.s.actor.name, REMOVED_BY_HAND, r.id);
+          total.sounds += 1;
+        }
+        for (const t of texts) this.eraseText(t.id, at, this.s.actor.name, null);
+        // Citation dont l'extraction n'aurait pas été inscrite (arrêt entre les deux) : dérivée des mêmes paroles.
+        if (texts.length) this.s.db.run('DELETE FROM recording_excerpts WHERE recording_id = ?', r.id);
+        total.transcripts += texts.length;
+        const words = [...(sound ? ['son supprimé'] : []), ...(texts.length ? [plural(texts.length, 'texte de transcription supprimé', 'textes de transcription supprimés')] : [])].join(', ');
+        this.record(r.project_id, RECORDING_ENTITY, r.id, 'removed_by_hand', `À la main : ${words} ; les sauvegardes déjà faites ne sont pas modifiées`, { meetingId: r.meeting_id });
+      }
+      return total;
+    });
+    // La décision est écrite avant le retrait des fichiers : une panne laisse une purge en attente, reprise à l'ouverture.
+    if (removed.sounds) this.retryAudioPurges();
+    return { ...removed, at, pending: rows.filter((r) => audioPurgePending(this.s, r.id)).length };
+  }
+
   /** Remise de l'audio contre le jeton d'un accord d'envoi (appelée par `providers.transcribe`) : une seule fois. */
   async redeemSendConsent(p: { recordingId: string; configId: string; consentToken: string }): Promise<RedeemedSend> {
     // Refus commun d'un jeton non valable : il n'apprend rien de plus (M2R5-M-3).
@@ -479,7 +540,7 @@ export class RecordingService extends RecordingCapture {
   private revisable(transcriptId: string): { t: TranscriptRow; original: TranscriptionSegment[] } {
     const t = this.s.db.get<TranscriptRow>('SELECT * FROM recording_transcripts WHERE id = ?', transcriptId);
     if (!t) throw new PosError('NOT_FOUND', `Transcription introuvable : ${transcriptId}`);
-    if (t.deleted_at) throw new PosError('IMMUTABLE', 'Ce texte a été supprimé par la durée de conservation : il ne peut plus être corrigé.');
+    if (t.deleted_at) throw new PosError('IMMUTABLE', `Ce texte a été supprimé ${t.retention_run_id ? 'par la durée de conservation' : textGoneBy(t).words} : il ne peut plus être corrigé.`);
     this.assertProjectWritable(t.project_id);
     // Mandat D-288, rd-4g : une partielle remplacée par une transcription complète ne se corrige plus (sa correction passerait devant la complète).
     const { replacedBy, replacedByPartial } = this.partialOf(t);
@@ -567,7 +628,7 @@ export class RecordingService extends RecordingCapture {
   }
 
   private extractionInput(t: TranscriptRow, p: { configId: string; targetTypeKey: string }) {
-    if (t.deleted_at) throw new PosError('VALIDATION', 'Cette transcription a été supprimée (conservation) : rien à envoyer.');
+    if (t.deleted_at) throw new PosError('VALIDATION', `Cette transcription a été supprimée ${textGoneBy(t).words} : rien à envoyer.`);
     return { configId: p.configId, projectId: t.project_id, assistant: 'meeting-actions' as const, targetTypeKey: p.targetTypeKey, text: t.text, sourceItemId: t.meeting_id };
   }
 

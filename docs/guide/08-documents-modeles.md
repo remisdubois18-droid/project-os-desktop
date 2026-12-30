@@ -1131,6 +1131,36 @@ Les boutons sont sur la ligne de chaque version. Une copie exportée ne crée ja
 - Project OS seul ne fait pas de PDF si un passage est verrouillé ou porte une mise en forme propre à Word. L’écran le dit.
 - Un petit classeur sans formule s’exporte en `.xlsb` sans autre logiciel. L’écran donne ses limites.
 
+### Un fichier qui contient du texte écrit par une IA
+
+Quand un fichier produit par Project OS reprend du texte écrit par une IA, il porte une marque dans ses propriétés. Elle est posée
+sans rien vous demander et ne change rien à la page. Elle concerne Word, Excel, PowerPoint, OpenDocument et PDF.
+
+**Pour la voir :**
+
+- dans Word, Excel ou PowerPoint : **Fichier**, **Informations**, **Propriétés**, **Propriétés avancées**, onglet **Personnalisation** ;
+- dans LibreOffice : **Fichier**, **Propriétés**, onglet **Propriétés personnalisées** ;
+- dans Adobe Acrobat : **Fichier**, **Propriétés**, onglet **Personnalisé**.
+
+Vous y lisez « Contenu IA : Contient du texte écrit par une IA (Project OS) ». La propriété « DigitalSourceType » dit la même chose aux
+logiciels, avec un code reconnu par les métiers de l’information.
+
+**Sont reconnus :** une proposition d’une IA que vous avez acceptée, un champ rempli par l’assistant et le résumé d’un compte rendu
+rédigé par une IA.
+
+**À savoir :**
+
+- Une phrase gardée telle quelle suffit. Si vous récrivez tout le texte, les fichiers produits ensuite n’ont plus la marque.
+- Une page Word déjà marquée garde sa marque dans ses versions suivantes. Si plus rien n’y vient d’une IA, retirez-la dans les propriétés
+  du fichier.
+- Un titre ou un texte de quelques mots n’est pas reconnu, ni un texte copié à la main depuis une réponse de l’assistant.
+- Un plan, un schéma ou une méthode proposés par une IA ne sont pas reconnus non plus.
+- Une page web, un fichier CSV, un message ou un fichier Visio n’ont pas cette marque.
+- Dans un projet partagé, un champ rempli par l’assistant n’est reconnu que sur l’ordinateur où il a été rempli.
+- Certains PDF faits avec un autre logiciel ne peuvent pas recevoir la marque. Le fichier Word, lui, la porte.
+- Un document déjà produit garde ses propriétés. Il reçoit la marque à sa version suivante.
+- La marque aide, elle ne remplace pas votre jugement : si vous publiez un texte écrit par une IA, dites-le aussi à vos lecteurs.
+
 ## Statut, versions à examiner et archives
 
 - **Fiche et statut** fait avancer le document dans les statuts prévus par la méthode. Project OS ne change jamais un statut seul.

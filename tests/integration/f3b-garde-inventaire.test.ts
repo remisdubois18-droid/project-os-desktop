@@ -365,6 +365,8 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'recordings.importAudio',
   'recordings.importTranscript',
   'recordings.transcribe',
+  'recordings.exportAudio',
+  'recordings.remove',
   'recordings.cancelTranscription',
   'recordings.setMeasure',
   'recordings.redeemSendConsent',
