@@ -73,7 +73,8 @@ test('noter, retrouver, rattraper, suivre un incident, exporter ; rien dans un p
   await page.getByRole('button', { name: 'Noter la journée', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByLabel(/^Date/)).toHaveValue(today);
-  await expect(dialog.getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
+  await dialog.getByLabel(/^Date/).fill('0202-01-04');
+  await expect(dialog.getByText('Vérifiez l’année.')).toBeVisible();
   await dialog.getByLabel(/^Date/).fill(addDays(today, 1));
   await expect(dialog.getByText('Le journal note ce qui s’est passé')).toBeVisible();
   await dialog.getByLabel(/^Date/).fill(week);
@@ -86,10 +87,11 @@ test('noter, retrouver, rattraper, suivre un incident, exporter ; rien dans un p
   await dialog.getByLabel('Heures perdues à cause du temps').fill('2');
   await dialog.getByLabel('Entreprise 1', { exact: true }).fill('Maçonnerie');
   await expect(dialog.getByText('Indiquez le nombre de personnes de « Maçonnerie »')).toBeVisible();
-  await dialog.getByLabel('Personnes de Maçonnerie').fill('4');
+  await dialog.getByLabel('Personnes : Maçonnerie').fill('4');
   await dialog.getByRole('button', { name: 'Ajouter une entreprise' }).click();
+  await expect(dialog.getByLabel('Entreprise 2', { exact: true })).toBeFocused();
   await dialog.getByLabel('Entreprise 2', { exact: true }).fill('Électricité');
-  await dialog.getByLabel('Personnes de Électricité').fill('2');
+  await dialog.getByLabel('Personnes : Électricité').fill('2');
   await dialog.getByLabel('Travaux du jour').fill('Coulage de la dalle');
   await dialog.getByLabel('Livraisons').fill('8 h 30, sable, 2 m³\nCiment, 20 sacs');
   await dialog.getByLabel('Incidents').fill('Vitre cassée à l’entrée');
@@ -107,9 +109,9 @@ test('noter, retrouver, rattraper, suivre un incident, exporter ; rien dans un p
   await page.getByRole('button', { name: 'Noter la journée', exact: true }).click();
   await dialog.getByRole('button', { name: `Reprendre les entreprises du ${fr(week)}` }).click();
   await expect(dialog.getByLabel('Entreprise 2', { exact: true })).toHaveValue('Électricité');
-  await expect(dialog.getByLabel('Personnes de Électricité')).toHaveValue('');
-  await dialog.getByLabel('Personnes de Maçonnerie').fill('3');
-  await dialog.getByLabel('Personnes de Électricité').fill('0');
+  await expect(dialog.getByLabel('Personnes : Électricité')).toHaveValue('');
+  await dialog.getByLabel('Personnes : Maçonnerie').fill('3');
+  await dialog.getByLabel('Personnes : Électricité').fill('0');
   await dialog.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(dialog).toBeHidden();
 
@@ -118,8 +120,10 @@ test('noter, retrouver, rattraper, suivre un incident, exporter ; rien dans un p
   await dialog.getByLabel(/^Date/).fill(week);
   await expect(dialog.getByText('Cette journée est déjà notée')).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
-  await dialog.getByRole('button', { name: `Ouvrir la journée du ${fr(week)}` }).click();
-  await expect(dialog.getByLabel('Travaux du jour')).toHaveValue('Coulage de la dalle');
+  await dialog.getByLabel('Travaux du jour').fill('Ferraillage');
+  await dialog.getByRole('button', { name: `Ouvrir la journée du ${fr(week)} avec ma saisie` }).click();
+  await expect(dialog.getByLabel('Travaux du jour')).toHaveValue('Coulage de la dalle\nFerraillage');
+  await expect(dialog.getByText('Votre saisie est ajoutée à cette journée.')).toBeVisible();
 
   // Une autre personne change la fiche pendant la saisie : rien n'est écrasé.
   await api(page, 'items.update', { id: saved!.id, rev: saved!.rev, fields: { travaux: 'Coulage repris' } });

@@ -9,6 +9,7 @@ import { fileLinks } from '../domain/link-fields';
 import { findType } from '../domain/method-model';
 import { formatAmount } from '../finance/format';
 import { resolveProcurementConfig } from '../procurement/config';
+import { MIN_DATE } from '../domain/workdays';
 import type { SitelogConfig } from './config';
 import { companyKey, readCrew, textLines, type CrewLine } from './crew';
 
@@ -127,13 +128,19 @@ export function sitelogTotals(days: readonly SiteDay[]): SitelogTotals {
   };
 }
 
-/** Jours travaillés sans journal, entre la première journée notée et la veille ; `month` : ceux de ce mois seulement. Rien avant la première journée. */
+/** Sans mois choisi, seuls ces derniers jours sont regardés ; un chantier sans journée depuis plus longtemps est arrêté ou fini. */
+export const MISSING_DAYS = 30;
+
+/** Jours travaillés sans journal, entre la première journée notée et la veille ; `month` : ceux de ce mois seulement. Une date d'avant 2000 est une faute de frappe. */
 export function daysToNote(days: readonly SiteDay[], today: string, worked: (iso: string) => boolean, month = ''): string[] {
   const noted = new Set(days.flatMap((d) => (d.date ? [d.date] : [])));
-  const first = [...noted].sort()[0];
-  if (!first) return [];
+  const known = [...noted].filter((d) => d >= MIN_DATE).sort();
+  const first = known[0];
+  const recent = addDays(today, -MISSING_DAYS);
+  if (!first || (!month && known.at(-1)! < recent)) return [];
+  const start = month ? `${month}-01` : recent;
   const out: string[] = [];
-  for (let d = month && `${month}-01` > first ? `${month}-01` : first; d < today && (!month || d.startsWith(month)); d = addDays(d, 1)) if (!noted.has(d) && worked(d)) out.push(d);
+  for (let d = start > first ? start : first; d < today && (!month || d.startsWith(month)); d = addDays(d, 1)) if (!noted.has(d) && worked(d)) out.push(d);
   return out;
 }
 
@@ -145,12 +152,12 @@ export function weatherText(d: Pick<SiteDay, 'morning' | 'afternoon' | 'low' | '
   return [sky, heat].filter(Boolean).join(', ');
 }
 
-/** Chiffres de tête de l'écran, de l'encart et du tableau de bord imprimé. */
-export const sitelogFigures = (t: SitelogTotals): { key: string; label: string; value: string | number; tone?: 'warning' }[] => [
+/** Chiffres de tête de l'écran, de l'encart et du tableau de bord imprimé ; une information que la méthode ne suit pas n'y est pas. */
+export const sitelogFigures = (t: SitelogTotals, config: SitelogConfig): { key: string; label: string; value: string | number; tone?: 'warning' }[] => [
   { key: 'days', label: 'Journées notées', value: t.days },
   ...(t.average !== null ? [{ key: 'people', label: 'Personnes par jour, en moyenne', value: formatAmount(t.average) }] : []),
-  { key: 'lost', label: 'Heures perdues à cause du temps', value: formatAmount(t.lostHours) },
-  { key: 'incidents', label: 'Incidents', value: t.incidents, ...(t.incidents > 0 ? { tone: 'warning' as const } : {}) },
+  ...(config.lostHoursField ? [{ key: 'lost', label: 'Heures perdues à cause du temps', value: formatAmount(t.lostHours) }] : []),
+  ...(config.incidentsField ? [{ key: 'incidents', label: 'Incidents', value: t.incidents, ...(t.incidents > 0 ? { tone: 'warning' as const } : {}) }] : []),
 ];
 
 export const siteDayTitle = (date: string): string => `Journal du ${formatDateFr(date)}`;

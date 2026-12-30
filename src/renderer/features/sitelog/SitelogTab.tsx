@@ -11,7 +11,7 @@ import { cutText } from '../../../core/domain/text';
 import { formatAmount } from '../../../core/finance/format';
 import { resolveProcurementConfig } from '../../../core/procurement/config';
 import { resolveRaidConfig } from '../../../core/raid/config';
-import { companyKey, daysToNote, inMonth, monthsOf, resolveSitelogConfig, siteDays, sitelogFigures, sitelogTotals, weatherText, type SiteDay } from '../../../core/sitelog';
+import { siteDayTitle, companyKey, daysToNote, inMonth, monthsOf, resolveSitelogConfig, siteDays, sitelogFigures, sitelogTotals, weatherText, type SiteDay, type SitelogConfig } from '../../../core/sitelog';
 import { formatDate, monthInWords, weekdayOf } from '../../components/dates';
 import { rowGestureFocus } from '../../components/gesture-focus';
 import { KeyFigures } from '../../components/KeyFigures';
@@ -23,12 +23,14 @@ import { plural } from '../../components/text';
 import { Button, EmptyState, FormField } from '../../components/ui';
 import { useProjectWorkday } from '../projects/views/use-project-calendars';
 import type { ProjectContext } from '../types';
-import { DayDialog } from './DayDialog';
+import { DayDialog, type DayTyped } from './DayDialog';
 
 /** Jours sans journal montrés à la fois. */
 const MISSING_SHOWN = 5;
-/** Longueur d'un titre d'élément. */
-const TITLE_MAX = 200;
+/** Un titre d'élément tient 200 signes, date comprise. */
+const INCIDENT_CHARS = 185;
+/** La date distingue deux incidents décrits pareil. */
+const followTitle = (d: SiteDay, incident: string) => `${cutText(incident, INCIDENT_CHARS).trim()} (${d.date ? formatDate(d.date) : d.ref})`;
 
 function useDays(ctx: ProjectContext) {
   const def = ctx.method.definition;
@@ -48,13 +50,24 @@ interface Asked {
   item: Item | null;
   date: string;
   end: (saved: boolean) => void;
+  /** Saisie commencée sur une autre date, à ajouter à cette journée. */
+  typed?: DayTyped;
 }
 
-function Days({ ctx, days, month, writable, onEdit }: { ctx: ProjectContext; days: readonly SiteDay[]; month: string; writable: boolean; onEdit: (d: SiteDay, from: HTMLElement) => void }) {
+function Days({ ctx, config, days, month, writable, onEdit }: { ctx: ProjectContext; config: SitelogConfig; days: readonly SiteDay[]; month: string; writable: boolean; onEdit: (d: SiteDay, from: HTMLElement) => void }) {
   const rows = useSliced()(days, month);
   const follow = followType(ctx);
   const canFollow = follow !== null && itemWritable(ctx.project, ctx.method.definition, follow.key);
   const followed = useMemo(() => new Map(ctx.items.filter((i) => !i.deletedAt && i.typeKey === follow?.key).map((i) => [i.title, i])), [ctx.items, follow]);
+  // Une colonne que la méthode ne suit pas ne se montre pas.
+  const has = {
+    weather: !!(config.morningField ?? config.afternoonField ?? config.lowField ?? config.highField ?? config.lostHoursField),
+    crew: !!config.crewField,
+    work: !!config.workField,
+    deliveries: !!config.deliveriesField || days.some((d) => d.receipts.length > 0),
+    incidents: !!config.incidentsField,
+  };
+  const span = 1 + Object.values(has).filter(Boolean).length + (writable ? 1 : 0);
   const none = <span className="muted">—</span>;
   return (
     <div className="table-wrap">
@@ -63,13 +76,11 @@ function Days({ ctx, days, month, writable, onEdit }: { ctx: ProjectContext; day
         <thead>
           <tr>
             <th scope="col">Journée</th>
-            <th scope="col">Météo</th>
-            <th scope="col" className="sitelog-crew-column">
-              Effectifs
-            </th>
-            <th scope="col">Travaux</th>
-            <th scope="col">Livraisons</th>
-            <th scope="col">Incidents</th>
+            {has.weather && <th scope="col">Météo</th>}
+            {has.crew && <th scope="col" className="sitelog-crew-column">Effectifs</th>}
+            {has.work && <th scope="col">Travaux</th>}
+            {has.deliveries && <th scope="col">Livraisons</th>}
+            {has.incidents && <th scope="col">Incidents</th>}
             {writable && <th scope="col">Gestes</th>}
           </tr>
         </thead>
@@ -83,71 +94,79 @@ function Days({ ctx, days, month, writable, onEdit }: { ctx: ProjectContext; day
                 {d.twice && <div className="sitelog-note">Notée deux fois ({d.ref})</div>}
                 {d.photos > 0 && <div className="sitelog-note">{plural(d.photos, 'photo', 'photos')}</div>}
               </td>
-              <td>
-                {weatherText(d) || none}
-                {d.lostHours > 0 && <div className="sitelog-note">{formatAmount(d.lostHours)} h perdues</div>}
-              </td>
-              <td>
-                {d.people === null && d.crewOther.length === 0 && none}
-                {d.people !== null && plural(d.people, 'personne', 'personnes', 'Personne')}
-                {[...d.crew.map((c) => `${c.company}\u00a0: ${c.people}`), ...d.crewOther].map((line, n) => (
-                  <div key={n} className="sitelog-note">
-                    {line}
-                  </div>
-                ))}
-              </td>
-              <td className="sitelog-work">{d.work || none}</td>
-              <td>
-                {d.deliveries.length + d.receipts.length === 0 ? (
-                  none
-                ) : (
-                  <ul>
-                    {d.deliveries.map((x, n) => (
-                      <li key={n}>{x}</li>
-                    ))}
-                    {d.receipts.map((r) => (
-                      <li key={r.id}>
-                        <button type="button" className="link-button" onClick={() => ctx.openItem(r.id)}>
-                          <span className="ref">{r.ref}</span> {r.title}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </td>
-              <td>
-                {d.incidents.length === 0 ? (
-                  none
-                ) : (
-                  <ul>
-                    {d.incidents.map((x, n) => {
-                      const title = cutText(x, TITLE_MAX).trim();
-                      const known = followed.get(title);
-                      return (
-                        <li key={n}>
-                          {x}{' '}
-                          {known ? (
-                            <button type="button" className="link-button" aria-label={`Ouvrir ${known.ref}, suite de : ${title}`} onClick={() => ctx.openItem(known.id)}>
-                              {known.ref}
-                            </button>
-                          ) : (
-                            canFollow && (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                aria-label={`Suivre l’incident : ${title}`}
-                                onClick={() => ctx.createItem(follow.key, { title, ...(follow.roles?.description ? { fields: { [follow.roles.description]: `Incident noté dans le journal de chantier${d.date ? ` le ${formatDateFr(d.date)}` : ''} : ${x}` } } : {}) })}
-                              >
-                                Suivre…
-                              </Button>
-                            )
-                          )}
+              {has.weather && (
+                <td>
+                  {weatherText(d) || none}
+                  {d.lostHours > 0 && <div className="sitelog-note">{formatAmount(d.lostHours)} h perdues</div>}
+                </td>
+              )}
+              {has.crew && (
+                <td>
+                  {d.people === null && d.crewOther.length === 0 && none}
+                  {d.people !== null && plural(d.people, 'personne', 'personnes', 'Personne')}
+                  {[...d.crew.map((c) => `${c.company}\u00a0: ${c.people}`), ...d.crewOther].map((line, n) => (
+                    <div key={n} className="sitelog-note">
+                      {line}
+                    </div>
+                  ))}
+                </td>
+              )}
+              {has.work && <td className="sitelog-work">{d.work || none}</td>}
+              {has.deliveries && (
+                <td>
+                  {d.deliveries.length + d.receipts.length === 0 ? (
+                    none
+                  ) : (
+                    <ul>
+                      {d.deliveries.map((x, n) => (
+                        <li key={n}>{x}</li>
+                      ))}
+                      {d.receipts.map((r) => (
+                        <li key={r.id}>
+                          <button type="button" className="link-button" onClick={() => ctx.openItem(r.id)}>
+                            <span className="ref">{r.ref}</span> {r.title}
+                          </button>
                         </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </td>
+                      ))}
+                    </ul>
+                  )}
+                </td>
+              )}
+              {has.incidents && (
+                <td>
+                  {d.incidents.length === 0 ? (
+                    none
+                  ) : (
+                    <ul>
+                      {d.incidents.map((x, n) => {
+                        const title = followTitle(d, x);
+                        const known = followed.get(title);
+                        return (
+                          <li key={n}>
+                            {x}{' '}
+                            {known ? (
+                              <button type="button" className="link-button" aria-label={`Ouvrir ${known.ref}, suite de : ${title}`} onClick={() => ctx.openItem(known.id)}>
+                                {known.ref}
+                              </button>
+                            ) : (
+                              canFollow && (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  aria-label={`Suivre l’incident : ${title}`}
+                                  onClick={() => ctx.createItem(follow.key, { title, ...(follow.roles?.description ? { fields: { [follow.roles.description]: `Incident noté dans le journal de chantier${d.date ? ` le ${formatDateFr(d.date)}` : ''} : ${x}` } } : {}) })}
+                                >
+                                  Suivre…
+                                </Button>
+                              )
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </td>
+              )}
               {writable && (
                 <td>
                   <Button size="sm" aria-label={`Modifier la journée ${d.date ? `du ${formatDate(d.date)}` : d.ref}`} onClick={(e) => onEdit(d, e.currentTarget)}>
@@ -157,7 +176,7 @@ function Days({ ctx, days, month, writable, onEdit }: { ctx: ProjectContext; day
               )}
             </tr>
           ))}
-          <MoreRow slice={rows} what="journées" span={7} />
+          <MoreRow slice={rows} what="journées" span={span} />
         </tbody>
       </table>
     </div>
@@ -196,10 +215,10 @@ export function SitelogTab({ ctx }: { ctx: ProjectContext }) {
   // Un champ que la fenêtre ne connaît pas est exigé par la méthode : la fiche complète le demande.
   const known = new Set<string>(Object.values(config));
   const bySheet = type.fields.some((f) => (f.required || f.requiredWhen) && f.defaultValue === undefined && !f.formula && (!known.has(f.key) || f.key === config.photosField));
-  const open = (id: string | null, date: string, end: Asked['end']) => setAsked({ item: ctx.items.find((i) => i.id === id) ?? null, date, end });
+  const open = (id: string | null, date: string, end: Asked['end'], typed?: DayTyped) => setAsked({ item: ctx.items.find((i) => i.id === id) ?? null, date, end, ...(typed ? { typed } : {}) });
   const note = (date: string, from: HTMLElement) => {
     const day = days.find((d) => d.date === date);
-    if (!day && bySheet) return ctx.createItem(config.typeKey, { fields: { [config.dateField]: date } });
+    if (!day && bySheet) return ctx.createItem(config.typeKey, { title: siteDayTitle(date), fields: { [config.dateField]: date } });
     open(day?.id ?? null, date, rowGestureFocus(from));
   };
   return (
@@ -219,7 +238,7 @@ export function SitelogTab({ ctx }: { ctx: ProjectContext }) {
         <EmptyState title="Aucune journée notée dans ce projet.">Notez chaque jour la météo, qui était là, ce qui a été livré et ce qui s’est mal passé.</EmptyState>
       ) : (
         <>
-          <KeyFigures figures={sitelogFigures(sitelogTotals(shown))} label="Journal en bref" testId="sitelog" />
+          <KeyFigures figures={sitelogFigures(sitelogTotals(shown), config)} label="Journal en bref" testId="sitelog" />
           {months.length > 1 && (
             <div className="sitelog-head">
               <FormField label="Montrer" htmlFor="sitelog-month">
@@ -245,7 +264,7 @@ export function SitelogTab({ ctx }: { ctx: ProjectContext }) {
               {missing.length > MISSING_SHOWN && <span className="muted">et {plural(missing.length - MISSING_SHOWN, 'autre avant', 'autres avant')}</span>}
             </div>
           )}
-          <Days ctx={ctx} days={shown} month={month} writable={writable} onEdit={(d, from) => open(d.id, d.date ?? '', rowGestureFocus(from))} />
+          <Days ctx={ctx} config={config} days={shown} month={month} writable={writable} onEdit={(d, from) => open(d.id, d.date ?? '', rowGestureFocus(from))} />
         </>
       )}
       {asked && (
@@ -259,7 +278,8 @@ export function SitelogTab({ ctx }: { ctx: ProjectContext }) {
           days={days}
           companies={companies}
           today={today}
-          onOther={(id) => open(id, days.find((d) => d.id === id)?.date ?? '', asked.end)}
+          typed={asked.typed}
+          onOther={(id, typed) => open(id, days.find((d) => d.id === id)?.date ?? '', asked.end, typed)}
           onClose={(saved) => {
             setAsked(null);
             if (saved) asked.end(true);
@@ -278,7 +298,7 @@ export function SitelogCard({ ctx }: { ctx: ProjectContext }) {
     <SpaceCard
       title="Journal de chantier"
       testId="sitelog"
-      figures={config ? sitelogFigures(sitelogTotals(days)) : []}
+      figures={config ? sitelogFigures(sitelogTotals(days), config) : []}
       lines={(last?.incidents ?? []).map((text) => ({ id: last!.id, text: `${formatDate(last!.date!)} : ${text}` }))}
       nothing={!!config && days.length === 0}
       empty={!config ? 'Réglage de la méthode à corriger dans le Studio.' : last ? `Dernière journée notée : ${formatDate(last.date!)}.` : 'Aucune journée datée.'}
