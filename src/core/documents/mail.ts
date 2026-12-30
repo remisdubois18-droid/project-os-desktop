@@ -29,14 +29,38 @@ export interface MailSummary {
   attachments: MailAttachment[];
 }
 
+/** Pièce d'un message avec son contenu (D-930) : remise seulement à qui la demande, jamais gardée dans le résumé. */
+export interface MailPiece extends MailAttachment {
+  /** Contenu décodé ; `null` : le message ne porte pas ce contenu. */
+  content: Uint8Array | null;
+  /** Message Outlook joint à un message Outlook, qui n'est pas un fichier. */
+  outlook: boolean;
+  /** Image insérée dans le texte (logo de signature…), et non une pièce choisie par l'expéditeur. */
+  inline: boolean;
+}
+
+/** Ce qu'une lecture remet en plus du résumé. */
+export interface MailCollector {
+  piece?(piece: MailPiece): void;
+  /** Texte HTML d'origine, quand le texte rendu en vient. */
+  html?(html: string): void;
+  /** Seule pièce dont le contenu est voulu (son rang) : les autres ne sont pas décodées, leur taille est alors 0. */
+  only?: number | undefined;
+}
+
 const invalid = (detail: string) => new PosError('VALIDATION', `Ce fichier n’est pas un message électronique (.eml) exploitable : ${detail}.`, { detail });
 
 function binaryString(bytes: Uint8Array): string {
-  let s = '';
-  for (let k = 0; k < bytes.length; k += 8192) s += String.fromCharCode(...bytes.subarray(k, k + 8192));
-  return s;
+  // Par `apply` et `join` : cinq fois plus vite que la forme « ... » sur un courriel de 50 Mo.
+  const out: string[] = [];
+  for (let k = 0; k < bytes.length; k += 8192) out.push(String.fromCharCode.apply(null, bytes.subarray(k, k + 8192) as unknown as number[]));
+  return out.join('');
 }
-const bytesOf = (binary: string): Uint8Array => Uint8Array.from(binary, (c) => c.charCodeAt(0) & 0xff);
+function bytesOf(binary: string): Uint8Array {
+  const out = new Uint8Array(binary.length);
+  for (let k = 0; k < binary.length; k += 1) out[k] = binary.charCodeAt(k) & 0xff;
+  return out;
+}
 
 function decodeCharset(bytes: Uint8Array, charset: string | undefined): string {
   const label = (charset ?? 'utf-8').trim().toLowerCase().replace(/^"|"$/g, '');
@@ -95,16 +119,54 @@ function splitMessage(raw: string): { headers: Headers; body: string } {
   return { headers: { get: (n) => map.get(n) }, body };
 }
 
-/** Valeur principale et paramètres d'un en-tête (`type/sous-type; nom=valeur`), RFC 2231 simple compris. */
+/**
+ * Morceaux d'un en-tête entre « ; », ceux d'un texte entre guillemets mis à part. Une seule traversée (SEC-N19) : un guillemet jamais refermé
+ * coupe le morceau, et les suivants aussi.
+ */
+function headerParts(value: string): string[] {
+  const out: string[] = [];
+  let start = 0;
+  let open = true;
+  const cut = (at: number) => {
+    if (at > start) out.push(value.slice(start, at));
+    start = at + 1;
+  };
+  for (let k = 0; k < value.length; k += 1) {
+    if (value[k] === ';') cut(k);
+    else if (value[k] === '"') {
+      let end = k + 1;
+      while (open && end < value.length && value[end] !== '"') end += value[end] === '\\' ? 2 : 1;
+      if (open && end < value.length) k = end;
+      else {
+        open = false;
+        cut(k);
+      }
+    }
+  }
+  cut(value.length);
+  return out;
+}
+
+/** Valeur principale et paramètres d'un en-tête (`type/sous-type; nom=valeur`), RFC 2231 compris (nom en plusieurs morceaux : `nom*0*=…; nom*1=…`). */
 function params(value: string | undefined): { value: string; params: Record<string, string> } {
   if (!value) return { value: '', params: {} };
-  const parts = value.match(/(?:[^;"]|"(?:[^"\\]|\\.)*")+/g) ?? [];
+  const parts = headerParts(value);
   const out: Record<string, string> = {};
+  const pieces = new Map<string, { charset: string; text: string[] }>();
   for (const p of parts.slice(1)) {
     const i = p.indexOf('=');
     if (i < 0) continue;
     let key = p.slice(0, i).trim().toLowerCase();
     let v = p.slice(i + 1).trim().replace(/^"|"$/g, '').replace(/\\(.)/g, '$1');
+    const piece = /^([^*]+)\*(\d{1,3})(\*?)$/.exec(key);
+    if (piece) {
+      const of = pieces.get(piece[1]!) ?? { charset: 'utf-8', text: [] };
+      pieces.set(piece[1]!, of);
+      const first = piece[3] && Number(piece[2]) === 0 ? /^([^']*)'[^']*'(.*)$/.exec(v) : null;
+      if (first) of.charset = first[1] || 'utf-8';
+      of.text[Number(piece[2])] = piece[3] ? decodeURIComponentBytes(first ? first[2]! : v) : v;
+      continue;
+    }
     if (key.endsWith('*')) {
       key = key.slice(0, -1);
       const m = /^([^']*)'[^']*'(.*)$/.exec(v);
@@ -112,6 +174,7 @@ function params(value: string | undefined): { value: string; params: Record<stri
     }
     out[key] = decodeHeader(v);
   }
+  for (const [key, { charset, text }] of pieces) out[key] = decodeHeader(decodeCharset(bytesOf(text.join('')), charset));
   return { value: (parts[0] ?? '').trim().toLowerCase(), params: out };
 }
 
@@ -173,8 +236,15 @@ function withoutBlocks(html: string, names: readonly string[]): string {
 
 /** Balises retirées (« <…> ») ; un « < » qui n'est suivi d'aucun « > » reste tel quel. */
 function withoutTags(html: string): string {
-  const last = html.lastIndexOf('>');
-  return html.slice(0, last + 1).replace(/<[^>]*>/g, '') + html.slice(last + 1);
+  let out = '';
+  let at = 0;
+  for (;;) {
+    const open = html.indexOf('<', at);
+    const close = open < 0 ? -1 : html.indexOf('>', open);
+    if (close < 0) return out + html.slice(at);
+    out += html.slice(at, open);
+    at = close + 1;
+  }
 }
 
 /** Espaces et tabulations retirés en fin de ligne (pas en fin de texte : `trim` s'en charge). */
@@ -189,10 +259,45 @@ function trimLineEnds(text: string): string {
   return lines.join('\n');
 }
 
+export const HIDDEN_TEXT_NOTE = '[Ce message contient du texte caché, montré ici.]';
+/** Balise dont le contenu ne s'affiche pas dans le message de l'expéditeur, mais se lit ici (D-851). */
+const HIDING_TAG = /display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0(?![.\d]|\s*\.)/i;
+export const hidesContent = (tag: string): boolean => HIDING_TAG.test(tag) || /\shidden[\s/>=]/i.test(tag.replace(/"[^"]*"|'[^']*'/g, '""'));
+
+/** Le message cache-t-il du texte que `htmlText` montre ? */
+export function hidesText(html: string): boolean {
+  const body = withoutBlocks(html, ['script', 'style', 'head']);
+  return (body.slice(0, body.lastIndexOf('>') + 1).match(/<[^>]*>/g) ?? []).some(hidesContent);
+}
+
 const safeCodePoint = (n: number) => (n > 0 && n <= 0x10ffff && (n < 0xd800 || n > 0xdfff) ? String.fromCodePoint(n) : '');
 
-/** Lit un message MIME (octets). */
-export function parseMail(bytes: Uint8Array): MailSummary {
+/**
+ * Parties d'un corps `multipart` : ce qui est entre deux lignes de séparation, octet pour octet (la fin de ligne qui précède une
+ * séparation n'en fait pas partie, RFC 2046).
+ */
+function partsOf(body: string, boundary: string): string[] {
+  const out: string[] = [];
+  let start = -1;
+  for (let at = 0; at <= body.length; ) {
+    const end = body.indexOf('\n', at);
+    const next = end < 0 ? body.length + 1 : end + 1;
+    // Seule une ligne qui commence comme la séparation est copiée : un courriel de 50 Mo en compte plus de 600 000.
+    const line = body.startsWith(boundary, at) ? body.slice(at, end < 0 ? body.length : end > at && body[end - 1] === '\r' ? end - 1 : end) : '';
+    if (line === boundary || line === `${boundary}--`) {
+      if (start >= 0) out.push(body.slice(start, Math.max(start, at - (body[at - 2] === '\r' ? 2 : 1))));
+      start = next;
+      if (line !== boundary) return out;
+    }
+    at = next;
+  }
+  // Message coupé avant sa dernière séparation : ce qui a été reçu.
+  if (start >= 0 && start < body.length) out.push(body.slice(start));
+  return out;
+}
+
+/** Lit un message MIME (octets). `collect` reçoit au passage le contenu des pièces et le HTML d'origine. */
+export function parseMail(bytes: Uint8Array, collect: MailCollector = {}): MailSummary {
   const raw = binaryString(bytes);
   const top = splitMessage(raw);
   if (!top.headers.get('from') && !top.headers.get('subject') && !top.headers.get('date') && !top.headers.get('content-type')) {
@@ -212,36 +317,31 @@ export function parseMail(bytes: Uint8Array): MailSummary {
     const name = disposition.params['filename'] ?? type.params['name'];
     if (type.value.startsWith('multipart/') && type.params['boundary']) {
       const boundary = `--${type.params['boundary']}`;
-      const lines = body.split(/\r?\n/);
-      let current: string[] | null = null;
-      for (const line of lines) {
-        if (line === boundary || line === `${boundary}--`) {
-          if (current) {
-            const sub = splitMessage(current.join('\n'));
-            visit(sub.headers, sub.body, depth + 1);
-          }
-          if (line === `${boundary}--`) {
-            current = null;
-            break;
-          }
-          current = [];
-        } else if (current) current.push(line);
-      }
-      if (current && current.length) {
-        const sub = splitMessage(current.join('\n'));
+      for (const part of partsOf(body, boundary)) {
+        const sub = splitMessage(part);
         visit(sub.headers, sub.body, depth + 1);
       }
       return;
     }
-    const data = encoding === 'base64' ? base64(body) : encoding === 'quoted-printable' ? quotedPrintable(body) : bytesOf(body);
     const attached = disposition.value === 'attachment' || (!!name && !type.value.startsWith('text/'));
-    if (!attached && type.value === 'text/plain' && plain === null) plain = decodeCharset(data, type.params['charset']);
-    else if (!attached && type.value === 'text/html' && html === null) html = decodeCharset(data, type.params['charset']);
-    else attachments.push({ name: name ?? (type.value === 'message/rfc822' ? 'message joint' : 'sans nom'), type: type.value || 'application/octet-stream', bytes: data.length });
+    const isText = !attached && ((type.value === 'text/plain' && plain === null) || (type.value === 'text/html' && html === null));
+    // Pièce dont le contenu n'est pas demandé : comptée, pas décodée.
+    const skipped = !isText && collect.only !== undefined && collect.only !== attachments.length;
+    const data = skipped ? new Uint8Array() : encoding === 'base64' ? base64(body) : encoding === 'quoted-printable' ? quotedPrintable(body) : bytesOf(body);
+    /** Texte d'une partie, fins de ligne `\n`. */
+    const written = () => decodeCharset(data, type.params['charset']).replace(/\r\n/g, '\n');
+    if (isText && type.value === 'text/plain') plain = written();
+    else if (isText) html = written();
+    else {
+      const piece = { name: name ?? (type.value === 'message/rfc822' ? 'message joint' : 'sans nom'), type: type.value || 'application/octet-stream', bytes: data.length };
+      attachments.push(piece);
+      collect.piece?.({ ...piece, content: data, outlook: false, inline: disposition.value !== 'attachment' && type.value.startsWith('image/') && (disposition.value === 'inline' || headers.get('content-id') !== undefined) });
+    }
   };
   visit(top.headers, top.body, 0);
   const h = (n: string) => decodeHeader(top.headers.get(n) ?? '');
   const text = plain !== null ? (plain as string) : html !== null ? htmlText(html) : '';
+  if (plain === null && html !== null) collect.html?.(html);
   return { from: h('from'), to: h('to'), cc: h('cc'), date: h('date'), subject: h('subject'), text: text.replace(/\r\n?/g, '\n'), fromHtml: plain === null && html !== null, attachments };
 }
 

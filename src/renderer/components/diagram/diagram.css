@@ -199,6 +199,83 @@
 .diagram-color--red { --diagram-bg: var(--diagram-red-bg); --diagram-border: var(--diagram-red-border); }
 .diagram-color--purple { --diagram-bg: var(--diagram-purple-bg); --diagram-border: var(--diagram-purple-border); }
 
+/* « + » au bord de la forme choisie (D-961) : crée la suivante, déjà reliée. */
+.diagram-next {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--focus);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--size-lead);
+  line-height: 1;
+  cursor: pointer;
+}
+.diagram-next:hover {
+  background: var(--primary-soft);
+}
+.diagram-next--right {
+  /* À côté de l'axe : une flèche qui part de là reste libre au clic. */
+  top: calc(50% + 8px);
+  left: calc(100% + 6px);
+}
+.diagram-next--bottom {
+  top: calc(100% + 6px);
+  left: calc(50% + 8px);
+}
+.diagram-next--bottom.is-lower {
+  top: calc(100% + 48px);
+}
+/* Étape à vérifier (D-962) : contour en tirets et signe, jamais la seule couleur. */
+.diagram-node[data-issue]::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border: 2px dashed var(--warning);
+  border-radius: 8px;
+  pointer-events: none;
+}
+.diagram-node__issue {
+  position: absolute;
+  top: -16px;
+  right: -16px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--warning-soft);
+  border: 1px solid var(--warning);
+  color: var(--warning-text);
+  font-size: var(--size-small);
+  font-weight: var(--weight-strong);
+}
+/* Une flèche se choisit d'un clic. */
+.diagram-canvas .diagram-edge--link {
+  cursor: pointer;
+}
+.diagram-canvas .diagram-edge--link:hover .react-flow__edge-path {
+  stroke-width: 2.5;
+}
+.diagram-canvas .diagram-edge--link.is-selected .react-flow__edge-path {
+  stroke: var(--focus);
+  stroke-width: 3;
+}
+.diagram-canvas:focus-visible {
+  outline: none;
+}
+/* Le cadre posé par la brique sur ce qui est choisi arrêterait les clics : chaque forme montre déjà qu'elle est choisie. */
+.diagram-canvas .react-flow__nodesselection {
+  display: none;
+}
+
 .diagram-lane {
   box-sizing: border-box;
   background: var(--diagram-lane-bg);

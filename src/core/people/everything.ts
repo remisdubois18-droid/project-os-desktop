@@ -132,7 +132,7 @@ export interface PersonTraces {
 /** Limites de la recherche, dites à l'écran et dans l'export. */
 export const PERSON_TRACE_LIMITS: readonly string[] = [
   'La recherche se fait par le nom et ses autres écritures : un surnom, une faute de frappe, un prénom seul ou des initiales ne sont pas trouvés, et un homonyme peut l’être à tort.',
-  'Le contenu d’une pièce jointe n’est trouvé que si Project OS sait lire son texte ; le son et les images ne sont pas cherchés.',
+  'Le contenu d’une pièce jointe n’est trouvé que si Project OS sait lire son texte ; celui d’une image ou d’un scan est reconnu avec des fautes possibles, et le son n’est pas cherché.',
   'Les réponses d’un sondage anonyme ne sont jamais rattachées à une personne. Les sauvegardes déjà faites, les fichiers exportés et les documents rangés ailleurs ne sont pas lus.',
   'Un passage peut citer d’autres personnes : relisez tout, et masquez ce qui ne concerne pas la personne avant de remettre quoi que ce soit.',
 ];

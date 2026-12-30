@@ -1,6 +1,6 @@
 /**
  * METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS (D-264, D-265) — parcours réel sur le produit construit : la fenêtre « Méthodes
- * prêtes à l'emploi » montre 82 entrées (dix de D-809 et D-811, trois de D-803, trois « suivi des sprints » de D-709, vingt-six versions d'avant, dix de D-271, dix de D-294, dix de la suite de STU-08) ; un projet en `pret.hybride@1.1.0` et un
+ * prêtes à l'emploi » montre 86 entrées (dix de D-809 et D-811, trois de D-803, trois « suivi des sprints » de D-709, vingt-six versions d'avant, dix de D-271, dix de D-294, dix de la suite de STU-08) ; un projet en `pret.hybride@1.1.0` et un
  * projet en `pret.etapes@2.1.0` ont l'onglet « Registre des documents » (vue `documents`) et un seul onglet « Documents »
  * (le module), barre et menu « Plus » compris ; un projet resté en `pret.etapes@2.0.0` garde ses deux onglets « Documents »
  * tant que personne ne le migre ; une fois la version nouvelle importée (`methods.importDefinition`) puis le projet migré
@@ -62,7 +62,7 @@ async function verifierRegistre(page: Page, document: string) {
   await expect(page.getByRole('row', { name: new RegExp(document) })).toBeVisible();
 }
 
-test('Registre des documents : 82 entrées de bibliothèque, projets neufs et projet migré', async () => {
+test('Registre des documents : 86 entrées de bibliothèque, projets neufs et projet migré', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’Espace de travail').fill('Registre');
@@ -81,7 +81,7 @@ test('Registre des documents : 82 entrées de bibliothèque, projets neufs et pr
   // Une carte par méthode, la plus récente (G-studio-1) ; les versions plus anciennes sont repliées dessous.
   await expect(dialog.getByRole('list', { name: 'Méthodes prêtes à l’emploi' }).locator('[data-library]')).toHaveCount(10);
   const list = dialog;
-  await expect(list.locator('[data-library]')).toHaveCount(82); // + dix versions corrigées (D-870 à D-873) ; + cinq méthodes par type de projet (D-809), cinq versions « enseignements » (D-811), trois « anomalies » (D-803) ; trois versions « suivi des sprints » (D-709) ; + dix de la suite de STU-08 ; 36 + dix versions « Réserve » (D-294, tranche CH-RD-M)
+  await expect(list.locator('[data-library]')).toHaveCount(86); // + quatre avec « Invités et programme » (D-1112) ; + dix versions corrigées (D-870 à D-873) ; + cinq méthodes par type de projet (D-809), cinq versions « enseignements » (D-811), trois « anomalies » (D-803) ; trois versions « suivi des sprints » (D-709) ; + dix de la suite de STU-08 ; 36 + dix versions « Réserve » (D-294, tranche CH-RD-M)
   await expect(list.locator('[data-library="pret.hybride"]')).toHaveCount(7); // + 1.6.0 (D-803), 1.5.0 (D-709), + 1.3.0 (D-294), 1.4.0 (suite de STU-08)
   await expect(list.locator('[data-library="pret.etapes"]')).toHaveCount(6); // + 2.3.0 (D-294), 2.4.0 (suite de STU-08)
   await page.keyboard.press('Escape');

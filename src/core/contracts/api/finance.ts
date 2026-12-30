@@ -223,6 +223,8 @@ export interface BudgetLine {
   forecastVariance?: number | null;
   /** Montants venus d'ailleurs (paramètre `extra`, demande BAO-10-1), montrés à côté ; jamais comptés dans les totaux. */
   linked?: BudgetLinkedAmounts;
+  /** TVA (D-1151) : la ligne est écrite dans l'autre base que celle du suivi ; un montant écrit × ce nombre = le montant montré. */
+  vatRatio?: number;
   /*
    * BAO-8, sous-étape 4c (D-269, D-270) : plusieurs années, répartition prévue, réel par année ; remplis par `computeBudget`
    * à partir de la sous-étape 4c-2, absents avant. Aucun n'entre dans les totaux de la ligne ni du projet.
@@ -653,7 +655,8 @@ export const financeParams = {
   /** Budget du projet : totaux, écarts, alertes, ventilations et explications. */
   'finance.budget': z.strictObject({ projectId: idSchema }),
   /** Charge par ressource et par période, avec capacités et surcharges. */
-  'finance.workload': z.strictObject({ projectId: idSchema }),
+  /** `tried` (D-1052) : dates essayées, par élément puis par champ ; la charge est comptée comme si elles étaient écrites. */
+  'finance.workload': z.strictObject({ projectId: idSchema, tried: z.record(idSchema, z.record(z.string().min(1).max(120), z.iso.date().nullable())).optional() }),
   /** BAO-24 : valeur acquise du projet à la date d'état (par défaut, la date du jour lue par le serveur). Lecture seule. */
   'finance.earnedValue': z.strictObject({
     projectId: idSchema,

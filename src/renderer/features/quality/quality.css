@@ -23,7 +23,34 @@
 .quality-refusal { margin-top: 10px; }
 .quality-refusal p { margin: 4px 0; }
 @media print {
-  .quality .linked-create button, .quality-refusal button { display: none; }
+  .quality .linked-create button, .quality-refusal button, .quality-run { display: none; }
+}
+/* « Dérouler les tests » (D-950) : la liste à gauche, le test à droite ; l'un sous l'autre dans une fenêtre étroite. */
+.campaign-run { display: grid; gap: var(--space-3); }
+.campaign-run :is(p, h3, dl, dd) { margin: 0; }
+.campaign-run-progress { display: grid; gap: var(--space-1); }
+.campaign-run-said { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.quality-run { margin-top: var(--space-2); }
+.campaign-run-body { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+.campaign-run-body ul { list-style: none; margin: 0; padding: 0; max-height: 56vh; overflow-y: auto; }
+.campaign-run-body nav button { display: grid; justify-items: start; gap: var(--space-1); width: 100%; padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.campaign-run-body nav button:hover { background: var(--row-hover); }
+.campaign-run-body nav button[aria-current] { background: var(--primary-soft); }
+.campaign-run-name { overflow-wrap: anywhere; }
+.campaign-run-body > section, .campaign-run-failure { display: grid; gap: var(--space-4); min-width: 0; }
+.campaign-run-body h3 { font-size: var(--size-lead); font-weight: var(--weight-strong); overflow-wrap: anywhere; }
+.campaign-run-body h3:focus { outline: none; }
+.campaign-run-body .form-field { margin: 0; }
+.campaign-run-state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.campaign-run-known { margin-right: var(--space-3); }
+.campaign-run-details { display: grid; gap: var(--space-3); }
+.campaign-run-details dt { color: var(--text-2); font-size: var(--size-small); }
+.campaign-run-details dd { white-space: pre-line; overflow-wrap: anywhere; }
+.campaign-run fieldset { display: grid; gap: var(--space-4); margin: 0; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius); }
+.campaign-run legend { padding: 0 var(--space-1); font-weight: var(--weight-strong); }
+@media (max-width: 760px) {
+  .campaign-run-body { grid-template-columns: minmax(0, 1fr); }
+  .campaign-run-body ul { max-height: 24vh; }
 }
 }
 /* États que l’apparence générale ne doit pas recouvrir (docs/ergonomie/CHARTE.md, « Couches »). */

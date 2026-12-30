@@ -17,6 +17,7 @@ import { portfolioParams, type PortfolioApi } from './portfolio';
 // Audit du 2026-12-11 (FUN-02, FUN-03, FUN-08) : demandes, programmes et arbitrages du portefeuille (même module).
 import { portfolioDemandParams, type PortfolioDemandApi } from './portfolio-demand';
 import { portfolioGoalParams, type PortfolioGoalApi } from './portfolio-goals';
+import { portfolioReleaseParams, type PortfolioReleaseApi } from './portfolio-releases';
 import { portfolioReportParams, type PortfolioReportApi } from './portfolio-reports';
 import { portfolioSelectionParams, type PortfolioSelectionApi } from './portfolio-selection';
 import { documentsFoldersParams, type DocumentsFoldersApi } from './documents-folders';
@@ -37,6 +38,7 @@ import { boardParams, type BoardApi } from './boards';
 import { labelParams, type LabelApi } from './labels';
 import { commentParams, type CommentApi } from './comments';
 import { cardfileParams, type CardFileApi } from './cardfiles';
+import { dropParams, type DropApi } from './drops';
 import { automationParams, type AutomationApi } from './automations';
 import { projectfileParams, type ProjectFileApi } from './projectfile';
 import { searchParams, type SearchApi } from './search';
@@ -68,7 +70,9 @@ import { networkParams, type NetworkApi } from './network';
 import { followupsParams, type FollowupsApi } from './followups';
 import { remindersParams, type RemindersApi } from './reminders';
 import { rolloutParams, type RolloutApi } from './rollout';
+import { visitsParams, type VisitsApi } from './visits';
 import { runsheetParams, type RunsheetsApi } from './runsheets';
+import { whatifParams, type WhatifApi } from './whatif';
 import { analysisParams, type AnalysesApi } from './analyses';
 import { docReviewParams, type DocReviewsApi } from './docReviews';
 // Lot atomique de l'écran (audit du 2026-12-11, DATA-01, D-314).
@@ -86,7 +90,7 @@ import { teamParams, type TeamApi } from './team';
 import { teamLifeParams, type TeamLifeApi } from './team-life';
 import { teamReviewParams, type TeamReviewApi } from './team-review';
 
-export type ApiSpec = CoreApi & ShellApi & BackupApi & StudioApi & MeetingsApi & DocumentsApi & DocumentsMergeApi & DocumentsFoldersApi & RisksApi & FinanceApi & PortfolioApi & PortfolioDemandApi & PortfolioGoalApi & PortfolioReportApi & PortfolioSelectionApi & ImportsApi & ExtensionsApi & ConnectorsApi & ProvidersApi & RecordingsApi & PacksApi & UiApi & VaultApi & CommunicationsApi & ChecklistApi & BoardApi & LabelApi & CommentApi & CardFileApi & AutomationApi & ProjectFileApi & SearchApi & BoardModelApi & RulesApi & WorkcalApi & PlanningApi & PeopleApi & TechlogApi & AssistantSettingsApi & AssistantFillApi & AssistantProposeApi & AssistantReadingApi & SurveysApi & TimesheetsApi & MyDayApi & ResourcesApi & ReportsApi & ProcurementApi & ActivityApi & AnalysesApi & MailsendApi & DocReviewsApi & BatchApi & DecisionsApi & TrashApi & RetentionApi & ProjectfolderApi & ProjectcopyApi & RemindersApi & FollowupsApi & FlowsApi & FormsApi & RunsheetsApi & RolloutApi & TeamApi & TeamLifeApi & TeamReviewApi & ProjectTemplateApi & WorkTemplateApi & TemplateApi & NetworkApi & SuppliersApi & BookingsApi;
+export type ApiSpec = CoreApi & ShellApi & BackupApi & StudioApi & MeetingsApi & DocumentsApi & DocumentsMergeApi & DocumentsFoldersApi & RisksApi & FinanceApi & PortfolioApi & PortfolioDemandApi & PortfolioGoalApi & PortfolioReleaseApi & PortfolioReportApi & PortfolioSelectionApi & ImportsApi & ExtensionsApi & ConnectorsApi & ProvidersApi & RecordingsApi & PacksApi & UiApi & VaultApi & CommunicationsApi & ChecklistApi & BoardApi & LabelApi & CommentApi & CardFileApi & DropApi & AutomationApi & ProjectFileApi & SearchApi & BoardModelApi & RulesApi & WorkcalApi & PlanningApi & PeopleApi & TechlogApi & AssistantSettingsApi & AssistantFillApi & AssistantProposeApi & AssistantReadingApi & SurveysApi & TimesheetsApi & MyDayApi & ResourcesApi & ReportsApi & ProcurementApi & ActivityApi & AnalysesApi & MailsendApi & DocReviewsApi & BatchApi & DecisionsApi & TrashApi & RetentionApi & ProjectfolderApi & ProjectcopyApi & RemindersApi & FollowupsApi & FlowsApi & FormsApi & RunsheetsApi & WhatifApi & RolloutApi & VisitsApi & TeamApi & TeamLifeApi & TeamReviewApi & ProjectTemplateApi & WorkTemplateApi & TemplateApi & NetworkApi & SuppliersApi & BookingsApi;
 export type ApiMethod = keyof ApiSpec & string;
 export type ApiParams<M extends ApiMethod> = ApiSpec[M]['params'];
 export type ApiParsedParams<M extends ApiMethod> = ApiSpec[M]['parsed'];
@@ -106,7 +110,7 @@ export const API_MODULE_PARAMS: Record<string, ParamSchemas> = {
   risks: risksParams,
   finance: financeParams,
   procurement: procurementParams,
-  portfolio: { ...portfolioParams, ...portfolioDemandParams, ...portfolioGoalParams, ...portfolioReportParams, ...portfolioSelectionParams },
+  portfolio: { ...portfolioParams, ...portfolioDemandParams, ...portfolioGoalParams, ...portfolioReleaseParams, ...portfolioReportParams, ...portfolioSelectionParams },
   imports: importsParams,
   extensions: extensionsParams,
   connectors: connectorsParams,
@@ -129,6 +133,8 @@ export const API_MODULE_PARAMS: Record<string, ParamSchemas> = {
   comment: commentParams,
   // Pièces jointes d'une carte (D2B, UC-37, UC-42) : module `cardfiles`.
   cardfile: cardfileParams,
+  // Fichiers et courriels glissés dans l'application (D-930, D-931, UC-16, UC-25, UC-30) : module `drops`.
+  drop: dropParams,
   // Boutons de carte et de tableau du Kanban (T11a, UC-16, UC-37, UC-42) : module `automations`.
   automation: automationParams,
   // Fichier du projet (F1A, UC-42 et UC-03 en partie) : module `projectfile`.
@@ -202,8 +208,12 @@ export const API_MODULE_PARAMS: Record<string, ParamSchemas> = {
   flow: flowsParams,
   // Formulaires à faire remplir par quelqu'un qui n'a pas Project OS (D-702 à D-704) : module `forms`.
   form: formsParams,
+  // Notes prises sur un téléphone pendant une visite (D-1131) : module `visits`.
+  visits: visitsParams,
   // Déroulé heure par heure d'une opération (D-789, UC-16, UC-18) : module `runsheets`.
   runsheet: runsheetParams,
+  // Études du planning : variantes, chance de tenir la date (D-1050, D-1051) : module `whatif`.
+  study: whatifParams,
   // Suite d'une vague de déploiement déplacée (D-864, UC-16) : module `rollout`.
   rollout: rolloutParams,
   // Équipe (D-536) : membres, droits, partage d'un projet, échanges ; saisies à vérifier (D-537) : module `team`.
@@ -214,4 +224,4 @@ export const API_MODULE_PARAMS: Record<string, ParamSchemas> = {
 export const API_PARAM_SCHEMAS: ParamSchemas = Object.assign({}, ...Object.values(API_MODULE_PARAMS));
 
 export { coreParams, shellParams, backupParams, studioParams, meetingsParams, documentsParams, risksParams, financeParams, portfolioParams, importsParams, extensionsParams, connectorsParams, providersParams, recordingsParams, packsParams, uiParams, vaultParams, communicationsParams, checklistParams, boardParams, labelParams, commentParams, cardfileParams, automationParams, projectfileParams, searchParams, boardModelParams, ruleParams, workcalParams, planningParams, peopleParams, techlogParams, assistantSettingsParams, assistantFillParams, assistantProposeParams, assistantReadingParams, surveyParams, timesheetsParams, mydayParams, resourcesParams, reportParams, procurementParams, activityParams, analysisParams, mailsendParams, docReviewParams, portfolioDemandParams, documentsMergeParams, documentsFoldersParams };
-export type { CoreApi, ShellApi, BackupApi, StudioApi, MeetingsApi, DocumentsApi, RisksApi, FinanceApi, PortfolioApi, ImportsApi, ExtensionsApi, ConnectorsApi, ProvidersApi, RecordingsApi, PacksApi, UiApi, VaultApi, CommunicationsApi, ChecklistApi, BoardApi, LabelApi, CommentApi, CardFileApi, AutomationApi, ProjectFileApi, SearchApi, BoardModelApi, RulesApi, WorkcalApi, PlanningApi, PeopleApi, TechlogApi, AssistantSettingsApi, AssistantFillApi, AssistantProposeApi, AssistantReadingApi, SurveysApi, TimesheetsApi, MyDayApi, ResourcesApi, ReportsApi, ProcurementApi, ActivityApi, FlowsApi, FormsApi, RunsheetsApi, RolloutApi, RemindersApi, FollowupsApi, AnalysesApi, MailsendApi, DocReviewsApi, PortfolioDemandApi, PortfolioGoalApi, PortfolioReportApi, PortfolioSelectionApi, DocumentsMergeApi, DocumentsFoldersApi, ProjectTemplateApi, WorkTemplateApi, TemplateApi, SuppliersApi, BookingsApi };
+export type { CoreApi, ShellApi, BackupApi, StudioApi, MeetingsApi, DocumentsApi, RisksApi, FinanceApi, PortfolioApi, ImportsApi, ExtensionsApi, ConnectorsApi, ProvidersApi, RecordingsApi, PacksApi, UiApi, VaultApi, CommunicationsApi, ChecklistApi, BoardApi, LabelApi, CommentApi, CardFileApi, DropApi, AutomationApi, ProjectFileApi, SearchApi, BoardModelApi, RulesApi, WorkcalApi, PlanningApi, PeopleApi, TechlogApi, AssistantSettingsApi, AssistantFillApi, AssistantProposeApi, AssistantReadingApi, SurveysApi, TimesheetsApi, MyDayApi, ResourcesApi, ReportsApi, ProcurementApi, ActivityApi, FlowsApi, FormsApi, RunsheetsApi, WhatifApi, RolloutApi, VisitsApi, RemindersApi, FollowupsApi, AnalysesApi, MailsendApi, DocReviewsApi, PortfolioDemandApi, PortfolioGoalApi, PortfolioReleaseApi, PortfolioReportApi, PortfolioSelectionApi, DocumentsMergeApi, DocumentsFoldersApi, ProjectTemplateApi, WorkTemplateApi, TemplateApi, SuppliersApi, BookingsApi };

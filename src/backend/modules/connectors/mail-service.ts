@@ -280,9 +280,16 @@ export class MailService {
 
   /* ------------------------------------------------------------------ Invitations d'une réunion (D-588) */
 
+  private isMeeting(id: string): boolean {
+    const item = this.s.items.get(id);
+    return !!findType(this.s.projects.methodOf(this.s.projects.get(item.projectId)), item.typeKey)?.traits.includes('meeting');
+  }
+
   private invitationUid(r: AccountRow, smtp: SmtpConfig, p: { meetingId?: string | undefined; subject: string; start: string }): string {
+    // Un invité ou une inscription (D-1113) : un rendez-vous par objet, car la même personne peut être invitée à deux moments.
+    const apart = p.meetingId !== undefined && !this.isMeeting(p.meetingId);
     const domain = (smtp.from.split('@')[1] ?? 'project-os.local').replace(/[^A-Za-z0-9.-]/g, '');
-    return `pos-${checksumOf({ account: r.id, meeting: p.meetingId ?? null, subject: p.meetingId ? null : p.subject.trim(), start: p.meetingId ? null : p.start }).slice(0, 32)}@${domain}`;
+    return `pos-${checksumOf({ account: r.id, meeting: p.meetingId ?? null, subject: p.meetingId && !apart ? null : p.subject.trim(), start: p.meetingId ? null : p.start }).slice(0, 32)}@${domain}`;
   }
 
   /** Invitations et annulations parties (ou d'issue inconnue) pour une réunion du projet du compte. */
@@ -545,6 +552,24 @@ export class MailService {
     }
     const failed = steps.find((x) => !x.ok);
     return { ok: !failed, at, steps, error: failed ? failed.detail : null };
+  }
+
+  /**
+   * Courriel de test (D-1022), par le même chemin qu'un envoi ordinaire, trace comprise. Le geste de la personne est l'accord : le
+   * destinataire est l'adresse d'expédition du compte, jamais une adresse reçue de l'écran, et le texte est fixe.
+   */
+  async testSend(id: string): Promise<MailSendTrace> {
+    const r = this.active(id);
+    const smtp = this.smtpOf(r);
+    if (!smtp) throw new PosError('VALIDATION', 'Cette messagerie ne sait que lire : aucun serveur d’envoi n’est réglé. Rien n’a été envoyé.');
+    const ask = {
+      id,
+      to: [smtp.from],
+      subject: 'Courriel de test de Project OS',
+      body: 'Ce courriel vient de Project OS. Si vous le lisez, l’envoi fonctionne avec cette messagerie.\n\nVous n’avez rien à faire.',
+    };
+    const { fingerprint } = await this.previewSend(ask);
+    return this.send({ ...ask, fingerprint, consent: true });
   }
 
   async messages(p: { id: string; limit?: number | undefined }): Promise<MailListing> {

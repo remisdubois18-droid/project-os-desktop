@@ -75,7 +75,7 @@ function BudgetComparison({ budgetCaptured, budget, hasBudget }: { budgetCapture
     <div className="table-wrap" data-baseline="budget">
       {!budget.baseline && <p className="small muted">Aucun budget n’était configuré lors de cette référence.</p>}
       {!budget.current && <p className="small muted">La méthode du projet ne configure plus de budget.</p>}
-      {budget.currencyChanged && <p className="small text-warning">La devise a changé depuis la référence : aucun écart n’est calculé.</p>}
+      {budget.currencyChanged && <p className="small text-warning">La devise, ou le choix HT ou TTC, a changé depuis la référence : aucun écart n’est calculé.</p>}
       <table className="table baseline-compare">
         <caption>Coût prévu (budget)</caption>
         <thead>

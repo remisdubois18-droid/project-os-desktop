@@ -96,7 +96,7 @@ test('transcription locale : contrôle du moteur sans réseau, activation consen
     await page.getByLabel('Projet', { exact: true }).selectOption({ label: 'Refonte' });
     await page.getByLabel('Réunion', { exact: true }).selectOption({ index: 1 });
     await stubOpenDialog(app, audio);
-    await page.getByRole('button', { name: 'Importer un fichier audio…' }).click();
+    await page.getByRole('button', { name: 'Importer un fichier audio ou vidéo…' }).click();
     const card = page.locator('[data-recording="comite.wav"]');
     await expect(card).toBeVisible();
     // Un seul geste pour le moteur du poste : une phrase près du bouton, ni aperçu ni case (D-27 : le moteur du poste n'envoie rien).

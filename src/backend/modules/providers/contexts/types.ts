@@ -86,6 +86,7 @@ export interface ContextBuilder {
    * `options.classes` (T15) : classes de données cochées par l'administrateur et couvertes par l'accord de la connexion ;
    * absent : aucune (le minimum seul). Un constructeur qui ne lit pas de champs d'éléments l'ignore. `options.today` : jour
    * local du poste (AAAA-MM-JJ), écrit dans la demande des assistants « Projet » et « Tous les projets » (retards, jalons).
+   * `options.without` : projets que « Tous les projets » ne lit pas (interdits aux IA en ligne, D-1010).
    */
-  build(input: AskInput, call: ContextCall, options?: { token?: string; classes?: readonly DataClassKey[]; today?: string }): Promise<AskContext>;
+  build(input: AskInput, call: ContextCall, options?: { token?: string; classes?: readonly DataClassKey[]; today?: string; without?: ReadonlySet<string> }): Promise<AskContext>;
 }

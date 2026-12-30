@@ -10,6 +10,7 @@
 import type { NativeFormat, NativeLevel, NativeRole } from '../contracts/api/documents';
 import { NATIVE_FORMATS, NATIVE_TEXT_SIZE, type NativeAlign } from '../contracts/api/documents-native';
 import { safeRichLink } from '../domain/rich-text-links';
+import { anchoredId, citeAddress, citeAnchor, citedId } from './citations';
 import { sameSpanLook, spanOf, type Paint } from './native-spans';
 import { nativeSegmentsXml, type NativeRun } from './wordml-build';
 import { charterStyleOf } from './charter-styles';
@@ -229,11 +230,14 @@ export function readStyledParagraph(p: XmlElement, parts: NativeParts, unsupport
       let href: string | undefined;
       if (c.name === 'w:hyperlink') {
         const id = c.attrs.find((a) => a.name.endsWith(':id'))?.raw;
-        const extra = c.attrs.some((a) => !a.name.endsWith(':id') && a.name !== 'w:history' && !a.name.startsWith('xmlns'));
+        const known = c.attrs.filter((a) => a.name !== 'w:history' && !a.name.startsWith('xmlns'));
+        // D-1080 : fiche du projet citée, un renvoi interne et rien d'autre.
+        const cited = known.length === 1 && known[0]!.name === 'w:anchor' ? anchoredId(known[0]!.raw) : null;
+        const extra = known.some((a) => !a.name.endsWith(':id'));
         const safe = id !== undefined && !extra ? safeRichLink(parts.linkTarget(id) ?? '') : null;
         // L'adresse est réécrite par sa relation : elle doit être exactement celle que l'éditeur rendra.
-        if (!safe || safe.href !== parts.linkTarget(id!)) return refuse('lien');
-        href = safe.href;
+        if (!cited && (!safe || safe.href !== parts.linkTarget(id!))) return refuse('lien');
+        href = cited ? citeAddress(cited) : safe!.href;
       }
       for (const r of href === undefined ? [c] : elements(c)) {
         if (DROPPABLE.has(r.name)) continue;
@@ -469,13 +473,18 @@ function linkLook(rPr: readonly RunProp[]): RunProp[] {
   return [...kept.slice(0, place), color!, ...kept.slice(place)];
 }
 
+const linkTo = (href: string, parts: NativeParts): string => {
+  const cited = citedId(href);
+  return cited ? `w:anchor="${citeAnchor(cited)}"` : `${NS_R} r:id="${parts.linkId(href)}"`;
+};
+
 /** Paragraphe écrit avec sa mise en forme. `parts` : reçoit l'adresse d'un lien nouveau. */
 export function styledParagraphXml(runs: readonly NativeRun[], look: NativeLook, parts: NativeParts): string {
   const piece = (r: NativeRun, base: readonly RunProp[]) => nativeSegmentsXml(literal(r.text), keyOf(ordered(base, formatsOf(r), look.complex, r)));
   const gap = look.box?.gap ? piece({ kind: 'text', text: look.box.gap }, look.rPr) : '';
   const content = runs
     .filter((r) => r.text !== '')
-    .map((r) => (r.kind === 'link' && r.href !== undefined ? `<w:hyperlink ${NS_R} r:id="${parts.linkId(r.href)}" w:history="1">${piece(r, look.linkRPr.length ? look.linkRPr : linkLook(look.rPr))}</w:hyperlink>` : piece(r, look.rPr)))
+    .map((r) => (r.kind === 'link' && r.href !== undefined ? `<w:hyperlink ${linkTo(r.href, parts)} w:history="1">${piece(r, look.linkRPr.length ? look.linkRPr : linkLook(look.rPr))}</w:hyperlink>` : piece(r, look.rPr)))
     .join('');
   return `<w:p>${look.pPr.length ? `<w:pPr>${keyOf(look.pPr)}</w:pPr>` : ''}${look.lead}${look.box?.xml ?? ''}${gap}${content}${look.trail}</w:p>`;
 }

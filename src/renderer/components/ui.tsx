@@ -184,6 +184,8 @@ export function FormField({
  */
 const modalStack: { id: number; el: HTMLDivElement; placed: boolean }[] = [];
 let modalSeq = 0;
+/** Fenêtre du dessus, qui n'est pas toujours la dernière du document. */
+export const topModal = (): HTMLElement | null => modalStack[modalStack.length - 1]?.el ?? null;
 /** Fenêtres qui ont pris le focus et ne l'ont pas encore rendu : une fenêtre quitte la pile, puis l'écran, avant de le rendre. */
 let focusToReturn = 0;
 /**

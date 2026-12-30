@@ -35,7 +35,9 @@ export const SEARCH_SOURCES: readonly SearchSource[] = [
   { table: 'board_done', owner: 'boards', columns: ['item_id', 'project_id'] },
   // Mandat D-288, tranche X-S (S32-a) : texte de chaque version d'un document (lu tel que le module Documents l'a gardé à
   // l'écriture), archivage du document, état des visas de la version. Lecture seule.
-  { table: 'document_versions', owner: 'documents', columns: ['id', 'document_id', 'project_id', 'version', 'content_text', 'created_at'] },
+  { table: 'document_versions', owner: 'documents', columns: ['id', 'document_id', 'project_id', 'version', 'file_name', 'relative_path', 'sha256', 'content_text', 'created_at'] },
+  // D-1084 : texte reconnu sur les scans, par empreinte ; seule table du module, écrite par `scan-texts.ts`.
+  { table: 'search_scans', owner: 'search', columns: ['sha256', 'state', 'text', 'tries', 'read_at'] },
   { table: 'document_details', owner: 'documents', columns: ['document_id', 'project_id', 'archived_at'] },
   { table: 'doc_review_circuits', owner: 'docreviews', columns: ['id', 'project_id', 'document_id', 'version_id', 'state'] },
   { table: 'doc_review_reviewers', owner: 'docreviews', columns: ['circuit_id', 'project_id', 'verdict'] },
@@ -47,6 +49,8 @@ export const SEARCH_SOURCES: readonly SearchSource[] = [
   { table: 'bookings_things', owner: 'bookings', columns: ['id', 'name', 'kind', 'place', 'count', 'notes', 'retired_at', 'updated_at'] },
   { table: 'runsheets', owner: 'runsheets', columns: ['id', 'project_id', 'item_id', 'title', 'notes', 'start_at', 'started_at', 'back_at', 'ended_at', 'updated_at'] },
   { table: 'runsheet_steps', owner: 'runsheets', columns: ['id', 'runsheet_id', 'project_id', 'title', 'details', 'assignee', 'note', 'ended_at', 'decision'] },
+  // D-1074 : ce qui s'est dit en réunion (texte de chaque enregistrement, dernière version gardée).
+  { table: 'recording_transcripts', owner: 'recordings', columns: ['id', 'recording_id', 'meeting_id', 'project_id', 'version', 'text', 'segments', 'created_at', 'deleted_at'] },
 ];
 
 /** Lignes lues par page : la lecture cède la main entre deux pages. */
@@ -86,16 +90,17 @@ export const SQL = {
    * Versions des documents d'un projet (mandat D-288, X-S) : **toutes** les versions, pas seulement la dernière, avec leur document
    * (jointure sur le même projet : une version forgée d'un autre projet est ignorée) et l'archivage du document (détails joints sur
    * le même projet ; absents, le document n'est pas archivé ; leur présence dit « document géré » comme le module Documents). Une
-   * version sans texte n'est jamais lue. Ordre : document puis numéro de version (clé unique `document_id, version`), pour comparer
+   * version sans texte n'est jamais lue ; celle d'un scan l'est par le texte reconnu (D-1084). Ordre : document puis numéro de version (clé unique `document_id, version`), pour comparer
    * une version à la précédente du même document. Paramètres : projet, document et version après lesquels lire, taille de la page.
    */
   documentVersionsPage:
-    'SELECT v.id AS id, v.document_id AS document_id, v.version AS version, v.content_text AS content_text, v.created_at AS created_at, ' +
+    'SELECT v.id AS id, v.document_id AS document_id, v.version AS version, CASE WHEN v.content_text <> \'\' THEN v.content_text ELSE s.text END AS content_text, v.created_at AS created_at, ' +
     'i.type_key AS type_key, i.ref AS ref, i.title AS title, i.deleted_at AS item_deleted_at, d.archived_at AS archived_at, ' +
     'd.document_id AS details_id ' +
     'FROM document_versions v JOIN items i ON i.id = v.document_id AND i.project_id = v.project_id ' +
     'LEFT JOIN document_details d ON d.document_id = v.document_id AND d.project_id = v.project_id ' +
-    "WHERE v.project_id = ?1 AND v.content_text <> '' AND (v.document_id > ?2 OR (v.document_id = ?2 AND v.version > ?3)) " +
+    "LEFT JOIN search_scans s ON s.sha256 = v.sha256 AND v.content_text = '' " +
+    "WHERE v.project_id = ?1 AND (v.content_text <> '' OR s.text <> '') AND (v.document_id > ?2 OR (v.document_id = ?2 AND v.version > ?3)) " +
     'ORDER BY v.document_id, v.version LIMIT ?4',
   /** Circuits de visa d'un projet (X-S), joints à leur document sur le même projet ; lus seulement si une version est trouvée. */
   reviewCircuits:
@@ -121,6 +126,14 @@ export const SQL = {
   /** Déroulés d'un projet (D-830), et leurs étapes (jointes sur le même projet : une étape d'un autre projet est ignorée). */
   runsheets: 'SELECT * FROM runsheets WHERE project_id = ? ORDER BY id',
   runsheetSteps: 'SELECT s.* FROM runsheet_steps s JOIN runsheets r ON r.id = s.runsheet_id AND r.project_id = s.project_id WHERE s.runsheet_id = ? ORDER BY s.track, s.offset_min, s.id',
+  /** Ce qui s'est dit (D-1074) : par enregistrement, la version la plus récente non supprimée, avec sa réunion (même projet). */
+  spokenPage:
+    'SELECT t.id AS id, t.recording_id AS recording_id, t.meeting_id AS meeting_id, t.text AS text, t.segments AS segments, t.created_at AS created_at, ' +
+    'i.type_key AS type_key, i.ref AS ref, i.title AS title, i.deleted_at AS item_deleted_at ' +
+    'FROM recording_transcripts t JOIN items i ON i.id = t.meeting_id AND i.project_id = t.project_id ' +
+    'WHERE t.project_id = ? AND t.deleted_at IS NULL AND NOT EXISTS ' +
+    '(SELECT 1 FROM recording_transcripts n WHERE n.recording_id = t.recording_id AND n.deleted_at IS NULL AND n.version > t.version) ' +
+    'AND t.id > ? ORDER BY t.id LIMIT ?',
 } as const;
 
 /**
@@ -134,6 +147,7 @@ export const SQL_CANDIDATES = {
   cardFilesPage: SQL.cardFilesPage.replace('AND f.id > ? ORDER BY', 'AND f.id > ? AND f.id IN (SELECT value FROM json_each(?)) ORDER BY'),
   meetingFilesPage: SQL.meetingFilesPage.replace('AND a.id > ? ORDER BY', 'AND a.id > ? AND a.id IN (SELECT value FROM json_each(?)) ORDER BY'),
   documentVersionsPage: SQL.documentVersionsPage.replace('ORDER BY v.document_id', 'AND v.id IN (SELECT value FROM json_each(?5)) ORDER BY v.document_id'),
+  spokenPage: SQL.spokenPage.replace('AND t.id > ? ORDER BY', 'AND t.id > ? AND t.id IN (SELECT value FROM json_each(?)) ORDER BY'),
   suppliers: SQL.suppliers.replace('ORDER BY', 'WHERE id IN (SELECT value FROM json_each(?)) ORDER BY'),
   things: SQL.things.replace('ORDER BY', 'WHERE id IN (SELECT value FROM json_each(?)) ORDER BY'),
   runsheets: SQL.runsheets.replace('ORDER BY', 'AND id IN (SELECT value FROM json_each(?)) ORDER BY'),

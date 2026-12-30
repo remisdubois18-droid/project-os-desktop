@@ -21,9 +21,11 @@ import { $loadPage, $readPage, $renameSlots, FORMATS } from './convert';
 import { newPictureId, preparePicture, type PictureFile } from './picture';
 import type { DraftBlock } from '../../../../core/documents/native-draft';
 import { $isPageNode, $isPageTextNode, $isPageWidgetNode, PAGE_NODES, type PageNode, type WidgetData } from './nodes';
-import { $addChoice, $dropChoice, $duplicate, $focusBlock, $insertPlaced, $moveBlocks, $newLine, $pageNodeOf, $pageNodes, $placeBefore, $removeBlock, $selectedBlocks, $setAlign, $setPaint, $setShape, $sizeOf, $toggleDone, $toggleShape, BLOCK_CHOICES, choiceOf, choicesFor, COLUMNS_CHOICE, findChoices, type BlockChoice } from './ops';
+import { $addChoice, $dropChoice, $duplicate, $focusBlock, $insertCite, $insertPlaced, $moveBlocks, $newLine, $pageNodeOf, $pageNodes, $placeBefore, $removeBlock, $selectedBlocks, $setAlign, $setPaint, $setShape, $sizeOf, $toggleDone, $toggleShape, BLOCK_CHOICES, choiceOf, choicesFor, COLUMNS_CHOICE, findChoices, type BlockChoice } from './ops';
 import { BLOCK_DRAG, DATA_DRAG } from './drag-types';
 import { PagePlan } from './PagePlan';
+import { citedId, findCites, type CiteChoice } from '../../../../core/documents/citations';
+import { usePageCites } from './cites';
 import './page-editor.css';
 
 /** Ce que l'écran peut demander à la page ouverte. */
@@ -113,12 +115,14 @@ interface Bar {
   formats: string;
   choice: string;
   link: boolean;
+  /** Fiche citée sous le curseur. */
+  cite: string | null;
   align: NativeAlign | 'left';
   block: string | null;
   size: number | null | undefined;
 }
 const TIED_NOTICE = 'Ce passage va avec un autre (un sommaire, un signet) : leur ordre ne change pas ici.';
-const NO_BAR: Bar = { formats: '', choice: 'text', link: false, align: 'left', block: null, size: undefined };
+const NO_BAR: Bar = { formats: '', choice: 'text', link: false, cite: null, align: 'left', block: null, size: undefined };
 const ALIGNS: readonly [NativeAlign | 'left', string][] = [['left', 'À gauche'], ['center', 'Au centre'], ['right', 'À droite'], ['justify', 'Justifié']];
 const INKS: readonly [string, string][] = [['C00000', 'Texte rouge'], ['B45309', 'Texte orange'], ['2E7D32', 'Texte vert'], ['1F5FBF', 'Texte bleu'], ['7030A0', 'Texte violet'], ['595959', 'Texte gris']];
 const FILLS: readonly [string, string][] = [['FFF2AB', 'Surligné en jaune'], ['C6EFCE', 'Surligné en vert'], ['CFE2FF', 'Surligné en bleu'], ['FFD6E7', 'Surligné en rose'], ['E5E7EB', 'Surligné en gris']];
@@ -140,35 +144,51 @@ function $barOf(): Bar {
     formats: $isRangeSelection(selection) ? FORMATS.filter(([f]) => selection.hasFormat(f)).map(([f]) => f).join(' ') : '',
     choice: $isPageTextNode(block) ? choiceOf(block.getShape()) : 'widget',
     link: $selectedLink() !== null,
+    cite: citedId($selectedLink()?.getAddress()),
     block: block.getKey(),
     size: $sizeOf(),
   };
 }
 
-/** Le menu « / » : ce qui est écrit après la barre oblique, juste avant le curseur, en tête de bloc ou après un blanc. */
+/**
+ * Le menu « / », et celui des fiches après « @ » (D-1080) : ce qui est écrit après le signe, juste avant le curseur, en tête de bloc ou
+ * après un blanc.
+ */
 interface Slash {
   key: string;
+  cite: boolean;
   query: string;
   left: number;
   top: number;
 }
-function $slashOf(): { key: string; query: string } | null {
+const dismissKey = (s: Pick<Slash, 'key' | 'cite'>): string => `${s.key}${s.cite ? '@' : '/'}`;
+const SLASH = /(?:^|\s)\/((?:\p{L}[\p{L}\d ]{0,23})?)$/u;
+const CITE = /(?:^|[\s(«])@([\p{L}\p{N}][^@\n]{0,39}|)$/u;
+function $slashOf(): Pick<Slash, 'key' | 'cite' | 'query'> | null {
   const selection = $getSelection();
   if (!$isRangeSelection(selection) || !selection.isCollapsed() || selection.anchor.type !== 'text') return null;
   const node = selection.anchor.getNode();
   const block = $pageNodeOf(node);
   if (!$isPageTextNode(block) || block.getShape().role === 'code' || block.getShape().kind === 'title' || !node.getParent()?.is(block)) return null;
-  const query = /(?:^|\s)\/((?:\p{L}[\p{L}\d ]{0,23})?)$/u.exec(node.getTextContent().slice(0, selection.anchor.offset))?.[1];
-  return query === undefined || query.startsWith(' ') ? null : { key: node.getKey(), query };
+  const before = node.getTextContent().slice(0, selection.anchor.offset);
+  const cite = block.getShape().kind === 'text' ? CITE.exec(before)?.[1] : undefined;
+  if (cite !== undefined) return { key: node.getKey(), cite: true, query: cite };
+  const query = SLASH.exec(before)?.[1];
+  return query === undefined ? null : { key: node.getKey(), cite: false, query };
 }
 
-/** Retire « /mot » et pose le bloc choisi. */
-function $chooseSlash(choice: BlockChoice): void {
+/** Retire le signe et ce qui le suit. */
+function $dropQuery(): boolean {
   const slash = $slashOf();
   const selection = $getSelection();
-  if (!slash || !$isRangeSelection(selection)) return;
+  if (!slash || !$isRangeSelection(selection)) return false;
   selection.anchor.set(slash.key, selection.anchor.offset - slash.query.length - 1, 'text');
   selection.removeText();
+  return true;
+}
+/** Retire « /mot » et pose le bloc choisi. */
+function $chooseSlash(choice: BlockChoice): void {
+  if (!$dropQuery()) return;
   const block = $selectedBlocks()[0];
   if (block && !choice.image && !choice.live) $addChoice(block, choice);
 }
@@ -243,7 +263,8 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
   /** Bloc à réglages où la personne vient de cliquer ou d'écrire : la zone de texte n'y a pas son curseur. */
   const [picked, setPicked] = useState<string | null>(null);
   const position = useMemo(() => new Map(order.split(' ').map((k, i) => [k, i])), [order]);
-  const choices = useMemo(() => (slash ? findChoices(slash.query, !!onLive) : []), [slash, onLive]);
+  const cites = usePageCites();
+  const choices = useMemo<readonly (BlockChoice | CiteChoice)[]>(() => (!slash ? [] : slash.cite ? findCites(cites?.choices ?? [], slash.query) : findChoices(slash.query, !!onLive)), [slash, onLive, cites]);
   const open = slash !== null && choices.length > 0;
 
   const act = (fn: () => void): void => {
@@ -264,15 +285,21 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
       setNotice('Un lien se pose dans un paragraphe ou une liste, pas dans un titre, un tableau ou du code.');
       return;
     }
+    const draft = editor.getEditorState().read($linkDraft);
+    if (citedId(draft.address)) {
+      setNotice('Cette fiche est citée par « @ ». Pour en citer une autre, effacez-la, puis tapez « @ ».');
+      return;
+    }
     setNotice(null);
-    setLink(editor.getEditorState().read($linkDraft));
+    setLink(draft);
   };
   const closeLink = (): void => {
     setLink(null);
     window.setTimeout(() => editor.focus(), 0);
   };
-  const choose = (choice: BlockChoice): void => {
+  const choose = (choice: BlockChoice | CiteChoice): void => {
     setSlash(null);
+    if ('id' in choice) return act(() => { if ($dropQuery()) $insertCite(choice); });
     act(() => $chooseSlash(choice));
     if (choice.image) file.current?.click();
     if (choice.live) askLive(choice.live);
@@ -401,13 +428,13 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
     if (!root) return undefined;
     const readSlash = (): void => {
       const found = editor.getEditorState().read($slashOf);
-      const id = found && `${found.key}`;
+      const id = found && dismissKey(found);
       if (!found) dismissed.current = null;
       const rect = found && dismissed.current !== id && root.contains(document.activeElement) ? window.getSelection()?.getRangeAt(0).getBoundingClientRect() : null;
       const frame = sheet.current?.getBoundingClientRect();
       setSlash((prev) => {
         if (!found || !rect || !frame) return null;
-        if (prev && prev.key === found.key && prev.query === found.query) return prev;
+        if (prev && prev.key === found.key && prev.cite === found.cite && prev.query === found.query) return prev;
         setSlashAt(0);
         return { ...found, left: Math.max(0, Math.min(rect.left - frame.left, frame.width - 300)), top: rect.bottom - frame.top + 6 };
       });
@@ -438,7 +465,8 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') setSlashAt((at + (event.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length);
         else if (event.key === 'Enter' || event.key === 'Tab') pick(list[at] ?? list[0]!);
         else if (event.key === 'Escape') {
-          dismissed.current = editor.getEditorState().read($slashOf)?.key ?? null;
+          const shownFor = editor.getEditorState().read($slashOf);
+          dismissed.current = shownFor && dismissKey(shownFor);
           setSlash(null);
         } else return false;
         event.preventDefault();
@@ -449,7 +477,7 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
       editor.registerUpdateListener(({ editorState, dirtyElements, dirtyLeaves, tags }) => {
         setOrder(decorate(editor, blocks));
         const next = editorState.read($barOf);
-        setBar((prev) => (prev.block === next.block && prev.choice === next.choice && prev.formats === next.formats && prev.link === next.link && prev.align === next.align && prev.size === next.size ? prev : next));
+        setBar((prev) => (prev.block === next.block && prev.choice === next.choice && prev.formats === next.formats && prev.link === next.link && prev.cite === next.cite && prev.align === next.align && prev.size === next.size ? prev : next));
         readSlash();
         // L'éditeur se dessine une première fois vide, avant le chargement : cette page vide n'est pas une écriture de la personne.
         if (tags.has(LOAD_TAG)) loaded = true;
@@ -662,6 +690,8 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
 
   /** Clic sur la case d'un élément à cocher : elle est dessinée dans la marge du bloc. */
   const onBoxClick = (e: React.MouseEvent<HTMLDivElement>): void => {
+    const cited = e.ctrlKey || e.metaKey ? (e.target as HTMLElement).closest<HTMLElement>('[data-cite]')?.dataset.cite : undefined;
+    if (cited && cites) return cites.open(cited);
     const dom = (e.target as HTMLElement).closest<HTMLElement>('.page-todo, .page-done');
     const box = dom?.getBoundingClientRect();
     if (!dom || !box || e.clientX > box.left + parseFloat(getComputedStyle(dom).paddingLeft)) return;
@@ -691,7 +721,8 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
           label={label}
           items={[
             ...FORMATS.map(([format]) => ({ key: format as string, label: FORMAT_LABELS[format]!, pressed: formats.includes(format), run: () => act(() => void editor.dispatchCommand(FORMAT_TEXT_COMMAND, format as TextFormatType)) })),
-            { key: 'link', label: 'Lien', pressed: bar.link, run: openLink },
+            { key: 'link', label: 'Lien', pressed: bar.link && !bar.cite, run: openLink },
+            ...(bar.cite && cites ? [{ key: 'cite', label: 'Ouvrir la fiche', pressed: false, run: () => cites.open(bar.cite!) }] : []),
           ]}
         />
         <MenuButton
@@ -740,11 +771,11 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
           />
           {drop && <div className="page-drop" style={{ top: drop.top }} />}
           {open && slash && (
-            <ul className="page-slash" id={list} role="listbox" aria-label="Ajouter un bloc" style={{ left: slash.left, top: slash.top }}>
+            <ul className="page-slash" id={list} role="listbox" aria-label={slash.cite ? 'Citer une fiche du projet' : 'Ajouter un bloc'} style={{ left: slash.left, top: slash.top }}>
               {choices.map((c, i) => (
-                <li key={c.key} id={`${list}-${i}`} role="option" aria-selected={i === slashAt} ref={i === slashAt ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined} onMouseDown={(e) => e.preventDefault()} onMouseMove={() => setSlashAt(i)} onClick={() => choose(c)}>
-                  <strong>{c.label}</strong>
-                  <span className="small muted">{c.hint}</span>
+                <li key={'id' in c ? c.id : c.key} id={`${list}-${i}`} role="option" aria-selected={i === slashAt} ref={i === slashAt ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined} onMouseDown={(e) => e.preventDefault()} onMouseMove={() => setSlashAt(i)} onClick={() => choose(c)}>
+                  <strong>{'id' in c ? c.title : c.label}</strong>
+                  <span className="small muted">{'id' in c ? `${c.ref} · ${c.type}` : c.hint}</span>
                 </li>
               ))}
             </ul>
@@ -754,7 +785,7 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
       </div>
       <div className="page-editor-foot small muted" id="page-editor-help">
         <span>{plural(words, 'mot', 'mots')}</span>
-        <span>Tapez « / » pour ajouter un titre, une liste, un tableau ou une image.</span>
+        <span>Tapez « / » pour ajouter un titre, une liste, un tableau ou une image.{cites && ' Tapez « @ » pour citer une fiche du projet.'}</span>
         <MoreHelp label="Raccourcis">
           <p>Une image se colle ou se dépose aussi dans la page.</p>
           <p>Ctrl+B gras, Ctrl+I italique, Ctrl+U souligné, Ctrl+K lien. Alt et les flèches haut ou bas déplacent un bloc. Tab décale un élément de liste. Ctrl+Entrée coche une case.</p>

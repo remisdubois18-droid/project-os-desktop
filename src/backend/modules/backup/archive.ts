@@ -30,7 +30,8 @@ import { DIAGNOSTIC_PHASE, diagnoseSharedDocuments } from '../../workspace/share
 import { attachBackupControl, detachProjectFolders, projectFoldersOf, type FolderBackup } from '../../workspace/project-folders';
 import { orphanPaths } from '../../workspace/orphan-files';
 import { DOCUMENT_USES, documentContents, keptDocument, STATION_USES, stationContents, type DocumentContent } from '../../workspace/document-contents';
-import { DOCUMENTS_FILES_PREFIX, EXCLUDED_DOCUMENTS_META, documentsFolderOf, fileProblemError, requireDataIntegrity, requiredFiles, requireFileInventory, writeDeclaredLost, type FileProblem, type RequiredFile } from '../../workspace/integrity';
+import { labelOf, pieceLabel } from './piece-labels';
+import { DOCUMENTS_FILES_PREFIX, EXCLUDED_DOCUMENTS_META, documentsFolderOf, lostKey, fileProblemError, requireDataIntegrity, requiredFiles, requireFileInventory, fileInventoryProblems, writeDeclaredLost, type FileProblem, type RequiredFile } from '../../workspace/integrity';
 import {
   BACKUP_BASE_FORMAT_VERSION,
   BACKUP_FORMAT,
@@ -53,11 +54,12 @@ import {
   type BackupReason,
   type BackupSummary,
 } from '../../../core/backup/format';
-import type { BackupInfo, RestoredDocumentsDiagnostic } from '../../../core/contracts/api/backup';
+import { TRASHED_PIECE, type BackupInfo, type RestoredDocumentsDiagnostic } from '../../../core/contracts/api/backup';
 import type { Actor } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
-import { quoteIdent, SqliteDb, type Db } from '../../db/sqlite';
+import { ApartUnavailable, runApart, worthApart, type ApartRun } from '../../db/apart';
+import { dbStamp, quoteIdent, requireSoundDatabase, SqliteDb, type Db, type HeldKey } from '../../db/sqlite';
 import { removeWorkDirectory, renameWithRetrySync, WORK_DIRECTORY_REMOVAL_ATTEMPTS } from '../../util/files';
 import { expectedSchemaObjects, requireExpectedSchema, type MigrationsModule } from './schema';
 import { SHA256_HEX } from '../../../core/contracts/capture';
@@ -112,11 +114,6 @@ export function summarize(db: Db, files: number): BackupSummary {
     lastEventSeq: last,
     files,
   };
-}
-
-function quickCheck(db: Db): void {
-  const r = db.get<{ quick_check: string }>('PRAGMA quick_check');
-  if (r?.quick_check !== 'ok') throw new Error(r?.quick_check ?? 'contrôle impossible');
 }
 
 /* ------------------------------------------------------------------ Erreurs et utilitaires disque */
@@ -305,9 +302,10 @@ type KeptDocumentFile = DocumentContent & { original?: boolean };
  * soient rangés. Relus d'abord en entier. Un fichier d'origine abîmé reste à sa place, dans `damaged` ; un autre fichier abîmé
  * arrête la sauvegarde s'il est exigé (`required`), comme un fichier en clair.
  */
-function* keptDocuments(contents: KeptContents, documents: readonly KeptDocumentFile[], required: readonly RequiredFile[], whole: ReadonlySet<string>): Generator<void, { files: ArchivedFile[]; damaged: string[] }> {
+function* keptDocuments(contents: KeptContents, documents: readonly KeptDocumentFile[], required: readonly RequiredFile[], whole: ReadonlySet<string>): Generator<void, { files: ArchivedFile[]; damaged: string[]; altered: FileProblem[] }> {
   const files: ArchivedFile[] = [];
   const damaged: string[] = [];
+  const altered: FileProblem[] = [];
   // Un même contenu sert souvent à plusieurs versions : relu une fois.
   const read = new Set(whole);
   for (const { rel, sha256, original } of documents) {
@@ -317,14 +315,14 @@ function* keptDocuments(contents: KeptContents, documents: readonly KeptDocument
       const found = contents.find(sha256);
       if (found !== null) files.push(fromKept(contents, rel, sha256, found));
     } catch (e) {
-      const file = required.find((f) => f.path === rel);
-      if (isAltered(e) && file !== undefined) throw fileProblemError({ ...file, problem: 'altered' });
-      if (isAltered(e) && original) damaged.push(sha256);
+      const exacted = isAltered(e) ? required.filter((f) => f.path === rel) : [];
+      if (exacted.length > 0) altered.push(...exacted.map((f): FileProblem => ({ ...f, problem: 'altered' })));
+      else if (isAltered(e) && original) damaged.push(sha256);
       // Déclaré perdu, ou absent : `requireFileInventory` le dira s'il est exigé.
       else if (!isAltered(e) && (!PosError.is(e) || e.code !== 'NOT_FOUND')) throw e;
     }
   }
-  return { files, damaged };
+  return { files, damaged, altered };
 }
 
 /* ------------------------------------------------------------------ Création */
@@ -342,6 +340,8 @@ export interface CreateArchiveInput {
    * seulement, ils sont notés comme déclarés perdus : la sauvegarde se restaure sans eux, et ils reviennent seuls si leur fichier est remis.
    */
   leftOut?: readonly FileProblem[];
+  /** Une pièce exigée absente ou modifiée est laissée de côté comme `leftOut`, et nommée, au lieu d'arrêter la sauvegarde (D-1032). */
+  withoutLost?: boolean;
   /** Empreinte du fichier de la base au moment de la copie (V-11), écrite dans le manifeste. */
   sourceDatabase?: string | undefined;
   now?: Date;
@@ -378,8 +378,8 @@ export interface CreateArchiveInput {
   settled?: () => Promise<void>;
   /** L'instantané de la base vient d'être pris, dans le même pas synchrone. */
   onSnapshot?: () => void;
-  /** Sauvegarde publiée : chemins de tout ce qu'elle contient, de ce qui a été pris dans un dossier de projet ; originaux abîmés, laissés. */
-  onWritten?: (paths: { all: ReadonlySet<string>; fromFolders: ReadonlySet<string>; damaged: readonly string[] }) => void;
+  /** Sauvegarde publiée : chemins de tout ce qu'elle contient, de ce qui a été pris dans un dossier de projet ; originaux abîmés, laissés ; pièces exigées laissées de côté. */
+  onWritten?: (paths: { all: ReadonlySet<string>; fromFolders: ReadonlySet<string>; damaged: readonly string[]; leftOut: readonly FileProblem[] }) => void;
 }
 
 /** Message de sauvegarde : documents du dossier partagé de l'entreprise, absents de l'archive (P4B). */
@@ -398,14 +398,115 @@ export function excludedDocuments(db: Db): string[] {
   }
 }
 
+/** Copie de la base telle quelle, dans le dossier de travail, le temps de la compacter. */
+const RAW_DB_NAME = 'base-copiee.sqlite';
+/** Une base sans cesse modifiée finit par être prise sur place, comme avant. */
+const COPY_TRIES = 3;
+
+/** Copie encore tenue (antivirus) : elle part avec le dossier de travail. */
+function dropCopy(raw: string): void {
+  try {
+    rmSync(raw, { force: true });
+  } catch {
+    /* voir ci-dessus */
+  }
+}
+
+/** Travail mené par le programme à part : `false` s'il n'a pas pu répondre. Une annulation, ou l'espace fermé, l'arrête. */
+function* apart(start: () => ApartRun, input: Pick<CreateArchiveInput, 'isClosed'>, ctl?: RunControl): Generator<unknown, boolean> {
+  const run = start();
+  try {
+    yield unlessAborted(run.done, ctl?.signal, input.isClosed ?? (() => false)).finally(() => run.stop());
+    return true;
+  } catch (e) {
+    if (e instanceof ApartUnavailable) return false;
+    throw e;
+  }
+}
+
+/** Relevé des dossiers de projet de la sauvegarde en cours, `null` si aucun projet n'a son dossier ; `retake` : le même, refait. */
+interface TakenFolders {
+  now: FolderBackup | null;
+  retake: () => Promise<FolderBackup> | null;
+}
+
+/** Attente entre deux regards sur une opération en plusieurs étapes, qui tient la base. */
+const BATCH_WAIT_MS = 100;
+
+/**
+ * Après une attente : l'instantané redevient possible, hors de toute opération en plusieurs étapes, et le relevé des dossiers de projet est
+ * refait si la base ne le décrit plus. Sans cela, une version enregistrée pendant la copie partirait avec une copie de travail plus ancienne.
+ */
+function* settled(input: CreateArchiveInput, folders: TakenFolders, ctl?: RunControl): Generator<unknown, void> {
+  for (;;) {
+    if (input.isClosed?.() || ctl?.signal?.aborted) throw cancelledError();
+    if (input.db.inTransaction) yield new Promise((done) => setTimeout(done, BATCH_WAIT_MS));
+    else if (folders.now?.current()) return;
+    else {
+      folders.now?.dispose();
+      // Un projet rangé dans son dossier pendant l'attente se relève aussi ; sans aucun dossier, il n'y a rien à attendre.
+      folders.now = null;
+      const again = folders.retake();
+      if (again === null) return;
+      yield unlessAborted(again, ctl?.signal, input.isClosed ?? (() => false));
+    }
+  }
+}
+
+/**
+ * Copie du fichier de la base faite par le programme à part, si rien n'a été écrit pendant ce temps ; `null` : à prendre sur place. Hors
+ * transaction, en journal classique, ce fichier est complet à lui seul. Le code qui suit s'exécute dans le même pas que le dernier contrôle.
+ */
+function* copiedApart(input: CreateArchiveInput, tmp: string, folders: TakenFolders, ctl?: RunControl): Generator<unknown, string | null> {
+  const source = workspacePaths(input.directory).db;
+  const raw = join(tmp, RAW_DB_NAME);
+  const state = () => (input.db.inTransaction ? null : `${dbStamp(input.db)}:${input.db.get<{ schema_version: number }>('PRAGMA schema_version')?.schema_version}`);
+  let waited = false;
+  for (let attempt = 0; attempt < COPY_TRIES && worthApart(source); attempt++) {
+    if (waited) yield* settled(input, folders, ctl);
+    // La copie, la base compactée et l'archive tiennent ensemble dans ce dossier un moment : sans cette place, comme avant.
+    const free = freeSpace(tmp);
+    if (free === null || free < 3 * statSync(source).size + FREE_SPACE_MARGIN_BYTES) return null;
+    const before = state();
+    if (before === null) return null;
+    waited = true;
+    try {
+      if (!(yield* apart(() => runApart({ kind: 'copy', source, target: raw }), input, ctl))) break;
+    } catch (e) {
+      if (PosError.is(e)) throw e;
+      break; // copie refusée par le système : l'instantané sur place dira pourquoi, s'il l'est aussi
+    }
+    if (input.isClosed?.()) throw cancelledError();
+    if (state() === before) return raw;
+    dropCopy(raw);
+  }
+  dropCopy(raw);
+  if (waited) yield* settled(input, folders, ctl);
+  return null;
+}
+
+/** Base compactée depuis la copie, par le programme à part, sinon sur place. */
+function* compactedApart(raw: string, snapshot: string, held: HeldKey, input: CreateArchiveInput, ctl?: RunControl): Generator<unknown, void> {
+  if (!(yield* apart(() => held.give((key) => runApart({ kind: 'compact', source: raw, target: snapshot, key })), input, ctl))) {
+    rmSync(snapshot, { force: true });
+    const db = held.open(raw, { readOnly: true });
+    try {
+      db.run('VACUUM INTO ?', snapshot);
+    } finally {
+      db.close();
+    }
+  }
+  dropCopy(raw);
+}
+
 /** Archive en cours d'écriture, dans le dossier de travail placé à côté de la destination. */
 const ARCHIVE_TEMP_NAME = 'archive.zip';
 
 /**
- * Création d'une archive, en pas élémentaires (un par bloc de 256 Kio). Le premier pas — instantané
- * de la base — est exécuté dès le premier `next()`, avant toute reprise de la boucle d'événements.
+ * Création d'une archive, en pas élémentaires (un par bloc de 256 Kio). Le premier pas — instantané de la base — est exécuté dès le
+ * premier `next()`, avant toute reprise de la boucle d'événements, sauf pour une grosse base, copiée à part (`copiedApart`).
  */
-function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, ctl?: RunControl): Generator<void, BackupInfo> {
+function* createSteps(input: CreateArchiveInput, taken: TakenFolders, ctl?: RunControl): Generator<unknown, BackupInfo> {
   const destination = resolve(input.destination);
   const destDir = dirname(destination);
   if (!existsSync(destDir) || !statSync(destDir).isDirectory()) {
@@ -432,8 +533,16 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     progress('Instantané de la base', 0, 0, DB_ENTRY);
     const snapshot = join(tmp, DB_ENTRY);
     input.requireRoom?.(statSync(workspacePaths(input.directory).db).size);
-    input.db.run('VACUUM INTO ?', snapshot);
+    // Grosse base : copiée à part, puis compactée et contrôlée à part (D-1120). Ce qui suit se lit au même instant que la copie.
+    const copied = yield* copiedApart(input, tmp, taken, ctl);
+    const folders = taken.now; // celui de cet instantané
+    if (copied === null) input.db.run('VACUUM INTO ?', snapshot);
+    const held = input.db.holdKey();
     input.onSnapshot?.();
+    const wsManifestRaw = readFileSync(workspacePaths(input.directory).manifest);
+    // Fichier de clé de l'espace (D-315) : voyage avec la base, qu'il ouvre par le mot de passe de l'espace ; absent d'un espace en clair.
+    // Fichier abîmé ou absent mais copie de secours lisible (F2, DATA-N15) : c'est elle qui part ; aucun exemplaire lisible : refus.
+    const keyFileRaw = readKeyFileBytes(input.directory);
     // D-420 (DATA-N04) : un fichier que la base ne cite pas (copie interrompue par un arrêt brutal) ne part pas dans la sauvegarde.
     // Relevé sur la base vive dans le même pas synchrone que l'instantané : rien n'a pu l'écrire entre les deux. Jamais pour la
     // sauvegarde de sécurité d'avant une mise à jour (ancienne structure de la base : tout part, comme avant).
@@ -456,17 +565,26 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     let summary: BackupSummary;
     let required: RequiredFile[];
     let sheet: BackupSheet | null;
+    let leftOutNames: string[];
+    let leftOut = input.leftOut ?? [];
+    let trashed: { name: string; sha256: string }[];
     // Documents rangés dans le dossier partagé de l'entreprise (P4B) : sauvegardés par l'entreprise, non inclus ici.
     // Leurs chemins sont notés dans l'instantané (empreinte du manifeste) pour que la restauration sache ce qui manque.
     const sharedFolder = documentsFolderOf(input.db);
     let outside: string[] = [];
+    if (copied !== null) yield* compactedApart(copied, snapshot, held, input, ctl);
     // Instantané d'une base chiffrée : chiffré avec la même clé (D-315), jamais en clair sur le disque.
-    const marking = input.db.openWithSameKey(snapshot);
+    const marking = held.open(snapshot);
     try {
       // Dossiers de projet (D-485) : un projet restauré est rangé dans l'Espace de travail restauré. Sans cela, la copie et l'original se
       // serviraient du même dossier. Un dossier encore en place se reprend par « Retrouver le dossier… ».
       detachProjectFolders(marking, folders?.projects ?? [], now.toISOString());
-      writeDeclaredLost(marking, ...(input.leftOut ?? []).map(({ table, path, sha256, size }) => ({ table, path, sha256, size, declaredAt: now.toISOString() })));
+      if (input.withoutLost) {
+        // Effacée pour de bon entre deux reprises, une pièce n'est plus exigée : ni son nom ni son chemin ne partent dans la sauvegarde.
+        const still = new Set(requiredFiles(marking).map(lostKey));
+        leftOut = leftOut.filter((p) => still.has(lostKey(p)));
+      }
+      writeDeclaredLost(marking, ...leftOut.map(({ table, path, sha256, size }) => ({ table, path, sha256, size, declaredAt: now.toISOString(), by: 'backup' as const })));
       // Sans dossier réglé, une note héritée d'une restauration ne doit pas survivre : tout est dans l'archive.
       if (sharedFolder !== null) outside = [...new Set(requiredFiles(marking).filter((f) => f.path.startsWith(DOCUMENTS_FILES_PREFIX) && f.table.startsWith('document_') && !throughStore.has(f.path)).map((f) => f.path))].sort();
       if (outside.length > 0) {
@@ -478,23 +596,24 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     } finally {
       marking.close();
     }
-    const snap = input.db.openWithSameKey(snapshot, { readOnly: true });
+    const checked = worthApart(snapshot) && (yield* apart(() => held.give((key) => runApart({ kind: 'check', path: snapshot, key })), input, ctl));
+    const snap = held.open(snapshot, { readOnly: true });
     try {
-      quickCheck(snap);
-      requireDataIntegrity(snap, { fullJson: true });
+      if (!checked) {
+        requireSoundDatabase(snap);
+        requireDataIntegrity(snap, { fullJson: true });
+      }
       required = requiredFiles(snap, new Set(outside));
       meta = readMeta(snap);
       migrations = readMigrations(snap);
       summary = summarize(snap, others.length);
       // Clé de secours notée dans la base que l'on sauvegarde, jamais celle du fichier de clé (D-489).
       sheet = sheetOfDatabase(snap, meta.id);
+      leftOutNames = [...new Set(leftOut.map((p) => pieceLabel(labelOf(snap, p), p)))];
+      trashed = tableExists(snap, 'trash_files') ? snap.all('SELECT file_name AS name, sha256 FROM trash_files ORDER BY file_name') : [];
     } finally {
       snap.close();
     }
-    const wsManifestRaw = readFileSync(workspacePaths(input.directory).manifest);
-    // Fichier de clé de l'espace (D-315) : voyage avec la base, qu'il ouvre par le mot de passe de l'espace ; absent d'un espace en clair.
-    // Fichier abîmé ou absent mais copie de secours lisible (F2, DATA-N15) : c'est elle qui part ; aucun exemplaire lisible : refus.
-    const keyFileRaw = readKeyFileBytes(input.directory);
     if (!keyFileRaw && !plainDatabase(workspacePaths(input.directory).db)) {
       throw new PosError('WORKSPACE_INVALID', 'Le fichier de clé de l’Espace de travail (project-os-key.json) est absent : une sauvegarde sans lui ne pourrait pas être restaurée. Fermez puis rouvrez l’Espace de travail pour le remettre, puis recommencez. Rien n’a été écrit.', { integrity: 'key_file' });
     }
@@ -508,10 +627,16 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     progress('Contrôle des fichiers gardés par l’application', 0, 0, null);
     const whole = new Set(folders?.files.flatMap((f) => f.kept ?? []));
     const kept = contents === null ? { files: [], damaged: [] } : yield* keptFiles(contents, cited, whole);
-    const versions = contents === null ? { files: [], damaged: [] } : yield* keptDocuments(contents, documents, required, new Set([...whole, ...kept.files.map((f) => f.sha256!)]));
+    const versions = contents === null ? { files: [], damaged: [], altered: [] } : yield* keptDocuments(contents, documents, required, new Set([...whole, ...kept.files.map((f) => f.sha256!)]));
     const damaged = [...new Set([...kept.damaged, ...versions.damaged])];
     const files: ArchivedFile[] = [...kept.files, ...versions.files, ...others];
     summary = { ...summary, files: files.length };
+    // Dit avant d'écrire quoi que ce soit : ce qui manque se voit déjà.
+    const there = new Set(files.map((f) => f.rel));
+    const lost = [...versions.altered, ...required.filter((f) => !there.has(f.path) && !versions.altered.some((a) => a.path === f.path)).map((f): FileProblem => ({ ...f, problem: 'missing' }))];
+    if (lost.length > 0) throw lostPiecesError(lost);
+    // Pièce de la corbeille (D-1031) dont le contenu n'est plus bon : rien ne l'exige, la sauvegarde le dit seulement.
+    leftOutNames.push(...new Set(trashed.filter((t) => !there.has(keptName(t.sha256))).map((t) => `${TRASHED_PIECE} « ${t.name} »`)));
 
     // 2. Archive en flux : manifeste de l'espace, base, fichiers, puis manifeste de sauvegarde.
     const dbSize = statSync(snapshot).size;
@@ -561,7 +686,8 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
         // L'autre a été modifié depuis la comparaison : celui-ci est écrit à part.
         else yield* add(f.rel, f.source, f.mtime);
       }
-      requireFileInventory(required, new Map(entries.map((entry) => [entry.path, entry])));
+      const changed = fileInventoryProblems(required, new Map(entries.map((entry) => [entry.path, entry])));
+      if (changed.length > 0) throw lostPiecesError(changed);
       const manifest: BackupManifest = {
         format: BACKUP_FORMAT,
         formatVersion: entries.some((e) => e.sameAs !== undefined) ? BACKUP_FORMAT_VERSION : BACKUP_BASE_FORMAT_VERSION,
@@ -578,6 +704,7 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
         migrations,
         pendingMigrations: input.pendingMigrations ?? [],
         summary,
+        ...(leftOutNames.length > 0 ? { leftOut: leftOutNames } : {}),
         ...(input.sourceDatabase !== undefined ? { sourceDatabase: input.sourceDatabase } : {}),
         entries,
       };
@@ -616,7 +743,7 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
         reread.close();
       }
       const published = input.publish ? input.publish(zipPath, destination) : (renameWithRetrySync(zipPath, destination), destination);
-      input.onWritten?.({ all: new Set(manifest.entries.map((e) => e.path)), fromFolders: inFolders, damaged });
+      input.onWritten?.({ all: new Set(manifest.entries.map((e) => e.path)), fromFolders: inFolders, damaged, leftOut });
       return toInfo(published, manifest, enc !== null);
     } finally {
       writer.close();
@@ -627,6 +754,33 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
   } finally {
     // Retrait refusé : la sauvegarde publiée n'est pas déclarée échouée.
     finishTemp(tmp);
+  }
+}
+
+/** Pièces exigées absentes ou modifiées, toutes à la fois ; l'erreur dite est celle de la première. */
+const lostPieces = new WeakMap<object, readonly FileProblem[]>();
+function lostPiecesError(problems: readonly FileProblem[]): PosError {
+  const e = fileProblemError(problems[0]!);
+  lostPieces.set(e, problems);
+  return e;
+}
+
+/** Un fichier modifié à sa place ne se voit qu'une fois lu : une reprise peut en trouver d'autres, chaque fois de nouveaux. */
+const LEAVING_TRIES = 4;
+
+/** `withoutLost` (D-1032) : la sauvegarde est reprise sans les pièces qui l'ont arrêtée. Rien n'a encore été publié sous son nom. */
+async function runLeavingLost(input: CreateArchiveInput, folders: TakenFolders, ctl?: RunControl): Promise<BackupInfo> {
+  let leftOut = input.leftOut ?? [];
+  for (let n = 1; ; n++) {
+    try {
+      return await runAsync(createSteps({ ...input, leftOut }, folders, ctl), ctl);
+    } catch (e) {
+      const lost = typeof e === 'object' && e !== null ? lostPieces.get(e) : undefined;
+      if (!input.withoutLost || lost === undefined || n === LEAVING_TRIES || ctl?.signal?.aborted || input.isClosed?.()) throw e;
+      leftOut = [...leftOut, ...lost];
+      // La reprise fait un nouvel instantané : le relevé des dossiers de projet doit encore le décrire (D-1120).
+      await runAsync(settled(input, folders, ctl), ctl);
+    }
   }
 }
 
@@ -652,16 +806,20 @@ export async function createArchive(input: CreateArchiveInput, ctl?: RunControl)
     });
     // `null` : aucun projet n'a son dossier, l'instantané se fait sans attendre, comme toujours.
     collecting = access?.backup() ?? null;
-    if (access === null || collecting === null) {
-      const info = await delivered(await runAsync(createSteps(input, null, ctl), ctl));
-      await input.settled?.();
-      return info;
-    }
     // Un dossier muet retient son appel : une annulation, ou la fermeture, n'attend pas qu'il revienne.
-    const folders = await unlessAborted(collecting, ctl?.signal, input.isClosed ?? (() => false));
-    const info = await delivered({ ...(await runAsync(createSteps(input, folders, ctl), ctl)), projectFolders: folders.projects });
+    const first = collecting === null ? null : await unlessAborted(collecting, ctl?.signal, input.isClosed ?? (() => false));
+    const folders: TakenFolders = {
+      now: first,
+      retake: () => {
+        collecting = access?.backup() ?? null;
+        return collecting?.then((taken) => (folders.now = taken)) ?? null;
+      },
+    };
+    const written = await runLeavingLost(input, folders, ctl);
+    const projects = folders.now?.projects;
+    const info = await delivered(projects === undefined ? written : { ...written, projectFolders: projects });
     await input.settled?.();
-    access.backupDone(folders.projects);
+    if (projects !== undefined) access?.backupDone(projects);
     return info;
   } finally {
     if (collecting === null) discard();
@@ -702,6 +860,7 @@ export function toInfo(path: string, m: BackupManifest, encrypted = false): Back
     migrations: m.migrations.map((x) => x.id),
     pendingMigrations: m.pendingMigrations,
     summary: m.summary,
+    ...(m.leftOut !== undefined && m.leftOut.length > 0 ? { leftOut: m.leftOut } : {}),
   };
 }
 
@@ -843,6 +1002,23 @@ export async function verifyArchive(path: string, opts: VerifyOptions): Promise<
     return await verifyArchiveContent(opened.reader, opened.encrypted, opts);
   } finally {
     opened.reader.close();
+  }
+}
+
+const damagedBackup = (e: unknown) => invalid('La base de données contenue dans la sauvegarde est endommagée.', { message: errMessage(e) });
+
+/** Contrôle complet d'une grosse base, à part (D-1120) ; `false` : à faire sur place. */
+async function soundApart(path: string, key: Uint8Array | null, ctl: RunControl | undefined): Promise<boolean> {
+  if (!worthApart(path)) return false;
+  const run = runApart({ kind: 'check', path, key });
+  try {
+    await unlessAborted(run.done, ctl?.signal, () => false);
+    return true;
+  } catch (e) {
+    if (e instanceof ApartUnavailable) return false;
+    throw PosError.is(e) ? e : damagedBackup(e);
+  } finally {
+    await run.stop();
   }
 }
 
@@ -1002,13 +1178,15 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
   let migrationsToApply: string[] = [];
   let sharedDocuments = 0;
   try {
-    try {
-      quickCheck(db);
-    } catch (e) {
-      throw invalid('La base de données contenue dans la sauvegarde est endommagée.', { message: errMessage(e) });
+    if (!(await soundApart(dbPath, dbKey ?? null, ctl))) {
+      try {
+        requireSoundDatabase(db);
+      } catch (e) {
+        throw damagedBackup(e);
+      }
+      requireDataIntegrity(db, { fullJson: true });
     }
     checks.push('Base de données intègre.');
-    requireDataIntegrity(db, { fullJson: true });
     const shared = excludedDocuments(db);
     sharedDocuments = shared.length;
     if (shared.length > 0 && opts.extractTo && !opts.documentsFolderOf?.(manifest.workspace.id)) {

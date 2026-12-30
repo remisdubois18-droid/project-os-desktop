@@ -38,6 +38,7 @@ export const KIND_LABELS: Record<string, string> = {
   portfolio_selection: 'Essai de choix des projets',
   portfolio_report: 'Rapport sur les projets',
   portfolio_goal: 'Objectif',
+  portfolio_freeze: 'Période sans mise en production',
   portfolio_priority: 'Note de priorité',
   // Annuaire des fournisseurs (D-786).
   supplier: 'Fournisseur',
@@ -96,6 +97,8 @@ export const KIND_LABELS: Record<string, string> = {
   // SONDAGES (D9), BAO-22 (D4), BAO-4 (D7), BAO-5 (genres propres au poste).
   survey: 'Sondage',
   runsheet: 'Déroulé heure par heure',
+  plan_study: 'Étude du planning',
+  connector_check: 'Suivi d’une connexion',
   analysis: 'Analyse',
   timesheet: 'Temps passés',
   timesheet_remaining: 'Reste à faire réestimé',

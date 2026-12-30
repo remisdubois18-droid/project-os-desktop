@@ -14,6 +14,13 @@ export interface GoalMeasure {
   note: string;
 }
 
+/** D-1061 : gain constaté à une date ; les gains d'un objectif s'additionnent. */
+export interface GoalGain {
+  on: string;
+  amount: number;
+  note: string;
+}
+
 export interface PortfolioGoal {
   id: Id;
   programId: Id | null;
@@ -22,6 +29,8 @@ export interface PortfolioGoal {
   owner: string;
   /** `number` : une valeur à atteindre ; `fact` : un fait, constaté ou non (mesure 0 ou 1). */
   kind: 'number' | 'fact';
+  /** D-1060 — `projects` : la part faite des projets cités, calculée à la lecture (`withProjectProgress`), jamais saisie. */
+  source: 'measures' | 'projects';
   unit: string;
   start: number;
   target: number;
@@ -30,6 +39,11 @@ export interface PortfolioGoal {
   projectIds: Id[];
   /** De la plus ancienne à la plus récente ; une seule par jour. */
   measures: GoalMeasure[];
+  /** D-1061 : gain attendu, dans `gainUnit` ; `null` : aucun gain chiffré. */
+  gainPlanned: number | null;
+  gainUnit: string;
+  /** Du plus ancien au plus récent ; un seul par jour. */
+  gains: GoalGain[];
   archivedAt: Timestamp | null;
   updatedAt: Timestamp;
   updatedBy: string;
@@ -53,6 +67,10 @@ const goalFields = z.strictObject({
   target: amount('Valeur à atteindre'),
   startsOn: isoDate.nullable(),
   dueOn: isoDate.nullable(),
+  // Absents : l'objectif garde ce qu'il a (à la création : des mesures saisies, aucun gain).
+  source: z.enum(['measures', 'projects']).optional(),
+  gainPlanned: amount('Gain prévu').min(0, 'Gain prévu : un nombre positif.').nullable().optional(),
+  gainUnit: line('Unité du gain', 40).pipe(z.string().min(1, 'Écrivez l’unité du gain.')).optional(),
   projectIds: z.array(idSchema).max(200, 'Au plus 200 projets.').refine((ids) => new Set(ids).size === ids.length, 'Un projet est cité deux fois.'),
 });
 export type GoalFields = z.infer<typeof goalFields>;
@@ -62,10 +80,13 @@ export const portfolioGoalParams = {
   /** Crée (sans `id`) ou modifie un objectif ; `rev` : version lue, obligatoire pour modifier. */
   'portfolio.saveGoal': goalFields
     .extend({ id: idSchema.optional(), rev: z.number().int().min(1).optional() })
-    .refine((g) => g.kind === 'fact' || g.start !== g.target, { message: 'La valeur à atteindre doit différer de la valeur de départ.', path: ['target'] })
+    .refine((g) => g.source !== 'projects' || g.projectIds.length > 0, { message: 'Choisissez au moins un projet : c’est lui qui fait avancer l’objectif.', path: ['projectIds'] })
+    .refine((g) => g.kind === 'fact' || g.source === 'projects' || g.start !== g.target, { message: 'La valeur à atteindre doit différer de la valeur de départ.', path: ['target'] })
     .refine((g) => !g.startsOn || !g.dueOn || g.startsOn <= g.dueOn, { message: 'L’échéance vient avant le début.', path: ['dueOn'] }),
   /** Saisit la mesure d'un jour ; une valeur `null` la retire. */
   'portfolio.measureGoal': z.strictObject({ id: idSchema, on: isoDate, value: amount('Mesure').nullable(), note: line('Remarque', 300).optional() }),
+  /** D-1061 : note le gain constaté à une date ; un montant `null` le retire. */
+  'portfolio.recordGain': z.strictObject({ id: idSchema, on: isoDate, amount: amount('Gain obtenu').nullable(), note: line('Remarque', 300).optional() }),
   'portfolio.archiveGoal': z.strictObject({ id: idSchema, archived: z.boolean() }),
 } as const;
 
@@ -73,6 +94,7 @@ export interface PortfolioGoalResults {
   'portfolio.goals': PortfolioGoal[];
   'portfolio.saveGoal': PortfolioGoal;
   'portfolio.measureGoal': PortfolioGoal;
+  'portfolio.recordGain': PortfolioGoal;
   'portfolio.archiveGoal': PortfolioGoal;
 }
 export type PortfolioGoalApi = ModuleApi<typeof portfolioGoalParams, PortfolioGoalResults>;

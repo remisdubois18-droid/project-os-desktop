@@ -23,6 +23,7 @@ import { retentionNotice } from '../../../core/providers/retention';
 import { checksumOf, sha256 } from '../../util/hash';
 import type { WorkspaceSession } from '../../workspace/session';
 import { REPLY_CUT } from './answer';
+import { assertNoListedWord, assertRulesUnchanged, rulesInForce } from './project-rules';
 import { maskIfOutside, type AnonymizeCall, type MaskedForSend } from './anonymize';
 import { PreviewMemory } from './preview-memory';
 import type { LedgerConnection, LedgerRequest, RunLedger } from './service-support';
@@ -72,6 +73,7 @@ export class FormulaService {
     if (!p.fields.some((f) => f.key === p.targetKey)) throw new PosError('VALIDATION', 'Le champ à calculer ne fait pas partie des champs du type.');
     // Seule la consigne de la personne est masquée : une clé ou un libellé de la structure ne doit jamais être altéré.
     const masked = await maskIfOutside(this.session, this.call, { sendsOutside: conn.sendsOutside, projectId: null }, p.instruction);
+    assertNoListedWord(this.session, conn.sendsOutside, [p.typeLabel, ...p.fields.flatMap((f) => [f.key, f.label])]);
     const { text } = buildFormulaRequest({ ...p, instruction: masked ? masked.text : p.instruction, token });
     const built = this.ledger.chatRequest(conn, { system: FORMULA_SYSTEM, messages: [{ role: 'user', content: text }], maxTokens: conn.maxTokens });
     const retention = retentionNotice(built.shown.body, conn.sendsOutside);
@@ -108,6 +110,7 @@ export class FormulaService {
   async propose(p: FormulaInput & { fingerprint: string }): Promise<FormulaProposal> {
     const token = this.#previews.peek(p.fingerprint);
     if (token === null) throw new PosError('CONFLICT', FORMULA_CHANGED);
+    const rules = rulesInForce(this.session);
     const { preview, conn, built, masked } = await this.#prepare(p, 'run', token);
     if (preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', FORMULA_CHANGED);
     if (this.#previews.take(p.fingerprint) !== token) throw new PosError('CONFLICT', FORMULA_CHANGED);
@@ -121,7 +124,7 @@ export class FormulaService {
       );
     let text: string;
     try {
-      const reply = await this.ledger.send(conn, built.spec);
+      const reply = await this.ledger.send(conn, built.spec, undefined, conn.sendsOutside ? () => assertRulesUnchanged(this.session, rules) : undefined);
       // Une formule coupée peut rester lisible et ne plus dire la même chose : jamais proposée (D-848).
       if (reply.truncated) {
         trace('unreadable', 'too_large');

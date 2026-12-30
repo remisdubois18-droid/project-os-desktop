@@ -136,11 +136,13 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'projects.create': (p) => s().projects.create(p),
     'projects.update': (p) => s().projects.update(p),
     // `toKey` (stu-C2, stu-T4) : changement de méthode vers une copie descendante de la méthode du projet.
-    'projects.migrationPlan': (p) => s().projectMigrations.plan(p.id, p.toVersion, {}, p.toKey, p.resolutions),
+    'projects.migrationPlan': (p) => s().projectMigrations.plan(p.id, p.toVersion, {}, p.toKey, p.resolutions, p.back),
     'projects.migrate': (p) => s().projectMigrations.migrate(p),
     'projects.spaces': (p) => s().projectSpaces.overview(p.id),
     'projects.spacePlan': (p) => s().projectSpaces.plan(p.id, p.spaces, p.scope),
     'projects.addSpaces': (p) => onShares(s(), () => s().projectSpaces.add(p)),
+    'projects.fieldPlan': (p) => s().projectSpaces.fieldPlan(p.id, p.field, p.scope),
+    'projects.addField': (p) => onShares(s(), () => s().projectSpaces.addField(p)),
     'projects.migrations': (p) => s().projectMigrations.list(p.id),
     'projects.resolutions': (p) => s().projectMigrations.resolutions(p.id),
     'projects.resolveLeftBehind': (p) => s().projectMigrations.resolveLeftBehind(p),
@@ -174,6 +176,7 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'items.setParent': (p) => s().items.setParent(p),
     'items.setProgress': (p) => s().items.setProgress(p),
     'items.setScheduling': (p) => s().items.setScheduling(p),
+    'items.setPlanPlace': (p) => s().items.setPlanPlace(p),
     'items.delete': (p) => s().items.delete(p),
     'items.restore': (p) => s().items.restore(p),
 
@@ -182,7 +185,7 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'links.update': (p) => s().links.update(p),
     'links.delete': (p) => s().links.delete(p.id),
 
-    'proposals.list': (p) => s().proposals.list(p),
+    'proposals.list': (p) => s().proposals.listAll(p),
     'proposals.create': (p) => s().proposals.create(p),
     'proposals.accept': (p) => s().proposals.accept(p),
     'proposals.reject': (p) => s().proposals.reject(p),

@@ -2,6 +2,7 @@
  * Migration d'un projet vers une autre version de sa méthode (UC-14) : calcul d'impact et transformation
  * des valeurs, en logique pure. Rien n'est modifié sans acceptation explicite ; toute valeur perdue est listée.
  */
+import { projectSheetFields } from '../vat';
 import type { FieldValue, FieldValues, Item, LeftBehindItem, MigrationPlan } from '../contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef, WorkflowDef } from '../contracts/method';
 import { jsonEqual } from './canonical';
@@ -11,6 +12,7 @@ import { isRequiredNow, type FieldContext } from './field-rules';
 import { carryValue } from './field-carry';
 import { displayValue, isEmpty, normalizeFieldValue } from './fields';
 import { findState, findType, findWorkflow } from './method-model';
+import type { GivenBack } from './migration-back';
 import { evaluateRules } from './rules';
 import { plural } from './text';
 import { isLinkField, linkedIds } from './link-fields';
@@ -33,11 +35,12 @@ function carried(from: FieldDef | undefined, to: FieldDef, value: FieldValue): F
   return issue ? null : kept;
 }
 
-/** Transpose des valeurs d'une liste de champs vers une autre (même clé = même champ). */
-export function migrateFieldValues(fromDefs: FieldDef[], toDefs: FieldDef[], values: FieldValues, title = ''): MigratedValues {
+/** Transpose des valeurs d'une liste de champs vers une autre (même clé = même champ) ; `given` : valeurs rendues telles quelles (D-1091). */
+export function migrateFieldValues(fromDefs: FieldDef[], toDefs: FieldDef[], values: FieldValues, title = '', given: FieldValues = {}): MigratedValues {
   const out: FieldValues = {};
   const dropped: { field: string; value: FieldValue }[] = [];
   for (const [key, value] of Object.entries(values)) {
+    if (Object.hasOwn(given, key)) continue;
     const def = toDefs.find((d) => d.key === key);
     if (!def) {
       dropped.push({ field: key, value });
@@ -53,6 +56,7 @@ export function migrateFieldValues(fromDefs: FieldDef[], toDefs: FieldDef[], val
     }
     else if (!isEmpty(value)) dropped.push({ field: key, value });
   }
+  Object.assign(out, given);
   const formulas = applyFormulas(toDefs, out, title);
   // Résultat hors des limites du champ (D-619) : laissé vide et annoncé, jamais enregistré (l'élément ne se lirait plus).
   const over = outOfLimits(toDefs, formulas).map((i) => i.field);
@@ -166,6 +170,11 @@ export function movedRoles(from: MethodDefinition, to: MethodDefinition, items: 
   });
 }
 
+/** Le statut et l'étape rendus remplacent ceux d'aujourd'hui avant tout calcul. */
+export function withPlaceBack<T extends Pick<Item, 'state' | 'phase'>>(item: T, given: GivenBack | undefined): T {
+  return given?.state || given?.phase ? { ...item, state: given.state ?? item.state, phase: given.phase ?? item.phase } : item;
+}
+
 export function planMethodMigration(input: {
   projectId: string;
   from: MethodDefinition;
@@ -183,8 +192,12 @@ export function planMethodMigration(input: {
    * Un élément non tranché empêche le changement ; absent : la garde provisoire de SM-06 reste le seul contrôle (appels sans état de projet).
    */
   leftBehind?: LeftBehindItem[];
+  /** D-1091 : ce que le retour à une version d'avant rend, par élément ; `''` : la fiche du projet. */
+  given?: ReadonlyMap<string, GivenBack>;
 }): CheckedMigrationPlan {
-  const { from, to, items } = input;
+  const { from, to } = input;
+  const givenTo = (id: string): FieldValues => input.given?.get(id)?.fields ?? {};
+  const items = input.items.map((i) => withPlaceBack(i, input.given?.get(i.id)));
   const mappings = input.mappings ?? {};
   const live = items.filter((i) => !i.deletedAt);
   const blocking: string[] = [];
@@ -244,9 +257,9 @@ export function planMethodMigration(input: {
     if (item.phase && !to.phases.some((p) => p.key === item.phase)) dataLoss.push({ itemId: item.id, ref: item.ref, field: 'phase', value: item.phase, shown: from.phases.find((p) => p.key === item.phase)?.label ?? item.phase });
   }
 
-  const fields: MigrationPlan['fields'] = fieldChanges(from.projectFields, to.projectFields, null, [{ values: input.projectFields, title: input.projectName }]);
-  const projectMigrated = migrateFieldValues(from.projectFields, to.projectFields, input.projectFields, input.projectName);
-  for (const d of projectMigrated.dropped) dataLoss.push({ itemId: null, ref: 'Projet', field: d.field, value: d.value, shown: shown(from.projectFields, d.field, d.value) });
+  const fields: MigrationPlan['fields'] = fieldChanges(projectSheetFields(from), projectSheetFields(to), null, [{ values: input.projectFields, title: input.projectName }]);
+  const projectMigrated = migrateFieldValues(projectSheetFields(from), projectSheetFields(to), input.projectFields, input.projectName, givenTo(''));
+  for (const d of projectMigrated.dropped) dataLoss.push({ itemId: null, ref: 'Projet', field: d.field, value: d.value, shown: shown(projectSheetFields(from), d.field, d.value) });
 
   const stateMappings: MigrationPlan['stateMappings'] = [];
   const ruleViolations: MigrationPlan['ruleViolations'] = [];
@@ -272,7 +285,7 @@ export function planMethodMigration(input: {
     }
     const before = [...t.fields, ...toolFields(from, t.key)];
     for (const item of ofType) {
-      const migrated = migrateFieldValues(before, [...target.fields, ...toolFields(to, target.key)], item.fields, item.title);
+      const migrated = migrateFieldValues(before, [...target.fields, ...toolFields(to, target.key)], item.fields, item.title, givenTo(item.id));
       for (const d of migrated.dropped) dataLoss.push({ itemId: item.id, ref: item.ref, field: d.field, value: d.value, shown: shown(before, d.field, d.value) });
       if (item.state !== null && !newWf) dataLoss.push({ itemId: item.id, ref: item.ref, field: 'state', value: item.state, shown: findState(oldWf, item.state)?.label ?? item.state });
       if (item.deletedAt) continue;
@@ -288,6 +301,17 @@ export function planMethodMigration(input: {
   for (const t of to.objectTypes.filter((x) => !findType(from, x.key))) {
     fields.push(...t.fields.map((f) => ({ typeKey: t.key, fieldKey: f.key, label: f.label, change: 'added' as const, affectedItems: 0 })));
   }
+
+  const givenBack = [...(input.given ?? [])].flatMap(([id, g]) => {
+    const item = byId.get(id);
+    const ref = item?.ref ?? 'Projet';
+    const defs = item ? [...(findType(to, item.typeKey)?.fields ?? []), ...toolFields(to, item.typeKey)] : to.projectFields;
+    return [
+      ...Object.entries(g.fields).map(([key, value]) => ({ ref, label: defs.find((d) => d.key === key)?.label ?? key, shown: shown(defs, key, value) })),
+      ...(g.state && item ? [{ ref, label: 'Statut', shown: findState(findWorkflow(to, item.typeKey), g.state)?.label ?? g.state }] : []),
+      ...(g.phase ? [{ ref, label: 'Étape', shown: to.phases.find((p) => p.key === g.phase)?.label ?? g.phase }] : []),
+    ];
+  });
 
   return {
     projectId: input.projectId,
@@ -305,5 +329,6 @@ export function planMethodMigration(input: {
     blocking,
     toVerify,
     leftBehind: input.leftBehind ?? [],
+    ...(input.given && { givenBack }),
   };
 }

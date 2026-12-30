@@ -24,12 +24,12 @@
  * Prévu (D-865) : aux dates d'une référence du planning (la plus récente, celle demandée, ou aucune) ; un élément absent ou sans date dans la
  * référence compte à ses dates actuelles, et c'est dit.
  *
- * Limites écrites : l'avancement (temps passé, reste à faire) et le coût budgété (charge, taux) sont ceux d'**aujourd'hui**, pas
- * ceux de la date d'état ; la date d'état par défaut est le jour du poste, heure locale (`session.today()`, RCD-12) ; une tâche à
+ * Limites écrites : à une date d'état passée, l'avancement est celui de ce jour-là (D-1053, `pastProgress`) ; le coût budgété (charge, taux) et les
+ * montants des lignes du budget restent ceux d'**aujourd'hui** ; la date d'état par défaut est le jour du poste, heure locale (`session.today()`, RCD-12) ; une tâche à
  * plusieurs personnes est répartie avec les jours de la seule personne de son champ ; une ligne du budget n'a qu'une date.
  */
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
-import type { FieldValues } from '../../../core/contracts/entities';
+import type { FieldValues, Item } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { baselineFields } from '../../../core/domain/baselines';
 import { isIsoDate } from '../../../core/domain/dates';
@@ -49,9 +49,14 @@ import {
   type EarnedValueTaskInput,
   type WorkloadDaysParam,
 } from '../../../core/finance';
-import { NO_VALUED_SOURCE, TIMESHEETS_VALUED_SERVICE, type TimesheetsValuedSource } from '../../../core/timesheets';
+import { NO_VALUED_SOURCE, TIMESHEET_REMAINING_EVENT_KIND, TIMESHEETS_VALUED_SERVICE, type TimesheetsValuedSource } from '../../../core/timesheets';
+import type { BurndownEvent } from '../../../core/agile/burndown';
+import { pastProgress, type PastProgress } from '../../../core/finance/earned-past';
+import { liveEvent } from '../../workspace/aside-events';
 import type { ModuleContext } from '../types';
 import { readCalendars } from '../workcal/read';
+
+const NO_PROGRESS: PastProgress = { done: null, spent: null, remaining: null, planned: null, remainingSource: null };
 
 export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earnedValue'>): Promise<ApiResult<'finance.earnedValue'>> {
   const session = ctx.requireSession();
@@ -93,6 +98,26 @@ export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earn
     const before = new Map(reference ? session.baselines.itemsAt(p.projectId, reference.id).map((b) => [b.id, { ...b, fields: baselineFields(def, b) }]) : []);
     let apart = 0;
 
+    /* Date d'état passée (D-1053) : l'avancement de ce jour-là, relu dans le Journal. */
+    const past = asOf < session.today();
+    const eventsOf = (kind: string): BurndownEvent[] =>
+      session.db
+        .all<{ seq: number; at: string; entity_id: string; action: string; changes: string; data: string | null }>(
+          `SELECT seq, at, entity_id, action, changes, data FROM events WHERE project_id = ? AND entity_kind = ? AND ${liveEvent(session.db, 'events')}`,
+          p.projectId,
+          kind,
+        )
+        .map((e) => ({ seq: e.seq, at: e.at, entityId: e.entity_id, action: e.action, changes: JSON.parse(e.changes) as BurndownEvent['changes'], data: e.data === null ? null : (JSON.parse(e.data) as unknown) }));
+    const then = past ? pastProgress({ day: asOf, def, items, itemEvents: eventsOf('item'), remainingEvents: eventsOf(TIMESHEET_REMAINING_EVENT_KIND), spent: valued.spent }) : null;
+
+    let undatedPast = 0;
+    const thenOf = (it: Item, now: PastProgress): PastProgress => {
+      if (!then) return now;
+      const was = then(it, now);
+      if (!was && (now.done || now.spent || now.remainingSource === 'reestimated')) undatedPast += 1;
+      return was ?? now;
+    };
+
     /* Tâches : les éléments du coût budgété (BAO-5), puis les autres éléments rendus — écartés, leur réalisé valorisé daté compté. */
     const kind = workload.period;
     const dateKeys = workloadDateKeys(def, workload);
@@ -118,17 +143,14 @@ export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earn
       if (reference && !dated && (start !== null || end !== null) && c.cost !== null && c.cost > 0) apart += 1;
       const calendar = days === null ? null : daysOf(person.get(c.itemId) ?? null).calendar;
       const q = quantities.get(c.itemId);
+      const now = { done: c.done, spent: q?.spent ?? null, remaining: q?.remaining ?? null, planned: q?.planned ?? null, remainingSource: q?.remainingSource ?? null };
       tasks.push({
         cost: c.cost,
         shares: start !== null || end !== null ? Object.fromEntries(distributeLoad(kind, c.cost, start, end, calendar)) : null,
         start,
         end,
         calendar,
-        done: c.done,
-        spent: q?.spent ?? null,
-        remaining: q?.remaining ?? null,
-        planned: q?.planned ?? null,
-        remainingSource: q?.remainingSource ?? null,
+        ...thenOf(it, now),
         actuals: actualsOf(c.itemId),
       });
     }
@@ -151,7 +173,10 @@ export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earn
           const cfg = config.budget!.types.find((t) => t.typeKey === l.typeKey);
           const plannedDate = was && cfg ? budgetLineDate(findType(def, l.typeKey), cfg, was.fields) : null;
           if (reference && !cancelled && plannedDate === null && l.date && l.planned) apart += 1;
-          return { planned: l.planned, actual: l.actual, date: l.date ?? null, plannedDate, done: l.category === 'done', cancelled };
+          const it = byId.get(l.id);
+          const now = { ...NO_PROGRESS, done: l.category === 'done' };
+          const done = (it ? thenOf(it, now) : now).done === true;
+          return { planned: l.planned, actual: l.actual, date: l.date ?? null, plannedDate, done, cancelled };
         })
       : [];
     /* Supprimés depuis : seulement ce qui comptait dans la référence, et jamais une fiche seulement illisible. */
@@ -173,7 +198,9 @@ export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earn
       { key: 'note.reference', text: earnedValueReferenceText({ reference, hasReferences: references.length > 0, apart, removed }) },
       {
         key: 'note.progress',
-        text: 'Le temps passé, le reste à faire, la charge et les taux sont ceux d’aujourd’hui, même pour une date d’état passée : seuls le prévu par période et le coût réel suivent la date d’état.',
+        text: past
+          ? 'À cette date passée, le statut et le reste à faire réestimé sont ceux de ce jour-là, relus dans le Journal, et le temps passé s’arrête à ce jour. La charge prévue, les montants des lignes du budget et les taux sont ceux d’aujourd’hui.' + (undatedPast === 0 ? '' : undatedPast === 1 ? ' Un élément saisi dans l’application après cette date garde son avancement d’aujourd’hui.' : ` ${undatedPast} éléments saisis dans l’application après cette date gardent leur avancement d’aujourd’hui.`)
+          : 'Le temps passé, le reste à faire, la charge et les taux sont ceux d’aujourd’hui.',
       },
       ...(unrated !== null ? [{ key: 'note.unrated', text: unrated }] : []),
       {
@@ -185,7 +212,7 @@ export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earn
           : 'Les lignes du budget n’entrent pas dans ces chiffres : la méthode ne suit pas leur montant prévu.',
       },
     ];
-    return earnedValueShown(result, { peopleReason, linesCounted, currency: resources.currency, notes, reference, references });
+    return earnedValueShown(result, { peopleReason, linesCounted, currency: linesCounted ? budget.currency : resources.currency, notes, reference, references });
   } catch {
     // Ni rendue ni journalisée : le texte d'une erreur de lecture peut porter un nom ou un taux.
     return earnedValueHidden('unavailable', asOf);

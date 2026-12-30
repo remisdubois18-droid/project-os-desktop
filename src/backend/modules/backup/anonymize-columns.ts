@@ -115,7 +115,7 @@ export const PERSON_NAME_JSON_COLUMNS: Readonly<Record<string, Readonly<Record<s
   flows: { spec: ['only[].name', 'then[].name', 'otherwise[].name'] },
   // Personne posée par un bouton du tableau ; personnes d'un filtre gardé.
   automation_buttons: { steps: ['steps[].name'] },
-  board_views: { config: ['filter.people[]'] },
+  board_views: { config: ['filter.people[]', 'filter.rules.groups[].rules[].people[]'] },
   // Simulation de charge jointe à un arbitrage : personne visée, autres personnes touchées, personne et parts avant et après.
   portfolio_arbitrations: {
     inputs: [
@@ -130,7 +130,7 @@ export const PERSON_NAME_JSON_COLUMNS: Readonly<Record<string, Readonly<Record<s
     ],
   },
   // D-600 : responsable d'une recherche enregistrée.
-  ui_preferences: { data: ['searches[].person.name'] },
+  ui_preferences: { data: ['searches[].person.name', 'lists.*.saved[].display.filter.people[]', 'lists.*.saved[].display.filter.rules.groups[].rules[].people[]', 'colors[].rules.groups[].rules[].people[]'] },
 };
 
 /** Valeurs d'un JSON au chemin donné (forme de `PERSON_NAME_JSON_COLUMNS`) ; une forme inattendue ne rend rien. */
@@ -200,7 +200,7 @@ export function eventPersonNames(e: Pick<HistoryEvent, 'action' | 'changes' | 'd
  * « Guest B ») : ce ne sont pas des noms. Une lettre collée fait un autre mot, qui reste un nom (« Salles », « Hoste »).
  */
 export const GENERIC_SPEAKER_LABEL =
-  /^(?:intervenant|intervenante|participant|participante|orateur|oratrice|locuteur|locutrice|interlocuteur|interlocutrice|invité|invitée|hôte|hote|co-hôte|co-hote|organisateur|organisatrice|présentateur|présentatrice|presentateur|presentatrice|animateur|animatrice|salle|inconnu|inconnue|anonyme|utilisateur|utilisatrice|speaker|attendee|guest|host|co-host|cohost|organizer|organiser|presenter|moderator|room|unknown|anonymous|user|caller)(?:[\s_#.\-]*\p{N}+|[\s_#.\-]+\p{L})?$/iu;
+  /^(?:intervenant|intervenante|participant|participante|orateur|oratrice|locuteur|locutrice|voix|interlocuteur|interlocutrice|invité|invitée|hôte|hote|co-hôte|co-hote|organisateur|organisatrice|présentateur|présentatrice|presentateur|presentatrice|animateur|animatrice|salle|inconnu|inconnue|anonyme|utilisateur|utilisatrice|speaker|attendee|guest|host|co-host|cohost|organizer|organiser|presenter|moderator|room|unknown|anonymous|user|caller)(?:[\s_#.\-]*\p{N}+|[\s_#.\-]+\p{L})?$/iu;
 
 /**
  * Intervenant d'une transcription qui n'est pas un nom (anon-intervenants, relance 1, R1) : moins de deux lettres
@@ -296,6 +296,8 @@ export const WITHHELD_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
   connector_storage_accounts: new Set(['url']),
   // Mandat D-288, suites-cr (D-310 Q6) : adresse facultative d'un participant de réunion, donnée personnelle.
   meeting_participants: new Set(['email']),
+  // D-1012 : mots que la personne a demandé de toujours masquer.
+  provider_project_rules: new Set(['words']),
   // D-786 : de quoi joindre une personne chez un fournisseur.
   suppliers_cards: new Set(['phone', 'email', 'address', 'notes']),
 };

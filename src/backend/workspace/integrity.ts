@@ -28,8 +28,9 @@ const isCiting = (table: string): table is 'document_versions' | 'document_templ
  * voyage avec les sauvegardes : une sauvegarde faite sans la pièce se restaure sans la réclamer.
  */
 export const LOST_FILES_META = 'pieces_declarees_perdues';
-export interface LostFile { table: string; path: string; sha256: string | null; size: number | null; declaredAt: string }
-const lostKey = (f: { table: string; path: string; sha256: string | null }) => `${f.table}\u0000${f.path}\u0000${f.sha256 ?? ''}`;
+/** `by: 'backup'` : absente d'une sauvegarde incomplète (D-1032), jamais déclarée par une personne ; de nouveau exigée à l'ouverture de l'espace restauré. */
+export interface LostFile { table: string; path: string; sha256: string | null; size: number | null; declaredAt: string; by?: 'backup' }
+export const lostKey = (f: { table: string; path: string; sha256: string | null }) => `${f.table}\u0000${f.path}\u0000${f.sha256 ?? ''}`;
 /** Pièces déclarées perdues de la base `db` ; liste illisible ou absente : aucune (la pièce redevient exigée, jamais l'inverse). */
 export function declaredLostFiles(db: Db): LostFile[] {
   let row: { value: string } | undefined;
@@ -71,6 +72,19 @@ export function reinstateRecoveredFiles(db: Db, directory: string): LostFile[] {
   if (keep.length === 0) db.run('DELETE FROM workspace_meta WHERE key = ?', LOST_FILES_META);
   else db.run('UPDATE workspace_meta SET value = ? WHERE key = ?', JSON.stringify(keep), LOST_FILES_META);
   return back;
+}
+
+/**
+ * Pièces qu'une sauvegarde incomplète n'avait pas (D-1032) : exigées de nouveau, donc montrées dans « Fichiers à vérifier », dites par les
+ * sauvegardes suivantes, et leur dernière bonne copie retenue. Rend `true` si la liste a changé. À appeler dans une transaction.
+ */
+export function requireLeftOutAgain(db: Db): boolean {
+  const lost = declaredLostFiles(db);
+  const keep = lost.filter((f) => f.by !== 'backup');
+  if (keep.length === lost.length) return false;
+  if (keep.length === 0) db.run('DELETE FROM workspace_meta WHERE key = ?', LOST_FILES_META);
+  else db.run('UPDATE workspace_meta SET value = ? WHERE key = ?', JSON.stringify(keep), LOST_FILES_META);
+  return true;
 }
 
 /** Ajoute des pièces à la liste des pièces déclarées perdues (sans doublon). À appeler dans une transaction. */
@@ -267,12 +281,16 @@ export function requiredFiles(db: Db, skipDocuments?: SkippedDocuments, onInvali
 const isOther = (file: RequiredFile, found: { size: number; sha256: string }): boolean =>
   file.sha256 !== null ? file.sha256 !== found.sha256 : file.size !== null && file.size !== found.size;
 
-export function requireFileInventory(required: readonly RequiredFile[], actual: ReadonlyMap<string, { size: number; sha256: string }>): void {
-  for (const file of required) {
+/** Écarts entre les fichiers exigés et ceux qui sont là : absents, ou d'un autre contenu. */
+export function fileInventoryProblems(required: readonly RequiredFile[], actual: ReadonlyMap<string, { size: number; sha256: string }>): FileProblem[] {
+  return required.flatMap((file): FileProblem[] => {
     const found = actual.get(file.path);
-    if (!found) throw fileProblemError({ ...file, problem: 'missing' });
-    if (isOther(file, found)) throw fileProblemError({ ...file, problem: 'altered' });
-  }
+    return !found ? [{ ...file, problem: 'missing' }] : isOther(file, found) ? [{ ...file, problem: 'altered' }] : [];
+  });
+}
+export function requireFileInventory(required: readonly RequiredFile[], actual: ReadonlyMap<string, { size: number; sha256: string }>): void {
+  const first = fileInventoryProblems(required, actual)[0];
+  if (first) throw fileProblemError(first);
 }
 
 /**

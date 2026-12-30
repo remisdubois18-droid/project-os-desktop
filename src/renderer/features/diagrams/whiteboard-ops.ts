@@ -101,8 +101,12 @@ export function cleanNoteText(text: string): string {
   return lines.slice(start, end).join('\n');
 }
 
-/** Texte d'un élément selon sa forme : note sur plusieurs lignes, sinon une ligne (`cleanLabel` des schémas). */
-const textFor = (shape: WhiteboardShape, text: string) => (shape === 'note' ? cleanNoteText(text) : cleanLabel(text));
+/** Texte d'un élément tel que l'écran le range : une note garde ses lignes ; chaque ligne d'une forme ou d'un texte suit la règle des schémas (`cleanLabel`). */
+export function textFor(shape: WhiteboardShape, text: string): string {
+  if (shape === 'note') return cleanNoteText(text);
+  const lines = cleanNoteText(plainLines(text));
+  return lines.includes('\n') ? lines.split('\n').map(cleanLabel).join('\n') : cleanLabel(lines);
+}
 
 /** Position d'un geste : arrondie à l'unité ; une valeur non finie est refusée ; les bornes sont celles du noyau. */
 const spot = (v: number) => (Number.isFinite(v) ? Math.round(v) : null);

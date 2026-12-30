@@ -1,6 +1,6 @@
 /**
  * Rubrique « Lecture par une IA » (D-740 à D-743) : ouvrir à l'application Claude ou ChatGPT de ce poste la lecture de projets choisis, voir
- * ce qui a été lu, tout couper d'un geste. Coupé par défaut ; aucun projet ni aucune donnée n'est coché d'avance.
+ * ce qui a été lu, tout couper d'un geste. Lui permettre de proposer des changements est un choix à part (D-1140). Coupé par défaut ; aucun projet ni aucune donnée n'est coché d'avance.
  */
 import { useId, useState } from 'react';
 import type { ReaderAccess, ReadingState, ReadRecord } from '../../../core/contracts/api/assistantReading';
@@ -14,6 +14,7 @@ import { MoreHelp } from '../../components/MoreHelp';
 import { plural } from '../../components/text';
 import { useToast } from '../../components/toast';
 import { Badge, Button, ErrorBanner, formatDateTime, Modal, Spinner } from '../../components/ui';
+import { useNavigation } from '../../shell/navigation';
 import './reading.css';
 
 /** Ce que chaque case ouvre, avec les mots de cette lecture : ni extraits ni totaux de l'assistant « Tous les projets ». */
@@ -22,7 +23,7 @@ const CLASS_TEXTS: Readonly<Record<DataClassKey, { label: string; about: string 
   'project.people': { label: 'Personnes', about: 'les noms : responsable, demandeur, et ceux écrits dans les titres et les textes' },
   'project.amounts': { label: 'Montants', about: 'les montants des lignes de budget, des risques, des titres et des textes, et les totaux de chaque projet' },
 };
-const TOOL_TEXTS: Readonly<Record<ReadToolName, string>> = { projets: 'Liste des projets', projet: 'Résumé d’un projet', elements: 'Liste d’éléments', element: 'Un élément', chercher: 'Recherche' };
+const TOOL_TEXTS: Readonly<Record<ReadToolName, string>> = { projets: 'Liste des projets', projet: 'Résumé d’un projet', elements: 'Liste d’éléments', element: 'Un élément', chercher: 'Recherche', proposer: 'Changements proposés' };
 const APPS: readonly ReaderApp[] = ['claude', 'chatgpt'];
 
 const accessOf = (state: ReadingState, app: ReaderApp): ReaderAccess => state.access.find((a) => a.app === app)!;
@@ -36,6 +37,7 @@ function AccessDialog({ state, app, onClose, onDone }: { state: ReadingState; ap
   const refused = state.projects.filter((p) => p.refusal !== null);
   const [projects, setProjects] = useState<string[]>(() => access.projectIds.filter((id) => openable.some((p) => p.id === id)));
   const [classes, setClasses] = useState<DataClassKey[]>(access.classes);
+  const [propose, setPropose] = useState(access.propose);
   const [ok, setOk] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -49,7 +51,7 @@ function AccessDialog({ state, app, onClose, onDone }: { state: ReadingState; ap
     setBusy(true);
     setError(null);
     try {
-      await call(access.on ? 'assistantReading.change' : 'assistantReading.open', { app, projectIds: projects, classes, consent: true });
+      await call(access.on ? 'assistantReading.change' : 'assistantReading.open', { app, projectIds: projects, classes, propose, consent: true });
       onDone(access.on ? `Choix enregistré pour ${name}` : `Accès préparé pour ${name}`);
     } catch (e) {
       setError(toApiError(e));
@@ -110,10 +112,19 @@ function AccessDialog({ state, app, onClose, onDone }: { state: ReadingState; ap
             </label>
           ))}
         </fieldset>
+        <fieldset disabled={busy}>
+          <legend>Changements</legend>
+          <label className="checkbox-row" htmlFor={`${uid}-propose`}>
+            <input id={`${uid}-propose`} type="checkbox" checked={propose} onChange={(e) => choose(() => setPropose(e.target.checked))} />
+            <span>
+              <strong>Laisser {name} proposer des changements</strong> : un nouvel élément, un titre, une description, une échéance, un responsable ou un état. Vous acceptez ou refusez chacun, dans « Propositions » du projet.
+            </span>
+          </label>
+        </fieldset>
         <label className="checkbox-row reading-consent" htmlFor={`${uid}-ok`}>
           <input id={`${uid}-ok`} type="checkbox" checked={ok} disabled={busy} onChange={(e) => setOk(e.target.checked)} />
           <span>
-            J’accepte que {name} lise ces projets. Ce que {name} lit quitte cet ordinateur et part chez {app === 'claude' ? 'Anthropic' : 'OpenAI'}, avec mon compte.
+            J’accepte que {name} lise ces projets{propose ? ' et me propose des changements' : ''}. Ce que {name} lit quitte cet ordinateur et part chez {app === 'claude' ? 'Anthropic' : 'OpenAI'}, avec mon compte.
           </span>
         </label>
         <ErrorBanner error={error} />
@@ -254,15 +265,47 @@ function AppCard({ state, app, onChoose, onCut, onDone }: { state: ReadingState;
               Accord donné par {access.by} le {formatDateTime(access.at!)}.
             </span>
           </p>
+          <p data-testid="reading-propose">
+            {access.propose ? `${READER_LABELS[app]} peut proposer des changements. Vous acceptez ou refusez chacun.` : `${READER_LABELS[app]} ne peut que lire.`}
+          </p>
+          {access.propose && app === 'claude' && access.hasCode && (
+            <p className="small muted">Claude lit, mais dit qu’il ne peut pas proposer ? Son fichier est plus ancien : enregistrez-le de nouveau et réinstallez-le.</p>
+          )}
           {app === 'claude' ? <ClaudeSteps access={access} onDone={onDone} /> : <ChatGptSteps access={access} found={state.chatGptFound} onDone={onDone} />}
           <div className="providers-actions">
-            <Button onClick={onChoose}>Changer les projets ou les données…</Button>
+            <Button onClick={onChoose}>Changer ce choix…</Button>
             <Button variant="danger" onClick={onCut}>
               Couper {READER_LABELS[app]}
             </Button>
           </div>
         </>
       )}
+    </section>
+  );
+}
+
+/** Propositions déposées qui attendent la personne : rien d'autre ne les annonce ici. */
+function Waiting({ state }: { state: ReadingState }) {
+  const { navigate } = useNavigation();
+  const uid = useId();
+  const rows = state.waiting.flatMap((w) => {
+    const project = state.projects.find((p) => p.id === w.projectId);
+    return project ? [{ ...w, name: project.name }] : [];
+  });
+  if (rows.length === 0) return null;
+  return (
+    <section className="card" aria-labelledby={`${uid}-waiting`} data-testid="reading-waiting">
+      <h2 id={`${uid}-waiting`}>Propositions à valider</h2>
+      <ul className="cockpit-list">
+        {rows.map((r) => (
+          <li key={r.projectId} className="cockpit-entry">
+            <button type="button" className="link-button" onClick={() => navigate({ kind: 'project', projectId: r.projectId, tab: 'proposals' })}>
+              {r.name}
+            </button>
+            <span className="small muted">{plural(r.count, 'proposition en attente', 'propositions en attente')}</span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -306,7 +349,7 @@ function Reads({ rows }: { rows: ReadRecord[] }) {
 }
 
 export function ReadingPage() {
-  const state = useQuery(() => call('assistantReading.state'), [], (n) => n.some((x) => x.entityKind === 'provider' || x.entityKind === 'project'));
+  const state = useQuery(() => call('assistantReading.state'), [], (n) => n.some((x) => x.entityKind === 'provider' || x.entityKind === 'project' || x.entityKind === 'proposal'));
   const reads = useQuery(() => call('assistantReading.reads'), [], (n) => n.some((x) => x.entityKind === 'provider' || x.entityKind === 'project'));
   const toast = useToast();
   const [dialog, setDialog] = useState<ReaderApp | null>(null);
@@ -334,7 +377,7 @@ export function ReadingPage() {
       <header className="page-header">
         <div>
           <h1>Lecture par une IA</h1>
-          <p className="muted">Posez vos questions dans Claude ou ChatGPT : ils lisent les projets que vous ouvrez ici. Ils ne peuvent rien modifier.</p>
+          <p className="muted">Posez vos questions dans Claude ou ChatGPT : ils lisent les projets que vous ouvrez ici. Ils ne modifient rien : si vous le permettez, ils proposent, et vous décidez.</p>
         </div>
         {anyOn && (
           <Button variant="danger" onClick={() => void cut()}>
@@ -348,12 +391,14 @@ export function ReadingPage() {
         !state.error && <Spinner />
       ) : (
         <>
+          <Waiting state={s} />
           {APPS.map((app) => (
             <AppCard key={app} state={s} app={app} onChoose={() => setDialog(app)} onCut={() => void cut(app)} onDone={reload} />
           ))}
           <MoreHelp lead="La lecture ne marche que si Project OS et cet Espace de travail sont ouverts sur cet ordinateur.">
             <p>Jamais lus : vos notes privées, les réunions, les commentaires, le contenu des documents, les clés et les mots de passe, la corbeille et le Journal.</p>
             <p>Courriels, téléphones, adresses, comptes bancaires, numéros de personne, données de santé et mots de passe reconnus sont toujours masqués. La reconnaissance peut en manquer : n’ouvrez pas un projet sensible.</p>
+            <p>Une proposition reste sur cet ordinateur tant que vous ne l’avez pas acceptée : ni l’équipe ni le dossier du projet ne la reçoivent avant.</p>
             <p>Un seul Espace de travail à la fois : l’ajouter à Claude ou à ChatGPT remplace celui qui y était.</p>
             <p>Rien ne passe par Internet entre ces applications et Project OS. Ce qu’elles ont lu part ensuite chez leur éditeur : couper l’accès ne le reprend pas.</p>
           </MoreHelp>

@@ -15,6 +15,8 @@ import { withoutSignature } from '../../../core/documents/missing-marker';
 import { compareNativeVersions, type NativeCompareRow } from '../../../core/documents/native-merge';
 import { blockMark, listNumbers, spanFormats } from '../../../core/documents/native-spans';
 import { plural } from '../../components/text';
+import { citedId } from '../../../core/documents/citations';
+import { CiteButton } from '../../components/rich-editor/page/cites';
 import { RichLinkButton } from '../../components/rich-editor/RichLinkButton';
 import { Button } from '../../components/ui';
 import { PagePicture, PagePictures } from '../../components/page-picture';
@@ -54,7 +56,7 @@ export function LockedBlock({ block }: { block: LockedBlockData }) {
 
 /** Passage d'un paragraphe : ses mises en forme, et un lien qui s'ouvre après confirmation. */
 function spanView(span: NativeSpan, links: readonly NativeLink[], key: number): ReactNode {
-  const base: ReactNode = span.href === undefined ? marked(span.text, links) : <RichLinkButton text={span.text} address={span.href} />;
+  const base: ReactNode = span.href === undefined ? marked(span.text, links) : citedId(span.href) ? <CiteButton text={span.text} itemId={citedId(span.href)!} /> : <RichLinkButton text={span.text} address={span.href} />;
   const dressed = spanFormats(span).reduceRight<ReactNode>((within, f) => (f === 'strong' ? <strong>{within}</strong> : f === 'em' ? <em>{within}</em> : f === 'u' ? <u>{within}</u> : <s>{within}</s>), base);
   return <span key={key} style={{ ...(span.color ? { '--ink': `#${span.color}` } : {}), ...(span.fill ? { '--fill': `#${span.fill}` } : {}) } as CSSProperties}>{dressed}</span>;
 }

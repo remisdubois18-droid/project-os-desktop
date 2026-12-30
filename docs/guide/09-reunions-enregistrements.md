@@ -70,6 +70,7 @@ Inscrivez la réunion dans le projet : vous pourrez ensuite la préparer, la ten
 | Champ facultatif | À quoi il sert |
 | --- | --- |
 | **Heure de début** et **Heure de fin** | Donnez les deux, ou aucune. Sans heure, la réunion dure la journée entière. |
+| **Salle** | Réserver une salle libre à ces heures. Le champ paraît si le projet a l’espace **Matériel et salles** et qu’une salle existe. |
 | **Répétition** | Créer d’un coup une série de réunions : voir « Une réunion qui se répète ». |
 | **Type de réunion** | Choisir les sections du compte rendu et, selon la méthode, un premier ordre du jour. |
 | **Modalité** | **En salle**, **À distance** ou **Hybride**. |
@@ -220,6 +221,17 @@ messagerie : il reste une minute dans le presse-papiers.
 Si aucun texte transcrit n’y est repris, le compte rendu d’une réunion **À distance** dit qu’il est établi d’après vos notes. Cette
 mention est sous **Source du compte rendu**.
 
+### La page à lire avant la réunion
+
+Donnez à chacun une page courte : ce qu’il faut savoir, l’ordre du jour, les décisions à prendre, les pièces jointes et les suites de la
+réunion précédente.
+
+1. Dans l’onglet **Préparation**, écrivez dans **Texte à lire avant la réunion**. Le texte s’enregistre seul.
+2. Cliquez sur **Voir la page**. Le reste de la page vient de la réunion.
+3. Cliquez sur **Écrire le PDF…**, ou sur **Écrire le PDF et le joindre…** pour le garder aussi avec la réunion.
+
+**À savoir :** la page ne montre ni vos notes ni le lien d’accès. Rien n’est envoyé : c’est à vous de transmettre le fichier.
+
 ### Inviter les participants
 
 Project OS peut envoyer l’invitation de la réunion. Il faut d’abord une messagerie reliée au projet, ou un compte Outlook connecté.
@@ -288,16 +300,20 @@ Vos notes servent à écrire le compte rendu.
 
 1. Écrivez sous le point en cours, ou dans **Notes générales**.
 2. Cochez **Point incertain (à confirmer)** si une information reste à vérifier.
-3. Cliquez sur **Enregistrer les notes**, ou sur **Enregistrer les notes générales**.
 
-L’écran affiche « Modifications non enregistrées » tant qu’il en reste. Si l’application se ferme, ou si vous quittez l’écran avant
-d’enregistrer, **Reprendre la saisie** retrouve votre texte.
+Vos notes s’enregistrent seules : après une courte pause, quand vous quittez le champ et quand vous fermez l’application. **Enregistrer
+les notes** les enregistre tout de suite. Après un arrêt brutal, **Reprendre la saisie** retrouve votre texte.
+
+**Listes et cases.** Trois boutons au-dessus du champ font une liste, une liste numérotée ou des cases à cocher. **Entrée** continue la
+liste, et une seconde fois **Entrée** la termine. Les cases se cochent sous le texte ; le compte rendu les reprend.
+
+**Si une autre personne change les mêmes notes**, les deux textes sont réunis et l’écran vous demande de les relire.
 
 **Notes privées.** Sous chaque point et sous les notes générales, une zone à part reçoit vos **Notes privées**. Elles restent sur ce
 poste et n’entrent jamais dans le compte rendu. Elles n’entrent pas non plus dans un export, dans la recherche ni dans une demande
 à l’IA. La sauvegarde complète de ce poste les garde.
 
-**À savoir :** cliquez sur **Enregistrer la note privée** avant de changer d’onglet ou de fermer. Elle n’est gardée qu’à ce moment-là.
+**À savoir :** une note privée s’enregistre seule, comme les autres notes.
 
 ### Enregistrer une décision prise en séance
 
@@ -331,6 +347,10 @@ Une pièce jointe reste avec la réunion et peut être projetée.
 2. Cliquez sur **Joindre**.
 
 Le fichier est copié dans l’Espace de travail et l’original ne bouge pas. **Ouvrir** l’affiche et **Retirer** l’enlève de la réunion.
+Il reste dans **Éléments supprimés**, sous le menu du projet, d’où vous pouvez le restaurer sur ce même ordinateur.
+
+Vous pouvez aussi glisser des fichiers ou un courriel sur la réunion, et en faire une tâche : voir
+[Glisser des fichiers ou un courriel](08-documents-modeles.md#glisser-des-fichiers-ou-un-courriel).
 
 **À savoir :** un fichier peut peser 100 Mo au plus. Si une pièce manque, l’écran le signale et propose, quand c’est possible, **Rétablir le
 fichier**.
@@ -642,11 +662,21 @@ L’écran les compte, par exemple « 4 points sur 4 ont un repère ». Vous pou
   texte importé sans horaires ne peut pas être rangé par point.
 - Le texte d’un point incertain va avec les points à confirmer, si le compte rendu a cette section.
 - Le texte parlé ne remplace jamais les décisions et les actions validées : elles gardent leur section.
-- Le nom de la personne qui parle apparaît seulement si la transcription importée le donne.
+- Le nom de la personne qui parle apparaît si la transcription importée le donne, ou si vous l’avez donné (voir « Savoir qui a parlé »).
 - Une pause est dite à sa place : « Propos non recueillis de 10:12 à 10:19 (pause) ».
 - Un texte parlé de plus de 150 000 caractères est refusé avec un message, jamais coupé.
 - Le texte repris dans le compte rendu y reste, même quand la transcription est effacée à sa date.
 - Si vous donnez ou prêtez le projet, un brouillon qui contient du texte parlé ou un résumé par une IA ne part pas avec lui.
+
+### Chercher dans ce qui s’est dit et compléter ses notes
+
+Le bloc **Texte parlé** se lit aussi pour lui-même.
+
+1. Écrivez un mot dans **Chercher dans ce texte**. **Qui parle** ne garde que les passages d’une personne.
+2. À côté d’un passage, cliquez sur **Ajouter aux notes**, puis choisissez le point ou les notes générales. Le nom et l’heure suivent.
+
+Sans savoir de quelle réunion il s’agit, faites **Ctrl + K** : la famille **Dit en réunion** cherche dans tous vos projets et ouvre la
+réunion sur le passage. Une correction du texte pas encore enregistrée est protégée : l’écran vous pose la question avant de partir.
 
 ### Résumé rédigé par une IA (facultatif)
 
@@ -843,19 +873,19 @@ celle des autres.
 - Si le son du poste est refusé ou absent, rien n’est enregistré et le panneau le dit. Choisissez **Micro seul** pour continuer.
 - S’il s’arrête en route, le micro continue seul et le panneau vous prévient.
 
-### Importer un fichier audio
+### Importer un fichier audio ou une vidéo
 
 Vous avez déjà le son de la réunion ? Ajoutez-le.
 
 1. Dans **Prévenir les participants**, cochez **Les participants ont reçu l’information ci-dessus** si l’accord n’est pas
    encore donné.
-2. Dans **Source du son**, cliquez sur **Importer un fichier audio…** et choisissez le fichier.
+2. Dans **Source du son**, cliquez sur **Importer un fichier audio ou vidéo…** et choisissez le fichier.
 
 **À savoir :**
 
-- Formats acceptés : .wav, .mp3, .m4a, .aac, .ogg, .oga, .opus, .webm et .flac, 500 Mo au plus.
+- Formats acceptés : .wav, .mp3, .m4a, .aac, .ogg, .oga, .opus, .webm, .flac et .mp4, 500 Mo au plus. Une vidéo est gardée entière, image comprise ; seul son son est transcrit.
 - Un fichier de plus de 100 Mo se garde, mais ne peut pas être transcrit.
-- Les vidéos .mp4 de Teams ou de Zoom ne sont pas acceptées. Convertissez-les d’abord en .mp3 avec un autre logiciel.
+- Les vidéos .mp4 de Teams ou de Zoom s’importent telles quelles. Trop lourde pour être transcrite, une vidéo se convertit d’abord en .mp3 avec un autre logiciel.
 
 ### Importer la transcription d’une séance organisée par un tiers
 
@@ -881,6 +911,23 @@ le texte se relit, se corrige et sert au compte rendu comme les autres.
 - Le nom de la personne qui parle apparaît seulement si le fichier l’indique clairement. Project OS ne devine aucun nom.
 - Un fichier sans repère de temps donne un seul passage. Son texte ne peut pas être rangé par point de l’ordre du jour.
 - La durée choisie pour les transcriptions s’applique aussi à ce texte.
+
+### Savoir qui a parlé
+
+Une fois le son transcrit, Project OS peut séparer les voix. Il ne devine aucun nom : c’est vous qui les donnez.
+
+1. Sous le texte, dans **Qui a parlé**, indiquez si vous le savez le nombre de **Personnes qui parlent**.
+2. Cliquez sur **Reconnaître les voix**. Comptez quelques minutes pour une heure de réunion.
+3. En face de **Voix 1** et des suivantes, écrivez le nom. Les participants sont proposés, et un extrait aide à reconnaître la personne.
+4. Cliquez sur **Enregistrer les noms**.
+
+**À savoir :**
+
+- Tout se fait sur ce poste. Rien n’est envoyé et aucune empreinte de voix n’est gardée.
+- Le même nom donné à deux voix les réunit.
+- Un passage porte une seule voix, celle qui y parle le plus. Relisez les échanges rapides.
+- Chaque geste crée une nouvelle version du texte ; la précédente reste lisible.
+- Il faut le son, et un texte avec des repères de temps.
 
 ### Choisir combien de temps garder les enregistrements
 
@@ -1101,13 +1148,20 @@ Vous choisissez le mode en créant le sondage. Il peut encore changer dans le br
 
 Pour les questions :
 
-- **Ajouter une question** en crée une ; **Monter**, **Descendre** et **Retirer** les organisent.
+- **Ajouter une question** en crée une. Glissez-la par sa poignée pour la déplacer, ou servez-vous de **Monter** et **Descendre**.
+  **Retirer** l’enlève.
+- **Annuler** (Ctrl + Z) défait le dernier geste, **Rétablir** (Ctrl + Y) le remet.
 - **Sorte de réponse** propose : note sur une échelle, oui ou non, un choix, plusieurs choix, commentaire, réponse courte,
   nombre, date.
 - **Réponse obligatoire** empêche d’envoyer le questionnaire sans répondre à cette question.
+- **Poser cette question** la montre toujours, ou selon la réponse à une question placée avant. Choisissez cette question, puis
+  cochez les réponses attendues. Le réglage apparaît dès qu’une question à choix, « oui ou non » ou à note la précède.
+  Un sondage anonyme n’a pas ce réglage : il pose les mêmes questions à tout le monde, pour ne pas relier deux réponses.
 - **Première note** et **Dernière note** règlent une échelle. Elle va de 1 à 5 au départ, et compte 11 notes au plus.
 - **Ajouter une option** complète une question à choix. Pour choisir une date, écrivez chaque créneau en clair, par exemple
   lundi 4 mai, 9 h.
+
+**Voir le sondage** montre les questions comme les verra la personne qui répond. Essayez-les : rien n’est enregistré.
 
 **Information sur l’usage des réponses** est un texte montré en tête de la page de réponse. Dites-y à quoi servent les
 réponses, qui les lit et combien de temps vous les gardez.
@@ -1360,7 +1414,8 @@ Un formulaire fait remplir un risque, une action ou un autre élément par quelq
 **Réunions et communication**, rubrique **Formulaires**.
 
 1. Cliquez sur **Nouveau formulaire**, puis choisissez ce que **La réponse crée**.
-2. Réglez le titre et les questions. **Où va la réponse** dit quel champ de la fiche elle remplit.
+2. Réglez le titre et les questions. **Où va la réponse** dit quel champ de la fiche elle remplit. **Voir la page** la montre
+   telle que la personne la verra. Les deux flèches courbes, en bas, défont ou remettent le dernier geste.
 3. Cliquez sur **Enregistrer le formulaire**, puis sur **Envoyer** dans sa ligne.
 4. Enregistrez la page ou le classeur, et joignez-le à votre message.
 5. Quand la réponse revient, cliquez sur **Importer une réponse**. Relisez-la, puis créez la fiche.
@@ -1370,5 +1425,7 @@ Le nom de la personne s’ajoute au texte de la fiche.
 **À savoir :**
 
 - Les champs qui choisissent une personne ou une autre fiche ne se demandent pas. Remplissez-les en relisant la réponse, ou ensuite.
+- Une question peut dépendre d’une autre, comme dans [un sondage](#créer-un-sondage) : réglez **Poser cette question**.
 - Dupliquer un projet ne copie pas ses formulaires.
+- Avec un service d’IA, vous pouvez décrire le formulaire en une phrase ([chapitre 12](12-connecteurs-assistants.md#décrire-son-besoin-et-laisser-lia-proposer)).
 - Le reste marche comme pour les demandes ([chapitre 7](07-portefeuille.md)).

@@ -1,0 +1,8 @@
+@layer ecrans {
+/* Première question de « Nouveau projet » (D-990). */
+.project-types { grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); }
+.project-types > legend { font-size: var(--size-lead); }
+.project-starts { margin-top: var(--space-4); }
+.project-type-method { margin-top: var(--space-4); }
+.project-type-method > p { margin: 0; }
+}

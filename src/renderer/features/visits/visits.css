@@ -13,5 +13,21 @@
 .visits-photo:empty { display: none; }
 .visits-photo .kanban-cover-image { height: 54px; border-radius: var(--radius); }
 .visits-gestures { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+/* Sur le plan, le titre de la réserve reste en vue pendant que la page défile. */
+.visits-add { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2); padding: var(--space-2); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.visits-add .form-field { flex: 1 1 18rem; margin: 0; }
+.visits-grid { padding: 0; margin: 0 0 var(--space-3); list-style: none; }
+.visits-grid li { padding: var(--space-2) 0; border-bottom: 1px solid var(--border); }
+.visits-grid fieldset { border: 0; margin: 0; padding: 0; }
+.visits-grid legend { padding: 0; font-weight: var(--weight-medium); }
+.visits-grid-states { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); }
+.visits-grid li[data-point-state='ko'] legend { color: var(--danger); }
+.visits-grid-add { margin-bottom: var(--space-3); }
+.visits-lot { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-3); padding: 0; list-style: none; }
+.visits-lot .kanban-cover-image { height: 150px; border-radius: var(--radius); }
+.visits-phone { margin-bottom: var(--space-4); }
+.visits-phone > label { display: block; margin-bottom: var(--space-3); }
+.visits-phone h3 { margin-bottom: var(--space-1); }
+.visits-phone-notes { white-space: pre-wrap; overflow-wrap: anywhere; }
 .visits-late { color: var(--warning); }
 }

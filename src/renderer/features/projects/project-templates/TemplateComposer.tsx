@@ -12,13 +12,19 @@ import {
 } from '../../../../core/project-templates';
 import { Button, EmptyState, FormField } from '../../../components/ui';
 import { TemplateItemDialog } from './TemplateItemDialog';
+import { TemplatePlanning } from './TemplatePlanning';
+import '../wbs/wbs.css';
 import './project-templates.css';
 
 export const NAMELESS_ROLE = 'Un rôle sans nom tient des éléments. Nommez-le ou retirez-le, puis enregistrez.';
 /** Un rôle sans nom ne se garde pas : ce qu'il tient serait perdu. */
 export const hasNameless = (c: ProjectTemplateContent): boolean => c.roles.some((r) => r.label.trim() === '' && heldBy(c, r.key) > 0);
 
-export function TemplateComposer({ content, def, single = false, onChange: setContent }: { content: ProjectTemplateContent; def: MethodDefinition; single?: boolean; onChange: (next: ProjectTemplateContent) => void }) {
+/** Affichage choisi, gardé jusqu'à la fermeture de l'application ; jamais écrit. */
+let lastView: 'planning' | 'table' = 'planning';
+
+export function TemplateComposer({ content, def, single = false, onChange: setContent, onOpenMeeting }: { content: ProjectTemplateContent; def: MethodDefinition; single?: boolean; onChange: (next: ProjectTemplateContent) => void; onOpenMeeting?: (at: number) => void }) {
+  const [view, setView] = useState(lastView);
   const [editing, setEditing] = useState<{ key: string | null; turn: number } | null>(null);
   const roleList = useRef<HTMLUListElement>(null);
   const spans = useMemo(() => shownSpans(content, def), [content, def]);
@@ -98,9 +104,27 @@ export function TemplateComposer({ content, def, single = false, onChange: setCo
       <section aria-labelledby="pte-items">
         <div className="project-template-head">
           <h2 id="pte-items">Éléments</h2>
+          <div className="wbs-switch" role="radiogroup" aria-label="Affichage des éléments">
+            {(['planning', 'table'] as const).map((v) => (
+              <label key={v} className={`wbs-switch-option${view === v ? ' is-checked' : ''}`}>
+                <input
+                  type="radio"
+                  name="template-view"
+                  checked={view === v}
+                  onChange={() => {
+                    lastView = v;
+                    setView(v);
+                  }}
+                />
+                <span>{v === 'planning' ? 'Planning' : 'Tableau'}</span>
+              </label>
+            ))}
+          </div>
           <Button size="sm" disabled={isFull} title={isFull ? `Un modèle a ${PROJECT_TEMPLATE_ITEMS_MAX} éléments au plus.` : undefined} onClick={() => setEditing({ key: null, turn: 0 })}>Ajouter un élément</Button>
         </div>
-        {content.items.length === 0 ? (
+        {view === 'planning' ? (
+          <TemplatePlanning content={content} def={def} single={single} onChange={setContent} onOpen={(key) => setEditing({ key, turn: 0 })} onOpenMeeting={onOpenMeeting} />
+        ) : content.items.length === 0 ? (
           <EmptyState title="Aucun élément">Ajoutez la première tâche, sa durée et l’étape où elle se fait.</EmptyState>
         ) : (
           <div className="table-wrap" tabIndex={0} role="region" aria-labelledby="pte-items">

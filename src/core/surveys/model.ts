@@ -3,19 +3,21 @@
  * `docs/conception/SONDAGES_2026-11-18.md`). Fonctions pures : le serveur fait autorité, l'écran les emploie pour le retour immédiat.
  *
  * Une question **est** un champ de méthode (`FieldDef`), restreint : sept types permis, aucune clé de calcul, de référence ni de
- * valeur par défaut (une réponse préremplie fausse un avis ; un champ « personne » proposerait des noms à un répondant). Le seul
- * ajout est l'affichage `scale` (boutons de note) d'un nombre à bornes entières. Le contrat de méthode n'est pas modifié.
+ * valeur par défaut (une réponse préremplie fausse un avis ; un champ « personne » proposerait des noms à un répondant). Deux
+ * ajouts : l'affichage `scale` (boutons de note) d'un nombre à bornes entières, et la condition `askIf` (`conditions.ts`, D-970).
+ * Le contrat de méthode n'est pas modifié.
  *
  * Une réponse est contrôlée par les aides de `domain/fields.ts` (`initialFieldValues`, `missingRequired`,
  * `normalizeFieldValue`) : aucune seconde règle (CH-12). Deux bornes propres au sondage s'y ajoutent, parce que ces aides ne
  * les portent pas : la longueur d'un texte (`max` de la question) et la note entière d'une échelle.
  */
 import { z } from 'zod';
-import type { FieldValues } from '../contracts/entities';
+import type { FieldValue } from '../contracts/entities';
 import type { Issue } from '../contracts/errors';
 import { FormLayoutSchema, OptionSchema, keySchema, labelSchema, type FieldDef, type OptionDef } from '../contracts/method';
-import { LONGTEXT_MAX, TEXT_MAX, initialFieldValues, missingRequired, type NormalizeResult } from '../domain/fields';
+import { LONGTEXT_MAX, TEXT_MAX, initialFieldValues, isEmpty, missingRequired, type NormalizeResult } from '../domain/fields';
 import { newField } from '../studio/editing';
+import { askedQuestions, conditionProblem, SURVEY_SCALE_MAX_SPAN, SurveyConditionSchema, tidyCondition } from './conditions';
 
 /** Types de question permis (étude § 1.1). */
 export const SURVEY_QUESTION_TYPES = ['text', 'longtext', 'number', 'boolean', 'date', 'enum', 'multienum'] as const;
@@ -36,8 +38,6 @@ export const SURVEY_MAX_QUESTIONS = 50;
 export const SURVEY_MAX_OPTIONS = 30;
 /** Longueur proposée d'un commentaire (étude § 2.2) : posée dans `max` de la question, modifiable par l'organisateur. */
 export const SURVEY_TEXT_ANSWER_MAX = 2000;
-/** Écart maximal d'une échelle de note (0 à 10). */
-export const SURVEY_SCALE_MAX_SPAN = 10;
 export const SURVEY_TITLE_MAX = 200;
 export const SURVEY_INTRO_MAX = 2000;
 export const SURVEY_INFO_MAX = 2000;
@@ -64,6 +64,8 @@ export const SurveyQuestionSchema = z.strictObject({
   field: SurveyFieldSchema,
   /** Affichage en boutons de note d'un nombre à bornes entières. */
   display: z.literal('scale').optional(),
+  /** Posée seulement selon la réponse à une question placée avant (D-970) ; absente : toujours posée. */
+  askIf: SurveyConditionSchema.optional(),
 });
 export type SurveyQuestion = z.infer<typeof SurveyQuestionSchema>;
 
@@ -133,8 +135,12 @@ export function validateQuestionnaire(raw: unknown): QuestionnaireCheck {
   const questionnaire = parsed.data;
   const keys = questionnaire.questions.map((q) => q.field.key);
   if (new Set(keys).size !== keys.length) issues.push({ path: 'questions', message: 'Deux questions portent la même clé.' });
-  questionnaire.questions.forEach((q, i) => issues.push(...questionIssues(q, `questions.${i}`)));
-  return issues.length ? { ok: false, issues } : { ok: true, questionnaire };
+  questionnaire.questions.forEach((q, i) => {
+    issues.push(...questionIssues(q, `questions.${i}`));
+    const problem = conditionProblem(questionnaire.questions, i);
+    if (problem) issues.push({ path: `questions.${i}`, message: `« ${q.field.label} » : ${problem}` });
+  });
+  return issues.length ? { ok: false, issues } : { ok: true, questionnaire: { ...questionnaire, questions: questionnaire.questions.map((q) => tidyCondition(questionnaire.questions, q)) } };
 }
 
 /** Champs des questions, pour les aides du noyau (`layoutSections`, `displayValue`…). */
@@ -142,15 +148,24 @@ export function questionFields(questions: readonly SurveyQuestion[]): FieldDef[]
   return questions.map((q) => q.field);
 }
 
+export interface AnswersCheck extends NormalizeResult {
+  /** Questions qui n'étaient pas posées, et qui portaient pourtant une réponse. */
+  notAsked: SurveyQuestion[];
+}
+
 /**
  * Contrôle d'une réponse : valeurs normalisées et refus lisibles. Aides existantes seulement, plus les deux bornes propres
- * au sondage (longueur d'un texte, note entière d'une échelle).
+ * au sondage (longueur d'un texte, note entière d'une échelle). Une question qui n'est pas posée (D-970) n'est ni exigée, ni gardée : si une
+ * réponse y était donnée, elle est dite dans `notAsked`.
  */
-export function checkAnswers(questions: readonly SurveyQuestion[], raw: Record<string, unknown>): NormalizeResult {
-  const fields = questionFields(questions);
-  const { values, issues } = initialFieldValues(fields, raw);
-  const out: Issue[] = [...issues];
-  for (const q of questions) {
+export function checkAnswers(questions: readonly SurveyQuestion[], raw: Record<string, unknown>): AnswersCheck {
+  const read = initialFieldValues(questionFields(questions), raw);
+  const asked = askedQuestions(questions, read.values);
+  const off = questions.filter((q) => !asked.includes(q));
+  const offKeys = new Set(off.map((q) => q.field.key));
+  const values = Object.fromEntries(Object.entries(read.values).filter(([k]) => !offKeys.has(k)));
+  const out: Issue[] = read.issues.filter((i) => !offKeys.has(i.path?.replace(/^fields\./, '') ?? ''));
+  for (const q of asked) {
     const f = q.field;
     const value = values[f.key];
     if ((f.type === 'text' || f.type === 'longtext') && typeof value === 'string' && f.max !== undefined && value.length > f.max) {
@@ -162,8 +177,8 @@ export function checkAnswers(questions: readonly SurveyQuestion[], raw: Record<s
   }
   // Une question déjà refusée n'est pas dite « obligatoire » en plus.
   const refused = new Set(out.map((i) => i.path));
-  out.push(...missingRequired(fields, values).filter((i) => !refused.has(i.path)));
-  return { values: values as FieldValues, issues: out };
+  out.push(...missingRequired(questionFields(asked), values).filter((i) => !refused.has(i.path)));
+  return { values, issues: out, notAsked: off.filter((q) => Object.hasOwn(raw, q.field.key) && !isEmpty(raw[q.field.key] as FieldValue)) };
 }
 
 /**
@@ -197,7 +212,9 @@ export function kindOf(q: SurveyQuestion): QuestionKind {
 /** Nouvelle question, clé unique (aides du Studio : `newField`, `uniqueFieldKey`). */
 export function newQuestion(questions: readonly SurveyQuestion[], label: string, kind: QuestionKind): SurveyQuestion {
   const type: SurveyQuestionType = kind === 'scale' ? 'number' : kind;
-  const created = newField(questionFields(questions), label, type);
+  // La clé d'une question retirée, encore citée par une condition, n'est pas reprise : la condition viserait une autre question.
+  const cited = questions.flatMap((q): FieldDef[] => (q.askIf ? [{ key: q.askIf.key, label: q.askIf.key, type: 'text' }] : []));
+  const created = newField([...questionFields(questions), ...cited], label, type);
   const field: SurveyQuestion['field'] = { key: created.key, label: created.label, type };
   if (kind === 'scale') return { field: { ...field, min: 1, max: 5 }, display: 'scale' };
   if (type === 'enum' || type === 'multienum') field.options = generatedOptions(['Option 1', 'Option 2']);
@@ -234,7 +251,7 @@ export function changeQuestionKind(q: SurveyQuestion, kind: QuestionKind): Surve
   const field: SurveyQuestion['field'] = { ...fresh.field, key: q.field.key, label: q.field.label };
   if (q.field.required) field.required = true;
   if (q.field.description) field.description = q.field.description;
-  return fresh.display ? { field, display: fresh.display } : { field };
+  return { field, ...(fresh.display ? { display: fresh.display } : {}), ...(q.askIf ? { askIf: q.askIf } : {}) };
 }
 
 /** Texte d'un problème de questionnaire pour l'écran : « Question 2 : … » quand le chemin désigne une question. */

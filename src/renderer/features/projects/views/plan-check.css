@@ -1,0 +1,6 @@
+/* D-944 : « Vérifier le planning », un point repliable par ligne. */
+@layer apparence {
+.plan-check { padding: 8px 0; border-top: 1px solid var(--border); }
+.plan-check > summary { cursor: pointer; font-weight: var(--weight-medium); }
+.plan-check > ul { margin: 0; padding-left: 20px; }
+}

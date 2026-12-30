@@ -5,6 +5,7 @@
  * `derivedFromKey`) sont proposées comme les autres versions ; jamais le retour vers un ancêtre. La disposition personnelle
  * du tableau de bord (rangée par clé de méthode) est reprise pour la copie si aucun projet ne l'utilise encore (stu-T4-c).
  */
+import { projectSheetFields } from '../../../core/vat';
 import { WordHelp } from '../../components/word-help';
 import { useMemo, useState } from 'react';
 import type { FieldValue, LeftBehindDecision, LeftBehindItem, LeftBehindRecord, MethodVersionSummary, MigrationPlan, MigrationStop, Project } from '../../../core/contracts/entities';
@@ -70,7 +71,7 @@ export function lossWords(loss: MigrationPlan['dataLoss'][number], before: Metho
   const raw = Array.isArray(loss.value) ? loss.value.join(', ') : String(loss.value);
   if (loss.field === 'state' && loss.itemId !== null) return `${loss.ref} — Statut : ${loss.shown || (before && type && findState(findWorkflow(before, type.key), raw)?.label) || raw}`;
   if (loss.field === 'phase' && loss.itemId !== null) return `${loss.ref} — Étape : ${loss.shown ?? before?.phases.find((x) => x.key === raw)?.label ?? raw}`;
-  const def = (loss.itemId === null ? before?.projectFields : type?.fields)?.find((f) => f.key === loss.field);
+  const def = (loss.itemId === null ? before && projectSheetFields(before) : type?.fields)?.find((f) => f.key === loss.field);
   const planned = planFields.find((f) => f.fieldKey === loss.field && (loss.itemId === null ? f.typeKey === null : !type || f.typeKey === type.key));
   return `${loss.ref} — ${def?.label ?? planned?.label ?? loss.field} : ${def && isLinkField(def) && names ? displayValue(def, loss.value as FieldValue, names) : (loss.shown ?? (def ? displayValue(def, loss.value as FieldValue, names) : raw))}`;
 }
@@ -105,6 +106,8 @@ interface Target {
   key: string;
   version: string;
   name: string;
+  /** D-1091 : changement de version que ce passage défait, en gardant le travail fait depuis. */
+  back?: string;
 }
 
 /** Ce qui empêche (encore) de migrer : calculé avant toute écriture, donc pas un échec (W4-5, demande W3-2-D2). */
@@ -159,6 +162,28 @@ export function MigrationStops({ stops }: { stops: readonly MigrationStop[] }) {
   );
 }
 
+/** Ce que le retour à la version d'avant rend (D-1091) : les premières lignes, puis le reste replié. */
+export function GivenBackLines({ lines }: { lines: NonNullable<MigrationPlan['givenBack']> }) {
+  if (lines.length === 0) return null;
+  const row = (l: (typeof lines)[number], i: number) => (
+    <li key={i}>
+      {l.ref} — {l.label} : {l.shown}
+    </li>
+  );
+  return (
+    <section data-migration="rendu" aria-labelledby="migration-given-title">
+      <h3 id="migration-given-title">Ce qui est rendu ({lines.length})</h3>
+      <ul className="reasons">{lines.slice(0, 8).map(row)}</ul>
+      {lines.length > 8 && (
+        <details>
+          <summary>Voir la suite ({lines.length - 8})</summary>
+          <ul className="reasons">{lines.slice(8).map(row)}</ul>
+        </details>
+      )}
+    </section>
+  );
+}
+
 /** Raison « à trancher » du plan (`src/core/domain/migration.ts`) : des éléments restés derrière, pas une impossibilité. */
 const A_TRANCHER = /à trancher avant de changer de version/;
 
@@ -169,13 +194,14 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
   const switching = target.key !== project.methodKey;
   // Disposition personnelle du tableau de bord : reprise seulement si aucun projet de l'espace n'utilise encore la copie (la portée vaut
   // pour tous les projets d'une méthode : elle changerait leur tableau de bord).
-  const layoutToCarry = switching && !targetInUse ? dashboardToCarry(prefs, project.methodKey, target.key) : null;
-  const keyParam = switching ? { toKey: target.key } : {};
+  const layoutToCarry = switching && !targetInUse && !target.back ? dashboardToCarry(prefs, project.methodKey, target.key) : null;
+  const keyParam = { ...(switching && { toKey: target.key }), ...(target.back && { back: target.back }) };
+  const goal = switching ? `« ${target.name} » v${toVersion}` : `la version ${toVersion}`;
   // Éléments nouveaux restés derrière le projet (D-145) : un choix pour chacun ; le plan relit le blocage à chaque choix.
   const [choices, setChoices] = useState<Record<string, LeftBehindDecision>>({});
   const plan = useQuery(
     () => call('projects.migrationPlan', { id: project.id, toVersion, ...keyParam, ...(Object.keys(choices).length > 0 ? { resolutions: choices } : {}) }),
-    [project.id, toVersion, target.key, JSON.stringify(choices)],
+    [project.id, project.rev, toVersion, target.key, target.back, JSON.stringify(choices)],
   );
   // Ce qui change entre les deux versions (SM-16, ARB-R-14) : calcul pur sur deux définitions déjà lisibles ; une lecture qui échoue ne bloque rien.
   const changes = useQuery(
@@ -234,7 +260,7 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
 
   return (
     <Modal
-      title={switching ? `Changement de méthode vers « ${target.name} » v${toVersion}` : `Passage à la version ${toVersion}`}
+      title={target.back ? `Retour à ${goal}` : switching ? `Changement de méthode vers « ${target.name} » v${toVersion}` : `Passage à la version ${toVersion}`}
       onClose={onClose}
       unsaved={chosen && !busy}
       wide
@@ -242,7 +268,7 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
         <>
           <Button onClick={onClose}>Annuler</Button>
           <Button variant="primary" disabled={busy || !p || plan.loading || plan.failed || p.blocking.length > 0 || unchosen || (p.dataLoss.length > 0 && !acceptLoss)} onClick={() => void migrate()}>
-            {switching ? `Passer à « ${target.name} » v${toVersion}` : `Passer à la version ${toVersion}`}
+            {target.back ? 'Revenir' : 'Passer'} à {goal}
           </Button>
         </>
       }
@@ -252,7 +278,12 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
       {p && (
         <div className="migration-plan">
           <p>
-            {switching ? (
+            {target.back ? (
+              <>
+                Le projet revient à {goal} et garde le travail fait depuis ({plural(p.itemCount, 'élément', 'éléments')}). Ce que le changement de version avait
+                retiré est rendu, là où personne n’y a touché.
+              </>
+            ) : switching ? (
               <>
                 Le projet change de méthode : de la version <strong>{p.fromVersion}</strong> de sa méthode actuelle à la version{' '}
                 <strong>{p.toVersion}</strong> de « {target.name} », une copie de sa méthode ({plural(p.itemCount, 'élément', 'éléments')}).
@@ -262,7 +293,7 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
                 Le projet passe de la version <strong>{p.fromVersion}</strong> à la version <strong>{p.toVersion}</strong> ({plural(p.itemCount, 'élément', 'éléments')}).
               </>
             )}{' '}
-            Rien n’est modifié tant que vous ne confirmez pas. L’état d’avant est gardé : tant que rien d’autre n’est fait dans le projet, vous pourrez revenir à la version {p.fromVersion}.
+            Rien n’est modifié tant que vous ne confirmez pas. L’état d’avant est gardé : vous pourrez revenir à la version {p.fromVersion}, même après avoir travaillé.
           </p>
           {switching && (
             <p className="banner banner-warning" role="note" data-migration="modeles">
@@ -277,6 +308,7 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
             </p>
           )}
           <MigrationBlocking blocking={p.blocking} />
+          <GivenBackLines lines={p.givenBack ?? []} />
           {changes.data && (
             <section className="studio-changes" data-migration="ce-qui-change" aria-labelledby="migration-changes-title">
               <h3 id="migration-changes-title">{CHANGES.title}</h3>
@@ -601,6 +633,7 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
     }
   };
 
+  const lastLive = migrations.data?.find((m) => !m.revertedAt)?.id;
   // Projet partagé (D-535) : changer de version est réservé à la personne responsable.
   const mayChange = project.status === 'active' && ownsProject(project);
   return (
@@ -664,7 +697,7 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
           <h3>Changer pour une copie de cette méthode</h3>
           <p className="small muted">
             Copies faites dans cet Espace de travail à partir de la méthode du projet, éventuellement retouchées : le projet peut y passer en gardant ses
-            éléments. Le retour vers la méthode d’origine se fait seulement par « Annuler le changement de version », tant que rien n’a changé.
+            éléments. Le retour vers la méthode d’origine se fait dans « Changements de version », plus bas.
           </p>
           <ul className="migration-targets" aria-label="Copies de la méthode du projet">
             {copies.map((m) => (
@@ -687,7 +720,12 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
                 {formatDateTime(m.at)} ·{' '}
                 {m.fromKey !== m.toKey ? `« ${nameOf(m.fromKey)} » v${m.fromVersion} → « ${nameOf(m.toKey)} » v${m.toVersion}` : `${m.fromVersion} → ${m.toVersion}`} · {m.by}
                 {m.revertedAt && <span className="muted"> · annulée le {formatDateTime(m.revertedAt)} par {m.revertedBy}</span>}
-                {!m.revertible && !m.revertedAt && <span className="muted"> · retour impossible : le projet a changé depuis</span>}
+                {m.id === lastLive && !m.revertible && !m.back && <span className="muted"> · retour impossible : la version d’avant n’est plus sur cet ordinateur</span>}
+                {m.back && mayChange && (
+                  <Button size="sm" variant="ghost" onClick={() => setTarget({ ...m.back!, name: nameOf(m.back!.key), back: m.id })}>
+                    Revenir à {m.back.key === project.methodKey ? `la version ${m.back.version}` : `« ${nameOf(m.back.key)} » v${m.back.version}`} en gardant le travail…
+                  </Button>
+                )}
                 {m.revertible && ownsProject(project) && (
                   <Button size="sm" variant="ghost" onClick={() => void revert(m.id, m.fromVersion, m.fromKey !== m.toKey ? nameOf(m.fromKey) : null, m.peopleBack)}>
                     Annuler le changement de version

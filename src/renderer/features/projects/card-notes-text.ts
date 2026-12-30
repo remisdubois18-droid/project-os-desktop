@@ -40,6 +40,13 @@ export const COMMENT_DELETE_CONFIRM = 'Supprimer le commentaire';
 export const commentsDeleted = (about: CommentsAbout): string => `${about === 'document' ? 'Document supprimé' : 'Élément supprimé'} : ses commentaires sont en lecture seule.`;
 /** Commentaire commencé que l'on ne peut plus publier. */
 export const COMMENT_KEPT = 'Votre commentaire commencé n’est pas publié. Copiez-le avant de fermer.';
+/** La copie de secours du commentaire commencé (D-1030) a été refusée. */
+export const COMMENT_NOT_KEPT = 'Ce commentaire commencé n’a pas pu être gardé en cas d’arrêt. Publiez-le sans attendre.';
+/** Commentaire repris qui visait un endroit du document (D-727). */
+export const COMMENT_HELD_PLACE = 'Il sera publié à l’endroit du document que vous aviez choisi.';
+export const COMMENT_DROP_PLACE = 'Publier sans cet endroit';
+export const COMMENT_RESUME = 'Reprendre ce commentaire';
+export const COMMENT_RESUME_CLOSED = 'On ne peut plus commenter ici pour l’instant.';
 export const COMMENT_COPY = 'Copier mon commentaire';
 export const COMMENTS_PROJECT_CLOSED = 'Ce projet n’est plus actif : ses commentaires sont en lecture seule.';
 
@@ -66,6 +73,7 @@ export const CARD_FILES_COPY_NOTE = 'Le fichier est copié dans le dossier de l�
 
 export const FILE_OPEN = 'Ouvrir';
 export const FILE_REMOVE = 'Retirer';
+export const FILE_TO_TRASH = 'Vous pourrez la restaurer depuis « Éléments supprimés » du projet, sur cet ordinateur.';
 export const fileButtonName = (verb: string, name: string): string => `${verb} ${name}`;
 export const fileMeta = (size: string, who: string, date: string): string => `${size} · ajouté par ${who} le ${date}`;
 
@@ -77,7 +85,8 @@ export const FILE_ABSENT_HELP = 'Son contenu n’est pas sur ce poste. Demandez-
 export const FILE_INACCESSIBLE = 'Fichier inaccessible';
 export const FILE_INACCESSIBLE_HELP = 'Ce poste ne peut pas lire ce fichier.';
 
-export const removeFileAsk = (name: string): string => `Retirer « ${name} » de l’élément ? La copie gardée par Project OS est effacée, sans passer par la corbeille. Une trace reste dans l’historique et l’original n’est pas touché.`;
+/** `kept` : son contenu est encore ici, la pièce ira dans la corbeille de ce poste (D-1031). */
+export const removeFileAsk = (name: string, kept: boolean): string => kept ? `Retirer « ${name} » de l’élément ? ${FILE_TO_TRASH} L’original n’est pas touché.` : `Retirer « ${name} » de l’élément ? La copie gardée par Project OS est effacée, sans passer par la corbeille. Une trace reste dans l’historique et l’original n’est pas touché.`;
 export const FILE_REMOVE_CONFIRM = 'Retirer la pièce jointe';
 export const CARD_FILES_CANCEL = 'Annuler';
 

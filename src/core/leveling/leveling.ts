@@ -87,6 +87,10 @@ export interface LevelingInput {
   today?: string | null;
   max?: number;
   horizon?: number;
+  /** D-1052, lissage entre projets : seules les surcharges de cette personne sont visées ; les autres ne doivent pas s'aggraver. */
+  only?: string;
+  /** D-1052 : fin du projet de chaque élément, quand les éléments viennent de plusieurs projets ; absent : la fin commune. */
+  finishOf?: (id: string) => string | null;
 }
 
 export interface LevelMove {
@@ -351,8 +355,9 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
       if (started.has(s.id)) return 'stop';
       followers.push(moveOf(s.id, s.days, { start: s.start, end: s.end }));
     }
-    const lastEnd = [end, ...followers.map((f) => f.after.end)].reduce((m, x) => (x > m ? x : m));
-    const margin: LevelMargin = finish !== null && lastEnd > finish ? 'end' : followers.length > 0 ? 'total' : 'free';
+    const endOf = (one: string): string | null => (a.finishOf ? a.finishOf(one) : finish);
+    const pastEnd = [{ id, end }, ...followers.map((f) => ({ id: f.id, end: f.after.end }))].some((x) => (endOf(x.id) ?? x.end) < x.end);
+    const margin: LevelMargin = pastEnd ? 'end' : followers.length > 0 ? 'total' : 'free';
     // Les marges croissent avec k : une marge non permise le reste pour un repoussement plus grand.
     if (!allowed.has(margin)) return 'stop';
     // Déjà commencée (réponse 7) : marge libre seulement, et fin du projet connue ; au-delà, refusé (les marges croissent avec k).
@@ -422,7 +427,7 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
   const pass = (tiers: readonly ReadonlySet<LevelMargin>[]) => {
     const done = new Set<string>();
     for (;;) {
-      const target = overloads().find((o) => !done.has(cellKey(o.resource, o.period)));
+      const target = overloads().find((o) => !done.has(cellKey(o.resource, o.period)) && (a.only === undefined || o.resource === a.only));
       if (!target) return;
       const key = cellKey(target.resource, target.period);
       const contributors = [...(parts.entries())]

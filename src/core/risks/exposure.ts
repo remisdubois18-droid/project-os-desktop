@@ -189,6 +189,19 @@ function exposed(def: MethodDefinition, risks: RisksConfig | null, raid: RaidCon
   return { configured: types.size > 0, lines, expectedDelay: delay === null ? null : Math.round(delay * 10) / 10, missing };
 }
 
+/** Retard possible de chaque risque ouvert qui a une chance et un délai (chance de 0 à 1 ; délai négatif : une opportunité). */
+export function openDelays(def: MethodDefinition, risks: RisksConfig | null, items: readonly Item[]): { id: string; chance: number; days: number }[] {
+  const types = new Map((risks?.types ?? []).filter((t) => t.delayField && t.probabilityPercents).map((t) => [t.typeKey, t]));
+  return items.flatMap((it) => {
+    const cfg = types.get(it.typeKey);
+    const category = stateCategory(def, it.typeKey, it.state);
+    if (!cfg || it.deletedAt || it.copy || category === 'done' || category === 'cancelled') return [];
+    const percent = percentOf(cfg, it, cfg.probabilityField);
+    const days = amountOf(it.fields, cfg.delayField);
+    return percent && days ? [{ id: it.id, chance: percent / 100, days: isOpportunity(cfg, it.fields) ? -days : days }] : [];
+  });
+}
+
 /** Coût probable après traitement seul (évolution mois par mois) ; `null` : la méthode ne le suit pas. */
 export function expectedCost(def: MethodDefinition, risks: RisksConfig | null, raid: RaidConfig | null, items: readonly Item[]): number | null {
   const x = exposed(def, risks, raid, items);

@@ -19,7 +19,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import type { FieldType } from '../../../../core/contracts/method';
-import { labelsWrittenIn } from '../../../../core/providers/anonymize';
+import { cutBeforeMask, labelsWrittenIn } from '../../../../core/providers/anonymize';
 
 /** Consigne système fixe, montrée à l'aperçu avec le reste de la requête. */
 export const FILL_SYSTEM =
@@ -86,8 +86,7 @@ export interface FillContextInput {
 /** Texte entre deux « | » de la ligne d'un élément : il ne peut pas en ajouter un. */
 const cell = (value: string, token: string, max: number): string => neutralize(value, token, max).replace(/\|/g, '/');
 function neutralize(value: string, token: string, max: number): string {
-  let s = String(value)
-    .slice(0, max)
+  let s = cutBeforeMask(String(value), max)
     .replace(/[\u0000-\u001F\u007F\u0085\u2028\u2029]+/g, ' ')
     .replace(/</g, '‹')
     .replace(/>/g, '›')

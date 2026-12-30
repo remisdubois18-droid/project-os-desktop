@@ -520,6 +520,11 @@ export function descriptorHeaders(d: Pick<RestSourceDescriptor, 'records'>): str
   return [SOURCE_ID_COLUMN, ...d.records.columns.map((c) => c.label)];
 }
 
+/** Enregistrement reçu sans identifiant lisible : `title` est son premier texte, vide s'il n'en a pas. */
+export interface SourceUnread {
+  title: string;
+}
+
 /** Enregistrements d'une page, en lignes (identifiant, puis colonnes) ; `skipped` : enregistrements écartés par `skipIf`. */
 export interface PageRecords {
   rows: string[][];
@@ -562,9 +567,10 @@ function cellOf(value: unknown, as: (typeof COLUMN_KINDS)[number], listItem: str
  * Lignes d'une page : la liste désignée par `records.at`, chaque enregistrement écarté si l'un des pointeurs de `skipIf`
  * désigne une valeur vraie, identifiant distant en texte (chaîne ou nombre, jamais vide), colonnes converties selon
  * `as`, cellules bornées ; `cut` ne compte que les cellules coupées des colonnes reliées (`linked`, libellés : celles de la
- * forme canonique). Réponse sans liste ou enregistrement sans identifiant : refus `VALIDATION` (rien n'est conclu).
+ * forme canonique). Réponse sans liste : refus `VALIDATION` (rien n'est conclu). Enregistrement sans identifiant lisible : nommé à
+ * `unread` et laissé de côté (D-1021) ; sans `unread`, même refus.
  */
-export function recordsOfPage(d: Pick<RestSourceDescriptor, 'records'>, body: unknown, linked: readonly string[]): PageRecords {
+export function recordsOfPage(d: Pick<RestSourceDescriptor, 'records'>, body: unknown, linked: readonly string[], unread?: (r: SourceUnread) => void): PageRecords {
   const found = pointerGet(body, d.records.at);
   // D-347 : liste absente lue comme vide seulement si l'outil dit lui-même « 0 » au pointeur du descripteur.
   const list = found === undefined && d.records.absentIfZero !== undefined && pointerGet(body, d.records.absentIfZero) === 0 ? [] : found;
@@ -578,6 +584,7 @@ export function recordsOfPage(d: Pick<RestSourceDescriptor, 'records'>, body: un
     if (counted[i]) cut++;
     return `${s.slice(0, SOURCE_CELL_MAX - 1)}…`;
   };
+  const cellsOf = (rec: unknown) => d.records.columns.map((c, i) => bound(cellOf(pointerGet(rec, c.pointer), c.as, c.listItem, c.labels), i));
   for (const rec of list) {
     if ((d.records.skipIf ?? []).some((p) => {
       const v = pointerGet(rec, p);
@@ -589,9 +596,13 @@ export function recordsOfPage(d: Pick<RestSourceDescriptor, 'records'>, body: un
     const raw = pointerGet(rec, d.records.id);
     const id = typeof raw === 'string' ? raw : typeof raw === 'number' && Number.isFinite(raw) ? String(raw) : '';
     if (id === '' || id.length > SOURCE_ID_MAX) {
+      if (unread) {
+        unread({ title: d.records.columns.map((c) => (c.as === 'text' ? cellOf(pointerGet(rec, c.pointer), c.as, c.listItem, c.labels).trim() : '')).find((x) => x !== '')?.slice(0, 200) ?? '' });
+        continue;
+      }
       throw new PosError('VALIDATION', `Réponse de la source inattendue : un enregistrement n’a pas d’identifiant lisible à « ${d.records.id} ». Rien n’est conclu ni écrit.`);
     }
-    rows.push([id, ...d.records.columns.map((c, i) => bound(cellOf(pointerGet(rec, c.pointer), c.as, c.listItem, c.labels), i))]);
+    rows.push([id, ...cellsOf(rec)]);
   }
   return { rows, skipped, cut };
 }

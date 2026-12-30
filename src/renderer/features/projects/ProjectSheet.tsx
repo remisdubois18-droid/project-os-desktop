@@ -27,7 +27,7 @@ export function projectReferenceOptions(items: ProjectContext['items'], refType:
   return items.filter((i) => i.typeKey === refType).map((i) => ({ id: i.id, label: `${i.ref} — ${i.title}` }));
 }
 
-export function ProjectSheet({ project, method, ctx }: { project: Project; method: MethodVersionRecord; ctx: ProjectContext }) {
+export function ProjectSheet({ project, method, ctx, onAddField }: { project: Project; method: MethodVersionRecord; ctx: ProjectContext; /** Ajoute un champ à la fiche du projet (D-915). */ onAddField?: (() => void) | undefined }) {
   const toast = useToast();
   const [name, setName] = useState(project.name);
   const [code, setCode] = useState(project.code ?? '');
@@ -154,6 +154,13 @@ export function ProjectSheet({ project, method, ctx }: { project: Project; metho
           </div>
         )}
       />
+      {!readOnly && onAddField && (
+        <p>
+          <button type="button" className="link-button" onClick={onAddField}>
+            Ajouter un champ à cette fiche…
+          </button>
+        </p>
+      )}
       <p className="muted small">
         Méthode : {method.name}, version {project.methodVersion} · créé par {project.createdBy} le {formatDateTime(project.createdAt)} · révision {project.rev}
       </p>

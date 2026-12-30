@@ -9,7 +9,9 @@ import type { SurveySummary } from '../../src/core/surveys';
 import { INSUFFICIENT_MESSAGE, fromTemplate, validateQuestionnaire } from '../../src/core/surveys';
 import urnSource from '../../src/renderer/features/surveys/Urn.tsx?raw';
 import tabSource from '../../src/renderer/features/surveys/SurveysTab.tsx?raw';
-import formSource from '../../src/renderer/features/surveys/AnswerForm.tsx?raw';
+import formSource from '../../src/renderer/components/forms/AnswerForm.tsx?raw';
+import listSource from '../../src/renderer/components/forms/QuestionList.tsx?raw';
+import rowSource from '../../src/renderer/components/forms/QuestionRow.tsx?raw';
 import editorSource from '../../src/renderer/features/surveys/QuestionsEditor.tsx?raw';
 import summarySource from '../../src/renderer/features/surveys/SummaryView.tsx?raw';
 import indexSource from '../../src/renderer/features/surveys/index.tsx?raw';
@@ -22,7 +24,7 @@ vi.mock('../../src/renderer/api/client', async () => ({
 }));
 
 const { PeopleContext } = await import('../../src/renderer/components/people-context');
-const { AnswerForm, issuesByPath } = await import('../../src/renderer/features/surveys/AnswerForm');
+const { AnswerForm, issuesByPath } = await import('../../src/renderer/components/forms/AnswerForm');
 const { AnonymityNotice } = await import('../../src/renderer/features/surveys/AnonymityNotice');
 const { SummaryView } = await import('../../src/renderer/features/surveys/SummaryView');
 const messages = await import('../../src/renderer/features/surveys/messages');
@@ -159,8 +161,11 @@ describe('SONDAGES — gardes de source', () => {
 
   it('l’éditeur n’importe pas un autre module d’interface ; il appelle les fonctions pures du noyau', () => {
     for (const source of [editorSource, tabSource, urnSource, formSource]) expect(source).not.toMatch(/from '\.\.\/(?!types')[a-z-]+\//);
-    expect(editorSource).toContain("from '../../../core/studio/editing'");
-    for (const fn of ['newQuestion', 'changeQuestionKind', 'generatedOptions', 'validateQuestionnaire']) expect(editorSource).toContain(fn);
+    // Les questions se règlent dans la liste commune aux sondages, à leurs modèles et aux formulaires (D-972).
+    expect(listSource).toContain("from '../../../core/studio/editing'");
+    const questions = listSource + rowSource;
+    for (const fn of ['newQuestion', 'replaceQuestion', 'changeQuestionKind', 'generatedOptions']) expect(questions).toContain(fn);
+    expect(editorSource).toContain('validateQuestionnaire');
   });
 });
 

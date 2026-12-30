@@ -14,7 +14,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MODEL_FILES, SHERPA_WINDOWS, VAD_FILE } from './fetch-local-stt.mjs';
+import { MODEL_FILES, SHERPA_WINDOWS, VAD_FILE, VOICE_PRINT, VOICE_TURNS } from './fetch-local-stt.mjs';
 import { ONE_MPL_EXCEPTION } from './licences-lib.mjs';
 import { JAVA_RUNTIME_VERSION } from './prepare-java.mjs';
 import { MPP_LIBRARIES } from './prepare-mpp.mjs';
@@ -86,6 +86,24 @@ const ONNXRUNTIME_PARTS = [
   ['safeint', '3.0.28', 'MIT', 'dcleblanc/SafeInt', 'refs/tags/3.0.28', '23f252040ff6cb9f1fd18575b32fa8fb5928daac'],
 ].map(([name, version, license, repo, ref, sha1]) => ({ name, version, license, source: { url: `https://github.com/${repo}/archive/${ref}.zip`, sha1 } }));
 
+/** Fichiers de la reconnaissance des scans (D-1084), copiés dans `dist/scan-text/` s'ils portent l'empreinte de ceux qui ont été relus. */
+export const SCAN_FILES = [
+  { name: 'tesseract-core.wasm', from: 'node_modules/tesseract-wasm/dist/tesseract-core.wasm', sha256: '3822dc6ee83d507f2bd2f83b97a3dd5dabf3ea71a9836d951602c9054615137e' },
+  { name: 'fra.traineddata.gz', from: 'node_modules/@tesseract.js-data/fra/4.0.0_best_int/fra.traineddata.gz', sha256: 'd611139672b3752c7097e671e4a1d9209dfd37f2aeb081ef6487fba3351e9255' },
+  { name: 'jbig2.wasm', from: 'node_modules/pdfjs-dist/wasm/jbig2.wasm', sha256: '466f45c2a61a698152fb5400c27e56ff2ceb73dcb71fde3fc366a502308eaab0' },
+  { name: 'openjpeg.wasm', from: 'node_modules/pdfjs-dist/wasm/openjpeg.wasm', sha256: '7ea4b2b04613370ad4e9c1162da750cc88b4b176eac0d0c164b3caff23fc0a46' },
+];
+const scanSha = (name) => SCAN_FILES.find((f) => f.name === name).sha256;
+/** Versions de Tesseract et de Leptonica : `third_party_versions.mk` de tesseract-wasm 0.11.0, à relever à chaque montée. */
+const SCAN_COMPONENTS = [
+  { type: 'library', name: 'Tesseract', version: '5.3.0', license: 'Apache-2.0', sameAs: 'sherpa-onnx', sha256: scanSha('tesseract-core.wasm'), role: 'Reconnaissance du texte des scans, dans tesseract-wasm.' },
+  { type: 'library', name: 'Leptonica', version: '1.83.1', license: 'BSD-2-Clause', notice: 'leptonica.txt', role: 'Traitement des images, dans Tesseract.' },
+  { type: 'library', name: 'comlink', version: '4.4', license: 'Apache-2.0', sameAs: 'sherpa-onnx', role: 'Contenu dans tesseract-wasm.' },
+  { type: 'machine-learning-model', name: 'Modèle français de Tesseract (tessdata_best, entiers)', version: '4.0.0', license: 'Apache-2.0', sameAs: 'sherpa-onnx', sha256: scanSha('fra.traineddata.gz'), role: 'Lettres et mots français, pour la reconnaissance du texte des scans.' },
+  { type: 'library', name: 'PDFium (décodeur JBIG2)', version: 'pdf.js', license: 'BSD-3-Clause', notice: 'pdfium-jbig2.txt', sha256: scanSha('jbig2.wasm'), role: 'Images des PDF scannés, livré avec pdf.js.' },
+  { type: 'library', name: 'OpenJPEG', version: 'pdf.js', license: 'BSD-2-Clause', notice: 'openjpeg.txt', sha256: scanSha('openjpeg.wasm'), role: 'Images des PDF scannés, livré avec pdf.js.' },
+];
+
 /** Précision jointe aux composants dont l'inventaire vient de leurs sources. */
 const SOME_BUILD_ONLY = 'Quelques-uns ne servent qu’à sa construction.';
 
@@ -138,9 +156,12 @@ export function nativeComponents({ complet = false, root = ROOT } = {}) {
     { type: 'library', name: 'ONNX Runtime', version: ONNXRUNTIME_VERSION, license: 'MIT', notice: ['onnxruntime.txt', 'onnxruntime-tiers.txt'], role: 'Calcul du modèle de transcription (onnxruntime.dll, dans sherpa-onnx).', parts: ONNXRUNTIME_PARTS },
     { type: 'library', name: 'sherpa-onnx', version: SHERPA_VERSION, license: 'Apache-2.0', notice: 'apache-2.0.txt', sha256: SHERPA_WINDOWS.library.sha256, role: 'Moteur de transcription (sherpa-onnx-c-api.dll), construction officielle sans synthèse de la parole.', parts: SHERPA_PARTS },
     { type: 'machine-learning-model', name: 'Silero VAD', version: `sha256-${VAD_FILE.sha256.slice(0, 12)}`, license: 'MIT', notice: 'silero-vad.txt', sha256: VAD_FILE.sha256, role: 'Repérage des passages parlés avant la transcription.', chemins: [`${engine}/${VAD_FILE.to}`] },
+    { type: 'machine-learning-model', name: 'pyannote segmentation 3.0 (int8)', version: `sha256-${VOICE_TURNS.file.sha256.slice(0, 12)}`, license: 'MIT', notice: 'pyannote-segmentation.txt', sha256: VOICE_TURNS.file.sha256, role: 'Repérage des tours de parole (séparation des voix).', chemins: [`${engine}/${VOICE_TURNS.file.to}`] },
+    { type: 'machine-learning-model', name: 'WeSpeaker ResNet34-LM (VoxCeleb)', version: `sha256-${VOICE_PRINT.sha256.slice(0, 12)}`, license: 'CC-BY-4.0', notice: 'wespeaker-voxceleb.txt', sha256: VOICE_PRINT.sha256, role: 'Comparaison des voix d’un même enregistrement (séparation des voix).', chemins: [`${engine}/${VOICE_PRINT.to}`] },
     ...(complet
       ? [{ type: 'machine-learning-model', name: 'Whisper « small » (int8)', version: `sha256-${MODEL_FILES[0].sha256.slice(0, 12)}`, license: 'MIT', notice: 'whisper.txt', role: 'Modèle de transcription (OpenAI, adapté par sherpa-onnx).', chemins: [`${engine}/models/whisper-small`], parts: MODEL_FILES.map((f) => ({ type: 'file', name: f.name, version: null, sha256: f.sha256 })) }]
       : []),
+    ...SCAN_COMPONENTS,
     { type: 'data', name: 'Dictionnaire français (Dicollecte)', version: '3-0', license: 'MPL-2.0', sha256: '6cffc13b549c33d44180a3a7b13943fe0eadfbe80bcdbccc76f67c55c2012968', role: 'Correcteur d’orthographe.', chemins: ['resources/dictionaries/fr-FR-3-0.bdic'] },
     { type: 'data', name: 'Dictionnaire anglais (SCOWL)', version: '10-1', licenseName: 'SCOWL', sha256: 'a075b01d9b015c616511a9e87da77da3d9881621db32f584e4606ddabf1c1100', role: 'Correcteur d’orthographe.', chemins: ['resources/dictionaries/en-US-10-1.bdic'] },
     { type: 'application', name: 'NSIS', version: NSIS_VERSION, license: 'Zlib', role: 'Programme d’installation et de désinstallation.' },
@@ -257,6 +278,6 @@ export function nativeNotices({ complet = false, root = ROOT } = {}) {
   const parts = SHERPA_PARTS.map((p) => (p.notice ? p : { ...p, sameAs: 'sherpa-onnx' }));
   // koffi (D-749) : seul son module natif est livré, sans son dossier npm ni sa licence.
   const koffi = { name: 'koffi', version: JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8')).packages['node_modules/koffi'].version, license: 'MIT', notice: 'koffi.txt' };
-  const blocks = [koffi, ...direct.filter((c) => c.notice), ...parts].map((c) => `${c.name} ${c.version} — ${c.license}\n${c.source?.url ? `Sources : ${c.source.url}\n` : ''}\n${c.notice ? [c.notice].flat().map(read).join('\n\n') : `Texte de la licence : le même que pour ${c.sameAs}, ci-dessus.`}`);
+  const blocks = [koffi, ...direct.filter((c) => c.notice || c.sameAs), ...parts].map((c) => `${c.name} ${c.version} — ${c.license}\n${c.source?.url ? `Sources : ${c.source.url}\n` : ''}\n${c.notice ? [c.notice].flat().map(read).join('\n\n') : `Texte de la licence : le même que pour ${c.sameAs}, ci-dessus.`}`);
   return `${RULE}\n\nComposants natifs livrés hors du regroupement\n\nLes autres composants ont leurs textes dans leur dossier (resources\\java\\legal, resources\\mpp, resources\\access,\nresources\\one, resources\\sheetjs, resources\\dictionaries). Liste complète : ${COMPONENTS_FILE}.\n\n${RULE}\n\n${blocks.join(`\n\n${RULE}\n\n`)}\n`;
 }

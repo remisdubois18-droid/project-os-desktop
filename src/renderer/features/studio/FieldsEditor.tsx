@@ -5,15 +5,18 @@
  * ERG-01, STU-11 : chaque champ tient sur une ligne (libellé, type, obligatoire) et s'ouvre à la demande, un seul à la fois.
  * STU-03 : le refus de retirer un champ s'affiche sous sa ligne, et reçoit le focus.
  */
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { FieldValue } from '../../../core/contracts/entities';
 import { FIELD_TYPES, type FieldDef, type FieldType, type ObjectTypeDef, type WorkflowStateDef } from '../../../core/contracts/method';
 import { COMPUTABLE_TYPES } from '../../../core/domain/expressions';
 import { initialFormula } from '../../../core/studio/expression-editing';
 import { changeFieldType, move, newField, uniqueKey, withoutField } from '../../../core/studio/editing';
+import { duplicateField } from '../../../core/studio/form-layout';
 import { FieldInput } from '../../components/FieldInput';
 import { focusWhenReady } from '../../components/focus-when-ready';
 import { focusNeighbourRow } from '../../components/gesture-focus';
+import { InlineNameInput, RENAME_HINT, useInlineName } from '../../components/inline-name';
+import { useRowSort } from '../../components/sort/use-sort-drag';
 import { Button } from '../../components/ui';
 import { CriticalityEditor } from './CriticalityEditor';
 import { DependentListEditor, FieldWhenEditors, PresentationEditor } from './FieldRulesEditor';
@@ -33,6 +36,7 @@ function numberOrUndefined(text: string): number | undefined {
 function OptionsEditor({ field, onChange, idBase }: { field: FieldDef; onChange: (f: FieldDef) => void; idBase: (string | number)[] }) {
   const [label, setLabel] = useState('');
   const options = field.options ?? [];
+  const sort = useRowSort({ items: options, keyOf: (o) => o.key, labelOf: (o) => o.label, onOrder: (next) => onChange({ ...field, options: next }) });
   const add = (e: FormEvent) => {
     e.preventDefault();
     if (!label.trim()) return;
@@ -42,9 +46,10 @@ function OptionsEditor({ field, onChange, idBase }: { field: FieldDef; onChange:
   return (
     <div className="studio-options" id={fid(...idBase, 'options')} role="group" aria-label={`Options du champ ${field.label}`}>
       <div className="studio-subtitle">Options (dans l’ordre d’affichage)</div>
-      <ol className="studio-list">
+      <ol className="studio-list" {...sort.listProps}>
         {options.map((o, i) => (
-          <li key={o.key} className={o.retired ? 'studio-row studio-option-retired' : 'studio-row'}>
+          <li key={o.key} className={o.retired ? 'studio-row studio-option-retired' : 'studio-row'} {...sort.rowProps(i)}>
+            {sort.grip(i, `Ranger l’option « ${o.label} »`)}
             <input
               aria-label={`Libellé de l’option ${i + 1}`}
               value={o.label}
@@ -82,6 +87,7 @@ function OptionsEditor({ field, onChange, idBase }: { field: FieldDef; onChange:
           </li>
         ))}
       </ol>
+      {sort.layer}
       <form className="studio-row" onSubmit={add}>
         <input aria-label={`Nouvelle option du champ ${field.label}`} placeholder="Nouvelle option" value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} />
         <Button size="sm" type="submit" disabled={!label.trim()}>
@@ -104,10 +110,17 @@ function FieldCard({
   onChange,
   onMove,
   onRemove,
+  onDuplicate,
   open,
   onToggle,
   refusal,
+  grip,
+  row,
 }: {
+  /** Poignée pour ranger le champ à la souris (D-910), et ce que porte sa ligne pendant le geste. */
+  grip?: ReactNode;
+  row?: Record<string, unknown>;
+  onDuplicate: () => void;
   /** Champ déplié : ses réglages sont affichés ; replié, il tient sur une ligne. */
   open: boolean;
   onToggle: () => void;
@@ -142,10 +155,18 @@ function FieldCard({
     refusalRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [refusal]);
   const detailsId = id('details');
+  const names = useInlineName();
   return (
-    <fieldset className={open ? 'studio-card studio-field open' : 'studio-card studio-field'} id={fid(...base)} data-field-open={open ? 'true' : 'false'}>
-      <legend>Champ {field.label || '(sans libellé)'}</legend>
+    <fieldset className={open ? 'studio-card studio-field open' : 'studio-card studio-field'} id={fid(...base)} data-field-open={open ? 'true' : 'false'} {...row}>
+      <legend>
+        {names.editing ? <InlineNameInput value={field.label} label={`Nouveau nom du champ « ${field.label} »`} onRename={(label) => onChange({ ...field, label })} onDone={names.stop} /> : (
+          <button type="button" className="composer-name" title={RENAME_HINT} {...names.openers('name')} onClick={(e) => e.detail < 2 && onToggle()}>
+            Champ {field.label || '(sans libellé)'}
+          </button>
+        )}
+      </legend>
       <div className="studio-card-actions">
+        {grip}
         <span className="studio-field-summary muted small" data-field-summary>
           {FIELD_TYPE_LABELS[field.type]}
           {field.formula ? ' · calculé' : field.required ? ' · obligatoire' : field.requiredWhen ? ' · obligatoire sous condition' : ' · facultatif'}
@@ -160,6 +181,9 @@ function FieldCard({
         </Button>
         <Button size="sm" variant="ghost" aria-label={`Descendre le champ ${field.label}`} atEdge={index === count - 1} onClick={() => onMove(1)}>
           ↓
+        </Button>
+        <Button size="sm" variant="ghost" aria-label={`Dupliquer le champ ${field.label}`} onClick={onDuplicate}>
+          Dupliquer
         </Button>
         <Button size="sm" variant="danger" aria-label={`Retirer le champ ${field.label}`} data-remove="" onClick={(e) => { focusNeighbourRow(e.currentTarget, '[data-remove]', '.studio-field'); onRemove(); }}>
           Retirer
@@ -307,10 +331,13 @@ export function FieldsEditor({
   states = [],
   onChange,
   onRemove,
+  onDuplicate,
   scopeLabel,
   refusal,
   reveal,
 }: {
+  /** Copie un champ là où il est, sections de la fiche comprises ; rend la clé de la copie. Absent : la liste seule. */
+  onDuplicate?: (key: string) => string | undefined;
   /** Refus du dernier retrait (STU-03), montré sous le champ concerné. */
   refusal?: FieldRefusal | null | undefined;
   /** Champ à déplier (un problème ou un lien y mène) : son rang ; `n` distingue deux demandes de suite. */
@@ -338,6 +365,12 @@ export function FieldsEditor({
     setRevealed(reveal.n);
     setOpenKey(fields[reveal.index]?.key ?? null);
   }
+  const sort = useRowSort({ items: fields, keyOf: (f) => f.key, labelOf: (f) => f.label || '(sans libellé)', onOrder: (next) => onChange(next) });
+  const duplicate = (key: string) => {
+    const copy = onDuplicate ? null : duplicateField({ key: '', label: '', pluralLabel: '', refPrefix: '', traits: [], fields }, key);
+    if (copy) onChange(copy.type.fields);
+    setOpenKey(copy?.fieldKey ?? onDuplicate?.(key) ?? null);
+  };
   const add = (e: FormEvent) => {
     e.preventDefault();
     if (!label.trim()) return;
@@ -350,7 +383,8 @@ export function FieldsEditor({
     setType('text');
   };
   return (
-    <div className="studio-fields" id={fid(...idBase)}>
+    <div className="studio-fields" id={fid(...idBase)} {...sort.listProps}>
+      {sort.layer}
       {fields.length === 0 && <p className="muted">Aucun champ pour l’instant.</p>}
       {fields.map((f, i) => (
         <FieldCard
@@ -367,6 +401,9 @@ export function FieldsEditor({
           refusal={refusal && refusal.key === f.key ? refusal : undefined}
           criticality={criticality ? { active: criticality.fieldKey === f.key, onChange: (on) => criticality.onChange(on ? f.key : null) } : undefined}
           onChange={(next) => onChange(fields.map((x, j) => (j === i ? next : x)))}
+          grip={sort.grip(i, `Déplacer le champ « ${f.label} »`)}
+          row={sort.rowProps(i)}
+          onDuplicate={() => duplicate(f.key)}
           onMove={(delta) => onChange(move(fields, i, delta))}
           onRemove={() => (onRemove ? onRemove(f.key) : onChange(withoutField(fields, f.key)))}
         />

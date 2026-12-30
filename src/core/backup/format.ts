@@ -99,6 +99,11 @@ export const BackupManifestSchema = z.object({
    * la base au moment de la copie. La base archivée est rechiffrée à chaque copie, son empreinte ne dit pas si l'état est le même.
    */
   sourceDatabase: sha256Schema.optional(),
+  /**
+   * D-1032 (facultatif, ajouté le 29/12/2026, sans changer de version : un logiciel plus ancien l'ignore) : sauvegarde incomplète, noms des
+   * pièces conservées qui étaient absentes ou modifiées, et qui n'y sont pas. Sa base les note déclarées perdues : elle se restaure sans elles.
+   */
+  leftOut: z.array(z.string().min(1)).optional(),
   /** Toutes les entrées de l'archive sauf ce manifeste, avec empreinte SHA-256 du contenu (`BACKUP_MAX_ENTRIES`). */
   entries: z.array(BackupEntrySchema).max(BACKUP_MAX_ENTRIES),
 });

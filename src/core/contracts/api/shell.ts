@@ -5,6 +5,8 @@
 import { z } from 'zod';
 import { noParams, type ModuleApi } from './common';
 import { DIRECTORY_PURPOSE_NAMES } from '../path-access';
+import { QuestionnaireSchema } from '../../surveys/model';
+import { FORM_PAGE_LOOKS } from './forms';
 
 /**
  * Filtres d'un dialogue (SEC-D-7) : une poignée de familles de types au plus ; nom et extensions courts, comme
@@ -133,10 +135,17 @@ export interface UpdateInstallResult {
   message?: string;
 }
 
+/** Fichiers au plus dans un même choix : ce que tient un élément (`CARD_FILE_MAX_PER_ITEM`). */
+export const CHOSEN_FILES_MAX = 20;
+
 export const shellParams = {
   /** `purpose` (SAP-03) : geste qui utilisera le dossier ; l'accord donné ne vaut que pour lui (`DIRECTORY_PURPOSES`). */
   'shell.chooseDirectory': z.strictObject({ title: dialogText, defaultPath: dialogText, purpose: z.enum(DIRECTORY_PURPOSE_NAMES).optional() }).optional(),
   'shell.chooseFile': z
+    .strictObject({ title: dialogText, defaultPath: dialogText, filters })
+    .optional(),
+  /** D-1078 : plusieurs fichiers dans la même fenêtre, `CHOSEN_FILES_MAX` au plus ; les suivants sont laissés de côté. Vide : annulé. */
+  'shell.chooseFiles': z
     .strictObject({ title: dialogText, defaultPath: dialogText, filters })
     .optional(),
   'shell.chooseSaveFile': z
@@ -204,6 +213,8 @@ export const shellParams = {
   'shell.setQuickAddShortcut': z.strictObject({ enabled: z.boolean().optional(), keys: z.string().max(40).optional() }),
   /** Le temps de choisir d'autres touches, le raccourci en place ne se déclenche pas. */
   'shell.holdQuickAddShortcut': z.strictObject({ held: z.boolean() }),
+  /** Aperçu de la page d'un formulaire dans une fenêtre à part (D-971). Rien n'est écrit ; le questionnaire peut ne pas être enregistré. */
+  'shell.previewForm': z.strictObject({ questionnaire: QuestionnaireSchema, look: z.enum(FORM_PAGE_LOOKS).optional() }),
   /**
    * Notification de bureau des cartes du tableau (TL1B, D-69) : deux entiers bornés (cartes en retard, cartes à échéance proche),
    * aucun texte, aucun titre de carte. Le processus principal compose la phrase et émet la notification, une fois par jour et par
@@ -270,6 +281,7 @@ export type DesktopReminderSkip = 'disabled' | 'unsupported' | 'already' | 'noth
 export interface ShellResults {
   'shell.chooseDirectory': string | null;
   'shell.chooseFile': string | null;
+  'shell.chooseFiles': { paths: string[]; left: number };
   'shell.chooseSaveFile': string | null;
   'shell.chooseSaveTarget': SaveTarget | null;
   /** `confirmed` faux : « Annuler », ou une confirmation était déjà ouverte. `path` : chemin complet normalisé, celui qui a été montré. */
@@ -291,6 +303,7 @@ export interface ShellResults {
   'shell.getQuickAddShortcut': QuickAddShortcut;
   'shell.setQuickAddShortcut': QuickAddShortcut;
   'shell.holdQuickAddShortcut': null;
+  'shell.previewForm': null;
   /** Comme `shell.notifyDesktop` : `shown` faux, `reason` dit pourquoi. */
   'shell.notifyBoardCards': { shown: boolean; reason?: DesktopReminderSkip };
   'shell.notifyPersonal': { shown: boolean; reason?: DesktopReminderSkip };

@@ -1,0 +1,44 @@
+@layer ecrans {
+/* Notes de réunion avec listes et cases (D-1071), et page à lire avant (D-1072). */
+.note-area {
+  display: grid;
+  gap: 4px;
+}
+.note-tools {
+  display: flex;
+  gap: 2px;
+}
+.note-tools button {
+  min-width: 32px;
+}
+.note-boxes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.note-done {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.briefing-page h4 {
+  margin: 16px 0 4px;
+}
+.briefing-page .briefing-text {
+  white-space: pre-wrap;
+}
+.briefing-page dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 0;
+}
+.briefing-page dd {
+  margin: 0;
+}
+/* Signe dessiné, pas écrit : le nom du bouton est dans son étiquette. */
+.note-tools [data-sign]::before {
+  content: attr(data-sign);
+}
+}

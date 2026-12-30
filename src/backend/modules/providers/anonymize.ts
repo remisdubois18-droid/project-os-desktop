@@ -4,11 +4,14 @@
  * éléments annoncent comme secret ; `maskForSend` applique le masquage pur du cœur.
  * La table de correspondance ne vit que le temps de la demande : elle n'est gardée ni tracée nulle part.
  */
+import { vatOf } from '../../../core/vat';
+import { shownAmounts } from '../../../core/vat/shown';
 import type { Item, ProjectDetail, ProjectSummary } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import type { PeopleState } from '../../../core/contracts/api/people';
 import { directoryOf, personResolver, type PeopleDirectory } from '../../../core/people';
-import { announcedValues, civilityNames, maskNotices, maskText, sourcePartsOf, unmaskReply, unmaskReplyChecked, unmaskText, writtenIn, maskKindOf, type KnownData, type MaskKind, type SourcePart, type TextMask } from '../../../core/providers/anonymize';
+import { assertNoListedWord, assertOnlineAllowed, alwaysMasked } from './project-rules';
+import { announcedValues, civilityNames, maskCounts, maskNotices, maskText, sourcePartsOf, unmaskReply, unmaskReplyChecked, unmaskText, writtenIn, maskKindOf, type KnownData, type MaskKind, type SourcePart, type TextMask } from '../../../core/providers/anonymize';
 import type { SaidValue } from '../../../core/providers/anonymize-shapes';
 import { readSigns } from '../../../core/providers/anonymize-signs';
 import { isPeopleText, moneyValues, namesOf, namesWritten } from '../../../core/providers/known-fields';
@@ -16,6 +19,7 @@ import type { ApiResult } from '../../../core/contracts/api';
 import type { WorkspaceSession } from '../../workspace/session';
 import { classValuesOf } from './contexts/classes';
 import { isPersonField, namesIn } from '../../../core/domain/fields';
+import { guestNameKey } from '../../../core/guests/config';
 
 /** Appel imbriqué par le dispatcher. */
 export type AnonymizeCall = (method: string, params: unknown) => Promise<unknown>;
@@ -102,16 +106,26 @@ export async function knownData(session: WorkspaceSession, call: AnonymizeCall, 
         else if (isPeopleText(f)) addWritten(own[f.key]);
       }
       if (sending.has(pid)) for (const n of moneyValues(method, null, method.projectFields, own)) amounts.add(n);
+      // TVA gérée (D-1151) : le budget et les achats montrent des montants convertis ; ils se masquent comme ceux qui sont écrits.
+      const vat = sending.has(pid) ? vatOf(own) : null;
+      const written = vat ? session.items.list({ projectId: pid }) : [];
+      const shown = vat ? shownAmounts(method, vat, written, own) : null;
+      for (const n of shown?.amounts ?? []) amounts.add(n);
+      const views = (it: Item) => [it.fields, ...(shown?.fields.get(it.id) ?? [])];
       for (const type of method.objectTypes) {
         // Tous les éléments du projet, pas seulement ceux qui partent : un nom écrit ailleurs doit aussi être reconnu.
         const items: Item[] = session.items.list({ projectId: pid, typeKeys: [type.key] });
-        const named = type.fields.filter(isPeopleText);
+        const guestKey = guestNameKey(method, type.key);
+        const named = type.fields.filter((f) => isPeopleText(f) && f.key !== guestKey);
         for (const it of items) {
           add(it.createdBy);
           add(it.updatedBy);
           for (const f of named) addWritten(it.fields[f.key]);
+          const guest = guestKey ? it.fields[guestKey] : null;
+          // Désigné comme un nom par la méthode : masqué même en un seul mot, ou s'il ressemble à une organisation.
+          if (typeof guest === 'string' && guest.trim()) add(guest);
           if (sending.has(pid)) {
-            for (const n of moneyValues(method, type.key, type.fields, it.fields)) amounts.add(n);
+            for (const n of views(it).flatMap((v) => moneyValues(method, type.key, type.fields, v))) amounts.add(n);
             // Annoncé dans un élément (« mot de passe : », « né le », « Mme »), masqué dans tout ce qui part (D-845).
             for (const v of [it.title, ...Object.values(it.fields)]) {
               if (typeof v !== 'string') continue;
@@ -119,7 +133,7 @@ export async function knownData(session: WorkspaceSession, call: AnonymizeCall, 
               for (const n of civilityNames(readSigns(v.normalize('NFC')).text)) met.add(n);
             }
           }
-          for (const v of classValuesOf(method, type.key, it.fields)) {
+          for (const v of views(it).flatMap((f) => classValuesOf(method, type.key, f))) {
             if (v.key === 'project.people') add(v.value);
             else if (v.key === 'project.amounts' && sending.has(pid)) {
               // Un zéro ne dit rien d'un montant, et masquerait tous les zéros du texte ; « 0 € » reste masqué par sa devise.
@@ -136,6 +150,7 @@ export async function knownData(session: WorkspaceSession, call: AnonymizeCall, 
     amounts: [...amounts],
     wholeNames: [...met],
     said,
+    ...alwaysMasked(session),
     personOf: (name) => {
       const canonical = name.trim() ? resolver.canonical(name) : '';
       return canonical && inList.has(canonical) ? canonical : null;
@@ -149,6 +164,8 @@ export interface MaskedForSend {
   text: string;
   /** Mentions de l'aperçu (nombres seulement). */
   notices: string[];
+  /** Nombre de valeurs masquées par genre (D-1011). */
+  counts: { label: string; count: number }[];
   /** Ce qui a été masqué, tel qu'écrit : à garder en mémoire le temps de la conversation, jamais ailleurs (D-845). */
   said: SaidValue[];
   /** Retraduit la réponse brute de l'assistant (JSON ou texte simple), mention d'étiquette inconnue comprise. */
@@ -207,6 +224,8 @@ function recalledSpan(text: string): [number, number] | null {
 function saidBy(mask: TextMask): SaidValue[] {
   const out = new Map<string, SaidValue>();
   const keep = (kind: MaskKind, text: string) => {
+    // Un mot de la liste y est cherché à chaque demande : retiré de la liste, il ne l'est plus.
+    if (kind === 'word') return;
     if (kind !== 'person' || /^\p{Lu}/u.test(text)) out.set(`${kind}|${text}`, { kind, text });
   };
   for (const s of mask.spans) {
@@ -224,6 +243,7 @@ export function maskForSend(text: string, known: KnownData, protect: readonly st
     sources: (parts) => sourcePartsOf(mask, parts),
     text: mask.text,
     notices: maskNotices(mask),
+    counts: maskCounts(mask),
     said: saidBy(mask),
     restore: (reply) => unmaskReply(reply, mask),
     restoreText: (t) => unmaskText(t, mask).text,
@@ -244,7 +264,12 @@ export async function maskIfOutside(
   before: readonly SaidValue[] = [],
 ): Promise<MaskedForSend | null> {
   if (!target.sendsOutside) return null;
+  assertOnlineAllowed(session, target);
   const known = await knownData(session, call, target.projectId);
+  // La règle a pu être posée pendant la lecture.
+  assertOnlineAllowed(session, target);
+  // Un repère protégé part tel quel. Celui d'un élément (« [A-12] ») ne porte que la lettre de son type.
+  assertNoListedWord(session, true, protect.filter((p) => /^\[.*\]$/su.test(p) && !/^\[[\p{L}\p{N}]{1,41}-\d+\]$/u.test(p)));
   return maskForSend(text, before.length ? { ...known, said: [...(known.said ?? []), ...before] } : known, protect, scope);
 }
 

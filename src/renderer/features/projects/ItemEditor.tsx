@@ -73,11 +73,16 @@ import { ConfirmDialog } from '../../components/confirm-dialog';
 import { itemFieldMarks } from '../registry';
 import { heldMessages, issuePlace, messagesByPlace, missingLeadText } from './item-issues';
 import { MoreHelp } from '../../components/MoreHelp';
+import { DropZone } from '../../components/drop/DropZone';
+import type { DropTarget } from '../../components/drop/DropDialog';
+import { publishCardCreated } from './views/rules-events';
 import { NavigationContext } from '../../shell/navigation';
 import { Avatar } from '../../components/Avatar';
 import { overdueIds } from '../../components/overdue';
 import { ItemBlockedBox, ItemLabels, ItemLabelsDialog, ItemStateAdvice, ItemTitleField, LateDays, useItemLabels } from './ItemSheetParts';
+import { isEmpty } from '../../../core/domain/empty';
 import { isWideField } from '../../../core/domain/fields';
+import { filledLater } from '../../../core/domain/filled-later';
 import './item-editor-lead.css';
 import './item-sheet.css';
 import { assigneeOf } from '../../../core/reminders/compute';
@@ -275,6 +280,7 @@ export function ItemEditor({
   onSaved,
   onOpenItem: openItem,
   onShowDecisions,
+  onAddField,
   readOnly = null,
   deleteNote = null,
   teamRights,
@@ -289,6 +295,8 @@ export function ItemEditor({
   onOpenItem?: (id: string) => void;
   /** Ouvre l'historique des décisions (« Étapes et jalons », ou « Fiche projet » pour une clôture) ; absent : décision nommée, sans lien. */
   onShowDecisions?: (closure: boolean) => void;
+  /** Ajoute un champ à cette fiche (D-915) ; absent : le geste n'est pas offert. La fiche est d'abord quittée. */
+  onAddField?: ((typeKey: string, itemId: string) => void) | undefined;
   /**
    * Audit du 2026-12-16, FUN-N28 : phrase dite en tête quand le projet est en lecture (clôturé, archivé, copie rendue) ; la fiche s'ouvre
    * alors en consultation : champs et gestes d'écriture inactifs, ni enregistrement, ni « Supprimer », ni changement de statut.
@@ -698,10 +706,15 @@ export function ItemEditor({
   // Frise (D-514) : une information courte est une case sous le statut ; un texte long vient après. Les sections nommées de la méthode
   // restent telles quelles.
   const isLong = isWideField;
-  const sections = formSections({ ...type, fields: shown }).map((section) => ({ ...section, fields: section.fields.filter((f) => !leadSet.has(f.key)) }));
+  // D-1108 : à la création, un champ que remplira un autre geste attend sous « Plus de champs ». Un champ déjà rempli ou en erreur reste en vue.
+  const laterKeys = target.mode === 'create' ? filledLater(method.definition, type) : null;
+  const isLater = (f: FieldDef) => laterKeys !== null && laterKeys.has(f.key) && !f.required && !leadSet.has(f.key) && isEmpty(initialValues[f.key]) && !issues.has(`fields.${f.key}`);
+  const later = shown.filter(isLater);
+  const sections = formSections({ ...type, fields: shown.filter((f) => !isLater(f)) }).map((section) => ({ ...section, fields: section.fields.filter((f) => !leadSet.has(f.key)) }));
   const tileFields = [...leadFields, ...sections.filter((section) => section.label === null).flatMap((section) => section.fields.filter((f) => !isLong(f)))];
   const restSections = sections
     .map((section) => (section.label === null ? { ...section, fields: section.fields.filter(isLong) } : section))
+    .concat({ key: '_plus-tard', label: 'Plus de champs', description: 'Remplis plus tard, par un autre bouton de l’application. Vous pouvez aussi les écrire maintenant.', collapsed: true, fields: later })
     .filter((section) => section.fields.length > 0);
   const late = !!item && !item.deletedAt && overdueIds(method.definition, [item]).has(item.id);
   const lateKey = (item && stepDues(method.definition, item)?.[0]?.key) ?? type.roles?.due;
@@ -746,6 +759,22 @@ export function ItemEditor({
     itemFieldMarks()
       .filter((m) => m.placement === placement)
       .map((m) => <div key={m.key}>{m.render({ projectId, item, type, dirty, ...(onOpenItem ? { sheet: { method, items, writable: !readOnly, teamRights, openItem: onOpenItem } } : {}) })}</div>);
+
+  // D-930 : fichiers et courriels déposés sur la fiche, joints ici ou repris en tâche reliée.
+  const dropTarget: DropTarget | null =
+    item && hasFiles && !readOnly && !item.deletedAt
+      ? {
+          projectId,
+          def: method.definition,
+          project: { teamRights },
+          items,
+          cue: `pour joindre à ${item.ref} ou créer une tâche reliée`,
+          here: { kind: 'item', itemId: item.id, ref: item.ref },
+          source: { id: item.id, typeKey: item.typeKey, ref: item.ref, link: CHAIN_LINK_KIND },
+          onOpenItem,
+          onTaskCreated: (id) => publishCardCreated(projectId, id),
+        }
+      : null;
 
   const heading = target.mode === 'create' ? `${type.label} — création` : item ? (
       // Le titre est écrit en grand juste dessous : ici, la référence seule se voit ; le nom lu de la fenêtre reste entier.
@@ -848,7 +877,7 @@ export function ItemEditor({
       )}
       {item && <DeletedItemBanner item={item} project={deletedProject} busy={restoring.busyId === item.id} barred={deletedProject?.status === 'active' && !hasItemRight(deletedProject, method.definition, item.typeKey, 'delete')} onRestore={() => void restoreHere()} />}
       {restoring.error && <ErrorBanner error={restoring.error} />}
-      <div className="editor">
+      <DropZone className="editor" target={dropTarget}>
         <div className="editor-main">
           {item && <SheetJumps sheet={sheet} files={hasFiles} />}
           {/* D-373 : à la création, focus initial dans le titre (data-autofocus) ; une fiche existante s'ouvre sur sa fenêtre (D-886). Hors du formulaire, qu'il précède avec le statut : `form` l'y rattache. */}
@@ -990,6 +1019,13 @@ export function ItemEditor({
             </MoreHelp>
           )}
           <FormSections sections={restSections} hasError={(f) => issues.has(`fields.${f.key}`)} renderField={renderField} />
+          {item && onAddField && !readOnly && (
+            <p>
+              <button type="button" className="link-button" onClick={() => leaveOthers(() => onAddField(type.key, item.id))}>
+                Ajouter un champ à cette fiche…
+              </button>
+            </p>
+          )}
           </fieldset>
         </form>
         </FileOwnerContext>
@@ -1088,7 +1124,7 @@ export function ItemEditor({
             )}
           </aside>
         )}
-      </div>
+      </DropZone>
     </Modal>
     {item && writable && <ItemLabelsDialog item={item} projectId={projectId} teamRights={teamRights} labels={itemLabels} />}
     {fieldsHelpOpen && <FieldsHelpModal type={type} method={method.definition} onClose={() => setFieldsHelpOpen(false)} />}

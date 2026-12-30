@@ -16,6 +16,7 @@ import { Button, ErrorBanner, FormField, Spinner } from '../../../components/ui'
 import { FieldInput } from '../../../components/FieldInput';
 import type { CopyCall } from '../project-copy/project-copy-run';
 import { readTemplateMethod } from './project-template-run';
+import { TemplateExtras } from './TemplateExtras';
 import { hasNameless, NAMELESS_ROLE, TemplateComposer } from './TemplateComposer';
 import { readDay, shownDay } from './TemplateItemDialog';
 import { lossSentences, METHOD_GONE } from './template-texts';
@@ -55,6 +56,12 @@ export function templateGaps(content: ProjectTemplateContent, def: MethodDefinit
 /** Le jour tapé, posé dès qu'il se lit ; vide : aucune fin prévue. */
 function PhaseEnd({ id, label, day, onChange }: { id: string; label: string; day: number | null; onChange: (day: number | null) => void }) {
   const [text, setText] = useState(day === null ? '' : shownDay(day));
+  // « Annuler » change le jour sans passer par la case.
+  const [shown, setShown] = useState(day);
+  if (shown !== day) {
+    setShown(day);
+    if (readDay(text) !== day) setText(day === null ? '' : shownDay(day));
+  }
   const isWrong = text.trim() !== '' && readDay(text) === null;
   return (
     <FormField label={label} htmlFor={id} error={isWrong ? 'Écrivez un nombre entier, sauf 0.' : undefined}>
@@ -96,6 +103,7 @@ function Editor({ template, def, content: first, lost, onClose, onCopied, onRest
     onCopied,
   });
   const { content, setContent } = draft;
+  const [meeting, setMeeting] = useState<number | 'new' | null>(null);
   // Un champ de la fiche vidé reste montré : on peut le remplir de nouveau.
   const [sheetKeys] = useState(() => new Set(Object.keys(first.projectFields)));
   // Refait tout le projet d'essai : jamais pendant la frappe.
@@ -106,12 +114,14 @@ function Editor({ template, def, content: first, lost, onClose, onCopied, onRest
   return (
     <TemplateFrame family="project" draft={draft} kind="Modèle de projet" className="project-template-editor" testId="project-template-editor" onRestored={onRestored}>
       {losses.length > 0 && <p className="rule rule-warning" role="status">La méthode a changé depuis ce modèle. Si vous enregistrez, ceci sera retiré : {losses.join(' ')}</p>}
+      {content.items.length === 0 && (content.meetings || content.flows) && <p className="rule rule-warning" role="status">Ajoutez au moins un élément : un modèle qui n’en a pas ne se propose pas à la création d’un projet.</p>}
       {gaps.length > 0 && (
         <p className="rule rule-warning" role="status" data-testid="project-template-gaps">
           <strong>À compléter pour créer un projet :</strong> {gaps.slice(0, 3).map((g) => `« ${g.title} » : ${g.message}`).join(' ')}{gaps.length > 3 && ` Et ${gaps.length - 3} de plus.`}
         </p>
       )}
-      <TemplateComposer content={content} def={def} onChange={setContent} />
+      <TemplateComposer content={content} def={def} onChange={setContent} onOpenMeeting={setMeeting} />
+      <TemplateExtras content={content} def={def} editing={meeting} setEditing={setMeeting} onChange={setContent} />
       {def.phases.length > 0 && (
         <section aria-labelledby="pte-phases">
           <h2 id="pte-phases">Fin prévue des étapes</h2>

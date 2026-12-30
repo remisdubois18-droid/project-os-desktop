@@ -73,7 +73,7 @@ test('« moi » est ma fiche : jours de travail et responsable d’un projet ; u
     // Responsable d'un nouveau projet : la fiche en tête, le nom du profil n'est plus proposé à côté.
     await partie(page, 'Ma journée');
     await page.getByRole('button', { name: 'Créer mon premier projet' }).click();
-    await page.getByRole('dialog', { name: /Nouveau projet — choisir une méthode/ }).getByRole('button', { name: 'Continuer' }).click();
+    await page.getByRole('dialog', { name: /Nouveau projet — type de projet/ }).getByRole('button', { name: 'Continuer' }).click();
     const responsable = page.getByRole('dialog', { name: /Nouveau projet — informations/ }).getByLabel('Responsable du projet');
     await expect(responsable.locator('option')).toHaveText(['—', 'Moi (Camille Fiche)', 'Ajouter une personne…']);
   } finally {
@@ -92,7 +92,7 @@ test('sans fiche marquée, « Moi » suit le nom du profil dès qu’il change',
     const ouvrir = async () => {
       await partie(page, 'Ma journée');
       await page.getByRole('button', { name: 'Créer mon premier projet' }).click();
-      await page.getByRole('dialog', { name: /Nouveau projet — choisir une méthode/ }).getByRole('button', { name: 'Continuer' }).click();
+      await page.getByRole('dialog', { name: /Nouveau projet — type de projet/ }).getByRole('button', { name: 'Continuer' }).click();
       return page.getByRole('dialog', { name: /Nouveau projet — informations/ }).getByLabel('Responsable du projet').locator('option');
     };
     await expect(await ouvrir()).toHaveText(['—', `Moi (${profil})`, 'Ajouter une personne…']);

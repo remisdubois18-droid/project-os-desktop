@@ -10,7 +10,7 @@ import { portfolioDemandParams } from '../../../core/contracts/api/portfolio-dem
 import type { FieldValues } from '../../../core/contracts/entities';
 import { PosError, type Issue } from '../../../core/contracts/errors';
 import { draftFrom, parseFormDefinition, slotsOf, validateForm, type FormDefinition, type FormSlots } from '../../../core/forms';
-import { checkAnswers } from '../../../core/surveys';
+import { checkAnswers, unclearParent } from '../../../core/surveys';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { formPage } from '../../util/form-files/page';
 import { readReceivedResponse, responseDigest } from '../../util/form-files/read';
@@ -169,13 +169,19 @@ export class FormService {
     const { definition, slots } = this.usable(row);
     const { questions } = definition.questionnaire;
     const { answers: given, unknown } = received.answersTo(questions);
-    const { values, issues } = checkAnswers(questions, given);
+    const { values, issues, notAsked } = checkAnswers(questions, given);
     const answers: FieldValues = { ...values };
     const setAside: Issue[] = [];
     for (const issue of issues) {
       const key = issue.path?.replace(/^fields\./, '') ?? '';
       delete answers[key];
       setAside.push(issue);
+    }
+    const refused = new Set(issues.map((i) => i.path?.replace(/^fields\./, '') ?? ''));
+    for (const q of notAsked) {
+      const parent = unclearParent(questions, q, refused);
+      const why = parent ? `dépend de « ${parent.field.label} », dont la réponse manque ou ne convient pas : elle n’est pas reprise. Relisez le fichier reçu` : 'n’était pas à remplir, d’après les autres réponses';
+      setAside.push({ path: `fields.${q.field.key}`, message: `« ${q.field.label} » ${why}.` });
     }
     const digest = responseDigest(received.formKey, received.respondentName, given);
     const already = this.s.db.get<{ at: string }>('SELECT at FROM form_receipts WHERE form = ? AND digest = ? ORDER BY at DESC LIMIT 1', row.id, digest);

@@ -319,6 +319,15 @@ describe('issue inconnue', () => {
     expect((await g.app.call('connectors.writebackSends', { id }))[0]!.outcome).toBe('unknown');
   });
 
+  it('un enregistrement illisible peut être le double : la création attend un choix (D-1021)', async () => {
+    const { sim, id } = await linked('gitlab');
+    const made = await g.app.call('items.create', { projectId: g.projectId, typeKey: 'action', title: 'Recette' });
+    await enable(id, 'gitlab');
+    sim.records.push({ ...sim.records[0]!, id: 'illisible', title: 'Recette' });
+    expect(await prepare(id, { create: { [made.id]: 'ask' } })).toMatchObject({ ready: 0, lines: [{ status: 'waiting', twins: [], note: expect.stringContaining('ne se lisent pas') }] });
+    expect(await prepare(id, { create: { [made.id]: 'create' } })).toMatchObject({ ready: 1 });
+  });
+
   it('création coupée après l’envoi : pas de second enregistrement ; relier à celui qui est arrivé', async () => {
     const { sim, id } = await linked('gitlab');
     const made = await g.app.call('items.create', { projectId: g.projectId, typeKey: 'action', title: 'Recette' });

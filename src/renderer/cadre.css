@@ -76,6 +76,8 @@
   }
   .layout:not(.nav-hidden) .sidebar-bottom { grid-area: 10 / 1; margin: 0 12px; padding: 0; border: 0; color: var(--sidebar-text); }
   .layout:not(.nav-hidden) :is(.nav-item, .nav-sub) { padding-top: 4px; padding-bottom: 4px; }
+  /* Fenêtre un peu basse : la liste courte tient encore sans défiler. */
+  @media (max-height: 800px) { .layout:not(.nav-hidden) :is(.nav-item, .nav-sub) { padding-top: 3px; padding-bottom: 3px; } }
 
   /* Pied : l'espace et la personne, une ligne chacun, le geste au bout. Le début d'un geste se voit ; sa phrase entière reste lue. */
   .layout:not(.nav-hidden) .rail-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: pre; }

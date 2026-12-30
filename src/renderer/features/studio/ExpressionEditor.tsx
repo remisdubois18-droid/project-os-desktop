@@ -25,6 +25,9 @@ import {
 import { FieldInput } from '../../components/FieldInput';
 import { Button } from '../../components/ui';
 import { ConditionsEditor } from './ConditionsEditor';
+import { Fold } from './Fold';
+import { FormulaTextEditor } from './FormulaTextEditor';
+import { formulaText } from '../../../core/studio/formula-text';
 import { FIELD_TYPE_LABELS } from './labels';
 import { plural } from '../../components/text';
 
@@ -366,13 +369,26 @@ export function FormulaEditor({ field, fields, onChange, idBase }: { field: Fiel
   const formula = field.formula!;
   const issues = useMemo(() => checkExpression(formula, ctx), [formula, ctx]);
   const errors = issues.filter((i) => i.severity === 'error');
+  // Ce que le texte ne sait pas écrire se règle avec les listes : elles sont alors ouvertes d'office.
+  const [lists, setLists] = useState(() => formulaText(formula, ctx) === null);
   return (
     <div className="studio-formula" id={idBase}>
       <p className="muted small">
-        Le champ est recalculé par le logiciel à chaque enregistrement de l’élément ; il n’est pas saisissable. Les formules sont
-        déclaratives : aucune instruction libre n’est exécutée.
+        Le champ se recalcule à chaque enregistrement de l’élément ; il ne se saisit pas.
       </p>
-      <ExpressionNode expr={formula} onChange={onChange} ctx={ctx} name="Formule" path="" expected={expectedKind(field)} issues={issues} idBase={idBase} />
+      <FormulaTextEditor formula={formula} ctx={ctx} onChange={onChange} idBase={idBase} />
+      <Fold title="Construire avec des listes" open={lists} onToggle={setLists}>
+        <ExpressionNode expr={formula} onChange={onChange} ctx={ctx} name="Formule" path="" expected={expectedKind(field)} issues={issues} idBase={idBase} />
+      </Fold>
+      {!lists && issues.length > 0 && (
+        <ul className="studio-expr-issues">
+          {issues.map((i, n) => (
+            <li key={n} className={`studio-expr-${i.severity}`}>
+              {i.severity === 'error' ? 'Erreur' : 'Attention'} : {i.message}
+            </li>
+          ))}
+        </ul>
+      )}
       <div className={`studio-expr-summary ${errors.length ? 'has-error' : ''}`} role="status" aria-live="polite" aria-label={`Contrôle de la formule de ${field.label}`}>
         {errors.length === 0
           ? issues.length === 0

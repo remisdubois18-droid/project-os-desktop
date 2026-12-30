@@ -124,7 +124,8 @@ describe('FDP-08 : tout ce qui concerne une personne', () => {
     const shown = flat(await app.call('people.everything', { id })).filter((t) => t.text.includes('Contentieux'));
     expect(shown).toHaveLength(2);
     expect(shown.every((t) => t.privateToStation)).toBe(true);
-    expect([...STATION_ONLY_TABLES].filter((t) => !PRIVATE_TABLES.has(t) && !UNSCANNED_TABLES.has(t))).toEqual([]);
+    // D-1084 : le texte d'un scan est celui d'un document du projet, pas une note de ce poste ; la personne le reçoit comme celui des autres documents.
+    expect([...STATION_ONLY_TABLES].filter((t) => !PRIVATE_TABLES.has(t) && !UNSCANNED_TABLES.has(t))).toEqual(['search_scans']);
   });
 
   it('un autre export chiffré n’est pas ouvert comme une demande d’accès ; une personne inconnue est refusée', async () => {
@@ -137,7 +138,7 @@ describe('FDP-08 : tout ce qui concerne une personne', () => {
   it('chaque table de l’espace est classée, ou connue comme réglage', () => {
     // Une table nouvelle se classe dans `everything-labels.ts` (elle est lue de toute façon) ; un réglage s'ajoute ici.
     const settings =
-      /^(automation_|board_|flow_(due|times)$|extension|links$|label_assignments$|provider_|portfolio_(criteria|scores|request_scores)$|recording_(audio_purges|retention_runs|settings)$|rule_|retention_|myday_(plan|timer)$|timesheets_(remaining|review_settings)$|trash_|ui_team_templates$|workcal_team|(document|template)_origin_marks$|document_(template_links|openings)$|meeting_(minutes_choice|session_mark_refusals|spoken_marks)$|migration_resolutions$|ref_counters$|team_(scopes|writer|seens|ops|heads|purged|book|sent|looked|links|kept|given|files_(sent|known|doubted)|review_(kept|read|redone)|notices_seen|shown_notes|drawn_keys)$)/;
+      /^(automation_|board_|flow_(due|times)$|extension|links$|label_assignments$|provider_|portfolio_(criteria|scores|request_scores)$|recording_(audio_purges|retention_runs|settings)$|rule_|retention_|myday_(plan|timer|follows)$|timesheets_(remaining|review_settings)$|trash_|ui_team_templates$|workcal_team|(document|template)_origin_marks$|document_(template_links|openings)$|meeting_(minutes_choice|session_mark_refusals|spoken_marks)$|migration_resolutions$|ref_counters$|team_(scopes|writer|seens|ops|heads|purged|book|sent|looked|links|kept|given|files_(sent|known|doubted)|review_(kept|read|redone)|notices_seen|shown_notes|drawn_keys)$)/;
     const others = scanTables(db()).filter((t) => t.name !== 'events' && t.text.length > 0 && TABLE_WORDS[t.name] === undefined && !settings.test(t.name));
     expect(others.map((t) => t.name)).toEqual([]);
   });

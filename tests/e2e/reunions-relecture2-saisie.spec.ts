@@ -8,7 +8,7 @@ import { launch, sandbox } from './app';
 import { nouveauProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 
-test('notes retapées après un changement d’étape, note privée retrouvée, point commencé', async () => {
+test('notes et note privée enregistrées seules au changement d’étape (D-1071), point commencé', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’Espace de travail').fill('Espace saisie');
@@ -43,7 +43,7 @@ test('notes retapées après un changement d’étape, note privée retrouvée, 
   await m.getByRole('button', { name: 'Ajouter le point' }).click();
   await expect(m.locator('.meetings-agenda > li')).toHaveCount(1);
 
-  // 2. Notes générales : tapées, quittées, retapées sans répondre au bandeau, quittées encore. Aucune question : elles sont gardées.
+  // 2. Notes générales : tapées, quittées, complétées, quittées encore. Aucune question, aucun bandeau : elles sont enregistrées.
   await step('Tenue');
   const general = m.locator('#meetings-general-notes');
   await general.fill('Première remarque.');
@@ -54,17 +54,15 @@ test('notes retapées après un changement d’étape, note privée retrouvée, 
   await step('Tenue');
   const block = m.locator('section', { has: page.locator('#meetings-general-notes') });
   const restore = block.getByRole('button', { name: 'Reprendre la saisie' });
-  await expect(restore).toHaveCount(2);
-  await general.fill('Seconde remarque.');
+  await expect(general).toHaveValue('Première remarque.');
+  await expect(restore).toHaveCount(0);
+  await general.fill('Première remarque.\nSeconde remarque.');
   await step(/^Préparation/);
   await step('Tenue');
-  await restore.first().click();
   await expect(general).toHaveValue('Première remarque.\nSeconde remarque.');
 
-  // 3. La note privée est retrouvée aussi, à part.
-  await privateNote.getByRole('button', { name: 'Reprendre la saisie' }).click();
+  // 3. La note privée aussi, à part.
   await expect(privateNote.locator('textarea')).toHaveValue('Rappeler le prestataire.');
-  await privateNote.getByRole('button', { name: 'Enregistrer la note privée' }).click();
   await expect(privateNote.getByRole('button', { name: 'Enregistrer la note privée' })).toBeDisabled();
   await app.close();
 });

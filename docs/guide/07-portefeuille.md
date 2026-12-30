@@ -18,13 +18,14 @@ Le portefeuille réunit tous vos projets. Il montre ce qui bloque, ce qui attend
 | Composer une page de chiffres | **Rapports** |
 | Comparer, choisir, répartir le travail | **Vue d’ensemble**, puis **Autres vues** |
 
-**Autres vues**, à droite de la **Vue d’ensemble**, ouvre sept écrans. **← Projets à surveiller** vous ramène au premier.
+**Autres vues**, à droite de la **Vue d’ensemble**, ouvre huit écrans. **← Projets à surveiller** vous ramène au premier.
 
 | Vue | La question à laquelle elle répond |
 |---|---|
 | **Dépendances** | Quel projet en attend un autre ? |
 | **Charge partagée** | Qui a trop de travail ? |
 | **Feuille de route** | Quand chaque projet commence-t-il et finit-il ? |
+| **Mises en production** | Qu’est-ce qui part bientôt, et qu’est-ce qui se gêne ? |
 | **Priorités** | Quel projet passe en premier ? |
 | **Programmes et objectifs** | Où en sont nos buts communs ? |
 | **Choix selon le budget** | Quels projets tiennent dans le budget ? |
@@ -99,12 +100,29 @@ En haut à droite, choisissez l’affichage :
 
 | Vous voulez | Affichage |
 |---|---|
+| Trier toutes les tâches et les corriger sur place | **Liste** |
 | Voir où en est chaque tâche et changer son statut | **Kanban** |
 | Voir ce qui tombe tel jour et changer une date | **Calendrier** |
 | Comparer les périodes, projet par projet | **Planning** |
 
 Partout, vous lisez le code du projet, ou son nom s’il n’a pas de code. Un clic sur un élément ouvre sa fiche dans son projet.
 Fermez la fiche pour revenir ici.
+
+### La liste de tous les projets
+
+Un clic sur un titre de colonne trie la liste. Un second clic inverse l’ordre.
+
+1. Cliquez une case, par exemple un responsable, une date ou un statut.
+2. Donnez la nouvelle valeur. Elle s’enregistre dans le projet de la tâche, avec ses règles.
+3. **Annuler**, dans le message, remet l’ancienne.
+
+**Affichage…** choisit les colonnes et le regroupement, comme dans la liste d’un projet. Une information qui porte le même nom dans plusieurs
+projets n’a qu’une colonne. Une case reste vide si le projet n’a pas cette information.
+
+**Conditions…** filtre sur ces informations, avec toutes les conditions ou au moins une (voir le [chapitre 19](19-kanban.md)). Ces conditions
+valent aussi pour le Kanban, le calendrier et le planning.
+
+Pour retrouver vos colonnes et vos filtres, donnez-leur un nom dans **Affichage…**. La vue paraît au-dessus de la liste.
 
 ### Le Kanban de tous les projets
 
@@ -211,6 +229,7 @@ L’annuaire garde une seule fiche par fournisseur : personne à joindre, télé
 - **Réunir avec une autre fiche…**, dans le menu **…** d’une ligne, corrige un doublon.
 - Dans une équipe, l’annuaire est commun. Une fiche écrite avant d’entrer dans l’équipe n’arrive chez les autres qu’une fois modifiée.
 - **Retirer de l’annuaire…** efface les coordonnées communes. Les projets gardent leur fournisseur.
+- **Journal…**, en haut de la page, dit qui a ajouté, changé ou retiré une fiche, et quand.
 
 ### Alertes
 
@@ -280,6 +299,7 @@ Les projets qui utilisent cette version de la méthode ont alors :
 - Modifier une réservation d’une série ne change que celle-là.
 - Un projet clôturé ou supprimé garde ses salles. Cliquez sa réservation, puis **Annuler la réservation…** pour les libérer.
 - Dans une équipe, tout le monde voit les réservations et leur motif, même sans avoir le projet. Son nom n’est pas montré.
+- **Journal…**, en haut de la page **Matériel et salles**, dit qui a réservé, déplacé ou annulé, et quand.
 - Ce que vous aviez réservé avant d’entrer dans l’équipe reste sur votre ordinateur. Réservez-le de nouveau pour que les autres le voient.
 
 ## Demandes
@@ -303,7 +323,8 @@ En bas de la page, dépliez **Faire remplir une demande par quelqu’un qui n’
 Depuis le Studio, la carte **Formulaire à remplir** ouvre directement un nouveau formulaire.
 
 1. Cliquez **Nouveau formulaire**. Les questions d’une demande y sont déjà : ouvrez-en une pour la changer, ou retirez-la.
-2. Cliquez **Enregistrer le formulaire**, puis **Envoyer** sur sa ligne.
+   Glissez une question par sa poignée pour la déplacer. **Poser cette question** la fait dépendre d’une réponse donnée avant.
+2. **Voir la page** la montre avant l’envoi, sans rien enregistrer. Cliquez ensuite **Enregistrer le formulaire**, puis **Envoyer** sur sa ligne.
 3. Choisissez une page à ouvrir dans un navigateur ou un classeur Excel, puis **Enregistrer le fichier**.
 4. Joignez ce fichier à votre message. **Copier le message** en donne un, avec les consignes. Project OS n’envoie rien lui-même.
 5. Quand la réponse revient, cliquez **Importer une réponse**. Relisez-la, corrigez-la, puis cliquez **Créer : Demande**.
@@ -317,6 +338,8 @@ La personne qui a répondu devient le demandeur. Le même formulaire peut servir
 - Vous avez supprimé un formulaire et sa réponse arrive ? Project OS propose de remettre le formulaire.
 - Un formulaire enregistré pour l’envoi ne se modifie plus. **Copier** en prépare un autre.
 - Project OS ne vérifie pas le nom écrit dans la réponse. Assurez-vous de savoir qui vous l’a envoyée.
+- La page garde les réponses en cours si la personne la recharge. Elles partent quand l’onglet se ferme.
+- Un classeur montre toutes les questions. Son aide dit quand remplir celles qui dépendent d’une autre.
 - Certaines messageries bloquent les pages jointes : envoyez alors le classeur.
 - Un classeur se renvoie au format Excel (`.xlsx`). LibreOffice sait l’enregistrer ainsi.
 - Ces formulaires restent sur votre ordinateur. Une équipe ne les partage pas.
@@ -469,10 +492,13 @@ même échelle ; le trait marque aujourd’hui. **Exporter…** donne la fiche e
 ### Suivre un objectif
 
 1. Cliquez **Nouvel objectif** et écrivez le résultat à atteindre.
-2. Choisissez **Par un nombre** ou **Par oui ou non**. Pour un nombre, donnez la valeur de départ et la valeur à atteindre.
+2. Choisissez **Par un nombre**, **Par oui ou non** ou **Par l’avancement de ses projets**. Pour un nombre, donnez la valeur de départ et
+   la valeur à atteindre.
 3. Ajoutez une échéance, un responsable et les projets qui y contribuent. Le programme est facultatif.
 4. Cliquez **Créer l’objectif**.
 5. Plus tard, cliquez sur l’objectif, donnez la date et la mesure, puis **Noter la mesure**.
+
+Un objectif suivi **par l’avancement de ses projets** se met à jour tout seul. Il montre la part des éléments terminés dans les projets cochés.
 
 Pour un oui ou non, cliquez **C’est fait** ou **Pas encore**. Une courbe paraît dès la deuxième mesure.
 
@@ -484,6 +510,14 @@ Pour un oui ou non, cliquez **C’est fait** ou **Pas encore**. Une courbe para�
 | « Dans les temps » | Les mesures suivent le temps écoulé |
 | « En cours » | Il manque une date pour comparer, ou l’objectif est un oui ou non |
 | « Atteint » | Le but est atteint |
+
+### Noter le gain d’un objectif
+
+1. Dans les réglages de l’objectif, écrivez le **Gain prévu** et son unité : « € », « heures par mois »…
+2. Quand un gain est constaté, ouvrez l’objectif et cliquez **Noter un gain**.
+3. Donnez la date et le montant qui s’ajoute, puis **Enregistrer le gain**.
+
+Les gains s’additionnent. La fiche du programme donne le total de ses objectifs, dans la devise du programme.
 
 ### Classer les projets
 
@@ -522,6 +556,7 @@ Pour passer d’un rapport à l’autre, cliquez son nom en haut de la page. Le 
 5. Cliquez **Ajouter**, puis **Terminer** pour revenir à la lecture.
 
 Glissez un encart pour le déplacer, tirez son coin pour l’étirer. Son menu **…** propose **Régler…** et **Retirer**. Un rapport a 20 encarts au plus. Il s’enregistre tout seul.
+**Annuler** (Ctrl + Z) défait le dernier geste, **Rétablir** (Ctrl + Y) le remet.
 
 Après **Modifier**, d’autres réglages paraissent :
 
@@ -547,8 +582,35 @@ Cette vue place tous vos projets sur une même échelle de temps. Elle se lit se
 | **▲!** | L’étape en cours a dépassé sa fin prévue |
 | **◆** | Un jalon daté |
 | Trait pointillé | Aujourd’hui |
+| Hachures | Une période sans mise en production |
 
 Un clic sur un projet l’ouvre. « 2 dépendances en conflit » mène à la vue **Dépendances**. Un projet sans date affiche « Aucune date ».
+
+### Essayer un déplacement
+
+Que se passe-t-il si ce projet commence plus tard ? Glissez sa barre, ou cliquez **Essayer un déplacement** et choisissez le projet et les semaines.
+L’application dit sa nouvelle fin, les dépendances qui ne tiendraient plus et les personnes qui passeraient en surcharge.
+
+Rien n’est écrit. Une tâche commencée ou terminée garde ses dates. Pour déplacer vraiment le projet, ouvrez son planning.
+
+## Mises en production
+
+Cette vue réunit les mises en production à venir de tous vos projets actifs, de la plus proche à la plus lointaine.
+
+La colonne **À regarder** signale deux gênes : une autre mise en production au même moment dans un autre projet, ou une période interdite.
+La fiche de l’élément le dit aussi. Rien n’est bloqué : vous gardez la date ou vous la changez.
+
+Pour noter une période où rien ne doit être mis en production :
+
+1. Cliquez **Nouvelle période** et donnez son nom, par exemple « Clôture des comptes ».
+2. Choisissez le premier et le dernier jour. La raison est facultative.
+3. Gardez **Tous les projets**, ou cochez **Certains projets**, puis **Créer la période**.
+
+**À savoir :**
+
+- Deux mises en production du même jour ne sont plus signalées si leurs déroulés heure par heure ne se croisent pas.
+- **Ce qui compte comme une mise en production**, à déplier, choisit les types d’éléments montrés ici.
+- Une mise en production sans date est comptée en haut, mais ne peut pas être comparée.
 
 ## Dépendances entre projets
 
@@ -641,6 +703,8 @@ Essayez une solution avant de l’appliquer.
 4. Cliquez **Ajouter au scénario**. Ajoutez d’autres changements si besoin.
 5. Comparez l’état actuel et les scénarios : capacité, charge, retards, jalons et fin de chaque projet.
 
+- **Proposer un lissage** cherche les reports à votre place, dans tous les projets de la personne. Le scénario A garde la fin de chaque projet. Le
+  scénario B, s’il y en a un, lisse davantage mais repousse au moins une fin.
 - **Reporter** repousse aussi les tâches qui suivent dans le même projet.
 - **Réaffecter (ou renforcer)** demande une **Part (%)**. Sous 100, l’autre personne vient en renfort.
 - **Simuler la reprise cette semaine**, à côté d’un retard, prépare la reprise de tout ce retard. En vue **Mois**, c’est « ce mois-ci ».

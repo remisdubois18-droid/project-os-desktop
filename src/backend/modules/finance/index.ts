@@ -29,7 +29,7 @@ function createFinanceHandlers(ctx: ModuleContext): Handlers<keyof FinanceApi & 
       }
       return withResourcesOutlook(summary, cost);
     },
-    'finance.workload': (p) => f().workload(p.projectId),
+    'finance.workload': (p) => f().workload(p.projectId, p.tried),
     'finance.earnedValue': (p) => earnedValue(ctx, p),
     'finance.exportBudget': (p) => exportBudget(ctx, p),
   };

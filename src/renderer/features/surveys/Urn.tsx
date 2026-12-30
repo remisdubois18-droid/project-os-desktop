@@ -32,7 +32,7 @@ import { checkAnswers } from '../../../core/surveys';
 import { call, toApiError } from '../../api/client';
 import { confirmLeaveGuards, registerClosePresenter } from '../../components/leave-guard';
 import type { NavigationApi } from '../../shell/navigation';
-import { AnswerForm, issuesByPath, type Answers } from './AnswerForm';
+import { AnswerForm, issuesByPath, type Answers } from '../../components/forms/AnswerForm';
 import { URN_CODE_WRONG, URN_NOTICE, URN_RECORDED, URN_REFUSED, URN_WINDOW_CLOSE, urnRetryNotice } from './messages';
 import { urnLockDelayMs, urnRefusalClearsForm } from './urn-lock';
 

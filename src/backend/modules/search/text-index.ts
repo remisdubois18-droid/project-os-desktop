@@ -39,9 +39,10 @@ import { fieldTexts, itemSkip, parseFields } from './field-text';
 import type { SheetRow, StepRow } from '../../../core/runsheets/rows';
 import { sheetTexts, supplierTexts, thingTexts, type FieldText, type SupplierRow, type ThingRow } from './shared-rows';
 import { SQL } from './sources';
+import { spokenText } from './spoken-rows';
 
 /** Familles de sources de l'index (une version de document est une source à part entière). */
-export type IndexKind = 'project' | 'item' | 'comment' | 'case' | 'version' | 'cardfile' | 'meetingfile' | 'supplier' | 'thing' | 'runsheet';
+export type IndexKind = 'project' | 'item' | 'comment' | 'case' | 'version' | 'cardfile' | 'meetingfile' | 'supplier' | 'thing' | 'runsheet' | 'spoken';
 
 /** « Projet » des sources de l'Espace de travail (fournisseurs, salles et matériel). */
 export const NO_PROJECT_ID = '';
@@ -89,6 +90,17 @@ const TRIGGERS: readonly TriggerSpec[] = [
   { table: 'bookings_things', marks: [mark('thing', 'R.id')] },
   { table: 'runsheets', marks: [mark('runsheet', 'R.id')] },
   { table: 'runsheet_steps', marks: [mark('runsheet', 'R.runsheet_id')] },
+  // Une version nouvelle, ou supprimée, change celle qui est cherchée : toutes celles de l'enregistrement sont relues.
+  { table: 'recording_transcripts', marks: [mark('spoken', 'R.id'), "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'spoken', id FROM main.recording_transcripts WHERE recording_id = R.recording_id;"] },
+  // D-1084 : texte reconnu d'un scan, gardé par empreinte.
+  {
+    table: 'search_scans',
+    marks: [
+      "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'version', id FROM main.document_versions WHERE sha256 = R.sha256 AND content_text = '';",
+      "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'cardfile', id FROM main.card_files WHERE sha256 = R.sha256;",
+      "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'meetingfile', id FROM main.meeting_attachments WHERE sha256 = R.sha256;",
+    ],
+  },
   // Méthode installée ou changée après ses projets (reçue d'un poste plus récent) : rôles et libellés lus d'après elle.
   // D-386 : le texte d'un projet (valeurs de sa fiche) dépend aussi de la méthode.
   {
@@ -112,6 +124,7 @@ const FULL: readonly { kind: IndexKind; sql: string; table: string }[] = [
   { kind: 'supplier', table: 'suppliers_cards', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'supplier', id FROM main.suppliers_cards" },
   { kind: 'thing', table: 'bookings_things', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'thing', id FROM main.bookings_things" },
   { kind: 'runsheet', table: 'runsheets', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'runsheet', id FROM main.runsheets" },
+  { kind: 'spoken', table: 'recording_transcripts', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'spoken', id FROM main.recording_transcripts WHERE deleted_at IS NULL" },
 ];
 
 /** Texte d'un champ de rôle : une chaîne, ou une liste de chaînes jointes (même lecture que le service). */
@@ -378,7 +391,7 @@ export class SearchTextIndex {
         const text = this.files.text(f.ref.sha256);
         // Pas encore lue : trouvée par son nom, lecture demandée ; l'index la relira une fois le texte lu.
         if (text === null) this.files.request(f.ref);
-        return { projectId: f.projectId, text: [f.ref.fileName, text ?? ''].join('\n') };
+        return { projectId: f.projectId, text: [f.ref.fileName, text || this.scanText(f.ref.sha256)].join('\n') };
       }
       case 'supplier': {
         const r = this.db.get<SupplierRow>('SELECT * FROM main.suppliers_cards WHERE id = ?', id);
@@ -392,15 +405,28 @@ export class SearchTextIndex {
         const r = this.db.get<SheetRow>('SELECT * FROM main.runsheets WHERE id = ?', id);
         return r ? { projectId: r.project_id, text: bodyOf(sheetTexts(r, this.db.all<StepRow>(SQL.runsheetSteps, id))) } : null;
       }
+      case 'spoken': {
+        const t = this.db.get<{ project_id: string; text: string; segments: string }>(
+          'SELECT project_id, text, segments FROM main.recording_transcripts t WHERE id = ? AND deleted_at IS NULL AND NOT EXISTS ' +
+            '(SELECT 1 FROM main.recording_transcripts n WHERE n.recording_id = t.recording_id AND n.deleted_at IS NULL AND n.version > t.version)',
+          id,
+        );
+        return t ? { projectId: t.project_id, text: spokenText(t) } : null;
+      }
       case 'version': {
-        const v = this.db.get<{ project_id: string; content_text: string; title: string | null }>(
-          'SELECT v.project_id AS project_id, v.content_text AS content_text, i.title AS title FROM main.document_versions v LEFT JOIN main.items i ON i.id = v.document_id WHERE v.id = ?',
+        const v = this.db.get<{ project_id: string; content_text: string; sha256: string; title: string | null }>(
+          'SELECT v.project_id AS project_id, v.content_text AS content_text, v.sha256 AS sha256, i.title AS title FROM main.document_versions v LEFT JOIN main.items i ON i.id = v.document_id WHERE v.id = ?',
           id,
         );
         // Une version sans texte n'est jamais trouvée (le titre seul ne fait pas trouver une version).
-        return v && v.content_text !== '' ? { projectId: v.project_id, text: [v.content_text, v.title ?? ''].join('\n') } : null;
+        const text = v ? v.content_text || this.scanText(v.sha256) : '';
+        return v && text !== '' ? { projectId: v.project_id, text: [text, v.title ?? ''].join('\n') } : null;
       }
     }
+  }
+
+  private scanText(sha256: string): string {
+    return this.hasTable('search_scans') ? (this.db.get<{ text: string }>('SELECT text FROM main.search_scans WHERE sha256 = ?', sha256)?.text ?? '') : '';
   }
 
   private fileRow(kind: 'cardfile' | 'meetingfile', id: string): { projectId: string; ref: AttachmentRef } | null {

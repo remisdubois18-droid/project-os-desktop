@@ -10,7 +10,7 @@ import { appelPont as appel } from './helpers/pont';
 import { controlerEcran, fenetre, fenetreOuverteVisible, focusVisible } from './helpers/w3-1-ecran';
 import { ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
-import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
+import { ouvrirProjet, rubrique, nouveauProjet, listeDesMethodes } from './helpers/espaces';
 import { deplier } from './helpers/blocs-replies';
 import { fermerFiche } from './helpers/fiche';
 
@@ -41,6 +41,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await page.getByRole('button', { name: 'Créer mon premier projet' }).click();
   await controlerEcran(page, 'Choix de la méthode');
   await shot(page, 'w3-1-03-choix-methode');
+  await listeDesMethodes(page);
   await page.getByRole('radio', { name: /Méthode par phases/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await controlerEcran(page, 'Création du projet');
@@ -354,6 +355,7 @@ test('W3-1 erreurs : refus rencontrés par un chef de projet, dits en français 
   await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Erreurs');
   await page.getByRole('button', { name: 'Créer mon premier projet' }).click();
+  await listeDesMethodes(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   // Nom vide ou blanc : le bouton reste inactif ; le nom est signalé obligatoire.
@@ -434,6 +436,7 @@ test('W3-1 clavier : chaque contrôle atteint par Tab a un focus visible (écran
   await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Clavier');
   await page.getByRole('button', { name: 'Créer mon premier projet' }).click();
+  await listeDesMethodes(page);
   await page.getByRole('radio', { name: /Méthode par phases/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Essai clavier');

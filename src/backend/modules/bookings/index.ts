@@ -8,6 +8,8 @@
 import type { BookingsApi } from '../../../core/contracts/api';
 import { validateBookingsBlock } from '../../../core/bookings';
 import type { WorkspaceSession } from '../../workspace/session';
+import { bookingTeller } from '../../../core/bookings/history';
+import { readSharedHistory } from '../../util/shared-history';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { clearColumnWhere, owned } from '../../util/purge-rows';
 import { bookingsMigrations } from './migrations';
@@ -18,6 +20,7 @@ const serviceOf = (session: WorkspaceSession): BookingsService => session.servic
 function createBookingsHandlers(ctx: ModuleContext): Handlers<keyof BookingsApi & string> {
   const svc = () => serviceOf(ctx.requireSession());
   return {
+    'bookings.history': () => readSharedHistory(ctx.requireSession(), ['bookings_things', 'bookings_slots'], ['shared_thing', 'booking'], bookingTeller),
     'bookings.things': (p) => svc().things(p.includeRetired),
     'bookings.addThing': (p) => svc().addThing(p),
     'bookings.updateThing': (p) => svc().updateThing(p),

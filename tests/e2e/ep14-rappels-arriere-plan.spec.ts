@@ -126,7 +126,7 @@ test('la croix cache la fenêtre (message une fois), « Quitter » quitte ; case
   // Réglage écrit par la partie locale (processus séparé), parfois après la notification (recette Windows du 2026-12-16).
   await expect.poll(() => settingsOf(s).backgroundNoticeShown).toBe(true);
   // Relancer l'application (seconde instance) montre la fenêtre cachée.
-  await app.evaluate(({ app: a }) => a.emit('second-instance'));
+  await app.evaluate(({ app: a }) => a.emit('second-instance', {}, []));
   await expect.poll(() => visible(app)).toBe(true);
   // Cachée une seconde fois : plus de message.
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());

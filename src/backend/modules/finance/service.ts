@@ -30,7 +30,7 @@ export class FinanceService {
     return projectBudget(def, this.s.items.listReadable({ projectId }), project.fields);
   }
 
-  workload(projectId: string): WorkloadSummary {
+  workload(projectId: string, tried: Record<string, Record<string, string | null>> = {}): WorkloadSummary {
     const { def } = this.methodOf(projectId);
     const state = resolveFinanceConfig(def);
     // D-328 : la capacité de chaque personne, celle de sa fiche. Écart EC-26 : une capacité saisie dans une autre unité ou pour une autre
@@ -46,7 +46,8 @@ export class FinanceService {
     const assignments = this.s.service<ResourceAssignmentsSource>(RESOURCE_ASSIGNMENTS_SERVICE, () => NO_ASSIGNMENTS_SOURCE).forProject(projectId);
     // BAO-4 : restes à faire connus (lus par le serveur, par la clé du module `timesheets`) — un élément qui a des temps ou un reste réestimé compte pour son reste ; sans module, rien ne change.
     const remaining = this.s.service<WorkloadRemainingSource>(TIMESHEETS_REMAINING_SERVICE, () => NO_REMAINING_SOURCE).forProject(projectId);
-    const summary = computeWorkload(def, state, this.s.items.listReadable({ projectId }), applied, this.workDays(projectId), people, assignments, remaining);
+    const items = this.s.items.listReadable({ projectId }).map((i) => (tried[i.id] ? { ...i, fields: { ...i.fields, ...tried[i.id] } } : i));
+    const summary = computeWorkload(def, state, items, applied, this.workDays(projectId), people, assignments, remaining);
     const charged = new Set(summary.resources.flatMap((r) => (r.resource !== null && r.capacity === null ? [r.resource] : [])));
     return { ...summary, ignoredCapacities: ignored.filter((c) => charged.has(c.resource)) };
   }

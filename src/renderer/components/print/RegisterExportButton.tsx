@@ -30,20 +30,30 @@ const WORDS: Record<RegisterKey, { title: string; intro: string; stem: string; n
   income: { title: 'Exporter l’argent à recevoir', intro: 'Les financements, puis chaque somme à recevoir avec ses dates, ce qui est reçu et ce qui reste.', stem: 'argent-a-recevoir', numbers: true },
   visits: { title: 'Exporter les réserves et les visites', intro: 'Toutes les réserves, avec qui les lève, où et pour quand, puis les visites.', stem: 'reserves-et-visites', notes: ['Les photos sont dans le compte rendu de chaque visite.'], numbers: true },
   followups: { title: 'Exporter les suites du projet', intro: 'Ce qui reste à suivre après la clôture, puis ce qui est terminé.', stem: 'suites', numbers: true },
+  guests: {
+    title: 'Exporter le programme et les invités',
+    intro: 'Le programme par jour et par salle, puis chaque invité avec sa réponse.',
+    stem: 'programme-et-invites',
+    notes: ['Ce fichier contient des noms et des adresses : choisissez bien qui le reçoit.'],
+    numbers: true,
+  },
   training: { title: 'Exporter les formations', intro: 'Les sessions et leurs places, puis où en est chaque personne.', stem: 'formations', numbers: true },
 };
 
 /** Feuille de présence d'une session, à imprimer et à faire signer (D-802). */
 const SHEET = { title: 'Feuille de présence à signer', intro: 'Une ligne par personne inscrite à cette session, avec une case pour signer.', stem: 'feuille-de-presence' };
 
-export function RegisterExportButton({ register, project, session, runsheetId }: { register: RegisterKey; project: Pick<Project, 'id' | 'code' | 'name'>; /** Formations : la feuille de cette seule session. */ session?: { id: string; ref: string }; /** Un seul déroulé. */ runsheetId?: string }) {
-  const w: (typeof WORDS)[RegisterKey] = session ? SHEET : WORDS[register];
+/** Liste d'accueil des personnes attendues, à cocher à la porte (D-1112). */
+const ARRIVALS = { title: 'Liste d’accueil', intro: 'Une ligne par personne attendue, avec une case à cocher à son arrivée. Les adresses n’y figurent pas.', stem: 'liste-d-accueil' };
+
+export function RegisterExportButton({ register, project, session, runsheetId, arrivals }: { register: RegisterKey; project: Pick<Project, 'id' | 'code' | 'name'>; /** Formations : la feuille de cette seule session. */ session?: { id: string; ref: string }; /** Un seul déroulé. */ runsheetId?: string; /** Invités : la liste d'accueil. */ arrivals?: true }) {
+  const w: (typeof WORDS)[RegisterKey] = session ? SHEET : arrivals ? ARRIVALS : WORDS[register];
   // Temps : le détail d'un mois, en plus du cumul du projet.
   const [month, setMonth] = useState(() => toIsoDate(new Date()).slice(0, 7));
   return (
     <ScreenExportButton
-      testId={session ? `sheet-${session.ref}` : `register-${register}`}
-      {...(session ? { label: 'Feuille à signer…', ariaLabel: `Feuille à signer : ${session.ref}` } : {})}
+      testId={session ? `sheet-${session.ref}` : arrivals ? 'arrivals' : `register-${register}`}
+      {...(session ? { label: 'Feuille à signer…', ariaLabel: `Feuille à signer : ${session.ref}` } : arrivals ? { label: 'Liste d’accueil…', ariaLabel: 'Liste d’accueil à imprimer' } : {})}
       title={w.title}
       intro={w.intro}
       notes={[...(session || register === 'runsheets' ? [] : ['Les filtres de l’écran ne changent pas le fichier.']), ...(w.notes ?? [])]}
@@ -56,7 +66,7 @@ export function RegisterExportButton({ register, project, session, runsheetId }:
         )
       }
       fileStem={`${project.code ?? project.name}-${w.stem}${session ? `-${session.ref}` : ''}`}
-      onExport={(format, target) => call('documents.exportRegister', { projectId: project.id, register, ...(register === 'times' && /^\d{4}-\d{2}$/.test(month) ? { month } : {}), ...(session ? { sessionId: session.id } : {}), ...(runsheetId ? { runsheetId } : {}), today: toIsoDate(new Date()), format, targetPath: target.path, overwrite: target.replaceConfirmed })}
+      onExport={(format, target) => call('documents.exportRegister', { projectId: project.id, register, ...(register === 'times' && /^\d{4}-\d{2}$/.test(month) ? { month } : {}), ...(session ? { sessionId: session.id } : {}), ...(runsheetId ? { runsheetId } : {}), ...(arrivals ? { arrivals } : {}), today: toIsoDate(new Date()), format, targetPath: target.path, overwrite: target.replaceConfirmed })}
     />
   );
 }

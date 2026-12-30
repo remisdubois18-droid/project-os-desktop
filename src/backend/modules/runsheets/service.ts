@@ -302,6 +302,7 @@ export class RunsheetsService {
       if (startAt === null || (undo && !this.cameFrom(row.id, move.to, move.from))) continue;
       this.write('runsheets', row.id, { start_at: startAt });
       this.note({ id: row.id, projectId: row.project_id, title: row.title }, 'moved', `Déroulé déplacé avec ce qu’il prépare, au ${formatDateFr(localDay(new Date(startAt)))}`, move);
+      if (this.s.rehearsing) continue; // un essai d'automatisme : rien à dire à l'écran
       if (undo) this.moved.delete(row.id);
       else this.moved.set(row.id, startAt);
     }

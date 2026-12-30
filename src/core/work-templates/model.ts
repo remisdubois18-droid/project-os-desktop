@@ -16,7 +16,7 @@ import { addedBoardId } from '../domain/project-boards';
 import { safeRichLink } from '../domain/rich-text-links';
 import { REPORT_CATEGORY_LABELS, REPORT_SITUATION_LABELS, widgetTitle } from '../portfolio/reporting';
 import { checkProjectTemplate, projectTemplateOutline, projectTemplateSchema, type ProjectTemplateContent } from '../project-templates';
-import { QUESTION_KIND_LABELS, QuestionnaireSchema, kindOf, questionnaireIssueText, validateQuestionnaire } from '../surveys';
+import { conditionText, QUESTION_KIND_LABELS, QuestionnaireSchema, kindOf, questionnaireIssueText, validateQuestionnaire } from '../surveys';
 
 export const WORK_TEMPLATE_KINDS = ['page', 'report', 'survey', 'task'] as const;
 export type WorkTemplateKind = (typeof WORK_TEMPLATE_KINDS)[number];
@@ -54,6 +54,7 @@ const BROKEN = 'Ce modèle est abîmé';
 function taskIssue(t: ProjectTemplateContent): string | null {
   if (t.items.filter((i) => i.parent === undefined).length !== 1) return 'une tâche et ses sous-tâches ont un seul sommet.';
   const isOwn = t.description !== '' || t.phases.length > 0 || [t.projectFields, t.projectDays, t.projectPeople, t.methodRoles].some((r) => Object.keys(r).length > 0) || t.items.some((i) => i.phase !== null || i.methodElement !== undefined);
+  if (t.meetings || t.flows) return 'une tâche n’apporte ni réunion ni automatisme.';
   return isOwn ? 'il cite le projet d’où il vient.' : null;
 }
 
@@ -181,7 +182,7 @@ export function workTemplateOutline(c: WorkTemplateContent): string {
     const q = c.questionnaire;
     const lines = q.questions.map(({ field, ...rest }, n) => {
       const options = field.options ? ` : ${field.options.map((o) => o.label).join(', ')}` : '';
-      return `${n + 1}. ${field.label} (${QUESTION_KIND_LABELS[kindOf({ field, ...rest })].toLowerCase()}${field.min !== undefined || field.max !== undefined ? `, de ${field.min ?? '…'} à ${field.max ?? '…'}` : ''}${field.required ? ', obligatoire' : ''})${options}${field.description ? ` — ${field.description}` : ''}`;
+      return `${n + 1}. ${field.label} (${QUESTION_KIND_LABELS[kindOf({ field, ...rest })].toLowerCase()}${field.min !== undefined || field.max !== undefined ? `, de ${field.min ?? '…'} à ${field.max ?? '…'}` : ''}${field.required ? ', obligatoire' : ''}${rest.askIf ? `, posée ${conditionText(q.questions, { field, ...rest })}` : ''})${options}${field.description ? ` — ${field.description}` : ''}`;
     });
     return [q.title, q.intro, q.info, ...lines, ...(q.layout ? [`Présentation : ${q.layout.sections.map((s) => `${s.label} (${s.fields.map((k) => q.questions.find(({ field }) => field.key === k)?.field.label ?? k).join(', ')})`).join(' ; ')}`] : [])].filter(Boolean).join('\n');
   }

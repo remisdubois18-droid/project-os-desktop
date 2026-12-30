@@ -58,6 +58,8 @@ export interface LineOutlookInput {
   planned: number | null;
   committed: number | null;
   actual: number | null;
+  /** Voir `linePaidOverrun`. */
+  slack?: number;
 }
 
 /** Date de la ligne : champ désigné seul s'il l'est (sans repli), sinon rôle `date` puis rôle `due` ; valide ou `null`. */
@@ -190,8 +192,9 @@ const toolAmount = (fields: FieldValues, key: string): number | null => {
  * Étape 4 (D-270) puis relance 1 (D-271) : dépassement du payé au-delà du commandé (vide compté 0), pour un type qui suit
  * les deux. Coût = coût de l'outil, sinon ancien champ, sinon payé − commandé. Cause = cause de l'outil, sinon ancien champ
  * (lu et montré ; sans somme gardée, il ne compte pas comme traité). Partagé avec le portefeuille (CH-12).
+ * `slack` : centime d'écart admis avec la somme gardée quand la TVA convertit les montants (`VAT_SLACK`), chacun étant arrondi à part.
  */
-export function linePaidOverrun(cfg: BudgetTypeConfig, fields: FieldValues, committed: number | null, actual: number | null, type?: ObjectTypeDef): BudgetLineOutlook['paidOverrun'] {
+export function linePaidOverrun(cfg: BudgetTypeConfig, fields: FieldValues, committed: number | null, actual: number | null, type?: ObjectTypeDef, slack = 0): BudgetLineOutlook['paidOverrun'] {
   if (!cfg.committedField || !cfg.actualField || actual === null || actual <= (committed ?? 0)) return null;
   const computed = roundAmount(actual - (committed ?? 0));
   /* Relance 2 (réponses 13 et 15) : marque posée → le geste d'avant ne vaut plus ; ses valeurs restent sur la ligne. */
@@ -202,7 +205,8 @@ export function linePaidOverrun(cfg: BudgetTypeConfig, fields: FieldValues, comm
   const methodCause = lapsed ? null : textIn(fields, oldField(type, cfg.overrunCauseField, 'longtext'));
   const required = cfg.overrunCauseRequired === true;
   const seen = !lapsed && !required && fields[TOOL.seen] === true;
-  const treatedFor = toolAmount(fields, TOOL.treated);
+  const kept = toolAmount(fields, TOOL.treated);
+  const treatedFor = kept !== null && slack > 0 && Math.abs(computed - kept) < slack + 0.001 ? computed : kept;
   const gesture = !lapsed && treatedFor !== null && (toolCause !== null || seen);
   return {
     computed,
@@ -297,13 +301,14 @@ export function itemPaidOverrun(
   cfgs: readonly BudgetTypeConfig[],
   item: { typeKey: string; fields: FieldValues },
   counted?: CountedFromPieces,
+  slack = 0,
 ): BudgetLineOutlook['paidOverrun'] {
   const cfg = cfgs.find((c) => c.typeKey === item.typeKey);
   if (!cfg) return null;
   // Audit US-036 (D-335) : mêmes montants comptés que la ligne du budget (pièces liées à la place de la saisie).
   const committed = counted && 'committed' in counted ? counted.committed ?? null : numberIn(item.fields, cfg.committedField);
   const actual = counted && 'actual' in counted ? counted.actual ?? null : numberIn(item.fields, cfg.actualField);
-  return linePaidOverrun(cfg, item.fields, committed, actual, findType(def, item.typeKey));
+  return linePaidOverrun(cfg, item.fields, committed, actual, findType(def, item.typeKey), slack);
 }
 
 /** Montants comptés d'après les pièces liées (clé absente : la saisie compte). */
@@ -384,7 +389,7 @@ export function lineOutlook(p: LineOutlookInput): BudgetLineOutlook {
     forecastEntered,
     estimateSource: estimate.estimateSource,
     forecastRaised: estimate.forecastRaised,
-    paidOverrun: linePaidOverrun(cfg, p.fields, committed, actual, p.type),
+    paidOverrun: linePaidOverrun(cfg, p.fields, committed, actual, p.type, p.slack),
   };
 }
 

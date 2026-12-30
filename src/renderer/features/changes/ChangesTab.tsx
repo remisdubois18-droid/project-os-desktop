@@ -170,7 +170,7 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
   const state = resolveChangesConfig(def);
   const impacts = useMemo(() => computeChangeImpacts(def, resolveChangesConfig(def).config, ctx.items), [def, ctx.items]);
   // Devise du budget de la méthode (étape 4, demande 4 réglée) : lue par la seule aide du report au budget.
-  const currency = budgetReportSetup(def).currency;
+  const currency = budgetReportSetup(def, ctx.project.fields).currency;
   const money = (n: number) => moneyIn(n, currency);
   const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === ctx.project.id);
   const links = useQuery(() => loadAffectsLinks(ctx.project.id), [ctx.project.id], concerns);
@@ -181,15 +181,15 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
   const follow = useMemo(() => changeFollowUps(def, resolveChangesConfig(def).config, impacts.rows, ctx.items, actionLinks.data ?? [], today), [def, impacts, ctx.items, actionLinks.data, today]);
   const [status, setStatus] = useState<'' | ChangeRow['status']>('');
   const rows = sortChanges(impacts.rows, follow).filter((r) => !status || r.status === status);
-  const envelope = envelopeValueOf(budgetReportSetup(def), ctx.project);
-  const outlook = typeof envelope === 'number' && actionLinks.data ? envelopeOutlook(impacts, envelope, actionLinks.data, [...ctx.items, ...trashed], budgetReportSetup(def).lineTypeKeys) : null;
+  const envelope = envelopeValueOf(budgetReportSetup(def, ctx.project.fields), ctx.project);
+  const outlook = typeof envelope === 'number' && actionLinks.data ? envelopeOutlook(impacts, envelope, actionLinks.data, [...ctx.items, ...trashed], budgetReportSetup(def, ctx.project.fields).lineTypeKeys) : null;
   const writable = projectWritable(ctx.project, 'decisions');
   const linksFailed = readFailed(links);
   // V-20 (audit du 21/12/2026) : sans aucune demande, une phrase et son geste ; cumuls, comparaison et reports paraissent avec la première
   // demande. Le suivi du budget reste montré dès qu'il existe une ligne budgétaire (écart au budget initial).
   const none = impacts.rows.length === 0;
   const changeType = def.objectTypes.find((t) => t.traits.includes('change'));
-  const lineTypes = budgetReportSetup(def).lineTypeKeys;
+  const lineTypes = budgetReportSetup(def, ctx.project.fields).lineTypeKeys;
   const hasBudgetLines = ctx.items.some((i) => lineTypes.has(i.typeKey));
   return (
     <div className="changes-tab">

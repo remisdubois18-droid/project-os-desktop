@@ -16,7 +16,9 @@ import { plural } from '../text';
 import { askConfirm } from '../confirm-dialog';
 import { useToast } from '../toast';
 import { Button, Modal, Spinner } from '../ui';
+import { PROPOSE_ENTRY, useHasAssistant } from '../ai-propose/use-proposal';
 import { FormEditor, startOf } from './FormEditor';
+import { ProposeFormDialog } from './ProposeFormDialog';
 import { ResponseReview } from './ResponseReview';
 import { SendForm } from './SendForm';
 import { isLinkField } from '../../../core/domain/link-fields';
@@ -25,7 +27,7 @@ import './forms.css';
 /** Réponse à un formulaire : fichier de la page, ou classeur rempli. */
 export const RESPONSE_FILTER = [{ name: 'Réponse à un formulaire', extensions: [SURVEY_RESPONSE_EXTENSION, 'xlsx'] }];
 
-type Open = { kind: 'edit'; form: FormRecord | null; start: FormDefinition } | { kind: 'send'; form: FormRecord } | { kind: 'review'; preview: FormResponsePreview; filePath: string; definition: FormDefinition };
+type Open = { kind: 'edit'; form: FormRecord | null; start: FormDefinition; proposed?: readonly string[] } | { kind: 'describe' } | { kind: 'send'; form: FormRecord } | { kind: 'review'; preview: FormResponsePreview; filePath: string; definition: FormDefinition };
 
 export function FormsPanel({
   projectId,
@@ -59,6 +61,7 @@ export function FormsPanel({
     return start && { kind: 'edit', form: null, start };
   });
   const busy = useRef(false);
+  const hasAssistant = useHasAssistant();
   const q = useQuery<FormRecord[]>(() => call('form.list', { projectId }), [projectId], (notices) => notices.some((n) => n.entityKind === 'form'));
   const request = projectId === null;
   const typeOf = (d: FormDefinition | null): ObjectTypeDef | undefined => (d?.target.kind === 'item' ? types.find((t) => t.key === (d.target as { typeKey: string }).typeKey) : undefined);
@@ -112,6 +115,7 @@ export function FormsPanel({
   const buttons = (
     <>
       {canFile && forms.length > 0 && <Button onClick={() => void importResponse()}>Importer une réponse</Button>}
+      {writable && hasAssistant && (request || types.length > 0) && <Button onClick={() => setOpen({ kind: 'describe' })}>{PROPOSE_ENTRY}</Button>}
       {writable && (request || types.length > 0) && (
         <Button {...(actions ? { variant: 'primary' as const, 'data-shortcut': 'new', 'aria-keyshortcuts': 'Control+N' } : {})} onClick={create}>
           Nouveau formulaire
@@ -178,6 +182,7 @@ export function FormsPanel({
           types={types}
           form={open.form}
           start={open.start}
+          proposed={open.proposed}
           onClose={close}
           onSaved={() => {
             close();
@@ -186,9 +191,10 @@ export function FormsPanel({
           }}
         />
       )}
-      {open?.kind === 'send' && (
+      {open?.kind === 'describe' && <ProposeFormDialog projectId={projectId} types={types} onClose={close} onPick={(start, proposed) => setOpen({ kind: 'edit', form: null, start, proposed })} />}
+      {open?.kind === 'send' && open.form.definition && (
         <Modal title={`Envoyer « ${open.form.title} »`} onClose={close} footer={<Button onClick={close}>Fermer</Button>}>
-          <SendForm title={open.form.title} write={(kind, target) => call('form.exportFile', { id: open.form.id, kind, ...target })} onWritten={q.reload} />
+          <SendForm questionnaire={open.form.definition.questionnaire} write={(kind, target) => call('form.exportFile', { id: open.form.id, kind, ...target })} onWritten={q.reload} />
           <p className="small muted">Une fois enregistré pour l’envoi, le formulaire ne se modifie plus. Vous pourrez le copier.</p>
         </Modal>
       )}

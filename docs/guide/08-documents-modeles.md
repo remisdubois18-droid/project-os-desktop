@@ -11,6 +11,7 @@ Dans la rubrique **Documents** du projet, tout part du bouton **Ajouter**, en ha
 |---|---|
 | Écrire un texte dans l’application | **Écrire une page** |
 | Ranger un fichier que vous avez déjà | **Ajouter un document…** |
+| Ranger plusieurs fichiers, ou faire une tâche d’un courriel | Rien : glissez-les sur la page |
 | Faire une note de cadrage ou un autre livrable courant | **Créer un livrable (note de cadrage…)** |
 | Remplir un de vos modèles | **Générer un document** |
 | Faire un document par ligne d’une liste | Pas dans cette liste : le menu « … » au-dessus des documents, puis **Générer depuis une liste…** |
@@ -73,6 +74,16 @@ Pour changer un bloc déjà écrit, placez-vous dedans et ouvrez le premier menu
 **Texte**, **Titre 1**, **Liste à puces**… Choisissez-en une autre.
 
 Pour cocher une case, cliquez dessus ou tapez Ctrl + Entrée.
+
+### Citer une tâche, un risque ou un jalon
+
+1. Dans un paragraphe ou une liste, tapez « @ », puis le début d’un titre ou une référence.
+2. Choisissez la fiche avec les flèches et Entrée.
+
+À la lecture, un clic sur la citation ouvre la fiche. Pendant l’écriture, faites Ctrl + clic.
+La fiche montre à son tour, sous **Cité dans**, les pages du projet qui la citent.
+
+**À savoir :** la page garde le titre du jour où vous l’avez citée. Un export en PDF ou une impression n’en gardent que le texte.
 
 ### Déplacer, dupliquer ou supprimer un bloc
 
@@ -191,6 +202,29 @@ Pour ranger tout un dossier d’un coup, voir [Importer un projet déjà commenc
 - **Taille.** Il n’y a pas de limite. Le texte d’un très gros fichier n’est pas trouvé par la recherche.
 - **Aperçu.** Un PDF ou une image PNG ou JPEG s’affiche sans autre logiciel. Pour un fichier Word, Excel ou PowerPoint, il faut
   LibreOffice ou Microsoft Office sur votre poste. Un dessin Visio, Publisher ou `.odg` demande LibreOffice.
+
+### Glisser des fichiers ou un courriel
+
+Glissez un ou plusieurs fichiers, ou un courriel, depuis un dossier de l’ordinateur. Cela marche sur la page **Documents**, sur la fiche
+d’un élément et sur une réunion. Le cadre « Déposez ici » montre l’endroit.
+
+1. Déposez. Une fenêtre montre ce qui a été reçu. Rien n’est encore enregistré.
+2. Décochez ce que vous ne voulez pas garder. Pour un courriel, chaque pièce jointe a sa case.
+3. Choisissez **Ranger dans les documents** (ou **Joindre…**), ou bien **Créer une tâche**.
+4. Pour une tâche, vérifiez le **Titre**, le **Responsable**, l’**Échéance** et la **Description**, puis cliquez sur **Créer la tâche**.
+   Les fichiers cochés deviennent ses pièces jointes.
+
+Sans glisser : en bas de la page, cliquez sur **choisissez-le sur l’ordinateur…**. La même fenêtre s’ouvre.
+
+**À savoir :**
+
+- **Courriel.** Un fichier `.eml` ou `.msg` est lu : l’objet devient le titre, le texte devient la description. Les images du texte, comme
+  un logo de signature, ne sont pas cochées.
+- **Depuis la messagerie.** Si rien n’arrive, enregistrez d’abord le courriel dans un dossier, puis glissez ce fichier.
+- **Depuis une fiche ou une réunion.** La tâche créée lui est reliée.
+- **Contenu reçu de l’extérieur.** Un programme est refusé, même joint à un courriel. Un fichier Office s’ouvre d’abord en mode protégé.
+- **Bornes.** 20 fichiers à la fois, 100 Mo par fichier, 200 Mo en tout. Un élément porte 20 pièces jointes au plus.
+- **Un fichier refusé** n’arrête pas les autres : il est nommé, avec la raison. **Réessayer** ne refait que ce qui manque.
 
 ### Les anciens formats de Microsoft Office
 
@@ -464,8 +498,9 @@ La charte s’applique ensuite :
 - aux PDF que Project OS produit ;
 - au diaporama d’un point d’avancement.
 
-Un modèle déjà écrit garde son aspect. Pour le changer, ouvrez-le, puis cliquez sur **Appliquer la charte…**. Ce bouton n’existe que pour un
-modèle créé dans Project OS.
+Un modèle déjà écrit garde son aspect. Pour en changer un seul, ouvrez-le, puis cliquez sur **Appliquer la charte…**. Pour les changer tous,
+cliquez sur **Appliquer à tous vos modèles…**, dans la page de la charte. Un modèle publié reste en service tel quel : relisez son brouillon, ou
+cliquez sur **Publier avec la charte**. Ces boutons ne valent que pour les modèles créés dans Project OS.
 
 **À savoir :**
 
@@ -839,6 +874,16 @@ Le bouton « … » d’un dossier permet d’y écrire une page, d’y créer u
 Ouvrez un document. Dans **Documents liés**, cliquez sur **Lier un document…** et choisissez l’autre document.
 Le lien se voit des deux côtés : « Ce document cite » et « Cité par ». **Retirer** enlève le lien, jamais le document.
 
+### Montrer un document dans tous les projets
+
+Une charte, un modèle de courrier ou une liste de contacts sert souvent partout. Sur le document, ouvrez le menu et choisissez **Montrer dans
+tous les projets**. Pour une page neuve, cochez **Montrer cette page dans tous les projets**.
+
+Chaque projet le montre alors dans **Documents**, sous **Communs à tous les projets**. Le document reste rangé dans son projet : il n’est pas
+copié, et une nouvelle version se voit partout. **Montrer dans ce projet seulement** le retire de la liste commune.
+
+**À savoir :** dans une équipe, une personne ne voit que les documents des projets auxquels elle a accès.
+
 ## Modifier un document Word dans Project OS
 
 Vous corrigez un fichier `.docx` sans ouvrir Word. Chaque enregistrement crée une nouvelle version, et les anciennes ne changent pas.
@@ -1002,6 +1047,8 @@ celle-là. **Fermer la visionneuse** referme le cadre.
 | Image PNG, JPEG, GIF ou WebP | L’image ajustée à la fenêtre, ou en **Taille réelle** |
 | Word, Excel, PowerPoint, OpenDocument | Le fichier converti en pages, avec les notes de l’orateur d’un `.pptx` |
 | Dessin Visio, Publisher ou Draw | Le dessin converti en pages, seulement avec LibreOffice |
+
+Un long document met du temps à se convertir en pages. L’écran dit alors depuis combien de temps ; la conversion s’arrête au bout de deux minutes.
 
 Un courriel enregistré se lit avec **Aperçu du texte**, sur la ligne de la version. Un fichier `.txt`, `.md` ou `.csv` se lit dans le
 logiciel du poste : **Ouvrir pour modifier**.

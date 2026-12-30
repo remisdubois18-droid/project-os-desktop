@@ -170,7 +170,8 @@ export interface SurveyResults {
   'survey.exportForm': { path: string; replaced: boolean };
   'survey.readForm': SurveyFormFile;
   'survey.writeResponseFile': { path: string; replaced: boolean };
-  'survey.importResponse': SurveyResponse;
+  /** `notAsked` : questions remplies dans le classeur alors qu'elles n'étaient pas à remplir (D-970) ; leurs réponses ne sont pas gardées. */
+  'survey.importResponse': SurveyResponse & { notAsked: string[] };
   'survey.checkUrn': { ok: true };
 }
 

@@ -1,4 +1,5 @@
 /** D-485, demande C : pièces jointes et comptes rendus validés dans le dossier d'un projet. */
+import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,6 +14,7 @@ import { SearchService } from '../../src/backend/modules/search/service';
 import { projectFoldersOf } from '../../src/backend/workspace/project-folders';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { pendingWritesOf } from '../../src/backend/workspace/pending-writes';
+import { fichierGarde } from '../helpers/magasin';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const PASSWORD = 'essai-dossier-projet';
@@ -186,6 +188,22 @@ describe('pièces jointes', () => {
     expect(await cardFiles()).toHaveLength(1);
     expect(leftInWorkspace()).toEqual([]);
     expect(existsSync(folder)).toBe(false);
+  });
+
+  it('dossier absent et contenu perdu dans le magasin : la pièce, dont c’est la seule copie, ne se retire pas', async () => {
+    const card = await addToCard('plan.txt', 'plan');
+    const joined = await addToMeeting('ordre.txt', 'ordre');
+    await move();
+    for (const text of ['plan', 'ordre']) rmSync(fichierGarde(app.requireSession(), createHash('sha256').update(text).digest('hex')));
+    renameSync(folder, `${folder}-parti`);
+    await expect(app.call('cardfile.remove', { id: card.id })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(app.call('meetings.removeAttachment', { id: joined.id })).rejects.toBeDefined();
+    renameSync(`${folder}-parti`, folder);
+    await state();
+    expect((await cardFiles())[0]).toMatchObject({ id: card.id, state: 'available' });
+    await app.call('cardfile.remove', { id: card.id });
+    await app.call('meetings.removeAttachment', { id: joined.id });
+    expect((await app.call('trash.list', { projectId: project })).map((t) => t.title).sort()).toEqual(['ordre.txt', 'plan.txt']);
   });
 
   it('renommée dans l’Explorateur : retrouvée ; effacée : recréée à l’identique', async () => {

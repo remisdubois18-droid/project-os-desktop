@@ -214,7 +214,7 @@ Le tableau ne montre qu’une marque par ligne, la plus grave.
 - **Aujourd’hui**, au-dessus du diagramme, ramène à la date du jour.
 - **Filtrer** agit aussi sur le Gantt.
 - **Comment lire le planning ?**, sous le diagramme, rappelle ces règles à l’écran.
-- **Exporter…** enregistre un tableau. Pour un dessin à imprimer, passez en **Frise** : elle s’exporte en PDF (voir le [chapitre 4](04-projets-vues.md)).
+- **Exporter…** enregistre un tableau. Pour un dessin à imprimer, voyez « Imprimer le Gantt », plus bas.
 - **Non planifiés**, sous la liste, réunit les éléments sans date. **Planifier** place un élément à partir d’aujourd’hui.
 
 ### Choisir l’échelle
@@ -248,6 +248,10 @@ Au clavier, placez-vous sur ce trait, puis utilisez **←** et **→**.
 
 Cliquez le titre d’une ligne pour ouvrir la fiche.
 
+**Choisir ses colonnes** : cliquez **Colonnes…**, au-dessus du tableau, puis cochez ce que vous voulez voir : marges, tâches attendues,
+date limite, dates de la référence, ou un champ de votre méthode. Votre choix est gardé pour ce projet, pour vous seulement.
+**Revenir aux colonnes de départ** l’efface. Les colonnes ajoutées se lisent ; leur valeur se change dans la fiche.
+
 **Ajouter une tâche** : sous le tableau, écrivez un titre sur la ligne qui commence par « + », puis appuyez sur **Entrée**.
 La tâche est placée aujourd’hui, ou au jour de travail suivant.
 
@@ -258,14 +262,33 @@ La tâche est placée aujourd’hui, ou au jour de travail suivant.
   **Alt + Maj + →** ou **Alt + Maj + ←** l’allonge ou le raccourcit d’un jour.
 
 La barre se pose toujours sur un jour de travail de la personne en charge, sinon de l’équipe.
-Une phrase confirme les nouvelles dates. **Annuler**, en bas du diagramme, remet les anciennes.
+Une phrase confirme les nouvelles dates. **Annuler**, en bas du diagramme, remet les anciennes. **Rétablir** refait ce que vous venez d’annuler.
+Au clavier : **Ctrl + Z** et **Ctrl + Y**.
 
 **À savoir :**
 
 - Un élément qui n’a pas de date de début ne s’allonge pas. L’écran le dit.
-- Un seul **Annuler** remet tout ce que le geste a changé.
+- Un seul **Annuler** remet tout ce que le geste a changé. Vous pouvez revenir sur vingt gestes, tant que le planning reste ouvert.
 - **Annuler** ne touche pas à un élément changé entre-temps. Une phrase le dit.
 - Dans un projet clôturé, ou sans le droit de modifier, le Gantt se lit sans rien changer.
+
+### Déplacer plusieurs barres
+
+1. Choisissez les tâches : cochez la case devant leur nom, ou faites **Ctrl** + clic sur leurs barres. **Maj** + clic en prend toute une suite.
+2. Glissez l’une d’elles : les autres suivent. Vous pouvez aussi écrire un nombre de jours, puis cliquer **Décaler**. « -3 » avance de trois jours.
+3. **Tout décocher** termine.
+
+Chaque tâche garde sa durée. Une tâche commencée, terminée ou annulée ne bouge pas, et une phrase la nomme.
+
+### Ranger les lignes
+
+Les lignes du tableau se rangent comme vous voulez. L’ordre est le même pour tout le projet, et il ne dépend pas du Kanban.
+
+1. Tirez le nom d’une tâche avec la souris.
+2. Déposez-le entre deux lignes, là où un trait apparaît. Déposé sur une ligne, il en devient un sous-élément.
+
+Sans la souris, cochez la case devant le nom : quatre boutons montent la ligne, la descendent, la mettent sous celle du dessus ou la remontent d’un
+niveau. Un parent emmène ses sous-éléments. **Annuler** remet tout en place.
 
 ### Relier deux tâches
 
@@ -497,6 +520,66 @@ Une barre grise paraît sous chaque barre, aux dates de la référence. Pour un 
 - Une référence enregistrée ne change plus. Les autres usages sont au [chapitre 5](05-phases-jalons.md).
 - Dans un projet partagé, il faut le droit de modifier **Projet et étapes** pour en enregistrer une.
 
+### Voir les jalons qui glissent
+
+Ouvrez **…**, puis cliquez **Jalons qui glissent…**. La fenêtre suit chaque jalon et la fin du planning, d’une référence à l’autre, puis aujourd’hui.
+Une courbe qui monte est un jalon qui recule. Le tableau donne toutes les dates.
+
+- Enregistrez une référence à chaque point d’étape : sans référence, il n’y a rien à comparer.
+- Les douze références les plus récentes sont lues. La courbe montre la fin du planning et les quatre jalons qui ont le plus bougé.
+
+## Essayer une variante du planning
+
+Une variante est une copie du planning où vous essayez d’autres dates et d’autres dépendances. Le projet ne change pas.
+
+1. Dans le Gantt, ouvrez **Variantes**, puis cliquez **Nouvelle variante…** et donnez-lui un nom.
+2. Déplacez les barres et changez les dépendances comme d’habitude. Un bandeau rappelle que vous êtes dans une variante.
+3. Cliquez **Comparer et reprendre…** : la fenêtre donne la fin du planning des deux côtés et la liste des changements.
+4. Cochez ce que vous voulez garder, puis cliquez **Reprendre … changements dans le projet**. Un seul **Annuler** défait tout.
+
+**À savoir :**
+
+- La variante est gardée avec le projet, et ceux qui voient le projet la voient. Un projet en garde vingt au plus.
+- Une date changée dans le projet depuis l’essai est signalée avant d’être remplacée.
+- On ne crée ni ne supprime de tâche dans une variante.
+
+## Chance de tenir la date
+
+Ouvrez **…**, puis cliquez **Chance de tenir la date…**. L’application rejoue le planning jusqu’à 2 000 fois, avec des tâches un peu plus courtes ou plus
+longues et des risques qui arrivent ou non. Elle répond : « 62 % de chances de finir au plus tard le 14/11 ».
+
+- **Date à tenir** est la fin prévue au départ. Choisissez-en une autre pour savoir ce qu’elle vaut.
+- **Incertitude des tâches** règle l’écart possible pour toutes. Dans la liste, chaque tâche peut avoir le sien.
+- Un risque ouvert compte avec sa probabilité et son délai. Décochez la case pour l’ignorer.
+- La liste montre les tâches qui pèsent le plus sur la fin : ce sont elles qu’il faut suivre.
+
+La réponse est un ordre de grandeur : les tâches sont supposées indépendantes, et les dépendances vers un autre projet ne comptent pas.
+
+## Voir la charge sous le Gantt
+
+Ouvrez **…**, puis cliquez **Montrer la charge**. Chaque personne a une ligne sous le diagramme, à la même échelle. Une surcharge est rouge et porte
+un « ! ». Dans une variante, la charge suit les dates essayées. Ce sont les chiffres de l’onglet **Charge** ([chapitre 6](06-risques-budget.md)),
+pour ce projet seulement.
+
+## Vérifier le planning
+
+Dans le Gantt ou le réseau, ouvrez **…**, puis cliquez **Vérifier le planning…**. La fenêtre range ce qui fragilise le planning :
+
+- **à corriger** : dépendances en boucle ou non tenues, dates limites et contraintes dépassées, marges négatives, avancement qui n’est pas à jour ;
+- **à regarder** : tâches sans date, reliées à rien, que rien n’attend, dates imposées, durées ou marges de plus de 44 jours de travail.
+
+Chaque point s’explique. Cliquez une tâche pour ouvrir sa fiche. La vérification ne change rien.
+Elle porte sur tout le planning, même ce que le filtre cache, mais pas sur les tâches terminées ou annulées.
+
+## Imprimer le Gantt
+
+1. Filtrez le planning et repliez ce que vous ne voulez pas montrer : le PDF reprend les lignes de l’écran.
+2. Ouvrez **…**, puis cliquez **Imprimer le Gantt…**.
+3. Choisissez la mise en page : toute la période sur la largeur d’une page, ou l’échelle de l’écran sur plusieurs pages.
+4. Gardez ou retirez les dépendances, le chemin critique et la référence, puis choisissez où enregistrer le PDF.
+
+Le chemin critique est rouge et hachuré : il se lit aussi en noir et blanc. Les éléments sans date ne sont pas dessinés.
+
 ## Échanger avec Microsoft Project
 
 Vous pouvez envoyer le planning à une personne qui utilise Microsoft Project, puis reprendre son fichier.
@@ -684,6 +767,17 @@ Le travail à faire est à gauche, le sprint à droite. Chaque élément porte d
 - La liste de gauche se trie par ordre des cartes, priorité ou points. Elle montre aussi ce qu’un autre sprint n’a pas fini.
 - Le repère vient des sprints passés. Il ne connaît pas les absences prévues : tenez-en compte vous-même.
 - Le champ du sprint se change aussi dans une liste, et sur plusieurs lignes à la fois.
+
+### Savoir quand une version sera finie
+
+Le tableau **Versions** compare la **Date visée** à la **Fin prévue**. La fin prévue paraît dès qu’un sprint daté est terminé avec des points faits.
+
+- Elle suit la vitesse de vos derniers sprints : les points faits par personne et par jour de travail.
+- Les absences notées et les jours fermés comptent. Une absence à venir repousse la date.
+- Les versions se font l’une après l’autre, par date visée.
+- « Entre le… et le… » donne la date à la vitesse du meilleur sprint, puis du moins bon.
+
+L’écran dit aussi ce qui a été ajouté ou retiré en cours de route, dans le sprint en cours et dans chaque version. **Comment c’est calculé** donne le détail.
 
 ### Clore un sprint
 

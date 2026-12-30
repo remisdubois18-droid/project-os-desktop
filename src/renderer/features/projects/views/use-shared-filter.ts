@@ -23,6 +23,8 @@ import { EMPTY_FILTER, applyToItems, followPeople, hiddenCount, isFilterActive, 
 import { KEYS_NOTHING, keysCleared, type FilterNoun } from './kanban-filter-messages';
 import type { KanbanFilterBarProps } from './KanbanFilterBar';
 import { useCurrentPerson } from './use-current-person';
+import { useItemColors, type ItemColors } from '../colors/use-item-colors';
+import { useFilterFields } from './use-filter-fields';
 import { useViewCondition } from './use-view-condition';
 import { useDoneState } from './use-done-state';
 import { useLabelsState, type LabelsUiState } from './use-labels-state';
@@ -223,6 +225,8 @@ export interface ViewFilter {
   frameProps: ReturnType<typeof useFilterKeys>['frameProps'];
   /** Étiquettes que le filtre lit déjà (T8) : la Liste les montre sans relire les étiquettes. Lecture seule, aucune lecture de plus. */
   labels: LabelsUiState;
+  /** Couleurs selon une condition (D-1092) ; la vue qui les montre les passe aussi à sa barre. */
+  colors: ItemColors;
 }
 
 /**
@@ -244,20 +248,24 @@ export function useViewFilter(ctx: ProjectContext, view: ViewDef, items: readonl
   const archive = useArchiveState({ projectId: ctx.project.id, readOnly: true, copy });
   const unarchived = withoutArchived(items, archive.hidden);
   const condition = useViewCondition(ctx, view, unarchived);
+  const today = toIsoDate(new Date());
+  const rules = useFilterFields({ ctx, typeKeys, labels: known, filter: shared.filter, today, currentName: shared.currentName });
   const { env, datePassed } = computeFilterContext({
     def,
     items: unarchived,
     allItems: ctx.items,
     assignments: labels.state?.assignments ?? [],
-    today: toIsoDate(new Date()),
+    today,
     me: shared.me,
     doneRows: done.rows,
     doneLimited: !reads.done,
     doneReady: done.ready,
     currentName: shared.currentName,
   });
+  const colors = useItemColors({ ctx, info: rules.info, typeKeys, assignments: labels.state?.assignments, archived: archive.hidden, today });
   const { frameProps, keys } = useFilterKeys(shared.active, 'éléments');
   if (condition.onlyIf) env.onlyIf = condition.onlyIf;
+  env.holds = rules.holds;
   const kept = applyToItems(unarchived, shared.filter, env);
   const hidden = hiddenCount(unarchived, shared.filter, env);
   const allowed = condition.onlyIf ? unarchived.filter(condition.onlyIf) : unarchived;
@@ -276,6 +284,7 @@ export function useViewFilter(ctx: ProjectContext, view: ViewDef, items: readonl
     viewEmpties: (shown = () => true) => !allowed.some(shown) && unarchived.some(shown),
     frameProps,
     labels,
+    colors,
     barProps: {
       keys,
       shared: true,
@@ -289,6 +298,7 @@ export function useViewFilter(ctx: ProjectContext, view: ViewDef, items: readonl
       doneInfo: boxes > 0 ? { done: env.doneIds ? env.doneIds.size : 0, total: boxes } : null,
       otherView: true,
       condition: condition.info,
+      rules: rules.info,
     },
   };
 }

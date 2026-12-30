@@ -8,7 +8,7 @@ import { ColumnCards, EndColumn, MethodMapReading, MethodWide, type MapEdit } fr
 
 const def = etapes_2_0_0;
 const noop = () => undefined;
-const editing = (selected: MapItem | null = null, wrong: MapItem | null = null): MapEdit => ({ selected, hasProblem: (i) => sameItem(i, wrong), onPick: noop, onAdd: noop, onMove: noop, onAsk: noop });
+const editing = (selected: MapItem | null = null, wrong: MapItem | null = null): MapEdit => ({ selected, hasProblem: (i) => sameItem(i, wrong), onPick: noop, onRename: noop, onAdd: noop, onMove: noop, onAsk: noop });
 const columns = methodColumns(def);
 const first = def.phases[0]!;
 const html = (edit: MapEdit) =>

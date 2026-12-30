@@ -1,4 +1,6 @@
 /** Ce qu'une ligne échangée dit à la personne (D-537) : de quoi il s'agit, quelle information, quelle valeur. Aucun nom de table ni de colonne n'en sort. */
+import { toolFieldDef } from '../../../../core/domain/tool-fields';
+import { projectSheetFields } from '../../../../core/vat';
 import { isLinkField, linkedIds } from '../../../../core/domain/link-fields';
 import type { FieldValue, Project } from '../../../../core/contracts/entities';
 import { ABSENT_PROJECT } from '../../../../core/contracts/api/portfolio-demand';
@@ -119,8 +121,8 @@ export class ReviewTexts {
   private fieldDef(table: string, project: Project | null, row: Row, key: string): FieldDef | undefined {
     const method = this.method(project);
     if (!method) return undefined;
-    const fields = table === 'projects' ? method.projectFields : findType(method, String(row.type_key))?.fields;
-    return fields?.find((f) => f.key === key);
+    const fields = table === 'projects' ? projectSheetFields(method) : findType(method, String(row.type_key))?.fields;
+    return fields?.find((f) => f.key === key) ?? (table === 'items' ? toolFieldDef(key) : undefined);
   }
 
   /** Valeur calculée par la méthode : elle ne se choisit pas, elle se recalcule. */

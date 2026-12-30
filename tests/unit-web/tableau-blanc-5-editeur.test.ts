@@ -190,13 +190,19 @@ describe('TB-5 — gestes au clavier, par les opérations pures', () => {
     expect(find(ed.tree, 'data-testid', 'diagram-save').props['disabled']).toBe(true);
   });
 
-  it('Alt + N puis « Texte » ou « Rectangle » : champ d’une ligne ; F2 met le texte de l’élément choisi en saisie', () => {
+  it('Alt + N puis « Texte » ou « Rectangle » : champ de plusieurs lignes (D-1086) ; F2 met le texte de l’élément choisi en saisie', () => {
     const ed = mount();
     press(ed, 'n', { alt: true, code: 'KeyN' });
     pressTool(ed, 'text', 0);
     ed.step();
     expect(shown(ed.tree).nodes[5]).toMatchObject({ shape: 'text' });
-    expect(find(ed.tree, 'id', 'whiteboard-element-text').type).toBe('input');
+    expect(find(ed.tree, 'id', 'whiteboard-element-text').type).toBe('textarea');
+    (find(ed.tree, 'id', 'whiteboard-element-text').props.onChange as (e: unknown) => void)({ target: { value: 'Rappel\nsous une ligne\n' } });
+    ed.step();
+    (find(ed.tree, 'id', 'whiteboard-element-text').props.onKeyDown as (e: unknown) => void)(keyEvent('Enter', { ctrl: true, tag: 'TEXTAREA' }));
+    ed.step();
+    expect(shown(ed.tree)).toMatchObject({ schemaVersion: 5 });
+    expect(shown(ed.tree).nodes[5]!.label).toBe('Rappel\nsous une ligne');
     const f2 = press(ed, 'F2');
     expect(f2.prevented).toBe(true);
   });

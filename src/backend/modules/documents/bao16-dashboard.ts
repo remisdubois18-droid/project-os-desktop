@@ -83,7 +83,8 @@ export async function exportDashboard(ctx: ModuleContext, p: ApiParams<'document
   // Étape E5 : le graphique du budget lit le même budget (une seule lecture pour le tableau et la figure).
   const budget = sections.has('budget') || sections.has('budgetChart') ? await ctx.app.call('finance.budget', { projectId: p.projectId }) : undefined;
   const risks = sections.has('risks') ? await ctx.app.call('risks.register', { projectId: p.projectId, scope: 'open' }) : undefined;
-  const proposals = sections.has('proposals') ? await ctx.app.call('proposals.list', { projectId: p.projectId, status: ['pending'] }) : undefined;
+  // Une proposition gardée sur ce poste (D-1141) n'est pas encore du projet.
+  const proposals = sections.has('proposals') ? (await ctx.app.call('proposals.list', { projectId: p.projectId, status: ['pending'] })).filter((x) => !x.onlyHere) : undefined;
   const activity = sections.has('activity') ? await lastChanges(ctx, p.projectId) : undefined;
   // Étape E2 : documents du projet (même lecture que l'encart de l'écran, non archivés).
   const documents = sections.has('documents') ? await ctx.app.call('documents.list', { projectId: p.projectId }) : undefined;

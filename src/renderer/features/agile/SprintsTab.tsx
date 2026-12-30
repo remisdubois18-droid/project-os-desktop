@@ -7,22 +7,24 @@
  */
 import { useMemo, useState } from 'react';
 import { resolveAgileConfig, type AgileConfig } from '../../../core/agile/config';
+import { scopeChanges } from '../../../core/agile/scope-changes';
 import { computeSprints, pointsOf, sprintConflicts, type SprintTotals } from '../../../core/agile/sprints';
 import { CATEGORY_LABELS } from '../../../core/domain/conditions';
 import { unfinishedIn } from '../../../core/agile/plan';
 import { itemWritable } from '../../../core/domain/project-writable';
-import { formatDateFr } from '../../../core/domain/dates';
+import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { Chart } from '../../components/chart/Chart';
 import type { ChartModel } from '../../components/chart/model';
 import { plural } from '../../components/text';
 import { ReadFailed } from '../../components/query-state';
+import { MoreItem, useSliced } from '../../components/slice-row';
 import { Button, EmptyState } from '../../components/ui';
 import { isCopy } from '../projects/copy-text';
 import type { ProjectContext } from '../types';
 import { Burndown } from './Burndown';
-import { CARRIED_NOTE, CARRIED_UNREAD, COPY_SCOPE_NOTE, SCOPE_NOTE, cancelledNote, pointsText, sprintName, velocitySentence } from './agile-texts';
+import { CARRIED_NOTE, CARRIED_UNREAD, COPY_SCOPE_NOTE, SCOPE_NOTE, cancelledNote, pointsText, scopeText, sprintName, velocitySentence } from './agile-texts';
 import { CloseSprintDialog } from './CloseSprintDialog';
 import { SprintConflicts } from './SprintConflicts';
 import { SprintPlanner } from './SprintPlanner';
@@ -46,10 +48,12 @@ export function velocityChartModel(finished: SprintTotals[], unit: string): Char
 }
 
 function SprintItems({ sprint, def, config, ctx }: { sprint: SprintTotals; def: MethodDefinition; config: AgileConfig; ctx: ProjectContext }) {
+  const cut = useSliced();
+  const [items, carried] = [cut(sprint.items, 'elements'), cut(sprint.carried, 'partis')];
   if (sprint.items.length === 0 && sprint.carried.length === 0) return <p className="muted small">Aucun élément rangé dans ce sprint.</p>;
   return (
     <ul className="agile-items">
-      {sprint.items.map((it) => {
+      {items.shown.map((it) => {
         const cfg = config.items.find((c) => c.typeKey === it.typeKey)!;
         const pts = pointsOf(it, cfg.pointsField);
         const state = findState(findWorkflow(def, it.typeKey), it.state)?.label ?? null;
@@ -65,7 +69,8 @@ function SprintItems({ sprint, def, config, ctx }: { sprint: SprintTotals; def: 
           </li>
         );
       })}
-      {sprint.carried.map((it) => (
+      <MoreItem slice={items} what="éléments" />
+      {carried.shown.map((it) => (
         <li key={it.id}>
           <button type="button" className="link-button" onClick={() => ctx.openItem(it.id)}>
             {it.ref} · {it.title}
@@ -73,6 +78,7 @@ function SprintItems({ sprint, def, config, ctx }: { sprint: SprintTotals; def: 
           <span className="muted small">— non fini à la clôture, parti du sprint</span>
         </li>
       ))}
+      <MoreItem slice={carried} what="éléments partis" />
     </ul>
   );
 }
@@ -81,8 +87,15 @@ export function SprintsTab({ ctx }: { ctx: ProjectContext }) {
   const def = ctx.method.definition;
   const state = useMemo(() => resolveAgileConfig(def), [def]);
   const config = state.config;
-  const { carried, tooLong, query } = useCarried(ctx.project.id, isCopy(ctx.project), def, config, ctx.items);
+  const { carried, events, since, tooLong, query } = useCarried(ctx.project.id, isCopy(ctx.project), def, config, ctx.items);
   const summary = useMemo(() => (config ? computeSprints(def, config, ctx.items, carried) : null), [def, config, ctx.items, carried]);
+  // Ce qui est entré dans un sprint en cours après son premier jour, et ce qui en est sorti (D-1066).
+  const scope = useMemo(() => {
+    if (!config || !summary || !events || since === null) return null;
+    const today = toIsoDate(new Date());
+    const started = summary.sprints.filter((s) => s.category === 'active' && s.start !== null && s.start >= since && s.start <= today);
+    return scopeChanges(def, config, ctx.items, events, (c) => c.sprintField, new Map(started.map((s) => [s.id, s.start!])));
+  }, [def, config, ctx.items, events, since, summary]);
   const [chosen, setChosen] = useState<string>('');
   const [planning, setPlanning] = useState(false);
   const [closing, setClosing] = useState<string | null>(null);
@@ -99,6 +112,9 @@ export function SprintsTab({ ctx }: { ctx: ProjectContext }) {
     if (s.finished) return canPlan && rest.length > 0 ? 'Reporter les restes…' : null;
     return canClose && (s.category === 'active' || (s.category === 'todo' && !hasActive)) ? 'Clore…' : null;
   };
+  // Une lecture des éléments par sprint, gardée pour tout l'écran : refaite à chaque case, elle figeait un long projet (VIT-06).
+  const gestures = new Map(summary.sprints.map((s) => [s.id, gestureOf(s)]));
+  const anyGesture = [...gestures.values()].some(Boolean);
   const closingSprint = summary.sprints.find((s) => s.id === closing);
   const fallback = summary.sprints.find((s) => s.category === 'active') ?? summary.sprints[summary.sprints.length - 1];
   const burndownSprint = summary.sprints.find((s) => s.id === chosen) ?? fallback;
@@ -118,7 +134,7 @@ export function SprintsTab({ ctx }: { ctx: ProjectContext }) {
         {SCOPE_NOTE}
         {cancelled > 0 && <> {cancelledNote(cancelled)}</>}
         {summary.sprints.some((s) => s.carried.length > 0) && <> {CARRIED_NOTE}</>}
-        {tooLong && <> {CARRIED_UNREAD}</>}
+        {tooLong && summary.sprints.some((s) => s.finished) && <> {CARRIED_UNREAD}</>}
       </p>
       {query.error && <ReadFailed what="ce que les sprints terminés ont laissé" error={query.error} onRetry={query.reload} />}
       {copy && (
@@ -145,7 +161,7 @@ export function SprintsTab({ ctx }: { ctx: ProjectContext }) {
                   <th scope="col" className="agile-num">Fait</th>
                   <th scope="col" className="agile-num">Restant</th>
                   <th scope="col" className="agile-num">Sans points</th>
-                  {summary.sprints.some((s) => gestureOf(s)) && <th scope="col"><span className="sr-only">Gestes</span></th>}
+                  {anyGesture && <th scope="col"><span className="sr-only">Gestes</span></th>}
                 </tr>
               </thead>
               <tbody>
@@ -163,11 +179,11 @@ export function SprintsTab({ ctx }: { ctx: ProjectContext }) {
                     <td className="agile-num" data-total="fait">{pointsText(s.completed, unit)}</td>
                     <td className="agile-num" data-total="restant">{pointsText(s.remaining, unit)}</td>
                     <td className="agile-num">{s.withoutPoints.length}</td>
-                    {summary.sprints.some((x) => gestureOf(x)) && (
+                    {anyGesture && (
                       <td>
-                        {gestureOf(s) && (
+                        {gestures.get(s.id) && (
                           <Button size="sm" aria-label={`${s.finished ? 'Reporter les restes de' : 'Clore'} ${s.ref}`} onClick={() => setClosing(s.id)}>
-                            {gestureOf(s)}
+                            {gestures.get(s.id)}
                           </Button>
                         )}
                       </td>
@@ -177,6 +193,14 @@ export function SprintsTab({ ctx }: { ctx: ProjectContext }) {
               </tbody>
             </table>
           </div>
+          {summary.sprints.map((s) => {
+            const moved = scopeText(scope?.get(s.id), unit);
+            return moved && (
+              <p key={s.id} data-agile="ajouts-en-cours">
+                {sprintName(s)}, depuis la fin de son premier jour ({formatDateFr(s.start)}) : {moved}.
+              </p>
+            );
+          })}
           {summary.sprints.map((s) => (
             <details key={s.id} className="agile-sprint-items">
               <summary>
@@ -187,7 +211,7 @@ export function SprintsTab({ ctx }: { ctx: ProjectContext }) {
           ))}
         </section>
       )}
-      <VersionsSection ctx={ctx} config={config} />
+      <VersionsSection ctx={ctx} config={config} sprints={summary} events={events} />
       <section aria-labelledby="agile-carnet-titre" data-agile="carnet">
         <h3 id="agile-carnet-titre">Carnet hors sprint</h3>
         <p data-total="carnet">

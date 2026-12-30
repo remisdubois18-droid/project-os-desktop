@@ -101,7 +101,7 @@ describe('D-563 — tâches personnelles', () => {
     expect((await app.call('myday.setTaskDone', { id: t.id, done: true })).doneAt).not.toBeNull();
     expect((await app.call('myday.setTaskDone', { id: t.id, done: false })).doneAt).toBeNull();
     await app.call('myday.removeTask', { id: t.id });
-    expect(await day()).toEqual({ entries: [], tasks: [], timer: null });
+    expect(await day()).toEqual({ entries: [], tasks: [], timer: null, follows: [] });
     await expect(app.call('myday.setTaskDone', { id: t.id, done: true })).rejects.toThrow(/n’existe plus/);
     await expect(own('   ')).rejects.toThrow();
     expect(events()).toBe(before);

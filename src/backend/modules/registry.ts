@@ -25,6 +25,7 @@ import { boardsModule } from './boards';
 import { labelsModule } from './labels';
 import { commentsModule } from './comments';
 import { cardfilesModule } from './cardfiles';
+import { dropsModule } from './drops';
 import { automationsModule } from './automations';
 import { projectfileModule } from './projectfile';
 import { searchModule } from './search';
@@ -46,6 +47,7 @@ import { complianceModule } from './compliance';
 import { visitsModule } from './visits';
 import { followupsModule } from './followups';
 import { trainingModule } from './training';
+import { guestsModule } from './guests';
 import { incomeModule } from './income';
 import { agileModule } from './agile';
 import { rolloutModule } from './rollout';
@@ -55,6 +57,7 @@ import { formsModule } from './forms';
 import { networkModule } from './network';
 import { remindersModule } from './reminders';
 import { runsheetsModule } from './runsheets';
+import { whatifModule } from './whatif';
 import { analysesModule } from './analyses';
 import { docReviewsModule } from './docreviews';
 import { techLogModule } from '../app/tech-log';
@@ -107,6 +110,7 @@ export const BACKEND_MODULES: BackendModule[] = [
   labelsModule,
   commentsModule,
   cardfilesModule,
+  dropsModule,
   automationsModule,
   projectfileModule,
   searchModule,
@@ -126,6 +130,7 @@ export const BACKEND_MODULES: BackendModule[] = [
   visitsModule,
   followupsModule,
   trainingModule,
+  guestsModule,
   incomeModule,
   agileModule,
   rolloutModule,
@@ -151,6 +156,7 @@ export const BACKEND_MODULES: BackendModule[] = [
   remindersModule,
   // Avant les automatismes, comme les réservations : l'un d'eux peut changer encore la date que le déroulé suit (D-833).
   runsheetsModule,
+  whatifModule,
   flowsModule,
   formsModule,
   teamModule,

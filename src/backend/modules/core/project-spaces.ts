@@ -1,9 +1,9 @@
 /**
- * Ajouter une rubrique à un projet en cours (D-783) : une version de la méthode est préparée avec l'espace, publiée, et le projet y passe,
+ * Ajouter une rubrique (D-783) ou un champ (D-915) à un projet en cours : une version de la méthode est préparée avec l'espace, publiée, et le projet y passe,
  * le tout dans une seule transaction. Le passage lui-même est celui d'un changement de version (`ProjectMigrationService`) : même
  * instantané, même historique, même retour en arrière.
  */
-import type { ProjectSpacePlan, ProjectSpacesOverview, SpaceScope } from '../../../core/contracts/api/core';
+import type { ProjectFieldPlan, ProjectSpacePlan, ProjectSpacesOverview, SpaceScope } from '../../../core/contracts/api/core';
 import type { MigrationRecord, Project } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
@@ -15,6 +15,7 @@ import { bumpMinor, maxSemver } from '../../../core/domain/semver';
 import { isProjectTrashed, PROJECT_TRASHED_PHRASE } from '../../../core/domain/project-trash';
 import { addSpace, addSpaces, spaceAdditions } from '../../../core/spaces/add';
 import { PROJECT_SPACES, type ProjectSpace } from '../../../core/spaces/catalog';
+import { addFieldToMethod, type AddedField } from '../../../core/studio/add-field';
 import { isLibraryKey, withoutInspiration } from '../../../core/studio/library';
 import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from './errors';
@@ -78,30 +79,59 @@ export class ProjectSpaceService {
     };
   }
 
-  private prepare(project: Project, ids: readonly string[], scope: SpaceScope): Prepared {
-    const unknown = ids.filter((id) => !PROJECT_SPACES.some((x) => x.id === id));
-    if (unknown.length) throw new PosError('VALIDATION', 'Cette rubrique n’existe pas dans cette version de Project OS.', unknown.map((id) => ({ path: 'spaces', message: `Rubrique inconnue : ${id}.` })));
+  private requireScope(project: Project, scope: SpaceScope): void {
     if (!this.scopes(project, this.otherProjects(project)).includes(scope)) {
       throw new PosError('VALIDATION', 'La méthode a changé depuis : fermez cette fenêtre et rouvrez-la pour voir les choix possibles.');
     }
+  }
+
+  /** Définition prête à publier : le nom d'une copie dit son projet, et la publication est jugée d'avance. */
+  private finish(project: Project, base: MethodDefinition, added: MethodDefinition, scope: SpaceScope, refusal: string): MethodDefinition {
+    const copy = scope === 'project';
+    // Une copie d'une méthode prête à l'emploi garde sa rubrique « Analyses », comme toute copie (BAO-22).
+    const kept = copy ? withAnalysesTabOnCopy(added, project.methodKey) : added;
+    const definition = toFormat2({ ...kept, name: copy ? copyNameFor(base.name, project.name) : base.name });
+    const issues = this.s.methods.barIssues(definition);
+    if (issues.length) throw new PosError('VALIDATION', `${refusal} : ${issues[0]!.message}`, issues);
+    return definition;
+  }
+
+  private prepareField(project: Project, field: AddedField, scope: SpaceScope): Prepared {
+    this.requireScope(project, scope);
+    const base = this.s.projects.methodOf(project);
+    const added = addFieldToMethod(base, field);
+    if (!added.definition) throw new PosError('VALIDATION', added.refusal);
+    return { definition: this.finish(project, base, added.definition, scope, 'La méthode ne peut pas recevoir ce champ'), labels: [field.label.trim()], additions: spaceAdditions(base, added.definition) };
+  }
+
+  private prepare(project: Project, ids: readonly string[], scope: SpaceScope): Prepared {
+    const unknown = ids.filter((id) => !PROJECT_SPACES.some((x) => x.id === id));
+    if (unknown.length) throw new PosError('VALIDATION', 'Cette rubrique n’existe pas dans cette version de Project OS.', unknown.map((id) => ({ path: 'spaces', message: `Rubrique inconnue : ${id}.` })));
+    this.requireScope(project, scope);
     const base = this.s.projects.methodOf(project);
     const wanted = PROJECT_SPACES.filter((x) => ids.includes(x.id) && !x.isPresent(base, project.methodKey));
     if (wanted.length === 0) throw new PosError('VALIDATION', 'Le projet a déjà cette rubrique.');
     const added = addSpaces(base, project.methodKey, ids);
     if (!added.definition) throw new PosError('VALIDATION', added.refusal);
-    const copy = scope === 'project';
-    // Une copie d'une méthode prête à l'emploi garde sa rubrique « Analyses », comme toute copie (BAO-22).
-    const kept = copy ? withAnalysesTabOnCopy(added.definition, project.methodKey) : added.definition;
-    const definition = toFormat2({ ...kept, name: copy ? copyNameFor(base.name, project.name) : base.name });
-    const issues = this.s.methods.barIssues(definition);
-    if (issues.length) throw new PosError('VALIDATION', `La méthode ne peut pas recevoir cette rubrique : ${issues[0]!.message}`, issues);
-    return { definition, labels: wanted.map((x) => x.label), additions: spaceAdditions(base, added.definition) };
+    return { definition: this.finish(project, base, added.definition, scope, 'La méthode ne peut pas recevoir cette rubrique'), labels: wanted.map((x) => x.label), additions: spaceAdditions(base, added.definition) };
   }
 
   /** Aperçu : la méthode préparée n'est pas enregistrée. */
   plan(projectId: string, ids: readonly string[], scope: SpaceScope): ProjectSpacePlan {
     const project = this.s.projects.get(projectId);
-    const { definition, labels, additions } = this.prepare(project, ids, scope);
+    return this.planOf(project, this.prepare(project, ids, scope), scope);
+  }
+
+  /** Aperçu d'un champ ajouté (D-915). Sans choix de la personne, celui proposé en premier. */
+  fieldPlan(projectId: string, field: AddedField, wanted?: SpaceScope): ProjectFieldPlan {
+    const project = this.s.projects.get(projectId);
+    const otherProjects = this.otherProjects(project);
+    const scopes = this.scopes(project, otherProjects);
+    const scope = wanted ?? scopes[0]!;
+    return { ...this.planOf(project, this.prepareField(project, field, scope), scope), scopes, scope, otherProjects };
+  }
+
+  private planOf(project: Project, { definition, labels, additions }: Prepared, scope: SpaceScope): ProjectSpacePlan {
     const methodVersion = scope === 'project' ? '1.0.0' : bumpMinor(project.methodVersion);
     const target = { ...definition, version: methodVersion };
     const plan = this.s.projectMigrations.planAgainst(project, target);
@@ -113,17 +143,25 @@ export class ProjectSpaceService {
   }
 
   add(params: { id: string; rev: number; spaces: readonly string[]; scope: SpaceScope }): { project: Project; migration: MigrationRecord } {
+    return this.move(params, (project) => this.prepare(project, params.spaces, params.scope), (labels) => `${labels.length > 1 ? 'Rubriques ajoutées' : 'Rubrique ajoutée'} : ${labels.join(', ')}.`);
+  }
+
+  addField(params: { id: string; rev: number; field: AddedField; scope: SpaceScope }): { project: Project; migration: MigrationRecord } {
+    return this.move(params, (project) => this.prepareField(project, params.field, params.scope), (labels) => `Champ ajouté depuis un projet : ${labels.join(', ')}.`);
+  }
+
+  private move(params: { id: string; rev: number; scope: SpaceScope }, prepare: (project: Project) => Prepared, note: (labels: string[]) => string): { project: Project; migration: MigrationRecord } {
     return this.s.tx(() => {
       const project = this.s.projects.get(params.id);
       requireRev(project.rev, params.rev);
       if (isProjectTrashed(project)) throw new PosError('FORBIDDEN', PROJECT_TRASHED_PHRASE);
       const teamRights = this.s.teamRightsOf?.(this.s, project.id) ?? undefined;
-      const note = ownerNote({ teamRights });
-      if (note) throw new PosError('FORBIDDEN', note);
-      const { definition, labels } = this.prepare(project, params.spaces, params.scope);
+      const refused = ownerNote({ teamRights });
+      if (refused) throw new PosError('FORBIDDEN', refused);
+      const { definition, labels } = prepare(project);
       const from = { key: project.methodKey, version: project.methodVersion };
       const draft = this.s.methods.createDraft(params.scope === 'project' ? { from, key: this.s.methods.freeUserKey(definition.name), definition } : { from, definition });
-      const published = this.s.methods.publish(draft.key, draft.version, `${labels.length > 1 ? 'Rubriques ajoutées' : 'Rubrique ajoutée'} : ${labels.join(', ')}.`);
+      const published = this.s.methods.publish(draft.key, draft.version, note(labels));
       return this.s.projectMigrations.migrate({ id: project.id, rev: params.rev, toVersion: published.version, toKey: published.key });
     });
   }

@@ -35,6 +35,8 @@ const CHECK_FIELDS: FieldDef[] = [
   { key: 'prochain_controle', label: 'Prochain contrôle', type: 'date' },
 ];
 
+const NEEDED_FIELD: FieldDef = { key: 'preuves_demandees', label: 'Nombre de preuves demandées', type: 'number', min: 1, max: 50, description: 'Preuves valables en même temps. Vide : une seule suffit.' };
+
 const requirementType = (): ObjectTypeDef => ({
   key: 'exigence',
   label: 'Exigence',
@@ -48,6 +50,7 @@ const requirementType = (): ObjectTypeDef => ({
     { key: 'detail', label: 'Détail', type: 'longtext' },
     { key: 'responsable', label: 'Responsable', type: 'person' },
     ...structuredClone(CHECK_FIELDS),
+    { ...NEEDED_FIELD },
   ],
   roles: { assignee: 'responsable', description: 'detail' },
 });
@@ -83,7 +86,7 @@ export function withRecommendedCompliance(def: MethodDefinition): MethodDefiniti
   const reused = out.objectTypes.find((t) => t.key === known);
   const checks = new Map(CHECK_FIELDS.map((f) => [f.key, f.key]));
   if (reused) {
-    for (const f of CHECK_FIELDS) {
+    for (const f of [...CHECK_FIELDS, NEEDED_FIELD]) {
       if (reused.fields.some((x) => x.key === f.key && x.type === f.type)) continue;
       const key = uniqueFieldKey(f.label, reused.fields);
       checks.set(f.key, key);
@@ -100,7 +103,7 @@ export function withRecommendedCompliance(def: MethodDefinition): MethodDefiniti
   const proofKey = addExampleType(out, proofType(reqKey), PROOF_FLOW);
   out.objectTypes.find((t) => t.key === proofKey)!.fields.find((f) => f.key === 'remplace')!.refType = proofKey;
   const block: ComplianceConfig = {
-    requirements: { typeKey: reqKey, nextCheckField: checks.get('prochain_controle')!, lastCheckField: checks.get('dernier_controle')!, everyMonthsField: checks.get('controle_mois')! },
+    requirements: { typeKey: reqKey, nextCheckField: checks.get('prochain_controle')!, lastCheckField: checks.get('dernier_controle')!, everyMonthsField: checks.get('controle_mois')!, proofsNeededField: checks.get(NEEDED_FIELD.key) ?? NEEDED_FIELD.key },
     proofs: [
       { typeKey: proofKey, requirementField: 'exigences', endField: 'valable_au', startField: 'valable_du', noticeDaysField: 'preavis_jours', fileField: 'fichier', replacesField: 'remplace' },
     ],

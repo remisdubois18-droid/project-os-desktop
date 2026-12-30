@@ -16,6 +16,7 @@ import { FIT_STYLE, fitCell, fitTable, PLAIN_FIT, PRINT_WIDTH, tableTag } from '
 // SCHEMAS (ajout) : la figure d'un schéma est dessinée ici, par l'écrivain du noyau, depuis un modèle revalidé.
 import { checkDiagram, diagramSvg, outlineEntries, type AnyDiagramModel } from '../diagrams';
 // BAO-16 (E5, ajout) : la figure d'un graphique est dessinée par l'écrivain du noyau, depuis un modèle revalidé.
+import { uncitedSpans } from './citations';
 import { liveAsBlocks, livePrintChart } from './live-flat';
 import { chartSvg, chartTable, checkChartModel, type ChartModel } from './chart-svg';
 // D-288 (Doc-A, ajout) : impression d'une version rédigée depuis ses blocs.
@@ -144,7 +145,7 @@ const PRINT_BOX: Record<'quote' | 'callout' | 'code', string> = {
 
 /** Passages échappés, mise en forme en liste blanche ; un lien s'imprime suivi de son adresse si son texte ne la dit pas. */
 function printSpans(spans: readonly PrintSpan[], cell: (text: string) => string): string {
-  return spans
+  return uncitedSpans(spans)
     .map((s) => {
       const text = String(s.text);
       const shown = s.kind === 'link' && s.href !== undefined && s.href !== text ? `${text} (${s.href.replace(/^mailto:/, '')})` : text;

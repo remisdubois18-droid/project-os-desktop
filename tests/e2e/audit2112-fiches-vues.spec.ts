@@ -85,7 +85,7 @@ test('audit du 21/12, fiches et vues : erreur au champ, création, références,
     await expect(dialog).toBeHidden();
     await expect(page.getByText('« Commande du matériel » créé sans responsable ni date (A-1)')).toBeVisible();
     await shot(page, 'audit2112-fiches-02-creation');
-    await page.getByRole('button', { name: 'Compléter' }).click();
+    await page.getByRole('button', { name: 'Compléter', exact: true }).click();
     await expect(page.getByRole('dialog', { name: /Commande du matériel/ })).toBeVisible();
     await echeance.fill(jour(3));
     await enregistrerEtFermer(dialog);

@@ -46,7 +46,7 @@ const TABLES_FIGEES = [
   'meeting_minutes_choice', 'meeting_minutes_drafts', 'meeting_participants', 'meeting_proposals', 'meeting_private_notes', 'meeting_session_log', 'meeting_unsaved_copies', 'meeting_session_mark_refusals', 'meeting_spoken_marks', 'message_templates', 'method_draft_archive',
   'method_versions', 'migration_resolutions', 'milestone_decisions', 'packs_versions', 'people', 'people_aliases', 'people_cited', 'people_distinct', 'people_skills',
   'project_baselines', 'project_migrations', 'project_phases', 'project_relays', 'project_signers', 'project_templates', 'work_templates', 'template_versions', 'projects', 'proposals',
-  'provider_answers', 'provider_configs', 'provider_data_consents', 'provider_data_settings', 'provider_fills', 'provider_formula_runs', 'provider_reading_access', 'provider_reading_log',
+  'provider_reading_proposals', 'provider_answers', 'provider_configs', 'provider_data_consents', 'provider_data_settings', 'provider_fills', 'provider_formula_runs', 'provider_project_rules', 'provider_reading_access', 'provider_reading_log',
   'provider_runs', 'provider_tests', 'provider_verifications', 'recording_audio_purges', 'recording_captures', 'recording_consents', 'recording_excerpts',
   'recording_extractions', 'recording_retention_runs', 'recording_settings',   'recording_transcripts', 'recordings',
   'ref_counters', 'rule_fired', 'rule_runs', 'rule_settings',     'ui_preferences', 'ui_unsaved_copies', 'ui_drafts',
@@ -57,6 +57,7 @@ const TABLES_FIGEES = [
   'suppliers_cards', // D-786
   // Vagues D-258 et D-259 (intégration D-260).
   'flows', 'flow_runs', 'flow_due', 'flow_times', // D-603, D-705
+  'plan_studies', // D-1050 : études du planning.
   'runsheets', 'runsheet_steps', // D-789 : déroulés heure par heure.
   'form_defs', 'form_receipts', // D-702 : formulaires à remplir sans Project OS.
   'personal_reminders', // D-602 : rappels posés par la personne ; note retirée de l'export.
@@ -68,6 +69,8 @@ const TABLES_FIGEES = [
   'connector_writeback', 'connector_writeback_sends',
   // D-586 : clés du coffre de ce poste encore à retirer après un effacement.
   'connector_secrets_to_forget',
+  // D-1020 : dernière lecture, dernière erreur et surveillance des connexions, propres au poste.
+  'connector_checks',
   // ATQ-02 (audit du 21/12/2026) : marque « venu d'Internet » d'une version de modèle, propre au poste.
   'template_origin_marks',
   // Corbeille commune (D-326) : trace minimale des suppressions définitives.
@@ -75,13 +78,15 @@ const TABLES_FIGEES = [
   // Audit du 2026-12-11 (FUN-02, FUN-03, FUN-08) : demandes, programmes, classement des projets, arbitrages.
   'portfolio_arbitration_projects', 'portfolio_arbitrations', 'portfolio_programs', 'portfolio_project_class', 'portfolio_request_decisions',
   'portfolio_request_scores', 'portfolio_requests', 'portfolio_selections', 'portfolio_reports',
-  'portfolio_goals', 'portfolio_goal_projects', 'portfolio_goal_measures',
+  'portfolio_goals', 'portfolio_goal_projects', 'portfolio_goal_measures', 'portfolio_goal_gains',
+  // D-1062 à D-1064 : périodes sans mise en production et types comptés, propres au poste.
+  'portfolio_freezes', 'portfolio_freeze_projects', 'portfolio_release_types',
   // BAO-4, relance D-264 R-c1 (passage borné) : réglage de la validation des temps et visas, propres au poste.
   'timesheets_review_settings', 'timesheets_visas',
   // Ma journée (D-562, D-563), propre au poste.
-  'myday_plan', 'myday_tasks', 'myday_timer',
+  'myday_follows', 'myday_plan', 'myday_tasks', 'myday_timer',
   // FDP-09 (D-469) : durées de conservation et fichiers d'un effacement interrompu, propres au poste.
-  'retention_announcements', 'retention_holds', 'retention_reports', 'retention_rule', 'trash_pending_files',
+  'retention_announcements', 'retention_holds', 'retention_reports', 'retention_rule', 'trash_files', 'trash_pending_files',
   // D-485 : dossier de chaque projet sur ce poste.
   'project_folders',
   'project_folder_asides', 'project_folder_drawings', 'project_folder_files', 'project_folder_minutes', 'project_folder_move_files', 'project_folder_moves', 'project_folder_removals', 'project_folder_traces',
@@ -101,6 +106,8 @@ const TABLES_FIGEES = [
   'team_review_kept', 'team_review_read', 'team_review_redone',
   // D-618 : avis de l'équipe.
   'team_notices_seen',
+  // D-1084 : texte reconnu sur les scans.
+  'search_scans',
   // D-544 : taux d'un projet partagé, notes et taux fermés pour leurs lecteurs.
   'resources_project_rates', 'sealed_keys', 'sealed_notes', 'sealed_rates', 'team_shown_notes', 'team_drawn_keys',
 ];
@@ -110,6 +117,7 @@ const TABLES_FIGEES = [
  * la sauvegarde complète les garde. Elles n'ont donc aucune colonne à classer ici.
  */
 const HORS_EXPORT: Record<string, string> = {
+  provider_reading_proposals: 'changements proposés par l’application Claude ou ChatGPT et pas acceptés (D-1141)',
   team_self: 'place de cet ordinateur dans l’équipe, et sa demande d’entrée (D-533)',
   team_acts: 'actes signés de l’équipe reçus ici : ils se reçoivent de nouveau, jamais d’un export (D-533)',
   team_invitations: 'invitations faites sur ce poste, avec leur code (D-533)',
@@ -122,9 +130,11 @@ const HORS_EXPORT: Record<string, string> = {
   template_versions: 'versions précédentes des modèles, propres au poste (D-738) ; la sauvegarde complète les garde',
   myday_tasks: 'tâches personnelles, propres au poste (D-563) ; la sauvegarde complète les garde',
   myday_plan: 'plan du jour, propre au poste (D-563) ; la sauvegarde complète le garde',
+  myday_follows: 'fiches suivies, propres au poste (D-1105) ; la sauvegarde complète les garde',
   myday_timer: 'minuteur en cours, propre au poste (D-562) ; la sauvegarde complète le garde',
   ui_unsaved_copies: 'saisies mises à l’abri avant le verrouillage de l’espace, propres au poste (FDP-04, audit du 21/12/2026) ; la sauvegarde complète les garde',
   ui_drafts: 'brouillons de documents et de méthodes gardés pendant l’écriture, propres au poste (relecture de la version 2) ; la sauvegarde complète les garde',
+  search_scans: 'texte reconnu sur les scans, propre au poste (D-1084) : relu dans les fichiers ; la sauvegarde complète le garde',
   stored_contents: 'empreintes des contenus gardés par l’application (D-500) : refaites par les lignes qui les citent',
   event_chain: 'empreintes chaînées du Journal propres au poste (D-397) : recalculées sur le poste qui reçoit',
   document_origin_marks: 'marque « venu d’Internet » relevée à l’import sur ce poste (SEC-N17, D-377) : un autre poste juge lui-même un document reçu',
@@ -151,7 +161,9 @@ const HORS_EXPORT: Record<string, string> = {
   project_files_aside: 'fichiers de cette suite restés sur ce poste (D-485)',
   project_takes_begun: 'reprises de dossier commencées sur ce poste et pas finies (D-485)',
   project_folder_traces: 'nom du dossier qu’avait le projet sur ce poste, laissé par une sauvegarde (D-485)',
+  connector_checks: 'dernière lecture, dernière erreur et empreintes des connexions de ce poste (D-1020)',
   connector_secrets_to_forget: 'noms techniques de clés du coffre de ce poste, à retirer après un effacement, sans aucun secret (D-586)',
+  trash_files: 'pièces retirées, gardées dans la corbeille de cet ordinateur (D-1031) ; la sauvegarde complète les garde',
   trash_pending_files: 'fichiers d’un effacement interrompu, encore à retirer de ce poste (FDP-09)',
   team_scopes: 'projets que ce poste échange avec l’équipe (D-532)',
   team_writer: 'identité sous laquelle ce poste écrit dans l’équipe (D-532)',
@@ -508,6 +520,17 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     undone_at: DATE,
   },
   // D-603 : automatismes (`spec` : personnes citées, constante de l'aide ; textes repris par le remplacement général).
+  // D-1050 : études du planning ; leur contenu n'a que des dates, des liens et des identifiants.
+  plan_studies: {
+    id: ID,
+    project_id: ID,
+    kind: ETAT,
+    name: libre('nom de l’étude, saisi'),
+    content: technique('dates essayées, liens et identifiants (`variantContentSchema`, `chanceContentSchema`) ; aucun texte saisi'),
+    rev: REV,
+    created_at: DATE,
+    updated_at: DATE,
+  },
   // D-789 : déroulés (`assignee` et `decided_by` : personnes, constantes de l'aide).
   runsheets: {
     id: ID,
@@ -661,6 +684,9 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     program_id: ID,
     title: libre('objectif, saisi'),
     kind: ETAT,
+    source: ETAT,
+    gain_planned: NOMBRE,
+    gain_unit: libre('unité du gain, saisie'),
     unit: libre('unité de la mesure, saisie'),
     start_value: NOMBRE,
     target_value: NOMBRE,
@@ -673,6 +699,10 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
   },
   portfolio_goal_projects: { goal_id: ID, project_id: ID },
   portfolio_goal_measures: { goal_id: ID, measured_on: DATE, value: NOMBRE, note: libre('remarque sur la mesure, saisie') },
+  portfolio_goal_gains: { goal_id: ID, gained_on: DATE, amount: NOMBRE, note: libre('remarque sur le gain, saisie') },
+  portfolio_freezes: { id: ID, title: libre('nom de la période, saisi'), reason: libre('raison de la période, saisie'), starts_on: DATE, ends_on: DATE, scope: ETAT, created_at: DATE, updated_at: DATE, rev: REV },
+  portfolio_freeze_projects: { freeze_id: ID, project_id: ID },
+  portfolio_release_types: { type_key: technique('clé d’un type de la méthode'), counted: ETAT },
   portfolio_selections: {
     id: ID,
     name: libre('nom de l’essai, saisi'),
@@ -771,6 +801,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     project_id: ID,
     meeting_type: technique('type de la réunion, clé de la méthode'),
     general_notes: libre('notes générales de la réunion, saisies'),
+    briefing: libre('texte de la page à lire avant la réunion, saisi (D-1072)'),
     updated_at: DATE,
     modality: technique('modalité de la réunion : en salle, à distance ou hybride'),
     series_id: ID,
@@ -917,7 +948,15 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     app: ETAT,
     projects: technique('identifiants de projets (JSON)'),
     classes: technique('données ouvertes (JSON, liste fermée)'),
+    propose: ETAT,
     at: DATE,
+  },
+  // Règles de l'IA d'un projet (D-1010 à D-1012) : les mots toujours masqués sont saisis par la personne.
+  provider_project_rules: {
+    project_id: ID,
+    online_forbidden: ETAT,
+    always_preview: ETAT,
+    updated_at: DATE,
   },
   provider_reading_log: {
     id: ID,
@@ -1085,7 +1124,7 @@ describe('inventaire fermé de l’export anonymisé (R5)', () => {
       doc_review_reviewers: { given_as: ['delegations[].holder'] },
       flows: { spec: ['only[].name', 'then[].name', 'otherwise[].name'] },
       automation_buttons: { steps: ['steps[].name'] },
-      board_views: { config: ['filter.people[]'] },
+      board_views: { config: ['filter.people[]', 'filter.rules.groups[].rules[].people[]'] },
       portfolio_arbitrations: {
         inputs: [
           'workload.result.resource',
@@ -1098,7 +1137,7 @@ describe('inventaire fermé de l’export anonymisé (R5)', () => {
           'workload.result.options[].writes[].parts.after[].resource',
         ],
       },
-      ui_preferences: { data: ['searches[].person.name'] },
+      ui_preferences: { data: ['searches[].person.name', 'lists.*.saved[].display.filter.people[]', 'lists.*.saved[].display.filter.rules.groups[].rules[].people[]', 'colors[].rules.groups[].rules[].people[]'] },
     });
     expect(treated('doc_review_reviewers', 'reviewer_account_id')).toEqual(['identifiant de compte']);
     expect(treated('doc_review_circuits', 'created_by_actor_id')).toEqual(['identifiant de compte']);

@@ -1,0 +1,64 @@
+/**
+ * Boutons « Annuler » et « Rétablir » d'un éditeur, avec Ctrl+Z et Ctrl+Y (D-1109). Dans un champ de saisie, le raccourci reste celui du
+ * champ : il défait la frappe. Une fenêtre ouverte par-dessus l'éditeur garde aussi le clavier pour elle.
+ */
+import { useEffect, useRef, useState } from 'react';
+import { Sign } from '../icons';
+import { Button, topModal } from '../ui';
+import { canRedo, canUndo, type History, type UndoStep } from './undo-history';
+import './undo.css';
+
+const TYPING = 'input:not([type="checkbox"]):not([type="radio"]), textarea, [contenteditable="true"]';
+
+export function UndoButtons({ history, onStep, disabled = false, compact = false, className }: {
+  history: History<unknown>;
+  onStep: (step: UndoStep) => void;
+  disabled?: boolean;
+  /** Dessins seuls : l'écran a déjà un bouton « Annuler » qui le ferme. */
+  compact?: boolean;
+  className?: string;
+}) {
+  const group = useRef<HTMLSpanElement>(null);
+  const [said, setSaid] = useState({ text: '', turn: 0 });
+  const can = { undo: canUndo(history), redo: canRedo(history) };
+  const step = (kind: UndoStep) => {
+    if (disabled || !can[kind]) return;
+    onStep(kind);
+    setSaid((s) => ({ text: kind === 'undo' ? 'Dernière modification annulée.' : 'Modification rétablie.', turn: s.turn + 1 }));
+  };
+  const latest = useRef(step);
+  useEffect(() => {
+    latest.current = step;
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const key = e.key.toLowerCase();
+      const isRedo = (key === 'y' && !e.shiftKey) || (key === 'z' && e.shiftKey);
+      if (key !== 'z' && !isRedo) return;
+      const here = group.current;
+      if (!here || !here.checkVisibility() || here.closest('fieldset:disabled')) return;
+      if (e.target instanceof Element && e.target.closest(TYPING)) return;
+      const top = topModal() ?? [...document.querySelectorAll('[role="dialog"]')].at(-1);
+      if (top && !top.contains(here)) return;
+      e.preventDefault();
+      latest.current(isRedo ? 'redo' : 'undo');
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+  const size = compact ? { size: 'sm' as const, variant: 'ghost' as const } : { size: 'sm' as const };
+  return (
+    <span className={`undo-pair ${className ?? ''}`.trim()} role="group" aria-label="Annuler ou rétablir" ref={group}>
+      <Button {...size} disabled={disabled} atEdge={!can.undo} aria-label="Annuler la dernière modification" title="Annuler la dernière modification (Ctrl+Z)" onClick={() => step('undo')}>
+        <Sign kind="undo" /> {!compact && 'Annuler'}
+      </Button>
+      <Button {...size} disabled={disabled} atEdge={!can.redo} aria-label="Rétablir la modification annulée" title="Rétablir la modification annulée (Ctrl+Y)" onClick={() => step('redo')}>
+        <Sign kind="redo" /> {!compact && 'Rétablir'}
+      </Button>
+      <span className="sr-only" role="status">
+        <span key={said.turn}>{said.text}</span>
+      </span>
+    </span>
+  );
+}

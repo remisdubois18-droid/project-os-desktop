@@ -11,6 +11,7 @@ import type {
   DependencyOverview,
   DependencyTarget,
   PortfolioOverview,
+  ProjectShiftTrial,
   SharedCapacity,
   SharedWorkload,
   WorkloadScenarioRequest,
@@ -39,6 +40,9 @@ import { editionsOutOfProgress } from '../../../core/reports/edition-progress';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, type PeopleDirectorySource } from '../../../core/people';
 import { NO_ASSIGNMENTS_SOURCE, RESOURCE_ASSIGNMENTS_SERVICE, type ResourceAssignmentsSource } from '../../../core/resources';
 import { NO_REMAINING_SOURCE, TIMESHEETS_REMAINING_SERVICE, type WorkloadRemainingSource } from '../../../core/timesheets';
+import { brokenEdges, loadChange, shiftProjectItems } from '../../../core/portfolio/project-shift';
+import { computeRoadmapRow } from '../../../core/portfolio/roadmap';
+import { levelShared } from '../../../core/portfolio/shared-leveling';
 import { simulateWorkloadScenario, type WorkloadScenarioBase } from '../../../core/portfolio/workload-scenario';
 import { NO_CAPACITIES_SOURCE, RESOURCE_CAPACITIES_SERVICE, type ResourceCapacitiesSource } from '../../../core/resources';
 import { dbStamp } from '../../db/sqlite';
@@ -910,10 +914,10 @@ export class PortfolioService {
   }
 
   /** Charge partagée : projets retenus par le filtre et tous leurs objets vivants (`seenProjects`). */
-  workload(period: WorkloadPeriodKind, includeClosed: boolean, scenario?: WorkloadScenarioRequest): SharedWorkload {
+  workload(period: WorkloadPeriodKind, includeClosed: boolean, scenario?: WorkloadScenarioRequest, level?: { resource: string; unit: string }): SharedWorkload {
     // PERF-N03 : sans simulation, résultat gardé par période tant que la base et le jour du poste n'ont pas changé ; les
     // entrées (projets vus, éléments lus, affectations, restes, jours, personnes) sont communes aux périodes.
-    if (!scenario) {
+    if (!scenario && !level) {
       const day = toIsoDate(new Date(this.s.now()));
       return this.keep(`workload|${period}|${includeClosed}|${day}|${this.s.today()}`, () => {
         // Entrées communes aux périodes : `period` n'y est pas lu (il est passé à part au calcul).
@@ -925,7 +929,7 @@ export class PortfolioService {
     const shared = computeSharedWorkload(base.projects, period, base.capacities, includeClosed, base.days, base.people, base.asOf);
     // Mandat D-288, tranche l4-2 (L4.9-b, c, d, f, EXT-C-b) : simulation en mémoire, sur les mêmes entrées (seuls projets vus, seuls éléments lus) ;
     // aucune écriture, aucun événement : la charge partagée actuelle est la réponse, la simulation s'y ajoute.
-    return { ...shared, scenario: simulateWorkloadScenario(base, scenario, shared) };
+    return { ...shared, ...(scenario ? { scenario: simulateWorkloadScenario(base, scenario, shared) } : {}), ...(level ? { leveling: levelShared(base, level, shared) } : {}) };
   }
 
   /**
@@ -960,6 +964,41 @@ export class PortfolioService {
     }
     // BAO-4 (relance 6, R5-D1 b) : jour **local** du poste, comme le départ du reste à faire de l'onglet « Charge » (règle du retard, D-264 q. 4).
     return { projects, period, capacities: this.capacities(), includeClosed, days: this.workDays(), people, asOf: toIsoDate(new Date(this.s.now())), links };
+  }
+
+  /** D-1052 : un projet `days` jours plus tard, comparé à l'état actuel sur les mêmes entrées. Lecture seule. */
+  tryShift(today: string, projectId: string, days: number, includeClosed: boolean): ProjectShiftTrial {
+    const cache = this.readCache();
+    const base = this.workloadBase('week', includeClosed, false);
+    const input = base.projects.find((p) => p.project.id === projectId);
+    if (!input) throw new PosError('NOT_FOUND', 'Ce projet n’est pas dans la feuille de route.');
+    const ctx = this.edgeContext(cache, today);
+    const shifted = shiftProjectItems(input.def, input.items, days, today, (item) => ctx.calendarOf!({ item, def: input.def, project: input.project }));
+    const moved = new Map(shifted.items.map((i) => [i.id, i]));
+    const links = this.ownedLinks(this.selected(cache, includeClosed).map((p) => p.id));
+    cache.ensureItems(links.flatMap((l) => [l.fromId, l.toId]));
+    const tried: EdgeContext = {
+      ...ctx,
+      item: (id) => {
+        const found = ctx.item(id);
+        const copy = moved.get(id);
+        return found && copy ? { ...found, item: copy } : found;
+      },
+    };
+    const load = (projects: WorkloadScenarioBase['projects']) => computeSharedWorkload(projects, 'week', base.capacities, includeClosed, base.days, base.people, base.asOf);
+    const spanOf = (items: readonly Item[]) => computeRoadmapRow({ project: input.project, def: input.def, items, phases: null, dependencyConflicts: 0 }, today).span;
+    return {
+      projectId,
+      days,
+      before: spanOf(input.items),
+      after: spanOf(shifted.items),
+      moved: shifted.moved,
+      held: shifted.held,
+      past: shifted.past,
+      unread: shifted.unread,
+      ...brokenEdges(buildEdges(links, ctx, today), buildEdges(links, tried, today)),
+      ...loadChange(load(base.projects), load(base.projects.map((p) => (p === input ? { ...p, items: shifted.items } : p)))),
+    };
   }
 
   /** Jours d'un projet tenu par un prêt (CAL-l) : `undefined` si ce poste ne le tient pas ainsi ; `null` si la copie est illisible (jours du calendrier, jamais ceux de l'espace). */

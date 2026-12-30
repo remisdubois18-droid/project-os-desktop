@@ -3,7 +3,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { PAGE_STARTERS } from '../../../core/documents/page-docx';
 import type { NativeEditBlock, NativePictureInput } from '../../../core/contracts/api/documents-native';
 import { typesWithTrait } from '../../../core/domain/method-model';
-import { call } from '../../api/client';
+import { call, withBatch } from '../../api/client';
 import { Sign } from '../../components/icons';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
@@ -36,6 +36,7 @@ export function NewPageDialog({ ctx, folders, folderId, onClose, onDone }: { ctx
   const [wantedFolder, setWantedFolder] = useState(folderId ?? '');
   // Dossier supprimé pendant la saisie : la page se crée hors dossier, le choix le montre.
   const folder = folders.some((f) => f.id === wantedFolder) ? wantedFolder : '';
+  const [common, setCommon] = useState(false);
   const { run, error, busy } = useRunner();
   const templates = useWorkTemplates('page');
   const startingPage = async (): Promise<{ blocks?: NativeEditBlock[]; pictures?: NativePictureInput[] }> => {
@@ -67,7 +68,11 @@ export function NewPageDialog({ ctx, folders, folderId, onClose, onDone }: { ctx
     try {
       const doc = await run(async () => {
         const page = await startingPage();
-        return call('documents.createPage', { projectId: ctx.project.id, typeKey, title: title.trim(), ...page, ...(folder ? { folderId: folder } : {}) });
+        return withBatch(async (step) => {
+          const made = await step('documents.createPage', { projectId: ctx.project.id, typeKey, title: title.trim(), ...page, ...(folder ? { folderId: folder } : {}) });
+          if (common) await step('documents.setCommon', { documentId: made.item.id, common: true });
+          return made;
+        });
       }, 'Page créée');
       if (doc) onDone(doc.item.id);
     } finally {
@@ -157,6 +162,9 @@ export function NewPageDialog({ ctx, folders, folderId, onClose, onDone }: { ctx
             </select>
           </FormField>
         )}
+        <label className="checkbox">
+          <input type="checkbox" checked={common} onChange={(e) => setCommon(e.target.checked)} /> Montrer cette page dans tous les projets
+        </label>
         <p className="muted small">La page est un fichier Word rangé avec les documents du projet : elle s’ouvre aussi sans Project OS.</p>
       </form>
     </Modal>

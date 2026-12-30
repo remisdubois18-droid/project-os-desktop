@@ -20,12 +20,15 @@ const LAST_OF_0_9_1: Readonly<Record<string, number>> = {
 /** Ce que chaque évolution ajoute aux tables portées par un fichier : colonnes par table, ou `table` pour une table entière. */
 export const ADDED_SINCE: Readonly<Record<string, Readonly<Record<string, readonly string[] | 'table'>>>> = {
   'core.0025_item_scheduling': { items: ['constraint_type', 'constraint_date', 'deadline'] },
+  'core.0027_item_plan_rank': { items: ['plan_rank'] },
   'meetings.0014_agenda_plan': {
     meeting_agenda: ['duration_min', 'presenter', 'purpose', 'outcome', 'carried_from'],
     meeting_details: ['series_id', 'series_unit', 'series_interval', 'series_origin'],
   },
+  'meetings.0015_briefing': { meeting_details: ['briefing'] },
   'documents.0009_dossiers': { document_folders: 'table', document_shelves: 'table' },
   'documents.0010_depart': { document_versions: ['made_from'] },
+  'documents.0015_pages_communes': { document_details: ['common_at'] },
   'boards.0010_look': { board_card_covers: 'table', board_column_looks: 'table', board_views: 'table' },
   'boards.0011_extra_boards': { board_extra: 'table' },
   'comments.0002_place': { card_comments: ['version_id', 'place_page', 'place_x', 'place_y'] },
@@ -35,6 +38,8 @@ export const ADDED_SINCE: Readonly<Record<string, Readonly<Record<string, readon
   'forms.0001_init': { form_defs: 'table', form_receipts: 'table' },
   'flows.0003_times': { flow_times: 'table' },
   'runsheets.0001_init': { runsheets: 'table', runsheet_steps: 'table' },
+  'providers.0015_regles_ia_du_projet': { provider_project_rules: 'table' },
+  'whatif.0001_etudes': { plan_studies: 'table' },
 };
 
 const ID = /^([a-z]+)\.(\d{4})_/;

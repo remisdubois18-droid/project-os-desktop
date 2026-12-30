@@ -18,7 +18,7 @@ import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { withRecommendedProcurement } from '../../src/core/procurement/recommended';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
-import { nouveauProjet } from './helpers/espaces';
+import { nouveauProjet, plusDeChamps } from './helpers/espaces';
 import { passerCommande } from '../helpers/achats';
 
 const eur = (s: string) => new RegExp(s.replace(' ', '\\s') + (s.includes(',') ? '' : ',00') + '\\s€');
@@ -89,6 +89,7 @@ test('facture payée saisie dans « Marchés et achats », relue dans l’onglet
   await dialog.getByLabel('Titre').fill('Facture payée');
   await dialog.getByLabel('Montant').fill('2000');
   await dialog.getByLabel('Date', { exact: true }).fill('2026-11-05');
+  await plusDeChamps(dialog);
   await dialog.getByLabel('Date de paiement').fill('2027-01-10');
   await dialog.getByLabel('Ligne budgétaire').selectOption(line.id);
   await dialog.getByRole('button', { name: 'Créer' }).click();

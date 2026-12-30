@@ -222,6 +222,7 @@ test('images du guide : les réglages du Studio', async () => {
     // 3. Le formulaire d'un document : ses deux sections, dont une ouverte, où chaque champ choisit sa place.
     await page.getByRole('button', { name: /^Document/ }).click();
     await onglet('Formulaire').click();
+    await page.locator('summary').filter({ hasText: 'Régler les sections sans glisser' }).click();
     await page.locator('summary').filter({ hasText: 'Section Suivi' }).click();
     await expect(page.getByLabel('Section du champ Échéance')).toHaveValue('suivi');
     await caler(page.getByRole('form', { name: 'Ajouter une section — Document' }), 24, 'end');

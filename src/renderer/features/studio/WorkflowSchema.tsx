@@ -16,6 +16,8 @@ export interface SchemaEdit {
   onAdd(from: string, to: string): void;
   /** Garde la place des cases (D-686). */
   onPlace(places: ReadonlyMap<string, DrawingPlace>): void;
+  /** Nom changé sur la case (D-913). */
+  onRename?(key: string, label: string): void;
   /** Rend le rangement automatique. */
   onArrange(): void;
   /** Statuts libres : déclare des passages, pour les dessiner. */
@@ -183,7 +185,7 @@ export function WorkflowSchema({ workflow: w, roles, edit }: { workflow: Workflo
           workflow={w}
           roles={roles}
           picked={from}
-          {...(declared ? { edit: { onOpen: edit.onOpen, onPick: (key: string) => setPicked((k) => (k === key ? null : key)), onPlace: place, onLink: link } } : {})}
+          {...(declared ? { edit: { onOpen: edit.onOpen, onPick: (key: string) => setPicked((k) => (k === key ? null : key)), onPlace: place, onLink: link, ...(edit.onRename && { onRename: edit.onRename }) } } : {})}
         />
       )}
       {declared && shape === 'drawing' && (

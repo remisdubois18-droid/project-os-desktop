@@ -12,6 +12,7 @@ import { Button } from '../../components/ui';
 import { tooLongPaste } from '../projects/tasks/add-titles';
 import { addPhrase, NEEDS_PROJECT, needsProject, partOf } from './add-phrase';
 import type { MyWork } from './data';
+import { Dictation } from './Dictation';
 import { QuickAddRead } from './QuickAddRead';
 
 export function QuickAdd({ work, people, today, onOpen }: { work: MyWork; people: readonly string[]; today: string; onOpen: (projectId: string, itemId: string) => void }) {
@@ -78,8 +79,9 @@ export function QuickAdd({ work, people, today, onOpen }: { work: MyWork; people
         <Button type="submit" size="sm" disabled={!read.title}>
           Ajouter
         </Button>
+        <Dictation onText={(said) => { setText((t) => [t.trim(), said].filter(Boolean).join(' ').slice(0, 500)); input.current?.focus(); }} />
       </div>
-      <QuickAddRead id="quick-add-read" text={text} read={read} onRefuse={(words) => { setRefused([...refused, words]); input.current?.focus(); }} />
+      <QuickAddRead id="quick-add-read" text={text} read={read} today={today} onRefuse={(words) => { setRefused([...refused, words]); input.current?.focus(); }} />
     </form>
   );
 }

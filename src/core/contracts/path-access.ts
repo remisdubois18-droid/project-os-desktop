@@ -40,7 +40,7 @@ export const PATH_GRANT_TTL_MS = 2 * 60 * 60 * 1000;
 export const PATH_GRANT_MAX_MS = 8 * 60 * 60 * 1000;
 
 /** Méthodes du processus principal qui rendent un chemin choisi par la personne (fenêtres du système). */
-export const PATH_CHOICE_METHODS = ['shell.chooseFile', 'shell.chooseSaveFile', 'shell.chooseSaveTarget', 'shell.chooseDirectory', 'shell.confirmPath'] as const;
+export const PATH_CHOICE_METHODS = ['shell.chooseFile', 'shell.chooseFiles', 'shell.chooseSaveFile', 'shell.chooseSaveTarget', 'shell.chooseDirectory', 'shell.confirmPath'] as const;
 
 const R = 'read' as const;
 const W = 'write' as const;
@@ -103,6 +103,7 @@ export const GUARDED_PATH_PARAMS: Readonly<Record<string, Readonly<Record<string
   'documents.exportDashboard': { targetPath: W },
   'documents.exportDiagram': { targetPath: W },
   'documents.exportDiagramPng': { targetPath: W },
+  'documents.exportGanttPdf': { targetPath: W },
   'documents.exportMethod': { targetPath: W },
   'documents.exportNative': { targetPath: W },
   'documents.exportOfficeFile': { targetPath: W },
@@ -155,6 +156,7 @@ export const GUARDED_PATH_PARAMS: Readonly<Record<string, Readonly<Record<string
   'cardfile.add': { sourcePath: R },
   'meetings.addAttachment': { sourcePath: R },
   'meetings.exportMinutes': { targetPath: W },
+  'meetings.exportBriefing': { targetPath: W },
   'recordings.importAudio': { sourcePath: R },
   'recordings.importTranscript': { sourcePath: R },
   'providers.transcribe': { localWavPath: R },
@@ -163,12 +165,17 @@ export const GUARDED_PATH_PARAMS: Readonly<Record<string, Readonly<Record<string
   'form.readResponse': { filePath: R },
   'form.acceptResponse': { filePath: R },
   'form.exportFile': { targetPath: W },
+  'visits.exportSheet': { targetPath: W },
+  'visits.readNotes': { filePath: R },
+  'visits.importNotes': { filePath: R },
+  'myday.exportPage': { targetPath: W },
   'survey.importResponse': { filePath: R },
   'survey.exportForm': { targetPath: W },
   'survey.exportResponses': { targetPath: W },
   'survey.exportResults': { targetPath: W },
   'survey.writeResponseFile': { targetPath: W },
   'report.exportDeck': { targetPath: W },
+  'report.followWrite': { targetPath: W },
   'report.exportPdf': { targetPath: W },
   'report.exportWord': { targetPath: W },
   'analysis.exportPdf': { targetPath: W },
@@ -214,6 +221,7 @@ export const GUARDED_PATH_PARAMS: Readonly<Record<string, Readonly<Record<string
  * reprises dans `docs/decisions/D-425.md`.
  */
 export const UNGUARDED_PATH_PARAMS: Readonly<Record<string, string>> = {
+  'shell.chooseFiles': 'chemin proposé à la fenêtre du système (`defaultPath`), rien n’est lu',
   'shell.chooseFile': 'chemin proposé à la fenêtre du système (`defaultPath`), rien n’est lu',
   'shell.chooseSaveFile': 'chemin proposé à la fenêtre du système (`defaultPath`), rien n’est écrit',
   'shell.chooseSaveTarget': 'chemin proposé à la fenêtre du système (`defaultPath`), rien n’est écrit',

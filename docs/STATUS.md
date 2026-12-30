@@ -30,7 +30,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | UC-15 | Cockpit | vérifié (Linux) | `cockpit.spec.ts`, `phases.spec.ts`, `risks.spec.ts` |
 | UC-16 | Actions multi-vues | vérifié (Linux) | `meetings.spec.ts` (étape 7 : même action dans Actions, Kanban, Planning et Calendrier), `t4-archiver-cartes.spec.ts`, `kanban-scroll.spec.ts` (défilement pendant un glisser), `d555-tableau-planning.spec.ts`, `d557-calendrier-barres.spec.ts`, `d558-plan-equipe.spec.ts`, `d709-preparer-clore-sprint.spec.ts`, `d780-deploiement.spec.ts` (déploiement par vagues, parent à terminer ; D-779 à D-781) |
 | UC-17 | Risques, RAID (hypothèses, dépendances) | vérifié (Linux), sur les méthodes fournies simple et par phases (D-352) | `view-columns.spec.ts`, `risks.spec.ts`, `d335-raid-mep.spec.ts`, `d352-methodes-fournies-parcours.spec.ts`, `d773-achats-recus-payes.spec.ts` |
-| UC-18 | Budget, achats, ressources | vérifié (Linux) ; marchés et achats dans la Méthode par phases fournie (D-352), budget sur méthode configurée | `budget-import.spec.ts`, `finance.spec.ts`, `finance-capacity-unit.spec.ts`, `d352-methodes-fournies-parcours.spec.ts` |
+| UC-18 | Budget, achats, ressources | vérifié (Linux) ; marchés et achats dans la Méthode par phases fournie (D-352), budget sur méthode configurée ; TVA gérée au choix du projet, montants en HT ou en TTC (D-1150 à D-1154) | `budget-import.spec.ts`, `finance.spec.ts`, `finance-capacity-unit.spec.ts`, `d352-methodes-fournies-parcours.spec.ts`, `d1150-tva.spec.ts` |
 | UC-19 | Changement majeur | vérifié (Linux), coût dans les références compris | `fin-b1-cout-references.spec.ts`, `baselines.spec.ts`, `baselines-cost.spec.ts` |
 | UC-20 | Valider un jalon | vérifié (Linux) ; éléments restés ouverts d’une étape passée comptés et reportables (D-366) | `mandat-l2-preuve-jalon.spec.ts`, `bao26-jalons.spec.ts`, `b6-jalons-livrables.spec.ts` |
 | UC-21 | Portefeuille | vérifié (Linux) | `portfolio.spec.ts`, `history-amont.spec.ts`, `portfolio-export-vsdx.spec.ts` |
@@ -53,7 +53,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | UC-38 | Extensions | vérifié (Linux), code isolé compris (bac à sable réel, compte non root) ; « éditeur vérifié » réservé aux clés approuvées, empreinte approuvée à l’installation (D-378) | `fin-b2-extension-isolee.spec.ts`, `extensions.spec.ts`, `extension-origin.spec.ts` |
 | UC-39 | Connecteurs | vérifié (Linux) ; Microsoft 365 contre un Microsoft simulé : connexion sans copier d’adresse, réunion Teams, dépôt et reprise OneDrive/SharePoint, tâches Planner reprises comme actions (D-358) — jamais essayé sur un vrai compte | `connectors-sources.spec.ts`, `connectors.spec.ts`, `connectors-webdav.spec.ts`, `conn-glpi.spec.ts`, `conn-m365-ecrans.spec.ts`, `d358-m365-suite.spec.ts` |
 | UC-40 | Fournisseurs | vérifié (Linux) sur serveur simulé | `fin-b2-fournisseurs.spec.ts`, `providers.spec.ts`, `vault.spec.ts` |
-| UC-41 | Assistants IA | vérifié (Linux) sur serveur simulé ; Claude branché (D-318), changements proposés validés un par un (D-324) ; masquage mesuré, rappel 100 % sur 387 cas (77,3 % avant), aperçu exigé avant tout envoi (D-344, `docs/qualite/MESURE_ANONYMISATION.md`) ; vérification complète sur le vrai service, à lancer avec sa clé (D-346) ; compte Claude par Claude Code du poste, compte ChatGPT ou IA du poste au choix, essayés sur service simulé et faux Claude Code (D-430) ; identifiants masqués, mots à majuscule restés en clair surlignés, dix essais d’injection, avis « élément venu de l’extérieur » au remplissage (D-378, `docs/qualite/INJECTIONS_ASSISTANT.md`) ; lecture de projets choisis par l’application Claude ou ChatGPT du même ordinateur, coupée par défaut, essayée sans ces applications (D-740 à D-743) | `d346-verification-reelle.spec.ts`, `assistant-ia-claude.spec.ts`, `d430-brancher-assistant.spec.ts`, `assistant-ia-actions.spec.ts`, `fin-b2-fournisseurs.spec.ts`, `lecture-application-d740.spec.ts` |
+| UC-41 | Assistants IA | vérifié (Linux) sur serveur simulé ; Claude branché (D-318), changements proposés validés un par un (D-324) ; masquage mesuré, rappel 100 % sur 387 cas (77,3 % avant), aperçu exigé avant tout envoi (D-344, `docs/qualite/MESURE_ANONYMISATION.md`) ; vérification complète sur le vrai service, à lancer avec sa clé (D-346) ; compte Claude par Claude Code du poste, compte ChatGPT ou IA du poste au choix, essayés sur service simulé et faux Claude Code (D-430) ; identifiants masqués, mots à majuscule restés en clair surlignés, dix essais d’injection, avis « élément venu de l’extérieur » au remplissage (D-378, `docs/qualite/INJECTIONS_ASSISTANT.md`) ; lecture de projets choisis par l’application Claude ou ChatGPT du même ordinateur, coupée par défaut, essayée sans ces applications (D-740 à D-743) ; propositions de changement déposées par ces applications, permises à part, acceptées une par une (D-1140 à D-1142) | `d346-verification-reelle.spec.ts`, `assistant-ia-claude.spec.ts`, `d430-brancher-assistant.spec.ts`, `assistant-ia-actions.spec.ts`, `fin-b2-fournisseurs.spec.ts`, `lecture-application-d740.spec.ts`, `d1140-propositions-application.spec.ts` |
 | UC-42 | Collaboration à plusieurs postes | version 2 : fait, essayé sur deux Windows séparés (D-531 à D-548) | Équipe par dossier partagé ou petit serveur, au choix ([recette](qualite/RECETTE_EQUIPE.md)). Retiré de la V1 (D-312, D-313) : un projet s'échange par fichier (`projectfile`). |
 
 ## Fusionné depuis l'audit du 2026-12-11
@@ -136,6 +136,9 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | Déroulés heure par heure (branche `version-2`) : étapes, points de décision, retour en arrière, heures réelles, copie, PDF et Excel ; étapes dans « Ma journée » et les rappels, déroulé préparé depuis une vague ; étape annoncée dix minutes avant, déroulé qui suit la date de sa vague | D-789, D-790, D-819, D-832, D-833 ; `d832-deroule-previent-et-suit.spec.ts` |
 | — | Documents et schémas après l’audit du 29/12 (branche `version-2`) : fichier abîmé repéré, ancienne version reprise, donnée vide au choix, titres répétés à l’impression, export Visio fidèle | D-880 à D-884 ; `d880-document-abime.spec.ts` |
 | — | Réserves, visites et suites (branche `version-2`) : entreprise, lieu, photos, endroit sur un plan, compte rendu de visite ; à la clôture, garanties, contrats et réserves gardés, modifiables et rappelés | D-791 à D-794 |
+| — | Réunions et visites (branche `version-2`) : salle dès la planification, page à lire avant, notes enregistrées seules, voix séparées sur le poste, recherche dans ce qui s’est dit, vidéo .mp4 ; réserves notées sur le plan, points contrôlés, lot de photos ; non essayé sous Windows | D-1070 à D-1078 ; `d1070-reunions-visites.spec.ts` |
+| — | Fichiers et courriels glissés (branche `version-2`) : rangés, joints ou repris en tâche ; non essayé sous Windows | D-930 à D-932 ; `d930-fichiers-glisses.spec.ts` |
+| — | Téléphone, sans serveur (branche `version-2`) : page « Noter en visite » à remplir hors réseau, photos comprises, puis reprise après relecture ; page « Ma journée » à relire ; essayé à la taille d’un téléphone, pas sur un vrai téléphone | D-1130, D-1131 ; `d1130-telephone.spec.ts` |
 | — | Exigences, preuves et formations (branche `version-2`) : fin de validité, renouvellement, contrôles ; sessions, places, inscriptions, présences, feuille à signer ; rappels, encarts, export | D-799 à D-802 |
 | — | Anomalies, versions et enseignements (branche `version-2`) : anomalies et versions dans les méthodes agiles, registre commun des enseignements, relus à la création d’un projet | D-803 à D-805 |
 | — | Matériel et salles partagés (branche `version-2`) : fiches communes à tous les projets, réservation à l'heure ou à la journée, conflits montrés, équipe ; plusieurs dates en une fois, réservation qui suit sa réunion, conflit rappelé | D-806 à D-808, D-820 à D-822 ; `d806-materiel-salles.spec.ts`, `d820-reservations-series.spec.ts` |
@@ -160,7 +163,7 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   GitHub, avec attestation d'origine (flux « Fabrication de l'installateur »). `npm run dist:win` sur le poste reste la voie
   de secours (mêmes contrôles). Procédure : `docs/exploitation/REMISE_INSTALLATEUR.md`. Flux de fabrication
   essayé le 23/12/2026 sur `main` (73502c026, passage 51236488345) : les deux installateurs sont construits, non signés, pas encore installés.
-- Moteur (OPS-N03) : Electron **44.13.3** (Chromium 152.0.7977.169), version 0.10.8 en préparation. Son éditeur corrige la
+- Moteur (OPS-N03) : Electron **44.13.3** (Chromium 152.0.7977.169), version 0.10.9 en préparation. Son éditeur corrige la
   branche 44 jusqu'au **2 mars 2027** environ (date provisoire de son calendrier, relevée le 2026-12-16). Passage à
   Electron 46 (stable annoncée le 5 janvier 2027, corrigée jusqu'en juin 2027 environ) à planifier en janvier, avec la
   recette Windows. Dependabot propose chaque lundi les versions correctives et mineures des composants, en quatre demandes
@@ -248,6 +251,9 @@ après le 2026-12-26, session Linux à 4 cœurs ; à quelques dixièmes de secon
 Sans correction : lancement 2 s environ, « Toutes les tâches » 1,2 à 1,5 s, ouverture du projet de 3 000 éléments 0,4 s, recherche 0,6 s, autres
 écrans une seconde environ, ou moins.
 
+Seuils (D-1123) : ce passage échoue si un écran dépasse le sien deux fois de suite (`tests/qualite/seuils-vitesse.ts`) et nomme les écrans trop
+lents. À la demande seulement. `MESURE_TOLERANCE=2` double les seuils pour un ordinateur plus lent. Le 2026-12-29, tous les écrans tiennent leur seuil.
+
 Lectures de la base (D-665, D-666), même espace, un passage avant et un après le 2026-12-27 :
 
 | Écran, jusqu'à ce que plus rien ne bouge | Avant | Après |
@@ -266,4 +272,8 @@ Rouvrir un petit espace par la partie locale (D-668, médiane de 11 ouvertures, 
 Audit de vitesse du 29/12/2026 (D-895 à D-897), sous Linux, avant puis après : export du Journal de 110 000 éléments, 97 s puis 6 s, sans bloquer
 l'application ; 40 écritures à la suite avec « Mon travail » ouvert sur 54 000 éléments, 27 s puis 7 s ; « Temps » d'un projet de 1 500 tâches, 5,2 s
 puis 1 s au plus. « Mon travail » relit toujours tous les projets à chaque visite : 4 à 5 s sur cet espace. Non mesuré sous Windows.
+Coupure de courant (D-1033, `npm run essai:coupure`), sous Linux, le 29/12/2026 : dix coupures de suite, 128 tâches, 109 pièces jointes, 123 documents et
+dix commentaires en cours confirmés, aucune perte. Avec les écritures non forcées sur le disque, le même essai échoue à chaque tour. Non joué sous Windows.
 « Déploiement » de 2 000 lignes en 40 vagues (D-898) : ouverture de 11 à 14 s ramenée à 1,5 s au plus, une ligne cochée de 2,5 s à 0,2 s au plus.
+Suite du même audit (D-1120 à D-1122), espace de 110 000 éléments, avant puis après : plus long moment où l'application ne répond pas pendant une
+sauvegarde, 4,7 s puis 0,7 s ; pendant le contrôle du Journal, 1,9 s puis 0,4 s ; RAID d'un projet de 10 000 éléments, 3,3 s puis 0,8 s.

@@ -8,6 +8,7 @@ import { MEETING_TYPE_SERVICE, validateMeetingsConfig, type MeetingTypeSetter } 
 import { exampleMeetingsConfig } from '../../../core/meetings/examples';
 import type { BackendModule, Handlers, ModuleContext, ProjectPath } from '../types';
 import { meetingsMigrations } from './migrations';
+import { exportBriefing } from './briefing-export';
 import { exportMinutes, minutesFile, olderMinutesFile } from './minutes-export';
 import { awaitedRefusal, awaitedState } from '../../workspace/awaited-contents';
 import { attachmentPlace, attachmentSource } from '../../workspace/integrity';
@@ -111,7 +112,9 @@ function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi 
     'meetings.get': (p) => onShares(ctx.requireSession(), () => m().get(p.meetingId)),
     'meetings.schedule': (p) => m().schedule(p),
     'meetings.setMeetingType': (p) => m().setMeetingType(p.meetingId, p.meetingType),
-    'meetings.updateNotes': (p) => m().updateNotes(p.meetingId, p.generalNotes),
+    'meetings.updateNotes': (p) => m().updateNotes(p.meetingId, p.generalNotes, p.before),
+    'meetings.updateBriefing': (p) => m().updateBriefing(p.meetingId, p.briefing, p.before),
+    'meetings.exportBriefing': (p) => exportBriefing(ctx, p),
     'meetings.setAccess': (p) => m().setAccess(p),
     'meetings.savePrivateNotes': (p) => m().savePrivateNotes(p),
     'meetings.privateNotes': (p) => m().privateNotes(p.meetingId),
@@ -133,7 +136,7 @@ function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi 
     'meetings.updateParticipant': (p) => m().updateParticipant(p),
     'meetings.removeParticipant': (p) => m().removeParticipant(p.id),
     'meetings.addAttachment': (p) => m().addAttachment(p),
-    'meetings.removeAttachment': (p) => m().removeAttachment(p.id),
+    'meetings.removeAttachment': (p) => m().removeAttachment(p.id, p.unwanted),
     'meetings.restoreAttachmentFile': (p) => m().restoreAttachmentFile(p.id),
     'meetings.checkProposal': (p) => m().checkProposal(p),
     'meetings.createProposal': (p) => m().createProposal(p),

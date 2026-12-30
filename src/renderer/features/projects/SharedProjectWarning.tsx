@@ -13,6 +13,8 @@ import { ERASE_KEEPS_LOTS, REACH_UNKNOWN, STOP_SHARING_BUTTON, sharedWarning, sh
 export interface SharedProjectState {
   /** `null` : le geste ne concerne que cet ordinateur. */
   reach: SharedReach | null;
+  /** Le partage a été lu : avant, `reach` est vide sans rien prouver. */
+  known: boolean;
   stopping: boolean;
   /** Partage arrêté depuis cette fenêtre. */
   stopped: boolean;
@@ -42,7 +44,7 @@ export function useSharedProject(project: Pick<Project, 'id' | 'teamRights'>): S
     }
   };
   const reach = after ? after.reach : read.data ? read.data.reach : project.teamRights ? REACH_UNKNOWN : null;
-  return { reach, stopping, stopped: after !== null && after.reach === null, error: error ?? (after || read.data ? null : read.error), stop: () => void stop() };
+  return { reach, known: after !== null || read.data !== undefined, stopping, stopped: after !== null && after.reach === null, error: error ?? (after || read.data ? null : read.error), stop: () => void stop() };
 }
 
 /** Présentation seule. `disabled` : le geste de la fenêtre est en cours. */

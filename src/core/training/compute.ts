@@ -9,6 +9,7 @@ import { linkedIds } from '../domain/link-fields';
 import { stateCategory } from '../domain/method-model';
 import { monthsAfter } from '../domain/validity';
 import { normalizeName, sameName } from '../domain/workcal-resolve';
+import { linesByAddress, splitAddress } from '../domain/mail-lines';
 import type { TrainingConfig } from './config';
 
 /** Une formation à refaire se prépare : la ligne le dit ce nombre de jours avant la fin. */
@@ -23,6 +24,8 @@ export interface RegistrationRow {
   id: string;
   ref: string;
   person: string;
+  email: string | null;
+  calledOn: string | null;
   courseId: string | null;
   sessionId: string | null;
   status: RegistrationStatus;
@@ -41,6 +44,7 @@ export interface SessionRow {
   end: string | null;
   place: string | null;
   trainer: string | null;
+  hours: string | null;
   cancelled: boolean;
   past: boolean;
   seats: number | null;
@@ -135,6 +139,7 @@ export function trainingOverview(def: MethodDefinition, config: TrainingConfig, 
       end: last === date ? null : last,
       place: sc.placeField ? textOf(i.fields[sc.placeField]) : null,
       trainer: sc.trainerField ? textOf(i.fields[sc.trainerField]) : null,
+      hours: sc.hoursField ? textOf(i.fields[sc.hoursField]) : null,
       cancelled: cancelled(i),
       past: last !== null && last < today,
       seats: (sc.seatsField ? countOf(i.fields[sc.seatsField]) : null) ?? (courseId ? defaults.get(courseId)!.seats : null),
@@ -160,6 +165,8 @@ export function trainingOverview(def: MethodDefinition, config: TrainingConfig, 
         id: i.id,
         ref: i.ref,
         person: normalizeName(textOf(i.fields[rc.personField])) || `${NO_NAME} (${i.ref})`,
+        email: rc.emailField ? textOf(i.fields[rc.emailField]) : null,
+        calledOn: rc.calledField ? dateOf(i.fields[rc.calledField]) : null,
         courseId,
         sessionId: session?.id ?? null,
         status: category === 'cancelled' ? 'cancelled' : trained ? 'trained' : absent ? 'absent' : !session ? 'to_place' : session.past ? 'pending' : 'registered',
@@ -238,9 +245,31 @@ export function namesFrom(text: string, known: readonly string[] = []): string[]
   return [...new Set(names.filter((n) => n !== '').map((n) => written.get(fold(n))!))];
 }
 
+/** Les mêmes, avec l'adresse écrite à côté du nom (« Alix Martin <alix@exemple.test> », ou séparés par « ; ») (D-1114). Une adresse sans nom est laissée. */
+export function peopleFrom(text: string, known: readonly string[] = []): { names: string[]; emails: Map<string, string>; unnamed: string[] } {
+  const emails = new Map<string, string>();
+  const names: string[] = [];
+  const unnamed: string[] = [];
+  for (const line of linesByAddress(text)) {
+    let last: string | null = null;
+    for (const part of line.split(/[;\t]+/)) {
+      const { text: rest, email } = splitAddress(part);
+      const name = namesFrom(rest, [...names, ...known])[0] ?? null;
+      if (name && !names.includes(name)) names.push(name);
+      const whose: string | null = name ?? last;
+      if (email && whose) emails.set(whose, email);
+      else if (email) unnamed.push(email);
+      last = name ?? last;
+    }
+  }
+  return { names, emails, unnamed };
+}
+
 export interface RegistrationPlan {
   /** Inscriptions à créer ; `placed` faux : plus de place, la personne attend une session. */
   create: { person: string; placed: boolean }[];
+  /** Adresses collées avec les noms (D-1114) ; gardées seulement si la méthode a un champ pour elles. */
+  emails?: ReadonlyMap<string, string>;
   /** Personnes qui attendaient une place : leur inscription reçoit la session. */
   place: { person: string; registrationId: string }[];
   /** Déjà inscrites, ou formation déjà suivie et toujours valable. */
@@ -275,9 +304,9 @@ export function planRegistrations(o: TrainingOverview, courseId: string, session
 export const registrationTitle = (courseTitle: string): string => `Inscription : ${courseTitle}`.slice(0, 300);
 
 /** Champs d'une inscription neuve. */
-export function registrationFields(config: TrainingConfig, courseId: string, sessionId: string | null, person: string): Record<string, string> {
+export function registrationFields(config: TrainingConfig, courseId: string, sessionId: string | null, person: string, email?: string): Record<string, string> {
   const rc = config.registrations;
-  return { [rc.courseField]: courseId, [rc.personField]: person, ...(sessionId ? { [rc.sessionField]: sessionId } : {}) };
+  return { [rc.courseField]: courseId, [rc.personField]: person, ...(sessionId ? { [rc.sessionField]: sessionId } : {}), ...(email && rc.emailField ? { [rc.emailField]: email } : {}) };
 }
 
 /** Sessions passées dont la présence n'est pas encore notée. */

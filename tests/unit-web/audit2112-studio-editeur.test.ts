@@ -526,6 +526,8 @@ describe('Volet « Formulaire » (ERG-01) : une ligne par section', () => {
     const html = renderToStaticMarkup(createElement(FormLayoutEditor, { type: phasesMethod.objectTypes[ti]!, ti, onChange: () => undefined }));
     const plis = [...html.matchAll(/<details class="studio-details studio-fold"( open="")?><summary>([^<]*)<span class="muted small">([^<]*)/g)].map((m) => [m[2]! + m[3]!, m[1] !== undefined]);
     expect(plis).toEqual([
+      // La fiche se compose d'abord à la souris (D-911) : le réglage sans glisser tient en une ligne.
+      ['Régler les sections sans glisser · 3 sections', false],
       ['Section Le document · 3 champs', false],
       ['Section Procès-verbal de mise en production · 6 champs, repliée à l’ouverture', false],
       ['Section Dossier d’exploitation · 10 champs, repliée à l’ouverture', false],

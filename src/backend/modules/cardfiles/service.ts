@@ -50,6 +50,7 @@ import { folderFileName, projectFoldersOf } from '../../workspace/project-folder
 import { assertPathId, copyFailureReason, fileStateOf, ioCode } from '../../util/managed-file';
 import type { FilesPort } from '../types';
 import type { WorkspaceSession } from '../../workspace/session';
+import { keepRemovedFile, removeKeeping } from '../../workspace/removed-files';
 import { onShares } from '../../workspace/share-run';
 import { verifiedPdfOrImage } from '../documents/view';
 
@@ -123,6 +124,16 @@ export class CardFileService {
     } catch {
       return false;
     }
+  }
+
+  /** Où lire la pièce pour la garder à la corbeille. Dossier de projet injoignable : le retrait est refusé, sa seule copie y est peut-être. */
+  private sourceOf(r: Row): string | null {
+    const folders = projectFoldersOf(this.s.db);
+    const place = folders?.placeOf(r.relative_path) ?? null;
+    if (place === null) return this.derived(r);
+    const refused = folders!.unreachable(place.projectId);
+    if (refused) throw refused;
+    return place.path;
   }
 
   private toFile(r: Row): CardFile {
@@ -308,20 +319,29 @@ export class CardFileService {
     return onShares(this.s, () => this.list_(c.item.id));
   }
 
-  remove(id: string, unchanged?: true): CardFileList | Promise<CardFileList> {
+  /**
+   * La pièce va dans la corbeille de ce poste (D-1031), sauf si son contenu n'existe plus ici. `unchanged` : la même pièce vient d'être recopiée
+   * sur un autre élément (D-681) ; rien n'est à garder.
+   */
+  async remove(id: string, unchanged?: true): Promise<CardFileList> {
     const row = this.s.db.get<Row>('SELECT * FROM card_files WHERE id = ?', id);
     if (!row) throw new PosError('NOT_FOUND', CARD_FILE_NOT_FOUND_MESSAGE, { id });
-    if (unchanged) return this.assertUnchanged(row).then(() => this.remove(id));
+    if (unchanged) await this.assertUnchanged(row);
     // Chemin recalculé, jamais lu tel quel : une ligne reçue d'un autre poste peut porter un chemin hostile.
     const path = this.derived(row);
     if (!path) throw new PosError('VALIDATION', CARD_FILE_INVALID_MESSAGE);
-    this.s.tx(() => {
+    this.writable(row.item_id);
+    const files = isUnproven(this.s.db, { sha256: row.sha256, by: { source: 'card_files', owner: row.id } }) ? null : (this.deps?.files ?? null);
+    const remove = (kept: boolean) => this.s.tx(() => {
       const c = this.writable(row.item_id);
       projectFoldersOf(this.s.db)?.discard(row.relative_path, row.sha256);
-      this.s.db.run('DELETE FROM card_files WHERE id = ?', id);
+      if (this.s.db.run('DELETE FROM card_files WHERE id = ?', id).changes === 0) throw new PosError('NOT_FOUND', CARD_FILE_NOT_FOUND_MESSAGE, { id });
+      if (kept) keepRemovedFile(this.s, { id, source: 'card_files', projectId: row.project_id, itemId: row.item_id, fileName: row.file_name, size: Number(row.size), sha256: row.sha256, addedAt: row.added_at, addedBy: row.added_by });
       for (const follow of cardFileFollowers(this.s).values()) follow(id, row.item_id);
       this.record(c, 'removed', `Pièce jointe retirée de ${c.item.ref} : ${row.file_name}`, id, row.file_name);
     });
+    if (unchanged) remove(false);
+    else await removeKeeping(this.s, files, { sha256: row.sha256, size: Number(row.size), fileName: row.file_name }, () => onShares(this.s, () => this.sourceOf(row)), remove);
     // Un fichier verrouillé par une autre application est toléré : la ligne est retirée, le fichier reste sur le disque.
     if (existsSync(path)) removeQuietly(path);
     return onShares(this.s, () => this.list_(row.item_id));

@@ -270,7 +270,7 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     await consultation.getByRole('button', { name: 'Ajouter une réunion' }).first().click();
     await expect(consultation.getByRole('alert')).toHaveText('Ajoutez d’abord une sorte d’élément « réunion » pour porter les réunions attendues.');
     await consultation.getByRole('button', { name: 'Ajouter le type « Réunion »', exact: true }).click();
-    await expect(consultation.getByRole('status')).toHaveText('Type « Réunion » ajouté au brouillon (usage « Réunion »).');
+    await expect(consultation.getByRole('status').filter({ hasText: 'Type « Réunion » ajouté au brouillon (usage « Réunion »).' })).toBeVisible();
     await expect(consultation.getByRole('alert')).toHaveCount(0);
     await expect(consultation.getByRole('button', { name: 'Ajouter le type « Réunion »', exact: true })).toHaveCount(0);
     await consultation.getByLabel(/^Nom de la réunion «\sRéunion \d+\s»$/).fill('Réunion publique');

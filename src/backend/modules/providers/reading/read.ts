@@ -20,10 +20,12 @@ import { cutText, normalizeLabel } from '../../../../core/domain/text';
 import { isClosedItem } from '../../../../core/domain/work-due';
 import type { KnownData } from '../../../../core/providers/anonymize';
 import { classNouns, DATA_CLASS_KEYS, type DataClassKey } from '../../../../core/providers/data-classes';
-import { plainText, type StableMask } from '../../../../core/providers/reading/stable-mask';
+import { labelsIn, plainText, type StableMask } from '../../../../core/providers/reading/stable-mask';
+import { READING_FORBIDDEN } from '../../../../core/providers/project-rules';
 import { FOUND_MAX, PAGE_MAX, PAGE_SIZE, QUERY_MAX, READER_LABELS, type ReaderApp, type ReadToolName } from '../../../../core/providers/reading/tools';
 import { boardMarks } from '../../../workspace/board-marks';
 import type { WorkspaceSession } from '../../../workspace/session';
+import { isOnlineForbidden } from '../project-rules';
 import { classValuesOf } from '../contexts/classes';
 import { datedMethod, itemDates, LATE_LABEL, limitOf } from '../contexts/item-dates';
 
@@ -52,6 +54,14 @@ const ARGS = {
   chercher: z.strictObject({ texte: z.string().trim().min(2).max(QUERY_MAX), projet: id.optional() }),
 } as const;
 
+/** Types qui se lisent : une réunion est un élément comme un autre pour la méthode, mais n'est jamais lue ici. */
+export const readableTypes = (method: MethodDefinition): ObjectTypeDef[] => method.objectTypes.filter((t) => !t.traits.includes('meeting'));
+/** Éléments qui se lisent, hors corbeille. Un élément d'un type que la méthode ne connaît plus n'en est pas. */
+export function readableItems(s: WorkspaceSession, method: MethodDefinition, projectId: string): Item[] {
+  const types = new Set(readableTypes(method).map((t) => t.key));
+  return s.items.list({ projectId }).filter((i) => i.deletedAt === null && types.has(i.typeKey));
+}
+
 /** Refus dit à l'application ; ne nomme jamais ce qui n'est pas ouvert. */
 export class ReadRefusal extends Error {}
 
@@ -59,11 +69,15 @@ export interface ReadScope {
   app: ReaderApp;
   projectIds: readonly string[];
   classes: readonly DataClassKey[];
+  /** L'application peut proposer des changements (D-1140). */
+  propose: boolean;
 }
 export interface ReadResult {
   text: string;
   projectIds: string[];
   items: number;
+  /** Étiquettes montrées par cette réponse. */
+  labels: string[];
 }
 
 /** Pourquoi un projet ne peut pas être ouvert à une application ; `null` : il peut l'être. */
@@ -71,6 +85,7 @@ export function openingRefusal(s: WorkspaceSession, p: Project): string | null {
   if (p.deletedAt) return 'Ce projet est à la corbeille.';
   if (p.status === 'archived') return 'Ce projet est archivé.';
   if (p.copy) return 'Ce projet est une copie partielle.';
+  if (isOnlineForbidden(s, p.id)) return READING_FORBIDDEN;
   const team = s.teamRightsOf?.(s, p.id);
   if (team?.closed) return 'Ce projet de l’équipe ne vous est plus ouvert.';
   if (team && !team.owner) return 'Projet partagé : seule la personne responsable du projet peut l’ouvrir.';
@@ -112,9 +127,12 @@ interface Facts {
   dates: { role: string; value: string }[];
 }
 
+type Read = Omit<ReadResult, 'labels'>;
+
 export class ProjectReading {
   readonly #mask: (values: readonly string[]) => string[];
   readonly #today: string;
+  readonly #posed = new Set<string>();
 
   constructor(
     private readonly s: WorkspaceSession,
@@ -124,11 +142,15 @@ export class ProjectReading {
     mask: StableMask,
   ) {
     const shown = { people: scope.classes.includes('project.people'), amounts: scope.classes.includes('project.amounts') };
-    this.#mask = (values) => mask.apply(values, known, shown);
+    this.#mask = (values) => mask.apply(values, known, shown, this.#posed);
     this.#today = s.today();
   }
 
-  async run(name: ReadToolName, raw: unknown): Promise<ReadResult> {
+  async run(name: Exclude<ReadToolName, 'proposer'>, raw: unknown): Promise<ReadResult> {
+    const r = await this.#run(name, raw);
+    return { ...r, labels: labelsIn(r.text).filter((l) => this.#posed.has(l)) };
+  }
+  async #run(name: Exclude<ReadToolName, 'proposer'>, raw: unknown): Promise<Read> {
     const parsed = ARGS[name].safeParse(raw ?? {});
     if (!parsed.success) throw new ReadRefusal(`Demande refusée : vérifiez ${parsed.error.issues.map((i) => (i.path.length ? `« ${String(i.path[0])} »` : 'les paramètres')).slice(0, 3).join(', ')}.`);
     switch (name) {
@@ -179,7 +201,7 @@ export class ProjectReading {
     d.say(` | identifiant : ${project.id}`);
   }
 
-  async #projects(): Promise<ReadResult> {
+  async #projects(): Promise<Read> {
     const open = await this.#all();
     if (open.length === 0) return { text: NO_OPEN_PROJECT, projectIds: [], items: 0 };
     const d = new Draft().say(`Projets ouverts à ${READER_LABELS[this.scope.app]} : ${open.length}. Date du jour : ${this.#today}.\n${this.#classesLine()}`);
@@ -193,7 +215,7 @@ export class ProjectReading {
     return closed.length === 0 ? 'Textes longs, personnes et montants sont ouverts.' : `Non ouvert par la personne : ${classNouns(closed)}.`;
   }
 
-  async #project(projectId: string): Promise<ReadResult> {
+  async #project(projectId: string): Promise<Read> {
     const p = await this.#required(projectId);
     const overview = (await this.call('portfolio.overview', { today: this.#today })) as PortfolioOverview;
     const row = overview.rows.find((r) => r.projectId === projectId);
@@ -231,14 +253,11 @@ export class ProjectReading {
     return { text: d.render(this.#mask), projectIds: [projectId], items: 0 };
   }
 
-  /** Types qui se lisent : une réunion est un élément comme un autre pour la méthode, mais n'est jamais lue ici. */
   #typesOf(p: OpenProject): ObjectTypeDef[] {
-    return p.method.objectTypes.filter((t) => !t.traits.includes('meeting'));
+    return readableTypes(p.method);
   }
-  /** Éléments qui se lisent, hors corbeille. Un élément d'un type que la méthode ne connaît plus n'en est pas. */
   #itemsOf(p: OpenProject): Item[] {
-    const types = new Set(this.#typesOf(p).map((t) => t.key));
-    return this.s.items.list({ projectId: p.project.id }).filter((i) => i.deletedAt === null && types.has(i.typeKey));
+    return readableItems(this.s, p.method, p.project.id);
   }
 
   #facts(p: OpenProject): (item: Item) => Facts {
@@ -258,7 +277,7 @@ export class ProjectReading {
     for (const { role, value } of facts.dates) d.say(` | ${role} : ${value}`);
     if (facts.late) d.say(` | ${LATE_LABEL}`);
   }
-  async #items(a: z.infer<typeof ARGS.elements>): Promise<ReadResult> {
+  async #items(a: z.infer<typeof ARGS.elements>): Promise<Read> {
     const p = await this.#required(a.projet);
     let types: ReadonlySet<string> | null = null;
     if (a.type) {
@@ -293,7 +312,7 @@ export class ProjectReading {
     }
   }
 
-  async #item(a: z.infer<typeof ARGS.element>): Promise<ReadResult> {
+  async #item(a: z.infer<typeof ARGS.element>): Promise<Read> {
     const p = await this.#required(a.projet);
     const wanted = a.reference.toUpperCase();
     const item = this.#itemsOf(p).find((i) => i.ref.toUpperCase() === wanted);
@@ -302,6 +321,10 @@ export class ProjectReading {
     this.#heading(d, p);
     this.#line(d.say('\n'), p, item, this.#facts(p)(item));
     this.#values(d, p, item, DATA_CLASS_KEYS, '\n');
+    if (this.scope.propose) {
+      const next = this.s.items.availableTransitions(item.id).map((t) => findState(findWorkflow(p.method, item.typeKey), t.to)?.label ?? t.to);
+      for (const [i, label] of [...new Set(next)].entries()) d.say(i === 0 ? '\nÉtats possibles ensuite : ' : ', ').value(label);
+    }
     d.say(`\n${this.#classesLine()}`);
     return { text: d.render(this.#mask), projectIds: [p.project.id], items: 1 };
   }
@@ -310,7 +333,7 @@ export class ProjectReading {
    * Un élément n'est rendu que si les mots cherchés sont encore dans ce qui en est montré, une fois masqué : la recherche ne peut donc pas servir à
    * deviner un nom ou un numéro caché.
    */
-  async #search(a: z.infer<typeof ARGS.chercher>): Promise<ReadResult> {
+  async #search(a: z.infer<typeof ARGS.chercher>): Promise<Read> {
     const words = [...new Set(normalizeLabel(a.texte).split(' '))].filter(Boolean).slice(0, SEARCH_WORDS_MAX);
     if (words.length === 0) throw new ReadRefusal('Demande refusée : vérifiez « texte ».');
     const open = a.projet === undefined ? await this.#all() : [await this.#required(a.projet)];

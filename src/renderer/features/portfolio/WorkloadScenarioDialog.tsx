@@ -19,7 +19,7 @@ import { closeForm } from '../../components/close-form';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { codedRef, lineRef } from '../../../core/domain/qualified-ref';
 import type { WorkloadPeriodKind } from '../../../core/contracts/api/finance';
-import type { WorkloadScenarioChange, WorkloadScenarioRequest, WorkloadScenarioResult, WorkloadScenarioWrite } from '../../../core/contracts/api/portfolio';
+import type { SharedLeveling, WorkloadScenarioChange, WorkloadScenarioRequest, WorkloadScenarioResult, WorkloadScenarioWrite } from '../../../core/contracts/api/portfolio';
 import type { Item, MethodVersionRecord } from '../../../core/contracts/entities';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { formatAmount } from '../../../core/finance/format';
@@ -190,6 +190,24 @@ export function WorkloadScenarioDialog({
     setOptions((all) => [[...all[0]!, ...catchUp], all[1]!]);
   }, [result]);
 
+  // D-1052 : l'application compose les reports ; la simulation les montre, et la personne décide.
+  const level = async () => {
+    if (busy || writing) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const r = (await call('portfolio.workload', { period, includeClosed, level: { resource, unit } })).leveling;
+      if (r) {
+        setMessage(levelingText(r));
+        if (r.within.length + r.beyond.length > 0) setOptions(r.within.length > 0 ? [r.within, r.beyond] : [r.beyond, []]);
+      }
+    } catch (e) {
+      setError(toApiError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const nameOf = (itemId: string) => {
     const c = result?.candidates.find((x) => x.itemId === itemId);
     return c ? `${lineRef(c, c.ref)} ${c.title}` : 'un élément';
@@ -223,6 +241,12 @@ export function WorkloadScenarioDialog({
           <Spinner label="Simulation…" />
         ) : result ? (
           <>
+            <p>
+              <Button disabled={busy || writing} onClick={() => void level()} data-testid="scenario-level">
+                Proposer un lissage
+              </Button>{' '}
+              <span className="muted small">Reporte ce qui peut l’être, dans tous ses projets, pour que la charge tienne dans la capacité. Remplace les scénarios ci-dessous.</span>
+            </p>
             <ChangeForm result={result} period={period} disabled={busy} people={people} onAdd={add} />
             <section className="portfolio-block" aria-label="Scénarios composés" data-scenario="composes">
               {LETTERS.map((letter, o) => (
@@ -295,6 +319,16 @@ export function WorkloadScenarioDialog({
       </div>
     </Modal>
   );
+}
+
+/** D-1052 : ce que le lissage propose, en une ou deux phrases. */
+export function levelingText({ within, beyond, overloads }: SharedLeveling): string {
+  if (overloads.before === 0) return 'Aucune surcharge : rien à lisser.';
+  const left = overloads.left === 0 ? '' : ` ${plural(overloads.left, 'surcharge reste', 'surcharges restent')} : ces éléments ne peuvent pas être reportés assez.`;
+  if (within.length + beyond.length === 0) return `Aucun report ne réduit la charge.${left}`;
+  if (within.length === 0) return `Le scénario A repousse la fin d’au moins un projet : aucun report ne suffit sans cela.${left}`;
+  if (beyond.length === 0) return `Le scénario A garde la fin de chaque projet.${left}`;
+  return `Le scénario A garde la fin de chaque projet. Le scénario B lisse davantage, mais repousse la fin d’au moins un projet.${left}`;
 }
 
 /** L4.9-c : personnes proposées pour une réaffectation — celles de l'unité, sans la personne visée, sans doublon, par ordre alphabétique. */

@@ -79,6 +79,11 @@ export function SavingEffectPanel({
           </p>
         ))}
       </fieldset>
+      {!!preview.otherBasis && (
+        <p className="small muted" data-economie-tva>
+          Lignes écrites dans l’autre base, HT ou TTC, donc pas proposées : {preview.otherBasis}. Changez leur montant depuis leur fiche.
+        </p>
+      )}
       {choice === 'later' ? (
         <p data-economie-rien>{result.ok ? '' : result.why}</p>
       ) : (

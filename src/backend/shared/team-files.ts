@@ -5,7 +5,7 @@
  * place du vrai. Aucun lien n'est suivi.
  */
 import { lstat, mkdir, readdir, unlink, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { teamFolderRefusal } from '../modules/team/transport/folder/causes';
 import { FOLDER_LIMITS, HEAD_FILE, isDeviceId, MAX_DEVICES, markerText, parseMarker, PULSE_FILE, RECEIVED_FILE, TEAM_DIR, TEAM_MARKER, type SheetKind } from '../modules/team/transport/folder/layout';
@@ -327,11 +327,11 @@ export async function sizeTeamFiles({ names, ...at }: TeamSub & { names: readonl
   return out;
 }
 
-/** Octets de tout ce qu'un ordinateur a déposé ; ce qui part ou se refuse pendant la mesure ne compte pas. */
-export async function weighTeamDevice(at: TeamSub, tick: Tick): Promise<number> {
+/** Octets de tout ce qu'un ordinateur a déposé, dont `within` : ceux des sous-dossiers de ce nom. Ce qui part ou se refuse pendant la mesure ne compte pas. */
+export async function weighTeamDevice({ within, ...at }: TeamSub & { within: string }, tick: Tick): Promise<{ total: number; within: number }> {
   await requireTeam(at);
-  if (!(await reach(at, false))) return 0;
-  let total = 0;
+  const weight = { total: 0, within: 0 };
+  if (!(await reach(at, false))) return weight;
   const dirs = [pathOf(at)];
   for (let dir = dirs.pop(); dir !== undefined; dir = dirs.pop()) {
     const path = dir;
@@ -342,10 +342,12 @@ export async function weighTeamDevice(at: TeamSub, tick: Tick): Promise<number> 
     await sideBySide(entries.filter((x) => x.isFile()), async ({ name }) => {
       tick.alive();
       const st = await lstat(join(path, name)).catch(ifAway);
-      if ('size' in st) total += st.size;
+      if (!('size' in st)) return;
+      weight.total += st.size;
+      if (basename(path) === within) weight.within += st.size;
     });
   }
-  return total;
+  return weight;
 }
 const ifAway = (e: unknown): never[] => {
   if (isAbsent(e) || ['EACCES', 'EPERM', 'EBUSY'].includes(codeOf(e))) return [];

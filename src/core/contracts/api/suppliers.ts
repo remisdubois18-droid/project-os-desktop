@@ -1,6 +1,7 @@
 /** CONTRAT DE MODULE « suppliers » (D-786 à D-788 ; UC-18, UC-21) : l'annuaire des fournisseurs, commun à tous les projets. */
 import { z } from 'zod';
 import { isSupplierEmail, isSupplierName, supplierKey, supplierName, SUPPLIER_ADDRESS_MAX, SUPPLIER_CONTACT_MAX, SUPPLIER_EMAIL_MAX, SUPPLIER_NAME_MAX, SUPPLIER_NOTES_MAX, SUPPLIER_OTHER_NAMES_MAX, SUPPLIER_PHONE_MAX } from '../../suppliers';
+import type { SharedHistory } from '../../team/history';
 import { idSchema, revSchema, type ModuleApi } from './common';
 
 export interface SupplierCard {
@@ -41,6 +42,8 @@ export const SUPPLIERS_ADDED_MAX = 1000;
 
 export const suppliersParams = {
   'suppliers.list': z.strictObject({}),
+  /** Qui a changé quoi dans l'annuaire, et quand ; dans une équipe, les gestes de tous ses membres (D-1041). */
+  'suppliers.history': z.strictObject({}),
   /** `restoring` : « Annuler » d'un retrait, la fiche revient telle qu'elle était, même si une autre porte le même nom. */
   'suppliers.add': z.strictObject({ ...card, restoring: z.boolean().optional() }),
   /** Renommer garde l'ancien nom parmi les autres écritures : les projets s'y retrouvent. */
@@ -56,6 +59,7 @@ export const suppliersParams = {
 };
 
 export interface SuppliersResults {
+  'suppliers.history': SharedHistory;
   'suppliers.list': { suppliers: SupplierCard[]; inTeam: boolean };
   'suppliers.add': SupplierCard;
   'suppliers.update': SupplierCard;

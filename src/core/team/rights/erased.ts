@@ -30,6 +30,7 @@ const typeKeys: Kept = (value) => {
 /** Colonnes qui ne portent qu'un état, un nombre ou le nom d'une chose de la méthode. */
 const CODES: Readonly<Record<string, Kept>> = {
   state: keptIf((x) => STATES.has(x)),
+  status: keptIf((x) => x === 'skipped'),
   inscribed: keptIf(() => false),
   undone: keptIf(() => false),
   enabled: keptIf(() => false),

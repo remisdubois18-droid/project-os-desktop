@@ -442,6 +442,8 @@ const INTEGRATED: Record<string, string> = {
   'portfolio.0008_programmes_objectifs': '6356cedc474a3aff39dd38ede4c1a3f4f8ed4f6235391fd5f2b77ba412da5a17',
   // Portefeuille partagé entre administrateurs (D-543) : quatre tables refaites sans clé étrangère vers `projects`.
   'portfolio.0009_projets_absents': 'f691ce3108d32da22ba3950321aab6fa251196b2e336e141610122668df60707',
+  // Objectif qui suit ses projets, gains, périodes sans mise en production (D-1060 à D-1063) : trois colonnes avec leur départ, tables créées vides.
+  'portfolio.0010_gains_periodes': '74cee80a0080f76244dc3f8068b50723c8da87af104be6c94a22c34a3ad10f1b',
   // Audit du 2026-12-11, INT-04 (US-021, D-353) : nature d'un envoi par la messagerie du projet (`kind`, valeur par défaut 'mail'), DDL seul.
   'connectors.0012_mail_invitation': '5fa22f1b4d1cfe9c175496f513dd463cafca7003502d56285e3b5c7a6737d432',
   // D-358 (US-039) : lien de la réunion Teams gardé dans la trace d'une invitation Microsoft 365.
@@ -474,6 +476,8 @@ const INTEGRATED: Record<string, string> = {
   'meetings.0013_contents': 'efb50cdb15f95e3179fd043ff419628d7f563ee5fb3555b8d4637d92649abc80',
   // D-565 et D-566 : plan des points de l'ordre du jour et séries ; colonnes facultatives ajoutées, aucune lecture.
   'meetings.0014_agenda_plan': '3387c345396e4d1310d9e09b535aa37786f18f93afcdc54a2a2838b5840f4eb0',
+  // D-1072 : texte de la page à lire avant la réunion.
+  'meetings.0015_briefing': 'ee5f7b487e7adf39847fe9fe045f768ad145412b1c9b4dfeea993283e1976c48',
   // D-500 : déclencheurs des versions, des modèles et des fichiers d'origine des documents.
   'documents.0008_contents': '42546dd7a64336c0c7f32cf8568d59d298eba44d6b99222c7423d13fedcbbd3f',
   // D-591 : dossiers de documents et place de chaque document, tables neuves.
@@ -485,6 +489,9 @@ const INTEGRATED: Record<string, string> = {
   'documents.0013_modeles_de_schemas': '9f889654b8d6763c70dbb00a2356841606ffd7bcf5fb796ee9447ec004db1e99',
   // D-690 (2026-12-27) : charte de l'espace, table neuve (DDL seul).
   'documents.0014_charte': '625e6029d5c90ece07f8d9fa16378d6d60927489144946af35288d5e895f1d90',
+  'documents.0015_pages_communes': 'c6fce2bd3341ca8443e1a2cfc540f1da085e561a0b5d10389a5af0ca994d4b8d',
+  // D-1084 (2026-12-29) : texte reconnu sur les scans, table neuve propre au poste (DDL seul).
+  'search.0001_texte_des_scans': '94ecdc6917f6dbf1f160ead2d2cef7347ec1c19a2abf96b9ad8afccb26ba65f6',
   // D-695 (2026-12-27) : modèles de projet, table neuve (DDL seul).
   'projecttemplates.0001_modeles_de_projet': 'bfae98eb0f4a2b9dfedf76249ab63629c3bd7d2bfbc4e1c72c19f2b575f2d515',
   // D-714 (2026-12-27) : modèles de page, de rapport, de sondage et de tâche, table neuve (DDL seul).
@@ -504,6 +511,10 @@ const INTEGRATED: Record<string, string> = {
   'core.0025_item_scheduling': '0edd7efd189a305a466ce9fb6e65a5a003299f337ed617c7769744ab6200ec36',
   // D-665 : deux index de lecture ; aucune ligne réécrite.
   'core.0026_read_indexes': 'f57dd7e7f08d0b059f8b09bebcf2176e98e4140a245cc67dcb7a508046d204fb',
+  // D-945 : ordre des lignes du planning ; colonne facultative, aucune ligne réécrite.
+  'core.0027_item_plan_rank': 'fd3535de171051c2b285a42aae6b27cf5dc4009b19972235c328db5315259bb7',
+  // D-1050 : études du planning ; table neuve.
+  'whatif.0001_etudes': '7a9f10e15938b931ad978a0774690e58f776c8ccd6e570cba97fb84a05639d38',
   // D-485 : suite d'un projet gardée à part à sa reprise ; tables et colonne créées vides, aucune lecture.
   'projectcopy.0003_take_over': 'c17143492d6ed14e263c5fc6934c7baa4fbb1cf145282de18f58a1a0b67dc715',
   // D-500 : déclencheurs des fichiers d'une suite mise de côté, qui citent encore leur contenu.
@@ -530,6 +541,8 @@ const INTEGRATED: Record<string, string> = {
   'connectors.0019_renvoi_outils': '5cd257fcb6667dcb9338f85ff2b6eaa6c02b27b5bd4478b271f38e6bdb4d76ad',
   // Clés du coffre à retirer après un effacement : table créée vide, aucune lecture.
   'connectors.0020_secrets_a_oublier': '98c65c67f95cf98efb880b1c2279997381a8d0650d02db9b31df399d87bd72d7',
+  // D-1020 : état et surveillance des connexions ; table créée vide, aucune lecture.
+  'connectors.0021_sante_connexions': 'd1bcd0f8242e9fc2baec27fc290f03a19fb27dac03b066425d461e7db1c1ba2d',
   // Équipe : registre des changements échangés (D-532).
   'team.0201_changes': 'c02d69bd52cf31c7a0bba0ed77fd9d199105c4a6f18cf45f1380478f473bd30e',
   // Automatismes d'un projet (D-603) : trois tables nouvelles, aucune lecture.
@@ -578,6 +591,13 @@ const INTEGRATED: Record<string, string> = {
   'providers.0013_trace_des_propositions': 'ba0f71957e8362ab0406c8247d33ee7e92eff548338dabedc7fa0048b7addf25',
   // D-740 à D-743 : lecture par une application, sur la branche version-2.
   'providers.0014_lecture_par_une_application': 'eef2b81ea01dbb51077d64b5afed7855a376b6bd966ea3f35624a34a7ab4279c',
+  // D-1105 et D-1107 : tâche personnelle qui se répète, fiches suivies ; propre au poste.
+  'myday.0002_repeat_follow': '642f7037e5e5383aadeab781513032b46932deb321ac595658b88662412ff45e',
+  // D-1031 : pièces jointes retirées, gardées dans la corbeille ; propre au poste.
+  'trash.0003_files': '40f41731b1853529e3e6bd4d462ac5645a8aa82646a9fbb3af5ec9735bc146ea',
+  // D-1010 à D-1012 : ce que l'IA peut recevoir d'un projet ; table neuve, aucune lecture.
+  'providers.0015_regles_ia_du_projet': 'f54aaf23b77ba066d00678e120b866b778b0810a027fab1d9446d89862f7ccc0',
+  'providers.0016_propositions_d_une_application': '5d95243c77a63e120df5df59ceb31eebe7e0eaa308e1809f68295e83d8a2c481',
 };
 
 /**

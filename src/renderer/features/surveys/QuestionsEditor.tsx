@@ -1,23 +1,19 @@
 /**
  * Éditeur léger d'un sondage en brouillon (chantier SONDAGES, D-258) : titre, consigne, texte d'information, mode, seuil et
- * questions. Il appelle les fonctions pures du noyau (`newQuestion`, `changeQuestionKind`, `generatedOptions`, et `move` du
- * Studio) ; l'éditeur de champs du Studio n'est pas importable d'un autre module d'interface. Le questionnaire est contrôlé
- * par `validateQuestionnaire` avant l'envoi, puis par le serveur.
+ * questions (`components/forms/QuestionList`, commun aux formulaires). Le questionnaire est contrôlé par `validateQuestionnaire` avant l'envoi, puis par le serveur.
  *
  * `DraftPanel` tient la saisie (`draft.ts`), l'enregistre et ouvre le sondage : c'est toujours le questionnaire qui est à l'écran
  * qui s'ouvre. Une autre version enregistrée pendant la saisie n'efface rien : la personne choisit.
  */
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import type { Survey, SurveyDefinition } from '../../../core/contracts/api/surveys';
-import { move } from '../../../core/studio/editing';
 import {
-  SURVEY_MAX_QUESTIONS,
   SURVEY_MAX_THRESHOLD,
   SURVEY_MIN_THRESHOLD,
   SURVEY_MODE_LABELS,
   SURVEY_MODES,
-  newQuestion,
   questionnaireIssueText,
+  anonymousConditionProblem,
   validateQuestionnaire,
   type Questionnaire,
   type SurveyMode,
@@ -26,13 +22,16 @@ import {
 import { Button, formatDateTime } from '../../components/ui';
 import { askConfirm } from '../../components/confirm-dialog';
 import { useDirtyGuard } from '../../components/leave-guard';
-import { QuestionRow } from '../../components/forms/QuestionRow';
+import { QuestionList } from '../../components/forms/QuestionList';
+import { SurveyPreview } from '../../components/forms/SurveyPreview';
+import type { UndoStep } from '../../components/undo/undo-history';
+import { UndoButtons } from '../../components/undo/UndoButtons';
 import { useToast } from '../../components/toast';
 import { AnonymityNotice } from './AnonymityNotice';
 import { changedParts, useSurveyDraft } from './draft';
 import { DRAFT_CHOICE_HINT, DRAFT_KEEP_AS_NEW, DRAFT_KEEP_MINE, DRAFT_OPENED_NOTE, DRAFT_TAKE_SAVED, SHARED_NAMED_NOTE, THRESHOLD_HINT, openSurveyMessage } from './messages';
 
-function QuestionsEditor({ values, shared, onChange, problems, dirty, busy, onSave }: { values: SurveyDefinition; shared: boolean; onChange: (next: (v: SurveyDefinition) => SurveyDefinition) => void; problems: readonly string[]; dirty: boolean; busy: boolean; onSave: () => void }) {
+function QuestionsEditor({ values, shared, onChange, problems, dirty, busy, undo, onSave }: { values: SurveyDefinition; shared: boolean; onChange: (next: (v: SurveyDefinition) => SurveyDefinition) => void; problems: readonly string[]; dirty: boolean; busy: boolean; undo: ReactNode; onSave: () => void }) {
   const id = useId();
   const q = values.questionnaire;
   const setQ = (patch: Partial<Questionnaire>) => onChange((d) => ({ ...d, questionnaire: { ...d.questionnaire, ...patch } }));
@@ -99,22 +98,7 @@ function QuestionsEditor({ values, shared, onChange, problems, dirty, busy, onSa
         </p>
       )}
       <h4>Questions</h4>
-      <ol className="survey-edit-list">
-        {q.questions.map((question, i) => (
-          <QuestionRow
-            key={question.field.key}
-            q={question}
-            index={i}
-            count={q.questions.length}
-            onChange={(next) => setQuestions(q.questions.map((x, k) => (k === i ? next : x)))}
-            onMove={(delta) => setQuestions(move(q.questions, i, delta))}
-            onRemove={() => setQuestions(q.questions.filter((_, k) => k !== i))}
-          />
-        ))}
-      </ol>
-      <Button disabled={q.questions.length >= SURVEY_MAX_QUESTIONS} onClick={() => setQuestions([...q.questions, newQuestion(q.questions, `Question ${q.questions.length + 1}`, 'longtext')])}>
-        Ajouter une question
-      </Button>
+      <QuestionList questions={q.questions} onChange={setQuestions} always={values.mode === 'anonymous'} />
       {problems.length > 0 && (
         <div className="banner banner-error" role="alert" data-survey="editeur-problemes">
           Ce questionnaire n’est pas encore valide :
@@ -129,6 +113,7 @@ function QuestionsEditor({ values, shared, onChange, problems, dirty, busy, onSa
         <Button data-shortcut="save" variant="primary" type="submit" disabled={busy || !dirty}>
           Enregistrer le brouillon
         </Button>
+        {undo}
         {dirty && <span className="small muted">Modifications non enregistrées.</span>}
       </p>
     </form>
@@ -164,15 +149,21 @@ export function DraftPanel({
   const draft = useSurveyDraft(survey);
   const [problems, setProblems] = useState<string[]>([]);
   const [opening, setOpening] = useState(false);
+  const [shown, setShown] = useState<Questionnaire | null>(null);
   const { dirty, values, other } = draft;
   const passed = survey.state !== 'draft';
   const waiting = dirty && (passed || other !== null);
 
+  const step = (kind: UndoStep) => {
+    setProblems([]);
+    draft.step(kind);
+  };
   /** Saisie contrôlée ; `null` : à corriger, l'éditeur dit quoi. */
   const checked = (): SurveyDefinition | null => {
     const r = validateQuestionnaire(values.questionnaire);
-    setProblems(r.ok ? [] : r.issues.map(questionnaireIssueText));
-    return r.ok ? { ...values, questionnaire: r.questionnaire } : null;
+    const linked = r.ok && values.mode === 'anonymous' ? anonymousConditionProblem(r.questionnaire.questions) : null;
+    setProblems(r.ok ? (linked ? [linked] : []) : r.issues.map(questionnaireIssueText));
+    return r.ok && !linked ? { ...values, questionnaire: r.questionnaire } : null;
   };
   const store = async (): Promise<Survey | null> => {
     const ready = waiting ? null : checked();
@@ -194,6 +185,7 @@ export function DraftPanel({
     if (ready) await onOpen(ready);
     setOpening(false);
   };
+  const preview = () => setShown(checked()?.questionnaire ?? null);
   const keepAsNew = async () => {
     const ready = checked();
     if (ready) await onKeepAsNew(ready);
@@ -223,14 +215,16 @@ export function DraftPanel({
         </div>
       )}
       <fieldset className="survey-draft" disabled={!writable || opening} aria-label="Questionnaire">
-        <QuestionsEditor values={values} shared={shared} onChange={draft.change} problems={problems} dirty={dirty} busy={busy || waiting} onSave={() => void save()} />
+        <QuestionsEditor values={values} shared={shared} onChange={draft.change} problems={problems} dirty={dirty} busy={busy || waiting} undo={<UndoButtons history={draft.history} onStep={step} disabled={busy || waiting} />} onSave={() => void save()} />
       </fieldset>
       <p className="survey-actions">
         <Button variant="primary" disabled={busy || opening || waiting || !writable} onClick={() => void open()}>
           Ouvrir le sondage
         </Button>
+        <Button onClick={preview}>Voir le sondage</Button>
         {children}
       </p>
+      {shown && <SurveyPreview questionnaire={shown} onClose={() => setShown(null)} />}
     </>
   );
 }

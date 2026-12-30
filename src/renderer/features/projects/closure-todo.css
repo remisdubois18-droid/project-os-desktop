@@ -1,0 +1,10 @@
+@layer ecrans {
+/* « Ce qui reste avant la clôture » (D-1115). */
+.closure-todo { margin: var(--space-3) 0; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); }
+.closure-todo > summary { cursor: pointer; }
+.closure-todo h4 { margin: var(--space-3) 0 var(--space-1); }
+.closure-todo ul { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.closure-todo-late { color: var(--danger); }
+.closure-release { margin-bottom: var(--space-3); }
+.closure-release p { margin: var(--space-1) 0 0; }
+}

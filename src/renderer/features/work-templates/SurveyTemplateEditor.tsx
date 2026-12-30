@@ -1,13 +1,16 @@
 /** Éditeur d'un modèle de sondage (D-736) : les questions d'un sondage, sans son mode ni son seuil, qui se choisissent dans chaque projet. */
-import { useId } from 'react';
-import { move } from '../../../core/studio/editing';
-import { newQuestion, questionnaireIssueText, SURVEY_MAX_QUESTIONS, validateQuestionnaire, type Questionnaire } from '../../../core/surveys';
+import { useId, useState } from 'react';
+import type { Issue } from '../../../core/contracts/errors';
+import { questionnaireIssueText, validateQuestionnaire, type Questionnaire } from '../../../core/surveys';
 import type { WorkTemplateOf } from '../../../core/work-templates/model';
-import { QuestionRow } from '../../components/forms/QuestionRow';
+import { QuestionList } from '../../components/forms/QuestionList';
+import { SurveyPreview } from '../../components/forms/SurveyPreview';
 import { TemplateFrame } from '../../components/templates/TemplateFrame';
 import { useTemplateDraft } from '../../components/templates/use-template-draft';
 import { Button, FormField } from '../../components/ui';
 import type { WorkTemplateEditorProps } from '../types';
+
+const invalid = (issues: readonly Issue[]): string => `Ce questionnaire n’est pas encore valide. ${issues.slice(0, 3).map(questionnaireIssueText).join(' ')}`;
 
 export function SurveyTemplateEditor({ template, content, onClose, onCopied, onRestored }: WorkTemplateEditorProps<WorkTemplateOf<'survey'>>) {
   const id = useId();
@@ -16,12 +19,21 @@ export function SurveyTemplateEditor({ template, content, onClose, onCopied, onR
     content: content.questionnaire,
     ready: (q) => {
       const r = validateQuestionnaire(q);
-      return r.ok ? { template: { family: 'work', content: { kind: 'survey', questionnaire: r.questionnaire } }, clean: r.questionnaire } : { problem: `Ce questionnaire n’est pas encore valide. ${r.issues.slice(0, 3).map(questionnaireIssueText).join(' ')}` };
+      return r.ok ? { template: { family: 'work', content: { kind: 'survey', questionnaire: r.questionnaire } }, clean: r.questionnaire } : { problem: invalid(r.issues) };
     },
     onClose,
     onCopied,
   });
   const q = draft.content;
+  const [shown, setShown] = useState<Questionnaire | null>(null);
+  // Le message ne vaut que pour le questionnaire contrôlé : un changement, ou « Annuler », l'efface.
+  const [checked, setChecked] = useState<{ of: Questionnaire; problem: string } | null>(null);
+  const problem = checked?.of === q ? checked.problem : null;
+  const preview = () => {
+    const r = validateQuestionnaire(q);
+    setChecked(r.ok ? null : { of: q, problem: invalid(r.issues) });
+    setShown(r.ok ? r.questionnaire : null);
+  };
   const set = (patch: Partial<Questionnaire>) => draft.setContent((now) => ({ ...now, ...patch }));
   return (
     <TemplateFrame family="work" draft={draft} kind="Modèle de sondage" testId="survey-template-editor" onRestored={onRestored}>
@@ -36,22 +48,16 @@ export function SurveyTemplateEditor({ template, content, onClose, onCopied, onR
           <textarea id={`${id}-info`} rows={2} maxLength={2000} value={q.info} onChange={(e) => set({ info: e.target.value })} />
         </FormField>
         <h2>Questions</h2>
-        <ol className="survey-edit-list">
-          {q.questions.map((question, i) => (
-            <QuestionRow
-              key={question.field.key}
-              q={question}
-              index={i}
-              count={q.questions.length}
-              onChange={(next) => set({ questions: q.questions.map((x, k) => (k === i ? next : x)) })}
-              onMove={(delta) => set({ questions: move(q.questions, i, delta) })}
-              onRemove={() => set({ questions: q.questions.filter((_, k) => k !== i) })}
-            />
-          ))}
-        </ol>
-        <Button disabled={q.questions.length >= SURVEY_MAX_QUESTIONS} onClick={() => set({ questions: [...q.questions, newQuestion(q.questions, `Question ${q.questions.length + 1}`, 'longtext')] })}>
-          Ajouter une question
-        </Button>
+        <QuestionList questions={q.questions} onChange={(questions) => set({ questions })} />
+        <p className="survey-actions">
+          <Button onClick={preview}>Voir le sondage</Button>
+        </p>
+        {problem && (
+          <p className="banner banner-error" role="alert">
+            {problem}
+          </p>
+        )}
+        {shown && <SurveyPreview questionnaire={shown} onClose={() => setShown(null)} />}
       </div>
     </TemplateFrame>
   );

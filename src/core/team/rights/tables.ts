@@ -108,6 +108,7 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   survey_defs: { key: byId, place: at.pilotage, remove: 'delete', hides: ['deleted_at'] },
   survey_responses: { key: byId, place: at.pilotage, remove: 'delete', addAnywhere: true, parents: { survey_id: 'survey_defs' } },
   form_defs: { key: byId, place: at.pilotage, remove: 'delete', hides: ['removed_at'], settled: ['form_key'] },
+  plan_studies: { key: byId, place: at.pilotage, remove: 'delete' },
   runsheets: { key: byId, place: at.pilotage, remove: 'delete' },
   runsheet_steps: { key: byId, place: at.pilotage, remove: 'edit', parents: { runsheet_id: 'runsheets' }, authored: ['decided_by'] },
   // Quelqu'un qui peut créer l'élément classe une réponse, même sans le droit sur le formulaire.
@@ -145,6 +146,8 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   automation_card_repeats: { key: byId, place: at.pilotage, remove: 'delete', hides: ['archived_at'], settled: ['view_key'] },
   automation_settings: { key: ['project_id'], place: at.pilotage, remove: 'edit' },
   automation_rules: { key: byId, place: at.pilotage, remove: 'delete', hides: ['archived_at'], settled: ['view_key'] },
+  // Interdiction aux IA en ligne et mots masqués (D-1010 à D-1012) : la personne responsable du projet seulement.
+  provider_project_rules: { key: ['project_id'], place: at.owner, remove: 'delete' },
   rule_settings: { key: ['project_id'], place: at.pilotage, remove: 'edit' },
   // La carte porteuse d'une série change à chaque avance (D-279) : aucune colonne fixe ne dit la rubrique, une Modification quelque part suffit.
   automation_due_repeats: { key: ['series'], place: at.some, remove: 'delete', hides: ['archived_at'] },
@@ -325,6 +328,7 @@ const READ_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   doc_review_circuits: ['state'],
   doc_review_reviewers: ['inscribed'],
   automation_due_occurrences: ['undone'],
+  rule_runs: ['status'],
   timesheets_visas: ['state'],
   flows: ['spec', 'enabled'],
   automation_rules: ['spec', 'enabled'],
@@ -368,6 +372,7 @@ export const KEPT_HERE: Readonly<Record<string, string>> = {
   stored_contents: 'contenus présents ici, tenus par des déclencheurs',
   ref_counters: 'compteurs des références, recalculés ici',
   link_ends: 'bouts de liens de l’ancien mode équipe',
+  search_scans: 'texte reconnu ici sur les scans',
   activity_seen: 'ce que la personne a déjà lu',
   board_models: 'modèles de tableau de la personne',
   document_working_copies: 'copies de travail de cet ordinateur',
@@ -387,8 +392,13 @@ export const KEPT_HERE: Readonly<Record<string, string>> = {
   portfolio_goals: 'pilotage du portefeuille, non échangé',
   portfolio_goal_projects: 'pilotage du portefeuille, non échangé',
   portfolio_goal_measures: 'pilotage du portefeuille, non échangé',
+  portfolio_goal_gains: 'pilotage du portefeuille, non échangé',
+  portfolio_freezes: 'pilotage du portefeuille, non échangé',
+  portfolio_freeze_projects: 'pilotage du portefeuille, non échangé',
+  portfolio_release_types: 'pilotage du portefeuille, non échangé',
   workcal_project_copies: 'jours de travail portés par un projet prêté',
   trash_pending_files: 'fichiers encore à effacer de cet ordinateur',
+  trash_files: 'pièces jointes retirées, dans la corbeille de cet ordinateur',
 };
 
 /** Familles de tables qui ne s'échangent jamais : connexions, secrets, sons, extensions, dossiers et réglages de l'ordinateur. */
@@ -411,7 +421,15 @@ export const KEPT_HERE_PREFIXES: Readonly<Record<string, string>> = {
   project_relays: 'prêts de projet par fichier',
   project_signers: 'signataires reconnus par cet ordinateur',
   project_takes_begun: 'reprise d’un projet en cours ici',
-  provider_: 'assistant IA de cet ordinateur',
+  provider_answers: 'assistant IA de cet ordinateur',
+  provider_configs: 'assistant IA de cet ordinateur',
+  provider_data_: 'assistant IA de cet ordinateur',
+  provider_fills: 'assistant IA de cet ordinateur',
+  provider_formula_runs: 'assistant IA de cet ordinateur',
+  provider_reading_: 'assistant IA de cet ordinateur',
+  provider_runs: 'assistant IA de cet ordinateur',
+  provider_tests: 'assistant IA de cet ordinateur',
+  provider_verifications: 'assistant IA de cet ordinateur',
   recording: 'sons et transcriptions, qui restent ici',
   retention_: 'durées de conservation de cet Espace de travail',
   survey_ballot_: 'urne d’un vote secret',

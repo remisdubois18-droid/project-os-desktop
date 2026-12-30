@@ -24,7 +24,7 @@ import { DRAFT_RESERVED_FIELD_KEYS } from '../domain/method-validation';
 import { formatsFor } from '../domain/number-format';
 import { slugify, stripAccents } from '../domain/text';
 import { isModuleColumn } from '../domain/view-columns';
-import { withoutLostRollups } from '../domain/rollups';
+import { rollupColumn, withoutLostRollups } from '../domain/rollups';
 import { withoutLostStart } from '../domain/view-start';
 import { methodElementIds, newMethodElementId } from './ids';
 import { suggestPlural } from './plural';
@@ -75,6 +75,18 @@ export function move<T>(list: readonly T[], index: number, delta: number): T[] {
   const [item] = out.splice(index, 1);
   out.splice(target, 0, item as T);
   return out;
+}
+
+const LABEL_MAX = 120;
+
+/** « Coût (copie) », puis « Coût (copie 2) » : jamais un nom déjà pris. */
+export function copyLabel(label: string, taken: readonly string[]): string {
+  const base = label.replace(/ \(copie(?: \d+)?\)$/, '');
+  for (let n = 1; ; n += 1) {
+    const mark = n === 1 ? ' (copie)' : ` (copie ${n})`;
+    const next = `${base.slice(0, LABEL_MAX - mark.length).trimEnd()}${mark}`;
+    if (!taken.includes(next)) return next;
+  }
 }
 
 /** Change le type d'un champ en retirant les propriétés devenues incompatibles. */
@@ -268,6 +280,43 @@ export function viewsOfNewType(def: MethodDefinition, type: ObjectTypeDef): View
   const list: ViewDef = { key: uniqueKey(type.pluralLabel, keys), label: type.pluralLabel, kind: 'list', typeKeys: [type.key], columns: ['ref', 'title', ...(type.workflow ? ['state'] : [])] };
   if (!type.workflow || def.views.length > 0) return [list];
   return [list, { key: uniqueKey('Kanban', [list.key]), label: 'Kanban', kind: 'kanban', typeKeys: [type.key] }];
+}
+
+/**
+ * Copie d'un type d'élément (D-914), juste après lui : mêmes champs, mêmes statuts, même fiche, et sa propre liste. Ses usages ne sont pas
+ * repris : un réglage de module (risques, budget…) désigne le type d'origine, et deux types ne se partagent pas ce rôle.
+ */
+export function duplicateType(def: MethodDefinition, typeKey: string): { def: MethodDefinition; index: number } | null {
+  const at = def.objectTypes.findIndex((t) => t.key === typeKey);
+  const source = def.objectTypes[at];
+  if (!source) return null;
+  const label = copyLabel(source.label, def.objectTypes.map((t) => t.label));
+  const fresh = newObjectType(def, label, source.workflow);
+  const type: ObjectTypeDef = { ...structuredClone(source), key: fresh.key, refPrefix: fresh.refPrefix, label, pluralLabel: copyLabel(source.pluralLabel, def.objectTypes.map((t) => t.pluralLabel)), traits: [] };
+  // Un total qui passe par une référence suit un champ qui désigne le type d'origine : il ne compterait rien pour la copie.
+  const lost = (source.rollups ?? []).filter((r) => typeof r.via === 'object').map((r) => rollupColumn(r.key));
+  if (lost.length > 0) {
+    const kept = source.rollups!.filter((r) => typeof r.via !== 'object');
+    if (kept.length > 0) type.rollups = structuredClone(kept);
+    else delete type.rollups;
+  }
+  const objectTypes = [...def.objectTypes.slice(0, at + 1), type, ...def.objectTypes.slice(at + 1)];
+  // Un changement de statut limité à certains types vaut aussi pour la copie, sinon elle n'aurait pas les mêmes passages.
+  const workflows = def.workflows.map((w) => (w.key !== source.workflow || !w.transitions ? w : { ...w, transitions: w.transitions.map((t) => (t.typeKeys?.includes(typeKey) ? { ...t, typeKeys: [...t.typeKeys, type.key] } : t)) }));
+  const shown = def.views.find((v) => v.kind === 'list' && v.typeKeys.length === 1 && v.typeKeys[0] === typeKey);
+  const key = uniqueKey(type.pluralLabel, def.views.map((v) => v.key));
+  const next = { ...def, workflows, objectTypes };
+  const view = shown ? withoutLostStart(next, { ...structuredClone(shown), key, label: type.pluralLabel, typeKeys: [type.key], ...(shown.columns && { columns: shown.columns.filter((c) => !lost.includes(c)) }) }) : viewsOfNewType(def, type)[0]!;
+  return { def: { ...next, views: [...def.views, view] }, index: at + 1 };
+}
+
+/** Copie d'une vue (D-914), juste après elle. */
+export function duplicateView(def: MethodDefinition, index: number): MethodDefinition {
+  const source = def.views[index];
+  if (!source) return def;
+  const label = copyLabel(source.label, def.views.map((v) => v.label));
+  const copy: ViewDef = { ...structuredClone(source), key: uniqueKey(label, def.views.map((v) => v.key)), label };
+  return { ...def, views: [...def.views.slice(0, index + 1), copy, ...def.views.slice(index + 1)] };
 }
 
 /* ------------------------------------------------------------------ Étapes (SM-09, §16 ; une étape est une `phase`) */

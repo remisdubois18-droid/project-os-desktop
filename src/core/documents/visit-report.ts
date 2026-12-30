@@ -5,6 +5,7 @@
 import type { NativePicture, NativePictures } from '../contracts/api/documents-native';
 import { formatDateFr } from '../domain/dates';
 import { fileLinkId, fileLinkName } from '../domain/link-fields';
+import { POINT_WORDS, readGrid } from '../visits/grid';
 import { RESERVE_STATUS_WORDS, type ReserveLine, type visitReport } from '../visits/compute';
 import type { PrintBodyBlock } from './print-html';
 import type { ListTable } from './project-lists-print';
@@ -57,7 +58,15 @@ export function visitReportBody(r: VisitReport, photos: ReadonlyMap<string, Repo
   };
   const { visit } = r;
   if (visit.people) body.push(text(visit.people, 'Personnes présentes'));
-  if (visit.notes) body.push({ kind: 'heading', text: 'Constats' }, text(visit.notes));
+  const grid = readGrid(visit.notes ?? '');
+  const notes = [grid.before, grid.after].filter((x) => x.trim()).join('\n\n');
+  if (notes) body.push({ kind: 'heading', text: 'Constats' }, text(notes));
+  // Points contrôlés (D-1077) : ce qui ne va pas d'abord.
+  if (grid.points.length > 0) {
+    const order = ['ko', 'todo', 'ok', 'na'];
+    const rows = [...grid.points].sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state)).map((p) => [POINT_WORDS[p.state], p.text]);
+    body.push({ kind: 'heading', text: `Points contrôlés (${grid.points.length})` }, { kind: 'table', columns: ['Constat', 'Point'], rows });
+  }
   show(visit.photos, 'la visite');
   body.push({ kind: 'heading', text: `Réserves vues à cette visite (${r.seen.length})` });
   if (r.seen.length === 0) body.push(text('Aucune réserve.'));

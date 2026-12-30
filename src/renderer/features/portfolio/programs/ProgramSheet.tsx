@@ -4,7 +4,7 @@ import type { PortfolioProjectRow, PortfolioRoadmap } from '../../../../core/con
 import type { PortfolioProgram } from '../../../../core/contracts/api/portfolio-demand';
 import type { PortfolioGoal } from '../../../../core/contracts/api/portfolio-goals';
 import { dayNumber, formatDateFr } from '../../../../core/domain/dates';
-import { programFigures } from '../../../../core/portfolio/goals';
+import { gainSentence, gainText, programFigures } from '../../../../core/portfolio/goals';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { Sign } from '../../../components/icons';
@@ -98,6 +98,13 @@ export function ProgramSheet({ program: p, rows, goals, today, onBack, onGoal, o
             <small key={n}>{n}</small>
           ))}
         </div>
+        {f.gain && (
+          <div>
+            <dt>Gain des objectifs</dt>
+            <dd>{f.gain.obtained === null ? '—' : gainText(f.gain.obtained, p.currency)}</dd>
+            <small>{gainSentence(f.gain, p.currency)}</small>
+          </div>
+        )}
       </dl>
 
       <section aria-label="Objectifs du programme">

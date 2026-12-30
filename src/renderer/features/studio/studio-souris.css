@@ -1,0 +1,79 @@
+@layer apparence {
+/* Fiche composée à la souris (D-911) : la palette au-dessus, la fiche, et les réglages de la case choisie à droite. */
+.composer { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 12px 18px; align-items: start; margin-bottom: 8px; }
+.composer > .composer-palette { grid-column: 1 / -1; }
+.composer-palette { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.composer-palette-title { margin-right: 4px; color: var(--text-2); font-weight: var(--weight-medium); }
+.composer-chip { min-height: 28px; padding: 3px 10px; border: 1px dashed var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-size: var(--size-small); cursor: grab; touch-action: none; }
+.composer-chip:hover { border-color: var(--primary); background: var(--primary-soft); }
+.composer .studio-form-preview { margin: 0; padding: 14px 16px; background: var(--surface); }
+.composer-grid { min-height: 44px; align-items: start; }
+[data-sort-over] { outline: 2px solid var(--primary); outline-offset: 3px; border-radius: 6px; }
+/* Un texte long se devine sans prendre un écran. */
+.composer-input textarea { height: 34px; min-height: 0; }
+.composer-input :is(input, select) { height: 28px; min-height: 0; }
+.composer .form-section { margin-block: 8px; padding-block: 4px; }
+.composer-field { min-width: 0; padding: 4px 6px 6px; border: 1px solid transparent; border-radius: 8px; cursor: grab; user-select: none; }
+.composer-field:hover, .composer-section > legend:hover { background: var(--surface-2); }
+.composer-field[data-picked], .composer-section[data-picked] { border-color: var(--primary); }
+.composer-field[data-picked] { background: var(--primary-soft); }
+.composer-head { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.composer-name { min-width: 0; min-height: 24px; padding: 2px 4px; overflow-wrap: anywhere; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; font-weight: var(--weight-medium); text-align: left; cursor: inherit; }
+.composer-section > legend .composer-name { font-weight: var(--weight-strong); }
+.composer-required { color: var(--danger); }
+.composer-input { padding-left: 26px; }
+.composer-new-section { margin-top: 12px; padding: 12px; border: 1px dashed var(--border-strong); border-radius: 8px; color: var(--muted); text-align: center; }
+.composer-panel { position: sticky; top: calc(var(--studio-bar, 0px) + 8px); display: grid; gap: 10px; padding-left: 16px; border-left: 1px solid var(--line); }
+.composer-panel h4 { margin: 0; overflow-wrap: anywhere; }
+.composer-panel > p { margin: 0; }
+.composer-panel :is(input:not([type='checkbox']), select, textarea) { width: 100%; }
+.composer-gestures { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 1100px) {
+  .composer { grid-template-columns: minmax(0, 1fr); }
+  .composer-panel { position: static; padding: 0; border: 0; }
+}
+
+.studio-sort-row { margin: 2px 0; display: flex; align-items: flex-start; gap: 2px; }
+.studio-sort-row > details { flex: 1; min-width: 0; margin: 0; }
+.studio-table-grip { display: flex; align-items: center; gap: 2px; }
+.studio-field > .studio-card-actions > .sort-grip { order: -1; }
+
+/* Vue montrée pendant qu'on la règle (D-912) : elle reste en haut quand les réglages défilent. */
+.view-preview { position: sticky; z-index: 3; top: calc(var(--studio-bar, 0px) + 4px); max-height: 46vh; margin: 0 0 14px; padding: 10px 14px; overflow: auto; background: var(--surface); }
+@media (max-width: 900px), (max-height: 700px) { .view-preview { position: static; } }
+.view-preview-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 8px; }
+.view-preview-scroll { overflow-x: auto; }
+.view-preview-table { margin: 0 0 8px; font-size: var(--size-small); }
+.view-preview-table :is(th, td) { padding: 4px 8px; white-space: nowrap; }
+@media (max-width: 900px) { .view-preview-table :is(th, td) { padding: 4px; white-space: normal; } }
+.view-preview-table td { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.view-preview-table thead th { cursor: grab; user-select: none; }
+.view-preview-head { display: inline-flex; align-items: center; gap: 2px; }
+.view-preview-remove { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: pointer; }
+.view-preview-remove:hover:not(:disabled) { background: var(--surface-2); color: var(--danger); }
+.view-preview-group th { background: var(--surface-2); text-align: left; }
+.view-preview-board { display: flex; gap: 8px; padding-bottom: 6px; overflow-x: auto; }
+.view-preview-column { display: grid; flex: 1 0 130px; gap: 6px; align-content: start; padding: 8px; border-radius: 8px; background: var(--surface-2); font-size: var(--size-small); }
+.view-preview-card { padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); font-size: var(--size-small); overflow-wrap: anywhere; }
+.view-preview-bars { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: var(--size-small); }
+.view-preview-bars > li { display: grid; grid-template-columns: 130px minmax(0, 1fr) 170px; gap: 10px; align-items: center; }
+.view-preview-track { position: relative; height: 14px; border-radius: 4px; background: var(--surface-2); }
+.view-preview-bar { position: absolute; top: 2px; bottom: 2px; min-width: 6px; border-radius: 4px; background: var(--primary); }
+.view-preview-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.view-preview-calendar > div { display: grid; gap: 3px; align-content: start; min-height: 42px; padding: 3px 5px; border-radius: 6px; background: var(--surface-2); }
+.view-preview-calendar > [data-today] { outline: 1px solid var(--primary); }
+.view-preview-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.view-preview-image { display: flex; align-items: center; justify-content: center; height: 48px; margin: -2px -4px 6px; border-radius: 4px; background: var(--surface-2); color: var(--muted); }
+
+/* Formule écrite comme dans un tableur (D-1090). */
+.formula-text { display: grid; gap: 6px; margin-bottom: 10px; }
+.formula-text-box { position: relative; }
+.formula-text-box > textarea { width: 100%; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; }
+.formula-hints { position: absolute; z-index: 5; top: 100%; right: 0; left: 0; max-height: 260px; margin: 2px 0 0; padding: 4px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); box-shadow: var(--shadow-lg); overflow: auto; list-style: none; }
+.formula-hints > li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.formula-hints > li:is(:hover, [aria-selected='true']) { background: var(--primary-soft); }
+.formula-hint-name { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: var(--size-small); }
+.formula-error { margin: 0; color: var(--danger); }
+.formula-functions { display: grid; gap: 6px; margin: 6px 0; }
+.formula-functions dd { margin: 0; }
+}

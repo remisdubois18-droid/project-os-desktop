@@ -69,7 +69,7 @@ describe('fenêtre de confirmation', () => {
 
 describe('projet partagé avec une équipe', () => {
   const owner = { owner: true, rights: {} } as unknown as ProjectTeamRights;
-  const shared = (over: Partial<SharedProjectState> = {}): SharedProjectState => ({ reach: { names: ['Bo', 'Cy'], mine: false, canStop: true }, stopping: false, stopped: false, error: null, stop: noop, ...over });
+  const shared = (over: Partial<SharedProjectState> = {}): SharedProjectState => ({ reach: { names: ['Bo', 'Cy'], mine: false, canStop: true }, known: true, stopping: false, stopped: false, error: null, stop: noop, ...over });
   it('la section ne dit plus « vos listes » ; la fenêtre nomme les personnes, propose d’arrêter le partage, et son bouton dit « pour tout le monde »', () => {
     expect(html(createElement(ProjectTrashSectionView, { project: { ...project, teamRights: owner }, onAsk: noop }))).toContain('il disparaît aussi chez les personnes qui y ont accès');
     const warning = createElement(SharedProjectWarning, { shared: shared(), gesture: 'delete', disabled: false });

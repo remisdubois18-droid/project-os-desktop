@@ -608,7 +608,7 @@ export function OptionsCompareSection({
     dueDaysRefresh(projectId),
   );
   const [pick, setPick] = useState<[string, string]>(initial ? [initial[0], initial[1]] : ['', '']);
-  const { currency, lineTypeKeys: budgetKeys } = budgetReportSetup(def);
+  const { currency, lineTypeKeys: budgetKeys } = budgetReportSetup(def, ctx.project.fields);
   const byId = new Map<string, Item>(ctx.items.map((i) => [i.id, i]));
   const rowById = new Map(rows.map((r) => [r.id, r]));
   const refOf = (id: string) => byId.get(id)?.ref ?? G.OTHER_PROJECT_END;

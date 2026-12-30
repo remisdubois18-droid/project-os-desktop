@@ -9,6 +9,7 @@ import { Sign } from '../../../components/icons';
 import { MenuButton, type MenuEntry } from '../../../components/Menu';
 import { WidgetDialog, type ChartScope } from '../../../components/report/WidgetDialog';
 import { plural } from '../../../components/text';
+import { UndoButtons } from '../../../components/undo/UndoButtons';
 import { Button } from '../../../components/ui';
 import type { ProjectContext } from '../../types';
 import { withCard, type DashboardEdit } from './use-dashboard-edit';
@@ -64,6 +65,7 @@ export function DashboardComposer({
         {applied.removed > 0 && <p className="muted small">{plural(applied.removed, 'encart n’existe plus dans cette version de la méthode', 'encarts n’existent plus dans cette version de la méthode')}.</p>}
       </div>
       <div className="dashboard-composer-actions">
+        {edit.history && <UndoButtons compact history={edit.history} onStep={edit.step} disabled={edit.busy} />}
         <MenuButton label="Ajouter un encart" entries={entries} />
         <Button variant="ghost" onClick={edit.cancel}>
           Annuler

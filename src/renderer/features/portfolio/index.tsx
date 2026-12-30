@@ -12,6 +12,8 @@ const PortfolioPage = lazyScreen(() => import('./PortfolioPage'), 'PortfolioPage
 const RequestsPage = lazyScreen(() => import('./requests/RequestsPage'), 'RequestsPage');
 const ReportsPage = lazyScreen(() => import('./reports/ReportsPage'), 'ReportsPage');
 import './portfolio.css';
+import { datedType } from '../../../core/portfolio/releases';
+import { ItemReleaseAlerts } from './releases/ItemReleaseAlerts';
 import { lazyScreen } from '../../components/lazy-screen';
 
 export const portfolioFeature: FeatureModule = {
@@ -32,6 +34,14 @@ export const portfolioFeature: FeatureModule = {
       group: 'pilotage',
       isAvailable: () => true,
       render: (ctx) => <DependenciesTab ctx={ctx} />,
+    },
+  ],
+  itemFieldMarks: [
+    {
+      key: 'portfolio-release',
+      order: 10,
+      placement: 'status',
+      render: ({ projectId, item, type, sheet }) => (sheet && !item.deletedAt && datedType(type) ? <ItemReleaseAlerts key={item.id} projectId={projectId} itemId={item.id} /> : null),
     },
   ],
 };

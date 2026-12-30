@@ -16,6 +16,7 @@
  * Un nom de personne trop proche d'une personne de la liste (projet repris d'un fichier) est laissé vide et compté (`project-copy-people.ts`).
  * Ne lève jamais : tout est dans le résultat.
  */
+import { projectSheetFields, typesWithVat } from '../../../../core/vat';
 import type { Atomic } from '../../../api/atomic';
 import type { BoardArchiveState, BoardLookState } from '../../../../core/contracts/api/boards';
 import type { Checklist, ChecklistCounts } from '../../../../core/contracts/api/checklists';
@@ -33,6 +34,7 @@ import {
 import { calendarFor, calendarsOf } from '../../../../core/domain/workcal-resolve';
 import { isWorkday, MAX_DATE, MIN_DATE } from '../../../../core/domain/workdays';
 import type { WorkcalState } from '../../../../core/contracts/api/workcal';
+import { planKey } from '../../../../core/domain/rank';
 import { schedulingOf } from '../../../../core/domain/task-constraint';
 import { writeScheduling } from '../views/card-copy-run';
 import { createRunsheet, createWithPeople, writeCaseDetails, type PersonLeftOut } from './project-copy-people';
@@ -42,7 +44,7 @@ import { hasTeamRight } from '../../../../core/domain/project-writable';
 
 export type CopyCall = (method: string, params?: unknown) => Promise<unknown>;
 
-export type ProjectCopyStage = 'project' | 'phases' | 'labels' | 'items' | 'refs' | 'links' | 'runsheets';
+export type ProjectCopyStage = 'project' | 'phases' | 'labels' | 'items' | 'refs' | 'links' | 'runsheets' | 'meetings' | 'flows';
 
 export interface ProjectCopyFailure {
   stage: ProjectCopyStage;
@@ -79,6 +81,9 @@ export interface ProjectCopyResult {
   runsheetsTotal: number;
   /** Déroulés laissés : la personne n'a pas le droit d'en écrire dans le projet d'arrivée. */
   runsheetsRefused: number;
+  /** Projet tiré d'un modèle (D-994, D-995) : réunions, une série comptant pour toutes les siennes, et automatismes créés. */
+  meetingsDone?: number;
+  flowsDone?: number;
   /** Ce qui n'est pas copié par choix ou par règle (dit avant le clic et au bilan). */
   skipped: PlanSkipped;
   complete: boolean;
@@ -216,6 +221,10 @@ export async function runProjectCopy(call: CopyCall, target: ProjectCopyTarget, 
         await writeScheduling(call, made.id, item.scheduling);
         result.schedulingDone += 1;
       }
+      if (item.planRank !== undefined) {
+        check();
+        await call('items.setPlanPlace', { id: made.id, planRank: item.planRank });
+      }
       if (item.coverColor !== undefined) {
         check();
         await call('board.setCover', { itemId: made.id, cover: { color: item.coverColor } });
@@ -332,6 +341,7 @@ export async function readProjectSource(call: CopyCall, sourceId: string): Promi
   // Déroulés (D-861), sans leurs heures réelles.
   const sheets = detail.project.copy === true ? [] : ((await call('runsheet.list', { projectId: sourceId })) as Runsheet[]);
   const listsOf = new Map<string, DetailedCopyList[]>();
+  const ranged = items.some((i) => i.planRank !== undefined);
   const live = items.filter((i) => i.deletedAt === null);
   if (live.length > 0) {
     const counts = (await call('checklist.counts', { projectId: sourceId })) as ChecklistCounts;
@@ -351,9 +361,9 @@ export async function readProjectSource(call: CopyCall, sourceId: string): Promi
     items,
     input: {
       description: detail.project.description,
-      projectFields: def.projectFields as FieldDef[],
+      projectFields: projectSheetFields(def),
       projectValues: detail.project.fields,
-      types: def.objectTypes as ObjectTypeDef[],
+      types: typesWithVat(def),
       initialOf: (t) => findWorkflow(def, t.key)?.initial ?? null,
       factsOf: (typeKey) => happenedFields(def, typeKey),
       factTypes: happenedTypes(def),
@@ -370,6 +380,8 @@ export async function readProjectSource(call: CopyCall, sourceId: string): Promi
         ...(i.methodElement !== undefined ? { methodElement: i.methodElement } : {}),
         ...(i.parentId !== undefined ? { parentId: i.parentId } : {}),
         scheduling: schedulingOf(i),
+        // Les références de la copie sont neuves : dès qu'une ligne a été rangée, chacune emporte sa place (D-945).
+        ...(ranged ? { planRank: planKey(i) } : {}),
         coverColor: colorOf.get(i.id),
       })),
       labels: labels.labels,
@@ -453,7 +465,7 @@ export async function performProjectCopy(call: CopyCall, args: PerformArgs, atom
     if (!planned.ok) return { refusal: planned.message, result: null };
     const copy = (c: CopyCall) => withExpected(c, method.definition, runProjectCopy(
       c,
-      { name: args.name, methodKey: project.methodKey, methodVersion: project.methodVersion, types: method.definition.objectTypes, projectFields: method.definition.projectFields },
+      { name: args.name, methodKey: project.methodKey, methodVersion: project.methodVersion, types: typesWithVat(method.definition), projectFields: projectSheetFields(method.definition) },
       planned.plan,
       {
         ...(args.shouldStop ? { shouldStop: args.shouldStop } : {}),

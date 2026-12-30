@@ -120,7 +120,7 @@ export const ASK_ASSISTANTS: readonly AskAssistantDefinition[] = [
   {
     kind: 'administration',
     label: 'Administration — configuration',
-    description: 'Répond aux questions sur la configuration des méthodes publiées de l’Espace de travail ; ni vos projets, ni le journal. Sert aussi à proposer un plan, un schéma ou une méthode à partir de votre description.',
+    description: 'Répond aux questions sur la configuration des méthodes publiées de l’Espace de travail ; ni vos projets, ni le journal. Sert aussi à proposer un plan, un schéma, une méthode, un automatisme, un formulaire ou un rapport à partir de votre description.',
     scope: 'workspace',
     tasks: ADMIN_ASK_TASKS.map(taskEntry),
   },
