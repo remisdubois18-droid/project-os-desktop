@@ -326,7 +326,8 @@ export const coreParams = {
 
   'profile.get': noParams,
   /** `acknowledged` : posé seulement par la fenêtre qui a montré « ce sera la seule fois » (F2) ; sans lui, un nom confirmé ne se change pas. */
-  'profile.update': z.strictObject({ name: shortText(120).min(1), acknowledged: z.boolean().optional() }),
+  /** `sharedName` : l'écran a dit qu'un autre membre de l'équipe porte déjà ce nom, et la personne le garde (D-857, D-1211). */
+  'profile.update': z.strictObject({ name: shortText(120).min(1), acknowledged: z.boolean().optional(), sharedName: z.boolean().optional() }),
   /** État du nom de session du poste : confirmé, verrouillé, anciens noms (F2). */
   'profile.nameStatus': noParams,
   /** Confirme le nom du profil tel qu'il est, sans saisie (premier geste de partage, F2). */

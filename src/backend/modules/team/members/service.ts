@@ -3,7 +3,7 @@ import type { TeamActiveView, TeamDisputeView, TeamOverview, TeamRestorableView,
 import { PosError } from '../../../../core/contracts/errors';
 import { teamScopeKey, type TeamAct, type TeamDevice } from '../../../../core/contracts/team';
 import { newId } from '../../../../core/domain/ids';
-import { mixesConfusableScripts, normalizeName } from '../../../../core/domain/workcal-resolve';
+import { MIXED_SCRIPTS_PHRASE, mixesConfusableScripts, normalizeName } from '../../../../core/domain/workcal-resolve';
 import { rulesStart, suppliersAct } from '../../../../core/team/editions';
 import { memberNameKey } from '../../../../core/team/names';
 import { TEAM_BASE_PROFILES } from '../../../../core/team/profiles';
@@ -45,7 +45,7 @@ export async function createTeam(s: WorkspaceSession, ctx: ModuleContext, p: { n
   const { membership, entrance } = teamMembersOf(s, ctx);
   entrance.requireFree();
   // Même garde qu'au renommage et à l'invitation : un nom de membre ne mêle pas des alphabets sosies (EQ-12).
-  if (mixesConfusableScripts(p.memberName)) throw new PosError('VALIDATION', 'Ce nom mêle plusieurs alphabets qui se ressemblent (latin, cyrillique, grec) : écrivez-le dans un seul.');
+  if (mixesConfusableScripts(p.memberName)) throw new PosError('VALIDATION', MIXED_SCRIPTS_PHRASE);
   const places = teamPort(s, 'places');
   const [teamId, memberId] = [places.unfinished(p.folderPath) ?? newId(), newId()];
   const gone = entrance.goneDevice();
@@ -228,7 +228,7 @@ export function rename(s: WorkspaceSession, ctx: ModuleContext, target: Extract<
     if (!state || membership.standing() !== 'in') throw new PosError('CONFLICT', 'Cet ordinateur ne fait pas partie de l’équipe. Rien n’a changé.', { reason: 'teamOut' });
     const name = target.kind === 'member' ? normalizeName(raw) : raw.trim();
     if (memberNameKey(name) === '') throw new PosError('VALIDATION', 'Écrivez un nom.');
-    if (target.kind !== 'device' && mixesConfusableScripts(name)) throw new PosError('VALIDATION', 'Ce nom mêle plusieurs alphabets qui se ressemblent (latin, cyrillique, grec) : écrivez-le dans un seul.');
+    if (target.kind !== 'device' && mixesConfusableScripts(name)) throw new PosError('VALIDATION', MIXED_SCRIPTS_PHRASE);
     const me = membership.self()!.member_id;
     const members = state.listMembers();
     const admin = members.some((m) => m.id === me && m.admin);

@@ -43,7 +43,10 @@ export class SuppliersService {
   constructor(private readonly s: WorkspaceSession) {}
 
   list(): ApiResult<'suppliers.list'> {
-    const suppliers = this.cards().sort((a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base', numeric: true }) || (a.id < b.id ? -1 : 1));
+    // En équipe, l'auteur du dernier changement se lit dans son envoi signé (D-1211) ; ce qui n'est pas encore parti est d'ici.
+    const authors = new Map(this.team().writes(['suppliers_cards']).flatMap((w) => w.cells.flatMap((c) => (c.column === 'updated_at' && 'value' in c ? [[`${w.id} ${String(c.value)}`, w.by] as const] : []))));
+    const proven = (c: SupplierCard): SupplierCard => ({ ...c, updatedBy: authors.get(`${c.id} ${c.updatedAt}`) ?? c.updatedBy });
+    const suppliers = this.cards().map(proven).sort((a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base', numeric: true }) || (a.id < b.id ? -1 : 1));
     const right = this.right();
     return { suppliers, inTeam: (this.s.teamIdOf?.(this.s) ?? null) !== null, mayWrite: right?.mayWrite ?? true, admins: right?.admins ?? [] };
   }

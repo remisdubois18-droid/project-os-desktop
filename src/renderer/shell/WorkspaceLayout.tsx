@@ -8,7 +8,8 @@ import { distinctProjectNames } from '../../core/domain/project-homonyms';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import type { WorkspaceInfo } from '../../core/contracts/entities';
-import { call } from '../api/client';
+import { call, toApiError } from '../api/client';
+import { saysSharedName } from '../api/refusal';
 import { useQuery } from '../api/hooks';
 import { exceptProjectContent } from '../api/refresh';
 import { ReadFailures } from '../components/read-failures';
@@ -289,6 +290,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   // Bandeaux des modules en tête de tout écran (D-3, fiche SAV).
   const banners = useMemo(() => FEATURES.flatMap((f) => f.moduleBanners ?? []).sort((a, b) => a.order - b.order), []);
   const [editingName, setEditingName] = useState<string | null>(null);
+  const [sharedName, setSharedName] = useState<{ name: string; said: string } | null>(null);
   // Rappel de bureau (P3a, EP-14) : chaque jour à l'heure réglée (ou au lancement), quel que soit l'écran d'arrivée.
   const sayRef = useRef(toast.info);
   sayRef.current = toast.info;
@@ -314,14 +316,17 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
 
   const saveName = async (e: FormEvent) => {
     e.preventDefault();
-    if (!editingName?.trim()) return;
+    const name = editingName?.trim();
+    if (!name) return;
     try {
-      await call('profile.update', { name: editingName.trim() });
+      await call('profile.update', { name, sharedName: name === sharedName?.name });
       profile.reload();
       notifyPeopleChanged(); // sans fiche marquée, « moi » se déduit du nom du profil
       setEditingName(null);
       toast.success('Nom mis à jour');
     } catch (err) {
+      const error = toApiError(err);
+      if (saysSharedName(error)) return setSharedName({ name, said: error.message });
       toast.error('Impossible de modifier le nom', [String((err as Error).message)]);
     }
   };
@@ -614,7 +619,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
               <>
                 <Button onClick={() => setEditingName(null)}>Annuler</Button>
                 <Button data-shortcut="save" variant="primary" type="submit" form="profile-form" disabled={!editingName.trim()}>
-                  Enregistrer
+                  {sharedName?.name === editingName.trim() ? 'Garder ce nom quand même' : 'Enregistrer'}
                 </Button>
               </>
             }
@@ -623,6 +628,11 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
               <FormField label="Nom affiché dans l’historique" htmlFor="profile-name" hint="S’applique aux prochaines modifications ; l’historique existant n’est pas réécrit." required>
                 <input id="profile-name" value={editingName} onChange={(e) => setEditingName(e.target.value)} maxLength={120} required />
               </FormField>
+              {sharedName?.name === editingName.trim() && (
+                <p className="field-error" role="alert">
+                  {sharedName.said}
+                </p>
+              )}
             </form>
           </Modal>
         )}
