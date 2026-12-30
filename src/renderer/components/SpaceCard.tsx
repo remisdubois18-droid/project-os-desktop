@@ -9,15 +9,17 @@ export interface SpaceCardProps {
   /** Ce qui presse, le plus grave d'abord. */
   lines: readonly { id: string; text: string; danger?: boolean }[];
   empty: string;
+  /** Rien n'a encore été saisi : l'encart ne se montre pas (D-1187). */
+  nothing?: boolean;
   more: string;
   onOpen: (id: string) => void;
   onMore: () => void;
 }
 
-export function SpaceCard({ title, testId, figures, lines, empty, more, onOpen, onMore }: SpaceCardProps) {
+export function SpaceCard({ title, testId, figures, lines, empty, nothing = false, more, onOpen, onMore }: SpaceCardProps) {
   const tone = lines.some((l) => l.danger) ? 'danger' : lines.length > 0 ? 'warning' : undefined;
   return (
-    <DashboardCard title={title} count={lines.length || undefined} tone={tone} testId={testId}>
+    <DashboardCard title={title} count={lines.length || undefined} tone={tone} testId={testId} empty={nothing}>
       {figures.length > 0 && (
         <dl className="cockpit-figures">
           {figures.map((f) => (

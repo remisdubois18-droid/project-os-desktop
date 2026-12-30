@@ -110,6 +110,7 @@ test('compte rendu et changement de version : rien ne manque, rien n’est chois
     await shot(page, 'audit2112-corr-01-point-incertain');
 
     await ongletProjet(page, 'Fiche projet', { exact: true });
+    await page.getByRole('button', { name: 'Version de la méthode', exact: true }).click();
     await page.getByRole('button', { name: 'Examiner le passage à la version 1.1.0' }).click();
     const d = page.getByRole('dialog');
     const choix = d.getByLabel(/«\sSuspendue\s» \(1\s+élément\) devient/);

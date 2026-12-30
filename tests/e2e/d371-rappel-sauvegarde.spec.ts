@@ -182,6 +182,9 @@ test('« Se souvenir sur ce poste » décoché : le mot de passe de l’espace n
     await creerEspace(page, s, 'Espace poste prete', false);
     await expect(proposition(page)).toBeVisible();
     await expect(proposition(page)).not.toContainText('mot de passe actuel de l’Espace de travail');
+    // D-1189 : une phrase d'abord ; le mot de passe n'est demandé qu'après « Faire une copie… ».
+    await expect(proposition(page).locator('input')).toHaveCount(0);
+    await proposition(page).getByRole('button', { name: 'Faire une copie…' }).click();
     await expect(proposition(page).getByLabel('Mot de passe de la copie', { exact: true })).toBeVisible();
     await expect(proposition(page).getByRole('button', { name: 'Choisir le dossier de la copie…' })).toBeDisabled();
     await proposition(page).getByRole('button', { name: 'Plus tard' }).click();

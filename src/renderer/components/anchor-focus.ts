@@ -8,11 +8,14 @@
  * déjà montrée ne l'est plus, même si l'écran est remonté (fiche relue, retour sur l'onglet) : le focus n'est jamais repris.
  */
 import { useEffect, useRef } from 'react';
+import { unfoldAround } from './SectionFold';
 import './anchor-focus.css';
 
 export const ANCHOR_TARGET_CLASS = 'anchor-target';
 /** Carte « Archive du projet » de la Fiche projet : un écran d'un autre module peut y mener. */
 export const PROJECT_ARCHIVE_ANCHOR = 'archive-du-projet';
+/** Carte « Version de la méthode » de la Fiche projet. */
+export const METHOD_VERSION_ANCHOR = 'version-de-la-methode';
 
 /** Élément de l'écran qui porte ce repère (comparaison exacte, sans sélecteur construit à partir du repère). */
 export function findAnchor(root: ParentNode, anchor: string): HTMLElement | null {
@@ -22,6 +25,7 @@ export function findAnchor(root: ParentNode, anchor: string): HTMLElement | null
 
 /** Place l'écran sur la ligne du repère : défilement, mise en évidence (retirée quand le focus la quitte) et focus. */
 export function showAnchor(el: HTMLElement): void {
+  unfoldAround(el);
   if (!el.hasAttribute('tabindex')) el.tabIndex = -1;
   el.scrollIntoView?.({ block: 'center' });
   el.classList.add(ANCHOR_TARGET_CLASS);

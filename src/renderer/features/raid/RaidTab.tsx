@@ -322,9 +322,12 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
           </ul>
         </div>
       )}
-      {view.sections.map((s) => (
+      {view.sections.map((s) => {
+        // D-1187 : rien encore dans cette partie : son titre et son bouton suffisent.
+        const nothing = s.configured && s.total === 0;
+        return (
         <Fragment key={s.key}>
-        <section className="raid-block" aria-labelledby={`raid-${s.key}-title`} data-raid-section={s.key}>
+        <section className={(nothing || !s.configured) && s.key !== 'risks' ? 'raid-block is-empty' : 'raid-block'} aria-labelledby={`raid-${s.key}-title`} data-raid-section={s.key}>
           <div className="raid-head">
             <h2 id={`raid-${s.key}-title`}>
               {s.label} <span className="muted small">({s.rows.length === s.total ? s.total : `${s.rows.length} sur ${s.total}`})</span>
@@ -334,13 +337,18 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
                 + {t.label}
               </Button>
             ))}
+            {s.key === 'decisions' && nothing && (
+              <Button size="sm" variant="ghost" data-raid="decisions-registre" onClick={() => ctx.showTab('decisions')}>
+                Ouvrir le registre des décisions
+              </Button>
+            )}
           </div>
           {s.note && <p className="small muted">{s.note}</p>}
           {s.key === 'risks' && levels.error && <ErrorBanner error={levels.error} title="Impossible de lire le registre des risques." />}
           {s.key === 'risks' && s.configured && <RisksNote levels={levels.data} />}
-          {s.key === 'risks' && levels.data?.status === 'ready' && <RiskFigures register={levels.data.register} exposure={exposure} reviews={reviews} budget={budget} />}
+          {s.key === 'risks' && !nothing && levels.data?.status === 'ready' && <RiskFigures register={levels.data.register} exposure={exposure} reviews={reviews} budget={budget} />}
           {s.key === 'risks' && s.configured && treat.error && !treat.data && <TreatmentsNote />}
-          {s.key === 'decisions' && s.configured && (
+          {s.key === 'decisions' && s.configured && !nothing && (
             // D-321 : un seul lieu pour toutes les décisions du projet (jalons, visas, réunions comprises) : le registre (D-317).
             <p className="small" data-raid="decisions-registre">
               Cette section ne montre que les décisions saisies comme éléments. Toutes les décisions du projet, jalons et visas compris, sont dans le registre.{' '}
@@ -349,7 +357,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
               </Button>
             </p>
           )}
-          {s.key === 'decisions' && decisions && (
+          {s.key === 'decisions' && !nothing && decisions && (
             <p className="small muted" data-raid="decisions-note">
               {(() => {
                 const missing = countMissingAmong(decisions, s.rows.map((r) => r.id));
@@ -359,6 +367,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
             </p>
           )}
           {s.configured &&
+            (!nothing || s.key === 'risks') &&
             (s.key === 'risks' ? (
               <RiskRows section={sort === 'level' ? byLevel(s, levels.data) : s} ctx={ctx} late={late} columns={sectionColumns(s, ctx, { lead: chainColumn('risks'), levels: levels.data })} />
             ) : (
@@ -368,7 +377,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
               })()
             ))}
           {/* D-517 : la liste d'abord (quel risque, quel niveau, qui), la matrice ensuite. */}
-          {s.key === 'risks' && s.configured && levels.data?.status === 'ready' && (
+          {s.key === 'risks' && s.configured && !nothing && levels.data?.status === 'ready' && (
             <>
               <RiskTypeChoice register={levels.data.register} onChange={setRiskType} />
               <RaidRiskMatrix register={levels.data.register} rows={levels.data.rows} shownIds={s.rows.map((r) => r.id)} after={after} ctx={ctx} />
@@ -376,11 +385,12 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
               <RiskTrendDetails ctx={ctx} register={levels.data.register} today={today} currency={budget.currency} />
             </>
           )}
-          {s.key === 'risks' && reviews && side.data && <RaidReviews ctx={ctx} reviews={reviews} today={today} writable={projectWritable(ctx.project, 'risques')} />}
+          {s.key === 'risks' && !nothing && reviews && side.data && <RaidReviews ctx={ctx} reviews={reviews} today={today} writable={projectWritable(ctx.project, 'risques')} />}
         </section>
         {s.key === 'problems' && <RaidDependenciesSection ctx={ctx} data={dependencies} unreadable={deps.data?.unreadable} loading={deps.loading} error={deps.error} />}
         </Fragment>
-      ))}
+        );
+      })}
       <p className="small muted">
         {plural(view.sections.reduce((n, s) => n + s.rows.length, 0), 'élément affiché', 'éléments affichés')} ; chaque élément n’apparaît qu’une fois (ordre : risque, hypothèse, problème,
         décision, action).

@@ -478,6 +478,7 @@ export function VisitsCard({ ctx }: { ctx: ProjectContext }) {
       testId="reserves"
       figures={o ? visitsFigures(o) : []}
       lines={lines}
+      nothing={!!o && o.reserves.length + o.visits.length === 0}
       empty={o ? 'Aucune réserve en retard ni bloquante.' : 'Réglage de la méthode à corriger dans le Studio.'}
       more="Voir les réserves et les visites"
       onOpen={ctx.openItem}
