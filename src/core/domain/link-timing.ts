@@ -83,6 +83,7 @@ import type { MethodDefinition } from '../contracts/method';
 import { dayNumber, fromDayNumber, isIsoDate } from './dates';
 import { halfCalendar, halfOfPlace, halvesFit, openPlace, toHalves, type DayHalves } from './day-halves';
 import { findType } from './method-model';
+import { decimalText } from './text';
 import { workdayGap } from './workday-spans';
 import { addWorkdays, countWorkdays, isWorkday, MAX_DATE, MIN_DATE, type WorkCalendar } from './workdays';
 import { DEPENDENCY_TYPES, type DependencyType } from '../contracts/entities';
@@ -321,7 +322,7 @@ export function predLateBound(
 export const DEPENDENCY_TYPE_LABELS: Readonly<Record<DependencyType, string>> = { fs: 'fin → début', ss: 'début → début', ff: 'fin → fin', sf: 'début → fin' };
 
 /** « + 2 j », « − 1 j », « 0 j ». */
-export const lagShort = (lag: number): string => (lag > 0 ? `+ ${lag} j` : lag < 0 ? `− ${-lag} j` : '0 j');
+export const lagShort = (lag: number): string => (lag > 0 ? `+ ${decimalText(lag)} j` : lag < 0 ? `− ${decimalText(-lag)} j` : '0 j');
 /** « + 2 jours », « − 1 jour », « 0 jour ». */
 export const lagLong = (lag: number): string => `${lag > 0 ? '+ ' : lag < 0 ? '− ' : ''}${Math.abs(lag)} ${Math.abs(lag) > 1 ? 'jours' : 'jour'}`;
 /** « début → début, + 2 j ». */

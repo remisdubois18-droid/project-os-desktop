@@ -14,7 +14,7 @@ import { overlayItem, setHalves, variantChanges } from '../../src/core/whatif/va
 import { describeItemEvent } from '../../src/renderer/features/projects/history-text';
 import { performProjectCopy } from '../../src/renderer/features/projects/project-copy/project-copy-run';
 import { adoptChanges, undoAdopted } from '../../src/renderer/features/projects/views/variant-adopt';
-import type { Atomic, GanttCall } from '../../src/renderer/features/projects/gantt/gantt-write';
+import { revertGesture, writeShift, type Atomic, type GanttCall } from '../../src/renderer/features/projects/gantt/gantt-write';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { lotOf } from '../helpers/lot-ecran';
 import { creer, echanger, fermerPostes, lire, partage } from '../helpers/postes';
@@ -109,6 +109,36 @@ describe('ailleurs que dans la fiche', () => {
     expect(halvesOf(await app.call('items.get', { id: a.id }))).toEqual(NOON);
     expect(await undoAdopted(atomic, done.undos, () => a.ref)).toMatchObject({ ok: true });
     expect(halvesOf(await app.call('items.get', { id: a.id }))).toBeUndefined();
+  });
+
+  it('« Annuler » d’un geste composé (D-1366) : un seul lot ; une tâche changée depuis est gardée et dite ; lot perdu, rien ne bouge et le geste reste', async () => {
+    const { app, projectId } = await station();
+    const items: Item[] = [];
+    for (const title of ['A', 'B', 'C']) items.push(await add(app, projectId, title, '2031-10-13', '2031-10-14'));
+    const gcall = app.call.bind(app) as unknown as GanttCall;
+    const push = async (atomic: Atomic<GanttCall>) =>
+      writeShift(
+        gcall,
+        await Promise.all(items.map(async (i) => ({ item: await app.call('items.get', { id: i.id }), fields: { debut: '2031-10-14', echeance: '2031-10-15' }, before: { debut: '2031-10-13', echeance: '2031-10-14' }, halves: { before: { start: false, end: false }, after: NOON } }))),
+        undefined,
+        atomic,
+      );
+    const place = async () => Promise.all(items.map(async (i) => app.call('items.get', { id: i.id }).then((x) => `${String(x.fields.debut)}${x.endHalf ? ' midi' : ''}`)));
+    let lots = 0;
+    const lot = (await lotOf<GanttCall>(app)) as Atomic<GanttCall>;
+    const counted: Atomic<GanttCall> = (fn) => ((lots += 1), lot(fn));
+    const { steps } = await push(lot);
+    expect(await place()).toEqual(['2031-10-14 midi', '2031-10-14 midi', '2031-10-14 midi']);
+    const lost = await revertGesture(gcall, { kind: 'shift', steps }, { atomic: (await lotOf<GanttCall>(app, { cut: true })) as Atomic<GanttCall> });
+    expect(lost).toMatchObject({ ok: false, again: true });
+    expect(await place()).toEqual(['2031-10-14 midi', '2031-10-14 midi', '2031-10-14 midi']);
+    const b = await app.call('items.get', { id: items[1]!.id });
+    await app.call('items.update', { id: b.id, rev: b.rev, fields: { debut: '2031-10-15' } });
+    const seen: string[] = [];
+    const back = await revertGesture(gcall, { kind: 'shift', steps }, { atomic: counted, onSaved: (i) => seen.push(i.title) });
+    expect(back).toMatchObject({ ok: true, report: { restored: 2, kept: [{ itemId: b.id }] } });
+    expect([lots, seen.sort()]).toEqual([1, ['A', 'C']]);
+    expect(await place()).toEqual(['2031-10-13', '2031-10-15 midi', '2031-10-13']);
   });
 
   it('équipe : une demi-journée arrive chez l’autre membre ; deux réglages différents se disent dans « À vérifier »', async () => {
