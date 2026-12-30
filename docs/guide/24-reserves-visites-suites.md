@@ -70,6 +70,7 @@ Les points s’écrivent dans les constats de la visite. Le compte rendu les mon
 3. Cliquez sur le bouton qui crée les réserves, ou sur **Garder comme photos de la visite**.
 
 **À savoir :** 20 photos au plus par visite, en JPEG, PNG, WebP ou GIF. Une photo au format HEIC d’un iPhone est à convertir d’abord.
+Le lieu écrit par le téléphone est retiré de la copie jointe. Pour le garder, voyez [Photos jointes](02-espace-sauvegarde.md#photos-jointes).
 
 ### Noter avec un téléphone
 

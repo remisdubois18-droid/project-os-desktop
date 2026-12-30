@@ -35,6 +35,8 @@ export abstract class MeetingServiceBase {
   protected deps: {
     files: FilesPort;
     call: (params: AttachmentRefCall) => Promise<Attachment>;
+    /** Réglage de ce poste (D-1430). */
+    keepsPhotoPlace: () => boolean;
   } | null = null;
   attachDeps(deps: NonNullable<MeetingServiceBase['deps']>): void {
     this.deps = deps;

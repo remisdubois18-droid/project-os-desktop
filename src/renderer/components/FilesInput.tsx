@@ -5,6 +5,7 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
 import { COVER_IMAGE_MAX_BYTES, isCoverImage } from '../../core/domain/board-look';
 import { fileLink, fileLinkId, fileLinkName, FILES_IN_FIELD_MAX } from '../../core/domain/link-fields';
+import { photoPlaceRemoved } from '../../core/documents/photo-place';
 import { canOpenDirectly, NOT_OPENABLE_SHOWN } from '../../core/documents/program-files';
 import { call, hasBridge, toApiError } from '../api/client';
 import { useQuery } from '../api/hooks';
@@ -12,6 +13,7 @@ import { CoverImage } from './CoverImage';
 import { openReceivedFile } from './open-received';
 import { PickToAdd } from './PickToAdd';
 import { ReadFailed } from './query-state';
+import { useToast } from './toast';
 
 export const FileOwnerContext = createContext<{ itemId: string } | null>(null);
 
@@ -42,6 +44,7 @@ export function FilesInput(props: FilesInputProps) {
 
 function OwnedFiles({ itemId, id, label, labelledBy, describedBy, invalid, disabled, required, value, onChange }: FilesInputProps & { itemId: string }) {
   const box = useRef<HTMLDivElement>(null);
+  const toast = useToast();
   const files = useQuery(() => call('cardfile.list', { itemId }), [itemId], (n) => n.some((x) => x.entityId === itemId || x.entityKind === 'card_file'));
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState('');
@@ -79,6 +82,7 @@ function OwnedFiles({ itemId, id, label, labelledBy, describedBy, invalid, disab
       const mine = after.files.filter((f) => !before.has(f.id)).at(-1);
       if (!mine) return '';
       add(fileLink(mine.id, mine.fileName));
+      if (after.placeRemoved) toast.info(photoPlaceRemoved(1).trim());
       return `${mine.fileName} est joint.`;
     });
   const known = new Map((files.data?.files ?? []).map((f) => [f.id, f]));
