@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { askedByInstaller, InstallerClose, SHELTER_PAUSE_MS, SHELTER_TRIES_MS } from '../../src/main/installer-close';
 import type { ShelterAnswer } from '../../src/main/workspace-lock';
+import { registerBeforeClose, registerStopOnClose, runBeforeClose, runWrites } from '../../src/renderer/components/before-close';
 
 function harness(answers: (ShelterAnswer | Error)[]) {
   const state = { now: 0, steps: [] as string[] };
@@ -57,5 +58,25 @@ describe('fermeture demandée par l’installateur (D-1425)', () => {
     expect(state.steps).toEqual(['abri', 'question']);
     await close.request();
     expect(state.steps).toEqual(['abri', 'question', 'abri', 'ferme']);
+  });
+
+  it('en cours pendant toute la mise à l’abri, plus après : le verrouillage de l’espace attend, puis reprend', async () => {
+    const { close } = harness(['failed']);
+    const done = close.request();
+    expect(close.asking).toBe(true);
+    await done;
+    expect(close.asking).toBe(false);
+  });
+
+  it('mettre à l’abri écrit, sans rien arrêter ; seule la fermeture réelle arrête un enregistrement', async () => {
+    const seen: string[] = [];
+    const off = [registerBeforeClose(() => seen.push('écrit')), registerStopOnClose(() => seen.push('arrêté'))];
+    await runWrites();
+    expect(seen).toEqual(['écrit']);
+    await runBeforeClose();
+    expect(seen).toEqual(['écrit', 'écrit', 'arrêté']);
+    for (const f of off) f();
+    await runBeforeClose();
+    expect(seen).toHaveLength(3);
   });
 });

@@ -31,6 +31,11 @@ export class InstallerClose {
 
   constructor(private readonly deps: InstallerCloseDeps) {}
 
+  /** Mise à l'abri en cours : l'espace ne se verrouille pas en même temps. */
+  get asking(): boolean {
+    return this.running;
+  }
+
   /** Une demande de plus pendant que la première est en cours ne change rien ; après un refus de la personne, elle recommence. */
   async request(): Promise<void> {
     if (this.running) return;

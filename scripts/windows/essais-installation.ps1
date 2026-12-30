@@ -177,6 +177,7 @@ Essai 'Poste neuf, pour un compte, puis désinstallation par Windows, applicatio
   VerifierPose $ParCompte $Version
   $null = Ouvrir $ParCompte
   Set-ItemProperty $Run 'Project OS' "`"$ParCompte\Project OS.exe`" --background"
+  Verifier 'démarrage avec la session inscrit' ([bool](Get-ItemProperty $Run -EA SilentlyContinue).'Project OS')
   # La commande que lance « Applications installées » de Windows.
   $c = (Inscrit).Silencieuse; Dire "  $c"
   $null = (New-Object -ComObject WScript.Shell).Run($c, 0, $true)

@@ -208,6 +208,11 @@ export class WorkspaceLock {
     return (this.now() - this.lastGesture()) / 1000 >= minutes * 60;
   }
 
+  /** Un verrouillage est en train de se faire (écran sollicité ou espace en cours de fermeture). */
+  get working(): boolean {
+    return this.running;
+  }
+
   private want(reason: LockReason): void {
     this.wanted = reason;
     this.demand++;

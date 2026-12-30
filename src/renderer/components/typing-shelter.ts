@@ -8,7 +8,7 @@
  */
 import type { UnsavedAboutRef } from '../../core/contracts/api/ui';
 import { call, onAppEvent, watchCalls } from '../api/client';
-import { registerBeforeClose, runBeforeClose } from './before-close';
+import { registerBeforeClose, runWrites } from './before-close';
 import { askLeaveForm, guardsForLock, presenterRefusesLock, type DirtyGuard } from './leave-guard';
 import { fieldAt, fieldsAround, nearGesture, trackedField } from './typing-fields';
 import { isSelfSaving, nextRank, TypingLedger, type KeptField, type Sending, type Snapshot } from './typing-ledger';
@@ -346,7 +346,7 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
         };
       },
       quiet,
-      flush: runBeforeClose,
+      flush: runWrites,
       keep: async (fields, about) => (await call('ui.keepUnsaved', { place: at.name, route: at.route, projectId: at.projectId, about, fields })).id,
     };
     const work = shelterTyping(steps).catch(() => result('failed'));

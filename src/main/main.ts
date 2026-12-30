@@ -161,6 +161,8 @@ const shelter = new ShelterRequest((id, closing) => mainWindow!.webContents.send
 /** L'écran met à l'abri la saisie en cours, avant un verrouillage ou, `closing`, avant la fermeture de l'application. */
 function shelterTyping(closing: boolean): Promise<ShelterAnswer> {
   const wc = mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null;
+  // Verrouillage en cours : une seule demande à la fois à l'écran, sinon sa fin lèverait le voile de celle-ci.
+  if (closing && workspaceLock?.working) return Promise.resolve('busy');
   // Écran disparu ou planté : il n'y a plus de saisie à mettre à l'abri. En chargement : au prochain essai.
   if (!wc || wc.isDestroyed() || wc.isCrashed()) return Promise.resolve('ok');
   return wc.isLoading() ? Promise.resolve('busy') : shelter.ask(closing);
@@ -199,6 +201,11 @@ function hideMainWindow(): void {
  * comprise) au lieu d'être cachée par le mode arrière-plan (EP-14). Remis à faux si la personne répond « pas maintenant ».
  */
 let quitRequested = false;
+/**
+ * « Quitter » garde son sens tant que sa question est à l'écran : « Abandonner les modifications » arrête l'application au lieu de cacher
+ * la fenêtre. Oublié à la fermeture suivante : la croix redevient la croix.
+ */
+let quitAsked = false;
 /** Arrière-plan des rappels (EP-14, US-048) : posé après la construction du backend (il lit le réglage du poste). */
 let background: BackgroundMode | null = null;
 /** Ajout d'une tâche depuis n'importe quel logiciel (D-747). */
@@ -646,6 +653,7 @@ function createWindow(): void {
       hideMainWindow();
       return;
     }
+    quitAsked = quitRequested;
     const w = mainWindow;
     if (!w || w.isDestroyed() || wc.isDestroyed() || wc.isCrashed() || wc.isLoading()) return;
     // Retenue : l'écran répond (fermer ou non) ; sans réponse en 3 s, la fenêtre se ferme.
@@ -1044,7 +1052,7 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
     app.once('will-quit', () => clearInterval(lockedTimer));
     // Verrouillage de l'espace (FDP-04, D-465) : session Windows verrouillée, mise en veille, inactivité réglable.
     const lock = new WorkspaceLock({
-      open: () => !appQuitting && b.alive && b.currentInfo !== null && !b.isOpening,
+      open: () => !appQuitting && !installerClose.asking && b.alive && b.currentInfo !== null && !b.isOpening,
       opening: () => !appQuitting && b.alive && b.isOpening,
       afterMinutes: () => b.settings.get().lockAfterMinutes,
       systemIdleSeconds: () => powerMonitor.getSystemIdleTime(),
@@ -1086,7 +1094,7 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       if (!event.senderFrame || !isTrustedSender(event.senderFrame.url)) return;
       if (!isMainWindowSender(event.sender.id, mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents.id : null)) return;
       // La croix, en arrière-plan : l'enregistrement est arrêté et gardé, la fenêtre se cache comme d'habitude.
-      if (answer && background?.hidesOnClose(quitRequested)) hideMainWindow();
+      if (answer && background?.hidesOnClose(quitAsked)) hideMainWindow();
       else if (answer) closeMainWindowNow();
       else {
         quitRequested = false;
