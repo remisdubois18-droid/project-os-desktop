@@ -106,6 +106,8 @@ export interface UpdateState {
   installProblem: string | null;
   /** Vrai au premier lancement qui suit cet échec : il est aussi dit en bandeau. */
   installProblemIsNew: boolean;
+  /** Vrai au premier lancement qui suit une mise à jour lancée depuis l'application, quand la version attendue est bien là (D-1427). */
+  justUpdated: boolean;
   /** Téléchargement de l'installateur en cours, en octets, sinon `null`. */
   download: { received: number; total: number } | null;
   /**

@@ -215,6 +215,8 @@ export class AppUpdater {
   private download: { received: number; total: number; stop: AbortController } | null = null;
   /** Échec de la dernière installation, pas encore dit : le bandeau le montre à ce lancement seulement. */
   private problemIsNew = false;
+  /** La mise à jour lancée avant ce lancement est faite. */
+  private justUpdated = false;
 
   constructor(private readonly deps: UpdaterDeps) {
     this.dropPartial();
@@ -284,7 +286,10 @@ export class AppUpdater {
   private judgeLastInstall(): void {
     const last = this.readLastInstall();
     if (!last) return;
-    if (compareVersions(last.to, this.deps.currentVersion) <= 0) return this.forgetLastInstall();
+    if (compareVersions(last.to, this.deps.currentVersion) <= 0) {
+      this.justUpdated = true;
+      return this.forgetLastInstall();
+    }
     if (this.installerRuns(last.to)) return; // Rouverte à la main trop tôt : l'installateur va la fermer, le lancement suivant jugera.
     this.problemIsNew = !last.said;
     this.noteLastInstall({
@@ -312,6 +317,7 @@ export class AppUpdater {
       lastCheck: this.lastCheck,
       installProblem: this.readLastInstall()?.message ?? null,
       installProblemIsNew: this.problemIsNew,
+      justUpdated: this.justUpdated,
       download: this.download && { received: this.download.received, total: this.download.total },
     };
   }
