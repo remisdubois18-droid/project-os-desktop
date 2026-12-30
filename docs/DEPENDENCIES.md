@@ -511,7 +511,7 @@ attaquable juridiquement »).
 - **Textes de licence** : `resources/THIRD_PARTY_NOTICES.txt`, complété par `scripts/components/notices/` pour les composants
   natifs. Les deux fichiers et `LOGICIELS-LIBRES.txt` se lisent dans l'Aide, onglet « Logiciels libres ».
 - **Intérieur de l'installateur** (RGL-06, D-1250) : electron-builder ajoute au programme d'installation, et au désinstallateur,
-  sept modules que le dossier de l'application ne montre pas : `System`, `nsDialogs`, `nsExec` (NSIS), `StdUtils` et `nsis7z`
+  six modules que le dossier de l'application ne montre pas : `System`, `nsDialogs` (NSIS), `StdUtils` et `nsis7z`
   (LGPL-2.1), `UAC` (zlib), `WinShell` (gratuit). Ils sont déclarés avec leur empreinte dans `scripts/composants-livres.mjs` ;
   `scripts/check-installer.mjs`, lancé par `scripts/dist-win.mjs`, ouvre chaque installateur construit et le fait retirer s'il contient un
   autre programme. Une montée d'electron-builder qui change un module demande donc de relever sa version, sa licence et ses sources.
