@@ -70,6 +70,7 @@ export const ACTION_LABELS: Record<string, string> = {
   unarchived: 'Sortie des archives',
   'backup.created': 'Sauvegarde',
   'backup.restored_as_copy': 'Restauration comme copie',
+  'backup.salvaged': 'Récupération d’une base abîmée', // D-1403
   // Sauvegarde programmée (P8b) : le détail (dossier, rythme, fichier, cause de l'échec) est dans les données de l'événement.
   'backup.schedule_set': 'Sauvegarde programmée réglée',
   'backup.schedule_cleared': 'Sauvegarde programmée retirée',

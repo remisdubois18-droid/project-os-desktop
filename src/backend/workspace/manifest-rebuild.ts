@@ -93,7 +93,7 @@ export function rebuildManifest(directory: string, keys: StationKeyStore, secret
   try {
     const { id, created_at: createdAt, format_version: version } = databaseIdentity(directory, paths.db, key);
     const formatVersion = Number(version ?? WORKSPACE_FORMAT_VERSION);
-    if (!id || !createdAt || !Number.isInteger(formatVersion) || formatVersion < 1) throw new PosError('WORKSPACE_INVALID', DAMAGED_DATABASE_MESSAGE, { directory, restore: true });
+    if (!id || !createdAt || !Number.isInteger(formatVersion) || formatVersion < 1) throw new PosError('WORKSPACE_INVALID', DAMAGED_DATABASE_MESSAGE, { directory, restore: true, salvage: true });
     if (formatVersion > WORKSPACE_FORMAT_VERSION) throw tooNewError(formatVersion);
     const manifest: WorkspaceManifest = { format: WORKSPACE_FORMAT, formatVersion, id, createdAt };
     writeFileAtomic(paths.manifest, JSON.stringify(manifest, null, 2), { failure: `Le fichier « ${MANIFEST_FILE} » n’a pas pu être refait : vos données n’ont pas été modifiées.` });
@@ -114,7 +114,7 @@ function databaseIdentity(directory: string, dbPath: string, key: Uint8Array): R
     if (check !== 'ok') throw new Error(check ?? 'contrôle impossible');
     return Object.fromEntries(db.all<{ key: string; value: string }>('SELECT key, value FROM workspace_meta').map((r) => [r.key, r.value]));
   } catch (e) {
-    throw new PosError('WORKSPACE_INVALID', DAMAGED_DATABASE_MESSAGE, { directory, restore: true, message: e instanceof Error ? e.message : String(e) });
+    throw new PosError('WORKSPACE_INVALID', DAMAGED_DATABASE_MESSAGE, { directory, restore: true, salvage: true, message: e instanceof Error ? e.message : String(e) });
   } finally {
     db?.close();
   }

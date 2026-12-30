@@ -44,6 +44,7 @@ import { beforeErasureCopies, beforeUpdateCopies, lastManualBefore, scheduledCop
 import { declareFileLost, explainBackupRefusal, filesToCheck, noteLeftOut, replaceDamagedFile } from './damaged-files';
 import { fileCheckProgress, verifyAllFiles } from '../../workspace/file-checks';
 import { documentsFolderOf } from '../../workspace/integrity';
+import { salvageWorkspace } from './salvage/salvage';
 import { suggestLocalAlternative, type SyncedFolder } from './synced-folder';
 import { removeUncitedFiles, uncitedFiles } from './uncited-files';
 import { emptySetAside, emptySetAsideSummary, setAsideContent } from '../../workspace/set-aside-folder';
@@ -66,6 +67,17 @@ function requireAtRest(ops: OperationTracker, s: WorkspaceSession): void {
   }
   if (s.db.inTransaction) throw new PosError('CONFLICT', 'Ces fichiers ne se suppriment pas au milieu d’un autre geste : rien n’a été supprimé.');
   s.requireLockOwned();
+}
+
+/**
+ * Clé d'un Espace de travail qui vient d'être restauré ou récupéré, tenue pour l'ouverture qui suit. Ouvert par la clé de secours : le mot de passe
+ * de l'espace est oublié ; la clé n'est pas tenue ici, l'espace s'ouvre avec la même feuille, et un nouveau mot de passe y est demandé.
+ */
+function keepRestoredKey(ctx: ModuleContext, directory: string, key: Uint8Array, sheet: RecoverySecret | undefined): void {
+  const file = readKeyFile(directory);
+  if (!file || (sheet !== undefined && file.password !== null) || ctx.app.keys.get(file.keyId)) return;
+  keepWorkspaceKey(ctx.app.keys, file, key, false);
+  if (!ctx.app.keys.remembered(file.keyId)) ctx.app.holdRestoredKey(file.keyId);
 }
 
 const knownMigrations = (ctx: ModuleContext) => ctx.app.modules.flatMap((m) => m.migrations.map((x) => x.id));
@@ -502,19 +514,33 @@ export const backupModule: BackendModule = {
           // ce poste ne la prend pas pour une base remplacée (SEC-N02) ; l'ouverture qui suit demande un mot de passe pour la
           // protéger (`WORKSPACE_NOT_PROTECTED`).
           if (!restoredKey && plainDatabase(workspacePaths(r.directory).db)) ctx.app.keys.forgetProtected(r.workspace.id, r.directory);
-          // Sauvegarde ouverte par la clé de secours : le mot de passe de l'espace est oublié. La clé n'est pas tenue ici ; l'espace
-          // restauré s'ouvre avec la même feuille, et un nouveau mot de passe y est demandé.
-          const forgotten = sheet !== undefined && restoredKey !== null && restoredKey.password !== null;
-          if (restoredKey && r.dbKey && !forgotten && !ctx.app.keys.get(restoredKey.keyId)) {
-            keepWorkspaceKey(ctx.app.keys, restoredKey, r.dbKey, false);
-            if (!ctx.app.keys.remembered(restoredKey.keyId)) ctx.app.holdRestoredKey(restoredKey.keyId);
-          }
+          if (r.dbKey) keepRestoredKey(ctx, r.directory, r.dbKey, sheet);
           if (offered !== null && rangesDocumentsInSharedFolder(r.directory, r.dbKey)) storeStationFolder(ctx.app.settings, r.workspace.id, offered);
           // Même PC (x-b4) : sauvegarde qui contient ses documents, restaurée à l'identique sur un poste qui a réglé un dossier
           // partagé pour cet espace ; l'ouverture y lira les pièces (`workspace/manager.ts`) : l'écran le dit.
           const d = r.documents;
           const stationFolder = !r.copiedFrom && d.present + d.problems === 0 && d.restored > 0 && (ctx.app.settings.get().documentsFolders[r.workspace.id] ?? null) !== null;
           return { directory: r.directory, workspace: r.workspace, summary: r.manifest.summary, copiedFrom: r.copiedFrom, ...(r.leftovers ? { leftovers: r.leftovers } : {}), documents: stationFolder ? { ...d, stationFolder: true as const } : d };
+        }),
+      'backup.salvage': (p) =>
+        ops.run('restore', 'Récupération', async (ctl) => {
+          const directory = resolve(p.directory);
+          const sheet = p.passphrase === undefined ? undefined : readRecoveryKey(p.passphrase);
+          refuseBroadFolder(directory, 'l’Espace de travail récupéré', 'Rien n’a été récupéré.');
+          refuseInsideWorkspace(ctx, directory, 'Le dossier de récupération');
+          const source = resolve(p.path);
+          if (ctx.app.currentSession?.info.directory === source) throw new PosError('CONFLICT', 'Cet Espace de travail est ouvert ici : il se lit donc encore. Fermez-le d’abord.', { directory: source });
+          const { key, ...result } = await salvageWorkspace(
+            {
+              source, target: directory, keys: ctx.app.keys, password: p.password, recovery: sheet, appVersion: ctx.app.opts.appVersion, actor: ctx.app.profile(),
+              modules: ctx.app.modules.map((m) => ({ module: m.id, migrations: m.migrations })),
+              now: (ctx.app.opts.clock?.() ?? new Date()).toISOString(),
+              name: ctx.app.settings.get().recent.find((r) => r.directory === source)?.name ?? basename(source),
+            },
+            ctl,
+          );
+          keepRestoredKey(ctx, result.directory, key, sheet);
+          return result;
         }),
       'backup.exportData': (p) =>
         ops.run('export', 'Export des données', async (ctl) => {

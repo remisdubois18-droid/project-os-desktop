@@ -184,6 +184,22 @@ export function stationIdIn(settingsDir: string, computer: string = hostname()):
 }
 const incomplete = () => new PosError('WORKSPACE_LOCKED', 'Le verrou de cet Espace de travail est incomplet ou illisible. Il peut être en cours de publication : aucune reprise automatique n’a été faite. Fermez les autres instances avant de faire examiner ce verrou.');
 
+const TOKEN = /^[a-f0-9-]{36}\.json$/;
+/** Fichiers que Windows, macOS ou Linux posent d'eux-mêmes dans un dossier affiché (D-1404) : ils ne disent rien du verrou, et se refont seuls. */
+const SYSTEM_FILE = /^(desktop\.ini|(eh)?thumbs\.db|\.ds_store|\.directory|\._.*)$/i;
+/** Autre fichier, posé par une personne ou un logiciel : jamais retiré d'ici, mais nommé, avec quoi faire. */
+const strange = (names: readonly string[]) =>
+  new PosError('WORKSPACE_LOCKED', `Le dossier « .project-os.lock » de cet Espace de travail contient ${names.length > 1 ? 'des fichiers qui ne viennent pas' : 'un fichier qui ne vient pas'} de Project OS (${names.slice(0, 3).map((n) => `« ${n} »`).join(', ')}${names.length > 3 ? '…' : ''}) et ne peut pas être refait. Fermez Project OS sur tous les ordinateurs, sortez ${names.length > 1 ? 'ces fichiers' : 'ce fichier'} de ce dossier, puis recommencez.`, { strangers: names.length });
+
+/** Retire du dossier d'un verrou qui n'a plus de propriétaire ce que le système y a posé : un dossier non vide ne se remplace pas. */
+function clearSystemFiles(path: string): void {
+  try {
+    for (const name of readdirSync(path)) if (SYSTEM_FILE.test(name)) unlinkSync(join(path, name));
+  } catch {
+    /* tenu par le système : le dossier reste, la suite le dit */
+  }
+}
+
 /** Lit un fichier ordinaire, jamais à travers un lien : le fichier contrôlé est celui qui est ouvert, puis celui qui porte encore ce nom. */
 function readPlainFile(file: string): Buffer {
   const fd = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
@@ -197,16 +213,19 @@ function readPlainFile(file: string): Buffer {
   }
 }
 
-function readOwner(path: string): { info: LockInfo; token: string | null } | null {
+/** `strangers` : fichiers à côté de la marque, qui empêcheraient de refaire le dossier. */
+function readOwner(path: string): { info: LockInfo; token: string | null; strangers: string[] } | null {
   try {
     const st = lstatSync(path);
     if (st.isSymbolicLink()) throw incomplete();
-    const names = st.isDirectory() ? readdirSync(path) : null;
+    const names = st.isDirectory() ? readdirSync(path).filter((n) => !SYSTEM_FILE.test(n)) : null;
     // Un dossier vide ne provient que d'une libération interrompue ; ne jamais le
     // supprimer ici : la publication atomique peut le remplacer sans course de retrait.
     if (names?.length === 0) return null;
-    if (names && (names.length !== 1 || !/^[a-f0-9-]{36}\.json$/.test(names[0]!))) throw incomplete();
-    const token = names?.[0] ?? null;
+    const tokens = names?.filter((n) => TOKEN.test(n)) ?? [];
+    const strangers = names?.filter((n) => !TOKEN.test(n)) ?? [];
+    if (names && tokens.length !== 1) throw tokens.length === 0 ? strange(strangers) : incomplete();
+    const token = tokens[0] ?? null;
     const content = readPlainFile(token ? join(path, token) : path);
     let info: LockInfo;
     try {
@@ -215,13 +234,13 @@ function readOwner(path: string): { info: LockInfo; token: string | null } | nul
       // Un verrou est publié d'un seul geste, déjà rempli : un contenu qui n'est pas du JSON a été abîmé après coup. Son nom unique
       // permet de ne retirer que lui, après confirmation. Un ancien verrou (fichier seul) n'a pas ce nom : refus, comme avant.
       if (!token) throw incomplete();
-      return { info: { pid: 0, host: DAMAGED_LOCK_HOST, since: token, appVersion: '', nonce: token.slice(0, -'.json'.length), damagedContent: content }, token };
+      return { info: { pid: 0, host: DAMAGED_LOCK_HOST, since: token, appVersion: '', nonce: token.slice(0, -'.json'.length), damagedContent: content }, token, strangers };
     }
     if (info === null || typeof info !== 'object' || !Number.isSafeInteger(info.pid) || info.pid <= 0 || typeof info.host !== 'string' || !info.host ||
         typeof info.since !== 'string' || !info.since || typeof info.appVersion !== 'string' ||
         (info.user !== undefined && typeof info.user !== 'string') || (info.account !== undefined && typeof info.account !== 'boolean') || (token && `${info.nonce}.json` !== token) ||
         (info.uptimeAt !== undefined && !Number.isFinite(info.uptimeAt)) || (info.bootId !== undefined && typeof info.bootId !== 'string') || (info.procStart !== undefined && typeof info.procStart !== 'string')) throw incomplete();
-    return { info, token };
+    return { info, token, strangers };
   } catch (e) {
     if (codeOf(e) === 'ENOENT') return null;
     if (PosError.is(e)) throw e;
@@ -258,6 +277,7 @@ function retire(path: string, token: string): void {
   catch (e) {
     if (!['ENOENT', 'ENOTDIR'].includes(codeOf(e) ?? '')) throw e;
   }
+  clearSystemFiles(path);
   try { rmdirSync(path); }
   catch (e) { if (!['ENOENT', 'ENOTEMPTY', 'EEXIST', 'ENOTDIR'].includes(codeOf(e) ?? '')) throw e; }
 }
@@ -313,6 +333,7 @@ export class WorkspaceLock {
           if (!owner) {
             // Windows peut refuser de remplacer un répertoire vide : rmdir est
             // sûr même si un successeur vient d'être publié (il n'est jamais vide).
+            clearSystemFiles(path);
             try { rmdirSync(path); } catch (error) { if (!['ENOENT', 'ENOTEMPTY', 'EEXIST', 'ENOTDIR'].includes(codeOf(error) ?? '')) throw error; }
             continue;
           }
@@ -334,6 +355,7 @@ export class WorkspaceLock {
                   : 'La marque qui dit qui utilise cet Espace de travail est illisible, sans doute après une coupure de courant. Vérifiez que personne ne l’utilise avant de le reprendre.',
                 { host: current.host, since: current.since, user: null, account: false, otherHost: false, canTakeOver: true, damaged: true, ...(opts.takeOver ? { changed: true } : {}) });
             }
+            if (owner.strangers.length > 0) throw strange(owner.strangers);
             takenOver = current;
             takenOverSame = false;
             retire(path, owner.token);
@@ -362,6 +384,7 @@ export class WorkspaceLock {
                 : `Cet Espace de travail est ouvert sur un autre poste${by}.`,
             { host: current.host, since: current.since, user: current.user ?? null, account: current.account === true, otherHost, canTakeOver, ...(opts.takeOver && canTakeOver ? { changed: true } : {}) });
           }
+          if (owner.strangers.length > 0) throw strange(owner.strangers);
           if (confirmed) {
             takenOver = current;
             takenOverSame = !otherHost;
@@ -369,6 +392,9 @@ export class WorkspaceLock {
           retire(path, owner.token);
         }
       }
+      let left: string[] = [];
+      try { left = readdirSync(path); } catch { /* la raison reste inconnue */ }
+      if (left.length > 0 && !left.some((n) => TOKEN.test(n))) throw strange(left);
       throw new PosError('WORKSPACE_LOCKED', 'Impossible de verrouiller l’Espace de travail.');
     } finally {
       // Sans publication, une erreur est déjà en cours : le rangement du dossier préparé (nom unique) se fait au mieux et
