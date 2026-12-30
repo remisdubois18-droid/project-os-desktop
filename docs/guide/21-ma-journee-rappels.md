@@ -299,6 +299,7 @@ Cliquez sur **Rappels**. Le panneau **Rappels du jour** range les éléments par
 |---|---|
 | **Vos rappels** | Ceux que vous avez posés vous-même ([Me le rappeler](#me-le-rappeler)) |
 | **Réservations en conflit** | Vos réservations de salles ou de matériel prises en même temps qu’une autre ([chapitre 7](07-portefeuille.md#être-prévenu-dun-conflit)) |
+| **Fiches de fournisseurs changées** | Dans une équipe, ce qu’une autre personne a changé dans l’annuaire, si vous suivez des achats. **J’ai vu ce changement** retire la ligne ([chapitre 7](07-portefeuille.md#fournisseurs)) |
 | **Vos étapes de déroulé** | Vos étapes d’aujourd’hui et de demain ([chapitre 20](20-planning-calendrier.md#le-déroulé-heure-par-heure)) |
 | **En retard** | Les éléments ouverts dont l’échéance est passée |
 | **Jalons** | Les jalons et la fin de l’étape en cours, s’ils sont proches ou dépassés |
