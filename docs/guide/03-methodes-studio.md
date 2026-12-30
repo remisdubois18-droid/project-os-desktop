@@ -198,6 +198,9 @@ Ces dix méthodes sont inspirées d’approches connues. Elles conviennent à to
 | **Équipes d’équipes agiles (inspirée de SAFe®)** | Plusieurs équipes qui livrent ensemble |
 | **Hybride : jalons et itérations** | Un début et une fin contrôlés par jalons, une réalisation par périodes courtes |
 
+Dans **Services et changements**, un incident dit quand il est signalé, avant quand le résoudre et quand il est résolu. Le temps passé et
+le délai tenu se calculent seuls. Quatre **Automatismes** proposés fixent le délai d’après la gravité ; changez leurs nombres de jours.
+
 Trois façons d’ajouter une méthode prête à l’emploi :
 
 - **Depuis la galerie** : les six premières de ce second tableau ont une carte. **Ajouter à l’Espace de travail** prend la version la plus récente.
@@ -280,6 +283,8 @@ fiche.
 - **Retirer** enlève un champ. **Retirer ce type** enlève un type entier, après une confirmation.
 - **Ne plus proposer** retire une option des nouvelles saisies. Les éléments qui la portent la gardent.
 - L’onglet **Champs du projet** règle de la même façon la fiche du projet.
+- Pour un champ **Date**, cochez **Le jour de la création** : il se remplit seul à la création. Un élément importé, ou repris par la
+  copie d’un projet, le laisse vide.
 
 ### Régler un type
 

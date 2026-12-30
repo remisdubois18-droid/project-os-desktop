@@ -240,6 +240,9 @@ Il réunit plusieurs origines :
 
 **Abandonner** et **Rouvrir** demandent un commentaire.
 
+Une décision prise ne peut pas dater de demain : si sa **Date de décision** est à venir, sa fiche et le registre le disent. Corrigez la date ou
+le statut.
+
 Pendant une réunion, une décision s’enregistre depuis l’ordre du jour : voir le [chapitre 9](09-reunions-enregistrements.md).
 
 ### Voir ce qui presse
@@ -1135,6 +1138,7 @@ Ces écrans paraissent quand la méthode du projet suit la charge (« Charge et 
 - Vos temps vont sur votre fiche de la **Liste des personnes**. Le bouton **C’est moi** dit laquelle ; sinon, c’est celle qui porte le nom de
   votre profil. Si vous n’avez pas de fiche, l’écran vous demande d’abord de vous inscrire.
 - Le Journal dit qui a saisi des temps, et pour qui. Il ne dit ni le jour, ni la durée.
+- Plus d’une journée le même jour, ou un jour à venir ? L’écran affiche **À vérifier**. Vous pouvez enregistrer quand même.
 - Un projet envoyé par fichier part sans ses temps ([chapitre 16](16-partage-de-projet.md)).
 - Un export anonymisé garde les temps des autres personnes, sous un numéro au lieu de leur nom ([chapitre 2](02-espace-sauvegarde.md)).
   Relisez-le avant de le remettre : leur travail peut suffire à les reconnaître.

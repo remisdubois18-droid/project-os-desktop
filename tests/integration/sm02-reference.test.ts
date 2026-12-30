@@ -62,6 +62,8 @@ const ATTENDUES = [
   'pret.travaux@1.3.0',
   // D-1231 et D-1232 : fin après le début, campagnes de tests du Cycle en V
   'builtin.board@1.3.0', 'pret.cycle_v@2.7.0', 'pret.flux@2.6.0', 'pret.cinq_temps@2.5.0',
+  // D-1376 et D-1377 : date de l'événement suivie, incident daté
+  'pret.evenement@1.2.0', 'pret.services@2.7.0',
 ];
 
 describe('SM-02 — référence des 58 méthodes fournies', () => {

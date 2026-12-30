@@ -202,7 +202,8 @@ travail. Les deux fichiers ont le même texte.
 Le rapport contient, dans l’ordre :
 
 - la météo du projet et votre commentaire ;
-- ce qui a été fait depuis le point précédent : éléments terminés, nouveaux ou annulés, échéances déplacées ;
+- ce qui a été fait depuis le point précédent : éléments terminés, nouveaux, commencés, rouverts ou annulés, échéances
+  déplacées, et nombre d’éléments qui ne sont plus dans le projet ;
 - l’avancement, les retards et les éléments bloqués ;
 - les écarts : dates changées depuis la dernière référence, et totaux prévu, commandé et payé du budget ;
 - les risques ouverts et les décisions attendues ;
