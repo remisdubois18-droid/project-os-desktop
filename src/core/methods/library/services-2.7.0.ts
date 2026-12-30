@@ -48,10 +48,10 @@ const EX = 'Valeurs d’exemple, modifiables dans Méthodes ; aucune n’est une
 
 type TypeRule = NonNullable<ObjectTypeDef['rules']>[number];
 
-/** Une date ne précède pas l'autre ; l'une des deux vide, rien à contrôler. */
+/** Une date qui précède l'autre se dit, sans refuser : un incident ancien se saisit ou se reprend encore. L'une des deux vide, rien à dire. */
 const notBefore = (key: string, from: string, to: string, message: string): TypeRule => ({
   key,
-  severity: 'error',
+  severity: 'warning',
   message,
   condition: { op: 'any', conditions: [{ op: 'not', condition: { op: 'filled', field: from } }, { op: 'not', condition: { op: 'filled', field: to } }, { op: 'gte', field: to, otherField: from }] },
 });
@@ -215,8 +215,8 @@ export const services_2_7_0: MethodDefinition = {
       ],
       roles: { assignee: 'traitant', due: 'a_resoudre_avant', priority: 'gravite', description: 'description' },
       rules: [
-        notBefore('delai_apres_signalement', 'signale_le', 'a_resoudre_avant', 'Un incident ne peut pas être à résoudre avant le jour où il est signalé.'),
-        notBefore('resolu_apres_signalement', 'signale_le', 'resolu_le', 'Un incident ne peut pas être résolu avant le jour où il est signalé.'),
+        notBefore('delai_apres_signalement', 'signale_le', 'a_resoudre_avant', 'Cet incident est à résoudre avant le jour où il est signalé.'),
+        notBefore('resolu_apres_signalement', 'signale_le', 'resolu_le', 'Cet incident est résolu avant le jour où il est signalé.'),
       ],
     },
     {

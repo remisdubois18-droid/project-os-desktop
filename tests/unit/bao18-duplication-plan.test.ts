@@ -105,7 +105,7 @@ describe('dates', () => {
   });
   it('les fins prévues des étapes suivent le choix ; la fiche du projet garde ses dates', () => {
     const shifted = ok(input({ dates: { mode: 'shift', days: 7 } }));
-    expect(shifted.phases).toEqual([{ phaseKey: 'cadrage', plannedEnd: '2026-03-06', from: null }, { phaseKey: 'cloture', plannedEnd: '2027-01-07', from: null }]);
+    expect(shifted.phases).toEqual([{ phaseKey: 'cadrage', plannedEnd: '2026-03-06' }, { phaseKey: 'cloture', plannedEnd: '2027-01-07' }]);
     expect(shifted.projectFields.date_debut).toBe('2026-01-05');
     expect(ok(input({ dates: { mode: 'clear' } })).phases).toEqual([]);
   });

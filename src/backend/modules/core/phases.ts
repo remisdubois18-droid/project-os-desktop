@@ -239,8 +239,8 @@ export class PhaseService {
   }
 
   /**
-   * Étapes dont la fin reprend une date de la fiche (D-1376) : posée à la création (`before` absent), puis suivie. Une date choisie à la main
-   * pour le jalon, ou une étape déjà passée, ne bouge pas.
+   * Étapes dont la fin reprend une date de la fiche (D-1376) : posée à la création (`before` absent), puis à chaque changement de cette date. Une date
+   * choisie à la main pour le jalon, ou une étape déjà passée, ne bouge pas ; un jalon sans date se remplit.
    */
   followSheet(projectId: string, before: FieldValues | null): void {
     const project = this.s.projects.get(projectId);
@@ -250,8 +250,10 @@ export class PhaseService {
     for (const { key, endField } of following) {
       const next = sheetDate(endField, project.fields);
       const row = rows.get(key);
-      if (row?.status === 'passed' || (row?.planned_end ?? null) !== (before && sheetDate(endField, before)) || next === (row?.planned_end ?? null)) continue;
-      this.plan({ projectId, phaseKey: key, plannedEnd: next, previousPlannedEnd: row?.planned_end ?? null });
+      const planned = row?.planned_end ?? null;
+      const was = before && sheetDate(endField, before);
+      if (row?.status === 'passed' || next === was || next === planned || (planned !== null && planned !== was)) continue;
+      this.plan({ projectId, phaseKey: key, plannedEnd: next, previousPlannedEnd: planned });
     }
   }
 

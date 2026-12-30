@@ -10,7 +10,7 @@ import { jsonEqual } from '../../../core/domain/canonical';
 import { diffRecords } from '../../../core/domain/diff';
 import { outOfLimits, settleComputed, valuesForRules, withoutFields } from '../../../core/domain/computed-limits';
 import { applyFormulas } from '../../../core/domain/expressions';
-import { applyFieldPatch, missingRequired } from '../../../core/domain/fields';
+import { applyFieldPatch, missingRequired, withoutToday } from '../../../core/domain/fields';
 import { dependentIssues } from '../../../core/domain/field-rules';
 import { evaluateRules } from '../../../core/domain/rules';
 import { findType, findWorkflow, stateCategory } from '../../../core/domain/method-model';
@@ -411,7 +411,7 @@ export class ItemService {
         type: { ...type, fields: [...type.fields, ...toolFields(def, type.key)] },
         workflow: findWorkflow(def, type.key),
         title: params.title,
-        fields: params.fields,
+        fields: params.origin?.kind === 'import' || params.origin?.kind === 'connector' ? withoutToday(type.fields, params.fields) : params.fields,
         references: (v) => this.checkReferences(type, project.id, v),
         phaseIssues: resolved.issues,
       });

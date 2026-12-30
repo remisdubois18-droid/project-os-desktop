@@ -499,6 +499,11 @@ export class ProjectMigrationService {
         const saved = m.afterProjectMigrate!(this.s, { projectId: project.id, from, to, toVersion: params.toVersion, migrationId, now });
         if (saved !== undefined) snapshot.modules = { ...snapshot.modules, [id]: saved };
       }
+      // Méthode cible à phases : état des phases créé ou complété (phase courante inchangée si elle existe).
+      // Depuis une méthode sans étapes, la première étape entre au moment de la migration (jamais à la création du projet, D-160).
+      this.s.phases.sync(this.s.projects.get(project.id), to, from.phases.length === 0 ? now : undefined);
+      // Une étape qui reprend désormais une date de la fiche (D-1376) la reçoit, si son jalon n'en a pas ; avant l'événement « migré », comme ci-dessus.
+      this.s.phases.followSheet(project.id, null);
       const ev = this.s.record({
         projectId: project.id,
         entityKind: 'project',
@@ -520,9 +525,6 @@ export class ProjectMigrationService {
         },
         correlationId: migrationId,
       });
-      // Méthode cible à phases : état des phases créé ou complété (phase courante inchangée si elle existe).
-      // Depuis une méthode sans étapes, la première étape entre au moment de la migration (jamais à la création du projet, D-160).
-      this.s.phases.sync(this.s.projects.get(project.id), to, from.phases.length === 0 ? now : undefined);
       // R1 : tout était passé et une étape neuve se trouve à la suite ; « À compléter » la rend courante (avancer n'est pas rouvrir).
       if (this.s.projects.get(project.id).currentPhase === null) {
         const first = to.phases.find((p) => plan.leftBehind.some((i) => i.key === `phase:${p.key}` && i.decision === 'complete'));

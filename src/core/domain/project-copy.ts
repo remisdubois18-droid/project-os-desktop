@@ -266,7 +266,7 @@ export interface ProjectCopyPlan {
   description: string;
   projectFields: FieldValues;
   /** `from` : date que la création aura déjà posée d'après la fiche. */
-  phases: { phaseKey: string; plannedEnd: string; from: string | null }[];
+  phases: { phaseKey: string; plannedEnd: string; endField?: string }[];
   labels: { name: string; color: string }[];
   items: PlanItem[];
   links: PlanLink[];
@@ -314,11 +314,20 @@ export function planProjectCopy(source: ProjectCopyInput): ProjectPlanResult {
     projectFields[def.key] = Array.isArray(value) ? [...value] : value;
   }
 
+  // La date que reprend une étape (D-1376) suit le même choix : la fiche et le jalon disent toujours le même jour.
+  for (const { endField } of input.phases) {
+    const date = sheetDate(endField, projectFields);
+    if (endField === undefined || date === null) continue;
+    const moved = applyDate(date, dates);
+    if (moved !== null) projectFields[endField] = moved;
+    else if (!input.projectFields.find((d) => d.key === endField)?.required) delete projectFields[endField];
+  }
+
   const phases: ProjectCopyPlan['phases'] = [];
   for (const p of input.phases) {
     if (p.plannedEnd === null || !isIsoDate(p.plannedEnd)) continue;
     const end = applyDate(p.plannedEnd, dates);
-    if (end !== null) phases.push({ phaseKey: p.key, plannedEnd: end, from: sheetDate(p.endField, projectFields) });
+    if (end !== null) phases.push({ phaseKey: p.key, plannedEnd: end, ...(p.endField ? { endField: p.endField } : {}) });
   }
 
   const live = input.items.filter((i) => i.deletedAt === null);
