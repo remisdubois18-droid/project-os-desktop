@@ -16,7 +16,7 @@ const n = (k: number, one: string, many: string) => `${k} ${k > 1 ? many : one}`
 export function linksSummaryText(l: ImportLinksSummary, done: boolean): string {
   const created = done ? n(l.created, 'lien créé', 'liens créés') : `${n(l.created, 'lien', 'liens')} ${l.created > 1 ? 'seront créés' : 'sera créé'}`;
   const parts = [created];
-  if (l.adjusted > 0) parts[0] += ` (dont ${l.adjusted} avec un décalage arrondi ou non repris)`;
+  if (l.adjusted > 0) parts[0] += ` (dont ${l.adjusted} avec un décalage changé, détail ci-dessous)`;
   if (l.existing > 0) parts.push(n(l.existing, 'déjà présent', 'déjà présents'));
   parts.push(`${n(l.ignored, 'ignoré', 'ignorés')}${l.ignored > 0 ? ' (tâche absente ou non importée, type non géré, dépendance circulaire, ou déjà présent avec un autre type ou un autre décalage)' : ''}`);
   return `${parts.join(', ')}.`;

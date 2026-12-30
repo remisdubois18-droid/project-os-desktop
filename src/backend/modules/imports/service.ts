@@ -331,6 +331,7 @@ export class ImportService extends ImportSources {
       mapping: a.preview.columns.map((c) => c.target),
       valueMappings: a.settings.valueMappings ?? {},
       decisions: Object.fromEntries(a.plan.filter((r) => r.decision).map((r) => [String(r.index), r.decision!])),
+      ...(a.preview.milestones ? { milestoneTypeKey: a.preview.milestones.typeKey } : {}),
     };
   }
 
