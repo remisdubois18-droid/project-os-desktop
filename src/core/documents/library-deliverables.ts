@@ -342,24 +342,32 @@ export const HUMAN_SLOTS: readonly string[] = ['decision', 'date_decision', 'sig
 /**
  * Listes reliées à un type de la méthode par sa fonction plutôt que par le nom (tranche suites-libelles) : `reserves_suivies` →
  * type réserve suivie du bloc « Recette et qualité ». `undefined` : liaison par le nom, comme les autres listes.
- * D-1312 : les trois listes du procès-verbal de recette, vers les exécutions (sinon les cas de test), les anomalies et les réserves.
+ * D-1312 : les trois listes du procès-verbal de recette, vers les exécutions, les anomalies et les réserves que la méthode sait rattacher à
+ * une campagne (`campaignRestriction`). Sinon la liste serait toujours vide et le document affirmerait « Aucun élément » : elle reste à remplir.
  */
 const LIST_ALIASES: Readonly<Record<string, (def: MethodDefinition) => string | undefined>> = {
   reserves_suivies: (def) => resolveQualityConfig(def).config?.reserves?.typeKey,
-  verifications: (def) => {
+  verifications: (def) => resolveQualityConfig(def).config?.executions?.typeKey,
+  anomalies_campagne: (def) => {
     const quality = resolveQualityConfig(def).config;
-    return (quality?.executions ?? quality?.tests)?.typeKey;
+    return quality?.executions && quality.anomalies?.typeKey;
   },
-  anomalies_campagne: (def) => resolveQualityConfig(def).config?.anomalies?.typeKey,
-  reserves_campagne: (def) => resolveQualityConfig(def).config?.reserves?.typeKey,
+  reserves_campagne: (def) => {
+    const reserves = resolveQualityConfig(def).config?.reserves;
+    return reserves?.campaignField && reserves.typeKey;
+  },
 };
+
+const CAMPAIGN_LISTS = { verifications: true, anomalies_campagne: true, reserves_campagne: true };
 
 /**
  * D-1312 : listes du procès-verbal de recette que le geste laissait en « tableau à remplir » avant cette décision, alors que la méthode a
- * les éléments. Vrai si une copie est dans ce cas : elle ne montre ni un échec ni une réserve de la campagne.
+ * les éléments. Vrai si aucune de ces listes n'est reliée dans une copie : elle ne montre ni un échec ni une réserve de la campagne. Une seule
+ * reliée : la personne a choisi laquelle elle remplit, sa copie est gardée.
  */
 export function campaignListsLeftToFill(bindings: readonly Binding[], def: MethodDefinition): boolean {
-  return bindings.some((b) => b.kind === 'list' && b.typeKey === FILL_LIST && (b.slot === 'verifications' || b.slot === 'reserves_campagne') && !!LIST_ALIASES[b.slot]?.(def));
+  const lists = bindings.flatMap((b) => (b.kind === 'list' && b.slot in CAMPAIGN_LISTS && LIST_ALIASES[b.slot]?.(def) ? [b] : []));
+  return lists.length > 0 && lists.every((b) => b.typeKey === FILL_LIST);
 }
 
 /**

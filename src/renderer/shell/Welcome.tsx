@@ -7,6 +7,7 @@ import type { ApiParams } from '../../core/contracts/api';
 import type { PosErrorData } from '../../core/contracts/errors';
 import { ApiError, call, joinPath, toApiError } from '../api/client';
 import { useQuery } from '../api/hooks';
+import { focusLost } from '../components/focus-back';
 import { neverChanges } from '../api/refresh';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../components/ui';
 import { RestoreBackupDialog } from '../features/backup';
@@ -216,7 +217,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   // de l'espace à créer ; jamais s'il est déjà ailleurs (mot de passe demandé, saisie commencée).
   const recentLoaded = recent.data !== null && recent.data !== undefined;
   useEffect(() => {
-    if (!recentLoaded || (document.activeElement && document.activeElement !== document.body)) return;
+    if (!recentLoaded || !focusLost()) return;
     (document.querySelector<HTMLElement>('.recent-open') ?? document.getElementById('ws-name'))?.focus();
   }, [recentLoaded]);
 

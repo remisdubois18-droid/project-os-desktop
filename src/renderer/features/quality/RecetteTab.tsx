@@ -111,7 +111,8 @@ export async function openProcesVerbal(p: {
     const leftToFill = read.filter((t) => t && campaignListsLeftToFill(t.versions.find((v) => v.version === t.publishedVersion)?.bindings ?? [], def));
     const complete = copies.filter((c) => !leftToFill.some((t) => t!.id === c.id));
     if (leftToFill.length > 0 && complete.length === 0) {
-      const prepared = await p.prepare(docTypes[0]);
+      // Le même type de document que la copie d'avant : la nouvelle prend sa place.
+      const prepared = await p.prepare(leftToFill[0]!.typeKey ?? docTypes[0]);
       if (prepared.ok && prepared.templateId) {
         templates = (await p.read('documents.listTemplates', { projectId }, projectId)) ?? [];
         proposed = prepared.templateId;

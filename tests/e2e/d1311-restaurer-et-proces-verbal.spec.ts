@@ -8,6 +8,7 @@
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox, shot, type Sandbox } from './app';
+import { autresGestes } from './helpers/autres-gestes';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { appelPont } from './helpers/pont';
@@ -37,13 +38,15 @@ test('restaurer depuis les Paramètres ouvre l’espace restauré, sans quitter 
     await appelPont(page, 'backup.create', { destination: fichier, password: 'mot-de-passe-sauvegarde' });
     await appelPont(page, 'projects.create', { name: 'Projet d’après', methodKey: 'builtin.simple' });
 
-    await rubrique(page, 'Sauvegarde');
+    await rubrique(page, 'Sauvegarde et restauration');
+    await autresGestes(page);
     await page.getByRole('button', { name: 'Restaurer une sauvegarde…' }).click();
     const fenetre = page.getByRole('dialog', { name: 'Restaurer une sauvegarde' });
     await fenetre.getByLabel('Fichier de sauvegarde').fill(fichier);
     await fenetre.getByRole('button', { name: 'Vérifier la sauvegarde' }).click();
     await fenetre.locator('input[type="password"]').fill('mot-de-passe-sauvegarde');
     await fenetre.getByRole('button', { name: 'Vérifier la sauvegarde' }).click();
+    await fenetre.getByLabel('Dossier du nouvel Espace de travail').fill(join(s.workspaces, 'Bureau restauré'));
     await fenetre.getByRole('button', { name: 'Restaurer', exact: true }).click();
 
     const fini = page.getByRole('dialog', { name: 'Espace de travail restauré' });

@@ -119,7 +119,7 @@ export function KanbanCard({ color, item: i, def, stateLabels, dragging, overdue
   // Sous plusieurs étiquettes, une même carte est dessinée plusieurs fois : ses identifiants ne viennent pas du sien.
   const stepId = useId();
   const [blockedId, dueId, lateId, priorityId] = ['bloque', 'echeance', 'retard', 'priorite'].map((part) => `${stepId}-${part}`);
-  // Dit après le titre, dans l'ordre où l'œil le cherche (D-1315) : statut, blocage, échéance, retard, priorité.
+  // Dit après le titre, dans l'ordre où l'œil le cherche (D-1316) : statut, blocage, échéance, retard, priorité.
   const said = [step && stepId, blocked && blockedId, due && show('due') && dueId, overdue && lateId, priority && show('priority') && priorityId].filter(Boolean).join(' ');
   const casesId = useId();
   const [casesOpen, setCasesOpen] = useState(false);

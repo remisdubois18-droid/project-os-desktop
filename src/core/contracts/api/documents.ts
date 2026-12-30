@@ -781,8 +781,8 @@ export const documentsParams = {
       })
       .optional(),
     /**
-     * Réponses écrites par la personne dans la fenêtre (D-1312), par emplacement « à rédiger dans le document » du modèle : nouveau
-     * document seulement. Écrites dans le fichier produit, jamais dans la fiche ni dans le compte rendu.
+     * Réponses écrites par la personne dans la fenêtre (D-1312), par emplacement « à rédiger dans le document » du modèle.
+     * Écrites dans le fichier produit, jamais dans la fiche ni dans le compte rendu : une nouvelle version les redemande.
      */
     written: z.record(slotName, text(500).min(1)).optional(),
     /**
