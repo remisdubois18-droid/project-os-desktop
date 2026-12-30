@@ -50,6 +50,16 @@ test('urne : réponse enregistrée puis page vide, sortie protégée par le code
   expect(await fields.count()).toBeGreaterThan(5);
   expect(await fields.evaluateAll((els) => els.every((el) => el.getAttribute('autocomplete') === 'off'))).toBe(true);
   expect(await urn.locator('form').evaluateAll((els) => els.every((el) => el.getAttribute('autocomplete') === 'off'))).toBe(true);
+  // Aucun menu au clic droit (D-1297) : ni correction, ni copie d'une réponse.
+  await app.evaluate(({ webContents }) => {
+    const g = globalThis as { __menus?: number };
+    g.__menus = 0;
+    for (const w of webContents.getAllWebContents()) w.on('context-menu', () => (g.__menus! += 1));
+  });
+  await page.evaluate(`window.__clicsDroits = 0; addEventListener('contextmenu', () => (window.__clicsDroits += 1), true)`);
+  await fields.last().click({ button: 'right' });
+  await expect.poll(() => page.evaluate<number>('window.__clicsDroits')).toBe(1);
+  expect(await app.evaluate(() => (globalThis as { __menus?: number }).__menus)).toBe(0);
   await shot(page, 'sondages-04-urne');
 
   // 3. Réponse incomplète (note obligatoire) : dite, rien n'est enregistré.

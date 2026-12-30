@@ -38,14 +38,14 @@ extensions, jours de travail.
 ### Retrouver un événement
 
 1. Choisissez un ou plusieurs filtres : **Projet**, **Type d’élément**, **Auteur**, dates **Du** et **Au**.
-2. Dans **Texte**, vous pouvez aussi taper un titre, une référence ou une valeur.
+2. Dans **Rechercher**, vous pouvez aussi taper un titre, une référence ou une valeur.
 3. Cliquez sur **Détail** au bout d’une ligne : chaque valeur est montrée avant et après le changement.
 
 ![Journal filtré : échéance, priorité et responsable, avant et après](images/img-journal.webp)
 
 - Sous ce tableau, **Détails techniques** donne les données brutes de l’événement et ses identifiants, utiles à un contrôle informatique.
 - La liste montre 25 lignes par page. **Précédent** et **Suivant** tournent les pages.
-- **Réinitialiser les filtres** remontre tout.
+- **Tout montrer** retire les filtres. Dans une petite fenêtre, ils sont sous le bouton **Filtrer**.
 - Dans **Projet**, le choix **Hors projet (Espace de travail, méthodes)** garde seulement ce qui ne touche aucun projet.
 
 ### Exporter le Journal

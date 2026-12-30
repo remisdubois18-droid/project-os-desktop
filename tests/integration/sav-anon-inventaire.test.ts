@@ -71,6 +71,8 @@ const TABLES_FIGEES = [
   'connector_secrets_to_forget',
   // D-1020 : dernière lecture, dernière erreur et surveillance des connexions, propres au poste.
   'connector_checks',
+  // D-1350 : avis automatiques d'un canal, propres au poste.
+  'connector_channel_autos', 'connector_channel_waiting',
   // ATQ-02 (audit du 21/12/2026) : marque « venu d'Internet » d'une version de modèle, propre au poste.
   'template_origin_marks',
   // Corbeille commune (D-326) : trace minimale des suppressions définitives.
@@ -161,6 +163,8 @@ const HORS_EXPORT: Record<string, string> = {
   project_files_aside: 'fichiers de cette suite restés sur ce poste (D-485)',
   project_takes_begun: 'reprises de dossier commencées sur ce poste et pas finies (D-485)',
   project_folder_traces: 'nom du dossier qu’avait le projet sur ce poste, laissé par une sauvegarde (D-485)',
+  connector_channel_autos: 'accord donné à des avis automatiques, propre à ce poste (D-1350)',
+  connector_channel_waiting: 'changements pas encore annoncés, effacés après l’envoi (D-1350)',
   connector_checks: 'dernière lecture, dernière erreur et empreintes des connexions de ce poste (D-1020)',
   connector_secrets_to_forget: 'noms techniques de clés du coffre de ce poste, à retirer après un effacement, sans aucun secret (D-586)',
   trash_files: 'pièces retirées, gardées dans la corbeille de cet ordinateur (D-1031) ; la sauvegarde complète les garde',
@@ -1118,6 +1122,8 @@ describe('inventaire fermé de l’export anonymisé (R5)', () => {
     expect(treated('doc_review_reviewers', 'given_as')).toEqual(['noms de personnes dans un JSON']);
     expect(PERSON_NAME_JSON_COLUMNS).toEqual({
       recording_transcripts: { segments: ['[].speaker'] },
+      recording_settings: { value: ['controller'] },
+      recording_consents: { notice: ['controller'] },
       meeting_minutes_drafts: { speakers: ['[].speaker'] },
       meeting_minutes: { speakers: ['[].speaker'] },
       projects: { role_assignments: ['*.person', '*.absences[].holder.person', '*.absences[].delegates[].person'] },

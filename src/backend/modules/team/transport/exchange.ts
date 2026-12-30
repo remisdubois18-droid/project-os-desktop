@@ -29,6 +29,8 @@ import { ServerTransport } from './server/transport';
 
 /** Durées ; les essais les raccourcissent. */
 export const EXCHANGE_TIMES = {
+  /** Travail dans la base au plus, avant de laisser passer un geste de la personne. */
+  workMs: 40,
   /** Après un geste, le temps que les suivants le rejoignent. */
   soonMs: 2_000,
   /** Après un passage pendant lequel une nouveauté est arrivée. */
@@ -556,11 +558,22 @@ export class TeamExchange {
   }
 }
 
-const inBaseOf = (s: WorkspaceSession, signal: AbortSignal): InBase => async (fn) => {
-  while (!s.isClosed && !signal.aborted && s.inBatch) await new Promise((done) => setTimeout(done, 100));
-  signal.throwIfAborted();
-  if (s.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', 'L’Espace de travail est fermé.');
-  return s.outsideOperation(fn);
+/**
+ * Entre dans la base. La boucle y revient sans cesse : passé `EXCHANGE_TIMES.workMs`, elle laisse d'abord passer les gestes de la personne (D-1323).
+ * Attendre une promesse déjà tenue ne rend pas la main.
+ */
+const inBaseOf = (s: WorkspaceSession, signal: AbortSignal): InBase => {
+  let rested = performance.now();
+  return async (fn) => {
+    if (performance.now() - rested >= EXCHANGE_TIMES.workMs) {
+      await new Promise<void>((done) => setImmediate(done));
+      rested = performance.now();
+    }
+    while (!s.isClosed && !signal.aborted && s.inBatch) await new Promise((done) => setTimeout(done, 100));
+    signal.throwIfAborted();
+    if (s.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', 'L’Espace de travail est fermé.');
+    return s.outsideOperation(fn);
+  };
 };
 
 /** Un passage. Rend la panne qui n'a pas empêché le reste ; lève celle qui l'a arrêté. */

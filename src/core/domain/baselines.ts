@@ -1,11 +1,12 @@
 /** Références de projet (UC-19) : instantané et comparaison, en logique pure. */
-import type { BaselineComparison, BaselineItem, BaselineMilestone, FieldValues, Item, PhaseState } from '../contracts/entities';
+import type { BaselineComparison, BaselineItem, BaselineMilestone, BaselinePlan, FieldValues, Item, PhaseState } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { transferTypeKey } from '../finance/budget-transfers';
 import { jsonEqual } from './canonical';
 import { dayNumber, isIsoDate } from './dates';
 import { displayValue, itemNames } from './fields';
 import { findState, findType, findWorkflow, roleDate } from './method-model';
+import { plannedFinish, shownSpans } from './wbs-rollup';
 
 export function snapshotItems(def: MethodDefinition, items: Item[]): BaselineItem[] {
   return items
@@ -20,6 +21,7 @@ export function snapshotItems(def: MethodDefinition, items: Item[]): BaselineIte
       start: roleDate(findType(def, i.typeKey), i.fields, 'start', 'date'),
       due: roleDate(findType(def, i.typeKey), i.fields, 'due', 'date'),
       fields: i.fields,
+      parentId: i.parentId ?? null,
     }));
 }
 
@@ -39,8 +41,34 @@ export function baselineFields(def: MethodDefinition, b: BaselineItem): FieldVal
   return out;
 }
 
+/** Pour lire le planning d'une référence : types de la vue (tous par défaut), et parent d'aujourd'hui pour une référence qui n'a pas gardé son découpage. */
+export interface BaselinePlanOptions {
+  typeKeys?: readonly string[] | undefined;
+  parentNow?: ((id: string) => string | null | undefined) | undefined;
+}
+
+/**
+ * Planning tel que la référence le montrait (D-1235) : les règles du Gantt (`shownSpans`, `plannedFinish`) sur ses propres éléments, son découpage et
+ * ses statuts. Rien de ce qui a été découpé, annulé ou supprimé depuis ne le change.
+ */
+export function baselinePlan(def: MethodDefinition, baselineItems: readonly BaselineItem[], options: BaselinePlanOptions = {}): BaselinePlan {
+  const ids = new Set(baselineItems.map((b) => b.id));
+  const items = baselineItems.map((b): Item => {
+    const parentId = b.parentId === undefined ? options.parentNow?.(b.id) : b.parentId;
+    const { id, ref, typeKey, title, state } = b;
+    return { id, ref, typeKey, title, state, fields: baselineFields(def, b), ...(parentId && ids.has(parentId) ? { parentId } : {}) } as Item;
+  });
+  const typeKeys = options.typeKeys ?? def.objectTypes.map((t) => t.key);
+  const spans = shownSpans(def, items, typeKeys);
+  const bars = items.flatMap((i) => {
+    const span = typeKeys.includes(i.typeKey) && spans.of(i);
+    return span ? [{ id: i.id, ...span }] : [];
+  });
+  return { bars, finish: plannedFinish(def, items, typeKeys) };
+}
+
 /** Écarts entre une référence et l'état actuel (dates en jours, périmètre, titre, statut, champs). */
-export function compareBaseline(def: MethodDefinition, baselineItems: BaselineItem[], current: Item[]): Omit<BaselineComparison, 'baseline' | 'milestonesCaptured' | 'milestones' | 'budgetCaptured' | 'budget'> {
+export function compareBaseline(def: MethodDefinition, baselineItems: BaselineItem[], current: Item[], options: BaselinePlanOptions = {}): Omit<BaselineComparison, 'baseline' | 'milestonesCaptured' | 'milestones' | 'budgetCaptured' | 'budget'> {
   const now = snapshotItems(def, current);
   const before = new Map(baselineItems.map((b) => [b.id, b]));
   const after = new Map(now.map((c) => [c.id, c]));
@@ -77,7 +105,7 @@ export function compareBaseline(def: MethodDefinition, baselineItems: BaselineIt
     }
     if (changes.length) changed.push({ id: b.id, ref: b.ref, title: c.title, changes });
   }
-  return { added, removed, changed };
+  return { added, removed, changed, plan: baselinePlan(def, baselineItems, options) };
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);

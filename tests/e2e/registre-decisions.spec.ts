@@ -80,7 +80,7 @@ test('registre des décisions : une seule liste pour les décisions, les jalons 
   await expect(table.locator('tbody tr').first()).toContainText('Données sensibles : pas de sous-traitance.');
   await shot(page, 'registre-decisions-01-projet');
 
-  // Filtres : origine, issue, texte ; « Retirer les filtres ».
+  // Filtres : origine, issue, texte ; « Tout montrer ».
   // Audit de simplicité (S4, D-450) : les filtres sont repliés sous « Filtrer ».
   await page.locator('.decision-register-more > summary').first().click();
   await page.getByLabel('Origine').selectOption({ label: 'Visa de document' });
@@ -89,7 +89,7 @@ test('registre des décisions : une seule liste pour les décisions, les jalons 
   await page.getByLabel('Issue').selectOption({ label: 'Passage par exception' });
   await expect(table.locator('tbody tr')).toHaveCount(1);
   await expect(page.locator('[data-decisions="compte"]')).toContainText('1 sur 3 décisions');
-  await page.getByRole('button', { name: 'Retirer les filtres' }).click();
+  await page.getByRole('button', { name: 'Tout montrer' }).click();
   await page.getByLabel('Rechercher').fill('sous-traitance');
   await expect(table.locator('tbody tr')).toHaveCount(1);
   await page.getByLabel('Rechercher').fill('');

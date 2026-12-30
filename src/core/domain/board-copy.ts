@@ -17,6 +17,7 @@ import { BOARD_CREATE_MAX, compareFreeColumns, cutColumnName } from './board';
 import { intakeColumnId } from './board-archive';
 import { boardContentProblem, type BoardContent, type ContentCard, type ContentColumn, type ContentLabel, type ContentTemplate } from './board-model';
 import { copyRecipe, type CopyList } from './card-copy';
+import { CREDIT_FIELD, isCreditNote } from '../procurement/credit-notes';
 import { compareItemsByRank, rankFromIndex } from './rank';
 import { hasScheduling, type TaskScheduling } from './task-constraint';
 import { isLinkField } from './link-fields';
@@ -136,7 +137,7 @@ export function boardContentFromSource(input: SourceInput): ContentResult {
       const recipe = copyRecipe(item, type, names, [], input.listsOf.get(item.id));
       const refs = referenceKeys(type);
       if (Object.keys(recipe.fields).some((k) => refs.has(k))) return { ok: false, message: REFERENCE_REFUSED };
-      cards.push({ column: columnOf(item.id), typeKey: recipe.typeKey, title: recipe.title, fields: recipe.fields as ContentCard['fields'], labelNames: recipe.labelNames, lists: recipe.lists.map((l) => ({ title: l.title, entries: [...l.entries] })), ...(item.scheduling && hasScheduling(item.scheduling) ? { scheduling: item.scheduling } : {}) });
+      cards.push({ column: columnOf(item.id), typeKey: recipe.typeKey, title: recipe.title, fields: { ...recipe.fields, ...(isCreditNote(item.fields) ? { [CREDIT_FIELD]: true } : {}) } as ContentCard['fields'], labelNames: recipe.labelNames, lists: recipe.lists.map((l) => ({ title: l.title, entries: [...l.entries] })), ...(item.scheduling && hasScheduling(item.scheduling) ? { scheduling: item.scheduling } : {}) });
     }
   }
   const content: BoardContent = { columns, intake, labels, templates, cards };

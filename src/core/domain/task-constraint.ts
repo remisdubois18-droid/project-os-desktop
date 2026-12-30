@@ -11,7 +11,7 @@
  *
  * Date limite : un repère qui ne bloque rien. Dépassée par la fin prévue, elle est signalée ; elle borne la fin au plus tard, donc la marge.
  */
-import { isIsoDate } from './dates';
+import { formatDateFr, isIsoDate } from './dates';
 import { shiftWorkdays } from './link-timing';
 import { isWorkday, MAX_DATE, MIN_DATE, type WorkCalendar } from './workdays';
 
@@ -37,6 +37,8 @@ export const CONSTRAINT_LABELS: Readonly<Record<ConstraintType, string>> = {
   mso: 'Commencer exactement le',
   mfo: 'Finir exactement le',
 };
+/** « Commencer exactement le 04/01/2027 », partout où une contrainte se lit. */
+export const constraintWords = (c: TaskConstraint): string => (c.date === null ? CONSTRAINT_LABELS[c.type] : `${CONSTRAINT_LABELS[c.type]} ${formatDateFr(c.date)}`);
 export const NO_CONSTRAINT_LABEL = 'Dès que possible (aucune contrainte)';
 
 export const needsDate = (type: ConstraintType): boolean => type !== 'alap';

@@ -13,6 +13,8 @@
 import type { AssistantFillApi, AssistantProposeApi, AssistantReadingApi, AssistantSettingsApi, ProvidersApi } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import type { SecretStore } from '../../app/secrets';
+import { aiTextsOf } from '../../workspace/ai-mark';
+import { filledAiTexts } from './ai-texts';
 import { keptContentsOf } from '../../workspace/kept-contents';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
@@ -72,9 +74,12 @@ export const providersModule: BackendModule = {
   /** Suppression définitive (D-326, D-655) : traces des remplissages d'un élément effacé, et réponses gardées qui le citent. */
   purgeItemData: (session, { projectId, itemIds }) => {
     purgeItemAnswers(session, projectId, itemIds);
+    // Une demande de lien part aussi avec l'élément à relier (D-1355).
+    for (const id of itemIds) session.db.run("DELETE FROM provider_reading_proposals WHERE json_extract(proposal, '$.payload.link.toId') = ?", id);
     return owned(deleteRowsWhere(session.db, 'provider_fills', 'item_id', itemIds), deleteRowsWhere(session.db, 'provider_reading_proposals', 'item_id', itemIds));
   },
   purgeProjectData: (session, projectId) => purgeProjectAnswers(session, projectId) + purgeProjectReading(session, projectId),
+  onSessionOpen: (session) => aiTextsOf(session).add('providers.fills', () => filledAiTexts(session)),
   onWorkspaceReady: (session, ctx) => {
     session.proposals.waiting = appProposals(session);
     // Une adresse prise par un autre programme ne gêne pas l'ouverture : l'écran le dit.

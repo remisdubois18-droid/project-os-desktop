@@ -9,7 +9,7 @@ import { workloadDaysResolver } from '../finance';
 import { LEVEL_HORIZON, levelTasksOf, proposeLeveling, type LevelProposal, type LevelTask } from '../leveling/leveling';
 import { personResolver } from '../people';
 import { financeStateOf } from './workload';
-import { workloadPersonOf, type WorkloadScenarioBase } from './workload-scenario';
+import { projectEnd, workloadPersonOf, type WorkloadScenarioBase } from './workload-scenario';
 
 /** Au plus autant de reports qu'un scénario peut en porter. */
 const MOVES_MAX = 20;
@@ -38,7 +38,7 @@ export function levelShared(base: WorkloadScenarioBase, request: { resource: str
         return (person ? days(people.canonical(person)).calendar : null) ?? team;
       },
     );
-    const end = own.reduce<string | null>((m, t) => (t.category !== 'cancelled' && !t.parent && t.end !== null && (m === null || t.end > m) ? t.end : m), null);
+    const end = projectEnd(input, input.items);
     for (const t of own) {
       ends.set(t.id, end);
       // La marge se compte jusqu'à la fin de son projet, pas jusqu'à celle du plus long.
@@ -54,7 +54,7 @@ export function levelShared(base: WorkloadScenarioBase, request: { resource: str
   const before = row.cells.filter((c) => c.overload).length;
   if (r.status !== 'ok') return { within: [], beyond: [], overloads: { before, left: before } };
   const change = (p: LevelProposal): SharedLeveling['within'][number] => ({ kind: 'postpone', itemId: p.id, workdays: p.days });
-  const within = r.proposals.filter((p) => p.margin !== 'end');
+  const within = r.proposals.filter((p) => r.initial.includes(p.id));
   const beyond = within.length < r.proposals.length ? r.proposals : [];
   return { within: within.map(change), beyond: beyond.map(change), overloads: { before, left: r.remaining.filter((o) => o.resource === who).length } };
 }

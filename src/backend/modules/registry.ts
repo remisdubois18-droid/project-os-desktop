@@ -45,6 +45,7 @@ import { changesModule } from './changes';
 import { deliverablesModule } from './deliverables';
 import { complianceModule } from './compliance';
 import { visitsModule } from './visits';
+import { sitelogModule } from './sitelog';
 import { followupsModule } from './followups';
 import { trainingModule } from './training';
 import { guestsModule } from './guests';
@@ -128,6 +129,7 @@ export const BACKEND_MODULES: BackendModule[] = [
   deliverablesModule,
   complianceModule,
   visitsModule,
+  sitelogModule,
   followupsModule,
   trainingModule,
   guestsModule,

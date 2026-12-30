@@ -60,8 +60,8 @@ export function RelatedDocuments({ doc, projectId, writable, onOpen }: { doc: Do
       )}
       {adding && (
         <Modal title="Lier un document" onClose={() => setAdding(false)}>
-          <FormField label="Titre ou référence" htmlFor="documents-related-search">
-            <input id="documents-related-search" type="search" value={query} maxLength={200} onChange={(e) => setQuery(e.target.value)} />
+          <FormField label="Rechercher" htmlFor="documents-related-search">
+            <input id="documents-related-search" type="search" placeholder="Titre ou référence" value={query} maxLength={200} onChange={(e) => setQuery(e.target.value)} />
           </FormField>
           <ErrorBanner error={error} />
           {found.length === 0 && <p className="muted small">Aucun autre document à lier.</p>}

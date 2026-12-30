@@ -67,6 +67,8 @@
 .survey-urn-foot { margin-top: 40px; padding-top: 12px; border-top: 1px solid var(--border); }
 .survey-urn-close { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
+/* Aucun sondage : une seule colonne, le message au milieu de la page (D-1294). */
+.surveys.is-empty { grid-template-columns: 1fr; }
 @media (max-width: 900px) {
   .surveys { grid-template-columns: 1fr; }
 }

@@ -24,7 +24,9 @@ test('dictionnaires livrés en place, langues fixées, faute française reconnue
     expect(languages).toEqual(['fr', 'en-US']);
 
     // Le menu contextuel natif rend le mot fautif et les suggestions du dictionnaire chargé.
-    await app.evaluate(({ BrowserWindow }) => {
+    await app.evaluate(({ BrowserWindow, Menu }) => {
+      // Le menu du système resterait ouvert par-dessus les clics suivants (D-1297 l'essaie à part).
+      Menu.prototype.popup = () => undefined;
       const wc = BrowserWindow.getAllWindows()[0]!.webContents;
       (globalThis as { __posSpell?: unknown[] }).__posSpell = [];
       wc.on('context-menu', (_e, params) => {

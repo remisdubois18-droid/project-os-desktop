@@ -507,10 +507,16 @@ describe('relance 2 (revue du moment C de la relance 1)', () => {
     const back = await app.call('connectors.get', { id: c.id });
     expect(back).toMatchObject({ hasSecret: false, secretToReEnter: true });
     dav.log.length = 0;
+    // D-1200 : l'adresse a changé sur un autre poste ; ce poste ne l'a pas choisie, il ne la contacte pas (ni lecture ni essai) et aucun secret ne part.
+    await expect(analyse(c.id)).rejects.toMatchObject({ code: 'FORBIDDEN', details: { reason: 'connectorOtherStation' } });
+    await expect(app.call('connectors.testRemote', { id: c.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(dav.log.filter((l) => l.headers.authorization)).toEqual([]);
+    // Enregistrée de nouveau sur ce poste : l'adresse est désormais choisie ici ; le secret, lié à l'ancienne origine, reste à ressaisir.
+    const reaffirm = await app.call('connectors.get', { id: c.id });
+    await app.call('connectors.update', { id: c.id, rev: reaffirm.rev, label: reaffirm.label });
+    expect((await app.call('connectors.get', { id: c.id })).secretToReEnter).toBe(true);
     const a = await analyse(c.id);
     expect(a.problems.join(' ')).toMatch(/saisi pour une autre adresse/);
-    const t = await app.call('connectors.testRemote', { id: c.id });
-    expect(t.ok).toBe(false);
     expect(dav.log.filter((l) => l.headers.authorization)).toEqual([]);
     // Ressaisi pour la nouvelle adresse : de nouveau envoyé.
     expect((await app.call('connectors.setSecret', { id: c.id, secret: PASSWORD })).hasSecret).toBe(true);

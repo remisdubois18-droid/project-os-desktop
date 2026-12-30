@@ -37,7 +37,7 @@ test('éléments de départ : édités au Studio, proposés et décochables à l
   // Méthode sans éléments de départ : assistant inchangé, deux étapes.
   await rubrique(nav, 'Projets');
   await nouveauProjet(page);
-  await expect(page.getByTestId('wizard-step')).toHaveText('Étape 1 sur 2');
+  await expect(page.getByTestId('wizard-step')).toHaveText('Étape 1');
   await dialog.getByRole('button', { name: 'Annuler' }).click();
 
   // Studio : Scrum ajouté puis copié ; ses éléments de départ sont éditables ; un élément ajouté.

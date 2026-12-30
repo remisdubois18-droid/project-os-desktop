@@ -53,6 +53,8 @@ describe('modalité et lien d’accès (RD-1a)', () => {
     expect(again.accessLink).toBe(LINK);
     expect(eventsText()).not.toContain(CODE);
     // Lien normalisé par la règle unique (hôte en minuscules).
+    const bare = await call('meetings.schedule', { projectId, title: 'Sans début', date: '2026-12-16', accessLink: 'meet.example.invalid/abc' });
+    expect((await call('meetings.get', { meetingId: bare.meeting.id })).accessLink).toBe('https://meet.example.invalid/abc');
     const n = await call('meetings.schedule', { projectId, title: 'Atelier', date: '2026-12-16', modality: 'hybrid', accessLink: 'HTTPS://Meet.Example.Invalid/abc-defg-hij' });
     expect(n.accessLink).toBe('https://meet.example.invalid/abc-defg-hij');
     expect(n.modality).toBe('hybrid');

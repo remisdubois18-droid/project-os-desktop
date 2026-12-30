@@ -1,5 +1,5 @@
 /**
- * Onglet « Points d'avancement » (BAO-7, UC-15) : liste datée des points (météo, commentaire, auteur), « Nouveau point » et
+ * Onglet « Points d'avancement » (BAO-7, UC-15) : liste datée des points (météo, commentaire, auteur), « + Point d’avancement » et
  * « Modifier la météo ». La météo est **choisie par la personne** : le produit ne propose aucun niveau calculé ; il montre à
  * côté les retards et l'avancement du tableau de bord. Boutons d'écriture absents sur un projet qui ne se modifie pas.
  * Étape 2 : « Préparer le rapport » ouvre l'onglet « Communications » (le texte « Rapport d'avancement ou de comité » s'y
@@ -12,7 +12,7 @@
  * ce point (paramètre d'ouverture de l'onglet, tranche l3-1b, L3.8-a ; Demande BAO-7-D6) ; un point sans valeurs figées porte la mention « Historique
  * incomplet » (L3.8-h) : ses rapports ne reprennent rien de la date du jour.
  *
- * MANDAT-AUTONOMIE, tranche l3-4 (D-288 ; L3.7-b, L3.8-d, S31) : « Nouveau point » propose de lier des **pièces** (documents du
+ * MANDAT-AUTONOMIE, tranche l3-4 (D-288 ; L3.7-b, L3.8-d, S31) : « + Point d’avancement » propose de lier des **pièces** (documents du
  * projet, par identifiant, sans copie) ; « Voir la photographie » montre, sous le titre « Photographie du
  * JJ/MM/AAAA », les indicateurs de comité gardés au jour du point (valeur, unité, date d'arrêté, règle, exclusions, sources lisibles)
  * et ses pièces, distincts du pilotage du jour (tableau de bord, « Aujourd'hui »).
@@ -940,7 +940,7 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
         {writable && !creating && (
           <PageActions>
             <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>
-              Nouveau point
+              + Point d’avancement
             </Button>
           </PageActions>
         )}

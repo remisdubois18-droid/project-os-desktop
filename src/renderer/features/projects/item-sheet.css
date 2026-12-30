@@ -4,7 +4,6 @@
 .modal:has(.editor) { max-width: 1080px; }
 .modal-body:has(> .editor) { position: relative; padding: 0; }
 .modal-body:has(> .editor) > :not(.editor) { margin: 16px 28px 0; }
-.modal:has(.editor .editor-side) > .modal-header h2 { color: var(--muted); font-size: var(--size-body); font-weight: var(--weight-normal); }
 .editor { grid-template-columns: minmax(0, 1fr); gap: 0; min-height: 100%; }
 .editor:has(> .editor-side) { grid-template-columns: minmax(0, 1fr) 324px; }
 .editor-main { min-width: 0; padding: 24px 28px 28px; }
@@ -20,20 +19,29 @@
 .item-title.is-new .form-field > label { position: static; width: auto; height: auto; clip: auto; }
 .item-title.is-new .item-title-field { border-color: var(--border-strong); background: var(--surface); }
 
-/* Statut : l'état en plein, puis les gestes possibles sur la même ligne. */
+/* Statut : l'état en plein et cerné ; puis, en simple contour, les gestes possibles sur la même ligne (D-1293). */
 .item-status { margin-bottom: 18px; }
 .item-status-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
 .item-status-row .state-now { margin: 0; }
 .item-status-row .state-now .badge { display: inline-flex; align-items: center; min-height: 38px; padding: 0 14px; border-radius: 9px; font-size: var(--size-body); font-weight: var(--weight-strong); gap: 8px; }
+.item-status-row .state-now .badge:is(.badge-neutral, .badge-info, .badge-muted) { background: var(--primary-soft); color: var(--text); }
+.item-status-row .state-now .badge { border: 2px solid currentColor; }
 .item-status-row .state-now .badge-danger { border-color: transparent; background: var(--danger); color: var(--on-accent); }
 .item-status-row .transitions { display: contents; }
 .item-status-row .transition { max-width: 240px; }
-.item-status-row .transition .btn { min-height: 38px; padding: 0 14px; border-color: var(--border); border-radius: 9px; background: var(--surface-2); font-size: var(--size-body); }
+.item-status-row .transition .btn { min-height: 38px; padding: 0 14px; border-color: var(--border); border-radius: 9px; background: var(--surface); color: var(--text-2); font-size: var(--size-body); font-weight: var(--weight-normal); }
+.item-status-row .transition .btn:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
 .item-status .comment-box { margin-top: 12px; }
 .item-blocked { margin-top: 14px; padding: 12px 16px 14px; border-radius: 11px; background: var(--danger-soft); }
 .item-blocked h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 4px; color: var(--danger); font-size: var(--size-body); }
 .item-blocked-since { font-weight: var(--weight-normal); }
 .item-blocked p { margin: 0; overflow-wrap: anywhere; }
+
+/* Gestes des modules : une seule ligne ; un encart qui a une liste à montrer prend toute la largeur. */
+.item-gestures { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin-bottom: 14px; }
+.item-gestures > div > * { margin: 0; }
+.item-gestures > div:has(ul), .item-gestures > div:has([role='alert']) { flex: 1 1 100%; }
+.item-gestures:not(:has(button)) { display: none; }
 
 /* Cases d'information : le nom en petit, la valeur dessous ; toute la valeur est la commande. */
 .item-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0 0 8px; }

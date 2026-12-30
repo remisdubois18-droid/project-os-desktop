@@ -9,6 +9,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
+import { aiTextsOf } from '../../src/backend/workspace/ai-mark';
 import { FILL_CUT, FILL_CUT_REFUSED } from '../../src/backend/modules/providers/fill';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -157,6 +158,21 @@ describe('remplir un champ', () => {
     expect((await app.call('items.get', { id: itemId })).fields.description).toBe(BEFORE);
     expect(await app.call('assistantFill.marks', { projectId, itemId })).toEqual([]);
     expect(db().all<{ outcome: string }>('SELECT outcome FROM provider_fills').map((r) => r.outcome)).toEqual(['failed']);
+  });
+});
+
+describe('texte reconnu dans les fichiers produits (D-1249)', () => {
+  it('le texte écrit par l’assistant est connu, jusqu’à son annulation ; un nom de personne ne l’est jamais', async () => {
+    const texts = () => aiTextsOf(app.requireSession()).all();
+    const c = await connect();
+    expect(texts()).toEqual([]);
+    const { result } = await fillOnce(c.id);
+    expect(texts()).toEqual([FILLED]);
+    server.set({ reply: () => 'Personne 1' });
+    expect((await fillOnce(c.id, 'responsable')).result.error).toBeNull();
+    expect(texts()).toEqual([FILLED]);
+    await app.call('assistantFill.undo', { id: result.mark!.id, itemId });
+    expect(texts()).toEqual([]);
   });
 });
 

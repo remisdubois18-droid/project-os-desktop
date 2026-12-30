@@ -23,9 +23,9 @@ Les cartes sont rangées en groupes :
 Une carte dit l’état et la version, par exemple « Publiée · version 1.0.0 ». Elle montre aussi les étapes, le nombre de points de
 validation et le nombre de projets qui utilisent la méthode.
 
-### Chercher une méthode
+### Rechercher une méthode
 
-Écrivez un ou plusieurs mots dans **Chercher une méthode**, au-dessus des cartes. La recherche lit le nom, la description, les
+Écrivez un ou plusieurs mots dans **Rechercher une méthode**, au-dessus des cartes. La recherche lit le nom, la description, les
 étapes et les types d’éléments.
 
 **À savoir :** les accents et les majuscules ne comptent pas. Si vous écrivez plusieurs mots, la méthode doit les contenir tous.
@@ -175,7 +175,7 @@ Choisissez l’une de ces cinq méthodes quand votre projet ressemble à sa desc
 |---|---|---|
 | **Achat de matériel** | Acheter, recevoir, remettre et payer du matériel | Demandes de matériel, marchés et achats, livraisons, factures |
 | **Déploiement sur plusieurs sites** | Installer la même chose à plusieurs endroits, après un site pilote | Grille des sites et des étapes, achats, formations, déroulés |
-| **Travaux et aménagement** | Rénover ou aménager des locaux avec des entreprises | Lots, achats, réserves et visites, exigences et preuves, changements |
+| **Travaux et aménagement** | Rénover ou aménager des locaux avec des entreprises | Lots, achats, réserves et visites, journal de chantier, exigences et preuves, changements |
 | **Événement** | Préparer un salon, une inauguration, un séminaire | Invités et programme, déroulés, matériel et salles, argent à recevoir, communication |
 | **Accompagnement d’un changement** | Aider des équipes à passer à un nouvel outil ou une nouvelle organisation | Grille des groupes, formations, parties prenantes, communication |
 
@@ -863,7 +863,7 @@ Sous **À l’ouverture**, choisissez le point de départ de la vue. Chacun gard
 |---|---|---|
 | **Trier par** et **Ordre** | Liste, Galerie | Range les lignes |
 | **Regrouper par** | Liste, Galerie | Range les lignes par groupes |
-| **Masquer les éléments terminés ou annulés** | Liste, Galerie | Ne garde que les éléments ouverts |
+| **Masquer les terminés** | Liste, Galerie | Ne garde que les éléments ouverts : ni terminés, ni annulés |
 | **Lignes du tableau** | Kanban | Partage le tableau en lignes |
 | **Montrer seulement certains éléments** | Toutes | Applique une condition, par exemple « Criticité est égal à Forte » |
 | **Montrer seulement une période** | Toutes | Ne garde que les éléments dont la date tombe dans la période |

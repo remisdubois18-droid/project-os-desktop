@@ -100,7 +100,7 @@ test('budget : section « Valeur acquise » (4 j sur 4, plafond à 5 j, compte s
   await expect(kpi('spi')).toHaveText('0,90');
   await expect(section.locator('[data-finance="valeur-acquise-regle"]')).toContainText('au plus 90 % ; quand le temps passé dépasse le prévu, au plus prévu ÷ passé');
   await expect(section.locator('[data-finance="valeur-acquise-regle"]')).toContainText(/Projection par la valeur acquise\s: 2\s222,22/);
-  await expect(section.locator('[data-finance="valeur-acquise-notes"]')).toContainText('ceux d’aujourd’hui');
+  await expect(section.locator('[data-finance="valeur-acquise-notes"]')).toContainText('celui du jour de chaque travail');
   await expect(section.locator('[data-finance="valeur-acquise-ecartes"]')).toContainText('hors de la valeur acquise');
   await expect(section.locator('[data-finance="valeur-acquise-periodes"] tbody tr').first()).toBeVisible();
   await expect(section.locator('[data-chart="valeur-acquise"]')).toBeVisible();

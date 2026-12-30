@@ -136,6 +136,20 @@ test('un formulaire se règle, se montre, puis se remplit : questions selon la r
     await expect(p.getByRole('radio', { name: 'Oui' })).toBeChecked();
     await expect(p.getByLabel(/^Le repas/)).toHaveValue('Sans sel');
     await p.screenshot({ path: 'test-results/screens/d970-04-reprise.png' });
+    // Un ordinateur très chargé perd la dernière écriture de l'onglet (D-1277) : absente ou en retard, la saisie revient quand même.
+    const memoire = () => p.evaluate<[string, string][]>('Object.entries(sessionStorage)');
+    await p.evaluate('sessionStorage.clear()');
+    await p.reload();
+    await expect(p.getByLabel(/^Votre nom/)).toHaveValue('Ana Durand');
+    await p.getByLabel(/^Le repas/).fill('Sans sel');
+    const enRetard = await memoire();
+    expect(enRetard).toHaveLength(1);
+    await p.getByLabel(/^Le repas/).fill('Sans sel ni sucre');
+    expect(await memoire()).not.toEqual(enRetard);
+    await p.evaluate(`sessionStorage.setItem(...${JSON.stringify(enRetard[0])})`);
+    expect(await memoire()).toEqual(enRetard);
+    await p.reload();
+    await expect(p.getByLabel(/^Le repas/)).toHaveValue('Sans sel ni sucre');
     // « Non » : la question disparaît, sa réponse ne part pas.
     await p.getByRole('radio', { name: 'Non' }).check();
     await expect(p.getByLabel(/^Le repas/)).toBeHidden();

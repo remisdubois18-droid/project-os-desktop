@@ -13,6 +13,7 @@ import { groupByPeople, groupCards, type CardGroup, type CardGroupBy, type Timel
 import { citedPeople, isPeopleGroup, peopleGroupFields } from '../../../../core/domain/people-groups';
 import { sortLabels } from '../../../../core/domain/labels';
 import { graduations, monthSegments, planScale, rescaleScroll, scaleAvailable, spansToPixels, TIMELINE_SCALES, type TimelineScale } from '../../../../core/domain/timeline-scale';
+import { nearestPlanned } from '../../../../core/domain/plan-opening';
 import { shownSpans } from '../../../../core/domain/wbs-rollup';
 import { barDays, nonWorkingSpans, PLANNING_MAX_DAYS } from '../../../../core/domain/workday-spans';
 import { unitOf } from '../../../../core/documents/timeline-print';
@@ -166,13 +167,18 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   }, [groupBy, drawnIds, board.ready, board.columns, labels.state, ctx.items, def]);
 
   const todayLeft = (dayNumber(today) - from) * dayWidth + dayWidth / 2;
-  // UX-N10 (C5) : la frise s'ouvre sur aujourd'hui, une semaine de marge à gauche (une seule fois, ensuite la personne défile).
+  // UX-N10 (C5) : la frise s'ouvre sur aujourd'hui, une semaine de marge à gauche (une seule fois, ensuite la personne défile) ; rien à y voir : sur la tâche
+  // la plus proche (D-1242).
   const openedOnToday = useRef(false);
   useLayoutEffect(() => {
     const el = scroller.current;
     if (!el || openedOnToday.current || todayLeft < 0 || el.scrollWidth <= el.clientWidth) return; // frise pas encore dessinée
     openedOnToday.current = true;
-    el.scrollLeft = Math.max(0, todayLeft - 7 * dayWidth);
+    const seen = Math.max(1, Math.floor((el.clientWidth - NAMES_WIDTH) / dayWidth));
+    const start = Math.max(from, dayNumber(today) - 7);
+    const nearest = nearestPlanned(drawn, fromDayNumber(start), fromDayNumber(start + seen - 1));
+    const left = !nearest ? dayNumber(today) - 7 + 0.5 : nearest.side === 'after' ? dayNumber(nearest.date) - 7 : dayNumber(nearest.date) + 8 - seen;
+    el.scrollLeft = Math.max(0, (left - from) * dayWidth);
   });
   const renderRow = ({ item, start, end }: Row) => {
     const left = (dayNumber(start) - from) * dayWidth;
@@ -200,7 +206,7 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
           {stop !== undefined && <BlockedTag label={stop} />}
           {late.has(item.id) && (stop === undefined ? <OverdueTag compact short due={dueOr(def, item, end) ?? undefined} who={assigneeOf(def, item)} /> : <span className="sr-only" data-overdue="true">En retard</span>)}
           {offDay && <MilestoneOffWord />}
-          <button type="button" className="link-button" onClick={() => ctx.openItem(item.id)}>
+          <button type="button" className="link-button" title={title} onClick={() => ctx.openItem(item.id)}>
             <span className="ref">{item.ref}</span> {item.title}
           </button>
         </div>

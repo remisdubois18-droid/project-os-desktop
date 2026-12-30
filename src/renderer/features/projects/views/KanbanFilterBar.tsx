@@ -63,7 +63,6 @@ import type { ViewConditionInfo } from './use-view-condition';
 import { ItemColorsButton, ItemColorsLegend } from '../colors/ItemColorsBar';
 import type { ItemColors } from '../colors/use-item-colors';
 import type { RulesInfo } from './use-filter-fields';
-import { useViewToolbarExtra } from './view-toolbar-extra';
 import { DUE_RANGES, EMPTY_FILTER, FILTER_MAX_TEXT, dueRangesOf, isFilterActive, type DueRange, type KanbanFilter } from './kanban-filter';
 
 export interface KanbanFilterBarProps {
@@ -97,7 +96,7 @@ export interface KanbanFilterBarProps {
   keys?: FilterKeys;
   /**
    * F1 (UI-R01) : les autres outils de la vue (recherche de la Liste, ligne du tableau Kanban…), posés sur la ligne du bouton « Filtrer »
-   * au lieu d'une ligne à eux. Les actions de la page (« Exporter… ») viennent ensuite, au bout de la ligne.
+   * au lieu d'une ligne à eux.
    */
   inline?: ReactNode;
   /** Condition de la vue réglée par la méthode (D-597) : dite sous la barre, levée ou remise d'un clic. */
@@ -112,7 +111,6 @@ const toggle = <T,>(list: readonly T[], value: T, on: boolean): T[] => (on ? [..
 
 export function KanbanFilterBar({ filter, onChange, labels, people, hidden, doneInfo = null, defaultOpen = false, shared = false, what = 'cartes', me = null, otherView = false, keys, inline, condition = null, rules, colors }: KanbanFilterBarProps) {
   const [open, setOpen] = useState(defaultOpen);
-  const extra = useViewToolbarExtra();
   const active = isFilterActive(filter);
   const set = (patch: Partial<KanbanFilter>) => onChange({ ...filter, ...patch });
   const labelNames = (labels ?? []).filter((l) => filter.labelIds.includes(l.id)).map((l) => l.name);
@@ -175,10 +173,9 @@ export function KanbanFilterBar({ filter, onChange, labels, people, hidden, done
           </div>
         )}
         {/* DSA-02 : en petite fenêtre, les autres outils de la vue se rangent sous « Outils ». */}
-        {(inline || extra) && (
+        {inline && (
           <SmallWindowGroup label="Outils" testId="view-tools">
             {inline}
-            {extra && <span className="kanban-filter-extra">{extra}</span>}
           </SmallWindowGroup>
         )}
       </div>
@@ -210,7 +207,7 @@ export function KanbanFilterBar({ filter, onChange, labels, people, hidden, done
               <Button disabled={!active} data-testid="kanban-filter-clear-all" onClick={() => onChange(EMPTY_FILTER)}>
                 {FILTER_CLEAR_ALL}
               </Button>
-              <Button variant="primary" onClick={() => setOpen(false)}>
+              <Button onClick={() => setOpen(false)}>
                 {FILTER_CLOSE}
               </Button>
             </>

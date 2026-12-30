@@ -2,19 +2,20 @@
 
 [Retour au sommaire](README.md)
 
-Ce chapitre vous aide à faire lever chaque réserve, à écrire un compte rendu de visite, et à ne rien oublier une fois le projet clôturé.
+Ce chapitre vous aide à faire lever chaque réserve, à écrire un compte rendu de visite, à noter chaque journée de travaux, et à ne rien oublier une fois le projet clôturé.
 
 | Vous voulez… | Lisez |
 |---|---|
 | Savoir qui doit lever quoi, où et pour quand | « Noter une réserve » |
 | Montrer une réserve sur un plan | « Placer une réserve sur le plan » |
 | Envoyer un compte rendu avec les photos | « Écrire le compte rendu d’une visite » |
+| Noter la météo, les effectifs et les livraisons du jour | « Journal de chantier » |
 | Être prévenu d’une fin de garantie après la clôture | « Garder des suites à la clôture » |
 
-**Avant de commencer.** La **Méthode par phases** a ces deux rubriques. **Travaux et aménagement** les a aussi. La **Méthode simple** et les autres méthodes par type de projet ont **Suites du projet**. Pour les ajouter à une autre méthode :
+**Avant de commencer.** La **Méthode par phases** a ces deux rubriques. **Travaux et aménagement** les a aussi, avec le **Journal de chantier**. La **Méthode simple** et les autres méthodes par type de projet ont **Suites du projet**. Pour les ajouter à une autre méthode :
 
 1. Dans le Studio, ouvrez votre méthode, puis **Réglages avancés** et l’onglet **Types d’éléments**.
-2. Dépliez **Ajouts prêts à l’emploi et réglages des modules**, puis **Réserves et visites** ou **Suites du projet**.
+2. Dépliez **Ajouts prêts à l’emploi et réglages des modules**, puis **Réserves et visites**, **Journal de chantier** ou **Suites du projet**.
 3. Cliquez sur **Partir de l’exemple recommandé**. Rien n’est remplacé dans votre méthode.
 4. Publiez la méthode. Un projet en cours prend la nouvelle version quand vous le décidez : voir le [chapitre 3](03-methodes-studio.md).
 
@@ -81,12 +82,14 @@ Vous partez avec une page à remplir sur place, même sans réseau, puis vous ra
 3. Sur place, notez les réserves avec leurs photos, les points à contrôler et vos constats. À la fin, touchez **Enregistrer les notes**.
 4. Copiez le fichier obtenu sur votre ordinateur. Dans **Noter avec un téléphone…**, cliquez sur **Reprendre les notes…**.
 5. Relisez, décochez ce que vous ne voulez pas, puis cliquez sur **Ajouter au projet**.
+6. Si la visite était encore prévue, cliquez sur **Marquer la visite comme faite**. Selon votre méthode, le bouton ouvre sa fiche.
 
 ![La fenêtre qui prépare la page du téléphone, puis reprend les notes](images/d1131-preparer.webp)
 
 **À savoir :**
 
 - Reprendre deux fois le même fichier n’ajoute rien en double.
+- Gardez une seule page ouverte. Si elle l’est deux fois, celle qui n’a pas les dernières notes vous laisse choisir lesquelles garder.
 - Une entreprise ou un lieu que le projet ne connaît pas n’est pas créé. La relecture vous le dit, et vous le choisissez dans la fiche.
 - La page et le fichier de notes ne sont pas protégés : toute personne qui les a peut les lire.
 
@@ -94,6 +97,8 @@ Vous partez avec une page à remplir sur place, même sans réseau, puis vous ra
 
 1. Sur sa ligne, cliquez sur **Lever…**.
 2. Vérifiez la date, écrivez si besoin ce qui a été fait, puis cliquez sur **Lever la réserve**.
+
+Une date plus ancienne que la visite où la réserve a été vue est signalée. Vous pouvez la garder.
 
 Si votre méthode réserve ce geste à une personne, la fiche s’ouvre à la place de la fenêtre.
 
@@ -110,6 +115,30 @@ Le compte rendu donne les réserves vues ce jour-là, puis les autres réserves 
 - Le fichier montre 40 photos au plus et nomme les autres. Le classeur Excel n’en montre aucune.
 - Les photos y sont plus petites, sans le lieu ni l’appareil enregistrés par le téléphone.
 - Une photo illisible ou absente de cet ordinateur est nommée dans le compte rendu.
+
+## Journal de chantier
+
+Le journal garde une ligne par jour : la météo, les effectifs, les travaux, les livraisons et les incidents. Ouvrez le volet **Tâches** du
+projet, puis **Journal de chantier**.
+
+### Noter la journée
+
+1. Cliquez sur **Noter la journée**. La date du jour est déjà remplie ; vous pouvez choisir un jour passé.
+2. Choisissez la météo et, si les travaux se sont arrêtés, les heures perdues.
+3. Dans **Effectifs**, écrivez chaque entreprise et son nombre de personnes. **Reprendre les entreprises du…** recopie les noms d’une journée passée, pas les nombres.
+4. Notez une livraison ou un incident par ligne, puis cliquez sur **Enregistrer**.
+
+Les photos s’ajoutent ensuite dans la fiche de la journée : cliquez sur sa date.
+
+### Relire et compléter
+
+- **Montrer** choisit un mois. Les chiffres du haut suivent ce choix.
+- **Jours travaillés sans journal** montre les jours oubliés des 30 derniers jours, ou du mois choisi. Cliquez sur une date pour la noter.
+- **Modifier…** rouvre une journée. L’historique de sa fiche garde qui l’a changée.
+- **Suivre…**, à côté d’un incident, prépare un problème ou une action à son nom.
+- Une réception notée dans **Marchés et achats** à la même date s’affiche dans la colonne des livraisons.
+
+**Exporter…** écrit le journal en PDF ou en Excel, pour toutes les journées ou pour un mois.
 
 ## Suites du projet
 
@@ -130,7 +159,7 @@ décochée ne crée rien. Une ligne sans date reste dans la liste, sans rappel.
 
 Dans un projet clôturé ou archivé, les suites sont la seule liste qui se modifie encore. Vous pouvez :
 
-- cliquer sur **Ajouter une suite** ;
+- cliquer sur **+ Suite** ;
 - changer une date ou une personne avec **Modifier…** ;
 - noter ce qui a été constaté avec **Terminer…** ;
 - classer une ligne avec **Sans suite…**, en disant pourquoi ;

@@ -75,9 +75,10 @@ export interface PrintWorkbook {
 
 /**
  * Valeur typée d'une cellule (option CH-160) : montant, pourcentage (fraction : 0,25 = 25 %), date `AAAA-MM-JJ`, nombre
- * (style général, sans format : un nombre de lignes, une année, une criticité).
+ * (style général, sans format : un nombre de lignes, une année, une criticité). `currency` : devise de ce montant quand elle
+ * n'est pas celle du classeur (un reste à payer en TTC dans des achats suivis en HT, AR-05).
  */
-export type PrintWorkbookCell = { kind: 'amount'; value: number } | { kind: 'percent'; value: number } | { kind: 'date'; value: string } | { kind: 'number'; value: number };
+export type PrintWorkbookCell = { kind: 'amount'; value: number; currency?: string } | { kind: 'percent'; value: number } | { kind: 'date'; value: string } | { kind: 'number'; value: number };
 
 /**
  * Option des cellules typées : pour chaque tableau de `doc.tables` (même rang), chaque ligne et chaque colonne, la valeur
@@ -101,12 +102,19 @@ export function amountFormatCode(currency: string): string {
 /** Index des styles de l'option (`cellXfs`) : 0 sans format (style général, celui d'un nombre), puis montant, date, pourcentage. */
 const TYPED_STYLE = { number: 0, amount: 1, date: 2, percent: 3 } as const;
 
-/** `xl/styles.xml` de l'option : les trois formats (montant dans la devise, date, pourcentage) après le style de base. */
-function typedStylesXml(currency: string): string {
+/** Style d'un montant : celui du classeur, ou un style ajouté après les autres quand sa devise est la sienne. */
+const amountStyle = (cell: { currency?: string }, typed: PrintWorkbookTyped, others: string[]): number => {
+  if (cell.currency === undefined || amountFormatCode(cell.currency) === amountFormatCode(typed.currency)) return TYPED_STYLE.amount;
+  const known = others.indexOf(cell.currency);
+  return Object.keys(TYPED_STYLE).length + (known >= 0 ? known : others.push(cell.currency) - 1);
+};
+
+/** `xl/styles.xml` de l'option : les trois formats (montant dans la devise, date, pourcentage) après le style de base, puis un par autre devise. */
+function typedStylesXml(currency: string, others: readonly string[]): string {
   const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
   const main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
   const xf = (numFmtId: number) => `<xf numFmtId="${numFmtId}" fontId="0" fillId="0" borderId="0" xfId="0"${numFmtId ? ' applyNumberFormat="1"' : ''}/>`;
-  return `${head}<styleSheet xmlns="${main}"><numFmts count="2"><numFmt numFmtId="164" formatCode="${escapeXml(amountFormatCode(currency))}"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/></numFmts><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4">${xf(0)}${xf(164)}${xf(165)}${xf(10)}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  return `${head}<styleSheet xmlns="${main}"><numFmts count="${2 + others.length}"><numFmt numFmtId="164" formatCode="${escapeXml(amountFormatCode(currency))}"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/>${others.map((c, i) => `<numFmt numFmtId="${166 + i}" formatCode="${escapeXml(amountFormatCode(c))}"/>`).join('')}</numFmts><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${4 + others.length}">${xf(0)}${xf(164)}${xf(165)}${xf(10)}${others.map((_, i) => xf(166 + i)).join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
 }
 
 /** Lettres d'une colonne (0 → A, 26 → AA). */
@@ -175,7 +183,7 @@ export function printWorkbookRows(doc: PrintDocument): string[][] {
  * texte `AAAA-MM-JJ` que `editSheetXml` écrit en numéro de série grâce au style de date) et style. Date invalide : rien
  * (la cellule reste le texte du document). Nombre non fini : refus.
  */
-function typedPlacements(doc: PrintDocument, at: number[][], typed: PrintWorkbookTyped): Map<number, Map<number, { value: number | string; style: number }>> {
+function typedPlacements(doc: PrintDocument, at: number[][], typed: PrintWorkbookTyped, others: string[]): Map<number, Map<number, { value: number | string; style: number }>> {
   const out = new Map<number, Map<number, { value: number | string; style: number }>>();
   doc.tables.forEach((t, ti) => {
     const table = typed.tables[ti];
@@ -198,7 +206,7 @@ function typedPlacements(doc: PrintDocument, at: number[][], typed: PrintWorkboo
         }
         const line = at[ti]![ri]!;
         if (!out.has(line)) out.set(line, new Map());
-        out.get(line)!.set(ci, { value, style: TYPED_STYLE[cell.kind] });
+        out.get(line)!.set(ci, { value, style: cell.kind === 'amount' ? amountStyle(cell, typed, others) : TYPED_STYLE[cell.kind] });
       });
     });
   });
@@ -228,7 +236,8 @@ export function printWorkbook(doc: PrintDocument, sheetName?: string, typed?: Pr
   }
   let truncated = 0;
   const layout = layoutRows(doc);
-  const placed = typed ? typedPlacements(doc, layout.at, typed) : null;
+  const others: string[] = [];
+  const placed = typed ? typedPlacements(doc, layout.at, typed, others) : null;
   const rows: (string | number)[][] = layout.lines.map((r, li) =>
     r.map((c, ci) => {
       const v = placed?.get(li)?.get(ci);
@@ -241,7 +250,7 @@ export function printWorkbook(doc: PrintDocument, sheetName?: string, typed?: Pr
   const parts = minimalWorkbook(sheetNameOf(sheetName ?? doc.title));
   let start = parts['xl/worksheets/sheet1.xml']!;
   if (typed && placed) {
-    parts['xl/styles.xml'] = typedStylesXml(typed.currency);
+    parts['xl/styles.xml'] = typedStylesXml(typed.currency, others);
     // Cellules vides stylées aux places typées : `editSheetXml` y écrit la valeur en gardant le style (aucune valeur avant :
     // les lignes ajoutées commencent toujours en ligne 1).
     const seeded = [...placed.entries()]

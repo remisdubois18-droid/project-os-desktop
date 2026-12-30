@@ -1,5 +1,5 @@
 /**
- * TL1, suite de sécurité (3) : sauvegarde puis restauration d'un espace qui contient un tableau 1.2.0 (UC-03, UC-04).
+ * TL1, suite de sécurité (3) : sauvegarde puis restauration d'un espace qui contient un tableau né en 1.3.0 et d'un autre passé en 1.2.0 (UC-03, UC-04).
  * Les cartes datées reviennent avec leurs dates, leur responsable et leur révision identiques ; la version 1.2.0 de la
  * méthode, les colonnes, étiquettes, commentaires et la marque « Terminé » aussi ; la restauration comme copie également ;
  * le tableau restauré reste utilisable (écriture d'une date, migration de retour à la 1.0.0).
@@ -22,7 +22,7 @@ const dump = (app: BackendApp) => {
 
 async function populate(app: BackendApp, dir: string) {
   await app.call('workspace.create', { directory: dir, name: 'Espace à sauvegarder' });
-  // Un tableau né en 1.2.0 et un tableau migré depuis la 1.0.0.
+  // Un tableau né en 1.3.0 et un tableau migré depuis la 1.0.0.
   const neuf = await app.call('projects.create', { name: 'Neuf', methodKey: 'builtin.board' });
   const ancien = await app.call('projects.create', { name: 'Migré', methodKey: 'builtin.board', methodVersion: '1.0.0' });
   const vieille = await app.call('items.create', { projectId: ancien.id, typeKey: 'carte', title: 'Vieille carte', fields: { description: 'Texte' } });
@@ -50,14 +50,14 @@ async function snapshot(app: BackendApp, ids: string[]) {
   return { projects, methods: (await app.call('methods.list')).filter((m) => m.key === 'builtin.board').map((m) => `${m.version}:${m.status}`).sort(), tables: dump(app) };
 }
 
-describe('sauvegarde puis restauration d’un tableau 1.2.0', () => {
+describe('sauvegarde puis restauration d’un tableau', () => {
   it('chiffrée, sur une nouvelle installation : cartes, dates, responsable, version, colonnes, étiquettes, commentaires et marque identiques', async () => {
     env = testEnv();
     const app1 = env.makeApp({ settingsDir: join(env.root, 'reglages-poste1') });
     const { neuf, ancien } = await populate(app1, join(env.workspacesDir, 'source'));
     const ids = [neuf.id, ancien.id];
     const before = await snapshot(app1, ids);
-    expect(before.projects.map((p) => p.version)).toEqual(['1.2.0', '1.2.0']);
+    expect(before.projects.map((p) => p.version)).toEqual(['1.3.0', '1.2.0']);
     expect(before.projects[0]!.items.find((i) => i.title === 'Carte datée')!.fields).toMatchObject({ responsable: 'Camille', debut: '2026-11-02', echeance: '2026-11-20' });
     const archive = join(env.root, 'tableau.posbackup');
     await app1.call('backup.create', { destination: archive, password: PW });
@@ -71,7 +71,7 @@ describe('sauvegarde puis restauration d’un tableau 1.2.0', () => {
     await app2.call('workspace.open', { directory: target });
     const after = await snapshot(app2, ids);
     expect(after).toEqual(before);
-    expect(after.methods).toEqual(['1.0.0:published', '1.2.0:published']);
+    expect(after.methods).toEqual(['1.0.0:published', '1.2.0:published', '1.3.0:published']);
 
     // Le tableau restauré reste utilisable : écrire une date, puis retour à la 1.0.0 avec la perte annoncée.
     const carte = (await app2.call('items.list', { projectId: neuf.id })).find((i) => i.title === 'Carte datée')!;

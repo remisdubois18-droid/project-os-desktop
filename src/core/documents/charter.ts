@@ -116,8 +116,11 @@ export function stylesWrittenHere(styles: string): boolean {
   return !firstElement(root, 'w:latentStyles') && !elements(root, 'w:style').some((s) => names.has((attr(firstElement(s, 'w:name') ?? s, 'w:val') ?? '').toLowerCase()) && !CHARTER_STYLES.some((x) => x.id === attr(s, 'w:styleId')));
 }
 
-/** Styles d'une page Word de Project OS, à la charte : police du texte dans les réglages du document, titres dans des styles que Word reconnaît. */
-export function charterStylesXml(styles: string, c: Pick<Charter, 'accent' | 'second' | 'titleFont' | 'textFont'>): string {
+/**
+ * Styles d'une page Word de Project OS, à la charte : police du texte dans les réglages du document, titres dans des styles que Word reconnaît.
+ * Une couleur `null` ne s'écrit pas : le titre reprend celle du texte (D-1278).
+ */
+export function charterStylesXml(styles: string, c: Pick<Charter, 'titleFont' | 'textFont'> & Record<'accent' | 'second', string | null>): string {
   const doc = parseXml(styles);
   const root = rootElement(doc);
   root.children = root.children.filter((s) => s.type !== 'element' || s.name !== 'w:style' || !CHARTER_STYLES.some((x) => x.id === attr(s, 'w:styleId')));
@@ -133,11 +136,12 @@ export function charterStylesXml(styles: string, c: Pick<Charter, 'accent' | 'se
   const usual = elements(root, 'w:style').find((s) => attr(s, 'w:type') === 'paragraph' && ['1', 'true', 'on'].includes(attr(s, 'w:default') ?? ''));
   const basedOn = usual && attr(usual, 'w:styleId');
   for (const s of CHARTER_STYLES) {
+    const color = c[s.color];
     root.children.push(el('w:style', { 'w:type': 'paragraph', 'w:styleId': s.id }, [
       el('w:name', { 'w:val': s.name }),
       ...(basedOn ? [el('w:basedOn', { 'w:val': basedOn })] : []),
       el('w:qFormat'),
-      el('w:rPr', {}, [fontOf(c.titleFont), el('w:color', { 'w:val': s.color === 'accent' ? c.accent : c.second })]),
+      el('w:rPr', {}, [fontOf(c.titleFont), ...(color ? [el('w:color', { 'w:val': color })] : [])]),
     ]));
   }
   return serializeXml(doc);

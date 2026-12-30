@@ -121,6 +121,45 @@ describe('tickets d’un projet GLPI importés sans fichier', () => {
     expect(a.problems).toEqual([]);
   });
 
+  it('D-1267 : titres et catégories de GLPI 10, codés, lus comme ils s’affichent ; un titre de GLPI 11 reste tel quel', async () => {
+    const [a, b, c] = glpiTickets(3, 1, 12, 2);
+    glpi.tickets.push(
+      { ...a!, name: 'Imprimante &#60;b&#62;bloquée&#60;/b&#62; &#38; "réseau"', category: 'Achats > R&#38;D' },
+      { ...b!, name: 'Afficher « &#38; » & « < » dans la page' },
+      { ...c!, name: 'Écran &amp; clavier' },
+    );
+    const id = (await g.app.call('connectors.create', request({ fields: [...FIELDS, { target: 'field:description', column: 'Catégorie' }] }))).id;
+    await g.app.call('connectors.setSecret', { id, secret: GLPI_USER_TOKEN });
+    const { fingerprint } = await analyse(id);
+    await g.app.call('connectors.apply', { id, fingerprint, confirmDecisionsTaken: true });
+    const lus = await items();
+    expect(lus.map((i) => i.title).sort()).toEqual(['Afficher « &#38; » & « < » dans la page', 'Imprimante <b>bloquée</b> & "réseau"', 'Écran &amp; clavier']);
+    expect(lus.find((i) => i.title.startsWith('Imprimante'))!.fields.description).toBe('Achats > R&D');
+  });
+
+  it('D-1267 : l’adresse copiée avec une page de GLPI est gardée sans elle', async () => {
+    glpi.tickets.push(...glpiTickets(1));
+    for (const page of ['/apirest.php', '/apirest.php/', '/front/central.php', '/plugins/essai/front/page.php', '/index.php', '']) {
+      const c = await g.app.call('connectors.create', request({ label: `Adresse ${page}`, url: `${glpi.url}${page}` }));
+      expect(c.remote!.url, page).toBe(glpi.url);
+      await g.app.call('connectors.setSecret', { id: c.id, secret: GLPI_USER_TOKEN });
+      expect(await g.app.call('connectors.testRemote', { id: c.id }), page).toMatchObject({ ok: true });
+      const now = await g.app.call('connectors.get', { id: c.id });
+      const moved = await g.app.call('connectors.update', { id: c.id, rev: now.rev, remote: { ...now.remote!, url: `${glpi.url}/front/ticket.php` } });
+      expect(moved).toMatchObject({ remote: { url: glpi.url }, hasSecret: true });
+      await g.app.call('connectors.archive', { id: c.id, rev: moved.rev, reason: 'Essai' });
+    }
+  });
+
+  it('D-1267 : un numéro de projet inconnu donne « rien trouvé, vérifiez »', async () => {
+    const id = await createSource();
+    const t = await g.app.call('connectors.testRemote', { id });
+    expect(t.ok).toBe(true);
+    expect(t.steps.at(-1)!.detail).toContain('Rien n’a été trouvé : si ce n’est pas attendu, vérifiez « Numéro du projet GLPI ».');
+    glpi.tickets.push(...glpiTickets(1));
+    expect((await g.app.call('connectors.testRemote', { id })).steps.at(-1)!.detail).not.toContain('vérifiez');
+  });
+
   it('projet sans ticket : GLPI omet la liste, lue comme vide (aucun refus)', async () => {
     glpi.tickets.push(...glpiTickets(3, 1, 99));
     const id = await createSource();

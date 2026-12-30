@@ -10,7 +10,7 @@
  * dit ce qui manque. Elle s'arrête au premier refus d'un groupe d'appels (étiquettes,
  * cases) : un refus de confirmation de prêt se répéterait pour chaque appel.
  */
-import { vatMarks } from '../../../../core/vat';
+import { marksForCopy } from '../../../../core/domain/tool-fields';
 import type { Atomic } from '../../../api/atomic';
 import { refusalText } from '../../../api/refusal';
 import type { Checklist } from '../../../../core/contracts/api/checklists';
@@ -20,6 +20,7 @@ import type { ObjectTypeDef } from '../../../../core/contracts/method';
 import { compareFreeColumns } from '../../../../core/domain/board';
 import { intakeColumnId } from '../../../../core/domain/board-archive';
 import { copyRecipe, planCopyRanks, type CopyList } from '../../../../core/domain/card-copy';
+import { pushTo } from '../../../../core/domain/grouping';
 import { isLinkField, linkedIds, mapLinked } from '../../../../core/domain/link-fields';
 import { compareItemsByRank } from '../../../../core/domain/rank';
 import { hasScheduling, schedulingOf, type TaskScheduling } from '../../../../core/domain/task-constraint';
@@ -157,7 +158,7 @@ export async function runCardCopy(
   let fields: FieldValues;
   try {
     source = await readCopySource(call, item, type);
-    fields = { ...(await withoutLostLinks(call, item, type, copyRecipe(item, type, [], []).fields)), ...vatMarks(item.fields) };
+    fields = { ...(await withoutLostLinks(call, item, type, copyRecipe(item, type, [], []).fields)), ...marksForCopy(item.fields) };
   } catch (e) {
     result.failures.push(failureOf('create', e));
     return result;
@@ -287,7 +288,7 @@ export function planCopyPlacements(input: PlacementInput, originals: readonly st
       continue;
     }
     const col = columnOf(id);
-    groups.set(col, [...(groups.get(col) ?? []), id]);
+    pushTo(groups, col, id);
   }
   for (const [col, ids] of groups) {
     const column = cards.filter((i) => columnOf(i.id) === col).sort(compareItemsByRank);

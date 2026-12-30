@@ -82,7 +82,7 @@ function Rows({ section, ctx, columns, shown, late, ownerUnderTitle = false }: {
         <thead>
           <tr>
             <th scope="col">Réf.</th>
-            <th scope="col">Titre</th>
+            <th scope="col" className="col-title">Titre</th>
             {visible.map((c) => (
               <th scope="col" key={c.key}>
                 {c.label}

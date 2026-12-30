@@ -104,6 +104,21 @@ describe('sauvegarde d’une grosse base par le programme à part', () => {
     expect(await titres(app, zip(), projectId)).toContain('Pendant la copie');
   });
 
+  it('export de toutes les données : lu sur la copie, refaite si l’on écrit pendant ce temps (D-1280)', async () => {
+    const { app, projectId } = await espace();
+    let ecrit: Promise<unknown> | null = null;
+    avant = (kind) => {
+      if (kind === 'copy' && !ecrit) ecrit = app.call('items.create', { projectId, typeKey: 'action', title: 'Pendant la copie' });
+    };
+    await app.call('backup.exportData', { destination: zip('tout.json'), plain: true });
+    await ecrit;
+    expect(travaux).toEqual(['copy', 'copy']);
+    const doc = JSON.parse(readFileSync(zip('tout.json'), 'utf8')) as { items: { title: string }[] };
+    expect(doc.items.map((i) => i.title)).toContain('Pendant la copie');
+    expect(doc.items).toHaveLength(21);
+    expect(reste()).toEqual([]);
+  });
+
   it('un document d’un dossier de projet change pendant la copie : la sauvegarde garde son dernier texte, et un nouveau document n’est pas dit perdu', async () => {
     const { app, dir } = await espace();
     await app.call('methods.importDefinition', { definition: noteMethod() });

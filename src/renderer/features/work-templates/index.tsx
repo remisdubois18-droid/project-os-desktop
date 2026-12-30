@@ -7,5 +7,5 @@ const WorkTemplatePage = lazyScreen(() => import('./WorkTemplatePage'), 'WorkTem
 
 export const workTemplatesFeature: FeatureModule = {
   id: 'work-templates',
-  sections: [{ key: OTHER_TEMPLATES_KEY, label: 'Modèle de page, de rapport, de sondage ou de tâche', order: 20.65, render: () => <WorkTemplatePage /> }],
+  sections: [{ key: OTHER_TEMPLATES_KEY, label: 'Modèle de page, de rapport, de sondage ou de tâche, abaque', order: 20.65, render: () => <WorkTemplatePage /> }],
 };

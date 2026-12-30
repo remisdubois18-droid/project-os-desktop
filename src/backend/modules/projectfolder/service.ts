@@ -724,11 +724,13 @@ export class ProjectFolderService {
     if (among.length === 0) return null;
     const name = await this.access.ask(row, 'sameContent', { root, among, sha256 });
     if (name !== null) return { name, sha256 };
-    const older = folderSourcesOf(this.s.db).minutesOlderContent?.(id);
-    if (!older) return null;
-    const before = createHash('sha256').update(older).digest('hex');
-    const kept = await this.access.ask(row, 'sameContent', { root, among, sha256: before });
-    return kept === null ? null : { name: kept, sha256: before };
+    const digests = (folderSourcesOf(this.s.db).minutesOlderContents?.(id) ?? []).map((older) => createHash('sha256').update(older).digest('hex'));
+    for (const before of new Set(digests)) {
+      if (before === sha256) continue;
+      const kept = await this.access.ask(row, 'sameContent', { root, among, sha256: before });
+      if (kept !== null) return { name: kept, sha256: before };
+    }
+    return null;
   }
 
   /** Comptes rendus, puis dessins des schémas (D-658). `false` : il en reste, à réessayer plus tard. */

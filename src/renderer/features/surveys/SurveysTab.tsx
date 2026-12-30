@@ -114,7 +114,7 @@ export function NewSurveyDialog({
       wide
       footer={
         <>
-          <Button onClick={onClose}>Ne rien créer</Button>
+          <Button onClick={onClose}>Annuler</Button>
           <Button variant="primary" disabled={busy} onClick={() => void create()}>
             Créer le brouillon
           </Button>
@@ -561,7 +561,7 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
       <Button disabled={busy} onClick={() => afterLeaveGuards(() => setKeeping(true))}>
         {KEEP_ENTRY}
       </Button>
-      <Button variant="danger" disabled={busy || !mayRemove} title={removeNote} onClick={() => afterLeaveGuards(() => void remove())}>
+      <Button variant="danger" disabled={busy || !mayRemove} title={removeNote} onClick={() => afterLeaveGuards(() => void remove(), false)}>
         Retirer
       </Button>
     </>
@@ -601,7 +601,7 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
                 <Button variant="primary" disabled={busy || !mayAnswer} onClick={() => setAskCode(true)}>
                   Ouvrir l’urne
                 </Button>
-                <Button variant="danger" disabled={busy || !writable} onClick={() => afterLeaveGuards(() => void close())}>
+                <Button variant="danger" disabled={busy || !writable} onClick={() => afterLeaveGuards(() => void close(), false)}>
                   Clore le sondage
                 </Button>
                 {copyAndRemove}
@@ -652,7 +652,7 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
           )}
           {mayAnswer && <FilePanel survey={survey} shared={shared} replaceNote={removeNote} />}
           <p className="survey-actions">
-            <Button disabled={busy || !writable} onClick={() => afterLeaveGuards(() => void close())}>
+            <Button disabled={busy || !writable} onClick={() => afterLeaveGuards(() => void close(), false)}>
               Clore le sondage
             </Button>
             {copyAndRemove}
@@ -706,13 +706,11 @@ export function SurveysTab({ ctx }: { ctx: ProjectContext }) {
   const selected = surveys.find((s) => s.id === selectedId) ?? null;
 
   return (
-    <div className="surveys" data-survey="racine">
+    <div className={surveys.length > 0 ? 'surveys' : 'surveys is-empty'} data-survey="racine">
       <aside className="surveys-side" aria-label="Sondages du projet">
         <h2 className="sr-only">Sondages</h2>
         <ErrorBanner error={list.error} />
-        {surveys.length === 0 ? (
-          list.data && <p className="small muted">Aucun sondage dans ce projet.</p>
-        ) : (
+        {surveys.length > 0 && (
           <ul className="surveys-list" data-survey="liste">
             {surveys.map((s) => (
               <li key={s.id}>
@@ -740,8 +738,10 @@ export function SurveysTab({ ctx }: { ctx: ProjectContext }) {
       <section className="surveys-main" aria-label="Sondage">
         {selected ? (
           <SurveyDetail key={selected.id} project={ctx.project} id={selected.id} onGone={() => setSelectedId(null)} onSelect={setSelectedId} />
+        ) : surveys.length > 0 ? (
+          <EmptyState title="Choisissez un sondage">Cliquez sur un sondage de la liste pour voir ses questions et ses réponses.</EmptyState>
         ) : (
-          <EmptyState title="Choisissez un sondage">Choisissez un sondage dans la liste, ou créez-en un : satisfaction après une réunion, retour d’expérience, choix d’une date ou vote.</EmptyState>
+          list.data && <EmptyState title="Aucun sondage dans ce projet.">Créez le premier avec « Nouveau sondage » : satisfaction après une réunion, retour d’expérience, choix d’une date ou vote.</EmptyState>
         )}
       </section>
       {answering && <AnswerFileDialog onClose={() => setAnswering(false)} />}

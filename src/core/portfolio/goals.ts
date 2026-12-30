@@ -2,14 +2,15 @@
  * État d'un objectif et chiffres d'un programme (D-578), calculés à la lecture. Le logiciel compare la mesure à la cible et au temps
  * passé ; il ne juge pas un programme. Un montant inconnu, une autre devise ou un objectif sans mesure est dit, jamais compté pour zéro.
  */
-import { bareCurrency } from '../vat';
+import { bareCurrency, exceeds, sumRoundings, vatSlack } from '../vat';
 import type { PortfolioProjectRow } from '../contracts/api/portfolio';
 import type { PortfolioProgram } from '../contracts/api/portfolio-demand';
 import type { GoalMeasure, PortfolioGoal } from '../contracts/api/portfolio-goals';
 import { dayNumber } from '../domain/dates';
 import { calendarLate, lateBy, type LateCounter } from '../domain/late-days';
 import { plural } from '../domain/text';
-import { formatAmount, roundAmount, sumAmounts } from '../finance/format';
+import { formatAmount, formatMoney, roundAmount, sumAmounts } from '../finance/format';
+import { sameMoney, usualCurrency } from './currency';
 import { groupTotals, type PortfolioGroupTotal } from './programs';
 
 /** Du plus pressant au plus calme : l'ordre des listes. */
@@ -112,12 +113,18 @@ export function sortGoals<T extends PortfolioGoal>(goals: readonly T[], today: s
 
 export interface ProgramFigures {
   totals: PortfolioGroupTotal;
-  /** Montants des projets dans la devise du programme ; null : aucun montant saisi. */
+  /** Devise des trois montants : celle du plus grand nombre de projets dans la monnaie du programme (D-1154), HT ou TTC compris. */
+  currency: string;
+  /** null : aucun montant saisi. */
   planned: number | null;
   committed: number | null;
   actual: number | null;
-  /** Le plus grand du prévu, du commandé et du payé au-delà de l'enveloppe ; null : l'enveloppe suffit ou n'est pas saisie. */
+  /**
+   * Le plus grand du prévu, du commandé et du payé au-delà de l'enveloppe ; null : l'enveloppe suffit ou n'est pas saisie. Jugé aussi sur les
+   * projets d'une autre base, comptés à part : `overCurrency` dit laquelle.
+   */
   over: number | null;
+  overCurrency: string;
   goals: { total: number; reached: number; late: number; behind: number };
   /** D-1061 : gains des objectifs, dans la devise du programme seulement ; `null` : aucun. */
   gain: GoalGainStatus | null;
@@ -135,16 +142,30 @@ export function programFigures(p: PortfolioProgram, rows: readonly PortfolioProj
   const totals = groupTotals(mine, 'program')[0] ?? { ...NOTHING, key: p.id, label: p.name };
   const budgets = mine.map((r) => (r.budget.applicable && r.budget.value.entered?.length ? r.budget.value : null));
   // TVA (D-1154) : jamais du HT et du TTC dans la même somme. La base la plus répandue compte, les autres projets sont dits à part.
-  const near = budgets.flatMap((b) => (b && bareCurrency(b.currency) === bareCurrency(p.currency) ? [b.currency] : []));
-  const usual = near.includes(p.currency) ? p.currency : ([...new Set(near)].sort((a, b) => near.filter((x) => x === b).length - near.filter((x) => x === a).length || a.localeCompare(b, 'fr'))[0] ?? p.currency);
-  const known = budgets.flatMap((b) => (b && b.currency === usual ? [b] : []));
-  const sum = (m: 'planned' | 'committed' | 'actual') => {
-    const values = known.flatMap((b) => (b.entered!.includes(m) && b[m] !== null ? [b[m]] : []));
-    return values.length > 0 ? sumAmounts(values) : null;
+  const near = budgets.flatMap((b) => (b && sameMoney(b.currency, p.currency) ? [b.currency] : []));
+  // Un programme qui dit lui-même « HT » ou « TTC » garde sa base, tant qu'un projet la porte.
+  const usual = bareCurrency(p.currency) !== p.currency && near.includes(p.currency) ? p.currency : usualCurrency(near, p.currency);
+  const totalsIn = (currency: string) => {
+    const known = budgets.flatMap((b) => (b && b.currency === currency ? [b] : []));
+    const sum = (m: 'planned' | 'committed' | 'actual') => {
+      const values = known.flatMap((b) => (b.entered!.includes(m) && b[m] !== null ? [b[m]] : []));
+      return values.length > 0 ? sumAmounts(values) : null;
+    };
+    const amounts = { planned: sum('planned'), committed: sum('committed'), actual: sum('actual') };
+    const most = Math.max(...Object.values(amounts).map((v) => v ?? 0));
+    // D-1216 : les arrondis du plus grand total seulement ; l'enveloppe du programme, elle, est telle qu'écrite.
+    const converted = sumRoundings(known.map((b) => b.converted));
+    const slack = vatSlack(Math.max(0, ...(['planned', 'committed', 'actual'] as const).filter((m) => amounts[m] === most).map((m) => converted?.[m] ?? 0)));
+    return { currency, projects: known.length, amounts, most, over: p.envelope !== null && exceeds(most, p.envelope, slack) ? sumAmounts([most, -p.envelope]) : null };
   };
-  const amounts = { planned: sum('planned'), committed: sum('committed'), actual: sum('actual') };
-  const most = Math.max(...Object.values(amounts).map((v) => v ?? 0));
-  const foreign = budgets.filter((b) => b && b.currency !== usual).length;
+  const main = totalsIn(usual);
+  const apart = [...new Set(budgets.flatMap((b) => (b && b.currency !== usual ? [b.currency] : [])))].sort((a, b) => a.localeCompare(b, 'fr')).map(totalsIn);
+  const nearApart = apart.filter((x) => sameMoney(x.currency, p.currency));
+  const over = [main, ...nearApart].filter((x) => x.over !== null).sort((a, b) => b.over! - a.over!)[0];
+  // HT et TTC ne s'additionnent pas ; mais si leur somme passe l'enveloppe, on ne peut pas dire qu'elle suffit.
+  const doubtful = !over && p.envelope !== null && nearApart.length > 0 && sumAmounts([main, ...nearApart].map((x) => x.most)) > p.envelope;
+  const amountsText = (x: typeof main) =>
+    ([['prévu', x.amounts.planned], ['commandé', x.amounts.committed], ['payé', x.amounts.actual]] as const).flatMap(([word, v]) => (v === null ? [] : [`${word} ${formatMoney(v)} ${x.currency}`])).join(', ');
   const without = budgets.filter((b) => b === null).length;
   const own = goals.filter((g) => g.programId === p.id && g.archivedAt === null);
   const states = own.map((g) => goalStatus(g, today).state);
@@ -157,14 +178,16 @@ export function programFigures(p: PortfolioProgram, rows: readonly PortfolioProj
   const open = mine.some((r) => r.status === 'active');
   return {
     totals,
-    ...amounts,
-    over: p.envelope !== null && most > p.envelope ? sumAmounts([most, -p.envelope]) : null,
+    ...main.amounts,
+    currency: usual,
+    over: over?.over ?? null,
+    overCurrency: over?.currency ?? usual,
     goals: { total: states.length, reached: count('reached'), late: count('late'), behind: count('behind') },
     gain: same.length > 0 ? { planned: total(same.map((x) => x.planned)), obtained: total(same.map((x) => x.obtained)) } : null,
     lateDays: p.endsOn && p.endsOn < today && open ? dayNumber(today) - dayNumber(p.endsOn) : 0,
     notes: [
-      ...(usual !== p.currency ? [`Montants des projets en ${usual}.`] : []),
-      ...(foreign ? [`${plural(foreign, 'projet', 'projets')} hors des montants : la devise n’est pas ${usual}.`] : []),
+      ...apart.map((x) => `${plural(x.projects, 'projet compté', 'projets comptés')} à part, en ${x.currency} : ${amountsText(x)}.`),
+      ...(doubtful ? ['Avec les projets comptés à part, l’enveloppe est peut-être dépassée : suivez tous les projets en HT, ou tous en TTC, pour le savoir.'] : []),
       ...(without && mine.length ? [`${plural(without, 'projet', 'projets')} sans budget saisi.`] : []),
       ...(gains.length > same.length ? [`${plural(gains.length - same.length, 'gain', 'gains')} hors du total : l’unité n’est pas ${p.currency}.`] : []),
       ...(unplanned.length > 0 && unplanned.length < same.length ? [`Dont ${gainText(sumAmounts(unplanned), p.currency)} obtenus sans gain prévu.`] : []),

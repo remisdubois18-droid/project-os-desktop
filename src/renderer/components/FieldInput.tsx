@@ -1,6 +1,7 @@
 /** Saisie d'une valeur selon la définition de champ configurée dans la méthode (UC-07/UC-08). */
 import type { FieldValue, FieldValues } from '../../core/contracts/entities';
 import type { FieldDef } from '../../core/contracts/method';
+import { farYears } from './dates';
 import { Sign } from './icons';
 import { withOfferedOptions } from '../../core/domain/field-rules';
 import { displayValue, namesIn } from '../../core/domain/fields';
@@ -94,8 +95,19 @@ export function FieldInput({
     }
     case 'boolean':
       return <input {...common} type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} />;
-    case 'date':
-      return <input {...common} type="date" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value || null)} />;
+    case 'date': {
+      const far = farYears(value);
+      return (
+        <>
+          <input {...common} aria-describedby={[describedBy, far && `${id}-far`].filter(Boolean).join(' ') || undefined} type="date" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value || null)} />
+          {far > 0 && (
+            <small id={`${id}-far`} className="date-far" role="status">
+              Dans {far} ans : vérifiez l’année.
+            </small>
+          )}
+        </>
+      );
+    }
     case 'enum':
       return (
         <select {...common} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value || null)}>

@@ -1,9 +1,9 @@
 /** Réponse reçue, à relire avant de la classer (D-704). Rien n'est créé tant que la personne n'a pas confirmé ; elle peut tout corriger. */
+import { formatDayOf } from '../dates';
 import { useId, useState } from 'react';
 import type { FormResponsePreview } from '../../../core/contracts/api/forms';
 import type { FieldValues } from '../../../core/contracts/entities';
 import type { FieldDef } from '../../../core/contracts/method';
-import { formatDateFr } from '../../../core/domain/dates';
 import { changeField, isRequiredNow, missingRequired, shownFields } from '../../../core/domain/field-rules';
 import { displayText } from '../../../core/domain/project-file';
 import { FORM_TITLE_MAX } from '../../../core/forms';
@@ -85,7 +85,7 @@ export function ResponseReview({
         <p className="muted">Formulaire « {preview.formTitle} ». Relisez la réponse et corrigez-la au besoin. Rien n’est créé avant votre accord.</p>
         {preview.alreadyAt && (
           <p className="banner banner-warning" role="status">
-            Cette réponse a déjà été classée le {formatDateFr(preview.alreadyAt.slice(0, 10))}
+            Cette réponse a déjà été classée le {formatDayOf(preview.alreadyAt)}
             {preview.already ? ` par ${preview.already.by} : ${preview.already.ref} « ${preview.already.title} ».` : '.'}
           </p>
         )}

@@ -295,10 +295,80 @@ describe('avis de changement (D-1023)', () => {
     store.locked = true;
     expect(await look()).toEqual([]);
     store.locked = false;
-    await app.call('connectors.agendaSetSecret', { id: c.id, secret: 'autre' });
+    dav.options.status = 500;
     await look();
     expect((await health(c.id)).state).toBe('failed');
     expect(await changes()).toEqual([]);
+  });
+
+  it('D-1271 : mot de passe refusé : une seule demande, l’avis le dit, et la surveillance repart avec le nouveau', async () => {
+    const c = await agenda();
+    await app.call('connectors.healthWatch', { family: 'agenda', id: c.id, watch: true });
+    await look();
+    const good = dav.password;
+    dav.password = 'change-ailleurs';
+    const asked = async () => {
+      const before = dav.log.length;
+      await look();
+      return dav.log.length - before;
+    };
+    expect(await asked()).toBe(1);
+    const stopped = { family: 'agenda', id: c.id, label: 'Agenda commun', projectId, projectName: 'Refonte intranet', count: null, stopped: 'Mot de passe ou jeton refusé : saisissez le nouveau.' };
+    expect(await changes()).toMatchObject([stopped]);
+    expect(await health(c.id)).toMatchObject({ state: 'failed', watch: true, todo: expect.stringMatching(/Vérifiez le mot de passe .* Les changements ne sont plus annoncés d’ici là\.$/) });
+    expect([await asked(), await asked()]).toEqual([0, 0]);
+    // À l'ouverture non plus.
+    now += 1000;
+    expect(await lookOnce(app.currentSession!, context(), true)).toEqual([]);
+
+    // Un changement fait entre-temps est annoncé dès que le nouveau mot de passe est saisi.
+    dav.put('neuf.ics', vevent({ uid: 'neuf', summary: 'Atelier', start: ':20261110T090000Z', end: ':20261110T100000Z' }));
+    await app.call('connectors.agendaSetSecret', { id: c.id, secret: 'change-ailleurs' });
+    expect(await changes()).toEqual([]);
+    now += 1000;
+    expect(await lookOnce(app.currentSession!, context())).toEqual([c.id]);
+    expect(await changes()).toMatchObject([{ id: c.id, count: 1, stopped: null }]);
+
+    // Refusé de nouveau, puis réparé côté serveur : « Vérifier » suffit.
+    dav.password = good;
+    await look();
+    expect(await changes()).toMatchObject([stopped, { count: 1, stopped: null }]);
+    dav.password = 'change-ailleurs';
+    await app.call('connectors.healthCheck', { family: 'agenda', id: c.id });
+    expect(await changes()).toMatchObject([{ count: 1, stopped: null }]);
+    expect(await asked()).toBeGreaterThan(0);
+    // « Ne plus surveiller » : plus aucun avis.
+    dav.password = good;
+    await look();
+    await app.call('connectors.healthWatch', { family: 'agenda', id: c.id, watch: false });
+    expect(await changes()).toEqual([]);
+  });
+
+  it('D-1271 : projet clôturé : rien n’est relu, donc rien n’est à reconnecter', async () => {
+    const c = await agenda();
+    await app.call('connectors.healthWatch', { family: 'agenda', id: c.id, watch: true });
+    const good = dav.password;
+    dav.password = 'change-ailleurs';
+    await look();
+    expect(await changes()).toHaveLength(1);
+    const { project } = await app.call('projects.get', { id: projectId });
+    await app.call('projects.close', { id: projectId, rev: project.rev, kind: 'approved', comment: 'Terminé' });
+    expect(await changes()).toEqual([]);
+    dav.password = good;
+  });
+
+  it('D-1271 : droits retirés ou trop d’essais : la cause est distincte, et la surveillance continue', async () => {
+    const c = await agenda();
+    await app.call('connectors.healthWatch', { family: 'agenda', id: c.id, watch: true });
+    for (const [status, cause] of [[403, /accès refusé par le serveur \(403\)\. Vérifiez que cet agenda vous est ouvert\. Votre réseau peut aussi bloquer cette adresse\./], [429, /trop d’essais ou de demandes en peu de temps \(429\)\. Attendez une demi-heure/]] as const) {
+      dav.options.status = status;
+      const before = dav.log.length;
+      await look();
+      expect((await health(c.id)).lastError?.message).toMatch(cause);
+      await look();
+      expect(dav.log.length - before).toBe(2);
+      expect(await changes()).toEqual([]);
+    }
   });
 
   it('une messagerie et un agenda exporté ne se surveillent pas', async () => {

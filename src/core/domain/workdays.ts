@@ -10,7 +10,7 @@
  * Priorité d'un jour, par demi-journée : « travaillé quand même » > fermé ou férié > rythme (Q1 : les fermetures valent pour tous
  * sauf jour noté travaillé). Aucune fonction ne déplace une date (D-112 (7)).
  *
- * Étapes bornées par construction : toute date est entre 2000-01-01 et 2999-12-31 (au plus 365 243 jours parcourus).
+ * Étapes bornées par construction : toute date est entre 2000-01-01 et 2999-12-31 (au plus 365 243 jours parcourus, une seule fois par calendrier).
  */
 import { dayNumber, formatDateFr, fromDayNumber, isIsoDate } from './dates';
 
@@ -249,25 +249,74 @@ export function workWeight(cal: WorkCalendar, iso: string): 0 | 0.5 | 1 {
   return mask === 3 ? 1 : mask === 0 ? 0 : 0.5;
 }
 
+/** Comptes d'une année : pour chaque jour depuis le 1er janvier, jours de travail et demi-journées travaillées jusqu'à ce jour compris. */
+interface YearCount {
+  readonly first: number;
+  readonly days: Uint16Array;
+  readonly halves: Uint16Array;
+}
+const DAY_MS = 86_400_000;
+const yearOf = (day: number): number => new Date(day * DAY_MS).getUTCFullYear();
+const firstDayOf = (year: number): number => Date.UTC(year, 0, 1) / DAY_MS;
+/** Un calendrier ne change jamais une fois créé : ses comptes se gardent aussi longtemps que lui. */
+const COUNTS = new WeakMap<WorkCalendar, Map<number, YearCount>>();
+/** En dessous, parcourir les jours coûte moins que compter une année. */
+const FEW_DAYS = 60;
+
+function yearCount(cal: WorkCalendar, year: number): YearCount {
+  let years = COUNTS.get(cal);
+  if (!years) COUNTS.set(cal, (years = new Map()));
+  let one = years.get(year);
+  if (!one) {
+    const first = firstDayOf(year);
+    const size = firstDayOf(year + 1) - first;
+    const days = new Uint16Array(size);
+    const halves = new Uint16Array(size);
+    for (let i = 0, d = 0, h = 0; i < size; i += 1) {
+      const mask = maskAt(cal, first + i);
+      if (mask !== 0) d += 1;
+      h += mask === 3 ? 2 : mask === 0 ? 0 : 1;
+      days[i] = d;
+      halves[i] = h;
+    }
+    years.set(year, (one = { first, days, halves }));
+  }
+  return one;
+}
+
+/**
+ * Jours de travail et demi-journées de `a` à `b`, bornes comprises. Une longue période se compte année par année, chaque année n'étant parcourue
+ * qu'une fois (D-1321) : une seule date tapée en 2227 faisait parcourir deux cents ans de jours pour chaque tâche du planning.
+ */
+function countBetween(cal: WorkCalendar, a: number, b: number): { days: number; halves: number } {
+  let days = 0;
+  let halves = 0;
+  if (b - a < FEW_DAYS) {
+    for (let day = a; day <= b; day += 1) {
+      const mask = maskAt(cal, day);
+      if (mask !== 0) days += 1;
+      halves += mask === 3 ? 2 : mask === 0 ? 0 : 1;
+    }
+    return { days, halves };
+  }
+  for (let year = yearOf(a), last = yearOf(b); year <= last; year += 1) {
+    const one = yearCount(cal, year);
+    const to = Math.min(b - one.first, one.days.length - 1);
+    const before = a - one.first - 1;
+    days += one.days[to]! - (before >= 0 ? one.days[before]! : 0);
+    halves += one.halves[to]! - (before >= 0 ? one.halves[before]! : 0);
+  }
+  return { days, halves };
+}
+
 /** Somme des poids de `from` à `to`, bornes comprises (charge, D-136 Q6) ; 0 si `to` précède `from`. */
 export function workWeightBetween(cal: WorkCalendar, from: string, to: string): number {
-  const a = toDay(from);
-  const b = toDay(to);
-  let n = 0;
-  for (let day = a; day <= b; day += 1) {
-    const mask = maskAt(cal, day);
-    n += mask === 3 ? 1 : mask === 0 ? 0 : 0.5;
-  }
-  return n;
+  return countBetween(cal, toDay(from), toDay(to)).halves / 2;
 }
 
 /** Nombre de jours de travail de `from` à `to`, bornes comprises ; 0 si `to` précède `from`. */
 export function countWorkdays(cal: WorkCalendar, from: string, to: string): number {
-  const a = toDay(from);
-  const b = toDay(to);
-  let n = 0;
-  for (let day = a; day <= b; day += 1) if (workdayAt(cal, day)) n += 1;
-  return n;
+  return countBetween(cal, toDay(from), toDay(to)).days;
 }
 
 /**

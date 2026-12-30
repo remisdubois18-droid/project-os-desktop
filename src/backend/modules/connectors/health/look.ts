@@ -10,6 +10,7 @@ import { isVaultLockedError, type SecretStore } from '../../../app/secrets';
 import { checksumOf } from '../../../util/hash';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { Handlers } from '../../types';
+import { isOtherStationRefusal } from '../places';
 import { checkRow, noteFailure, noteLook, noteLookedAt, noteOk, noteReadError, noteSeen, type CheckRow } from './store';
 
 export type ConnectorHandlers = Handlers<keyof ConnectorsApi & string>;
@@ -75,6 +76,11 @@ export async function lookAt(s: WorkspaceSession, base: BaseHandlers, secrets: S
     return true;
   } catch (e) {
     if (s.isClosed || isVaultLockedError(e)) return false;
+    // Connexion pas choisie sur ce poste (D-1200) : la surveillance la laisse, sans la noter comme une panne.
+    if (isOtherStationRefusal(e)) {
+      noteLookedAt(s, family, id);
+      return false;
+    }
     noteReadError(s, family, id, e);
     noteLookedAt(s, family, id);
     return false;

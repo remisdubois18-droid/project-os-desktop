@@ -6,6 +6,7 @@
 import type { ProcurementApi } from '../../../core/contracts/api';
 import { validateProcurementBlock } from '../../../core/procurement';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
+import { readInvoiceFile } from './e-invoice';
 import { ProcurementService } from './service';
 
 function createProcurementHandlers(ctx: ModuleContext): Handlers<keyof ProcurementApi & string> {
@@ -15,6 +16,7 @@ function createProcurementHandlers(ctx: ModuleContext): Handlers<keyof Procureme
     'procurement.validateConfig': (x) => ({ issues: validateProcurementBlock(x.block, x.definition) }),
     'procurement.summary': (x) => p().summary(x.projectId),
     'procurement.confirmAmount': (x) => p().confirmAmount(x),
+    'procurement.readInvoice': (x) => readInvoiceFile(x.sourcePath),
   };
 }
 

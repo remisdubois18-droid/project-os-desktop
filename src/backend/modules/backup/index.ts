@@ -514,7 +514,7 @@ export const backupModule: BackendModule = {
           // partagé pour cet espace ; l'ouverture y lira les pièces (`workspace/manager.ts`) : l'écran le dit.
           const d = r.documents;
           const stationFolder = !r.copiedFrom && d.present + d.problems === 0 && d.restored > 0 && (ctx.app.settings.get().documentsFolders[r.workspace.id] ?? null) !== null;
-          return { directory: r.directory, workspace: r.workspace, summary: r.manifest.summary, copiedFrom: r.copiedFrom, documents: stationFolder ? { ...d, stationFolder: true as const } : d };
+          return { directory: r.directory, workspace: r.workspace, summary: r.manifest.summary, copiedFrom: r.copiedFrom, ...(r.leftovers ? { leftovers: r.leftovers } : {}), documents: stationFolder ? { ...d, stationFolder: true as const } : d };
         }),
       'backup.exportData': (p) =>
         ops.run('export', 'Export des données', async (ctl) => {

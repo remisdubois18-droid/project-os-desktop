@@ -22,6 +22,9 @@ export const NONE_FOUND = 'Aucune proposition : aucun élément ne peut être re
 export const LINKS_UNREAD = 'Les dépendances n’ont pas pu être lues : aucun lissage n’est proposé (les tâches qui suivent ne seraient pas vérifiées).';
 export const STALE = 'La charge ou les éléments ont changé depuis la proposition : proposez un nouveau lissage.';
 export const NOTHING_CHECKED = 'Cochez au moins une proposition.';
+export const UNHELD_LEAD = (n: number): string => (n > 1 ? `Avec ces seules cases, ${n} dépendances ne seraient plus tenues :` : 'Avec ces seules cases, une dépendance ne serait plus tenue :');
+export const addMissing = (refs: readonly string[]): string => `Cocher aussi ${refs.join(', ')}`;
+export const UNHELD_REFUSED = 'Rien n’est écrit : ces cases, seules, ne tiennent plus toutes les dépendances. Lisez le message au-dessus du bouton.';
 export const AFTER_APPLY = 'La charge est recalculée dans la rubrique « Charge ».';
 
 export const span = (s: { start: string; end: string }): string => (s.start === s.end ? `le ${formatDateFr(s.start)}` : `du ${formatDateFr(s.start)} au ${formatDateFr(s.end)}`);

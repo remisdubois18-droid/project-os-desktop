@@ -25,7 +25,7 @@ describe('automatismes-12 — créer et enregistrer au clavier', () => {
     ['portfolio/reports/ReportsPage.tsx', 'Nouveau rapport', 1],
     ['portfolio/requests/RequestsPage.tsx', 'Nouvelle demande', 1],
     ['projects/BaselinesTab.tsx', 'Créer une référence…', 1],
-    ['reports/ReportsTab.tsx', 'Nouveau point', 1],
+    ['reports/ReportsTab.tsx', '+ Point d’avancement', 1],
     ['stakeholders/StakeholdersTab.tsx', '+ {type.label}', 1],
     ['studio/ElementPacksPage.tsx', 'Créer un ensemble…', 1],
     ['team/ProfilesPart.tsx', 'Nouveau profil…', 1],

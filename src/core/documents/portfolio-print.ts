@@ -14,7 +14,7 @@
 import type { Indicator, PortfolioOverview, PortfolioProjectRow } from '../contracts/api/portfolio';
 import type { WeatherLevel } from '../contracts/api/reports';
 import type { ProjectStatus, UnreadableCount } from '../contracts/entities';
-import { formatDateFr } from '../domain/dates';
+import { formatDateFr, localDay } from '../domain/dates';
 import { plural } from '../domain/text';
 import { uncountedSentence } from '../domain/unreadable-items';
 import { paidOverrunAlertLabel } from '../finance/budget-export';
@@ -64,7 +64,7 @@ function detailRow(r: PortfolioProjectRow, weather: ReadonlyMap<string, WeatherL
     budget('actual'),
     cell(r.budget, (b) => (b.overrun ? 'Oui' : 'Non')),
     cell(r.budget, (b) => paidOverrunAlertLabel(b.paidOverrunKind ?? undefined) ?? NO_VALUE),
-    r.lastActivity ? `${formatDateFr(r.lastActivity.at.slice(0, 10))} · ${r.lastActivity.summary}` : NO_VALUE,
+    r.lastActivity ? `${formatDateFr(localDay(r.lastActivity.at))} · ${r.lastActivity.summary}` : NO_VALUE,
   ];
 }
 

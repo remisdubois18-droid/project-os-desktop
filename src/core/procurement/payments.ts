@@ -9,8 +9,8 @@
 import type { ProcurementInstallment } from '../contracts/api/procurement';
 import type { FieldValues } from '../contracts/entities';
 import type { FieldDef, MethodDefinition } from '../contracts/method';
-import { isIsoDate } from '../domain/dates';
-import { roundAmount } from '../finance/format';
+import { formatDateFr, isIsoDate } from '../domain/dates';
+import { formatMoney, roundAmount } from '../finance/format';
 
 export const PAYMENTS_FIELD = 'outil_paiements';
 export const LAST_PAYMENT_FIELD = 'outil_solde';
@@ -57,6 +57,14 @@ function read(text: unknown): ProcurementInstallment[] {
 /** `null` : aucun paiement partiel, la donnée est retirée. */
 export const installmentsText = (list: readonly ProcurementInstallment[]): string | null =>
   list.length === 0 ? null : [...list].sort((a, b) => a.date.localeCompare(b.date)).map((p) => `${p.date} : ${fine(p.amount)}${p.gross === undefined ? '' : ` (${p.gross} TTC)`}`).join('\n');
+
+/** Paiements tels qu'une personne les lit dans l'historique : « 30/12/2026 : 2 200,00 TTC » ; un texte qui n'en est pas reste tel quel. */
+export function paymentsShown(text: string): string {
+  const lines = text.split('\n').filter((l) => l.trim() !== '');
+  const list = read(text);
+  if (list.length === 0 || list.length < lines.length) return text;
+  return list.map((p) => `${formatDateFr(p.date)} : ${formatMoney(p.gross ?? p.amount)}${p.gross === undefined ? '' : ' TTC'}`).join(', ');
+}
 
 export const installmentsTotal = (list: readonly ProcurementInstallment[]): number => roundAmount(list.reduce((n, p) => n + p.amount, 0));
 

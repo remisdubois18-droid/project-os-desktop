@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { METHOD_LIBRARY } from '../../src/core/methods/library';
 import { localInstant } from '../../src/core/reminders/personal';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -51,6 +52,20 @@ describe('D-602 — rappels posés', () => {
     expect(await move(null)).toMatchObject({ at: null, notified: false });
     await expect(app.call('reminder.create', { itemId: sans.id, when: eve })).rejects.toMatchObject({ code: 'VALIDATION' });
     await expect(app.call('reminder.create', { itemId: null, note: 'x', when: eve })).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
+  it('site à déployer : la veille de la prochaine étape à faire, même sans date finale ; étape faite, il passe à la suivante (D-1229)', async () => {
+    env = testEnv();
+    const app = env.makeApp();
+    await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Espace' });
+    const methodKey = 'pret.deploiement';
+    await app.call('methods.importDefinition', { definition: METHOD_LIBRARY.filter((m) => m.definition.key === methodKey).at(-1)!.definition });
+    const p = await app.call('projects.create', { name: 'Sites', methodKey });
+    const site = await app.call('items.create', { projectId: p.id, typeKey: 'site_a_deployer', title: 'Site A', fields: { preparation_prevu: '2099-05-10', installation_prevu: '2099-05-20' } });
+    const r = await app.call('reminder.create', { itemId: site.id, when: { kind: 'due', daysBefore: 1, time: '09:00' } });
+    expect(r.at).toBe(localInstant('2099-05-09', '09:00'));
+    await app.call('items.update', { id: site.id, rev: site.rev, fields: { preparation_fait: '2026-12-01' } });
+    expect((await app.call('reminder.list'))[0]!.at).toBe(localInstant('2099-05-19', '09:00'));
   });
 
   it('plus tard : signalé de nouveau ; un rappel à venir n’est jamais marqué ; révision ancienne refusée', async () => {

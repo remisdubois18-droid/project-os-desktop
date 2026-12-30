@@ -70,7 +70,8 @@ describe('httpError : rien du texte du serveur dans le texte gardé (sonde P10)'
     // Gemini : clé invalide rendue en 400, motif dans `details[].reason`.
     expect(kept(400, { code: 400, status: 'INVALID_ARGUMENT', message: `API key not valid ${SENT}`, details: [{ '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason: 'API_KEY_INVALID' }] })).toMatch(/Motif indiqué par le fournisseur : clé refusée\./);
     expect(httpError(400, JSON.stringify({ error: { code: 400, status: 'INVALID_ARGUMENT', details: [{ reason: 'API_KEY_INVALID' }] } })).kind).toBe('auth');
-    expect(httpError(400, JSON.stringify({ error: { code: 'context_length_exceeded' } })).kind).toBe('bad_request');
+    // Texte trop long : même classe qu'une demande trop volumineuse (D-1266).
+    expect(httpError(400, JSON.stringify({ error: { code: 'context_length_exceeded' } })).kind).toBe('too_large');
     expect(kept(429, { code: 429, status: 'RESOURCE_EXHAUSTED', message: SENT })).toMatch(/Motif indiqué par le fournisseur : quota ou limite atteints\./);
     expect(kept(404, { code: 'DeploymentNotFound', message: `The API deployment ${SENT} does not exist` })).toMatch(/Motif indiqué par le fournisseur : déploiement introuvable\./);
     for (const [status, error] of [

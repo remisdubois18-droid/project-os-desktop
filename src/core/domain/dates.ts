@@ -33,6 +33,16 @@ export function toIsoDate(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+/**
+ * Jour, sur cet ordinateur, d'un moment enregistré en heure universelle (D-1326). Ses dix premiers signes donnaient la veille entre minuit et 1 h (2 h en
+ * été) à Paris, et toute la matinée à Nouméa. Une date sans heure, ou un texte illisible, se rend tel quel.
+ */
+export function localDay(at: string): string {
+  const when = new Date(at);
+  const start = at.slice(0, 10);
+  return isIsoDate(at) || Number.isNaN(when.getTime()) ? start : toIsoDate(when);
+}
+
 /** Date civile → nombre de jours depuis l'époque (calculs de planning sans fuseau). */
 export function dayNumber(iso: string): number {
   const known = KNOWN_DAYS.get(iso);

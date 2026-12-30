@@ -82,12 +82,12 @@ export function followupsOverview(def: MethodDefinition, config: FollowupsConfig
 
 export const FOLLOWUP_STATUS_LABELS: Record<FollowupStatus, string> = { late: 'En retard', soon: 'Bientôt', later: 'À venir', undated: 'Sans date', done: 'Terminée', dropped: 'Sans suite' };
 
-export function followupsFigures(o: FollowupsOverview): { key: string; label: string; value: number; tone?: 'warning' | 'danger' }[] {
+export function followupsFigures(o: FollowupsOverview): { key: string; label: string; value: number; tone?: 'warning' }[] {
   const c = o.counts;
   return [
     { key: 'open', label: 'À suivre', value: c.open },
-    { key: 'late', label: 'En retard', value: c.late, ...(c.late > 0 ? { tone: 'danger' as const } : {}) },
-    { key: 'soon', label: 'Bientôt', value: c.soon, ...(c.soon > 0 ? { tone: 'warning' as const } : {}) },
+    { key: 'late', label: 'En retard', value: c.late, ...(c.late > 0 ? { tone: 'warning' as const } : {}) },
+    { key: 'soon', label: 'Bientôt', value: c.soon },
     { key: 'done', label: 'Terminées', value: c.done },
   ];
 }

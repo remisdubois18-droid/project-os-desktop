@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ApiParams, ApiResult } from '../../../../core/contracts/api';
 import type { Binding, NativePicture, NativePictureInput, NativePictures, TemplateContent, TemplateDetail } from '../../../../core/contracts/api/documents';
-import { picturesIn, TEMPLATE_DESIGN_LIMITS, type TemplateAspect, type TemplateDesign, type TemplatePage, type TemplateRunning } from '../../../../core/contracts/api/documents-template-editor';
+import { picturesIn, TEMPLATE_DESIGN_LIMITS, type TemplateDesign, type TemplatePage, type TemplateRunning } from '../../../../core/contracts/api/documents-template-editor';
 import { isMinutesTemplate } from '../../../../core/documents/minutes-sources';
 import { draftChanged, initialDraft, nativeEdits, rebaseDraft, type DraftBlock } from '../../../../core/documents/native-draft';
 import { pageTooLong } from '../../../../core/documents/page-import';
@@ -263,7 +263,7 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
       if (refusal) throw new ApiError('VALIDATION', `${refusal} Rien n’a été enregistré.`);
       const change = runningEdit(edges, saved.running);
       const added = [...newPictures(own.map((x) => x.block), known), ...(change ? unsavedPictures(logosOf(edges), known) : [])];
-      return { blocks: edits, ...(change ? { running: change } : {}), ...(paper && !jsonEqual(paper, saved.page ?? null) ? { page: paper } : {}), ...(look?.accent && look.second && !jsonEqual(look, saved.aspect ?? null) ? { aspect: look as TemplateAspect } : {}), ...(added.length ? { pictures: added } : {}) };
+      return { blocks: edits, ...(change ? { running: change } : {}), ...(paper && !jsonEqual(paper, saved.page ?? null) ? { page: paper } : {}), ...(look && !jsonEqual(look, saved.aspect ?? null) ? { aspect: look } : {}), ...(added.length ? { pictures: added } : {}) };
     }
     if (composed) {
       const added = unsavedPictures(designIds(composed), known);
@@ -591,7 +591,7 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
         {(word || design) && layout !== 'ribbon' && <SideZone className="template-side is-settings" label="Réglages" button={layout === 'page' ? 'Réglages' : null} zone={settingsZone} openFor={chosenKey} />}
       </div>
       {seen && (
-        <Modal title="Aperçu du modèle" wide onClose={() => setSeen(null)} footer={<Button variant="primary" onClick={() => setSeen(null)}>Fermer</Button>}>
+        <Modal title="Aperçu du modèle" wide onClose={() => setSeen(null)} footer={<Button onClick={() => setSeen(null)}>Fermer</Button>}>
           <PreviewPanel pages real version={{ id: seen, bindings: savedBindings }} methodKey={t?.methodKey ?? null} minutes={minutesHere} meetings={meetings} />
         </Modal>
       )}

@@ -14,7 +14,7 @@
  */
 import { isLoopbackHost } from '../../providers/endpoint';
 
-export const CHANNEL_TOOLS = ['teams', 'slack', 'mattermost', 'rocketchat', 'googlechat', 'discord'] as const;
+export const CHANNEL_TOOLS = ['teams', 'slack', 'mattermost', 'rocketchat', 'googlechat', 'discord', 'webhook'] as const;
 export type ChannelTool = (typeof CHANNEL_TOOLS)[number];
 
 export const CHANNEL_TOOL_LABELS: Readonly<Record<ChannelTool, string>> = {
@@ -24,6 +24,7 @@ export const CHANNEL_TOOL_LABELS: Readonly<Record<ChannelTool, string>> = {
   rocketchat: 'Rocket.Chat',
   googlechat: 'Google Chat',
   discord: 'Discord',
+  webhook: 'Autre outil (webhook)',
 };
 
 /** Où trouver l'adresse, dit à l'écran sous le champ. */
@@ -34,6 +35,7 @@ export const CHANNEL_ADDRESS_HELP: Readonly<Record<ChannelTool, string>> = {
   rocketchat: 'Dans Rocket.Chat : « Administration », « Intégrations », « Entrant ». Un administrateur la crée.',
   googlechat: 'Dans Google Chat : la conversation du groupe, « Applications et intégrations », « Webhooks ». Compte professionnel nécessaire.',
   discord: 'Dans Discord : les réglages du salon, « Intégrations », « Webhooks ».',
+  webhook: 'Dans votre outil d’enchaînement de tâches (Power Automate, n8n, Make…) : créez un déclencheur « webhook » qui reçoit du JSON, puis copiez son adresse.',
 };
 
 /** Taille au plus d'un message : octets du corps envoyé, ou caractères du texte. */
@@ -44,11 +46,14 @@ export const CHANNEL_LIMITS: Readonly<Record<ChannelTool, { bytes?: number; char
   rocketchat: { chars: 5_000 },
   googlechat: { bytes: 32_000 },
   discord: { chars: 2_000 },
+  webhook: { bytes: 512 * 1024 },
 };
 
 export type ChannelAddress = { ok: true; url: string; host: string } | { ok: false; problem: string };
 
 const no = (problem: string): ChannelAddress => ({ ok: false, problem: `${problem} Rien n’a été enregistré ni envoyé.` });
+/** Serveurs d'un outil de la liste : son message a une forme propre. */
+const CHAT_HOSTS: ReadonlyMap<string, ChannelTool> = new Map([['hooks.slack.com', 'slack'], ['hooks.slack-gov.com', 'slack'], ['chat.googleapis.com', 'googlechat'], ['discord.com', 'discord'], ['discordapp.com', 'discord']]);
 const under = (host: string, domain: string) => host === domain || host.endsWith(`.${domain}`);
 
 /** Contrôle de l'adresse saisie : https (ou boucle locale), forme de l'outil choisi. Le refus ne répète jamais l'adresse. */
@@ -82,7 +87,10 @@ export function checkChannelAddress(tool: ChannelTool, raw: string): ChannelAddr
     if (!/^\/api\/(v\d+\/)?webhooks\/[^/]+\/[^/]+$/.test(path)) return other('adresse incomplète');
     // Sans « wait », Discord ne dit pas si le message a été publié.
     u.searchParams.set('wait', 'true');
+  } else if (tool === 'webhook') {
+    const known = CHAT_HOSTS.get(host);
+    if (known) return no(`Cette adresse vient de ${CHANNEL_TOOL_LABELS[known]} : choisissez cet outil dans la liste.`);
   } else if (!/\/hooks\/[^/]+/.test(path)) return other('« /hooks/ » attendu dans l’adresse');
-  if (path === '/' || path === '') return other('adresse incomplète');
+  if ((path === '/' || path === '') && !(tool === 'webhook' && u.search)) return other('adresse incomplète');
   return { ok: true, url: u.toString(), host: u.host };
 }

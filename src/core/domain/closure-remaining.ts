@@ -13,7 +13,7 @@ import { assigneeOf } from '../reminders/work';
 import { computeCockpit } from './cockpit';
 import { findState, findWorkflow, roleDate } from './method-model';
 import { plural } from './text';
-import { isClosedItem } from './work-due';
+import { dueOr, isClosedItem } from './work-due';
 
 export interface ClosureRemainingType {
   typeKey: string;
@@ -82,7 +82,7 @@ export function closureTodo(def: MethodDefinition, items: readonly Item[], today
     if (!workflow) return [];
     const rows = live
       .filter((i) => i.typeKey === t.key && isOpen(workflow, i))
-      .map((i): ClosureTodoRow => ({ id: i.id, ref: i.ref, title: i.title, stateLabel: findState(workflow, i.state)?.label ?? null, owner: assigneeOf(def, i), due: roleDate(t, i.fields, 'due'), late: late.has(i.id) }))
+      .map((i): ClosureTodoRow => ({ id: i.id, ref: i.ref, title: i.title, stateLabel: findState(workflow, i.state)?.label ?? null, owner: assigneeOf(def, i), due: dueOr(def, i, roleDate(t, i.fields, 'due')), late: late.has(i.id) }))
       .sort((a, b) => Number(b.late) - Number(a.late) || (a.due ?? '9999').localeCompare(b.due ?? '9999') || a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
     return rows.length > 0 ? [{ typeKey: t.key, label: t.pluralLabel, rows }] : [];
   });

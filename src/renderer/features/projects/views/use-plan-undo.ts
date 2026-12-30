@@ -4,6 +4,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
+import { lastGestures } from '../../../components/undo/last-gestures';
 import type { GanttUndo, Reverted } from '../gantt/gantt-write';
 import { afterRevert, afterSave, EMPTY_HISTORY, pushStep, type PlanHistory, type PlanStep } from './plan-undo-stack';
 
@@ -59,7 +60,11 @@ export function useUndoKeys(active: boolean, go: (way: UndoWay) => void): void {
       e.preventDefault();
       latest.current(way);
     };
+    const release = lastGestures.takeOver();
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      release();
+      window.removeEventListener('keydown', onKey);
+    };
   }, [active]);
 }

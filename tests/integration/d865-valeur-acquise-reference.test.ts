@@ -93,7 +93,7 @@ describe('D-865 — référence reprise d’un planning importé (D-337)', () =>
     w.a.requireSession().baselines.captureWithSpans({ projectId: w.p.id, label: 'Import', spans: new Map([[w.task.id, { start: '2026-02-02', end: '2026-02-27' }]]) });
     const s = await w.read();
     expect(s).toMatchObject({ plannedValue: 3000, scheduleVariance: -3000 });
-    expect(s.explanations.find((e) => e.key === 'note.lines')!.text).toContain('son payé à sa date actuelle');
+    expect(s.explanations.find((e) => e.key === 'note.lines')!.text).toContain('un payé saisi sur la ligne, à sa date actuelle');
   }, 60_000);
 });
 

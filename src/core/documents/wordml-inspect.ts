@@ -259,7 +259,7 @@ export function summarizeInspection(acc: PartInspection): { slots: SlotUsage[]; 
   })));
   for (const u of acc.unsupported ?? []) {
     problems.push({
-      message: `Emplacement non remplaçable : ${u}. Placez-le dans du texte simple (acceptez les révisions, retirez le lien ou le champ, supprimez le saut de ligne), puis importez une nouvelle version.`,
+      message: `Emplacement non remplaçable : ${u}. Placez-le dans du texte simple (acceptez les révisions, retirez le lien ou le champ, supprimez le saut de ligne), dans l’éditeur de Project OS si ce modèle s’y ouvre, sinon dans votre logiciel avant un nouvel import.`,
     });
   }
   for (const [slot, e] of [...acc.slots.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {

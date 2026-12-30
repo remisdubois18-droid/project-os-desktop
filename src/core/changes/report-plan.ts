@@ -243,23 +243,24 @@ export interface OptionsComparison {
   decision: OptionsDecision;
 }
 
-/** Fin la plus tardive des éléments datés non annulés, les dates de `moved` remplaçant les leurs. */
-function projectEnd(tasks: readonly ShiftTask[], moved: ReadonlyMap<string, string>): string | null {
+/** Fin la plus tardive des éléments datés non annulés, les dates de `moved` remplaçant les leurs ; un parent finit avec ses sous-éléments (D-1237). */
+function projectEnd({ tasks, bars }: Pick<ReportInput, 'tasks' | 'bars'>, moved: ReadonlyMap<string, string>): string | null {
+  const datedIds = new Set(tasks.filter(dated).map((t) => t.id));
   let end: string | null = null;
   for (const t of tasks) {
-    if (t.category === 'cancelled' || !dated(t)) continue;
+    if (t.category === 'cancelled' || !dated(t) || bars?.get(t.id)?.some((id) => datedIds.has(id))) continue;
     const e = moved.get(t.id) ?? (t.start <= t.end ? t.end : t.start);
     if (end === null || e > end) end = e;
   }
   return end;
 }
 
-function optionEnd(tasks: readonly ShiftTask[], plan: ReportPlan, cal: WorkCalendar | null): OptionEnd {
-  const before = projectEnd(tasks, new Map());
+function optionEnd(input: Pick<ReportInput, 'tasks' | 'bars'>, plan: ReportPlan, cal: WorkCalendar | null): OptionEnd {
+  const before = projectEnd(input, new Map());
   if (before === null) return { before, after: null, days: null };
   if (plan.status === 'zero' || plan.status === 'negative') return { before, after: before, days: 0 };
   if (plan.status !== 'ok' || cal === null) return { before, after: null, days: null };
-  const after = projectEnd(tasks, new Map(plan.steps.map((s) => [s.id, s.end])));
+  const after = projectEnd(input, new Map(plan.steps.map((s) => [s.id, s.end])));
   if (after === null || after <= before) return { before, after: before, days: 0 };
   // Un élément repoussé sur un jour travaillé de sa personne seule (samedi) déplace la fin sans jour de l'équipe : la date est dite quand même.
   return { before, after, days: countWorkdays(cal, before, after) - countWorkdays(cal, before, before) };
@@ -331,7 +332,7 @@ export function compareOptions(input: CompareInput): OptionsComparison {
       decision: optionDecision(o, decision),
       plan,
       milestones: plan.status === 'ok' ? plan.steps.filter((s) => milestoneIds.has(s.id)) : [],
-      end: optionEnd(input.tasks, plan, input.calendar),
+      end: optionEnd(input, plan, input.calendar),
       budget: b,
       approver: o.approver,
       missing: optionMissing(o, plan, b),

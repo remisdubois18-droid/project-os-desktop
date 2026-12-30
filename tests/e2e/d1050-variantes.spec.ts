@@ -91,7 +91,7 @@ test('variante : essayer, comparer, reprendre, annuler ; chance de tenir la date
   expect(await real()).toEqual(before);
 
   // D-1051 : chance de tenir la date ; un réglage changé est retrouvé à la réouverture.
-  await page.getByTestId('gantt-more').click();
+  await page.getByTestId('plan-analyse').click();
   await page.getByTestId('gantt-chance').click();
   await expect(page.getByTestId('chance-answer')).toContainText('de chances de finir au plus tard le 14/11/2031');
   await expect(page.getByTestId('chance-weights').locator('tbody tr')).toHaveCount(3);
@@ -102,11 +102,15 @@ test('variante : essayer, comparer, reprendre, annuler ; chance de tenir la date
   await expect(page.getByTestId('chance-dates')).not.toHaveText(normal);
   await page.getByTestId('chance-target').fill('2032-02-27');
   await expect(page.getByTestId('chance-answer')).toContainText('plus de 99 %');
-  await expect.poll(async () => (await api<{ content: { target: string } }[]>(page, 'study.list', { projectId, kind: 'chance' }))[0]?.content.target).toBe('2032-02-27');
+  // D-1325 : la date se garde quand on quitte le champ, ici en fermant la fenêtre.
+  const target = async () => (await api<{ content: { target: string | null } }[]>(page, 'study.list', { projectId, kind: 'chance' }))[0]?.content.target;
+  expect(await target()).toBeNull();
   await page.getByRole('button', { name: 'Fermer', exact: true }).last().click();
-  await page.getByTestId('gantt-more').click();
+  await expect.poll(target).toBe('2032-02-27');
+  await page.getByTestId('plan-analyse').click();
   await page.getByTestId('gantt-chance').click();
   await expect(page.getByTestId('chance-spread')).toHaveValue('high');
+  await expect(page.getByTestId('chance-target')).toHaveValue('2032-02-27');
   expect(await real()).toEqual(before);
   await app.close();
 });

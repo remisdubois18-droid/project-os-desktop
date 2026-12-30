@@ -175,7 +175,7 @@ function ColumnsPanel({ projectId, columns, allColumns, onMove, placements = [],
       onClose={onClose}
       wide
       footer={
-        <Button variant="primary" onClick={onClose}>
+        <Button onClick={onClose}>
           {COLUMNS_CLOSE}
         </Button>
       }

@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { Item, Link } from '../../src/core/contracts/entities';
 import { DEFAULT_CHANCE, EMPTY_VARIANT, type VariantStudy } from '../../src/core/whatif/model';
-import { isPlanDate, overlayItem, planEnd, setDates, variantChanges, withChanges, withoutChanges } from '../../src/core/whatif/variant';
+import { isPlanDate, overlayItem, setDates, variantChanges, withChanges, withoutChanges } from '../../src/core/whatif/variant';
+import { plannedFinish } from '../../src/core/domain/wbs-rollup';
 import { trendRows } from '../../src/core/whatif/trend';
 import { createLink, writeDates, writeProgress, writeShift, type Atomic, type GanttCall } from '../../src/renderer/features/projects/gantt/gantt-write';
 import { ONLY_DATES, variantCalls, type VariantDeskStore } from '../../src/renderer/features/projects/views/variant-calls';
@@ -72,8 +73,8 @@ describe('variantes du planning', () => {
     const def = await defOf();
     const changes = variantChanges(def, await items(), await links(), kept.content);
     expect(changes.map((x) => x.kind)).toEqual(['dates', 'dates', 'link-added']);
-    expect(planEnd(def, await items())).toBe('2031-10-31');
-    expect(planEnd(def, (await items()).map((i) => overlayItem(i, kept.content)))).toBe('2031-11-07');
+    expect(plannedFinish(def, await items())).toBe('2031-10-31');
+    expect(plannedFinish(def, (await items()).map((i) => overlayItem(i, kept.content)))).toBe('2031-11-07');
 
     const ref = (id: string) => id;
     const chosen = changes.filter((x) => x.kind !== 'dates' || x.itemId === b.id);
@@ -135,7 +136,7 @@ describe('variantes du planning', () => {
     const parent = await add('Lot', '2031-10-13', '2031-12-19');
     await app.call('items.create', { projectId, typeKey: 'carte', title: 'Pose', parentId: parent.id, fields: { debut: '2031-10-13', echeance: '2031-10-17' } });
     const def = await defOf();
-    expect(planEnd(def, await items())).toBe('2031-10-17');
+    expect(plannedFinish(def, await items())).toBe('2031-10-17');
     expect(trendRows(def, [], await items()).find((x) => x.key === 'end')!.dates).toEqual(['2031-10-17']);
   });
 

@@ -253,6 +253,8 @@ describe('Rappels du jour', () => {
     );
     expect(order(html, ['Soir', 'Matin', 'Loin'])).toEqual(['Matin', 'Soir', 'Loin']);
     expect(text(html)).toMatch(/07 h 00 R-2\s*Matin/);
-    expect(text(html)).toContain(`19 h 00 (fuseau ${zone}) R-3`);
+    // L'heure d'ici suit, et le fuseau se lit au survol (D-1256).
+    expect(text(html)).toMatch(/19 h 00 \(\d\d h \d\d ici[^)]*\) R-3/);
+    expect(html).toContain(`(fuseau ${zone}), soit `);
   });
 });

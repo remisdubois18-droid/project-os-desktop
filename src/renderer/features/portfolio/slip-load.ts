@@ -4,7 +4,7 @@
  *
  * De proche en proche, par les liens entrants : le projet de l'élément de départ est lu (fiche et méthode, éléments, dépendances **avec les liens
  * entrants** d'autres projets, jours de l'équipe et des personnes) ; chaque projet qui tient un lien vers un élément atteint depuis le départ est lu
- * à son tour. Bornes : `SLIP_MAX_PROJECTS` projets lus, et plus de lecture de projet nouveau quand plus de `SHIFT_MAX` éléments sont atteints ;
+ * à son tour ; un lien posé sur un parent vaut pour ses sous-éléments, et un parent bouge avec eux (D-1237). Bornes : `SLIP_MAX_PROJECTS` projets lus, et plus de lecture de projet nouveau quand plus de `SHIFT_MAX` éléments sont atteints ;
  * la borne atteinte est dite. Un projet dont la lecture échoue est compté, jamais nommé.
  *
  * Jours de chaque élément : ceux d'une ligne du Gantt (`rowDaysOf` : la personne responsable, sinon l'équipe du projet avec la
@@ -124,6 +124,37 @@ async function readProject(reads: SlipReads, projectId: string): Promise<{ input
   return { input: { project: detail.project, def: detail.def, items, days }, links };
 }
 
+/** Éléments que le glissement peut atteindre : les suivantes, leurs sous-éléments, et les parents, dont la période suit leurs sous-éléments. */
+function reachedFrom(startId: string, links: Iterable<Link>, items: readonly Item[]): { all: Set<string>; movable: number } {
+  const push = (map: Map<string, string[]>, key: string, id: string) => void (map.get(key) ?? map.set(key, []).get(key)!).push(id);
+  const parentOf = new Map<string, string>();
+  const kids = new Map<string, string[]>();
+  const next = new Map<string, string[]>();
+  for (const i of items) {
+    if (!i.parentId || i.deletedAt) continue;
+    parentOf.set(i.id, i.parentId);
+    push(kids, i.parentId, i.id);
+  }
+  for (const l of links) push(next, l.toId, l.fromId);
+  const all = new Set<string>();
+  const opened = new Set<string>();
+  // `down` : atteint par un lien, donc avec ses sous-éléments ; un parent atteint par l'un d'eux n'entraîne pas les autres.
+  const stack = [{ id: startId, down: true }];
+  while (stack.length > 0) {
+    const { id, down } = stack.pop()!;
+    if (down && !opened.has(id)) {
+      opened.add(id);
+      for (const k of kids.get(id) ?? []) stack.push({ id: k, down: true });
+    }
+    if (all.has(id)) continue;
+    all.add(id);
+    for (const s of next.get(id) ?? []) stack.push({ id: s, down: true });
+    const parent = parentOf.get(id);
+    if (parent) stack.push({ id: parent, down: false });
+  }
+  return { all, movable: [...all].filter((id) => !kids.has(id)).length };
+}
+
 /** De proche en proche : le projet de départ, puis chaque projet qui tient un lien vers un élément atteint depuis le départ. */
 async function gather(reads: SlipReads, startProjectId: string, startId: string): Promise<Gathered | null> {
   const projects: SlipProjectInput[] = [];
@@ -151,17 +182,8 @@ async function gather(reads: SlipReads, startProjectId: string, startId: string)
     projects.push(read.input);
     for (const l of read.links) if (!links.has(l.id)) links.set(l.id, l);
     // Éléments atteints depuis le départ par les liens connus (amont → aval) ; un aval hors des projets lus mène au projet qui tient son lien.
-    const reach = new Set([startId]);
-    let grew = true;
-    while (grew) {
-      grew = false;
-      for (const l of links.values()) {
-        if (!reach.has(l.toId) || reach.has(l.fromId)) continue;
-        reach.add(l.fromId);
-        grew = true;
-      }
-    }
-    if (reach.size > SHIFT_MAX + 1) {
+    const { all: reach, movable } = reachedFrom(startId, links.values(), projects.flatMap((p) => p.items));
+    if (movable > SHIFT_MAX + 1) {
       capped = 'items';
       break;
     }

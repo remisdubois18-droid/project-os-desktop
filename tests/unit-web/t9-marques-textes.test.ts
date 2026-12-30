@@ -35,7 +35,7 @@ describe('phrases exactes', () => {
       'Vider les récents',
       'Mettre en favori',
       'Retirer des favoris',
-      'Chercher un projet',
+      'Rechercher un projet',
     ]);
   });
   it('notes, limites et raisons', () => {

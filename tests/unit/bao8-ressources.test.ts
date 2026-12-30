@@ -62,7 +62,7 @@ const actions = () => [
   item('action', { responsable: 'Paul Petit-PERS', charge: 4 }, { state: 'terminee' }),
   item('action', { responsable: 'Marie Durand-PERS', charge: 5 }, { state: 'annulee' }),
 ];
-const costOf = (items: Item[], rates: StoredRate[]) => computeResourceCost(def, state, items, { people, parts: new Map(), rates });
+const costOf = (items: Item[], rates: StoredRate[]) => computeResourceCost(def, state, items, { people, parts: new Map(), rates, today: '2026-12-30' });
 const budgetLine = item('ligne_budgetaire', { montant_prevu: 2000, montant_engage: 600 });
 const summary = (): BudgetSummary => computeBudget(def, state, [budgetLine], {});
 

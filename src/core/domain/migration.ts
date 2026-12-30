@@ -16,6 +16,7 @@ import type { GivenBack } from './migration-back';
 import { evaluateRules } from './rules';
 import { plural } from './text';
 import { isLinkField, linkedIds } from './link-fields';
+import { definitionsFor } from './signed-amount';
 // BAO-8, relance 1 de 4a (D-271, CH-215) : données de l'outil d'une ligne budgétaire, gardées si le type reste budgétaire.
 import { toolFields } from './tool-fields';
 
@@ -39,9 +40,10 @@ function carried(from: FieldDef | undefined, to: FieldDef, value: FieldValue): F
 export function migrateFieldValues(fromDefs: FieldDef[], toDefs: FieldDef[], values: FieldValues, title = '', given: FieldValues = {}): MigratedValues {
   const out: FieldValues = {};
   const dropped: { field: string; value: FieldValue }[] = [];
+  const places = definitionsFor(toDefs, values);
   for (const [key, value] of Object.entries(values)) {
     if (Object.hasOwn(given, key)) continue;
-    const def = toDefs.find((d) => d.key === key);
+    const def = places.find((d) => d.key === key);
     if (!def) {
       dropped.push({ field: key, value });
       continue;
@@ -56,7 +58,8 @@ export function migrateFieldValues(fromDefs: FieldDef[], toDefs: FieldDef[], val
     }
     else if (!isEmpty(value)) dropped.push({ field: key, value });
   }
-  Object.assign(out, given);
+  // `null` rendu : l'information redevient vide, elle n'est pas enregistrée.
+  Object.assign(out, Object.fromEntries(Object.entries(given).filter(([, value]) => value !== null)));
   const formulas = applyFormulas(toDefs, out, title);
   // Résultat hors des limites du champ (D-619) : laissé vide et annoncé, jamais enregistré (l'élément ne se lirait plus).
   const over = outOfLimits(toDefs, formulas).map((i) => i.field);
@@ -307,7 +310,7 @@ export function planMethodMigration(input: {
     const ref = item?.ref ?? 'Projet';
     const defs = item ? [...(findType(to, item.typeKey)?.fields ?? []), ...toolFields(to, item.typeKey)] : to.projectFields;
     return [
-      ...Object.entries(g.fields).map(([key, value]) => ({ ref, label: defs.find((d) => d.key === key)?.label ?? key, shown: shown(defs, key, value) })),
+      ...Object.entries(g.fields).map(([key, value]) => ({ ref, label: defs.find((d) => d.key === key)?.label ?? key, shown: value === null ? 'vide' : shown(defs, key, value) })),
       ...(g.state && item ? [{ ref, label: 'Statut', shown: findState(findWorkflow(to, item.typeKey), g.state)?.label ?? g.state }] : []),
       ...(g.phase ? [{ ref, label: 'Étape', shown: to.phases.find((p) => p.key === g.phase)?.label ?? g.phase }] : []),
     ];

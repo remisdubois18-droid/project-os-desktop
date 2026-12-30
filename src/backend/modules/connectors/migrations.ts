@@ -566,4 +566,86 @@ export const connectorsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'connectors.0022_avis_automatiques',
+    description: 'Connecteurs (D-1350, D-1351) : avis automatiques d’un canal (accord, file d’attente), et canal vers un autre outil ; tables des canaux reconstruites sans perte, propres au poste',
+    up(db) {
+      db.exec(`
+        -- Un CHECK ne se modifie pas : les deux tables sont refaites, colonnes copiées par leur nom.
+        CREATE TABLE connector_channels_new (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects(id),
+          label TEXT NOT NULL,
+          tool TEXT NOT NULL CHECK (tool IN ('teams', 'slack', 'mattermost', 'rocketchat', 'googlechat', 'discord', 'webhook')),
+          rev INTEGER NOT NULL DEFAULT 1,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          archived_at TEXT
+        );
+        INSERT INTO connector_channels_new (id, project_id, label, tool, rev, created_at, created_by, updated_at, updated_by, archived_at)
+          SELECT id, project_id, label, tool, rev, created_at, created_by, updated_at, updated_by, archived_at FROM connector_channels ORDER BY rowid;
+        CREATE TABLE connector_channel_sends_new (
+          id TEXT PRIMARY KEY,
+          channel_id TEXT NOT NULL REFERENCES connector_channels_new(id),
+          project_id TEXT NOT NULL REFERENCES projects(id),
+          at TEXT NOT NULL,
+          by_name TEXT NOT NULL,
+          kind TEXT NOT NULL CHECK (kind IN ('progress', 'minutes', 'item', 'text', 'auto')),
+          item_id TEXT,
+          size INTEGER NOT NULL,
+          content_sha256 TEXT NOT NULL,
+          outcome TEXT NOT NULL CHECK (outcome IN ('sent', 'failed', 'unknown')),
+          error TEXT
+        );
+        INSERT INTO connector_channel_sends_new (id, channel_id, project_id, at, by_name, kind, item_id, size, content_sha256, outcome, error)
+          SELECT id, channel_id, project_id, at, by_name, kind, item_id, size, content_sha256, outcome, error FROM connector_channel_sends ORDER BY rowid;
+        DROP TABLE connector_channel_sends;
+        DROP TABLE connector_channels;
+        ALTER TABLE connector_channels_new RENAME TO connector_channels;
+        ALTER TABLE connector_channel_sends_new RENAME TO connector_channel_sends;
+        CREATE INDEX connector_channels_project ON connector_channels(project_id);
+        CREATE INDEX connector_channel_sends_channel ON connector_channel_sends(channel_id, at);
+        CREATE INDEX connector_channel_sends_item ON connector_channel_sends(item_id);
+        CREATE TRIGGER connector_channel_sends_no_update BEFORE UPDATE ON connector_channel_sends BEGIN
+          SELECT RAISE(ABORT, 'IMMUTABLE: la trace d’un envoi ne se modifie pas');
+        END;
+        CREATE TRIGGER connector_channel_sends_no_delete BEFORE DELETE ON connector_channel_sends BEGIN
+          SELECT RAISE(ABORT, 'IMMUTABLE: la trace d’un envoi ne se supprime pas');
+        END;
+        -- Accord donné d'avance : types et changements (JSON), personne, dossier de l'espace (empreinte), jeton du dernier message. Aucune ligne : jamais activé.
+        CREATE TABLE connector_channel_autos (
+          channel_id TEXT PRIMARY KEY REFERENCES connector_channels(id),
+          project_id TEXT NOT NULL REFERENCES projects(id),
+          spec TEXT NOT NULL,
+          active INTEGER NOT NULL CHECK (active IN (0, 1)),
+          since TEXT NOT NULL,
+          owner_id TEXT NOT NULL,
+          owner_name TEXT NOT NULL,
+          place TEXT NOT NULL,
+          token TEXT NOT NULL,
+          stopped TEXT,
+          failures INTEGER NOT NULL DEFAULT 0,
+          retry_at TEXT,
+          last_error TEXT
+        );
+        CREATE INDEX connector_channel_autos_project ON connector_channel_autos(project_id);
+        -- Éléments changés, pas encore annoncés : valeurs changées, avant et après (JSON : statut, date, responsables), effacées après l'envoi.
+        CREATE TABLE connector_channel_waiting (
+          channel_id TEXT NOT NULL REFERENCES connector_channels(id),
+          item_id TEXT NOT NULL,
+          project_id TEXT NOT NULL REFERENCES projects(id),
+          created INTEGER NOT NULL CHECK (created IN (0, 1)),
+          before TEXT NOT NULL,
+          after TEXT NOT NULL,
+          first_at TEXT NOT NULL,
+          last_at TEXT NOT NULL,
+          gestures INTEGER NOT NULL,
+          PRIMARY KEY (channel_id, item_id)
+        );
+        CREATE INDEX connector_channel_waiting_item ON connector_channel_waiting(item_id);
+      `);
+    },
+  },
 ];

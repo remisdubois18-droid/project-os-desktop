@@ -35,6 +35,8 @@ export async function ganttScreen() {
     /** Écritures demandées, dans l'ordre. */
     written: [] as { method: string; params: Params }[],
     waiting: [] as ((refusal?: string) => void)[],
+    /** Contrôle demandé par « Analyser » (D-1290), au-dessus de la vue. */
+    analysis: null as 'check' | 'chance' | null,
   };
   const listeners = new Set<(e: unknown) => void>();
   const save = (method: string, params: Params): unknown => {
@@ -112,7 +114,7 @@ export async function ganttScreen() {
       root = createRoot(host as unknown as Element);
     }
     const ctx = { project: { id: 'p', name: 'Atelier', status: 'active', fields: {} }, method: { definition: screen.def }, items: screen.items, moduleData: {}, openItem: () => undefined };
-    root.render(createElement(GanttView, { view: { key: 'planning', kind: 'timeline', label: 'Planning', typeKeys: ['carte'] }, ctx } as never));
+    root.render(createElement(GanttView, { view: { key: 'planning', kind: 'timeline', label: 'Planning', typeKeys: ['carte'] }, ctx, analysis: screen.analysis } as never));
     for (const tell of listeners) tell([{ projectId: 'p', entityKind: 'link', action: 'updated' }]);
     await calm();
   };

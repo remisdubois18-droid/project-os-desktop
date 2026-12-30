@@ -26,6 +26,7 @@ import { filledChart, type FilledSheet } from '../../../core/spreadsheets/sheet-
 import { CellStyles } from '../../../core/spreadsheets/typed-cells';
 import type { DocumentFormatAdapter } from './adapters';
 import { relatedPart, relationshipsOf } from './pptx';
+import { pushTo } from '../../../core/domain/grouping';
 import { plural } from '../../../core/domain/text';
 import { anonymizedCopy, checkMainType, entryByPartName, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, ooxmlXmlParts, packageParts, packageRemarks, partText, readEntries as readPackage, replaceInPart, unreadableParts, writeEntries as writePackage, type Entry } from './package';
 import { withoutDesign } from './template-design-file';
@@ -470,7 +471,7 @@ export function editNativeWorkbook(entries: Entry[], edits: readonly { sheet: st
   const bySheet = new Map<string, { ref: string; value: string }[]>();
   for (const e of edits) {
     if (!grids.some((g) => g.name === e.sheet)) throw refuse(`La feuille « ${e.sheet} » n’existe pas dans ce classeur`);
-    bySheet.set(e.sheet, [...(bySheet.get(e.sheet) ?? []), { ref: e.ref, value: e.value }]);
+    pushTo(bySheet, e.sheet, { ref: e.ref, value: e.value });
   }
   const rewritten = new Map<string, string>();
   for (const [name, list] of bySheet) {

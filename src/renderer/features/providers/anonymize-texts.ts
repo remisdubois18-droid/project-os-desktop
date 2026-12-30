@@ -63,7 +63,7 @@ const FORMULA_FAILURE_KINDS: Readonly<Record<string, string>> = {
   invalid_response: 'réponse du service illisible',
   network: 'service injoignable',
   timeout: 'délai dépassé',
-  too_large: 'réponse trop volumineuse',
+  too_large: 'demande ou réponse trop volumineuse',
   redirect: 'redirection refusée',
 };
 

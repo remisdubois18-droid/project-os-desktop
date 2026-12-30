@@ -1,6 +1,6 @@
 /**
- * Champs calculés refaits une fois à l'ouverture (D-876) : les arrondis d'avant pouvaient être faux d'un centime. Seuls les champs
- * calculés changent ; un projet clôturé ou archivé et une copie rendue gardent ce qui y était écrit. Aucun événement : personne n'a rien modifié.
+ * Champs calculés refaits une fois à l'ouverture : les arrondis d'avant pouvaient être faux d'un centime (D-876), un texte calculé
+ * écrivait des valeurs internes (D-1275). Seuls les champs calculés changent ; un projet clôturé ou archivé et une copie rendue gardent ce qui y était écrit. Aucun événement : personne n'a rien modifié.
  * Écrit avant que le mode équipe ne relève les changements : chaque ordinateur refait le même calcul de son côté.
  */
 import type { FieldValues } from '../../../core/contracts/entities';
@@ -13,7 +13,7 @@ import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 
 /** Règle de calcul en vigueur : l'augmenter refait les calculs à l'ouverture suivante. */
-const RULE = '2';
+const RULE = '3';
 export const COMPUTED_RULE_META = 'computed_fields_rule';
 
 /** Valeurs avec leurs calculs refaits ; `null` : rien ne change. */
@@ -26,6 +26,11 @@ export function recomputed(defs: readonly FieldDef[], values: FieldValues, title
   let changed = false;
   for (const d of computed) {
     const v = now[d.key];
+    // Seul reste de calculs impossibles (des divisions par zéro) écrits autrefois dans un texte : il redevient vide (D-1275).
+    if (v === undefined && /^(NaN)+$/.test(String(values[d.key]))) {
+      delete next[d.key];
+      changed = true;
+    }
     if (v === undefined || jsonEqual(v, values[d.key]) || over.has(d.key)) continue;
     next[d.key] = v;
     changed = true;

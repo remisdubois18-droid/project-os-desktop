@@ -76,7 +76,7 @@ test('diaporama de comité : KPI daté, sans note d’orateur, relu par un lecte
   await deplierDetailTableauDeBord(page); // ERG-11 (audit du 21/12) : encarts des modules sous « Voir le détail »
   await page.locator('[data-cockpit="meteo"]').getByRole('button', { name: 'Points d’avancement' }).click();
   const tab = page.getByTestId('reports-tab');
-  await page.getByRole('button', { name: 'Nouveau point' }).click();
+  await page.getByRole('button', { name: '+ Point d’avancement' }).click();
   const form = page.getByRole('form', { name: 'Enregistrer le point' });
   await form.getByRole('radio', { name: 'Bon' }).check();
   await form.getByRole('button', { name: 'Enregistrer le point' }).click();

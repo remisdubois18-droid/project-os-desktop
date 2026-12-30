@@ -1,5 +1,5 @@
 /** Ce qu'une ligne échangée dit à la personne (D-537) : de quoi il s'agit, quelle information, quelle valeur. Aucun nom de table ni de colonne n'en sort. */
-import { toolFieldDef } from '../../../../core/domain/tool-fields';
+import { historyValue, toolFieldDef } from '../../../../core/domain/tool-fields';
 import { projectSheetFields } from '../../../../core/vat';
 import { isLinkField, linkedIds } from '../../../../core/domain/link-fields';
 import type { FieldValue, Project } from '../../../../core/contracts/entities';
@@ -209,6 +209,9 @@ export class ReviewTexts {
     if (value === null || value === undefined) return '';
     if (typeof value === 'object' && !Array.isArray(value)) return detailed(value, against);
     if (def && isLinkField(def)) return linkedIds(value).map((id) => this.cited(id)).join(', ');
+    const shown = historyValue(def, value as FieldValue);
+    // Paiements d'une facture : leurs dates et leurs sommes, pas leur écriture.
+    if (def && typeof value === 'string' && shown !== value && toolFieldDef(def.key)) return shorten(shown, VALUE_MAX);
     if (def?.type === 'longtext') return this.plain(String(value), against === null ? null : String(against));
     if (typeof value === 'number' && !(def && isFormattedNumber(def))) return plainNumber(value);
     return shorten(displayValue(def, value as FieldValue), VALUE_MAX);

@@ -4,7 +4,7 @@ import { BUILTIN_METHODS } from '../../src/core/methods/builtin';
 import { METHOD_LIBRARY } from '../../src/core/methods/library';
 import { phasesMethod } from '../../src/core/methods/builtin/phases';
 import { simpleMethod } from '../../src/core/methods/builtin/simple';
-import { menuEntryOf, SPACES, spaceMenu, TWIN_ENTRIES, type MenuStyle } from '../../src/core/ui/spaces';
+import { menuEntryOf, SPACES, spaceMenu, type MenuStyle } from '../../src/core/ui/spaces';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import type { ProjectTab } from '../../src/renderer/features/types';
 import { clearNavSessionsForTests, entryTabOf, menuTabOf, projectNavGroups, rememberNavTab, shownTabs, spaceOfTab } from '../../src/renderer/features/projects/projectNavAdapter';
@@ -18,10 +18,15 @@ describe('menu de gauche', () => {
       const full = spaceMenu(space, available).flatMap((g) => g.entries.map((e) => e.key));
       const own = spaceMenu(space, available, style).flatMap((g) => g.entries.map((e) => e.key));
       expect(new Set(own).size).toBe(own.length);
-      expect([...own].sort()).toEqual(full.filter((k) => !(k in TWIN_ENTRIES)).sort());
+      expect([...own].sort()).toEqual(full.filter((k) => menuEntryOf(k, style) === k).sort());
       expect(own[0]).toBe(full[0]);
       for (const k of full) expect(own).toContain(menuEntryOf(k, style));
     }
+  });
+  it('D-1287 : seule la liste courte laisse « Planifier et décider » sous « Autres vues » de la vue d’ensemble', () => {
+    expect(menuEntryOf('portfolio-roadmap', 'short')).toBe('portfolio');
+    for (const style of ['full', 'groups', 'columns'] as const) expect(menuEntryOf('portfolio-roadmap', style)).toBe('portfolio-roadmap');
+    expect(menuEntryOf('all-tasks', 'short')).toBe('all-tasks');
   });
   it('menu complet : « Enregistrements » garde son entrée', () => {
     expect(menuEntryOf('recordings')).toBe('recordings');

@@ -12,6 +12,7 @@ import { ELEMENT_RUBRICS } from '../team/rights/rubrics';
 import { resolveGuestsConfig } from '../guests/config';
 import { resolveTrainingConfig } from '../training/config';
 import { resolveIncomeConfig } from '../income/config';
+import { resolveSitelogConfig } from '../sitelog/config';
 import { resolveVisitsConfig } from '../visits/config';
 import { hasTeamRight, readRubric, teamReadNote, typesWritable, writesSomething } from './project-writable';
 
@@ -59,6 +60,10 @@ function tabTypes(def: MethodDefinition, tab: string | null): string[] | null {
   if (tab === 'tab:visits') {
     const config = resolveVisitsConfig(def).config;
     return config ? [config.reserves.typeKey, ...(config.visits ? [config.visits.typeKey] : [])] : [];
+  }
+  if (tab === 'tab:sitelog') {
+    const config = resolveSitelogConfig(def).config;
+    return config ? [config.typeKey] : [];
   }
   if (tab === 'tab:followups') {
     const key = followupType(def);

@@ -16,9 +16,9 @@ Le portefeuille réunit tous vos projets. Il montre ce qui bloque, ce qui attend
 | Réserver une salle ou du matériel | **Matériel et salles** |
 | Noter un besoin et y répondre | **Demandes** |
 | Composer une page de chiffres | **Rapports** |
-| Comparer, choisir, répartir le travail | **Vue d’ensemble**, puis **Autres vues** |
+| Comparer, choisir, répartir le travail | Le groupe **Planifier et décider** |
 
-**Autres vues**, à droite de la **Vue d’ensemble**, ouvre huit écrans. **← Projets à surveiller** vous ramène au premier.
+Le groupe **Planifier et décider** du menu réunit huit écrans. **Autres vues**, à droite de la **Vue d’ensemble**, les ouvre aussi.
 
 | Vue | La question à laquelle elle répond |
 |---|---|
@@ -57,7 +57,7 @@ ouvrir le projet au bon endroit.
   **Dépassement de budget** et **Dépendances en conflit**.
 
 Un filtre paraît seulement si un projet est concerné, et dit combien le sont. Si vous en posez plusieurs, un projet doit répondre à tous.
-Le compteur dit ce qui reste, par exemple « 3 projets affichés sur 12 ». **Réinitialiser** remontre la liste entière.
+Le compteur dit ce qui reste, par exemple « 3 projets affichés sur 12 ». **Tout montrer** remontre la liste entière.
 
 ### Voir plus de détails
 
@@ -468,6 +468,7 @@ de quel montant dépenser plus n’apporte presque plus rien.
 **À savoir :**
 
 - Un projet compte pour son budget prévu, une demande pour son coût prévu. Un coût saisi dans l’essai ne change ni l’un ni l’autre.
+- Un coût en « € HT » compte tel quel dans un essai en « € », et l’essai le dit. Donnez le même réglage de TVA à vos projets pour comparer juste.
 - Le calcul laisse de côté un élément sans toutes ses notes, sans coût ou dans une autre devise. **Noter les projets** ouvre les
   priorités.
 - « Toujours retenir » peut faire dépasser le budget. L’écran le dit en rouge : « Dépasse de… ».
@@ -555,6 +556,7 @@ Les gains s’additionnent. La fiche du programme donne le total de ses objectif
 **À savoir :**
 
 - Un projet clôturé ou archivé compte dans l’avancement et le budget du programme. Il ne compte plus dans les alertes.
+- Des projets suivis en HT et d’autres en TTC ne s’additionnent pas. La fiche additionne les plus nombreux et donne les autres à part.
 - Un jour porte une seule mesure. La noter de nouveau la corrige, **Retirer** l’efface.
 - Un programme ou un objectif ne se supprime pas, il se met de côté. **Mis de côté**, en bas de la vue, permet de le remettre.
 - En équipe, les objectifs et leurs gains sont communs aux administrateurs, et à eux seuls. Un objectif qui suit ses projets dit combien ne sont
@@ -620,6 +622,7 @@ Un clic sur un projet l’ouvre. « 2 dépendances en conflit » mène à la vue
 
 Que se passe-t-il si ce projet commence plus tard ? Glissez sa barre, ou cliquez **Essayer un déplacement** et choisissez le projet et les semaines.
 L’application dit sa nouvelle fin, les dépendances qui ne tiendraient plus et les personnes qui passeraient en surcharge.
+Elle dit aussi les dates limites qui seraient dépassées et les dates imposées qui ne seraient plus tenues.
 
 Rien n’est écrit. Une tâche commencée ou terminée garde ses dates. Pour déplacer vraiment le projet, ouvrez son planning.
 

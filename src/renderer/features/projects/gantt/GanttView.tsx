@@ -16,7 +16,7 @@
  * par une phrase) ; plier et déplier par un bouton (`GanttFold`), état de l'écran seulement ; aucun raccourci nouveau.
  */
 import { Sign } from '../../../components/icons';
-import { MenuButton } from '../../../components/Menu';
+import { MenuButton, type MenuEntry } from '../../../components/Menu';
 import { MoreHelp } from '../../../components/MoreHelp';
 import { useFocusBack } from '../../../components/focus-back';
 import { afterLeaveGuards } from '../../../components/leave-guard';
@@ -76,11 +76,11 @@ import { GanttBarText, PickedRows } from './GanttBar';
 import { dropPlan, dueDaysRefresh, gestureBlocked, mouseSpan, parseLag, shiftPlan, shiftText, successorWrites, TYPE_TO_SVAR, typeOfSvar, withLink, workspaceChanged, type ShiftContext } from './gantt-shift';
 import { followDrag, onceMeasured, scrollToToday } from './gantt-chart';
 import { ganttTasks } from './gantt-tasks';
-import { endGap, referenceFinish } from './gantt-reference';
+import { endGap } from './gantt-reference';
 import { completeDraft, draftOf, endForGap, progressByItem, readDraft } from './gantt-progress';
 import { GanttProgressForm } from './GanttProgressForm';
 import { progressOf } from '../../../../core/domain/actual-progress';
-import { capturePlanReference, loadPlanReferences, loadReferenceSpans } from '../views/use-plan-reference';
+import { capturePlanReference, loadPlanReferences, loadReferencePlan } from '../views/use-plan-reference';
 import { exportPlanToMsProject } from '../views/plan-ms-project';
 import { constraintBreach, schedulingOf } from '../../../../core/domain/task-constraint';
 import { constraintText, limitWarnings } from '../scheduling-text';
@@ -92,15 +92,15 @@ import { usePlanColumns } from '../views/use-plan-columns';
 import { PlanPicked } from '../views/PlanPicked';
 import { usePlanRows } from '../views/use-plan-rows';
 import { GANTT_PRINT_OPEN } from '../views/GanttPrintDialog';
-import { PLAN_CHANCE_OPEN } from '../views/PlanChanceDialog';
-import { PLAN_TREND_OPEN } from '../views/PlanTrendDialog';
+import { PlanLinkForm } from '../views/PlanLinkForm';
 import { PlanLoad } from '../views/PlanLoad';
+import { bySuccessor } from '../views/plan-row-links';
 import { VARIANT_READONLY } from '../views/variant-calls';
-import { PLAN_CHECK_OPEN } from '../views/PlanCheckDialog';
 import { PlanTools, type PlanTool } from '../views/PlanTools';
 import type { PlanStep } from '../views/plan-undo-stack';
 import { usePlanUndo, useUndoKeys, type UndoWay } from '../views/use-plan-undo';
 import { firstDates, planDuration, planEndAt, planStartAt } from '../views/plan-table-edit';
+import { MoreItem, MoreRow, useSliced } from '../../../components/slice-row';
 import { Spinner } from '../../../components/ui';
 import { canKeepNetwork } from '../network/can-keep';
 import * as N from '../network/network-messages';
@@ -113,8 +113,8 @@ registerMondayWeek();
 
 const PlanNetwork = lazy(() => import('../network/PlanNetwork'));
 
-/** `desk` (D-1050) : les gestes vont dans une variante, pas dans le projet. `drawing` : les barres, ou le réseau des tâches (D-744) à leur place ; outils, calcul, écritures et liste sont les mêmes. */
-export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef; ctx: ProjectContext; drawing?: 'bars' | 'network'; desk?: PlanDesk | undefined }) {
+/** `load`, `analysis` (D-1290) : ce que « Analyser » demande. `desk` (D-1050) : les gestes vont dans une variante, pas dans le projet. `drawing` : les barres, ou le réseau des tâches (D-744) à leur place ; outils, calcul, écritures et liste sont les mêmes. */
+export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, analysis = null, onAnalysed }: { view: ViewDef; ctx: ProjectContext; drawing?: 'bars' | 'network'; desk?: PlanDesk | undefined; load?: boolean; analysis?: 'check' | 'chance' | null; onAnalysed?: () => void }) {
   const isNetwork = drawing === 'network';
   const def = ctx.method.definition;
   const projectId = ctx.project.id;
@@ -203,12 +203,13 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
   const [refChoice, setRefChoice] = useState<string | null | undefined>(undefined);
   const refId = refChoice === undefined ? (references.data?.[0]?.id ?? null) : refChoice;
   const refShown = references.data?.find((x) => x.id === refId) ?? null;
-  const refSpans = useQuery(() => (refShown ? loadReferenceSpans(def, projectId, refShown.id, ctx.items) : Promise.resolve(null)), [refShown?.id, def, projectId, ctx.items], concerns);
+  const refPlan = useQuery(() => (refShown ? loadReferencePlan(projectId, refShown.id, view.typeKeys, ctx.items) : Promise.resolve(null)), [refShown?.id, view.typeKeys, projectId, ctx.items], concerns);
   // Pendant une lecture, la réponse précédente (autre référence) n'est jamais montrée (relecture D-329).
-  const refMap = refShown && !refSpans.loading ? (refSpans.data ?? null) : null;
+  const refRead = refShown && !refPlan.loading ? (refPlan.data ?? null) : null;
+  const refMap = refRead?.spans ?? null;
   const [capture, setCapture] = useState<string | null>(null);
   const planFinish = cpm.finish;
-  const refFinish = refMap ? referenceFinish(cpm.tasks.map((t) => t.id).filter((id) => !model.parentIds.has(id)), refMap) : null;
+  const refFinish = refRead?.finish ?? null;
   const refFinishGap = refFinish && planFinish && calendar ? endGap(calendar, { end: planFinish }, { start: refFinish, end: refFinish }) : null;
   const refOf = (id: string): string => itemById.get(id)?.ref ?? model.otherRefs.get(id) ?? M.ABSENT_END;
   const critical = cpm.tasks.filter((t) => t.critical && !model.parentIds.has(t.id));
@@ -453,9 +454,18 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
   };
 
   /** Tous les liens écrits, même ceux qui n'ont pas de flèche ici : un lien déjà là n'est jamais « ajouté », donc jamais retiré par « Annuler ». */
-  const writtenLinks: GanttLinkView[] = (links.data ?? [])
-    .filter((l) => l.kind === 'depends_on')
-    .map((l) => ({ id: l.id, pred: l.toId, succ: l.fromId, ...(l.dependencyType ? { type: l.dependencyType } : {}), ...(l.lagDays ? { lag: l.lagDays } : {}) }));
+  const writtenLinks = useMemo<GanttLinkView[]>(
+    () =>
+      (links.data ?? [])
+        .filter((l) => l.kind === 'depends_on')
+        .map((l) => ({ id: l.id, pred: l.toId, succ: l.fromId, ...(l.dependencyType ? { type: l.dependencyType } : {}), ...(l.lagDays ? { lag: l.lagDays } : {}) })),
+    [links.data],
+  );
+  /** Liens de chaque ligne : écrits, montrés, sans ligne ici, vers un autre projet. */
+  const [writtenOf, shownOf, unseenOf, externalOf] = useMemo(
+    () => [bySuccessor(writtenLinks, (l) => l.succ), bySuccessor(model.links, (l) => l.succ), bySuccessor(model.unseen, (l) => l.succ), bySuccessor(model.external, (x) => x.itemId)] as const,
+    [writtenLinks, model],
+  );
   const addLink = (pred: string, succ: string, timing: Timing = { type: 'fs', lag: 0 }) => {
     const denied = rightNote(pred) ?? rightNote(succ);
     if (denied) return say(denied);
@@ -744,7 +754,10 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
   // Colonnes au choix (D-941) : le texte de celles qui se lisent n'est écrit que si elles sont montrées.
   const [columns, setColumns] = usePlanColumns(projectId, view.key, say);
   const [columnsOpen, setColumnsOpen] = useState(false);
-  const [tool, setTool] = useState<PlanTool | null>(null);
+  const [printing, setPrinting] = useState(false);
+  // Ouverte depuis la Frise, la fenêtre attend les jours et les liens : sans eux, elle dirait que rien ne se calcule.
+  const readyToAnalyse = (team.data !== undefined || team.failed) && (links.data !== undefined || links.failed) && (dueDays.data !== undefined || dueDays.failed);
+  const tool: PlanTool | null = printing ? 'print' : readyToAnalyse ? analysis : null;
   const ownFields = useMemo(() => fieldColumns(def, view), [def, view]);
   const allColumns = [...EDIT_COLUMNS, ...READ_COLUMNS, ...ownFields];
   const names = useMemo(() => itemNames(ctx.items), [ctx.items]);
@@ -757,7 +770,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
       phase: r.phase,
       names,
       scheduled: scheduled.get(r.id),
-      preds: writtenLinks.filter((l) => l.succ === r.id).map((l) => M.predText(refOf(l.pred), l.type ?? 'fs', l.lag ?? 0)),
+      preds: writtenOf(r.id).map((l) => M.predText(refOf(l.pred), l.type ?? 'fs', l.lag ?? 0)),
       actual: own,
       reference: refMap ? { start: refCell(r, 'start'), end: refCell(r, 'end'), gap: ref === undefined ? '' : M.refGapText(ref) } : null,
     });
@@ -824,6 +837,10 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
   const isGone = (id: string): boolean => ends?.get(id)?.deleted === true;
   const spans = useMemo(() => new Map(model.rows.map((r) => [r.id, { start: r.start, end: r.end }])), [model]);
   const network: NetworkInput = { def, kept: filter.kept, items: itemById, links: links.data ?? null, parentIds: model.parentIds, cancelled: model.cancelled, spans, scheduled, progress, blocked, late, criticalOnly, refOf, isGone };
+  // Sous le dessin, la liste s'écrit par tranches (D-1241) : 3 000 lignes d'un coup figeaient l'écran plusieurs secondes.
+  const cut = useSliced();
+  const lineSlice = cut(shownRows, 'lignes');
+  const undatedSlice = cut(model.unplanned, 'sans date');
   const hasDrawing = isNetwork ? filter.kept.length > 0 && (!criticalOnly || shownRows.length > 0) : shownRows.length > 0;
   const keepAsDiagram = async () => {
     if (busyRef.current) return say(M.BUSY);
@@ -841,10 +858,6 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
 
   // Le réseau montre aussi les éléments sans date : leurs enchaînements se règlent donc au clavier dans la liste, comme les autres.
   const linkable: readonly { id: string; ref: string; title: string }[] = [...model.rows.filter((r) => !r.phase), ...(isNetwork ? model.unplanned : [])].filter((r) => canEditRow(r.id));
-  const [succSel, setSuccSel] = useState('');
-  const [predSel, setPredSel] = useState('');
-  const [typeSel, setTypeSel] = useState<DependencyType>('fs');
-  const [lagText, setLagText] = useState('0');
   /**
    * Boutons pendant une écriture : `aria-disabled`, jamais `disabled`, car le navigateur retirerait le focus à celui qui l'a (planning-17). Un appui dit
    * alors qu'un changement est en cours ; les gestes qui écrivent le disent d'eux-mêmes (`run`), les autres passent par `whenFree`.
@@ -853,11 +866,10 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
   const whenFree = (go: () => void) => () => (busyRef.current ? say(M.BUSY) : go());
   // « Changer… » d'un prédécesseur : le lien ouvert, ce qu'il était alors, et ses deux champs.
   const [editing, setEditing] = useState<{ linkId: string; from: Timing; type: DependencyType; lag: string } | null>(null);
-  const submitAdd = () => {
-    if (!succSel || !predSel) return;
+  const submitAdd = (pred: string, succ: string, type: DependencyType, lagText: string) => {
     const lag = parseLag(lagText);
     if (lag === null) return say(M.LAG_INVALID);
-    addLink(predSel, succSel, { type: typeSel, lag });
+    addLink(pred, succ, { type, lag });
   };
   const submitChange = (l: { id: string; pred: string; succ: string; type?: DependencyType; lag?: number }) => {
     if (!editing) return;
@@ -976,7 +988,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
     </li>
   );
 
-  // D-440 : choix de l'échelle, sous la bascule « Frise | Gantt » (place libre) ; hors de la bascule (essais), au bout des outils.
+  // D-440 : choix de l'échelle, dans l'en-tête du tableau avec « Aujourd'hui » (D-1290) ; sans aucune barre, au bout des outils.
   const scaleSelect = (
     <GanttScaleSelect
       value={scaleChoice}
@@ -988,72 +1000,58 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
       }}
     />
   );
+  // D-648 : les gestes rares derrière « … ».
+  const rare: MenuEntry[] = [
+    ...(!desk && canEdit && hasTeamRight(ctx.project, 'pilotage') && references.data !== null && capture === null
+      ? [{ key: 'reference', label: M.REF_CAPTURE, testId: 'gantt-ref-capture', onSelect: whenFree(() => setCapture(M.refDefaultName(toIsoDate(new Date())))) }]
+      : []),
+    ...(!desk && isNetwork && links.data && canKeepNetwork(ctx) ? [{ key: 'keep', label: <span title={N.KEEP_HINT}>{N.KEEP}</span>, testId: 'network-keep', onSelect: whenFree(() => void keepAsDiagram()) }] : []),
+    ...(!isNetwork && !copy && shownRows.length > 0 ? [{ key: 'print', label: GANTT_PRINT_OPEN, testId: 'gantt-print', onSelect: () => setPrinting(true) }] : []),
+    ...(desk ? [] : [{ key: 'msp', label: <span title={M.EXPORT_MSP_HINT}>{M.EXPORT_MSP}</span>, testId: 'gantt-export-msp', onSelect: whenFree(() => void exportMsp()) }]),
+    ...(!desk && !copy && everyTypeWritable(ctx.project) ? [{ key: 'msp-import', label: M.IMPORT_MSP, onSelect: whenFree(() => ctx.showTab('imports')) }] : []),
+  ];
 
   return (
     <div className="view gantt" data-view={view.key} data-testid="gantt-view" data-filter-frame="" {...filter.frameProps}>
-      {/* F1 (UI-R01) : fin du planning, chemin critique, échanges et recalcul sur la ligne du bouton « Filtrer ». */}
+      {/* D-1290 : les gestes sur la ligne de « Filtrer » ; dessous, ce que le calcul dit du planning (chemin critique, référence, fin). */}
       <KanbanFilterBar
         {...{ ...filter.barProps, colors: filter.colors }}
         inline={
           <div className="gantt-plan-bar" data-testid="gantt-plan-bar">
-            {calendar !== null && planFinish && (
-              <p className="small" data-testid="gantt-plan-finish">
-                {M.planFinishText(planFinish, critical.length, critical.filter((t) => archived.has(t.id)).length, criticalParents.length)}{' '}
-                {refShown && refMap && <span data-testid="gantt-ref-finish">{M.refFinishText(refShown.number, refFinish, refFinishGap)}</span>}
-              </p>
-            )}
-            <label className="small">
-              <input type="checkbox" checked={criticalOnly} onChange={(e) => setCriticalOnly(e.target.checked)} disabled={calendar === null} data-testid="gantt-critical-only" /> {M.CRITICAL_ONLY}
-            </label>
-            {!isNetwork && references.data && references.data.length > 0 && (
-              <label className="small">
-                {M.REF_LABEL}{' '}
-                <select value={refId ?? ''} onChange={(e) => setRefChoice(e.target.value || null)} data-testid="gantt-ref-select">
-                  <option value="">{M.REF_NONE}</option>
-                  {references.data.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {M.refOption(b.number, b.label, b.capturedAt)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
             {canEdit && calendar !== null && links.data && !links.error && recalc === null && (
               <button type="button" ref={recalcOpen} className="btn btn-secondary btn-sm" onClick={whenFree(() => openRecalc('push'))} {...paused} data-testid="gantt-recalc-open">
                 {M.RESCHEDULE_BUTTON}
               </button>
             )}
-            {!isNetwork && (
-              <button type="button" className="btn btn-link btn-sm" onClick={() => ganttApi.current && scrollToToday(ganttApi.current, scalePlan.level)} disabled={shownRows.length === 0} data-testid="gantt-today">
-                {M.TODAY_BUTTON}
-              </button>
-            )}
-            {/* D-648 : les gestes rares derrière « … », pour une seule ligne d'outils (D-522). */}
-            <MenuButton
-              bare
-              floating
-              size="sm"
-              label={<Sign kind="more" />}
-              ariaLabel={M.MORE_ACTIONS}
-              testId="gantt-more"
-              entries={[
-                ...(!desk && canEdit && hasTeamRight(ctx.project, 'pilotage') && references.data !== null && capture === null
-                  ? [{ key: 'reference', label: M.REF_CAPTURE, testId: 'gantt-ref-capture', onSelect: whenFree(() => setCapture(M.refDefaultName(toIsoDate(new Date())))) }]
-                  : []),
-                ...(!desk && isNetwork && links.data && canKeepNetwork(ctx) ? [{ key: 'keep', label: <span title={N.KEEP_HINT}>{N.KEEP}</span>, testId: 'network-keep', onSelect: whenFree(() => void keepAsDiagram()) }] : []),
-                { key: 'check', label: PLAN_CHECK_OPEN, testId: 'gantt-check', onSelect: () => setTool('check') },
-                ...(!isNetwork && !copy ? [{ key: 'load', label: display.load ? 'Masquer la charge' : 'Montrer la charge', testId: 'gantt-load', onSelect: () => setDisplay({ ...display, load: !display.load }) }] : []),
-                { key: 'chance', label: PLAN_CHANCE_OPEN, testId: 'gantt-chance', onSelect: () => setTool('chance') },
-                ...(desk ? [] : [{ key: 'trend', label: PLAN_TREND_OPEN, testId: 'gantt-trend', onSelect: () => setTool('trend') }]),
-                ...(!isNetwork && !copy && shownRows.length > 0 ? [{ key: 'print', label: GANTT_PRINT_OPEN, testId: 'gantt-print', onSelect: () => setTool('print') }] : []),
-                ...(desk ? [] : [{ key: 'msp', label: <span title={M.EXPORT_MSP_HINT}>{M.EXPORT_MSP}</span>, testId: 'gantt-export-msp', onSelect: whenFree(() => void exportMsp()) }]),
-                ...(!desk && !copy && everyTypeWritable(ctx.project) ? [{ key: 'msp-import', label: M.IMPORT_MSP, onSelect: whenFree(() => ctx.showTab('imports')) }] : []),
-              ]}
-            />
+            {rare.length > 0 && <MenuButton bare floating size="sm" label={<Sign kind="more" />} ariaLabel={M.MORE_ACTIONS} testId="gantt-more" entries={rare} />}
             {!isNetwork && shownRows.length === 0 && scaleSelect}
           </div>
         }
       />
+      <div className="gantt-plan-line small">
+        <label>
+          <input type="checkbox" checked={criticalOnly} onChange={(e) => setCriticalOnly(e.target.checked)} disabled={calendar === null} data-testid="gantt-critical-only" /> {M.CRITICAL_ONLY}
+        </label>
+        {!isNetwork && references.data && references.data.length > 0 && (
+          <label>
+            {M.REF_LABEL}{' '}
+            <select value={refId ?? ''} onChange={(e) => setRefChoice(e.target.value || null)} data-testid="gantt-ref-select">
+              <option value="">{M.REF_NONE}</option>
+              {references.data.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {M.refOption(b.number, b.label, b.capturedAt)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {calendar !== null && planFinish && (
+          <p data-testid="gantt-plan-finish">
+            {M.planFinishText(planFinish, critical.length, critical.filter((t) => archived.has(t.id)).length, criticalParents.length)}{' '}
+            {refShown && refMap && <span data-testid="gantt-ref-finish">{M.refFinishText(refShown.number, refFinish, refFinishGap)}</span>}
+          </p>
+        )}
+      </div>
       <ArchiveMention count={filter.archived} withExport={true} />
       {!canEdit && (
         <p className="muted small" role="note" data-testid="gantt-readonly">
@@ -1067,7 +1065,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
         </p>
       )}
       {capture !== null && <GanttReferenceForm name={capture} paused={paused} hint={`${M.REF_CAPTURE_HINT}${hasChangeType(ctx) ? ` ${M.REF_CAPTURE_WHERE}` : ''}`} onName={setCapture} onSubmit={() => void submitCapture()} onClose={() => setCapture(null)} />}
-      {refShown && !refSpans.loading && refSpans.data === null && (
+      {refShown && !refPlan.loading && refPlan.data === null && (
         <p className="muted small" role="note" data-testid="gantt-ref-unread">
           {M.REF_UNREAD}
         </p>
@@ -1139,6 +1137,9 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
           corner={
             <>
               {scaleSelect}
+              <button type="button" className="btn btn-link btn-sm" onClick={() => ganttApi.current && scrollToToday(ganttApi.current, scalePlan.level)} data-testid="gantt-today">
+                {M.TODAY_BUTTON}
+              </button>
               <button type="button" className="btn btn-link btn-sm" onClick={() => setColumnsOpen(true)} data-testid="plan-columns-open">
                 {PLAN_COLUMNS_OPEN}
               </button>
@@ -1178,7 +1179,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
         </div>
         </div>
       )}
-      {display.load && !isNetwork && !copy && shownRows.length > 0 && <PlanLoad ctx={ctx} api={ganttApi} chart={chartRef} scale={scalePlan} chartKey={themeName} changed={desk?.changed} />}
+      {load && !isNetwork && !copy && shownRows.length > 0 && <PlanLoad ctx={ctx} api={ganttApi} chart={chartRef} scale={scalePlan} chartKey={themeName} changed={desk?.changed} />}
       </div>
       {columnsOpen && (
         <PlanColumnsDialog
@@ -1198,7 +1199,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
           level={scalePlan.level}
           reference={refShown && refMap ? { id: refShown.id, name: M.refOption(refShown.number, refShown.label, refShown.capturedAt) } : null}
           calendarOf={calOf}
-          onClose={() => setTool(null)}
+          onClose={() => (printing ? setPrinting(false) : onAnalysed?.())}
         />
       )}
       {canEdit && addType && <PlanQuickAdd typeLabel={`Nouvelle ligne (${addType.label.toLowerCase()})`} onAdd={addItem} />}
@@ -1251,12 +1252,12 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
             </tr>
           </thead>
           <tbody>
-            {shownRows.map((r) => {
+            {lineSlice.shown.map((r) => {
               const s = scheduled.get(r.id);
               const isLinkable = (l: { why: string }): boolean => isNetwork && l.why === 'no_dates';
-              const preds = [...model.links, ...model.unseen.filter(isLinkable)].filter((l) => l.succ === r.id);
-              const unseen = model.unseen.filter((l) => l.succ === r.id && !isLinkable(l));
-              const externals = model.external.filter((x) => x.itemId === r.id && x.direction === 'pred');
+              const preds = [...shownOf(r.id), ...unseenOf(r.id).filter(isLinkable)];
+              const unseen = unseenOf(r.id).filter((l) => !isLinkable(l));
+              const externals = externalOf(r.id).filter((x) => x.direction === 'pred');
               return (
                 <tr
                   key={r.id}
@@ -1321,7 +1322,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
                       </ul>
                     )}
                   </td>
-                  <td data-testid="gantt-days">
+                  <td className="gantt-days-cell" data-testid="gantt-days">
                     {r.phase || model.cancelled.has(r.id) || calendar === null ? (
                       '—'
                     ) : (
@@ -1381,60 +1382,11 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
                 </tr>
               );
             })}
+            <MoreRow slice={lineSlice} what="lignes" span={refMap ? 15 : 12} />
           </tbody>
         </table>
 
-        {canEdit && linkable.length > 1 && (
-          <form
-            className="gantt-add-link"
-            aria-label={M.ADD_LINK_TITLE}
-            onSubmit={(e) => {
-              e.preventDefault();
-              submitAdd();
-            }}
-          >
-            <h3 className="small">{M.ADD_LINK_TITLE}</h3>
-            <label>
-              {M.ADD_LINK_SUCC}{' '}
-              <select value={succSel} onChange={(e) => setSuccSel(e.target.value)} data-testid="gantt-link-succ">
-                <option value="">{M.CHOOSE}</option>
-                {linkable.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.ref} {r.title}
-                  </option>
-                ))}
-              </select>
-            </label>{' '}
-            <label>
-              {M.ADD_LINK_PRED}{' '}
-              <select value={predSel} onChange={(e) => setPredSel(e.target.value)} data-testid="gantt-link-pred">
-                <option value="">{M.CHOOSE}</option>
-                {linkable.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.ref} {r.title}
-                  </option>
-                ))}
-              </select>
-            </label>{' '}
-            <label>
-              {M.ADD_LINK_TYPE}{' '}
-              <select value={typeSel} onChange={(e) => setTypeSel(e.target.value as DependencyType)} data-testid="gantt-link-type">
-                {DEPENDENCY_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {M.typeLabel(t)}
-                  </option>
-                ))}
-              </select>
-            </label>{' '}
-            <label>
-              {M.ADD_LINK_LAG}{' '}
-              <input type="text" inputMode="numeric" size={5} value={lagText} onChange={(e) => setLagText(e.target.value)} aria-describedby={`gantt-lag-hint-${view.key}`} data-testid="gantt-link-lag" />
-            </label>{' '}
-            <button type="submit" className="btn btn-secondary btn-sm" disabled={!succSel || !predSel} {...paused}>
-              {M.ADD_LINK_SUBMIT}
-            </button>
-          </form>
-        )}
+        {canEdit && linkable.length > 1 && <PlanLinkForm ends={linkable} paused={paused} hintId={`gantt-lag-hint-${view.key}`} onAdd={submitAdd} />}
         {canEdit && (
           <p className="muted small" id={`gantt-lag-hint-${view.key}`}>
             {M.LAG_HINT}
@@ -1446,7 +1398,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
           <section className="unplanned">
             <h3>{M.UNPLANNED_TITLE(model.unplanned.length)}</h3>
             <ul>
-              {model.unplanned.map((item) => (
+              {undatedSlice.shown.map((item) => (
                 <li key={item.id}>
                   <button type="button" className="link-button" onClick={() => ctx.openItem(item.id)}>
                     <span className="ref">{item.ref}</span> {item.title}
@@ -1458,11 +1410,10 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
                       </button>
                     </FocusBack>
                   )}
-                  {isNetwork && writtenLinks.some((l) => l.succ === item.id && itemById.has(l.pred)) && (
-                    <ul className="gantt-preds">{writtenLinks.filter((l) => l.succ === item.id && itemById.has(l.pred)).map(predLine)}</ul>
-                  )}
+                  {isNetwork && writtenOf(item.id).some((l) => itemById.has(l.pred)) && <ul className="gantt-preds">{writtenOf(item.id).filter((l) => itemById.has(l.pred)).map(predLine)}</ul>}
                 </li>
               ))}
+              <MoreItem slice={undatedSlice} what="lignes" />
             </ul>
           </section>
         )}

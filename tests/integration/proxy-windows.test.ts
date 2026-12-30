@@ -253,6 +253,25 @@ describe('proxy qui ne laisse pas passer : rien n’est parti, et la cause est d
     expect(recues).toEqual([]);
   });
 
+  it('D-1272 : serveur non chiffré : la page de refus signée du proxy n’est pas prise pour la réponse du serveur', async () => {
+    const clair = fichier(`http://${HOTE}`);
+    const demande = () => exchangeTyped(clair, null, 'PUT', {}, 'x').then((r) => (r.ok ? r.response.status : r.failure));
+    proxy.refuse = 403;
+    // Sans signature, rien ne dit qui a répondu.
+    expect(await demande()).toBe(403);
+    proxy.signed = 'ERR_ACCESS_DENIED 0';
+    expect(await demande()).toEqual({ kind: 'refused-link', sent: 'no', code: 'POS_PROXY_REFUSED_403' });
+    expect(await message(exchange(clair, null, 'GET'))).toMatch(/: le proxy de votre réseau refuse cette adresse \(réponse 403\)\. Voyez avec votre service informatique\./);
+    proxy.refuse = 503;
+    proxy.signed = 'ERR_DNS_FAIL 0';
+    expect(await message(exchange(clair, null, 'GET'))).toMatch(/le proxy de votre réseau n’a pas pu joindre ce serveur \(réponse 503\)/);
+    // La demande a pu atteindre le serveur : l'issue reste celle d'une réponse, jamais « rien n'est parti ».
+    proxy.refuse = 504;
+    proxy.signed = 'ERR_READ_TIMEOUT 0';
+    expect(await demande()).toBe(504);
+    expect(recues).toEqual([]);
+  });
+
   it('délai écoulé avant l’envoi : jamais une issue inconnue', async () => {
     const lent = { ...fichier(), timeoutSeconds: 1 };
     const rien = { failure: { kind: 'refused-link', sent: 'no', code: 'POS_PROXY_SLOW' } };

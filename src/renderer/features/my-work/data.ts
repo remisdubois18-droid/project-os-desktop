@@ -27,6 +27,7 @@
  */
 import { qualifiedRef } from '../../../core/domain/qualified-ref';
 import type { MeetingSummary } from '../../../core/contracts/api/meetings';
+import { meetingHere, type MeetingHere } from '../../../core/meetings/here';
 import { concernsPerson } from '../../../core/people/designation';
 import { MY_WORK_ENCARTS } from '../../../core/ui/templates';
 import type { DependencyEdge } from '../../../core/contracts/api/portfolio';
@@ -35,7 +36,7 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { deliverablesToAccept } from '../../../core/deliverables/for-acceptor';
 import { computeCockpit, type CockpitEntry } from '../../../core/domain/cockpit';
 import { addDays, formatDateFr, toIsoDate } from '../../../core/domain/dates';
-import { dueThisWeek, openFreeCards, openWithDue } from '../../../core/domain/my-work-week';
+import { dueThisWeek, openFreeCards, openWork } from '../../../core/domain/my-work-week';
 import { hiddenIds } from '../../../core/domain/board-archive';
 import { cardHasDoneBox } from '../../../core/domain/board-done';
 import { isSetAside } from '../../../core/domain/work-due';
@@ -76,9 +77,13 @@ export const MY_WORK_HANDED = 'handed-over';
 /** Fiches suivies (D-1105). */
 export const MY_WORK_FOLLOWS = 'followed';
 
+/** « Mon plan du jour » et « Mes temps de la semaine » (D-1294) : toujours à leur place, le premier en tête, le second en bas ; ils se masquent. */
+export const MY_WORK_PLAN = 'day-plan';
+export const MY_WORK_TIMES = 'week-times';
+
 /** Tous les encarts connus de l'écran : ceux du modèle, puis « À faire cette semaine », « Jalons à surveiller », « Confié par vos collègues » et « Mes projets ». */
 export function myWorkEncarts(): readonly string[] {
-  return [...MY_WORK_ENCARTS, MY_WORK_WEEK, MY_WORK_MILESTONES, MY_WORK_HANDED, MY_WORK_FOLLOWS, MY_WORK_PROJECTS];
+  return [MY_WORK_PLAN, ...MY_WORK_ENCARTS, MY_WORK_WEEK, MY_WORK_MILESTONES, MY_WORK_HANDED, MY_WORK_FOLLOWS, MY_WORK_PROJECTS, MY_WORK_TIMES];
 }
 
 /** Fenêtre de l'encart replié « À venir » (UX-N11, D-422) : aujourd'hui + 30 jours. */
@@ -141,7 +146,8 @@ export interface ProjectWork {
   upcoming?: CockpitEntry[];
   /** Tous les éléments ouverts des types qui portent une échéance, quelle que soit la date (UX-N11, liste « Tous mes éléments ouverts »). */
   open?: CockpitEntry[];
-  meetings: MeetingSummary[];
+  /** À leur jour et à leur heure d'ici (D-1256). */
+  meetings: MeetingHere[];
   proposals: Proposal[];
   /** Méthodes dont l'appel a échoué. */
   failed: string[];
@@ -344,6 +350,12 @@ export function workRows(w: MyWork | undefined, kind: MyWorkListKind): MyWorkRow
   return kind === 'decisions' ? rows.sort((a, b) => (a.e.date ?? '9999').localeCompare(b.e.date ?? '9999')) : rows;
 }
 
+/** Livrables en retard que la personne doit valider : rangés dans « Décisions à prendre », donc comptés à part des retards, comme dans « Rappels » (D-1294). */
+export function lateToAcceptCount(w: MyWork | undefined): number {
+  const late = new Set(workRows(w, 'overdue').map((r) => r.e.id));
+  return workRows(w, 'decisions').filter(({ e }) => !!e.accept && !!e.date && !!w && e.date < w.today && !late.has(e.id)).length;
+}
+
 /**
  * Filtre non destructif de la liste complète : recherche sur la référence, le titre et le nom du projet (même
  * triptyque que l'écran « Réunions ») ; `projectId` vide = tous les projets. La liste passée n'est pas modifiée.
@@ -381,7 +393,7 @@ export function listUnreadProjects(w: MyWork, kind: MyWorkListKind): number {
 export function rowMeta(kind: MyWorkListKind, { p, e }: MyWorkRow): string {
   const parts =
     kind !== 'decisions'
-      ? [p.project.name, e.assignee, e.date ? `échéance ${formatDateFr(e.date)}` : null]
+      ? [p.project.name, e.assignee, e.date ? `${e.dateLabel ? `${e.dateLabel} :` : 'échéance'} ${formatDateFr(e.date)}` : kind === 'open' ? 'sans date' : null]
       : e.accept
         ? [p.project.name, 'livrable à valider par vous', e.assignee ? `produit par ${e.assignee}` : null, e.date ? `échéance ${formatDateFr(e.date)}` : null]
         : [p.project.name, e.stateLabel, e.assignee ? `décideur : ${e.assignee}` : 'décideur non renseigné', e.date ? `attendue le ${formatDateFr(e.date)}` : null];
@@ -573,7 +585,7 @@ async function loadProject(project: ProjectSummary, isLatest: () => boolean, tod
   const cockpit = detail ? computeCockpit(detail.method.definition, items, today) : null;
   const meetings = await read('meetings.list', () => call('meetings.list', { projectId: project.id }), [] as MeetingSummary[]);
   const proposals = await read('proposals.list', () => call('proposals.list', { projectId: project.id, status: ['pending'] }), [] as Proposal[]);
-  const week = meetings.filter((m) => !!m.date && m.date >= today && m.date <= weekEnd && m.category !== 'cancelled');
+  const week = meetings.map((m) => meetingHere(m)).filter((m) => !!m.date && m.date >= today && m.date <= weekEnd && m.category !== 'cancelled');
   // Ce qui me concerne (PIL-M) : éléments à mon nom parmi les éléments lus ; réunions dont je suis participant, parmi celles de la
   // semaine et les sources des propositions ; participants non lus : la réunion n'est pas comptée, et c'est dit (`meetingsUnread`).
   const def = detail?.method.definition;
@@ -637,8 +649,8 @@ async function loadProject(project: ProjectSummary, isLatest: () => boolean, tod
     overdue: dated(cockpit?.overdue ?? [], '', addDays(today, -1)),
     ...(cockpit?.blocked.length ? { blocked: cockpit.blocked.map((e) => ({ ...e, state: items.find((i) => i.id === e.id)?.state })) } : {}),
     week: dated(def ? dueThisWeek(def, items, today, weekEnd) : [], today, weekEnd),
-    upcoming: dated(def ? dueThisWeek(def, items, addDays(weekEnd, 1), addDays(today, UPCOMING_DAYS)) : [], addDays(weekEnd, 1), addDays(today, UPCOMING_DAYS)),
-    open: [...(def ? openWithDue(def, items).filter((e) => !aside.has(e.id)) : []), ...cards],
+    upcoming: dated(def ? dueThisWeek(def, items, addDays(weekEnd, 1), addDays(today, UPCOMING_DAYS), today) : [], addDays(weekEnd, 1), addDays(today, UPCOMING_DAYS)),
+    open: [...(def ? openWork(def, items, today).filter((e) => !aside.has(e.id)) : []), ...cards],
     decisions: [...(cockpit?.pendingDecisions ?? []), ...toAccept],
     meetings: week,
     proposals,

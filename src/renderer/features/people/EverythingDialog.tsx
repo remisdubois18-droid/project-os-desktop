@@ -1,10 +1,9 @@
 /**
- * « Tout ce qui la concerne » (FDP-08, option A, D-469) : fenêtre ouverte depuis la fiche d'une personne pour répondre à une demande
- * d'accès. Elle montre les données trouvées par famille, dit ce que la recherche par le nom ne voit pas, écrit un export chiffré, et
+ * « Tout ce qui la concerne » (FDP-08, option A, D-469) : fenêtre ouverte depuis la fiche d'une personne, ou pour un nom qui n'est pas dans
+ * la liste (D-1245), pour répondre à une demande d'accès. Elle montre les données trouvées par famille, dit ce que la recherche par le nom ne voit pas, écrit un export chiffré, et
  * rend la page lisible d'un export déjà fait (en clair, après l'avoir dit). Rien n'est modifié ni effacé.
  */
 import { useId, useState, type FormEvent } from 'react';
-import type { PersonRecord } from '../../../core/contracts/api/people';
 import { newPasswordBlocker, WORKSPACE_PASSWORD_MIN } from '../../../core/domain/workspace-password';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { PERSON_TRACE_LIMITS, PERSON_TRACE_REVIEW, privateNote, traceDay, type PersonTrace } from '../../../core/people/everything';
@@ -28,11 +27,13 @@ function Trace({ t }: { t: PersonTrace }) {
   );
 }
 
-export function EverythingDialog({ person, onClose }: { person: PersonRecord; onClose: () => void }) {
+/** `id` absent : la personne n'est pas dans la liste, son nom suffit. */
+export function EverythingDialog({ person, onClose }: { person: { id?: string; name: string }; onClose: () => void }) {
+  const wanted = person.id === undefined ? { name: person.name } : { id: person.id };
   const id = useId();
   const toast = useToast();
   // Lue une fois à l'ouverture : la recherche parcourt tout l'espace, une modification ailleurs ne la relance pas.
-  const found = useQuery(() => call('people.everything', { id: person.id }), [person.id], () => false);
+  const found = useQuery(() => call('people.everything', wanted), [person.id, person.name], () => false);
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
   const [openPw, setOpenPw] = useState('');
@@ -62,7 +63,7 @@ export function EverythingDialog({ person, onClose }: { person: PersonRecord; on
         filters: [{ name: 'Export chiffré Project OS', extensions: ['posexport'] }],
       });
       if (!target) return;
-      const r = await call('people.exportEverything', { id: person.id, destination: target.path, password: pw, overwrite: target.replaceConfirmed });
+      const r = await call('people.exportEverything', { ...wanted, destination: target.path, password: pw, overwrite: target.replaceConfirmed });
       setPw('');
       setPw2('');
       toast.success(`Export chiffré enregistré : ${plural(r.total, 'donnée', 'données')}`);

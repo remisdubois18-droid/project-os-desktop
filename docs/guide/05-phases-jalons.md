@@ -637,9 +637,12 @@ Ce que la rubrique contient dépend de la méthode :
 | Méthode | Recette |
 | --- | --- |
 | **Méthode par phases** | Complète : exigences, cas de test, campagnes, exécutions, anomalies et réserves |
-| **Cycle en V** | Exigences, cas de test, anomalies et réserves, sans campagnes |
+| **Cycle en V** | Complète, elle aussi, depuis sa version 2.7.0 ; les versions d’avant n’ont pas de campagnes |
 | Autres méthodes prêtes à l’emploi | Les réserves seulement |
 | Méthode simple, Méthode vierge, Tableau libre | Pas de rubrique **Recette** |
+
+Votre projet est déjà commencé, et sa recette n’a pas de campagnes ? Cliquez sur **Ajouter une rubrique…**, sous le menu du projet,
+puis choisissez **Recette : campagnes et résultats**. Vos exigences, vos cas de test et vos anomalies restent en place.
 
 ### Les mots de la recette
 
@@ -650,10 +653,10 @@ Ce que la rubrique contient dépend de la méthode :
 
 ### Préparer et dérouler une campagne
 
-Les cas de test, les campagnes et les anomalies se créent depuis le **Tableau de bord** du projet, avec **Autre élément…**, à côté de **+ Action**.
+Tout se crée depuis **Recette** : le bouton **+ Campagne de recette**, puis **Autre élément…** pour un cas de test, une exigence ou une anomalie.
 
 1. Créez vos **Cas de test** : ce qui est vérifié, le scénario et le **Résultat attendu**.
-2. Créez une **Campagne de recette**, avec ses dates et son périmètre.
+2. Créez une **Campagne de recette**, avec ses dates et son périmètre. Dans le **Cycle en V**, elle s’appelle **Campagne de tests**.
 3. Dans **Recette**, sous **Préparer une campagne**, choisissez la campagne et cochez les cas de test.
 4. Cliquez sur **Préparer 5 exécutions**. Le bouton dit le nombre. La page donne ensuite leurs références, par exemple « EX-1, EX-2 ».
 5. Cliquez sur **Dérouler les tests**. Le même bouton se trouve sous le nom de la campagne, dans le tableau **Campagnes**.
@@ -667,6 +670,8 @@ Les cas de test, les campagnes et les anomalies se créent depuis le **Tableau d
 Le tableau **Campagnes** compte alors les exécutions réussies, en échec, à exécuter et abandonnées.
 Il compte aussi les anomalies et les réserves ouvertes.
 
+Plus bas, **Anomalies ouvertes** les compte par gravité. Cliquez sur un nombre pour lire ces anomalies, puis sur l’une d’elles pour ouvrir sa fiche.
+
 **À savoir :**
 
 - **En échec** demande le résultat obtenu. **Rejouer** remet l’exécution à faire.
@@ -674,10 +679,21 @@ Il compte aussi les anomalies et les réserves ouvertes.
 - Vous pouvez fermer la fenêtre et revenir plus tard : le bouton s’appelle alors **Reprendre les tests**.
 - Une anomalie déjà ouverte sur le même test est montrée. Une seconde n’est créée que si vous cochez la case.
 - Une pièce jointe ou un abandon se note dans la fiche de l’exécution : **Ouvrir la fiche** y mène.
-- Il faut une méthode qui a des campagnes, comme la **Méthode par phases**.
+- Il faut une méthode qui a des campagnes, comme la **Méthode par phases** ou le **Cycle en V**.
+- Dans le **Cycle en V**, le résultat obtenu est demandé aussi quand le test réussit.
 - Pour retrouver toutes les exécutions, choisissez le type **Exécution** dans la fenêtre de recherche.
 - Un cas de test déjà présent dans la campagne n’est pas ajouté une seconde fois.
 - **Annuler**, après la préparation, met les exécutions à la corbeille, sauf celles déjà modifiées.
+
+**Dans le Cycle en V, le cas de test suit.** Un cas de test y porte aussi un statut, que les fins d’étape lisent.
+Quand vous notez un résultat dans la fenêtre des tests, le cas de test prend le même statut et le même **Résultat obtenu**. La fenêtre le dit.
+
+- Seule compte la campagne la plus récente où ce test a déjà un résultat. Un résultat noté dans une campagne plus ancienne laisse le cas de
+  test comme il est.
+- La fiche du cas de test a une erreur, par exemple une exigence supprimée ? Le résultat est noté quand même, et la fenêtre dit ce qu’il faut
+  corriger.
+- **Annuler** rend aussi au cas de test son statut d’avant, sauf si quelqu’un l’a modifié depuis.
+- Un résultat noté depuis la fiche de l’exécution ne change pas le cas de test. Changez alors son statut dans sa fiche.
 
 ### Suivre les réserves de la recette
 
@@ -728,7 +744,7 @@ Pour changer un réglage déjà en place, choisissez de nouveau tous les rôles 
 Une exigence est ce que le projet doit respecter. La **Matrice de traçabilité** montre si chaque exigence est vérifiée.
 Elle paraît dans **Recette** dès que vous créez une exigence. Le **Cycle en V** et la **Méthode par phases** sont déjà réglés.
 
-1. Dans **Recette**, cliquez sur **+ Exigence** et écrivez ce que le résultat doit faire ou respecter.
+1. Dans **Recette**, cliquez sur **Autre élément…**, puis sur **Exigence**, et écrivez ce que le résultat doit faire ou respecter.
 2. Dans la fiche d’un cas de test, choisissez l’exigence qu’il vérifie.
 
 Pour chaque exigence, vous y lisez les cas de test, le dernier résultat, les anomalies, les actions et les réserves.
@@ -736,7 +752,7 @@ Elle signale aussi les exigences sans cas de test et les cas de test sans exigen
 
 **À savoir :**
 
-- Un cas de test jamais exécuté reste **À exécuter**. Dans le **Cycle en V**, qui n’a pas d’exécutions, son propre statut donne le résultat.
+- Un cas de test jamais exécuté reste **À exécuter**. Dans le **Cycle en V**, son propre statut donne alors le résultat.
 - Une exigence abandonnée ne paraît plus. Un cas de test abandonné ne compte pas.
 - Le dernier résultat vient de la campagne la plus récente, d’après sa date de fin, sinon sa date de début.
 - Votre méthode peut relier les anomalies au cas de test, et non à l’exécution. Une anomalie compte alors dans chaque campagne qui a ce cas.

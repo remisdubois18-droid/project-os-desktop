@@ -42,8 +42,10 @@ const FROZEN: Record<string, string> = {
   'builtin.simple@1.12.0': 'f51511387d6e7ae1d3c2bfb06104427adc7701acd815fffd1a378ea4c653408d',
   'builtin.phases@1.10.0': 'dca9f96a67bf3abd75576ae9a7b257ea5f10b3eaa63c280ddd19ce6cd16bf112',
   'builtin.blank@1.0.0': '266b9e025006d32fc30ba5a03b56c9ad7171a74f204f85269c6166da0b309023',
-  // TL1 : la 1.0.0 du Tableau libre est figée (la 1.2.0 est la version courante).
+  // TL1 : la 1.0.0 du Tableau libre est figée (la 1.3.0 est la version courante).
   'builtin.board@1.0.0': '3b356150ba189c5c5cc2ac3b921a2028f3359006377a2fc25ff26c79c2ea6d20',
+  // TL1 (2026-10-30) : « Tableau libre » 1.2.0 = 1.0.0 + responsable, début, échéance (1.1.0 jamais diffusée).
+  'builtin.board@1.2.0': 'da59472c59cc6bee0903c7ba2960e3d64563b7ca009de3a60fa5b999fa4b7eda',
   // Audit du 2026-12-21, chantier studio-assistant (STU-08) : la 1.13.0 de « simple » devient figée.
   'builtin.simple@1.13.0': '922ad4004d46673065a7661380d1ed22b5ad6fd71895abf0da4d0c0d033d47f9',
   // Audit du 2026-12-21, chantier documents-types (STU-08) : la 1.11.0 de « par phases » devient figée.
@@ -74,8 +76,8 @@ const CURRENT: Record<string, string> = {
   'builtin.phases@1.17.0': '09ff3b31cde330aa5076a3448b50631077d9b7bacd74315367f7c1446d193eb1',
   // Suite de STU-08 (2026-12-23) : mêmes champs pour la méthode vierge.
   'builtin.blank@1.2.0': '0b21fce9735d307803e976c02761a7e0f20677e5b3b2176f97c39220761526cf',
-  // TL1 (2026-10-30) : « Tableau libre » 1.2.0 = 1.0.0 + responsable, début, échéance (1.1.0 jamais diffusée).
-  'builtin.board@1.2.0': 'da59472c59cc6bee0903c7ba2960e3d64563b7ca009de3a60fa5b999fa4b7eda',
+  // D-1231 : la carte refuse une échéance avant son début.
+  'builtin.board@1.3.0': '4e0d93c90f8296ee55362990602f728ef7bbfb9234f5d954a57cd7c2977ef006',
 };
 
 /**

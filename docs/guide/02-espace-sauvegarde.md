@@ -193,8 +193,12 @@ plus ancien, ils contiennent peut-être votre travail récent. Dans le doute, ga
 
 ### Si l’Espace de travail ne s’ouvre pas
 
-Un fichier essentiel du dossier est peut-être absent ou abîmé. Le message à l’écran le dit. Si vous avez déplacé ce fichier, remettez-le à sa place.
-Sinon :
+Un fichier essentiel du dossier est peut-être absent ou abîmé. Le message à l’écran le nomme. Si vous avez déplacé ce fichier, remettez-le à sa place.
+
+Pour le petit fichier `project-os-workspace.json`, vos projets n’y sont pas : ils sont dans un autre fichier. Cliquez sur **Refaire ce fichier et
+ouvrir**. Le mot de passe vous est demandé comme d’habitude, et vous retrouvez votre travail.
+
+Pour un autre fichier, ou si cela échoue :
 
 1. Ne changez rien dans le dossier de l’Espace de travail, et faites-en une copie complète.
 2. À l’accueil, cliquez sur **Restaurer une sauvegarde…** et choisissez la plus récente : voir [Restaurer](#restaurer).
@@ -514,6 +518,8 @@ Le Journal d’une copie indique qu’elle vient d’une restauration.
 - Un dossier synchronisé est signalé : voir [Choisir un bon dossier](#choisir-un-bon-dossier).
 - Sur un nouveau PC, installez la même version de Project OS, ou une plus récente. Une version plus ancienne peut refuser la sauvegarde.
 - Ne restaurez que des fichiers dont vous connaissez la provenance.
+- Une coupure de courant a arrêté la restauration ? Recommencez-la au même endroit : ce qu’elle avait laissé est retiré. Si un dossier résiste,
+  l’écran le nomme. Il peut contenir une copie de vos données : supprimez-le, sauf si une autre restauration est en cours.
 
 ### Mot de passe de la sauvegarde oublié
 
@@ -614,7 +620,8 @@ Le Journal a son propre export, toujours chiffré ([chapitre 14](14-historique.m
 
 ### Exporter toutes les données
 
-**Exporter les données** réunit dans un seul fichier les données de tout l’Espace de travail, sans le contenu des documents.
+**Exporter les données** réunit dans un seul fichier les données de tout l’Espace de travail, sans le contenu des documents. Vous pouvez continuer à
+travailler : le fichier montre l’Espace de travail tel qu’il était au début de l’export.
 
 1. Dans **Paramètres**, ouvrez **Sauvegarde et restauration**, puis dépliez **Autres gestes**.
 2. Dans la carte **Exporter les données**, cochez au besoin **Anonymiser les données des autres personnes**
@@ -797,6 +804,9 @@ Cette rubrique règle combien d’années garder un projet après sa clôture. E
 
 **Au départ, aucune durée n’est choisie : rien n’est signalé, rien n’est effacé.** Project OS n’en conseille aucune. Demandez-la à votre délégué à
 la protection des données ou au service des archives.
+
+**Ouvrir les modèles RGPD** mène à trois textes à compléter : la fiche du registre, l’analyse d’impact et l’information des participants. Ils sont
+aussi [dans ce guide](MODELES-RGPD.md).
 
 ### Choisir une durée
 

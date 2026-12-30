@@ -63,7 +63,7 @@ export interface BoundedLimits {
   signal?: AbortSignal | undefined;
 }
 
-type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body?: string | Uint8Array | ReadableStream<Uint8Array>; redirect: 'manual'; signal: AbortSignal; duplex?: 'half' }) => Promise<{
+type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body?: string | Uint8Array | ReadableStream<Uint8Array>; redirect: 'manual'; signal: AbortSignal; timeoutMs?: number; duplex?: 'half' }) => Promise<{
   status: number;
   headers: { get(name: string): string | null };
   body: { getReader(): { read(): Promise<{ done: boolean; value?: Uint8Array }>; cancel(): Promise<void> } } | null;
@@ -90,6 +90,7 @@ export async function boundedFetch(fetchFn: FetchLike, req: BoundedRequest, limi
         ...(req.bodyStream !== undefined ? { body: req.bodyStream, duplex: 'half' as const } : {}),
         redirect: 'manual',
         signal: controller.signal,
+        timeoutMs: limits.timeoutMs,
       });
     } catch (e) {
       const code = (e as { cause?: { code?: unknown } }).cause?.code;

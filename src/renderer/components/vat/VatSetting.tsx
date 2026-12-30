@@ -10,7 +10,8 @@ import { Dialog } from '../gesture-dialog';
 import { Money } from '../money';
 import { Button, FormField } from '../ui';
 import { useRunner } from '../use-runner';
-import { rateText, typedNumber } from './text';
+import { readNumber } from '../number-text';
+import { rateText } from './text';
 import './vat.css';
 
 const USUAL_RATE = 20;
@@ -49,7 +50,7 @@ function VatDialog({ project, def, items, vat, onClose }: VatScope & { vat: Vat 
   // À la première mise en route, les montants déjà écrits sont pris dans la base choisie : aucun total ne bouge tant que la personne n'en dit pas plus.
   const [said, setSaid] = useState<VatBasis | null>(vat?.entered ?? null);
   const [text, setText] = useState(String(vat?.rate ?? USUAL_RATE).replace('.', ','));
-  const rate = typedNumber(text);
+  const rate = readNumber(text);
   const wrong = tracked !== NONE && (rate === null || rate < 0 || rate > VAT_RATE_MAX);
   const entered = tracked === NONE ? null : (said ?? tracked);
   const fields = useMemo(

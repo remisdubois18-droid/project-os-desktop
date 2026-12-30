@@ -6,6 +6,7 @@ import { useState } from 'react';
 import type { ListDisplay } from '../../../../core/ui/layout';
 import { toApiError } from '../../../api/client';
 import { useToast } from '../../../components/toast';
+import { screenOwner } from '../../../components/undo/last-gestures';
 import { usePrefs } from '../../../shell/menu/usePreferences';
 import { NOTHING, changeList, forgetView, saveView, withoutFilter, type GoneView, type ListStore, type SavedViews } from './list-views';
 
@@ -31,11 +32,12 @@ export function useListDisplay(projectId: string, viewKey: string): ListDisplayS
   const show = (current: ListDisplay | null) => setLocal((all) => ({ ...all, [place]: current }));
   const failed = (what: string) => (e: unknown) => toast.error(what, [toApiError(e).message]);
   const announce = (title: string, view: GoneView) => {
-    const undo = async () => {
+    const undo = async (byKey?: true) => {
       const refusal = await view.undo();
       if (refusal) toast.error(refusal);
+      else if (byKey) toast.success(`La vue « ${view.name} » est remise.`);
     };
-    toast.success(title, { actions: [{ label: 'Annuler', run: () => void undo().catch(failed(`La vue « ${view.name} » n’a pas été remise`)) }] });
+    toast.success(title, { actions: [{ label: 'Annuler', run: (byKey) => undo(byKey).catch(failed(`La vue « ${view.name} » n’a pas été remise`)) }], owner: screenOwner() });
   };
   return {
     current: place in local ? local[place]! : stored.current,
