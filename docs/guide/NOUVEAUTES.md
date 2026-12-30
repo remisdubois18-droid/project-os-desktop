@@ -29,6 +29,12 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - **Ctrl + Z** annule vos derniers gestes dans les listes et les calendriers, comme déjà dans le Kanban et le Gantt.
 - **Clic droit** dans un texte : corriger un mot souligné, couper, copier, coller.
 - Quitter la Fiche projet ou la grille « Temps » avec une saisie en cours propose **Enregistrer et quitter**.
+- Portefeuille : la feuille de route, les priorités, la charge partagée, les arbitrages et les autres vues sont dans le menu de gauche, sous « Planifier et décider ».
+- La recherche trouve les fonctions des dernières versions, et l’annonce d’une nouvelle version ouvre ses nouveautés.
+- « Exporter… » est au même endroit sur toutes les pages : au bout de la ligne du titre.
+- Dans une petite fenêtre, les filtres se rangent sous « Filtrer » et la liste se voit tout de suite.
+- Fiche d’un élément : les petits gestes tiennent sur une ligne, et le statut actuel se voit mieux.
+- Les favoris se choisissent dans une fenêtre, rangés par groupes, depuis « Choisir mes favoris ».
 
 ### Tâches et modèles de projet
 
@@ -43,6 +49,8 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Recette : cliquez un nombre d’anomalies ouvertes pour voir lesquelles.
 - Estimer une charge sans deviner : créez un abaque dans « Modèles » (une charge par taille et par complexité), puis cliquez sur « Estimer avec un abaque… » dans la fiche d’une tâche.
 - Tenez un journal de chantier : météo, effectifs, livraisons et incidents de chaque jour, à exporter en PDF ou en Excel. La méthode « Travaux et aménagement » le contient ; ailleurs, passez par « Ajouter une rubrique ».
+- Ma journée : « Mon plan du jour » et « Mes temps de la semaine » peuvent être masqués. Le nombre de retards dit combien sont à valider.
+- Recette : créez une campagne, un test ou une exigence sans changer de rubrique.
 
 ### Planning
 
@@ -55,6 +63,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - La fin d’une référence reste juste, même si vous découpez ou supprimez une tâche ensuite.
 - Équipe et Frise mènent à la tâche la plus proche quand la période affichée est vide.
 - « Essayer un déplacement » dit aussi les dates limites et les dates imposées qui ne tiendraient plus.
+- Un menu « Analyser » réunit, dans tous les affichages, la vérification du planning, la charge, la chance de tenir la date et les jalons qui glissent.
 
 ### Budget et achats
 
@@ -69,6 +78,16 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Dupliquer un projet ne reprend plus ses factures, sauf si vous les cochez.
 - Le taux d’une personne peut changer à une date : le travail déjà fait garde son coût, et la suite est comptée au nouveau taux.
 - Avant d’enregistrer un taux qui changerait le coût de temps déjà notés, l’application dit combien, et attend votre accord.
+
+### Studio et documents
+
+- Un texte calculé par votre méthode s’écrit comme à l’écran : le nom du choix, la date en clair, « Oui » ou « Non ». Les textes déjà enregistrés se corrigent à la première ouverture. Si une règle, un automatisme ou un filtre comparait un tel texte à une valeur comme `opt_1`, choisissez-y maintenant le nom affiché.
+- « Disposer automatiquement » : dans une procédure, une flèche qui passerait derrière une étape la contourne.
+- Un formulaire à remplir garde votre saisie quand la page se recharge, même sur un ordinateur très chargé.
+- Modèle Word : une donnée placée dans un lien se pose juste après lui, et ne bloque plus la publication.
+- Modèle Word : « Annuler » marche encore après avoir choisi une couleur de titre et enregistré.
+- Classeur Excel : dans une liste encadrée, les cases vides gardent leur cadre.
+- Retour à l’ancienne version d’une méthode : une information laissée vide redevient vide.
 
 ### Réunions et visites
 
@@ -93,11 +112,18 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ### Connexions et IA
 
-- Une connexion (fichier partagé ou serveur) n’est contactée qu’après avoir été enregistrée sur cet ordinateur. **Vos connexions actuelles attendent donc un geste :** ouvrez chacune dans « Connecteurs », puis enregistrez-la.
+- Une connexion (fichier partagé ou serveur) n’est contactée qu’après avoir été enregistrée sur cet ordinateur. **Vos connexions actuelles attendent donc un geste :** « État des connexions » les nomme ; pour chacune, « Modifier », puis « Enregistrer la connexion ».
 - Un canal Teams, Slack ou autre peut prévenir tout seul quand un élément change : « Connecteurs », « Prévenir automatiquement… ». C’est coupé tant que vous ne l’activez pas.
 - Un canal peut aussi viser un autre outil, par l’adresse d’un webhook.
 - Claude et ChatGPT peuvent aussi vous proposer de relier deux tâches et de remplir les autres champs d’une fiche, dont les vôtres. Rien ne change sans votre accord.
 - Vous les laissiez déjà proposer ? Redonnez votre accord dans « Lecture par une IA », « Changer ce choix… ». Pour Claude, enregistrez aussi de nouveau son fichier et réinstallez-le.
+- Avant un envoi à une IA en ligne, les noms écrits dans une liste de participants ou dans le titre d’une partie prenante sont aussi remplacés.
+- Une IA installée sur votre ordinateur a le temps de réfléchir : le test et les réponses longues aboutissent.
+- « Rappels » vous dit quand un agenda ou un outil surveillé est à reconnecter, ou à enregistrer sur cet ordinateur.
+- GLPI : les accents et les signes des titres se lisent bien, et l’accès se renouvelle tout seul.
+- Une création envoyée vers un outil sans réponse n’est plus faite en double : la lecture suivante propose de la relier.
+- Les courriels Outlook glissés gardent leurs accents, et montrent le nom de l’expéditeur.
+- Messagerie et proxy : le message d’erreur dit la vraie cause et le réglage à essayer.
 
 ## 0.10.10
 
