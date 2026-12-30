@@ -80,7 +80,7 @@ export function portfolioDecisions(s: WorkspaceSession, scope: { projectIds: rea
       reason: textOrNull(a.rationale),
       reserves: null,
       meetings: [],
-      target: { kind: 'section', section: 'portfolio', anchor: arbitrationDecisionAnchor(a.id) },
+      target: { kind: 'section', section: 'portfolio-arbitrations', anchor: arbitrationDecisionAnchor(a.id) },
     });
   }
 

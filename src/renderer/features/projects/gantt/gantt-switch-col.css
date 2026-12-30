@@ -1,15 +1,27 @@
 @layer ecrans {
-/* Bascule « Frise | Gantt » en haut à droite. La liste « Échelle » est dans l'en-tête du tableau du planning (D-555). */
+/*
+ * Choix de l'affichage du planning, « Variantes » et « Analyser » (D-1290), en haut à droite sur la ligne de « Filtrer ». Dans une fenêtre trop étroite
+ * pour les deux, ils prennent leur propre ligne. L'échelle est dans l'en-tête du tableau du planning (D-555).
+ */
 .gantt-switch-col {
   float: right;
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
+  align-items: center;
+  gap: var(--space-2);
   margin: 0 0 var(--space-1) var(--space-3);
 }
 .gantt-switch-col > .gantt-switch {
   float: none;
   margin: 0;
+}
+/* Les gestes de la vue à la même hauteur que la bascule. */
+.gantt-switch-col ~ .view .kanban-filter-row { min-height: 36px; }
+@media (max-width: 1199px) {
+  .gantt-switch-col {
+    float: none;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    margin: 0 0 var(--space-2);
+  }
 }
 }

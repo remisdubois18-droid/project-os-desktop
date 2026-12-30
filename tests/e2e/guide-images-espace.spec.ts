@@ -177,7 +177,7 @@ test('images du guide : l’Espace de travail', async () => {
     // Le Journal : ce qui est arrivé à une action, et sa modification, avant et après.
     await rubrique(page, 'Journal');
     await contenu.getByLabel('Projet', { exact: true }).selectOption({ label: 'Refonte du site' });
-    await contenu.getByLabel('Texte').fill('maquette');
+    await contenu.getByLabel('Rechercher').fill('maquette');
     await expect(contenu.getByText('5 événements', { exact: true })).toBeVisible();
     const modification = contenu.getByRole('row').filter({ hasText: 'Modification' });
     // La date prouve que la partie locale suivait bien l'horloge reculée.

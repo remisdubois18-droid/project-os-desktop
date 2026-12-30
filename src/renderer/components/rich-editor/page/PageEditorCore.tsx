@@ -16,7 +16,7 @@ import { MoreHelp } from '../../MoreHelp';
 import { plural } from '../../text';
 import { typingSource } from '../../undo/typing-source';
 import { TYPING_PAUSE_MS } from '../../undo/undo-history';
-import { $applyLink, $linkDraft, $removeLink, $selectedLink } from '../link-edit';
+import { $applyLink, $insertBesideLink, $linkDraft, $removeLink, $selectedLink, $slotChosen } from '../link-edit';
 import { LinkDialog, RichEditorBar, type LinkDraft } from '../RichEditorCore';
 import { $selectAtPoint, LOAD_TAG, lossNotice, registerPage } from './behaviour';
 import { $loadPage, $readPage, $renameSlots, FORMATS } from './convert';
@@ -317,6 +317,10 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
       setNotice('Cette fiche est citée par « @ ». Pour en citer une autre, effacez-la, puis tapez « @ ».');
       return;
     }
+    if (!draft.existing && editor.getEditorState().read($slotChosen)) {
+      setNotice('Un lien ne contient pas de donnée : choisissez seulement le texte à relier.');
+      return;
+    }
     setNotice(null);
     setLink(draft);
   };
@@ -572,7 +576,7 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
       insertText: (text) =>
         live.current.act(() => {
           const selection = $getSelection();
-          if ($isRangeSelection(selection)) selection.insertText(text);
+          if ($isRangeSelection(selection)) setNotice($insertBesideLink(text) ? 'Un lien ne contient pas de donnée : elle est placée juste après lui.' : null);
           else $insertPlaced([{ block: { kind: 'text', text, links: [], spans: [{ kind: 'text', text }] }, from: null, like: null }], false);
         }),
       insertBlocks: (added) => live.current.act(() => $insertPlaced(added.map((block) => ({ block, from: null, like: null })), false)),

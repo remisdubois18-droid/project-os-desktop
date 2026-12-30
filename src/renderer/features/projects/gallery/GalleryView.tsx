@@ -138,9 +138,9 @@ export function GalleryView({ view, ctx }: { view: ViewDef; ctx: ProjectContext 
             <Button size="sm" variant="ghost" aria-label={sort.dir === 1 ? 'Ordre croissant : passer en décroissant' : 'Ordre décroissant : passer en croissant'} onClick={() => setOptions({ ...options, sort: { key: sort.key, dir: sort.dir === 1 ? -1 : 1 } })}>
               <Sign kind={sort.dir === 1 ? 'up' : 'down'} />
             </Button>
-            <label className="checkbox">
+            <label className="checkbox" title="Masquer les éléments terminés ou annulés">
               <input type="checkbox" checked={hideClosed} onChange={(e) => setOptions({ ...options, hideClosed: e.target.checked })} />
-              Masquer les éléments terminés ou annulés
+              Masquer les terminés
             </label>
             {(copy || rows.length !== ctx.items.length) && <span className="muted small">{copy ? copyScopeCount(rows.length) : plural(rows.length, 'élément', 'éléments', 'Aucun élément')}</span>}
             {!copy && (

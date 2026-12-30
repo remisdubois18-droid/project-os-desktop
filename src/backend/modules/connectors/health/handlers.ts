@@ -10,8 +10,9 @@ import { healthOf, healthRank } from '../../../../core/connectors/health';
 import { PosError } from '../../../../core/contracts/errors';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { ModuleContext } from '../../types';
+import { connectorChosenHere, type ConnectorContact } from '../places';
 import { lookAt, noteAnalysis, ownAgendas, seenAgenda, seenAnalysis, vaultLocked, type BaseHandlers, type ConnectorHandlers } from './look';
-import { checkRow, checkRows, dismissChange, noteFailure, noteOk, noteReadError, noteSeen, noteThrown, restartWatch, setEnd, setWatch, type CheckRow } from './store';
+import { checkRow, checkRows, dismissChange, noteFailure, noteOk, noteReadError, noteSeen, noteThrown, restartWatch, resumeWatch, setEnd, setWatch, stoppedByRefusal, type CheckRow } from './store';
 
 type Method = keyof BaseHandlers;
 type Result<M extends Method> = Awaited<ReturnType<BaseHandlers[M]>>;
@@ -33,6 +34,8 @@ type Entry = Pick<ConnectionHealth, 'family' | 'id' | 'label' | 'what' | 'projec
 /** Gestes qui ne font que lire : leur erreur parle de la connexion, sauf un refus de Project OS. */
 const READS: ReadonlySet<Method> = new Set<Method>(['connectors.analyse', 'connectors.agendaAnalyse', 'connectors.mailMessages', 'connectors.mailReplies', 'connectors.m365Plans', 'connectors.googleCalendars', 'connectors.storagePlaces', 'connectors.storageBrowse']);
 
+/** Connexion que ce poste n'a pas encore choisie (D-1200) : rien ne la lit, la personne doit le savoir (D-1271). */
+const NOT_SAVED_HERE = 'Pas encore enregistrée sur cet ordinateur : vérifiez son adresse dans « Modifier », puis enregistrez-la.';
 const OTHER_PROFILE = 'Reliée sous un autre profil : reconnectez-la sous le vôtre.';
 const AGENDA_WHAT = { caldav: 'Agenda sur un serveur', google: 'Agenda Google', microsoft: 'Agenda Outlook' } as const;
 
@@ -97,6 +100,8 @@ export function withHealth(ctx: ModuleContext, base: BaseHandlers): ConnectorHan
     // Autres champs, autre période : ce qui diffère du relevé d'avant ne vient pas de l'outil.
     'connectors.update': noted('connectors.update', 'connection', (s, _r, id) => restartWatch(s, 'connection', id)),
     'connectors.agendaUpdate': noted('connectors.agendaUpdate', 'agenda', (s, _r, id) => restartWatch(s, 'agenda', id)),
+    'connectors.setSecret': noted('connectors.setSecret', 'connection', (s, _r, id) => resumeWatch(s, 'connection', id)),
+    'connectors.agendaSetSecret': noted('connectors.agendaSetSecret', 'agenda', (s, _r, id) => resumeWatch(s, 'agenda', id)),
     'connectors.agendaApply': noted('connectors.agendaApply', 'agenda', read('agenda')),
     'connectors.mailTest': noted('connectors.mailTest', 'mail', tested('mail')),
     'connectors.mailTestSend': noted('connectors.mailTestSend', 'mail', sent('mail')),
@@ -123,23 +128,35 @@ export function withHealth(ctx: ModuleContext, base: BaseHandlers): ConnectorHan
     blocked: !a.mine ? OTHER_PROFILE : a.state === 'disconnected' || a.state === 'reconnect' ? 'Reconnectez le compte.' : a.state === 'pending' ? 'Terminez la connexion dans votre navigateur.' : null,
   });
 
+  /** Comptes de ce poste à reconnecter : un agenda relié par l'un d'eux ne peut plus être lu. */
+  const lostAccounts = async (): Promise<Set<string>> =>
+    new Set([...(await base['connectors.m365Accounts']({})), ...(await base['connectors.googleAccounts']({}))].filter((a) => a.state === 'reconnect' || a.state === 'disconnected').map((a) => a.id));
+
   async function entries(projectId?: string): Promise<Entry[]> {
     const p = projectId ? { projectId } : {};
+    const s = ctx.requireSession();
     const locked = vaultLocked(ctx.secrets);
+    const contacts = new Map(s.db.all<ConnectorContact & { id: string }>('SELECT id, transport, file_path, remote FROM connector_connections WHERE archived_at IS NULL').map((r) => [r.id, r]));
+    const savedHere = (id: string) => {
+      const contact = contacts.get(id);
+      return !contact || connectorChosenHere(ctx.app.settings, s.info.id, id, contact);
+    };
     const connections = (await base['connectors.list'](p)).map((c): Entry => {
       const needs = !!c.remote && c.remote.auth !== 'none';
       const login = c.login && c.login.state !== 'connected' ? 'Connectez-vous à l’outil.' : null;
       return {
         family: 'connection', id: c.id, label: c.label, what: c.remote ? 'Outil ou serveur' : c.kind === 'calendar' ? 'Fichier d’agenda' : 'Fichier d’échange', projectId: c.projectId, projectName: c.projectName, endsAt: null,
         canEnd: needs && !c.login, canCheck: true, watchable: watchable(c), locked: needs && locked,
-        blocked: login ?? (needs && !c.login && !c.hasSecret ? 'Saisissez le mot de passe ou le jeton.' : null),
+        blocked: !savedHere(c.id) ? NOT_SAVED_HERE : (login ?? (needs && !c.login && !c.hasSecret ? 'Saisissez le mot de passe ou le jeton.' : null)),
       };
     });
-    const own = ownAgendas(ctx.requireSession());
-    const agendas = (await base['connectors.agendaConnections'](p)).map((a): Entry => ({
+    const own = ownAgendas(s);
+    const read = await base['connectors.agendaConnections'](p);
+    const lost = read.some((a) => a.accountId) ? await lostAccounts() : new Set<string>();
+    const agendas = read.map((a): Entry => ({
       family: 'agenda', id: a.id, label: a.label, what: AGENDA_WHAT[a.provider], projectId: a.projectId, projectName: a.projectName, endsAt: null, canEnd: a.secret !== 'none' && own.has(a.id), canCheck: own.has(a.id), watchable: own.has(a.id),
       locked: a.secret === 'locked' || (a.secret === 'none' && !a.server && locked),
-      blocked: !own.has(a.id) ? 'Relié sous un autre profil : cette personne seule peut le lire.' : a.secret === 'missing' ? 'Saisissez le mot de passe de l’agenda.' : a.account?.removed ? 'Choisissez un autre compte dans les réglages de l’agenda.' : null,
+      blocked: !own.has(a.id) ? 'Relié sous un autre profil : cette personne seule peut le lire.' : a.secret === 'missing' ? 'Saisissez le mot de passe de l’agenda.' : a.account?.removed ? 'Choisissez un autre compte dans les réglages de l’agenda.' : a.accountId && lost.has(a.accountId) ? `Reconnectez le compte « ${a.account?.label ?? ''} ».` : null,
     }));
     const mails = (await base['connectors.mailAccounts'](p)).map((m): Entry => {
       const needs = !!m.imap || !!m.smtp?.username;
@@ -172,15 +189,24 @@ export function withHealth(ctx: ModuleContext, base: BaseHandlers): ConnectorHan
     const lastError = r?.last_error_at ? { at: r.last_error_at, message: r.last_error ?? '' } : null;
     const endsOn = r?.ends_on ?? null;
     const { blocked, locked, watchable: canWatch, ...rest } = e;
+    const health = healthOf({ blocked, locked, lastOkAt, lastError, endsAt: e.endsAt, endsOn, now: ctx.requireSession().clockNow() });
     return {
       ...rest,
-      ...healthOf({ blocked, locked, lastOkAt, lastError, endsAt: e.endsAt, endsOn, now: ctx.requireSession().clockNow() }),
+      ...health,
+      todo: canWatch && stoppedReason(e, r) ? `${health.todo} Les changements ne sont plus annoncés d’ici là.` : health.todo,
       lastOkAt,
       lastError,
       endsOn,
       watch: canWatch ? !!r?.watch : null,
       change: r?.changed_at && canWatch ? { at: r.changed_at, count: r.changed_count === null ? null : Number(r.changed_count) } : null,
     };
+  }
+
+  /** Ce qui empêche de relire une connexion surveillée ; `null` : rien, ou un coffre fermé, qui se rouvre sans qu'on l'annonce. */
+  function stoppedReason(e: Entry, r: CheckRow | undefined): string | null {
+    // Un projet clôturé n'est plus relu : rien à reconnecter.
+    if (!r?.watch || e.locked || (e.projectId && ctx.requireSession().projects.get(e.projectId).status !== 'active')) return null;
+    return e.blocked ?? (stoppedByRefusal(r) ? 'Mot de passe ou jeton refusé : saisissez le nouveau.' : null);
   }
 
   async function list(projectId?: string): Promise<ConnectionHealth[]> {
@@ -247,11 +273,17 @@ export function withHealth(ctx: ModuleContext, base: BaseHandlers): ConnectorHan
     'connectors.healthChanges': async () => {
       const s = ctx.requireSession();
       // Rien de surveillé, cas ordinaire : aucune liste à lire.
-      const changed = new Map(checkRows(s).filter((r) => r.watch && r.changed_at).map((r) => [`${r.family}:${r.target_id}`, r]));
-      if (changed.size === 0) return [];
+      const watched = new Map(checkRows(s).filter((r) => r.watch).map((r) => [`${r.family}:${r.target_id}`, r]));
+      if (watched.size === 0) return [];
       return (await entries()).flatMap((e): ConnectionChange[] => {
-        const r = changed.get(`${e.family}:${e.id}`);
-        return r && e.watchable && e.projectId ? [{ family: e.family, id: e.id, label: e.label, projectId: e.projectId, projectName: e.projectName ?? '', at: r.changed_at!, count: r.changed_count === null ? null : Number(r.changed_count) }] : [];
+        const r = watched.get(`${e.family}:${e.id}`);
+        if (!r || !e.watchable || !e.projectId) return [];
+        const row = { family: e.family, id: e.id, label: e.label, projectId: e.projectId, projectName: e.projectName ?? '' };
+        const stopped = stoppedReason(e, r);
+        return [
+          ...(stopped ? [{ ...row, at: r.last_error_at ?? r.looked_at ?? s.clockNow(), count: null, stopped }] : []),
+          ...(r.changed_at ? [{ ...row, at: r.changed_at, count: r.changed_count === null ? null : Number(r.changed_count), stopped: null }] : []),
+        ];
       });
     },
     'connectors.healthSeen': (p) => ({ seen: dismissChange(ctx.requireSession(), p.family, p.id) }),

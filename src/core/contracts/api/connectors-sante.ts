@@ -22,7 +22,7 @@ export const connectorsSanteParams = {
   'connectors.healthWatch': z.strictObject({ ...target, watch: z.boolean() }),
   /** Fin du mot de passe ou du jeton, saisie par la personne ; `null` : aucune. */
   'connectors.healthSetEnd': z.strictObject({ ...target, endsOn: z.iso.date().nullable() }),
-  /** Avis en cours : connexions surveillées qui ont changé depuis la dernière comparaison. */
+  /** Avis en cours : connexions surveillées qui ont changé depuis la dernière comparaison, ou que Project OS ne peut plus relire (D-1271). */
   'connectors.healthChanges': z.strictObject({}).optional(),
   /** « J'ai vu » : l'avis part, rien n'est appliqué. */
   'connectors.healthSeen': z.strictObject(target),
@@ -37,6 +37,8 @@ export interface ConnectionChange {
   at: string;
   /** Événements changés ; `null` : un fichier ou un outil dit seulement qu'il a changé. */
   count: number | null;
+  /** Ce qui empêche de surveiller cette connexion, à corriger par la personne ; `null` : elle a changé. */
+  stopped: string | null;
 }
 
 export interface ConnectionHealth {

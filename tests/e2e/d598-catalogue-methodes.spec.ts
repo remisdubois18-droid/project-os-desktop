@@ -39,7 +39,7 @@ test('D-598 : catalogue des méthodes', async () => {
 
   // Recherche : sans accents, sur le nom ou une étape.
   await rubrique(page, 'Méthodes');
-  const cherche = page.getByLabel('Chercher une méthode');
+  const cherche = page.getByLabel('Rechercher une méthode');
   await cherche.fill('methode SIMPLE');
   await expect(page.getByText('1 méthode trouvée')).toBeVisible();
   await expect(page.locator('.studio-gallery-card')).toHaveCount(1);

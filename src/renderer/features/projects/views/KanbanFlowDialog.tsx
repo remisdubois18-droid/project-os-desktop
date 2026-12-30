@@ -61,7 +61,7 @@ export function KanbanFlowDialog({ cards, failed, states, items, today, onOpen, 
     </div>
   );
   return (
-    <Modal title="Mesures du tableau" wide onClose={onClose} footer={<Button variant="primary" onClick={onClose}>Fermer</Button>}>
+    <Modal title="Mesures du tableau" wide onClose={onClose} footer={<Button onClick={onClose}>Fermer</Button>}>
       <div className="kanban-flow" data-testid="kanban-flow">
         <div className="kanban-views" role="group" aria-label="Période">
           {FLOW_PERIODS.map((p) => (

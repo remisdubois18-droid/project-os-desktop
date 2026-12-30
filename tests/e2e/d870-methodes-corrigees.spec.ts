@@ -54,13 +54,15 @@ test('recette, retards, dépendances et suivi des livrables des méthodes fourni
     await expect(page.locator('[data-quality="vide"]')).toHaveCount(0);
     await shot(page, 'd870-cycle-v-matrice');
 
-    // 2. Méthode par phases : « + Exigence » ouvre la fenêtre de création ; la matrice paraît ensuite.
+    // 2. Méthode par phases : « + Campagne de recette » est le bouton principal, « Exigence » vient dans « Autre élément… » (D-1289) ; la matrice paraît ensuite.
     await projet('builtin.phases', 'Site par phases');
     await ouvre('Site par phases');
     await ongletProjet(page, 'Recette', { exact: true });
     await expect(page.locator('[data-quality="vide"]')).toContainText('Aucune campagne, anomalie ouverte ni réserve');
     await shot(page, 'd870-phases-vide');
-    await page.getByRole('button', { name: '+ Exigence', exact: true }).click();
+    await expect(page.getByRole('button', { name: '+ Campagne de recette', exact: true })).toBeVisible();
+    await page.getByTestId('create-other').click();
+    await page.getByRole('menuitem', { name: 'Exigence', exact: true }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Énoncé').fill('Fonctionner sans réseau');
     await dialog.getByRole('button', { name: 'Créer', exact: true }).click();

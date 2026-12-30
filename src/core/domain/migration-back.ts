@@ -24,18 +24,27 @@ export interface GivenBack {
 export type Touched = ReadonlySet<string>;
 const UNTOUCHED: Touched = new Set();
 
-/** `kept` : valeurs d'avant le premier passage ; `now` : valeurs d'aujourd'hui, lues par la version que le projet quitte. */
+/**
+ * `kept` : valeurs d'avant le premier passage ; `now` : valeurs d'aujourd'hui, lues par la version que le projet quitte. `null` rendu :
+ * l'information était vide, et ce que la nouvelle version y a calculé ne reste pas comme une saisie.
+ */
 export function fieldsGivenBack(leftDefs: readonly FieldDef[], nowDefs: readonly FieldDef[], kept: FieldValues, now: FieldValues, title: string, touched: Touched = UNTOUCHED): FieldValues {
   // Ce que le premier passage avait écrit : la même valeur aujourd'hui veut dire que personne n'y a touché.
   const written = migrateFieldValues([...leftDefs], [...nowDefs], kept, title).values;
   const out: FieldValues = {};
   for (const def of definitionsFor(leftDefs, kept)) {
+    if (def.formula) continue;
     const before = kept[def.key];
-    if (def.formula || before === undefined || isEmpty(before)) continue;
     const today = now[def.key] ?? null;
     const computedNow = nowDefs.some((d) => d.key === def.key && d.formula);
+    if (before === undefined || isEmpty(before)) {
+      if (computedNow && !isEmpty(today)) out[def.key] = null;
+      continue;
+    }
     if (!computedNow && touched.has(`fields.${def.key}`)) continue;
-    if (jsonEqual(today, before) || (!computedNow && !jsonEqual(today, written[def.key] ?? null))) continue;
+    if (!computedNow && !jsonEqual(today, written[def.key] ?? null)) continue;
+    // La même valeur, et le retour la garde telle quelle : rien à rendre. Un texte « 2027-03-04 » devenu une date, lui, reviendrait « 04/03/2027 ».
+    if (jsonEqual(today, before) && jsonEqual(migrateFieldValues([...nowDefs], [def], { [def.key]: today }, title).values[def.key] ?? null, before)) continue;
     const { value, issue } = normalizeFieldValue(def, before);
     if (!issue && value !== null) out[def.key] = value;
   }

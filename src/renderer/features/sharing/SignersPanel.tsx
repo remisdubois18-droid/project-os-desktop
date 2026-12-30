@@ -143,7 +143,7 @@ export function SignersPanel({ signers, self, reload }: { signers: ProjectSigner
           footer={
             <>
               {view.short && <Button onClick={() => void copy(view.short!)}>Copier le repère</Button>}
-              <Button variant="primary" onClick={closeMine} data-autofocus>
+              <Button onClick={closeMine} data-autofocus>
                 Fermer
               </Button>
             </>

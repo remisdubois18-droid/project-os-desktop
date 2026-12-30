@@ -11,6 +11,7 @@
 import { PosError } from '../../../../core/contracts/errors';
 import type { RemoteConfig } from '../../../../core/contracts/api/connectors';
 import { IcsUnreadable, editResource, isRecurring, newResource, occurrenceOf, readResource } from '../../../../core/connectors/agenda/ics-resource';
+import { httpRefusal } from '../../../../core/connectors/http-refusal';
 import { touches } from '../../../../core/connectors/agenda/moments';
 import { AgendaConflictError, AgendaExistsError, AgendaUnknownOutcomeError, AgendaUnreadError, type AgendaCalendar, type AgendaDraft, type AgendaEvent, type AgendaPort, type AgendaUnread, type AgendaWritten } from '../../../../core/connectors/agenda/port';
 import { addDays } from '../../../../core/domain/dates';
@@ -91,7 +92,8 @@ export function caldavPort(p: { server: CaldavServer; secret: string | null; sta
   };
 
   const refused = (status: number, what: string): PosError => {
-    if (status === 401 || status === 403) return new PosError('CONFLICT', `${what} : accès refusé par le serveur (${status}). Vérifiez l’identifiant, le mot de passe d’application, et que cet agenda vous est ouvert. Rien n’a été modifié.`);
+    const denied = httpRefusal(status, 'le serveur', { login: 'Vérifiez l’identifiant et le mot de passe d’application.', rights: 'Vérifiez que cet agenda vous est ouvert.' });
+    if (denied) return new PosError('CONFLICT', `${what} : ${denied} Rien n’a été modifié.`);
     if (status >= 300 && status < 400) return new PosError('CONFLICT', `${what} : le serveur renvoie vers une autre adresse (${status}), jamais suivie. Saisissez l’adresse complète de l’agenda. Rien n’a été modifié.`);
     if (status === 404) return new PosError('NOT_FOUND', `${what} : cette adresse n’existe pas sur « ${host} ». Rien n’a été modifié.`);
     if (status === 507) return new PosError('CONFLICT', `${what} : plus de place sur le serveur. Rien n’a été modifié.`);

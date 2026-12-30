@@ -332,7 +332,7 @@ export function ExtensionsPage() {
       {detail.data && <Detail ext={detail.data} onChanged={() => { list.reload(); detail.reload(); }} />}
       <PolicyPanel />
       {/* Audit de simplicité (S4) : créer une extension est un geste de développeur, replié sous « Autres gestes ». */}
-      <OtherActions>
+      <OtherActions what="Créer une extension">
         <Button onClick={() => setDialog('create')}>Créer une extension…</Button>
       </OtherActions>
       {dialog === 'install' && (

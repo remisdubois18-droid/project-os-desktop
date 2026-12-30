@@ -121,7 +121,7 @@ export function FlowTrialDialog({ name, spec, def, run, onClose }: { name: strin
     };
   }, []);
   return (
-    <Modal title={name ? `Essayer « ${name} »` : 'Essayer l’automatisme'} wide onClose={onClose} footer={<Button variant="primary" onClick={onClose}>Fermer</Button>}>
+    <Modal title={name ? `Essayer « ${name} »` : 'Essayer l’automatisme'} wide onClose={onClose} footer={<Button onClick={onClose}>Fermer</Button>}>
       <div className="flow-editor">
         <p className="flow-preview">{flowText(spec, def)}</p>
         {error ? <p className="field-error" role="alert">{error}</p> : trial ? <FlowTrialView trial={trial} spec={spec} /> : <Spinner />}

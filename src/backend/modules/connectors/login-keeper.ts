@@ -181,6 +181,18 @@ export abstract class LoginKeeper<T extends { id: string }> {
     const record = this.read(t);
     if (!record) throw new PosError('VALIDATION', this.notConnected);
     if (Date.parse(record.expiresAt) - MARGIN_MS > this.now()) return record.accessToken;
+    return this.renewOnce(t, record);
+  }
+
+  /** Jeton que le service refuse avant son échéance (accord retiré, service remis en état) : un autre, ou une reconnexion à faire. */
+  async renewAccess(t: T, refused: string): Promise<string> {
+    const record = this.read(t);
+    if (!record) throw new PosError('VALIDATION', this.notConnected);
+    // Une autre lecture l'a déjà remplacé.
+    return record.accessToken === refused ? this.renewOnce(t, record) : record.accessToken;
+  }
+
+  private async renewOnce(t: T, record: OAuthRecord): Promise<string> {
     let running = this.refreshing.get(t.id);
     if (!running) {
       running = this.renew(t, record).finally(() => this.refreshing.delete(t.id));

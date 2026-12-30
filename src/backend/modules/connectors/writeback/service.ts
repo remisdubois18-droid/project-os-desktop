@@ -463,7 +463,7 @@ export class WritebackService extends WritebackSettingsService {
     }
     this.s.db.run('INSERT INTO connector_links (connection_id, entry_key, item_id, row_key, base, sync_id) VALUES (?, ?, ?, ?, ?, ?)', t.conn.id, toolId, item.id, toolId, JSON.stringify(base), syncId);
     // Une création d'issue inconnue de cet élément est réglée : il est relié.
-    this.s.db.run("UPDATE connector_writeback_sends SET settled = 1 WHERE connection_id = ? AND item_id = ? AND kind = 'create' AND outcome IN ('pending', 'unknown')", t.conn.id, item.id);
+    this.settleAwaited(t.conn.id);
   }
 
   private async link(t: Target, access: ToolAccess, planned: PlannedLine, line: WritebackResultLine): Promise<boolean> {
@@ -497,7 +497,7 @@ export class WritebackService extends WritebackSettingsService {
     this.assertOpen();
     if (a.kind !== 'ok') {
       line.outcome = a.kind;
-      line.cause = a.kind === 'unknown' ? `${a.cause} Rien n’est recréé tout seul : vérifiez dans ${t.adapter.tool}, puis reliez-le d’ici s’il y est, avant la prochaine lecture.` : a.cause;
+      line.cause = a.kind === 'unknown' ? `${a.cause} Rien n’est recréé tout seul : vérifiez dans ${t.adapter.tool}, puis reliez-le d’ici s’il y est. La prochaine lecture proposera aussi de le relier.` : a.cause;
       this.settle(traceId, line);
       return a.stop;
     }

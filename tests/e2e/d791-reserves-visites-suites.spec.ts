@@ -170,7 +170,7 @@ test('de la visite à la clôture : réserve placée, levée, compte rendu, suit
 
   await test.step('projet clôturé : les suites s’ajoutent, se modifient, se terminent et se rappellent', async () => {
     await ongletProjet(page, 'Suites du projet', { exact: true });
-    await page.getByRole('button', { name: 'Ajouter une suite' }).click();
+    await page.getByRole('button', { name: '+ Suite' }).click();
     await dialog.getByLabel('À suivre').fill('Relancer l’assurance');
     await dialog.getByLabel('Échéance').fill(addDays(today, -2));
     await shot(page, 'd794-01-ajouter');

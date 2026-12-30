@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react';
 import type { Item } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
 import { lateText } from '../../../core/domain/late-days';
-import { findWorkflow } from '../../../core/domain/method-model';
+import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { FOLLOWUP_STATUS_LABELS, followupsFigures, followupsOverview, followupWritable, resolveFollowupsConfig, type FollowupLine, type FollowupStatus } from '../../../core/followups';
 import { call } from '../../api/client';
 import { formatDate } from '../../components/dates';
@@ -23,7 +23,7 @@ import { useRunner } from '../../components/use-runner';
 import type { ProjectContext } from '../types';
 import { FinishDialog, FollowupDialog } from './FollowupDialog';
 
-const TONES: Record<FollowupStatus, string> = { late: 'danger', soon: 'warning', later: 'info', undated: 'neutral', done: 'success', dropped: 'neutral' };
+const TONES: Record<FollowupStatus, string> = { late: 'late', soon: 'warning', later: 'info', undated: 'neutral', done: 'success', dropped: 'neutral' };
 
 function useOverview(ctx: ProjectContext) {
   const def = ctx.method.definition;
@@ -144,7 +144,7 @@ export function FollowupsTab({ ctx }: { ctx: ProjectContext }) {
       <PageActions>
         {writable && (
           <Button variant="primary" data-shortcut="new" onClick={() => setAsked({ kind: 'edit', item: null, end: () => undefined })}>
-            Ajouter une suite
+            + {findType(def, config.typeKey)!.label}
           </Button>
         )}
         {total > 0 && <RegisterExportButton register="followups" project={ctx.project} />}
@@ -179,7 +179,7 @@ export function FollowupsTab({ ctx }: { ctx: ProjectContext }) {
 /** Encart du tableau de bord : les chiffres de l'onglet, puis ce qui est en retard et ce qui vient. */
 export function FollowupsCard({ ctx }: { ctx: ProjectContext }) {
   const { overview: o } = useOverview(ctx);
-  const lines = (o?.open ?? []).filter((l) => l.status === 'late' || l.status === 'soon').map((l) => ({ id: l.id, text: `${l.title} : ${l.status === 'late' ? 'en retard' : 'bientôt'} (${formatDate(l.due!)})`, danger: l.status === 'late' }));
+  const lines = (o?.open ?? []).filter((l) => l.status === 'late' || l.status === 'soon').map((l) => ({ id: l.id, text: `${l.title} : ${l.status === 'late' ? 'en retard' : 'bientôt'} (${formatDate(l.due!)})` }));
   return (
     <SpaceCard
       title="Suites du projet"

@@ -132,7 +132,7 @@ describe('jeton absent, refusé, accès interdit : message clair, jeton jamais m
     const id = await createSource();
     const t = await g.app.call('connectors.testRemote', { id });
     expect(t.ok).toBe(false);
-    expect(JSON.stringify(t)).toContain('accès refusé par l’outil (403). Vérifiez le jeton');
+    expect(JSON.stringify(t)).toContain('accès refusé par l’outil (403). Vérifiez les droits de ce compte dans l’outil');
     expect(JSON.stringify(t)).not.toContain(GITLAB_TOKEN);
   });
 

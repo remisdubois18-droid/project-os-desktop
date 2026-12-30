@@ -45,7 +45,7 @@ test('RCI-05 : point d’avancement et feuille de temps non enregistrés : dépa
     // 1. Sonde de l'audit : commentaire tapé dans un nouveau point, départ vers le tableau de bord.
     await ongletProjet(page, 'Points d’avancement');
     const tab = page.getByTestId('reports-tab');
-    await page.getByRole('button', { name: 'Nouveau point' }).click();
+    await page.getByRole('button', { name: '+ Point d’avancement' }).click();
     const form = page.getByRole('form', { name: 'Enregistrer le point' });
     await form.getByLabel('Commentaire').fill('Livraison du lot 2 décalée');
     await cliquerRubrique(page, 'cockpit');

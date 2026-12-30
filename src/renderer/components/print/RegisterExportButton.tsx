@@ -4,6 +4,7 @@ import type { RegisterKey } from '../../../core/contracts/api/documents-exports'
 import type { Project } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
 import { call } from '../../api/client';
+import { PageExport } from '../page-actions';
 import { FormField } from '../ui';
 import { ScreenExportButton } from './ScreenExportDialog';
 
@@ -52,8 +53,11 @@ export function RegisterExportButton({ register, project, session, runsheetId, a
   // Temps : le détail d'un mois, en plus du cumul du projet. Journal de chantier : ce mois seulement.
   const [month, setMonth] = useState(() => opening ?? toIsoDate(new Date()).slice(0, 7));
   const monthly = register === 'times' || register === 'sitelog';
-  return (
+  // Le fichier de toute la rubrique va au bout de la ligne du titre (D-1286) ; celui d'une séance, d'un déroulé ou d'un accueil reste près de ce qu'il décrit.
+  const ofPage = !session && !runsheetId && !arrivals;
+  const button = (
     <ScreenExportButton
+      size={ofPage ? undefined : 'sm'}
       testId={session ? `sheet-${session.ref}` : arrivals ? 'arrivals' : `register-${register}`}
       {...(session ? { label: 'Feuille à signer…', ariaLabel: `Feuille à signer : ${session.ref}` } : arrivals ? { label: 'Liste d’accueil…', ariaLabel: 'Liste d’accueil à imprimer' } : {})}
       title={w.title}
@@ -71,4 +75,5 @@ export function RegisterExportButton({ register, project, session, runsheetId, a
       onExport={(format, target) => call('documents.exportRegister', { projectId: project.id, register, ...(monthly && /^\d{4}-\d{2}$/.test(month) ? { month } : {}), ...(session ? { sessionId: session.id } : {}), ...(runsheetId ? { runsheetId } : {}), ...(arrivals ? { arrivals } : {}), today: toIsoDate(new Date()), format, targetPath: target.path, overwrite: target.replaceConfirmed })}
     />
   );
+  return ofPage ? <PageExport>{button}</PageExport> : button;
 }

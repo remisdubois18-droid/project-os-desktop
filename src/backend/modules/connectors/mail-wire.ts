@@ -22,7 +22,7 @@ import { connect as tlsConnect, type TLSSocket } from 'node:tls';
 import { PosError } from '../../../core/contracts/errors';
 import { impossibleAddress } from '../../../core/domain/mail-address';
 import { receivedTitle, stripInvisibleChars } from '../../../core/domain/text';
-import { HIDDEN_TEXT_NOTE, hidesContent } from '../../../core/documents/mail';
+import { headerText, HIDDEN_TEXT_NOTE, hidesContent, parseMail } from '../../../core/documents/mail';
 import { scrubSecrets } from '../../../core/providers/transport';
 import { OUTCOME_UNKNOWN } from '../../../core/connectors/send-choice';
 import { isCertificateRefusal } from '../../util/certificate';
@@ -64,6 +64,20 @@ export function mailServerProblems(s: MailServer, what: string): string[] {
   return out;
 }
 
+type Service = 'IMAP' | 'SMTP';
+/** Réponse en clair là où une liaison TLS directe était attendue. */
+const NOT_TLS = /^(ERR_SSL_(WRONG_VERSION_NUMBER|PACKET_LENGTH_TOO_LONG|HTTP_REQUEST)|EPROTO)$/;
+
+/**
+ * Autre réglage de sécurité à essayer (D-1270) : liaison TLS directe vers un port qui parle d'abord en clair, l'inverse (le serveur attend en
+ * silence), ou identification refusée sur une liaison non chiffrée. Le réglage se choisit à la création du compte.
+ */
+const otherSecurity = (service: Service, why: string, choice: string): string =>
+  ` ${why} : choisissez ${choice} dans « Sécurité ${service} » en recréant le compte.`;
+const useStarttls = (service: Service) => otherSecurity(service, 'Ce port n’attend pas une liaison TLS directe', '« STARTTLS »');
+const useTls = (service: Service) => otherSecurity(service, 'Le serveur n’a rien répondu, ce port attend sans doute une liaison TLS directe', '« TLS »');
+const useEncryption = (service: Service, sure: boolean) => otherSecurity(service, sure ? 'Ce serveur demande une liaison chiffrée' : 'Si le mot de passe est juste, ce serveur demande peut-être une liaison chiffrée', '« STARTTLS » ou « TLS »');
+
 /** Lecteur de réponses : lignes CRLF et littéraux IMAP `{n}`, borné. */
 class Wire {
   private buf = Buffer.alloc(0);
@@ -97,6 +111,11 @@ class Wire {
       this.ended ??= new Error('connexion fermée par le serveur');
       this.wake();
     });
+  }
+
+  /** Liaison ouverte, et pas un octet reçu depuis. */
+  get silent(): boolean {
+    return this.total === 0;
   }
 
   /** Nouvelle liaison (STARTTLS) : les octets déjà reçus en clair sont abandonnés. */
@@ -163,7 +182,7 @@ async function open(s: MailServer, deadline: number, through: Socket | null): Pr
     const sock = s.security === 'tls' ? tlsConnect({ ...tlsCheck(host), port: s.port }) : netConnect({ host, port: s.port });
     sock.once(s.security === 'tls' ? 'secureConnect' : 'connect', () => resolve(sock));
     sock.once('error', reject);
-    sock.setTimeout(Math.max(1, deadline - Date.now()), () => sock.destroy(new Error('délai dépassé')));
+    sock.setTimeout(Math.max(1, deadline - Date.now()), () => sock.destroy(new Error(TIMEOUT)));
   });
   return new Wire(socket);
 }
@@ -178,8 +197,9 @@ async function upgrade(wire: Wire, s: MailServer): Promise<void> {
 }
 
 /** Échange complet sous délai ; toute erreur réseau devient une cause lisible (jamais de secret). */
-async function session<T>(s: MailServer, what: string, fn: (w: Wire, deadline: number) => Promise<T>, timeoutMs = MAIL_TIMEOUT_MS): Promise<T> {
+async function session<T>(s: MailServer, service: Service, fn: (w: Wire, deadline: number) => Promise<T>, timeoutMs = MAIL_TIMEOUT_MS): Promise<T> {
   const deadline = Date.now() + timeoutMs;
+  const what = `Serveur ${service}`;
   let wire: Wire | null = null;
   let route: MailRoute | null = null;
   let timer: NodeJS.Timeout | undefined;
@@ -191,7 +211,7 @@ async function session<T>(s: MailServer, what: string, fn: (w: Wire, deadline: n
         return fn(wire, deadline);
       })(),
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error('délai dépassé')), timeoutMs);
+        timer = setTimeout(() => reject(new Error(TIMEOUT)), timeoutMs);
       }),
     ]);
   } catch (e) {
@@ -202,7 +222,8 @@ async function session<T>(s: MailServer, what: string, fn: (w: Wire, deadline: n
     if (isCertificateRefusal(code ?? null)) {
       throw new PosError('CONFLICT', `${what} « ${s.host} » : certificat du serveur non reconnu (${code}) : rien n’a été envoyé.`);
     }
-    throw new PosError('CONFLICT', `${what} « ${s.host} » : ${code ? `injoignable (${code})` : m}${alsoRefused(route)}. Rien n’a été modifié.`);
+    const other = s.security === 'tls' ? (NOT_TLS.test(code ?? '') ? useStarttls(service) : '') : (wire as Wire | null)?.silent && m === TIMEOUT ? useTls(service) : '';
+    throw new PosError('CONFLICT', `${what} « ${s.host} » : ${code ? `injoignable (${code})` : m}${alsoRefused(route)}.${other} Rien n’a été modifié.`);
   } finally {
     clearTimeout(timer);
     (wire as Wire | null)?.socket.destroy();
@@ -245,7 +266,8 @@ export function imapClientOptions(s: MailServer, password: MailAuth, timeoutMs =
     disableBinary: true,
     tls: { rejectUnauthorized: true, ...(isIP(host) ? {} : { servername: host }) },
     connectionTimeout: timeoutMs,
-    greetingTimeout: timeoutMs,
+    // Un peu avant la fin du délai : un serveur joint mais muet se distingue d'un serveur injoignable (D-1270).
+    greetingTimeout: Math.round(timeoutMs * 0.9),
     socketTimeout: timeoutMs,
     maxLiteralSize: IMAP_MAX_RESPONSE_BYTES,
     maxResponseSize: IMAP_MAX_RESPONSE_BYTES + 64 * 1024,
@@ -319,13 +341,18 @@ export async function imapSession<T>(s: MailServer, password: MailAuth, fn: (c: 
     ]);
   } catch (e) {
     if (PosError.is(e)) throw e;
-    const err = e as { code?: string; authenticationFailed?: boolean; tlsFailed?: boolean; responseText?: string; message?: string; cause?: { code?: string } };
+    const err = e as { code?: string; authenticationFailed?: boolean; serverResponseCode?: string; tlsFailed?: boolean; responseText?: string; message?: string; cause?: { code?: string } };
     const code = (linkError as { code?: string } | null)?.code ?? err.code ?? err.cause?.code;
     if (isCertificateRefusal(code ?? null)) {
       throw new PosError('CONFLICT', `Serveur IMAP « ${s.host} » : certificat du serveur non reconnu (${code}) : rien n’a été envoyé.`);
     }
     if (code === 'LiteralTooLarge' || code === 'ResponseTooLarge' || code === 'LineTooLarge') throw new PosError('VALIDATION', 'Réponse du serveur de messagerie trop volumineuse : échange arrêté.');
-    if (err.authenticationFailed) throw new PosError('CONFLICT', typeof password === 'string' ? 'Identification : refusé par le serveur IMAP.' : `Identification : refusé par le serveur IMAP. ${TOKEN_REFUSED}`);
+    if (err.authenticationFailed) {
+      const wantsSecret = err.serverResponseCode === 'PRIVACYREQUIRED' || client.capabilities.has('LOGINDISABLED');
+      // `AUTHENTICATIONFAILED` (RFC 5530) : l'identifiant ou le mot de passe, donc pas la liaison.
+      const more = s.security === 'none' && err.serverResponseCode !== 'AUTHENTICATIONFAILED' ? useEncryption('IMAP', wantsSecret) : typeof password === 'string' ? '' : ` ${TOKEN_REFUSED}`;
+      throw new PosError('CONFLICT', `Identification : refusé par le serveur IMAP.${more}`);
+    }
     // STARTTLS exigé mais non proposé, ou refusé : texte du projet, jamais celui de la bibliothèque (MC86-M-4).
     if (err.tlsFailed) throw new PosError('CONFLICT', `Serveur IMAP « ${s.host} » : le serveur ne propose pas STARTTLS (ou le passage en liaison chiffrée a échoué) : rien n’a été envoyé.`);
     if (typeof err.responseText === 'string') {
@@ -335,8 +362,10 @@ export async function imapSession<T>(s: MailServer, password: MailAuth, fn: (c: 
     // Texte de la bibliothèque jamais montré (anglais, MC86-M-4) : délai, code d'erreur, ou cause générique.
     // Fermeture par un serveur qui a répondu (codes `Closed…`, `NoConnection` d'imapflow) : jamais « injoignable » (MC88-M-7).
     const closed = code !== undefined && /^(Closed|NoConnection)/.test(code);
-    const cause = err.message === TIMEOUT ? TIMEOUT : closed ? `liaison fermée par le serveur (${code})` : code ? `injoignable (${code})` : 'échange interrompu (aucune cause donnée)';
-    throw new PosError('CONFLICT', `Serveur IMAP « ${s.host} » : ${cause}${closed ? '' : alsoRefused(route)}. Rien n’a été modifié.`);
+    const silent = code === 'GREETING_TIMEOUT';
+    const other = s.security === 'tls' ? (NOT_TLS.test(code ?? '') ? useStarttls('IMAP') : '') : silent ? useTls('IMAP') : '';
+    const cause = err.message === TIMEOUT || silent ? TIMEOUT : closed ? `liaison fermée par le serveur (${code})` : code ? `injoignable (${code})` : 'échange interrompu (aucune cause donnée)';
+    throw new PosError('CONFLICT', `Serveur IMAP « ${s.host} » : ${cause}${closed ? '' : alsoRefused(route)}.${other} Rien n’a été modifié.`);
   } finally {
     clearTimeout(timer);
     clearInterval(watch);
@@ -409,33 +438,26 @@ export function decodeTransfer(body: Buffer, cte: string | undefined, charset: s
   }
 }
 
-const param = (v: string | undefined, name: string) => (v ? new RegExp(`${name}\\s*=\\s*"?([^";]+)"?`, 'i').exec(v)?.[1] : undefined);
+/** En-têtes reçus de la boîte : une ligne accentuée écrite sans codage reste lisible (D-1269). */
+export const receivedHeaders = (raw: Buffer | undefined): Map<string, string> => parseHeaders(raw ? headerText(raw.toString('latin1')) : '');
 
 /**
- * Extrait lisible du début d'un message (texte brut ; premier `text/plain` d'un message en plusieurs parties ;
- * base64 et quoted-printable décodés ; au plus `max` caractères). Le reste du message n'est jamais lu.
+ * Extrait lisible du début d'un message, au plus `max` caractères, avec le lecteur des courriels glissés (D-1269) : texte brut de
+ * préférence, à quelque niveau qu'il soit (pièces jointes, images dans le texte), sinon HTML. Le reste du message n'est jamais lu.
  */
 export function snippetOf(headers: Map<string, string>, body: Buffer, max = 600): string {
-  const ctype = headers.get('content-type') ?? 'text/plain';
+  const head = ['content-type', 'content-transfer-encoding'].flatMap((n) => (headers.has(n) ? [`${n}: ${headers.get(n)}\r\n`] : []));
+  // Sans type annoncé, un message est du texte : la ligne ajoutée le dit au lecteur, qui refuse un message sans aucun en-tête.
+  const bytes = Buffer.concat([Buffer.from(`${headers.has('content-type') ? '' : 'content-type: text/plain\r\n'}${head.join('')}\r\n`, 'utf8'), body]);
+  let html: string | null = null;
   let text = '';
-  if (/^multipart\//i.test(ctype)) {
-    const boundary = param(ctype, 'boundary');
-    if (boundary) {
-      for (const part of body.toString('latin1').split(`--${boundary}`)) {
-        const sep = part.search(/\r?\n\r?\n/);
-        if (sep < 0) continue;
-        const h = parseHeaders(part.slice(0, sep));
-        const pt = h.get('content-type') ?? 'text/plain';
-        if (!/^text\/plain/i.test(pt)) continue;
-        text = decodeTransfer(Buffer.from(part.slice(sep).replace(/^\r?\n\r?\n/, ''), 'latin1'), h.get('content-transfer-encoding'), param(pt, 'charset'));
-        break;
-      }
-    }
-  } else if (/^text\//i.test(ctype)) {
-    text = decodeTransfer(body, headers.get('content-transfer-encoding'), param(ctype, 'charset'));
-    if (/^text\/html/i.test(ctype)) text = htmlText(text);
+  try {
+    // `only` : aucune pièce n'est décodée.
+    text = parseMail(bytes, { only: -1, html: (h) => (html = h) }).text;
+  } catch {
+    /* message piégé (trop de parties) : pas d'extrait */
   }
-  return stripInvisibleChars(text.replace(/\s+/g, ' ')).trim().slice(0, max);
+  return stripInvisibleChars((html === null ? text : htmlText(html)).replace(/\s+/g, ' ')).trim().slice(0, max);
 }
 
 /**
@@ -495,7 +517,7 @@ export async function imapList(s: MailServer, password: MailAuth, mailbox: strin
       };
       for await (const m of c.fetch(uids.join(','), query, { uid: true })) {
         checkReceived(c);
-        const h = parseHeaders(m.headers ? m.headers.toString('utf8') : '');
+        const h = receivedHeaders(m.headers);
         const body = m.bodyParts?.get('text');
         messages.push({
           uid: m.uid,
@@ -672,7 +694,9 @@ async function smtpAuth(w: Wire, s: MailServer, password: MailAuth, ehlo: readon
     try {
       await fn();
     } catch (e) {
-      if (PosError.is(e) && /^Identification : refusé par le serveur SMTP \(535\)/.test(e.message)) throw new PosError('CONFLICT', e.message.replace(/\. Rien n’a été envoyé\.$/, `. ${AUTH_REFUSED} Rien n’a été envoyé.`));
+      const code = PosError.is(e) ? /^Identification : refusé par le serveur SMTP \((\d+)\)/.exec(e.message)?.[1] : undefined;
+      const more = `${code === '535' ? ` ${AUTH_REFUSED}` : ''}${code !== '535' && s.security === 'none' && ehlo.some((l) => /^STARTTLS\b/i.test(l)) ? useEncryption('SMTP', code === '530' || code === '538') : ''}`;
+      if (PosError.is(e) && code && more) throw new PosError('CONFLICT', e.message.replace(/\. Rien n’a été envoyé\.$/, () => `.${more} Rien n’a été envoyé.`));
       throw e;
     }
   };
@@ -929,7 +953,7 @@ export async function smtpSend(s: MailServer, password: MailAuth | null, m: Outg
 }
 
 function smtpSendSession(s: MailServer, password: MailAuth | null, m: OutgoingMail, onDataSent: () => void, onRefused: () => void): Promise<string> {
-  return session(s, 'Serveur SMTP', async (w) => {
+  return session(s, 'SMTP', async (w) => {
     guard(w, s, password);
     await smtpExpect(w, null, [220], 'Accueil du serveur');
     let ehlo = await smtpExpect(w, 'EHLO project-os.local', [250], 'Présentation (EHLO)');
@@ -971,7 +995,7 @@ function smtpSendSession(s: MailServer, password: MailAuth | null, m: OutgoingMa
 
 /** Test : liaison, présentation, identification ; aucun message envoyé. */
 export async function smtpProbe(s: MailServer, password: MailAuth | null): Promise<void> {
-  await session(s, 'Serveur SMTP', async (w) => {
+  await session(s, 'SMTP', async (w) => {
     guard(w, s, password);
     await smtpExpect(w, null, [220], 'Accueil du serveur');
     let ehlo = await smtpExpect(w, 'EHLO project-os.local', [250], 'Présentation (EHLO)');

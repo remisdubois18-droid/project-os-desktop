@@ -1,5 +1,5 @@
 /** Composants d'interface partagés (responsable : coordination). Les modules les réutilisent. */
-import { cloneElement, isValidElement, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { cloneElement, isValidElement, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref } from 'react';
 import type { ApiError } from '../api/client';
 import { retryOf } from '../api/read-failures';
 import { hasSlowReads, retrySlowReads, SLOW_READ_MS } from '../api/read-loop';
@@ -19,7 +19,7 @@ export function Button({
   className,
   atEdge = false,
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: 'sm'; atEdge?: boolean }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: 'sm'; atEdge?: boolean; ref?: Ref<HTMLButtonElement> }) {
   return <button type="button" className={['btn', `btn-${variant}`, size === 'sm' ? 'btn-sm' : '', className ?? ''].join(' ').trim()} {...rest} {...(atEdge ? { 'aria-disabled': true, 'data-edge': '', onClick: undefined } : {})} />;
 }
 
@@ -455,7 +455,7 @@ export function Modal({
     <div className="modal-backdrop" style={level > 0 ? { zIndex: 50 + level } : undefined} onMouseDown={(e) => e.target === e.currentTarget && e.detail < 2 && topModalIs(me) && !surUneNotification(e.clientX, e.clientY) && dismiss()}>
       <div className={`modal ${wide ? 'modal-wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={ref} tabIndex={-1}>
         <header className="modal-header">
-          <h2 id={titleId} ref={titleRef} tabIndex={startOnWindow ? -1 : undefined}>
+          <h2 id={titleId} className="modal-title" ref={titleRef} tabIndex={startOnWindow ? -1 : undefined}>
             {title}
           </h2>
           <button type="button" className="modal-close" aria-label="Fermer" onClick={dismiss}>

@@ -23,9 +23,9 @@ Les cartes sont rangées en groupes :
 Une carte dit l’état et la version, par exemple « Publiée · version 1.0.0 ». Elle montre aussi les étapes, le nombre de points de
 validation et le nombre de projets qui utilisent la méthode.
 
-### Chercher une méthode
+### Rechercher une méthode
 
-Écrivez un ou plusieurs mots dans **Chercher une méthode**, au-dessus des cartes. La recherche lit le nom, la description, les
+Écrivez un ou plusieurs mots dans **Rechercher une méthode**, au-dessus des cartes. La recherche lit le nom, la description, les
 étapes et les types d’éléments.
 
 **À savoir :** les accents et les majuscules ne comptent pas. Si vous écrivez plusieurs mots, la méthode doit les contenir tous.
@@ -868,7 +868,7 @@ Sous **À l’ouverture**, choisissez le point de départ de la vue. Chacun gard
 |---|---|---|
 | **Trier par** et **Ordre** | Liste, Galerie | Range les lignes |
 | **Regrouper par** | Liste, Galerie | Range les lignes par groupes |
-| **Masquer les éléments terminés ou annulés** | Liste, Galerie | Ne garde que les éléments ouverts |
+| **Masquer les terminés** | Liste, Galerie | Ne garde que les éléments ouverts : ni terminés, ni annulés |
 | **Lignes du tableau** | Kanban | Partage le tableau en lignes |
 | **Montrer seulement certains éléments** | Toutes | Applique une condition, par exemple « Criticité est égal à Forte » |
 | **Montrer seulement une période** | Toutes | Ne garde que les éléments dont la date tombe dans la période |

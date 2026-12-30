@@ -123,9 +123,9 @@ test('D-735 à D-739 : tous les modèles au même endroit', async () => {
   await expect(hub.locator('.studio-home-title')).toHaveText(['Accueillir un nouvel arrivant', 'Point du mois', 'Après une formation', 'Mode d’emploi']);
   await shot(page, 'd735-01-modeles');
   await sain('liste');
-  await hub.getByLabel('Chercher un modèle').fill('formation');
+  await hub.getByLabel('Rechercher un modèle').fill('formation');
   await expect(hub.locator('.studio-home-title')).toHaveText(['Après une formation']);
-  await hub.getByLabel('Chercher un modèle').fill('');
+  await hub.getByLabel('Rechercher un modèle').fill('');
   await hub.getByRole('button', { name: 'Page (1)' }).click();
   await expect(hub.locator('.studio-home-title')).toHaveText(['Mode d’emploi']);
   await hub.getByRole('button', { name: 'Tous (4)' }).click();
