@@ -32,6 +32,12 @@ export interface MissingLots {
   isGone: boolean;
 }
 
+/** Ce que cet ordinateur peut remettre si un fichier s'abîme (D-1213) : ses lots, et ceux d'un ordinateur parti. `to` : le dernier. */
+export interface MendableLots extends Omit<MissingLots, 'from'> {
+  to: number;
+  isOwn: boolean;
+}
+
 export interface OwnLots {
   /** Dernier lot écrit ici. */
   made: number;
@@ -69,7 +75,9 @@ export interface TeamLedger {
   /** Place perdue ou vidée (D-546) : ce qui y manque des autres, et que cet ordinateur peut remettre. */
   missing?(heads: readonly TeamHead[]): MissingLots[];
   /** Ces lots, tels que leur auteur les a signés, 32 Mo au plus ; vide : plus rien à remettre. */
-  resend?(lots: MissingLots): readonly Uint8Array[];
+  resend?(lots: Pick<MissingLots, 'scope' | 'deviceId' | 'from'>): readonly Uint8Array[];
+  /** Lots déposés que cet ordinateur saurait remettre à l'identique avec `resend`, hors de tout passage. */
+  mendable?(): MendableLots[];
 
   /**
    * Premier numéro à lire chez cet ordinateur ; `null` : rien (tout est reçu, portée inconnue ou sans clé, ordinateur retiré, cet ordinateur-ci).

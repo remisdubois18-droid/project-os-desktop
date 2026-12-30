@@ -21,6 +21,7 @@ import { deviceNamed, heldProblem } from './held';
 import { Incoming, receiveInParts } from './incoming';
 import type { InBase, TeamLedger } from './ledger';
 import { lookAtTeamPlace, storeTeamPlace, teamPlaceOf, type LookedPlace, type TeamPlaceSetting } from './place';
+import { Reread, REREAD_TIMES } from './reread';
 import { addressOf, isServerPlace, lookAtServer, readable, serverSetting, transportTo, type PlaceAt } from './places';
 import { serverProblem, TeamServerAway, teamServerRefusal } from './server/causes';
 import { teamDoor, type TeamDoor } from './server/door';
@@ -78,6 +79,7 @@ interface PassEnd {
   notice: Problem | null;
   /** Ordinateurs dont un envoi s'est lu abîmé. */
   damaged: ReadonlySet<string>;
+  heads: readonly TeamHead[];
 }
 type Problem = { kind: TeamProblemKind; message: string };
 /** Même certificat : même serveur, même données. Sans empreinte (`--sans-tls`), rien ne le prouve. */
@@ -152,6 +154,9 @@ export class TeamExchange {
   private noted = 0;
   /** Au dernier passage entier. */
   private damaged: ReadonlySet<string> = new Set();
+  private heads: readonly TeamHead[] = [];
+  /** Relecture de ce qui est déposé (D-1213) ; `null` : un serveur, ou pas encore de l'équipe. */
+  private reread: Reread | null = null;
   private said: { text: string; at: number } | null = null;
   private readonly unlisten: () => void;
 
@@ -188,6 +193,8 @@ export class TeamExchange {
       return;
     }
     this.transport = this.make(this.s, this.place, { ...who, deviceId: who.as ?? who.deviceId });
+    const { door } = who;
+    if (this.transport instanceof FolderTransport && door !== undefined && who.as == null) this.reread = new Reread(this.transport, who.ledger, { isKnown: (id) => id === who.deviceId || door.signKeyOf(id) !== null, isAdmin: door.isAdmin }, inBaseOf(this.s, this.stopped.signal), this.stopped.signal);
     this.unwatch = this.transport.watch(() => this.wake('any', 0));
     this.wake('any', EXCHANGE_TIMES.openMs);
   }
@@ -201,11 +208,12 @@ export class TeamExchange {
     this.timers = {};
     this.again = false;
     this.signs = new Map();
-    this.who = this.place = this.heard = this.transport = this.unwatch = this.pass = this.problem = this.said = this.lastOkAt = this.held = null;
+    this.who = this.place = this.heard = this.transport = this.reread = this.unwatch = this.pass = this.problem = this.said = this.lastOkAt = this.held = null;
     this.failures = this.unfinished = this.left = this.noted = this.signsAt = 0;
     this.losses = [];
     this.waited = { passes: 0, since: 0 };
     this.damaged = new Set();
+    this.heads = [];
   }
 
   dispose(): void {
@@ -241,6 +249,7 @@ export class TeamExchange {
       await this.pass;
       this.who?.ledger.lookAgain?.();
       await this.run();
+      if (this.failures === 0) await within(REREAD_TIMES.waitMs, async () => this.reread?.run(this.heads, 'mine'));
     });
     return this.view();
   }
@@ -371,13 +380,16 @@ export class TeamExchange {
     this.wake('any', 0);
   }
 
-  /** De quoi dire l'état du dossier (D-1042). `measure` : il est mesuré d'abord, `answerMs` au plus ; une panne laisse la mesure d'avant. */
-  async state(measure: boolean): Promise<{ place: 'folder' | 'server' | null; weights: ReturnType<FolderTransport['weights']>; damaged: ReadonlySet<string>; expected: number }> {
+  /** De quoi dire l'état du dossier (D-1042). `measure` : il est mesuré et relu d'abord, `answerMs` au plus ; une panne laisse la mesure d'avant. */
+  async state(measure: boolean): Promise<{ place: 'folder' | 'server' | null; weights: ReturnType<FolderTransport['weights']>; damaged: ReadonlySet<string>; rereadAt: string | null; expected: number }> {
     const { transport } = this;
     const folder = transport instanceof FolderTransport ? transport : null;
-    if (measure && folder !== null) await within(EXCHANGE_TIMES.answerMs, () => folder.weigh(this.stopped.signal).catch(() => undefined));
+    if (measure && folder !== null) await within(EXCHANGE_TIMES.answerMs, async () => {
+      await folder.weigh(this.stopped.signal).catch(() => undefined);
+      await this.reread?.run(this.heads, 'all');
+    });
     const place = this.place === null ? null : 'server' in this.place ? 'server' : 'folder';
-    return { place, weights: folder?.weights() ?? null, damaged: this.damaged, expected: this.who?.ledger.counts().files?.expected ?? 0 };
+    return { place, weights: folder?.weights() ?? null, damaged: new Set([...this.damaged, ...(this.reread?.damaged() ?? [])]), rereadAt: this.reread?.since(this.heads) ?? null, expected: this.who?.ledger.counts().files?.expected ?? 0 };
   }
 
   /** Dernier échange depuis l'ouverture qui n'a rien laissé en attente ; `null` : ce que les autres ont fait n'est pas tout connu ici. */
@@ -442,7 +454,7 @@ export class TeamExchange {
     if (transport === null || who === null) return Promise.resolve();
     this.pass ??= inBackground(async () => {
       const { signal } = this.stopped;
-      let done: PassEnd = { problem: null, unfinished: true, lost: false, missing: false, notice: null, damaged: this.damaged };
+      let done: PassEnd = { problem: null, unfinished: true, lost: false, missing: false, notice: null, damaged: this.damaged, heads: this.heads };
       let whole = true;
       this.again = false;
       this.incoming = undefined;
@@ -464,12 +476,14 @@ export class TeamExchange {
       this.unfinished = done.unfinished ? this.unfinished + 1 : 0;
       this.left = whole ? this.toSend() : 0;
       this.damaged = done.damaged;
+      this.heads = done.heads;
+      if (whole) void this.reread?.run(done.heads, 'due');
       if (done.problem === null) {
         this.lastOkAt = this.s.now();
         // Des lots manquent, attendent ou ne sont pas tous lus : cet ordinateur ne sait pas tout ce que les autres ont fait.
         this.heard = done.missing || done.notice !== null || who.ledger.counts().waiting > 0 ? null : this.lastOkAt;
         this.note(false);
-        const slow = this.stalled(who, done) ?? done.notice ?? elsewhere(who.ledger.gone?.() ?? null);
+        const slow = this.stalled(who, done) ?? done.notice ?? (this.reread?.isStuck(who.deviceId) ? STUCK : null) ?? elsewhere(who.ledger.gone?.() ?? null);
         if (slow === null) this.recover();
         else this.fail(slow);
       } else this.fail(done.problem);
@@ -541,6 +555,13 @@ export class TeamExchange {
   }
 }
 
+const inBaseOf = (s: WorkspaceSession, signal: AbortSignal): InBase => async (fn) => {
+  while (!s.isClosed && !signal.aborted && s.inBatch) await new Promise((done) => setTimeout(done, 100));
+  signal.throwIfAborted();
+  if (s.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', 'L’Espace de travail est fermé.');
+  return s.outsideOperation(fn);
+};
+
 /** Un passage. Rend la panne qui n'a pas empêché le reste ; lève celle qui l'a arrêté. */
 class Pass {
   private readonly ledger: TeamLedger;
@@ -562,6 +583,7 @@ class Pass {
     private readonly incoming: Incoming,
   ) {
     this.ledger = who.ledger;
+    this.local = inBaseOf(s, signal);
   }
 
   async run(): Promise<PassEnd> {
@@ -591,7 +613,7 @@ class Pass {
     // Le fichier d'un seul ordinateur : les lots, eux, sont passés.
     await this.unlessOneFile(async () => ledger.tend?.(transport, signal, local));
     const notice = transport instanceof FolderTransport ? transport.notice() : null;
-    return { lost: this.lost, missing: this.missing, notice: notice && problemOf(notice), problem: this.problem, unfinished: this.unfinished || stuck.size > 0, damaged: this.damaged };
+    return { lost: this.lost, missing: this.missing, notice: notice && problemOf(notice), problem: this.problem, unfinished: this.unfinished || stuck.size > 0, damaged: this.damaged, heads };
   }
 
   private async unlessOneFile(work: () => Promise<void>): Promise<void> {
@@ -604,12 +626,7 @@ class Pass {
     }
   }
 
-  private readonly local: InBase = async (fn) => {
-    while (!this.s.isClosed && !this.signal.aborted && this.s.inBatch) await new Promise((done) => setTimeout(done, 100));
-    this.signal.throwIfAborted();
-    if (this.s.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', 'L’Espace de travail est fermé.');
-    return this.s.outsideOperation(fn);
-  };
+  private readonly local: InBase;
 
   /** Lots d'un ordinateur, tranche par tranche. */
   private async take(head: TeamHead): Promise<void> {

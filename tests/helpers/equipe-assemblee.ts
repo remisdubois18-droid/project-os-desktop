@@ -8,6 +8,7 @@ import { idMark } from '../../src/backend/modules/team/changes/register';
 import { teamChangesOf } from '../../src/backend/modules/team/changes/service';
 import { EXCHANGE_TIMES } from '../../src/backend/modules/team/transport/exchange';
 import { TEAM_WATCH } from '../../src/backend/modules/team/transport/folder/transport';
+import { REREAD_TIMES } from '../../src/backend/modules/team/transport/reread';
 import type { WorkspaceSession } from '../../src/backend/workspace/session';
 import { TEAM_LIMITS } from '../../src/core/contracts/team';
 import { setIdMaker } from '../../src/core/domain/ids';
@@ -69,6 +70,7 @@ export class Ordinateur {
 
 const TEMPS = { ...EXCHANGE_TIMES };
 const ECOUTE = { ...TEAM_WATCH };
+const RELECTURE = { ...REREAD_TIMES };
 const TAILLES = { ...TEAM_LIMITS };
 export let env: TestEnv;
 /** Le dossier partagé. */
@@ -152,6 +154,8 @@ export function equipeAssemblee(avant: () => void = () => undefined): void {
     avant();
     Object.assign(EXCHANGE_TIMES, { soonMs: 3_600_000, againMs: 3_600_000, openMs: 3_600_000, retryMs: 3_600_000, retryAtMostMs: 3_600_000, answerMs: 60_000, closeMs: 60_000 });
     TEAM_WATCH.everyMs = 3_600_000;
+    // Un passage demandé attend la relecture qu'il lance : elle ne court pas encore pendant la suite de l'essai.
+    REREAD_TIMES.waitMs = 60_000;
     env = testEnv();
     dossier = join(env.root, 'partage');
     mkdirSync(dossier);
@@ -162,6 +166,7 @@ export function equipeAssemblee(avant: () => void = () => undefined): void {
   afterEach(() => {
     Object.assign(EXCHANGE_TIMES, TEMPS);
     Object.assign(TEAM_WATCH, ECOUTE);
+    Object.assign(REREAD_TIMES, RELECTURE);
     Object.assign(TEAM_LIMITS, TAILLES);
     setIdMaker(null);
     env.cleanup();
