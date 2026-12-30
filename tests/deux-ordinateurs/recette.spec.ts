@@ -14,7 +14,7 @@ import type { DocumentDetail, DocumentSummary } from '../../src/core/contracts/a
 import type { TeamActiveView, TeamExchangeView, TeamOverview, TeamProjectView } from '../../src/core/contracts/api/team';
 import type { TeamReviewView } from '../../src/core/contracts/api/team-review';
 import type { Item } from '../../src/core/contracts/entities';
-import { arretBrutal, choisirRacinesEssaiEmpaquete, ensureTestVault } from '../e2e/app';
+import { arretBrutal, choisirRacinesEssaiEmpaquete, ensureTestVault, menuComplet } from '../e2e/app';
 import { rubrique } from '../e2e/helpers/espaces';
 import { appelPont } from '../e2e/helpers/pont';
 
@@ -70,6 +70,8 @@ async function lancer(): Promise<void> {
   await page.waitForLoadState('domcontentloaded');
   await choisirRacinesEssaiEmpaquete(app);
   await app.evaluate(({ dialog }, choisi) => void Object.assign(dialog, { showOpenDialog: async () => ({ canceled: false, filePaths: [choisi] }) }), DOSSIER);
+  // Menu groupé au départ depuis la 0.10.6 (D-885) : la recette lit chaque rubrique à son nom.
+  await menuComplet(page);
 }
 async function rouvrir(): Promise<void> {
   await lancer();
