@@ -5,12 +5,14 @@ import './couches.css';
 // Police de l'interface (Inter, OFL-1.1, D-374).
 import '@fontsource-variable/inter/wght.css';
 import { App } from './App';
+import { keepAltFromMenu } from './shell/alt-menu';
 import { installTheme } from './shell/theme';
 import { installTextSize } from './shell/text-size';
 import { ErrorBoundary } from './components/error-boundary';
 
 installTheme();
 installTextSize();
+keepAltFromMenu(window);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

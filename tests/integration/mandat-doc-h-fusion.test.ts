@@ -57,7 +57,7 @@ async function generatePv(): Promise<string> {
 }
 
 const fieldIndex = (blocks: NativeBlock[], label: string) => blocks.findIndex((b) => b.kind === 'field' && b.label === label);
-const reservesIndex = (blocks: NativeBlock[]) => blocks.flatMap((b, i) => (b.kind === 'table' ? [i] : []))[1]!;
+const reservesIndex = (blocks: NativeBlock[]) => blocks.flatMap((b, i) => (b.kind === 'table' ? [i] : []))[2]!;
 const keepAll = (blocks: NativeBlock[]): NativeEditBlock[] => blocks.map((_, i) => ({ kind: 'keep', from: i }));
 const setField = (blocks: NativeBlock[], label: string, text: string): NativeBlock[] => blocks.map((b) => (b.kind === 'field' && b.label === label ? { ...b, text } : b));
 

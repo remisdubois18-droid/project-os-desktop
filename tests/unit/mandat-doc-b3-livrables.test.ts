@@ -83,7 +83,7 @@ describe('Doc-B3 — source « À rédiger dans le document » et tableau à rem
     expect(built.model.scalars.contexte).toEqual({ text: null, label: 'À rédiger dans le document', empty: 'mark' });
     expect(Object.keys(built.values)).toEqual(['nom']);
     expect(built.missing).toEqual([{ slot: 'contexte', rowKey: null, column: null, label: 'À rédiger dans le document', reason: 'À rédiger dans le document' }]);
-    expect(built.model.lists.reserves_suivies).toEqual({ label: 'Tableau à remplir dans le document', rows: [] });
+    expect(built.model.lists.reserves_suivies).toEqual({ label: 'Tableau à remplir dans le document', rows: [], toFill: true });
     expect(built.rows.reserves_suivies).toEqual([]);
   });
 
