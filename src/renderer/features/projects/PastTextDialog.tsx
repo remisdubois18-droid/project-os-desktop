@@ -17,7 +17,7 @@ interface Now {
 }
 
 const GONE = 'Ce point n’est plus à l’ordre du jour : son texte se lit ici, il ne se remet plus.';
-const UNSAVED = 'Ce champ a une saisie qui n’est pas encore enregistrée. Fermez cette fenêtre et terminez-la d’abord : elle serait perdue.';
+const UNSAVED = 'Ce champ a une saisie pas encore enregistrée, que la reprise effacerait. Fermez cette fenêtre et terminez-la d’abord.';
 const CLOSED = 'Cette réunion ne se modifie plus : le texte se lit ici, il ne se remet plus.';
 
 async function readNow(place: TextPlace): Promise<Now> {
@@ -90,7 +90,7 @@ export function PastTextDialog({ past, when, now: open, isUnsaved = false, onTak
       </div>
       {now && (
         <p className={hasMoved ? 'small' : 'muted small'} role="status">
-          {now.closed ?? (isSame ? 'C’est déjà le texte d’aujourd’hui.' : `${hasMoved ? 'Le texte d’aujourd’hui vient de changer. ' : ''}Il remplacera le texte d’aujourd’hui, qui reste dans l’Historique.`)}
+          {now.closed ?? (isSame ? 'C’est déjà le texte d’aujourd’hui.' : hasMoved ? 'Le texte d’aujourd’hui vient de changer. Celui que vous lisez ici le remplacera. L’autre reste dans l’Historique.' : 'Il remplacera le texte d’aujourd’hui, qui reste dans l’Historique.')}
         </p>
       )}
     </Modal>
