@@ -332,7 +332,7 @@ export function MyWorkPage() {
   // Temps libre (D-1100) : les réunions où la personne participe, quelle que soit l'étendue affichée ; sans nom connu, toutes.
   const attended = loaded && (loaded.me ? scopeWork(loaded, 'mine') : loaded);
   const follows = day.data?.follows ?? [];
-  const plan = w && all && attended && day.data && <DayPlan work={w} whole={all} attended={attended} day={day.data} people={people.data?.people.map((p) => p.name) ?? []} onOpen={openItem} />;
+  const plan = w && all && attended && day.data && <DayPlan work={w} whole={all} everything={scope === 'all'} attended={attended} day={day.data} people={people.data?.people.map((p) => p.name) ?? []} onOpen={openItem} />;
 
   const render: Record<string, () => ReactNode> = {
     // D-454 (audit de simplicité, « Ma journée ») et ERG-15 : retards et jour même sous « À faire aujourd’hui », puis « Plus tard cette
@@ -374,7 +374,7 @@ export function MyWorkPage() {
                     className="link-button"
                     onClick={() => openMeeting(p.project.id, m.item.id)}
                   >
-                    <MeetingTime hours={m.hours} />
+                    <MeetingTime hours={m.hours} away={m.away} />
                     <span className="ref">{qualifiedRef(p.project, m.item.ref)}</span> {m.item.title}
                   </button>
                   {w?.today === m.date && <strong className="my-work-when">Aujourd’hui</strong>}

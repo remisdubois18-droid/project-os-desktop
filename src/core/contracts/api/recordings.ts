@@ -303,6 +303,8 @@ export const recordingsParams = {
   'recordings.abortCapture': z.strictObject({ captureId: idSchema }),
   /** Captures d'une réunion (en cours, interrompues, terminées). */
   'recordings.captures': z.strictObject({ meetingId: idSchema }),
+  /** Enregistrements coupés par un arrêt de l'application, dont le son peut être gardé, toutes réunions comprises (D-1258). */
+  'recordings.cutCaptures': noParams,
   /**
    * Test du micro avant la séance (mandat D-288, tranche r3-micro ; RD-1b ; décision D-304 du propriétaire) : **sans
    * accord d'enregistrement**, car rien n'est enregistré ni envoyé. `start` arme le micro du poste pour un test neuf,
@@ -521,6 +523,8 @@ export interface SendPreview {
   dataSent: string[];
   url: string;
   maxUploadBytes: number;
+  /** Faux : ce modèle rend le texte sans les heures des passages (D-1255). */
+  timed: boolean;
   fingerprint: string;
 }
 
@@ -567,6 +571,16 @@ export interface CaptureSummary {
    * session précédente (la source n'est pas gardée en base : le journal la dit, au démarrage et à la conservation).
    */
   audioSource?: CaptureAudioSource;
+}
+
+/** Enregistrement coupé qui attend une décision : garder ce qui est écrit, ou non. */
+export interface CutCapture {
+  id: string;
+  projectId: string;
+  meetingId: string;
+  title: string;
+  startedAt: string;
+  seconds: number;
 }
 
 export interface CaptureStarted extends CaptureSummary {
@@ -680,6 +694,7 @@ export interface RecordingsResults {
   'recordings.stopCapture': RecordingSummary;
   'recordings.abortCapture': CaptureSummary;
   'recordings.captures': CaptureSummary[];
+  'recordings.cutCaptures': CutCapture[];
   'recordings.testMicrophone': MicrophoneTestState;
   'recordings.dictation': { dictationId: string; until: string };
   'recordings.recoverCapture': CaptureSummary;

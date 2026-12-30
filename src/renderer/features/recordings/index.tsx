@@ -7,6 +7,7 @@
 import { call } from '../../api/client';
 import type { FeatureModule } from '../types';
 import { decodeAudioToWav } from './decodeAudio';
+import { CutRecordingHere, CutRecordingsBanner } from './CutRecordings';
 import { RecordingBanner } from './RecordingBanner';
 // Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
 const MeetingPreparationChecks = lazyScreen(() => import('./MeetingPreparationChecks'), 'MeetingPreparationChecks');
@@ -23,10 +24,16 @@ export const recordingsFeature: FeatureModule = {
   sections: [{ key: 'recordings', label: 'Enregistrements', order: 17, render: () => <RecordingsPage /> }],
   projectTabs: [],
   // Témoin de l'enregistrement sur tout écran (G-reunions-1) : jamais chargé à la demande, rien ne s'enregistre sans lui.
-  moduleBanners: [{ key: 'recording-live', order: 1, render: () => <RecordingBanner /> }],
+  moduleBanners: [
+    { key: 'recording-live', order: 1, render: () => <RecordingBanner /> },
+    { key: 'recording-cut', order: 3, render: () => <CutRecordingsBanner /> },
+  ],
   // Panneau « Transcription » : prend la place de l'ancien panneau « Enregistrement » (même clé, même ordre) ; la capture du
   // micro en est l'étape « Source » (variante intégrée de `MeetingRecordingPanel`).
-  meetingPanels: [{ key: 'recordings', order: 10, render: (ctx) => <TranscriptionPanel ctx={ctx} /> }],
+  meetingPanels: [
+    { key: 'recording-cut', order: 1, top: true, render: (ctx) => <CutRecordingHere meetingId={ctx.meetingId} /> },
+    { key: 'recordings', order: 10, render: (ctx) => <TranscriptionPanel ctx={ctx} /> },
+  ],
   // Mandat D-288, r3-avant (RD-1b ; relance 1, R0) : encart du bloc « Avant la séance » (test du micro, moteur, notice et accord).
   meetingPreparationPanels: [{ key: 'recordings-preparation', order: 10, render: (ctx) => <MeetingPreparationChecks ctx={ctx} /> }],
   // Mandat D-288, r2-source (RD-3a, D-300) : la même chaîne que « Transcrire », pour le bloc de clôture de la réunion

@@ -9,11 +9,11 @@ import type { ProjectSummary } from '../../../core/contracts/entities';
 import type { StateCategory } from '../../../core/contracts/method';
 import { addDays, formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { searchFold } from '../../../core/domain/search-text';
+import { hoursWithHere } from '../../../core/meetings/here';
 import { compareSummaries } from '../../../core/meetings/order';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { ensureLatest, loadGenerations } from '../../api/load-generations';
-import { meetingHoursText } from '../../components/MeetingTime';
 import { Badge, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { plural } from '../../components/text';
 import { useNavigation } from '../../shell/navigation';
@@ -170,7 +170,7 @@ export function AllMeetingsPage({ initialPeriod = 'week' }: { initialPeriod?: Pe
             <tbody>
               {rows.map((r) => (
                 <tr key={r.meeting.item.id} data-item-ref={r.meeting.item.ref} data-project={r.project.name}>
-                  <td>{r.meeting.date ? [formatDateFr(r.meeting.date), meetingHoursText(r.meeting.hours)].filter(Boolean).join(', ') : 'Sans date'}</td>
+                  <td>{r.meeting.date ? [formatDateFr(r.meeting.date), r.meeting.hours ? hoursWithHere(r.meeting.date, r.meeting.hours) : ''].filter(Boolean).join(', ') : 'Sans date'}</td>
                   <td>
                     <button type="button" className="link-button" onClick={() => open(r)}>
                       <span className="ref">{r.meeting.item.ref}</span> {r.meeting.item.title}

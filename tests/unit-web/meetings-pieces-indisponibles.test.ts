@@ -74,7 +74,11 @@ function detail(attachments: Attachment[], editable = true): MeetingDetail {
 
 /** Rendu de la section « Tenue » avec les pièces données (fournisseur de toasts exigé par `useRunner`). */
 function render(attachments: Attachment[], editable = true): string {
-  return renderToStaticMarkup(createElement(ToastProvider, null, createElement(SessionPanel, { detail: detail(attachments, editable), ctx, onRefresh: () => undefined })));
+  const html = renderToStaticMarkup(createElement(ToastProvider, null, createElement(SessionPanel, { detail: detail(attachments, editable), ctx, onRefresh: () => undefined })));
+  // La section des pièces seule : le champ de notes a ses propres boutons « Annuler » et « Rétablir » (D-1261).
+  const from = html.indexOf('aria-labelledby="meetings-att-h"');
+  expect(from).toBeGreaterThan(-1);
+  return html.slice(from, html.indexOf('</section>', from));
 }
 
 describe('état du fichier d’une pièce jointe, par ligne (REP-20261009-2130)', () => {

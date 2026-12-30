@@ -8,13 +8,13 @@ import { compareSummaries } from '../../../core/meetings/order';
 import { dayInWords, weekdayOf } from '../../components/dates';
 import { MeetingTime } from '../../components/MeetingTime';
 import { plural } from '../../components/text';
-import type { MeetingSummary } from '../../../core/contracts/api/meetings';
+import type { MeetingHere } from '../../../core/meetings/here';
 import { weekDays, workRows, type MyWork, type MyWorkRow, type ProjectWork } from './data';
 
 export interface WeekDay {
   date: string;
   due: MyWorkRow[];
-  meetings: { p: ProjectWork; m: MeetingSummary }[];
+  meetings: { p: ProjectWork; m: MeetingHere }[];
   off: boolean;
 }
 
@@ -89,7 +89,7 @@ export function WeekStrip({
               {open.meetings.map(({ p, m }) => (
                 <li key={m.item.id} className="cockpit-entry">
                   <button type="button" className="link-button" onClick={() => onMeeting(p.project.id, m.item.id)}>
-                    <MeetingTime hours={m.hours} />
+                    <MeetingTime hours={m.hours} away={m.away} />
                     <span className="ref">{qualifiedRef(p.project, m.item.ref)}</span> {m.item.title}
                   </button>
                   <span className="small muted">Réunion · {p.project.name}</span>

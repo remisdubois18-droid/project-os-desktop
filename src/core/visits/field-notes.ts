@@ -12,7 +12,7 @@ import { findType } from '../domain/method-model';
 import { isCleanText } from '../domain/project-file';
 import { isPending, visitsOverview } from './compute';
 import type { VisitsConfig } from './config';
-import { GRID_POINT_CHARS, GRID_POINTS_MAX, pointKey, pointText, POINT_STATES, readGrid, writeGrid, type GridPoint, type PointState } from './grid';
+import { GRID_POINT_CHARS, GRID_POINTS_MAX, pointKey, pointLabels, pointText, POINT_STATES, readGrid, writeGrid, type GridPoint, type PointState } from './grid';
 
 export const FIELD_NOTES_FORMAT = 'project-os/notes-de-visite';
 export const FIELD_NOTES_VERSION = 1;
@@ -114,12 +114,14 @@ export function fieldSheet(def: MethodDefinition, config: VisitsConfig, items: r
   const place = fieldOf(def, r.typeKey, r.placeField);
   const company = fieldOf(def, r.typeKey, r.companyField);
   const long = fieldOf(def, v!.typeKey, v!.notesField)?.type === 'longtext';
+  const grid = long && visit?.notes ? readGrid(visit.notes).points : [];
+  const labels = pointLabels(grid);
   const open = withOpen ? o.reserves.filter(isPending) : [];
   return {
     projectId: project.id,
     projectName: project.name,
     visit: visit && { id: visit.id, ref: visit.ref, title: visit.title, date: visit.date, place: visit.place },
-    points: long && visit?.notes ? readGrid(visit.notes).points.filter((p) => p.text.length <= GRID_POINT_CHARS).slice(0, GRID_POINTS_MAX) : [],
+    points: grid.flatMap((p, n) => (p.text.length <= GRID_POINT_CHARS ? [{ ...p, text: labels[n]! }] : [])).slice(0, GRID_POINTS_MAX),
     asks: { place: !!place, company: !!company, reservePhotos: !!r.photosField, visitPhotos: !!v!.photosField, notes: long },
     places: offered(place, items, [visit?.place ?? null, ...o.reserves.map((x) => x.place)]),
     companies: offered(company, items, o.reserves.map((x) => x.company)),
@@ -250,10 +252,12 @@ export function planFieldNotes(def: MethodDefinition, config: VisitsConfig, item
   const long = field?.type === 'longtext';
   const old = long && typeof item?.fields[field.key] === 'string' ? (item.fields[field.key] as string) : '';
   const grid = readGrid(old).points;
+  const labels = pointLabels(grid);
   const points = long ? file.points.flatMap((p): PlannedPoint[] => {
     if (before.points.get(noteMark(pointKey(p.text))) === p.state) return [];
-    const now = grid.find((g) => same(g.text, p.text));
-    return now?.state === p.state ? [] : [{ text: now?.text ?? pointText(p.text), from: now?.state ?? null, to: p.state }];
+    const at = labels.findIndex((l) => same(l, p.text));
+    const now = grid[at];
+    return now?.state === p.state ? [] : [{ text: labels[at] ?? pointText(p.text), from: now?.state ?? null, to: p.state }];
   }) : [];
   if (grid.length + points.filter((p) => p.from === null).length > GRID_POINTS_MAX) problems.push(`Une grille tient ${GRID_POINTS_MAX} points au plus.`);
   // Une ligne n'est écartée que si ces mêmes notes l'ont déjà apportée : la même phrase, écrite par quelqu'un d'autre, ne la fait pas perdre.
@@ -266,7 +270,7 @@ export function planFieldNotes(def: MethodDefinition, config: VisitsConfig, item
     else lines.push(noteMark(l.trim()));
     return at < 0;
   }).join('\n').trim();
-  const next = [...grid.map((g) => ({ ...g, state: points.find((p) => p.from !== null && p.text === g.text)?.to ?? g.state })), ...points.filter((p) => p.from === null).map((p) => ({ text: p.text, state: p.to }))];
+  const next = [...grid.map((g, n) => ({ ...g, state: points.find((p) => p.from !== null && p.text === labels[n])?.to ?? g.state })), ...points.filter((p) => p.from === null).map((p) => ({ text: p.text, state: p.to }))];
   // Les lignes notées s'ajoutent avant la grille refaite : la grille est ensuite retrouvée à sa place.
   const base = points.length > 0 ? writeGrid(old, next) : old;
   const written = [base.trimEnd(), notes].filter((t) => t.trim()).join('\n\n');
@@ -275,6 +279,8 @@ export function planFieldNotes(def: MethodDefinition, config: VisitsConfig, item
   const shown = new Set(v?.photosField && item ? fileLinks(item.fields[v.photosField]).map(fileLinkName) : []);
   const day = file.date ?? today;
   const visitText = noteMark(JSON.stringify([file.title, file.date]));
+  // Sans objet, avec la même date : la seconde page n'a rien changé, elle ne dit simplement pas l'objet.
+  const silent = file.title === '' && (file.date === null || file.date === line?.date);
   return {
     visit: { id: visitId, ref: item?.ref ?? null, title: item?.title ?? (file.title || `Visite du ${day.split('-').reverse().join('/')}`), date: item ? (line?.date ?? null) : day },
     reserves,
@@ -282,7 +288,7 @@ export function planFieldNotes(def: MethodDefinition, config: VisitsConfig, item
     notes,
     written: long && (points.length > 0 || notes) ? written : null,
     visitPhotos: v?.photosField ? file.photos.filter((p) => !before.photos.has(p.id) && !shown.has(fieldPhotoName(p.id))).length : 0,
-    renamed: file.visitId === null && before.visitId !== null && before.texts.get('visit') !== visitText ? [file.title, file.date?.split('-').reverse().join('/')].filter(Boolean).join(', ') : null,
+    renamed: file.visitId === null && before.visitId !== null && before.texts.get('visit') !== visitText && !silent ? [file.title, file.date?.split('-').reverse().join('/')].filter(Boolean).join(', ') : null,
     marks: {
       lines,
       points: Object.fromEntries(file.points.map((p) => [noteMark(pointKey(p.text)), p.state])),

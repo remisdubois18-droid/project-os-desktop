@@ -76,7 +76,7 @@ Inscrivez la réunion dans le projet : vous pourrez ensuite la préparer, la ten
 | **Répétition** | Créer d’un coup une série de réunions : voir « Une réunion qui se répète ». |
 | **Type de réunion** | Choisir les sections du compte rendu et, selon la méthode, un premier ordre du jour. |
 | **Modalité** | **En salle**, **À distance** ou **Hybride**. |
-| **Lien d’accès** | Coller le lien de la visioconférence. Il doit commencer par `https://` ou `http://`. |
+| **Lien d’accès** | Coller le lien de la visioconférence. Sans `https://` au début, Project OS l’ajoute. |
 
 **Choisir une réunion prévue par la méthode.** Si la méthode du projet en prévoit, la liste **Réunion prévue par la méthode** les
 propose. La réunion choisie est créée une seule fois, avec son titre, son type et son étape. Donnez-lui ensuite ses heures dans
@@ -308,6 +308,9 @@ les notes** les enregistre tout de suite. Après un arrêt brutal, **Reprendre l
 
 **Listes et cases.** Trois boutons au-dessus du champ font une liste, une liste numérotée ou des cases à cocher. **Entrée** continue la
 liste, et une seconde fois **Entrée** la termine. Les cases se cochent sous le texte ; le compte rendu les reprend.
+
+**Annuler une saisie.** Les deux flèches au-dessus du champ, ou Ctrl + Z et Ctrl + Y, défont et refont vos changements dans ce champ.
+Une liste posée par un bouton se défait aussi.
 
 **Si une autre personne change les mêmes notes**, les deux textes sont réunis et l’écran vous demande de les relire.
 
@@ -853,7 +856,11 @@ Le son apparaît alors sous **Enregistrements de la réunion**. **Abandonner** a
 - Arrêtez le test avant de démarrer l’enregistrement.
 - Le son reste sur votre poste, chiffré dans l’Espace de travail.
 
-**Retrouver un enregistrement coupé.** Rouvrez la réunion. Le panneau vous propose de garder ce qui a été capté :
+**Retrouver un enregistrement coupé.** Si l’application s’est fermée pendant l’enregistrement, un bandeau le dit dès la réouverture,
+sur tous les écrans. **Garder ce son** range dans la réunion ce qui a été capté. **Plus tard** ferme le bandeau jusqu’à la prochaine
+ouverture : il s’affiche alors en haut de la réunion concernée.
+
+Le panneau d’enregistrement de la réunion permet aussi de le supprimer :
 
 | Ce que dit le panneau | Ce que vous faites |
 |---|---|
@@ -895,8 +902,8 @@ Vous avez déjà le son de la réunion ? Ajoutez-le.
 **À savoir :**
 
 - Formats acceptés : .wav, .mp3, .m4a, .aac, .ogg, .oga, .opus, .webm, .flac et .mp4, 500 Mo au plus. Une vidéo est gardée entière, image comprise ; seul son son est transcrit.
-- Un fichier de plus de 100 Mo se garde, mais ne peut pas être transcrit.
-- Les vidéos .mp4 de Teams ou de Zoom s’importent telles quelles. Trop lourde pour être transcrite, une vidéo se convertit d’abord en .mp3 avec un autre logiciel.
+- Un service de transcription en ligne accepte 100 Mo au plus, et OpenAI moins de 25 Mo. La transcription sur ce poste n’a pas cette limite.
+- Les vidéos .mp4 de Teams ou de Zoom s’importent telles quelles. Trop lourde pour un service en ligne, une vidéo se convertit d’abord en .mp3 avec un autre logiciel.
 
 ### Importer la transcription d’une séance organisée par un tiers
 
@@ -1077,6 +1084,8 @@ Si vous avez activé un service de transcription dans **Services d’IA**, vous 
 
 - La voix part telle quelle : les noms prononcés ne peuvent pas être masqués.
 - Un envoi parti ne peut plus être arrêté.
+- Chaque service a sa limite : OpenAI n’accepte que les fichiers de moins de 25 Mo. L’écran vous le dit avant l’envoi.
+- Certains modèles rendent le texte sans les heures. Le son se lit toujours, mais le texte n’est pas découpé par passage.
 - Le [chapitre 12](12-connecteurs-assistants.md) explique comment activer un service.
 
 ### Ne pas garder le son
@@ -1112,7 +1121,7 @@ La transcription d’une longue réunion demande du temps et de la mémoire.
 |---|---|
 | 1 h ou plus | L’écran prévient que ce sera long. Gardez l’application ouverte. |
 | 2 h ou plus | La mémoire du poste peut manquer. Deux enregistrements plus courts sont plus sûrs. |
-| Plus de 4 h, ou plus de 100 Mo | La transcription est refusée. Il faut des enregistrements plus courts. |
+| Plus de 4 h | La transcription est refusée. Il faut des enregistrements plus courts. |
 
 **À savoir :**
 

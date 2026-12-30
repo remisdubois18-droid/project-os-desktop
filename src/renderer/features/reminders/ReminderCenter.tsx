@@ -92,7 +92,7 @@ function ReminderGroups({ reminders, onOpen, level: Title = 'h3', others = false
             {g.lines.map((l) => (
               <li key={`${l.group}:${l.itemId ?? l.phaseKey}`}>
                 <button type="button" className="reminders-line" data-reminder-ref={l.ref ?? undefined} onClick={() => onOpen(lineRoute(l))}>
-                  <MeetingTime hours={l.hours} />
+                  <MeetingTime hours={l.hours} date={l.date} />
                   {l.ref && <span className="ref">{codedRef(l, l.ref)}</span>}
                   {l.title}
                   {l.blocked && <BlockedTag label="Bloqué" />}
