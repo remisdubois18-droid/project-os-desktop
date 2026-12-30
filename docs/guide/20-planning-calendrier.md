@@ -25,7 +25,8 @@ Ce chapitre décrit la frise, puis le calendrier. Le Gantt, le réseau, l’affi
 
 ## Lire la frise
 
-La frise dessine une ligne par élément, sous un calendrier qui défile. Elle s’ouvre sur aujourd’hui.
+La frise dessine une ligne par élément, sous un calendrier qui défile.
+Elle s’ouvre sur aujourd’hui, ou sur la tâche la plus proche si rien n’est prévu à cette période.
 
 ![La frise par semaine : une ligne par tâche, un retard, aujourd’hui](images/img-frise.webp)
 
@@ -661,6 +662,7 @@ Vous y déplacez les cases, puis vous l’exportez en PDF, en image ou pour Visi
 - Les cases se rangent seules. Pour les placer à la main, gardez le réseau comme schéma.
 - Le schéma gardé ne reçoit pas les liens ajoutés ensuite.
 - Le type et le décalage d’un lien se règlent dans la liste sous le dessin, avec **Changer…**.
+- Au-delà de 200 lignes, la suite de la liste s’écrit quand vous descendez, ou avec **Afficher plus de lignes**.
 - Au clavier, tout se fait dans cette liste. Les éléments sans date sont dessous, dans **Non planifiés**, avec leurs liens.
 
 ## Le plan de l’équipe
@@ -687,6 +689,7 @@ Cliquez une tâche pour ouvrir sa fiche. Aucun réglage n’est nécessaire.
 Les réglages sont au-dessus des lignes :
 
 - Les boutons ‹ et › reculent ou avancent d’une semaine. **Aujourd’hui** revient au jour courant.
+- Si rien n’est prévu sur la période, l’écran donne la date de la tâche la plus proche, avec un bouton pour y aller.
 - La durée affichée est de 2, 4 ou 8 semaines.
 - **Autres projets** ajoute les tâches de ces personnes dans les autres projets en cours. Elles se changent dans leur projet.
 - **Personnes sans tâche** ajoute les autres personnes de votre liste.

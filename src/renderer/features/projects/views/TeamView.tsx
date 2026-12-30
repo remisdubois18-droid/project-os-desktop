@@ -10,6 +10,7 @@ import { dayLongName, shiftWeeks, weekOf } from '../../../../core/domain/calenda
 import { dayNumber, formatDateFr, toIsoDate } from '../../../../core/domain/dates';
 import { everyTypeWritable } from '../../../../core/domain/project-writable';
 import { findState, findWorkflow } from '../../../../core/domain/method-model';
+import { nearestPlanned } from '../../../../core/domain/plan-opening';
 import { planTasks, teamPlan, type TeamRow, type TeamTask } from '../../../../core/domain/team-plan';
 import { assigneeOf } from '../../../../core/reminders/compute';
 import { useQuery } from '../../../api/hooks';
@@ -24,7 +25,9 @@ import type { ProjectContext, ViewExportScope } from '../../types';
 import { useCalendarMove } from '../calendar-move/use-calendar-move';
 import { shiftDays } from '../gantt/gantt-dates';
 import { ExportScopePublisher } from './export-scope-publisher';
+import { FilterHidesAll, ViewHidesAll, filterEmptiesPlanning } from './FilterHidesAll';
 import { ArchiveMention } from './KanbanArchivePanel';
+import { FILTER_EMPTY_PLANNING, VIEW_EMPTY_DATED } from './kanban-filter-messages';
 import { KanbanFilterBar } from './KanbanFilterBar';
 import * as T from './team-messages';
 import { readOtherTasks, type OtherTask } from './team-others';
@@ -78,6 +81,10 @@ export function TeamView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
     const own = tasks.filter((t) => t.person === person);
     return { blocked: own.filter((t) => blocked.has(t.id)).length, late: own.filter((t) => late.has(t.id) && !blocked.has(t.id)).length };
   };
+  // Période vide : dire où sont les tâches les plus proches plutôt que « aucune date », qui serait faux (D-1242).
+  const nearest = rows.some((r) => r.bars.length > 0) ? null : nearestPlanned(tasks, isos[0]!, isos[isos.length - 1]!);
+  const planned = useMemo(() => (rows.length === 0 ? new Set(planTasks(def, viewItems, viewItems).tasks.map((t) => t.id)) : null), [rows.length, def, viewItems]);
+  const isPlanned = (i: Item) => planned?.has(i.id) ?? true;
   const exportScope = useMemo<ViewExportScope>(
     () => ({ total: viewItems.length, shownIds: filter.kept.map((i) => i.id), filterActive: filter.narrowed, byView: filter.byView, archived: filter.archived, undated }),
     [viewItems, filter.kept, filter.narrowed, filter.byView, filter.archived, undated],
@@ -182,8 +189,22 @@ export function TeamView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
         {undated > 0 && <span className="muted small">{T.undatedText(undated)}</span>}
       </div>
       {others.failed ? <p role="alert">{T.OTHERS_UNREAD}</p> : others.data && others.data.unread > 0 && <p role="alert">{T.othersUnreadText(others.data.unread)}</p>}
+      {nearest && (
+        <p className="muted" data-testid="team-nothing-here">
+          <span role="status">{T.nothingHereText(nearest)}</span>{' '}
+          <Button size="sm" onClick={() => set({ anchor: nearest.date })}>
+            {T.goThereText(nearest)}
+          </Button>
+        </p>
+      )}
       {rows.length === 0 ? (
-        <p className="muted">{T.EMPTY}</p>
+        nearest ? null : filter.viewEmpties(isPlanned) ? (
+          <ViewHidesAll text={VIEW_EMPTY_DATED} condition={filter.barProps.condition} />
+        ) : filterEmptiesPlanning({ active: filter.active, total: filter.allowed.length, kept: filter.kept.length, hasDated: filter.allowed.some(isPlanned) }) ? (
+          <FilterHidesAll text={FILTER_EMPTY_PLANNING} />
+        ) : (
+          <p className="muted">{T.EMPTY}</p>
+        )
       ) : (
         <div className="team-plan" role="region" aria-label={T.TEAM_REGION} data-weeks={display.weeks}>
           <div className="team-plan-row team-head" aria-hidden="true">
