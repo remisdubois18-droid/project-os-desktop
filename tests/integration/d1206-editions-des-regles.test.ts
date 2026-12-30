@@ -101,9 +101,15 @@ describe('avec une équipe d’avant', () => {
       const { code } = await ana.call('team.invite', { who: { kind: 'new', name: 'Dan', personId: null, admin: true } });
       await passe(ana);
       await dan.call('team.join', { code, deviceLabel: 'Poste Dan', folderPath: copie });
-      for (const o of [dan, ana, dan]) (await o.echange(), synchronise());
+      const echange = async (...qui: Ordinateur[]): Promise<void> => {
+        for (const o of qui) {
+          await o.echange();
+          synchronise();
+        }
+      };
+      await echange(dan, ana, dan);
       await ana.call('team.answerRequest', { requestId: (await ana.equipe()).requests[0]!.id, accept: true });
-      for (const o of [ana, dan, dan]) (await o.echange(), synchronise());
+      await echange(ana, dan, dan);
       await passe(bo, ana, dan);
       await dan.call('workspace.close');
       await bo.call('suppliers.add', { ...vide, name: 'Sud', phone: '01' });
