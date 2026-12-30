@@ -11,7 +11,7 @@ import { MoreButton, SLICE, sliceWith } from '../../components/slices';
 import { plural } from '../../components/text';
 import { Badge, Button, EmptyState } from '../../components/ui';
 import { useAsked } from '../../components/use-asked';
-import { useSupplierGestures } from './data';
+import { askRight, useSupplierGestures } from './data';
 import { Totals } from './MarketsList';
 import { SameSupplierDialog, type SameSupplier } from './SameSupplierDialog';
 import { SupplierDialog } from './SupplierDialog';
@@ -21,13 +21,17 @@ const projectsOf = (l: SupplierLine) => (l.projects.length === 0 ? <span classNa
 interface SuppliersListProps {
   cards: readonly SupplierCard[];
   lines: readonly SupplierLine[];
+  /** Dans une équipe, l'annuaire se change avec le droit « Fournisseurs » (D-1207) ; sinon il se lit. */
+  mayWrite: boolean;
+  /** À qui demander ce droit. */
+  admins: readonly string[];
   /** Fiche demandée par la recherche : elle s'ouvre, et sa ligne garde le focus à la fermeture. */
   wanted: { id: string } | null;
   onShown(): void;
   onMarkets(supplier: string): void;
 }
 
-export function SuppliersList({ cards, lines, wanted, onShown, onMarkets }: SuppliersListProps) {
+export function SuppliersList({ cards, lines, mayWrite, admins, wanted, onShown, onMarkets }: SuppliersListProps) {
   const gestures = useSupplierGestures();
   const [text, setText] = useState('');
   const [limit, setLimit] = useState(SLICE);
@@ -36,10 +40,10 @@ export function SuppliersList({ cards, lines, wanted, onShown, onMarkets }: Supp
   const [editing, setEditing] = useState<SupplierCard | null>(null);
   const [same, setSame] = useState<SameSupplier | null>(null);
   // Deux fiches de même nom après des réunions croisées faites chacune de son côté (EQ-11) : on propose de les réunir, sans le faire d'office.
-  const twins = supplierTwins(cards);
+  const twins = mayWrite ? supplierTwins(cards) : [];
   const words = searchFold(text).split(/\s+/).filter(Boolean);
   const listed = lines.filter((l) => l.card !== null);
-  const outside = lines.filter((l) => l.card === null);
+  const outside = mayWrite ? lines.filter((l) => l.card === null) : [];
   const shown = listed.filter(({ card: c, projects }) => {
     const all = searchFold([c!.name, ...c!.otherNames, c!.contact, c!.phone, c!.email, c!.address, c!.notes, ...projects.map((p) => p.name)].join(' '));
     return words.every((w) => all.includes(w));
@@ -73,6 +77,7 @@ export function SuppliersList({ cards, lines, wanted, onShown, onMarkets }: Supp
     );
   return (
     <>
+      {!mayWrite && <p data-testid="suppliers-read-only">{askRight(admins)}</p>}
       {twins.length > 0 && (
         <section className="suppliers-twins" aria-labelledby="suppliers-twins-title" data-testid="suppliers-twins">
           <h2 id="suppliers-twins-title">Deux fiches portent le même nom ({twins.length})</h2>
@@ -123,7 +128,7 @@ export function SuppliersList({ cards, lines, wanted, onShown, onMarkets }: Supp
         </section>
       )}
       {listed.length === 0 ? (
-        <EmptyState title="L’annuaire est vide">Ajoutez un fournisseur avec son téléphone et son courriel : tous vos projets retrouveront sa fiche par son nom.</EmptyState>
+        <EmptyState title="L’annuaire est vide">{mayWrite ? 'Ajoutez un fournisseur avec son téléphone et son courriel : tous vos projets retrouveront sa fiche par son nom.' : 'Les fiches ajoutées par l’équipe se liront ici.'}</EmptyState>
       ) : (
         <>
           <div className="all-tasks-filters" role="group" aria-label="Filtrer">
@@ -165,18 +170,20 @@ export function SuppliersList({ cards, lines, wanted, onShown, onMarkets }: Supp
                             {l.double && <Badge tone="warning">En double</Badge>}
                             {l.card!.contact && <small className="suppliers-under">{l.card!.contact}</small>}
                           </span>
-                          <MenuButton
-                            bare
-                            floating
-                            size="sm"
-                            label={<Sign kind="more" />}
-                            ariaLabel={`Gestes de « ${l.name} »`}
-                            entries={[
-                              { key: 'edit', label: 'Modifier la fiche…', onSelect: () => setEditing(l.card) },
-                              ...(cards.length > 1 ? [{ key: 'merge', label: 'Réunir avec une autre fiche…', onSelect: () => setSame({ other: l.card! }) }] : []),
-                              { key: 'remove', label: 'Retirer de l’annuaire…', separatorBefore: true, onSelect: () => void remove(l.card!, l.projects.length) },
-                            ]}
-                          />
+                          {mayWrite && (
+                            <MenuButton
+                              bare
+                              floating
+                              size="sm"
+                              label={<Sign kind="more" />}
+                              ariaLabel={`Gestes de « ${l.name} »`}
+                              entries={[
+                                { key: 'edit', label: 'Modifier la fiche…', onSelect: () => setEditing(l.card) },
+                                ...(cards.length > 1 ? [{ key: 'merge', label: 'Réunir avec une autre fiche…', onSelect: () => setSame({ other: l.card! }) }] : []),
+                                { key: 'remove', label: 'Retirer de l’annuaire…', separatorBefore: true, onSelect: () => void remove(l.card!, l.projects.length) },
+                              ]}
+                            />
+                          )}
                         </div>
                       </th>
                       <td>{l.card!.phone || <span className="muted">—</span>}</td>
@@ -205,7 +212,7 @@ export function SuppliersList({ cards, lines, wanted, onShown, onMarkets }: Supp
           )}
         </>
       )}
-      {editing && <SupplierDialog card={editing} onClose={() => setEditing(null)} />}
+      {editing && <SupplierDialog card={editing} readOnly={!mayWrite} onClose={() => setEditing(null)} />}
       {same && <SameSupplierDialog same={same} cards={cards} onClose={() => setSame(null)} />}
     </>
   );

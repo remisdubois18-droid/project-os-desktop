@@ -12,6 +12,7 @@ import type { SecretStore } from '../../app/secrets';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, ModuleContext } from '../types';
 import { TeamBook } from './changes/book';
+import { catchUp } from './changes/catch-up';
 import { openTeamChanges, teamChangesOf } from './changes/service';
 import { readIdentity } from './keys/identity';
 import { settleNotices } from './life/notices';
@@ -191,6 +192,7 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
   teamChangesOf(session).useSealer(sealed);
   const book = new TeamBook(session, teamChangesOf(session), members, {
     settled: () => {
+      catchUp(session);
       cards.pass();
       nameProfile();
       sealed.pass();

@@ -4,6 +4,7 @@ import type { TeamRow, TeamValue } from '../../src/core/contracts/team';
 import { defaultListId } from '../../src/core/domain/checklist-lists';
 import type { TeamProfileCells } from '../../src/core/team/profiles';
 import { memberNameKey } from '../../src/core/team/names';
+import { RULES } from '../../src/core/team/editions';
 import { judgeLot, projectKey, refusalMessage, type LotAuthor, type ProjectRight, type RightsFacts } from '../../src/core/team/rights/judge';
 import { writtenWith } from '../../src/core/team/rights/tables';
 
@@ -76,7 +77,7 @@ const facts: RightsFacts = {
   projectMethod: (id) => (id === P ? { traits: TYPES, boards: new Map([['cartes', ['task']], ['tout', ['task', 'risk']]]) } : null),
 };
 
-const author = (cells: TeamProfileCells, more: Partial<Pick<ProjectRight, 'owner'> & Pick<LotAuthor, 'personId' | 'admin'>> = {}): LotAuthor => ({
+const author = (cells: TeamProfileCells, more: Partial<Pick<ProjectRight, 'owner'> & Pick<LotAuthor, 'personId' | 'admin' | 'edition' | 'suppliers'>> = {}): LotAuthor => ({
   memberId: ME,
   otherNames: new Set([memberNameKey('Alex  Petit')]),
   personId: more.personId === undefined ? 'fiche-1' : more.personId,
@@ -84,6 +85,8 @@ const author = (cells: TeamProfileCells, more: Partial<Pick<ProjectRight, 'owner
   names: new Set(['Camille Martin', 'Camille Durand'].map(memberNameKey)),
   admin: more.admin ?? false,
   projects: new Map([[HERE, { owner: more.owner ?? false, cells }]]),
+  edition: more.edition ?? RULES.edition,
+  suppliers: more.suppliers ?? false,
 });
 const row = (kind: TeamRow['kind'], table: string, key: TeamRow['key'], cells: Record<string, TeamValue> = {}): TeamRow => ({ kind, table, key, cells: Object.entries(cells).map(([column, value]) => ({ column, value })) });
 const judge = (who: LotAuthor, ...rows: TeamRow[]) => judgeLot({ scope: { kind: 'project', id: P, by: BY }, rows }, who, facts);
@@ -430,17 +433,22 @@ describe('portée de l’équipe', () => {
     expect(team(edits, day('Alex Petit'))).toEqual({ code: 'people' });
     expect(team(owner, day('Alex Petit'))).toBeNull();
   });
-  it('ne laisse changer l’annuaire des fournisseurs qu’à qui a accès aux achats (EQ-1)', () => {
+  it('ne laisse changer l’annuaire des fournisseurs qu’à un administrateur, ou à qui en a reçu le droit (D-1207)', () => {
     const fiche = (kind: TeamRow['kind']) => row(kind, 'suppliers_cards', ['s1'], kind === 'insert' ? { id: 's1', name: 'ACME' } : kind === 'update' ? { name: 'ACME' } : {});
     const achats = author({ budget: 'edit' });
+    const avant = { edition: 1 };
     for (const kind of ['insert', 'update', 'delete'] as const) {
-      expect(team(achats, fiche(kind)), `achats ${kind}`).toBeNull();
-      expect(team(owner, fiche(kind)), `responsable ${kind}`).toBeNull();
+      expect(team(author({}, { suppliers: true }), fiche(kind)), `droit reçu ${kind}`).toBeNull();
       expect(team(admin, fiche(kind)), `administrateur ${kind}`).toBeNull();
+      // Un droit sur un projet n'est pas un droit sur l'annuaire. Un lot d'avant cette règle garde la sienne.
+      for (const [qui, who] of [['achats', achats], ['responsable', owner]] as const) {
+        expect(team(who, fiche(kind)), `${qui} ${kind}`).toEqual({ code: 'procurement' });
+        expect(team({ ...who, ...avant }, fiche(kind)), `${qui}, avant, ${kind}`).toBeNull();
+      }
       expect(team(edits, fiche(kind)), `tâches seules ${kind}`).toEqual({ code: 'procurement' });
       expect(team(author({}), fiche(kind)), `lecture ${kind}`).toEqual({ code: 'procurement' });
     }
-    expect(refusalMessage({ code: 'procurement' }, 'team')).toContain('accès aux achats');
+    expect(refusalMessage({ code: 'procurement' }, 'team')).toContain('droit « Fournisseurs »');
   });
   it('garde la fiche et la capacité d’un membre à lui et aux administrateurs ; personne ne la retire', () => {
     const moi = author({ taches: 'edit' }, { personId: 'f' });

@@ -2,10 +2,13 @@
  * Annuaire des fournisseurs (D-786). Il n'écrit jamais dans un projet : renommer ou réunir des fiches garde les anciens noms, par lesquels les projets
  * les retrouvent. Le Journal dit ce qui change d'une fiche, sans recopier le téléphone, le courriel ni l'adresse d'une personne.
  */
+import { z } from 'zod';
 import type { ApiParsedParams, ApiResult } from '../../../core/contracts/api';
 import type { SupplierCard } from '../../../core/contracts/api/suppliers';
 import { PosError } from '../../../core/contracts/errors';
 import { cleanOtherNames, mergedSupplier, SUPPLIER_DETAIL_LABELS, SUPPLIER_DETAILS, SUPPLIER_OTHER_NAMES_MAX, SupplierDirectory, supplierKey, supplierName } from '../../../core/suppliers';
+import { SUPPLIERS_RIGHT_SERVICE, supplierChanges, type SuppliersRight, type SuppliersRightOf } from '../../../core/suppliers/right';
+import { NO_TEAM_HISTORY, TEAM_HISTORY_SERVICE, type TeamHistory } from '../../../core/team/history';
 import type { WorkspaceSession } from '../../workspace/session';
 
 interface CardRow {
@@ -25,12 +28,57 @@ type Content = Omit<SupplierCard, 'id' | 'rev' | 'updatedBy' | 'updatedAt'>;
 
 const told = (r: CardRow): SupplierCard => ({ id: r.id, name: r.name, otherNames: JSON.parse(r.other_names) as string[], contact: r.contact, phone: r.phone, email: r.email, address: r.address, notes: r.notes, rev: r.rev, updatedBy: r.updated_by, updatedAt: r.updated_at });
 
+/** Dernier lot de chaque ordinateur dont les changements de fiches ont été vus ici. */
+const SEEN_META = 'fournisseurs_vus';
+const headsSchema = z.record(z.string(), z.number().int().nonnegative());
+const jsonOf = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+};
+
 export class SuppliersService {
   constructor(private readonly s: WorkspaceSession) {}
 
   list(): ApiResult<'suppliers.list'> {
     const suppliers = this.cards().sort((a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base', numeric: true }) || (a.id < b.id ? -1 : 1));
-    return { suppliers, inTeam: (this.s.teamIdOf?.(this.s) ?? null) !== null };
+    const right = this.right();
+    return { suppliers, inTeam: (this.s.teamIdOf?.(this.s) ?? null) !== null, mayWrite: right?.mayWrite ?? true, admins: right?.admins ?? [] };
+  }
+
+  private right(): SuppliersRight | null {
+    return this.s.service<SuppliersRightOf>(SUPPLIERS_RIGHT_SERVICE, () => () => null)();
+  }
+  private team(): TeamHistory {
+    return this.s.service<TeamHistory>(TEAM_HISTORY_SERVICE, () => NO_TEAM_HISTORY);
+  }
+
+  /** Ce que d'autres ont changé dans l'annuaire depuis la dernière fois, pour qui suit des achats (D-1207). */
+  changes(): ApiResult<'suppliers.changes'> {
+    if (!this.right()?.follows) return { changes: [], to: '' };
+    const team = this.team();
+    const seen = this.seen();
+    const entry = team.knownAtEntry();
+    return { changes: supplierChanges(team.writes(['suppliers_cards']), (w) => w.seq <= Math.max(seen[w.deviceId] ?? 0, entry[w.deviceId] ?? 0)), to: JSON.stringify(team.received()) };
+  }
+  changesSeen(to: string): { ok: true } {
+    const parsed = headsSchema.safeParse(jsonOf(to));
+    if (!parsed.success) throw new PosError('VALIDATION', 'Ce repère ne se lit pas. Fermez « Rappels », puis rouvrez-le.');
+    this.keepSeen(parsed.data);
+    return { ok: true };
+  }
+  /** Une mise à jour ne redit pas ce qui était déjà là : le premier repère est posé à l'ouverture. */
+  startSeen(): void {
+    if (this.s.db.get('SELECT 1 AS x FROM workspace_meta WHERE key = ?', SEEN_META) === undefined) this.keepSeen(this.team().received());
+  }
+  private seen(): Record<string, number> {
+    const kept = headsSchema.safeParse(jsonOf(this.s.db.get<{ value: string }>('SELECT value FROM workspace_meta WHERE key = ?', SEEN_META)?.value ?? ''));
+    return kept.success ? kept.data : {};
+  }
+  private keepSeen(heads: Record<string, number>): void {
+    this.s.db.run('INSERT INTO workspace_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', SEEN_META, JSON.stringify(heads));
   }
 
   add(p: ApiParsedParams<'suppliers.add'>): SupplierCard {

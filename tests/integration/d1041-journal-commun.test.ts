@@ -1,7 +1,7 @@
 /** D-1041 : le journal commun des fournisseurs et des salles dit à chacun qui a changé quoi, d'après les envois signés de l'équipe. */
 import { describe, expect, it } from 'vitest';
 import { testEnv } from '../helpers/backend';
-import { ana, equipeAssemblee, projetPartage, tour, type Ordinateur } from '../helpers/equipe-assemblee';
+import { ana, equipeAssemblee, projetPartage, tientLesFournisseurs, tour, type Ordinateur } from '../helpers/equipe-assemblee';
 
 const vide = { otherNames: [] as string[], contact: '', phone: '', email: '', address: '', notes: '' };
 const salle = { kind: 'room' as const, place: '', count: 1, notes: '' };
@@ -14,6 +14,7 @@ describe('en équipe', () => {
     await ana.call('suppliers.addNames', { names: ['Ancien un', 'Ancien deux'] });
     await new Promise((fait) => setTimeout(fait, 5));
     const { bo } = await projetPartage();
+    await tientLesFournisseurs(bo);
     const f = await ana.call('suppliers.add', { ...vide, name: 'Nord' });
     await tour(ana, bo);
     const chezBo = (await bo.call('suppliers.list', {})).suppliers.find((c) => c.id === f.id)!;

@@ -47,6 +47,10 @@ export interface LotAuthor {
   otherNames: ReadonlySet<string>;
   /** Droit dans chaque projet partagé qui lui est ouvert, par `projectKey`. */
   projects: ReadonlyMap<string, ProjectRight>;
+  /** Édition des règles qui vaut pour ce lot (D-1206) : une règle durcie ne juge que ce qui suit son départ. */
+  edition: number;
+  /** Un administrateur lui a donné le droit « Fournisseurs » (D-1207). */
+  suppliers: boolean;
 }
 
 export type RowKey = TeamRow['key'];
@@ -109,7 +113,7 @@ export type Refusal =
   | { code: 'admin' }
   /** Ajouter une méthode ou un modèle à l'équipe, ou régler lequel sert : administrateur, ou qui modifie un projet partagé. */
   | { code: 'adds' }
-  /** Tenir l'annuaire des fournisseurs : qui a accès aux achats (le Budget) d'un projet partagé. */
+  /** Tenir l'annuaire des fournisseurs : un administrateur, ou qui a reçu ce droit de l'un d'eux. */
   | { code: 'procurement' }
   /** Tenir la liste des personnes. */
   | { code: 'people' }
@@ -742,9 +746,14 @@ export const contributes = (author: LotAuthor): boolean => [...author.projects.v
 // pas d'une ligne de Journal mais de leur table signée : une fausse ligne n'y change rien.
 const JOURNAL_RULED_ACTIONS: ReadonlySet<string> = new Set([TRANSITION_ACTION, AMOUNT_AGREED]);
 
-/** Accès aux achats : la Modification sur le Budget d'un projet partagé (les marchés et achats y vivent), responsable, ou administrateur. */
-export const handlesProcurement = (author: LotAuthor): boolean =>
-  author.admin || [...author.projects.values()].some((p) => p.owner || teamProfileRight(p.cells, 'budget') !== 'read');
+/**
+ * Tient l'annuaire des fournisseurs (D-1207) : un administrateur, ou qui a reçu ce droit de l'un d'eux. Un droit sur un projet n'y suffit pas, puisque chacun
+ * partage les siens. Édition 1 (D-855) : la Modification sur le Budget d'un projet partagé, ou sa responsabilité.
+ */
+export const handlesProcurement = (author: LotAuthor): boolean => (author.edition < 2 ? followsProcurement(author) : author.admin || author.suppliers);
+/** Suit des achats : la Modification sur le Budget d'un projet partagé, sa responsabilité, le droit « Fournisseurs », ou administrateur. */
+export const followsProcurement = (author: LotAuthor): boolean =>
+  author.admin || author.suppliers || [...author.projects.values()].some((p) => p.owner || teamProfileRight(p.cells, 'budget') !== 'read');
 
 function judgeTeamRow(row: TeamRow, author: LotAuthor, lot: LotReader): Refusal | null {
   const rule = Object.hasOwn(TEAM_TABLE_RULES, row.table) ? TEAM_TABLE_RULES[row.table]! : null;
@@ -870,7 +879,7 @@ export function refusalMessage(refusal: Refusal, scope: TeamScope['kind'] = 'pro
     case 'adds':
       return 'Ce geste vaut pour toute l’équipe : il faut pouvoir modifier un projet partagé, ou être administrateur.';
     case 'procurement':
-      return 'L’annuaire des fournisseurs se change par qui a accès aux achats : il faut la Modification sur le Budget d’un projet partagé, ou être administrateur.';
+      return 'L’annuaire des fournisseurs se change par les administrateurs de l’équipe et les personnes à qui ils ont donné ce droit. Demandez-leur le droit « Fournisseurs ».';
     case 'people':
       return 'La liste des personnes est tenue par les administrateurs et les responsables de projet.';
     case 'card':
