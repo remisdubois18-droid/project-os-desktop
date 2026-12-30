@@ -97,8 +97,8 @@ export function equipe(plus: Partial<TeamActiveView> = {}): TeamActiveView {
     closable: false,
     alone: false,
     members: [
-      { id: ID.hugo, name: 'Hugo Bernard', personId: null, admin: false, founder: false, senior: false, me: false, projectCount: 0, sheet: null, devices: [{ id: ID.posteHugo, label: 'Ordinateur de Hugo', here: false, addedAt: avant(9000), lastSeenAt: null }] },
-      { id: ID.nadia, name: 'Nadia Leroy', personId: null, admin: false, founder: false, senior: false, me: false, projectCount: 1, sheet: null, devices: [{ id: ID.posteNadia, label: 'Ordinateur de Nadia', here: false, addedAt: avant(9000), lastSeenAt: avant(12) }] },
+      { id: ID.hugo, name: 'Hugo Bernard', personId: null, admin: false, founder: false, senior: false, me: false, suppliers: false, projectCount: 0, sheet: null, devices: [{ id: ID.posteHugo, label: 'Ordinateur de Hugo', here: false, addedAt: avant(9000), lastSeenAt: null }] },
+      { id: ID.nadia, name: 'Nadia Leroy', personId: null, admin: false, founder: false, senior: false, me: false, suppliers: false, projectCount: 1, sheet: null, devices: [{ id: ID.posteNadia, label: 'Ordinateur de Nadia', here: false, addedAt: avant(9000), lastSeenAt: avant(12) }] },
       {
         id: ID.camille,
         name: 'Camille Martin',
@@ -107,6 +107,7 @@ export function equipe(plus: Partial<TeamActiveView> = {}): TeamActiveView {
         founder: true,
         senior: false,
         me: true,
+        suppliers: true,
         projectCount: 1,
         sheet: null,
         devices: [

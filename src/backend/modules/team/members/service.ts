@@ -4,6 +4,7 @@ import { PosError } from '../../../../core/contracts/errors';
 import { teamScopeKey, type TeamAct, type TeamDevice } from '../../../../core/contracts/team';
 import { newId } from '../../../../core/domain/ids';
 import { mixesConfusableScripts, normalizeName } from '../../../../core/domain/workcal-resolve';
+import { rulesStart, suppliersAct } from '../../../../core/team/editions';
 import { memberNameKey } from '../../../../core/team/names';
 import { TEAM_BASE_PROFILES } from '../../../../core/team/profiles';
 import type { TeamState } from '../../../../core/team/acts';
@@ -61,6 +62,7 @@ export async function createTeam(s: WorkspaceSession, ctx: ModuleContext, p: { n
       membership.open('team.create', [
         { kind: 'open', name: p.name, member: { id: memberId, name: p.memberName, personId, admin: true }, device: deviceCard(identity, memberId, p.deviceLabel) },
         ...TEAM_BASE_PROFILES.map(({ name, cells }) => ({ kind: 'profile-set' as const, profile: { id: newId(), name, cells }, cut: {} })),
+        ...rulesStart({ admins: {} }),
       ]);
       if (personId !== null) cards?.share(personId);
       places.adopt(p.folderPath);
@@ -157,7 +159,7 @@ function restorableDevices(s: WorkspaceSession, membership: Membership, state: T
 }
 
 /** Ce que la personne demande sur un membre : relu dans la transaction, puis écrit d'un seul lot. */
-export function changeMember(s: WorkspaceSession, ctx: ModuleContext, change: { kind: 'admin'; memberId: string; admin: boolean } | { kind: 'remove'; memberId: string } | { kind: 'removeDevice'; deviceId: string; notStolen?: boolean }): void {
+export function changeMember(s: WorkspaceSession, ctx: ModuleContext, change: { kind: 'admin'; memberId: string; admin: boolean } | { kind: 'suppliers'; memberId: string; given: boolean } | { kind: 'remove'; memberId: string } | { kind: 'removeDevice'; deviceId: string; notStolen?: boolean }): void {
   const { membership, entrance } = teamMembersOf(s, ctx);
   s.tx(() => {
     const state = membership.state();
@@ -183,6 +185,11 @@ export function changeMember(s: WorkspaceSession, ctx: ModuleContext, change: { 
       if (last) throw new PosError('CONFLICT', NO_ADMIN, { reason: 'teamLastAdmin' });
       const { op } = membership.commit('team.setAdmin', [{ kind: 'member-admin', memberId: member.id, admin: change.admin, cut: {} }]);
       entrance.tell(change.admin ? 'admin_add' : 'admin_remove', { name: member.name }, op);
+    } else if (change.kind === 'suppliers') {
+      if (change.given === state.holdsSuppliers(member.id)) return;
+      const { op } = membership.commit('team.setSuppliersRight', [suppliersAct(member, change.given)]);
+      const me = state.listMembers().find((m) => m.id === membership.self()!.member_id)!.name;
+      entrance.tell(change.given ? 'suppliers_give' : 'suppliers_take', { name: change.given ? `${me} a donné à ${member.name} le droit « Fournisseurs »` : `${me} a retiré à ${member.name} le droit « Fournisseurs »` }, op);
     } else if (change.kind === 'remove') {
       if (last) throw new PosError('CONFLICT', NO_ADMIN, { reason: 'teamLastAdmin' });
       // Partir, c'est retirer ses propres ordinateurs : un ordinateur volé ne doit pas pouvoir exclure la personne.
@@ -318,6 +325,7 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
         founder: m.id === founder,
         senior: state.isSenior(m.id, memberId),
         me: m.id === memberId,
+        suppliers: m.admin || state.holdsSuppliers(m.id),
         devices: devices.filter((d) => d.memberId === m.id).map((d) => ({ id: d.id, label: labels.get(d.id)!, here: d.id === deviceId && relink === null, addedAt: addedAt.get(d.id)!, lastSeenAt: lastSeenAt(s, d.id) })),
         projectCount: projects.filter(({ access }) => access.get(m.id)?.kind !== 'none').length,
         sheet: admin ? (sheets.get(m.id) ?? null) : null,

@@ -61,6 +61,8 @@ export const teamParams = {
   'team.answerRequest': z.strictObject({ requestId: idSchema, accept: z.boolean() }),
   /** Refusé sur soi-même, sur quelqu'un nommé administrateur avant soi, et sur la personne qui a créé l'équipe. */
   'team.setAdmin': z.strictObject({ memberId: idSchema, admin: z.boolean() }),
+  /** Droit de tenir l'annuaire des fournisseurs (D-1207). Un administrateur l'a toujours. */
+  'team.setSuppliersRight': z.strictObject({ memberId: idSchema, given: z.boolean() }),
   /**
    * Par un administrateur, quel que soit le rang de l'autre, la personne qui a créé l'équipe comprise (D-545) ; ou par la personne elle-même, qui quitte
    * l'équipe : cela s'écrit, dans les échanges, comme le retrait de tous ses ordinateurs. Refusé pour le dernier administrateur qui a encore un ordinateur
@@ -140,6 +142,8 @@ export interface TeamMemberView {
   senior: boolean;
   /** La personne de cet ordinateur. */
   me: boolean;
+  /** Tient l'annuaire des fournisseurs (D-1207), par ce droit ou comme administrateur. */
+  suppliers: boolean;
   /** Vide : la personne a quitté l'équipe ; elle reste ici jusqu'à son retrait ou un nouveau code. */
   devices: TeamDeviceView[];
   /** Projets partagés ouverts à cette personne et connus de cet ordinateur. */
@@ -455,6 +459,7 @@ export interface TeamResults {
   'team.knowReturn': TeamOverview;
   'team.answerRequest': TeamOverview;
   'team.setAdmin': TeamOverview;
+  'team.setSuppliersRight': TeamOverview;
   'team.removeMember': TeamOverview;
   'team.removeDevice': TeamOverview;
   'team.rename': TeamOverview;

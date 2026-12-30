@@ -10,6 +10,7 @@ import { PosError } from '../../../../core/contracts/errors';
 import { TEAM_ENVELOPE_FORMAT, TEAM_ENVELOPE_VERSION, TEAM_LIMITS, teamScopeKey, type TeamAct, type TeamCut, type TeamDevice, type TeamHead, type TeamHeader, type TeamHeads, type TeamScope } from '../../../../core/contracts/team';
 import { TeamState, type TeamActOp } from '../../../../core/team/acts';
 import { admittedDevices, boundedHeads, maybeAdmins, REFILLS, type Admitted } from '../../../../core/team/devices';
+import { rulesStart } from '../../../../core/team/editions';
 import { formatHlc, parseHlc } from '../../../../core/team/hlc';
 import { covers, seqsOf } from '../../../../core/team/merge';
 import type { SecretStore } from '../../../app/secrets';
@@ -476,7 +477,7 @@ export class Membership {
     return this.s.tx(() => {
       const removals = this.useful(this.missingCuts(this.state()!, 'removals'));
       const returns = hasRead ? this.confirmedReturns(removals) : [];
-      const acts = [...removals, ...returns, ...this.useful(this.missingCuts(this.tryOut(removals).state, 'accesses'), removals), ...this.refills(this.state()!)];
+      const acts = [...removals, ...returns, ...this.useful(this.missingCuts(this.tryOut(removals).state, 'accesses'), removals), ...this.refills(this.state()!), ...this.startRules(this.state()!)];
       const plan = this.tryOut(acts);
       const due = this.turnsFor(plan);
       if (acts.length + due.turns.length === 0 && !this.owesReceipt(this.state()!)) return false;
@@ -551,6 +552,18 @@ export class Membership {
       })
       .map(({ device }): TeamAct => ({ kind: 'device-add', device }))
       .slice(0, CUTS);
+  }
+
+  /**
+   * Départ des règles de cette version (D-1206), redit pour les portées qu'aucun départ ne cite encore et que cet ordinateur lit. N'attend aucun envoi en
+   * retard : un seul ordinateur muet garderait sinon les anciennes règles à toute l'équipe.
+   */
+  private startRules(state: TeamState): TeamAct[] {
+    const { member_id: me, device_id: here } = this.self()!;
+    if (!state.listMembers().some((m) => m.id === me && m.admin && !m.removed) || state.isSuspended(me, here)) return [];
+    const { isStarted, scopes } = state.scopesBeforeStart();
+    const cut = this.cutAt(scopes, () => true);
+    return isStarted && Object.keys(cut).length === 0 ? [] : rulesStart(cut);
   }
 
   /** Derniers lots reçus ici dans ces portées. Une portée non suivie ici ne se cite pas : la dire vide effacerait le travail honnête. Qui la suit complétera. */

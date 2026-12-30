@@ -230,7 +230,7 @@ export class TeamBook implements TeamLedger, TeamLog {
       db.run('DELETE FROM team_sent');
     }
     this.changes.begin(deviceId, this.membership.self()!.member_id);
-    if (writer && writer.deviceId !== deviceId) this.changes.turnedOver(writer.deviceId);
+    if (writer && writer.deviceId !== deviceId) this.changes.judgeAgain(writer.deviceId);
     this.ready.clear();
     this.scopesNow = null;
     this.halted = true;

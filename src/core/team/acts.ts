@@ -22,6 +22,7 @@
 import { teamScopeKey, type TeamAccess, type TeamAct, type TeamCut, type TeamDevice, type TeamHeads, type TeamProjectScope, type TeamScope, type TeamSeal, type TeamSeen } from '../contracts/team';
 import { jsonEqual } from '../domain/canonical';
 import { settleRemovals, type Grant, type Hold, type OpenDispute, type Removal, type Settlement, type TeamFacts } from './disputes';
+import { givesSuppliers, isRulesStart, RULES, startIdOf } from './editions';
 import { covers, seqsOf, type OpRef } from './merge';
 import { memberNameKey } from './names';
 import type { TeamProfileCells } from './profiles';
@@ -338,6 +339,39 @@ export class TeamState {
     return open;
   }
 
+  /** Un administrateur a-t-il donné à cette personne le droit « Fournisseurs » (D-1207), au moment de ce lot, ou à présent sans `ref` ? */
+  holdsSuppliers(memberId: string, ref?: TeamOpRef): boolean {
+    const changes = this.profileChanges.get(memberId);
+    const profile = ref ? ruleFor(changes, ref, null) : latest(changes, null);
+    return profile !== null && givesSuppliers(profile.cells);
+  }
+
+  /** Édition des règles qui juge ce lot (D-1206) : la dernière dont un départ, signé par un administrateur, l'a précédé. */
+  editionFor(ref: TeamOpRef): number {
+    let edition = RULES.edition;
+    while (edition > 1 && !this.isAfterStart(this.startsOf(edition), ref)) edition--;
+    return edition;
+  }
+  /** Le départ d'une édition ne s'annule pas : le retirer rendrait sa première règle à tout ce qui l'a suivi. */
+  private startsOf(edition: number): Change<unknown>[] {
+    return (this.profileChanges.get(startIdOf(edition)) ?? []).filter((c) => c.value !== null);
+  }
+  private isAfterStart(starts: readonly Change<unknown>[], ref: TeamOpRef): boolean {
+    if (starts.some((start) => applies(start, ref))) return true;
+    if (starts.length === 0 || ref.scope.kind === 'team' || ref.scope.kind === 'admins') return false;
+    // Un départ ne cite pas un projet que son auteur ne lit pas, ou partagé depuis. Le partage, ou l'accès de cette personne, écrit en le connaissant, le remplace.
+    const project = teamScopeKey({ ...ref.scope, kind: 'project' });
+    const at = pair(project, this.devices.get(ref.deviceId)?.device.memberId ?? '');
+    return [...(this.shares.get(project) ?? []), ...(this.accessChanges.get(at) ?? []), ...(this.lesserAccessChanges.get(at) ?? [])].some((c) => applies(c, ref) && starts.some((start) => knows(c.seen, start)));
+  }
+  /** Portées dont aucun départ des règles du moment ne dit où elles en étaient. `isStarted` : au moins un est signé. */
+  scopesBeforeStart(): { isStarted: boolean; scopes: TeamScope[] } {
+    const starts = this.startsOf(RULES.edition);
+    const isKnown = (scope: TeamScope): boolean => starts.some((c) => c.cut[teamScopeKey(scope)]);
+    const projects = this.listProjects().filter((project) => !this.shares.get(teamScopeKey(project))!.some((c) => c.value && starts.some((start) => knows(c.seen, start))));
+    return { isStarted: starts.length > 0, scopes: [{ kind: 'admins' as const }, ...projects.flatMap((project) => [project, { ...project, kind: 'time' as const }])].filter((scope) => !isKnown(scope)) };
+  }
+
   /** L'équipe telle qu'elle est après tous les actes reçus. */
   get name(): string {
     return latest(this.renames.get('team'), this.firstName);
@@ -450,7 +484,7 @@ export class TeamState {
   }
   listProfiles(): { id: string; name: string; cells: TeamProfileCells }[] {
     return [...this.profileChanges].flatMap(([id, changes]) => {
-      const profile = latest(changes, null);
+      const profile = isRulesStart(id) || this.members.has(id) ? null : latest(changes, null);
       return profile ? [{ id, ...profile }] : [];
     });
   }

@@ -416,6 +416,7 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   // D-786 : l'annuaire des fournisseurs est à l'espace ; il n'écrit jamais dans un projet.
   'suppliers.list',
   'suppliers.history',
+  'suppliers.changesSeen',
   'suppliers.add',
   'suppliers.update',
   'suppliers.addNames',
@@ -567,6 +568,7 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'team.knowReturn',
   'team.answerRequest',
   'team.setAdmin',
+  'team.setSuppliersRight',
   'team.removeMember',
   'team.removeDevice',
   'team.rename',
