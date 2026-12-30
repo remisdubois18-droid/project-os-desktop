@@ -6,7 +6,7 @@
 ; fois dans l'installateur et dans le script qui produit le désinstallateur.
 ; Seules des macros utilisées par les crochets d'electron-builder sont définies :
 ;
-;   customWelcomePage, customPageAfterChangeDir — pages de l'assistant : contrôle après « pour qui ? », puis page du dossier
+;   customWelcomePage, customPageAfterChangeDir, customFinishPage — pages de l'assistant : contrôle après « pour qui ? », dossier, fin
 ;   customHeader      — fonctions du projet et section « -preparer », avant la section d'electron-builder
 ;   customCheckAppRunning — application ouverte
 ;   customInstall     — après la copie des fichiers
@@ -95,6 +95,21 @@
   !insertmacro MUI_PAGE_DIRECTORY
   !define MUI_PAGE_CUSTOMFUNCTION_PRE posInstallPre
   !define allowToChangeInstallationDirectory
+!macroend
+
+; Dernière page : celle d'electron-builder (assistedInstaller.nsh), avec une case de plus (D-1426), montrée par posFinishShow.
+!macro customFinishPage
+  Function StartApp
+    ${StdUtils.ExecShellAsUser} $0 "$launchLink" "open" ""
+  FunctionEnd
+  !define MUI_FINISHPAGE_RUN
+  !define MUI_FINISHPAGE_RUN_FUNCTION StartApp
+  !define MUI_FINISHPAGE_SHOWREADME
+  !define MUI_FINISHPAGE_SHOWREADME_TEXT "Remettre le raccourci sur le Bureau"
+  !define MUI_FINISHPAGE_SHOWREADME_NOTCHECKED
+  !define MUI_FINISHPAGE_SHOWREADME_FUNCTION posRestoreLink
+  !define MUI_PAGE_CUSTOMFUNCTION_SHOW posFinishShow
+  !insertmacro MUI_PAGE_FINISH
 !macroend
 
 ; ----- Installation -----------------------------------------------------------------------------------------------------------------

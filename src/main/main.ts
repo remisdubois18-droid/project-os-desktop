@@ -34,7 +34,8 @@ import { createCommunicationsHandlers, createShellHandlers } from './shell-handl
 import { cleanStalePrivateDirs } from '../backend/util/private-dir';
 import { deferQuitForSecret, SecretClipboard } from './secret-clipboard';
 import { CloseFlush } from './close-flush';
-import { LOCK_TICK_MS, ShelterRequest, WorkspaceLock } from './workspace-lock';
+import { askedByInstaller, InstallerClose } from './installer-close';
+import { LOCK_TICK_MS, ShelterRequest, WorkspaceLock, type ShelterAnswer } from './workspace-lock';
 import { cutNameLookups, withNameLookups } from './name-lookups';
 import { proxyFinder, PROXY_SESSION } from './proxy-finder';
 import { devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, measureIpcBytes, nativeModuleProblem, noNetworkProxy, packagedLaunchRefusal, pageRequestRefused, weakeningSwitchesPresent } from './trust';
@@ -156,7 +157,16 @@ const SHELTER_REQUEST_CHANNEL = 'pos:workspace-shelter-request';
 const SHELTER_ANSWER_CHANNEL = 'pos:workspace-shelter-answer';
 const LOCK_REFUSED_CHANNEL = 'pos:workspace-lock-refused';
 const LOCK_NOW_CHANNEL = 'pos:workspace-lock-now';
-const shelter = new ShelterRequest((id) => mainWindow!.webContents.send(SHELTER_REQUEST_CHANNEL, id));
+const shelter = new ShelterRequest((id, closing) => mainWindow!.webContents.send(SHELTER_REQUEST_CHANNEL, id, closing));
+/** L'écran met à l'abri la saisie en cours, avant un verrouillage ou, `closing`, avant la fermeture de l'application. */
+function shelterTyping(closing: boolean): Promise<ShelterAnswer> {
+  const wc = mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null;
+  // Écran disparu ou planté : il n'y a plus de saisie à mettre à l'abri. En chargement : au prochain essai.
+  if (!wc || wc.isDestroyed() || wc.isCrashed()) return Promise.resolve('ok');
+  return wc.isLoading() ? Promise.resolve('busy') : shelter.ask(closing);
+}
+/** L'installateur demande à l'application de se fermer (D-1425). */
+const installerClose = new InstallerClose({ shelter: () => shelterTyping(true), quit: () => app.quit(), askPerson: () => requestQuit() });
 let workspaceLock: WorkspaceLock | null = null;
 /** Gestes comptés comme activité ; pas les déplacements de souris, que Chromium fabrique aussi quand la page bouge seule. */
 const ACTIVE_INPUT = new Set(['keyDown', 'rawKeyDown', 'char', 'mouseDown', 'mouseWheel', 'touchStart', 'gestureTap']);
@@ -646,8 +656,9 @@ function createWindow(): void {
   });
   // Fin de session Windows (arrêt, redémarrage, déconnexion) : Electron n'émet ni `before-quit` ni `will-quit`. L'application
   // reste désormais ouverte toute la journée (arrière-plan, EP-14) : l'espace est fermé ici, verrou et base libérés.
-  mainWindow.on('session-end', () => {
+  mainWindow.on('session-end', (e) => {
     saveWindowNow();
+    if (askedByInstaller(e.reasons)) return void installerClose.request(); // La session continue : rien ne presse, la saisie est gardée.
     appQuitting = true;
     extensionHost?.dispose();
     stopSealedPages();
@@ -1039,12 +1050,7 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       systemIdleSeconds: () => powerMonitor.getSystemIdleTime(),
       projecting: () => publicWindow !== null,
       readiness: () => b.lockReadiness(),
-      shelter: () => {
-        const wc = mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null;
-        // Écran disparu ou planté : il n'y a plus de saisie à mettre à l'abri. En chargement : au prochain essai.
-        if (!wc || wc.isDestroyed() || wc.isCrashed()) return Promise.resolve('ok');
-        return wc.isLoading() ? Promise.resolve('busy') : shelter.ask();
-      },
+      shelter: () => shelterTyping(false),
       lock: (reason) => b.lockWorkspace(reason),
       refused: (why) => {
         if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(LOCK_REFUSED_CHANNEL, why);
