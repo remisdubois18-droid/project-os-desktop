@@ -565,7 +565,9 @@ Function posPrepare
   ; Un raccourci enlevé par la personne ne revient pas (D-1426) ; la dernière page de l'assistant propose de remettre celui du Bureau.
   StrCpy $posKeepLinks "0"
   StrCpy $posKeepMenu "0"
-  ${If} ${FileExists} "$posFolder\${APP_EXECUTABLE_FILENAME}"
+  ReadRegStr $0 SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" DisplayVersion ; vide après une installation interrompue, avant ses raccourcis
+  ${If} $0 != ""
+  ${AndIf} ${FileExists} "$posFolder\${APP_EXECUTABLE_FILENAME}"
     ${IfNot} ${FileExists} "$DESKTOP\${SHORTCUT_NAME}.lnk"
       StrCpy $posKeepLinks "1"
     ${EndIf}

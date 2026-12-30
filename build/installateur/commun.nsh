@@ -275,7 +275,7 @@ Function ${POS_UN}posAskApp
       StrCpy $R1 0
     ${EndIf}
     ${If} $R1 >= 10
-      StrCpy $posWait 80 ; elle se ferme toute seule, en 30 secondes au plus
+      StrCpy $posWait 80 ; elle se ferme toute seule, en 36 secondes au plus (installer-close.ts)
     ${EndIf}
     ClearErrors
   ${EndIf}

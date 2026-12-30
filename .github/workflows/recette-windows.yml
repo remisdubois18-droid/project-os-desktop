@@ -1073,7 +1073,7 @@ jobs:
           cmd /c "node scripts/run-e2e.mjs tests/e2e/d1425-fermeture-installateur.spec.ts --trace off 2>&1" | Tee-Object -FilePath $log
           $code = $LASTEXITCODE
           Write-Host "[recette] fermeture par l'installateur exit=$code"
-          if ($code -eq 0 -and -not (Select-String -LiteralPath $log -Pattern '^\s*3 passed' -Quiet)) { throw 'FERMETURE_NON_JOUEE' }
+          if ($code -eq 0 -and -not (Select-String -LiteralPath $log -Pattern '^\s*5 passed' -Quiet)) { throw 'FERMETURE_NON_JOUEE' }
           exit $code
       - name: Screen state of failed journeys (installee)
         # D-453 : arbre de l'écran au moment de chaque échec (error-context.md de Playwright), imprimé borné, et captures
