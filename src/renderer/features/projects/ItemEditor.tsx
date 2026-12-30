@@ -402,7 +402,7 @@ export function ItemEditor({
   // Champs montrés et obligatoires dans la situation du moment (D-595).
   const shown = useShownFields(type?.fields ?? [], currentValues, { title: currentTitle, state: itemState }, item?.id ?? `new:${typeKey}`);
   const ruleCheck = type ? evaluateRules(type, { title: currentTitle, state: itemState, fields: currentValues }) : { errors: [], warnings: [] };
-  const futureDecision = type ? futureDecisionText(method.definition, { typeKey, state: itemState ?? null, fields: currentValues }, toIsoDate(new Date())) : null;
+  const futureDecision = type ? futureDecisionText(method.definition, { typeKey: type.key, state: itemState, fields: currentValues }, toIsoDate(new Date())) : null;
   // Fiche existante : une erreur se lit une fois le champ quitté, pas pendant la frappe (`auto.held`) ; s'y ajoute ce que l'élément
   // enregistré ne respecte déjà pas.
   const ruleErrors = item && type ? evaluateRules(type, { title: item.title, state: item.state, fields: item.fields }).errors : ruleCheck.errors;

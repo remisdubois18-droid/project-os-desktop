@@ -140,13 +140,13 @@ export const SQL = {
     '(SELECT 1 FROM recording_transcripts n WHERE n.recording_id = t.recording_id AND n.deleted_at IS NULL AND n.version > t.version) ' +
     'AND t.id > ? ORDER BY t.id LIMIT ?',
   /**
-   * Réservations qui ont un motif, formulaires et rappels (D-1380) d'un projet, ou de l'Espace de travail (projet vide). Une réservation dont le projet
-   * n'est pas ici se lit avec celles de l'Espace de travail ; le rappel d'un élément à la corbeille se tait, comme dans le panneau « Rappels ».
+   * Réservations qui ont un motif, formulaires et rappels (D-1380) d'un projet, ou de l'Espace de travail (projet vide). Le motif d'une
+   * réservation faite pour un projet absent d'ici ne se cherche pas : il peut en dire le sujet (D-830) ; le rappel d'un élément à la corbeille se tait, comme dans le panneau « Rappels ».
    */
   bookings:
     'SELECT b.id AS id, b.start_at AS start_at, b.end_at AS end_at, b.label AS label, b.series_id AS series_id, b.updated_at AS updated_at, t.name AS thing_name ' +
     'FROM bookings_slots b JOIN bookings_things t ON t.id = b.thing_id LEFT JOIN projects p ON p.id = b.project_id ' +
-    "WHERE b.label <> '' AND IFNULL(p.id, '') = ? ORDER BY b.start_at, b.id",
+    "WHERE b.label <> '' AND (b.project_id IS NULL OR p.id IS NOT NULL) AND IFNULL(p.id, '') = ? ORDER BY b.start_at, b.id",
   forms: "SELECT id, title, definition, updated_at FROM form_defs WHERE removed_at IS NULL AND IFNULL(project_id, '') = ? ORDER BY id",
   reminders:
     'SELECT r.id AS id, r.item_id AS item_id, r.note AS note, r.remind_at AS remind_at, r.days_before AS days_before, r.time_of_day AS time_of_day, r.updated_at AS updated_at, i.title AS item_title ' +
