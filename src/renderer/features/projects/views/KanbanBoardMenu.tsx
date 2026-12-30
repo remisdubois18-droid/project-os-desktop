@@ -61,7 +61,7 @@ export function ClosureEntryDialogs({ ctx, entry }: { ctx: ProjectContext; entry
           >
             {CLOSE_SEE_CHECKS}
           </Button>
-          <Button variant="primary" onClick={close}>
+          <Button onClick={close}>
             {CLOSE_DISMISS}
           </Button>
         </>

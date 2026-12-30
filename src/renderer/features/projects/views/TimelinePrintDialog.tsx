@@ -60,7 +60,7 @@ export function TimelinePrintDialog({ project, view, snapshot: given, onClose }:
             </Button>
           </>
         ) : (
-          <Button variant="primary" onClick={onClose} data-testid="timeline-print-close">
+          <Button onClick={onClose} data-testid="timeline-print-close">
             {TIMELINE_PRINT_CLOSE}
           </Button>
         )

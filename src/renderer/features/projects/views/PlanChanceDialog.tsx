@@ -125,7 +125,7 @@ function Loaded({ ctx, source, study, canSave, finish, itemOf, onOpen, onClose }
       onClose={onClose}
       ownQuestion
       footer={
-        <Button variant="primary" onClick={onClose}>
+        <Button onClick={onClose}>
           Fermer
         </Button>
       }

@@ -12,6 +12,7 @@ import { OtherActions } from '../../../components/OtherActions';
 import { ScreenExportButton } from '../../../components/print/ScreenExportDialog';
 import { ProgressBar } from '../../../components/progress-bar';
 import { plural } from '../../../components/text';
+import { PageExport } from '../../../components/page-actions';
 import { Button, ErrorBanner } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
 import { STATUS_WORD } from '../../projects/project-trash-model';
@@ -44,13 +45,15 @@ export function ProgramSheet({ program: p, rows, goals, today, onBack, onGoal, o
           ← Tous les programmes
         </Button>
         <span className="report-end">
-          <ScreenExportButton
-            testId="programme"
-            title="Exporter le programme"
-            intro={`La fiche du programme « ${p.name} » : chiffres, objectifs et projets.`}
-            fileStem={`Programme ${p.name} ${today}`}
-            onExport={(format, target) => call('documents.exportSheet', { sheet: { kind: 'program', id: p.id }, today, format, targetPath: target.path, overwrite: target.replaceConfirmed })}
-          />
+          <PageExport>
+            <ScreenExportButton
+              testId="programme"
+              title="Exporter le programme"
+              intro={`La fiche du programme « ${p.name} » : chiffres, objectifs et projets.`}
+              fileStem={`Programme ${p.name} ${today}`}
+              onExport={(format, target) => call('documents.exportSheet', { sheet: { kind: 'program', id: p.id }, today, format, targetPath: target.path, overwrite: target.replaceConfirmed })}
+            />
+          </PageExport>
           {!archived && (
             <Button size="sm" onClick={() => setEditing(true)}>
               Modifier

@@ -591,7 +591,7 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
         {(word || design) && layout !== 'ribbon' && <SideZone className="template-side is-settings" label="Réglages" button={layout === 'page' ? 'Réglages' : null} zone={settingsZone} openFor={chosenKey} />}
       </div>
       {seen && (
-        <Modal title="Aperçu du modèle" wide onClose={() => setSeen(null)} footer={<Button variant="primary" onClick={() => setSeen(null)}>Fermer</Button>}>
+        <Modal title="Aperçu du modèle" wide onClose={() => setSeen(null)} footer={<Button onClick={() => setSeen(null)}>Fermer</Button>}>
           <PreviewPanel pages real version={{ id: seen, bindings: savedBindings }} methodKey={t?.methodKey ?? null} minutes={minutesHere} meetings={meetings} />
         </Modal>
       )}

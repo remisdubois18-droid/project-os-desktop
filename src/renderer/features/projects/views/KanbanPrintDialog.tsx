@@ -67,7 +67,7 @@ export function KanbanPrintDialog({ project, view, columns, hiddenCount, onClose
             </Button>
           </>
         ) : (
-          <Button variant="primary" onClick={onClose} data-testid="board-print-close">
+          <Button onClick={onClose} data-testid="board-print-close">
             {PRINT_CLOSE}
           </Button>
         )

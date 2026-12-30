@@ -12,6 +12,7 @@ import { call, toApiError, type ApiError } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { useFormDraft } from '../../../components/leave-guard';
 import { plural } from '../../../components/text';
+import { PageActions } from '../../../components/page-actions';
 import { Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../../components/ui';
 import { useAnchorFocus } from '../../../components/anchor-focus';
 import { arbitrationDecisionAnchor } from '../../../../core/decisions';
@@ -271,12 +272,11 @@ export function ArbitrationsPanel({ anchor = null }: { anchor?: { anchor: string
   const [creating, setCreating] = useState(false);
   return (
     <div className="portfolio-panel demand-arbitrations">
-      <p className="portfolio-summary">
+      <PageActions>
         <Button variant="primary" onClick={() => setCreating(true)}>
           Enregistrer un arbitrage
-        </Button>{' '}
-        <span className="muted">Une décision de comité qui touche plusieurs projets, gardée avec les priorités du jour.</span>
-      </p>
+        </Button>
+      </PageActions>
       <SharingNote />
       <ErrorBanner error={list.error} />
       {!list.data ? !list.error && <Spinner /> : list.data.length === 0 ? <p className="muted">Aucun arbitrage enregistré.</p> : list.data.map((a) => <ArbitrationCard key={a.id} a={a} />)}

@@ -19,6 +19,7 @@ import { ScreenExportButton } from '../../../components/print/ScreenExportDialog
 import { ProgressBar } from '../../../components/progress-bar';
 import { plural } from '../../../components/text';
 import { useSaveQueue } from '../../../components/use-save-queue';
+import { PageExport } from '../../../components/page-actions';
 import { Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
 import { useNavigation } from '../../../shell/navigation';
@@ -313,17 +314,19 @@ export function SelectionPanel({ today, onRecorded, onShowPriorities }: { today:
         </Button>
         {!comparing && (
           <span className="selection-end">
-            <ScreenExportButton
-              testId="choix"
-              title="Exporter l’essai"
-              intro={`L’essai « ${current.name} » : ses limites, son résultat et la raison de chaque ligne.`}
-              fileStem={`${current.name} ${today}`}
-              onExport={async (format, target) => {
-                const { refused } = await edits.settled(saved.id);
-                if (refused) throw refused;
-                return call('documents.exportSheet', { sheet: { kind: 'selection', id: saved.id }, today, format, targetPath: target.path, overwrite: target.replaceConfirmed });
-              }}
-            />
+            <PageExport>
+              <ScreenExportButton
+                testId="choix"
+                title="Exporter l’essai"
+                intro={`L’essai « ${current.name} » : ses limites, son résultat et la raison de chaque ligne.`}
+                fileStem={`${current.name} ${today}`}
+                onExport={async (format, target) => {
+                  const { refused } = await edits.settled(saved.id);
+                  if (refused) throw refused;
+                  return call('documents.exportSheet', { sheet: { kind: 'selection', id: saved.id }, today, format, targetPath: target.path, overwrite: target.replaceConfirmed });
+                }}
+              />
+            </PageExport>
             <Button
               variant="primary"
               onClick={() => {

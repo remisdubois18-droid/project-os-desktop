@@ -4,7 +4,6 @@
 .modal:has(.editor) { max-width: 1080px; }
 .modal-body:has(> .editor) { position: relative; padding: 0; }
 .modal-body:has(> .editor) > :not(.editor) { margin: 16px 28px 0; }
-.modal:has(.editor .editor-side) > .modal-header h2 { color: var(--muted); font-size: var(--size-body); font-weight: var(--weight-normal); }
 .editor { grid-template-columns: minmax(0, 1fr); gap: 0; min-height: 100%; }
 .editor:has(> .editor-side) { grid-template-columns: minmax(0, 1fr) 324px; }
 .editor-main { min-width: 0; padding: 24px 28px 28px; }

@@ -99,7 +99,7 @@ export function KanbanTemplatesDialog({ templates, loading, failed, canManage, m
       title={TEMPLATES_TITLE}
       onClose={onClose}
       footer={
-        <Button variant="primary" onClick={onClose} data-testid="templates-close">
+        <Button onClick={onClose} data-testid="templates-close">
           {TEMPLATES_CLOSE}
         </Button>
       }

@@ -194,7 +194,7 @@ export function AnswerFileDialog({ onClose }: { onClose: () => void }) {
             </p>
             <p className="small muted">{written}</p>
             <p className="survey-actions">
-              <Button variant="primary" onClick={onClose} data-autofocus>
+              <Button onClick={onClose} data-autofocus>
                 Fermer
               </Button>
             </p>
