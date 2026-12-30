@@ -23,6 +23,8 @@ export class Ordinateur {
   app!: BackendApp;
   /** Version de Project OS ouverte au prochain démarrage. */
   version = '0.0.0-test';
+  /** Un programme modifié a écrit ici sans se juger : cet ordinateur montre autre chose jusqu'à sa prochaine relecture. */
+  triche = false;
   constructor(readonly env: TestEnv, readonly nom: string) {
     ouverts.push(this);
   }
@@ -76,6 +78,12 @@ export class Ordinateur {
 }
 
 const ouverts: Ordinateur[] = [];
+/** Juge et montre de nouveau tout ce qu'un ordinateur a reçu, comme « Relire les envois ». */
+const relit = (o: Ordinateur): void => {
+  const lignes = o.s.db.all<{ scope: string; tbl: string; key: string }>('SELECT DISTINCT scope, tbl, key FROM team_rows');
+  o.marque();
+  teamChangesOf(o.s).judgeAgain(null, lignes.map(({ scope, tbl, key }) => ({ scope, table: tbl, key })));
+};
 /**
  * Après chaque essai : deux ordinateurs qui ont reçu la même chose et n'auraient pas la même empreinte (D-1360) sont un vrai écart, ou une fausse
  * alerte de la comparaison. Ni l'un ni l'autre ne doit arriver.
@@ -86,6 +94,7 @@ function ecartsAMemeMarque(): string[] {
     const ici = s && teamHere(s);
     if (!s || !ici) return [];
     const changes = teamChangesOf(s);
+    if (o.triche) relit(o);
     return changes.register.scopes().map(({ key, scope }) => ({ nom: o.nom, equipe: soi(o).team_id, key, marque: markOf(s, changes, ici.state, key), tables: empreinte({ s, changes }, scope) }));
   });
   return vus.flatMap((a, i) =>

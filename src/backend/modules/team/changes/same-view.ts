@@ -37,7 +37,7 @@ const NOTE = 'montre';
 const NOTE_BYTES = 2 * 1024 * 1024;
 const PARTS_BYTES = 1024 * 1024;
 /** Écarts constatés et pas encore démentis. */
-const DIFFERENCES_META = 'equipe_ecarts';
+export const DIFFERENCES_META = 'equipe_ecarts';
 
 /** `mark` : ce qui a été reçu, et la version ; deux empreintes ne se comparent qu'à `mark` égal. `tables` : une empreinte par table. */
 interface Print {
@@ -263,9 +263,11 @@ export class SameView {
     const before = this.differences();
     const shown = new Set(scopes.map(teamScopeKey));
     const next = new Map(before.filter((d) => present.has(d.deviceId) && shown.has(d.scope)).map((d) => [`${d.deviceId} ${d.scope}`, d]));
-    for (const [deviceId, { parts }] of notes) {
+    for (const [deviceId, { app, parts }] of notes) {
       for (const scope of scopes) {
         const at = teamScopeKey(scope);
+        // Une autre version juge et range autrement : rien ne se compare plus, et c'est la mise à jour que l'écran demande.
+        if (app !== this.s.appVersion) next.delete(`${deviceId} ${at}`);
         const place = partPlace(teamId, scope, deviceId);
         for (const key of ring.keysOf(scope)) {
           const part = parts[contentName(place, key)];

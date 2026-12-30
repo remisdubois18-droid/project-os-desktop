@@ -33,6 +33,7 @@ function triche(o: Ordinateur, kind: 'team' | 'time', ...rows: TeamRow[]): void 
   const changes = teamChangesOf(o.s) as unknown as { law: unknown; register: { scopes(): { key: string; scope: { kind: string } }[] }; writeAll(x: unknown): void };
   const { law } = changes;
   changes.law = regles();
+  o.triche = true;
   try {
     o.s.tx(() => changes.writeAll([{ scope: changes.register.scopes().find((x) => x.scope.kind === kind)!.key, rows, files: [] }]));
   } finally {

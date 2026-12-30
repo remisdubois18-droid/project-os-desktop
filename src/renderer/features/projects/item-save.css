@@ -11,6 +11,7 @@
 /* Texte long : retours à la ligne gardés, pour pouvoir recopier la valeur d'avant telle qu'elle était. */
 .past-text-buttons { display: inline-flex; flex-wrap: wrap; gap: 4px; justify-self: start; }
 .past-text-choice { border: 0; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.past-text-choice > legend { padding: 0; }
 .past-text { max-height: 45vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; }
 .history-list .history-text, .history-series .history-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 }
