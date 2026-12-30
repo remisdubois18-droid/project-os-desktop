@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { ACT_ZONES, findPageActs, PAGE_ACT_WHERE } from '../../src/renderer/features/search/page-acts';
 
-const NAMES = ['Nouvelle tâche', 'Exporter…', 'Affichage…', 'Couleurs', 'Conditions…', 'Importer', 'Tout montrer'];
+const NAMES = ['Nouvelle tâche', 'Exporter…', 'Affichage…', 'Couleurs', 'Conditions…', 'Importer', 'Tout montrer', '+ Risque'];
 const find = (q: string, names: readonly string[] = NAMES) => findPageActs(q, names, { kind: 'projects' }).map((g) => g.label);
 
 describe('D-1416 : gestes de la page', () => {
@@ -14,6 +14,8 @@ describe('D-1416 : gestes de la page', () => {
     ['trier', 'Affichage…'],
     ['colonnes', 'Affichage…'],
     ['ajouter', 'Nouvelle tâche'],
+    ['ajouter', '+ Risque'],
+    ['risque', '+ Risque'],
   ])('« %s » propose « %s »', (words, name) => expect(find(words)).toContain(name));
 
   it('le nom passe avant les mots voisins, trois lignes au plus', () => {

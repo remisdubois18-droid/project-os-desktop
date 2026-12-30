@@ -78,6 +78,19 @@ describe('D-1415 : toutes les fonctions, par besoin', () => {
     for (const n of NEEDS) expect(lines.filter((l) => l.need === n.key).length, n.title).toBeGreaterThan(1);
   });
 
+  it('une fonction qui se prépare dans les réglages dit une rubrique qui existe', () => {
+    const before = lines.flatMap((l) => l.before ?? []);
+    expect(before.length).toBeGreaterThan(0);
+    for (const key of before) expect(entries.some((e) => e.key === key), key).toBe(true);
+  });
+
+  it('un RAID sans la partie demandée n’y mène pas', () => {
+    const nav = { projectId: 'p', projectName: 'P', openTab: () => undefined, groups: everySpace() };
+    const risk = lines.find((l) => l.space === 'risks')!;
+    expect(risk.tab!(nav)).toBeTruthy();
+    expect(risk.tab!({ ...nav, raidMissing: ['risks'] })).toBeUndefined();
+  });
+
   it('une rubrique absente ne propose rien qui y mène', () => {
     expect(allFunctions(entries.filter((e) => e.key !== 'people')).some((l) => l.entry === 'people')).toBe(false);
   });

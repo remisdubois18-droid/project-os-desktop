@@ -55,10 +55,16 @@ export function FavoritesDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const projects = useQuery(() => call('projects.list', {}), [], neverChanges).data;
-  const [asked, setAsked] = useState(projectId);
+  const [wanted, setWanted] = useState(projectId);
+  const open = projects?.filter((p) => p.status !== 'archived');
+  // Un projet archivé, ouvert derrière la fenêtre, n'a pas de favori : le dernier projet ouvert est proposé.
+  const asked = open && !open.some((p) => p.id === wanted) ? null : wanted;
   const nav = useQuery(async () => (asked ? navOf(asked) : ((await readRecentNavs())[0] ?? null)), [asked], neverChanges).data;
   const ofProject = nav ? projectEntries(nav) : [];
-  const known = [...entries, ...ofProject, ...pinned];
+  // Cochées ici puis quittées pour un autre projet : elles gardent leur nom.
+  const [picked, setPicked] = useState<readonly MenuEntry[]>([]);
+  const named = [...pinned, ...picked.filter((e) => !pinned.some((p) => p.key === e.key))];
+  const known = [...entries, ...ofProject, ...named];
   // Un favori d'un projet effacé ne se voit plus : il ne compte pas, et s'en va au prochain enregistrement.
   const kept = projects ? keys.filter((k) => projects.some((p) => p.id === readProjectFavorite(k)?.projectId) || !readProjectFavorite(k)) : keys;
   const full = kept.length >= FAVORITE_ENTRIES_MAX;
@@ -73,19 +79,21 @@ export function FavoritesDialog({
     }
   };
   const chosen = favoriteEntries(kept, known);
-  const wanted = searchFold(text.trim());
-  const answering = (list: readonly MenuEntry[]) => list.filter((e) => searchFold(nameOf(e)).includes(wanted));
+  // Ils comptent dans les douze : la personne doit les voir pour les retirer.
+  const hidden = projects ? kept.filter((k) => !known.some((e) => e.key === k)) : [];
+  const typed = searchFold(text.trim());
+  const answering = (list: readonly MenuEntry[]) => list.filter((e) => searchFold(nameOf(e)).includes(typed));
   const groups = favoriteGroups(entries)
     .map((g) => ({ ...g, entries: answering(g.entries) }))
     .filter((g) => g.entries.length > 0);
   // Ceux d'autres projets gardent leur case, même décochée, tant que la fenêtre est ouverte.
-  const elsewhere = answering(pinned.filter((e) => !ofProject.some((x) => x.key === e.key)));
+  const elsewhere = answering(named.filter((e) => !ofProject.some((x) => x.key === e.key)));
   const here = answering(ofProject);
   const boxes = (list: readonly MenuEntry[], label: (e: MenuEntry) => string) => (
     <div className="favorites-list">
       {list.map((e) => (
         <label key={e.key}>
-          <input type="checkbox" checked={keys.includes(e.key)} disabled={full && !keys.includes(e.key)} onChange={() => setKeys(toggleFavorite(kept, e.key))} /> {label(e)}
+          <input type="checkbox" checked={keys.includes(e.key)} disabled={full && !keys.includes(e.key)} onChange={() => { setKeys(toggleFavorite(kept, e.key)); if (e.project) setPicked([...picked.filter((x) => x.key !== e.key), e]); }} /> {label(e)}
         </label>
       ))}
     </div>
@@ -124,13 +132,19 @@ export function FavoritesDialog({
           {boxes(elsewhere, nameOf)}
         </fieldset>
       )}
-      {projects && projects.some((p) => p.status !== 'archived') && (
+      {hidden.length > 0 && (
+        <fieldset className="favorites-group" data-favorites-hidden="">
+          <legend>Ne se montrent pas : projet archivé ou rubrique retirée</legend>
+          {boxes(hidden.map((key) => ({ key, label: projects?.find((p) => p.id === readProjectFavorite(key)?.projectId)?.name ?? 'Rubrique absente de cette installation' })), (e) => e.label)}
+        </fieldset>
+      )}
+      {open && open.length > 0 && (
         <fieldset className="favorites-group" data-favorites-project="">
           <legend>Dans un projet</legend>
           <FormField label="Projet" htmlFor="favorites-project">
-            <select id="favorites-project" className="favorites-project" value={asked ?? nav?.projectId ?? ''} onChange={(e) => setAsked(e.target.value)}>
+            <select id="favorites-project" className="favorites-project" value={asked ?? nav?.projectId ?? ''} onChange={(e) => setWanted(e.target.value)}>
               {!(asked ?? nav) && <option value="">Choisir un projet</option>}
-              {projects.filter((p) => p.status !== 'archived').map((p) => (
+              {open.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
                 </option>

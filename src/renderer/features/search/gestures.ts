@@ -71,6 +71,8 @@ interface ProjectGesture {
   tab(groups: CurrentProjectNav['groups']): string | undefined;
   /** Rubrique à ajouter quand le projet ne l'a pas (clé de `PROJECT_SPACES`, `SPACE_NAMES` ci-dessous). */
   space?: keyof typeof SPACE_NAMES;
+  /** Rubrique de l'application où la fonction se prépare, tant qu'aucun projet ne la montre. */
+  before?: string;
   /** Fonction nouvelle dans cette version : un point la signale dans le menu (D-1415). À donner aux seules fonctions qu'il faut voir. */
   since?: string;
 }
@@ -196,8 +198,8 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Montrer un document dans tous les projets', words: 'document commun partager tous projets', tab: hasTab('tab:documents'), space: 'documents' },
   { label: 'Préparer une page de suivi pour quelqu’un sans Project OS', words: 'page suivi partager externe exterieur client direction html consulter', tab: hasTab('tab:reports') },
   { label: 'Interdire ce projet aux IA en ligne', words: 'interdire ia sensible confidentiel claude chatgpt assistant bloquer', tab: hasTab('sheet') },
-  { label: 'Tirer des actions d’un compte rendu collé (IA)', words: 'ia assistant claude chatgpt proposition coller compte rendu action', tab: hasTab('tab:assistants') },
-  { label: 'Relier ce projet à un autre outil', words: 'connecteur connexion relier synchroniser glpi planner sharepoint agenda outil', tab: hasTab('tab:connectors') },
+  { label: 'Tirer des actions d’un compte rendu collé (IA)', words: 'ia assistant claude chatgpt proposition coller compte rendu action', tab: hasTab('tab:assistants'), before: 'providers' },
+  { label: 'Relier ce projet à un autre outil', words: 'connecteur connexion relier synchroniser glpi planner sharepoint agenda outil', tab: hasTab('tab:connectors'), before: 'connectors' },
   // Fonctions de la 0.10.11.
   { label: 'Lire une facture électronique (Factur-X)', words: 'facture electronique factur x zugferd xml pdf lire avoir fournisseur', tab: hasTab('tab:procurement'), space: 'procurement', since: '0.10.11' },
   { label: 'Ajouter un avoir sur une facture', words: 'avoir facture rembourser remboursement fournisseur rendre somme', tab: hasTab('tab:procurement'), space: 'procurement' },
@@ -407,6 +409,11 @@ function gather(words: readonly string[], sources: GestureSources, score: Score)
   for (const g of APP_GESTURES) {
     if (!entries.has(g.entry)) continue;
     add({ id: `appli:${g.label}`, label: g.label, where: appWhere(g.entry), route: sources.routeOf(g.entry) }, score(words, g.label, g.words));
+  }
+  const near = project ? [project] : (sources.recents ?? []);
+  for (const g of PROJECT_GESTURES) {
+    if (!g.before || !entries.has(g.before) || near.some((nav) => tabOf(g, nav))) continue;
+    add({ id: `appli:${g.label}`, label: g.label, where: appWhere(g.before), route: sources.routeOf(g.before) }, score(words, g.label, g.words));
   }
   if (entries.has(HELP_ENTRY)) add({ id: 'appli:nouveautes', label: NEWS.label, where: `${entries.get(HELP_ENTRY)} › Nouveautés`, route: sources.routeOf(HELP_ENTRY), action: { kind: 'news' } }, score(words, NEWS.label, NEWS.words));
   if (entries.has(HELP_ENTRY)) add({ id: 'appli:fonctions', label: FUNCTIONS.label, where: `${entries.get(HELP_ENTRY)} › Toutes les fonctions`, route: sources.routeOf(HELP_ENTRY), action: { kind: 'functions' } }, score(words, FUNCTIONS.label, FUNCTIONS.words));

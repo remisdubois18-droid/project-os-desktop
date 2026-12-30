@@ -7,8 +7,9 @@ import { FAVORITE_ENTRIES_MAX, FAVORITES_SCOPE } from '../../../core/ui/layout';
 import { useQuery } from '../../api/hooks';
 import { toApiError } from '../../api/client';
 import { useToast } from '../../components/toast';
-import type { CurrentProjectNav } from '../../features/projects/current-project-nav';
+import type { CurrentProjectNav, NavEntry } from '../../features/projects/current-project-nav';
 import { navOf } from '../../features/projects/recent-projects';
+import { useLook } from '../looks';
 import type { MenuEntry } from './SpaceMenu';
 import { usePrefs, type Preferences } from './usePreferences';
 
@@ -25,13 +26,20 @@ export const canBeFavorite = (tab: string): boolean => tab !== 'proposals' && ta
 export const projectEntries = (nav: CurrentProjectNav): MenuEntry[] =>
   nav.groups.flatMap((g) => g.tabs.filter((t) => canBeFavorite(t.key)).map((t) => ({ key: projectFavoriteKey(nav.projectId, t.key), label: t.label, project: nav.projectName })));
 
-const projectChanged = (n: readonly ChangeNotice[]): boolean => n.some((x) => ['project', 'method', 'workspace'].includes(x.entityKind));
+/** Les mêmes, et chaque affichage d'une rubrique réunie (D-815) : un favori choisi dans le menu « Complet » se retrouve sous son nom à elle. */
+export const favoritesIn = (nav: CurrentProjectNav): MenuEntry[] =>
+  nav.groups.flatMap((g) => g.tabs.filter((t) => canBeFavorite(t.key)).flatMap((t) => keysOf(t).map((key) => ({ key: projectFavoriteKey(nav.projectId, key), label: t.label, project: nav.projectName }))));
+const keysOf = (tab: NavEntry): string[] => [...new Set([tab.key, ...(tab.views ?? []).map((v) => v.key)])];
+
+const projectChanged = (n: readonly ChangeNotice[]): boolean => n.some((x) => ['project', 'method', 'board', 'workspace'].includes(x.entityKind));
 
 /** Favoris de projets encore là, avec leurs noms ; rien n'est lu tant que la personne n'en a pas. Un projet qui ne se lit pas retire son
  * favori, pas ceux des autres : l'ouvrir dit pourquoi. */
 export function useProjectFavorites(keys: readonly string[]): readonly MenuEntry[] {
+  // Le menu choisi réunit ou sépare des rubriques.
+  const menu = useLook('menu');
   const ids = [...new Set(keys.flatMap((k) => readProjectFavorite(k)?.projectId ?? []))];
-  const entries = useQuery(async () => (await Promise.all(ids.map((id) => navOf(id).catch(() => null)))).flatMap((nav) => (nav ? projectEntries(nav) : [])), [ids.join()], projectChanged).data;
+  const entries = useQuery(async () => (await Promise.all(ids.map((id) => navOf(id).catch(() => null)))).flatMap((nav) => (nav ? favoritesIn(nav) : [])), [ids.join(), menu], projectChanged).data;
   return entries ?? NONE;
 }
 const NONE: readonly MenuEntry[] = [];
@@ -42,19 +50,20 @@ export async function saveFavorites(prefs: Preferences, keys: readonly string[])
 }
 
 /** Étoile de la rubrique ouverte, dans le menu du projet. */
-export function useFavoriteTab(projectId: string): { has(tab: string): boolean; toggle(tab: string, label: string): Promise<void> } | null {
+export function useFavoriteTab(projectId: string): { has(tab: NavEntry): boolean; toggle(tab: NavEntry): Promise<void> } | null {
   const prefs = usePrefs();
   const toast = useToast();
   if (!prefs?.canSave) return null;
-  const has = (tab: string) => prefs.favorites.includes(projectFavoriteKey(projectId, tab));
+  const has = (tab: NavEntry) => keysOf(tab).some((k) => prefs.favorites.includes(projectFavoriteKey(projectId, k)));
   return {
     has,
-    toggle: async (tab, label) => {
-      const key = projectFavoriteKey(projectId, tab);
+    toggle: async (tab) => {
+      const { label } = tab;
+      const mine = keysOf(tab).map((k) => projectFavoriteKey(projectId, k));
       const on = !has(tab);
-      if (on && prefs.favorites.length >= FAVORITE_ENTRIES_MAX) return toast.error(`Vous avez déjà ${FAVORITE_ENTRIES_MAX} favoris. Retirez-en un pour ajouter celui-ci.`);
+      if (on && prefs.favorites.length >= FAVORITE_ENTRIES_MAX) return toast.error(`Vous avez déjà ${FAVORITE_ENTRIES_MAX} favoris, avec ceux qui ne se montrent pas (projet archivé, rubrique retirée). Retirez-en un dans « Mes favoris ».`);
       try {
-        await saveFavorites(prefs, on ? [...prefs.favorites, key] : prefs.favorites.filter((k) => k !== key));
+        await saveFavorites(prefs, on ? [...prefs.favorites, mine[0]!] : prefs.favorites.filter((k) => !mine.includes(k)));
         toast.success(on ? `« ${label} » de ce projet est dans vos favoris, en haut du menu des autres parties.` : `« ${label} » de ce projet n’est plus dans vos favoris.`);
       } catch (e) {
         toast.error('Vos favoris n’ont pas pu être enregistrés.', [toApiError(e).message]);

@@ -12,7 +12,7 @@ import { APP_GESTURES, PROJECT_GESTURES } from '../features/search/gestures';
 export const NEW_MARKS_KEY = 'projectos.ui.new';
 /** Avant cette version, l'application ne signalait rien : un poste déjà utilisé part de là. */
 const BEFORE_MARKS = '0.10.10';
-/** Au-delà de ce nombre de versions, une fonction jamais ouverte n'est plus nouvelle : le menu ne garde pas de point pour toujours. */
+/** Au-delà de ce nombre de versions qui ont apporté une nouveauté à signaler, une fonction jamais ouverte n'est plus nouvelle : le menu ne garde pas de point pour toujours. */
 const VERSIONS_SHOWN = 3;
 /** Un espace créé depuis plus longtemps a déjà servi sur une version d'avant. */
 const NEW_WORKSPACE_MS = 24 * 3600 * 1000;
