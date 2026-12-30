@@ -12,6 +12,7 @@ import { ItemTransitionForm } from './ItemTransitionForm';
 import { SheetJumps, statusButtonLabel } from './SheetJumps';
 import type { FieldValue, FieldValues, HistoryEvent, Item, Link, MethodVersionRecord, MilestoneDecision, ProjectTeamRights, TransitionOption } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
+import { typeForItem } from '../../../core/procurement/credit-notes';
 import { resolveQualityConfig } from '../../../core/quality/config';
 import { decisionPlace, FOLLOWED_KIND, followedFrom, RESERVES_DECISION_LABEL } from '../../../core/quality/reserve-follow';
 import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
@@ -328,7 +329,10 @@ export function ItemEditor({
   );
   const item = auto.item;
   const typeKey = target.mode === 'create' ? target.typeKey : item?.typeKey;
-  const type = typeKey ? findType(method.definition, typeKey) : undefined;
+  const type = useMemo(() => {
+    const own = typeKey ? findType(method.definition, typeKey) : undefined;
+    return own && item ? typeForItem(method.definition, own, item.fields) : own;
+  }, [method.definition, typeKey, item]);
   /** Une réunion et un document portent leurs fichiers ailleurs. */
   const hasFiles = !!type && !type.traits.includes('meeting') && !type.traits.includes('document');
   const workflow = typeKey ? findWorkflow(method.definition, typeKey) : undefined;

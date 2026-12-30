@@ -237,12 +237,13 @@ export function computeFollowUp(def: MethodDefinition, config: ProcurementConfig
       const approved = cfg.approvedStates ? p.state !== null && cfg.approvedStates.includes(p.state) : null;
       const retentionDue = date(item.fields, cfg.retentionDueField);
       const retentionReleased = date(item.fields, cfg.retentionReleasedField);
-      const lateDays = paid || p.excluded ? 0 : late(due);
+      // L'argent d'un avoir vient du fournisseur : son échéance n'est pas un retard de paiement.
+      const lateDays = paid || p.excluded || p.credit ? 0 : late(due);
       const change = agreement(p);
       const doneLabel = findWorkflow(def, p.typeKey)?.states.find((x) => x.category === 'done')?.label;
       if (!p.excluded) {
         if (lateDays > 0) push(p, st?.blocked ? 'warning' : 'danger', 'payment_late', `échéance de paiement passée depuis le ${formatDateFr(due!)}${st?.blocked ? ` (${st.label.toLowerCase()})` : ''}.`);
-        else if (!paid && due !== null && config.paymentHorizonDays !== undefined && isIsoDate(today) && dayNumber(due) - dayNumber(today) <= config.paymentHorizonDays) {
+        else if (!paid && !p.credit && due !== null && config.paymentHorizonDays !== undefined && isIsoDate(today) && dayNumber(due) - dayNumber(today) <= config.paymentHorizonDays) {
           push(p, 'warning', 'payment_soon', `à payer avant le ${formatDateFr(due)}${approved === false ? ', pas encore « bon à payer »' : ''}.`);
         }
         // TVA gérée : comparé en TTC, la seule base où les sommes payées tombent juste.

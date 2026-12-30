@@ -303,6 +303,8 @@ export interface ProcurementPieceRow {
   withoutOrder: boolean;
   /** Devis suivi d'une commande ; null pour une autre nature ou si aucun type de commande ne désigne de devis. */
   followed: boolean | null;
+  /** Facture qui est un avoir (D-1215) : son montant est négatif, et `typeLabel` dit « Avoir ». */
+  credit?: true | undefined;
 }
 
 export interface ProcurementAmendmentRow {
