@@ -46,7 +46,7 @@ describe('CAL-d : écran des jours de l’équipe', () => {
     const passage = debut < 0 ? '' : guide13.slice(debut, guide13.indexOf('\n## ', debut + 1)).replace(/\s+/g, ' ');
     expect(passage).toContain('le planning : durées, marges et jours hachurés sur les barres');
     expect(passage).toContain('la charge et les temps passés, avec les jours de la personne qui fait le travail');
-    expect(passage).toContain('prennent toujours les jours de l’**équipe** : - les écarts avec une référence ; - la courbe d’un sprint ; - l’échéance d’un projet prêté.');
+    expect(passage).toContain('prennent toujours les jours de l’**équipe** : - les écarts de la rubrique **Références du planning** (dans le Gantt, ce sont les jours de la personne en charge) ; - la courbe d’un sprint ; - l’échéance d’un projet prêté.');
     expect(passage).toContain('Les autres répétitions comptent tous les jours du calendrier');
   });
   it('chapitre 20 : sans réglage, le samedi, le dimanche et les jours fériés sont grisés', () => {

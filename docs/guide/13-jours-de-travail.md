@@ -104,6 +104,25 @@ Les jours fériés de métropole sont déjà comptés comme non travaillés.
 - **Alsace-Moselle** : cochez la case, qui ajoute le Vendredi saint et le 26 décembre.
 - **Outre-mer, ou jour propre à votre structure** : notez-le comme une fermeture, chaque année.
 
+## Garder la durée des tâches déjà prévues
+
+Une fermeture ou un congé ajouté après coup ne déplace aucune date. Une tâche qui passe par ces jours a donc moins de temps pour le même travail.
+
+Juste après l’enregistrement, Project OS le dit, par exemple : « 4 tâches perdent des jours de travail dans 2 projets ».
+
+1. Cliquez sur **Garder leur durée…**. Chaque tâche montre ses dates d’aujourd’hui et ses dates avec la même durée.
+2. Décochez les tâches qui doivent garder leurs dates. Les tâches repoussées parce qu’elles en attendent une autre sont listées dessous.
+3. Cliquez sur **Garder la durée de…**. **Annuler** remet toutes les dates d’avant.
+
+**Laisser ainsi** ne change rien aux tâches.
+
+**À savoir :**
+
+- Faites-le tout de suite : après avoir quitté la page, Project OS ne sait plus combien de jours la tâche avait.
+- Sont comptées les tâches qui ont un début et une fin, dans les projets en cours. Une tâche finie, un jalon et une date passée ne le sont pas.
+- Une tâche déjà commencée garde son début : seule sa fin recule.
+- Retirer une fermeture ne raccourcit aucune tâche.
+
 ## Compter un retard
 
 Tout en bas de la page, choisissez comment s’écrit un retard. Exemple pour une tâche prévue vendredi et regardée lundi :
@@ -142,7 +161,7 @@ Un projet que l’on vous prête garde les jours de la personne qui prête ([cha
 
 **À savoir :**
 
-- Changer ces jours ne déplace aucune date. Si une échéance tombe un jour non travaillé, le rappel le dit.
+- Changer ces jours ne déplace aucune date sans votre accord. Si une échéance tombe un jour non travaillé, le rappel le dit.
 - Une période peut couvrir deux rythmes : chaque jour est compté avec le rythme en vigueur ce jour-là.
 - Une demi-journée travaillée compte comme un jour pour une échéance, et comme un demi-jour pour la charge.
 - Les autres répétitions comptent tous les jours du calendrier : « tous les N jours », « toutes les N semaines », chaque mois, chaque année.
