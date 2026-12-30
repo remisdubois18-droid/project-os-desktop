@@ -60,7 +60,7 @@ function createPeopleHandlers(ctx: ModuleContext): Handlers<keyof PeopleApi & st
       const written = await port(s).encryptedExport(
         { destination: p.destination, overwrite: p.overwrite, password: p.password, what: 'L’export', example: 'C:\\Users\\vous\\Documents\\demande-d-acces.posexport', phase: 'Tout ce qui concerne une personne' },
         async () => {
-          found = await everything('id' in p ? { id: p.id } : { name: p.name }, Number.POSITIVE_INFINITY, true);
+          found = await everything({ id: p.id, name: p.name }, Number.POSITIVE_INFINITY, true);
           return personTracesHtml(found, s.info.name);
         },
       );

@@ -603,7 +603,7 @@ export abstract class RecordingCapture extends RecordingServiceBase {
         this.s.now(),
         this.s.actor.name,
       );
-      const verb = p.decision === 'granted' ? 'accordé' : p.decision === 'refused' ? 'refusé' : 'retiré (l’audio déjà importé est conservé ; sa suppression suit la règle de conservation)';
+      const verb = p.decision === 'granted' ? 'accordé' : p.decision === 'refused' ? 'refusé' : 'retiré (les enregistrements déjà faits restent sur ce poste jusqu’à leur suppression)';
       this.record(m.projectId, RECORDING_CONSENT_ENTITY, id, `recording_${p.decision}`, `Enregistrement de la réunion « ${m.title} » ${verb}${p.participantsInformed ? ' — participants informés' : ''}`, { meetingId: m.id });
     });
     if (p.decision !== 'granted') await this.endCapturesOf(m.id, p.decision);

@@ -18,6 +18,7 @@ import { MeetingRecordingPanel } from './MeetingRecordingPanel';
 import { MIC_TEST_BLOCKS_CAPTURE, MicrophoneTest, useMicrophoneTestActive } from './MicrophoneTest';
 import { NoticeStepView } from './NoticeStep';
 import { captureSecondsOf, NoticeForm, RecordingCard } from './RecordingsPage';
+import { LeftAfterWithdrawal } from './RemoveRecording';
 import { RetentionFirstChoice } from './RetentionFirstChoice';
 import { TranscriptImportDialog } from './TranscriptImportDialog';
 import type { Access } from './TranscribeStep';
@@ -169,6 +170,7 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
       </div>
       <div className="transcription-list" data-step="recordings">
         <h4>Enregistrements de la réunion</h4>
+        <LeftAfterWithdrawal state={s} onChanged={() => state.reload()} />
         {s.recordings.length === 0 ? (
           <p className="small muted">Aucun enregistrement pour l’instant : enregistrez avec le micro ou importez un fichier.</p>
         ) : (

@@ -13,6 +13,7 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { exceptProjectContent } from '../../api/refresh';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner, formatDateTime } from '../../components/ui';
+import { LeftAfterWithdrawal, RecordingFiles } from './RemoveRecording';
 import { VoicesStep } from './VoicesStep';
 import { TranscriptExcerpts } from './TranscriptExcerpts';
 import { DEFAULT_NOTICE, NoticeSummary, placeholdersSentence } from './NoticeStep';
@@ -280,7 +281,7 @@ export function TranscriptPanel({ transcriptId, projectId, recordingId, afterTex
     <div className="recordings-transcript" data-transcript={t.version} {...(partial ? { 'data-partial': t.partialUntilMs } : {})}>
       <p className="small" data-transcript-header>
         Transcription n° {t.version} — {t.characters} caractères — {formatDateTime(t.createdAt)} par {t.createdBy}
-        {t.deletedAt ? ' — supprimée (conservation)' : ''}
+        {t.deletedAt ? (t.deletedBy === 'by_hand' ? ' — supprimée à la main' : ' — supprimée (conservation)') : ''}
         {partial && (
           <>
             {' '}
@@ -523,6 +524,7 @@ export function RecordingCard({
             ))}
         </details>
       )}
+      <RecordingFiles rec={rec} onChanged={onChanged} />
     </li>
   );
 }
@@ -534,10 +536,10 @@ export function provenanceText(p: NonNullable<RecordingSummary['provenance']>): 
   return `${p.platform} — autorisée par ${p.authorizedBy}${on}`;
 }
 
-/** Badge du son supprimé : par la conservation, ou après la transcription au choix de la personne (RD-4d). */
+/** Badge du son supprimé : par la conservation, après la transcription (RD-4d), ou à la main (D-1246). */
 function AudioDeletedBadge({ rec }: { rec: RecordingSummary }) {
   if (rec.audioPurgePending) return <Badge tone="warning">Audio inaccessible — suppression physique en attente</Badge>;
-  return <Badge tone="neutral">{rec.audioDeletedBy === 'after_transcription' ? 'Son supprimé après la transcription' : 'Audio supprimé (conservation)'}</Badge>;
+  return <Badge tone="neutral">{rec.audioDeletedBy === 'by_hand' ? 'Son supprimé à la main' : rec.audioDeletedBy === 'after_transcription' ? 'Son supprimé après la transcription' : 'Audio supprimé (conservation)'}</Badge>;
 }
 
 /**
@@ -616,6 +618,7 @@ function MeetingPanel({ meetingId }: { meetingId: string }) {
           <input type="checkbox" checked={informed} onChange={(e) => setInformed(e.target.checked)} />{' '}
           {s.recordingConsent ? 'Les participants sont informés de ce retrait ou de ce refus' : 'Les participants ont reçu l’information ci-dessus'}
         </label>
+        <LeftAfterWithdrawal state={s} onChanged={() => state.reload()} />
         <ConsentActions inForce={!!s.recordingConsent} canGrant={!busy && informed && !!s.notice} busy={busy} onDecide={decide} />
       </fieldset>
       <fieldset className="recordings-box">
