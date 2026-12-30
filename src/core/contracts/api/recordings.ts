@@ -675,7 +675,8 @@ export interface RecordingsResults {
   'recordings.meeting': MeetingRecordingState;
   'recordings.recordConsent': MeetingRecordingState;
   'recordings.importAudio': RecordingSummary;
-  'recordings.importTranscript': RecordingSummary;
+  /** `importRemark` : ce qui n'a pas pu être lu dans le fichier, en clair (D-1409) ; absent : tout l'a été. */
+  'recordings.importTranscript': RecordingSummary & { importRemark?: string };
   'recordings.list': RecordingSummary[];
   'recordings.previewSend': SendPreview;
   'recordings.audioData': RecordingAudioData;

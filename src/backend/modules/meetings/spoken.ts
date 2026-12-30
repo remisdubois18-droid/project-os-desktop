@@ -69,6 +69,14 @@ export function readCaptureTiming(db: Db, recordingId: string): SessionCaptureTi
   }
 }
 
+/** Enregistrements réunis (`joined_ids`), dans l'ordre choisi ; un enregistrement sans texte est passé. Moins de deux : aucun n'est réuni. */
+export function joinedOf(raw: string | null, transcripts: readonly SpokenTranscript[]): SpokenTranscript[] {
+  const ids = raw ? parseJson<unknown>(raw, []) : [];
+  if (!Array.isArray(ids)) return [];
+  const out = [...new Set(ids)].flatMap((id) => transcripts.find((t) => t.recordingId === id) ?? []);
+  return out.length > 1 ? out : [];
+}
+
 interface Row {
   rid: string;
   file_name: string;

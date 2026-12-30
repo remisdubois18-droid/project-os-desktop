@@ -48,6 +48,33 @@ export interface SpokenSource {
   gaps?: CollectionGap[];
 }
 
+/**
+ * Réunit les textes de plusieurs enregistrements d'une même réunion, dans l'ordre donné (D-1409) : chacun est décalé à la suite du précédent, avec
+ * ses repères et ses intervalles. Un point peut donc commencer deux fois : son texte se suit. Le début d'un enregistrement, avant son premier
+ * repère, continue le point en cours à la fin du précédent. Un seul texte : rendu tel quel, son empreinte ne change pas.
+ */
+export function joinSpoken(sources: readonly SpokenSource[]): SpokenSource | null {
+  if (sources.length < 2) return sources[0] ?? null;
+  const out: SpokenSource = { recordingId: '', transcriptId: '', version: 0, textSha256: '', segments: [], marks: [], gaps: [] };
+  const all = (read: (s: SpokenSource) => string) => sources.map(read).join('+');
+  let from = 0;
+  for (const s of sources) {
+    let end = 0;
+    for (const x of s.segments) {
+      out.segments.push({ ...x, startMs: x.startMs + from, endMs: x.endMs + from });
+      end = Math.max(end, x.endMs);
+    }
+    for (const m of s.marks) out.marks.push({ agendaId: m.agendaId, startMs: m.startMs + from });
+    for (const g of s.gaps ?? []) {
+      out.gaps!.push({ ...g, atMs: g.atMs + from });
+      end = Math.max(end, g.atMs);
+    }
+    from += end + SPOKEN_PARAGRAPH_GAP_MS;
+  }
+  const { gaps, ...rest } = out;
+  return { ...rest, recordingId: all((s) => s.recordingId), transcriptId: all((s) => s.transcriptId), version: Math.max(...sources.map((s) => s.version)), textSha256: all((s) => s.textSha256), ...(gaps!.length ? { gaps: gaps! } : {}) };
+}
+
 export interface ClassifiedSpoken {
   /** Texte par point (clé : identifiant du point), uniquement les points qui en ont. */
   byPoint: Map<string, string>;

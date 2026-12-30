@@ -11,7 +11,7 @@ import { PosError, errorMessages } from '../../../core/contracts/errors';
 import { plural } from '../../../core/domain/text';
 import { newId } from '../../../core/domain/ids';
 import { AUDIO_SIGNATURE_BYTES, audioSignatureProblem, audioStoredName } from '../../../core/recordings/audio';
-import { TRANSCRIPT_IMPORT_MAX_BYTES, parseTranscriptFile } from '../../../core/recordings/transcript-import';
+import { importRemark, TRANSCRIPT_IMPORT_MAX_BYTES, parseTranscriptFile } from '../../../core/recordings/transcript-import';
 import { closeGap, interruptGaps, openGap, parseGaps } from '../../../core/recordings/collection-gaps';
 import type { MediaGate } from '../../app/media-gate';
 import { PARTIAL_SUFFIX, removeQuietly } from '../../util/files';
@@ -655,6 +655,7 @@ export abstract class RecordingCapture extends RecordingServiceBase {
     const copied = await this.contents().take(p.sourcePath, { maxBytes: RECORDING_MAX_BYTES, stopped: () => this.s.isClosed });
     citeTaken(this.s, copied, () =>
       this.s.tx(() => {
+        this.assertNotHere(m.id, copied.sha256, 'audio');
         // L'accord peut avoir été retiré pendant la copie (M2-M-2) : il est relu, le même, dans la transaction.
         if (this.currentRecordingConsent(p.meetingId)?.id !== consent.id) {
           throw new PosError('CONFLICT', `L’accord d’enregistrement de la réunion « ${m.title} » a changé pendant l’import : rien n’a été enregistré.`);
@@ -686,7 +687,7 @@ export abstract class RecordingCapture extends RecordingServiceBase {
    * seulement. Une ligne `recordings` sans son et sa transcription version 1, dans une seule transaction ; aucun accord
    * d'envoi créé (rien ne quitte le poste).
    */
-  async importTranscript(p: { meetingId: string; sourcePath: string; platform: string; authorizedBy: string; authorizedOn?: string | null | undefined; language?: string | undefined }): Promise<RecordingSummary> {
+  async importTranscript(p: { meetingId: string; sourcePath: string; platform: string; authorizedBy: string; authorizedOn?: string | null | undefined; language?: string | undefined }): Promise<RecordingSummary & { importRemark?: string }> {
     const m = await this.meetingInfo(p.meetingId);
     this.assertProjectWritable(m.projectId);
     const consent = this.currentRecordingConsent(p.meetingId);
@@ -716,7 +717,9 @@ export abstract class RecordingCapture extends RecordingServiceBase {
     const id = newId();
     const transcriptId = newId();
     const now = this.s.now();
+    const remark = importRemark(parsed);
     this.s.tx(() => {
+      this.assertNotHere(m.id, sha256(bytes), 'transcript');
       if (this.currentRecordingConsent(p.meetingId)?.id !== consent.id) {
         throw new PosError('CONFLICT', `L’accord d’enregistrement de la réunion « ${m.title} » a changé pendant l’import : rien n’a été enregistré.`);
       }
@@ -761,8 +764,20 @@ export abstract class RecordingCapture extends RecordingServiceBase {
         now,
         this.s.actor.name,
       );
-      this.record(m.projectId, RECORDING_ENTITY, id, 'imported', `Transcription « ${name} » importée (${platform}, autorisée par ${authorizedBy})`, { meetingId: m.id });
+      this.record(m.projectId, RECORDING_ENTITY, id, 'imported', `Transcription « ${name} » importée (${platform}, autorisée par ${authorizedBy})${remark ? `. ${remark}` : ''}`, { meetingId: m.id });
     });
-    return this.toSummary(this.row(id), m.title);
+    return { ...this.toSummary(this.row(id), m.title), ...(remark ? { importRemark: remark } : {}) };
+  }
+
+  /** Le même fichier n'entre pas deux fois dans une réunion (D-1409). Son ou texte supprimé depuis : il peut revenir. */
+  private assertNotHere(meetingId: string, digest: string, kind: 'audio' | 'transcript'): void {
+    const known = this.s.db.get<{ file_name: string; created_at: string; created_by: string }>(
+      kind === 'audio'
+        ? `SELECT file_name, created_at, created_by FROM recordings WHERE meeting_id = ? AND sha256 = ? AND source_kind IS NOT 'transcript' AND audio_deleted_at IS NULL LIMIT 1`
+        : `SELECT file_name, created_at, created_by FROM recordings r WHERE meeting_id = ? AND sha256 = ? AND source_kind = 'transcript' AND EXISTS (SELECT 1 FROM recording_transcripts t WHERE t.recording_id = r.id AND t.deleted_at IS NULL) LIMIT 1`,
+      meetingId,
+      digest,
+    );
+    if (known) throw new PosError('CONFLICT', `Ce fichier est déjà dans cette réunion : « ${known.file_name} », ajouté le ${localDay(known.created_at)} par ${known.created_by}. Rien n’a été ajouté.`);
   }
 }
