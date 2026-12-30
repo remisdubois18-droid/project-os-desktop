@@ -104,6 +104,8 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
     rows: [
       { keys: 'Alt + flèche gauche ou droite', does: 'Déplacer l’élément d’un jour.' },
       { keys: 'Alt + flèche haut ou bas', does: 'Déplacer l’élément d’une semaine.' },
+      { keys: 'Alt + Maj + flèche gauche ou droite', does: 'Raccourcir ou allonger l’élément d’un jour.' },
+      { keys: 'Alt + Maj + flèche haut ou bas', does: 'Raccourcir ou allonger l’élément d’une semaine.' },
     ],
   },
   {
