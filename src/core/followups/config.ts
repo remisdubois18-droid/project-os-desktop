@@ -44,7 +44,7 @@ export interface FollowupsConfigState {
 const PREFIX = `modules.${FOLLOWUPS_MODULE_ID}`;
 
 /** Réglages qui donnent à un type un usage métier : ses éléments ne doivent plus bouger après la clôture. */
-const OWNERS = ['agile', 'changes', 'compliance', 'deliverables', 'finance', 'guests', 'income', 'procurement', 'quality', 'raid', 'risks', 'rollout', 'stakeholders', 'training', 'visits'];
+const OWNERS = ['agile', 'changes', 'compliance', 'deliverables', 'finance', 'guests', 'income', 'procurement', 'quality', 'raid', 'risks', 'rollout', 'sitelog', 'stakeholders', 'training', 'visits'];
 
 /** Noms sous lesquels ces réglages désignent un type. */
 const TYPE_KEYS = ['typeKey', 'sprintType', 'versionType', 'waveType'];

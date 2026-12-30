@@ -54,6 +54,8 @@ export const MODULE_DASHBOARD_CARDS: readonly { key: string; label: string; trai
   { key: 'guests', label: 'Invités et programme', trait: 'deliverable', order: 44.5, block: 'guests' },
   // D-791, D-793 : de même.
   { key: 'visits', label: 'Réserves et visites', trait: 'deliverable', order: 45, block: 'visits' },
+  // D-1341 : de même.
+  { key: 'sitelog', label: 'Journal de chantier', trait: 'deliverable', order: 45.5, block: 'sitelog' },
   { key: 'followups', label: 'Suites du projet', trait: 'deliverable', order: 46, block: 'followups' },
   { key: 'bookings', label: 'Matériel et salles', trait: 'milestone', order: 47, block: 'bookings' },
 ];

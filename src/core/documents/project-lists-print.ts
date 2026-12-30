@@ -5,6 +5,7 @@
 import { CHECK_LABELS, COVER_LABELS, heldText, PROOF_STATUS_LABELS, type ComplianceOverview } from '../compliance/compute';
 import { FUNDING_STATUS_LABELS, PAYMENT_STATUS_LABELS, PROOF_STATUS_LABELS as SENT_STATUS_LABELS, type IncomeOverview } from '../income/compute';
 import { FOLLOWUP_STATUS_LABELS, type FollowupsOverview } from '../followups/compute';
+import { sitelogTotals, weatherText, type SiteDay } from '../sitelog/compute';
 import { RESERVE_STATUS_WORDS, type VisitsOverview } from '../visits/compute';
 import { planSpotText } from '../visits/place';
 import { GUEST_STATUS_LABELS, type GuestsOverview } from '../guests/guests';
@@ -456,6 +457,35 @@ export function visitsList(o: VisitsOverview): ProjectList {
       columns: ['Réf.', 'Visite', 'Date', 'Lieu', 'Personnes présentes', 'Statut', 'Réserves vues', 'Restent à lever'],
       rows: o.visits.map((v) => [v.ref, v.title, day(v.date), or(v.place), or(v.people), or(v.stateLabel), num(v.reserveIds.length), num(v.open)]),
     }),
+  ]);
+}
+
+/** « Journal de chantier » (D-1342) : du premier au dernier jour, puis les effectifs, les livraisons et les incidents, un par ligne. */
+export function sitelogList(days: readonly SiteDay[]): ProjectList {
+  const inTime = [...days].sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999') || a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
+  const receipts = new Map(inTime.flatMap((d) => d.receipts.map((r) => [r.id, [day(d.date), `${r.ref} ${r.title}`, 'Marchés et achats']] as const)));
+  return build([
+    ...filled({
+      heading: 'Journées',
+      columns: ['Réf.', 'Date', 'Météo', 'Heures perdues', 'Personnes', 'Travaux du jour', 'Photos'],
+      rows: inTime.map((d) => [d.ref, day(d.date), or(weatherText(d)), num(d.lostHours), num(d.people), or(d.work), num(d.photos)]),
+    }),
+    ...filled({
+      heading: 'Effectifs par jour',
+      columns: ['Date', 'Entreprise', 'Personnes'],
+      rows: inTime.flatMap((d): Cell[][] => [...d.crew.map((c) => [day(d.date), c.company, num(c.people)]), ...d.crewOther.map((o) => [day(d.date), o, NO_VALUE])]),
+    }),
+    ...filled({
+      heading: 'Effectifs par entreprise',
+      columns: ['Entreprise', 'Jours de présence', 'Personnes, tous jours additionnés'],
+      rows: sitelogTotals(days).companies.map((c) => [c.company, num(c.days), num(c.people)]),
+    }),
+    ...filled({
+      heading: 'Livraisons',
+      columns: ['Date', 'Livraison', 'Notée dans'],
+      rows: [...inTime.flatMap((d): Cell[][] => d.deliveries.map((x) => [day(d.date), x, 'Journal'])), ...[...receipts.values()].map((r) => [...r])],
+    }),
+    ...filled({ heading: 'Incidents', columns: ['Date', 'Incident'], rows: inTime.flatMap((d): Cell[][] => d.incidents.map((x) => [day(d.date), x])) }),
   ]);
 }
 

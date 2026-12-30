@@ -175,7 +175,7 @@ Choisissez l’une de ces cinq méthodes quand votre projet ressemble à sa desc
 |---|---|---|
 | **Achat de matériel** | Acheter, recevoir, remettre et payer du matériel | Demandes de matériel, marchés et achats, livraisons, factures |
 | **Déploiement sur plusieurs sites** | Installer la même chose à plusieurs endroits, après un site pilote | Grille des sites et des étapes, achats, formations, déroulés |
-| **Travaux et aménagement** | Rénover ou aménager des locaux avec des entreprises | Lots, achats, réserves et visites, exigences et preuves, changements |
+| **Travaux et aménagement** | Rénover ou aménager des locaux avec des entreprises | Lots, achats, réserves et visites, journal de chantier, exigences et preuves, changements |
 | **Événement** | Préparer un salon, une inauguration, un séminaire | Invités et programme, déroulés, matériel et salles, argent à recevoir, communication |
 | **Accompagnement d’un changement** | Aider des équipes à passer à un nouvel outil ou une nouvelle organisation | Grille des groupes, formations, parties prenantes, communication |
 

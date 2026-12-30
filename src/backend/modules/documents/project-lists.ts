@@ -19,9 +19,11 @@ import { resolveIncomeConfig } from '../../../core/income/config';
 import { followupsOverview } from '../../../core/followups/compute';
 import { resolveFollowupsConfig } from '../../../core/followups/config';
 import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
+import { inMonth, siteDays, sitelogTotals } from '../../../core/sitelog/compute';
+import { resolveSitelogConfig } from '../../../core/sitelog/config';
 import { visitReport, visitsOverview } from '../../../core/visits/compute';
 import { resolveVisitsConfig } from '../../../core/visits/config';
-import { arrivalsList, attendanceSheet, guestsList, communicationsList, complianceList, incomeList, followupsList, trainingList, visitsList, procurementList, qualityList, reportsList, runsheetsList, rolloutList, stakeholdersList, timesList, type ProjectList, type TimeLine } from '../../../core/documents/project-lists-print';
+import { arrivalsList, attendanceSheet, guestsList, communicationsList, complianceList, incomeList, followupsList, trainingList, sitelogList, visitsList, procurementList, qualityList, reportsList, runsheetsList, rolloutList, stakeholdersList, timesList, type ProjectList, type TimeLine } from '../../../core/documents/project-lists-print';
 import { monthOf, daysInMonth, shiftWeeks } from '../../../core/domain/calendar-weeks';
 import { formatDateFr } from '../../../core/domain/dates';
 import { plural } from '../../../core/domain/text';
@@ -174,6 +176,13 @@ export async function readProjectList(ctx: ModuleContext, key: ProjectListKey, p
       return { ...content(rows, summary, list), layout };
     }
     return content(o.reserves.length + o.visits.length, `${plural(o.counts.open, 'réserve à lever', 'réserves à lever')}, dont ${o.counts.late} en retard. ${plural(o.visits.length, 'visite', 'visites')}.`, visitsList(o));
+  }
+  if (key === 'sitelog') {
+    const { config } = resolveSitelogConfig(def);
+    if (!config) throw unset('le journal de chantier');
+    const days = inMonth(siteDays(def, config, items), p.month ?? '');
+    const t = sitelogTotals(days);
+    return content(days.length, `${p.month ? `${monthName(p.month)} : ` : ''}${plural(t.days, 'journée notée', 'journées notées')}, ${formatAmount(t.lostHours)} h perdues à cause du temps, ${plural(t.incidents, 'incident', 'incidents', 'aucun incident')}.`, sitelogList(days));
   }
   if (key === 'followups') {
     const { config } = resolveFollowupsConfig(def);
