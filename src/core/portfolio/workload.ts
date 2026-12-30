@@ -15,7 +15,7 @@ import type { SharedCapacity, SharedContribution, SharedCurrentPeriod, SharedNam
 import { foldText, plural } from '../domain/text';
 import { closeReasonText, groupedText, isDistinctPair, mergeProposals, personResolver, type PeopleDirectory } from '../people';
 import { formatDateFr } from '../domain/dates';
-import { computeWorkloadDetailed, formatAmount, isOverload, periodAvailable, periodOf, periodsBetween, resolveFinanceConfig, roundAmount, usableDate, WORKLOAD_CAPACITY_TEXT, WORKLOAD_DAYS_TEXT, workloadDaysResolver, workloadFallbackText, workloadUnusableDatesText, type WorkloadDaysParam, type WorkloadRemainingParam } from '../finance';
+import { computeWorkloadDetailed, formatAmount, isOverload, periodAvailable, periodOf, periodsBetween, resolveFinanceConfig, roundAmount, usableDate, WORKLOAD_CAPACITY_TEXT, WORKLOAD_DAYS_TEXT, WORKLOAD_PROGRESS_TEXT, workloadDaysResolver, workloadFallbackText, workloadUnusableDatesText, type WorkloadDaysParam, type WorkloadRemainingParam } from '../finance';
 
 /** Ordre alphabétique français (même règle que `localeCompare(…, 'fr')`), collateur créé une fois (PERF-N03). */
 const FR_ORDER = new Intl.Collator('fr');
@@ -297,7 +297,7 @@ export function computeSharedWorkload(
       // R-a (D-265) : la règle de l'onglet « Charge » (`computeWorkloadDetailed`) exclut toujours les terminés ; `includeDone` n'y a plus d'effet.
       // BAO-4 (relance 6, R5-D1 b) : avec le jour du serveur, la règle du retard de l'onglet « Charge » ; BAO-5 étape 2 (D15) : et ses restes à faire.
       day !== null
-        ? `Seuls les objets non terminés comptent : un objet qui a des temps passés ou un reste à faire réestimé (rubrique « Temps ») compte pour son reste à faire, les autres pour leur charge saisie, en entier ; objets terminés et annulés exclus ; un objet non terminé dont la fin (ou la seule date) est avant le ${formatDateFr(day)} est compté « non planifié », comme dans la rubrique « Charge » du projet.`
+        ? `Seuls les objets non terminés comptent : un objet qui a des temps passés, un reste à faire réestimé ou un « % achevé » compte pour son reste à faire, les autres pour leur charge saisie, en entier ; objets terminés et annulés exclus ; un objet non terminé dont la fin (ou la seule date) est avant le ${formatDateFr(day)} est compté « non planifié », comme dans la rubrique « Charge » du projet. ${WORKLOAD_PROGRESS_TEXT}`
         : 'Seule la charge saisie des objets non terminés compte, en entier (pas de « reste à faire » calculé) : objets terminés et annulés exclus.',
       // Mandat D-288, tranche l4-1 (EXT-C-a, L4.9-e) : disponible de la période et reste en retard, dits à part.
       ...(day !== null

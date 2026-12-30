@@ -413,6 +413,9 @@ export function endPassed(start: string | null, end: string | null, asOf: string
   return last !== null && last < asOf;
 }
 
+/** D-1365 : ce que l'avancement noté retire de la charge, dit par la charge du projet et par la charge partagée. */
+export const WORKLOAD_PROGRESS_TEXT = 'Le « % achevé » retire la part déjà faite : 10 jours faits à 80 % comptent pour 2, sauf si le reste a été réestimé dans la rubrique « Temps ».';
+
 export type WorkloadRemainingParam = { asOf: string; byItem: ReadonlyMap<string, number> } | null | undefined;
 
 /** Phrase des éléments dont le reste à faire est « non planifié » parce que leur fin est passée (BAO-4) ; `null` si aucun. */
@@ -650,7 +653,7 @@ export function computeWorkloadDetailed(
     'La capacité est celle de la fiche de la personne : une seule, la même dans tous les projets. La charge partagée du portefeuille l’utilise aussi, et additionne la charge de tous les projets.';
   const datesRule = 'Avec une seule date, la charge entière est dans sa période ; sans date, elle est « non planifiée ».';
   const doneText = `Éléments terminés et annulés exclus : la rubrique montre le travail qui reste à faire${skippedDone ? ` (${plural(skippedDone, 'élément terminé ignoré', 'éléments terminés ignorés')})` : ''}.`;
-  const remainingRule = asOf !== null ? `Un élément non terminé qui a des temps passés ou un reste à faire réestimé compte pour son reste à faire. Ce reste (rubrique « Temps ») est réparti à partir du ${formatDateFr(asOf)} inclus jusqu’à la fin de l’élément.` : null;
+  const remainingRule = asOf !== null ? `Un élément non terminé qui a des temps passés, un reste à faire réestimé ou un « % achevé » compte pour son reste à faire. Ce reste (rubrique « Temps ») est réparti à partir du ${formatDateFr(asOf)} inclus jusqu’à la fin de l’élément. ${WORKLOAD_PROGRESS_TEXT}` : null;
   const summary: WorkloadSummary = {
     configured: true,
     issues: [],

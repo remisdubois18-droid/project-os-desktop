@@ -29,7 +29,7 @@ import { dayNumber, formatDateFr, fromDayNumber, isIsoDate } from '../domain/dat
 import { MAX_DATE, MIN_DATE, workWeight, workWeightBetween, type WorkCalendar } from '../domain/workdays';
 import { formatAmount, roundAmount } from '../finance/format';
 import { endPassed, periodOf, rhythmOnly, usableDate, workloadDateKeys } from '../finance/workload';
-import type { SummaryStatus } from './summary';
+import { leftToDo, type ItemSummary, type SummaryStatus } from './summary';
 
 /** Ce que l'alerte lit d'un élément : son état, son reste (tableau « prévu, réalisé, reste à faire ») et ses dates de charge. */
 export interface ReplanCandidate {
@@ -38,6 +38,8 @@ export interface ReplanCandidate {
   title: string;
   status: SummaryStatus;
   remaining: number | null;
+  /** Avancement noté qui laisse moins de travail que `remaining` (D-1365) : c'est lui que la charge et les propositions comptent. */
+  progress?: ItemSummary['progress'];
   start: string | null;
   end: string | null;
 }
@@ -55,7 +57,7 @@ export function itemDates(def: MethodDefinition, workload: Pick<WorkloadConfig, 
 /** Éléments à replanifier, dans l'ordre reçu : ouverts, fin (ou seule date) avant `asOf`, reste à faire positif. */
 export function lateItems<T extends ReplanCandidate>(rows: readonly T[], asOf: string): T[] {
   return rows.filter((r) => {
-    if (r.status !== 'open' || r.remaining === null || !(r.remaining > 0)) return false;
+    if (r.status !== 'open' || !((leftToDo(r) ?? 0) > 0)) return false;
     return endPassed(r.start, r.end, asOf);
   });
 }
