@@ -236,6 +236,8 @@ function CopyOffer({ onAnswered }: { onAnswered: () => void }) {
   const [typed, setTyped] = useState('');
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
+  // D-1189 : une phrase d'abord ; le mot de passe n'est demandé qu'à la personne qui choisit de garder une copie.
+  const [asked, setAsked] = useState(false);
   const titleId = useId();
   const desktop = info.data?.desktop ?? false;
   const password = held ?? (passwordOk(pw, pw2) ? pw : null);
@@ -276,6 +278,22 @@ function CopyOffer({ onAnswered }: { onAnswered: () => void }) {
 
   // Espace pas encore lu : on ne sait pas si le mot de passe est tenu (pas de champs montrés puis retirés).
   if (!ws.data || !info.data) return null;
+  if (!held && !asked)
+    return (
+      <section className="card backup-offer" aria-labelledby={titleId} data-testid="backup-offer">
+        <h2 id={titleId}>Où garder une copie de cet Espace de travail ?</h2>
+        <p>Il n’existe que sur ce PC : une panne ou un vol ferait tout perdre.</p>
+        <ErrorBanner error={error} />
+        <div className="input-row">
+          <Button onClick={() => setAsked(true)} disabled={busy}>
+            Faire une copie…
+          </Button>
+          <Button variant="ghost" onClick={() => void later()} disabled={busy}>
+            Plus tard
+          </Button>
+        </div>
+      </section>
+    );
   return (
     <section className="card backup-offer" aria-labelledby={titleId} data-testid="backup-offer">
       <h2 id={titleId}>Où garder une copie de cet Espace de travail ?</h2>
@@ -292,7 +310,7 @@ function CopyOffer({ onAnswered }: { onAnswered: () => void }) {
         <>
           <div className="form-field">
             <label htmlFor="backup-offer-pw">Mot de passe de la copie</label>
-            <input id="backup-offer-pw" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
+            <input id="backup-offer-pw" type="password" autoFocus autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
           </div>
           <div className="form-field">
             <label htmlFor="backup-offer-pw2">Confirmer le mot de passe de la copie</label>

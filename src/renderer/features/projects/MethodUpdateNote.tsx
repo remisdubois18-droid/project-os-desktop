@@ -6,6 +6,7 @@ import { newerSettings, type SettingScreen } from '../../../core/studio/newer-se
 import { compareSemver } from '../../../core/domain/semver';
 import { latestPublished } from '../../../core/studio/method-projects';
 import { ownsProject } from '../../../core/domain/project-writable';
+import { METHOD_VERSION_ANCHOR } from '../../components/anchor-focus';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import type { ProjectContext } from '../types';
@@ -38,7 +39,7 @@ export function MethodUpdateNote({ ctx, screen }: { ctx: ProjectContext; screen:
     <p className="small muted" data-method-update={screen}>
       La version {q.data?.version} de la méthode ajoute ici : {adds.join(', ')}. Ce projet suit la version {project.methodVersion}.{' '}
       {q.data?.provided && 'Ajoutez-la d’abord dans le Studio, avec « Méthodes prêtes à l’emploi… ». '}
-      <button type="button" className="link-button" onClick={() => ctx.showTab('sheet')}>
+      <button type="button" className="link-button" onClick={() => ctx.showTab('sheet', { anchor: METHOD_VERSION_ANCHOR })}>
         Voir « Version de la méthode »
       </button>
     </p>

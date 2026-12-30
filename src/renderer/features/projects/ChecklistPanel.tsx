@@ -17,6 +17,7 @@ import { CHECKLIST_MAX_ENTRIES, CHECKLIST_TEXT_MAX, type Checklist, type Checkli
 import { ApiError, call, toApiError, withBatch } from '../../api/client';
 import { missingTemplateLists, type ChecklistTemplate } from '../../../core/domain/checklist-templates';
 import { useQuery } from '../../api/hooks';
+import { SectionFold } from '../../components/SectionFold';
 import { notAddedText, useAddQueue, type PushAdd } from '../../components/add-queue';
 import { MoreHelp } from '../../components/MoreHelp';
 import { PersonInput } from '../../components/PersonInput';
@@ -532,14 +533,19 @@ export function ChecklistPanel({
     );
   return (
     <section data-testid="checklist-block" aria-labelledby={`checklist-h-${itemId}`}>
-      <h3 id={`checklist-h-${itemId}`}>
-        {CHECKLIST_TITLE}{' '}
-        {data && (
-          <span className="small muted" data-testid="checklist-counter">
-            {checklistCounter(data)}
-          </span>
-        )}
-      </h3>
+      <SectionFold
+        filled={lists.length > 0 || (editable && missing.length > 0) || !!(list.error ?? error)}
+        heading={
+          <h3 id={`checklist-h-${itemId}`}>
+            {CHECKLIST_TITLE}{' '}
+            {data && (
+              <span className="small muted" data-testid="checklist-counter">
+                {checklistCounter(data)}
+              </span>
+            )}
+          </h3>
+        }
+      >
       <ErrorBanner error={list.error ?? error} />
       {notAdded && (
         <p className="small error" role="alert">
@@ -594,6 +600,7 @@ export function ChecklistPanel({
         </form>
       )}
       {editable && lists.length >= CHECKLIST_MAX_LISTS && <p className="small muted">{LISTS_LIMIT}</p>}
+      </SectionFold>
       {converting && convert && (
         <ChecklistCaseConvert
           entry={{ id: converting.id, text: converting.text, assignee: converting.assignee, dueOn: converting.dueOn }}

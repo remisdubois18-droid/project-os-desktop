@@ -1,0 +1,24 @@
+@layer ecrans {
+/* D-1186 : partie vide d'une fiche, repliée sur son titre. */
+.section-fold > summary { cursor: pointer; }
+.section-fold > summary > h3 { display: inline; margin: 0; }
+.section-fold > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.section-fold[open] > summary { margin-bottom: 8px; }
+/* D-1188 : gestes rares de la fiche du projet, sous un seul repli. */
+.sheet-more > summary { cursor: pointer; font-weight: var(--weight-strong); padding: 8px 0; }
+.sheet-more > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* D-1187 : partie du RAID sans aucun élément, sur une seule ligne. */
+.raid-block.is-empty { margin-top: 10px; }
+.raid-block.is-empty h2 { font-size: var(--size-body); }
+}
+/* D-1185 : « Voir N de plus » au bout des rubriques d'un espace du projet. */
+@layer ecrans {
+.project-space-more { display: block; margin: 4px 10px; font-size: var(--size-small); }
+.sheet-more > summary > .badge { margin-left: 8px; }
+.sheet-more > .card { margin-top: 12px; }
+}
+/* D-1186 : les parties repliées de la fiche se suivent de près. */
+@layer ecrans {
+.item-content > :has(> .section-fold:not([open])),
+.editor-side > :not(:first-child, :empty):has(> .section-fold:not([open])) { margin-top: 12px; }
+}
