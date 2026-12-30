@@ -578,6 +578,14 @@ Pour passer d’un rapport à l’autre, cliquez son nom en haut de la page. Le 
 4. Choisissez **Ce que l’on compte**, puis **Ranger par**. L’aperçu suit chaque réglage.
 5. Cliquez **Ajouter**, puis **Terminer** pour revenir à la lecture.
 
+Pour compter avec vos propres champs :
+
+- **Ranger par** propose aussi les champs de vos projets, sous les choix habituels : par exemple **Service** ou **Lot**.
+- **Compter un champ…** donne la somme ou la moyenne d’un nombre, par exemple **Montant prévu**.
+- **Temps passé** paraît si la méthode d’un projet suit le temps. Il ne se range pas par personne.
+
+Exemples : les tickets par service, le temps passé par catégorie, le total du budget par lot.
+
 Glissez un encart pour le déplacer, tirez son coin pour l’étirer. Son menu **…** propose **Régler…** et **Retirer**. Un rapport a 20 encarts au plus. Il s’enregistre tout seul.
 **Annuler** (Ctrl + Z) défait le dernier geste, **Rétablir** (Ctrl + Y) le remet.
 
@@ -593,6 +601,9 @@ Après **Modifier**, d’autres réglages paraissent :
 
 - « Non filtré par : … » : cet encart ne tient pas compte du filtre cité.
 - Un montant dans une autre devise n’est pas converti. L’encart dit combien de lignes manquent.
+- Un champ compte dans tous les projets dont la méthode a le même. L’encart dit combien de projets ne l’ont pas.
+- « Non renseigné » réunit les éléments dont le champ est vide.
+- « Le champ … n’existe plus » : la méthode a changé. Ouvrez **Régler…** et choisissez un autre champ.
 
 ## Feuille de route
 

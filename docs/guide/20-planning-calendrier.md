@@ -529,7 +529,9 @@ Une courbe qui monte est un jalon qui recule. Le tableau donne toutes les dates.
 
 ![Deux jalons qui ont reculé, un jalon tenu](images/d1053-jalons.webp)
 
-- Enregistrez une référence à chaque point d’étape : sans référence, il n’y a rien à comparer.
+- Sans référence, la fenêtre relit l’historique du projet. Elle donne la première date prévue, le glissement, le nombre de reports et le jour du premier changement.
+- Une date changée puis remise le même jour ne compte pas. Dans un projet copié ou importé, l’historique d’un jalon commence à la copie ou à l’import.
+- Enregistrez une référence à chaque point d’étape pour suivre aussi la fin du planning. Les références passent alors devant : l’historique ne sert plus que pour un jalon qu’aucune ne contient, et c’est écrit.
 - Les douze références les plus récentes sont lues. La courbe montre la fin du planning et les quatre jalons qui ont le plus bougé.
 
 ## Essayer une variante du planning

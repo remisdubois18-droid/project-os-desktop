@@ -1,13 +1,12 @@
 /** D'où vient une valeur (D-577) : ses lignes, ce qui bloque d'abord ; un clic ouvre la tâche, le projet ou la demande. */
 import type { ReportRow, ReportRows } from '../../../core/contracts/api/portfolio-reports';
-import { REPORT_MEASURE_DEFS } from '../../../core/contracts/api/portfolio-reports';
 import { formatDateFr } from '../../../core/domain/dates';
+import { seriesText } from '../../../core/portfolio/chart-look';
 import { useQuery } from '../../api/hooks';
 import { Sign } from '../icons';
 import { plural } from '../text';
 import { ErrorBanner, Modal, Spinner } from '../ui';
 import { useNavigation } from '../../shell/navigation';
-import { valueLabel } from './report-view';
 import './report.css';
 
 /** `read` : la lecture à faire, refaite quand `readKey` change. */
@@ -20,7 +19,7 @@ export function RowsDialog({ read, readKey, currency, onClose }: { read: () => P
     else nav.navigate({ kind: 'project', projectId: r.projectId!, ...(r.source === 'items' ? { itemId: r.id } : { tab: 'cockpit' }) });
   };
   const d = q.data;
-  const extra = d ? d.measures.map((m, i) => ({ m, i })).filter(({ m }) => m !== 'count' && (d.rows[0]?.source !== 'items' || !['late', 'blocked', 'done_share'].includes(m))) : [];
+  const extra = d ? d.columns.map((c, i) => ({ c, m: c.measure, i })).filter(({ m }) => m !== 'count' && (d.rows[0]?.source !== 'items' || !['late', 'blocked', 'done_share'].includes(m))) : [];
   const has = (f: (r: ReportRow) => unknown) => d?.rows.some((r) => f(r) !== null) ?? false;
   const cols = { project: has((r) => (r.source === 'items' ? r.project : null)), state: has((r) => r.state), person: has((r) => r.person), due: has((r) => r.due) };
   return (
@@ -45,9 +44,9 @@ export function RowsDialog({ read, readKey, currency, onClose }: { read: () => P
                   {cols.state && <th scope="col">Statut</th>}
                   {cols.person && <th scope="col">Responsable</th>}
                   {cols.due && <th scope="col">Échéance</th>}
-                  {extra.map(({ m }) => (
+                  {extra.map(({ c, m }) => (
                     <th key={m} scope="col" className="report-num">
-                      {REPORT_MEASURE_DEFS[m].label}
+                      {c.label}
                     </th>
                   ))}
                 </tr>
@@ -75,9 +74,9 @@ export function RowsDialog({ read, readKey, currency, onClose }: { read: () => P
                     )}
                     {cols.person && <td>{r.person ?? '—'}</td>}
                     {cols.due && <td>{r.due ? <span className={r.late ? 'report-late' : undefined}>{`${formatDateFr(r.due)}${r.late ? ', en retard' : ''}`}</span> : '—'}</td>}
-                    {extra.map(({ m, i }) => (
+                    {extra.map(({ c, m, i }) => (
                       <td key={m} className="report-num" data-alerte={(m === 'blocked' || m === 'late') && r.values[i] ? m : undefined}>
-                        {valueLabel(r.values[i], m, currency)}
+                        {seriesText(r.values[i], c, currency)}
                       </td>
                     ))}
                   </tr>

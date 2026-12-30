@@ -4,6 +4,7 @@
  */
 import type { NativeBlock } from '../contracts/api/documents-native';
 import type { LiveChart, LiveData } from '../contracts/api/documents-live';
+import { chartUnitOf } from '../portfolio/chart-look';
 import type { ChartModel } from './chart-svg';
 import { liveChartTable, liveStamp } from './wordml-live';
 
@@ -27,7 +28,7 @@ export function livePrintChart(title: string, c: LiveChart): ChartModel | null {
     categoryNoun: ['valeur', 'valeurs'],
     categories: c.names,
     series: c.series.map((s, i) => ({ key: String(i), label: s.label, tone: s.tone, values: s.values })),
-    unit: c.unit === 'amount' ? { kind: 'amount', currency: c.currency } : c.unit === 'percent' ? { kind: 'percent' } : { kind: 'count', label: c.unit === 'days' ? 'j' : '' },
+    unit: chartUnitOf({ unit: c.unit, text: c.currency }),
     ...(c.tones ? { categoryTones: c.tones } : {}),
   };
 }
