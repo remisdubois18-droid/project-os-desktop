@@ -28,6 +28,7 @@ const PATHS: Record<ChannelTool, string> = {
   rocketchat: `/hooks/id1/${SECRET}`,
   googlechat: `/v1/spaces/AAA/messages?key=cle&token=${SECRET}`,
   discord: `/api/webhooks/123/${SECRET}`,
+  webhook: `/webhook/${SECRET}`,
 };
 
 export async function startSimulatedChannels(): Promise<SimulatedChannels> {

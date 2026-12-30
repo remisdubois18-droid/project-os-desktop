@@ -1432,8 +1432,8 @@ Pour Nextcloud ou WebDAV, **Retirer le dossier** efface le mot de passe de ce po
 
 ## Envoyer un message dans un canal de discussion
 
-Prévenez une équipe dans Microsoft Teams, Slack, Mattermost, Rocket.Chat, Google Chat ou Discord. Project OS écrit dans le canal, mais
-ne le lit jamais.
+Prévenez une équipe dans Microsoft Teams, Slack, Mattermost, Rocket.Chat, Google Chat, Discord, ou dans un autre outil. Project OS écrit
+dans le canal, mais ne le lit jamais.
 
 ### Relier le canal
 
@@ -1444,6 +1444,8 @@ ne le lit jamais.
 
 Votre service informatique doit parfois autoriser cette adresse. Dans Teams, créez-la avec « Flux de travail » : les adresses des anciens
 connecteurs Office 365 sont refusées.
+
+Pour un outil absent de la liste, choisissez **Autre outil (webhook)**. Il doit savoir recevoir un message en JSON à une adresse web.
 
 **L’adresse est un mot de passe** : qui la connaît peut écrire dans le canal. Elle reste dans le coffre de ce poste et n’est plus montrée.
 Si elle a circulé, supprimez le webhook dans l’outil, puis utilisez **Remplacer l’adresse**.
@@ -1474,7 +1476,28 @@ Dans une réunion, cherchez-le sous **Enregistrement, transcription, sondages et
 - **Autre poste.** Le canal n’existe que sur ce poste. Chaque personne relie le sien.
 - **Ne plus s’en servir.** **Retirer…** efface l’adresse de ce poste.
 
-Aucun envoi n’est automatique. Ces liaisons n’ont pas encore été essayées avec de vrais outils : commencez par un canal d’essai.
+### Prévenir automatiquement
+
+Un canal peut annoncer tout seul les changements de vos éléments. C’est coupé tant que vous ne l’activez pas.
+
+1. Dans **Connecteurs**, sur la carte du canal, cliquez sur **Prévenir automatiquement…**.
+2. Choisissez les changements à annoncer et les éléments à suivre.
+3. Relisez la destination, les informations envoyées et l’exemple.
+4. Cochez votre accord, puis cliquez sur **Activer les avis**.
+
+Les changements sont réunis. Un message part 2 minutes après votre dernier geste, 10 minutes au plus après le premier.
+**Envoyer maintenant** n’attend pas. **Arrêter les avis** coupe tout de suite et oublie ce qui attendait.
+
+**À savoir :**
+
+- **Vos gestes seulement.** Sont annoncés les changements que vous faites sur cet ordinateur, pas ceux d’un import ou d’une synchronisation.
+- **Application ouverte.** Rien ne part quand Project OS est fermé. Ce qui attend part à la prochaine ouverture.
+- **Geste annulé.** S’il est annulé avant l’envoi, il n’est pas annoncé.
+- **Non annoncés.** Un titre modifié, et la case « Terminé » d’une carte sans statut.
+- **Outil en panne.** Project OS réessaie, de moins en moins souvent. Si l’outil refuse l’adresse, les avis s’arrêtent et **Rappels** le dit.
+- **Accord à redonner.** Après une nouvelle adresse, ou dans un Espace de travail copié. Une sauvegarde restaurée peut aussi le demander.
+
+Ces liaisons n’ont pas encore été essayées avec de vrais outils : commencez par un canal d’essai.
 
 ## Messagerie : compte Google ou Microsoft, pièces reçues, réponses des invités
 

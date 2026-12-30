@@ -28,6 +28,7 @@ vi.mock('../../src/renderer/features/reminders/data', async (orig) => ({ ...(awa
 vi.mock('../../src/renderer/features/reminders/PersonalSection', async (orig) => ({ ...(await orig<object>()), useDueReminders: () => world.personal }));
 vi.mock('../../src/renderer/features/reminders/BookingClashes', async (orig) => ({ ...(await orig<object>()), useBookingClashes: () => world.clashes }));
 vi.mock('../../src/renderer/features/reminders/ConnectionChanges', async (orig) => ({ ...(await orig<object>()), useConnectionChanges: () => ({ data: [], error: null, loading: false, reload: () => undefined }) }));
+vi.mock('../../src/renderer/features/reminders/AutoStops', async (orig) => ({ ...(await orig<object>()), useAutoStops: () => [] }));
 
 const { ReminderCenter, ReminderPanel } = await import('../../src/renderer/features/reminders/ReminderCenter');
 const { PersonalSection } = await import('../../src/renderer/features/reminders/PersonalSection');

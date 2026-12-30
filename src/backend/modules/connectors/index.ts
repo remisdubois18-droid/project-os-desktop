@@ -8,13 +8,16 @@
  */
 import type { ConnectorsApi } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
+import { PERSON_NAME_HOLDERS_SERVICE, PersonNameHolders } from '../../../core/people/fields';
 import type { SecretStore } from '../../app/secrets';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers } from '../types';
 import { twinOf } from './exchange-place';
 import { connectorsMigrations } from './migrations';
 import { mailHandlers, mailService } from './mail/handlers';
-import { channelHandlers } from './channels/handlers';
+import { startAutoSender } from './channels/auto';
+import { noteItem, WaitingPersonNames } from './channels/auto-store';
+import { autosOf, channelHandlers } from './channels/handlers';
 import { M365_STATION_EVENT_KINDS, microsoftHandlers, ports } from './microsoft/handlers';
 import { GOOGLE_STATION_EVENT_KINDS, googleHandlers } from './google/handlers';
 import { connectorCatalog } from './service-support';
@@ -33,13 +36,19 @@ export const connectorsModule: BackendModule = {
   /** Suppression définitive d'éléments (D-326), puis d'un projet entier (D-379) : `purge.ts`. */
   purgeItemData: (session, { itemIds }) => purgeConnectorItems(session, itemIds),
   purgeProjectData: purgeConnectorProject,
+  onSessionOpen: (session) => session.service(PERSON_NAME_HOLDERS_SERVICE, () => new PersonNameHolders()).add('connectors.waiting', new WaitingPersonNames(session)),
   onWorkspaceReady: (session, ctx) => {
     keepForgettingSecrets(session, ctx.secrets);
     startWatch(session, ctx);
     // Une connexion effacée ou retirée ne garde aucune trace « choisie sur ce poste » (D-1200).
     const live = new Set(session.db.all<{ id: string }>('SELECT id FROM connector_connections WHERE archived_at IS NULL').map((r) => r.id));
     pruneConnectorPlaces(ctx.app.settings, session.info.id, live);
+    startAutoSender(session, () => autosOf(ctx));
   },
+  // Avis automatiques d'un canal (D-1350) : une annulation compte comme un geste, elle remet les anciennes valeurs.
+  afterItemCreate: (session, e) => noteItem(session, e.item, null),
+  afterItemUpdate: (session, e) => noteItem(session, e.item, e.before),
+  afterItemTransition: (session, e) => noteItem(session, e.item, e.before),
   // Onglet de projet « Connecteurs » affiché seulement pour un projet qui a une connexion (écart EC-21).
   hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM connector_connections WHERE project_id = ? UNION ALL SELECT 1 FROM connector_agenda_connections WHERE project_id = ? LIMIT 1', projectId, projectId),
   migrations: connectorsMigrations,
@@ -49,7 +58,7 @@ export const connectorsModule: BackendModule = {
   replication: {
     // Canaux de discussion (D-588) : propres au poste, comme leur adresse, gardée au coffre du poste.
     // CONN-M365 (passage borné, 2026-11-18) : comptes Microsoft 365 et traces de leurs envois, propres au poste (jetons au coffre du poste).
-    stationTables: ['connector_connections', 'connector_links', 'connector_syncs', 'connector_m365_accounts', 'connector_m365_sends', 'connector_agenda_connections', 'connector_agenda_links', 'connector_agenda_runs', 'connector_google_accounts', 'connector_storage_accounts', 'connector_channels', 'connector_channel_sends', 'connector_writeback', 'connector_writeback_sends', 'connector_secrets_to_forget', 'connector_checks'],
+    stationTables: ['connector_connections', 'connector_links', 'connector_syncs', 'connector_m365_accounts', 'connector_m365_sends', 'connector_agenda_connections', 'connector_agenda_links', 'connector_agenda_runs', 'connector_google_accounts', 'connector_storage_accounts', 'connector_channels', 'connector_channel_sends', 'connector_channel_autos', 'connector_channel_waiting', 'connector_writeback', 'connector_writeback_sends', 'connector_secrets_to_forget', 'connector_checks'],
     stationFileDirs: ['connectors'],
     // CONN-M365, relance 1 (I3) : la vie du compte Microsoft 365 (genre `m365_account`) ne quitte pas le poste.
     stationEventKinds: [...M365_STATION_EVENT_KINDS, ...GOOGLE_STATION_EVENT_KINDS],

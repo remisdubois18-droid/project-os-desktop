@@ -174,6 +174,8 @@ const NOT_CARRIED: Record<string, (n: number) => string> = {
   'station:connector_agenda_runs': (n) => `${plural(n, 'échange fait avec un agenda n’est', 'échanges faits avec un agenda ne sont')} pas repris.`,
   'station:connector_channels': (n) => `${plural(n, 'canal de discussion n’est', 'canaux de discussion ne sont')} pas repris.`,
   'station:connector_channel_sends': (n) => `${plural(n, 'message envoyé dans un canal n’est', 'messages envoyés dans un canal ne sont')} pas repris.`,
+  'station:connector_channel_autos': (n) => `${plural(n, 'réglage d’avis automatiques n’est', 'réglages d’avis automatiques ne sont')} pas repris.`,
+  'station:connector_channel_waiting': (n) => `${plural(n, 'changement à annoncer n’est', 'changements à annoncer ne sont')} pas repris.`,
   'station:connector_m365_sends': (n) => `${plural(n, 'message envoyé avec Microsoft 365 n’est', 'messages envoyés avec Microsoft 365 ne sont')} pas repris.`,
   'station:personal_reminders': (n) => `${plural(n, 'rappel posé pour soi n’est', 'rappels posés pour soi ne sont')} pas repris.`,
   'station:meeting_private_notes': (n) => `${plural(n, 'note privée de réunion n’est', 'notes privées de réunion ne sont')} pas reprise${n > 1 ? 's' : ''}.`,

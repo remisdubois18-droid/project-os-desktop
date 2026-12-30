@@ -29,13 +29,14 @@ import { LIVE_PROJECT, assertCanSend } from '../trashed';
 import { assertAccord, minuteOf, previewMinute, rememberPreview, reserveAccord, type AccordWords } from '../accord';
 import { stationZone } from '../agenda/ports';
 import { meetingPlaceField } from '../../../../core/meetings/place';
+import { autoSummary, revokeAuto } from './auto-store';
 import { postToChannel } from './post';
 
 export const CHANNEL_ENTITY = 'connector_channel';
 const ACCORD: AccordWords = { done: 'Ce message vient d’être envoyé', check: 'regardez le canal', again: 'Pour un nouvel envoi' };
 const secretKey = (id: string) => `connectors/channel-${id}`;
-const KIND_WORDS: Readonly<Record<ChannelContentKind, string>> = { progress: 'Point d’avancement', minutes: 'Compte rendu', item: 'Élément', text: 'Texte' };
-const NO_ADDRESS = 'L’adresse de ce canal n’est pas enregistrée sur ce poste : saisissez-la dans « Connecteurs ». Rien n’a été envoyé.';
+const KIND_WORDS: Readonly<Record<ChannelContentKind, string>> = { progress: 'Point d’avancement', minutes: 'Compte rendu', item: 'Élément', text: 'Texte', auto: 'Avis automatique' };
+export const NO_ADDRESS = 'L’adresse de ce canal n’est pas enregistrée sur ce poste : saisissez-la dans « Connecteurs ». Rien n’a été envoyé.';
 
 /** Lectures demandées au reste du produit, par l'API. */
 export interface ChannelPorts {
@@ -44,7 +45,7 @@ export interface ChannelPorts {
   calendarOf(projectId: string, today: string): Promise<((who: string | null) => WorkCalendar) | null>;
 }
 
-interface Row {
+export interface ChannelRow {
   id: string;
   project_id: string;
   label: string;
@@ -54,6 +55,7 @@ interface Row {
   created_by: string;
   archived_at: string | null;
 }
+type Row = ChannelRow;
 interface SendRow {
   id: string;
   channel_id: string;
@@ -79,17 +81,17 @@ export class ChannelService {
     return r;
   }
 
-  private active(id: string): Row {
+  active(id: string): Row {
     const r = this.row(id);
     if (r.archived_at) throw new PosError('IMMUTABLE', 'Ce canal est retiré.');
     return r;
   }
 
   /** Adresse du coffre, contrôlée de nouveau pour l'outil du canal. Un coffre verrouillé lève son erreur dédiée. */
-  private address(r: Row): { url: string; host: string } | null {
+  address(r: Row): { url: string; host: string; auto: string | null } | null {
     const stored = this.secrets.get(secretKey(r.id));
     if (stored === null) return null;
-    let v: { tool?: unknown; address?: unknown };
+    let v: { tool?: unknown; address?: unknown; auto?: unknown };
     try {
       v = JSON.parse(stored) as typeof v;
     } catch {
@@ -97,20 +99,30 @@ export class ChannelService {
     }
     if (v?.tool !== r.tool || typeof v.address !== 'string') return null;
     const c = checkChannelAddress(r.tool, v.address);
-    return c.ok ? { url: c.url, host: c.host } : null;
+    return c.ok ? { url: c.url, host: c.host, auto: typeof v.auto === 'string' ? v.auto : null } : null;
   }
 
-  private toSummary(r: Row): ChannelSummary {
+  /** Accord des avis automatiques, gardé avec l'adresse qu'il couvre : `setAddress` l'efface donc toujours. `null` : retiré. */
+  setAutoToken(r: Row, token: string | null): void {
+    const to = this.address(r);
+    if (!to) throw new PosError('VALIDATION', NO_ADDRESS);
+    this.secrets.set(secretKey(r.id), JSON.stringify({ tool: r.tool, address: to.url, ...(token ? { auto: token } : {}) }));
+  }
+
+  toSummary(r: Row): ChannelSummary {
     let host: string | null = null;
+    let token: string | null | undefined;
     try {
-      host = r.archived_at ? null : (this.address(r)?.host ?? null);
+      const to = r.archived_at ? null : this.address(r);
+      host = to?.host ?? null;
+      token = to?.auto ?? null;
     } catch {
       host = null;
     }
-    return { id: r.id, projectId: r.project_id, projectName: this.s.projects.get(r.project_id).name, label: r.label, tool: r.tool, ready: host !== null, host, rev: Number(r.rev), createdAt: r.created_at, createdBy: r.created_by, archivedAt: r.archived_at };
+    return { id: r.id, projectId: r.project_id, projectName: this.s.projects.get(r.project_id).name, label: r.label, tool: r.tool, ready: host !== null, host, rev: Number(r.rev), createdAt: r.created_at, createdBy: r.created_by, archivedAt: r.archived_at, auto: r.archived_at ? null : autoSummary(this.s, r.id, token) };
   }
 
-  private record(r: Row, action: string, summary: string, data: Record<string, unknown> = {}): void {
+  record(r: Row, action: string, summary: string, data: Record<string, unknown> = {}): void {
     this.s.record({ projectId: r.project_id, entityKind: CHANNEL_ENTITY, entityId: r.id, action, data: { ref: 'Canal', title: r.label, summary, ...data } });
   }
 
@@ -150,6 +162,8 @@ export class ChannelService {
       // Révision avancée : un aperçu fait pour l'ancienne adresse ne vaut plus.
       this.s.db.run('UPDATE connector_channels SET rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', this.s.now(), this.s.actor.name, r.id);
       this.record(r, 'secret_set', `Adresse du canal « ${r.label} » enregistrée dans le coffre du poste`);
+      // L'accord des avis automatiques valait pour l'ancienne adresse.
+      if (revokeAuto(this.s, r.id, 'L’adresse du canal a été remplacée.')) this.record(r, 'auto_stopped', `Avis automatiques du canal « ${r.label} » arrêtés : l’adresse a été remplacée`);
     });
     return this.toSummary(this.row(r.id));
   }
@@ -159,6 +173,7 @@ export class ChannelService {
       const r = this.active(p.id);
       requireRev(Number(r.rev), p.rev);
       this.s.db.run('UPDATE connector_channels SET archived_at = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', this.s.now(), this.s.now(), this.s.actor.name, r.id);
+      revokeAuto(this.s, r.id, null);
       this.record(r, 'archived', `Canal « ${r.label} » retiré : adresse effacée du coffre du poste, trace des envois conservée`);
     });
     try {
@@ -219,7 +234,7 @@ export class ChannelService {
     }
   }
 
-  private sendable(id: string): Row {
+  sendable(id: string): Row {
     const r = this.active(id);
     assertCanSend(this.s, r.project_id);
     return r;

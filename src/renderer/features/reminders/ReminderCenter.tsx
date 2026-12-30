@@ -50,6 +50,7 @@ import { cancelActivity, loadActivity, type ActivityLoad } from './activity-data
 import { activityBadgeCount, activityNoticesRelevant, arrivedForYou, withActivityName } from './activity-model';
 import { ActivitySection } from './activity-section';
 import { PersonalSection, useDueReminders } from './PersonalSection';
+import { AutoStops, useAutoStops } from './AutoStops';
 import { ConnectionChanges, useConnectionChanges } from './ConnectionChanges';
 import { BookingClashes, useBookingClashes } from './BookingClashes';
 import type { ReactNode } from 'react';
@@ -581,7 +582,8 @@ export function ReminderCenter() {
   const clashes = useBookingClashes((route) => navigate(route));
   const clashCount = clashes.data?.length ?? 0;
   const changes = useConnectionChanges();
-  const changeCount = changes.data?.length ?? 0;
+  const autoStops = useAutoStops();
+  const changeCount = (changes.data?.length ?? 0) + autoStops.length;
   const steps = useRunsheetSteps(2);
   useStepNotices(steps, (route) => navigate(route));
   useMovedRunsheets((route) => navigate(route));
@@ -653,7 +655,12 @@ export function ReminderCenter() {
               steps={steps.mine}
               bookings={<BookingClashes read={clashes} onOpen={(route) => { setOpen(false); navigate(route); }} />}
               bookingClashes={clashCount}
-              connections={<ConnectionChanges read={changes} onOpen={(route) => { setOpen(false); navigate(route); }} />}
+              connections={
+                <>
+                  <AutoStops list={autoStops} onOpen={(route) => { setOpen(false); navigate(route); }} />
+                  <ConnectionChanges read={changes} onOpen={(route) => { setOpen(false); navigate(route); }} />
+                </>
+              }
               connectionChanges={changeCount}
               board={board}
               cases={cases}

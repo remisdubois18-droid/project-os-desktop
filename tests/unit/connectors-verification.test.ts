@@ -158,7 +158,7 @@ describe('CF-V : attribut de vérification et libellé qualifié', () => {
       ['openproject', TESTED_NETWORK],
       ['azure-devops-server', TESTED_NETWORK],
       ...['jira-data-center', 'azure-devops-services', 'asana', 'todoist'].map((t) => [t, TESTED_NETWORK]),
-      ...['teams', 'slack', 'mattermost', 'rocketchat', 'googlechat', 'discord'].map((t) => [`canal-${t}`, TESTED_NETWORK]),
+      ...['teams', 'slack', 'mattermost', 'rocketchat', 'googlechat', 'discord', 'webhook'].map((t) => [`canal-${t}`, TESTED_NETWORK]),
     ]);
     expect(OFFICE_FILE_ENTRIES).toEqual(['file-spreadsheet', 'webdav']);
   });
