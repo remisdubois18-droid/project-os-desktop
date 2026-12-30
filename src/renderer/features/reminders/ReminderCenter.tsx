@@ -53,6 +53,7 @@ import { PersonalSection, useDueReminders } from './PersonalSection';
 import { AutoStops, useAutoStops } from './AutoStops';
 import { ConnectionChanges, useConnectionChanges } from './ConnectionChanges';
 import { BookingClashes, useBookingClashes } from './BookingClashes';
+import { SupplierChanges, useSupplierChanges } from './SupplierChanges';
 import type { ReactNode } from 'react';
 import { dayInWords } from '../../components/dates';
 import { useLateUnit } from '../../components/late-days';
@@ -136,6 +137,8 @@ export function ReminderPanel({
   bookingClashes = 0,
   connections,
   connectionChanges = 0,
+  suppliers,
+  supplierChanges = 0,
   others,
   everyone = false,
 }: {
@@ -181,6 +184,9 @@ export function ReminderPanel({
   /** Agendas et outils surveillés qui ont changé (D-1023), et leur nombre, compté aussi. */
   connections?: ReactNode;
   connectionChanges?: number;
+  /** Fiches de fournisseurs changées par d'autres (D-1207), et leur nombre, compté aussi. */
+  suppliers?: ReactNode;
+  supplierChanges?: number;
 }) {
   const boardTotal = (board?.total ?? 0) + (cases?.total ?? 0);
   const leadId = useId();
@@ -207,7 +213,7 @@ export function ReminderPanel({
     }
   });
   const missing = skippedMessages(skipped);
-  const breakdown = totalBreakdown(reminders, personalDue, visas.length, everyone, steps.length, bookingClashes, connectionChanges);
+  const breakdown = totalBreakdown(reminders, personalDue, visas.length, everyone, steps.length, bookingClashes, connectionChanges, supplierChanges);
   const name = useId();
   const off = !settings.available;
   return (
@@ -279,6 +285,7 @@ export function ReminderPanel({
         </section>
       )}
       {bookings}
+      {suppliers}
       {connections}
       <ReminderGroups reminders={reminders} onOpen={onOpen} />
       {breakdown && (
@@ -584,10 +591,12 @@ export function ReminderCenter() {
   const changes = useConnectionChanges();
   const autoStops = useAutoStops();
   const changeCount = (changes.data?.length ?? 0) + autoStops.length;
+  const supplierNews = useSupplierChanges();
+  const supplierCount = supplierNews.data?.changes.length ?? 0;
   const steps = useRunsheetSteps(2);
   useStepNotices(steps, (route) => navigate(route));
   useMovedRunsheets((route) => navigate(route));
-  const total = totalKnown([{ data: data ?? undefined, failed: error !== null }, personal.read]) ? buttonTotal(view.reminders, personal.due.length, view.visas.length, steps.mine.length, clashCount, changeCount) : null;
+  const total = totalKnown([{ data: data ?? undefined, failed: error !== null }, personal.read]) ? buttonTotal(view.reminders, personal.due.length, view.visas.length, steps.mine.length, clashCount, changeCount, supplierCount) : null;
   // Le panneau et sa phrase attendent le même moment que le nombre.
   const shown = total === null ? null : data;
   const board = useMemo(() => computeBoardCardReminders(view.boardProjects, view.today, lead), [view.boardProjects, view.today, lead]);
@@ -662,6 +671,8 @@ export function ReminderCenter() {
                 </>
               }
               connectionChanges={changeCount}
+              suppliers={<SupplierChanges read={supplierNews} onOpen={(route) => { setOpen(false); navigate(route); }} />}
+              supplierChanges={supplierCount}
               board={board}
               cases={cases}
               boardLead={lead}
