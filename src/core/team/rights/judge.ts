@@ -314,7 +314,7 @@ class ProjectJudge {
     if (row.kind === 'purge' && !this.purging && row.table !== 'projects' && row.table !== 'links') return unexpected;
     // Les temps se retirent, puis suivent leur élément : effacée pour de bon, une case de temps ne pourrait plus jamais se remplir.
     if (row.kind === 'purge' && this.scope.kind === 'time') return unexpected;
-    if (!hasSoundValues(row, rule.key)) return { code: 'value', table: row.table };
+    if (!hasSoundValues(row, rule.key, this.author.edition)) return { code: 'value', table: row.table };
     const fixed = FIXED_COLUMNS[row.table]!;
     if (row.kind === 'update' && row.cells.some((c) => fixed.includes(c.column) || rule.settled?.includes(c.column) || rule.key.includes(c.column))) return unexpected;
     if (row.cells.some((c) => ('large' in c || c.key !== undefined) && PLAIN_COLUMNS[row.table]!.has(c.column))) return unexpected;
@@ -507,9 +507,10 @@ class ProjectJudge {
         return [this.every('delete')];
       case 'item':
         return this.ofTypes('events', [this.lot.itemType(id)], 'edit');
-      case 'link':
-        // Un lien que l'équipe n'a jamais montré n'a pas de bouts à lire.
-        return this.linkNeed({ ...row, table: 'links', key: [id ?? ''] }, 'edit');
+      case 'link': {
+        const link: TeamRow = { ...row, table: 'links', key: [id ?? ''] };
+        return this.linkEnds(link).length === 0 ? { code: 'unknown', table: 'events' } : this.linkNeed(link, 'edit');
+      }
       default:
         return [[{ rubric: place, right: 'edit' }]];
     }
@@ -780,7 +781,9 @@ export const followsProcurement = (author: LotAuthor): boolean =>
 function takesNotice(row: TeamRow, keys: readonly string[], column: string, author: LotAuthor, lot: LotReader): boolean {
   if (row.kind === 'insert') return false;
   const to = lot.birth(row.table, keys, row.key, column);
-  if (to === author.memberId || typeof to !== 'string' || !author.members.has(to)) return false;
+  // Que l'auteur dit ne pas connaître : rien ne prouve que l'avis était pour lui.
+  if (typeof to !== 'string') return true;
+  if (to === author.memberId || !author.members.has(to)) return false;
   if (!isGone(row)) return row.cells.some((c) => c.column === column && shown(c) !== to);
   return !lot.rows.some((r) => r.table === 'bookings_slots' && r.kind === 'insert' && valueOf(r, 'created_by_member') === to);
 }
