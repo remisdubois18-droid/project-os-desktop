@@ -23,6 +23,7 @@ import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { posix, win32 } from 'node:path';
 import { realPathOf } from '../../util/paths';
+import { isInProgramFolder } from '../../util/program-folder';
 
 export interface SyncedFolder {
   /** Nom du service, pour le message (« OneDrive », « Dropbox »…). */
@@ -186,11 +187,13 @@ export function suggestLocalAlternative(suggested: string, opts: SyncedFolderOpt
  * PC, `<profil>/<appName>`, est proposé d'abord, sauf s'il est lui-même synchronisé. La personne garde le choix : un dossier
  * synchronisé reste possible, avec l'avertissement de l'accueil. Jamais d'exception.
  */
-export function defaultWorkspacesRoot(documents: string, home: string, appName: string, opts: SyncedFolderOptions = {}): string {
+export function defaultWorkspacesRoot(documents: string, home: string, appName: string, opts: SyncedFolderOptions & { execPath?: string } = {}): string {
   const platform = opts.platform ?? process.platform;
   const p = api(platform);
   const inDocuments = p.join(documents, appName);
   const local = p.join(home, appName);
   const syncOpts = { ...opts, home };
-  return detectSyncedFolder(inDocuments, syncOpts) && !detectSyncedFolder(local, syncOpts) ? local : inDocuments;
+  // Jamais dans le dossier du programme, qui a pu être installé dans « Documents » (D-1300).
+  if (isInProgramFolder(inDocuments, opts)) return local;
+  return detectSyncedFolder(inDocuments, syncOpts) && !detectSyncedFolder(local, syncOpts) && !isInProgramFolder(local, opts) ? local : inDocuments;
 }

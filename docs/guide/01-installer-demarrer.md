@@ -9,7 +9,8 @@ travail en équipe sont facultatifs.
 
 1. Double-cliquez sur le fichier qu’on vous a remis : `Project-OS-Setup-<version>.exe`.
 2. Si Windows affiche « Windows a protégé votre ordinateur », cliquez **Informations complémentaires**, puis **Exécuter quand même**.
-3. Suivez l’assistant. Gardez l’installation pour votre compte : elle ne demande pas de droits d’administrateur.
+3. Suivez l’assistant. Gardez l’installation pour votre compte : elle ne demande pas de droits d’administrateur. Gardez aussi le dossier
+   proposé : c’est celui du programme, pas celui de vos projets.
 4. Lancez « Project OS » depuis le Bureau ou le menu Démarrer.
 
 **Pourquoi cette alerte ?** Windows avertit pour tout programme qui n’est pas signé par un éditeur reconnu, comme celui-ci.
@@ -29,6 +30,8 @@ Installez seulement un fichier remis par une personne de confiance.
 
 - La version installée est affichée dans **Paramètres**, rubrique **Mises à jour**.
 - Un Espace de travail mis à jour ne s’ouvre plus avec une version plus ancienne de Project OS.
+- **Project OS est installé dans vos Documents ?** Ne désinstallez pas une version 0.10.10 ou plus ancienne : elle effacerait aussi vos
+  Espaces de travail rangés au même endroit. Installez d’abord la nouvelle version par-dessus.
 - La désinstallation propose une case, décochée, pour effacer aussi les réglages et les clés gardées sur ce poste.
   Vos Espaces de travail et vos sauvegardes ne sont jamais touchés.
 
