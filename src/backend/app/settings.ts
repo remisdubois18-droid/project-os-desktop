@@ -34,11 +34,12 @@ export const MountPermitSchema = z.object({
 });
 export type MountPermit = z.infer<typeof MountPermitSchema>;
 
-/** `failing` : panne en cours, pour en dire l'âge après une fermeture. `seen` : dernier signe connu de chaque ordinateur de l'équipe. */
+/** `failing` : panne en cours, pour en dire l'âge après une fermeture. `seen` : dernier signe connu de chaque ordinateur de l'équipe. `reread` : ce qui se lisait bien en le relisant, et quand (D-1213). */
 const teamPlaceState = {
   lastOkAt: z.string().nullable(),
   failing: z.object({ kind: z.string(), since: z.string() }).optional().catch(undefined),
   seen: z.record(z.string(), z.string()).optional().catch(undefined),
+  reread: z.record(z.string(), z.number()).optional().catch(undefined),
 };
 const SettingsSchema = z.object({
   version: z.literal(1),

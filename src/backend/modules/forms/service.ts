@@ -5,7 +5,7 @@
  * chaque réponse est contrôlée par sa question ; celle qui ne convient pas est mise de côté et dite. Rien n'est créé avant que la personne confirme.
  */
 import type { ApiParsedParams } from '../../../core/contracts/api';
-import { FORM_FILE_EXTENSIONS, FORMS_PER_PLACE_MAX, type FormRecord, type FormResponsePreview } from '../../../core/contracts/api/forms';
+import { FORM_FILE_EXTENSIONS, FORMS_PER_PLACE_MAX, type FiledAnswer, type FormRecord, type FormResponsePreview } from '../../../core/contracts/api/forms';
 import { portfolioDemandParams } from '../../../core/contracts/api/portfolio-demand';
 import type { FieldValues } from '../../../core/contracts/entities';
 import { PosError, type Issue } from '../../../core/contracts/errors';
@@ -15,6 +15,7 @@ import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { formPage } from '../../util/form-files/page';
 import { readReceivedResponse, responseDigest } from '../../util/form-files/read';
 import { formWorkbook } from '../../util/form-files/workbook';
+import { checksumOf } from '../../util/hash';
 import { markAiFile } from '../../workspace/ai-mark';
 import type { WorkspaceSession } from '../../workspace/session';
 import { createRequest } from '../portfolio/demand';
@@ -43,6 +44,10 @@ const REMOVED = 'Le formulaire de cette réponse a été supprimé. Remettez-le 
 const CHANGED = 'Ce fichier a changé depuis que vous l’avez ouvert. Importez-le de nouveau.';
 const ALREADY = 'Cette réponse est déjà classée.';
 
+/** Classée une seconde fois en le sachant : cette fiche n'est pas un double à réunir (D-1214). */
+const knowingly = (digest: string): string => checksumOf(['again', digest]);
+const FILED = 'SELECT r.digest, i.id, i.ref, i.title, i.created_by AS by FROM form_receipts r JOIN items i ON i.id = r.item WHERE r.form = ? AND i.deleted_at IS NULL';
+
 /** Ce que lisent les réponses : la forme envoyée dès qu'elle existe. */
 function readDefinition(row: FormRow): FormDefinition | null {
   try {
@@ -51,6 +56,8 @@ function readDefinition(row: FormRow): FormDefinition | null {
     return null;
   }
 }
+
+const filedOf = ({ id, ref, title, by }: FiledAnswer): FiledAnswer => ({ id, ref, title, by });
 
 export class FormService {
   constructor(private readonly s: WorkspaceSession) {}
@@ -149,7 +156,7 @@ export class FormService {
       const { definition } = this.usable(read.row);
       const item = definition.target.kind === 'item';
       const made = !item ? this.makeRequest(p, read.respondentName) : this.s.items.create({ projectId: projectId!, typeKey: (definition.target as { typeKey: string }).typeKey, title: p.title, fields: p.fields });
-      this.s.db.run('INSERT INTO form_receipts (id, project_id, form, digest, item, respondent_name, at) VALUES (?, ?, ?, ?, ?, ?, ?)', this.s.newEntityId(), projectId, read.row.id, read.digest, item ? made.id : null, item ? read.respondentName : null, this.s.now());
+      this.s.db.run('INSERT INTO form_receipts (id, project_id, form, digest, item, respondent_name, at) VALUES (?, ?, ?, ?, ?, ?, ?)', this.s.newEntityId(), projectId, read.row.id, read.alreadyAt === null ? read.digest : knowingly(read.digest), item ? made.id : null, item ? read.respondentName : null, this.s.now());
       this.record(projectId, read.row.id, 'forms.answered', 'Réponse à un formulaire classée', read.row.title, made.ref);
       return { id: made.id, ref: made.ref };
     });
@@ -185,8 +192,10 @@ export class FormService {
       setAside.push({ path: `fields.${q.field.key}`, message: `« ${q.field.label} » ${why}.` });
     }
     const digest = responseDigest(received.formKey, received.respondentName, given);
-    const already = this.s.db.get<{ at: string }>('SELECT at FROM form_receipts WHERE form = ? AND digest = ? ORDER BY at DESC LIMIT 1', row.id, digest);
-    return { row, digest, respondentName: received.respondentName, ...draftFrom(definition, slots, received.respondentName, answers), setAside, unknown, alreadyAt: already?.at ?? null };
+    const known = [digest, knowingly(digest)];
+    const last = this.s.db.get<{ at: string }>('SELECT at FROM form_receipts WHERE form = ? AND digest IN (?, ?) ORDER BY at DESC LIMIT 1', row.id, ...known);
+    const filed = this.s.db.get<FiledAnswer & { digest: string }>(`${FILED} AND r.digest IN (?, ?) ORDER BY r.at DESC LIMIT 1`, row.id, ...known);
+    return { row, digest, respondentName: received.respondentName, ...draftFrom(definition, slots, received.respondentName, answers), setAside, unknown, alreadyAt: last?.at ?? null, already: filed ? filedOf(filed) : null };
   }
 
   /* ------------------------------------------------------------------ Lectures */
@@ -201,7 +210,14 @@ export class FormService {
     const definition = readDefinition(row);
     const { n } = this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM form_receipts WHERE form = ?', row.id)!;
     const problem = definition === null ? UNREADABLE : this.slotsOrNull(row.project_id, definition) === null ? NO_TYPE : null;
-    return { id: row.id, projectId: row.project_id, title: definition?.questionnaire.title ?? row.title, definition, problem, sentAt: row.sent_at, received: n, rev: row.rev, updatedAt: row.updated_at };
+    return { id: row.id, projectId: row.project_id, title: definition?.questionnaire.title ?? row.title, definition, problem, sentAt: row.sent_at, received: n, twins: this.twins(row.id), rev: row.rev, updatedAt: row.updated_at };
+  }
+
+  /** Fiches nées d'une même réponse, classée par plusieurs personnes sans le savoir. */
+  private twins(formId: string): FiledAnswer[][] {
+    const groups = new Map<string, FiledAnswer[]>();
+    for (const line of this.s.db.all<FiledAnswer & { digest: string }>(`${FILED} ORDER BY r.at, i.id`, formId)) groups.set(line.digest, [...(groups.get(line.digest) ?? []), filedOf(line)]);
+    return [...groups.values()].filter((g) => new Set(g.map((a) => a.by)).size > 1);
   }
 
   /** Formulaire lisible, dont la destination existe encore. */

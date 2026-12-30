@@ -1,6 +1,6 @@
 /**
  * Section d'espace « Enregistrements » (UC-30, UC-31 ; R-31) : notice aux participants et conservation (audio,
- * transcription : règles séparées, 12 mois proposés à la mise en route (D-421), aperçu, application explicite) ; par réunion : accord
+ * transcription : règles séparées, 6 mois après le compte rendu proposés à la mise en route (D-1251), aperçu, application explicite) ; par réunion : accord
  * d'enregistrement, import d'un fichier audio, transcription (aperçu des données envoyées, accord pour chaque envoi),
  * extraction d'actions en propositions à valider. La capture du micro se fait dans le panneau de la réunion
  * (`MeetingRecordingPanel`).
@@ -8,7 +8,7 @@
 import { MoreHelp } from '../../components/MoreHelp';
 import { OtherActions } from '../../components/OtherActions';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import type { CaptureSummary, RecordingConsentState, RecordingNotice, RetentionRule, RecordingSummary, RetentionKind, RetentionPreview, TranscriptDetail, TranscriptSummary, ExtractionPreview } from '../../../core/contracts/api/recordings';
+import type { CaptureSummary, RecordingConsentState, RecordingNotice, RetentionRule, RecordingSummary, RetentionKind, RetentionPreview, RetentionStart, TranscriptDetail, TranscriptSummary, ExtractionPreview } from '../../../core/contracts/api/recordings';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { exceptProjectContent } from '../../api/refresh';
@@ -27,7 +27,7 @@ import { DATA_KIND_LABELS, type DataKind } from '../../../core/providers/consent
 import { gapSentences } from '../../../core/recordings/collection-gaps';
 import { formatDateFr } from '../../../core/domain/dates';
 import { NOTICE_FIELD_LABELS, noticeToReview } from '../../../core/recordings/notice-default';
-import { RECORDING_NOTES, RETENTION_DEFAULT_DAYS, noticeDurationSentence, retentionChoicePending, retentionDueSentence } from '../../../core/recordings/retention';
+import { RECORDING_NOTES, RETENTION_DEFAULT_DAYS, RETENTION_WITHOUT_MINUTES, noticeDurationSentence, retentionChoicePending, retentionDueSentence } from '../../../core/recordings/retention';
 import { ErasedCopiesNotice } from '../../components/erased-copies';
 import { RetentionFirstChoice } from './RetentionFirstChoice';
 import { useRunner } from '../../components/use-runner';
@@ -90,9 +90,10 @@ export function NoticeForm({ notice, draft, duration, onSaved }: { notice: Recor
 function RetentionBlock({ kind, rule, onSaved }: { kind: RetentionKind; rule: RetentionRule; onSaved: () => void }) {
   const { days, justification } = rule;
   const uid = useId();
-  // D-421 : règle jamais choisie → 12 mois (365 jours) proposés dans le champ ; rien n'est enregistré sans « Enregistrer la règle ».
+  // D-421, D-1251 : règle jamais choisie → 6 mois (180 jours) après le compte rendu proposés dans le champ ; rien n'est enregistré sans « Enregistrer la règle ».
   const never = rule.setAt === null;
   const [d, setD] = useState(days === null ? (never ? String(RETENTION_DEFAULT_DAYS) : '') : String(days));
+  const [from, setFrom] = useState(rule.from);
   const [j, setJ] = useState(justification ?? '');
   const [preview, setPreview] = useState<RetentionPreview | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -102,13 +103,19 @@ function RetentionBlock({ kind, rule, onSaved }: { kind: RetentionKind; rule: Re
     <fieldset className="recordings-box" data-retention={kind}>
       <legend>Conservation — {RETENTION_TITLES[kind]}</legend>
       <p className="small">
-        Règle en vigueur : <strong>{days === null ? 'aucune (rien n’est supprimé)' : plural(days, 'jour', 'jours')}</strong>
+        Règle en vigueur : <strong>{days === null ? 'aucune (rien n’est supprimé)' : `${plural(days, 'jour', 'jours')}${rule.from === 'minutes' ? ' après le compte rendu' : ''}`}</strong>
         {justification ? ` — « ${justification} »` : ''}
       </p>
       <ErrorBanner error={error} />
       <div className="recordings-row">
         <FormField label="Durée (jours) — vide : aucune règle" htmlFor={`${uid}-days`}>
           <input id={`${uid}-days`} type="number" min={1} value={d} onChange={(e) => setD(e.target.value)} />
+        </FormField>
+        <FormField label="Compter à partir de" htmlFor={`${uid}-from`} hint={from === 'minutes' ? RETENTION_WITHOUT_MINUTES : undefined}>
+          <select id={`${uid}-from`} value={from} onChange={(e) => setFrom(e.target.value as RetentionStart)}>
+            <option value="minutes">La publication du compte rendu</option>
+            <option value="created">{kind === 'audio' ? 'L’enregistrement' : 'La transcription'}</option>
+          </select>
         </FormField>
         <FormField label="Justification (finalité)" htmlFor={`${uid}-just`}>
           <input id={`${uid}-just`} value={j} onChange={(e) => setJ(e.target.value)} />
@@ -119,7 +126,7 @@ function RetentionBlock({ kind, rule, onSaved }: { kind: RetentionKind; rule: Re
           disabled={busy}
           onClick={() =>
             run(async () => {
-              await call('recordings.setRetention', { kind, days: d.trim() ? Number(d) : null, ...(j.trim() ? { justification: j.trim() } : {}) });
+              await call('recordings.setRetention', { kind, days: d.trim() ? Number(d) : null, from, ...(j.trim() ? { justification: j.trim() } : {}) });
               setPreview(null);
               onSaved();
             })
@@ -723,7 +730,7 @@ export function RecordingsPage() {
           <MoreHelp lead="Choisissez une réunion pour retrouver ses enregistrements et transcriptions.">
             <p>
               Facultatifs. Rien n’est enregistré sans accord pour la réunion, rien n’est envoyé sans accord pour chaque envoi, et la durée de conservation se choisit à la
-              mise en route (12 mois proposés). Les actions tirées d’une transcription sont des propositions à valider.
+              mise en route (6 mois après le compte rendu proposés). Les actions tirées d’une transcription sont des propositions à valider.
             </p>
           </MoreHelp>
         </div>

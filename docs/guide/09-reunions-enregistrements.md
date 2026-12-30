@@ -315,7 +315,9 @@ liste, et une seconde fois **Entrée** la termine. Les cases se cochent sous le 
 **Annuler une saisie.** Les deux flèches au-dessus du champ, ou Ctrl + Z et Ctrl + Y, défont et refont vos changements dans ce champ.
 Une liste posée par un bouton se défait aussi.
 
-**Si une autre personne change les mêmes notes**, les deux textes sont réunis et l’écran vous demande de les relire.
+**À plusieurs.** En équipe, chacun peut écrire dans les mêmes notes. Les lignes de chacun sont gardées et l’écran vous demande de relire. Si
+deux personnes corrigent la même ligne en même temps, les deux lignes restent : gardez la bonne. En haut de la réunion, une phrase dit qui
+d’autre y écrit.
 
 **Notes privées.** Sous chaque point et sous les notes générales, une zone à part reçoit vos **Notes privées**. Elles restent sur ce
 poste et n’entrent jamais dans le compte rendu. Elles n’entrent pas non plus dans un export, dans la recherche ni dans une demande
@@ -959,16 +961,29 @@ Fixez une durée pour le son et pour les transcriptions. Tant que vous n’avez 
 **La première fois**, le cadre **Combien de temps garder les enregistrements ?** s’affiche dans la réunion, une fois la notice
 enregistrée. Il est aussi dans la rubrique **Enregistrements**. Il ne vous empêche pas d’enregistrer.
 
-1. Choisissez **12 mois (proposé)**, **Une autre durée** (en jours) ou **Sans limite : rien n’est effacé**.
-2. Si vous fixez une durée, complétez **Pourquoi cette durée (obligatoire)**. Une phrase est proposée pour les 12 mois.
+1. Choisissez **6 mois après le compte rendu (proposé)**, **Une autre durée** (en jours) ou **Sans limite : rien n’est effacé**.
+2. Si vous fixez une durée, complétez **Pourquoi cette durée (obligatoire)**. Une phrase est proposée pour les 6 mois.
 3. Cochez **Effacer automatiquement ce qui dépasse cette durée (à chaque ouverture de l’Espace de travail)** si vous le voulez.
    Sinon, vous effacerez vous-même.
 4. Cliquez sur **Valider cette durée**.
 
+**D’où part la durée**
+
+| Cas | La durée part |
+|---|---|
+| Le compte rendu est publié | De sa première publication. Une correction publiée ensuite ne change pas la date. |
+| Aucun compte rendu n’est publié | Du jour où l’enregistrement est ajouté dans Project OS. |
+| L’enregistrement est ajouté après la publication | Du jour où il est ajouté dans Project OS. |
+| Le son est transcrit une fois sa durée passée | Du jour de la transcription, pour le texte. |
+
+Réglés de la même façon, le son et le texte d’un enregistrement partent en même temps. Un brouillon de compte rendu ne compte pas : publiez-le
+pour garder le son plus longtemps.
+
 **Pour changer d’avis**, ouvrez la rubrique **Enregistrements**, puis **Réglages : notice et conservation**. Le son et les
 transcriptions y ont chacun leur règle.
 
-1. Modifiez **Durée (jours) — vide : aucune règle** et **Justification (finalité)**, puis cliquez sur **Enregistrer la règle**.
+1. Modifiez **Durée (jours) — vide : aucune règle**, **Compter à partir de** et **Justification (finalité)**, puis cliquez sur
+   **Enregistrer la règle**.
 2. Cliquez sur **Aperçu de ce qui serait supprimé** et lisez la liste.
 3. Cliquez sur **Appliquer la règle** pour effacer ces éléments maintenant.
 4. Pour un effacement automatique, refaites l’aperçu, puis cliquez sur
@@ -981,6 +996,7 @@ transcriptions y ont chacun leur règle.
 - Si des éléments dépassent déjà la durée choisie la première fois, rien n’est effacé et l’effacement automatique n’est pas
   activé pour eux. Passez par l’aperçu.
 - La date d’effacement prévue s’affiche avec chaque enregistrement et chaque transcription. Sans durée, il n’y a pas de date.
+- Une durée choisie avant la version 0.10.11 ne change pas : elle part toujours de l’enregistrement ou de la transcription.
 - Ces règles n’effacent jamais un compte rendu publié, même s’il reprend le texte parlé.
 
 ### Supprimer un enregistrement, ou en garder une copie
@@ -1479,6 +1495,8 @@ Le nom de la personne s’ajoute au texte de la fiche.
 - Les champs qui choisissent une personne ou une autre fiche ne se demandent pas. Remplissez-les en relisant la réponse, ou ensuite.
 - Une question peut dépendre d’une autre, comme dans [un sondage](#créer-un-sondage) : réglez **Poser cette question**.
 - Dupliquer un projet ne copie pas ses formulaires.
+- Une réponse déjà classée dit par qui, et en quelle fiche. Si deux personnes l’ont classée chacune de leur côté, la ligne du formulaire cite
+  les deux fiches. **Fusionner les deux…** en garde une.
 - Avec un service d’IA, vous pouvez décrire le formulaire en une phrase ([chapitre 12](12-connecteurs-assistants.md#décrire-son-besoin-et-laisser-lia-proposer)).
 - Le reste marche comme pour les demandes ([chapitre 7](07-portefeuille.md)).
 

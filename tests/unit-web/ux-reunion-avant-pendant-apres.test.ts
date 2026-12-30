@@ -19,6 +19,7 @@ import type { ProjectContext } from '../../src/renderer/features/types';
 import { simpleMethod } from '../../src/core/methods/builtin/simple';
 
 vi.mock('../../src/renderer/features/registry', () => ({
+  openedBy: () => null,
   meetingPanels: () => [],
   meetingPreparationPanels: () => [],
 }));

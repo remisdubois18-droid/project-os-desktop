@@ -13,6 +13,7 @@ import { simpleMethod } from '../../src/core/methods/builtin/simple';
 import type { ProjectContext } from '../../src/renderer/features/types';
 
 vi.mock('../../src/renderer/features/registry', () => ({
+  openedBy: () => null,
   meetingPanels: () => [{ key: 'essai', order: 10, render: () => createElement('section', { 'data-panneau-essai': '' }, 'PANNEAU-ESSAI') }],
   meetingPreparationPanels: () => [],
 }));

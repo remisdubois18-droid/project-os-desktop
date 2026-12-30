@@ -35,7 +35,7 @@ function CommonCard({ item, type, writable }: ItemSupplierProps) {
   return (
     <>
       {q.failed && <ReadFailed what="l’annuaire des fournisseurs" error={q.error!} onRetry={q.reload} stale={q.data !== undefined} />}
-      {q.data && (card || writable) && (
+      {q.data && (card || (writable && q.data.mayWrite)) && (
         <section className="item-supplier" aria-label="Fiche commune du fournisseur" data-testid="item-supplier">
           {card && (
             <p>
@@ -53,9 +53,11 @@ function CommonCard({ item, type, writable }: ItemSupplierProps) {
               ))}
             </dl>
           )}
-          <Button size="sm" onClick={() => setEditing({ card })}>
-            {card ? 'Modifier les coordonnées…' : 'Ajouter à l’annuaire…'}
-          </Button>
+          {q.data.mayWrite && (
+            <Button size="sm" onClick={() => setEditing({ card })}>
+              {card ? 'Modifier les coordonnées…' : 'Ajouter à l’annuaire…'}
+            </Button>
+          )}
         </section>
       )}
       {editing && <SupplierDialog card={editing.card} start={{ name: item.title.slice(0, SUPPLIER_NAME_MAX), ...(typeof contact === 'string' ? { contact } : {}) }} onClose={() => setEditing(null)} />}
