@@ -19,6 +19,7 @@ import { Badge, Button, EmptyState, ErrorBanner, formatDateTime, Modal, Spinner 
 import { requestGuideChapter } from '../../shell/menu/help-request';
 import { NavigationContext } from '../../shell/navigation';
 import { PROJECT_ARCHIVE_ANCHOR } from '../../components/anchor-focus';
+import { OldDataCard } from './OldDataCard';
 import { PhotoPlaceCard } from './PhotoPlaceCard';
 import './retention.css';
 
@@ -338,6 +339,8 @@ export function RetentionPage() {
           </div>
         )}
       </section>
+
+      <OldDataCard />
 
       <section className="card" aria-labelledby="retention-others-title">
         <h2 id="retention-others-title">Le reste de l’Espace de travail</h2>

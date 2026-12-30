@@ -799,7 +799,8 @@ Relisez un export `.posexport` : les données, le Journal ou « Tout ce qui la c
 
 ## Durées de conservation des projets clos
 
-Cette rubrique règle combien d’années garder un projet après sa clôture. Elle est dans **Paramètres**, groupe **Avancé**, rubrique
+Cette rubrique règle combien d’années garder un projet après sa clôture, et combien de mois garder certaines données d’un
+[projet qui dure](#données-personnelles-dun-projet-qui-dure). Elle est dans **Paramètres**, groupe **Avancé**, rubrique
 **Durées de conservation**.
 
 **Au départ, aucune durée n’est choisie : rien n’est signalé, rien n’est effacé.** Project OS n’en conseille aucune. Demandez-la à votre délégué à
@@ -890,6 +891,38 @@ Si la copie échoue, rien n’est effacé et l’écran dit pourquoi. Elle a bes
 - Dans une sauvegarde restaurée, la durée s’applique de nouveau, avec un délai entier de 30 jours.
 
 Le son et les transcriptions ont leur propre durée ([chapitre 9](09-reunions-enregistrements.md)).
+
+### Données personnelles d’un projet qui dure
+
+Un projet peut durer des années, pas les données de ses invités. Dans **Durées de conservation**, la carte **Dans un projet qui dure** donne une
+durée à quatre sortes de données, de 1 mois à 3 ans :
+
+| Données | La durée part |
+|---|---|
+| **Invités d’un événement** | du dernier jour du programme |
+| **Réponses aux sondages et aux formulaires** | de la clôture du sondage, ou de la réponse si la fiche créée est terminée |
+| **Courriels et invitations envoyés** | de l’envoi |
+| **Questions à l’assistant et ses réponses** | de la question |
+
+1. Ouvrez **Choisir les durées** et choisissez une durée. Au départ, il n’y en a aucune.
+2. Cliquez sur **Revoir…** pour lire ce qui la dépasse. **Mon travail** vous le signale aussi.
+3. Cochez ce qui ne sert plus, puis cliquez sur **Effacer définitivement**.
+
+Rien ne s’efface tout seul, et rien n’est coché d’avance.
+
+**Ne sont jamais proposés :**
+
+- un projet clos, gelé ou prêté ;
+- les invités d’un événement dont le programme n’a pas de date ;
+- la fiche d’un formulaire tant qu’elle n’est pas terminée ;
+- l’invitation à une réunion à venir ;
+- les courriels d’un projet partagé avec votre équipe.
+
+**À savoir :**
+
+- L’effacement est définitif : il ne passe pas par la corbeille. Vos sauvegardes gardent ce qu’elles contenaient déjà.
+- Effacer un envoi retire ses destinataires et son objet de Project OS. Le message reste dans votre messagerie.
+- Ces durées valent sur cet ordinateur.
 
 ### Photos jointes
 

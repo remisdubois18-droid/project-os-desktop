@@ -86,6 +86,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'retention.rule_set': 'Durée de conservation des projets clos réglée',
   'retention.rule_cleared': 'Durée de conservation des projets clos retirée',
   'retention.held': 'Projet gelé (conservation)',
+  'retention.old_data_erased': 'Données personnelles anciennes effacées',
   'retention.released': 'Projet dégelé (conservation)',
   'retention.announced': 'Effacement à l’échéance annoncé',
   'retention.reminded': 'Effacement à l’échéance rappelé',
