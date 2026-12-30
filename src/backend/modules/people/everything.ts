@@ -193,10 +193,10 @@ class Gatherer {
   private wholeRow(t: ScanTable, row: Record<string, unknown>): string {
     return t.columns
       .filter((c) => COLUMN_WORDS[c] !== undefined && row[c] !== null && row[c] !== '')
-      .map((c) => {
+      .flatMap((c) => {
         const v = row[c];
         const words = typeof v !== 'string' ? String(v) : /^\d{4}-\d{2}-\d{2}$/.test(v) ? formatDateFr(v) : (VALUE_WORDS[v] ?? cellTexts(v).map((x) => x.text).join(' ; '));
-        return `${COLUMN_WORDS[c]} : ${words}`;
+        return words === '' ? [] : [`${COLUMN_WORDS[c]} : ${words}`];
       })
       .join(' · ');
   }
