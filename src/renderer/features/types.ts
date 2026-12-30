@@ -134,7 +134,7 @@ export interface ProjectTab {
   /** Onglet affiché seulement si la méthode du projet le permet (ex. un type de trait `meeting`). */
   isAvailable(ctx: ProjectContext): boolean;
   render(ctx: ProjectContext): ReactNode;
-  /** Types d'élément que crée le bouton principal quand la rubrique est affichée (UX-N07), dans l'ordre de préférence. */
+  /** Types d'élément que crée le bouton principal quand la rubrique est affichée (UX-N07), dans l'ordre de préférence ; les suivants viennent en tête d'« Autre élément… » (D-1289). */
   createTypes?(ctx: ProjectContext): readonly string[];
 }
 

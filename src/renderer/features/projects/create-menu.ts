@@ -23,9 +23,13 @@ export function familyOf(type: CreatableType): number {
   return i < 0 ? FAMILIES.length : i;
 }
 
-/** Types rangés par famille (ordre de la méthode gardé dans une famille), avec le trait de séparation entre deux familles. */
-export function groupedCreateTypes<T extends CreatableType>(types: readonly T[]): { type: T; separatorBefore: boolean }[] {
-  const sorted = types.map((type, i) => ({ type, i, f: familyOf(type) })).sort((a, b) => a.f - b.f || a.i - b.i);
+/**
+ * Types rangés par famille (ordre de la méthode gardé dans une famille), avec le trait de séparation entre deux familles.
+ * `here` (D-1289) : ce que la rubrique affichée sait montrer vient en tête, dans l'ordre qu'elle déclare ; le reste suit.
+ */
+export function groupedCreateTypes<T extends CreatableType>(types: readonly T[], here: readonly string[] = []): { type: T; separatorBefore: boolean }[] {
+  const place = (t: T) => here.indexOf(t.key);
+  const sorted = types.map((type, i) => ({ type, i: place(type) < 0 ? i : place(type), f: place(type) < 0 ? familyOf(type) : -1 })).sort((a, b) => a.f - b.f || a.i - b.i);
   return sorted.map((s, n) => ({ type: s.type, separatorBefore: n > 0 && sorted[n - 1]!.f !== s.f }));
 }
 

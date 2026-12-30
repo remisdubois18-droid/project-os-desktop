@@ -433,7 +433,8 @@ export function ProjectPage({
   const planningView = activeView?.kind === 'timeline';
   const isAction = (k: string) => creatable.find((t) => t.key === k)?.traits?.includes('action') === true;
   const viewTypes = activeView ? (planningView ? [...activeView.typeKeys.filter(isAction), ...activeView.typeKeys] : activeView.typeKeys) : undefined;
-  const primaryType = primaryCreateType(creatable, active === 'cockpit' ? [] : (viewTypes ?? activeModuleTab?.createTypes?.(ctx)));
+  const shownTypes = active === 'cockpit' ? [] : (viewTypes ?? activeModuleTab?.createTypes?.(ctx));
+  const primaryType = primaryCreateType(creatable, shownTypes);
   const editingItem = editor?.mode === 'edit' ? ctx.items.find((i) => i.id === editor.itemId) : undefined;
   const projectMenu = (
     <ProjectMenu
@@ -482,7 +483,7 @@ export function ProjectPage({
           )}
         </div>
         <div className="page-actions" ref={setActionsSlot} />
-        {!copy && projectWritable(project) && !teamNote && primaryType && <CreateItemGroup primaryType={primaryType} creatable={planningView ? [] : creatable} onCreate={createFromView} onFromTemplate={planningView ? undefined : () => afterLeaveGuards(() => setFromTemplate(true))} />}
+        {!copy && projectWritable(project) && !teamNote && primaryType && <CreateItemGroup primaryType={primaryType} here={shownTypes} creatable={planningView ? [] : creatable} onCreate={createFromView} onFromTemplate={planningView ? undefined : () => afterLeaveGuards(() => setFromTemplate(true))} />}
         <div className="page-actions page-export" ref={setExportSlot} />
         <div className="project-meta">
           <Badge title={methodHeaderTitle(ctx.method, project)}>{methodHeaderLabel(ctx.method)}</Badge>
@@ -638,11 +639,14 @@ export function currentPhaseLabel(phases: readonly { label: string; status: stri
 /** Bouton et menu de création d'un élément ; le noyau contrôle chaque création. */
 export function CreateItemGroup({
   primaryType,
+  here,
   creatable,
   onCreate,
   onFromTemplate,
 }: {
   primaryType: { key: string; label: string };
+  /** Types que la rubrique affichée montre : en tête d'« Autre élément… » (D-1289). */
+  here?: readonly string[] | undefined;
   creatable: readonly { key: string; label: string; traits?: readonly string[] }[];
   onCreate: (typeKey: string) => void;
   /** D-716 : une tâche et ses sous-tâches, depuis un modèle du Studio. */
@@ -661,7 +665,7 @@ export function CreateItemGroup({
           testId="create-other"
           // UX-N07 (C5) : types rangés par famille, séparées d'un trait ; sans celui du bouton voisin (D-644).
           entries={[
-            ...groupedCreateTypes(creatable.filter((t) => t.key !== primaryType.key)).map(({ type: t, separatorBefore }) => ({ key: t.key, label: t.label, separatorBefore, onSelect: () => onCreate(t.key) })),
+            ...groupedCreateTypes(creatable.filter((t) => t.key !== primaryType.key), here).map(({ type: t, separatorBefore }) => ({ key: t.key, label: t.label, separatorBefore, onSelect: () => onCreate(t.key) })),
             ...(onFromTemplate ? [{ key: 'modele:', label: FROM_TASK_TEMPLATE_ENTRY, testId: 'create-from-template', separatorBefore: creatable.length > 1, onSelect: onFromTemplate }] : []),
           ]}
         />

@@ -12,12 +12,15 @@ import { isCopy } from '../copy-text';
 import type { PlanDesk } from '../views/variant-calls';
 import { createVariant, useVariants, VariantNameDialog, VariantPlanning, VariantsMenu } from '../views/PlanVariants';
 import { TimelineView } from '../views/TimelineView';
+import { LOAD_DEFAULT, useDisplay, type LoadDisplay } from '../views/view-display-memory';
+import { PlanAnalyse, type Analysis } from './PlanAnalyse';
 import { readOnlySentence, SWITCH_GANTT, SWITCH_LABEL, SWITCH_NETWORK, SWITCH_TEAM, SWITCH_TIMELINE } from './gantt-messages';
 import { planningMode, rememberPlanningMode, type PlanningMode } from './planning-mode';
 import './gantt-switch.css';
 import './gantt-switch-col.css';
 
 const GanttView = lazy(() => import('./GanttView').then((m) => ({ default: m.GanttView })));
+const PlanTrendDialog = lazy(() => import('../views/PlanTrendDialog').then((m) => ({ default: m.PlanTrendDialog })));
 const TeamView = lazy(() => import('../views/TeamView').then((m) => ({ default: m.TeamView })));
 
 /** La clé (projet et vue) remet l'état à zéro quand la page passe à un autre Planning : le choix relu est celui de ce projet et de cette vue. */
@@ -39,13 +42,39 @@ function PlanningSwitchFor({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const [naming, setNaming] = useState(false);
   const variant = drawn ? (variants.data?.find((v) => v.id === variantId) ?? null) : null;
   const canManage = !copy && projectWritable(ctx.project, 'pilotage');
+  // « Analyser » (D-1290), le même dans tous les affichages. Une vérification se lit sur le Gantt : ouverte d'ailleurs, elle rend l'affichage d'avant en se fermant.
+  const [load, setLoad] = useDisplay<LoadDisplay>('load', ctx.project.id, view.key, LOAD_DEFAULT);
+  const [analysis, setAnalysis] = useState<Exclude<Analysis, 'load'> | null>(null);
+  const [back, setBack] = useState<PlanningMode | null>(null);
+  const loadShown = load.shown && mode === 'gantt';
+  const analyse = (what: Analysis) => {
+    if (what === 'load') {
+      setLoad({ shown: !loadShown });
+      if (!loadShown && mode !== 'gantt') choose('gantt');
+      return;
+    }
+    if (what !== 'trend' && !drawn) {
+      setBack(mode);
+      // C'est le planning du projet qui se vérifie d'ici, pas une variante laissée ouverte dans le Gantt.
+      setVariantId(null);
+      setMode('gantt');
+    }
+    setAnalysis(what);
+  };
+  const analysed = () => {
+    setAnalysis(null);
+    if (back) setMode(back);
+    setBack(null);
+  };
   const refusal = typesWritable(ctx.project, ctx.method.definition, view.typeKeys) ? null : readOnlySentence(copy);
   const drawing = (of: ProjectContext, desk?: PlanDesk) => (
-    <GanttView key={`${mode} ${variant?.id ?? ''}`} view={view} ctx={of} desk={desk} {...(mode === 'network' ? { drawing: 'network' as const } : {})} />
+    <GanttView key={`${mode} ${variant?.id ?? ''}`} view={view} ctx={of} desk={desk} load={load.shown} analysis={analysis === 'trend' ? null : analysis} onAnalysed={analysed} {...(mode === 'network' ? { drawing: 'network' as const } : {})} />
   );
   return (
     <>
       <div className="gantt-switch-col">
+        {drawn && variants.data && <VariantsMenu variants={variants.data} current={variant?.id ?? null} canCreate={canManage} onOpen={setVariantId} onNew={() => setNaming(true)} />}
+        <PlanAnalyse def={ctx.method.definition} load={copy ? null : loadShown} trend={!variant} onChoose={analyse} />
         <div className="gantt-switch" role="radiogroup" aria-label={SWITCH_LABEL} data-testid="planning-switch">
           {(['timeline', 'gantt', 'network', 'team'] as const).map((m) => (
             <label key={m} className={`gantt-switch-option${mode === m ? ' is-checked' : ''}`}>
@@ -54,8 +83,19 @@ function PlanningSwitchFor({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             </label>
           ))}
         </div>
-        {drawn && variants.data && <VariantsMenu variants={variants.data} current={variant?.id ?? null} canCreate={canManage} onOpen={setVariantId} onNew={() => setNaming(true)} />}
       </div>
+      {analysis === 'trend' && (
+        <Suspense fallback={null}>
+          <PlanTrendDialog
+            ctx={ctx}
+            onOpen={(id) => {
+              analysed();
+              ctx.openItem(id);
+            }}
+            onClose={analysed}
+          />
+        </Suspense>
+      )}
       {naming && (
         <VariantNameDialog
           title="Nouvelle variante du planning"

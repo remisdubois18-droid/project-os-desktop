@@ -21,7 +21,6 @@ import { chanceInput, chanceRisks, chanceText, type ChanceSource } from './plan-
 import './plan-chance.css';
 
 export const PLAN_CHANCE = 'Chance de tenir la date';
-export const PLAN_CHANCE_OPEN = 'Chance de tenir la date…';
 const SPREAD_LABELS: Record<Spread, string> = { sure: 'Sûre (durée tenue)', low: 'Faible (− 5 % à + 15 %)', normal: 'Moyenne (− 10 % à + 40 %)', high: 'Forte (− 20 % à + 100 %)' };
 const HOW =
   'Le planning est rejoué jusqu’à 2 000 fois. À chaque fois, chaque tâche dure un peu moins ou un peu plus que prévu selon son incertitude, chaque risque ouvert arrive ou non selon sa probabilité, et les dépendances repoussent la suite. ' +

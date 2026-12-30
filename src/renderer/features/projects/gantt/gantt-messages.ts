@@ -13,6 +13,15 @@ export const SWITCH_GANTT = 'Gantt';
 export const SWITCH_NETWORK = 'Réseau';
 export const SWITCH_TEAM = 'Équipe';
 
+/* D-1290 : les contrôles du planning, sous « Analyser » dans tous les affichages. */
+export const ANALYSE = 'Analyser';
+export const ANALYSE_CHECK = 'Vérifier le planning…';
+export const ANALYSE_LOAD = 'Montrer la charge';
+export const ANALYSE_LOAD_HIDE = 'Masquer la charge';
+export const ANALYSE_LOAD_NONE = 'La méthode de ce projet ne suit pas la charge. Ajoutez une charge à ses tâches dans le Studio.';
+export const ANALYSE_CHANCE = 'Chance de tenir la date…';
+export const ANALYSE_TREND = 'Jalons qui glissent…';
+
 export const GANTT_REGION = 'Diagramme de Gantt';
 export const GANTT_SCROLL_AREA = 'Dates du diagramme, à faire défiler avec les flèches';
 export const SKIP_TO_LIST = 'Aller à la liste des éléments du planning';
