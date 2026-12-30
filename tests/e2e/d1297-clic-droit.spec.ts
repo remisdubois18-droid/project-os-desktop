@@ -64,15 +64,18 @@ test('le clic droit offre les gestes du texte et la correction, sans prendre la 
 
   await test.step('dans un champ : la correction d’abord, puis les gestes du texte', async () => {
     await field.click();
-    // Le correcteur travaille en tâche de fond ; sous Windows, le premier mot écrit peut ne pas être marqué : il est récrit jusqu'à ce qu'il le soit.
+    await page.keyboard.type('maizon ');
+    // Le correcteur travaille en tâche de fond ; sous Windows, le premier mot écrit peut ne pas être marqué : il est alors récrit.
     await expect
       .poll(
         async () => {
-          await field.fill('');
-          await page.keyboard.type('maizon ');
-          await page.waitForTimeout(500);
           await field.click({ button: 'right', position: { x: 24, y: 18 } });
-          return (await seen()).at(-1)?.labels ?? [];
+          const labels = (await seen()).at(-1)?.labels ?? [];
+          if (!labels.includes('maison')) {
+            await field.fill('');
+            await page.keyboard.type('maizon ');
+          }
+          return labels;
         },
         { timeout: 20_000, intervals: [500, 1000] },
       )
