@@ -1,18 +1,19 @@
 /**
- * Vraies frappes (D-1310) : touches envoyées par le système, comme au clavier. Celles de Playwright entrent directement dans la page et ne
+ * Vraies frappes (D-1310, D-1436) : touches envoyées par le système, comme au clavier. Celles de Playwright entrent directement dans la page et ne
  * passent jamais par le menu de la fenêtre : elles ne peuvent pas montrer un clavier parti dans ce menu.
  * Windows : `keybd_event` par PowerShell. Linux : `xdotool`, s'il est là ; sinon le parcours s'ignore avec son motif.
  */
 import type { ElectronApplication, Page } from '@playwright/test';
 import { execFileSync, spawnSync } from 'node:child_process';
 
-/** Codes virtuels de Windows ; les flèches sont des touches « étendues ». */
-const VK: Record<string, number> = { Alt: 0x12, Shift: 0x10, Control: 0x11, Escape: 0x1b, Enter: 0x0d, Up: 0x26, Down: 0x28, Left: 0x25, Right: 0x27 };
-const EXTENDED = new Set(['Up', 'Down', 'Left', 'Right']);
-const X11: Record<string, string> = { Alt: 'alt', Shift: 'shift', Control: 'ctrl', Enter: 'Return' };
+/** Codes virtuels de Windows ; les flèches et la barre du pavé numérique sont des touches « étendues ». */
+const VK: Record<string, number> = { Alt: 0x12, Shift: 0x10, Control: 0x11, Escape: 0x1b, Enter: 0x0d, Tab: 0x09, Divide: 0x6f, Up: 0x26, Down: 0x28, Left: 0x25, Right: 0x27 };
+const EXTENDED = new Set(['Up', 'Down', 'Left', 'Right', 'Divide']);
+const X11: Record<string, string> = { Alt: 'alt', Shift: 'shift', Control: 'ctrl', Enter: 'Return', Divide: 'KP_Divide' };
 
 const code = (key: string): number => {
-  const vk = VK[key] ?? (/^[a-z]$/.test(key) ? key.toUpperCase().charCodeAt(0) : undefined);
+  const f = /^F(\d{1,2})$/.exec(key);
+  const vk = VK[key] ?? (f ? 0x6f + Number(f[1]) : /^[a-z0-9]$/.test(key) ? key.toUpperCase().charCodeAt(0) : undefined);
   if (vk === undefined) throw new Error(`Touche inconnue : ${key}`);
   return vk;
 };
@@ -43,7 +44,7 @@ export async function fenetreActive(app: ElectronApplication, page: Page): Promi
   await page.waitForFunction('document.hasFocus()', undefined, { timeout: 10_000 });
 }
 
-/** Joue des combinaisons l'une après l'autre : `Alt+Up`, `Down`, `b`… Chaque touche est enfoncée puis relâchée, 60 ms entre deux. */
+/** Joue des combinaisons l'une après l'autre : `Alt+Up`, `Control+Shift+3`, `F8`, `b`… Chaque touche est enfoncée puis relâchée, 60 ms entre deux. */
 export function frapper(...combos: string[]): void {
   if (process.platform === 'linux') {
     for (const combo of combos) {

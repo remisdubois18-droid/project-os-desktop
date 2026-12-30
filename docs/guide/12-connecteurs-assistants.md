@@ -5,8 +5,8 @@
 Ce chapitre explique comment relier Project OS à vos autres outils. Tout est facultatif : l’application fonctionne sans aucune
 connexion. **Aucune IA n’est nécessaire** : les assistants sont désactivés par défaut.
 
-Pour créer une connexion, ouvrez **Paramètres**, puis **Connecteurs**, et cliquez sur **Nouvelle connexion**. L’écran demande « Que
-voulez-vous relier ? ».
+Pour créer une connexion, ouvrez **Paramètres**, groupe **Services branchés**, puis **Connecteurs**. Cliquez sur **Nouvelle connexion**.
+L’écran demande « Que voulez-vous relier ? ».
 
 | Vous voulez | Choisissez |
 |---|---|
@@ -860,7 +860,7 @@ Quand vous reprenez une conversation, l’aperçu de ce qui part revient à la p
 
 ## Services d’IA : les réglages fins
 
-La rubrique **Services d’IA**, dans la partie **Paramètres**, relie la transcription ou un autre service : Azure, xAI, DeepSeek.
+Dans **Paramètres**, groupe **Services branchés**, la rubrique **Services d’IA** relie la transcription ou un autre service : Azure, xAI, DeepSeek.
 Elle règle aussi une connexion en détail. Pour Claude, ChatGPT, Gemini, Mistral ou une IA du poste, la rubrique **Assistant IA** suffit.
 
 ![Services d’IA : une connexion activée et les services à configurer](images/img-services-ia.webp)
@@ -890,7 +890,7 @@ transcription en ligne, cochez « J’accepte que ces données soient envoyées 
 Posez vos questions dans l’application Claude ou ChatGPT de votre ordinateur : elle lit les projets que vous avez ouverts. Elle ne
 modifie rien. Tout est coupé au départ.
 
-1. Ouvrez **Paramètres**, puis **Lecture par une IA**.
+1. Ouvrez **Paramètres**, groupe **Services branchés**, puis **Lecture par une IA**.
 2. Cliquez sur **Ouvrir la lecture à Claude…** ou sur **Ouvrir la lecture à ChatGPT…**.
 3. Cochez les projets. Cochez en plus les textes longs, les personnes ou les montants, si vous le voulez.
 4. Si vous le voulez, cochez **Laisser Claude proposer des changements** (ou ChatGPT).
