@@ -134,7 +134,7 @@ Le calendrier et l’affichage **Équipe** du planning montrent aussi les absenc
 
 Certains nombres prennent toujours les jours de l’**équipe** :
 
-- les écarts avec une référence ;
+- les écarts de la rubrique **Références du planning** (dans le Gantt, ce sont les jours de la personne en charge) ;
 - la courbe d’un sprint ;
 - l’échéance d’un projet prêté.
 

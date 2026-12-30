@@ -366,7 +366,7 @@ Une tâche découpée est suivie de ses sous-éléments, en retrait. Le [chapitr
 - Avec un filtre, la tâche découpée reste visible, marquée « hors filtre ».
 - Un lien « fin → début » ou « début → début » posé sur elle vaut pour chaque sous-élément au recalcul.
   Les deux autres types ne concernent que sa barre.
-- Un geste du Gantt ne repousse pas ses sous-éléments. Utilisez **Recalculer le planning…**.
+- Un geste du Gantt qui repousse une tâche découpée repousse ses sous-éléments, puis ce qui la suit.
 
 ## Chemin critique et marges
 
@@ -378,12 +378,12 @@ Au-dessus du diagramme, une phrase donne la fin du planning et le nombre d’él
 
 | Colonne | Ce qu’elle dit |
 |---|---|
-| **Marge totale** | Le retard possible sans repousser la fin du planning ni dépasser une date limite |
+| **Marge totale** | Le retard possible sans repousser la fin du planning ni dépasser une date limite ou une date imposée |
 | **Marge libre** | Le retard possible sans gêner la tâche suivante |
 | **Critique** | « oui » quand la marge est nulle ou négative |
 | **Jours comptés** | Les jours utilisés : ceux de la personne en charge, sinon ceux de l’équipe |
 
-Une marge négative veut dire qu’un lien ou une date limite n’est pas tenu.
+Une marge négative veut dire qu’un lien, une date limite ou une date imposée n’est pas tenu.
 Les liens non tenus sont listés plus bas, sous **Retards sur une dépendance**.
 
 **À savoir :**
@@ -420,6 +420,7 @@ Enregistrer une contrainte ne déplace rien. Cliquez ensuite **Recalculer le pla
 **À savoir :**
 
 - La **Date limite** ne bloque rien. Elle réduit la marge et se voit sur le diagramme.
+- Une contrainte « au plus tard » ou « exactement » réduit aussi la marge, jusqu’à la fin de la tâche.
 - Une contrainte « au plus tard » ou « exactement » l’emporte sur un lien qui demande une date plus tardive.
   L’écran signale le conflit.
 - Avec les autres contraintes, la tâche suit le lien.
@@ -539,6 +540,8 @@ Une variante est une copie du planning où vous essayez d’autres dates et d’
 3. Cliquez **Comparer et reprendre…** : la fenêtre donne la fin du planning des deux côtés et la liste des changements.
 4. Cochez ce que vous voulez garder, puis cliquez **Reprendre … changements dans le projet**. Un seul **Annuler** défait tout.
 
+Si vous décochez une tâche dont une autre a besoin, la fenêtre nomme les dépendances qui ne seraient plus tenues et les jours qui manquent.
+
 ![La variante comparée au projet, changement par changement](images/img-variante.webp)
 
 **À savoir :**
@@ -554,7 +557,8 @@ longues et des risques qui arrivent ou non. Elle répond : « 62 % de chances de
 
 - **Date à tenir** est la fin prévue au départ. Choisissez-en une autre pour savoir ce qu’elle vaut.
 - **Incertitude des tâches** règle l’écart possible pour toutes. Dans la liste, chaque tâche peut avoir le sien.
-- Un risque ouvert compte avec sa probabilité et son délai. Décochez la case pour l’ignorer.
+- Un risque ouvert compte avec sa probabilité et son délai. Sans tâche liée, il repousse la fin. Décochez la case pour l’ignorer.
+- Une opportunité compte de même : elle raccourcit ses tâches, ou avance la fin si elle n’est liée à aucune.
 - La liste montre les tâches qui pèsent le plus sur la fin : ce sont elles qu’il faut suivre.
 
 ![La chance de finir à la date, jour par jour](images/img-chance.webp)

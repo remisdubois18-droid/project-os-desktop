@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import { dayNumber, formatDateFr } from '../../../../core/domain/dates';
+import { unheldText, type UnheldLink } from '../../../../core/domain/link-holds';
 import { timingLong } from '../../../../core/domain/link-timing';
 import type { Span, VariantChange } from '../../../../core/whatif/variant';
 import { plural } from '../../../components/text';
@@ -24,6 +25,8 @@ export interface VariantCompareProps {
   /** Fin du planning, dans le projet et dans la variante. */
   ends: { from: string | null; to: string | null };
   itemOf: (id: string) => Item | undefined;
+  /** Dépendances que le projet ne tiendrait plus avec ces seuls changements (D-1237) ; jours de travail non lus : aucune. */
+  unheldWith: (chosen: readonly VariantChange[]) => readonly UnheldLink[];
   /** Pourquoi rien ne peut être repris (droits), sinon `null`. */
   refusal: string | null;
   /** Rend la raison d'un refus ; `null` : repris. */
@@ -31,11 +34,12 @@ export interface VariantCompareProps {
   onClose: () => void;
 }
 
-export function VariantCompareDialog({ name, changes, ends, itemOf, refusal, onAdopt, onClose }: VariantCompareProps) {
+export function VariantCompareDialog({ name, changes, ends, itemOf, unheldWith, refusal, onAdopt, onClose }: VariantCompareProps) {
   const [unticked, setUnticked] = useState<ReadonlySet<string>>(() => new Set(changes.flatMap((c) => (c.kind === 'dates' && c.stale ? [c.key] : []))));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const chosen = changes.filter((c) => !unticked.has(c.key));
+  const unheld = refusal === null && chosen.length > 0 ? unheldWith(chosen) : [];
   const tick = (key: string, on: boolean) =>
     setUnticked((prev) => {
       const next = new Set(prev);
@@ -86,6 +90,14 @@ export function VariantCompareDialog({ name, changes, ends, itemOf, refusal, onA
           {error}
         </p>
       )}
+      <div role="status" data-testid="variant-unheld">
+        {unheld.length > 0 && (
+          <p className="field-error">
+            {unheld.length > 1 ? `Avec ce choix, ${unheld.length} dépendances ne seraient plus tenues dans le projet :` : 'Avec ce choix, une dépendance ne serait plus tenue dans le projet :'}{' '}
+            {unheldText(unheld, (id) => itemOf(id)?.ref ?? 'un autre projet')}
+          </p>
+        )}
+      </div>
       {changes.length > 0 && (
         <table className="table variant-compare" aria-label="Changements de la variante" data-testid="variant-compare">
           <thead>

@@ -112,7 +112,8 @@ export function checkPlan(a: PlanCheckInput): PlanFinding[] {
     }
     if (spans.size > 1) {
       if (!waits.has(id) && !awaited.has(id)) add('unlinked', id);
-      else if (!waits.has(id) && first !== null && span.start > first) add('no_pred', id);
+      // Une contrainte écrit la raison de la date : rien à chercher (D-1242).
+      else if (!waits.has(id) && first !== null && span.start > first && !constraint) add('no_pred', id);
       else if (!awaited.has(id) && a.cpm.finish !== null && span.end < a.cpm.finish) add('no_succ', id);
     }
   }

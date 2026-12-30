@@ -8,8 +8,10 @@
  * - lien qui **part** d'un parent par sa fin (« fin → début », « fin → fin ») : le même lien depuis chacune de ses sous-tâches (le parent finit avec sa
  *   dernière sous-tâche ; chacune garde donc une marge bornée par le successeur) ;
  * - les deux à la fois (deux parents reliés par « fin → début ») : aussi de chaque sous-tâche de l'un vers chaque sous-tâche de l'autre.
- * Un lien « fin → fin » ou « début → fin » vers un parent, ou « début → … » depuis un parent, reste posé sur le parent seul (sa barre, calculée par
- * `wbs-rollup.ts`, est le début le plus tôt et la fin la plus tardive de ses sous-tâches). Un lien entre une tâche et l'une de ses sous-tâches (refusé par
+ * - lien qui **part** d'un parent par son début (« début → début », « début → fin »), quand les dates sont données (`startOf`, D-1238) : le même lien
+ *   depuis la sous-tâche qui commence la première, puisqu'elle seule fixe ce début ; à égalité, chacune.
+ * Un lien « fin → fin » ou « début → fin » vers un parent reste posé sur le parent seul (sa barre, calculée par `wbs-rollup.ts`, est le début le plus
+ * tôt et la fin la plus tardive de ses sous-tâches). Un lien entre une tâche et l'une de ses sous-tâches (refusé par
  * Microsoft Project) est retiré, de même qu'un lien posé sur une tâche hors du calcul (annulée). Un lien hérité est marqué `inherited` : le calcul
  * l'applique **en plus** d'un lien écrit entre les deux mêmes tâches (les deux contraintes tiennent, comme dans Microsoft Project) ; la vue ne le liste
  * pas parmi les retards (le lien écrit sur le parent l'est).
@@ -18,9 +20,15 @@ import type { CriticalPathLink } from './critical-path';
 
 /**
  * `parentOf` : parent de chaque tâche (toutes, annulées comprises, pour suivre la chaîne) ; `computed` : tâches calculées (un lien hérité n'est ajouté
- * qu'entre deux d'entre elles ; absent : toutes).
+ * qu'entre deux d'entre elles ; absent : toutes) ; `startOf` : début de chaque tâche, pour les marges seulement (absent : un lien qui part du début d'un
+ * parent reste sur lui).
  */
-export function withParentLinks(parentOf: ReadonlyMap<string, string | null>, links: readonly CriticalPathLink[], computed?: ReadonlySet<string>): CriticalPathLink[] {
+export function withParentLinks(
+  parentOf: ReadonlyMap<string, string | null>,
+  links: readonly CriticalPathLink[],
+  computed?: ReadonlySet<string>,
+  startOf?: (id: string) => string | null,
+): CriticalPathLink[] {
   const children = new Map<string, string[]>();
   for (const [id, p] of parentOf) if (p !== null && p !== id) (children.get(p) ?? children.set(p, []).get(p)!).push(id);
   const descendants = (id: string): string[] => {
@@ -43,6 +51,16 @@ export function withParentLinks(parentOf: ReadonlyMap<string, string | null>, li
   };
   const related = (a: string, b: string): boolean => ancestors(a).has(b) || ancestors(b).has(a);
 
+  /** Sous-tâches sans enfant qui commencent le jour où commence le parent. */
+  const firstBelow = (id: string, startOf: (id: string) => string | null): string[] => {
+    const dated = descendants(id).flatMap((x) => {
+      const start = children.has(x) || (computed && !computed.has(x)) ? null : startOf(x);
+      return start === null ? [] : [{ x, start }];
+    });
+    const first = dated.reduce<string | null>((m, d) => (m === null || d.start < m ? d.start : m), null);
+    return dated.filter((d) => d.start === first).map((d) => d.x);
+  };
+
   const written: CriticalPathLink[] = [];
   const inherited: CriticalPathLink[] = [];
   for (const l of links) {
@@ -57,10 +75,10 @@ export function withParentLinks(parentOf: ReadonlyMap<string, string | null>, li
     const type = l.type ?? 'fs';
     const timing = { ...(l.type ? { type: l.type } : {}), ...(l.lag ? { lag: l.lag } : {}) };
     const intoChildren = type === 'fs' || type === 'ss' ? descendants(l.succ) : [];
-    const fromChildren = type === 'fs' || type === 'ff' ? descendants(l.pred) : [];
+    const fromChildren = type === 'fs' || type === 'ff' ? descendants(l.pred) : startOf ? firstBelow(l.pred, startOf) : [];
     for (const d of intoChildren) inherited.push({ pred: l.pred, succ: d, ...timing, inherited: true });
     for (const d of fromChildren) inherited.push({ pred: d, succ: l.succ, ...timing, inherited: true });
-    if (type === 'fs') for (const a of fromChildren) for (const b of intoChildren) inherited.push({ pred: a, succ: b, ...timing, inherited: true });
+    if (type === 'fs' || type === 'ss') for (const a of fromChildren) for (const b of intoChildren) inherited.push({ pred: a, succ: b, ...timing, inherited: true });
   }
   return [...written, ...inherited.filter((l) => !computed || (computed.has(l.pred) && computed.has(l.succ)))];
 }
@@ -96,4 +114,12 @@ export function shiftTree(
   }
   if (parents.size === 0) return { links: [...links], bars, withBelow };
   return { links: withParentLinks(known, links, computed).filter((l) => !parents.has(l.succ) || (!l.inherited && (l.type === 'ff' || l.type === 'sf'))), bars, withBelow };
+}
+
+/** Période d'un parent : du premier début à la dernière fin de ses sous-éléments datés (`bars` de `shiftTree`) ; `null` : aucun, ou pas un parent. */
+export function barSpan(below: readonly string[] | undefined, spanOf: (id: string) => { start: string; end: string } | null | undefined): { start: string; end: string } | null {
+  const spans = (below ?? []).flatMap((id) => spanOf(id) ?? []);
+  const first = spans[0];
+  if (!first) return null;
+  return { start: spans.reduce((m, s) => (s.start < m ? s.start : m), first.start), end: spans.reduce((m, s) => (s.end > m ? s.end : m), first.end) };
 }
