@@ -102,8 +102,10 @@ describe('arrière-plan des rappels (EP-14)', () => {
     expect(calls).toHaveLength(1);
     electronLoginItem(fakeApp, 'win32').set(false);
     expect(calls).toHaveLength(2);
-    // Le désinstallateur retire cette même valeur de la clé Run.
-    expect(readFileSync('build/installer.nsh', 'utf8')).toMatch(/\$\{IfNot\} \$\{isUpdated\}\s*DeleteRegValue HKCU/);
+    // Le désinstallateur retire cette même valeur de la clé Run, hors d'une mise à jour et si elle ouvre bien ce programme (IW-06).
+    expect(readFileSync('build/installer.nsh', 'utf8')).toMatch(
+      /\$\{IfNot\} \$\{isUpdated\}(?:(?!\$\{EndIf\})[\s\S])*CurrentVersion\\Run" "Project OS"\s*StrCpy \$2 \$0 \$1\s*\$\{If\} \$2 == '"\$INSTDIR\\\$\{APP_EXECUTABLE_FILENAME\}"'\s*DeleteRegValue HKCU/,
+    );
     expect(readFileSync('build/installer.nsh', 'utf8')).toContain(`DeleteRegValue HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Run" "${LOGIN_ITEM_NAME}"`);
   });
 

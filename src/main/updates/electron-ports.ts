@@ -7,12 +7,11 @@ import { dialog, net, session, type BrowserWindow, type IncomingMessage, type Se
 import { execFile, spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { withNameLookups } from '../name-lookups';
+import { bodyOf } from './download';
 import type { WindowsSignature } from './updater';
 
-/** Délai de lecture de l'avis de version. */
+/** Délai de lecture de l'avis de version, de la demande au dernier octet. */
 const MANIFEST_TIMEOUT_MS = 30_000;
-/** Délai maximal du téléchargement de l'installateur. */
-const INSTALLER_TIMEOUT_MS = 60 * 60_000;
 
 /**
  * Session des mises à jour, en mémoire, sans aucune page : elle suit le proxy du poste, alors que le réseau de la session de
@@ -25,22 +24,29 @@ const MAX_REDIRECTS = 5;
 
 /**
  * Réponse d'une adresse https, par la pile réseau de Chromium (`net.request` : proxy et certificats du système). Chaque
- * redirection est jugée avant d'être suivie : https exigé à chaque étape, cinq au plus.
+ * redirection est jugée avant d'être suivie : https exigé à chaque étape, cinq au plus. `signal` levé coupe la demande ; `cut` ferme la
+ * connexion d'une réponse déjà commencée.
  */
-function httpsGet(url: string, timeoutMs: number): Promise<IncomingMessage> {
+function httpsGet(url: string, signal: AbortSignal): Promise<{ res: IncomingMessage; cut: () => void }> {
   if (!url.startsWith('https://')) return Promise.reject(new Error('adresse refusée (https exigé)'));
   return new Promise((resolve, reject) => {
     let redirects = 0;
     let settled = false;
     const request = net.request({ url, method: 'GET', session: updateSession(), redirect: 'manual', cache: 'no-store', useSessionCookies: false });
-    const timer = setTimeout(() => fail(new Error('délai dépassé')), timeoutMs);
+    const cut = () => request.abort();
+    const stop = () => fail(signal.reason as Error);
+    const settle = () => {
+      settled = true;
+      signal.removeEventListener('abort', stop);
+    };
     const fail = (e: Error) => {
       if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      request.abort();
+      settle();
+      cut();
       reject(e);
     };
+    if (signal.aborted) return stop();
+    signal.addEventListener('abort', stop, { once: true });
     request.on('redirect', (_status, _method, redirectUrl) => {
       redirects += 1;
       if (!redirectUrl.startsWith('https://')) return fail(new Error('redirection vers une adresse non https refusée'));
@@ -50,70 +56,36 @@ function httpsGet(url: string, timeoutMs: number): Promise<IncomingMessage> {
     request.on('response', (res) => {
       if (settled) return;
       if (res.statusCode < 200 || res.statusCode >= 300) return fail(new Error(`réponse ${res.statusCode}${res.statusCode === 404 ? ' (rien à cette adresse)' : ''}`));
-      settled = true;
-      // Le délai reste armé pendant la lecture du corps : il coupe un téléchargement figé.
-      res.on('end', () => clearTimeout(timer));
-      res.on('error', () => clearTimeout(timer));
-      resolve(res);
+      settle();
+      resolve({ res, cut });
     });
     request.on('error', (e) => fail(e));
     request.end();
   });
 }
 
-/** Morceaux du corps d'une réponse. */
-async function* bodyOf(res: IncomingMessage): AsyncIterable<Uint8Array> {
-  const queue: Buffer[] = [];
-  let done = false;
-  let error: Error | null = null;
-  let wake: (() => void) | null = null;
-  const poke = () => {
-    wake?.();
-    wake = null;
-  };
-  res.on('data', (chunk: Buffer) => {
-    queue.push(chunk);
-    poke();
-  });
-  res.on('end', () => {
-    done = true;
-    poke();
-  });
-  res.on('error', (e: Error) => {
-    error = e;
-    poke();
-  });
-  res.on('aborted', () => {
-    error = new Error('téléchargement interrompu');
-    poke();
-  });
-  for (;;) {
-    if (queue.length) {
-      yield queue.shift()!;
-      continue;
-    }
-    if (error) throw error;
-    if (done) return;
-    await new Promise<void>((r) => (wake = r));
-  }
-}
-
 export async function fetchTextHttps(url: string, maxBytes: number): Promise<string> {
-  const res = await withNameLookups(() => httpsGet(url, MANIFEST_TIMEOUT_MS));
-  const declared = Number(res.headers['content-length'] ?? '0');
-  if (declared > maxBytes) throw new Error('avis de version trop gros');
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for await (const chunk of bodyOf(res)) {
-    size += chunk.byteLength;
-    if (size > maxBytes) throw new Error('avis de version trop gros');
-    chunks.push(chunk);
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(new Error('délai dépassé')), MANIFEST_TIMEOUT_MS);
+  try {
+    const { res, cut } = await withNameLookups(() => httpsGet(url, stop.signal));
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for await (const chunk of bodyOf(res, stop.signal, cut)) {
+      size += chunk.byteLength;
+      if (size > maxBytes) throw new Error('avis de version trop gros');
+      chunks.push(chunk);
+    }
+    return Buffer.concat(chunks).toString('utf8');
+  } finally {
+    clearTimeout(timer);
   }
-  return Buffer.concat(chunks).toString('utf8');
 }
 
-export async function* openHttps(url: string): AsyncIterable<Uint8Array> {
-  yield* bodyOf(await withNameLookups(() => httpsGet(url, INSTALLER_TIMEOUT_MS)));
+/** Installateur : aucun délai ici, `updater.ts` lève `signal` si la source ne donne plus rien ou si la personne annule. */
+export async function* openHttps(url: string, signal: AbortSignal): AsyncGenerator<Uint8Array> {
+  const { res, cut } = await withNameLookups(() => httpsGet(url, signal));
+  yield* bodyOf(res, signal, cut);
 }
 
 /** Confirmation native : « Plus tard » est le choix par défaut et celui d'Échap. */

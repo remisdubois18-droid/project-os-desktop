@@ -39,6 +39,7 @@ import { WorkspaceSession, type Clock } from './session';
 import { checkNewStationFolder, folderHoldsDocument } from './station-folder';
 import { sha256 } from '../util/hash';
 import { refuseBroadFolder } from '../util/system-folders';
+import { isInProgramFolder } from '../util/program-folder';
 import { setAsideOrphans, setAsideSummary } from './orphan-files';
 import {
   KEY_COPY_FILE,
@@ -232,6 +233,7 @@ export function workspaceInfo(db: Db, directory: string): WorkspaceInfo {
     createdAt: meta.created_at ?? '',
     modules,
     networkShare: isNetworkDirectory(directory),
+    ...(isInProgramFolder(directory) ? { inProgramFolder: true as const } : {}),
   };
 }
 

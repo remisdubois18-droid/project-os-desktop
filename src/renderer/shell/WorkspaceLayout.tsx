@@ -18,6 +18,7 @@ import { lockWorkspaceNow } from '../components/typing-shelter';
 import { leaveField, windowTyping } from '../components/window-typing';
 import { MenuIcon, Sign } from '../components/icons';
 import { NetworkShareNotice } from './NetworkShareNotice';
+import { ProgramFolderNotice } from './ProgramFolderNotice';
 import { DeepFolderNotice } from './DeepFolderNotice';
 import { RecoveryGate } from './RecoveryGate';
 import { OpenFolderGate } from '../features/projectfolder/OpenFolderGate';
@@ -639,6 +640,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             </div>
           )}
           {workspace.networkShare && <NetworkShareNotice />}
+          {workspace.inProgramFolder && <ProgramFolderNotice />}
           <DeepFolderNotice directory={workspace.directory} />
           {/* D-485 : proposée à l'arrivée dans un espace neuf seulement, avant son premier projet. */}
           <RecoveryGate workspaceId={workspace.id} offerHere={route.kind === 'my-work' && projects.data?.length === 0} />
