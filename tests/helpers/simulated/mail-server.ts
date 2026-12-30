@@ -20,6 +20,8 @@ const TLS_OPTS = { key: readFileSync(join(TLS_DIR, 'serveur-essai.key')), cert: 
 export interface SimMessage {
   uid: number;
   headers: string;
+  /** Lu dans un autre logiciel (`\Seen`). */
+  seen?: boolean;
   /** En-têtes en ISO-8859-1, tels qu'un vieux logiciel les écrit (sinon en UTF-8). */
   latin1?: boolean;
   body: string;
@@ -40,6 +42,8 @@ export interface SimulatedMail {
   /** Jetons acceptés par `XOAUTH2` (annoncé si `mode.xoauth2`). */
   tokens: Set<string>;
   uidValidity: number;
+  /** Dernier numéro donné, quand le message a quitté la boîte (`UIDNEXT`). */
+  lastUid: number;
   imapLog: string[];
   smtpLog: string[];
   received: { from: string; to: string[]; data: string }[];
@@ -49,7 +53,7 @@ export interface SimulatedMail {
   fetchWritten: number;
   /** Octets des réponses non étiquetées écrites en masse (modes `floodExamine`, `floodSearch`, MC88-M-2). */
   floodWritten: number;
-  mode: { xoauth2?: boolean; floodExamine?: boolean; floodSearch?: boolean; noStarttls?: boolean; announceId?: boolean; manyFetch?: number; echoSecret?: boolean; echoSecretOnExamine?: boolean | string; hugeFetch?: boolean; smtpStarttlsAnnounced?: boolean; cutAfterData?: boolean; replyAfterData?: string; replyMailFrom?: string };
+  mode: { noUidNext?: boolean; loginCode?: string; xoauth2?: boolean; floodExamine?: boolean; floodSearch?: boolean; noStarttls?: boolean; announceId?: boolean; manyFetch?: number; echoSecret?: boolean; echoSecretOnExamine?: boolean | string; hugeFetch?: boolean; smtpStarttlsAnnounced?: boolean; cutAfterData?: boolean; replyAfterData?: string; replyMailFrom?: string };
   /** Port d'un serveur IMAP en TLS directe (certificat d'essai). */
   imapsPort: number;
   close(): Promise<void>;
@@ -82,6 +86,7 @@ export async function startSimulatedMail(tls: { key: string | Buffer; cert: stri
     folders: {},
     tokens: new Set(),
     uidValidity: 7,
+    lastUid: 0,
     imapLog: [],
     smtpLog: [],
     received: [],
@@ -147,6 +152,7 @@ export async function startSimulatedMail(tls: { key: string | Buffer; cert: stri
       if (cmd.startsWith('LOGIN ')) {
         const args = [...rest!.matchAll(/"((?:\\.|[^"\\])*)"/g)].map((x) => x[1]!.replace(/\\(.)/g, '$1'));
         authed = args[0] === state.user && args[1] === state.password;
+        if (state.mode.loginCode) return w(`${tag} NO [${state.mode.loginCode}] refusé\r\n`);
         if (!authed && state.mode.echoSecret) return w(`${tag} NO [AUTHENTICATIONFAILED] identifiants refusés : ${rest}\r\n`);
         return w(authed ? `${tag} OK LOGIN completed\r\n` : `${tag} NO [AUTHENTICATIONFAILED] Invalid credentials\r\n`);
       }
@@ -184,10 +190,18 @@ export async function startSimulatedMail(tls: { key: string | Buffer; cert: stri
         if (!known) return w(`${tag} NO [NONEXISTENT] Unknown Mailbox\r\n`);
         if (state.mode.floodExamine) return flood(sock, () => w(`${tag} OK [READ-ONLY] done\r\n`));
         open = known;
-        w(`* ${open.length} EXISTS\r\n* OK [UIDVALIDITY ${state.uidValidity}] UIDs valid\r\n`);
+        const next = state.mode.noUidNext ? '' : `* OK [UIDNEXT ${Math.max(0, ...open.map((x) => x.uid), state.lastUid) + 1}] next\r\n`;
+        w(`* ${open.length} EXISTS\r\n* OK [UIDVALIDITY ${state.uidValidity}] UIDs valid\r\n${next}`);
         return w(`${tag} OK [${cmd.startsWith('EXAMINE') ? 'READ-ONLY' : 'READ-WRITE'}] done\r\n`);
       }
       if (cmd === 'UID SEARCH ALL' && state.mode.floodSearch) return flood(sock, () => w(`* SEARCH\r\n${tag} OK SEARCH completed\r\n`));
+      // Nouveaux messages non lus (D-1399) : comme un vrai serveur, `N:*` rend au moins le dernier message.
+      const news = /^UID SEARCH (?=.*\bUNSEEN\b)(?=.*\bUNDELETED\b).*\bUID (\d+):\*/.exec(cmd);
+      if (news) {
+        const top = Math.max(0, ...open.map((x) => x.uid));
+        w(`* SEARCH ${open.filter((x) => !x.seen && (x.uid >= Number(news[1]) || x.uid === top)).map((x) => x.uid).join(' ')}\r\n`);
+        return w(`${tag} OK SEARCH completed\r\n`);
+      }
       if (cmd === 'UID SEARCH ALL' || cmd.startsWith('UID SEARCH SINCE ')) {
         w(`* SEARCH ${open.map((x) => x.uid).join(' ')}\r\n`);
         return w(`${tag} OK SEARCH completed\r\n`);
@@ -230,8 +244,16 @@ export async function startSimulatedMail(tls: { key: string | Buffer; cert: stri
         // Section d'en-têtes rendue telle que demandée (la bibliothèque relie la réponse à sa demande).
         const fields = /BODY\.PEEK\[(HEADER\.FIELDS \([^)]*\))\]/i.exec(rest!)?.[1] ?? 'HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID CONTENT-TYPE CONTENT-TRANSFER-ENCODING)';
         const piece = /BODY\.PEEK\[([\d.]+)\]<(\d+)\.(\d+)>/i.exec(rest!);
+        // Début du message entier (D-1398).
+        const source = /BODY\.PEEK\[\]<(\d+)\.(\d+)>/i.exec(rest!);
         open.forEach((msg, i) => {
           if (!set.includes(msg.uid)) return;
+          if (source) {
+            const all = Buffer.from(`${msg.headers}\r\n\r\n${msg.body}`, msg.latin1 ? 'latin1' : 'utf8').subarray(Number(source[1]), Number(source[1]) + Number(source[2]));
+            sock.write(`* ${i + 1} FETCH (UID ${msg.uid} BODY[]<${source[1]}> {${all.length}}\r\n`);
+            sock.write(all);
+            return void sock.write(')\r\n');
+          }
           if (piece) {
             const all = Buffer.from(msg.parts?.[piece[1]!] ?? '', 'latin1');
             const cut = all.subarray(Number(piece[2]), Number(piece[2]) + Number(piece[3]));

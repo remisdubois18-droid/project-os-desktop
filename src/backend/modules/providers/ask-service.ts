@@ -4,11 +4,12 @@
  * Une trace ne garde jamais la question, la réponse ni le message du fournisseur.
  */
 import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
-import type { AskInput, AskPreview, AskResult, AskRun, AskSendInput } from '../../../core/contracts/api/providers';
+import type { AiMeasure, AskInput, AskPreview, AskResult, AskRun, AskSendInput } from '../../../core/contracts/api/providers';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
-import { ASK_ASSISTANTS, askTask, AssistantError, checkConsent, checkPreviewConsent, DATA_KIND_LABELS, type AskAssistantKind } from '../../../core/providers';
+import { ASK_ASSISTANTS, ASK_PERIMETER_TYPES_MAX, askTask, AssistantError, checkConsent, checkPreviewConsent, DATA_KIND_LABELS, type AskAssistantKind } from '../../../core/providers';
 import { checksumOf, sha256 } from '../../util/hash';
+import { boardMarks } from '../../workspace/board-marks';
 import type { WorkspaceSession } from '../../workspace/session';
 import { keptFailureText, readAnswer } from './answer';
 import { contextBuilder, type AskContext, type ContextCall } from './contexts';
@@ -26,6 +27,9 @@ import { HISTORY_LEFT_NOTICE } from '../../../core/providers/project-rules';
 import type { SaidValue } from '../../../core/providers/anonymize-shapes';
 import { withoutCutLabel } from '../../../core/providers/anonymize';
 import { REQUEST_STOPPED } from './http';
+import { PartialReply, partialAnswer } from '../../../core/providers/stream';
+import { estimateOf } from '../../../core/providers/measure';
+import { measureAi } from './measure';
 import { PreviewMemory } from './preview-memory';
 import { retentionNotice } from '../../../core/providers/retention';
 import { classNouns, DATA_CLASS_KEYS, sameClasses, type DataClassKey } from '../../../core/providers/data-classes';
@@ -36,6 +40,8 @@ import { plural } from '../../../core/domain/text';
 import { toIsoDate } from '../../../core/domain/dates';
 
 export const ASK_IN_FLIGHT = 'Une demande est déjà en cours.';
+/** Question ordinaire, pour connaître la taille d'une demande sur un projet (D-1397) ; elle n'est jamais envoyée. */
+const MEASURED_QUESTION = 'Où en est ce projet ?';
 export const CHANGED_SINCE_PREVIEW = 'Les données à envoyer ou le réglage ont changé depuis l’aperçu : rien n’a été envoyé. Revoyez l’aperçu puis confirmez.';
 const CONNECTION_CHANGED = 'La connexion a été modifiée ou désactivée pendant l’envoi : réponse reçue après l’arrêt de l’envoi, non conservée.';
 const CONSENT_LOST = 'L’accord sur les données envoyées a été retiré ou ne couvre plus cette demande pendant l’envoi : réponse reçue après l’arrêt de l’envoi, non conservée.';
@@ -139,9 +145,18 @@ interface Prepared {
   rules: string;
 }
 
+/** Réponse qui arrive : de quoi la montrer pendant l'attente (D-1395). En mémoire seulement, oubliée avec la demande. */
+interface Arriving {
+  prepared: Prepared;
+  asked: AskSendInput;
+  reply: PartialReply;
+}
+
 export class AskService {
   /** Demandes en cours, par connexion (une seule à la fois), avec de quoi les arrêter (D-582). */
   readonly #inFlight = new Map<string, AbortController>();
+  /** Réponses en train d'arriver, par connexion. */
+  readonly #arriving = new Map<string, Arriving>();
   /** Réponses gardées (T6) : seule l'écriture sert ici ; la lecture est celle de `providers.answers` (index.ts). */
   readonly answers: AnswerStore;
   /** Réglage des données envoyées à l'IA et accords par classe (T15) : lus ici, jamais écrits. */
@@ -190,7 +205,7 @@ export class AskService {
     const classes = classesFor(p.assistant, this.dataClasses.setting().classes);
     this.dataClasses.check(accordTarget(conn), classes);
     assertOnlineAllowed(this.session, { sendsOutside: conn.sendsOutside, projectId: projectIdOf(p) });
-    const context = await contextBuilder(p.assistant).build(p, this.call as unknown as ContextCall, { ...(token ? { token } : {}), classes, today: toIsoDate(new Date(this.session.clockNow())), without: forbidden });
+    const context = await contextBuilder(p.assistant).build(p, this.call as unknown as ContextCall, { ...(token ? { token } : {}), classes, today: toIsoDate(new Date(this.session.clockNow())), without: forbidden, marksIn: (id) => boardMarks(this.session, this.session.projects.get(id)) });
     const projectIds = context.projectIds ?? [projectIdOf(p)].filter((id): id is string => id !== null);
     // Masquage avant l'envoi (chantier IA-ANON, étape 1) : pour une connexion hors du poste, le texte entier (données et
     // question) part sous étiquettes ; les références citées et les balises restent. La table n'est jamais gardée : elle
@@ -232,14 +247,71 @@ export class AskService {
   }
 
   async ask(p: AskSendInput): Promise<AskResult> {
+    return this.#alone(p.configId, (signal) => this.#send(p, signal));
+  }
+
+  async #alone<T>(configId: string, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
     // Contrôle et prise sans attente entre les deux : deux envois simultanés ne passent jamais tous les deux (A12).
-    if (this.#inFlight.has(p.configId)) throw new PosError('CONFLICT', ASK_IN_FLIGHT);
+    if (this.#inFlight.has(configId)) throw new PosError('CONFLICT', ASK_IN_FLIGHT);
     const stop = new AbortController();
-    this.#inFlight.set(p.configId, stop);
+    this.#inFlight.set(configId, stop);
     try {
-      return await this.#send(p, stop.signal);
+      return await work(stop.signal);
     } finally {
-      this.#inFlight.delete(p.configId);
+      this.#inFlight.delete(configId);
+      this.#arriving.delete(configId);
+    }
+  }
+
+  /** Mesure d'une IA de ce poste (D-1397) : une demande à la fois, comme pour une question. */
+  async measure(p: { configId: string; projectId?: string | undefined }): Promise<AiMeasure> {
+    return this.#alone(p.configId, async (signal) => {
+      const conn = this.ledger.connection(p.configId);
+      const m = await measureAi(this.ledger, conn, signal);
+      const chars = p.projectId ? await this.#questionChars(p.configId, p.projectId) : null;
+      return { model: conn.model, ...m, project: chars === null ? null : estimateOf(m.speed, chars, m.context) };
+    });
+  }
+
+  /** Taille d'une question sur un projet, telle qu'elle partirait ; `null` si elle ne peut pas partir. */
+  async #questionChars(configId: string, projectId: string): Promise<number | null> {
+    try {
+      const { method } = await this.call('projects.get', { id: projectId });
+      // Tous les types, comme la conversation à son ouverture.
+      const typeKeys = method.definition.objectTypes.map((t) => t.key).slice(0, ASK_PERIMETER_TYPES_MAX);
+      const { context } = await this.#prepare({ configId, assistant: 'project', task: 'project.question', projectId, perimeter: { typeKeys }, question: MEASURED_QUESTION }, 'preview');
+      return SYSTEMS.project.length + context.text.length;
+    } catch (e) {
+      if (e instanceof PosError) return null;
+      throw e;
+    }
+  }
+
+  /** Texte déjà arrivé, avec les vraies valeurs ; rien dès que la connexion ou l'accord a changé, comme pour la réponse entière. */
+  askPartial(p: { configId: string; fingerprint: string }): { text: string | null } {
+    const now = this.#arriving.get(p.configId);
+    if (!now || now.asked.fingerprint !== p.fingerprint || this.#inFlight.get(p.configId)?.signal.aborted) return { text: null };
+    const { conn, context, masked } = now.prepared;
+    if (this.#lost(conn, now.asked, context.classes ?? [])) return { text: null };
+    const text = partialAnswer(now.reply.text);
+    return { text: (masked ? masked.restore(withoutCutLabel(text)) : text) || null };
+  }
+
+  /** Ce qui, depuis le départ, interdit de rendre la réponse : connexion, accord, réglage des données et accord par classe relus (T15). */
+  #lost(conn: LedgerConnection, p: AskInput, applied: readonly DataClassKey[]): string | null {
+    if (!this.ledger.unchanged(conn)) return CONNECTION_CHANGED;
+    try {
+      checkConsent(this.ledger.connection(conn.configId).consent, { assistant: p.assistant, task: p.task });
+    } catch {
+      return CONSENT_LOST;
+    }
+    if (!applied.length) return null;
+    try {
+      const now = this.dataClasses.setting().classes;
+      const covered = applied.every((k) => now.includes(k)) && !this.dataClasses.missing(accordTarget(this.ledger.connection(conn.configId)), applied).length;
+      return covered ? null : SETTING_CHANGED_DURING_SEND;
+    } catch {
+      return SETTING_CHANGED_DURING_SEND;
     }
   }
 
@@ -253,6 +325,7 @@ export class AskService {
   /** Fermeture de l'espace : aucune demande (ni programme Claude Code) ne lui survit. */
   dispose(): void {
     for (const stop of this.#inFlight.values()) stop.abort();
+    this.#arriving.clear();
     this.#masked.clear();
     this.#drawnFrom.clear();
   }
@@ -338,8 +411,11 @@ export class AskService {
 
     if (masked) this.#remember(maskScope(p), masked.said);
     let reply: Awaited<ReturnType<RunLedger['send']>>;
+    // Un résumé de réunion suit l'accord d'enregistrement, relu à la fin seulement : rien ne s'en montre avant.
+    const arriving = context.sendGuard ? null : new PartialReply();
+    if (arriving) this.#arriving.set(conn.configId, { prepared, asked: p, reply: arriving });
     try {
-      reply = await this.ledger.send(conn, built.spec, signal, conn.sendsOutside ? () => assertRulesUnchanged(this.session, prepared.rules) : undefined);
+      reply = await this.ledger.send(conn, built.spec, signal, conn.sendsOutside ? () => assertRulesUnchanged(this.session, prepared.rules) : undefined, arriving ? (chunk) => arriving.push(chunk) : undefined);
     } catch (e) {
       // Une erreur que le registre ne classe pas : seul un texte fixe est gardé (jamais son message).
       return fail(e instanceof AssistantError ? e : new AssistantError('network', errorMessages(e).join(' '), null, keptFailureText(e)));
@@ -347,25 +423,9 @@ export class AskService {
     const usage = JSON.stringify(reply.usage);
 
     // Relectures après la réponse : connexion, accord, lectures notées. Sinon : trace seule.
-    if (!this.ledger.unchanged(conn)) return fail(new AssistantError('bad_request', CONNECTION_CHANGED), usage);
-    try {
-      checkConsent(this.ledger.connection(conn.configId).consent, { assistant: p.assistant, task: p.task });
-    } catch {
-      return fail(new AssistantError('bad_request', CONSENT_LOST), usage);
-    }
-    // Réglage des données et accord par classe relus (T15) : une classe appliquée à cet envoi qui n'est plus cochée, ou
-    // que l'accord de la connexion ne couvre plus, et la réponse n'est ni rendue ni gardée.
     const applied = context.classes ?? [];
-    if (applied.length) {
-      try {
-        const now = this.dataClasses.setting().classes;
-        if (!applied.every((k) => now.includes(k)) || this.dataClasses.missing(accordTarget(this.ledger.connection(conn.configId)), applied).length) {
-          return fail(new AssistantError('bad_request', SETTING_CHANGED_DURING_SEND), usage);
-        }
-      } catch {
-        return fail(new AssistantError('bad_request', SETTING_CHANGED_DURING_SEND), usage);
-      }
-    }
+    const lost = this.#lost(conn, p, applied);
+    if (lost) return fail(new AssistantError('bad_request', lost), usage);
     try {
       for (const r of context.reads) await (this.call as (m: string, params: unknown) => Promise<unknown>)(r.method, r.params);
     } catch {

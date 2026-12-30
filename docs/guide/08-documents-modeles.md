@@ -224,6 +224,8 @@ Sans glisser : en bas de la page, cliquez sur **choisissez-le sur l’ordinateur
 
 - **Courriel.** Un fichier `.eml` ou `.msg` est lu : l’objet devient le titre, le texte devient la description. Les images du texte, comme
   un logo de signature, ne sont pas cochées.
+- **Courriel joint à un autre.** Cliquez sur **Lire ce courriel**, à côté de son nom : la fenêtre passe à ce message, et vous en faites une
+  tâche. **Revenir au courriel déposé** ramène au premier.
 - **Depuis la messagerie.** Si rien n’arrive, enregistrez d’abord le courriel dans un dossier, puis glissez ce fichier.
 - **Depuis une fiche ou une réunion.** La tâche créée lui est reliée.
 - **Contenu reçu de l’extérieur.** Un programme est refusé, même joint à un courriel. Un fichier Office s’ouvre d’abord en mode protégé.

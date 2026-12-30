@@ -1,5 +1,5 @@
 /**
- * Surveillance des agendas et des outils reliés (D-1023) : au choix, connexion par connexion. L'application ouverte, chaque connexion
+ * Surveillance des agendas, des outils et des messageries reliés (D-1023, D-1399) : au choix, connexion par connexion. L'application ouverte, chaque connexion
  * surveillée est relue de temps en temps ; un changement donne un avis dans « Rappels ». Rien n'est appliqué, ni ici ni là-bas.
  */
 import type { WorkspaceSession } from '../../../workspace/session';
@@ -23,7 +23,7 @@ export async function lookOnce(s: WorkspaceSession, ctx: ModuleContext, all = fa
   const due = s.db.all<CheckRow>(`SELECT * FROM connector_checks WHERE watch = 1 AND ${LIVE_PROJECT} AND (? OR looked_at IS NULL OR looked_at <= ?) ORDER BY looked_at`, all ? 1 : 0, before).filter((r) => !stoppedByRefusal(r));
   for (const r of due) {
     if (s.isClosed) return looked;
-    if (await lookAt(s, base, ctx.secrets, r)) looked.push(r.target_id);
+    if (await lookAt(s, base, ctx, r)) looked.push(r.target_id);
   }
   return looked;
 }

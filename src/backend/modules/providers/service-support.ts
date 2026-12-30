@@ -3,6 +3,8 @@
  */
 import type { AssistantPreview, ProviderCatalogEntry, ProviderModelEntry, ProviderOptions } from '../../../core/contracts/api/providers';
 import { AssistantError, PROVIDER_CATALOG, PROVIDER_STATUS_LABELS, isActivatable, LOCAL_STT_PROTOCOL, LOCAL_TESTED_LABEL, notActivatableReason, type AssistantRequest, type HttpRequestSpec, type StoredConsent, type AssistantKind, type AssistantUsage, type CapabilitySource, type ModelInfo, type ProviderDescriptor } from '../../../core/providers';
+import { PosError } from '../../../core/contracts/errors';
+import { parseJson } from '../../util/json';
 import type { MaskedForSend } from './anonymize';
 import type { SourcePart } from '../../../core/providers/anonymize';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -165,9 +167,10 @@ export interface RunLedger {
    * Envoi d'une requête préparée (transport borné, délai de la connexion) et lecture de la réponse du protocole. Refus
    * (`AssistantError('bad_request')`), avant tout réseau, d'une requête dont l'origine (schéma, hôte, port) n'est pas
    * celle de la connexion (T3). `signal` : arrêt demandé par la personne (D-582), erreur de nature `cancelled`.
-   * `justBefore` : contrôle appelé sans attente avant chaque départ ; une erreur arrête l'envoi.
+   * `justBefore` : contrôle appelé sans attente avant chaque départ ; une erreur arrête l'envoi. `onChunk` : morceaux de la
+   * réponse dès leur arrivée (D-1395), pour l'écran seulement ; Claude Code n'en donne pas.
    */
-  send(conn: LedgerConnection, spec: HttpRequestSpec, signal?: AbortSignal, justBefore?: () => void): Promise<{ text: string; model: string; usage: AssistantUsage; truncated?: boolean }>;
+  send(conn: LedgerConnection, spec: HttpRequestSpec, signal?: AbortSignal, justBefore?: () => void, onChunk?: (chunk: Uint8Array) => void): Promise<{ text: string; model: string; usage: AssistantUsage; truncated?: boolean }>;
   /** Vrai si la connexion est encore activée, non retirée, à la même adresse et au même modèle (relecture après la réponse). */
   unchanged(conn: LedgerConnection): boolean;
   /** Texte sans la clé de la connexion ni fragment reconnaissable de clé. */
@@ -218,6 +221,12 @@ export const catalogEntry = (d: ProviderDescriptor): ProviderCatalogEntry => ({
 
 /** Champs dont le changement désactive la connexion (destination ou modèle : nouvel accord). */
 export const scopeOf = (r: Pick<ConfigRow, 'base_url' | 'model'>, o: ProviderOptions) => JSON.stringify([r.base_url, r.model, o.apiVersion ?? null, o.allowInsecure ?? false]);
+
+/** Modèle exécuté chez Ollama (D-1397) : un accord donné quand la connexion se disait « ce poste » ne vaut pas pour lui. */
+export function assertPlaceAgreed(r: ConfigRow): void {
+  if (!parseJson<StoredConsent | null>(r.consent ?? 'null', null)?.destination.startsWith('ce poste')) return;
+  throw new PosError('VALIDATION', `Le modèle « ${r.model} » s’exécute sur les serveurs d’Ollama, pas sur ce poste, et votre accord ne le disait pas : rien n’a été envoyé. Choisissez un modèle téléchargé, ou désactivez cette connexion puis redonnez votre accord.`);
+}
 
 /** Mention fixe des coûts sans saisie (REV-IA-5 d : aucun prix estimé ni calculé). */
 export const COSTS_UNKNOWN = 'inconnu (aucune information saisie ; consultez les conditions du fournisseur)';

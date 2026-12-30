@@ -12,6 +12,7 @@ import { useRunner } from '../../../components/use-runner';
 import { AccountHead } from '../AccountSection';
 import { AgendaCreate, AgendaEdit } from './AgendaForm';
 import { AgendaReview, RunResult } from './AgendaReview';
+import { AppPasswordHelp } from './AppPasswordHelp';
 import { runLine } from './review';
 import { sourceLabel } from './sources';
 
@@ -45,6 +46,7 @@ function SecretField({ c, onDone }: { c: AgendaConnection; onDone: () => void })
       <FormField label={c.server?.auth === 'bearer' ? 'Jeton' : 'Mot de passe d’application'} htmlFor={uid} hint="Gardé dans le coffre de ce poste seulement.">
         <input id={uid} type="password" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="off" />
       </FormField>
+      {c.server?.auth !== 'bearer' && <AppPasswordHelp about={c.label} />}
       <Button
         disabled={busy || !secret}
         onClick={() =>

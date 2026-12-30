@@ -471,8 +471,11 @@ export const connectorsParams = {
   'connectors.mailTestSend': z.strictObject({ id: idSchema }),
   /** Derniers messages de la boîte (lecture seule : rien n'est marqué lu, déplacé ni supprimé). */
   'connectors.mailMessages': z.strictObject({ id: idSchema, limit: z.number().int().min(1).max(200).optional() }),
-  /** Message → proposition d'objet (à valider par un humain, D-08) ; un message n'est proposé qu'une fois. */
-  'connectors.mailPropose': z.strictObject({ id: idSchema, key: z.string().min(1).max(200), targetTypeKey: z.string().min(1), title: z.string().trim().min(1).max(500).optional() }),
+  /**
+   * Message → proposition d'objet (à valider par un humain, D-08) ; un message n'est proposé qu'une fois. `withText` : son texte est relu
+   * et proposé comme description (D-1398).
+   */
+  'connectors.mailPropose': z.strictObject({ id: idSchema, key: z.string().min(1).max(200), targetTypeKey: z.string().min(1), title: z.string().trim().min(1).max(500).optional(), withText: z.boolean().optional() }),
   /** Aperçu exact de l'envoi (rien n'est envoyé) ; l'empreinte est à rendre à `connectors.mailSend`. */
   'connectors.mailPreviewSend': z.strictObject({ ...mailSendInput, ...mailMinutesInput }),
   /** Envoi confirmé : accord explicite et empreinte de l'aperçu ; trace sans le texte (empreinte et taille). */

@@ -15,12 +15,14 @@ import type { ProviderConfig, ProviderTestResult } from '../../../core/contracts
 import { CLAUDE_CODE_MODELS, CLAUDE_CODE_PROVIDER_ID } from '../../../core/providers/claude-code';
 import { assistantModels, isServiceAddress, KEY_SERVICE_IDS, keyService } from '../../../core/providers/key-services';
 import { CONSENT_ASSISTANTS, consentAssistants } from '../../../core/providers/consent';
+import { runsElsewhere } from '../../../core/providers/endpoint';
 import { DATA_CLASS_KEYS, dataClass, sameClasses, type DataClassKey } from '../../../core/providers/data-classes';
 import { call, platform } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { VerificationPanel } from './VerificationPanel';
 import { UsageLine } from './conversation-parts';
+import { LocalModelAdvice, MeasureAi } from './LocalModelHelp';
 import { CopyButton } from '../../components/CopyButton';
 import { MoreHelp } from '../../components/MoreHelp';
 import { CheckSign } from '../../components/icons';
@@ -425,11 +427,12 @@ export function LocalAiSetup({ configs, onChanged }: { configs: readonly Provide
   return (
     <section className="card" aria-labelledby={`${uid}-title`} data-local-ai-setup>
       <h2 id={`${uid}-title`}>IA installée sur ce poste</h2>
-      <StateBadge s={stateLine(config, `Assistant prêt : ${LOCAL_LABELS[engine]} sur ce poste`, 'Aucune IA de ce poste n’est encore branchée.')} />
+      <StateBadge s={stateLine(config, `Assistant prêt : ${LOCAL_LABELS[engine]} ${config?.sendsOutside ? 'en ligne' : 'sur ce poste'}`, 'Aucune IA de ce poste n’est encore branchée.')} />
       <p className="small">
         Installez et démarrez Ollama (ollama.com) ou LM Studio (lmstudio.ai), téléchargez-y un modèle, puis cliquez sur « Détecter ». Vos données ne quittent pas le poste ; les réponses
         dépendent de la puissance du poste et du modèle choisi.
       </p>
+      <LocalModelAdvice engine={engine} />
       <fieldset className="assistant-scope">
         <legend>Logiciel</legend>
         {LOCAL_PROVIDERS.map((p) => (
@@ -453,8 +456,14 @@ export function LocalAiSetup({ configs, onChanged }: { configs: readonly Provide
         </Button>
       </div>
       {config && <ModelPicker config={config} busy={busy} run={run} onTest={setTest} hint="Modèles téléchargés dans ce logiciel. Changer de modèle demande de redonner votre accord." />}
+      {config?.model && config.sendsOutside && runsElsewhere(config.model) && (
+        <p className="small text-warning" data-runs-elsewhere>
+          « {config.model} » s’exécute sur les serveurs d’Ollama : vos données quittent le poste. Il est traité comme un service en ligne. Pour tout garder ici, choisissez un modèle téléchargé.
+        </p>
+      )}
       {shown && <TestSteps test={shown} />}
-      {config && <Finish config={config} busy={busy} setBusy={setBusy} run={run} onChanged={onChanged} title="Ce que l’IA de ce poste pourra lire" />}
+      {config && isActive(config) && !config.sendsOutside && <MeasureAi key={`${config.id} ${config.model ?? ''}`} config={config} engine={engine} disabled={busy} />}
+      {config && <Finish config={config} busy={busy} setBusy={setBusy} run={run} onChanged={onChanged} title={config.sendsOutside ? 'Ce que ce modèle en ligne pourra lire' : 'Ce que l’IA de ce poste pourra lire'} />}
       <ErrorBanner error={error} />
     </section>
   );

@@ -179,6 +179,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'documents.versionChanges',
   'documents.viewTemplate',
   'documents.viewVersion',
+  'drop.inside',
   'drop.read',
   'extensions.activity',
   'extensions.get',
@@ -284,6 +285,10 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'projects.spaces',
   'proposals.list',
   'providers.answers',
+  // D-1395 : texte déjà arrivé d'une demande en cours, en mémoire seulement.
+  'providers.askPartial',
+  'providers.measure',
+  'providers.stationMemory',
   'providers.askPreview',
   'providers.askRuns',
   // D-582 : arrête la demande en cours, sans rien écrire (la trace vient de `providers.ask`).

@@ -2,7 +2,7 @@
  * Pièces communes aux conversations avec l'assistant (D-582) : aperçu à confirmer, champ de la question, arrêt de la demande en
  * cours, copie d'un texte, consommation du mois.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { AskPreview } from '../../../core/contracts/api/providers';
 import { plural } from '../../../core/domain/text';
 import { ASK_QUESTION_MAX } from '../../../core/providers/ask';
@@ -99,8 +99,49 @@ export function QuestionForm({ id, value, onChange, busy, ready, onSend }: { id:
   );
 }
 
+const ARRIVING_EVERY_MS = 700;
+
+/**
+ * Attente d'une réponse. Quand le service l'écrit au fur et à mesure (D-1395), le texte se lit pendant qu'il arrive ; il n'est pas
+ * encore vérifié, et la réponse vérifiée le remplace. Un lecteur d'écran n'annonce que celle-ci.
+ */
+export function ArrivingAnswer({ preview }: { preview: AskPreview | null }) {
+  const [text, setText] = useState<string | null>(null);
+  const configId = preview?.config.id;
+  const fingerprint = preview?.fingerprint;
+  useEffect(() => {
+    if (!configId || !fingerprint) return;
+    let left = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const read = () =>
+      void call('providers.askPartial', { configId, fingerprint })
+        .then((r) => !left && setText(r.text), () => undefined)
+        .then(() => {
+          if (!left) timer = setTimeout(read, ARRIVING_EVERY_MS);
+        });
+    read();
+    return () => {
+      left = true;
+      clearTimeout(timer);
+    };
+  }, [configId, fingerprint]);
+  return (
+    <>
+      {text && (
+        <p className="providers-answer-text" aria-live="off" data-arriving-answer style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+          {text}
+        </p>
+      )}
+      <div className="providers-actions">
+        <span className="muted small">{text ? 'Réponse en cours, pas encore vérifiée…' : 'L’assistant réfléchit…'}</span>
+        {configId && <StopButton configId={configId} />}
+      </div>
+    </>
+  );
+}
+
 /** Arrêt de la demande en cours ; la fin de la demande, elle, revient par `providers.ask`. */
-export function StopButton({ configId }: { configId: string }) {
+function StopButton({ configId }: { configId: string }) {
   const [asked, setAsked] = useState(false);
   return (
     <Button

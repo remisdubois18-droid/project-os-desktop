@@ -15,6 +15,10 @@ import type { BackendModule, Handlers, ModuleContext } from '../types';
 function createDropHandlers(ctx: ModuleContext): Handlers<keyof DropApi & string> {
   return {
     'drop.read': ({ name, bytes }) => readDropped(name, bytes),
+    'drop.inside': ({ name, bytes, piece }) => {
+      const { fileName, content } = droppedContent(name, bytes, piece);
+      return { fileName, bytes: content };
+    },
     'drop.place': async ({ name, bytes, piece, into }) => {
       ctx.requireSession();
       const file = droppedContent(name, bytes, piece);
