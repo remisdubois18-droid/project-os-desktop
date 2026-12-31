@@ -186,6 +186,8 @@ body:has(.modal-backdrop, .opening-overlay) .toasts .toast-close, body:has(.moda
 .menu { position: absolute; right: 0; top: 100%; margin-top: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow-lg); list-style: none; padding: 4px; min-width: 180px; z-index: 20; }
 .menu button { width: 100%; text-align: left; background: none; border: none; padding: 7px 10px; font: inherit; cursor: pointer; border-radius: 4px; }
 .menu button:hover { background: var(--surface-2); }
+/* Clic droit (D-1389) : posé à l'endroit cliqué, devant tout. */
+.context-menu { position: fixed; inset: auto; margin: 0; max-width: 320px; max-height: calc(100vh - 16px); overflow-y: auto; color: var(--text); }
 
 /* ---------- Projets ---------- */
 .project-grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 14px; }

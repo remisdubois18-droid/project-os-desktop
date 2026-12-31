@@ -17,7 +17,6 @@ export interface PlanTextRow {
   phase: boolean;
   names: ItemNames;
   scheduled: ScheduledTask | undefined;
-  preds: readonly string[];
   actual: { actualStart: string | null; actualEnd: string | null } | undefined;
   reference: { start: string; end: string; gap: string } | null;
 }
@@ -30,7 +29,6 @@ export function planTexts(columns: readonly string[], row: PlanTextRow): Record<
     totalFloat: () => (s ? `${decimalText(s.totalFloat)} j` : ''),
     freeFloat: () => (s ? `${decimalText(s.freeFloat)} j` : ''),
     critical: () => (s?.critical ? 'oui' : ''),
-    preds: () => row.preds.join(', '),
     deadline: () => formatDateFr(deadline),
     constraint: () => (constraint ? constraintText(constraint) : ''),
     actualStart: () => formatDateFr(row.actual?.actualStart ?? null),

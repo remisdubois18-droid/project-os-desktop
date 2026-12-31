@@ -1,6 +1,7 @@
 /** D-1437 : la date tapée est la date voulue ; une date que le champ comprend seul n'est jamais touchée. */
 import { describe, expect, it } from 'vitest';
-import { typedDate, typedKeys, withCentury } from '../../src/renderer/shell/date-fields';
+import { typedDate, withCentury } from '../../src/core/domain/typed-date';
+import { typedKeys } from '../../src/renderer/shell/date-fields';
 
 const quit = { done: true } as const;
 

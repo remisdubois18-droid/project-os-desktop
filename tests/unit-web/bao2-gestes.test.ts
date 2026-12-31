@@ -1,16 +1,16 @@
 /**
  * BAO-2 (D-259), étape 3 — gestes de l'arbre (UC-16) : touches (motif `treegrid`, Alt + Maj + flèches pour abaisser et
- * remonter, rien sans le droit), cible d'un geste par la règle unique (`judgeParentMove`), annulation (relire, comparer,
+ * remonter, rien sans le droit), ligne du dessus, annulation (relire, comparer,
  * réécrire), section « Découpage » de la fiche (choix du parent sans descendant, droits sans trace, phrase de suppression).
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { Item } from '../../src/core/contracts/entities';
-import { WBS_MAX_DEPTH } from '../../src/core/domain/wbs-tree';
 import { simpleMethod } from '../../src/core/methods/builtin';
 import { wbsKeyAction, type WbsKey } from '../../src/renderer/features/projects/wbs/wbs-keys';
-import { moveTarget, type WbsRow } from '../../src/renderer/features/projects/wbs/wbs-model';
+import { rowAbove } from '../../src/renderer/features/projects/wbs/use-tree-moves';
+import type { WbsRow } from '../../src/renderer/features/projects/wbs/wbs-model';
 import { undoParentMove } from '../../src/renderer/features/projects/wbs/wbs-undo';
 import { childrenWarning, deletedReloadKey, parentChoices, WbsSectionView } from '../../src/renderer/features/projects/wbs/WbsSection';
 
@@ -30,11 +30,14 @@ describe('BAO-2 — touches', () => {
     expect(wbsKeyAction(k('ArrowLeft'), { ...closed, level: 1 }, true)).toBeNull();
   });
 
-  it('Alt + Maj + → abaisser, Alt + Maj + ← remonter ; sans le droit : rien ; Alt seul, Ctrl : rien', () => {
-    expect(wbsKeyAction(k('ArrowRight', { altKey: true, shiftKey: true }), leaf, true)).toBe('indent');
-    expect(wbsKeyAction(k('ArrowLeft', { altKey: true, shiftKey: true }), leaf, true)).toBe('outdent');
+  it('Alt + Maj + → abaisser, Alt + Maj + ← remonter, Alt + ↑ ou ↓ ranger ; sans le droit : rien ; Ctrl : rien', () => {
+    expect(wbsKeyAction(k('ArrowRight', { altKey: true, shiftKey: true }), leaf, true)).toBe('in');
+    expect(wbsKeyAction(k('ArrowLeft', { altKey: true, shiftKey: true }), leaf, true)).toBe('out');
     expect(wbsKeyAction(k('ArrowRight', { altKey: true, shiftKey: true }), leaf, false)).toBeNull();
     expect(wbsKeyAction(k('ArrowRight', { altKey: true }), leaf, true)).toBeNull();
+    expect(wbsKeyAction(k('ArrowUp', { altKey: true }), leaf, true)).toBe('moveUp');
+    expect(wbsKeyAction(k('ArrowDown', { altKey: true }), leaf, true)).toBe('moveDown');
+    expect(wbsKeyAction(k('ArrowDown', { altKey: true }), leaf, false)).toBeNull();
     expect(wbsKeyAction(k('ArrowDown', { ctrlKey: true }), leaf, true)).toBeNull();
     expect(wbsKeyAction(k('ArrowUp', { shiftKey: true }), leaf, true)).toBeNull();
   });
@@ -43,32 +46,15 @@ describe('BAO-2 — touches', () => {
 const it_ = (id: string, ref: string, parentId?: string): Item => ({ id, ref, typeKey: 'action', title: id, state: 'a_faire', fields: {}, ...(parentId ? { parentId } : {}), deletedAt: null }) as Item;
 const row = (item: Item, level: number, parentId: string | null): WbsRow => ({ item, number: '', level, posInSet: 1, setSize: 1, hasChildren: false, expanded: false, outOfFilter: false, parentId });
 
-describe('BAO-2 — cible d’un geste', () => {
-  const a = it_('a', 'A-1');
-  const b = it_('b', 'A-2');
-  const b1 = it_('b1', 'A-3', 'b');
-  const c = it_('c', 'A-4');
-  const items = [a, b, b1, c];
+describe('BAO-2 — ligne du dessus', () => {
+  const [a, b, b1, c] = [it_('a', 'A-1'), it_('b', 'A-2'), it_('b1', 'A-3', 'b'), it_('c', 'A-4')];
   const rows = [row(a, 1, null), row(b, 1, null), row(b1, 2, 'b'), row(c, 1, null)];
-
-  it('abaisser : sous le frère affiché au-dessus (en sautant ses descendants) ; première ligne : refus dit', () => {
-    expect(moveTarget('indent', rows, 3, items)).toEqual({ ok: true, parentId: 'b', parentRef: 'A-2' });
-    expect(moveTarget('indent', rows, 1, items)).toEqual({ ok: true, parentId: 'a', parentRef: 'A-1' });
-    expect(moveTarget('indent', rows, 0, items)).toEqual({ ok: false, message: 'Aucune ligne de même niveau au-dessus : impossible d’abaisser.' });
-    expect(moveTarget('indent', rows, 2, items)).toMatchObject({ ok: false });
-  });
-
-  it('remonter : frère de son parent ; racine : refus dit', () => {
-    expect(moveTarget('outdent', rows, 2, items)).toEqual({ ok: true, parentId: null, parentRef: null });
-    expect(moveTarget('outdent', rows, 0, items)).toEqual({ ok: false, message: 'Déjà à la racine : impossible de remonter.' });
-  });
-
-  it('profondeur : abaisser sous un 10ᵉ niveau est refusé par la règle unique', () => {
-    const chain: Item[] = [];
-    for (let i = 0; i < WBS_MAX_DEPTH; i++) chain.push(it_(`n${i}`, `A-${10 + i}`, i ? `n${i - 1}` : undefined));
-    const extra = it_('x', 'A-99', `n${WBS_MAX_DEPTH - 2}`);
-    const rws = [...chain.map((x, i) => row(x, i + 1, i ? `n${i - 1}` : null)), row(extra, WBS_MAX_DEPTH, `n${WBS_MAX_DEPTH - 2}`)];
-    expect(moveTarget('indent', rws, rws.length - 1, [...chain, extra])).toEqual({ ok: false, message: 'Trop de niveaux : 10 au plus.' });
+  it('le frère affiché au-dessus, en sautant ses descendants ; première ligne ou premier enfant : aucune', () => {
+    expect(rowAbove(rows, 'c')?.item.ref).toBe('A-2');
+    expect(rowAbove(rows, 'b')?.item.ref).toBe('A-1');
+    expect(rowAbove(rows, 'a')).toBeNull();
+    expect(rowAbove(rows, 'b1')).toBeNull();
+    expect(rowAbove(rows, 'ailleurs')).toBeNull();
   });
 });
 

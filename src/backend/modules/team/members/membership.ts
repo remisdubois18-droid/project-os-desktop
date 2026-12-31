@@ -10,7 +10,7 @@ import { PosError } from '../../../../core/contracts/errors';
 import { TEAM_ENVELOPE_FORMAT, TEAM_ENVELOPE_VERSION, TEAM_LIMITS, teamScopeKey, type TeamAct, type TeamCut, type TeamDevice, type TeamHead, type TeamHeader, type TeamHeads, type TeamScope } from '../../../../core/contracts/team';
 import { TeamState, type TeamActOp } from '../../../../core/team/acts';
 import { admittedDevices, boundedHeads, maybeAdmins, REFILLS, type Admitted } from '../../../../core/team/devices';
-import { rulesStart } from '../../../../core/team/editions';
+import { RULES, rulesStart } from '../../../../core/team/editions';
 import { formatHlc, parseHlc } from '../../../../core/team/hlc';
 import { covers, seqsOf } from '../../../../core/team/merge';
 import type { SecretStore } from '../../../app/secrets';
@@ -565,11 +565,11 @@ export class Membership {
   private startRules(state: TeamState, isBehind: boolean): TeamAct[] {
     const { member_id: me, device_id: here } = this.self()!;
     if (!state.listMembers().some((m) => m.id === me && m.admin && !m.removed) || state.isSuspended(me, here)) return [];
-    const { isStarted, scopes } = state.scopesBeforeStart();
+    const { isStarted, unstarted, scopes } = state.scopesBeforeStart();
     const cut = this.cutAt(scopes, () => true);
     if (isStarted && Object.keys(cut).length === 0) return [];
     this.startDueAt ??= performance.now();
-    return isBehind && performance.now() - this.startDueAt < START_WAIT_MS ? [] : rulesStart(cut);
+    return isBehind && performance.now() - this.startDueAt < START_WAIT_MS ? [] : rulesStart(cut, [...new Set([...unstarted, ...(RULES.edition > 1 ? [RULES.edition] : [])])]);
   }
 
   /** Derniers lots reçus ici dans ces portées. Une portée non suivie ici ne se cite pas : la dire vide effacerait le travail honnête. Qui la suit complétera. */

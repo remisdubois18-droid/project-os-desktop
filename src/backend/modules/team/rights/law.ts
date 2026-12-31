@@ -165,6 +165,7 @@ class RightsLaw implements TeamLaw {
       ownDevice: own,
       madeByOther: (id) => [...memberOf].some(([deviceId, memberId]) => isMadeBy(id, deviceId) && !isAuthor(memberId) && isKnownTo(state, lot, deviceId)),
       known: (table, key) => birth(table, key) !== null,
+      onlyRefused: (table, key) => birth(table, key)?.onlyRefused ?? false,
       writer: (table, key) => memberOf.get(birth(table, key)?.deviceId ?? '') ?? null,
       // Le nom d'une personne n'est pas un identifiant : il se lit sur la ligne telle que l'auteur la voyait.
       value: (table, key, column) => (scope === TEAM && TEAM_TABLE_RULES[table] ? changes.seenBy(scope, table, key, lot)?.[column] : birth(table, key)?.row[column]) ?? null,

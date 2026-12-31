@@ -57,6 +57,22 @@ describe('proposer à nouveau', () => {
     }
   }, 60_000);
 
+  it('un fil réglé suit la fiche et le commentaire refusés avec lui (D-1390)', async () => {
+    const { bo, projet } = await refusees(async (o, p) => {
+      const { id } = await creer(o, p, 'Fiche de Bo');
+      const { comments } = await o.call('comment.add', { itemId: id, text: 'À voir lundi' });
+      await o.call('comment.settle', { id: comments[0]!.id, settled: true });
+    });
+    expect(await toutRefaire(bo)).toEqual([]);
+    await tour(bo, ana, bo);
+    for (const o of [ana, bo]) {
+      const id = (await o.call('items.list', { projectId: projet })).find((i) => i.title.startsWith('Fiche'))!.id;
+      const { comments } = await o.call('comment.list', { itemId: id });
+      expect(comments.map((c) => [c.text, c.settled?.by])).toEqual([['À voir lundi', 'Bo']]);
+      expect((await revoir(o)).total).toBe(0);
+    }
+  }, 60_000);
+
   it('une fiche rattachée à une fiche refusée garde son rattachement', async () => {
     const { bo, projet } = await refusees(async (o, p) => {
       const mere = await creer(o, p, 'Mère');

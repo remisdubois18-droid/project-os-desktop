@@ -3,7 +3,7 @@
  * privées : ce qu'une personne prévoit pour elle-même n'est l'historique d'aucun projet. Rien ici ne modifie un élément.
  */
 import type { ApiParsedParams } from '../../../core/contracts/api';
-import { FOLLOWS_MAX, type DayEntry, type DayKind, type FollowedItem, type MyDay, type OwnTask, type PlannedItem, type RunningTimer } from '../../../core/contracts/api/myday';
+import { FOLLOWS_MAX, type DayEntry, type DayKind, type DayPlace, type FollowedItem, type MyDay, type OwnTask, type PlannedItem, type RunningTimer } from '../../../core/contracts/api/myday';
 import type { Project } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { PosError } from '../../../core/contracts/errors';
@@ -34,6 +34,7 @@ interface PlanRow {
   ref_id: string;
   day: string | null;
   minutes: number | null;
+  start_time: string | null;
 }
 interface Target {
   kind: DayKind;
@@ -67,8 +68,8 @@ export class MyDayService {
   constructor(private readonly s: WorkspaceSession) {}
 
   get(): MyDay {
-    const plan = this.s.db.all<PlanRow>('SELECT kind, ref_id, day, minutes FROM myday_plan ORDER BY position, ref_id');
-    const minutesOf = new Map(plan.filter((r) => r.kind === 'own').map((r) => [r.ref_id, r.minutes]));
+    const plan = this.s.db.all<PlanRow>('SELECT kind, ref_id, day, minutes, start_time FROM myday_plan ORDER BY position, ref_id');
+    const placeOf = new Map(plan.filter((r) => r.kind === 'own').map((r) => [r.ref_id, r]));
     const rows = [
       ...this.s.db.all<TaskRow>('SELECT * FROM myday_tasks WHERE done_at IS NULL ORDER BY due_on IS NULL, due_on, created_at, id'),
       ...this.s.db.all<TaskRow>('SELECT * FROM myday_tasks WHERE done_at IS NOT NULL ORDER BY done_at DESC, id LIMIT ?', DONE_KEPT),
@@ -78,7 +79,7 @@ export class MyDayService {
     const entries: DayEntry[] = [];
     for (const r of plan) {
       if (r.day === null) continue;
-      const line = { kind: r.kind, id: r.ref_id, day: r.day, minutes: r.minutes };
+      const line = { kind: r.kind, id: r.ref_id, day: r.day, minutes: r.minutes, start: r.start_time };
       if (r.kind === 'own') {
         if (known.has(r.ref_id)) entries.push(line);
         continue;
@@ -88,13 +89,13 @@ export class MyDayService {
       const home = item && projects.get(item.projectId);
       if (item && home && (item.closed || !isSetAside(home.def, { id: r.ref_id, typeKey: item.typeKey }, home.marks))) entries.push({ ...line, item });
     }
-    return { entries, tasks: rows.map((r) => this.task(r, minutesOf.get(r.id) ?? null)), timer: this.timer(), follows: this.follows(projects) };
+    return { entries, tasks: rows.map((r) => this.task(r, placeOf.get(r.id))), timer: this.timer(), follows: this.follows(projects) };
   }
 
-  addTask(p: { title: string; dueOn: string | null; high: boolean; minutes: number | null; day: string | null; repeat?: RepeatRule | null | undefined }): OwnTask {
+  addTask(p: { title: string; dueOn: string | null; high: boolean; minutes: number | null; day: string | null; start?: string | null | undefined; repeat?: RepeatRule | null | undefined }): OwnTask {
     return this.s.tx(() => {
       const id = this.insert({ ...p, repeat: repeatable(p.repeat ?? null, p.dueOn) });
-      if (p.day !== null || p.minutes !== null) this.put({ kind: 'own', id }, p.day, p.minutes);
+      if (p.day !== null || p.minutes !== null || p.start) this.put({ kind: 'own', id }, p.day, p.minutes, p.start);
       return this.ownTask(id);
     });
   }
@@ -142,9 +143,11 @@ export class MyDayService {
 
   unplan(t: Target): { removed: boolean } {
     return this.s.tx(() => {
-      // La durée prévue reste : elle sert encore si la ligne revient.
-      this.s.db.run('DELETE FROM myday_plan WHERE kind = ? AND ref_id = ? AND minutes IS NULL', t.kind, t.id);
-      const kept = this.s.db.run('UPDATE myday_plan SET day = NULL WHERE kind = ? AND ref_id = ? AND day IS NOT NULL', t.kind, t.id);
+      // La durée prévue reste : elle sert encore si la ligne revient. L'heure était celle de ce jour : elle part. Déjà donnée à la tâche
+      // suivante, elle reste : `takeNextBack` compare les deux.
+      const isGiven = t.kind === 'own' && this.s.db.get('SELECT 1 AS x FROM myday_tasks WHERE id = ? AND next_id IS NOT NULL', t.id) ? 1 : 0;
+      this.s.db.run('DELETE FROM myday_plan WHERE kind = ? AND ref_id = ? AND minutes IS NULL AND (start_time IS NULL OR ? = 0)', t.kind, t.id, isGiven);
+      const kept = this.s.db.run('UPDATE myday_plan SET day = NULL, start_time = CASE WHEN ? = 1 THEN start_time END WHERE kind = ? AND ref_id = ? AND day IS NOT NULL', isGiven, t.kind, t.id);
       return { removed: kept.changes > 0 || !this.row(t) };
     });
   }
@@ -170,6 +173,22 @@ export class MyDayService {
       if (!row && minutes !== null) this.put(t, null, minutes);
       else if (row) this.s.db.run('UPDATE myday_plan SET minutes = ? WHERE kind = ? AND ref_id = ?', minutes, t.kind, t.id);
       return { minutes, was: row?.minutes ?? null };
+    });
+  }
+
+  setTime(p: Target & { day: string | null; start: string | null; minutes?: number | null | undefined; from?: DayPlace | undefined }): { now: DayPlace; was: DayPlace } {
+    return this.s.tx(() => {
+      const t = { kind: p.kind, id: p.id };
+      this.exists(t);
+      const row = this.row(t);
+      const was: DayPlace = { day: row?.day ?? null, start: row?.start_time ?? null, minutes: row?.minutes ?? null };
+      if (p.from && (p.from.day !== was.day || p.from.start !== was.start || p.from.minutes !== was.minutes)) throw new PosError('CONFLICT', 'Cette ligne a changé depuis dans votre plan : rien n’est modifié.');
+      const now: DayPlace = { day: p.day, start: p.start, minutes: p.minutes === undefined ? was.minutes : p.minutes };
+      // Une ligne déjà au plan garde sa place dans la liste.
+      if (!row) this.put(t, now.day, now.minutes, now.start);
+      else if (now.day === null && now.start === null && now.minutes === null) this.s.db.run('DELETE FROM myday_plan WHERE kind = ? AND ref_id = ?', t.kind, t.id);
+      else this.s.db.run('UPDATE myday_plan SET day = ?, start_time = ?, minutes = ? WHERE kind = ? AND ref_id = ?', now.day, now.start, now.minutes, t.kind, t.id);
+      return { now, was };
     });
   }
 
@@ -235,18 +254,20 @@ export class MyDayService {
     const next = advanceDates(t.repeat, t.dueOn, null, this.s.today());
     if (!next) return;
     const id = this.insert({ title: t.title, dueOn: next.due, high: t.high, repeat: t.repeat });
-    if (t.minutes !== null) this.put({ kind: 'own', id }, null, t.minutes);
+    // Durée et heure valent aussi pour la suivante : « tous les lundis à 9 h ».
+    if (t.minutes !== null || t.start !== null) this.put({ kind: 'own', id }, null, t.minutes, t.start);
     this.s.db.run('UPDATE myday_tasks SET next_id = ? WHERE id = ?', id, t.id);
   }
 
   /** Revenir sur « terminé » retire la suivante, sauf si la personne y a touché : elle reste alors, sans en créer une autre. */
   private takeNextBack(id: string): void {
-    const next = this.s.db.get<TaskRow & { day: string | null; minutes: number | null }>(
-      "SELECT n.*, p.day, p.minutes FROM myday_tasks t JOIN myday_tasks n ON n.id = t.next_id LEFT JOIN myday_plan p ON p.kind = 'own' AND p.ref_id = n.id WHERE t.id = ?",
+    const next = this.s.db.get<TaskRow & { day: string | null; minutes: number | null; start_time: string | null }>(
+      "SELECT n.*, p.day, p.minutes, p.start_time FROM myday_tasks t JOIN myday_tasks n ON n.id = t.next_id LEFT JOIN myday_plan p ON p.kind = 'own' AND p.ref_id = n.id WHERE t.id = ?",
       id,
     );
     if (next) {
-      if (next.done_at !== null || next.updated_at !== next.created_at || next.day !== null || (next.minutes ?? null) !== this.ownTask(id).minutes) return;
+      const { minutes, start } = this.ownTask(id);
+      if (next.done_at !== null || next.updated_at !== next.created_at || next.day !== null || (next.minutes ?? null) !== minutes || (next.start_time ?? null) !== start) return;
       this.removeTask(next.id);
     }
     // Suivante retirée ici, ou déjà supprimée par la personne : la tâche pourra de nouveau en créer une.
@@ -312,7 +333,7 @@ export class MyDayService {
   }
 
   private row(t: Target): PlanRow | undefined {
-    return this.s.db.get<PlanRow>('SELECT kind, ref_id, day, minutes FROM myday_plan WHERE kind = ? AND ref_id = ?', t.kind, t.id);
+    return this.s.db.get<PlanRow>('SELECT kind, ref_id, day, minutes, start_time FROM myday_plan WHERE kind = ? AND ref_id = ?', t.kind, t.id);
   }
 
   private exists(t: Target): void {
@@ -320,27 +341,28 @@ export class MyDayService {
     else if (!this.plannedItem(t.id, new Map())) throw new PosError('NOT_FOUND', 'Cet élément n’est plus dans un projet actif : il ne peut pas entrer dans votre journée.');
   }
 
-  /** Pose une ligne à la fin ; `minutes` absent : la durée connue reste. */
-  private put(t: Target, day: string | null, minutes?: number | null): void {
+  /** Pose une ligne à la fin ; `minutes` ou `start` absent : la durée et l'heure connues restent. L'heure suit donc la ligne d'un jour à l'autre (D-1391). */
+  private put(t: Target, day: string | null, minutes?: number | null, start?: string | null): void {
     const last = this.s.db.get<{ n: number | null }>('SELECT MAX(position) AS n FROM myday_plan')?.n ?? 0;
     this.s.db.run(
-      `INSERT INTO myday_plan (kind, ref_id, day, position, minutes) VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT (kind, ref_id) DO UPDATE SET day = excluded.day, position = excluded.position, minutes = COALESCE(excluded.minutes, minutes)`,
+      `INSERT INTO myday_plan (kind, ref_id, day, position, minutes, start_time) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (kind, ref_id) DO UPDATE SET day = excluded.day, position = excluded.position, minutes = COALESCE(excluded.minutes, minutes), start_time = COALESCE(excluded.start_time, start_time)`,
       t.kind,
       t.id,
       day,
       last + 1,
       minutes ?? null,
+      start ?? null,
     );
   }
 
   private ownTask(id: string): OwnTask {
     const r = this.s.db.get<TaskRow>('SELECT * FROM myday_tasks WHERE id = ?', id);
     if (!r) throw new PosError('NOT_FOUND', GONE);
-    return this.task(r, this.row({ kind: 'own', id })?.minutes ?? null);
+    return this.task(r, this.row({ kind: 'own', id }));
   }
 
-  private task(r: TaskRow, minutes: number | null): OwnTask {
-    return { id: r.id, title: r.title, dueOn: r.due_on, high: Number(r.high) === 1, minutes, repeat: readStored(r.repeat_rule), doneAt: r.done_at };
+  private task(r: TaskRow, place: PlanRow | undefined): OwnTask {
+    return { id: r.id, title: r.title, dueOn: r.due_on, high: Number(r.high) === 1, minutes: place?.minutes ?? null, start: place?.start_time ?? null, repeat: readStored(r.repeat_rule), doneAt: r.done_at };
   }
 }

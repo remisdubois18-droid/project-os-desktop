@@ -2,7 +2,7 @@
  * Répétitions écrites en français dans l'ajout rapide (D-1107) : « tous les lundis », « chaque mois », « le 5 de chaque mois », « un lundi sur
  * deux ». Même prudence que pour les dates (D-563) : une tournure qui peut dire autre chose reste dans le titre.
  */
-import { firstOnOrAfter, nthOf, weekdayMask, weekdayOf, weekdaysOf, type RepeatRule } from './automation-dates';
+import { firstOnOrAfter, nextOccurrence, nthCode, nthOf, weekdayMask, weekdayOf, weekdaysOf, type RepeatRule } from './automation-dates';
 import { addDays } from './dates';
 import { countOf, firstOf, follows, gluedAfter, gluedBefore, isNumber, phrase, type Word } from './quick-words';
 
@@ -21,6 +21,16 @@ const MOMENTS = ['au? matin|soir|matins|soirs|midi|midis', 'apres midi'].map(phr
 const WORKING = ['de travail', 'ouvre|ouvres'].map(phrase);
 const EACH_MONTH = phrase('de|du chaque? mois');
 const ON_TWO = phrase('sur deux|2');
+/** « le 1er lundi du mois », « le dernier vendredi de chaque mois » (D-1391) : rang, 5 pour le dernier. */
+const RANKS: Record<string, number> = { premier: 1, premiers: 1, deuxieme: 2, deuxiemes: 2, second: 2, seconds: 2, troisieme: 3, troisiemes: 3, quatrieme: 4, quatriemes: 4, dernier: 5, derniers: 5 };
+const RANK_END = /^(?:ers?|es?|emes?|nds?)$/;
+/** Le rang lu à cette place, et le mot d'après ; `null` : aucun. */
+function rankAt(words: readonly Word[], i: number): { nth: number; to: number } | null {
+  const w = words[i];
+  if (!w) return null;
+  if (RANKS[w.t]) return { nth: RANKS[w.t]!, to: i + 1 };
+  return isNumber(w, 1) && w.t >= '1' && w.t <= '4' && words[i + 1]?.gap === '' && RANK_END.test(words[i + 1]!.t) ? { nth: Number(w.t), to: i + 2 } : null;
+}
 const MON_TO_FRI = 0b0011111;
 
 /** Devant la tournure, ces mots la rattachent à autre chose : « la liste de tous les mois », « sauf chaque lundi ». */
@@ -49,6 +59,19 @@ function at(words: readonly Word[], i: number): { to: number; rule: RepeatRule; 
     }
   };
 
+  /** « 1er lundi du mois », du mot `from`. */
+  const nth = (from: number, plural: boolean): ReturnType<typeof rule> => {
+    const rank = follows(words[from]) ? rankAt(words, from) : null;
+    const weekday = rank && follows(words[rank.to]) ? dayOf(words[rank.to], plural) : -1;
+    const end = weekday >= 0 && follows(words[rank!.to + 1]) ? EACH_MONTH(words, rank!.to + 1) : -1;
+    // « le 1er lundi du mois prochain » : une seule date, pas une habitude.
+    return end > 0 && !(follows(words[end]) && /^(?:prochain|dernier|suivant|passe)$/.test(words[end].t)) ? rule(end, 'monthday', 1, nthCode({ nth: rank!.nth, weekday }), true) : null;
+  };
+  if (t(i) === 'le' || t(i) === 'chaque') {
+    const found = nth(i + 1, false);
+    if (found) return found;
+  }
+
   // « le 5 de chaque mois », « le 1er de chaque mois ».
   if (t(i) === 'le' && isNumber(words[i + 1]) && follows(words[i + 1])) {
     const ord = t(i + 2) === 'er' ? 1 : 0;
@@ -65,6 +88,8 @@ function at(words: readonly Word[], i: number): { to: number; rule: RepeatRule; 
   if (!each && !(/^tou(?:s|tes)$/.test(t(i)) && t(i + 1) === 'les')) return null;
   let k = each ? i + 1 : i + 2;
   if (!follows(words[k])) return null;
+  const ranked = each ? null : nth(k, true);
+  if (ranked) return ranked;
   const named = days(k, !each);
   if (named) return rule(named.to, 'weekdays', 1, weekdayMask(named.days), true);
   let every = 1;
@@ -86,6 +111,8 @@ function at(words: readonly Word[], i: number): { to: number; rule: RepeatRule; 
   }
   if (/^semaines?$/.test(unit)) return rule(k + 1, 'week', every);
   if (unit === 'mois') return rule(k + 1, 'month', every);
+  if (/^trimestres?$/.test(unit)) return rule(k + 1, 'month', 3 * every);
+  if (/^semestres?$/.test(unit)) return rule(k + 1, 'month', 6 * every);
   if (/^(?:ans?|annees?)$/.test(unit)) return rule(k + 1, 'year', every);
   return null;
 }
@@ -120,6 +147,7 @@ export function startRepeat(span: Pick<RepeatSpan, 'rule' | 'dated'>, from: stri
     const hit = (rule.anchorDay & (1 << weekdayOf(from))) !== 0;
     return { date: hit ? from : (firstOnOrAfter({ ...rule, every: 1 }, from, addDays(from, 1)) ?? from), rule };
   }
+  if (rule.unit === 'monthday') return { date: nextOccurrence({ ...rule, every: 1 }, addDays(from, -1)) ?? from, rule };
   // Le mois : le jour voulu, ce mois-ci ou le suivant.
   const day = (month: string) => `${month}-${String(Math.min(rule.anchorDay, new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate())).padStart(2, '0')}`;
   const now = day(from.slice(0, 7));

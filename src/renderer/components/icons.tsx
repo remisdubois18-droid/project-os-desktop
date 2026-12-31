@@ -16,6 +16,7 @@
  */
 import {
   Heading,
+  PanelRight,
   Pilcrow,
   Columns2,
   Square,
@@ -27,6 +28,8 @@ import {
   Calculator,
   ArchiveRestore,
   ArrowDown,
+  ArrowLeft,
+  ArrowRight,
   ArrowUp,
   Bell,
   BookOpen,
@@ -292,6 +295,11 @@ const SIGNS = {
   timer: Timer,
   bell: Bell,
   back: ChevronLeft,
+  previous: ArrowLeft,
+  next: ArrowRight,
+  aside: PanelRight,
+  beside: Columns2,
+  centered: Square,
   'block-title': Heading,
   'block-text': Pilcrow,
   'block-table': Table,

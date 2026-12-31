@@ -1,13 +1,14 @@
 /**
  * Modèle de la vue en arbre (BAO-2, D-259), pur : mêmes éléments, colonnes, recherche, masquage et filtre que la Liste ;
- * un élément retenu garde ses ancêtres visibles, marqués « hors filtre ». Les frères suivent `rank` (règle de `rank.ts`) ;
+ * un élément retenu garde ses ancêtres visibles, marqués « hors filtre ». Les frères suivent l'ordre du planning (D-945, D-1389) ;
  * un tri de colonne choisi dans l'arbre range les frères entre eux, jamais à travers les niveaux. Le numéro hiérarchique
  * est celui de l'arbre complet de la vue (stable quand on filtre).
  */
 import type { Item, ModuleColumnValues } from '../../../../core/contracts/entities';
 import type { MethodDefinition, ViewDef } from '../../../../core/contracts/method';
 import { viewRows, type ViewTableOptions } from '../../../../core/domain/view-table';
-import { buildWbsTree, judgeParentMove, WBS_MAX_DEPTH, type WbsDetachReason, type WbsNode } from '../../../../core/domain/wbs-tree';
+import { comparePlanOrder } from '../../../../core/domain/rank';
+import { buildWbsTree, WBS_MAX_DEPTH, type WbsDetachReason, type WbsNode } from '../../../../core/domain/wbs-tree';
 import { computeWbsRollups, type WbsRollups } from '../../../../core/domain/wbs-rollup';
 
 export interface WbsRow {
@@ -51,7 +52,7 @@ export function wbsModel(input: {
   const { def, view, items } = input;
   const inView = items.filter((i) => view.typeKeys.includes(i.typeKey));
   const outsideIds = new Set(items.filter((i) => !view.typeKeys.includes(i.typeKey)).map((i) => i.id));
-  const tree = buildWbsTree(inView, { outsideIds, deletedIds: input.deletedIds });
+  const tree = buildWbsTree(inView, { outsideIds, deletedIds: input.deletedIds, order: comparePlanOrder });
   const rollups = computeWbsRollups(def, tree.roots);
   // Ordre des frères choisi par un tri de l'arbre : rang dans `viewRows` (même règle que la Liste), frères seulement.
   const orderOf = input.sort
@@ -129,43 +130,6 @@ export function subtreeHeightIn(source: readonly Item[] | WbsIndex, id: string):
     return 1 + Math.max(0, ...(children.get(x) ?? []).map((c) => h(c, depth + 1)));
   };
   return h(id, 0);
-}
-
-/**
- * Cible d'un geste « abaisser » (devient sous-élément du frère affiché juste au-dessus) ou « remonter » (devient frère de
- * son parent). Rend le nouveau parent, ou un refus dit en français (règle unique `judgeParentMove`, comme le service).
- */
-export function moveTarget(
-  kind: 'indent' | 'outdent',
-  rows: readonly WbsRow[],
-  index: number,
-  items: readonly Item[],
-): { ok: true; parentId: string | null; parentRef: string | null } | { ok: false; message: string } {
-  const row = rows[index];
-  if (!row) return { ok: false, message: 'Aucune ligne choisie.' };
-  const refOf = (id: string) => items.find((i) => i.id === id)?.ref ?? '';
-  let parentId: string | null;
-  if (kind === 'indent') {
-    let k = index - 1;
-    while (k >= 0 && rows[k]!.level > row.level) k -= 1;
-    const above = k >= 0 ? rows[k]! : null;
-    if (!above || above.level !== row.level || above.parentId !== row.parentId) return { ok: false, message: 'Aucune ligne de même niveau au-dessus : impossible d’abaisser.' };
-    parentId = above.item.id;
-  } else {
-    if (row.parentId === null) return { ok: false, message: 'Déjà à la racine : impossible de remonter.' };
-    parentId = items.find((i) => i.id === row.parentId)?.parentId ?? null;
-  }
-  if (parentId === null) return { ok: true, parentId: null, parentRef: null };
-  const tree = wbsIndex(items);
-  const verdict = judgeParentMove({
-    itemId: row.item.id,
-    itemRef: row.item.ref,
-    parentId,
-    parentRef: refOf(parentId),
-    ancestorsOfParent: ancestorsIn(tree, parentId),
-    subtreeHeight: subtreeHeightIn(tree, row.item.id),
-  });
-  return verdict.ok ? { ok: true, parentId, parentRef: refOf(parentId) } : { ok: false, message: verdict.message };
 }
 
 /** Parents portés par un élément mais absents des éléments lus (supprimés, ou jamais reçus). */

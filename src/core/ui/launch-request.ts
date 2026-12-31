@@ -9,7 +9,13 @@ export const LINK_SCHEME = 'project-os';
 const ARG = '--geste=';
 const GESTURES = { ajouter: 'add', journee: 'day', rechercher: 'search' } as const;
 
-export type LaunchRequest = { kind: (typeof GESTURES)[keyof typeof GESTURES] } | { kind: 'item'; projectId: string; itemId: string };
+export type LaunchRequest = { kind: (typeof GESTURES)[keyof typeof GESTURES] } | { kind: 'item'; projectId: string; itemId: string } | BesideRequest;
+/** Venue de la fenêtre « à côté » seulement (D-1393) : aucun lien ne la porte. `tab` : la rubrique qu'elle montrait. */
+export interface BesideRequest {
+  kind: 'project';
+  projectId: string;
+  tab?: string;
+}
 
 /** Lien à coller dans un message ou un document : deux identifiants, ni titre ni nom de projet. */
 export const itemLink = (projectId: string, itemId: string): string => `${LINK_SCHEME}://fiche/${projectId}/${itemId}`;
@@ -30,10 +36,18 @@ export function launchRequestOf(argv: readonly string[]): LaunchRequest | null {
   return word !== undefined && Object.hasOwn(GESTURES, word) ? { kind: GESTURES[word as keyof typeof GESTURES] } : null;
 }
 
+/** Demande de la fenêtre « à côté » : un projet à ouvrir dans la fenêtre principale, sur la rubrique qu'elle montrait. */
+export function parseBesideRequest(raw: unknown): BesideRequest | null {
+  const m = raw as Partial<Record<'projectId' | 'tab', unknown>> | null;
+  if (typeof m !== 'object' || m === null || typeof m.projectId !== 'string' || !UUID_PATTERN.test(m.projectId)) return null;
+  return { kind: 'project', projectId: m.projectId, ...(typeof m.tab === 'string' && /^[\w:.-]{1,120}$/.test(m.tab) ? { tab: m.tab } : {}) };
+}
+
 /** Message reçu du processus principal. */
 export function parseLaunchRequest(raw: unknown): LaunchRequest | null {
   const m = raw as Partial<Record<'kind' | 'projectId' | 'itemId', unknown>> | null;
   if (typeof m !== 'object' || m === null) return null;
+  if (m.kind === 'project') return parseBesideRequest(m);
   if (m.kind === 'item') return readItemLink(itemLink(String(m.projectId), String(m.itemId)));
   return m.kind === 'add' || m.kind === 'day' || m.kind === 'search' ? { kind: m.kind } : null;
 }

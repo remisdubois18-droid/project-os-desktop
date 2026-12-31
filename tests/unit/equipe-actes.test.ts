@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TeamAct, TeamDevice, TeamHeads, TeamProjectScope, TeamScope, TeamSeal, TeamSeen } from '../../src/core/contracts/team';
 import { TeamState, type TeamActOp } from '../../src/core/team/acts';
-import { rulesStart } from '../../src/core/team/editions';
+import { RULES, rulesStart } from '../../src/core/team/editions';
 import { lotAuthor } from '../../src/core/team/rights/author';
 
 const PROOFS = { device: (d: TeamDevice) => d.proof === `ok ${d.id} ${d.memberId}`, seals: () => true };
@@ -904,7 +904,8 @@ describe('départ des règles (D-1206)', () => {
   const TEAM: TeamScope = { kind: 'team' };
   const site = share('site', 'd-ana');
   const LOT = 'project.site.d-ana';
-  const start = (seqs?: Record<string, number>): TeamAct[] => rulesStart(seqs ? { [LOT]: Object.fromEntries(Object.entries(seqs).map(([id, seq]) => [id, at(seq)])) } : {});
+  const NOW = RULES.edition;
+  const start = (seqs?: Record<string, number>, editions?: number[]): TeamAct[] => rulesStart(seqs ? { [LOT]: Object.fromEntries(Object.entries(seqs).map(([id, seq]) => [id, at(seq)])) } : {}, editions);
   /** Ana et Dan sont administrateurs, Bo non ; chacun a tout reçu. */
   const trio = (): Story => {
     const s = new Story().join('d-ana', 'dan', true).join('d-ana', 'bo');
@@ -917,8 +918,8 @@ describe('départ des règles (D-1206)', () => {
     const s = trio();
     expect(edition(s, site, 1)).toBe(1);
     s.write('d-ana', start({ 'd-bo': 5 }));
-    expect([5, 6].map((seq) => edition(s, site, seq))).toEqual([1, 2]);
-    expect(edition(s, site, 3, s.now())).toBe(2);
+    expect([5, 6].map((seq) => edition(s, site, seq))).toEqual([1, NOW]);
+    expect(edition(s, site, 3, s.now())).toBe(NOW);
   });
   it('deux administrateurs qui ne se voient pas : ce que l’un des deux avait reçu garde la règle d’alors', () => {
     const s = trio();
@@ -926,8 +927,8 @@ describe('départ des règles (D-1206)', () => {
     s.sync('d-ana');
     s.write('d-ana', start({ 'd-bo': 8 }));
     s.write('d-dan', start({ 'd-bo': 5 }));
-    expect([5, 8, 9].map((seq) => edition(s, site, seq))).toEqual([1, 1, 2]);
-    expect([1, 2].map((seq) => edition(s, TEAM, seq))).toEqual([1, 2]);
+    expect([5, 8, 9].map((seq) => edition(s, site, seq))).toEqual([1, 1, NOW]);
+    expect([1, 2].map((seq) => edition(s, TEAM, seq))).toEqual([1, NOW]);
   });
   it('un départ redit pour une autre portée ne rend pas l’ancienne règle à ce qui a suivi le premier', () => {
     const s = trio();
@@ -935,7 +936,16 @@ describe('départ des règles (D-1206)', () => {
     for (let i = 0; i < 3; i++) s.write('d-bo', []);
     s.sync('d-ana', 'd-dan');
     s.write('d-dan', start({ 'd-bo': 5 }));
-    expect([1, 3].map((seq) => edition(s, TEAM, seq))).toEqual([2, 2]);
-    expect([5, 6].map((seq) => edition(s, site, seq))).toEqual([1, 2]);
+    expect([1, 3].map((seq) => edition(s, TEAM, seq))).toEqual([NOW, NOW]);
+    expect([5, 6].map((seq) => edition(s, site, seq))).toEqual([1, NOW]);
+  });
+  it('chaque édition a son départ : la suivante ne change rien à ce que la précédente jugeait', () => {
+    const s = trio();
+    s.write('d-ana', start({ 'd-bo': 5 }, [2]));
+    expect(s.state().scopesBeforeStart()).toMatchObject({ isStarted: false, unstarted: [3] });
+    expect([5, 6, 9].map((seq) => edition(s, site, seq))).toEqual([1, 2, 2]);
+    s.write('d-ana', start({ 'd-bo': 8 }, [3]));
+    expect(s.state().scopesBeforeStart()).toMatchObject({ isStarted: true, unstarted: [] });
+    expect([5, 6, 8, 9].map((seq) => edition(s, site, seq))).toEqual([1, 2, 2, 3]);
   });
 });

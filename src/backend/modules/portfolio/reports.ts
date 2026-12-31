@@ -3,8 +3,8 @@
  * (`portfolio_reports`). Les valeurs ne sont jamais stockées : `core/portfolio/reporting.ts` les calcule à chaque lecture. Retards,
  * blocages, avancement et budget d'un projet sont ceux de la synthèse (`PortfolioService.overview`), jamais recomptés autrement.
  */
-import type { ProjectChart, ProjectChartsRun, ReportDefinition, ReportDim, ReportFilter, ReportKey, ReportReading, ReportRows, ReportRun, PortfolioReport } from '../../../core/contracts/api/portfolio-reports';
-import { REPORTS_MAX } from '../../../core/contracts/api/portfolio-reports';
+import type { FixedDim, ProjectChart, ProjectChartsRun, ReportDefinition, ReportFilter, ReportKey, ReportReading, ReportRows, ReportRun, PortfolioReport } from '../../../core/contracts/api/portfolio-reports';
+import { fieldOfDim, isPersonDim, REPORTS_MAX } from '../../../core/contracts/api/portfolio-reports';
 import { REQUEST_STATUS_LABELS, REQUEST_URGENCY_LABELS } from '../../../core/contracts/api/portfolio-demand';
 import type { ProjectStatus } from '../../../core/contracts/entities';
 import type { PortfolioProjectRow } from '../../../core/contracts/api/portfolio';
@@ -17,9 +17,12 @@ import { foldText } from '../../../core/domain/text';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, personResolver, type PeopleDirectorySource } from '../../../core/people';
 import { methodFollows } from '../../../core/portfolio/indicators';
 import { monthLabel, REPORT_CATEGORY_LABELS, REPORT_SITUATION_LABELS, reportRows, runReport, type ReportFact, type ReportLookup } from '../../../core/portfolio/reporting';
+import { fieldsContext, itemKits, once, projectKit, type ReportFieldsContext } from '../../../core/portfolio/report-fields';
 import { nameTaken } from '../../../core/portfolio/names';
 import { answerLateDays } from '../../../core/portfolio/request-follow';
 import { assigneeOf } from '../../../core/reminders/work';
+import { NO_TIMESHEETS_SPENT, TIMESHEETS_SPENT_SERVICE, type TimesheetsSpentSource } from '../../../core/timesheets';
+import { vatOf } from '../../../core/vat';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { listRequests } from './demand';
@@ -55,12 +58,23 @@ function namers({ session }: { session: WorkspaceSession }): { person: (name: st
   return { person, direction };
 }
 
-/** Lignes d'origine de projets : le projet, puis ses éléments suivis ; `rows` : leur synthèse. */
-function projectFacts(svc: PortfolioService, seen: readonly SeenProject[], rows: ReadonlyMap<string, PortfolioProjectRow>, { person, direction }: ReturnType<typeof namers>): ReportFact[] {
+/** Lignes d'origine de projets, et ce que leurs méthodes savent des champs et du temps passé (D-1388). */
+interface ProjectLines {
+  facts: ReportFact[];
+  fields: ReportFieldsContext;
+}
+
+/** Le projet, puis ses éléments ; `rows` : leur synthèse. */
+function projectLines(s: WorkspaceSession, svc: PortfolioService, seen: readonly SeenProject[], rows: ReadonlyMap<string, PortfolioProjectRow>, { person, direction }: ReturnType<typeof namers>): ProjectLines {
   const facts: ReportFact[] = [];
-  for (const { project, def, items } of seen) {
+  const times = s.service<TimesheetsSpentSource>(TIMESHEETS_SPENT_SERVICE, () => NO_TIMESHEETS_SPENT);
+  // Les temps ne sont lus que si un encart les demande, une fois par projet.
+  const timed = seen.map((x) => ({ ...x, time: once(() => times.forProject(x.project.id)) }));
+  for (const { project, def, items, time } of timed) {
     const row = rows.get(project.id);
     if (!row) continue;
+    const source = { def, items, vat: vatOf(project.fields), person, time };
+    const kits = itemKits(source);
     const shared = {
       project: { key: project.id, label: project.name },
       program: row.program ? { key: row.program.id, label: row.program.name } : null,
@@ -76,6 +90,8 @@ function projectFacts(svc: PortfolioService, seen: readonly SeenProject[], rows:
     const amount = (m: 'planned' | 'committed' | 'actual') => (budget?.entered?.includes(m) ? budget[m] : null);
     const own: ReportFact = {
       source: 'projects',
+      kit: projectKit(source),
+      row: { id: project.id, typeKey: '', fields: project.fields },
       id: project.id,
       projectId: project.id,
       ref: project.code,
@@ -111,8 +127,9 @@ function projectFacts(svc: PortfolioService, seen: readonly SeenProject[], rows:
     const phases = new Map(def.phases.map((p) => [p.key, p.label]));
     for (const i of items) {
       const type = types.get(i.typeKey);
-      // Ni statut, ni échéance : l'élément n'est pas suivi.
-      if (!type || (!type.workflow && !type.roles?.due)) continue;
+      if (!type) continue;
+      // Ni statut, ni échéance : l'élément n'est pas suivi. Seul un encart qui cite un champ le compte (D-1388).
+      const untracked = !type.workflow && !type.roles?.due;
       const state = i.state === null || !type.workflow ? undefined : flows.get(type.workflow)?.get(i.state);
       const category = state?.category ?? null;
       const raw = type.roles?.due ? i.fields[type.roles.due] : null;
@@ -123,6 +140,9 @@ function projectFacts(svc: PortfolioService, seen: readonly SeenProject[], rows:
       if (due && !closed && own.dims.situation?.key === 'nodate') own.dims.situation = situation('ontime');
       facts.push({
         source: 'items',
+        kit: kits.get(i.typeKey)!,
+        row: i,
+        ...(untracked ? { untracked } : {}),
         id: i.id,
         projectId: project.id,
         ref: codedRef({ projectCode: project.code ?? undefined }, i.ref),
@@ -149,15 +169,15 @@ function projectFacts(svc: PortfolioService, seen: readonly SeenProject[], rows:
       });
     }
   }
-  return facts;
+  return { facts, fields: fieldsContext(timed.map(({ project, def, time }) => ({ id: project.id, def, time }))) };
 }
 
 /** Lignes d'origine du moment, gardées tant que la base n'a pas changé. */
-function reportFacts(s: WorkspaceSession, svc: PortfolioService, today: string, includeClosed: boolean): ReportFact[] {
+function reportLines(s: WorkspaceSession, svc: PortfolioService, today: string, includeClosed: boolean): ProjectLines {
   return svc.remember(`report-facts|${today}|${includeClosed}`, () => {
     const names = namers({ session: s });
     const { person, direction } = names;
-    const facts = projectFacts(svc, svc.seenForPlanning(includeClosed), new Map(svc.overview(today, includeClosed).rows.map((r) => [r.projectId, r])), names);
+    const { facts, fields } = projectLines(s, svc, svc.seenForPlanning(includeClosed), new Map(svc.overview(today, includeClosed).rows.map((r) => [r.projectId, r])), names);
     const programs = new Map(s.db.all<{ id: string; name: string }>('SELECT id, name FROM portfolio_programs').map((p) => [p.id, p.name]));
     for (const r of listRequests(s).requests) {
       facts.push({
@@ -185,16 +205,19 @@ function reportFacts(s: WorkspaceSession, svc: PortfolioService, today: string, 
         },
       });
     }
-    return facts;
+    return { facts, fields };
   });
 }
 
+/** Choix qu'une méthode prévoit encore pour un champ, même si aucune ligne ne le porte. */
+const offeredField = (fields: ReportFieldsContext, own: { type: string; key: string }, key: string): string | undefined => (fields.choices.some((c) => c.type === own.type && c.key === own.key && c.values?.includes(key)) ? key : undefined);
+
 /** Statuts, types et étapes que proposent les méthodes des projets, même sans aucun élément : une valeur prévue n'est pas « disparue ». */
-function offered(svc: PortfolioService, includeClosed: boolean): Partial<Record<ReportDim, ReadonlySet<string>>> {
+function offered(svc: PortfolioService, includeClosed: boolean): Partial<Record<FixedDim, ReadonlySet<string>>> {
   return svc.remember(`report-offered|${includeClosed}`, () => offeredBy(svc.seenForPlanning(includeClosed).map((x) => x.def)));
 }
 
-const offeredBy = (defs: readonly MethodDefinition[]): Partial<Record<ReportDim, ReadonlySet<string>>> => ({
+const offeredBy = (defs: readonly MethodDefinition[]): Partial<Record<FixedDim, ReadonlySet<string>>> => ({
   state: new Set(defs.flatMap((d) => d.workflows.flatMap((w) => w.states.map((x) => x.label)))),
   type: new Set(defs.flatMap((d) => d.objectTypes.map((t) => t.label))),
   phase: new Set(defs.flatMap((d) => d.phases.map((x) => x.label))),
@@ -209,10 +232,12 @@ function lookupOf(s: WorkspaceSession, svc: PortfolioService, today: string, inc
       if (p.deleted_at !== null) return { label: `${p.name} (à la corbeille)`, why: 'trash' };
       return p.status === 'active' || includeClosed ? { label: p.name, why: null } : { label: `${p.name} (${p.status === 'closed' ? 'clôturé' : 'archivé'})`, why: 'closed' };
     }
-    if (dim === 'person') return { label: key, why: null };
+    if (isPersonDim(dim)) return { label: key, why: null };
+    const own = fieldOfDim(dim);
     // Portée par une demande ou un projet compté, même si ce cadre n'en montre aucune ligne : la valeur vit. Sinon, seulement chez les clos.
     for (const closed of includeClosed ? [true] : [false, true]) {
-      const label = offered(svc, closed)[dim]?.has(key) ? key : reportFacts(s, svc, today, closed).find((f) => f.dims[dim]?.key === key)?.dims[dim]?.label;
+      const { facts, fields } = reportLines(s, svc, today, closed);
+      const label = own ? offeredField(fields, own, key) : offered(svc, closed)[dim as FixedDim]?.has(key) ? key : facts.find((f) => f.dims[dim as FixedDim]?.key === key)?.dims[dim as FixedDim]?.label;
       if (label !== undefined) return closed && !includeClosed ? { label: `${label} (projets clôturés)`, why: 'closed' } : { label, why: null };
     }
     const program = dim === 'program' ? s.db.get<{ name: string }>('SELECT name FROM portfolio_programs WHERE id = ?', key) : undefined;
@@ -224,13 +249,18 @@ function lookupOf(s: WorkspaceSession, svc: PortfolioService, today: string, inc
 
 export function computeReport(s: WorkspaceSession, svc: PortfolioService, p: { today: string; definition: ReportDefinition; reading: ReportReading[] }): ReportRun {
   const { includeClosed } = p.definition;
-  const run = runReport(reportFacts(s, svc, p.today, includeClosed), p.definition, p.reading, lookupOf(s, svc, p.today, includeClosed));
+  const { facts, fields } = reportLines(s, svc, p.today, includeClosed);
+  // Un champ qu'aucun projet compté n'a vit peut-être encore chez un projet clôturé (D-1388).
+  const all = once(() => [...reportLines(s, svc, p.today, true).fields.projects.values()]);
+  const elsewhere: ReportFieldsContext['elsewhere'] = includeClosed ? undefined : (...field) => all().some((x) => x.has(...field));
+  const run = runReport(facts, p.definition, p.reading, lookupOf(s, svc, p.today, includeClosed), { ...fields, ...(elsewhere ? { elsewhere } : {}) });
   const { unreadable } = svc.overview(p.today, includeClosed);
   return unreadable && p.definition.widgets.some((w) => w.source !== 'requests') ? { ...run, unreadable } : run;
 }
 
 export function computeReportRows(s: WorkspaceSession, svc: PortfolioService, p: { today: string; definition: ReportDefinition; reading: ReportReading[]; widgetId: string; group?: string | undefined; split?: string | undefined }): ReportRows {
-  const rows = reportRows(reportFacts(s, svc, p.today, p.definition.includeClosed), p.definition, p.reading, p.widgetId, p.group, p.split);
+  const { facts, fields } = reportLines(s, svc, p.today, p.definition.includeClosed);
+  const rows = reportRows(facts, p.definition, p.reading, p.widgetId, p.group, p.split, fields);
   if (!rows) throw new PosError('NOT_FOUND', 'Ce cadre n’est plus dans le rapport.');
   return rows;
 }
@@ -241,23 +271,27 @@ export function computeReportRows(s: WorkspaceSession, svc: PortfolioService, p:
 function ofProject(s: WorkspaceSession, svc: PortfolioService, projectId: string, today: string) {
   const seen = svc.seenForPlanning(true, projectId);
   if (seen.length === 0) throw new PosError('NOT_FOUND', 'Projet introuvable');
-  const facts = svc.remember(`project-facts|${projectId}|${today}`, () => projectFacts(svc, seen, new Map(svc.projectOverview(projectId, today).rows.map((r) => [r.projectId, r])), namers({ session: s })));
+  const { facts, fields } = svc.remember(`project-facts|${projectId}|${today}`, () => projectLines(s, svc, seen, new Map(svc.projectOverview(projectId, today).rows.map((r) => [r.projectId, r])), namers({ session: s })));
   const currency = facts.find((f) => f.source === 'projects')?.currency ?? '€';
   const known = offeredBy(seen.map((x) => x.def));
-  const lookup: ReportLookup = (dim, key) => (dim === 'person' || known[dim]?.has(key) || facts.some((f) => f.dims[dim]?.key === key) ? { label: key, why: null } : { label: `${key} (n’existe plus)`, why: 'gone' });
+  const lookup: ReportLookup = (dim, key) => {
+    const own = fieldOfDim(dim);
+    const lives = isPersonDim(dim) || (own ? offeredField(fields, own, key) !== undefined : known[dim as FixedDim]?.has(key) || facts.some((f) => f.dims[dim as FixedDim]?.key === key));
+    return lives ? { label: key, why: null } : { label: `${key} (n’existe plus)`, why: 'gone' };
+  };
   const definition = (charts: readonly ProjectChart[]): ReportDefinition => ({ includeClosed: true, currency, filters: [], widgets: charts.map((c) => ({ ...c, wide: false })) });
-  return { facts, currency, lookup, definition };
+  return { facts, fields, currency, lookup, definition };
 }
 
 export function computeProjectCharts(s: WorkspaceSession, svc: PortfolioService, p: { projectId: string; today: string; charts: ProjectChart[] }): ProjectChartsRun {
-  const { facts, currency, lookup, definition } = ofProject(s, svc, p.projectId, p.today);
-  const { widgets, options, filterNames } = runReport(facts, definition(p.charts), [], lookup);
-  return { widgets, options, filterNames, currency };
+  const { facts, fields, currency, lookup, definition } = ofProject(s, svc, p.projectId, p.today);
+  const { widgets, options, filterNames, fields: choices, time } = runReport(facts, definition(p.charts), [], lookup, fields);
+  return { widgets, options, filterNames, fields: choices, time, currency };
 }
 
 export function computeProjectChartRows(s: WorkspaceSession, svc: PortfolioService, p: { projectId: string; today: string; chart: ProjectChart; group?: string | undefined; split?: string | undefined }): ReportRows & { currency: string } {
-  const { facts, currency, definition } = ofProject(s, svc, p.projectId, p.today);
-  return { ...reportRows(facts, definition([p.chart]), [], p.chart.id, p.group, p.split)!, currency };
+  const { facts, fields, currency, definition } = ofProject(s, svc, p.projectId, p.today);
+  return { ...reportRows(facts, definition([p.chart]), [], p.chart.id, p.group, p.split, fields)!, currency };
 }
 
 /* ------------------------------------------------------------------ Compositions enregistrées */

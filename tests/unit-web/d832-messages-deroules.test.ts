@@ -6,7 +6,7 @@ import { movedText, stepsToldText } from '../../src/renderer/features/reminders/
 
 it('étape qui approche : l’heure et le nom, ou le nombre', () => {
   const at = localInstant('2026-12-30', '00:05')!;
-  const s: UpcomingStep = { projectId: 'p', projectName: 'Essai', projectCode: null, sheetId: 'r', sheetTitle: 'Bascule', stepId: 's', title: 'Couper les accès', kind: 'step', assignee: 'Camille Roy', at, planned: at, running: false, live: false };
+  const s: UpcomingStep = { projectId: 'p', projectName: 'Essai', projectCode: null, sheetId: 'r', sheetTitle: 'Bascule', stepId: 's', title: 'Couper les accès', kind: 'step', assignee: 'Camille Roy', at, planned: at, until: at, running: false, live: false };
   expect(stepsToldText([s], '2026-12-29')).toBe('Étape de déroulé bientôt : demain 00:05, « Couper les accès ».');
   expect(stepsToldText([s, s], '2026-12-29')).toBe('2 étapes de déroulé à faire bientôt, dont « Couper les accès ».');
 });

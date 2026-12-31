@@ -265,7 +265,7 @@ const TaskCard = memo(function TaskCard({ task, owner, code, color, today, dragg
       onDragStart={(e) => on.start(e, card)}
       onDragEnd={on.end}
       onKeyDown={(e) => writable && on.key(e, card)}
-      menu={writable ? { keys: ['open', 'move'], onSelect: (key) => (key === 'move' ? on.ask(card) : on.open(card)) } : undefined}
+      menu={writable ? { buttonOnly: true, keys: ['open', 'move'], onSelect: (key) => (key === 'move' ? on.ask(card) : on.open(card)) } : undefined}
     />
   );
 });

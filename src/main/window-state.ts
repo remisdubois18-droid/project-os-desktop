@@ -6,6 +6,7 @@
  * - Taille « normale » gardée même quand la fenêtre est agrandie (`getNormalBounds`) : la désagrandir rend la taille d'avant.
  * - Fichier absent, illisible ou hors bornes : taille par défaut, sans erreur. Position gardée seulement si la fenêtre reste
  *   assez visible sur un écran branché (écran secondaire débranché : fenêtre centrée par le système).
+ * - Une taille sous le minimum n'est jamais écrite : elle serait refusée au lancement suivant ; la dernière taille connue reste.
  * - Plein écran non gardé (geste du moment, quitté par Échap).
  */
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
@@ -35,6 +36,8 @@ const MAX_SIDE = 32_000;
 
 const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && Math.abs(v) <= MAX_SIDE;
 
+const bigEnough = (b: Pick<Rect, 'width' | 'height'>): boolean => b.width >= MIN_SIZE.width && b.height >= MIN_SIZE.height;
+
 /** État lu d'un contenu JSON, ou `null` s'il n'est pas exploitable. */
 export function parseWindowState(text: string): WindowState | null {
   let raw: unknown;
@@ -47,7 +50,7 @@ export function parseWindowState(text: string): WindowState | null {
   const r = raw as { bounds?: Partial<Rect>; maximized?: unknown; background?: unknown };
   const b = r.bounds;
   if (!b || !isInt(b.x) || !isInt(b.y) || !isInt(b.width) || !isInt(b.height)) return null;
-  if (b.width < MIN_SIZE.width || b.height < MIN_SIZE.height) return null;
+  if (!bigEnough({ width: b.width, height: b.height })) return null;
   const background = windowBackground(r.background);
   return { bounds: { x: b.x, y: b.y, width: b.width, height: b.height }, maximized: r.maximized === true, ...(background ? { background } : {}) };
 }
@@ -114,7 +117,7 @@ export interface TrackedWindow {
  * Suit la fenêtre : état écrit après un redimensionnement ou un déplacement (regroupés sur `delayMs`), à l'agrandissement
  * et à la fermeture. Rend la fonction d'écriture immédiate (fin de session Windows, fermeture de l'application).
  */
-export function trackWindowState(win: TrackedWindow, settingsDir: string, delayMs = 500, background?: () => WindowBackground | undefined): () => void {
+export function trackWindowState(win: TrackedWindow, settingsDir: string, delayMs = 500, background?: () => WindowBackground | undefined, arranged?: () => Pick<WindowState, 'bounds' | 'maximized'> | null): () => void {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let last: WindowState | null = null;
   const snapshot = (): void => {
@@ -128,7 +131,11 @@ export function trackWindowState(win: TrackedWindow, settingsDir: string, delayM
       return;
     }
     const shown = background?.();
-    last = { bounds: win.getNormalBounds(), maximized: win.isMaximized(), ...(shown ? { background: shown } : {}) };
+    // Rangée à côté d'une autre fenêtre (D-1393) : la place d'avant est gardée, pas cette moitié d'écran.
+    const place = arranged?.() ?? { bounds: win.getNormalBounds(), maximized: win.isMaximized() };
+    const bounds = bigEnough(place.bounds) ? place.bounds : last?.bounds;
+    if (!bounds) return;
+    last = { bounds, maximized: place.maximized, ...(shown ? { background: shown } : {}) };
     saveWindowState(settingsDir, last);
   };
   const later = (): void => {

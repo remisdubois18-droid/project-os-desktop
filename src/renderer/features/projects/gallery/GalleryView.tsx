@@ -8,7 +8,8 @@ import type { MethodDefinition, ViewDef } from '../../../../core/contracts/metho
 import { toIsoDate } from '../../../../core/domain/dates';
 import { itemNames, type ItemNames } from '../../../../core/domain/fields';
 import { galleryImage } from '../../../../core/domain/gallery';
-import { availableColumns, groupList } from '../../../../core/domain/list-display';
+import { availableColumns, groupLevels } from '../../../../core/domain/list-display';
+import { groupsOf, sortsOf, storedGroups, storedSorts } from '../../../../core/domain/list-levels';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
 import { isModuleColumn } from '../../../../core/domain/view-columns';
 import { roleCellText, rollsDates } from '../../../../core/domain/view-role-columns';
@@ -33,6 +34,7 @@ import { useViewTableOptions } from '../projectNavAdapter';
 import { StateBadge } from '../StateBadge';
 import { ListDisplayDialog, listChoices } from '../tasks/ListDisplayDialog';
 import { ListViewsRow } from '../tasks/ListViewsRow';
+import { shownDisplay } from '../tasks/list-views';
 import { useListDisplay } from '../tasks/use-list-display';
 import { ExportScopePublisher } from '../views/export-scope-publisher';
 import { ViewHidesAll } from '../views/FilterHidesAll';
@@ -57,7 +59,8 @@ export function GalleryView({ view, ctx }: { view: ViewDef; ctx: ProjectContext 
   const columns = useMemo(() => viewColumnKeys(def, view, chosen), [def, view, chosen]);
   const { options, set: setOptions, resetNote } = useViewTableOptions(projectId, view.key, availableColumns(def, view), startOptions(def, view));
   const { query, hideClosed, sort } = options;
-  const computed = useModuleColumnValues(ctx, copy ? [] : [...columns, sort.key].filter((c) => isModuleColumn(c)));
+  const sorts = sortsOf(options);
+  const computed = useModuleColumnValues(ctx, copy ? [] : [...columns, ...sorts.map((s) => s.key)].filter((c) => isModuleColumn(c)));
   const cells = computed.data;
   const ownRows = useMemo(() => viewRows(def, view, ctx.items, options, cells), [def, view, ctx.items, options, cells]);
   // Dates d'un élément qui a des sous-éléments, comme dans l'export.
@@ -82,12 +85,13 @@ export function GalleryView({ view, ctx }: { view: ViewDef; ctx: ProjectContext 
   const slices = useSlices();
   const sliceKey = `${projectId} ${view.key}`;
   const [dialog, setDialog] = useState(false);
-  const display: ListDisplay = { columns: chosen ?? null, groupBy: saved.current?.groupBy ?? startGroup(def, view), sort, hideClosed };
+  const display = shownDisplay(saved.current, { groupBy: saved.current?.groupBy ?? startGroup(def, view), sorts, hideClosed });
   const stored = { filter: storedFilterOf(filter.barProps.filter) };
   const show = (next: ListDisplay) => {
     saved.setCurrent(next);
     if (next.filter !== undefined) filter.barProps.onChange(screenFilter(next.filter));
-    if (next.hideClosed !== hideClosed || next.sort.key !== sort.key || next.sort.dir !== sort.dir) setOptions({ ...options, hideClosed: next.hideClosed, sort: next.sort });
+    const { sortThen: _then, ...rest } = options;
+    if (next.hideClosed !== hideClosed || JSON.stringify(sortsOf(next)) !== JSON.stringify(sorts)) setOptions({ ...rest, hideClosed: next.hideClosed, ...storedSorts(sortsOf(next)) });
   };
   const resetDisplay = () => {
     saved.setCurrent(null);
@@ -95,13 +99,22 @@ export function GalleryView({ view, ctx }: { view: ViewDef; ctx: ProjectContext 
   };
   const labels = filter.labels;
   const today = toIsoDate(new Date());
-  const groups = copy ? null : groupList({ def, view, items: rows, by: display.groupBy, today, labels: labels.state?.labels ?? [], labelsOf: labels.labelsOf, linkable: ctx.items });
+  const { groupBy, groupThen } = display;
+  const by = useMemo(() => groupsOf({ groupBy, groupThen }), [groupBy, groupThen]);
+  const groups = useMemo(
+    () => (copy ? null : groupLevels({ def, view, items: rows, by, today, labels: labels.state?.labels ?? [], labelsOf: labels.labelsOf, linkable: ctx.items })),
+    // `labels.state` suit chaque étiquette posée ; `labelsOf` change à chaque rendu.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [copy, def, view, rows, by, today, labels.state, ctx.items],
+  );
   const facts = columns.filter((c) => !OWN_PLACE.has(c) && c !== view.imageField);
-  const sorts = [...new Set([sort.key, 'ref', 'title', ...columns])];
+  const sortKeys = [...new Set([sort.key, 'ref', 'title', ...columns])];
 
   let room = slices.limitOf(sliceKey);
   let hidden = 0;
-  const shown = (groups ?? [{ key: '', label: '', items: rows }]).map((g) => {
+  // Groupes l'un dans l'autre (D-1386) : une seule ligne de titre, qui nomme aussi les groupes au-dessus.
+  const groupNames = new Map(groups?.map((g) => [g.key, g.label]));
+  const shown = (groups?.filter((g) => g.leaf).map((g) => ({ ...g, label: [...g.parents.map((p) => groupNames.get(p)), g.label].join(' · ') })) ?? [{ key: '', label: '', items: rows }]).map((g) => {
     const items = g.items.slice(0, Math.max(0, room));
     room -= items.length;
     hidden += g.items.length - items.length;
@@ -128,7 +141,7 @@ export function GalleryView({ view, ctx }: { view: ViewDef; ctx: ProjectContext 
             <label className="gallery-sort">
               Trier par
               <select value={sort.key} onChange={(e) => setOptions({ ...options, sort: { key: e.target.value, dir: 1 } })}>
-                {sorts.map((c) => (
+                {sortKeys.map((c) => (
                   <option key={c} value={c}>
                     {viewColumn(def, view, c).label}
                   </option>
@@ -148,7 +161,7 @@ export function GalleryView({ view, ctx }: { view: ViewDef; ctx: ProjectContext 
                 Affichage…
               </Button>
             )}
-            <ViewActions view={view} ctx={ctx} options={{ ...options, ...(chosen ? { columns: [...columns] } : {}), ...(groups ? { groupBy: display.groupBy } : {}) }} />
+            <ViewActions view={view} ctx={ctx} options={{ ...options, ...(chosen ? { columns: [...columns] } : {}), ...(groups ? storedGroups(by) : {}) }} />
           </span>
         }
       />

@@ -323,6 +323,8 @@ const INTEGRATED: Record<string, string> = {
   'comments.0001_init': 'f16d89328a5aeed1862ac8b4ee3d2b5d10423b7de014da6e27a3deb87bd49af0',
   // D-726 (2026-12-27) : endroit commenté d'un PDF ou d'une image, quatre colonnes facultatives (DDL seul, aucune lecture).
   'comments.0002_place': '2030a1fbac5ad74db8baebdf7b4ddd788e1dcc4d90b5b8988f7245f5e89303bb',
+  // D-1390 (2026-12-30) : réponse à un commentaire, une colonne facultative ; fil réglé et commentaires connus à ce moment, une table créée vide (DDL seul, aucune lecture).
+  'comments.0003_fils': '6871ecc7e4d289476278ad12960583c255f3ee241a5ef576756fef7cd1261681',
   // D2B (2026-10-28) : pièces jointes d'une carte, une table répliquée créée vide (DDL seul) ; figée dès l'intégration (règle 11).
   'cardfiles.0001_init': 'd07725fbbedc2a1982f95ad9435a1bd2f836a74e54a04dbb263c86df6595e3ad',
   // T11a (2026-11-02) : boutons du Kanban, interrupteur de pause, exécutions ; trois tables répliquées créées vides (DDL seul) ; figée dès l'intégration (règle 11).
@@ -607,6 +609,8 @@ const INTEGRATED: Record<string, string> = {
   'providers.0014_lecture_par_une_application': 'eef2b81ea01dbb51077d64b5afed7855a376b6bd966ea3f35624a34a7ab4279c',
   // D-1105 et D-1107 : tâche personnelle qui se répète, fiches suivies ; propre au poste.
   'myday.0002_repeat_follow': '642f7037e5e5383aadeab781513032b46932deb321ac595658b88662412ff45e',
+  // D-1391 : heure choisie d'une ligne du plan du jour ; colonne vide au départ, propre au poste, aucune lecture.
+  'myday.0003_start_time': '7f48c576144934ef3a93ddde9a529d5b9e56bdba60d3855a06e672c4299c904d',
   // D-1335 : changements datés d'un taux ; colonne remplie par sa valeur de départ, propre au poste, aucune lecture.
   'resources.0004_dated_rates': '0daf6cdaf4fcef3474a39b00b581ebe2e0bc3b248cbf5eb9ebf80e9f5ab47a11',
   // D-1031 : pièces jointes retirées, gardées dans la corbeille ; propre au poste.

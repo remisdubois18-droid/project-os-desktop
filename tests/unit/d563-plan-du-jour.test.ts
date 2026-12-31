@@ -6,9 +6,9 @@ import { elapsedMinutes, quantityOf, tracksTime, unitKind } from '../../src/core
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 
 const today = '2026-12-24';
-const own = (id: string, more: Partial<OwnTask> = {}): OwnTask => ({ id, title: id, dueOn: null, high: false, minutes: null, repeat: null, doneAt: null, ...more });
-const item = (id: string, day: string, closed = false, minutes: number | null = null): DayEntry => ({ kind: 'item', id, day, minutes, item: { projectId: 'p', projectName: 'P', projectCode: null, ref: id, title: id, typeKey: 'action', dueOn: null, closed } });
-const plan = (id: string, day: string): DayEntry => ({ kind: 'own', id, day, minutes: null });
+const own = (id: string, more: Partial<OwnTask> = {}): OwnTask => ({ id, title: id, dueOn: null, high: false, minutes: null, start: null, repeat: null, doneAt: null, ...more });
+const item = (id: string, day: string, closed = false, minutes: number | null = null): DayEntry => ({ kind: 'item', id, day, minutes, start: null, item: { projectId: 'p', projectName: 'P', projectCode: null, ref: id, title: id, typeKey: 'action', dueOn: null, closed } });
+const plan = (id: string, day: string): DayEntry => ({ kind: 'own', id, day, minutes: null, start: null });
 const ids = (d: Partial<MyDay>) => {
   const v = dayView({ entries: [], tasks: [], timer: null, follows: [], ...d }, today);
   return { today: v.today.map((l) => l.id), later: v.later.map((l) => l.id), done: v.done.map((l) => l.id), minutes: v.minutes, unknown: v.unknown };

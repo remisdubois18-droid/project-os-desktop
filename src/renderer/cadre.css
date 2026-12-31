@@ -36,6 +36,9 @@
     color: var(--sidebar-text); font-size: var(--size-lead); font-weight: var(--weight-strong); letter-spacing: -0.01em;
   }
   .layout:not(.nav-hidden) .nav-toggle { grid-area: 1 / 1; justify-self: end; align-self: center; position: relative; margin: 4px 12px 0; padding: 5px 8px; border-color: transparent; color: var(--sidebar-muted); }
+  .layout:not(.nav-hidden) .trail-buttons { grid-area: 1 / 1; justify-self: end; align-self: center; position: relative; margin: 4px 46px 0 0; }
+  .layout:not(.nav-hidden) .trail-button { min-width: 26px; color: var(--sidebar-muted); }
+  .layout:not(.nav-hidden) .trail-button:hover { background: var(--sidebar-hover); }
   .layout:not(.nav-hidden) .nav-toggle-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .layout:not(.nav-hidden) .search-open-top { grid-area: 2 / 1; margin: 0 12px 8px; padding: 8px 9px; min-width: 0; width: auto; border-radius: var(--radius-btn); background: var(--surface); border-color: var(--card-border); font-size: var(--size-body); color: var(--sidebar-muted); }
   .layout:not(.nav-hidden) .search-open-kbd { display: none; }

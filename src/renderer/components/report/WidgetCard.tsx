@@ -1,10 +1,11 @@
 /** Un cadre composé (D-577, D-699) : nombre, graphique ou tableau, dans un rapport ou au tableau de bord d'un projet. « Voir les lignes » montre d'où vient une valeur. */
-import { REPORT_DIM_LABELS, type ProjectChart, type ReportWidgetResult } from '../../../core/contracts/api/portfolio-reports';
+import { dimLabel, type ProjectChart, type ReportWidgetResult } from '../../../core/contracts/api/portfolio-reports';
+import { seriesText } from '../../../core/portfolio/chart-look';
 import { widgetNotes } from '../../../core/portfolio/reporting';
 import { Chart } from '../chart/Chart';
 import { Sign } from '../icons';
 import { Button } from '../ui';
-import { chartHeight, chartModel, valueLabel } from './report-view';
+import { chartHeight, chartModel } from './report-view';
 import './report.css';
 
 export interface WidgetCardProps {
@@ -32,6 +33,7 @@ export function WidgetCard({ widget: w, result: r, currency, preview = false, wi
   const value = r.totals[0] ?? null;
   const alert = w.kind === 'number' && value ? (measure === 'blocked' ? 'blocked' : measure === 'late' ? 'late' : undefined) : undefined;
   const notes = widgetNotes(r);
+  const said = w.kind === 'number' ? seriesText(value, r.series[0]!, currency) : '';
   const height = room === null ? chartHeight(w, r, !wide) : Math.max(120, room - HEAD - notes.length * NOTE);
   return (
     <section className={`report-card is-${w.kind}`} aria-label={r.title} data-cadre={w.id}>
@@ -44,9 +46,9 @@ export function WidgetCard({ widget: w, result: r, currency, preview = false, wi
         )}
       </header>
       {w.kind === 'number' ? (
-        <button type="button" className="report-number" data-alerte={alert} disabled={r.count === 0 || !onRows} onClick={() => onRows?.()} aria-label={`${r.title} : ${valueLabel(value, measure, currency)}${onRows ? '. Voir les lignes' : ''}`}>
+        <button type="button" className="report-number" data-alerte={alert} disabled={r.count === 0 || !onRows} onClick={() => onRows?.()} aria-label={`${r.title} : ${said}${onRows ? '. Voir les lignes' : ''}`}>
           {alert === 'blocked' && <Sign kind="blocked" />}
-          {valueLabel(value, measure, currency)}
+          {said}
         </button>
       ) : r.groups.length === 0 ? (
         <p className="muted">Rien à montrer avec ces choix.</p>
@@ -70,7 +72,7 @@ function WidgetTable({ widget: w, result: r, currency, onRows }: Pick<WidgetCard
       <table className="table" aria-label={r.title}>
         <thead>
           <tr>
-            <th scope="col">{REPORT_DIM_LABELS[w.group!]}</th>
+            <th scope="col">{dimLabel(w.group!, r.fields)}</th>
             {r.series.map((s) => (
               <th key={s.key} scope="col" className="report-num">
                 {s.label}
@@ -88,7 +90,7 @@ function WidgetTable({ widget: w, result: r, currency, onRows }: Pick<WidgetCard
               </th>
               {r.series.map((s, i) => (
                 <td key={s.key} className="report-num" data-alerte={(s.key === 'blocked' || s.key === 'late') && g.values[i] ? s.key : undefined}>
-                  {valueLabel(g.values[i], s.measure, currency)}
+                  {seriesText(g.values[i], s, currency)}
                 </td>
               ))}
             </tr>
@@ -100,7 +102,7 @@ function WidgetTable({ widget: w, result: r, currency, onRows }: Pick<WidgetCard
               <th scope="row">Ensemble</th>
               {r.totals.map((t, i) => (
                 <td key={i} className="report-num">
-                  {valueLabel(t, r.series[i]!.measure, currency)}
+                  {seriesText(t, r.series[i]!, currency)}
                 </td>
               ))}
             </tr>

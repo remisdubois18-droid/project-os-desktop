@@ -4,6 +4,7 @@
  * geste. Bouton « Annuler » de l'annonce, ou Ctrl + Z sur le tableau (dix gestes au plus, oubliés en changeant de tableau). Seulement si
  * la carte est encore telle que le geste l'a laissée : un changement fait depuis n'est jamais écrasé.
  */
+import { keyForWindow } from '../../../components/covering-window';
 import { useEffect, useRef } from 'react';
 import { withBatch } from '../../../api/client';
 import { lastGestures } from '../../../components/undo/last-gestures';
@@ -30,7 +31,7 @@ export function useMoveUndo(a: UndoVoice & { projectId: string; viewKey: string 
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.repeat || e.isComposing || e.altKey || e.shiftKey || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z') return;
       const target = e.target instanceof HTMLElement ? e.target : null;
-      if (target?.closest('input:not([type="checkbox"]), textarea, select, [contenteditable="true"]') || document.querySelector('[role="dialog"]')) return;
+      if (target?.closest('input:not([type="checkbox"]), textarea, select, [contenteditable="true"]') || keyForWindow(target)) return;
       e.preventDefault();
       void stack.last();
     };

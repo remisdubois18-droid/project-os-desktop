@@ -1,6 +1,6 @@
 /**
  * Jalons qui glissent (D-1053, UC-16, UC-19) : la date prévue de chaque jalon, et la fin du planning, à chaque référence enregistrée puis aujourd'hui. Les dates
- * d'une référence viennent de la comparaison existante (`baselines.compare`, `referenceSpans`). Noyau pur.
+ * d'une référence viennent de la comparaison existante (`baselines.compare`, `referenceSpans`). Sans référence : `trend-history.ts` (D-1394). Noyau pur.
  */
 import type { BaselineComparison, Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
@@ -23,6 +23,11 @@ export interface TrendRow {
 }
 
 export const TREND_END = 'Fin du planning';
+export const TREND_END_KEY = 'end';
+
+const lastSlip = (r: TrendRow): number => Math.abs(r.slips.findLast((s) => s !== null) ?? 0);
+/** Ceux qui ont le plus bougé d'abord. */
+export const byTrend = (a: TrendRow, b: TrendRow): number => lastSlip(b) - lastSlip(a) || a.label.localeCompare(b.label, 'fr', { numeric: true });
 
 export function trendRows(def: MethodDefinition, comparisons: readonly Pick<BaselineComparison, 'added' | 'plan' | 'milestones' | 'milestonesCaptured'>[], items: readonly Item[]): TrendRow[] {
   const counted = items.filter((i) => !i.deletedAt && stateCategory(def, i.typeKey, i.state) !== 'cancelled');
@@ -44,7 +49,6 @@ export function trendRows(def: MethodDefinition, comparisons: readonly Pick<Base
   const ends = [...comparisons.map((cmp) => cmp.plan.finish), plannedFinish(def, items)];
   const phases = new Map<string, { label: string; current: string | null }>();
   for (const cmp of comparisons) for (const m of cmp.milestones) phases.set(m.phaseKey, { label: m.label, current: m.current });
-  const last = (r: TrendRow): number => Math.abs(r.slips.findLast((s) => s !== null) ?? 0);
   const marks = [
     ...counted.filter((i) => isMilestoneType(def, i.typeKey)).flatMap((i) => row(i.id, `${i.ref} ${i.title}`, columns.map((at) => at(i.id)), i.id)),
     ...[...phases].flatMap(([key, p]) => {
@@ -54,6 +58,6 @@ export function trendRows(def: MethodDefinition, comparisons: readonly Pick<Base
       });
       return row(`phase:${key}`, p.label, [...was, p.current]);
     }),
-  ].sort((a, b) => last(b) - last(a) || a.label.localeCompare(b.label, 'fr', { numeric: true }));
-  return [...row('end', TREND_END, ends), ...marks];
+  ].sort(byTrend);
+  return [...row(TREND_END_KEY, TREND_END, ends), ...marks];
 }

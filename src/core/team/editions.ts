@@ -10,18 +10,25 @@
 import type { TeamAct, TeamCut } from '../contracts/team';
 import type { TeamProfileCells } from './profiles';
 
-/** Édition de cette version. 2 (D-1207, D-1208) : annuaire des fournisseurs donné par un administrateur, lignes du Journal jugées sur le geste qu'elles racontent. */
-export const RULES = { edition: 2 };
+/** Édition de cette version. 2 (D-1207, D-1208) : annuaire des fournisseurs donné par un administrateur, lignes du Journal jugées sur le geste qu'elles racontent.
+ * 3 : une création se juge comme une première tant que l'équipe n'en a retenu aucune. */
+export const RULES = { edition: 3 };
 
-const STARTS: ReadonlyMap<number, string> = new Map([[2, '0ed17000-0000-4000-8000-000000000002']]);
+const STARTS: ReadonlyMap<number, string> = new Map([
+  [2, '0ed17000-0000-4000-8000-000000000002'],
+  [3, '0ed17000-0000-4000-8000-000000000003'],
+]);
 const RESERVED: ReadonlySet<string> = new Set(STARTS.values());
 
 export const startIdOf = (edition: number): string => STARTS.get(edition)!;
 /** Ce « profil » est le départ d'une édition : aucun écran ne le montre. */
 export const isRulesStart = (profileId: string): boolean => RESERVED.has(profileId);
 
-/** Départ des règles de cette version ; vide : la première édition n'en a pas. */
-export const rulesStart = (cut: TeamCut): TeamAct[] => (STARTS.has(RULES.edition) ? [{ kind: 'profile-set', profile: { id: startIdOf(RULES.edition), name: `Règles de l’équipe, édition ${RULES.edition}`, cells: {} }, cut }] : []);
+/** Éditions de cette version ; la première n'a pas de départ. */
+export const startedEditions = (): number[] => [...STARTS.keys()].filter((edition) => edition <= RULES.edition);
+/** Départ de ces éditions. Une équipe neuve les a toutes : un ordinateur d'une version d'avant ne connaît que les siennes. */
+export const rulesStart = (cut: TeamCut, editions: readonly number[] = startedEditions()): TeamAct[] =>
+  editions.map((edition) => ({ kind: 'profile-set', profile: { id: startIdOf(edition), name: `Règles de l’équipe, édition ${edition}`, cells: {} }, cut }));
 
 /**
  * Droit « Fournisseurs » d'une personne (D-1207) : un profil qui porte son identifiant de membre. Une version d'avant le montre comme un profil sans emploi,

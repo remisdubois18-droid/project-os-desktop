@@ -3,7 +3,7 @@
  * (`setLeaveGuard`, asynchrone) reçoit une confirmation unique composée ; l'écran consulte aussi les gardes avant un
  * changement de contexte interne (onglet, autre fiche) pour proposer le dialogue de sortie (`ConfirmClose`).
  */
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { FieldValue } from '../../core/contracts/entities';
 import type { FieldDef } from '../../core/contracts/method';
 import { NavigationContext } from '../shell/navigation';
@@ -24,6 +24,8 @@ export interface DirtyGuard {
   onLock?: LockChoice | undefined;
   /** Rang d'ouverture du formulaire (`nextRank`) : les frappes suivantes sont à lui. */
   since?: number | undefined;
+  /** Saisie faite dans une fiche (`InSheet`) : la fiche en répond, pas la page. */
+  inSheet?: boolean;
   /** Copie que l'éditeur tient pendant l'écriture. */
   kept?: KeptCopy | undefined;
 }
@@ -34,6 +36,19 @@ export interface KeptCopy {
   isSheltered: () => boolean;
   /** La personne a accepté de quitter sans enregistrer : la copie part. Absent : elle attend dans l'écran. */
   drop?: () => void;
+}
+
+/** Vrai pour tout ce qu'une fiche affiche. Posée à côté de la page (D-1385), elle reste quand la page change, et ses saisies avec elle. */
+export const InSheet = createContext(false);
+
+/** Fiche ouverte : `leave` fait ce que fait « Fermer », puis `go` si plus rien n'est à perdre ou si la personne l'accepte, sinon `stay`. */
+export interface OpenSheet {
+  leave(go: () => void, stay: () => void): void;
+}
+const sheets: OpenSheet[] = [];
+export function registerSheet(sheet: OpenSheet): () => void {
+  sheets.push(sheet);
+  return () => void sheets.splice(sheets.indexOf(sheet), 1);
 }
 
 /**
@@ -114,28 +129,71 @@ export function sendsDone(): Promise<unknown> | null {
   return Promise.race([Promise.allSettled([...sends]), new Promise((r) => (timer = setTimeout(r, SENDS_WAIT_MS)))]).finally(() => clearTimeout(timer));
 }
 
-/** Enregistre toutes les saisies de l'écran ; vrai si toutes sont parties. */
-export async function saveDirtyGuards(): Promise<boolean> {
+async function save(list: readonly DirtyGuard[]): Promise<boolean> {
   let saved = true;
-  for (const g of dirtyGuards()) saved = ((await g.save?.().catch(() => false)) ?? false) && saved;
+  for (const g of list) saved = ((await g.save?.().catch(() => false)) ?? false) && saved;
   return saved;
 }
+/** Enregistre toutes les saisies de l'écran ; vrai si toutes sont parties. */
+export const saveDirtyGuards = (): Promise<boolean> => save(dirtyGuards());
+
+/** Saisies de la page, sans celles de la fiche ouverte. */
+const pageGuards = (): DirtyGuard[] => dirtyGuards().filter((g) => !g.inSheet);
 
 /** « Enregistrer et quitter » n'est proposé que si chaque saisie sait s'enregistrer, comme à la fermeture de l'application. */
-const askLeaveGuards = (canSave: boolean): Promise<boolean> => askLeaveForm(canSave && !windowTyping() && dirtyGuards().every((g) => g.save) ? saveDirtyGuards : undefined);
+const askLeaveGuards = (canSave: boolean): Promise<boolean> => askLeaveForm(canSave && !windowTyping() && pageGuards().every((g) => g.save) ? () => save(pageGuards()) : undefined);
 
 /**
- * Confirmation de sortie, dans la fenêtre de l'application (W5-1) : aucune fenêtre quand rien n'est à perdre. `true` = quitter,
- * `false` = continuer. `canSave` faux : la suite part de ce qui était affiché avant l'enregistrement (reprendre une ancienne version, retirer) ;
- * le service la refuserait, « Enregistrer et quitter » n'est pas proposé.
+ * Confirmation de sortie d'une partie de la page, dans la fenêtre de l'application (W5-1) : aucune fenêtre quand rien n'est à perdre. `true` =
+ * quitter, `false` = continuer. Une fiche ouverte n'est pas quittée : ses saisies ne sont pas demandées (`confirmLeaveScreen`). `canSave` faux :
+ * la suite part de ce qui était affiché avant l'enregistrement (reprendre une ancienne version, retirer) ; le service la refuserait,
+ * « Enregistrer et quitter » n'est pas proposé.
  */
-export function confirmLeaveGuards(canSave = true): Promise<boolean> {
-  if (dirtyGuards().length === 0) return Promise.resolve(true);
+export const confirmLeaveGuards = (canSave = true): Promise<boolean> => askPage(canSave).then(dropPageCopies);
+
+function askPage(canSave: boolean): Promise<boolean> {
+  if (pageGuards().length === 0) return Promise.resolve(true);
   const sending = sendsDone();
-  const answer = sending ? sending.then(() => dirtyGuards().length === 0 || askLeaveGuards(canSave)) : askLeaveGuards(canSave);
-  return answer.then((leaves) => {
-    if (leaves) for (const g of dirtyGuards()) g.kept?.drop?.();
-    return leaves;
+  return sending ? sending.then(() => pageGuards().length === 0 || askLeaveGuards(canSave)) : askLeaveGuards(canSave);
+}
+/** Sortie acceptée : les copies gardées des saisies de la page partent avec elles. */
+function dropPageCopies(leaves: boolean): boolean {
+  if (leaves) for (const g of pageGuards()) g.kept?.drop?.();
+  return leaves;
+}
+
+let leavingScreen: Promise<boolean> | null = null;
+/**
+ * Confirmation avant de quitter l'écran, ou de remplacer la fiche ouverte : les saisies de la page, puis celles de la fiche, qui pose elle-même la
+ * question de « Fermer ». Une saisie n'est demandée qu'une fois ; une demande de plus pendant la question reçoit la même réponse. Les copies de la page
+ * ne partent qu'une fois toute la sortie acceptée.
+ */
+export function confirmLeaveScreen(): Promise<boolean> {
+  leavingScreen ??= askPage(true)
+    .then(async (ok) => {
+      for (const sheet of ok ? sheets.toReversed() : []) if (!(await leaveSheet(sheet))) return false;
+      return dropPageCopies(ok);
+    })
+    .finally(() => {
+      leavingScreen = null;
+    });
+  return leavingScreen;
+}
+const leaveSheet = (sheet: OpenSheet): Promise<boolean> => new Promise((answer) => sheet.leave(() => answer(true), () => answer(false)));
+
+/** Fait `go`, qui remplace la fiche ouverte sans toucher à la page (fiche suivante, élément relié). */
+export function afterLeaveSheet(go: () => void): void {
+  const sheet = sheets.at(-1);
+  if (!sheet) return go();
+  void leaveSheet(sheet).then((ok) => {
+    if (ok) go();
+  });
+}
+
+/** Fait `go`, qui remplace la fiche ouverte ou quitte l'écran, seulement si la personne accepte de quitter ou si rien n'est à perdre. */
+export function afterLeaveScreen(go: () => void): void {
+  void confirmLeaveScreen().then((ok) => {
+    if (ok) go();
   });
 }
 
@@ -161,23 +219,25 @@ export function registerDirtyGuard(guard: DirtyGuard): () => void {
 /**
  * Déclare la garde du formulaire (diff effectif calculé par l'appelant) : composée dans la garde de l'écran
  * (`setLeaveGuard` — chaque déclaration repousse la composition) et retirée au démontage. `dirty` paresseux : relu à
- * chaque consultation — une navigation juste après un enregistrement voit alors « propre » avant le re-rendu.
+ * chaque consultation — une navigation juste après un enregistrement voit alors « propre » avant le re-rendu. `ofSheet` : la garde est celle de la
+ * fiche elle-même.
  */
-export function useDirtyGuard(dirty: boolean | (() => boolean), save?: (() => Promise<boolean>) | undefined, onLock: LockChoice = 'copy', kept?: KeptCopy): void {
+export function useDirtyGuard(dirty: boolean | (() => boolean), save?: (() => Promise<boolean>) | undefined, onLock: LockChoice = 'copy', kept?: KeptCopy, ofSheet = false): void {
   const setLeaveGuard = useContext(NavigationContext)?.setLeaveGuard;
+  const inSheet = useContext(InSheet) === true || ofSheet;
   const ref = useRef({ dirty, save, kept });
   ref.current = { dirty, save, kept };
   // Rang gardé tant que le formulaire est affiché : la garde se redéclare à chaque rendu du cadre.
   const since = useRef(0);
   since.current ||= nextRank();
   useEffect(() => {
-    const release = registerDirtyGuard({ onLock, since: since.current, dirty: () => (typeof ref.current.dirty === 'function' ? ref.current.dirty() : ref.current.dirty), get save() { return ref.current.save; }, get kept() { return ref.current.kept; } });
-    setLeaveGuard?.(() => confirmLeaveGuards());
+    const release = registerDirtyGuard({ onLock, inSheet, since: since.current, dirty: () => (typeof ref.current.dirty === 'function' ? ref.current.dirty() : ref.current.dirty), get save() { return ref.current.save; }, get kept() { return ref.current.kept; } });
+    setLeaveGuard?.(() => confirmLeaveScreen());
     return () => {
       release();
-      setLeaveGuard?.(guards.size > 0 ? () => confirmLeaveGuards() : null);
+      setLeaveGuard?.(guards.size > 0 ? () => confirmLeaveScreen() : null);
     };
-  }, [setLeaveGuard, onLock]);
+  }, [setLeaveGuard, onLock, inSheet]);
 }
 
 /** Brouillon d'un formulaire gardé (RCI-05) : valeur, écriture, « modifié », remise à une base. */

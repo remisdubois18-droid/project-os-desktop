@@ -89,12 +89,14 @@ import { constraintText, limitWarnings } from '../scheduling-text';
 import { DEADLINE_MISSED, PlanQuickAdd, PlanTable, TABLE_DEFAULT, TABLE_MAX, type PlanTableRow } from '../views/PlanTable';
 import { PlanColumnsDialog, PLAN_COLUMNS_OPEN } from '../views/PlanColumnsDialog';
 import { chosenPlanColumns, columnsFor, EDIT_COLUMNS, fieldColumns, READ_COLUMNS, widthOf } from '../views/plan-columns';
+import { planPreds, pushedBy, predsCell, writePreds, type PlanPredsInput } from '../views/plan-preds-write';
+import type { PredsAnswer } from '../views/PlanPredsCell';
 import { planTexts } from '../views/plan-texts';
 import { usePlanColumns } from '../views/use-plan-columns';
 import { PlanPicked } from '../views/PlanPicked';
 import { usePlanRows } from '../views/use-plan-rows';
 import { GANTT_PRINT_OPEN } from '../views/GanttPrintDialog';
-import { askBigMove, isBigMove } from '../views/plan-big-move';
+import { agreesBigMove, askBigMove, isBigMove } from '../views/plan-big-move';
 import { PlanLinkForm } from '../views/PlanLinkForm';
 import { PlanLoad } from '../views/PlanLoad';
 import { bySuccessor } from '../views/plan-row-links';
@@ -195,6 +197,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
   // « Chemin critique » (D-329) : état de l'écran, rien d'enregistré ; le calcul reste fait sur tout le planning.
   const [criticalOnly, setCriticalOnly] = useState(false);
   const shownRows = useMemo(() => (criticalOnly ? model.rows.filter((r) => scheduled.get(r.id)?.critical === true) : model.rows), [criticalOnly, model.rows, scheduled]);
+  const shownIds = useMemo(() => new Set(shownRows.map((r) => r.id)), [shownRows]);
   // V-21 : planning vidé par le filtre, dit une seule fois (pas de second message sur le chemin critique).
   const isPlanned = (i: Item) => planningSpan(def, i) !== null;
   const viewEmptied = model.rows.length === 0 && filter.viewEmpties(isPlanned);
@@ -477,6 +480,28 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
     () => [bySuccessor(writtenLinks, (l) => l.succ), bySuccessor(model.links, (l) => l.succ), bySuccessor(model.unseen, (l) => l.succ), bySuccessor(model.external, (x) => x.itemId)] as const,
     [writtenLinks, model],
   );
+  /** Prédécesseurs tapés dans le tableau (D-1392) : lus, vérifiés et écrits d'un bloc par `views/plan-preds-write.ts`. */
+  const predsInput: PlanPredsInput = { projectId, items: ctx.items, typeKeys: view.typeKeys, shown: shownIds, links: writtenLinks, writtenOf, unseenOf, externalOf, refOf, canEditRow, rightNote, freshSpan, shiftCtx };
+  const typePreds = (id: string, text: string, agreed?: { from: string }): PredsAnswer => {
+    const from = predsCell(predsInput, id).text;
+    // Des liens changés pendant la question ne sont pas retirés par une saisie d'avant.
+    if (agreed && agreed.from !== from) {
+      say(M.announceFailed(M.LINKS_CHANGED_SINCE));
+      return M.announceFailed(M.LINKS_CHANGED_SINCE);
+    }
+    const gesture = busyRef.current ? M.BUSY : planPreds(predsInput, id, text);
+    if (typeof gesture === 'string') say(gesture);
+    if (gesture === null || typeof gesture === 'string') return gesture;
+    const pushed = agreed ? 0 : pushedBy(gesture);
+    if (isBigMove(pushed)) return agreesBigMove(pushed, say).then((yes) => (yes ? live.current.typePreds(id, text, { from }) : M.BIG_MOVE_LEFT));
+    let refused: string | null = null;
+    const write = async () => {
+      const r = await writePreds(atomic, { projectId, succ: id, gesture, onSaved: keep });
+      if (!r.ok) refused = M.announceFailed(r.why);
+      return r;
+    };
+    return run(write, (v) => v).then(() => refused);
+  };
   /** Un lien qui repousserait un grand nombre de tâches se confirme avant d'être écrit (D-1366). */
   const bigLink = (pred: string, succ: string, timing: Timing): number => {
     const w = linkShift(pred, succ, timing);
@@ -594,7 +619,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
 
   // Gestes de SVAR interceptés : la vue écrit elle-même, puis les données relues redessinent le diagramme (rien n'est appliqué par SVAR).
   const busy0 = () => busyRef.current;
-  const handles = { model, canEdit, readOnlySentence, currentItem, calOf, applyPlan, say, refusal, addLink, changeLink, removeLink, ctx, busy: busy0, inGroup, targets, moveGroup, pick, clearPicked };
+  const handles = { model, canEdit, readOnlySentence, currentItem, calOf, applyPlan, say, refusal, addLink, changeLink, typePreds, removeLink, ctx, busy: busy0, inGroup, targets, moveGroup, pick, clearPicked };
   const live = useRef(handles);
   live.current = handles;
   // SVAR dessine le quadrillage d'après la couleur de bordure lue au montage : le remonter quand le thème change.
@@ -790,7 +815,6 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
       phase: r.phase,
       names,
       scheduled: scheduled.get(r.id),
-      preds: writtenOf(r.id).map((l) => M.predText(refOf(l.pred), l.type ?? 'fs', l.lag ?? 0)),
       actual: own,
       reference: refMap ? { start: refCell(r, 'start'), end: refCell(r, 'end'), gap: ref === undefined ? '' : M.refGapText(ref) } : null,
     });
@@ -829,6 +853,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
       late: late.has(r.id),
       alert,
       ...(columns ? { texts: readTexts(r, item) } : {}),
+      ...(columns?.includes('preds') && !r.phase ? { preds: predsCell(predsInput, r.id) } : {}),
     };
   });
   // Chaque flèche prend son vrai type (GANTT-LIENS) ; SVAR ne dessine pas le décalage : la liste et la phrase de l'annonce le disent en texte.
@@ -1175,6 +1200,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
           onDuration={(id, text) => typeDates(id, 'resize', (item, span, cal) => planDuration(def, item, span, text, cal))}
           onPercent={typePercent}
           onPerson={typePerson}
+          onPreds={typePreds}
           picked={picked}
           onPick={canEdit ? pick : undefined}
           onDrop={canEdit ? lines.drop : undefined}

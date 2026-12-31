@@ -1,19 +1,23 @@
 /**
  * Commentaires libres d'une carte (D2B, UC-37) : le fil, le champ « Votre commentaire », modifier et supprimer les siens.
  * Deux niveaux : `useCardComments` (chargement, gestes ; le serveur reste l'autorité) et `CommentsPanel` (affichage
- * pur, essayé sans écran). Le texte est rendu comme du texte : retours à la ligne gardés, aucune mise en forme, aucune adresse
- * cliquable (l'application n'ouvre aucun site). Un commentaire supprimé reste une ligne « supprimé par … », sans texte.
+ * pur, essayé sans écran). Le texte est rendu comme du texte : retours à la ligne gardés, aucune mise en forme ; mentions et adresses
+ * y sont reconnues (`CommentText`). Un commentaire supprimé reste une ligne « supprimé par … », sans texte.
+ * D-1390 : les réponses se rangent sous leur commentaire, sur un seul niveau ; un fil réglé se replie en une ligne, qui dit par qui et quand.
  * D-288 (Doc-C, ajout) : le même fil s'affiche sur la page d'un document ; `topics` y propose de rattacher le commentaire à une
  * version (mention « À propos de la version N : » placée en tête du texte, `commentWithTopic`), sans autre stockage.
  */
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import type { CommentPlace, CommentPlaceView, CommentRecord, CommentThread } from '../../../core/contracts/api/comments';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import { askLeaveForm, useDirtyGuard, useLockSave } from '../../components/leave-guard';
-import { MentionText, MentionTextarea } from '../../components/mentions';
+import { MentionTextarea } from '../../components/mentions';
+import { useToast } from '../../components/toast';
+import { afterRefusal, screenOwner } from '../../components/undo/last-gestures';
 import { CopyButton } from '../../components/CopyButton';
+import { CommentText } from './CommentText';
 import { MentionReach } from './MentionReach';
 import { ownCopy, useDraftCopy, WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
 import { readKeptComment, type KeptComment } from '../../components/kept-comment';
@@ -33,25 +37,40 @@ import {
   COMMENT_NOT_KEPT,
   COMMENT_PUBLISH,
   COMMENT_PUBLISHED,
+  COMMENT_REOPEN,
+  COMMENT_REPLY,
+  COMMENT_REPLY_FIELD,
+  COMMENT_REPLY_PUBLISH,
   COMMENT_RESUME,
   COMMENT_RESUME_CLOSED,
   COMMENT_SAVE,
+  COMMENT_SETTLE,
+  COMMENT_SETTLE_NAME,
   COMMENT_SHOW_PLACE,
   COMMENTS_PROJECT_CLOSED,
   COMMENTS_TITLE,
+  REPLY_PUBLISHED,
+  THREAD_FOLDED,
+  THREAD_REOPENED,
+  THREAD_SETTLED,
+  THREAD_UNDO_FAILED,
   commentAuthorLine,
   commentButtonName,
   commentDeleteAsk,
+  commentExcerpt,
   commentHint,
   commentsCount,
   commentsDeleted,
   commentsEmpty,
   deletedLine,
   editedOn,
+  repliesCount,
+  replyButtonName,
+  settledLine,
   type CommentsAbout,
 } from './card-notes-text';
 import './card-notes.css';
-import { commentPlaceText } from '../../../core/domain/card-notes';
+import { commentGroups, commentPlaceText, threadView } from '../../../core/domain/card-notes';
 import { commentNote, itemRightNote, teamRightNote } from '../../../core/domain/project-writable';
 import type { TeamCellRight } from '../../../core/team/profiles';
 
@@ -66,6 +85,15 @@ export function commentWithTopic(topic: string | null, text: string): string {
 }
 
 const NO_TOPICS: readonly string[] = [];
+
+/** Réponse en cours d'écriture ; `to` : le commentaire qui commence le fil. */
+interface Reply {
+  to: string;
+  text: string;
+}
+
+/** Où rendre le focus quand un geste est fait. `from` : commentaires attendus, les commandes du fil passent sous sa première réponse. `before` : le fil d'avant le geste. */
+type FocusAfter = { kind: 'field' } | { kind: 'edit-button'; id: string } | { kind: 'reply'; id: string; from?: number } | { kind: 'settle' | 'fold'; id: string; before: CommentThread | undefined };
 
 /** Ce que la fiche montre : le fil et la raison d'une lecture seule. */
 export interface CommentsModel {
@@ -82,6 +110,9 @@ export interface CommentsModel {
   draft: string;
   editing: { id: string; text: string } | null;
   confirming: string | null;
+  replying?: Reply | null;
+  /** Fils réglés que la personne a dépliés. */
+  unfolded?: ReadonlySet<string>;
   busy: boolean;
   error: ApiError | null;
   /** Annonce de la zone d'état. */
@@ -120,6 +151,13 @@ export interface CommentsModel {
     /** Reprend un commentaire gardé avant un arrêt. */
     resume?: (kept: DraftCopy) => void;
     dropPlace?: () => void;
+    startReply?: (threadId: string) => void;
+    setReplyText?: (text: string) => void;
+    publishReply?: () => void;
+    cancelReply?: () => void;
+    settle?: (threadId: string, settled: boolean) => void;
+    /** Déplie ou replie un fil réglé ; `open` : le déplie seulement. */
+    fold?: (threadId: string, open?: true) => void;
   };
 }
 
@@ -153,6 +191,9 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
   const [heldPlace, setHeldPlace] = useState<CommentPlace | null>(null);
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [replying, setReplying] = useState<Reply | null>(null);
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
+  const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [status, setStatus] = useState('');
@@ -162,8 +203,11 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
   const firstTopic = topics[0] ?? null;
   const [topic, setTopic] = useState<string | null>(firstTopic);
   useEffect(() => setTopic(firstTopic), [firstTopic]);
-  // Où rendre le focus quand le geste est fait : le champ, ou le bouton « Modifier » du commentaire modifié.
-  const [focusAfter, setFocusAfter] = useState<{ kind: 'field' } | { kind: 'edit-button'; id: string } | null>(null);
+  // Où rendre le focus quand le geste est fait : le champ, le bouton « Modifier » du commentaire modifié, ou une commande du fil.
+  const [focusAfter, setFocusAfter] = useState<FocusAfter | null>(null);
+  /** Dernier fil lu, pour un geste qui finit après son affichage. */
+  const shown = useRef(thread.data);
+  shown.current = thread.data;
   // La page d'un document le dit par sa portée, avant toute lecture ; sa fiche, par le type de l'élément.
   const about: CommentsAbout = idScope === 'document' || write.document ? 'document' : 'card';
   const readOnlyNote = cardDeleted ? commentsDeleted(about) : !write.active ? COMMENTS_PROJECT_CLOSED : write.note;
@@ -173,41 +217,51 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
   /** Commentaire repris et changé, pas encore enregistré. */
   const reworded = editing !== null && editing.text !== thread.data?.comments.find((c) => c.id === editing.id)?.text;
   // Élément supprimé ou projet clos entre-temps : le texte ne se publie plus, mais il se copie avant de partir.
-  const unsaved = draft.trim() !== '' || reworded;
+  const replyStarted = replying !== null && replying.text.trim() !== '';
+  const unsaved = draft.trim() !== '' || reworded || replyStarted;
   const place = options.place ?? heldPlace;
   // Un arrêt brutal ne perd que les dernières secondes : la copie se propose dans ce fil, elle ne se publie jamais seule.
-  const kept: KeptComment = { text: draft, topic: topic !== null && topics.includes(topic) ? topic : null, place, edit: reworded ? editing : null };
+  const kept: KeptComment = { text: draft, topic: topic !== null && topics.includes(topic) ? topic : null, place, edit: reworded ? editing : null, ...(replyStarted ? { reply: replying } : {}) };
   const stamp = JSON.stringify(kept);
   const copy = useDraftCopy({ kind: 'comment', subjectId: itemId, baseVersion: 0, dirty: unsaved, stamp, read: () => stamp });
   // Verrouillage de l'espace : la copie suffit, et se reprend dans le fil ; celle des champs ne vaut plus que si elle a été refusée.
   useDirtyGuard(unsaved, undefined, 'copy', { isSheltered: copy.isSheltered });
   useLockSave(unsaved, () => copy.keepNow().then(() => true));
-  /** Quitte le commentaire repris pour un autre geste : une question s'il a changé. */
-  const leaveEdit = (go: () => void): void => {
-    if (!reworded) return go();
+  const leaving = (losing: boolean, go: () => void): void => {
+    if (!losing) return go();
     void askLeaveForm().then((ok) => {
       if (ok) go();
     });
   };
+  /** Quitte le commentaire repris pour un autre geste : une question s'il a changé. */
+  const leaveEdit = (go: () => void): void => leaving(reworded, go);
 
   useEffect(() => {
     if (!focusAfter) return;
+    if ('from' in focusAfter && (thread.data?.comments.length ?? 0) < (focusAfter.from ?? 0)) return;
     if (focusAfter.kind === 'field') fieldRef.current?.focus();
-    else document.querySelector<HTMLElement>(`[data-comments-scope="${idScope ?? 'fiche'}"] [data-comment-id="${focusAfter.id}"] [data-action="edit"]`)?.focus();
+    else {
+      const inComment = `[data-comments-scope="${idScope ?? 'fiche'}"] [data-comment-id="${focusAfter.id}"]`;
+      const button = document.querySelector<HTMLElement>(focusAfter.kind === 'edit-button' ? `${inComment} [data-action="edit"]` : `${inComment} [data-thread-action="${focusAfter.kind}"]`);
+      // La commande d'un fil réglé ou rouvert n'apparaît qu'avec le fil relu.
+      if (!button && 'before' in focusAfter && focusAfter.before === thread.data) return;
+      // Relu, il ne la montre pas toujours : une réponse a pu le rouvrir. Le focus va à la commande qu'il montre, sans attendre une autre lecture.
+      (button ?? document.querySelector<HTMLElement>(`${inComment} [data-thread-action]`))?.focus();
+    }
     setFocusAfter(null);
   }, [focusAfter, thread.data, idScope]);
 
   /** Un geste à la fois : un double clic n'envoie qu'un seul commentaire. */
-  const run = async (fn: () => Promise<CommentThread>, announce: string, after: () => void): Promise<void> => {
+  const run = async (fn: () => Promise<CommentThread>, announce: string, after: (written: CommentThread) => void): Promise<void> => {
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
     setError(null);
     try {
-      await fn();
+      const written = await fn();
       thread.reload();
       setStatus(announce);
-      after();
+      after(written);
     } catch (e) {
       setError(toApiError(e));
     } finally {
@@ -215,6 +269,11 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
       setBusy(false);
     }
   };
+
+  /** `seen` : le fil tel que la personne le lit ; une réponse arrivée depuis n'est ni repliée ni effacée par une annulation. */
+  const settle = (id: string, settled: boolean, seen: CommentThread | undefined): Promise<CommentThread> => call('comment.settle', { id, settled, ...(seen ? { from: threadView(seen.comments, id) } : {}) });
+  const fold = useCallback((id: string, open?: true): void => setUnfolded((now) => (open || !now.has(id) ? new Set([...now, id]) : new Set([...now].filter((x) => x !== id)))), []);
+  const foldAway = (id: string): void => setUnfolded((open) => new Set([...open].filter((x) => x !== id)));
 
   return {
     itemId,
@@ -226,6 +285,8 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
     draft,
     editing,
     confirming,
+    replying,
+    unfolded,
     busy,
     error: thread.error ?? error,
     status,
@@ -244,7 +305,7 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
         const chosen = topic !== null && topics.includes(topic) ? topic : null;
         void run(() => call('comment.add', { itemId, text: commentWithTopic(chosen, draft), ...(place ? { place } : {}) }), COMMENT_PUBLISHED, () => {
           // Tout de suite : l'écran a pu être quitté pendant l'envoi, et la copie proposerait de publier deux fois.
-          if (!reworded) copy.drop();
+          if (!reworded && !replyStarted) copy.drop();
           setDraft('');
           setHeldPlace(null);
           options.onPublished?.();
@@ -261,7 +322,7 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
         if (!editing || !editing.text.trim()) return;
         const { id, text } = editing;
         void run(() => call('comment.edit', { id, text }), COMMENT_EDITED, () => {
-          if (draft.trim() === '') copy.drop();
+          if (draft.trim() === '' && !replyStarted) copy.drop();
           setEditing(null);
           setFocusAfter({ kind: 'edit-button', id });
         });
@@ -294,12 +355,61 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
         if (offered) setTopic(k.topic);
         if (known) setEditing(k.edit);
         // Commentaire supprimé entre-temps : son texte repris devient un commentaire à publier.
-        setDraft(k.edit && !known ? [text, k.edit.text].filter(Boolean).join('\n\n') : text);
+        const reply = k.reply ?? null;
+        const answered = reply !== null && commentGroups(thread.data?.comments ?? []).some((g) => g.root.id === reply.to && [g.root, ...g.replies].some((c) => !c.deletedAt));
+        if (answered) setReplying(reply);
+        // Plus personne à qui répondre : la réponse reprise devient, elle aussi, un commentaire à publier.
+        const loose = [k.edit && !known ? k.edit.text : '', reply && !answered ? reply.text : ''].filter(Boolean);
+        setDraft([text, ...loose].filter(Boolean).join('\n\n'));
         setHeldPlace(text === '' ? null : k.place);
         copy.adopt(keptCopy.id);
-        if (text !== '' || !known) setFocusAfter({ kind: 'field' });
+        if (text !== '' || loose.length > 0) setFocusAfter({ kind: 'field' });
       },
       dropPlace: () => setHeldPlace(null),
+      startReply: (to) => leaving(replyStarted && replying!.to !== to, () => setReplying((r) => (r?.to === to ? r : { to, text: '' }))),
+      setReplyText: (text) => setReplying((r) => (r ? { ...r, text } : r)),
+      publishReply: () => {
+        if (!replying || !replyStarted) return;
+        const { to, text } = replying;
+        // Le premier commentaire a pu être supprimé : on répond alors à la première réponse qui reste.
+        const group = commentGroups(thread.data?.comments ?? []).find((g) => g.root.id === to);
+        const target = (group ? [group.root, ...group.replies] : []).find((c) => !c.deletedAt)?.id ?? to;
+        void run(() => call('comment.add', { itemId, text, replyTo: target }), REPLY_PUBLISHED, (written) => {
+          if (draft.trim() === '' && !reworded) copy.drop();
+          setReplying(null);
+          setFocusAfter({ kind: 'reply', id: to, from: written.comments.length });
+        });
+      },
+      cancelReply: () => {
+        if (replying) setFocusAfter({ kind: 'reply', id: replying.to });
+        setReplying(null);
+      },
+      settle: (id, settled) =>
+        void run(() => settle(id, settled, thread.data), '', (written) => {
+          foldAway(id);
+          setFocusAfter({ kind: settled ? 'fold' : 'settle', id, before: shown.current });
+          toast.success(settled ? THREAD_SETTLED : THREAD_REOPENED, {
+            actions: [
+              {
+                label: 'Annuler',
+                run: (byKey) =>
+                  settle(id, !settled, written).then(
+                    () => {
+                      if (byKey) toast.info(settled ? THREAD_REOPENED : THREAD_SETTLED);
+                    },
+                    (e: unknown) => {
+                      const err = toApiError(e);
+                      toast.error(THREAD_UNDO_FAILED, [err.message]);
+                      return afterRefusal(err);
+                    },
+                  ),
+              },
+            ],
+            about: [itemId],
+            owner: screenOwner(),
+          });
+        }),
+      fold,
     },
   };
 }
@@ -336,24 +446,26 @@ function PlaceLine({ place, onShow }: { place: CommentPlaceView; onShow?: (() =>
   );
 }
 
-/** Un commentaire du fil et ses commandes. `place` : ce qui dit son endroit ; `active` : montré comme choisi. */
-export function CommentEntry({ model, comment: c, place, active = false }: { model: CommentsModel; comment: CommentRecord; place?: ReactNode; active?: boolean }) {
+const scopeOf = (model: CommentsModel): string => (model.idScope ? `${model.idScope}-` : '');
+
+/** Ce qui se lit d'un commentaire ou d'une réponse, avec les commandes de son auteur. `more` : celles du fil, sur la même ligne. */
+function CommentBody({ model, comment: c, place, more }: { model: CommentsModel; comment: CommentRecord; place?: ReactNode; more?: ReactNode }) {
   const { canWrite, actions, about = 'card' } = model;
-  const scope = model.idScope ? `${model.idScope}-` : '';
-  const date = formatDateTime(c.createdAt);
+  const scope = scopeOf(model);
   if (c.deletedAt) {
     return (
-      <li className="card-comment" data-comment-id={c.id} data-deleted="true">
+      <>
         <p className="small muted card-comment-text">{deletedLine(c.deletedBy ?? c.authorName, formatDateTime(c.deletedAt))}</p>
-      </li>
+        {place}
+      </>
     );
   }
   const own = canWrite && c.mine;
   const isEditing = model.editing?.id === c.id;
   return (
-    <li className="card-comment" data-comment-id={c.id} data-active={active || undefined}>
+    <>
       <div className="card-comment-head small muted">
-        <span>{commentAuthorLine(c.authorName, date)}</span>
+        <span>{commentAuthorLine(c.authorName, formatDateTime(c.createdAt))}</span>
         {c.editedAt && <span>{editedOn(formatDateTime(c.editedAt))}</span>}
       </div>
       {place}
@@ -381,16 +493,21 @@ export function CommentEntry({ model, comment: c, place, active = false }: { mod
           </div>
         </div>
       ) : (
-        <MentionText className="card-comment-text" text={c.text} />
+        <CommentText text={c.text} />
       )}
-      {own && !isEditing && model.confirming !== c.id && (
+      {(own || more) && !isEditing && model.confirming !== c.id && (
         <div className="card-comment-actions">
-          <Button size="sm" variant="ghost" data-action="edit" aria-label={commentButtonName(COMMENT_EDIT, c.authorName)} disabled={model.busy} onClick={() => actions.startEdit(c.id, c.text)}>
-            {COMMENT_EDIT}
-          </Button>
-          <Button size="sm" variant="ghost" data-action="delete" aria-label={commentButtonName(COMMENT_DELETE, c.authorName)} disabled={model.busy} onClick={() => actions.askDelete(c.id)}>
-            {COMMENT_DELETE}
-          </Button>
+          {more}
+          {own && (
+            <>
+              <Button size="sm" variant="ghost" data-action="edit" aria-label={commentButtonName(COMMENT_EDIT, c.authorName)} disabled={model.busy} onClick={() => actions.startEdit(c.id, c.text)}>
+                {COMMENT_EDIT}
+              </Button>
+              <Button size="sm" variant="ghost" data-action="delete" aria-label={commentButtonName(COMMENT_DELETE, c.authorName)} disabled={model.busy} onClick={() => actions.askDelete(c.id)}>
+                {COMMENT_DELETE}
+              </Button>
+            </>
+          )}
         </div>
       )}
       {model.confirming === c.id && (
@@ -406,6 +523,92 @@ export function CommentEntry({ model, comment: c, place, active = false }: { mod
           </div>
         </div>
       )}
+    </>
+  );
+}
+
+/** Commandes d'un fil : répondre et régler, ou rouvrir. Pendant qu'on y répond, la place est au texte. */
+function ThreadCommands({ model, threadId, author, settled }: { model: CommentsModel; threadId: string; author: string; settled: boolean }) {
+  const { actions } = model;
+  if (settled) {
+    return (
+      <Button size="sm" variant="ghost" data-thread-action="reopen" aria-label={commentButtonName(COMMENT_REOPEN, author)} disabled={model.busy} onClick={() => actions.settle?.(threadId, false)}>
+        {COMMENT_REOPEN}
+      </Button>
+    );
+  }
+  return (
+    <>
+      <Button size="sm" variant="ghost" data-thread-action="reply" aria-label={replyButtonName(author)} disabled={model.busy} onClick={() => actions.startReply?.(threadId)}>
+        {COMMENT_REPLY}
+      </Button>
+      <Button size="sm" variant="ghost" data-thread-action="settle" aria-label={commentButtonName(COMMENT_SETTLE_NAME, author)} title={COMMENT_SETTLE_NAME} disabled={model.busy} onClick={() => actions.settle?.(threadId, true)}>
+        {COMMENT_SETTLE}
+      </Button>
+    </>
+  );
+}
+
+function ReplyWriting({ model, reply }: { model: CommentsModel; reply: Reply }) {
+  const { actions } = model;
+  const fieldId = `comment-reply-${scopeOf(model)}${reply.to}`;
+  return (
+    <div className="card-comment-edit" data-testid="comment-reply" {...model.ownCopy}>
+      <label className="small" htmlFor={fieldId}>
+        {COMMENT_REPLY_FIELD}
+      </label>
+      <MentionTextarea id={fieldId} rows={2} value={reply.text} autoFocus onChange={(e) => actions.setReplyText?.(e.target.value)} onKeyDown={onCtrlEnter(() => actions.publishReply?.())} />
+      {model.projectId && <MentionReach projectId={model.projectId} text={reply.text} />}
+      <div className="card-comment-actions">
+        <Button size="sm" variant="primary" disabled={model.busy || !reply.text.trim()} onClick={() => actions.publishReply?.()}>
+          {COMMENT_REPLY_PUBLISH}
+        </Button>
+        <Button size="sm" variant="ghost" disabled={model.busy} onClick={() => actions.cancelReply?.()}>
+          {COMMENT_CANCEL}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Un commentaire, ses réponses et leurs commandes ; réglé, une seule ligne à déplier. `place` : ce qui dit son endroit ; `active` : montré comme choisi. */
+export function CommentEntry({ model, comment: c, replies = [], place, active = false }: { model: CommentsModel; comment: CommentRecord; replies?: readonly CommentRecord[]; place?: ReactNode; active?: boolean }) {
+  const { actions } = model;
+  const living = [c, ...replies].filter((x) => !x.deletedAt);
+  const first = living[0];
+  const reply = model.canWrite && model.replying?.to === c.id ? model.replying : null;
+  // Réglé par une autre personne pendant qu'on y écrit : le fil reste ouvert, la saisie ne disparaît pas.
+  const inUse = reply !== null || [c, ...replies].some((x) => x.id === model.editing?.id || x.id === model.confirming);
+  const folded = c.settled !== undefined && !inUse && !model.unfolded?.has(c.id);
+  const commands = model.canWrite && !reply && first && <ThreadCommands model={model} threadId={c.id} author={first.authorName} settled={c.settled !== undefined} />;
+  // Sans réponse, tout tient sur la ligne du commentaire ; sinon les commandes du fil suivent la dernière réponse.
+  const alone = replies.length === 0 && !c.deletedAt;
+  return (
+    <li className="card-comment" data-comment-id={c.id} data-deleted={(c.deletedAt !== null && replies.length === 0) || undefined} data-settled={c.settled !== undefined || undefined} data-active={active || undefined}>
+      {folded && place}
+      {c.settled && (
+        <button type="button" className="card-comment-fold small muted" data-thread-action="fold" aria-expanded={!folded} title={settledLine(c.settled.by, formatDateTime(c.settled.at))} onClick={() => actions.fold?.(c.id)}>
+          <span>{folded ? THREAD_FOLDED : settledLine(c.settled.by, formatDateTime(c.settled.at))}</span>
+          {folded && first && <span className="card-comment-fold-text">{commentExcerpt(first.text)}</span>}
+          {folded && living.length > 1 && <span>{repliesCount(living.filter((x) => x !== c).length)}</span>}
+        </button>
+      )}
+      {!folded && (
+        <>
+          <CommentBody model={model} comment={c} place={place} more={alone && commands} />
+          {replies.length > 0 && (
+            <ol className="card-comment-replies">
+              {replies.map((r) => (
+                <li key={r.id} className="card-comment-reply" data-comment-id={r.id}>
+                  <CommentBody model={model} comment={r} />
+                </li>
+              ))}
+            </ol>
+          )}
+          {reply && <ReplyWriting model={model} reply={reply} />}
+          {!alone && commands && <div className="card-comment-actions">{commands}</div>}
+        </>
+      )}
     </li>
   );
 }
@@ -414,17 +617,18 @@ export function CommentEntry({ model, comment: c, place, active = false }: { mod
 export function CommentWriting({ model, extra }: { model: CommentsModel; extra?: ReactNode }) {
   const { canWrite, actions } = model;
   const fieldId = `comment-new-${model.idScope ? `${model.idScope}-` : ''}${model.itemId}`;
+  const left = [model.draft, model.replying?.text ?? ''].filter((t) => t.trim() !== '').join('\n\n');
   const submit = (e: FormEvent) => {
     e.preventDefault();
     actions.publish();
   };
   return (
     <>
-      {!canWrite && model.draft.trim() !== '' && (
+      {!canWrite && left !== '' && (
         <div className="card-comment-edit" data-testid="comment-kept">
           <p className="small">{COMMENT_KEPT}</p>
-          <p className="card-comment-text">{model.draft}</p>
-          <CopyButton text={model.draft} label={COMMENT_COPY} />
+          <p className="card-comment-text">{left}</p>
+          <CopyButton text={left} label={COMMENT_COPY} />
         </div>
       )}
       {canWrite && model.notKept && (
@@ -501,8 +705,8 @@ export function CommentsPanel({ model, waiting }: { model: CommentsModel; /** Co
       {thread && thread.comments.length === 0 && <p className="small muted card-comments-note">{commentsEmpty(about)}</p>}
       {thread && thread.comments.length > 0 && (
         <ol className="card-comments-list">
-          {thread.comments.map((c) => (
-            <CommentEntry key={c.id} model={model} comment={c} place={c.place && <PlaceLine place={c.place} onShow={model.onShowPlace && (() => model.onShowPlace!(c))} />} />
+          {commentGroups(thread.comments).map(({ root: c, replies }) => (
+            <CommentEntry key={c.id} model={model} comment={c} replies={replies} place={c.place && (!c.deletedAt || replies.length > 0) && <PlaceLine place={c.place} onShow={model.onShowPlace && (() => model.onShowPlace!(c))} />} />
           ))}
         </ol>
       )}

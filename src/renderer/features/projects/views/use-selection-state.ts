@@ -5,6 +5,7 @@
  * tableau où il est né (leçon 6) : un tableau voisin ne reçoit rien de l'ancien.
  * D-66 : choisir ne change rien du projet.
  */
+import { pageCovered } from '../../../components/covering-window';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { NOTHING_TO_CHOOSE, SELECT_OFF, SELECT_ON, columnChosen, noLongerShown } from './kanban-select-messages';
 import { focusWhenReady } from '../../../components/focus-when-ready';
@@ -119,7 +120,7 @@ export function useSelectionState(a: { viewKey: string; allowed: boolean; root: 
     focusDone: () => {
       // Une fenêtre qui se ferme rend d'abord le focus à son déclencheur : on attend qu'elle ait disparu, puis le focus va à « Terminer ».
       const done = () => root.current?.querySelector<HTMLElement>('[data-testid="kanban-select-done"]');
-      focusWhenReady(() => (document.querySelector('[role="dialog"]') ? null : done()), {
+      focusWhenReady(() => (pageCovered() ? null : done()), {
         tries: 40,
         everyMs: 30,
         firstMs: 0,

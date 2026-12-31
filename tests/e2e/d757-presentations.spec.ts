@@ -38,7 +38,7 @@ test('réseau des tâches : carte, compacte, détaillée ; le choix tient après
     for (const suivante of [rediger, relire]) await appelPont(page, 'links.create', { projectId, fromId: suivante.id, toId: cadrer.id, kind: 'depends_on' });
     await page.reload();
     await rubrique(page, 'Apparence');
-    await expect(page.locator('[data-look-choice] input:checked')).toHaveCount(7);
+    await expect(page.locator('[data-look-choice] input:checked')).toHaveCount(8);
     await lisibleClairEtSombre(page, 'Paramètres, Apparence');
     await shot(page, 'd757-01-reglages');
 
@@ -243,7 +243,9 @@ test('commentaire en bulle sur un PDF, et page d’un formulaire en cartes puis 
     // Un nouveau commentaire commencé n'empêche pas de lire celui d'un autre repère.
     await viewer.getByRole('button', { name: 'Commenter un endroit' }).click();
     const zone = (await cible.boundingBox())!;
-    await cible.click({ position: { x: zone.width * 0.5, y: zone.height * 0.7 } });
+    // Posée au bord droit, la bulle du repère 2 s'ouvre vers la gauche, à sa pleine largeur (D-1390) : le clic se fait à côté d'elle.
+    expect((await bulle.boundingBox())!.width).toBeGreaterThanOrEqual(200);
+    await cible.click({ position: { x: zone.width * 0.2, y: zone.height * 0.7 } });
     await bulle.getByLabel('Votre commentaire').fill('Commencé');
     await viewer.getByRole('button', { name: /^Repère 2/ }).click();
     await expect(bulle).toContainText('Second point, au bord');

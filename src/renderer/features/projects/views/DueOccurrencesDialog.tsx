@@ -6,6 +6,7 @@
  */
 import { useState } from 'react';
 import type { DueOccurrenceRecord } from '../../../../core/contracts/api/automations';
+import { commentGroups } from '../../../../core/domain/card-notes';
 import { formatDateFr } from '../../../../core/domain/dates';
 import type { RepeatUnit } from '../../../../core/domain/automation-dates';
 import { useQuery } from '../../../api/hooks';
@@ -21,7 +22,8 @@ function OccurrenceBody({ o }: { o: DueOccurrenceRecord }) {
   const checklist = useQuery(() => call('checklist.list', { itemId: o.cardId }), [o.cardId]);
   if (item.error) return <ErrorBanner error={item.error} title="Cette occurrence n’a pas pu être lue." />;
   if (!item.data || thread.loading || checklist.loading) return <p className="small muted">…</p>;
-  const comments = (thread.data?.comments ?? []).filter((c) => c.deletedAt === null);
+  // Chaque réponse suit son commentaire (D-1390).
+  const comments = commentGroups(thread.data?.comments ?? []).flatMap((g) => [g.root, ...g.replies]).filter((c) => c.deletedAt === null);
   const entries = checklist.data?.entries ?? [];
   return (
     <div className="due-occurrence-body" data-testid="due-occurrence-body">
@@ -32,7 +34,7 @@ function OccurrenceBody({ o }: { o: DueOccurrenceRecord }) {
         <ul className="due-occurrence-comments">
           {comments.map((c) => (
             <li key={c.id} className="small">
-              <span className="muted">{c.authorName} : </span>
+              <span className="muted">{c.replyTo ? `Réponse, ${c.authorName}` : c.authorName} : </span>
               {c.text}
             </li>
           ))}

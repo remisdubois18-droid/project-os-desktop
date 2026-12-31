@@ -9,6 +9,7 @@ import { refusalText } from '../../api/refusal';
 import { notAddedText, useAddQueue } from '../../components/add-queue';
 import { useToast } from '../../components/toast';
 import { Button } from '../../components/ui';
+import { useMinute } from '../../components/use-minute';
 import { tooLongPaste } from '../projects/tasks/add-titles';
 import { addPhrase, NEEDS_PROJECT, needsProject, partOf } from './add-phrase';
 import type { MyWork } from './data';
@@ -21,7 +22,8 @@ export function QuickAdd({ work, people, today, onOpen }: { work: MyWork; people
   const [text, setText] = useState('');
   const [refused, setRefused] = useState<readonly string[]>([]);
   const usable = work.projects.filter((p) => p.def && !p.project.copy);
-  const read = parseQuickAdd(text, { today, people, refused, projects: usable.map(({ project }) => ({ id: project.id, name: project.name, code: project.code })) });
+  const now = useMinute(text !== '');
+  const read = parseQuickAdd(text, { today, people, refused, now, projects: usable.map(({ project }) => ({ id: project.id, name: project.name, code: project.code })) });
   const alone = needsProject(read);
 
   const add = async (): Promise<string | null> => {
@@ -62,7 +64,7 @@ export function QuickAdd({ work, people, today, onOpen }: { work: MyWork; people
           autoComplete="off"
           aria-label="Ajouter une tâche"
           aria-describedby="quick-add-read"
-          placeholder="Ajouter une tâche : appeler Paul demain 30 min #projet"
+          placeholder="Ajouter une tâche : appeler Paul demain à 14 h #projet"
           value={text}
           onPaste={(e) => {
             const why = tooLongPaste(e);

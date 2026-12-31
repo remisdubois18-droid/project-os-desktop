@@ -12,6 +12,7 @@ import { displayValue, exactNumber, exactValue, itemNames, linkedText, type Item
 import { findType, findWorkflow, stateCategory } from './method-model';
 import { chosenColumns } from './list-display';
 import { isIsoDate } from './dates';
+import { sortsOf, type ColumnSort } from './list-levels';
 import { isRollupColumn } from './rollups';
 import { roleCellText, roleColumnKeys, roleColumnLabel } from './view-role-columns';
 import { searchFold } from './search-text';
@@ -23,11 +24,15 @@ import { isLinkField, linkedIds } from './link-fields';
 export interface ViewTableOptions {
   query: string;
   hideClosed: boolean;
-  sort: { key: string; dir: 1 | -1 };
+  sort: ColumnSort;
+  /** Tris suivants (D-1386) : ils départagent ce que le premier laisse à égalité. */
+  sortThen?: ColumnSort[] | undefined;
   /** Colonnes choisies par la personne (D-561) ; absent : celles de la méthode. */
   columns?: string[] | undefined;
   /** Regroupement choisi (D-561) : l'export suit l'ordre des groupes. */
   groupBy?: string | undefined;
+  /** Regroupements suivants, chacun dans le précédent (D-1386). */
+  groupThen?: string[] | undefined;
 }
 
 export const DEFAULT_VIEW_TABLE_OPTIONS: ViewTableOptions = Object.freeze({
@@ -128,12 +133,17 @@ export function viewRows(def: MethodDefinition, view: ViewDef, items: readonly I
       const c = stateCategory(def, i.typeKey, i.state);
       return c !== 'done' && c !== 'cancelled';
     });
-  const { key, dir } = options.sort;
+  const orders = sortsOf(options).map((s) => compareBy(def, view, list, s, cells, () => names ?? itemNames(items)));
+  return [...list].sort((a, b) => orders.reduce((d, order) => d || order(a, b), 0) || refNumber(a.ref) - refNumber(b.ref));
+}
+
+/** Ordre de deux lignes selon une colonne ; zéro : à égalité, le tri suivant départage. */
+function compareBy(def: MethodDefinition, view: ViewDef, list: readonly Item[], { key, dir }: ColumnSort, cells: ModuleColumnValues | null | undefined, names: () => ItemNames): (a: Item, b: Item) => number {
   if (isModuleColumn(key) || isLinkColumn(def, view, key)) {
-    const byItem: Record<string, SortOnly> = isModuleColumn(key) ? (cells?.[key] ?? {}) : linkSorts(list, key, names ?? itemNames(items));
+    const byItem: Record<string, SortOnly> = isModuleColumn(key) ? (cells?.[key] ?? {}) : linkSorts(list, key, names());
     // Sans valeur : en dernier dans les deux sens.
     const without = (i: Item) => (byItem[i.id]?.sort ?? null) === null;
-    return [...list].sort((a, b) => Number(without(a)) - Number(without(b)) || compareCells(byItem[a.id], byItem[b.id]) * dir || refNumber(a.ref) - refNumber(b.ref));
+    return (a, b) => Number(without(a)) - Number(without(b)) || compareCells(byItem[a.id], byItem[b.id]) * dir;
   }
   // Une seule règle pour toutes les colonnes : sans valeur en dernier dans les deux sens, un choix par son rang dans la méthode, un texte en français.
   const value = (i: Item): string | number | null => {
@@ -150,10 +160,10 @@ export function viewRows(def: MethodDefinition, view: ViewDef, items: readonly I
     return field?.type === 'enum' ? (rank(field.options ?? [], v) ?? v) : v;
   };
   const values = new Map(list.map((i) => [i.id, value(i)]));
-  return [...list].sort((a, b) => {
+  return (a, b) => {
     const [va, vb] = [values.get(a.id)!, values.get(b.id)!];
-    return Number(va === null) - Number(vb === null) || (va === null ? 0 : compareValues(va, vb) * dir) || refNumber(a.ref) - refNumber(b.ref);
-  });
+    return Number(va === null) - Number(vb === null) || (va === null ? 0 : compareValues(va, vb) * dir);
+  };
 }
 
 const FRENCH = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });

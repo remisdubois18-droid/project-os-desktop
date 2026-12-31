@@ -13,7 +13,8 @@ import { useMemo, useRef, useState } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { toIsoDate } from '../../../../core/domain/dates';
-import { availableColumns, groupList, type ListGroup } from '../../../../core/domain/list-display';
+import { availableColumns, groupLevels, type ListGroup } from '../../../../core/domain/list-display';
+import { groupsOf, sortsOf, storedGroups, storedSorts, type ColumnSort, type Nested } from '../../../../core/domain/list-levels';
 import { itemWritable, typesWritable } from '../../../../core/domain/project-writable';
 import type { ListDisplay } from '../../../../core/ui/layout';
 import { referenceChoices, type ReferenceChoice } from '../../../../core/domain/reference-choices';
@@ -31,6 +32,7 @@ import { overdueIds } from '../../../components/overdue';
 import type { ProjectContext, ViewExportScope } from '../../types';
 import { COPY_EMPTY_DETAIL, COPY_EMPTY_TITLE, copyScopeCount, isCopy } from '../copy-text';
 import { useViewTableOptions } from '../projectNavAdapter';
+import { useSheetOrder } from '../sheet-order';
 import { typesOf } from './common';
 import { ExportScopePublisher } from './export-scope-publisher';
 import { ArchiveMention } from './KanbanArchivePanel';
@@ -47,12 +49,14 @@ import { ListAdd } from '../tasks/ListAdd';
 import { ListBulkBar } from '../tasks/ListBulkBar';
 import type { CellEdit } from '../tasks/ListCellEditor';
 import { ListDisplayDialog, listChoices } from '../tasks/ListDisplayDialog';
+import { useListHead } from '../tasks/ListHead';
 import { ListViewsRow } from '../tasks/ListViewsRow';
 import { ListRow } from '../tasks/ListRow';
 import { GroupTotals, ListTotals } from '../tasks/ListTotals';
 import { cellPatch, selectionAfter } from '../tasks/list-edit';
 import { useCellBlock } from '../tasks/use-cell-block';
 import { moveInTable, useCellEditing } from '../tasks/use-cell-editing';
+import { shownDisplay } from '../tasks/list-views';
 import { useListDisplay } from '../tasks/use-list-display';
 import { useTaskGestures } from '../tasks/use-task-gestures';
 
@@ -66,7 +70,9 @@ const NO_GESTURES = {
   done: (_rowKey: string, _column: string, _refocus: boolean): void => undefined,
 };
 /** Une liste sans regroupement est un seul groupe sans en-tête. */
-const wholeList = (items: Item[]): ListGroup[] => [{ key: '', label: '', items, preset: null }];
+const wholeList = (items: Item[]): Nested<ListGroup>[] => [{ key: '', label: '', items, preset: null, depth: 0, parents: [], leaf: true }];
+/** Largeur gardée de la colonne « Étiquettes » : aucun champ ne porte ce nom. */
+const LABELS_WIDTH = 'labels.list';
 
 export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
   const def = ctx.method.definition;
@@ -80,18 +86,21 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   // UI-10 : recherche, masquage et tri mémorisés pour la session — la liste filtrée est retrouvée à la
   // fermeture d'une fiche ou au retour sur le projet ; un tri devenu incompatible est remis à zéro et dit.
   const { options, set: setOptions, resetNote } = useViewTableOptions(ctx.project.id, view.key, availableColumns(def, view), startOptions(def, view));
-  const { query, hideClosed, sort } = options;
+  const { query, hideClosed } = options;
+  const sorts = sortsOf(options);
   // La colonne du tri compte même quand elle n'est pas affichée : sans ses valeurs, l'ordre serait celui des références.
   // Copie : pas d'appel aux règles des modules — leurs données ne sont pas rendues en copie.
   const computed = useModuleColumnValues(
     ctx,
-    copy ? [] : [...columns, sort.key].filter((c) => isModuleColumn(c)),
+    copy ? [] : [...columns, ...sorts.map((s) => s.key)].filter((c) => isModuleColumn(c)),
   );
   const cells = computed.data;
   const setQuery = (q: string) => setOptions({ ...options, query: q });
   const setHideClosed = (h: boolean) => setOptions({ ...options, hideClosed: h });
-  const toggleSort = (key: string) =>
-    setOptions({ ...options, sort: sort.key === key ? { key, dir: sort.dir === 1 ? -1 : 1 } : { key, dir: 1 } });
+  const setSorts = (next: readonly ColumnSort[], closed = hideClosed) => {
+    const { sortThen: _then, ...rest } = options;
+    if (closed !== hideClosed || JSON.stringify(next) !== JSON.stringify(sorts)) setOptions({ ...rest, hideClosed: closed, ...storedSorts(next) });
+  };
 
   const ownRows = useMemo(() => viewRows(def, view, ctx.items, options, cells), [def, view, ctx.items, options, cells]);
   // Un élément lié est nommé, jamais montré par son identifiant.
@@ -120,7 +129,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   const sliceKey = `${ctx.project.id} ${view.key}`;
   const limit = slices.limitOf(sliceKey);
   // Affichage de la personne : colonnes et regroupement se gardent ; tri et masquage restent ceux de la session (UI-10).
-  const display: ListDisplay = { columns: chosen ?? null, groupBy: saved.current?.groupBy ?? startGroup(def, view), sort, hideClosed, ...(saved.current?.totals && { totals: saved.current.totals }) };
+  const display = shownDisplay(saved.current, { groupBy: saved.current?.groupBy ?? startGroup(def, view), sorts, hideClosed });
   const totalColumns = useMemo(() => columns.map((key) => ({ key, total: totalField(def, view, key)?.label ?? null })), [def, view, columns]);
   // Un montant se compte en HT ou en TTC, comme dans le budget du projet (D-1167).
   const readTotal = useMemo(() => totalReader(def, vatOf(ctx.project.fields), ctx.items), [def, ctx.project.fields, ctx.items]);
@@ -129,7 +138,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   const show = (next: ListDisplay) => {
     saved.setCurrent(next);
     if (next.filter !== undefined) filter.barProps.onChange(screenFilter(next.filter));
-    if (next.hideClosed !== hideClosed || next.sort.key !== sort.key || next.sort.dir !== sort.dir) setOptions({ ...options, hideClosed: next.hideClosed, sort: next.sort });
+    setSorts(sortsOf(next), next.hideClosed);
   };
   // Retour au départ de la méthode (D-597) : la personne n'a plus rien choisi ; la recherche en cours reste.
   const resetDisplay = () => {
@@ -138,11 +147,13 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   };
   const today = toIsoDate(new Date());
   const labelList = labels.state?.labels;
+  const { groupBy, groupThen } = display;
+  const by = useMemo(() => groupsOf({ groupBy, groupThen }), [groupBy, groupThen]);
   const groups = useMemo(
-    () => (copy ? null : groupList({ def, view, items: rows, by: display.groupBy, today, labels: labelList ?? [], labelsOf: labels.labelsOf, linkable: ctx.items })),
+    () => (copy ? null : groupLevels({ def, view, items: rows, by, today, labels: labelList ?? [], labelsOf: labels.labelsOf, linkable: ctx.items })),
     // `labels.state` suit chaque étiquette posée ; `labelsOf` change à chaque rendu.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [copy, def, view, rows, display.groupBy, today, labels.state, ctx.items],
+    [copy, def, view, rows, by, today, labels.state, ctx.items],
   );
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const [dialog, setDialog] = useState(false);
@@ -177,8 +188,10 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   // Lignes montrées : les tranches comptent les lignes des groupes ouverts, dans l'ordre.
   let room = limit;
   let hidden = 0;
-  const shownGroups = (groups ?? wholeList(rows)).map((g) => {
-    if (folded.has(g.key)) return { ...g, shown: [] as Item[] };
+  // Un groupe replié cache aussi les siens (D-1386).
+  const open = (groups ?? wholeList(rows)).filter((g) => !g.parents.some((p) => folded.has(p)));
+  const shownGroups = open.map((g) => {
+    if (!g.leaf || folded.has(g.key)) return { ...g, shown: [] as Item[] };
     const shown = g.items.slice(0, Math.max(0, room));
     room -= shown.length;
     hidden += g.items.length - shown.length;
@@ -186,7 +199,8 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   });
   const shownIds = shownGroups.flatMap((g) => g.shown.map((i) => i.id));
   // Bloc de cases (D-1000) : il porte sur les lignes des groupes ouverts ; un groupe replié n'est jamais changé sans être vu.
-  const listed = useMemo(() => (groups ?? wholeList(rows)).filter((g) => !folded.has(g.key)).flatMap((g) => g.items.map((item) => ({ key: `${g.key} ${item.id}`, item }))), [groups, rows, folded]);
+  const listed = useMemo(() => (groups ?? wholeList(rows)).filter((g) => g.leaf && ![g.key, ...g.parents].some((k) => folded.has(k))).flatMap((g) => g.items.map((item) => ({ key: `${g.key} ${item.id}`, item }))), [groups, rows, folded]);
+  useSheetOrder(useMemo(() => listed.map((l) => l.item.id), [listed]));
   const block = useCellBlock({
     def,
     rows: listed,
@@ -201,6 +215,26 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   });
   const choosable = rows.filter((i) => itemWritable(ctx.project, def, i.typeKey));
   const width = columns.length + (showLabels ? 1 : 0);
+  const head = useListHead({
+    columns: columns.map((key) => ({ key, label: viewColumn(def, view, key).label, description: viewColumn(def, view, key).description })),
+    sorts,
+    onSort: setSorts,
+    ...(copy ? {} : { onColumns: (next: string[]) => show({ ...display, columns: next }), onWidths: (widths: ListDisplay['widths']) => show({ ...display, widths }) }),
+    widths: display.widths,
+    lead: writable && (
+      <input
+        type="checkbox"
+        className="list-choose"
+        aria-label="Choisir toutes les lignes"
+        checked={chosenRows.length === choosable.length}
+        ref={(box) => {
+          if (box) box.indeterminate = chosenRows.length > 0 && chosenRows.length < choosable.length;
+        }}
+        onChange={(e) => setPicked(new Set(e.target.checked ? choosable.map((i) => i.id) : []))}
+      />
+    ),
+    extra: showLabels ? { key: LABELS_WIDTH, label: LIST_LABELS_HEADER } : undefined,
+  });
   const addable = types.filter((t) => typesWritable(ctx.project, def, [t.key]));
   const canAdd = addable.length > 0;
   const addForm = (key: string, preset: NonNullable<ListGroup['preset']>) => adding === key && <ListAdd key={key} id="list-add-title" ctx={ctx} types={addable} preset={preset} view={view} onClose={() => setAdding(null)} />;
@@ -239,7 +273,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
                 Affichage…
               </Button>
             )}
-            <ViewActions view={view} ctx={ctx} options={{ ...options, ...(chosen ? { columns: [...columns] } : {}), ...(groups ? { groupBy: display.groupBy } : {}) }} />
+            <ViewActions view={view} ctx={ctx} options={{ ...options, ...(chosen ? { columns: [...columns] } : {}), ...(groups ? storedGroups(by) : {}) }} />
           </span>
         }
       />
@@ -267,46 +301,24 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
       ) : (
         <div className={`list-block-frame${block.dragging ? ' is-dragging' : ''}`} {...block.frame}>
         <div className="table-wrap">
-          <table aria-label={view.label} className={`table${chosenRows.length > 0 ? ' is-choosing' : ''}`} onKeyDown={moveInTable}>
-            <thead>
-              <tr>
-                {columns.map((c, at) => (
-                  <th key={c} scope="col" aria-sort={sort.key === c ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
-                    {at === 0 && writable && (
-                      <input
-                        type="checkbox"
-                        className="list-choose"
-                        aria-label="Choisir toutes les lignes"
-                        checked={chosenRows.length === choosable.length}
-                        ref={(box) => {
-                          if (box) box.indeterminate = chosenRows.length > 0 && chosenRows.length < choosable.length;
-                        }}
-                        onChange={(e) => setPicked(new Set(e.target.checked ? choosable.map((i) => i.id) : []))}
-                      />
-                    )}
-                    <button type="button" className="th-sort" onClick={() => toggleSort(c)} title={viewColumn(def, view, c).description}>
-                      {viewColumn(def, view, c).label} {sort.key === c ? <Sign kind={sort.dir === 1 ? 'up' : 'down'} /> : null}
-                    </button>
-                  </th>
-                ))}
-                {showLabels && <th scope="col">{LIST_LABELS_HEADER}</th>}
-              </tr>
-            </thead>
+          <table aria-label={view.label} className={`table${chosenRows.length > 0 ? ' is-choosing' : ''}`} onKeyDown={moveInTable} {...head.table}>
+            {head.cols}
+            {head.head}
             {shownGroups.map((g) => (
               <tbody key={g.key}>
                 {groups && (
-                  <tr className="list-group">
+                  <tr className="list-group" data-depth={g.depth || undefined}>
                     <th scope="rowgroup" colSpan={width}>
                       <button type="button" className="list-group-name" aria-expanded={!folded.has(g.key)} onClick={() => fold(g.key)}>
                         <Sign kind={folded.has(g.key) ? 'closed' : 'open'} /> {g.label} <span className="list-group-count">{g.items.length}</span>
                       </button>
                       <GroupTotals {...totals} rows={g.items} />
-                      {canAdd && g.preset && (
+                      {canAdd && g.leaf && g.preset && (
                         <Button size="sm" variant="ghost" aria-label={`Ajouter dans ${g.label}`} onClick={() => setAdding(g.key)}>
                           Ajouter
                         </Button>
                       )}
-                      {canAdd && g.preset && addForm(g.key, g.preset)}
+                      {canAdd && g.leaf && g.preset && addForm(g.key, g.preset)}
                     </th>
                   </tr>
                 )}
@@ -350,6 +362,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
           </table>
         </div>
         {block.bar}
+        {head.layer}
         </div>
       )}
       {canAdd && !groups && (adding === '' ? addForm('', {}) : (

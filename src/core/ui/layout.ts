@@ -10,6 +10,7 @@ import { COLOR_RULES_MAX, ListTotalSchema, type ListTotal } from '../contracts/l
 import { FilterRulesSchema, StoredFilterSchema } from '../contracts/filter-rules';
 import { METHOD_KEY_PATTERN } from '../contracts/method';
 import { projectChartSchema } from '../contracts/report-widget';
+import { LEVELS_MAX } from '../domain/list-levels';
 import { DAY_MINUTES } from '../domain/day-load';
 import { UUID_PATTERN } from '../domain/ids';
 import { SEARCH_DUES, SEARCH_PERSON_MAX, SEARCH_STATUSES, SEARCH_TYPE_MAX } from '../domain/search-filters';
@@ -146,11 +147,20 @@ export const SAVED_LISTS_MAX = 20;
 export const ColorRuleSchema = z.strictObject({ color: z.enum(LABEL_COLORS.map((c) => c.key)), rules: FilterRulesSchema });
 export type ColorRule = z.infer<typeof ColorRuleSchema>;
 
+const ColumnSortSchema = z.strictObject({ key, dir: z.union([z.literal(1), z.literal(-1)]) });
+/** Largeur d'une colonne réglée à la souris (D-1386), en pixels. */
+export const COLUMN_WIDTH = { min: 56, max: 900 } as const;
+
 /** Comment une personne regarde une liste : colonnes (`null` : celles de la méthode), regroupement, tri, éléments terminés masqués. */
 export const ListDisplaySchema = z.strictObject({
   columns: keys.nullable(),
   groupBy: key,
-  sort: z.strictObject({ key, dir: z.union([z.literal(1), z.literal(-1)]) }),
+  sort: ColumnSortSchema,
+  /** Tris et regroupements suivants (D-1386). */
+  sortThen: z.array(ColumnSortSchema).max(LEVELS_MAX - 1).optional(),
+  groupThen: z.array(key).max(LEVELS_MAX - 1).optional(),
+  /** Largeur des colonnes ; absent : l'écran les répartit seul. */
+  widths: z.record(key, z.number().int().min(COLUMN_WIDTH.min).max(COLUMN_WIDTH.max)).optional(),
   hideClosed: z.boolean(),
   /** Total de chaque colonne qui en porte un. */
   totals: z.record(key, ListTotalSchema).optional(),
@@ -222,9 +232,25 @@ export type SavedSearches = z.infer<typeof SavedSearchesSchema>;
 export const LateCountSchema = z.strictObject({ format: z.literal('project-os/ui-late'), version: z.literal(1), unit: z.enum(LATE_UNITS) });
 export type LateCount = z.infer<typeof LateCountSchema>;
 
-/** Durée d'une journée choisie par la personne (portée `day`, D-1100). */
-export const DayLengthSchema = z.strictObject({ format: z.literal('project-os/ui-day'), version: z.literal(1), minutes: z.number().int().min(30).max(24 * 60) });
-export const dayMinutesOf = (doc: UiDocument | undefined): number => (doc?.format === 'project-os/ui-day' ? doc.minutes : DAY_MINUTES);
+const clock = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, 'Heure attendue au format HH:MM.');
+/** Journée choisie par la personne (portée `day`) : sa durée (D-1100), ses heures de travail et l'affichage en heures (D-1391). */
+export const DayLengthSchema = z.strictObject({
+  format: z.literal('project-os/ui-day'),
+  version: z.literal(1),
+  minutes: z.number().int().min(30).max(24 * 60),
+  hours: z.strictObject({ from: clock, to: clock }).refine((h) => h.from < h.to, 'La fin vient après le début.').optional(),
+  view: z.literal('hours').optional(),
+});
+export interface DayPrefs {
+  minutes: number;
+  /** Absent : heures déduites de la durée (`workHours`). */
+  hours?: { from: string; to: string } | undefined;
+  view: 'list' | 'hours';
+}
+export const dayPrefsOf = (doc: UiDocument | undefined): DayPrefs => (doc?.format === 'project-os/ui-day' ? { minutes: doc.minutes, hours: doc.hours, view: doc.view ?? 'list' } : { minutes: DAY_MINUTES, view: 'list' });
+/** Document à enregistrer ; `null` : rien ne diffère du départ, on revient au modèle. */
+export const dayDocument = (p: DayPrefs): UiDocument | null =>
+  p.minutes === DAY_MINUTES && !p.hours && p.view === 'list' ? null : { format: 'project-os/ui-day', version: 1, minutes: p.minutes, ...(p.hours ? { hours: p.hours } : {}), ...(p.view === 'hours' ? { view: 'hours' as const } : {}) };
 
 export const FAVORITE_ENTRIES_MAX = 12;
 /** Rubriques favorites (portée `favorites`, D-1103) : clés du menu, dans l'ordre voulu ; une clé inconnue est gardée et ne se montre pas. */

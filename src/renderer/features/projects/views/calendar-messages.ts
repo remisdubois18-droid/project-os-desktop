@@ -1,4 +1,5 @@
 /** Textes du Calendrier (T8, UC-16) : semaine, mode, « +N autres » et fenêtre du jour. Mots simples, accord au nombre. */
+import { formatDateFr } from '../../../../core/domain/dates';
 import { plural } from '../../../components/text';
 
 export const MODE_GROUP = 'Affichage du calendrier';
@@ -23,6 +24,12 @@ export const PREVIOUS_WEEK = 'Semaine précédente';
 export const NEXT_WEEK = 'Semaine suivante';
 export const TODAY_BUTTON = 'Aujourd’hui';
 export const DAY_NAMES = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
+
+/** Ajout sur les jours que la souris a parcourus (D-1387). */
+export const periodText = (start: string, end: string): string => `du ${formatDateFr(start)} au ${formatDateFr(end)}`;
+export const announceAddedRange = (ref: string, start: string, end: string): string => `${ref} ajouté ${periodText(start, end)}.`;
+export const NO_RANGE_TYPE = 'Aucun élément d’ici ne dure plusieurs jours. Ajoutez-le avec le bouton « + » d’un jour.';
+export const ADD_PROJECT = 'Projet du nouvel élément';
 
 /** Texte visible du bouton : « +3 autres ». */
 export function moreText(hidden: number): string {

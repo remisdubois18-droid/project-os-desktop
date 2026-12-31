@@ -4,7 +4,13 @@
  */
 import { useMemo } from 'react';
 import {
+  axisOf,
   chartChoices,
+  dimLabel,
+  isFieldDim,
+  isFieldMeasure,
+  isPersonDim,
+  measureLabel,
   projectChartSchema,
   REPORT_DIM_LABELS,
   REPORT_MEASURE_DEFS,
@@ -18,6 +24,7 @@ import {
   type ReportSource,
   type ReportWidgetKind,
 } from '../../../core/contracts/api/portfolio-reports';
+import { chosen, chosenMeasure, currentFields, dimFields, filterFields, filterValues, fitting, measureFields, pickDim, pickFilter, pickMeasure, type DimOption } from '../../../core/portfolio/chart-options';
 import { filterLabel, isMonthDim, widgetTitle } from '../../../core/portfolio/reporting';
 import { settle } from '../../../core/portfolio/settle-chart';
 import { useQuery } from '../../api/hooks';
@@ -46,25 +53,73 @@ const PROJECT_SOURCES: Partial<Record<ReportSource, string>> = { items: REPORT_S
 export function WidgetDialog<W extends ProjectChart & { wide?: boolean }>({ title, widget, scope, isNew, onClose, onSave }: { /** Absent : la fenêtre parle d'un encart. */ title?: string; widget: W; scope: ChartScope; isNew: boolean; onClose: () => void; onSave: (w: W) => void }) {
   const { value: w, set: setW, dirty } = useFormDraft(widget);
   const close = () => closeForm(dirty, onClose);
-  const set = (patch: Partial<ProjectChart> & { wide?: boolean }) => setW((prev) => settle({ ...prev, ...patch }, prev.source, scope.project));
-  const src = chartChoices(w.source, scope.project);
   // Un filtre sans valeur choisie n'est pas encore un filtre : il n'est ni calculé, ni gardé.
-  const ready = useMemo(() => ({ ...w, title: w.title.trim(), filters: w.filters.filter((f) => f.keys.length > 0) }), [w]);
+  const ready = useMemo(() => settle({ ...w, title: w.title.trim(), filters: w.filters.filter((f) => f.keys.length > 0) }, w.source, scope.project), [w, scope.project]);
   const valid = (scope.project ? projectChartSchema : reportWidgetSchema).safeParse(ready).success;
   const preview = useQuery(async () => (valid ? { of: ready, run: await scope.run(ready) } : null), [scope.runKey, JSON.stringify(ready)]);
   // Le résultat reste avec le cadre qui l'a donné : pendant un nouveau calcul, l'ancien aperçu garde ses propres réglages.
   const shown = preview.data;
   const result = shown?.run.widgets[0];
+  // Champs de la méthode (D-1388) : l'encart emporte le nom de ceux qu'il cite, `settle` laisse les autres.
+  const own = shown?.run.fields ?? [];
+  const set = (patch: Partial<ProjectChart> & { wide?: boolean }) => setW((prev) => settle({ ...prev, ...patch, fields: currentFields({ source: prev.source, fields: patch.fields ?? prev.fields }, own) }, prev.source, scope.project));
+  const src = chartChoices(w.source, scope.project);
+  const time = w.measures.includes('spent');
+  const allMeasures = src.measures.filter((m) => m !== 'spent' || time || shown?.run.time);
+  const byField = src.dims.length > 0 ? dimFields(w, own) : [];
+  const numbers = measureFields(w, own);
   const optionsOf = (f: ProjectChart['filters'][number]) => {
-    const present = shown?.run.options[f.dim] ?? [];
+    const seen = shown?.run.options[f.dim] ?? [];
+    const planned = isFieldDim(f.dim) ? filterValues(w, f.dim, own) : [];
+    const present = [...planned, ...seen.filter((o) => !planned.some((p) => p.key === o.key))];
     // Une valeur choisie qui n'existe plus reste visible, pour pouvoir la décocher.
     return [...present, ...(shown ? f.keys.filter((k) => !present.some((o) => o.key === k)).map((key) => ({ key, label: filterLabel(shown.run, f.dim, key) })) : [])];
   };
-  const groups = w.kind === 'line' ? src.dims.filter(isMonthDim) : src.dims;
+  const fits = (d: ReportDim) => (w.kind !== 'line' || isMonthDim(d)) && !(time && isPersonDim(d));
   const toggle = (m: ReportMeasure, on: boolean) => set({ measures: on ? [...w.measures, m] : w.measures.filter((x) => x !== m) });
-  const freeDims = src.dims.filter((d) => d !== 'person' && !w.filters.some((f) => f.dim === d));
+  const free = (d: ReportDim) => !w.filters.some((f) => f.dim === d);
+  const freeDims = src.dims.filter((d) => d !== 'person' && free(d));
+  const freeFields = filterFields(byField).filter((o) => free(o.id));
   const several = w.kind !== 'number' && w.split === null;
-  const unit = REPORT_MEASURE_DEFS[w.measures[0]!].unit;
+  const axis = axisOf(w.measures[0]!, w.fields);
+  const first = chosenMeasure(w, w.measures[0]!, numbers);
+  const pickNumber = (id: string, beside: boolean) => {
+    const o = [...numbers.sum, ...numbers.avg].find((x) => x.key === id);
+    set(o ? pickMeasure(w, o, beside, numbers, byField) : { measures: [id as ReportMeasure] });
+  };
+  const pick = (at: 'group' | 'split', id: string) => {
+    const o = byField.find((x) => x.key === id);
+    set(o ? pickDim(w, at, o) : { [at]: (id || null) as ReportDim | null });
+  };
+  const valueOf = (d: ReportDim | null) => chosen(w, d, byField)?.key ?? d ?? '';
+  const fieldGroup = (options: readonly DimOption[], now: ReportDim | null = null) =>
+    (options.length > 0 || isFieldDim(now)) && (
+      <optgroup label={scope.project ? 'Champs du projet' : 'Champs de vos projets'}>
+        {/* Le champ choisi reste montré quand le filtre posé avec lui a changé. */}
+        {isFieldDim(now) && !options.some((o) => o.key === valueOf(now)) && <option value={valueOf(now)}>{dimLabel(now, w.fields)}</option>}
+        {options.map((o) => (
+          <option key={o.key} value={o.key}>
+            {o.label}
+          </option>
+        ))}
+      </optgroup>
+    );
+  const numberGroups = (
+    <>
+      {([['sum', 'Somme d’un champ'], ['avg', 'Moyenne d’un champ']] as const).map(
+        ([total, label]) =>
+          numbers[total].length > 0 && (
+            <optgroup key={total} label={label}>
+              {numbers[total].map((o) => (
+                <option key={o.key} value={o.key}>
+                  {o.label}
+                </option>
+              ))}
+            </optgroup>
+          ),
+      )}
+    </>
+  );
 
   return (
     <Modal
@@ -103,50 +158,60 @@ export function WidgetDialog<W extends ProjectChart & { wide?: boolean }>({ titl
           {several ? (
             <fieldset className="report-measures">
               <legend>Ce que l’on compte</legend>
-              {src.measures.map((m) => {
+              {[...allMeasures, ...w.measures.filter(isFieldMeasure)].map((m) => {
                 const on = w.measures.includes(m);
-                const other = w.kind !== 'table' && REPORT_MEASURE_DEFS[m].unit !== unit;
+                const other = w.kind !== 'table' && axisOf(m, w.fields) !== axis;
                 return (
                   <label key={m}>
                     {/* Une autre unité remplace la mesure en cours ; la dernière cochée ne se décoche pas. */}
                     <input type="checkbox" checked={on} disabled={(on && w.measures.length === 1) || (!on && !other && w.measures.length >= 4)} onChange={(e) => (other ? set({ measures: [m] }) : toggle(m, e.target.checked))} />
-                    {REPORT_MEASURE_DEFS[m].label}
+                    {measureLabel(m, w.fields)}
                   </label>
                 );
               })}
+              {numbers.avg.length > 0 && w.measures.length < 4 && (
+                <select id="rep-measure-field" aria-label="Compter un champ" value="" onChange={(e) => pickNumber(e.target.value, true)}>
+                  <option value="">Compter un champ…</option>
+                  {numberGroups}
+                </select>
+              )}
             </fieldset>
           ) : (
             <FormField label="Ce que l’on compte" htmlFor="rep-measure">
-              <select id="rep-measure" value={w.measures[0]} onChange={(e) => set({ measures: [e.target.value as ReportMeasure] })}>
-                {src.measures.map((m) => (
+              <select id="rep-measure" value={first?.key ?? w.measures[0]} onChange={(e) => pickNumber(e.target.value, false)}>
+                {allMeasures.map((m) => (
                   <option key={m} value={m}>
                     {REPORT_MEASURE_DEFS[m].label}
                   </option>
                 ))}
+                {isFieldMeasure(w.measures[0]!) && !first && <option value={w.measures[0]}>{measureLabel(w.measures[0]!, w.fields)}</option>}
+                {numberGroups}
               </select>
             </FormField>
           )}
           {w.kind !== 'number' && (
             <div className="report-pair">
-              <FormField label="Ranger par" htmlFor="rep-group">
-                <select id="rep-group" value={w.group ?? ''} onChange={(e) => set({ group: e.target.value as ReportDim })}>
-                  {groups.map((d) => (
+              <FormField label="Ranger par" htmlFor="rep-group" {...(time ? { hint: 'Le temps ne se range pas par personne.' } : {})}>
+                <select id="rep-group" value={valueOf(w.group)} onChange={(e) => pick('group', e.target.value)}>
+                  {src.dims.filter(fits).map((d) => (
                     <option key={d} value={d}>
                       {REPORT_DIM_LABELS[d]}
                     </option>
                   ))}
+                  {fieldGroup(fitting(w, 'group', byField, numbers).filter((o) => fits(o.id)), w.group)}
                 </select>
               </FormField>
               <FormField label="Détailler par" htmlFor="rep-split">
-                <select id="rep-split" value={w.split ?? ''} onChange={(e) => set({ split: (e.target.value || null) as ReportDim | null })}>
+                <select id="rep-split" value={valueOf(w.split)} onChange={(e) => pick('split', e.target.value)}>
                   <option value="">Sans détail</option>
                   {src.dims
-                    .filter((d) => d !== w.group)
+                    .filter((d) => d !== w.group && !(time && isPersonDim(d)))
                     .map((d) => (
                       <option key={d} value={d}>
                         {REPORT_DIM_LABELS[d]}
                       </option>
                     ))}
+                  {fieldGroup(fitting(w, 'split', byField, numbers).filter((o) => !(time && isPersonDim(o.id))), w.split)}
                 </select>
               </FormField>
             </div>
@@ -154,8 +219,8 @@ export function WidgetDialog<W extends ProjectChart & { wide?: boolean }>({ titl
           {w.filters.map((f, i) => (
             <fieldset key={f.dim} className="report-filter">
               <legend>
-                {`Seulement : ${REPORT_DIM_LABELS[f.dim]}`}{' '}
-                <Button size="sm" variant="ghost" onClick={() => set({ filters: w.filters.filter((x) => x !== f) })} aria-label={`Retirer le filtre ${REPORT_DIM_LABELS[f.dim]}`}>
+                {`Seulement : ${dimLabel(f.dim, w.fields)}`}{' '}
+                <Button size="sm" variant="ghost" onClick={() => set({ filters: w.filters.filter((x) => x !== f) })} aria-label={`Retirer le filtre ${dimLabel(f.dim, w.fields)}`}>
                   Retirer
                 </Button>
               </legend>
@@ -173,15 +238,19 @@ export function WidgetDialog<W extends ProjectChart & { wide?: boolean }>({ titl
               </div>
             </fieldset>
           ))}
-          {w.filters.length < 8 && freeDims.length > 0 && (
+          {w.filters.length < 8 && freeDims.length + freeFields.length > 0 && (
             <FormField label="Ne garder qu’une partie" htmlFor="rep-filter">
-              <select id="rep-filter" value="" onChange={(e) => set({ filters: [...w.filters, { dim: e.target.value as ReportDim, keys: [] }] })}>
+              <select id="rep-filter" value="" onChange={(e) => {
+                const o = freeFields.find((x) => x.key === e.target.value);
+                set(o ? pickFilter(w, o) : { filters: [...w.filters, { dim: e.target.value as ReportDim, keys: [] }] });
+              }}>
                 <option value="">Choisir…</option>
                 {freeDims.map((d) => (
                   <option key={d} value={d}>
                     {REPORT_DIM_LABELS[d]}
                   </option>
                 ))}
+                {fieldGroup(freeFields)}
               </select>
             </FormField>
           )}

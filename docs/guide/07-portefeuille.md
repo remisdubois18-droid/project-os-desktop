@@ -153,7 +153,7 @@ Pour déplacer une carte :
 
 **Annuler**, dans le message qui suit, remet la carte à sa place. Deux autres gestes déplacent une carte :
 
-- Le menu **…** de la carte, ou un clic droit, puis **Déplacer vers…**.
+- Le menu **…** de la carte, puis **Déplacer vers…**. Ou un clic droit, puis **Changer le statut…**.
 - **Alt + flèche gauche** ou **Alt + flèche droite**, au clavier.
 
 ### Le calendrier de tous les projets
@@ -163,7 +163,10 @@ Choisissez **Mois**, **Semaine** ou **Liste**. Un même jour montre d’abord le
 Pour changer une date :
 
 1. Glissez l’élément sur un autre jour, ou sélectionnez-le et faites **Alt + flèche**. Il garde sa durée.
+   Pour changer sa durée, tirez un bord de la barre, ou faites **Alt + Maj + flèche**.
 2. Lisez la phrase sous la grille. Elle propose **Annuler**, et **Repousser les suivantes** si d’autres tâches ne suivent plus.
+
+Pour ajouter un élément, cliquez le « + » d’un jour ou glissez sur des jours vides. Choisissez le projet, puis tapez le titre.
 
 **+3 autres**, dans un jour chargé, ouvre la liste entière de ce jour. Les éléments sans date sont comptés au-dessus de la grille.
 
@@ -592,6 +595,14 @@ Pour passer d’un rapport à l’autre, cliquez son nom en haut de la page. Le 
 4. Choisissez **Ce que l’on compte**, puis **Ranger par**. L’aperçu suit chaque réglage.
 5. Cliquez **Ajouter**, puis **Terminer** pour revenir à la lecture.
 
+Pour compter avec vos propres champs :
+
+- **Ranger par** propose aussi les champs de vos projets, sous les choix habituels : par exemple **Service** ou **Lot**.
+- **Compter un champ…** donne la somme ou la moyenne d’un nombre, par exemple **Montant prévu**.
+- **Temps passé** paraît si la méthode d’un projet suit le temps. Il ne se range pas par personne.
+
+Exemples : les tickets par service, le temps passé par catégorie, le total du budget par lot.
+
 Glissez un encart pour le déplacer, tirez son coin pour l’étirer. Son menu **…** propose **Régler…** et **Retirer**. Un rapport a 20 encarts au plus. Il s’enregistre tout seul.
 **Annuler** (Ctrl + Z) défait le dernier geste, **Rétablir** (Ctrl + Y) le remet.
 
@@ -607,6 +618,9 @@ Après **Modifier**, d’autres réglages paraissent :
 
 - « Non filtré par : … » : cet encart ne tient pas compte du filtre cité.
 - Un montant dans une autre devise n’est pas converti. L’encart dit combien de lignes manquent.
+- Un champ compte dans tous les projets dont la méthode a le même. L’encart dit combien de projets ne l’ont pas.
+- « Non renseigné » réunit les éléments dont le champ est vide.
+- « Le champ … n’existe plus » : la méthode a changé. Ouvrez **Régler…** et choisissez un autre champ.
 
 ## Feuille de route
 
