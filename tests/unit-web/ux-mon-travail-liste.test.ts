@@ -93,6 +93,8 @@ let W: MyWork;
 vi.mock('../../src/renderer/api/hooks', () => ({
   useQuery: () => ({ data: { ...W, people: [] }, loading: false, error: null }),
 }));
+// La ligne des durées de conservation (D-1431) a ses propres essais.
+vi.mock('../../src/renderer/components/RetentionReminder', () => ({ RetentionLine: () => null }));
 vi.mock('../../src/renderer/components/toast', () => ({
   useToast: () => ({ success: () => undefined, error: () => undefined, info: () => undefined }),
 }));
