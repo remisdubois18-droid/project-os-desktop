@@ -11,6 +11,7 @@ import { WHOLE_DAYS, type DayHalves } from '../domain/day-halves';
 import { formatDateFr } from '../domain/dates';
 import { isMilestoneType, isPointMilestone } from '../domain/link-timing';
 import type { CsvTable } from './csv';
+import type { Interruption } from './mspdi-calendars';
 import { DEFAULT_WORK_TIME } from './planning-links';
 import { PLANNING_END_HEADER, PLANNING_START_HEADER } from './planning-return';
 
@@ -26,6 +27,8 @@ export interface PlanningMark {
   inactive?: true;
   /** Tâche qui occupe plus de place que sa durée : `taken` journées, `halved` une fois comptée en demi-journées (D-1368). */
   halfDays?: { days: number; taken: number; halved: number; from: string; to: string };
+  /** Tâche arrêtée puis reprise dans l'outil (D-1526) : `days` jours de travail en tout, arrêts exclus. */
+  interrupted?: Interruption & { days: number };
 }
 
 /** Tâche telle que les lectures de planning la donnent ; heures en `HH:MM`, absentes si le fichier n'en a pas. */
@@ -40,6 +43,7 @@ export interface MarkedTask {
   durationHours: number | null;
   /** Durée en temps écoulé (jours de 24 h) : jamais comparée à des jours de travail. */
   elapsed?: true | undefined;
+  interrupted?: Interruption | undefined;
 }
 
 /** Journée de travail du fichier ; à défaut, 8 h à 17 h avec une pause à midi. */
@@ -66,12 +70,14 @@ export function planningMark(t: MarkedTask, day: PlanningDay = {}): PlanningMark
   const lasting = milestone && days !== null && days > 0;
   const at = minutesOf(t.startTime);
   const till = minutesOf(t.finishTime);
-  const half = t.summary || milestone || t.elapsed || !days ? null : placeOf(t, days, day, perDay);
+  const interrupted = t.interrupted && days && !t.summary && !milestone ? { days, ...t.interrupted } : null;
+  const half = t.summary || milestone || t.elapsed || !days || interrupted ? null : placeOf(t, days, day, perDay);
   const mark: PlanningMark = {
     ...(milestone && !lasting ? { milestone: true, ...(at !== null && at < NOON && (till === null || till < NOON) ? { morning: true as const } : {}) } : {}),
     ...(lasting ? { milestoneDays: days } : {}),
     ...(t.inactive ? { inactive: true } : {}),
     ...(half && days && half.taken > Math.ceil(days - 0.01) ? { halfDays: { days, taken: half.taken, halved: half.taken - (half.halves.start ? 0.5 : 0) - (half.halves.end ? 0.5 : 0), from: t.startTime!, to: t.finishTime! } } : {}),
+    ...(interrupted ? { interrupted } : {}),
   };
   return Object.keys(mark).length ? mark : null;
 }
@@ -189,6 +195,14 @@ interface MarkedRow {
 
 const KEPT = new Set(['create', 'update', 'unchanged']);
 
+/** Tâche interrompue dans le fichier (D-1526) : où, combien elle dure, et ce qu'en fait Project OS. */
+function interruptedText(x: NonNullable<PlanningMark['interrupted']>, start: string, end: string): string {
+  const stops = (x.stops ?? []).map((s) => (s.from === s.to ? `le ${formatDateFr(s.from)}` : `du ${formatDateFr(s.from)} au ${formatDateFr(s.to)}`));
+  const shown = stops.length > 3 ? `${stops.slice(0, 2).join(', ')} et ${stops.length - 2} autres fois` : stops.length > 1 ? `${stops.slice(0, -1).join(', ')} et ${stops.at(-1)}` : stops[0];
+  const said = `Tâche interrompue dans le fichier${shown ? ` ${shown}` : ''} : elle y dure ${daysText(x.days)}${shown || !x.taken ? '' : `, sur une période de ${daysText(x.taken)} de travail`}.`;
+  return `${said} Project OS la reprend d’un seul tenant, du ${formatDateFr(start)} au ${formatDateFr(end)}.`;
+}
+
 /** Avertissements des lignes gardées sur ce que les journées (ou les demi-journées, reprises avec les dates imposées) changent à leur tâche. */
 export function warnWholeDays(rows: readonly MarkedRow[], table: CsvTable, withLinks: boolean): void {
   const marks = table.planningMarks;
@@ -205,6 +219,7 @@ export function warnWholeDays(rows: readonly MarkedRow[], table: CsvTable, withL
     if (mark?.milestone && !row.point) return warn(row, 'Jalon dans le fichier : repris comme une tâche d’un jour. La tâche qui le suit commencera le jour de travail suivant.');
     if (mark?.milestoneDays) warn(row, `Marquée « Jalon » dans le fichier, mais elle dure ${daysText(mark.milestoneDays)} : reprise comme une tâche.`);
     if (row.point) return;
+    if (mark?.interrupted) warn(row, interruptedText(mark.interrupted, day(i, startAt), day(i, endAt)));
     if (mark?.halfDays) {
       const h = mark.halfDays;
       const taken = row.halves ? h.halved : h.taken;

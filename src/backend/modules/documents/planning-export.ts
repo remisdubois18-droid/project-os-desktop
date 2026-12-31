@@ -56,7 +56,7 @@ export async function exportPlanningPdf(ctx: ModuleContext, d: Documents, p: Api
 /**
  * Export du planning d'un projet vers Microsoft Project (XML de projet ; D-337) : `documents.exportProjectPlanXml`. Lecture seule sous les droits du
  * compte (`ctx.app.call`) : projet et vue, éléments de la vue, dépendances du projet, jours de l'équipe (`workcal.get`, facultatif : sans lui, aucune
- * durée écrite), comparaison à la référence choisie (`baselines.compare`, seulement si `baselineId`). Modèle par la règle pure `planningToMspdi`, texte
+ * durée écrite), parts de la charge (`resources.project`, D-1527), comparaison à la référence choisie (`baselines.compare`, seulement si `baselineId`). Modèle par la règle pure `planningToMspdi`, texte
  * par `mspdiXml`, **relu par la lecture unique de l'import** avant toute écriture (un fichier qu'elle ne relit pas n'est jamais écrit).
  */
 export async function exportProjectPlanXml(ctx: ModuleContext, p: ApiParams<'documents.exportProjectPlanXml'>): Promise<ApiResult<'documents.exportProjectPlanXml'>> {
@@ -81,7 +81,9 @@ export async function exportProjectPlanXml(ctx: ModuleContext, p: ApiParams<'doc
     calendar = null;
   }
   const reference = p.baselineId ? referenceSpans(await ctx.app.call('baselines.compare', { projectId: p.projectId, baselineId: p.baselineId, typeKeys: view.typeKeys }), projectItems) : null;
-  const plan = planningToMspdi({ def, viewItems, projectItems, links, calendar, reference, today: toIsoDate(new Date(session.now())) });
+  const shared = await ctx.app.call('resources.project', { projectId: p.projectId, cancelled: true });
+  const parts = new Map(shared.items.flatMap((i) => (i.parts.length ? [[i.itemId, i.parts] as const] : [])));
+  const plan = planningToMspdi({ def, viewItems, projectItems, links, calendar, reference, parts, today: toIsoDate(new Date(session.now())) });
   if (plan.tasks.length === 0) throw new PosError('VALIDATION', 'Aucune tâche datée à exporter.');
   const xml = mspdiXml({ name: `${portableFileName(detail.project.name, 'Planning', 120)}.xml`, title: detail.project.name, tasks: plan.tasks, resources: plan.resources, startDate: plan.startDate, calendar: plan.calendar });
   // Relecture par la lecture de l'import : le fichier écrit est celui que Project OS sait relire, tâche pour tâche.

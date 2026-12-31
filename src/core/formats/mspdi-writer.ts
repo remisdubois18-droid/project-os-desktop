@@ -6,7 +6,7 @@
  *
  * Écrit : nom et titre ; tâches (UID, N°, nom, niveau et numéro hiérarchiques, WBS, début, fin, durée, jalon,
  * récapitulative, % achevé, notes, prédécesseurs avec leur type) ; ressources (UID, N°, nom, initiales, groupe, adresse) ;
- * affectations (par le nom des ressources de chaque tâche). Choix réversibles, à revoir : début à 08:00 et fin à 17:00
+ * affectations (par le nom des ressources de chaque tâche, avec la part de chacune sur une tâche partagée, D-1527). Choix réversibles, à revoir : début à 08:00 et fin à 17:00
  * (les dates lues n'ont pas d'heure) ; UID non numériques, nuls ou en double (dès le second) renumérotés, un lien
  * vers un UID en double visant sa première occurrence ; éléments dans l'ordre du schéma (`WBS` avant `OutlineNumber`).
  * D-337 (échange de l'avancement avec Microsoft Project) : écrit aussi le début et la fin réels (`ActualStart` à 08:00, `ActualFinish` à 17:00),
@@ -71,6 +71,13 @@ function constraintXml(t: MspdiWriteTask, taskCalendar = ''): string {
   const onEnd = c.type === 'fnet' || c.type === 'fnlt' || c.type === 'mfo';
   const time = onEnd ? (c.date === t.finish && c.type !== 'fnlt' ? finishTime(t) : '17:00:00') : c.date === t.start ? startTime(t) : '08:00:00';
   return `<ConstraintType>${constraintCode(c.type)}</ConstraintType>${taskCalendar}${c.date ? `<ConstraintDate>${c.date}T${time}</ConstraintDate>` : ''}`;
+}
+
+/** Part du temps d'une personne sur une tâche partagée (D-1527 ; 1 : tout son temps) ; rien pour une tâche tenue par une seule personne à plein temps. */
+function unitsXml(t: MspdiWriteTask, name: string): string {
+  const people = (t.assignments ?? []).filter((a) => !a.thing);
+  const units = people.find((a) => a.name === name)?.units ?? null;
+  return units === null || (people.length === 1 && units === 1) ? '' : `<Units>${Math.round(units * 10000) / 10000}</Units>`;
 }
 
 /** Numéro du type de lien ; type inconnu : fin → début (FS), comme la lecture de R. */
@@ -150,7 +157,7 @@ export function mspdiXml(p: Pick<MspdiProject, 'name' | 'title' | 'resources'> &
   const assignments = p.tasks.flatMap((t, k) =>
     [...new Set(t.resourceNames)]
       .filter((name) => resByName.has(name))
-      .map((name) => `<Assignment><UID>${++n}</UID><TaskUID>${taskUidAt(k)}</TaskUID><ResourceUID>${resByName.get(name)}</ResourceUID></Assignment>`),
+      .map((name) => `<Assignment><UID>${++n}</UID><TaskUID>${taskUidAt(k)}</TaskUID><ResourceUID>${resByName.get(name)}</ResourceUID>${unitsXml(t, name)}</Assignment>`),
   );
   return (
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Project xmlns="${NS}">` +

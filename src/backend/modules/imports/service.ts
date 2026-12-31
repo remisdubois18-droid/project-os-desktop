@@ -32,6 +32,7 @@ import { WHOLE_DAYS } from '../../../core/domain/day-halves';
 import { schedulingOf } from '../../../core/domain/task-constraint';
 import { plural } from '../../../core/domain/text';
 import { groupDocumentVersions, normalizeLabel, reportCsv, externalMatchNote } from '../../../core/imports';
+import type { SharesChange } from '../../../core/resources';
 import { liveEvent } from '../../workspace/aside-events';
 import { keepContent } from '../../workspace/keep-content';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
@@ -232,6 +233,13 @@ export class ImportService extends ImportSources {
         throw new PosError('CONFLICT', `La ligne ${row.line} ne peut plus être importée (${errorMessages(e).join(' ; ')}) : rien n’a été importé. Relancez l’aperçu.`);
       }
     }
+    // D-1525 : partages de la charge, d'un seul coup ; deux lignes d'un même élément : la dernière l'emporte.
+    const shared = new Map([...results.values()].flatMap((r) => (r.shares ? [[r.item.id, r] as const] : [])));
+    const changes = shared.size ? this.shares().set(projectId, new Map([...shared].map(([id, r]) => [id, r.shares!])), batchId) : new Map<string, SharesChange>();
+    for (const [id, change] of changes) {
+      const { before } = shared.get(id)!;
+      if (before) before.shares = change;
+    }
     const outcomes: RowRecord[] = p.rows.map((row) => {
       const applied = results.get(row.index);
       const refused = notApplied.get(row.index);
@@ -400,6 +408,9 @@ export class ImportService extends ImportSources {
         if (scheduling && !constraintRefused && jsonEqual(schedulingOf(now), scheduling.after)) this.s.items.setScheduling({ id: itemId, ...scheduling.before, halves: scheduling.before.halves ?? WHOLE_DAYS, pauses, correlationId: id });
         if (progress && !progressRefused && jsonEqual(progressOf(now), progress.after)) this.s.items.setProgress({ id: itemId, ...progress.before, correlationId: id });
       }
+      // Partages de la charge (D-1525), si la personne peut encore les changer.
+      const shares = new Map(written.flatMap(({ id: itemId, before }) => (before.shares ? [[itemId, before.shares] as const] : [])));
+      if (shares.size && this.mayShare(b.project_id)) this.shares().undo(b.project_id, shares, id);
       const reference = this.s.baselines.removeImported({ projectId: b.project_id, label: referenceLabel(b.file_name), capturedAt: b.created_at });
       this.s.db.run('UPDATE import_batches SET reverted_at = ?, reverted_by = ?, revert_reason = ? WHERE id = ?', at, this.s.actor.name, reason.trim(), id);
       this.s.record({

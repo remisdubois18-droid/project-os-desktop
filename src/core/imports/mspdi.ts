@@ -9,13 +9,15 @@
  * heures, jalon, récapitulative, % achevé, notes, prédécesseurs avec leur décalage) ; D-337 : début et fin réels, début et
  * fin de la référence n° 0 (`Baseline` de numéro 0, le « planning de référence » de Microsoft Project) ; D-559 : élément de Project OS d'où vient la
  * tâche (champs texte personnalisés de notre export) ; D-1236 : heures de début et de fin, tâche désactivée (`Active`) ; ressources (nom, initiales, groupe, courriel) ;
- * affectations (noms des ressources de chaque tâche). La tâche récapitulative du projet (`UID` 0) et les tâches
- * vides (`IsNull`) ne sont pas des lignes. Rien n'est calculé au-delà du fichier (aucun calendrier appliqué).
+ * affectations (ressources de chaque tâche, avec leur part, D-1525) ; tâche arrêtée puis reprise (D-1526). La tâche récapitulative du projet (`UID` 0) et les tâches
+ * vides (`IsNull`) ne sont pas des lignes. Rien n'est calculé au-delà du fichier
+ * (ses calendriers ne servent qu'à reconnaître une tâche interrompue).
  */
 import { elements, firstElement, innerText, parseXml, rawDepthExceeds, rawElementsExceed, rootElement, XmlError, type XmlElement } from '../documents/xml';
 import { plural } from '../domain/text';
 import type { CsvIssue, CsvTable } from './csv';
 import { DEFAULT_WORK_TIME, dependencyTypeOf, validMinutesPerDay, type PlanningTaskLinks } from './planning-links';
+import { interruptionReader, type Interruption } from './mspdi-calendars';
 import { fileHalves, planningMark, type PlanningMark } from './planning-marks';
 import type { DayHalves } from '../domain/day-halves';
 import type { TaskScheduling } from '../domain/task-constraint';
@@ -23,6 +25,7 @@ import { pausesFromCode } from '../domain/task-pauses';
 import { constraintFromFile } from './scheduling';
 import { PLANNING_END_HEADER, PLANNING_PERSON_HEADER, PLANNING_START_HEADER, PROJECT_OS_FIELDS, type PlanningItemOrigin } from './planning-return';
 import { clipValue, joinBounded, PLANNING_LIMITS, quoteShort, valueCutMessage, type PlanningLimits } from './mpx';
+import { taskPeople, type TaskAssignment, type TaskPeople } from './several-people';
 
 export interface MspdiTask {
   uid: string;
@@ -48,6 +51,8 @@ export interface MspdiTask {
    */
   predecessors: { uid: string; type: string; lagDays?: number; lagUnread?: true; typeUnknown?: string }[];
   resourceNames: string[];
+  /** D-1525 : ressources affectées, avec leur part ; absent : le fichier ne donne que leurs noms. */
+  assignments?: TaskAssignment[];
   /** D-337 : début et fin réels (`ActualStart`, `ActualFinish`) ; `null` ou absent : non commencée, non finie. */
   actualStart?: string | null;
   actualFinish?: string | null;
@@ -65,6 +70,8 @@ export interface MspdiTask {
   inactive?: true;
   /** D-1236 : durée en temps écoulé (jours de 24 h), à ne pas compter en jours de travail. */
   elapsed?: true;
+  /** D-1526 : tâche arrêtée puis reprise dans l'outil. */
+  interrupted?: Interruption;
 }
 
 export interface MspdiResource {
@@ -115,6 +122,7 @@ const dateOf = (v: string) => (/^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : n
 const timeOf = (v: string) => /^(?:\d{4}-\d{2}-\d{2}T)?(\d{2}:\d{2})/.exec(v)?.[1];
 /** Durées en temps écoulé (`DurationFormat` ; au-delà de 32 : la même unité, estimée). */
 const ELAPSED_FORMATS = new Set(['4', '6', '8', '10', '12', '20', '36', '38', '40', '42', '44', '52']);
+const minutesOf = (time: string | undefined) => (time ? Number(time.slice(0, 2)) * 60 + Number(time.slice(3)) : undefined);
 const numOf = (v: string) => (v !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
 
 /**
@@ -193,16 +201,23 @@ function readProject(root: XmlElement, out: MspdiProject, limits: Readonly<Plann
     out.resources.push({ uid, id: textC(r, 'ID', atR), name, initials: textC(r, 'Initials', atR), group: textC(r, 'Group', atR), email: textC(r, 'EmailAddress', atR) });
   }
   const resourceName = new Map(out.resources.map((r) => [r.uid, r.name]));
-  const assigned = new Map<string, Set<string>>();
+  // Un matériel (type 0) ou un coût n'est pas une personne (D-1525) ; sans type, la ressource en est une.
+  const about = new Map(resources.map((r) => [text(r, 'UID'), { thing: !['', '1'].includes(text(r, 'Type')) || text(r, 'IsCostResource') === '1', calendar: text(r, 'CalendarUID') }]));
+  const assignmentsOf = new Map<string, XmlElement[]>();
   for (const a of elements(firstElement(root, 'Assignments') ?? root, 'Assignment')) {
     const task = text(a, 'TaskUID');
-    const res = text(a, 'ResourceUID');
-    const name = resourceName.get(res);
-    if (!task || !name) continue; // affectation sans ressource (UID -65535) : aucune ressource nommée
-    const set = assigned.get(task) ?? new Set<string>();
-    set.add(name);
-    assigned.set(task, set);
+    const known = task ? assignmentsOf.get(task) : undefined;
+    if (known) known.push(a);
+    else if (task) assignmentsOf.set(task, [a]);
   }
+  /** Affectations nommées d'une tâche ; sans ressource (UID -65535), il n'y a personne à nommer. */
+  const assigned = (uid: string): TaskAssignment[] =>
+    (assignmentsOf.get(uid) ?? []).flatMap((a) => {
+      const res = text(a, 'ResourceUID');
+      const name = resourceName.get(res);
+      return name ? [{ name, thing: about.get(res)?.thing === true, units: numOf(text(a, 'Units')), work: isoDurationHours(text(a, 'Work')) }] : [];
+    });
+  const interruption = interruptionReader(root, out.minutesPerDay ?? DEFAULT_WORK_TIME.minutesPerDay, { opens: minutesOf(out.dayStart) ?? 480, closes: minutesOf(out.dayEnd) ?? 1020 });
   const originOf = originReader(root);
   for (const t of elements(firstElement(root, 'Tasks') ?? root, 'Task')) {
     const uid = text(t, 'UID');
@@ -213,6 +228,19 @@ function readProject(root: XmlElement, out: MspdiProject, limits: Readonly<Plann
       break;
     }
     const duration = text(t, 'Duration');
+    const assignments = assigned(uid);
+    const elapsed = ELAPSED_FORMATS.has(text(t, 'DurationFormat'));
+    const plain = !elapsed && text(t, 'Milestone') !== '1' && text(t, 'Summary') !== '1';
+    const interrupted = plain
+      ? interruption({
+          start: text(t, 'Start'),
+          finish: text(t, 'Finish'),
+          durationMinutes: (isoDurationHours(duration) ?? 0) * 60,
+          calendar: text(t, 'CalendarUID'),
+          resourceCalendars: (assignmentsOf.get(uid) ?? []).map((a) => about.get(text(a, 'ResourceUID'))?.calendar ?? ''),
+          assignments: assignmentsOf.get(uid) ?? [],
+        })
+      : null;
     out.tasks.push({
       uid,
       id: textC(t, 'ID', at),
@@ -234,25 +262,27 @@ function readProject(root: XmlElement, out: MspdiProject, limits: Readonly<Plann
           return { uid: text(l, 'PredecessorUID'), type: type ?? 'FS', ...(type ? {} : { typeUnknown: code.slice(0, 20) }), ...lagOf(l, out.minutesPerDay ?? DEFAULT_WORK_TIME.minutesPerDay) };
         })
         .filter((l) => l.uid),
-      resourceNames: [...(assigned.get(uid) ?? [])],
+      resourceNames: [...new Set(assignments.map((a) => a.name))],
+      ...(assignments.length ? { assignments } : {}),
       actualStart: dateOf(text(t, 'ActualStart')),
       actualFinish: dateOf(text(t, 'ActualFinish')),
       ...baselineOf(t),
       ...schedulingRead(t),
       ...originOf(t),
       ...hoursOf(t),
+      ...(elapsed ? { elapsed: true as const } : {}),
+      ...(interrupted ? { interrupted } : {}),
     });
   }
 }
 
-/** D-1236 : heures du début et de la fin, durée en temps écoulé et tâche désactivée ; rien de ce que le fichier ne dit pas. */
-function hoursOf(t: XmlElement): Pick<MspdiTask, 'startTime' | 'finishTime' | 'inactive' | 'elapsed'> {
+/** D-1236 : heures du début et de la fin, tâche désactivée ; rien de ce que le fichier ne dit pas. */
+function hoursOf(t: XmlElement): Pick<MspdiTask, 'startTime' | 'finishTime' | 'inactive'> {
   const [startTime, finishTime] = [timeOf(text(t, 'Start')), timeOf(text(t, 'Finish'))];
   return {
     ...(startTime ? { startTime } : {}),
     ...(finishTime ? { finishTime } : {}),
     ...(text(t, 'Active') === '0' ? { inactive: true } : {}),
-    ...(ELAPSED_FORMATS.has(text(t, 'DurationFormat')) ? { elapsed: true } : {}),
   };
 }
 
@@ -333,6 +363,7 @@ export function mspdiTaskTable(p: MspdiProject, limits: Readonly<PlanningLimits>
   const planningOrigins: (PlanningItemOrigin | null)[] = [];
   const planningMarks: (PlanningMark | null)[] = [];
   const planningHalves: (DayHalves | null)[] = [];
+  const people: (TaskPeople | null)[] = [];
   const day = { start: p.dayStart, end: p.dayEnd, minutesPerDay: p.minutesPerDay };
   for (const [i, t] of p.tasks.entries()) {
     const line = i + 1;
@@ -376,6 +407,7 @@ export function mspdiTaskTable(p: MspdiProject, limits: Readonly<PlanningLimits>
     planningOrigins.push(t.origin ?? null);
     planningMarks.push(planningMark(t, day));
     planningHalves.push(fileHalves(t, day));
+    people.push(taskPeople(t.assignments ?? t.resourceNames.map((name) => ({ name, thing: false, units: null, work: null }))));
     planningLinks.push({
       key: t.uid,
       predecessors: t.predecessors.map((l) => ({
@@ -386,7 +418,8 @@ export function mspdiTaskTable(p: MspdiProject, limits: Readonly<PlanningLimits>
       })),
     });
   }
-  return { headers: [...MSPDI_TASK_HEADERS], headerLine: 0, rows, emptyLines: 0, issues, planningLinks, ...(planningScheduling.some(Boolean) ? { planningScheduling } : {}), ...(planningOrigins.some(Boolean) ? { planningOrigins } : {}), ...(planningMarks.some(Boolean) ? { planningMarks } : {}), ...(planningHalves.some(Boolean) ? { planningHalves } : {}) };
+  const planningPeople = { column: MSPDI_TASK_HEADERS.indexOf(PLANNING_PERSON_HEADER), tasks: people };
+  return { headers: [...MSPDI_TASK_HEADERS], headerLine: 0, rows, emptyLines: 0, issues, planningLinks, planningPeople, ...(planningScheduling.some(Boolean) ? { planningScheduling } : {}), ...(planningOrigins.some(Boolean) ? { planningOrigins } : {}), ...(planningMarks.some(Boolean) ? { planningMarks } : {}), ...(planningHalves.some(Boolean) ? { planningHalves } : {}) };
 }
 
 /** Tableau des ressources (une ressource = une ligne). */
