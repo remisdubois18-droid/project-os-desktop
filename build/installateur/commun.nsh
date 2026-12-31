@@ -22,6 +22,14 @@ Var posHeldName ; dossier tenu ; posHeld : son identifiant ; posHeldOk : "1" s'i
 Var posHeld
 Var posHeldOk
 
+; Dossiers de travail d'une installation, dans celui du programme donc sur le même disque : y prendre ou y ranger un fichier n'est qu'un
+; changement de nom (D-1451). Des noms qu'une personne ne donnerait pas : un reste est effacé par l'installation ou le retrait suivant.
+!define POS_NEW "~pos-neuf"   ; la nouvelle version, copiée et contrôlée avant de toucher à l'ancienne
+!define POS_OLD "~pos-avant"  ; l'ancienne, le temps de l'échange : s'il est encore là, l'échange n'a pas abouti, et elle est à remettre
+!define POS_DONE "~pos-fini"  ; dossier vide posé quand la nouvelle est en place et inscrite : ${POS_OLD} n'est plus qu'un reste à effacer
+!define POS_FORMER "AncienDossier" ; valeur du registre : l'ancien dossier, après un changement de dossier, tant qu'il n'est pas vidé
+!define POS_WORK_LONG 11      ; caractères de plus qu'ils ajoutent à un chemin, barre comprise
+
 ; Lit une ligne de $R9 : $R6 = F, D ou "" à la fin ; $R7 = taille ; $R8 = chemin.
 Function ${POS_UN}posNextLine
   FileRead $R9 $R5
@@ -79,7 +87,8 @@ Function ${POS_UN}posRelease
 FunctionEnd
 
 ; Range à part (dans $posAside) les fichiers de $posList qui sont dans $posFolder. Un fichier retenu par un autre logiciel : tout est
-; remis en place et $posProblem le nomme. Les dossiers restent, jusqu'à posRemoveListed.
+; remis en place et $posProblem le nomme. Les dossiers restent, jusqu'à posRemoveListed. Un fichier que posHold refuse reste aussi, sans être
+; nommé : l'installateur regarde ensuite si la place est libre (posCheckRoom).
 Function ${POS_UN}posMoveOut
   StrCpy $posProblem ""
   SetOutPath $TEMP
@@ -110,6 +119,9 @@ Function ${POS_UN}posMoveOut
         ${If} ${Errors}
         ${OrIf} ${FileExists} "$posFolder\$R8"
           StrCpy $posProblem "$posFolder\$R8"
+          ${If} ${FileExists} "$posFolder\$R8" ; l'original est là : sa copie ne sert à rien
+            Delete "$posAside\$R8"
+          ${EndIf}
           ${ExitDo}
         ${EndIf}
       ${EndIf}
@@ -123,29 +135,40 @@ Function ${POS_UN}posMoveOut
   ClearErrors
 FunctionEnd
 
-; Remet à leur place les fichiers rangés dans $posAside. $posBroken nomme le premier qui n'a pas pu l'être ("" : tout est revenu).
+; Met dans $posFolder les fichiers rangés dans $posAside. $posBroken nomme le premier qui n'a pas pu y aller ("" : ils y sont tous).
 Function ${POS_UN}posMoveBack
   StrCpy $posBroken ""
+  StrCpy $R4 0 ; lignes lues
+  StrCpy $R5 0
+  Push $R5     ; attentes, pour tous les fichiers ensemble
   FileOpen $R9 $posList r
   ${Do}
     Call ${POS_UN}posNextLine
     ${If} $R6 == ""
       ${ExitDo}
     ${EndIf}
+    StrCpy $R4 1
     ${If} $R6 == "F"
     ${AndIf} ${FileExists} "$posAside\$R8"
-    ${AndIfNot} ${FileExists} "$posFolder\$R8"
+    ${AndIf} "$posFolder\$R8" != $posProblem ; le fichier retenu par posMoveOut n'est pas parti : $posAside n'en a qu'une copie
+      ${If} ${FileExists} "$posFolder\$R8" ; place prise par autre chose
+        ${If} $posBroken == ""
+          StrCpy $posBroken "$posFolder\$R8"
+        ${EndIf}
+        ${Continue}
+      ${EndIf}
       Call ${POS_UN}posHold
-      StrCpy $R5 0
+      Pop $R5
       ${DoWhile} $posHeldOk == "1"
         Rename "$posAside\$R8" "$posFolder\$R8"
-        IntOp $R5 $R5 + 1
         ${If} ${FileExists} "$posFolder\$R8"
-        ${OrIf} $R5 > 20 ; un antivirus tient souvent quelques secondes un fichier qui vient de bouger
+        ${OrIf} $R5 >= 30 ; un antivirus tient souvent quelques secondes un fichier qui vient de bouger
           ${ExitDo}
         ${EndIf}
+        IntOp $R5 $R5 + 1
         Sleep 500
       ${Loop}
+      Push $R5
       ${If} $posBroken == ""
       ${AndIfNot} ${FileExists} "$posFolder\$R8"
         StrCpy $posBroken "$posFolder\$R8"
@@ -153,10 +176,16 @@ Function ${POS_UN}posMoveBack
     ${EndIf}
   ${Loop}
   FileClose $R9
+  Pop $R5
   Call ${POS_UN}posRelease
+  ${If} $R4 = 0 ; liste illisible : rien n'a bougé
+  ${AndIf} ${FileExists} "$posAside\*.*"
+    StrCpy $posBroken "$posAside"
+  ${EndIf}
   ClearErrors
 FunctionEnd
 
+!ifdef BUILD_UNINSTALLER ; l'installateur n'efface jamais une version en place : il l'échange
 ; Efface les fichiers de $posList dans $posFolder, puis ses dossiers seulement s'ils sont vides. $posProblem : premier fichier resté.
 Function ${POS_UN}posRemoveListed
   StrCpy $posProblem ""
@@ -185,6 +214,120 @@ Function ${POS_UN}posRemoveListed
   FileClose $R9
   Call ${POS_UN}posRelease
   RMDir "$posFolder"
+  ClearErrors
+FunctionEnd
+!endif
+
+; $R0 = "1" si le dossier $0 est sous Program Files, que Windows protège.
+Function ${POS_UN}posInPrograms
+  StrLen $R0 "$PROGRAMFILES64\"
+  StrCpy $R0 $0 $R0
+  ${If} $R0 != "$PROGRAMFILES64\"
+    StrLen $R0 "$PROGRAMFILES32\"
+    StrCpy $R0 $0 $R0
+    ${If} $R0 != "$PROGRAMFILES32\"
+      StrCpy $R0 "0"
+      Return
+    ${EndIf}
+  ${EndIf}
+  StrCpy $R0 "1"
+FunctionEnd
+
+; $1 = "" si le dossier $0, ou le dernier de son chemin qui existe déjà, est bien à cette place ; sinon l'endroit où mène un lien, ou « ? ».
+Function ${POS_UN}posRealPlace
+  Push $2
+  Push $3
+  StrCpy $2 $0
+  ${DoUntil} ${FileExists} "$2\*.*"
+    ${GetParent} "$2" $1
+    ${If} $1 == ""
+    ${OrIf} $1 == $2
+      ${ExitDo}
+    ${EndIf}
+    StrCpy $2 $1
+  ${Loop}
+  StrCpy $1 "?"
+  System::Call 'kernel32::CreateFileW(w r2, i 0, i 7, p 0, i 3, i 0x02000000, p 0) p .r3' ; FILE_FLAG_BACKUP_SEMANTICS (liens suivis)
+  ${If} $3 P<> -1
+    System::Call 'kernel32::GetFinalPathNameByHandleW(p r3, w .r1, i ${NSIS_MAX_STRLEN}, i 0) i .n'
+    System::Call 'kernel32::CloseHandle(p r3)'
+    System::Call 'kernel32::GetLongPathNameW(w r2, w .r2, i ${NSIS_MAX_STRLEN}) i .n'
+    ${If} $1 == "\\?\$2"
+      StrCpy $1 ""
+    ${Else}
+      StrCpy $1 $1 "" 4
+      ${If} $1 == ""
+        StrCpy $1 "?"
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
+  ClearErrors
+  Pop $3
+  Pop $2
+FunctionEnd
+
+; Efface dans $posFolder les restes d'une installation coupée net. Installation pour tous : seulement sous Program Files. L'installateur
+; n'efface une ancienne version rangée à part que si ${POS_DONE} le permet : sinon posRestoreCut la remet. Le désinstallateur efface tout.
+Function ${POS_UN}posDropWork
+  StrCpy $R0 "1"
+  ${If} $posSecure == "1"
+    Push $0
+    Push $1
+    StrCpy $0 $posFolder
+    Call ${POS_UN}posInPrograms
+    Call ${POS_UN}posRealPlace
+    ${If} $1 != ""
+      StrCpy $R0 "0"
+    ${EndIf}
+    Pop $1
+    Pop $0
+  ${EndIf}
+  ${If} $R0 == "1"
+    RMDir /r "$posFolder\${POS_NEW}"
+    !ifndef BUILD_UNINSTALLER
+      ${If} ${FileExists} "$posFolder\${POS_DONE}\*.*"
+    !endif
+        RMDir /r "$posFolder\${POS_OLD}"
+        ${IfNot} ${FileExists} "$posFolder\${POS_OLD}\*.*"
+          RMDir /r "$posFolder\${POS_DONE}"
+        ${EndIf}
+    !ifndef BUILD_UNINSTALLER
+      ${EndIf}
+    !endif
+  ${EndIf}
+  ClearErrors
+FunctionEnd
+
+; Changement de dossier : efface dans l'ancien ce qu'une coupure y a laissé. Son adresse reste inscrite jusque-là.
+Function ${POS_UN}posDropFormer
+  ReadRegStr $0 SHELL_CONTEXT "${INSTALL_REGISTRY_KEY}" "${POS_FORMER}"
+  ReadRegStr $1 SHELL_CONTEXT "${INSTALL_REGISTRY_KEY}" InstallLocation
+  ${If} $0 != ""
+    ${If} $0 != $1 ; sinon le programme y est encore, ou y est revenu
+      StrCpy $posFolder $0
+      ${If} ${FileExists} "$posFolder\${POS_OLD}\*.*"
+      ${OrIf} ${FileExists} "$posFolder\${POS_DONE}\*.*"
+        CreateDirectory "$posFolder\${POS_DONE}"
+        Call ${POS_UN}posDropWork
+        File "/oname=$PLUGINSDIR\fichiers.txt" "${BUILD_RESOURCES_DIR}\installateur-genere\fichiers.txt"
+        FileOpen $R9 "$PLUGINSDIR\fichiers.txt" r
+        ${Do}
+          Call ${POS_UN}posNextLine
+          ${If} $R6 == ""
+            ${ExitDo}
+          ${ElseIf} $R6 == "D"
+            RMDir "$posFolder\$R8" ; vide, sinon il reste
+          ${EndIf}
+        ${Loop}
+        FileClose $R9
+      ${EndIf}
+      RMDir "$posFolder"
+    ${EndIf}
+    ${If} $0 == $1
+    ${OrIfNot} ${FileExists} "$0\${POS_DONE}\*.*" ; retiré par posDropWork quand plus rien ne reste
+      DeleteRegValue SHELL_CONTEXT "${INSTALL_REGISTRY_KEY}" "${POS_FORMER}"
+    ${EndIf}
+  ${EndIf}
   ClearErrors
 FunctionEnd
 
