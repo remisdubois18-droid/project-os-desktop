@@ -13,7 +13,7 @@ import { findState, findType, findWorkflow } from '../domain/method-model';
 import { roundAmount } from '../finance/format';
 import type { Vat } from '../vat';
 import { invoicePay, raisedFields, writtenPay, writtenPayment } from './invoice-pay';
-import { installmentsOf, installmentsText, LAST_PAYMENT_FIELD, PAYMENTS_FIELD, withoutRepeat, withRepeat } from './payments';
+import { installmentsOf, LAST_PAYMENT_FIELD, lastPaymentText, PAYMENTS_FIELD, withoutLast, withoutRepeat, withRepeat } from './payments';
 
 export type GestureCall = <M extends 'items.get' | 'items.create' | 'items.update' | 'items.transition' | 'items.availableTransitions' | 'links.create'>(method: M, params: ApiParams<M>) => Promise<ApiResult<M>>;
 
@@ -165,7 +165,8 @@ export async function payInvoice(call: GestureCall, def: MethodDefinition, cfg: 
   if (leftOf(cfg, item.fields, vat) !== left) throw new PosError('CONFLICT', CHANGED);
   // Augmentée après son dernier paiement : il devient un paiement partiel, et le reste payé aujourd'hui prend sa place (D-1455).
   const raised = raisedFields(cfg, item.fields, vat);
-  return fillAndClose(call, def, item, { ...values([[cfg.paymentDateField, date]]), ...(raised ? { [PAYMENTS_FIELD]: raised[PAYMENTS_FIELD]! } : {}), ...(left !== null && left > 0 ? { [LAST_PAYMENT_FIELD]: installmentsText([writtenPayment(cfg, item.fields, vat, { date, amount: left })]) } : {}) });
+  const parts = (raised ?? withoutRepeat(item.fields))[PAYMENTS_FIELD] ?? null;
+  return fillAndClose(call, def, item, { ...values([[cfg.paymentDateField, date]]), ...(parts !== (item.fields[PAYMENTS_FIELD] ?? null) ? { [PAYMENTS_FIELD]: parts } : {}), ...(left !== null && left > 0 ? { [LAST_PAYMENT_FIELD]: lastPaymentText(item.fields, raised !== null, writtenPayment(cfg, item.fields, vat, { date, amount: left })) } : {}) });
 }
 
 /** Une partie de la facture est payée (D-818) : elle s'ajoute aux paiements partiels, le statut ne change pas. */
@@ -174,7 +175,7 @@ export async function payPart(call: GestureCall, cfg: ProcurementPieceTypeConfig
   if (leftOf(cfg, item.fields, vat) !== left) throw new PosError('CONFLICT', CHANGED);
   if (left === null || roundAmount(payment.amount) >= left) throw new PosError('VALIDATION', 'Cette somme n’est pas une partie de ce qui reste à payer.');
   const part = writtenPayment(cfg, item.fields, vat, { ...payment, amount: roundAmount(payment.amount) });
-  return call('items.update', { id: item.id, rev: item.rev, fields: { [PAYMENTS_FIELD]: withRepeat(item.fields, paidDateOf(cfg, item.fields), part) } });
+  return call('items.update', { id: item.id, rev: item.rev, fields: { [PAYMENTS_FIELD]: withRepeat(item.fields, paidDateOf(cfg, item.fields), [...installmentsOf(withoutRepeat(item.fields)), part]) } });
 }
 
 /**
@@ -182,12 +183,19 @@ export async function payPart(call: GestureCall, cfg: ProcurementPieceTypeConfig
  * une facture annulée n'a plus ce passage, il se retire donc avec `removeLast`.
  */
 export async function removePart(call: GestureCall, cfg: ProcurementPieceTypeConfig, item: Pick<Item, 'id' | 'rev' | 'fields'>, payment: ProcurementInstallment, vat: Vat | null = null): Promise<Item> {
-  const list = installmentsOf(withoutRepeat(item.fields, paidDateOf(cfg, item.fields)));
+  const list = installmentsOf(withoutRepeat(item.fields));
   // Même ordre que la liste écrite : la place trouvée vaut pour les deux.
   const at = writtenPay(cfg, item.fields, vat).installments.findIndex((p) => p.date === payment.date && p.amount === payment.amount);
   if (at < 0) throw new PosError('CONFLICT', 'Ce paiement n’est plus dans la facture.');
-  return call('items.update', { id: item.id, rev: item.rev, fields: { [PAYMENTS_FIELD]: installmentsText(list.toSpliced(at, 1)) } });
+  // Une facture augmentée garde la recopie de son dernier paiement, au cas où un collègue finit de la payer (`withRepeat`).
+  const last = raisedFields(cfg, item.fields, vat) ? paidDateOf(cfg, item.fields) : null;
+  return call('items.update', { id: item.id, rev: item.rev, fields: { [PAYMENTS_FIELD]: withRepeat(item.fields, last, list.toSpliced(at, 1)) } });
 }
 
-/** Retire le dernier paiement d'une facture annulée, quand l'argent est revenu : sa date se vide, et sa somme avec elle (`withLastPayment`). */
-export const removeLast = (call: GestureCall, cfg: ProcurementPieceTypeConfig, item: Pick<Item, 'id' | 'rev'>): Promise<Item> => call('items.update', { id: item.id, rev: item.rev, fields: { [cfg.paymentDateField!]: null } });
+/** Retire le dernier paiement d'une facture annulée, quand l'argent est revenu : sa date et sa somme. */
+export function removeLast(call: GestureCall, cfg: ProcurementPieceTypeConfig, item: Pick<Item, 'id' | 'rev' | 'fields'>): Promise<Item> {
+  const kept = withoutLast(item.fields);
+  const fields: FieldValues = { [cfg.paymentDateField!]: null };
+  for (const key of [LAST_PAYMENT_FIELD, PAYMENTS_FIELD]) if ((kept[key] ?? null) !== (item.fields[key] ?? null)) fields[key] = kept[key] ?? null;
+  return call('items.update', { id: item.id, rev: item.rev, fields });
+}

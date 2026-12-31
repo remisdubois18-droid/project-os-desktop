@@ -1,6 +1,6 @@
 /**
  * Aucune donnée bancaire dans Project OS (D-1333) : retire d'un texte les IBAN et les RIB français. Un compte se reconnaît à sa longueur et à sa clé de
- * contrôle, seul, collé à un mot ou coupé par des séparateurs.
+ * contrôle, seul, collé à un mot, coupé par des séparateurs ou écrit avec ses libellés (« Banque… Guichet… Compte… Clé… »).
  *
  * Un texte ordinaire tombe juste une fois sur cent : « Commande 4500012086, livrée le 12/03/2027 » finit par « de 45… », comme un compte allemand
  * (D-1464). Dans le doute, la suite est retirée ; elle ne reste que si quelque chose montre qu'elle n'est pas un compte : la fin d'un mot, une date, un
@@ -38,6 +38,15 @@ const BANK_WORD = /(?:iban|rib|bic|swift|comptes?|banques?|bancaires?)$/i;
 const ORDINARY = /(?<!\d)(?:0[1-9]|[12]\d|3[01])(?:([/.-])(?:0[1-9]|1[0-2])\1(?:20)|\/(?:0[1-9]|1[0-2])\/)\d{2}(?!\d)|(?<!\d)20\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?!\d)|\d,\d|,\s/;
 const COMPANY_NUMBER = /\bSIRE[NT]\b[^\p{L}\p{N}]{0,4}(?:n[°ºo]?[^\p{L}\p{N}]{0,3})?$/iu;
 
+/** Libellés d'un relevé d'identité bancaire, écrits entre ses morceaux ; « de », « n° » et « code » les accompagnent. */
+const LABEL = /(?<!\p{L})(?:(?:code|n[°ºo]?|num[ée]ro|de|du|la)[^\p{L}\p{N}]{0,3})*(?:banques?|[ée]tablissement|guichet|agence|comptes?|cl[ée]|rib)(?!\p{L})/giu;
+/** Numéro de compte suivi de sa clé, quel que soit l'ordre du reste. */
+const LABELLED = /(?<!\p{L})compte[^\p{L}\p{N}]{0,6}(?:n[°ºo]?[^\p{L}\p{N}]{0,3})?[A-Z\d](?:[ .-]?[A-Z\d]){10}[^\p{L}\p{N}]{0,6}cl[ée](?:[^\p{L}\p{N}]{0,3}rib)?[^\p{L}\p{N}]{0,6}\d{2}(?!\d)/giu;
+/** Un libellé est bien entre les morceaux. */
+const LETTERED = /(?<!\p{L})(?:guichet|agence|compte|cl[ée])(?!\p{L})/iu;
+/** Entre deux morceaux d'un compte écrit avec ses libellés : une ligne ou une case de tableau. */
+const LABEL_GAP = 60;
+
 const mod97 = (digits: string): number => [...digits].reduce((rest, d) => (rest * 10 + Number(d)) % 97, 0);
 const ibanOk = (x: string): boolean => /^[A-Z]{2}\d{2}/.test(x) && mod97((x.slice(4) + x.slice(0, 4)).replace(/[A-Z]/g, (c) => String(parseInt(c, 36)))) === 1;
 /** Les lettres d'un RIB valent 1 à 9, en recommençant à J et 2 à S. */
@@ -68,7 +77,7 @@ function ordinaryIban({ account, cuts, raw, before }: Found, form: RegExp): bool
   if (!inWord && BANK_NEAR.test(before)) return false;
   const lower = /\p{Ll}/u.test(raw[0]!);
   const keyApart = cuts.includes(4);
-  return (inWord && cuts.length > 0 && !keyApart) || ORDINARY.test(raw) || (lower && spaced && rest.length > 0 && !keyApart) || ((inWord || spaced) && !form.test(account));
+  return (inWord && rest.length > 0 && !keyApart) || ORDINARY.test(raw) || (lower && spaced && rest.length > 0 && !keyApart) || ((inWord || spaced) && !form.test(account));
 }
 
 function ordinaryRib({ cuts, raw, before }: Found): boolean {
@@ -77,10 +86,21 @@ function ordinaryRib({ cuts, raw, before }: Found): boolean {
 }
 
 export function withoutBankAccount(text: string): string {
+  const plain = withoutAccounts(text, false);
+  return withoutAccounts(plain, true).replace(LABELLED, '');
+}
+
+/** `labelled` : les libellés ne comptent pas, et seul un RIB coupé par eux est cherché. */
+function withoutAccounts(text: string, labelled: boolean): string {
+  const labels = labelled ? [...text.matchAll(LABEL)].map((m) => [m.index, m.index + m[0].length] as const) : [];
+  if (labelled && labels.length === 0) return text;
   // Caractères utiles et leur place ; une écriture pleine chasse compte comme la lettre ordinaire.
   const chars: string[] = [];
   const places: number[] = [];
+  let label = 0;
   for (let i = 0; i < text.length; i++) {
+    while (label < labels.length && labels[label]![1] <= i) label++;
+    if (label < labels.length && labels[label]![0] <= i) continue;
     const c = text[i]!.normalize('NFKC').toUpperCase();
     if (/^[A-Z0-9]$/.test(c)) {
       chars.push(c);
@@ -94,7 +114,7 @@ export function withoutBankAccount(text: string): string {
     for (let k = start + 1; k < start + length; k++) {
       if (places[k]! - places[k - 1]! === 1) continue;
       const gap = text.slice(places[k - 1]! + 1, places[k]);
-      if (gap.length > MAX_GAP || LETTER.test(gap)) return null;
+      if (labelled ? gap.length > LABEL_GAP || LETTER.test(gap.replace(LABEL, '')) : gap.length > MAX_GAP || LETTER.test(gap)) return null;
       cuts.push(k - start);
     }
     return { account: chars.slice(start, start + length).join(''), cuts, raw: text.slice(places[start], places[start + length - 1]! + 1), before: text.slice(Math.max(0, places[start]! - 40), places[start]) };
@@ -106,13 +126,13 @@ export function withoutBankAccount(text: string): string {
   let from = 0;
   for (let k = 0; k < chars.length; k++) {
     let length = 0;
-    const country = FORMS.get(`${chars[k]}${chars[k + 1]}`);
+    const country = labelled ? undefined : FORMS.get(`${chars[k]}${chars[k + 1]}`);
     if (country) {
       const found = taken(k, country.length);
       if (found && ibanOk(found.account) && !ordinaryIban(found, country.form)) length = country.length;
     } else if (digit(k) && !longer(k - 1, k) && !longer(k + RIB_LENGTH - 1, k + RIB_LENGTH)) {
       const found = taken(k, RIB_LENGTH);
-      if (found && ribOk(found.account) && !ordinaryRib(found)) length = RIB_LENGTH;
+      if (found && ribOk(found.account) && (labelled ? LETTERED.test(found.raw) : !ordinaryRib(found))) length = RIB_LENGTH;
     }
     if (length === 0) continue;
     out += text.slice(from, places[k]);

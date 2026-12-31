@@ -484,6 +484,8 @@ export class ItemService {
     phase?: string | null | undefined;
     undo?: boolean | undefined;
     correlationId?: string | undefined;
+    /** Valeur prise telle quelle, sans régler les données de l'outil qui en dépendent. */
+    asWritten?: boolean | undefined;
   }): Item {
     return this.s.tx(() => {
       const current = this.target(params, { fields: params.fields ?? {} });
@@ -494,8 +496,8 @@ export class ItemService {
       const resolved = params.phase === undefined ? { phase: current.phase, issues: [] as Issue[] } : this.resolvePhase(def, project, params.phase);
       const defs = [...type.fields, ...toolFields(def, type.key)];
       const patched = params.fields ? applyFieldPatch(defs, current.fields, params.fields) : { values: current.fields, issues: [] as Issue[] };
-      // Le dernier paiement d'une facture suit sa date (D-1455).
-      if (params.fields) patched.values = withLastPayment(def, type.key, current.fields, patched.values);
+      // Le dernier paiement d'une facture suit sa date (D-1455) ; dans « À vérifier », la date et la somme se choisissent chacune à part.
+      if (params.fields && !params.asWritten) patched.values = withLastPayment(def, type.key, current.fields, patched.values);
       const issues = [...this.rejectComputed(type, params.fields), ...patched.issues];
       const { values: computed, issues: overLimits } = settleComputed(defs, current, applyFormulas(defs, patched.values, title));
       issues.push(...overLimits);
@@ -627,7 +629,7 @@ export class ItemService {
       if (!decision.allowed) throw new PosError('TRANSITION_BLOCKED', decision.message, { reasons: decision.reasons, derogable: decision.derogable });
       const { comment, derogation } = decision;
       // Réponses et mises à jour automatiques (D-596) : écrites avec le statut, dans le même événement.
-      const values = decision.values ? settlePersonFields(this.s, type.fields, current.fields, paidOverrunGoneMark(def, type.key, current.fields, withLastPayment(def, type.key, current.fields, decision.values), {})) : current.fields;
+      const values = decision.values ? settlePersonFields(this.s, type.fields, current.fields, paidOverrunGoneMark(def, type.key, current.fields, withLastPayment(def, type.key, current.fields, decision.values, true), {})) : current.fields;
       this.s.db.run(
         'UPDATE items SET state = ?, fields = COALESCE(?, fields), updated_at = ?, updated_by = ?, rev = rev + 1, rank = COALESCE(?, rank) WHERE id = ?',
         params.to,

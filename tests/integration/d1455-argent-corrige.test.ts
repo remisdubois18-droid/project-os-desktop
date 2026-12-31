@@ -59,7 +59,7 @@ it('payée, augmentée, puis payée pour le reste : chaque paiement garde sa dat
   await payInvoice(call, def, cfg(), await get(f.id), 1500, '2026-12-15');
   s = await summary();
   expect(s.invoices[0]).toMatchObject({ paid: true });
-  expect((await get(f.id)).fields).toMatchObject({ date_paiement: '2026-12-15', [PAYMENTS_FIELD]: '2026-11-02 : 10000\n2026-12-01 : 500', [LAST_PAYMENT_FIELD]: '2026-12-15 : 1500' });
+  expect((await get(f.id)).fields).toMatchObject({ date_paiement: '2026-12-15', [PAYMENTS_FIELD]: '2026-11-02 : 10000\n2026-12-01 : 500', [LAST_PAYMENT_FIELD]: '2026-12-15 : 1500 (solde 2)' });
   expect((await budget()).totals.actual).toBe(12_000);
   expect(s.alerts.filter((a) => a.kind.startsWith('paid'))).toEqual([]);
 });
@@ -73,7 +73,7 @@ it('avec la TVA : la somme payée en TTC reste écrite telle quelle', async () =
   await edit(f.id, { montant: 1100 });
   expect((await summary()).invoices[0]!.pay).toMatchObject({ toPay: 1320, partPaid: 1200, left: 120 });
   await payInvoice(call, def, cfg(), await get(f.id), 120, '2026-12-15', vat);
-  expect((await get(f.id)).fields).toMatchObject({ [PAYMENTS_FIELD]: '2026-11-02 : 1000 (1200 TTC)', [LAST_PAYMENT_FIELD]: '2026-12-15 : 100 (120 TTC)' });
+  expect((await get(f.id)).fields).toMatchObject({ [PAYMENTS_FIELD]: '2026-11-02 : 1000 (1200 TTC)', [LAST_PAYMENT_FIELD]: '2026-12-15 : 100 (120 TTC) (solde 2)' });
   expect((await summary()).invoices[0]).toMatchObject({ paid: true });
 });
 
@@ -160,4 +160,25 @@ it('payée puis baissée puis annulée : le budget et les achats disent la somme
   expect(flat((await summary()).alerts.find((a) => a.kind === 'paid_cancelled')!.message)).toContain('1 000,00 €');
   await removeLast(call, cfg(), await get(f.id));
   expect((await summary()).alerts.filter((a) => a.kind === 'paid_cancelled')).toEqual([]);
+});
+
+it('une date de paiement vidée puis « Annuler » : la somme versée revient avec elle', async () => {
+  const f = await approved({ montant: 10_000 });
+  await payInvoice(call, def, cfg(), f, 10_000, '2026-11-02');
+  await edit(f.id, { montant: 12_000 });
+  const undo = async (fields: FieldValues) => app.call('items.update', { id: f.id, rev: (await get(f.id)).rev, fields, undo: true });
+  await edit(f.id, { date_paiement: null });
+  expect((await summary()).invoices[0]).toMatchObject({ paid: false, left: 12_000 });
+  await undo({ date_paiement: '2026-11-02' });
+  expect((await summary()).invoices[0]).toMatchObject({ paid: false, left: 2000, partPaid: 10_000 });
+  // Le reste payé, puis sa date vidée : le premier paiement compte toujours. Une autre date ne reprend pas l'ancienne somme.
+  await payPart(call, cfg(), await get(f.id), 2000, { date: '2026-12-01', amount: 500 });
+  await move(f.id, 'bon_a_payer', 'Accord redonné').then(() => undo({ date_paiement: '2026-11-02', [LAST_PAYMENT_FIELD]: '2026-11-02 : 10000' }));
+  await payInvoice(call, def, cfg(), await get(f.id), 1500, '2026-12-05');
+  expect((await get(f.id)).fields[LAST_PAYMENT_FIELD]).toBe('2026-12-05 : 1500 (solde 2)');
+  await edit(f.id, { date_paiement: null });
+  expect((await summary()).invoices[0]).toMatchObject({ paid: false, left: 1500, partPaid: 10_500 });
+  await edit(f.id, { date_paiement: '2026-12-09' });
+  expect((await get(f.id)).fields[LAST_PAYMENT_FIELD]).toBeUndefined();
+  expect((await summary()).invoices[0]).toMatchObject({ paid: true });
 });

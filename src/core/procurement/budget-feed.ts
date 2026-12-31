@@ -177,7 +177,8 @@ export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementC
   const open: { itemId: string; kind: 'order' | 'invoice'; amount: number; turns: number }[] = [...looseOrders].map(([itemId, o]) => {
     const took = byLooseOrder.get(itemId);
     if (!took) return { itemId, kind: 'order', amount: o.closed ? 0 : o.amount, turns: o.turns };
-    const expected = o.closed ? 0 : o.amount - priceCredits(took.all) - took.less - took.line;
+    // Terminée, elle n'attend plus rien : ses factures et ses avoirs disent seuls ce qui reste.
+    const expected = o.closed ? -Infinity : o.amount - priceCredits(took.all) - took.less - took.line;
     return { itemId, kind: 'order', amount: roundAmount(Math.max(expected, took.billed) - took.paid), turns: o.turns + took.turns };
   });
   for (const x of looseInvoices) if (!looseOrders.has(x.orderId)) open.push({ itemId: x.itemId, kind: 'invoice', amount: x.amount, turns: x.turns });

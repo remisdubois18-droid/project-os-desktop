@@ -250,6 +250,9 @@ describe('relecture du 31/12', () => {
     expect(openOf([inv({ montant: 1000, retenue_garantie: 50, date_paiement: '2026-11-02' })])).toEqual([]);
     const small = item('commande', { montant: 100.24 }, 'en_cours');
     expect(openOf([small, ...Array.from({ length: 7 }, () => inv({ montant: 14.32, date_paiement: '2026-11-02', commande: small.id }))], VAT)).toEqual([]);
+    // Commande terminée : un avoir réglé à part ne laisse rien à payer.
+    const closed = item('commande', { montant: 1000 }, 'close');
+    expect(openOf([own, closed, inv({ montant: 1000, date_paiement: '2026-11-02', commande: closed.id, ligne_budgetaire: own.id }), credit(-200, { commande: closed.id })])).toEqual([]);
     // Un vrai reste se dit toujours.
     expect(openOf([bc, inv({ montant: 400, date_paiement: '2026-11-02', commande: bc.id })])).toEqual(['1 commande n’est rattachée à aucune ligne du budget : il y reste 600,00 € à payer.']);
   });
@@ -273,7 +276,7 @@ describe('relecture du 31/12', () => {
     const lumen = item('fournisseur', {});
     const same = (a: string, b: string) => kinds([lumen, ...[a, b].map((numero_facture) => inv({ montant: 10, numero_facture, fournisseur: lumen.id }, 'bon_a_payer'))]).includes('same_number');
     for (const [a, b] of [['F77', 'F-77'], ['N° F-77', 'f 77'], ['2026/118', '2026-118']] as const) expect([a, b, same(a, b)]).toEqual([a, b, true]);
-    for (const [a, b] of [['?', '?'], ['-', '-'], ['à venir', 'à venir'], ['F-77', 'F-78']] as const) expect([a, b, same(a, b)]).toEqual([a, b, false]);
+    for (const [a, b] of [['?', '?'], ['-', '-'], ['à venir', 'à venir'], ['F-77', 'F-78'], ['2026-1-12', '2026-11-2'], ['1/26', '12/6']] as const) expect([a, b, same(a, b)]).toEqual([a, b, false]);
   });
   it('un acompte trop grand ne baisse pas le total dû aux autres factures', () => {
     const bills = [inv({ montant: 1000 }, 'bon_a_payer'), inv({ montant: 1000 }, 'bon_a_payer'), inv({ montant: 1000, acompte_deduit: 1500 }, 'bon_a_payer')];
