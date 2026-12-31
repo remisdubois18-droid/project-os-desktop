@@ -76,7 +76,7 @@ describe('programme par salle', () => {
 describe('invités', () => {
   it('se comptent avec leurs accompagnants, en tout et à un temps du programme', () => {
     const o = list(g('I1', 'Alix', 'vient', { accompagnants: 2, temps_forts: ['T1'] }), g('I2', 'Bo', 'vient'), g('I3', 'Cam', 'invitation_envoyee'), g('I4', 'Dany', 'ne_vient_pas'), g('I5', 'Eli'));
-    expect(o.counts).toEqual({ guests: 5, toInvite: 1, waiting: 1, coming: 2, declined: 1, expected: 4, arrived: 0, atDoor: 2 });
+    expect(o.counts).toEqual({ guests: 5, toInvite: 1, waiting: 1, coming: 2, declined: 1, expected: 4, arrived: 0, atDoor: 4 });
     expect([expectedAt(o, 'T1'), expectedAt(o, 'T2')]).toEqual([4, 1]);
     // Qui a dit non n'est plus dérangé.
     expect(toInvite(o, 'T2').map((x) => x.id)).toEqual(['I2', 'I3', 'I5']);

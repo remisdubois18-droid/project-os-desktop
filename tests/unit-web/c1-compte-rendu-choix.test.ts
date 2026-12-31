@@ -99,7 +99,12 @@ describe('rendu statique', () => {
   });
   it('plusieurs enregistrements : un seul par compte rendu, dit ; sans repère de temps : dit', () => {
     const two = source({ recordings: [...source().recordings, { recordingId: 'r2', fileName: 'suite.wav', transcriptId: 't2', version: 1, correctedFrom: null, characters: 10, segmentCount: 1, hasTimings: false }] });
-    expect(html(createElement(SpokenText, { detail: detail(), source: two, onChanged: () => undefined }))).toContain('Un seul enregistrement sert à un compte rendu.');
+    expect(html(createElement(SpokenText, { detail: detail(), source: two, onChanged: () => undefined }))).toContain('Un seul enregistrement sert au compte rendu.');
+    // Réunis (D-1409) : la liste dit leur ordre, et le choix d'affichage ne se confond plus avec l'enregistrement retenu.
+    const joined = html(createElement(SpokenText, { detail: detail(), source: { ...two, joinedRecordingIds: ['r2', two.recordings[0]!.recordingId] }, onChanged: () => undefined }));
+    expect(joined).toMatch(/Les textes de ces enregistrements se suivent[\s\S]*suite\.wav[\s\S]*comite\.wav[\s\S]*Placer avant/);
+    expect(joined).toContain('Enregistrement affiché');
+    expect(joined).not.toContain('Un seul enregistrement sert');
     const flat = source({ recordings: [{ ...source().recordings[0]!, hasTimings: false }], marks: [] });
     const out = html(createElement(SpokenText, { detail: detail(), source: flat, onChanged: () => undefined }));
     expect(out).toContain('aucun repère de temps');

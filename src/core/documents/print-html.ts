@@ -164,6 +164,15 @@ function printSpans(spans: readonly PrintSpan[], cell: (text: string) => string)
     .join('');
 }
 
+/** Image prise dans `PrintDocument.pictures` ; tailles en millimètres. */
+export interface PrintPicture {
+  picture: string;
+  alt: string;
+  width: number;
+  height: number;
+}
+export type PrintPhoto = PrintPicture & { caption?: string };
+
 /** Bloc du corps d'un document rédigé (D-288, Doc-A). */
 export type PrintBodyBlock =
   | { kind: 'heading'; text: string; level?: NativeLevel; align?: NativeAlign }
@@ -172,7 +181,11 @@ export type PrintBodyBlock =
   | { kind: 'item'; spans: PrintSpan[]; mark: string; depth: number; align?: NativeAlign }
   | { kind: 'box'; spans: PrintSpan[]; role: 'quote' | 'callout' | 'code'; align?: NativeAlign }
   /** D-608 : image de la page, prise dans `PrintDocument.pictures` ; tailles en millimètres. */
-  | { kind: 'image'; picture: string; alt: string; width: number; height: number; align?: NativeAlign }
+  | ({ kind: 'image'; align?: NativeAlign } & PrintPicture)
+  /** D-1408 : photos côte à côte, sur une même ligne, chacune avec sa légende. */
+  | { kind: 'photos'; photos: PrintPhoto[] }
+  /** D-1408 : blocs gardés sur la même page (un titre et ses photos) ; `beside` : une photo à leur droite. */
+  | { kind: 'keep'; blocks: PrintBodyBlock[]; beside?: PrintPhoto }
   | { kind: 'divider'; page: boolean }
   /** D-718 : graphique du projet, dessiné par le noyau. */
   | { kind: 'chart'; chart: ChartModel }
@@ -308,16 +321,26 @@ export function printHtml(doc: PrintDocument): string {
   // D-288 (Doc-A, ajout) : corps rédigé, dans l'ordre ; tout texte échappé, mise en forme en liste blanche.
   if (doc.body !== undefined && !Array.isArray(doc.body)) throw new PosError('VALIDATION', 'Impression impossible : le corps du document est une liste de blocs. Rien n’a été imprimé.');
   const placed = (b: { align?: NativeAlign }) => (b.align ? ` ${alignCss(b.align)};` : '');
-  for (const b of doc.body ?? []) {
+  const pictureTag = (b: PrintPicture): string => {
+    const url = pictureUrl(doc.pictures, b.picture);
+    const [width, height] = [Number(b.width), Number(b.height)];
+    if (url) figureWithImage = true;
+    return url ? `<img src="${url}" alt="${cell(String(b.alt))}" style="width: ${width}mm; aspect-ratio: ${width} / ${height}; max-width: 100%;">` : cell(imageText(String(b.alt)));
+  };
+  const photoTag = (b: PrintPhoto): string => `<figure style="flex: none; width: ${Number(b.width)}mm; margin: 0;">${pictureTag(b)}${b.caption ? `<figcaption style="font-size: 8pt;">${cell(String(b.caption))}</figcaption>` : ''}</figure>`;
+  const pushBlock = (b: PrintBodyBlock): void => {
     if (b.kind === 'heading') push(b.level === undefined || b.level === 1 ? `<h2${b.align ? ` style="${alignCss(b.align)}"` : ''}>${cell(String(b.text))}</h2>` : `<h${b.level + 1} style="font-size: ${b.level === 2 ? '10.5' : '9.5'}pt; margin: 4mm 0 1.5mm; break-after: avoid;${placed(b)}">${cell(String(b.text))}</h${b.level + 1}>`);
     else if (b.kind === 'paragraph') push(`<p style="margin: 0 0 2mm; white-space: pre-wrap;${placed(b)}">${b.label !== undefined ? `<strong>${cell(String(b.label))} :</strong> ` : ''}${printSpans(b.spans, cell)}</p>`);
     else if (b.kind === 'item') push(`<p style="margin: 0 0 1mm ${Math.min(b.depth, NATIVE_DEPTH_MAX) * 6 + 6}mm; text-indent: -5mm; white-space: pre-wrap;${placed(b)}"><span style="display: inline-block; min-width: 5mm; text-indent: 0;">${cell(String(b.mark))}</span>${printSpans(b.spans, cell)}</p>`);
     else if (b.kind === 'box') push(`<p style="margin: 0 0 2mm; white-space: pre-wrap; ${PRINT_BOX[b.role]}${placed(b)}">${printSpans(b.spans, cell)}</p>`);
     else if (b.kind === 'image') {
-      const url = pictureUrl(doc.pictures, b.picture);
-      const [width, height] = [Number(b.width), Number(b.height)];
-      if (url) figureWithImage = true;
-      push(`<p style="margin: 0 0 2mm; break-inside: avoid;${placed(b)}">${url ? `<img src="${url}" alt="${cell(String(b.alt))}" style="width: ${width}mm; aspect-ratio: ${width} / ${height}; max-width: 100%;">` : cell(imageText(String(b.alt)))}</p>`);
+      push(`<p style="margin: 0 0 2mm; break-inside: avoid;${placed(b)}">${pictureTag(b)}</p>`);
+    } else if (b.kind === 'photos') {
+      push(`<div style="display: flex; gap: 3mm; margin: 0 0 3mm; break-inside: avoid;">${b.photos.map(photoTag).join('')}</div>`);
+    } else if (b.kind === 'keep') {
+      push(`<div style="break-inside: avoid;${b.beside ? ' display: flex; gap: 4mm; margin: 0 0 3mm;' : ''}">${b.beside ? '<div style="flex: 1; min-width: 0;">' : ''}`);
+      b.blocks.forEach(pushBlock);
+      push(b.beside ? `</div>${photoTag(b.beside)}</div>` : '</div>');
     } else if (b.kind === 'chart') {
       push(`<div style="break-inside: avoid; margin: 0 0 2mm;">${chartSvg(b.chart).svg.replace('<svg ', '<svg style="max-width: 100%; height: auto;" ')}</div>`);
     } else if (b.kind === 'divider') {
@@ -325,7 +348,8 @@ export function printHtml(doc: PrintDocument): string {
     } else if (b.kind === 'table') {
       pushTable(b.columns.map(String), b.rows.map((r) => r.map((c) => String(c ?? ''))), 'margin: 0 0 3mm;');
     } else throw new PosError('VALIDATION', 'Impression impossible : bloc de corps inconnu. Rien n’a été imprimé.');
-  }
+  };
+  (doc.body ?? []).forEach(pushBlock);
   for (const t of doc.tables) {
     if (t.heading) push(`<h2>${cell(t.heading)}</h2>`);
     if (t.rows.length === 0) {

@@ -116,6 +116,9 @@ BY_SERVICE.form = ['form.save', 'form.remove', 'form.restore', 'form.exportFile'
 // D-1131 (ajout seul) : import des notes d'une visite — `visits/service.ts` passe par `assertWritable` avant toute écriture.
 MODULE_DIR.visits = 'src/backend/modules/visits';
 BY_SERVICE.visits = ['visits.importNotes'];
+// D-1406 (ajout seul) : import des arrivées d'un événement — `guests/service.ts` passe par `assertWritable` avant toute écriture.
+MODULE_DIR.guests = 'src/backend/modules/guests';
+BY_SERVICE.guests = ['guests.importArrivals'];
 // SONDAGES (ajout seul) : sondages d'un projet — chaque écriture du service (`surveys/service.ts`) passe par `assertWritable`
 // (`writableProject`), bulletin anonyme compris (classé « propre au poste », donc sauté ici ; essai propre du projet prêté).
 MODULE_DIR.survey = 'src/backend/modules/surveys';

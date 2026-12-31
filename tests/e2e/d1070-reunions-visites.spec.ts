@@ -196,10 +196,33 @@ test('visite : réserves notées sur le plan, points contrôlés, lot de photos'
         await champ.press('Enter');
         await expect(dialog.getByRole('button', { name: new RegExp(title) })).toBeVisible();
       }
+      // Agrandi (D-1408), le plan défile dans son cadre et un clic pose le repère au bon endroit de la page.
+      const grandeur = dialog.getByRole('group', { name: 'Grandeur de la page' });
+      const feuille = dialog.locator('.viewer-sheet');
+      const avant = (await feuille.boundingBox())!.width;
+      await grandeur.getByRole('button', { name: 'Agrandir' }).click();
+      await grandeur.getByRole('button', { name: 'Agrandir' }).click();
+      await expect(grandeur.locator('output')).toHaveText('200 %');
+      expect((await feuille.boundingBox())!.width).toBeGreaterThan(avant * 1.8);
+      await expect.poll(() => dialog.locator('[data-viewer-page-image]').evaluate((img) => (img as unknown as { naturalWidth: number }).naturalWidth)).toBeGreaterThan(avant * 1.5);
+      const cadre = dialog.locator('.viewer-stage');
+      await cadre.evaluate((el) => el.scrollTo(el.scrollWidth, 0));
+      const grand = (await cible.boundingBox())!;
+      const point = { x: grand.width * 0.9, y: grand.height * 0.1 };
+      await cible.click({ position: point });
+      await dialog.getByLabel('Réserve à cet endroit').fill('Vis manquante');
+      await dialog.getByLabel('Réserve à cet endroit').press('Enter');
+      await expect(dialog.getByRole('button', { name: /Vis manquante/ })).toBeVisible();
+      await shot(page, 'd1408-plan-agrandi');
+      await lisibleClairEtSombre(page, 'Plan agrandi');
+      await grandeur.getByRole('button', { name: 'Réduire' }).click();
+      await grandeur.getByRole('button', { name: 'Réduire' }).click();
+      await expect(grandeur.getByRole('button', { name: 'Réduire' })).toBeDisabled();
       await dialog.getByRole('button', { name: 'Terminer' }).click();
       await expect(dialog).toHaveCount(0);
       const made = await reserves();
-      expect(made.map((r) => r.title).sort()).toEqual(['Joint à refaire', 'Porte voilée']);
+      expect(made.map((r) => r.title).sort()).toEqual(['Joint à refaire', 'Porte voilée', 'Vis manquante']);
+      expect(made.find((r) => r.title === 'Vis manquante')!.fields.endroit_plan).toMatch(/^Page 1, (?:90|89,\d|90,\d) % depuis la gauche, (?:10|9,\d|10,\d) % depuis le haut/);
       for (const r of made) expect(r.fields).toMatchObject({ visite: visite.id, lieu: 'Salle 12', endroit_plan: expect.stringMatching(/^Page 1, /) });
     });
 

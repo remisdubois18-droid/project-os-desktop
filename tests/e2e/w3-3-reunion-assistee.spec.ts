@@ -315,7 +315,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     for (let i = 0; i < 2; i++) await expect(r1b.locator('li.meetings-point').nth(0)).toBeVisible();
     await expect(r1b.locator('li.meetings-point').nth(0).getByRole('textbox')).toHaveValue('Alex rédige le cahier des charges à partir des besoins recensés.');
     // Clavier : Échap referme la fenêtre de proposition et rend le focus au bouton qui l’a ouverte ; Tab reste dans la fenêtre.
-    const proposer = r1b.locator('li.meetings-point').nth(0).getByRole('button', { name: /Proposer une action ou une décision/ });
+    const proposer = r1b.locator('li.meetings-point').nth(0).getByRole('button', { name: /^Proposer une action/ });
     await proposer.click();
     await page.keyboard.press('Tab');
     await focusVisible(page, 'dans la fenêtre de proposition');
@@ -334,7 +334,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await ecran(page, 'proposition avec doublon');
     await dialog(page).getByRole('button', { name: 'Enregistrer la proposition' }).click();
     await expect(dialog(page)).toBeHidden();
-    await r1b.locator('li.meetings-point').nth(0).getByRole('button', { name: /Proposer une action ou une décision/ }).click();
+    await r1b.locator('li.meetings-point').nth(0).getByRole('button', { name: /^Proposer une action/ }).click();
     await dialog(page).getByLabel('Nature de l’élément proposé').selectOption('action');
     await dialog(page).getByLabel('Intitulé').fill('Rédiger le cahier des charges');
     await pickPerson(dialog(page).getByLabel('Responsable', { exact: true }), 'Alex');
@@ -343,7 +343,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await dialog(page).getByRole('button', { name: 'Enregistrer la proposition' }).click();
     await expect(dialog(page)).toBeHidden();
     await r1b.getByRole('button', { name: 'Suivant', exact: true }).click();
-    await r1b.locator('li.meetings-point').nth(1).getByRole('button', { name: /Proposer une action ou une décision/ }).click();
+    await r1b.locator('li.meetings-point').nth(1).getByRole('button', { name: /^Proposer une action/ }).click();
     await dialog(page).getByLabel('Nature de l’élément proposé').selectOption('decision');
     await dialog(page).getByLabel('Intitulé').fill('Héberger l’intranet chez un prestataire');
     await expect(dialog(page).locator('[data-alert="already_decided"]')).toContainText('Contradiction possible');

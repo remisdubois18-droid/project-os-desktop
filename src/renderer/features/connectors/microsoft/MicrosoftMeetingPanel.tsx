@@ -151,8 +151,8 @@ function Invite({ ctx, account }: { ctx: MeetingPanelContext; account: M365Accou
   );
 }
 
-const FORMAT_LABELS: Record<M365MinutesFormat, string> = { docx: 'Document Word (.docx)', html: 'Page web (.html)' };
-const FORMAT_NAMES: Record<M365MinutesFormat, string> = { docx: 'document Word', html: 'page web' };
+const FORMAT_LABELS: Record<M365MinutesFormat, string> = { docx: 'Document Word (.docx)', pdf: 'Document PDF (.pdf)', html: 'Page web (.html)' };
+const FORMAT_NAMES: Record<M365MinutesFormat, string> = { docx: 'document Word', pdf: 'document PDF', html: 'page web' };
 
 function Mail({ ctx, account }: { ctx: MeetingPanelContext; account: M365Account }) {
   const uid = useId();

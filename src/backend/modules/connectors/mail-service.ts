@@ -27,7 +27,7 @@
  *   invités, l'expéditeur l'organisateur. Identifiant de l'événement stable par compte et réunion (un nouvel envoi met à
  *   jour l'événement reçu), révision croissante sans rien garder. La trace dit sa nature (`kind`, `connectors.0012`).
  */
-import type { MailAccount, MailListing, MailProposalResult, MailSendPreview, MailSendTrace, ConnectorRemoteTest } from '../../../core/contracts/api/connectors';
+import type { MailAccount, MailListing, MailProposalResult, MailSendPreview, MailSendTrace, MinutesPieceFormat, ConnectorRemoteTest } from '../../../core/contracts/api/connectors';
 import type { FieldValues } from '../../../core/contracts/entities';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
 import type { ObjectTypeDef } from '../../../core/contracts/method';
@@ -144,7 +144,7 @@ interface InvitationAsk {
   timeZone: string;
   location?: string | undefined;
 }
-type SendAsk = { id: string; to: string[]; subject: string; body: string; meetingId?: string | undefined; minutes?: { version: number; minutesId?: string | undefined; format: 'docx' | 'html' } | undefined; invitation?: InvitationAsk | undefined; cancelInvitation?: true | undefined };
+type SendAsk = { id: string; to: string[]; subject: string; body: string; meetingId?: string | undefined; minutes?: { version: number; minutesId?: string | undefined; format: MinutesPieceFormat } | undefined; invitation?: InvitationAsk | undefined; cancelInvitation?: true | undefined };
 
 /** Message prêt à remettre, tel que l'aperçu l'a montré. */
 interface Ready {

@@ -39,12 +39,11 @@ describe('contrat v3 de meetings.exportMinutes', () => {
     }
   });
 
-  it('refuse odt ou pdf sans modèle', () => {
-    for (const format of ['odt', 'pdf'] as const) {
-      const r = schema.safeParse({ meetingId: ID, version: 1, format });
-      expect(r.success, format).toBe(false);
-      expect(JSON.stringify(r.error?.issues)).toContain('modèle');
-    }
+  it('sans modèle : refuse odt, accepte pdf (D-1405)', () => {
+    const r = schema.safeParse({ meetingId: ID, version: 1, format: 'odt' });
+    expect(r.success).toBe(false);
+    expect(JSON.stringify(r.error?.issues)).toContain('modèle');
+    expect(schema.safeParse({ meetingId: ID, version: 1, format: 'pdf' }).success).toBe(true);
   });
 
   it('refuse html avec un modèle, et un modèle sans format', () => {

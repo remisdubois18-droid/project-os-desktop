@@ -102,6 +102,7 @@ function Review({ projectId, received: { filePath, preview: p }, onDone, onBack,
   const { run, error, busy } = useRunner({ once: true });
   const kept = p.reserves.filter((r) => !skip.includes(r.id) && !r.known?.gone);
   const fresh = kept.filter((r) => !r.known);
+  const twins = p.reserves.filter((r) => r.twin).length;
   const photos = kept.reduce((n, r) => n + r.photos, p.visitPhotos);
   const changed = p.reserves.some((r) => r.known?.changed && !r.known.gone);
   const nothing = fresh.length + photos === 0 && p.written === null && p.visit.id !== null;
@@ -149,7 +150,10 @@ function Review({ projectId, received: { filePath, preview: p }, onDone, onBack,
       </p>
       {p.reserves.length > 0 && (
         <section className="visits-phone" aria-label="Réserves notées">
-          <h3>{plural(p.reserves.length, 'réserve notée', 'réserves notées')}</h3>
+          <h3>
+            {plural(p.reserves.length, 'réserve notée', 'réserves notées')}
+            {twins > 0 && `, dont ${twins} peut-être déjà dans le projet`}
+          </h3>
           <ul className="visits-grid">
             {p.reserves.map((r) => (
               <li key={r.id}>
@@ -167,6 +171,11 @@ function Review({ projectId, received: { filePath, preview: p }, onDone, onBack,
                   {r.known && (r.known.gone ? ' Déjà importée, puis supprimée : elle ne revient pas.' : r.photos > 0 ? ' Déjà importée : ses photos manquantes seront ajoutées.' : ' Déjà importée.')}
                   {r.known?.changed && !r.known.gone && ' Corrigée depuis sur le téléphone : reportez la correction dans la fiche.'}
                 </div>
+                {r.twin && (
+                  <div className="visits-note visits-late">
+                    Ressemble à {r.twin.ref} « {r.twin.title} », encore à lever. Si c’est la même, décochez-la.{r.photos > 0 && ' Ses photos resteront dans le fichier du téléphone.'}
+                  </div>
+                )}
                 {r.unmatched.length > 0 && !r.known?.gone && <div className="visits-note visits-late">Pas trouvé dans le projet, à choisir ensuite dans la fiche. {r.unmatched.join(' ; ')}</div>}
               </li>
             ))}

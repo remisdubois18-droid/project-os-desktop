@@ -43,7 +43,7 @@ describe('panneau « Envoyer le compte rendu (messagerie du projet) » — rendu
     expect(html).toMatch(/<input id="[^"]+-subject"[^>]*value="Compte rendu — Comité de pilotage"\/>/);
     expect(html).toMatch(/<option value="2" selected="">Version 2, publiée le [^<]+ \(la dernière\)<\/option>/);
     expect(html).toMatch(/<option value="1">Version 1, publiée le [^<(]+<\/option>/);
-    expect(html).toMatch(/<option value="docx" selected="">Document Word \(\.docx\)<\/option><option value="html">Page web \(\.html\)<\/option>/);
+    expect(html).toMatch(/<option value="docx" selected="">Document Word \(\.docx\)<\/option><option value="pdf">Document PDF \(\.pdf\)<\/option><option value="html">Page web \(\.html\)<\/option>/);
     // Le panneau envoie le compte rendu : aucun choix « ne rien joindre ».
     expect(html).not.toContain('Ne rien joindre');
     // Sans destinataire (le texte est prérempli depuis la relance D-264, R-1) : l'aperçu est bloqué, avec la raison ; ni message exact, ni case d'accord, ni bouton « Envoyer ».

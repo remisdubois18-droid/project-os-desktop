@@ -95,10 +95,8 @@ describe('r1-sources — WebVTT', () => {
     expect(refused('x.vtt', bytes('00:00:00.000 --> 00:00:01.000\nBonjour.\n'))).toMatchObject({ line: 1, message: expect.stringMatching(/^Ligne 1 : .*WEBVTT/) });
   });
 
-  it('horodatage illisible : la ligne fautive est nommée', () => {
-    const r = refused('mal-forme.vtt', file('mal-forme.vtt'));
-    expect(r.line).toBe(8);
-    expect(r.message).toMatch(/^Ligne 8 : horodatage illisible/);
+  it('horodatage illisible : le passage est écarté, sa ligne est rendue (D-1409)', () => {
+    expect(ok('mal-forme.vtt', file('mal-forme.vtt')).skipped).toEqual([8]);
   });
 
   it('fin avant début : refus qui nomme la ligne', () => {
@@ -142,8 +140,8 @@ describe('r1-sources — SRT et texte', () => {
     expect(r.segments).toEqual([{ startMs: 0, endMs: 0, text: 'Compte rendu oral rapide.\nPaul Durand: le budget est validé.', speaker: null }]);
   });
 
-  it('TXT : horodatage hors bornes nommé', () => {
-    expect(refused('x.txt', bytes('00:00:00 Bonjour.\n00:75:00 Suite.\n'))).toMatchObject({ line: 2, message: expect.stringMatching(/^Ligne 2 : horodatage illisible/) });
+  it('TXT : horodatage hors bornes, le texte reste avec le passage d’avant et la ligne est rendue (D-1409)', () => {
+    expect(ok('x.txt', bytes('00:00:00 Bonjour.\n00:75:00 Suite.\n'))).toMatchObject({ untimed: [2], text: 'Bonjour.\n00:75:00 Suite.' });
   });
 });
 

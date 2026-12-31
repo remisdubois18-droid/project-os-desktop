@@ -828,7 +828,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
     if (!type) throw new PosError('VALIDATION', `Le type « ${typeKey} » n’existe pas dans la méthode du projet.`);
     // Mandat D-288, atelier-exigence : l'exigence est le type du rôle « Exigences » déclaré par la méthode (`proposable.ts`).
     if (proposalNatures(c.def, type).length === 0) {
-      throw new PosError('VALIDATION', `Une réunion ne peut proposer que des actions, des décisions ou des exigences (type « ${type.label} » refusé).`);
+      throw new PosError('VALIDATION', `Une réunion ne peut proposer que des actions, des décisions, des exigences, des risques ou des réserves (type « ${type.label} » refusé).`);
     }
     return type;
   }
