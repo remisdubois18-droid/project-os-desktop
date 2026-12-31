@@ -23,6 +23,8 @@ import {
   type ReportUnit,
 } from '../report-widget';
 import { idSchema, type ModuleApi } from './common';
+import type { ScreenExportFormat } from './documents-exports';
+import { FlowRhythmSchema, type FlowRhythm } from './flows';
 
 export * from '../report-widget';
 
@@ -204,7 +206,37 @@ export const portfolioReportParams = {
     definition: definitionSchema,
   }),
   'portfolio.archiveReport': z.strictObject({ id: idSchema, archived: z.boolean() }),
+  /** Dépôts automatiques réglés sur cet ordinateur (D-1545). */
+  'portfolio.reportDeposits': z.undefined(),
+  /** Règle le dépôt d'un rapport ; `folderPath` absent : le dossier déjà choisi. */
+  'portfolio.setReportDeposit': z.strictObject({
+    reportId: idSchema,
+    folderPath: z.string().min(1).max(1024).optional(),
+    format: z.enum(['pdf', 'xlsx']),
+    every: FlowRhythmSchema,
+    at: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Heure attendue, par exemple 08:00.'),
+  }),
+  'portfolio.stopReportDeposit': z.strictObject({ reportId: idSchema }),
+  /** Dépose tout de suite, au même endroit. */
+  'portfolio.depositReport': z.strictObject({ reportId: idSchema }),
 } as const;
+
+/** Dépôt automatique d'un rapport dans un dossier (D-1545) : réglage de cet ordinateur, jamais dans l'Espace de travail. */
+export interface ReportDeposit {
+  reportId: Id;
+  name: string;
+  folder: string;
+  format: ScreenExportFormat;
+  every: FlowRhythm;
+  at: string;
+  /** Prochain moment, à l'heure de l'ordinateur (« AAAA-MM-JJTHH:MM »). */
+  nextAt: string | null;
+  last: { at: Timestamp; path: string } | null;
+  /** Dernier essai manqué, tant qu'aucun dépôt n'a réussi depuis. */
+  problem: { at: Timestamp; message: string } | null;
+  /** Rapport mis de côté : rien n'est déposé tant qu'il l'est. */
+  setAside: boolean;
+}
 
 export { definitionSchema as reportDefinitionSchema, reading as reportReadingSchema };
 
@@ -216,5 +248,9 @@ export interface PortfolioReportResults {
   'portfolio.projectChartRows': ReportRows & { currency: string };
   'portfolio.saveReport': PortfolioReport;
   'portfolio.archiveReport': PortfolioReport;
+  'portfolio.reportDeposits': ReportDeposit[];
+  'portfolio.setReportDeposit': ReportDeposit;
+  'portfolio.stopReportDeposit': { stopped: boolean };
+  'portfolio.depositReport': { path: string };
 }
 export type PortfolioReportApi = ModuleApi<typeof portfolioReportParams, PortfolioReportResults>;

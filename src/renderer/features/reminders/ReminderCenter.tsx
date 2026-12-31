@@ -53,6 +53,7 @@ import { PersonalSection, useDueReminders } from './PersonalSection';
 import { AutoStops, useAutoStops } from './AutoStops';
 import { ConnectionChanges, useConnectionChanges } from './ConnectionChanges';
 import { BookingClashes, useBookingClashes } from './BookingClashes';
+import { MissedDeposits, useMissedDeposits } from './MissedDeposits';
 import { SupplierChanges, useSupplierChanges } from './SupplierChanges';
 import type { ReactNode } from 'react';
 import { dayInWords } from '../../components/dates';
@@ -139,6 +140,8 @@ export function ReminderPanel({
   connectionChanges = 0,
   suppliers,
   supplierChanges = 0,
+  deposits,
+  missedDeposits = 0,
   others,
   everyone = false,
 }: {
@@ -187,6 +190,9 @@ export function ReminderPanel({
   /** Fiches de fournisseurs changées par d'autres (D-1207), et leur nombre, compté aussi. */
   suppliers?: ReactNode;
   supplierChanges?: number;
+  /** Rapports qui n'ont pas pu être déposés tout seuls (D-1545), et leur nombre, compté aussi. */
+  deposits?: ReactNode;
+  missedDeposits?: number;
 }) {
   const boardTotal = (board?.total ?? 0) + (cases?.total ?? 0);
   const leadId = useId();
@@ -213,7 +219,7 @@ export function ReminderPanel({
     }
   });
   const missing = skippedMessages(skipped);
-  const breakdown = totalBreakdown(reminders, personalDue, visas.length, everyone, steps.length, bookingClashes, connectionChanges, supplierChanges);
+  const breakdown = totalBreakdown(reminders, personalDue, visas.length, everyone, steps.length, bookingClashes, connectionChanges, supplierChanges, missedDeposits);
   const name = useId();
   const off = !settings.available;
   return (
@@ -286,6 +292,7 @@ export function ReminderPanel({
       )}
       {bookings}
       {suppliers}
+      {deposits}
       {connections}
       <ReminderGroups reminders={reminders} onOpen={onOpen} />
       {breakdown && (
@@ -594,10 +601,11 @@ export function ReminderCenter() {
   const changeCount = (changes.data?.length ?? 0) + autoStops.length;
   const supplierNews = useSupplierChanges();
   const supplierCount = supplierNews.data?.changes.length ?? 0;
+  const missed = useMissedDeposits();
   const steps = useRunsheetSteps(2);
   useStepNotices(steps, (route) => navigate(route));
   useMovedRunsheets((route) => navigate(route));
-  const total = totalKnown([{ data: data ?? undefined, failed: error !== null }, personal.read]) ? buttonTotal(view.reminders, personal.due.length, view.visas.length, steps.mine.length, clashCount, changeCount, supplierCount) : null;
+  const total = totalKnown([{ data: data ?? undefined, failed: error !== null }, personal.read]) ? buttonTotal(view.reminders, personal.due.length, view.visas.length, steps.mine.length, clashCount, changeCount, supplierCount, missed.length) : null;
   // Le panneau et sa phrase attendent le même moment que le nombre.
   const shown = total === null ? null : data;
   const board = useMemo(() => computeBoardCardReminders(view.boardProjects, view.today, lead), [view.boardProjects, view.today, lead]);
@@ -674,6 +682,8 @@ export function ReminderCenter() {
               connectionChanges={changeCount}
               suppliers={<SupplierChanges read={supplierNews} onOpen={(route) => { setOpen(false); navigate(route); }} />}
               supplierChanges={supplierCount}
+              deposits={<MissedDeposits list={missed} onOpen={(route) => { setOpen(false); navigate(route); }} />}
+              missedDeposits={missed.length}
               board={board}
               cases={cases}
               boardLead={lead}
