@@ -98,7 +98,7 @@ test('DOCX en anglais (langue notée par Word) : modifiable dans Project OS, lan
   const doc2 = await api<Detail>(page, 'documents.get', { documentId });
   const v2 = doc2.versions.find((v) => v.version === 2)!;
   const xml2 = readPart(await versionLue(page, v2));
-  expect(xml2).toContain(`<w:p><w:pPr><w:spacing w:after="240"/><w:rPr>${EN}</w:rPr></w:pPr>${run('Steering committee — 3 November', `<w:b/><w:sz w:val="32"/>${EN}`)}</w:p>`);
+  expect(xml2).toContain(`<w:p><w:pPr><w:spacing w:after="240"/><w:outlineLvl w:val="0"/><w:rPr>${EN}</w:rPr></w:pPr>${run('Steering committee — 3 November', `<w:b/><w:sz w:val="32"/>${EN}`)}</w:p>`);
   expect(xml2).toContain(`${run('Owner : ', `<w:b/>${EN}`)}${run('Marie Martin', EN)}`);
   expect(xml2).toContain(`<w:p>${mark}${run('Next meeting in February.', EN)}</w:p>`);
   expect(xml2).toContain(`<w:p>${mark}${run('Claire', EN)}</w:p>`);

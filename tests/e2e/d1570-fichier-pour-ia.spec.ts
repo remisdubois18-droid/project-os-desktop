@@ -27,6 +27,8 @@ const WORD = 'Alice envoie le compte rendu avant le 5 octobre.';
 
 test('un fichier Word choisi, puis un PDF déposé : texte repris, relu, envoyé sur accord', async () => {
   const server = await startSimulatedAssistantServer();
+  /** Ce qui part vers le modèle ; le lieu du modèle est redemandé avant chaque envoi, sans texte de la personne (D-1485). */
+  const envois = () => server.requests.filter((r) => r.method === 'POST' && !r.path.endsWith('/api/show')).length;
   const s = sandbox();
   const { app, page } = await launch(s);
   try {
@@ -49,7 +51,7 @@ test('un fichier Word choisi, puis un PDF déposé : texte repris, relu, envoyé
     await ongletProjet(page, 'Assistant IA', { exact: true });
     const field = page.getByLabel('Texte à lire par l’IA');
     const picker = page.getByLabel('Fichier dont le texte est repris');
-    const before = server.requests.length;
+    const before = envois();
 
     // Un fichier qui ne se lit pas : la case garde ce qu'elle a.
     await field.fill('Mes notes');
@@ -81,7 +83,7 @@ test('un fichier Word choisi, puis un PDF déposé : texte repris, relu, envoyé
     await shot(page, 'd1570-02-depot');
     await field.dispatchEvent('drop', { dataTransfer: transfer });
     await expect(field).toHaveValue(WORD);
-    expect(server.requests.length).toBe(before);
+    expect(envois()).toBe(before);
 
     await page.getByRole('button', { name: 'Voir les données envoyées' }).click();
     const preview = page.getByLabel('Données envoyées');
@@ -89,7 +91,7 @@ test('un fichier Word choisi, puis un PDF déposé : texte repris, relu, envoyé
     await expect(preview.locator('pre')).toContainText(WORD);
     await preview.getByRole('button', { name: /^Envoyer à / }).click();
     await expect(page.getByRole('status').filter({ hasText: 'propositions à valider.' })).toContainText('Aucun élément n’a été créé.');
-    expect(server.requests.length).toBe(before + 1);
+    expect(envois()).toBe(before + 1);
     await shot(page, 'd1570-03-propositions');
   } finally {
     await app.close();

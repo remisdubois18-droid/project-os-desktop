@@ -246,6 +246,9 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Répondre à un commentaire, ou le marquer comme réglé', words: 'commentaire repondre reponse regler regle rouvrir fil discussion adresse lien', tab: workIn('list'), since: '0.10.12' },
   { label: 'Allonger ou créer une tâche à la souris dans le calendrier', words: 'calendrier barre bord tirer glisser etirer jour vide duree ajouter element', tab: workIn('calendar'), since: '0.10.12' },
   { label: 'Taper les prédécesseurs dans le Gantt', words: 'predecesseur colonne dependance lien ms project fin debut 14fd saisir', tab: viewIn('planning'), since: '0.10.12' },
+  // Fonctions de la 0.10.13.
+  { label: 'Interrompre une tâche, puis la reprendre', words: 'interrompre interruption pause arret arreter suspendre reprendre reprise tache planning', tab: viewIn('planning'), since: '0.10.13' },
+  { label: 'Remplir le journal de chantier hors du bureau', words: 'journal chantier telephone mobile smartphone photo meteo hors ligne', tab: hasTab('tab:sitelog'), space: 'sitelog', since: '0.10.13' },
 ];
 
 /** Geste d'un projet qui ouvre une fenêtre et non une rubrique : seulement dans le projet affiché, quand la personne peut changer sa méthode. */
@@ -297,6 +300,7 @@ export const APP_GESTURES: readonly AppGesture[] = [
   { label: 'Modèles de documents', words: 'modele document gabarit word note exemple fichier', entry: 'documents' },
   { label: 'Donner la même allure à tous les documents (charte)', words: 'charte graphique logo couleur police entete pied page identite', entry: 'charter' },
   { label: 'Importer un fichier (Excel, MS Project)', words: 'importer import excel csv ms project mpp tableur', entry: 'imports' },
+  { label: 'Reprendre un tableau Trello ou Planner', words: 'trello planner tableau carte kanban colonne importer import reprendre csv json excel', entry: 'imports', since: '0.10.13' },
   { label: 'Travailler en équipe : créer ou rejoindre', words: 'equipe creer rejoindre inviter code recu membre collegue plusieurs travailler ensemble', asked: 'inviter quelqu’un|inviter une personne', entry: 'team' },
   { label: 'Partager un projet avec l’équipe', words: 'partager ouvrir acces collegue inviter ensemble', entry: 'team' },
   { label: 'Vérifier que deux ordinateurs montrent la même chose', words: 'ecart difference different ordinateur compare comparer relire envoi equipe collegue pas pareil etat du dossier partage version', entry: 'team', since: '0.10.12' },
@@ -308,7 +312,7 @@ export const APP_GESTURES: readonly AppGesture[] = [
   { label: 'Voir les étapes de tous les projets', words: 'feuille route roadmap etape jalon frise tous projet glisser', entry: 'portfolio-roadmap' },
   { label: 'Voir ce qui part en production', words: 'mise production mep bascule tous projet calendrier', entry: 'portfolio-releases' },
   { label: 'Interdire une période de mise en production', words: 'interdire periode gel mise production eviter bloquer', entry: 'portfolio-releases' },
-  { label: 'Voir le budget de tous les projets par année', words: 'budget annee annuel pluriannuel investissement plan tous projet prevu commande paye reste financer argent subvention', entry: 'portfolio-budget' },
+  { label: 'Voir le budget de tous les projets par année', words: 'budget annee annuel pluriannuel investissement plan tous projet prevu commande paye reste financer argent subvention', entry: 'portfolio-budget', since: '0.10.13' },
   { label: 'Voir les dépendances entre projets', words: 'dependance lien projet attente conflit', entry: 'portfolio-dependencies' },
   { label: 'Noter et classer les projets', words: 'priorite prioriser critere note score classer projet', entry: 'portfolio-priorities' },
   { label: 'Suivre un programme ou un objectif', words: 'programme objectif gain direction strategie okr', entry: 'portfolio-programs' },

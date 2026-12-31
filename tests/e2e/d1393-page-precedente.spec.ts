@@ -89,11 +89,11 @@ test('page précédente et page suivante, à la souris et au clavier', async () 
     await ouvrirProjet(page, 'Chantier');
     await ongletProjet(page, 'Fiche projet');
     const nom = page.locator('main').getByLabel('Nom du projet');
-    await nom.fill('Chantier modifié');
+    await nom.fill(''); // seule une saisie à corriger reste à enregistrer (D-1513)
     await retour(page).click();
     const garde = page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' });
     await garde.getByRole('button', { name: 'Continuer la saisie' }).click();
-    await expect(nom).toHaveValue('Chantier modifié');
+    await expect(nom).toHaveValue('');
     await retour(page).click();
     await garde.getByRole('button', { name: 'Quitter sans enregistrer' }).click();
     await expect(nom).toHaveCount(0);
