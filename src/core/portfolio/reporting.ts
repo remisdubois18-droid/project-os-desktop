@@ -42,6 +42,7 @@ import {
 } from '../contracts/api/portfolio-reports';
 import type { StateCategory } from '../contracts/method';
 import { plural } from '../domain/text';
+import { pushTo } from '../domain/grouping';
 import { sumAmounts } from '../finance/format';
 import { budgetYearLabel, byBudgetYear, type budgetYearsOf } from './budget-years';
 import { monthLabel, quarterOf } from './months';
@@ -571,7 +572,7 @@ export function runReport(facts: readonly ReportFact[], def: ReportDefinition, r
 /** Les années d'un projet réunies en une ligne. */
 function oneByProject(facts: readonly ReportFact[]): ReportFact[] {
   const by = new Map<string, ReportFact[]>();
-  for (const f of facts) by.set(f.id, [...(by.get(f.id) ?? []), f]);
+  for (const f of facts) pushTo(by, f.id, f);
   const sum = (list: readonly ReportFact[], m: FixedMeasure) => ((known) => (known.length === 0 ? null : sumAmounts(known)))(list.flatMap((f) => f.nums[m] ?? []));
   return [...by.values()].map((list) => ({ ...list[0]!, nums: { ...list[0]!.nums, planned: sum(list, 'planned'), committed: sum(list, 'committed'), actual: sum(list, 'actual') } }));
 }

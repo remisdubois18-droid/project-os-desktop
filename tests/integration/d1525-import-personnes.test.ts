@@ -151,7 +151,7 @@ describe('planning de Microsoft Project', () => {
     const path = planning([{ name: 'Peindre', who: [[1], [2]] }]);
     rights('read');
     const p = await preview(path);
-    expect(p.rows[0]).toMatchObject({ status: 'unchanged', warnings: [expect.stringContaining('Vous n’avez pas le droit de partager la charge')] });
+    expect(p.rows[0]).toMatchObject({ status: 'unchanged', warnings: [expect.stringContaining('ne permet pas de partager la charge')] });
     rights('edit');
     const batch = await run(path);
     rights('read');

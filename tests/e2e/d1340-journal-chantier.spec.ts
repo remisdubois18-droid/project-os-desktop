@@ -95,6 +95,7 @@ test('noter, retrouver, rattraper, suivre un incident, exporter ; rien dans un p
   await dialog.getByLabel('Travaux du jour').fill('Coulage de la dalle');
   await dialog.getByLabel('Livraisons').fill('8 h 30, sable, 2 m³\nCiment, 20 sacs');
   await dialog.getByLabel('Incidents').fill('Vitre cassée à l’entrée');
+  await expect(dialog.getByLabel('Incidents')).toHaveAccessibleDescription(/Sans le nom ni la blessure d’une personne\.$/);
   await shot(page, 'd1340-02-noter');
   await lisibleClairEtSombre(page, 'Noter la journée');
   await dialog.getByRole('button', { name: 'Enregistrer' }).click();

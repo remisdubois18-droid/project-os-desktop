@@ -5,7 +5,7 @@
 import { escapeXml as esc } from '../../../core/documents/xml';
 import { FIELD_TEXT_MAX } from '../../../core/domain/phone-notes';
 import { MIN_DATE } from '../../../core/domain/workdays';
-import { CREW_COMPANY_CHARS, SITE_NOTES_DAYS_MAX, SITE_NOTES_EXTENSION, SITE_NOTES_FORMAT, SITE_NUMBER_CHARS, type SiteSheet } from '../../../core/sitelog';
+import { CREW_COMPANY_CHARS, INCIDENTS_ADVICE, SITE_NOTES_DAYS_MAX, SITE_NOTES_EXTENSION, SITE_NOTES_FORMAT, SITE_NUMBER_CHARS, type SiteSheet } from '../../../core/sitelog';
 import { JOURNAL_SCRIPT } from './journal-script';
 import { datalist, notesPage, pickers } from './notes-page';
 import { VISIT_STYLE } from './visit-style';
@@ -43,7 +43,8 @@ function input(a: Ask): string {
     const pad = (a.min ?? -1) >= 0 ? ' inputmode="decimal"' : '';
     return `<div class="field"><label class="label">${label}<input type="text" data-name="${a.note}" data-number${a.min === null ? '' : ` data-min="${a.min}"`}${a.max === null ? '' : ` data-max="${a.max}"`}${pad} maxlength="${SITE_NUMBER_CHARS}"${must}></label>${ERROR}</div>`;
   }
-  return `<div class="field"><label class="label">${label}<textarea data-name="${a.note}" rows="3" maxlength="${FIELD_TEXT_MAX}"${must}></textarea></label>${a.help ? `<p class="help">${esc(a.help)}</p>` : ''}${ERROR}</div>`;
+  const help = a.note === 'incidents' ? [a.help, INCIDENTS_ADVICE].filter(Boolean).join(' ') : a.help;
+  return `<div class="field"><label class="label">${label}<textarea data-name="${a.note}" rows="3" maxlength="${FIELD_TEXT_MAX}"${must}></textarea></label>${help ? `<p class="help">${esc(help)}</p>` : ''}${ERROR}</div>`;
 }
 
 export function journalPage(s: SiteSheet): string {
@@ -74,6 +75,6 @@ ${datalist('last-crew', s.lastCrew)}
 <template id="crew-row"><div class="field crew-row"><div class="crew-line"><input type="text" class="company" list="companies" maxlength="${CREW_COMPANY_CHARS}" placeholder="Entreprise" autocomplete="off"><input type="text" class="people" inputmode="numeric" maxlength="4" placeholder="Pers." autocomplete="off"><button type="button" class="quiet remove-row">Retirer</button></div>${ERROR}</div></template>`,
     tab: TITLE,
     joined: '',
-    next: ' Demain, continuez sur la même page : seul ce qui est nouveau sera ajouté.',
+    next: ' Demain, continuez sur la même page : seul ce qui est nouveau sera ajouté. Une fois le chantier fini, ouvrez «&nbsp;Reprendre ou effacer&nbsp;»&nbsp;: touchez «&nbsp;Tout effacer&nbsp;», puis supprimez les fichiers.',
   });
 }

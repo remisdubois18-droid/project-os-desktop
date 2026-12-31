@@ -17,6 +17,7 @@ import { LABELS_PER_CARD_MAX } from '../../../core/domain/labels';
 import { findWorkflow } from '../../../core/domain/method-model';
 import { cutText, foldText, plural } from '../../../core/domain/text';
 import { normalizeName, sameName } from '../../../core/domain/workcal-resolve';
+import { pushTo } from '../../../core/domain/grouping';
 import { boardCardTypes, cardFields, doneState, planCard, START_STATE, suggestState, type CardPlan } from '../../../core/imports/board-plan';
 import { BOARD_IMPORT_MAX_TAKEN, BOARD_TOOLS, type SourceBoard, type SourceCard } from '../../../core/imports/board-source';
 import { autoMatch } from '../../../core/imports/convert';
@@ -409,7 +410,7 @@ export class BoardImportService extends ImportSources {
     const viewKey = place.board.viewKey;
     placeCards(this.s, projectId, viewKey, written.map(({ t, item }) => ({ itemId: item.id, columnId: place.idOf.get(t.card.column) ?? place.columns[0]!.id, rank: item.rank ?? '' })));
     const labelled = new Map<string, string[]>();
-    const add = (labelId: string, itemId: string): void => void labelled.set(labelId, [...(labelled.get(labelId) ?? []), itemId]);
+    const add = (labelId: string, itemId: string): void => void pushTo(labelled, labelId, itemId);
     if (place.labelId) for (const { item } of written) add(place.labelId, item.id);
     for (const w of written) {
       // Un automatisme du projet a pu poser une étiquette à la création : jamais plus que la borne d'une carte.

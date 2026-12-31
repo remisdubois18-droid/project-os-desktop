@@ -13,6 +13,7 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { formatDate } from '../../components/dates';
 import { PhoneHowTo } from '../../components/PhoneHowTo';
+import { PHONE_ERASE } from '../../components/phone-erase';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
@@ -271,7 +272,8 @@ function Done({ done, definition, openItem, onClose }: { done: FieldNotesImporte
           </ul>
         </div>
       )}
-      {done.failed.length + done.unmatched.length + done.changed.length === 0 && <p className="small muted">Vous pouvez effacer les notes du téléphone.</p>}
+      {/* Une photo refusée se reprend du même fichier : rien n'est à effacer avant. */}
+      {done.failed.length === 0 && <p className="small muted">{PHONE_ERASE}</p>}
     </Modal>
   );
 }

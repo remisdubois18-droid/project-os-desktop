@@ -67,6 +67,29 @@ describe('D-1245 : une demande d’accès complète', () => {
     expect((await app.call('people.list')).people.map((x) => x.name)).not.toContain(NAME);
   });
 
+  it('un échange de commentaires où elle est nommée est montré avec ses réponses, jamais les autres ; au doute, la ligne le dit (D-1524)', async () => {
+    const p = await project('builtin.simple');
+    const task = await make(p, 'action', 'Préparer la salle');
+    const say = async (text: string, replyTo?: string) => (await app.call('comment.add', { itemId: task.id, text, ...(replyTo ? { replyTo } : {}) })).comments.find((c) => c.text === text)!.id;
+    const root = await say(`Vu avec ${NAME}, à mi-temps.`);
+    await say('Oui, reprise le 12 mars.', root);
+    const asked = await say('Qui tient l’accueil ?');
+    await say(`${NAME}, sauf le lundi.`, asked);
+    // Un nom plus long peut être celui d'une autre personne : le passage seul, et la ligne dit qu'il y a un échange à lire.
+    const longer = await say('Demander à Jean-Quetzal Dupont.');
+    await say('Il rappelle demain.', longer);
+    const plain = await say('Commander les chaises.');
+    await say('C’est fait.', plain);
+
+    const r = await app.call('people.everything', { name: NAME });
+    const same = flat(r).filter((t) => t.label === 'Commentaire du même échange').map((t) => t.text);
+    expect(same.sort()).toEqual(['Oui, reprise le 12 mars.', 'Qui tient l’accueil ?']);
+    const label = (text: string) => flat(r).find((t) => t.group === 'commentaires' && t.text === text)!.label;
+    expect(label('Demander à Jean-Quetzal Dupont.')).toBe('Commentaire (échange à lire dans la fiche)');
+    expect(label(`Vu avec ${NAME}, à mi-temps.`)).toBe('Commentaire');
+    for (const hidden of ['Il rappelle demain', 'Commander les chaises', 'C’est fait']) expect(texts(r)).not.toContain(hidden);
+  });
+
   it('un mot seul est refusé ; un nom déjà dans la liste ouvre sa fiche avec ses autres écritures', async () => {
     await expect(app.call('people.everything', { name: 'Dupont' })).rejects.toMatchObject({ code: 'VALIDATION' });
     await app.call('people.add', { name: NAME });

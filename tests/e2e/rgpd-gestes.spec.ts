@@ -79,6 +79,7 @@ test('RGPD : réponse à une personne hors de la liste, suppression d’un enreg
     const form = page.getByRole('group', { name: 'Notice aux participants' });
     await expect(form.locator('[data-notice-duration]')).toContainText('90 jours');
     await form.getByLabel('Finalité', { exact: true }).fill('Rédiger le compte rendu du comité.');
+    await form.getByRole('button', { name: 'Intérêt légitime' }).click();
     await form.getByLabel('Responsable', { exact: true }).fill('Direction de projet');
     await form.getByLabel('À qui s’adresser', { exact: true }).fill('Camille Test');
     await shot(page, 'rgpd-03-notice');

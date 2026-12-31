@@ -10,6 +10,7 @@ import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { Chart } from '../../../components/chart/Chart';
 import type { ChartModel } from '../../../components/chart/model';
+import { Sign } from '../../../components/icons';
 import { HowComputed } from '../../../components/MoreHelp';
 import { PageExport } from '../../../components/page-actions';
 import { ScreenExportButton } from '../../../components/print/ScreenExportDialog';
@@ -113,7 +114,7 @@ export function BudgetYearsPanel({ today, includeClosed }: { today: string; incl
                       <th scope="row">
                         <button type="button" className="link-button" aria-expanded={open.has(g.key)} onClick={() => toggle(g.key)}>
                           <span aria-hidden="true" className="budget-years-mark">
-                            {open.has(g.key) ? '▾' : '▸'}
+                            <Sign kind={open.has(g.key) ? 'open' : 'closed'} />
                           </span>
                           {g.label}
                         </button>

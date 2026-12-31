@@ -15,7 +15,6 @@ const RESTE: Readonly<Record<string, number>> = {
   // La liste gardée est aussi celle que l'écran affiche : elle doit être une autre à chaque ajout, sinon l'écran ne se refait pas.
   'src/renderer/features/imports/DocumentsImport.tsx': 1,
   // Fichiers en cours de changement dans d'autres chantiers du 31/12 : à remplacer à la prochaine modification.
-  'src/core/agile/scope-changes.ts': 1,
   'src/core/documents/wordml-native.ts': 3,
   'src/core/domain/board-flow.ts': 1,
   'src/core/income/compute.ts': 1,

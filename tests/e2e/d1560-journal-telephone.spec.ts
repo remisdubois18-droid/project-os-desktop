@@ -125,7 +125,7 @@ test('remplir le journal sur un téléphone, puis le reprendre sans rien doubler
 
         // Tout effacer, puis reprendre le fichier.
         await tel.getByRole('button', { name: 'Continuer mes notes' }).click();
-        await tel.getByText('Reprendre ou effacer').click();
+        await tel.getByText('Reprendre ou effacer', { exact: true }).click();
         await tel.getByRole('button', { name: 'Tout effacer' }).click();
         await tel.getByRole('button', { name: 'Toucher encore pour tout effacer' }).click();
         await expect(tel.locator('.card')).toHaveCount(0);

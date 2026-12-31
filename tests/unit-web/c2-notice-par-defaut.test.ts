@@ -5,14 +5,14 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_NOTICE, NOTICE_FIELD_LABELS, noticeHasPlaceholders, noticeMissing, noticePlaceholders, noticeToReview } from '../../src/core/recordings/notice-default';
+import { DEFAULT_NOTICE, LEGAL_BASES, NOTICE_FIELD_LABELS, noticeHasPlaceholders, noticeMissing, noticePlaceholders, noticeToReview } from '../../src/core/recordings/notice-default';
 import { noticeDurationSentence } from '../../src/core/recordings/retention';
 import { NoticeSummary } from '../../src/renderer/features/recordings/NoticeStep';
 
 describe('C2 — notice proposée', () => {
-  it('trois passages « [à compléter : … ] » : finalité, responsable, contact', () => {
-    expect(noticePlaceholders(DEFAULT_NOTICE)).toEqual(['purpose', 'controller', 'contact']);
-    for (const k of ['purpose', 'controller', 'contact'] as const) expect(DEFAULT_NOTICE[k]).toMatch(/^\[à compléter : [^\]]+\]$/);
+  it('quatre passages « [à compléter : … ] » : finalité, base légale, responsable, contact', () => {
+    expect(noticePlaceholders(DEFAULT_NOTICE)).toEqual(['purpose', 'legalBasis', 'controller', 'contact']);
+    for (const k of ['purpose', 'legalBasis', 'controller', 'contact'] as const) expect(DEFAULT_NOTICE[k]).toMatch(/^\[à compléter : [^\]]+\]$/);
     expect(noticeHasPlaceholders(DEFAULT_NOTICE)).toBe(true);
   });
   it('les deux autres champs disent des faits sur le produit, sans passage à compléter', () => {
@@ -21,7 +21,7 @@ describe('C2 — notice proposée', () => {
     expect(DEFAULT_NOTICE.other).not.toContain('[à compléter');
   });
   it('notice complétée : plus de passage ; casse indifférente ; champ vide non compté', () => {
-    const done = { ...DEFAULT_NOTICE, purpose: 'Rédiger le compte rendu', controller: 'Direction', contact: 'p@x.fr' };
+    const done = { ...DEFAULT_NOTICE, purpose: 'Rédiger le compte rendu', legalBasis: LEGAL_BASES[0]!.text, controller: 'Direction', contact: 'p@x.fr' };
     expect(noticeHasPlaceholders(done)).toBe(false);
     expect(noticeHasPlaceholders({ ...done, contact: '[À COMPLÉTER : mail]' })).toBe(true);
   });
@@ -39,7 +39,9 @@ describe('ce que la notice doit aussi dire (D-1247)', () => {
   const rule = (days: number | null, auto = false, from: 'created' | 'minutes' = 'created') => ({ days, auto, from });
 
   it('texte proposé : base légale, droits, réclamation à la CNIL, ce que devient le son après un retrait', () => {
-    expect(DEFAULT_NOTICE.legalBasis).toMatch(/retirer à tout moment/);
+    // D-1523 : aucune base légale d'office ; chacune dit ce que la personne peut faire.
+    expect(LEGAL_BASES.map((b) => b.label)).toEqual(['Mission d’intérêt public', 'Intérêt légitime', 'Accord des participants']);
+    for (const b of LEGAL_BASES) expect(b.text).toMatch(/Vous pouvez vous opposer|vous pouvez retirer/);
     expect(DEFAULT_NOTICE.rights).toMatch(/consulter.*copie.*corriger.*effacer.*limiter.*opposer.*CNIL/);
     expect(DEFAULT_NOTICE.other).toMatch(/l’enregistrement s’arrête et rien n’en est gardé.*déjà terminé reste/);
   });

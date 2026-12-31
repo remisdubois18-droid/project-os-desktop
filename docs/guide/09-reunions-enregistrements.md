@@ -835,11 +835,12 @@ Pour revenir sur l’accord, ouvrez ces **Enregistrements** et choisissez la ré
 
 **À savoir :**
 
-- Le texte proposé est un point de départ. Faites-le relire par votre organisation, surtout la **Base légale** : votre organisation peut s’appuyer
-  sur autre chose que l’accord des participants.
+- Le texte proposé est un point de départ. Faites-le relire par votre organisation.
+- La **Base légale** est à choisir : mission d’intérêt public, intérêt légitime ou accord des participants. Un bouton écrit la phrase, que vous
+  pouvez changer. L’accord reste demandé avant chaque enregistrement, quel que soit votre choix.
 - La **durée de conservation** suit vos règles et s’ajoute seule à la notice. Changez la règle, la phrase change.
-- Une notice enregistrée avant la version 0.10.11 ne parle ni de base légale ni de droits. L’écran vous le dit : ouvrez-la, les textes manquants sont
-  proposés, puis enregistrez.
+- Une notice enregistrée avant la version 0.10.11 ne parle ni de base légale ni de droits. L’écran vous le dit : ouvrez-la,
+  choisissez la base légale, relisez les droits proposés, puis enregistrez.
 - Pour un texte à joindre à l’invitation, voir les [modèles pour la protection des données](MODELES-RGPD.md#information-des-participants).
 - La notice se modifie ensuite dans ces **Enregistrements**, sous **Réglages : notice et conservation**.
 - L’accord vaut pour une seule réunion. Il est aussi demandé pour un fichier que vous possédez déjà.

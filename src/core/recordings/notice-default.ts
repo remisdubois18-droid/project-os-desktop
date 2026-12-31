@@ -20,10 +20,20 @@ export const DEFAULT_NOTICE: RecordingNotice = {
   recipients: 'Le son et le texte restent sur ce poste. Rien n’est envoyé ailleurs sans un choix visible à l’écran, pour chaque envoi.',
   contact: '[à compléter : adresse ou téléphone pour poser une question ou retirer son accord]',
   other: 'Si vous retirez votre accord pendant la réunion, l’enregistrement s’arrête et rien n’en est gardé. Un enregistrement déjà terminé reste : demandez sa suppression à l’adresse ci-dessus.',
-  legalBasis: 'Votre accord, que vous pouvez retirer à tout moment.',
+  legalBasis: '[à compléter : mission d’intérêt public, intérêt légitime ou accord des participants]',
   rights:
     'Vous pouvez demander à consulter ce qui vous concerne, à en recevoir une copie, à le corriger, à le faire effacer ou à en limiter l’usage, et vous y opposer. Vous pouvez aussi adresser une réclamation à la CNIL (cnil.fr).',
 };
+
+/**
+ * D-1523 : l'organisation choisit sa base légale, Project OS n'en propose pas une d'office. Un accord donné à son employeur ou à son administration est
+ * rarement libre. L'accord demandé avant chaque enregistrement reste, quelle que soit la base.
+ */
+export const LEGAL_BASES: readonly { label: string; text: string }[] = [
+  { label: 'Mission d’intérêt public', text: 'La mission d’intérêt public de notre organisation. Vous pouvez vous opposer à l’enregistrement à tout moment.' },
+  { label: 'Intérêt légitime', text: 'L’intérêt légitime de notre organisation à garder un compte rendu fidèle. Vous pouvez vous opposer à l’enregistrement à tout moment.' },
+  { label: 'Accord des participants', text: 'Votre accord, que vous pouvez retirer à tout moment.' },
+];
 
 export const NOTICE_FIELD_LABELS: Record<keyof RecordingNotice, string> = {
   purpose: 'Finalité',
@@ -50,7 +60,7 @@ export function noticeToReview(notice: RecordingNotice): RecordingNotice {
 
 /** Champs de la notice qui gardent un passage « [à compléter : … ] ». */
 export function noticePlaceholders(notice: RecordingNotice): (keyof RecordingNotice)[] {
-  return (Object.keys(NOTICE_FIELD_LABELS) as (keyof RecordingNotice)[]).filter((k) => notice[k]?.toLowerCase().includes(NOTICE_PLACEHOLDER));
+  return NOTICE_ORDER.filter((k) => notice[k]?.toLowerCase().includes(NOTICE_PLACEHOLDER));
 }
 
 export function noticeHasPlaceholders(notice: RecordingNotice): boolean {
