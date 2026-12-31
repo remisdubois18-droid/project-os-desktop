@@ -6,8 +6,8 @@ import type { FieldValue, FieldValues, Item, Project } from '../../../core/contr
 import { type Issue, PosError } from '../../../core/contracts/errors';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { restated } from '../../../core/spreadsheets/typed-cells';
-import { buildRenderModel, isRollupSource, parseColumn, parseDocumentValue, parseSource, sameData, sameText, sameWritten, valueKey, type BuiltModel, type WrittenValue } from '../../../core/documents/sources';
-import type { ReadControl } from '../../../core/documents/wordml';
+import { buildRenderModel, isMarkedField, isRollupSource, parseColumn, parseDocumentValue, parseSource, sameData, sameText, sameWritten, valueKey, type BuiltModel, type WrittenValue } from '../../../core/documents/sources';
+import type { LinkedData, ReadControl, RenderCell } from '../../../core/documents/wordml';
 import { findType } from '../../../core/domain/method-model';
 import { parseJson } from '../../util/json';
 import { adapterFor } from './adapters';
@@ -16,11 +16,13 @@ import { keptBindings } from '../../../core/documents/auto-bindings';
 import { generationStartValues } from '../../../core/documents/generation-fields';
 import { checkOtherProjectSource, OTHER_PROJECT_NOTE, planFields, planSlots, REUSE_LIMITS, slotsAvailability, UNSAVED_SOURCE_NOTE, unsavedCopySentence, type CarryOverTrace, type CarryOverValue } from '../../../core/documents/reuse';
 import { generationBehind } from '../../../core/documents/lineage';
+import { shownField, shownProjectField } from '../../../core/domain/amount-fields';
 import { normalizeFieldValue } from '../../../core/domain/fields';
 import type { ReusePlan, ReuseSourceProject, ReuseSources } from '../../../core/contracts/api/documents';
 import { type CarryOverParam, DOCUMENT_ENTITY, REUSE_SOURCE_LIMITS, type ReferenceValues, type TemplateRow, type TemplateVersionRow, projectDeletedAt, restrictionMap, storedRestriction, versionRead, type VersionRow } from './service-support';
 import { DocumentTemplateEditor } from './service-template-editor';
 import { storedMerge } from '../../../core/documents/merge-list';
+import { marksBack } from '../../../core/documents/written-marks';
 
 /** Motif d'un total (D-611) : calculé sur les éléments reliés, il se lit et ne s'écrit pas. */
 const TOTAL_READ_ONLY = 'Un total se calcule : modifiez les éléments qu’il compte.';
@@ -328,15 +330,37 @@ export abstract class DocumentReuse extends DocumentTemplateEditor {
     } catch (e) {
       return unavailable(`Le fichier de la version ${target.version} n’a pas pu être relu : ${e instanceof Error ? e.message : String(e)}`);
     }
+    const { bindings, generated, current, hidden } = this.dataBehind(c, base, Number(target.version));
+    const divergences = this.compare(c, bindings, generated, current, controls, hidden);
+    return { report: { ...head, baseVersion: Number(base.version), divergences, unavailable: null }, fileRefusal: null };
+  }
+
+  /** Correspondances d'une version issue d'un modèle, valeurs écrites à sa génération, et valeurs d'aujourd'hui. */
+  private dataBehind(c: { item: Item; project: Project; def: MethodDefinition; type: ObjectTypeDef }, base: VersionRow, version: number): { bindings: Binding[]; generated: ReferenceValues; current: BuiltModel; hidden: Set<string> } {
     const baseSlots = base.template_version_id ? this.s.db.get<{ slots: string }>('SELECT slots FROM document_template_versions WHERE id = ?', base.template_version_id) : undefined;
     const bindings = baseSlots ? keptBindings(parseJson<Binding[]>(base.bindings, []), parseJson<TemplateSlot[]>(baseSlots.slots, [])) : parseJson<Binding[]>(base.bindings, []);
     const generated = parseJson<ReferenceValues>(base.reference_values, {});
     // Même restriction que la génération de la version de base (BAO-14) : aucun élément hors restriction n'est une ligne « ajoutée ».
-    const ctx = this.dataContext(c.project, c.def, c.type, c.item, Number(target.version), restrictionMap(storedRestriction(base.report)));
+    const ctx = this.dataContext(c.project, c.def, c.type, c.item, version, restrictionMap(storedRestriction(base.report)));
     const current = buildRenderModel(bindings, ctx);
     const hidden = new Set(parseJson<GenerationReport | null>(base.report, null)?.hidden ?? []);
-    const divergences = this.compare(c, bindings, generated, current, controls, hidden);
-    return { report: { ...head, baseVersion: Number(base.version), divergences, unavailable: null }, fileRefusal: null };
+    return { bindings, generated, current, hidden };
+  }
+
+  protected linkedData(documentId: string, versionId: string): LinkedData {
+    let cells: Map<string, RenderCell> | null = null;
+    const read = (): Map<string, RenderCell> => {
+      const rows = this.versionRows(documentId);
+      const target = rows.find((r) => r.id === versionId);
+      const base = target && generationBehind(rows, target, (r) => r.source === 'generated', (r) => this.mergeField(documentId, r.id).resumedFrom);
+      if (!base?.bindings || !base.reference_values) return new Map();
+      const { model } = this.dataBehind(this.docContext(documentId), base, Number(target!.version)).current;
+      return new Map([
+        ...Object.entries(model.scalars),
+        ...Object.entries(model.lists).flatMap(([slot, list]) => list.rows.flatMap((r) => Object.entries(r.cells).map(([column, cell]): [string, RenderCell] => [valueKey(slot, r.key, column), cell]))),
+      ]);
+    };
+    return (key) => (cells ??= read()).get(key);
   }
 
   protected compare(
@@ -380,7 +404,7 @@ export abstract class DocumentReuse extends DocumentTemplateEditor {
         }
         const field = this.boundField(c, b, b.source);
         const doc = docs.find((d) => !sameWritten(field, { text: d }, gen)) ?? docs[0]!;
-        const kind = this.kindOf(field, doc, gen, cur ?? { text: null });
+        const kind = this.kindOf(field, doc, gen, cur ?? { text: null }, this.isMarked(c, b, b.source));
         if (kind) push({ ...base, kind, provenance: cur?.provenance ?? gen.provenance, itemId: cur?.itemId ?? null, documentValue: doc, referenceValue: cur?.text ?? null, generatedValue: gen.text });
         continue;
       }
@@ -421,7 +445,7 @@ export abstract class DocumentReuse extends DocumentTemplateEditor {
           }
           const field = this.boundField(c, b, col.source);
           const doc = docs.find((d) => !sameWritten(field, { text: d }, gen)) ?? docs[0]!;
-          const kind = this.kindOf(field, doc, gen, cur ?? { text: null });
+          const kind = this.kindOf(field, doc, gen, cur ?? { text: null }, this.isMarked(c, b, col.source));
           if (kind) push({ ...base, kind, provenance: cur?.provenance ?? gen.provenance, itemId: cur?.itemId ?? gen.itemId, documentValue: doc, referenceValue: cur?.text ?? null, generatedValue: gen.text });
         }
       }
@@ -429,26 +453,40 @@ export abstract class DocumentReuse extends DocumentTemplateEditor {
     return out;
   }
 
-  /** Champ relié à un emplacement ou à une colonne ; absent pour un titre, un statut, une donnée calculée ou un champ disparu. */
+  /** Description d'un élément, écrite dans le document sans ses signes (D-1493). */
+  protected isMarked(c: { def: MethodDefinition; type: ObjectTypeDef }, b: Binding, source: string): boolean {
+    const type = b.kind === 'list' ? findType(c.def, b.typeKey) : c.type;
+    const p = b.kind === 'list' ? parseColumn(source) : parseSource(source);
+    const f = p && 'field' in p && !('scope' in p && p.scope === 'project') ? type?.fields.find((x) => x.key === p.field) : undefined;
+    return !!type && !!f && isMarkedField(type, f);
+  }
+
+  /** Champ relié à un emplacement ou à une colonne, tel que le document l'écrit (« 1 250 € », « 5 j ») ; absent pour un titre, un statut, une donnée calculée ou un champ disparu. */
   protected boundField(c: { def: MethodDefinition; type: ObjectTypeDef }, b: Binding, source: string): FieldDef | undefined {
     if (b.kind === 'list') {
       const p = parseColumn(source);
-      return p && 'field' in p ? findType(c.def, b.typeKey)?.fields.find((x) => x.key === p.field) : undefined;
+      const f = p && 'field' in p ? findType(c.def, b.typeKey)?.fields.find((x) => x.key === p.field) : undefined;
+      return f && shownField(c.def, b.typeKey, f);
     }
     const p = parseSource(source);
     if (!p || !('field' in p)) return undefined;
-    return (p.scope === 'project' ? c.def.projectFields : c.type.fields).find((x) => x.key === p.field);
+    const f = (p.scope === 'project' ? c.def.projectFields : c.type.fields).find((x) => x.key === p.field);
+    return f && (p.scope === 'project' ? shownProjectField(c.def, f) : shownField(c.def, c.type.key, f));
   }
 
   /**
    * Nature de l'écart, sur les valeurs relues quand le champ a une définition : ni une autre écriture de la même valeur, ni un
-   * arrondi d'affichage, ni une présentation nouvelle ne sont un écart.
+   * arrondi d'affichage, ni une présentation nouvelle ne sont un écart. Description (`marked`) : pas d'écart si la reporter n'y changerait rien.
    */
-  protected kindOf(field: FieldDef | undefined, doc: string | null, gen: WrittenValue, cur: WrittenValue): Divergence['kind'] | null {
+  protected kindOf(field: FieldDef | undefined, doc: string | null, gen: WrittenValue, cur: WrittenValue, marked = false): Divergence['kind'] | null {
     if (sameText(doc, cur.text)) return null;
     const dataChanged = !sameData(field, gen, cur);
     if (sameWritten(field, { text: doc }, gen)) return dataChanged ? 'data_changed' : null;
     if (sameWritten(field, { text: doc }, cur)) return null;
+    if (marked && field && typeof cur.raw === 'string') {
+      const read = parseDocumentValue(field, doc);
+      if ('value' in read && typeof read.value === 'string' && marksBack(read.value, cur.raw) === cur.raw) return null;
+    }
     return dataChanged ? 'both_changed' : 'document_changed';
   }
 
@@ -457,7 +495,7 @@ export abstract class DocumentReuse extends DocumentTemplateEditor {
     c: { item: Item; project: Project; def: MethodDefinition; type: ObjectTypeDef },
     bindings: Binding[],
     d: Pick<Divergence, 'slot' | 'rowKey' | 'column' | 'kind' | 'itemId'>,
-  ): { kind: 'project'; attr?: 'name' | 'description'; field?: FieldDef } | { kind: 'item'; itemId: string; title?: true; field?: FieldDef } | { reason: string } {
+  ): { kind: 'project'; attr?: 'name' | 'description'; field?: FieldDef } | { kind: 'item'; itemId: string; title?: true; field?: FieldDef; /** Description, écrite sans ses signes (D-1493). */ marked?: boolean } | { reason: string } {
     if (d.kind !== 'document_changed' && d.kind !== 'both_changed') {
       return { reason: d.kind === 'data_changed' ? 'La donnée de référence a évolué : régénérez le document pour la reprendre.' : 'Écart structurel : régénérez le document ou modifiez la donnée depuis sa fiche.' };
     }
@@ -470,14 +508,14 @@ export abstract class DocumentReuse extends DocumentTemplateEditor {
       if (p.scope === 'project') {
         if ('field' in p) {
           const f = c.def.projectFields.find((x) => x.key === p.field);
-          return f ? { kind: 'project', field: f } : { reason: 'Ce champ n’existe plus dans la méthode du projet.' };
+          return f ? { kind: 'project', field: shownProjectField(c.def, f) } : { reason: 'Ce champ n’existe plus dans la méthode du projet.' };
         }
         if (p.attr === 'name' || p.attr === 'description') return { kind: 'project', attr: p.attr };
         return { reason: p.attr === 'method' ? 'La méthode du projet se change depuis la fiche du projet, par un changement de version.' : 'Le code du projet se modifie depuis la fiche du projet.' };
       }
       if ('field' in p) {
         const f = c.type.fields.find((x) => x.key === p.field);
-        return f ? { kind: 'item', itemId: c.item.id, field: f } : { reason: 'Ce champ n’existe plus dans le type de document.' };
+        return f ? { kind: 'item', itemId: c.item.id, field: shownField(c.def, c.type.key, f), marked: isMarkedField(c.type, f) } : { reason: 'Ce champ n’existe plus dans le type de document.' };
       }
       if (p.attr === 'title') return { kind: 'item', itemId: c.item.id, title: true };
       return { reason: p.attr === 'state' ? 'Le statut se change depuis la fiche.' : 'La référence d’un élément est stable et ne se modifie pas.' };
@@ -489,7 +527,7 @@ export abstract class DocumentReuse extends DocumentTemplateEditor {
     if (!p) return { reason: 'Colonne inconnue.' };
     if ('field' in p) {
       const f = type.fields.find((x) => x.key === p.field);
-      return f ? { kind: 'item', itemId: d.itemId, field: f } : { reason: 'Ce champ n’existe plus dans la méthode du projet.' };
+      return f ? { kind: 'item', itemId: d.itemId, field: shownField(c.def, type.key, f), marked: isMarkedField(type, f) } : { reason: 'Ce champ n’existe plus dans la méthode du projet.' };
     }
     if (p.attr === 'title') return { kind: 'item', itemId: d.itemId, title: true };
     return { reason: p.attr === 'state' ? 'Le statut se change depuis la fiche de l’élément.' : 'La référence d’un élément est stable et ne se modifie pas.' };
@@ -540,6 +578,8 @@ export abstract class DocumentReuse extends DocumentTemplateEditor {
         else this.s.projects.update({ id: project.id, rev: project.rev, description: String(value ?? '') });
       } else {
         const item = this.s.items.get(t.itemId);
+        // D-1493 : les lignes que la personne n'a pas changées gardent leur mise en forme.
+        if (t.field && t.marked && typeof value === 'string') value = marksBack(value, String(item.fields[t.field.key] ?? ''));
         if (t.field) this.s.items.update({ id: item.id, rev: item.rev, fields: { [t.field.key]: value } });
         else this.s.items.update({ id: item.id, rev: item.rev, title: String(value ?? '').trim() });
       }

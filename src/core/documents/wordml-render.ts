@@ -3,6 +3,7 @@ import { fitColumns, type StyleSizes } from './column-widths';
 import { PosError } from '../contracts/errors';
 import { attr, cloneNode, el, elements, firstElement, innerText, rootElement, type XmlDocument, type XmlElement, type XmlNode } from './xml';
 import type { EmptyChoice } from '../contracts/api/documents-sources';
+import type { NativeSpan } from '../contracts/api/documents-native';
 import { emptyText, missingMarker, readValue } from './missing-marker';
 import type { TypedCell } from '../spreadsheets/typed-cells';
 import {
@@ -34,7 +35,13 @@ export interface RenderCell {
   bare?: string;
   /** Nombre ou date : dans un classeur, sa case en devient un vrai (D-670). */
   typed?: TypedCell;
+  /** Passages mis en forme dont la suite donne `text` (D-1493) : Word et PowerPoint les écrivent, les autres formats le texte seul. */
+  spans?: readonly NativeSpan[];
 }
+
+/** Passages à écrire d'une valeur : une seule mise en forme, ou `null` si le texte s'écrit d'un trait (ou n'est plus celui des passages). */
+export const cellSpans = (cell: RenderCell): readonly NativeSpan[] | null =>
+  cell.spans?.some((s) => s.kind !== 'text') && cell.spans.map((s) => s.text).join('') === cell.text ? cell.spans : null;
 
 export interface RenderModel {
   scalars: Record<string, RenderCell>;
@@ -206,16 +213,21 @@ const RPR_ORDER = [
   'w:vertAlign', 'w:rtl', 'w:cs', 'w:em', 'w:lang', 'w:eastAsianLayout', 'w:specVanish', 'w:oMath', 'w:rPrChange',
 ];
 
-function highlighted(rPr: XmlElement | undefined): XmlElement {
+/** Propriétés de caractère avec `prop`, à sa place dans l'ordre du schéma. */
+function withRunProp(rPr: XmlElement | undefined, prop: XmlElement): XmlElement {
   const base = rPr ? cloneNode(rPr) : el('w:rPr');
-  base.children = base.children.filter((c) => !(c.type === 'element' && c.name === 'w:highlight'));
-  const pos = RPR_ORDER.indexOf('w:highlight');
+  base.children = base.children.filter((c) => !(c.type === 'element' && c.name === prop.name));
+  const pos = RPR_ORDER.indexOf(prop.name);
   const idx = base.children.findIndex((c) => c.type === 'element' && RPR_ORDER.indexOf(c.name) > pos);
-  const h = el('w:highlight', { 'w:val': 'yellow' });
-  if (idx < 0) base.children.push(h);
-  else base.children.splice(idx, 0, h);
+  if (idx < 0) base.children.push(prop);
+  else base.children.splice(idx, 0, prop);
   return base;
 }
+const highlighted = (rPr: XmlElement | undefined): XmlElement => withRunProp(rPr, el('w:highlight', { 'w:val': 'yellow' }));
+
+const SPAN_PROPS: Partial<Record<NativeSpan['kind'], () => XmlElement>> = { strong: () => el('w:b'), em: () => el('w:i'), u: () => el('w:u', { 'w:val': 'single' }) };
+/** Un emplacement déjà en gras, en italique ou souligné impose sa mise en forme à toute la valeur. */
+const setsOwnForm = (rPr: XmlElement | undefined): boolean => !!rPr && ['w:b', 'w:i', 'w:u'].some((name) => firstElement(rPr, name));
 
 export interface RenderReport {
   /** Emplacements remplis par une valeur. */
@@ -280,9 +292,10 @@ export class Renderer {
     if (absent) this.report.missing.push({ ...where, label: cell.label });
     else if (!this.report.filled.includes(where.slot)) this.report.filled.push(where.slot);
     const props = absent && how === 'mark' ? highlighted(rPr) : rPr;
+    const spans = setsOwnForm(rPr) ? null : cellSpans(cell);
     const out = el('w:sdt', {}, [
       el('w:sdtPr', {}, [...(rPr ? [cloneNode(rPr)] : []), el('w:alias', { 'w:val': cell.label.slice(0, 250) }), el('w:tag', { 'w:val': tag }), el('w:id', { 'w:val': String(this.nextId++) })]),
-      el('w:sdtContent', {}, [makeRun(props, textChildren(text))]),
+      el('w:sdtContent', {}, spans ? spans.map((s) => makeRun(SPAN_PROPS[s.kind] ? withRunProp(rPr, SPAN_PROPS[s.kind]!()) : rPr, textChildren(s.text))) : [makeRun(props, textChildren(text))]),
     ]);
     this.budget.spend(0, elementNodeCount(out));
     return out;

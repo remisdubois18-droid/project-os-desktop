@@ -5,9 +5,11 @@
  * La liste est lue sur le poste, jamais copiée dans l'espace : feuille d'un classeur `.xlsx` ou `.ods` (la première, ou celle
  * choisie), ou texte délimité `.csv` / `.txt` (encodage et séparateur reconnus, comme l'import). Première ligne non vide =
  * noms des colonnes ; une ligne de données non vide = un document. Mêmes lectures bornées que l'import
- * (`core/imports/{csv,xlsx}.ts`, `core/spreadsheets/ods.ts`).
+ * (`core/imports/{csv,xlsx}.ts`, `core/spreadsheets/ods.ts`), mais chaque case s'écrit comme le tableur l'affiche (D-1490) : elle part
+ * dans un courrier, pas dans une donnée.
  */
 import { statSync, readFileSync } from '../../util/fs';
+import { officePassword, openDocumentPassword, passwordRefusal } from '../../util/file-password';
 import { basename, extname } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import type { ApiParsedParams } from '../../../core/contracts/api';
@@ -17,6 +19,7 @@ import { detectDelimiter, parseCsv, tableFromRecords, type CsvParseResult } from
 import { decodeBytes, hasNulBytes } from '../../../core/imports/encoding';
 import { dateStyles, readSheet, sharedStrings, workbookSheets } from '../../../core/imports/xlsx';
 import { readOdsSheets } from '../../../core/spreadsheets/ods';
+import { cellWriter } from '../../../core/spreadsheets/shown-cell';
 import { parseXml } from '../../../core/documents/xml';
 import { planMerge } from '../../../core/documents/merge-list';
 import { ZipReader } from '../../util/zip';
@@ -68,9 +71,11 @@ export function readListRecords(sourcePath: string, sheet: string | undefined): 
   try {
     zip = ZipReader.open(sourcePath);
   } catch (e) {
+    if (officePassword(sourcePath)) throw passwordRefusal(sourcePath);
     throw unreadable(what, e instanceof Error ? e.message : String(e));
   }
   try {
+    if (openDocumentPassword(zip)) throw passwordRefusal(sourcePath);
     const part = (name: string, optional = false): string | null => {
       const entry = zip.find(name);
       if (!entry) {
@@ -83,7 +88,7 @@ export function readListRecords(sourcePath: string, sheet: string | undefined): 
     try {
       if (ext === '.ods') {
         // Toutes les feuilles sont lues (borne commune de cellules de `readOdsSheets`) ; la liste est la feuille choisie.
-        const sheets = readOdsSheets(parseXml(part('content.xml')!));
+        const sheets = readOdsSheets(parseXml(part('content.xml')!), { shown: true });
         const chosen = chooseSheet(sheets, sheet);
         const over = chosen.result.records.length > MAX_RECORDS;
         const records = chosen.result.records.slice(0, MAX_RECORDS);
@@ -93,7 +98,7 @@ export function readListRecords(sourcePath: string, sheet: string | undefined): 
       const chosen = chooseSheet(sheets, sheet);
       const strings = part('xl/sharedStrings.xml', true);
       const styles = part('xl/styles.xml', true);
-      const parsed = readSheet(part(chosen.path)!, strings ? sharedStrings(strings) : [], styles ? dateStyles(styles) : new Set(), date1904, { maxRows: MAX_RECORDS });
+      const parsed = readSheet(part(chosen.path)!, strings ? sharedStrings(strings) : [], styles ? dateStyles(styles) : new Set(), date1904, { maxRows: MAX_RECORDS, show: cellWriter(styles, date1904) });
       return { parsed, sheets: sheets.map((s) => s.name), sheet: chosen.name, problems: [] };
     } catch (e) {
       if (PosError.is(e)) throw e;

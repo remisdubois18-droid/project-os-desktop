@@ -18,6 +18,7 @@ import type { CsvParseResult } from '../../../core/imports/csv';
 import { DOCUMENTS_FORMATS } from '../../../core/formats/documents';
 import { dateStyles, sharedStrings, workbookSheets } from '../../../core/imports/xlsx';
 import { sheetPreviewLines } from '../../../core/spreadsheets/ods';
+import { cellWriter } from '../../../core/spreadsheets/shown-cell';
 import { inspectXlsxTemplate, readTemplateSheets, readXlsxControls, renderXlsxTemplate, headerFooterPlaceholders, reservedDefinedNames, type SheetContext, type TemplateSheet } from '../../../core/spreadsheets/xlsx-template';
 import { PosError } from '../../../core/contracts/errors';
 import { PLACEHOLDER_RE } from '../../../core/documents/wordml';
@@ -134,7 +135,7 @@ function chartsOf(entries: Entry[], m: Model, result: ReturnType<typeof renderXl
   return out;
 }
 
-function render(entries: Entry[], model: RenderModel, v: SheetVariant, invalid: Invalid): { entries: Entry[]; report: RenderReport; sheets: TemplateSheet[]; ctx: SheetContext; shown: Map<string, Map<string, string>> } {
+function render(entries: Entry[], model: RenderModel, v: SheetVariant, invalid: Invalid): { entries: Entry[]; report: RenderReport; sheets: TemplateSheet[]; ctx: SheetContext; stylesXml: string | null; shown: Map<string, Map<string, string>> } {
   const m = modelOf(entries, invalid);
   let result: ReturnType<typeof renderXlsxTemplate>;
   let stylesXml = m.stylesXml;
@@ -166,7 +167,7 @@ function render(entries: Entry[], model: RenderModel, v: SheetVariant, invalid: 
     if (e.name === CONTENT_TYPES) return v.conversions.reduce((x, [from, to]) => replaceInPart(x, from, to), e);
     return e;
   });
-  return { entries: out, report: result.report, sheets: rendered, ctx: m.ctx, shown: result.shown };
+  return { entries: out, report: result.report, sheets: rendered, ctx: m.ctx, stylesXml, shown: result.shown };
 }
 
 const isImage = (name: string) => /^xl\/media\//.test(name);
@@ -220,6 +221,10 @@ function outsideCells(entries: Entry[], sheets: TemplateSheet[]): string[] {
   return [...found];
 }
 
+/** Une ligne de texte par ligne remplie de chaque feuille. */
+const rowsText = (sheets: ReturnType<typeof readTemplateSheets>): string =>
+  sheets.flatMap((s) => s.parsed.records.map((r) => r.cells.filter((c) => c.trim() !== '').join(' '))).filter((t) => t !== '').join('\n');
+
 function reviewOf(entries: Entry[], read?: ReturnType<typeof readTemplateSheets>): ContentReview {
   const sheets = read ?? (() => {
     const m = modelOf(entries);
@@ -230,10 +235,10 @@ function reviewOf(entries: Entry[], read?: ReturnType<typeof readTemplateSheets>
   return reviewParagraphs(groups, images);
 }
 
-/** Aperçu en texte ; un nombre ou une date y a l'écriture de son format. */
+/** Aperçu en texte ; un nombre ou une date y a l'écriture de son format, comme dans le tableur (D-1490). */
 const previewOf = (r: ReturnType<typeof render>) =>
   sheetPreviewLines(
-    readTemplateSheets(r.sheets, r.ctx).map(({ sheet, parsed }) => {
+    readTemplateSheets(r.sheets, r.ctx, undefined, cellWriter(r.stylesXml, r.ctx.date1904)).map(({ sheet, parsed }) => {
       const shown = r.shown.get(sheet.path);
       return { name: sheet.name, result: shown?.size ? { ...parsed, records: parsed.records.map((x) => ({ ...x, cells: x.cells.map((t, col) => shown.get(`${x.line}:${col}`) ?? t) })) } : parsed };
     }),
@@ -320,8 +325,12 @@ function sheetAdapter(v: SheetVariant): DocumentFormatAdapter {
       const stylesText = styles && partText(styles);
       const percent = stylesText ? numberFormatStyles(stylesText).percent : new Set<number>();
       const sheets = read.map(({ sheet, parsed }) => ({ name: sheet.name, parsed: withPercents(sheet, parsed, percent) }));
-      const text = read.flatMap((s) => s.parsed.records.map((r) => r.cells.filter((c) => c.trim() !== '').join(' '))).filter((t) => t !== '').join('\n');
-      return { controls: readXlsxControls(m.workbookXml, sheets), text };
+      return { controls: readXlsxControls(m.workbookXml, sheets), text: rowsText(read) };
+    },
+
+    shownText(file) {
+      const m = modelOf(readEntries(file), invalid);
+      return rowsText(readTemplateSheets(m.sheets, m.ctx, undefined, cellWriter(m.stylesXml, m.ctx.date1904)));
     },
 
     anonymizedCopy(source, out) {

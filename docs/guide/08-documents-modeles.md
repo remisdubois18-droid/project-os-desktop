@@ -338,6 +338,7 @@ Il faut d’abord un modèle : voir « Préparer un modèle », plus bas.
 - La fenêtre dit quelle colonne remplit quel champ, et quelles colonnes ne servent pas.
 - Chaque document s’appelle comme le modèle, suivi de la valeur de la colonne choisie.
 - Les autres champs demandés dans la fenêtre valent pour tous les documents.
+- Une date, une heure, un pourcentage ou un code postal s’écrit comme votre classeur l’affiche.
 - Une cellule vide est signalée dans le document. Si le champ est aussi relié au projet, la donnée du projet est gardée.
 - Une liste a 500 lignes au plus. Tous les documents sont créés, ou aucun.
 
@@ -702,6 +703,9 @@ Si aucune donnée ne convient, trois choix sont possibles :
 - Si plusieurs données portent le même nom, le résumé les cite et vous choisissez.
 - Si la méthode a des étapes, la liste « Étapes du projet » donne chaque étape, son jalon et ses dates.
 - Le lien automatique ignore les accents et les majuscules. Une liste se relie toujours à la main.
+- Un montant s’écrit comme à l’écran, par exemple « 1 430,90 € ».
+- La description d’une tâche ou d’une fiche garde son gras, son italique et ses puces dans Word et PowerPoint. Un lien s’écrit avec son
+  adresse entre parenthèses. Dans Excel et LibreOffice, le texte arrive sans mise en forme.
 
 ### Vérifier les champs du document
 

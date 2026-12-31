@@ -14,7 +14,7 @@ import { reviewContent } from '../../../core/documents/content-review';
 import { minimalPackageParts } from '../../../core/documents/wordml-build';
 import { DOCUMENTS_FORMATS } from '../../../core/formats/documents';
 import type { DocumentFormatAdapter } from './adapters';
-import { anonymizedCopy, checkMainType, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, packageParts, packageRemarks, replaceInPart, unreadableParts, parsePart as parseEntry, readEntries as readPackage, writeEntries as writePackage, type Entry } from './package';
+import { anonymizedCopy, checkMainType, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, packageParts, packageRemarks, replaceInPart, unreadableParts, workbooksInside, parsePart as parseEntry, readEntries as readPackage, writeEntries as writePackage, type Entry } from './package';
 
 const CONTENT_TYPES = '[Content_Types].xml';
 const MAIN_PART = 'word/document.xml';
@@ -187,7 +187,7 @@ export const docmAdapter = wordAdapter({
 
 /** Contenu actif du paquet : le texte des seules parties de relations et de types est lu. */
 function activeContentOf(entries: Entry[]): string[] {
-  return findActiveContent(packageParts(entries, /\.rels$|^\[Content_Types\]\.xml$/i));
+  return findActiveContent(packageParts(entries, /\.rels$|^\[Content_Types\]\.xml$/i), workbooksInside(entries));
 }
 
 /** Écrit le paquet DOCX d'un modèle de la bibliothèque générique (sans aucune métadonnée). */

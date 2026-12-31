@@ -64,6 +64,7 @@ import { BlockGrid } from '../../components/blocks/BlockGrid';
 import type { ProjectContext } from '../types';
 import { isCopy } from './copy-text';
 import { scopeFor } from '../../../core/domain/view-start';
+import { phaseMilestoneLabel } from '../../../core/domain/phases';
 import { describeProjectEvent, PROPOSAL_SOURCE_LABELS, withFlowNames } from './history-text';
 import { unreadableSentence } from './UnreadableItems';
 import { plural } from '../../components/text';
@@ -478,7 +479,9 @@ function CockpitBody({ ctx, onComposing }: { ctx: ProjectContext; onComposing: (
         {milestoneNotice ?? (hasPhases && phases.data ? (
           phases.data.current ? (
             <p className="small">
-              <strong>{phases.data.milestoneLabel}</strong> (fin de l’étape « {phaseLabel(phases.data.current)} »)
+              <strong>{phases.data.milestoneLabel}</strong>
+              {/* SDN-10 : un jalon sans nom se dit déjà « Fin de l'étape « … » ». */}
+              {phases.data.milestoneLabel !== phaseMilestoneLabel(phaseLabel(phases.data.current)) && <> (fin de l’étape « {phaseLabel(phases.data.current)} »)</>}
               {milestoneDate ? (
                 <>
                   {' '}

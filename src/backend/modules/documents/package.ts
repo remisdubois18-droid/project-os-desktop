@@ -8,11 +8,12 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import type { TemplateRemark, UnreadablePart } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
-import type { PackagePart } from '../../../core/documents/active-content';
+import { findActiveContent, type PackagePart, type WorkbookInside } from '../../../core/documents/active-content';
 import { anonymizePart, findIdentifyingMetadata } from '../../../core/documents/library';
 import { depthError, sizeError } from '../../../core/documents/active-content';
 import { attr, depthExceeds, depthMessage, elements, parseXml, rawElementsExceed, rawNodeCount, rootElement, walk, XmlError, type XmlDocument } from '../../../core/documents/xml';
 import { readBoundedFile } from '../../util/bounded-file';
+import { officePassword, openDocumentPassword, passwordRefusal } from '../../util/file-password';
 import { removeTreeSync, writeFileAtomic } from '../../util/files';
 import { samePlace } from '../../util/place';
 import { readRefusal, rethrowSilence } from '../../util/temp-files';
@@ -109,20 +110,12 @@ export function readEntries(file: string, invalid: InvalidPackage, required: str
   } catch (e) {
     rethrowSilence(e, file);
     if (PosError.is(e) && e.code === 'NOT_FOUND') throw new PosError('NOT_FOUND', 'Fichier introuvable ou illisible.', { path: file });
+    if (officePassword(file)) throw passwordRefusal(file);
     throw invalid(e instanceof Error ? e.message : String(e));
   }
   try {
-    let total = 0;
-    const entries: Entry[] = [];
-    for (const entry of zip.entries) {
-      total += entry.size;
-      if (total > PACKAGE_EXPANDED_MAX_BYTES) throw invalid('contenu décompressé trop volumineux');
-      entries.push({ name: entry.name, data: zip.read(entry) });
-    }
-    const missing = required.filter((r) => !entries.some((e) => e.name === r));
-    if (missing.length) throw invalid(`parties ${missing.join(' ou ')} absentes`);
-    checkNodeBudget(entries);
-    return entries;
+    if (openDocumentPassword(zip)) throw passwordRefusal(file);
+    return entriesOf(zip, invalid, required);
   } catch (e) {
     rethrowSilence(e, file);
     if (PosError.is(e) && e.code === 'VALIDATION') throw e;
@@ -130,6 +123,45 @@ export function readEntries(file: string, invalid: InvalidPackage, required: str
   } finally {
     zip.close();
   }
+}
+
+function entriesOf(zip: ZipReader, invalid: InvalidPackage, required: string[]): Entry[] {
+  let total = 0;
+  const entries: Entry[] = [];
+  for (const entry of zip.entries) {
+    total += entry.size;
+    if (total > PACKAGE_EXPANDED_MAX_BYTES) throw invalid('contenu décompressé trop volumineux');
+    entries.push({ name: entry.name, data: zip.read(entry) });
+  }
+  const missing = required.filter((r) => !entries.some((e) => e.name === r));
+  if (missing.length) throw invalid(`parties ${missing.join(' ou ')} absentes`);
+  checkNodeBudget(entries);
+  return entries;
+}
+
+const SHEET_MAIN = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml';
+const WORKBOOK_PART = 'xl/workbook.xml';
+
+/**
+ * Lecture des classeurs rangés dans un document, pour la détection du contenu actif (D-1494). Tous ensemble, ils ne dépassent pas la borne d'un
+ * seul paquet ; un classeur avec macros, chiffré, abîmé ou d'une autre forme rend `null`, et l'alerte reste.
+ */
+export function workbooksInside(entries: Entry[]): WorkbookInside {
+  let left = PACKAGE_EXPANDED_MAX_BYTES;
+  return (name) => {
+    const found = entries.find((e) => e.name === name);
+    if (!found) return null;
+    const invalid = invalidPackage('un classeur');
+    try {
+      const zip = ZipReader.fromBytes(found.data);
+      left -= zip.entries.reduce((n, e) => n + e.size, 0);
+      if (left < 0) return null;
+      const inner = entriesOf(zip, invalid, ['[Content_Types].xml', WORKBOOK_PART]);
+      return overrideType(inner, WORKBOOK_PART, invalid) === SHEET_MAIN ? findActiveContent(packageParts(inner, ooxmlXmlParts(inner))) : null;
+    } catch {
+      return null;
+    }
+  };
 }
 
 /* ------------------------------------------------------------------ Budget de nœuds XML (EC-49, relance 5 de L) */
