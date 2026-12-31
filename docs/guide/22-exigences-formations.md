@@ -141,6 +141,9 @@ Avec plusieurs téléphones, reprenez leurs fichiers l’un après l’autre. Un
 corrige rien. La page n’est pas protégée et porte les noms des invités :
 effacez-la du téléphone après l’événement.
 
+En équipe, deux personnes ont repris le même fichier chacune sur son ordinateur ? Un avis nomme les fiches en double. Cliquez sur **Garder** devant celle
+qui reste : l’autre va à la corbeille.
+
 **À savoir :**
 
 - Deux moments qui se croisent dans une même salle, ou pour la même personne qui anime, sont signalés au-dessus de la grille et dans leur case.
