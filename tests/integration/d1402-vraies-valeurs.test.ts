@@ -33,7 +33,7 @@ const exported = (format: 'xlsx' | 'ods' | 'csv', more: object = {}) =>
 
 /** Cellules d'une ligne : référence, style, type et contenu. */
 const cells = (sheet: string, row: number) =>
-  Object.fromEntries([...new RegExp(`<row r="${row}"[^>]*>(.*?)</row>`, 's').exec(sheet)![1]!.matchAll(/<c r="([A-Z]+)\d+"([^>]*?)(?:\/>|>(.*?)<\/c>)/gs)].map((m) => [m[1]!, { style: / s="(\d+)"/.exec(m[2]!)?.[1], text: m[2]!.includes('inlineStr'), value: (m[3] ?? '').replace(/<[^>]*>/g, '') }]));
+  Object.fromEntries([...new RegExp(`<row r="${row}"[^>]*>(.*?)</row>`, 's').exec(sheet)![1]!.matchAll(/<c r="([A-Z]+)\d+"([^>]*?)(?:\/>|>(.*?)<\/c>)/gs)].map((m) => [m[1]!, { style: / s="(\d+)"/.exec(m[2]!)?.[1], text: m[2]!.includes('inlineStr'), value: (m[3] ?? '').split(/<[^>]*>/).join('') }]));
 
 it('Excel : nombre et date sont des valeurs, le reste est du texte, avec ou sans couleur et charte', async () => {
   for (const more of [{}, colors()]) {

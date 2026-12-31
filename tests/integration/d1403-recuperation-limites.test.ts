@@ -165,7 +165,7 @@ describe('base préparée par quelqu’un', () => {
   /** Écrit une page avec la bonne clé : elle est authentique, son contenu ne l'est pas. */
   function seal(path: string, pagesOf: Iterable<[number, Buffer]>): void {
     const fd = openSync(path, 'r+');
-    const mac = pbkdf2Sync(key, readFileSync(path).subarray(0, 16).map((b) => b ^ 0x3a), 2, 32, 'sha512');
+    const mac = pbkdf2Sync(key, readFileSync(fd).subarray(0, 16).map((b) => b ^ 0x3a), 2, 32, 'sha512');
     for (const [n, plain] of pagesOf) {
       const iv = randomBytes(16);
       const cipher = createCipheriv('aes-256-cbc', key, iv).setAutoPadding(false);

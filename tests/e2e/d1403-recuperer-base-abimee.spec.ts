@@ -31,8 +31,9 @@ async function abime(s: Sandbox, remember: boolean): Promise<{ base: string; bef
   const base = join(directory, 'workspace.sqlite');
   const fd = openSync(base, 'r+');
   for (const n of PAGES) writeSync(fd, Buffer.alloc(200, 0xa5), 0, 200, (n - 1) * 4096 + 500);
+  const before = readFileSync(fd);
   closeSync(fd);
-  return { base, before: readFileSync(base) };
+  return { base, before };
 }
 const fenetre = (page: Page) => page.getByRole('dialog');
 

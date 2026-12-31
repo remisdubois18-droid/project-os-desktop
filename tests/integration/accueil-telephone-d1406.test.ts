@@ -48,7 +48,7 @@ it('la page porte les noms, jamais une adresse, et rien d’actif venu du projet
   expect(html).toContain('Alix &lt;script&gt;');
   expect(html).toContain('Fête &lt;b&gt;');
   expect(html).not.toContain('exemple.test');
-  expect(html.match(/<script>/g)).toHaveLength(1);
+  expect(html.toLowerCase().split('<script')).toHaveLength(2);
   expect(html).toContain("default-src 'none'; script-src 'sha256-");
 });
 

@@ -24,7 +24,7 @@
  * non éprouvé par la part la fait échouer.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -358,7 +358,13 @@ describe('tâches : composant OneNote, parts, LibreOffice', () => {
     const contenus = new Map<string, Buffer>();
     const copier = (de: string, vers: string) => {
       const chemin = join(RACINE, de);
-      if (statSync(chemin).isDirectory()) for (const nom of readdirSync(chemin)) copier(`${de}/${nom}`, `${vers}/${nom}`);
+      let noms: string[] | null = null;
+      try {
+        noms = readdirSync(chemin);
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== 'ENOTDIR') throw e;
+      }
+      if (noms) for (const nom of noms) copier(`${de}/${nom}`, `${vers}/${nom}`);
       else contenus.set(vers, readFileSync(chemin));
     };
     const composantSrc = 'scripts/components/one', outil = 'scripts/one';
