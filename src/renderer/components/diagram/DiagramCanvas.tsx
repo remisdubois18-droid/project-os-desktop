@@ -11,8 +11,8 @@
  * à la brique sont coupés (`disableKeyboardA11y`) pour qu'une touche n'ait jamais deux effets.
  */
 import { createContext, memo, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { applyNodeChanges, Background, BaseEdge, Controls, Handle, Position, ReactFlow, SelectionMode, useInternalNode, type AriaLabelConfig, type ColorMode, type EdgeProps, type InternalNode, type NodeChange, type NodeProps, type ReactFlowInstance } from '@xyflow/react';
-import { DIAGRAM_SHAPES, linkPath, linkPoints, nodeBox, routeLabel, shapeDrawing, type Box, type Detour, type DiagramModel, type DiagramShape, type LabelSide } from '../../../core/diagrams';
+import { applyNodeChanges, Background, BaseEdge, Controls, getViewportForBounds, Handle, Position, ReactFlow, SelectionMode, useInternalNode, type AriaLabelConfig, type ColorMode, type EdgeProps, type InternalNode, type NodeChange, type NodeProps, type ReactFlowInstance } from '@xyflow/react';
+import { DIAGRAM_SHAPES, diagramBounds, linkPath, linkPoints, nodeBox, routeLabel, shapeDrawing, type Box, type Detour, type DiagramModel, type DiagramShape, type LabelSide } from '../../../core/diagrams';
 import { DIAGRAM_SHAPE_TYPE } from './shape-type';
 import { linkId, toFlowEdges, toFlowNodes, type DiagramFlowNode, type DiagramNodeData, type LaneNodeData } from './flow';
 import type { TaskFact } from './task-fact';
@@ -231,7 +231,12 @@ export default function DiagramCanvas({ model, selection, selectedLink, issues, 
       };
       if (added.every(inView)) return;
     }
-    const timer = globalThis.setTimeout(() => void flow.current?.fitView({ padding: 0.2, maxZoom: 1 }), 50);
+    // Le cadre vient du modèle, pas de la mesure à l'écran : sur un ordinateur lent, elle arrive après, et le dessin resterait coupé.
+    const timer = globalThis.setTimeout(() => {
+      const pane = root.current?.querySelector('.react-flow')?.getBoundingClientRect();
+      const { x, y, w, h } = diagramBounds(now.current.model);
+      if (pane && pane.width > 0) void flow.current?.setViewport(getViewportForBounds({ x, y, width: w, height: h }, pane.width, pane.height, 0.1, 1, 0.2));
+    }, 50);
     return () => globalThis.clearTimeout(timer);
     // Le modèle change à chaque geste : seul le compte des formes et des couloirs décide (le reste est lu par `now`).
   }, [count]);
