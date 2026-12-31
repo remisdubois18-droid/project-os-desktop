@@ -36,6 +36,8 @@ async function speaksOllama(baseUrl: string, a: Asking): Promise<boolean> {
  */
 export async function newPlaceOf(r: Pick<ConfigRow, 'base_url' | 'model'>, o: ProviderOptions, a: Asking): Promise<string | null | undefined> {
   if (!r.base_url || !r.model || !isLoopbackHost(new URL(r.base_url).hostname)) return undefined;
+  // Le nom « cloud » suffit : le modèle est déjà traité comme en ligne, et Ollama demanderait sa fiche à ses serveurs.
+  if (runsElsewhere(r.model)) return undefined;
   if (!(await speaksOllama(r.base_url, a))) return undefined;
   const res = await ask(ollamaModelRequest(r.base_url, r.model, a.authorization), a);
   // Un logiciel qui imite Ollama sans connaître cette demande ne dit rien du lieu.
@@ -43,8 +45,6 @@ export async function newPlaceOf(r: Pick<ConfigRow, 'base_url' | 'model'>, o: Pr
   if (res.status === 404) throw new AssistantError('bad_request', `Ollama ne connaît pas le modèle « ${r.model} » : vérifiez son nom, ou téléchargez-le. Rien n’a été envoyé.`);
   const place = modelPlace(res.status, res.text);
   if (!place) throw new AssistantError('invalid_response', `Ollama ne dit pas où s’exécute le modèle « ${r.model} » : rien n’a été envoyé. Mettez Ollama à jour, puis recommencez.`);
-  // Le nom « cloud » suffit à traiter un modèle comme en ligne : la fiche n'y change rien.
-  if (place.host === null && runsElsewhere(r.model) && !o.runsAt) return undefined;
   return place.host === (endpointOf(r, o).relayed ?? null) ? undefined : place.host;
 }
 

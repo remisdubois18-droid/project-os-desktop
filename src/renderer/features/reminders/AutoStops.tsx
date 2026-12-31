@@ -33,7 +33,7 @@ function Group({ title, testId, list, text, onOpen, onSeen }: { title: string; t
       </h3>
       <ul className="reminders-list">
         {list.map((c) => (
-          <li key={c.id}>
+          <li key={c.id} data-notice>
             <button type="button" className="reminders-line" onClick={() => onOpen({ kind: 'section', key: 'connectors' })}>
               {c.label}
               <span className="reminders-meta">

@@ -5,7 +5,7 @@
  * la liste du jour est recalculée à chaque lecture, au changement de données et à minuit.
  */
 import { usePeopleChanged } from '../../components/people-context';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { codedRef } from '../../../core/domain/qualified-ref';
 import { REMINDER_COUNT_MAX, REMINDER_HOUR_DEFAULT, type BoardLeadDays, type ReminderFrequency, type ReminderSettings } from '../../../core/contracts/api/shell';
 import { computeBoardCardReminders, computeCaseReminders, type BoardCardReminders, type CaseReminders } from '../../../core/reminders/board-cards';
@@ -203,13 +203,13 @@ export function ReminderPanel({
     onSettingsShown?.();
   }, [settingsAsked, onSettingsShown]);
   const focusedCard = useRef<HTMLElement | null>(null);
-  // Une carte focalisée qui disparaît (cochée ailleurs, réglage changé) : le focus va au titre de la section, ou au panneau si
+  // Une carte ou un avis focalisé qui disparaît (cochée ailleurs, « J'ai vu », réglage changé) : le focus va au titre de la section, ou au panneau si
   // la section entière disparaît, jamais à `body`.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = focusedCard.current;
     if (el && !el.isConnected) {
       focusedCard.current = null;
-      (boardTitle.current ?? root.current)?.focus();
+      ((el.closest('[data-notice]') ? null : boardTitle.current) ?? root.current)?.focus();
     }
   });
   const missing = skippedMessages(skipped);
@@ -224,7 +224,7 @@ export function ReminderPanel({
       tabIndex={-1}
       onFocus={(e) => {
         const t = e.target as HTMLElement;
-        focusedCard.current = t.closest('[data-board-ref]') ? t : null;
+        focusedCard.current = t.closest('[data-board-ref], [data-notice]') ? t : null;
       }}
       onBlur={(e) => {
         if ((e.target as HTMLElement).isConnected) focusedCard.current = null;
