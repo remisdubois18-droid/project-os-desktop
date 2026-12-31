@@ -75,7 +75,7 @@ test('facture augmentée, doublon, argent payé qui sort du budget', async () =>
   await dialog.getByRole('button', { name: 'Fermer', exact: true }).last().click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(row(f.ref)).toHaveAttribute('data-paid', 'false');
-  await expect(row(f.ref)).toContainText('montant augmenté après le paiement');
+  await expect(row(f.ref)).toContainText('payée, mais il reste une somme à payer');
   await expect(row(f.ref)).toContainText(/2\s000,00/);
   await shot(page, 'd1455-03-reste');
   await row(f.ref).getByRole('button', { name: /^Redonner l’accord/ }).click();

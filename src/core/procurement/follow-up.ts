@@ -32,7 +32,7 @@ import { priceCredits } from './credit-notes';
 import { installmentsTotal } from './payments';
 import { invoicePay } from './invoice-pay';
 import { sameNumbers } from './same-number';
-import { basisCurrency, exceeds, VAT_SLACK, type Vat } from '../vat';
+import { basisCurrency, exceeds, VAT_SLACK, vatSlack, type Vat } from '../vat';
 
 export interface FollowUp {
   orders: ProcurementOrderFollowUp[];
@@ -229,11 +229,16 @@ export function computeFollowUp(def: MethodDefinition, config: ProcurementConfig
   const doubles = sameNumbers(def, billed.map((p) => ({ id: p.id, typeKey: p.typeKey, title: p.title, fields: byId.get(p.id)!.fields, supplier: (p.supplier ?? pieceOf.get(p.previousId ?? '')?.supplier)?.label ?? null })));
   const rank = new Map(billed.map((p, at) => [p.id, at]));
   /** Payé sur une commande annulée, avoirs réglés déduits : l'argent rendu ne laisse rien à vérifier. */
-  const paidOnCancelled = new Map<string, number>();
+  const paidOnCancelled = new Map<string, { sum: number; count: number }>();
   for (const f of invoicePieces) {
     if (f.previousId === null || !pieceOf.get(f.previousId)?.excluded) continue;
-    paidOnCancelled.set(f.previousId, roundAmount((paidOnCancelled.get(f.previousId) ?? 0) + (f.paidDate !== null ? (f.net ?? 0) : installmentsTotal(f.installments))));
+    const had = paidOnCancelled.get(f.previousId) ?? { sum: 0, count: 0 };
+    paidOnCancelled.set(f.previousId, { sum: roundAmount(had.sum + (f.paidDate !== null ? (f.net ?? 0) : installmentsTotal(f.installments))), count: had.count + 1 + f.installments.length });
   }
+  const stillPaid = (orderId: string | null): boolean => {
+    const x = orderId === null ? undefined : paidOnCancelled.get(orderId);
+    return x !== undefined && exceeds(x.sum, 0, tax ? vatSlack(x.count) : 0);
+  };
   const invoices: ProcurementInvoiceFollowUp[] = pieces
     .filter((p) => p.kind === 'invoice')
     .map((p): ProcurementInvoiceFollowUp => {
@@ -261,7 +266,7 @@ export function computeFollowUp(def: MethodDefinition, config: ProcurementConfig
       if (!p.excluded) {
         if (p.raised && had.left !== null) {
           const since = lateDays > 0 ? `, échéance passée depuis le ${formatDateFr(due!)}` : '';
-          push(p, lateDays > 0 ? 'danger' : 'warning', 'paid_short', `montant augmenté après le paiement : ${money(had.partPaid, payCurrency)} payés sur ${money(asked, payCurrency)}, reste ${money(had.left, payCurrency)} à payer${since}.`);
+          push(p, lateDays > 0 ? 'danger' : 'warning', 'paid_short', `payée, mais il reste ${money(had.left, payCurrency)} à payer : ${money(had.partPaid, payCurrency)} payés sur ${money(asked, payCurrency)}${since}.`);
         } else if (lateDays > 0) push(p, st?.blocked ? 'warning' : 'danger', 'payment_late', `échéance de paiement passée depuis le ${formatDateFr(due!)}${st?.blocked ? ` (${st.label.toLowerCase()})` : ''}.`);
         else if (!paid && !p.credit && due !== null && config.paymentHorizonDays !== undefined && isIsoDate(today) && dayNumber(due) - dayNumber(today) <= config.paymentHorizonDays) {
           push(p, 'warning', 'payment_soon', `à payer avant le ${formatDateFr(due)}${approved === false ? ', pas encore « bon à payer »' : ''}.`);
@@ -279,7 +284,7 @@ export function computeFollowUp(def: MethodDefinition, config: ProcurementConfig
           const what = amounts.deposit > 0 && amounts.penalty > 0 ? 'l’acompte et les pénalités dépassent' : amounts.deposit > 0 ? 'l’acompte à déduire dépasse' : 'les pénalités dépassent';
           push(p, 'warning', 'deposit_over', `${what} la facture de ${money(over)} : à vérifier par une personne.`);
         }
-        if (!p.credit && (p.paidDate !== null || partPaid > 0) && (paidOnCancelled.get(p.previousId ?? '') ?? 0) > 0) {
+        if (!p.credit && (p.paidDate !== null || partPaid > 0) && stillPaid(p.previousId)) {
           push(p, 'warning', 'paid_on_cancelled', `${p.paidDate !== null ? 'payée' : 'payée en partie'}, alors que sa commande est annulée : à vérifier par une personne.`);
         }
         // Une alerte par doublon, sur la dernière écrite ; l'écran rappelle le numéro sur chacune.

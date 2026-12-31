@@ -83,6 +83,9 @@ export function toPayText(t: NonNullable<ProcurementCockpitFigures['toPay']>, cu
   return `${t.count}${more.length > 0 ? ` (${more.join(' ; ')})` : ''}`;
 }
 
+/** Ce qu'une facture ajoute au total à payer : un acompte plus grand qu'elle ne baisse pas ce qui est dû aux autres, un avoir oui (D-1462). */
+export const dueOf = (p: Pick<ProcurementPieceRow, 'credit'> | undefined, left: number | null): number => (p?.credit ? (left ?? 0) : Math.max(0, left ?? 0));
+
 export function procurementCockpitFigures(s: Pick<ProcurementSummary, 'contracts' | 'alerts' | 'currency' | 'pieces' | 'orders' | 'invoices' | 'payCurrency'>): ProcurementCockpitFigures {
   const alerts = [...s.alerts.filter((a) => a.level === 'danger'), ...s.alerts.filter((a) => a.level !== 'danger')];
   const pieces = new Map(s.pieces.map((p) => [p.id, p]));
@@ -90,7 +93,7 @@ export function procurementCockpitFigures(s: Pick<ProcurementSummary, 'contracts
   const due = at('pay');
   const followed = s.orders.filter((o) => o.delivery !== null);
   return {
-    toPay: s.invoices.some((f) => f.due !== null || f.approved !== null) ? { count: due.length, amount: roundAmount(due.reduce((a, f) => a + ((f.pay ?? f).left ?? 0), 0)), toCheck: at('check').length, ...(s.payCurrency ? { currency: s.payCurrency } : {}) } : null,
+    toPay: s.invoices.some((f) => f.due !== null || f.approved !== null) ? { count: due.length, amount: roundAmount(due.reduce((a, f) => a + dueOf(pieces.get(f.id), (f.pay ?? f).left), 0)), toCheck: at('check').length, ...(s.payCurrency ? { currency: s.payCurrency } : {}) } : null,
     toReceive: followed.length === 0 ? null : followed.filter((o) => (o.delivery === 'waiting' || o.delivery === 'partial') && !pieces.get(o.id)?.pending && !pieces.get(o.id)?.excluded).length,
     openContracts: s.contracts.filter((c) => c.open).length,
     consumed: openContractsTotal(s.contracts, 'consumed'),
