@@ -6,10 +6,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DayPlace, MyDay } from '../../../core/contracts/api/myday';
 import { spanText } from '../../../core/domain/day-hours';
 import type { DayLine } from '../../../core/domain/day-plan';
-import { toApiError } from '../../api/client';
+import { toApiError, withBatch } from '../../api/client';
+import { plural } from '../../components/text';
 import { useToast } from '../../components/toast';
 import { afterRefusal, lastGestures, useUndoOwner, type UndoOutcome } from '../../components/undo/last-gestures';
-import { writeMyDay } from '../projects/time/my-day-store';
+import { tellMyDay, writeMyDay } from '../projects/time/my-day-store';
 
 export interface HourAndLength {
   start: string | null;
@@ -23,6 +24,8 @@ export interface DayPlacing {
   shown: (l: DayLine) => HourAndLength;
   /** `soon` : une flèche ; l'écriture attend la fin de la suite. */
   place: (l: DayLine, to: HourAndLength, soon?: boolean) => void;
+  /** Donne leur heure à plusieurs lignes en un seul geste (D-1565), tout ou rien ; `left` : ce que l'annonce ajoute. */
+  placeAll: (moves: readonly { line: DayLine; start: string }[], left: string) => void;
 }
 
 export function useDayPlace(day: MyDay, today: string): DayPlacing {
@@ -81,14 +84,26 @@ export function useDayPlace(day: MyDay, today: string): DayPlacing {
       return afterRefusal(err);
     }
   };
+  const placeOf = (l: DayLine): DayPlace => known.current.get(l.id) ?? { day: l.day, start: l.start, minutes: l.minutes };
+  /** Une ligne restée d'un jour passé, posée à une heure, est maintenant prévue aujourd'hui. Une tâche arrivée à son échéance n'a pas besoin de jour. */
+  const dayAt = (from: DayPlace, start: string | null): string | null => (start !== null && from.day !== null && from.day < today ? today : from.day);
+  /** Plusieurs lignes en un lot : aucune ne bouge si l'une a changé entre-temps. */
+  const writeAll = async (moves: readonly { line: DayLine; to: DayPlace; from: DayPlace }[]) => {
+    const done = await withBatch(async (inBatch) => {
+      const out: { line: DayLine; now: DayPlace; was: DayPlace }[] = [];
+      for (const { line, to, from } of moves) out.push({ line, ...(await inBatch('myday.setTime', { kind: line.kind, id: line.id, ...to, from })) });
+      return out;
+    });
+    for (const { line, now } of done) known.current.set(line.id, now);
+    tellMyDay();
+    return done;
+  };
   const write = async (l: DayLine, to: HourAndLength): Promise<void> => {
     kept.current = false;
-    const from: DayPlace = known.current.get(l.id) ?? { day: l.day, start: l.start, minutes: l.minutes };
+    const from = placeOf(l);
     // Revenue où elle était : rien à écrire, rien à relire.
     if (from.start === to.start && from.minutes === to.minutes) return void (soon.current.has(l.id) || release((id) => id !== l.id));
-    // Une ligne restée d'un jour passé, posée à une heure, est maintenant prévue aujourd'hui. Une tâche arrivée à son échéance n'a pas besoin de jour.
-    const at = to.start !== null && from.day !== null && from.day < today ? today : from.day;
-    const done = await writeMyDay('myday.setTime', { kind: l.kind, id: l.id, day: at, ...to, from });
+    const done = await writeMyDay('myday.setTime', { kind: l.kind, id: l.id, day: dayAt(from, to.start), ...to, from });
     known.current.set(l.id, done.now);
     toast.success(to.start === null ? `« ${l.title} » n’a plus d’heure.` : `« ${l.title} » : ${spanText(to.start, to.minutes)}.`, {
       group: 'day-hours',
@@ -97,23 +112,55 @@ export function useDayPlace(day: MyDay, today: string): DayPlacing {
     });
     kept.current = true;
   };
-  const queue = (l: DayLine, to: HourAndLength) => {
-    busy.current.set(l.id, (busy.current.get(l.id) ?? 0) + 1);
+  /** Une écriture à la fois ; refusée, ses lignes reviennent où le plan les a. */
+  const enqueue = (ids: readonly string[], job: () => Promise<void>, failed: string) => {
+    for (const id of ids) busy.current.set(id, (busy.current.get(id) ?? 0) + 1);
     turn.current = turn.current
-      .then(() => write(l, to))
+      .then(job)
       .catch((e: unknown) => {
-        toast.error('L’heure n’a pas changé', [toApiError(e).message]);
-        known.current.delete(l.id);
-        if (!soon.current.has(l.id)) release((id) => id !== l.id);
+        toast.error(failed, [toApiError(e).message]);
+        for (const id of ids) known.current.delete(id);
+        release((id) => !ids.includes(id) || soon.current.has(id));
       })
       .finally(() => {
-        const left = (busy.current.get(l.id) ?? 1) - 1;
-        if (left > 0) busy.current.set(l.id, left);
-        else busy.current.delete(l.id);
+        for (const id of ids) {
+          const left = (busy.current.get(id) ?? 1) - 1;
+          if (left > 0) busy.current.set(id, left);
+          else busy.current.delete(id);
+        }
       });
   };
+  const queue = (l: DayLine, to: HourAndLength) => enqueue([l.id], () => write(l, to), 'L’heure n’a pas changé');
   const latest = useRef(queue);
   latest.current = queue;
+
+  const undoAll = async (done: readonly { line: DayLine; now: DayPlace; was: DayPlace }[], byKey: boolean): Promise<UndoOutcome> => {
+    try {
+      await turn.current;
+      await writeAll(done.map(({ line, now, was }) => ({ line, to: was, from: now })));
+      if (byKey) toast.success(`C’est annulé : ${plural(done.length, 'tâche n’a plus d’heure', 'tâches n’ont plus d’heure')}.`);
+      return undefined;
+    } catch (e) {
+      const err = toApiError(e);
+      toast.error('Rien n’a été annulé', [err.message]);
+      return afterRefusal(err);
+    }
+  };
+  const placeAll: DayPlacing['placeAll'] = (moves, left) => {
+    const wanted = moves.map(({ line, start }) => ({ line, to: { start, minutes: waiting.get(line.id)?.minutes ?? line.minutes } }));
+    setWaiting((w) => new Map([...w, ...wanted.map(({ line, to }) => [line.id, to] as const)]));
+    const job = async () => {
+      kept.current = false;
+      const done = await writeAll(wanted.map(({ line, to }) => {
+        const from = placeOf(line);
+        return { line, from, to: { day: dayAt(from, to.start), start: to.start, minutes: from.minutes } };
+      }));
+      const said = done.length === 1 ? `« ${done[0]!.line.title} » : ${spanText(done[0]!.now.start!, done[0]!.now.minutes)}.` : `${done.length} tâches placées dans votre journée.`;
+      toast.success([said, left].filter(Boolean).join(' '), { group: 'day-hours', owner, actions: [{ label: 'Annuler', run: (byKey) => undoAll(done, byKey === true) }] });
+      kept.current = true;
+    };
+    enqueue(wanted.map(({ line }) => line.id), job, 'Vos tâches n’ont pas été placées');
+  };
 
   return {
     shown: (l) => waiting.get(l.id) ?? { start: l.start, minutes: l.minutes },
@@ -128,5 +175,6 @@ export function useDayPlace(day: MyDay, today: string): DayPlacing {
       if (wait) soon.current.set(l.id, { run, timer: window.setTimeout(run, PAUSE_MS) });
       else run();
     },
+    placeAll,
   };
 }

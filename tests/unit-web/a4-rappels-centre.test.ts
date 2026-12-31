@@ -73,7 +73,7 @@ describe('groupes du centre', () => {
 });
 
 describe('panneau « Rappels du jour » (rendu statique)', () => {
-  const settings = { available: true, enabled: true, frequency: 'launch' as const, hour: 9, background: false };
+  const settings = { available: true, enabled: true, frequency: 'launch' as const, hour: 9, background: false, taskHours: false };
   const render = (r: Reminders, s = settings, extra: { skipped?: { failed: number; phases: number }; personalDue?: number } = {}) =>
     renderToStaticMarkup(
       createElement(ReminderPanel, {
@@ -128,8 +128,8 @@ describe('panneau « Rappels du jour » (rendu statique)', () => {
   });
 
   it('hors application de bureau : zone des réglages désactivée et dite', () => {
-    const html = render(reminders([]), { available: false, enabled: true, frequency: 'launch', hour: 9, background: false });
-    expect(html.match(/<input[^>]*disabled/g)?.length).toBe(4); // interrupteur, deux fréquences, arrière-plan (EP-14)
+    const html = render(reminders([]), { available: false, enabled: true, frequency: 'launch', hour: 9, background: false, taskHours: false });
+    expect(html.match(/<input[^>]*disabled/g)?.length).toBe(5); // interrupteur, deux fréquences, arrière-plan (EP-14), heure des tâches (D-1566)
     expect(html).toMatch(/<select[^>]*aria-label="Heure du rappel quotidien"[^>]*disabled/);
     expect(html).toContain('ne sont disponibles que dans l’application de bureau');
   });

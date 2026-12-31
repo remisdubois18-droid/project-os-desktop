@@ -20,7 +20,7 @@ const render = (workdaysUnread: boolean) =>
     createElement(ReminderPanel, {
       reminders: empty,
       today: '2026-11-05',
-      settings: { available: true, enabled: true, frequency: 'launch' as const, hour: 9, background: false },
+      settings: { available: true, enabled: true, frequency: 'launch' as const, hour: 9, background: false, taskHours: false },
       skipped: { failed: 0, phases: 0, ...(workdaysUnread ? { workdaysUnread: true } : {}) },
       onOpen: () => undefined,
       onSettings: () => undefined,

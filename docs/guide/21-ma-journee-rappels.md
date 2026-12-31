@@ -223,7 +223,7 @@ Où va la tâche ?
 - Une heure sans date est celle d’aujourd’hui. Elle est déjà passée ? L’écran le dit : ajoutez « demain » si c’est pour demain.
 - « à 3 h » peut vouloir dire deux choses. Écrivez « 15 h », ou « 3 h du matin ».
 - « avant 18 h », « à 18 h au plus tard » ou « passer la réunion à 16 h » restent dans le titre : ce n’est pas l’heure de votre tâche.
-- L’heure ne prévient pas. Pour être prévenu, posez un rappel ([voir plus bas](#me-le-rappeler)).
+- L’heure ne prévient pas au départ. Pour être prévenu, cochez le réglage ([voir plus bas](#être-prévenu-à-lheure-dune-tâche)) ou posez un rappel.
 - Une tâche avec « @ » demande aussi un projet.
 - Si la méthode du projet exige d’autres informations, rien n’est ajouté. Créez alors la tâche dans le projet.
 
@@ -274,6 +274,7 @@ Pour changer ces touches ou couper le raccourci, ouvrez **Paramètres**, groupe 
 Au-dessus de votre plan, cliquez sur **Heures**. Vos tâches se placent dans la journée, à côté de vos réunions et de vos étapes de déroulé.
 **Liste** ramène l’affichage de départ. Votre choix est gardé.
 
+- **Tout placer d’un clic** : sous **Sans heure**, cliquez sur **Placer mes tâches**. Elles vont dans vos moments libres, dans l’ordre du plan.
 - **Donner une heure** : prenez une tâche sous **Sans heure** et glissez-la à son heure.
 - **Déplacer** : glissez-la ailleurs. Lâchée sous **Sans heure**, elle perd son heure.
 - **Allonger ou raccourcir** : tirez le bas de la tâche.
@@ -283,6 +284,8 @@ Au-dessus de votre plan, cliquez sur **Heures**. Vos tâches se placent dans la 
 
 **À savoir :**
 
+- **Placer mes tâches** commence à l’heure qu’il est, reste dans vos heures et garde votre pause de midi. Ce qui est déjà placé ne bouge pas.
+- Une tâche trop longue pour vos moments libres reste sous **Sans heure**, et le message le dit. Sans durée prévue, une tâche prend une demi-heure.
 - Une réunion ou une étape de déroulé ne se déplace pas d’ici. Cliquez dessus pour l’ouvrir.
 - Deux lignes se chevauchent ? Elles sont marquées, et une phrase au-dessus le dit.
 - Une tâche pas faite garde son heure le lendemain. **Faire demain** la garde aussi. **Retirer du plan** l’efface.
@@ -382,12 +385,24 @@ Ouvrez **Rappels**, puis cliquez **Réglages**, en haut du panneau : il descend 
 | **Une fois par jour** | Une notification à l’heure choisie, 9 h au départ. Si vous ouvrez l’application plus tard, elle arrive aussitôt |
 | **À l’ouverture de l’Espace de travail** | Une notification à chaque lancement |
 | **Garder Project OS dans la zone de notification et le lancer à l’ouverture de session Windows** | Vous prévient même fenêtre fermée. Cochée au départ |
+| **Me prévenir à l’heure des tâches de mon plan du jour** | Vous prévient quand l’heure d’une tâche arrive. Décochée au départ |
 
 **À savoir :**
 
 - La notification donne seulement des nombres, comme « 1 élément en retard, 1 échéance proche ». Les titres se lisent dans l’application.
 - S’il n’y a rien à signaler, aucune notification ne s’affiche. Aucun courriel n’est envoyé.
 - Ces réglages valent pour cet ordinateur.
+
+### Être prévenu à l’heure d’une tâche
+
+Cochez **Me prévenir à l’heure des tâches de mon plan du jour**. À l’heure d’une tâche, un message donne son nom dans l’application.
+La notification de l’ordinateur donne seulement un nombre, comme « 1 tâche prévue maintenant ».
+
+- Seules les tâches qui ont une heure dans votre plan du jour vous préviennent. Vos réunions n’en font pas partie.
+- Une tâche pas faite la veille vous prévient à la même heure, sauf un jour où vous ne travaillez pas.
+- Une heure déjà passée quand vous la choisissez ne prévient pas.
+- La case **Notification de bureau** vaut aussi pour ces tâches. Décochée, le message dans l’application reste.
+- Application fermée, rien ne s’affiche.
 
 ### Vos étapes de déroulé
 
