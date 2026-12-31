@@ -99,8 +99,14 @@ export function GalleryView({ view, ctx }: { view: ViewDef; ctx: ProjectContext 
   };
   const labels = filter.labels;
   const today = toIsoDate(new Date());
-  const by = groupsOf(display);
-  const groups = copy ? null : groupLevels({ def, view, items: rows, by, today, labels: labels.state?.labels ?? [], labelsOf: labels.labelsOf, linkable: ctx.items });
+  const { groupBy, groupThen } = display;
+  const by = useMemo(() => groupsOf({ groupBy, groupThen }), [groupBy, groupThen]);
+  const groups = useMemo(
+    () => (copy ? null : groupLevels({ def, view, items: rows, by, today, labels: labels.state?.labels ?? [], labelsOf: labels.labelsOf, linkable: ctx.items })),
+    // `labels.state` suit chaque étiquette posée ; `labelsOf` change à chaque rendu.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [copy, def, view, rows, by, today, labels.state, ctx.items],
+  );
   const facts = columns.filter((c) => !OWN_PLACE.has(c) && c !== view.imageField);
   const sortKeys = [...new Set([sort.key, 'ref', 'title', ...columns])];
 

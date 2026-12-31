@@ -155,6 +155,7 @@ Pour remplir toute la fiche dès le départ, utilisez plutôt les boutons en hau
 En **Mois** et en **Semaine**, vous changez une date sans ouvrir la fiche.
 
 - **À la souris** : glissez l’élément sur un autre jour. Une barre se prend par n’importe quel jour, et ce jour suit la souris.
+  Prise avant son dernier jour, une barre qui finissait un samedi ou un dimanche finit ensuite un jour de travail.
 - **Au clavier** : placez-vous sur la pastille. **Alt + ←** ou **Alt + →** la déplace d’un jour.
   **Alt + ↑** ou **Alt + ↓** la déplace d’une semaine.
 
@@ -352,6 +353,7 @@ Le tableau du Gantt peut montrer une colonne **Prédécesseurs**. Cochez-la dans
 - Videz la case pour retirer les liens.
 
 **Entrée** enregistre toute la case, et un seul **Annuler** remet tout. En cas d’erreur, rien n’est écrit : une phrase dit ce qui ne va pas.
+Votre saisie reste dans la case. Corrigez-la, ou appuyez de nouveau sur **Entrée** pour la renvoyer.
 Un lien vers une tâche qui n’est pas affichée se lit en gris. Il reste en place, même si vous videz la case.
 
 ### À savoir sur les liens
@@ -359,6 +361,7 @@ Un lien vers une tâche qui n’est pas affichée se lit en gris. Il reste en pl
 - Le décalage se compte sur les jours de la personne qui attend, sinon de l’équipe. Il est écrit dans la liste, pas sur la flèche.
 - Deux éléments n’ont qu’un lien entre eux. Pour en changer le type, utilisez **Changer…** ou la colonne **Prédécesseurs**.
 - Des dépendances en boucle sont refusées.
+- La colonne **Prédécesseurs** refuse aussi qu’une tâche attende son parent ou un de ses sous-éléments : ce lien ne changerait aucune date.
 - Le type et le décalage ne se règlent qu’entre deux éléments du même projet.
 - La rubrique **Dépendances** ne compare pas les dates d’un lien réglé ainsi : elle renvoie au Gantt.
   Elle signale toujours un élément attendu qui est supprimé, annulé ou en retard.

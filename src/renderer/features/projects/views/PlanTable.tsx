@@ -16,7 +16,7 @@ import { pickLabel } from '../gantt/gantt-messages';
 import { chosenPlanColumns, columnsFor, EDIT_COLUMNS, NAME_MIN, type PlanColumn } from './plan-columns';
 import type { RowSide } from './plan-rows';
 import { KanbanCardPerson } from './KanbanCardPerson';
-import { PlanPredsCell } from './PlanPredsCell';
+import { PlanPredsCell, type PredsAnswer } from './PlanPredsCell';
 import type { PredsCellText } from './plan-preds-write';
 import './plan-table.css';
 
@@ -84,8 +84,8 @@ export interface PlanTableProps {
   onDuration: (id: string, text: string) => void;
   onPercent: (id: string, text: string) => void;
   onPerson: (id: string, name: string | null) => void;
-  /** Prédécesseurs tapés : rend pourquoi la saisie est refusée, ou `null`. */
-  onPreds: (id: string, text: string) => string | null;
+  /** Prédécesseurs tapés : rend pourquoi la saisie est refusée, tout de suite ou par le service, ou `null`. */
+  onPreds: (id: string, text: string) => PredsAnswer;
   /** Valeur changée ailleurs pendant la saisie : elle reste, rien n'est écrit, et la vue le dit (coupures-14, même règle que la Liste). */
   onStale: (id: string) => void;
   /** Tâches choisies pour un déplacement d'ensemble (D-942) ; `onPick` absent : planning en lecture, aucune case. */
