@@ -47,9 +47,10 @@ export function ImportsTab({ ctx }: { ctx: ProjectContext }) {
               Importer un fichier…
             </Button>
             {hasDocuments && <Button onClick={() => setMode('documents')}>Importer des documents…</Button>}
-            <Button onClick={() => openBoard('')}>Reprendre un tableau Planner ou Trello…</Button>
           </PageActions>
         )}
+        {/* Sous le titre : à côté des deux autres, il faisait passer le geste principal sous la ligne du titre. */}
+        {writable && <Button onClick={() => openBoard('')}>Reprendre un tableau Planner ou Trello…</Button>}
       </div>
       {!writable && <p className="muted">{readOnlyNote(ctx.project) ?? teamTabNote(ctx.project, ctx.method.definition, 'tab:imports') ?? 'Projet clôturé ou archivé : l’import n’est plus possible ; les lots restent consultables.'}</p>}
       {batches.error && <ErrorBanner error={batches.error} />}

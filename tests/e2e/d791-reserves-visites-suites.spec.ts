@@ -167,7 +167,7 @@ test('de la visite à la clôture : réserve placée, levée, compte rendu, suit
     await expect(dialog).toBeHidden();
     const suites = await api<Item[]>(page, 'items.list', { projectId, typeKeys: ['suite'] });
     expect(suites).toHaveLength(4);
-    expect(suites.find((i) => i.title === 'Facture à payer : Reprise du mur')!.fields.detail).toMatch(/Reste à payer : 900,00 €\.$/);
+    expect(suites.find((i) => i.title === 'Facture à payer : Reprise du mur')!.fields.detail).toMatch(/Reste à payer : 900,00\s€\.$/);
     const links = await api<Link[]>(page, 'links.list', { projectId, kind: 'relates' });
     expect(links.some((l) => l.toId === porte.id && suites.some((x) => x.id === l.fromId))).toBe(true);
   });

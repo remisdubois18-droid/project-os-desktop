@@ -78,11 +78,11 @@ beforeEach(async () => {
 afterEach(() => env.cleanup());
 
 describe('écriture des nombres dans un document', () => {
-  it('montant, pourcentage, note, unité, tableau, valeur négative : comme à l’écran ; sans présentation : comme avant', async () => {
+  it('montant, pourcentage, note, unité, tableau, valeur négative : comme à l’écran ; sans présentation : avec ses milliers (D-1492)', async () => {
     await ouvrir(CHAMPS);
     const d = await generer();
     expect(lignes(d)).toEqual(expect.arrayContaining([
-      'Coût prévu : 1 234 567,50 €', 'Taux : 12,5 %', 'Avis : 3 sur 5', 'Durée : 12 jours', 'Nombre libre : 1234567,5',
+      'Coût prévu : 1 234 567,50 €', 'Taux : 12,5 %', 'Avis : 3 sur 5', 'Durée : 12 jours', 'Nombre libre : 1 234 567,5',
       'Équipe : Thomas Girard, Inès Moreau', '12 500,50 €', '-300,00 €',
     ]));
     // Jamais retouché : aucun écart, même là où l'affichage arrondit (12,4 → « 12 jours »).
@@ -138,10 +138,10 @@ describe('écarts : les valeurs sont comparées, pas seulement les textes', () =
     expect((await ecarts(d)).map((x) => [x.key, x.kind])).toEqual([['duree', 'both_changed'], ['equipe', 'data_changed']]);
   });
 
-  it('document fait avant ce changement (« 1234567,5 ») : aucun écart ; une donnée changée depuis reste dite', async () => {
+  it('document fait avant que le champ ait une présentation : aucun écart ; une donnée changée depuis reste dite', async () => {
     await ouvrir(CHAMPS.map(bare));
     const d = await generer();
-    expect(lignes(d)).toEqual(expect.arrayContaining(['Coût prévu : 1234567,5', 'Taux : 12,5', 'Durée : 12,4', '12500,5', '-300']));
+    expect(lignes(d)).toEqual(expect.arrayContaining(['Coût prévu : 1 234 567,5', 'Taux : 12,5', 'Durée : 12,4', '12 500,5', '-300']));
     await app.call('methods.importDefinition', { definition: methode('1.1.0', CHAMPS) });
     await app.call('projects.migrate', { id: projectId, rev: (await app.call('projects.get', { id: projectId })).project.rev, toVersion: '1.1.0' });
     expect(await ecarts(d)).toEqual([]);

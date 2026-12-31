@@ -81,7 +81,7 @@ test('Registre des documents : 86 entrées de bibliothèque, projets neufs et pr
   // Une carte par méthode, la plus récente (G-studio-1) ; les versions plus anciennes sont repliées dessous.
   await expect(dialog.getByRole('list', { name: 'Méthodes prêtes à l’emploi' }).locator('[data-library]')).toHaveCount(10);
   const list = dialog;
-  await expect(list.locator('[data-library]')).toHaveCount(92); // + une version avec le journal de chantier ; + trois versions de D-1231 et D-1232 ; + quatre avec « Invités et programme » (D-1112) ; + dix versions corrigées (D-870 à D-873) ; + cinq méthodes par type de projet (D-809), cinq versions « enseignements » (D-811), trois « anomalies » (D-803) ; trois versions « suivi des sprints » (D-709) ; + dix de la suite de STU-08 ; 36 + dix versions « Réserve » (D-294, tranche CH-RD-M)
+  await expect(list.locator('[data-library]')).toHaveCount(93); // + pret.flux 2.7.0 ; + une version avec le journal de chantier ; + trois versions de D-1231 et D-1232 ; + quatre avec « Invités et programme » (D-1112) ; + dix versions corrigées (D-870 à D-873) ; + cinq méthodes par type de projet (D-809), cinq versions « enseignements » (D-811), trois « anomalies » (D-803) ; trois versions « suivi des sprints » (D-709) ; + dix de la suite de STU-08 ; 36 + dix versions « Réserve » (D-294, tranche CH-RD-M)
   await expect(list.locator('[data-library="pret.hybride"]')).toHaveCount(7); // + 1.6.0 (D-803), 1.5.0 (D-709), + 1.3.0 (D-294), 1.4.0 (suite de STU-08)
   await expect(list.locator('[data-library="pret.etapes"]')).toHaveCount(6); // + 2.3.0 (D-294), 2.4.0 (suite de STU-08)
   await page.keyboard.press('Escape');

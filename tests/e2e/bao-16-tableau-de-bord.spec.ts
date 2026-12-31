@@ -138,7 +138,7 @@ test('tableau de bord : « Exporter… » en PDF réel et en Excel ; aucun refus
   expect(text.text.indexOf('Graphique du budget')).toBeGreaterThan(text.text.indexOf('Marchés et achats'));
   // « 1 500 € » : tableau « Budget », valeur dessinée au-dessus de la barre, tableau équivalent du graphique.
   const after = text.text.slice(text.text.indexOf('Graphique du budget'));
-  expect(after.match(/1\s500,00 €/g)?.length ?? 0).toBe(2);
+  expect(after.match(/1\s500,00\s€/g)?.length ?? 0).toBe(2);
   expect(after.match(/Montant prévu/g)?.length ?? 0).toBe(2);
   // La barre « Montant prévu » est dessinée dans la couleur de la palette du noyau (`--chart-planned`, #3a4bd8).
   expect(await pdfFillColors(pdf)).toContain('#3a4bd8');
@@ -155,7 +155,7 @@ test('tableau de bord : « Exporter… » en PDF réel et en Excel ; aucun refus
   const rows = xlsxRows(xlsx);
   expect(rows[0]![0]).toBe('Tableau de bord — Refonte intranet');
   expect(rows.some((r) => r.includes('Recenser les besoins'))).toBe(true);
-  expect(rows.some((r) => r[0] === 'Montant prévu' && /^1\s500,00 €$/.test(r[1]!))).toBe(true);
+  expect(rows.some((r) => r[0] === 'Montant prévu' && /^1\s500,00\s€$/.test(r[1]!))).toBe(true);
   expect(rows).toContainEqual(['⛅ À surveiller']);
   expect(rows).toContainEqual(['Recette décalée.']);
   expect(rows).toContainEqual(['Marchés ouverts', '1']);

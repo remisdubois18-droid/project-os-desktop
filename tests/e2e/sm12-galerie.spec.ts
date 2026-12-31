@@ -124,7 +124,7 @@ test('(i) espace neuf : rubriques, six méthodes de référence visibles sans ge
   for (const nom of REFERENCES) {
     await expect(carte(page, nom)).toBeVisible();
     await expect(carte(page, nom)).toContainText('Pas encore dans l’Espace de travail');
-    const version = /^(Scrum|Cycle en V|Services)/.test(nom) ? '2.7.0' : /^(Kanban)/.test(nom) ? '2.6.0' : nom.startsWith('Management de projet') ? '2.5.0' : '2.4.0'; // D-811, D-870, D-871, D-1231, D-1232
+    const version = /^(Scrum|Cycle en V|Services)/.test(nom) ? '2.7.0' : /^(Kanban)/.test(nom) ? '2.7.0' : nom.startsWith('Management de projet') ? '2.5.0' : '2.4.0'; // D-811, D-870, D-871, D-1231, D-1232
     await expect(carte(page, nom)).toContainText(`version ${version}`);
     await expect(bouton(carte(page, nom), `Utiliser la version ${version} de « ${nom} »`)).toHaveCount(0);
   }
