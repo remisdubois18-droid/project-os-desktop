@@ -2,11 +2,13 @@
  * Lecture d'un message Outlook `.msg` (MS-OXMSG, fichier composé OLE lu par `cfb.ts`) pour l'import « comme pièce »
  * (mission 4 de L, FMT-6) : mêmes informations que pour un `.eml` (`MailSummary` de `mail.ts`) : expéditeur,
  * destinataires, date d'envoi, objet, texte (corps texte, sinon corps HTML réduit à son texte), pièces jointes (nom,
- * type, taille), jamais ouvertes. Logique pure, lecture seule.
+ * type, taille), jamais ouvertes. Un message joint à un autre n'est pas un fichier : il est rendu en courriel ordinaire (`.eml`,
+ * D-1398). Logique pure, lecture seule.
  */
 import { PosError } from '../contracts/errors';
 import { openCfb, type CfbEntry } from './cfb';
-import { decodeNamed, decodeUnnamed, htmlText, type MailAttachment, type MailCollector, type MailSummary } from './mail';
+import { composeEml, type EmlPiece } from './eml';
+import { decodeNamed, decodeUnnamed, htmlText, MAX_MAIL_DEPTH, type MailAttachment, type MailCollector, type MailSummary } from './mail';
 
 const PROPERTIES = '__properties_version1.0';
 const substg = /^__substg1\.0_([0-9A-F]{4})([0-9A-F]{4})$/i;
@@ -47,14 +49,20 @@ function htmlCharset(bytes: Uint8Array): string | null {
   }
 }
 
+/** Début des propriétés de taille fixe : après 32 octets dans un message, 24 dans un message joint à un autre, 8 pour un destinataire. */
+const FIXED_FROM = { message: 32, inside: 24, recipient: 8 } as const;
+
+/** Flux des propriétés de taille fixe, vide s'il manque. */
+function fixedBytes(storage: CfbEntry, read: Read): Uint8Array {
+  const stream = storage.children.find((c) => c.name === PROPERTIES);
+  return stream ? read(stream) : new Uint8Array();
+}
+
 /** Propriétés de taille fixe, en nombres de 32 bits : étiquette → valeur. */
-function fixedProps(root: CfbEntry, read: Read): Map<number, number> {
+function fixedProps(bytes: Uint8Array, from: number): Map<number, number> {
   const out = new Map<number, number>();
-  const data = root.children.find((c) => c.name === PROPERTIES);
-  if (!data) return out;
-  const bytes = read(data);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  for (let o = 32; o + 16 <= bytes.length; o += 16) out.set(view.getUint32(o, true), view.getUint32(o + 8, true));
+  for (let o = from; o + 16 <= bytes.length; o += 16) out.set(view.getUint32(o, true), view.getUint32(o + 8, true));
   return out;
 }
 
@@ -90,13 +98,10 @@ function htmlBody(props: Map<number, { type: number; entry: CfbEntry }>, read: R
 const readableAddress = (address: string): string => (/^\/o=/i.test(address) ? '' : address);
 
 /** Date d'envoi (PR_CLIENT_SUBMIT_TIME, sinon PR_MESSAGE_DELIVERY_TIME) lue dans le flux des propriétés fixes. */
-function sentDate(root: CfbEntry, read: Read): string {
-  const stream = root.children.find((c) => c.name === PROPERTIES);
-  if (!stream) return '';
-  const data = read(stream);
+function sentDate(data: Uint8Array, from: number): string {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
   for (const wanted of [0x00390040, 0x0e060040]) {
-    for (let o = 32; o + 16 <= data.length; o += 16) {
+    for (let o = from; o + 16 <= data.length; o += 16) {
       if (view.getUint32(o, true) !== wanted) continue;
       const ticks = view.getBigUint64(o + 8, true);
       const ms = Number(ticks / 10000n) - 11_644_473_600_000;
@@ -125,9 +130,38 @@ export function parseMsg(bytes: Uint8Array, collect: MailCollector = {}): MailSu
     if (total > bytes.length) throw new PosError('VALIDATION', 'Ce fichier n’est pas un message Outlook (.msg) exploitable : contenu plus grand que le fichier.', { detail: 'contenu plus grand que le fichier' });
     return data;
   };
+  return readMessage(root, read, collect, 0);
+}
+
+/** Destinataires avec leur adresse, d'un message joint : `to` ou `cc`. */
+function recipients(root: CfbEntry, read: Read, page: string): { to: string; cc: string } {
+  const out = { to: [] as string[], cc: [] as string[] };
+  for (const c of root.children) {
+    if (c.type !== 'storage' || !c.name.startsWith('__recip_version1.0_')) continue;
+    const r = streamProps(c);
+    const name = text(r, 0x3001, read, page);
+    const address = readableAddress(text(r, 0x39fe, read, page)) || readableAddress(text(r, 0x3003, read, page));
+    const kind = fixedProps(fixedBytes(c, read), FIXED_FROM.recipient).get(0x0c150003);
+    if (kind === 1 || kind === 2) out[kind === 1 ? 'to' : 'cc'].push(name && address && name !== address ? `${name} <${address}>` : name || address);
+  }
+  return { to: out.to.join(', '), cc: out.cc.join(', ') };
+}
+
+/** Message joint à un autre, recomposé en courriel ordinaire ; `null` : trop imbriqué, ou illisible. */
+function messageInside(entry: CfbEntry, read: Read, depth: number): { subject: string; content: Uint8Array } | null {
+  if (depth > MAX_MAIL_DEPTH || !streamProps(entry).size) return null;
+  const pieces: EmlPiece[] = [];
+  let html: string | null = null;
+  const m = readMessage(entry, read, { piece: (p) => void pieces.push(p), html: (h) => void (html = h) }, depth);
+  return { subject: m.subject, content: composeEml({ ...m, html }, pieces, depth) };
+}
+
+function readMessage(root: CfbEntry, read: Read, collect: MailCollector, depth: number): MailSummary {
+  const fixedFrom = depth ? FIXED_FROM.inside : FIXED_FROM.message;
   const props = streamProps(root);
   if (!props.size) throw new PosError('VALIDATION', 'Ce fichier n’est pas un message Outlook (.msg) exploitable : aucune propriété de message.', { detail: 'aucune propriété' });
-  const fixed = fixedProps(root, read);
+  const fixedData = fixedBytes(root, read);
+  const fixed = fixedProps(fixedData, fixedFrom);
   const internet = pageLabel(fixed.get(0x3fde0003));
   const western = WESTERN.has((fixed.get(0x3ff10003) ?? 0) & 0x3ff) ? 'windows-1252' : null;
   const page = pageLabel(fixed.get(0x3ffd0003)) ?? western ?? (internet === 'iso-2022-jp' ? 'shift_jis' : internet) ?? 'windows-1252';
@@ -145,10 +179,13 @@ export function parseMsg(bytes: Uint8Array, collect: MailCollector = {}): MailSu
     const a = streamProps(c);
     const data = a.get(0x3701);
     const embedded = data?.type === 0x000d;
-    const content = !data || data.entry.type !== 'stream' ? null : collect.only !== undefined && collect.only !== attachments.length ? new Uint8Array() : read(data.entry);
+    const wanted = collect.only === undefined || collect.only === attachments.length;
+    const inside = embedded && data.entry.type === 'storage' && collect.piece && wanted ? messageInside(data.entry, read, depth + 1) : null;
+    const content = inside ? inside.content : !data || (embedded ? wanted : data.entry.type !== 'stream') ? null : wanted ? read(data.entry) : new Uint8Array();
+    const named = text(a, 0x3707, read, page) || text(a, 0x3704, read, page);
     const piece = {
-      name: text(a, 0x3707, read, page) || text(a, 0x3704, read, page) || (embedded ? 'message joint' : 'sans nom'),
-      type: text(a, 0x370e, read, page) || (embedded ? 'application/vnd.ms-outlook' : 'application/octet-stream'),
+      name: embedded ? `${inside?.subject || named || text(a, 0x3001, read, page) || 'message joint'}.eml` : named || 'sans nom',
+      type: embedded ? 'message/rfc822' : text(a, 0x370e, read, page) || 'application/octet-stream',
       bytes: content?.length ?? 0,
     };
     attachments.push(piece);
@@ -156,11 +193,12 @@ export function parseMsg(bytes: Uint8Array, collect: MailCollector = {}): MailSu
     collect.piece?.({ ...piece, content, outlook: embedded, inline: a.has(0x3712) && (piece.type.startsWith('image/') || /\.(png|jpe?g|gif|bmp)$/i.test(piece.name)) });
   }
   if (!plain && html) collect.html?.(html);
+  const known = depth ? recipients(root, read, page) : { to: '', cc: '' };
   return {
     from,
-    to: said(0x0e04),
-    cc: said(0x0e03),
-    date: sentDate(root, read),
+    to: known.to || said(0x0e04),
+    cc: known.cc || said(0x0e03),
+    date: sentDate(fixedData, fixedFrom),
     subject: said(0x0037),
     text: (plain || htmlText(html)).replace(/\r\n?/g, '\n'),
     fromHtml: !plain && !!html,

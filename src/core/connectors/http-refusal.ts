@@ -19,4 +19,4 @@ export function httpRefusal(status: number, who: 'le serveur' | 'l’outil', adv
 }
 
 /** Le message d'une lecture dit-il que le mot de passe ou le jeton est refusé ? Le redonner sans fin ne sert à rien, et peut bloquer un compte. */
-export const loginRefused = (message: string): boolean => /accès refusé par (le serveur|l’outil) \(401\)|session sur « [^»]* » refusée \(401\)|refuse la connexion, même après un nouveau jeton/.test(message);
+export const loginRefused = (message: string): boolean => /accès refusé par (le serveur|l’outil) \(401\)|Identification : refusé par le serveur IMAP|session sur « [^»]* » refusée \(401\)|refuse la connexion, même après un nouveau jeton/.test(message);

@@ -10,11 +10,12 @@ import { assertSecretKey, MemorySecretStore, vaultLockedError } from '../../src/
 import { LOOK_EVERY_MS, lookOnce } from '../../src/backend/modules/connectors/health/watch';
 import { connectorsModule } from '../../src/backend/modules/connectors';
 import type { ModuleContext } from '../../src/backend/modules/types';
+import { changeText } from '../../src/core/connectors/health-words';
 import type { AgendaConnection } from '../../src/core/contracts/api/connectors-agenda';
 import type { ConnectionHealth } from '../../src/core/contracts/api/connectors-sante';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { startAgendaCaldav, vevent, type AgendaCaldav } from '../helpers/simulated/agenda-caldav';
-import { startSimulatedMail, type SimulatedMail } from '../helpers/simulated/mail-server';
+import { startSimulatedMail, type SimMessage, type SimulatedMail } from '../helpers/simulated/mail-server';
 
 /** Coffre que l'essai peut verrouiller. */
 class LockableStore extends MemorySecretStore {
@@ -371,9 +372,200 @@ describe('avis de changement (D-1023)', () => {
     }
   });
 
-  it('une messagerie et un agenda exporté ne se surveillent pas', async () => {
-    const a = await mailbox();
+  it('une messagerie d’envoi seul ne se surveille pas', async () => {
+    const a = await app.call('connectors.mailCreate', { projectId, label: 'Envoi seul', smtp: { host: '127.0.0.1', port: mail.smtpPort, security: 'none', username: mail.user, from: 'alice@exemple.test' } });
     expect((await health(a.id)).watch).toBeNull();
     await expect(app.call('connectors.healthWatch', { family: 'mail', id: a.id, watch: true })).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+});
+
+describe('messagerie surveillée (D-1399)', () => {
+  const message = (uid: number, over: Partial<SimMessage> = {}): SimMessage => ({ uid, headers: `From: alice@exemple.test\r\nSubject: Message ${uid}`, body: 'Bonjour.\r\n', ...over });
+  const watched = async () => {
+    const a = await mailbox();
+    await app.call('connectors.healthWatch', { family: 'mail', id: a.id, watch: true });
+    return a;
+  };
+  const counts = async () => (await changes()).filter((c) => c.stopped === null).map((c) => c.count);
+  /** Commandes envoyées à la boîte depuis `from`, sans leur étiquette. */
+  const orders = (from = 0) => mail.imapLog.slice(from).map((l) => l.replace(/^\S+ /, ''));
+
+  it('les messages d’avant n’annoncent rien ; les nouveaux, non lus, sont comptés ; la boîte n’est jamais modifiée ni lue', async () => {
+    mail.inbox.push(message(11), message(12));
+    const a = await watched();
+    expect(await health(a.id)).toMatchObject({ watch: true, change: null, state: 'ok' });
+    await look();
+    expect(await counts()).toEqual([]);
+    mail.inbox.push(message(13), message(14), message(15, { seen: true }));
+    expect(await look()).toEqual([a.id]);
+    expect(await changes()).toEqual([expect.objectContaining({ family: 'mail', id: a.id, label: 'Boîte du projet', projectId, projectName: 'Refonte intranet', count: 2, stopped: null })]);
+    // Lu ou rangé ailleurs : il ne compte plus.
+    mail.inbox.splice(mail.inbox.findIndex((m) => m.uid === 13), 1);
+    await look();
+    expect(await counts()).toEqual([1]);
+    mail.inbox.find((m) => m.uid === 14)!.seen = true;
+    await look();
+    expect(await counts()).toEqual([]);
+    expect(orders().filter((o) => !/^(CAPABILITY|LOGIN|LIST|LSUB|NOOP|ID|ENABLE|NAMESPACE|EXAMINE|UID SEARCH|LOGOUT)\b/.test(o))).toEqual([]);
+  });
+
+  it('« J’ai vu » et la lecture de la liste écartent l’avis ; « Vérifier », non', async () => {
+    mail.inbox.push(message(11));
+    const a = await watched();
+    mail.inbox.push(message(12));
+    await look();
+    await app.call('connectors.healthCheck', { family: 'mail', id: a.id });
+    expect(await counts()).toEqual([1]);
+    expect(await app.call('connectors.healthSeen', { family: 'mail', id: a.id })).toEqual({ seen: true });
+    await look();
+    expect(await counts()).toEqual([]);
+    mail.inbox.push(message(13));
+    await look();
+    expect(await counts()).toEqual([1]);
+    await app.call('connectors.mailMessages', { id: a.id });
+    expect(await counts()).toEqual([]);
+    await look();
+    expect(await counts()).toEqual([]);
+  });
+
+  it('boîte vide au départ, puis vidée après lecture : un nouveau message est annoncé une fois', async () => {
+    const a = await watched();
+    mail.inbox.push(message(1));
+    await look();
+    expect(await counts()).toEqual([1]);
+    await app.call('connectors.mailMessages', { id: a.id });
+    mail.inbox.splice(0);
+    mail.lastUid = 1;
+    await app.call('connectors.mailMessages', { id: a.id });
+    await look();
+    expect(await counts()).toEqual([]);
+    mail.inbox.push(message(2));
+    await look();
+    expect(await counts()).toEqual([1]);
+  });
+
+  it('serveur qui ne dit pas le prochain numéro : même règle', async () => {
+    mail.mode.noUidNext = true;
+    mail.inbox.push(message(11));
+    await watched();
+    mail.inbox.push(message(12));
+    await look();
+    expect(await counts()).toEqual([1]);
+  });
+
+  it('boîte recréée, ou autre dossier : le relevé sert de départ, rien n’est annoncé', async () => {
+    mail.inbox.push(message(11));
+    mail.folders['Projet'] = [message(40), message(41)];
+    const a = await watched();
+    mail.uidValidity = 8;
+    mail.inbox.push(message(12));
+    await look();
+    expect(await counts()).toEqual([]);
+    mail.inbox.push(message(13));
+    await look();
+    expect(await counts()).toEqual([1]);
+    const { rev } = (await app.call('connectors.mailAccounts', { projectId })).find((x) => x.id === a.id)!;
+    await app.call('connectors.mailSetFolder', { id: a.id, rev, mailbox: 'Projet' });
+    expect(await counts()).toEqual([]);
+    await look();
+    expect(await counts()).toEqual([]);
+    mail.folders['Projet'].push(message(42));
+    await look();
+    expect(await counts()).toEqual([1]);
+  });
+
+  it('mot de passe refusé : une seule demande, puis la surveillance repart avec le nouveau et annonce l’entre-temps', async () => {
+    mail.inbox.push(message(11));
+    const a = await watched();
+    mail.password = 'change-ailleurs';
+    const asked = async () => {
+      const before = mail.imapLog.length;
+      await look();
+      return orders(before).filter((o) => o.startsWith('LOGIN')).length;
+    };
+    expect([await asked(), await asked(), await asked()]).toEqual([1, 0, 0]);
+    expect(await changes()).toMatchObject([{ family: 'mail', stopped: 'Mot de passe ou jeton refusé : saisissez le nouveau.' }]);
+    mail.inbox.push(message(12));
+    await app.call('connectors.mailSetSecret', { id: a.id, secret: 'change-ailleurs' });
+    now += 1000;
+    expect(await lookOnce(app.currentSession!, context())).toEqual([a.id]);
+    expect(await changes()).toMatchObject([{ family: 'mail', count: 1, stopped: null }]);
+  });
+
+  it.each(['UNAVAILABLE', 'SERVERBUG', 'THROTTLED'])('service arrêté ou en défaut au moment de s’identifier (%s) : pas pris pour un mot de passe refusé, la surveillance continue', async (code) => {
+    const a = await watched();
+    mail.mode.loginCode = code;
+    await look();
+    expect((await health(a.id)).lastError?.message).toBe('Identification : le serveur IMAP est momentanément indisponible. Réessayez plus tard.');
+    expect(await changes()).toEqual([]);
+    delete mail.mode.loginCode;
+    mail.inbox.push(message(5));
+    await look();
+    expect(await counts()).toEqual([1]);
+  });
+
+  it('un envoi réussi ne cache pas une lecture refusée', async () => {
+    const a = await watched();
+    mail.mode.loginCode = 'AUTHENTICATIONFAILED';
+    await look();
+    expect(await changes()).toMatchObject([{ family: 'mail', stopped: expect.stringContaining('refusé') }]);
+    expect(await app.call('connectors.mailTestSend', { id: a.id })).toMatchObject({ outcome: 'sent' });
+    expect(await changes()).toMatchObject([{ family: 'mail', stopped: expect.stringContaining('refusé') }]);
+    expect(await health(a.id)).toMatchObject({ state: 'failed' });
+  });
+
+  it('messagerie retirée du projet : ni dans la liste, ni annoncée', async () => {
+    const a = await watched();
+    mail.password = 'change-ailleurs';
+    await look();
+    expect(await changes()).toHaveLength(1);
+    const { rev } = (await app.call('connectors.mailAccounts', { projectId })).find((x) => x.id === a.id)!;
+    await app.call('connectors.mailArchive', { id: a.id, rev });
+    expect(await changes()).toEqual([]);
+    expect(await health(a.id)).toBeUndefined();
+  });
+
+  it('coffre verrouillé, mot de passe absent, compte retiré ou projet clôturé : aucun contact avec le serveur', async () => {
+    const a = await watched();
+    const contacts = async () => {
+      const before = mail.imapLog.length;
+      await look();
+      return mail.imapLog.length - before;
+    };
+    expect(await contacts()).toBeGreaterThan(0);
+    store.locked = true;
+    expect(await contacts()).toBe(0);
+    store.locked = false;
+    // Espace de travail venu d'un autre ordinateur : le mot de passe n'y est pas.
+    store.delete(`connectors/mail-${a.id}`);
+    expect(await contacts()).toBe(0);
+    expect((await health(a.id)).lastError).toBeNull();
+    await app.call('connectors.mailSetSecret', { id: a.id, secret: mail.password });
+    expect(await contacts()).toBeGreaterThan(0);
+    const { project } = await app.call('projects.get', { id: projectId });
+    await app.call('projects.close', { id: projectId, rev: project.rev, kind: 'approved', comment: 'Terminé' });
+    expect(await contacts()).toBe(0);
+  });
+
+  it('seules des empreintes sont gardées : ni dossier, ni objet, ni adresse', async () => {
+    mail.folders['Dossier confidentiel'] = [message(3, { headers: 'From: bob@exemple.test\r\nSubject: Objet secret' })];
+    const a = await watched();
+    const { rev } = (await app.call('connectors.mailAccounts', { projectId })).find((x) => x.id === a.id)!;
+    await app.call('connectors.mailSetFolder', { id: a.id, rev, mailbox: 'Dossier confidentiel' });
+    await look();
+    mail.folders['Dossier confidentiel'].push(message(4));
+    await look();
+    const row = app.currentSession!.db.get<{ seen: string; fresh: string }>('SELECT seen, fresh FROM connector_checks WHERE target_id = ?', a.id)!;
+    expect(row.seen).toMatch(/^\["[0-9a-f]{12}\/3"\]$/);
+    expect(row.fresh).toMatch(/^\["[0-9a-f]{12}\/4"\]$/);
+  });
+
+  it('beaucoup de messages : au plus deux cents sont comptés', async () => {
+    await watched();
+    mail.inbox.push(...Array.from({ length: 250 }, (_, i) => message(i + 1)));
+    await look();
+    expect(await counts()).toEqual([200]);
+    expect(changeText({ family: 'mail', count: 200 })).toBe('200 nouveaux messages ou plus.');
+    expect(changeText({ family: 'mail', count: 1 })).toBe('1 nouveau message.');
   });
 });

@@ -5,6 +5,7 @@
  */
 
 import { findProvider } from './catalog';
+import { runsElsewhere } from './endpoint';
 
 export const KEY_SERVICE_IDS = ['anthropic', 'openai', 'gemini', 'mistral'] as const;
 export type KeyServiceId = (typeof KEY_SERVICE_IDS)[number];
@@ -80,5 +81,6 @@ export function preferredModel(providerId: string, ids: readonly string[]): stri
     const found = newest(usable.filter((id) => family.test(id)));
     if (found) return found;
   }
-  return usable[0] ?? null;
+  // Une IA de ce poste : d'abord un modèle qui y est vraiment (D-1397).
+  return usable.find((id) => !runsElsewhere(id)) ?? usable[0] ?? null;
 }

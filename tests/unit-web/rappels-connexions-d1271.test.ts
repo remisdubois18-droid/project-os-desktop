@@ -6,7 +6,7 @@ import type { ConnectionChange } from '../../src/core/contracts/api/connectors-s
 
 vi.mock('../../src/renderer/api/client', async () => ({ call: async () => undefined, onAppEvent: () => () => undefined, toApiError: (e: unknown) => e }));
 vi.mock('../../src/renderer/components/toast', async (orig) => ({ ...(await orig<object>()), useToast: () => ({}) }));
-const { ConnectionChanges, CHANGES_TITLE, STOPPED_TITLE } = await import('../../src/renderer/features/reminders/ConnectionChanges');
+const { ConnectionChanges, CHANGES_TITLE, MAIL_TITLE, STOPPED_TITLE } = await import('../../src/renderer/features/reminders/ConnectionChanges');
 
 const change = (over: Partial<ConnectionChange>): ConnectionChange => ({ family: 'agenda', id: 'a', label: 'Agenda commun', projectId: 'p', projectName: 'Refonte', at: '2026-12-30T08:00:00.000Z', count: 2, stopped: null, ...over });
 const shown = (data: ConnectionChange[]) => renderToStaticMarkup(createElement(ConnectionChanges, { read: { data, error: null, loading: false, reload: () => undefined } as never, onOpen: () => undefined }));
@@ -21,6 +21,15 @@ describe('agendas et outils dans « Rappels »', () => {
     expect(changed).toContain(`${CHANGES_TITLE} (1)`);
     expect(changed).toContain('aria-label="J’ai vu : Tickets"');
     expect(html).not.toContain('J’ai vu : Agenda');
+  });
+  it('D-1399 : les nouveaux messages d’une messagerie ont leur propre titre', () => {
+    const html = shown([change({}), change({ id: 'm', family: 'mail', label: 'Boîte du projet', count: 3 })]);
+    const [agendas, mails] = html.split('</section>');
+    expect(agendas).toContain(`${CHANGES_TITLE} (1)`);
+    expect(agendas).not.toContain('Boîte du projet');
+    expect(mails).toContain(`${MAIL_TITLE} (1)`);
+    expect(mails).toContain('3 nouveaux messages. Refonte');
+    expect(mails).toContain('aria-label="J’ai vu : Boîte du projet"');
   });
   it('rien à dire : rien d’affiché', () => {
     expect(shown([])).toBe('');

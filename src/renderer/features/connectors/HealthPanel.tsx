@@ -78,7 +78,7 @@ function HealthRow({ r, onChanged }: { r: ConnectionHealth; onChanged: () => voi
           {r.todo && <span className="small">{r.todo}</span>}
           {r.change && (
             <span className="small">
-              {changeText(r.change)}{' '}
+              {changeText({ family: r.family, count: r.change.count })}{' '}
               <Button size="sm" variant="ghost" disabled={busy} onClick={() => act(() => call('connectors.healthSeen', target))}>
                 J’ai vu
               </Button>
@@ -106,7 +106,7 @@ function HealthRow({ r, onChanged }: { r: ConnectionHealth; onChanged: () => voi
           )}
           {r.watch !== null && (
             <label className="connectors-check small">
-              <input type="checkbox" checked={r.watch} disabled={busy} onChange={(e) => { const watch = e.target.checked; act(() => call('connectors.healthWatch', { ...target, watch })); }} /> Me prévenir d’un changement
+              <input type="checkbox" checked={r.watch} disabled={busy} onChange={(e) => { const watch = e.target.checked; act(() => call('connectors.healthWatch', { ...target, watch })); }} /> {r.family === 'mail' ? 'Me prévenir d’un nouveau message' : 'Me prévenir d’un changement'}
             </label>
           )}
           {r.canEnd && (

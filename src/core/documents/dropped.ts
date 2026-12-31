@@ -5,7 +5,7 @@
 import { receivedFileName, RECEIVED_FILES_MAX } from '../connectors/mail/received';
 import { PosError } from '../contracts/errors';
 import { receivedTitle, stripInvisibleChars } from '../domain/text';
-import { HIDDEN_TEXT_NOTE, hidesText, parseMail, type MailPiece, type MailSummary } from './mail';
+import { HIDDEN_TEXT_NOTE, hidesText, parseMail, type MailCollector, type MailPiece, type MailSummary } from './mail';
 import { parseMsg } from './msg';
 import { isProgramFile, PROGRAM_IMPORT_REFUSAL } from './program-files';
 
@@ -21,7 +21,7 @@ export const DROPPED_TEXT_MAX = 20_000;
 export const DROPPED_TOO_BIG = `Ce fichier dépasse ${DROPPED_FILE_MAX_BYTES / 1024 / 1024} Mo : ajoutez-le avec le bouton d’ajout de cette page.`;
 export const DROPPED_EMPTY = 'Ce fichier est vide.';
 const MAIL_TOO_BIG = `Ce courriel dépasse ${DROPPED_MAIL_MAX_BYTES / 1024 / 1024} Mo : son texte et ses pièces ne sont pas montrés ici. Il peut être ajouté tel quel.`;
-const OUTLOOK_INSIDE = 'Message Outlook joint à ce courriel : ouvrez-le dans Outlook, puis glissez-le à son tour.';
+const OUTLOOK_INSIDE = 'Message Outlook joint à ce courriel, qui ne se lit pas ici : ouvrez-le dans Outlook, puis glissez-le à son tour.';
 const NO_CONTENT = 'Le courriel ne contient pas cette pièce, parfois remplacée par un lien : ouvrez-la dans votre messagerie.';
 const UNKNOWN_TYPE = 'Type de fichier inconnu : cette pièce n’est pas reprise.';
 
@@ -43,7 +43,7 @@ export interface DroppedMail {
   /** Date d'envoi (ISO), `null` si elle manque ou ne se lit pas. */
   sentAt: string | null;
   text: string;
-  /** Le texte a été coupé à `DROPPED_TEXT_MAX`. */
+  /** Le texte n'est pas complet : coupé à `DROPPED_TEXT_MAX`, ou suite non lue. */
   cut: boolean;
   pieces: DroppedPiece[];
   /** Pièces au-delà de `RECEIVED_FILES_MAX`, non montrées. */
@@ -79,11 +79,12 @@ function pieceOf(p: MailPiece, index: number): ReadPiece {
 /** Nom d'un correspondant, sans les guillemets que le format met autour. */
 const person = (raw: string): string => receivedTitle(raw).replace(/"([^"]*)"(?=\s*<)/g, '$1');
 
-/** `only` : seule la pièce de ce rang est décodée (`droppedContent`). */
-function readMail(kind: 'eml' | 'msg', bytes: Uint8Array, only?: number): { mail: DroppedMail; pieces: ReadPiece[] } {
+/** `only` : seule la pièce de ce rang est décodée (`droppedContent`). `received` : lu dans une boîte, ses pièces ne sont pas proposées. */
+function readMail(kind: 'eml' | 'msg', bytes: Uint8Array, only?: number, received?: { partial: boolean }): { mail: DroppedMail; pieces: ReadPiece[] } {
   const all: MailPiece[] = [];
   let hidden = false;
-  const collect = { piece: (p: MailPiece) => void all.push(p), html: (h: string) => void (hidden = hidesText(h)), only };
+  let short = false;
+  const collect: MailCollector = { piece: (p) => void all.push(p), html: (h) => void (hidden = hidesText(h)), only, ...(received ? { partial: received.partial, cut: () => void (short = true) } : {}) };
   const m: MailSummary = kind === 'eml' ? parseMail(bytes, collect) : parseMsg(bytes, collect);
   const pieces = all.slice(0, RECEIVED_FILES_MAX).map(pieceOf);
   const read = stripInvisibleChars(m.text, { tab: true, lineBreaks: true }).trim();
@@ -94,7 +95,7 @@ function readMail(kind: 'eml' | 'msg', bytes: Uint8Array, only?: number): { mail
     to: person(m.to),
     sentAt: Number.isFinite(time) ? new Date(time).toISOString() : null,
     text: `${hidden ? `${HIDDEN_TEXT_NOTE}\n` : ''}${stripInvisibleChars(read.slice(0, DROPPED_TEXT_MAX), { tab: true, lineBreaks: true })}`,
-    cut: read.length > DROPPED_TEXT_MAX,
+    cut: short || read.length > DROPPED_TEXT_MAX,
     pieces: pieces.map(({ content: _content, ...p }) => p),
     more: all.length - pieces.length,
   };
@@ -103,6 +104,32 @@ function readMail(kind: 'eml' | 'msg', bytes: Uint8Array, only?: number): { mail
 
 const refusalOf = (name: string, fileName: string, size: number): string | null =>
   programRefusal(fileName, name) ?? (size === 0 ? DROPPED_EMPTY : size > DROPPED_FILE_MAX_BYTES ? DROPPED_TOO_BIG : null);
+
+/**
+ * Message lu dans une boîte (D-1398), sans décoder ses pièces ; `partial` : seul son début a été téléchargé. `null` : son texte n'y
+ * est pas, ou ne se lit pas.
+ */
+export function readReceived(bytes: Uint8Array, partial: boolean): DroppedMail | null {
+  try {
+    const { mail } = readMail('eml', bytes, -1, { partial });
+    return mail.text || !partial ? mail : null;
+  } catch (e) {
+    if (PosError.is(e)) return null;
+    throw e;
+  }
+}
+
+export const MAIL_TEXT_CUT = '[Texte coupé ici : le courriel entier est plus long.]';
+/** À la place du texte demandé, quand il n'a pas pu être lu. */
+export const MAIL_TEXT_MISSING = '[Le texte de ce courriel n’a pas pu être repris : ouvrez-le dans votre messagerie.]';
+/** Texte du courriel pour une description, dont les marques de lien sont défaites : une adresse écrite par un inconnu reste lisible, jamais cachée sous un autre texte. */
+export function mailDescription(mail: DroppedMail, sent: string | null): string {
+  const head = [`Courriel de ${mail.from || 'expéditeur inconnu'}${sent ? `, envoyé le ${sent}` : ''}`, ...(mail.subject ? [`Objet : ${mail.subject}`] : [])];
+  return [...head, '', mail.text, ...(mail.cut ? ['', MAIL_TEXT_CUT] : [])].join('\n').replace(/\](?=\()/g, '] ').trim();
+}
+
+/** Pièce qui est elle-même un courriel : elle peut être ouverte à la place de celui qui la porte (D-1398). */
+export const isMailPiece = (p: Pick<DroppedPiece, 'fileName' | 'refusal'>): boolean => p.refusal === null && isMail(p.fileName) !== null;
 
 /** Ce qu'est ce fichier, et ce que contient un courriel. Un courriel illisible reste un fichier. */
 export function readDropped(name: string, bytes: Uint8Array): DroppedFile {

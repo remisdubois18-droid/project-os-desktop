@@ -46,7 +46,14 @@ export interface MailCollector {
   html?(html: string): void;
   /** Seule pièce dont le contenu est voulu (son rang) : les autres ne sont pas décodées, leur taille est alors 0. */
   only?: number | undefined;
+  /** Ces octets ne sont que le début du message : la dernière partie peut être coupée, y compris au milieu d'une balise. */
+  partial?: boolean | undefined;
+  /** Le texte rendu n'est pas tout le texte : il va jusqu'au bout d'une lecture partielle, ou une autre partie le continue. */
+  cut?(): void;
 }
+
+/** `access-type` d'une pièce absente qui était un message Outlook (`composeEml`). */
+export const OUTLOOK_ABSENT = 'x-outlook';
 
 const invalid = (detail: string) => new PosError('VALIDATION', `Ce fichier n’est pas un message électronique (.eml) exploitable : ${detail}.`, { detail });
 
@@ -314,6 +321,12 @@ function partsOf(body: string, boundary: string): string[] {
   return out;
 }
 
+/** Début d'une page, sans la balise que la fin de la lecture a coupée : une image écrite dans la page se lirait comme du texte. */
+function closed(html: string): string {
+  const open = html.indexOf('<', html.lastIndexOf('>') + 1);
+  return open < 0 ? html : html.slice(0, open);
+}
+
 /** Lit un message MIME (octets). `collect` reçoit au passage le contenu des pièces et le HTML d'origine. */
 export function parseMail(bytes: Uint8Array, collect: MailCollector = {}): MailSummary {
   const raw = binaryString(bytes);
@@ -323,6 +336,8 @@ export function parseMail(bytes: Uint8Array, collect: MailCollector = {}): MailS
   }
   let plain: string | null = null;
   let html: string | null = null;
+  /** Texte simple et HTML dont la suite manque. */
+  const short = { plain: false, html: false };
   const attachments: MailAttachment[] = [];
   let parts = 0;
 
@@ -345,15 +360,23 @@ export function parseMail(bytes: Uint8Array, collect: MailCollector = {}): MailS
     const isText = !attached && ((type.value === 'text/plain' && plain === null) || (type.value === 'text/html' && html === null));
     // Pièce dont le contenu n'est pas demandé : comptée, pas décodée.
     const skipped = !isText && collect.only !== undefined && collect.only !== attachments.length;
-    const data = skipped ? new Uint8Array() : encoding === 'base64' ? base64(body) : encoding === 'quoted-printable' ? quotedPrintable(body) : bytesOf(body);
+    const decoded = () => (encoding === 'base64' ? base64(body) : encoding === 'quoted-printable' ? quotedPrintable(body) : bytesOf(body));
+    // Contenu laissé ailleurs par l'expéditeur (RFC 2046) : le corps ne dit que comment l'obtenir.
+    const absent = type.value === 'message/external-body';
+    const data = skipped || absent ? new Uint8Array() : decoded();
     /** Texte d'une partie, fins de ligne `\n`. */
-    const written = () => decodeCharset(data, type.params['charset']).replace(/\r\n/g, '\n');
-    if (isText && type.value === 'text/plain') plain = written();
-    else if (isText) html = written();
-    else {
+    const written = (from = data) => decodeCharset(from, type.params['charset']).replace(/\r\n/g, '\n');
+    if (isText) {
+      const toEnd = collect.partial === true && raw.endsWith(body);
+      if (type.value === 'text/plain') [plain, short.plain] = [written(), toEnd];
+      else [html, short.html] = [toEnd ? closed(written()) : written(), toEnd];
+    } else {
+      // Texte écrit après une pièce : il reste une pièce, mais le texte rendu n'est pas complet.
+      if (collect.cut && !attached && !name && type.value === 'text/plain') short.plain ||= written(decoded()).trim() !== '';
+      else if (collect.cut && !attached && !name && type.value === 'text/html') short.html ||= htmlText(written(decoded())) !== '';
       const piece = { name: name ?? (type.value === 'message/rfc822' ? 'message joint' : 'sans nom'), type: type.value || 'application/octet-stream', bytes: data.length };
       attachments.push(piece);
-      collect.piece?.({ ...piece, content: data, outlook: false, inline: disposition.value !== 'attachment' && type.value.startsWith('image/') && (disposition.value === 'inline' || headers.get('content-id') !== undefined) });
+      collect.piece?.({ ...piece, content: absent ? null : data, outlook: absent && type.params['access-type'] === OUTLOOK_ABSENT, inline: disposition.value !== 'attachment' && type.value.startsWith('image/') && (disposition.value === 'inline' || headers.get('content-id') !== undefined) });
     }
   };
   visit(top.headers, top.body, 0);
@@ -362,6 +385,7 @@ export function parseMail(bytes: Uint8Array, collect: MailCollector = {}): MailS
   const fromHtml = html !== null && !(plain as string | null)?.trim();
   const text = fromHtml ? htmlText(html!) : (plain ?? '');
   if (fromHtml) collect.html?.(html!);
+  if (fromHtml ? short.html : short.plain) collect.cut?.();
   return { from: h('from'), to: h('to'), cc: h('cc'), date: h('date'), subject: h('subject'), text: text.replace(/\r\n?/g, '\n'), fromHtml, attachments };
 }
 

@@ -1,8 +1,8 @@
 /** D-930 à D-932 : ce que devient un dépôt, sans écran (choix d'avance, description, champs demandés, reprise après un refus). */
 import { describe, expect, it } from 'vitest';
-import { DROPPED_FILES_MAX, DROPPED_TOO_BIG, readDropped, type DroppedMail } from '../../src/core/documents/dropped';
+import { DROPPED_FILES_MAX, DROPPED_TOO_BIG, MAIL_TEXT_CUT, mailDescription, readDropped, type DroppedMail } from '../../src/core/documents/dropped';
 import { parseRichText } from '../../src/core/domain/rich-text';
-import { chosenFirst, DROP_FOLDER, DROP_UNREADABLE, mailDescription, partsOf, placeParts, readDrop, taskFieldKeys, taskTypes, TEXT_CUT, titleOf, type DropCall } from '../../src/renderer/components/drop/drop-plan';
+import { chosenFirst, DROP_FOLDER, DROP_UNREADABLE, partsOf, placeParts, readDrop, taskFieldKeys, taskTypes, titleOf, type DropCall } from '../../src/renderer/components/drop/drop-plan';
 import { simpleMethod_1_18_0 } from '../../src/core/methods/builtin/simple-1.18.0';
 import { courrielGlisse } from '../fixtures/courriel-glisse';
 
@@ -37,7 +37,7 @@ describe('lecture d’un dépôt', () => {
 describe('tâche', () => {
   it('le texte reçu ne cache pas d’adresse sous un autre texte', () => {
     const text = mailDescription(mail({ text: 'Voir [https://banque.exemple](https://autre.exemple) ici', cut: true }), '01/12/2026 08:30');
-    expect(text).toBe(`Courriel de Camille, envoyé le 01/12/2026 08:30\nObjet : Devis\n\nVoir [https://banque.exemple] (https://autre.exemple) ici\n\n${TEXT_CUT}`);
+    expect(text).toBe(`Courriel de Camille, envoyé le 01/12/2026 08:30\nObjet : Devis\n\nVoir [https://banque.exemple] (https://autre.exemple) ici\n\n${MAIL_TEXT_CUT}`);
     expect(JSON.stringify(parseRichText(text))).not.toContain('"link"');
   });
 
