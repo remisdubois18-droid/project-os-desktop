@@ -19,6 +19,7 @@ import type { WorkloadConfig } from '../contracts/api/finance';
 import type { MethodDefinition } from '../contracts/method';
 import { formatDateFr, localDay } from '../domain/dates';
 import { stateCategory } from '../domain/method-model';
+import { pushTo } from '../domain/grouping';
 import { formatAmount, roundAmount } from '../finance/format';
 
 /** Un temps saisi : élément, personne de la liste, jour, quantité dans l'unité de la méthode au moment de la saisie. */
@@ -132,7 +133,7 @@ export function summarize(
 ): TimesheetSummaryCore {
   const types = new Map(workload.types.map((t, i) => [t.typeKey, { cfg: t, order: i }]));
   const byItem = new Map<string, TimeEntry[]>();
-  for (const e of entries) byItem.set(e.itemId, [...(byItem.get(e.itemId) ?? []), e]);
+  for (const e of entries) pushTo(byItem, e.itemId, e);
   const estimateOf = new Map(estimates.map((e) => [e.itemId, e]));
   const rows: ItemSummary[] = [];
   let otherUnitEstimates = 0;
@@ -147,7 +148,7 @@ export function summarize(
     const counted = mine.filter((e) => e.unit === workload.unit);
     const actual = sum(counted.map((e) => e.quantity));
     const people = new Map<string, number[]>();
-    for (const e of counted) people.set(e.personId, [...(people.get(e.personId) ?? []), e.quantity]);
+    for (const e of counted) pushTo(people, e.personId, e.quantity);
     const category = stateCategory(def, it.typeKey, it.state);
     const status: SummaryStatus = category === 'cancelled' ? 'cancelled' : category === 'done' ? 'done' : 'open';
     const stored = estimateOf.get(it.id);

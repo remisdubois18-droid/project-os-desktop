@@ -30,7 +30,7 @@ interface Question {
   sql: string;
 }
 
-const DEBUT = /^\s*(SELECT|WITH|DELETE|UPDATE)\s/;
+const DEBUT = /^\s*(SELECT|WITH|DELETE|UPDATE|INSERT|REPLACE)\s/;
 const enfants = (n: Node): Node[] => Object.values(n).flatMap((v) => (Array.isArray(v) ? v : [v])).filter((v): v is Node => v !== null && typeof v === 'object' && typeof (v as Node).type === 'string');
 
 /** Questions écrites en entier dans un fichier ; celles qui se composent à la volée (nom de table reçu…) ne se lisent pas ici. */
@@ -80,14 +80,23 @@ interface Pas {
   parent: number;
   detail: string;
 }
-/** Table relue en entier pour chaque ligne : lecture complète (`SCAN`) sous une sous-question qui dépend de la ligne (`CORRELATED`). */
+/**
+ * Table relue en entier pour chaque ligne : lecture complète (`SCAN`) sous une sous-question qui dépend de la ligne (`CORRELATED`), ou `EXISTS (…)` que la
+ * base joint d'elle-même à ce qui précède (`SCAN c EXISTS`).
+ */
 function relues(plan: Pas[]): string[] {
   const par = new Map(plan.map((p) => [p.id, p]));
   const dessous = (p: Pas): boolean => {
     for (let q = par.get(p.parent); q; q = par.get(q.parent)) if (q.detail.startsWith('CORRELATED')) return true;
     return false;
   };
-  return plan.filter((p) => p.detail.startsWith('SCAN ') && !/^SCAN (json_each|json_tree|CONSTANT|\d+[- ])|VIRTUAL TABLE/.test(p.detail) && dessous(p)).map((p) => p.detail);
+  const jointe = (p: Pas): boolean => p.detail.endsWith(' EXISTS') && plan.find((q) => q.parent === p.parent) !== p;
+  return plan.filter((p) => p.detail.startsWith('SCAN ') && !/^SCAN (json_each|json_tree|CONSTANT|\d+[- ])|VIRTUAL TABLE/.test(p.detail) && (dessous(p) || jointe(p))).map((p) => p.detail);
+}
+/** Valeurs qu'attend une question : `?1` répété n'en est qu'une. */
+function attendues(sql: string): number {
+  const reperes = sql.replace(/'[^']*'/g, '').match(/\?\d*/g) ?? [];
+  return reperes.reduce((n, r) => (r === '?' ? n + 1 : Math.max(n, Number(r.slice(1)))), 0);
 }
 
 let env: TestEnv;
@@ -98,12 +107,14 @@ it('aucune question ne relit une table entière pour chaque ligne', async () => 
   const app = env.makeApp();
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Plans' });
   const { db } = app.requireSession();
-  const plan = (sql: string): Pas[] => db.all<Pas>(`EXPLAIN QUERY PLAN ${sql}`, ...Array.from({ length: (sql.replace(/'[^']*'/g, '').match(/\?/g) ?? []).length }, () => null));
+  const plan = (sql: string): Pas[] => db.all<Pas>(`EXPLAIN QUERY PLAN ${sql}`, ...Array.from({ length: attendues(sql) }, () => null));
 
   // La forme est bien reconnue, et ses deux corrections passent.
   expect(relues(plan('SELECT id FROM items i WHERE NOT EXISTS (SELECT 1 FROM items c WHERE c.parent_id = i.id)'))).toHaveLength(1);
   expect(relues(plan('SELECT id FROM items i WHERE NOT EXISTS (SELECT 1 FROM items c WHERE c.project_id = i.project_id AND c.parent_id = i.id)'))).toEqual([]);
   expect(relues(plan('SELECT id FROM items WHERE id NOT IN (SELECT item_id FROM card_files)'))).toEqual([]);
+  expect(relues(plan('SELECT id FROM items i WHERE EXISTS (SELECT 1 FROM items c WHERE c.parent_id = i.id OR c.title = ?1 OR c.ref = ?1)'))).toHaveLength(1);
+  expect(relues(plan('SELECT id FROM items i WHERE EXISTS (SELECT 1 FROM items c WHERE c.project_id = i.project_id AND c.parent_id = i.id)'))).toEqual([]);
 
   const trouvees: string[] = [];
   const illisibles: string[] = [];

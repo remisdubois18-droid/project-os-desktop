@@ -23,6 +23,7 @@ import { schedulingOf } from '../../../../core/domain/task-constraint';
 import type { ButtonContext } from '../views/automation-run';
 import { passFollow, repeatShare } from '../transfer/carry-over';
 import { planCopyPlacements, runCardCopy, type CopyCall, type CopyPlacement } from '../views/card-copy-run';
+import { saidBy } from '../views/run-failure';
 import { STATUS_UNDO_ALREADY, STATUS_UNDO_CHANGED, STATUS_UNDO_NEWER, STATUS_UNDO_KEPT } from './status-repeat-messages';
 
 export type StatusCall = CopyCall;
@@ -64,11 +65,6 @@ export interface StatusRepeatArgs {
   station: string;
 }
 
-const errOf = (e: unknown): { message: string; reason: string | null } => {
-  const err = e as { message?: unknown; details?: { reason?: unknown } | null };
-  return { message: typeof err?.message === 'string' ? err.message : 'Échec inattendu.', reason: typeof err?.details?.reason === 'string' ? err.details.reason : null };
-};
-
 const empty = (refusal: string | null): StatusRepeatResult => ({ started: false, refusal, run: null, status: null, next: null, nextRev: null, nextDue: null, skipped: 0, parentDropped: false, failures: [], effects: { cards: [] } });
 
 export async function runStatusRepeat(call: StatusCall, a: StatusRepeatArgs): Promise<StatusRepeatResult> {
@@ -89,7 +85,7 @@ export async function runStatusRepeat(call: StatusCall, a: StatusRepeatArgs): Pr
   try {
     run = (await call('automation.beginRun', { projectId: ctx.projectId, sourceKind: 'due', sourceId: a.series, cardId: item.id, occurrenceOn: oldDue, today: a.today, station: a.station })) as StartedRun;
   } catch (e) {
-    const f = errOf(e);
+    const f = saidBy(e);
     return { ...empty(f.message), failures: [{ stage: 'begin', message: f.message, reason: f.reason }] };
   }
   result.started = true;
@@ -122,7 +118,7 @@ export async function runStatusRepeat(call: StatusCall, a: StatusRepeatArgs): Pr
     );
     placement = nextPlacement(plans.byOriginal.get(item.id) ?? null, layoutFromBoard(board, archivedColumnIds), findWorkflow(ctx.def, item.typeKey)?.initial ?? null);
   } catch (e) {
-    const f = errOf(e);
+    const f = saidBy(e);
     result.failures.push({ stage: 'place', message: f.message, reason: f.reason });
   }
   // L'élément parent de l'action terminée est repris (BAO-18-D4) ; s'il est refusé, l'action suivante est créée à la racine et le résultat le dit.
@@ -135,7 +131,7 @@ export async function runStatusRepeat(call: StatusCall, a: StatusRepeatArgs): Pr
       const why = await repeatShare(call, ctx.def, item, copy.item);
       if (why) result.failures.push({ stage: 'copy', message: why, reason: null });
     } catch (e) {
-      const f = errOf(e);
+      const f = saidBy(e);
       result.failures.push({ stage: 'copy', message: f.message, reason: f.reason });
     }
     await passFollow(call, item.id, copy.item.id);
@@ -161,7 +157,7 @@ export async function runStatusRepeat(call: StatusCall, a: StatusRepeatArgs): Pr
       ...(copy.item ? { nextCard: copy.item.id } : {}),
     })) as RunRecord;
   } catch (e) {
-    const f = errOf(e);
+    const f = saidBy(e);
     result.failures.push({ stage: 'finish', message: f.message, reason: f.reason });
     result.status = null;
   }
@@ -242,7 +238,7 @@ export async function undoStatusRepeat(
   try {
     next = (await call('items.get', { id: a.nextId })) as Item;
   } catch (e) {
-    return { ok: false, why: errOf(e).message, trashed: false };
+    return { ok: false, why: saidBy(e).message, trashed: false };
   }
   const reused = createdNextOf(a.run) !== next.id;
   if (!next.deletedAt && !reused && (a.nextRev === null || next.rev !== a.nextRev)) return { ok: false, why: STATUS_UNDO_CHANGED, trashed: false };
@@ -250,14 +246,14 @@ export async function undoStatusRepeat(
   try {
     await call('automation.markUndone', { projectId: a.projectId, runId: a.run.id, status: 'undone', restored: 1 });
   } catch (e) {
-    return { ok: false, why: errOf(e).message, trashed: false };
+    return { ok: false, why: saidBy(e).message, trashed: false };
   }
   if (a.run.cardId) await passFollow(call, next.id, a.run.cardId);
   if (next.deletedAt || reused) return { ok: true, why: null, trashed: next.deletedAt !== null };
   try {
     await call('items.delete', { id: next.id, rev: next.rev });
   } catch (e) {
-    return { ok: false, why: STATUS_UNDO_KEPT(errOf(e).message), trashed: false };
+    return { ok: false, why: STATUS_UNDO_KEPT(saidBy(e).message), trashed: false };
   }
   return { ok: true, why: null, trashed: true };
 }

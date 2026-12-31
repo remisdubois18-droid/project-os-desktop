@@ -544,7 +544,12 @@ export async function runInWorkDirectory<T>(
   return { value, leftover: (await removeWorkDirectory(directory)).removed ? undefined : notice(directory) };
 }
 
-function withLeftoverNotice(e: unknown, notice: string): PosError {
+/**
+ * Refus après un travail dont le dossier est resté : une `PosError` garde son code et ses détails, son message suivi de l'avertissement ; toute autre
+ * erreur devient `INTERNAL` (« Erreur interne inattendue », avertissement, code système seul en détail comme à la frontière de l'API, erreur d'origine en
+ * `cause` pour le journal du poste).
+ */
+export function withLeftoverNotice(e: unknown, notice: string): PosError {
   if (PosError.is(e)) return new PosError(e.code, `${e.message} ${notice}`, e.details);
   const code = (e as { code?: unknown } | null)?.code;
   const error = new PosError('INTERNAL', `Erreur interne inattendue. ${notice}`, typeof code === 'string' && code !== '' ? { systemCode: code } : undefined);

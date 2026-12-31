@@ -8,6 +8,7 @@ import { compareVersions } from '../../core/updates/manifest';
 import { menuEntryOf, type MenuStyle } from '../../core/ui/spaces';
 import type { CurrentProjectNav } from '../features/projects/current-project-nav';
 import { APP_GESTURES, PROJECT_GESTURES } from '../features/search/gestures';
+import { pushTo } from '../../core/domain/grouping';
 
 export const NEW_MARKS_KEY = 'projectos.ui.new';
 /** Avant cette version, l'application ne signalait rien : un poste déjà utilisé part de là. */
@@ -107,7 +108,7 @@ function byKey<G extends Fresh>(gestures: readonly G[], marks: NewMarks | null, 
   const found = new Map<string, string[]>();
   for (const g of gestures) {
     const key = isUnseen(g, marks) ? keyOf(g) : undefined;
-    if (key) found.set(key, [...(found.get(key) ?? []), g.label]);
+    if (key) pushTo(found, key, g.label);
   }
   return found;
 }

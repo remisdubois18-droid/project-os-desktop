@@ -9,6 +9,7 @@ import { isEmpty } from '../../../../core/domain/empty';
 import { isPersonField, splitNames } from '../../../../core/domain/fields';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
 import { sameName } from '../../../../core/domain/workcal-resolve';
+import { pushTo } from '../../../../core/domain/grouping';
 import { autoMatch, convertCell } from '../../../../core/imports/convert';
 import { editsInPlace } from './list-edit';
 
@@ -113,7 +114,7 @@ function readCell(ctx: BlockContext, item: Item, values: Item['fields'], cell: B
 /** Prépare l'écriture : rien n'est écrit ici. Une case déjà à la bonne valeur ne compte pas. */
 export function planBlock(ctx: BlockContext, cells: readonly BlockCell[]): BlockPlan {
   const byItem = new Map<string, BlockCell[]>();
-  for (const c of cells) byItem.set(c.item.id, [...(byItem.get(c.item.id) ?? []), c]);
+  for (const c of cells) pushTo(byItem, c.item.id, c);
   const rows: BlockRow[] = [];
   const problems: BlockProblem[] = [];
   let count = 0;

@@ -38,6 +38,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { effectivePlacement, followsStatusOf, needsIntake, stateOfColumn } from '../../../core/domain/board-status';
 import { ownBoardOf } from '../../../core/domain/project-boards';
 import { startColumnId } from './migrations';
+import { upsertPlacement } from './placements';
 import { readStatusChoice, statusLayout } from './status-choice';
 
 interface CardRow {
@@ -200,7 +201,7 @@ export class BoardArchiveService {
         const card = rows[i]!;
         if (!this.isArchived(card.id)) return;
         this.s.db.run('DELETE FROM board_archived_cards WHERE item_id = ?', card.id);
-        if (c.columnId !== null && columns.has(c.columnId)) this.upsertPlacement(b.project.id, b.view.key, card.id, c.columnId, now, who);
+        if (c.columnId !== null && columns.has(c.columnId)) upsertPlacement(this.s.db, b.project.id, b.view.key, card.id, c.columnId, now, who);
         this.record(b, card, 'cardRestored', cardRestoredSummary(card.ref));
       });
       return this.state(b.project, b.view, b.def);
@@ -309,7 +310,7 @@ export class BoardArchiveService {
       if (cards.some((c) => !b.view.typeKeys.includes(c.type_key))) throw new PosError('VALIDATION', NOT_IN_BOARD);
       const now = this.s.now();
       const who = this.s.actor.name;
-      if (p.previousId !== null && known(p.previousId)) for (const card of cards) this.upsertPlacement(b.project.id, b.view.key, card.id, p.previousId, now, who);
+      if (p.previousId !== null && known(p.previousId)) for (const card of cards) upsertPlacement(this.s.db, b.project.id, b.view.key, card.id, p.previousId, now, who);
       this.s.db.run(
         `INSERT INTO board_intake (project_id, view_key, column_id, set_at, set_by) VALUES (?, ?, ?, ?, ?)
          ON CONFLICT (project_id, view_key) DO UPDATE SET column_id = excluded.column_id, set_at = excluded.set_at, set_by = excluded.set_by`,
@@ -345,7 +346,7 @@ export class BoardArchiveService {
       if (layout.follows && stateOfColumn(layout, p.id) !== null) {
         const now = this.s.now();
         for (const [itemId, at] of this.columnByCard(b)) {
-          if (at === p.id) this.upsertPlacement(b.project.id, b.view.key, itemId, p.id, now, this.s.actor.name);
+          if (at === p.id) upsertPlacement(this.s.db, b.project.id, b.view.key, itemId, p.id, now, this.s.actor.name);
           else this.s.db.run('DELETE FROM board_placements WHERE item_id = ? AND view_key = ? AND column_id = ?', itemId, b.view.key, p.id);
         }
       }
@@ -423,7 +424,7 @@ export class BoardArchiveService {
       const who = this.s.actor.name;
       p.cards.forEach((c, i) => {
         const card = cards[i]!;
-        this.upsertPlacement(b.project.id, b.view.key, card.id, to.id, now, who);
+        upsertPlacement(this.s.db, b.project.id, b.view.key, card.id, to.id, now, who);
         this.s.items.reorder({ id: card.id, rank: c.rank });
         this.record(b, card, 'cardMoved', cardMovedSummary(card.ref, cutColumnName(to.label)));
       });
@@ -461,21 +462,13 @@ export class BoardArchiveService {
         const placed = this.s.db.get<{ column_id: string }>('SELECT column_id FROM board_placements WHERE item_id = ? AND view_key = ?', card.id, b.view.key);
         const current = this.s.db.get<{ rank: string | null }>('SELECT rank FROM items WHERE id = ?', card.id);
         if (placed?.column_id === c.columnId && current?.rank === c.rank) return;
-        this.upsertPlacement(b.project.id, b.view.key, card.id, c.columnId, now, who);
+        upsertPlacement(this.s.db, b.project.id, b.view.key, card.id, c.columnId, now, who);
         this.s.items.reorder({ id: card.id, rank: c.rank });
         this.record(b, card, 'cardMoved', cardMovedSummary(card.ref, cutColumnName(columnLabel(this.columnRows(b), c.columnId))));
         changedIds.push(card.id);
       });
       return { changedIds };
     });
-  }
-
-  private upsertPlacement(projectId: string, viewKey: string, itemId: string, columnId: string, now: string, who: string): void {
-    this.s.db.run(
-      `INSERT INTO board_placements (item_id, view_key, project_id, column_id, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT (item_id, view_key) DO UPDATE SET project_id = excluded.project_id, column_id = excluded.column_id, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
-      itemId, viewKey, projectId, columnId, now, who, now, who,
-    );
   }
 
   private record(b: Board, card: CardRow, action: string, summary: string): void {

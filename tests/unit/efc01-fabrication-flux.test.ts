@@ -91,12 +91,12 @@ describe('flux de fabrication de l’installateur (EFC-01)', () => {
 
 describe('installateur d’essai : seulement d’un commit vert (D-1448)', () => {
   const commit = 'a'.repeat(40);
-  const jouer = (etats: Record<string, { status?: string; conclusion: string | null; head_sha?: string }[]>, quandMeme = false) =>
+  const jouer = (etats: Record<string, { status?: string; conclusion: string | null; head_sha?: string; event?: string }[]>, quandMeme = false) =>
     controlerEssai(
       {
         fetchJson: async (url) => {
           const flux = /workflows\/([^/]+)\/runs\?head_sha=a{40}&/.exec(url)![1]!;
-          return { ok: true, status: 200, json: { workflow_runs: (etats[flux] ?? []).map((r) => ({ status: 'completed', head_sha: commit, html_url: `https://exemple/${flux}`, ...r })) } };
+          return { ok: true, status: 200, json: { workflow_runs: (etats[flux] ?? []).map((r) => ({ status: 'completed', event: flux === PARCOURS ? 'workflow_dispatch' : 'push', head_sha: commit, html_url: `https://exemple/${flux}`, ...r })) } };
         },
       },
       commit,
@@ -118,6 +118,13 @@ describe('installateur d’essai : seulement d’un commit vert (D-1448)', () =>
       '- Sécurité du code sur aaaaaaaaa : aucun passage',
       "- Parcours d'écran sur aaaaaaaaa : failure (https://exemple/parcours-ecran.yml)",
     ]);
+  });
+  it('un vert qui n’a pas tout joué, ou pas ce code-là, ne compte pas', async () => {
+    // Lancé à la main, « Vérifications » laisse de côté les essais d'intégration ; une demande de fusion joue le code réuni avec sa cible.
+    for (const [flux, event] of [[VERIFICATIONS, 'workflow_dispatch'], [VERIFICATIONS, 'pull_request'], [SECURITE, 'pull_request'], [PARCOURS, 'pull_request']] as const) {
+      expect((await jouer({ ...tout, [flux]: [{ conclusion: 'success', event }, { conclusion: 'failure' }] })).code, `${flux} ${event}`).toBe(1);
+      expect((await jouer({ ...tout, [flux]: [{ conclusion: 'success', event }] })).code, `${flux} ${event}, seul`).toBe(1);
+    }
   });
   it('état illisible : refusé, jamais pris pour vert', async () => {
     const r = await controlerEssai({ fetchJson: async () => ({ ok: false, status: 403 }) }, commit, false);

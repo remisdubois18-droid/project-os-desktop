@@ -16,6 +16,7 @@ import { displayValue } from '../../../core/domain/fields';
 import { lastDay } from '../../../core/domain/last-day';
 import { linkedIds } from '../../../core/domain/link-fields';
 import { stateCategory } from '../../../core/domain/method-model';
+import { pushTo } from '../../../core/domain/grouping';
 import { resolveGuestsConfig } from '../../../core/guests/config';
 import { meetingDate } from '../../../core/meetings/preparation';
 import { countWords, isOld, monthsBefore, OLD_DATA_KINDS, type OldDataKind, type OldDataMonths } from '../../../core/retention/old-data';
@@ -266,6 +267,6 @@ export class OldData {
 /** Par projet : l'effacement définitif se fait projet par projet. */
 function byProject(entries: readonly Found[]): Map<string, Found[]> {
   const out = new Map<string, Found[]>();
-  for (const e of entries) out.set(e.projectId!, [...(out.get(e.projectId!) ?? []), e]);
+  for (const e of entries) pushTo(out, e.projectId!, e);
   return out;
 }

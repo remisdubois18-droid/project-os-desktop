@@ -1,6 +1,7 @@
 /** Classement des documents (D-591) : arbre des dossiers, chemins et tri. Sans effet, partagé par le service et l'écran. */
 import type { DocumentFolder } from '../contracts/api/documents-folders';
 import type { DocumentSummary } from '../contracts/api/documents';
+import { pushTo } from '../domain/grouping';
 
 export interface FolderNode extends DocumentFolder {
   depth: number;
@@ -25,7 +26,7 @@ export function folderTree(folders: readonly DocumentFolder[]): FolderNode[] {
   const under = new Map<string | null, DocumentFolder[]>();
   for (const f of folders) {
     const parent = parentOf(f);
-    under.set(parent, [...(under.get(parent) ?? []), f]);
+    pushTo(under, parent, f);
   }
   const build = (parent: string | null, depth: number): FolderNode[] =>
     (under.get(parent) ?? []).sort((a, b) => collator.compare(a.name, b.name) || (a.id < b.id ? -1 : 1)).map((f) => ({ ...f, parentId: parent, depth, children: build(f.id, depth + 1) }));

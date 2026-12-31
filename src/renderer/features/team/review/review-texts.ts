@@ -2,6 +2,7 @@
 import type { TeamReviewEntry, TeamReviewValue, TeamReviewView } from '../../../../core/contracts/api/team-review';
 import { plural } from '../../../components/text';
 import { agoText } from '../team-texts';
+import { pushTo } from '../../../../core/domain/grouping';
 
 export const REVIEW_LABEL = 'À vérifier';
 /** Repère de la page Équipe : ouvrir cet onglet à l'arrivée. */
@@ -49,7 +50,7 @@ export function reviewCards(entries: readonly TeamReviewEntry[]): TeamReviewEntr
   const cards = new Map<string, TeamReviewEntry[]>();
   for (const e of entries) {
     const key = e.kind === 'value' && e.itemId !== null ? `fiche ${e.itemId}` : e.id;
-    cards.set(key, [...(cards.get(key) ?? []), e]);
+    pushTo(cards, key, e);
   }
   return [...cards.values()];
 }

@@ -3,6 +3,7 @@ import { ABSENT_PROJECT } from '../../../core/contracts/api/portfolio-demand';
 import { GOAL_MEASURES_MAX, GOALS_MAX, type GoalFields, type GoalGain, type GoalMeasure, type PortfolioGoal } from '../../../core/contracts/api/portfolio-goals';
 import { PosError } from '../../../core/contracts/errors';
 import { isIsoDate, formatDateFr } from '../../../core/domain/dates';
+import { pushTo } from '../../../core/domain/grouping';
 import { gainText, goalValue, isFactValue } from '../../../core/portfolio/goals';
 import type { WorkspaceSession } from '../../workspace/session';
 import { assertProgram } from './demand';
@@ -64,7 +65,7 @@ const goalOf = (s: WorkspaceSession, id: string) => toGoal(goalRow(s, id), proje
 export function listGoals(s: WorkspaceSession): PortfolioGoal[] {
   const by = <T extends { goal_id: string }>(rows: T[]) => {
     const map = new Map<string, T[]>();
-    for (const r of rows) map.set(r.goal_id, [...(map.get(r.goal_id) ?? []), r]);
+    for (const r of rows) pushTo(map, r.goal_id, r);
     return map;
   };
   const projects = by(s.db.all<{ goal_id: string; project_id: string }>('SELECT goal_id, project_id FROM portfolio_goal_projects ORDER BY project_id'));

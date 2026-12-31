@@ -11,6 +11,7 @@ import type { ScheduledTask } from '../../../../core/domain/critical-path';
 import { DEPENDENCY_TYPE_LABELS, isMilestoneType, lagShort, type DependencyType } from '../../../../core/domain/link-timing';
 import { stateCategory } from '../../../../core/domain/method-model';
 import { planningSpan } from '../../../../core/domain/workday-spans';
+import { pushTo } from '../../../../core/domain/grouping';
 import { DEPENDENCY_KIND } from '../../../../core/portfolio/dependencies';
 import { assigneeOf } from '../../../../core/reminders/compute';
 
@@ -94,7 +95,7 @@ export function buildNetwork(a: NetworkInput): Network {
     if (shownIds.has(l.toId)) {
       const [type, lag] = [l.dependencyType ?? 'fs', l.lagDays ?? 0];
       links.push({ id: l.id, from: l.toId, to: l.fromId, type, lag, label: linkLabel(type, lag), critical: isCritical(l.toId) && isCritical(l.fromId) });
-    } else if (!a.criticalOnly && !l.toEnd?.deleted && !a.isGone(l.toId)) alsoAfter.set(l.fromId, [...(alsoAfter.get(l.fromId) ?? []), a.refOf(l.toId)]);
+    } else if (!a.criticalOnly && !l.toEnd?.deleted && !a.isGone(l.toId)) pushTo(alsoAfter, l.fromId, a.refOf(l.toId));
   }
 
   const boxes = shown.map((i): NetworkBox => {
@@ -130,7 +131,7 @@ export function chainOf(links: readonly NetworkLink[], id: string): Set<string> 
   const out = new Set<string>();
   for (const [here, there] of [['to', 'from'], ['from', 'to']] as const) {
     const byEnd = new Map<string, NetworkLink[]>();
-    for (const l of links) byEnd.set(l[here], [...(byEnd.get(l[here]) ?? []), l]);
+    for (const l of links) pushTo(byEnd, l[here], l);
     const seen = new Set([id]);
     const queue = [id];
     while (queue.length > 0) {

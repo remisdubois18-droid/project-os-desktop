@@ -54,7 +54,7 @@ function api(opts: { release?: Json | null | 'panne'; runs?: Record<string, Json
       return release ? { ok: true, status: 200, json: release } : { ok: false, status: 404 };
     }
     const wf = /\/actions\/workflows\/([^/]+)\/runs\?head_sha=([0-9a-f]+)/.exec(url);
-    if (wf) return { ok: true, status: 200, json: { workflow_runs: (opts.runs?.[wf[1]!] ?? []).map((r: Json) => ({ head_sha: wf[2], status: 'completed', html_url: `https://exemple/${wf[1]}`, ...r })) } };
+    if (wf) return { ok: true, status: 200, json: { workflow_runs: (opts.runs?.[wf[1]!] ?? []).map((r: Json) => ({ head_sha: wf[2], event: wf[1] === PARCOURS ? 'workflow_dispatch' : 'push', status: 'completed', html_url: `https://exemple/${wf[1]}`, ...r })) } };
     return { ok: false, status: 404 };
   };
   return { fetchJson, calls };
@@ -74,7 +74,7 @@ describe('contrôles en ligne de la remise (OPS-R01)', () => {
     expect(r.infos.join('\n')).toContain(`Parcours d'écran sur ${commit().slice(0, 9)} : vert`);
     expect(r.infos.join('\n')).toContain('Recette Windows sur');
     expect(calls).toContain(`https://api.github.com/repos/${SOURCES_REPO}/releases/tags/${releaseTag()}`);
-    expect(calls).toContain(`https://api.github.com/repos/${SOURCES_REPO}/actions/workflows/${PARCOURS}/runs?head_sha=${commit()}&per_page=30`);
+    expect(calls).toContain(`https://api.github.com/repos/${SOURCES_REPO}/actions/workflows/${PARCOURS}/runs?head_sha=${commit()}&per_page=30&event=workflow_dispatch`);
   });
 
   it('commit hors de main : refus', async () => {

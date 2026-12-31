@@ -10,6 +10,7 @@
  *   dans l'agenda qui l'a importé ou qui s'y abonne, au lieu de le dupliquer.
  */
 import { addDays } from '../domain/dates';
+import { pushTo } from '../domain/grouping';
 
 export interface CalendarEvent {
   uid: string;
@@ -395,7 +396,7 @@ export function parseIcs(text: string): IcsParseResult {
   const flaws = new Map<object, string[]>();
   const flaw = (message: string, reason: string) => {
     problems.push(message);
-    if (cur) flaws.set(cur, [...(flaws.get(cur) ?? []), reason]);
+    if (cur) pushTo(flaws, cur, reason);
     else blocking.push(message);
   };
   const block = (message: string) => {

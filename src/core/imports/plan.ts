@@ -30,6 +30,7 @@ import { isLinkField, linkedIds } from '../domain/link-fields';
 import { typeForItem } from '../procurement/credit-notes';
 import { dueKeyOf } from '../domain/automation-dates';
 import { isMilestoneType } from '../domain/link-timing';
+import { pushTo } from '../domain/grouping';
 import { hierarchyOf, OUTLINE_LEVEL_HEADER, readOutlineLevel } from './hierarchy';
 import { followedPeriods, PLANNING_END_HEADER, PLANNING_PERSON_HEADER, PLANNING_START_HEADER, planningReturn, returnedFields, type Period } from './planning-return';
 import { milestoneChoice, sameRoleField, warnWholeDays, type MilestoneChoice } from './planning-marks';
@@ -279,7 +280,7 @@ export function buildPlan(input: PlanInput): Plan {
   const groupByTitle = (into: Map<string, Item[]>, items: readonly Item[]) => {
     for (const it of items) {
       const k = normalizeLabel(it.title);
-      into.set(k, [...(into.get(k) ?? []), it]);
+      pushTo(into, k, it);
     }
   };
   groupByTitle(byTitle, typeItems);
@@ -302,7 +303,7 @@ export function buildPlan(input: PlanInput): Plan {
   for (const r of input.retainedKeys ?? []) if (typeIds.has(r.itemId) && sameTool(r.source)) addKey(r.itemId, r.key);
   const byExternal = new Map<string, Item[]>();
   for (const it of matchItems) {
-    for (const k of keysOf.get(it.id) ?? []) byExternal.set(k, [...(byExternal.get(k) ?? []), it]);
+    for (const k of keysOf.get(it.id) ?? []) pushTo(byExternal, k, it);
   }
   // Garde-fou (relecture D-379) : un autre planning portant le même nom de fichier réutilise les mêmes identifiants (Microsoft
   // Project numérote depuis 1). Si la plupart des tâches retrouvées par identifiant ont un autre titre, ce n'est pas le même
@@ -855,7 +856,7 @@ export function groupDocumentVersions(files: readonly VersionFile[]): VersionGro
     const marker = versionMarker(stem);
     const base = marker?.base ?? stem.trim();
     const key = `${normalizeLabel(base)}\u0000${extension}`;
-    byKey.set(key, [...(byKey.get(key) ?? []), { file, marker, base }]);
+    pushTo(byKey, key, { file, marker, base });
   }
   const groups: VersionGroup[] = [];
   for (const members of byKey.values()) {

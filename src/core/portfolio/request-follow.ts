@@ -5,6 +5,7 @@
 import type { PortfolioRequest, RequestStatus } from '../contracts/api/portfolio-demand';
 import { dayNumber } from '../domain/dates';
 import { normalizeLabel } from '../domain/text';
+import { pushTo } from '../domain/grouping';
 
 /** Statuts où une réponse est encore due : rien n'a été décidé. « Reportée » est une réponse, avec sa justification. */
 export const WAITING_STATUSES: ReadonlySet<RequestStatus> = new Set(['new', 'qualifying']);
@@ -127,7 +128,7 @@ export interface RequestTotals {
 
 export function requestTotals(list: readonly Pick<PortfolioRequest, 'cost' | 'currency' | 'loadDays'>[], sum: (values: readonly number[]) => number): RequestTotals {
   const byCurrency = new Map<string, number[]>();
-  for (const r of list) if (r.cost !== null) byCurrency.set(r.currency, [...(byCurrency.get(r.currency) ?? []), r.cost]);
+  for (const r of list) if (r.cost !== null) pushTo(byCurrency, r.currency, r.cost);
   return {
     count: list.length,
     costs: [...byCurrency].map(([currency, values]) => ({ currency, total: sum(values) })).sort((a, b) => a.currency.localeCompare(b.currency, 'fr')),

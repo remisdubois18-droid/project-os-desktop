@@ -27,6 +27,7 @@ import { findType, stateCategory } from '../domain/method-model';
 import { dueDate } from '../domain/work-due';
 import { projectWritable } from '../domain/project-writable';
 import { plural } from '../domain/text';
+import { pushTo } from '../domain/grouping';
 
 /** Projet lu, sa méthode, ses éléments lus, et les parts d'affectation de la personne (lues ; `null` : non lues). */
 export interface HandoverProjectInput {
@@ -243,7 +244,7 @@ export const takenOverLine = (from: string, to: string, count: number): string =
 /** Noms approchants, par nom écrit : « 1 action au nom approchant « Paul » : A-3 (École Ferry) — à revoir dans la fiche, non réaffectée. » */
 export function closeText(close: readonly HandoverClose[]): string[] {
   const byName = new Map<string, HandoverClose[]>();
-  for (const c of close) byName.set(c.name, [...(byName.get(c.name) ?? []), c]);
+  for (const c of close) pushTo(byName, c.name, c);
   return [...byName].map(
     ([name, list]) =>
       `${plural(list.length, 'action', 'actions')} au nom approchant « ${name} » : ${list.map((c) => `${codedRef(c, c.ref)} (${c.projectName})`).join(', ')} — à revoir dans la fiche, ${list.length > 1 ? 'non réaffectées' : 'non réaffectée'}.`,
