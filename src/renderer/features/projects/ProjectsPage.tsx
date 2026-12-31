@@ -349,7 +349,7 @@ export function ProjectsPage() {
                   {p.code && <span className="muted"> · {p.code}</span>}
                 </span>
                 <span className="project-card-meta">
-                  <Badge>{p.methodName ? `${p.methodName} v${p.methodVersion}` : 'Méthode inconnue sur ce poste'}</Badge>
+                  <Badge title={p.methodName ? `Méthode « ${p.methodName} », version ${p.methodVersion}` : undefined}>{p.methodName ?? 'Méthode inconnue sur ce poste'}</Badge>
                   {p.teamRights && <Badge title="Ce projet est partagé avec votre équipe.">Partagé</Badge>}
                   {p.status !== 'active' && <Badge tone="warning">{STATUS_LABEL[p.status]}</Badge>}
                   {copy && (

@@ -5,7 +5,7 @@
 .welcome-more > summary::-webkit-details-marker { display: none; }
 .welcome-more > summary > .sign { grid-row: 1; grid-column: 1; align-self: center; }
 .welcome-more[open] > summary > .sign { transform: rotate(90deg); }
-.welcome-more > summary > h2 { margin: 0; grid-row: 1; grid-column: 2; font-size: var(--size-lead); }
+.welcome-more > summary > h2 { margin: 0; grid-row: 1; grid-column: 2; font-size: var(--size-body); font-weight: var(--weight-medium); }
 .welcome-more > summary > .welcome-more-hint { grid-row: 2; grid-column: 2; }
 .welcome-more > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .welcome-more[open] > summary { margin-bottom: 8px; }

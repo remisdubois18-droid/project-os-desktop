@@ -1,8 +1,15 @@
 @layer ecrans {
 /* Première question de « Nouveau projet » (D-990). */
-.project-types { grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); }
-.project-types > legend { font-size: var(--size-lead); }
+/* Deux rangées de quatre : la première question tient sans défiler dans une fenêtre de portable (UXE-24, D-1514). */
+.project-types { grid-template-columns: repeat(auto-fill, minmax(min(205px, 100%), 1fr)); gap: 8px; }
+.project-types > legend { padding: 0; font-size: var(--size-lead); }
+.project-types > .method-choice { gap: 8px; padding: 10px 12px; }
+.project-types > .method-choice > input { align-self: start; margin-top: 3px; }
+.project-types .method-choice-body { align-content: start; }
 .project-starts { margin-top: var(--space-4); }
 .project-type-method { margin-top: var(--space-4); }
 .project-type-method > p { margin: 0; }
+/* Éléments de départ : la case suffit, sans puce devant. */
+.starter-items { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.starter-items > li > :not(label) { margin-left: 24px; }
 }
