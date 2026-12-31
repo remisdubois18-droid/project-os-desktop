@@ -13,7 +13,7 @@ import { useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
 import type { NativeBlock, NativeDocument, NativeLink, NativeSpan } from '../../../core/contracts/api/documents';
 import { withoutSignature } from '../../../core/documents/missing-marker';
 import { compareNativeVersions, type NativeCompareRow } from '../../../core/documents/native-merge';
-import { blockMark, listNumbers, spanFormats } from '../../../core/documents/native-spans';
+import { blockMark, linkedSpans, listNumbers, spanFormats } from '../../../core/documents/native-spans';
 import { plural } from '../../components/text';
 import { citedId } from '../../../core/documents/citations';
 import { CiteButton } from '../../components/rich-editor/page/cites';
@@ -61,6 +61,9 @@ function spanView(span: NativeSpan, links: readonly NativeLink[], key: number): 
   return <span key={key} style={{ ...(span.color ? { '--ink': `#${span.color}` } : {}), ...(span.fill ? { '--fill': `#${span.fill}` } : {}) } as CSSProperties}>{dressed}</span>;
 }
 
+/** Champ ou case : une valeur reliée mise en forme se montre avec ses passages (D-1493). */
+const linkedView = (text: string, links: readonly NativeLink[]): ReactNode => linkedSpans(text, links)?.map((s, n) => spanView(s, links, n)) ?? marked(text, links);
+
 /** Rendu d'un bloc : `whole` vrai dans une version entière, faux pour un bloc seul (voir l'en-tête du fichier). */
 function blockView(b: NativeBlock, whole: boolean, key?: number, number: number | null = null) {
   switch (b.kind) {
@@ -73,7 +76,7 @@ function blockView(b: NativeBlock, whole: boolean, key?: number, number: number 
       }
       return <p key={key} className={b.kind === 'title' ? 'native-block-title' : 'native-block-heading'}><strong>{marked(b.text, b.links)}</strong></p>;
     case 'field':
-      return <p key={key}><strong>{b.label} :</strong> {isMarker(b) ? <span className="muted">(à compléter)</span> : marked(b.text, b.links)}</p>;
+      return <p key={key}><strong>{b.label} :</strong> {isMarker(b) ? <span className="muted">(à compléter)</span> : linkedView(b.text, b.links)}</p>;
     case 'text':
       // Paragraphe vide : omis dans une version entière (ligne vide du document), dit tel quand il est montré seul.
       if (!b.text && (whole || !b.role)) return whole ? null : <p key={key}><span className="muted">(paragraphe vide)</span></p>;
@@ -82,7 +85,7 @@ function blockView(b: NativeBlock, whole: boolean, key?: number, number: number 
         const mark = b.role === 'bullet' || b.role === 'number' ? blockMark(b, number) : null;
         return (
           <Tag key={key} className={`page-block page-${b.role ?? 'text'}`} style={{ whiteSpace: 'pre-wrap', textAlign: b.align, ...(b.depth ? ({ '--depth': String(b.depth) } as CSSProperties) : {}) }} {...(mark ? { 'data-mark': mark } : {})}>
-            {b.spans.map((s, n) => spanView(s, b.links, n))}
+            {(linkedSpans(b.text, b.links) ?? b.spans).map((s, n) => spanView(s, b.links, n))}
           </Tag>
         );
       }
@@ -93,7 +96,7 @@ function blockView(b: NativeBlock, whole: boolean, key?: number, number: number 
         <div className="table-wrap" key={key}>
           <table aria-label="Tableau du document" className="table">
             <thead><tr>{b.columns.map((c, n) => <th key={n} scope="col">{c}</th>)}</tr></thead>
-            <tbody>{b.rows.map((r, n) => <tr key={n}>{r.cells.map((c, m) => <td key={m}>{marked(c, r.links[m] ?? [])}</td>)}</tr>)}</tbody>
+            <tbody>{b.rows.map((r, n) => <tr key={n}>{r.cells.map((c, m) => <td key={m}>{linkedView(c, r.links[m] ?? [])}</td>)}</tr>)}</tbody>
           </table>
         </div>
       );

@@ -20,7 +20,7 @@ import { DrawingRenderer, drawingParagraphTexts, inspectDrawingPart } from '../.
 import { readPresentationMarkers, stripMarkers, stripPartMarkers } from '../../../core/documents/pptx-divergence';
 import type { ReadControl } from '../../../core/documents/wordml';
 import type { DocumentFormatAdapter } from './adapters';
-import { anonymizedCopy, checkMainType, decodeXmlPart, encodeXmlPart, PACKAGE_EXPANDED_MAX_BYTES, entryByPartName, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, ooxmlXmlParts, packageParts, packageRemarks, parsePart as parseEntry, readEntries as readPackage, replaceInPart, unreadableParts, writeEntries as writePackage, type Entry } from './package';
+import { anonymizedCopy, checkMainType, decodeXmlPart, encodeXmlPart, PACKAGE_EXPANDED_MAX_BYTES, entryByPartName, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, ooxmlXmlParts, packageParts, packageRemarks, parsePart as parseEntry, readEntries as readPackage, replaceInPart, unreadableParts, workbooksInside, writeEntries as writePackage, type Entry } from './package';
 import { withoutDesign } from './template-design-file';
 
 const CONTENT_TYPES = '[Content_Types].xml';
@@ -178,7 +178,7 @@ function slidesAdapter(v: SlidesVariant): DocumentFormatAdapter {
       for (const { doc } of chartsToFill(entries, invalid)) inspectDrawingPart(doc, acc);
       const { slots, problems } = summarizeInspection(acc);
       // Toutes les parties XML, type déclaré compris : actions `ppaction://` et contrôles, quel que soit le nom (M2R1-L-4).
-      const activeContent = findActiveContent(packageParts(entries, ooxmlXmlParts(entries)));
+      const activeContent = findActiveContent(packageParts(entries, ooxmlXmlParts(entries)), workbooksInside(entries));
       const identifying = identifyingOf(entries, ooxmlMetadataParts(entries));
       const unreadable = unreadableParts(entries, undefined, ooxmlMetadataParts(entries));
       const remarks = packageRemarks(activeContent, identifying, entries.filter((e) => isImage(e.name)).length, unreadable);

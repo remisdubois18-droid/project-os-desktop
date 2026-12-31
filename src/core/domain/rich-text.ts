@@ -1,7 +1,8 @@
 /**
  * Texte riche minimal d'une description de carte (T7c, D-109, P6) : une façon d'écrire et d'afficher un texte, jamais un format.
  * Le texte reste du texte (marques `**gras**`, `*italique*`, `## Titre`, `- puce`, `1. numéro`) : il voyage tel quel dans le fichier du
- * projet, les exports et les documents. Fonctions pures, sans importation hors du noyau.
+ * projet et les exports ; un document l'écrit mis en forme (D-1493, `core/documents/written-marks.ts`). Fonctions pures, sans importation
+ * hors du noyau.
  *
  * Garanties : la sortie ne contient que des blocs et des passages de TEXTE (jamais un lien hors des adresses sûres, une image ni une balise interprétée : une
  * balise écrite reste du texte) ; aucune imbrication (structure plate, profondeur constante) ; une marque non fermée reste du texte ;

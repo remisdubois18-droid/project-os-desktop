@@ -99,6 +99,8 @@ export interface NativeLink {
   missing: boolean;
   /** D-715 (ajout) — début de la valeur dans le texte du bloc ou de la cellule, donné seulement si le même texte y figure avant elle. */
   at?: number;
+  /** D-1493 (ajout) : passages de la valeur, si elle est mise en forme (gras, italique, souligné). Se montrent et s'impriment ; ils ne se changent pas ici. */
+  spans?: NativeSpan[];
 }
 
 /**

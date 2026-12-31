@@ -98,7 +98,7 @@ describe('calculs (D-876)', () => {
     expect(displayValue(third, 0.01 / 3)).toBe('0,0033');
     expect(displayValue(n('x', { formula: { op: 'round', digits: 4, arg: { field: 'a' } } }), 1.2346)).toBe('1,2346');
     expect(displayValue({ ...third, decimals: 3 }, 100 / 3)).toBe('33,333');
-    expect(displayValue({ ...third, unit: 'jours' }, 100 / 3)).toBe('33,33 jours');
+    expect(displayValue({ ...third, unit: 'jours' }, 100 / 3)).toBe('33,33\u00a0jours');
     expect(displayValue(n('x'), 1.23456)).toBe('1,23456');
     const round4 = { op: 'round' as const, digits: 4, arg: { field: 'a' } };
     expect(displayValue(n('x', { formula: { op: 'coalesce', args: [round4, { value: 0 }] } }), 1.2346)).toBe('1,2346');

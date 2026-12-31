@@ -5,6 +5,7 @@
 import type { NativeBlock, NativeLink, NativePictureInput, NativePictures, NativeSpan } from '../contracts/api/documents-native';
 import { inspectWhiteboardImage, whiteboardImageBytes } from '../diagrams/whiteboard-image';
 import { uncited } from '../documents/citations';
+import { linkPlaces } from '../documents/native-spans';
 import { draftEdit, type DraftBlock } from '../documents/native-draft';
 import { addedBoardId } from '../domain/project-boards';
 import type { PageTemplateBlock, WorkTemplateOf } from './model';
@@ -29,20 +30,6 @@ export const EMPTY_VALUE = '…';
 
 type Place = { from: number; to: number };
 
-/** Où sont écrites les valeurs reliées ; `null` : l'une est introuvable à sa place. */
-function placesOf(text: string, links: readonly NativeLink[]): Place[] | null {
-  const out: Place[] = [];
-  let after = 0;
-  for (const { text: value, at } of links) {
-    if (value === '') continue;
-    const from = at ?? text.indexOf(value, after);
-    if (from < after || !text.startsWith(value, from)) return null;
-    after = from + value.length;
-    out.push({ from, to: after });
-  }
-  return out;
-}
-
 const emptied = (text: string, places: readonly Place[]): string => {
   let out = '';
   let at = 0;
@@ -55,13 +42,13 @@ const emptied = (text: string, places: readonly Place[]): string => {
 
 /** Le texte sans les valeurs reliées. Une place inconnue : tout ce qui répète une valeur est vidé, plutôt que d'en laisser une copie. */
 function withoutValues(text: string, links: readonly NativeLink[]): string {
-  const places = placesOf(text, links);
+  const places = linkPlaces(text, links);
   return places ? emptied(text, places) : links.reduce((t, l) => (l.text === '' ? t : t.split(l.text).join(EMPTY_VALUE)), text);
 }
 
 /** Passages mis en forme sans les valeurs reliées ; `null` : une valeur est à cheval sur deux passages, seul le texte brut se garde. */
 function spansWithoutValues(text: string, spans: readonly NativeSpan[], links: readonly NativeLink[]): NativeSpan[] | null {
-  const places = placesOf(text, links);
+  const places = linkPlaces(text, links);
   if (!places || spans.map((s) => s.text).join('') !== text) return places?.length === 0 ? [...spans] : null;
   let start = 0;
   const out: NativeSpan[] = [];

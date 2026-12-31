@@ -447,7 +447,7 @@ export abstract class DocumentVersions extends DocumentRendering {
     if (fileSize(v.path) > READ_TOOL_MAX_BYTES) throw previewTooLarge(v.fileName);
     let paragraphs: string[];
     try {
-      paragraphs = reader ? reader.paragraphs(v.path) : adapter!.read(v.path).text.split('\n');
+      paragraphs = reader ? reader.paragraphs(v.path) : (adapter!.shownText?.(v.path) ?? adapter!.read(v.path).text).split('\n');
     } catch (e) {
       if (isToolCapacityError(e)) throw previewTooLarge(v.fileName);
       throw e;
