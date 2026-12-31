@@ -13,6 +13,8 @@ export const BUDGET_AMOUNT_FIELDS = ['plannedField', 'committedField', 'actualFi
 export const RISK_AMOUNT_FIELDS = ['costField', 'residualCostField', 'treatmentCostField'] as const;
 
 type Shown = Pick<FieldDef, 'format' | 'unit'>;
+/** À la place d'un type, pour les champs de la fiche du projet : aucune clé de type ne contient ce signe. */
+const PROJECT = '@projet';
 
 /** Une méthode n'est lue qu'une fois : ses blocs se contrôlent en entier, et une liste interroge chaque case. */
 const known = new WeakMap<MethodDefinition, ReadonlyMap<string, Shown>>();
@@ -39,6 +41,7 @@ function presentationsOf(def: MethodDefinition): ReadonlyMap<string, Shown> {
     add(t.typeKey, [t.costField]);
     delay(t.typeKey, t.delayField);
   }
+  if (budget?.envelopeField) add(PROJECT, [budget.envelopeField]);
   if (budget?.transfers) add(budget.transfers.typeKey, [budget.transfers.amountField]);
   for (const t of budget?.types ?? []) add(t.typeKey, BUDGET_AMOUNT_FIELDS.map((f) => t[f]));
   known.set(def, out);
@@ -56,3 +59,6 @@ export function shownField(def: MethodDefinition, typeKey: string, field: FieldD
   if (field.type !== 'number' || isFormattedNumber(field)) return field;
   return { ...field, ...presentationsOf(def).get(`${typeKey} ${field.key}`) };
 }
+
+/** Même règle pour un champ de la fiche du projet : son budget envisagé s'écrit dans la devise du budget. */
+export const shownProjectField = (def: MethodDefinition, field: FieldDef): FieldDef => shownField(def, PROJECT, field);

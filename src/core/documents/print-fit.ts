@@ -102,16 +102,20 @@ export const tableTag = (fit: TableFit, style = ''): string => {
   return `<table${fit.size === null ? '' : ' class="fit"'}${all ? ` style="${all}"` : ''}>`;
 };
 
-/** Cellule échappée : montant, date et référence insécables ; point de coupure dans les seuls mots plus longs que `keep`. */
-export function fitCell(tag: 'th' | 'td', text: string, fit: TableFit): string {
-  // Une date ou un nombre seul n'a rien à retenir : la classe n'est écrite que s'il y a une espace ou un trait d'union.
-  if (fit.solid && isSolid(text)) return /[\s-]/.test(text) ? `<${tag} class="n">${escapeXml(text)}</${tag}>` : `<${tag}>${escapeXml(text)}</${tag}>`;
-  const soft = text
+/** Texte d'une case, coupé seulement où la largeur l'exige. */
+export function fitText(text: string, fit: TableFit): string {
+  return text
     .split(/([ \t\r\n]+)/)
     .map((w) => {
       if (w.length <= fit.keep) return escapeXml(w);
       return w.length > ENDLESS ? `<span class="l">${escapeXml(w)}</span>` : pieces(w, cutOf(fit.keep)).map(escapeXml).join('<wbr>');
     })
     .join('');
-  return `<${tag}>${soft}</${tag}>`;
+}
+
+/** Cellule échappée : montant, date et référence insécables ; point de coupure dans les seuls mots plus longs que `keep`. */
+export function fitCell(tag: 'th' | 'td', text: string, fit: TableFit): string {
+  // Une date ou un nombre seul n'a rien à retenir : la classe n'est écrite que s'il y a une espace ou un trait d'union.
+  if (fit.solid && isSolid(text)) return /[\s-]/.test(text) ? `<${tag} class="n">${escapeXml(text)}</${tag}>` : `<${tag}>${escapeXml(text)}</${tag}>`;
+  return `<${tag}>${fitText(text, fit)}</${tag}>`;
 }

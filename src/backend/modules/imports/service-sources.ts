@@ -22,6 +22,7 @@ import { readAccess } from './access';
 import { readOdb } from './odb';
 import { typedCellDisplay, typedMappingDiagnostics, typedTableToCsv } from '../../../core/imports/typed-table';
 import { readBoundedFile } from '../../util/bounded-file';
+import { officePassword, passwordRefusal } from '../../util/file-password';
 import { parseVCards, vcardTable } from '../../../core/imports/vcard';
 import { mppResourceTable, mppTaskTable, type MppResult } from '../../../core/imports/mpp';
 import { readMpp } from './mpp';
@@ -262,6 +263,7 @@ export abstract class ImportSources extends ImportServiceBase {
     try {
       zip = ZipReader.open(sourcePath);
     } catch (e) {
+      if (officePassword(sourcePath)) throw passwordRefusal(sourcePath);
       throw unreadable(e instanceof Error ? e.message : String(e));
     }
     try {

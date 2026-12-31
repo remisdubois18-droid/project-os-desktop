@@ -31,6 +31,9 @@ const ACTIVE_RELATIONS: [RegExp, ActiveKind][] = [
   [/\/vbaProject$/, 'vba'],
   [/\/(xlMacrosheet|xlIntlMacrosheet)$/, 'macrosheet'],
 ];
+/** Graphique (`chart`, ou `chartex` pour les graphiques récents) : seule partie dont le classeur de chiffres est attendu. */
+const CHART_TYPE = /[./](drawingml\.chart|ms-office\.chartex)\+xml$/i;
+const CHART_DATA_RELATION = /\/package$/;
 const asciiLowerCase = (s: string) => s.replace(/[A-Z]/g, (c) => c.toLowerCase());
 /** Entrée désignée par un nom de partie (casse ASCII ignorée, règle de l'OPC). */
 const partByName = (names: string[], name: string) => names.find((n) => n === name) ?? names.find((n) => asciiLowerCase(n) === asciiLowerCase(name));
@@ -118,11 +121,14 @@ function walkResolved(root: XmlElement, visit: (name: string, attrs: Map<string,
   go(root, new Map([['xml', 'http://www.w3.org/XML/1998/namespace']]), null, []);
 }
 
+/** Contenu actif d'un classeur rangé dans le paquet, d'après son nom de partie ; `null` : ce n'est pas un classeur qui se lit en entier. */
+export type WorkbookInside = (name: string) => string[] | null;
+
 /**
  * Constats lisibles, un par nature et par partie ; liste vide si le paquet n'a aucun contenu actif. Relations et types
  * de contenu lus sur le XML ANALYSÉ (espaces de noms résolus, entités décodées ; relance 2 de L, R1-L-9).
  */
-export function findActiveContent(parts: PackagePart[]): string[] {
+export function findActiveContent(parts: PackagePart[], inside: WorkbookInside = () => null): string[] {
   const found: string[] = [];
   const add = (m: string) => {
     if (!found.includes(m)) found.push(m);
@@ -137,6 +143,11 @@ export function findActiveContent(parts: PackagePart[]): string[] {
     if (!kinds.has(name)) kinds.set(name, new Set());
     kinds.get(name)!.add(kind);
   };
+  /** Parties d'une nature active par leur type déclaré, et parties déclarées comme graphiques. */
+  const declared = new Set<string>();
+  const charts = new Set<string>();
+  /** Partie désignée par une relation → partie qui la désigne et type de la relation. */
+  const citedBy = new Map<string, { from: string; type: string }[]>();
   let macroType = false;
   const typesPart = parts.find((p) => p.name === '[Content_Types].xml');
   const types = typesPart ? parsedPart(typesPart, add) : null;
@@ -152,14 +163,22 @@ export function findActiveContent(parts: PackagePart[]): string[] {
         const part = partByName(names, (attrs.get('PartName') ?? '').replace(/^\//, ''));
         if (part) {
           overridden.add(part);
-          if (kind) mark(part, kind);
+          if (CHART_TYPE.test(type.trim())) charts.add(part);
+          if (kind) {
+            declared.add(part);
+            mark(part, kind);
+          }
         }
       } else if (kind) defaults.push([asciiLowerCase(attrs.get('Extension') ?? ''), kind]);
     });
     for (const n of names) {
       if (overridden.has(n)) continue;
       const ext = asciiLowerCase(n.slice(n.lastIndexOf('.') + 1));
-      for (const [e, kind] of defaults) if (e === ext) mark(n, kind);
+      for (const [e, kind] of defaults) {
+        if (e !== ext) continue;
+        declared.add(n);
+        mark(n, kind);
+      }
     }
   }
   const relsRoots: { name: string; root: XmlElement }[] = [];
@@ -169,9 +188,15 @@ export function findActiveContent(parts: PackagePart[]): string[] {
     relsRoots.push({ name: p.name, root });
     walkResolved(root, (name, attrs) => {
       if (name !== `{${OPC_RELS}}Relationship` || (attrs.get('TargetMode') ?? '').trim() === 'External') return;
-      const kind = ACTIVE_RELATIONS.find(([re]) => re.test((attrs.get('Type') ?? '').trim()))?.[1];
+      const type = (attrs.get('Type') ?? '').trim();
+      const kind = ACTIVE_RELATIONS.find(([re]) => re.test(type))?.[1];
       const target = kind ? partByName(names, resolveTarget(p.name, attrs.get('Target') ?? '')) : undefined;
-      if (kind && target) mark(target, kind);
+      if (!kind || !target) return;
+      mark(target, kind);
+      const cited = { from: p.name.replace(/_rels\/([^/]+)\.rels$/i, '$1'), type };
+      const known = citedBy.get(target);
+      if (known) known.push(cited);
+      else citedBy.set(target, [cited]);
     });
   }
   const byKind = (kind: ActiveKind) => [...kinds].filter(([, k]) => k.has(kind)).map(([n]) => n);
@@ -179,7 +204,12 @@ export function findActiveContent(parts: PackagePart[]): string[] {
   if (macros.length || macroType) {
     add(`Macros (${macros.length ? macros.join(', ') : 'type de document « prenant en charge les macros »'}) : du code que l’application qui ouvre le fichier peut exécuter.`);
   }
-  for (const n of [...names.filter((x) => /^(word|xl|ppt)\/embeddings\//i.test(x)), ...byKind('ole')]) add(`Objet incorporé (${n}) : il peut contenir un programme ou un autre fichier.`);
+  /** Tableau de chiffres rangé derrière un graphique par Office : rien d'autre ne le désigne, et son contenu a été lu sans rien d'actif (D-1494). */
+  const isChartData = (n: string): boolean => {
+    const from = citedBy.get(n) ?? [];
+    return /\.xlsx$/i.test(n) && !declared.has(n) && from.length > 0 && from.every((x) => CHART_DATA_RELATION.test(x.type) && charts.has(x.from)) && inside(n)?.length === 0;
+  };
+  for (const n of new Set([...names.filter((x) => /^(word|xl|ppt)\/embeddings\//i.test(x)), ...byKind('ole')])) if (!isChartData(n)) add(`Objet incorporé (${n}) : il peut contenir un programme ou un autre fichier.`);
   for (const n of [...names.filter((x) => /^(word|xl|ppt)\/activeX\//i.test(x) && !/\.rels$/i.test(x)), ...byKind('activeX')]) add(`Contrôle ActiveX (${n}).`);
   for (const n of byKind('macrosheet')) add(`Feuille de macros Excel 4.0 (${n}) : du code que le tableur peut exécuter.`);
   // Classeurs (mission 2 de L) : feuilles de macros Excel 4.0, modèle de données, liaisons, connexions, formules DDE.

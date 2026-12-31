@@ -52,6 +52,8 @@ export interface DocumentFormatAdapter {
   render(template: string, model: RenderModel, out: string): RenderReport;
   /** Valeurs balisées relues et texte intégral (recherche). */
   read(file: string): { controls: ReadControl[]; text: string };
+  /** Texte montré à la personne, quand il s'écrit autrement que celui de la recherche : les nombres et les dates d'un classeur (D-1490). */
+  shownText?(file: string): string;
   /** Texte de chaque paragraphe du rendu (aperçu). */
   preview(template: string, model: RenderModel): { paragraphs: string[]; report: RenderReport };
   /** Copie `source` vers `out` en retirant les métadonnées identifiantes ; retourne ce qui a été retiré. */

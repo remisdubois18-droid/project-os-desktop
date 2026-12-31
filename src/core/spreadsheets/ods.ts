@@ -15,6 +15,7 @@ import type { CsvIssue, CsvParseResult, CsvRecord } from '../imports/csv';
 import { odfBlockText } from '../documents/odf';
 import { SLOT_NAME_PATTERN } from '../documents/wordml';
 import { attr, elements, rootElement, type XmlDocument, type XmlElement } from '../documents/xml';
+import { shownIsoDate, shownWithCode } from './shown-cell';
 
 export interface OdsSheet {
   name: string;
@@ -76,6 +77,31 @@ function cellText(c: XmlElement): string {
   return odfBlockText(c);
 }
 
+/** Texte affiché par le tableur (D-1490) ; un fichier qui ne l'a pas enregistré : sa valeur, écrite à la française. */
+function shownText(c: XmlElement): string {
+  const type = attr(c, 'office:value-type') ?? attr(c, 'calcext:value-type') ?? '';
+  const written = odfBlockText(c);
+  if (written.trim() !== '' || type === '' || type === 'string') return written;
+  if (type === 'float' || type === 'percentage' || type === 'currency') {
+    const raw = attr(c, 'office:value');
+    const value = Number(raw ?? NaN);
+    if (!raw || !Number.isFinite(value)) return written;
+    if (type === 'percentage') return shownWithCode(value, '0.##\\ %');
+    if (type === 'float') return shownWithCode(value, '');
+    const unit = (attr(c, 'office:currency') ?? '').replace(/"/g, '');
+    return shownWithCode(value, unit === '' ? '#,##0.00' : `#,##0.00\\ "${unit === 'EUR' ? '€' : unit}"`);
+  }
+  if (type === 'date') {
+    const m = /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2}:\d{2})(?:\.\d+)?)?$/.exec(attr(c, 'office:date-value') ?? '');
+    return m ? shownIsoDate(m[1]!, m[2] ?? null) : written;
+  }
+  if (type === 'time') {
+    const m = /^PT(\d+)H(\d+)M(\d+)(?:[.,]\d+)?S$/.exec(attr(c, 'office:time-value') ?? '');
+    return m ? [m[1]!, m[2]!, ...(Number(m[3]) ? [m[3]!] : [])].map((x) => x.padStart(2, '0')).join(':') : written;
+  }
+  return cellText(c);
+}
+
 const repeat = (e: XmlElement, name: string) => Math.max(1, Number(attr(e, name) ?? '1') || 1);
 
 /** Lignes d'une feuille (`table:table`), y compris celles des groupes et des lignes d'en-tête. */
@@ -91,15 +117,16 @@ function sheetRows(table: XmlElement): XmlElement[] {
   return out;
 }
 
-/** Feuilles d'un classeur ODF, dans l'ordre des onglets. */
-export function readOdsSheets(content: XmlDocument, maxCells = MAX_ODS_CELLS): OdsSheet[] {
+/** Feuilles d'un classeur ODF, dans l'ordre des onglets. `shown` : chaque case comme le tableur l'affiche, pour un texte lu par une personne. */
+export function readOdsSheets(content: XmlDocument, opts: { shown?: boolean } = {}): OdsSheet[] {
   const sheets: OdsSheet[] = [];
-  const budget = { left: maxCells, max: maxCells, chars: MAX_SHEET_CHARS };
+  const budget = { left: MAX_ODS_CELLS, max: MAX_ODS_CELLS, chars: MAX_SHEET_CHARS };
+  const textOf = opts.shown ? shownText : cellText;
   const visit = (e: XmlElement) => {
     for (const c of elements(e)) {
       if (c.name === 'table:table') {
         const name = attr(c, 'table:name') ?? `Feuille ${sheets.length + 1}`;
-        sheets.push({ name, result: readTable(c, name, budget) });
+        sheets.push({ name, result: readTable(c, name, budget, textOf) });
       }
       else if (c.name !== 'table:table-row') visit(c);
     }
@@ -108,7 +135,7 @@ export function readOdsSheets(content: XmlDocument, maxCells = MAX_ODS_CELLS): O
   return sheets;
 }
 
-function readTable(table: XmlElement, name: string, budget: { left: number; max: number; chars: number }): CsvParseResult {
+function readTable(table: XmlElement, name: string, budget: { left: number; max: number; chars: number }, textOf: (c: XmlElement) => string): CsvParseResult {
   const records: CsvRecord[] = [];
   const issues: CsvIssue[] = [];
   let line = 1;
@@ -118,7 +145,7 @@ function readTable(table: XmlElement, name: string, budget: { left: number; max:
     for (const c of elements(row)) {
       if (c.name !== 'table:table-cell' && c.name !== 'table:covered-table-cell') continue;
       const n = repeat(c, 'table:number-columns-repeated');
-      const text = c.name === 'table:covered-table-cell' ? '' : cellText(c);
+      const text = c.name === 'table:covered-table-cell' ? '' : textOf(c);
       if (text.length > MAX_CELL_CHARS) throw cellTooLong(name, line, text.length);
       if (text !== '') {
         if (n > MAX_REPEAT) issues.push({ line, message: `Ligne ${line} : cellule répétée ${n} fois (limite ${MAX_REPEAT}).` });

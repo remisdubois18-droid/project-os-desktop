@@ -1,8 +1,8 @@
 /**
  * MANDAT-AUTONOMIE, tranche l3-5c (D-288 ; D-291 Q26 ; L3.7-b, passage P5 de `livraisons/l3-5.md`) — sur l'application réelle :
  * Claire diffuse un point, puis génère un bilan qui reprend les « éléments terminés » et « ouverts » (`stats.done`, `stats.open`).
- * Le document donne le même nombre que le tableau de bord : l'édition diffusée, qui n'est pas un document prévu par la méthode, n'y est
- * pas comptée. Point supprimé : l'édition compte de nouveau (dans les deux). Annexe illisible : rien n'est retiré.
+ * Le document donne le même nombre que le tableau de bord, lui-même en moins (D-1494) : l'édition diffusée, qui n'est pas un document
+ * prévu par la méthode, n'y est pas comptée. Point supprimé : l'édition compte de nouveau (dans les deux). Annexe illisible : rien n'est retiré.
  *
  * Méthode fournie à étapes (`pret.hybride`), bilan de la bibliothèque relié comme dans `bao13-bilan-etapes`.
  */
@@ -68,13 +68,13 @@ async function generate(w: W) {
   return { overdue: slotText(xml, 'en_retard'), done: slotText(xml, 'termines'), open: slotText(xml, 'ouverts') };
 }
 
-/** Tableau de bord du projet (chemin de `CockpitView`) : éditions lues par `report.list`, règle unique. */
+/** Tableau de bord du projet (chemin de `CockpitView`) : éditions lues par `report.list`, règle unique ; le bilan qui vient d'être produit en moins. */
 async function dashboard(w: W) {
   const def = (await w.app.call('projects.get', { id: w.p.id })).method.definition;
   const items = await w.app.call('items.list', { projectId: w.p.id });
   const excluded = editionsOutOfProgress(def, items, editionIdsOf(await w.app.call('report.list', { projectId: w.p.id })));
   const c = computeCockpit(def, items, w.today, excluded);
-  return { overdue: String(c.overdue.length), done: String(c.progress.reduce((a, p) => a + p.done, 0)), open: String(c.progress.reduce((a, p) => a + p.open, 0)) };
+  return { overdue: String(c.overdue.length), done: String(c.progress.reduce((a, p) => a + p.done, 0)), open: String(c.progress.reduce((a, p) => a + p.open, 0) - 1) };
 }
 
 async function diffusePdf(w: W, name: string) {
@@ -88,15 +88,15 @@ async function diffusePdf(w: W, name: string) {
 describe('mandat-l3-5c — génération : « éléments terminés » et « ouverts » sans l’édition diffusée (Q26)', () => {
   it('après une diffusion, le document généré donne le même nombre que le tableau de bord ; point supprimé : l’édition compte de nouveau', async () => {
     const w = await world();
-    // Avant la diffusion : l'action en retard, la tâche et le bilan lui-même sont ouverts.
+    // Avant la diffusion : l'action en retard et la tâche sont ouvertes ; le bilan ne se compte pas lui-même.
     const b1 = await generate(w);
-    expect(b1).toEqual({ overdue: '1', done: '1', open: '3' });
+    expect(b1).toEqual({ overdue: '1', done: '1', open: '2' });
     expect(b1).toEqual(await dashboard(w));
 
     await diffusePdf(w, 'edition.pdf');
     const b2 = await generate(w);
-    // Avant la tranche : 5 ouverts (l'édition comptée) ; le tableau de bord en dit 4.
-    expect(b2).toEqual({ overdue: '1', done: '1', open: '4' });
+    // L'édition diffusée n'est pas comptée ; le premier bilan l'est.
+    expect(b2).toEqual({ overdue: '1', done: '1', open: '3' });
     expect(b2).toEqual(await dashboard(w));
 
     // Annexe illisible : rien n'est retiré (le compte d'avant), dans le document comme au tableau de bord.
@@ -104,14 +104,14 @@ describe('mandat-l3-5c — génération : « éléments terminés » et « ouver
     const annex = db.get<{ annex: string }>('SELECT annex FROM progress_reports WHERE id = ?', w.point.id)!.annex;
     db.run('UPDATE progress_reports SET annex = ? WHERE id = ?', '{abîmée', w.point.id);
     const b3 = await generate(w);
-    expect(b3).toEqual({ overdue: '1', done: '1', open: '6' });
+    expect(b3).toEqual({ overdue: '1', done: '1', open: '5' });
     expect(b3).toEqual(await dashboard(w));
     db.run('UPDATE progress_reports SET annex = ? WHERE id = ?', annex, w.point.id);
 
     // Point supprimé : l'édition est de nouveau un document ordinaire du projet.
     await w.app.call('report.remove', { id: w.point.id });
     const b4 = await generate(w);
-    expect(b4).toEqual({ overdue: '1', done: '1', open: '7' });
+    expect(b4).toEqual({ overdue: '1', done: '1', open: '6' });
     expect(b4).toEqual(await dashboard(w));
   }, 120_000);
 });

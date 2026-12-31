@@ -2,7 +2,7 @@
  * Lecture commune des paragraphes de l'éditeur natif (D-590) : mises en forme d'un passage et numéros d'une liste. Employée par
  * l'écran, la comparaison, l'impression et les exports, pour que tous montrent la même chose. Logique pure.
  */
-import { NATIVE_ALIGNS, NATIVE_FORMATS, type NativeBlock, type NativeFormat, type NativeSpan } from '../contracts/api/documents-native';
+import { NATIVE_ALIGNS, NATIVE_FORMATS, type NativeBlock, type NativeFormat, type NativeLink, type NativeSpan } from '../contracts/api/documents-native';
 
 /** Mises en forme d'un passage, dans l'ordre de `NATIVE_FORMATS`. */
 export const spanFormats = (s: Pick<NativeSpan, 'kind' | 'plus'>): NativeFormat[] => NATIVE_FORMATS.filter((f) => s.kind === f || s.plus?.includes(f));
@@ -39,6 +39,35 @@ export function joinSpans(spans: readonly NativeSpan[]): NativeSpan[] {
     else out.push(spanOf(s.text, spanFormats(s), s.href, s));
   }
   return out;
+}
+
+/** Où sont écrites les valeurs reliées d'un texte, dans l'ordre ; `null` : l'une est introuvable à sa place. */
+export function linkPlaces(text: string, links: readonly NativeLink[]): { from: number; to: number; link: NativeLink }[] | null {
+  const out: { from: number; to: number; link: NativeLink }[] = [];
+  let after = 0;
+  for (const link of links) {
+    if (link.text === '') continue;
+    const from = link.at ?? text.indexOf(link.text, after);
+    if (from < after || !text.startsWith(link.text, from)) return null;
+    after = from + link.text.length;
+    out.push({ from, to: after, link });
+  }
+  return out;
+}
+
+/** Passages d'un texte dont une valeur reliée est mise en forme (D-1493) ; `null` : aucune ne l'est, ou le texte a changé depuis. */
+export function linkedSpans(text: string, links: readonly NativeLink[]): NativeSpan[] | null {
+  const places = links.some((l) => l.spans) ? linkPlaces(text, links) : null;
+  if (!places) return null;
+  const plain = (t: string): NativeSpan => ({ kind: 'text', text: t });
+  let at = 0;
+  const out = places.flatMap(({ from, to, link }) => {
+    const before = text.slice(at, from);
+    at = to;
+    const spans = link.spans?.map((s) => s.text).join('') === link.text ? link.spans : [plain(link.text)];
+    return [plain(before), ...spans];
+  });
+  return joinSpans([...out, plain(text.slice(at))]);
 }
 
 /** Texte ramené à une ligne : chaque saut de ligne devient une espace. */

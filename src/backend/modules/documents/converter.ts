@@ -26,6 +26,7 @@ import { pathToFileURL } from 'node:url';
 import type { ConverterFamily, ConverterStatus } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
 import { appIsPackaged } from '../../app/packaged';
+import { hasPassword, passwordRefusal } from '../../util/file-password';
 import { removeWorkDirectory, runInWorkDirectory } from '../../util/files';
 import { isOfficeConverter, locateOffice, officeArgs, officeBaseEnv, officeConvertEnv, officeSaveFormat, officeShell, officeStatusFrom, protectedPresentation } from './office-converter';
 import { openCfb } from '../../../core/documents/cfb';
@@ -388,6 +389,7 @@ export async function convertFile(exe: string, source: string, target: string, w
       if (r.timedOut) throw new PosError('INTERNAL', `${what} : la conversion n’a pas abouti dans le délai de ${Math.round(converterLimits.timeoutMs / 1000)} s ; elle a été arrêtée.`);
       const expected = join(w.output, `source.${target.split(':')[0]}`);
       if (!existsSync(expected)) {
+        if (hasPassword(source)) throw passwordRefusal(source);
         const produced = readdirSync(w.output).map((x) => basename(x));
         const tail = (r.stderr || r.stdout).trim().split(/\r?\n/).pop() ?? '';
         throw new PosError('VALIDATION', `${what} : le convertisseur n’a produit aucun fichier${tail ? ` (${tail})` : ''}.`, { exitCode: r.code, produced });
@@ -482,6 +484,7 @@ async function convertWithOfficeNow(path: string, source: string, target: string
         throw new PosError('INTERNAL', `${what} : la conversion par Microsoft Office n’a pas abouti dans le délai de ${Math.round(converterLimits.timeoutMs / 1000)} s ; elle a été arrêtée.`);
       }
       if (r.code !== 0 || !existsSync(expected)) {
+        if (hasPassword(source)) throw passwordRefusal(source);
         let reason = '';
         try {
           const error = (JSON.parse(r.stdout.split(/\r?\n/).find((l) => l.trim().startsWith('{')) ?? '{}') as { error?: unknown }).error;

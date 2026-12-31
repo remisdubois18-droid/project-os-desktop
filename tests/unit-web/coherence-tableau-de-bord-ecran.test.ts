@@ -108,6 +108,16 @@ describe('encart « Prochain jalon » : un jalon dont la date est passée', () =
     expect(text).toContain('Lancement décidé');
   });
 
+  it('un jalon sans nom ne répète pas le nom de l’étape ; un jalon nommé la dit (SDN-10)', () => {
+    const label = phasesMethod.phases[0]!.label;
+    state.phases = { ...phases(null), milestoneLabel: `Fin de l’étape « ${label} »` };
+    const text = card(screen(phasesMethod, []), 'prochain-jalon');
+    expect(text).toContain(`Fin de l’étape « ${label} »`);
+    expect(text.split(label)).toHaveLength(2);
+    state.phases = phases(null);
+    expect(card(screen(phasesMethod, []), 'prochain-jalon')).toContain(`Lancement décidé (fin de l’étape « ${label} »)`);
+  });
+
   it('projet clôturé : plus d’alerte', () => {
     expect(card(screen(simpleMethod, [MEP], 'closed'), 'prochain-jalon')).not.toContain('de retard');
   });

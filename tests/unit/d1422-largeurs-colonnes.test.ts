@@ -62,6 +62,17 @@ describe('largeurs selon le contenu (D-1422)', () => {
     expect(widths[1]!).toBe(Math.max(...widths));
     expect(widths[0]!).toBeGreaterThan(room('Référence', 11));
   });
+  it('un montant ne se coupe ni dans ses milliers ni avant son « € » (D-1491)', () => {
+    const amount = '1\u202f234\u202f942,47\u00a0€';
+    const money: RenderModel = { scalars: {}, lists: { a: { label: 'Lignes', rows: [{ key: 'L-1', cells: Object.fromEntries(COLUMNS.map((label, i) => [`c${i}`, { text: i === 5 ? amount : i === 8 ? 'Un texte long qui prend toute la place disponible du tableau' : VALUES[i]!, label }])) }] } } } as RenderModel;
+    const doc = parseXml(table(EVEN));
+    new Renderer(money).renderPart(doc);
+    const tbl = elements(firstElement(rootElement(doc), 'w:body')!, 'w:tbl')[0]!;
+    const at = Math.max(...sizes(tbl).map(Number), 0) / 2 || 11;
+    expect(grid(tbl)[5]!).toBeGreaterThanOrEqual(room(amount.replace(/[\u00a0\u202f]/g, 'i'), at) - 1);
+    expect(Math.abs(sum(grid(tbl)) - sum(EVEN))).toBeLessThan(COLUMNS.length); // Arrondis de chaque colonne.
+  });
+
   it('le texte ne se réduit que s\'il le faut, et jamais quand une taille ou un style est choisi', () => {
     const wide = COLUMNS.map(() => 1600);
     expect(sizes(rendered(table(wide)))).toEqual([]);

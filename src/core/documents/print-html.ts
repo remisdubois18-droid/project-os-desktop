@@ -14,7 +14,7 @@ import type { MspdiProject } from '../imports/mspdi';
 import { escapeXml } from './xml';
 import { LABEL_COLORS, type LabelColorKey } from '../domain/labels';
 import { TINTS, type LegendLine, type RowTints } from './tints';
-import { FIT_STYLE, fitCell, fitTable, PLAIN_FIT, PRINT_WIDTH, tableTag } from './print-fit';
+import { FIT_STYLE, fitCell, fitTable, fitText, PLAIN_FIT, PRINT_WIDTH, tableTag } from './print-fit';
 // SCHEMAS (ajout) : la figure d'un schéma est dessinée ici, par l'écrivain du noyau, depuis un modèle revalidé.
 import { checkDiagram, diagramSvg, outlineEntries, type AnyDiagramModel, type DiagramSvg } from '../diagrams';
 import { diagramTiles, SHEET_ROOM } from './diagram-sheets';
@@ -24,7 +24,7 @@ import { liveAsBlocks, livePrintChart } from './live-flat';
 import { chartSvg, chartTable, checkChartModel, type ChartModel } from './chart-svg';
 // D-288 (Doc-A, ajout) : impression d'une version rédigée depuis ses blocs.
 import { NATIVE_DEPTH_MAX, type NativeAlign, type NativeBlock, type NativeLevel, type NativePictures, type NativeSpan } from '../contracts/api/documents-native';
-import { alignCss, blockMark, imageText, listNumbers, paintCss, spanFormats } from './native-spans';
+import { alignCss, blockMark, imageText, linkedSpans, listNumbers, paintCss, spanFormats } from './native-spans';
 // D-608 (ajout) : image d'une page, écrite en `data:` par la règle unique des exports.
 import { pictureUrl } from './open-formats';
 // D-288 (Doc-I, ajout) : échappement des chaînes CSS des boîtes de marge, règle unique déjà utilisée par l'impression du planning.
@@ -192,7 +192,8 @@ export type PrintBodyBlock =
   | { kind: 'divider'; page: boolean }
   /** D-718 : graphique du projet, dessiné par le noyau. */
   | { kind: 'chart'; chart: ChartModel }
-  | { kind: 'table'; columns: string[]; rows: string[][] };
+  /** `spans` : passages d'une case mise en forme, au même rang que dans `rows` (D-1493). */
+  | { kind: 'table'; columns: string[]; rows: string[][]; spans?: (readonly PrintSpan[] | null)[][] };
 
 /**
  * Figure imprimée : un schéma validé du produit (`model`) ou, BAO-16 (E5, ajout), un **graphique** (`kind: 'chart'`,
@@ -327,19 +328,19 @@ export function printHtml(doc: PrintDocument): string {
   // Orientation en liste blanche à l'exécution (MC86-L-4) : une valeur hors type n'entre jamais dans la feuille de style.
   const orientation = doc.orientation === 'portrait' ? 'portrait' : 'landscape';
   /* Écrit cellule par cellule (MC88-L-1) : une table large dépasse la borne au fil des cellules, jamais par une ligne entière. */
-  const pushTable = (columns: readonly string[], rows: readonly (readonly string[])[], style = '', look: Pick<PrintTable, 'tints' | 'foot'> = {}) => {
+  const pushTable = (columns: readonly string[], rows: readonly (readonly string[])[], style = '', look: Pick<PrintTable, 'tints' | 'foot'> & { spans?: readonly (readonly (readonly PrintSpan[] | null)[])[] | undefined } = {}) => {
     // Un tableau trop gros est refusé plus bas : inutile de le mesurer avant.
     const chars = rows.reduce((n, r) => r.reduce((m, c) => m + c.length, n), 0);
     const fit = chars > PRINT_HTML_LIMITS.maxBytes ? PLAIN_FIT : fitTable(columns, look.foot ? [...rows, look.foot] : rows, PRINT_WIDTH[orientation]);
     push(`${tableTag(fit, style)}<thead><tr>`);
     for (const c of columns) push(fitCell('th', checked(c), fit));
     push('</tr></thead><tbody>');
-    const line = (r: readonly string[], open: string) => {
+    const line = (r: readonly string[], open: string, spans?: readonly (readonly PrintSpan[] | null)[]) => {
       push(open);
-      for (let i = 0; i < columns.length; i++) push(fitCell('td', checked(r[i] ?? ''), fit));
+      for (let i = 0; i < columns.length; i++) push(spans?.[i] ? `<td>${printSpans(spans[i]!, (t) => fitText(checked(t), fit))}</td>` : fitCell('td', checked(r[i] ?? ''), fit));
       push('</tr>');
     };
-    rows.forEach((r, i) => line(r, look.tints?.[i] ? `<tr class="tint-${look.tints[i]}">` : '<tr>'));
+    rows.forEach((r, i) => line(r, look.tints?.[i] ? `<tr class="tint-${look.tints[i]}">` : '<tr>', look.spans?.[i]));
     // Dans le corps, pas dans un pied de tableau : le navigateur répéterait ce pied à chaque page.
     if (look.foot) line(look.foot, '<tr class="totals">');
     push('</tbody></table>');
@@ -381,7 +382,7 @@ export function printHtml(doc: PrintDocument): string {
     } else if (b.kind === 'divider') {
       push(b.page ? '<div style="break-after: page;"></div>' : '<hr style="border: 0; border-top: 0.5pt solid #999; margin: 3mm 0;">');
     } else if (b.kind === 'table') {
-      pushTable(b.columns.map(String), b.rows.map((r) => r.map((c) => String(c ?? ''))), 'margin: 0 0 3mm;');
+      pushTable(b.columns.map(String), b.rows.map((r) => r.map((c) => String(c ?? ''))), 'margin: 0 0 3mm;', { spans: b.spans });
     } else throw new PosError('VALIDATION', 'Impression impossible : bloc de corps inconnu. Rien n’a été imprimé.');
   };
   (doc.body ?? []).forEach(pushBlock);
@@ -508,17 +509,17 @@ export function nativePrintDocument(documentTitle: string, blocks: readonly Nati
   const body: PrintBodyBlock[] = [];
   const numbers = listNumbers(rest);
   for (const [i, b] of rest.entries()) {
-    const spans = b.kind !== 'text' ? [] : b.spans.length ? b.spans : [{ kind: 'text' as const, text: b.text }];
+    const spans = b.kind !== 'text' ? [] : b.spans.length ? (linkedSpans(b.text, b.links) ?? b.spans) : [{ kind: 'text' as const, text: b.text }];
     const mark = blockMark(b, numbers[i]!);
     const align = 'align' in b && b.align ? { align: b.align } : {};
     if (b.kind === 'title' || b.kind === 'heading') body.push({ kind: 'heading', text: b.text, ...(b.kind === 'heading' && b.level ? { level: b.level } : {}), ...align });
     else if (b.kind === 'image') body.push({ kind: 'image', picture: b.picture, alt: b.alt, width: b.width, height: b.height, ...align });
-    else if (b.kind === 'field') body.push({ kind: 'paragraph', label: b.label, spans: [{ kind: 'text', text: b.text }] });
+    else if (b.kind === 'field') body.push({ kind: 'paragraph', label: b.label, spans: linkedSpans(b.text, b.links) ?? [{ kind: 'text', text: b.text }] });
     else if (b.kind === 'divider') body.push({ kind: 'divider', page: !!b.page });
     else if (b.kind === 'text' && mark !== null) body.push({ kind: 'item', spans, mark, depth: b.depth ?? 0, ...align });
     else if (b.kind === 'text' && (b.role === 'quote' || b.role === 'callout' || b.role === 'code')) body.push({ kind: 'box', spans, role: b.role, ...align });
     else if (b.kind === 'text') body.push({ kind: 'paragraph', spans, ...align });
-    else if (b.kind === 'table') body.push(...(drawn.has(b) ? [{ kind: 'chart' as const, chart: drawn.get(b)! }] : []), { kind: 'table', columns: b.columns, rows: b.rows.map((r) => r.cells) });
+    else if (b.kind === 'table') body.push(...(drawn.has(b) ? [{ kind: 'chart' as const, chart: drawn.get(b)! }] : []), { kind: 'table', columns: b.columns, rows: b.rows.map((r) => r.cells), ...(b.rows.some((r) => r.links.flat().some((l) => l.spans)) ? { spans: b.rows.map((r) => r.cells.map((c, n) => linkedSpans(c, r.links[n] ?? []))) } : {}) });
     else throw new PosError('UNSUPPORTED', 'Impression impossible : un passage verrouillé ne s’imprime pas sans convertisseur.');
   }
   // D-288 (Doc-I, ajout) : en-tête et pied du document Word, répétés sur chaque page ; absents : document inchangé.

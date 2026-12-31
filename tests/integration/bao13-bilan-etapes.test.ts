@@ -138,15 +138,15 @@ describe('BAO-13 étape 2 — bilan v2 généré par le propriétaire (mode indi
     const cockpit = computeCockpit(detail.method.definition, items, today);
     expect(slotText(xml, 'en_retard')).toBe(String(cockpit.overdue.length));
     expect(slotText(xml, 'termines')).toBe(String(cockpit.progress.reduce((n, p) => n + p.done, 0)));
-    expect(slotText(xml, 'ouverts')).toBe(String(cockpit.progress.reduce((n, p) => n + p.open, 0)));
-    // Écrits à la main : l'action en retard ; l'action terminée ; ouverts = l'action en retard, la tâche et le bilan lui-même
-    // (élément « Document » vivant, créé dans la transaction de la génération, compté par computeCockpit comme ensuite).
-    expect([slotText(xml, 'en_retard'), slotText(xml, 'termines'), slotText(xml, 'ouverts')]).toEqual(['1', '1', '3']);
+    expect(slotText(xml, 'ouverts')).toBe(String(cockpit.progress.reduce((n, p) => n + p.open, 0) - 1));
+    // Écrits à la main : l'action en retard ; l'action terminée ; ouverts = l'action en retard et la tâche. Le bilan, élément
+    // « Document » créé dans la transaction de la génération, ne se compte pas lui-même (D-1494) ; le tableau de bord le compte.
+    expect([slotText(xml, 'en_retard'), slotText(xml, 'termines'), slotText(xml, 'ouverts')]).toEqual(['1', '1', '2']);
     // Totaux : ceux que le serveur rend à ce compte.
     const b = await w.app.call('finance.budget', { projectId: w.projectId });
     expect(b.totals).toEqual({ planned: 120000, committed: 104000, actual: 98500 });
-    expect(slotText(xml, 'totaux_du_budget')).toBe(`Budget : prévu ${formatMoney(b.totals.planned)} €, commandé ${formatMoney(b.totals.committed)} €, payé ${formatMoney(b.totals.actual)} €`);
-    expect(slotText(xml, 'totaux_du_budget')).toBe(nb('Budget : prévu 120 000,00 €, commandé 104 000,00 €, payé 98 500,00 €'));
+    expect(slotText(xml, 'totaux_du_budget')).toBe(`Budget : prévu ${formatMoney(b.totals.planned)}\u00a0€, commandé ${formatMoney(b.totals.committed)}\u00a0€, payé ${formatMoney(b.totals.actual)}\u00a0€`);
+    expect(slotText(xml, 'totaux_du_budget')).toBe(nb('Budget : prévu 120 000,00 €, commandé 104 000,00 €, payé 98 500,00 €').replace(/ €/g, '\u00a0€'));
     expect(g.report.missing.map((m) => m.slot).filter((s) => s !== 'etapes')).toEqual([]);
   }, 120_000);
 });

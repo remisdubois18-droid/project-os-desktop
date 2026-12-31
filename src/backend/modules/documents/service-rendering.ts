@@ -8,7 +8,7 @@ import type { Item, ModuleCell, Project } from '../../../core/contracts/entities
 import { type Issue, PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { buildRenderModel, sampleRenderModel, validateBindings, type BudgetTotals, type DataContext } from '../../../core/documents/sources';
-import { computeCockpit } from '../../../core/domain/cockpit';
+import { itemCounts } from '../../../core/domain/cockpit';
 import { rollupCells } from '../../../core/domain/rollups';
 import { reportEditionsOf } from '../../../core/reports/edition-port';
 import { editionsOutOfProgress } from '../../../core/reports/edition-progress';
@@ -106,7 +106,7 @@ export abstract class DocumentRendering extends DocumentTemplates {
 
   protected minutesModel(v: TemplateVersionRow, meeting: MeetingDetail, version: MeetingDetail['minutesVersions'][number]) {
     const m = this.meetingFieldDefs(meeting);
-    const data = minutesDataOf(meeting, version, { project: { name: m.project.name, code: m.project.code || null }, fieldDefs: m.fields, stateLabel: m.stateLabel });
+    const data = minutesDataOf(meeting, version, { project: { name: m.project.name, code: m.project.code || null }, fieldDefs: m.fields, marked: m.marked, stateLabel: m.stateLabel });
     return buildMinutesRenderModel(keptBindings(parseJson<Binding[]>(v.bindings, []), parseJson<TemplateSlot[]>(v.slots, [])), data);
   }
 
@@ -205,7 +205,7 @@ export abstract class DocumentRendering extends DocumentTemplates {
 
   /**
    * Données d'un remplissage. Étapes, nombres d'éléments et budget sont lus **à la demande**, une seule fois (D-274), par les
-   * calculs des écrans (`phases.overview`, `computeCockpit`, `projectBudget`) : le document dit les mêmes chiffres qu'eux.
+   * calculs des écrans (`phases.overview`, `itemCounts`, `projectBudget`) : le document dit les mêmes chiffres qu'eux.
    */
   protected dataContext(project: Project, def: MethodDefinition, docType: ObjectTypeDef, doc: Item | null, version: number | null, restrict?: ReadonlyMap<string, ReadonlySet<string>>): DataContext {
     const items = this.s.items.list({ projectId: project.id });
@@ -244,12 +244,11 @@ export abstract class DocumentRendering extends DocumentTemplates {
           }
         : {}),
       counts: once(() => {
-        // MANDAT-AUTONOMIE, tranche l3-5c (D-291 Q26) : comptes du tableau de bord, éditions diffusées hors de la méthode retirées,
-        // comme le tableau de bord.
+        // MANDAT-AUTONOMIE, tranche l3-5c (D-291 Q26) : éditions diffusées hors de la méthode retirées, comme le tableau de bord ;
+        // le document en train d'être produit aussi (D-1494).
         const editions = reportEditionsOf(this.s);
         const ids = editions ? editions.editionIdsOf(project.id) : [];
-        const c = computeCockpit(def, items, date, editionsOutOfProgress(def, items, ids));
-        return { overdue: c.overdue.length, done: c.progress.reduce((n, p) => n + p.done, 0), open: c.progress.reduce((n, p) => n + p.open, 0) };
+        return itemCounts(def, items, date, new Set([...editionsOutOfProgress(def, items, ids), ...(doc ? [doc.id] : [])]));
       }),
       budget: once((): BudgetTotals => {
         const b = projectBudget(def, items, project.fields);

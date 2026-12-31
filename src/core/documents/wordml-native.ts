@@ -4,6 +4,7 @@ import {
   attr,
   cloneNode,
   decodeXml,
+  el,
   elements,
   firstElement,
   innerText,
@@ -23,6 +24,7 @@ import { valueKey } from './sources';
 import { charterStyleOf } from './charter-styles';
 import { nativeBlocksFromMarks, nativeBlockXml, nativeCellParagraphXml, NATIVE_SPACING, type NativeLang, type NativeRun, type NativeSegment } from './wordml-build';
 import { TRANSPARENT } from './wordml-slots';
+import { respanned } from './written-marks';
 import { parseTag } from './wordml-render';
 import { hasRevision } from './wordml-review';
 import { RICH_LINK_REFUSAL } from '../domain/rich-text-links';
@@ -33,7 +35,7 @@ import { alignedProps, alignOfJc, charteredLook, isPlainJc, jcOfAlign, languageO
 import { liveBlockXml, readLiveBlock, regroupLive, retagged, type NativeLive } from './wordml-live';
 import type { LiveData, LiveResult, LiveSource } from '../contracts/api/documents-live';
 import type { LiveSettings } from './wordml-parts';
-import { dressTable, headLook, isOwnHead, readTableLook } from './wordml-table';
+import { dressTable, headLook, isOwnHead, putRunProp, readTableLook } from './wordml-table';
 import { changedImageParagraph, imageParagraphXml, drawingIds, readImageParagraph, type NativeImage } from './wordml-image';
 
 /* ------------------------------------------------------------------ Édition dans Project OS (D-288, tranche Doc-A, ajout) */
@@ -53,7 +55,7 @@ export type NativeParsed =
   /** `runs` : paragraphe libre mis en forme (aucune valeur reliée) ; `null` : texte sans mise en forme. */
   | { kind: 'text'; segments: NativeSegment[]; runs: NativeRun[] | null; lang?: NativeLang; jc?: string; align?: NativeAlign; role?: NativeRole; depth?: number; list?: string; look?: NativeLook; styled?: true }
   /** `langs` (tranche word-langue) : langue du paragraphe de chaque cellule, ligne d'en-tête comprise (rang 0), si l'une en porte. `looks` (D-590) : de même, mise en forme gardée d'une cellule. */
-  | { kind: 'table'; columns: string[]; rows: NativeSegment[][][]; element: XmlElement; langs?: (NativeLang | undefined)[][]; looks?: (NativeLook | undefined)[][]; /** D-754 : aspect que l'éditeur montre et change. */ aspect?: NativeTableLook }
+  | { kind: 'table'; columns: string[]; rows: NativeSegment[][][]; element: XmlElement; langs?: (NativeLang | undefined)[][]; looks?: (NativeLook | undefined)[][]; /** D-754 : aspect que l'éditeur montre et change. */ aspect?: NativeTableLook; /** D-1491 : taille commune à tout le texte d'un tableau réduit pour tenir dans la page. */ size?: TextSize }
   | { kind: 'divider'; page?: true }
   | NativeImage
   | NativeLive
@@ -203,6 +205,7 @@ function sameAttrs(e: XmlElement | undefined, want: Record<string, string>): boo
 }
 
 type NativeParagraph = Exclude<NativeParsed, { kind: 'table' | 'locked' | 'divider' | 'image' | 'live' }>;
+const LINKED_FORM = 'mise en forme d’une valeur reliée';
 const PARTICULAR_PARAGRAPH = 'mise en forme de paragraphe (style, alignement, retrait, liste…)';
 const isCharterTitle = (e: XmlElement): boolean => e.name === 'w:pStyle' && attr(e, 'w:val') === charterStyleOf();
 
@@ -295,6 +298,32 @@ function readPlainParagraph(p: XmlElement): NativeParagraph | Refusal {
     for (const s of out) if (s.tag !== null) Object.assign(s, rereadValue(s.text));
     return out;
   };
+  /** Mise en forme d'un morceau, s'il n'en a qu'une au plus. */
+  const formOf = (r: RunInfo): NativeRun['kind'] | null => ([r.b, r.i, r.u].filter(Boolean).length > 1 ? null : r.b ? 'strong' : r.i ? 'em' : r.u ? 'u' : 'text');
+  const runsIn = (from: readonly ReadPart[]): NativeRun[] | null => {
+    const out: NativeRun[] = [];
+    for (const x of from) {
+      const kind = formOf(x.info);
+      if (kind === null) return null;
+      const prev = out[out.length - 1];
+      if (prev && prev.kind === kind) prev.text += x.info.text;
+      else out.push({ kind, text: x.info.text });
+    }
+    return out;
+  };
+  /** D-1493 : valeurs reliées mises en forme (une description), avec leurs passages ; `null` : la réécriture en perdrait une. */
+  const withForms = (from: ReadPart[]): NativeSegment[] | null => {
+    const segments = segmentsOf(from);
+    // Un contrôle donne toujours un morceau, dans l'ordre.
+    const ranks = [...new Set(from.flatMap((x) => (x.control >= 0 ? [x.control] : [])))];
+    for (const [n, s] of segments.filter((x) => x.tag !== null).entries()) {
+      const runs = runsIn(visible.filter((x) => x.control === ranks[n]));
+      if (runs?.every((r) => r.kind === 'text')) continue;
+      if (!runs || s.marker || runs.map((r) => r.text).join('') !== s.text) return null;
+      s.spans = runs;
+    }
+    return segments;
+  };
   // Surlignage : seulement le marqueur d'une valeur absente, dans son contrôle.
   const markers = controlsWithMarker(visible.map((x) => ({ control: x.control, text: x.info.text })));
   if (visible.some((x) => x.info.hl && !markers.has(x.control))) return refuse('surlignage');
@@ -313,31 +342,75 @@ function readPlainParagraph(p: XmlElement): NativeParagraph | Refusal {
   if (!spacingIs(null)) return refuse('espacement de paragraphe particulier');
   if (!all((r) => r.sz === null)) return refuse('taille de caractères particulière');
   const plain = (r: RunInfo) => !r.b && !r.i && !r.u;
+  /** Texte fixe sans mise en forme ; une valeur reliée peut avoir la sienne. */
+  const usual = (x: ReadPart) => x.control >= 0 || plain(x.info);
   // Champ : libellé en gras terminé par « : », puis la valeur sans mise en forme.
   let k = 0;
   while (k < visible.length && visible[k]!.control < 0 && visible[k]!.info.b && !visible[k]!.info.i && !visible[k]!.info.u) k++;
   const label = visible.slice(0, k).map((x) => x.info.text).join('');
-  if (k > 0 && label.endsWith(' : ') && visible.slice(k).every((x) => plain(x.info))) {
-    const rest = parts.slice(parts.indexOf(visible[k - 1]!) + 1);
-    return { kind: 'field', label: label.slice(0, -3), segments: segmentsOf(rest), ...lang };
+  if (k > 0 && label.endsWith(' : ') && visible.slice(k).every(usual)) {
+    const segments = withForms(parts.slice(parts.indexOf(visible[k - 1]!) + 1));
+    return segments ? { kind: 'field', label: label.slice(0, -3), segments, ...lang } : refuse(LINKED_FORM);
   }
-  if (linked) return all(plain) ? { kind: 'text', segments: segmentsOf(parts), runs: null, ...lang } : refuse('mise en forme d’une valeur reliée');
+  if (linked) {
+    const segments = visible.every(usual) ? withForms(parts) : null;
+    return segments ? { kind: 'text', segments, runs: null, ...lang } : refuse(LINKED_FORM);
+  }
   if (all(plain)) return { kind: 'text', segments: segmentsOf(parts), runs: null, ...lang };
-  const runs: NativeRun[] = [];
-  for (const x of visible) {
-    const formats = [x.info.b, x.info.i, x.info.u].filter(Boolean).length;
-    if (formats > 1) return refuse('mise en forme combinée (gras et italique…)');
-    const kind: NativeRun['kind'] = x.info.b ? 'strong' : x.info.i ? 'em' : x.info.u ? 'u' : 'text';
-    const prev = runs[runs.length - 1];
-    if (prev && prev.kind === kind) prev.text += x.info.text;
-    else runs.push({ kind, text: x.info.text });
-  }
+  const runs = runsIn(visible);
+  if (!runs) return refuse('mise en forme combinée (gras et italique…)');
   return { kind: 'text', segments: segmentsOf(parts), runs, ...lang };
 }
 
 const MERGED_CELL = new Set(['w:gridSpan', 'w:vMerge', 'w:hMerge']);
 
-function readNativeTable(tbl: XmlElement, parts: NativeParts): Extract<NativeParsed, { kind: 'table' }> | Refusal {
+type NativeTable = Extract<NativeParsed, { kind: 'table' }>;
+/** Propriétés de taille d'un morceau de texte, avec leur valeur (`w:sz`, et `w:szCs` s'il y est). */
+type TextSize = readonly (readonly [name: string, value: string])[];
+const SIZES: ReadonlySet<string> = new Set(['w:sz', 'w:szCs']);
+
+const runsOf = (e: XmlElement): XmlElement[] => {
+  const found: XmlElement[] = [];
+  walk(e, (x) => {
+    if (x.name === 'w:r') found.push(x);
+  });
+  return found;
+};
+
+/** Taille que portent tous les morceaux de texte d'un tableau ; `null` si l'un d'eux n'en a pas ou en a une autre. */
+function sharedSize(runs: readonly XmlElement[]): TextSize | null {
+  const sizeOf = (r: XmlElement): TextSize => elements(firstElement(r, 'w:rPr') ?? r).flatMap((p) => (SIZES.has(p.name) ? [[p.name, attr(p, 'w:val') ?? ''] as const] : []));
+  const first = runs[0] ? sizeOf(runs[0]) : [];
+  const key = JSON.stringify(first);
+  return first.some(([name, value]) => name === 'w:sz' && value !== '') && runs.every((r) => JSON.stringify(sizeOf(r)) === key) ? first : null;
+}
+
+/**
+ * Tableau lu, ou motif de son verrouillage. D-1491 : la génération réduit d'une même taille tout le texte d'un tableau trop serré (D-1422) ;
+ * il se lit alors sans cette taille, gardée à part et remise sur chaque case à la réécriture.
+ */
+function readNativeTable(tbl: XmlElement, parts: NativeParts): NativeTable | Refusal {
+  const read = readTable(tbl, parts);
+  const size = isRefusal(read) ? sharedSize(runsOf(tbl)) : null;
+  if (!size) return read;
+  const usual = cloneNode(tbl);
+  for (const r of runsOf(usual)) for (const p of elements(r, 'w:rPr')) p.children = p.children.filter((c) => !(c.type === 'element' && SIZES.has(c.name)));
+  const again = readTable(usual, parts);
+  return isRefusal(again) ? read : { ...again, element: tbl, size };
+}
+
+/** Case réécrite, avec la taille commune à tout le tableau. */
+function sized(xml: string, size: TextSize): XmlElement {
+  const p = rootElement(parseXml(xml));
+  for (const r of runsOf(p)) {
+    let props = firstElement(r, 'w:rPr');
+    if (!props) r.children.unshift((props = el('w:rPr')));
+    for (const [name, value] of size) putRunProp(props, el(name, { 'w:val': value }));
+  }
+  return p;
+}
+
+function readTable(tbl: XmlElement, parts: NativeParts): NativeTable | Refusal {
   const rows: XmlElement[] = [];
   for (const c of tbl.children) {
     if (c.type !== 'element' || c.name === 'w:tblPr' || c.name === 'w:tblGrid' || NATIVE_DROPPABLE.has(c.name)) continue;
@@ -587,7 +660,7 @@ function linksOf(segments: readonly NativeSegment[]): NativeLink[] {
   for (const s of segments) {
     if (s.tag !== null) {
       // Le même texte, écrit à la main, peut précéder la valeur : sa place est alors dite.
-      out.push({ key: nativeLinkKey(s.tag), text: s.text, missing: s.marker && !isDashMarker(s.text), ...(whole.indexOf(s.text, after) === start ? {} : { at: start }) });
+      out.push({ key: nativeLinkKey(s.tag), text: s.text, missing: s.marker && !isDashMarker(s.text), ...(whole.indexOf(s.text, after) === start ? {} : { at: start }), ...(s.spans ? { spans: s.spans } : {}) });
       after = start + s.text.length;
     }
     start += s.text.length;
@@ -630,13 +703,20 @@ export function nativeApiBlocks(body: NativeBody, projectId: string | null = nul
 /**
  * Morceaux d'un bloc modifié, recalés sur ceux de la version de départ : une valeur reliée garde son lien (contrôle `pos:`) tant que
  * le texte fixe qui l'entoure est retrouvé inchangé, dans l'ordre ; sinon le bloc devient un texte fixe (le lien est retiré, jamais
- * deviné). Un marqueur de valeur absente reste marqueur s'il n'a pas été remplacé.
+ * deviné). Un marqueur de valeur absente reste marqueur s'il n'a pas été remplacé. Une valeur devenue celle de la donnée (« Mettre à jour
+ * depuis les données ») en prend aussi la mise en forme (`data`, D-1493) ; sinon, ce qui n'a pas changé garde la sienne.
  */
-export function alignSegments(previous: readonly NativeSegment[], text: string): NativeSegment[] {
+export function alignSegments(previous: readonly NativeSegment[], text: string, data: LinkedData | null = null): NativeSegment[] {
   const literal = (raw: string, t = withoutSignature(raw)): NativeSegment[] => (t ? [{ text: t, tag: null, alias: null, marker: false }] : []);
   if (previous.map((s) => s.text).join('') === text) return previous.map((s) => ({ ...s }));
   if (!previous.some((s) => s.tag !== null)) return literal(text);
-  const linked = (s: NativeSegment, t: string): NativeSegment => ({ ...s, ...rereadValue(t) });
+  const linked = ({ spans, ...s }: NativeSegment, t: string): NativeSegment => {
+    const value = rereadValue(t);
+    if (value.marker || value.text === '') return { ...s, ...value };
+    const now = value.text === s.text ? undefined : data?.(nativeLinkKey(s.tag!));
+    if (now?.text === value.text) return { ...s, ...value, ...(now.spans ? { spans: [...now.spans] } : {}) };
+    return { ...s, ...value, ...(spans ? { spans: respanned(spans, value.text, (text): NativeRun => ({ kind: 'text', text })) } : {}) };
+  };
   const out: NativeSegment[] = [];
   let pos = 0;
   let pending: NativeSegment[] = [];
@@ -683,7 +763,7 @@ function rewriteGrid(table: XmlElement, columnsFrom: readonly (number | null)[])
  * Tableau modifié : propriétés gardées ; chaque ligne reprise garde ses propriétés, une ligne nouvelle copie la forme de la dernière.
  * D-590 : une colonne nouvelle copie la forme de sa voisine ; la grille n'est réécrite que si les colonnes changent.
  */
-function rewriteNativeTable(t: Extract<NativeParsed, { kind: 'table' }>, columns: string[], rows: { source: number | null; cells: NativeSegment[][] }[], columnsFrom: readonly (number | null)[] | null, parts: NativeParts, wanted: NativeTableLook | undefined): XmlElement {
+function rewriteNativeTable(t: NativeTable, columns: string[], rows: { source: number | null; cells: NativeSegment[][] }[], columnsFrom: readonly (number | null)[] | null, parts: NativeParts, wanted: NativeTableLook | undefined): XmlElement {
   const out = cloneNode(t.element);
   const trs = out.children.filter((c): c is XmlElement => c.type === 'element' && c.name === 'w:tr');
   const header = trs[0]!;
@@ -717,7 +797,7 @@ function rewriteNativeTable(t: Extract<NativeParsed, { kind: 'table' }>, columns
       const own = shown && added ? { ...shown, lead: '', trail: '' } : shown;
       const text = cells[i] ?? [];
       const xml = own ? styledParagraphXml([{ kind: 'text', text: segText(text) }], own, parts) : nativeCellParagraphXml(text, isHeader, t.langs?.[at]?.[source]);
-      return { type: 'element', name: 'w:tc', attrs: tcs[source]!.attrs, children: [...(tcPr ? [tcPr] : []), raw(xml)] };
+      return { type: 'element', name: 'w:tc', attrs: tcs[source]!.attrs, children: [...(tcPr ? [tcPr] : []), t.size ? sized(xml, t.size) : raw(xml)] };
     });
     const first = row.children.indexOf(tcs[0]!);
     row.children = [...row.children.slice(0, first), ...written, ...row.children.slice(first).filter((c) => !(c.type === 'element' && c.name === 'w:tc'))];
@@ -780,7 +860,10 @@ export interface LiveWrite {
   data: (source: LiveSource) => LiveResult;
 }
 
-export function applyNativeEdits(base: NativeBody, edits: readonly NativeEditBlock[], live: LiveWrite | null = null): XmlNode[] {
+/** Ce que la donnée d'une valeur reliée écrirait aujourd'hui ; appelé seulement pour une valeur changée. */
+export type LinkedData = (key: string) => { text: string | null; spans?: readonly NativeRun[] } | undefined;
+
+export function applyNativeEdits(base: NativeBody, edits: readonly NativeEditBlock[], live: LiveWrite | null = null, data: LinkedData | null = null): XmlNode[] {
   const { parts } = base;
   const used = new Set<number>();
   const take = (from: number): NativeBodyBlock => {
@@ -900,14 +983,14 @@ export function applyNativeEdits(base: NativeBody, edits: readonly NativeEditBlo
       case 'title':
       case 'heading': {
         const previous = from ? segmentsFrom(from) : [];
-        const segments = alignSegments(previous, e.text);
+        const segments = alignSegments(previous, e.text, data);
         const linked = segments.some((s) => s.tag !== null);
         if (!linked && (e.level || look || (parts.chartered && e.kind === 'heading'))) emit(styledXml(e.kind === 'title' ? { kind: 'title' } : { kind: 'heading', level: e.level ?? 1 }, literal(segText(segments)), from, e.like, e.align));
         else emit(nativeBlockXml({ kind: e.kind, segments, ...langFrom(from), ...jcFrom(from, e.align), ...(e.kind === 'title' && parts.chartered ? { style: charterStyleOf() } : {}) }));
         break;
       }
       case 'field':
-        emit(nativeBlockXml({ kind: 'field', label: e.label, segments: alignSegments(from ? segmentsFrom(from) : [], e.text), ...langFrom(from), ...(from && 'jc' in from.parsed && from.parsed.jc ? { jc: from.parsed.jc } : {}) }));
+        emit(nativeBlockXml({ kind: 'field', label: e.label, segments: alignSegments(from ? segmentsFrom(from) : [], e.text, data), ...langFrom(from), ...(from && 'jc' in from.parsed && from.parsed.jc ? { jc: from.parsed.jc } : {}) }));
         break;
       case 'text': {
         const previous = from ? segmentsFrom(from) : [];
@@ -915,7 +998,7 @@ export function applyNativeEdits(base: NativeBody, edits: readonly NativeEditBlo
         if (linked && (e.marks || e.spans || e.role)) throw badEdit('Un paragraphe qui porte une valeur reliée se modifie en texte simple.');
         if (e.spans || e.role || (look && !e.marks)) emit(styledXml(roleShape(e), safeRuns(e.spans ?? literal(e.text)), from, e.like, e.align));
         else if (e.marks) emit(nativeBlocksFromMarks(e.text).map((b) => (look && b.kind === 'rich' ? styledXml({ kind: 'text' }, b.runs, from, e.like, e.align) : nativeBlockXml({ ...b, ...langFrom(from), ...jcFrom(from, e.align) }))).join(''));
-        else emit(nativeBlockXml({ kind: 'text', segments: alignSegments(previous, e.text), ...langFrom(from), ...jcFrom(from, e.align) }));
+        else emit(nativeBlockXml({ kind: 'text', segments: alignSegments(previous, e.text, data), ...langFrom(from), ...jcFrom(from, e.align) }));
         break;
       }
       case 'image': {
@@ -967,7 +1050,7 @@ export function applyNativeEdits(base: NativeBody, edits: readonly NativeEditBlo
           if (!t.rows[r.from] || rowsUsed.has(r.from)) throw badEdit('Une ligne du tableau renvoie à une ligne absente ou déjà reprise.');
           rowsUsed.add(r.from);
           const prev = t.rows[r.from]!;
-          return { source: r.from, cells: r.cells.map((c, i) => alignSegments(column(i) === null ? [] : (prev[column(i)!] ?? []), c)) };
+          return { source: r.from, cells: r.cells.map((c, i) => alignSegments(column(i) === null ? [] : (prev[column(i)!] ?? []), c, data)) };
         });
         const changed = columnsFrom && (columnsFrom.length !== t.columns.length || columnsFrom.some((c, i) => c !== i));
         const table = rewriteNativeTable(t, e.columns, rows, changed ? columnsFrom : null, parts, e.look);

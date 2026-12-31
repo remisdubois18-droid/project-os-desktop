@@ -96,7 +96,7 @@ function rule(base: string, mine: string, theirs: string): string | null {
 
 /** Marque d'un corps structuré (une seule ligne : jamais fusionné ligne à ligne, seulement repris d'un côté). */
 const STRUCT = '\u0000';
-const linkKeys = (links: readonly { key: string }[]) => links.map((l) => l.key);
+const linkKeys = (links: readonly { key: string; spans?: NativeSpan[] }[]) => links.map((l) => (l.spans ? [l.key, l.spans.map((s) => [s.kind, s.text])] : l.key));
 const plainSpans = (b: Extract<NativeBlock, { kind: 'text' }>) => !b.role && !b.align && b.spans.every((s) => s.kind === 'text' && !s.color && !s.fill && !s.size);
 /** D-590 : ce qui distingue un passage à l'écran ; un passage à une seule mise en forme se compare comme avant. */
 const spanKey = (s: NativeSpan) => (s.plus || s.href !== undefined || s.color || s.fill || s.size ? [s.kind, s.text, s.plus ?? [], s.href ?? '', ...(s.color || s.fill || s.size ? [s.color ?? '', s.fill ?? ''] : []), ...(s.size ? [s.size] : [])] : [s.kind, s.text]);

@@ -5,7 +5,7 @@
  * 1. Claire diffuse le point de mai en PDF (« Diffuser… »).
  * 2. Dans le Portefeuille, l'« Avancement global » et la ligne du projet sont inchangés (avant la tranche : 40 % et 2/5).
  * 3. Elle génère un bilan (« Générer un document ») : « Éléments terminés » et « Éléments ouverts » donnent le même nombre que l'encart
- *    « Avancement » du tableau de bord.
+ *    « Avancement » du tableau de bord, le bilan lui-même en moins.
  * 4. Elle ferme puis rouvre l'application : le Portefeuille est retrouvé.
  * Panne (donnée manquante) : le point est supprimé — l'édition n'est plus reconnue et compte de nouveau, au Portefeuille comme au
  * tableau de bord (choix de l3-5, repris).
@@ -172,10 +172,10 @@ test('Q26 : après une diffusion, le Portefeuille et un document généré compt
   const bilan = (await trouverBilan())!;
   const body = (await api<{ paragraphs: string[] }>(page, 'documents.previewFile', { documentId: bilan.id })).paragraphs.join('\n');
   const board = await dashboardCounts(page);
-  // Plan et action terminés ; action à faire, cahier et bilan ouverts (avant la tranche : 4 ouverts dans le bilan, l'édition comptée).
+  // Plan et action terminés ; action à faire, cahier et bilan ouverts ; le bilan ne se compte pas lui-même (D-1494).
   expect(board).toEqual({ done: 2, open: 3 });
   expect(body).toContain(`Éléments terminés : ${board.done}`);
-  expect(body).toContain(`Éléments ouverts : ${board.open}`);
+  expect(body).toContain(`Éléments ouverts : ${board.open - 1}`);
   await shot(page, 'mandat-l3-5c-02-tableau-de-bord', { hideNotifications: true });
   expect(erreurs).toEqual([]);
 
