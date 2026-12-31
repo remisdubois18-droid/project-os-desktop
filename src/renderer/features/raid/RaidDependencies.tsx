@@ -7,8 +7,10 @@ import type { ApiError } from '../../api/client';
 import type { DependencyEnd } from '../../../core/contracts/api/portfolio';
 import type { UnreadableCount } from '../../../core/contracts/entities';
 import { formatDateFr } from '../../../core/domain/dates';
-import type { RaidDependencies } from '../../../core/raid/dependencies';
+import type { SortColumns } from '../../../core/domain/table-sort';
+import type { RaidDependencies, RaidDependencyRow } from '../../../core/raid/dependencies';
 import { MoreRow, useSliced } from '../../components/slice-row';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import { UncountedNotice } from '../../components/UncountedNotice';
@@ -18,7 +20,7 @@ function End({ ctx, end }: { ctx: ProjectContext; end: DependencyEnd }) {
   const here = end.projectId === ctx.project.id && end.nature === 'real' && !end.deleted;
   const label = `${end.ref} ${end.title}`;
   return (
-    <span>
+    <span data-cited="" data-item-id={here ? end.itemId : undefined}>
       {here ? (
         <button type="button" className="link-button" onClick={() => ctx.openItem(end.itemId)}>
           {label}
@@ -32,10 +34,22 @@ function End({ ctx, end }: { ctx: ProjectContext; end: DependencyEnd }) {
   );
 }
 
+const SORTS: SortColumns<RaidDependencyRow> = {
+  waiting: { value: (r) => r.waiting.ref },
+  awaited: { value: (r) => r.awaited.ref },
+  state: { value: (r) => (r.awaited.deleted ? 'Supprimé' : r.awaited.stateLabel) },
+  due: { value: (r) => r.awaited.due },
+  blocking: { value: (r) => Number(r.blocking), first: -1 },
+  alerts: { value: (r) => r.conflicts.length || null, first: -1 },
+};
+export const DEPENDENCY_COLUMNS: ReadonlySet<string> = new Set(Object.keys(SORTS));
+const NO_ROW: readonly RaidDependencyRow[] = [];
+
 export function RaidDependenciesSection(p: { ctx: ProjectContext; data: RaidDependencies | null; unreadable?: UnreadableCount[] | undefined; loading: boolean; error: ApiError | null }) {
   const { ctx, data } = p;
   const shown = data?.rows.length ?? 0;
-  const rows = useSliced()(data?.rows ?? []);
+  const sort = useTableSort(`raid ${ctx.project.id} dependencies`, data?.rows ?? NO_ROW, SORTS);
+  const rows = useSliced()(sort.rows);
   // D-1187 : aucune dépendance dans le projet : le titre et le bouton suffisent.
   const nothing = data?.total === 0;
   const manage = (
@@ -63,16 +77,16 @@ export function RaidDependenciesSection(p: { ctx: ProjectContext; data: RaidDepe
       {p.error && <ErrorBanner error={p.error} title="Impossible de lire les dépendances du projet." />}
       {data && !nothing && data.rows.length === 0 && <p className="muted small">Aucune dépendance dans cette sélection.</p>}
       {data && data.rows.length > 0 && (
-        <div className="table-wrap">
+        <div className="table-wrap" data-item-menu="">
           <table aria-label="Dépendances" className="table raid-table">
             <thead>
               <tr>
-                <th scope="col">Élément qui attend</th>
-                <th scope="col">Élément attendu</th>
-                <th scope="col">État de l’élément attendu</th>
-                <th scope="col">Échéance de l’élément attendu</th>
-                <th scope="col">Bloquante</th>
-                <th scope="col">Alertes</th>
+                <SortTh by={sort} id="waiting">Élément qui attend</SortTh>
+                <SortTh by={sort} id="awaited">Élément attendu</SortTh>
+                <SortTh by={sort} id="state">État de l’élément attendu</SortTh>
+                <SortTh by={sort} id="due">Échéance de l’élément attendu</SortTh>
+                <SortTh by={sort} id="blocking">Bloquante</SortTh>
+                <SortTh by={sort} id="alerts">Alertes</SortTh>
               </tr>
             </thead>
             <tbody>

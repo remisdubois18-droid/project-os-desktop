@@ -10,6 +10,7 @@ import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
+import { ItemMenu } from '../projects/item-menu/ItemMenu';
 import { ExportDependenciesAction } from './ExportDependenciesAction';
 import { DependencyTable, endRef, endRefAlone, Rules, todayIso } from './shared';
 import { plural } from '../../components/text';
@@ -201,6 +202,7 @@ export function DependenciesTab({ ctx }: { ctx: ProjectContext }) {
           </>
         )}
       </section>
+      <ItemMenu owners={[{ project: ctx.project, def: ctx.method.definition, items: ctx.items }]} onOpen={(i) => ctx.openItem(i.id)} />
       {slip && <DependencySlipDialog projectId={pid} item={{ itemId: slip.itemId, ref: slip.ref, title: slip.title }} onClose={() => setSlip(null)} />}
       {writable ? <AddDependency ctx={ctx} /> : <p className="muted">{readOnlyNote(ctx.project) ?? 'Projet clôturé ou archivé : ses dépendances sont consultables mais plus modifiables.'}</p>}
       <Rules rules={q.data.rules} />

@@ -5,11 +5,14 @@
  * « Aide à la décision : ce classement ne change rien aux projets. » reste toujours visible.
  * Une note n'est modifiable que si le projet est actif.
  */
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { PortfolioCriterion, PortfolioCriterionDirection, PortfolioPriorities, PortfolioPriorityRow } from '../../../../core/contracts/api/portfolio';
+import type { SortColumns } from '../../../../core/domain/table-sort';
 import { call, type ApiError } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { Chart } from '../../../components/chart/Chart';
+import { SortTh, useTableSort } from '../../../components/table-sort/TableSort';
+import { useRowMenu } from '../../../components/RowMenu';
 import { plural } from '../../../components/text';
 import { ErrorBanner, Spinner } from '../../../components/ui';
 import { ProjectName, Rules, useOpenProject } from '../shared';
@@ -196,6 +199,65 @@ function Detail({ row, criteria }: { row: PortfolioPriorityRow; criteria: Portfo
   );
 }
 
+const prioritySorts = (criteria: readonly PortfolioCriterion[]): SortColumns<PortfolioPriorityRow> => ({
+  rank: { value: (r) => r.rank },
+  project: { value: (r) => r.name },
+  ...Object.fromEntries(criteria.map((c) => [`criterion ${c.id}`, { value: (r: PortfolioPriorityRow) => r.scores[c.id], first: -1 as const }])),
+  score: { value: (r) => r.score, first: -1 },
+});
+
+/** Notes et rangs, à trier par leurs titres (D-1540) ; le graphique garde l'ordre des rangs. */
+function PriorityTable({ data, rows, criteria, writable, actions }: { data: PortfolioPriorities; rows: PortfolioPriorityRow[]; criteria: PortfolioCriterion[]; writable: ReadonlySet<string>; actions: PrioritiesActions }) {
+  const columns = useMemo(() => prioritySorts(activeCriteria(data)), [data]);
+  const sort = useTableSort('priorities', rows, columns);
+  const menu = useRowMenu();
+  return (
+    <>
+      {menu.menu}
+      <div className="table-wrap">
+        <table className="table priorities-table" data-priorities="tableau">
+          <caption className="sr-only">Notes, score et rang proposé par projet</caption>
+          <thead>
+            <tr>
+              <SortTh by={sort} id="rank">Rang proposé</SortTh>
+              <SortTh by={sort} id="project">Projet</SortTh>
+              {criteria.map((c) => (
+                <SortTh key={c.id} by={sort} id={`criterion ${c.id}`}>
+                  {c.name}
+                  <span className="muted small"> (poids {c.weight}, {DIRECTION_LABEL[c.direction].toLocaleLowerCase('fr')})</span>
+                </SortTh>
+              ))}
+              <SortTh by={sort} id="score">Score</SortTh>
+            </tr>
+          </thead>
+          <tbody>
+            {sort.rows.map((r) => (
+              <tr key={r.projectId} data-priority-row={r.name} onContextMenu={menu.on(r.name, () => [{ key: 'open', label: 'Ouvrir le projet', onSelect: () => actions.onOpen(r) }])}>
+                <td className="priorities-rank">{rankText(r)}</td>
+                <th scope="row">
+                  <button type="button" className="link-button portfolio-link" onClick={() => actions.onOpen(r)}>
+                    <ProjectName code={r.code} name={r.name} />
+                  </button>
+                  {r.status !== 'active' && <span className="portfolio-flag">{r.status === 'closed' ? 'clôturé' : 'archivé'}</span>}
+                </th>
+                {criteria.map((c) => (
+                  <td key={c.id}>
+                    <ScoreCell row={r} criterion={c} editable={writable.has(r.projectId)} bounds={data.bounds.score} onScore={actions.onScore} />
+                  </td>
+                ))}
+                <td>
+                  <span data-priority-score="">{scoreText(r)}</span>
+                  <Detail row={r} criteria={criteria} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
 /** Contenu de l'onglet selon l'état (rendu pur, essayé seul). */
 export function PrioritiesBody({ state, actions, error }: { state: PrioritiesState; actions: PrioritiesActions; error?: ApiError | null }) {
   const notice = (
@@ -231,46 +293,7 @@ export function PrioritiesBody({ state, actions, error }: { state: PrioritiesSta
         </p>
       ) : (
         <>
-          <div className="table-wrap">
-            <table className="table priorities-table" data-priorities="tableau">
-              <caption className="sr-only">Notes, score et rang proposé par projet</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Rang proposé</th>
-                  <th scope="col">Projet</th>
-                  {criteria.map((c) => (
-                    <th scope="col" key={c.id}>
-                      {c.name}
-                      <span className="muted small"> (poids {c.weight}, {DIRECTION_LABEL[c.direction].toLocaleLowerCase('fr')})</span>
-                    </th>
-                  ))}
-                  <th scope="col">Score</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.projectId} data-priority-row={r.name}>
-                    <td className="priorities-rank">{rankText(r)}</td>
-                    <th scope="row">
-                      <button type="button" className="link-button portfolio-link" onClick={() => actions.onOpen(r)}>
-                        <ProjectName code={r.code} name={r.name} />
-                      </button>
-                      {r.status !== 'active' && <span className="portfolio-flag">{r.status === 'closed' ? 'clôturé' : 'archivé'}</span>}
-                    </th>
-                    {criteria.map((c) => (
-                      <td key={c.id}>
-                        <ScoreCell row={r} criterion={c} editable={writable.has(r.projectId)} bounds={data.bounds.score} onScore={actions.onScore} />
-                      </td>
-                    ))}
-                    <td>
-                      <span data-priority-score="">{scoreText(r)}</span>
-                      <Detail row={r} criteria={criteria} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <PriorityTable data={data} rows={rows} criteria={criteria} writable={writable} actions={actions} />
           {criteria.length > 0 && (
             <section aria-labelledby="priorites-graphique">
               <h3 id="priorites-graphique">Score par projet</h3>
