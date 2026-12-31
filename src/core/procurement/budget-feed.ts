@@ -25,13 +25,16 @@ import { formatMoney, roundAmount } from '../finance/format';
 import { amountRoundings, invoiceAmounts, num, orderPending } from './amounts';
 import { procurementCurrency } from './compute';
 import { isCreditNote, priceCredits, type Billed } from './credit-notes';
+import { openedInvoices } from './invoice-pay';
 import { installmentsOf, installmentsTotal } from './payments';
-import { convertedIds, sumRoundings, trackedCurrency, trackedItems, type Vat, type VatRoundings } from '../vat';
+import { convertedIds, exceeds, sumRoundings, trackedCurrency, trackedItems, VAT_SLACK, type Vat, type VatRoundings } from '../vat';
 
 /** `vat` (D-1151) : pièces dans la base du suivi, chacune avec sa propre TVA ; `null` : telles qu'écrites. */
-export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementConfigState, raw: Item[], vat: Vat | null = null): ProcurementBudgetFeed {
+export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementConfigState, all: Item[], vat: Vat | null = null): ProcurementBudgetFeed {
   const config = state.config;
-  if (!config) return { configured: false, lines: [], unattached: [], unattachedPaid: [] };
+  if (!config) return { configured: false, lines: [], unattached: [], unattachedPaid: [], unattachedOpen: [] };
+  // Le payé est ce qui a été payé, même si la facture a été augmentée ensuite (D-1455).
+  const { items: raw } = openedInvoices(config, all, vat);
   const items = trackedItems(def, raw, vat);
   const turned = convertedIds(def, raw, vat);
   const currency = trackedCurrency(procurementCurrency(def, config), vat);
@@ -41,6 +44,10 @@ export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementC
   const lines = new Map<string, { sources: ProcurementFeedSource[]; empty: number; unknown: number; converted: VatRoundings[]; billed: Billed[]; byOrder: number; labels: Set<string> }>();
   const unattached: ProcurementFeedSource[] = [];
   const unattachedPaid: ProcurementBudgetFeed['unattachedPaid'] = [];
+  /** Commandes passées sans ligne, et ce que leurs factures ont pris : `line`, celles qui ont leur propre ligne ; `billed` et `paid`, les autres. */
+  const looseOrders = new Map<string, { amount: number; closed: boolean }>();
+  const byLooseOrder = new Map<string, { line: number; billed: number; paid: number }>();
+  const looseInvoices: { itemId: string; orderId: string; amount: number }[] = [];
   /** Champ de la ligne d'une pièce, et la ligne non supprimée qu'il désigne. */
   const ownLine = (i: Item) => {
     const key = cfgOf.get(i.typeKey)?.budgetLineField;
@@ -53,7 +60,10 @@ export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementC
   for (const i of live) {
     const cfg = cfgOf.get(i.typeKey);
     if (!cfg) continue;
-    if (findState(findWorkflow(def, i.typeKey), i.state)?.category === 'cancelled') continue;
+    const category = findState(findWorkflow(def, i.typeKey), i.state)?.category;
+    // Une facture annulée ne compte plus, sauf ce qui en est déjà payé : cela se dit (D-1456).
+    const cancelled = category === 'cancelled';
+    if (cancelled && (cfg.kind !== 'invoice' || isCreditNote(i.fields))) continue;
     if (orderPending(cfg, i.state)) continue; // Commande pas encore passée (D-773) : elle n'engage rien.
     const type = findType(def, i.typeKey);
     const parts = invoiceAmounts(cfg, i.fields);
@@ -83,11 +93,26 @@ export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementC
     const order = typeof ordered === 'string' && !mine.line ? byId.get(ordered) : undefined;
     const ofOrder = order && cfgOf.get(order.typeKey)?.kind === 'order' ? ownLine(order) : undefined;
     const line = mine.line ?? ofOrder?.line;
+    const paidOf = own.reduce((n, s) => roundAmount(n + (s.paidDate ? s.amount : 0)), 0);
+    // Une méthode qui ne relie pas ses pièces au budget n'a rien à signaler.
+    const linkable = !!(mine.field ?? ofOrder?.field);
+    if (cancelled) {
+      if (paidOf !== 0 && linkable) unattachedPaid.push({ itemId: i.id, amount: paidOf, cancelled: true });
+      continue;
+    }
+    if (cfg.kind === 'invoice' && typeof ordered === 'string') {
+      const took = byLooseOrder.get(ordered) ?? { line: 0, billed: 0, paid: 0 };
+      const net = parts.net ?? 0;
+      byLooseOrder.set(ordered, line ? { ...took, line: took.line + net } : { ...took, billed: took.billed + net, paid: took.paid + (cfg.paymentDateField ? paidOf : net) });
+    }
     if (!line) {
       unattached.push(...own);
-      const paid = own.reduce((n, s) => roundAmount(n + (s.paidDate ? s.amount : 0)), 0);
-      // Une méthode qui ne relie pas ses factures au budget n'a rien à signaler.
-      if (cfg.kind === 'invoice' && paid !== 0 && (mine.field || ofOrder?.field)) unattachedPaid.push({ itemId: i.id, amount: paid });
+      if (cfg.kind === 'invoice' && paidOf !== 0 && linkable) unattachedPaid.push({ itemId: i.id, amount: paidOf });
+      if (cfg.kind === 'order') {
+        if (linkable) looseOrders.set(i.id, { amount: amount ?? 0, closed: category === 'done' });
+      } else if (linkable && cfg.paymentDateField && !isCreditNote(i.fields) && (!cfg.approvedStates || (i.state !== null && cfg.approvedStates.includes(i.state)))) {
+        looseInvoices.push({ itemId: i.id, orderId: String(ordered ?? ''), amount: roundAmount((parts.net ?? 0) - paidOf) });
+      }
       continue;
     }
     const entry = lines.get(line.id) ?? { sources: [], empty: 0, unknown: 0, converted: [], billed: [], byOrder: 0, labels: new Set<string>() };
@@ -135,8 +160,14 @@ export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementC
   out.sort((a, b) => (byId.get(a.lineId)?.ref ?? '').localeCompare(byId.get(b.lineId)?.ref ?? '', 'fr', { numeric: true }));
   unattached.sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
   const refOf = (id: string) => byId.get(id)?.ref ?? '';
-  unattachedPaid.sort((a, b) => refOf(a.itemId).localeCompare(refOf(b.itemId), 'fr', { numeric: true }));
-  return { configured: true, lines: out, unattached, unattachedPaid };
+  const byRef = (a: { itemId: string }, b: { itemId: string }) => refOf(a.itemId).localeCompare(refOf(b.itemId), 'fr', { numeric: true });
+  // Reste à payer d'une commande sans ligne : ce qui y est attendu ou déjà facturé, moins ce que ses factures ont payé ou porté sur une ligne à elles.
+  const open: ProcurementBudgetFeed['unattachedOpen'] = [...looseOrders].map(([itemId, o]) => {
+    const took = byLooseOrder.get(itemId) ?? { line: 0, billed: 0, paid: 0 };
+    return { itemId, kind: 'order', amount: roundAmount(Math.max(o.closed ? 0 : o.amount - took.line, took.billed) - took.paid) };
+  });
+  for (const x of looseInvoices) if (!looseOrders.has(x.orderId)) open.push({ itemId: x.itemId, kind: 'invoice', amount: x.amount });
+  return { configured: true, lines: out, unattached, unattachedPaid: unattachedPaid.sort(byRef), unattachedOpen: open.filter((x) => exceeds(x.amount, 0, vat ? VAT_SLACK : 0)).sort(byRef) };
 }
 
 /**
@@ -157,5 +188,5 @@ export function toBudgetExtra(feed: ProcurementBudgetFeed): BudgetExtra {
       sources: l.sources.map((s) => ({ itemId: s.itemId, kind: s.kind, amount: s.amount, date: s.date ?? null, paidDate: s.paidDate ?? null })),
     };
   }
-  return { lines, ...(feed.unattachedPaid.length > 0 ? { unattachedPaid: feed.unattachedPaid } : {}) };
+  return { lines, ...(feed.unattachedPaid.length > 0 ? { unattachedPaid: feed.unattachedPaid } : {}), ...(feed.unattachedOpen.length > 0 ? { unattachedOpen: feed.unattachedOpen } : {}) };
 }

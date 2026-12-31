@@ -231,6 +231,8 @@ export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earn
             : 'Le prévu d’une ligne du budget est compté à sa date, sinon à celle de son paiement prévu. Une facture liée est comptée le jour où elle est payée ; un payé saisi sur la ligne, à la date de la ligne.'
           : 'Les lignes du budget n’entrent pas dans ces chiffres : la méthode ne suit pas leur montant prévu.',
       },
+      // D-1463 : payé sans ligne, ou sur une facture annulée. Une ligne annulée, elle, garde ici ses paiements.
+      ...(linesCounted ? budget.alerts.filter((a) => a.kind === 'unattached' || a.kind === 'paid_cancelled').map((a) => ({ key: `note.${a.kind}`, text: `${a.message.replace(/\.$/, '')}, ni dans ces chiffres.` })) : []),
     ];
     return earnedValueShown(result, { peopleReason, linesCounted, currency: linesCounted ? budget.currency : resources.currency, notes, reference, references });
   } catch {

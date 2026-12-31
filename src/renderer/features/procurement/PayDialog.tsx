@@ -17,7 +17,7 @@ import { FormField } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
 import type { ProjectContext } from '../types';
 
-export function PayDialog({ ctx, cfg, piece, follow, item, currency, onClose }: { ctx: ProjectContext; cfg: ProcurementPieceTypeConfig; piece: ProcurementPieceRow; follow: Pick<ProcurementInvoiceFollowUp, 'left' | 'toPay' | 'partPaid'>; item: Item; currency: string; onClose: (saved: boolean) => void }) {
+export function PayDialog({ ctx, cfg, piece, follow, twins, item, currency, onClose }: { ctx: ProjectContext; cfg: ProcurementPieceTypeConfig; piece: ProcurementPieceRow; follow: Pick<ProcurementInvoiceFollowUp, 'left' | 'toPay' | 'partPaid'>; twins: readonly ProcurementPieceRow[]; item: Item; currency: string; onClose: (saved: boolean) => void }) {
   const id = useId();
   const runner = useRunner({ once: true });
   const { left } = follow;
@@ -52,6 +52,11 @@ export function PayDialog({ ctx, cfg, piece, follow, item, currency, onClose }: 
         )}
         . {credit ? 'Notez le jour où le fournisseur a rendu cette somme, ou celui où elle a été déduite d’un paiement.' : 'L’application note le paiement, elle ne le fait pas.'}
       </p>
+      {twins.length > 0 && (
+        <p className="text-warning" data-testid="same-number">
+          Même numéro que {twins.map((t) => `${t.ref}${t.paidDate ? ` (payée le ${formatDateFr(t.paidDate)})` : ''}`).join(', ')}. Vérifiez que ce n’est pas la même facture.
+        </p>
+      )}
       {divisible && (
         <FormField label={`Somme payée (${currency})`} htmlFor={`${id}-amount`} required error={error} hint={part ? 'La facture restera à payer pour le reste.' : 'Écrivez moins pour payer en plusieurs fois.'}>
           <input id={`${id}-amount`} type="text" inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} />

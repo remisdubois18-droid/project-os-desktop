@@ -31,7 +31,8 @@ import { invoiceAmounts, num } from './amounts';
 import { priceCredits } from './credit-notes';
 import { installmentsTotal } from './payments';
 import { invoicePay } from './invoice-pay';
-import { basisCurrency, type Vat } from '../vat';
+import { sameNumbers } from './same-number';
+import { basisCurrency, exceeds, VAT_SLACK, type Vat } from '../vat';
 
 export interface FollowUp {
   orders: ProcurementOrderFollowUp[];
@@ -223,6 +224,16 @@ export function computeFollowUp(def: MethodDefinition, config: ProcurementConfig
 
   /* Factures. */
   const invoiceCfg = new Map((config.pieces ?? []).filter((c) => c.kind === 'invoice').map((c) => [c.typeKey, c]));
+  const billed = invoicePieces.filter((p) => !p.credit);
+  // Sans fournisseur écrit, celui de la commande vaut.
+  const doubles = sameNumbers(def, billed.map((p) => ({ id: p.id, typeKey: p.typeKey, title: p.title, fields: byId.get(p.id)!.fields, supplier: (p.supplier ?? pieceOf.get(p.previousId ?? '')?.supplier)?.label ?? null })));
+  const rank = new Map(billed.map((p, at) => [p.id, at]));
+  /** Payé sur une commande annulée, avoirs réglés déduits : l'argent rendu ne laisse rien à vérifier. */
+  const paidOnCancelled = new Map<string, number>();
+  for (const f of invoicePieces) {
+    if (f.previousId === null || !pieceOf.get(f.previousId)?.excluded) continue;
+    paidOnCancelled.set(f.previousId, roundAmount((paidOnCancelled.get(f.previousId) ?? 0) + (f.paidDate !== null ? (f.net ?? 0) : installmentsTotal(f.installments))));
+  }
   const invoices: ProcurementInvoiceFollowUp[] = pieces
     .filter((p) => p.kind === 'invoice')
     .map((p): ProcurementInvoiceFollowUp => {
@@ -243,14 +254,18 @@ export function computeFollowUp(def: MethodDefinition, config: ProcurementConfig
       const lateDays = paid || p.excluded || p.credit ? 0 : late(due);
       const change = agreement(p);
       const doneLabel = findWorkflow(def, p.typeKey)?.states.find((x) => x.category === 'done')?.label;
+      // TVA gérée : comparé en TTC, la seule base où les sommes payées tombent juste.
+      const [had, asked] = pay ? [pay, pay.toPay] : [{ partPaid, lastPaid: p.lastPaid, left }, amounts.toPay];
+      const given = roundAmount(had.partPaid + (had.lastPaid ?? 0));
+      const same = doubles.get(p.id);
       if (!p.excluded) {
-        if (lateDays > 0) push(p, st?.blocked ? 'warning' : 'danger', 'payment_late', `échéance de paiement passée depuis le ${formatDateFr(due!)}${st?.blocked ? ` (${st.label.toLowerCase()})` : ''}.`);
+        if (p.raised && had.left !== null) {
+          const since = lateDays > 0 ? `, échéance passée depuis le ${formatDateFr(due!)}` : '';
+          push(p, lateDays > 0 ? 'danger' : 'warning', 'paid_short', `montant augmenté après le paiement : ${money(had.partPaid, payCurrency)} payés sur ${money(asked, payCurrency)}, reste ${money(had.left, payCurrency)} à payer${since}.`);
+        } else if (lateDays > 0) push(p, st?.blocked ? 'warning' : 'danger', 'payment_late', `échéance de paiement passée depuis le ${formatDateFr(due!)}${st?.blocked ? ` (${st.label.toLowerCase()})` : ''}.`);
         else if (!paid && !p.credit && due !== null && config.paymentHorizonDays !== undefined && isIsoDate(today) && dayNumber(due) - dayNumber(today) <= config.paymentHorizonDays) {
           push(p, 'warning', 'payment_soon', `à payer avant le ${formatDateFr(due)}${approved === false ? ', pas encore « bon à payer »' : ''}.`);
         }
-        // TVA gérée : comparé en TTC, la seule base où les sommes payées tombent juste.
-        const [had, asked] = pay ? [pay, pay.toPay] : [{ partPaid, lastPaid: p.lastPaid }, amounts.toPay];
-        const given = roundAmount(had.partPaid + (had.lastPaid ?? 0));
         if (given > 0 && asked !== null && given > asked) push(p, 'warning', 'paid_over_due', `${money(given, payCurrency)} déjà payés pour ${money(asked, payCurrency)} à payer : à vérifier par une personne.`);
         // La fiche accepte toute date (D-1221) : écrite d'avance, elle compte déjà dans le payé, et cela se dit.
         if (p.paidDate !== null && isIsoDate(today) && p.paidDate > today) push(p, 'warning', 'paid_ahead', `${p.credit ? 'réglé' : 'payée'} le ${formatDateFr(p.paidDate)}, une date à venir : la somme compte déjà dans le payé. Corrigez la date, ou retirez-la si rien n’est encore payé.`);
@@ -258,8 +273,23 @@ export function computeFollowUp(def: MethodDefinition, config: ProcurementConfig
         // La clôture attend la date et le statut (D-778) : une date écrite seule sur la fiche laissait la facture à moitié payée.
         else if (p.paidDate !== null && st && st.category !== 'done' && doneLabel && !change) push(p, 'warning', 'paid_not_closed', `date de paiement écrite, mais le statut est encore « ${st.label} ». Passez-la à « ${doneLabel} ».`);
         if (amounts.retention > 0 && retentionReleased === null && late(retentionDue) > 0) push(p, 'warning', 'retention_due', `retenue de garantie à rendre depuis le ${formatDateFr(retentionDue!)}.`);
+        // Acompte et pénalités plus grands que la facture (AR-19) : elle ne se paie pas, et baisserait le total à payer.
+        const over = p.credit || amounts.net === null ? 0 : -amounts.net;
+        if (exceeds(over, 0, tax ? VAT_SLACK : 0)) {
+          const what = amounts.deposit > 0 && amounts.penalty > 0 ? 'l’acompte et les pénalités dépassent' : amounts.deposit > 0 ? 'l’acompte à déduire dépasse' : 'les pénalités dépassent';
+          push(p, 'warning', 'deposit_over', `${what} la facture de ${money(over)} : à vérifier par une personne.`);
+        }
+        if (!p.credit && (p.paidDate !== null || partPaid > 0) && (paidOnCancelled.get(p.previousId ?? '') ?? 0) > 0) {
+          push(p, 'warning', 'paid_on_cancelled', `${p.paidDate !== null ? 'payée' : 'payée en partie'}, alors que sa commande est annulée : à vérifier par une personne.`);
+        }
+        // Une alerte par doublon, sur la dernière écrite ; l'écran rappelle le numéro sur chacune.
+        if (same?.some((id) => rank.get(id)! < rank.get(p.id)!)) push(p, 'warning', 'same_number', 'même numéro qu’une autre facture du projet : peut-être la même, écrite deux fois.');
+      } else if (!p.credit && (given > 0 || p.paidDate !== null)) {
+        // Une date de paiement sans somme écrite vaut pour toute la facture.
+        const sum = p.paidDate !== null && had.lastPaid === null ? asked : given;
+        push(p, 'warning', 'paid_cancelled', `annulée, alors que ${sum === null || sum <= 0 ? 'son paiement est écrit' : `${money(sum, payCurrency)} sont déjà payés`}. Si l’argent est revenu, retirez le paiement ; sinon, reprenez la facture.`);
       }
-      return { id: p.id, due, lateDays, approved, paid, blocked: st?.blocked === true, deposit: amounts.deposit, penalty: amounts.penalty, retention: amounts.retention, retentionDue, retentionReleased, toPay: amounts.toPay, partPaid, left, agreementChange: change, ...(pay ? { pay } : {}) };
+      return { id: p.id, due, lateDays, approved, paid, blocked: st?.blocked === true, deposit: amounts.deposit, penalty: amounts.penalty, retention: amounts.retention, retentionDue, retentionReleased, toPay: amounts.toPay, partPaid, left, agreementChange: change, ...(same ? { sameNumber: same } : {}), ...(pay ? { pay } : {}) };
     });
 
   /* Matériel remis. */
