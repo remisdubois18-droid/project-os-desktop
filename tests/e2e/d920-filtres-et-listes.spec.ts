@@ -67,7 +67,9 @@ test('conditions, vue gardée avec son filtre, et la liste de tous les projets',
   const salon = await make(idees, 'carte', 'Visiter un salon', { echeance: addDays(today, 6) });
   await rubrique(page, 'Toutes les tâches');
   const main = page.locator('main');
-  await main.getByRole('radio', { name: 'Liste' }).check({ force: true });
+  // Par son étiquette : le clic attend que la page, qui vient de s'ouvrir, soit en place.
+  await main.locator('label', { has: page.getByRole('radio', { name: 'Liste' }) }).click();
+  await expect(main.getByRole('radio', { name: 'Liste' })).toBeChecked();
   const ligne = (i: Lite) => main.locator(`tr[data-item-id="${i.id}"]`);
   const titres = main.locator('tr[data-item-id] .list-title');
   await expect(titres).toHaveCount(4);
@@ -111,7 +113,8 @@ test('conditions, vue gardée avec son filtre, et la liste de tous les projets',
   await expect(main.locator('.kanban-card')).toHaveCount(1);
   await main.getByRole('button', { name: 'Tout montrer' }).click();
   await expect(main.locator('.kanban-card')).toHaveCount(4);
-  await main.getByRole('radio', { name: 'Liste' }).check({ force: true });
+  await main.locator('label', { has: page.getByRole('radio', { name: 'Liste' }) }).click();
+  await expect(main.getByRole('radio', { name: 'Liste' })).toBeChecked();
   await main.getByTestId('list-views').getByRole('button', { name: 'Salons' }).click();
   await expect(titres).toHaveCount(1);
   await expect(main.locator('.list-group-name')).toContainText('IDEE');
