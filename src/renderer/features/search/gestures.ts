@@ -166,7 +166,7 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Clôturer le projet', words: 'cloturer cloture fermer terminer fin projet bilan clore archiver', tab: hasTab('sheet') },
   { label: 'Archiver ou supprimer le projet', words: 'archiver supprimer effacer retirer corbeille clore', tab: hasTab('sheet') },
   { label: 'Voir l’historique du projet', words: 'historique journal modifie qui quand trace', tab: hasTab('history') },
-  { label: 'Reprendre un ancien texte', words: 'reprendre retrouver texte ce efface perdu description note reunion compte rendu avant version precedent historique annuler', tab: hasTab('history') },
+  { label: 'Reprendre un ancien texte', words: 'reprendre retrouver texte ce efface perdu description note reunion compte rendu avant version precedent historique annuler', tab: hasTab('history'), since: '0.10.12' },
   { label: 'Restaurer un élément supprimé', words: 'restaurer supprime corbeille efface recuperer', tab: hasTab('tab:trash') },
   { label: 'Imprimer ou exporter le planning', words: 'imprimer impression papier pdf excel ms project gantt frise', tab: viewIn('planning') },
   { label: 'Imprimer ou exporter le tableau de bord', words: 'imprimer impression papier pdf excel projet synthese', tab: hasTab('cockpit') },
@@ -210,9 +210,9 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Disposer automatiquement un schéma', words: 'disposer automatiquement ranger aligner schema procedure fleche', tab: hasTab('tab:diagrams'), since: '0.10.11' },
   { label: 'Importer dans ce projet', words: 'importer import excel csv tableur fichier', tab: hasTab('tab:imports') },
   // Fonctions de la 0.10.12.
-  { label: 'Accueillir des invités avec un téléphone', words: 'accueil accueillir telephone mobile invite arrivee cocher porte accompagnant evenement', tab: hasTab('tab:guests'), space: 'guests' },
-  { label: 'Réunir plusieurs enregistrements d’une réunion', words: 'reunir enregistrement son transcription texte parle compte rendu plusieurs partie', tab: hasTab('tab:meetings'), space: 'meetings' },
-  { label: 'Écrire un compte rendu en PDF', words: 'compte rendu pdf reunion exporter enregistrer envoyer', tab: hasTab('tab:meetings'), space: 'meetings' },
+  { label: 'Accueillir des invités avec un téléphone', words: 'accueil accueillir telephone mobile invite arrivee cocher porte accompagnant evenement', tab: hasTab('tab:guests'), space: 'guests', since: '0.10.12' },
+  { label: 'Réunir plusieurs enregistrements d’une réunion', words: 'reunir enregistrement son transcription texte parle compte rendu plusieurs partie', tab: hasTab('tab:meetings'), space: 'meetings', since: '0.10.12' },
+  { label: 'Écrire un compte rendu en PDF', words: 'compte rendu pdf reunion exporter enregistrer envoyer', tab: hasTab('tab:meetings'), space: 'meetings', since: '0.10.12' },
 ];
 
 /** Geste d'un projet qui ouvre une fenêtre et non une rubrique : seulement dans le projet affiché, quand la personne peut changer sa méthode. */
@@ -262,7 +262,7 @@ export const APP_GESTURES: readonly AppGesture[] = [
   { label: 'Importer un fichier (Excel, MS Project)', words: 'importer import excel csv ms project mpp tableur', entry: 'imports' },
   { label: 'Travailler en équipe : créer ou rejoindre', words: 'equipe creer rejoindre inviter code recu membre collegue plusieurs travailler ensemble', entry: 'team' },
   { label: 'Partager un projet avec l’équipe', words: 'partager ouvrir acces collegue inviter ensemble', entry: 'team' },
-  { label: 'Vérifier que deux ordinateurs montrent la même chose', words: 'ecart difference different ordinateur compare comparer relire envoi equipe collegue pas pareil', entry: 'team' },
+  { label: 'Vérifier que deux ordinateurs montrent la même chose', words: 'ecart difference different ordinateur compare comparer relire envoi equipe collegue pas pareil', entry: 'team', since: '0.10.12' },
   { label: 'Partager un projet par fichier', words: 'partager envoyer echanger fichier poste copie', entry: 'sharing' },
   { label: 'Voir toutes les réunions', words: 'reunions toutes agenda calendrier', entry: 'shell:meetings' },
   { label: 'Voir mon travail du jour', words: 'mon travail jour aujourd hui taches retard bloque echeance delai semaine', entry: 'shell:my-work' },
@@ -295,6 +295,9 @@ export const APP_GESTURES: readonly AppGesture[] = [
   { label: 'Voir tous mes éléments ouverts', words: 'tous mes elements ouverts nom tache incident anomalie exigence', entry: 'shell:my-work' },
   { label: 'Exporter les données', words: 'exporter donnees extraction tout sortir json archive', entry: 'backup' },
   { label: 'Choisir combien de temps garder les projets', words: 'duree conservation garder effacer rgpd cloture', entry: 'conservation' },
+  { label: 'Choisir combien de temps garder les données d’un projet qui dure', words: 'duree conservation invite reponse courriel envoi question ancien effacer rgpd', entry: 'conservation', since: '0.10.12' },
+  { label: 'Remplir la fiche du registre des traitements', words: 'registre traitement rgpd fiche word delegue protection donnees cnil', entry: 'conservation', since: '0.10.12' },
+  { label: 'Garder ou retirer le lieu des photos', words: 'photo lieu gps position prise vue image geolocalisation', entry: 'conservation' },
   { label: 'Voir qui a changé quoi', words: 'journal trace historique audit modification qui quand', entry: 'journal' },
   { label: 'Tout ce qui concerne une personne', words: 'tout ce qui la concerne personne rgpd donnees droit acces', entry: 'people' },
   { label: 'Voir l’état des connexions', words: 'etat connexion enregistrer panne surveiller reconnecter agenda', entry: 'connectors' },
