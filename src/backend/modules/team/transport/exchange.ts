@@ -151,6 +151,11 @@ export class TeamExchange {
   private problem: TeamExchangeView['problem'] = null;
   private failures = 0;
   private lastOkAt: string | null = null;
+  /** Ce que les ordinateurs montrent, comparé (D-1360) ; `null` : pas d'équipe. */
+  get same(): TeamLedger['same'] | null {
+    return this.who?.ledger.same ?? null;
+  }
+
   /** Dernier échange depuis l'ouverture qui n'a rien laissé en attente. */
   private heard: string | null = null;
   private noted = 0;

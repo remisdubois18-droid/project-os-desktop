@@ -3,8 +3,9 @@ import { readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SILENT_MS, teamHealth } from '../../src/backend/modules/team/transport/health';
+import { teamExchangeOf } from '../../src/backend/modules/team/transport/exchange';
 import type { TeamHealthView, TeamMemberView } from '../../src/core/contracts/api/team';
-import { ana, dossier, equipeAssemblee, membre, passage, projetPartage, soi, tour } from '../helpers/equipe-assemblee';
+import { ana, dossier, equipeAssemblee, membre, passage, projetPartage, soi, tour, type Ordinateur } from '../helpers/equipe-assemblee';
 
 describe('dans une équipe', () => {
   equipeAssemblee();
@@ -31,9 +32,31 @@ describe('dans une équipe', () => {
     await tour(bo, ana);
     const autres = async () => (await ana.call('team.health', { measure: false })).devices.filter((d) => d.otherVersionAt !== null).map((d) => d.memberName);
     expect(await autres()).toEqual([]);
-    // Ana passe à une version qui range une chose de plus.
+    // Bo n'a jamais dit sa version : Project OS y est d'avant la 0.10.12 (D-1361). Et Ana passe à une version qui range une chose de plus.
+    (teamExchangeOf(ana.s, ana.app.settings).same!.seen().versions as Map<string, string | null>).set(soi(bo).device_id, null);
     ana.s.db.run("INSERT INTO _migrations (id, module, description, applied_at, app_version) VALUES ('zz.essai', 'essai', 'essai', ?, '0')", ana.s.now());
     expect(await autres()).toEqual(['Bo']);
+    expect((await ana.call('team.health', { measure: false })).devices.find((d) => !d.here)).toMatchObject({ version: null, update: 'there' });
+  });
+
+  it('dit la version de chacun, et qui doit mettre à jour (D-1361)', async () => {
+    const { bo } = await projetPartage();
+    const chez = async () => (await ana.call('team.health', { measure: false })).devices.map((d) => [d.memberName, d.version, d.update]);
+    await tour(ana);
+    expect(await chez()).toEqual(expect.arrayContaining([['Ana', '0.0.0-test', null], ['Bo', '0.0.0-test', null]]));
+    const rouvre = async (o: Ordinateur, version: string) => {
+      o.version = version;
+      await o.call('workspace.close');
+      await o.demarre(false);
+    };
+    await rouvre(ana, '0.10.13');
+    await rouvre(bo, '0.10.12');
+    await tour(bo, ana);
+    expect(await chez()).toEqual([['Bo', '0.10.12', 'there'], ['Ana', '0.10.13', null]]);
+    // Bo met à jour, plus loin qu'Ana.
+    await rouvre(bo, '0.11.0');
+    await tour(bo, ana);
+    expect(await chez()).toEqual([['Bo', '0.11.0', 'here'], ['Ana', '0.10.13', null]]);
   });
 
   it('réservé aux administrateurs', async () => {
@@ -66,7 +89,7 @@ describe('ordinateurs muets', () => {
   const jour = 24 * 3600_000;
   const personne = (name: string, plus: Partial<TeamMemberView['devices'][number]>) => ({ id: name, name, devices: [{ id: `poste-${name}`, label: 'Portable', here: false, addedAt: ilYa(90 * jour), lastSeenAt: ilYa(jour), ...plus }] }) as unknown as TeamMemberView;
   const etat = { listDevices: () => [], listMembers: () => [] };
-  const vu = (...members: TeamMemberView[]): TeamHealthView => teamHealth({ members }, etat, { place: 'folder', weights: { at: ilYa(0), of: new Map([['poste-Zoé', { total: 10, files: 4 }], ['inconnu', { total: 7, files: 0 }]]) }, damaged: new Set(), rereadAt: null, expected: 2 }, NOW);
+  const vu = (...members: TeamMemberView[]): TeamHealthView => teamHealth({ members }, etat, { place: 'folder', weights: { at: ilYa(0), of: new Map([['poste-Zoé', { total: 10, files: 4 }], ['inconnu', { total: 7, files: 0 }]]) }, damaged: new Set(), rereadAt: null, expected: 2 }, NOW, new Map(), { here: '0.10.12', versions: new Map(), compared: new Map(), differences: [] });
 
   it('muet, jamais vu, tout neuf, celui d’ici', () => {
     const h = vu(

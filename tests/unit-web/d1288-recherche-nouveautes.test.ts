@@ -26,7 +26,7 @@ const project: CurrentProjectNav = {
     { key: 'risques', label: 'Risques et décisions', tabs: [tab('tab:raid', 'RAID'), tab('tab:decisions', 'Registre des décisions')] },
     { key: 'budget', label: 'Budget et achats', tabs: [tab('tab:finance', 'Budget'), tab('tab:procurement', 'Marchés et achats')] },
     { key: 'documents', label: 'Documents', tabs: [tab('tab:documents', 'Documents'), tab('tab:diagrams', 'Schémas'), tab('tab:forms', 'Formulaires'), tab('tab:surveys', 'Sondages')] },
-    { key: 'fiche', label: 'Fiche projet', tabs: [tab('sheet', 'Fiche projet'), tab('tab:flows', 'Automatismes'), tab('tab:trash', 'Éléments supprimés')] },
+    { key: 'fiche', label: 'Fiche projet', tabs: [tab('sheet', 'Fiche projet'), tab('history', 'Historique'), tab('tab:flows', 'Automatismes'), tab('tab:trash', 'Éléments supprimés')] },
   ],
 };
 const entries = [...SHELL_ENTRIES, ...workspaceSections()].map((e) => ({ key: e.key, label: e.label }));
@@ -57,6 +57,9 @@ describe('D-1288 : la recherche connaît les nouveautés', () => {
     ['vue enregistrée', 'Garder une vue enregistrée de la liste'],
     ['projet d’exemple', 'Ouvrir un projet d’exemple'],
     ['emporter ma journée', 'Emporter ma journée sur un téléphone'],
+    ['reprendre ce texte', 'Reprendre un ancien texte'],
+    ['relire les envois', 'Vérifier que deux ordinateurs montrent la même chose'],
+    ['partager avec l’équipe', 'Partager un projet avec l’équipe'],
   ])('« %s » propose « %s » parmi les trois premiers', (words, label) => {
     expect(exact(words).slice(0, 3).map((g) => g.label)).toContain(label);
   });

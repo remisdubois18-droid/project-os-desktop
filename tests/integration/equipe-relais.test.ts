@@ -12,7 +12,7 @@ import { FolderTransport } from '../../src/backend/modules/team/transport/folder
 import { teamScopeKey, type TeamHeads } from '../../src/core/contracts/team';
 import { formatHlc } from '../../src/core/team/hlc';
 import { admet, ana, dossier, equipeAssemblee, membre, ordinateur, passage, projetPartage, soi, tour, type Ordinateur } from '../helpers/equipe-assemblee';
-import { attente, cle, copie, depose, depot, dernier, donne, efface, etat, exemplaire, exemplaires, force, id, moi, noms, profils, remet, scelle, signal, suite, TEAM, tours, trois } from '../helpers/equipe-lots';
+import { attente, cle, copie, depose, depot, dernier, donne, efface, etat, exemplaire, exemplaires, fiches, force, id, moi, noms, profils, remet, scelle, signal, suite, TEAM, tours, trois } from '../helpers/equipe-lots';
 
 equipeAssemblee();
 const TEMPS = { ...BOOK_TIMES };
@@ -168,7 +168,8 @@ describe('un envoi lu par un seul ordinateur', () => {
     expect(await exemplaires(ana)).toContain(name);
     const lit = vi.spyOn(FolderTransport.prototype, 'getBlob');
     await passage(ana);
-    expect(lit.mock.calls.length).toBeLessThan(3);
+    const comparaisons = fiches();
+    expect(lit.mock.calls.filter(([{ name: lu }]) => !comparaisons.has(lu)).length).toBeLessThan(3);
     lit.mockRestore();
     // Une fois reçus pour de bon, les exemplaires d'ici partent.
     await force(ana, [[]], cle(ana));

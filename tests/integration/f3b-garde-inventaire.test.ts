@@ -583,6 +583,8 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'team.setAccess',
   'team.setMemberAccess',
   'team.exchangeNow',
+  // D-1360 : rejuge ce que ce poste a déjà reçu, sans rien envoyer ni effacer.
+  'team.readAgain',
   'team.movePlace',
   'team.here',
   // D-618 : « C'est vu », noté sur ce poste seulement.

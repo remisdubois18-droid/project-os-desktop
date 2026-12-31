@@ -360,6 +360,8 @@ export interface FeatureModule {
   itemFieldMarks?: ItemFieldMarks[];
   /** Qui d'autre a ouvert cet élément (D-1205), sous le titre de l'écran qui le montre. */
   openedBy?: (ctx: OpenedByContext) => ReactNode;
+  /** Partage d'un projet, dans l'en-tête de sa page (D-1363). */
+  projectSharing?: (project: Project) => ReactNode;
   /** Actions dans la barre des vues de la méthode (export des vues, FMT-2). */
   viewActions?: ViewAction[];
   /** Panneaux dans l'écran d'une réunion (enregistrement, R-31). */
