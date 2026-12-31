@@ -46,6 +46,8 @@
  *   ordinaire n'en est pas une (relance 3) : pluriel, liste numérotée après un point, nombre décimal, « Montant : 1 200 ».
  */
 import { foldText, normalizeLabel } from '../domain/text';
+import { givenNamesOf, lettersCount, NAME_PARTICLES, surnamesOf } from './anonymize-names';
+import { nameLinks, type UnclearName } from './anonymize-question';
 import { looksSecret, saidHits, shapeHits, type SaidValue } from './anonymize-shapes';
 import { GAP, readSigns } from './anonymize-signs';
 import { extractJsonObject } from './assistants';
@@ -87,6 +89,8 @@ export interface MaskOptions {
   from?: number;
   /** Portée des échanges rappelés (texte composé) : toute valeur de `said` y est masquée, même un mot ordinaire ou un montant (D-845). */
   recalled?: readonly [number, number] | null;
+  /** Début de la question de la personne (texte composé) : un nom seul y reçoit l'étiquette de la seule personne qu'il désigne (D-1487). */
+  question?: number | undefined;
 }
 
 /** Une étiquette posée, dans l'ordre du texte, avec l'écriture exacte qu'elle remplace (jamais gardée ni envoyée). */
@@ -111,6 +115,8 @@ export interface TextMask {
   spans: readonly MaskSpan[];
   /** Nombre d'étiquettes distinctes posées, par genre. */
   counts: Record<MaskKind, number>;
+  /** Noms seuls de la question que rien ne relie à une seule personne (D-1487), tels qu'écrits. */
+  unclear: readonly UnclearName[];
 }
 
 const PREFIX: Readonly<Record<MaskKind, string>> = { person: 'Personne', email: 'Courriel', phone: 'Téléphone', amount: 'Montant', address: 'Adresse', iban: 'IBAN', identifier: 'Identifiant', health: 'Santé', secret: 'Secret', word: 'Masqué' };
@@ -537,51 +543,6 @@ function outsideGuards(text: string, h: Hit, guarded: readonly [number, number][
     if (piece) out.push(piece);
   }
   return out;
-}
-
-const lettersCount = (s: string) => (s.match(/\p{L}/gu) ?? []).length;
-
-/**
- * Nom de famille d'une écriture connue de plusieurs mots (décision de l'orchestrateur, relance 3) : la partie avant la
- * virgule (« Martin, Jean ») ; sinon les mots tout en capitales (« MARTIN Jean ») ; sinon — aucune autre supposition —
- * ce qui suit le premier mot (« de La Tour ») et le dernier mot (« Tour »). « Martin Jean » écrit sans marque fait donc
- * prendre « Jean » pour le nom de famille (limite écrite au guide). Une écriture d'un seul mot n'a pas de nom de
- * famille distinct.
- */
-function surnamesOf(name: string): string[] {
-  const trimmed = name.trim();
-  const comma = trimmed.indexOf(',');
-  if (comma > 0 && trimmed.slice(comma + 1).trim()) return [trimmed.slice(0, comma)];
-  const words = trimmed.split(/\s+/).filter(Boolean);
-  if (words.length < 2) return [];
-  const upper = words.filter((w) => lettersCount(w) >= 2 && w === w.toUpperCase() && w !== w.toLowerCase());
-  if (upper.length > 0 && upper.length < words.length) return [upper.join(' ')];
-  return [words.slice(1).join(' '), words[words.length - 1]!];
-}
-
-/** Particules d'un nom, jamais masquées seules (« de », « van », « della »…). */
-const NAME_PARTICLES = new Set(['de', 'du', 'des', 'd', 'l', 'la', 'le', 'les', 'van', 'von', 'der', 'den', 'ten', 'ter', 'da', 'di', 'do', 'dos', 'das', 'del', 'della', 'dello', 'degli', 'el', 'al', 'ben', 'bin', 'bint', 'ibn', 'mac', 'mc', 'o', 'y', 'e', 'et']);
-
-/**
- * Prénom d'une écriture connue de plusieurs mots (D-344, constat SEC-08 de l'audit) : ce qui n'est pas le nom de
- * famille de `surnamesOf`. Écriture marquée (virgule, capitales) : les autres mots ; sinon le **premier mot** (« Jean »
- * de « Jean Martin », « Marie-Claire » de « Marie-Claire de La Tour », et « Martin » de « Martin Jean » écrit nom avant
- * prénom sans marque : ainsi les deux mots d'un nom connu sont masqués seuls, quel que soit l'ordre). Chaque partie
- * d'un prénom composé compte aussi (« Claire » de « Marie-Claire »).
- */
-function givenNamesOf(name: string): string[] {
-  const trimmed = name.trim();
-  const comma = trimmed.indexOf(',');
-  let given: string[];
-  if (comma > 0 && trimmed.slice(comma + 1).trim()) given = trimmed.slice(comma + 1).trim().split(/\s+/);
-  else {
-    const words = trimmed.split(/\s+/).filter(Boolean);
-    if (words.length < 2) return [];
-    const upper = words.filter((w) => lettersCount(w) >= 2 && w === w.toUpperCase() && w !== w.toLowerCase());
-    given = upper.length > 0 && upper.length < words.length ? words.filter((w) => !upper.includes(w)) : [words[0]!];
-  }
-  const parts = given.flatMap((w) => [w, ...w.split(/[-'’]/)]);
-  return [...new Set([given.join(' '), ...parts])];
 }
 
 /**
@@ -1151,12 +1112,15 @@ export function maskText(raw: string, known: KnownData, options: MaskOptions = {
     ...[...hidden, ...patterns, ...named, ...said].filter((h) => h.start >= from && h.start < h.end).flatMap((h) => outsideGuards(text, h, guarded, guardEnds)),
   ]
     .sort((a, b) => a.start - b.start || b.end - a.end);
+  const asked = options.question === undefined ? null : nameLinks(text, signs.read(options.question), hits, people, known.people.length, known.wholeNames ?? []);
 
   const table = new Map<string, string>();
   const labels = new Map<string, string>();
   const counts = zeroCounts();
   const rank: Record<MaskKind, number> = { ...highest };
   const spans: MaskSpan[] = [];
+  /** Noms seuls de la question déjà reliés : leur autre étiquette se dit une fois. */
+  const linked = new Set<string>();
   let out = '';
   let at = 0;
   /** Fin, dans le texte composé, de ce qui est déjà écrit dans `out`. */
@@ -1171,6 +1135,10 @@ export function maskText(raw: string, known: KnownData, options: MaskOptions = {
       for (let k = n + 1; h && k < hits.length && hits[k]!.start <= h.start; k += 1) if (hits[k]!.start >= at && hits[k]!.end >= h.end) h = null;
     }
     if (!h) continue;
+    const link = asked?.at(h) ?? null;
+    const also = link && !linked.has(h.key) ? labels.get(`person|${h.key}`) : undefined;
+    if (link) linked.add(h.key);
+    if (link) h = { ...h, ...link };
     const id = `${h.kind}|${h.key}`;
     let label = labels.get(id);
     if (!label) {
@@ -1183,11 +1151,12 @@ export function maskText(raw: string, known: KnownData, options: MaskOptions = {
     const start = signs.start(h.start);
     const end = signs.end(h.end);
     spans.push({ label, original: composed.slice(start, end), start, end });
-    out += composed.slice(sent, start) + label;
+    // Le même mot est masqué à part dans les données : l'IA doit savoir que les deux étiquettes parlent de la même personne.
+    out += composed.slice(sent, start) + label + (also && also !== label ? ` (écrit aussi ${also})` : '');
     sent = end;
     at = h.end;
   }
-  return { text: out + composed.slice(sent), table, literals, nearLiterals: new Set(nearLabels(text, straddles(patterns)).map((n) => n.key)), spans, counts };
+  return { text: out + composed.slice(sent), table, literals, nearLiterals: new Set(nearLabels(text, straddles(patterns)).map((n) => n.key)), spans, counts, unclear: asked?.unclear(spans.map((x) => ({ start: signs.read(x.start), end: signs.read(x.end) }))) ?? [] };
 }
 
 /**

@@ -591,7 +591,7 @@ export function ReminderCenter() {
   const clashCount = clashes.data?.length ?? 0;
   const changes = useConnectionChanges();
   const autoStops = useAutoStops();
-  const changeCount = (changes.data?.length ?? 0) + autoStops.length;
+  const changeCount = (changes.data?.length ?? 0) + autoStops.stopped.length + autoStops.unsure.length;
   const supplierNews = useSupplierChanges();
   const supplierCount = supplierNews.data?.changes.length ?? 0;
   const steps = useRunsheetSteps(2);

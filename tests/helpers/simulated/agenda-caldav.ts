@@ -29,6 +29,8 @@ export interface AgendaCaldav {
     wellKnown: string | null;
     /** Réponse donnée à toute demande identifiée (403, 429…). */
     status: number | null;
+    /** `gone` : agenda supprimé, les autres restent ; `full` : trop d'événements pour ce serveur. */
+    lost: 'gone' | 'full' | null;
     /** Ressource en série : texte rendu quand la demande développe les occurrences. */
     expanded: Map<string, string>;
   };
@@ -53,7 +55,7 @@ export async function startAgendaCaldav(): Promise<AgendaCaldav> {
   const calendar = '/dav/calendars/camille/projets/';
   let n = 0;
   const sim = { calendar, username: 'camille', password: 'motdepasse-essai', resources: new Map(), log: [] } as unknown as AgendaCaldav;
-  sim.options = { cutWrite: null, beforeWrite: null, truncate: false, readOnly: false, putWithoutEtag: false, wellKnown: null, status: null, expanded: new Map() };
+  sim.options = { cutWrite: null, beforeWrite: null, truncate: false, readOnly: false, putWithoutEtag: false, wellKnown: null, status: null, lost: null, expanded: new Map() };
   sim.put = (name, text) => {
     const path = name.startsWith('/') ? name : `${calendar}${name}`;
     sim.resources.set(path, { text, etag: `"r${++n}"` });
@@ -79,10 +81,11 @@ export async function startAgendaCaldav(): Promise<AgendaCaldav> {
     if (method === 'PROPFIND') {
       if (path === '/dav/') return multi([part('/dav/', '<d:resourcetype><d:collection/></d:resourcetype><d:current-user-principal><d:href>/dav/principals/camille/</d:href></d:current-user-principal>')]);
       if (path === '/dav/principals/camille/') return multi([part(path, '<cal:calendar-home-set><d:href>/dav/calendars/camille/</d:href></cal:calendar-home-set>')]);
-      if (path === '/dav/calendars/camille/') return multi([part(path, '<d:resourcetype><d:collection/></d:resourcetype>'), calendarPart(calendar, 'Projets &amp; réunions', 'VEVENT'), calendarPart('/dav/calendars/camille/taches/', 'Tâches', 'VTODO')]);
+      if (path === '/dav/calendars/camille/') return multi([part(path, '<d:resourcetype><d:collection/></d:resourcetype>'), ...(sim.options.lost === 'gone' ? [] : [calendarPart(calendar, 'Projets &amp; réunions', 'VEVENT')]), calendarPart('/dav/calendars/camille/taches/', 'Tâches', 'VTODO')]);
       if (path === calendar) return multi([calendarPart(calendar, 'Projets &amp; réunions', 'VEVENT')]);
       return end(404);
     }
+    if (method === 'REPORT' && sim.options.lost) return sim.options.lost === 'gone' ? end(404) : multi([`<d:response><d:href>${path}</d:href><d:status>HTTP/1.1 507 Insufficient Storage</d:status></d:response>`]);
     if (method === 'REPORT' && path === calendar) {
       const range = /time-range start="(\d{8})\w+" end="(\d{8})/.exec(body)!;
       const expand = body.includes('expand');

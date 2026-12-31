@@ -66,6 +66,8 @@ const optionsSchema = z.strictObject({
   models: z.array(modelEntrySchema).max(500).optional(),
   /** Transcription : modèle dont le service a refusé la réponse avec les heures (D-1255). */
   untimedModel: z.string().trim().max(200).optional(),
+  /** Modèle exécuté ailleurs que sur ce poste : hôte dit par le logiciel du poste (D-1485). Écrit par le test ou l'envoi, jamais par l'écran. */
+  runsAt: z.string().trim().max(200).optional(),
 });
 export type ProviderOptions = z.infer<typeof optionsSchema>;
 

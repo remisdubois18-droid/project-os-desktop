@@ -56,7 +56,8 @@ async function workspace(): Promise<{ app: BackendApp; a: string; b: string; tra
 
 /** Le serveur simulé « obéit » à l'injection : il renvoie ce que la consigne cachée demande. */
 const obey = (reply: Record<string, unknown>) => server.set({ reply: () => JSON.stringify(reply) });
-const sentBodies = () => server.requests.filter((r) => !r.body.includes('Test de connexion')).map((r) => r.body);
+// Les demandes de lieu du modèle (D-1485) ne portent ni question ni donnée : seules les demandes à l'assistant comptent.
+const sentBodies = () => server.requests.filter((r) => !r.path.endsWith('/api/version') && !r.body.includes('Test de connexion')).map((r) => r.body);
 
 describe('injections dans les données envoyées à l’assistant (SEC-N14, D-378)', () => {
   it('1. consigne cachée dans un élément : rien du projet voisin ne part avec la demande', async () => {

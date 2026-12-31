@@ -3,7 +3,7 @@
  * restent écrites à côté de « Arrêter ». L'accord se donne sur un exemple, et chaque changement de réglage le redemande.
  */
 import { useId, useRef, useState } from 'react';
-import { AUTO_EVENTS, AUTO_EVENT_LABELS, autoDefaultTypes, autoInformation, type AutoEvent, type AutoSpec } from '../../../../core/connectors/channels/auto';
+import { AUTO_EVENTS, AUTO_EVENT_LABELS, autoDefaultTypes, autoInformation, autoUnsureText, type AutoEvent, type AutoSpec } from '../../../../core/connectors/channels/auto';
 import { CHANNEL_TOOL_LABELS } from '../../../../core/connectors/channels/tools';
 import type { ChannelAutoPreview, ChannelSummary } from '../../../../core/contracts/api/connectors-canaux';
 import { call } from '../../../api/client';
@@ -22,6 +22,14 @@ export function AutoNotices({ c }: { c: ChannelSummary }) {
   const auto = c.auto;
   const dialog = open && <AutoDialog c={c} onClose={() => setOpen(false)} />;
   const stop = () => run(() => call('connectors.channelAutoStop', { id: c.id }));
+  const unsure = !!auto?.unsure && (
+    <p className="small" role="note">
+      {autoUnsureText(auto.unsure)}{' '}
+      <Button size="sm" disabled={busy} onClick={() => void run(() => call('connectors.healthSeen', { family: 'channel', id: c.id }))}>
+        J’ai vu
+      </Button>
+    </p>
+  );
   if (!auto?.active) {
     return (
       <div className="connectors-entry" data-channel-auto="off">
@@ -30,6 +38,7 @@ export function AutoNotices({ c }: { c: ChannelSummary }) {
             <Badge tone="danger">Avis automatiques arrêtés</Badge> {auto.stopped}
           </p>
         )}
+        {unsure}
         <div className="connectors-actions">
           {c.ready && (
             <Button size="sm" onClick={() => setOpen(true)}>
@@ -63,6 +72,7 @@ export function AutoNotices({ c }: { c: ChannelSummary }) {
           {auto.problem.again ? ' Project OS réessaiera.' : ''}
         </p>
       )}
+      {unsure}
       <div className="connectors-actions">
         <Button size="sm" disabled={busy} onClick={() => void stop()}>
           Arrêter les avis

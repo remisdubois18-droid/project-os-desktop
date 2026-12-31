@@ -13,6 +13,7 @@ import type { PeopleState } from '../../../core/contracts/api/people';
 import { directoryOf, personResolver, type PeopleDirectory } from '../../../core/people';
 import { assertNoListedWord, assertOnlineAllowed, alwaysMasked } from './project-rules';
 import { announcedValues, civilityNames, maskCounts, maskNotices, maskText, sourcePartsOf, unmaskReply, unmaskReplyChecked, unmaskText, writtenIn, maskKindOf, type KnownData, type MaskKind, type SourcePart, type TextMask } from '../../../core/providers/anonymize';
+import type { UnclearName } from '../../../core/providers/anonymize-question';
 import type { SaidValue } from '../../../core/providers/anonymize-shapes';
 import { readSigns } from '../../../core/providers/anonymize-signs';
 import { isPeopleList, isPeopleText, labelWords, moneyValues, namesOf, namesWritten, peopleWritten, titleNames } from '../../../core/providers/known-fields';
@@ -188,6 +189,8 @@ export interface MaskedForSend {
   counts: { label: string; count: number }[];
   /** Ce qui a été masqué, tel qu'écrit : à garder en mémoire le temps de la conversation, jamais ailleurs (D-845). */
   said: SaidValue[];
+  /** Noms seuls de la question que rien ne relie à une seule personne (D-1487). */
+  unclear: readonly UnclearName[];
   /** Retraduit la réponse brute de l'assistant (JSON ou texte simple), mention d'étiquette inconnue comprise. */
   restore(reply: string): string;
   /** Retraduit un texte simple (partie du texte envoyé, par exemple). */
@@ -233,6 +236,12 @@ function questionStart(text: string): number {
   return m ? m.index + m[0].length : 0;
 }
 
+/** Début de la question qui suit les données, les comptages ou les échanges ; `undefined` : aucune question. Une donnée ne peut pas écrire ces balises. */
+function askedFrom(text: string): number | undefined {
+  const m = /<\/(?:donnees|comptages|echanges)-[0-9A-Za-z]+>\nQuestion : /.exec(text);
+  return m ? m.index + m[0].length : undefined;
+}
+
 /** Portée des échanges rappelés dans un texte composé ; `null` sans échange. */
 function recalledSpan(text: string): [number, number] | null {
   const open = /<echanges-([0-9A-Za-z]+)>/.exec(text);
@@ -258,13 +267,14 @@ function saidBy(mask: TextMask): SaidValue[] {
 
 export function maskForSend(text: string, known: KnownData, protect: readonly string[] = [], scope: MaskScope = {}): MaskedForSend {
   const composed = text.normalize('NFC');
-  const mask: TextMask = maskText(composed, known, { protect: [...protect, ...delimiterTags(composed)], recalled: recalledSpan(composed), ...(scope.questionOnly ? { from: questionStart(composed) } : {}) });
+  const mask: TextMask = maskText(composed, known, { protect: [...protect, ...delimiterTags(composed)], recalled: recalledSpan(composed), ...(scope.questionOnly ? { from: questionStart(composed) } : { question: askedFrom(composed) }) });
   return {
     sources: (parts) => sourcePartsOf(mask, parts),
     text: mask.text,
     notices: maskNotices(mask),
     counts: maskCounts(mask),
     said: saidBy(mask),
+    unclear: mask.unclear,
     restore: (reply) => unmaskReply(reply, mask),
     restoreText: (t) => unmaskText(t, mask).text,
     restoreChecked: (t) => unmaskText(t, mask),
