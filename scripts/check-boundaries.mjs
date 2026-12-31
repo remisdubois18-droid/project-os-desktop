@@ -39,6 +39,8 @@ const DECLARED_EXCEPTIONS = [
   // documents (une seule lecture de chaque format, jamais recopiée).
   { from: 'backend/modules/search/attachment-text.ts', to: 'backend/modules/documents/readers.ts', names: ['readerFor'] },
   { from: 'backend/modules/search/attachment-text.ts', to: 'backend/modules/documents/adapters.ts', names: ['adapterFor'] },
+  // D-1570 : le texte d'un fichier donné à l'assistant se lit par les mêmes lecteurs de formats.
+  { from: 'backend/modules/drops/file-text.ts', to: 'backend/modules/documents/adapters.ts', names: ['adapterFor'] },
   // D-42 (SCR-E5b) : le module des réunions dérive le PDF d'une pièce jointe par le convertisseur facultatif du module des documents.
   { from: 'backend/modules/meetings/index.ts', to: 'backend/modules/documents/conversions.ts', names: ['PreviewStore', 'deriveSlideDeckPdf'] },
   // Mandat D-288, B-4 (L2bis-D4, D10) : une pièce PDF ou image jointe à la réunion est projetée avec le contrôle unique de la visionneuse des

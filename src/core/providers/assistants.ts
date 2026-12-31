@@ -3,8 +3,8 @@
  * et en tire des **propositions** (jamais une écriture de l'état officiel) ; un humain les valide ou les rejette par
  * le mécanisme du noyau (`proposals.accept`, `proposals.reject`). Le produit reste complet sans assistant.
  *
- * Premier assistant : « Réunion — actions » : propositions d'actions à partir d'un compte rendu **saisi ou collé** par
- * l'utilisateur. Les données envoyées sont exactement ce texte, une date (celle de la réunion choisie, sinon celle du jour) et les
+ * Premier assistant : « Réunion — actions » : propositions d'actions à partir d'un texte **saisi, collé ou repris d'un fichier** par
+ * l'utilisateur (compte rendu, courriel, document ; D-1570). Les données envoyées sont exactement ce texte, une date (celle de la réunion choisie, sinon celle du jour) et les
  * consignes ci-dessous, montrés avant l'envoi.
  */
 import { isIsoDate } from '../domain/dates';
@@ -36,9 +36,9 @@ export const ASSISTANTS: readonly AssistantDefinition[] = [
     kind: 'meeting-actions',
     label: 'Réunion — actions',
     description:
-      'Propose, point par point, des actions, décisions, réserves et questions à partir d’un compte rendu : chacune est une proposition à valider, corriger ou écarter ; ce qui n’a pas été décidé arrive « à confirmer » ; rien n’est créé sans vous.',
+      'Propose, point par point, des actions, décisions, réserves et questions à partir d’un compte rendu, d’un courriel ou de tout autre texte : chacune est une proposition à valider, corriger ou écarter ; ce qui n’a pas été décidé arrive « à confirmer » ; rien n’est créé sans vous.',
     dataSent: [
-      'le texte du compte rendu que vous saisissez ou collez, ou la transcription que vous choisissez',
+      'le texte que vous saisissez, collez ou reprenez d’un fichier (compte rendu, courriel, document), ou la transcription que vous choisissez',
       MEETING_DATE_SENT,
       'des consignes fixes (ci-dessous), sans aucune autre donnée du projet',
     ],
@@ -513,12 +513,13 @@ export function parseMeetingActions(text: string, types: ObjectTypeDef | NatureT
     const claimed = excerpt;
     let citation: ProposedAction['citation'];
     if (source) {
-      const start = excerpt ? source.text.indexOf(excerpt) : -1;
-      if (start < 0) {
+      const found = excerpt ? findQuote(source.text, excerpt) : null;
+      if (!found) {
         warn(`« ${title} » : citation ${excerpt ? 'non retrouvée mot pour mot dans la partie envoyée, retirée' : 'absente'} ; vérifiez la justification avant de valider.`, { code: excerpt ? 'citation-retiree' : 'citation-absente', part, item: i + 1 });
         excerpt = null;
       } else {
-        citation = { part: source.part, start, end: start + excerpt!.length };
+        excerpt = found.quote;
+        citation = { part: source.part, start: found.start, end: found.start + found.quote.length };
       }
     }
     // Règles locales sur les lignes entières du texte envoyé qui portent la citation (une citation tronquée par l'assistant ne
@@ -540,6 +541,19 @@ export function parseMeetingActions(text: string, types: ObjectTypeDef | NatureT
     actions.push({ title, fields, excerpt, ...(citation ? { citation } : {}), ...typed });
   });
   return { actions, warnings, coded };
+}
+
+/**
+ * Passage cité, tel qu'il est écrit dans le texte. Seuls les blancs peuvent différer (D-1572) : un texte repris d'un PDF ou d'un courriel
+ * coupe ses lignes au milieu d'une phrase, que l'assistant recopie d'un trait.
+ */
+function findQuote(text: string, quote: string): { start: number; quote: string } | null {
+  const exact = text.indexOf(quote);
+  if (exact >= 0) return { start: exact, quote };
+  const words = quote.split(/\s+/u).filter(Boolean);
+  if (words.length < 2) return null;
+  const m = new RegExp(words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'), 'u').exec(text);
+  return m ? { start: m.index, quote: m[0] } : null;
 }
 
 /** Lignes entières du texte qui contiennent `start..end`. */

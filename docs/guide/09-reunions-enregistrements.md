@@ -496,7 +496,7 @@ Il faut d’abord un assistant activé dans **Services d’IA** (voir le [chapit
 texte à lui envoyer :
 
 - **Vos notes** : dans la rubrique **Assistant IA** du projet, choisissez la réunion dans **Réunion source (facultatif)**. Seules les
-  notes générales sont reprises : ajoutez celles des points dans **Compte rendu (texte envoyé)**.
+  notes générales sont reprises : ajoutez celles des points dans **Texte à lire par l’IA**.
 - **La transcription** : dans la réunion, allez au panneau **Transcription**. Sous le texte, utilisez **Extraire des actions
   (propositions à valider)**.
 

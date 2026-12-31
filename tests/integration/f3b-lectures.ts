@@ -187,6 +187,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'documents.viewVersion',
   'drop.inside',
   'drop.read',
+  'drop.text',
   'extensions.activity',
   'extensions.get',
   'extensions.inspect',

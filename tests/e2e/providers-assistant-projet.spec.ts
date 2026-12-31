@@ -81,7 +81,7 @@ test('assistant Projet : accord, question, aperçu, envoi, réponse en texte bru
     await consent.getByRole('button', { name: 'Activer', exact: true }).click();
     await expect(row).toContainText('Activée');
     await openTab();
-    await expect(page.getByLabel('Compte rendu (texte envoyé)')).toBeVisible();
+    await expect(page.getByLabel('Texte à lire par l’IA')).toBeVisible();
     await expect(page.locator('[data-project-assistant]')).toHaveCount(0);
     await rubrique(nav, 'Services d’IA');
     await row.getByRole('button', { name: 'Désactiver' }).click();
