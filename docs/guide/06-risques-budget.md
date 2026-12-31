@@ -181,6 +181,7 @@ La rubrique **RAID** ne contient pas que les risques. Elle réunit six sections 
 
 - **Sélection** montre les éléments ouverts, ou tous. À côté du titre d’une section, « 3 sur 4 » veut dire : trois montrés sur quatre.
 - **Tri** range par niveau de risque, par date ou par référence. Par niveau, les autres sections suivent la date.
+  Un clic sur un titre de colonne range ce seul tableau.
 - Un élément ne paraît que dans une seule section.
 - Une section sans aucun élément ne montre que son titre et son bouton.
 
@@ -284,6 +285,30 @@ Le contenu de l’ancienne ne change pas.
 
 Pour voir les décisions de **tous vos projets**, ouvrez la partie **Portefeuille**, groupe **Suivi commun**, puis
 **Registre des décisions**. Un filtre **Projet** s’ajoute.
+
+## Trier un tableau et agir sur ses lignes
+
+Les tableaux des risques, du RAID, des décisions, du budget et des personnes se rangent par leurs titres. Ceux du
+[portefeuille](07-portefeuille.md) aussi : vue d’ensemble, risques, demandes, priorités, mises en production et dépendances.
+
+- Cliquez sur un titre pour trier. Un montant ou un niveau commence par le plus grand.
+- Un deuxième clic inverse l’ordre. Un troisième rend l’ordre de départ.
+- **Maj** et un clic sur un autre titre ajoutent un tri, trois au plus : par responsable, puis par échéance.
+- Une ligne sans valeur reste à la fin.
+
+Un **clic droit** sur une ligne ouvre le menu de ses gestes, comme dans les listes ([chapitre 4](04-projets-vues.md)). Au clavier :
+**Maj + F10**.
+
+Pour changer plusieurs lignes à la fois, dans le budget, les risques, le RAID ou les décisions d’un projet :
+
+1. Passez la souris sur une ligne et cochez la case qui paraît à gauche.
+2. Cochez les autres lignes. **Maj** et un clic prennent toute une suite.
+3. Choisissez un geste dans la barre qui s’ouvre : statut, responsable, échéance, autre information ou corbeille.
+
+**Annuler** ou **Ctrl + Z** reprend tout le geste d’un coup.
+
+**À savoir :** le tri reste en place tant que Project OS est ouvert. Dans les risques de tous les projets, les lignes choisies ensemble sont
+d’un même projet. Un jalon ou un visa du registre des décisions n’a pas de case : il se change dans sa rubrique.
 
 ## Exporter un registre ou une liste
 

@@ -24,6 +24,8 @@ export function orderAround(id: string, root: ParentNode | null, idOfRef: (ref: 
   if (given?.includes(id)) return [...new Set(given)];
   const seen = new Set<string>();
   for (const el of root?.querySelectorAll<HTMLElement>('[data-item-id], [data-item-ref]') ?? []) {
+    // Un élément seulement cité (dépendance d'un autre) n'a pas de rang dans l'écran.
+    if (el.dataset.cited !== undefined) continue;
     const own = el.dataset.itemId ?? idOfRef(el.dataset.itemRef!);
     if (own) seen.add(own);
   }

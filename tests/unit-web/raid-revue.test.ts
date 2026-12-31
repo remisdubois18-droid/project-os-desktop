@@ -20,7 +20,7 @@ vi.mock('../../src/renderer/api/hooks', () => ({
     return { data: undefined, error: null, loading: true };
   },
 }));
-vi.mock('../../src/renderer/api/client', () => ({ call: async (m: string) => void state.calls.push(m) }));
+vi.mock('../../src/renderer/api/client', async (orig) => ({ ...(await orig<object>()), call: async (m: string) => void state.calls.push(m) }));
 
 const { RaidTab } = await import('../../src/renderer/features/raid/RaidTab');
 const { ReviewForm } = await import('../../src/renderer/features/raid/RaidReviews');

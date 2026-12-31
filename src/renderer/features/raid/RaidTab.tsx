@@ -11,15 +11,20 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
+import { stateOrder, type SortColumns } from '../../../core/domain/table-sort';
 import { formatDateFr } from '../../../core/domain/dates';
 import { findType, findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { computeDecisions, computeRaidDependencies, computeRaidOverview, countMissingAmong, computeRiskReviews, resolveRaidConfig, type RaidRow, type RaidScope, type RaidSection, type RaidSort as CoreSort } from '../../../core/raid';
 import { useQuery } from '../../api/hooks';
+import { keepSorts, useAnySorted, useKeptSorts } from '../../components/table-sort/kept-sorts';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
 import { plural } from '../../components/text';
 import { SmallWindowGroup } from '../../components/SmallWindowGroup';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { hasTeamRight, itemWritable, projectWritable } from '../../../core/domain/project-writable';
 import { OverdueTag, overdueIds } from '../../components/overdue';
+import { ItemMenu } from '../projects/item-menu/ItemMenu';
+import { useItemChoice, type ItemChoice } from '../projects/item-menu/use-item-choice';
 import { StateBadge } from '../projects/StateBadge';
 import { loadDecisionLinks, loadDependencies, loadReviewCalendar, loadRiskLevels, loadTreatments, msUntilMidnight, raidToday, type RiskLevels } from './raid-data';
 import { treatmentColumn, TreatmentsNote } from './RaidTreatments';
@@ -30,7 +35,7 @@ import { LevelTag } from '../../components/risk-level';
 import { MoreRow, useSliced } from '../../components/slice-row';
 import { RaidRiskMatrix, RiskTypeChoice } from './RaidRiskMatrix';
 import { RaidReviews } from './RaidReviews';
-import { RaidDependenciesSection } from './RaidDependencies';
+import { DEPENDENCY_COLUMNS, RaidDependenciesSection } from './RaidDependencies';
 import { resolveRisksConfig } from '../../../core/risks/config';
 import { MethodUpdateNote } from '../projects/MethodUpdateNote';
 import type { ProjectContext } from '../types';
@@ -42,6 +47,9 @@ import './raid-frise.css';
 
 /** Tri de l'écran (D-517) : « level » place les risques les plus critiques en tête ; les autres sections suivent la date. */
 type RaidSort = CoreSort | 'level';
+
+/** Choix de « Tri » qui dit que l'ordre d'un tableau vient de ses titres. */
+const BY_COLUMN = 'column';
 
 type Extra = { head: string[]; cells: (r: RaidRow) => React.ReactNode[] };
 
@@ -62,38 +70,45 @@ function sectionColumns(section: RaidSection, ctx: ProjectContext, p: { extra?: 
   return [
     ...columnsOf('lead', p.lead),
     ...risk.level,
-    { key: 'state', label: 'Statut', cell: (r) => <StateBadge workflow={findWorkflow(ctx.method.definition, r.typeKey)} state={r.state} /> },
-    ...(mixed ? [{ key: 'type', label: 'Type', cell: (r: RaidRow) => r.typeLabel }] : []),
-    { key: 'assignee', label: 'Responsable', cell: (r) => r.assignee ?? NONE },
-    { key: 'date', label: 'Date', cell: (r) => (r.date ? formatDateFr(r.date) : NONE) },
+    { key: 'state', label: 'Statut', cell: (r) => <StateBadge workflow={findWorkflow(ctx.method.definition, r.typeKey)} state={r.state} />, sort: { value: (r) => stateOrder(ctx.method.definition, r.typeKey, r.state) } },
+    ...(mixed ? [{ key: 'type', label: 'Type', cell: (r: RaidRow) => r.typeLabel, sort: { value: (r: RaidRow) => r.typeLabel } }] : []),
+    { key: 'assignee', label: 'Responsable', cell: (r) => r.assignee ?? NONE, sort: { value: (r) => r.assignee } },
+    { key: 'date', label: 'Date', cell: (r) => (r.date ? formatDateFr(r.date) : NONE), sort: { value: (r) => r.date } },
     ...columnsOf('extra', p.extra),
     ...risk.rest,
   ];
 }
 
+/** Ce tableau, dans ce projet : ses tris sont gardés tant que l'application est ouverte. */
+const sortId = (projectId: string, section: string) => `raid ${projectId} ${section}`;
+const FIXED_SORTS: SortColumns<RaidRow> = { ref: { value: (r) => r.ref }, title: { value: (r) => r.title } };
+
 /** Tableau d'une section : référence, titre, puis les colonnes données. */
-function Rows({ section, ctx, columns, shown, late, ownerUnderTitle = false }: { section: RaidSection; ctx: ProjectContext; columns: RaidColumn[]; shown: ReadonlySet<string>; /** Éléments en retard, selon la règle du tableau de bord. */ late: ReadonlySet<string>; /** Personne en charge sous le titre tant que sa colonne n'est pas affichée. */ ownerUnderTitle?: boolean }) {
-  const rows = useSliced()(section.rows);
-  if (section.rows.length === 0) return <p className="muted small">Aucun élément dans cette sélection.</p>;
+function Rows({ section, ctx, columns, shown, late, choice, ownerUnderTitle = false }: { choice: ItemChoice; section: RaidSection; ctx: ProjectContext; columns: RaidColumn[]; shown: ReadonlySet<string>; /** Éléments en retard, selon la règle du tableau de bord. */ late: ReadonlySet<string>; /** Personne en charge sous le titre tant que sa colonne n'est pas affichée. */ ownerUnderTitle?: boolean }) {
   const visible = columns.filter((c) => shown.has(c.key));
+  const sort = useTableSort(sortId(ctx.project.id, section.key), section.rows, { ...FIXED_SORTS, ...Object.fromEntries(visible.flatMap((c) => (c.sort ? [[c.key, c.sort]] : []))) });
+  const rows = useSliced()(sort.rows);
+  if (section.rows.length === 0) return <p className="muted small">Aucun élément dans cette sélection.</p>;
+  const ids = sort.rows.map((r) => r.id);
   return (
-    <div className="table-wrap">
-      <table aria-label={section.label} className="table raid-table">
+    <div className="table-wrap" data-item-menu="">
+      <table aria-label={section.label} {...choice.table} className={`table raid-table ${choice.table.className ?? ''}`.trim()}>
         <thead>
           <tr>
-            <th scope="col">Réf.</th>
-            <th scope="col" className="col-title">Titre</th>
+            <SortTh by={sort} id="ref" lead={choice.all(ids)}>Réf.</SortTh>
+            <SortTh by={sort} id="title" className="col-title">Titre</SortTh>
             {visible.map((c) => (
-              <th scope="col" key={c.key}>
+              <SortTh key={c.key} by={sort} id={c.key}>
                 {c.label}
-              </th>
+              </SortTh>
             ))}
           </tr>
         </thead>
         <tbody>
           {rows.shown.map((r) => (
-            <tr key={r.id} data-item-ref={r.ref}>
+            <tr key={r.id} data-item-ref={r.ref} data-item-id={r.id} className={choice.chosen(r.id) ? 'is-chosen' : undefined}>
               <td className="ref">
+                {choice.one(r.id, ids)}
                 <button type="button" className="link-button" aria-label={`${r.ref} ${r.title} — ouvrir la fiche`} onClick={() => ctx.openItem(r.id)}>
                   {r.ref}
                 </button>
@@ -126,13 +141,21 @@ function byLevel(section: RaidSection, levels: RiskLevels | undefined): RaidSect
 }
 
 /** Risques : mêmes lignes, avec le choix des colonnes (cinq au plus à l'ouverture). */
-function RiskRows({ section, ctx, columns, late }: { section: RaidSection; ctx: ProjectContext; columns: RaidColumn[]; late: ReadonlySet<string> }) {
+function RiskRows({ section, ctx, columns, late, choice: chosen }: { choice: ItemChoice; section: RaidSection; ctx: ProjectContext; columns: RaidColumn[]; late: ReadonlySet<string> }) {
   const [choice, setChoice] = useColumnChoice();
   const shown = shownColumnKeys(columns, choice);
+  const id = sortId(ctx.project.id, section.key);
+  const sorts = useKeptSorts(id);
+  const change = (next: typeof choice) => {
+    setChoice(next);
+    // Une colonne retirée emporte son tri : il ne revient pas avec elle.
+    const kept = shownColumnKeys(columns, next);
+    keepSorts(id, sorts.filter((s) => s.key in FIXED_SORTS || kept.has(s.key)));
+  };
   return (
     <>
-      <Rows section={section} ctx={ctx} columns={columns} shown={shown} late={late} ownerUnderTitle />
-      {section.rows.length > 0 && <ColumnChooser columns={columns} shown={shown} choice={choice} onChange={setChoice} />}
+      <Rows section={section} ctx={ctx} columns={columns} shown={shown} late={late} choice={chosen} ownerUnderTitle />
+      {section.rows.length > 0 && <ColumnChooser columns={columns} shown={shown} choice={choice} onChange={change} />}
     </>
   );
 }
@@ -146,6 +169,7 @@ function riskColumns(levels: RiskLevels | undefined): { level: RaidColumn[]; res
       {
         key: 'level',
         label: 'Niveau',
+        sort: { value: (r) => (levels.rows.get(r.id)?.opportunity ? null : levels.scores.get(r.id)), first: -1 },
         // La criticité accompagne le niveau tant que sa colonne n'est pas affichée : la valeur reste lisible à l'ouverture.
         cell: (r, shown) => {
           if (levels.rows.get(r.id)?.opportunity) return <span className="raid-opportunity">Opportunité</span>;
@@ -164,9 +188,9 @@ function riskColumns(levels: RiskLevels | undefined): { level: RaidColumn[]; res
       },
     ],
     rest: [
-      { key: 'probability', label: reg.matrix?.probabilityLabel ?? 'Probabilité', cell: (r) => levels.rows.get(r.id)?.probability?.label ?? NONE },
-      { key: 'impact', label: reg.matrix?.impactLabel ?? 'Impact', cell: (r) => levels.rows.get(r.id)?.impact?.label ?? NONE },
-      { key: 'score', label: levels.scoreLabel, cell: (r) => levels.scores.get(r.id) ?? NONE },
+      { key: 'probability', label: reg.matrix?.probabilityLabel ?? 'Probabilité', cell: (r) => levels.rows.get(r.id)?.probability?.label ?? NONE, sort: { value: (r) => levels.rows.get(r.id)?.probability?.rank, first: -1 } },
+      { key: 'impact', label: reg.matrix?.impactLabel ?? 'Impact', cell: (r) => levels.rows.get(r.id)?.impact?.label ?? NONE, sort: { value: (r) => levels.rows.get(r.id)?.impact?.rank, first: -1 } },
+      { key: 'score', label: levels.scoreLabel, cell: (r) => levels.scores.get(r.id) ?? NONE, sort: { value: (r) => levels.scores.get(r.id), first: -1 } },
       ...reg.treatmentColumns.map((c) => ({
         key: `field:${c.key}`,
         label: c.label,
@@ -174,6 +198,7 @@ function riskColumns(levels: RiskLevels | undefined): { level: RaidColumn[]; res
           const v = levels.rows.get(r.id)?.treatment.find((t) => t.key === c.key)?.value;
           return v ? <span className="risks-treatment">{v}</span> : NONE;
         },
+        sort: { value: (r: RaidRow) => levels.rows.get(r.id)?.treatment.find((t) => t.key === c.key)?.value },
       })),
       ...followedColumns(levels),
     ],
@@ -193,6 +218,7 @@ function followedColumns(levels: Extract<RiskLevels, { status: 'ready' }>): Raid
               const v = levels.rows.get(r.id)?.[key];
               return v === null || v === undefined ? NONE : text(v);
             },
+            sort: { value: (r) => levels.rows.get(r.id)?.[key], first: key === 'cost' || key === 'delay' ? -1 : 1 },
           },
         ]
       : [];
@@ -289,6 +315,15 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
   const chainColumn = (key: RaidSection['key']) => treatmentColumn(ctx, key, treatments, chainTypes, writable, state);
   // Audit US-035 : dépendances du projet (règle unique `portfolio.dependencies`).
   const deps = useQuery(() => loadDependencies(ctx.project.id, today), [ctx.project.id, today], (n) => n.length > 0);
+  const columnsOfSection = (s: RaidSection): RaidColumn[] =>
+    sectionColumns(s, ctx, s.key === 'risks' ? { lead: chainColumn('risks'), levels: levels.data } : s.key === 'decisions' ? { extra: decisions ? decisionColumns(ctx, decisions, writable && (hasTeamRight(ctx.project, 'decisions') || hasTeamRight(ctx.project, 'reunions'))) : undefined } : { lead: chainColumn(s.key) });
+  const sortable = new Map<string, ReadonlySet<string>>([
+    [sortId(ctx.project.id, 'dependencies'), DEPENDENCY_COLUMNS],
+    ...view.sections.filter((s) => s.configured).map((s) => [sortId(ctx.project.id, s.key), new Set([...Object.keys(FIXED_SORTS), ...columnsOfSection(s).map((c) => c.key)])] as const),
+  ]);
+  const byColumn = useAnySorted(sortable);
+  const owner = { project: ctx.project, def, items: ctx.items };
+  const choice = useItemChoice([owner], view.sections.flatMap((s) => (s.configured ? s.rows.map((r) => r.id) : [])));
   const dependencies = useMemo(() => (deps.data ? computeRaidDependencies(deps.data.edges, ctx.project.id, scope) : null), [deps.data, ctx.project.id, scope]);
 
   return (
@@ -303,7 +338,14 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
           </select>
         </FormField>
         <FormField label="Tri" htmlFor="raid-sort">
-          <select id="raid-sort" value={sort} onChange={(e) => setSort(e.target.value as RaidSort)}>
+          <select id="raid-sort" value={byColumn ? BY_COLUMN : sort}
+            onChange={(e) => {
+              if (e.target.value === BY_COLUMN) return;
+              for (const id of sortable.keys()) keepSorts(id, []);
+              setSort(e.target.value as RaidSort);
+            }}
+          >
+            {byColumn && <option value={BY_COLUMN}>Par la colonne choisie</option>}
             <option value="level">Par niveau de risque, puis par date</option>
             <option value="date">Par date (sans date à la fin)</option>
             <option value="ref">Par référence</option>
@@ -322,6 +364,8 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
           </ul>
         </div>
       )}
+      {choice.bar}
+      <ItemMenu owners={[owner]} onOpen={(i) => ctx.openItem(i.id)} />
       {view.sections.map((s) => {
         // D-1187 : rien encore dans cette partie : son titre et son bouton suffisent.
         const nothing = s.configured && s.total === 0;
@@ -369,11 +413,11 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
           {s.configured &&
             (!nothing || s.key === 'risks') &&
             (s.key === 'risks' ? (
-              <RiskRows section={sort === 'level' ? byLevel(s, levels.data) : s} ctx={ctx} late={late} columns={sectionColumns(s, ctx, { lead: chainColumn('risks'), levels: levels.data })} />
+              <RiskRows section={sort === 'level' ? byLevel(s, levels.data) : s} ctx={ctx} late={late} choice={choice} columns={columnsOfSection(s)} />
             ) : (
               (() => {
-                const columns = sectionColumns(s, ctx, s.key === 'decisions' ? { extra: decisions ? decisionColumns(ctx, decisions, writable && (hasTeamRight(ctx.project, 'decisions') || hasTeamRight(ctx.project, 'reunions'))) : undefined } : { lead: chainColumn(s.key) });
-                return <Rows section={s} ctx={ctx} late={late} columns={columns} shown={new Set(columns.map((c) => c.key))} />;
+                const columns = columnsOfSection(s);
+                return <Rows section={s} ctx={ctx} late={late} choice={choice} columns={columns} shown={new Set(columns.map((c) => c.key))} />;
               })()
             ))}
           {/* D-517 : la liste d'abord (quel risque, quel niveau, qui), la matrice ensuite. */}

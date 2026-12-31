@@ -9,6 +9,7 @@ import { moveTo } from '../../../../core/ui/drag-order';
 import { clickSort, type ColumnSort } from '../../../../core/domain/list-levels';
 import { useSortDrag, type SortItem } from '../../../components/sort/use-sort-drag';
 import { Sign } from '../../../components/icons';
+import '../../../components/table-sort/table-sort.css';
 import './list-head.css';
 
 type Widths = Readonly<Record<string, number>>;
