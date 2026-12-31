@@ -140,6 +140,9 @@ export function paramsOfTeamDraft(d: TeamDraft): {
   return { rhythm: d.base, ...(listChanged ? { rhythms } : {}), ...rest };
 }
 
+/** Ce que la page avait lu, envoyé avec ce qu'elle enregistre : un changement arrivé entre-temps n'est pas effacé (D-1480). */
+export const seenOfTeam = (team: WorkcalTeam) => ({ rhythm: team.rhythm, rhythms: team.rhythms ?? [], closed: team.closed, worked: team.worked, alsaceMoselle: team.alsaceMoselle, holidaysOff: team.holidaysOff });
+
 export const teamDirty = (draft: TeamDraft, team: WorkcalTeam): boolean => JSON.stringify(paramsOfTeamDraft(draft)) !== JSON.stringify(paramsOfTeamDraft(draftOfTeam(team, draft.from)));
 
 /** Phrase du problème qui empêche d'enregistrer, sinon `null`. Le serveur juge aussi, et refuse en entier. */

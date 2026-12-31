@@ -78,6 +78,7 @@ const facts: RightsFacts = {
   },
   seen: (table, key) => VUES[`${table}/${key.join(',')}`] ?? (facts.known(table, key) ? {} : null),
   namesAt: () => author({}),
+  workdaysId: (name) => `n:${memberNameKey(name)}`,
   itemType: (id) => ITEMS[id]?.[0] ?? null,
   projectMethod: (id) => (id === P ? { traits: TYPES, boards: new Map([['cartes', ['task']], ['tout', ['task', 'risk']]]) } : null),
 };
@@ -449,7 +450,7 @@ describe('ranger, répéter, supprimer définitivement', () => {
 });
 
 describe('portée de l’équipe', () => {
-  const team = (who: LotAuthor, r: TeamRow) => judgeLot({ scope: { kind: 'team' }, rows: [r] }, who, facts);
+  const team = (who: LotAuthor, ...rows: TeamRow[]) => judgeLot({ scope: { kind: 'team' }, rows }, who, facts);
   const admin = author({}, { admin: true });
   const edits = author({ taches: 'edit' });
   it('réserve les méthodes : ajout au responsable d’un projet, retrait à l’administrateur', () => {
@@ -476,11 +477,23 @@ describe('portée de l’équipe', () => {
     expect(team(owner, row('insert', 'document_templates', ['n'], { id: 'dt' }))).toEqual({ code: 'unexpected', table: 'document_templates' });
     expect(team(admin, row('insert', 'document_templates', ['dt'], {}))).toBeNull();
   });
-  it('laisse chacun dire ses jours', () => {
-    const day = (person: string) => row('insert', 'workcal_person_days', ['d'], { id: 'd', person });
-    expect(team(edits, day('Camille Martin'))).toBeNull();
-    expect(team(edits, day('Alex Petit'))).toEqual({ code: 'people' });
-    expect(team(owner, day('Alex Petit'))).toBeNull();
+  it('laisse chacun dire ses jours, même en « Lecture », et ceux d’un autre à un administrateur (D-1482)', () => {
+    const reader = author({});
+    const id = (name: string) => `n:${memberNameKey(name)}`;
+    const person = (name: string, key = id(name)) => row('insert', 'workcal_people', [key], { id: key, name });
+    const day = (name: string, key = `${id(name)}|off:1`) => row('insert', 'workcal_person_days', [key], { id: key, person: id(name) });
+    for (const name of ['Camille Martin', 'Camille Durand']) expect(team(reader, person(name), day(name)), name).toBeNull();
+    expect(team(admin, person('Alex Petit'), day('Alex Petit'))).toBeNull();
+    for (const who of [reader, edits, owner]) {
+      expect(team(who, person('Alex Petit'), day('Alex Petit'))).toEqual({ code: 'days' });
+      // Une ligne qui prend l'identifiant d'un autre sous son propre nom, ou l'inverse.
+      expect(team(who, person('Camille Martin', id('Alex Petit')))).toEqual({ code: 'days' });
+      expect(team(who, person('Camille Martin'), day('Camille Martin', `${id('Alex Petit')}|off:1`))).toEqual({ code: 'days' });
+      expect(team(who, person('Camille Martin'), row('update', 'workcal_people', [id('Camille Martin')], { name: 'Alex Petit' }))).toEqual({ code: 'days' });
+    }
+    // Un lot d'avant cette règle garde la sienne : qui tient la liste des personnes note les jours de tous.
+    expect(team(author({}, { owner: true, edition: 3 }), person('Alex Petit'), day('Alex Petit'))).toBeNull();
+    expect(team(author({}, { edition: 3 }), person('Alex Petit'), day('Alex Petit'))).toEqual({ code: 'people' });
   });
   it('ne laisse changer l’annuaire des fournisseurs qu’à un administrateur, ou à qui en a reçu le droit (D-1207)', () => {
     const fiche = (kind: TeamRow['kind']) => row(kind, 'suppliers_cards', ['s1'], kind === 'insert' ? { id: 's1', name: 'ACME' } : kind === 'update' ? { name: 'ACME' } : {});

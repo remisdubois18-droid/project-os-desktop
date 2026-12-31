@@ -6,7 +6,9 @@ import { z } from 'zod';
 import type { FieldNotesPlan } from '../../visits/field-notes';
 import { FIELD_RESERVES_MAX } from '../../visits/field-notes';
 import type { Id } from '../entities';
+import type { TwinCards } from '../../domain/import-twins';
 import { idSchema, type ModuleApi } from './common';
+import { twinChoices } from './guests';
 
 const pathParam = z.string().min(1).max(4096);
 const mark = z.string().regex(/^[0-9a-f]{32}$/);
@@ -17,6 +19,9 @@ export const visitsParams = {
   'visits.readNotes': z.strictObject({ projectId: idSchema, filePath: pathParam }),
   /** `digest` : celui de la relecture. `skip` : réserves que la personne ne veut pas créer. */
   'visits.importNotes': z.strictObject({ projectId: idSchema, filePath: pathParam, digest: z.string().regex(/^[0-9a-f]{64}$/), skip: z.array(mark).max(FIELD_RESERVES_MAX) }),
+  /** Réserves et visites créées deux fois : les mêmes notes, importées par deux personnes avant d'avoir échangé (D-1481). */
+  'visits.twins': z.strictObject({ projectId: idSchema }),
+  'visits.keepTwins': z.strictObject({ projectId: idSchema, keep: twinChoices }),
 };
 
 export interface FieldNotesPreview extends FieldNotesPlan {
@@ -39,6 +44,8 @@ export interface VisitsResults {
   'visits.exportSheet': { path: string; replaced: boolean };
   'visits.readNotes': FieldNotesPreview;
   'visits.importNotes': FieldNotesImported;
+  'visits.twins': TwinCards[];
+  'visits.keepTwins': { removed: number };
 }
 
 export type VisitsApi = ModuleApi<typeof visitsParams, VisitsResults>;

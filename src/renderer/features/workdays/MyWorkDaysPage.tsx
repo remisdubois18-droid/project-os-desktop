@@ -5,10 +5,12 @@
 import { MoreHelp } from '../../components/MoreHelp';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { toApiError, type ApiError } from '../../api/client';
-import { savePersonDays, useWorkcal, type WorkcalView } from '../../api/workcal';
+import type { WorkcalInTeam, WorkcalPerson } from '../../../core/contracts/api/workcal';
+import { sameName } from '../../../core/domain/workcal-resolve';
+import { savePersonDays, useWorkcal, useWorkdaysInTeam, type WorkcalView } from '../../api/workcal';
 import { useLostDays } from './LostDays';
 import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
-import { Button, ErrorBanner, Spinner } from '../../components/ui';
+import { Button, ErrorBanner, formatDateTime, Spinner } from '../../components/ui';
 import { PersonDaysEditor } from './PersonDaysEditor';
 import {
   MY_DAYS_LEAD,
@@ -17,6 +19,7 @@ import {
   ACCOUNT_NAME_PROBLEM,
   ALREADY_THERE_PROBLEM,
   BEFORE_ACCOUNT_NOTE,
+  JOINED_NOTE,
   ONLY_RECORDED_NOTE,
   OTHER_NAME_LABEL,
   OTHER_PERSON,
@@ -29,7 +32,9 @@ import {
   draftProblem,
   emptyDraft,
   otherNamesNote,
+  othersDaysNote,
   paramsOfDraft,
+  rebaseDraft,
   spanText,
   withdrawnText,
   type PersonDraft,
@@ -46,6 +51,10 @@ export interface MyWorkDaysViewProps {
   error: { message: string } | ApiError | null;
   problem: string | null;
   saved: boolean;
+  /** Un collègue vient de changer ces jours pendant la saisie. */
+  joined?: boolean;
+  /** Qui a changé ces jours en dernier, et qui peut noter ceux des autres ; absent : pas d'équipe, ou pas encore lu. */
+  inTeam?: WorkcalInTeam | undefined;
   onPick(value: string): void;
   onOtherName(name: string): void;
   onDraft(next: PersonDraft): void;
@@ -64,7 +73,10 @@ export function MyWorkDaysView(p: MyWorkDaysViewProps) {
   const target: Target | null = other ? (p.otherName.trim() ? { account: null, name: p.otherName.trim() } : null) : (options.find((o) => o.value === p.picked)?.target ?? null);
   const person = target ? personOf(view.state.people, target) : null;
   const withdrawn = target ? withdrawnOf(view.state.withdrawn, target) : [];
-  const writable = target !== null;
+  // Dans une équipe, chacun note ses jours, et un administrateur ceux des autres (D-136, D-1482).
+  const theirs = p.inTeam?.mayWriteOthers === false && p.picked !== options[0]?.value;
+  const writable = target !== null && !theirs;
+  const last = person && p.inTeam?.last.find((x) => sameName(x.name, person.name) && !sameName(x.by, person.name));
   const elsewhere = daysUnderOtherNames(self, view.state.people, target);
   return (
     <div className="page workdays-page" data-testid="workdays-page">
@@ -99,7 +111,22 @@ export function MyWorkDaysView(p: MyWorkDaysViewProps) {
           {otherNamesNote(elsewhere)}
         </p>
       )}
+      {theirs && (
+        <p className="muted" data-testid="workdays-theirs">
+          {othersDaysNote(p.inTeam?.admins ?? [])}
+        </p>
+      )}
       <PersonDaysEditor draft={p.draft} disabled={p.busy || !writable} onChange={p.onDraft} />
+      {last && (
+        <p className="muted small" data-testid="workdays-last">
+          Dernier changement par {last.by}, le {formatDateTime(last.at)}.
+        </p>
+      )}
+      {p.joined && (
+        <p role="status" className="muted" data-testid="workdays-joined">
+          {JOINED_NOTE}
+        </p>
+      )}
       <ErrorBanner error={p.error} />
       {p.problem !== null && (
         <p role="alert" className="workdays-problem" data-testid="workdays-problem">
@@ -128,7 +155,7 @@ export function MyWorkDaysView(p: MyWorkDaysViewProps) {
             {withdrawn.map((w, i) => (
               <li key={`${w.kind}-${w.from}-${w.to}-${w.part}-${i}`} className="workdays-row">
                 <span>
-                  {withdrawnText(w)} — retiré
+                  {withdrawnText(w)} — retiré{w.removedBy ? ` par ${w.removedBy}` : ''}
                 </span>
                 {w.kind !== 'rhythm' && (
                   <Button size="sm" disabled={p.busy} aria-label={`Rétablir : ${spanText(w)}`} onClick={() => p.onRestore(w)}>
@@ -155,7 +182,10 @@ export function MyWorkDaysPage() {
   const [problem, setProblem] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const lost = useLostDays();
-  const loadedFor = useRef<string | null>(null);
+  /** Ce que le brouillon avait lu : la personne visée, et ses jours. */
+  const base = useRef<{ key: string | null; person: WorkcalPerson | null }>({ key: null, person: null });
+  const [joined, setJoined] = useState(false);
+  const inTeam = useWorkdaysInTeam();
   const view = q.data;
 
   const options = useMemo(() => (view ? targetOptions(view.state.self, view.state.people) : []), [view]);
@@ -172,11 +202,13 @@ export function MyWorkDaysPage() {
   const dirty = view ? draftDirty(draft, person) : false;
   useDirtyGuard(dirty, undefined, 'refuse');
 
-  // Le brouillon repart de l'état lu quand la personne change ou quand l'état change sous elle (chargement, enregistrement).
+  // Le brouillon repart de l'état lu quand la personne change ; quand l'état change sous elle, ce qu'elle était en train de noter est gardé (D-1480).
   useEffect(() => {
     if (!view) return;
-    loadedFor.current = key;
-    setDraft(draftOf(person));
+    const was = base.current;
+    base.current = { key, person };
+    setJoined(was.key === key && draftDirty(draft, was.person));
+    setDraft(was.key === key ? rebaseDraft(draft, was.person, person) : draftOf(person));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, dataStamp]);
 
@@ -203,10 +235,14 @@ export function MyWorkDaysPage() {
     setBusy(true);
     setError(null);
     try {
-      const after = await savePersonDays({ account: target.account, name: target.account === null ? target.name : null, ...paramsOfDraft(draft) });
+      const after = await savePersonDays({ account: target.account, name: target.account === null ? target.name : null, ...paramsOfDraft(draft), seen: paramsOfDraft(draftOf(base.current.person)) });
       setSaved(true);
+      setJoined(false);
       // Le brouillon repart de l'état enregistré, même quand le serveur n'a rien changé (aucune fausse alerte de la garde de sortie).
-      if (!other) setDraft(draftOf(personOf(after.people, target)));
+      if (!other) {
+        base.current = { key, person: personOf(after.people, target) };
+        setDraft(draftOf(base.current.person));
+      }
       // La personne qui vient d'être créée devient la personne choisie : l'écran repart d'un état propre, sans brouillon en attente.
       if (other) {
         setPicked(targetValue(target));
@@ -231,9 +267,12 @@ export function MyWorkDaysPage() {
       error={error}
       problem={problem}
       saved={saved}
+      joined={joined}
+      inTeam={inTeam}
       onPick={(v) => {
         const apply = () => {
           setPicked(v);
+          setJoined(false);
           setSaved(false);
           setError(null);
           setProblem(null);

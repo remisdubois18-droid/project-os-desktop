@@ -5,6 +5,7 @@
 import { formatDate } from '../../components/dates';
 import type { WorkcalPart, WorkcalPerson, WorkcalRhythm, WorkcalRhythmPeriod, WorkcalSpan } from '../../../core/contracts/api/workcal';
 import { dayNumber, isIsoDate } from '../../../core/domain/dates';
+import { mergePeriods, mergeSpans } from '../../../core/domain/workcal-merge';
 
 export const MY_DAYS_TITLE = 'Mes jours de travail';
 export const MY_DAYS_SECTION = 'workdays';
@@ -94,6 +95,18 @@ export function draftDirty(draft: PersonDraft, person: WorkcalPerson | null | un
   return JSON.stringify(draft) !== JSON.stringify(draftOf(person));
 }
 
+/** Les jours viennent d'être changés ailleurs pendant une saisie : l'état reçu, et par-dessus ce que la personne a ajouté, changé ou retiré (D-1480). */
+export function rebaseDraft(draft: PersonDraft, was: WorkcalPerson | null | undefined, now: WorkcalPerson | null | undefined): PersonDraft {
+  const next = draftOf(now);
+  if (!draftDirty(draft, was)) return next;
+  const base = draftOf(was);
+  const merged: PersonDraft = { rhythms: mergePeriods(base.rhythms, draft.rhythms, next.rhythms), off: mergeSpans(base.off, draft.off, next.off), worked: mergeSpans(base.worked, draft.worked, next.worked) };
+  const rows = (d: PersonDraft): string => JSON.stringify([d.rhythms, d.off, d.worked].map((list) => list.map((x) => JSON.stringify(x)).sort()));
+  return rows(merged) === rows(next) ? next : merged;
+}
+/** Dit au-dessus du bouton, le temps de cette saisie. */
+export const JOINED_NOTE = 'Ces jours viennent d’être changés ailleurs. La liste est à jour, et votre saisie y est gardée.';
+
 /** Phrase de refus avant tout appel (le serveur juge de nouveau) ; `null` : rien à dire. */
 export function draftProblem(d: PersonDraft): string | null {
   for (const [what, list] of [['non travaillés', d.off], ['travaillés', d.worked]] as const) {
@@ -130,6 +143,11 @@ export const withdrawnText = (w: { kind: string; from: string; to: string; part:
 export const BEFORE_ACCOUNT_NOTE = 'Une autre ligne de la liste porte ce nom : ces jours-ci ne sont pas comptés.';
 /** « Moi » est la fiche : des jours notés sous le nom du profil ou un ancien nom y restent, et ne comptent pas partout pour elle. */
 export const otherNamesNote = (names: readonly string[]): string => `Des jours sont notés sous ${names.map((n) => `« ${n} »`).join(', ')} et y restent. Pour qu’ils comptent partout pour vous, notez-les aussi ici. Pour les relire, choisissez ce nom dans « ${PICK_LABEL} ».`;
+/** Dans une équipe, une personne qui n'est pas administratrice lit les jours des autres sans les changer (D-1482). */
+export const othersDaysNote = (admins: readonly string[]): string => {
+  const who = admins.length === 0 ? 'un administrateur de l’équipe' : `${admins.slice(0, 3).join(', ')}${admins.length > 3 ? ' ou un autre administrateur' : ''}`;
+  return `Chacun note ses propres jours. Pour changer ceux-ci, demandez à la personne, ou à ${who}.`;
+};
 /** Une ligne vide ferait oublier dans la charge les jours notés sous un ancien nom : on ne la crée pas. */
 export const NOTHING_TO_SAVE = 'Il n’y a encore rien à enregistrer : notez d’abord un jour ou un rythme.';
 /** « Une autre personne » dont le nom est déjà une ligne : l'enregistrer écraserait ses jours (valeurs absolues). */

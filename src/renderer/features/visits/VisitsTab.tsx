@@ -11,7 +11,7 @@ import { toIsoDate } from '../../../core/domain/dates';
 import { lateText } from '../../../core/domain/late-days';
 import { fileLinkId, fileLinkName } from '../../../core/domain/link-fields';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
-import { itemWritable } from '../../../core/domain/project-writable';
+import { itemRightNote, itemWritable } from '../../../core/domain/project-writable';
 import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
 import { countPoints, readGrid, groupReserves, isPending, RESERVE_STATUS_WORDS, resolveVisitsConfig, visitReport, visitsFigures, visitsOverview, type ReserveGrouping, type ReserveLine, type VisitLine, type VisitsConfig, type VisitsOverview } from '../../../core/visits';
 import { call } from '../../api/client';
@@ -27,6 +27,7 @@ import { RegisterExportButton } from '../../components/print/RegisterExportButto
 import { MoreCards, MoreRow, useSliced } from '../../components/slice-row';
 import { SpaceCard } from '../../components/SpaceCard';
 import { plural } from '../../components/text';
+import { TwinCardsNotice } from '../../components/TwinCardsNotice';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Tabs } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { useRunner } from '../../components/use-runner';
@@ -414,6 +415,17 @@ export function VisitsTab({ ctx }: { ctx: ProjectContext }) {
       ) : (
         <>
           <KeyFigures figures={visitsFigures(o)} label="Réserves en bref" testId="reserves" />
+          {newReserve && (
+            <TwinCardsNotice
+              module="visits"
+              project={ctx.project}
+              items={ctx.items}
+              nameOf={(i) => i.title}
+              lead={(n) => plural(n, 'réserve ou visite est notée deux fois', 'réserves ou visites sont notées deux fois')}
+              whyNot={(i) => itemRightNote(ctx.project, def, i.typeKey, 'delete')}
+              openItem={ctx.openItem}
+            />
+          )}
           {v ? (
             <Tabs
               tabs={[

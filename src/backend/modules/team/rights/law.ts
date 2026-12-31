@@ -11,6 +11,7 @@ import { lotAuthor, namesFor } from '../../../../core/team/rights/author';
 import { judgeLot, refusalMessage, type LotAuthor, type MethodFacts, type RightsFacts } from '../../../../core/team/rights/judge';
 import { memberNameKey } from '../../../../core/team/names';
 import { isGuarded, TEAM_TABLE_RULES } from '../../../../core/team/rights/tables';
+import { workdaysPersonId } from '../../../util/workdays-id';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { viewpoint, type JudgedLot, type Reopened, type TeamChanges, type TeamLaw } from '../changes/engine';
 import { foldRow, type Write } from '../changes/fold';
@@ -185,6 +186,7 @@ class RightsLaw implements TeamLaw {
         if (row) return row;
         return changes.register.writes(scope, table, keyText(key)).some((w) => w.kind === 'insert' && knewOp(viewpoint(scope, lot), w)) ? 'gone' : null;
       },
+      workdaysId: workdaysPersonId,
       itemType: (id) => {
         const type = birth('items', [id])?.row.type_key;
         return typeof type === 'string' ? type : null;

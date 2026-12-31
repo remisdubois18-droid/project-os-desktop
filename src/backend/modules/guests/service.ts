@@ -13,6 +13,8 @@ import { readBoundedFile } from '../../util/bounded-file';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { sha256 } from '../../util/hash';
 import { doorPage } from '../../util/phone-pages/door-page';
+import type { TwinCards } from '../../../core/domain/import-twins';
+import { importTwins, keepOneOfTwins } from '../../workspace/import-twins';
 import type { WorkspaceSession } from '../../workspace/session';
 
 const NOTED = 'guests.arrival_noted';
@@ -77,6 +79,19 @@ export class DoorService {
     });
   }
 
+  twins(projectId: string): TwinCards[] {
+    const type = resolveGuestsConfig(this.s.projects.methodOf(this.s.projects.get(projectId))).config?.guests?.typeKey;
+    const marks = type === undefined ? [] : this.marks(projectId);
+    return marks.length === 0 ? [] : importTwins(this.s, this.s.items.listReadable({ projectId, typeKeys: [type!] }), marks);
+  }
+
+  keepTwins({ projectId, keep }: ApiParsedParams<'guests.keepTwins'>): ApiResult<'guests.keepTwins'> {
+    return this.s.tx(() => {
+      this.s.projects.assertWritable(this.s.projects.get(projectId));
+      return { removed: keepOneOfTwins(this.s, projectId, this.twins(projectId), keep) };
+    });
+  }
+
   private read(filePath: string, projectId: string): { file: DoorFile; digest: string } {
     let bytes: Buffer;
     try {
@@ -99,8 +114,13 @@ export class DoorService {
     return { project, def, config, guests: guestsOverview(def, config, this.s.items.listReadable({ projectId })) };
   }
 
+  /** Repères du téléphone déjà entrés, et la fiche qui les porte. */
+  private marks(projectId: string): [mark: string, itemId: string][] {
+    const rows = this.s.db.all<{ mark: string | null; id: string }>(`SELECT json_extract(data, '$.mark') AS mark, entity_id AS id FROM events WHERE project_id = ? AND entity_kind = 'item' AND action = ?`, projectId, NOTED);
+    return rows.flatMap((r) => (typeof r.mark === 'string' ? [[r.mark, r.id] as [string, string]] : []));
+  }
+
   private plan({ def, config, guests }: Place, file: DoorFile): DoorPlan {
-    const rows = this.s.db.all<{ mark: string | null }>(`SELECT json_extract(data, '$.mark') AS mark FROM events WHERE project_id = ? AND action = ?`, file.projectId, NOTED);
-    return planArrivals(def, config, guests, file, new Set(rows.flatMap((r) => r.mark ?? [])));
+    return planArrivals(def, config, guests, file, new Set(this.marks(file.projectId).map(([mark]) => mark)));
   }
 }
