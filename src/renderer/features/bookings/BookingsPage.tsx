@@ -13,7 +13,7 @@ import { LiveTitle } from '../../components/live-title';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { SharedHistoryButton } from '../../components/shared-history';
 import { useAsked } from '../../components/use-asked';
-import { sectionAnchorOf, useNavigation } from '../../shell/navigation';
+import { readBookingAnchor, sectionAnchorOf, useNavigation } from '../../shell/navigation';
 import { BookingDialog, morningOf, type BookingStart } from './BookingDialog';
 import { BookingsPlan, weekSpan } from './BookingsPlan';
 import { nowMoment, useBookingGestures, useThings } from './data';
@@ -45,8 +45,15 @@ export function BookingsPage() {
   // Salle ou matériel trouvé par la recherche (D-831) : ses filtres s'effacent, sa ligne vient à l'écran et se voit.
   const asked = useMemo(() => {
     const id = sectionAnchorOf(route, 'bookings');
-    return id === null ? null : { id };
+    return id === null || readBookingAnchor(id) ? null : { id };
   }, [route]);
+  // Réservation trouvée par son motif (D-1380) : sa semaine s'affiche, puis sa fiche s'ouvre.
+  const slot = useMemo(() => readBookingAnchor(sectionAnchorOf(route, 'bookings')), [route]);
+  useAsked(slot, true, ({ day }) => change({ monday: weekOf(day).monday, kind: '', text: '' }));
+  useAsked(slot, slot !== null && week.data?.monday === weekOf(slot.day).monday, ({ id }) => {
+    const booking = week.data?.bookings.find((b) => b.id === id);
+    if (booking) setForm({ booking, start: {} });
+  });
   const [found, setFound] = useState<{ id: string } | null>(null);
   useAsked(asked, q.data !== undefined, (a) => {
     const thing = q.data?.things.find((t) => t.id === a.id);

@@ -39,9 +39,28 @@ describe('BAO-7 — fait depuis le dernier point', () => {
     });
   });
 
-  it('rien de changé : liste vide, phrase avec la date du point précédent ; un élément disparu n’est pas inventé', () => {
+  it('rien de changé : liste vide, phrase avec la date du point précédent ; un élément supprimé après le point n’est ni nommé ni compté', () => {
     const before = { reportDate: '2026-11-01', snapshot: [it_('a'), it_('gone')] };
     expect(sinceLastReport(before, [it_('a')])).toEqual({ lines: [], empty: 'Aucun changement depuis le point du 01/11/2026.' });
+  });
+
+  it('D-1383 : ce qui commence, ce qui se rouvre, et combien d’éléments ont quitté le projet, sans les nommer', () => {
+    const before = {
+      reportDate: '2026-11-01',
+      snapshot: [it_('a'), it_('b', { category: 'done' }), it_('c', { category: 'cancelled' }), it_('d', { category: 'active' })],
+      scope: null,
+      gone: [{ typeKey: 'action' }, { typeKey: 'decision' }],
+    };
+    const now = [it_('a', { category: 'active' }), it_('b', { category: 'active' }), it_('c'), it_('d', { category: 'todo' }), it_('n', { category: 'active' })];
+    expect(sinceLastReport(before, now).lines).toEqual([
+      'Nouveau : N — Titre n (commencé)',
+      'Commencé : A — Titre a',
+      'Rouvert : B — Titre b',
+      'Rouvert : C — Titre c',
+      '2 éléments ne sont plus dans le projet : supprimés, fusionnés ou déplacés.',
+    ]);
+    const scoped = sinceLastReport({ ...before, scope: ['action'] }, [it_('a')], ['action']).lines!;
+    expect(scoped.filter((l) => l.includes('dans le projet'))).toEqual(['1 élément n’est plus dans le projet : supprimé, fusionné ou déplacé.']);
   });
 
   it('un élément nouveau déjà terminé est dit nouveau (pas deux fois)', () => {

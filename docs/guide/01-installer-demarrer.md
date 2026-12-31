@@ -358,7 +358,11 @@ Les images de ce guide montrent le menu **Complet**. Avec **Groupes à ouvrir**,
 | **Dit en réunion** | Le texte parlé des enregistrements, avec le nom de la personne qui parle s’il est connu |
 | **Fournisseurs** | Le nom et ses autres écritures, la personne à joindre, le téléphone, le courriel, l’adresse et les notes |
 | **Salles et matériel** | Le nom, le lieu et les notes |
+| **Réservations** | Le motif écrit en réservant |
 | **Déroulés** | Le nom, les notes, les étapes, leurs consignes et leur responsable |
+| **Formulaires** | Le nom, le texte d’accueil et les questions |
+| **Vos rappels** | Le texte de vos propres rappels |
+| **Modèles de projet** | Le nom, la méthode, la description et les éléments posés |
 | **Commentaires** | Le texte du commentaire |
 | **Cases à cocher** | Le texte de chaque case, cochée ou non |
 | **Documents** | Le texte de chaque version, pas seulement de la dernière |
@@ -372,6 +376,8 @@ Un élément est tout ce qui a une fiche : une action, une décision, un risque,
 - Un document trouvé montre sa version et ses visas, par exemple « Version 1 · 1 visa sur 1 ».
 - Un clic sur un commentaire, une case ou une pièce jointe ouvre l’élément ou la réunion où il se trouve.
 - Un clic sur une ligne **Dit en réunion** ouvre la réunion sur le passage trouvé.
+- Un clic sur une réservation ouvre le calendrier des salles à sa date. Si elle se répète, une seule ligne montre la prochaine date.
+- En équipe, le motif d’une réservation faite pour un projet que vous n’avez pas ne se cherche pas.
 - Le téléphone et le courriel d’un fournisseur se lisent sur sa ligne. Un clic ouvre sa fiche.
 - Un clic sur une salle ou un matériel montre ses réservations de la semaine.
 - Le texte d’un PDF scanné ou d’une photo de document se cherche aussi. Project OS le reconnaît sur votre ordinateur, peu à peu, pendant que

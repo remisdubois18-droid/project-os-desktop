@@ -28,7 +28,7 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { formatDateFr } from '../../../core/domain/dates';
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { itemRightNote, itemWritable, readOnlyNote, typesWritable } from '../../../core/domain/project-writable';
-import { qualityOverview, type AnomalyCounts, type CampaignSummary, type QualityOverview, type ReserveRow, type ReserveStatus } from '../../../core/quality/campaigns';
+import { qualityOverview, testsToPlan, type AnomalyCounts, type CampaignSummary, type QualityOverview, type ReserveRow, type ReserveStatus } from '../../../core/quality/campaigns';
 import { campaignListsLeftToFill } from '../../../core/documents/library-deliverables';
 import { matrixShown } from '../../../core/quality/traceability';
 import { resolveQualityConfig, type QualityConfig } from '../../../core/quality/config';
@@ -441,7 +441,7 @@ export function PrepareOutcome({ done, undone, busy, onUndo, undoNote, onRun }: 
 }
 
 /** « Préparer une campagne » : une exécution par cas de test choisi ; « Annuler » met les exécutions créées à la corbeille. */
-export function PreparePanel(p: { projectId: string; config: QualityConfig; campaigns: Item[]; tests: Item[]; executions: Item[]; call: QualityCall; undoNote?: string | null | undefined; onRun?: ((r: RunRequest) => void) | undefined }) {
+export function PreparePanel(p: { projectId: string; config: QualityConfig; campaigns: Item[]; tests: Item[]; /** Cas de test abandonnés, laissés de côté. */ abandoned?: number; executions: Item[]; call: QualityCall; undoNote?: string | null | undefined; onRun?: ((r: RunRequest) => void) | undefined }) {
   const { projectId, config, campaigns, tests, executions, call } = p;
   const [campaignId, setCampaignId] = useState('');
   const [chosen, setChosen] = useState<string[]>([]);
@@ -516,6 +516,7 @@ export function PreparePanel(p: { projectId: string; config: QualityConfig; camp
               </label>
             ))}
           </fieldset>
+          {!!p.abandoned && <p className="muted small">{plural(p.abandoned, 'cas de test abandonné n’est pas proposé', 'cas de test abandonnés ne sont pas proposés')}.</p>}
           <Button variant="primary" disabled={busy || !campaign || toCreate.length === 0} onClick={() => void prepare()}>
             Préparer {plural(toCreate.length, 'exécution', 'exécutions', 'les exécutions')}
           </Button>
@@ -671,8 +672,9 @@ export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
   const ofType = (key: string | undefined) => (key ? ctx.items.filter((i) => i.typeKey === key) : []);
   // Noter un résultat ne demande que le droit sur les exécutions (projet partagé, D-535).
   const onRun = config.executions && itemWritable(ctx.project, def, config.executions.typeKey) ? setRunning : undefined;
+  const allTests = ofType(config.tests?.typeKey);
   const prepare = (
-    <PreparePanel projectId={projectId} config={config} campaigns={ofType(config.campaigns?.typeKey)} tests={ofType(config.tests?.typeKey)} executions={ofType(config.executions?.typeKey)} call={qualityCall} undoNote={config.executions ? itemRightNote(ctx.project, def, config.executions.typeKey, 'delete') : null} onRun={onRun} />
+    <PreparePanel projectId={projectId} config={config} campaigns={ofType(config.campaigns?.typeKey)} tests={testsToPlan(def, config, allTests)} abandoned={allTests.length - testsToPlan(def, config, allTests).length} executions={ofType(config.executions?.typeKey)} call={qualityCall} undoNote={config.executions ? itemRightNote(ctx.project, def, config.executions.typeKey, 'delete') : null} onRun={onRun} />
   );
   const generate = ctx.generateDocument;
   // FUN-N18 : modèle « Procès-verbal de recette » fourni préparé à la demande, par le geste de « Créer un livrable… » .

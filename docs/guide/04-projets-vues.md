@@ -303,7 +303,9 @@ Avec deux lignes du même type, **Fusionner les deux…** en fait une seule (voi
 
 - Si une ligne ne peut pas changer, elle est laissée de côté. Le message donne sa référence et la raison.
 - Un seul **Annuler** défait tout le geste.
-- Un long texte, un choix multiple, un fichier, ou un champ à plusieurs personnes ou éléments se modifie dans la fiche.
+- Une case à plusieurs choix ou plusieurs personnes reste ouverte pendant que vous cochez. **Entrée** ou un clic ailleurs enregistre.
+- Sur plusieurs lignes, **Ajouter à la liste** garde ce que chaque ligne porte déjà. **Remplacer la liste** ne garde que votre choix.
+- Un long texte, un fichier, ou un champ à plusieurs éléments se modifie dans la fiche.
 - Au clavier, les flèches passent d’une case à l’autre depuis le titre.
 - Le changement de statut suit les règles de la méthode. Un motif peut vous être demandé.
 - Ces gestes demandent un projet que vous pouvez modifier.
@@ -481,6 +483,9 @@ Les encarts se lisent de haut en bas, du plus urgent au moins urgent.
 
 **En retard** et **À venir** sont dessinés dans le temps. La barre va du début à l’échéance et le trait jaune montre le retard.
 Le trait vertical marque aujourd’hui.
+
+En haut, le tableau de bord rappelle la date visée du projet et le temps qui reste, par exemple « Date de l’événement : 12/03/2027, dans
+12 jours ». Elle vient de la **Fiche projet**. Rien ne paraît si la fiche n’a pas cette date.
 
 Tout en bas, **Voir le détail** ouvre le reste : météo, risques, budget, marchés, documents à examiner et dernières modifications.
 Si un de ces encarts contient une alerte, le titre le dit.
@@ -701,8 +706,8 @@ Chaque point a ses boutons :
 | **Diffuser…** | Enregistre le fichier et en garde une version dans le projet |
 
 Le rapport et le diaporama donnent les mêmes informations : météo, avancement, retards, blocages, écarts, risques, décisions,
-prochaines échéances et pièces. La partie « Fait depuis le dernier point » donne les éléments terminés, nouveaux ou annulés, et les
-échéances déplacées.
+prochaines échéances et pièces. La partie « Fait depuis le dernier point » donne les éléments terminés, nouveaux, commencés, rouverts
+ou annulés, et les échéances déplacées. Elle compte ce qui n’est plus dans le projet, sans nommer ce que vous avez supprimé.
 
 **À savoir :**
 
@@ -776,6 +781,8 @@ mettre à jour…** : rien de nouveau ne part sans que vous l’ayez vu.
 - Toute personne qui a le fichier peut le lire, sans mot de passe.
 - Le commentaire de la météo et les actions sont décochés au départ, car vous les écrivez pour votre équipe.
 - Si quelqu’un a changé le fichier, Project OS refuse de l’écraser.
+- Dans un déploiement, la partie **Déploiement** montre les vagues, puis chaque site : à venir, en cours ou terminé. Un blocage n’y est pas dit.
+  Si votre page existe déjà, cochez cette partie pour l’ajouter.
 
 ## Automatismes d’un projet
 
@@ -1198,6 +1205,9 @@ Supprimer un élément ne l’efface pas : il part dans la corbeille de son proj
 - **Plusieurs à la fois** : dans une liste, cochez les lignes. Sous **Autres gestes**, choisissez **Mettre à la corbeille…**, puis confirmez.
 
 Un message paraît en bas à droite, pendant au moins 10 secondes. Son bouton **Annuler** remet tout en place.
+
+Si l’élément a une réservation à venir, la fenêtre le dit : la salle ou le matériel **reste réservé**. Pour le libérer, annulez la réservation
+dans la rubrique **Matériel et salles**.
 
 ### Restaurer un élément
 

@@ -44,7 +44,7 @@ import type { ImportWarningCode } from '../contracts/api/imports';
 import type { FieldValues, Item } from '../contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { applyFormulas } from '../domain/expressions';
-import { applyFieldPatch, initialFieldValues, missingRequired } from '../domain/fields';
+import { applyFieldPatch, initialFieldValues, missingRequired, withoutToday } from '../domain/fields';
 import { dependentIssues } from '../domain/field-rules';
 import { findState, findWorkflow } from '../domain/method-model';
 import { evaluateRules } from '../domain/rules';
@@ -275,7 +275,7 @@ function checkWrite(
     ? applyFieldPatch(type.fields, current.fields, fieldPatch)
     : initialFieldValues(
         type.fields,
-        Object.fromEntries(Object.entries(fieldPatch).filter(([, v]) => emptyFieldsExplicit || v !== null)),
+        withoutToday(type.fields, Object.fromEntries(Object.entries(fieldPatch).filter(([, v]) => emptyFieldsExplicit || v !== null))),
       );
   errors.push(...normalized.issues.map((i) => i.message));
   const values = applyFormulas(type.fields, normalized.values, title);
@@ -1303,7 +1303,7 @@ export function predictedItem(
   currentPhase: string | null,
   ref: string,
 ): Item {
-  const fields = applyFormulas(type.fields, initialFieldValues(type.fields, Object.fromEntries(Object.entries(op.fields).filter(([, v]) => v !== null))).values, op.title);
+  const fields = applyFormulas(type.fields, initialFieldValues(type.fields, withoutToday(type.fields, Object.fromEntries(Object.entries(op.fields).filter(([, v]) => v !== null)))).values, op.title);
   return {
     id: `apercu:${ref}`,
     projectId: '',

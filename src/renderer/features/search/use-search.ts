@@ -16,7 +16,7 @@ import { aliasChoice, type PersonChoice } from '../../components/people-context'
 import { call } from '../../api/client';
 import { requestDocument } from '../../shell/menu/document-request';
 import { requestMeeting, requestPassage } from '../../shell/menu/meeting-request';
-import { supplierAnchor, type Route } from '../../shell/navigation';
+import { bookingAnchor, formAnchor, supplierAnchor, type Route } from '../../shell/navigation';
 import { KIND_ORDER, ME_UNKNOWN, SEARCH_ERROR, SEARCH_TOO_SHORT_MESSAGE } from './search-messages';
 
 export const SEARCH_PAUSE_MS = 300;
@@ -307,7 +307,11 @@ export interface DocumentOpening {
  * Où mène un résultat. Les familles d'avant gardent leur forme (`{ route, meetingId }`) ; une version d'un document (X-S) mène à
  * l'onglet « Documents » de son projet et porte en plus `document` (document et version), que l'écran dépose par `requestDocument`.
  */
-export function routeOfHit(hit: Pick<SearchHit, 'kind' | 'id' | 'projectId' | 'itemId'> & { parent?: SearchHit['parent'] }): { route: Route; meetingId: string | null; document?: DocumentOpening } {
+export function routeOfHit(hit: Pick<SearchHit, 'kind' | 'id' | 'projectId' | 'itemId'> & { parent?: SearchHit['parent']; day?: SearchHit['day'] }): { route: Route; meetingId: string | null; document?: DocumentOpening } {
+  // D-1380. Le calendrier des salles est à tous les projets : une réservation s'y ouvre, qu'elle ait un projet ou non.
+  if (hit.kind === 'booking') return { route: { kind: 'section', key: 'bookings', anchor: bookingAnchor(hit.id, hit.day ?? '') }, meetingId: null };
+  if (hit.kind === 'model') return { route: { kind: 'section', key: 'project-templates', anchor: `modele-${hit.id}` }, meetingId: null };
+  if (hit.kind === 'form') return { route: hit.projectId === null ? { kind: 'section', key: 'requests', anchor: formAnchor(hit.id) } : { kind: 'project', projectId: hit.projectId, tab: 'tab:forms', anchor: hit.id }, meetingId: null };
   // À aucun projet (D-830) : la rubrique s'ouvre sur sa ligne.
   if (hit.projectId === null) return { route: hit.kind === 'supplier' ? { kind: 'section', key: 'suppliers', anchor: supplierAnchor(hit.id) } : { kind: 'section', key: 'bookings', anchor: hit.id }, meetingId: null };
   if (hit.kind === 'runsheet') return { route: { kind: 'project', projectId: hit.projectId, tab: 'tab:runsheets', anchor: hit.id }, meetingId: null };
@@ -324,7 +328,7 @@ export function routeOfHit(hit: Pick<SearchHit, 'kind' | 'id' | 'projectId' | 'i
  * X-S) pour le projet visé, puis rend l'écran où aller. Seule implémentation du geste, appelée par `SearchDialog` ; l'ouverture ne
  * restaure ni ne désarchive rien.
  */
-export function requestOpening(hit: Pick<SearchHit, 'kind' | 'id' | 'projectId' | 'itemId'> & { parent?: SearchHit['parent']; spoken?: SearchHit['spoken'] }): Route {
+export function requestOpening(hit: Pick<SearchHit, 'kind' | 'id' | 'projectId' | 'itemId'> & { parent?: SearchHit['parent']; day?: SearchHit['day']; spoken?: SearchHit['spoken'] }): Route {
   const { route, meetingId, document } = routeOfHit(hit);
   if (hit.projectId === null) return route;
   if (meetingId) requestMeeting(hit.projectId, meetingId);

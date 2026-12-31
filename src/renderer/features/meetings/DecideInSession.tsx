@@ -14,6 +14,7 @@ import type { AgendaPoint } from '../../../core/contracts/api/meetings';
 import type { FieldValue, FieldValues, Item } from '../../../core/contracts/entities';
 import { isEmpty } from '../../../core/domain/fields';
 import { findState, findType, findWorkflow, roleField } from '../../../core/domain/method-model';
+import { futureDecisionWarning } from '../../../core/decisions/future-date';
 import { DECIDED_IN } from '../../../core/raid/decisions';
 import { toIsoDate } from '../../../core/domain/dates';
 import { atomicWhy, call, notSavedSentence, withBatch } from '../../api/client';
@@ -88,6 +89,7 @@ function DecideDialog({ decision, meetingId, ctx, meetingDate, onClose, onDone }
   const remaining = chosen ? remainingReasons(def, decision, chosen.to, values, chosen.unmet) : [];
   // Refus que le dialogue ne peut pas lever (autre condition que les champs demandés) : la fiche est proposée.
   const blocked = chosen ? remainingReasons(def, decision, chosen.to, { ...values, ...Object.fromEntries(asked.map((f) => [f.key, isEmpty(values[f.key]) ? '…' : values[f.key] ?? null])) }, chosen.unmet) : [];
+  const later = futureDecisionWarning(def, { typeKey: decision.typeKey, fields: values }, toIsoDate(new Date()));
   const save = async () => {
     if (!chosen) return;
     const ok = await run(async () => {
@@ -147,6 +149,11 @@ function DecideDialog({ decision, meetingId, ctx, meetingDate, onClose, onDone }
         <FormField label={dateField.label} htmlFor="decide-session-date">
           <input id="decide-session-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} data-autofocus />
         </FormField>
+      )}
+      {later && (
+        <p className="banner banner-warning small" role="status">
+          {later}
+        </p>
       )}
       {asked.map((f) => (
         <FormField key={f.key} label={`${f.label} (exigé par la méthode)`} htmlFor={`decide-session-${f.key}`}>

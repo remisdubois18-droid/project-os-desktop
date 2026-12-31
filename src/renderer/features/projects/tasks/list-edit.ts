@@ -2,15 +2,26 @@
 import type { FieldValue, Item } from '../../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition } from '../../../../core/contracts/method';
 import { addDays, isIsoDate } from '../../../../core/domain/dates';
+import { namesIn, PEOPLE_MAX } from '../../../../core/domain/fields';
 import { isShown } from '../../../../core/domain/field-rules';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
 import { plural } from '../../../../core/domain/text';
 import { dueKey } from '../../../../core/domain/work-due';
+import { sameName } from '../../../../core/domain/workcal-resolve';
 import { CHANGED_SINCE, type TaskPatch } from './task-gestures';
 
-/** Un long texte ou un choix multiple demandent la place d'une fiche. Un lien vers un élément se choisit dans une liste (D-708). */
-const INLINE = new Set<FieldDef['type']>(['text', 'number', 'boolean', 'date', 'enum', 'person', 'url', 'reference']);
+/** Un long texte, plusieurs éléments ou un fichier demandent la place d'une fiche. Un lien vers un élément se choisit dans une liste (D-708). */
+const INLINE = new Set<FieldDef['type']>(['text', 'number', 'boolean', 'date', 'enum', 'multienum', 'person', 'people', 'url', 'reference']);
 export const editsInPlace = (f: FieldDef): boolean => INLINE.has(f.type) && !f.formula;
+
+/** Plusieurs choix ou plusieurs personnes (D-1382) : la case garde une liste, qui se complète autant qu'elle se remplace. */
+export const holdsMany = (f: Pick<FieldDef, 'type'>): boolean => f.type === 'multienum' || f.type === 'people';
+const filled = (v: FieldValue | undefined): FieldValue => (v === undefined || v === '' || (Array.isArray(v) && v.length === 0) ? null : v);
+/** Même valeur : vide, absente et liste sans rien ne font qu'une ; deux listes se comparent sans tenir compte de l'ordre. */
+export function sameField(a: FieldValue | undefined, b: FieldValue | undefined): boolean {
+  const [x, y] = [filled(a), filled(b)];
+  return Array.isArray(x) && Array.isArray(y) ? x.length === y.length && x.every((v) => y.includes(v)) : x === y;
+}
 
 /** Champ modifiable sur place de cette colonne, pour cet élément. */
 export function editableField(def: MethodDefinition, item: Pick<Item, 'typeKey'>, column: string): FieldDef | null {
@@ -44,13 +55,25 @@ export const fieldPatch =
     return field.type === 'reference' && value === item.id ? { why: 'ne peut pas se désigner lui-même' } : { fields: { [key]: value } };
   };
 
+/** Ajoute à ce que la liste contient déjà : rien n'en est retiré (D-1382). */
+export const addPatch =
+  (def: MethodDefinition, key: string, added: readonly string[]) =>
+  (item: Item): TaskPatch | { why: string } => {
+    const field = editableField(def, item, key);
+    if (!field || !holdsMany(field)) return NO_FIELD;
+    const now = namesIn(item.fields[key]);
+    const has = (v: string) => (field.type === 'people' ? now.some((n) => sameName(n, v)) : now.includes(v));
+    const next = [...now, ...added.filter((v) => !has(v))];
+    return field.type === 'people' && next.length > PEOPLE_MAX ? { why: `cite déjà ${plural(now.length, 'personne', 'personnes')}` } : { fields: { [key]: next.length > 0 ? next : null } };
+  };
+
 /** Valeur saisie dans une case : refusée si l'élément a changé depuis l'ouverture de la case. */
 export const cellPatch =
   (def: MethodDefinition, column: string, value: FieldValue, from: FieldValue) =>
   (item: Item): TaskPatch | { why: string } => {
     const now = column === 'phase' ? (item.phase ?? null) : (item.fields[column] ?? null);
-    if ((now ?? '') !== (from ?? '')) return { why: CHANGED_SINCE };
-    return column === 'phase' ? { phase: (value as string | null) || null } : fieldPatch(def, column, value === '' ? null : value)(item);
+    if (!sameField(now, from)) return { why: CHANGED_SINCE };
+    return column === 'phase' ? { phase: (value as string | null) || null } : fieldPatch(def, column, filled(value))(item);
   };
 
 /** Champ qui tient un rôle (responsable, échéance) : chaque type a le sien. */

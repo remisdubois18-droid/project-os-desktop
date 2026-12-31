@@ -323,7 +323,7 @@ export function planFromTemplate(a: FromTemplateInput): FromTemplateResult {
     initialOf: (t) => findWorkflow(def, t.key)?.initial ?? null,
     // Un modèle gardé avant D-860 peut encore dire un accord ou une étape faite : le projet neuf ne les reprend pas.
     factsOf: (typeKey) => happenedFields(def, typeKey),
-    phases: content.phases.map((p) => ({ key: p.phaseKey, plannedEnd: on(p.day) })),
+    phases: content.phases.map((p) => ({ key: p.phaseKey, plannedEnd: on(p.day), endField: def.phases.find((x) => x.key === p.phaseKey)?.endField })),
     items,
     archivedItemIds: new Set(),
     labels: content.labels.map((l) => ({ id: labelId.get(l.name)!, ...l })),

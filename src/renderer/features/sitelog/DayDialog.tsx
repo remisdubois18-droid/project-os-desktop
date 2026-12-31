@@ -7,6 +7,7 @@ import type { FieldValues, Item } from '../../../core/contracts/entities';
 import type { FieldDef, ObjectTypeDef } from '../../../core/contracts/method';
 import { CREW_COMPANY_CHARS, CREW_LINES_MAX, crewFrom, readCrew, companyKey, siteDayTitle, writeCrew, type CrewDraft, type SiteDay, type SitelogConfig, type SitelogField } from '../../../core/sitelog';
 import { isIsoDate } from '../../../core/domain/dates';
+import { startValue } from '../../../core/domain/fields';
 import { MIN_DATE } from '../../../core/domain/workdays';
 import { call } from '../../api/client';
 import { formatDate } from '../../components/dates';
@@ -28,10 +29,11 @@ const filled = (rows: readonly CrewDraft[]) => rows.filter((r) => r.company.trim
 export function DayDialog({ projectId, type, config, item, date, days, companies, today, typed, onOther, onClose }: { projectId: string; type: ObjectTypeDef; config: SitelogConfig; /** Journée lue à l'ouverture ; `null` : une nouvelle. */ item: Item | null; date: string; days: readonly SiteDay[]; /** Entreprises proposées. */ companies: readonly string[]; today: string; typed: DayTyped | undefined; /** Ouvre la journée déjà notée à cette date, avec ce qui vient d'être écrit. */ onOther: (id: string, typed: DayTyped) => void; onClose: (saved: boolean) => void }) {
   const id = useId();
   const { run, error, busy } = useRunner({ once: true });
+  const startOf = (f: FieldDef | undefined): unknown => f && startValue(f);
   const def = (key: SitelogField): FieldDef | undefined => type.fields.find((f) => f.key === config[key]);
   const [first] = useState(() => {
     // Une nouvelle journée montre les valeurs de départ de la méthode : elles seraient enregistrées sans être vues.
-    const start = (key: SitelogField): unknown => (item ? item.fields[config[key] ?? ''] : def(key)?.defaultValue);
+    const start = (key: SitelogField): unknown => (item ? item.fields[config[key] ?? ''] : startOf(def(key)));
     const crew = readCrew(start('crewField'));
     const values: Record<string, string> = { dateField: date };
     for (const key of [...WEATHER, ...TEXTS]) {

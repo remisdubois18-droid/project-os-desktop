@@ -101,6 +101,7 @@ export const FieldDefSchema = z.strictObject({
   refType: keySchema.optional(),
   min: z.number().optional(),
   max: z.number().optional(),
+  /** Champ « date » : aussi `today`, le jour de la création (D-1377, `startValue`). */
   defaultValue: z.unknown().optional(),
   /**
    * Champ calculé (UC-11) : valeur recalculée par le noyau à chaque écriture à partir des autres champs
@@ -571,6 +572,11 @@ export const PhaseSchema = z.strictObject({
   suggestedDurationDays: z.number().int().min(1).max(3650).optional(),
   /** Rôle de projet qui pilote la phase (`projectRoles`, ADR-R7) : information, jamais une condition. */
   ownerRole: keySchema.optional(),
+  /**
+   * Date de la fiche du projet que le jalon de sortie reprend (D-1376) : posée à la création, puis suivie tant que personne n'a choisi une
+   * autre date pour ce jalon.
+   */
+  endField: keySchema.optional(),
 });
 export type PhaseDef = z.infer<typeof PhaseSchema>;
 

@@ -4,6 +4,7 @@
  */
 import { useState } from 'react';
 import type { FieldValue, FieldValues, Item } from '../../../core/contracts/entities';
+import { startValue } from '../../../core/domain/fields';
 import { changeField, isRequiredNow, shownFields } from '../../../core/domain/field-rules';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { referenceChoices } from '../../../core/domain/reference-choices';
@@ -18,7 +19,7 @@ import type { ProjectContext } from '../types';
 export function FollowupDialog({ ctx, config, item, onClose }: { ctx: ProjectContext; config: FollowupsConfig; /** `null` : une suite nouvelle. Lue à l'ouverture. */ item: Item | null; onClose: (saved: boolean) => void }) {
   const type = findType(ctx.method.definition, config.typeKey)!;
   const [title, setTitle] = useState(item?.title ?? '');
-  const [values, setValues] = useState<FieldValues>(() => item?.fields ?? Object.fromEntries(type.fields.flatMap((f) => (f.defaultValue === undefined ? [] : [[f.key, f.defaultValue as FieldValue]]))));
+  const [values, setValues] = useState<FieldValues>(() => item?.fields ?? Object.fromEntries(type.fields.flatMap((f) => (f.defaultValue === undefined ? [] : [[f.key, startValue(f) as FieldValue]]))));
   const { run, error, busy } = useRunner({ once: true });
   // Ce qui a été constaté s'écrit en terminant ; une pièce jointe s'ajoute depuis la fiche, projet en cours.
   const fields = shownFields(type.fields, values).filter((f) => !f.formula && f.type !== 'file' && f.key !== config.outcomeField);

@@ -17,8 +17,8 @@ describe('D-830, équipe assemblée', () => {
     await tour(ana, bo);
     const communs = ['runsheet:Zéphyr partagé', 'supplier:Zéphyr Froid', 'thing:Zéphyr'];
     expect((await trouve(bo, 'zéphyr')).sort()).toEqual(communs);
-    expect((await trouve(ana, 'zéphyr')).sort()).toEqual(['runsheet:Zéphyr partagé', 'runsheet:Zéphyr privé', 'supplier:Zéphyr Froid', 'thing:Zéphyr']);
-    // Le motif d'une réservation n'est pas cherché : il peut venir d'un projet que l'autre n'a pas.
-    expect(await trouve(ana, 'secret')).toEqual([]);
+    expect((await trouve(ana, 'zéphyr')).sort()).toEqual(['booking:Zéphyr secret', 'runsheet:Zéphyr partagé', 'runsheet:Zéphyr privé', 'supplier:Zéphyr Froid', 'thing:Zéphyr']);
+    // Le motif d'une réservation faite pour un projet que l'autre n'a pas ne se trouve que chez elle (D-1380).
+    expect([await trouve(ana, 'secret'), await trouve(bo, 'secret')]).toEqual([['booking:Zéphyr secret'], []]);
   }, 90_000);
 });
