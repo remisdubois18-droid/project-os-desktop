@@ -31,6 +31,8 @@ vi.mock('../../src/renderer/features/reminders/BookingClashes', async (orig) => 
 vi.mock('../../src/renderer/features/reminders/SupplierChanges', async (orig) => ({ ...(await orig<object>()), useSupplierChanges: () => ({ data: { changes: [], to: '' }, error: null, loading: false, reload: () => undefined }) }));
 vi.mock('../../src/renderer/features/reminders/ConnectionChanges', async (orig) => ({ ...(await orig<object>()), useConnectionChanges: () => ({ data: [], error: null, loading: false, reload: () => undefined }) }));
 vi.mock('../../src/renderer/features/reminders/AutoStops', async (orig) => ({ ...(await orig<object>()), useAutoStops: () => [] }));
+// Les rapports non déposés (D-1545) ont leurs propres essais.
+vi.mock('../../src/renderer/features/reminders/MissedDeposits', async (orig) => ({ ...(await orig<object>()), useMissedDeposits: () => [] }));
 
 const { ReminderCenter, ReminderPanel } = await import('../../src/renderer/features/reminders/ReminderCenter');
 const { PersonalSection } = await import('../../src/renderer/features/reminders/PersonalSection');

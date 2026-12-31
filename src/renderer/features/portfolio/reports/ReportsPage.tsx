@@ -3,7 +3,7 @@
  * chaque valeur montre les lignes d'où elle vient. « Modifier » ouvre la composition : les encarts se glissent et s'étirent à la souris
  * (D-700) ; tout s'y enregistre au fur et à mesure.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   REPORT_DIM_LABELS,
   REPORT_SHARED_DIMS,
@@ -41,8 +41,10 @@ import { useRunner } from '../../../components/use-runner';
 import { useSaveQueue } from '../../../components/use-save-queue';
 import { KEEP_ENTRY } from '../../../components/work-templates/KeepTemplateDialog';
 import { templateHint, useWorkTemplates } from '../../../components/work-templates/use-work-templates';
+import { readReportAnchor, sectionAnchorOf, useNavigation } from '../../../shell/navigation';
 import { todayIso } from '../shared';
 import { PROPOSE_ENTRY, useHasAssistant } from '../../../components/ai-propose/use-proposal';
+import { DEPOSIT_ENTRY, DepositDialog, DepositLine, useReportDeposit } from './ReportDeposit';
 import { ProposeReportDialog } from './ProposeReportDialog';
 import { KeepReportDialog } from './KeepReportDialog';
 import '../demand.css';
@@ -88,6 +90,12 @@ export function ReportsPage() {
       // Sans mémoire disponible, le premier rapport s'ouvrira.
     }
   };
+  const { route } = useNavigation();
+  useEffect(() => {
+    // Rapport désigné par « Rappels » (D-1545).
+    const asked = readReportAnchor(sectionAnchorOf(route, 'reports'));
+    if (asked) choose(asked);
+  }, [route]);
   const create = (name: string, definition: ReportDefinition, edit: boolean) =>
     actions.run(async () => {
       await edits.settled();
@@ -260,6 +268,13 @@ function ReportView({
   const [rows, setRows] = useState<RowsTarget | null>(null);
   const [keeping, setKeeping] = useState(false);
   const [describing, setDescribing] = useState(false);
+  const [depositing, setDepositing] = useState(false);
+  const deposit = useReportDeposit(report.id);
+  /** Le fichier porte ce que l'écran montre : la composition en cours d'enregistrement passe d'abord. */
+  const saved = async () => {
+    const { refused } = await settled(report.id);
+    if (refused) throw refused;
+  };
   const hasAssistant = useHasAssistant();
   const [setting, setSetting] = useState<{ widget: ReportWidget; isNew: boolean } | null>(null);
   const run = useQuery(async () => ({ ...(await call('portfolio.runReport', { today, definition: def, reading })), of: def }), [today, JSON.stringify([{ ...def, widgets: def.widgets.map(({ size: _s, wide: _w, ...w }) => w) }, reading])]);
@@ -371,9 +386,9 @@ function ReportView({
                   title="Exporter le rapport"
                   intro={`Les valeurs du rapport « ${report.name} », avec les filtres affichés.`}
                   fileStem={`${report.name} ${today}`}
+                  other={deposit ? undefined : { label: DEPOSIT_ENTRY, onSelect: () => setDepositing(true) }}
                   onExport={async (format, target) => {
-                    const { refused } = await settled(report.id);
-                    if (refused) throw refused;
+                    await saved();
                     return call('documents.exportSheet', { sheet: { kind: 'report', id: report.id, reading }, today, format, targetPath: target.path, overwrite: target.replaceConfirmed });
                   }}
                 /></PageExport>
@@ -385,6 +400,7 @@ function ReportView({
           )}
         </span>
       </div>
+      {deposit && !editing && <DepositLine key={report.id} deposit={deposit} settled={saved} onSettings={() => setDepositing(true)} />}
       {def.filters.length > 0 && run.data && (
         <p className="report-kept">
           Ce rapport ne montre que : {def.filters.map((f) => f.keys.map((k) => filterLabel(run.data!, f.dim, k)).join(', ')).join(' ; ')}.{' '}
@@ -498,6 +514,7 @@ function ReportView({
           }}
         />
       )}
+      {depositing && <DepositDialog reportId={report.id} name={report.name} deposit={deposit} filtered={reading.length > 0} settled={saved} onClose={() => setDepositing(false)} />}
       {keeping && <KeepReportDialog name={report.name} definition={def} onClose={() => setKeeping(false)} />}
       {rows && (
         <RowsDialog

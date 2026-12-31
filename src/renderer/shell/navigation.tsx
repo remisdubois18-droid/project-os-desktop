@@ -73,6 +73,10 @@ export const methodAnchor = (m: { key: string; version: string }, mode: 'view' |
 export const supplierAnchor = (id: string): string => `fournisseur-${id}`;
 export const readSupplierAnchor = (anchor: string | null): string | null => (anchor?.startsWith('fournisseur-') ? anchor.slice('fournisseur-'.length) : null);
 
+/** Repère d'un rapport dans « Rapports » (D-1545). */
+export const reportAnchor = (id: string): string => `rapport-${id}`;
+export const readReportAnchor = (anchor: string | null): string | null => (anchor?.startsWith('rapport-') ? anchor.slice('rapport-'.length) : null);
+
 /** Repère de « Ouvrir un export chiffré » (rubrique Sauvegarde), où le Journal conduit aussi. */
 export const ENCRYPTED_EXPORT_ANCHOR = 'backup-export-open';
 
