@@ -37,6 +37,7 @@ fichiers.
 - **Pour partager les documents d’un projet**, donnez-lui son [propre dossier](08-documents-modeles.md#donner-son-propre-dossier-à-un-projet).
   Toute personne qui a accès à ce dossier peut les lire.
 - **Pour remettre un projet complet à lire**, faites-en une [archive](#exporter-une-archive-du-projet-à-lire).
+- **Pour changer de PC**, suivez [Changer d’ordinateur](#changer-dordinateur).
 - **Pour travailler à plusieurs**, créez une [équipe](17-equipe.md). Les échanges passent, chiffrés, par un dossier partagé ou un petit serveur.
 
 **À savoir :**
@@ -333,7 +334,8 @@ copies de vos projets rangés dans leur dossier.
 2. Lisez la liste des projets qui n’auront plus de mot de passe, puis cliquez sur **Changer le mot de passe**.
 3. Suivez l’avancement au même endroit, sous **Clé des projets**. Un dossier absent est nommé, et se met à jour à son retour.
 4. Cliquez sur **Faire une sauvegarde…** aussitôt : celles d’avant n’ouvriront plus seules ces dossiers.
-5. Pour partager encore un projet, choisissez un nouveau mot de passe dans sa Fiche projet. Sinon, cliquez sur **Je ne le partage plus**.
+5. Pour partager encore un projet, choisissez un nouveau mot de passe dans sa **Fiche projet**, sous **Autres réglages du projet**,
+   carte **Dossier du projet**. Sinon, cliquez sur **Je ne le partage plus**.
 
 **À savoir :**
 
@@ -424,7 +426,7 @@ L’écran le rappelle après chaque sauvegarde qui concerne un tel dossier.
 - **Copie gardée en plus.** Si des fichiers manquent, la dernière sauvegarde programmée qui les contient est gardée, et l’écran la nomme. Elle partira
   quand une nouvelle sauvegarde aura repris ces fichiers.
 - **Fichiers dont vous ne voulez plus.** Supprimez cette copie vous-même. Elle contient aussi tout l’Espace de travail de ce jour-là.
-- **Dossier perdu.** Dans la **Fiche projet**, **Reprendre sans le dossier…** repart des dernières versions enregistrées dans Project OS. Ce que vous
+- **Dossier perdu.** Dans la **Fiche projet**, sous **Autres réglages du projet**, **Reprendre sans le dossier…** repart des dernières versions enregistrées dans Project OS. Ce que vous
   avez tapé dans Word sans l’enregistrer comme version n’y est pas : gardez la dernière sauvegarde qui contient ces fichiers.
 
 ### Quand vous travaillez en équipe
@@ -583,13 +585,31 @@ Le Journal d’une copie indique qu’elle vient d’une restauration.
 
 **Pour seulement relire un ancien état,** laissez le dossier à l’Espace de travail qui s’en sert.
 
-Dans les autres cas, ouvrez la **Fiche projet**, carte **Dossier du projet** :
+Dans les autres cas, ouvrez la **Fiche projet**. Tout en bas, dépliez **Autres réglages du projet**. Dans la carte **Dossier du projet** :
 
 - **Retrouver le dossier…** reprend l’ancien dossier et ses fichiers. S’il sert encore à un autre Espace de travail, l’écran demande votre accord :
   l’autre ne pourra plus s’en servir.
 - **Choisir un autre dossier…** range le projet ailleurs.
 
 Un projet dont la sauvegarde n’avait pas pris les fichiers est signalé au même endroit.
+
+### Changer d’ordinateur
+
+1. Sur l’ancien PC, faites une [sauvegarde](#sauvegarder) sur une clé USB ou un disque. Vérifiez que votre Espace de travail a un mot de passe :
+   sans lui, il ne s’ouvre que sur son PC d’origine.
+2. Un projet a son propre dossier sur l’ancien PC ? Copiez aussi ce dossier : la sauvegarde ne le remplace pas.
+3. Installez Project OS sur le nouveau PC, dans la même version ou une plus récente.
+4. À l’accueil, suivez [Restaurer](#restaurer) et gardez **À l’identique**.
+5. Ouvrez l’Espace de travail et contrôlez vos projets. Gardez l’ancien PC jusque-là, sans plus y travailler.
+
+**À refaire sur le nouveau PC :**
+
+- la [sauvegarde programmée](#sauvegarde-programmée) et les réglages de ce poste, comme l’apparence ;
+- les mots de passe et les clés de vos connexions : ils ne sont jamais dans une sauvegarde ;
+- le dossier d’un projet : **Retrouver le dossier…**, comme ci-dessus ;
+- le [dossier partagé de l’entreprise](#documents-dans-un-dossier-partagé-de-lentreprise), si vos documents y sont.
+
+Vous êtes dans une équipe ? Suivez plutôt [Changer d’ordinateur](17-equipe.md#changer-dordinateur) au chapitre 17.
 
 ### Restaurer quand vous êtes dans une équipe
 
@@ -696,7 +716,9 @@ Ces réponses, ces notes et ces tâches sont dans vos sauvegardes.
 
 **À savoir :**
 
-- Project OS ne rouvre pas un export de données. Pour lire vos données dans un autre logiciel, choisissez la forme en clair.
+- Un export ne recrée pas un Espace de travail : pour cela, il faut une sauvegarde. Un export chiffré se relit avec
+  [Ouvrir un export chiffré](#ouvrir-un-export-chiffré).
+- Pour lire vos données dans un autre logiciel, choisissez la forme en clair.
 - **Annuler** arrête l’export. Aucun fichier incomplet ne reste.
 - Si l’application s’arrête pendant un export en clair, regardez dans le dossier choisi. Supprimez-y le fichier dont le nom finit par
   `.project-os-tmp`.
@@ -742,7 +764,8 @@ prenante s’appelle « Direction », ce mot est remplacé partout dans le fichi
 Une archive contient un seul projet, avec ses documents. Remettez-la à un auditeur, ou à toute personne qui doit lire ces documents sans avoir
 Project OS.
 
-1. Ouvrez le projet, volet **Fiche projet**. Dans le cadre **Archive du projet**, cliquez sur **Exporter une archive du projet (à lire)…**.
+1. Ouvrez le projet, volet **Fiche projet**. Tout en bas, dépliez **Autres réglages du projet**. Dans le cadre **Archive du projet**, cliquez sur
+   **Exporter une archive du projet (à lire)…**.
 2. Choisissez la **Forme de l’archive**, puis suivez la ligne du tableau.
 3. Choisissez où ranger le fichier, hors du dossier de l’Espace de travail. Le nom proposé contient la date et le nom du projet.
 4. Lisez le résultat : il compte les documents, les versions, les pièces et les visas. Il signale aussi les pièces introuvables.

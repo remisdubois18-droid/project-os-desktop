@@ -89,7 +89,7 @@ import { publishCardCreated } from './views/rules-events';
 import { NavigationContext } from '../../shell/navigation';
 import { useLook } from '../../shell/looks';
 import type { SheetSteps } from './sheet-order';
-import { SheetTools, useOpenMark } from './SheetTools';
+import { SheetTools, shownPlace, useOpenMark } from './SheetTools';
 import { Avatar } from '../../components/Avatar';
 import { overdueIds } from '../../components/overdue';
 import { ItemBlockedBox, ItemLabels, ItemLabelsDialog, ItemStateAdvice, ItemTitleField, LateDays, useItemLabels } from './ItemSheetParts';
@@ -891,6 +891,7 @@ export function ItemEditor({
       aside={aside}
       tools={tools}
       onStep={step}
+      returnTo={target.mode === 'edit' ? (from) => shownPlace(from, target.itemId, item?.ref) : undefined}
       startOnWindow={target.mode === 'edit'}
       footer={
         <>

@@ -345,7 +345,7 @@ function builtinTables(key: DashboardBuiltinCard, input: DashboardPrintInput): P
     case 'blocages':
       return [entries(counted('Blocages', c.blocked.length), c.blocked, 'Échéance')];
     case 'decisions':
-      return [entries(counted('Décisions attendues', c.pendingDecisions.length), c.pendingDecisions, 'Date')];
+      return [entries(counted('Décisions à prendre', c.pendingDecisions.length), c.pendingDecisions, 'Date')];
     case 'alertes':
       return [warningsTable(c)];
     case 'propositions':

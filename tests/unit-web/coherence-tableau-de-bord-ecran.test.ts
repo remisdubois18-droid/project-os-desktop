@@ -61,7 +61,7 @@ const LATE = [item('risque', 'identifie', { echeance_traitement: addDays(TODAY, 
 const MEP = item('mise_en_production', 'preparee', { debut: addDays(TODAY, -5) }, 'Ouverture au public');
 
 describe('encart « À venir »', () => {
-  it('annonce un risque qui arrive à échéance, entre « En retard » et « Décisions attendues »', () => {
+  it('annonce un risque qui arrive à échéance, entre « En retard » et « Décisions à prendre »', () => {
     const page = screen(simpleMethod, [RISK, ...LATE]);
     expect(card(page, 'a-venir')).toContain('À venir 1');
     expect(card(page, 'a-venir')).toContain('Fournisseur défaillant');

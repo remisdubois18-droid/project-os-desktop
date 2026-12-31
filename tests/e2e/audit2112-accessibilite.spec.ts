@@ -89,6 +89,30 @@ test('grand zoom : rien ne dépasse, le contenu paraît sur le premier écran, l
     }
   }
 
+  // D-1516 : les autres parties aussi (leur nom, plus long que « Projet », poussait la barre du haut), une rubrique à longs boutons et
+  // un tableau de réglages. Une seule mesure par taille : rien ne défile de côté.
+  const cote = () => page.evaluate(`['html', '.spaces-bar', 'main.content'].filter((s) => { const e = document.querySelector(s); return e.scrollWidth > e.clientWidth + 1; })`);
+  const ailleurs: [string, () => Promise<void>][] = [
+    ['Étapes et jalons', () => ongletProjet(page, 'Étapes et jalons', { exact: true })],
+    ['Ma journée', () => partie(page, 'Ma journée')],
+    ['Portefeuille', () => partie(page, 'Portefeuille')],
+    ['Studio', () => partie(page, 'Studio')],
+    ['Paramètres', () => partie(page, 'Paramètres')],
+    ['Services d’IA', () => rubrique(page, 'Services d’IA')],
+  ];
+  for (const [nom, ouvrir] of ailleurs) {
+    await zoom(app, page, 100);
+    await ouvrir();
+    for (const z of [200, 400] as const) {
+      await zoom(app, page, z);
+      expect(await cote(), `${nom} à ${z} % : défilement de côté`).toEqual([]);
+    }
+    // Le mot « Rappels » n'est plus écrit à 400 % : il reste lu.
+    await expect(page.getByTestId('reminders-button'), nom).toHaveAccessibleName(/^Rappels/);
+  }
+  await zoom(app, page, 100);
+  await partie(page, 'Projet');
+
   // DSA-02 : à 200 %, la première carte est entière sur le premier écran (403 px et 302 px avant correction).
   await zoom(app, page, 100);
   await ongletProjet(page, 'Tableau de bord', { exact: true });

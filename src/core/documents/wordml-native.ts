@@ -21,7 +21,7 @@ import { controlsWithMarker, isDashMarker, rereadValue, withoutSignature } from 
 import { pageAddress } from './citations';
 import { valueKey } from './sources';
 import { charterStyleOf } from './charter-styles';
-import { nativeBlocksFromMarks, nativeBlockXml, nativeCellParagraphXml, NATIVE_SPACING, type NativeLang, type NativeRun, type NativeSegment } from './wordml-build';
+import { nativeBlocksFromMarks, nativeBlockXml, nativeCellParagraphXml, NATIVE_OUTLINE, NATIVE_SPACING, type NativeLang, type NativeRun, type NativeSegment } from './wordml-build';
 import { TRANSPARENT } from './wordml-slots';
 import { parseTag } from './wordml-render';
 import { hasRevision } from './wordml-review';
@@ -210,7 +210,11 @@ const isCharterTitle = (e: XmlElement): boolean => e.name === 'w:pStyle' && attr
 function readNativeParagraph(p: XmlElement): NativeParagraph | Refusal {
   const read = readPlainParagraph(p);
   const pPr = firstElement(p, 'w:pPr');
-  return !isRefusal(read) && read.kind !== 'title' && pPr && elements(pPr).some(isCharterTitle) ? refuse(PARTICULAR_PARAGRAPH) : read;
+  if (isRefusal(read) || !pPr) return read;
+  if (read.kind !== 'title' && elements(pPr).some(isCharterTitle)) return refuse(PARTICULAR_PARAGRAPH);
+  // D-1515 : le niveau de plan ne va qu'au titre et à l'intertitre qui le portent ; absent d'un document d'avant, il est ajouté à la réécriture.
+  const outline = elements(pPr, 'w:outlineLvl');
+  return outline.every((e) => (read.kind === 'title' || read.kind === 'heading') && sameAttrs(e, { val: NATIVE_OUTLINE[read.kind] })) ? read : refuse(PARTICULAR_PARAGRAPH);
 }
 
 function readPlainParagraph(p: XmlElement): NativeParagraph | Refusal {
@@ -228,7 +232,7 @@ function readPlainParagraph(p: XmlElement): NativeParagraph | Refusal {
     if (c.type !== 'element') continue;
     if (c.name === 'w:pPr') {
       for (const x of elements(c)) {
-        if (isCharterTitle(x)) continue;
+        if (isCharterTitle(x) || x.name === 'w:outlineLvl') continue;
         if (x.name === 'w:spacing') spacing = x;
         else if (x.name === 'w:jc' && isPlainJc(attr(x, 'w:val') ?? '')) jc = attr(x, 'w:val');
         // Propriétés de la marque de paragraphe : l'écrivain n'en écrit aucune, sauf la langue (word-langue) ; une liste vide se perd

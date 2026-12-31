@@ -51,7 +51,7 @@ export function SpanRows({ title, hint, list, onChange, disabled, id }: { title:
           </li>
         ))}
       </ul>
-      <Button size="sm" disabled={disabled} onClick={() => onChange([...list, emptySpan()])}>
+      <Button size="sm" disabled={disabled} aria-label={`${title} : ajouter une ligne`} onClick={() => onChange([...list, emptySpan()])}>
         Ajouter une ligne
       </Button>
     </section>

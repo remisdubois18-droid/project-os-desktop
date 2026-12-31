@@ -286,6 +286,7 @@ partagez pas.
 |---|---|
 | Changer les jours de travail de l’équipe | Un administrateur |
 | Changer les critères du portefeuille | Un administrateur |
+| Régler la charte des documents | Un administrateur |
 | Publier une méthode, un modèle de document ou un modèle de message pour l’équipe | Un administrateur, ou une personne qui peut modifier un projet partagé |
 | Archiver une méthode ou un modèle de l’équipe | Un administrateur |
 | Ajouter, changer ou retirer une fiche de fournisseur | Un administrateur, ou une personne qui a le droit **Fournisseurs** |
@@ -307,10 +308,12 @@ Un modèle de projet, de tâche, de page, de schéma, de rapport ou de sondage s
 **Commun à toute l’équipe :**
 
 - les méthodes et les modèles de documents publiés ;
-- les modèles de message, de schéma et de projet proposés à l’équipe ;
+- la charte des documents ;
+- les modèles de message, de schéma, de projet, de tâche, de page, de rapport et de sondage proposés à l’équipe ;
 - le modèle de document choisi pour chaque livrable d’une méthode ;
 - les critères du portefeuille ;
 - l’annuaire des fournisseurs ;
+- le matériel, les salles et leurs réservations ;
 - les jours de travail de l’équipe et ceux de chaque personne, avec les fermetures et les absences ;
 - le nom et la capacité de chaque membre.
 
@@ -450,8 +453,8 @@ Ce dernier choix attend que les deux fichiers soient arrivés chez vous.
 
 ### Un seul dossier pour toute l’équipe
 
-Un projet partagé peut avoir un dossier commun, sur un lecteur que chacun peut ouvrir. Tout se règle dans la **Fiche projet**, carte
-**Dossier du projet**.
+Un projet partagé peut avoir un dossier commun, sur un lecteur que chacun peut ouvrir. Tout se règle dans la **Fiche projet**, sous
+**Autres réglages du projet**, carte **Dossier du projet**.
 
 1. Une personne clique sur **Choisir le dossier de ce projet…**.
 2. Les autres cliquent sur **Retrouver le dossier…** et montrent ce même dossier. Rien n’y est effacé.

@@ -114,7 +114,7 @@ propres jours :
 3. Réglez seulement ce qui change :
    - **Travaille pendant les fermetures de l’équipe** ;
    - **Travaille les jours fériés** ;
-   - **A sa propre semaine**, pour cocher ses jours, matin et après-midi ;
+   - **A sa propre semaine**, pour choisir chaque jour : journée entière, matin, après-midi ou rien ;
    - **Fermetures du projet**, en plus de celles de l’équipe ;
    - **Jours travaillés quand même**, pour un jour isolé.
 4. Cliquez **Enregistrer**.
@@ -130,7 +130,7 @@ personnes qui ont leur propre rythme** : seules ses absences comptent encore.
 - Ces jours comptent dans ce projet seulement : dates, liens, retards, charge et rappels. La capacité d’une personne, elle, suit les jours communs, car
   elle travaille aussi ailleurs.
 - La semaine du projet vaut pour tout le projet, passé compris.
-- Ces jours suivent le projet quand vous le dupliquez, le prêtez ou le partagez avec une équipe.
+- Ces jours suivent le projet quand vous le dupliquez, le prêtez ou le partagez avec une équipe. Un modèle tiré du projet ne les garde pas.
 
 ## Garder la durée des tâches déjà prévues
 
@@ -195,7 +195,8 @@ Un projet que l’on vous prête garde les jours de la personne qui prête ([cha
 - Une période peut couvrir deux rythmes : chaque jour est compté avec le rythme en vigueur ce jour-là.
 - Une demi-journée travaillée compte comme un jour pour une échéance, et comme un demi-jour pour la charge.
 - Les autres répétitions comptent tous les jours du calendrier : « tous les N jours », « toutes les N semaines », chaque mois, chaque année.
-- Les **Automatismes** comptent aussi tous les jours du calendrier.
+- Les **Automatismes** comptent aussi tous les jours du calendrier. Si la date trouvée tombe un jour non travaillé, elle passe au jour de
+  travail suivant.
 
 ## Quand vous travaillez en équipe
 

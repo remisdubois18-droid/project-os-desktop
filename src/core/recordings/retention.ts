@@ -90,7 +90,7 @@ export function retentionDueSentence(due: RetentionDue, now: Date): string {
       ? `${late} : effacement à la prochaine ouverture de l’Espace de travail.`
       : `effacement prévu le ${day} (${why ?? `conservation de ${due.days} jours`}), à la première ouverture de l’Espace de travail après cette date.`;
   }
-  const manual = 'effacement quand la règle sera appliquée (rubrique « Enregistrements » ; l’effacement automatique n’est pas activé).';
+  const manual = 'effacement quand la règle sera appliquée (Portefeuille, Réunions, affichage « Enregistrements » ; l’effacement automatique n’est pas activé).';
   return past ? `${late} : ${manual}` : `durée de conservation atteinte le ${day} (${why ?? `${due.days} jours`}) : ${manual}`;
 }
 

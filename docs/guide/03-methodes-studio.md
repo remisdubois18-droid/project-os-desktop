@@ -365,6 +365,7 @@ ou **Au moins une condition (ou)**.
 
 **Comparer un calcul :** dans la liste des champs, choisissez **Un calcul…** et écrivez-le comme une formule. Exemple :
 `[Quantité]*[Prix]` est supérieur à `1 000`. Le choix **un calcul…** existe aussi à droite, pour la valeur comparée.
+Une telle méthode demande la version 0.10.12 de Project OS, ou une suivante. Les règles « Si… alors… » n’ont pas ce choix.
 
 **À savoir :**
 
@@ -566,7 +567,7 @@ Une étape peut demander des documents et des réunions. Le projet les affiche e
   Si l’étape n’a ni jalon de sortie réglé ni point de validation, c’est un simple rappel.
 - **Demandé pour** choisit où l’attente est contrôlée : à la sortie de l’étape ou à un point de validation.
 - **Création dans le projet** laisse une personne créer l’élément, ou le crée d’office au début de l’étape. Un élément facultatif peut aussi
-  l’être quand il devient obligatoire. Pour une réunion, **Date proposée** compte les jours de travail après sa création.
+  l’être quand il devient obligatoire. Pour une réunion créée d’office, **Date proposée** compte les jours de travail après sa création.
 - **Modèle de document** relie le document au modèle qui sert à le rédiger. **Créer son modèle** en ouvre un neuf, déjà relié. Vous l’écrivez, puis vous revenez à la méthode. À la publication, cochez-le pour le publier en même temps.
 
 ![Documents à fournir : un cahier des charges obligatoire, un dossier facultatif](images/img-studio-documents.webp)
@@ -778,7 +779,7 @@ Sous les statuts, **Automatismes proposés aux projets** prépare des automatism
 2. Réglez-le comme dans un projet, puis donnez-lui un nom.
 
 La méthode n’en lance aucun. À la création d’un projet, une case permet de les ajouter. Plus tard, ils sont dans la rubrique
-**Automatismes** du projet, sous **Proposés par la méthode**. Un automatisme proposé ne nomme jamais une personne.
+**Automatismes** du projet, volet **Fiche projet**, au besoin sous **Voir … de plus**. Cherchez-y **Proposés par la méthode**. Un automatisme proposé ne nomme jamais une personne.
 
 ### Conditions sur les éléments liés
 
@@ -849,7 +850,7 @@ Dans **Réglages avancés**, ouvrez l’onglet **Règles de la méthode** :
 | Une question | « devient obligatoire », « devient facultatif » |
 | Un point de validation | « est ajouté », « est retiré » |
 
-Un élément « ajouté » par une règle n’est pas demandé au départ du projet. Sa fiche le dit, à la ligne **Dans le projet**.
+Un élément « ajouté » par une règle n’est pas demandé au départ du projet. Dans le Studio, le réglage **Dans le projet** passe alors sur « Seulement si une règle l’ajoute ».
 
 **Ajouter une condition** relie plusieurs conditions par « et » ou « ou ». La comparaison dépend de la question :
 
@@ -1241,7 +1242,7 @@ L’écran décrit ce qui sera ajouté avant que vous confirmiez.
 Un projet garde sa version de méthode tant que vous ne la changez pas.
 Pour une méthode prête à l’emploi, ajoutez d’abord la version la plus récente : dans le Studio, **Méthodes prêtes à l’emploi…**.
 
-1. Dans le projet, ouvrez la rubrique **Fiche projet**, section **Version de la méthode**.
+1. Dans le projet, ouvrez la rubrique **Fiche projet**. En haut, à côté de « Aller à », cliquez sur **Version de la méthode**.
 2. Cliquez sur **Examiner le passage à la version 1.1.0**. Rien ne change encore.
 3. Lisez **Ce qui change** et ce que cela donne pour ce projet.
 4. Faites les choix demandés. Le tableau plus bas les explique.
@@ -1286,7 +1287,7 @@ Pour annuler, ouvrez la **Fiche projet** de chaque projet concerné, comme pour 
 
 Vous avez copié la méthode d’un projet et retouché la copie. Le projet peut alors la suivre, une fois la copie publiée.
 
-1. Dans **Fiche projet**, section **Version de la méthode**, trouvez **Changer pour une copie de cette méthode**.
+1. Dans **Fiche projet**, à côté de « Aller à », cliquez sur **Version de la méthode**. Trouvez **Changer pour une copie de cette méthode**.
 2. Cliquez sur **Examiner le passage à « … »**, en face de la copie, et relisez ce qui change.
 3. Cliquez sur **Passer à « … »**. Le bouton donne le nom de la copie et sa version.
 
@@ -1301,7 +1302,7 @@ Les éléments, leurs valeurs et leur historique sont gardés.
 
 ### Comparer avec un autre projet
 
-Dans la section **Version de la méthode**, cliquez sur **Comparer avec un autre projet…**, puis choisissez l’autre projet.
+Au même endroit, sous **Version de la méthode**, cliquez sur **Comparer avec un autre projet…**, puis choisissez l’autre projet.
 
 Un tableau met côte à côte la version, les étapes, les points de validation, les documents et les réunions obligatoires.
 Si les deux projets suivent la même méthode en deux versions, **Ce qui change** s’affiche dessous. Cette comparaison ne change rien.

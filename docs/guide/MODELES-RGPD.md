@@ -70,9 +70,16 @@ Gardez les lignes qui vous concernent.
 | Son des réunions | [durée réglée dans **Enregistrements**, par exemple 6 mois après le compte rendu, ou après l’ajout de l’enregistrement s’il n’y a pas de compte rendu] |
 | Transcriptions | [même durée que le son, ou celle réglée dans **Enregistrements**] |
 | Projets clos | [durée réglée dans **Durées de conservation**, et si l’effacement à l’échéance est activé] |
+| Invités d’un événement | [durée choisie dans **Durées de conservation**, après le dernier jour du programme] |
+| Réponses aux sondages et aux formulaires | [durée choisie dans **Durées de conservation**, après la clôture du sondage ou la réponse au formulaire] |
+| Courriels et invitations envoyés | [durée choisie dans **Durées de conservation**, après l’envoi] |
+| Questions à l’assistant IA | [durée choisie dans **Durées de conservation**, après la question] |
 | Copie de sécurité faite avant un effacement à l’échéance | 30 jours |
 | Sauvegardes | [nombre de sauvegardes gardées, et leur lieu] |
 | Fichiers remis à la main | [règle de votre organisation : Project OS ne peut pas les effacer] |
+
+Pour les invités, les réponses, les envois et les questions à l’assistant, aucune durée n’est choisie au départ. Une fois la durée choisie, Project OS
+montre ce qui la dépasse. Rien ne s’efface tout seul : une personne coche, puis efface.
 
 **À savoir pour répondre à une demande d’effacement :**
 
@@ -89,6 +96,7 @@ Gardez les lignes qui vous concernent.
 - Rien n’est envoyé à un serveur sans un réglage de votre part.
 - Avant l’envoi à une IA en ligne, les noms, coordonnées, mentions de santé et mots de passe reconnus sont masqués. Vous voyez le texte exact avant l’envoi.
 - La lecture par Claude ou ChatGPT est coupée au départ. Elle est masquée aussi, mais sans aperçu.
+- Le lieu de la prise de vue est retiré des photos jointes, sauf réglage contraire.
 - Un enregistrement demande un accord, gardé avec sa date.
 - Chaque changement est inscrit au Journal.
 
@@ -156,7 +164,8 @@ Project OS vous propose cette information dans la réunion, sous **Prévenir les
 
 ## Répondre à une personne
 
-- **Elle demande ses données** : ouvrez la liste des personnes, puis **Tout ce qui la concerne**. Voir le
+- **Elle demande ses données** : ouvrez la liste des personnes, puis le menu **…** de la personne, **Tout ce qui la concerne**. Elle n’est pas dans la
+  liste ? Cliquez sur **Répondre à une personne qui n’est pas dans la liste…**. Voir le
   [chapitre 6](06-risques-budget.md#répondre-à-une-demande-daccès).
 - **Elle demande l’effacement d’un enregistrement** : voir le
   [chapitre 9](09-reunions-enregistrements.md#supprimer-un-enregistrement-ou-en-garder-une-copie).

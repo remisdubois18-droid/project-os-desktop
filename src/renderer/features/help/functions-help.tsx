@@ -165,7 +165,7 @@ export function FunctionsHelp({ from }: { from?: string | null }) {
             const label = labelOfEntry(t.entry) ?? t.title;
             return (
               <li key={t.id} data-topic={t.id}>
-                <h3>{t.title}</h3>
+                <h3 aria-level={2}>{t.title}</h3>
                 <p>{t.text.replace('{rubrique}', label)}</p>
                 <Button size="sm" variant="secondary" aria-label={`Y aller : ${t.title}`} onClick={() => nav.navigate(routeOf(t.entry))}>
                   Y aller

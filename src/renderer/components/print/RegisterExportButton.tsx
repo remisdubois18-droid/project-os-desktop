@@ -10,22 +10,23 @@ import { ScreenExportButton } from './ScreenExportDialog';
 
 const NUMBERS = 'classeur d’une feuille, montants, temps et dates prêts à calculer';
 const WORDS: Record<RegisterKey, { title: string; intro: string; stem: string; notes?: string[]; numbers?: true }> = {
-  risks: { title: 'Exporter les risques', intro: 'Tous les risques du projet, avec leur niveau et leur traitement.', stem: 'risques' },
-  decisions: { title: 'Exporter les décisions', intro: 'Toutes les décisions du projet, avec leur raison et leur suite.', stem: 'decisions' },
-  changes: { title: 'Exporter les changements', intro: 'Toutes les demandes du projet et leur effet sur le coût et le délai.', stem: 'changements' },
-  deliverables: { title: 'Exporter les livrables', intro: 'Tous les livrables du projet, avec leur statut et leurs réserves.', stem: 'livrables' },
+  risks: { title: 'Exporter les risques', intro: 'Tous les risques du projet, avec leur niveau et leur traitement.', stem: 'risques', numbers: true },
+  decisions: { title: 'Exporter les décisions', intro: 'Toutes les décisions du projet, avec leur raison et leur suite.', stem: 'decisions', numbers: true },
+  changes: { title: 'Exporter les changements', intro: 'Toutes les demandes du projet et leur effet sur le coût et le délai.', stem: 'changements', numbers: true },
+  deliverables: { title: 'Exporter les livrables', intro: 'Tous les livrables du projet, avec leur statut et leurs réserves.', stem: 'livrables', numbers: true },
   times: { title: 'Exporter les temps', intro: 'Le prévu, le réalisé et le reste de chaque élément, puis le cumul par personne.', stem: 'temps', notes: ['Les notes et les taux n’y figurent pas.'], numbers: true },
   stakeholders: {
     title: 'Exporter les parties prenantes',
     intro: 'Le registre du projet, puis qui fait quoi dans les activités en cours.',
     stem: 'parties-prenantes',
     notes: ['Ce fichier contient des avis sur des personnes : choisissez bien qui le reçoit.'],
+    numbers: true,
   },
   communications: { title: 'Exporter le plan de communication', intro: 'Toutes les communications prévues, avec leur date et leur destinataire.', stem: 'plan-de-communication', numbers: true },
   procurement: { title: 'Exporter les marchés et achats', intro: 'Les marchés, les avenants, les devis, les commandes, les factures et les alertes.', stem: 'marches', numbers: true },
   quality: { title: 'Exporter la recette', intro: 'Les campagnes, les résultats des essais, les anomalies et les réserves.', stem: 'recette', numbers: true },
   reports: { title: 'Exporter les points d’avancement', intro: 'La liste des points, avec leur météo et leur commentaire. Chaque rapport s’exporte à part.', stem: 'points-d-avancement', numbers: true },
-  runsheets: { title: 'Exporter le déroulé', intro: 'Toutes les étapes, avec leur heure prévue, leur responsable et leur heure réelle.', stem: 'deroule' },
+  runsheets: { title: 'Exporter le déroulé', intro: 'Toutes les étapes, avec leur heure prévue, leur responsable et leur heure réelle.', stem: 'deroule', numbers: true },
   rollout: { title: 'Exporter le déploiement', intro: 'L’avancement de chaque vague, puis chaque ligne avec les dates de ses étapes et ce qui la bloque.', stem: 'deploiement', numbers: true },
   compliance: { title: 'Exporter les exigences et les preuves', intro: 'Chaque exigence avec sa preuve et son contrôle, puis toutes les preuves avec leur validité.', stem: 'exigences-et-preuves', numbers: true },
   income: { title: 'Exporter l’argent à recevoir', intro: 'Les financements, puis chaque somme à recevoir avec ses dates, ce qui est reçu et ce qui reste.', stem: 'argent-a-recevoir', numbers: true },

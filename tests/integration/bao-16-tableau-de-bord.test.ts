@@ -92,8 +92,8 @@ describe('tableau de bord exporté : les nombres du calcul unique', () => {
     expect(section('En retard', 'À venir')).not.toContain('Rédiger le cahier');
     expect(section('Blocages', 'En retard')).toContain('Rédiger le cahier');
     expect(section('Blocages', 'En retard')).not.toContain('Recenser les besoins');
-    expect(html.slice(html.indexOf('<h2>Décisions attendues'))).toContain('Choisir l’hébergeur');
-    expect(html).toContain(`Décisions attendues (${cockpit.pendingDecisions.length})`);
+    expect(html.slice(html.indexOf('<h2>Décisions à prendre'))).toContain('Choisir l’hébergeur');
+    expect(html).toContain(`Décisions à prendre (${cockpit.pendingDecisions.length})`);
     for (const p of cockpit.progress) {
       expect(html).toContain(`<td>${p.label}</td><td>${p.done}</td><td>${p.open}</td><td>${p.cancelled}</td><td>${p.total - p.cancelled}</td>`);
     }
@@ -211,11 +211,11 @@ describe('disposition choisie (relance D-264, étape E1)', () => {
 
   it('classeur : même ordre que le PDF, encart masqué absent', async () => {
     const base = await methodOrder();
-    expect(base).toContain('Décisions attendues');
+    expect(base).toContain('Décisions à prendre');
     await app.call('ui.setPreferences', { scope: `dashboard:${methodKey}`, data: await overlayOf(first('builtin:decisions'), ['builtin:prochaine-action']) });
     const r = await exportTo('perso.xlsx', { format: 'xlsx' });
     const rows = xlsxRows(r.path).map((x) => x[0]);
-    const firstTable = rows.findIndex((x) => x === 'Décisions attendues (1)');
+    const firstTable = rows.findIndex((x) => x === 'Décisions à prendre (1)');
     expect(firstTable).toBeGreaterThan(0);
     expect(rows.slice(0, firstTable).some((x) => x === 'Avancement')).toBe(false);
     expect(rows).not.toContain('Prochaine action');

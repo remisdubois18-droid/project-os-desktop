@@ -505,7 +505,7 @@ Le tableau montre chaque option comme si elle était approuvée :
 **À savoir :**
 
 - La comparaison ne change rien au projet. Vos deux choix ne sont pas gardés quand vous quittez la page.
-- La **Matrice RACI** se remplit dans **Réunions et communication**, **Parties prenantes**. Voir [Communications](15-communications.md),
+- La **Matrice RACI** se remplit dans le volet **Réunions et communication**, rubrique **Parties prenantes** (au besoin, sous **Voir … de plus**). Voir [Communications](15-communications.md),
   aussi pour ajouter une matrice à une méthode qui n’en a pas.
 - Tant que rien n’est décidé, les deux options comptent dans les demandes en attente.
 
@@ -608,7 +608,7 @@ Les choix du champ d’urgence doivent aller du plus faible au plus fort : le su
 
 Une référence est une photo du projet à une date : périmètre, dates, statuts, jalons et budget. Elle sert à mesurer les écarts par la suite.
 
-1. Dans **Planning**, ouvrez **Références du planning**.
+1. Dans le volet **Planning**, ouvrez **Références du planning** (au besoin, sous **Voir … de plus**).
 2. Cliquez sur **Créer une référence…**.
 3. Sous **Demande de changement approuvée**, gardez la demande proposée, ou choisissez « Aucune ».
 4. Relisez le **Libellé**, ou écrivez-le s’il est vide. Cliquez sur **Enregistrer la référence**.
@@ -684,6 +684,7 @@ Plus bas, **Anomalies ouvertes** les compte par gravité. Cliquez sur un nombre 
 - **En échec** demande le résultat obtenu. **Rejouer** remet l’exécution à faire.
 - **Annuler**, dans la fenêtre des tests, défait le dernier résultat pendant dix minutes, avec l’anomalie créée.
 - Vous pouvez fermer la fenêtre et revenir plus tard : le bouton s’appelle alors **Reprendre les tests**.
+  Quand tous sont joués, il s’appelle **Revoir les tests**.
 - Une anomalie déjà ouverte sur le même test est montrée. **En échec** n’en crée une seconde que si vous cochez la case.
 - Une pièce jointe ou un abandon se note dans la fiche de l’exécution : **Ouvrir la fiche** y mène.
 - Il faut une méthode qui a des campagnes, comme la **Méthode par phases** ou le **Cycle en V**.

@@ -206,7 +206,7 @@ Si le problème vient d’un risque, la colonne **Traitement** cite ce risque.
 
 Une dépendance est **bloquante** quand un élément ouvert en attend un autre, pas encore terminé. Au départ, la section ne montre que celles-là.
 
-**Gérer les dépendances** ouvre la rubrique **Dépendances** du volet **Planning**. C’est là que vous les ajoutez ou les retirez : voir le
+**Gérer les dépendances** ouvre la rubrique **Dépendances** du volet **Planning** (au besoin, sous **Voir … de plus**). C’est là que vous les ajoutez ou les retirez : voir le
 [chapitre 7](07-portefeuille.md).
 
 ### Décisions dans RAID
@@ -660,10 +660,9 @@ Une [demande de changement](05-phases-jalons.md) approuvée peut ajouter sa prop
 
 ### Exporter le budget
 
-1. En haut de la rubrique, cochez **Inclure les risques** si vous voulez joindre le registre des risques.
-2. Cliquez sur **Exporter…**.
-3. Choisissez **PDF** ou **Excel (.xlsx)**, puis **Exporter**.
-4. Choisissez l’emplacement du fichier.
+1. Cliquez sur **Exporter…**.
+2. Choisissez **PDF** ou **Excel (.xlsx)**. Cochez **Inclure les risques** pour joindre le registre des risques.
+3. Cliquez sur **Exporter**, puis choisissez l’emplacement du fichier.
 
 Le fichier contient les chiffres, la prévision, les alertes, les tableaux, les lignes, les virements et les dépassements passés. Chaque calcul
 y est expliqué. Dans Excel, les montants sont des nombres et les dates de vraies dates : vous pouvez les additionner et les trier.
@@ -805,6 +804,7 @@ Quand les chiffres manquent, une phrase dit pourquoi :
 
 La rubrique **Charge** montre le travail prévu de chaque personne, semaine par semaine ou mois par mois. Elle signale les personnes qui en ont
 trop. Elle est dans le volet **Planning** du projet, avec **Ressources** et **Lissage**.
+Vous ne voyez pas ces rubriques ? Cliquez sur **Voir … de plus**, sous celles du volet.
 
 Ces trois rubriques paraissent quand la méthode du projet suit la charge. Sinon, voir « Suivre la charge avec votre méthode », plus bas.
 
@@ -812,7 +812,7 @@ Ces trois rubriques paraissent quand la méthode du projet suit la charge. Sinon
 
 1. Sur chaque élément, renseignez la charge, le responsable, le début et l’échéance. Pour ne pas deviner la charge, voyez
    [Abaques : estimer une charge](08-documents-modeles.md#abaques--estimer-une-charge).
-2. Ouvrez **Charge**. Le tableau a une ligne par personne et une colonne par semaine ou par mois.
+2. Ouvrez **Charge** (au besoin, sous **Voir … de plus**). Le tableau a une ligne par personne et une colonne par semaine ou par mois.
 3. Saisissez la **capacité** de la personne : ce qu’elle peut faire en une période, par exemple 5 j par semaine. Cliquez sur **Enregistrer**.
 
 Une charge plus grande que la capacité est marquée **surcharge**. La liste **Surcharges**, en haut, donne le calcul : « Camille Martin — Semaine
@@ -919,7 +919,7 @@ Publiez la méthode, puis passez-y votre projet ([chapitre 3](03-methodes-studio
 
 ## Ressources : taux, affectations et coût
 
-La rubrique **Ressources** (volet **Planning**) dit qui porte quelle part d’un élément, et ce que ce travail coûte. Elle ne note ni ne classe
+La rubrique **Ressources** (volet **Planning**, au besoin sous **Voir … de plus**) dit qui porte quelle part d’un élément, et ce que ce travail coûte. Elle ne note ni ne classe
 personne.
 
 ### Partager un élément entre plusieurs personnes
@@ -1021,6 +1021,7 @@ Le menu **…**, au bout de la ligne d’une personne, contient d’autres geste
 - **Retirer de la liste…** enlève la personne, après confirmation. Si elle est encore choisie quelque part, le retrait est refusé et l’écran dit où.
   Il dit aussi sous quel nom, si c’est un ancien. Un projet que vous avez rendu n’empêche pas le retrait.
   Le Journal note le retrait, sans le nom.
+- **C’est un profil à pourvoir** marque un poste sans personne encore. **C’est une personne, pas un profil** revient en arrière.
 - **Tout ce qui la concerne** cherche une personne dans tout l’Espace de travail (voir plus bas).
 
 **À savoir :**
@@ -1146,7 +1147,7 @@ Ces écrans paraissent quand la méthode du projet suit la charge (« Charge et 
 | Vous voulez | Où aller |
 |---|---|
 | Noter ou mesurer votre temps sur une tâche | La fiche de la tâche, partie **Temps passé** |
-| Remplir la semaine d’un projet, pour vous ou pour une autre personne | Le projet, volet **Tâches**, rubrique **Temps** |
+| Remplir la semaine d’un projet, pour vous ou pour une autre personne | Le projet, volet **Tâches**, rubrique **Temps**, au besoin sous **Voir … de plus** |
 | Comparer le prévu et le passé, replanifier, viser les temps | La même rubrique **Temps** |
 | Remplir votre semaine pour tous vos projets | **Ma journée**, écran **Mon travail**, en bas |
 
@@ -1368,7 +1369,8 @@ Les heures et les jours ne sont jamais additionnés entre eux. Le total se lit p
 - **Cases non enregistrées.** Enregistrez avant de changer de semaine, de quitter **Mon travail** ou de fermer l’application. Sinon, elles sont
   perdues.
 - **Enregistrement.** Chaque projet s’enregistre à part. Si l’un d’eux est refusé, l’écran dit lequel et pourquoi, et garde votre saisie affichée.
-- **Vos temps seulement.** Pour une autre personne, une note ou un visa, ouvrez la rubrique **Temps** du projet.
+- **Vos temps seulement.** Pour une autre personne, une note ou un visa, ouvrez la rubrique **Temps** du projet, dans le volet **Tâches**
+  (au besoin, sous **Voir … de plus**).
 - **Notes.** Une case avec une note porte le signe ✎. Vider la case retire aussi la note : l’écran le dit avant d’enregistrer.
 - **Visas.** Un jour visé est verrouillé. Une période refusée montre son motif.
 - **Projets absents.** Les projets clos ou archivés n’y sont pas. Ceux qui ne suivent pas la charge sont seulement comptés.
@@ -1398,7 +1400,7 @@ Le tableau de bord du projet résume les risques, le budget et les marchés. Vou
 |---|---|---|
 | **Risques principaux** | Le nombre de risques ouverts et les cinq plus critiques, avec la personne en charge | **Voir la matrice et le registre** |
 | **Budget** | Le prévu, le commandé, le payé, l’enveloppe et les quatre premières alertes | **Voir le budget détaillé** |
-| **Marchés et achats** | Le nombre de marchés ouverts, leur consommé, leur facturé et quatre alertes au plus | **Voir les marchés et achats** |
+| **Marchés et achats** | Le nombre de marchés ouverts, leur consommé, leur facturé et quatre alertes au plus. Aussi les commandes à recevoir et les factures non payées, s’il y en a | **Voir les marchés et achats** |
 
 La place de ces encarts dépend de la méthode :
 
@@ -1476,6 +1478,8 @@ Chaque offre est un devis du projet. Il en faut au moins deux.
 3. Cliquez sur **Demander l’accord**. La personne qui décide clique ensuite sur **Donner l’accord**.
 4. Une fois la commande envoyée au fournisseur, cliquez sur **Passer la commande**.
 5. À chaque livraison, cliquez sur **Recevoir une livraison…**. **Tout est arrivé** remplit les quantités ; corrigez-les si besoin.
+   Finissez par **Enregistrer la réception**.
+6. Vous n’attendez plus rien de cette commande ? Ouvrez-la et cliquez sur **Clore**.
 
 **À savoir :**
 
@@ -1565,6 +1569,7 @@ Chaque chiffre a son explication juste dessous.
 | **Montant actuel** | Montant initial + avenants signés |
 | **Part des avenants** | Total des avenants signés, en % du montant initial |
 | **Commandé** et **Facturé** | Total des commandes passées et total des factures du marché, payées ou non |
+| **Commandes pas encore passées** | Total des commandes en préparation ou en attente d’accord. Il ne compte pas dans **Commandé** et ne paraît que s’il y en a |
 | **Reste sous le plafond** | Plafond − le plus grand des deux : commandé ou facturé |
 | **Devis non suivis** | Nombre de devis qu’aucune commande n’a repris |
 
@@ -1651,7 +1656,7 @@ condition ». La Méthode par phases l’a déjà.
 ## Analyses du projet
 
 Les analyses vous aident à réfléchir avant de décider : comparer des options, chercher les causes d’un problème, chiffrer un projet. Ouvrez le
-volet **Tableau de bord**, rubrique **Analyses**.
+volet **Tableau de bord**, rubrique **Analyses** (au besoin, sous **Voir … de plus**).
 
 | Analyse | La question à laquelle elle répond |
 |---|---|

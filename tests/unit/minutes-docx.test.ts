@@ -29,6 +29,6 @@ describe('minutesDocxParts', () => {
   });
 
   it('fournit types de contenu, relations et corps, sans métadonnée', () => {
-    expect(minutesDocxParts(head, version, sections).map((p) => p.name)).toEqual(['[Content_Types].xml', '_rels/.rels', 'word/document.xml', 'word/_rels/document.xml.rels', 'word/settings.xml']);
+    expect(minutesDocxParts(head, version, sections).map((p) => p.name)).toEqual(['[Content_Types].xml', '_rels/.rels', 'word/document.xml', 'word/_rels/document.xml.rels', 'word/settings.xml', 'word/styles.xml']);
   });
 });
