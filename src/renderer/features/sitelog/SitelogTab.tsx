@@ -9,9 +9,8 @@ import { findType } from '../../../core/domain/method-model';
 import { itemWritable } from '../../../core/domain/project-writable';
 import { cutText } from '../../../core/domain/text';
 import { formatAmount } from '../../../core/finance/format';
-import { resolveProcurementConfig } from '../../../core/procurement/config';
 import { resolveRaidConfig } from '../../../core/raid/config';
-import { siteDayTitle, companyKey, daysToNote, inMonth, monthsOf, resolveSitelogConfig, siteDays, sitelogFigures, sitelogTotals, weatherText, type SiteDay, type SitelogConfig } from '../../../core/sitelog';
+import { crewCompanies, siteDayTitle, daysToNote, inMonth, monthsOf, resolveSitelogConfig, siteDays, sitelogFigures, sitelogTotals, weatherText, type SiteDay, type SitelogConfig } from '../../../core/sitelog';
 import { formatDate, monthInWords, weekdayOf } from '../../components/dates';
 import { rowGestureFocus } from '../../components/gesture-focus';
 import { KeyFigures } from '../../components/KeyFigures';
@@ -24,6 +23,7 @@ import { Button, EmptyState, FormField } from '../../components/ui';
 import { useProjectWorkday } from '../projects/views/use-project-calendars';
 import type { ProjectContext } from '../types';
 import { DayDialog, type DayTyped } from './DayDialog';
+import { PhoneDialog } from './PhoneDialog';
 
 /** Jours sans journal montrés à la fois. */
 const MISSING_SHOWN = 5;
@@ -189,11 +189,8 @@ export function SitelogTab({ ctx }: { ctx: ProjectContext }) {
   const worked = useProjectWorkday(ctx.project.id, today);
   const [chosen, setMonth] = useState('');
   const [asked, setAsked] = useState<Asked | null>(null);
-  const companies = useMemo(() => {
-    const suppliers = new Set((resolveProcurementConfig(def).config?.suppliers ?? []).map((s) => s.typeKey));
-    const names = [...days.flatMap((d) => d.crew.map((c) => c.company)), ...ctx.items.filter((i) => !i.deletedAt && suppliers.has(i.typeKey)).map((i) => i.title)];
-    return [...new Map(names.map((n) => [companyKey(n), n])).values()].sort((a, b) => a.localeCompare(b, 'fr'));
-  }, [def, days, ctx.items]);
+  const [phone, setPhone] = useState<Asked['end'] | null>(null);
+  const companies = useMemo(() => crewCompanies(def, days, ctx.items), [def, days, ctx.items]);
   if (!config) {
     return (
       <div className="banner banner-error" role="alert">
@@ -232,6 +229,16 @@ export function SitelogTab({ ctx }: { ctx: ProjectContext }) {
             {days.some((d) => d.date === today) ? 'Compléter aujourd’hui' : 'Noter la journée'}
           </Button>
         )}
+        {writable && (
+          <Button
+            onClick={(e) => {
+              const end = rowGestureFocus(e.currentTarget);
+              setPhone(() => end);
+            }}
+          >
+            Noter avec un téléphone…
+          </Button>
+        )}
         {days.length > 0 && <RegisterExportButton key={month} register="sitelog" project={ctx.project} month={month} />}
       </PageActions>
       {days.length === 0 ? (
@@ -266,6 +273,16 @@ export function SitelogTab({ ctx }: { ctx: ProjectContext }) {
           )}
           <Days ctx={ctx} config={config} days={shown} month={month} writable={writable} onEdit={(d, from) => open(d.id, d.date ?? '', rowGestureFocus(from))} />
         </>
+      )}
+      {phone && (
+        <PhoneDialog
+          projectId={ctx.project.id}
+          projectName={ctx.project.name}
+          onClose={() => {
+            setPhone(null);
+            phone(true);
+          }}
+        />
       )}
       {asked && (
         <DayDialog
