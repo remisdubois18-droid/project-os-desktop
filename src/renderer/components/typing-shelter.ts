@@ -8,7 +8,7 @@
  */
 import type { UnsavedAboutRef } from '../../core/contracts/api/ui';
 import { call, onAppEvent, watchCalls } from '../api/client';
-import { registerBeforeClose, runBeforeClose } from './before-close';
+import { registerBeforeClose, runWrites } from './before-close';
 import { askLeaveForm, guardsForLock, presenterRefusesLock, type DirtyGuard } from './leave-guard';
 import { fieldAt, fieldsAround, nearGesture, trackedField } from './typing-fields';
 import { isSelfSaving, nextRank, TypingLedger, type KeptField, type Sending, type Snapshot } from './typing-ledger';
@@ -109,7 +109,8 @@ export async function shelterTyping(s: ShelterSteps): Promise<Sheltered> {
 /* ------------------------------------------------------------------ branchement à la page */
 
 interface LockBridge {
-  onShelter(listener: (id: number) => void): () => void;
+  /** `closing` : l'application va se fermer (D-1425), l'espace ne se verrouille pas. */
+  onShelter(listener: (id: number, closing: boolean) => void): () => void;
   answer(id: number, word: ShelterAnswer): void;
   onRefused(listener: (why: 'busy' | 'failed' | 'later') => void): () => void;
   now(): void;
@@ -156,12 +157,12 @@ const TRIES = /\.(test|verify|keepUnsaved)/;
 const sends = (method: string): boolean => !READS.test(method) && !TRIES.test(method);
 
 /** Voile posé pendant la mise à l'abri : plus aucune frappe ne peut arriver après le relevé. */
-function veil(): () => void {
+function veil(closing: boolean): () => void {
   const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const box = document.createElement('dialog');
   box.className = 'typing-veil';
-  box.setAttribute('aria-label', 'Verrouillage de l’Espace de travail');
-  box.textContent = 'Votre saisie est mise à l’abri avant le verrouillage de l’Espace de travail…';
+  box.setAttribute('aria-label', closing ? 'Fermeture de Project OS' : 'Verrouillage de l’Espace de travail');
+  box.textContent = `Votre saisie est mise à l’abri avant ${closing ? 'la fermeture de Project OS' : 'le verrouillage de l’Espace de travail'}…`;
   // Échap ne le ferme pas : ni le geste prévenu, ni l'insistance (Chromium ferme d'office une fenêtre après plusieurs appuis).
   box.setAttribute('closedby', 'none');
   box.addEventListener('cancel', (e) => e.preventDefault());
@@ -326,7 +327,7 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
     copyListeners.forEach((l) => l());
   };
 
-  const run = async (): Promise<ShelterAnswer> => {
+  const run = async (closing: boolean): Promise<ShelterAnswer> => {
     const mine = ++turn;
     const at = place();
     unveil();
@@ -337,7 +338,7 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
       refuses: presenterRefusesLock,
       leaveField: () => {
         // Relevé fait, plus aucune frappe ensuite ; le voile part de lui-même si aucune réponse ne vient.
-        const remove = veil();
+        const remove = veil(closing);
         const forgotten = setTimeout(unveil, VEIL_MAX_MS);
         lift = () => {
           clearTimeout(forgotten);
@@ -345,7 +346,7 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
         };
       },
       quiet,
-      flush: runBeforeClose,
+      flush: runWrites,
       keep: async (fields, about) => (await call('ui.keepUnsaved', { place: at.name, route: at.route, projectId: at.projectId, about, fields })).id,
     };
     const work = shelterTyping(steps).catch(() => result('failed'));
@@ -361,13 +362,14 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
     unveil();
     // Trop long ou écran occupé : à refaire ; le processus principal renonce après quelques essais et le fait dire.
     if (!done || done.answer === 'busy') return 'busy';
-    setNotice({ why: 'failed', at: at.name });
+    // Fermeture demandée : la question ordinaire vient ensuite, elle suffit.
+    if (!closing) setNotice({ why: 'failed', at: at.name });
     return 'failed';
   };
 
   const bridge = lockBridge();
   if (bridge) {
-    off.push(bridge.onShelter((id) => void run().then((answer) => bridge.answer(id, answer))));
+    off.push(bridge.onShelter((id, closing) => void run(closing).then((answer) => bridge.answer(id, answer))));
     off.push(
       bridge.onRefused((why) => {
         unveil();

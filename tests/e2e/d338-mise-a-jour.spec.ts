@@ -8,6 +8,7 @@
  *    copié et contrôlé, l'application se ferme seule et l'installateur (simulé) est lancé à la fin, avec les arguments NSIS.
  * 3. Avis falsifié : refusé, rien n'est proposé.
  * 4. Au lancement suivant, dans un espace : le bandeau annonce la nouvelle version.
+ * 5. Mise à jour faite : dite une fois au lancement suivant, avec la version et un accès aux nouveautés (D-1427).
  */
 import { expect, test, type Page } from '@playwright/test';
 import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
@@ -41,6 +42,16 @@ function testKey(s: Sandbox) {
 async function openUpdatesFromWelcome(page: Page) {
   await page.getByRole('button', { name: 'Mises à jour…' }).click();
   await expect(page.getByRole('heading', { name: 'Mises à jour de Project OS' })).toBeVisible();
+}
+
+async function creerEspace(page: Page, s: Sandbox) {
+  await page.getByLabel('Nom de l’Espace de travail').fill('Mises à jour');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'MAJ'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
+  await expect(page.getByRole('button', { name: 'Créer mon premier projet' })).toBeVisible();
 }
 
 function withEnv<T>(vars: Record<string, string | undefined>, fn: () => Promise<T>): Promise<T> {
@@ -129,13 +140,7 @@ test('au lancement, dans un espace : bandeau « Nouvelle version »', async () =
   publish(source, k.privateKey, k.keyId, '99.0.0');
   await withEnv({ PROJECT_OS_UPDATE_TEST_KEY: k.pemFile, PROJECT_OS_UPDATE_TEST_INSTALL: join(s.root, 'installation.jsonl') }, async () => {
     const first = await launch(s);
-    await first.page.getByLabel('Nom de l’Espace de travail').fill('Mises à jour');
-    await first.page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'MAJ'));
-    await first.page.locator('#ws-password').fill('essai-chiffrement');
-    await first.page.locator('#ws-password2').fill('essai-chiffrement');
-    await first.page.locator('#ws-remember').check();
-    await first.page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
-    await expect(first.page.getByRole('button', { name: 'Créer mon premier projet' })).toBeVisible();
+    await creerEspace(first.page, s);
     // Pas de source au premier lancement : aucun bandeau.
     await expect(first.page.locator('[data-update-banner]')).toHaveCount(0);
     await rubrique(first.page, 'Mises à jour');
@@ -170,4 +175,28 @@ test('au lancement, dans un espace : bandeau « Nouvelle version »', async () =
     await expect(banner).toHaveCount(0);
     await again.app.close();
   });
+});
+
+test('mise à jour faite : dite une fois au lancement suivant, avec les nouveautés (D-1427)', async () => {
+  const s = sandbox();
+  const first = await launch(s);
+  await creerEspace(first.page, s);
+  const { version } = JSON.parse(readFileSync(join(__dirname, '..', '..', 'package.json'), 'utf8')) as { version: string };
+  await first.app.close();
+  // Note laissée par l'application juste avant de lancer l'installateur.
+  writeFileSync(join(s.userData, 'update-problem.txt'), JSON.stringify({ to: version, message: null, said: false }));
+
+  const again = await launch(s);
+  const done = again.page.locator('[data-update-done-banner]');
+  await expect(done).toContainText(`La mise à jour est faite. Vous êtes en ${version}.`);
+  await shot(again.page, 'd1427-01-mise-a-jour-faite');
+  await done.getByRole('button', { name: 'Voir les nouveautés' }).click();
+  await expect(done).toHaveCount(0);
+  await expect(again.page.getByRole('heading', { name: /Nouveautés/ }).first()).toBeVisible();
+  await again.app.close();
+
+  const third = await launch(s);
+  await expect(third.page.locator('.sidebar-ws-name')).toBeVisible();
+  await expect(third.page.locator('[data-update-done-banner]')).toHaveCount(0);
+  await third.app.close();
 });

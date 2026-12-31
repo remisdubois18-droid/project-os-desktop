@@ -42,18 +42,19 @@ export class ShelterRequest {
   private waiting: { id: number; resolve: (a: ShelterAnswer) => void; timer: unknown } | null = null;
 
   constructor(
-    private readonly send: (id: number) => void,
+    private readonly send: (id: number, closing: boolean) => void,
     private readonly timers: TimerLike = realTimers,
     private readonly timeoutMs = SHELTER_ANSWER_TIMEOUT_MS,
   ) {}
 
-  ask(): Promise<ShelterAnswer> {
+  /** `closing` : l'application va se fermer (D-1425), et non l'espace se verrouiller ; l'écran le dit avec ces mots. */
+  ask(closing = false): Promise<ShelterAnswer> {
     this.finish('busy');
     const id = ++this.seq;
     return new Promise((resolve) => {
       this.waiting = { id, resolve, timer: this.timers.setTimeout(() => this.finish('busy'), this.timeoutMs) };
       try {
-        this.send(id);
+        this.send(id, closing);
       } catch {
         this.finish('failed');
       }
@@ -205,6 +206,11 @@ export class WorkspaceLock {
     const minutes = this.deps.afterMinutes();
     if (minutes === null) return false;
     return (this.now() - this.lastGesture()) / 1000 >= minutes * 60;
+  }
+
+  /** Un verrouillage est en train de se faire (écran sollicité ou espace en cours de fermeture). */
+  get working(): boolean {
+    return this.running;
   }
 
   private want(reason: LockReason): void {
