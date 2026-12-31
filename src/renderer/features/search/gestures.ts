@@ -196,7 +196,7 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Passer à la fiche suivante, ou garder la fiche à côté de la liste', words: 'fiche suivante precedente cote droite panneau lateral liste ouverte enchainer', tab: firstIn('taches'), since: '0.10.12' },
   { label: 'Suivre une fiche ou copier son lien', words: 'suivre abonner prevenir changement fiche lien copier adresse cloche', tab: firstIn('taches') },
   { label: 'Mettre des étiquettes sur les tâches', words: 'etiquette tag couleur carte kanban classer', tab: (groups) => groups.find((g) => g.key === 'taches')?.tabs.find((t) => searchFold(t.label).includes('kanban'))?.key },
-  { label: 'Préparer un sprint, suivre une version', words: 'sprint iteration version backlog velocite burndown agile', tab: hasTab('tab:agile') },
+  { label: 'Préparer un sprint, suivre une version', words: 'sprint iteration version backlog velocite burndown burnup courbe crees termines par mois agile', tab: hasTab('tab:agile') },
   { label: 'Dérouler les tests d’une campagne', words: 'derouler test campagne recette cas executer scenario echec', tab: hasTab('tab:quality'), space: 'quality' },
   { label: 'Noter une visite avec un téléphone', words: 'telephone mobile smartphone photo hors ligne reseau noter chantier', tab: hasTab('tab:visits'), space: 'visits' },
   { label: 'Ranger un courriel ou un fichier', words: 'glisser courriel mail email outlook piece jointe fichier ranger deposer proposer une action', tab: hasTab('tab:documents'), space: 'documents' },
