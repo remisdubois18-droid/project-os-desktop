@@ -41,8 +41,8 @@ export interface Gesture {
 /** Gestes du cadre, sans page à eux : la fenêtre des favoris, le verrouillage, la fermeture de l'Espace de travail (D-1288). */
 export type FrameAct = 'favorites' | 'beside' | 'back' | 'lock' | 'leave';
 
-/** Bouton de la page ouverte (`page-acts.ts`) ; « Ajouter une rubrique » du projet affiché, une rubrique déjà cochée ou non ; réglages du panneau « Rappels » ; nouveautés de l'Aide. */
-export type GestureAction = { kind: 'add-space'; space?: string } | { kind: 'reminder-settings' } | { kind: 'news' } | { kind: 'functions' } | { kind: 'frame'; act: FrameAct } | { kind: 'page'; name: string };
+/** Bouton de la page ouverte (`page-acts.ts`) ; « Ajouter une rubrique » du projet affiché, une rubrique déjà cochée ou non ; réglages du panneau « Rappels » ; nouveautés de l'Aide ; ajout d'un élément dans la rubrique de la route (D-1506). */
+export type GestureAction = { kind: 'add-space'; space?: string } | { kind: 'reminder-settings' } | { kind: 'news' } | { kind: 'functions' } | { kind: 'frame'; act: FrameAct } | { kind: 'page'; name: string } | { kind: 'add-item'; projectId: string; typeKey: string };
 
 /** Clé de l'entrée « Aide » du menu. */
 const HELP_ENTRY = 'shell:help';
@@ -71,6 +71,8 @@ interface ProjectGesture {
   tab(groups: CurrentProjectNav['groups']): string | undefined;
   /** Rubrique à ajouter quand le projet ne l'a pas (clé de `PROJECT_SPACES`, `SPACE_NAMES` ci-dessous). */
   space?: keyof typeof SPACE_NAMES;
+  /** Ouvre aussi la fenêtre d'ajout du type que montre la rubrique (D-1506). */
+  adds?: true;
   /** Rubrique de l'application où la fonction se prépare, tant qu'aucun projet ne la montre. */
   before?: string;
   /** Fonction nouvelle dans cette version : un point la signale dans le menu (D-1415). À donner aux seules fonctions qu'il faut voir. */
@@ -117,7 +119,16 @@ const hasTab = (key: string) => (groups: CurrentProjectNav['groups']) => (groups
 const firstOf = (...keys: string[]) => (groups: CurrentProjectNav['groups']) => keys.map((k) => hasTab(k)(groups)).find((k) => k !== undefined);
 /** Première vue de la méthode rangée dans un espace (frise et Gantt : espace « Planning »). */
 const viewIn = (space: string) => (groups: CurrentProjectNav['groups']) => groups.find((g) => g.key === space)?.tabs.find((t: ProjectTabs[number]) => t.key.startsWith('view:'))?.key;
-const firstIn = (space: string) => (groups: CurrentProjectNav['groups']) => groups.find((g) => g.key === space)?.tabs[0]?.key;
+/**
+ * Vue du travail courant sous cette forme (D-1506) : la liste des actions de la méthode, jamais la première rubrique de « Tâches », qui peut
+ * montrer des lots, des exigences ou un carnet de produit. Sans liste, le Kanban ; une copie partielle ou un projet sans action : la
+ * première rubrique.
+ */
+const workIn = (view: 'list' | 'kanban' | 'calendar') => (groups: CurrentProjectNav['groups']) => {
+  const tabs = groups.find((g) => g.key === 'taches')?.tabs ?? [];
+  const at = (kind: string) => tabs.find((t) => t.work?.view === kind)?.key;
+  return view === 'list' ? (at('list') ?? at('kanban') ?? tabs[0]?.key) : at(view);
+};
 
 /** Gestes nommés d'un projet : ce qu'une personne habituée tape pour y aller tout de suite. */
 export const PROJECT_GESTURES: readonly ProjectGesture[] = [
@@ -136,8 +147,8 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Voir la charge des personnes', words: 'charge surcharge disponibilite capacite ressource personne equipe plan surcharge qui trop travail', tab: firstOf('tab:workload', 'tab:resources'), space: 'workload' },
   { label: 'Partager une tâche entre plusieurs personnes', words: 'affecter affectation ressource part pourcentage personne taux cout', tab: hasTab('tab:resources') },
   { label: 'Lisser la charge des personnes', words: 'lissage lisser niveler surcharge decaler repartir', tab: hasTab('tab:leveling') },
-  { label: 'Ajouter une action', words: 'action tache todo nouvelle creer faire travail ajouter', tab: firstIn('taches') },
-  { label: 'Déplacer une carte du Kanban', words: 'kanban carte colonne tableau changer statut avancer bloque', tab: (groups) => groups.find((g) => g.key === 'taches')?.tabs.find((t) => searchFold(t.label).includes('kanban') || searchFold(t.label).includes('tableau'))?.key },
+  { label: 'Ajouter une tâche (une action)', words: 'action tache todo nouvelle creer faire travail ajouter', tab: workIn('list'), adds: true },
+  { label: 'Déplacer une carte du Kanban', words: 'kanban carte colonne tableau changer statut avancer bloque', tab: (groups) => workIn('kanban')(groups) ?? groups.find((g) => g.key === 'taches')?.tabs.find((t) => searchFold(t.label).includes('kanban') || searchFold(t.label).includes('tableau'))?.key },
   { label: 'Préparer un point d’avancement', words: 'point avancement rapport meteo statut reporting flash', tab: hasTab('tab:reports') },
   { label: 'Faire une analyse (SWOT, Pareto, Ishikawa…)', words: 'analyse swot force faiblesse pareto cause ishikawa matrice opportunite diagnostic', tab: hasTab('tab:analyses') },
   { label: 'Ajouter une ligne budgétaire', words: 'budget cout depense montant argent euros enveloppe noter prix', tab: hasTab('tab:finance'), space: 'budget' },
@@ -170,7 +181,7 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Restaurer un élément supprimé', words: 'restaurer supprime corbeille efface recuperer', tab: hasTab('tab:trash') },
   { label: 'Imprimer ou exporter le planning', words: 'imprimer impression papier pdf excel ms project gantt frise', tab: viewIn('planning') },
   { label: 'Imprimer ou exporter le tableau de bord', words: 'imprimer impression papier pdf excel projet synthese fait depuis le dernier point', tab: hasTab('cockpit') },
-  { label: 'Exporter la liste des tâches', words: 'excel tableur csv action imprimer pdf', tab: firstIn('taches') },
+  { label: 'Exporter la liste des tâches', words: 'excel tableur csv action imprimer pdf', tab: workIn('list') },
   { label: 'Dessiner un schéma ou un organigramme', words: 'faire creer dessin procedure carte idees mentale tableau blanc logigramme diagramme organisation fleche angle droit forme etape visio chercher oubliee', tab: hasTab('tab:diagrams') },
   { label: 'Automatiser un geste répété', words: 'automatisme automatique regle declencher essayer tester simuler', tab: hasTab('tab:flows') },
   { label: 'Préparer un formulaire', words: 'formulaire questionnaire demande creer envoyer remplir question condition voir page apercu', tab: hasTab('tab:forms') },
@@ -184,18 +195,18 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Montrer la charge sous le Gantt', words: 'charge personne surcharge lissage lisser niveler planning', tab: viewIn('planning') },
   { label: 'Voir la valeur acquise', words: 'valeur acquise avancement cout performance indice', tab: hasTab('tab:finance'), space: 'budget' },
   { label: 'Choisir un suivi du budget en HT ou en TTC', words: 'tva taxe ht ttc taux budget', tab: hasTab('tab:finance'), space: 'budget' },
-  { label: 'Filtrer une liste selon des conditions', words: 'condition filtre filtrer critere trier tache liste', tab: firstIn('taches') },
-  { label: 'Garder une vue enregistrée de la liste', words: 'vue enregistree enregistrer garder affichage colonne tri filtre retrouver', tab: firstIn('taches') },
-  { label: 'Colorer les lignes selon une condition', words: 'couleur colorer condition ligne carte barre surligner mise forme', tab: firstIn('taches') },
-  { label: 'Faire le total d’une colonne', words: 'total somme moyenne colonne nombre additionner', tab: firstIn('taches') },
-  { label: 'Ranger ou élargir les colonnes d’une liste', words: 'colonne largeur elargir etroite ordre deplacer ranger titre tete souris', tab: firstIn('taches'), since: '0.10.12' },
-  { label: 'Trier ou regrouper une liste sur plusieurs colonnes', words: 'tri trier regrouper regroupement groupe plusieurs niveau puis par responsable statut echeance', tab: firstIn('taches'), since: '0.10.12' },
-  { label: 'Coller un tableau d’Excel dans la liste', words: 'coller copier excel tableau bloc case recopier vers bas', tab: firstIn('taches') },
-  { label: 'Agir sur une tâche d’un clic droit', words: 'clic droit menu contextuel souris terminer statut responsable echeance corbeille ligne barre calendrier', tab: firstIn('taches'), since: '0.10.12' },
-  { label: 'Ranger les lignes de l’arbre à la souris', words: 'arbre decoupage glisser ordre ligne sous element parent wbs ranger', tab: firstIn('taches'), since: '0.10.12' },
-  { label: 'Passer à la fiche suivante, ou garder la fiche à côté de la liste', words: 'fiche suivante precedente cote droite panneau lateral liste ouverte enchainer', tab: firstIn('taches'), since: '0.10.12' },
-  { label: 'Suivre une fiche ou copier son lien', words: 'suivre abonner prevenir changement fiche lien copier adresse cloche', tab: firstIn('taches') },
-  { label: 'Mettre des étiquettes sur les tâches', words: 'etiquette tag couleur carte kanban classer', tab: (groups) => groups.find((g) => g.key === 'taches')?.tabs.find((t) => searchFold(t.label).includes('kanban'))?.key },
+  { label: 'Filtrer une liste selon des conditions', words: 'condition filtre filtrer critere trier tache liste', tab: workIn('list') },
+  { label: 'Garder une vue enregistrée de la liste', words: 'vue enregistree enregistrer garder affichage colonne tri filtre retrouver', tab: workIn('list') },
+  { label: 'Colorer les lignes selon une condition', words: 'couleur colorer condition ligne carte barre surligner mise forme', tab: workIn('list') },
+  { label: 'Faire le total d’une colonne', words: 'total somme moyenne colonne nombre additionner', tab: workIn('list') },
+  { label: 'Ranger ou élargir les colonnes d’une liste', words: 'colonne largeur elargir etroite ordre deplacer ranger titre tete souris', tab: workIn('list'), since: '0.10.12' },
+  { label: 'Trier ou regrouper une liste sur plusieurs colonnes', words: 'tri trier regrouper regroupement groupe plusieurs niveau puis par responsable statut echeance', tab: workIn('list'), since: '0.10.12' },
+  { label: 'Coller un tableau d’Excel dans la liste', words: 'coller copier excel tableau bloc case recopier vers bas', tab: workIn('list') },
+  { label: 'Agir sur une tâche d’un clic droit', words: 'clic droit menu contextuel souris terminer statut responsable echeance corbeille ligne barre calendrier', tab: workIn('list'), since: '0.10.12' },
+  { label: 'Ranger les lignes de l’arbre à la souris', words: 'arbre decoupage glisser ordre ligne sous element parent wbs ranger', tab: workIn('list'), since: '0.10.12' },
+  { label: 'Passer à la fiche suivante, ou garder la fiche à côté de la liste', words: 'fiche suivante precedente cote droite panneau lateral liste ouverte enchainer', tab: workIn('list'), since: '0.10.12' },
+  { label: 'Suivre une fiche ou copier son lien', words: 'suivre abonner prevenir changement fiche lien copier adresse cloche', tab: workIn('list') },
+  { label: 'Mettre des étiquettes sur les tâches', words: 'etiquette tag couleur carte kanban classer', tab: (groups) => workIn('kanban')(groups) ?? groups.find((g) => g.key === 'taches')?.tabs.find((t) => searchFold(t.label).includes('kanban'))?.key },
   { label: 'Préparer un sprint, suivre une version', words: 'sprint iteration version backlog velocite burndown agile', tab: hasTab('tab:agile') },
   { label: 'Dérouler les tests d’une campagne', words: 'derouler test campagne recette cas executer scenario echec', tab: hasTab('tab:quality'), space: 'quality' },
   { label: 'Noter une visite avec un téléphone', words: 'telephone mobile smartphone photo hors ligne reseau noter chantier', tab: hasTab('tab:visits'), space: 'visits' },
@@ -209,7 +220,7 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   // Fonctions de la 0.10.11.
   { label: 'Lire une facture électronique (Factur-X)', words: 'facture electronique factur x zugferd xml pdf lire avoir fournisseur', tab: hasTab('tab:procurement'), space: 'procurement', since: '0.10.11' },
   { label: 'Ajouter un avoir sur une facture', words: 'avoir facture rembourser remboursement fournisseur rendre somme', tab: hasTab('tab:procurement'), space: 'procurement' },
-  { label: 'Estimer une charge avec un abaque', words: 'abaque estimer estimation charge taille complexite', tab: firstIn('taches'), since: '0.10.11' },
+  { label: 'Estimer une charge avec un abaque', words: 'abaque estimer estimation charge taille complexite', tab: workIn('list'), since: '0.10.11' },
   { label: 'Essayer un déplacement dans le planning', words: 'essayer deplacement simuler decaler date limite effet', tab: viewIn('planning'), since: '0.10.11' },
   { label: 'Analyser le planning', words: 'analyser analyse verifier charge chance jalon planning', tab: viewIn('planning'), since: '0.10.11' },
   { label: 'Disposer automatiquement un schéma', words: 'disposer automatiquement ranger aligner schema procedure fleche sur plusieurs rangees', tab: hasTab('tab:diagrams'), since: '0.10.11' },
@@ -218,8 +229,8 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Accueillir des invités avec un téléphone', words: 'accueil accueillir telephone mobile invite arrivee cocher porte accompagnant evenement', tab: hasTab('tab:guests'), space: 'guests', since: '0.10.12' },
   { label: 'Réunir plusieurs enregistrements d’une réunion', words: 'reunir enregistrement son transcription texte parle compte rendu plusieurs partie', tab: hasTab('tab:meetings'), space: 'meetings', since: '0.10.12' },
   { label: 'Écrire un compte rendu en PDF', words: 'compte rendu pdf reunion exporter enregistrer envoyer', tab: hasTab('tab:meetings'), space: 'meetings', since: '0.10.12' },
-  { label: 'Répondre à un commentaire, ou le marquer comme réglé', words: 'commentaire repondre reponse regler regle rouvrir fil discussion adresse lien', tab: firstIn('taches'), since: '0.10.12' },
-  { label: 'Allonger ou créer une tâche à la souris dans le calendrier', words: 'calendrier barre bord tirer glisser etirer jour vide duree ajouter element', tab: firstIn('taches'), since: '0.10.12' },
+  { label: 'Répondre à un commentaire, ou le marquer comme réglé', words: 'commentaire repondre reponse regler regle rouvrir fil discussion adresse lien', tab: workIn('list'), since: '0.10.12' },
+  { label: 'Allonger ou créer une tâche à la souris dans le calendrier', words: 'calendrier barre bord tirer glisser etirer jour vide duree ajouter element', tab: workIn('calendar'), since: '0.10.12' },
   { label: 'Taper les prédécesseurs dans le Gantt', words: 'predecesseur colonne dependance lien ms project fin debut 14fd saisir', tab: viewIn('planning'), since: '0.10.12' },
 ];
 
@@ -324,13 +335,13 @@ const COMMON = new Set(
   ['ajouter', 'creer', 'nouveau', 'nouvelle', 'modifier', 'changer', 'voir', 'ouvrir', 'mettre', 'regler', 'gerer', 'trouver', 'retrouver', 'chercher', 'noter', 'suivre', 'preparer', 'projet', 'application', 'tout', 'toute', 'tous', 'nom', 'liste', 'jour', 'plan'].map(singular),
 );
 
-/** 2 : tous les mots dans le nom ; 1 : tous trouvés (nom, espace ou mots voisins) ; 0 : non retenu. */
+/** 2,5 : le nom commence par ces deux mots ou plus (D-1506) ; 2 : tous les mots dans le nom ; 1 : tous trouvés (nom, espace ou mots voisins) ; 0 : non retenu. */
 function score(words: readonly string[], label: string, extra: string): number {
   if (words.length === 0) return 0;
   const inLabel = wordsOf(label).map(singular);
   const all = [...inLabel, ...wordsOf(extra).map(singular)];
   const hit = (pool: readonly string[]) => words.every((w) => pool.some((p) => p.startsWith(w)));
-  if (hit(inLabel)) return 2;
+  if (hit(inLabel)) return words.length > 1 && words.every((w, i) => inLabel[i]?.startsWith(w)) ? 2.5 : 2;
   return hit(all) ? 1 : 0;
 }
 
@@ -374,12 +385,20 @@ function placesOf(nav: CurrentProjectNav): ProjectPlace {
 /** Rubrique où mène un geste ; aucune quand RAID est là sans le type qu'il demande. */
 const tabOf = (g: ProjectGesture, nav: CurrentProjectNav) => (nav.raidMissing?.some((part) => part === g.space) ? undefined : g.tab(nav.groups));
 
+/** Type ajouté en une ligne dans la rubrique `tab` ; aucun hors des vues du travail courant. */
+export const workTypeOf = (nav: Pick<CurrentProjectNav, 'groups'>, tab: string): string | undefined => nav.groups.flatMap((g) => g.tabs).find((t) => t.key === tab)?.work?.typeKey;
+
 /** Gestes nommés d'un ou de plusieurs projets ; un même geste est proposé dans chaque projet avant le geste suivant. */
 function addProjectGestures(places: readonly ProjectPlace[], add: (g: Gesture, s: number) => void, words: readonly string[], score: Score): void {
   for (const g of PROJECT_GESTURES)
     for (const p of places) {
       const tab = tabOf(g, p.nav);
-      if (tab && p.has(tab)) add({ id: `projet:${p.nav.projectId}:${g.label}`, label: g.label, where: p.whereOf(tab), route: p.routeOf(tab) }, score(words, g.label, g.words));
+      if (!tab || !p.has(tab)) continue;
+      const typeKey = g.adds && p.nav.add ? workTypeOf(p.nav, tab) : undefined;
+      add(
+        { id: `projet:${p.nav.projectId}:${g.label}`, label: g.label, where: p.whereOf(tab), route: p.routeOf(tab), ...(typeKey ? { action: { kind: 'add-item' as const, projectId: p.nav.projectId, typeKey } } : {}) },
+        score(words, g.label, g.words),
+      );
     }
 }
 

@@ -736,7 +736,9 @@ retard. L’écran dit « 1 j disponible sur le plan » et « 2 j à replanifier
 **À savoir :**
 
 - L’écran dit quels jours ont compté : ceux de la personne, « jours de l’équipe » ou « lundi à vendredi hors fériés, jours de départ ».
-- « homonymie possible » : le même nom est dans plusieurs projets. Vérifiez qu’il s’agit bien d’une seule personne.
+- **N noms à vérifier** : cette ligne, au-dessus du tableau, ne paraît qu’en cas de doute. Cliquez dessus pour lire les noms concernés.
+- « homonymie possible » : ce nom est dans plusieurs projets, mais pas dans la **Liste des personnes**. Vérifiez qu’il s’agit bien d’une
+  seule personne. Ajoutez-la à la liste : la remarque disparaît.
 - « écriture voisine » : deux noms se ressemblent. Réunissez-les dans la **Liste des personnes** ([chapitre 6](06-risques-budget.md)).
 - Sans capacité saisie, l’écran ne calcule ni place libre ni surcharge.
 

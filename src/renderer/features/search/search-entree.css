@@ -1,0 +1,4 @@
+@layer ecrans {
+/* D-1507 : la réponse qu'ouvre la touche Entrée le dit, tant qu'aucune n'est choisie. */
+.search-enter { flex: none; margin-left: var(--space-2); padding: 0 4px; border: 1px solid var(--border); border-radius: 4px; color: var(--text-2); font: inherit; font-size: var(--size-small); font-weight: var(--weight-normal); }
+}

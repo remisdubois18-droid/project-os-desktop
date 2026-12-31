@@ -79,7 +79,7 @@ describe('mêmes chiffres dans Finance et dans le Portefeuille', () => {
 });
 
 describe('ressources identifiées par texte libre', () => {
-  it('même nom dans plusieurs projets : sommé, mais signalé comme possible homonymie', async () => {
+  it('même nom dans plusieurs projets : sommé, sans rien signaler pour une personne de la liste (D-1508)', async () => {
     await action(alpha, 'Serveurs', { responsable: 'Claire', charge: 3, echeance: '2026-10-07' });
     await action(beta, 'Bascule', { responsable: 'Claire', charge: 4, echeance: '2026-10-08' });
     const w = await app.call('portfolio.workload', { period: 'week' });
@@ -88,12 +88,9 @@ describe('ressources identifiées par texte libre', () => {
       ['Alpha', 3],
       ['Beta', 4],
     ]);
-    expect(w.nameWarnings).toContainEqual({
-      unit: 'j',
-      kind: 'several_projects',
-      names: ['Claire'],
-      message: '« Claire » apparaît dans 2 projets (Alpha, Beta) : les charges sont additionnées comme s’il s’agissait d’une seule personne. S’il s’agit d’homonymes, la somme et la surcharge sont fausses : distinguez les noms dans les projets.',
-    });
+    // Le nom écrit dans un projet est inscrit dans la liste des personnes : travailler dans deux projets est le cas normal.
+    expect((await app.call('people.list', undefined)).people.map((p) => p.name)).toContain('Claire');
+    expect(w.nameWarnings).toEqual([]);
   });
 
   it('variantes d’écriture (casse, accents, espaces) : jamais additionnées, signalées', async () => {

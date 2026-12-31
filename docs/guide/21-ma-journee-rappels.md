@@ -100,7 +100,7 @@ projet. Le nom du projet est écrit sous ce favori.
 
 ### Rattraper ses retards
 
-**À faire aujourd’hui** montre d’abord les retards, du plus ancien au plus récent. Viennent ensuite les éléments à rendre aujourd’hui.
+**À faire aujourd’hui** montre d’abord les éléments à rendre aujourd’hui. Viennent ensuite les retards, du plus récent au plus ancien.
 Vous agissez sans ouvrir la fiche :
 
 - **Terminer** : cochez la case devant l’élément. Si la méthode demande un motif ou une information, une fenêtre s’ouvre.
@@ -163,7 +163,7 @@ Les gestes sont les mêmes : la case pour terminer, le menu « … » pour repor
 
 | Vous cherchez | Où le trouver |
 |---|---|
-| Un élément en retard | En tête de **À faire aujourd’hui** |
+| Un élément en retard | Dans **À faire aujourd’hui**, sous les éléments du jour |
 | Un élément bloqué | Avec les blocages, au-dessus |
 | Un élément déjà prévu aujourd’hui | Dans **Mon plan du jour** |
 | Une étape d’un déroulé | Au-dessus du plan du jour, avec son heure |
@@ -178,7 +178,8 @@ décisions, les jalons. Les réunions n’y sont pas, elles ont leur propre list
 
 ### Ouvrir une liste en entier
 
-Une liste longue s’arrête à douze lignes, ou à trois pour les blocages. **Voir les N éléments** ouvre la liste complète. Vous pouvez alors :
+Une liste longue s’arrête à douze lignes, ou à trois pour les blocages. Quatre lignes au moins restent pour **Plus tard cette
+semaine**. **Voir les N éléments en retard** ou **Voir les N éléments de la semaine** ouvre la liste complète. Vous pouvez alors :
 
 - **chercher** par titre, par référence ou par projet ;
 - garder un seul projet, dans la liste **Tous les projets** ;

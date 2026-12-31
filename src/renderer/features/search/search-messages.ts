@@ -61,6 +61,7 @@ export const SEARCH_MORE = 'Voir la suite';
 export const SEARCH_DRAFT_REFUSAL = 'Terminez ou annulez ce que vous écrivez avant d’ouvrir un résultat.';
 export const SEARCH_ALSO = 'Vous pouvez aussi chercher dans les archives, les projets clôturés et la corbeille.';
 export const SEARCH_PLACEHOLDER_HINT = 'Tapez au moins deux lettres.';
+export const SEARCH_ENTER_HINT = 'Entrée ouvre la première réponse.';
 
 export const STATE_LABEL: Record<Exclude<SearchState, null>, string> = { archived: 'Archivée', trash: 'Dans la corbeille' };
 /** Une salle ou un matériel ne s'archive pas : il se retire de sa liste. */
