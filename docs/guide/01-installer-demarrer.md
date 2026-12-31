@@ -471,8 +471,8 @@ montre ce qu’elle contient.
 - **Compléter le cadrage maintenant (facultatif)** contient la **Description**, l’objectif et le contexte. Vous pouvez les remplir plus tard
   dans la **Fiche projet**.
 - **Paramètres avancés** contient le **Code du projet** et la **Version de la méthode**.
-- **Autres façons de créer**, dans la rubrique **Projets**, propose un tableau seul, un modèle, la copie d’un projet ou le dossier
-  d’un projet.
+- **Autres façons de créer**, dans la rubrique **Projets**, propose un tableau seul, un modèle, la copie d’un projet, le dossier
+  d’un projet ou l’import d’un fichier Excel ou MS Project ([chapitre 10](10-import.md)).
 - Le projet garde la même version de sa méthode tant que vous n’acceptez pas un changement de version.
 
 La suite : [projets, actions et vues](04-projets-vues.md).
