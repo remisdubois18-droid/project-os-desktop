@@ -327,6 +327,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'recordings.previewExtraction',
   'recordings.previewRetention',
   'recordings.previewSend',
+  'recordings.retentionNotice',
   'recordings.sendAllowed',
   'recordings.settings',
   'recordings.transcript',

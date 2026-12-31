@@ -9,6 +9,7 @@ import type { FeatureModule } from '../types';
 import { decodeAudioToWav } from './decodeAudio';
 import { CutRecordingHere, CutRecordingsBanner } from './CutRecordings';
 import { RecordingBanner } from './RecordingBanner';
+import { RetentionNoticeBanner } from './RetentionNoticeBanner';
 // Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
 const MeetingPreparationChecks = lazyScreen(() => import('./MeetingPreparationChecks'), 'MeetingPreparationChecks');
 const RecordingsPage = lazyScreen(() => import('./RecordingsPage'), 'RecordingsPage');
@@ -27,6 +28,8 @@ export const recordingsFeature: FeatureModule = {
   moduleBanners: [
     { key: 'recording-live', order: 1, render: () => <RecordingBanner /> },
     { key: 'recording-cut', order: 3, render: () => <CutRecordingsBanner /> },
+    // Annonce avant l'effacement automatique (D-1441), à côté de celle des projets clos.
+    { key: 'recording-retention', order: 13, render: () => <RetentionNoticeBanner /> },
   ],
   // Panneau « Transcription » : prend la place de l'ancien panneau « Enregistrement » (même clé, même ordre) ; la capture du
   // micro en est l'étape « Source » (variante intégrée de `MeetingRecordingPanel`).

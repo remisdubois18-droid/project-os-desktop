@@ -25,6 +25,7 @@ import type { DocumentScan, ImportBatchDetail, ImportSettings, ImportTarget } fr
 import { IMPORT_APPLY_LIMITS } from '../../../core/contracts/api/imports';
 import type { Item } from '../../../core/contracts/entities';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
+import type { AddedSince } from './added-since';
 import { isEmptyProgress, progressOf } from '../../../core/domain/actual-progress';
 import { jsonEqual } from '../../../core/domain/canonical';
 import { newId } from '../../../core/domain/ids';
@@ -351,7 +352,7 @@ export class ImportService extends ImportSources {
    * l'annulation (`rowBlockers`) ; un avancement, une date imposée ou un lien, qui ne changent pas la révision, gardent leur valeur d'aujourd'hui.
    * Appel direct : tout ou rien, les motifs sont listés.
    */
-  revert(id: string, reason: string): ImportBatchDetail {
+  revert(id: string, reason: string, seen: Partial<AddedSince> = {}): ImportBatchDetail {
     // Un seul instant pour toutes les écritures de l'annulation (REP-IMP-3, K).
     const at = this.s.now();
     this.s.atInstant(at, () => this.asImport(id, () => this.s.tx(() => {
@@ -361,6 +362,9 @@ export class ImportService extends ImportSources {
       const rowReasons = (this.lotBlockers(b).length ? [] : rows).flatMap((r) => this.rowBlockers(b, r, rows));
       const blockers = [...batchReasons, ...rowReasons];
       if (blockers.length) throw new PosError('CONFLICT', 'Ce lot ne peut pas être annulé.', blockers.map((message) => ({ message })));
+      // Ce qui a été ajouté depuis part avec les éléments créés (D-1442) : seulement si la personne vient de le lire.
+      const { added, detached } = this.addedSince(b, rows);
+      if (!jsonEqual(added, seen.added ?? []) || detached !== (seen.detached ?? 0)) throw new PosError('CONFLICT', `Du travail a été ajouté ou retiré depuis sur les éléments de ce lot${added.length > 0 ? ` : ${added.join(', ')}` : ''}. Relisez ce qui partira avant d’annuler. Rien n’a été annulé.`);
       let deleted = 0;
       let restored = 0;
       const written: { id: string; before: BeforeSnapshot }[] = [];

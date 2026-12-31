@@ -7,10 +7,28 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { erasedCopiesFallback, erasedCopiesSentences } from '../../src/core/backup/erased-copies';
 import { RETENTION_DEFAULT_DAYS, RETENTION_DEFAULT_JUSTIFICATION, dayFr, retentionChoicePending, retentionDueAt, retentionDueSentence, retentionLength, retentionStartOf } from '../../src/core/recordings/retention';
+import { stillClosed } from '../../src/renderer/features/recordings/RetentionNoticeBanner';
 import { RetentionFirstChoiceView, setupDoneSentence } from '../../src/renderer/features/recordings/RetentionFirstChoice';
 
 const never = { setAt: null };
 const chosen = { setAt: '2026-12-01T10:00:00Z' };
+
+describe('bandeau « Effacement annoncé » (D-1441)', () => {
+  const notice = { sounds: 1, transcripts: 0, meetings: 1, eraseOn: '2027-01-21', lastOn: '2027-01-21', noted: true };
+  it('fermé, il ne revient pas pour la même annonce ; une annonce nouvelle, si', () => {
+    expect(stillClosed(null, notice)).toBe(false);
+    expect(stillClosed(notice, notice)).toBe(true);
+    // Un gel depuis : moins d'éléments, toujours la même annonce.
+    expect(stillClosed(notice, { ...notice, transcripts: 1 })).toBe(true);
+    expect(stillClosed(notice, { ...notice, sounds: 2, noted: false })).toBe(false);
+    // Mot pour mot la même, pour un autre son : montrée.
+    expect(stillClosed(notice, { ...notice, noted: false })).toBe(false);
+    // Pas pu être notée : fermée, elle ne revient pas en boucle.
+    const failed = { ...notice, noted: false };
+    expect(stillClosed(failed, failed)).toBe(true);
+    expect(stillClosed(failed, { ...failed, sounds: 2 })).toBe(false);
+  });
+});
 
 describe('durée proposée : 6 mois après le compte rendu, jamais imposée', () => {
   it('180 jours ; mise en route proposée seulement tant que rien n’est choisi', () => {
@@ -52,6 +70,10 @@ describe('date d’effacement prévue', () => {
     const item = { createdAt: '2027-02-01T12:00:00.000Z', recordedAt: created, minutesAt: null as string | null };
     expect(retentionStartOf({ from: 'created', days: 180 }, { ...item, minutesAt: '2027-03-01T12:00:00.000Z' })).toEqual({ at: item.createdAt, since: 'created' });
     expect(retentionStartOf({ from: 'minutes', days: 180 }, item)).toEqual({ at: created, since: 'no_minutes' });
+    // Plus ancien que sa réunion : la date de l'ordinateur retardait (D-1441), la durée part de la réunion. Jamais l'inverse.
+    const meeting = '2027-06-01T12:00:00.000Z';
+    for (const from of ['minutes', 'created'] as const) expect(retentionStartOf({ from, days: 180 }, { ...item, knownAt: meeting }).at).toBe(meeting);
+    expect(retentionStartOf({ from: 'minutes', days: 180 }, { ...item, knownAt: '2020-01-01T12:00:00.000Z' }).at).toBe(created);
     expect(retentionStartOf({ from: 'minutes', days: 180 }, { ...item, minutesAt: '2027-01-10T12:00:00.000Z' })).toEqual({ at: '2027-01-10T12:00:00.000Z', since: 'minutes' });
     // Un texte transcrit une fois la durée passée ne naît pas échu ; transcrit avant, il part avec le son.
     expect(retentionStartOf({ from: 'minutes', days: 30 }, { ...item, firstTextAt: item.createdAt })).toEqual({ at: item.createdAt, since: 'created' });
@@ -65,14 +87,16 @@ describe('date d’effacement prévue', () => {
     const before = new Date('2027-01-01T00:00:00Z');
     const after = new Date('2028-01-01T00:00:00Z');
     const d = dayFr(due.dueAt);
-    expect(retentionDueSentence(due, before)).toBe(`effacement prévu le ${d} (conservation de 365 jours), à la première ouverture de l’Espace de travail après cette date.`);
-    expect(retentionDueSentence(due, after)).toBe(`durée de conservation dépassée depuis le ${d} : effacement à la prochaine ouverture de l’Espace de travail.`);
+    expect(retentionDueSentence(due, before)).toBe(`effacement prévu à partir du ${d} (conservation de 365 jours), annoncé à l’écran au moins 7 jours avant.`);
+    expect(retentionDueSentence(due, after)).toBe(`durée de conservation dépassée depuis le ${d} : effacement annoncé à l’écran, puis fait 7 jours plus tard au moins.`);
     expect(retentionDueSentence({ ...due, automatic: false }, before)).toMatch(/^durée de conservation atteinte le .* \(365 jours\) : effacement quand la règle sera appliquée/);
     expect(retentionDueSentence({ ...due, automatic: false }, after)).toMatch(/^durée de conservation dépassée depuis le .* : effacement quand la règle sera appliquée .*n’est pas activé/);
     // Départ au compte rendu : la phrase dit d'où part la durée, et qu'un compte rendu manque (D-1251).
-    expect(retentionDueSentence({ ...due, days: 180, since: 'minutes' }, before)).toContain(`effacement prévu le ${d} (6 mois après le compte rendu), à la`);
-    expect(retentionDueSentence({ ...due, days: 180, since: 'no_minutes' }, before)).toContain(`effacement prévu le ${d} (6 mois après l’ajout de l’enregistrement, car aucun compte rendu n’est publié), à la`);
-    expect(retentionDueSentence({ ...due, days: 180, since: 'no_minutes' }, after)).toMatch(/^durée de conservation dépassée depuis le .* \(6 mois après l’ajout de l’enregistrement, car aucun compte rendu n’est publié\) : effacement à la prochaine/);
+    expect(retentionDueSentence({ ...due, days: 180, since: 'minutes' }, before)).toContain(`effacement prévu à partir du ${d} (6 mois après le compte rendu), annoncé`);
+    expect(retentionDueSentence({ ...due, days: 180, since: 'no_minutes' }, before)).toContain(`effacement prévu à partir du ${d} (6 mois après l’ajout de l’enregistrement, car aucun compte rendu n’est publié), annoncé`);
+    expect(retentionDueSentence({ ...due, days: 180, since: 'no_minutes' }, after)).toMatch(/^durée de conservation dépassée depuis le .* \(6 mois après l’ajout de l’enregistrement, car aucun compte rendu n’est publié\) : effacement annoncé/);
+    // Projet gelé (D-1440) : aucune date, quelle que soit la règle.
+    for (const automatic of [true, false]) expect(retentionDueSentence({ ...due, automatic, held: true }, after)).toBe('pas d’effacement tant que le projet est gelé (rubrique « Durées de conservation »).');
     expect(retentionDueSentence({ ...due, days: 90, since: 'minutes', automatic: false }, before)).toMatch(/\(90 jours après le compte rendu\) : effacement quand/);
   });
 });

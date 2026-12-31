@@ -370,6 +370,7 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'recordings.setNotice',
   'recordings.setRetention',
   'recordings.setupRetention',
+  'recordings.retentionNoticeShown',
   'recordings.setAutoRetention',
   'recordings.applyRetention',
   'recordings.recordConsent',

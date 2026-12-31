@@ -2,23 +2,30 @@
  * Enregistrements — socle du service : réglages, avis, conservation, consentement, résumés des enregistrements et des transcriptions (US-053).
  */
 import { formatDateFr, formatDateTime, localDay } from '../../../core/domain/dates';
-import { RECORDING_AUDIO_TYPES, type CaptureAudioSource, RECORDING_MAX_BYTES, type RecordingConsent, type RecordingConsentState, type RecordingNotice, type RecordingSettings, type RecordingSummary, type RetentionDue, type RetentionKind, type RetentionPreview, type RetentionRule, type RetentionRun, type RetentionSetup, type RetentionStart, type TranscriptDetail, type TranscriptSummary } from '../../../core/contracts/api/recordings';
+import { RECORDING_AUDIO_TYPES, type CaptureAudioSource, RECORDING_MAX_BYTES, type RecordingConsent, type RecordingConsentState, type RecordingNotice, type RecordingSettings, type RecordingSummary, type RetentionDue, type RetentionKind, type RetentionNoticeToShow, type RetentionPreview, type RetentionRule, type RetentionRun, type RetentionSetup, type RetentionStart, type TranscriptDetail, type TranscriptSummary } from '../../../core/contracts/api/recordings';
 import { PosError } from '../../../core/contracts/errors';
 import { plural } from '../../../core/domain/text';
 import { newId } from '../../../core/domain/ids';
 import { TRANSCRIPTION_MAX_UPLOAD_BYTES } from '../../../core/providers/transcription';
 import { RECORDING_NOTES, RETENTION_DEFAULT_DAYS, RETENTION_DEFAULT_LABEL, RETENTION_LABELS, noticeDurationSentence, retentionCandidates, retentionChoicePending, retentionDueAt, retentionRuleProblems, retentionStartOf } from '../../../core/recordings/retention';
+import { eraseDay, keptNotices, noticeCount, noticeDates, noticeServed, toAnnounce, type NoticeItem, type ShownNotices } from '../../../core/recordings/retention-notice';
 import { parseGaps } from '../../../core/recordings/collection-gaps';
+import { RETENTION_HOLDS_PORT, type RetentionHolds } from '../../../core/retention/port';
 import type { MediaGate } from '../../app/media-gate';
 import type { AppendWriter } from '../../util/files';
 import { checksumOf } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { audioPurgePending, retryAudioPurges } from './purge';
+import type { StationNotice, StationNotices } from './retention-notices';
 import type { TranscriptionMeasure } from '../../../core/contracts/api/recordings';
 import { MEASURE_MAX_ROWS, appendMeasure, buildMeasure, type MeasureInput } from '../../../core/recordings/transcription-measure';
 import { NOTICE_FIELD_LABELS, noticePlaceholders } from '../../../core/recordings/notice-default';
 import { type Call, type CaptureRow, type ConsentRow, NO_SOUND_MESSAGE, RECORDING_CONSENT_ENTITY, RECORDING_RETENTION_ENTITY, REMOVED_BY_HAND, type RecordingRow, type SendStop, type StoredRule, type TranscriptRow, isTranscriptSource, textGoneBy } from './service-support';
+
+/** Réglage qui porte la marque des annonces d'effacement montrées sur ce poste (D-1441). */
+const NOTICE_MARK = 'retention.notices';
+const MARKED_STATIONS = 20;
 
 /** Socle commun des couches du service des enregistrements (voir `service.ts`). */
 export abstract class RecordingServiceBase {
@@ -32,6 +39,9 @@ export abstract class RecordingServiceBase {
    */
   protected readonly sources = new Map<string, CaptureAudioSource>();
 
+  /** Ce que le dernier bandeau de cette session a annoncé (D-1441). */
+  private justShown: ReadonlySet<string> = new Set();
+
   /** Armement d'une capture : le son du poste suit la source choisie au démarrage. */
   protected armOptions(captureId: string): { systemAudio: boolean } {
     return { systemAudio: this.sources.get(captureId) === 'microphone+system' };
@@ -43,6 +53,8 @@ export abstract class RecordingServiceBase {
     protected readonly s: WorkspaceSession,
     protected readonly call: Call,
     protected readonly media: MediaGate | null = null,
+    /** Annonces montrées sur ce poste (D-1441) ; sans elles, rien ne s'efface tout seul. */
+    private readonly notices: StationNotices | null = null,
   ) {}
 
   /* --------------------------------------------------------------------------------- Réglages */
@@ -215,22 +227,33 @@ export abstract class RecordingServiceBase {
     return this.s.db.get<{ at: string | null }>('SELECT MIN(created_at) AS at FROM recording_transcripts WHERE recording_id = ? AND deleted_at IS NULL', recordingId)?.at ?? null;
   }
 
+  /** Motif du gel d'un projet (D-1440) ; `null` : il n'est pas gelé. */
+  protected holdOf(projectId: string): string | null {
+    return this.s.service<RetentionHolds>(RETENTION_HOLDS_PORT, () => ({ reason: () => null })).reason(projectId);
+  }
+
+  /** Création de la réunion, que ses enregistrements suivent toujours (D-1441) ; une date du futur ne compte pas. */
+  private knownAt(meetingId: string): string | null {
+    const at = this.s.db.get<{ at: string }>('SELECT created_at AS at FROM items WHERE id = ?', meetingId)?.at ?? null;
+    return at !== null && Date.parse(at) <= Date.parse(this.s.now()) ? at : null;
+  }
+
   /** Échéance d'un élément selon la règle en vigueur (D-421) ; `null` sans durée ou élément déjà supprimé. */
-  protected dueOf(kind: RetentionKind, item: { meetingId: string; createdAt: string; recordedAt: string; firstTextAt?: string | null; deletedAt: string | null }): RetentionDue | null {
+  protected dueOf(kind: RetentionKind, item: { meetingId: string; projectId: string; createdAt: string; recordedAt: string; firstTextAt?: string | null; deletedAt: string | null }): RetentionDue | null {
     if (item.deletedAt) return null;
     const rule = this.rule(kind);
     if (rule.days === null) return null;
-    const start = retentionStartOf(rule, { ...item, minutesAt: rule.from === 'minutes' ? this.minutesAt(item.meetingId) : null });
+    const start = retentionStartOf(rule, { ...item, minutesAt: rule.from === 'minutes' ? this.minutesAt(item.meetingId) : null, knownAt: this.knownAt(item.meetingId) });
     const dueAt = retentionDueAt(start.at, rule.days);
-    return dueAt === null ? null : { dueAt, days: rule.days, since: start.since, automatic: rule.auto !== null };
+    return dueAt === null ? null : { dueAt, days: rule.days, since: start.since, automatic: rule.auto !== null, ...(this.holdOf(item.projectId) === null ? {} : { held: true as const }) };
   }
 
-  protected retentionItems(kind: RetentionKind): { id: string; meetingTitle: string; label: string; createdAt: string; startAt: string; deletedAt: string | null; projectId: string }[] {
+  protected retentionItems(kind: RetentionKind): { id: string; meetingId: string; meetingTitle: string; label: string; createdAt: string; startAt: string; deletedAt: string | null; held: boolean }[] {
     const rule = this.rule(kind);
     const published = new Map(
       rule.from === 'minutes' ? this.s.db.all<{ meeting_id: string; at: string }>('SELECT meeting_id, MIN(published_at) AS at FROM meeting_minutes GROUP BY meeting_id').map((m) => [m.meeting_id, m.at]) : [],
     );
-    const startAt = (meetingId: string, item: { createdAt: string; recordedAt: string; firstTextAt?: string | null }) => retentionStartOf(rule, { ...item, minutesAt: published.get(meetingId) ?? null }).at;
+    const startAt = (meetingId: string, item: { createdAt: string; recordedAt: string; firstTextAt?: string | null }) => retentionStartOf(rule, { ...item, minutesAt: published.get(meetingId) ?? null, knownAt: this.knownAt(meetingId) }).at;
     const title = (meetingId: string) => {
       try {
         return this.s.items.get(meetingId).title;
@@ -238,24 +261,113 @@ export abstract class RecordingServiceBase {
         return meetingId;
       }
     };
+    const holds = new Map<string, boolean>();
+    const held = (projectId: string) => {
+      const known = holds.get(projectId) ?? this.holdOf(projectId) !== null;
+      holds.set(projectId, known);
+      return known;
+    };
     if (kind === 'audio') {
       // Une transcription importée n'a pas de son : jamais candidate (aucune purge à réessayer pour elle, RD-1e).
       return this.s.db
         .all<RecordingRow>("SELECT * FROM recordings WHERE source_kind IS NULL OR source_kind <> 'transcript' ORDER BY created_at")
-        .map((r) => ({ id: r.id, meetingTitle: title(r.meeting_id), label: r.file_name, createdAt: r.created_at, startAt: startAt(r.meeting_id, { createdAt: r.created_at, recordedAt: r.created_at }), deletedAt: r.audio_deleted_at, projectId: r.project_id }));
+        .map((r) => ({ id: r.id, meetingId: r.meeting_id, meetingTitle: title(r.meeting_id), label: r.file_name, createdAt: r.created_at, startAt: startAt(r.meeting_id, { createdAt: r.created_at, recordedAt: r.created_at }), deletedAt: r.audio_deleted_at, held: held(r.project_id) }));
     }
     return this.s.db
-      .all<TranscriptRow & { recorded_at: string; first_text_at: string | null }>(
-        `SELECT t.*, r.created_at AS recorded_at, f.at AS first_text_at FROM recording_transcripts t JOIN recordings r ON r.id = t.recording_id
+      .all<Pick<TranscriptRow, 'id' | 'meeting_id' | 'project_id' | 'version' | 'characters' | 'created_at' | 'deleted_at'> & { recorded_at: string; first_text_at: string | null }>(
+        `SELECT t.id, t.meeting_id, t.project_id, t.version, t.characters, t.created_at, t.deleted_at, r.created_at AS recorded_at, f.at AS first_text_at FROM recording_transcripts t JOIN recordings r ON r.id = t.recording_id
          LEFT JOIN (SELECT recording_id, MIN(created_at) AS at FROM recording_transcripts WHERE deleted_at IS NULL GROUP BY recording_id) f ON f.recording_id = t.recording_id ORDER BY t.created_at`,
       )
-      .map((t) => ({ id: t.id, meetingTitle: title(t.meeting_id), label: `Transcription v${t.version} (${t.characters} caractères)`, createdAt: t.created_at, startAt: startAt(t.meeting_id, { createdAt: t.created_at, recordedAt: t.recorded_at, firstTextAt: t.first_text_at }), deletedAt: t.deleted_at, projectId: t.project_id }));
+      .map((t) => ({ id: t.id, meetingId: t.meeting_id, meetingTitle: title(t.meeting_id), label: `Transcription v${t.version} (${t.characters} caractères)`, createdAt: t.created_at, startAt: startAt(t.meeting_id, { createdAt: t.created_at, recordedAt: t.recorded_at, firstTextAt: t.first_text_at }), deletedAt: t.deleted_at, held: held(t.project_id) }));
   }
 
   previewRetention(kind: RetentionKind): RetentionPreview {
     const rule = this.rule(kind);
-    const candidates = retentionCandidates(this.retentionItems(kind), rule.days, new Date(this.s.now())).map(({ id, meetingTitle, label, createdAt }) => ({ id, meetingTitle, label, createdAt }));
-    return { kind, rule, candidates, fingerprint: checksumOf({ kind, days: rule.days, ids: candidates.map((c) => c.id) }) };
+    const over = retentionCandidates(this.retentionItems(kind), rule.days, new Date(this.s.now()));
+    // Un projet gelé garde tout (D-1440), que la règle s'applique seule ou à la main.
+    const candidates = over.filter((c) => !c.held).map(({ id, meetingTitle, label, createdAt }) => ({ id, meetingTitle, label, createdAt }));
+    return { kind, rule, candidates, held: over.length - candidates.length, fingerprint: checksumOf({ kind, days: rule.days, ids: candidates.map((c) => c.id) }) };
+  }
+
+  /* ------------------------------------------------------------------ annonce avant l'effacement automatique (D-1441) */
+
+  /** Tout ce que l'application automatique effacera un jour, avec son échéance. */
+  private automaticItems(): (NoticeItem & { kind: RetentionKind; meetingId: string })[] {
+    return (['audio', 'transcript'] as const).flatMap((kind) => {
+      const rule = this.rule(kind);
+      if (!rule.auto || rule.days === null) return [];
+      return this.retentionItems(kind).flatMap((i) => {
+        const dueAt = i.deletedAt || i.held ? null : retentionDueAt(i.startAt, rule.days);
+        return dueAt === null ? [] : [{ id: i.id, kind, meetingId: i.meetingId, dueAt }];
+      });
+    });
+  }
+
+  /** Annonces qui comptent encore : celles de ce poste, pour cet espace et non pour une copie (même marque des deux côtés). */
+  private announced(): ShownNotices {
+    const entry = this.notices?.get(this.s.info);
+    return entry && entry.mark === this.noticeMarks()[entry.station] ? entry.shown : {};
+  }
+
+  /** Une marque par ordinateur : un espace ouvert tour à tour sur deux postes garde les annonces de chacun. */
+  private noticeMarks(): Readonly<Record<string, string>> {
+    return this.setting<Record<string, string>>(NOTICE_MARK)?.value ?? {};
+  }
+
+  /** Nouvelle marque : le poste d'abord, puis l'espace. Un arrêt entre les deux vaut « copie » : tout est annoncé de nouveau, rien ne part. */
+  private noteNotices(entry: Omit<StationNotice, 'mark' | 'station'>): void {
+    const mark = newId();
+    const station = this.notices!.get(this.s.info)?.station ?? newId();
+    this.notices!.set(this.s.info, { station, mark, ...entry });
+    this.s.tx(() => {
+      // Les postes les plus récents seulement : un ordinateur oublié annonce de nouveau.
+      const { [station]: _was, ...others } = this.noticeMarks();
+      this.putSetting(NOTICE_MARK, Object.fromEntries([...Object.entries(others), [station, mark] as const].slice(-MARKED_STATIONS)));
+    });
+  }
+
+  /** Projet dégelé (`RECORDING_NOTICES_PORT`), effacement automatique activé de nouveau : aucune annonce d'avant ne compte plus. */
+  restartNotices(): void {
+    this.s.db.run('DELETE FROM recording_settings WHERE key = ?', NOTICE_MARK);
+  }
+
+  /** À annoncer ; sinon, ce qui vient de l'être et attend encore (`noted`), tel qu'il est maintenant : un gel ou une durée changée l'en retire. */
+  retentionNotice(): RetentionNoticeToShow | null {
+    if (!this.notices) return null;
+    const today = this.s.today();
+    const items = this.automaticItems();
+    const shown = this.announced();
+    const kept = keptNotices(items, shown, today);
+    return this.noticeOf(toAnnounce(items, shown, today), {}, false) ?? this.noticeOf(items.filter((i) => this.justShown.has(i.id) && Object.hasOwn(kept, i.id)), kept, true);
+  }
+
+  private noticeOf(items: readonly (NoticeItem & { kind: RetentionKind; meetingId: string })[], shown: ShownNotices, noted: boolean): RetentionNoticeToShow | null {
+    if (items.length === 0) return null;
+    const days = items.map((i) => eraseDay(i, shown, this.s.today())).sort();
+    return {
+      sounds: items.filter((i) => i.kind === 'audio').length,
+      transcripts: items.filter((i) => i.kind === 'transcript').length,
+      meetings: new Set(items.map((i) => i.meetingId)).size,
+      eraseOn: days[0]!,
+      lastOn: days.at(-1)!,
+      noted,
+    };
+  }
+
+  /** L'annonce est à l'écran : elle est datée d'aujourd'hui. Ce qui n'y figure pas n'est pas annoncé. */
+  retentionNoticeShown(): RetentionNoticeToShow | null {
+    if (!this.notices || this.s.inBatch) return null;
+    const today = this.s.today();
+    const items = this.automaticItems();
+    const shown = this.announced();
+    const fresh = toAnnounce(items, shown, today);
+    const notice = this.noticeOf(fresh, {}, true);
+    if (!notice) return null;
+    const { last, before } = this.notices.get(this.s.info) ?? { last: today, before: null };
+    this.noteNotices({ last, before, shown: { ...keptNotices(items, shown, today), ...Object.fromEntries(fresh.map((i) => [i.id, today])) } });
+    this.justShown = new Set(fresh.map((i) => i.id));
+    this.s.tx(() => this.record(null, RECORDING_RETENTION_ENTITY, 'auto', 'auto_announced', `Effacement automatique annoncé à l’écran : ${noticeCount(notice)}, ${noticeDates(notice)}`, { sounds: notice.sounds, transcripts: notice.transcripts }));
+    return notice;
   }
 
   /**
@@ -272,6 +384,7 @@ export abstract class RecordingServiceBase {
       }
       this.s.tx(() => {
         this.putRule(p.kind, { ...rule, auto: { enabledBy: this.s.actor.name, enabledAt: this.s.now() } });
+        this.restartNotices();
         this.record(
           null,
           RECORDING_RETENTION_ENTITY,
@@ -292,18 +405,26 @@ export abstract class RecordingServiceBase {
 
   /**
    * Application automatique des règles activées (à l'ouverture de l'espace) : même suppression et même trace qu'une
-   * application confirmée, auteur « Conservation automatique (activée par …) ». Rien si aucune règle n'est activée.
+   * application confirmée, auteur « Conservation automatique (activée par …) ». Rien si aucune règle n'est activée, ni ce qui n'a pas été
+   * annoncé à l'écran depuis assez longtemps (D-1441).
    */
   applyAutomaticRetention(): RetentionRun[] {
-    const runs: RetentionRun[] = [];
-    for (const kind of ['audio', 'transcript'] as const) {
-      const rule = this.rule(kind);
-      if (!rule.auto || rule.days === null) continue;
+    const kinds = (['audio', 'transcript'] as const).filter((kind) => this.rule(kind).auto && this.rule(kind).days !== null);
+    if (!this.notices || kinds.length === 0) return [];
+    const today = this.s.today();
+    const items = this.automaticItems();
+    const shown = keptNotices(items, this.announced(), today);
+    const passed = this.notices.get(this.s.info);
+    const before = !passed || passed.last > today ? null : passed.last === today ? passed.before : passed.last;
+    // Noté avant d'effacer : si le poste ou l'espace refuse l'écriture, rien ne part.
+    this.noteNotices({ last: today, before, shown });
+    const served = new Set(items.filter((i) => noticeServed(i, shown, today, before)).map((i) => i.id));
+    return kinds.flatMap((kind) => {
       const preview = this.previewRetention(kind);
-      if (!preview.candidates.length) continue;
-      runs.push(this.performRetention(kind, preview, `Conservation automatique (activée par ${rule.auto.enabledBy} le ${formatDateFr(localDay(rule.auto.enabledAt))})`, true));
-    }
-    return runs;
+      const candidates = preview.candidates.filter((c) => served.has(c.id));
+      const auto = preview.rule.auto!;
+      return candidates.length > 0 ? [this.performRetention(kind, { ...preview, candidates }, `Conservation automatique (activée par ${auto.enabledBy} le ${formatDateFr(localDay(auto.enabledAt))})`, true)] : [];
+    });
   }
 
   retryAudioPurges(): void {
@@ -517,7 +638,7 @@ export abstract class RecordingServiceBase {
       correctedFrom: t.corrected_from === null || t.corrected_from === undefined ? null : Number(t.corrected_from),
       extractions,
       ...this.partialOf(t),
-      retention: this.dueOf('transcript', { meetingId: t.meeting_id, createdAt: t.created_at, recordedAt: this.row(t.recording_id).created_at, firstTextAt: this.firstTextAt(t.recording_id), deletedAt: t.deleted_at }),
+      retention: this.dueOf('transcript', { meetingId: t.meeting_id, projectId: t.project_id, createdAt: t.created_at, recordedAt: this.row(t.recording_id).created_at, firstTextAt: this.firstTextAt(t.recording_id), deletedAt: t.deleted_at }),
     };
   }
 
@@ -547,7 +668,7 @@ export abstract class RecordingServiceBase {
       source: isTranscriptSource(r) ? 'transcript' : 'audio',
       gaps: this.recordingGaps(r.id),
       audioDeletedBy: isTranscriptSource(r) || !r.audio_deleted_at ? null : r.retention_run_id ? 'retention' : r.audio_deleted_cause === REMOVED_BY_HAND ? 'by_hand' : 'after_transcription',
-      audioRetention: isTranscriptSource(r) ? null : this.dueOf('audio', { meetingId: r.meeting_id, createdAt: r.created_at, recordedAt: r.created_at, deletedAt: r.audio_deleted_at }),
+      audioRetention: isTranscriptSource(r) ? null : this.dueOf('audio', { meetingId: r.meeting_id, projectId: r.project_id, createdAt: r.created_at, recordedAt: r.created_at, deletedAt: r.audio_deleted_at }),
       provenance: isTranscriptSource(r) ? { platform: r.source_platform ?? '', authorizedBy: r.authorized_by ?? '', authorizedOn: r.authorized_on ?? null } : null,
     };
   }
