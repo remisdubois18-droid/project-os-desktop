@@ -27,6 +27,7 @@ import { verifyExtensionSignature } from './signature';
 import { type Analysis, type CheckedGrant, type ContributionRow, EXTENSION_ENTITY, EXTENSION_PATH_EXAMPLE, type ExtensionRow, type GrantInput, type GrantRow, addMinutes, canonicalScope, message, sameGrant, storedForm, storedSignature } from './service-support';
 import { ExtensionServiceBase } from './service-base';
 import { placeOf } from './station';
+import { forgetSchedulePlaces, recordSchedulePlace } from './schedule-places';
 import { temporaryFolder } from '../../util/private-dir';
 
 /** Motif tracé d'un accord de lecture retiré (FDP-12). */
@@ -948,6 +949,8 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
   /** Retire des accords (dans une transaction ouverte), un événement par accord. */
   protected revokeGrantRows(extensionId: string, ids: string[], reason: string): void {
     if (ids.length > 0) this.clearPanels(extensionId);
+    // Un accord retiré ne garde aucun lien de planification sur ce poste (D-1476).
+    forgetSchedulePlaces(this.app.settings, this.s.info.id, ids);
     for (const id of ids) {
       const g = this.grantRows(extensionId).find((x) => x.id === id && x.revoked_at === null);
       if (!g) continue;
@@ -1116,7 +1119,11 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
       id, extensionId, g.permission, scope, version, now, this.s.actor.name, hosts, schedule, this.s.actor.id, this.station,
     );
     // Première échéance : un intervalle après l'accord (jamais d'exécution immédiate à l'accord).
-    if (g.schedule) this.s.db.run('INSERT INTO extension_schedule_state (grant_id, next_due_at) VALUES (?, ?)', id, addMinutes(now, g.schedule.everyMinutes));
+    if (g.schedule) {
+      this.s.db.run('INSERT INTO extension_schedule_state (grant_id, next_due_at) VALUES (?, ?)', id, addMinutes(now, g.schedule.everyMinutes));
+      // Lien de ce poste, hors base (D-1476) : une planification ne s'exécute que si elle figure aussi ici.
+      recordSchedulePlace(this.app.settings, this.s.info.id, id, now);
+    }
     this.s.record({
       projectId: null,
       entityKind: EXTENSION_ENTITY,
