@@ -3,13 +3,14 @@
  * étapes de déroulé du jour déjà placées, qui ne se déplacent pas d'ici. Ce qui n'a pas d'heure reste à côté, dans « Sans heure ».
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
-import { DAY_END, endOf, hourText, lanesOf, minuteOf, moved, NOMINAL, overlapsOf, shownHours, SNAP, stretched, type Span } from '../../../core/domain/day-hours';
+import { DAY_END, endOf, hourText, lanesOf, minuteOf, moved, NOMINAL, openHours, overlapsOf, placeAll, shownHours, SNAP, stretched, type Span } from '../../../core/domain/day-hours';
 import type { DayLine } from '../../../core/domain/day-plan';
 import { clockText, minutesText } from '../../../core/domain/quick-add';
 import { clockIn } from '../../../core/meetings/order';
 import type { UpcomingStep } from '../../../core/runsheets/upcoming';
 import { Sign } from '../../components/icons';
 import { plural } from '../../components/text';
+import { useToast } from '../../components/toast';
 import { useMinute } from '../../components/use-minute';
 import type { WeekDay } from './MyWorkWeek';
 import type { DayPlacing } from './use-day-place';
@@ -40,6 +41,8 @@ export interface DayHoursProps {
   placing: DayPlacing;
   /** Heures de travail de la personne ; `off` : jour, matin ou après-midi non travaillé. */
   work: Span;
+  /** Durée de la journée de travail : l'écart avec les heures est la pause. */
+  length: number;
   off: 'day' | 'am' | 'pm' | null;
   /** Ligne à reprendre au clavier une fois posée ou retirée par une fenêtre. */
   focusLine: { current: string | null };
@@ -61,10 +64,11 @@ function minuteToday(at: string, today: string): number {
 }
 const range = (b: Pick<Block, 'from' | 'to' | 'sized'>) => (b.sized ? `${hourText(b.from)} – ${hourText(b.to)}` : hourText(b.from));
 
-export function DayHours({ today, lines, meetings, steps, placing, work, off, focusLine, onWorkHours, onLine, onMeeting, onStep, check, menu }: DayHoursProps) {
+export function DayHours({ today, lines, meetings, steps, placing, work, length, off, focusLine, onWorkHours, onLine, onMeeting, onStep, check, menu }: DayHoursProps) {
   const [whole, setWhole] = useState(false);
   const hint = useId();
   const root = useRef<HTMLDivElement>(null);
+  const toast = useToast();
   const now = clockIn(new Date(useMinute()));
 
   const met = new Set(meetings.map(({ m }) => m.item.id));
@@ -91,6 +95,7 @@ export function DayHours({ today, lines, meetings, steps, placing, work, off, fo
     }),
   ].sort((a, b) => a.from - b.from || a.to - b.to || a.id.localeCompare(b.id));
   const loose = own.filter((l) => placing.shown(l).start === null);
+  const toPlace = loose.filter((l) => !l.done);
   const untimed = meetings.filter(({ m }) => !m.hours);
 
   const hours = whole ? { from: 0, to: DAY_END } : shownHours(work, blocks);
@@ -137,6 +142,18 @@ export function DayHours({ today, lines, meetings, steps, placing, work, off, fo
     if (to.start === start && (to.minutes ?? NOMINAL) === length) return;
     typing.current = l.id;
     placing.place(l, to, true);
+  };
+
+  /** « Placer mes tâches » (D-1565) : dans l'ordre du plan, sans déplacer ce qui a déjà son heure. */
+  const placeLoose = () => {
+    // L'heure du clic, pas celle du dernier affichage.
+    const at = clockIn(new Date());
+    const found = placeAll(toPlace.map((l) => ({ id: l.id, minutes: placing.shown(l).minutes })), blocks.filter((b) => !b.done), openHours(work, length, off, at.date === today ? minuteOf(at.time) : 0));
+    const moves = toPlace.flatMap((line) => (found.has(line.id) ? [{ line, start: clockText(found.get(line.id)!) }] : []));
+    const left = toPlace.length - moves.length;
+    if (moves.length === 0) return toast.info(`Plus assez de temps libre aujourd’hui${off === 'pm' ? '' : ` dans vos heures, qui finissent à ${hourText(work.to)}`} : rien n’a changé.`);
+    typing.current = moves[0]!.line.id;
+    placing.placeAll(moves, left === 0 ? '' : `${plural(left, 'tâche ne tient pas et reste', 'tâches ne tiennent pas et restent')} sans heure.`);
   };
 
   const grabbed = (l: DayLine, stretch = false): Grabbed => {
@@ -228,6 +245,11 @@ export function DayHours({ today, lines, meetings, steps, placing, work, off, fo
         </div>
         <div className={`day-hours-loose${held?.spot === 'none' ? ' is-aimed' : ''}`} ref={drag.side}>
           <h3>Sans heure</h3>
+          {toPlace.length > 0 && (
+            <button type="button" className="btn btn-secondary btn-sm day-hours-place" title="Dans vos heures encore libres, à la suite. Sans durée prévue, une tâche compte une demi-heure." onClick={placeLoose}>
+              Placer mes tâches
+            </button>
+          )}
           {loose.length + untimed.length === 0 && <p className="small muted">{blocks.length > 0 ? 'Tout a son heure.' : 'Rien au plan du jour.'}</p>}
           <ul>
             {loose.map((l) => (

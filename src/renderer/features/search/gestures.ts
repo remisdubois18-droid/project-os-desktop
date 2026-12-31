@@ -242,7 +242,7 @@ const NEWS = { label: 'Voir les nouveautés', words: 'nouveaute nouveau neuf quo
 const FUNCTIONS = { label: 'Voir toutes les fonctions', words: 'fonction tout faire possible capable liste besoin decouvrir' };
 
 /** Réglages du panneau « Rappels », présent sur tout écran. */
-const REMINDER_SETTINGS = { label: 'Régler les rappels', words: 'rappel notification alerte prevenir heure frequence reglage bureau' };
+const REMINDER_SETTINGS = { label: 'Régler les rappels', words: 'rappel notification alerte prevenir heure tache frequence reglage bureau' };
 
 /** Gestes nommés de l'application. */
 export const APP_GESTURES: readonly AppGesture[] = [

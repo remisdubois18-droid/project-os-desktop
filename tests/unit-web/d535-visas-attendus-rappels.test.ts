@@ -16,7 +16,7 @@ describe('panneau et nombre du bouton', () => {
   const panel = (visas: object[]) =>
     renderToStaticMarkup(
       createElement(ReminderPanel, {
-        reminders: none, today: '2026-12-24', settings: { available: true, enabled: true, frequency: 'daily' as const, hour: 9, background: false }, skipped: { failed: 0, phases: 0 },
+        reminders: none, today: '2026-12-24', settings: { available: true, enabled: true, frequency: 'daily' as const, hour: 9, background: false, taskHours: false }, skipped: { failed: 0, phases: 0 },
         onOpen: () => undefined, onSettings: () => undefined, settingsError: null, visas: visas as never,
       }),
     );
