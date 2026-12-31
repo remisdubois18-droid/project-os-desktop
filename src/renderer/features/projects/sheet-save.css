@@ -1,0 +1,6 @@
+@layer ecrans {
+/* UXE-16 : la phrase d'enregistrement de la fiche projet reste visible tant que la fiche est à l'écran. */
+.sheet-save-bar { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 40px; margin: 0 -20px -20px; padding: 6px 20px; background: var(--surface); border-top: 1px solid var(--border); border-radius: 0 0 var(--radius) var(--radius); }
+.sheet-clash { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sheet-clash > span { flex: 1 1 320px; }
+}

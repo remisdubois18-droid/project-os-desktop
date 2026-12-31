@@ -12,7 +12,7 @@ import { phasesMethod } from '../../src/core/methods/builtin/phases';
 import { SAMPLE_OPTIONS_NOTE, fieldHint, hasSampleOptions } from '../../src/core/domain/sample-options';
 import { qualityOverview } from '../../src/core/quality/campaigns';
 import { resolveQualityConfig } from '../../src/core/quality/config';
-import { TOASTS_GAP, toastsBottomAbove, toastsWidthBeside } from '../../src/renderer/components/toast';
+import { TOASTS_GAP, toastFitsAbove, toastsBottomAbove, toastsWidthBeside } from '../../src/renderer/components/toast';
 import { checksSentence } from '../../src/renderer/features/backup/common';
 import { RecetteView } from '../../src/renderer/features/quality/RecetteTab';
 import { item } from '../fixtures/bao14/items';
@@ -41,6 +41,15 @@ describe('UI-N03 — notifications au-dessus du pied de la fenêtre ouverte', ()
     expect(toastsWidthBeside(1090, 1366)).toBe(1366 - 1090 - 2 * TOASTS_GAP);
     expect(toastsWidthBeside(1200, 1366)).toBeNull(); // place trop étroite : au-dessus du pied
     expect(toastsWidthBeside(null, 1366)).toBeNull(); // aucune fenêtre ouverte
+  });
+  it('UXE-19 : sans place à droite, une annonce courte se pose au-dessus de la fenêtre, jamais sur ses boutons', () => {
+    const court = { tone: 'success' as const, title: 'A-7 ajouté dans « Paie 2027 ».', actions: [{ label: 'Ouvrir', run: () => undefined as never }] };
+    expect(toastFitsAbove([court], 48)).toBe(true);
+    expect(toastFitsAbove([court], 12)).toBe(false); // petite fenêtre : rien au-dessus
+    expect(toastFitsAbove([court], null)).toBe(false);
+    expect(toastFitsAbove([court, court], 48)).toBe(false);
+    expect(toastFitsAbove([{ ...court, tone: 'error' }], 48)).toBe(false);
+    expect(toastFitsAbove([{ ...court, title: 'x'.repeat(90) }], 48)).toBe(false);
   });
 });
 

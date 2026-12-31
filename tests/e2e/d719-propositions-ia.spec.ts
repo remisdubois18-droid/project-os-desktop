@@ -113,7 +113,7 @@ test('décrire, voir ce qui part, relire, créer : plan, schéma et méthode', a
 
     // Un schéma, dans ce projet.
     await ongletProjet(page, 'Schémas');
-    await page.getByRole('button', { name: /Nouveau schéma/ }).first().click();
+    await page.getByRole('button', { name: '+ Schéma' }).click();
     await dialog.getByRole('radio', { name: /Procédure/ }).check();
     await dialog.getByRole('button', { name: 'Décrire et laisser l’IA proposer…' }).click();
     await dialog.getByLabel('Que doit montrer le schéma ?').fill('MATERIEL : le parcours d’une demande.');

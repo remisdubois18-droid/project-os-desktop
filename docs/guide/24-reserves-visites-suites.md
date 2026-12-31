@@ -54,7 +54,7 @@ Un repère vaut pour la version du plan où il a été posé. Si le plan change,
 
 ### Noter plusieurs réserves sur le plan
 
-1. Cliquez sur **Noter sur le plan…**, en haut de la page ou sur la ligne d’une visite, et choisissez le plan.
+1. En haut de la page, ouvrez **Noter autrement**, puis **Noter sur le plan…**. Le même bouton est sur la ligne d’une visite. Choisissez le plan.
 2. Cliquez à l’endroit du défaut, écrivez son titre, puis faites **Entrée**.
 3. Recommencez pour le défaut suivant. À la fin, cliquez sur **Terminer**.
 
@@ -87,12 +87,12 @@ Le lieu écrit par le téléphone est retiré de la copie jointe. Pour le garder
 
 Vous partez avec une page à remplir sur place, même sans réseau, puis vous rapportez vos notes.
 
-1. Cliquez sur **Noter avec un téléphone…**, choisissez la visite, ou une nouvelle visite, puis cliquez sur **Enregistrer la page**.
+1. Dans **Noter autrement**, cliquez sur **Noter avec un téléphone…**, choisissez la visite, ou une nouvelle visite, puis cliquez sur **Enregistrer la page**.
 2. Copiez le fichier sur le téléphone, par câble ou par message, et ouvrez-le avant de partir.
    - **Android** : dans **Fichiers**, touchez longuement le fichier, puis **Ouvrir avec** et **Chrome**.
    - **iPhone** : partagez le fichier, puis choisissez **Microsoft Edge**, une application gratuite. Safari ne sait pas ouvrir ce genre de page.
 3. Sur place, notez les réserves avec leurs photos, les points à contrôler et vos constats. À la fin, touchez **Enregistrer les notes**.
-4. Copiez le fichier obtenu sur votre ordinateur. Dans **Noter avec un téléphone…**, cliquez sur **Reprendre les notes…**.
+4. Copiez le fichier obtenu sur votre ordinateur. Dans **Noter autrement**, **Noter avec un téléphone…**, cliquez sur **Reprendre les notes…**.
 5. Relisez, décochez ce que vous ne voulez pas, puis cliquez sur **Ajouter au projet**.
 6. Si la visite était encore prévue, cliquez sur **Marquer la visite comme faite**. Selon votre méthode, le bouton ouvre sa fiche.
 

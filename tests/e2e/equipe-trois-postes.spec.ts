@@ -85,7 +85,7 @@ test('trois ordinateurs partagent un projet ; l’un s’arrête net et retrouve
     // Sondage anonyme : Ana sait avant de le créer, puis avant de l'ouvrir, que l'on ne votera que chez elle ; Bo lit où aller voter.
     await ouvrirProjet(ana.page, 'Refonte du portail');
     await ongletProjet(ana.page, 'Sondages');
-    await ana.page.getByRole('button', { name: 'Nouveau sondage' }).click();
+    await ana.page.getByRole('button', { name: '+ Sondage' }).click();
     const nouveau = ana.page.getByRole('dialog', { name: 'Nouveau sondage' });
     await expect(nouveau).toContainText('toute personne qui y a accès lira les réponses, avec les noms');
     await nouveau.getByRole('radio', { name: 'Anonyme' }).check();

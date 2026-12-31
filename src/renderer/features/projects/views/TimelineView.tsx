@@ -204,7 +204,7 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
         <div className="timeline-label-col">
           {/* Marque avant le titre : jamais coupée par l'ellipse (MC69-U-3). */}
           {stop !== undefined && <BlockedTag label={stop} />}
-          {late.has(item.id) && (stop === undefined ? <OverdueTag compact short due={dueOr(def, item, end) ?? undefined} who={assigneeOf(def, item)} /> : <span className="sr-only" data-overdue="true">En retard</span>)}
+          {late.has(item.id) && (stop === undefined ? <OverdueTag compact due={dueOr(def, item, end) ?? undefined} who={assigneeOf(def, item)} /> : <span className="sr-only" data-overdue="true">En retard</span>)}
           {offDay && <MilestoneOffWord />}
           <button type="button" className="link-button" title={title} onClick={() => ctx.openItem(item.id)}>
             <span className="ref">{item.ref}</span> {item.title}

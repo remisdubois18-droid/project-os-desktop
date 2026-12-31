@@ -8,12 +8,12 @@ import { findType } from '../../../core/domain/method-model';
 import { useState } from 'react';
 import type { ProcurementConfig, ProcurementInvoiceFollowUp, ProcurementPieceRow, ProcurementSummary } from '../../../core/contracts/api/procurement';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
-import { lateText } from '../../../core/domain/late-days';
 import { findWorkflow } from '../../../core/domain/method-model';
 import { itemWritable } from '../../../core/domain/project-writable';
 import { payInvoice, removePart } from '../../../core/procurement';
 import { formatMoney, roundAmount } from '../../../core/finance/format';
 import { call, withBatch } from '../../api/client';
+import { LateNote } from '../../components/overdue';
 import { rowGestureFocus } from '../../components/gesture-focus';
 import { KeyFigures } from '../../components/KeyFigures';
 import { useLateCount } from '../../components/late-days';
@@ -164,7 +164,7 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
                       </td>
                       <td>
                         {f.due ? formatDateFr(f.due) : <span className="muted">—</span>}
-                        {f.lateDays > 0 && <div className="small text-danger">{lateText(countLate(f.due!, s.today, null))}</div>}
+                        {f.lateDays > 0 && <LateNote late={countLate(f.due!, s.today, null)} />}
                       </td>
                       <td className="finance-num">
                         <Money value={f.toPay} currency={currency} />

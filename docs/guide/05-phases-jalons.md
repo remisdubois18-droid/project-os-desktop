@@ -63,7 +63,7 @@ Elle peut donc empêcher de choisir **Validé**.
 Ces éléments sont listés sous **Éléments ouverts restés dans une étape passée**. Vous avez deux choix :
 
 - les terminer ou les annuler ;
-- les confier à l’étape suivante, avec **Reporter les N éléments ouverts à l’étape « … »…**, puis confirmer.
+- les confier à l’étape suivante, avec **Reporter à l’étape « … » les N éléments exigés par le jalon…**, puis confirmer.
 
 **À savoir :** le report concerne tous les éléments encore ouverts que ce jalon compte, ceux de l’étape en cours compris.
 Leur statut ne change pas.

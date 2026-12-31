@@ -23,7 +23,7 @@ export const isProxyFailure = (code: string | null): boolean => code !== null &&
 /** La personne peut agir elle-même, sans son service informatique. */
 export const isProxyLoginMatter = (code: string | null): boolean => code === 'POS_PROXY_AUTH' || code === 'POS_PROXY_LOGIN' || code === 'POS_PROXY_VAULT';
 
-const WHERE = 'dans Paramètres, « Coffre à mots de passe »';
+const WHERE = 'dans Paramètres, « Protection et mots de passe »';
 
 /** Cause dite à la personne, sans le nom du proxy. */
 export function proxyCause(code: string): string {

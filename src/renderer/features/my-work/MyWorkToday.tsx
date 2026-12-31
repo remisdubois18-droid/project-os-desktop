@@ -1,9 +1,11 @@
 /**
  * « À faire aujourd'hui » de « Mon travail » (D-454, audit de simplicité ; ERG-15, audit du 21/12/2026).
  *
- * Une seule partie de l'écran, en deux listes : ce qui est en retard ou à rendre aujourd'hui sous le titre « À faire aujourd'hui »,
+ * Une seule partie de l'écran, en deux listes : ce qui est à rendre aujourd'hui ou en retard sous le titre « À faire aujourd'hui »,
  * puis le reste des sept jours sous « Plus tard cette semaine ». Le titre ne promet donc plus des dates à venir. Douze lignes au plus
- * pour les deux listes ensemble ; le surplus de chaque famille s'ouvre en entier (UI-09). Données déjà chargées par `data.ts`.
+ * pour les deux listes ensemble ; le surplus de chaque famille s'ouvre en entier (UI-09). De vieux retards ne cachent jamais le travail
+ * du jour (D-1505) : le jour d'abord, puis les retards du plus récent au plus ancien, et des lignes gardées pour la suite de la semaine.
+ * Données déjà chargées par `data.ts`.
  */
 import type { ReactNode } from 'react';
 import { qualifiedRef } from '../../../core/domain/qualified-ref';
@@ -17,6 +19,8 @@ import { lateText } from '../../../core/domain/late-days';
 
 /** Nombre de lignes montrées, les deux listes ensemble. */
 const SHOWN = 12;
+/** Lignes gardées pour « Plus tard cette semaine » quand la première liste est longue. */
+const LATER_KEPT = 4;
 
 const NONE: ReadonlySet<string> = new Set();
 
@@ -24,6 +28,7 @@ type Line = { kind: 'overdue' | 'week'; row: MyWorkRow };
 
 export function TodaySection({
   today,
+  offAhead,
   overdue: allOverdue,
   week: allWeek,
   hasBlocked = false,
@@ -36,6 +41,8 @@ export function TodaySection({
 }: {
   /** Jour du chargement (AAAA-MM-JJ). */
   today: string | undefined;
+  /** Jours non travaillés à venir (`MyWork.offAhead`). */
+  offAhead?: readonly string[] | undefined;
   overdue: MyWorkRow[];
   /** Éléments à échéance d'aujourd'hui à dans six jours, par date. */
   week: MyWorkRow[];
@@ -59,13 +66,14 @@ export function TodaySection({
   const free = [...week].sort(byDate);
   const dueToday = free.filter(({ e }) => e.date === today);
   const later = free.filter(({ e }) => e.date !== today);
-  const lateRows = [...overdue].sort(byDate); // le plus ancien retard d'abord, tous projets réunis
-  const now: Line[] = [...lateRows.map((row) => ({ kind: 'overdue' as const, row })), ...dueToday.map((row) => ({ kind: 'week' as const, row }))];
+  const lateRows = [...overdue].sort((a, b) => byDate(b, a)); // le retard le plus récent d'abord, tous projets réunis
+  const now: Line[] = [...dueToday.map((row) => ({ kind: 'week' as const, row })), ...lateRows.map((row) => ({ kind: 'overdue' as const, row }))];
   const countLate = useLateCount();
-  const shownNow = now.slice(0, SHOWN);
+  const shownNow = now.slice(0, SHOWN - Math.min(later.length, LATER_KEPT));
   const shownLater = later.slice(0, SHOWN - shownNow.length);
-  const moreOverdue = lateRows.length > SHOWN;
-  const moreWeek = shownNow.length - Math.min(lateRows.length, SHOWN) + shownLater.length < free.length;
+  const shownToday = Math.min(dueToday.length, shownNow.length);
+  const moreOverdue = shownNow.length - shownToday < lateRows.length;
+  const moreWeek = shownToday + shownLater.length < free.length;
   const line = ({ kind, row }: Line) => {
     const late = today && row.e.date ? countLate(row.e.date, today, row.e.assignee, row.p.project.id) : null;
     return (
@@ -82,7 +90,7 @@ export function TodaySection({
       )}
       {kind === 'week' && row.e.date && <strong className="my-work-when">{row.e.date === today ? 'Aujourd’hui' : weekdayOf(row.e.date)}</strong>}
       <span className="small muted my-work-meta">{rowMeta(kind, row)}</span>
-      {today && <RowMenu row={row} today={today} />}
+      {today && <RowMenu row={row} today={today} off={offAhead} />}
     </li>
     );
   };
@@ -90,7 +98,7 @@ export function TodaySection({
     <li className="cockpit-entry">
       <Button variant="ghost" size="sm" onClick={() => onFull('week')}>
         Voir les {week.length} éléments
-        <span className="sr-only"> à faire cette semaine</span>
+        {later.length > 0 && dueToday.length > 0 ? ' de la semaine, aujourd’hui compris' : ' de la semaine'}
       </Button>
     </li>
   );
@@ -99,7 +107,8 @@ export function TodaySection({
       <h2 id="my-work-today-title">
         À faire aujourd’hui
         <span className="cockpit-count">{now.length}</span>
-        {today && <PostponeLate rows={lateRows} today={today} />}
+        {dueToday.length > 0 && lateRows.length > 0 && <span className="small muted my-work-now-late">dont {lateRows.length} en retard</span>}
+        {today && <PostponeLate rows={lateRows} today={today} off={offAhead} />}
       </h2>
       {now.length === 0 ? (
         <p className="muted small">
@@ -112,7 +121,7 @@ export function TodaySection({
             <li className="cockpit-entry">
               <Button variant="ghost" size="sm" onClick={() => onFull('overdue')}>
                 Voir les {overdue.length} éléments
-                <span className="sr-only"> en retard</span>
+                {' en retard'}
               </Button>
             </li>
           )}

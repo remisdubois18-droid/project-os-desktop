@@ -15,6 +15,6 @@ describe('fiche projet modifiée ailleurs', () => {
   });
   it('après son propre enregistrement, la valeur enregistrée remplace la frappe (espaces retirés)', () => {
     const typed = values({ name: 'Site B ' });
-    expect(rebaseSheet(typed, values(), values({ name: 'Site B' }), typed)).toEqual({ values: values({ name: 'Site B' }), clash: [] });
+    expect(rebaseSheet(typed, values(), values({ name: 'Site B' }), { typed, saved: values({ name: 'Site B' }) })).toEqual({ values: values({ name: 'Site B' }), clash: [] });
   });
 });

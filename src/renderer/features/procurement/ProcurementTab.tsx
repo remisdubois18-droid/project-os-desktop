@@ -39,7 +39,7 @@ import { InvoicesPanel } from './InvoicesPanel';
 import { Money } from '../../components/money';
 import { OffersPanel } from './OffersPanel';
 import { OrdersPanel } from './OrdersPanel';
-import { ProcurementAlerts } from './ProcurementAlerts';
+import { ProcurementAlerts, alertsTitle } from './ProcurementAlerts';
 
 export const KIND_LABELS: Record<PieceKind, string> = { quote: 'Devis', order: 'Commande', invoice: 'Facture' };
 const natureOf = (p: Pick<ProcurementPieceRow, 'kind' | 'credit'>): string => (p.credit ? CREDIT_LABEL : KIND_LABELS[p.kind]);
@@ -330,8 +330,8 @@ function ProcurementScreen({ ctx, s }: { ctx: ProjectContext; s: ProcurementSumm
       </MoreHelp>
       {s.alerts.length > 0 && (
       <section className={`finance-block ${s.alerts.some((a) => a.level === 'danger') ? 'finance-block-danger' : ''}`} aria-labelledby="procurement-alerts-title" data-procurement="alertes">
-        <h2 id="procurement-alerts-title">Alertes ({s.alerts.length})</h2>
-          <ProcurementAlerts alerts={s.alerts} openItem={ctx.openItem} />
+        <h2 id="procurement-alerts-title">{alertsTitle(s.alerts)}</h2>
+        <ProcurementAlerts alerts={s.alerts} openItem={ctx.openItem} />
       </section>
       )}
       {s.contracts.length === 0 ? (

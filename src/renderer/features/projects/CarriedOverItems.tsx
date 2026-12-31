@@ -8,7 +8,7 @@ import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { openItemsForMilestone } from '../../../core/domain/phases';
 import { plural } from '../../../core/domain/text';
 import { atomicWhy, notSavedSentence, withBatch } from '../../api/client';
-import { nextPhaseOf, reportItems, reportLabel, type ReportCall } from './carried-over';
+import { nextPhaseOf, reportItems, reportLabel, reportedRefs, type ReportCall } from './carried-over';
 import { askConfirm } from '../../components/confirm-dialog';
 import { MoreItem, useSliced } from '../../components/slice-row';
 import { useToast } from '../../components/toast';
@@ -75,7 +75,7 @@ export function CarriedOverItems({ ctx, phaseKey, canReport }: { ctx: ProjectCon
       {canReport && next && open.length > 0 && (
         <p data-phases="report-open">
           <Button onClick={() => void report()}>{reportLabel(open.length, next.label)}</Button>{' '}
-          <span className="small muted">Pour décider le jalon sans ces éléments : ils restent ouverts et suivent dans l’étape « {next.label} ».</span>
+          <span className="small muted">{reportedRefs(open.map((i) => i.ref))} : pour décider le jalon sans {open.length > 1 ? 'eux. Ils restent ouverts et suivent' : 'lui. Il reste ouvert et suit'} dans l’étape « {next.label} ».</span>
         </p>
       )}
     </>

@@ -59,7 +59,9 @@ test('« À replanifier » : alerte, propositions, « Appliquer cette date », �
   await openProject(page);
   await ongletProjet(page, 'Temps', { exact: true });
   const section = page.locator('[data-timesheets="a-replanifier"]');
-  await expect(section.getByRole('heading', { name: 'À replanifier' })).toBeVisible();
+  // D-1511 : une ligne repliée avec son nombre, la feuille à remplir juste dessous ; elle s'ouvre d'un clic.
+  await expect(section.locator('[data-timesheets="a-replanifier-phrase"]')).toBeHidden();
+  await section.getByRole('button', { name: 'À replanifier (2)' }).click();
   await expect(section.locator('[data-timesheets="a-replanifier-phrase"]')).toHaveText('2 éléments à replanifier : leur fin est passée et il leur reste du travail ; mettez leur date à jour pour réduire l’écart.');
   const li = (ref: string) => section.locator(`li[data-item="${ref}"]`);
   await expect(li(migration.ref)).toContainText('reste 6 j, fin prévue le 17/01/2020');
@@ -80,6 +82,7 @@ test('« À replanifier » : alerte, propositions, « Appliquer cette date », �
 
   // « Appliquer cette date » : la fin proposée au rythme prévu est écrite par la modification ordinaire de l'élément.
   await ongletProjet(page, 'Temps', { exact: true });
+  await section.getByRole('button', { name: 'À replanifier (2)' }).click();
   const apply = li(migration.ref).locator('[data-proposition="rythme"]').getByRole('button', { name: /Appliquer cette date .* à / });
   const label = (await apply.textContent())!;
   const proposed = isoOf(/\((\d{2}\/\d{2}\/\d{4})\)/.exec(label)![1]!);
@@ -113,6 +116,7 @@ test('« À replanifier » : alerte, propositions, « Appliquer cette date », �
   await openProject(page);
   await ongletProjet(page, 'Temps', { exact: true });
   const again = page.locator('[data-timesheets="a-replanifier"]');
+  await again.getByRole('button', { name: 'À replanifier (1)' }).click();
   await expect(again.locator('[data-timesheets="a-replanifier-phrase"]')).toHaveText('1 élément à replanifier : sa fin est passée et il lui reste du travail ; mettez sa date à jour pour réduire l’écart.');
   await expect(again.locator(`li[data-item="${ancien.ref}"]`)).toBeVisible();
   await expect(again.locator(`li[data-item="${migration.ref}"]`)).toHaveCount(0);

@@ -90,7 +90,7 @@ test('poste sans trousseau : aucun coffre, aucun mode « sans coffre » → coff
     await unlockDialog.getByRole('button', { name: 'Déverrouiller et réessayer' }).click();
     await expect(banner).toHaveCount(0);
 
-    // Espace ouvert : la section « Coffre à mots de passe » montre le même panneau.
+    // Espace ouvert : la section « Protection et mots de passe » montre le même panneau.
     await page.getByLabel('Nom de l’Espace de travail').fill('Coffre');
     await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Coffre'));
     await page.locator('#ws-password').fill('essai-chiffrement');
@@ -98,7 +98,7 @@ test('poste sans trousseau : aucun coffre, aucun mode « sans coffre » → coff
     await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
-    await nav(page, 'Coffre à mots de passe');
+    await nav(page, 'Protection et mots de passe');
     await expect(page.getByText('Coffre applicatif — déverrouillé')).toBeVisible();
   } finally {
     await app.close();
@@ -174,7 +174,7 @@ test('empaqueté : trousseau du système (DPAPI) en service → coffre applicati
     }
     await expect(banner).toHaveCount(0);
 
-    // Espace ouvert : la section « Coffre à mots de passe » montre le même panneau.
+    // Espace ouvert : la section « Protection et mots de passe » montre le même panneau.
     await page.getByLabel('Nom de l’Espace de travail').fill('Coffre');
     await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Coffre'));
     await page.locator('#ws-password').fill('essai-chiffrement');
@@ -182,7 +182,7 @@ test('empaqueté : trousseau du système (DPAPI) en service → coffre applicati
     await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
     await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
-    await nav(page, 'Coffre à mots de passe');
+    await nav(page, 'Protection et mots de passe');
     await expect(page.getByText('Coffre applicatif — déverrouillé')).toBeVisible();
   } finally {
     await app.close();

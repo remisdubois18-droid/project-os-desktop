@@ -16,7 +16,7 @@ test('synthèse anonyme : avertissement, rien avant la clôture, seuil du sondag
   const { s, app, page, projectId } = await ouvrirSondages('Synthese');
 
   // 1. Avertissement à la création d'un sondage anonyme : garanties et limites, toutes dites.
-  await page.getByRole('button', { name: 'Nouveau sondage' }).click();
+  await page.getByRole('button', { name: '+ Sondage' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('radio', { name: 'Anonyme' }).check();
   const notice = dialog.locator('[data-survey="avertissement-anonymat"]');

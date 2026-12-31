@@ -433,7 +433,8 @@ de gérer l’appellent **Enveloppe budgétaire**. S’il n’est pas visible da
 Méthode par phases, dépliez **Cadrage** dans la fiche.
 
 Viennent ensuite les alertes, les dépassements, les lignes, puis les virements. Une alerte sur une ligne propose **Ouvrir la fiche**. Le tableau
-des lignes est large : faites-le défiler vers la droite pour voir toutes ses colonnes.
+des lignes est large : faites-le défiler vers la droite pour voir toutes ses colonnes. Une colonne où aucune ligne n’a rien à montrer ne
+s’affiche pas.
 
 | Alerte | Quand elle paraît |
 |---|---|
@@ -828,10 +829,10 @@ Quand les chiffres manquent, une phrase dit pourquoi :
 ## Charge et capacité
 
 La rubrique **Charge** montre le travail prévu de chaque personne, semaine par semaine ou mois par mois. Elle signale les personnes qui en ont
-trop. Elle est dans le volet **Planning** du projet, avec **Ressources** et **Lissage**.
+trop. Elle est dans le volet **Planning** du projet, avec **Ressources**. Son autre affichage, **Lissage**, propose de repousser des tâches.
 Vous ne voyez pas ces rubriques ? Cliquez sur **Voir … de plus**, sous celles du volet.
 
-Ces trois rubriques paraissent quand la méthode du projet suit la charge. Sinon, voir « Suivre la charge avec votre méthode », plus bas.
+Ces rubriques paraissent quand la méthode du projet suit la charge. Sinon, voir « Suivre la charge avec votre méthode », plus bas.
 
 ### Voir qui a trop de travail
 
@@ -888,12 +889,13 @@ En bas de la rubrique, **Comment la charge est calculée** rappelle ces règles 
 
 ### Lisser la charge
 
-La rubrique **Lissage** cherche des éléments à repousser pour faire disparaître les surcharges. Elle propose, vous décidez.
+Le lissage cherche des éléments à repousser pour faire disparaître les surcharges. Il propose, vous décidez.
 
-1. Cliquez sur **Proposer un lissage**.
-2. Lisez chaque ligne : l’élément, ses dates **Avant** et **Après**, la **Raison** et la **Marge** employée.
-3. Cochez ce que vous acceptez, puis cliquez sur **Appliquer les propositions cochées**. La rubrique **Charge** est recalculée.
-4. Un seul **Annuler** remet toutes les dates. Il reste proposé tant que vous ne fermez pas l’application.
+1. Dans la rubrique **Charge**, choisissez l’affichage **Lissage**, en haut de la page. Avec le menu **Complet**, c’est une rubrique à part.
+2. Cliquez sur **Proposer un lissage**.
+3. Lisez chaque ligne : l’élément, ses dates **Avant** et **Après**, la **Raison** et la **Marge** employée.
+4. Cochez ce que vous acceptez, puis cliquez sur **Appliquer les propositions cochées**. La rubrique **Charge** est recalculée.
+5. Un seul **Annuler** remet toutes les dates. Il reste proposé tant que vous ne fermez pas l’application.
 
 La marge est le retard qu’une tâche peut prendre sans gêner la suite ([chapitre 20](20-planning-calendrier.md)).
 
@@ -1322,7 +1324,7 @@ celle de la rubrique **Charge**.
 ### Replanifier un élément en retard
 
 Un élément est à replanifier quand sa fin est passée et qu’il lui reste du travail, même sans aucun temps noté. La section **À replanifier**
-paraît alors en haut de la rubrique **Temps**.
+paraît alors en haut de la rubrique **Temps**, repliée, avec le nombre d’éléments. Cliquez dessus pour l’ouvrir.
 
 Pour chaque élément, l’application calcule deux nouvelles dates de fin, sans assistant d’IA. Le détail du calcul est écrit à côté.
 

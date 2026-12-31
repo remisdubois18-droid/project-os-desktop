@@ -36,7 +36,7 @@ import { usePeople } from '../../components/people-context';
 import { useToast } from '../../components/toast';
 import { MeetingView } from './MeetingView';
 import { useAskedOnce } from '../../components/asked-once';
-import { peekRequestedMeeting, takeRequestedMeeting, whileMeetingsShown } from '../../shell/menu/meeting-request';
+import { peekPlanning, peekRequestedMeeting, takePlanning, takeRequestedMeeting, whileMeetingsShown } from '../../shell/menu/meeting-request';
 import { plural } from '../../components/text';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { AccessFields, accessLinkProblem, BEFORE_SESSION_TEXTS, HoursFields, hoursProblem, hoursText, hoursToSend, PlatformLine } from './BeforeSession';
@@ -711,7 +711,8 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
   // Réunion demandée par la rubrique « Réunions » (lot U5), une seule fois.
   const requested = useAskedOnce(() => peekRequestedMeeting(ctx.project.id), () => takeRequestedMeeting(ctx.project.id));
   const [selected, setSelected] = useState<string | null>(requested);
-  const [scheduling, setScheduling] = useState(false);
+  const askedPlanning = useAskedOnce(() => peekPlanning(ctx.project.id), () => takePlanning(ctx.project.id));
+  const [scheduling, setScheduling] = useState(askedPlanning === true);
   /** Zone de droite tant qu'aucune réunion n'est ouverte : les suites de toutes les réunions (D-566), sur demande. */
   const [followUps, setFollowUps] = useState(false);
   // Tranche seance-points : point remis par « Préparer la réunion de comité… » (l'onglet est remonté à chaque ouverture).

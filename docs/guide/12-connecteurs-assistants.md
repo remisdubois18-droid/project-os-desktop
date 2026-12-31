@@ -1744,6 +1744,6 @@ Ne répondez que si vous reconnaissez le réseau. Certains proxys ne savent rece
 demande alors votre accord.
 
 **Mot de passe changé ?** Le proxy le refuse, et Project OS ne le renvoie pas, pour ne pas bloquer votre compte. Donnez le nouveau dans
-Paramètres, « Coffre à mots de passe », carte « Proxy de votre réseau ». Cette carte permet aussi d’essayer de nouveau ou d’oublier votre choix.
+Paramètres, « Protection et mots de passe », carte « Proxy de votre réseau ». Cette carte permet aussi d’essayer de nouveau ou d’oublier votre choix.
 
 Les extensions et le serveur d’équipe ne passent pas par le proxy.

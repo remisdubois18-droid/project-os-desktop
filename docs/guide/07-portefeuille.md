@@ -111,6 +111,8 @@ En haut à droite, choisissez l’affichage :
 | Voir ce qui tombe tel jour et changer une date | **Calendrier** |
 | Comparer les périodes, projet par projet | **Planning** |
 
+**+ Action** ajoute une tâche sans quitter la page : choisissez son projet, le dernier ouvert est proposé.
+
 Partout, vous lisez le code du projet, ou son nom s’il n’a pas de code. Un clic sur un élément ouvre sa fiche dans son projet.
 Fermez la fiche pour revenir ici.
 
@@ -237,6 +239,7 @@ Cette rubrique réunit les marchés de tous vos projets actifs, et les coordonn�
 
 ### Marchés
 
+- Le nom du projet est écrit sous chaque marché.
 - Chaque ligne montre le montant actuel, le commandé, le facturé et le reste, comme dans **Marchés et achats** du projet.
 - Filtrez par projet ou par fournisseur, cherchez un mot, ou cochez **Avec une alerte**. Les totaux du haut suivent vos filtres.
 - Cliquez sur un marché pour ouvrir sa fiche. En la fermant, vous revenez à la liste.
@@ -770,7 +773,7 @@ charge de chaque personne, avant et après. Les fins prévues des étapes ne bou
 
 ### Exporter le graphe des dépendances
 
-**Exporter le graphe (.vsdx)…** enregistre un dessin pour Visio, depuis la rubrique d’un projet ou la vue du portefeuille. Chaque élément
+**Exporter…**, au bout du titre, enregistre un dessin pour Visio (.vsdx), depuis la rubrique d’un projet ou la vue du portefeuille. Chaque élément
 est une forme ; une flèche va de l’élément attendu vers celui qui attend. Rangez le fichier hors du dossier de l’Espace de travail.
 
 ## Charge partagée
@@ -800,7 +803,9 @@ retard. L’écran dit « 1 j disponible sur le plan » et « 2 j à replanifier
 **À savoir :**
 
 - L’écran dit quels jours ont compté : ceux de la personne, « jours de l’équipe » ou « lundi à vendredi hors fériés, jours de départ ».
-- « homonymie possible » : le même nom est dans plusieurs projets. Vérifiez qu’il s’agit bien d’une seule personne.
+- **N noms à vérifier** : cette ligne, au-dessus du tableau, ne paraît qu’en cas de doute. Cliquez dessus pour lire les noms concernés.
+- « homonymie possible » : ce nom est dans plusieurs projets, mais pas dans la **Liste des personnes**. Vérifiez qu’il s’agit bien d’une
+  seule personne. Ajoutez-la à la liste : la remarque disparaît.
 - « écriture voisine » : deux noms se ressemblent. Réunissez-les dans la **Liste des personnes** ([chapitre 6](06-risques-budget.md)).
 - Sans capacité saisie, l’écran ne calcule ni place libre ni surcharge.
 

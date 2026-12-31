@@ -54,9 +54,11 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
 
   // R11 : tableau de bord vide guidé ; R10 : plus de « Méthode Méthode ».
   const start = page.getByTestId('cockpit-start');
-  await expect(start).toContainText('Commencez par');
+  // L'objectif saisi à la création compte pour la fiche : elle est dite faite, le reste vient en premier (D-1514).
+  await expect(start).toContainText('Il reste à');
+  await expect(start.locator('li.is-done')).toContainText('compléter la fiche du projet');
   await shot(page, 'u1-r11-tableau-de-bord-vide');
-  await start.getByRole('button', { name: 'compléter la fiche du projet' }).click();
+  await ongletProjet(page, 'Fiche projet');
   await expect(rubriqueProjet(page, 'Fiche projet')).toHaveAttribute('aria-current', 'page');
   await expect(page.getByText(`Méthode : Méthode simple, version ${simpleMethod.version}`)).toBeVisible();
   await expect(page.getByText('Méthode Méthode')).toHaveCount(0);
@@ -68,7 +70,8 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
   // D-1108 : le cadre reste, avec ce qui est fait ; la réunion manque encore.
-  await expect(start).toContainText('2 sur 3');
+  await expect(start).toContainText('Il reste à');
+  await expect(start.locator('li.is-done')).toHaveCount(2);
   await page.getByRole('button', { name: '+ Action' }).click();
   await dialog.getByLabel('Titre').fill('Préparer la recette');
   await dialog.getByLabel('Échéance').fill(addDays(today, 5));

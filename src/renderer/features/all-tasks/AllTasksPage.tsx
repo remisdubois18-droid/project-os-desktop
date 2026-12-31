@@ -20,6 +20,7 @@ import { exportColors } from '../../components/print/export-looks';
 import { plural } from '../../components/text';
 import { Button, EmptyState, ErrorBanner, Modal, Spinner } from '../../components/ui';
 import { OPENERS } from '../projects/SheetTools';
+import { AddInProject } from '../projects/AddInProject';
 import { useCreateProject } from '../projects/use-create-project';
 import { sectionAnchorOf, useNavigation } from '../../shell/navigation';
 import '../projects/gantt/gantt-switch.css';
@@ -240,6 +241,7 @@ export function AllTasksPage() {
             </label>
           ))}
         </div>
+        {all && all.length > 0 && <AddInProject kind="task" />}
         {count > 0 && (
           <ScreenExportButton
             testId="all-tasks"

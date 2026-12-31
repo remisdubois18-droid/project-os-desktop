@@ -100,7 +100,7 @@ projet. Le nom du projet est écrit sous ce favori.
 
 ### Rattraper ses retards
 
-**À faire aujourd’hui** montre d’abord les retards, du plus ancien au plus récent. Viennent ensuite les éléments à rendre aujourd’hui.
+**À faire aujourd’hui** montre d’abord les éléments à rendre aujourd’hui. Viennent ensuite les retards, du plus récent au plus ancien.
 Vous agissez sans ouvrir la fiche :
 
 - **Terminer** : cochez la case devant l’élément. Si la méthode demande un motif ou une information, une fenêtre s’ouvre.
@@ -137,15 +137,15 @@ Si un de vos projets suit les temps passés, le bas de l’écran montre **Mes t
 ### Personnaliser la page
 
 1. Cliquez sur **Personnaliser**.
-2. Décochez une liste pour la retirer. Changez l’ordre avec **↑** et **↓**.
+2. Décochez une liste pour la retirer. **↑** et **↓** rangent les listes d’à côté, comme **Décisions à prendre** ou **Mes projets**.
 3. Cliquez sur **Enregistrer la disposition**.
 
 **Revenir au modèle** remet la page comme au départ.
 
 **À savoir :**
 
-- **À faire aujourd’hui** se règle sur deux lignes : une pour ce qui est bloqué ou en retard, une pour la semaine.
-- **Mon plan du jour** et **Mes temps de la semaine** se retirent comme les autres. Ils gardent leur place : ils ne se déplacent pas.
+- **À faire aujourd’hui** se règle sur deux lignes : **Bloqué et en retard**, puis **Aujourd’hui et cette semaine**.
+- Ces deux lignes, **Mon plan du jour** et **Mes temps de la semaine** se retirent comme les autres. Ils gardent leur place dans la page.
 - Une liste retirée n’est plus comptée dans les cases des sept jours.
 
 ## À faire cette semaine
@@ -163,7 +163,7 @@ Les gestes sont les mêmes : la case pour terminer, le menu « … » pour repor
 
 | Vous cherchez | Où le trouver |
 |---|---|
-| Un élément en retard | En tête de **À faire aujourd’hui** |
+| Un élément en retard | Dans **À faire aujourd’hui**, sous les éléments du jour |
 | Un élément bloqué | Avec les blocages, au-dessus |
 | Un élément déjà prévu aujourd’hui | Dans **Mon plan du jour** |
 | Une étape d’un déroulé | Au-dessus du plan du jour, avec son heure |
@@ -178,7 +178,8 @@ décisions, les jalons. Les réunions n’y sont pas, elles ont leur propre list
 
 ### Ouvrir une liste en entier
 
-Une liste longue s’arrête à douze lignes, ou à trois pour les blocages. **Voir les N éléments** ouvre la liste complète. Vous pouvez alors :
+Une liste longue s’arrête à douze lignes, ou à trois pour les blocages. Quatre lignes au moins restent pour **Plus tard cette
+semaine**. **Voir les N éléments en retard** ou **Voir les N éléments de la semaine** ouvre la liste complète. Vous pouvez alors :
 
 - **chercher** par titre, par référence ou par projet ;
 - garder un seul projet, dans la liste **Tous les projets** ;

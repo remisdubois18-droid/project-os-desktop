@@ -1,7 +1,7 @@
 /**
  * Écrivain `.vsdx` pur (mission 4 de L, réponse L-13 (2)) : un graphe orienté (nœuds, liens) devient les parties d'un
  * paquet Visio (diagramme de formes reliées par des connecteurs fléchés, une page). Aucune entrée-sortie : parties
- * pures. L'archive de l'export du graphe des dépendances (« Exporter le graphe (.vsdx)… », onglet « Dépendances » d'un
+ * pures. L'archive de l'export du graphe des dépendances (« Exporter… », onglet « Dépendances » d'un
  * projet et Portefeuille) est composée et écrite par `backend/modules/portfolio/export-vsdx.ts` (coordination, aide
  * commune R-41) ; `backend/modules/documents/vsdx.ts` (`writeGraphVsdx`) l'écrit directement pour les essais.
  *

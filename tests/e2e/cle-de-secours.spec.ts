@@ -196,7 +196,7 @@ test('session verrouillée pendant l’affichage ; renoncer après l’ouverture
     await page.locator('[data-recovery-offer]').getByRole('button', { name: 'Plus tard' }).click();
     await expect(page.locator('[data-recovery-offer]')).toHaveCount(0);
 
-    await rubrique(page, 'Coffre à mots de passe');
+    await rubrique(page, 'Protection et mots de passe');
     const panel = page.locator('[data-recovery-panel]');
     await panel.getByRole('button', { name: 'Créer la clé de secours…' }).click();
     const password = page.getByRole('dialog').getByLabel('Mot de passe de l’Espace de travail');
@@ -220,7 +220,7 @@ test('session verrouillée pendant l’affichage ; renoncer après l’ouverture
     await expect(page.locator('[data-unsaved-copy]')).toHaveCount(0);
 
     const make = async (button: string) => {
-      await rubrique(page, 'Coffre à mots de passe');
+      await rubrique(page, 'Protection et mots de passe');
       await panel.getByRole('button', { name: button }).click();
       await password.fill(WS_PW);
       await page.keyboard.press('Enter');
@@ -258,7 +258,7 @@ test('session verrouillée pendant l’affichage ; renoncer après l’ouverture
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Verrou');
 
     // Mot de passe oublié alors que l'espace est ouvert (poste qui se souvient) : la feuille est demandée tout de suite.
-    await rubrique(page, 'Coffre à mots de passe');
+    await rubrique(page, 'Protection et mots de passe');
     await panel.getByRole('button', { name: 'Mot de passe oublié ?' }).click();
     await panel.getByRole('button', { name: 'Fermer l’Espace de travail et utiliser la feuille' }).click();
     await expect(page.locator('[data-recovery-open]')).toBeVisible();
@@ -271,7 +271,7 @@ test('session verrouillée pendant l’affichage ; renoncer après l’ouverture
     await expect(page.getByText('Votre clé de secours reste valable')).toBeVisible();
 
     // Retirer, avec le renouvellement de la clé : la vérité sur l'ancienne feuille est dite.
-    await rubrique(page, 'Coffre à mots de passe');
+    await rubrique(page, 'Protection et mots de passe');
     await panel.getByRole('button', { name: 'Retirer la clé de secours…' }).click();
     const remove = page.getByRole('dialog', { name: 'Retirer la clé de secours' });
     await expect(remove).toContainText('L’ancienne feuille ouvre encore les anciennes copies du fichier de clé');

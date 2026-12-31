@@ -76,7 +76,7 @@ test('la feuille et une sauvegarde rendent l’espace sur un poste neuf, sans au
     await api(page, 'backup.create', { destination: before, password: WS_PW });
 
     // La feuille dit, là où elle se crée, que qui la trouve avec une sauvegarde peut tout lire.
-    await rubrique(page, 'Coffre à mots de passe');
+    await rubrique(page, 'Protection et mots de passe');
     await page.locator('[data-recovery-panel]').getByRole('button', { name: 'Créer la clé de secours…' }).click();
     await expect(page.locator('[data-recovery-understand]')).toContainText('Qui trouve la feuille et une sauvegarde peut tout lire');
     await page.getByRole('dialog').getByLabel('Mot de passe de l’Espace de travail').fill(WS_PW);

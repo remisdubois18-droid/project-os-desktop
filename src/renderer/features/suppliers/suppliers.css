@@ -5,6 +5,7 @@
 .suppliers-author { margin: 0 0 var(--space-3); color: var(--muted); font-size: var(--size-small); }
 .suppliers-amount { display: block; white-space: nowrap; }
 .suppliers-page .finance-num { white-space: nowrap; }
+.suppliers-page [data-suppliers='markets'] :is(th, td) { padding-inline: 10px; }
 .suppliers-table tbody th { background: inherit; color: var(--text); font-size: var(--size-body); font-weight: var(--weight-medium); }
 .suppliers-table .suppliers-name { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; min-width: 11rem; }
 .suppliers-table .suppliers-under { font-weight: var(--weight-normal); }

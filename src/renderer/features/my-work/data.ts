@@ -184,6 +184,8 @@ export interface MyWork {
   workdaysUnread?: boolean;
   /** Jours non travaillés de la personne, d'aujourd'hui à `weekEnd` (D-516) ; absent : jours de travail non lus. */
   daysOff?: string[];
+  /** Jours non travaillés de la personne, des `OFF_AHEAD` jours à venir : reporter sans tomber sur un jour chômé (D-1513). */
+  offAhead?: string[];
   /** Aujourd'hui, une demi-journée non travaillée (D-1391). */
   halfOff?: 'am' | 'pm';
 }
@@ -544,12 +546,16 @@ export async function loadMyWork(resolveMe?: () => Promise<Me | null>, opts: { s
   return { today, weekEnd, upcomingEnd, projects: rows, activeCount: projects.length, otherCount, me, ...(workdaysUnread ? { workdaysUnread } : {}), ...daysOffOf(watchCtx, me, today) };
 }
 
+/** Trois mois : au-delà, un jour choisi à la main se lit sans la mention « jour non travaillé ». */
+const OFF_AHEAD = 92;
+
 /** Jours de la semaine de l'écran où la personne ne travaille pas, d'après les jours de travail déjà lus. */
-function daysOffOf(ctx: WatchContext | null, me: Me | null, today: string): Pick<MyWork, 'daysOff' | 'halfOff'> {
+function daysOffOf(ctx: WatchContext | null, me: Me | null, today: string): Pick<MyWork, 'daysOff' | 'offAhead' | 'halfOff'> {
   if (!ctx?.common) return {};
   const cal = ctx.common(me?.name || null);
   const half = offPartOf(cal, dayNumber(today));
-  return { daysOff: weekDays(today).filter((d) => !isWorkday(cal, d)), ...(half === 'am' || half === 'pm' ? { halfOff: half } : {}) };
+  const offAhead = Array.from({ length: OFF_AHEAD }, (_, i) => addDays(today, i + 1)).filter((d) => !isWorkday(cal, d));
+  return { daysOff: weekDays(today).filter((d) => !isWorkday(cal, d)), offAhead, ...(half === 'am' || half === 'pm' ? { halfOff: half } : {}) };
 }
 
 /** Les sept jours de l'écran, à partir d'aujourd'hui. */

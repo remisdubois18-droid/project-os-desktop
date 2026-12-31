@@ -153,3 +153,28 @@ describe('mandat-l4-1 — guide 07 corrigé (L4-guide07)', () => {
     expect(guide).toContain('4 j de capacité, 3 j prévus cette semaine et 2 j en retard. L’écran dit « 1 j disponible sur le plan » et « 2 j à replanifier »');
   });
 });
+
+describe('D-1508 : les noms à vérifier de « Charge partagée »', () => {
+  const several = { unit: 'j', kind: 'several_projects', names: ['Claire'], message: '« Claire » apparaît dans 2 projets.' };
+  const variants = { unit: 'j', kind: 'variants', names: ['Claire', 'claire'], message: 'Écritures voisines.' };
+  const two = (warnings: object[]) => {
+    const s = sharedOf();
+    s.groups[0]!.resources[0]!.byProject = [{ projectId: 'pa', projectName: 'Alpha', total: 3 }, { projectId: 'pb', projectName: 'Bêta', total: 3 }];
+    shared = { ...s, nameWarnings: warnings };
+    return render(createElement(WorkloadPanel, { includeClosed: false }));
+  };
+
+  it('rien au-dessus du tableau pour une personne connue : son nombre de projets, sans alerte', () => {
+    const html = two([]);
+    expect(html).not.toContain('data-portfolio="noms"');
+    expect(rowOf(html, 'Claire')).toContain('2 projets');
+    expect(rowOf(html, 'Claire')).not.toContain('homonymie');
+  });
+
+  it('un doute tient en une ligne repliée, qui compte les noms et non les remarques', () => {
+    const html = two([several, variants]);
+    expect(html).toMatch(/<details[^>]*data-portfolio="noms"><summary>2 noms à vérifier<\/summary>/);
+    expect(rowOf(html, 'Claire')).toContain('2 projets : homonymie possible');
+    expect(two([several])).toContain('1 nom à vérifier');
+  });
+});

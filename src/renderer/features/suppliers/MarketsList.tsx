@@ -76,11 +76,10 @@ export function MarketsList(p: MarketsShared) {
         <p className="muted">{active ? 'Rien ne correspond à ces filtres.' : 'Aucun marché en cours.'}</p>
       ) : (
         <div className="table-wrap">
-          <table className="table" aria-label="Marchés de tous les projets">
+          <table className="table" aria-label="Marchés de tous les projets" data-suppliers="markets">
             <thead>
               <tr>
-                <th scope="col" className="col-title">Marché</th>
-                <th scope="col">Projet</th>
+                <th scope="col" className="col-title">Marché et projet</th>
                 <th scope="col">Fournisseur</th>
                 <th scope="col">Statut</th>
                 <th scope="col" className="finance-num">
@@ -105,9 +104,12 @@ export function MarketsList(p: MarketsShared) {
                     <button type="button" className="link-button" aria-label={`${c.ref} ${c.title} — ouvrir la fiche`} onClick={() => onOpen(project.id, c.id)}>
                       <span className="ref">{c.ref}</span> {c.title}
                     </button>
-                    {c.number && <small className="suppliers-under">N° {c.number}</small>}
+                    {/* Le projet sous le marché : une colonne de moins, « Reste » et « Fin » tiennent dans la fenêtre de départ (D-1511). */}
+                    <small className="suppliers-under">
+                      {project.name}
+                      {c.number && ` · N° ${c.number}`}
+                    </small>
                   </td>
-                  <td>{project.name}</td>
                   <td>{c.supplier === null ? <span className="muted">—</span> : (p.directory.find(c.supplier)?.name ?? c.supplier)}</td>
                   <td>
                     {c.stateLabel ?? <span className="muted">—</span>}
@@ -131,7 +133,7 @@ export function MarketsList(p: MarketsShared) {
               ))}
               {shown.length > limit && (
                 <tr>
-                  <td colSpan={9}>
+                  <td colSpan={8}>
                     <MoreButton what="marchés" rest={shown.length - limit} onMore={() => setLimit(limit + SLICE)} />
                   </td>
                 </tr>

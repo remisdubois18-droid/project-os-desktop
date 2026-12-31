@@ -8,7 +8,6 @@
 .cockpit-start ul { display: flex; flex-wrap: wrap; gap: 2px 16px; padding: 0; list-style: none; }
 .cockpit-start li { margin: 0; }
 .cockpit-start > .link-button { margin-left: auto; }
-.cockpit-start li.is-done .link-button { color: var(--text-2); text-decoration: none; }
 /* Fenêtre basse ou grand zoom : seulement ce qui reste à faire. */
 @media (max-height: 500px) {
   .cockpit-start { margin-bottom: 0; padding: 8px 14px; gap: 2px 12px; }

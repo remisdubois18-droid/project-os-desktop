@@ -207,7 +207,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
     setSheetWords(needed.passwordSet ? null : emptyRecoveryWords());
     return true;
   };
-  // « Fermer l'espace et utiliser la feuille » (Coffre à mots de passe) : la saisie des mots s'ouvre tout de suite.
+  // « Fermer l'espace et utiliser la feuille » (Protection et mots de passe) : la saisie des mots s'ouvre tout de suite.
   useEffect(() => {
     const target = takeReopening();
     if (!target) return;

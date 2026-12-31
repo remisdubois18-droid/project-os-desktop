@@ -51,20 +51,20 @@ export function GettingStarted({ ctx }: { ctx: ProjectContext }) {
   if (done === steps.length) return null;
   return (
     <section className="cockpit-start" aria-labelledby="cockpit-start-h" data-testid="cockpit-start">
-      <h2 id="cockpit-start-h">Commencez par</h2>
-      {done > 0 && <span className="small muted">{`${done} sur ${steps.length}`}</span>}
+      {/* UXE-24 : la création a souvent déjà fait un ou deux gestes ; ce qui reste vient en premier. */}
+      <h2 id="cockpit-start-h">{done > 0 ? 'Il reste à' : 'Commencez par'}</h2>
       <ul>
-        {steps.map((s) => (
+        {[...steps.filter((s) => !s.done), ...steps.filter((s) => s.done)].map((s) => (
           <li key={s.key} className={s.done ? 'is-done' : undefined}>
-            <button type="button" className="link-button" onClick={s.run}>
-              {s.label}
-            </button>
-            {s.done && (
-              <>
-                {' '}
-                <Sign kind="yes" />
-                <span className="sr-only">fait</span>
-              </>
+            {s.done ? (
+              <span className="small muted">
+                <Sign kind="yes" /> <span className="sr-only">déjà fait : </span>
+                {s.label}
+              </span>
+            ) : (
+              <button type="button" className="link-button" onClick={s.run}>
+                {s.label}
+              </button>
             )}
           </li>
         ))}
