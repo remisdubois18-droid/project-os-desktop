@@ -198,6 +198,22 @@ describe('récupération', () => {
     other.dispose();
   });
 
+  it('projet refait d’après l’historique : une simple trace n’y change rien (D-1208)', async () => {
+    const bad = copyOf();
+    const db = openWorkspaceDb(bad, env.settingsDir);
+    const add = (action: string, field: string, after: string) =>
+      db.run(
+        "INSERT INTO events (id, at, actor_id, actor_name, project_id, entity_kind, entity_id, action, changes, data, correlation_id) VALUES (?, '2027-01-01T00:00:00.000Z', 'x', 'Une autre personne', ?, 'project', ?, ?, ?, NULL, NULL)",
+        ...[`trace-${action}`, String(projects[0]!.id), String(projects[0]!.id), action, JSON.stringify([{ field, before: null, after }])],
+      );
+    add('team.settled', 'name', 'Autre nom');
+    add('updated', 'description', 'Vraie suite');
+    db.close();
+    smash(bad, roots.projects!);
+    const { app } = await salvage(bad);
+    expect(app.requireSession().db.get('SELECT name, description, updated_by FROM projects WHERE id = ?', String(projects[0]!.id))).toEqual({ name: 'Chantier A', description: 'Vraie suite', updated_by: 'Une autre personne' });
+  });
+
   it.each([
     ['page de tête', () => [1]],
     ['liste des migrations et son index', () => [roots._migrations!, roots.sqlite_autoindex__migrations_1!]],

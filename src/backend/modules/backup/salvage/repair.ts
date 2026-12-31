@@ -7,6 +7,7 @@ import type { Change } from '../../../../core/contracts/entities';
 import { compareSemver, maxSemver } from '../../../../core/domain/semver';
 import { BUILTIN_METHODS } from '../../../../core/methods/builtin';
 import { instantOfId, rankForNewItem } from '../../../../core/domain/rank';
+import { journalPlace } from '../../../../core/team/rights/journal-lines';
 import { quoteIdent, type Db, type SqlValue } from '../../../db/sqlite';
 import { checksumOf } from '../../../util/hash';
 import { parseJson } from '../../../util/json';
@@ -42,13 +43,13 @@ interface Story {
   changes: number;
 }
 
-/** Ce que l'historique dit d'un projet ou d'une fiche ; `null` : rien. */
+/** Ce que l'historique dit d'un projet ou d'une fiche ; `null` : rien. Une simple trace (D-1208), permise en Lecture, n'y change rien. */
 function storyOf(db: Db, kind: 'item' | 'project', id: string): Story | null {
   const rows = db.all<{ at: string; actor_name: string | null; project_id: string | null; action: string; changes: string; data: string | null }>(
     'SELECT at, actor_name, project_id, action, changes, data FROM events WHERE entity_kind = ? AND entity_id = ? ORDER BY seq',
     kind,
     id,
-  );
+  ).filter((r) => journalPlace(kind, r.action, 2) !== 'trace');
   if (rows.length === 0) return null;
   const story: Story = { created: null, last: { at: '', by: '', projectId: null, ref: null }, now: new Map(), deletedAt: null, changes: 0 };
   for (const r of rows) {
