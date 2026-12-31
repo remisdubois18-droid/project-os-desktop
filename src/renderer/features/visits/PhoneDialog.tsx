@@ -12,6 +12,7 @@ import { FIELD_NOTES_EXTENSION, POINT_WORDS, type VisitLine } from '../../../cor
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { formatDate } from '../../components/dates';
+import { PHONE_ERASE } from '../../components/phone-erase';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
@@ -84,6 +85,7 @@ function Prepare({ projectId, projectName, visits, pending, onRead, onClose }: {
             <li>iPhone : partagez le fichier, puis choisissez « Microsoft Edge » (application gratuite). Safari ne sait pas ouvrir ce genre de page.</li>
           </ul>
           <p>Ouvrez-la une fois avant de partir. La page n’est pas protégée : toute personne qui l’a peut lire ce qu’elle montre (nom du projet, visite, points à contrôler, lieux, entreprises et réserves emportées).</p>
+          <p>Une fois les notes ajoutées ici : {PHONE_ERASE.charAt(0).toLowerCase() + PHONE_ERASE.slice(1)}</p>
         </details>
       </section>
       <section className="visits-phone" aria-labelledby={`${id}-back`}>
@@ -278,7 +280,8 @@ function Done({ done, definition, openItem, onClose }: { done: FieldNotesImporte
           </ul>
         </div>
       )}
-      {done.failed.length + done.unmatched.length + done.changed.length === 0 && <p className="small muted">Vous pouvez effacer les notes du téléphone.</p>}
+      {/* Une photo refusée se reprend du même fichier : rien n'est à effacer avant. */}
+      {done.failed.length === 0 && <p className="small muted">{PHONE_ERASE}</p>}
     </Modal>
   );
 }

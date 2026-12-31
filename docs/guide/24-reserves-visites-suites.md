@@ -102,6 +102,7 @@ Vous partez avec une page à remplir sur place, même sans réseau, puis vous ra
 - Gardez une seule page ouverte. Si elle l’est deux fois, celle qui n’a pas les dernières notes vous laisse choisir lesquelles garder.
 - Une entreprise ou un lieu que le projet ne connaît pas n’est pas créé. La relecture vous le dit, et vous le choisissez dans la fiche.
 - La page et le fichier de notes ne sont pas protégés : toute personne qui les a peut les lire.
+- Une fois les notes ajoutées au projet, ouvrez **Reprendre ou effacer** dans la page et touchez **Tout effacer**. Supprimez ensuite les fichiers du téléphone. Supprimer la page seule laisse vos notes et vos photos dans son navigateur.
 
 ### Lever une réserve
 
@@ -138,7 +139,8 @@ projet, puis **Journal de chantier**.
 1. Cliquez sur **Noter la journée**. La date du jour est déjà remplie ; vous pouvez choisir un jour passé.
 2. Choisissez la météo et, si les travaux se sont arrêtés, les heures perdues.
 3. Dans **Effectifs**, écrivez chaque entreprise et son nombre de personnes. **Reprendre les entreprises du…** recopie les noms d’une journée passée, pas les nombres.
-4. Notez une livraison ou un incident par ligne, puis cliquez sur **Enregistrer**.
+4. Notez une livraison ou un incident par ligne, puis cliquez sur **Enregistrer**. Après un accident ou un vol, notez le fait et la suite donnée, sans
+   le nom ni la blessure d’une personne.
 
 Les photos s’ajoutent ensuite dans la fiche de la journée : cliquez sur sa date.
 

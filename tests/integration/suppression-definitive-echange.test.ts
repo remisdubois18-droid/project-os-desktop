@@ -95,6 +95,8 @@ describe('prêt', () => {
     const { db } = paul.app.requireSession();
     db.run("INSERT INTO survey_ballot_answers (survey_id, question, value) VALUES (?, 'note', '4')", survey.id);
     db.run('INSERT INTO survey_ballot_counts (survey_id, count) VALUES (?, 1)', survey.id);
+    // D-1524 : son brouillon, propre à cet ordinateur, part aussi.
+    await call(paul.app, 'ui.keepDraft', { kind: 'survey', subjectId: survey.id, baseVersion: 1, content: '{}', open: true });
     await lend(paul, marie, '2026-11-02');
     for (const id of [a1, meeting]) await erase(marie, id);
     await call(marie.app, 'survey.remove', { id: survey.id, rev: sql(marie, 'SELECT rev FROM survey_defs WHERE id = ?', survey.id)[0].rev });

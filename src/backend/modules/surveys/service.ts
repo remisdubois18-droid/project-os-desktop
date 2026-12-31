@@ -45,6 +45,7 @@ import {
 } from '../../../core/surveys';
 import type { FormSheet } from '../../util/form-files/page';
 import { responseDigest, type ReceivedResponse } from '../../util/form-files/read';
+import { forgetDrafts } from '../../workspace/drafts';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { TrashEntry } from '../../../core/trash';
 import type { PurgeOwned } from '../types';
@@ -747,6 +748,7 @@ export function purgeSurveys(s: WorkspaceSession, projectId: string, ids: readon
     s.db.run('DELETE FROM survey_ballot_answers WHERE survey_id = ?', id);
     s.db.run('DELETE FROM survey_ballot_counts WHERE survey_id = ?', id);
     s.db.run('DELETE FROM survey_defs WHERE id = ?', id);
+    entityIds.push(...forgetDrafts(s.db, [id]).ids);
   }
   return { entityIds };
 }

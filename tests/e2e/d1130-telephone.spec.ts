@@ -97,7 +97,7 @@ test('noter en visite sur un téléphone, puis emporter sa journée', async () =
 
         // Tout effacer, puis reprendre le fichier.
         await tel.getByRole('button', { name: 'Continuer mes notes' }).click();
-        await tel.getByText('Reprendre ou effacer').click();
+        await tel.getByText('Reprendre ou effacer', { exact: true }).click();
         await tel.getByRole('button', { name: 'Tout effacer' }).click();
         await tel.getByRole('button', { name: 'Toucher encore pour tout effacer' }).click();
         await expect(tel.getByRole('group', { name: 'Réserve 1' })).toHaveCount(0);
@@ -185,6 +185,7 @@ test('noter en visite sur un téléphone, puis emporter sa journée', async () =
       await expect(dialog).toContainText('2 réserves créées');
       await expect(dialog).toContainText('1 photo ajoutée');
       await expect(dialog.locator('[data-visit-done]')).toContainText('est encore « Prévue »');
+      await expect(dialog).toContainText('touchez « Tout effacer », puis supprimez les fichiers');
       await shot(page, 'd1131-ajoute');
       await dialog.getByRole('button', { name: 'Marquer la visite comme faite' }).click();
       await expect(dialog).toContainText('La visite est marquée comme faite.');

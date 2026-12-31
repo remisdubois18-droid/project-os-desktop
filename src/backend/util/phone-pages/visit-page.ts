@@ -68,7 +68,7 @@ ${open.length > 0 ? `<details class="box"><summary>Réserves encore à lever (${
 <p>Vos notes sont dans ce fichier, rangé avec les téléchargements du téléphone :</p>
 <p class="file" id="file-name"></p>
 <p>Copiez-le sur votre ordinateur, par câble ou par message. Dans Project OS, ouvrez «&nbsp;Réserves et visites&nbsp;», puis «&nbsp;Noter avec un téléphone…&nbsp;».</p>
-<p class="help">Taille : <span id="file-size"></span>. Gardez ces notes sur le téléphone jusqu’à leur import.${visit ? '' : ' Pour une autre visite, touchez d’abord «&nbsp;Tout effacer&nbsp;».'}</p>
+<p class="help">Taille : <span id="file-size"></span>. Gardez ces notes sur le téléphone jusqu’à leur import. Ensuite, revenez à vos notes et ouvrez «&nbsp;Reprendre ou effacer&nbsp;»&nbsp;: touchez «&nbsp;Tout effacer&nbsp;», puis supprimez les fichiers.${visit ? '' : ' Pour une autre visite, touchez d’abord «&nbsp;Tout effacer&nbsp;».'}</p>
 <p class="actions"><button type="button" class="primary" id="share" hidden>Envoyer le fichier</button> <button type="button" id="again">Enregistrer à nouveau</button> <button type="button" id="back">Continuer mes notes</button></p>
 </section>
 ${options('places', s.places)}

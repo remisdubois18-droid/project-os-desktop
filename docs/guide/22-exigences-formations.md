@@ -138,8 +138,10 @@ Vous partez avec la liste des invités, même sans réseau, puis vous rapportez 
 5. Dans **Accueil au téléphone…**, cliquez sur **Reprendre les arrivées…**, relisez, puis cliquez sur **Noter ces arrivées**.
 
 Avec plusieurs téléphones, reprenez leurs fichiers l’un après l’autre. Un nombre d’accompagnants que personne n’a changé à la porte ne
-corrige rien. La page n’est pas protégée et porte les noms des invités :
-effacez-la du téléphone après l’événement.
+corrige rien. La page n’est pas protégée et porte les noms des invités.
+
+Une fois les arrivées notées dans Project OS, ouvrez **Reprendre ou effacer** dans la page et touchez **Tout effacer**. Supprimez ensuite les
+fichiers du téléphone. Supprimer la page seule ne suffit pas : les noms ajoutés à la porte resteraient dans son navigateur.
 
 **À savoir :**
 

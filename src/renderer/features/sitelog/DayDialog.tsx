@@ -24,6 +24,8 @@ export interface DayTyped {
   values: Record<string, string>;
   rows: CrewDraft[];
 }
+/** D-1521 : un accident touche à la santé, un vol à une infraction. Le conseil vient de l'écran : il vaut pour les méthodes déjà en service. */
+const hintOf = (key: SitelogField, described: string | undefined) => (key === 'incidentsField' ? [described, 'Sans le nom ni la blessure d’une personne.'].filter(Boolean).join(' ') : described);
 const filled = (rows: readonly CrewDraft[]) => rows.filter((r) => r.company.trim() || r.people.trim());
 
 export function DayDialog({ projectId, type, config, item, date, days, companies, today, typed, onOther, onClose }: { projectId: string; type: ObjectTypeDef; config: SitelogConfig; /** Journée lue à l'ouverture ; `null` : une nouvelle. */ item: Item | null; date: string; days: readonly SiteDay[]; /** Entreprises proposées. */ companies: readonly string[]; today: string; typed: DayTyped | undefined; /** Ouvre la journée déjà notée à cette date, avec ce qui vient d'être écrit. */ onOther: (id: string, typed: DayTyped) => void; onClose: (saved: boolean) => void }) {
@@ -98,7 +100,7 @@ export function DayDialog({ projectId, type, config, item, date, days, companies
     if (!f) return null;
     const common = { id: `${id}-${key}`, value: values[key], disabled: busy };
     return (
-      <FormField key={key} label={f.label} htmlFor={common.id} required={f.required} hint={f.type === 'longtext' ? f.description : undefined}>
+      <FormField key={key} label={f.label} htmlFor={common.id} required={f.required} hint={f.type === 'longtext' ? hintOf(key, f.description) : undefined}>
         {f.type === 'enum' ? (
           <select {...common} onChange={(e) => set(key, e.target.value)}>
             <option value="">Non noté</option>
