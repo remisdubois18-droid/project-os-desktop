@@ -46,7 +46,7 @@ test('espace individuel : mes jours de travail — rythme, demi-journée, retrai
   const today = isoToday();
   const [from, to] = [addDays(today, 3), addDays(today, 5)];
   const off = page.getByTestId('workdays-off');
-  await off.getByRole('button', { name: 'Ajouter une ligne' }).click();
+  await off.getByRole('button', { name: /ajouter une ligne/ }).click();
   await off.getByLabel('Jours non travaillés : début 1').fill(from);
   await off.getByLabel('Jours non travaillés : fin 1').fill(to);
   await off.getByLabel('Jours non travaillés : partie 1').selectOption({ label: 'Matin' });
@@ -89,7 +89,7 @@ test('espace individuel : mes jours de travail — rythme, demi-journée, retrai
   // Une autre personne, par son nom : la seule personne d'un espace individuel écrit pour toute personne.
   await page.getByLabel('Personne', { exact: true }).selectOption({ label: 'Une autre personne…' });
   await page.getByLabel('Nom de la personne').fill('Claire');
-  await off.getByRole('button', { name: 'Ajouter une ligne' }).click();
+  await off.getByRole('button', { name: /ajouter une ligne/ }).click();
   await off.getByLabel('Jours non travaillés : début 1').fill(addDays(today, 20));
   await page.getByRole('button', { name: 'Enregistrer les jours' }).click();
   await expect(page.getByTestId('workdays-saved')).toBeVisible();
@@ -101,7 +101,7 @@ test('espace individuel : mes jours de travail — rythme, demi-journée, retrai
   // confirmation (refusée ici : rien ne change) ; la personne enregistrée devient la personne choisie.
   await page.getByLabel('Personne', { exact: true }).selectOption({ label: 'Une autre personne…' });
   await page.getByLabel('Nom de la personne').fill('Dan');
-  await off.getByRole('button', { name: 'Ajouter une ligne' }).click();
+  await off.getByRole('button', { name: /ajouter une ligne/ }).click();
   await off.getByLabel('Jours non travaillés : début 1').fill(addDays(today, 40));
   await page.getByLabel('Nom de la personne').fill('Daniel');
   await expect(off.getByLabel('Jours non travaillés : début 1')).toHaveValue(addDays(today, 40));

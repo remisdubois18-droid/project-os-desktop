@@ -44,6 +44,7 @@ export function RunsheetsTab({ ctx }: { ctx: ProjectContext }) {
     <div className="runsheets" data-testid="runsheets">
       {q.failed && <ReadFailed what="les déroulés" error={q.error!} onRetry={q.reload} stale />}
       {!writable && <p className="muted">{projectReadOnlyReason(project, 'pilotage')}</p>}
+      {writable && !sheet && <PageActions>{newButton}</PageActions>}
       {sheet ? (
         <>
           <Button variant="ghost" size="sm" className="runsheets-back" onClick={() => setShown(null)}>
@@ -52,12 +53,11 @@ export function RunsheetsTab({ ctx }: { ctx: ProjectContext }) {
           <RunsheetView key={sheet.id} sheet={sheet} project={project} writable={writable} removable={projectWritable(project, 'pilotage', 'delete')} items={items} onOpenItem={ctx.openItem} onShow={setShown} />
         </>
       ) : list.length === 0 ? (
-        <EmptyState title="Aucun déroulé" action={writable && newButton}>
+        <EmptyState title="Aucun déroulé">
           <p>Une bascule, une coupure ou un évènement se prépare ici à la minute : les étapes, les moments où l’on décide, et le retour en arrière.</p>
         </EmptyState>
       ) : (
         <>
-          {writable && <PageActions>{newButton}</PageActions>}
           <ul className="runsheets-list">
             {list.map((r) => {
               const state = runsheetState(r);

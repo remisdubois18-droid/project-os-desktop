@@ -85,7 +85,7 @@ test('connecteur : le proxy donné par un script de configuration est suivi, et 
     await fenetre.getByRole('button', { name: 'Utiliser cet identifiant' }).click();
     await expect(fenetre).toBeHidden();
     await expect(bandeau).toBeHidden();
-    await rubrique(page, 'Coffre à mots de passe');
+    await rubrique(page, 'Protection et mots de passe');
     const carte = page.locator('[data-proxy-card]');
     await expect(carte).toContainText('Avec l’identifiant « camille ». Le mot de passe est dans le coffre.');
     await expect(carte).not.toContainText('mot de passe du réseau');

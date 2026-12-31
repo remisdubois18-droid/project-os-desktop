@@ -5,6 +5,7 @@
   Pose, met à jour et retire le vrai installateur, avec des données d'essai : pour un compte, pour tous les comptes, dans un autre
   dossier, avec les options exactes de la mise à jour depuis l'application, puis à la souris dans l'assistant. Après chaque geste :
   code de sortie, version et dossier inscrits, raccourcis, démarrage avec la session, et ce qui reste après une désinstallation.
+  Aussi : le refus du démarrage avec Windows (D-1450), et l'installateur arrêté net en pleine copie (D-1451).
   Ce script RETIRE toute installation de Project OS de la machine : il refuse de tourner ailleurs que sur une machine de GitHub.
 .PARAMETER Installateur
   Installateur de cette version.
@@ -121,6 +122,8 @@ function VerifierPose([string]$dossier, [string]$version, [string]$ruche = 'HKCU
   $attendu = if ($bureau -eq 'oui') { "$dossier\Project OS.exe" } else { 'absent' }
   Verifier "raccourci du Bureau : $attendu" ((Cible $b) -eq $attendu) (Cible $b)
   Verifier 'raccourci du menu Démarrer' ((Cible $m) -eq "$dossier\Project OS.exe") (Cible $m)
+  $t = @(Get-ChildItem -LiteralPath $dossier -Directory -Filter '~pos-*' -EA SilentlyContinue).Name -join ', '
+  Verifier 'aucun dossier de travail laissé' (-not $t) $t
 }
 function VerifierRetrait([string]$dossier, [string]$reste = '') {
   $f = if (Test-Path -LiteralPath $dossier) { @(Get-ChildItem -LiteralPath $dossier -Recurse -File -Force | ForEach-Object { $_.FullName.Substring($dossier.Length + 1) }) -join ', ' } else { '' }
@@ -201,6 +204,52 @@ Essai 'Mise à jour avec les options de l''application, application ouverte, rac
   VerifierRetrait $ParCompte
 }
 
+# D-1450 : l'inscription se lit au registre, seul endroit qui dise ce que Windows fera.
+Essai 'Démarrage avec Windows : désactivé dans Windows, puis refusé dans Project OS' {
+  $ok = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
+  $reglages = Join-Path $env:APPDATA 'Project OS\settings.json'
+  function AuDemarrage { "$((Get-ItemProperty $Run -EA SilentlyContinue).'Project OS')" }
+  Lancer $Installateur '/S /currentuser'
+  $null = Ouvrir $ParCompte; FermerAppli
+  Verifier 'inscrite à la première ouverture' ((AuDemarrage) -like "*$ParCompte\Project OS.exe*--background*") (AuDemarrage)
+  if (-not (Test-Path $ok)) { New-Item $ok -Force | Out-Null }
+  # Ce qu'écrit le Gestionnaire des tâches : 3, puis l'heure.
+  New-ItemProperty $ok -Name 'Project OS' -PropertyType Binary -Force -Value ([byte[]](3, 0, 0, 0) + [BitConverter]::GetBytes([DateTime]::UtcNow.ToFileTimeUtc())) | Out-Null
+  $null = Ouvrir $ParCompte; FermerAppli
+  $o = (Get-ItemProperty $ok -EA SilentlyContinue).'Project OS'
+  Verifier 'désactivée dans Windows : elle le reste après une ouverture' ($o -and $o[0] -eq 3) "$o"
+  $s = if (Test-Path -LiteralPath $reglages) { Get-Content -LiteralPath $reglages -Raw | ConvertFrom-Json -AsHashtable } else { @{ version = 1 } }
+  $s['backgroundMode'] = $false; [IO.File]::WriteAllText($reglages, ($s | ConvertTo-Json -Depth 20))
+  $null = Ouvrir $ParCompte; FermerAppli
+  Verifier 'refusée dans Project OS : plus inscrite après une ouverture' (-not (AuDemarrage)) (AuDemarrage)
+  $s = Get-Content -LiteralPath $reglages -Raw | ConvertFrom-Json -AsHashtable
+  Verifier 'réglage gardé' ($s['backgroundMode'] -eq $false)
+  $s.Remove('backgroundMode'); [IO.File]::WriteAllText($reglages, ($s | ConvertTo-Json -Depth 20))
+  # L'option d'electron-builder qui effacerait les réglages est sans effet (D-1453).
+  Retirer $ParCompte '/S --delete-app-data'
+  VerifierRetrait $ParCompte
+  Verifier 'réglages du poste gardés' (Test-Path -LiteralPath $reglages)
+  Remove-ItemProperty $ok 'Project OS' -EA SilentlyContinue
+}
+
+Essai 'Installateur arrêté net en pleine copie : l''ancienne version tient' {
+  Lancer $Installateur '/S /currentuser'
+  $avant = Empreinte $ParCompte
+  $p = Start-Process -FilePath $Suivant -ArgumentList '/S /currentuser' -PassThru; $null = $p.Handle
+  for ($i = 0; $i -lt 6000 -and -not (Test-Path -LiteralPath "$ParCompte\~pos-neuf\resources") -and -not $p.HasExited; $i++) { Start-Sleep -Milliseconds 20 }
+  Verifier 'copie commencée à côté' (Test-Path -LiteralPath "$ParCompte\~pos-neuf\resources")
+  $p | Stop-Process -Force; Start-Sleep 2
+  Verifier 'arrêté avant l''échange' (-not (Test-Path -LiteralPath "$ParCompte\~pos-avant"))
+  $apres = (Empreinte $ParCompte).Split("`n") | Where-Object { $_ -notlike '*\~pos-neuf\*' }
+  Verifier 'ancienne version entière, fichier par fichier' (($apres -join "`n") -eq $avant)
+  Verifier "version $Version encore inscrite" ((Inscrit).Version -eq $Version) (Inscrit).Version
+  $null = Ouvrir $ParCompte; FermerAppli
+  Lancer $Suivant '/S /currentuser'
+  VerifierPose $ParCompte $VersionSuivante
+  Retirer $ParCompte
+  VerifierRetrait $ParCompte
+}
+
 Essai 'Un autre dossier, des fichiers de la personne à côté' {
   $d = 'C:\Applis\Project OS'
   Lancer $Installateur "/S /currentuser /D=$d"
@@ -218,7 +267,10 @@ Essai 'Un autre dossier, des fichiers de la personne à côté' {
 
 Essai 'Pour un compte, puis pour tous les comptes' {
   Lancer $Installateur '/S /currentuser'
+  Set-ItemProperty $Run 'Project OS' "`"$ParCompte\Project OS.exe`" --background"
   Lancer $Installateur '/S /allusers'
+  $r = "$((Get-ItemProperty $Run -EA SilentlyContinue).'Project OS')"
+  Verifier 'le démarrage avec la session suit le programme' ($r -eq "`"$PourTous\Project OS.exe`" --background") $r
   VerifierPose $PourTous $Version 'HKLM'
   Verifier 'installation du compte remplacée' (($null -eq (Inscrit)) -and -not (Test-Path -LiteralPath $ParCompte) -and (Cible 'Desktop') -eq 'absent')
   $p = Ouvrir $PourTous

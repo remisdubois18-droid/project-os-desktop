@@ -15,6 +15,7 @@ import { arbitrationRef, requestRef } from '../../../../core/portfolio/shared-ro
 import { isAdminTable } from './admin-scope';
 import { PEOPLE_TABLES } from './people-cards';
 import { TIME_TABLES } from './time-scope';
+import { pushTo } from '../../../../core/domain/grouping';
 
 export type Value = string | number | null;
 export type Row = Record<string, Value>;
@@ -356,7 +357,7 @@ export function buildCatalog(db: Pick<Db, 'all'>, modules: readonly BackendModul
     for (const fk of info.foreignKeys) {
       const composite = primaryKeyOf(schema.get(fk.table)!).length > 1;
       const id = composite ? fk.table : `${fk.table} ${fk.from}`;
-      grouped.set(id, [...(grouped.get(id) ?? []), fk]);
+      pushTo(grouped, id, fk);
     }
     const references = [...grouped.values(), ...(LOOSE_REFS[name] ?? []).map((r) => [r])]
       .filter((list) => exchanged.has(list[0]!.table))
@@ -390,6 +391,6 @@ export function buildCatalog(db: Pick<Db, 'all'>, modules: readonly BackendModul
   }));
 
   const childrenOf = new Map<string, { table: ExchangedTable; reference: Reference }[]>();
-  for (const table of tables) for (const reference of table.references) childrenOf.set(reference.table, [...(childrenOf.get(reference.table) ?? []), { table, reference }]);
+  for (const table of tables) for (const reference of table.references) pushTo(childrenOf, reference.table, { table, reference });
   return { tables, byName: new Map(tables.map((t) => [t.name, t])), childrenOf };
 }

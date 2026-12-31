@@ -12,6 +12,7 @@ import { ErrorBanner, Spinner } from '../../components/ui';
 import { IndicatorsPanel } from './IndicatorsPanel';
 import { ExportDependenciesAction } from './ExportDependenciesAction';
 import { DependencyTable, Rules, todayIso } from './shared';
+import { BudgetYearsPanel } from './budget/BudgetYearsPanel';
 import { WorkloadPanel } from './WorkloadPanel';
 import { plural } from '../../components/text';
 import { UncountedNotice } from '../../components/UncountedNotice';
@@ -100,16 +101,9 @@ export function PortfolioPage({ view }: { /** Absent : la vue d'ensemble. */ vie
         </div>
         <div className="page-header-actions" data-print-hide="">
           <div className="page-actions" ref={setActionsSlot} />
-          {(overview.data?.rows.length ?? 0) > 0 && create.button}
-          <MenuButton
-            label="Autres vues"
-            testId="portfolio-other-views"
-            floating
-            entries={[
-              ...(view ? [{ key: 'indicators', label: MAIN_VIEW_LABEL, onSelect: () => navigate({ kind: 'section', key: 'portfolio' }) }] : []),
-              ...PORTFOLIO_VIEWS.filter((v) => v !== view).map((v) => ({ key: v.view, label: v.label, onSelect: () => show(v.view) })),
-            ]}
-          />
+          {/* D-1514 : le menu donne ces vues ; ce choix et « Nouveau projet » ne restent que sur la vue d'ensemble. */}
+          {!view && (overview.data?.rows.length ?? 0) > 0 && create.button}
+          {!view && <MenuButton label="Autres vues" testId="portfolio-other-views" floating entries={PORTFOLIO_VIEWS.map((v) => ({ key: v.view, label: v.label, onSelect: () => show(v.view) }))} />}
           <div className="page-actions page-export" ref={setExportSlot} />
         </div>
       </header>
@@ -123,8 +117,8 @@ export function PortfolioPage({ view }: { /** Absent : la vue d'ensemble. */ vie
       <PageActionsSlot value={actionsSlot}>
         <PageExportSlot value={exportSlot}>
           <div className="tab-panel" role="region" aria-labelledby="portfolio-view-title" data-portfolio-view={panel}>
-            {/* « Dépendances » et « Programmes et objectifs » ont leur propre lecture, donc leur propre avis. */}
-            {view && panel !== 'dependencies' && panel !== 'programs' && <UncountedNotice counts={overview.data?.unreadable} />}
+            {/* « Dépendances », « Programmes et objectifs » et « Budget par année » ont leur propre lecture, donc leur propre avis. */}
+            {view && panel !== 'dependencies' && panel !== 'programs' && panel !== 'budget' && <UncountedNotice counts={overview.data?.unreadable} />}
             {panel === 'indicators' && (
               <div data-print-root="portfolio">
                 <PrintHeading title="Indicateurs du portefeuille" subtitle={`Imprimé le ${today.split('-').reverse().join('/')}`} />
@@ -140,6 +134,7 @@ export function PortfolioPage({ view }: { /** Absent : la vue d'ensemble. */ vie
             )}
             {panel === 'dependencies' && <DependenciesPanel includeClosed={includeClosed} />}
             {panel === 'workload' && <WorkloadPanel includeClosed={includeClosed} />}
+            {panel === 'budget' && <BudgetYearsPanel today={today} includeClosed={includeClosed} />}
             {panel === 'roadmap' && <RoadmapPanel today={today} includeClosed={includeClosed} onShowDependencies={() => show('dependencies')} />}
             {panel === 'releases' && <ReleasesPanel today={today} />}
             {panel === 'priorities' && <PrioritiesPanel includeClosed={includeClosed} />}

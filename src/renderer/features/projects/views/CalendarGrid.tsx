@@ -14,6 +14,7 @@ import { lastDay } from '../../../../core/domain/last-day';
 import { stateCategory } from '../../../../core/domain/method-model';
 import type { ShownSpans } from '../../../../core/domain/wbs-rollup';
 import { planningSpan } from '../../../../core/domain/workday-spans';
+import { pushTo } from '../../../../core/domain/grouping';
 import { assigneeOf } from '../../../../core/reminders/compute';
 import type { MeetingHoursById } from '../../../api/meeting-hours';
 import { Sign } from '../../../components/icons';
@@ -67,7 +68,7 @@ export function inDayOrder(entries: readonly PlacedEntry[], hours: MeetingHoursB
   if (hours.size === 0) return entries;
   const at = (e: PlacedEntry) => ({ date: e.end, hours: hours.get(e.id), ref: e.item.ref });
   const days = new Map<string, PlacedEntry[]>();
-  for (const e of entries) days.set(e.end, [...(days.get(e.end) ?? []), e]);
+  for (const e of entries) pushTo(days, e.end, e);
   for (const list of days.values()) list.sort((a, b) => (hours.has(a.id) || hours.has(b.id) ? compareMeetings(at(a), at(b)) : 0));
   return entries.map((e) => days.get(e.end)!.shift()!);
 }
@@ -84,7 +85,7 @@ export function shownMonth(anchor: string): { key: string; name: string } {
 export function listDays(entries: readonly PlacedEntry[], anchor: string): { iso: string; entries: PlacedEntry[] }[] {
   const month = shownMonth(anchor).key;
   const days = new Map<string, PlacedEntry[]>();
-  for (const e of entries) if (e.end.slice(0, 7) === month) days.set(e.end, [...(days.get(e.end) ?? []), e]);
+  for (const e of entries) if (e.end.slice(0, 7) === month) pushTo(days, e.end, e);
   return [...days].sort(([a], [b]) => (a < b ? -1 : 1)).map(([iso, list]) => ({ iso, entries: list }));
 }
 

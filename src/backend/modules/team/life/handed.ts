@@ -9,6 +9,7 @@ import { peopleNames } from '../../core/person-names';
 import { idMark } from '../changes/register';
 import { sharedScope } from '../rights/gate';
 import { teamHere } from '../rights/port';
+import { pushTo } from '../../../../core/domain/grouping';
 
 /** Derniers gestes lus d'un élément. */
 const EVENTS_PER_ITEM = 500;
@@ -20,7 +21,7 @@ export function handedOver(s: WorkspaceSession, name: string, itemIds: readonly 
   const byProject = new Map<string, string[]>();
   for (const id of new Set(itemIds)) {
     const projectId = s.db.get<{ project_id: string }>('SELECT project_id FROM items WHERE id = ? AND deleted_at IS NULL', id)?.project_id;
-    if (projectId !== undefined) byProject.set(projectId, [...(byProject.get(projectId) ?? []), id]);
+    if (projectId !== undefined) pushTo(byProject, projectId, id);
   }
   const inputs = [...byProject].filter(([id]) => sharedScope(here, id) !== null).map(([id, ids]) => {
     const project = s.projects.get(id);

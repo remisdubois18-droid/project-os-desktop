@@ -311,8 +311,10 @@ export interface BudgetLinkedAmounts {
 
 /** BAO-8 (demande BAO-10-1) : dernier paramètre facultatif de `computeBudget`, clé = identifiant de la ligne. */
 export interface BudgetExtra {
-  /** D-1219 : factures payées qui ne comptent dans aucune ligne, avec ce qui en est payé. */
-  unattachedPaid?: { itemId: string; amount: number }[];
+  /** D-1219 : factures payées qui ne comptent dans aucune ligne, avec ce qui en est payé ; `cancelled` : facture annulée après un paiement (D-1456). */
+  unattachedPaid?: { itemId: string; amount: number; cancelled?: true }[];
+  /** D-1460 : ce qui reste à payer sur des commandes et des factures liées à aucune ligne. */
+  unattachedOpen?: { itemId: string; kind: 'order' | 'invoice'; amount: number }[];
   lines?: Record<string, { committed?: number; actual?: number; paid?: number; paidUnknownCount?: number; explanation?: string; converted?: VatRoundings; credited?: number; sources: BudgetLinkedSource[] }>;
 }
 
@@ -430,9 +432,16 @@ export interface BudgetAlert {
    * D-335 (réponse du propriétaire du 2026-12-15) : `pieces_gap` = le réel des pièces liées, compté, diffère du montant saisi sur la
    * ligne ; l'alerte reste tant que la saisie n'est pas corrigée ou alignée sur les pièces.
    * D-1219 : `unattached` = des factures payées ne comptent dans aucune ligne ; `itemIds` les donne, dans l'ordre des références.
+   * D-1456 : `paid_line_cancelled` et `paid_cancelled` = la ligne, ou la facture, a été annulée après un paiement ; même forme.
    */
-  kind?: 'paid_overrun' | 'paid_overrun_optional' | 'pieces_gap' | 'unattached';
+  kind?: 'paid_overrun' | 'paid_overrun_optional' | 'pieces_gap' | 'unattached' | 'paid_line_cancelled' | 'paid_cancelled';
   itemIds?: string[];
+}
+
+/** `itemIds` : les éléments dont elle parle, à ouvrir. */
+export interface BudgetRemark {
+  message: string;
+  itemIds: string[];
 }
 
 export interface BudgetExplanation {
@@ -458,6 +467,8 @@ export interface BudgetSummary {
   byCategory: BudgetGroup[];
   byState: BudgetGroup[];
   alerts: BudgetAlert[];
+  /** Remarques, sans gravité (D-1456, D-1460) : ce que le budget ne compte pas. Absent : aucune. */
+  remarks?: BudgetRemark[];
   explanations: BudgetExplanation[];
   /** Types budgétaires configurés, pour la création. */
   types: { typeKey: string; label: string }[];
@@ -511,6 +522,8 @@ export interface WorkloadContribution {
   ref: string;
   title: string;
   load: number;
+  /** Part non arrondie d'une période, absente si `load` est juste : le lissage l'additionne, pour annoncer la charge que l'onglet recalculera (PN-13). */
+  exact?: number;
   /**
    * Mandat D-288, tranche suites-v2 (EXT-C-a ; ajout) : l'élément est un reste **en retard** (fin, ou seule date, passée au jour du serveur ; même
    * règle que `WorkloadResource.late`). Posé **seulement** dans `WorkloadSummary.unscheduled`, jamais dans les contributions d'une période ;

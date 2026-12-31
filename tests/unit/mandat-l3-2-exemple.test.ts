@@ -101,7 +101,7 @@ describe('L3.5-c — indicateurs calculables de ce projet', () => {
   it('les encarts du tableau de bord d’un projet neuf : composition par défaut, chacun dit calculable ou non', () => {
     expect(ind.composedByMethod).toBe(false);
     const labels = ind.dashboard.map((c) => c.label);
-    expect(labels).toEqual(expect.arrayContaining(['Avancement', 'En retard', 'Blocages', 'Prochain jalon', 'Décisions attendues', 'Météo du projet']));
+    expect(labels).toEqual(expect.arrayContaining(['Avancement', 'En retard', 'Blocages', 'Prochain jalon', 'Décisions à prendre', 'Météo du projet']));
     // Ni registre des risques ni budget : leurs encarts ne figurent pas dans un projet neuf de cette méthode.
     expect(labels).not.toContain('Risques principaux');
     expect(labels).not.toContain('Budget');

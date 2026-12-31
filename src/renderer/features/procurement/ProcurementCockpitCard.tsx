@@ -3,7 +3,7 @@
  * issus du même calcul que l'onglet (`procurement.summary`) ; chiffres par `procurementCockpitFigures` du noyau (même règle que
  * l'export du tableau de bord, demande BAO-16-R3).
  */
-import { procurementCockpitFigures } from '../../../core/procurement';
+import { procurementCockpitFigures, toPayText } from '../../../core/procurement';
 import { formatMoney } from '../../../core/finance/format';
 import { MoreRows } from '../../components/more-rows';
 import { Button, DashboardCard, ErrorBanner, Spinner } from '../../components/ui';
@@ -58,11 +58,8 @@ export function ProcurementCockpitCard({ ctx }: { ctx: ProjectContext }) {
         </div>
         {f.toPay && (
           <div>
-            <dt>Factures non payées</dt>
-            <dd data-measure="a-payer">
-              {f.toPay.count}
-              {f.toPay.count > 0 && ` (${formatMoney(f.toPay.amount)} ${f.toPay.currency ?? f.currency})`}
-            </dd>
+            <dt>Factures à payer</dt>
+            <dd data-measure="a-payer">{toPayText(f.toPay, f.currency)}</dd>
           </div>
         )}
         {f.toReceive !== null && (

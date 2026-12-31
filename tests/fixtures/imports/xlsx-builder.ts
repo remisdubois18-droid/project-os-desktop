@@ -14,7 +14,9 @@ export type XlsxCell =
   | { inline: string }
   | { formulaText: string }
   | { error: string }
-  | { number: number; style: 'quotedDays' };
+  | { number: number; style: 'quotedDays' }
+  /** Nombre avec un format quelconque : son code, ou le numéro d'un format intégré. */
+  | { value: number; code: string | number };
 
 export interface XlsxSheet {
   name: string;
@@ -34,6 +36,13 @@ const colName = (i: number) => {
 };
 
 /** Styles : 0 = général, 1 = date intégrée (14), 2 = date personnalisée `dd/mm/yyyy`, 3 = nombre avec texte « days ». */
+const stylesXml = (codes: (string | number)[]) => {
+  const custom = codes.filter((c): c is string => typeof c === 'string');
+  return STYLES.replace('<numFmts count="2">', `<numFmts count="${2 + custom.length}">`)
+    .replace('</numFmts>', `${custom.map((c, i) => `<numFmt numFmtId="${166 + i}" formatCode="${esc(c)}"/>`).join('')}</numFmts>`)
+    .replace('<cellXfs count="4">', `<cellXfs count="${4 + codes.length}">`)
+    .replace('</cellXfs>', `${codes.map((c) => `<xf numFmtId="${typeof c === 'number' ? c : 166 + custom.indexOf(c)}" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>`).join('')}</cellXfs>`);
+};
 const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="2"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/><numFmt numFmtId="165" formatCode="#,##0.00&quot; days&quot;"/></numFmts>
@@ -51,6 +60,11 @@ export function writeXlsx(path: string, sheets: XlsxSheet[]): void {
     if (i < 0) i = strings.push(s) - 1;
     return i;
   };
+  const codes: (string | number)[] = [];
+  const styleIndex = (code: string | number) => {
+    if (!codes.includes(code)) codes.push(code);
+    return 4 + codes.indexOf(code);
+  };
   const sheetXml = (sheet: XlsxSheet) => {
     const rows = sheet.rows
       .map((cells, r) => {
@@ -60,6 +74,7 @@ export function writeXlsx(path: string, sheets: XlsxSheet[]): void {
             if (c === null || c === '') return '';
             if (typeof c === 'string') return `<c r="${ref}" t="s"><v>${stringIndex(c)}</v></c>`;
             if (typeof c === 'number') return `<c r="${ref}"><v>${c}</v></c>`;
+            if ('value' in c) return `<c r="${ref}" s="${styleIndex(c.code)}"><v>${c.value}</v></c>`;
             if ('date' in c) return `<c r="${ref}" s="${c.style === 'custom' ? 2 : 1}"><v>${c.date}</v></c>`;
             if ('bool' in c) return `<c r="${ref}" t="b"><v>${c.bool ? 1 : 0}</v></c>`;
             if ('inline' in c) return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${esc(c.inline)}</t></is></c>`;
@@ -99,7 +114,7 @@ export function writeXlsx(path: string, sheets: XlsxSheet[]): void {
   add('_rels/.rels', rootRels);
   add('xl/workbook.xml', workbook);
   add('xl/_rels/workbook.xml.rels', rels);
-  add('xl/styles.xml', STYLES);
+  add('xl/styles.xml', stylesXml(codes));
   add('xl/sharedStrings.xml', shared);
   sheetParts.forEach((p, i) => add(`xl/worksheets/sheet${i + 1}.xml`, p));
   zip.finish();

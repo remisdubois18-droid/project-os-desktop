@@ -126,13 +126,89 @@ interface Column {
 }
 const columnsIn = (db: Db, table: string): Column[] => db.all<Column>(`PRAGMA table_info(${quoteIdent(table)})`);
 
-/** Colonnes de la table dans le fichier abîmé : celles de la même table neuve, sauf si son texte en dit d'autres. */
-function sourceColumns(scratch: Db, target: Db, table: string, sql: string | null): string[] {
+/**
+ * Vrai seulement pour une définition par liste de colonnes « CREATE TABLE [IF NOT EXISTS] [schéma.]nom ( … ) » : juste après le
+ * nom vient une parenthèse, pas « AS … » (une table bâtie à partir d'une requête, qui ferait calculer la base). L'analyse saute
+ * les blancs et les commentaires et respecte les guillemets du nom (`"`, `` ` ``, `[`), pour qu'une parenthèse cachée dans le nom
+ * ou dans un commentaire ne fasse pas prendre une requête pour une liste de colonnes.
+ */
+function columnListTable(sql: string): boolean {
+  let i = 0;
+  const n = sql.length;
+  const skip = (): void => {
+    for (;;) {
+      while (i < n && /\s/.test(sql[i]!)) i++;
+      if (sql[i] === '-' && sql[i + 1] === '-') {
+        i += 2;
+        while (i < n && sql[i] !== '\n') i++;
+      } else if (sql[i] === '/' && sql[i + 1] === '*') {
+        i += 2;
+        while (i < n && !(sql[i] === '*' && sql[i + 1] === '/')) i++;
+        i += 2;
+      } else return;
+    }
+  };
+  const keyword = (): string => {
+    const start = i;
+    while (i < n && /[A-Za-z_]/.test(sql[i]!)) i++;
+    return sql.slice(start, i).toLowerCase();
+  };
+  /** Consomme un identifiant quoté ou nu ; faux si un guillemet n'est pas refermé (texte malformé). */
+  const name = (): boolean => {
+    const q = sql[i];
+    if (q === '"' || q === '`') {
+      for (i++; i < n; i++) {
+        if (sql[i] === q) {
+          if (sql[i + 1] === q) i++; // guillemet doublé dans le nom
+          else return !!(i++, true);
+        }
+      }
+      return false;
+    }
+    if (q === '[') {
+      for (i++; i < n && sql[i] !== ']'; i++);
+      return sql[i] === ']' ? !!(i++, true) : false;
+    }
+    const start = i;
+    while (i < n && /[A-Za-z0-9_$]/.test(sql[i]!)) i++;
+    return i > start;
+  };
+  skip();
+  if (keyword() !== 'create') return false;
+  skip();
+  if (keyword() !== 'table') return false;
+  skip();
+  const save = i;
+  if (keyword() === 'if') {
+    skip();
+    if (keyword() !== 'not') return false;
+    skip();
+    if (keyword() !== 'exists') return false;
+    skip();
+  } else i = save;
+  if (!name()) return false;
+  skip();
+  if (sql[i] === '.') {
+    i++;
+    skip();
+    if (!name()) return false;
+    skip();
+  }
+  return sql[i] === '(';
+}
+
+/** Colonnes de la table dans le fichier abîmé : celles de la même table neuve, sauf si son texte en dit d'autres. Exporté pour l'essai. */
+export function sourceColumns(scratch: Db, target: Db, table: string, sql: string | null): string[] {
   const own = columnsIn(target, table).map((c) => c.name);
   const flat = (text: string | undefined | null) => text?.replace(/\s+/g, ' ');
   if (sql === null || flat(sql) === flat(target.get<{ sql: string }>("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?", table)?.sql) || !/^CREATE TABLE\b/i.test(sql)) return own;
+  // On ne rejoue qu'une définition par liste de colonnes. Une table « … AS SELECT » (CTAS) ferait exécuter une requête du fichier
+  // abîmé, dont le coût n'est pas borné par la règle « une seule instruction » (une sous-requête récursive sans limite ne rendrait
+  // jamais la main) ; ses colonnes ne sont d'ailleurs pas déclarées. On retombe alors sur celles de la table neuve. Une liste de
+  // colonnes, elle, ne fait qu'écrire au catalogue (les expressions ne sont pas évaluées ici).
+  if (!columnListTable(sql)) return own;
   try {
-    // Une seule instruction : `run` refuse la suite, `exec` la jouerait.
+    // Une seule instruction, sans requête : `run` refuse la suite, `exec` la jouerait.
     scratch.run(sql);
     return columnsIn(scratch, table).map((c) => c.name);
   } catch {

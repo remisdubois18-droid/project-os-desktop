@@ -35,7 +35,7 @@ export function BudgetCockpitCard({ ctx }: { ctx: ProjectContext }) {
   }
   const alerts = [...s.alerts].sort((a, b) => (a.level === b.level ? 0 : a.level === 'danger' ? -1 : 1));
   const danger = alerts.some((a) => a.level === 'danger');
-  const amount = (v: number) => `${formatMoney(v)} ${s.currency}`;
+  const amount = (v: number) => `${formatMoney(v)}\u00a0${s.currency}`;
   const measures = s.measures.filter((m) => m.available);
   // D-1187 : ni ligne, ni enveloppe, ni alerte : rien à montrer encore.
   const nothing = s.lines.length === 0 && (s.envelope?.value ?? null) === null && alerts.length === 0;

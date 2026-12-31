@@ -62,7 +62,12 @@ describe('explication d’une méthode, à la création d’un projet', () => {
 
 describe('bouton de rangement au bord de la liste', () => {
   it('grisé et sans effet, mais il garde le focus', () => {
-    const props = Button({ atEdge: true, onClick: () => undefined, children: 'Monter' }).props as Record<string, unknown>;
+    let props: Record<string, unknown> = {};
+    const Lu = () => {
+      props = Button({ atEdge: true, onClick: () => undefined, children: 'Monter' }).props as Record<string, unknown>;
+      return null;
+    };
+    renderToStaticMarkup(createElement(Lu));
     expect(props).toMatchObject({ 'aria-disabled': true, 'data-edge': '' });
     expect(props.onClick).toBeUndefined();
     expect(props.disabled).toBeUndefined();

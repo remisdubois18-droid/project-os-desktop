@@ -1,9 +1,9 @@
 /** Composants d'interface partagés (responsable : coordination). Les modules les réutilisent. */
-import { cloneElement, isValidElement, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref } from 'react';
+import { cloneElement, isValidElement, useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref, type RefObject } from 'react';
 import type { ApiError } from '../api/client';
 import { retryOf } from '../api/read-failures';
 import { hasSlowReads, retrySlowReads, SLOW_READ_MS } from '../api/read-loop';
-import { useFocusBack } from './focus-back';
+import { focusLost, useFocusBack } from './focus-back';
 import { EmptyDrawing } from './frise-drawing';
 import { Sign, StatusIcon } from './icons';
 import { ErrorBoundary } from './error-boundary';
@@ -12,15 +12,40 @@ import { leaveAnswered, leaveField, typingWatch, watchWindow } from './window-ty
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
+/**
+ * Bouton grisé le temps de son travail (D-1518) : le navigateur lui retire le clavier, qui tombe sur la page. Il le retrouve quand il redevient
+ * actif, sauf si le clavier est allé ailleurs entre-temps, même un instant.
+ */
+function useKeptFocus(button: RefObject<HTMLButtonElement | null>, disabled: boolean): void {
+  const held = useRef(false);
+  useLayoutEffect(() => {
+    if (disabled) {
+      held.current = document.activeElement === button.current;
+      if (!held.current) return;
+      const moved = () => {
+        held.current = false;
+      };
+      document.addEventListener('focusin', moved);
+      return () => document.removeEventListener('focusin', moved);
+    }
+    if (held.current && focusLost()) button.current?.focus({ preventScroll: true });
+    held.current = false;
+  }, [button, disabled]);
+}
+
 /** `atEdge` : bouton de rangement arrivé au bord de la liste. Il est grisé et ne fait rien, mais garde le focus, que `disabled` perdrait. */
 export function Button({
   variant = 'secondary',
   size,
   className,
   atEdge = false,
+  ref,
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: 'sm'; atEdge?: boolean; ref?: Ref<HTMLButtonElement> }) {
-  return <button type="button" className={['btn', `btn-${variant}`, size === 'sm' ? 'btn-sm' : '', className ?? ''].join(' ').trim()} {...rest} {...(atEdge ? { 'aria-disabled': true, 'data-edge': '', onClick: undefined } : {})} />;
+  const own = useRef<HTMLButtonElement>(null);
+  useImperativeHandle(ref, () => own.current!, []);
+  useKeptFocus(own, rest.disabled === true);
+  return <button ref={own} type="button" className={['btn', `btn-${variant}`, size === 'sm' ? 'btn-sm' : '', className ?? ''].join(' ').trim()} {...rest} {...(atEdge ? { 'aria-disabled': true, 'data-edge': '', onClick: undefined } : {})} />;
 }
 
 export function Badge({ children, tone, title }: { children: ReactNode; tone?: string; title?: string }) {
@@ -279,7 +304,8 @@ function focusablesOf(root: HTMLElement): HTMLElement[] {
 
 /**
  * Ce que le lecteur d'écran dit à l'ouverture d'une fenêtre, après son titre (D-1314) : la phrase marquée `data-modal-message`, sinon tout le
- * texte s'il est assez court pour être dit d'un trait et sans rien à remplir.
+ * texte s'il est assez court pour être dit d'un trait et sans rien à remplir. Plus longue ou à remplir, une fenêtre faite pour détruire (son
+ * dernier bouton est rouge) dit au moins sa première phrase (D-1518) : ce qui va être perdu. Une fiche, qui a aussi « Supprimer », n'en est pas une.
  */
 function saidAtOpening(dialog: Element, bodyId: string): string | null {
   const body = dialog.querySelector(':scope > .modal-body');
@@ -287,7 +313,13 @@ function saidAtOpening(dialog: Element, bodyId: string): string | null {
   if (message) return (message.id ||= `${bodyId}-message`);
   const text = body?.textContent?.trim() ?? '';
   const short = text !== '' && text.length <= 400 && !body!.querySelector('input, select, textarea, [contenteditable], [role="status"], [role="alert"], table');
-  return short ? bodyId : null;
+  if (short) return bodyId;
+  const actions = dialog.querySelectorAll(':scope > .modal-footer .btn');
+  if (!body || !actions[actions.length - 1]?.matches('.btn-danger')) return null;
+  // Cherché dans la fenêtre seulement : elle peut elle-même être posée dans un cadre replié de l'écran.
+  const setAside = (e: Element): boolean => body.contains(e.closest('label, table, details, .hint, [role="status"], [role="alert"]'));
+  const first = [...body.querySelectorAll('p, li')].find((e) => !setAside(e) && (e.textContent?.trim().length ?? 0) > 0);
+  return first && first.textContent!.length <= 400 ? (first.id ||= `${bodyId}-message`) : null;
 }
 
 /**
@@ -306,6 +338,7 @@ export function Modal({
   aside = false,
   tools,
   onStep,
+  returnTo,
 }: {
   title: ReactNode;
   onClose: () => void;
@@ -326,6 +359,8 @@ export function Modal({
   tools?: ReactNode;
   /** Alt + Page suivante ou Page précédente. */
   onStep?: ((delta: 1 | -1) => void) | undefined;
+  /** Où rendre le clavier à la fermeture, `from` étant l'endroit d'où la fenêtre s'est ouverte ; `null` : là. */
+  returnTo?: ((from: Element | null) => HTMLElement | null) | undefined;
 }) {
   const titleId = useId();
   const bodyId = `${titleId}-text`;
@@ -333,8 +368,8 @@ export function Modal({
   const titleRef = useRef<HTMLHeadingElement>(null);
   const startsOnWindow = useRef(startOnWindow);
   // Lu au moment du geste : quitter le champ a pu redessiner l'écran.
-  const latest = useRef({ onClose, ownQuestion, unsaved, aside, onStep });
-  latest.current = { onClose, ownQuestion, unsaved, aside, onStep };
+  const latest = useRef({ onClose, ownQuestion, unsaved, aside, onStep, returnTo });
+  latest.current = { onClose, ownQuestion, unsaved, aside, onStep, returnTo };
   const asking = useRef(false);
   /** La fermeture perdrait-elle une saisie que personne d'autre ne garde ? */
   const lost = useCallback((closingApp?: boolean): boolean => {
@@ -410,7 +445,7 @@ export function Modal({
       focusables[0];
     first?.focus();
     return () => {
-      const prev = previous.current as HTMLElement | null;
+      const prev = latest.current.returnTo?.(previous.current) ?? (previous.current as HTMLElement | null);
       // À côté de la page, la personne a pu reprendre la main ailleurs : le clavier y reste.
       if (latest.current.aside && document.activeElement !== document.body && !el.contains(document.activeElement)) return;
       // Retour au déclencheur ; repli logique (dialogue encore ouvert, sinon la page) s'il a disparu ou n'est pas atteignable

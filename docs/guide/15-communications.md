@@ -13,11 +13,13 @@ L’application remplit le texte avec les valeurs du projet. Vous le copiez, ou 
 | Suivre les personnes concernées par le projet | Volet **Réunions et communication**, rubrique **Parties prenantes** |
 | Prévoir qui informer et quand | Le **Plan de communication**, en haut de la rubrique **Communications** |
 
+Vous ne voyez pas une de ces rubriques ? Cliquez sur **Voir … de plus**, sous les rubriques du volet.
+
 Aucun message ne part sans votre accord.
 
 ## Préparer un message
 
-1. Ouvrez la rubrique **Communications** du projet.
+1. Ouvrez la rubrique **Communications** du projet (au besoin, sous **Voir … de plus**).
 2. Choisissez un texte dans **Partir d’un modèle**. L’écran dit à quoi il sert.
 3. Cliquez sur **Ajouter ce standard**, ou **Ajouter ce modèle** pour l’un des vôtres. Une copie s’ajoute à **Vos communications** et s’ouvre.
 4. Adaptez l’**Objet** et le **Corps du message**, puis cliquez sur **Enregistrer**.
@@ -49,7 +51,7 @@ Chaque projet reçoit une copie : changer le modèle ne change pas les messages 
 - Certains modèles contiennent « [à compléter] ». Écrivez ces passages vous-même. Relisez tout le texte avant de le copier ou de
   l’envoyer.
 - Le **Titre** sert à retrouver le texte dans la liste. Il ne part pas avec le message.
-- **Nouvelle communication** crée un texte vide.
+- **+ Communication** crée un texte vide.
 - **Archiver** retire un texte de la liste. Cochez **Afficher les archivées** pour le retrouver, puis **Restaurer**.
 - L’aperçu et la copie suivent ce que vous écrivez, même avant d’enregistrer. L’écran vous prévient si vous quittez sans enregistrer.
 - Dans un projet partagé avec une équipe, modifier ou archiver un texte dépend de vos droits. Voir le [chapitre 17](17-equipe.md).
@@ -119,7 +121,7 @@ poste. Voir le [chapitre 12](12-connecteurs-assistants.md).
 Si le texte cite une réunion dont le compte rendu est publié, deux aides s’ajoutent :
 
 - **Ajouter les participants** remplit les adresses connues. L’écran nomme les participants sans adresse.
-- Une case joint le compte rendu, en document Word ou en page web. Elle n’est jamais cochée d’avance.
+- Une case joint le compte rendu, en document Word, en PDF ou en page web. Elle n’est jamais cochée d’avance.
 
 **À savoir :**
 
@@ -136,7 +138,7 @@ Si le texte cite une réunion dont le compte rendu est publié, deux aides s’a
 
 | Où | Ce qui est gardé |
 |---|---|
-| Volet **Fiche projet**, rubrique **Historique** | Date, auteur, adresses et objet |
+| Volet **Fiche projet**, rubrique **Historique**, au besoin sous **Voir … de plus** | Date, auteur, adresses et objet |
 | **Journal** (**Paramètres**, groupe **Avancé**), bouton **Détail** | La même chose, avec le nom et la version de la pièce jointe |
 | Page **Connecteurs**, messagerie du projet, dépliant **Envois** | Date, auteur, adresses, objet, nom de la pièce jointe |
 | La réunion, cadre **Envois** | Les envois liés à cette réunion |
@@ -170,7 +172,7 @@ retire votre réglage. Vous pouvez toujours changer le texte au moment de l’en
 ## Envoyer dans un canal de discussion
 
 Publiez un point rapide dans Teams, Slack, Mattermost, Rocket.Chat, Google Chat ou Discord. Le bouton **Envoyer dans un canal…** paraît
-à côté de **Nouvelle communication**, quand le projet a un canal prêt sur ce poste.
+sous **Partir d’un modèle**, quand le projet a un canal prêt sur ce poste.
 
 1. Cliquez sur **Envoyer dans un canal…**. S’il y a plusieurs canaux, choisissez le **Canal**.
 2. Dans **Contenu**, choisissez **Point d’avancement** ou **Texte libre**.
@@ -261,7 +263,7 @@ projet, voir la relève au [chapitre 7](07-portefeuille.md).
 
 Une partie prenante est une personne ou un groupe concerné par le projet. La rubrique les liste et aide à savoir qui associer de près.
 
-1. Ouvrez la rubrique **Parties prenantes**, puis cliquez sur **+ Partie prenante**.
+1. Ouvrez la rubrique **Parties prenantes** (au besoin, sous **Voir … de plus**), puis cliquez sur **+ Partie prenante**.
 2. Choisissez la **Personne** : son nom est recopié dans **Personne ou groupe**. Pour un groupe, remplissez seulement **Personne ou groupe**.
 3. Cliquez sur **Continuer**.
 4. Remplissez l’**Influence**, l’**Intérêt**, les **Attentes** et la **Façon de l’associer**, puis cliquez sur **Créer**.
@@ -327,6 +329,8 @@ les cochez, ils seront lus dans celui-ci.
 - Les deux fiches vivent ensuite séparément. Le projet d’origine ne change pas.
 
 ### Si la rubrique n’apparaît pas
+
+Cliquez d’abord sur **Voir … de plus**, sous les rubriques du volet **Réunions et communication**. Elle n’y est pas non plus ?
 
 La rubrique dépend de la méthode du projet. **Méthode simple**, **Méthode par phases**, **Événement** et **Accompagnement d’un changement** la
 prévoient. Dans un projet déjà commencé, cliquez sur **Ajouter une rubrique…**, sous son menu, puis cochez **Parties prenantes** :

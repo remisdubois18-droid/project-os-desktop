@@ -84,4 +84,6 @@
 /* États que l’apparence générale ne doit pas recouvrir (docs/ergonomie/CHARTE.md, « Couches »). */
 @layer apparence {
 .surveys-item[aria-current='true'] { border-color: var(--primary); }
+/* « Nominatif » et « Anonyme » : deux choix, pas une phrase (UXE-27). */
+.survey-modes > .checkbox + .checkbox { margin-left: 24px; }
 }

@@ -8,7 +8,10 @@ import { formatDateFr } from './dates';
 import { calendarFor, canonicalSpans, normalizeRhythm, subtractOff, type PersonCalendarData, type TeamCalendarData, type WorkcalCalendars } from './workcal-resolve';
 
 export const NO_PROJECT_DAYS: WorkcalProjectDays = { rhythm: null, closed: [], worked: [], openOnClosures: false, openOnHolidays: false, everyone: false };
-export const PROJECT_DAYS_UNREADABLE = 'Les jours de travail propres à ce projet ne se lisent pas : rien ne se compte avec d’autres jours à leur place.';
+const UNREADABLE = 'Les jours de travail propres à ce projet ne se lisent pas : rien ne se compte avec d’autres jours à leur place.';
+export const PROJECT_DAYS_UNREADABLE = `${UNREADABLE} Pour débloquer le planning, réglez-les de nouveau : ouvrez le Gantt du projet, puis le bouton « … », « Jours de travail du projet… ».`;
+/** Dans la fenêtre même où ils se règlent. */
+export const PROJECT_DAYS_TO_SET = `${UNREADABLE} Réglez-les de nouveau ici, ou suivez de nouveau l’équipe.`;
 
 /** Forme gardée : jours rangés, sans doublon ; « pour tous » n'a de sens qu'avec une semaine propre. Valeur impossible : `RangeError`. */
 export function canonicalProjectDays(d: WorkcalProjectDays): WorkcalProjectDays {

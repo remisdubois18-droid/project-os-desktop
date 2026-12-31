@@ -13,6 +13,7 @@ import { codeRuleFor } from './code-rule';
 import { ExtensionService } from './service';
 import { closeStaleRuns } from './service-support';
 import { attachExtensionScheduler } from './scheduler';
+import { pruneSchedulePlaces } from './schedule-places';
 import type { WorkspaceSession } from '../../workspace/session';
 
 const service = (ctx: ModuleContext) => {
@@ -55,6 +56,15 @@ export const extensionsModule: BackendModule = {
   },
   onSessionOpen: (session) => {
     closeStaleRuns(session);
+  },
+  onWorkspaceReady: (session, ctx) => {
+    // Un accord de planification retiré ou absent de la base ne garde aucun lien de ce poste hors base (D-1476).
+    const live = new Set(
+      session.db
+        .all<{ id: string }>("SELECT id FROM extension_grants WHERE permission = 'schedule' AND revoked_at IS NULL")
+        .map((r) => r.id),
+    );
+    pruneSchedulePlaces(ctx.app.settings, session.info.id, live);
   },
   createHandlers: (ctx): Handlers<keyof ExtensionsApi & string> => {
     // Exécutions planifiées (mission 3) : échéances vérifiées pendant que l'application est ouverte.

@@ -21,6 +21,7 @@
 | `npm run essai:coupure` | À la demande seulement (jamais programmé), sous Linux en `root` : dix coupures de courant simulées pendant que l'application écrit, en une minute environ ; chaque geste confirmé est ensuite cherché (D-1033). `-- 30` pour trente coupures. Sans les droits de monter un disque, l'essai dit qu'il n'est pas joué et sort en 2 |
 | `npm test` | Tests unitaires et d'intégration (Vitest, backend réel sur SQLite temporaire) |
 | `npm run test:rapide` | Suite rapide (US-024) : `tests/unit` et `tests/unit-web` sauf les fichiers les plus longs, plus les essais d'API des parcours principaux ; ~4 min 20 s sur 4 cœurs, contre ~26 min pour `npm test`. Liste : `INCLUDE_RAPIDE` et `EXCLURE_RAPIDE` de `tests/helpers/config-essais.mts`. Pour corriger vite ; la suite complète reste la preuve avant fusion |
+| `npm run test:plus-tard` | Les essais comme si l'on était 180 jours plus tard (D-1445) : trouve ceux qu'un jour à venir ferait échouer. Aussi longue que `npm test` ; un nombre de jours et des fichiers peuvent suivre (`-- 30 tests/…`). À lancer avant une remise ou à chaque trimestre |
 | `npx vitest run --shard=1/4` | Une part sur quatre de la suite complète (de même `2/4` à `4/4`), pour la répartir sur plusieurs machines |
 | `npm run test:e2e` | Build + parcours de bout en bout dans l'application Electron réelle (Playwright) |
 | `npm run check` | typecheck (déclarations inutilisées refusées) + analyse du code + frontières + taille + tests |
@@ -33,7 +34,7 @@
 Vérifications automatiques (D-325) : `.github/workflows/verifications.yml` passe sous Linux, à chaque PR vers `main` ou `version-2` et à chaque
 push sur ces branches, types, analyse du code, frontières, chevauchements, `npm audit` (aucune vulnérabilité haute ni critique, les
 modérées seulement si elles sont dans `docs/exploitation/VULNERABILITES_EXCEPTIONS.md`), licences puis `tests/unit` et `tests/unit-web` (préparation : `scripts/ci/preparer-linux.sh`). En
-parallèle, les essais d'intégration passent en 4 parts équilibrées d'après `scripts/ci/durees-essais.json` (D-667, `scripts/ci/repartir-essais.mjs`) ;
+parallèle, les essais d'intégration passent en 5 parts équilibrées d'après `scripts/ci/durees-essais.json` (D-667, `scripts/ci/repartir-essais.mjs`) ;
 les essais unitaires ne sont donc joués qu'une fois. La couverture est relevée à chaque fusion, plus à chaque envoi. Le dépôt est public
 depuis le 2026-12-15 : les minutes des machines standard de GitHub ne sont plus facturées. Les parcours e2e restent à lancer en
 session (`npm run verify`). Dependabot (`.github/dependabot.yml`) ouvre chaque lundi une demande groupée de mises à jour

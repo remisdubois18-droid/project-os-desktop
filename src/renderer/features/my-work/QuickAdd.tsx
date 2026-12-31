@@ -3,6 +3,7 @@
  * redevient du texte. Avec « #projet », la tâche va dans le projet ; sans, elle est personnelle et reste sur ce poste.
  */
 import { useRef, useState, type FormEvent } from 'react';
+import { formatDateFr } from '../../../core/domain/dates';
 import { parseQuickAdd } from '../../../core/domain/quick-add';
 import { call, toApiError } from '../../api/client';
 import { refusalText } from '../../api/refusal';
@@ -11,7 +12,7 @@ import { useToast } from '../../components/toast';
 import { Button } from '../../components/ui';
 import { useMinute } from '../../components/use-minute';
 import { tooLongPaste } from '../projects/tasks/add-titles';
-import { addPhrase, NEEDS_PROJECT, needsProject, partOf } from './add-phrase';
+import { addPhrase, dateOf, NEEDS_PROJECT, needsProject, partOf } from './add-phrase';
 import type { MyWork } from './data';
 import { Dictation } from './Dictation';
 import { QuickAddRead } from './QuickAddRead';
@@ -20,6 +21,8 @@ export function QuickAdd({ work, people, today, onOpen }: { work: MyWork; people
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
   const [text, setText] = useState('');
+  /** Une tâche personnelle paraît dans la liste sans message : un lecteur d'écran l'entend ici (D-1518). */
+  const [said, setSaid] = useState('');
   const [refused, setRefused] = useState<readonly string[]>([]);
   const usable = work.projects.filter((p) => p.def && !p.project.copy);
   const now = useMinute(text !== '');
@@ -32,6 +35,8 @@ export function QuickAdd({ work, people, today, onOpen }: { work: MyWork; people
     if (!done.ok) return done.why;
     const item = done.item;
     if (item) toast.success([`${item.ref} ajouté dans « ${item.projectName} ».`, done.missed.length > 0 ? `Non noté : ${done.missed.join(', ')}.` : ''].filter(Boolean).join(' '), { actions: [{ label: 'Ouvrir', run: () => onOpen(item.projectId, item.id) }] });
+    const day = dateOf(read);
+    setSaid(item ? '' : day && day > today ? `« ${read.title} » ajoutée à vos tâches, pour le ${formatDateFr(day)}.` : `« ${read.title} » ajoutée à votre plan.`);
     return null;
   };
   const push = useAddQueue({ value: text, setValue: setText, notAdded: (texts) => toast.error(notAddedText(texts)) });
@@ -41,6 +46,7 @@ export function QuickAdd({ work, people, today, onOpen }: { work: MyWork; people
     // Refus connu d'avance : la phrase reste telle quelle.
     if (alone) return void toast.error('Rien n’a été ajouté', [NEEDS_PROJECT]);
     setRefused([]);
+    setSaid('');
     void push(text, async () => {
       try {
         const why = await add();
@@ -81,9 +87,10 @@ export function QuickAdd({ work, people, today, onOpen }: { work: MyWork; people
         <Button type="submit" size="sm" disabled={!read.title}>
           Ajouter
         </Button>
-        <Dictation onText={(said) => { setText((t) => [t.trim(), said].filter(Boolean).join(' ').slice(0, 500)); input.current?.focus(); }} />
+        <Dictation onText={(words) => { setText((t) => [t.trim(), words].filter(Boolean).join(' ').slice(0, 500)); input.current?.focus(); }} />
       </div>
       <QuickAddRead id="quick-add-read" text={text} read={read} today={today} onRefuse={(words) => { setRefused([...refused, words]); input.current?.focus(); }} />
+      <p className="sr-only" role="status">{said}</p>
     </form>
   );
 }

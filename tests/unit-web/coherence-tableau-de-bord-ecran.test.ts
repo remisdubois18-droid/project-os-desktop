@@ -61,7 +61,7 @@ const LATE = [item('risque', 'identifie', { echeance_traitement: addDays(TODAY, 
 const MEP = item('mise_en_production', 'preparee', { debut: addDays(TODAY, -5) }, 'Ouverture au public');
 
 describe('encart « À venir »', () => {
-  it('annonce un risque qui arrive à échéance, entre « En retard » et « Décisions attendues »', () => {
+  it('annonce un risque qui arrive à échéance, entre « En retard » et « Décisions à prendre »', () => {
     const page = screen(simpleMethod, [RISK, ...LATE]);
     expect(card(page, 'a-venir')).toContain('À venir 1');
     expect(card(page, 'a-venir')).toContain('Fournisseur défaillant');
@@ -106,6 +106,16 @@ describe('encart « Prochain jalon » : un jalon dont la date est passée', () =
     const text = card(screen(phasesMethod, [MEP]), 'prochain-jalon');
     expect(text).toContain(said);
     expect(text).toContain('Lancement décidé');
+  });
+
+  it('un jalon sans nom ne répète pas le nom de l’étape ; un jalon nommé la dit (SDN-10)', () => {
+    const label = phasesMethod.phases[0]!.label;
+    state.phases = { ...phases(null), milestoneLabel: `Fin de l’étape « ${label} »` };
+    const text = card(screen(phasesMethod, []), 'prochain-jalon');
+    expect(text).toContain(`Fin de l’étape « ${label} »`);
+    expect(text.split(label)).toHaveLength(2);
+    state.phases = phases(null);
+    expect(card(screen(phasesMethod, []), 'prochain-jalon')).toContain(`Lancement décidé (fin de l’étape « ${label} »)`);
   });
 
   it('projet clôturé : plus d’alerte', () => {

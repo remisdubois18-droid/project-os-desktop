@@ -25,8 +25,10 @@ import { LABEL_NAME_MAX } from '../domain/labels';
 import { LAG_MAX, LAG_MIN } from '../domain/link-timing';
 import { PROJECT_COPY_ITEMS_MAX } from '../domain/project-copy';
 import { CONSTRAINT_TYPES, needsDate } from '../domain/task-constraint';
+import { PAUSES_MAX } from '../domain/task-pauses';
 import { RUNSHEET_DURATION_MAX, RUNSHEET_KIND_LABELS, RUNSHEET_OFFSET_MAX, RUNSHEET_STEP_KINDS, RUNSHEET_STEPS_MAX, RUNSHEET_TEXT_MAX, RUNSHEET_TITLE_MAX, RUNSHEET_TRACK_LABELS, RUNSHEET_TRACKS, RUNSHEETS_PER_PROJECT_MAX } from '../runsheets/model';
 import { REFERENCES_MAX } from '../domain/link-fields';
+import { pushTo } from '../domain/grouping';
 
 export const PROJECT_TEMPLATE_TITLE_MAX = 200;
 export const PROJECT_TEMPLATE_ITEMS_MAX = PROJECT_COPY_ITEMS_MAX;
@@ -61,7 +63,7 @@ export const projectTemplateItemSchema = z.strictObject({
   phase: methodKey.nullable(),
   methodElement: keySchema.max(64).optional(),
   parent: localKey.optional(),
-  scheduling: z.strictObject({ constraint: z.strictObject({ type: z.enum(CONSTRAINT_TYPES), day: day.nullable() }).nullable(), deadline: day.nullable(), halves: z.strictObject({ start: z.boolean(), end: z.boolean() }).optional() }).optional(),
+  scheduling: z.strictObject({ constraint: z.strictObject({ type: z.enum(CONSTRAINT_TYPES), day: day.nullable() }).nullable(), deadline: day.nullable(), halves: z.strictObject({ start: z.boolean(), end: z.boolean() }).optional(), /** Arrêts (D-1555) : jour d'arrêt, jour de reprise. */ pauses: z.array(z.strictObject({ stop: day, resume: day })).min(1).max(PAUSES_MAX).optional() }).optional(),
   coverColor: z.string().regex(/^[a-z]{1,20}$/).optional(),
   labels: z.array(z.string().min(1).max(LABEL_NAME_MAX)).max(200),
   lists: z.array(z.strictObject({
@@ -189,7 +191,7 @@ function incoherence(t: ProjectTemplateContent): string | null {
     const pair = `${l.from} ${l.to}`;
     if (seen.has(pair)) return 'deux enchaînements relient les mêmes éléments.';
     seen.add(pair);
-    succ.set(l.to, [...(succ.get(l.to) ?? []), l.from]);
+    pushTo(succ, l.to, l.from);
   }
   if (cycleMembers([...items], succ).size > 0) return LINK_LOOP;
   return null;

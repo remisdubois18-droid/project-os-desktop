@@ -9,6 +9,7 @@ import { effectiveTiming, isMilestoneType, isValidLag, shifted, spanFrom, spanUn
 import { halvesChange, halvesOf, type DayHalves } from '../../../../core/domain/day-halves';
 import { planSuccessorShift, type MovedTask, type ShiftLink } from '../../../../core/domain/successor-shift';
 import { schedulingOf } from '../../../../core/domain/task-constraint';
+import { withPauses } from '../../../../core/domain/task-pauses';
 import { shiftTree } from '../../../../core/domain/parent-links';
 import { planningSpan } from '../../../../core/domain/workday-spans';
 import { countWorkdays, type WorkCalendar } from '../../../../core/domain/workdays';
@@ -59,22 +60,25 @@ const both = (span: { start: string; end: string }, move: (iso: string) => strin
  * Période à écrire quand l'élément est placé à `to`. Un jalon se place par sa fin, un seul jour ; s'il porte aussi un début, celui-ci est recompté à
  * rebours pour garder le même nombre de jours de travail (comme dans le Calendrier).
  */
-export function writtenSpan(def: MethodDefinition, item: Item, cal: WorkCalendar, to: { start: string; end: string } | null): { start: string; end: string } | null {
+export function writtenSpan(def: MethodDefinition, item: Item, days: WorkCalendar, to: { start: string; end: string } | null): { start: string; end: string } | null {
   const span = planningSpan(def, item);
   if (to === null || !span || span.start === span.end || !isMilestoneType(def, item.typeKey)) return to;
+  const cal = withPauses(days, item.pauses);
   const back = spanUntil(cal, to.end, countWorkdays(cal, span.start, span.end), false);
   return back && { start: back.start, end: to.end };
 }
 
-/** Déplacer un élément de `n` jours de travail, durée gardée (`shifted`) ; jours non lus : jours du calendrier (la vue le dit). */
-export function shiftPlan(def: MethodDefinition, item: Item, cal: WorkCalendar | null, n: number): DatePlan {
+/** Déplacer un élément de `n` jours de travail, durée gardée (`shifted`, sans les jours où il est arrêté) ; jours non lus : jours du calendrier (la vue le dit). */
+export function shiftPlan(def: MethodDefinition, item: Item, days: WorkCalendar | null, n: number): DatePlan {
+  const cal = days && withPauses(days, item.pauses);
   const span = planningSpan(def, item);
   if (!span) return planSpan(def, item, null);
   return planSpan(def, item, cal ? writtenSpan(def, item, cal, shifted(cal, { ...span, milestone: isMilestoneType(def, item.typeKey) }, n)) : both(span, (d) => shiftDays(d, n)));
 }
 
 /** Déposer la barre `diff` cases plus loin : elle commence au jour de travail visé (`dropDay`), durée gardée. */
-export function dropPlan(def: MethodDefinition, item: Item, cal: WorkCalendar | null, diff: number): DatePlan {
+export function dropPlan(def: MethodDefinition, item: Item, days: WorkCalendar | null, diff: number): DatePlan {
+  const cal = days && withPauses(days, item.pauses);
   const milestone = isMilestoneType(def, item.typeKey);
   const span = mouseSpan(def, item, milestone);
   if (!span) return planSpan(def, item, null);
@@ -119,12 +123,14 @@ export function successorWrites(
   via?: { pred: string; succ: string },
 ): SuccessorWrites {
   // Dates fraîches (relance 1) : l'élément le plus récent (`currentItem`) plutôt que la ligne du modèle, qui peut être périmée après un geste.
+  const parentOf = new Map(ctx.model.planTasks.map((t) => [t.id, ctx.currentItem(t.id)?.parentId ?? null]));
+  const parents = new Set(parentOf.values());
   const tasks = ctx.model.planTasks.map((t) => {
     const fresh = ctx.currentItem(t.id);
+    const days = ctx.rowDays.get(t.id)?.calendar ?? ctx.team;
     const span = fresh ? planningSpan(ctx.def, fresh) : null;
-    return { ...t, ...(span ? { start: span.start, end: span.end } : {}), ...(fresh ? { halves: halvesOf(fresh) } : {}), started: !!fresh?.actualStart, calendar: ctx.rowDays.get(t.id)?.calendar ?? null, mention: ctx.rowDays.get(t.id)?.mention ?? null };
+    return { ...t, ...(span ? { start: span.start, end: span.end } : {}), ...(fresh ? { halves: halvesOf(fresh) } : {}), started: !!fresh?.actualStart, calendar: days && (parents.has(t.id) ? days : withPauses(days, fresh?.pauses)), mention: ctx.rowDays.get(t.id)?.mention ?? null };
   });
-  const parentOf = new Map(ctx.model.planTasks.map((t) => [t.id, ctx.currentItem(t.id)?.parentId ?? null]));
   const tree = shiftTree(parentOf, links, new Set(ctx.model.planTasks.filter((t) => t.category !== 'cancelled').map((t) => t.id)));
   const plan = planSuccessorShift({ moved, tasks, links: tree.links, bars: tree.bars, calendar: ctx.team, projectItemIds: ctx.projectItemIds, max: Number.POSITIVE_INFINITY, ...(via ? { via: { succs: tree.withBelow(via.succ) } } : {}) });
   if (plan.status === 'cycle') return { ok: false, why: M.SHIFT_CYCLE };

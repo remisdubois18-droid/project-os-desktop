@@ -13,6 +13,7 @@ import type { MethodDefinition } from '../contracts/method';
 import { assigneeOf } from '../reminders/work';
 import { halvesOf, type DayHalves } from './day-halves';
 import { findType, stateCategory } from './method-model';
+import type { TaskPause } from './task-pauses';
 import { computeWbsRollups } from './wbs-rollup';
 import { buildWbsTree } from './wbs-tree';
 import { calendarFor, normalizeName, type WorkcalCalendars } from './workcal-resolve';
@@ -27,6 +28,8 @@ export interface TeamTask {
   /** Terminée ou annulée : dessinée, jamais comptée. */
   closed: boolean;
   halves?: DayHalves | undefined;
+  /** Arrêts (D-1555) : la personne n'y est pas prise par cette tâche. */
+  pauses?: readonly TaskPause[] | undefined;
 }
 export interface TeamDay {
   iso: string;
@@ -62,7 +65,7 @@ export function planTasks(def: MethodDefinition, planned: readonly Item[], shown
     if (!findType(def, item.typeKey)?.roles?.assignee || rollups.byId.get(item.id)?.dates) continue;
     const span = planningSpan(def, item);
     const category = stateCategory(def, item.typeKey, item.state);
-    if (span) tasks.push({ id: item.id, person: assigneeOf(def, item), ...span, halves: halvesOf(item), closed: category === 'done' || category === 'cancelled', item });
+    if (span) tasks.push({ id: item.id, person: assigneeOf(def, item), ...span, halves: halvesOf(item), pauses: item.pauses, closed: category === 'done' || category === 'cancelled', item });
     else undated++;
   }
   return { tasks, undated };
@@ -105,7 +108,7 @@ function row<T extends TeamTask>(person: string | null, isos: readonly string[],
   });
   /** Tâches ouvertes le matin (`start` : sans celles qui commencent l'après-midi), ou l'après-midi (`end` : sans celles qui finissent à midi). */
   const open = (iso: string, edge: 'start' | 'end'): number =>
-    shown.filter((t) => !t.closed && t.start <= iso && iso <= t.end && !(t[edge] === iso && t.halves?.[edge] && !(t.start === t.end && t.halves.start && t.halves.end))).length;
+    shown.filter((t) => !t.closed && t.start <= iso && iso <= t.end && !t.pauses?.some((p) => p.from <= iso && iso <= p.to) && !(t[edge] === iso && t.halves?.[edge] && !(t.start === t.end && t.halves.start && t.halves.end))).length;
   const days = isos.map((iso): TeamDay => {
     const mine = workParts(own, iso);
     const theirs = workParts(team, iso);

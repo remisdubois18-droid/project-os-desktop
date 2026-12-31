@@ -113,7 +113,7 @@ Quand vous changez d’affichage, vous restez à la même période.
 | Ce que vous voyez | Ce que cela veut dire |
 |---|---|
 | Une pastille | Un élément, au jour de son échéance. Le trait à gauche a la couleur de son type, donnée par la légende en haut. |
-| Une barre sur plusieurs jours | Un élément, de son début à son échéance. La pastille est au bout. |
+| Une barre sur plusieurs jours | Un élément, de son début à son échéance |
 | Le mot **Jalon** | Un jalon, par exemple une mise en production |
 | Du rouge et une main | Un élément bloqué, même s’il est aussi en retard |
 | Du jaune | Un retard, avec son nombre de jours |
@@ -201,7 +201,8 @@ Cliquez alors **Repousser les suivantes** :
 
 Le Gantt montre ce qui s’enchaîne et ce qui décide de la date de fin. Vous y changez les dates, les durées et les liens.
 
-Pour l’ouvrir, cliquez **Gantt**, en haut à droite du Planning. Il s’ouvre sur aujourd’hui.
+Pour l’ouvrir, cliquez **Gantt**, en haut à droite du Planning. Il s’ouvre sur aujourd’hui. Si toutes les tâches sont
+à venir, il commence à la première.
 Un tableau donne une ligne par élément. À droite, des barres montrent les dates.
 
 ![Un Gantt : tâches liées, chemin critique, retard, marges et jalon](images/img-gantt.webp)
@@ -258,8 +259,8 @@ C’est la façon la plus rapide de corriger une date.
 | Les initiales | Vous choisissez la personne en charge. |
 | **Prédécesseurs** | Les tâches attendues changent (voir « Taper les prédécesseurs », plus bas). |
 
-Une colonne manque, par exemple **Durée** ou **%** ? Tirez vers la droite le trait entre le tableau et les barres.
-Au clavier, placez-vous sur ce trait, puis utilisez **←** et **→**.
+Une colonne manque, par exemple **Durée** ou **%** ? Cochez-la dans **Colonnes…**, au-dessus du tableau. Si vous n’avez encore choisi aucune
+colonne, vous pouvez aussi tirer vers la droite le trait entre le tableau et les barres. Au clavier, placez-vous sur ce trait, puis utilisez **←** et **→**.
 
 Cliquez le titre d’une ligne pour ouvrir la fiche.
 
@@ -280,7 +281,8 @@ Le planning se compte en demi-journées. Dans la colonne **Durée**, tapez par e
 | `1,5` ou `12 h` | un jour et demi |
 | `5 h` | un jour : une demi-journée vaut 4 heures, le reste est arrondi au-dessus |
 
-Une tâche qui attend une matinée de travail commence alors l’après-midi du même jour, au lieu du lendemain.
+Une tâche qui attend une matinée de travail peut alors commencer l’après-midi du même jour, au lieu du lendemain. Pour l’avancer, cliquez sur
+**Recalculer le planning…**, puis choisissez **Les avancer aussi** ([plus bas](#recalculer-le-planning)).
 
 - Sur le diagramme, la barre est à moitié vide du côté libre. Dans le tableau, passez la souris sur une date : **Commence l’après-midi** ou **Finit à midi** s’affiche.
 - Pour choisir vous-même, ouvrez la fiche, puis **Imposer une date…** : cochez **Commence l’après-midi** ou **Finit à midi**.
@@ -290,11 +292,32 @@ Une tâche qui attend une matinée de travail commence alors l’après-midi du 
 - Le décalage d’un lien reste en jours entiers.
 - La charge compte la demi-journée. Le budget, la frise et les références restent en jours.
 
+### Interrompre une tâche, puis la reprendre
+
+Une tâche s’arrête parfois quelques jours : une livraison qui manque, une équipe appelée ailleurs. Vous n’avez pas à la couper en deux.
+
+1. Sous le diagramme, sur la ligne de la tâche, choisissez **Avancement**, puis **Interrompre la tâche…**.
+   Dans la fiche, le même bouton est sous **Dates imposées**.
+2. Donnez le jour de l’arrêt (**Arrêt le**) et le jour de la reprise (**Reprise le**). Le premier n’est plus travaillé, le second l’est de nouveau.
+3. Lisez la nouvelle fin, écrite sous les dates, puis choisissez **Interrompre**.
+
+La quantité de travail reste la même : la fin recule d’autant de jours de travail. Les tâches qui suivent sont repoussées si elles ne tiennent plus.
+**Annuler** remet tout comme avant.
+
+- Sur le diagramme, la barre est interrompue pendant l’arrêt. Sous le diagramme, les dates de l’arrêt sont écrites à côté de la fin.
+- La charge ne compte rien pendant l’arrêt : le travail se répartit sur les autres jours.
+- L’interruption garde ses dates. Si vous déplacez la tâche au-delà, elle n’a plus d’effet. Si vous revenez, elle compte de nouveau.
+- Pour changer les dates ou retirer l’interruption, choisissez **Interruption…** au même endroit. Retirée, la fin revient.
+- Une interruption se compte en journées entières. Une tâche en accepte dix au plus.
+- Vous ne savez pas encore quand la tâche reprendra ? Donnez une date probable, puis changez-la.
+- Une tâche qui a des sous-tâches ne s’interrompt pas : interrompez la sous-tâche concernée.
+- La frise, le calendrier, le plan de l’équipe et le Gantt imprimé montrent la barre d’un seul tenant.
+
 ### Déplacer une barre
 
 - **À la souris** : glissez la barre pour la déplacer. Tirez son bord droit pour l’allonger ou la raccourcir.
 - **Au clavier**, sur un élément de la liste sous le diagramme : **Alt + →** ou **Alt + ←** le déplace d’un jour de travail.
-  **Alt + Maj + →** ou **Alt + Maj + ←** l’allonge ou le raccourcit d’un jour.
+  **Alt + Maj + →** ou **Alt + Maj + ←** l’allonge ou le raccourcit d’un jour. **Alt + ↑** ou **Alt + ↓** monte ou descend sa ligne.
 
 La barre se pose toujours sur un jour de travail de la personne en charge, sinon de l’équipe.
 Une phrase confirme les nouvelles dates. **Annuler**, en bas du diagramme, remet les anciennes. **Rétablir** refait ce que vous venez d’annuler.
@@ -322,7 +345,7 @@ Les lignes du tableau se rangent comme vous voulez. L’ordre est le même pour 
 1. Tirez le nom d’une tâche avec la souris.
 2. Déposez-le entre deux lignes, là où un trait apparaît. Déposé sur une ligne, il en devient un sous-élément.
 
-Sans la souris, cochez la case devant le nom : quatre boutons montent la ligne, la descendent, la mettent sous celle du dessus ou la remontent d’un
+Sans la souris, utilisez **Alt + ↑** et **Alt + ↓** dans la liste sous le diagramme. Ou cochez la case devant le nom : quatre boutons montent la ligne, la descendent, la mettent sous celle du dessus ou la remontent d’un
 niveau. Un parent emmène ses sous-éléments. **Annuler** remet tout en place.
 
 ### Relier deux tâches
@@ -671,8 +694,9 @@ Vous pouvez envoyer le planning à une personne qui utilise Microsoft Project, p
 |---|---|
 | Les tâches qui ont des dates et leurs sous-éléments | Les éléments sans date |
 | Les liens, avec leur type et leur décalage | Les liens vers un autre projet |
-| La personne en charge | Les absences et la charge de chacun |
+| La personne en charge et, si la charge est partagée, les autres avec leur part | Les absences de chacun |
 | Les tâches qui commencent l’après-midi ou finissent à midi | Les heures exactes |
+| Les interruptions posées dans Project OS | Une tâche fractionnée dans Microsoft Project : elle revient d’un seul tenant |
 | Les jours fériés, les fermetures et les jours de travail de l’équipe | Les jours travaillés à moitié : comptés entiers |
 | L’avancement réel, les contraintes et les dates limites | Les coûts |
 | Les dates de la référence choisie | Les autres références |
@@ -860,6 +884,18 @@ Le tableau **Versions** compare la **Date visée** à la **Fin prévue**. La fin
 
 L’écran dit aussi ce qui a été ajouté ou retiré en cours de route, dans le sprint en cours et dans chaque version. **Comment c’est calculé** donne le détail.
 
+### Voir si une version avance assez vite
+
+Sous le tableau **Versions**, dépliez **Travail fait et prévu, au fil des jours**. Choisissez la version s’il y en a plusieurs.
+
+- **Prévu**, en pointillé, monte quand du travail est ajouté à la version. Il descend quand on en retire ou qu’on en annule.
+- **Fait** monte quand un élément est terminé. La version est finie quand les deux courbes se rejoignent.
+- Si **Prévu** monte aussi vite que **Fait**, la fin ne se rapproche pas : retirez du travail ou changez la date.
+
+![La courbe du travail fait et du travail prévu d’une version](images/d1550-courbe.webp)
+
+La courbe part de la création de la version. Elle compte les points d’aujourd’hui et laisse de côté les éléments sans points. Elle paraît le lendemain de la création.
+
 ### Clore un sprint
 
 1. Dans **Totaux par sprint**, cliquez **Clore…** sur la ligne du sprint.
@@ -922,6 +958,9 @@ Dépliez **Éléments de…** pour voir le détail. Livrer une version reste vot
   Si la courbe reste au-dessus, le sprint prend du retard.
 - **Vélocité** : les points faits dans chaque sprint terminé, et la moyenne des derniers. Elle aide à prévoir le sprint suivant.
 
+- **Créés et terminés par mois**, à déplier tout en bas : ce qui entre et ce qui sort, sur douze mois au plus.
+  **Éléments comptés** permet de ne regarder que les anomalies, par exemple. S’il s’en crée plus qu’il ne s’en termine, le retard grandit.
+
 Le sprint en cours est choisi au départ. **Sprint du burndown** permet d’en prendre un autre.
 
 **À savoir :**
@@ -937,7 +976,7 @@ Le sprint en cours est choisi au départ. **Sprint du burndown** permet d’en p
 Pour vos propres méthodes, ce réglage se fait une fois, dans le Studio (voir le [chapitre 3](03-methodes-studio.md)).
 
 1. Ouvrez un brouillon de la méthode, puis **Réglages avancés**.
-2. Dans l’onglet **Types d’éléments**, dépliez **Suivi agile (sprints et points)**.
+2. Dans l’onglet **Types d’éléments**, dépliez en bas **Ajouts prêts à l’emploi et réglages des modules**, puis **Suivi agile (sprints et points)**.
 3. Choisissez le type qui représente le sprint. Il lui faut un début, une fin et des statuts.
 4. Choisissez le type qui porte les points, son champ de points et le champ qui le relie au sprint.
 5. Vérifiez l’unité et le nombre de sprints de la moyenne. Les valeurs proposées sont des exemples.

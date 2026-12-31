@@ -255,6 +255,7 @@ export function DayPlan({ work, whole, everything, attended, day: data, people, 
           steps={steps}
           placing={placing}
           work={workHours(chosen.hours, length)}
+          length={length}
           off={work.daysOff?.includes(today) ? 'day' : (work.halfOff ?? null)}
           focusLine={focusLine}
           onWorkHours={() => setSizing(true)}
@@ -300,7 +301,7 @@ export function DayPlan({ work, whole, everything, attended, day: data, people, 
           }}
         />
       )}
-      {moving && <DayDialog title="Quel jour ?" subject={moving.title} from={today} confirm="Placer ce jour-là" onPick={(day) => {
+      {moving && <DayDialog title="Quel jour ?" subject={moving.title} from={today} off={work.offAhead} confirm="Placer ce jour-là" onPick={(day) => {
             focusNeighbourRow(from.current, MENU);
             planFor(moving, day);
           }} onClose={() => setMoving(null)} />}

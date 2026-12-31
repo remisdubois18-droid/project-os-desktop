@@ -15,7 +15,7 @@ import { RETENTION_RULES } from './rules';
 import { monthsText, OLD_DATA_WORDS, type OldDataKind } from './old-data';
 
 /** Ce que l'Espace de travail garde vraiment : une ligne de la fiche n'y est que si la donnée existe. */
-export const REGISTER_DATA = ['times', 'skills', 'rates', 'absences', 'participants', 'recordings', 'stakeholders', 'suppliers', 'guests', 'trainees', 'answers', 'sends', 'assistant'] as const;
+export const REGISTER_DATA = ['times', 'skills', 'rates', 'absences', 'participants', 'recordings', 'stakeholders', 'suppliers', 'guests', 'trainees', 'siteLog', 'requesters', 'answers', 'sends', 'assistant'] as const;
 export type RegisterData = (typeof REGISTER_DATA)[number];
 
 export interface RegisterFacts {
@@ -68,6 +68,8 @@ function people(f: RegisterFacts): string[][] {
     d.suppliers && ['Contacts des fournisseurs', 'Nom, téléphone, courriel, adresse, notes'],
     d.guests && ['Invités à un événement', 'Nom, organisation, courriel, accompagnants, réponse et venue'],
     d.trainees && ['Personnes inscrites à une formation', 'Nom, session, présence, courriel de convocation s’il est saisi'],
+    d.siteLog && ['Personnes citées dans un journal de chantier', 'Incidents notés, dont les accidents et les vols, et photos'],
+    d.requesters && ['Demandeurs et commanditaires du portefeuille', 'Nom, service, demande et suite donnée'],
     d.answers && ['Personnes qui ont répondu à un formulaire ou à un sondage', 'Nom s’il est demandé, réponses, fichiers joints'],
     d.sends && ['Personnes à qui un courriel ou une invitation a été envoyé', 'Adresse, objet et date de l’envoi'],
     ['Personnes qui utilisent Project OS', joined(['Nom', 'ce qu’elles ont fait et quand, dans le Journal', d.assistant && 'questions posées à l’assistant et réponses'])],
@@ -161,7 +163,12 @@ export function registerBlocks(f: RegisterFacts): RegisterBlock[] {
 
     heading('Personnes et données'),
     { kind: 'table', columns: ['Personnes', 'Données'], rows: people(f) },
-    field('Données sensibles', 'aucune n’est demandée. Un texte libre peut en contenir, sur la santé par exemple [consigne donnée aux personnes qui écrivent].'),
+    field(
+      'Données sensibles',
+      d.siteLog
+        ? 'le journal de chantier demande les incidents. Un accident touche à la santé, un vol à une infraction [consigne donnée : ni nom, ni blessure]. Un autre texte libre peut aussi en contenir [consigne donnée aux personnes qui écrivent].'
+        : 'aucune n’est demandée. Un texte libre peut en contenir, sur la santé par exemple [consigne donnée aux personnes qui écrivent].',
+    ),
 
     heading('Qui peut lire les données'),
     bullet('Les personnes qui ouvrent l’Espace de travail sur leur ordinateur.'),

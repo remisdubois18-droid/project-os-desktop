@@ -11,7 +11,7 @@
  * valorisé (BAO-4) ; aucune méthode de l'API ni aucun écran ne l'expose.
  */
 import type { ResourcesApi } from '../../../core/contracts/api';
-import { PROJECT_RATES_SERVICE, type ProjectRatesPort, RESOURCE_ASSIGNMENTS_SERVICE, RESOURCE_CAPACITIES_SERVICE, RESOURCE_RATES_SERVICE, RESOURCES_PEOPLE_SERVICE, type ResourceAssignmentsSource, type ResourceCapacitiesSource, type ResourceRatesSource, type ResourcesPeoplePort } from '../../../core/resources';
+import { ITEM_SHARES_SERVICE, type ItemSharesPort, PROJECT_RATES_SERVICE, type ProjectRatesPort, RESOURCE_ASSIGNMENTS_SERVICE, RESOURCE_CAPACITIES_SERVICE, RESOURCE_RATES_SERVICE, RESOURCES_PEOPLE_SERVICE, type ResourceAssignmentsSource, type ResourceCapacitiesSource, type ResourceRatesSource, type ResourcesPeoplePort } from '../../../core/resources';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import type { WorkspaceSession } from '../../workspace/session';
 import { resourcesMigrations } from './migrations';
@@ -49,6 +49,10 @@ export const resourcesModule: BackendModule = {
   onSessionOpen(session) {
     session.service<ResourceAssignmentsSource>(RESOURCE_ASSIGNMENTS_SERVICE, (s) => ({
       forProject: (projectId) => service(s).workloadAssignments(projectId),
+    }));
+    session.service<ItemSharesPort>(ITEM_SHARES_SERVICE, (s) => ({
+      set: (projectId, wanted, correlationId) => service(s).shareOut(projectId, wanted, correlationId),
+      undo: (projectId, changes, correlationId) => service(s).undoShares(projectId, changes, correlationId),
     }));
     session.service<ResourceRatesSource>(RESOURCE_RATES_SERVICE, (s) => ({ stored: (projectId) => service(s).storedRates(projectId) }));
     session.service<ProjectRatesPort>(PROJECT_RATES_SERVICE, (s) => ({ missing: (projectId, known) => service(s).listedRates(projectId, known), keep: (projectId) => service(s).keepRates(projectId) }));

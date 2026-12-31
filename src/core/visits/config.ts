@@ -24,7 +24,7 @@ export const ReservesConfigSchema = z.strictObject({
   photosField: keySchema.optional(),
   /** Visite où la réserve a été vue. */
   visitField: keySchema.optional(),
-  /** Jour de la levée, écrit par « Lever… ». */
+  /** Jour de la levée, choisi dans « Lever… » ou posé avec le statut (`lifted.ts`). */
   liftedField: keySchema.optional(),
 });
 

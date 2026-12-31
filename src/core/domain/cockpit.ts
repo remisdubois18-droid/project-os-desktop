@@ -18,7 +18,7 @@ import { formatAmount, roundAmount } from '../finance/format';
 import { otherUnitEstimatesText, otherUnitText, timesheetMeasures, unknownRemainingText, type TimesheetMeasuresInput } from '../timesheets';
 import { computeWbsRollups, WBS_NO_LOAD_TEXT } from './wbs-rollup';
 import { buildWbsTree } from './wbs-tree';
-import { dueOr, type BoardMarks } from './work-due';
+import { dueOr, hasDueRule, type BoardMarks } from './work-due';
 
 export interface CockpitEntry {
   id: string;
@@ -165,6 +165,19 @@ export function typeProgress(def: MethodDefinition, items: readonly Item[], excl
     .filter(progressTypeFilter(def))
     .map((t) => progressOfType(t.key, t.pluralLabel, live.filter((i) => i.typeKey === t.key).map(category)))
     .filter((p) => p.total > 0);
+}
+
+/**
+ * Éléments ouverts, terminés et en retard écrits dans un document (D-1494). Les trois nombres portent sur les mêmes éléments : ceux de
+ * l'avancement, et ceux dont le type a une échéance. Un risque en retard est donc aussi un élément ouvert, et il n'y a jamais plus de retards
+ * que d'éléments ouverts. `excluded` : éditions hors de l'avancement, et le document en train d'être produit.
+ */
+export function itemCounts(def: MethodDefinition, items: readonly Item[], today: string, excluded: ReadonlySet<string> = NO_EXCLUSION): { open: number; done: number; overdue: number } {
+  const followed = progressTypeFilter(def);
+  const types = new Set(def.objectTypes.filter((t) => followed(t) || hasDueRule(def, t)).map((t) => t.key));
+  const live = items.filter((i) => !i.deletedAt && !excluded.has(i.id) && types.has(i.typeKey));
+  const { open, done } = progressOfType('', '', live.map((i) => findState(findWorkflow(def, i.typeKey), i.state)?.category ?? null));
+  return { open, done, overdue: openDue(def, live).filter((e) => e.date < today).length };
 }
 
 /**

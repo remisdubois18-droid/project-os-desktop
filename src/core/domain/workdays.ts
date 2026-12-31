@@ -8,7 +8,7 @@
  * alerte (`countWorkdays`, `workdaysLeft`) et 0,5 pour la charge (`workWeight`, `workWeightBetween`, D-136 Q6).
  *
  * Priorité d'un jour, par demi-journée : « travaillé quand même » > fermé ou férié > rythme (Q1 : les fermetures valent pour tous
- * sauf jour noté travaillé). Aucune fonction ne déplace une date (D-112 (7)).
+ * sauf jour noté travaillé) ; l'arrêt d'une tâche passe avant tout, pour elle seule (`paused`, D-1555). Aucune fonction ne déplace une date (D-112 (7)).
  *
  * Étapes bornées par construction : toute date est entre 2000-01-01 et 2999-12-31 (au plus 365 243 jours parcourus, une seule fois par calendrier).
  */
@@ -106,6 +106,10 @@ export interface WorkCalendar {
   readonly holidays: ((year: number) => ReadonlySet<number>) | null;
   /** Calendrier compté en demi-journées (`day-halves.ts`) : chaque jour de celui-ci y tient deux places. Jamais lu hors du calcul des dates. */
   readonly halfOf?: WorkCalendar;
+  /** Jours où une tâche précise est arrêtée (`task-pauses.ts`) : fermés avant toute autre règle, même « travaillés quand même ». */
+  readonly paused?: readonly { readonly from: number; readonly to: number }[];
+  /** Le même calendrier sans ces arrêts. */
+  readonly pausedOf?: WorkCalendar;
 }
 
 /** Date civile en numéro de jour, ou `RangeError` (forme, existence, 2000 à 2999). */
@@ -204,6 +208,7 @@ export function createWorkCalendar(input: WorkCalendarInput): WorkCalendar {
 /** Masque des demi-journées travaillées (matin = 1, après-midi = 2). */
 function maskAt(cal: WorkCalendar, day: number): number {
   if (cal.halfOf) return maskAt(cal.halfOf, MIN_DAY + Math.floor((day - MIN_DAY) / 2)) === 0 ? 0 : 3;
+  if (cal.paused) for (const p of cal.paused) if (day >= p.from && day <= p.to) return 0;
   // Rythme en vigueur ce jour-là (CAL-r) : la dernière période commencée au plus tard ce jour, sinon le rythme de base.
   let weeks = cal.weeks;
   let anchor = cal.anchor;

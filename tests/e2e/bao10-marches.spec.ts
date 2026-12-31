@@ -144,7 +144,7 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   await expect(card.locator('[data-procurement="pieces-marche"] tr', { hasText: 'Facture de pièces' })).toContainText('Payée le 02/11/2026');
   await expect(card.locator('[data-procurement="pieces-marche"] tr', { hasText: 'Commande de pièces' })).not.toContainText('Payée');
   const alerts = page.locator('[data-procurement="alertes"]');
-  await expect(alerts).toContainText(/consommé 950,00\s€, soit 95\s% du plafond \(seuil d’alerte\s: 90\s%\)/);
+  await expect(alerts).toContainText(/consommé 950,00\s€, soit 95\s% du plafond \(seuil d’alerte\s: 90\s%\)/i);
   await expect(alerts).not.toContainText('sans commande');
   await shot(page, 'bao10-01-onglet');
 

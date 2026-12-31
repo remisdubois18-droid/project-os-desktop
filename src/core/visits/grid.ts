@@ -2,6 +2,8 @@
  * Points contrôlés pendant une visite (D-1077). La grille s'écrit en toutes lettres dans les constats de la visite, sous un titre : elle se lit
  * dans la fiche, un export ou un document, sans l'écran qui la remplit. Le reste des constats n'est jamais touché.
  */
+import { plural } from '../domain/text';
+
 export const POINT_STATES = ['ok', 'ko', 'na', 'todo'] as const;
 export type PointState = (typeof POINT_STATES)[number];
 export const POINT_WORDS: Record<PointState, string> = { ok: 'Conforme', ko: 'Non conforme', na: 'Sans objet', todo: 'À contrôler' };
@@ -90,6 +92,15 @@ export function pointsProblem(added: readonly GridPoint[], known: readonly GridP
   if (long) return `Un point tient en ${GRID_POINT_CHARS} caractères au plus. À raccourcir : « ${long.text.slice(0, 60)}… »`;
   if (added.length > 0 && known.length + added.length > GRID_POINTS_MAX) return `Une grille tient ${GRID_POINTS_MAX} points au plus : il y en aurait ${known.length + added.length}.`;
   return null;
+}
+
+/** « 2 points contrôlés sur 4, dont 1 non conforme » : un point encore à voir ne compte pas comme contrôlé (D-1504). */
+export function gridWords(points: readonly GridPoint[]): string {
+  const seen = points.length - countPoints(points, 'todo');
+  const wrong = countPoints(points, 'ko');
+  const all = seen === points.length ? '' : ` sur ${points.length}`;
+  if (seen === 0) return `Aucun point contrôlé${all}`;
+  return `${plural(seen, 'point contrôlé', 'points contrôlés')}${all}, ${wrong === 0 ? 'aucun non conforme' : `dont ${plural(wrong, 'non conforme', 'non conformes')}`}`;
 }
 
 export const countPoints = (points: readonly GridPoint[], state: PointState): number => points.filter((p) => p.state === state).length;

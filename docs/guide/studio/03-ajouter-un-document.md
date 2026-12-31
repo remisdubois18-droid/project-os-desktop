@@ -21,6 +21,7 @@
 |---|---|
 | **Catégorie** | Ranger les documents. Créez vos catégories plus bas, sous **Catégories de documents**. |
 | **Type d’élément** | Choisir le type du document dans le projet. Ce réglage apparaît si la méthode a plusieurs types. |
+| **Dans le projet** | Demander le document dès le départ, ou seulement si une règle l’ajoute. |
 | **Création dans le projet** | Laisser une personne créer le document, ou le créer d’office. |
 | **Modèle de document** | Proposer un modèle déjà prêt. Enregistrez d’abord le brouillon. |
 | **Preuve exigée au jalon** | Choisir ce qui prouve que le document est fourni. |
@@ -47,7 +48,7 @@ Dans **Création dans le projet**, choisissez :
 | **D’office, au début de l’étape** | Le document est créé quand l’étape commence. |
 | **D’office, quand il devient obligatoire** | Le document est créé quand une règle de la méthode le rend obligatoire. Ce choix n’est proposé que pour un document facultatif. |
 
-Une réunion a le même réglage. Elle a aussi une **Date proposée** : le nombre de jours de travail après sa création.
+Une réunion a le même réglage. Créée d’office, elle a aussi une **Date proposée** : le nombre de jours de travail après sa création.
 
 ## Ce que voit le projet
 

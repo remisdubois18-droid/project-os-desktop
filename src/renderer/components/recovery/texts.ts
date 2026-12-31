@@ -1,6 +1,6 @@
 import { formatDayOf } from '../dates';
 
-/** Phrases de la clé de secours (D-485, questions 4 et 6), communes à la création de l'espace, au Coffre à mots de passe, à l'ouverture et à la restauration. */
+/** Phrases de la clé de secours (D-485, questions 4 et 6), communes à la création de l'espace, à « Protection et mots de passe », à l'ouverture et à la restauration. */
 
 /** Ce que la personne doit avoir compris, en trois phrases. */
 export const RECOVERY_UNDERSTAND = [

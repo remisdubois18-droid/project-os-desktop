@@ -11,6 +11,7 @@ import type { MethodVersionSummary } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { compareSemver } from '../domain/semver';
 import { normalizeLabel, plural } from '../domain/text';
+import { pushTo } from '../domain/grouping';
 import type { MethodLibraryEntry } from '../methods/library';
 import { isLibraryKey, latestLibraryEntry, libraryEntry, libraryEntryState, matchesLibrary, type LibraryEntryState } from './library';
 
@@ -239,7 +240,7 @@ function describedVersion(versions: readonly MethodVersionSummary[]): MethodVers
 
 function byKey(methods: readonly MethodVersionSummary[]): Map<string, MethodVersionSummary[]> {
   const out = new Map<string, MethodVersionSummary[]>();
-  for (const m of methods) out.set(m.key, [...(out.get(m.key) ?? []), m]);
+  for (const m of methods) pushTo(out, m.key, m);
   return out;
 }
 

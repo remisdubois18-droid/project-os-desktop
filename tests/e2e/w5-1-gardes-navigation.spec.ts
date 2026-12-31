@@ -32,8 +32,8 @@ test('changer d’écran avec une saisie non enregistrée : fenêtre de l’appl
   await page.getByRole('dialog', { name: /Nouveau projet/ }).getByRole('button', { name: 'Créer le projet' }).click();
   await ongletProjet(page, 'Fiche projet');
   const nom = page.getByLabel('Nom du projet');
-  await nom.fill('Nom non enregistré');
-  await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
+  // La fiche s'enregistre champ par champ (D-1513) : seule une saisie à corriger, comme un nom vide, reste à enregistrer.
+  await nom.fill('');
 
   // D-348 : le départ vers « Ma journée » (barre des parties), où « Mon travail » est l'écran d'arrivée.
   const menu = page.getByRole('navigation', { name: 'Parties de l’application' }).getByRole('button', { name: 'Ma journée', exact: true });
@@ -49,14 +49,14 @@ test('changer d’écran avec une saisie non enregistrée : fenêtre de l’appl
   // Échap = continuer : l'écran et la saisie restent.
   await page.keyboard.press('Escape');
   await expect(FENETRE).toBeHidden();
-  await expect(nom).toHaveValue('Nom non enregistré');
+  await expect(nom).toHaveValue('');
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toHaveCount(0);
 
   // « Continuer la saisie » : idem.
   await menu.click();
   await FENETRE.getByRole('button', { name: 'Continuer la saisie' }).click();
   await expect(FENETRE).toBeHidden();
-  await expect(nom).toHaveValue('Nom non enregistré');
+  await expect(nom).toHaveValue('');
 
   // « Quitter sans enregistrer » : on part, rien n'est gardé.
   await menu.click();
@@ -64,7 +64,7 @@ test('changer d’écran avec une saisie non enregistrée : fenêtre de l’appl
   const travail = page.getByRole('heading', { name: 'Mon travail', exact: true });
   await expect(travail).toBeVisible();
 
-  // « Enregistrer et quitter » (D-1298) : un nom vide garde sur la fiche ; un nom écrit est enregistré, puis on part.
+  // « Enregistrer et quitter » (D-1298) : un nom vide garde sur la fiche.
   await ouvrirProjet(page, 'Projet gardé');
   await ongletProjet(page, 'Fiche projet');
   await expect(nom).toHaveValue('Projet gardé');
@@ -74,9 +74,9 @@ test('changer d’écran avec une saisie non enregistrée : fenêtre de l’appl
   await expect(FENETRE).toBeHidden();
   await expect(travail).toHaveCount(0);
   await expect(nom).toBeFocused();
+  // Un nom écrit s'enregistre seul : on part sans question.
   await nom.fill('Projet renommé');
   await menu.click();
-  await FENETRE.getByRole('button', { name: 'Enregistrer et quitter' }).click();
   await expect(travail).toBeVisible();
   await ouvrirProjet(page, 'Projet renommé');
   await ongletProjet(page, 'Fiche projet');

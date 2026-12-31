@@ -26,6 +26,8 @@ export interface HealthInput {
   locked: boolean;
   lastOkAt: string | null;
   lastError: { at: string; message: string } | null;
+  /** Geste propre à cette erreur (agenda supprimé, fermé, trop plein) ; `null` : le conseil ordinaire. */
+  lost?: string | null;
   endsAt: string | null;
   /** Fin du mot de passe ou du jeton, saisie par la personne. */
   endsOn: string | null;
@@ -34,6 +36,14 @@ export interface HealthInput {
 
 /** Les serveurs de messagerie et certains services disent le refus sans code HTTP. */
 const ACCESS_REFUSED = /identification|identifiant|mot de passe|accès refusé|a refusé/i;
+
+/** Agenda qui ne se lira plus sans un geste de la personne (D-1486), d'après l'erreur gardée ; `null` : autre chose. Un partage peut être rendu : il reste relu. */
+export function lostAgenda(message: string): string | null {
+  if (/(?:^Trop d’événements dans cette période)|la liste est trop longue/.test(message)) return 'Trop d’événements à lire : réduisez la période dans les réglages de l’agenda.';
+  if (/n’existe plus, ou ne vous est plus ouvert|cette adresse n’existe pas sur « |(?:^Aucun agenda trouvé sur « )|introuvable (chez Google|dans Microsoft Graph)/.test(message)) return 'Agenda supprimé ou plus partagé : demandez-le à nouveau, ou choisissez-en un autre.';
+  if (/accès refusé par le serveur \(403\)|: (Google|Microsoft Graph) a refusé|cette API n’est pas activée/.test(message)) return 'Lecture refusée : demandez à nouveau l’accès à cet agenda.';
+  return null;
+}
 
 /** L'erreur dit-elle que le service ne répond pas ou refuse l'accès ? Sinon, elle parle du geste (accord à redonner, envoi déjà parti…). */
 export const speaksOfConnection = (message: string): boolean =>
@@ -50,7 +60,7 @@ function failureTodo(message: string): string {
 export function healthOf(p: HealthInput): { state: HealthState; todo: string | null } {
   if (p.locked) return { state: 'locked', todo: 'Déverrouillez le coffre à mots de passe.' };
   if (p.blocked) return { state: 'blocked', todo: p.blocked };
-  if (p.lastError && (!p.lastOkAt || p.lastError.at > p.lastOkAt)) return { state: 'failed', todo: failureTodo(p.lastError.message) };
+  if (p.lastError && (!p.lastOkAt || p.lastError.at > p.lastOkAt)) return { state: 'failed', todo: p.lost ?? failureTodo(p.lastError.message) };
   const today = toIsoDate(new Date(p.now));
   if (p.endsOn && p.endsOn <= addDays(today, SOON_DAYS.typed)) return { state: 'soon', todo: p.endsOn < today ? `Le jeton ou le mot de passe devait finir le ${formatDateFr(p.endsOn)} : remplacez-le.` : `Remplacez le jeton ou le mot de passe avant le ${formatDateFr(p.endsOn)}.` };
   const told = p.endsAt ? toIsoDate(new Date(p.endsAt)) : null;

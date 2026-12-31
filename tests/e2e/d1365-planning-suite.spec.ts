@@ -172,5 +172,11 @@ test('jours de travail du projet : sa semaine compte dans ses durées, et il peu
   fenetre = await regler();
   await fenetre.getByRole('button', { name: 'Suivre de nouveau l’équipe' }).click();
   await expect(tableau.getByRole('button', { name: duree(trier.ref, '6 j') })).toBeVisible();
+  // L'avis des jours perdus commence sous les boutons du haut, jamais derrière (PN-08).
+  const avis = page.getByTestId('workdays-lost').locator('.banner');
+  await expect(avis).toContainText('1 tâche perd');
+  await shot(page, 'd1367-jours-perdus');
+  const [boutons, cadre] = [await page.locator('.gantt-switch-col').boundingBox(), await avis.boundingBox()];
+  expect(cadre!.y).toBeGreaterThanOrEqual(boutons!.y + boutons!.height);
   await app.close();
 });

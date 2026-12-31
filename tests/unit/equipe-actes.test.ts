@@ -942,10 +942,13 @@ describe('départ des règles (D-1206)', () => {
   it('chaque édition a son départ : la suivante ne change rien à ce que la précédente jugeait', () => {
     const s = trio();
     s.write('d-ana', start({ 'd-bo': 5 }, [2]));
-    expect(s.state().scopesBeforeStart()).toMatchObject({ isStarted: false, unstarted: [3] });
+    expect(s.state().scopesBeforeStart()).toMatchObject({ isStarted: false, unstarted: [3, 4] });
     expect([5, 6, 9].map((seq) => edition(s, site, seq))).toEqual([1, 2, 2]);
     s.write('d-ana', start({ 'd-bo': 8 }, [3]));
-    expect(s.state().scopesBeforeStart()).toMatchObject({ isStarted: true, unstarted: [] });
+    expect(s.state().scopesBeforeStart()).toMatchObject({ isStarted: false, unstarted: [4] });
     expect([5, 6, 8, 9].map((seq) => edition(s, site, seq))).toEqual([1, 2, 2, 3]);
+    s.write('d-ana', start({ 'd-bo': 11 }, [4]));
+    expect(s.state().scopesBeforeStart()).toMatchObject({ isStarted: true, unstarted: [] });
+    expect([5, 6, 8, 9, 11, 12].map((seq) => edition(s, site, seq))).toEqual([1, 2, 2, 3, 3, 4]);
   });
 });

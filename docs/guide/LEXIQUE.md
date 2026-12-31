@@ -132,12 +132,13 @@ et [chapitre 5](05-phases-jalons.md) pour la recette.
 |---|---|
 | **Livrable** | Un résultat que le projet doit remettre, puis faire valider. |
 | **Modèle de document** | Un fichier Word, tableur ou présentation que Project OS remplit avec les données du projet. |
+| **Abaque** | Une grille qui donne la charge d’un travail d’après sa taille et sa complexité. |
 | **Brouillon** | Une version que vous pouvez encore modifier. Elle n’est pas publiée. |
 | **Publier** | Rendre une version utilisable et la figer. Pour la modifier ensuite, on crée une nouvelle version. |
 | **Visa** | L’avis daté d’un relecteur sur un document. Un visa sert aussi à valider les temps passés. |
 | **Recette** | Les essais qui vérifient que ce qui est livré fonctionne. |
 | **Mise en production** | Le jour où ce qui est livré commence à servir vraiment. |
-| **Schéma** | Un dessin rangé avec les documents du projet : carte d’idées, procédure ou tableau blanc. |
+| **Schéma** | Un dessin rangé avec les documents du projet : carte d’idées, procédure, organigramme ou tableau blanc. |
 | **Tableau blanc** | Une page libre où poser des notes, des formes, des flèches et des images. |
 
 ## Les réunions et le suivi
@@ -207,7 +208,7 @@ En savoir plus : [chapitre 2](02-espace-sauvegarde.md), [chapitre 8](08-document
 | **Sauvegarde** | Une copie de l’Espace de travail, dans un fichier protégé par un mot de passe. Elle sert à retrouver vos projets après une panne. |
 | **Chiffré**, **en clair** | Un fichier chiffré demande un mot de passe pour être lu. Un fichier en clair se lit sans rien. |
 | **Clé de secours** | Une feuille de treize mots, à imprimer. Elle rouvre l’Espace de travail si vous oubliez le mot de passe. |
-| **Coffre à mots de passe** | L’endroit protégé où Project OS garde les mots de passe et les clés de vos services. |
+| **Coffre à mots de passe** | L’endroit protégé où Project OS garde les mots de passe et les clés de vos services. Il se règle dans **Paramètres**, **Protection et mots de passe**. |
 | **Dossier du projet** | Un dossier que vous donnez à un seul projet, dans sa **Fiche projet**. Ses documents s’y ouvrent sans Project OS. |
 | **Archive du projet** | Un fichier qui contient un projet et ses documents. Vous le remettez à quelqu’un pour qu’il le lise. |
 | **Historique** | La liste des changements d’un élément ou d’un projet : qui, quand et quoi. |

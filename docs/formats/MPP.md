@@ -124,8 +124,11 @@ volumineux (`TOO_LARGE`) ; mémoire (`MEMORY`) ; autre échec (`READ_FAILED`) ; 
 
 ## 5. Limites
 
-- Non importés : calendriers, coûts, références de base, champs personnalisés, sous-projets, détail des affectations
-  (quantités, profils). Prédécesseurs, types et décalages importés comme texte, pas comme liens.
+- Depuis D-1525 et D-1526, la passerelle rend aussi, par tâche, ses affectations (`assignments` : ressource, unités, travail) et
+  ses périodes travaillées (`worked`, seulement si la tâche est interrompue). Ces deux champs sont facultatifs dans l'enveloppe : un
+  composant préparé avant se lit toujours, sans ces informations. `npm run prepare:mpp` est à refaire avant l'installateur.
+  Échantillons ajoutés, épinglés de même et jamais versionnés : `mpp14splittask.mpp`, `mpp14resource.mpp`.
+- Non importés : calendriers, coûts, références de base, champs personnalisés, sous-projets, profils des affectations. Prédécesseurs, types et décalages importés comme texte, pas comme liens.
 - Durées en heures converties par MPXJ selon les heures par jour du projet (ce que Microsoft Project écrit en XML) ;
   décalages gardés dans leur unité (« +1 j », « +2,5 j écoulés »).
 - Recette Linux seulement, sur fichiers d'essai du projet MPXJ ; ni Microsoft Project ni Windows qualifiés ; fichiers

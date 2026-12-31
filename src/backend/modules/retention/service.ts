@@ -11,6 +11,7 @@
  * et le refus dit où est la copie.
  */
 import type { RetentionPreview, RetentionProject, RetentionReport, RetentionState } from '../../../core/contracts/api/retention';
+import { RECORDING_NOTICES_PORT, type RecordingNotices } from '../../../core/recordings/retention-notice';
 import type { RetentionMode, RetentionNotice } from '../../../core/retention';
 import { announcedSentence, blockOf, dueOn, effectiveEraseOn, isDue, mayErase, nextNotice, reminderDue, RETENTION_RULES, ruleSentence, withReminder, years as yearsText } from '../../../core/retention';
 import { AUTO_BACKUP_DIR } from '../../../core/backup/format';
@@ -111,7 +112,7 @@ export class RetentionService {
     return places && (places.open.some((d) => d.deviceId === places.here) ? 'shared' : 'no_access');
   }
 
-  /** Les projets clôturés ou archivés (et un projet rouvert encore gelé, que rien ne rend « à échéance ») sous une règle de `n` années (`null` : aucune), avec leur annonce telle qu'elle est notée. */
+  /** Les projets clôturés ou archivés (et un projet en cours gelé, que rien ne rend « à échéance ») sous une règle de `n` années (`null` : aucune), avec leur annonce telle qu'elle est notée. */
   private projects(n: number | null): Reviewed[] {
     const today = this.s.today();
     return this.s.db.all<ProjectRow>(projectsSql(this.s.db)).map((r) => {
@@ -265,7 +266,7 @@ export class RetentionService {
       // Les lignes du Journal du projet restent, sans contenu : leur jeton mène à la trace de l'effacement, qui nomme la copie.
       const erased = s.db.get<{ copy: string }>(
         `SELECT json_extract(t.data, '$.copy') AS copy FROM events t
-         WHERE t.action = 'project_purged' AND json_extract(t.data, '$.copy') IS NOT NULL
+         WHERE t.entity_kind = 'workspace' AND t.action = 'project_purged' AND json_extract(t.data, '$.copy') IS NOT NULL
            AND json_extract(t.data, '$.purgeId') = (SELECT json_extract(e.data, '$.purged') FROM events e WHERE e.project_id = ? ORDER BY e.seq DESC LIMIT 1)`,
         projectId,
       );
@@ -286,7 +287,7 @@ export class RetentionService {
     this.refuseInBatch();
     s.tx(() => {
       const project = this.target(projectId);
-      if (project.status === 'active') throw new PosError('VALIDATION', 'Un projet en cours n’est jamais concerné par la durée de conservation : il n’a pas besoin d’être gelé.');
+      // Un projet en cours se gèle aussi (D-1440) : ses enregistrements, eux, ont une durée.
       s.db.run(
         'INSERT INTO retention_holds (project_id, reason, held_at, held_by) VALUES (?, ?, ?, ?) ON CONFLICT (project_id) DO UPDATE SET reason = excluded.reason, held_at = excluded.held_at, held_by = excluded.held_by',
         projectId,
@@ -296,7 +297,7 @@ export class RetentionService {
       );
       s.db.run('DELETE FROM retention_announcements WHERE project_id = ?', projectId);
       // `projectId` dans les données : ce texte part avec le projet s'il est un jour effacé (D-379).
-      this.trace('retention.held', `Projet « ${project.name} » gelé : il ne sera pas effacé à l’échéance. Motif : ${reason}`, { projectId });
+      this.trace('retention.held', `Projet « ${project.name} » gelé : ni lui ni ses enregistrements ne seront effacés à l’échéance. Motif : ${reason}`, { projectId });
     });
     return this.state();
   }
@@ -307,6 +308,7 @@ export class RetentionService {
     s.tx(() => {
       const project = this.target(projectId);
       if (s.db.run('DELETE FROM retention_holds WHERE project_id = ?', projectId).changes > 0) {
+        s.service<RecordingNotices>(RECORDING_NOTICES_PORT, () => ({ restart: () => undefined })).restart();
         this.trace('retention.released', `Projet « ${project.name} » dégelé : la durée de conservation s’applique de nouveau`, { projectId });
       }
     });

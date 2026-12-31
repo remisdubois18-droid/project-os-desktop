@@ -627,6 +627,13 @@ export const coreMigrations: Migration[] = [
       db.exec('ALTER TABLE items ADD COLUMN start_half INTEGER; ALTER TABLE items ADD COLUMN end_half INTEGER;');
     },
   },
+  {
+    id: 'core.0029_item_pauses',
+    description: 'Tâche interrompue puis reprise (D-1555) : colonne facultative `items.pauses`, liste des périodes sans travail ; nulle : aucune ; aucune ligne réécrite',
+    up(db) {
+      db.exec('ALTER TABLE items ADD COLUMN pauses TEXT;');
+    },
+  },
 ];
 
 /** Clé de départ de `core.0012_item_rank` : entier en base 62 sur 8 signes (même résultat que `rankFromIndex`, copie voulue). */

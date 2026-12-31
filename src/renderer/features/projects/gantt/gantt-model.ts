@@ -26,6 +26,7 @@ import { findType, stateCategory } from '../../../../core/domain/method-model';
 import { DEPENDENCY_KIND } from '../../../../core/portfolio/dependencies';
 import { assigneeOf } from '../../../../core/reminders/compute';
 import { schedulingOf, type TaskConstraint } from '../../../../core/domain/task-constraint';
+import { pausesIn, type PausesChange, type TaskPause } from '../../../../core/domain/task-pauses';
 import { planningSpan } from '../../../../core/domain/workday-spans';
 import { lineRef } from '../../../../core/domain/qualified-ref';
 import { computeWbsRollups, shownHalves } from '../../../../core/domain/wbs-rollup';
@@ -62,6 +63,8 @@ export interface GanttRow {
   outOfFilter?: boolean;
   /** Commence l'après-midi, finit à midi (D-1368) ; absent : des journées entières. */
   halves?: DayHalves;
+  /** Arrêts qui coupent la barre (D-1555) ; absent : aucun. */
+  pauses?: TaskPause[];
 }
 
 /** Jalon de phase : identifiant de ligne réservé, jamais celui d'un élément. */
@@ -94,7 +97,7 @@ export interface GanttModel {
   /** Prédécesseurs du projet, comptés dans le calcul, qui n'ont pas de ligne ici : la liste les nomme avec la raison. */
   unseen: (GanttLinkView & { why: UnseenWhy })[];
   /** Entrée du calcul : tous les éléments datés du Planning (indépendamment du filtre d'affichage), annulés exclus. */
-  cpmTasks: (CriticalPathTask & { assignee: string | null })[];
+  cpmTasks: (CriticalPathTask & { assignee: string | null; /** Arrêts (D-1555), jamais ceux d'un parent. */ pauses?: TaskPause[] })[];
   /** Liens écrits (recalcul, repoussement d'un geste). */
   cpmLinks: CriticalPathLink[];
   /** Entrée du chemin critique : liens écrits, plus ceux qu'un lien posé sur un parent vaut pour ses sous-éléments (D-329 (2)). */
@@ -148,6 +151,10 @@ export function buildGanttModel(a: GanttModelInput): GanttModel {
     const h = marked ? shownOn(span, shownHalves(a.def, tree.byId.get(item.id), item, span)) : undefined;
     return h ? { halves: h } : {};
   };
+  const pausesAt = (item: Item, span: { start: string; end: string }, milestone: boolean): { pauses?: TaskPause[] } => {
+    const cut = milestone || !item.pauses || tree.byId.get(item.id)?.children.length ? [] : pausesIn(span, item.pauses);
+    return cut.length > 0 ? { pauses: cut } : {};
+  };
   const rowOf = (item: Item, span: { start: string; end: string }, milestone: boolean): GanttRow => ({
     id: item.id,
     ref: item.ref,
@@ -159,6 +166,7 @@ export function buildGanttModel(a: GanttModelInput): GanttModel {
     category: stateCategory(a.def, item.typeKey, item.state),
     assignee: assigneeOf(a.def, item),
     ...halvesAt(item, span),
+    ...pausesAt(item, span, milestone),
   });
   const viewIds = new Set(a.viewItems.map((i) => i.id));
   const tree = buildWbsTree(a.viewItems, { outsideIds: new Set(a.projectItems.filter((i) => !viewIds.has(i.id)).map((i) => i.id)) });
@@ -266,7 +274,7 @@ export function buildGanttModel(a: GanttModelInput): GanttModel {
     const parent = !!roll;
     // Contrainte qui borne la marge (D-1238) : pas celle d'une tâche finie, ni d'un parent, qui suit ses sous-éléments.
     const holds = item.constraintType && !item.actualEnd && !tree.byId.get(item.id)?.children.length && stateCategory(a.def, item.typeKey, item.state) !== 'done';
-    cpmTasks.push({ id: item.id, start: span?.start ?? null, end: span?.end ?? null, milestone: !parent && isMilestoneType(a.def, item.typeKey), assignee: assigneeOf(a.def, item), ...(item.deadline ? { deadline: item.deadline } : {}), ...(holds ? { constraint: schedulingOf(item).constraint } : {}), ...(span ? halvesAt(item, span) : {}) });
+    cpmTasks.push({ id: item.id, start: span?.start ?? null, end: span?.end ?? null, milestone: !parent && isMilestoneType(a.def, item.typeKey), assignee: assigneeOf(a.def, item), ...(item.deadline ? { deadline: item.deadline } : {}), ...(holds ? { constraint: schedulingOf(item).constraint } : {}), ...(span ? halvesAt(item, span) : {}), ...(item.pauses && !tree.byId.get(item.id)?.children.length ? { pauses: item.pauses } : {}) });
   }
   const parentIds = new Set([...tree.byId.values()].filter((n) => n.children.length > 0).map((n) => n.item.id));
   // Liens posés sur un parent : valent pour ses sous-éléments dans le calcul (D-329 (2), `parent-links.ts`).
@@ -279,7 +287,7 @@ export function buildGanttModel(a: GanttModelInput): GanttModel {
 /* -------------------------------------------------------------------------------------------------- Plans d'écriture des dates */
 
 export type DatePlan =
-  | { ok: true; fields: Record<string, string>; before: Record<string, string | null>; start: string; end: string; /** Demi-journées à changer avec les dates (D-1368). */ halves?: HalvesChange }
+  | { ok: true; fields: Record<string, string>; before: Record<string, string | null>; start: string; end: string; /** Demi-journées à changer avec les dates (D-1368). */ halves?: HalvesChange; /** Arrêts à changer avec elles (D-1555). */ pauses?: PausesChange }
   | { ok: false; why: string };
 
 const written = (v: unknown): string | null => (typeof v === 'string' && isIsoDate(v) ? v : null);

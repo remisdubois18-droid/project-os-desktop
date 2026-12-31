@@ -63,10 +63,11 @@ test('« À faire cette semaine » : compté, borné à la semaine, sans doublon
   await expect(laterList).not.toContainText('Échéance aujourd’hui');
   await expect(weekList).not.toContainText('Échéance dans sept jours');
   await expect(week.getByTestId('my-work-upcoming')).toContainText('Échéance dans sept jours');
-  // L'élément en retard n'est pas repris dans la semaine : il vient en tête, marqué « En retard ».
+  // L'élément en retard n'est pas repris dans la semaine : il suit ceux du jour, marqué « En retard » (D-1505).
   await expect(week.locator('li[data-today="week"]', { hasText: 'Déjà en retard' })).toHaveCount(0);
   await expect(week.locator('li[data-today="overdue"]', { hasText: 'Déjà en retard' })).toContainText('En retard ·');
-  await expect(weekList.locator('li[data-item-ref]').first()).toContainText('Déjà en retard');
+  await expect(weekList.locator('li[data-item-ref]').first()).toContainText('Échéance aujourd’hui');
+  await expect(weekList.locator('li[data-item-ref]').last()).toContainText('Déjà en retard');
 
   // « Ce qui me concerne » : seulement les éléments désignés au nom du profil.
   await page.getByRole('button', { name: 'Ce qui me concerne' }).click();

@@ -338,6 +338,7 @@ Il faut d’abord un modèle : voir « Préparer un modèle », plus bas.
 - La fenêtre dit quelle colonne remplit quel champ, et quelles colonnes ne servent pas.
 - Chaque document s’appelle comme le modèle, suivi de la valeur de la colonne choisie.
 - Les autres champs demandés dans la fenêtre valent pour tous les documents.
+- Une date, une heure, un pourcentage ou un code postal s’écrit comme votre classeur l’affiche.
 - Une cellule vide est signalée dans le document. Si le champ est aussi relié au projet, la donnée du projet est gardée.
 - Une liste a 500 lignes au plus. Tous les documents sont créés, ou aucun.
 
@@ -577,7 +578,8 @@ C’est un vrai graphique Excel : changez un nombre dans le fichier, il se redes
 
 ![Modèle de message : l’objet, le texte et les données à placer](images/img-modele-message.webp)
 
-Le modèle est proposé dans la rubrique **Communications** de chaque projet : voir [Communications](15-communications.md).
+Le modèle est proposé dans la rubrique **Communications** de chaque projet, volet **Réunions et communication**, au besoin sous **Voir … de plus** : voir
+[Communications](15-communications.md).
 Pour le retrouver, ouvrez **Modèles** dans la partie **Studio**.
 
 Dans une équipe, il reste sur votre ordinateur tant que vous n’avez pas cliqué sur **Proposer à l’équipe…**.
@@ -701,6 +703,9 @@ Si aucune donnée ne convient, trois choix sont possibles :
 - Si plusieurs données portent le même nom, le résumé les cite et vous choisissez.
 - Si la méthode a des étapes, la liste « Étapes du projet » donne chaque étape, son jalon et ses dates.
 - Le lien automatique ignore les accents et les majuscules. Une liste se relie toujours à la main.
+- Un montant s’écrit comme à l’écran, par exemple « 1 430,90 € ».
+- La description d’une tâche ou d’une fiche garde son gras, son italique et ses puces dans Word et PowerPoint. Un lien s’écrit avec son
+  adresse entre parenthèses. Dans Excel et LibreOffice, le texte arrive sans mise en forme.
 
 ### Vérifier les champs du document
 
@@ -771,7 +776,7 @@ Vous y gardez des modèles neutres, prêts à copier pour n’importe quelle mé
 
 1. Dans la partie **Studio**, ouvrez **Modèles**.
 2. Cliquez sur **Page**, **Rapport**, **Sondage** ou **Tâche**.
-3. Donnez un nom et choisissez un point de départ. Pour une tâche, choisissez sa méthode.
+3. Donnez un nom et choisissez un point de départ. Pour une tâche, choisissez sa **Méthode** et la **Sorte d’élément**. Cliquez sur **Créer et écrire**.
 4. Écrivez le modèle, puis cliquez sur **Enregistrer** ou tapez Ctrl + S.
 
 ![Modèle de tâche : la tâche, ce qui est rangé dessous, les jours et les rôles](images/img-modele-tache.webp)
@@ -798,7 +803,7 @@ Un nom, une date ou un montant écrit dans un texte y reste. Relisez avant de ga
 
 - **Page** : **Ajouter**, **Écrire une page**, puis choisissez votre modèle comme point de départ.
 - **Rapport** : **Nouveau rapport**, puis cliquez sur votre modèle.
-- **Sondage** : **Nouveau sondage**, puis choisissez votre modèle.
+- **Sondage** : **+ Sondage**, puis choisissez votre modèle.
 - **Tâche** : **Autre élément…**, puis **Depuis un modèle…**. Donnez la **Date de début** et qui tient chaque rôle.
 
 La tâche arrive avec ses sous-tâches, leurs dates et leur ordre. Si quelque chose bloque, rien n’est créé.
@@ -817,7 +822,7 @@ avec vos chiffres. Elle sert ensuite dans tous les projets.
 **Pour créer un abaque :**
 
 1. Dans la partie **Studio**, ouvrez **Modèles** et cliquez sur **Abaque**.
-2. Donnez le **Nom du modèle** et choisissez un point de départ : **Grille à remplir** ou **Exemple en jours**.
+2. Donnez le **Nom du modèle** et choisissez un point de départ : **Grille à remplir** ou **Exemple en jours**. Cliquez sur **Créer et écrire**.
 3. Renommez les tailles et les complexités comme vous les appelez. **Ajouter une taille** et **Ajouter une complexité** agrandissent la grille.
 4. Écrivez une charge dans chaque case. Une case vide n’est pas proposée.
 5. Dites dans **Unité des charges** en quoi vous comptez : j, h, points.
@@ -1417,7 +1422,7 @@ Elle ne peut ni changer ces visas, ni en inscrire dans vos circuits. Elle peut r
 Un projet est d’abord rangé dans l’Espace de travail. Donnez-lui un dossier pour ouvrir ses fichiers dans l’Explorateur, ou pour le retrouver sur un
 autre ordinateur. Ce dossier peut être sur le PC, sur un serveur, ou déjà utilisé.
 
-1. Ouvrez la **Fiche projet**, carte **Dossier du projet**.
+1. Ouvrez la **Fiche projet**. En bas, dépliez **Autres réglages du projet**, puis allez à la carte **Dossier du projet**.
 2. Cliquez sur **Choisir le dossier de ce projet…** et montrez le dossier.
 3. Lisez ce que dit la fenêtre : dossier de serveur, dossier synchronisé, fichiers déjà présents.
 4. Cliquez sur **Ranger le projet ici**.
@@ -1574,7 +1579,7 @@ Votre ordinateur est perdu, vous en utilisez deux, ou un collègue prend la suit
 
 **Sur l’autre ordinateur**, rien n’est perdu. La carte **Dossier du projet** dit que le dossier a été repris.
 
-**Ni mot de passe, ni feuille de secours ?** Sur l’autre ordinateur, créez la clé de secours dans **Paramètres**, **Coffre à mots de passe**. S’il est
+**Ni mot de passe, ni feuille de secours ?** Sur l’autre ordinateur, créez la clé de secours dans **Paramètres**, **Protection et mots de passe**. S’il est
 perdu, restaurez une de ses sauvegardes.
 
 **Des copies ont été « faites avec une autre clé » ?** Des changements récents peuvent manquer. Demandez à la personne qui tenait le projet. Si vous
@@ -1653,7 +1658,8 @@ Le retour dans l’Espace de travail est refusé quand il y manque une version e
 - Sinon, **Ouvrir sans ces documents** donne accès au reste. Les fichiers absents sont listés dans
   [Fichiers à vérifier](02-espace-sauvegarde.md#fichiers-à-vérifier).
 
-Pour restaurer une sauvegarde ou changer de PC, voir [Espace de travail et sauvegarde](02-espace-sauvegarde.md).
+Pour restaurer une sauvegarde, voir [Restaurer](02-espace-sauvegarde.md#restaurer). Pour changer de PC, voir
+[Changer d’ordinateur](02-espace-sauvegarde.md#changer-dordinateur).
 
 ## Types de fichiers lus
 

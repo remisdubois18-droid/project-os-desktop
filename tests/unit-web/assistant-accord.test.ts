@@ -68,7 +68,7 @@ describe('accord par assistant : les cases (ap-T4)', () => {
     expect(html).toContain('Réunion — actions');
     expect(html).toContain('Projet — questions et point');
     expect(html).toContain('Administration — configuration');
-    expect(html).toContain('le texte du compte rendu que vous saisissez ou collez');
+    expect(html).toContain('le texte que vous saisissez, collez ou reprenez d’un fichier (compte rendu, courriel, document)');
   });
 
   it('renouvellement : les assistants déjà accordés sont cochés par défaut, les autres non', () => {

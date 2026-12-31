@@ -137,7 +137,7 @@ export function GalleryView({ view, ctx }: { view: ViewDef; ctx: ProjectContext 
             <label className="sr-only" htmlFor={`search-${view.key}`}>
               Rechercher
             </label>
-            <input id={`search-${view.key}`} type="search" placeholder="Titre ou référence" value={query} onChange={(e) => setOptions({ ...options, query: e.target.value })} />
+            <input id={`search-${view.key}`} type="search" placeholder="Rechercher" title="Par titre ou par référence" value={query} onChange={(e) => setOptions({ ...options, query: e.target.value })} />
             <label className="gallery-sort">
               Trier par
               <select value={sort.key} onChange={(e) => setOptions({ ...options, sort: { key: e.target.value, dir: 1 } })}>

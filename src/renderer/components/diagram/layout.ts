@@ -8,6 +8,7 @@
 import dagre from '@dagrejs/dagre';
 import { printedTextSize } from '../../../core/documents/diagram-sheets';
 import { aroundSteps, DIAGRAM_LIMITS, diagramVersionOf, isTreeKind, LANE_HEADER, LANE_PADDING, nodeBox, type DiagramModel } from '../../../core/diagrams';
+import { pushTo } from '../../../core/domain/grouping';
 
 const NODE_SEP = 24;
 const RANK_SEP = 80;
@@ -26,7 +27,7 @@ function layoutOrgChart(model: DiagramModel): DiagramModel {
   const tops: DiagramModel['nodes'] = [];
   for (const n of model.nodes) {
     if (n.parent === undefined || !ids.has(n.parent)) tops.push(n);
-    else teams.set(n.parent, [...(teams.get(n.parent) ?? []), n]);
+    else pushTo(teams, n.parent, n);
   }
   // Chaque personne et son équipe forment un bloc ; les blocs d'une équipe se suivent, sur plusieurs rangées quand elle est très large.
   type Row = { members: DiagramModel['nodes']; w: number; h: number };

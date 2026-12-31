@@ -6,11 +6,12 @@ import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { formatDateFr, isIsoDate } from '../domain/dates';
 import { linkedIds } from '../domain/link-fields';
-import { linesByAddress, splitAddress } from '../domain/mail-lines';
 import { findWorkflow, stateCategory } from '../domain/method-model';
+import { nameKey } from '../domain/person-name';
 import { foldText } from '../domain/text';
 import { NO_ROOM, type Moment } from './programme';
 import type { GuestsPart } from './config';
+import type { GuestLine } from './pasted';
 
 export type GuestStatus = 'to_invite' | 'invited' | 'coming' | 'declined';
 export const GUEST_STATUS_LABELS: Record<GuestStatus, string> = { to_invite: 'À inviter', invited: 'Réponse attendue', coming: 'Vient', declined: 'Ne vient pas' };
@@ -110,50 +111,21 @@ export function guestFigures(o: GuestsOverview): { key: string; label: string; v
 
 /* ------------------------------------------------------------------ Ajouter des invités */
 
-export interface GuestLine {
-  name: string;
-  organisation: string | null;
-  email: string | null;
-}
-export const GUESTS_PASTE_MAX = 300;
-
-/** Une personne par ligne : « Nom ; organisation ; courriel », dans un tableau collé ou à la main. L'adresse se reconnaît partout ; sans nom, la ligne est rendue à part. */
-export function readGuestLines(text: string): { lines: GuestLine[]; unnamed: string[] } {
-  const lines: GuestLine[] = [];
-  const unnamed: string[] = [];
-  for (const [n, raw] of linesByAddress(text).entries()) {
-    let email: string | null = null;
-    const parts = raw.split(/[;\t]/).flatMap((part) => {
-      const read = splitAddress(part.replace(/^\s*(?:[-*•–]|\d+[.)])\s+/, ''));
-      email ??= read.email;
-      const said = read.text.replace(/\s+/g, ' ').trim();
-      return said ? [said] : [];
-    });
-    // Ligne de titres d'un tableau copié.
-    if (n === 0 && !email && /^(?:nom|noms|personne|invite)(?: et prenom)?$/.test(foldText(parts[0] ?? ''))) continue;
-    // Première case vide : le reste n'est pas un nom.
-    if (parts.length === 0 || /^[ ]*[;\t]/.test(raw)) unnamed.push(raw.replace(/\s+/g, ' ').trim());
-    else lines.push({ name: parts[0]!.slice(0, 200), organisation: parts[1]?.slice(0, 200) ?? null, email });
-  }
-  return { lines, unnamed };
-}
-
-const same = (a: { name: string; organisation: string | null }) => `${foldText(a.name)}|${foldText(a.organisation ?? '')}`;
-
-/** Les lignes à créer : une personne déjà dans la liste n'y entre pas deux fois. Même nom et même organisation, mais deux adresses : deux homonymes. */
+/** Les lignes à créer : une personne déjà dans la liste, même écrite dans l'autre sens, n'y entre pas deux fois. Même nom et même organisation, mais deux adresses : deux homonymes. */
 export function planGuests(o: GuestsOverview, lines: readonly GuestLine[]): { create: GuestLine[]; known: GuestLine[] } {
   const plan = { create: [] as GuestLine[], known: [] as GuestLine[] };
-  const there: { name: string; organisation: string | null; email: string | null }[] = [...o.guests];
-  for (const l of lines) {
-    const mail = l.email?.toLowerCase() ?? null;
+  const there = new Map<string, { organisation: string; mail: string | null }[]>();
+  // Rend vrai si la personne y était déjà ; elle y est ensuite.
+  const seen = (p: Pick<GuestLine, 'name' | 'organisation' | 'email'>): boolean => {
+    const key = nameKey(p.name);
+    const own = { organisation: foldText(p.organisation ?? ''), mail: p.email?.toLowerCase() ?? null };
+    const others = there.get(key) ?? [];
+    there.set(key, [...others, own]);
     // Une même adresse pour deux noms différents : un secrétariat, deux invités.
-    const known = there.some((g) => {
-      const other = g.email?.toLowerCase() ?? null;
-      return mail !== null && other !== null ? mail === other && foldText(g.name) === foldText(l.name) : same(g) === same(l);
-    });
-    (known ? plan.known : plan.create).push(l);
-    there.push(l);
-  }
+    return others.some((g) => (own.mail !== null && g.mail !== null ? own.mail === g.mail : own.organisation === g.organisation));
+  };
+  for (const g of o.guests) seen(g);
+  for (const l of lines) (seen(l) ? plan.known : plan.create).push(l);
   return plan;
 }
 

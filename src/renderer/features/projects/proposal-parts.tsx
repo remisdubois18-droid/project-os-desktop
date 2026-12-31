@@ -74,7 +74,7 @@ export function AssistantExcerpt({ p, point = true }: { p: Proposal; point?: boo
   return (
     <>
       {header && point && <div>{text.slice(0, text.indexOf('\n'))}</div>}
-      Passage du compte rendu : « {passage} »
+      Passage du texte : « {passage} »
       <details className="providers-details">
         <summary>Détails</summary>
         {header && point ? header.rest : text}

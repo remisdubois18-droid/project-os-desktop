@@ -11,9 +11,12 @@
  *
  * D-1432 : les courriels et téléphones de ces fiches sont cherchés aussi, sauf ceux d'un service ou d'une autre personne. Une donnée trouvée
  * ainsi n'est montrée que par le passage : une adresse ou un numéro peut être partagé sans qu'aucune fiche ne le dise.
+ *
+ * D-1524 : un échange de commentaires où elle est nommée est montré avec ses autres messages : la réponse parle souvent d'elle sans la nommer.
  */
 import type { FieldValue, FieldValues } from '../../../core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
+import { threadRoots } from '../../../core/domain/card-notes';
 import { formatDateFr, localDay } from '../../../core/domain/dates';
 import { displayValue } from '../../../core/domain/fields';
 import { findState, findWorkflow } from '../../../core/domain/method-model';
@@ -37,6 +40,8 @@ const AROUND = 200;
 const JOIN = ' […] ';
 /** Paroles d'une personne montrées à l'écran au plus, en signes ; l'export les a toutes. */
 const SPOKEN_SHOWN = 4000;
+/** Suite d'un commentaire dont l'échange n'est pas montré (D-1524). */
+const UNSHOWN = ' (échange à lire dans la fiche)';
 /** Une valeur vide dans une phrase du Journal. */
 const EMPTY = '(vide)';
 /** Colonnes qui disent l'auteur d'une ligne. */
@@ -90,6 +95,9 @@ class Gatherer {
   private readonly items = new Map<string, Owner & { ref: string; title: string }>();
   /** Éléments qui décrivent la personne (D-1245). */
   private readonly subjects = new Set<string>();
+  /** Commentaires d'un échange où elle est nommée, montrés avec lui (D-1524) ; et ceux d'un échange qui n'est pas montré, à lire dans sa fiche. */
+  private readonly exchanged = new Set<string>();
+  private readonly unshown = new Set<string>();
   private readonly projects = new Map<string, { name: string; trashed: boolean; method: MethodDefinition | null }>();
   readonly traces: PersonTrace[] = [];
   private readonly authored = new Map<string, { label: string; projectId: string | null; n: number; from: string | null; to: string | null }>();
@@ -161,6 +169,23 @@ class Gatherer {
       for (const v of [x.email, x.phone]) this.note(v, own);
     }
     for (const x of s.db.all<{ name: string; email: string }>('SELECT name, email FROM meeting_participants WHERE email IS NOT NULL')) this.note(x.email, this.names.designates(x.name));
+  }
+
+  /** Échanges de commentaires où elle est nommée (D-1524) ; un nom plus long que le sien n'y suffit pas. */
+  spotThreads(s: WorkspaceSession): void {
+    const rows = s.db.all<{ id: string; parentId: string | null; deletedAt: string | null; text: string }>(
+      'SELECT id, parent_id AS parentId, deleted_at AS deletedAt, text FROM card_comments WHERE parent_id IS NOT NULL OR id IN (SELECT parent_id FROM card_comments)',
+    );
+    const roots = threadRoots(rows);
+    const living = rows.filter((r) => r.deletedAt === null);
+    const named = new Set(living.flatMap((r) => (this.names.named(r.text) ? [roots.get(r.id)!] : [])));
+    const size = new Map<string, number>();
+    for (const r of living) size.set(roots.get(r.id)!, (size.get(roots.get(r.id)!) ?? 0) + 1);
+    for (const r of living) {
+      const root = roots.get(r.id)!;
+      if (named.has(root)) this.exchanged.add(r.id);
+      else if (size.get(root)! > 1) this.unshown.add(r.id);
+    }
   }
 
   /** Contacts cherchés avec le nom ; à fixer avant de lire les tables. */
@@ -281,8 +306,11 @@ class Gatherer {
   }
 
   row(t: ScanTable, row: Record<string, unknown>): void {
-    const [group, label] = this.words(t.name);
+    const [group, word] = this.words(t.name);
     const { itemId, owner, projectId } = this.place(t.name, row);
+    const subject = itemId !== null && this.subjects.has(itemId);
+    const rest = t.name === 'card_comments' && !subject && this.unshown.has(row.id as string) ? UNSHOWN : '';
+    const label = `${word}${rest}`;
     const at = (DATE_COLUMNS.map((c) => row[c]).find((v) => typeof v === 'string') as string | undefined) ?? null;
     const isPrivate = PRIVATE_TABLES.has(t.name);
     const where = { projectId, itemId, owner };
@@ -293,14 +321,13 @@ class Gatherer {
     const othersText = (t.name === 'ui_unsaved_copies' || t.name === 'ui_drafts') && typeof row.kept_by === 'string' && row.kept_by !== this.reader;
     if (isAuthor) {
       if (t.name === 'card_comments' && row.deleted_at === null && authors.some((c) => this.designated(row[c]))) {
-        this.add('commentaires', 'Commentaire écrit par elle', at, where, null, String(row.text ?? ''));
+        this.add('commentaires', `Commentaire écrit par elle${rest}`, at, where, null, String(row.text ?? ''));
         return;
       }
-      this.countAuthored(label, othersText ? null : projectId, at);
+      this.countAuthored(word, othersText ? null : projectId, at);
     }
 
     const linked = this.person !== null && (row.person_id === this.person.id || (t.name === 'people' && row.id === this.person.id));
-    const subject = itemId !== null && this.subjects.has(itemId);
     if (subject && t.name === 'items') {
       this.add(group, label, at, where, null, this.wholeItem(row));
       return;
@@ -322,6 +349,10 @@ class Gatherer {
       for (const [field, passages] of byField) found.push({ field, passages });
     }
     const attached = subject && SUBJECT_ROWS.has(t.name);
+    if (!attached && found.length === 0 && t.name === 'card_comments' && row.deleted_at === null && this.exchanged.has(row.id as string)) {
+      this.add(group, 'Commentaire du même échange', at, where, null, String(row.text ?? ''));
+      return;
+    }
     if (!linked && !attached && found.length === 0) return;
     // Le relevé dit que ce texte la cite, jamais ce qu'il contient ni d'où il vient.
     if (othersText) {
@@ -429,6 +460,7 @@ export async function gatherPerson(s: WorkspaceSession, people: readonly PersonR
     if (s.isClosed) throw new PosError('CONFLICT', CLOSED_MESSAGE);
   }
   g.spotContacts(s);
+  g.spotThreads(s);
   const { own, aside } = g.ownContacts();
   const contacts = given === null ? own : uniqueContacts(given);
   g.reach(contacts.slice(0, CONTACTS_MAX));

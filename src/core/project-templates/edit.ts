@@ -47,7 +47,7 @@ export const hasDates = (type: ObjectTypeDef | undefined): boolean => startKeyOf
 /** Période montrée de chaque élément : celle de ses sous-éléments s'il en a, comme dans le Gantt. */
 export function shownSpans(content: ProjectTemplateContent, def: MethodDefinition): Map<string, TemplateSpan> {
   const children = new Map<string, ProjectTemplateItem[]>();
-  for (const i of content.items) if (i.parent !== undefined) children.set(i.parent, [...(children.get(i.parent) ?? []), i]);
+  for (const i of content.items) if (i.parent !== undefined) pushTo(children, i.parent, i);
   const out = new Map<string, TemplateSpan>();
   const visit = (i: ProjectTemplateItem): TemplateSpan | null => {
     const below = (children.get(i.key) ?? []).flatMap((c) => visit(c) ?? []);
@@ -61,7 +61,7 @@ export function shownSpans(content: ProjectTemplateContent, def: MethodDefinitio
 
 const change = (c: ProjectTemplateContent, key: string, next: (i: ProjectTemplateItem) => ProjectTemplateItem): ProjectTemplateContent => ({ ...c, items: c.items.map((i) => (i.key === key ? next(i) : i)) });
 
-/** L'élément à ces jours ; sa contrainte et sa date limite se décalent avec lui, et une date qu'il n'avait pas n'est pas inventée. */
+/** L'élément à ces jours ; sa contrainte, sa date limite et ses arrêts se décalent avec lui, et une date qu'il n'avait pas n'est pas inventée. */
 function withSpan(type: ObjectTypeDef, item: ProjectTemplateItem, span: TemplateSpan): ProjectTemplateItem {
   const keys = [startKeyOf(type), dueKeyOf(type)] as const;
   const had = keys.filter((k) => k !== null && item.days[k] !== undefined);
@@ -79,6 +79,7 @@ function withSpan(type: ObjectTypeDef, item: ProjectTemplateItem, span: Template
       constraint: c && { ...c, day: c.day === null ? null : inRange(c.day + (c.type === 'snet' || c.type === 'snlt' || c.type === 'mso' ? later : laterEnd)) },
       deadline: s.deadline === null ? null : inRange(s.deadline + laterEnd),
       ...(s.halves ? { halves: s.halves } : {}),
+      ...(s.pauses ? { pauses: s.pauses.map((p) => ({ stop: inRange(p.stop + later), resume: inRange(p.resume + later) })) } : {}),
     },
   };
 }
@@ -94,7 +95,7 @@ function movedBy(content: ProjectTemplateContent, key: string): Set<string> {
 /** Ce que déplace chaque début (`s`) et chaque fin (`e`). */
 function effects(content: ProjectTemplateContent): Map<string, string[]> {
   const next = new Map<string, string[]>();
-  const edge = (from: string, to: string): void => void next.set(from, [...(next.get(from) ?? []), to]);
+  const edge = (from: string, to: string): void => pushTo(next, from, to);
   for (const i of content.items) {
     edge(`s ${i.key}`, `e ${i.key}`);
     if (i.parent !== undefined) {

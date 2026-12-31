@@ -14,9 +14,12 @@ import { applyFieldPatch, missingRequired, withoutToday } from '../../../core/do
 import { dependentIssues } from '../../../core/domain/field-rules';
 import { evaluateRules } from '../../../core/domain/rules';
 import { findType, findWorkflow, stateCategory } from '../../../core/domain/method-model';
+import { withLastPayment } from '../../../core/procurement/invoice-pay';
+import { ProjectMoney } from '../../../core/procurement/passage-warning';
 import { futureDecisionWarning } from '../../../core/decisions/future-date';
 import { campaignWarning } from '../../../core/quality/campaigns';
 import { waveWarning } from '../../../core/rollout/waves';
+import { liftedEffects } from '../../../core/visits/lifted';
 import { linkedResolver, type LinkedResolver } from '../../../core/domain/conditions';
 import { fileLinkId, fileLinkName, linkedIds, mapLinked } from '../../../core/domain/link-fields';
 import { transitionOptions } from '../../../core/domain/workflow';
@@ -36,6 +39,7 @@ import { withoutUndoneMoves } from '../../../core/domain/undone-moves';
 import { unreadableNames } from '../../../core/domain/unreadable-items';
 import type { DayHalves } from '../../../core/domain/day-halves';
 import { checkScheduling, schedulingOf, type ConstraintType, type TaskConstraint } from '../../../core/domain/task-constraint';
+import { readPauses, writtenPauses, type TaskPause } from '../../../core/domain/task-pauses';
 // BAO-8, relance 1 de 4a (D-271, CH-211) : données de l'outil d'une ligne budgétaire (cause, coût, « vu », somme gardée).
 // Relance 2 (CH-231) : lecture tolérante (`toolReadFields`) ; (CH-233) : marque « dépassement disparu » à l'écriture.
 import { paidOverrunGoneMark } from '../../../core/finance/budget-outlook';
@@ -65,7 +69,7 @@ interface StateEvent {
   correlation_id: string | null;
 }
 
-interface ItemRow {
+export interface ItemRow {
   id: string;
   project_id: string;
   type_key: string;
@@ -101,6 +105,8 @@ interface ItemRow {
   /** Demi-journées (D-1368) : 1, commence l'après-midi ; 1, finit à midi. */
   start_half?: number | null;
   end_half?: number | null;
+  /** Arrêts (D-1555), en JSON ; nul : aucun. */
+  pauses?: string | null;
 }
 
 export const isFieldValue = (value: unknown): boolean =>
@@ -113,6 +119,11 @@ export function fieldIssues(def: MethodDefinition, typeKey: string, fields: Reco
   const type = findType(def, typeKey);
   return type ? applyFieldPatch([...type.fields, ...toolReadFields(def, type.key)], {}, fields).issues : null;
 }
+
+export const pausesRead = (raw: string | null | undefined): Pick<Item, 'pauses'> => {
+  const pauses = readPauses(raw);
+  return pauses ? { pauses } : {};
+};
 
 export function toItem(r: ItemRow): Item {
   const fields = parseJson<FieldValues>(r.fields, {});
@@ -151,6 +162,7 @@ export function toItem(r: ItemRow): Item {
     ...(r.plan_rank ? { planRank: r.plan_rank } : {}),
     ...(r.start_half ? { startHalf: true as const } : {}),
     ...(r.end_half ? { endHalf: true as const } : {}),
+    ...pausesRead(r.pauses),
   };
 }
 
@@ -482,6 +494,8 @@ export class ItemService {
     phase?: string | null | undefined;
     undo?: boolean | undefined;
     correlationId?: string | undefined;
+    /** Valeur prise telle quelle, sans régler les données de l'outil qui en dépendent. */
+    asWritten?: boolean | undefined;
   }): Item {
     return this.s.tx(() => {
       const current = this.target(params, { fields: params.fields ?? {} });
@@ -492,6 +506,8 @@ export class ItemService {
       const resolved = params.phase === undefined ? { phase: current.phase, issues: [] as Issue[] } : this.resolvePhase(def, project, params.phase);
       const defs = [...type.fields, ...toolFields(def, type.key)];
       const patched = params.fields ? applyFieldPatch(defs, current.fields, params.fields) : { values: current.fields, issues: [] as Issue[] };
+      // Le dernier paiement d'une facture suit sa date (D-1455) ; dans « À vérifier », la date et la somme se choisissent chacune à part.
+      if (params.fields && !params.asWritten) patched.values = withLastPayment(def, type.key, current.fields, patched.values);
       const issues = [...this.rejectComputed(type, params.fields), ...patched.issues];
       const { values: computed, issues: overLimits } = settleComputed(defs, current, applyFormulas(defs, patched.values, title));
       issues.push(...overLimits);
@@ -539,22 +555,31 @@ export class ItemService {
     });
   }
 
-  availableTransitions(id: string): TransitionOption[] {
+  /** `money` : calculs partagés entre les éléments d'une même demande, par projet. */
+  availableTransitions(id: string, money = new Map<string, ProjectMoney>()): TransitionOption[] {
     const item = this.get(id);
-    const { def, type } = this.context(item.projectId, item.typeKey);
+    const { project, def, type } = this.context(item.projectId, item.typeKey);
     const workflow = findWorkflow(def, type.key);
     if (!workflow || item.deletedAt) return [];
     const options = transitionOptions(workflow, item, type.fields, type.key, itemLinkedResolver(this.s, def, item), passageWhoOf(this.s, def, item.projectId, () => this.lastStateAuthor(item)));
     // Une vague ou une campagne se termine quand même avec des lignes ouvertes, des tests en échec… ; une décision se prend avec une date à venir. La personne le sait avant (D-864, D-1379, D-1384).
     const items = () => this.listReadable({ projectId: item.projectId });
     const warning = waveWarning(def, item, items) ?? campaignWarning(def, item, items) ?? futureDecisionWarning(def, item, toIsoDate(new Date(this.s.now())));
-    return warning === null ? options : options.map((o) => (stateCategory(def, type.key, o.to) === 'done' ? { ...o, warning } : o));
+    // De l'argent déjà payé quitte les totaux avec ce qui est annulé, et une facture se paie parfois deux fois (D-1456, D-1461).
+    const sums = money.get(item.projectId) ?? new ProjectMoney(def, project.fields, toIsoDate(new Date(this.s.now())), (typeKeys) => this.listReadable({ projectId: item.projectId, typeKeys }));
+    money.set(item.projectId, sums);
+    return options.map((o) => {
+      const to = stateCategory(def, type.key, o.to);
+      const told = (to === 'done' ? warning : null) ?? sums.warning(item, to);
+      return told === null ? o : { ...o, warning: told };
+    });
   }
 
   listTransitions(ids: readonly string[]): { id: string; options: TransitionOption[] }[] {
+    const money = new Map<string, ProjectMoney>();
     return [...new Set(ids)].flatMap((id) => {
       try {
-        return [{ id, options: this.availableTransitions(id) }];
+        return [{ id, options: this.availableTransitions(id, money) }];
       } catch (e) {
         // Une ligne disparue ne prive pas les autres de leurs boutons : l'écran la redemande seule, et dit son refus.
         if (e instanceof PosError) return [];
@@ -587,6 +612,8 @@ export class ItemService {
     rank?: string | undefined;
     undo?: boolean | undefined;
     correlationId?: string | undefined;
+    /** Hors API publique : le statut est repris d'un fichier ou d'un autre outil. La réserve n'a pas été levée aujourd'hui (D-1497). */
+    takenOver?: boolean | undefined;
   }): Item {
     return this.s.tx(() => {
       const current = this.target(params, { state: params.to });
@@ -609,12 +636,13 @@ export class ItemService {
         today: toIsoDate(new Date(this.s.now())),
         me: ownPersonName(this.s),
         due: dueOfPassage(this.s, def, project.id, type.key),
+        also: liftedEffects(def, type.key, current.state, params.to).filter((e) => !params.takenOver || e.to !== 'today'),
         who: passageWhoOf(this.s, def, project.id, () => this.lastStateAuthor(current)),
       });
       if (!decision.allowed) throw new PosError('TRANSITION_BLOCKED', decision.message, { reasons: decision.reasons, derogable: decision.derogable });
       const { comment, derogation } = decision;
       // Réponses et mises à jour automatiques (D-596) : écrites avec le statut, dans le même événement.
-      const values = decision.values ? settlePersonFields(this.s, type.fields, current.fields, paidOverrunGoneMark(def, type.key, current.fields, decision.values, {})) : current.fields;
+      const values = decision.values ? settlePersonFields(this.s, type.fields, current.fields, paidOverrunGoneMark(def, type.key, current.fields, withLastPayment(def, type.key, current.fields, decision.values, true), {})) : current.fields;
       this.s.db.run(
         'UPDATE items SET state = ?, fields = COALESCE(?, fields), updated_at = ?, updated_by = ?, rev = rev + 1, rank = COALESCE(?, rank) WHERE id = ?',
         params.to,
@@ -929,46 +957,50 @@ export class ItemService {
   }
 
   /**
-   * Contrainte de date, date limite (D-555) et demi-journées (D-1368) ; une valeur absente reste. Comme `setProgress` : ni `rev`, ni dates, ni auteur
+   * Contrainte de date, date limite (D-555), demi-journées (D-1368) et arrêts (D-1555) ; une valeur absente reste. Comme `setProgress` : ni `rev`, ni dates, ni auteur
    * de la fiche ; mêmes valeurs : rien d'écrit, rien d'inscrit. Aucune date de la tâche ne bouge : c'est « Recalculer le planning… » qui les applique, après accord.
    */
-  setScheduling(params: { id: string; constraint?: TaskConstraint | null | undefined; deadline?: string | null | undefined; halves?: DayHalves | undefined; correlationId?: string | undefined }): Item {
+  setScheduling(params: { id: string; constraint?: TaskConstraint | null | undefined; deadline?: string | null | undefined; halves?: DayHalves | undefined; pauses?: readonly TaskPause[] | undefined; correlationId?: string | undefined }): Item {
     return this.s.tx(() => {
       const current = this.get(params.id);
       if (current.deletedAt) throw new PosError('IMMUTABLE', 'Cet élément est supprimé : restaurez-le avant de changer ses contraintes de date.');
       const project = this.s.projects.get(current.projectId);
       this.s.projects.assertWritable(project);
       const was = schedulingOf(current);
-      const { constraint = was.constraint, deadline = was.deadline, halves = was.halves } = params;
-      const verdict = checkScheduling({ constraint, deadline });
+      const { constraint = was.constraint, deadline = was.deadline, halves = was.halves, pauses = was.pauses } = params;
+      const verdict = checkScheduling({ constraint, deadline, pauses: [...(pauses ?? [])] });
       if (!verdict.ok) throw new PosError('VALIDATION', verdict.message, [{ path: verdict.field, message: verdict.message }]);
-      const valuesOf = (c: TaskConstraint | null, limit: string | null, h: DayHalves | undefined) => ({
+      const valuesOf = (c: TaskConstraint | null, limit: string | null, h: DayHalves | undefined, p: readonly TaskPause[] | undefined) => ({
         constraintType: c?.type ?? null,
         constraintDate: c?.date ?? null,
         deadline: limit,
         startHalf: h?.start ? true : null,
         endHalf: h?.end ? true : null,
+        pauses: writtenPauses(p),
       });
-      const before = valuesOf(was.constraint, was.deadline, was.halves);
-      const wanted = valuesOf(constraint, deadline, halves);
-      const changes = (['constraintType', 'constraintDate', 'deadline', 'startHalf', 'endHalf'] as const).filter((k) => before[k] !== wanted[k]).map((k) => ({ field: k, before: before[k], after: wanted[k] }));
+      const before = valuesOf(was.constraint, was.deadline, was.halves, was.pauses);
+      const wanted = valuesOf(constraint, deadline, halves, pauses);
+      const changes = (['constraintType', 'constraintDate', 'deadline', 'startHalf', 'endHalf', 'pauses'] as const).filter((k) => before[k] !== wanted[k]).map((k) => ({ field: k, before: before[k], after: wanted[k] }));
       if (changes.length === 0) return current;
-      // Tâche parente : sa barre suit ses sous-éléments, une contrainte n'y aurait aucun effet (la retirer reste permis).
+      // Tâche parente : sa barre suit ses sous-éléments, une contrainte ou un arrêt n'y aurait aucun effet (le retirer reste permis).
+      const constrained = wanted.constraintType !== null && changes.some((c) => c.field === 'constraintType' || c.field === 'constraintDate');
+      const paused = wanted.pauses !== null && changes.some((c) => c.field === 'pauses');
       const child =
-        wanted.constraintType !== null && changes.some((c) => c.field === 'constraintType' || c.field === 'constraintDate')
+        constrained || paused
           ? this.s.db.get<{ ref: string }>('SELECT ref FROM items WHERE project_id = ? AND parent_id = ? AND deleted_at IS NULL LIMIT 1', project.id, current.id)
           : undefined;
       if (child) {
-        const message = `Les dates de ${current.ref} suivent ses sous-éléments (dont ${child.ref}) : posez la contrainte sur l’un d’eux.`;
-        throw new PosError('VALIDATION', message, [{ path: 'constraint', message }]);
+        const message = `Les dates de ${current.ref} suivent ses sous-éléments (dont ${child.ref}) : posez ${constrained ? 'la contrainte' : 'l’interruption'} sur l’un d’eux.`;
+        throw new PosError('VALIDATION', message, [{ path: constrained ? 'constraint' : 'pauses', message }]);
       }
       this.s.db.run(
-        'UPDATE items SET constraint_type = ?, constraint_date = ?, deadline = ?, start_half = ?, end_half = ? WHERE id = ?',
+        'UPDATE items SET constraint_type = ?, constraint_date = ?, deadline = ?, start_half = ?, end_half = ?, pauses = ? WHERE id = ?',
         wanted.constraintType,
         wanted.constraintDate,
         wanted.deadline,
         wanted.startHalf ? 1 : null,
         wanted.endHalf ? 1 : null,
+        wanted.pauses,
         current.id,
       );
       this.s.record({
@@ -984,8 +1016,8 @@ export class ItemService {
     });
   }
 
-  /** `correlationId` : option de service, hors API publique (voir `update`). */
-  delete(params: { id: string; rev: number; correlationId?: string | undefined }): Item {
+  /** `correlationId` : option de service, hors API publique (voir `update`). `kept` : fiche en double gardée à la place de celle-ci (D-1481). */
+  delete(params: { id: string; rev: number; correlationId?: string | undefined; kept?: string | undefined }): Item {
     return this.s.tx(() => {
       const current = this.get(params.id);
       requireRev(current.rev, params.rev);
@@ -997,7 +1029,7 @@ export class ItemService {
         entityKind: 'item',
         entityId: current.id,
         action: 'deleted',
-        data: { ref: current.ref, title: current.title },
+        data: { ref: current.ref, title: current.title, ...(params.kept === undefined ? {} : { kept: params.kept }) },
         correlationId: params.correlationId ?? null,
       });
       return this.get(current.id);

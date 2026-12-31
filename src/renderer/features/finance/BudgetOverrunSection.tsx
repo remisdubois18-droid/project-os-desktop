@@ -32,6 +32,7 @@ import {
 import { formatMoney } from '../../../core/finance/format';
 import { call, onAppEvent, toApiError } from '../../api/client';
 import { Button, ErrorBanner } from '../../components/ui';
+import { pushTo } from '../../../core/domain/grouping';
 
 export const OVERRUN_SHOW_PAST = 'Afficher les dépassements passés';
 export const OVERRUN_HIDE_PAST = 'Masquer les dépassements passés';
@@ -194,7 +195,7 @@ export function BudgetOverrunView({ summary, def, open, past, loading, error, on
   const section = budgetOverrunSection(def, summary, history);
   const money = (n: number) => `${formatMoney(n)} ${summary.currency}`;
   const byLine = new Map<string, BudgetOverrunEpisode[]>();
-  for (const ep of section.episodes) byLine.set(ep.lineId, [...(byLine.get(ep.lineId) ?? []), ep]);
+  for (const ep of section.episodes) pushTo(byLine, ep.lineId, ep);
   const looseOf = new Map(section.loose.map((x) => [x.lineId, x.gestures]));
   // Lignes montrées : celles qui ont un dépassement ou un geste sans dépassement.
   const shown = [...summary.lines].sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true })).filter((l) => byLine.has(l.id) || looseOf.has(l.id));

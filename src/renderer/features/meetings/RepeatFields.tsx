@@ -4,7 +4,7 @@ import type { MeetingRepeat, RepeatOffDays, RepeatUnit } from '../../../core/con
 import { addDays, isIsoDate } from '../../../core/domain/dates';
 import { calendarFor } from '../../../core/domain/workcal-resolve';
 import type { WorkCalendar } from '../../../core/domain/workdays';
-import { numberedTitle, numberInTitle } from '../../../core/meetings/series-title';
+import { isMeetingNumber, numberedTitle, numberInTitle } from '../../../core/meetings/series-title';
 import { nonWorkedDates, patternDate, repeatWords, SERIES_MAX, seriesDates, seriesWords } from '../../../core/meetings/recurrence';
 import { formatDate } from '../../components/dates';
 import { useProjectCalendars } from '../projects/views/use-project-calendars';
@@ -30,13 +30,14 @@ export interface RepeatChoice {
   until: string;
   /** Réunion suivante qui tombe un jour non travaillé (D-680). */
   offDays: RepeatOffDays;
-  /** Le numéro écrit dans le titre avance d'une réunion à l'autre (D-1407). */
-  numbered: boolean;
+  /** Le numéro écrit dans le titre avance d'une réunion à l'autre (D-1407) ; `null` : pas encore choisi, le titre décide (D-1504). */
+  numbered: boolean | null;
 }
-export const NO_REPEAT: RepeatChoice = { rhythm: '', end: 'count', count: '6', until: '', offDays: 'keep', numbered: true };
+export const NO_REPEAT: RepeatChoice = { rhythm: '', end: 'count', count: '6', until: '', offDays: 'keep', numbered: null };
 
+const isNumbered = (choice: RepeatChoice, title: string): boolean => choice.numbered ?? isMeetingNumber(title);
 /** Répétition avec ses titres numérotés à la suite, si le titre porte un numéro et que la personne le garde ainsi. */
-export const withNumbers = (repeat: MeetingRepeat, choice: RepeatChoice, title: string): MeetingRepeat => (choice.numbered && numberInTitle(title) !== null ? { ...repeat, numbered: true } : repeat);
+export const withNumbers = (repeat: MeetingRepeat, choice: RepeatChoice, title: string): MeetingRepeat => (isNumbered(choice, title) && numberInTitle(title) !== null ? { ...repeat, numbered: true } : repeat);
 
 const OFF_DAYS: { value: RepeatOffDays; label: string }[] = [
   { value: 'keep', label: 'Garder la date' },
@@ -164,7 +165,7 @@ export function RepeatFields({ idPrefix, title, date, origin, choice, onChange, 
       </div>
       {chosen && numberInTitle(title) !== null && (
         <label className="checkbox">
-          <input type="checkbox" checked={choice.numbered} onChange={(e) => set({ numbered: e.target.checked })} />
+          <input type="checkbox" checked={isNumbered(choice, title)} onChange={(e) => set({ numbered: e.target.checked })} />
           Numéroter à la suite : « {numberedTitle(title.trim(), 1)} »
         </label>
       )}

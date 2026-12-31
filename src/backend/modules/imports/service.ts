@@ -25,6 +25,7 @@ import type { DocumentScan, ImportBatchDetail, ImportSettings, ImportTarget } fr
 import { IMPORT_APPLY_LIMITS } from '../../../core/contracts/api/imports';
 import type { Item } from '../../../core/contracts/entities';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
+import type { AddedSince } from './added-since';
 import { isEmptyProgress, progressOf } from '../../../core/domain/actual-progress';
 import { jsonEqual } from '../../../core/domain/canonical';
 import { newId } from '../../../core/domain/ids';
@@ -32,6 +33,7 @@ import { WHOLE_DAYS } from '../../../core/domain/day-halves';
 import { schedulingOf } from '../../../core/domain/task-constraint';
 import { plural } from '../../../core/domain/text';
 import { groupDocumentVersions, normalizeLabel, reportCsv, externalMatchNote } from '../../../core/imports';
+import type { SharesChange } from '../../../core/resources';
 import { liveEvent } from '../../workspace/aside-events';
 import { keepContent } from '../../workspace/keep-content';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
@@ -39,6 +41,7 @@ import { parseJson } from '../../util/json';
 import type { ImportApplyParams } from '../../../core/contracts/api/imports';
 import { type Analysis, type Applied, type BeforeSnapshot, IMPORT_ENTITY, OUTCOME_OF_STATUS, type PreparedDatabase, type RowRecord, keyOfRow, planKeysOf, referenceLabel, referenceOf, safeFileName, withLeftoverNotice } from './service-support';
 import { ImportSources } from './service-sources';
+import { removeImportedBoard } from './board-write';
 import { linksText, writeImportLinks, type ImportLinksWritten } from './links';
 
 
@@ -232,6 +235,13 @@ export class ImportService extends ImportSources {
         throw new PosError('CONFLICT', `La ligne ${row.line} ne peut plus être importée (${errorMessages(e).join(' ; ')}) : rien n’a été importé. Relancez l’aperçu.`);
       }
     }
+    // D-1525 : partages de la charge, d'un seul coup ; deux lignes d'un même élément : la dernière l'emporte.
+    const shared = new Map([...results.values()].flatMap((r) => (r.shares ? [[r.item.id, r] as const] : [])));
+    const changes = shared.size ? this.shares().set(projectId, new Map([...shared].map(([id, r]) => [id, r.shares!])), batchId) : new Map<string, SharesChange>();
+    for (const [id, change] of changes) {
+      const { before } = shared.get(id)!;
+      if (before) before.shares = change;
+    }
     const outcomes: RowRecord[] = p.rows.map((row) => {
       const applied = results.get(row.index);
       const refused = notApplied.get(row.index);
@@ -342,7 +352,7 @@ export class ImportService extends ImportSources {
    * l'annulation (`rowBlockers`) ; un avancement, une date imposée ou un lien, qui ne changent pas la révision, gardent leur valeur d'aujourd'hui.
    * Appel direct : tout ou rien, les motifs sont listés.
    */
-  revert(id: string, reason: string): ImportBatchDetail {
+  revert(id: string, reason: string, seen: Partial<AddedSince> = {}): ImportBatchDetail {
     // Un seul instant pour toutes les écritures de l'annulation (REP-IMP-3, K).
     const at = this.s.now();
     this.s.atInstant(at, () => this.asImport(id, () => this.s.tx(() => {
@@ -352,6 +362,9 @@ export class ImportService extends ImportSources {
       const rowReasons = (this.lotBlockers(b).length ? [] : rows).flatMap((r) => this.rowBlockers(b, r, rows));
       const blockers = [...batchReasons, ...rowReasons];
       if (blockers.length) throw new PosError('CONFLICT', 'Ce lot ne peut pas être annulé.', blockers.map((message) => ({ message })));
+      // Ce qui a été ajouté depuis part avec les éléments créés (D-1442) : seulement si la personne vient de le lire.
+      const { added, detached } = this.addedSince(b, rows);
+      if (!jsonEqual(added, seen.added ?? []) || detached !== (seen.detached ?? 0)) throw new PosError('CONFLICT', `Du travail a été ajouté ou retiré depuis sur les éléments de ce lot${added.length > 0 ? ` : ${added.join(', ')}` : ''}. Relisez ce qui partira avant d’annuler. Rien n’a été annulé.`);
       let deleted = 0;
       let restored = 0;
       const written: { id: string; before: BeforeSnapshot }[] = [];
@@ -394,11 +407,18 @@ export class ImportService extends ImportSources {
         const now = this.s.items.get(itemId);
         const parent = this.s.db.get('SELECT 1 FROM items WHERE parent_id = ? AND deleted_at IS NULL LIMIT 1', itemId) !== undefined;
         const constraintRefused = parent && !!scheduling?.before.constraint && !jsonEqual(scheduling.before.constraint, scheduling.after.constraint);
+        // Des interruptions rendues à un parent n'y feraient rien : il garde les siennes, le reste du lot s'annule.
+        const pauses = parent ? (now.pauses ?? []) : (scheduling?.before.pauses ?? []);
         const progressRefused = parent && !!progress && !isEmptyProgress(progress.before);
-        if (scheduling && !constraintRefused && jsonEqual(schedulingOf(now), scheduling.after)) this.s.items.setScheduling({ id: itemId, ...scheduling.before, halves: scheduling.before.halves ?? WHOLE_DAYS, correlationId: id });
+        if (scheduling && !constraintRefused && jsonEqual(schedulingOf(now), scheduling.after)) this.s.items.setScheduling({ id: itemId, ...scheduling.before, halves: scheduling.before.halves ?? WHOLE_DAYS, pauses, correlationId: id });
         if (progress && !progressRefused && jsonEqual(progressOf(now), progress.after)) this.s.items.setProgress({ id: itemId, ...progress.before, correlationId: id });
       }
+      // Partages de la charge (D-1525), si la personne peut encore les changer.
+      const shares = new Map(written.flatMap(({ id: itemId, before }) => (before.shares ? [[itemId, before.shares] as const] : [])));
+      if (shares.size && this.mayShare(b.project_id)) this.shares().undo(b.project_id, shares, id);
       const reference = this.s.baselines.removeImported({ projectId: b.project_id, label: referenceLabel(b.file_name), capturedAt: b.created_at });
+      // D-1530 : le tableau repris quitte le menu, ses étiquettes partent si plus rien ne les porte.
+      const board = removeImportedBoard(this.s, b.project_id, id, b.settings);
       this.s.db.run('UPDATE import_batches SET reverted_at = ?, reverted_by = ?, revert_reason = ? WHERE id = ?', at, this.s.actor.name, reason.trim(), id);
       this.s.record({
         projectId: b.project_id,
@@ -409,7 +429,7 @@ export class ImportService extends ImportSources {
           ref: 'Import',
           title: b.file_name,
           summary:
-            `Import de « ${b.file_name} » annulé : ${plural(deleted, 'élément supprimé', 'éléments supprimés')}, ${plural(restored, 'élément remis à ses valeurs d’avant', 'éléments remis à leurs valeurs d’avant')}${unlinked ? `, ${plural(unlinked, 'lien retiré', 'liens retirés')}` : ''}${reference ? `, référence n° ${reference.number} « ${reference.label} » retirée` : ''} — motif : « ${reason.trim()} »`,
+            `Import de « ${b.file_name} » annulé : ${plural(deleted, 'élément supprimé', 'éléments supprimés')}, ${plural(restored, 'élément remis à ses valeurs d’avant', 'éléments remis à leurs valeurs d’avant')}${unlinked ? `, ${plural(unlinked, 'lien retiré', 'liens retirés')}` : ''}${reference ? `, référence n° ${reference.number} « ${reference.label} » retirée` : ''}${board.board ? `, tableau « ${board.board} » retiré du menu` : ''}${board.labels ? `, ${plural(board.labels, 'étiquette retirée', 'étiquettes retirées')}` : ''} — motif : « ${reason.trim()} »`,
           reason: reason.trim(),
         },
         correlationId: id,

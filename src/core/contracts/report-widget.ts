@@ -10,7 +10,7 @@ export const REPORT_SOURCES = ['items', 'projects', 'requests'] as const;
 export type ReportSource = (typeof REPORT_SOURCES)[number];
 
 /** Façons de ranger les lignes. Le mois se change en année quand la période est longue. */
-export const REPORT_DIMS = ['project', 'program', 'direction', 'person', 'type', 'state', 'category', 'situation', 'phase', 'method', 'urgency', 'due_month', 'created_month'] as const;
+export const REPORT_DIMS = ['project', 'program', 'direction', 'person', 'type', 'state', 'category', 'situation', 'phase', 'method', 'urgency', 'due_month', 'created_month', 'budget_year'] as const;
 export type FixedDim = (typeof REPORT_DIMS)[number];
 
 export const REPORT_MEASURES = ['count', 'done_share', 'late', 'blocked', 'planned', 'committed', 'actual', 'risks', 'cost', 'load_days', 'spent'] as const;
@@ -91,7 +91,7 @@ export const REPORT_SOURCE_DEFS: Record<ReportSource, { label: string; noun: [st
     label: 'Projets',
     noun: ['projet', 'projets'],
     measures: ['count', 'done_share', 'late', 'blocked', 'risks', 'planned', 'committed', 'actual', 'spent'],
-    dims: ['project', 'program', 'direction', 'situation', 'phase', 'method', 'created_month'],
+    dims: ['project', 'program', 'direction', 'situation', 'phase', 'method', 'created_month', 'budget_year'],
   },
   requests: {
     label: 'Demandes',
@@ -129,6 +129,7 @@ export const REPORT_DIM_LABELS: Record<FixedDim, string> = {
   urgency: 'Urgence',
   due_month: 'Mois de l’échéance',
   created_month: 'Mois de création',
+  budget_year: 'Année du budget',
 };
 
 const LOST_FIELD = 'Champ retiré';
@@ -149,6 +150,10 @@ export const REPORT_SHARED_DIMS = ['project', 'program', 'direction', 'person'] 
 
 const dimSchema = z.union([z.enum(REPORT_DIMS), z.templateLiteral(['field:', z.enum(FIELD_DIM_TYPES), ':', z.string().max(120)]).refine((v) => DIM_PATTERN.test(v), 'Rangement inconnu.')]);
 const measureSchema = z.union([z.enum(REPORT_MEASURES), z.templateLiteral([z.enum(FIELD_TOTALS), ':', z.string().max(120)]).refine((v) => MEASURE_PATTERN.test(v), 'Mesure inconnue.')]);
+
+/** Finesse d'un rangement par mois (D-1538) ; absente, l'application passe seule du mois à l'année quand la période est longue. */
+export const REPORT_PERIODS = ['month', 'quarter', 'year'] as const;
+export type ReportPeriod = (typeof REPORT_PERIODS)[number];
 
 export const REPORT_WIDGET_KINDS = ['number', 'bar', 'line', 'table'] as const;
 export type ReportWidgetKind = (typeof REPORT_WIDGET_KINDS)[number];
@@ -175,6 +180,8 @@ const chartShape = {
   group: dimSchema.nullable(),
   /** Détail de chaque barre ou ligne ; une seule mesure alors. */
   split: dimSchema.nullable(),
+  /** Pour un rangement ou un détail par mois ; absent : l'application choisit. */
+  period: z.enum(REPORT_PERIODS).optional(),
   filters: z.array(savedReportFilterSchema).max(8, 'Au plus huit filtres dans un cadre.'),
   /** Champs de la méthode que cite l'encart (D-1388) ; absent : il n'en cite aucun. */
   fields: z.array(reportFieldSchema).min(1).max(14).optional(),
@@ -194,6 +201,15 @@ export function citedFields(w: Cited & WithFields): (ReportField | null)[] {
 /** L'encart cite un champ ou le temps passé : il compte aussi les éléments sans statut ni échéance, comme une ligne de budget (D-1388). */
 export const usesFields = (w: Cited): boolean => w.measures.some((m) => m === 'spent' || isFieldMeasure(m)) || dimsOf(w).some(isFieldDim);
 
+/** Seuls ces montants se répartissent par année du budget (D-1537) : un retard ou un risque n'a pas d'année de dépense. */
+export const isBudgetMeasure = (m: ReportMeasure): m is 'planned' | 'committed' | 'actual' => m === 'planned' || m === 'committed' || m === 'actual';
+export const usesBudgetYear = (w: Cited): boolean => dimsOf(w).includes('budget_year');
+export const ranksByMonth = (w: Pick<ChartShape, 'group' | 'split'>): boolean => isMonthDim(w.group) || isMonthDim(w.split);
+const PERIOD_WORDS: Record<ReportPeriod, string> = { month: 'Mois', quarter: 'Trimestre', year: 'Année' };
+/** Nom d'un rangement dans l'encart : « Trimestre de l'échéance » quand la personne a choisi le trimestre. */
+export const placeLabel = (d: ReportDim, w: { period?: ReportPeriod | undefined } & WithFields): string =>
+  w.period && (d === 'due_month' || d === 'created_month') ? REPORT_DIM_LABELS[d].replace('Mois', PERIOD_WORDS[w.period]) : dimLabel(d, w.fields);
+
 /** Un graphique impossible à calculer ou à lire est refusé avec sa raison. */
 function checkChart(w: ChartShape, ctx: z.RefinementCtx): void {
   const src = REPORT_SOURCE_DEFS[w.source];
@@ -211,6 +227,8 @@ function checkChart(w: ChartShape, ctx: z.RefinementCtx): void {
   if (w.kind !== 'number' && w.group === null) issue('Choisissez comment ranger les lignes.');
   if (w.split !== null && (w.split === w.group || w.measures.length > 1)) issue('Un détail demande une seule mesure et un autre rangement.');
   if (w.kind === 'line' && !isMonthDim(w.group)) issue('Une courbe suit les mois : rangez par mois.');
+  if (usesBudgetYear(w) && !w.measures.every(isBudgetMeasure)) issue('L’année du budget ne range que le prévu, le commandé et le payé.');
+  if (w.period !== undefined && !ranksByMonth(w)) issue('La période ne vaut que pour un rangement par mois.');
   if (w.kind !== 'table' && new Set(w.measures.map((m) => axisOf(m, w.fields))).size > 1) issue('Un même graphique ne mélange pas des unités différentes : choisissez un tableau.');
 }
 

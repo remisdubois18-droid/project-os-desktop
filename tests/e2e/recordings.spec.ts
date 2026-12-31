@@ -88,6 +88,7 @@ test('enregistrements : pas de durée par défaut, notice, accord, import audio,
     // 4. Notice rédigée par l'utilisateur (aucun texte fourni par Project OS).
     const form = page.getByRole('group', { name: 'Notice aux participants' });
     await form.getByLabel('Finalité', { exact: true }).fill('Rédiger le compte rendu du comité.');
+    await form.getByRole('button', { name: 'Intérêt légitime' }).click();
     await pickPerson(form.getByLabel('Responsable', { exact: true }), 'Direction de projet');
     await form.getByLabel('Destinataires (dont un moteur de transcription externe, s’il est utilisé)').fill('Équipe projet');
     await form.getByLabel('À qui s’adresser', { exact: true }).fill('Camille Test');

@@ -244,7 +244,7 @@ describe('Rappels du jour', () => {
       createElement(ReminderPanel, {
         reminders,
         today: TODAY,
-        settings: { available: false, enabled: true, frequency: 'daily', hour: 9, background: false },
+        settings: { available: false, enabled: true, frequency: 'daily', hour: 9, background: false, taskHours: false },
         skipped: { failed: 0, phases: 0 },
         onOpen: noop,
         onSettings: noop,

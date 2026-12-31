@@ -40,6 +40,7 @@ import { shifted, type TimedTask } from '../domain/link-timing';
 import { halvesOf, type DayHalves } from '../domain/day-halves';
 import { barSpan, shiftTree, withParentLinks } from '../domain/parent-links';
 import { planSuccessorShift, type ShiftLink } from '../domain/successor-shift';
+import { withPauses, type TaskPause } from '../domain/task-pauses';
 import type { WorkCalendar } from '../domain/workdays';
 import { roundAmount } from '../finance/format';
 import { findType, stateCategory } from '../domain/method-model';
@@ -82,6 +83,8 @@ export interface LevelTask {
   deadline?: string | null;
   /** Commence l'après-midi, finit à midi (D-1368). */
   halves?: DayHalves | undefined;
+  /** Arrêts (D-1555), déjà comptés dans `calendar` ; lus pour les jours de chaque personne affectée. */
+  pauses?: readonly TaskPause[] | undefined;
 }
 /** Période d'un élément pendant le lissage. */
 interface LevelSpan {
@@ -176,6 +179,10 @@ export function levelTasksOf(
   const live = items.filter((i) => !i.deletedAt);
   const parents = new Set(live.flatMap((i) => (i.parentId ? [i.parentId] : [])));
   const keys = config ? workloadDateKeys(def, config) : new Map<string, { start: string | undefined; end: string | undefined }>();
+  const pausedCalendar = (i: Item, parent: boolean): WorkCalendar | null => {
+    const cal = calendarOf(i);
+    return cal && withPauses(cal, parent ? undefined : i.pauses);
+  };
   return live.map((i) => {
     const type = findType(def, i.typeKey);
     const span = planningSpan(def, i);
@@ -196,10 +203,11 @@ export function levelTasksOf(
       parent: parents.has(i.id),
       ...(i.parentId ? { parentId: i.parentId } : {}),
       loadDates: !k || (k.start === startKey && k.end === dueKey),
-      calendar: calendarOf(i),
+      calendar: pausedCalendar(i, parents.has(i.id)),
       ...(i.constraintType ? { constraint: schedulingOf(i).constraint } : {}),
       ...(i.deadline ? { deadline: i.deadline } : {}),
       halves: halvesOf(i),
+      ...(i.pauses && !parents.has(i.id) ? { pauses: i.pauses } : {}),
     };
   });
 }
@@ -265,9 +273,11 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
   for (const r of w.resources) {
     entered.set(r.resource, r.capacity);
     for (const c of r.cells) {
-      load.set(cellKey(r.resource, c.period), c.load);
       if (c.capacity !== undefined) cellCapacity.set(cellKey(r.resource, c.period), c.capacity);
+      let sum = 0;
       for (const x of c.contributions) {
+        const share = x.exact ?? x.load;
+        sum += share;
         const list = parts.get(x.itemId) ?? [];
         let part = list.find((p) => p.resource === r.resource);
         if (!part) {
@@ -275,11 +285,13 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
           list.push(part);
           parts.set(x.itemId, list);
         }
-        part.shares.set(c.period, (part.shares.get(c.period) ?? 0) + x.load);
+        part.shares.set(c.period, (part.shares.get(c.period) ?? 0) + share);
       }
+      // La somme des parts non arrondies, comme l'onglet « Charge » : arrondies, elles inventaient ou cachaient une surcharge d'un centième (PN-13).
+      load.set(cellKey(r.resource, c.period), roundAmount(sum) === c.load ? sum : c.load);
     }
   }
-  for (const list of parts.values()) for (const p of list) p.load = roundAmount([...p.shares.values()].reduce((s, v) => s + v, 0));
+  for (const list of parts.values()) for (const p of list) p.load = Math.round([...p.shares.values()].reduce((s, v) => s + v, 0) * 1e6) / 1e6;
 
   const periodOfKey = (key: string): WorkloadPeriod => periodOf(kind, periodStartOf(kind, key));
   const labelOf = (key: string): string => periodLabels.get(key) ?? periodOfKey(key).label;
@@ -331,9 +343,13 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
     return null;
   };
 
+  const workedBy = (resource: string | null, pauses: readonly TaskPause[] | undefined): WorkCalendar | null => {
+    const cal = a.days(resource).calendar;
+    return cal && withPauses(cal, pauses);
+  };
   /** Nouvelles parts d'un élément à de nouvelles dates (chaque part avec le calendrier de sa ressource, comme la charge). */
   const sharesAt = (id: string, d: LevelSpan): Part[] =>
-    (parts.get(id) ?? []).map((p) => ({ resource: p.resource, load: p.load, shares: distributeLoadDetailed(kind, p.load, d.start, d.end, a.days(p.resource).calendar, d.halves).shares }));
+    (parts.get(id) ?? []).map((p) => ({ resource: p.resource, load: p.load, shares: distributeLoadDetailed(kind, p.load, d.start, d.end, workedBy(p.resource, taskById.get(id)?.pauses), d.halves).shares }));
 
   interface Trial {
     lead: LevelMove;
@@ -447,7 +463,7 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
   const commit = (t: Trial, target: { resource: string; period: string }) => {
     const old = loadOf(target.resource, target.period);
     const cap = capacityOf(target.resource, target.period)!;
-    for (const [k2, d] of t.delta) load.set(k2, roundAmount((load.get(k2) ?? 0) + d));
+    for (const [k2, d] of t.delta) load.set(k2, (load.get(k2) ?? 0) + d);
     for (const m of [t.lead, ...t.followers]) {
       dates.set(m.id, { ...m.after });
       parts.set(m.id, t.newParts.get(m.id) ?? []);

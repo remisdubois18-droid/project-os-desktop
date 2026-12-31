@@ -223,7 +223,7 @@ function odfAdapter(kind: OdfKind, flat = false): DocumentFormatAdapter {
 
   /** Aperçu (F1) : paragraphes du texte ; lignes des feuilles d'un classeur ; texte de chaque diapositive. */
   const previewLines = (content: XmlDocument): string[] => {
-    if (kind === 'spreadsheet') return sheetPreviewLines(readOdsSheets(content));
+    if (kind === 'spreadsheet') return sheetPreviewLines(readOdsSheets(content, { shown: true }));
     if (kind === 'presentation') return odfSlides(content).flatMap((s, i) => [`Diapositive ${i + 1} — ${s.name}`, ...s.paragraphs]);
     return odfParagraphTexts(content);
   };

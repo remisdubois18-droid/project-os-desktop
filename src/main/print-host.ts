@@ -163,6 +163,9 @@ export class ElectronHtmlPrinter implements HtmlPrinter {
           pageSize: options.pageSize,
           printBackground: true,
           preferCSSPageSize: true,
+          // D-1515 : titres, listes et tableaux marqués dans le PDF (lecteur d'écran), et ses titres en signets.
+          generateTaggedPDF: true,
+          generateDocumentOutline: true,
         });
       })();
       work.catch(() => undefined);

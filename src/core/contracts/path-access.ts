@@ -64,6 +64,8 @@ export const DIRECTORY_PURPOSES = {
   teamFolder: { access: WD, uses: ['team.checkPlace.folderPath', 'team.create.folderPath', 'team.join.folderPath', 'team.movePlace.folderPath', 'team.sheetUse.folderPath'] },
   /** Dossier des copies de l'espace (sauvegarde programmée, copie immédiate). */
   backupDestination: { access: WD, uses: ['backup.scheduleSet.destination', 'backup.create.destination'] },
+  /** Dossier où un rapport est déposé tout seul (D-1545). */
+  reportDeposit: { access: WD, uses: ['portfolio.setReportDeposit.folderPath'] },
   /** Dossier de documents existants à importer : lu seulement (relevé du dossier, puis ajout de chaque fichier). */
   importDocuments: {
     access: RD,
@@ -149,6 +151,8 @@ export const GUARDED_PATH_PARAMS: Readonly<Record<string, Readonly<Record<string
   // Imports
   'imports.preview': { sourcePath: R },
   'imports.execute': { sourcePath: R },
+  'imports.previewBoard': { sourcePath: R },
+  'imports.executeBoard': { sourcePath: R },
   'imports.exportReport': { targetPath: W },
   'imports.scanDocuments': { directory: RD },
   'imports.recordDocuments': { directory: RD },
@@ -170,6 +174,9 @@ export const GUARDED_PATH_PARAMS: Readonly<Record<string, Readonly<Record<string
   'visits.exportSheet': { targetPath: W },
   'visits.readNotes': { filePath: R },
   'visits.importNotes': { filePath: R },
+  'sitelog.exportSheet': { targetPath: W },
+  'sitelog.readNotes': { filePath: R },
+  'sitelog.importNotes': { filePath: R },
   'guests.exportDoor': { targetPath: W },
   'guests.readArrivals': { filePath: R },
   'guests.importArrivals': { filePath: R },
@@ -181,6 +188,7 @@ export const GUARDED_PATH_PARAMS: Readonly<Record<string, Readonly<Record<string
   'survey.writeResponseFile': { targetPath: W },
   'report.exportDeck': { targetPath: W },
   'report.followWrite': { targetPath: W },
+  'portfolio.setReportDeposit': { folderPath: WD },
   'report.exportPdf': { targetPath: W },
   'report.exportWord': { targetPath: W },
   'retention.exportRegister': { targetPath: W },

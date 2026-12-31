@@ -14,6 +14,8 @@ function createHandlers(ctx: ModuleContext): Handlers<keyof GuestsApi & string> 
     'guests.exportDoor': (p) => svc().exportDoor(p),
     'guests.readArrivals': (p) => svc().readArrivals(p),
     'guests.importArrivals': (p) => svc().importArrivals(p),
+    'guests.twins': (p) => svc().twins(p.projectId),
+    'guests.keepTwins': (p) => svc().keepTwins(p),
   };
 }
 

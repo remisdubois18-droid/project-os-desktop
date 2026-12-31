@@ -5,7 +5,7 @@ export function Money({ value, currency }: { value: number | null; currency: str
   if (value === null) return <span className="muted">—</span>;
   return (
     <span className={value < 0 ? 'finance-negative' : undefined}>
-      {formatMoney(value)} {currency}
+      {`${formatMoney(value)}\u00a0${currency}`}
     </span>
   );
 }

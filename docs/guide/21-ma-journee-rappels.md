@@ -100,7 +100,7 @@ projet. Le nom du projet est écrit sous ce favori.
 
 ### Rattraper ses retards
 
-**À faire aujourd’hui** montre d’abord les retards, du plus ancien au plus récent. Viennent ensuite les éléments à rendre aujourd’hui.
+**À faire aujourd’hui** montre d’abord les éléments à rendre aujourd’hui. Viennent ensuite les retards, du plus récent au plus ancien.
 Vous agissez sans ouvrir la fiche :
 
 - **Terminer** : cochez la case devant l’élément. Si la méthode demande un motif ou une information, une fenêtre s’ouvre.
@@ -137,15 +137,15 @@ Si un de vos projets suit les temps passés, le bas de l’écran montre **Mes t
 ### Personnaliser la page
 
 1. Cliquez sur **Personnaliser**.
-2. Décochez une liste pour la retirer. Changez l’ordre avec **↑** et **↓**.
+2. Décochez une liste pour la retirer. **↑** et **↓** rangent les listes d’à côté, comme **Décisions à prendre** ou **Mes projets**.
 3. Cliquez sur **Enregistrer la disposition**.
 
 **Revenir au modèle** remet la page comme au départ.
 
 **À savoir :**
 
-- **À faire aujourd’hui** se règle sur deux lignes : une pour ce qui est bloqué ou en retard, une pour la semaine.
-- **Mon plan du jour** et **Mes temps de la semaine** se retirent comme les autres. Ils gardent leur place : ils ne se déplacent pas.
+- **À faire aujourd’hui** se règle sur deux lignes : **Bloqué et en retard**, puis **Aujourd’hui et cette semaine**.
+- Ces deux lignes, **Mon plan du jour** et **Mes temps de la semaine** se retirent comme les autres. Ils gardent leur place dans la page.
 - Une liste retirée n’est plus comptée dans les cases des sept jours.
 
 ## À faire cette semaine
@@ -163,7 +163,7 @@ Les gestes sont les mêmes : la case pour terminer, le menu « … » pour repor
 
 | Vous cherchez | Où le trouver |
 |---|---|
-| Un élément en retard | En tête de **À faire aujourd’hui** |
+| Un élément en retard | Dans **À faire aujourd’hui**, sous les éléments du jour |
 | Un élément bloqué | Avec les blocages, au-dessus |
 | Un élément déjà prévu aujourd’hui | Dans **Mon plan du jour** |
 | Une étape d’un déroulé | Au-dessus du plan du jour, avec son heure |
@@ -178,7 +178,8 @@ décisions, les jalons. Les réunions n’y sont pas, elles ont leur propre list
 
 ### Ouvrir une liste en entier
 
-Une liste longue s’arrête à douze lignes, ou à trois pour les blocages. **Voir les N éléments** ouvre la liste complète. Vous pouvez alors :
+Une liste longue s’arrête à douze lignes, ou à trois pour les blocages. Quatre lignes au moins restent pour **Plus tard cette
+semaine**. **Voir les N éléments en retard** ou **Voir les N éléments de la semaine** ouvre la liste complète. Vous pouvez alors :
 
 - **chercher** par titre, par référence ou par projet ;
 - garder un seul projet, dans la liste **Tous les projets** ;
@@ -223,7 +224,7 @@ Où va la tâche ?
 - Une heure sans date est celle d’aujourd’hui. Elle est déjà passée ? L’écran le dit : ajoutez « demain » si c’est pour demain.
 - « à 3 h » peut vouloir dire deux choses. Écrivez « 15 h », ou « 3 h du matin ».
 - « avant 18 h », « à 18 h au plus tard » ou « passer la réunion à 16 h » restent dans le titre : ce n’est pas l’heure de votre tâche.
-- L’heure ne prévient pas. Pour être prévenu, posez un rappel ([voir plus bas](#me-le-rappeler)).
+- L’heure ne prévient pas au départ. Pour être prévenu, cochez le réglage ([voir plus bas](#être-prévenu-à-lheure-dune-tâche)) ou posez un rappel.
 - Une tâche avec « @ » demande aussi un projet.
 - Si la méthode du projet exige d’autres informations, rien n’est ajouté. Créez alors la tâche dans le projet.
 
@@ -271,9 +272,10 @@ Pour changer ces touches ou couper le raccourci, ouvrez **Paramètres**, groupe 
 
 ### Voir sa journée en heures
 
-Au-dessus de votre plan, cliquez sur **Heures**. Vos tâches se placent dans la journée, à côté de vos réunions et de vos étapes de déroulé.
+Dès que votre plan contient une ligne, cliquez sur **Heures**, au-dessus. Vos tâches se placent dans la journée, à côté de vos réunions et de vos étapes de déroulé.
 **Liste** ramène l’affichage de départ. Votre choix est gardé.
 
+- **Tout placer d’un clic** : sous **Sans heure**, cliquez sur **Placer mes tâches**. Elles vont dans vos moments libres, dans l’ordre du plan.
 - **Donner une heure** : prenez une tâche sous **Sans heure** et glissez-la à son heure.
 - **Déplacer** : glissez-la ailleurs. Lâchée sous **Sans heure**, elle perd son heure.
 - **Allonger ou raccourcir** : tirez le bas de la tâche.
@@ -283,6 +285,8 @@ Au-dessus de votre plan, cliquez sur **Heures**. Vos tâches se placent dans la 
 
 **À savoir :**
 
+- **Placer mes tâches** commence à l’heure qu’il est, reste dans vos heures et garde votre pause de midi. Ce qui est déjà placé ne bouge pas.
+- Une tâche trop longue pour vos moments libres reste sous **Sans heure**, et le message le dit. Sans durée prévue, une tâche prend une demi-heure.
 - Une réunion ou une étape de déroulé ne se déplace pas d’ici. Cliquez dessus pour l’ouvrir.
 - Deux lignes se chevauchent ? Elles sont marquées, et une phrase au-dessus le dit.
 - Une tâche pas faite garde son heure le lendemain. **Faire demain** la garde aussi. **Retirer du plan** l’efface.
@@ -340,15 +344,20 @@ Cliquez sur **Rappels**. Le panneau **Rappels du jour** range les éléments par
 | Groupe | Ce qu’il contient |
 |---|---|
 | **Vos rappels** | Ceux que vous avez posés vous-même ([Me le rappeler](#me-le-rappeler)) |
+| **Visas attendus de vous** | Les documents qui attendent votre visa ([chapitre 8](08-documents-modeles.md)) |
 | **Réservations en conflit** | Vos réservations de salles ou de matériel prises en même temps qu’une autre ([chapitre 7](07-portefeuille.md#être-prévenu-dun-conflit)) |
 | **Fiches de fournisseurs changées** | Dans une équipe, ce qu’une autre personne a changé dans l’annuaire, si vous suivez des achats. **J’ai vu ce changement** retire la ligne ([chapitre 7](07-portefeuille.md#fournisseurs)) |
 | **Vos étapes de déroulé** | Vos étapes d’aujourd’hui et de demain ([chapitre 20](20-planning-calendrier.md#le-déroulé-heure-par-heure)) |
+| **Connexions à reconnecter** | Une connexion surveillée ne répond plus : ses changements ne sont plus annoncés |
+| **Agendas et outils qui ont changé** | Ce qui a changé dans un agenda ou un outil surveillé. Rien n’est appliqué dans vos projets |
+| **Nouveaux messages** | Les messages arrivés dans une messagerie surveillée |
+| **Avis automatiques arrêtés** | Les avis d’un canal que Project OS a arrêtés lui-même, et pourquoi ([chapitre 12](12-connecteurs-assistants.md)) |
 | **En retard** | Les éléments ouverts dont l’échéance est passée |
 | **Jalons** | Les jalons et la fin de l’étape en cours, s’ils sont proches ou dépassés |
 | **Réunions** | Les réunions d’aujourd’hui et du prochain jour de travail, sauf si elles sont tenues ou annulées |
 | **Échéances proches** | Ce qui est à rendre aujourd’hui ou dans les trois jours de travail suivants |
 | **Décisions à prendre** | Les décisions encore ouvertes |
-| **À revoir dans vos projets** | Les revues de risques, les décisions à relire et les préavis de marchés ([chapitre 6](06-risques-budget.md)). Les preuves, les contrôles et les formations ([chapitre 22](22-exigences-formations.md)). Les sommes en retard et les justificatifs à remettre ([chapitre 23](23-argent-a-recevoir.md)) |
+| **À revoir dans vos projets** | Les revues de risques, les décisions à relire et les préavis de marchés ([chapitre 6](06-risques-budget.md)). Les preuves, les contrôles et les formations ([chapitre 22](22-exigences-formations.md)). Les sommes en retard et les justificatifs à remettre ([chapitre 23](23-argent-a-recevoir.md)). Les livrables à accepter, les invités d’un événement et les suites d’un projet clos |
 
 - Un clic sur une ligne ouvre l’élément. **Échap** ferme le panneau.
 - À partir d’**En retard**, un élément paraît une seule fois, dans le premier groupe qui le concerne.
@@ -382,12 +391,26 @@ Ouvrez **Rappels**, puis cliquez **Réglages**, en haut du panneau : il descend 
 | **Une fois par jour** | Une notification à l’heure choisie, 9 h au départ. Si vous ouvrez l’application plus tard, elle arrive aussitôt |
 | **À l’ouverture de l’Espace de travail** | Une notification à chaque lancement |
 | **Garder Project OS dans la zone de notification et le lancer à l’ouverture de session Windows** | Vous prévient même fenêtre fermée. Cochée au départ |
+| **Me prévenir à l’heure des tâches de mon plan du jour** | Vous prévient quand l’heure d’une tâche arrive. Décochée au départ |
 
 **À savoir :**
 
 - La notification donne seulement des nombres, comme « 1 élément en retard, 1 échéance proche ». Les titres se lisent dans l’application.
 - S’il n’y a rien à signaler, aucune notification ne s’affiche. Aucun courriel n’est envoyé.
 - Ces réglages valent pour cet ordinateur.
+- Vous pouvez aussi couper le lancement à l’ouverture de session dans les paramètres de Windows, sous **Applications**, puis **Démarrage**. Project OS
+  respecte ce choix.
+
+### Être prévenu à l’heure d’une tâche
+
+Cochez **Me prévenir à l’heure des tâches de mon plan du jour**. À l’heure d’une tâche, un message donne son nom dans l’application.
+La notification de l’ordinateur donne seulement un nombre, comme « 1 tâche prévue maintenant ».
+
+- Seules les tâches qui ont une heure dans votre plan du jour vous préviennent. Vos réunions n’en font pas partie.
+- Une tâche pas faite la veille vous prévient à la même heure, sauf un jour où vous ne travaillez pas.
+- Une heure déjà passée quand vous la choisissez ne prévient pas.
+- La case **Notification de bureau** vaut aussi pour ces tâches. Décochée, le message dans l’application reste.
+- Application fermée, rien ne s’affiche.
 
 ### Vos étapes de déroulé
 
@@ -420,7 +443,8 @@ Posez un rappel pour qu’un élément, ou une simple note, revienne devant vous
 
 1. Cliquez sur **Me le rappeler**.
 2. Choisissez **Dans 1 heure**, **Demain à 9 h** ou **Lundi à 9 h**. Le rappel est posé aussitôt.
-3. L’élément a une échéance ? Vous pouvez aussi prendre **La veille de l’échéance à 9 h** ou **Le jour de l’échéance à 9 h**.
+3. L’élément a une échéance ? Vous pouvez aussi prendre **La veille de l’échéance à 9 h** ou **Le jour de l’échéance à 9 h**,
+   si ce moment n’est pas déjà passé.
    Pour un site ou une ligne à déployer, c’est la date prévue de la prochaine étape à faire.
 4. Pour un autre moment, ou pour ajouter une note, prenez **Choisir la date et l’heure…**, puis **Poser le rappel**.
 

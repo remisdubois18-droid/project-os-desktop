@@ -14,8 +14,8 @@ Selon la méthode du projet, la rubrique porte un autre nom, par exemple « Tabl
 Certaines méthodes ont plusieurs Kanban.
 
 Une seule ligne d’outils se trouve au-dessus des colonnes : **Filtrer**, **Couleurs…**, les initiales des responsables,
-**Affichage**, **Menu du tableau** et **Exporter…**. Les initiales paraissent dès que deux personnes ont des cartes.
-Avec un affichage très agrandi, les trois derniers outils sont réunis sous **Outils**.
+**Affichage** et **Menu du tableau**. Les initiales paraissent dès que deux personnes ont des cartes.
+Avec un affichage très agrandi, ces deux derniers outils sont réunis sous **Outils**. **Exporter…** est en haut à droite.
 
 Un autre Kanban, **Toutes les tâches**, réunit les cartes de tous vos projets actifs (voir le [chapitre 7](07-portefeuille.md)).
 
@@ -49,8 +49,8 @@ Glissez la carte et lâchez-la à l’endroit voulu. Un trait bleu montre où el
 - **Dans une autre colonne**, elle change aussi de statut (voir « Le statut suit la colonne »).
 - Le tableau défile seul quand vous approchez la carte d’un bord.
 
-**À savoir :** l’ordre des cartes est gardé quand vous fermez l’application. L’arbre des actions suit le même ordre.
-La liste, le planning et le calendrier gardent leur propre tri.
+**À savoir :** l’ordre des cartes est gardé quand vous fermez l’application. L’arbre et le Gantt ont leur propre ordre,
+commun aux deux. La liste, le planning et le calendrier gardent leur propre tri.
 
 ### Annuler un déplacement
 
@@ -259,6 +259,15 @@ Si la colonne est déjà pleine, une fenêtre demande avant d’ajouter une cart
 - Rien n’est demandé quand la carte arrive depuis une fiche, un import ou une réunion. Le haut de la colonne montre le résultat.
 - La limite reste en place si vous renommez, déplacez ou archivez la colonne.
 
+### Avec la méthode « Kanban : flux continu »
+
+- La **Limite de travail en cours (cartes)** de la fiche du projet est celle de la colonne **En cours**. Une limite écrite sur la colonne la remplace.
+- Une carte garde le jour où elle commence, dans **Commencée le**, et celui où elle se termine, dans **Fin**. La **Durée de traversée (jours)** se calcule
+  entre les deux. Corrigez ces dates dans la fiche si le travail a commencé ou fini un autre jour.
+- Une carte rouverte perd sa **Fin** et garde son départ.
+
+Un projet créé avant la version 2.7.0 de cette méthode prend ces règles quand vous le [passez à la nouvelle version](03-methodes-studio.md#passer-un-projet-à-une-nouvelle-version).
+
 ### Couleur, consigne et minimum d’une colonne
 
 Dites en un coup d’œil à quoi sert une colonne. Dans son menu, choisissez **Couleur, consigne et minimum…**, puis réglez :
@@ -376,7 +385,7 @@ Cliquez sur la carte pour ouvrir sa fiche. Les trois champs sont facultatifs et 
 **À savoir :**
 
 - Une carte a un seul responsable.
-- L’application accepte un début placé après l’échéance. Relisez vos dates.
+- Un début placé après l’échéance est refusé, avec un message. Un tableau resté sur une ancienne version de la méthode l’accepte encore.
 
 ### Où voir ces dates
 
@@ -1420,9 +1429,9 @@ Dans la fenêtre **Règles des cartes sans statut…**, chaque règle a son éta
 - Les règles agissent au plus 100 fois par heure dans un projet. Changez ce nombre, de 10 à 500, avec **Régler le plafond**.
 - Au-delà du plafond, vos gestes continuent mais les règles s’arrêtent.
   Les cartes sautées ne sont pas reprises, sauf par une règle d’échéance.
-- Un tableau accepte 30 règles, sans compter celles mises de côté.
+- Un tableau accepte 30 règles, sans compter les règles archivées.
 - Dans un [projet partagé](17-equipe.md), les règles et les cartes qui se répètent demandent le droit de modifier **Projet et étapes**.
-  Pour les mettre de côté, il faut le droit **Suppression** sur **Projet et étapes**.
+  Pour les archiver, il faut le droit **Suppression** sur **Projet et étapes**.
 - Copier un tableau ou un projet ne copie ni les règles ni les répétitions. Le fichier du projet et le prêt les gardent.
 - Un projet emprunté compte avec les jours de travail portés par le prêt. Voir [Partage de projet](16-partage-de-projet.md).
 
@@ -1513,6 +1522,7 @@ Choisissez ensuite une période : 30, 90 ou 180 jours.
 | **De la création à la fin** | Le temps mis par une carte sur deux, puis par huit cartes sur dix |
 | **Du début du travail à la fin** | Le même temps, sans l’attente avant de commencer |
 | **Cartes qui n’avancent plus** | Dix cartes au plus, à faire ou en cours, au même statut depuis sept jours ou plus. Un clic ouvre la carte |
+| **Cartes créées et terminées par mois** | Ce qui entre et ce qui sort, sur douze mois au plus, quelle que soit la période choisie |
 | **Cartes à faire, en cours et terminées, au fil des jours** | La courbe du travail restant et du travail fait |
 | **Temps moyen passé dans chaque statut** | Le statut où les cartes attendent le plus |
 

@@ -154,7 +154,7 @@ describe('câblage du Planning (sources)', () => {
     expect(timelineSource).toContain('role="region" aria-label="Planning" tabIndex={0}');
     expect(timelineSource).toContain('<h3>Non planifiés ({unplanned.length})</h3>');
     expect(timelineSource).toContain('className="timeline-row" data-item-ref={item.ref}');
-    expect(timelineSource).toContain('<OverdueTag compact short due={dueOr(def, item, end) ?? undefined} who={assigneeOf(def, item)} />');
+    expect(timelineSource).toContain('<OverdueTag compact due={dueOr(def, item, end) ?? undefined} who={assigneeOf(def, item)} />');
     expect(timelineSource).toContain("const items = [...filter.kept].sort((a, b) => refNumber(a.ref) - refNumber(b.ref));");
   });
   it('la portée d’export ne dépend ni de l’échelle ni du regroupement : chaque élément une fois', () => {

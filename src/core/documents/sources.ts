@@ -15,14 +15,18 @@ import type {
   SourcePath,
   TemplateSlot,
   NativeBlock,
+  NativeSpan,
 } from '../contracts/api/documents';
 import type { FieldValue, Item, ModuleCell, PhaseStatus, Project } from '../contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef, RollupDef } from '../contracts/method';
 import { formatDateFr, localDay } from '../domain/dates';
 import { plural } from '../domain/text';
+import { writtenMarks } from './written-marks';
 import { xmlLineText } from './xml';
 import { displayValue, NAME_SEPARATOR, normalizeFieldValue } from '../domain/fields';
-import { isFormattedNumber, unitOf, withoutUnit, writtenNumber } from '../domain/number-format';
+import { shownField, shownProjectField } from '../domain/amount-fields';
+import { roundDecimal } from '../domain/decimal';
+import { isFormattedNumber, isMoney, unitOf, withoutUnit, writtenNumber } from '../domain/number-format';
 import { parseBoolean, parseDate, parseNumber } from '../domain/values';
 import { findState, findType, findWorkflow, roleField } from '../domain/method-model';
 import { isRollupColumn, rollupColumn } from '../domain/rollups';
@@ -59,7 +63,7 @@ const GENERATION_ATTRS: { key: string; label: string }[] = [
  *   étape de la méthode, clé de ligne = clé de l'étape, aucun élément ; colonnes `label`, `status`, `milestone`,
  *   `plannedEnd`, `exitedAt` ; filtre `open` = à venir et en cours, `closed` = passées ;
  * - valeurs simples `phases.current`, `phases.milestone` (étape en cours et jalon de sortie de celle-ci), `stats.overdue`,
- *   `stats.done`, `stats.open` (nombres d'éléments vivants de `computeCockpit`), `budget.totals` (phrase des totaux).
+ *   `stats.done`, `stats.open` (nombres d'éléments vivants, `itemCounts`), `budget.totals` (phrase des totaux).
  * Entrées ajoutées **à la fin** du catalogue (catalogue d'avant inchangé) ; étapes seulement si la méthode en a.
  */
 export const PHASES_LIST = '@etapes';
@@ -635,6 +639,8 @@ export interface ResolvedValue {
   provenance: string;
   /** Objet de référence (document ou objet listé). */
   itemId: string | null;
+  /** Passages mis en forme de `text` (description). */
+  spans?: NativeSpan[];
 }
 
 const projectLabel = (p: Project) => (p.code ? `${p.code} « ${p.name} »` : `« ${p.name} »`);
@@ -644,13 +650,23 @@ function itemRefText(items: Item[], id: string): string | null {
   return it ? `${it.ref} — ${it.title}` : null;
 }
 
-/** Texte d'une valeur de champ (dates au format français, nombres selon leur présentation, options par libellé, références par titre). */
+/** Texte d'une valeur de champ, comme à l'écran (dates au format français, nombres selon leur présentation, options par libellé, références par titre). */
 export function fieldText(def: FieldDef, value: FieldValue | undefined, items: Item[]): string | null {
   if (value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0)) return null;
   if (def.type === 'reference' && typeof value === 'string') return itemRefText(items, value) ?? value;
   if (def.type === 'references') return linkedIds(value).map((id) => itemRefText(items, id) ?? 'élément introuvable').join(', ');
-  if (def.type === 'number' && typeof value === 'number') return writtenNumber(def, value);
   return displayValue(def, value);
+}
+
+/** Description d'un élément, que sa fiche montre mise en forme (D-1493) : le document l'écrit de même, sans ses signes. */
+export const isMarkedField = (type: ObjectTypeDef, f: FieldDef): boolean => type.roles?.description === f.key && f.type === 'longtext' && !f.formula;
+
+/** Valeur d'un champ de la fiche d'un élément. */
+function resolveField(def: MethodDefinition, type: ObjectTypeDef, f: FieldDef, raw: FieldValue, items: Item[], provenance: string, itemId: string | null): ResolvedValue {
+  if (typeof raw !== 'string' || !isMarkedField(type, f)) return present(fieldText(shownField(def, type.key, f), raw, items), raw, provenance, itemId);
+  const { text, spans } = writtenMarks(raw);
+  const value = present(text, raw, provenance, itemId);
+  return spans && value.text !== null ? { ...value, spans } : value;
 }
 
 function stateText(def: MethodDefinition, item: Item): string | null {
@@ -696,7 +712,7 @@ function resolveDerived(d: DerivedSource, ctx: DataContext): ResolvedValue {
   if (!ctx.budget) return absent('Budget non lu', prov);
   const b = ctx.budget();
   if (!b.configured) return absent('Budget non configuré dans la méthode du projet', prov);
-  const text = `Budget : ${b.amounts.map((a) => `${a.label} ${formatMoney(a.value)} ${b.currency}`).join(', ')}`;
+  const text = `Budget : ${b.amounts.map((a) => `${a.label} ${formatMoney(a.value)}\u00a0${b.currency}`).join(', ')}`;
   return present(text, text, prov, null);
 }
 
@@ -721,7 +737,7 @@ export function resolveScalar(source: SourcePath, ctx: DataContext): ResolvedVal
       const f = ctx.def.projectFields.find((x) => x.key === p.field);
       if (!f) return absent(`Ce champ n’existe pas dans la méthode ${methodWords(ctx.def)}`, `Champ introuvable ${where}`);
       const raw = ctx.project.fields[f.key] ?? null;
-      return present(fieldText(f, raw, ctx.items), raw, `Champ « ${f.label} » ${where}`, null);
+      return present(fieldText(shownProjectField(ctx.def, f), raw, ctx.items), raw, `Champ « ${f.label} » ${where}`, null);
     }
     const label = PROJECT_ATTRS.find((a) => a.key === p.attr)!.label;
     const raw = p.attr === 'name' ? ctx.project.name : p.attr === 'code' ? ctx.project.code : p.attr === 'description' ? ctx.project.description : ctx.methodName;
@@ -734,7 +750,7 @@ export function resolveScalar(source: SourcePath, ctx: DataContext): ResolvedVal
     const f = ctx.docType.fields.find((x) => x.key === p.field);
     if (!f) return absent(`Ce champ n’existe pas dans le type « ${ctx.docType.label} »`, `Champ introuvable du document ${docLabel}`, doc?.id ?? null);
     const raw = doc?.fields[f.key] ?? null;
-    return present(fieldText(f, raw, ctx.items), raw, `Champ « ${f.label} » du document ${docLabel}`, doc?.id ?? null);
+    return resolveField(ctx.def, ctx.docType, f, raw, ctx.items, `Champ « ${f.label} » du document ${docLabel}`, doc?.id ?? null);
   }
   if (!doc) return absent('Document non encore créé', `${itemAttrLabel(ctx.docType, p.attr)} du document`);
   const label = itemAttrLabel(ctx.docType, p.attr);
@@ -771,7 +787,7 @@ export function resolveColumn(source: SourcePath, item: Item, type: ObjectTypeDe
     const f = type.fields.find((x) => x.key === p.field);
     if (!f) return absent(`Ce champ n’existe pas dans le type « ${type.label} »`, `Champ introuvable de ${where}`, item.id);
     const raw = item.fields[f.key] ?? null;
-    return present(fieldText(f, raw, ctx.items), raw, `Champ « ${f.label} » de ${where}`, item.id);
+    return resolveField(ctx.def, type, f, raw, ctx.items, `Champ « ${f.label} » de ${where}`, item.id);
   }
   const label = itemAttrLabel(type, p.attr);
   if (p.attr === 'ref') return present(item.ref, item.ref, `${label} de ${where}`, item.id);
@@ -829,15 +845,19 @@ export function valueKey(slot: string, rowKey: string | null, column: string | n
 /** Valeur à écrire ; un nombre ou une date l'est aussi pour un classeur. */
 function renderCell(r: ResolvedValue, label: string, empty?: EmptyChoice): RenderCell {
   const typed = typedData(r.raw, r.text);
-  return { text: r.text, label, ...(typed ? { typed } : {}), ...(r.text === null && empty ? { empty } : {}) };
+  return { text: r.text, label, ...(r.spans ? { spans: r.spans } : {}), ...(typed ? { typed } : {}), ...(r.text === null && empty ? { empty } : {}) };
 }
 
 /** Colonne de montants dont un seul a des centimes : tous en montrent, pour qu'elle se lise d'un trait (« 120,00 € », « 9,49 € »). */
-function centsOf(source: SourcePath, type: ObjectTypeDef, items: readonly Item[]): [SourcePath, FieldDef][] {
+function centsOf(def: MethodDefinition, source: SourcePath, type: ObjectTypeDef, items: readonly Item[]): [SourcePath, FieldDef][] {
   const p = isRollupSource(source) || parseRelatedColumn(source) ? null : parseColumn(source);
-  const f = p && 'field' in p ? type.fields.find((x) => x.key === p.field) : undefined;
-  if (f?.type !== 'number' || f.format !== 'amount' || f.decimals !== undefined) return [];
-  return items.some((it) => typeof it.fields[f.key] === 'number' && !Number.isInteger(it.fields[f.key])) ? [[source, { ...f, decimals: 2 }]] : [];
+  const own = p && 'field' in p ? type.fields.find((x) => x.key === p.field) : undefined;
+  const f = own && shownField(def, type.key, own);
+  if (f?.type !== 'number' || !isMoney(f)) return [];
+  const amounts = items.map((it) => it.fields[f.key]).filter((v): v is number => typeof v === 'number');
+  // Un prix plus précis que le centime (« 0,1234 €/kWh ») garde ses décimales.
+  if (f.format !== 'amount' && amounts.some((v) => roundDecimal(v, 2) !== v)) return [];
+  return amounts.some((v) => !Number.isInteger(v)) ? [[source, { ...f, decimals: 2 }]] : [];
 }
 
 /** Construit le modèle de rendu à partir des correspondances et des données (aucune valeur inventée). */
@@ -883,7 +903,7 @@ export function buildRenderModel(bindings: Binding[], ctx: DataContext): BuiltMo
     }
     const items = listItems(b, ctx);
     out.rows[b.slot] = items.map((i) => i.ref);
-    const cents = new Map(b.columns.flatMap((c) => centsOf(c.source, type, items)));
+    const cents = new Map(b.columns.flatMap((c) => centsOf(ctx.def, c.source, type, items)));
     out.model.lists[b.slot] = {
       label,
       rows: items.map((it) => {

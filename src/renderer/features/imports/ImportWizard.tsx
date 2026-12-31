@@ -22,12 +22,14 @@ import { exceptProjectContent } from '../../api/refresh';
 import { useLockGuard } from '../../components/leave-guard';
 import { plural } from '../../components/text';
 import { Badge, Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
+import { isPlannerHeader } from '../../../core/imports/board-planner';
 import { DELIMITER_LABELS } from '../../../core/imports/csv';
 import { AMBIGUOUS_DATES_PREFIX, AMBIGUOUS_NUMBERS_PREFIX } from '../../../core/imports/plan';
 import { latestPublishedMethods } from '../projects/method-choices';
 import { BatchReport } from './BatchReport';
 import { progressText } from '../../../core/imports/progress';
 import { schedulingText } from '../../../core/imports/scheduling';
+import { sharesText } from '../../../core/imports/several-people';
 import { ImportHierarchyField } from '../projects/wbs/ImportHierarchyField';
 import { ImportProgressField, referenceRowsText } from '../projects/wbs/ImportProgressField';
 import { ImportMilestoneField } from '../projects/wbs/ImportMilestoneField';
@@ -81,6 +83,8 @@ function omit(settings: ImportSettings, ...keys: (keyof ImportSettings)[]): Impo
   return copy;
 }
 
+const isBoardFile = (error: ApiError | null): boolean => (error?.details as { board?: unknown } | undefined)?.board !== undefined;
+
 function StepIndicator({ step }: { step: Step }) {
   const steps: { key: Step; label: string }[] = [
     { key: 'source', label: 'Projet et fichier' },
@@ -100,7 +104,7 @@ function StepIndicator({ step }: { step: Step }) {
   );
 }
 
-export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fixedProjectId?: string; onFinished?: () => void; onOpenProject?: (projectId: string) => void }) {
+export function ImportWizard({ fixedProjectId, onFinished, onOpenProject, onBoard }: { fixedProjectId?: string; onFinished?: () => void; onOpenProject?: (projectId: string) => void; /** D-1530 : reprendre en entier le tableau de ce fichier. */ onBoard: (path: string) => void }) {
   const projects = useQuery(() => call('projects.list', { status: ['active'] }), []);
   const accessReader = useQuery(() => call('imports.accessStatus', {}), [], exceptProjectContent);
   const odbReader = useQuery(() => call('imports.odbStatus', { refresh: true }), [], () => false);
@@ -208,6 +212,18 @@ export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fi
     <div className="imports-wizard">
       <StepIndicator step={step} />
       <ErrorBanner error={error} />
+      {/* MC-13 : l'export JSON de Trello n'est pas un tableur, il mène à la reprise du tableau. */}
+      {isBoardFile(error) && (
+        <div className="imports-actions">
+          <Button variant="primary" onClick={() => onBoard(sourcePath.trim())}>Reprendre ce tableau en entier…</Button>
+        </div>
+      )}
+      {step === 'mapping' && preview && isPlannerHeader(preview.columns.map((c) => c.header)) && (
+        <div className="banner banner-info" role="note">
+          Ce fichier vient de Planner. L’import ci-dessous lit ses lignes ; vous pouvez aussi reprendre le tableau entier, avec ses colonnes, étiquettes et cases.{' '}
+          <Button size="sm" onClick={() => onBoard(sourcePath.trim())}>Reprendre ce tableau en entier…</Button>
+        </div>
+      )}
       {step === 'source' && (
         <form
           className="imports-card"
@@ -719,6 +735,7 @@ function PreviewStep({
                     </div>
                   )}
                   {r.status === 'create' && r.scheduling && <div className="small">{schedulingText(r.scheduling)}</div>}
+                  {r.status === 'create' && r.shares && <div className="small" data-imports="partage">charge partagée : {sharesText(r.shares)}</div>}
                   {r.decisionTaken && (
                     <div>
                       <Badge tone="warning">Décision importée comme prise</Badge>

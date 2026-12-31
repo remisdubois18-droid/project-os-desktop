@@ -38,7 +38,7 @@ export const OTHER_SECTIONS_GROUP = { key: 'autres', label: 'Autres rubriques' }
  * Vues qui réunissent les projets pour planifier ou décider (D-1287) : elles étaient seulement sous « Autres vues » de la vue
  * d'ensemble, donc ni dans le menu, ni dans la recherche, ni dans les favoris.
  */
-const DECIDE_ENTRIES = ['portfolio-roadmap', 'portfolio-releases', 'portfolio-workload', 'portfolio-dependencies', 'portfolio-priorities', 'portfolio-programs', 'portfolio-selection', 'portfolio-arbitrations'] as const;
+const DECIDE_ENTRIES = ['portfolio-roadmap', 'portfolio-releases', 'portfolio-workload', 'portfolio-budget', 'portfolio-dependencies', 'portfolio-priorities', 'portfolio-programs', 'portfolio-selection', 'portfolio-arbitrations'] as const;
 const DECIDE_GROUP: SpaceGroupDef = { key: 'decider', label: 'Planifier et décider', entries: DECIDE_ENTRIES };
 
 export const SPACES: readonly SpaceDef[] = [

@@ -5,15 +5,20 @@
  */
 import { useMemo, useState } from 'react';
 import { REQUEST_STATUS_LABELS, REQUEST_URGENCY_LABELS, type PortfolioRequest, type PortfolioRequests, type PortfolioPrograms, type RequestOutcome, type RequestStatus } from '../../../../core/contracts/api/portfolio-demand';
+import type { SortColumns } from '../../../../core/domain/table-sort';
 import { searchFold } from '../../../../core/domain/search-text';
 import { formatAmount, formatMoney, sumAmounts } from '../../../../core/finance/format';
 import { answerLateDays, requestMove, requestTotals, sortRequests, type RequestColumnKey, type RequestSort } from '../../../../core/portfolio/request-follow';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
+import type { MenuEntry } from '../../../components/Menu';
 import { useAnchorFocus } from '../../../components/anchor-focus';
 import { FormsPanel } from '../../../components/forms/FormsPanel';
 import { OtherActions } from '../../../components/OtherActions';
 import { ScreenExportButton } from '../../../components/print/ScreenExportDialog';
+import { useRowMenu } from '../../../components/RowMenu';
+import { keepSorts } from '../../../components/table-sort/kept-sorts';
+import { SortTh, useTableSort, type TableSort } from '../../../components/table-sort/TableSort';
 import { plural } from '../../../components/text';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
@@ -31,6 +36,18 @@ type StatusFilter = 'open' | 'late' | 'all' | RequestStatus;
 const OPEN: ReadonlySet<RequestStatus> = new Set(['new', 'qualifying', 'postponed', 'accepted']);
 
 const SORTS: Record<RequestSort, string> = { todo: 'À traiter d’abord', score: 'Meilleur score', cost: 'Coût le plus élevé', received: 'Reçues en dernier' };
+
+const STATUSES = Object.keys(REQUEST_STATUS_LABELS);
+const COLUMNS: SortColumns<PortfolioRequest> = {
+  title: { value: (r) => r.title },
+  status: { value: (r) => STATUSES.indexOf(r.status) },
+  answer: { value: (r) => r.answerBy },
+  owner: { value: (r) => r.owner },
+  score: { value: (r) => r.score, first: -1 },
+  cost: { value: (r) => (r.cost === null ? null : [r.currency, r.cost]), first: -1 },
+};
+/** Choix de « Trier » qui dit que l'ordre vient d'un titre de la liste. */
+const BY_COLUMN = 'column';
 
 /** Présentation gardée sur ce poste d'une ouverture à l'autre ; sans mémoire disponible, la liste. */
 const VIEW_KEY = 'project-os.demandes.vue';
@@ -91,10 +108,14 @@ export function RequestsPage() {
   useAnchorFocus(toForms ? FORMS_ANCHOR : null, requests.data !== undefined, route);
   const all = useMemo(() => requests.data?.requests ?? [], [requests.data]);
   // Le tableau montre toutes les colonnes : seul le filtre « en retard » et la recherche y comptent.
-  const shown = useMemo(
+  const chosen = useMemo(
     () => sortRequests(filterRequests(all, view === 'board' && status !== 'late' ? 'all' : status, query, today), sort, today),
     [all, status, query, sort, view, today],
   );
+  // Les titres ne trient que la liste ; le tableau garde l'ordre de « Trier ».
+  const list = useTableSort('requests', chosen, COLUMNS);
+  const byColumn = view === 'list' && list.sorts.length > 0;
+  const shown = byColumn ? list.rows : chosen;
   const opened = all.find((r) => r.id === opening?.id) ?? null;
   const late = all.filter((r) => answerLateDays(r, today) > 0).length;
 
@@ -145,6 +166,10 @@ export function RequestsPage() {
       ) : (
         <>
           <div className="demand-toolbar">
+            <label htmlFor="demand-search" className="sr-only">
+              Rechercher une demande
+            </label>
+            <input id="demand-search" type="search" placeholder="Rechercher une demande" value={query} onChange={(e) => setQuery(e.target.value)} />
             <span role="group" aria-label="Présentation" className="view-choice">
               <Button size="sm" aria-pressed={view === 'list'} onClick={() => choose('list')}>
                 Liste
@@ -174,17 +199,20 @@ export function RequestsPage() {
               </>
             )}
             <label htmlFor="demand-sort">Trier</label>
-            <select id="demand-sort" value={sort} onChange={(e) => setSort(e.target.value as RequestSort)}>
+            <select id="demand-sort" value={byColumn ? BY_COLUMN : sort}
+              onChange={(e) => {
+                if (e.target.value === BY_COLUMN) return;
+                keepSorts('requests', []);
+                setSort(e.target.value as RequestSort);
+              }}
+            >
+              {byColumn && <option value={BY_COLUMN}>Par la colonne choisie</option>}
               {(Object.keys(SORTS) as RequestSort[]).map((k) => (
                 <option key={k} value={k}>
                   {SORTS[k]}
                 </option>
               ))}
             </select>
-            <label htmlFor="demand-search" className="sr-only">
-              Rechercher une demande
-            </label>
-            <input id="demand-search" type="search" placeholder="Rechercher une demande" value={query} onChange={(e) => setQuery(e.target.value)} />
           </div>
           <p className="muted small demand-totals" role="status">
             {totalsText(shown, all.length)}
@@ -194,7 +222,7 @@ export function RequestsPage() {
           ) : view === 'board' ? (
             <RequestBoard requests={shown} today={today} busy={moves.busy} onOpen={(id) => setOpening({ id })} onMove={move} />
           ) : (
-            <RequestList requests={shown} today={today} onOpen={(id) => setOpening({ id })} />
+            <RequestList by={list} today={today} onOpen={(id) => setOpening({ id })} onMove={move} />
           )}
           <Rules rules={requests.data.rules} />
         </>
@@ -230,23 +258,37 @@ export function RequestsPage() {
   );
 }
 
-function RequestList({ requests, today, onOpen }: { requests: readonly PortfolioRequest[]; today: string; onOpen: (id: string) => void }) {
+/** Clic droit sur une demande : les gestes de sa fiche et du tableau par statut. */
+export function requestEntries(r: PortfolioRequest, onOpen: (id: string) => void, onMove: (r: PortfolioRequest, to: RequestColumnKey) => void): MenuEntry[] {
+  const qualify = requestMove(r.status, 'qualifying');
+  return [
+    { key: 'open', label: 'Ouvrir la demande', onSelect: () => onOpen(r.id) },
+    ...(qualify ? [{ key: 'qualify', label: qualify === 'start' ? 'Mettre en qualification' : 'Reprendre en qualification', onSelect: () => onMove(r, 'qualifying') }] : []),
+    // « Terminées » : la fiche s'ouvre sur la décision, sans issue choisie d'avance.
+    ...(requestMove(r.status, 'done') === 'decide' ? [{ key: 'decide', label: 'Décider…', onSelect: () => onMove(r, 'done') }] : []),
+  ];
+}
+
+function RequestList({ by, today, onOpen, onMove }: { by: TableSort<PortfolioRequest>; today: string; onOpen: (id: string) => void; onMove: (r: PortfolioRequest, to: RequestColumnKey) => void }) {
+  const menu = useRowMenu();
   return (
+    <>
+    {menu.menu}
     <div className="table-wrap">
       <table className="table demand-table" aria-label="Demandes">
         <thead>
           <tr>
-            <th scope="col">Demande</th>
-            <th scope="col">Statut</th>
-            <th scope="col">Réponse promise</th>
-            <th scope="col">Responsable</th>
-            <th scope="col">Score</th>
-            <th scope="col">Coût prévu</th>
+            <SortTh by={by} id="title">Demande</SortTh>
+            <SortTh by={by} id="status">Statut</SortTh>
+            <SortTh by={by} id="answer">Réponse promise</SortTh>
+            <SortTh by={by} id="owner">Responsable</SortTh>
+            <SortTh by={by} id="score">Score</SortTh>
+            <SortTh by={by} id="cost">Coût prévu</SortTh>
           </tr>
         </thead>
         <tbody>
-          {requests.map((r) => (
-            <tr key={r.id} data-demande={r.ref}>
+          {by.rows.map((r) => (
+            <tr key={r.id} data-demande={r.ref} onContextMenu={menu.on(r.ref, () => requestEntries(r, onOpen, onMove))}>
               <th scope="row">
                 <button type="button" className="link-button" onClick={() => onOpen(r.id)}>
                   {r.title}
@@ -270,5 +312,6 @@ function RequestList({ requests, today, onOpen }: { requests: readonly Portfolio
         </tbody>
       </table>
     </div>
+    </>
   );
 }

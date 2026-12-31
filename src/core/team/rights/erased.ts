@@ -8,7 +8,7 @@ import { memberNameKey } from '../names';
 import { LABELS, withoutPeople, workOf } from './judge';
 import { isRuledAction } from './journal-lines';
 import { ERASED, isErased, markNumber } from './marks';
-import { ACTING_TABLES, PLAIN_COLUMNS, PROJECT_TABLE_RULES } from './tables';
+import { ACTING_TABLES, authoredColumns, PLAIN_COLUMNS, PROJECT_TABLE_RULES } from './tables';
 import { isSoundCell } from './values';
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -93,7 +93,7 @@ function erasedCell(table: string, cell: TeamCell, keyPart: string | number | un
   if (value === null || isErased(value)) return cell;
   if (keyPart !== undefined) return blank(value === keyPart ? null : ERASED);
   if (Object.hasOwn(CODES, column)) return blank(CODES[column]!(value));
-  const isName = PROJECT_TABLE_RULES[table]?.signer === column || PROJECT_TABLE_RULES[table]?.signs === column || (table === 'doc_review_reviewers' && column === 'reviewer_name');
+  const isName = PROJECT_TABLE_RULES[table]?.signer === column || PROJECT_TABLE_RULES[table]?.signs === column || authoredColumns(table, 4).includes(column) || (table === 'doc_review_reviewers' && column === 'reviewer_name');
   return blank(isName && typeof value === 'string' && members.has(memberNameKey(value)) ? value : ERASED);
 }
 

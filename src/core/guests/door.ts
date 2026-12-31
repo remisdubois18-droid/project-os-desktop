@@ -9,7 +9,9 @@ import type { MethodDefinition } from '../contracts/method';
 import { missingRequired } from '../domain/field-rules';
 import { findType } from '../domain/method-model';
 import { isCleanText } from '../domain/project-file';
+import { nameKey } from '../domain/person-name';
 import { foldText } from '../domain/text';
+import { pushTo } from '../domain/grouping';
 import type { GuestsPart } from './config';
 import { DOOR_NOTES, guestFields, isAtDoor, type GuestRow, type GuestsOverview } from './guests';
 
@@ -111,15 +113,17 @@ export interface DoorPlan {
   problems: string[];
 }
 
-/** Invité déjà dans la liste sous ce nom ; plusieurs homonymes, ou une autre organisation : aucun. */
-function listed(o: GuestsOverview, name: string, organisation: string): GuestRow | undefined {
-  const there = o.guests.filter((g) => foldText(g.name) === foldText(name) && (organisation === '' || g.organisation === null || foldText(g.organisation) === foldText(organisation)));
+/** Invité déjà dans la liste sous ce nom, dans un sens ou dans l'autre ; plusieurs homonymes, ou une autre organisation : aucun. */
+function listed(sameName: readonly GuestRow[], organisation: string): GuestRow | undefined {
+  const there = sameName.filter((g) => organisation === '' || g.organisation === null || foldText(g.organisation) === foldText(organisation));
   return there.length === 1 ? there[0] : undefined;
 }
 
 /** `before` : personnes déjà ajoutées par les imports précédents, d'après le Journal. */
 export function planArrivals(def: MethodDefinition, config: GuestsPart, o: GuestsOverview, file: DoorFile, before: ReadonlySet<string>): DoorPlan {
   const byId = new Map(o.guests.map((g) => [g.id, g]));
+  const byName = new Map<string, GuestRow[]>();
+  for (const g of o.guests) pushTo(byName, nameKey(g.name), g);
   const arrived = new Map<string, DoorArrival>();
   const counts = !!config.companionsField;
   const note = (g: GuestRow, n: number | undefined, by: string[]) =>
@@ -133,7 +137,7 @@ export function planArrivals(def: MethodDefinition, config: GuestsPart, o: Guest
   const added: DoorNewcomer[] = [];
   let known = 0;
   for (const a of file.added) {
-    const g = before.has(a.id) ? undefined : listed(o, a.name, a.organisation);
+    const g = before.has(a.id) ? undefined : listed(byName.get(nameKey(a.name)) ?? [], a.organisation);
     if (before.has(a.id)) known++;
     // Une personne n'arrive qu'une fois : si celle de ce nom est déjà là, c'est peut-être un homonyme. La personne qui relit le dit.
     else if (g && !g.present && !arrived.has(g.id)) note(g, a.companions || undefined, [a.id]);

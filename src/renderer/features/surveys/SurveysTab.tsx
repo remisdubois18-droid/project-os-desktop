@@ -742,7 +742,7 @@ export function SurveysTab({ ctx }: { ctx: ProjectContext }) {
         )}
         <PageActions>
           <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" disabled={!projectWritable(ctx.project, 'pilotage')} onClick={() => afterLeaveGuards(() => setCreating(true))}>
-            Nouveau sondage
+            + Sondage
           </Button>
         </PageActions>
         <p className="survey-actions">
@@ -757,7 +757,7 @@ export function SurveysTab({ ctx }: { ctx: ProjectContext }) {
         ) : surveys.length > 0 ? (
           <EmptyState title="Choisissez un sondage">Cliquez sur un sondage de la liste pour voir ses questions et ses réponses.</EmptyState>
         ) : (
-          list.data && <EmptyState title="Aucun sondage dans ce projet.">Créez le premier avec « Nouveau sondage » : satisfaction après une réunion, retour d’expérience, choix d’une date ou vote.</EmptyState>
+          list.data && <EmptyState title="Aucun sondage dans ce projet.">Créez le premier avec « + Sondage » : satisfaction après une réunion, retour d’expérience, choix d’une date ou vote.</EmptyState>
         )}
       </section>
       {answering && <AnswerFileDialog onClose={() => setAnswering(false)} />}

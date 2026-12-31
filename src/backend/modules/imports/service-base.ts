@@ -15,8 +15,16 @@ import { plural } from '../../../core/domain/text';
 import type { PlannedRow } from '../../../core/imports';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
+import { settleRolePerson } from '../core/person-names';
 import { toolNameOf } from '../../../core/imports/plan';
+import type { ShareRules } from '../../../core/imports/several-people';
+import { hasTeamRight } from '../../../core/domain/project-writable';
+import { resolveFinanceConfig } from '../../../core/finance';
+import { ITEM_SHARES_SERVICE, NO_ASSIGNMENTS, NO_ASSIGNMENTS_SOURCE, NO_ITEM_SHARES, REMOVED_PERSON_LABEL, RESOURCE_ASSIGNMENTS_SERVICE, type ItemSharesPort, type ResourceAssignmentsSource } from '../../../core/resources';
 import type { ImportApplyParams } from '../../../core/contracts/api/imports';
+import { importedBoardOf } from './board-write';
+import { additionsOf, type AddedSince } from './added-since';
+import type { ImportLinksWritten } from './links';
 import type { Analysis, Applied, BatchRow, BeforeSnapshot, RowRecord } from './service-support';
 
 /** Socle commun des couches du service des imports (voir `service.ts`). */
@@ -82,6 +90,8 @@ export abstract class ImportServiceBase {
       ...(row.progress ? { progress: row.progress } : {}),
       ...(row.scheduling ? { scheduling: row.scheduling } : {}),
       ...(row.typeKey ? { typeKey: row.typeKey } : {}),
+      // Le responsable, en premier, est écrit avec les champs : le reste lui revient (D-1525).
+      ...(row.shares ? { shares: row.shares.slice(1) } : {}),
     };
   }
 
@@ -162,7 +172,7 @@ export abstract class ImportServiceBase {
       }
     }
     for (const to of w.steps) {
-      item = this.s.items.transition({ id: item.id, rev: item.rev, to, comment: `Import : statut repris de ${w.sourceLabel}`, correlationId: batchId });
+      item = this.s.items.transition({ id: item.id, rev: item.rev, to, comment: `Import : statut repris de ${w.sourceLabel}`, correlationId: batchId, takenOver: true });
     }
     // D-337 : avancement réel repris du planning, par la seule écriture du noyau (mêmes règles, même événement).
     if (w.progress) item = this.s.items.setProgress({ id: item.id, ...w.progress, correlationId: batchId });
@@ -177,7 +187,29 @@ export abstract class ImportServiceBase {
     const workflow = findWorkflow(def, type.key);
     const category = workflow?.states.find((s) => s.key === item.state)?.category ?? null;
     const warnings = evaluateRules(type, { title: item.title, state: item.state, fields: item.fields, category }).warnings.map((x) => `Alerte de la méthode : ${x.message}`);
-    return { item, before, warnings };
+    // Réglés ici, un nom voisin d'une personne de la liste refuse la ligne, comme dans un champ ; les parts s'écrivent après toutes les lignes.
+    const shares = w.shares?.map((p) => ({ name: settleRolePerson(this.s, p.name, 'Partage de la charge'), percent: p.percent }));
+    return { item, before, warnings, ...(shares ? { shares } : {}) };
+  }
+
+  /** Partage de la charge entre plusieurs personnes (D-1525) ; sans le module des ressources, rien ne se partage. */
+  protected shares(): ItemSharesPort {
+    return this.s.service<ItemSharesPort>(ITEM_SHARES_SERVICE, () => NO_ITEM_SHARES);
+  }
+
+  protected mayShare(projectId: string): boolean {
+    return hasTeamRight({ teamRights: this.s.teamRightsOf?.(this.s, projectId) ?? undefined }, 'temps');
+  }
+
+  /** Types qui portent une charge, et parts d'aujourd'hui sous le nom de chaque personne. */
+  protected shareRules(def: MethodDefinition, projectId: string | null): ShareRules {
+    const types = resolveFinanceConfig(def).config?.workload?.types ?? [];
+    const current = projectId ? this.s.service<ResourceAssignmentsSource>(RESOURCE_ASSIGNMENTS_SERVICE, () => NO_ASSIGNMENTS_SOURCE).forProject(projectId) : NO_ASSIGNMENTS;
+    return {
+      fields: new Map(types.flatMap((t) => ((key) => (key ? [[t.typeKey, key] as const] : []))(t.resourceField ?? findType(def, t.typeKey)?.roles?.assignee))),
+      current: new Map([...current].map(([id, parts]) => [id, parts.map((p) => ({ name: p.resource || REMOVED_PERSON_LABEL, percent: p.percent }))])),
+      refused: projectId !== null && !this.mayShare(projectId),
+    };
   }
 
   protected countOutcomes(outcomes: ImportOutcome[]): Record<ImportOutcome, number> {
@@ -324,12 +356,24 @@ export abstract class ImportServiceBase {
          AND (e.changes LIKE '%"percentComplete"%' OR e.changes LIKE '%"actualStart"%' OR e.changes LIKE '%"actualEnd"%') LIMIT 1`,
       b.id,
     );
-    return changed ? ['L’avancement réel repris par cet import restera : ce lot est trop ancien pour le rendre. L’historique de chaque élément montre ses valeurs d’avant.'] : [];
+    const shared = !this.mayShare(b.project_id) && this.s.db.get(`SELECT 1 FROM import_rows WHERE batch_id = ? AND outcome = 'updated' AND json_extract(before, '$.shares') IS NOT NULL LIMIT 1`, b.id);
+    return [
+      ...(changed ? ['L’avancement réel repris par cet import restera : ce lot est trop ancien pour le rendre. L’historique de chaque élément montre ses valeurs d’avant.'] : []),
+      ...(shared ? ['Le partage de la charge repris par cet import restera : votre accès à ce projet ne permet pas de le changer.'] : []),
+    ];
   }
 
-  protected toBatch(b: BatchRow, rows: RowRecord[]): ImportBatch {
+  /** Travail ajouté depuis sur les éléments créés par le lot (D-1442) : l'annulation l'emporte, elle le dit donc d'abord. */
+  protected addedSince(b: BatchRow, rows: readonly RowRecord[], additions = additionsOf(this.s.db, b.project_id)): AddedSince {
+    const created = new Set(rows.flatMap((r) => (r.outcome === 'created' && r.item_id ? [r.item_id] : [])));
+    return additions(b.id, created, parseJson<ImportLinksWritten | null>(b.links ?? 'null', null)?.createdIds ?? []);
+  }
+
+  protected toBatch(b: BatchRow, rows: RowRecord[], additions?: ReturnType<typeof additionsOf>): ImportBatch {
     const reasons = this.revertBlockers(b, rows);
     const kept = reasons.length === 0 ? this.keptOnRevert(b) : [];
+    const board = importedBoardOf(b.settings);
+    const { added, detached } = reasons.length === 0 ? this.addedSince(b, rows, additions) : { added: [], detached: 0 };
     return {
       id: b.id,
       projectId: b.project_id,
@@ -348,7 +392,9 @@ export abstract class ImportServiceBase {
       revertedAt: b.reverted_at,
       revertedBy: b.reverted_by,
       revertReason: b.revert_reason,
-      revertible: { ok: reasons.length === 0, reasons, ...(kept.length > 0 ? { kept } : {}) },
+      revertible: { ok: reasons.length === 0, reasons, ...(kept.length > 0 ? { kept } : {}), ...(added.length > 0 ? { added } : {}), ...(detached > 0 ? { detached } : {}) },
+      // Tableau repris (D-1530) : gardé dans les réglages du lot, rendu à part.
+      ...(board ? { board } : {}),
     };
   }
 
@@ -365,17 +411,19 @@ export abstract class ImportServiceBase {
 
   list(projectId: string): ImportBatch[] {
     this.s.projects.get(projectId);
+    const additions = additionsOf(this.s.db, projectId);
     return this.s.db
       .all<BatchRow>('SELECT * FROM import_batches WHERE project_id = ? ORDER BY created_at DESC, id DESC', projectId)
-      .map((b) => this.toBatch(b, this.rowRecords(b.id)));
+      .map((b) => this.toBatch(b, this.rowRecords(b.id), additions));
   }
 
   get(id: string): ImportBatchDetail {
     const b = this.batchRow(id);
     const rows = this.rowRecords(id);
+    const { board: _board, ...settings } = parseJson<ImportSettings & { board?: unknown }>(b.settings, {});
     return {
       ...this.toBatch(b, rows),
-      settings: parseJson<ImportSettings>(b.settings, {}),
+      settings,
       decisionConfirmation: parseJson<ImportBatchDetail['decisionConfirmation']>(b.decision_confirmation ?? 'null', null),
       // D-424 : bilan des liens du lot (sans les identifiants créés, propres à l'annulation).
       ...((): Pick<ImportBatchDetail, 'links'> => {

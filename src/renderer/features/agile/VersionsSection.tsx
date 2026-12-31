@@ -22,6 +22,7 @@ import { isCopy } from '../projects/copy-text';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { forecastTexts, NO_SPEED, openText, pointsText, scopeText, SPEED_UNREAD, speedSentence, sprintName } from './agile-texts';
+import { VersionBurnup } from './VersionBurnup';
 import { useForecast } from './use-forecast';
 
 /** Depuis quand on compte les ajouts : le début du plus ancien sprint de la moyenne, sinon du sprint en cours. */
@@ -125,6 +126,7 @@ export function VersionsSection({ ctx, config, sprints, events }: { ctx: Project
               <VersionItems version={v} def={def} config={config} ctx={ctx} />
             </details>
           ))}
+          <VersionBurnup ctx={ctx} config={config} versions={summary.versions} />
         </>
       )}
       {summary.unlinked > 0 && (

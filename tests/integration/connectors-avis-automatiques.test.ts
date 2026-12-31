@@ -343,6 +343,103 @@ describe('avis automatiques (D-1350)', () => {
     }
   });
 
+  /** Un essai après l'autre, chacun à son heure, tant que l'outil répond ainsi ; rend le nombre de messages reçus. */
+  const outage = async (id: string, status: number, turns: number) => {
+    const before = sim.received.length;
+    for (let i = 0; i < turns; i++) {
+      sim.next = { status };
+      later(Math.max(...AUTO_TIMES.retryMs));
+      await runDue();
+      sim.next = null;
+      if ((await auto(id))!.waiting === 0) break;
+    }
+    return sim.received.length - before;
+  };
+
+  it('outil indisponible (503) ou trop lent (408) : trois nouveaux essais au plus, puis compté jusqu’à « J’ai vu » (D-1488)', async () => {
+    const c = await channel();
+    await start(c.id);
+    // Panne courte : rien n'est perdu.
+    await create('Première');
+    sim.next = { status: 503 };
+    await settle();
+    expect(await auto(c.id)).toMatchObject({ waiting: 1, unsure: 0, problem: { text: expect.stringContaining('(503)'), again: true } });
+    later(AUTO_TIMES.retryMs[0]!);
+    await runDue();
+    expect(text()).toContain('Première');
+    expect(await auto(c.id)).toMatchObject({ waiting: 0, unsure: 0, problem: null });
+
+    // Panne longue : le même message ne part pas toute la journée.
+    for (const [status, unsure] of [[503, 2], [408, 4]] as const) {
+      await create(`Panne ${status} a`);
+      await create(`Panne ${status} b`);
+      expect(await outage(c.id, status, 30)).toBe(4);
+      expect(await auto(c.id)).toMatchObject({ active: true, waiting: 0, unsure });
+      // L'envoi suivant réussit, le compte reste.
+      await create(`Après ${status}`);
+      await settle();
+      expect(text()).toContain(`Après ${status}`);
+      expect(text()).not.toContain('Panne');
+      expect(await auto(c.id)).toMatchObject({ waiting: 0, unsure, problem: null });
+    }
+    expect((await app.call('connectors.channelSends', { id: c.id })).filter((x) => x.outcome === 'unknown')).toHaveLength(9);
+    expect(await app.call('connectors.healthSeen', { family: 'channel', id: c.id })).toEqual({ seen: true });
+    expect((await auto(c.id))!.unsure).toBe(0);
+    expect(await app.call('connectors.healthSeen', { family: 'channel', id: c.id })).toEqual({ seen: false });
+  });
+
+  it.each([
+    ['arrêt des avis', (id: string) => app.call('connectors.channelAutoStop', { id })],
+    ['autre adresse', (id: string) => app.call('connectors.channelSetAddress', { id, address: sim.address('slack') })],
+    ['geste annulé ou élément supprimé', async (_: string, item: string) => app.call('items.delete', { id: item, rev: (await app.call('items.get', { id: item })).rev })],
+    ['adresse refusée ensuite', async () => void (sim.next = { status: 404 })],
+  ] as [string, (id: string, item: string) => Promise<unknown>][])('un essai peut-être publié puis abandonné est compté : %s', async (_, end) => {
+    const c = await channel();
+    await start(c.id);
+    const item = await create('Première');
+    sim.next = { status: 503 };
+    await settle();
+    sim.next = null;
+    expect(await auto(c.id)).toMatchObject({ waiting: 1, unsure: 0 });
+    await end(c.id, item.id);
+    later(Math.max(...AUTO_TIMES.retryMs));
+    await runDue();
+    const after = (await auto(c.id))!;
+    expect(after).toMatchObject({ waiting: 0, unsure: 1, problem: null });
+    // Rien n'affirme que cet élément n'a pas été annoncé.
+    expect(after.stopped ?? '').not.toContain('n’a pas été annoncé');
+  });
+
+  it('un outil injoignable longtemps ne mange pas les essais permis après un 503', async () => {
+    const c = await channel();
+    await start(c.id);
+    await create('Première');
+    expect(await outage(c.id, 429, 6)).toBe(6);
+    expect(await outage(c.id, 503, 30)).toBe(4);
+    expect(await auto(c.id)).toMatchObject({ waiting: 0, unsure: 1 });
+  });
+
+  it('502, coupure ou « Autre outil » : jamais rejoué, et compté (D-1488)', async () => {
+    const c = await channel();
+    await start(c.id);
+    await create('Première');
+    expect(await outage(c.id, 502, 5)).toBe(1);
+    expect((await auto(c.id))!.unsure).toBe(1);
+    await create('Deuxième');
+    sim.next = 'cut';
+    await settle();
+    // Arrêter les avis n'efface pas ce qui reste à vérifier.
+    expect((await app.call('connectors.channelAutoStop', { id: c.id })).auto).toMatchObject({ active: false, unsure: 2 });
+
+    const other = await channel('webhook');
+    await start(other.id);
+    for (const [n, status] of [503, 408].entries()) {
+      await create(`Panne ${status}`);
+      expect(await outage(other.id, status, 5)).toBe(1);
+      expect((await auto(other.id))!.unsure).toBe(n + 1);
+    }
+  });
+
   it('issue inconnue et redirection d’un autre outil : dites, jamais rejouées', async () => {
     const c = await channel('webhook');
     await start(c.id);

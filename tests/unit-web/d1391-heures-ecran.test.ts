@@ -23,6 +23,7 @@ const { addPhrase } = await import('../../src/renderer/features/my-work/add-phra
 const { QuickAddRead } = await import('../../src/renderer/features/my-work/QuickAddRead');
 const { addFromWindow } = await import('../../src/renderer/features/my-work/quick-window/QuickAddHost');
 const { DayHours } = await import('../../src/renderer/features/my-work/DayHours');
+const { ToastProvider } = await import('../../src/renderer/components/toast');
 
 const TODAY = '2026-12-24';
 const read = (text: string) => parseQuickAdd(text, { today: TODAY, projects: [{ id: 'p', name: 'Alpha', code: 'ALPHA' }], people: ['Paul Exemple'], now: Date.parse('2026-12-24T14:07:00Z'), zone: 'Europe/Paris' });
@@ -83,7 +84,7 @@ describe('affichage « Heures »', () => {
   const instant = (time: string) => new Date(zonedInstant(TODAY, time, stationZone())).toISOString();
   const step = { projectId: 'p', projectName: 'Alpha', projectCode: null, sheetId: 's', sheetTitle: 'Bascule', stepId: 'e', title: 'Couper les accès', kind: 'step', assignee: null, at: instant('16:00'), planned: instant('16:00'), until: instant('16:30'), running: false, live: false } as UpcomingStep;
   const html = (lines: DayLine[], meetings: never[] = [], steps: UpcomingStep[] = [], off: 'day' | 'am' | null = null) =>
-    renderToStaticMarkup(createElement(DayHours, { today: TODAY, lines, meetings, steps, off, placing: { shown: (l) => ({ start: l.start, minutes: l.minutes }), place: () => undefined }, work: { from: 540, to: 1020 }, focusLine: { current: null }, onWorkHours: () => undefined, onLine: () => undefined, onMeeting: () => undefined, onStep: () => undefined, check: () => createElement('input', { type: 'checkbox' }), menu: () => createElement('button', null, 'menu') }));
+    renderToStaticMarkup(createElement(ToastProvider, null, createElement(DayHours, { today: TODAY, lines, meetings, steps, off, placing: { shown: (l) => ({ start: l.start, minutes: l.minutes }), place: () => undefined, placeAll: () => undefined }, work: { from: 540, to: 1020 }, length: 420, focusLine: { current: null }, onWorkHours: () => undefined, onLine: () => undefined, onMeeting: () => undefined, onStep: () => undefined, check: () => createElement('input', { type: 'checkbox' }), menu: () => createElement('button', null, 'menu') })));
   const blocks = (h: string) => [...h.matchAll(/<li class="(hours-block[^"]*)"[^>]*data-hours-line="([^"]+)" data-from="([^"]+)"/g)].map((m) => `${m[2]} ${m[3]}${m[1]!.includes('is-clashing') ? ' !' : ''}`);
   const loose = (h: string) => [...h.matchAll(/<li class="hours-loose[^"]*" data-hours-line="([^"]+)"/g)].map((m) => m[1]);
 
@@ -109,6 +110,10 @@ describe('affichage « Heures »', () => {
   it('une réunion rangée au plan ne se montre qu’une fois, à ses heures', () => {
     const h = html([line('r', '08:00', 30, { kind: 'item' })], [meeting('r', { start: '10:00', end: '11:00' })]);
     expect([blocks(h), loose(h)]).toEqual([['r 10 h 00'], []]);
+  });
+  it('« Placer mes tâches » ne se montre que s’il reste une tâche sans heure (D-1565)', () => {
+    expect(html([line('a', null, 30)])).toContain('Placer mes tâches');
+    for (const lines of [[], [line('a', '10:00', 30)], [line('a', null, 30, { done: true })]]) expect(html(lines)).not.toContain('Placer mes tâches');
   });
   it('un jour ou un matin non travaillé est dit', () => {
     expect(textOf(html([], [], [], 'day'))).toContain('Vous ne travaillez pas aujourd’hui.');

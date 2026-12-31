@@ -29,6 +29,7 @@ import { serializeXml } from '../../../core/documents/xml';
 import { runInWorkDirectory } from '../../util/files';
 import { ZipReader } from '../../util/zip';
 import { decodeXmlPart, encodeLike, isRelsPart, isToolCapacityError, ooxmlXmlParts, PACKAGE_EXPANDED_MAX_BYTES, parsePart, readEntries, writeEntries, type Entry } from './package';
+import { officePassword, passwordRefusal } from '../../util/file-password';
 import { temporaryFolder } from '../../util/private-dir';
 
 const CONTENT_TYPES = '[Content_Types].xml';
@@ -101,6 +102,7 @@ function markedParts(file: string, what: string): string[] {
   try {
     zip = ZipReader.open(file);
   } catch (e) {
+    if (officePassword(file)) throw passwordRefusal(file);
     throw unreadable(what, `présentation illisible : ${message(e)}`);
   }
   try {

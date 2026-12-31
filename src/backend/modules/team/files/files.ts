@@ -727,7 +727,13 @@ export class TeamFiles {
 
   /** Retirées par quelqu'un d'autre : leur fichier part aussi, s'il n'a pas été modifié ici. */
   private async removeGone(local: InBase): Promise<void> {
-    const gone = await local(() => this.s.db.all<{ rel: string; sha256: string }>("SELECT rel, content AS sha256 FROM team_files_posed p WHERE NOT EXISTS (SELECT 1 FROM card_files WHERE relative_path = p.rel) AND NOT EXISTS (SELECT 1 FROM meeting_attachments WHERE relative_path = p.rel)"));
+    // Rien ne range `card_files` par emplacement : la liste est lue une fois (`NOT IN`), pas une fois par pièce reçue (D-1446).
+    const gone = await local(() =>
+      this.s.db.all<{ rel: string; sha256: string }>(
+        `SELECT rel, content AS sha256 FROM team_files_posed p WHERE rel NOT IN (SELECT relative_path FROM card_files)
+         AND NOT EXISTS (SELECT 1 FROM meeting_attachments WHERE relative_path = p.rel)`,
+      ),
+    );
     for (const { rel, sha256 } of gone) {
       // Le fichier d'abord : arrêté entre les deux, le passage suivant le retrouve encore noté.
       if (isAttachmentPath(rel)) await removeIfSame(insideWorkspace(this.s.info.directory, rel), sha256);

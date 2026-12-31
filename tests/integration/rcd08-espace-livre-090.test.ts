@@ -19,6 +19,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { COMPUTED_RULE_META } from '../../src/backend/modules/core/recompute';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { SEEN_META } from '../../src/backend/modules/suppliers/service';
+import { DAYS_SEEN_META } from '../../src/backend/modules/workcal/service';
 import { DOCUMENT_USES } from '../../src/backend/workspace/document-contents';
 import { workspacePaths } from '../../src/backend/workspace/layout';
 import { PENDING_WRITES_KEY_META } from '../../src/backend/workspace/pending-writes-key';
@@ -108,7 +109,7 @@ describe('RCD-08 — espace réel de la version 0.9.0 mis à jour par la version
       if (!AJOUTS_ADMIS.has(t)) expect(apres.lignes[t]!.length, `lignes ajoutées dans ${t}`).toBe(avant.lignes[t]!.length);
     }
     expect(colonnesRetirees).toEqual(COLONNES_RETIREES);
-    // Ajouts admis, chacun borné : le compte du poste seul ; les clés du carnet et du magasin, la règle des champs calculés (D-876) et le premier repère des fournisseurs (D-1207) seuls ; des méthodes fournies seulement.
+    // Ajouts admis, chacun borné : le compte du poste seul ; les clés du carnet et du magasin, la règle des champs calculés (D-876) et les premiers repères des fournisseurs (D-1207) et des jours de travail (D-1482) seuls ; des méthodes fournies seulement.
     // D-500 : la table des contenus dit exactement ce que disent les colonnes des pièces jointes, des versions et des modèles, et, pour un
     // fichier d'origine, l'événement de son import.
     const cites = ([['card_files', 'cardfile'], ['meeting_attachments', 'meetingfile'], ['document_versions', DOCUMENT_USES.version], ['document_template_versions', DOCUMENT_USES.template]] as const).flatMap(([t, use]) => apres.lignes[t]!.map((r) => [r.sha256, use, r.id, r.size].join(' ')));
@@ -122,8 +123,8 @@ describe('RCD-08 — espace réel de la version 0.9.0 mis à jour par la version
     expect(apres.lignes.stored_contents!.map((r) => [r.sha256, r.use, r.owner_id, r.size].join(' ')).sort()).toEqual(cites.sort());
     expect(apres.lignes.actors!.length).toBe(avant.lignes.actors!.length + 1);
     const reglagesDAvant = new Set(avant.lignes.workspace_meta!.map((r) => r.key));
-    expect(apres.lignes.workspace_meta!.map((r) => r.key).filter((k) => !reglagesDAvant.has(k))).toEqual(expect.arrayContaining([PENDING_WRITES_KEY_META, CONTENTS_KEY_META, COMPUTED_RULE_META, SEEN_META]));
-    expect(apres.lignes.workspace_meta!.length).toBe(avant.lignes.workspace_meta!.length + 4);
+    expect(apres.lignes.workspace_meta!.map((r) => r.key).filter((k) => !reglagesDAvant.has(k))).toEqual(expect.arrayContaining([PENDING_WRITES_KEY_META, CONTENTS_KEY_META, COMPUTED_RULE_META, SEEN_META, DAYS_SEEN_META]));
+    expect(apres.lignes.workspace_meta!.length).toBe(avant.lignes.workspace_meta!.length + 5);
     const nouvellesMethodes = apres.lignes.method_versions!.filter((r) => !avant.lignes.method_versions!.some((a) => a.method_key === r.method_key && a.version === r.version));
     expect(nouvellesMethodes.every((r) => r.origin === 'builtin' || r.origin === 'library' || String(r.method_key).startsWith('builtin.')), JSON.stringify(nouvellesMethodes.map((r) => [r.method_key, r.version, r.origin]))).toBe(true);
 

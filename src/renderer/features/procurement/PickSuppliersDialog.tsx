@@ -10,10 +10,12 @@ import { ReadFailed } from '../../components/query-state';
 import { plural } from '../../components/text';
 import { useToast } from '../../components/toast';
 import { Button, FormField, Modal, Spinner } from '../../components/ui';
+import { useNavigation } from '../../shell/navigation';
 
 export function PickSuppliersDialog({ projectId, typeKey, present, onClose }: { projectId: string; typeKey: string; present: ProcurementSummary['suppliers']; onClose(): void }) {
   const id = useId();
   const toast = useToast();
+  const { navigate } = useNavigation();
   const q = useQuery(() => call('suppliers.list', {}), []);
   const [text, setText] = useState('');
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
@@ -61,7 +63,10 @@ export function PickSuppliersDialog({ projectId, typeKey, present, onClose }: { 
       ) : !q.data ? (
         <Spinner />
       ) : offered.length === 0 ? (
-        <p>{cards.length === 0 ? 'L’annuaire est vide. Il se remplit dans le Portefeuille, rubrique « Fournisseurs et marchés ».' : 'Tous les fournisseurs de l’annuaire sont déjà dans ce projet.'}</p>
+        <>
+          <p>{cards.length === 0 ? 'L’annuaire est vide. Il se remplit dans le Portefeuille, rubrique « Fournisseurs et marchés ».' : 'Tous les fournisseurs de l’annuaire sont déjà dans ce projet.'}</p>
+          <Button onClick={() => navigate({ kind: 'section', key: 'suppliers' })}>Ouvrir « Fournisseurs et marchés »</Button>
+        </>
       ) : (
         <>
           <FormField label="Rechercher" htmlFor={`${id}-text`}>

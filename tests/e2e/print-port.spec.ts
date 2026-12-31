@@ -24,6 +24,7 @@ interface PdfOutcome {
   head?: string;
   eof?: boolean;
   size?: number;
+  marks?: { tagged: boolean; tree: boolean; french: boolean; outline: boolean };
   code?: string;
   message?: string;
 }
@@ -77,6 +78,8 @@ test('impression en PDF : document produit, rien ne sort, entrées et délai con
     expect(report.fatal, report.fatal).toBeUndefined();
 
     expect(report.simple).toMatchObject({ ok: true, head: '%PDF-', eof: true });
+    // D-1515 : un lecteur d'écran y trouve les titres et les tableaux, la langue, et les titres en signets.
+    expect(report.simple.marks).toEqual({ tagged: true, tree: true, french: true, outline: true });
     expect(report.hostile).toMatchObject({ ok: true, head: '%PDF-', eof: true });
     expect(report.hostile.hits).toEqual([]);
     // Sans l'en-tête de politique de contenu : la session annule chaque requête et rien n'arrive au témoin.

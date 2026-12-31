@@ -37,6 +37,7 @@ fichiers.
 - **Pour partager les documents d’un projet**, donnez-lui son [propre dossier](08-documents-modeles.md#donner-son-propre-dossier-à-un-projet).
   Toute personne qui a accès à ce dossier peut les lire.
 - **Pour remettre un projet complet à lire**, faites-en une [archive](#exporter-une-archive-du-projet-à-lire).
+- **Pour changer de PC**, suivez [Changer d’ordinateur](#changer-dordinateur).
 - **Pour travailler à plusieurs**, créez une [équipe](17-equipe.md). Les échanges passent, chiffrés, par un dossier partagé ou un petit serveur.
 
 **À savoir :**
@@ -84,7 +85,7 @@ l’application ne connaît pas n’est pas signalé.
 
 ### Changer le mot de passe
 
-1. Ouvrez **Paramètres**, **Coffre à mots de passe**, partie **Changer de mot de passe**.
+1. Ouvrez **Paramètres**, **Protection et mots de passe**, partie **Changer de mot de passe**.
 2. Tapez le mot de passe actuel, puis deux fois le nouveau. Il faut 12 caractères au moins.
 3. Si quelqu’un a pu connaître l’ancien, cochez **Renouveler aussi la clé** : voir [Renouveler la clé des projets](#renouveler-la-clé-des-projets).
 4. Cliquez sur **Changer le mot de passe**, et notez le nouveau en lieu sûr.
@@ -107,7 +108,7 @@ Pour le verrouiller vous-même, cliquez sur le cadenas, en bas du menu de gauche
 
 Après le mot de passe, vous retrouvez la page où vous étiez.
 
-Pour changer cette durée, allez dans **Paramètres**, **Coffre à mots de passe**, **Verrouiller l’Espace de travail sans activité**. Choisissez
+Pour changer cette durée, allez dans **Paramètres**, **Protection et mots de passe**, **Verrouiller l’Espace de travail sans activité**. Choisissez
 de 5 à 60 minutes, ou **Jamais**. Le verrouillage de l’ordinateur et la veille comptent toujours.
 
 **À savoir :**
@@ -276,7 +277,7 @@ La **clé de secours** est une feuille de treize mots. Elle rouvre l’Espace de
 
 Elle vous est proposée dès la création de l’Espace de travail. Pour la créer plus tard :
 
-1. Dans **Paramètres**, **Coffre à mots de passe**, partie **Clé de secours à imprimer**, cliquez sur **Créer la clé de secours…**.
+1. Dans **Paramètres**, **Protection et mots de passe**, partie **Clé de secours à imprimer**, cliquez sur **Créer la clé de secours…**.
 2. Donnez le mot de passe de l’Espace de travail, puis cliquez sur **Montrer la feuille**.
 3. Cliquez sur **Imprimer la feuille…**, ou recopiez-la à la main.
 4. Cliquez sur **J’ai ma feuille** et recopiez les trois mots demandés, pour vérifier qu’elle est lisible.
@@ -302,7 +303,7 @@ La feuille reste valable ensuite, et le Journal note qu’elle a servi.
 
 **À savoir :**
 
-- L’Espace de travail est déjà ouvert ? Dans **Coffre à mots de passe**, ouvrez **Mot de passe oublié ?**, puis cliquez sur **Fermer l’Espace de
+- L’Espace de travail est déjà ouvert ? Dans **Protection et mots de passe**, ouvrez **Mot de passe oublié ?**, puis cliquez sur **Fermer l’Espace de
   travail et utiliser la feuille**.
 - Votre ordinateur est perdu ? La feuille et une sauvegarde faite après sa création suffisent : voir [Restaurer](#restaurer).
 
@@ -329,11 +330,12 @@ proposée. Un mot de passe oublié ne pourra plus être remplacé.
 Une personne ne doit plus suivre vos projets, mais elle a pu garder une ancienne sauvegarde ? Renouvelez la clé. Elle n’ouvrira pas les prochaines
 copies de vos projets rangés dans leur dossier.
 
-1. Dans **Paramètres**, **Coffre à mots de passe**, remplissez **Changer de mot de passe** et cochez **Renouveler aussi la clé**.
+1. Dans **Paramètres**, **Protection et mots de passe**, remplissez **Changer de mot de passe** et cochez **Renouveler aussi la clé**.
 2. Lisez la liste des projets qui n’auront plus de mot de passe, puis cliquez sur **Changer le mot de passe**.
 3. Suivez l’avancement au même endroit, sous **Clé des projets**. Un dossier absent est nommé, et se met à jour à son retour.
 4. Cliquez sur **Faire une sauvegarde…** aussitôt : celles d’avant n’ouvriront plus seules ces dossiers.
-5. Pour partager encore un projet, choisissez un nouveau mot de passe dans sa Fiche projet. Sinon, cliquez sur **Je ne le partage plus**.
+5. Pour partager encore un projet, choisissez un nouveau mot de passe dans sa **Fiche projet**, sous **Autres réglages du projet**,
+   carte **Dossier du projet**. Sinon, cliquez sur **Je ne le partage plus**.
 
 **À savoir :**
 
@@ -424,7 +426,7 @@ L’écran le rappelle après chaque sauvegarde qui concerne un tel dossier.
 - **Copie gardée en plus.** Si des fichiers manquent, la dernière sauvegarde programmée qui les contient est gardée, et l’écran la nomme. Elle partira
   quand une nouvelle sauvegarde aura repris ces fichiers.
 - **Fichiers dont vous ne voulez plus.** Supprimez cette copie vous-même. Elle contient aussi tout l’Espace de travail de ce jour-là.
-- **Dossier perdu.** Dans la **Fiche projet**, **Reprendre sans le dossier…** repart des dernières versions enregistrées dans Project OS. Ce que vous
+- **Dossier perdu.** Dans la **Fiche projet**, sous **Autres réglages du projet**, **Reprendre sans le dossier…** repart des dernières versions enregistrées dans Project OS. Ce que vous
   avez tapé dans Word sans l’enregistrer comme version n’y est pas : gardez la dernière sauvegarde qui contient ces fichiers.
 
 ### Quand vous travaillez en équipe
@@ -490,7 +492,7 @@ rarement, jusqu’à toutes les 4 heures. **Sauvegarder maintenant** réessaie t
 | « Le système refuse l’écriture dans ce dossier » | Choisissez un dossier où vous pouvez écrire. |
 | « Le mot de passe est introuvable dans le coffre » | Saisissez-le de nouveau dans la carte et enregistrez. |
 | « La dernière sauvegarde programmée a échoué » | Lisez la phrase en dessous : elle donne la raison, par exemple un fichier abîmé. |
-| Le coffre du poste est verrouillé | Déverrouillez-le dans **Paramètres**, **Coffre à mots de passe**. |
+| Le coffre du poste est verrouillé | Déverrouillez-le dans **Paramètres**, **Protection et mots de passe**. |
 | Aucun coffre chiffré n’est utilisable sur ce poste | Créez-en un au même endroit, puis refaites le réglage. |
 | Réglage fait sur un autre poste, ou Espace de travail déplacé ou copié | Refaites le réglage sur ce PC. |
 
@@ -583,13 +585,31 @@ Le Journal d’une copie indique qu’elle vient d’une restauration.
 
 **Pour seulement relire un ancien état,** laissez le dossier à l’Espace de travail qui s’en sert.
 
-Dans les autres cas, ouvrez la **Fiche projet**, carte **Dossier du projet** :
+Dans les autres cas, ouvrez la **Fiche projet**. Tout en bas, dépliez **Autres réglages du projet**. Dans la carte **Dossier du projet** :
 
 - **Retrouver le dossier…** reprend l’ancien dossier et ses fichiers. S’il sert encore à un autre Espace de travail, l’écran demande votre accord :
   l’autre ne pourra plus s’en servir.
 - **Choisir un autre dossier…** range le projet ailleurs.
 
 Un projet dont la sauvegarde n’avait pas pris les fichiers est signalé au même endroit.
+
+### Changer d’ordinateur
+
+1. Sur l’ancien PC, faites une [sauvegarde](#sauvegarder) sur une clé USB ou un disque. Vérifiez que votre Espace de travail a un mot de passe :
+   sans lui, il ne s’ouvre que sur son PC d’origine.
+2. Un projet a son propre dossier sur l’ancien PC ? Copiez aussi ce dossier : la sauvegarde ne le remplace pas.
+3. Installez Project OS sur le nouveau PC, dans la même version ou une plus récente.
+4. À l’accueil, suivez [Restaurer](#restaurer) et gardez **À l’identique**.
+5. Ouvrez l’Espace de travail et contrôlez vos projets. Gardez l’ancien PC jusque-là, sans plus y travailler.
+
+**À refaire sur le nouveau PC :**
+
+- la [sauvegarde programmée](#sauvegarde-programmée) et les réglages de ce poste, comme l’apparence ;
+- les mots de passe et les clés de vos connexions : ils ne sont jamais dans une sauvegarde ;
+- le dossier d’un projet : **Retrouver le dossier…**, comme ci-dessus ;
+- le [dossier partagé de l’entreprise](#documents-dans-un-dossier-partagé-de-lentreprise), si vos documents y sont.
+
+Vous êtes dans une équipe ? Suivez plutôt [Changer d’ordinateur](17-equipe.md#changer-dordinateur) au chapitre 17.
 
 ### Restaurer quand vous êtes dans une équipe
 
@@ -696,7 +716,9 @@ Ces réponses, ces notes et ces tâches sont dans vos sauvegardes.
 
 **À savoir :**
 
-- Project OS ne rouvre pas un export de données. Pour lire vos données dans un autre logiciel, choisissez la forme en clair.
+- Un export ne recrée pas un Espace de travail : pour cela, il faut une sauvegarde. Un export chiffré se relit avec
+  [Ouvrir un export chiffré](#ouvrir-un-export-chiffré).
+- Pour lire vos données dans un autre logiciel, choisissez la forme en clair.
 - **Annuler** arrête l’export. Aucun fichier incomplet ne reste.
 - Si l’application s’arrête pendant un export en clair, regardez dans le dossier choisi. Supprimez-y le fichier dont le nom finit par
   `.project-os-tmp`.
@@ -742,7 +764,8 @@ prenante s’appelle « Direction », ce mot est remplacé partout dans le fichi
 Une archive contient un seul projet, avec ses documents. Remettez-la à un auditeur, ou à toute personne qui doit lire ces documents sans avoir
 Project OS.
 
-1. Ouvrez le projet, volet **Fiche projet**. Dans le cadre **Archive du projet**, cliquez sur **Exporter une archive du projet (à lire)…**.
+1. Ouvrez le projet, volet **Fiche projet**. Tout en bas, dépliez **Autres réglages du projet**. Dans le cadre **Archive du projet**, cliquez sur
+   **Exporter une archive du projet (à lire)…**.
 2. Choisissez la **Forme de l’archive**, puis suivez la ligne du tableau.
 3. Choisissez où ranger le fichier, hors du dossier de l’Espace de travail. Le nom proposé contient la date et le nom du projet.
 4. Lisez le résultat : il compte les documents, les versions, les pièces et les visas. Il signale aussi les pièces introuvables.
@@ -882,19 +905,24 @@ Pour chaque projet qui a dépassé la durée, voici la suite :
 
 ### Garder ou effacer un projet précis
 
-Le tableau **Vos projets clos** donne la date de clôture de chaque projet et ce qui l’attend. Trois gestes sont possibles :
+Le tableau **Vos projets clos ou gelés** donne la date de clôture de chaque projet et ce qui l’attend. Trois gestes sont possibles :
 
 | Geste | Effet |
 |---|---|
 | **Ouvrir pour exporter** | Ouvre le projet. Dans **Fiche projet**, enregistrez son [archive](#exporter-une-archive-du-projet-à-lire). |
-| **Geler…** | Le projet n’est plus ni annoncé ni effacé. Indiquez un motif, par exemple un contentieux : il est noté au Journal. |
+| **Geler…** | Le projet, ses sons et ses transcriptions ne sont plus ni annoncés ni effacés. Indiquez un motif, par exemple un contentieux : il est noté au Journal. |
 | **Effacer maintenant…** | Efface le projet sans attendre. Tapez le nom du projet pour confirmer. |
 
 **Effacer maintenant…** paraît dès que la durée est dépassée, même si vous n’avez pas activé l’effacement à l’échéance.
 
-Un projet gelé ne peut pas être effacé, même à la main. **Dégeler** lui applique de nouveau la durée, et les 30 jours d’annonce repartent.
+Un projet gelé ne peut pas être effacé, même à la main. Ses enregistrements et sa corbeille non plus. **Dégeler** lui applique de nouveau la durée, et
+les 30 jours d’annonce repartent.
+
+**Projet en cours :** cliquez sur **Geler un projet en cours…**, sous le tableau, et choisissez-le. Vous continuez à y travailler, mais ses
+sons et ses transcriptions ne s’effacent plus, et sa corbeille ne se vide plus.
 
 **Projet partagé avec votre équipe :** le gel ne vaut que sur votre ordinateur. Un responsable du projet peut encore l’effacer chez tout le monde.
+Une réunion que quelqu’un supprime, puis retire de la corbeille, part aussi de votre ordinateur, avec ses sons.
 Pour garder votre copie, faites d’abord arrêter le partage.
 
 ### Ce qui part et ce qui reste
@@ -931,7 +959,7 @@ Si la copie échoue, rien n’est effacé et l’écran dit pourquoi. Elle a bes
 - La rubrique vous prévient si vos sauvegardes programmées sont gardées plus longtemps que la durée choisie.
 - Dans une sauvegarde restaurée, la durée s’applique de nouveau, avec un délai entier de 30 jours.
 
-Le son et les transcriptions ont leur propre durée ([chapitre 9](09-reunions-enregistrements.md)).
+Le son et les transcriptions ont leur propre durée ([chapitre 9](09-reunions-enregistrements.md)). Le gel d’un projet les garde aussi.
 
 ### Données personnelles d’un projet qui dure
 
@@ -956,6 +984,7 @@ Rien ne s’efface tout seul, et rien n’est coché d’avance.
 - un projet clos, gelé ou prêté ;
 - les invités d’un événement dont le programme n’a pas de date, ou pas pour tous ses temps ;
 - la fiche d’un formulaire tant qu’elle n’est pas terminée ;
+- une fiche qui en porte d’autres ;
 - l’invitation à une réunion, à un événement ou à une formation à venir ;
 - les courriels d’un projet partagé avec votre équipe.
 

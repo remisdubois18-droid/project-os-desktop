@@ -1,0 +1,7 @@
+@layer ecrans {
+/* Fiches nées deux fois du même fichier (D-1481). */
+.twin-cards > p { margin: 0; }
+.twin-cards ul { display: grid; gap: var(--space-2); margin: var(--space-2) 0 0; padding: 0; list-style: none; }
+.twin-cards li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+.twin-cards li > span { flex: 1 1 20rem; }
+}

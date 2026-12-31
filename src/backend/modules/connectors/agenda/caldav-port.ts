@@ -13,7 +13,7 @@ import type { RemoteConfig } from '../../../../core/contracts/api/connectors';
 import { IcsUnreadable, editResource, isRecurring, newResource, occurrenceOf, readResource } from '../../../../core/connectors/agenda/ics-resource';
 import { httpRefusal } from '../../../../core/connectors/http-refusal';
 import { touches } from '../../../../core/connectors/agenda/moments';
-import { AgendaConflictError, AgendaExistsError, AgendaUnknownOutcomeError, AgendaUnreadError, type AgendaCalendar, type AgendaDraft, type AgendaEvent, type AgendaPort, type AgendaUnread, type AgendaWritten } from '../../../../core/connectors/agenda/port';
+import { AgendaConflictError, AgendaExistsError, AgendaRefusedError, AgendaUnknownOutcomeError, AgendaUnreadError, type AgendaCalendar, type AgendaDraft, type AgendaEvent, type AgendaPort, type AgendaUnread, type AgendaWritten } from '../../../../core/connectors/agenda/port';
 import { addDays } from '../../../../core/domain/dates';
 import { elementContent, elementContents, withoutCdata } from '../../../../core/domain/linear-text';
 import { hostOf } from '../../../../core/providers/endpoint';
@@ -95,7 +95,7 @@ export function caldavPort(p: { server: CaldavServer; secret: string | null; sta
     const denied = httpRefusal(status, 'le serveur', { login: 'Vérifiez l’identifiant et le mot de passe d’application.', rights: 'Vérifiez que cet agenda vous est ouvert.' });
     if (denied) return new PosError('CONFLICT', `${what} : ${denied} Rien n’a été modifié.`);
     if (status >= 300 && status < 400) return new PosError('CONFLICT', `${what} : le serveur renvoie vers une autre adresse (${status}), jamais suivie. Saisissez l’adresse complète de l’agenda. Rien n’a été modifié.`);
-    if (status === 404) return new PosError('NOT_FOUND', `${what} : cette adresse n’existe pas sur « ${host} ». Rien n’a été modifié.`);
+    if (status === 404 || status === 410) return new AgendaRefusedError('NOT_FOUND', `${what} : cette adresse n’existe pas sur « ${host} ». Rien n’a été modifié.`);
     if (status === 507) return new PosError('CONFLICT', `${what} : plus de place sur le serveur. Rien n’a été modifié.`);
     return new PosError('CONFLICT', `${what} : réponse ${status} du serveur « ${host} ». Rien n’a été modifié.`);
   };
@@ -203,7 +203,7 @@ export function caldavPort(p: { server: CaldavServer; secret: string | null; sta
       }
       const folder = home !== null ? absolute(xmlText(home).trim(), from) : base.toString();
       const found = (await propfind(folder, '1', 'Liste des agendas')).map((e) => calendarOf(e, folder)).filter((c): c is AgendaCalendar => c !== null);
-      if (!found.length) throw new PosError('NOT_FOUND', `Aucun agenda trouvé sur « ${host} » à cette adresse. Saisissez l’adresse de l’agenda lui-même, donnée par votre service.`);
+      if (!found.length) throw new AgendaRefusedError('NOT_FOUND', `Aucun agenda trouvé sur « ${host} » à cette adresse. Saisissez l’adresse de l’agenda lui-même, donnée par votre service.`);
       return found;
     },
 
@@ -220,7 +220,7 @@ export function caldavPort(p: { server: CaldavServer; secret: string | null; sta
           `<?xml version="1.0" encoding="utf-8"?><c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><d:getetag/>${data}</d:prop><c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT"><c:time-range start="${xmlEscape(start)}" end="${xmlEscape(end)}"/></c:comp-filter></c:comp-filter></c:filter></c:calendar-query>`,
           'Lecture de l’agenda',
         );
-        if (entries.length > CALDAV_MAX_RESOURCES || entries.some((e) => e.status === 507)) throw new PosError('VALIDATION', 'Trop d’événements dans cette période : réduisez-la dans les réglages de la connexion. Rien n’a été modifié.');
+        if (entries.length > CALDAV_MAX_RESOURCES || entries.some((e) => e.status === 507)) throw new AgendaRefusedError('VALIDATION', 'Trop d’événements dans cette période : réduisez-la dans les réglages de la connexion. Rien n’a été modifié.');
         return entries.map((e) => {
           const text = elementContent(e.props, 'calendar-data');
           if (e.status !== 200 || text === null) throw new PosError('CONFLICT', `Lecture de l’agenda : un événement n’a pas pu être lu sur « ${host} ». Rien n’a été modifié.`);

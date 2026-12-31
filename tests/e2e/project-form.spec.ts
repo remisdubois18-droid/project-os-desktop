@@ -9,6 +9,7 @@ import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 import { ouvrirReglagesSiEditeur } from './helpers/studio-reglages';
+import { enregistrerFicheProjet } from './helpers/fiche';
 
 test('fiche projet en sections : Studio, publication, projet, relance', async () => {
   const s = sandbox();
@@ -63,8 +64,7 @@ test('fiche projet en sections : Studio, publication, projet, relance', async ()
   await expect(folded).not.toHaveAttribute('open', '');
   await folded.locator('summary').click();
   await folded.getByLabel('Date de fin prévue').fill('2026-12-31');
-  await page.getByRole('button', { name: 'Enregistrer la fiche' }).click();
-  await expect(page.getByText('Fiche projet enregistrée')).toBeVisible();
+  await enregistrerFicheProjet(page);
   await shot(page, 'ec10-02-fiche');
   await app.close();
 

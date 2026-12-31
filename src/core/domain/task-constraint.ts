@@ -14,6 +14,7 @@
 import { formatDateFr, isIsoDate } from './dates';
 import { halvesOf, type DayHalves } from './day-halves';
 import { shiftWorkdays } from './link-timing';
+import { checkPauses, type TaskPause } from './task-pauses';
 import { isWorkday, MAX_DATE, MIN_DATE, type WorkCalendar } from './workdays';
 
 export const CONSTRAINT_TYPES = ['alap', 'snet', 'fnet', 'snlt', 'fnlt', 'mso', 'mfo'] as const;
@@ -29,6 +30,8 @@ export interface TaskScheduling {
   deadline: string | null;
   /** Demi-journées (D-1368) ; absent : journées entières. */
   halves?: DayHalves;
+  /** Arrêts de la tâche (D-1555) ; absent : aucun. */
+  pauses?: TaskPause[];
 }
 
 export const CONSTRAINT_LABELS: Readonly<Record<ConstraintType, string>> = {
@@ -54,7 +57,7 @@ export const SCHEDULING_DATE_INVALID = 'Cette date n’existe pas, ou elle est h
 
 const inBounds = (iso: string): boolean => isIsoDate(iso) && iso >= MIN_DATE && iso <= MAX_DATE;
 
-export type SchedulingCheck = { ok: true } | { ok: false; field: 'constraint' | 'deadline'; message: string };
+export type SchedulingCheck = { ok: true } | { ok: false; field: 'constraint' | 'deadline' | 'pauses'; message: string };
 
 export function checkScheduling(s: TaskScheduling): SchedulingCheck {
   if (s.constraint) {
@@ -63,34 +66,43 @@ export function checkScheduling(s: TaskScheduling): SchedulingCheck {
     if (s.constraint.date !== null && !inBounds(s.constraint.date)) return { ok: false, field: 'constraint', message: SCHEDULING_DATE_INVALID };
   }
   if (s.deadline !== null && !inBounds(s.deadline)) return { ok: false, field: 'deadline', message: SCHEDULING_DATE_INVALID };
-  return { ok: true };
+  const refused = checkPauses(s.pauses ?? []);
+  return refused === null ? { ok: true } : { ok: false, field: 'pauses', message: refused };
 }
 
-/** Contrainte, date limite et demi-journées d'un élément (champs absents : aucune). */
+/** Contrainte, date limite, demi-journées et arrêts d'un élément (champs absents : aucun). */
 export function schedulingOf(item: {
   constraintType?: ConstraintType | undefined;
   constraintDate?: string | undefined;
   deadline?: string | undefined;
   startHalf?: true | undefined;
   endHalf?: true | undefined;
+  pauses?: TaskPause[] | undefined;
 }): TaskScheduling {
   const halves = halvesOf(item);
-  return { constraint: item.constraintType ? { type: item.constraintType, date: item.constraintDate ?? null } : null, deadline: item.deadline ?? null, ...(halves ? { halves } : {}) };
+  return { constraint: item.constraintType ? { type: item.constraintType, date: item.constraintDate ?? null } : null, deadline: item.deadline ?? null, ...(halves ? { halves } : {}), ...(item.pauses?.length ? { pauses: item.pauses } : {}) };
 }
 
-/** Telle qu'un élément la garde : sans demi-journée, rien n'est dit. */
-export const storedScheduling = ({ halves, ...s }: TaskScheduling): TaskScheduling => (halves && (halves.start || halves.end) ? { ...s, halves } : s);
-/** Une contrainte, une date limite ou une demi-journée est posée. */
-export const hasScheduling = (s: TaskScheduling): boolean => s.constraint !== null || s.deadline !== null || s.halves !== undefined;
+/** Telle qu'un élément la garde : sans demi-journée ni arrêt, rien n'est dit. */
+export const storedScheduling = ({ halves, pauses, ...s }: TaskScheduling): TaskScheduling => ({ ...s, ...(halves && (halves.start || halves.end) ? { halves } : {}), ...(pauses?.length ? { pauses } : {}) });
+/** Une contrainte, une date limite, une demi-journée ou un arrêt est posé. */
+export const hasScheduling = (s: TaskScheduling): boolean => s.constraint !== null || s.deadline !== null || s.halves !== undefined || (s.pauses?.length ?? 0) > 0;
 
 /**
  * Contrainte et date limite d'un élément recopié : chaque date passe par `dateOf`, comme les autres dates de l'élément (`null` : effacée, et la
- * contrainte avec elle). « Le plus tard possible » n'a pas de date : elle est gardée.
+ * contrainte avec elle). « Le plus tard possible » n'a pas de date : elle est gardée. Un arrêt dont une date s'efface disparaît.
  */
 export function redateScheduling(s: TaskScheduling, dateOf: (iso: string) => string | null): TaskScheduling {
   const c = s.constraint;
   const date = c !== null && c.date !== null ? dateOf(c.date) : null;
-  return { constraint: c === null || (needsDate(c.type) && date === null) ? null : { type: c.type, date }, deadline: s.deadline === null ? null : dateOf(s.deadline), ...(s.halves ? { halves: s.halves } : {}) };
+  return { constraint: c === null || (needsDate(c.type) && date === null) ? null : { type: c.type, date }, deadline: s.deadline === null ? null : dateOf(s.deadline), ...(s.halves ? { halves: s.halves } : {}), ...redated(s.pauses, dateOf) };
+}
+function redated(pauses: TaskPause[] | undefined, dateOf: (iso: string) => string | null): { pauses?: TaskPause[] } {
+  const kept = (pauses ?? []).flatMap((p) => {
+    const [from, to] = [dateOf(p.from), dateOf(p.to)];
+    return from !== null && to !== null && from <= to ? [{ from, to }] : [];
+  });
+  return kept.length > 0 ? { pauses: kept } : {};
 }
 
 /**

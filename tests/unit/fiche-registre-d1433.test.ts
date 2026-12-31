@@ -39,6 +39,7 @@ describe('fiche du registre (D-1433)', () => {
     expect(line(b, '[L’Espace de travail n’a pas de mot de passe')).toBeDefined();
     expect(line(b, 'Pas utilisé dans cet Espace de travail')).toContain('travail en équipe');
     for (const absent of ['Son des réunions', 'Invités', 'Parties prenantes', 'Contacts des fournisseurs', 'Copie de sécurité']) expect(line(b, absent), absent).toBeUndefined();
+    expect(line(b, 'Données sensibles')).toContain('aucune n’est demandée');
     expect(countBlanks(b)).toBeGreaterThan(8);
   });
 
@@ -63,6 +64,14 @@ describe('fiche du registre (D-1433)', () => {
     expect(line(b, 'Il se verrouille après 15 minutes')).toBeDefined();
     expect(line(b, 'Le lieu de la prise de vue reste')).toBeDefined();
     expect(line(b, 'Pas utilisé dans cet Espace de travail')).toBeUndefined();
+  });
+
+  it('un journal de chantier demande les incidents : la fiche ne dit plus qu’aucune donnée sensible n’est demandée (D-1521)', () => {
+    const b = registerBlocks({ ...EMPTY, data: { ...all(false), siteLog: true, requesters: true } });
+    expect(line(b, 'Données sensibles')).toContain('Un accident touche à la santé, un vol à une infraction [consigne donnée');
+    expect(lines(b).join('\n')).not.toContain('aucune n’est demandée');
+    expect(line(b, 'Personnes citées dans un journal de chantier')).toBeDefined();
+    expect(line(b, 'Demandeurs et commanditaires du portefeuille')).toBeDefined();
   });
 
   it('ne rassure pas à tort : mot de passe retenu ici, sauvegardes dans un service en ligne, outils reliés sans IA', () => {

@@ -286,6 +286,7 @@ partagez pas.
 |---|---|
 | Changer les jours de travail de l’équipe | Un administrateur |
 | Changer les critères du portefeuille | Un administrateur |
+| Régler la charte des documents | Un administrateur |
 | Publier une méthode, un modèle de document ou un modèle de message pour l’équipe | Un administrateur, ou une personne qui peut modifier un projet partagé |
 | Archiver une méthode ou un modèle de l’équipe | Un administrateur |
 | Ajouter, changer ou retirer une fiche de fournisseur | Un administrateur, ou une personne qui a le droit **Fournisseurs** |
@@ -307,10 +308,12 @@ Un modèle de projet, de tâche, de page, de schéma, de rapport ou de sondage s
 **Commun à toute l’équipe :**
 
 - les méthodes et les modèles de documents publiés ;
-- les modèles de message, de schéma et de projet proposés à l’équipe ;
+- la charte des documents ;
+- les modèles de message, de schéma, de projet, de tâche, de page, de rapport et de sondage proposés à l’équipe ;
 - le modèle de document choisi pour chaque livrable d’une méthode ;
 - les critères du portefeuille ;
 - l’annuaire des fournisseurs ;
+- le matériel, les salles et leurs réservations ;
 - les jours de travail de l’équipe et ceux de chaque personne, avec les fermetures et les absences ;
 - le nom et la capacité de chaque membre.
 
@@ -413,7 +416,7 @@ Vous n’avez rien à refaire.
 
 - **Project OS s’est arrêté d’un coup** : rouvrez-le. L’échange reprend où il en était, sans perdre ni doubler une modification.
 - **Le dossier ou le serveur ne répond plus** : continuez à travailler. Vos modifications partent dès qu’il revient, si Project OS est ouvert.
-- **L’écran parle du coffre à mots de passe** : ouvrez la partie **Paramètres**, rubrique **Coffre à mots de passe**, et déverrouillez-le.
+- **L’écran parle du coffre à mots de passe** : ouvrez la partie **Paramètres**, rubrique **Protection et mots de passe**, et déverrouillez-le.
   Les échanges reprennent ensuite.
 
 **À savoir :** l’équipe ne remplace pas vos sauvegardes. Continuez à en faire ([chapitre 2](02-espace-sauvegarde.md)).
@@ -450,8 +453,8 @@ Ce dernier choix attend que les deux fichiers soient arrivés chez vous.
 
 ### Un seul dossier pour toute l’équipe
 
-Un projet partagé peut avoir un dossier commun, sur un lecteur que chacun peut ouvrir. Tout se règle dans la **Fiche projet**, carte
-**Dossier du projet**.
+Un projet partagé peut avoir un dossier commun, sur un lecteur que chacun peut ouvrir. Tout se règle dans la **Fiche projet**, sous
+**Autres réglages du projet**, carte **Dossier du projet**.
 
 1. Une personne clique sur **Choisir le dossier de ce projet…**.
 2. Les autres cliquent sur **Retrouver le dossier…** et montrent ce même dossier. Rien n’y est effacé.

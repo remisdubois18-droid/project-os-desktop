@@ -100,8 +100,8 @@ describe('export du tableau de bord (coherence-11)', () => {
     return { cockpit, table: (start: string) => doc.tables.find((t) => t.heading?.startsWith(start)) };
   };
 
-  it('« À venir » est un encart, entre « En retard » et « Décisions attendues »', () => {
-    expect(defaultDashboard(simpleMethod).slice(0, 4).map((c) => dashboardCardLabel(simpleMethod, c))).toEqual(['Blocages', 'En retard', 'À venir', 'Décisions attendues']);
+  it('« À venir » est un encart, entre « En retard » et « Décisions à prendre »', () => {
+    expect(defaultDashboard(simpleMethod).slice(0, 4).map((c) => dashboardCardLabel(simpleMethod, c))).toEqual(['Blocages', 'En retard', 'À venir', 'Décisions à prendre']);
     const { table } = print(DATED);
     expect(table('À venir')).toMatchObject({ heading: 'À venir (3)' });
     expect(table('À venir')!.rows.map((r) => r[1])).toEqual(['Problème du jour', 'Risque à venir', 'Action à venir']);

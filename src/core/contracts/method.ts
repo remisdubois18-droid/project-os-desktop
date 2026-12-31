@@ -317,6 +317,8 @@ export const WorkflowStateSchema = z.strictObject({
   description: z.string().max(500).optional(),
   /** Durée conseillée dans ce statut, en jours calendaires (D-632) : dépassée, elle est signalée ; rien n'est bloqué. */
   maxDays: z.number().int().min(1).max(3650).optional(),
+  /** Champ « nombre » de la fiche du projet qui dit combien d'éléments ce statut doit garder au plus (D-1497) : limite de sa colonne au tableau, qui prévient sans bloquer. */
+  limitField: keySchema.optional(),
   /** Place choisie à la main dans le dessin (D-686) ; absente : le dessin range la case. */
   at: drawingPlaceSchema.optional(),
 });

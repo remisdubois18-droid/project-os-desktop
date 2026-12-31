@@ -86,14 +86,23 @@ test('événement : programme par salle, invités collés, invitation à chacun,
     await page.getByRole('button', { name: 'Ajouter des invités…' }).click();
     await dialog.getByLabel('Une personne par ligne').fill('Alix Martin ; Atelier du Lac ; alix@exemple.test\nBo Lambert ; ; bo@exemple.test\nCam Petit');
     await expect(dialog.locator('[data-guests-plan]')).toHaveText('3 personnes à ajouter.');
+    // Le même, copié d'un tableur : titres, prénom et nom dans deux colonnes, une colonne en trop (D-1500).
+    await dialog.getByLabel('Une personne par ligne').fill('Nom\tPrénom\tSociété\tCourriel\tTaille\nMartin\tAlix\tAtelier du Lac\talix@exemple.test\tM\nLambert\tBo\t\tbo@exemple.test\tL\nPetit\tCam\t\t\tS');
+    await expect(dialog.locator('[data-guests-plan]')).toHaveText('3 personnes à ajouter ; pas repris : Taille.');
+    await expect(dialog.locator('.guests-preview')).toContainText('Alix Martin');
+    await lisibleClairEtSombre(page, 'Ajouter des invités');
     await shot(page, 'd1110-02-ajouter', { hideNotifications: true });
     await dialog.getByRole('button', { name: 'Ajouter', exact: true }).click();
     await expect(dialog).toBeHidden();
 
     // Inviter à un temps du programme : une personne sans adresse est écartée, rien ne part sans l'accord.
-    await page.getByRole('button', { name: 'Inviter…' }).click();
+    await page.getByRole('button', { name: 'Envoyer les invitations…' }).click();
     await dialog.getByLabel('Inviter à').selectOption({ label: `Visite guidée, ${day.split('-').reverse().join('/')}` });
     await dialog.getByRole('button', { name: 'Préparer l’invitation' }).click();
+    // Sans adresse : à part, et rien à décocher pour prévenir les autres (D-1501).
+    await expect(dialog.getByText('Sans adresse de courriel (1)')).toBeVisible();
+    await expect(dialog.getByRole('checkbox', { name: 'Cam Petit' })).not.toBeChecked();
+    await dialog.getByRole('checkbox', { name: 'Cam Petit' }).check();
     await expect(dialog.locator('[data-send-mail-block]')).toContainText('Adresse à saisir ou à corriger : Cam Petit');
     await dialog.getByRole('checkbox', { name: 'Cam Petit' }).uncheck();
     await dialog.getByRole('button', { name: 'Voir le message exact' }).click();
@@ -121,7 +130,7 @@ test('événement : programme par salle, invités collés, invitation à chacun,
     await lisibleClairEtSombre(page, 'Invités');
 
     await page.getByRole('tab', { name: /^Accueil/ }).click();
-    await page.getByLabel('Chercher parmi tous les invités').fill('ALIX');
+    await page.getByLabel('Chercher parmi tous les invités').fill('martin ALIX');
     await page.getByLabel('Arrivée : Alix Martin').click();
     await expect(page.getByRole('tab', { name: 'Accueil (1 sur 1)' })).toBeVisible();
     await lisibleClairEtSombre(page, 'Accueil');

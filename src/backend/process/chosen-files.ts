@@ -54,6 +54,8 @@ const WAYS: Readonly<Record<string, PathWay>> = {
   'workspace.openWithRecovery.documentsFolderPath': 'own',
   // Page de suivi (D-1082) : son emplacement est gardé pour y être récrite.
   'report.followWrite.targetPath': 'own',
+  // Dépôt automatique d'un rapport (D-1545) : dossier gardé, récrit sans la personne.
+  'portfolio.setReportDeposit.folderPath': 'own',
   'backup.scheduleSet.destination': 'own',
   'backup.create.destination': 'own',
   'backup.inspect.path': 'own',

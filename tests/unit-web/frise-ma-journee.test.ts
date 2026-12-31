@@ -30,9 +30,9 @@ describe('« À faire aujourd’hui »', () => {
   const bloquee = e('A-2', '2026-12-11');
   const w = work([projet('p', { blocked: [bloquee], overdue: [e('A-3', '2026-12-22'), bloquee, e('A-1', '2026-12-10')], week: [e('A-5', '2026-12-28'), e('A-4', '2026-12-25')] })]);
   const rendu = (x: MyWork, over = {}) => renderToStaticMarkup(createElement(TodaySection, { today: TODAY, overdue: workRows(x, 'overdue'), week: workRows(x, 'week'), mineTail: '', onOpen: () => undefined, onFull: () => undefined, ...over }));
-  it('ne répète pas ce qui est montré bloqué ; le plus ancien retard d’abord, écrit en jours ; la suite par date', () => {
+  it('ne répète pas ce qui est montré bloqué ; le retard le plus récent d’abord (D-1505), écrit en jours ; la suite par date', () => {
     const h = rendu(withoutBlocked(w));
-    expect([...h.matchAll(/data-item-ref="([^"]+)"/g)].map((m) => m[1])).toEqual(['A-1', 'A-3', 'A-4', 'A-5']);
+    expect([...h.matchAll(/data-item-ref="([^"]+)"/g)].map((m) => m[1])).toEqual(['A-3', 'A-1', 'A-4', 'A-5']);
     expect(h).toContain('13 jours de retard');
     expect(h).toContain('1 jour de retard');
     expect(h).toContain('En retard · ');

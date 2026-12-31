@@ -121,7 +121,7 @@ describe('providers.enable reçoit assistants (D6, T3)', () => {
     const on = await w.app.call('providers.enable', { id: c.id, rev: c.rev, consent: true });
     expect(on.consent).toMatchObject({ assistants: ['meeting-actions'], kinds: ['meeting.text', 'meeting.transcription', 'instructions.fixed', 'meeting.date'] });
     expect(on.consent!.dataSent).toEqual([
-      'le texte du compte rendu que vous saisissez ou collez, ou la transcription que vous choisissez',
+      'le texte que vous saisissez, collez ou reprenez d’un fichier (compte rendu, courriel, document), ou la transcription que vous choisissez',
       'la date de la réunion choisie, sinon la date du jour',
       FIXED_LABEL,
       'un court message fixe lors du test de connexion',

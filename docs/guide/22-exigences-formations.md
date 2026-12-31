@@ -78,6 +78,7 @@ Ouvrez le volet **Réunions et communication** du projet, puis **Formations**. U
 - Personne n’est inscrit deux fois. La fenêtre dit qui ne change pas.
 - Si une personne a deux sessions au même moment, la ligne de la session le dit : **En même temps que…**. Cela vaut aussi pour qui forme. Rien
   n’est bloqué. Écrivez l’horaire avec une heure de début et de fin (« 9 h – 12 h »), sinon le logiciel dit seulement « le même jour ».
+  La pause peut suivre : « 9 h – 17 h (pause 12 h – 14 h) ».
 - Un nom nouveau entre dans la [liste des personnes](06-risques-budget.md#liste-des-personnes).
 - L’onglet **Par personne** montre où en est chacun. Choisissez **Pas encore à jour** pour voir qui reste à former.
 
@@ -119,9 +120,9 @@ Ouvrez le volet **Réunions et communication** du projet, puis **Invités et pro
 | **Invités** | Chaque personne, son invitation et sa réponse |
 | **Accueil** | Les personnes attendues, à cocher quand elles arrivent |
 
-1. Cliquez sur **Ajouter : temps fort** pour chaque moment, avec sa date, son horaire (par exemple « 9 h à 10 h 30 ») et sa salle.
-2. Cliquez sur **Ajouter des invités…** et collez une liste, une personne par ligne : « Nom ; organisation ; courriel ». Le
-   point-virgule sépare les trois. Seul le nom est obligatoire.
+1. Cliquez sur **+ Temps fort** pour chaque moment, avec sa date, son horaire (par exemple « 9 h à 10 h 30 ») et sa salle.
+2. Cliquez sur **Ajouter des invités…** et collez une liste, une personne par ligne : « Nom ; organisation ; courriel ». Un tableau
+   copié d’Excel, avec ou sans ses titres, convient aussi. Seul le nom est obligatoire. Relisez l’aperçu avant d’ajouter.
 3. Cliquez sur **Inviter…**. L’envoi se passe comme pour une convocation : un message par personne, un aperçu, votre accord.
 4. À chaque réponse reçue, cliquez sur **Vient** ou **Ne vient pas**.
 
@@ -138,11 +139,22 @@ Vous partez avec la liste des invités, même sans réseau, puis vous rapportez 
 5. Dans **Accueil au téléphone…**, cliquez sur **Reprendre les arrivées…**, relisez, puis cliquez sur **Noter ces arrivées**.
 
 Avec plusieurs téléphones, reprenez leurs fichiers l’un après l’autre. Un nombre d’accompagnants que personne n’a changé à la porte ne
-corrige rien. La page n’est pas protégée et porte les noms des invités :
-effacez-la du téléphone après l’événement.
+corrige rien. La page n’est pas protégée et porte les noms des invités.
+
+Une fois les arrivées notées dans Project OS, ouvrez **Reprendre ou effacer** dans la page et touchez **Tout effacer**. Supprimez ensuite les
+fichiers du téléphone. Supprimer la page seule ne suffit pas : les noms ajoutés à la porte resteraient dans son navigateur.
+
+En équipe, deux personnes ont repris le même fichier chacune sur son ordinateur ? Un avis nomme les fiches en double. Cliquez sur **Garder** devant celle
+qui reste : l’autre va à la corbeille.
 
 **À savoir :**
 
+- Dans un tableau collé, un prénom et un nom rangés dans deux colonnes sont réunis. Sans titres, vérifiez la case **La deuxième colonne
+  est le prénom**. L’aperçu nomme les colonnes qui ne sont pas reprises.
+- « Durand Marie » et « Marie Durand » sont la même personne, avec ou sans « Mme » : elle n’est pas ajoutée deux fois. La recherche
+  la trouve dans les deux sens, à l’écran comme sur le téléphone.
+- Un envoi va à 100 personnes au plus. Au-delà, les 100 premières sont cochées, puis la fenêtre propose les suivantes. Celles qui
+  n’ont pas d’adresse sont à part, sans gêner l’envoi aux autres.
 - Deux moments qui se croisent dans une même salle, ou pour la même personne qui anime, sont signalés au-dessus de la grille et dans leur case.
 - Un moment peut passer minuit, par exemple « 22 h à 1 h ». Il est comparé à ceux du lendemain.
 - **Liste d’accueil…**, dans l’onglet **Accueil**, met les personnes attendues dans un fichier à imprimer, avec une case à cocher et sans

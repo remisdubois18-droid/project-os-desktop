@@ -101,6 +101,33 @@ describe('D-1431 : durées dans un projet qui dure', () => {
     expect((await app.call('items.get', { id: other.id })).deletedAt).toBeNull();
   });
 
+  it('un invité qui porte d’autres fiches n’est pas proposé tant qu’il les porte (D-1443)', async () => {
+    const { projectId, guest, other } = await event();
+    const child = (await app.call('items.create', { projectId, typeKey: 'invite', title: 'Invité', parentId: guest.id, fields: { nom: 'Conjoint' } } as never)) as Item;
+    at('2026-09-01');
+    expect((await all()).guests).toBe(2);
+    expect((await list('guests')).map((e) => e.id).sort()).toEqual([other.id, child.id].sort());
+    expect((await app.call('retention.eraseOldData', { kind: 'guests', ids: [guest.id] })).erased).toBe(0);
+    // Le sous-élément parti, l'invité est proposé à son tour.
+    await app.call('retention.eraseOldData', { kind: 'guests', ids: [child.id] });
+    expect((await list('guests')).map((e) => e.id)).toContain(guest.id);
+  });
+
+  it('réponses : la recherche passe par l’index des sous-éléments, jamais par tous les éléments pour chaque fiche', async () => {
+    const asked: string[] = [];
+    const base = db();
+    const read = base.all.bind(base);
+    base.all = ((sql: string, ...p: never[]) => (asked.push(sql), read(sql, ...p))) as typeof base.all;
+    await app.call('retention.setOldData', { kind: 'answers', months: 6 });
+    base.all = read as typeof base.all;
+    const sql = asked.filter((x) => x.includes('form_receipts'));
+    expect(sql.length).toBeGreaterThan(0);
+    for (const x of sql) {
+      const plan = base.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${x}`).map((r) => r.detail);
+      expect(plan.find((d) => /\bc\b/.test(d))).toMatch(/SEARCH c USING .*INDEX items_parent \(project_id=\? AND parent_id=\?/);
+    }
+  });
+
   it('un projet clos, ou un événement sans date, n’est pas proposé', async () => {
     const { projectId } = await event();
     const cur = (await app.call('projects.get', { id: projectId })).project;

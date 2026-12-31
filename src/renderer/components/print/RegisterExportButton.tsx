@@ -10,10 +10,10 @@ import { ScreenExportButton } from './ScreenExportDialog';
 
 const NUMBERS = 'classeur d’une feuille, montants, temps et dates prêts à calculer';
 const WORDS: Record<RegisterKey, { title: string; intro: string; stem: string; notes?: string[]; numbers?: true }> = {
-  risks: { title: 'Exporter les risques', intro: 'Tous les risques du projet, avec leur niveau et leur traitement.', stem: 'risques' },
-  decisions: { title: 'Exporter les décisions', intro: 'Toutes les décisions du projet, avec leur raison et leur suite.', stem: 'decisions' },
-  changes: { title: 'Exporter les changements', intro: 'Toutes les demandes du projet et leur effet sur le coût et le délai.', stem: 'changements' },
-  deliverables: { title: 'Exporter les livrables', intro: 'Tous les livrables du projet, avec leur statut et leurs réserves.', stem: 'livrables' },
+  risks: { title: 'Exporter les risques', intro: 'Tous les risques du projet, avec leur niveau et leur traitement.', stem: 'risques', numbers: true },
+  decisions: { title: 'Exporter les décisions', intro: 'Toutes les décisions du projet, avec leur raison et leur suite.', stem: 'decisions', numbers: true },
+  changes: { title: 'Exporter les changements', intro: 'Toutes les demandes du projet et leur effet sur le coût et le délai.', stem: 'changements', numbers: true },
+  deliverables: { title: 'Exporter les livrables', intro: 'Tous les livrables du projet, avec leur statut et leurs réserves.', stem: 'livrables', numbers: true },
   times: { title: 'Exporter les temps', intro: 'Le prévu, le réalisé et le reste de chaque élément, puis le cumul par personne.', stem: 'temps', notes: ['Les notes et les taux n’y figurent pas.'], numbers: true },
   stakeholders: {
     title: 'Exporter les parties prenantes',

@@ -23,6 +23,8 @@ import {
   type ReportUnit,
 } from '../report-widget';
 import { idSchema, type ModuleApi } from './common';
+import type { ScreenExportFormat } from './documents-exports';
+import { FlowRhythmSchema, type FlowRhythm } from './flows';
 
 export * from '../report-widget';
 
@@ -62,6 +64,8 @@ export interface ReportKey {
 export interface ReportGroup extends ReportKey {
   /** Une valeur par série, dans l'ordre de `series` ; null : rien à calculer (part sans dénominateur, montant absent). */
   values: (number | null)[];
+  /** Valeur de la rangée entière, avec « Détailler par » (D-1538) : chaque ligne n'y compte qu'une fois. */
+  total?: number | null;
   /** Réunion des petites catégories : ne se choisit pas d'un clic. */
   others: boolean;
   /** Clés réunies (année, ou « Autres »), pour le détail. */
@@ -90,6 +94,8 @@ export interface ReportWidgetResult {
   groups: ReportGroup[];
   /** Valeur de l'ensemble, par mesure du cadre. */
   totals: (number | null)[];
+  /** Valeur de chaque colonne d'un détail (D-1538), dans l'ordre de `series`. */
+  seriesTotals?: (number | null)[];
   /** Lignes retenues. */
   count: number;
   /** Ce qui n'est pas dans le résultat, en phrases (autre devise, montant absent, sans date…). */
@@ -204,7 +210,37 @@ export const portfolioReportParams = {
     definition: definitionSchema,
   }),
   'portfolio.archiveReport': z.strictObject({ id: idSchema, archived: z.boolean() }),
+  /** Dépôts automatiques réglés sur cet ordinateur (D-1545). */
+  'portfolio.reportDeposits': z.undefined(),
+  /** Règle le dépôt d'un rapport ; `folderPath` absent : le dossier déjà choisi. */
+  'portfolio.setReportDeposit': z.strictObject({
+    reportId: idSchema,
+    folderPath: z.string().min(1).max(1024).optional(),
+    format: z.enum(['pdf', 'xlsx']),
+    every: FlowRhythmSchema,
+    at: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Heure attendue, par exemple 08:00.'),
+  }),
+  'portfolio.stopReportDeposit': z.strictObject({ reportId: idSchema }),
+  /** Dépose tout de suite, au même endroit. */
+  'portfolio.depositReport': z.strictObject({ reportId: idSchema }),
 } as const;
+
+/** Dépôt automatique d'un rapport dans un dossier (D-1545) : réglage de cet ordinateur, jamais dans l'Espace de travail. */
+export interface ReportDeposit {
+  reportId: Id;
+  name: string;
+  folder: string;
+  format: ScreenExportFormat;
+  every: FlowRhythm;
+  at: string;
+  /** Prochain moment, à l'heure de l'ordinateur (« AAAA-MM-JJTHH:MM »). */
+  nextAt: string | null;
+  last: { at: Timestamp; path: string } | null;
+  /** Dernier essai manqué, tant qu'aucun dépôt n'a réussi depuis. */
+  problem: { at: Timestamp; message: string } | null;
+  /** Rapport mis de côté : rien n'est déposé tant qu'il l'est. */
+  setAside: boolean;
+}
 
 export { definitionSchema as reportDefinitionSchema, reading as reportReadingSchema };
 
@@ -216,5 +252,9 @@ export interface PortfolioReportResults {
   'portfolio.projectChartRows': ReportRows & { currency: string };
   'portfolio.saveReport': PortfolioReport;
   'portfolio.archiveReport': PortfolioReport;
+  'portfolio.reportDeposits': ReportDeposit[];
+  'portfolio.setReportDeposit': ReportDeposit;
+  'portfolio.stopReportDeposit': { stopped: boolean };
+  'portfolio.depositReport': { path: string };
 }
 export type PortfolioReportApi = ModuleApi<typeof portfolioReportParams, PortfolioReportResults>;

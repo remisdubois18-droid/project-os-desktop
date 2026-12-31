@@ -143,6 +143,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | Anomalies, versions et enseignements (branche `version-2`) : anomalies et versions dans les méthodes agiles, registre commun des enseignements, relus à la création d’un projet | D-803 à D-805 |
 | — | Matériel et salles partagés (branche `version-2`) : fiches communes à tous les projets, réservation à l'heure ou à la journée, conflits montrés, équipe ; plusieurs dates en une fois, réservation qui suit sa réunion, conflit rappelé | D-806 à D-808, D-820 à D-822 ; `d806-materiel-salles.spec.ts`, `d820-reservations-series.spec.ts` |
 | — | Recherche des fournisseurs, salles, matériel et déroulés (branche `version-2`) : trois familles de plus dans « Rechercher ou demander », ouvertes à leur place ; rien de plus ne part vers une IA | D-830, D-831 ; `d830-trouver-communs.spec.ts` |
+| — | Reprise d’un tableau Trello ou Planner entier depuis un fichier (branche `version-2`) : colonnes, statuts, étiquettes, cases, personnes, dates, commentaires ; bilan avant d’enregistrer, seconde reprise, annulation ; vrais exports non essayés | D-1530 à D-1534 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,
@@ -163,7 +164,7 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   GitHub, avec attestation d'origine (flux « Fabrication de l'installateur »). `npm run dist:win` sur le poste reste la voie
   de secours (mêmes contrôles). Procédure : `docs/exploitation/REMISE_INSTALLATEUR.md`. Flux de fabrication
   essayé le 23/12/2026 sur `main` (73502c026, passage 51236488345) : les deux installateurs sont construits, non signés, pas encore installés.
-- Moteur (OPS-N03) : Electron **44.13.3** (Chromium 152.0.7977.169), version 0.10.12 en préparation. Son éditeur corrige la
+- Moteur (OPS-N03) : Electron **44.13.3** (Chromium 152.0.7977.169), version 0.10.13 en préparation. Son éditeur corrige la
   branche 44 jusqu'au **2 mars 2027** environ (date provisoire de son calendrier, relevée le 2026-12-16). Passage à
   Electron 46 (stable annoncée le 5 janvier 2027, corrigée jusqu'en juin 2027 environ) à planifier en janvier, avec la
   recette Windows. Dependabot propose chaque lundi les versions correctives et mineures des composants, en quatre demandes

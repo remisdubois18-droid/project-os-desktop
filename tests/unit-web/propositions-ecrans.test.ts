@@ -253,7 +253,7 @@ describe('phrases d’une proposition (assistant-17, assistant-24, assistant-25,
     ['écran de la réunion', (p: Proposal) => createElement(AssistantCard, { p, ctx: ctx(), pending: [] })],
   ])('%s : le passage cité d’abord, l’empreinte sous « Détails »', (_where, card) => {
     const html = renderToStaticMarkup(card(proposal({ payload: { title: 'Réserver la salle', fields: {} }, sourceExcerpt: trace('Camille réserve la salle.') })));
-    expect(html).toContain('Passage du compte rendu : « Camille réserve la salle. »');
+    expect(html).toContain('Passage du texte : « Camille réserve la salle. »');
     const [before, after] = html.split('<summary>Détails</summary>');
     expect(before).not.toContain('SHA-256');
     expect(after).toContain('SHA-256');

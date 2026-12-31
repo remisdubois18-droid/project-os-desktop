@@ -471,7 +471,7 @@ describe('bibliothèque générique, association facultative, personnalisation, 
     expect(v.slots.find((x) => x.slot === 'elements')).toMatchObject({ kind: 'list', columns: ['ref', 'statut', 'titre'] });
     const { ZipReader } = await import('../../src/backend/util/zip');
     const z = ZipReader.open(v.absolutePath);
-    expect(z.entries.map((e) => e.name).sort()).toEqual(['[Content_Types].xml', '_rels/.rels', 'word/_rels/document.xml.rels', 'word/document.xml', 'word/settings.xml']);
+    expect(z.entries.map((e) => e.name).sort()).toEqual(['[Content_Types].xml', '_rels/.rels', 'word/_rels/document.xml.rels', 'word/document.xml', 'word/settings.xml', 'word/styles.xml']);
     z.close();
     // Conservée sans association : aperçu possible, publication et génération expliquées, rien de supprimé.
     const pv = await app.call('documents.previewTemplate', { versionId: v.id });

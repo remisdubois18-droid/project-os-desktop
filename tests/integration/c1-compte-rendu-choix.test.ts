@@ -160,6 +160,7 @@ describe('C1 : correction d’un texte transcrit', () => {
     const v2 = await call('recordings.correctTranscript', { transcriptId: transcript.id, segments: all });
     await app.call('recordings.setRetention', { kind: 'transcript', days: 1, from: 'created', justification: 'Essai de conservation' });
     app.currentSession!.db.run('UPDATE recording_transcripts SET created_at = ? WHERE id = ?', '2026-09-01T00:00:00Z', transcript.id);
+    app.currentSession!.db.run('UPDATE items SET created_at = ? WHERE id = ?', '2026-09-01T00:00:00Z', meetingId);
     const preview = await app.call('recordings.previewRetention', { kind: 'transcript' });
     await app.call('recordings.applyRetention', { kind: 'transcript', fingerprint: preview.fingerprint });
     const rows = app.currentSession!.db.all<{ id: string; deleted_at: string | null }>('SELECT id, deleted_at FROM recording_transcripts ORDER BY version');

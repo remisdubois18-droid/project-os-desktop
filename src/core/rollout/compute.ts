@@ -11,6 +11,7 @@ import { findState, findType, findWorkflow, roleDate } from '../domain/method-mo
 import { searchFold } from '../domain/search-text';
 import type { RolloutConfig, RolloutGrid, RolloutStep } from './config';
 import { stepDues } from '../domain/work-due';
+import { pushTo } from '../domain/grouping';
 
 /** `skipped` : sans objet ; `blocked` : l'étape où la ligne est arrêtée ; `closed` : ligne terminée ou annulée, étape jamais faite. */
 export type CellState = 'done' | 'skipped' | 'blocked' | 'late' | 'planned' | 'closed' | 'empty';
@@ -160,7 +161,7 @@ export function rolloutGroups(def: MethodDefinition, config: RolloutConfig, grid
     for (const r of rows) {
       const id = textOf(r.item, grid.waveField);
       if (!ids.has(id)) loose.push(r);
-      else of.set(id, [...(of.get(id) ?? []), r]);
+      else pushTo(of, id, r);
     }
     const others = new Map<string, number>();
     for (const g of config.grids)

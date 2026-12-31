@@ -13,6 +13,7 @@ import { findState, findType, findWorkflow, roleDate, roleField, roleValue, stat
 import { foldText, plural } from '../../../core/domain/text';
 import { dueOr } from '../../../core/domain/work-due';
 import type { WorkCalendar } from '../../../core/domain/workdays';
+import { pushTo } from '../../../core/domain/grouping';
 import { compareSummaries } from '../../../core/meetings/order';
 import { patternDate, repeatWords, SERIES_MAX, seriesDates } from '../../../core/meetings/recurrence';
 import { numberedTitle, numberInTitle, titleWithNumber } from '../../../core/meetings/series-title';
@@ -110,7 +111,7 @@ export abstract class MeetingAcrossSessions extends MeetingContent {
   private copyPoints(points: readonly AgendaPoint[], targetId: string): number {
     // Chaque point de la cible n'est apparié qu'une fois : deux points « Divers » gardent chacun leur durée.
     const known = new Map<string, AgendaPoint[]>();
-    for (const p of this.agenda(targetId)) if (!p.itemId) known.set(foldText(p.title), [...(known.get(foldText(p.title)) ?? []), p]);
+    for (const p of this.agenda(targetId)) if (!p.itemId) pushTo(known, foldText(p.title), p);
     let n = 0;
     for (const p of points) {
       const same = known.get(foldText(p.title))?.shift();

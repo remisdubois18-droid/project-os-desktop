@@ -7,6 +7,7 @@ import { foldedAtStart, placeOf, planFrame, planProject, type PlanFrame, type Pl
 import { dayNumber, formatDateFr, fromDayNumber } from '../../../core/domain/dates';
 import { qualifiedRef } from '../../../core/domain/qualified-ref';
 import { graduations, monthSegments, scaleAvailable, spansToPixels, TIMELINE_SCALES, type TimelineScale } from '../../../core/domain/timeline-scale';
+import { projectSpans } from '../../../core/domain/wbs-rollup';
 import { nonWorkingSpans, planningSpan } from '../../../core/domain/workday-spans';
 import type { WorkCalendar } from '../../../core/domain/workdays';
 import { Sign } from '../../components/icons';
@@ -48,7 +49,7 @@ type Frame = Pick<PlanFrame, 'from' | 'plan'> & { todayLeft: number };
 export function AllTasksTimeline({ projects, everyProject, today, tools, onOpen, colorOf, back }: CommonViewProps) {
   const [settings, setSettings] = useState(remembered);
   const change = useCallback((next: Partial<Settings>) => setSettings((remembered = { ...remembered, ...next })), []);
-  const parts = useMemo(() => projects.map((owner): Part => ({ owner, plan: planProject(owner.def, owner.tasks, today, settings.done) })), [projects, today, settings.done]);
+  const parts = useMemo(() => projects.map((owner): Part => ({ owner, plan: planProject(owner.def, owner.tasks, today, settings.done, projectSpans(owner.def, owner.items)) })), [projects, today, settings.done]);
   const sum = (of: (plan: ProjectPlan<Task>) => number) => parts.reduce((n, p) => n + of(p.plan), 0);
   const [rows, doneHidden, far] = [sum((p) => p.rows.length), sum((p) => p.doneHidden), sum((p) => p.far)];
   const shown = useMemo(() => parts.filter(({ plan }) => plan.rows.length + plan.undated + plan.far > 0), [parts]);
@@ -253,7 +254,7 @@ const TaskRow = memo(function TaskRow({ row, owner, frame, color, onOpen }: { ro
     <li className="timeline-row" data-item-id={item.id}>
       <div className="timeline-label-col">
         {blocked !== null && <BlockedTag label={blocked} />}
-        {late && <OverdueTag compact short due={task.due ?? end} who={assigneeOf(owner.def, item)} projectId={owner.project.id} />}
+        {late && <OverdueTag compact due={task.due ?? end} who={assigneeOf(owner.def, item)} projectId={owner.project.id} />}
         <button {...press} className="link-button">
           <span className="ref">{item.ref}</span> {item.title}
         </button>

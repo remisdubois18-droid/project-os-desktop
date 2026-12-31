@@ -9,6 +9,7 @@ import type { Migration } from '../../db/migrations';
 import { stationIdIn } from '../../workspace/lock';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
 import type { BackendModule, Handlers } from '../types';
+import { forgetDrafts } from '../../workspace/drafts';
 import { forgetProjectInLists } from '../../workspace/saved-lists';
 import { SavedListNames, SavedSearchNames } from './person-names';
 import { UiService } from './service';
@@ -158,7 +159,7 @@ export const uiModule: BackendModule = {
   /** Effacement définitif d'un élément, d'une réunion ou d'un document : ses brouillons et ses saisies mises à l'abri partent avec lui. */
   purgeItemData: (session, { itemIds }) => {
     deleteRowsWhere(session.db, 'ui_unsaved_copies', 'about_id', itemIds);
-    return owned(deleteRowsWhere(session.db, 'ui_drafts', 'subject_id', itemIds));
+    return owned(forgetDrafts(session.db, itemIds));
   },
   createHandlers: (ctx): Handlers<keyof UiApi & string> => {
     const svc = () => new UiService(ctx);

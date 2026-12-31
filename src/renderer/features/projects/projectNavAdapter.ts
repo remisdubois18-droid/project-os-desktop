@@ -20,9 +20,10 @@
  */
 import { useState } from 'react';
 import { isDecisionListView } from '../../../core/decisions';
-import { registerHolderOf, TWIN_SCREENS, twinViewOf } from '../../../core/ui/register-views';
+import { PART_SCREENS, registerHolderOf, TWIN_SCREENS, twinViewOf } from '../../../core/ui/register-views';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition, ViewDef } from '../../../core/contracts/method';
+import { quickType } from '../../../core/domain/day-plan';
 import { findType } from '../../../core/domain/method-model';
 import { DEFAULT_VIEW_TABLE_OPTIONS, type ViewTableOptions } from '../../../core/domain/view-table';
 import type { ProjectTab } from '../types';
@@ -67,6 +68,8 @@ export interface NavTab {
   aliases?: string;
   /** Rubrique peu utilisée : rangée sous « Voir N de plus » hors du menu complet (D-1185). */
   rare?: boolean;
+  /** Vue du travail courant (D-1506) : sa forme, et le type qu'on y ajoute en une ligne. Les gestes sur les tâches y mènent. */
+  work?: { view: ViewDef['kind']; typeKey: string };
 }
 
 /** Rubriques que l'écran sait afficher : une rubrique réunie compte pour chacun de ses affichages, sous son nom à elle. */
@@ -108,6 +111,26 @@ export function viewSpace(def: MethodDefinition, view: ViewDef): ProjectSpace {
   if (all('milestone') && !types.some((t) => t.traits.includes('action') || t.traits.includes('deliverable'))) return types.every((t) => t.key === GO_LIVE_TYPE) || !def.views.some((v) => v.kind === 'timeline') ? 'documents' : 'planning';
   if (types.length > 0 && types.every((t) => t.key === LESSON_TYPE)) return 'fiche';
   return 'taches';
+}
+
+/**
+ * Vues du travail courant, une par forme (liste, Kanban, calendrier) : la première qui montre le type d'une tâche ajoutée en une ligne
+ * (`quickType`), puis les autres actions de la méthode. La première rubrique de l'espace « Tâches » n'est pas toujours celle-là : lots,
+ * exigences ou carnet de produit passent souvent avant (D-1506).
+ */
+export function workViews(def: MethodDefinition): ReadonlyMap<ViewDef, NonNullable<NavTab['work']>> {
+  const quick = quickType(def);
+  const types = [...(quick ? [quick] : []), ...def.objectTypes.filter((t) => t !== quick && t.traits.includes('action'))];
+  const found = new Map<ViewDef, NonNullable<NavTab['work']>>();
+  for (const kind of ['list', 'kanban', 'calendar'] as const) {
+    for (const t of types) {
+      const view = def.views.find((v) => v.kind === kind && v.typeKeys.includes(t.key) && viewSpace(def, v) === 'taches');
+      if (!view) continue;
+      found.set(view, { view: kind, typeKey: t.key });
+      break;
+    }
+  }
+  return found;
 }
 
 /** Espace de chaque onglet de module connu ; l'ordre de la liste est l'ordre dans l'espace. */
@@ -153,7 +176,11 @@ const MODULE_SPACES: readonly (readonly [string, ProjectSpace])[] = [
 /** Rubriques de base de chaque espace, présentes sans module. */
 const OWN_TABS: Partial<Record<ProjectSpace, readonly NavTab[]>> = {
   tableau: [{ key: 'cockpit', label: 'Tableau de bord' }],
-  taches: [{ key: 'view:kanban', label: 'Kanban' }],
+  taches: [
+    { key: 'view:actions', label: 'Actions', work: { view: 'list', typeKey: 'action' } },
+    { key: 'view:kanban', label: 'Kanban', work: { view: 'kanban', typeKey: 'action' } },
+    { key: 'view:calendrier', label: 'Calendrier', work: { view: 'calendar', typeKey: 'action' } },
+  ],
   planning: [{ key: 'view:planning', label: 'Planning' }, { key: 'phases', label: 'Étapes et jalons' }, { key: 'baselines', label: 'Références du planning' }],
   documents: [{ key: 'view:mises_en_production', label: 'Mises en production' }],
   fiche: [{ key: 'sheet', label: 'Fiche projet' }, { key: 'history', label: 'Historique' }],
@@ -255,14 +282,24 @@ export function projectNavGroups(input: ProjectNavInput): NavGroup[] {
     const key = `tab:${twin.module}`;
     return [{ module: module.key, list, tab: { key, label: twin.label, aliases: module.label, views: [{ key, label: twin.first }, { key: `view:${list.key}`, label: 'Liste complète' }] } }];
   });
+  // UXE-23 : « Lissage » n'a qu'un bouton ; hors du menu complet, c'est un affichage de « Charge ».
+  const parts = new Set(input.merged ? Object.entries(PART_SCREENS).flatMap(([main, part]) => (moduleKeys.has(main) && moduleKeys.has(part) ? [part] : [])) : []);
+  const work = workViews(def);
   const pushViews = (space: ProjectSpace, only: (v: ViewDef) => boolean = () => true) => {
-    for (const v of views) if (viewSpace(def, v) === space && only(v)) push(space, twins.find((t) => t.list === v)?.tab ?? { key: `view:${v.key}`, label: v.label });
+    for (const v of views) {
+      if (viewSpace(def, v) !== space || !only(v)) continue;
+      const kind = work.get(v);
+      push(space, twins.find((t) => t.list === v)?.tab ?? { key: `view:${v.key}`, label: v.label, ...(kind ? { work: kind } : {}) });
+    }
   };
   const pushModules = (space: ProjectSpace) => {
     for (const [k, s] of MODULE_SPACES) {
-      if (s !== space || twins.some((x) => x.module === k)) continue;
+      if (s !== space || twins.some((x) => x.module === k) || parts.has(k)) continue;
       const t = modules.find((m) => m.key === k);
-      if (t) push(space, { key: `tab:${t.key}`, label: t.label });
+      if (!t) continue;
+      const part = parts.size > 0 ? modules.find((m) => m.key === PART_SCREENS[k]) : undefined;
+      const key = `tab:${t.key}`;
+      push(space, { key, label: t.label, ...(part ? { aliases: part.label, views: [{ key, label: t.label }, { key: `tab:${part.key}`, label: part.label }] } : {}) });
     }
   };
 

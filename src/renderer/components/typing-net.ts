@@ -9,6 +9,7 @@
  */
 import type { UnsavedAboutRef } from '../../core/contracts/api/ui';
 import type { KeptField, Snapshot } from './typing-ledger';
+import { pushTo } from '../../core/domain/grouping';
 
 /** `ms` : délai au plus entre une frappe et sa copie ; `settledMs` : après un enregistrement, pour retirer la copie devenue inutile. */
 export const NET_PACE = { ms: 5_000, settledMs: 300, afterFailureMs: 30_000 };
@@ -28,7 +29,7 @@ export const recordKey = (about: UnsavedAboutRef | null): string => (about ? `${
 /** Saisies rangées par fiche, dans l'ordre où elles ont été relevées. */
 export function byRecord(all: readonly Snapshot[]): Snapshot[][] {
   const groups = new Map<string, Snapshot[]>();
-  for (const x of all) groups.set(recordKey(x.about), [...(groups.get(recordKey(x.about)) ?? []), x]);
+  for (const x of all) pushTo(groups, recordKey(x.about), x);
   return [...groups.values()];
 }
 

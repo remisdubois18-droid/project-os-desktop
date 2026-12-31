@@ -35,7 +35,10 @@ export const retentionParams = {
   'retention.setRule': z.strictObject({ years, mode, fingerprint: z.string().min(1).max(128) }),
   /** Retire la règle : plus rien n'est annoncé ni effacé. Les projets gelés le restent. */
   'retention.clearRule': noParams,
-  /** Gèle un projet clôturé (contentieux, demande en cours) : il n'est plus compté tant qu'il est gelé. */
+  /**
+   * Gèle un projet, clôturé ou en cours (contentieux, demande en cours) : ni lui, ni ses sons, ni ses transcriptions, ni sa corbeille ne
+   * s'effacent tant qu'il est gelé (D-1440).
+   */
   'retention.hold': z.strictObject({ projectId: idSchema, reason: z.string().trim().min(3, 'Indiquez le motif du gel.').max(500, 'Le motif tient en 500 signes au plus.') }),
   'retention.release': z.strictObject({ projectId: idSchema }),
   /** Le rappel des derniers jours vient d'être **montré** : sans lui, rien ne s'efface (application restée fermée ou réduite). */
@@ -59,7 +62,7 @@ export const retentionParams = {
 export interface RetentionProject {
   id: string;
   name: string;
-  /** `active` : projet rouvert, encore gelé (seul cas où un projet en cours est listé, pour pouvoir le dégeler). */
+  /** `active` : projet en cours gelé (seul cas où un projet en cours est listé, pour pouvoir le dégeler). */
   status: 'active' | 'closed' | 'archived';
   trashed: boolean;
   closedOn: string | null;

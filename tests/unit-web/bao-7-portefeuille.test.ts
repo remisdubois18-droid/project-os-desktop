@@ -95,7 +95,7 @@ describe('BAO-7 — météo au portefeuille : colonne', () => {
   it('colonne « Météo » juste après « Projet » dans « Détails par projet » (pas dans la synthèse des priorités)', () => {
     state.data = { asked: ['p-A'], weather: [] };
     const html = render([row('A')]);
-    const heads = [...details(html).matchAll(/<th scope="col">([^<]*)<\/th>/g)].map((m) => m[1]);
+    const heads = [...details(html).matchAll(/<th scope="col"[^>]*><button[^>]*>([^<]*)<\/button>/g)].map((m) => m[1]);
     expect(heads.slice(0, 3)).toEqual(['Projet', 'Météo', 'Méthode']);
     const synth = html.slice(html.indexOf('data-portfolio="priorites"'), html.indexOf('</table>', html.indexOf('data-portfolio="priorites"')));
     expect(synth).not.toContain('Météo');

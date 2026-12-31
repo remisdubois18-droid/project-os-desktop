@@ -4,6 +4,7 @@
  */
 import { useState, type ReactNode } from 'react';
 import { formatDateFr, toIsoDate } from '../../../../core/domain/dates';
+import { leafPauses, withPauses } from '../../../../core/domain/task-pauses';
 import { plannedFinish } from '../../../../core/domain/wbs-rollup';
 import { EMPTY_VARIANT, STUDY_NAME_MAX, type VariantStudy } from '../../../../core/whatif/model';
 import { LINK_KIND, variantChanges, withChanges, withoutChanges, type VariantChange } from '../../../../core/whatif/variant';
@@ -140,7 +141,8 @@ export function VariantPlanning({ study, ctx, canManage, refusal, onClose, child
   const unheldWith = (chosen: readonly VariantChange[]) => {
     const team = days.data?.team;
     if (!team || !links.data) return [];
-    return unheldAfterAdopt({ def, items: ctx.items, links: links.data, chosen, calendarOf: (item) => rowDaysOf(assigneeOf(def, item), days.data!.of, team).calendar ?? team.calendar });
+    const pausesOf = leafPauses(ctx.items);
+    return unheldAfterAdopt({ def, items: ctx.items, links: links.data, chosen, calendarOf: (item) => withPauses(rowDaysOf(assigneeOf(def, item), days.data!.of, team).calendar ?? team.calendar, pausesOf(item.id)) });
   };
   const changes = variantChanges(def, ctx.items, links.data ?? [], content);
   const ends = { from: plannedFinish(def, ctx.items), to: plannedFinish(def, items) };

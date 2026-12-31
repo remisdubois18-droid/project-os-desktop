@@ -52,6 +52,18 @@ describe('vérifier le planning', () => {
     expect(r).toEqual({ broken_link: ['b : 2 jours de travail trop tôt après A'], negative_float: ['a : -2 jours de travail'] });
     expect(check([{ id: 'a', span: ['2027-02-01', '2027-02-05'] }, { id: 'b', span: ['2027-02-04', '2027-02-12'] }], [link('a', 'b', -2)])).toEqual({ negative_lag: ['b : -2 jours de travail après A'] });
   });
+  it('un jour de moins après un jalon fait commencer la tâche le jour même : ce n’est pas un chevauchement (PN-09)', () => {
+    const lagged = (lag: number, milestone: boolean, type?: 'ss' | 'ff', noon?: true) =>
+      check([{ id: 'a', span: ['2027-02-05', '2027-02-05'], ...(noon ? { endHalf: noon } : {}) }, { id: 'b', span: ['2027-02-05', '2027-02-12'] }], [{ ...link('a', 'b', lag), ...(type ? { type } : {}) }], {
+        tasks: [{ id: 'a', start: '2027-02-05', end: '2027-02-05', milestone }, { id: 'b', start: '2027-02-05', end: '2027-02-12' }],
+      }).negative_lag;
+    expect([lagged(-1, true), lagged(-1, true, 'ss')]).toEqual([undefined, undefined]);
+    expect(lagged(-2, true)).toEqual(['b : -2 jours de travail après A']);
+    expect(lagged(-1, false)).toEqual(['b : -1 jour de travail après A']);
+    expect(lagged(-1, true, 'ff')).toEqual(['b : -1 jour de travail après A']);
+    // Un jalon à midi : la tâche pourrait commencer la veille, l'après-midi.
+    expect(lagged(-1, true, undefined, true)).toEqual(['b : -1 jour de travail après A']);
+  });
   it('date limite dépassée, date imposée tenue ou non', () => {
     const r = check(
       [

@@ -22,6 +22,20 @@ export function takeRequestedMeeting(projectId: string): string | null {
   return asked;
 }
 
+/** « + Réunion » de la page commune (D-1514) : la fenêtre « Planifier une réunion » s'ouvre à l'arrivée dans ce projet. */
+let planning: string | null = null;
+
+export function requestPlanning(projectId: string): void {
+  planning = projectId;
+}
+/** Demande pour ce projet, sans l'oublier (rendu, qui peut recommencer), sinon `null`. */
+export const peekPlanning = (projectId: string): true | null => (planning === projectId ? true : null);
+export function takePlanning(projectId: string): true | null {
+  const asked = peekPlanning(projectId);
+  if (asked) planning = null;
+  return asked;
+}
+
 /** Onglet « Réunions » affiché : une demande faite sans changer d'écran (recherche générale) n'y passe pas par un nouvel affichage. */
 let shown: (() => void) | null = null;
 

@@ -5,7 +5,7 @@
  * la liste du jour est recalculée à chaque lecture, au changement de données et à minuit.
  */
 import { usePeopleChanged } from '../../components/people-context';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { codedRef } from '../../../core/domain/qualified-ref';
 import { REMINDER_COUNT_MAX, REMINDER_HOUR_DEFAULT, type BoardLeadDays, type ReminderFrequency, type ReminderSettings } from '../../../core/contracts/api/shell';
 import { computeBoardCardReminders, computeCaseReminders, type BoardCardReminders, type CaseReminders } from '../../../core/reminders/board-cards';
@@ -13,6 +13,7 @@ import type { Reminders } from '../../../core/reminders/compute';
 import { call, onAppEvent, toApiError, type ApiError } from '../../api/client';
 import { MenuIcon } from '../../components/icons';
 import { useMovedRunsheets, useStepNotices } from './runsheet-notices';
+import { startTaskHours, TaskHourNotices } from './task-hours';
 import { stepHour, stepMeta, stepRoute, useRunsheetSteps } from '../../components/runsheet-steps';
 import type { UpcomingStep } from '../../../core/runsheets/upcoming';
 import { MeetingTime } from '../../components/MeetingTime';
@@ -31,6 +32,7 @@ import {
   SETTINGS_NOTE,
   BACKGROUND_LABEL,
   BACKGROUND_NOTE,
+  TASK_HOURS_LABEL,
   WORKDAYS_NOTE,
   SETTINGS_UNAVAILABLE,
   STATION_NOTE,
@@ -53,7 +55,10 @@ import { PersonalSection, useDueReminders } from './PersonalSection';
 import { AutoStops, useAutoStops } from './AutoStops';
 import { ConnectionChanges, useConnectionChanges } from './ConnectionChanges';
 import { BookingClashes, useBookingClashes } from './BookingClashes';
+import { MissedDeposits, useMissedDeposits } from './MissedDeposits';
 import { SupplierChanges, useSupplierChanges } from './SupplierChanges';
+import { WorkdaysNews } from './WorkdaysNews';
+import { useWorkdaysNews } from '../../api/workcal';
 import type { ReactNode } from 'react';
 import { dayInWords } from '../../components/dates';
 import { useLateUnit } from '../../components/late-days';
@@ -73,10 +78,12 @@ export interface SettingsView {
   hour: number;
   /** Arrière-plan : zone de notification et démarrage avec Windows (EP-14). */
   background: boolean;
+  /** Prévenir à l'heure des tâches du plan (D-1566). */
+  taskHours: boolean;
 }
 
-const UNAVAILABLE: SettingsView = { available: false, enabled: true, frequency: 'daily', hour: REMINDER_HOUR_DEFAULT, background: false };
-const viewOf = (s: ReminderSettings): SettingsView => ({ available: true, enabled: s.enabled, frequency: s.frequency, hour: s.hour, background: s.background });
+const UNAVAILABLE: SettingsView = { available: false, enabled: true, frequency: 'daily', hour: REMINDER_HOUR_DEFAULT, background: false, taskHours: false };
+const viewOf = (s: ReminderSettings): SettingsView => ({ available: true, enabled: s.enabled, frequency: s.frequency, hour: s.hour, background: s.background, taskHours: s.taskHours });
 /** Heures proposées pour le rappel quotidien. */
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 
@@ -139,6 +146,10 @@ export function ReminderPanel({
   connectionChanges = 0,
   suppliers,
   supplierChanges = 0,
+  deposits,
+  missedDeposits = 0,
+  days,
+  daysChanges = 0,
   others,
   everyone = false,
 }: {
@@ -187,6 +198,12 @@ export function ReminderPanel({
   /** Fiches de fournisseurs changées par d'autres (D-1207), et leur nombre, compté aussi. */
   suppliers?: ReactNode;
   supplierChanges?: number;
+  /** Rapports qui n'ont pas pu être déposés tout seuls (D-1545), et leur nombre, compté aussi. */
+  deposits?: ReactNode;
+  missedDeposits?: number;
+  /** Jours de travail de la personne changés par d'autres (D-1482), et leur nombre, compté aussi. */
+  days?: ReactNode;
+  daysChanges?: number;
 }) {
   const boardTotal = (board?.total ?? 0) + (cases?.total ?? 0);
   const leadId = useId();
@@ -203,17 +220,17 @@ export function ReminderPanel({
     onSettingsShown?.();
   }, [settingsAsked, onSettingsShown]);
   const focusedCard = useRef<HTMLElement | null>(null);
-  // Une carte focalisée qui disparaît (cochée ailleurs, réglage changé) : le focus va au titre de la section, ou au panneau si
+  // Une carte ou un avis focalisé qui disparaît (cochée ailleurs, « J'ai vu », réglage changé) : le focus va au titre de la section, ou au panneau si
   // la section entière disparaît, jamais à `body`.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = focusedCard.current;
     if (el && !el.isConnected) {
       focusedCard.current = null;
-      (boardTitle.current ?? root.current)?.focus();
+      ((el.closest('[data-notice]') ? null : boardTitle.current) ?? root.current)?.focus();
     }
   });
   const missing = skippedMessages(skipped);
-  const breakdown = totalBreakdown(reminders, personalDue, visas.length, everyone, steps.length, bookingClashes, connectionChanges, supplierChanges);
+  const breakdown = totalBreakdown(reminders, personalDue, visas.length, everyone, steps.length, bookingClashes, connectionChanges, supplierChanges, missedDeposits, daysChanges);
   const name = useId();
   const off = !settings.available;
   return (
@@ -224,7 +241,7 @@ export function ReminderPanel({
       tabIndex={-1}
       onFocus={(e) => {
         const t = e.target as HTMLElement;
-        focusedCard.current = t.closest('[data-board-ref]') ? t : null;
+        focusedCard.current = t.closest('[data-board-ref], [data-notice]') ? t : null;
       }}
       onBlur={(e) => {
         if ((e.target as HTMLElement).isConnected) focusedCard.current = null;
@@ -285,7 +302,9 @@ export function ReminderPanel({
         </section>
       )}
       {bookings}
+      {days}
       {suppliers}
+      {deposits}
       {connections}
       <ReminderGroups reminders={reminders} onOpen={onOpen} />
       {breakdown && (
@@ -330,6 +349,10 @@ export function ReminderPanel({
         <label className="reminders-choice">
           <input type="checkbox" checked={settings.background} disabled={off} onChange={(e) => onSettings({ background: e.target.checked })} />
           {BACKGROUND_LABEL}
+        </label>
+        <label className="reminders-choice">
+          <input type="checkbox" checked={settings.taskHours} disabled={off} onChange={(e) => onSettings({ taskHours: e.target.checked })} />
+          {TASK_HOURS_LABEL}
         </label>
         {off && <p className="muted small reminders-note">{SETTINGS_UNAVAILABLE}</p>}
         <p className="muted small reminders-note">{settings.background && !off ? BACKGROUND_NOTE : SETTINGS_NOTE}</p>
@@ -541,6 +564,7 @@ export function ReminderCenter() {
   const change = (patch: Partial<ReminderSettings>) => {
     setSettingsError(null);
     const mine = ++settingsTurn.current;
+    if (patch.taskHours) startTaskHours();
     setSettings((prev) => ({ ...prev, ...patch }));
     call('shell.setReminderSettings', patch).then(
       (s) => ifLast(settingsTurn, mine, () => setSettings(viewOf(s))),
@@ -591,13 +615,18 @@ export function ReminderCenter() {
   const clashCount = clashes.data?.length ?? 0;
   const changes = useConnectionChanges();
   const autoStops = useAutoStops();
-  const changeCount = (changes.data?.length ?? 0) + autoStops.length;
+  const changeCount = (changes.data?.length ?? 0) + autoStops.stopped.length + autoStops.unsure.length;
   const supplierNews = useSupplierChanges();
   const supplierCount = supplierNews.data?.changes.length ?? 0;
+  const missed = useMissedDeposits();
+  const daysNews = useWorkdaysNews();
+  const daysCount = daysNews.data?.news.length ?? 0;
   const steps = useRunsheetSteps(2);
   useStepNotices(steps, (route) => navigate(route));
   useMovedRunsheets((route) => navigate(route));
-  const total = totalKnown([{ data: data ?? undefined, failed: error !== null }, personal.read]) ? buttonTotal(view.reminders, personal.due.length, view.visas.length, steps.mine.length, clashCount, changeCount, supplierCount) : null;
+  /** Réunions d'un jour : elles gardent leurs heures, même rangées dans le plan. */
+  const meetingsOf = (day: string) => new Set(view.reminders.groups.filter((g) => g.key === 'meetings').flatMap((g) => g.lines.flatMap((l) => (l.date === day && l.itemId) || [])));
+  const total = totalKnown([{ data: data ?? undefined, failed: error !== null }, personal.read]) ? buttonTotal(view.reminders, personal.due.length, view.visas.length, steps.mine.length, clashCount, changeCount, supplierCount, missed.length, daysCount) : null;
   // Le panneau et sa phrase attendent le même moment que le nombre.
   const shown = total === null ? null : data;
   const board = useMemo(() => computeBoardCardReminders(view.boardProjects, view.today, lead), [view.boardProjects, view.today, lead]);
@@ -619,6 +648,7 @@ export function ReminderCenter() {
         }
       }}
     >
+      {settings.taskHours && (data || error) && <TaskHourNotices meetings={meetingsOf} onOpen={(route) => navigate(route)} />}
       <button
         type="button"
         ref={button}
@@ -631,7 +661,7 @@ export function ReminderCenter() {
         {/* D-336 (WCAG 2.5.3, RGAA 11.9) : le nom lu commence par le mot affiché « Rappels » ; la suite du nom est un texte
             réservé aux lecteurs d'écran (et non un `aria-label` qui remplaçait le mot visible), les compteurs restent masqués. */}
         <MenuIcon entryKey="partie:rappels" />
-        {VISIBLE_WORD}
+        <span className="reminders-word">{VISIBLE_WORD}</span>
         <span className="sr-only">{readNameRest(withActivityName(boardBadgeName(total, boardAll), forYou))}</span>
         {total !== null && (
           <span className="reminders-count" aria-hidden="true">
@@ -674,6 +704,10 @@ export function ReminderCenter() {
               connectionChanges={changeCount}
               suppliers={<SupplierChanges read={supplierNews} onOpen={(route) => { setOpen(false); navigate(route); }} />}
               supplierChanges={supplierCount}
+              deposits={<MissedDeposits list={missed} onOpen={(route) => { setOpen(false); navigate(route); }} />}
+              missedDeposits={missed.length}
+              days={<WorkdaysNews read={daysNews} onOpen={(route) => { setOpen(false); navigate(route); }} />}
+              daysChanges={daysCount}
               board={board}
               cases={cases}
               boardLead={lead}

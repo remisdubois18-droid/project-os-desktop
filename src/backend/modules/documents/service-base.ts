@@ -6,7 +6,8 @@ import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } 
 import type { Binding, TemplateSlot, TemplateVersion } from '../../../core/contracts/api/documents';
 import type { Item, Project } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
-import { methodWords } from '../../../core/documents/sources';
+import { isMarkedField, methodWords } from '../../../core/documents/sources';
+import { shownField } from '../../../core/domain/amount-fields';
 import { templateServes, type Serving } from '../../../core/documents/template-serving';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { maxSemver } from '../../../core/domain/semver';
@@ -359,13 +360,15 @@ export abstract class DocumentServiceBase {
     return type;
   }
 
-  /** Champs du type de la réunion et libellé de son statut, lus dans la méthode du projet (aucun élément du projet). */
-  protected meetingFieldDefs(meeting: MeetingDetail): { fields: FieldDef[]; stateLabel: string | null; project: Project } {
+  /** Champs du type de la réunion, tels qu'ils s'écrivent, et libellé de son statut, lus dans la méthode du projet (aucun élément du projet). */
+  protected meetingFieldDefs(meeting: MeetingDetail): { fields: FieldDef[]; marked: string | undefined; stateLabel: string | null; project: Project } {
     const project = this.s.projects.get(meeting.meeting.projectId);
     const def = this.s.projects.methodOf(project);
-    const fields = findType(def, meeting.meeting.typeKey)?.fields ?? [];
+    const type = findType(def, meeting.meeting.typeKey);
+    const fields = (type?.fields ?? []).map((f) => shownField(def, meeting.meeting.typeKey, f));
+    const marked = type?.fields.find((f) => isMarkedField(type, f))?.key;
     const stateLabel = findState(findWorkflow(def, meeting.meeting.typeKey), meeting.meeting.state)?.label ?? meeting.meeting.state ?? null;
-    return { fields, stateLabel, project };
+    return { fields, marked, stateLabel, project };
   }
 
   /** Marque déduite (C-d) : correspondances de la dernière version (brouillon s'il existe, sinon publiée). */

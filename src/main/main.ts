@@ -482,8 +482,8 @@ function noteDay(days: Record<string, string>, id: string, day: string | null): 
 }
 
 /** Réglages des rappels du poste tels que l'écran les lit (`shell.getReminderSettings`). */
-function reminderSettingsOf(s: { desktopReminders: boolean; reminderFrequency: 'launch' | 'daily'; reminderHour: number; backgroundMode: boolean }) {
-  return { enabled: s.desktopReminders, frequency: s.reminderFrequency, hour: s.reminderHour, background: s.backgroundMode };
+function reminderSettingsOf(s: { desktopReminders: boolean; reminderFrequency: 'launch' | 'daily'; reminderHour: number; backgroundMode: boolean; taskHourReminders: boolean }) {
+  return { enabled: s.desktopReminders, frequency: s.reminderFrequency, hour: s.reminderHour, background: s.backgroundMode, taskHours: s.taskHourReminders };
 }
 
 /**
@@ -848,6 +848,7 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
           if (patch.frequency !== undefined) draft.reminderFrequency = patch.frequency;
           if (patch.hour !== undefined) draft.reminderHour = patch.hour;
           if (patch.background !== undefined) draft.backgroundMode = patch.background;
+          if (patch.taskHours !== undefined) draft.taskHourReminders = patch.taskHours;
         });
         // Icône et démarrage avec la session suivent le réglage aussitôt (EP-14).
         if (patch.background !== undefined) background?.apply();
@@ -1052,6 +1053,8 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       desktopReminders.invitePersonal({ workspaceOpen: b.currentInfo !== null, opening: b.isOpening, now });
       // Étape de déroulé qui approche, de même (D-832).
       desktopReminders.inviteStep({ workspaceOpen: b.currentInfo !== null, opening: b.isOpening, now });
+      // Tâche du plan dont l'heure est venue, si la personne l'a demandé (D-1566).
+      desktopReminders.inviteTask({ workspaceOpen: b.currentInfo !== null, opening: b.isOpening, now });
       // Rappel du jour et cartes du tableau que Windows a refusé de montrer.
       desktopReminders.retryRefused();
       boardReminders.retryRefused();

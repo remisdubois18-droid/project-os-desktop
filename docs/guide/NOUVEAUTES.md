@@ -2,7 +2,149 @@
 
 Ce qui change pour vous d’une version à l’autre de Project OS, la plus récente en premier. Votre version est rappelée en haut de cet onglet.
 
-## 0.10.12 — en préparation
+## 0.10.13 — en préparation
+
+### L’essentiel
+
+- Une tâche s’interrompt, puis se reprend : la fin recule d’autant et les suivantes sont repoussées.
+- Un tableau Trello ou Planner se reprend en entier depuis un simple fichier.
+- « Budget par année », dans le Portefeuille, additionne les budgets de tous vos projets.
+- Un rapport peut se déposer tout seul dans un dossier, chaque semaine ou chaque mois.
+- Le journal de chantier se remplit sur un téléphone, photos comprises.
+
+### Planning et journée
+
+- « Ma journée » montre d’abord ce qui est à rendre aujourd’hui, puis les retards les plus récents.
+- Interrompre une tâche : dans le planning ou dans la fiche, donnez le jour de l’arrêt et celui de la reprise.
+- La charge ne compte rien pendant l’interruption d’une tâche. L’échange avec Microsoft Project garde les interruptions posées ici.
+- Dans l’affichage « Heures » du plan du jour, « Placer mes tâches » donne une heure à celles qui n’en ont pas, autour de vos réunions.
+- Project OS peut prévenir à l’heure de chaque tâche du plan du jour. C’est éteint au départ, dans les réglages des rappels.
+- Reporter une demande de changement déplace aussi les sous-tâches d’une tâche découpée. Tous les écrans montrent les mêmes dates que le Gantt.
+- « Essayer un déplacement » laisse en place les tâches déjà commencées ou finies.
+- Une tâche qui a dépassé son temps prévu sans être finie reste dans la charge, pour la part qui n’est pas faite.
+
+### Tableaux, budget et rapports
+
+- Budget, risques, décisions, demandes, personnes et portefeuille : un clic sur un titre de colonne trie, un deuxième inverse l’ordre.
+- Dans ces mêmes tableaux, un clic droit sur une ligne ouvre le menu de ses gestes.
+- Cochez plusieurs lignes du budget, des risques ou des décisions pour changer d’un coup leur statut ou leur responsable.
+- Un rapport peut ranger les montants par Année du budget, avec les mêmes chiffres que le budget du projet.
+- Un rapport rangé par mois se lit aussi par trimestre ou par année. Un tableau détaillé montre ses totaux.
+- Dépôt automatique : ouvrez « Rapports », puis « Exporter… ». Si un dépôt manque, « Rappels » le dit et Project OS réessaie.
+
+### Factures et achats
+
+- Une facture augmentée après son paiement redevient à payer, pour la différence seulement.
+- Annuler une ligne ou une facture déjà payée prévient, et le budget garde une alerte.
+- Deux factures du même fournisseur avec le même numéro se signalent avant de payer.
+- Chaque montant d’une fiche dit s’il s’écrit en HT ou en TTC.
+- Le tableau de bord montre ce qui reste à payer.
+- Le texte d’une facture électronique garde ses références et ses dates.
+
+### Suivi des projets
+
+- Suivi des sprints : une courbe montre, pour chaque version, le travail fait et le travail prévu au fil des jours.
+- Suivi des sprints et mesures du Kanban : un graphique compte ce qui est créé et ce qui est terminé chaque mois.
+- Kanban, flux continu : une carte garde le jour où elle commence et celui où elle se termine. Sa durée se calcule.
+- La limite de travail en cours de la fiche s’affiche sur la colonne « En cours ». Un projet commencé passe à la méthode 2.7.0.
+- Cycle en V : le procès-verbal d’une campagne ne montre plus les anomalies d’une autre campagne.
+- Une réserve passée à « Levée » depuis sa fiche ou une liste prend la date du jour.
+- Journal de chantier : une date à venir ou des températures à l’envers s’affichent « À vérifier ».
+- Un incident suivi reste reconnu quand vous changez le titre de l’action.
+- « Rechercher ou demander » trouve aussi les sondages, par leur titre et leurs questions, jamais par les réponses.
+
+### Imports
+
+- Une tâche confiée à deux personnes garde la première comme responsable et donne à l’autre sa part de la charge.
+- L’import d’un planning Microsoft Project prévient quand une tâche y était interrompue, avec les jours d’arrêt.
+- L’export vers Microsoft Project écrit toutes les personnes d’une tâche partagée, avec leur part.
+- Un planning exporté vers Microsoft Project puis repris garde les décalages après ses jalons.
+- Un export de Trello n’est plus lu comme un tableau vide : l’import le reconnaît et vous mène à la reprise.
+- Annuler un import dit d’abord ce que vous avez ajouté depuis et qui partirait avec : commentaires, pièces jointes, temps passé.
+
+### Réunions, visites et invités
+
+- Collez un tableau d’invités copié d’Excel : les colonnes se rangent seules, et un aperçu montre le résultat avant l’ajout.
+- À l’accueil, un invité se trouve par son nom ou son prénom, dans n’importe quel ordre, aussi sur le téléphone.
+- Inviter plus de 100 personnes se fait en plusieurs envois. Une adresse manquante ne bloque plus les autres.
+- Un lien de visioconférence collé sans « https:// » est accepté. Une invitation reçue remplit aussi le lieu.
+- Un horaire écrit avec sa pause, « 9 h - 17 h (pause 12 h - 14 h) », garde sa vraie heure de fin.
+- Une visite dit combien de points sont contrôlés sur le total.
+- Les dates des comptes rendus exportés et des enregistrements sont celles de votre ordinateur.
+
+### Écrans
+
+- Dans la recherche, la touche Entrée ouvre la première réponse.
+- La fiche projet s’enregistre toute seule, champ par champ. Un bouton annule la dernière modification.
+- Ajoutez une action ou une réunion depuis les pages communes à tous les projets, sans ouvrir le projet.
+- Dans les listes, le titre garde sa place. Un retard s’écrit en court : 12 j de retard.
+- Les tableaux descendent avec la page : il n’y a plus de double barre de défilement.
+- Le coffre s’appelle maintenant « Protection et mots de passe ».
+- Sur la moitié d’un écran, la recherche, les étapes et les outils ne se chevauchent plus.
+
+### Lecture et clavier
+
+- Les PDF ont des signets et se lisent avec un lecteur d’écran. Les comptes rendus Word ont de vrais titres.
+- L’historique d’un projet dit chaque changement en français, comme la fiche.
+- Au très grand zoom, toutes les parties tiennent dans l’écran.
+- Au clavier, vous restez à votre place après un geste, et en fermant une fiche.
+- Le guide dit où cliquer quand une rubrique est repliée. Il explique aussi comment changer d’ordinateur.
+
+### Connexions et IA
+
+- Assistant IA : donnez-lui un fichier Word, un PDF ou un courriel, il en tire les actions à valider. Rien ne part sans votre accord.
+- Un agenda relié par l’adresse d’un serveur se confirme une fois sur chaque ordinateur, comme les autres connexions.
+- Une tâche automatique d’une extension se confirme aussi une fois sur chaque ordinateur.
+- Un modèle d’Ollama qui s’exécute en ligne est reconnu, même sous un autre nom : votre accord est redemandé et les noms sont masqués.
+- Dans une question à une IA en ligne, un prénom seul désigne la bonne personne. En cas de doute, l’aperçu et la réponse le disent.
+- Une réponse d’IA coupée ou mal écrite reste lisible, avec un avertissement.
+- Un agenda surveillé qui ne se lit plus est annoncé dans « Rappels », avec ce qu’il faut faire.
+- Quand Slack ou Teams est en panne, les avis automatiques sont réessayés trois fois. « Rappels » compte ceux qui restent à vérifier.
+
+### Documents
+
+- Courriers depuis une liste Excel : les dates, les heures, les montants et les codes postaux s’écrivent comme dans votre classeur.
+- Un document Word, PowerPoint ou PDF écrit les montants comme à l’écran, et le « € » ne passe plus seul à la ligne.
+- Dans Word et PowerPoint, une description garde son gras, son italique, son souligné et ses puces.
+- Un tableau Word à beaucoup de colonnes se modifie de nouveau dans Project OS.
+- Dans un document, les éléments ouverts et ceux en retard se comptent de la même façon.
+- Un fichier protégé par un mot de passe est annoncé comme tel, et non plus comme abîmé.
+- Un modèle PowerPoint avec un graphique ordinaire ne demande plus de confirmation.
+
+### Travailler en équipe
+
+- Mettez tous les ordinateurs de l’équipe en 0.10.13 avant de noter un paiement : la version d’avant ne lit pas la nouvelle écriture.
+- Deux personnes notent des jours de travail en même temps : les deux saisies sont gardées.
+- Un administrateur change vos jours de travail ? « Rappels » vous dit qui, et quoi. Un responsable de projet ne peut plus les changer.
+- Avec un accès « Lecture », vous pouvez noter vos propres absences.
+- Le même fichier de téléphone importé par deux personnes : un avis montre les doublons, et vous choisissez la fiche à garder.
+
+### Données personnelles
+
+- Notice d’enregistrement : choisissez la base légale parmi trois phrases prêtes. Rien n’est choisi à votre place.
+- La fiche du registre dit aussi le journal de chantier, les demandeurs, les fournisseurs d’un projet et ce qui est à la corbeille.
+- « Tout ce qui la concerne » montre les réponses aux commentaires qui nomment la personne.
+- Un sondage supprimé définitivement emporte aussi son brouillon.
+- Avant d’effacer un son ou une transcription arrivés au bout de leur durée, Project OS vous prévient, au moins 7 jours avant.
+- Geler un projet garde aussi ses sons, ses transcriptions et sa corbeille. Un projet en cours peut être gelé, dans « Durées de conservation ».
+- Notes de visite, journal et accueil au téléphone : l’écran dit comment tout effacer du téléphone.
+
+### Vitesse
+
+- La page des formations s’ouvre sans attendre, même avec plus de mille sessions.
+- Choisir une durée pour les anciennes réponses aux formulaires ne ralentit plus l’application.
+- En équipe, l’échange de milliers de pièces jointes ne fige plus l’application.
+
+### Installation
+
+- Ne plus lancer Project OS à l’ouverture de session : votre choix est respecté, dans l’application comme dans Windows. Si vous l’aviez désactivé dans Windows, faites-le encore une fois.
+- Une installation coupée (courant, disque plein) garde l’ancienne version en place jusqu’à ce que la nouvelle soit prête.
+- Une mise à jour demande environ 1 Go libre de plus qu’avant, le temps de l’installation.
+- Si vous changez Project OS de dossier, son démarrage avec Windows et les liens vers vos fiches suivent.
+- L’installateur refuse un Windows trop ancien avant de commencer. Il faut Windows 10 ou 11.
+- À la désinstallation, un fichier retenu par un autre logiciel est nommé.
+
+## 0.10.12
 
 ### Installation
 

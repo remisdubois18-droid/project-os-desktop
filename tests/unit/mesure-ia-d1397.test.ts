@@ -100,7 +100,7 @@ describe('modèle d’Ollama exécuté sur ses serveurs', () => {
     expect(local.relayed).toBeUndefined();
     expect(destinationLabel(local)).toBe('ce poste (127.0.0.1:11434)');
     const away = checkEndpoint('http://127.0.0.1:11434/v1', false, 'gemma4:cloud');
-    expect(away).toMatchObject({ ok: true, loopback: false, relayed: true });
+    expect(away).toMatchObject({ ok: true, loopback: false, relayed: 'ollama.com' });
     expect(destinationLabel(away)).toBe('hors du poste : serveurs d’Ollama, par 127.0.0.1:11434');
     // Un serveur du réseau est déjà hors du poste.
     expect(checkEndpoint('https://ia.exemple.test/v1', false, 'gemma4:cloud')).toMatchObject({ loopback: false });

@@ -9,12 +9,14 @@ import type { Item, Link } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { dateDrivers, type DateDrivers, type DriverLink, type LatestPlace } from '../../../core/domain/date-drivers';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
-import { halvesOver, halvesText, WHOLE_DAYS, type DayHalves } from '../../../core/domain/day-halves';
+import { halvesText, shownOn, WHOLE_DAYS, type DayHalves } from '../../../core/domain/day-halves';
 import { effectiveTiming, isMilestoneType, timingLong, type TimedTask } from '../../../core/domain/link-timing';
 import { stateCategory } from '../../../core/domain/method-model';
 import { codedRef, withProjectCode } from '../../../core/domain/qualified-ref';
 import { checkScheduling, CONSTRAINT_LABELS, CONSTRAINT_TYPES, hasScheduling, needsDate, NO_CONSTRAINT_LABEL, schedulingOf, storedScheduling, type ConstraintType, type TaskScheduling } from '../../../core/domain/task-constraint';
+import { leafPauses, pausesIn, pausesText } from '../../../core/domain/task-pauses';
 import { plural } from '../../../core/domain/text';
+import { projectSpans } from '../../../core/domain/wbs-rollup';
 import { planningSpan } from '../../../core/domain/workday-spans';
 import type { WorkCalendar } from '../../../core/domain/workdays';
 import { DEPENDENCY_KIND, REPLACEMENT_END_LABEL, timedTaskOf } from '../../../core/portfolio/dependencies';
@@ -24,7 +26,8 @@ import { useDirtyGuard } from '../../components/leave-guard';
 import { OTHER_PROJECT_END } from './gantt/gantt-messages';
 import { buildGanttModel } from './gantt/gantt-model';
 import { proposeReschedule } from './gantt/gantt-reschedule';
-import { rowDaysOf, type RowDays } from './gantt/gantt-row-days';
+import { pausedDays, rowDaysOf, type RowDays } from './gantt/gantt-row-days';
+import { ItemPause } from './ItemPause';
 import { constraintText } from './scheduling-text';
 import { loadDueDays } from './views/use-automations';
 import { loadTeamCalendar } from './views/use-plan-days';
@@ -42,7 +45,8 @@ const SCHEDULING_PARENT = 'Ses dates suivent ses sous-éléments : seule une dat
 export function schedulingSummary(s: TaskScheduling): string {
   if (!hasScheduling(s)) return SCHEDULING_NONE;
   const halves = s.halves && halvesText(s.halves);
-  return [s.constraint ? `${constraintText(s.constraint)}.` : null, s.deadline ? `Date limite : ${formatDateFr(s.deadline)}.` : null, halves ? `${halves[0]!.toUpperCase()}${halves.slice(1)}.` : null].filter(Boolean).join(' ');
+  const paused = s.pauses?.length ? pausesText(s.pauses) : '';
+  return [s.constraint ? `${constraintText(s.constraint)}.` : null, s.deadline ? `Date limite : ${formatDateFr(s.deadline)}.` : null, halves ? `${halves[0]!.toUpperCase()}${halves.slice(1)}.` : null, paused ? `${paused[0]!.toUpperCase()}${paused.slice(1)}.` : null].filter(Boolean).join(' ');
 }
 
 export const showsScheduling = (def: MethodDefinition, item: Item): boolean => planningSpan(def, item) !== null || hasScheduling(schedulingOf(item));
@@ -98,7 +102,9 @@ async function readElsewhere(link: Link, projectId: string): Promise<Predecessor
     const here = item.projectId === projectId;
     const name = { ref: here ? item.ref : codedRef(withProjectCode(project), item.ref), title: item.title, ...(here ? {} : { project: project.name }) };
     if (item.deletedAt || project.deletedAt) return { ...name, span: null, out: 'deleted' };
-    return { ...name, ...(await placeOf(item, method.definition, timedTaskOf(item, method.definition), await readDays(item.projectId))) };
+    // Ce lien n'est contrôlé nulle part dans ce planning : un élément découpé finit avec ses sous-éléments, il faut donc lire son projet.
+    const [days, items] = await Promise.all([readDays(item.projectId), call('items.list', { projectId: item.projectId })]);
+    return { ...name, ...placeOf(item, method.definition, timedTaskOf(item, method.definition, projectSpans(method.definition, items)), days) };
   } catch {
     return { ref: '', title: '', span: null, out: 'unread' };
   }
@@ -106,7 +112,7 @@ async function readElsewhere(link: Link, projectId: string): Promise<Predecessor
 
 /** Période d'un prédécesseur et ses jours de travail ; annulé, il est hors du planning, comme pour le recalcul. */
 const placeOf = (item: Item, def: MethodDefinition, span: TimedTask | null, d: ProjectDays): Pick<Predecessor, 'span' | 'out' | 'calendar'> =>
-  stateCategory(def, item.typeKey, item.state) === 'cancelled' ? { span: null, out: 'cancelled' } : { span, calendar: d.row(assigneeOf(def, item)).calendar };
+  stateCategory(def, item.typeKey, item.state) === 'cancelled' ? { span: null, out: 'cancelled' } : { span, calendar: pausedDays(d.row(assigneeOf(def, item)), item.pauses).calendar };
 
 /** Place d'une tâche « le plus tard possible » : celle que « Recalculer le planning… » proposerait maintenant, par le même calcul. */
 function latestPlace(item: Item, def: MethodDefinition, items: readonly Item[], links: readonly Link[], d: ProjectDays, now: TimedTask): LatestPlace {
@@ -142,15 +148,11 @@ export async function readWhy(item: Item, def: MethodDefinition, projectItems: r
   const items = projectItems.filter((i) => !i.deletedAt).map((i) => (i.id === item.id ? item : i));
   const byId = new Map(items.map((i) => [i.id, i]));
   // Un parent est à la période de ses sous-éléments, comme dans le planning.
-  const spanOf = (i: Item): TimedTask | null => {
-    const spans = items.filter((c) => c.parentId === i.id).flatMap((c) => spanOf(c) ?? []);
-    if (spans.length === 0) return timedTaskOf(i, def);
-    const bar = { start: spans.map((x) => x.start).sort()[0]!, end: spans.map((x) => x.end).sort().at(-1)! };
-    return { ...bar, milestone: false, halves: halvesOver(spans, bar) };
-  };
+  const spans = projectSpans(def, items);
   // Les liens « fin → début » et « début → début » d'un parent valent pour ses sous-éléments (D-329).
   const parents: Item[] = [];
   for (let p = item.parentId ? byId.get(item.parentId) : undefined; p && !parents.includes(p); p = p.parentId ? byId.get(p.parentId) : undefined) parents.push(p);
+  const pausesOf = leafPauses(items);
   const s = schedulingOf(item);
   const preds = await Promise.all(
     links.flatMap((l) => {
@@ -158,12 +160,12 @@ export async function readWhy(item: Item, def: MethodDefinition, projectItems: r
       const timing = effectiveTiming({ type: l.dependencyType, lag: l.lagDays });
       if ((l.fromId !== item.id && !via) || (via && timing.type !== 'fs' && timing.type !== 'ss')) return [];
       const pred = byId.get(l.toId);
-      const read = pred ? Promise.resolve<Predecessor>({ ref: pred.ref, title: pred.title, ...placeOf(pred, def, spanOf(pred), projectDays) }) : readElsewhere(l, item.projectId);
+      const read = pred ? Promise.resolve<Predecessor>({ ref: pred.ref, title: pred.title, ...placeOf({ ...pred, pauses: pausesOf(pred.id) }, def, timedTaskOf(pred, def, spans), projectDays) }) : readElsewhere(l, item.projectId);
       return [read.then((p): DriverLink => ({ ...p, ...timing, ...(via ? { via: via.ref } : {}) }))];
     }),
   );
   const latest = s.constraint?.type === 'alap' ? latestPlace(item, def, items, links, projectDays, span) : 'unknown';
-  return whyLines(dateDrivers({ span, scheduling: s, links: preds, calendar: projectDays.row(assigneeOf(def, item)).calendar, latest }), s);
+  return whyLines(dateDrivers({ span, scheduling: s, links: preds, calendar: pausedDays(projectDays.row(assigneeOf(def, item)), item.pauses).calendar, latest }), s);
 }
 
 interface Draft {
@@ -176,7 +178,10 @@ interface Draft {
 const schedulingIn = (d: Draft): TaskScheduling & { halves: DayHalves } => ({ constraint: d.type === '' ? null : { type: d.type, date: needsDate(d.type) ? d.date || null : null }, deadline: d.deadline || null, halves: d.halves });
 
 export function ItemSchedulingSection({ item, def, items, readOnly = false }: { item: Item; def: MethodDefinition; items: readonly Item[]; /** Fiche en consultation : ce qui est imposé et pourquoi, sans rien changer. */ readOnly?: boolean }) {
-  const now = schedulingOf(item);
+  const span = planningSpan(def, item);
+  const stored = schedulingOf(item);
+  // Raccourcie à un seul jour, une tâche « après-midi → midi » n'a plus de demi-journée : ses deux marques ne se montrent plus, et partent au prochain enregistrement (PN-07).
+  const now = span ? storedScheduling({ ...stored, halves: shownOn(span, stored.halves) }) : stored;
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -218,18 +223,27 @@ export function ItemSchedulingSection({ item, def, items, readOnly = false }: { 
     });
   };
   // Cette section ne s'enregistre pas toute seule, contrairement au reste de la fiche : sa saisie se garde comme celle d'un formulaire (planning-11).
-  useDirtyGuard(() => draft !== null && !readOnly && (JSON.stringify(storedScheduling(schedulingIn(draft))) !== JSON.stringify(now) || form.current?.checkValidity() === false), save);
+  useDirtyGuard(() => draft !== null && !readOnly && (JSON.stringify(storedScheduling(schedulingIn(draft))) !== JSON.stringify({ ...now, pauses: undefined }) || form.current?.checkValidity() === false), save);
   if (!showsScheduling(def, item)) return null;
   const parent = items.some((i) => i.parentId === item.id && !i.deletedAt);
   const milestone = isMilestoneType(def, item.typeKey);
-  const span = planningSpan(def, item);
   const oneDay = span !== null && span.start === span.end;
   return (
     <section ref={section} data-testid="item-scheduling" aria-label={SCHEDULING_TITLE}>
       <h3>{SCHEDULING_TITLE}</h3>
       <p className="small" data-testid="item-scheduling-value">
-        {schedulingSummary(now)}
+        {schedulingSummary({ ...now, pauses: parent || !span ? [] : pausesIn(span, now.pauses) })}
       </p>
+      {parent && now.pauses && (
+        <p className="small">
+          Son interruption n’agit plus : les dates suivent les sous-éléments.{' '}
+          {!readOnly && (
+            <button type="button" className="btn btn-link btn-sm" disabled={busy} onClick={() => void act(async () => void (await call('items.setScheduling', { id: item.id, pauses: [] })))}>
+              Retirer l’interruption
+            </button>
+          )}
+        </p>
+      )}
       {parent && now.constraint && (
         <p className="small">
           {SCHEDULING_IDLE}{' '}
@@ -240,6 +254,7 @@ export function ItemSchedulingSection({ item, def, items, readOnly = false }: { 
           )}
         </p>
       )}
+      {!parent && !readOnly && <ItemPause item={item} def={def} readDays={() => readDays(item.projectId)} />}
       {draft === null || readOnly ? (
         <p className="item-scheduling-actions">
           {!item.deletedAt && !readOnly && (

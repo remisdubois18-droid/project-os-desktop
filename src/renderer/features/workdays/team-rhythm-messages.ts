@@ -5,10 +5,11 @@
  */
 import type { WorkcalRhythm, WorkcalRhythmPeriod, WorkcalTeam, WorkcalWithdrawn } from '../../../core/contracts/api/workcal';
 import { isIsoDate } from '../../../core/domain/dates';
+import { mergeHolidays, mergePeriods, mergeSpans, mergeValue } from '../../../core/domain/workcal-merge';
 import { MAX_DATE, MIN_DATE } from '../../../core/domain/workdays';
 import { formatDate } from '../../components/dates';
 import { WEEKDAY_LABELS } from './people-workdays-messages';
-import { rhythmInForce, weekdaysOf, type TeamDraft } from './workdays-messages';
+import { draftOfTeam, rhythmInForce, weekdaysOf, type TeamDraft } from './workdays-messages';
 
 export const RHYTHM_SECTION_ID = 'workdays-team-dated';
 export const RHYTHM_PAST_ID = 'workdays-team-past';
@@ -89,6 +90,21 @@ function reframe(d: TeamDraft): TeamDraft {
   const shown = rhythmInForce(d.base, d.rhythms, d.from);
   const weekdays = weekdaysOf(shown);
   return { ...d, rhythm: shown, weekdays, loaded: weekdays === null ? null : [...weekdays] };
+}
+
+/** Les jours de l'équipe viennent d'être changés ailleurs pendant une saisie : l'état reçu, et ce que la personne en a changé (D-1480). */
+export function rebaseTeamDraft(d: TeamDraft, was: WorkcalTeam, now: WorkcalTeam): TeamDraft {
+  const [base, next] = [draftOfTeam(was, d.from), draftOfTeam(now, d.from)];
+  const merged: TeamDraft = {
+    ...next,
+    rhythms: mergePeriods(base.rhythms, d.rhythms, next.rhythms).sort(byFrom),
+    closed: mergeSpans(base.closed, d.closed, next.closed),
+    worked: mergeSpans(base.worked, d.worked, next.worked),
+    alsaceMoselle: mergeValue(base.alsaceMoselle, d.alsaceMoselle, next.alsaceMoselle),
+    holidaysOff: mergeHolidays(base.holidaysOff, d.holidaysOff, next.holidaysOff),
+  };
+  // Des cases changées restent telles que la personne les a cochées ; les autres suivent le rythme en vigueur.
+  return rhythmEdited(d) ? { ...merged, weekdays: d.weekdays } : reframe(merged);
 }
 
 /** Changer la date « à partir du » (D-174) : sans case changée, les cases montrent le rythme en vigueur à la nouvelle date. */

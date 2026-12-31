@@ -39,6 +39,7 @@
 .is-placing, .is-placing * { cursor: grabbing !important; user-select: none; }
 .day-hours-loose { padding: 0 0 8px; border-radius: 6px; }
 .day-hours-loose > h3 { margin: 0 0 4px; font-size: var(--size-small); }
+.day-hours-place { margin: 0 0 8px; }
 .hours-loose { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: start; gap: 0 8px; padding: 6px 0; border-top: 1px solid var(--line); }
 .hours-loose:not(.is-done, .is-meeting) { cursor: grab; }
 .hours-loose > :is(.task-check, .task-check-none) { grid-area: 1 / 1; }

@@ -2,8 +2,8 @@
  * Action « Exporter » d'une vue de la méthode (mission 3 de L, point 4 ; UC-16) : déclarée dans le point d'extension
  * des actions d'une vue (`viewActions`, pré-câblage P3-4). Exporte la table de la vue telle qu'affichée (options
  * courantes : recherche, éléments terminés masqués, tri) en `.xlsx`, `.ods`, `.csv` ou `.pdf` (impression intégrée,
- * décision Q-23), à l'emplacement choisi ; toutes
- * les valeurs en texte, aucune formule. Le calcul de la table est celui du noyau, fait par `documents.exportView`.
+ * décision Q-23), à l'emplacement choisi ;
+ * de vrais nombres et de vraies dates dans un classeur (D-1402), aucune formule. Le calcul de la table est celui du noyau, fait par `documents.exportView`.
  */
 import { useEffect, useState } from 'react';
 import { VIEW_EXPORT_FORMATS, type ViewExportFormat } from '../../../core/contracts/api/documents';
@@ -97,7 +97,9 @@ export function ExportViewAction({ ctx }: { ctx: ViewActionContext }) {
           <p className="muted small">
             {ctx.view.kind === 'list' || ctx.view.kind === 'gallery' ? `Colonnes, ordre et valeurs de la vue telle qu’affichée${restrictionText ? `, avec ${restrictionText} en cours` : ''}.` : exportFileText(ctx.project.method.definition, ctx.view)} {format === 'pdf'
               ? 'Toutes les valeurs sont imprimées comme du texte (A4 paysage, en-tête répété à chaque page).'
-              : 'Toutes les valeurs sont écrites comme du texte : aucune formule n’est créée dans le fichier.'}
+              : format === 'csv'
+                ? 'Toutes les valeurs sont écrites comme du texte : aucune formule n’est créée dans le fichier.'
+                : 'Les nombres et les dates se trient et se calculent dans le classeur ; aucune formule n’y est créée.'}
           </p>
           {snapshot ? (
             <>

@@ -21,6 +21,7 @@ import { findType, stateCategory } from '../../../core/domain/method-model';
 import { projectWriteRefusal } from '../../../core/domain/project-trash';
 import { hasTeamRight } from '../../../core/domain/project-writable';
 import { normalizeName } from '../../../core/domain/workcal-resolve';
+import { pushTo } from '../../../core/domain/grouping';
 import { formatAmount, roundAmount } from '../../../core/finance/format';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, keeperOf, personResolver, selfEntryOf, type PeopleDirectory, type PeopleDirectorySource, type PersonEntry, type PersonResolver } from '../../../core/people';
@@ -324,7 +325,7 @@ export class TimesheetsService {
         )
       : [];
     const entriesOf = new Map<string, typeof entries>();
-    for (const e of entries) entriesOf.set(e.item_id, [...(entriesOf.get(e.item_id) ?? []), e]);
+    for (const e of entries) pushTo(entriesOf, e.item_id, e);
     let otherUnitEntries = 0;
     const rows = sc
       .items([...types.keys()])
@@ -427,7 +428,7 @@ export class TimesheetsService {
     // (refusée comprise), sur les seuls temps comptés (éléments vivants, unité de la méthode).
     if (this.reviewOf(projectId).mode === 'visa') {
       const visas = new Map<string, ReturnType<TimesheetsService['visaLine']>[]>();
-      for (const v of this.visasOf(projectId)) visas.set(v.person_id, [...(visas.get(v.person_id) ?? []), this.visaLine(v)]);
+      for (const v of this.visasOf(projectId)) pushTo(visas, v.person_id, this.visaLine(v));
       const counted = new Set(core.rows.map((r) => r.itemId));
       out.notReviewed = roundAmount(
         written.filter((e) => e.unit === sc.workload!.unit && counted.has(e.itemId) && lockingVisa(e.day, visas.get(e.personId) ?? []) === null).reduce((n, e) => n + e.quantity, 0),
@@ -768,7 +769,7 @@ export class TimesheetsService {
   private coverOf(projectId: string, personId: string, range: PeriodRange): Map<string, string> {
     const byItem = new Map<string, string[]>();
     for (const e of this.s.db.all<EntryRow>('SELECT item_id, person_id, day, quantity, unit FROM timesheets_entries WHERE project_id = ? AND person_id = ? AND day >= ? AND day <= ? ORDER BY item_id, day', projectId, personId, range.start, range.end)) {
-      byItem.set(e.item_id, [...(byItem.get(e.item_id) ?? []), `${e.day} ${e.quantity} ${e.unit}`]);
+      pushTo(byItem, e.item_id, `${e.day} ${e.quantity} ${e.unit}`);
     }
     return new Map([...byItem].map(([id, lines]) => [id, sha256(lines.join('\n')).slice(0, 16)]));
   }

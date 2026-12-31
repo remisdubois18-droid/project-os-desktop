@@ -148,7 +148,7 @@ export async function loadReminders(): Promise<RemindersLoad> {
       const own = carriedOf.has(summary.id) ? { calendarOf: carriedOf.get(summary.id) ?? null } : null;
       if (own && !own.calendarOf) (skipped.carriedUnread ??= []).push(summary.name);
       else if (loaded?.state.carried?.some((c) => c.projectId === summary.id)) (skipped.carried ??= []).push(summary.name);
-      inputs.push({ id: summary.id, name: summary.name, code: summary.code, definition: detail.method.definition, items, phases, links, meetingHours, ...(own ?? {}) });
+      inputs.push({ id: summary.id, name: summary.name, code: summary.code, definition: detail.method.definition, items, fields: detail.project.fields, phases, links, meetingHours, ...(own ?? {}) });
       if (summary.teamRights) {
         ensureLatest(isLatest);
         try {

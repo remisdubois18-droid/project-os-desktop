@@ -89,6 +89,33 @@ test('grand zoom : rien ne dépasse, le contenu paraît sur le premier écran, l
     }
   }
 
+  // D-1516 : les autres parties aussi (leur nom, plus long que « Projet », poussait la barre du haut), une rubrique à longs boutons et
+  // un tableau de réglages. Une seule mesure par taille : rien ne défile de côté.
+  const cote = () => page.evaluate(`['html', '.spaces-bar', 'main.content'].filter((s) => { const e = document.querySelector(s); return e.scrollWidth > e.clientWidth + 1; })`);
+  const ailleurs: [string, () => Promise<void>][] = [
+    ['Étapes et jalons', () => ongletProjet(page, 'Étapes et jalons', { exact: true })],
+    ['Ma journée', () => partie(page, 'Ma journée')],
+    ['Portefeuille', () => partie(page, 'Portefeuille')],
+    ['Studio', () => partie(page, 'Studio')],
+    ['Paramètres', () => partie(page, 'Paramètres')],
+    ['Services d’IA', () => rubrique(page, 'Services d’IA')],
+  ];
+  for (const [nom, ouvrir] of ailleurs) {
+    await zoom(app, page, 100);
+    await ouvrir();
+    for (const z of [200, 400] as const) {
+      await zoom(app, page, z);
+      expect(await cote(), `${nom} à ${z} % : défilement de côté`).toEqual([]);
+    }
+    // Même avec cent rappels, le bouton ne recouvre pas celui d'à côté.
+    const place = await page.evaluate(`(() => { const b = document.querySelector('.reminders-button'), n = b.querySelector('.reminders-count') ?? b.appendChild(Object.assign(document.createElement('span'), { className: 'reminders-count' })), avant = n.textContent; n.textContent = '143'; const g = b.getBoundingClientRect().left - Math.max(...[...document.querySelectorAll('.spaces-bar button')].filter((x) => x !== b && x.checkVisibility()).map((x) => x.getBoundingClientRect().right)); if (avant) n.textContent = avant; else n.remove(); return g; })()`);
+    expect(place, `${nom} : « Rappels » recouvre un bouton`).toBeGreaterThanOrEqual(0);
+    // Le mot « Rappels » n'est plus écrit à 400 % : il reste lu.
+    await expect(page.getByTestId('reminders-button'), nom).toHaveAccessibleName(/^Rappels/);
+  }
+  await zoom(app, page, 100);
+  await partie(page, 'Projet');
+
   // DSA-02 : à 200 %, la première carte est entière sur le premier écran (403 px et 302 px avant correction).
   await zoom(app, page, 100);
   await ongletProjet(page, 'Tableau de bord', { exact: true });
@@ -267,7 +294,7 @@ test('clavier : ordre de la barre du haut, un arrêt par colonne de cartes, Gant
   await ongletProjet(page, 'Fiche projet', { exact: true });
   await page.locator('#ps-desc').fill('Refaire l’intranet');
   await page.keyboard.press('Control+s');
-  await expect(page.getByTestId('sheet-save-state')).toHaveText('Toutes les modifications sont enregistrées');
+  await expect(page.getByTestId('sheet-save-state')).toHaveText(/^Enregistré à \d{1,2} h \d{2}$/);
   await page.evaluate(`(() => { const f = document.createElement('form'); f.id = 'essai-decision'; f.innerHTML = '<input id="essai-note"><button type="submit" class="btn btn-primary">Enregistrer la décision</button>'; f.addEventListener('submit', (e) => { e.preventDefault(); f.dataset.parti = 'oui'; }); document.querySelector('main').prepend(f); document.getElementById('essai-note').focus(); })()`);
   await page.keyboard.press('Control+s');
   await expect(page.getByText('Ctrl + S ne sert pas ici : utilisez les boutons de l’écran.').last()).toBeVisible();

@@ -71,12 +71,14 @@ test('trouver une fonction, la garder en favori, serrer les listes', async () =>
     // Lignes serrées : plus basses, encore assez hautes pour cliquer, lisibles dans les deux thèmes.
     const ligne = page.locator('.view-list .table tbody tr').filter({ hasText: 'Cadrer' });
     const normale = (await ligne.boundingBox())!.height;
-    // Ouvrir « Apparence » éteint son point ; la case éteint tous les autres.
+    // Ouvrir « Import » éteint son point ; la case d'« Apparence » éteint tous les autres.
     await partie(page, 'Paramètres');
-    const apparence = page.locator('[data-space-menu]').getByRole('button', { name: /^Apparence/ });
-    await expect(apparence.locator('.new-dot')).toBeVisible();
-    await apparence.click();
-    await expect(apparence.locator('.new-dot')).toHaveCount(0);
+    const reglages = page.locator('[data-space-menu]');
+    const imports = reglages.getByRole('button', { name: /^Import/ });
+    await expect(imports.locator('.new-dot')).toBeVisible();
+    await imports.click();
+    await expect(imports.locator('.new-dot')).toHaveCount(0);
+    await reglages.getByRole('button', { name: /^Apparence/ }).click();
     await page.getByRole('checkbox', { name: /^Les signaler d’un point/ }).uncheck();
     await expect(page.locator('.new-dot')).toHaveCount(0);
     await choisirPresentation(page, 'Lignes des listes', 'Serrées');

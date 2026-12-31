@@ -31,12 +31,20 @@ function Facts({ facts, projectId }: { facts: NonNullable<SearchHit['facts']>; p
 
 export const optionId = (listId: string, index: number) => `${listId}-opt-${index}`;
 
+/** « Entrée », au bout de la réponse que cette touche ouvre. La phrase d'aide du champ le dit déjà au lecteur d'écran. */
+const EnterMark = () => (
+  <kbd className="search-enter" aria-hidden="true">
+    Entrée
+  </kbd>
+);
+
 export function SearchResults({
   gestures = [],
   onGesture,
   hits,
   listId,
   activeIndex,
+  firstIndex = -1,
   labelledBy,
   onActive,
   onOpen,
@@ -49,6 +57,8 @@ export function SearchResults({
   hits: readonly SearchHit[];
   listId: string;
   activeIndex: number;
+  /** Réponse qu'Entrée ouvre tant qu'aucune n'est choisie (D-1507) ; -1 : aucune. */
+  firstIndex?: number;
   labelledBy: string;
   onActive(index: number): void;
   onOpen(hit: SearchHit): void;
@@ -82,6 +92,7 @@ export function SearchResults({
             >
               <span className="search-option-main">
                 <strong>{g.label}</strong>
+                {i === firstIndex && <EnterMark />}
               </span>
               <span className="small muted search-option-meta">{g.where}</span>
             </div>
@@ -113,6 +124,7 @@ export function SearchResults({
                   {h.state && <span className="badge search-state">{h.kind === 'thing' ? RETIRED_LABEL : STATE_LABEL[h.state]}</span>}
                   {h.projectState && <span className="badge search-state">{PROJECT_STATE_LABEL[h.projectState]}</span>}
                 </span>
+                {i === firstIndex && <EnterMark />}
                 {h.facts && h.projectId !== null && <Facts facts={h.facts} projectId={h.projectId} />}
                 </span>
                 <span className="small muted search-option-meta">

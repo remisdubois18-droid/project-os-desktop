@@ -20,7 +20,7 @@ import { DrawingRenderer, drawingParagraphTexts, inspectDrawingPart } from '../.
 import { readPresentationMarkers, stripMarkers, stripPartMarkers } from '../../../core/documents/pptx-divergence';
 import type { ReadControl } from '../../../core/documents/wordml';
 import type { DocumentFormatAdapter } from './adapters';
-import { anonymizedCopy, checkMainType, decodeXmlPart, encodeXmlPart, PACKAGE_EXPANDED_MAX_BYTES, entryByPartName, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, ooxmlXmlParts, packageParts, packageRemarks, parsePart as parseEntry, readEntries as readPackage, replaceInPart, unreadableParts, writeEntries as writePackage, type Entry } from './package';
+import { anonymizedCopy, checkMainType, decodeXmlPart, encodeXmlPart, PACKAGE_EXPANDED_MAX_BYTES, entryByPartName, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, ooxmlXmlParts, packageParts, packageRemarks, parsePart as parseEntry, readEntries as readPackage, replaceInPart, unreadableParts, workbooksInside, writeEntries as writePackage, type Entry } from './package';
 import { withoutDesign } from './template-design-file';
 
 const CONTENT_TYPES = '[Content_Types].xml';
@@ -178,7 +178,7 @@ function slidesAdapter(v: SlidesVariant): DocumentFormatAdapter {
       for (const { doc } of chartsToFill(entries, invalid)) inspectDrawingPart(doc, acc);
       const { slots, problems } = summarizeInspection(acc);
       // Toutes les parties XML, type déclaré compris : actions `ppaction://` et contrôles, quel que soit le nom (M2R1-L-4).
-      const activeContent = findActiveContent(packageParts(entries, ooxmlXmlParts(entries)));
+      const activeContent = findActiveContent(packageParts(entries, ooxmlXmlParts(entries)), workbooksInside(entries));
       const identifying = identifyingOf(entries, ooxmlMetadataParts(entries));
       const unreadable = unreadableParts(entries, undefined, ooxmlMetadataParts(entries));
       const remarks = packageRemarks(activeContent, identifying, entries.filter((e) => isImage(e.name)).length, unreadable);
@@ -506,7 +506,7 @@ export function editNativeSlides(entries: Entry[], edits: readonly { part: strin
   const byPart = new Map<string, { paragraph: number; text: string }[]>();
   for (const e of edits) {
     if (!kinds.has(e.part)) throw refuse(`La partie ${e.part} n’est ni une diapositive ni des notes de cette présentation`);
-    byPart.set(e.part, [...(byPart.get(e.part) ?? []), { paragraph: e.paragraph, text: e.text }]);
+    pushTo(byPart, e.part, { paragraph: e.paragraph, text: e.text });
   }
   const rewritten = new Map<string, Buffer>();
   for (const [part, list] of byPart) {
@@ -709,7 +709,7 @@ function restructureSlides(entries: Entry[], plan: SlideOrderPlan): Entry[] {
     const id = String(nextId++);
     finalIds.push(el('p:sldId', { id, 'r:id': relId }));
     const originalId = attr(original, 'id') ?? '';
-    copyOf.set(originalId, [...(copyOf.get(originalId) ?? []), id]);
+    pushTo(copyOf, originalId, id);
   }
 
   // Retraits : relation de présentation et entrées des diaporamas personnalisés.
@@ -771,6 +771,7 @@ import { newId } from '../../../core/domain/ids';
 import { sha256 } from '../../util/hash';
 import type { NativeSlide, NativeSlideParagraph } from '../../../core/contracts/api/documents';
 import { plural } from '../../../core/domain/text';
+import { pushTo } from '../../../core/domain/grouping';
 import { pagedSlide } from '../../../core/presentations/table-pages';
 import { readSlideText, rewriteSlideText, SLIDE_LOSSES, SlideTextError } from '../../../core/presentations/slide-text';
 import { attr, el, elements, escapeXml, firstElement, rootElement, walk, type XmlElement } from '../../../core/documents/xml';

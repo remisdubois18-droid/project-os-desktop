@@ -4,6 +4,7 @@
  * essayé seul.
  */
 import { OUTCOME_UNKNOWN, readableCalendar, readableMessage } from '../../../core/connectors/send-choice';
+import { isAddress } from '../../../core/domain/mail-lines';
 import type { ApiError } from '../../api/client';
 import { askPreview, attemptSend, inputKeyOf, withConsent, type SendInput, type SendState, type Shown } from './consent';
 
@@ -36,6 +37,23 @@ export function targetsOf(people: readonly EachPerson[]): EachTarget[] {
   }
   return [...out.values()];
 }
+
+/** Une personne de la fenêtre. `note` : déjà prévenue (« convoquée le 12/03/2027 »). */
+export type ListedPerson = EachPerson & { note?: string | null };
+/**
+ * Personnes du prochain envoi (D-1501) : les premières qui ont une adresse et que rien ne dit déjà prévenues, sans passer `SEND_EACH_MAX` adresses.
+ * `again` : s'il n'en reste aucune, celles déjà prévenues. Une fenêtre qui avait des personnes à prévenir ne le demande jamais.
+ * `refused` : décochées exprès, elles ne reviennent pas.
+ */
+export function nextBatch(people: readonly ListedPerson[], done: ReadonlyMap<string, string>, again: boolean, refused: ReadonlySet<string> = new Set()): Set<string> {
+  const able = people.filter((p) => !done.has(p.id) && !refused.has(p.id) && isAddress(p.email.trim()));
+  const fresh = able.filter((p) => !p.note);
+  const batch = targetsOf(fresh.length > 0 || !again ? fresh : able).slice(0, SEND_EACH_MAX);
+  return new Set(batch.flatMap((t) => t.ids));
+}
+
+/** À l'ouverture, tout le monde est déjà prévenu : c'est une relance. Une personne sans adresse ne l'est pas. */
+export const allTold = (people: readonly ListedPerson[]): boolean => people.every((p) => p.note);
 
 /** Aperçus d'un même message pour chaque personne ; `key` : tout ce qui sera envoyé, à qui. */
 export interface EachPreview {

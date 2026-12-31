@@ -15,6 +15,7 @@ import type { SharedCapacity, SharedContribution, SharedCurrentPeriod, SharedNam
 import { foldText, plural } from '../domain/text';
 import { closeReasonText, groupedText, isDistinctPair, mergeProposals, personResolver, type PeopleDirectory } from '../people';
 import { formatDateFr } from '../domain/dates';
+import { normalizeName } from '../domain/workcal-resolve';
 import { computeWorkloadDetailed, formatAmount, isOverload, periodAvailable, periodOf, periodsBetween, resolveFinanceConfig, roundAmount, usableDate, WORKLOAD_CAPACITY_TEXT, WORKLOAD_DAYS_TEXT, WORKLOAD_PROGRESS_TEXT, workloadDaysResolver, workloadFallbackText, workloadUnusableDatesText, type WorkloadDaysParam, type WorkloadRemainingParam } from '../finance';
 
 /** Ordre alphabétique français (même règle que `localeCompare(…, 'fr')`), collateur créé une fois (PERF-N03). */
@@ -84,12 +85,14 @@ export function nameKey(name: string): string {
  * Signalements sur les noms de ressources d'un tableau : homonymie possible, écritures voisines.
  * RES-PERS2 (`people`, facultatif) : une paire dite « deux personnes différentes » dans la liste des personnes (refus mémorisé) n'est plus
  * signalée comme « écritures voisines » — ni par la forme sans accents ni casse, ni par les propositions ; l'homonymie reste signalée.
+ * D-1508 : une personne de la liste (son nom ou une autre écriture) travaille normalement dans plusieurs projets ; rien n'est signalé pour elle.
  */
 export function nameWarnings(group: SharedWorkloadGroup, people?: PeopleDirectory | null): SharedNameWarning[] {
   const out: SharedNameWarning[] = [];
   const named = group.resources.filter((r): r is SharedResource & { resource: string } => r.resource !== null);
+  const listed = new Set((people?.people ?? []).flatMap((p) => [p.name, ...p.aliases]).map(normalizeName));
   for (const r of named) {
-    if (r.byProject.length < 2) continue;
+    if (r.byProject.length < 2 || listed.has(normalizeName(r.resource))) continue;
     out.push({
       unit: group.unit,
       kind: 'several_projects',

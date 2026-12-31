@@ -12,6 +12,7 @@
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { stateCategory } from '../domain/method-model';
+import { pushTo } from '../domain/grouping';
 import type { StakeholdersConfig } from './config';
 
 export const RACI_LETTERS = ['R', 'A', 'C', 'I'] as const;
@@ -112,7 +113,7 @@ export function computeRaciMatrix(def: MethodDefinition, config: StakeholdersCon
     if (!letter || !stakeholderIds.has(l.fromId) || !activityIds.has(l.toId)) continue;
     const key = `${l.fromId}\u0000${l.toId}`;
     const letters = byCell.get(key) ?? new Map<RaciLetter, string[]>();
-    letters.set(letter, [...(letters.get(letter) ?? []), l.id]);
+    pushTo(letters, letter, l.id);
     byCell.set(key, letters);
   }
 

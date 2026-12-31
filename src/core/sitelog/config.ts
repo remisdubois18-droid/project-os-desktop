@@ -31,6 +31,9 @@ export const SitelogConfigSchema = z.strictObject({
 });
 export type SitelogConfig = z.infer<typeof SitelogConfigSchema>;
 /** Champs que la fenêtre d'une journée remplit. */
+/** D-1521 : conseil sous « Incidents », à l'écran comme sur le téléphone. */
+export const INCIDENTS_ADVICE = 'Sans le nom ni la blessure d’une personne.';
+
 export type SitelogField = Exclude<keyof SitelogConfig, 'typeKey' | 'photosField'>;
 
 export interface SitelogConfigState {

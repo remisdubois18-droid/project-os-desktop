@@ -259,6 +259,13 @@ export function plannedFinish(def: MethodDefinition, items: readonly Item[], typ
   return end;
 }
 
+/**
+ * Périodes d'un projet comme son Gantt les montre, pour un écran qui n'est pas une vue du projet (Dépendances, feuille de route, « Toutes les tâches ») :
+ * l'arbre de son premier Planning ; sans Planning, celui de tous ses types (D-1466).
+ */
+export const projectSpans = (def: MethodDefinition, items: readonly Item[]): ShownSpans =>
+  shownSpans(def, items, ((def.views as ViewDef[] | undefined) ?? []).find((v) => v.kind === 'timeline')?.typeKeys ?? def.objectTypes.map((t) => t.key));
+
 /** Types de l'arbre qui donne ses dates à une vue : le Planning a les siens, une autre vue suit le premier Planning de la méthode. */
 export function spanTypeKeys(def: MethodDefinition, view: ViewDef): readonly string[] {
   return (view.kind === 'timeline' ? view : (def.views.find((v) => v.kind === 'timeline') ?? view)).typeKeys;

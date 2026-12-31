@@ -124,7 +124,7 @@ test('(i) espace neuf : rubriques, six méthodes de référence visibles sans ge
   for (const nom of REFERENCES) {
     await expect(carte(page, nom)).toBeVisible();
     await expect(carte(page, nom)).toContainText('Pas encore dans l’Espace de travail');
-    const version = /^(Scrum|Cycle en V|Services)/.test(nom) ? '2.7.0' : /^(Kanban)/.test(nom) ? '2.6.0' : nom.startsWith('Management de projet') ? '2.5.0' : '2.4.0'; // D-811, D-870, D-871, D-1231, D-1232
+    const version = /^(Scrum|Cycle en V|Services)/.test(nom) ? '2.7.0' : /^(Kanban)/.test(nom) ? '2.7.0' : nom.startsWith('Management de projet') ? '2.5.0' : '2.4.0'; // D-811, D-870, D-871, D-1231, D-1232
     await expect(carte(page, nom)).toContainText(`version ${version}`);
     await expect(bouton(carte(page, nom), `Utiliser la version ${version} de « ${nom} »`)).toHaveCount(0);
   }
@@ -578,7 +578,7 @@ test('(vii) clavier seul : chaque sorte d’action de la vue simple, focus rendu
 
   // « Ajouter … à l’espace ».
   await activer(page, bouton(page, 'Ajouter à l’Espace de travail la méthode « Kanban : flux continu »'));
-  await expect(bouton(page, 'Utiliser la version 2.6.0 de « Kanban : flux continu »')).toBeVisible();
+  await expect(bouton(page, 'Utiliser la version 2.7.0 de « Kanban : flux continu »')).toBeVisible();
 
   // Liste « Versions » : « Restaurer », « Ouvrir la version », « Ouvrir le brouillon ».
   await publierVersion(page, 'user.clavier', '1.0.0', '1.1.0');

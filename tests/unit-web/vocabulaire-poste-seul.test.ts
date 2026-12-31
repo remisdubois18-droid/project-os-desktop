@@ -37,7 +37,6 @@ const EXCEPTIONS: { fichier: string; ligne: string; raison: string }[] = [
   { fichier: 'features/connectors/ConnectionForm.tsx', ligne: 'vers un autre poste', raison: 'service installé sur un autre ordinateur du réseau' },
   { fichier: 'features/connectors/SyncPanel.tsx', ligne: 'autre session ou autre poste', raison: 'clé d’une connexion chiffrée pour un autre PC' },
   { fichier: 'features/projects/views/automation-messages.ts', ligne: 'En cours chez un autre poste', raison: 'suite de gestes commencée avant que l’espace soit rouvert sur un autre PC' },
-  { fichier: 'features/projects/history-text.ts', ligne: "sync: 'point de synchronisation'", raison: 'libellé d’entrées anciennes de l’historique' },
   { fichier: 'features/search/gestures.ts', ligne: 'Travailler en équipe : créer ou rejoindre', raison: 'geste du mode équipe, facultatif (D-536)' },
 ];
 

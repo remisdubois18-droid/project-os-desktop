@@ -5,7 +5,7 @@
 L’import reprend ce que vous suivez déjà ailleurs : un tableau Excel, un planning, l’export d’un autre outil, des documents.
 Vous vérifiez d’abord un aperçu : rien n’est enregistré avant votre accord. Un import peut ensuite s’annuler.
 
-- **Dans un projet** : volet **Documents**, rubrique **Imports**, bouton **Importer un fichier…**.
+- **Dans un projet** : volet **Documents**, rubrique **Imports** (au besoin sous **Voir … de plus**), bouton **Importer un fichier…**.
 - **Avec un nouveau projet** : **Paramètres**, groupe **Services branchés**, puis **Import**.
 
 ## Ce que vous pouvez importer
@@ -13,6 +13,8 @@ Vous vérifiez d’abord un aperçu : rien n’est enregistré avant votre accor
 | Vous avez | Format | Ce qui est repris |
 |---|---|---|
 | Un tableau de suivi, l’export d’un outil | Excel `.xlsx` ou CSV | Un élément par ligne |
+| Un tableau Trello | L’export `.json` | Le tableau entier (voir plus bas) |
+| Un plan Planner | L’export Excel `.xlsx` | Le tableau entier (voir plus bas) |
 | Un planning Microsoft Project | `.xml`, `.mpp` ou `.mpx` | Les tâches, ou les ressources |
 | Des contacts | `.vcf` | Un élément par contact |
 | Un agenda | `.ics` | Les événements, si aucun ne se répète |
@@ -84,12 +86,64 @@ La première ligne remplie du tableau donne le nom des colonnes. Chaque ligne su
 - « 10/09/2026 » est toujours lu 10 septembre. Si l’export est américain, mettez ses dates en AAAA-MM-JJ.
 - L’aperçu signale les dates qui peuvent se lire des deux façons. Une date impossible, ou écrite autrement, met la ligne en erreur.
 
+### Importer un élément confié à plusieurs personnes
+
+Une case peut nommer plusieurs personnes, par exemple « Camille Martin ; Hugo Bernard ». Un élément n’a qu’un responsable :
+
+- **La première personne** devient responsable. À la mise à jour, le responsable actuel le reste si le fichier le cite encore.
+- **Les autres** reçoivent une part égale de la charge. L’aperçu écrit par exemple « charge partagée : Camille Martin 50 %, Hugo Bernard 50 % ».
+- **Un partage réglé à la main** reste, si le fichier cite les mêmes personnes sans donner leur part.
+
+Les parts se lisent et se changent dans **Affectations des éléments** (voir le [chapitre 6](06-risques-budget.md)).
+
+**À savoir :**
+
+- Séparez les noms par un point-virgule ou un retour à la ligne : c’est le plus sûr. Une virgule est comprise entre deux noms complets.
+- « Martin, Camille » reste une seule personne. Quand la lecture n’est pas sûre, l’aperçu prévient : lisez l’avertissement avant d’importer.
+- Pour un élément sans charge, comme un risque, seule la première personne est reprise. L’aperçu nomme les autres.
+- Si votre méthode a un champ « Plusieurs personnes », reliez-lui la colonne : il garde tous les noms.
+- La liste **Mon travail** montre l’élément au responsable seulement.
+
 ### Retrouver d’où vient un élément
 
 Ouvrez la fiche d’un élément créé par l’import. À droite, sous l’historique, le cadre **Provenance** donne le fichier et la ligne.
 
 Le projet donne ses propres références, par exemple « A-1 ». Celle du fichier est gardée dans la provenance.
 Un exemplaire du fichier est gardé dans l’Espace de travail.
+
+## Reprendre un tableau Planner ou Trello
+
+Le tableau arrive entier : colonnes, cartes, étiquettes, cases à cocher, personnes, dates et, pour Trello, commentaires.
+Un compte gratuit suffit. Rien n’est modifié dans Trello ni dans Planner.
+
+### Obtenir le fichier
+
+- **Trello** : menu du tableau, « Imprimer, exporter et partager », puis « Exporter en JSON ».
+- **Planner** : menu « … » du plan, puis « Exporter le plan vers Excel ».
+
+### Reprendre le tableau
+
+1. Ouvrez **Paramètres**, groupe **Services branchés**, puis **Import**, ou la rubrique **Imports** d’un projet. Cliquez sur **Reprendre un tableau Planner ou Trello…**.
+2. Choisissez le fichier avec **Parcourir…**. Depuis **Paramètres**, choisissez aussi un nouveau projet ou un projet existant.
+3. Cliquez sur **Lire le tableau**. Un bilan dit ce qui sera créé. Rien n’est encore enregistré.
+4. Vérifiez le statut proposé pour chaque colonne (Trello) ou pour chaque avancement (Planner). Changez-le au besoin.
+5. Ouvrez la liste des personnes si le bilan signale un nom à vérifier : est-ce quelqu’un que vous avez déjà ?
+6. Cliquez sur **Reprendre N cartes**, puis sur **Ouvrir le tableau**.
+
+**À savoir :**
+
+- **Dates de Planner.** « 02/05/2027 » peut dire 2 mai ou 5 février. Le bilan montre comment il lit un exemple : changez **Ordre des dates dans le fichier** si c’est l’inverse.
+- **Cartes archivées de Trello.** Elles ne sont reprises que si vous cochez la case. Elles vont alors dans les archives du tableau.
+  Dans un projet partagé, ce choix demande le droit **Suppression**.
+- **Rien ne se perd en silence.** Ce qui n’a pas de place dans une fiche est écrit dans un commentaire « Repris de Trello » ou « Repris de Planner » :
+  deuxième responsable, adresse d’une pièce jointe, champ personnalisé.
+- **Ce que le fichier ne contient pas.** Planner n’exporte ni les commentaires, ni les pièces jointes, ni quelles cases sont cochées quand elles ne le sont pas toutes.
+  Trello n’exporte que ses 1 000 dernières actions : des commentaires anciens peuvent manquer, et le bilan le dit.
+- **Projet qui a déjà des tâches.** Une étiquette au nom du tableau garde les cartes reprises à part, dans leur propre tableau.
+- **Seconde reprise.** Un nouvel export du même tableau n’ajoute que les cartes nouvelles. Les cartes déjà reprises ne changent pas.
+- **Taille.** 10 Mo et 2 000 cartes au plus en une fois.
+
+La reprise s’annule comme un import (voir plus bas). Le tableau et ses étiquettes partent aussi, sauf ce qui sert encore ailleurs.
 
 ## Importer des décisions déjà prises
 
@@ -102,14 +156,18 @@ Avant d’importer, cochez la case qui confirme ces décisions. Votre confirmati
 
 Chaque import forme un lot, qui s’annule en entier.
 
-1. Ouvrez le volet **Documents**, rubrique **Imports** : chaque lot y figure avec sa date et son auteur.
+1. Ouvrez le volet **Documents**, rubrique **Imports**, au besoin sous **Voir … de plus**. Chaque lot y figure avec sa date et son auteur.
 2. Cliquez sur **Voir le détail** pour relire ce qui a été importé.
 3. Cliquez sur **Annuler ce lot…**, donnez le motif, puis cliquez sur **Annuler le lot**.
 
 Ce que fait l’annulation :
 
-- Les éléments créés vont dans **Éléments supprimés**, volet **Fiche projet**. Les liens créés sont retirés.
-- Les éléments mis à jour retrouvent leur titre, leurs champs, leur étape et leurs dates imposées.
+- Les éléments créés vont dans **Éléments supprimés**, volet **Fiche projet**, au besoin sous **Voir … de plus**. Les liens créés sont retirés.
+- Ce que vous avez ajouté depuis sur ces éléments créés part avec eux : commentaires, pièces jointes, temps passé, listes à cocher, liens. La fenêtre
+  le dit avant. Restaurer un élément rend tout cela, sauf les liens créés par l’import.
+- Un sous-élément que vous avez ajouté sous l’un d’eux reste, sans son élément parent.
+- Les éléments mis à jour retrouvent leur titre, leurs champs, leur étape, leurs dates imposées et le partage de leur charge.
+- Un avancement, une date imposée ou un lien que quelqu’un a changé depuis l’import reste tel quel.
 - Un projet créé par l’import reste. Vous pouvez le supprimer à part (voir le [chapitre 4](04-projets-vues.md)).
 
 L’annulation est refusée dans ces cas :
@@ -195,9 +253,13 @@ L’import reprend les tâches avec leur hiérarchie, leurs liens, leur avanceme
 | Contraintes et dates limites | Oui | Non | Non |
 | Jalons | Oui | Oui | Avec la colonne « Jalon » |
 | Tâches désactivées | Oui | Oui | Non |
+| Personnes affectées, avec leur part | Oui | Oui | Avec la colonne des ressources |
+| Tâches interrompues, signalées | Oui | Oui | Non |
 
 **À savoir :**
 
+- Une tâche confiée à plusieurs personnes garde un responsable : la première. Les autres reçoivent leur part du travail prévu dans le fichier.
+- Le matériel et les coûts affectés à une tâche ne sont pas repris comme des personnes. L’aperçu le dit.
 - Pour importer les ressources au lieu des tâches, choisissez « Ressources » dans **Table du fichier de planification**.
 - Les calendriers, les coûts, les champs personnalisés et les sous-projets ne sont pas repris.
 - Un `.mpp` protégé par un mot de passe est refusé. S’il ne peut pas être lu, enregistrez-le en XML.
@@ -248,6 +310,7 @@ L’aperçu prévient quand une tâche du fichier ne tombe pas juste :
 | Une tâche de 2 heures | Elle occupe une demi-journée. |
 | Deux tâches qui se suivent dans la même matinée | La seconde sera repoussée à l’après-midi par **Recalculer le planning…**. |
 | Une tâche marquée « Jalon » qui a une durée | Elle est reprise comme une tâche. |
+| Une tâche interrompue puis reprise | Elle est reprise d’un seul tenant, du premier au dernier jour. L’aperçu donne les jours d’arrêt, si le fichier les contient. |
 | Une tâche désactivée | Elle n’est pas importée. Choisissez **Créer** sur sa ligne pour la reprendre. |
 
 ### Recréer les liens entre les tâches
@@ -278,7 +341,7 @@ Gardez le même nom de fichier : chaque tâche est retrouvée, même renommée, 
 
 Vous reprenez d’un coup les fichiers d’un dossier de votre poste.
 
-1. Dans le volet **Documents**, rubrique **Imports**, cliquez sur **Importer des documents…**.
+1. Dans le volet **Documents**, rubrique **Imports** (au besoin sous **Voir … de plus**), cliquez sur **Importer des documents…**.
 2. Choisissez le **Dossier** avec **Parcourir…** : ses fichiers s’affichent. Si vous tapez son chemin, cliquez sur **Lister les fichiers**.
 3. Choisissez le **Type de document**, si la méthode en a plusieurs.
 4. Cochez les fichiers à reprendre. Chaque document prend le nom de son fichier : changez-le ensuite dans sa fiche, si besoin.

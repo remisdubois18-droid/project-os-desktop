@@ -21,6 +21,7 @@ import type { Condition, Expression, LinkedCondition } from '../contracts/method
 import { jsonByteLength } from '../contracts/api/common';
 import { readDeclared, readDraft, type MethodReading } from './method-reader';
 import { isLinkField } from './link-fields';
+import { pushTo } from './grouping';
 
 export type MethodValidation =
   | { ok: true; definition: MethodDefinition; issues: [] }
@@ -580,6 +581,9 @@ function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] 
     const states = new Set(w.states.map((s) => s.key));
     for (const d of duplicates(w.states.map((s) => s.key))) issues.push({ path: `${p}.states`, message: `Statut en double : ${d}.` });
     if (!states.has(w.initial)) issues.push({ path: `${p}.initial`, message: `Le statut initial « ${w.initial} » n’existe pas.` });
+    w.states.forEach((s, j) => {
+      if (s.limitField && !def.projectFields.some((f) => f.key === s.limitField && f.type === 'number')) issues.push({ path: `${p}.states[${j}].limitField`, message: `Le statut « ${s.label} » prend sa limite dans un nombre que la fiche du projet n’a pas : ${s.limitField}.` });
+    });
     const users = def.objectTypes.filter((t) => t.workflow === w.key);
     (w.transitions ?? []).forEach((t, j) => {
       const tp = `${p}.transitions[${j}]`;
@@ -907,7 +911,7 @@ function crossCheckV2(def: MethodDefinition): Issue[] {
   // ARB-I-07 : qui lit quel point (un seul parcours des conditions, `conditionReads`).
   const readers = new Map<string, number[]>();
   rules.forEach((rule, i) => {
-    for (const id of conditionReads(rule.when).points) readers.set(id, [...(readers.get(id) ?? []), i]);
+    for (const id of conditionReads(rule.when).points) pushTo(readers, id, i);
   });
   rules.forEach((rule, i) => {
     const p = `conditionalRules[${i}]`;

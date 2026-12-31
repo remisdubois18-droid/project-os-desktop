@@ -13,7 +13,8 @@
 import { chartSources, fillCharts } from './deck-chart';
 import type { GrownRows } from './table-pages';
 import { isTimelineItem, layTimeline, moreItem, timelineDate, timelineRoom, timelineRows, type TimelineWord } from './timeline';
-import { checkParagraphChars, elementNodeCount, elementTextSize, EMPTY_LIST_TEXT, emptyListText, emptyText, RenderBudget, parsePlaceholder, planRender, PLACEHOLDER_RE, type PartInspection, type RenderPlanEngine, type PlaceholderName, type RenderCell, type RenderModel, type RenderReport } from '../documents/wordml';
+import { cellSpans, checkParagraphChars, elementNodeCount, elementTextSize, EMPTY_LIST_TEXT, emptyListText, emptyText, RenderBudget, parsePlaceholder, planRender, PLACEHOLDER_RE, type PartInspection, type RenderPlanEngine, type PlaceholderName, type RenderCell, type RenderModel, type RenderReport } from '../documents/wordml';
+import type { NativeSpan } from '../contracts/api/documents-native';
 import { attr, cloneNode, el, elements, firstElement, innerText, rootElement, textNode, walk, xmlLineText, type XmlDocument, type XmlElement, type XmlNode } from '../documents/xml';
 // FMT-PPTX (UC-28) : pose des repères de relecture autour des valeurs insérées (`core/documents/pptx-divergence.ts`).
 import { MARKER_PLAN_NODES, markerTagOf, markValueRuns, valueMarkers } from '../documents/pptx-divergence';
@@ -68,6 +69,22 @@ function textRuns(text: string, rPr: XmlElement | undefined): XmlNode[] {
     if (line !== '' || i === 0) out.push(el('a:r', {}, [...(rPr ? [cloneNode(rPr)] : []), el('a:t', {}, [textNode(line)])]));
   });
   return out;
+}
+
+const SPAN_ATTRS: Partial<Record<NativeSpan['kind'], [name: string, value: string]>> = { strong: ['b', '1'], em: ['i', '1'], u: ['u', 'sng'] };
+/** Un emplacement déjà en gras, en italique ou souligné impose sa mise en forme à toute la valeur, comme dans Word. */
+const setsOwnForm = (rPr: XmlElement | undefined): boolean => Object.values(SPAN_ATTRS).some(([name]) => !['', '0', 'false', 'none'].includes((rPr && attr(rPr, name)) ?? ''));
+/** Morceaux d'une valeur mise en forme (D-1493). */
+function spanRuns(spans: readonly NativeSpan[], rPr: XmlElement | undefined): XmlNode[] {
+  const runs = (s: NativeSpan): XmlNode[] => {
+    const set = SPAN_ATTRS[s.kind];
+    if (!set) return textRuns(s.text, rPr);
+    const own = rPr ? cloneNode(rPr) : el('a:rPr');
+    own.attrs = [...own.attrs.filter((a) => a.name !== set[0]), { name: set[0], raw: set[1] }];
+    return textRuns(s.text, own);
+  };
+  // Un passage qui commence par un saut de ligne n'écrit pas de morceau vide devant lui.
+  return spans.flatMap((s) => runs(s).filter((n) => n.type !== 'element' || n.name === 'a:br' || innerText(firstElement(n, 'a:t')!) !== ''));
 }
 
 function rewriteParagraph(p: XmlElement, replace: (m: Match, rPr: XmlElement | undefined) => XmlNode[] | null): void {
@@ -239,7 +256,8 @@ export class DrawingRenderer {
     else if (!this.report.filled.includes(where.slot)) this.report.filled.push(where.slot);
     if (this.markers !== null) this.written.add(where.column ? `${where.slot}.${where.column}` : where.slot);
     const text = cell.text === null ? emptyText(cell.label, cell.empty ?? 'mark') : cell.text;
-    const out = textRuns(text, rPr);
+    const spans = setsOwnForm(rPr) ? null : cellSpans(cell);
+    const out = spans ? spanRuns(spans, rPr) : textRuns(text, rPr);
     // FMT-PPTX, relance 1 (m1) : les caractères des repères comptent dans le budget du rendu.
     if (this.markers !== null) this.budget.spend(markValueRuns(out, where, this.markers));
     this.budget.spend(text.length, out.reduce((n, x) => n + (x.type === 'element' ? elementNodeCount(x) : 1), 0));

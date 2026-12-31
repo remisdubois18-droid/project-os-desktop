@@ -6,7 +6,7 @@
  *
  * Écrit : nom et titre ; tâches (UID, N°, nom, niveau et numéro hiérarchiques, WBS, début, fin, durée, jalon,
  * récapitulative, % achevé, notes, prédécesseurs avec leur type) ; ressources (UID, N°, nom, initiales, groupe, adresse) ;
- * affectations (par le nom des ressources de chaque tâche). Choix réversibles, à revoir : début à 08:00 et fin à 17:00
+ * affectations (par le nom des ressources de chaque tâche, avec la part de chacune sur une tâche partagée, D-1527). Choix réversibles, à revoir : début à 08:00 et fin à 17:00
  * (les dates lues n'ont pas d'heure) ; UID non numériques, nuls ou en double (dès le second) renumérotés, un lien
  * vers un UID en double visant sa première occurrence ; éléments dans l'ordre du schéma (`WBS` avant `OutlineNumber`).
  * D-337 (échange de l'avancement avec Microsoft Project) : écrit aussi le début et la fin réels (`ActualStart` à 08:00, `ActualFinish` à 17:00),
@@ -29,6 +29,7 @@ export type MspdiWriteTask = MspdiTask & { constraintStart?: string | null; inac
 import { PROJECT_OS_FIELDS } from '../imports/planning-return';
 import { constraintCode } from '../imports/scheduling';
 import { escapeXml } from '../documents/xml';
+import { pausesCode } from '../domain/task-pauses';
 import { calendarSettingsXml, calendarsXml, resourceCalendarUid, type MspdiCalendar } from './mspdi-calendar';
 
 const NS = 'http://schemas.microsoft.com/project';
@@ -58,18 +59,30 @@ function numericUids(uids: readonly string[]): { byIndex: string[]; first: Map<s
   return { byIndex, first };
 }
 
+/**
+ * Un jalon sans durée n'a qu'un instant : le soir de sa date, comme dans Project OS (D-1468), sinon Microsoft Project placerait la tâche suivante un jour
+ * trop tôt. Celui d'un fichier relu garde son heure : au matin, sa suivante commence le jour même.
+ */
+const instantOf = (t: MspdiWriteTask): string | null => (!t.milestone || t.durationHours ? null : t.scheduling?.halves?.end ? '12:00:00' : `${t.finishTime ?? t.startTime ?? '17:00'}:00`);
 /** Heure du début (13:00 l'après-midi) et de la fin (12:00 à midi) d'une tâche en demi-journées (D-1368). */
-const startTime = (t: MspdiWriteTask): string => (t.scheduling?.halves?.start && !t.milestone ? '13:00:00' : '08:00:00');
-const finishTime = (t: MspdiWriteTask): string => (t.scheduling?.halves?.end ? '12:00:00' : '17:00:00');
+const startTime = (t: MspdiWriteTask): string => instantOf(t) ?? (t.scheduling?.halves?.start && !t.milestone ? '13:00:00' : '08:00:00');
+const finishTime = (t: MspdiWriteTask): string => instantOf(t) ?? (t.scheduling?.halves?.end ? '12:00:00' : '17:00:00');
 
 /** Contrainte choisie (D-559), sinon celle qui garde la tâche à sa date ; une contrainte sur la fin vaut jusqu'à 17:00. */
-function constraintXml(t: MspdiWriteTask): string {
+function constraintXml(t: MspdiWriteTask, taskCalendar = ''): string {
   const keep = t.constraintStart;
   const c = t.scheduling?.constraint ?? (keep ? { type: 'snet' as const, date: keep } : null);
-  if (!c) return '';
+  if (!c) return taskCalendar;
   const onEnd = c.type === 'fnet' || c.type === 'fnlt' || c.type === 'mfo';
   const time = onEnd ? (c.date === t.finish && c.type !== 'fnlt' ? finishTime(t) : '17:00:00') : c.date === t.start ? startTime(t) : '08:00:00';
-  return `<ConstraintType>${constraintCode(c.type)}</ConstraintType>${c.date ? `<ConstraintDate>${c.date}T${time}</ConstraintDate>` : ''}`;
+  return `<ConstraintType>${constraintCode(c.type)}</ConstraintType>${taskCalendar}${c.date ? `<ConstraintDate>${c.date}T${time}</ConstraintDate>` : ''}`;
+}
+
+/** Part du temps d'une personne sur une tâche partagée (D-1527 ; 1 : tout son temps) ; rien pour une tâche tenue par une seule personne à plein temps. */
+function unitsXml(t: MspdiWriteTask, name: string): string {
+  const people = (t.assignments ?? []).filter((a) => !a.thing);
+  const units = people.find((a) => a.name === name)?.units ?? null;
+  return units === null || (people.length === 1 && units === 1) ? '' : `<Units>${Math.round(units * 10000) / 10000}</Units>`;
 }
 
 /** Numéro du type de lien ; type inconnu : fin → début (FS), comme la lecture de R. */
@@ -83,7 +96,9 @@ function hours(h: number): string {
   return `PT${Math.floor(total / 60)}H${total % 60}M0S`;
 }
 
-const EXTENDED_ATTRIBUTES = `<ExtendedAttributes>${Object.values(PROJECT_OS_FIELDS)
+/** Le champ des interruptions (D-1557) n'est déclaré que s'il sert. */
+const extendedAttributes = (paused: boolean) => `<ExtendedAttributes>${Object.values(PROJECT_OS_FIELDS)
+  .filter((f) => paused || f !== PROJECT_OS_FIELDS.pauses)
   .map((f) => `<ExtendedAttribute><FieldID>${f.fieldId}</FieldID><FieldName>${f.name}</FieldName><Alias>${f.alias}</Alias></ExtendedAttribute>`)
   .join('')}</ExtendedAttributes>`;
 const extendedAttribute = (fieldId: string, value: string) => `<ExtendedAttribute><FieldID>${fieldId}</FieldID><Value>${escapeXml(value)}</Value></ExtendedAttribute>`;
@@ -102,6 +117,9 @@ export function mspdiXml(p: Pick<MspdiProject, 'name' | 'title' | 'resources'> &
   const at = (iso: string | null | undefined, time: string) => (iso ? `${iso}T${time}` : null);
   // Durée en jours de 8 h, ou en demi-journées : format « jours » (7), comme la saisie d'une durée en jours dans Microsoft Project.
   const inDays = (h: number | null) => h !== null && Number.isInteger(Math.round(h * 1000) / 4000);
+  // Tâche interrompue (D-1557) : un calendrier à elle, celui de l'équipe moins ses jours d'arrêt ; Microsoft Project retrouve ainsi sa durée et sa fin.
+  const paused = calendar ? p.tasks.flatMap((t, k) => (t.scheduling?.pauses ? [{ k, name: `Interruption ${k + 1} : ${t.name}`.slice(0, 250), pauses: t.scheduling.pauses }] : [])) : [];
+  const pausedUid = new Map(paused.map((x, n) => [x.k, resourceCalendarUid(p.resources.length + n)]));
   const tasks = p.tasks.map((t, k) => {
     const links = t.predecessors
       .filter((l) => taskUid.first.has(l.uid))
@@ -114,7 +132,7 @@ export function mspdiXml(p: Pick<MspdiProject, 'name' | 'title' | 'resources'> &
       .join('');
     const baseline =
       t.baselineStart || t.baselineFinish
-        ? `<Baseline><Number>0</Number>${el('Start', at(t.baselineStart, '08:00:00'))}${el('Finish', at(t.baselineFinish, '17:00:00'))}` +
+        ? `<Baseline><Number>0</Number>${el('Start', at(t.baselineStart, instantOf(t) ? '17:00:00' : '08:00:00'))}${el('Finish', at(t.baselineFinish, '17:00:00'))}` +
           (t.baselineDurationHours === null || t.baselineDurationHours === undefined ? '' : `<Duration>${hours(t.baselineDurationHours)}</Duration>${inDays(t.baselineDurationHours) ? '<DurationFormat>7</DurationFormat>' : ''}`) +
           '</Baseline>'
         : '';
@@ -122,7 +140,8 @@ export function mspdiXml(p: Pick<MspdiProject, 'name' | 'title' | 'resources'> &
       ? extendedAttribute(PROJECT_OS_FIELDS.ref.fieldId, t.origin.ref) +
         extendedAttribute(PROJECT_OS_FIELDS.id.fieldId, t.origin.id) +
         (t.origin.filledActuals ? extendedAttribute(PROJECT_OS_FIELDS.filledActuals.fieldId, t.origin.filledActuals) : '') +
-        (t.origin.heldStart ? extendedAttribute(PROJECT_OS_FIELDS.heldStart.fieldId, t.origin.heldStart) : '')
+        (t.origin.heldStart ? extendedAttribute(PROJECT_OS_FIELDS.heldStart.fieldId, t.origin.heldStart) : '') +
+        (t.scheduling?.pauses ? extendedAttribute(PROJECT_OS_FIELDS.pauses.fieldId, pausesCode(t.scheduling.pauses)) : '')
       : '';
     return (
       '<Task>' +
@@ -130,8 +149,8 @@ export function mspdiXml(p: Pick<MspdiProject, 'name' | 'title' | 'resources'> &
       el('Start', at(t.start, startTime(t))) + el('Finish', at(t.finish, finishTime(t))) +
       el('Duration', t.durationHours === null ? null : hours(t.durationHours)) + (inDays(t.durationHours) ? '<DurationFormat>7</DurationFormat>' : '') +
       el('Milestone', t.milestone ? 1 : 0) + el('Summary', t.summary ? 1 : 0) + el('PercentComplete', t.percentComplete) +
-      el('ActualStart', at(t.actualStart, t.actualStart === t.start ? startTime(t) : '08:00:00')) + el('ActualFinish', at(t.actualFinish, t.actualFinish === t.finish ? finishTime(t) : '17:00:00')) +
-      constraintXml(t) + el('Deadline', at(t.scheduling?.deadline, '17:00:00')) +
+      el('ActualStart', at(t.actualStart, t.actualStart === t.start ? startTime(t) : instantOf(t) ? '17:00:00' : '08:00:00')) + el('ActualFinish', at(t.actualFinish, t.actualFinish === t.finish ? finishTime(t) : '17:00:00')) +
+      constraintXml(t, pausedUid.has(k) ? `<CalendarUID>${pausedUid.get(k)}</CalendarUID>` : '') + el('Deadline', at(t.scheduling?.deadline, '17:00:00')) +
       el('Notes', t.notes) +
       links + origin + baseline + '</Task>'
     );
@@ -143,14 +162,14 @@ export function mspdiXml(p: Pick<MspdiProject, 'name' | 'title' | 'resources'> &
   const assignments = p.tasks.flatMap((t, k) =>
     [...new Set(t.resourceNames)]
       .filter((name) => resByName.has(name))
-      .map((name) => `<Assignment><UID>${++n}</UID><TaskUID>${taskUidAt(k)}</TaskUID><ResourceUID>${resByName.get(name)}</ResourceUID></Assignment>`),
+      .map((name) => `<Assignment><UID>${++n}</UID><TaskUID>${taskUidAt(k)}</TaskUID><ResourceUID>${resByName.get(name)}</ResourceUID>${unitsXml(t, name)}</Assignment>`),
   );
   return (
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Project xmlns="${NS}">` +
     el('Name', p.name) + el('Title', p.title) + (p.startDate ? `<ScheduleFromStart>1</ScheduleFromStart>${el('StartDate', at(p.startDate, '08:00:00'))}` : '') +
     (calendar ? calendarSettingsXml(calendar) : '') +
-    (p.tasks.some((t) => t.origin) ? EXTENDED_ATTRIBUTES : '') +
-    (calendar ? calendarsXml(calendar, p.resources) : '') +
+    (p.tasks.some((t) => t.origin) ? extendedAttributes(p.tasks.some((t) => t.scheduling?.pauses)) : '') +
+    (calendar ? calendarsXml(calendar, p.resources, paused) : '') +
     `<Tasks>${tasks.join('')}</Tasks><Resources>${resources.join('')}</Resources><Assignments>${assignments.join('')}</Assignments></Project>\n`
   );
 }

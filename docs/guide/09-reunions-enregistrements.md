@@ -30,6 +30,8 @@ mêmes réunions en tableau, à trier, imprimer ou exporter.
 2. Au besoin, cherchez par titre, référence ou projet.
 3. Cliquez sur une réunion : elle s’ouvre dans son projet.
 
+**+ Réunion**, en haut à droite, en planifie une dans le projet que vous choisissez.
+
 ![Les réunions de trois projets, leur état et leur compte rendu](images/img-reunions.webp)
 
 ## L’écran d’une réunion
@@ -87,16 +89,18 @@ l’onglet **Préparation**, bloc **Horaire et lieu**. Pour en faire une série,
 
 ### Partir de l’invitation d’un partenaire
 
-Une invitation Teams, Zoom, Meet ou autre remplit l’objet, la date et le lien à votre place.
+Une invitation Teams, Zoom, Meet ou autre remplit l’objet, la date, le lieu et le lien à votre place.
 
 1. Depuis votre messagerie, enregistrez l’invitation : c’est un fichier `.ics`.
 2. Dans **Planifier une réunion**, cliquez sur **Importer une invitation (.ics)…** et choisissez ce fichier.
-3. Vérifiez l’objet, la date, la modalité et le lien repris. La plateforme reconnue d’après le lien est écrite dessous.
+3. Vérifiez l’objet, la date, le lieu, la modalité et le lien repris. La plateforme reconnue d’après le lien est écrite dessous.
 4. Vérifiez aussi **Heure de début** et **Heure de fin**, remplies d’après l’invitation.
 5. Cliquez sur **Planifier**.
 
 **À savoir :**
 
+- Le lieu est repris si vos réunions ont un champ **Lieu**. Sinon, il est écrit sous l’invitation, à recopier où vous voulez.
+  Un code d’accès écrit dans le lieu n’est pas repris.
 - Une invitation venue d’un autre fuseau horaire est convertie à votre heure.
 - Une invitation qui se répète donne sa première date. Choisissez ensuite une **Répétition**.
 - Une annulation, un fichier de plusieurs réunions ou un fichier de plus de 512 Kio sont refusés.
@@ -124,7 +128,7 @@ Une série crée toutes les réunions d’un coup. Chacune a son ordre du jour, 
 3. Dans **Fin de la série**, donnez un nombre de réunions ou une dernière date possible.
 4. Si l’une des dates tombe un jour férié ou fermé, choisissez quoi faire dans **Si le jour n’est pas travaillé**.
 5. Si le titre porte un numéro, comme « Point d’équipe n°1 », la case **Numéroter à la suite** le fait avancer d’une réunion à l’autre.
-   Décochez-la si ce numéro désigne autre chose, un lot par exemple.
+   Elle est déjà cochée quand ce numéro semble être celui de la réunion. Avec « Chantier n°1 – lot n°2 », à vous de choisir.
 6. Lisez le nombre de réunions et les dates annoncés, puis cliquez sur **Planifier**.
 
 Pour changer la série ensuite, ouvrez l’une de ses réunions. Dans l’onglet **Préparation**, dépliez le bloc **Répétition**. Les boutons
@@ -496,7 +500,7 @@ Il faut d’abord un assistant activé dans **Services d’IA** (voir le [chapit
 texte à lui envoyer :
 
 - **Vos notes** : dans la rubrique **Assistant IA** du projet, choisissez la réunion dans **Réunion source (facultatif)**. Seules les
-  notes générales sont reprises : ajoutez celles des points dans **Compte rendu (texte envoyé)**.
+  notes générales sont reprises : ajoutez celles des points dans **Texte à lire par l’IA**.
 - **La transcription** : dans la réunion, allez au panneau **Transcription**. Sous le texte, utilisez **Extraire des actions
   (propositions à valider)**.
 
@@ -767,8 +771,8 @@ Pour un courriel :
 
 **À savoir :**
 
-- La phrase type se règle pour le projet dans la rubrique **Communications**, sous **Texte d’envoi des comptes rendus**. Pour tout
-  l’Espace de travail, elle se règle dans la page **Connecteurs**.
+- La phrase type se règle pour le projet dans la rubrique **Communications** (au besoin sous **Voir … de plus**), sous **Texte d’envoi des comptes
+  rendus**. Pour tout l’Espace de travail, elle se règle dans la page **Connecteurs**.
 - Les courriels joignent le fichier simple, en page web, en Word ou en PDF, sans modèle de l’organisation.
 - Tout en bas, la liste **Envois** garde la trace des courriels et des invitations. **Reprendre ces destinataires** réutilise la
   même liste.
@@ -833,11 +837,12 @@ Pour revenir sur l’accord, ouvrez ces **Enregistrements** et choisissez la ré
 
 **À savoir :**
 
-- Le texte proposé est un point de départ. Faites-le relire par votre organisation, surtout la **Base légale** : votre organisation peut s’appuyer
-  sur autre chose que l’accord des participants.
+- Le texte proposé est un point de départ. Faites-le relire par votre organisation.
+- La **Base légale** est à choisir : mission d’intérêt public, intérêt légitime ou accord des participants. Un bouton écrit la phrase, que vous
+  pouvez changer. L’accord reste demandé avant chaque enregistrement, quel que soit votre choix.
 - La **durée de conservation** suit vos règles et s’ajoute seule à la notice. Changez la règle, la phrase change.
-- Une notice enregistrée avant la version 0.10.11 ne parle ni de base légale ni de droits. L’écran vous le dit : ouvrez-la, les textes manquants sont
-  proposés, puis enregistrez.
+- Une notice enregistrée avant la version 0.10.11 ne parle ni de base légale ni de droits. L’écran vous le dit : ouvrez-la,
+  choisissez la base légale, relisez les droits proposés, puis enregistrez.
 - Pour un texte à joindre à l’invitation, voir les [modèles pour la protection des données](MODELES-RGPD.md#information-des-participants).
 - La notice se modifie ensuite dans ces **Enregistrements**, sous **Réglages : notice et conservation**.
 - L’accord vaut pour une seule réunion. Il est aussi demandé pour un fichier que vous possédez déjà.
@@ -974,7 +979,8 @@ Fixez une durée pour le son et pour les transcriptions. Tant que vous n’avez 
 enregistrée. Il est aussi dans **Portefeuille**, **Réunions**, affichage **Enregistrements**. Il ne vous empêche pas d’enregistrer.
 
 1. Choisissez **6 mois après le compte rendu (proposé)**, **Une autre durée** (en jours) ou **Sans limite : rien n’est effacé**.
-2. Si vous fixez une durée, complétez **Pourquoi cette durée (obligatoire)**. Une phrase est proposée pour les 6 mois.
+2. Si vous fixez une durée, complétez **Pourquoi cette durée (obligatoire)**. Une phrase est proposée pour les 6 mois,
+   qui comptent pour 180 jours.
 3. Cochez **Effacer automatiquement ce qui dépasse cette durée (à chaque ouverture de l’Espace de travail)** si vous le voulez.
    Sinon, vous effacerez vous-même.
 4. Cliquez sur **Valider cette durée**.
@@ -1008,13 +1014,17 @@ transcriptions y ont chacun leur règle.
 - Si des éléments dépassent déjà la durée choisie la première fois, rien n’est effacé et l’effacement automatique n’est pas
   activé pour eux. Passez par l’aperçu.
 - La date d’effacement prévue s’affiche avec chaque enregistrement et chaque transcription. Sans durée, il n’y a pas de date.
+- Un effacement automatique est annoncé par un bandeau, au moins 7 jours avant. Tant que vous ne l’avez pas eu sous les yeux, rien ne part.
+  Si la date vous étonne, vérifiez celle de votre ordinateur.
+- Dans un projet gelé, aucun son ni aucune transcription ne part. Un projet en cours se gèle aussi
+  ([durées de conservation](02-espace-sauvegarde.md#durées-de-conservation-des-projets-clos)).
 - Une durée choisie avant la version 0.10.11 ne change pas : elle part toujours de l’enregistrement ou de la transcription.
 - Ces règles n’effacent jamais un compte rendu publié, même s’il reprend le texte parlé.
 
 ### Supprimer un enregistrement, ou en garder une copie
 
 Vous n’avez pas à attendre la fin de la durée choisie. Les deux boutons sont au bas de chaque enregistrement, dans la réunion
-ou dans la rubrique **Enregistrements**.
+ou dans **Portefeuille**, **Réunions**, affichage **Enregistrements**.
 
 Pour supprimer :
 
@@ -1159,7 +1169,7 @@ La transcription d’une longue réunion demande du temps et de la mémoire.
 **À savoir :**
 
 - Project OS ne découpe pas le son à votre place. Pour une longue réunion, arrêtez et redémarrez l’enregistrement à la pause.
-- Un compte rendu reprend le texte d’un seul enregistrement. Ajoutez celui des autres avec **Copier le texte**.
+- Au départ, un compte rendu reprend un seul enregistrement. **Réunir les enregistrements** reprend tous les textes, l’un après l’autre.
 - Au départ, le temps annoncé vaut un peu moins que la durée du son. Avec des mesures, il suit la vitesse de votre poste.
 - La transcription s’arrête après deux fois la durée du son, avec 1 h au moins et 8 h au plus. Les passages reçus sont gardés.
 
@@ -1196,7 +1206,7 @@ Le tableau montre les dix dernières transcriptions. **Copier le résumé** copi
 Un sondage recueille des avis : satisfaction après une réunion, retour d’expérience, choix d’une date, vote. Tout se fait
 dans l’application, sans service en ligne.
 
-Ouvrez le projet, volet **Réunions et communication**, rubrique **Sondages**. Dans un projet ouvert, vous pouvez aussi taper
+Ouvrez le projet, volet **Réunions et communication**, rubrique **Sondages** (au besoin, sous **Voir … de plus**). Dans un projet ouvert, vous pouvez aussi taper
 « sondage » dans la recherche (Ctrl + K), puis choisir **Lancer un sondage**.
 
 Un sondage a trois états : **Brouillon** (vous préparez les questions), **Ouvert** (il reçoit les réponses) et **Clos**
@@ -1218,7 +1228,7 @@ Vous choisissez le mode en créant le sondage. Il peut encore changer dans le br
 
 ### Créer un sondage
 
-1. Cliquez sur **Nouveau sondage**.
+1. Cliquez sur **+ Sondage**.
 2. Choisissez un **Modèle de départ** : **Satisfaction après une réunion**, **Retour d’expérience**, **Choix d’une date** ou
    **Vote**.
 3. Choisissez le **Mode**, puis cliquez sur **Créer le brouillon**.
@@ -1291,7 +1301,7 @@ rien : les fichiers passent par votre messagerie, une clé ou un dossier partag�
 
 **Du côté de la personne :**
 
-1. Elle ouvre un de ses projets, rubrique **Sondages**, puis clique sur **Répondre à un questionnaire reçu**.
+1. Elle ouvre un de ses projets, volet **Réunions et communication**, rubrique **Sondages** (au besoin, sous **Voir … de plus**). Elle clique sur **Répondre à un questionnaire reçu**.
 2. Elle clique sur **Ouvrir un fichier de questionnaire**, puis écrit son nom et ses réponses. Un double clic sur le fichier ne
    suffit pas.
 3. **Enregistrer mon fichier de réponse** crée un fichier `.posreponse`, qu’elle vous renvoie. Rien d’autre n’est gardé chez
@@ -1492,7 +1502,7 @@ Le partage par fichier est décrit au [chapitre 16](16-partage-de-projet.md), l�
 ## Formulaires
 
 Un formulaire fait remplir un risque, une action ou un autre élément par quelqu’un qui n’a pas Project OS. Ouvrez le projet, volet
-**Réunions et communication**, rubrique **Formulaires**.
+**Réunions et communication**, rubrique **Formulaires** (au besoin, sous **Voir … de plus**).
 
 1. Cliquez sur **Nouveau formulaire**, puis choisissez ce que **La réponse crée**.
 2. Réglez le titre et les questions. **Où va la réponse** dit quel champ de la fiche elle remplit. **Voir la page** la montre

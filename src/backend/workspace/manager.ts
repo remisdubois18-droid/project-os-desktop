@@ -620,7 +620,7 @@ export class WorkspaceManager {
           // F2 (DATA-N15) : fichier de clé et copie perdus, mais ce poste garde peut-être la clé (« Se souvenir sur ce poste »,
           // espace sans mot de passe). Chaque clé du poste est essayée en lecture seule sur la base ; seule celle qui l'ouvre
           // ET y lit l'identifiant de cet espace est retenue. Le fichier de clé est recréé sans mot de passe une fois l'espace
-          // ouvert : la personne en choisit un de nouveau (Coffre à mots de passe), l'ancien n'étant plus vérifiable.
+          // ouvert : la personne en choisit un de nouveau (Protection et mots de passe), l'ancien n'étant plus vérifiable.
           const found = findStationKey(paths.db, manifest.id, this.opts.keys);
           if (!found) {
             throw unreadableKeyFile ??

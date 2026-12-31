@@ -42,6 +42,8 @@ export const shellModule: BackendModule = {
     'shell.notifySteps': unsupported,
     'shell.expectPersonal': unsupported,
     'shell.expectStep': unsupported,
+    'shell.notifyTasks': unsupported,
+    'shell.expectTask': unsupported,
     'shell.openExternal': unsupported,
     'shell.getUpdateState': unsupported,
     'shell.setUpdateSettings': unsupported,

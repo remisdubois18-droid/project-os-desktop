@@ -32,6 +32,8 @@ import { formatDateFr, toIsoDate } from '../domain/dates';
 import { displayValue } from '../domain/fields';
 import { writtenNumber } from '../domain/number-format';
 import { LIST_EMPTY } from './missing-marker';
+import { writtenMarks } from './written-marks';
+import type { NativeSpan } from '../contracts/api/documents-native';
 import type { RenderCell, RenderModel } from './wordml';
 
 /* ------------------------------------------------------------------ Service interne de rendu (point 7 du contrat) */
@@ -232,14 +234,14 @@ export function reservedMinutesIssues(bindings: readonly Binding[]): BindingIssu
 /** Données d'un rendu : la version publiée choisie et la réunion lue par l'API. */
 export interface MinutesData {
   version: MinutesVersion;
-  meeting: { ref: string; title: string; date: string | null; stateLabel: string | null; typeLabel: string | null; fields: Record<string, unknown>; fieldDefs: readonly FieldDef[] };
+  meeting: { ref: string; title: string; date: string | null; stateLabel: string | null; typeLabel: string | null; fields: Record<string, unknown>; fieldDefs: readonly FieldDef[]; /** Champ que la fiche montre mis en forme (D-1493). */ marked?: string | undefined };
   /** Libellé du type de réunion de la version (clé si le type n'est plus configuré). */
   versionTypeLabel: string;
   project: { name: string; code: string | null };
 }
 
 /** Réunion lue (`meetings.get`) + version publiée + identité du projet + champs et libellés de la méthode → données du rendu. */
-export function minutesDataOf(detail: MeetingDetail, version: MinutesVersion, extra: { project: { name: string; code: string | null }; fieldDefs: readonly FieldDef[]; stateLabel: string | null }): MinutesData {
+export function minutesDataOf(detail: MeetingDetail, version: MinutesVersion, extra: { project: { name: string; code: string | null }; fieldDefs: readonly FieldDef[]; marked?: string | undefined; stateLabel: string | null }): MinutesData {
   return {
     version,
     meeting: {
@@ -250,6 +252,7 @@ export function minutesDataOf(detail: MeetingDetail, version: MinutesVersion, ex
       typeLabel: detail.meetingType.label,
       fields: detail.meeting.fields as Record<string, unknown>,
       fieldDefs: extra.fieldDefs,
+      marked: extra.marked,
     },
     versionTypeLabel: version.meetingType === detail.meetingType.key ? detail.meetingType.label : version.meetingType,
     project: extra.project,
@@ -261,6 +264,7 @@ interface Resolved {
   reason: string | null;
   /** Nombre sans sa présentation (voir `RenderCell`). */
   bare?: string;
+  spans?: NativeSpan[];
 }
 
 const value = (text: string | null | undefined, emptyReason = 'Donnée non renseignée'): Resolved => (text === null || text === undefined || text.trim() === '' ? { text: null, reason: emptyReason } : { text, reason: null });
@@ -281,7 +285,11 @@ export function resolveMinutesScalar(source: string, data: MinutesData): Resolve
     if (!readableMeetingField(f)) return { text: null, reason: 'Champ de type référence : jamais lu par un modèle de compte rendu' };
     const raw = data.meeting.fields[f.key];
     if (raw === undefined || raw === null || raw === '' || (Array.isArray(raw) && raw.length === 0)) return { text: null, reason: 'Donnée non renseignée' };
-    if (f.type === 'number' && typeof raw === 'number') return { ...value(writtenNumber(f, raw)), bare: writtenNumber({ type: 'number' }, raw) };
+    if (f.type === 'number' && typeof raw === 'number') return { ...value(displayValue(f, raw)), bare: writtenNumber({ type: 'number' }, raw) };
+    if (f.key === data.meeting.marked && typeof raw === 'string') {
+      const { text, spans } = writtenMarks(raw);
+      return { ...value(text), ...(spans ? { spans } : {}) };
+    }
     return value(displayValue(f, raw as FieldValue));
   }
   switch (p.source) {
@@ -344,7 +352,7 @@ export function buildMinutesRenderModel(bindings: readonly Binding[], data: Minu
     const label = b.label || b.slot;
     if (b.kind === 'scalar') {
       const r = resolveMinutesScalar(b.source, data);
-      model.scalars[b.slot] = { text: r.text, label, ...(r.bare !== undefined ? { bare: r.bare } : {}), ...(r.text === null && b.empty ? { empty: b.empty } : {}) };
+      model.scalars[b.slot] = { text: r.text, label, ...(r.bare !== undefined ? { bare: r.bare } : {}), ...(r.spans && r.text !== null ? { spans: r.spans } : {}), ...(r.text === null && b.empty ? { empty: b.empty } : {}) };
       if (r.text === null) missing.push({ slot: b.slot, rowKey: null, column: null, label, reason: r.reason ?? 'Valeur absente' });
       continue;
     }

@@ -43,7 +43,7 @@ class FakeNotification extends EventEmitter {
 beforeEach(() => void Object.assign(FakeNotification, { shown: [], during: null }));
 
 function reminders(frequency: ReminderSettings['frequency'] = 'daily') {
-  const settings: ReminderSettings = { enabled: true, frequency, hour: 9, background: true };
+  const settings: ReminderSettings = { enabled: true, frequency, hour: 9, background: true, taskHours: false };
   const days = new Map<string, string>([['ws-1', '2026-12-23']]);
   const r = new DesktopReminders({
     port: electronNotificationPort(FakeNotification as never),

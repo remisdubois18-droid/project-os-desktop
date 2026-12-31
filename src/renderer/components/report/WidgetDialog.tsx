@@ -7,20 +7,24 @@ import {
   axisOf,
   chartChoices,
   dimLabel,
+  isBudgetMeasure,
   isFieldDim,
   isFieldMeasure,
   isPersonDim,
   measureLabel,
   projectChartSchema,
+  ranksByMonth,
   REPORT_DIM_LABELS,
   REPORT_MEASURE_DEFS,
   REPORT_SOURCE_DEFS,
   REPORT_SOURCES,
   reportWidgetSchema,
+  usesBudgetYear,
   type ProjectChart,
   type ProjectChartsRun,
   type ReportDim,
   type ReportMeasure,
+  type ReportPeriod,
   type ReportSource,
   type ReportWidgetKind,
 } from '../../../core/contracts/api/portfolio-reports';
@@ -35,6 +39,7 @@ import { WidgetCard } from './WidgetCard';
 import './report.css';
 
 const KINDS: Record<ReportWidgetKind, string> = { number: 'Un nombre', bar: 'Des barres', line: 'Une courbe', table: 'Un tableau' };
+const PERIODS: Record<ReportPeriod, string> = { month: 'Mois par mois', quarter: 'Par trimestre', year: 'Par année' };
 
 export interface ChartScope {
   /** Vrai : un seul projet est compté (son tableau de bord, ou celui que compose sa méthode). */
@@ -65,7 +70,11 @@ export function WidgetDialog<W extends ProjectChart & { wide?: boolean }>({ titl
   const set = (patch: Partial<ProjectChart> & { wide?: boolean }) => setW((prev) => settle({ ...prev, ...patch, fields: currentFields({ source: prev.source, fields: patch.fields ?? prev.fields }, own) }, prev.source, scope.project));
   const src = chartChoices(w.source, scope.project);
   const time = w.measures.includes('spent');
-  const allMeasures = src.measures.filter((m) => m !== 'spent' || time || shown?.run.time);
+  // Une année de budget ne range que des montants : les autres mesures attendent un autre rangement.
+  const yearly = usesBudgetYear(w);
+  const allMeasures = src.measures.filter((m) => (m !== 'spent' || time || shown?.run.time) && (!yearly || isBudgetMeasure(m)));
+  /** Choisir l'année du budget garde les montants comptés, ou commence par le prévu. */
+  const amountsFor = (d: string): Partial<ProjectChart> => (d !== 'budget_year' ? {} : { measures: ((kept) => (kept.length ? kept : ['planned' as const]))(w.measures.filter(isBudgetMeasure)) });
   const byField = src.dims.length > 0 ? dimFields(w, own) : [];
   const numbers = measureFields(w, own);
   const optionsOf = (f: ProjectChart['filters'][number]) => {
@@ -89,7 +98,7 @@ export function WidgetDialog<W extends ProjectChart & { wide?: boolean }>({ titl
   };
   const pick = (at: 'group' | 'split', id: string) => {
     const o = byField.find((x) => x.key === id);
-    set(o ? pickDim(w, at, o) : { [at]: (id || null) as ReportDim | null });
+    set(o ? pickDim(w, at, o) : { [at]: (id || null) as ReportDim | null, ...amountsFor(id) });
   };
   const valueOf = (d: ReportDim | null) => chosen(w, d, byField)?.key ?? d ?? '';
   const fieldGroup = (options: readonly DimOption[], now: ReportDim | null = null) =>
@@ -191,7 +200,7 @@ export function WidgetDialog<W extends ProjectChart & { wide?: boolean }>({ titl
           )}
           {w.kind !== 'number' && (
             <div className="report-pair">
-              <FormField label="Ranger par" htmlFor="rep-group" {...(time ? { hint: 'Le temps ne se range pas par personne.' } : {})}>
+              <FormField label="Ranger par" htmlFor="rep-group" {...(time ? { hint: 'Le temps ne se range pas par personne.' } : yearly ? { hint: 'L’année du budget ne compte que des montants.' } : {})}>
                 <select id="rep-group" value={valueOf(w.group)} onChange={(e) => pick('group', e.target.value)}>
                   {src.dims.filter(fits).map((d) => (
                     <option key={d} value={d}>
@@ -215,6 +224,18 @@ export function WidgetDialog<W extends ProjectChart & { wide?: boolean }>({ titl
                 </select>
               </FormField>
             </div>
+          )}
+          {ranksByMonth(w) && (
+            <FormField label="Période" htmlFor="rep-period">
+              <select id="rep-period" value={w.period ?? ''} onChange={(e) => set({ period: (e.target.value || undefined) as ReportPeriod | undefined })}>
+                <option value="">Automatique</option>
+                {(Object.keys(PERIODS) as ReportPeriod[]).map((p) => (
+                  <option key={p} value={p}>
+                    {PERIODS[p]}
+                  </option>
+                ))}
+              </select>
+            </FormField>
           )}
           {w.filters.map((f, i) => (
             <fieldset key={f.dim} className="report-filter">
@@ -242,7 +263,7 @@ export function WidgetDialog<W extends ProjectChart & { wide?: boolean }>({ titl
             <FormField label="Ne garder qu’une partie" htmlFor="rep-filter">
               <select id="rep-filter" value="" onChange={(e) => {
                 const o = freeFields.find((x) => x.key === e.target.value);
-                set(o ? pickFilter(w, o) : { filters: [...w.filters, { dim: e.target.value as ReportDim, keys: [] }] });
+                set(o ? pickFilter(w, o) : { filters: [...w.filters, { dim: e.target.value as ReportDim, keys: [] }], ...amountsFor(e.target.value) });
               }}>
                 <option value="">Choisir…</option>
                 {freeDims.map((d) => (

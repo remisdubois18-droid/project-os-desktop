@@ -253,12 +253,8 @@ test('images du guide : tableau de bord, références, fiche, historique, étape
     // La Fiche projet, l'Historique, les éléments supprimés.
     await ongletProjet(page, 'Fiche projet', { exact: true });
     await expect(page.getByLabel('Objectifs')).toHaveValue(/trois clics/);
-    // Le bouton d'enregistrement en bas de l'écran, entier.
-    await page.getByRole('button', { name: 'Enregistrer la fiche' }).evaluate((el) => {
-      const bouton = el as unknown as { style: { scrollMarginBottom: string }; scrollIntoView(o: { block: 'end' }): void };
-      bouton.style.scrollMarginBottom = '16px';
-      bouton.scrollIntoView({ block: 'end' });
-    });
+    // La phrase d'enregistrement reste au bas de l'écran.
+    await expect(page.getByTestId('sheet-save-state')).toBeInViewport();
     await photo('img-fiche-projet');
     await ongletProjet(page, 'Historique', { exact: true });
     // Date et auteur : la partie locale suivait bien l'horloge reculée.

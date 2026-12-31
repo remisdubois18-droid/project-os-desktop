@@ -5,6 +5,7 @@
 import type { Item, Link } from '../../../../core/contracts/entities';
 import type { DayHalves } from '../../../../core/domain/day-halves';
 import { effectiveTiming } from '../../../../core/domain/link-timing';
+import { pushTo } from '../../../../core/domain/grouping';
 import type { VariantContent } from '../../../../core/whatif/model';
 import { addLink, overlayLinks, removeLink, setDates, setHalves, setTiming } from '../../../../core/whatif/variant';
 import type { Atomic, GanttCall } from '../gantt/gantt-write';
@@ -116,7 +117,7 @@ export function variantCalls(projectId: string, store: VariantDeskStore): Pick<P
 /** `fromId` attend `toId` : une boucle si `toId` attend déjà `fromId`, de proche en proche. */
 function loops(links: readonly Link[], fromId: string, toId: string): boolean {
   const next = new Map<string, string[]>();
-  for (const l of links) next.set(l.fromId, [...(next.get(l.fromId) ?? []), l.toId]);
+  for (const l of links) pushTo(next, l.fromId, l.toId);
   const seen = new Set<string>();
   const todo = [toId];
   while (todo.length > 0) {

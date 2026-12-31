@@ -164,7 +164,7 @@ test('inactivité : réglage de la durée, verrouillage, réglage gardé au lanc
   let { app, page } = await launch(s);
   try {
     await createWorkspace(page, s, 'Pause');
-    await rubrique(page, 'Coffre à mots de passe');
+    await rubrique(page, 'Protection et mots de passe');
     const after = page.locator('#lock-after');
     await expect(after).toHaveValue('15');
     await after.selectOption('5');
@@ -180,7 +180,7 @@ test('inactivité : réglage de la durée, verrouillage, réglage gardé au lanc
     await app.close();
     ({ app, page } = await launch(s));
     await reopen(page, 'Pause');
-    await rubrique(page, 'Coffre à mots de passe');
+    await rubrique(page, 'Protection et mots de passe');
     await expect(page.locator('#lock-after')).toHaveValue('5');
   } finally {
     await app.close();
@@ -192,7 +192,7 @@ test('mot de passe retenu sur ce poste : aucun verrouillage, le réglage l’exp
   const { app, page } = await launch(s);
   try {
     await createWorkspace(page, s, 'Retenu', true);
-    await rubrique(page, 'Coffre à mots de passe');
+    await rubrique(page, 'Protection et mots de passe');
     await expect(page.locator('[data-lock-after]')).toContainText('Sans effet pour cet Espace de travail');
     await power(app, 'lock-screen');
     // Le travail continue sans rien redemander : un verrouillage lancé à tort couperait la création du projet.
@@ -239,7 +239,9 @@ test('question ouverte par-dessus l’écran : elle part avec l’espace, le mot
     await createWorkspace(page, s, 'Question');
     await createProject(page, 'Salle des fêtes');
     await ongletProjet(page, 'Fiche projet', { exact: true });
-    await page.getByLabel('Nom du projet').fill(TITRE);
+    // Un nom vide arrête l'enregistrement (D-1513) : la description tapée reste à enregistrer, et la question se pose.
+    await page.getByLabel('Nom du projet').fill('');
+    await page.getByLabel('Description', { exact: true }).fill(TITRE);
     await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' })).toBeVisible();
     await power(app, 'lock-screen');
@@ -447,13 +449,13 @@ test('V-13 : une saisie retrouvée dans un document ou un brouillon de méthode 
     // « Continuer la saisie » sur un autre écran : le document demandé ne s'ouvre pas plus tard tout seul.
     await ouvrirProjet(page, 'Autre projet');
     await ongletProjet(page, 'Fiche projet');
-    await page.getByLabel('Nom du projet').fill('Nom pas encore enregistré');
+    await page.getByLabel('Nom du projet').fill(''); // une saisie à corriger reste à enregistrer (D-1513)
     const openDocument = page.locator('[data-unsaved-copy]', { hasText: 'Texte document' }).getByRole('button', { name: 'Ouvrir la page' });
     const leaving = page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' });
     await openDocument.click();
     await leaving.getByRole('button', { name: 'Continuer la saisie' }).click();
     await expect(leaving).toHaveCount(0);
-    await expect(page.getByLabel('Nom du projet')).toHaveValue('Nom pas encore enregistré');
+    await expect(page.getByLabel('Nom du projet')).toHaveValue('');
     await page.getByLabel('Nom du projet').fill('Autre projet');
     await ouvrirProjet(page, 'Salle des fêtes');
     await ongletProjet(page, 'Documents', { exact: true });

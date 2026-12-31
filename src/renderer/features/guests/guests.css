@@ -18,6 +18,7 @@
 .guests-head select, .guests-head input { width: auto; }
 .guests-table td, .guests-table th { vertical-align: top; }
 .guests-table th[scope='row'] { text-align: left; font-weight: var(--weight-strong); }
+.guests-preview { max-height: 24vh; margin: var(--space-2) 0; overflow-y: auto; }
 .guests-count { width: 5rem; }
 .guests-door + .guests-door { margin-top: var(--space-4); }
 .guests-door h3 { margin: 0 0 var(--space-2); }

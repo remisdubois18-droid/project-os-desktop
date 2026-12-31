@@ -3,7 +3,7 @@
  * Migrations : identifiants `portfolio.NNNN_nom`. Méthodes d'API : `portfolio.*` (contrat : src/core/contracts/api/portfolio.ts).
  * Indicateurs, dépendances et charge partagée sont recalculés à la lecture ; la capacité est celle de la fiche de chaque personne (D-328).
  */
-import type { PortfolioApi, PortfolioDemandApi, PortfolioGoalApi, PortfolioReleaseApi, PortfolioReportApi, PortfolioSelectionApi } from '../../../core/contracts/api';
+import type { PortfolioApi, PortfolioBudgetApi, PortfolioDemandApi, PortfolioGoalApi, PortfolioReleaseApi, PortfolioReportApi, PortfolioSelectionApi } from '../../../core/contracts/api';
 import { PERSON_NAME_HOLDERS_SERVICE, PersonNameHolders } from '../../../core/people/fields';
 import { NOT_SHARED, PORTFOLIO_SHARING_SERVICE, type PortfolioSharingOf } from '../../../core/portfolio/sharing';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
@@ -24,6 +24,8 @@ import {
   updateRequest,
 } from './demand';
 import { portfolioDecisions } from './decisions';
+import { reportDeposits, settleDeposits } from './deposits';
+import { portfolioBudgetYears } from './budget-years';
 import { exportDependenciesVsdx } from './export-vsdx';
 import { archiveGoal, listGoals, measureGoal, recordGain, saveGoal } from './goals';
 import { portfolioMigrations } from './migrations';
@@ -36,8 +38,9 @@ import { portfolioRoadmap } from './roadmap';
 import { archiveSelection, followRequest, frozenSelection, listSelections, saveSelection } from './selections';
 import { PortfolioService } from './service';
 
-function createPortfolioHandlers(ctx: ModuleContext): Handlers<(keyof PortfolioApi | keyof PortfolioDemandApi | keyof PortfolioGoalApi | keyof PortfolioReleaseApi | keyof PortfolioReportApi | keyof PortfolioSelectionApi) & string> {
+function createPortfolioHandlers(ctx: ModuleContext): Handlers<(keyof PortfolioApi | keyof PortfolioBudgetApi | keyof PortfolioDemandApi | keyof PortfolioGoalApi | keyof PortfolioReleaseApi | keyof PortfolioReportApi | keyof PortfolioSelectionApi) & string> {
   const svc = () => ctx.requireSession().service('portfolio', (s) => new PortfolioService(s));
+  const deposits = reportDeposits(ctx);
   return {
     'portfolio.overview': (p) => svc().overview(p.today, p.includeClosed ?? false),
     'portfolio.dependencies': (p) => svc().dependencies(p.today, p.projectId, p.includeClosed ?? false),
@@ -92,6 +95,8 @@ function createPortfolioHandlers(ctx: ModuleContext): Handlers<(keyof PortfolioA
     'portfolio.selections': (p) => listSelections(ctx.requireSession(), svc(), p.today),
     'portfolio.saveSelection': (p) => saveSelection(ctx.requireSession(), p),
     'portfolio.archiveSelection': (p) => archiveSelection(ctx.requireSession(), p.id, p.archived),
+    // D-1535 : budget de tous les projets par année (lecture seule).
+    'portfolio.budgetYears': (p) => portfolioBudgetYears(svc(), p.today, p.includeClosed),
     // D-577 : rapports sur tous les projets (`reports.ts`).
     'portfolio.reports': () => listReports(ctx.requireSession()),
     'portfolio.runReport': (p) => computeReport(ctx.requireSession(), svc(), p),
@@ -100,6 +105,11 @@ function createPortfolioHandlers(ctx: ModuleContext): Handlers<(keyof PortfolioA
     'portfolio.projectChartRows': (p) => computeProjectChartRows(ctx.requireSession(), svc(), p),
     'portfolio.saveReport': (p) => saveReport(ctx.requireSession(), p),
     'portfolio.archiveReport': (p) => archiveReport(ctx.requireSession(), p.id, p.archived),
+    // D-1545 : dépôt automatique d'un rapport dans un dossier (`deposits.ts`).
+    'portfolio.reportDeposits': () => deposits().list(),
+    'portfolio.setReportDeposit': (p) => deposits().set(p),
+    'portfolio.stopReportDeposit': (p) => deposits().stop(p.reportId),
+    'portfolio.depositReport': (p) => deposits().depositNow(p.reportId),
   };
 }
 
@@ -109,6 +119,7 @@ export const portfolioModule: BackendModule = {
   /** Registre unique des décisions (D-317) : arbitrages enregistrés et suites données aux demandes (D-320). */
   readDecisions: (session, scope) => portfolioDecisions(session, scope),
   createHandlers: createPortfolioHandlers,
+  beforeClose: settleDeposits,
   onSessionOpen: (session) => addPortfolioNames(session.service(PERSON_NAME_HOLDERS_SERVICE, () => new PersonNameHolders()), session),
   purgeProjectData: (session, projectId) => purgePortfolioProject(session, projectId),
   /**

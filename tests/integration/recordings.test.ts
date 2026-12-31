@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { PosError } from '../../src/core/contracts/errors';
+import { formatDateTime } from '../../src/core/domain/dates';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { RecordingService } from '../../src/backend/modules/recordings/service';
@@ -27,6 +28,8 @@ import { attendreDepot, octetsDuSon, sonEnClair, sonSurDisque } from '../helpers
 import { DEFAULT_REPLY, DEFAULT_TRANSCRIPT, startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 
 const KEY = 'sk-transcription-SIMULEE-QXZW-0001';
+/** Un moment à l'heure de cet ordinateur, comme les messages le disent (D-1503). */
+const ici = (utc: string): string => formatDateTime(`${utc}:00.000Z`);
 let server: SimulatedAssistantServer;
 let root: string;
 let app: BackendApp;
@@ -696,7 +699,7 @@ describe('actions extraites : propositions du noyau (D2-6)', () => {
       await app.call('recordings.recordConsent', { meetingId, decision: 'withdrawn', participantsInformed: true });
       await app.call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: true });
     });
-    expect(clockBack).toMatchObject({ ok: false, err: { message: expect.stringMatching(/a été retiré \(2026-10-01 08:30.*pendant l’envoi/) } });
+    expect(clockBack).toMatchObject({ ok: false, err: { message: expect.stringMatching(new RegExp(`a été retiré \\(${ici('2026-10-01T08:30')}.*pendant l’envoi`)) } });
     expect((await app.call('recordings.meeting', { meetingId })).recordings[0]!.transcripts).toEqual([]);
   });
 
@@ -726,11 +729,11 @@ describe('actions extraites : propositions du noyau (D2-6)', () => {
       now = new Date('2026-10-05T09:07:00Z'); // remise à une autre heure : le message porte la date inscrite (M2R5-M-1)
     };
     const err = await app.call('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: pv.fingerprint, consent: true }).catch((x: unknown) => x);
-    expect(err).toMatchObject({ code: 'VALIDATION', message: 'L’audio a été supprimé (conservation) le 2026-10-05 09:00 : rien n’est envoyé.' });
+    expect(err).toMatchObject({ code: 'VALIDATION', message: `L’audio a été supprimé (conservation) le ${ici('2026-10-05T09:00')} : rien n’est envoyé.` });
     expect(server.uploads).toHaveLength(0);
     expect((await app.call('recordings.meeting', { meetingId })).consents.find((c) => c.kind === 'external_send')).toMatchObject({ used: false });
     const ev = (await app.call('history.list', { projectId, limit: 30 })).find((x) => x.entityKind === 'recording_transcript' && x.action === 'failed')!;
-    expect(ev.data).toMatchObject({ cause: 'audio supprimé (conservation)', summary: expect.stringMatching(/audio a été supprimé \(conservation\) le 2026-10-05 09:00/) });
+    expect(ev.data).toMatchObject({ cause: 'audio supprimé (conservation)', summary: expect.stringContaining(`audio a été supprimé (conservation) le ${ici('2026-10-05T09:00')}`) });
     expect(JSON.stringify(ev.data)).not.toMatch(/ce compte/);
   });
 
@@ -750,7 +753,7 @@ describe('actions extraites : propositions du noyau (D2-6)', () => {
     };
     await expect(app.call('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: pv.fingerprint, consent: true })).rejects.toMatchObject({
       code: 'VALIDATION',
-      message: 'L’audio a été supprimé (conservation) le 2026-10-05 09:00 : rien n’est envoyé.',
+      message: `L’audio a été supprimé (conservation) le ${ici('2026-10-05T09:00')} : rien n’est envoyé.`,
     });
     expect(server.uploads).toHaveLength(0);
     const ev = (await app.call('history.list', { projectId, limit: 30 })).find((x) => x.entityKind === 'recording_transcript' && x.action === 'failed')!;
@@ -1043,7 +1046,15 @@ describe('conservation automatique (mission 3, R-31) : jamais par défaut, activ
     await app.call('workspace.close');
     await app.call('workspace.open', { directory: wsDir });
     expect((await app.call('recordings.meeting', { meetingId })).recordings[0]!.audioDeletedAt).toBeNull();
-    // Réouverture après l'échéance : application automatique, tracée, transcription gardée (règle distincte).
+    // Après l'échéance : annoncé à l'écran d'abord (D-1441), puis application automatique, tracée, transcription gardée (règle distincte).
+    now = new Date('2026-11-08T09:00:00Z');
+    await app.call('workspace.close');
+    await app.call('workspace.open', { directory: wsDir });
+    expect((await app.call('recordings.meeting', { meetingId })).recordings[0]!.audioDeletedAt).toBeNull();
+    expect(await app.call('recordings.retentionNoticeShown')).toEqual({ sounds: 1, transcripts: 0, meetings: 1, eraseOn: '2026-11-15', lastOn: '2026-11-15', noted: true });
+    now = new Date('2026-11-14T09:00:00Z');
+    await app.call('workspace.close');
+    await app.call('workspace.open', { directory: wsDir });
     now = new Date('2026-11-15T09:00:00Z');
     await app.call('workspace.close');
     await app.call('workspace.open', { directory: wsDir });
@@ -1182,6 +1193,11 @@ describe('capture du micro (mission 3, point 1 ; R-31, D3-6)', () => {
     await app.call('recordings.appendCapture', { captureId: e.id, seq: 0, chunk: webm(100) });
     await app.call('workspace.close');
     await app.call('workspace.open', { directory: wsDir });
+    // Projet gelé (D-1440) : la partie captée reste, tant qu'il n'est pas dégelé.
+    const { projectId: frozen } = await app.call('items.get', { id: meetingId });
+    await app.call('retention.hold', { projectId: frozen, reason: 'Contentieux' });
+    await expect(app.call('recordings.recoverCapture', { captureId: e.id, keep: false })).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringMatching(/gelé \(motif : Contentieux\).*Rien n’a été supprimé/) });
+    await app.call('retention.release', { projectId: frozen });
     expect((await app.call('recordings.recoverCapture', { captureId: e.id, keep: false })).status).toBe('discarded');
     expect(readdirSync(join(wsDir, 'files', 'recordings', meetingId)).some((f) => f.includes(e.id))).toBe(false);
     expect((await app.call('recordings.meeting', { meetingId })).recordings).toHaveLength(1);
@@ -1565,6 +1581,11 @@ describe('capture du micro (mission 3, point 1 ; R-31, D3-6)', () => {
     await app.call('recordings.setRetention', { kind: 'audio', days: 30, justification: 'Le temps de valider le compte rendu' });
     const pv = await app.call('recordings.previewRetention', { kind: 'audio' });
     await app.call('recordings.setAutoRetention', { kind: 'audio', enabled: true, fingerprint: pv.fingerprint });
+    now = new Date('2026-11-08T09:00:00Z');
+    await app.call('recordings.retentionNoticeShown');
+    now = new Date('2026-11-14T09:00:00Z');
+    await app.call('workspace.close');
+    await app.call('workspace.open', { directory: wsDir });
     now = new Date('2026-11-15T09:00:00Z');
     const orig = RecordingService.prototype.markInterruptedCaptures;
     RecordingService.prototype.markInterruptedCaptures = () => {
