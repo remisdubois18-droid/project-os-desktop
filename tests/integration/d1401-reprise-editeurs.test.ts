@@ -83,6 +83,33 @@ it('objet supprimé ou archivé : rien ne s’écrit plus, et rien ne s’annonc
   expect(await waiting()).toEqual([['work-template', 'Modèle', 'Avis', null]]);
 });
 
+it('D-1524 : effacé pour de bon, un objet emporte son brouillon, et le sien seulement', async () => {
+  const kept = () => app.currentSession!.db.all<{ kind: string }>('SELECT kind FROM ui_drafts ORDER BY rowid').map((r) => r.kind);
+  const surveyId = await survey();
+  const other = await survey();
+  const analysis = await app.call('analysis.create', { projectId, kind: 'swot', title: 'Forces' });
+  await keep('survey', surveyId);
+  await keep('survey', other);
+  await keep('analysis', analysis.id);
+  await keep('form', newFormSubject(projectId));
+  await app.call('survey.remove', { id: surveyId, rev: (await app.call('survey.get', { id: surveyId })).rev });
+  await app.call('analysis.archive', { projectId, id: analysis.id, rev: analysis.rev });
+  // À la corbeille ou archivé : il peut revenir, son brouillon aussi.
+  expect(kept()).toEqual(['survey', 'survey', 'analysis', 'form']);
+  await app.call('trash.purge', { projectId, targets: [{ kind: 'survey', id: surveyId }] });
+  expect(kept()).toEqual(['survey', 'analysis', 'form']);
+  expect((await app.call('ui.waitingDrafts', { of: { kind: 'survey', subjectId: other } })).length).toBe(1);
+
+  // Un sondage absent n'est pas un sondage effacé : il est peut-être dans une copie mise à part. Son brouillon attend.
+  app.currentSession!.db.run("INSERT INTO ui_drafts SELECT 'absent', kind, 'ailleurs', project_id, kept_by, kept_by_name, base_version, content, open, updated_at FROM ui_drafts WHERE kind = 'survey'");
+  await app.call('survey.remove', { id: other, rev: (await app.call('survey.get', { id: other })).rev });
+  await app.call('trash.empty', { projectId });
+  await app.call('workspace.close');
+  await app.call('workspace.open', { directory, password: PW });
+  expect(app.currentSession!.db.all<{ subject_id: string }>("SELECT subject_id FROM ui_drafts WHERE kind = 'survey'")).toEqual([{ subject_id: 'ailleurs' }]);
+  expect(kept()).toEqual(['analysis', 'form', 'survey']);
+});
+
 it('une sorte ne prend pas la copie d’une autre', async () => {
   const surveyId = await survey();
   const { id } = await keep('survey', surveyId);

@@ -1117,6 +1117,7 @@ Dépliez **Répondre à une personne qui n’est pas dans la liste…**, écrive
 
 - La fiche entière, avec son courriel ou son téléphone, quand la fiche décrit cette personne : invité, inscrit, partie prenante, fournisseur.
 - Tout ce qu’elle a dit dans une transcription, si son nom est donné à sa voix.
+- Les autres messages d’un échange de commentaires où elle est nommée : une réponse parle souvent d’elle sans la nommer.
 - Ailleurs, le passage qui cite son nom, son courriel ou son téléphone.
 
 **Courriels et téléphones.** Project OS cherche aussi ceux qu’il lit dans les fiches de la personne. Ils sont écrits au-dessus des résultats.

@@ -33,6 +33,17 @@ const FORMS = 'et|ou|sarl|sas|sasu|eurl|eirl|ei|sa|sci|snc|scop|selarl|cie';
 const SEPARATOR = String.raw`[,;:/|()\[\]{}<>«»"“”&+*•!?@\n\t]`;
 const CLEAR_BEFORE = new RegExp(String.raw`(?:^[^\p{L}\p{N}]*|(?:${SEPARATOR}|\s[-–—]|\p{N})[^\p{L}\p{N}]*|(?<![\p{L}\p{N}])(?:${TITLES})\.?\s*)$`, 'u');
 const CLEAR_AFTER = new RegExp(String.raw`^(?:[^\p{L}\p{N}]*$|\s*${SEPARATOR}|\s+[-–—]|\.\s|[^\p{L}\p{N}]*\p{N}|\s+(?:${FORMS})(?![\p{L}\p{N}]))`, 'u');
+/** Un ou plusieurs blancs d'une même ligne : un retour à la ligne sépare deux phrases. */
+const BLANK = String.raw`[^\S\r\n]+`;
+/** Mots qui précèdent un nom sans en faire partie, même en début de phrase ou tout en majuscules (D-1524). */
+const OPENERS = new RegExp(String.raw`(?<![\p{L}\p{N}])(?:(?:${TITLES})\.(?:${BLANK})?|(?:${TITLES}|a|absence|appel|appeler|avec|bonjour|chez|contacter|dans|de|demander|depuis|merci|mail|par|pour|prevenir|rdv|relance|relancer|remplacer|sans|selon|si|sur|voir|vu)${BLANK})$`, 'u');
+/** Un autre mot de nom touche la citation : « Anne-Marie Martin », « Anne Marie Martin », « A. Marie Martin »… */
+const LONGER_BEFORE = new RegExp(String.raw`(?:\p{L}[-‐‑–.]|(?<![\p{L}\p{N}])(?:\p{Lu}[\p{L}'’]*|\p{Lu}\.)${BLANK})$`, 'u');
+/** … « Marie Martin-Dupuis », « Marie Martin Dupuis », « Marie Martin de La Tour ». */
+const LONGER_AFTER = new RegExp(String.raw`^(?:[-‐‑–.]\p{L}|${BLANK}(?:(?:d[eiua]|des|la|les?|v[ao]n|der|den|del|della|ben|el|al)${BLANK}|[dl]['’])*\p{Lu})`, 'u');
+/** Nom écrit en minuscules : la casse ne dit plus rien, tout mot qui le touche laisse un doute. */
+const TOUCHED_BEFORE = new RegExp(String.raw`\p{L}${BLANK}$`, 'u');
+const TOUCHED_AFTER = new RegExp(String.raw`^${BLANK}\p{L}`, 'u');
 /** Signes lus de part et d'autre d'un nom pour dire s'il est complet. */
 const NEAR = 40;
 
@@ -47,6 +58,8 @@ export interface NameMatcher {
    * d'une autre personne ; une écriture d'un seul mot ne désigne que si elle est seule.
    */
   designates(text: string): boolean;
+  /** Vrai si une phrase la nomme par une écriture de plusieurs mots, sans qu'un autre mot de nom la touche ; faux au doute (D-1524). */
+  named(text: string): boolean;
   /** Places du texte où l'une des écritures est citée. */
   spans(text: string): Span[];
   /** Passages du texte autour de chaque citation (`around` signes de part et d'autre ; citations voisines réunies). */
@@ -122,6 +135,14 @@ export function nameMatcher(names: readonly string[]): NameMatcher {
       }
       return false;
     },
+    named: (text) =>
+      spans(text).some(([start, end]) => {
+        if (!/[\p{L}\p{N}][^\p{L}\p{N}]+[\p{L}\p{N}]/u.test(text.slice(start, end))) return false;
+        const [before, after] = [text.slice(Math.max(0, start - NEAR), start), text.slice(end, end + NEAR)];
+        const plain = !/\p{Lu}/u.test(text.slice(start, end));
+        const opened = OPENERS.test(fold(before)) || !(LONGER_BEFORE.test(before) || (plain && TOUCHED_BEFORE.test(before)));
+        return opened && !LONGER_AFTER.test(after) && !(plain && TOUCHED_AFTER.test(after));
+      }),
     spans,
     passages: (text, around) => passagesAt(text, spans(text), around),
   };
@@ -189,6 +210,7 @@ export const PERSON_TRACE_LIMITS: readonly string[] = [
   'Les courriels et les téléphones lus dans les fiches qui la décrivent sont cherchés aussi, sauf l’adresse d’un service (« accueil@… ») et ce qui figure aussi sur la fiche d’une autre personne. Une donnée trouvée ainsi peut encore être celle de quelqu’un d’autre : seul le passage est montré.',
   'Un nom plus long que le sien (« Anne-Marie Martin » pour « Marie Martin ») peut être celui d’une autre personne : seul le passage est montré. Vérifiez-le, et ouvrez la fiche si c’est bien elle.',
   'Une fiche qui décrit la personne (invité, inscription, partie prenante, contact d’un fournisseur, réponse à un formulaire) est montrée en entier, avec ses commentaires. Ailleurs, seul le passage qui la cite est montré. Ses paroles ne sont trouvées que si la transcription dit que c’est elle qui parle.',
+  'Quand un commentaire la nomme sans doute possible, les autres messages du même échange sont montrés aussi. Sinon, ou si elle a seulement écrit le commentaire, « échange à lire » vous dit d’ouvrir la fiche.',
   'Le contenu d’une pièce jointe n’est trouvé que si Project OS sait lire son texte ; celui d’une image ou d’un scan est reconnu avec des fautes possibles, et le son n’est pas cherché.',
   'Les réponses d’un sondage anonyme ne sont jamais rattachées à une personne. Les sauvegardes déjà faites, les fichiers exportés et les documents rangés ailleurs ne sont pas lus.',
   'Un passage peut citer d’autres personnes : relisez tout, et masquez ce qui ne concerne pas la personne avant de remettre quoi que ce soit.',

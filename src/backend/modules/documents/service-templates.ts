@@ -3,6 +3,7 @@
  */
 import { fchmodSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from '../../util/fs';
 import { keptDocument } from '../../workspace/document-contents';
+import { forgetDrafts } from '../../workspace/drafts';
 import { dropIfUnused } from '../../workspace/keep-content';
 import { onShares } from '../../workspace/share-run';
 import { basename, dirname, extname, join, resolve } from 'node:path';
@@ -803,6 +804,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
       if (!kept && onWindows() && hasOtherName(this.abs(v.relative_path))) throw templateOtherNameRefusal(this.abs(v.relative_path), 'remove');
       this.s.db.run('DELETE FROM document_template_versions WHERE id = ?', v.id);
       this.s.db.run('DELETE FROM template_origin_marks WHERE template_version_id = ?', v.id); // ATQ-02 : la marque suit la version.
+      forgetDrafts(this.s.db, [v.id]); // D-1524
       const remaining = this.templateVersions(t.id).length;
       if (remaining === 0) {
         // Revue g36 : le lien à un document attendu suit le modèle abandonné (le modèle n'existe plus).

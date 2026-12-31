@@ -124,8 +124,18 @@ test('transcription, chemin court : import et micro, moteur préparé en un gest
     const purpose = panel.getByLabel('Finalité');
     await expect(purpose).toHaveValue(/\[à compléter/);
     const save = panel.getByRole('button', { name: 'Enregistrer la notice' });
-    await expect(save).toBeDisabled(); // enregistrement refusé : trois passages à compléter
-    await expect(panel).toContainText('À compléter avant d’enregistrer : Finalité, Responsable, À qui s’adresser.');
+    await expect(save).toBeDisabled(); // enregistrement refusé : quatre passages à compléter
+    await expect(panel).toContainText('À compléter avant d’enregistrer : Finalité, Base légale, Responsable, À qui s’adresser.');
+    // D-1523 : la base légale se choisit d'un clic, puis se réécrit au besoin.
+    await panel.getByRole('button', { name: 'Mission d’intérêt public' }).click();
+    await expect(panel.getByLabel('Base légale', { exact: true })).toBeFocused();
+    await expect(panel.getByLabel('Base légale', { exact: true })).toHaveValue(/^La mission d’intérêt public de notre organisation/);
+    // Un clic de trop se corrige ; une phrase réécrite retire les boutons ; un champ vidé reste à compléter.
+    await expect(panel.getByRole('button', { name: 'Mission d’intérêt public' })).toHaveAttribute('aria-pressed', 'true');
+    await panel.getByLabel('Base légale', { exact: true }).fill('');
+    await expect(panel).toContainText('À compléter avant d’enregistrer : Finalité, Base légale, Responsable, À qui s’adresser.');
+    await panel.getByLabel('Base légale', { exact: true }).fill('La mission de service public du musée.');
+    await expect(panel.getByRole('group', { name: 'Choisir la base légale' })).toHaveCount(0);
     await purpose.fill('Rédiger le compte rendu de la réunion.');
     await pickPerson(panel.getByLabel('Responsable'), 'Direction de projet');
     await expect(save).toBeDisabled(); // un passage reste : le contact
