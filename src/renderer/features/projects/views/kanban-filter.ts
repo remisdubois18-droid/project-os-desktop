@@ -21,6 +21,7 @@ import { dueShown } from '../../../../core/domain/work-due';
 import { FilterRulesSchema, type FilterRules } from '../../../../core/contracts/filter-rules';
 import { filledRules, readyRules, ruleCount, rulesHold, type RuleField } from '../../../../core/domain/filter-rules';
 import { LABEL_FIELD, itemFilterValue } from '../../../../core/domain/item-filter-fields';
+import { pushTo } from '../../../../core/domain/grouping';
 import type { ModuleColumnValues } from '../../../../core/contracts/entities';
 
 export interface FilterCard {
@@ -88,7 +89,7 @@ export interface FilterEnv {
 /** Étiquettes posées, par carte (une carte sans pose n'a pas d'entrée). */
 export function labelIdsByItem(assignments: readonly { itemId: string; labelId: string }[]): ReadonlyMap<string, readonly string[]> {
   const out = new Map<string, string[]>();
-  for (const a of assignments) out.set(a.itemId, [...(out.get(a.itemId) ?? []), a.labelId]);
+  for (const a of assignments) pushTo(out, a.itemId, a.labelId);
   return out;
 }
 

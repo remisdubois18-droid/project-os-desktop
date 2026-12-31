@@ -14,11 +14,12 @@ export const RECETTE_WINDOWS = 'recette-windows.yml';
  * @param {{ fetchJson: (url: string) => Promise<{ ok: boolean, status?: number, json?: any, erreur?: string }> }} fx
  * @param {string} workflow
  * @param {string} commit
+ * @param {string} [par] ce qui a lancé le passage (`push`, `workflow_dispatch`…) ; les autres ne comptent pas
  */
-export async function dernierPassage(fx, workflow, commit) {
-  const r = await fx.fetchJson(`https://api.github.com/repos/${DEPOT}/actions/workflows/${workflow}/runs?head_sha=${commit}&per_page=30`);
+export async function dernierPassage(fx, workflow, commit, par) {
+  const r = await fx.fetchJson(`https://api.github.com/repos/${DEPOT}/actions/workflows/${workflow}/runs?head_sha=${commit}&per_page=30${par ? `&event=${par}` : ''}`);
   if (!r.ok) return { erreur: r.erreur ?? `réponse ${r.status}` };
-  const runs = (r.json?.workflow_runs ?? []).filter((x) => x.head_sha === commit);
+  const runs = (r.json?.workflow_runs ?? []).filter((x) => x.head_sha === commit && (!par || x.event === par));
   const finis = runs.filter((x) => x.status === 'completed');
   const choisi = finis.find((x) => x.conclusion === 'success') ?? (runs.length > finis.length ? null : finis[0]);
   if (choisi) return { conclusion: choisi.conclusion, url: choisi.html_url };
@@ -44,11 +45,14 @@ export async function fetchJson(url) {
   }
 }
 
-/** Flux qui doivent être verts sur le commit d'un installateur. */
+/**
+ * Flux qui doivent être verts sur le commit d'un installateur, et ce qui les lance. Un passage d'une demande de fusion porte ce commit mais joue le code
+ * déjà réuni avec sa cible ; « Vérifications » lancé à la main peut laisser de côté les essais d'intégration : ni l'un ni l'autre ne compte.
+ */
 export const EXIGES = [
-  { flux: VERIFICATIONS, nom: 'Vérifications automatiques' },
-  { flux: SECURITE, nom: 'Sécurité du code' },
-  { flux: PARCOURS, nom: "Parcours d'écran" },
+  { flux: VERIFICATIONS, nom: 'Vérifications automatiques', par: 'push' },
+  { flux: SECURITE, nom: 'Sécurité du code', par: 'push' },
+  { flux: PARCOURS, nom: "Parcours d'écran", par: 'workflow_dispatch' },
 ];
 
 /**
@@ -57,8 +61,8 @@ export const EXIGES = [
  */
 export async function passagesExiges(fx, commit) {
   const out = { verts: [], manquants: [] };
-  for (const { flux, nom } of EXIGES) {
-    const passage = await dernierPassage(fx, flux, commit);
+  for (const { flux, nom, par } of EXIGES) {
+    const passage = await dernierPassage(fx, flux, commit, par);
     const vert = passage?.conclusion === 'success';
     (vert ? out.verts : out.manquants).push(`${nom} sur ${commit.slice(0, 9)} : ${vert ? `vert (${passage.url})` : etatDe(passage)}`);
   }

@@ -6,6 +6,7 @@
 import type { Gesture } from './gestures';
 import { matchScore } from './gestures';
 import { queryWords } from '../../../core/ui/request-words';
+import { pushTo } from '../../../core/domain/grouping';
 
 /** Où les pages posent leurs gestes (docs/ergonomie/MODELES_ECRAN.md) : en-tête, emplacements communs, barres d'outils. */
 export const ACT_ZONES = ['.create-group', '.page-actions', '.page-export', '.page-header-actions', '[class$="-toolbar"]', '[class*="-toolbar "]', '[class$="-filters"]', '.kanban-filter-row', '[data-testid="view-tools"]', '[data-testid="list-filters"]'].join();
@@ -42,7 +43,7 @@ export function readPageActs(page: ParentNode | null = document.getElementById('
   const found = new Map<string, HTMLButtonElement[]>();
   for (const button of buttons) {
     const name = nameOf(button);
-    if (/\p{L}{3}/u.test(name) && usable(button)) found.set(name, [...(found.get(name) ?? []), button]);
+    if (/\p{L}{3}/u.test(name) && usable(button)) pushTo(found, name, button);
   }
   return [...found].flatMap(([name, same]) => {
     const [button, ...others] = same.length === 1 ? same : same.filter((b) => b.closest(HEAD));

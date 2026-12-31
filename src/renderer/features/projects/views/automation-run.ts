@@ -45,7 +45,7 @@ import { templateAssigneeOf } from '../../../../core/domain/automation-repeat';
 import { findType } from '../../../../core/domain/method-model';
 import { boardHolds, boardLabelOf, labelledCards, ownBoardOf } from '../../../../core/domain/project-boards';
 import { calendarFor, normalizeName, type ResolvedCalendar, type WorkcalCalendars } from '../../../../core/domain/workcal-resolve';
-import { refusalOf, runTemplateCard, type CopyCall } from './card-copy-run';
+import { refusalSaid, runTemplateCard, type CopyCall } from './card-copy-run';
 import { fromTemplateMissingFields, fromTemplateMissingLabels } from './kanban-template-messages';
 
 export type RunCall = CopyCall;
@@ -95,10 +95,6 @@ export interface ButtonRunResult {
   notes?: string[];
 }
 
-const errOf = (e: unknown): { message: string; reason: string | null; code: string | null } => {
-  const err = e as { code?: unknown; details?: { reason?: unknown } | null };
-  return { message: refusalOf(e), reason: typeof err?.details?.reason === 'string' ? err.details.reason : null, code: typeof err?.code === 'string' ? err.code : null };
-};
 export const LENT_REASON = 'lent_confirmation_required';
 /** Refus d'un droit de l'équipe (`team/changes/engine.ts`). */
 export const TEAM_RIGHT = 'team_right';
@@ -375,7 +371,7 @@ export async function runButton(
         station: a.station,
       })) as RunRecord;
     } catch (e) {
-      result.refusal = errOf(e).message;
+      result.refusal = refusalSaid(e).message;
       return result;
     }
   }
@@ -386,7 +382,7 @@ export async function runButton(
     if (change) card.changes.push(change);
   };
   const fail = (ref: string, e: unknown): void => {
-    const x = errOf(e);
+    const x = refusalSaid(e);
     result.failures.push({ ref, message: x.message, reason: x.reason });
     if (x.reason === LENT_REASON) stopped = true;
   };
@@ -456,7 +452,7 @@ export async function runButton(
   try {
     result.run = (await call('automation.finishRun', { projectId: ctx.projectId, runId: result.run!.id, status: result.status, effects: serializeEffects(result.effects) })) as RunRecord;
   } catch (e) {
-    result.failures.push({ ref: '', message: errOf(e).message, reason: errOf(e).reason });
+    result.failures.push({ ref: '', message: refusalSaid(e).message, reason: refusalSaid(e).reason });
   }
   return result;
 }

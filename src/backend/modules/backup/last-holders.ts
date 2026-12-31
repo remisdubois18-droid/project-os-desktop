@@ -1,5 +1,6 @@
 /** Quelles sauvegardes sont les dernières à contenir les fichiers d'un projet (`last-copies.ts`) : calcul seul, sans la base ni le disque. */
 import type { ScheduleWrittenFile } from './schedule-store';
+import { pushTo } from '../../../core/domain/grouping';
 
 export interface TrackedProject {
   projectId: string;
@@ -50,7 +51,7 @@ export function lastCopies(copies: readonly ScheduleWrittenFile[], present: (f: 
       const absent = new Set(missing);
       const has = new Set(needed.filter((f) => f.since <= until(copy) && !absent.has(f.key)));
       if (has.size === 0 || !isPresent(copy)) continue;
-      if (copy !== newest) held.set(copy, [...(held.get(copy) ?? []), { projectId, name, files: has.size === files.length ? null : [...has].map((f) => f.name) }]);
+      if (copy !== newest) pushTo(held, copy, { projectId, name, files: has.size === files.length ? null : [...has].map((f) => f.name) });
       needed = needed.filter((f) => !has.has(f));
     }
   }

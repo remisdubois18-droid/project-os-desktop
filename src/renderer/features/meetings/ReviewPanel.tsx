@@ -34,6 +34,7 @@ import { AssistantExcerpt } from '../projects/proposal-parts';
 import { proposalAlerts } from '../../../core/meetings/similarity';
 import { plural } from '../../components/text';
 import { itemRightNote, itemWritable, projectWritable } from '../../../core/domain/project-writable';
+import { pushTo } from '../../../core/domain/grouping';
 import { useRunner } from '../../components/use-runner';
 
 /* ----------------------------------------------------------------------------------------------- Source (RD-3c) */
@@ -372,7 +373,7 @@ export function groupByPoint(proposals: readonly Proposal[], agenda: readonly { 
   const byPoint = new Map<string | null, Proposal[]>();
   for (const p of [...proposals].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
     const point = readAssistantHeader(p)?.point ?? null;
-    byPoint.set(point, [...(byPoint.get(point) ?? []), p]);
+    pushTo(byPoint, point, p);
   }
   const order = [...agenda.map((a) => a.title), ...[...byPoint.keys()].filter((k): k is string => k !== null && !agenda.some((a) => a.title === k)), null];
   return [...new Set(order)].filter((t) => byPoint.has(t)).map((title) => ({ title, proposals: byPoint.get(title)! }));

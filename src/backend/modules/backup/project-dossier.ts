@@ -20,7 +20,6 @@ import type { DocReviewList } from '../../../core/contracts/api/docReviews';
 import type { DocumentSummary } from '../../../core/contracts/api/documents';
 import type { Change } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
-import { fsErrorMessage } from '../../../core/backup/errors';
 import {
   DOSSIER_CHECK_PHASES,
   DOSSIER_ENTRIES,
@@ -82,6 +81,7 @@ import { BACKUP_MAX_TOTAL_BYTES } from './archive';
 import { FREE_SPACE_MARGIN_BYTES, freeSpace } from './room';
 import { PosencEncryptor, PosencReader, PosencSink, peekPosencHeader } from './crypto';
 import { newStationWork, requireOpen } from './away';
+import { explainWriteFailure } from './export';
 import { cancelledError, finishTemp, throwIfAborted, yieldToLoop, type RunControl } from './operation';
 import { StreamZipReader, StreamZipWriter, type EntrySource, type StreamZipEntry } from './stream-zip';
 
@@ -436,7 +436,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
     try {
       await writeArchive(temp);
     } catch (e) {
-      throw explainDestinationFailure(e, failure);
+      throw explainWriteFailure(e, failure);
     }
   });
   async function writeArchive(temp: string): Promise<void> {
@@ -699,17 +699,6 @@ function isPieceReadError(e: unknown): boolean {
   return syscall === 'open' || syscall === 'read' || syscall === 'fstat';
 }
 
-/**
- * Panne de la destination (disque plein, quota, support en lecture seule, clé retirée) : message de l'échec suivi de la cause
- * connue (`fsErrorMessage`), comme l'export des données ; autre erreur : inchangée (`streamExportFile` la rend avec `failure`).
- */
-function explainDestinationFailure(e: unknown, failure: string): unknown {
-  if (PosError.is(e)) return e;
-  const code = (e as NodeJS.ErrnoException | undefined)?.code;
-  const known = fsErrorMessage(code);
-  return known ? new PosError('VALIDATION', `${failure} ${known}`, { code, message: e instanceof Error ? e.message : String(e) }) : e;
-}
-
 /* =================================================================== s36a2 : ouvrir et vérifier un dossier exporté */
 
 /** Au plus tant de pièces non conformes dans la réponse (`total` dit leur nombre). */
@@ -745,9 +734,9 @@ export function refuseInsideAnyWorkspace(target: string): void {
   }
 }
 
-/** Panne du disque de destination traduite (`explainDestinationFailure`) ; une erreur déjà expliquée reste telle quelle. */
+/** Panne du disque de destination traduite (`explainWriteFailure`) ; une erreur déjà expliquée reste telle quelle. */
 function writeFailure(e: unknown, failure: string): PosError {
-  const explained = explainDestinationFailure(e, failure);
+  const explained = explainWriteFailure(e, failure);
   if (PosError.is(explained)) return explained;
   return new PosError('INTERNAL', failure, { message: e instanceof Error ? e.message : String(e), code: (e as NodeJS.ErrnoException | undefined)?.code });
 }

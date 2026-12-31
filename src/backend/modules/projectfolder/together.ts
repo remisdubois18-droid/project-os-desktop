@@ -19,6 +19,7 @@ import { bindFiles } from './bind';
 import { editorLocksOf, nameKey } from './names';
 import { Originals } from './originals';
 import { trackedFiles, type TrackedFile } from './tracked';
+import { pushTo } from '../../../core/domain/grouping';
 
 /** Durées ; les essais les raccourcissent. */
 export const TOGETHER_TIMES = {
@@ -247,7 +248,7 @@ export class FolderTogether {
       const place = f.of === 'document' ? this.access.placeOf(f.rel) : null;
       if (place === null) continue;
       const dir = dirname(place.path);
-      byDir.set(dir, [...(byDir.get(dir) ?? []), { id: f.id, name: basename(place.path) }]);
+      pushTo(byDir, dir, { id: f.id, name: basename(place.path) });
     }
     const out: OpenedFile[] = [];
     for (const [dir, files] of byDir) {

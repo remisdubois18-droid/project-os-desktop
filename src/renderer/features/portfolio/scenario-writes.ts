@@ -28,6 +28,7 @@ import type { Item, MethodVersionRecord, ProjectDetail } from '../../../core/con
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { formatDateFr } from '../../../core/domain/dates';
 import { projectWritable } from '../../../core/domain/project-writable';
+import { pushTo } from '../../../core/domain/grouping';
 import { scenarioFiguresText } from '../../../core/portfolio/workload-scenario';
 import { undoChange, writeShift, type DatesUndo, type GanttCall, type ShiftWrite } from '../projects/gantt/gantt-write';
 import { CHANGED_BY_HAND } from '../projects/gantt/gantt-messages';
@@ -291,7 +292,7 @@ export async function applyScenario(call: ScenarioCall, ask: ApplyAsk, atomic?: 
 const LETTERS = ['A', 'B'];
 export function appliedText(index: number, writes: readonly WorkloadScenarioWrite[]): string {
   const byProject = new Map<string, string[]>();
-  for (const w of writes) byProject.set(w.projectName, [...(byProject.get(w.projectName) ?? []), codedRef(w, w.ref)]);
+  for (const w of writes) pushTo(byProject, w.projectName, codedRef(w, w.ref));
   const list = [...byProject].map(([name, refs]) => `${name} : ${refs.join(', ')}`).join(' ; ');
   return `Scénario ${LETTERS[index] ?? index + 1} appliqué : ${writes.length} ${writes.length > 1 ? 'éléments écrits' : 'élément écrit'} (${list}). Un seul « Annuler » défait l’ensemble.`;
 }

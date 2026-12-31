@@ -16,6 +16,7 @@ import type { Issue } from '../contracts/errors';
 import type { FieldDef, FieldType, MethodDefinition, ObjectTypeDef, RolesDef, TransitionDef, ViewDef, WorkflowDef, WorkflowStateDef } from '../contracts/method';
 import { METHOD_FORMAT, METHOD_FORMAT_VERSION } from '../contracts/method';
 import { foldText } from '../domain/text';
+import { pushTo } from '../domain/grouping';
 import { newField, uniqueFieldKey, uniqueKey, uniqueRefPrefix } from './editing';
 import { startFromRecommended } from './module-blocks';
 import { FREE_BOARD_MESSAGE } from './simulation';
@@ -567,7 +568,7 @@ function compute(a: GuidedAnswers): Built {
     if (flow) type.workflow = flow.key;
     if (Object.keys(roles).length > 0) type.roles = roles;
     objectTypes.push(type);
-    typesByKind.set(kind, [...(typesByKind.get(kind) ?? []), type]);
+    pushTo(typesByKind, kind, type);
     if (kind === main) mainType = type;
   };
 

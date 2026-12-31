@@ -55,6 +55,7 @@ import { ERASED_NOTE, firstExchangeNote, projectReplacedNote } from './master-no
 import type { PassageWho } from '../domain/passage-who';
 import { walkStates } from './state-walk';
 import { csvLines, csvVerbatim, type CsvVerbatim } from '../domain/csv';
+import { pushTo } from '../domain/grouping';
 import { buildPlan, columnValueChoices, isBlankRecord, normalizeLabel, statePath, type CsvRecord, type CsvTable } from '../imports';
 import { connectorTargets, fieldOf, itemValue, readTarget, sameValue, showTarget, writings, targetLabel, writeTarget, type TargetValue, type ValueContext } from './values';
 
@@ -532,13 +533,12 @@ export function planSheetSync(input: SheetInput): SheetPlan {
           // titre (garde : au premier échange, aucun lien n'existe encore).
           if (it.deletedAt || paired.has(it.id) || linkByItem.has(it.id)) continue;
           if (!awaited.has(it.id) && !(first && (it.origin.kind === 'import' || it.origin.kind === 'connector'))) continue;
-          const k = normalizeLabel(it.title);
-          byTitle.set(k, [...(byTitle.get(k) ?? []), it]);
+          pushTo(byTitle, normalizeLabel(it.title), it);
         }
         const recordsByTitle = new Map<string, number[]>();
         for (const i of unlinkedSource) {
           const k = normalizeLabel(cellsOf(i)[titleIdx] ?? '');
-          if (k) recordsByTitle.set(k, [...(recordsByTitle.get(k) ?? []), i]);
+          if (k) pushTo(recordsByTitle, k, i);
         }
         for (const [k, lines] of recordsByTitle) {
           const same = byTitle.get(k) ?? [];

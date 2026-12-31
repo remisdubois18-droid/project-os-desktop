@@ -16,6 +16,7 @@ import { projectBudget } from '../../../core/finance/project-budget';
 import type { RenderModel, RenderReport } from '../../../core/documents/wordml';
 import { toIsoDate } from '../../../core/domain/dates';
 import { phaseMilestoneLabel } from '../../../core/domain/phases';
+import { pushTo } from '../../../core/domain/grouping';
 import { parseJson } from '../../util/json';
 import { adapterOf } from './adapters';
 import { keptBindings } from '../../../core/documents/auto-bindings';
@@ -262,7 +263,7 @@ export abstract class DocumentRendering extends DocumentTemplates {
       related: (() => {
         const ends = once(() => {
           const byItem = new Map<string, string[]>();
-          const add = (from: string, to: string) => byItem.set(from, [...(byItem.get(from) ?? []), to]);
+          const add = (from: string, to: string) => pushTo(byItem, from, to);
           for (const l of this.s.links.list({ projectId: project.id, kind: CHAIN_LINK_KIND })) {
             add(l.fromId, l.toId);
             add(l.toId, l.fromId);

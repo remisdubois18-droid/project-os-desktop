@@ -49,7 +49,7 @@ const open = (o: TrainingOverview) => o.courses.filter((c) => !c.cancelled).flat
 
 /**
  * Par session, celles qui prennent une même personne au même moment. Rangées par jour, les sessions ne se comparent qu'à leurs voisines (D-1447) : deux à
- * deux, un catalogue de 1 200 sessions figeait l'écran sept secondes. La veille et le lendemain comptent, à cause de minuit (`together`).
+ * deux, un catalogue de 1 200 sessions figeait l'écran plusieurs secondes. La veille et le lendemain comptent, à cause de minuit (`together`).
  */
 export function sessionClashes(o: TrainingOverview): Map<string, SessionClash[]> {
   const sessions = open(o).map(readSession);

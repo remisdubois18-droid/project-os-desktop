@@ -6,6 +6,7 @@ import { useMemo, useRef, useState } from 'react';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { findType } from '../../../../core/domain/method-model';
 import { plural } from '../../../../core/domain/text';
+import { pushTo } from '../../../../core/domain/grouping';
 import {
   addRole, canMove, dayLabel, heldBy, inOrder, moveItem, PROJECT_TEMPLATE_ITEMS_MAX, PROJECT_TEMPLATE_ROLE_LABEL_MAX, PROJECT_TEMPLATE_ROLES_MAX,
   removeItem, removeRole, removeRunsheet, renameRole, setMethodRole, setSheetRole, shownSpans, type ProjectTemplateContent,
@@ -38,7 +39,7 @@ export function TemplateComposer({ content, def, single = false, onChange: setCo
   const titleOf = new Map(content.items.map((i) => [i.key, i.title]));
   const parentOf = new Map(content.items.map((i) => [i.key, i.parent]));
   const waits = new Map<string, string[]>();
-  for (const l of content.links) waits.set(l.from, [...(waits.get(l.from) ?? []), `${titleOf.get(l.to)!}${l.lag ? ` (${l.lag > 0 ? '+' : ''}${l.lag} j)` : ''}`]);
+  for (const l of content.links) pushTo(waits, l.from, `${titleOf.get(l.to)!}${l.lag ? ` (${l.lag > 0 ? '+' : ''}${l.lag} j)` : ''}`);
   const depth = (key: string): number => {
     let n = 0;
     for (let p = parentOf.get(key); p !== undefined; p = parentOf.get(p)) n += 1;

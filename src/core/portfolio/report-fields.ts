@@ -12,6 +12,7 @@ import { shownField } from '../domain/amount-fields';
 import { itemNames, linkedText, type ItemNames } from '../domain/fields';
 import { linkedIds } from '../domain/link-fields';
 import { unitOf } from '../domain/number-format';
+import { pushTo } from '../domain/grouping';
 import type { SpentByItem } from '../timesheets';
 import { basisCurrency, totalReader, trackedEnvelope, type Vat } from '../vat';
 import { monthLabel } from './months';
@@ -137,7 +138,7 @@ export function fieldChoices(defs: readonly MethodDefinition[]): ReportFieldChoi
       ...def.projectFields.map((field) => ({ source: 'projects' as const, field, type: null })),
     ].flatMap((x) => (x.field.type === 'number' || isDimType(x.field.type) ? { ...x, id: `${x.source} ${x.field.type} ${x.field.key}` } : []));
     const labels = new Map<string, string[]>();
-    for (const x of own) labels.set(x.id, [...(labels.get(x.id) ?? []), x.field.label]);
+    for (const x of own) pushTo(labels, x.id, x.field.label);
     for (const [id, l] of labels) {
       if (new Set(l).size > 1) named.add(id);
       if (l.length > 1) shared.add(id);

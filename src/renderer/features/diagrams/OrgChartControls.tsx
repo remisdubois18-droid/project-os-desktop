@@ -6,11 +6,12 @@ import { useQuery } from '../../api/hooks';
 import { PROFILE_SUFFIX } from '../../components/profile-text';
 import { Button, FormField } from '../../components/ui';
 import { addPerson, setNodeParent, type OpResult } from './model-ops';
+import { pushTo } from '../../../core/domain/grouping';
 
 /** Une personne et toute son équipe : elles ne peuvent pas devenir son responsable. */
 function teamOf(model: DiagramModel, id: string): ReadonlySet<string> {
   const under = new Map<string, string[]>();
-  for (const n of model.nodes) if (n.parent !== undefined) under.set(n.parent, [...(under.get(n.parent) ?? []), n.id]);
+  for (const n of model.nodes) if (n.parent !== undefined) pushTo(under, n.parent, n.id);
   const out = new Set([id]);
   for (const at of out) for (const child of under.get(at) ?? []) out.add(child);
   return out;

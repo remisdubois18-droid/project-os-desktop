@@ -10,6 +10,7 @@ import type { TeamNoticeKind } from '../contracts/api/team-life';
 import { teamScopeKey, type TeamAccess, type TeamAct, type TeamProjectScope } from '../contracts/team';
 import type { TeamActOp, TeamState } from './acts';
 import { TEAM_RUBRICS, teamProfileRight, type TeamProfileCells } from './profiles';
+import { pushTo } from '../domain/grouping';
 
 /** `trash` : supprimé ; `erased` : effacé pour de bon ; `away` : pas là, ou pas encore reçu de l'équipe. */
 export type Place = 'here' | 'trash' | 'erased' | 'away';
@@ -101,7 +102,7 @@ function readTeam(facts: NoticeFacts) {
   const devices = state.listDevices();
   const scopes = new Map<string, TeamProjectScope[]>();
   const byKey = (a: TeamProjectScope, b: TeamProjectScope): number => (teamScopeKey(a) < teamScopeKey(b) ? -1 : 1);
-  for (const scope of state.listProjects().sort(byKey)) scopes.set(scope.id, [...(scopes.get(scope.id) ?? []), scope]);
+  for (const scope of state.listProjects().sort(byKey)) pushTo(scopes, scope.id, scope);
   const accesses = new Map(state.listProjects().map((scope) => [teamScopeKey(scope), state.accessOf(scope, memberId)]));
   const accessTo = (scope: TeamProjectScope): TeamAccess => accesses.get(teamScopeKey(scope)) ?? { kind: 'none' };
   return {
@@ -239,7 +240,7 @@ export function compareNotices(facts: NoticeFacts, seen: Seen): { notices: RawNo
     if (place === 'away' || place === 'erased') continue;
     const now = place === 'trash' ? 'trash' : openState(team.accessTo(scope));
     if (now === before) {
-      if (now !== 'trash') kept.set(now, [...(kept.get(now) ?? []), id]);
+      if (now !== 'trash') pushTo(kept, now, id);
     } else if (now === 'trash') {
       if (before !== null) tell('trashed', authors.member(facts.placedBy(id, 'trash', scope)), [subject, now], about);
     } else if (before === 'trash') tell('restored', authors.member(facts.placedBy(id, 'here', scope)), [subject, now], about);

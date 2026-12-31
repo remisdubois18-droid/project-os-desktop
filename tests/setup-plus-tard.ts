@@ -10,10 +10,12 @@ const texte = process.env.POS_DANS_JOURS ?? '';
 if (!/^-?\d{1,5}$/.test(texte)) throw new Error(`POS_DANS_JOURS est un nombre de jours (reçu « ${texte} »).`);
 const ecart = Number(texte) * 86_400_000;
 const Vraie = globalThis.Date;
-const maintenant = (): number => Vraie.now() + ecart;
+const vraiNow = Vraie.now.bind(Vraie);
+const maintenant = (): number => vraiNow() + ecart;
+// Posé sur la vraie classe, et non rendu à chaque lecture : un essai peut alors remplacer `Date.now` comme d'habitude, sans que l'avance compte deux fois.
+Vraie.now = maintenant;
 
 globalThis.Date = new Proxy(Vraie, {
   construct: (cible, args: unknown[], nouveau) => Reflect.construct(cible, args.length === 0 ? [maintenant()] : args, nouveau) as Date,
   apply: () => new Vraie(maintenant()).toString(),
-  get: (cible, nom, receveur) => (nom === 'now' ? maintenant : Reflect.get(cible, nom, receveur)),
 });

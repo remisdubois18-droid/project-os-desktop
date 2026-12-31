@@ -7,6 +7,7 @@ import { roundAmount } from '../finance/format';
 import { periodOf } from '../finance/workload';
 import { chooseRate, type RateContext, type StoredRate } from '../resources';
 import type { TimeEntry } from './summary';
+import { pushTo } from '../domain/grouping';
 
 export type ValuedPeriodKind = 'day' | 'week' | 'month' | 'year';
 
@@ -86,7 +87,7 @@ function periodOfDay(kind: ValuedPeriodKind, day: string): { key: string; start:
 export function valueActuals(entries: readonly TimeEntry[], input: ValuedInput, options: ValuedOptions): ValuedActuals {
   const { context } = input;
   const ratesOf = new Map<string, StoredRate[]>();
-  for (const r of input.rates) ratesOf.set(r.personId, [...(ratesOf.get(r.personId) ?? []), r]);
+  for (const r of input.rates) pushTo(ratesOf, r.personId, r);
   const applied = new Map<string, StoredRate | null>();
   const rateOf = (personId: string, day: string): StoredRate | null => {
     const rates = ratesOf.get(personId) ?? [];

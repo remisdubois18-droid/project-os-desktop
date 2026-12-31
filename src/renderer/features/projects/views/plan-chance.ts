@@ -4,6 +4,7 @@ import type { MethodDefinition } from '../../../../core/contracts/method';
 import { isDone, progressOf } from '../../../../core/domain/actual-progress';
 import { stateCategory } from '../../../../core/domain/method-model';
 import type { WorkCalendar } from '../../../../core/domain/workdays';
+import { pushTo } from '../../../../core/domain/grouping';
 import { resolveRisksConfig } from '../../../../core/risks/config';
 import { openDelays } from '../../../../core/risks/exposure';
 import type { ChanceInput, ChanceRisk, ChanceTask } from '../../../../core/whatif/chance';
@@ -25,7 +26,7 @@ export function chanceRisks(s: Pick<ChanceSource, 'def' | 'items' | 'links' | 'm
   const { config } = resolveRisksConfig(s.def);
   const leaves = new Map(s.model.cpmTasks.map((t) => [t.id, t]));
   const kids = new Map<string, string[]>();
-  for (const i of s.items) if (i.parentId) kids.set(i.parentId, [...(kids.get(i.parentId) ?? []), i.id]);
+  for (const i of s.items) if (i.parentId) pushTo(kids, i.parentId, i.id);
   // Un risque lié à une tâche parente compte une fois, sur sa sous-tâche qui finit le plus tard.
   const leafOf = (id: string, seen = new Set<string>()): string | null => {
     if (!s.model.parentIds.has(id)) return leaves.has(id) ? id : null;

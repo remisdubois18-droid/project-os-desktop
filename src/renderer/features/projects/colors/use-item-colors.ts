@@ -2,6 +2,7 @@
 import { useMemo } from 'react';
 import { itemColors } from '../../../../core/domain/color-rules';
 import { isModuleColumn } from '../../../../core/domain/view-columns';
+import { pushTo } from '../../../../core/domain/grouping';
 import type { ProjectContext } from '../../types';
 import { useModuleColumnValues } from '../views/module-columns';
 import { useColorRules, type ColorRules, type ItemColors } from './use-color-rules';
@@ -20,7 +21,7 @@ export function useItemColors(a: { ctx: ProjectContext; info: ColorRules['info']
   const byId = useMemo(() => {
     const typeKeys = types.split(' ');
     const labels = new Map<string, string[]>();
-    for (const x of assignments ?? []) labels.set(x.itemId, [...(labels.get(x.itemId) ?? []), x.labelId]);
+    for (const x of assignments ?? []) pushTo(labels, x.itemId, x.labelId);
     return itemColors(ctx.items.filter((i) => typeKeys.includes(i.typeKey)), legend, { def, fields, labelIdsOf: (id) => labels.get(id) ?? [], cells: computed.data, today, currentName });
     // `currentName` change à chaque rendu ; la liste des personnes est déjà dans `fields`.
     // eslint-disable-next-line react-hooks/exhaustive-deps

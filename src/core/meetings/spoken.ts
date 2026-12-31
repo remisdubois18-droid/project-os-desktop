@@ -7,6 +7,7 @@
 import type { MinutesMode } from '../contracts/api/meetings';
 import type { CollectionGap } from '../contracts/api/recordings';
 import { gapSentence, gapSentences, localClock } from '../recordings/collection-gaps';
+import { pushTo } from '../domain/grouping';
 
 export { MINUTES_MODES, type MinutesMode } from '../contracts/api/meetings';
 
@@ -195,7 +196,7 @@ export function classifySpoken(
       else break;
     }
     if (owner === null) loose.push(seg);
-    else groups.set(owner, [...(groups.get(owner) ?? []), seg]);
+    else pushTo(groups, owner, seg);
   }
   const byPoint = new Map<string, string>();
   let characters = 0;

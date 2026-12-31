@@ -20,7 +20,7 @@ import { withOutboundSource } from './pptx-outbound';
 import { readerFor } from './readers';
 import type { Documents } from './on-shares';
 import { exportXlsbValues, XLSB_LIMITS, XLSB_WARNINGS, type XlsbExportResult } from './xlsb';
-import { removeWorkDirectory } from '../../util/files';
+import { removeWorkDirectory, withLeftoverNotice } from '../../util/files';
 import { temporaryFolder } from '../../util/private-dir';
 import { markAiFile } from '../../workspace/ai-mark';
 
@@ -94,19 +94,6 @@ export async function exportOfficeFile(ctx: ModuleContext, d: Documents, p: ApiP
   }
   const w = writeExportFile(target, converter ? markAiFile(session, bytes) : bytes, 'Le document exporté n’a pas pu être écrit à cet emplacement.');
   return { path: w.path, sha256: w.sha256, size: w.size, version: v.version, converter: converter?.title ?? null, replaced: w.replaced };
-}
-
-/**
- * Refus après une conversion dont le dossier de travail est resté : même règle que `runInWorkDirectory` (util/files.ts,
- * où elle n'est pas exportée) — une `PosError` garde son code et ses détails, son message suivi de l'avertissement ;
- * toute autre erreur devient `INTERNAL` (« Erreur interne inattendue », avertissement, code système seul en détail comme
- * à la frontière de l'API, erreur d'origine en `cause` pour le journal du poste).
- */
-function withLeftoverNotice(e: unknown, notice: string): PosError {
-  if (PosError.is(e)) return new PosError(e.code, `${e.message} ${notice}`, e.details);
-  const code = (e as { code?: unknown } | null)?.code;
-  const error = new PosError('INTERNAL', `Erreur interne inattendue. ${notice}`, typeof code === 'string' && code !== '' ? { systemCode: code } : undefined);
-  return Object.assign(error, { cause: e });
 }
 
 /**
