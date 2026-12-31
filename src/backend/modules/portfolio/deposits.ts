@@ -98,7 +98,7 @@ export class ReportDeposits {
       if (!d) continue;
       const now = this.now();
       // Heure de l'ordinateur ramenée en arrière de plus d'un jour : sans cela, plus rien ne partirait avant longtemps.
-      if (d.since.slice(0, 10) > localMinute(now).slice(0, 10)) {
+      if (d.since > `${localMinute(now).slice(0, 10)}T23:59`) {
         this.change(id, d, { since: localMinute(now) });
         continue;
       }
@@ -243,7 +243,7 @@ export class ReportDeposits {
   }
 
   private announce(id: string): void {
-    this.ctx.app.announce([{ entityKind: 'portfolio_report', entityId: id, projectId: null, action: 'depot' }]);
+    this.ctx.app.announce([{ entityKind: 'portfolio_report', entityId: id, projectId: null, action: 'updated' }]);
   }
 }
 
@@ -275,18 +275,18 @@ export const settleDeposits = async (s: WorkspaceSession, hurry: boolean): Promi
 
 /** Service de l'espace ouvert, et son minuteur dans l'application de bureau. */
 export function reportDeposits(ctx: ModuleContext): () => ReportDeposits {
-  const of = (s: WorkspaceSession) => s.service('portfolio.deposits', () => {
-    const deposits = new ReportDeposits(s, ctx);
-    live.set(s, deposits);
+  const of = (session: WorkspaceSession) => session.service('portfolio.deposits', () => {
+    const deposits = new ReportDeposits(session, ctx);
+    live.set(session, deposits);
     return deposits;
   });
   let passing = false;
   ticks.set(ctx.app, async () => {
-    const s = ctx.app.currentSession;
-    if (!s || s.isClosed || passing) return 0;
+    const session = ctx.app.currentSession;
+    if (!session || session.isClosed || passing) return 0;
     passing = true;
     try {
-      return await of(s).pass();
+      return await of(session).pass();
     } finally {
       passing = false;
     }

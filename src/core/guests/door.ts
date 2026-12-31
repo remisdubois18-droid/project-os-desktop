@@ -11,6 +11,7 @@ import { findType } from '../domain/method-model';
 import { isCleanText } from '../domain/project-file';
 import { nameKey } from '../domain/person-name';
 import { foldText } from '../domain/text';
+import { pushTo } from '../domain/grouping';
 import type { GuestsPart } from './config';
 import { DOOR_NOTES, guestFields, isAtDoor, type GuestRow, type GuestsOverview } from './guests';
 
@@ -122,7 +123,7 @@ function listed(sameName: readonly GuestRow[], organisation: string): GuestRow |
 export function planArrivals(def: MethodDefinition, config: GuestsPart, o: GuestsOverview, file: DoorFile, before: ReadonlySet<string>): DoorPlan {
   const byId = new Map(o.guests.map((g) => [g.id, g]));
   const byName = new Map<string, GuestRow[]>();
-  for (const g of o.guests) byName.set(nameKey(g.name), [...(byName.get(nameKey(g.name)) ?? []), g]);
+  for (const g of o.guests) pushTo(byName, nameKey(g.name), g);
   const arrived = new Map<string, DoorArrival>();
   const counts = !!config.companionsField;
   const note = (g: GuestRow, n: number | undefined, by: string[]) =>

@@ -95,7 +95,7 @@ describe('C2 — notice et accord', () => {
     expect(withForm).toContain('data-form="brouillon"');
   });
   it('accord à donner : notice entière et case d’information ; accord en vigueur : plus de case', () => {
-    const notice = { ...DEFAULT_NOTICE, purpose: 'CR', controller: 'Direction', contact: 'p@x.fr' };
+    const notice = { ...DEFAULT_NOTICE, legalBasis: 'Mission d’intérêt public', purpose: 'CR', controller: 'Direction', contact: 'p@x.fr' };
     const todo = renderToStaticMarkup(h(NoticeStepView, { notice, consentInForce: false, informed: false, onInformed: noop, form: null }));
     expect(todo).toContain('Les participants ont reçu l’information ci-dessus');
     expect(todo).toContain('premier geste');

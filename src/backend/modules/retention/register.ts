@@ -5,9 +5,11 @@
  */
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { resolveGuestsConfig } from '../../../core/guests/config';
+import { resolveProcurementConfig } from '../../../core/procurement/config';
 import { hostOfDestination, processingPlaceOf } from '../../../core/providers/catalog';
 import { countBlanks, registerBlocks, type RegisterData, type RegisterFacts } from '../../../core/retention/register';
 import { registerDocxParts } from '../../../core/retention/register-docx';
+import { resolveSitelogConfig } from '../../../core/sitelog';
 import { resolveStakeholdersConfig } from '../../../core/stakeholders/config';
 import { resolveTrainingConfig } from '../../../core/training/config';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
@@ -17,7 +19,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import type { ModuleContext } from '../types';
 import { hasAbsence } from '../workcal/read';
 
-/** Présence d'une donnée, projets clos compris : la fiche dit ce qui est gardé. */
+/** Présence d'une donnée, projets clos et corbeille compris (D-1521) : la fiche dit ce qui est gardé. */
 const PRESENT: Partial<Record<RegisterData, string>> = {
   times: 'SELECT 1 FROM timesheets_entries',
   skills: 'SELECT 1 FROM people_skills',
@@ -25,6 +27,7 @@ const PRESENT: Partial<Record<RegisterData, string>> = {
   participants: 'SELECT 1 FROM meeting_participants',
   recordings: 'SELECT 1 FROM recordings',
   suppliers: 'SELECT 1 FROM suppliers_cards',
+  requesters: "SELECT 1 FROM portfolio_requests WHERE requester <> '' OR sponsor <> ''",
   answers: 'SELECT 1 FROM form_receipts UNION ALL SELECT 1 FROM survey_responses',
   sends: 'SELECT 1 FROM connector_mail_sends UNION ALL SELECT 1 FROM connector_m365_sends',
   assistant: 'SELECT 1 FROM provider_answers WHERE deleted_at IS NULL',
@@ -34,8 +37,7 @@ function dataOf(s: WorkspaceSession): Record<RegisterData, boolean> {
   const has = (sql: string) => s.db.get(`SELECT 1 AS x FROM (${sql}) LIMIT 1`) !== undefined;
   const found = new Set<RegisterData>();
   for (const r of s.db.all<{ key: string; version: string; types: string }>(
-    `SELECT p.method_key AS key, p.method_version AS version, json_group_array(DISTINCT i.type_key) AS types FROM projects p JOIN items i ON i.project_id = p.id
-     WHERE p.deleted_at IS NULL AND i.deleted_at IS NULL GROUP BY 1, 2`,
+    `SELECT p.method_key AS key, p.method_version AS version, json_group_array(DISTINCT i.type_key) AS types FROM projects p JOIN items i ON i.project_id = p.id GROUP BY 1, 2`,
   )) {
     let def;
     try {
@@ -48,11 +50,14 @@ function dataOf(s: WorkspaceSession): Record<RegisterData, boolean> {
     add(resolveGuestsConfig(def).config?.guests?.typeKey, 'guests');
     add(resolveTrainingConfig(def).config?.registrations.typeKey, 'trainees');
     for (const t of resolveStakeholdersConfig(def).config?.types ?? []) add(t.typeKey, 'stakeholders');
+    for (const t of resolveProcurementConfig(def).config?.suppliers ?? []) add(t.typeKey, 'suppliers');
+    const siteLog = resolveSitelogConfig(def).config;
+    if (siteLog?.incidentsField) add(siteLog.typeKey, 'siteLog');
   }
   const present = (k: RegisterData) => found.has(k) || (PRESENT[k] !== undefined && has(PRESENT[k]));
   return {
     times: present('times'), skills: present('skills'), rates: present('rates'), absences: hasAbsence(s.db), participants: present('participants'), recordings: present('recordings'),
-    stakeholders: present('stakeholders'), suppliers: present('suppliers'), guests: present('guests'), trainees: present('trainees'), answers: present('answers'), sends: present('sends'), assistant: present('assistant'),
+    stakeholders: present('stakeholders'), suppliers: present('suppliers'), guests: present('guests'), trainees: present('trainees'), siteLog: present('siteLog'), requesters: present('requesters'), answers: present('answers'), sends: present('sends'), assistant: present('assistant'),
   };
 }
 

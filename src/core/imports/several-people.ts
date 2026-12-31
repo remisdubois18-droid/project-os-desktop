@@ -361,7 +361,7 @@ export function assignShares(rows: SharedRow[], def: MethodDefinition, typeKey: 
       if (!shares) {
         const list = type.fields.find((f) => f.type === 'people' && !f.formula);
         warn(`${others(people.slice(1).map((p) => p.name))} « ${field.label} » n’a qu’une personne.${list ? ` Pour garder tous les noms, reliez la colonne à « ${list.label} ».` : ''}`);
-      } else if (rules?.refused) warn(`${others(people.slice(1).map((p) => p.name))} Vous n’avez pas le droit de partager la charge dans ce projet.`);
+      } else if (rules?.refused) warn(`${others(people.slice(1).map((p) => p.name))} Votre accès à ce projet ne permet pas de partager la charge.`);
       else {
         if (wanted.left.length) warn(`${others(wanted.left)} Aucun travail n’y est prévu à ${wanted.left.length > 1 ? 'ces noms' : 'ce nom'}.`);
         if (wanted.over.length) warn(`${others(wanted.over)} Une charge se partage entre ${ASSIGNMENT_PARTS_MAX + 1} personnes au plus.`);

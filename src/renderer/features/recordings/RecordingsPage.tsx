@@ -26,7 +26,7 @@ import { plural } from '../../components/text';
 import { DATA_KIND_LABELS, type DataKind } from '../../../core/providers/consent';
 import { gapSentences } from '../../../core/recordings/collection-gaps';
 import { formatDateFr } from '../../../core/domain/dates';
-import { NOTICE_FIELD_LABELS, noticeToReview } from '../../../core/recordings/notice-default';
+import { LEGAL_BASES, NOTICE_FIELD_LABELS, noticeToReview } from '../../../core/recordings/notice-default';
 import { RECORDING_NOTES, RETENTION_DEFAULT_DAYS, RETENTION_WITHOUT_MINUTES, noticeDurationSentence, retentionChoicePending, retentionDueSentence } from '../../../core/recordings/retention';
 import { ErasedCopiesNotice } from '../../components/erased-copies';
 import { RetentionFirstChoice } from './RetentionFirstChoice';
@@ -51,7 +51,9 @@ const RETENTION_TITLES: Record<RetentionKind, string> = { audio: 'Audio des enre
 export function NoticeForm({ notice, draft, duration, onSaved }: { notice: RecordingNotice | null; draft?: RecordingNotice | undefined; duration?: string | undefined; onSaved: () => void }) {
   const uid = useId();
   const [n, setN] = useState<RecordingNotice>((notice && noticeToReview(notice)) ?? draft ?? { purpose: '', controller: '', recipients: '', contact: '', other: '' });
-  const todo = placeholdersSentence(n);
+  // D-1523 : la base légale est à choisir ; vidée, elle l'est encore. Les phrases proposées restent là tant qu'aucune n'a été réécrite.
+  const basis = n.legalBasis?.trim() || DEFAULT_NOTICE.legalBasis!;
+  const todo = placeholdersSentence({ ...n, legalBasis: basis });
   const { busy, error, run } = useRunner();
   const field = (key: keyof RecordingNotice, label: string, rows = 2, hint?: string) => (
     <FormField label={label} htmlFor={`${uid}-${key}`} hint={hint}>
@@ -64,7 +66,24 @@ export function NoticeForm({ notice, draft, duration, onSaved }: { notice: Recor
       <p className="muted small">Rédigée par votre organisation (Project OS ne fournit aucun texte juridique) ; affichée avant chaque accord d’enregistrement.</p>
       <ErrorBanner error={error} />
       {field('purpose', 'Finalité')}
-      {field('legalBasis', NOTICE_FIELD_LABELS.legalBasis, 2, 'À vérifier avec votre délégué à la protection des données. Ce peut être aussi une mission d’intérêt public ou un intérêt légitime.')}
+      {field('legalBasis', NOTICE_FIELD_LABELS.legalBasis, 2, 'À vérifier avec votre délégué à la protection des données. Entre une personne et son employeur ou son administration, l’accord est fragile : il doit pouvoir être refusé sans conséquence.')}
+      {(basis === DEFAULT_NOTICE.legalBasis || LEGAL_BASES.some((b) => b.text === basis)) && (
+        <div className="recordings-actions" role="group" aria-label="Choisir la base légale">
+          {LEGAL_BASES.map((b) => (
+            <Button
+              key={b.label}
+              size="sm"
+              aria-pressed={basis === b.text}
+              onClick={() => {
+                setN({ ...n, legalBasis: b.text });
+                document.getElementById(`${uid}-legalBasis`)?.focus();
+              }}
+            >
+              {b.label}
+            </Button>
+          ))}
+        </div>
+      )}
       {field('controller', 'Responsable', 1)}
       {field('recipients', 'Destinataires (dont un moteur de transcription externe, s’il est utilisé)')}
       {duration && (

@@ -46,10 +46,14 @@ Gardez les lignes qui vous concernent.
 | Contacts des fournisseurs | Nom, téléphone, courriel, adresse, notes |
 | Invités à un événement | Nom, organisation, courriel, accompagnants, réponse et venue |
 | Personnes inscrites à une formation | Nom, session, présence, [courriel de convocation] |
+| Personnes citées dans un journal de chantier | [Incidents notés, dont les accidents et les vols, et photos] |
+| Demandeurs et commanditaires du portefeuille | Nom, service, demande et suite donnée |
 | Personnes qui répondent à un formulaire ou à un sondage | Nom s’il est demandé, réponses, fichiers joints |
 | Personnes qui utilisent Project OS | Nom, et ce qu’elles ont fait et quand, dans le Journal |
 
 **Données sensibles** : aucune n’est demandée. Un texte libre peut en contenir, sur la santé par exemple : demandez à chacun de ne pas en écrire.
+
+Une exception : le journal de chantier demande les incidents. Un accident touche à la santé, un vol à une infraction. Notez le fait et la suite donnée, sans le nom ni la blessure d’une personne.
 
 ### Qui peut lire les données
 
@@ -154,13 +158,15 @@ répondez oui à deux de ces questions :
 Project OS vous propose cette information dans la réunion, sous **Prévenir les participants** : voir le
 [chapitre 9](09-reunions-enregistrements.md#prévenir-les-participants-et-donner-laccord). Ce texte plus court se lit au début de la réunion ou se joint à l’invitation.
 
-> Cette réunion est enregistrée par [service, organisation] pour [rédiger le compte rendu]. Base légale : [votre accord].
+> Cette réunion est enregistrée par [service, organisation] pour [rédiger le compte rendu]. Base légale : [mission d’intérêt public, intérêt légitime ou votre accord].
 >
 > Le son [et sa transcription] est lu par [animateur, membres du projet]. Il est gardé, chiffré, sur l’ordinateur de [fonction], [durée, par exemple 6 mois après le compte rendu, ou après la réunion s’il n’y en a pas], puis effacé. [Il est envoyé à [service, pays] pour être transcrit.]
 >
 > Vous pouvez refuser d’être enregistré, ou retirer votre accord à tout moment. L’enregistrement en cours s’arrête alors, et rien n’en est gardé. Pour un enregistrement déjà terminé, demandez sa suppression.
 >
 > Vous pouvez consulter ce qui vous concerne, en recevoir une copie, le faire corriger ou effacer, en limiter l’usage ou vous y opposer. Écrivez à [contact du délégué]. Vous pouvez aussi adresser une réclamation à la CNIL (cnil.fr).
+
+La base légale se choisit avec le délégué. Entre une personne et son employeur ou son administration, l’accord est fragile : il doit pouvoir être refusé sans conséquence. Project OS demande l’accord avant chaque enregistrement, quelle que soit la base choisie.
 
 ## Répondre à une personne
 

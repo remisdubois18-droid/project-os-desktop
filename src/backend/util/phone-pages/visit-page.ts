@@ -13,6 +13,9 @@ import { VISIT_STYLE } from './visit-style';
 const words = (name: string, label: string, list: string): string =>
   `<div class="field"><label class="label">${label}<input type="text" data-name="${name}" list="${list}" maxlength="${FIELD_WORDS_MAX}" autocomplete="off"></label></div>`;
 
+/** D-1522 : supprimer le fichier n'efface pas ce que le navigateur du téléphone a gardé. */
+const ERASE = ' Ensuite, revenez à vos notes et ouvrez «&nbsp;Reprendre ou effacer&nbsp;»&nbsp;: touchez «&nbsp;Tout effacer&nbsp;», puis supprimez les fichiers.';
+
 /** `pageId` : propre à chaque page d'une visite nouvelle, pour que deux visites ne se mélangent pas dans le même navigateur. */
 export function visitPage(s: FieldSheet, pageId: string): string {
   const { visit, asks } = s;
@@ -47,6 +50,6 @@ ${asks.reservePhotos ? pickers('de cette réserve') : ''}</div>`,
 ${datalist('companies', s.companies)}`,
     tab: 'Réserves et visites',
     joined: visit ? '' : ' si l’objet de la visite est le même',
-    next: visit ? '' : ' Pour une autre visite, touchez d’abord «&nbsp;Tout effacer&nbsp;».',
+    next: visit ? ERASE : `${ERASE} Pour une autre visite, touchez d’abord «&nbsp;Tout effacer&nbsp;».`,
   });
 }

@@ -62,3 +62,34 @@ it('espace vide, puis rempli : la fiche suit les données et les réglages', asy
   expect(await app.call('retention.exportRegister', { targetPath: after.path, overwrite: true })).toMatchObject({ replaced: true });
   await expect(app.call('retention.exportRegister', { targetPath: join(env.workspacesDir, 'ws', 'fiche.docx') })).rejects.toMatchObject({ code: 'VALIDATION' });
 });
+
+it('D-1521 : corbeille, fournisseur d’un projet, journal de chantier et demandeur sont dits, sans aucun nom', async () => {
+  const projectWith = async (key: string, name: string) => {
+    await app.call('methods.importDefinition', { definition: METHOD_LIBRARY.filter((e) => e.definition.key === key).at(-1)!.definition });
+    return (await app.call('projects.create', { name, methodKey: key })).id;
+  };
+  const LINES = ['Invités à un événement', 'Contacts des fournisseurs', 'Personnes citées dans un journal de chantier', 'Demandeurs et commanditaires du portefeuille'];
+  const party = await projectWith('pret.evenement', 'Fête');
+  const guest = await app.call('items.create', { projectId: party, typeKey: 'invite', title: 'Invité', fields: { nom: 'Quetzal Dupont' } });
+  await app.call('items.delete', { id: guest.id, rev: guest.rev });
+  const early = (await write('tôt')).text;
+  expect(early).toContain(LINES[0]);
+  for (const absent of LINES.slice(1)) expect(early).not.toContain(absent);
+  expect(early).toContain('aucune n’est demandée');
+
+  const works = await projectWith('pret.travaux', 'Halle');
+  await app.call('items.create', { projectId: works, typeKey: 'fournisseur', title: 'Société Q', fields: {} });
+  await app.call('items.create', { projectId: works, typeKey: 'journee_chantier', title: 'Journée', fields: { jour: '2031-02-03', incidents: 'Chute sans gravité' } });
+  await app.call('portfolio.createRequest', { title: 'Refaire la toiture', requester: 'Quentin Exemple' });
+  const late = (await write('tard')).text;
+  for (const said of LINES) expect(late).toContain(said);
+  expect(late).not.toContain('aucune n’est demandée');
+  for (const name of ['Quetzal', 'Société Q', 'Quentin', 'Chute', 'toiture', 'Halle']) expect(late).not.toContain(name);
+
+  // Effacé pour de bon, l'invité ne fait plus sa ligne ; un projet à la corbeille compte encore.
+  await app.call('trash.purge', { projectId: party, targets: [{ kind: 'item', id: guest.id }] });
+  await app.call('projects.delete', { id: works, rev: (await app.call('projects.get', { id: works })).project.rev });
+  const end = (await write('fin')).text;
+  expect(end).not.toContain(LINES[0]);
+  for (const said of LINES.slice(1)) expect(end).toContain(said);
+});

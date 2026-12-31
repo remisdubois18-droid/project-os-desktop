@@ -5,7 +5,7 @@
 import { useId, useRef, useState } from 'react';
 import type { FieldValues, Item } from '../../../core/contracts/entities';
 import type { FieldDef, ObjectTypeDef } from '../../../core/contracts/method';
-import { CREW_COMPANY_CHARS, CREW_LINES_MAX, DAY_TO_COME, LOW_ABOVE_HIGH, crewFrom, readCrew, companyKey, siteDayTitle, writeCrew, type CrewDraft, type SiteDay, type SitelogConfig, type SitelogField } from '../../../core/sitelog';
+import { CREW_COMPANY_CHARS, CREW_LINES_MAX, DAY_TO_COME, INCIDENTS_ADVICE, LOW_ABOVE_HIGH, crewFrom, readCrew, companyKey, siteDayTitle, writeCrew, type CrewDraft, type SiteDay, type SitelogConfig, type SitelogField } from '../../../core/sitelog';
 import { isIsoDate } from '../../../core/domain/dates';
 import { startValue } from '../../../core/domain/fields';
 import { MIN_DATE } from '../../../core/domain/workdays';
@@ -24,6 +24,8 @@ export interface DayTyped {
   values: Record<string, string>;
   rows: CrewDraft[];
 }
+/** D-1521 : un accident touche à la santé, un vol à une infraction. Le conseil vient de l'écran : il vaut pour les méthodes déjà en service. */
+const hintOf = (key: SitelogField, described: string | undefined) => (key === 'incidentsField' ? [described, INCIDENTS_ADVICE].filter(Boolean).join(' ') : described);
 const filled = (rows: readonly CrewDraft[]) => rows.filter((r) => r.company.trim() || r.people.trim());
 
 export function DayDialog({ projectId, type, config, item, date, days, companies, today, typed, onOther, onClose }: { projectId: string; type: ObjectTypeDef; config: SitelogConfig; /** Journée lue à l'ouverture ; `null` : une nouvelle. */ item: Item | null; date: string; days: readonly SiteDay[]; /** Entreprises proposées. */ companies: readonly string[]; today: string; typed: DayTyped | undefined; /** Ouvre la journée déjà notée à cette date, avec ce qui vient d'être écrit. */ onOther: (id: string, typed: DayTyped) => void; onClose: (saved: boolean) => void }) {
@@ -98,7 +100,7 @@ export function DayDialog({ projectId, type, config, item, date, days, companies
     if (!f) return null;
     const common = { id: `${id}-${key}`, value: values[key], disabled: busy };
     return (
-      <FormField key={key} label={f.label} htmlFor={common.id} required={f.required} hint={f.type === 'longtext' ? f.description : undefined}>
+      <FormField key={key} label={f.label} htmlFor={common.id} required={f.required} hint={f.type === 'longtext' ? hintOf(key, f.description) : undefined}>
         {f.type === 'enum' ? (
           <select {...common} onChange={(e) => set(key, e.target.value)}>
             <option value="">Non noté</option>

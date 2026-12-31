@@ -69,7 +69,7 @@ ${asks.companions ? `<div class="field"><label class="label" for="new-count">Per
 <p>Les arrivées sont dans ce fichier, rangé avec les téléchargements du téléphone :</p>
 <p class="file" id="file-name"></p>
 <p>Copiez-le sur votre ordinateur, par câble ou par message. Dans Project OS, ouvrez «&nbsp;Invités et programme&nbsp;», «&nbsp;Accueil&nbsp;», puis «&nbsp;Accueil au téléphone…&nbsp;».</p>
-<p class="help">Cette page porte les noms des invités. Une fois les arrivées reprises, touchez «&nbsp;Tout effacer&nbsp;» et supprimez le fichier du téléphone.</p>
+<p class="help">Cette page porte les noms des invités. Une fois les arrivées reprises, revenez à l’accueil et ouvrez «&nbsp;Reprendre ou effacer&nbsp;»&nbsp;: touchez «&nbsp;Tout effacer&nbsp;», puis supprimez les fichiers du téléphone.</p>
 <p class="actions"><button type="button" class="primary" id="share" hidden>Envoyer le fichier</button> <button type="button" id="again">Enregistrer à nouveau</button> <button type="button" id="back">Continuer l’accueil</button></p>
 </section>
 <template id="guest"><li class="guest"><span class="who"><span class="text"><strong></strong><span class="small about"></span></span></span>${asks.companions ? number('class="count"', 0, 'Accompagnants') : ''}<button type="button" class="quiet remove" data-armed="Toucher encore">Retirer</button></li></template>

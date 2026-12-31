@@ -9,6 +9,7 @@ import { isSettled, SITE_NOTES_EXTENSION, type PlannedDay } from '../../../core/
 import { call } from '../../api/client';
 import { formatDate, weekdayOf } from '../../components/dates';
 import { PhoneHowTo } from '../../components/PhoneHowTo';
+import { PHONE_ERASE } from '../../components/phone-erase';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
@@ -172,7 +173,7 @@ function Done({ done, onClose }: { done: SiteNotesImported; onClose: () => void 
           <Lines title="À vérifier : le projet dit autre chose que le téléphone, et n’a pas été changé." lines={done.toReport} />
         </div>
       )}
-      {done.failed.length === 0 && <p className="small muted">Continuez sur la même page demain, ou touchez « Tout effacer » sur le téléphone pour repartir de zéro.</p>}
+      {done.failed.length === 0 && <p className="small muted">Continuez sur la même page demain. Une fois le chantier fini : {PHONE_ERASE.charAt(0).toLowerCase() + PHONE_ERASE.slice(1)}</p>}
     </Modal>
   );
 }

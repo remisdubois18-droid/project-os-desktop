@@ -8,6 +8,7 @@ import type { ArrivalsPreview } from '../../../core/contracts/api/guests';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { DOOR_EXTENSION } from '../../../core/guests';
 import { call } from '../../api/client';
+import { PHONE_ERASE } from '../../components/phone-erase';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
@@ -29,7 +30,7 @@ export function DoorDialog({ projectId, projectName, onClose }: { projectId: str
           {done.added.length > 0 && `, ${plural(done.added.length, 'invité ajouté', 'invités ajoutés')} (${done.added.join(', ')})`}
           {done.corrected > 0 && `, accompagnants corrigés pour ${plural(done.corrected, 'invité', 'invités')}`}.
         </p>
-        <p className="small muted">Pensez à effacer la page du téléphone : elle porte les noms des invités.</p>
+        <p className="small muted">La page porte les noms des invités. {PHONE_ERASE}</p>
       </Modal>
     );
   }
@@ -73,7 +74,8 @@ function Prepare({ projectId, projectName, onRead, onClose }: { projectId: strin
             <li>Android : dans « Fichiers », touchez longuement le fichier, puis « Ouvrir avec » et « Chrome ».</li>
             <li>iPhone : partagez le fichier, puis choisissez « Microsoft Edge » (application gratuite). Safari ne sait pas ouvrir ce genre de page.</li>
           </ul>
-          <p>La page n’est pas protégée : toute personne qui l’a peut lire les noms et les organisations des invités. Elle ne porte pas leurs adresses. Supprimez-la du téléphone après l’événement.</p>
+          <p>La page n’est pas protégée : toute personne qui l’a peut lire les noms et les organisations des invités. Elle ne porte pas leurs adresses.</p>
+          <p>Une fois les arrivées notées ici : {PHONE_ERASE.charAt(0).toLowerCase() + PHONE_ERASE.slice(1)}</p>
         </details>
       </section>
       <section className="guests-door" aria-labelledby={`${id}-back`}>

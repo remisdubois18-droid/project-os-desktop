@@ -16,7 +16,7 @@ const LEFT_SHOWN = 5;
 function Preview({ config, lines }: { config: GuestsPart; lines: readonly GuestLine[] }) {
   return (
     <div className="table-wrap guests-preview" tabIndex={0} role="region" aria-label="Personnes à ajouter">
-      <table className="table guests-table">
+      <table className="table guests-table" aria-label="Personnes à ajouter">
         <thead>
           <tr>
             <th scope="col">Nom</th>

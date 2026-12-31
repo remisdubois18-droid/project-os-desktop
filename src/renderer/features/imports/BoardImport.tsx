@@ -8,6 +8,7 @@ import type { ImportBatchDetail } from '../../../core/contracts/api/imports';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { exceptProjectContent } from '../../api/refresh';
+import { dayAndMonth } from '../../components/dates';
 import { useLockGuard } from '../../components/leave-guard';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
@@ -418,7 +419,7 @@ function readAs(raw: string, order: 'dmy' | 'mdy'): string {
   const [a = 0, b = 0] = raw.split(/[/.-]/).map(Number);
   const [day, month] = order === 'dmy' ? [a, b] : [b, a];
   if (month < 1 || month > 12 || day < 1 || day > 31) return 'une date impossible';
-  return new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2028, month - 1, day)));
+  return dayAndMonth(month, day);
 }
 
 /** Choix déjà fait pour ce nom ; un nom venu du fichier peut être n'importe quel mot. */

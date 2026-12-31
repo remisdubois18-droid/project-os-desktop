@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { DEFAULT_NOTICE } from '../../src/core/recordings/notice-default';
+import { DEFAULT_NOTICE, LEGAL_BASES } from '../../src/core/recordings/notice-default';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const OLD = { purpose: 'Rédiger le compte rendu', controller: 'Odalric Vaudémont', recipients: 'Membres du comité', contact: 'projet@exemple.invalid', other: '' };
@@ -28,15 +28,15 @@ const kept = () => app.requireSession().db.all<{ notice: string }>('SELECT notic
 
 describe('notice aux participants (D-1247)', () => {
   it('la durée suit la règle réglée ; l’accord garde la phrase lue ce jour-là', async () => {
-    await app.call('recordings.setNotice', { notice: { ...DEFAULT_NOTICE, purpose: 'Compte rendu', controller: 'Direction', contact: 'projet@exemple.invalid' } });
+    await app.call('recordings.setNotice', { notice: { ...DEFAULT_NOTICE, legalBasis: LEGAL_BASES[1]!.text, purpose: 'Compte rendu', controller: 'Direction', contact: 'projet@exemple.invalid' } });
     for (const kind of ['audio', 'transcript'] as const) await app.call('recordings.setRetention', { kind, days: 90, justification: 'Essai' });
     expect((await app.call('recordings.meeting', { meetingId })).noticeDuration).toMatch(/^Le son et le texte sont gardés 90 jours après le compte rendu, puis effacés/);
     const after = await app.call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: true });
-    expect(after.notice).toMatchObject({ legalBasis: DEFAULT_NOTICE.legalBasis, rights: DEFAULT_NOTICE.rights });
+    expect(after.notice).toMatchObject({ legalBasis: LEGAL_BASES[1]!.text, rights: DEFAULT_NOTICE.rights });
     await app.call('recordings.setRetention', { kind: 'audio', days: 30, justification: 'Essai' });
     expect((await app.call('recordings.meeting', { meetingId })).noticeDuration).toMatch(/^Le son est gardé 30 jours.*Le texte est gardé 90 jours/);
     expect(kept()).toHaveLength(1);
-    expect(kept()[0]).toMatchObject({ legalBasis: DEFAULT_NOTICE.legalBasis, duration: expect.stringContaining('90 jours') });
+    expect(kept()[0]).toMatchObject({ legalBasis: LEGAL_BASES[1]!.text, duration: expect.stringContaining('90 jours') });
   });
 
   it('une notice enregistrée avant reste lisible et suffit encore à un accord', async () => {
