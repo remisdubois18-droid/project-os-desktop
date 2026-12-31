@@ -334,6 +334,44 @@ export class ChecklistService {
     });
   }
 
+  /**
+   * Reprise d'un tableau (D-1530) : listes entières posées d'un coup, avec leurs cases déjà cochées, confiées ou datées. Mêmes gardes que
+   * les gestes un par un ; le Journal garde une ligne par liste, avec le texte de ses cases.
+   */
+  takeLists(itemId: string, lists: readonly { title: string; entries: readonly { text: string; done: boolean; assignee: string | null; due: string | null }[] }[]): void {
+    this.s.tx(() => {
+      const a = this.writable(itemId);
+      const n = (table: 'checklist_lists' | 'checklist_items'): number => Number(this.s.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table} WHERE item_id = ?`, itemId)!.n);
+      if (n('checklist_lists') + lists.length > CHECKLIST_MAX_LISTS) throw new PosError('VALIDATION', `Un élément porte au plus ${CHECKLIST_MAX_LISTS} listes.`);
+      if (n('checklist_items') + lists.reduce((t, l) => t + l.entries.length, 0) > CHECKLIST_MAX_ENTRIES) throw new PosError('VALIDATION', `Un élément porte au plus ${CHECKLIST_MAX_ENTRIES} cases.`);
+      const now = this.s.now();
+      const who = this.s.actor.name;
+      for (const l of lists) {
+        const title = this.checkedTitle(l.title);
+        const listId = this.s.newEntityId();
+        this.s.db.run(
+          `INSERT INTO checklist_lists (id, item_id, project_id, position, title, created_at, created_by, updated_at, updated_by)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          listId, itemId, a.project.id, APPEND_POSITION, title, now, who, now, who,
+        );
+        for (const e of l.entries) {
+          const text = e.text.trim();
+          if (isBlankText(text)) throw new PosError('VALIDATION', 'Le texte de la case est obligatoire.');
+          const assignee = this.settledAssignee(e.assignee, null);
+          const due = normalizeDueOn(e.due);
+          if (!due.ok) throw new PosError('VALIDATION', due.message);
+          this.s.db.run(
+            `INSERT INTO checklist_items (id, item_id, project_id, list_id, position, text, done, done_at, done_by, assignee, due_on, details_at, created_at, created_by, updated_at, updated_by)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            this.s.newEntityId(), itemId, a.project.id, listId, APPEND_POSITION, text, e.done ? 1 : 0, e.done ? now : null, e.done ? who : null,
+            assignee, due.value, assignee !== null || due.value !== null ? now : null, now, who, now, who,
+          );
+        }
+        this.record(a, 'listAdded', `Liste ajoutée sur ${a.item.ref}`, listId, { [TITLE_AFTER]: title, 'Cases': l.entries.map((e) => `${e.done ? '[x]' : '[ ]'} ${e.text.trim()}`).join('\n') });
+      }
+    });
+  }
+
   renameList(id: string, rawTitle: string): Checklist {
     return this.s.tx(() => {
       const list = this.listRow(id);
@@ -376,27 +414,30 @@ export class ChecklistService {
     });
   }
 
+  /** D-328 : le responsable d'une case est une fiche de la liste des personnes (comme un champ « personne », D-319) ; une valeur inchangée ne bloque rien. */
+  private settledAssignee(raw: string | null, kept: string | null): string | null {
+    const refuse = (message: string) => new PosError('VALIDATION', message, [{ path: 'assignee', message }]);
+    const checked = normalizeAssignee(raw, { kept });
+    if (!checked.ok) throw refuse(checked.message);
+    if (checked.value === null || checked.value === kept) return checked.value;
+    const settled = settlePersonName(this.s.service<PeopleRegistry>(PEOPLE_REGISTRY_SERVICE, () => NO_PEOPLE_REGISTRY), checked.value, 'Responsable de la case');
+    if (!settled.ok) throw refuse(settled.message);
+    return settled.name;
+  }
+
   /** Responsable et échéance d'une case : **valeurs absolues** (jamais « basculer »), `null` pour effacer. */
   setDetails(id: string, rawAssignee: string | null, rawDue: string | null): Checklist {
     return this.s.tx(() => {
       const row = this.row(id);
       const a = this.writable(row.item_id);
-      const checked = normalizeAssignee(rawAssignee, { kept: row.assignee ?? null });
-      if (!checked.ok) throw new PosError('VALIDATION', checked.message, [{ path: 'assignee', message: checked.message }]);
-      // D-328 : le responsable d'une case est une fiche de la liste des personnes (comme un champ « personne », D-319) ; une valeur inchangée ne bloque rien.
-      let who = checked;
-      if (checked.value !== null && checked.value !== (row.assignee ?? null)) {
-        const settled = settlePersonName(this.s.service<PeopleRegistry>(PEOPLE_REGISTRY_SERVICE, () => NO_PEOPLE_REGISTRY), checked.value, 'Responsable de la case');
-        if (!settled.ok) throw new PosError('VALIDATION', settled.message, [{ path: 'assignee', message: settled.message }]);
-        who = { ok: true, value: settled.name };
-      }
+      const assignee = this.settledAssignee(rawAssignee, row.assignee ?? null);
       const due = normalizeDueOn(rawDue);
       if (!due.ok) throw new PosError('VALIDATION', due.message, [{ path: 'dueOn', message: due.message }]);
-      const assigneeChanged = who.value !== (row.assignee ?? null);
+      const assigneeChanged = assignee !== (row.assignee ?? null);
       const dueChanged = due.value !== (row.due_on ?? null);
       if (!assigneeChanged && !dueChanged) return this.build(row.item_id);
       const at = this.s.now();
-      this.s.db.run('UPDATE checklist_items SET assignee = ?, due_on = ?, details_at = ?, updated_at = ?, updated_by = ? WHERE id = ?', who.value, due.value, at, at, this.s.actor.name, id);
+      this.s.db.run('UPDATE checklist_items SET assignee = ?, due_on = ?, details_at = ?, updated_at = ?, updated_by = ? WHERE id = ?', assignee, due.value, at, at, this.s.actor.name, id);
       const summary =
         assigneeChanged && dueChanged
           ? `Responsable et échéance de case changés sur ${a.item.ref}`
@@ -404,7 +445,7 @@ export class ChecklistService {
             ? `Responsable de case changé sur ${a.item.ref}`
             : `Échéance de case changée sur ${a.item.ref}`;
       this.record(a, 'detailsSet', summary, id, {
-        ...(assigneeChanged ? { 'Responsable avant': row.assignee ?? '', 'Responsable après': who.value ?? '' } : {}),
+        ...(assigneeChanged ? { 'Responsable avant': row.assignee ?? '', 'Responsable après': assignee ?? '' } : {}),
         ...(dueChanged ? { 'Échéance avant': row.due_on ?? '', 'Échéance après': due.value ?? '' } : {}),
       });
       return this.build(row.item_id);
