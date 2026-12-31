@@ -16,6 +16,8 @@ export const ANCHOR_TARGET_CLASS = 'anchor-target';
 export const PROJECT_ARCHIVE_ANCHOR = 'archive-du-projet';
 /** Carte « Version de la méthode » de la Fiche projet. */
 export const METHOD_VERSION_ANCHOR = 'version-de-la-methode';
+/** D-1511 : la section « À replanifier » de la rubrique « Temps », ouverte dépliée par un lien de « Charge » ou de « Charge partagée ». */
+export const REPLAN_ANCHOR = 'a-replanifier';
 
 /** Élément de l'écran qui porte ce repère (comparaison exacte, sans sélecteur construit à partir du repère). */
 export function findAnchor(root: ParentNode, anchor: string): HTMLElement | null {

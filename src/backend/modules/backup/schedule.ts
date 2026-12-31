@@ -137,9 +137,9 @@ export const MISSED_AFTER_MS = 2 * SCHEDULE_TICK_MS;
 export const DEFAULT_RHYTHM: ScheduleRhythm = { kind: 'weekly', day: 5, time: '12:00' };
 
 const STATUS_MESSAGES: Record<Exclude<ScheduleStatus, 'off' | 'ready'>, string> = {
-  'vault-locked': 'Le coffre du poste est verrouillé : déverrouillez-le (« Coffre à mots de passe »). Aucune sauvegarde programmée n’est faite tant qu’il l’est ; elle reprend dès son déverrouillage.',
+  'vault-locked': 'Le coffre du poste est verrouillé : déverrouillez-le (« Protection et mots de passe »). Aucune sauvegarde programmée n’est faite tant qu’il l’est ; elle reprend dès son déverrouillage.',
   'vault-unusable':
-    'Le mot de passe de la sauvegarde programmée ne peut pas être gardé ni relu : aucun coffre chiffré n’est utilisable sur ce poste (ou le stockage en clair a été accepté). Ouvrez « Coffre à mots de passe », créez ou déclarez un coffre chiffré, puis refaites le réglage.',
+    'Le mot de passe de la sauvegarde programmée ne peut pas être gardé ni relu : aucun coffre chiffré n’est utilisable sur ce poste (ou le stockage en clair a été accepté). Ouvrez « Protection et mots de passe », créez ou déclarez un coffre chiffré, puis refaites le réglage.',
   'other-host': 'Ce réglage a été fait sur un autre poste : il ne sauvegarde pas ici. Refaites le réglage sur ce PC.',
   moved: 'L’Espace de travail n’est plus dans le dossier où la sauvegarde avait été réglée (déplacé ou copié) : refaites le réglage.',
   unreadable: 'Le réglage de la sauvegarde programmée est illisible (une copie est gardée à côté) : refaites-le.',

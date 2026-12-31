@@ -87,7 +87,7 @@ function NewPasswordDialog({ usedMark, validMark, onDone }: { usedMark: string |
     call('workspace.recoverySetPassword', { password })
       .then(() => {
         if (usedMark === validMark) toast.success('Nouveau mot de passe choisi. Votre clé de secours reste valable : remettez-la en lieu sûr.');
-        else toast.info(`Nouveau mot de passe choisi. La feuille ${usedMark ?? ''} est périmée : détruisez-la. ${validMark ? `La bonne est la feuille ${validMark}.` : 'Vous pouvez en créer une dans Paramètres, « Coffre à mots de passe ».'}`);
+        else toast.info(`Nouveau mot de passe choisi. La feuille ${usedMark ?? ''} est périmée : détruisez-la. ${validMark ? `La bonne est la feuille ${validMark}.` : 'Vous pouvez en créer une dans Paramètres, « Protection et mots de passe ».'}`);
         onDone();
       })
       .catch((err: unknown) => setFailure(toApiError(err).message))

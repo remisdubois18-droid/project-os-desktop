@@ -199,7 +199,7 @@ Le menu du projet est décrit au [chapitre 4](04-projets-vues.md).
 
 | Groupe | Rubriques | Pour en savoir plus |
 |---|---|---|
-| **Application** | **Sauvegarde et restauration**, **Apparence**, **Mes jours de travail**, **Raccourci d’ajout**, **Coffre à mots de passe**, **Mises à jour** | [2](02-espace-sauvegarde.md), [13](13-jours-de-travail.md), [21](21-ma-journee-rappels.md#ajouter-une-tâche-depuis-un-autre-logiciel) |
+| **Application** | **Sauvegarde et restauration**, **Apparence**, **Mes jours de travail**, **Raccourci d’ajout**, **Protection et mots de passe**, **Mises à jour** | [2](02-espace-sauvegarde.md), [13](13-jours-de-travail.md), [21](21-ma-journee-rappels.md#ajouter-une-tâche-depuis-un-autre-logiciel) |
 | **Services branchés** | **Services d’IA**, **Lecture par une IA**, **Connecteurs**, **Import** | [12](12-connecteurs-assistants.md), [10](10-import.md) |
 | **Avancé** | **Extensions**, **Partage de projets**, **Dossier des documents**, **Dossiers à autoriser**, **Types de fichiers lus**, **Durées de conservation**, **Journal** | [11](11-extensions.md), [16](16-partage-de-projet.md), [8](08-documents-modeles.md) |
 

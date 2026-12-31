@@ -181,7 +181,7 @@ export const HOW_TO: readonly HowTo[] = [
       'Avec la feuille : ouvrez l’Espace de travail, cliquez « Mot de passe oublié ? », puis « J’ai ma clé de secours », et recopiez les mots dans l’ordre.',
       'Ordinateur perdu : « Restaurer une sauvegarde… », choisissez le fichier, puis « Mot de passe oublié ? » et « J’ai ma clé de secours ». La feuille ouvre les sauvegardes faites après sa création.',
       'Si la case « Se souvenir sur ce poste » avait été cochée, l’Espace de travail s’ouvre sans mot de passe sur ce poste-là.',
-      'Pour ne pas en arriver là : notez le mot de passe en lieu sûr, et créez une clé de secours dans Paramètres, « Coffre à mots de passe ».',
+      'Pour ne pas en arriver là : notez le mot de passe en lieu sûr, et créez une clé de secours dans Paramètres, « Protection et mots de passe ».',
       'Faites aussi des sauvegardes régulières (voir « Faire une copie de sécurité ») : la clé de secours ne les remplace pas.',
     ],
   },

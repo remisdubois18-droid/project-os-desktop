@@ -6,11 +6,11 @@
 import { useId, useState, type ReactNode } from 'react';
 import { Sign } from './icons';
 
-export function SmallWindowGroup({ label, children, testId, low = false }: { /** Texte du bouton. */ label: ReactNode; children: ReactNode; testId?: string; /** Replié aussi dans une fenêtre basse (D-1291). */ low?: boolean }) {
+export function SmallWindowGroup({ label, children, testId, low = false, early = false }: { /** Texte du bouton. */ label: ReactNode; children: ReactNode; testId?: string; /** Replié aussi dans une fenêtre basse (D-1291). */ low?: boolean; /** Replié dès 1 040 px, la moitié d'un écran (D-1512). */ early?: boolean }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   return (
-    <div className={`small-group${low ? ' is-low' : ''}${open ? ' is-open' : ''}`} {...(testId ? { 'data-testid': testId } : {})}>
+    <div className={`small-group${low ? ' is-low' : ''}${early ? ' is-early' : ''}${open ? ' is-open' : ''}`} {...(testId ? { 'data-testid': testId } : {})}>
       <button type="button" className="btn btn-secondary btn-sm small-group-toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)}>
         {label} <Sign kind={open ? 'open' : 'closed'} />
       </button>

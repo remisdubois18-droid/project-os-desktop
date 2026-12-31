@@ -1,12 +1,13 @@
 /**
- * Alertes de « Marchés et achats ». Peu d'alertes : la liste, comme avant. Au-delà de 20 : un compte par sujet, le plus grave d'abord ;
- * chaque sujet s'ouvre sur ses alertes, par tranches (VIT-06, D-1122). Rien n'est caché : le total et chaque compte portent sur tout.
+ * Alertes de « Marchés et achats » : une ligne par fiche, ses raisons à la suite (D-1511). Au-delà de 20 fiches : un compte par sujet, le
+ * plus grave d'abord ; chaque sujet s'ouvre sur ses fiches, par tranches (VIT-06, D-1122). Rien n'est caché : les comptes portent sur tout.
  */
 import { useMemo, useState } from 'react';
 import type { ProcurementAlert, ProcurementAlertKind } from '../../../core/contracts/api/procurement';
+import { plural } from '../../../core/domain/text';
 import { MoreItem, useSliced } from '../../components/slice-row';
 
-/** Au-delà, une liste à la suite ne se lit plus : les alertes se rangent par sujet. */
+/** Au-delà de ce nombre de fiches, une liste à la suite ne se lit plus : les alertes se rangent par sujet. */
 export const ALERTS_IN_A_ROW = 20;
 
 const SUBJECTS: Record<ProcurementAlertKind, string> = {
@@ -54,21 +55,55 @@ export function alertGroups(alerts: readonly ProcurementAlert[]): AlertGroup[] {
   return [...groups.values()].sort((a, b) => Number(b.level === 'danger') - Number(a.level === 'danger') || b.alerts.length - a.alerts.length);
 }
 
+/** Alertes d'une même fiche : son nom une fois, ses raisons à la suite, la plus grave en tête. */
+export interface CardAlerts {
+  itemId: string;
+  level: ProcurementAlert['level'];
+  text: string;
+}
+
+const NAMED = ' » : ';
+
+export function alertsByCard(alerts: readonly ProcurementAlert[]): CardAlerts[] {
+  const cards = new Map<string, ProcurementAlert[]>();
+  for (const a of alerts) {
+    const list = cards.get(a.itemId);
+    if (list) list.push(a);
+    else cards.set(a.itemId, [a]);
+  }
+  return [...cards].map(([itemId, list]) => {
+    const worst = [...list].sort((a, b) => Number(b.level === 'danger') - Number(a.level === 'danger'));
+    const [first, ...others] = worst as [ProcurementAlert, ...ProcurementAlert[]];
+    const cut = first.message.indexOf(NAMED);
+    const name = cut < 0 ? '' : first.message.slice(0, cut + NAMED.length);
+    const reasons = others.map((a) => (name && a.message.startsWith(name) ? upperFirst(a.message.slice(name.length)) : a.message));
+    return { itemId, level: first.level, text: [first.message, ...reasons].join(' ') };
+  });
+}
+
+const upperFirst = (text: string) => text.charAt(0).toLocaleUpperCase('fr') + text.slice(1);
+
+/** « Alertes (5) », ou « Alertes (10, sur 5 fiches) » quand une fiche en a plusieurs. */
+export function alertsTitle(alerts: readonly ProcurementAlert[]): string {
+  const cards = new Set(alerts.map((a) => a.itemId)).size;
+  return cards === alerts.length ? `Alertes (${alerts.length})` : `Alertes (${alerts.length}, sur ${plural(cards, 'fiche', 'fiches')})`;
+}
+
 const Flag = ({ level }: { level: ProcurementAlert['level'] }) => <span className={`finance-flag finance-flag-${level}`}>{level === 'danger' ? 'Alerte' : 'Attention'}</span>;
 
 function AlertList({ alerts, openItem, flagged }: { alerts: readonly ProcurementAlert[]; openItem: (id: string) => void; flagged: boolean }) {
-  const cut = useSliced()(alerts);
+  const cut = useSliced()(useMemo(() => alertsByCard(alerts), [alerts]));
   return (
     <ul className="finance-alerts">
-      {cut.shown.map((a, k) => (
-        <li key={k} className={`finance-alert-${a.level}`}>
-          {flagged && <Flag level={a.level} />} {a.message}{' '}
+      {cut.shown.map((a) => (
+        <li key={a.itemId} className={`finance-alert-${a.level}`}>
+          {flagged && <Flag level={a.level} />} {a.text}{' '}
           <button type="button" className="link-button small" onClick={() => openItem(a.itemId)}>
             Ouvrir la fiche
           </button>
         </li>
       ))}
-      <MoreItem slice={cut} what="alertes" />
+      <MoreItem slice={cut} what="fiches" />
     </ul>
   );
 }
@@ -88,7 +123,8 @@ function Group({ group, openItem }: { group: AlertGroup; openItem: (id: string) 
 
 export function ProcurementAlerts({ alerts, openItem }: { alerts: readonly ProcurementAlert[]; openItem: (id: string) => void }) {
   const groups = useMemo(() => alertGroups(alerts), [alerts]);
-  if (alerts.length <= ALERTS_IN_A_ROW) return <AlertList alerts={alerts} openItem={openItem} flagged />;
+  const cards = useMemo(() => new Set(alerts.map((a) => a.itemId)).size, [alerts]);
+  if (cards <= ALERTS_IN_A_ROW) return <AlertList alerts={alerts} openItem={openItem} flagged />;
   return (
     <div className="procurement-alert-groups" data-procurement="alertes-par-sujet">
       {groups.map((g) => (

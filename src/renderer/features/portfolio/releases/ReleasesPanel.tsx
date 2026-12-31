@@ -2,18 +2,19 @@
  * Vue « Mises en production » du Portefeuille (D-1062 à D-1064 ; UC-21) : ce qui part bientôt dans tous les projets, ce qui se gêne, et les
  * périodes où l'on ne met rien en production. Tout se signale, rien n'est interdit : la date se change dans la fiche, par une personne.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { PortfolioFreeze, PortfolioRelease, PortfolioReleases, ReleaseType } from '../../../../core/contracts/api/portfolio-releases';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { askConfirm } from '../../../components/confirm-dialog';
+import { focusLost } from '../../../components/focus-back';
 import { Sign } from '../../../components/icons';
 import { OtherActions } from '../../../components/OtherActions';
-import { MoreButton, useSlices } from '../../../components/slices';
+import { MoreButton, SLICE, sliceWith, useSlices } from '../../../components/slices';
 import { plural } from '../../../components/text';
 import { Button, ErrorBanner, Spinner } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
-import { useNavigation } from '../../../shell/navigation';
+import { sectionAnchorOf, useNavigation } from '../../../shell/navigation';
 import { ProjectName } from '../shared';
 import { SharingNote } from '../SharingNote';
 import { FreezeDialog, type FreezeProject } from './FreezeDialog';
@@ -35,7 +36,15 @@ export function releaseWarnings(r: PortfolioRelease, d: Pick<PortfolioReleases, 
 function ReleaseTable({ data }: { data: PortfolioReleases }) {
   const nav = useNavigation();
   const slices = useSlices();
-  const limit = slices.limitOf('releases');
+  // Fiche refermée : la page reprend à sa ligne, dessinée d'emblée même loin dans la liste.
+  const [back] = useState(() => sectionAnchorOf(nav.route, 'portfolio-releases'));
+  const limit = Math.max(slices.limitOf('releases'), sliceWith(data.releases.findIndex((r) => r.itemId === back), SLICE));
+  useEffect(() => {
+    if (back === null || !focusLost()) return;
+    const line = document.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(back)}"] .link-button`);
+    line?.scrollIntoView({ block: 'center' });
+    line?.focus({ preventScroll: true });
+  }, [back]);
   const shown = data.releases.slice(0, limit);
   return (
       <div className="table-wrap">
@@ -52,10 +61,10 @@ function ReleaseTable({ data }: { data: PortfolioReleases }) {
             {shown.map((r) => {
               const warnings = releaseWarnings(r, data);
               return (
-                <tr key={r.itemId} data-mise-en-production={r.ref}>
+                <tr key={r.itemId} data-item-id={r.itemId} data-mise-en-production={r.ref}>
                   <td className="release-when">{releaseWhen(r)}</td>
                   <th scope="row">
-                    <button type="button" className="link-button" onClick={() => nav.navigate({ kind: 'project', projectId: r.projectId, itemId: r.itemId })}>
+                    <button type="button" className="link-button" onClick={() => nav.navigate({ kind: 'project', projectId: r.projectId, itemId: r.itemId, returnTo: 'portfolio-releases' })}>
                       {r.title}
                     </button>
                     <span className="demand-from">{`${r.ref} · ${r.typeLabel}`}</span>
@@ -82,7 +91,7 @@ function ReleaseTable({ data }: { data: PortfolioReleases }) {
             {data.releases.length > limit && (
               <tr>
                 <td colSpan={4}>
-                  <MoreButton what="mises en production" rest={data.releases.length - limit} onMore={() => slices.more('releases')} />
+                  <MoreButton what="mises en production" rest={data.releases.length - limit} onMore={() => slices.more('releases', limit)} />
                 </td>
               </tr>
             )}

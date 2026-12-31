@@ -183,7 +183,7 @@ export async function backupBeforeMigrate(input: BeforeMigrateInput, now: Date =
       }
       throw new PosError(
         'VALIDATION',
-        'La sauvegarde automatique de sécurité demande un coffre chiffré : aucun n’est utilisable sur ce poste. Ouvrez « Coffre à mots de passe » pour créer un coffre protégé par mot de passe ou rouvrir un coffre existant.',
+        'La sauvegarde automatique de sécurité demande un coffre chiffré : aucun n’est utilisable sur ce poste. Ouvrez « Protection et mots de passe » pour créer un coffre protégé par mot de passe ou rouvrir un coffre existant.',
         // US-045 (D-340) : l'interface propose de créer le coffre, puis rejoue l'ouverture (rien n'a été modifié ici).
         { vaultRequired: true, vaultMissing: true, pending: input.pending },
       );
@@ -508,7 +508,7 @@ export const backupModule: BackendModule = {
           // Clé de la base restaurée (jointe à la sauvegarde ou ouverte par le mot de passe de l'espace) : gardée seulement
           // maintenant que la base restaurée a été ouverte et contrôlée avec elle (D-315, revue I2) ; écrite sur ce poste si
           // l'espace n'a pas de mot de passe, sinon tenue en mémoire pour l'ouverture qui suit (case « Se souvenir sur ce
-          // poste » décochée par défaut : cochable ensuite dans le Coffre à mots de passe).
+          // poste » décochée par défaut : cochable ensuite dans « Protection et mots de passe »).
           const restoredKey = readKeyFile(r.directory);
           // Sauvegarde antérieure au chiffrement (base en clair, sans fichier de clé), restaurée à la demande de la personne :
           // ce poste ne la prend pas pour une base remplacée (SEC-N02) ; l'ouverture qui suit demande un mot de passe pour la

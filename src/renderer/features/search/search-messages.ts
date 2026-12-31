@@ -11,6 +11,8 @@ import { plural } from '../../components/text';
 
 /** S8 (D-444) : une seule entrée pour chercher, aller à un geste ou demander à l'assistant. */
 export const SEARCH_BUTTON = 'Rechercher ou demander';
+/** Ce qui reste affiché du bouton dans une petite fenêtre ; le nom lu ne change pas (D-1512). */
+export const SEARCH_BUTTON_SHORT = 'Rechercher';
 export const SEARCH_TITLE = 'Rechercher ou demander';
 /** NOV-16 (audit du 21/12/2026) : exemples dans les mots d'une personne qui débute. */
 export const SEARCH_INTRO = 'Écrivez ce que vous voulez faire (« ajouter une tâche », « budget », « aide ») ou ce que vous cherchez.';
