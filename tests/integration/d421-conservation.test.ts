@@ -70,6 +70,14 @@ const reopen = async () => {
   await app.call('workspace.open', { directory: wsDir });
 };
 
+/** Première ouverture après l'échéance : l'effacement est annoncé à l'écran, puis fait une semaine plus tard (D-1441). */
+const reopenAnnounced = async () => {
+  await reopen();
+  expect(await app.call('recordings.retentionNoticeShown')).not.toBeNull();
+  now = new Date(now.getTime() + 7 * DAY);
+  await reopen();
+};
+
 describe('mise en route : 6 mois après le compte rendu proposés, choix de la personne gardé', () => {
   it('sans choix : rien de réglé ; la validation règle les deux genres et active l’effacement automatique', async () => {
     let s = await app.call('recordings.settings');
@@ -136,7 +144,7 @@ describe('mise en route : 6 mois après le compte rendu proposés, choix de la p
 });
 
 describe('date d’effacement prévue, puis effacement à l’échéance', () => {
-  it('chaque son et chaque transcription disent leur échéance ; effacés à la première ouverture après elle', async () => {
+  it('chaque son et chaque transcription disent leur échéance ; annoncés à la première ouverture après elle, effacés une semaine plus tard', async () => {
     await app.call('recordings.setupRetention', { days: 365, justification: RETENTION_DEFAULT_JUSTIFICATION, auto: true });
     const { rec, txt } = await importBoth();
     const due = new Date(Date.parse(rec.createdAt) + 365 * DAY).toISOString();
@@ -151,9 +159,9 @@ describe('date d’effacement prévue, puis effacement à l’échéance', () =>
     now = new Date(Date.parse(due) - DAY);
     await reopen();
     expect(octetsDuSon(app, rec.id)).not.toBeNull();
-    // Le lendemain : son et texte effacés à l'ouverture, l'échéance disparaît.
+    // Le lendemain : annoncés ; une semaine plus tard, son et texte effacés à l'ouverture, l'échéance disparaît.
     now = new Date(Date.parse(due) + DAY);
-    await reopen();
+    await reopenAnnounced();
     const after = await app.call('recordings.meeting', { meetingId });
     const a = after.recordings.find((x) => x.id === rec.id)!;
     expect(a.audioDeletedAt).not.toBeNull();
@@ -202,7 +210,7 @@ describe('durée comptée à partir du compte rendu (D-1251)', () => {
     await reopen();
     expect((await sound(rec.id)).audioDeletedAt).toBeNull();
     now = new Date(Date.parse(due) + DAY);
-    await reopen();
+    await reopenAnnounced();
     expect((await sound(rec.id)).audioDeletedBy).toBe('retention');
     expect(octetsDuSon(app, rec.id)).toBeNull();
     expect((await sound(txt.id)).transcripts[0]!.deletedBy).toBe('retention');
@@ -219,7 +227,7 @@ describe('durée comptée à partir du compte rendu (D-1251)', () => {
     await reopen();
     expect((await sound(rec.id)).audioDeletedAt).toBeNull();
     now = new Date(Date.parse(rec.createdAt) + 181 * DAY);
-    await reopen();
+    await reopenAnnounced();
     expect((await sound(rec.id)).audioDeletedBy).toBe('retention');
   });
 
@@ -253,7 +261,7 @@ describe('durée comptée à partir du compte rendu (D-1251)', () => {
     await app.call('recordings.correctTranscript', { transcriptId: fixed.id, segments: fixed.segments.map((s, index) => ({ index, text: `${s.text} (relu)` })) });
     expect((await sound(txt.id)).transcripts.map((t) => [t.deletedAt, t.retention?.dueAt])).toEqual([[null, due], [null, due]]);
     now = new Date(Date.parse(due) + DAY);
-    await reopen();
+    await reopenAnnounced();
     expect((await sound(txt.id)).transcripts.map((t) => t.deletedBy)).toEqual(['retention', 'retention']);
   });
 
@@ -261,7 +269,7 @@ describe('durée comptée à partir du compte rendu (D-1251)', () => {
     await app.call('recordings.setupRetention', { days: RETENTION_DEFAULT_DAYS, justification: RETENTION_DEFAULT_JUSTIFICATION, auto: true });
     await importBoth();
     now = new Date(now.getTime() + 181 * DAY);
-    await reopen();
+    await reopenAnnounced();
     const said = (await app.call('history.list', { limit: 50 })).filter((e) => e.action === 'applied_auto').map((e) => (e.data as { summary: string }).summary);
     expect(said).toHaveLength(2);
     for (const s of said) expect(s).toContain('(règle de 180 jours après le compte rendu)');

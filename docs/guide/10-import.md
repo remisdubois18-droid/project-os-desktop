@@ -109,6 +109,9 @@ Chaque import forme un lot, qui s’annule en entier.
 Ce que fait l’annulation :
 
 - Les éléments créés vont dans **Éléments supprimés**, volet **Fiche projet**. Les liens créés sont retirés.
+- Ce que vous avez ajouté depuis sur ces éléments créés part avec eux : commentaires, pièces jointes, temps passé, listes à cocher, liens. La fenêtre
+  le dit avant. Restaurer un élément rend tout cela, sauf les liens créés par l’import.
+- Un sous-élément que vous avez ajouté sous l’un d’eux reste, sans son élément parent.
 - Les éléments mis à jour retrouvent leur titre, leurs champs, leur étape et leurs dates imposées.
 - Un projet créé par l’import reste. Vous pouvez le supprimer à part (voir le [chapitre 4](04-projets-vues.md)).
 

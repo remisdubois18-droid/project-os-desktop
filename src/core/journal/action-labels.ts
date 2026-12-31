@@ -162,6 +162,7 @@ export const ACTION_LABELS: Record<string, string> = {
   auto_enabled: 'Application automatique activée',
   auto_disabled: 'Application automatique désactivée',
   auto_failed: 'Application automatique non faite',
+  auto_announced: 'Effacement automatique annoncé',
   discarded: 'Non conservé',
   // Enregistrements : accords, notice, captures du micro, transcriptions (revue LM4-6 ; le détail est dans le résumé).
   recording_granted: 'Accord d’enregistrement donné',

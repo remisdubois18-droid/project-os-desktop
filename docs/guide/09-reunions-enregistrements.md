@@ -1008,6 +1008,10 @@ transcriptions y ont chacun leur règle.
 - Si des éléments dépassent déjà la durée choisie la première fois, rien n’est effacé et l’effacement automatique n’est pas
   activé pour eux. Passez par l’aperçu.
 - La date d’effacement prévue s’affiche avec chaque enregistrement et chaque transcription. Sans durée, il n’y a pas de date.
+- Un effacement automatique est annoncé par un bandeau, au moins 7 jours avant. Tant que vous ne l’avez pas eu sous les yeux, rien ne part.
+  Si la date vous étonne, vérifiez celle de votre ordinateur.
+- Dans un projet gelé, aucun son ni aucune transcription ne part. Un projet en cours se gèle aussi
+  ([durées de conservation](02-espace-sauvegarde.md#durées-de-conservation-des-projets-clos)).
 - Une durée choisie avant la version 0.10.11 ne change pas : elle part toujours de l’enregistrement ou de la transcription.
 - Ces règles n’effacent jamais un compte rendu publié, même s’il reprend le texte parlé.
 

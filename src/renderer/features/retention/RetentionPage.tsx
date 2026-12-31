@@ -123,23 +123,29 @@ function RuleDialog({ state, mode, onClose, onDone }: { state: RetentionState; m
   );
 }
 
-function HoldDialog({ project, onClose, onDone }: { project: RetentionProject; onClose: () => void; onDone: () => void }) {
+/** Gel d'un projet de la liste, ou d'un projet en cours choisi ici (`project` absent, D-1440). */
+function HoldDialog({ project, held, onClose, onDone }: { project: RetentionProject | null; held: readonly string[]; onClose: () => void; onDone: (name: string) => void }) {
   const id = useId();
   const [reason, setReason] = useState('');
+  const [chosen, setChosen] = useState('');
+  const active = useQuery(() => (project ? Promise.resolve([]) : call('projects.list', { status: ['active'] })), [project]);
+  const choices = (active.data ?? []).filter((p) => !held.includes(p.id));
+  const target = project ?? choices.find((p) => p.id === chosen) ?? null;
   const [error, setError] = useState<ApiError | null>(null);
   return (
     <Modal
-      title={`Geler « ${project.name} » ?`}
+      title={project ? `Geler « ${project.name} » ?` : 'Geler un projet en cours'}
       onClose={onClose}
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
           <Button
             variant="primary"
-            disabled={reason.trim().length < 3}
+            disabled={!target || reason.trim().length < 3}
             onClick={() =>
-              void call('retention.hold', { projectId: project.id, reason })
-                .then(onDone)
+              target &&
+              void call('retention.hold', { projectId: target.id, reason })
+                .then(() => onDone(target.name))
                 .catch((e: unknown) => setError(toApiError(e)))
             }
           >
@@ -148,14 +154,30 @@ function HoldDialog({ project, onClose, onDone }: { project: RetentionProject; o
         </>
       }
     >
-      <p>Un projet gelé n’est ni annoncé ni effacé, tant que vous ne le dégelez pas. Par exemple : un contentieux, une demande en cours.</p>
-      {project.block === 'shared' && <p>Ce projet est partagé : le gel ne vaut que sur cet ordinateur. Un responsable peut encore l’effacer chez tout le monde. Pour garder votre copie, faites d’abord arrêter le partage.</p>}
+      <p>
+        {project ? 'Un projet gelé n’est ni annoncé ni effacé. Ses sons, ses transcriptions et sa corbeille non plus.' : 'Vous continuez à travailler dans ce projet, mais plus rien ne s’y efface pour de bon : ni un son, ni une transcription, ni la corbeille.'} Cela dure
+        tant que vous ne le dégelez pas. Par exemple : un contentieux, une demande en cours.
+      </p>
+      {!project && (
+        <div className="form-field">
+          <label htmlFor={`${id}-project`}>Projet</label>
+          <select id={`${id}-project`} value={chosen} onChange={(e) => setChosen(e.target.value)}>
+            <option value="">Choisir…</option>
+            {choices.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      {project?.block === 'shared' && <p>Ce projet est partagé : le gel ne vaut que sur cet ordinateur. Un responsable peut encore l’effacer chez tout le monde. Pour garder votre copie, faites d’abord arrêter le partage.</p>}
       <div className="form-field">
         <label htmlFor={id}>Motif (obligatoire)</label>
         <input id={id} type="text" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
         <p className="hint">Le motif est inscrit au Journal.</p>
       </div>
-      <ErrorBanner error={error} />
+      <ErrorBanner error={error ?? active.error} />
     </Modal>
   );
 }
@@ -204,7 +226,7 @@ function EraseDialog({ project, onClose, onDone }: { project: RetentionProject; 
   );
 }
 
-type Dialog = { kind: 'rule'; mode: RetentionMode } | { kind: 'hold' | 'erase'; project: RetentionProject } | null;
+type Dialog = { kind: 'rule'; mode: RetentionMode } | { kind: 'hold' | 'erase'; project: RetentionProject } | { kind: 'hold-active' } | null;
 
 export function RetentionPage() {
   const { data, error, reload } = useRetentionState();
@@ -275,7 +297,7 @@ export function RetentionPage() {
         )}
         <MoreHelp>
           <ul>
-            <li>Un projet en cours n’est jamais concerné. Un projet rouvert arrête le compte, qui reprend à sa nouvelle clôture. Un projet prêté ou gelé n’est jamais effacé.</li>
+            <li>Un projet en cours n’est jamais effacé par cette durée. Un projet rouvert arrête le compte, qui reprend à sa nouvelle clôture. Un projet prêté ou gelé n’est jamais effacé.</li>
             <li>Un projet partagé avec votre équipe n’est jamais effacé non plus : il partirait chez tout le monde. Arrêtez d’abord le partage, chacun garde alors sa copie. Le gel, lui, ne vaut que sur cet ordinateur.</li>
             <li>Avec le projet partent ses éléments, réunions, documents et fichiers, et la fiche d’une personne qui n’est plus citée ailleurs dans l’Espace de travail.</li>
             <li>Le Journal garde la suite des lignes du projet effacé (date, auteur, nature), sans leur contenu.</li>
@@ -306,7 +328,7 @@ export function RetentionPage() {
                       <strong>{p.name}</strong> {p.trashed && <Badge>Supprimé</Badge>}
                       <div className="small muted">{contents(p)}</div>
                     </td>
-                    <td>{p.status === 'active' ? 'Rouvert' : p.closedOn === null ? 'Inconnue' : formatDateFr(p.closedOn)}</td>
+                    <td>{p.status === 'active' ? (p.closedOn === null ? 'En cours' : 'Rouvert') : p.closedOn === null ? 'Inconnue' : formatDateFr(p.closedOn)}</td>
                     <td>
                       {p.due && <Badge tone="warning">Échéance dépassée</Badge>} {stateText(p, data)}
                     </td>
@@ -339,6 +361,9 @@ export function RetentionPage() {
             </table>
           </div>
         )}
+        <Button size="sm" variant="ghost" onClick={() => setDialog({ kind: 'hold-active' })}>
+          Geler un projet en cours…
+        </Button>
       </section>
 
       <OldDataCard />
@@ -352,7 +377,7 @@ export function RetentionPage() {
         )}
         <ul>
           <li>Les sauvegardes déjà faites ne sont jamais modifiées : elles gardent les projets effacés. Une sauvegarde restaurée applique de nouveau la durée, avec un délai de prévenance entier.</li>
-          <li>Le son et les transcriptions ont leur propre durée, dans « Enregistrements ».</li>
+          <li>Le son et les transcriptions ont leur propre durée, dans « Enregistrements ». Dans un projet gelé, ils restent.</li>
           <li>Les fichiers que vous avez exportés ou rangés hors de Project OS ne sont pas suivis.</li>
         </ul>
         <div className="input-row">
@@ -375,7 +400,9 @@ export function RetentionPage() {
       />
 
       {dialog?.kind === 'rule' && <RuleDialog state={data} mode={dialog.mode} onClose={() => setDialog(null)} onDone={done} />}
-      {dialog?.kind === 'hold' && <HoldDialog project={dialog.project} onClose={() => setDialog(null)} onDone={() => done(`« ${dialog.project.name} » gelé`)} />}
+      {(dialog?.kind === 'hold' || dialog?.kind === 'hold-active') && (
+        <HoldDialog project={dialog.kind === 'hold' ? dialog.project : null} held={data.projects.map((p) => p.id)} onClose={() => setDialog(null)} onDone={(name) => done(`« ${name} » gelé`)} />
+      )}
       {dialog?.kind === 'erase' && <EraseDialog project={dialog.project} onClose={() => setDialog(null)} onDone={() => done('Projet effacé définitivement')} />}
     </div>
   );

@@ -36,7 +36,7 @@ export const importsModule: BackendModule = {
       'imports.execute': (p) => svc().execute(p),
       'imports.list': (p) => svc().listShown(p.projectId),
       'imports.get': (p) => svc().get(p.id),
-      'imports.revert': (p) => svc().revert(p.id, p.reason),
+      'imports.revert': (p) => svc().revert(p.id, p.reason, p.added),
       'imports.exportReport': (p) => svc().exportReport(() => ctx.app.call('imports.get', { id: p.id }), p.targetPath, p.overwrite),
       'imports.scanDocuments': (p) => svc().scanDocuments(p),
       'imports.recordDocuments': (p) => svc().recordDocuments(p),
