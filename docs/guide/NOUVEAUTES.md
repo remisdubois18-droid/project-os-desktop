@@ -85,6 +85,21 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Assistant IA : donnez-lui un fichier Word, un PDF ou un courriel, il en tire les actions à valider. Rien ne part sans votre accord.
 - Un agenda relié par l’adresse d’un serveur se confirme une fois sur chaque ordinateur, comme les autres connexions.
 - Une tâche automatique d’une extension se confirme aussi une fois sur chaque ordinateur.
+- Un modèle d’Ollama qui s’exécute en ligne est reconnu, même sous un autre nom : votre accord est redemandé et les noms sont masqués.
+- Dans une question à une IA en ligne, un prénom seul désigne la bonne personne. En cas de doute, l’aperçu et la réponse le disent.
+- Une réponse d’IA coupée ou mal écrite reste lisible, avec un avertissement.
+- Un agenda surveillé qui ne se lit plus est annoncé dans « Rappels », avec ce qu’il faut faire.
+- Quand Slack ou Teams est en panne, les avis automatiques sont réessayés trois fois. « Rappels » compte ceux qui restent à vérifier.
+
+### Documents
+
+- Courriers depuis une liste Excel : les dates, les heures, les montants et les codes postaux s’écrivent comme dans votre classeur.
+- Un document Word, PowerPoint ou PDF écrit les montants comme à l’écran, et le « € » ne passe plus seul à la ligne.
+- Dans Word et PowerPoint, une description garde son gras, son italique, son souligné et ses puces.
+- Un tableau Word à beaucoup de colonnes se modifie de nouveau dans Project OS.
+- Dans un document, les éléments ouverts et ceux en retard se comptent de la même façon.
+- Un fichier protégé par un mot de passe est annoncé comme tel, et non plus comme abîmé.
+- Un modèle PowerPoint avec un graphique ordinaire ne demande plus de confirmation.
 
 ### Données personnelles
 
