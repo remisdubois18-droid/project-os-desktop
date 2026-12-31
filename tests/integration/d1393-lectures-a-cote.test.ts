@@ -1,7 +1,7 @@
 /** D-1393 : la fenêtre « à côté » ne demande que des lectures ; toute écriture, tout fichier et tout service en ligne lui sont fermés. */
 import { copyFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
 import type { ProjectChart } from '../../src/core/contracts/api/portfolio-reports';
@@ -119,7 +119,12 @@ const SANS_REPONSE: Record<string, string> = {
 
 describe('fenêtre « à côté » : rien n’est écrit', () => {
   it('chaque appel permis, joué sur un projet rempli, laisse la base telle quelle', async () => {
+    // La recherche prépare son index 3 s après l'ouverture, et y écrit : sur une machine lente, cela tombe pendant la mesure. Pas ici.
+    const attendre = globalThis.setTimeout;
+    const minuterie = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((f: () => void, ms?: number) => attendre(ms === 3000 ? () => undefined : f, ms)) as typeof setTimeout);
     const { app } = await poste(env, 'Claire');
+    expect(minuterie.mock.calls.filter(([, ms]) => ms === 3000), 'index de la recherche').toHaveLength(1);
+    minuterie.mockRestore();
     const { commun, propre } = await projetRempli(app);
     const ecrites = () => sql<{ n: number }>(app, 'SELECT total_changes() AS n')[0]!.n;
     const gardees = () => sql(app, 'SELECT * FROM meeting_unsaved_copies');
