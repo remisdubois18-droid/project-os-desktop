@@ -177,7 +177,7 @@ test('D-478 : chaque champ s’enregistre seul, se corrige, s’annule et reste 
     const decider = fiche.getByRole('button', { name: 'Enregistrer la décision' });
     await expect(decider).toBeDisabled();
     await pickPerson(fiche.getByLabel('Décideur'), 'Alex');
-    await fiche.getByLabel('Date de décision').fill('2027-01-05');
+    await fiche.getByLabel('Date de décision').fill('2026-12-15'); // déjà passée : une date à venir demande une confirmation (D-1375)
     await expect(decider).toBeEnabled();
     await fiche.locator('#item-title').fill('Choisir le fournisseur principal');
     await decider.click(); // le titre est encore sous le curseur

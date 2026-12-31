@@ -142,7 +142,7 @@ describe('FSE-13 — marque d’arrêt propre', () => {
     const main = readFileSync('src/main/main.ts', 'utf8');
     expect(main).toMatch(/startMainTechLog\(app, \{[^\n]*markDir: join\(app\.getPath\('userData'\), 'logs'\) \}\);/);
     expect(main).toMatch(/app\.on\('quit', \(\) => \{\n\s+recordCleanStop\(\);/);
-    expect(main).toMatch(/mainWindow\.on\('session-end', \(\) => \{[^}]*backend\?\.dispose\(\);\n\s+backend = null;\n\s+recordCleanStop\('session-end'\);/);
+    expect(main).toMatch(/mainWindow\.on\('session-end', \(e\) => \{[^}]*backend\?\.dispose\(\);\n\s+backend = null;\n\s+recordCleanStop\('session-end'\);/);
   });
 });
 
