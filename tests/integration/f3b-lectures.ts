@@ -376,6 +376,8 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'shell.notifySteps',
   'shell.expectPersonal',
   'shell.expectStep',
+  'shell.notifyTasks',
+  'shell.expectTask',
   'shell.openExternal',
   'shell.openPath',
   'shell.previewForm',

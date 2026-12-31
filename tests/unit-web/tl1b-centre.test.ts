@@ -36,7 +36,7 @@ const soon = line({ group: 'soon', itemId: 'c2', ref: 'C-2', title: 'Réserver l
 const render = (r: Reminders, extra: Record<string, unknown> = {}, settingsAvailable = true) =>
   renderToStaticMarkup(
     createElement(ReminderPanel, {
-      reminders: r, today: '2026-10-30', settings: { available: settingsAvailable, enabled: true, frequency: 'launch' as const, hour: 9, background: false },
+      reminders: r, today: '2026-10-30', settings: { available: settingsAvailable, enabled: true, frequency: 'launch' as const, hour: 9, background: false, taskHours: false },
       skipped: { failed: 0, phases: 0 }, onOpen: () => undefined, onSettings: () => undefined, settingsError: null, ...extra,
     }),
   );

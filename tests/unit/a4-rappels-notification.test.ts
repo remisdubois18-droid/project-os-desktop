@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { AppSettingsStore } from '../../src/backend/app/settings';
 import { REMINDER_COUNT_MAX, shellParams } from '../../src/core/contracts/api/shell';
-import { DesktopReminders, PERSONAL_INVITE, reminderText, STEP_INVITE, type NotificationPort, type ReminderCounts, type ReminderSettings } from '../../src/main/desktop-reminders';
+import { DesktopReminders, PERSONAL_INVITE, reminderText, STEP_INVITE, TASK_INVITE, type NotificationPort, type ReminderCounts, type ReminderSettings } from '../../src/main/desktop-reminders';
 import { createShellHandlers } from '../../src/main/shell-handlers';
 import { SecretClipboard } from '../../src/main/secret-clipboard';
 
@@ -31,18 +31,18 @@ function fakePort(supported = true, failShow = false) {
 }
 
 /** Service avec réglages, jour et espace injectés. */
-function service(opts: { frequency?: ReminderSettings['frequency']; enabled?: boolean; supported?: boolean; failShow?: boolean } = {}) {
+function service(opts: { frequency?: ReminderSettings['frequency']; enabled?: boolean; supported?: boolean; failShow?: boolean; taskHours?: boolean } = {}) {
   const f = fakePort(opts.supported ?? true, opts.failShow ?? false);
   const state = { enabled: opts.enabled ?? true, frequency: opts.frequency ?? ('launch' as ReminderSettings['frequency']), today: '2026-10-28', workspace: 'ws-1' as string | null };
   const days = new Map<string, string>();
   let focused = 0;
   const r = new DesktopReminders({
     port: f.port,
-    read: () => ({ enabled: state.enabled, frequency: state.frequency, hour: 9, background: false }),
+    read: () => ({ enabled: state.enabled, frequency: state.frequency, hour: 9, background: false, taskHours: opts.taskHours ?? false }),
     write: (patch) => {
       if (patch.enabled !== undefined) state.enabled = patch.enabled;
       if (patch.frequency !== undefined) state.frequency = patch.frequency;
-      return { enabled: state.enabled, frequency: state.frequency, hour: 9, background: false };
+      return { enabled: state.enabled, frequency: state.frequency, hour: 9, background: false, taskHours: false };
     },
     today: () => state.today,
     workspaceId: () => state.workspace,
@@ -101,8 +101,8 @@ describe('« Une fois par jour » : par jour et par espace, jour injecté', () =
     // Nouveau processus (garde en mémoire vide), jour déjà inscrit : pas de seconde notification.
     const again = new DesktopReminders({
       port: s.f.port,
-      read: () => ({ enabled: true, frequency: 'daily', hour: 9, background: false }),
-      write: () => ({ enabled: true, frequency: 'daily', hour: 9, background: false }),
+      read: () => ({ enabled: true, frequency: 'daily', hour: 9, background: false, taskHours: false }),
+      write: () => ({ enabled: true, frequency: 'daily', hour: 9, background: false, taskHours: false }),
       today: () => '2026-10-29',
       workspaceId: () => 'ws-1',
       lastDay: (id) => s.days.get(id) ?? null,
@@ -219,9 +219,9 @@ describe('contrat des rappels : entiers bornés, aucun texte', () => {
     const clip = new SecretClipboard({ readText: () => '', writeText: () => undefined, clear: () => undefined }, { setTimeout: () => 0, clearTimeout: () => undefined });
     const h = createShellHandlers(() => null, () => null, clip, s.r);
     await expect(Promise.resolve(h['shell.notifyDesktop']!({ ...counts({ overdue: 1 }) } as never))).resolves.toEqual({ shown: true });
-    await expect(Promise.resolve(h['shell.getReminderSettings']!(undefined as never))).resolves.toEqual({ enabled: true, frequency: 'launch', hour: 9, background: false });
-    await expect(Promise.resolve(h['shell.setReminderSettings']!({ frequency: 'daily' } as never))).resolves.toEqual({ enabled: true, frequency: 'daily', hour: 9, background: false });
-    await expect(Promise.resolve(h['shell.setReminderSettings']!({ enabled: false } as never))).resolves.toEqual({ enabled: false, frequency: 'daily', hour: 9, background: false });
+    await expect(Promise.resolve(h['shell.getReminderSettings']!(undefined as never))).resolves.toEqual({ enabled: true, frequency: 'launch', hour: 9, background: false, taskHours: false });
+    await expect(Promise.resolve(h['shell.setReminderSettings']!({ frequency: 'daily' } as never))).resolves.toEqual({ enabled: true, frequency: 'daily', hour: 9, background: false, taskHours: false });
+    await expect(Promise.resolve(h['shell.setReminderSettings']!({ enabled: false } as never))).resolves.toEqual({ enabled: false, frequency: 'daily', hour: 9, background: false, taskHours: false });
     const bare = createShellHandlers(() => null, () => null, clip);
     for (const m of ['shell.notifyDesktop', 'shell.getReminderSettings', 'shell.setReminderSettings'] as const) {
       await expect(Promise.resolve().then(() => bare[m]!({} as never))).rejects.toMatchObject({ code: 'UNSUPPORTED' });
@@ -290,5 +290,30 @@ describe('étape de déroulé qui approche (D-832)', () => {
     r.expectStep('2026-10-28T14:00:20.000Z');
     r.expectStep(null);
     expect(r.inviteStep(locked)).toBe(false);
+  });
+});
+
+describe('heure d’une tâche du plan (D-1566)', () => {
+  const locked = { workspaceOpen: false, opening: false, now: new Date('2026-10-28T14:00:30.000Z') };
+  it('dit un nombre seulement ; verrouillé, une invitation sans titre, à part des autres', () => {
+    const { r, f } = service({ taskHours: true });
+    expect(r.notifyTasks(2).shown).toBe(true);
+    r.expectTask('2026-10-28T14:00:00.000Z');
+    expect([r.inviteTask({ ...locked, workspaceOpen: true }), r.inviteStep(locked), r.inviteTask(locked), r.inviteTask(locked)]).toEqual([false, false, true, false]);
+    expect(f.shown.map((n) => n.body)).toEqual(['2 tâches prévues maintenant', TASK_INVITE]);
+    expect(service({ enabled: false }).r.notifyTasks(1)).toEqual({ shown: false, reason: 'disabled' });
+  });
+  it('réglage éteint, ou heure passée depuis une heure : oubliée', () => {
+    const on = service({ taskHours: true }).r;
+    on.expectTask('2026-10-28T14:00:00.000Z');
+    on.setSettings({ taskHours: false });
+    expect(on.inviteTask(locked)).toBe(false);
+    on.expectTask('2026-10-28T13:00:30.000Z');
+    expect(on.inviteTask(locked)).toBe(false);
+    on.expectTask('2026-10-28T13:00:31.000Z');
+    expect(on.inviteTask(locked)).toBe(true);
+    const off = service().r;
+    off.expectTask('2026-10-28T14:00:00.000Z');
+    expect(off.inviteTask(locked)).toBe(false);
   });
 });

@@ -62,6 +62,8 @@ const SettingsSchema = z.object({
    * Windows, fenêtre cachée, pour que les rappels arrivent application « fermée ». Absent ou illisible = activé. Réglage de ce poste.
    */
   backgroundMode: z.boolean().catch(true),
+  /** Prévenir à l'heure des tâches du plan du jour (D-1566) ; absent ou illisible = éteint. Réglage de ce poste. */
+  taskHourReminders: z.boolean().catch(false),
   /** Message « Project OS reste dans la zone de notification » déjà montré une fois sur ce poste. */
   backgroundNoticeShown: z.boolean().catch(false),
   /**
@@ -206,7 +208,7 @@ const SettingsSchema = z.object({
 });
 export type AppSettings = z.infer<typeof SettingsSchema>;
 
-const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null, desktopReminders: true, reminderFrequency: 'daily', reminderHour: 9, backgroundMode: true, backgroundNoticeShown: false, lockAfterMinutes: LOCK_AFTER_DEFAULT, reminderDays: {}, boardReminderDays: {}, documentsFolders: {}, projectFolders: {}, teamPlaces: {}, teamStarting: {}, followPages: {}, reportDeposits: {}, connectorPlaces: {}, extensionSchedulePlaces: {}, assistantReading: {}, teamPresence: true, profileNameLock: null, nameHistory: [], endNoticesClosed: {}, mountPermits: {} };
+const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null, desktopReminders: true, reminderFrequency: 'daily', reminderHour: 9, backgroundMode: true, taskHourReminders: false, backgroundNoticeShown: false, lockAfterMinutes: LOCK_AFTER_DEFAULT, reminderDays: {}, boardReminderDays: {}, documentsFolders: {}, projectFolders: {}, teamPlaces: {}, teamStarting: {}, followPages: {}, reportDeposits: {}, connectorPlaces: {}, extensionSchedulePlaces: {}, assistantReading: {}, teamPresence: true, profileNameLock: null, nameHistory: [], endNoticesClosed: {}, mountPermits: {} };
 export const MAX_RECENT = 10;
 /** FSE-09 (audit du 21/12/2026) : copie de secours des réglages, réécrite après chaque enregistrement réussi. */
 export const SETTINGS_COPY_FILE = 'settings.copie.json';
