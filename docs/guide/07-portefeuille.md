@@ -108,6 +108,8 @@ En haut à droite, choisissez l’affichage :
 | Voir ce qui tombe tel jour et changer une date | **Calendrier** |
 | Comparer les périodes, projet par projet | **Planning** |
 
+**+ Action** ajoute une tâche sans quitter la page : choisissez son projet, le dernier ouvert est proposé.
+
 Partout, vous lisez le code du projet, ou son nom s’il n’a pas de code. Un clic sur un élément ouvre sa fiche dans son projet.
 Fermez la fiche pour revenir ici.
 
@@ -232,6 +234,7 @@ Cette rubrique réunit les marchés de tous vos projets actifs, et les coordonn�
 
 ### Marchés
 
+- Le nom du projet est écrit sous chaque marché.
 - Chaque ligne montre le montant actuel, le commandé, le facturé et le reste, comme dans **Marchés et achats** du projet.
 - Filtrez par projet ou par fournisseur, cherchez un mot, ou cochez **Avec une alerte**. Les totaux du haut suivent vos filtres.
 - Cliquez sur un marché pour ouvrir sa fiche. En la fermant, vous revenez à la liste.
