@@ -10,6 +10,7 @@ import { stateCategory } from '../domain/method-model';
 import { monthsAfter } from '../domain/validity';
 import { normalizeName, sameName } from '../domain/workcal-resolve';
 import { linesByAddress, splitAddress } from '../domain/mail-lines';
+import { pushTo } from '../domain/grouping';
 import type { TrainingConfig } from './config';
 
 /** Une formation à refaire se prépare : la ligne le dit ce nombre de jours avant la fin. */
@@ -188,7 +189,7 @@ export function trainingOverview(def: MethodDefinition, config: TrainingConfig, 
   for (const r of registrations) {
     if (!r.courseId) continue;
     const people = byCourse.get(r.courseId) ?? new Map<string, RegistrationRow[]>();
-    people.set(r.person, [...(people.get(r.person) ?? []), r]);
+    pushTo(people, r.person, r);
     byCourse.set(r.courseId, people);
   }
   const courses = courseItems

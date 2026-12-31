@@ -10,6 +10,7 @@
  */
 import { effectiveTiming, isDefaultTiming, isValidLag, type DependencyType } from '../../../../core/domain/link-timing';
 import { withParentLinks } from '../../../../core/domain/parent-links';
+import { pushTo } from '../../../../core/domain/grouping';
 import type { Timing } from '../gantt/gantt-write';
 
 const CODES: Record<string, DependencyType> = { FD: 'fs', DD: 'ss', FF: 'ff', DF: 'sf', FS: 'fs', SS: 'ss', SF: 'sf' };
@@ -142,7 +143,7 @@ export const isUnchanged = (c: PredsChange): boolean => c.remove.length + c.chan
 export function loopingPred(row: string, change: PredsChange, links: readonly { id: string; pred: string; succ: string }[]): string | null {
   const gone = new Set(change.remove.map((l) => l.id));
   const next = new Map<string, string[]>();
-  for (const l of links) if (!gone.has(l.id)) next.set(l.succ, [...(next.get(l.succ) ?? []), l.pred]);
+  for (const l of links) if (!gone.has(l.id)) pushTo(next, l.succ, l.pred);
   const waits = (from: string): boolean => {
     const seen = new Set<string>();
     const todo = [from];

@@ -2,7 +2,7 @@ name: Vérifications automatiques
 
 # QA-02 / SEC-06 (audit du 2026-12-11), décision D-325 ; QA-N02 (audit du 2026-12-16, chantier B7, D-365).
 # - Chaque PR vers main ou version-2 et chaque push sur ces branches : contrôles (types, frontières, npm audit, licences), tests unitaires
-#   (tests/unit + tests/unit-web) ET, en parallèle, les essais d'intégration en 4 parts équilibrées (D-667).
+#   (tests/unit + tests/unit-web) ET, en parallèle, les essais d'intégration en 5 parts équilibrées (D-667).
 #   Linux ; dépôt public depuis le 2026-12-15 : minutes gratuites. Un échec bloque la fusion dès que la règle de protection
 #   de main exige ces statuts (réglage GitHub du propriétaire, QA-N01).
 # - Parcours d'écran (e2e) : un court lot « de fumée » (tests/e2e/fumee.txt, 10 minutes au plus) à chaque PR et fusion
@@ -20,7 +20,7 @@ on:
   workflow_dispatch:
     inputs:
       complete:
-        description: Lancer aussi la suite Vitest complète (intégration, 4 parts, environ 25 min chacune)
+        description: Lancer aussi la suite Vitest complète (intégration, 5 parts, environ 30 min chacune)
         required: false
         default: false
         type: boolean

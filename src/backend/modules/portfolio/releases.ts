@@ -4,6 +4,7 @@ import type { ApiParams } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import { formatDateFr, isIsoDate } from '../../../core/domain/dates';
 import { stateCategory } from '../../../core/domain/method-model';
+import { pushTo } from '../../../core/domain/grouping';
 import { computeReleases, releaseTypeKeys, releaseTypes, type ReleaseRunsheet } from '../../../core/portfolio/releases';
 import { localDay } from '../../../core/reminders/personal';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -24,7 +25,7 @@ interface FreezeRow {
 
 export function listFreezes(s: WorkspaceSession): PortfolioFreeze[] {
   const projects = new Map<string, string[]>();
-  for (const r of s.db.all<{ freeze_id: string; project_id: string }>('SELECT freeze_id, project_id FROM portfolio_freeze_projects ORDER BY project_id')) projects.set(r.freeze_id, [...(projects.get(r.freeze_id) ?? []), r.project_id]);
+  for (const r of s.db.all<{ freeze_id: string; project_id: string }>('SELECT freeze_id, project_id FROM portfolio_freeze_projects ORDER BY project_id')) pushTo(projects, r.freeze_id, r.project_id);
   return s.db
     .all<FreezeRow>('SELECT * FROM portfolio_freezes WHERE archived_at IS NULL ORDER BY starts_on, ends_on, id')
     .map((r) => ({ id: r.id, title: r.title, reason: r.reason, startsOn: r.starts_on, endsOn: r.ends_on, projectIds: r.scope === 'all' ? null : (projects.get(r.id) ?? []), updatedAt: r.updated_at, updatedBy: r.updated_by, rev: Number(r.rev) }));

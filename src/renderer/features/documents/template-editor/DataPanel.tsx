@@ -11,6 +11,7 @@ import { Sign } from '../../../components/icons';
 import { DATA_DRAG } from '../../../components/rich-editor/page/drag-types';
 import { Button, FormField, Spinner } from '../../../components/ui';
 import { FILTER_LABELS } from '../common';
+import { pushTo } from '../../../../core/domain/grouping';
 
 const plain = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 /** « Projet — Nom » dans le groupe « Projet » s'affiche « Nom » ; le nom entier reste celui du bouton. */
@@ -71,7 +72,7 @@ export function DataPanel({ catalog, choose, placed, unlinked, maxColumns, dragg
     const words = plain(query).split(/\s+/).filter(Boolean);
     const found = (text: string) => words.every((w) => plain(text).includes(w));
     const values = new Map<string, SourceOption[]>();
-    for (const o of catalog?.scalars ?? []) if (o.source !== LIST_COLUMN_SOURCE && found(`${o.group} ${o.label}`)) values.set(o.group, [...(values.get(o.group) ?? []), o]);
+    for (const o of catalog?.scalars ?? []) if (o.source !== LIST_COLUMN_SOURCE && found(`${o.group} ${o.label}`)) pushTo(values, o.group, o);
     return { values: [...values], lists: (catalog?.lists ?? []).filter((l) => found(l.label)) };
   }, [catalog, query]);
   const searching = query.trim() !== '';

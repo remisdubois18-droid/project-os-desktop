@@ -159,6 +159,18 @@ it('commande ou ligne à la corbeille : l’avoir s’ajoute sans elles, et cela
   expect(leftOnInvoice(cfg(), invoice, made)).toEqual(['commande', 'ligne_budgetaire']);
 });
 
+it('commande ou ligne effacée pour de bon : pareil', async () => {
+  const { bill, order, line } = await bought(300);
+  const invoice = await get((await bill(300)).id);
+  for (const id of [order.id, line.id]) {
+    await app.call('items.delete', { id, rev: (await get(id)).rev });
+    await app.call('trash.purge', { projectId, targets: [{ kind: 'item', id }] });
+    await expect(get(id)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  }
+  const made = await addCreditNote(call, projectId, cfg(), invoice, { title: 'Avoir', amount: 50 });
+  expect(made.fields).toEqual({ montant: -50, net_a_payer: -50, [CREDIT_FIELD]: true });
+});
+
 it('une date de paiement à venir, écrite dans la fiche, est signalée', async () => {
   const { bill, credit } = await bought(300);
   const invoice = await bill(300);

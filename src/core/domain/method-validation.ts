@@ -21,6 +21,7 @@ import type { Condition, Expression, LinkedCondition } from '../contracts/method
 import { jsonByteLength } from '../contracts/api/common';
 import { readDeclared, readDraft, type MethodReading } from './method-reader';
 import { isLinkField } from './link-fields';
+import { pushTo } from './grouping';
 
 export type MethodValidation =
   | { ok: true; definition: MethodDefinition; issues: [] }
@@ -910,7 +911,7 @@ function crossCheckV2(def: MethodDefinition): Issue[] {
   // ARB-I-07 : qui lit quel point (un seul parcours des conditions, `conditionReads`).
   const readers = new Map<string, number[]>();
   rules.forEach((rule, i) => {
-    for (const id of conditionReads(rule.when).points) readers.set(id, [...(readers.get(id) ?? []), i]);
+    for (const id of conditionReads(rule.when).points) pushTo(readers, id, i);
   });
   rules.forEach((rule, i) => {
     const p = `conditionalRules[${i}]`;

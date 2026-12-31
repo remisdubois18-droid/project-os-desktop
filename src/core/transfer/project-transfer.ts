@@ -18,6 +18,7 @@ import { findState, findType, findWorkflow } from '../domain/method-model';
 import { definitionsFor } from '../domain/signed-amount';
 import { copyableTypes, planProjectCopy, PROJECT_COPY_ITEMS_MAX, type PlanItem, type ProjectCopyInput, type ProjectCopyPlan } from '../domain/project-copy';
 import { isLinkField, linkedIds } from '../domain/link-fields';
+import { pushTo } from '../domain/grouping';
 
 export type TransferMode = 'copy' | 'move';
 
@@ -243,7 +244,7 @@ export function planTransfer(input: TransferInput): { ok: true; transfer: Transf
       if (source.archivedItemIds.has(item.sourceId)) {
         const board = to.views.find((v) => v.kind === 'kanban' && v.typeKeys.includes(place.target.key))?.key;
         if (board === undefined) lost.add('Archivage');
-        else archived.set(board, [...(archived.get(board) ?? []), item.sourceId]);
+        else pushTo(archived, board, item.sourceId);
       }
     }
     const lists = source.listsOf.get(item.sourceId) ?? [];

@@ -8,6 +8,7 @@ import type { MethodDefinition } from '../contracts/method';
 import type { Item } from '../contracts/entities';
 import { toIsoDate } from '../domain/dates';
 import { stateCategory } from '../domain/method-model';
+import { pushTo } from '../domain/grouping';
 import type { EarnedValueTaskInput } from './earned-value';
 
 export interface PastInput {
@@ -31,7 +32,7 @@ export function pastProgress(input: PastInput): (item: PastItem, now: PastProgre
   const estimates = new Map<string, { day: string; seq: number; before: unknown; after: unknown }[]>();
   for (const e of input.remainingEvents) {
     const c = e.changes.find((x) => x.field === 'remaining');
-    if (c) estimates.set(e.entityId, [...(estimates.get(e.entityId) ?? []), { day: toIsoDate(new Date(e.at)), seq: e.seq, before: c.before, after: c.after }]);
+    if (c) pushTo(estimates, e.entityId, { day: toIsoDate(new Date(e.at)), seq: e.seq, before: c.before, after: c.after });
   }
   for (const list of estimates.values()) list.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.seq - b.seq));
   /** Reste réestimé ce jour-là ; `null` : aucun, le reste se calcule. */

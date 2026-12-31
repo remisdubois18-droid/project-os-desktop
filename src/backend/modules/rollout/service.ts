@@ -4,6 +4,7 @@
  */
 import type { Item } from '../../../core/contracts/entities';
 import { dayNumber } from '../../../core/domain/dates';
+import { pushTo } from '../../../core/domain/grouping';
 import { waveTypeOf } from '../../../core/rollout/config';
 import { rowsLeft, waveDay, waveSpan, type MovedWave, type WaveSpan } from '../../../core/rollout/waves';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -48,7 +49,7 @@ export class RolloutService {
       for (const row of rowsLeft(def, this.s.items.listReadable({ projectId: wave.projectId }), id, origin, now)) {
         const from = waveDay(origin(row));
         const days = from === null ? 0 : dayNumber(m.to) - dayNumber(from);
-        if (days !== 0) byDays.set(days, [...(byDays.get(days) ?? []), row]);
+        if (days !== 0) pushTo(byDays, days, row);
       }
       return [...byDays].map(([days, rowIds]) => ({ id, projectId: wave.projectId, title: wave.title, days, day: m.to, rowIds }));
     });

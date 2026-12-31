@@ -27,6 +27,7 @@ import { rankBetween } from '../../../core/domain/rank';
 import { foldText } from '../../../core/domain/text';
 import type { WorkspaceSession } from '../../workspace/session';
 import { startColumnId } from './migrations';
+import { upsertPlacement } from './placements';
 import { readStatusChoice, statusLayout } from './status-choice';
 
 /** Date et auteur des colonnes de départ : copie des constantes de la migration `boards.0004` (figée, non modifiée), pour que le crochet et la migration écrivent les mêmes lignes. */
@@ -314,14 +315,6 @@ export class BoardService {
     throw new PosError('VALIDATION', REMOVE_GONE);
   }
 
-  private upsertPlacement(projectId: string, viewKey: string, itemId: string, columnId: string, now: string, who: string): void {
-    this.s.db.run(
-      `INSERT INTO board_placements (item_id, view_key, project_id, column_id, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT (item_id, view_key) DO UPDATE SET project_id = excluded.project_id, column_id = excluded.column_id, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
-      itemId, viewKey, projectId, columnId, now, who, now, who,
-    );
-  }
-
   /* ----------------------------------------------------------------------------------- Ranger une carte */
 
   /**
@@ -343,7 +336,7 @@ export class BoardService {
       this.assertNotArchived(column.id);
       const placed = this.s.db.get<PlacementRow>('SELECT item_id, column_id FROM board_placements WHERE item_id = ? AND view_key = ?', item.id, p.viewKey);
       if (placed?.column_id !== column.id) {
-        this.upsertPlacement(item.projectId, p.viewKey, item.id, column.id, this.s.now(), this.s.actor.name);
+        upsertPlacement(this.s.db, item.projectId, p.viewKey, item.id, column.id, this.s.now(), this.s.actor.name);
         this.record(b, item.id, 'cardPlaced', `${item.ref} placée dans « ${column.label} »`, { ref: item.ref, title: item.title });
       }
       if (p.rank !== undefined) this.s.items.reorder({ id: item.id, rank: p.rank });

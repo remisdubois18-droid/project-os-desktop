@@ -16,6 +16,7 @@ import { cycleMembers, type CriticalPathLink } from '../domain/critical-path';
 import { dayOfHalf, halfAt, halfCalendar, halvesFit, toHalves, type DayHalves } from '../domain/day-halves';
 import { effectiveTiming, linkCalendar, predSide, succSide, type DependencyType } from '../domain/link-timing';
 import { MAX_DATE, MIN_DATE, isWorkday, type WorkCalendar } from '../domain/workdays';
+import { pushTo } from '../domain/grouping';
 import type { Spread } from './model';
 
 /** Durée au mieux et au pire, en part de la durée prévue ; la durée prévue est la plus probable. */
@@ -182,7 +183,7 @@ export function chanceOfEnd(a: ChanceInput): ChanceResult | null {
   const known = new Set(usable.map((t) => t.id));
   const next = new Map<string, string[]>();
   const links = a.links.filter((l) => !l.external && known.has(l.pred) && known.has(l.succ));
-  for (const l of links) next.set(l.pred, [...(next.get(l.pred) ?? []), l.succ]);
+  for (const l of links) pushTo(next, l.pred, l.succ);
   const loops = cycleMembers([...known], next);
   const kept = usable.filter((t) => !loops.has(t.id));
   const skipped = a.tasks.filter((t) => !known.has(t.id) || loops.has(t.id)).map((t) => t.id);

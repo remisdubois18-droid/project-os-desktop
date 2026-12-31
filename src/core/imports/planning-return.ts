@@ -19,6 +19,7 @@ import type { TaskPause } from '../domain/task-pauses';
 import { computeWbsRollups } from '../domain/wbs-rollup';
 import { buildWbsTree } from '../domain/wbs-tree';
 import { planningSpan } from '../domain/workday-spans';
+import { pushTo } from '../domain/grouping';
 import { normalizeLabel } from './convert';
 
 /** Champs « Texte 1 » à « Texte 5 » des tâches (`PjCustomField` : pjCustomTaskText1 à pjCustomTaskText5). Relus par leur alias, jamais par leur numéro seul. */
@@ -85,7 +86,7 @@ export function planningReturn(origins: readonly (PlanningItemOrigin | null)[] |
   const byId = new Map(existing.filter((i) => !i.deletedAt).map((i) => [i.id, i]));
   const rowsOf = new Map<string, number[]>();
   (origins ?? []).forEach((o, row) => {
-    if (o) rowsOf.set(o.id, [...(rowsOf.get(o.id) ?? []), row]);
+    if (o) pushTo(rowsOf, o.id, row);
   });
   const items: (Item | null)[] = (origins ?? []).map(() => null);
   const notes = new Map<number, string>();

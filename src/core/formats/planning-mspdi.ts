@@ -30,6 +30,7 @@ import { computeWbsRollups } from '../domain/wbs-rollup';
 import { comparePlanOrder } from '../domain/rank';
 import { buildWbsTree, type WbsNode } from '../domain/wbs-tree';
 import type { WorkCalendar } from '../domain/workdays';
+import { pushTo } from '../domain/grouping';
 import { DEPENDENCY_KIND } from '../portfolio/dependencies';
 import { assigneeOf } from '../reminders/work';
 import { resolveFinanceConfig } from '../finance';
@@ -118,7 +119,7 @@ export function planningToMspdi(a: PlanningExportInput): PlanningExport {
     }
     seen.add(key);
     links += 1;
-    preds.set(l.fromId, [...(preds.get(l.fromId) ?? []), { uid: pred, type: (l.dependencyType ?? 'fs').toUpperCase(), ...(l.lagDays ? { lagDays: l.lagDays } : {}) }]);
+    pushTo(preds, l.fromId, { uid: pred, type: (l.dependencyType ?? 'fs').toUpperCase(), ...(l.lagDays ? { lagDays: l.lagDays } : {}) });
   }
 
   /** Champ de la personne à qui revient le reste de la charge, par type. */

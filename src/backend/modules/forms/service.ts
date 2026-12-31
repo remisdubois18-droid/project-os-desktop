@@ -19,6 +19,7 @@ import { checksumOf } from '../../util/hash';
 import { markAiFile } from '../../workspace/ai-mark';
 import type { WorkspaceSession } from '../../workspace/session';
 import { createRequest } from '../portfolio/demand';
+import { pushTo } from '../../../core/domain/grouping';
 
 interface FormRow {
   id: string;
@@ -216,7 +217,7 @@ export class FormService {
   /** Fiches nées d'une même réponse, classée par plusieurs personnes sans le savoir. */
   private twins(formId: string): FiledAnswer[][] {
     const groups = new Map<string, FiledAnswer[]>();
-    for (const line of this.s.db.all<FiledAnswer & { digest: string }>(`${FILED} ORDER BY r.at, i.id`, formId)) groups.set(line.digest, [...(groups.get(line.digest) ?? []), filedOf(line)]);
+    for (const line of this.s.db.all<FiledAnswer & { digest: string }>(`${FILED} ORDER BY r.at, i.id`, formId)) pushTo(groups, line.digest, filedOf(line));
     return [...groups.values()].filter((g) => new Set(g.map((a) => a.by)).size > 1);
   }
 

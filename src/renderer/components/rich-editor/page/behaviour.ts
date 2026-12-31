@@ -15,6 +15,7 @@ import {
 } from 'lexical';
 import { NATIVE_LIMITS, type NativeBlock, type NativePicture, type NativePictures } from '../../../../core/contracts/api/documents';
 import { pageAddress } from '../../../../core/documents/citations';
+import { plainTextOf } from '../guards';
 import { RichLinkNode } from '../RichLinkNode';
 import { $crossSlot, $isSlotNode, $wholeSlots, SlotNode } from '../SlotNode';
 import { $nameSlots, FORMATS, $nodeOf, inkStyle, paintOfStyle, type NameOf, type Placed } from './convert';
@@ -76,13 +77,6 @@ function inParagraphs(text: string): string[] {
     at = line > at ? end + 1 : end;
   }
   return [...out, text.slice(at)];
-}
-
-function plainTextOf(event: unknown): string {
-  const e = event as { clipboardData?: DataTransfer | null; dataTransfer?: DataTransfer | null; data?: string | null } | null;
-  const transfer = e?.clipboardData ?? e?.dataTransfer ?? null;
-  if (transfer) return transfer.getData('text/plain');
-  return typeof e?.data === 'string' ? e.data : '';
 }
 
 /** Colle un texte : la copie gardée en mémoire si c'est elle, une adresse, ou un texte lu ligne par ligne. */

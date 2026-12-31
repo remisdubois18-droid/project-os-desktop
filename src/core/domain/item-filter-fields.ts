@@ -10,6 +10,7 @@ import { linkChoices } from './reference-choices';
 import { renderPlain } from './rich-text';
 import { isRollupColumn } from './rollups';
 import { isModuleColumn, moduleColumnsFor } from './view-columns';
+import { pushTo } from './grouping';
 
 /** Étiquettes : hors des clés de champ, qui ne commencent jamais par ce signe. */
 export const LABEL_FIELD = '#label';
@@ -47,7 +48,7 @@ export function itemFilterFields(a: FilterFieldsInput): RuleField[] {
   const states = types.flatMap((t) => findWorkflow(a.def, t.key)?.states ?? []);
   // Une clé portée par plusieurs types : le premier donne son nom et son genre, tous donnent leurs choix.
   const byKey = new Map<string, FieldDef[]>();
-  for (const t of types) for (const f of t.fields) byKey.set(f.key, [...(byKey.get(f.key) ?? []), f]);
+  for (const t of types) for (const f of t.fields) pushTo(byKey, f.key, f);
   const people = a.people.map((n) => ({ value: n, label: n }));
   const own = [...byKey].map(([key, defs]): RuleField => {
     const f = defs[0]!;
