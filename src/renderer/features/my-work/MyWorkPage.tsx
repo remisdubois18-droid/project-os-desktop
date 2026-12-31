@@ -361,6 +361,7 @@ export function MyWorkPage() {
     [TODAY]: () => (
       <TodaySection
         today={w?.today}
+        offAhead={w?.offAhead}
         overdue={encarts.includes('overdue') ? workRows(w, 'overdue') : []}
         week={encarts.includes(MY_WORK_WEEK) ? workRows(w, 'week') : []}
         hasBlocked={blocked.length > 0}

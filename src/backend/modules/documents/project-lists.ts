@@ -117,7 +117,7 @@ export async function readProjectList(ctx: ModuleContext, key: ProjectListKey, p
     const trace = matrixShown(config, items) ? traceabilityMatrix(def, config, items, links) : null;
     const list = qualityList(def, config, items, overview, trace);
     const rows = list.tables.reduce((n, t) => n + t.rows.length, 0);
-    return content(rows, `${plural(overview.campaigns.length, 'campagne', 'campagnes')}, ${plural(overview.anomalies.open, 'anomalie ouverte', 'anomalies ouvertes')}, ${plural(overview.reserveCounts.open + overview.reserveCounts.blocked, 'réserve ouverte', 'réserves ouvertes')}.`, list);
+    return content(rows, `${plural(overview.campaigns.length, 'campagne', 'campagnes')}, ${plural(overview.anomalies.open, 'anomalie ouverte', 'anomalies ouvertes')}, ${plural(overview.reserveCounts.open + overview.reserveCounts.blocked, 'réserve à lever', 'réserves à lever')}.`, list);
   }
   if (key === 'rollout') {
     const { config } = resolveRolloutConfig(def);

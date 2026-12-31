@@ -186,6 +186,8 @@ export function groupReserves(rows: readonly ReserveLine[], by: ReserveGrouping,
 /* ------------------------------------------------------------------ Mots communs à l'écran, au fichier et à l'encart */
 
 export const RESERVE_STATUS_WORDS: Record<ReserveStatus, string> = { open: 'À lever', blocked: 'Bloquante', lifted: 'Levée', cancelled: 'Annulée' };
+/** Couleur de chaque état, la même dans « Recette » et dans « Réserves et visites » (D-1513). */
+export const RESERVE_STATUS_TONES: Record<ReserveStatus, 'warning' | 'danger' | 'success' | 'neutral'> = { open: 'warning', blocked: 'danger', lifted: 'success', cancelled: 'neutral' };
 
 export interface VisitsFigure {
   key: string;

@@ -300,7 +300,7 @@ export function DayPlan({ work, whole, everything, attended, day: data, people, 
           }}
         />
       )}
-      {moving && <DayDialog title="Quel jour ?" subject={moving.title} from={today} confirm="Placer ce jour-là" onPick={(day) => {
+      {moving && <DayDialog title="Quel jour ?" subject={moving.title} from={today} off={work.offAhead} confirm="Placer ce jour-là" onPick={(day) => {
             focusNeighbourRow(from.current, MENU);
             planFor(moving, day);
           }} onClose={() => setMoving(null)} />}

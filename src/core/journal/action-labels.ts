@@ -14,6 +14,7 @@ export const ACTION_LABELS: Record<string, string> = {
   // Corbeille commune (D-326) : suppression définitive depuis la corbeille (événement du projet).
   purged: 'Suppression définitive',
   // D-379 (DATA-N07) : effacement définitif d'un projet supprimé (événement de l'espace, sans nom de projet).
+  purge_failed: 'Suppression définitive en attente',
   project_purged: 'Projet effacé définitivement',
   accepted: 'Proposition acceptée',
   policy_applied: 'Proposition appliquée par une politique',
@@ -130,6 +131,8 @@ export const ACTION_LABELS: Record<string, string> = {
   password_set: 'Mot de passe de l’Espace de travail choisi',
   password_changed: 'Mot de passe de l’Espace de travail changé',
   // D-396 (SEC-N09) : changement du mot de passe avec renouvellement de la clé des données ; reprise d'un renouvellement interrompu.
+  key_remembered: 'Clé de l’Espace de travail gardée sur ce poste',
+  key_forgotten: 'Clé de l’Espace de travail oubliée par ce poste',
   key_renewed: 'Mot de passe changé et clé de l’Espace de travail renouvelée',
   key_renewal_completed: 'Renouvellement de la clé de l’Espace de travail terminé',
   // D-485 : clé de secours à imprimer (repère de la feuille dans le résumé, jamais ses mots).
@@ -463,6 +466,13 @@ export const MODULE_ACTION_LABELS: Record<string, string> = {
   survey: 'Sondage',
   runsheet: 'Déroulé heure par heure',
   study: 'Étude du planning',
+  // D-1513 : ces familles s'affichaient par leur code.
+  booking: 'Réservation',
+  shared_thing: 'Matériel et salles',
+  supplier: 'Fournisseur',
+  project_template: 'Modèle de projet',
+  work_template: 'Modèle',
+  docReview: 'Circuit de visa',
 };
 
 /**

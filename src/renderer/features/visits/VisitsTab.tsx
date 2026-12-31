@@ -12,7 +12,7 @@ import { fileLinkId, fileLinkName } from '../../../core/domain/link-fields';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { itemWritable } from '../../../core/domain/project-writable';
 import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
-import { countPoints, readGrid, groupReserves, isPending, RESERVE_STATUS_WORDS, resolveVisitsConfig, visitReport, visitsFigures, visitsOverview, type ReserveGrouping, type ReserveLine, type VisitLine, type VisitsConfig, type VisitsOverview } from '../../../core/visits';
+import { countPoints, readGrid, groupReserves, isPending, RESERVE_STATUS_TONES, RESERVE_STATUS_WORDS, resolveVisitsConfig, visitReport, visitsFigures, visitsOverview, type ReserveGrouping, type ReserveLine, type VisitLine, type VisitsConfig, type VisitsOverview } from '../../../core/visits';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { LateNote } from '../../components/overdue';
@@ -38,7 +38,6 @@ import { PlanDialog } from './PlanDialog';
 import { attachPhotos, PHOTO_FILTER } from './visit-photos';
 import { VisitReportButton } from './VisitReportButton';
 
-const RESERVE_TONES: Record<ReserveLine['status'], string> = { open: 'warning', blocked: 'danger', lifted: 'success', cancelled: 'neutral' };
 const VISIT_TONES: Record<VisitLine['status'], string> = { planned: 'info', done: 'success', dropped: 'neutral' };
 /** Photos montrées dans une ligne ; les autres sont dans la fiche. */
 const THUMBS = 3;
@@ -175,7 +174,7 @@ function Reserves({ ctx, rows, config, overview, by, today, onAsk }: { ctx: Proj
                     )}
                   </td>
                   <td>
-                    <Badge tone={RESERVE_TONES[x.status]}>{RESERVE_STATUS_WORDS[x.status]}</Badge>
+                    <Badge tone={RESERVE_STATUS_TONES[x.status]}>{RESERVE_STATUS_WORDS[x.status]}</Badge>
                     {x.lifted && <div className="visits-note">le {formatDate(x.lifted)}</div>}
                   </td>
                   {(writable || r.planField) && (

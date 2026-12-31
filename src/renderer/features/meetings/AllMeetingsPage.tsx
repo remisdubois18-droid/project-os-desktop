@@ -17,6 +17,7 @@ import { ensureLatest, loadGenerations } from '../../api/load-generations';
 import { Badge, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { plural } from '../../components/text';
 import { useNavigation } from '../../shell/navigation';
+import { AddInProject } from '../projects/AddInProject';
 import { useCreateProject } from '../projects/use-create-project';
 import { requestMeeting } from '../../shell/menu/meeting-request';
 import { GuestCopyPanel } from './GuestCopyPanel';
@@ -115,8 +116,13 @@ export function AllMeetingsPage({ initialPeriod = 'week' }: { initialPeriod?: Pe
       <header className="page-header">
         <div>
           <h1>Réunions</h1>
-          <p className="muted">Les réunions de vos projets actifs. Pour planifier une réunion, ouvrez la rubrique « Réunions » de son projet.</p>
+          <p className="muted">Les réunions de vos projets actifs.</p>
         </div>
+        {(data.data?.projects ?? 0) > 0 && (
+          <div className="page-header-actions">
+            <AddInProject kind="meeting" />
+          </div>
+        )}
       </header>
       {/* Audit de simplicité (S4, D-450) : sans aucune réunion dans les projets, ni période ni recherche. */}
       {(data.data?.rows.length ?? 0) > 0 && (

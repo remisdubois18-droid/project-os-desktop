@@ -14,8 +14,29 @@ import type { HourAndLength } from './use-day-place';
 /** Lundi de la semaine suivante. */
 export const nextMonday = (today: string): string => addDays(today, ((8 - new Date(`${today}T00:00:00Z`).getUTCDay()) % 7) || 7);
 
-export function DayDialog({ title, subject, from, confirm, onPick, onClose }: { title: string; subject: string; /** Premier jour permis. */ from: string; confirm: string; onPick: (day: string) => void; onClose: () => void }) {
-  const [day, setDay] = useState(addDays(from, 1));
+/** Premier jour de travail après `today` ; demain quand les jours de travail ne sont pas lus. */
+export function nextWorkday(today: string, off: readonly string[] = []): string {
+  let day = addDays(today, 1);
+  while (off.includes(day)) day = addDays(day, 1);
+  return day;
+}
+
+/** « Demain », ou « Prochain jour de travail » quand demain est chômé ; lundi et la semaine suivante, sans deux fois le même jour (D-1513). */
+export function dayChoices(today: string, off: readonly string[] = []): { label: string; day: string }[] {
+  const next = nextWorkday(today, off);
+  const all = [
+    { label: next === addDays(today, 1) ? 'Demain' : 'Prochain jour de travail', day: next },
+    { label: 'Lundi prochain', day: nextMonday(today) },
+    { label: 'Dans une semaine', day: addDays(today, 7) },
+  ];
+  return all.filter((c, i) => all.findIndex((o) => o.day === c.day) === i);
+}
+
+/** « vendredi 1 janvier 2027, jour non travaillé ». */
+export const dayHint = (day: string, off: readonly string[] = []): string => `${dayInWords(day)}${off.includes(day) ? ', jour non travaillé' : ''}`;
+
+export function DayDialog({ title, subject, from, off, confirm, onPick, onClose }: { title: string; subject: string; /** Premier jour permis. */ from: string; /** Jours non travaillés à venir (`MyWork.offAhead`). */ off?: readonly string[] | undefined; confirm: string; onPick: (day: string) => void; onClose: () => void }) {
+  const [day, setDay] = useState(() => nextWorkday(from, off));
   const valid = isIsoDate(day) && day >= from;
   const pick = () => {
     if (!valid) return;
@@ -43,17 +64,13 @@ export function DayDialog({ title, subject, from, confirm, onPick, onClose }: { 
       >
         <p>{subject}</p>
         <div className="day-dialog-choices">
-          {[
-            ['Demain', addDays(from, 1)] as const,
-            ['Lundi prochain', nextMonday(from)] as const,
-            ['Dans une semaine', addDays(from, 7)] as const,
-          ].map(([label, d]) => (
+          {dayChoices(from, off).map(({ label, day: d }) => (
             <Button key={label} size="sm" aria-pressed={day === d} onClick={() => setDay(d)}>
               {label}
             </Button>
           ))}
         </div>
-        <FormField label="Jour" htmlFor="day-dialog-day" required hint={valid ? dayInWords(day) : undefined} error={valid ? undefined : 'Choisissez un jour à partir d’aujourd’hui.'}>
+        <FormField label="Jour" htmlFor="day-dialog-day" required hint={valid ? dayHint(day, off) : undefined} error={valid ? undefined : 'Choisissez un jour à partir d’aujourd’hui.'}>
           <input id="day-dialog-day" type="date" data-autofocus min={from} value={day} onChange={(e) => setDay(e.target.value)} />
         </FormField>
         <button type="submit" hidden />

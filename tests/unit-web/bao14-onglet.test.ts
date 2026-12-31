@@ -54,7 +54,9 @@ describe('écran', () => {
     expect(html).not.toMatch(/>\s*Lever\b/);
     expect(html).toContain(LIFT_HINT);
     expect(html).toContain('data-reserves="blocked"');
-    expect(html).toMatch(/Bloquantes : <strong>1<\/strong>/);
+    // D-1513 : mêmes mots et même compte que « Réserves et visites ».
+    expect(html).toMatch(/À lever : <strong>\d<\/strong>/);
+    expect(html).toMatch(/Dont bloquantes : <strong>1<\/strong>/);
     expect(html).toMatch(/Levées : <strong>1<\/strong>/);
     expect(html).toContain('Bruno');
     expect(html).toContain('data-campaign="CP-1"');
