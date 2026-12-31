@@ -2,21 +2,22 @@
  * Vue « Mises en production » du Portefeuille (D-1062 à D-1064 ; UC-21) : ce qui part bientôt dans tous les projets, ce qui se gêne, et les
  * périodes où l'on ne met rien en production. Tout se signale, rien n'est interdit : la date se change dans la fiche, par une personne.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { PortfolioFreeze, PortfolioRelease, PortfolioReleases, ReleaseType } from '../../../../core/contracts/api/portfolio-releases';
 import type { SortColumns } from '../../../../core/domain/table-sort';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { askConfirm } from '../../../components/confirm-dialog';
+import { focusLost } from '../../../components/focus-back';
 import { Sign } from '../../../components/icons';
 import { OtherActions } from '../../../components/OtherActions';
-import { MoreButton, useSlices } from '../../../components/slices';
+import { MoreButton, SLICE, sliceWith, useSlices } from '../../../components/slices';
 import { SortTh, useTableSort } from '../../../components/table-sort/TableSort';
 import { useRowMenu } from '../../../components/RowMenu';
 import { plural } from '../../../components/text';
 import { Button, ErrorBanner, Spinner } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
-import { useNavigation } from '../../../shell/navigation';
+import { sectionAnchorOf, useNavigation } from '../../../shell/navigation';
 import { ProjectName } from '../shared';
 import { SharingNote } from '../SharingNote';
 import { FreezeDialog, type FreezeProject } from './FreezeDialog';
@@ -46,12 +47,20 @@ const releaseSorts = (d: PortfolioReleases): SortColumns<PortfolioRelease> => ({
 function ReleaseTable({ data }: { data: PortfolioReleases }) {
   const nav = useNavigation();
   const slices = useSlices();
-  const limit = slices.limitOf('releases');
+  // Fiche refermée : la page reprend à sa ligne, dessinée d'emblée même loin dans la liste.
+  const [back] = useState(() => sectionAnchorOf(nav.route, 'portfolio-releases'));
+  useEffect(() => {
+    if (back === null || !focusLost()) return;
+    const line = document.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(back)}"] .link-button`);
+    line?.scrollIntoView({ block: 'center' });
+    line?.focus({ preventScroll: true });
+  }, [back]);
   const columns = useMemo(() => releaseSorts(data), [data]);
   const sort = useTableSort('releases', data.releases, columns);
   const menu = useRowMenu();
+  const limit = Math.max(slices.limitOf('releases'), sliceWith(sort.rows.findIndex((r) => r.itemId === back), SLICE));
   const shown = sort.rows.slice(0, limit);
-  const open = (r: PortfolioRelease) => nav.navigate({ kind: 'project', projectId: r.projectId, itemId: r.itemId });
+  const open = (r: PortfolioRelease) => nav.navigate({ kind: 'project', projectId: r.projectId, itemId: r.itemId, returnTo: 'portfolio-releases' });
   return (
       <>
       {menu.menu}
@@ -71,6 +80,7 @@ function ReleaseTable({ data }: { data: PortfolioReleases }) {
               return (
                 <tr
                   key={r.itemId}
+                  data-item-id={r.itemId}
                   data-mise-en-production={r.ref}
                   onContextMenu={menu.on(r.ref, (copyLink) => [
                     { key: 'open', label: 'Ouvrir la fiche', onSelect: () => open(r) },
@@ -107,7 +117,7 @@ function ReleaseTable({ data }: { data: PortfolioReleases }) {
             {data.releases.length > limit && (
               <tr>
                 <td colSpan={4}>
-                  <MoreButton what="mises en production" rest={data.releases.length - limit} onMore={() => slices.more('releases')} />
+                  <MoreButton what="mises en production" rest={data.releases.length - limit} onMore={() => slices.more('releases', limit)} />
                 </td>
               </tr>
             )}

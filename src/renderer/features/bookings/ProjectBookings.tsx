@@ -25,12 +25,12 @@ export function ProjectBookingsTab({ ctx }: { ctx: ProjectContext }) {
   return (
     <div className="view bookings-project">
       <PageActions>
-        {nav && <Button onClick={() => nav.navigate({ kind: 'section', key: 'bookings' })}>Voir tous les projets</Button>}
         {writable && (
           <Button variant="primary" onClick={() => setForm({ booking: null })}>
             Réserver…
           </Button>
         )}
+        {nav && <Button onClick={() => nav.navigate({ kind: 'section', key: 'bookings' })}>Voir tous les projets</Button>}
       </PageActions>
       {why && <p className="muted">{why}</p>}
       <label className="check">

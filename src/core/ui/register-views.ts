@@ -10,7 +10,9 @@
  * changent pas (définitions figées par empreinte) : seule la présentation change.
  */
 import type { MethodDefinition, ViewDef } from '../contracts/method';
+import { resolveAgileConfig } from '../agile/config';
 import { findType } from '../domain/method-model';
+import { resolveGuestsConfig } from '../guests/config';
 import { resolveProcurementConfig } from '../procurement/config';
 
 /** Écrans de module qui reprennent les vues liste de leurs éléments (clé de l'onglet de module). */
@@ -71,6 +73,24 @@ export const TWIN_SCREENS = [
 export function twinViewOf(def: MethodDefinition, twin: (typeof TWIN_SCREENS)[number]): ViewDef | undefined {
   const followed = def.objectTypes.filter((t) => t.traits.includes(twin.trait)).map((t) => t.key);
   return def.views.find((v) => v.kind === 'list' && v.label === twin.label && !v.showWhen && !v.showPeriod && v.typeKeys.every((k) => followed.includes(k)) && followed.every((k) => v.typeKeys.includes(k)));
+}
+
+/** Rubrique qui n'est qu'un geste d'une autre : hors du menu complet, elle en devient l'affichage (UXE-23). */
+export const PART_SCREENS: Readonly<Record<string, string>> = { workload: 'leveling' };
+
+/**
+ * Module dont la rubrique montre les mêmes éléments que cette liste de la méthode, ou `null` (UXE-23) : la liste le dit sous son titre, avec le
+ * chemin de l'autre. Une liste sous condition, d'un autre type ou d'une partie seulement n'est pas la même liste.
+ */
+export function sameRowsModule(def: MethodDefinition, view: ViewDef): string | null {
+  if (view.kind !== 'list' || view.showWhen || view.showPeriod || view.typeKeys.length === 0) return null;
+  const twin = TWIN_SCREENS.find((t) => twinViewOf(def, t) === view);
+  if (twin) return twin.module;
+  if (view.typeKeys.every((k) => !!findType(def, k)?.traits.includes('document'))) return 'documents';
+  const only = view.typeKeys.length === 1 ? view.typeKeys[0] : null;
+  if (only && resolveAgileConfig(def).config?.sprintType === only) return 'agile';
+  if (only && resolveGuestsConfig(def).config?.programme?.typeKey === only) return 'guests';
+  return null;
 }
 
 /** Vues liste reprises par l'écran du module `holder`, dans l'ordre de la méthode (l'écran est supposé présent). */

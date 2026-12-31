@@ -30,6 +30,8 @@ mêmes réunions en tableau, à trier, imprimer ou exporter.
 2. Au besoin, cherchez par titre, référence ou projet.
 3. Cliquez sur une réunion : elle s’ouvre dans son projet.
 
+**+ Réunion**, en haut à droite, en planifie une dans le projet que vous choisissez.
+
 ![Les réunions de trois projets, leur état et leur compte rendu](images/img-reunions.webp)
 
 ## L’écran d’une réunion
@@ -1222,7 +1224,7 @@ Vous choisissez le mode en créant le sondage. Il peut encore changer dans le br
 
 ### Créer un sondage
 
-1. Cliquez sur **Nouveau sondage**.
+1. Cliquez sur **+ Sondage**.
 2. Choisissez un **Modèle de départ** : **Satisfaction après une réunion**, **Retour d’expérience**, **Choix d’une date** ou
    **Vote**.
 3. Choisissez le **Mode**, puis cliquez sur **Créer le brouillon**.

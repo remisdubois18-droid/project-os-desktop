@@ -12,6 +12,8 @@ export interface HowTo {
   title: string;
   steps: readonly string[];
   words: string;
+  /** Phrases qui la mettent en tête de la recherche (UXE-25). */
+  asked?: string;
   entry?: string;
   from?: readonly string[];
 }
@@ -181,7 +183,7 @@ export const HOW_TO: readonly HowTo[] = [
       'Avec la feuille : ouvrez l’Espace de travail, cliquez « Mot de passe oublié ? », puis « J’ai ma clé de secours », et recopiez les mots dans l’ordre.',
       'Ordinateur perdu : « Restaurer une sauvegarde… », choisissez le fichier, puis « Mot de passe oublié ? » et « J’ai ma clé de secours ». La feuille ouvre les sauvegardes faites après sa création.',
       'Si la case « Se souvenir sur ce poste » avait été cochée, l’Espace de travail s’ouvre sans mot de passe sur ce poste-là.',
-      'Pour ne pas en arriver là : notez le mot de passe en lieu sûr, et créez une clé de secours dans Paramètres, « Coffre à mots de passe ».',
+      'Pour ne pas en arriver là : notez le mot de passe en lieu sûr, et créez une clé de secours dans Paramètres, « Protection et mots de passe ».',
       'Faites aussi des sauvegardes régulières (voir « Faire une copie de sécurité ») : la clé de secours ne les remplace pas.',
     ],
   },
@@ -397,10 +399,32 @@ export const HOW_TO: readonly HowTo[] = [
     entry: 'shell:projects',
     steps: [
       'Ouvrez le projet, volet « Fiche projet », rubrique « Automatismes », au besoin sous « Voir … de plus ».',
-      'Choisissez une phrase sous « Modèles prêts », ou cliquez « Nouvel automatisme ».',
+      'Choisissez une phrase sous « Modèles prêts », ou cliquez « + Automatisme ».',
       'Dites quand il agit et ce qu’il fait, puis enregistrez.',
       'Chaque passage est écrit dans la rubrique et dans l’historique de l’élément. Annuler votre geste défait aussi ce que l’automatisme avait fait.',
       '« Mettre les automatismes en pause » les arrête tous dans ce projet.',
+    ],
+  },
+  {
+    id: 'annuler',
+    title: 'Annuler un geste',
+    words: 'annuler defaire revenir arriere erreur trompe retablir ctrl z',
+    asked: 'annuler',
+    steps: [
+      'Dans une liste, un calendrier, le Kanban ou le Gantt, Ctrl + Z défait votre dernier geste. L’annonce en bas de l’écran a aussi un bouton « Annuler ».',
+      'Dans une fiche, l’historique garde les valeurs d’avant.',
+      'Un élément supprimé se retrouve dans la rubrique « Éléments supprimés » du projet, volet « Fiche projet ».',
+    ],
+  },
+  {
+    id: 'langue',
+    title: 'Changer la langue',
+    words: 'langue anglais english francais traduire traduction international',
+    asked: 'langue',
+    steps: [
+      'Project OS est en français. Une autre langue n’est pas proposée pour l’instant.',
+      'Pour un enregistrement, la langue parlée se choisit au moment de le transcrire : « Langue de l’enregistrement ».',
+      'Vos textes, vos documents et vos modèles s’écrivent dans la langue que vous voulez.',
     ],
   },
   {

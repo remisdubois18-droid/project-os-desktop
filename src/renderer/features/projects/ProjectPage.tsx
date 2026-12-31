@@ -71,7 +71,7 @@ import { plural } from '../../components/text';
 import { followupReadOnlyReason } from '../../../core/followups/config';
 import { closedNote, hasItemRight, isBeside, isShared, itemReadOnlyReason, itemRightNote, projectWritable } from '../../../core/domain/project-writable';
 import { teamTabNote } from '../../../core/domain/team-tabs';
-import { absorbingModule } from '../../../core/ui/register-views';
+import { absorbingModule, sameRowsModule } from '../../../core/ui/register-views';
 import { groupedCreateTypes, primaryCreateType } from './create-menu';
 import { FROM_TASK_TEMPLATE_ENTRY, TaskFromTemplateDialog } from './task-templates/TaskFromTemplateDialog';
 
@@ -391,7 +391,7 @@ export function ProjectPage({
   const canAddSpace = !!ctx && canAddSpaceTo(ctx.project);
   // Publier coûte une affectation : refait à chaque nouveau contexte ou menu, sans comparer.
   useEffect(() => {
-    if (ctx) publishProjectNav({ projectId: ctx.project.id, projectName: ctx.project.name, groups, activeKey: active ?? undefined, activeLabel, raidMissing: missingRaidParts(ctx.method.definition), openTab: (tab) => openTabRef.current(tab), addSpace: canAddSpace ? (space) => setAddingSpace(space ? [space] : []) : undefined });
+    if (ctx) publishProjectNav({ projectId: ctx.project.id, projectName: ctx.project.name, groups, activeKey: active ?? undefined, activeLabel, raidMissing: missingRaidParts(ctx.method.definition), openTab: (tab) => openTabRef.current(tab), addSpace: canAddSpace ? (space) => setAddingSpace(space ? [space] : []) : undefined, add: !copy && projectWritable(ctx.project) ? (typeKey) => ctx.createItem(typeKey) : undefined });
   });
   useEffect(() => () => publishProjectNav(null), []);
   // S6 (D-443) : la rubrique est aussi retenue pour son espace, rouverte quand on y revient.
@@ -437,6 +437,9 @@ export function ProjectPage({
   const def = ctx.method.definition;
   const { project } = ctx;
   const activeView = active?.startsWith('view:') ? def.views.find((v) => `view:${v.key}` === active) : undefined;
+  // UXE-23 : cette liste et la rubrique d'un module montrent les mêmes éléments ; dit une fois, avec le chemin de l'autre.
+  const sameRows = activeView && !menuTab?.views ? sameRowsModule(def, activeView) : null;
+  const sibling = sameRows ? moduleTabs.find((t) => t.key === sameRows) : undefined;
   // Créé depuis une vue réglée pour n'en montrer qu'une partie (D-597) : l'élément reçoit de quoi y rester.
   const createFromView = (typeKey: string) => {
     const fields = activeView ? viewStartFields(ctx, activeView, typeKey) : {};
@@ -513,7 +516,7 @@ export function ProjectPage({
           {project.status !== 'active' && <Badge tone="warning">{project.status === 'closed' ? 'Clôturé' : 'Archivé'}</Badge>}
           <span className="muted small" data-testid="project-item-count">{copy ? copyScopeCount(ctx.items.length) : plural(ctx.items.length, 'élément', 'éléments', 'Aucun élément')}</span>
           {phases.data && (
-            <SmallWindowGroup label={currentPhaseLabel(phases.data.phases)} testId="phase-group">
+            <SmallWindowGroup label={currentPhaseLabel(phases.data.phases)} testId="phase-group" early>
               <PhaseStepper overview={phases.data} phases={def.phases} />
             </SmallWindowGroup>
           )}
@@ -543,6 +546,14 @@ export function ProjectPage({
       <PageActionsSlot value={actionsSlot}>
       <PageExportSlot value={exportSlot}>
       {menuTab?.views && <ViewChoice className="twin-choice" label={`Affichage de « ${menuTab.label} »`} options={menuTab.views} value={active!} onChange={(k) => afterLeaveGuards(() => goTab(k))} />}
+      {sibling && (
+        <p className="muted small" data-testid="same-rows">
+          Les mêmes éléments que « {sibling.label} », en tableau à trier et à filtrer.{' '}
+          <button type="button" className="link-button" onClick={() => afterLeaveGuards(() => goTab(`tab:${sibling.key}`))}>
+            Ouvrir « {sibling.label} »
+          </button>
+        </p>
+      )}
       <div className="tab-panel" data-project-panel={active ?? ''}>
         {/* V-10 : la panne d'un onglet reste dans l'onglet ; le menu du projet et l'en-tête restent là. Autre onglet : incident effacé. */}
         <ErrorBoundary level="screen" resetKey={`${active}\u0000${opening?.seq ?? 0}`} onFail={tabFailed}>
@@ -707,10 +718,10 @@ export function myWorkReturnOf(route: Route, projectId: string): string | null {
   return route.kind === 'project' && route.projectId === projectId && route.returnTo !== undefined ? (route.itemId ?? null) : null;
 }
 
-/** Écran d'où la fiche a été ouverte : « Toutes les tâches » (D-614) ou « Risques et problèmes » (D-638) ou le « Registre des décisions », qui reprend à l'élément refermé, « À vérifier » de la page Équipe, sinon « Mon travail ». */
+/** Écran d'où la fiche a été ouverte : « Toutes les tâches » (D-614) ou « Risques et problèmes » (D-638) ou le « Registre des décisions » ou « Mises en production », qui reprend à l'élément refermé, « À vérifier » de la page Équipe, sinon « Mon travail ». */
 export function screenBehind(route: Route): Route {
   if (route.kind === 'project' && route.returnTo === 'team-review') return { kind: 'section', key: 'team', anchor: 'a-verifier' };
-  if (route.kind === 'project' && (route.returnTo === 'all-tasks' || route.returnTo === 'all-risks' || route.returnTo === 'suppliers' || route.returnTo === 'decisions')) return { kind: 'section', key: route.returnTo, anchor: route.itemId };
+  if (route.kind === 'project' && route.returnTo !== undefined && route.returnTo !== 'my-work') return { kind: 'section', key: route.returnTo, anchor: route.itemId };
   return { kind: 'my-work', anchor: route.kind === 'project' ? route.itemId : undefined };
 }
 

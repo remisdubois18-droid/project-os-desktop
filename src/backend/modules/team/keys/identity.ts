@@ -30,7 +30,7 @@ function entryOf(deviceId: string): string {
 }
 
 export const vaultOutOfService = (): PosError =>
-  new PosError('VALIDATION', 'Le coffre à mots de passe de cet ordinateur ne peut pas garder les clés de l’équipe. Rien n’a changé. Ouvrez Paramètres, puis « Coffre à mots de passe », pour le mettre en service.', { reason: 'teamVault' });
+  new PosError('VALIDATION', 'Le coffre à mots de passe de cet ordinateur ne peut pas garder les clés de l’équipe. Rien n’a changé. Ouvrez Paramètres, puis « Protection et mots de passe », pour le mettre en service.', { reason: 'teamVault' });
 
 /** Tire une identité et la garde dans le coffre. Coffre verrouillé : son erreur remonte telle quelle (l'écran demande à l'ouvrir) et rien n'est écrit. */
 export function drawIdentity(secrets: SecretStore, teamId: string): DeviceIdentity {

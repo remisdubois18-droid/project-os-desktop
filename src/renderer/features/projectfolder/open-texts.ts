@@ -40,7 +40,7 @@ export const USE_SHEET = 'J’ai la feuille de secours';
 export const USE_PASSWORD = 'J’ai le mot de passe du projet';
 export const NO_PROOF = [
   'Ce projet n’a ni mot de passe, ni feuille de secours. Seul l’Espace de travail qui le tient peut l’ouvrir.',
-  'Ouvrez cet Espace de travail sur l’autre ordinateur, puis créez sa clé de secours dans « Paramètres », « Coffre à mots de passe ».',
+  'Ouvrez cet Espace de travail sur l’autre ordinateur, puis créez sa clé de secours dans « Paramètres », « Protection et mots de passe ».',
   'S’il est perdu, restaurez une de ses sauvegardes. Les documents du dossier se lisent toujours.',
 ];
 

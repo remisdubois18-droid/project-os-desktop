@@ -1,0 +1,30 @@
+/* La moitié d'un écran (D-1512) : titre, étapes et recherche gardent leur place dans une fenêtre étroite. Couche « accessibilite », après outils.css. */
+
+/* « Autre projet » et le second projet à côté : toujours sur la même ligne, sous le nom du projet. */
+.project-menu-acts { display: inline-flex; align-items: center; gap: 8px; }
+
+@media (max-width: 1100px) {
+  /* Une rubrique sans bouton : le titre garde sa ligne, la méthode et les étapes passent dessous, « Exporter… » au bout. */
+  .project-header:has(> .page-export:not(:empty)):not(:has(> .page-actions:not(.page-export, :empty))) > .project-heading { flex-basis: 100%; }
+}
+/* Avec les flèches « précédent » et « suivant », le mot « Rechercher » ne tient plus : l'icône seule, le nom reste lu et dans la bulle. */
+@media (max-width: 940px) {
+  .spaces-bar .search-open-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+@media (max-width: 1040px) {
+  .spaces-bar .search-open-more { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .spaces-bar .search-open-top { position: relative; flex: none; }
+  /* Les étapes tiennent sur la ligne de la méthode, réduites à celle en cours ; un clic les montre toutes. */
+  .small-group.is-early > .small-group-toggle { display: inline-flex; min-height: 28px; margin-block: 0; }
+  .small-group.is-early:not(.is-open) > .small-group-body { display: none; }
+  .small-group.is-early.is-open > .small-group-body { display: flex; flex-wrap: wrap; flex-basis: 100%; width: 100%; margin: 6px 0; }
+}
+
+/* Fiche à côté de la page (UXE-17) : la page n'a plus que la moitié de la largeur, ses étapes et ses outils passent sous un bouton comme en petite fenêtre. */
+@media (min-width: 1101px) and (max-width: 1500px) {
+  main.content:has(.modal-backdrop.is-aside) .small-group > .small-group-toggle { display: inline-flex; min-height: 28px; margin-block: 0; }
+  main.content:has(.modal-backdrop.is-aside) .small-group:not(.is-open) > .small-group-body { display: none; }
+  main.content:has(.modal-backdrop.is-aside) .small-group:not(.is-open) > .small-group-body:has(.modal-backdrop) { display: block; position: absolute; width: 0; height: 0; visibility: hidden; }
+  main.content:has(.modal-backdrop.is-aside) .small-group:not(.is-open) .small-group-body .modal-backdrop { visibility: visible; }
+  main.content:has(.modal-backdrop.is-aside) .small-group.is-open > .small-group-body { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; flex-basis: 100%; width: 100%; margin: 6px 0; }
+}

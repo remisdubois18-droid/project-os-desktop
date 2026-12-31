@@ -1,0 +1,4 @@
+@layer ecrans {
+/* D-1509 : un retard est ambre sur tous les écrans ; le rouge reste au blocage et au dépassement. */
+.late-note { color: var(--warning); white-space: nowrap; }
+}

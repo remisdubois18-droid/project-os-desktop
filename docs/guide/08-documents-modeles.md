@@ -799,7 +799,7 @@ Un nom, une date ou un montant écrit dans un texte y reste. Relisez avant de ga
 
 - **Page** : **Ajouter**, **Écrire une page**, puis choisissez votre modèle comme point de départ.
 - **Rapport** : **Nouveau rapport**, puis cliquez sur votre modèle.
-- **Sondage** : **Nouveau sondage**, puis choisissez votre modèle.
+- **Sondage** : **+ Sondage**, puis choisissez votre modèle.
 - **Tâche** : **Autre élément…**, puis **Depuis un modèle…**. Donnez la **Date de début** et qui tient chaque rôle.
 
 La tâche arrive avec ses sous-tâches, leurs dates et leur ordre. Si quelque chose bloque, rien n’est créé.
@@ -1575,7 +1575,7 @@ Votre ordinateur est perdu, vous en utilisez deux, ou un collègue prend la suit
 
 **Sur l’autre ordinateur**, rien n’est perdu. La carte **Dossier du projet** dit que le dossier a été repris.
 
-**Ni mot de passe, ni feuille de secours ?** Sur l’autre ordinateur, créez la clé de secours dans **Paramètres**, **Coffre à mots de passe**. S’il est
+**Ni mot de passe, ni feuille de secours ?** Sur l’autre ordinateur, créez la clé de secours dans **Paramètres**, **Protection et mots de passe**. S’il est
 perdu, restaurez une de ses sauvegardes.
 
 **Des copies ont été « faites avec une autre clé » ?** Des changements récents peuvent manquer. Demandez à la personne qui tenait le projet. Si vous

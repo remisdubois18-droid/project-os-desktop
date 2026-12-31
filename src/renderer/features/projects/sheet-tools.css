@@ -13,6 +13,8 @@
 .is-aside .editor-main { padding: 18px 22px 22px; }
 .is-aside .item-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .is-aside > .modal > .modal-footer { padding: 10px 16px; }
+/* La flèche de la liste garde sa place : un nom long finit par « … » (UXE-17). */
+.item-tiles .item-tile.has-avatar .form-field > select { padding-right: 22px; }
 .is-aside .item-save-state { flex-basis: 100%; order: -1; }
 @media (min-width: 1101px) {
   main.content:has(.modal-backdrop.is-aside) { padding-right: clamp(420px, 38vw, 620px); }

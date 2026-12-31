@@ -5,7 +5,9 @@
 @layer apparence {
 .documents-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-4); }
 .documents-bar-create, .documents-bar-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.documents-bar-tools { gap: var(--space-2) var(--space-4); }
+.documents-bar-tools { flex: 0 1 auto; min-width: 0; gap: var(--space-2) var(--space-4); }
+/* « … » reste au bout des filtres, même quand ils passent à la ligne (UXE-27). */
+.documents-bar { flex-wrap: nowrap; align-items: flex-end; }
 .documents-bar-tools > .checkbox { margin: 0; }
 .documents-bar-tools .form-field { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
 .documents-bar-tools .form-field label { margin: 0; color: var(--muted); font-size: var(--size-small); font-weight: var(--weight-normal); }

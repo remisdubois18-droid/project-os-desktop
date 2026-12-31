@@ -199,7 +199,7 @@ Le menu du projet est décrit au [chapitre 4](04-projets-vues.md).
 
 | Groupe | Rubriques | Pour en savoir plus |
 |---|---|---|
-| **Application** | **Sauvegarde et restauration**, **Apparence**, **Mes jours de travail**, **Raccourci d’ajout**, **Coffre à mots de passe**, **Mises à jour** | [2](02-espace-sauvegarde.md), [13](13-jours-de-travail.md), [21](21-ma-journee-rappels.md#ajouter-une-tâche-depuis-un-autre-logiciel) |
+| **Application** | **Sauvegarde et restauration**, **Apparence**, **Mes jours de travail**, **Raccourci d’ajout**, **Protection et mots de passe**, **Mises à jour** | [2](02-espace-sauvegarde.md), [13](13-jours-de-travail.md), [21](21-ma-journee-rappels.md#ajouter-une-tâche-depuis-un-autre-logiciel) |
 | **Services branchés** | **Services d’IA**, **Lecture par une IA**, **Connecteurs**, **Import** | [12](12-connecteurs-assistants.md), [10](10-import.md) |
 | **Avancé** | **Extensions**, **Partage de projets**, **Dossier des documents**, **Dossiers à autoriser**, **Types de fichiers lus**, **Durées de conservation**, **Journal** | [11](11-extensions.md), [16](16-partage-de-projet.md), [8](08-documents-modeles.md) |
 
@@ -257,7 +257,7 @@ Si vous changez d’écran avec une saisie non enregistrée, l’application vou
 - **Quitter sans enregistrer** abandonne la saisie.
 - **Enregistrer et quitter** l’enregistre, puis vous emmène. Si quelque chose empêche d’enregistrer, vous restez sur l’écran, qui dit pourquoi.
 
-Le troisième bouton n’est là que si l’écran sait enregistrer d’un coup, comme la **Fiche projet** ou la rubrique **Temps**.
+Le troisième bouton n’est là que si l’écran sait enregistrer d’un coup, comme la rubrique **Temps**.
 
 ### Thème et taille du texte
 
@@ -303,10 +303,11 @@ Sauf dans **Complet**, des rubriques qui se ressemblent n’en font plus qu’un
 | **Réunions**, dans **Portefeuille** | **Réunions** ou **Enregistrements** |
 | **Changements**, dans un projet | **À décider et effets** (le suivi des changements) ou **Liste complète** |
 | **Livrables**, dans un projet | **À valider et à produire** (le suivi des livrables) ou **Liste complète** |
+| **Charge**, dans un projet | **Charge** ou **Lissage** |
 
-Dans un projet, cela vaut quand sa méthode a une liste nommée **Changements** ou **Livrables** qui montre tout. Une liste d’un autre nom, comme **Carnet de produit**, garde sa rubrique.
+Pour **Changements** et **Livrables**, cela vaut quand la méthode du projet a une liste nommée **Changements** ou **Livrables** qui montre tout. Une liste d’un autre nom, comme **Carnet de produit**, garde sa rubrique.
 
-Un point bleu à côté d’une rubrique signale une fonction nouvelle. Il part quand vous ouvrez cette rubrique. La case sous **Fonctions nouvelles**, dans **Apparence**, le coupe.
+Un point bleu à côté d’une rubrique signale une fonction de la dernière version. Posez la souris sur la ligne pour lire son nom. Le point part quand vous ouvrez cette rubrique. La case sous **Fonctions nouvelles**, dans **Apparence**, le coupe.
 
 La plupart des images de ce guide montrent le menu **Complet**. Le [Départ rapide](00-depart-rapide.md) montre **Groupes à ouvrir**. Avec **Groupes à ouvrir**, une rubrique que vous ne voyez pas est dans un groupe fermé. **Rechercher ou demander** l’ouvre aussi.
 
@@ -440,7 +441,7 @@ Quatre **Recherches prêtes** sont déjà là : **Ce qui est bloqué**, **Mes é
 5. Cliquez **Créer le projet**.
 
 Le projet s’ouvre sur son **Tableau de bord**. Un cadre **Commencez par** propose trois gestes : ajouter un
-élément, planifier une réunion, compléter la fiche du projet. Chaque geste fait est coché. **Masquer** ferme le cadre.
+élément, planifier une réunion, compléter la fiche du projet. Un geste fait est coché, et le cadre dit alors ce qu’**il reste à** faire. **Masquer** ferme le cadre.
 
 Pour regarder avant de commencer, cliquez **Ouvrir un projet d’exemple** dans **Mon travail**, tant que vous n’avez aucun projet.
 Ensuite, il reste dans **Projets**, sous **Autres façons de créer**.
@@ -471,8 +472,8 @@ montre ce qu’elle contient.
 - **Compléter le cadrage maintenant (facultatif)** contient la **Description**, l’objectif et le contexte. Vous pouvez les remplir plus tard
   dans la **Fiche projet**.
 - **Paramètres avancés** contient le **Code du projet** et la **Version de la méthode**.
-- **Autres façons de créer**, dans la rubrique **Projets**, propose un tableau seul, un modèle, la copie d’un projet ou le dossier
-  d’un projet.
+- **Autres façons de créer**, dans la rubrique **Projets**, propose un tableau seul, un modèle, la copie d’un projet, le dossier
+  d’un projet ou l’import d’un fichier Excel ou MS Project ([chapitre 10](10-import.md)).
 - Le projet garde la même version de sa méthode tant que vous n’acceptez pas un changement de version.
 
 La suite : [projets, actions et vues](04-projets-vues.md).

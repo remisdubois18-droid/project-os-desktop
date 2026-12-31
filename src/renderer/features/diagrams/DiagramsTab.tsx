@@ -44,7 +44,7 @@ export function DiagramsTab({ ctx }: { ctx: ProjectContext }) {
       {writable && (
         <PageActions>
           <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)} data-testid="diagram-new">
-            Nouveau schéma
+            + Schéma
           </Button>
         </PageActions>
       )}

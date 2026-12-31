@@ -32,6 +32,7 @@ import { projectWritable, teamRightNote } from '../../../core/domain/project-wri
 import { besideBridge } from '../../api/beside';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { PageActions } from '../../components/page-actions';
 import { Badge, Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { OtherActions } from '../../components/OtherActions';
 import { useToast } from '../../components/toast';
@@ -147,8 +148,16 @@ export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
     if (found) setSelectedId(found.id);
   };
 
+  // Sans plan de communication, c'est le geste principal de la page : au bout du titre (UXE-20). Avec un plan, « + » du plan l'est déjà.
+  const createButton = (
+    <Button size={planConfig?.plan ? 'sm' : undefined} variant={planConfig?.plan || selected ? 'secondary' : 'primary'} data-shortcut={planConfig?.plan ? undefined : 'new'} disabled={busy} onClick={() => void create()}>
+      + Communication
+    </Button>
+  );
+
   return (
     <div className="comm" data-comm="racine">
+      {!planConfig?.plan && writable && <PageActions>{createButton}</PageActions>}
       {planConfig?.plan && <CommunicationPlanView ctx={ctx} config={planConfig} onOpen={openFromPlan} />}
       <aside className="comm-side" aria-label="Vos communications">
         <h2>Vos communications</h2>
@@ -195,9 +204,7 @@ export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
           <Button size="sm" disabled={busy || !writable} onClick={() => void addStandard()}>
             {ownKey ? 'Ajouter ce modèle' : 'Ajouter ce standard'}
           </Button>
-          <Button size="sm" data-shortcut={planConfig?.plan ? undefined : 'new'} disabled={busy || !writable} onClick={() => void create()}>
-            Nouvelle communication
-          </Button>
+          {planConfig?.plan && writable && createButton}
           <ChannelSend projectId={projectId} choices={[{ key: 'progress', label: 'Point d’avancement', content: { kind: 'progress' } }, { key: 'text', label: 'Texte libre', content: null }]} />
         </div>
         <ErrorBanner error={error} />

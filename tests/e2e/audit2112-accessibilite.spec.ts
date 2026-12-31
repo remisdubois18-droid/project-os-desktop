@@ -294,7 +294,7 @@ test('clavier : ordre de la barre du haut, un arrêt par colonne de cartes, Gant
   await ongletProjet(page, 'Fiche projet', { exact: true });
   await page.locator('#ps-desc').fill('Refaire l’intranet');
   await page.keyboard.press('Control+s');
-  await expect(page.getByTestId('sheet-save-state')).toHaveText('Toutes les modifications sont enregistrées');
+  await expect(page.getByTestId('sheet-save-state')).toHaveText(/^Enregistré à \d{1,2} h \d{2}$/);
   await page.evaluate(`(() => { const f = document.createElement('form'); f.id = 'essai-decision'; f.innerHTML = '<input id="essai-note"><button type="submit" class="btn btn-primary">Enregistrer la décision</button>'; f.addEventListener('submit', (e) => { e.preventDefault(); f.dataset.parti = 'oui'; }); document.querySelector('main').prepend(f); document.getElementById('essai-note').focus(); })()`);
   await page.keyboard.press('Control+s');
   await expect(page.getByText('Ctrl + S ne sert pas ici : utilisez les boutons de l’écran.').last()).toBeVisible();

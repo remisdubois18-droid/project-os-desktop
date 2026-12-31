@@ -31,6 +31,7 @@ import { applyEnd, buildReplan, loadReplan, loadShares, replanCandidates, type R
 import { HeldCells } from './HeldCells';
 import { NoteField } from './NoteField';
 import { ReplanView } from './ReplanView';
+import { REPLAN_ANCHOR } from '../../components/anchor-focus';
 import { lockedDays, refusalText } from './review';
 import { ReviewView } from './ReviewView';
 import {
@@ -446,6 +447,7 @@ export function ReplanSection({ data, ctx }: { data: Pick<Loaded, 'summary' | 'c
   return (
     <ReplanView
       ids={ids}
+      startOpen={ctx.opening?.anchor === REPLAN_ANCHOR}
       text={lateItemsText(entries.length) ?? ''}
       entries={entries}
       canApply={projectWritable(ctx.project, 'taches')}

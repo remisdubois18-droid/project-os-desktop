@@ -263,23 +263,25 @@ export function GuestsTab({ ctx }: { ctx: ProjectContext }) {
     );
   };
   const guestFirst = tab !== 'programme';
+  // UXE-20 : le bouton plein est toujours le premier, celui de l'affichage ouvert.
+  const addGuests = mayGuest && (
+    <Button key="guests" variant={guestFirst ? 'primary' : 'secondary'} data-shortcut={guestFirst ? 'new' : undefined} onClick={() => setOpen('add')}>
+      Ajouter des invités…
+    </Button>
+  );
+  const addMoment = mayMoment && (
+    <Button key="moment" variant={guestFirst ? 'secondary' : 'primary'} data-shortcut={guestFirst ? undefined : 'new'} onClick={() => ctx.createItem(config.programme!.typeKey)}>
+      + {findType(def, config.programme!.typeKey)!.label}
+    </Button>
+  );
   return (
     <section className="guests-tab" aria-labelledby="guests-title">
       <h2 id="guests-title" className="sr-only">
         Invités et programme
       </h2>
       <PageActions>
-        {mayGuest && (
-          <Button variant={guestFirst ? 'primary' : 'secondary'} data-shortcut={guestFirst ? 'new' : undefined} onClick={() => setOpen('add')}>
-            Ajouter des invités…
-          </Button>
-        )}
-        {mayMoment && (
-          <Button variant={guestFirst ? 'secondary' : 'primary'} data-shortcut={guestFirst ? undefined : 'new'} onClick={() => ctx.createItem(config.programme!.typeKey)}>
-            + {findType(def, config.programme!.typeKey)!.label}
-          </Button>
-        )}
-        {mayGuest && guests && toInvite(guests, null).length > 0 && <Button onClick={() => setOpen('invite')}>Inviter…</Button>}
+        {guestFirst ? [addGuests, addMoment] : [addMoment, addGuests]}
+        {mayGuest && guests && toInvite(guests, null).length > 0 && <Button onClick={() => setOpen('invite')}>Envoyer les invitations…</Button>}
         {(programme?.moments.length ?? 0) + (guests?.counts.guests ?? 0) > 0 && <RegisterExportButton register="guests" project={ctx.project} />}
       </PageActions>
       <MoreHelp lead="Le programme se lit par salle, et chaque invité garde sa réponse.">

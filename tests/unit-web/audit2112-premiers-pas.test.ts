@@ -25,7 +25,7 @@ describe('NOV-02 — fiches « Comment faire… »', () => {
     expect(new Set(HOW_TO.map((t) => t.id)).size).toBe(HOW_TO.length);
     for (const t of HOW_TO) expect(t.steps.length, t.id).toBeGreaterThanOrEqual(3);
     for (const t of HOW_TO) expect(t.steps.length, t.id).toBeLessThanOrEqual(8);
-    expect(HOW_TO.map((t) => t.id)).toEqual(['creer-projet', 'ajouter-tache', 'changer-date', 'joindre-fichier', 'temps-passe', 'cloturer-projet', 'preparer-reunion', 'compte-rendu', 'note-cadrage', 'budget', 'sauvegarde', 'rouvrir', 'mot-de-passe-oublie', 'creer-equipe', 'rejoindre-equipe', 'toutes-taches', 'tous-risques', 'fournisseurs-communs', 'creer-modele', 'ranger-modeles', 'modele-schema', 'charte', 'modele-projet', 'autre-modele', 'estimer-charge', 'corbeille', 'changer-nom', 'imprimer', 'me-rappeler', 'automatiser', 'raccourcis-clavier']);
+    expect(HOW_TO.map((t) => t.id)).toEqual(['creer-projet', 'ajouter-tache', 'changer-date', 'joindre-fichier', 'temps-passe', 'cloturer-projet', 'preparer-reunion', 'compte-rendu', 'note-cadrage', 'budget', 'sauvegarde', 'rouvrir', 'mot-de-passe-oublie', 'creer-equipe', 'rejoindre-equipe', 'toutes-taches', 'tous-risques', 'fournisseurs-communs', 'creer-modele', 'ranger-modeles', 'modele-schema', 'charte', 'modele-projet', 'autre-modele', 'estimer-charge', 'corbeille', 'changer-nom', 'imprimer', 'me-rappeler', 'automatiser', 'annuler', 'langue', 'raccourcis-clavier']);
   });
 
   it('aucun mot interne : ni sigle de cas d’usage, ni numéro de décision, ni état de vérification', () => {
@@ -102,7 +102,7 @@ describe('NOV-16 — « Rechercher ou demander » hors d’un projet et avec un 
 
   it('dans un projet, le geste qui mène à l’écran passe avant la fiche d’aide', () => {
     const r = find('ajouter une tâche', true);
-    expect(r[0]).toMatchObject({ label: 'Ajouter une action', route: { kind: 'project', tab: 'view:actions' } });
+    expect(r[0]).toMatchObject({ label: 'Ajouter une tâche (une action)', route: { kind: 'project', tab: 'view:actions' } });
     expect(r.map((g) => g.helpTopic)).toContain('ajouter-tache');
     expect(find('note de cadrage', true)[0]!.label).toBe('Ajouter ou générer un document');
   });

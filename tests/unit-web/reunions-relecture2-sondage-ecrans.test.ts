@@ -183,10 +183,10 @@ describe('G-reunions-2 : ouvrir, copier, changer de sondage avec une saisie non 
     expect(S.questions[0]!.message).not.toContain('enregistrées d’abord');
   });
 
-  it('« Copier », un autre sondage et « Nouveau sondage » demandent avant de quitter la saisie', async () => {
+  it('« Copier », un autre sondage et « + Sondage » demandent avant de quitter la saisie', async () => {
     const screen = await openTab();
     screen.write('u-title', 'Titre tapé');
-    for (const gesture of ['Copier', 'Un autre sondage', 'Nouveau sondage', 'Retirer']) {
+    for (const gesture of ['Copier', 'Un autre sondage', '+ Sondage', 'Retirer']) {
       screen.render();
       S.questions.length = 0;
       S.answers = [false];

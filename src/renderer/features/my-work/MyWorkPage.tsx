@@ -109,11 +109,11 @@ import { useLateUnit } from '../../components/late-days';
 
 const ENCART_LABELS: Record<string, string> = {
   [MY_WORK_PLAN]: 'Mon plan du jour',
-  overdue: 'À faire aujourd’hui : bloqué et en retard',
+  overdue: 'Bloqué et en retard',
   'meetings-week': 'Réunions de la semaine',
   decisions: 'Décisions à prendre',
   proposals: 'Propositions à valider',
-  [MY_WORK_WEEK]: 'À faire aujourd’hui et plus tard cette semaine',
+  [MY_WORK_WEEK]: 'Aujourd’hui et cette semaine',
   [MY_WORK_MILESTONES]: 'Jalons à surveiller',
   [MY_WORK_HANDED]: HANDED_TITLE,
   [MY_WORK_FOLLOWS]: FOLLOWS_TITLE,
@@ -126,6 +126,20 @@ const WEEK_TIMES_PANEL = 'timesheets-week-all';
 
 /** Encarts qui ont leur place à eux dans la page : ils se masquent sans se déplacer. */
 const PLACED: ReadonlySet<string> = new Set([MY_WORK_PLAN, MY_WORK_TIMES]);
+
+/** UXE-26 : la colonne principale a son ordre à elle ; seules les listes d'à côté se rangent, les flèches des autres ne changeaient rien. */
+const MAIN: ReadonlySet<string> = new Set([...PLACED, 'overdue', MY_WORK_WEEK]);
+
+/** Échange une liste d'à côté avec sa voisine ; les autres encarts gardent leur place dans la disposition. */
+export function moveBeside<T extends { key: string }>(list: readonly T[], key: string, by: 1 | -1): T[] {
+  const free = list.flatMap((e, i) => (MAIN.has(e.key) ? [] : [i]));
+  const from = free.findIndex((i) => list[i]!.key === key);
+  const to = free[from + by];
+  if (from < 0 || to === undefined) return [...list];
+  const next = [...list];
+  [next[free[from]!], next[to]] = [next[to]!, next[free[from]!]!];
+  return next;
+}
 
 /**
  * Tous les encarts connus, dans l'ordre de la disposition, avec leur masquage ; un encart inconnu de l'application est ignoré. Un encart que
@@ -217,40 +231,49 @@ function Customizer({ home, handed, follows, onSave, onReset, onClose, canSave, 
   // Même ordre que l'écran (`orderedEncarts`), chaque encart une fois.
   const all = orderedEncarts(home).filter((e, i, every) => every.findIndex((x) => x.key === e.key) === i);
   const [list, setList] = useState(all.filter((e) => (handed || e.key !== MY_WORK_HANDED) && (follows || e.key !== MY_WORK_FOLLOWS)));
-  const firstFree = list.findIndex((e) => !PLACED.has(e.key));
-  const lastFree = list.findLastIndex((e) => !PLACED.has(e.key));
+  const beside = list.filter((e) => !MAIN.has(e.key));
   // L'encart pas proposé garde sa place et son masquage.
   const saved = all.reduce((l, e, i) => (l.some((x) => x.key === e.key) ? l : l.toSpliced(i, 0, e)), list);
-  const move = (i: number, d: number) => {
-    const next = [...list];
-    const [x] = next.splice(i, 1);
-    next.splice(i + d, 0, x!);
-    setList(next);
-  };
+  const shownBox = (e: { key: string; hidden: boolean }) => (
+    <label className="checkbox">
+      <input type="checkbox" checked={!e.hidden} onChange={(ev) => setList(list.map((x) => (x.key === e.key ? { ...x, hidden: !ev.target.checked } : x)))} />
+      {ENCART_LABELS[e.key]}
+    </label>
+  );
   return (
     <section className="my-work-customize" aria-labelledby="my-work-customize-h" data-testid="my-work-customize">
       <h2 id="my-work-customize-h">Personnaliser cette page</h2>
       {!canSave && reason && <p className="muted small">{reason}</p>}
-      <ul className="plain-list">
-        {list.map((e, i) => (
-          <li key={e.key} className="my-work-customize-row">
-            <label className="checkbox">
-              <input type="checkbox" checked={!e.hidden} onChange={(ev) => setList(list.map((x) => (x.key === e.key ? { ...x, hidden: !ev.target.checked } : x)))} />
-              {ENCART_LABELS[e.key]}
-            </label>
-            {!PLACED.has(e.key) && (
-              <>
-                <Button size="sm" variant="ghost" atEdge={i === firstFree} onClick={() => move(i, -1)} aria-label={`Monter « ${ENCART_LABELS[e.key]} »`}>
-                  ↑
-                </Button>
-                <Button size="sm" variant="ghost" atEdge={i === lastFree} onClick={() => move(i, 1)} aria-label={`Descendre « ${ENCART_LABELS[e.key]} »`}>
-                  ↓
-                </Button>
-              </>
-            )}
-          </li>
-        ))}
-      </ul>
+      <div className="my-work-customize-parts">
+        <fieldset>
+          <legend>À montrer, à leur place</legend>
+          <ul className="plain-list">
+            {[MY_WORK_PLAN, 'overdue', MY_WORK_WEEK, MY_WORK_TIMES]
+              .flatMap((key) => list.find((e) => e.key === key) ?? [])
+              .map((e) => (
+                <li key={e.key}>{shownBox(e)}</li>
+              ))}
+          </ul>
+        </fieldset>
+        <fieldset>
+          <legend>À côté, dans l’ordre que vous voulez</legend>
+          <ul className="plain-list">
+            {beside.map((e, i) => (
+              <li key={e.key} className="my-work-customize-row">
+                {shownBox(e)}
+                <span className="my-work-customize-moves">
+                  <Button size="sm" variant="ghost" atEdge={i === 0} onClick={() => setList(moveBeside(list, e.key, -1))} aria-label={`Monter « ${ENCART_LABELS[e.key]} »`}>
+                    ↑
+                  </Button>
+                  <Button size="sm" variant="ghost" atEdge={i === beside.length - 1} onClick={() => setList(moveBeside(list, e.key, 1))} aria-label={`Descendre « ${ENCART_LABELS[e.key]} »`}>
+                    ↓
+                  </Button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </fieldset>
+      </div>
       <div className="my-work-customize-actions">
         <Button data-shortcut="save" variant="primary" disabled={!canSave} onClick={() => onSave({ ...home, encarts: encartsToSave(home, saved) })}>
           Enregistrer la disposition
@@ -361,6 +384,7 @@ export function MyWorkPage() {
     [TODAY]: () => (
       <TodaySection
         today={w?.today}
+        offAhead={w?.offAhead}
         overdue={encarts.includes('overdue') ? workRows(w, 'overdue') : []}
         week={encarts.includes(MY_WORK_WEEK) ? workRows(w, 'week') : []}
         hasBlocked={blocked.length > 0}

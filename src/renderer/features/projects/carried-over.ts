@@ -15,9 +15,12 @@ export function nextPhaseOf(def: MethodDefinition, phaseKey: string): { key: str
   return next ? { key: next.key, label: next.label } : null;
 }
 
-/** Phrase du bouton de report : « Reporter les 5 éléments ouverts à l'étape « Clôture »… ». */
+/** Bouton de report : « Reporter à l'étape « Clôture » les 5 éléments exigés par le jalon… ». L'étape en montre souvent d'autres, ouverts aussi (D-1513). */
 export const reportLabel = (count: number, phaseLabel: string): string =>
-  `Reporter ${count > 1 ? `les ${count} éléments ouverts` : 'l’élément ouvert'} à l’étape « ${phaseLabel} »…`;
+  `Reporter à l’étape « ${phaseLabel} » ${count > 1 ? `les ${count} éléments exigés` : 'l’élément exigé'} par le jalon…`;
+
+/** Références montrées à côté du bouton ; au-delà, la fenêtre de confirmation les donne toutes. */
+export const reportedRefs = (refs: readonly string[]): string => (refs.length > 6 ? `${refs.slice(0, 6).join(', ')}…` : refs.join(', '));
 
 /** Report en un lot : le champ « Étape » de chaque élément passe à `phaseKey` ; une erreur annule tout (lot). */
 export async function reportItems(inBatch: ReportCall, items: readonly Item[], phaseKey: string): Promise<number> {

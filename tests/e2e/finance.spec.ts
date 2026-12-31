@@ -13,7 +13,7 @@ import { ouvrirProjet, nouveauProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { holidayDates } from '../../src/core/domain/public-holidays';
 import { pickPerson } from './helpers/personne';
-import { fermerFiche } from './helpers/fiche';
+import { enregistrerFicheProjet, fermerFiche } from './helpers/fiche';
 
 /**
  * R5-D1 (a), BAO-4 relance 6 : semaine d'essai calculée à partir du jour, mêmes jours de la semaine qu'avant (lundi à vendredi) :
@@ -124,7 +124,7 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
   // Enveloppe saisie dans la fiche projet.
   await ongletProjet(page, 'Fiche projet');
   await page.getByLabel('Enveloppe budgétaire').fill('9000');
-  await page.getByRole('button', { name: 'Enregistrer la fiche' }).click();
+  await enregistrerFicheProjet(page);
   await ongletProjet(page, 'Budget', { exact: true });
   await expect(alerts).toContainText('dépasse « Enveloppe budgétaire »');
 

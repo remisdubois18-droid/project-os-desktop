@@ -18,6 +18,7 @@ import { projectWritable } from '../../../core/domain/project-writable';
 import { MergeProposals, usePeopleChanged } from '../../components/people-context';
 import { capacityChanged, useSavePersonCapacity } from '../../components/person-capacity';
 import { Sign } from '../../components/icons';
+import { REPLAN_ANCHOR } from '../../components/anchor-focus';
 
 /** Bouton « Enregistrer » d'une capacité : inactif tant que la valeur ne change pas. */
 function SaveCapacityButton({ changed, disabled }: { changed: boolean; disabled: boolean }) {
@@ -254,7 +255,7 @@ const OPEN_REPLAN = 'Ouvrir « À replanifier » (rubrique « Temps »)';
 /** Bouton qui mène à l'onglet « Temps » du projet, où la section « À replanifier » propose des dates (rien ne change sans accord). */
 function OpenReplan({ ctx }: { ctx: ProjectContext }) {
   return (
-    <Button size="sm" onClick={() => ctx.showTab('timesheets')} data-finance="ouvrir-a-replanifier">
+    <Button size="sm" onClick={() => ctx.showTab('timesheets', { anchor: REPLAN_ANCHOR })} data-finance="ouvrir-a-replanifier">
       {OPEN_REPLAN}
     </Button>
   );
@@ -267,7 +268,7 @@ function UnscheduledList({ items, unit, ctx, late }: { items: WorkloadContributi
         // Un élément partagé entre deux personnes paraît une fois par part : la clé tient compte du rang.
         <li key={`${u.itemId}:${i}`}>
           {late ? (
-            <button type="button" className="link-button" onClick={() => ctx.showTab('timesheets')} aria-label={`${u.ref} ${u.title} : ${formatAmount(u.load)} ${unit} en retard — ouvrir « À replanifier » (rubrique « Temps »)`}>
+            <button type="button" className="link-button" onClick={() => ctx.showTab('timesheets', { anchor: REPLAN_ANCHOR })} aria-label={`${u.ref} ${u.title} : ${formatAmount(u.load)} ${unit} en retard — ouvrir « À replanifier » (rubrique « Temps »)`}>
               <span className="ref">{u.ref}</span> {u.title}
             </button>
           ) : (

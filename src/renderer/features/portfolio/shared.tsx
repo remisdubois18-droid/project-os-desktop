@@ -14,9 +14,9 @@ import { MoreButton, useSlices } from '../../components/slices';
 export const todayIso = (): string => toIsoDate(new Date());
 
 /** Ouvre le projet source sur l'onglet indiqué (`cockpit`, `phases`, `history`, `tab:<clé>`…). */
-export function useOpenProject(): (projectId: string, tab: string) => void {
+export function useOpenProject(): (projectId: string, tab: string, anchor?: string) => void {
   const nav = useNavigation();
-  return (projectId, tab) => nav.navigate({ kind: 'project', projectId, tab });
+  return (projectId, tab, anchor) => nav.navigate({ kind: 'project', projectId, tab, ...(anchor ? { anchor } : {}) });
 }
 
 /** Nom d'un projet dans une vue du portefeuille : le code en gris, puis le nom. Le tiret, caché à l'œil, reste lu : « INTRA — Refonte… ». */
@@ -35,10 +35,10 @@ export function ProjectName({ code, name }: { code: string | null; name: string 
 }
 
 /** Valeur cliquable qui remonte au projet source. */
-export function SourceLink({ projectId, tab, label, title, children, testId }: { projectId: string; tab: string; label: string; title?: string | undefined; children: ReactNode; testId?: string }) {
+export function SourceLink({ projectId, tab, anchor, label, title, children, testId }: { projectId: string; tab: string; /** Endroit à montrer dans la rubrique. */ anchor?: string; label: string; title?: string | undefined; children: ReactNode; testId?: string }) {
   const open = useOpenProject();
   return (
-    <button type="button" className="link-button portfolio-link" aria-label={label} title={title ?? label} data-portfolio-link={testId} onClick={() => open(projectId, tab)}>
+    <button type="button" className="link-button portfolio-link" aria-label={label} title={title ?? label} data-portfolio-link={testId} onClick={() => open(projectId, tab, anchor)}>
       {children}
     </button>
   );

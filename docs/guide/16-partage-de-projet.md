@@ -265,7 +265,7 @@ pouvez reprendre que le fichier d’une personne que vous avez reconnue.
 **Le repère de mon ordinateur** montre le vôtre, avec **Copier le repère**.
 
 **Si l’écran parle du coffre.** Project OS signe avec une clé gardée dans votre coffre à mots de passe. S’il est verrouillé, tapez son mot de passe :
-votre geste reprend ensuite. S’il n’est pas réglé, ouvrez **Paramètres**, rubrique **Coffre à mots de passe**.
+votre geste reprend ensuite. S’il n’est pas réglé, ouvrez **Paramètres**, rubrique **Protection et mots de passe**.
 
 **À savoir :**
 

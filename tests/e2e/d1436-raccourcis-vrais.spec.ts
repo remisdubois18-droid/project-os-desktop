@@ -74,7 +74,7 @@ test('une douzaine de raccourcis arrivent à l’application et y font leur trav
     await ongletProjet(page, 'Fiche projet', { exact: true });
     await page.locator('#ps-desc').fill('Refaire l’intranet');
     frapper('Control+s');
-    await expect(page.getByTestId('sheet-save-state'), 'Ctrl + S').toHaveText('Toutes les modifications sont enregistrées');
+    await expect(page.getByTestId('sheet-save-state'), 'Ctrl + S').toHaveText(/^Enregistré à \d{1,2} h \d{2}$/);
 
     // 3. Touches que tient le menu de la fenêtre : taille réelle et plein écran. Sans gestionnaire de fenêtres (Linux), pas de plein écran.
     const agrandi = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.getZoomLevel());

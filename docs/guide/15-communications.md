@@ -51,7 +51,7 @@ Chaque projet reçoit une copie : changer le modèle ne change pas les messages 
 - Certains modèles contiennent « [à compléter] ». Écrivez ces passages vous-même. Relisez tout le texte avant de le copier ou de
   l’envoyer.
 - Le **Titre** sert à retrouver le texte dans la liste. Il ne part pas avec le message.
-- **Nouvelle communication** crée un texte vide.
+- **+ Communication** crée un texte vide.
 - **Archiver** retire un texte de la liste. Cochez **Afficher les archivées** pour le retrouver, puis **Restaurer**.
 - L’aperçu et la copie suivent ce que vous écrivez, même avant d’enregistrer. L’écran vous prévient si vous quittez sans enregistrer.
 - Dans un projet partagé avec une équipe, modifier ou archiver un texte dépend de vos droits. Voir le [chapitre 17](17-equipe.md).
@@ -172,7 +172,7 @@ retire votre réglage. Vous pouvez toujours changer le texte au moment de l’en
 ## Envoyer dans un canal de discussion
 
 Publiez un point rapide dans Teams, Slack, Mattermost, Rocket.Chat, Google Chat ou Discord. Le bouton **Envoyer dans un canal…** paraît
-à côté de **Nouvelle communication**, quand le projet a un canal prêt sur ce poste.
+sous **Partir d’un modèle**, quand le projet a un canal prêt sur ce poste.
 
 1. Cliquez sur **Envoyer dans un canal…**. S’il y a plusieurs canaux, choisissez le **Canal**.
 2. Dans **Contenu**, choisissez **Point d’avancement** ou **Texte libre**.

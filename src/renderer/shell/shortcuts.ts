@@ -64,11 +64,13 @@ export function saveButton(active: Element | null = document.activeElement, root
   let found: HTMLButtonElement[] = [];
   for (let el = active && scope.contains(active) ? active : null; el && found.length === 0; el = el === scope ? null : el.parentElement) {
     found = within(el);
+    if (found.length === 0 && (el as Element).matches('[data-autosave]')) return 'auto';
     if (found.length > 0 || el.tagName !== 'FORM') continue;
     found = [...(el as HTMLFormElement).elements].filter((b): b is HTMLButtonElement => b.tagName === 'BUTTON' && saves(b as HTMLButtonElement));
     if (found.length === 0) return 'none';
   }
   if (found.length === 0) found = within(scope);
+  if (found.length === 0 && scope.querySelector('[data-autosave]')) return 'auto';
   if (found.length > 1) return 'several';
   const only = found[0];
   if (!only || !marked(only)) return 'none';

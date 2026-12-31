@@ -84,7 +84,7 @@ function Amount({ value, currency }: { value: number | null; currency: string })
   if (value === null) return <span className="muted">—</span>;
   return (
     <span className={value < 0 ? 'finance-negative' : undefined}>
-      {formatMoney(value)} {currency}
+      {`${formatMoney(value)}\u00a0${currency}`}
     </span>
   );
 }
@@ -175,8 +175,13 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
   const splitSignal = (l: (typeof s.lines)[number]) => (l.excluded ? null : plannedSplitSignal(l, (n) => `${formatMoney(n)} ${s.currency}`));
   // Sous-étape 4c-3 (D-274, réponse 5) : sous la ligne, l'explication des pièces d'achat liées et l'écart avec les montants saisis ; jamais une alerte.
   const pieces = (l: (typeof s.lines)[number]) => linkedPiecesText(l, (n) => `${formatMoney(n)} ${s.currency}`);
+  // D-1509 : une colonne où aucune ligne n'a rien à dire ne prend pas la place des montants.
+  const showAlert = s.lines.some((l) => splitSignal(l) || (!l.excluded && (lineAlertText(l) || l.paidOverrun)));
+  const showCategory = s.lines.some((l) => l.budgetCategoryLabel);
+  const showNature = !!o?.natureConfigured && s.lines.some((l) => l.natureLabel);
+  const showSource = !!o && s.lines.some((l) => estimateSourceLabel(l));
   // Colonnes du tableau « Lignes » (la rangée des pièces s'étend sous la ligne, après la référence).
-  const lineColumnCount = 4 + (showYear ? 1 : 0) + (o?.natureConfigured ? 1 : 0) + lineAmounts.length + lineCols.length + (o ? 1 : 0) + 1;
+  const lineColumnCount = 3 + (showAlert ? 1 : 0) + (showCategory ? 1 : 0) + (showYear ? 1 : 0) + (showNature ? 1 : 0) + lineAmounts.length + lineCols.length + (showSource ? 1 : 0);
 
   // Audit de simplicité (S3, règle « rien de vide ») : sans aucune ligne, ni totaux à 0 €, ni prévision, ni formule ; une phrase
   // et le bouton de création.
@@ -277,11 +282,11 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                 <tr>
                   <SortTh by={lines} id="ref" lead={choice.all(lineIds)}>Réf.</SortTh>
                   <SortTh by={lines} id="title" className="col-title">Objet</SortTh>
-                  <SortTh by={lines} id="alert">Alerte</SortTh>
+                  {showAlert && <SortTh by={lines} id="alert">Alerte</SortTh>}
                   <SortTh by={lines} id="state">Statut</SortTh>
-                  <SortTh by={lines} id="category">Catégorie</SortTh>
+                  {showCategory && <SortTh by={lines} id="category">Catégorie</SortTh>}
                   {showYear && <SortTh by={lines} id="year">Année</SortTh>}
-                  {o?.natureConfigured && <SortTh by={lines} id="nature">Nature</SortTh>}
+                  {showNature && <SortTh by={lines} id="nature">Nature</SortTh>}
                   {lineAmounts.map((m) => (
                     <SortTh key={m.key} by={lines} id={m.key} className="finance-num">
                       {m.label}
@@ -292,7 +297,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                       {c.label}
                     </SortTh>
                   ))}
-                  {o && (
+                  {showSource && (
                     <SortTh by={lines} id="source" className="finance-origin-col">
                       Origine du coût final estimé
                     </SortTh>
@@ -314,7 +319,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                       {l.excluded && <span className="small muted"> (exclue des totaux)</span>}
                     </td>
                     {/* D-517 : l'alerte suit l'objet ; en dernière colonne, elle sortait de la fenêtre. */}
-                    <td className="finance-alert-cell">
+                    {showAlert && <td className="finance-alert-cell">
                       {splitSignal(l) && (
                         <span className="finance-flag finance-flag-warning" data-finance="repartition">
                           {splitSignal(l)}
@@ -330,13 +335,13 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                         </>
                       )}
                       {!splitSignal(l) && (l.excluded || (!lineAlertText(l) && !l.paidOverrun)) && <span className="muted small">—</span>}
-                    </td>
+                    </td>}
                     <td>
                       <StateBadge workflow={findWorkflow(def, l.typeKey)} state={l.state} />
                     </td>
-                    <td>{l.budgetCategoryLabel ?? <span className="muted">—</span>}</td>
+                    {showCategory && <td>{l.budgetCategoryLabel ?? <span className="muted">—</span>}</td>}
                     {showYear && <td>{budgetLineYearsText(l) ?? <span className="muted">—</span>}</td>}
-                    {o?.natureConfigured && <td>{l.natureLabel ?? <span className="muted">—</span>}</td>}
+                    {showNature && <td>{l.natureLabel ?? <span className="muted">—</span>}</td>}
                     {lineAmounts.map((m) => (
                       <td key={m.key} className="finance-num" data-finance-col={m.key}>
                         <OutlookAmount value={l[m.key]} currency={s.currency} reason={m.available ? undefined : BUDGET_NOT_TRACKED} />
@@ -353,7 +358,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                         <OutlookAmount value={l[c.lineKey]} currency={s.currency} reason={c.key !== 'forecast' && l[c.lineKey] === null ? BUDGET_NOT_TRACKED : undefined} />
                       </td>
                     ))}
-                    {o && <td className="small" data-finance-col="estimateSource">{estimateSourceLabel(l) ?? <span className="muted">—</span>}</td>}
+                    {showSource && <td className="small" data-finance-col="estimateSource">{estimateSourceLabel(l) ?? <span className="muted">—</span>}</td>}
                   </tr>
                   {(pieces(l)?.explanation || pieces(l)?.gap) && (
                     <tr data-pieces-of={l.ref} className={l.excluded ? 'finance-excluded' : undefined}>

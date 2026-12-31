@@ -1,10 +1,10 @@
 /** Fiche projet : informations générales et champs définis par la méthode, dans ses sections (UC-08, EC-10). */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FieldValue, MethodVersionRecord, Project } from '../../../core/contracts/entities';
-import { ApiError, call, toApiError } from '../../api/client';
+import { call } from '../../api/client';
 import { useShownFields } from '../../components/use-shown-fields';
 import { FieldInput } from '../../components/FieldInput';
-import { fieldDiffers, focusField, issueTargetId, useDirtyGuard } from '../../components/leave-guard';
+import { focusField, issueTargetId, trackSend, useDirtyGuard } from '../../components/leave-guard';
 import { Badge, Button, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { METHOD_VERSION_ANCHOR, useAnchorFocus } from '../../components/anchor-focus';
@@ -20,14 +20,25 @@ import { ProjectTrashPanel } from './ProjectTrashPanel';
 import { projectSheetPanels } from '../registry';
 import { PanelBoundary } from './module-panel-list';
 import { rebaseSheet, sheetValues, type SheetValues } from './sheet-rebase';
+import { SheetAutosave, sheetSaveState, sheetValue, withSheetValue } from './sheet-autosave';
+import { SheetSaveBar } from './SheetSaveBar';
 import { projectWritable } from '../../../core/domain/project-writable';
 
 /** Encart de l'équipe (module team) : il reste visible sous la fiche (D-1188). */
 const TEAM_PANEL = 'team';
 
+/** Clé d'un champ (`name`, `fields.<clé>`) d'après l'identifiant de sa case. */
+const sheetKeyOf = (id: string): string => (id === 'ps-desc' ? 'description' : id.replace(/^ps-f-/, 'fields.').replace(/^ps-/, ''));
+
 /** Choix d'un champ « Référence à un élément » : éléments du projet du type visé, libellé « référence — titre » (comme ItemEditor). */
 export function projectReferenceOptions(items: ProjectContext['items'], refType: string | undefined) {
   return items.filter((i) => i.typeKey === refType).map((i) => ({ id: i.id, label: `${i.ref} — ${i.title}` }));
+}
+
+/** Champ de la fiche où l'on écrit encore, par sa clé. */
+function writingIn(form: HTMLFormElement | null): string | null {
+  const at = document.activeElement;
+  return at && form?.contains(at) && at.id.startsWith('ps-') ? sheetKeyOf(at.id) : null;
 }
 
 export function ProjectSheet({ project, method, ctx, onAddField }: { project: Project; method: MethodVersionRecord; ctx: ProjectContext; /** Ajoute un champ à la fiche du projet (D-915). */ onAddField?: (() => void) | undefined }) {
@@ -36,16 +47,32 @@ export function ProjectSheet({ project, method, ctx, onAddField }: { project: Pr
   const [code, setCode] = useState(project.code ?? '');
   const [description, setDescription] = useState(project.description);
   const [fields, setFields] = useState<Record<string, FieldValue>>(project.fields);
-  const [error, setError] = useState<ApiError | null>(null);
-  const [busy, setBusy] = useState(false);
-  const inFlight = useRef(false);
+  // UXE-16 : chaque champ s'enregistre quand on le quitte, comme la fiche d'une tâche.
+  const [, redraw] = useState(0);
+  const defs = useRef(method.definition.projectFields);
+  defs.current = method.definition.projectFields;
+  const shownNow = useRef(false);
+  const engine = useRef<SheetAutosave | null>(null);
+  engine.current ??= new SheetAutosave(
+    project,
+    () => defs.current,
+    (patch) => call('projects.update', patch),
+    (state) => {
+      if (shownNow.current) redraw((n) => n + 1);
+      else if (state.failure) toast.error(`La fiche du projet « ${project.name} » n’a pas été enregistrée`, [state.failure.message]);
+    },
+  );
+  const autosave = engine.current;
+  const current = autosave.learn(project);
+  const auto = autosave.snapshot();
+  const error = auto.failure;
   // Le projet a changé pendant la saisie : champs non touchés repris, frappe gardée (la fiche ne se recrée plus à chaque version).
+  const form = useRef<HTMLFormElement>(null);
   const [base, setBase] = useState(project);
-  const sent = useRef<SheetValues | null>(null);
   const [clash, setClash] = useState<string[]>([]);
-  if (base !== project && base.rev !== project.rev) {
-    const next = rebaseSheet({ name, code, description, fields }, sheetValues(base), sheetValues(project), sent.current);
-    setBase(project);
+  if (base !== current && base.rev !== current.rev) {
+    const next = rebaseSheet({ name, code, description, fields }, sheetValues(base), sheetValues(current), autosave.doneSince(base.rev), writingIn(form.current));
+    setBase(current);
     setName(next.values.name);
     setCode(next.values.code);
     setDescription(next.values.description);
@@ -59,20 +86,71 @@ export function ProjectSheet({ project, method, ctx, onAddField }: { project: Pr
   // Contrôles de la fiche (FUN-N27) : aperçu immédiat, la partie locale reste l'autorité à l'enregistrement.
   const ruleCheck = readOnly ? { errors: [], warnings: [] } : evaluateProjectRules(method.definition, { name, fields });
 
-  // Saisie non enregistrée (UI-02) : diff effectif avec la fiche chargée — revenir aux valeurs enregistrées
-  // n'est plus une modification. La garde protège le changement de contexte (onglet, section, projet).
-  const dirty =
-    name !== project.name ||
-    code !== (project.code ?? '') ||
-    description !== project.description ||
-    method.definition.projectFields.some((f) => fieldDiffers(project.fields[f.key], fields[f.key]));
-  const form = useRef<HTMLFormElement>(null);
-  useDirtyGuard(!readOnly && dirty, async () => {
-    if (form.current?.checkValidity()) return save();
-    // Un champ obligatoire est vide : dit sous le champ, une fois la question refermée.
-    setTimeout(() => form.current?.reportValidity());
-    return false;
-  });
+  const values: SheetValues = { name, code, description, fields };
+  const touched = autosave.keys(values);
+  const dirty = touched.length > 0;
+  /** Champs changés ici et ailleurs, à des valeurs différentes : la personne choisit, rien n'est écrasé tout seul. */
+  const clashing = clash.filter((k) => touched.includes(k));
+  if (clashing.length < clash.length) setClash(clashing); // l'autre valeur retapée ici : le choix est fait, il ne revient pas à la frappe suivante
+  /** Ce qui empêche d'enregistrer, en mots ; relu au moment d'envoyer. */
+  const gate = (): string | null => {
+    if (clashing.length > 0) return 'choisissez la valeur à garder, en haut de la fiche.';
+    const wrong = form.current?.querySelector(':is(input, select, textarea):invalid');
+    if (wrong) return `${wrong.id ? `« ${labelOf(sheetKeyOf(wrong.id))} »` : 'un champ'}, à corriger.`;
+    return ruleCheck.errors.length > 0 ? 'corrigez d’abord ce qui est signalé en haut de la fiche.' : null;
+  };
+  const live = useRef({ values, gate });
+  live.current = { values, gate };
+  const commit = (asked = false, of?: SheetValues): Promise<boolean> => {
+    const sent = autosave.commit(() => of ?? live.current.values, () => live.current.gate(), asked);
+    trackSend(sent); // quitter l'écran attend cet envoi au lieu de poser la question
+    return sent;
+  };
+  // Saisie non enregistrée (UI-02) : revenir aux valeurs enregistrées n'est plus une modification. La question ne vient que si l'enregistrement est empêché.
+  useDirtyGuard(
+    () => !readOnly && autosave.keys(live.current.values).length > 0,
+    async () => {
+      if (await commit(true)) return true;
+      // Un champ à corriger : dit sous le champ, une fois la question refermée.
+      setTimeout(() => {
+        form.current?.reportValidity();
+        focusField(issueTargetId(autosave.snapshot().failure?.issues[0]?.path, { name: 'ps-name', code: 'ps-code', description: 'ps-desc' }, 'ps-f-'));
+      });
+      return false;
+    },
+  );
+  useEffect(() => {
+    shownNow.current = true;
+    return () => void (shownNow.current = false);
+  }, []);
+  // Valeur posée hors du champ (liste ouverte par-dessus la fiche), ou projet relu après un refus : enregistrée tout de suite, sauf si l'on écrit encore.
+  const settle = useRef(() => {});
+  settle.current = () => {
+    if (!readOnly && dirty && !auto.sending && !form.current?.contains(document.activeElement)) void commit();
+  };
+  useEffect(() => settle.current(), [name, code, description, fields, current.rev, auto.sending, clashing.length]);
+  const keep = (mine: boolean) => {
+    const saved = sheetValues(current);
+    const next = mine ? values : clashing.reduce((v, k) => withSheetValue(v, k, sheetValue(saved, k)), values);
+    setName(next.name);
+    setCode(next.code);
+    setDescription(next.description);
+    setFields(next.fields);
+    setClash([]);
+  };
+  const undo = async () => {
+    await autosave.settled(); // un champ quitté pour cliquer ici vient de partir : c'est lui, la dernière modification
+    const typed = live.current.values;
+    const kept = autosave.keys(typed); // saisie refusée ou empêchée : c'est elle qu'on retire, pas l'enregistrement d'avant
+    const saved = sheetValues(autosave.snapshot().known);
+    const next = kept.length > 0 ? kept.reduce((v, k) => withSheetValue(v, k, sheetValue(saved, k)), typed) : autosave.undone(typed);
+    if (!next) return;
+    setName(next.name);
+    setCode(next.code);
+    setDescription(next.description);
+    setFields(next.fields);
+    void commit(true, next);
+  };
   // NOV-01 : ouverte par « Remplir la fiche projet » (onglet Documents), la fiche déplie la section demandée et s'y place.
   const anchor = ctx.opening?.anchor;
   const openSection = anchor?.startsWith('fiche-section:') ? anchor.slice('fiche-section:'.length) : undefined;
@@ -88,34 +166,6 @@ export function ProjectSheet({ project, method, ctx, onAddField }: { project: Pr
         </PanelBoundary>
       ));
 
-  const save = async (): Promise<boolean> => {
-    if (inFlight.current) return false; // double soumission empêchée
-    inFlight.current = true;
-    setBusy(true);
-    setError(null);
-    sent.current = { name, code, description, fields };
-    try {
-      const patch: Record<string, FieldValue> = {};
-      for (const f of method.definition.projectFields) {
-        if (JSON.stringify(project.fields[f.key] ?? null) !== JSON.stringify(fields[f.key] ?? null)) patch[f.key] = fields[f.key] ?? null;
-      }
-      await call('projects.update', { id: project.id, rev: project.rev, name, code: code.trim() || null, description, fields: patch });
-      setClash([]);
-      toast.success('Fiche projet enregistrée');
-      return true;
-    } catch (err) {
-      sent.current = null;
-      const apiErr = toApiError(err);
-      setError(apiErr);
-      // Saisie conservée après l'échec ; focus sur le premier champ invalide une fois la section dépliée.
-      requestAnimationFrame(() => focusField(issueTargetId(apiErr.issues[0]?.path, { name: 'ps-name', code: 'ps-code', description: 'ps-desc' }, 'ps-f-')));
-      return false;
-    } finally {
-      inFlight.current = false;
-      setBusy(false);
-    }
-  };
-
   return (
     <div className="sheet-layout">
     {/* D-814 : ces trois parties sont loin sous la fiche ; on y va d'ici. */}
@@ -130,16 +180,26 @@ export function ProjectSheet({ project, method, ctx, onAddField }: { project: Pr
     <form
       className="sheet"
       ref={form}
+      data-autosave
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        void save();
+        void commit(true);
+      }}
+      onBlur={() => {
+        if (!readOnly && autosave.keys(live.current.values).length > 0) void commit();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && !e.defaultPrevented && e.target instanceof HTMLInputElement && !readOnly && dirty) void commit();
       }}
     >
       <ErrorBanner error={error} />
-      {clash.length > 0 && dirty && (
-        <p className="rule rule-warning" role="status" data-testid="sheet-changed-elsewhere">
-          Modifié ailleurs pendant votre saisie : {clash.map((k) => `« ${labelOf(k)} »`).join(', ')}. Votre texte est gardé ici ; il remplacera l’autre si vous enregistrez.
-        </p>
+      {clashing.length > 0 && (
+        <div className="rule rule-warning sheet-clash" role="status" data-testid="sheet-changed-elsewhere">
+          <span>Modifié ailleurs pendant votre saisie : {clashing.map((k) => `« ${labelOf(k)} »`).join(', ')}. Votre texte est gardé ici, pas encore enregistré.</span>
+          <Button size="sm" onClick={() => keep(true)}>Garder ma saisie</Button>
+          <Button size="sm" onClick={() => keep(false)}>Prendre l’autre valeur</Button>
+        </div>
       )}
       {(ruleCheck.errors.length > 0 || ruleCheck.warnings.length > 0) && (
         <div className="rule-panel" role="status" aria-live="polite" data-testid="sheet-rules">
@@ -156,10 +216,10 @@ export function ProjectSheet({ project, method, ctx, onAddField }: { project: Pr
         </div>
       )}
       <div className="form-grid">
-        <FormField label="Nom du projet" htmlFor="ps-name" required>
+        <FormField label="Nom du projet" htmlFor="ps-name" required error={issues.get('name')}>
           <input id="ps-name" value={name} onChange={(e) => setName(e.target.value)} disabled={readOnly} required />
         </FormField>
-        <FormField label="Code" htmlFor="ps-code">
+        <FormField label="Code" htmlFor="ps-code" error={issues.get('code')}>
           <input id="ps-code" value={code} onChange={(e) => setCode(e.target.value)} disabled={readOnly} />
         </FormField>
         <div className="span-2">
@@ -189,18 +249,9 @@ export function ProjectSheet({ project, method, ctx, onAddField }: { project: Pr
         </p>
       )}
       <p className="muted small">
-        Méthode : {method.name}, version {project.methodVersion} · créé par {project.createdBy} le {formatDateTime(project.createdAt)} · révision {project.rev}
+        Méthode : {method.name}, version {project.methodVersion} · créé par {project.createdBy} le {formatDateTime(project.createdAt)} · révision {current.rev}
       </p>
-      {!readOnly && (
-        <>
-          <span className="muted small" role="status" data-testid="sheet-save-state">
-            {busy ? 'Enregistrement en cours…' : dirty ? 'Modifications non enregistrées' : 'Toutes les modifications sont enregistrées'}
-          </span>{' '}
-          <Button data-shortcut="save" variant="primary" type="submit" disabled={busy}>
-            {busy ? 'Enregistrement…' : 'Enregistrer la fiche'}
-          </Button>
-        </>
-      )}
+      {!readOnly && <SheetSaveBar state={sheetSaveState(auto, dirty)} canUndo={auto.undo !== null} onRetry={() => void commit(true)} onUndo={() => void undo()} />}
     </form>
     {panels(true)}
     <ClosurePanel ctx={ctx} project={project} />

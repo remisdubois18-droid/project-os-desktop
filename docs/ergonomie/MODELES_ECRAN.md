@@ -12,13 +12,16 @@ De haut en bas : le titre, une phrase au plus, les outils, le contenu.
 
 - Au bout de la ligne du titre : le geste principal (`PageActions` dans un projet), puis « Exporter… » dans `PageExport`
   (`exporter-au-bout-du-titre`).
+- Un bouton de création s'écrit « + X » pour ce qui s'ajoute dans un projet, « Nouveau X » pour ce qui est commun à tous les projets
+  (projet, programme, rapport, demande, connexion). Au plus trois boutons et « Exporter… » : les autres façons de créer vont dans un
+  menu ([D-1514](../decisions/D-1514.md)).
 - Une seule ligne d'outils, dans cet ordre : recherche, filtres (`ListFilters`), nombre de lignes, affichage. Dans les vues d'un projet,
   « Filtrer » et « Couleurs » ouvrent la ligne : c'est leur barre commune (`KanbanFilterBar`). Les gestes rares vont derrière « … »
   (`MenuButton`) ou sous « Autres gestes » (`OtherActions`).
 - La classe de la ligne finit par `-toolbar` ou `-filters` : la recherche générale y lit les boutons et les propose sur la page ouverte
   ([D-1416](../decisions/D-1416.md)). Une ligne au nom différent n'y est pas vue.
 - Un bouton porte un mot, pas seulement un dessin. Sans place, le mot est dans `aria-label`.
-- Un champ de recherche a un nom : libellé ou `aria-label` (`recherche-nommee`).
+- Un champ de recherche a un nom : libellé ou `aria-label` (`recherche-nommee`). Dans le champ : « Rechercher ».
 
 ## 2. Fenêtre
 
