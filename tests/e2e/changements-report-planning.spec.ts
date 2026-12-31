@@ -131,6 +131,7 @@ test('report d’une demande approuvée au planning : aperçu, confirmation, ann
       const tardive = page.locator('tr[data-change-ref="C-2"]');
       await tardive.getByLabel('Élément concerné par C-2').selectOption({ label: `${lot.ref} — Toiture` });
       await tardive.getByRole('button', { name: 'Lier à C-2' }).click();
+      await expect(tardive.locator(`[data-affected="${lot.ref}"]`)).toBeVisible(); // l'aperçu se calcule au clic, sur ce que l'écran sait
       const report = page.locator('[data-changes="report"]');
       await report.getByRole('button', { name: 'Aperçu du report de C-2' }).click();
       const steps = report.locator('[data-changes="report-apercu"] [data-report-step]');
