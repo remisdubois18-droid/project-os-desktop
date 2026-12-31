@@ -6,6 +6,8 @@
  * dernier geste sur une personne l'emporte, et revenir sur la page montre ce que l'autre a noté. Un geste qui efface se fait en deux fois :
  * `confirm` répond « non » tout seul dans Edge sur iPhone.
  */
+import { CIVILITIES } from '../../../core/domain/person-name';
+
 export const DOOR_SCRIPT = String.raw`(function () {
   'use strict';
   var form = document.getElementById('form');
@@ -35,7 +37,21 @@ export const DOOR_SCRIPT = String.raw`(function () {
       .replace(/\s+/g, ' ')
       .trim();
   }
-  function fold(text) { return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+  // Même règle que « findsName » (src/core/domain/person-name.ts) : mots dans n'importe quel ordre, sans accents, tirets ni apostrophes.
+  var CIVILITIES = '${[...CIVILITIES].join(' ')}'.split(' ');
+  function wordsOf(text) {
+    return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean);
+  }
+  function soughtIn(text) {
+    var words = wordsOf(text);
+    while (words.length > 1 && CIVILITIES.indexOf(words[0]) >= 0) words.shift();
+    return words;
+  }
+  function finds(words, sought) {
+    var whole = sought.join('');
+    return sought.every(function (w) { return words.some(function (x) { return x.indexOf(w) === 0; }); })
+      || words.some(function (x, i) { return x.indexOf(whole) >= 0 || words.slice(i).join('').indexOf(whole) === 0; });
+  }
   function whole(value) {
     var n = Math.floor(Number(value));
     return n > 0 ? Math.min(n, most) : 0;
@@ -66,6 +82,17 @@ export const DOOR_SCRIPT = String.raw`(function () {
   function was(li) { return Number(li.getAttribute('data-was') || 0); }
   function withOf(li) { return count(li) ? whole(count(li).value) : was(li); }
   function named(li) { return li.querySelector('strong').textContent; }
+  // Mots du nom et de l'organisation, gardés pour ne pas les relire à chaque lettre ; la remarque (« N’avait pas répondu ») n'en fait pas partie.
+  var written = Object.create(null);
+  function saidBy(li) {
+    var about = li.querySelector('.about');
+    return named(li) + ' ' + (about ? about.textContent : '');
+  }
+  function wordsFor(li) {
+    var id = li.getAttribute('data-id');
+    if (!written[id]) written[id] = wordsOf(saidBy(li));
+    return written[id];
+  }
 
   function total() {
     var here = 0;
@@ -80,13 +107,15 @@ export const DOOR_SCRIPT = String.raw`(function () {
     field('total').textContent = 'Arrivées : ' + here + ' sur ' + due + (due > 1 ? ' personnes' : ' personne');
   }
   function show() {
-    var wanted = fold(field('search').value.trim());
+    var search = field('search').value.trim();
+    var sought = soughtIn(search);
     var hide = field('only').checked;
     var seen = 0;
     all(form, '.group').forEach(function (group) {
       var shown = 0;
       all(group, '.guest').forEach(function (li) {
-        var out = (wanted !== '' && fold(li.querySelector('.text').textContent).indexOf(wanted) < 0) || (hide && came(li));
+        // Un signe seul (« ★ ») n'est pas un mot : il se cherche tel quel.
+        var out = (search !== '' && !(sought.length > 0 ? finds(wordsFor(li), sought) : saidBy(li).indexOf(search) >= 0)) || (hide && came(li));
         li.hidden = out;
         if (!out) shown++;
       });
@@ -94,7 +123,7 @@ export const DOOR_SCRIPT = String.raw`(function () {
       seen += shown;
     });
     field('nobody').hidden = seen > 0;
-    field('nobody').textContent = wanted !== '' ? 'Personne de ce nom sur la liste.' : 'Tout le monde est arrivé.';
+    field('nobody').textContent = search !== '' ? 'Personne de ce nom sur la liste.' : 'Tout le monde est arrivé.';
     total();
   }
 
@@ -110,7 +139,8 @@ export const DOOR_SCRIPT = String.raw`(function () {
       byId[one.id] = li;
     }
     li.querySelector('strong').textContent = one.name;
-    li.querySelector('.small').textContent = one.organisation;
+    li.querySelector('.about').textContent = one.organisation;
+    delete written[one.id];
     if (count(li)) {
       count(li).value = one.companions;
       count(li).setAttribute('aria-label', 'Accompagnants : ' + one.name);
@@ -124,7 +154,7 @@ export const DOOR_SCRIPT = String.raw`(function () {
   }
   function recordOf(li) {
     return li.hasAttribute('data-extra')
-      ? { extra: true, name: named(li), organisation: li.querySelector('.small').textContent, companions: withOf(li) }
+      ? { extra: true, name: named(li), organisation: li.querySelector('.about').textContent, companions: withOf(li) }
       : { here: came(li), companions: withOf(li) };
   }
   // Ce que le navigateur garde, remis à l'écran. Une personne déjà notée dans Project OS reste comme la page l'a reçue.
@@ -211,7 +241,7 @@ export const DOOR_SCRIPT = String.raw`(function () {
     var out = { format: form.getAttribute('data-format'), version: 1, projectId: form.getAttribute('data-project'), arrived: [], added: [] };
     Object.keys(byId).forEach(function (id) {
       var li = byId[id];
-      if (li.hasAttribute('data-extra')) out.added.push({ id: id, name: named(li), organisation: li.querySelector('.small').textContent, companions: withOf(li) });
+      if (li.hasAttribute('data-extra')) out.added.push({ id: id, name: named(li), organisation: li.querySelector('.about').textContent, companions: withOf(li) });
       else if (came(li) && !li.hasAttribute('data-already')) {
         // Le nombre ne part que s'il a été changé ici : sinon, un second téléphone effacerait celui que le premier a compté.
         out.arrived.push(withOf(li) === was(li) ? { id: id } : { id: id, companions: withOf(li) });

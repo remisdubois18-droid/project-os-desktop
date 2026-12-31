@@ -6,7 +6,7 @@
  */
 import type { MinutesSection, MinutesVersion } from '../contracts/api/meetings';
 import { EMPTY_SECTION } from './minutes';
-import { formatDateFr } from '../domain/dates';
+import { formatDateFr, localDay } from '../domain/dates';
 import type { PrintBodyBlock, PrintDocument } from '../documents/print-html';
 
 /** Réunion nommée en tête du document. Une version publiée ne garde ni son projet, ni son jour, ni ses heures : ce sont ceux de l'export. */
@@ -29,11 +29,8 @@ function paragraphs(body: string): string[][] {
   return (lines.length > 0 ? lines : [EMPTY_SECTION]).map((l) => [l]);
 }
 
-/** « 25/10/2026 » depuis un horodatage ISO ; texte brut s'il n'est pas lisible. */
-function publishedDay(at: string): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(at);
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : at;
-}
+/** « 25/10/2026 » : le jour de la publication sur cet ordinateur, comme à l'écran (D-1503) ; texte brut s'il n'est pas lisible. */
+const publishedDay = (at: string): string => formatDateFr(localDay(at)) || at;
 
 export function minutesPrintDocument(head: MinutesHead, version: Pick<MinutesVersion, 'version' | 'publishedAt' | 'publishedBy' | 'reason'>, sections: MinutesSection[]): PrintDocument {
   const subject = head.project === null ? '' : `${occasion({ ...head, project: head.project })} — `;

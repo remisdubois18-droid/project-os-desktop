@@ -13,6 +13,18 @@ export function numberInTitle(title: string): number | null {
   return m ? Number(m[2]) : null;
 }
 
+/** Ce qui porte son propre numéro : « Lot n°2 – réunion de chantier ». « Point d'étape n°3 » et « Comité de site n°3 » nomment la réunion. */
+const NUMBERED_THING = /(?<!\p{L}|(?<!\p{L})(?:de\s+|d['’]\s*))(?:lots?|b[âa]t(?:iments?|\.)?|phase|tranche|étape|étage|salle|porte|zone|secteur|site|marché|école)\s*$/iu;
+/**
+ * Le numéro du titre est-il celui de la réunion, selon toute apparence (D-1504) ? Non s'il y en a plusieurs (« chantier n°1 – lot n°2 »), s'il est
+ * celui d'autre chose (« lot n°2 »), ou si d'autres mots le suivent sans signe entre eux (« n° 12 rue des Lilas ») ; « n° 3 du comité » en est un.
+ */
+export function isMeetingNumber(title: string): boolean {
+  const all = [...title.matchAll(NUMBER)];
+  const [only] = all;
+  return all.length === 1 && !NUMBERED_THING.test(title.slice(0, only!.index)) && !/^\s*(?!(?:du|de|des|d(?=['’])|en|avec|pour|sur|à|au|aux)(?![\p{L}\p{N}]))[\p{L}\p{N}]/iu.test(title.slice(only!.index! + only![0].length));
+}
+
 /** Même titre, avec ce numéro (les zéros de tête sont gardés : « n°01 », « n°02 ») ; inchangé sans numéro. */
 export function titleWithNumber(title: string, number: number): string {
   const m = lastNumber(title);

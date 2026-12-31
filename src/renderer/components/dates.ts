@@ -20,10 +20,7 @@ export function formatDayOf(iso: string): string {
 }
 
 /** « 22/12/2026 14:05 » d'un moment enregistré, à l'heure de ce poste. */
-export function formatDateTime(iso: string): string {
-  const d = instant(iso);
-  return d ? `${formatDateFr(toIsoDate(d))} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : '';
-}
+export { formatDateTime } from '../../core/domain/dates';
 
 /** « mercredi 28 octobre 2026 » : titre d'un jour (date civile, sans fuseau). */
 export function dayInWords(iso: string): string {

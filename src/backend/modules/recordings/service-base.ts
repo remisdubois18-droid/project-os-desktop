@@ -1,7 +1,7 @@
 /**
  * Enregistrements — socle du service : réglages, avis, conservation, consentement, résumés des enregistrements et des transcriptions (US-053).
  */
-import { localDay } from '../../../core/domain/dates';
+import { formatDateFr, formatDateTime, localDay } from '../../../core/domain/dates';
 import { RECORDING_AUDIO_TYPES, type CaptureAudioSource, RECORDING_MAX_BYTES, type RecordingConsent, type RecordingConsentState, type RecordingNotice, type RecordingSettings, type RecordingSummary, type RetentionDue, type RetentionKind, type RetentionPreview, type RetentionRule, type RetentionRun, type RetentionSetup, type RetentionStart, type TranscriptDetail, type TranscriptSummary } from '../../../core/contracts/api/recordings';
 import { PosError } from '../../../core/contracts/errors';
 import { plural } from '../../../core/domain/text';
@@ -301,7 +301,7 @@ export abstract class RecordingServiceBase {
       if (!rule.auto || rule.days === null) continue;
       const preview = this.previewRetention(kind);
       if (!preview.candidates.length) continue;
-      runs.push(this.performRetention(kind, preview, `Conservation automatique (activée par ${rule.auto.enabledBy} le ${localDay(rule.auto.enabledAt)})`, true));
+      runs.push(this.performRetention(kind, preview, `Conservation automatique (activée par ${rule.auto.enabledBy} le ${formatDateFr(localDay(rule.auto.enabledAt))})`, true));
     }
     return runs;
   }
@@ -448,7 +448,7 @@ export abstract class RecordingServiceBase {
     const why = st.decision === 'withdrawn' ? 'retiré' : st.decision === 'refused' ? 'refusé' : 'absent';
     return {
       cause: st.decision === 'withdrawn' ? 'accord d’enregistrement retiré' : st.decision === 'refused' ? 'accord d’enregistrement refusé' : 'accord d’enregistrement absent',
-      message: `L’accord d’enregistrement de cette réunion est ${why}${st.at ? ` (${st.at.slice(0, 16).replace('T', ' ')}, ${st.by})` : ''} : aucun envoi de son audio ni de sa transcription tant qu’il n’est pas de nouveau accordé.`,
+      message: `L’accord d’enregistrement de cette réunion est ${why}${st.at ? ` (${formatDateTime(st.at)}, ${st.by})` : ''} : aucun envoi de son audio ni de sa transcription tant qu’il n’est pas de nouveau accordé.`,
     };
   }
 
@@ -471,7 +471,7 @@ export abstract class RecordingServiceBase {
     if (!w) return null;
     return {
       cause: w.decision === 'withdrawn' ? 'accord d’enregistrement retiré pendant l’envoi' : 'accord d’enregistrement refusé pendant l’envoi',
-      message: `L’accord d’enregistrement de cette réunion a été ${w.decision === 'withdrawn' ? 'retiré' : 'refusé'} (${w.at.slice(0, 16).replace('T', ' ')}, ${w.by_name}) pendant l’envoi : même redonné depuis, il ne couvre que les envois suivants.`,
+      message: `L’accord d’enregistrement de cette réunion a été ${w.decision === 'withdrawn' ? 'retiré' : 'refusé'} (${formatDateTime(w.at)}, ${w.by_name}) pendant l’envoi : même redonné depuis, il ne couvre que les envois suivants.`,
     };
   }
 
@@ -480,7 +480,7 @@ export abstract class RecordingServiceBase {
     const t = this.transcriptRow(p.transcriptId);
     // Transcription supprimée pendant l'envoi : arrêt (M2R2-M-3).
     const stop = t.deleted_at
-      ? { cause: textGoneBy(t).cause, message: `La transcription a été supprimée ${textGoneBy(t).words} le ${t.deleted_at.slice(0, 16).replace('T', ' ')} pendant l’envoi.` }
+      ? { cause: textGoneBy(t).cause, message: `La transcription a été supprimée ${textGoneBy(t).words} le ${formatDateTime(t.deleted_at)} pendant l’envoi.` }
       : (this.sendRefusal(t.meeting_id) ?? this.withdrawnSince(t.meeting_id, p.consentId));
     return { allowed: !stop, reason: stop?.message ?? null };
   }

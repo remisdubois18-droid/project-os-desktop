@@ -1,7 +1,7 @@
 /**
  * Enregistrements — captation au micro (début, pause, reprise, arrêt, reprise après interruption), consentement et import d'un son ou d'une transcription (US-053).
  */
-import { localDay } from '../../../core/domain/dates';
+import { formatDateFr, formatDateTime, localDay } from '../../../core/domain/dates';
 import { closeSync, existsSync, fstatSync, openSync, readFileSync, readSync, rmSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
@@ -258,7 +258,7 @@ export abstract class RecordingCapture extends RecordingServiceBase {
           now,
           this.s.actor.name,
         );
-        this.record(m.projectId, RECORDING_CAPTURE_ENTITY, id, 'started', `${what} démarrée pour la réunion « ${m.title} » (accord du ${localDay(consent.at)} par ${consent.by_name})`, { meetingId: m.id });
+        this.record(m.projectId, RECORDING_CAPTURE_ENTITY, id, 'started', `${what} démarrée pour la réunion « ${m.title} » (accord du ${formatDateFr(localDay(consent.at))} par ${consent.by_name})`, { meetingId: m.id });
       });
     } catch (e) {
       media.disarmMicrophone(id);
@@ -377,7 +377,8 @@ export abstract class RecordingCapture extends RecordingServiceBase {
         return c.meeting_id;
       }
     })();
-    const name = `capture-${c.started_at.slice(0, 16).replace(/[:T]/g, '-')}${partial ? '-partielle' : ''}${c.mime_type === 'audio/ogg' ? '.ogg' : '.webm'}`;
+    // À l'heure de cet ordinateur (D-1503) ; l'année devant garde les fichiers dans l'ordre.
+    const name = `capture-${localDay(c.started_at)}-${formatDateTime(c.started_at).slice(-5).replace(':', '-')}${partial ? '-partielle' : ''}${c.mime_type === 'audio/ogg' ? '.ogg' : '.webm'}`;
     this.s.db.run(
       `INSERT INTO recordings (id, meeting_id, project_id, consent_id, file_path, file_name, mime_type, size, sha256, created_at, created_by)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -675,7 +676,7 @@ export abstract class RecordingCapture extends RecordingServiceBase {
           this.s.now(),
           this.s.actor.name,
         );
-        this.record(m.projectId, RECORDING_ENTITY, id, 'imported', `Audio « ${name} » importé pour la réunion « ${m.title} » (accord du ${localDay(consent.at)} par ${consent.by_name})`, { meetingId: m.id });
+        this.record(m.projectId, RECORDING_ENTITY, id, 'imported', `Audio « ${name} » importé pour la réunion « ${m.title} » (accord du ${formatDateFr(localDay(consent.at))} par ${consent.by_name})`, { meetingId: m.id });
       }),
     );
     return this.toSummary(this.row(id), m.title);
@@ -778,6 +779,6 @@ export abstract class RecordingCapture extends RecordingServiceBase {
       meetingId,
       digest,
     );
-    if (known) throw new PosError('CONFLICT', `Ce fichier est déjà dans cette réunion : « ${known.file_name} », ajouté le ${localDay(known.created_at)} par ${known.created_by}. Rien n’a été ajouté.`);
+    if (known) throw new PosError('CONFLICT', `Ce fichier est déjà dans cette réunion : « ${known.file_name} », ajouté le ${formatDateFr(localDay(known.created_at))} par ${known.created_by}. Rien n’a été ajouté.`);
   }
 }

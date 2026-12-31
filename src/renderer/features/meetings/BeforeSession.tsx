@@ -152,7 +152,11 @@ export function AccessFields({ idPrefix, modality, link, onModality, onLink, pro
       <label htmlFor={`${idPrefix}-link`}>Lien d’accès</label>
       <input
         id={`${idPrefix}-link`}
-        type="url"
+        // Pas « url » : le navigateur refuserait un lien sans « https:// » avant que la règle commune ne l'ajoute (D-1502).
+        type="text"
+        inputMode="url"
+        autoCapitalize="none"
+        spellCheck={false}
         value={link}
         onChange={(e) => onLink(e.target.value)}
         maxLength={RICH_LINK_MAX}

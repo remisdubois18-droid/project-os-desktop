@@ -69,7 +69,8 @@ Un plan détaillé se lit mal en petit ? Cliquez sur **Agrandir**, jusqu’à 40
 
 ![Deux points contrôlés, dont un non conforme qui deviendra une réserve](images/d1077-grille.webp)
 
-Les points s’écrivent dans les constats de la visite. Le compte rendu les montre en tableau, les non conformes d’abord.
+La ligne de la visite dit où vous en êtes, par exemple « 2 points contrôlés sur 4, dont 1 non conforme ». Les points s’écrivent dans les
+constats de la visite. Le compte rendu les montre en tableau, les non conformes d’abord.
 
 ### Ajouter les photos d’une visite
 
