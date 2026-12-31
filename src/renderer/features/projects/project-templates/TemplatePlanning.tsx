@@ -224,7 +224,7 @@ export function TemplatePlanning({ content, def, single, onChange, onOpen, onOpe
   return (
     <div className="template-planning-frame">
       <div className="template-planning-tools">
-        <p className="small muted">Glissez une barre pour la déplacer, son bord droit pour changer sa durée, son rond jusqu’à une autre ligne pour les enchaîner. Au clavier : flèches, Maj + flèches, Entrée pour ouvrir.</p>
+        <p className="small muted">Glissez une barre pour la déplacer, son bord droit pour changer sa durée, son rond jusqu’à une autre ligne pour les enchaîner. Au clavier : flèche gauche ou droite, Maj + flèche gauche ou droite pour la durée, Entrée pour ouvrir.</p>
         <Button size="sm" variant="ghost" aria-label="Réduire l’échelle" title="Réduire l’échelle" disabled={zoom === 0} onClick={() => setZoom(zoom - 1)}>−</Button>
         <Button size="sm" variant="ghost" aria-label="Agrandir l’échelle" title="Agrandir l’échelle" disabled={zoom === WIDTHS.length - 1} onClick={() => setZoom(zoom + 1)}>+</Button>
       </div>

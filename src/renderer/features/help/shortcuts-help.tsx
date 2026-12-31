@@ -39,6 +39,7 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
       { keys: 'Ctrl et +', does: 'Agrandir toute la fenêtre.' },
       { keys: 'Ctrl et -', does: 'Réduire toute la fenêtre.' },
       { keys: 'Ctrl + 0', does: 'Revenir à la taille réelle.' },
+      { keys: 'F11', does: 'Passer en plein écran, ou en sortir.' },
     ],
   },
   {
@@ -100,6 +101,14 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
     ],
   },
   {
+    title: 'Planning d’un modèle de projet',
+    rows: [
+      { keys: 'Flèche gauche ou droite', does: 'Déplacer la barre d’un jour.' },
+      { keys: 'Maj + flèche gauche ou droite', does: 'Raccourcir ou allonger la barre d’un jour.' },
+      { keys: 'Entrée', does: 'Ouvrir l’élément.' },
+    ],
+  },
+  {
     title: 'Calendrier',
     rows: [
       { keys: 'Alt + flèche gauche ou droite', does: 'Déplacer l’élément d’un jour.' },
@@ -144,6 +153,7 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
     title: 'Page d’un document',
     rows: [
       { keys: '/', does: 'Ajouter un titre, une liste, un tableau ou une image.' },
+      { keys: '@', does: 'Citer une fiche du projet : tapez ensuite sa référence ou le début de son titre.' },
       { keys: 'Alt + flèche haut ou bas', does: 'Déplacer le bloc.' },
       { keys: 'F8', does: 'Aller au dernier avis affiché, par exemple pour choisir « Annuler ».' },
       { keys: 'Tab, Maj + Tab', does: 'Décaler un élément de liste.' },
@@ -170,6 +180,7 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
       { keys: 'Ctrl + B, Ctrl + I, Ctrl + U', does: 'Gras, italique, souligné.' },
       { keys: 'Ctrl + K', does: 'Dans un texte : ajouter ou changer un lien.' },
       { keys: 'Ctrl + Entrée', does: 'Publier le commentaire, ou poser la question à l’assistant.' },
+      { keys: '@', does: 'Dans un commentaire : citer une personne.' },
     ],
   },
 ];

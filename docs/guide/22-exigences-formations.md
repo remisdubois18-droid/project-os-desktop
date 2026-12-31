@@ -145,6 +145,8 @@ effacez-la du téléphone après l’événement.
 
 - Deux moments qui se croisent dans une même salle, ou pour la même personne qui anime, sont signalés au-dessus de la grille et dans leur case.
 - Un moment peut passer minuit, par exemple « 22 h à 1 h ». Il est comparé à ceux du lendemain.
+- **Liste d’accueil…**, dans l’onglet **Accueil**, met les personnes attendues dans un fichier à imprimer, avec une case à cocher et sans
+  leurs adresses.
 - **Accueil** trouve aussi une personne qui n’avait pas répondu ou avait dit non. Sa ligne le précise, et vous pouvez cocher son arrivée.
 - Le logiciel ne lit pas les réponses reçues par courriel : vous les notez.
 - Le nombre de personnes attendues et arrivées compte les accompagnants, si votre méthode les demande.

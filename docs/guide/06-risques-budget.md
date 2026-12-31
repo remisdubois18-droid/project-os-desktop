@@ -282,7 +282,8 @@ Le contenu de l’ancienne ne change pas.
 - **Tout montrer** montre de nouveau toute la liste.
 - Un clic sur le titre ouvre la fiche, le jalon ou l’arbitrage d’origine.
 
-Pour voir les décisions de **tous vos projets**, ouvrez la partie **Portefeuille**, puis **Registre des décisions**. Un filtre **Projet** s’ajoute.
+Pour voir les décisions de **tous vos projets**, ouvrez la partie **Portefeuille**, groupe **Suivi commun**, puis
+**Registre des décisions**. Un filtre **Projet** s’ajoute.
 
 ## Exporter un registre ou une liste
 
@@ -301,7 +302,10 @@ Un registre s’exporte en PDF ou en Excel, pour un comité ou pour vos archives
 | **Recette** | Les exigences et leurs essais, les résultats, les anomalies et les réserves |
 | **Argent à recevoir** | Voir le [chapitre 23](23-argent-a-recevoir.md) |
 | **Exigences et preuves**, **Formations** | Voir le [chapitre 22](22-exigences-formations.md) |
-| **Réserves et visites**, **Suites du projet** | Voir le [chapitre 24](24-reserves-visites-suites.md) |
+| **Réserves et visites**, **Journal de chantier**, **Suites du projet** | Voir le [chapitre 24](24-reserves-visites-suites.md) |
+| **Invités et programme** | Le programme par jour et par salle, puis chaque invité et sa réponse |
+| **Déploiement** | L’avancement de chaque vague, puis chaque ligne avec ses étapes et ce qui la bloque |
+| **Déroulés**, dans un déroulé ouvert | Ses étapes, avec leur heure prévue, leur responsable et leur heure réelle |
 | **Points d’avancement** | Les points publiés, avec leur date et leur météo |
 
 1. Dans la rubrique, cliquez sur **Exporter…**. Le bouton paraît dès que le registre a une ligne.
@@ -400,7 +404,8 @@ commandé ou payé. Un avoir reçu lui rend sa somme. Une barre montre la part d
 
 L’enveloppe est le montant total dont le projet dispose. Elle se saisit dans la fiche projet ; un lien y mène tant qu’elle est vide. Le champ
 s’appelle **Budget envisagé** dans la Méthode simple, la Méthode par phases et les méthodes par type de projet. Les méthodes prêtes par façon
-de gérer l’appellent **Enveloppe budgétaire**.
+de gérer l’appellent **Enveloppe budgétaire**. S’il n’est pas visible dans la Méthode simple ou la
+Méthode par phases, dépliez **Cadrage** dans la fiche.
 
 Viennent ensuite les alertes, les dépassements, les lignes, puis les virements. Une alerte sur une ligne propose **Ouvrir la fiche**. Le tableau
 des lignes est large : faites-le défiler vers la droite pour voir toutes ses colonnes.
@@ -1661,7 +1666,8 @@ Une analyse garde ce que vous y écrivez. Elle ne décide rien et n’ajoute rie
 **Où trouver la rubrique :**
 
 - Les méthodes prêtes à l’emploi l’ont déjà, par exemple **Cycle en V** ou **Hybride : jalons et itérations**.
-- La **Méthode simple** et la **Méthode par phases** ne l’ont pas. Pour l’ajouter à votre méthode, voyez « Proposer les analyses aux projets » au
+- La **Méthode simple** et la **Méthode par phases** ne l’ont pas. Dans un projet déjà commencé, cliquez sur **Ajouter une rubrique…**, sous son
+  menu, puis cochez **Analyses** : voir le [chapitre 4](04-projets-vues.md#ajouter-une-rubrique). Pour l’ajouter à votre méthode, voyez « Proposer les analyses aux projets » au
   [chapitre 3](03-methodes-studio.md).
 - Un projet qui a déjà des analyses garde toujours la rubrique.
 

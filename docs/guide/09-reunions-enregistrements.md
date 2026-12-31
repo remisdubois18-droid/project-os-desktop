@@ -77,6 +77,7 @@ Inscrivez la réunion dans le projet : vous pourrez ensuite la préparer, la ten
 | **Type de réunion** | Choisir les sections du compte rendu et, selon la méthode, un premier ordre du jour. |
 | **Modalité** | **En salle**, **À distance** ou **Hybride**. |
 | **Lien d’accès** | Coller le lien de la visioconférence. Sans `https://` au début, Project OS l’ajoute. |
+| **Participants** | Choisir les personnes attendues. Vous pourrez en ajouter pendant la préparation. |
 
 **Choisir une réunion prévue par la méthode.** Si la méthode du projet en prévoit, la liste **Réunion prévue par la méthode** les
 propose. La réunion choisie est créée une seule fois, avec son titre, son type et son étape. Donnez-lui ensuite ses heures dans
@@ -210,9 +211,10 @@ par celles en retard, les décisions à instruire et les propositions à examine
 
 ### L’horaire, le lieu et le lien
 
-Le bloc **Horaire et lieu** réunit les heures, la modalité et le lien d’accès.
+Le bloc **Horaire et lieu** réunit les heures, le lieu, la modalité et le lien d’accès.
 
 - Pour changer les heures, cliquez sur **Modifier l’horaire**, puis sur **Enregistrer**.
+- Pour changer le lieu, cliquez sur **Modifier le lieu**, puis sur **Enregistrer**.
 - Pour changer la modalité ou le lien, cliquez sur **Modifier la modalité et le lien**, puis sur **Enregistrer**.
 - **Ouvrir le lien** montre d’abord l’adresse exacte et vous demande de confirmer.
 - **Copier le lien** le garde une minute dans le presse-papiers : collez-le aussitôt.
@@ -1096,7 +1098,7 @@ La ligne en haut du panneau **Transcription** dit si votre poste peut transcrire
 **Sans internet**, demandez les trois fichiers du modèle à la personne qui gère votre poste, par exemple sur une clé USB.
 Cliquez sur **Copier depuis un dossier…** et choisissez le dossier qui les contient.
 
-**Pour vérifier le moteur**, ouvrez **Services d’IA** (partie **Paramètres**). À côté de la transcription sur ce poste, cliquez
+**Pour vérifier le moteur**, ouvrez **Paramètres**, groupe **Services branchés**, puis **Services d’IA**. À côté de la transcription sur ce poste, cliquez
 sur **Régler**, ou sur **Configurer…** la première fois. Cliquez ensuite sur **Vérifier le moteur**.
 
 Sans transcription, vous pouvez toujours enregistrer vos réunions et importer une transcription.

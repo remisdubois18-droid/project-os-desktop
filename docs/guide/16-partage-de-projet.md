@@ -186,6 +186,8 @@ Votre copie reste chez vous, en lecture seule. Vous pouvez encore la lire, y che
 
 - Pour modifier de nouveau cette copie, il faut un nouveau prêt ou un nouveau don de ce projet, que vous reprenez.
 - Si la ligne dit que le fichier de retour n’a pas été écrit, cliquez de nouveau sur **Rendre le projet**.
+- L’autre personne n’a pas pu reprendre votre retour ? Cliquez sur **Refaire le retour**, sur la ligne **Rendu**. Un nouveau fichier est rangé
+  dans le dossier partagé. Supprimez l’ancien à la main.
 
 ## Récupérer un projet rendu
 
@@ -323,7 +325,7 @@ Pour l’ouvrir, l’autre personne :
 
 Vos actions sur un projet partagé portent votre nom dans l’historique.
 
-- **Avant votre premier partage**, changez-le librement avec **Modifier**, à côté de votre nom, en bas de la barre de gauche.
+- **Avant votre premier partage**, changez-le librement avec **Modifier mon nom**, en bas de la barre de gauche.
 - **Au premier partage**, **Garder ce nom** le confirme. Vérifiez bien l’orthographe.
 - **Ensuite**, vous pouvez le changer une seule fois : **Autres gestes**, **Mon nom**, **Changer mon nom (une seule fois)**.
 
