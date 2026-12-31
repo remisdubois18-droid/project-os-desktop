@@ -45,12 +45,13 @@ export function TwinCardsNotice({ module, project, items, nameOf, lead, whyNot, 
   openItem: (id: string) => void;
 }) {
   const projectId = project.id;
-  const { data } = useQuery<TwinCards[]>(() => (module === 'guests' ? call('guests.twins', { projectId }) : call('visits.twins', { projectId })), [module, projectId], (notices) => notices.some((n) => n.projectId === projectId));
+  const { data, error: unread } = useQuery<TwinCards[]>(() => (module === 'guests' ? call('guests.twins', { projectId }) : call('visits.twins', { projectId })), [module, projectId], (notices) => notices.some((n) => n.projectId === projectId));
   const { run, error, busy } = useRunner({ once: true });
   const shown = useMemo((): Shown[] => {
     const byId = new Map(items.map((i) => [i.id, i]));
     return (data ?? []).map((twins) => ({ twins, items: twins.lost ?? twins.ids.flatMap((id) => byId.get(id) ?? []) })).filter((s) => s.items.length === s.twins.ids.length);
   }, [data, items]);
+  if (unread) return <ErrorBanner error={unread} />;
   if (shown.length === 0) return null;
   const keep = async (choices: TwinChoice[], title: string, message: string, confirmLabel: string) => {
     if (!(await askConfirm({ title, message, confirmLabel, cancelLabel: 'Annuler', danger: false }))) return;

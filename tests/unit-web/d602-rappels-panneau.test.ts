@@ -32,7 +32,7 @@ vi.mock('../../src/renderer/features/reminders/SupplierChanges', async (orig) =>
 // Les jours de travail changés par un collègue (D-1482) ont les leurs.
 vi.mock('../../src/renderer/api/workcal', async (orig) => ({ ...(await orig<object>()), useWorkdaysNews: () => ({ data: { news: [], to: '' }, error: null, loading: false, reload: () => undefined }) }));
 vi.mock('../../src/renderer/features/reminders/ConnectionChanges', async (orig) => ({ ...(await orig<object>()), useConnectionChanges: () => ({ data: [], error: null, loading: false, reload: () => undefined }) }));
-vi.mock('../../src/renderer/features/reminders/AutoStops', async (orig) => ({ ...(await orig<object>()), useAutoStops: () => [] }));
+vi.mock('../../src/renderer/features/reminders/AutoStops', async (orig) => ({ ...(await orig<object>()), useAutoStops: () => ({ stopped: [], unsure: [] }) }));
 // Les rapports non déposés (D-1545) ont leurs propres essais.
 vi.mock('../../src/renderer/features/reminders/MissedDeposits', async (orig) => ({ ...(await orig<object>()), useMissedDeposits: () => [] }));
 
