@@ -80,6 +80,8 @@ const exportSheet = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('program'), id: idSchema }),
   /** Rapport enregistré, avec les filtres posés à la lecture (D-577). */
   z.strictObject({ kind: z.literal('report'), id: idSchema, reading: reportReadingSchema }),
+  /** Budget de tous les projets par année (D-1535) ; `programId` : ceux de ce programme seulement. */
+  z.strictObject({ kind: z.literal('budget-years'), includeClosed: z.boolean(), programId: idSchema.optional() }),
   /** Décisions affichées de tous les projets, dans l'ordre de l'écran, par leur clé dans le registre (D-636). */
   z.strictObject({ kind: z.literal('decisions'), keys: z.array(z.string().min(1).max(200)).max(PORTFOLIO_EXPORT_MAX_ROWS, tooMany('décisions')) }),
   /** Tâches affichées de tous les projets, projet par projet (D-636). */

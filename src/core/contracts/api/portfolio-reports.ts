@@ -62,6 +62,8 @@ export interface ReportKey {
 export interface ReportGroup extends ReportKey {
   /** Une valeur par série, dans l'ordre de `series` ; null : rien à calculer (part sans dénominateur, montant absent). */
   values: (number | null)[];
+  /** Valeur de la rangée entière, avec « Détailler par » (D-1538) : chaque ligne n'y compte qu'une fois. */
+  total?: number | null;
   /** Réunion des petites catégories : ne se choisit pas d'un clic. */
   others: boolean;
   /** Clés réunies (année, ou « Autres »), pour le détail. */
@@ -90,6 +92,8 @@ export interface ReportWidgetResult {
   groups: ReportGroup[];
   /** Valeur de l'ensemble, par mesure du cadre. */
   totals: (number | null)[];
+  /** Valeur de chaque colonne d'un détail (D-1538), dans l'ordre de `series`. */
+  seriesTotals?: (number | null)[];
   /** Lignes retenues. */
   count: number;
   /** Ce qui n'est pas dans le résultat, en phrases (autre devise, montant absent, sans date…). */

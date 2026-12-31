@@ -60,7 +60,7 @@ test('feuille de route : lignes, marques, aujourd’hui, conflit, ouverture du p
   // Audit de simplicité (S4, D-447) : « Projets à surveiller » d'abord, les autres vues sous « Autres vues » et dans le menu (D-1287).
   await expect(page.locator('#portfolio-view-title')).toHaveText('Projets à surveiller');
   await page.getByTestId('portfolio-other-views').click();
-  await expect(page.getByRole('menuitem')).toHaveText(['Feuille de route', 'Mises en production', 'Charge partagée', 'Dépendances', 'Priorités', 'Programmes et objectifs', 'Choix selon le budget', 'Arbitrages']);
+  await expect(page.getByRole('menuitem')).toHaveText(['Feuille de route', 'Mises en production', 'Charge partagée', 'Budget par année', 'Dépendances', 'Priorités', 'Programmes et objectifs', 'Choix selon le budget', 'Arbitrages']);
   await page.keyboard.press('Escape');
   await vuePortefeuille(page, 'Feuille de route');
 
