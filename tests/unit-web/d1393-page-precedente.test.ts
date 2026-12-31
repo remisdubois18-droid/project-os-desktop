@@ -1,7 +1,8 @@
 /** D-1393 : la suite des pages vues, et les touches qui y reviennent. */
 import { describe, expect, it } from 'vitest';
+import { navTabKeys } from '../../src/renderer/features/projects/current-project-nav';
 import type { Route } from '../../src/renderer/shell/navigation';
-import { NO_TRAIL, placeKey, placeOf, stay, step, trailKey, trailMouse, visit, type Trail } from '../../src/renderer/shell/trail';
+import { NO_TRAIL, placeKey, placeOf, stay, step, trailKey, trailMouse, visit, withoutGone, type Trail } from '../../src/renderer/shell/trail';
 
 const section = (key: string): Route => ({ kind: 'section', key });
 const project = (projectId: string, more: object = {}): Route => ({ kind: 'project', projectId, ...more });
@@ -32,6 +33,34 @@ describe('la suite des pages', () => {
   it('une rubrique retirée depuis : la page montrée prend sa place', () => {
     const t = jump(walk([project('P'), 'a'], [section('all-tasks')]), -1, [project('P', { tab: 'a' }), 'cockpit']);
     expect(told(t)).toEqual(['>P:cockpit', 'all-tasks']);
+  });
+  it('la page demandée d’abord, puis celle qui s’affiche : la rubrique retirée ne laisse aucun pas', () => {
+    const vers = (tab: string): [Route, string?][] => [[project('P', { tab: 'x' })], [project('P', { tab: 'x' }), tab]];
+    let t = jump(walk([section('all-tasks')], [project('P'), 'x'], [project('Q'), 'c']), -1, ...vers('cockpit'));
+    expect(told(t)).toEqual(['all-tasks', '>P:cockpit', 'Q:c']);
+    expect(step(t, -1)!.route).toEqual(section('all-tasks'));
+    // La page montrée était déjà la voisine : elle ne se répète pas.
+    t = jump(walk([section('all-tasks')], [project('P'), 'cockpit'], [project('P'), 'x'], [project('Q'), 'c']), -1, ...vers('cockpit'));
+    expect(told(t)).toEqual(['all-tasks', '>P:cockpit', 'Q:c']);
+    // Toujours là, elle se rouvre comme avant.
+    t = jump(walk([project('P'), 'x'], [project('Q'), 'c']), -1, ...vers('x'));
+    expect(told(visit(t, placeOf(project('P', { tab: 'x' }), 'b')))).toEqual(['P:x', '>P:b']);
+  });
+  it('dans le projet affiché, une rubrique retirée cède sa place à la première ; on remonte plus loin', () => {
+    const t = walk([section('all-tasks')], [project('P'), 'x'], [project('P'), 'cockpit']);
+    const sans = withoutGone(t, 'P', ['cockpit', 'b']);
+    expect(told(sans)).toEqual(['all-tasks', '>P:cockpit']);
+    expect(step(sans, -1)!.route).toEqual(section('all-tasks'));
+    expect(told(withoutGone(walk([project('P'), 'x'], [project('P'), 'b']), 'P', ['cockpit', 'b']))).toEqual(['P:cockpit', '>P:b']);
+    // Seule page du chemin : plus rien à remonter.
+    expect(step(withoutGone(walk([project('P'), 'x'], [project('P'), 'cockpit']), 'P', ['cockpit']), -1)).toBeNull();
+    // Un autre projet, ou un menu pas encore lu : rien ne change.
+    expect(withoutGone(t, 'Q', ['cockpit'])).toBe(t);
+    expect(withoutGone(t, 'P', [])).toBe(t);
+  });
+  it('les rubriques ouvrables d’un projet, affichage par affichage', () => {
+    const groups = [{ key: 'g', label: 'G', tabs: [{ key: 'cockpit', label: 'Tableau de bord' }, { key: 'type:action', label: 'Actions', views: [{ key: 'type:action' }, { key: 'view:kanban' }] }] }];
+    expect(navTabKeys({ groups })).toEqual(['cockpit', 'type:action', 'view:kanban']);
   });
   it('la personne garde sa saisie : rien ne bouge, et la suite reste juste', () => {
     const before = walk([section('a')], [section('b')]);

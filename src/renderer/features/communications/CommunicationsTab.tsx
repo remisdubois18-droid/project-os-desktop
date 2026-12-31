@@ -29,6 +29,7 @@ import type { CommunicationRecord } from '../../../core/contracts/api/communicat
 import { resolveStakeholdersConfig } from '../../../core/stakeholders';
 import { formatDateFr } from '../../../core/domain/dates';
 import { projectWritable, teamRightNote } from '../../../core/domain/project-writable';
+import { besideBridge } from '../../api/beside';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
@@ -212,12 +213,14 @@ export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
       </section>
       )}
       {/* BAO-9 (R-2) : réglage de la phrase d'envoi du compte rendu de ce projet (sur toute la largeur, sous la communication). */}
-      <div className="send-mail-phrase-row">
-        {/* V-20 : réglage rare, replié comme sur la page « Connecteurs ». */}
-        <OtherActions label="Texte d’envoi des comptes rendus">
-          <MinutesPhraseSettings level="project" projectId={projectId} />
-        </OtherActions>
-      </div>
+      {!besideBridge() && (
+        <div className="send-mail-phrase-row">
+          {/* V-20 : réglage rare, replié comme sur la page « Connecteurs ». */}
+          <OtherActions label="Texte d’envoi des comptes rendus">
+            <MinutesPhraseSettings level="project" projectId={projectId} />
+          </OtherActions>
+        </div>
+      )}
     </div>
   );
 }

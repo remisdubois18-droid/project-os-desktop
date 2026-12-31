@@ -30,7 +30,7 @@ import { createRoot } from 'react-dom/client';
 import type { Survey } from '../../../core/contracts/api/surveys';
 import { checkAnswers } from '../../../core/surveys';
 import { call, toApiError } from '../../api/client';
-import { confirmLeaveGuards, registerClosePresenter } from '../../components/leave-guard';
+import { confirmLeaveScreen, registerClosePresenter } from '../../components/leave-guard';
 import type { NavigationApi } from '../../shell/navigation';
 import { AnswerForm, issuesByPath, type Answers } from '../../components/forms/AnswerForm';
 import { URN_CODE_WRONG, URN_NOTICE, URN_RECORDED, URN_REFUSED, URN_WINDOW_CLOSE, urnRetryNotice } from './messages';
@@ -219,7 +219,7 @@ function Urn({ survey, code, nav, onClosed }: { survey: Survey; code: string; na
     return () => {
       release();
       // Les autres saisies de l'écran retrouvent la garde commune (sans rien à perdre, elle laisse passer).
-      nav?.setLeaveGuard?.(() => confirmLeaveGuards());
+      nav?.setLeaveGuard?.(() => confirmLeaveScreen());
     };
   }, [nav]);
 

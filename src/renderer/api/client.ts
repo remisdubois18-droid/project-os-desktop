@@ -247,7 +247,8 @@ async function callOnce<M extends ApiMethod>(method: M, args: Args<M>, mayAskLen
     }
     throw new ApiError(r.error.code, r.error.message, r.error.details);
   }
-  return (besideBridge() ? asShownBeside(method, r.data) : r.data) as ApiResult<M>;
+  const data = r.data as ApiResult<M>;
+  return besideBridge() ? asShownBeside(method, data) : data;
 }
 
 /** Ponts où l'oubli des lectures partagées est inscrit. */
