@@ -7,6 +7,7 @@
 import type { PeopleState, PersonDistinctRecord, PersonRecord } from '../../../core/contracts/api/people';
 import { directoryOf, EMPTY_PEOPLE, type PeopleDirectory } from '../../../core/people';
 import type { Db } from '../../db/sqlite';
+import { pushTo } from '../../../core/domain/grouping';
 
 export interface PersonRow {
   id: string;
@@ -32,7 +33,7 @@ export interface DistinctRow {
 export function readPeople(db: Db): PeopleState {
   const aliases = db.all<AliasRow>('SELECT alias, person_id, confirmed_at, confirmed_by FROM people_aliases ORDER BY person_id, position, alias');
   const skills = new Map<string, string[]>();
-  for (const r of db.all<{ person_id: string; skill: string }>('SELECT person_id, skill FROM people_skills')) skills.set(r.person_id, [...(skills.get(r.person_id) ?? []), r.skill]);
+  for (const r of db.all<{ person_id: string; skill: string }>('SELECT person_id, skill FROM people_skills')) pushTo(skills, r.person_id, r.skill);
   const people: PersonRecord[] = db
     .all<PersonRow>('SELECT id, name, me, profile FROM people')
     .map((p) => ({

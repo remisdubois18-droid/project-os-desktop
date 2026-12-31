@@ -18,6 +18,8 @@ export const SETTINGS_NOTE = 'Les rappels ne s’affichent que lorsque l’appli
 /** Arrière-plan (EP-14) : libellé de la case et phrase qui la remplace sous les réglages quand elle est cochée. */
 export const BACKGROUND_LABEL = 'Garder Project OS dans la zone de notification et le lancer à l’ouverture de session Windows';
 export const BACKGROUND_NOTE = 'Fermer la fenêtre la range dans la zone de notification : les rappels arrivent même fenêtre fermée. Rien n’est envoyé hors de ce poste.';
+/** Heure d'une tâche du plan du jour (D-1566) : éteint au départ. */
+export const TASK_HOURS_LABEL = 'Me prévenir à l’heure des tâches de mon plan du jour';
 export const STATION_NOTE = 'Ce réglage vaut pour ce poste.';
 export const SETTINGS_UNAVAILABLE = 'Les réglages des notifications de bureau ne sont disponibles que dans l’application de bureau.';
 
@@ -92,7 +94,7 @@ export const visaMeta = (v: VisaToGive, today: string): string =>
   [v.projectName, `version ${v.version}`, ...(v.dueOn === null ? [] : [`${v.dueOn < today ? 'en retard, ' : ''}souhaité pour le ${formatDate(v.dueOn)}`])].join(' · ');
 
 /** Nombre du bouton « Rappels » : les lignes des projets, les visas attendus de la personne, ses étapes de déroulé (D-819), ses réservations en conflit (D-822), les agendas et outils surveillés qui ont changé (D-1023) et ses rappels dont l'heure est venue (D-602). */
-export const buttonTotal = (reminders: Reminders, personalDue: number, visas = 0, steps = 0, clashes = 0, changes = 0, suppliers = 0): number => reminders.total + visas + steps + clashes + changes + suppliers + personalDue;
+export const buttonTotal = (reminders: Reminders, personalDue: number, visas = 0, steps = 0, clashes = 0, changes = 0, suppliers = 0, deposits = 0, days = 0): number => reminders.total + visas + steps + clashes + changes + suppliers + deposits + days + personalDue;
 
 /** Le nombre se montre une fois les deux lectures finies (projets, rappels de la personne) ; une seule en échec ne cache pas l'autre. */
 export const totalKnown = (reads: readonly { data: unknown; failed: boolean }[]): boolean => reads.every((r) => r.data !== undefined || r.failed) && reads.some((r) => r.data !== undefined);
@@ -103,8 +105,8 @@ export const totalKnown = (reads: readonly { data: unknown; failed: boolean }[])
  * personne (`everyone`, D-643) : tous ses projets comptent, et la phrase le dit. Les cartes du
  * tableau et « Pour vous » ont leur propre nombre sur le bouton : elles n'y sont pas.
  */
-export function totalBreakdown(reminders: Reminders, personalDue: number, visas = 0, everyone = false, steps = 0, clashes = 0, changes = 0, suppliers = 0): string | null {
-  const total = buttonTotal(reminders, personalDue, visas, steps, clashes, changes, suppliers);
+export function totalBreakdown(reminders: Reminders, personalDue: number, visas = 0, everyone = false, steps = 0, clashes = 0, changes = 0, suppliers = 0, deposits = 0, days = 0): string | null {
+  const total = buttonTotal(reminders, personalDue, visas, steps, clashes, changes, suppliers, deposits, days);
   if (total === 0) return null;
   const parts = reminders.groups
     .filter((g) => g.lines.length > 0)
@@ -119,6 +121,8 @@ export function totalBreakdown(reminders: Reminders, personalDue: number, visas 
     ...(clashes > 0 ? [plural(clashes, 'réservation en conflit', 'réservations en conflit')] : []),
     ...(changes > 0 ? [plural(changes, 'connexion qui a changé', 'connexions qui ont changé')] : []),
     ...(suppliers > 0 ? [plural(suppliers, 'fiche de fournisseur changée', 'fiches de fournisseurs changées')] : []),
+    ...(deposits > 0 ? [plural(deposits, 'rapport non déposé', 'rapports non déposés')] : []),
+    ...(days > 0 ? [plural(days, 'avis sur vos jours de travail', 'avis sur vos jours de travail')] : []),
     ...(personalDue > 0 ? [remindersNow(personalDue)] : []),
   ];
   const sum = `Le nombre ${total} du bouton additionne : ${terms.join(', ')}.`;

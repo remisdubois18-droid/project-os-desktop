@@ -10,6 +10,7 @@ import { viewRows, type ViewTableOptions } from '../../../../core/domain/view-ta
 import { comparePlanOrder } from '../../../../core/domain/rank';
 import { buildWbsTree, WBS_MAX_DEPTH, type WbsDetachReason, type WbsNode } from '../../../../core/domain/wbs-tree';
 import { computeWbsRollups, type WbsRollups } from '../../../../core/domain/wbs-rollup';
+import { pushTo } from '../../../../core/domain/grouping';
 
 export interface WbsRow {
   item: Item;
@@ -100,7 +101,7 @@ export function wbsIndex(items: readonly Item[], deleted: readonly Item[] = []):
   for (const i of deleted) byId.set(i.id, i);
   for (const i of items) byId.set(i.id, i);
   const children = new Map<string, string[]>();
-  for (const i of byId.values()) if (i.parentId) children.set(i.parentId, [...(children.get(i.parentId) ?? []), i.id]);
+  for (const i of byId.values()) if (i.parentId) pushTo(children, i.parentId, i.id);
   return { byId, children };
 }
 

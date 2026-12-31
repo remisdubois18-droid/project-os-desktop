@@ -11,6 +11,7 @@ import { dayNumber, isIsoDate } from '../domain/dates';
 import { fileLinks, linkedIds } from '../domain/link-fields';
 import { findState, findType, findWorkflow, roleDate, stateCategory } from '../domain/method-model';
 import { dayAfter, monthsAfter } from '../domain/validity';
+import { pushTo } from '../domain/grouping';
 import { assigneeOf } from '../reminders/work';
 import { DEFAULT_NOTICE_DAYS, type ComplianceConfig, type ProofTypeConfig } from './config';
 
@@ -135,7 +136,7 @@ function proofRows(def: MethodDefinition, config: ComplianceConfig, items: reado
     return known.length > 0 && known.every((i) => stateCategory(def, i.typeKey, i.state) === 'cancelled');
   };
   const after = new Map<string, Raw[]>();
-  for (const r of raws) if (r.replaces && !r.dropped && !loops(r, byId)) after.set(r.replaces, [...(after.get(r.replaces) ?? []), r]);
+  for (const r of raws) if (r.replaces && !r.dropped && !loops(r, byId)) pushTo(after, r.replaces, r);
   const name = (r: Raw | undefined) => (r ? { id: r.item.id, ref: r.item.ref } : null);
 
   return raws
@@ -219,7 +220,7 @@ export function complianceOverview(def: MethodDefinition, config: ComplianceConf
   const req = config.requirements;
   const notice = config.noticeDays ?? DEFAULT_NOTICE_DAYS;
   const byRequirement = new Map<string, ProofRow[]>();
-  for (const p of proofs) for (const id of p.requirementIds) byRequirement.set(id, [...(byRequirement.get(id) ?? []), p]);
+  for (const p of proofs) for (const id of p.requirementIds) pushTo(byRequirement, id, p);
   const requirements = (req ? items.filter((i) => i.typeKey === req.typeKey && !i.deletedAt) : [])
     .map((item): RequirementRow => {
       const own = byRequirement.get(item.id) ?? [];

@@ -5,6 +5,7 @@
  */
 import { useState, type ReactNode } from 'react';
 import type { RaidRow } from '../../../core/raid';
+import type { SortColumn } from '../../../core/domain/table-sort';
 import { Button } from '../../components/ui';
 import './raid-columns.css';
 
@@ -13,6 +14,8 @@ export interface RaidColumn {
   label: string;
   /** `shown` : clés des colonnes affichées avec elle. */
   cell: (r: RaidRow, shown: ReadonlySet<string>) => ReactNode;
+  /** Ce que compare son titre (D-1540) ; absent : elle ne trie pas. */
+  sort?: SortColumn<RaidRow>;
 }
 
 export const RISK_COLUMNS_KEY = 'project-os.raid.colonnes-risques';

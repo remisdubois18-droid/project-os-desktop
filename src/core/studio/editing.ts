@@ -30,6 +30,7 @@ import { methodElementIds, newMethodElementId } from './ids';
 import { suggestPlural } from './plural';
 import { MODULE_DASHBOARD_CARDS, moduleCardsFor } from '../domain/dashboard';
 import { isLinkField } from '../domain/link-fields';
+import { pushTo } from '../domain/grouping';
 
 /**
  * Clé technique unique dérivée d'un libellé (`Charge (j)` → `charge_j`). Jamais une clé que la garde d'entrée refuse
@@ -355,7 +356,7 @@ export function duplicateStepLabels(def: MethodDefinition): Map<string, number[]
   const by = new Map<string, number[]>();
   def.phases.forEach((p, i) => {
     const k = stepLabelKey(p.label ?? '');
-    if (k) by.set(k, [...(by.get(k) ?? []), i]);
+    if (k) pushTo(by, k, i);
   });
   for (const [k, idx] of by) if (idx.length < 2) by.delete(k);
   return by;

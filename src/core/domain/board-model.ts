@@ -86,8 +86,9 @@ const isTextList = (v: unknown, max: number, itemMax: number): v is string[] => 
 function isScheduling(v: unknown): boolean {
   const dateOrNull = (d: unknown): boolean => d === null || typeof d === 'string';
   if (!isObject(v)) return false;
-  const { halves: h, ...dates } = v;
+  const { halves: h, pauses: p, ...dates } = v;
   if (h !== undefined && !(isObject(h) && onlyKeys(h, ['start', 'end']) && typeof h.start === 'boolean' && typeof h.end === 'boolean')) return false;
+  if (p !== undefined && !(Array.isArray(p) && p.every((x) => isObject(x) && onlyKeys(x, ['from', 'to']) && typeof x.from === 'string' && typeof x.to === 'string'))) return false;
   if (!onlyKeys(dates, ['constraint', 'deadline']) || !dateOrNull(v.deadline)) return false;
   const c = v.constraint;
   if (c !== null && !(isObject(c) && onlyKeys(c, ['type', 'date']) && (CONSTRAINT_TYPES as readonly unknown[]).includes(c.type) && dateOrNull(c.date))) return false;

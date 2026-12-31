@@ -14,8 +14,8 @@ import { VatSetting } from '../../components/vat/VatSetting';
 import { FoldAlerts } from '../../components/fold-alerts';
 import { OtherActions } from '../../components/OtherActions';
 import { HowComputed } from '../../components/MoreHelp';
-import { Fragment } from 'react';
-import type { BudgetAmounts, BudgetGroup, BudgetSummary } from '../../../core/contracts/api/finance';
+import { Fragment, useMemo } from 'react';
+import type { BudgetAlert, BudgetAmounts, BudgetGroup, BudgetSummary } from '../../../core/contracts/api/finance';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import type { Issue } from '../../../core/contracts/errors';
 import { formatMoney } from '../../../core/finance/format';
@@ -32,7 +32,11 @@ import { findWorkflow } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
+import { ItemMenu } from '../projects/item-menu/ItemMenu';
+import { useItemChoice } from '../projects/item-menu/use-item-choice';
 import { StateBadge } from '../projects/StateBadge';
+import { budgetLineSorts } from './budget-line-sorts';
 import { BudgetChart } from './BudgetChart';
 import { BudgetExportButton } from './BudgetExportButton';
 import { BudgetOutlookResources, resourcesAlerts } from './BudgetOutlookResources';
@@ -80,7 +84,7 @@ function Amount({ value, currency }: { value: number | null; currency: string })
   if (value === null) return <span className="muted">—</span>;
   return (
     <span className={value < 0 ? 'finance-negative' : undefined}>
-      {formatMoney(value)} {currency}
+      {`${formatMoney(value)}\u00a0${currency}`}
     </span>
   );
 }
@@ -128,10 +132,66 @@ function GroupTable({ title, groups, summary, testId }: { title: string; groups:
   );
 }
 
+const NO_LINES: BudgetSummary['lines'] = [];
+
+/** Éléments dont parle une alerte ou une remarque, par leur référence. */
+function ItemLinks({ ctx, ids }: { ctx: ProjectContext; ids: readonly string[] | undefined }) {
+  return (ids ?? []).map((id) => {
+    const item = ctx.items.find((i) => i.id === id);
+    return (
+      item && (
+        <Fragment key={id}>
+          {' '}
+          <button type="button" className="link-button small" title={item.title} onClick={() => ctx.openItem(id)}>
+            {item.ref}
+          </button>
+        </Fragment>
+      )
+    );
+  });
+}
+
+function AlertList({ ctx, alerts }: { ctx: ProjectContext; alerts: readonly BudgetAlert[] }) {
+  return (
+    <ul className="finance-alerts">
+      {alerts.map((a, k) => (
+        <li key={k} className={`finance-alert-${a.level}`}>
+          <span className={`finance-flag finance-flag-${a.level}`}>{budgetAlertLabel(a)}</span> {a.message}
+          {a.itemId && (
+            <>
+              {' '}
+              <button type="button" className="link-button small" onClick={() => ctx.openItem(a.itemId!)}>
+                Ouvrir la fiche
+              </button>
+            </>
+          )}
+          <ItemLinks ctx={ctx} ids={a.itemIds} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Ce que le budget ne compte pas, sans que ce soit une alerte (D-1456, D-1460). */
+function Remarks({ ctx, summary }: { ctx: ProjectContext; summary: BudgetSummary }) {
+  return (summary.remarks ?? []).map((r, k) => (
+    <p key={k} className="muted small" data-finance="remarque">
+      {r.message}
+      <ItemLinks ctx={ctx} ids={r.itemIds} />
+    </p>
+  ));
+}
+
 export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id);
   const q = useQuery(() => call('finance.budget', { projectId: ctx.project.id }), [ctx.project.id], concerns);
   const s = q.data;
+  // Lignes triées par leurs titres et choisies par leurs cases (D-1540, D-1542) ; la vue d'un autre projet repart de son ordre.
+  const sorts = useMemo(() => budgetLineSorts(ctx.method.definition, s), [ctx.method.definition, s]);
+  const lines = useTableSort(`budget ${ctx.project.id}`, s?.lines ?? NO_LINES, sorts);
+  const lineIds = lines.rows.map((l) => l.id);
+  const owner = { project: ctx.project, def: ctx.method.definition, items: ctx.items ?? [] };
+  const choice = useItemChoice([owner], lineIds);
   if (q.error) return <ErrorBanner error={q.error} title="Impossible de calculer le budget." />;
   if (!s) return <Spinner />;
   if (!s.configured) return <NotConfigured what="Budget" text={s.explanations[0]?.text ?? ''} issues={s.issues} testId="budget-non-configure" />;
@@ -163,8 +223,13 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
   const splitSignal = (l: (typeof s.lines)[number]) => (l.excluded ? null : plannedSplitSignal(l, (n) => `${formatMoney(n)} ${s.currency}`));
   // Sous-étape 4c-3 (D-274, réponse 5) : sous la ligne, l'explication des pièces d'achat liées et l'écart avec les montants saisis ; jamais une alerte.
   const pieces = (l: (typeof s.lines)[number]) => linkedPiecesText(l, (n) => `${formatMoney(n)} ${s.currency}`);
+  // D-1509 : une colonne où aucune ligne n'a rien à dire ne prend pas la place des montants.
+  const showAlert = s.lines.some((l) => splitSignal(l) || (!l.excluded && (lineAlertText(l) || l.paidOverrun)));
+  const showCategory = s.lines.some((l) => l.budgetCategoryLabel);
+  const showNature = !!o?.natureConfigured && s.lines.some((l) => l.natureLabel);
+  const showSource = !!o && s.lines.some((l) => estimateSourceLabel(l));
   // Colonnes du tableau « Lignes » (la rangée des pièces s'étend sous la ligne, après la référence).
-  const lineColumnCount = 4 + (showYear ? 1 : 0) + (o?.natureConfigured ? 1 : 0) + lineAmounts.length + lineCols.length + (o ? 1 : 0) + 1;
+  const lineColumnCount = 3 + (showAlert ? 1 : 0) + (showCategory ? 1 : 0) + (showYear ? 1 : 0) + (showNature ? 1 : 0) + lineAmounts.length + lineCols.length + (showSource ? 1 : 0);
 
   // Audit de simplicité (S3, règle « rien de vide ») : sans aucune ligne, ni totaux à 0 €, ni prévision, ni formule ; une phrase
   // et le bouton de création.
@@ -181,8 +246,13 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
           </PageActions>
         )}
         <VatSetting project={ctx.project} def={ctx.method.definition} items={ctx.items} />
+        {/* Même place dans l'arbre que plus bas : la dernière ligne retirée, son geste reste annulable. */}
+        <Fragment key="bar">{choice.bar}</Fragment>
+        <ItemMenu key="menu" owners={[owner]} onOpen={(i) => ctx.openItem(i.id)} />
         <div data-finance="lignes">
           <EmptyState title="Aucune ligne budgétaire">Les totaux et la prévision paraissent dès la première ligne.</EmptyState>
+          {s.alerts.length > 0 && <AlertList ctx={ctx} alerts={s.alerts} />}
+          <Remarks ctx={ctx} summary={s} />
         </div>
       </div>
     );
@@ -217,77 +287,55 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
         {s.alerts.length === 0 ? (
           <p className="muted small">{seenOverruns === 0 ? 'Aucun dépassement.' : `Aucune alerte nouvelle ; ${plural(seenOverruns, 'dépassement déjà vu', 'dépassements déjà vus')}, plus bas.`}</p>
         ) : (
-          <ul className="finance-alerts">
-            {s.alerts.map((a, k) => (
-              <li key={k} className={`finance-alert-${a.level}`}>
-                <span className={`finance-flag finance-flag-${a.level}`}>{budgetAlertLabel(a)}</span> {a.message}
-                {a.itemId && (
-                  <>
-                    {' '}
-                    <button type="button" className="link-button small" onClick={() => ctx.openItem(a.itemId!)}>
-                      Ouvrir la fiche
-                    </button>
-                  </>
-                )}
-                {a.itemIds?.map((id) => {
-                  const item = ctx.items.find((i) => i.id === id);
-                  return (
-                    item && (
-                      <Fragment key={id}>
-                        {' '}
-                        <button type="button" className="link-button small" title={item.title} onClick={() => ctx.openItem(id)}>
-                          {item.ref}
-                        </button>
-                      </Fragment>
-                    )
-                  );
-                })}
-              </li>
-            ))}
-          </ul>
+          <AlertList ctx={ctx} alerts={s.alerts} />
         )}
+        <Remarks ctx={ctx} summary={s} />
       </section>
 
       <BudgetOverrunSection projectId={ctx.project.id} summary={s} def={def} onOpenItem={ctx.openItem} />
 
+      <Fragment key="bar">{choice.bar}</Fragment>
       <section className="finance-block" aria-labelledby="finance-lines-title" data-finance="lignes">
         <h2 id="finance-lines-title">Lignes ({s.lines.length})</h2>
         {s.lines.length === 0 ? (
           <p className="muted small">Aucune ligne budgétaire.</p>
         ) : (
-          <div className="table-wrap">
-            <table aria-label="Lignes du budget" className="table">
+          <div className="table-wrap" data-item-menu="">
+            <table aria-label="Lignes du budget" {...choice.table} className={`table ${choice.table.className ?? ''}`.trim()}>
               <thead>
                 <tr>
-                  <th scope="col">Réf.</th>
-                  <th scope="col" className="col-title">Objet</th>
-                  <th scope="col">Alerte</th>
-                  <th scope="col">Statut</th>
-                  <th scope="col">Catégorie</th>
-                  {showYear && <th scope="col">Année</th>}
-                  {o?.natureConfigured && <th scope="col">Nature</th>}
+                  <SortTh by={lines} id="ref" lead={choice.all(lineIds)}>Réf.</SortTh>
+                  <SortTh by={lines} id="title" className="col-title">Objet</SortTh>
+                  {showAlert && <SortTh by={lines} id="alert">Alerte</SortTh>}
+                  <SortTh by={lines} id="state">Statut</SortTh>
+                  {showCategory && <SortTh by={lines} id="category">Catégorie</SortTh>}
+                  {showYear && <SortTh by={lines} id="year">Année</SortTh>}
+                  {showNature && <SortTh by={lines} id="nature">Nature</SortTh>}
                   {lineAmounts.map((m) => (
-                    <th scope="col" key={m.key} className="finance-num">
+                    <SortTh key={m.key} by={lines} id={m.key} className="finance-num">
                       {m.label}
-                    </th>
+                    </SortTh>
                   ))}
                   {lineCols.map((c) => (
-                    <th scope="col" key={c.key} className="finance-num">
+                    <SortTh key={c.key} by={lines} id={c.key} className="finance-num">
                       {c.label}
-                    </th>
+                    </SortTh>
                   ))}
-                  {o && (
-                    <th scope="col" className="finance-origin-col">
+                  {showSource && (
+                    <SortTh by={lines} id="source" className="finance-origin-col">
                       Origine du coût final estimé
-                    </th>
+                    </SortTh>
                   )}
                 </tr>
               </thead>
               <tbody>
-                {s.lines.map((l) => (
+                {lines.rows.map((l) => (
                   <Fragment key={l.id}>
-                  <tr data-item-ref={l.ref} className={l.excluded ? 'finance-excluded' : undefined}>
-                    <td className="ref">{l.ref}</td>
+                  <tr data-item-ref={l.ref} data-item-id={l.id} className={[l.excluded && 'finance-excluded', choice.chosen(l.id) && 'is-chosen'].filter(Boolean).join(' ') || undefined}>
+                    <td className="ref">
+                      {choice.one(l.id, lineIds)}
+                      {l.ref}
+                    </td>
                     <td>
                       <button type="button" className="link-button" onClick={() => ctx.openItem(l.id)}>
                         {l.title}
@@ -295,7 +343,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                       {l.excluded && <span className="small muted"> (exclue des totaux)</span>}
                     </td>
                     {/* D-517 : l'alerte suit l'objet ; en dernière colonne, elle sortait de la fenêtre. */}
-                    <td className="finance-alert-cell">
+                    {showAlert && <td className="finance-alert-cell">
                       {splitSignal(l) && (
                         <span className="finance-flag finance-flag-warning" data-finance="repartition">
                           {splitSignal(l)}
@@ -311,13 +359,13 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                         </>
                       )}
                       {!splitSignal(l) && (l.excluded || (!lineAlertText(l) && !l.paidOverrun)) && <span className="muted small">—</span>}
-                    </td>
+                    </td>}
                     <td>
                       <StateBadge workflow={findWorkflow(def, l.typeKey)} state={l.state} />
                     </td>
-                    <td>{l.budgetCategoryLabel ?? <span className="muted">—</span>}</td>
+                    {showCategory && <td>{l.budgetCategoryLabel ?? <span className="muted">—</span>}</td>}
                     {showYear && <td>{budgetLineYearsText(l) ?? <span className="muted">—</span>}</td>}
-                    {o?.natureConfigured && <td>{l.natureLabel ?? <span className="muted">—</span>}</td>}
+                    {showNature && <td>{l.natureLabel ?? <span className="muted">—</span>}</td>}
                     {lineAmounts.map((m) => (
                       <td key={m.key} className="finance-num" data-finance-col={m.key}>
                         <OutlookAmount value={l[m.key]} currency={s.currency} reason={m.available ? undefined : BUDGET_NOT_TRACKED} />
@@ -334,7 +382,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                         <OutlookAmount value={l[c.lineKey]} currency={s.currency} reason={c.key !== 'forecast' && l[c.lineKey] === null ? BUDGET_NOT_TRACKED : undefined} />
                       </td>
                     ))}
-                    {o && <td className="small" data-finance-col="estimateSource">{estimateSourceLabel(l) ?? <span className="muted">—</span>}</td>}
+                    {showSource && <td className="small" data-finance-col="estimateSource">{estimateSourceLabel(l) ?? <span className="muted">—</span>}</td>}
                   </tr>
                   {(pieces(l)?.explanation || pieces(l)?.gap) && (
                     <tr data-pieces-of={l.ref} className={l.excluded ? 'finance-excluded' : undefined}>
@@ -361,6 +409,8 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
           </div>
         )}
       </section>
+
+      <ItemMenu key="menu" owners={[owner]} onOpen={(i) => ctx.openItem(i.id)} />
 
       <BudgetTransfersSection ctx={ctx} summary={s} writable={writable} />
 

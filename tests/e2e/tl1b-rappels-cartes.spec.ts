@@ -172,7 +172,7 @@ test('« Me prévenir » au clavier seul : le délai s’applique, settings.json
   await board(page);
   await expect(button(page)).toHaveAccessibleName('Rappels du jour : aucun ; cartes du tableau : 2', { timeout: 20_000 });
   await button(page).click();
-  const lead = page.getByLabel('Me prévenir');
+  const lead = page.getByLabel('Me prévenir', { exact: true });
   await expect(lead).toHaveValue('3');
   await tabUntilFocused(page, lead);
   await page.keyboard.press('ArrowUp'); // 1 jour avant : la carte dans 2 jours disparaît
@@ -200,7 +200,7 @@ test('« Me prévenir » au clavier seul : le délai s’applique, settings.json
   ({ app, page } = await launch(s));
   await expect(button(page)).toBeVisible({ timeout: 20_000 });
   await button(page).click();
-  await expect(page.getByLabel('Me prévenir')).toHaveValue('7');
+  await expect(page.getByLabel('Me prévenir', { exact: true })).toHaveValue('7');
   await app.close();
 });
 

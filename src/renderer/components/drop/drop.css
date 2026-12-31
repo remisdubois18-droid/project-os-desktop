@@ -1,6 +1,7 @@
 /* Dépôt de fichiers et de courriels (D-930 à D-932). */
 @layer ecrans {
-[data-drop-zone] { position: relative; }
+[data-drop-zone], .text-from-file { position: relative; }
+.text-from-file > .drop-cue p { position: static; margin: var(--space-4); }
 /* Une page presque vide reçoit aussi le dépôt plus bas que son contenu. */
 .documents[data-drop-zone] { min-height: 70vh; }
 .drop-cue {

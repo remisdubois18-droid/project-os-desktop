@@ -104,11 +104,11 @@ export function BookingsPage() {
         </div>
         {all.length > 0 && (
           <div className="page-header-actions">
-            <SharedHistoryButton title="Journal du matériel et des salles" read={() => call('bookings.history', {})} inTeam={q.data?.inTeam ?? false} />
-            {add}
             <Button variant="primary" onClick={() => setForm({ booking: null, start: days.includes(today) ? {} : { span: morningOf(monday) } })}>
               Réserver…
             </Button>
+            {add}
+            <SharedHistoryButton title="Journal du matériel et des salles" read={() => call('bookings.history', {})} inTeam={q.data?.inTeam ?? false} />
           </div>
         )}
       </header>

@@ -339,7 +339,7 @@ body:has(.modal-backdrop, .opening-overlay) .toasts .toast-close, body:has(.moda
 .phase-pending { color: var(--muted); }
 .phase-date { font-weight: var(--weight-normal); font-size: var(--size-small); color: var(--text-2); }
 .milestone-suggestion { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
-.phases-tab { display: grid; gap: 14px; }
+.phases-tab { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .check-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
 .check-list > li { display: flex; gap: 10px; align-items: flex-start; }
 .check-icon { font-weight: var(--weight-strong); width: 18px; }

@@ -27,7 +27,7 @@ const render = (raid: boolean | Record<string, unknown>) =>
     createElement(ReminderPanel, {
       reminders: computeReminders([project(raid)], TODAY),
       today: TODAY,
-      settings: { available: true, enabled: true, frequency: 'launch' as const, hour: 9, background: false },
+      settings: { available: true, enabled: true, frequency: 'launch' as const, hour: 9, background: false, taskHours: false },
       skipped: { failed: 0, phases: 0 },
       onOpen: () => undefined,
       onSettings: () => undefined,

@@ -16,6 +16,7 @@ import { releveContraste } from './helpers/sm29-releves';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
 import { deplierDetailBudget, deplierDetailTableauDeBord } from './helpers/blocs-replies';
+import { enregistrerFicheProjet } from './helpers/fiche';
 
 const HOSTILE = '<img src=x onerror=alert(1)>';
 const THEME_KEY = 'projectos.ui.theme';
@@ -143,9 +144,7 @@ test('graphiques du budget, du tableau de bord et du portefeuille : à la demand
   await createLine('Licences', HOSTILE, '3000');
   await ongletProjet(page, 'Fiche projet');
   await page.getByLabel('Enveloppe budgétaire').fill('20000');
-  await page.getByRole('button', { name: 'Enregistrer la fiche' }).click();
-  // Enregistrement terminé avant de partir : sinon la garde « Quitter sans enregistrer ? » retient le changement de rubrique.
-  await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
+  await enregistrerFicheProjet(page);
   await ongletProjet(page, 'Budget', { exact: true });
 
   // --- Onglet « Budget » : les graphiques sont sous « Détail des calculs » (NOV-12, audit du 21/12).

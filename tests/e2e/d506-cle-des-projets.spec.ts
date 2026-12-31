@@ -63,7 +63,7 @@ test('clé renouvelée : projets nommés avant, dossier absent nommé puis mis �
     renameSync(folders.Maison, away);
 
     // 1. La case dit ce qui change, avec le nom du projet qui perd son mot de passe.
-    await rubrique(page, 'Coffre à mots de passe');
+    await rubrique(page, 'Protection et mots de passe');
     const panel = page.locator('[data-encryption-panel]');
     await expect(panel.getByTestId('project-keys-notice')).toHaveCount(0);
     await panel.getByLabel('Renouveler aussi la clé (plus long)').check();
@@ -114,7 +114,7 @@ test('clé renouvelée : projets nommés avant, dossier absent nommé puis mis �
     await dialog.getByRole('button', { name: 'Fermer' }).last().click();
     await expect(dropped).toHaveCount(0);
     expect(keyIn(folders.École).shared).toBe(true);
-    await rubrique(page, 'Coffre à mots de passe');
+    await rubrique(page, 'Protection et mots de passe');
     await expect(panel).toBeVisible();
     await expect(page.getByTestId('project-keys-follow-up')).toHaveCount(0);
   } finally {

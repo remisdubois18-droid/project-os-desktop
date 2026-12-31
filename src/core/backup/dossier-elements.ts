@@ -12,6 +12,7 @@ import { displayValue } from '../domain/fields';
 import { findState, findType, findWorkflow } from '../domain/method-model';
 import { renderPlain } from '../domain/rich-text';
 import { CONSTRAINT_LABELS, type ConstraintType } from '../domain/task-constraint';
+import { pausesText, readPauses } from '../domain/task-pauses';
 import { plural } from '../domain/text';
 import { isLinkField, linkedIds } from '../domain/link-fields';
 import { meetingTypeOf, resolveMeetingsConfig } from '../meetings/config';
@@ -106,6 +107,7 @@ export function dossierElements(input: DossierElementsInput): DossierElements {
       { label: 'Contrainte de date', value: constraint },
       { label: 'Date limite', value: (i) => day(i.deadline) },
       { label: 'Demi-journées', value: (i) => halvesText({ start: !!i.start_half, end: !!i.end_half }) },
+      { label: 'Interruptions', value: (i) => pausesText(readPauses(str(i.pauses)) ?? []) },
       { label: 'Fait partie de', value: (i) => name(str(i.parent_id)) },
     ];
     const cells = rows.map((r) => columns.map((c) => c.value(r)));

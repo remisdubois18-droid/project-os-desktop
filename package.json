@@ -1,7 +1,7 @@
 {
   "name": "project-os-desktop",
   "productName": "Project OS",
-  "version": "0.10.12",
+  "version": "0.10.13",
   "private": true,
   "description": "Project OS, la gestion de vos projets sur votre ordinateur",
   "main": "dist/main/main.js",
@@ -16,6 +16,7 @@
     "test": "vitest run",
     "pretest:rapide": "node scripts/ensure-electron.mjs",
     "test:rapide": "vitest run --config tests/helpers/vitest.rapide.config.mts",
+    "test:plus-tard": "node scripts/essais-plus-tard.mjs",
     "test:watch": "vitest",
     "test:e2e": "node scripts/build.mjs && node scripts/run-e2e.mjs",
     "essai:coupure": "node scripts/essai-coupure/essai-coupure.mjs",

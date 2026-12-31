@@ -1,6 +1,6 @@
 /**
- * Port du module `retention` pour la corbeille (FDP-09, D-469) : un projet gelé (contentieux, versement aux archives) ne s'efface pas non plus à la
- * main, tant qu'il n'est pas dégelé. Service interne de la session, hors de l'API.
+ * Port du module `retention` pour la corbeille et les enregistrements (FDP-09, D-469, D-1440) : dans un projet gelé (contentieux, versement
+ * aux archives), rien ne s'efface, ni tout seul ni à la main, tant qu'il n'est pas dégelé. Service interne de la session, hors de l'API.
  */
 export const RETENTION_HOLDS_PORT = 'retention.holds';
 

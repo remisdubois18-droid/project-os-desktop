@@ -3,6 +3,7 @@
  * Méthodes d'API : `team.*` (contrat : src/core/contracts/api/team.ts, D-536).
  */
 import { PORTFOLIO_SHARING_SERVICE, TEAM_CRITERIA_SERVICE, type PortfolioSharingOf, type TeamCriteriaOf } from '../../../core/portfolio/sharing';
+import { WORKDAYS_RIGHT_SERVICE, type WorkdaysRightOf } from '../../../core/domain/workcal-news';
 import { SUPPLIERS_RIGHT_SERVICE, type SuppliersRightOf } from '../../../core/suppliers/right';
 import { TEAM_HISTORY_SERVICE, type TeamHistory } from '../../../core/team/history';
 import { TEAM_WHO_SERVICE, type TeamWho } from '../../../core/team/who';
@@ -24,7 +25,7 @@ import { portfolioSharing, teamCriteria } from './portfolio-sharing';
 import { createReviewHandlers } from './review/handlers';
 import { REVIEW_STATION_TABLES, reviewMigrations } from './review/migrations';
 import { doublesOf } from './rights/doubles';
-import { myRights, namesOf, placesOf, suppliersRight } from './rights/gate';
+import { myRights, namesOf, placesOf, suppliersRight, workdaysRight } from './rights/gate';
 import { createRightsHandlers } from './rights/handlers';
 import { lastExchangeAt, settleTeamExchange } from './transport/exchange';
 import { teamHere } from './rights/port';
@@ -41,6 +42,7 @@ export const teamModule: BackendModule = {
     session.service<PortfolioSharingOf>(PORTFOLIO_SHARING_SERVICE, (s) => () => portfolioSharing(s));
     session.service<TeamHistory>(TEAM_HISTORY_SERVICE, (s) => ({ writes: (tables) => teamHistory(s, tables), isReceived: (id) => isReceivedEvent(s, id), received: () => receivedHeads(s), knownAtEntry: () => headsAtEntry(s) }));
     session.service<SuppliersRightOf>(SUPPLIERS_RIGHT_SERVICE, (s) => () => suppliersRight(s));
+    session.service<WorkdaysRightOf>(WORKDAYS_RIGHT_SERVICE, (s) => () => workdaysRight(s));
     session.service<TeamWho>(TEAM_WHO_SERVICE, whoOf);
     session.service<TeamCriteriaOf>(TEAM_CRITERIA_SERVICE, (s) => () => teamCriteria(s));
   },

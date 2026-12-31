@@ -14,6 +14,8 @@ import { findType } from '../../../../core/domain/method-model';
 import { twinKey } from '../../../../core/domain/method-twin';
 import { isProjectTrashed, projectWriteRefusal } from '../../../../core/domain/project-trash';
 import type { TeamMemberState } from '../../../../core/team/acts';
+import { RULES } from '../../../../core/team/editions';
+import { memberNameKey } from '../../../../core/team/names';
 import { knewOp, type OpRef } from '../../../../core/team/merge';
 import { projectRight, type ProjectRight } from '../../../../core/team/rights/judge';
 import { isErased } from '../../../../core/team/rights/marks';
@@ -21,12 +23,13 @@ import { TEAM_RUBRICS, teamProfileRight, teamRightAtLeast, type TeamCellRight, t
 import { isByItself, isSealedTable } from '../../../../core/team/sealed';
 import { rowWord } from './words';
 import { rubricOfTraits } from '../../../../core/team/rights/rubrics';
-import { hasOwnId, PROJECT_TABLE_RULES } from '../../../../core/team/rights/tables';
+import { authoredColumns, hasOwnId, PROJECT_TABLE_RULES } from '../../../../core/team/rights/tables';
 import { hasSoundValues } from '../../../../core/team/rights/values';
 import { NO_TIMESHEETS_NOTE, TIME_ENTRIES_MAX, TIMESHEETS_NOTE_SERVICE, type TimesheetsNotePort } from '../../../../core/timesheets';
 import { formatAmount, roundAmount } from '../../../../core/finance/format';
 import { formatDateFr } from '../../../../core/domain/dates';
 import { STRICT_ROLE_NOTE, strictRoles } from '../../../../core/domain/decider-who';
+import { pushTo } from '../../../../core/domain/grouping';
 import { decisionPlace } from '../../../../core/quality/reserve-follow';
 import { dbStamp, quoteIdent as q } from '../../../db/sqlite';
 import { sha256 } from '../../../util/hash';
@@ -42,7 +45,7 @@ import { projectOf } from '../changes/time-scope';
 import { teamPort } from '../members/ports';
 import { portfolioSharing } from '../portfolio-sharing';
 import { doublesOf } from '../rights/doubles';
-import { myRights } from '../rights/gate';
+import { myRights, namesOf } from '../rights/gate';
 import { teamHere } from '../rights/port';
 import { ReviewTexts, shorten, splitCell, together } from './texts';
 
@@ -227,7 +230,7 @@ export class TeamReview {
     for (const c of this.s.db.all<ConflictLine>("SELECT scope, tbl, key, cell, shown, others FROM team_conflicts WHERE cell <> '' ORDER BY scope, tbl, key, cell")) {
       if (!scopes.has(c.scope)) continue;
       const id = idOf(['cell', c.scope, c.tbl, c.key, this.groupOf(this.table(c.tbl), c.cell)[0]!]);
-      groups.set(id, [...(groups.get(id) ?? []), c]);
+      pushTo(groups, id, c);
     }
     const settling = new Set<string>();
     const all = [...groups.values()];
@@ -1018,7 +1021,7 @@ export class TeamReview {
       const { rev } = this.s.items.get(id);
       if (one.column === 'title') this.s.items.update({ id, rev, title: String(one.value) });
       else if (one.column === 'phase') this.s.items.update({ id, rev, phase: one.value === null ? null : String(one.value) });
-      else this.s.items.update({ id, rev, fields: { [one.key!]: one.value === null ? null : (JSON.parse(String(one.value)) as string) } });
+      else this.s.items.update({ id, rev, fields: { [one.key!]: one.value === null ? null : (JSON.parse(String(one.value)) as string) }, asWritten: true });
       return;
     }
     if (table === 'people' && one.column === 'name') {
@@ -1037,6 +1040,7 @@ export class TeamReview {
         set[v.column] = JSON.stringify(Object.fromEntries(all));
       }
     }
+    this.signTaken(scope, table, set);
     if (t.columns.includes('updated_at')) set.updated_at = this.s.now();
     if (t.columns.includes('updated_by')) set.updated_by = this.s.actor.name;
     const columns = Object.keys(set);
@@ -1045,6 +1049,18 @@ export class TeamReview {
     } catch (e) {
       if (String((e as { code?: unknown }).code).startsWith('SQLITE_CONSTRAINT')) throw new PosError('CONFLICT', 'Cette valeur ne convient plus : elle est déjà prise, ou ce qu’elle cite n’est plus là.');
       throw e;
+    }
+  }
+
+  /** Reprendre la décision d'un autre, c'est la prendre à son compte : seule la personne responsable du projet garde son nom dessus (D-858, D-1483). */
+  private signTaken(scope: string, table: string, set: Row): void {
+    const project = this.openScopes().get(scope) ?? null;
+    if (project === null || myRights(this.s, project)?.owner) return;
+    const others = namesOf(this.s, project)?.others;
+    const signs = PROJECT_TABLE_RULES[table]?.signs;
+    for (const column of [...authoredColumns(table, RULES.edition), ...(signs ? [signs] : [])]) {
+      const name = set[column];
+      if (typeof name === 'string' && others?.has(memberNameKey(name))) set[column] = this.s.actor.name;
     }
   }
 

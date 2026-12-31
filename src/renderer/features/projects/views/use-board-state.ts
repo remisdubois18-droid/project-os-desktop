@@ -33,6 +33,8 @@ export interface ViewColumn {
   provisional?: boolean;
   /** Limite de cartes de la colonne (D2a) ; absente : aucune. Jamais pour la colonne provisoire. */
   limit?: number;
+  /** Champ de la fiche du projet d'où vient cette limite (D-1497) ; absent : elle est écrite sur la colonne. */
+  limitFrom?: string;
 }
 
 export interface BuiltColumns {
@@ -78,9 +80,9 @@ export function withoutArchivedColumns(board: BoardState | null, archived: Reado
 }
 
 /** Limite de la colonne `key` d'après l'état du tableau (tableau non lu : aucune). */
-const limitOf = (board: BoardState | null, key: string): { limit: number } | Record<string, never> => {
+const limitOf = (board: BoardState | null, key: string): Pick<ViewColumn, 'limit' | 'limitFrom'> => {
   const found = board?.limits?.find((l) => l.columnKey === key);
-  return found ? { limit: found.limit } : {};
+  return found ? { limit: found.limit, ...(found.fromProject ? { limitFrom: found.fromProject } : {}) } : {};
 };
 
 /**
@@ -132,11 +134,11 @@ export function useBoardState(ctx: ProjectContext, viewKey: string, mode: BoardM
   const projectId = ctx.project.id;
   const copy = isCopy(ctx.project);
   const skip = copy || mode === 'mixed';
-  // Une seule lecture : l'état du tableau. Relue quand le tableau change (notice du genre `board`).
+  // Une seule lecture : l'état du tableau. Relue quand le tableau change, ou la fiche du projet, qui peut donner une limite (D-1497).
   const q = useQuery(
     async (): Promise<BoardState | null> => (skip ? null : await call('board.get', { projectId, viewKey })),
     [projectId, viewKey, mode, skip],
-    (notices) => notices.some((n) => n.entityKind === 'board' && n.projectId === projectId),
+    (notices) => notices.some((n) => (n.entityKind === 'board' || n.entityKind === 'project') && n.projectId === projectId),
   );
   // Prêt dès la première lecture (réussie ou non : une erreur de lecture se replie sur les colonnes de la méthode).
   const ready = skip || q.data !== undefined || q.failed;

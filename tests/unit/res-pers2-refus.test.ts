@@ -156,4 +156,14 @@ describe('charge partagée : les signalements « écritures voisines » d’une 
     );
     expect(w.nameWarnings.map((x) => [x.kind, x.names])).toEqual([['several_projects', ['Jean Martin']]]);
   });
+  it('D-1508 : une personne de la liste, sous son nom ou une autre écriture, n’est jamais signalée pour deux projets', () => {
+    const inputs = [
+      { project: project('pa', 'Alpha'), def: METHOD, items: [action('pa', 'Jean Martin', 1), action('pa', 'Paul Roux', 1)] },
+      { project: project('pb', 'Beta'), def: METHOD, items: [action('pb', 'Martin Jean', 1), action('pb', 'Paul Roux', 1)] },
+    ];
+    const names = (dir: PeopleDirectory | null) => computeSharedWorkload(inputs, 'week', [], false, null, dir).nameWarnings.map((w) => [w.kind, w.names]);
+    expect(names(EMPTY_PEOPLE)).toEqual([['several_projects', ['Paul Roux']]]);
+    expect(names({ people: [{ id: 'p1', name: 'Jean Martin', aliases: ['Martin Jean'] }] } as PeopleDirectory)).toEqual([['several_projects', ['Paul Roux']]]);
+    expect(names({ people: [{ id: 'p1', name: 'Jean Martin', aliases: ['Martin Jean'] }, { id: 'p2', name: 'Roux P.', aliases: ['Paul Roux'] }] } as PeopleDirectory)).toEqual([]);
+  });
 });

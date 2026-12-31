@@ -25,9 +25,10 @@ import type { FinanceConfigState } from '../contracts/api/finance';
 import type { MethodDefinition } from '../contracts/method';
 import { addDays, isIsoDate, toIsoDate } from '../domain/dates';
 import { findType, stateCategory } from '../domain/method-model';
+import { leafPauses, withPauses, type TaskPause } from '../domain/task-pauses';
 import { normalizeName } from '../domain/workcal-resolve';
 import { roundAmount } from '../finance/format';
-import { usableDate, workloadDateKeys, workloadDaysResolver, workShares, type WorkloadDaysParam } from '../finance/workload';
+import { followsPlan, usableDate, workloadDateKeys, workloadDaysResolver, workShares, type WorkloadDaysParam } from '../finance/workload';
 import { personResolver, type PeopleDirectory, type PersonEntry } from '../people';
 import { chooseRate, rateNotAppliedText, restOf, type RateChoice, type RateContext, type RateReason, type StoredRate } from './index';
 
@@ -159,16 +160,18 @@ export function computeResourceCost(def: MethodDefinition, state: FinanceConfigS
   /* Taux appliqué de chaque personne (jamais additionnés). */
   const ratesOf = new Map<string, StoredRate[]>();
   for (const r of input.rates) ratesOf.set(r.personId, [...(ratesOf.get(r.personId) ?? []), r]);
+  const pausesOf = leafPauses(items);
   const choiceOf = (personId: string, day: string) => chooseRate(ratesOf.get(personId) ?? [], ctx, day);
   const isDated = input.rates.some((r) => r.later?.length);
   const daysOf = workloadDaysResolver(isDated ? input.days?.() : undefined, personResolver(input.people));
   /** Tronçons du travail de cette personne sur un élément, chacun à son taux ; parts de somme 1. */
-  const spansOf = (personId: string, start: string | null, end: string | null, undated: string): { share: number; choice: RateChoice; from?: string; to?: string }[] => {
+  const spansOf = (personId: string, start: string | null, end: string | null, undated: string, pauses: readonly TaskPause[] | undefined): { share: number; choice: RateChoice; from?: string; to?: string }[] => {
     const only = end ?? start ?? undated;
     if (!start || !end || start >= end) return [{ share: 1, choice: choiceOf(personId, only) }];
     const cuts = [...new Set((ratesOf.get(personId) ?? []).flatMap((r) => (r.later ?? []).map((s) => s.from)))].filter((d) => d > start && d <= end).sort();
     if (cuts.length === 0) return [{ share: 1, choice: choiceOf(personId, start) }];
-    const shares = workShares(start, end, cuts, daysOf(byId.get(personId)?.name ?? null).calendar);
+    const cal = daysOf(byId.get(personId)?.name ?? null).calendar;
+    const shares = workShares(start, end, cuts, cal && withPauses(cal, pauses));
     return [start, ...cuts].map((day, i) => ({ share: shares[i]!, choice: choiceOf(personId, day), from: day, to: cuts[i] ? addDays(cuts[i], -1) : end })).filter((s) => s.share > 0);
   };
 
@@ -225,13 +228,14 @@ export function computeResourceCost(def: MethodDefinition, state: FinanceConfigS
 
     const line: CostAmounts = { ...ZERO };
     const spans: CostSpan[] = [];
+    const pauses = followsPlan(findType(def, it.typeKey), keys) ? pausesOf(it.id) : undefined;
     let isCut = false;
     for (const s of shares.values()) {
       // Charge de la part arrondie au centième, comme dans la charge du projet (`computeWorkload`).
       const part = roundAmount((load * s.percent) / 100);
       const b = bucket(s.personId, s.name);
       const amounts: CostAmounts = { load: part, cost: 0, unratedLoad: s.personId === null ? part : 0 };
-      for (const { share, choice, from, to } of s.personId === null ? [] : spansOf(s.personId, start, end, undated)) {
+      for (const { share, choice, from, to } of s.personId === null ? [] : spansOf(s.personId, start, end, undated, pauses)) {
         const cost = choice.applied ? part * share * choice.applied.amount : 0;
         isCut ||= from !== undefined;
         if (start && end) spans.push({ start: from ?? start, end: to ?? end, load: part * share, cost });

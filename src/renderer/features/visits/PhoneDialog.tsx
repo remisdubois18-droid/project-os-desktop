@@ -12,6 +12,8 @@ import { FIELD_NOTES_EXTENSION, POINT_WORDS, type VisitLine } from '../../../cor
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { formatDate } from '../../components/dates';
+import { PhoneHowTo } from '../../components/PhoneHowTo';
+import { PHONE_ERASE } from '../../components/phone-erase';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
@@ -76,15 +78,7 @@ function Prepare({ projectId, projectName, visits, pending, onRead, onClose }: {
             Enregistrer la page
           </Button>
         </p>
-        <details>
-          <summary>Comment l’ouvrir sur le téléphone</summary>
-          <p>Copiez le fichier sur le téléphone, par câble ou par message.</p>
-          <ul>
-            <li>Android : dans « Fichiers », touchez longuement le fichier, puis « Ouvrir avec » et « Chrome ».</li>
-            <li>iPhone : partagez le fichier, puis choisissez « Microsoft Edge » (application gratuite). Safari ne sait pas ouvrir ce genre de page.</li>
-          </ul>
-          <p>Ouvrez-la une fois avant de partir. La page n’est pas protégée : toute personne qui l’a peut lire ce qu’elle montre (nom du projet, visite, points à contrôler, lieux, entreprises et réserves emportées).</p>
-        </details>
+        <PhoneHowTo shows="nom du projet, visite, points à contrôler, lieux, entreprises et réserves emportées" />
       </section>
       <section className="visits-phone" aria-labelledby={`${id}-back`}>
         <h3 id={`${id}-back`}>2. Au retour</h3>
@@ -278,7 +272,8 @@ function Done({ done, definition, openItem, onClose }: { done: FieldNotesImporte
           </ul>
         </div>
       )}
-      {done.failed.length + done.unmatched.length + done.changed.length === 0 && <p className="small muted">Vous pouvez effacer les notes du téléphone.</p>}
+      {/* Une photo refusée se reprend du même fichier : rien n'est à effacer avant. */}
+      {done.failed.length === 0 && <p className="small muted">{PHONE_ERASE}</p>}
     </Modal>
   );
 }

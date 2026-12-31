@@ -6,7 +6,7 @@
  * - une tâche désactivée n'est pas importée d'office, et peut l'être ; une tâche d'un midi à un midi est annoncée.
  */
 import { halvesOf } from '../../src/core/domain/day-halves';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -128,6 +128,24 @@ describe('jalons d’un planning', () => {
     const settings = { ...KEEP, milestoneTypeKey: 'mise_en_production' };
     const p = await app.call('imports.preview', { target: { projectId: other }, sourcePath: path, typeKey: 'action', settings });
     expect(p.links).toMatchObject({ created: 1, adjusted: 0 });
+  });
+
+  it('aller et retour d’une tâche qui commence le jour de son jalon (-1 jour) : le lien garde son décalage, ici comme dans un autre projet (D-1468)', async () => {
+    const typed = { ...KEEP, milestoneTypeKey: 'mise_en_production' };
+    await run(planning(PLANNING), typed);
+    const path = join(env.root, 'copie.xml');
+    await app.call('documents.exportProjectPlanXml', { projectId, viewKey: 'planning', targetPath: path });
+    // Un jalon est un instant, le soir : au matin, Microsoft Project placerait la suite un jour trop tôt.
+    expect(/<Name>Lancement<\/Name>.*?<Start>(.*?)<\/Start><Finish>(.*?)<\/Finish>/s.exec(readFileSync(path, 'utf8'))!.slice(1)).toEqual(['2027-03-01T17:00:00', '2027-03-01T17:00:00']);
+    expect((await preview(path, typed)).links).toMatchObject({ created: 0, existing: 3, ignored: 0, adjusted: 0 });
+
+    const other = (await app.call('projects.create', { name: 'Copie', methodKey: 'builtin.simple' })).id;
+    const into = { target: { projectId: other }, sourcePath: path, typeKey: 'action', settings: typed };
+    const p = await app.call('imports.preview', into);
+    expect(p.links).toMatchObject({ created: 3, adjusted: 0 });
+    await app.call('imports.execute', { ...into, fingerprint: p.fingerprint });
+    const lags = (await app.call('links.list', { projectId: other, kind: 'depends_on' })).map((l) => l.lagDays ?? 0);
+    expect(lags.sort((x, y) => x - y)).toEqual([-1, 0, 0]);
   });
 
   it('un « jalon » qui dure reste une tâche', async () => {

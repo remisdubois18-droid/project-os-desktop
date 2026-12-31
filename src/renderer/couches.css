@@ -11,7 +11,7 @@
  *
  * cadre.css (barre de gauche unique de l'apparence « Frise ») suit accessibilite.css dans la même couche : elle replace ce que
  * celle-ci pose (« Rappels », bouton « Menu »). menus.css (présentations du menu, D-815) suit cadre.css, puis outils.css (haut des écrans et listes),
- * reglages.css (Paramètres et Studio), clavier.css (contours du clavier, D-1313) et serre.css (lignes serrées, D-1418).
+ * reglages.css (Paramètres et Studio), clavier.css (contours du clavier, D-1313), serre.css (lignes serrées, D-1418) et petite-fenetre.css (moitié d'écran, D-1512).
  *
  * Une règle hors couche passerait devant toutes les autres : refusé par tests/unit-web/charte-apparence.test.ts.
  */
@@ -26,3 +26,4 @@
 @import './reglages.css' layer(accessibilite);
 @import './clavier.css' layer(accessibilite);
 @import './serre.css' layer(accessibilite);
+@import './petite-fenetre.css' layer(accessibilite);

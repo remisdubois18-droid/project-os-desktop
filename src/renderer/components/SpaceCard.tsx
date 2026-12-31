@@ -1,4 +1,5 @@
-/** Encart du tableau de bord fait de quelques chiffres et de ce qui presse : « Exigences et preuves », « Formations » (D-800, D-802). */
+/** Encart du tableau de bord fait de quelques chiffres et de ce qui presse : « Exigences et preuves », « Formations » (D-800, D-802).
+ * Le titre ne porte pas de nombre : celui des lignes qui pressent se lisait comme le nombre de réserves ou de formations (D-1513). */
 import { MoreRows } from './more-rows';
 import { Button, DashboardCard } from './ui';
 
@@ -19,7 +20,7 @@ export interface SpaceCardProps {
 export function SpaceCard({ title, testId, figures, lines, empty, nothing = false, more, onOpen, onMore }: SpaceCardProps) {
   const tone = lines.some((l) => l.danger) ? 'danger' : lines.length > 0 ? 'warning' : undefined;
   return (
-    <DashboardCard title={title} count={lines.length || undefined} tone={tone} testId={testId} empty={nothing}>
+    <DashboardCard title={title} tone={tone} testId={testId} empty={nothing}>
       {figures.length > 0 && (
         <dl className="cockpit-figures">
           {figures.map((f) => (

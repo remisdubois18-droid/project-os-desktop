@@ -13,13 +13,13 @@ import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model'
 import { hasItemRight, itemWritable, typesWritable } from '../../../core/domain/project-writable';
 import { call, withBatch } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { LateNote } from '../../components/overdue';
 import { formatDate, formatDateTime } from '../../components/dates';
 import { rowGestureFocus } from '../../components/gesture-focus';
 import { KeyFigures, type KeyFigure } from '../../components/KeyFigures';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { plural } from '../../components/text';
 import { useLateCount } from '../../components/late-days';
-import { lateText } from '../../../core/domain/late-days';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
 import { MethodUpdateNote } from '../projects/MethodUpdateNote';
@@ -192,6 +192,15 @@ export function DeliverablesTab({ ctx }: { ctx: ProjectContext }) {
       </Button>
     );
   };
+  const gesturesOf = (row: DeliverableRow) => {
+    const cfg = deliverableConfigOf(state.config, row.typeKey);
+    const item = items.get(row.id);
+    if (!cfg || !item || !hasItemRight(ctx.project, def, item.typeKey)) return [];
+    const kinds: readonly DeliverableAnswer[] = row.status === 'open' ? ['submit'] : row.status === 'submitted' ? ['accept', 'reserves', 'refuse'] : [];
+    return kinds.flatMap((kind) => gesture({ row, item, cfg, kind }) ?? []);
+  };
+  // UXE-27 : rien à remettre ni à valider parmi les lignes montrées, la colonne serait vide.
+  const withGestures = writable && !!state.config && shown.some((r) => gesturesOf(r).length > 0);
   const answering = answer && { row: rows.find((r) => r.id === answer.id), item: items.get(answer.id) };
   const answeringCfg = answering?.row && deliverableConfigOf(state.config, answering.row.typeKey);
   return (
@@ -242,13 +251,12 @@ export function DeliverablesTab({ ctx }: { ctx: ProjectContext }) {
                   <th scope="col">Livrable</th>
                   <th scope="col">Échéance</th>
                   <th scope="col">Statut</th>
-                  {writable && state.config && <th scope="col">Gestes</th>}
+                  {withGestures && <th scope="col">Gestes</th>}
                 </tr>
               </thead>
               <tbody>
                 {shown.map((row) => {
                   const cfg = deliverableConfigOf(state.config, row.typeKey);
-                  const item = items.get(row.id);
                   const left = row.reserves.filter((r) => !r.done).length;
                   return (
                     <tr key={row.id} data-deliverable={row.ref} data-status={row.status}>
@@ -264,20 +272,15 @@ export function DeliverablesTab({ ctx }: { ctx: ProjectContext }) {
                       </td>
                       <td>
                         {row.due ? formatDate(row.due) : <span className="muted">—</span>}
-                        {row.late > 0 && <div className="small deliverables-late">{lateText(countLate(row.due!, toIsoDate(new Date()), row.owner))}</div>}
+                        {row.late > 0 && <LateNote late={countLate(row.due!, toIsoDate(new Date()), row.owner)} />}
                       </td>
                       <td>
                         <Badge tone={TONES[row.status]}>{row.stateLabel}</Badge>
                         <div className="deliverables-signs">{left > 0 && <span className="deliverables-late">{plural(left, 'réserve à lever', 'réserves à lever')}</span>}</div>
                       </td>
-                      {writable && state.config && (
+                      {withGestures && (
                         <td>
-                          {cfg && item && hasItemRight(ctx.project, def, item.typeKey) && (
-                            <div className="deliverables-gestures">
-                              {row.status === 'open' && gesture({ row, item, cfg, kind: 'submit' })}
-                              {row.status === 'submitted' && (['accept', 'reserves', 'refuse'] as const).map((kind) => gesture({ row, item, cfg, kind }))}
-                            </div>
-                          )}
+                          <div className="deliverables-gestures">{gesturesOf(row)}</div>
                         </td>
                       )}
                     </tr>

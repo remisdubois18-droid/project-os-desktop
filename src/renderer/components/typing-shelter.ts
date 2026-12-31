@@ -16,6 +16,7 @@ import { fieldAt, fieldsAround, nearGesture, trackedField } from './typing-field
 import { isSelfSaving, nextRank, TypingLedger, type KeptField, type Sending, type Snapshot } from './typing-ledger';
 import { byRecord, recordKey, TypingNet, typingNet } from './typing-net';
 import { afterLeaveAnswer, leaveField, typingWatch } from './window-typing';
+import { pushTo } from '../../core/domain/grouping';
 
 export type ShelterAnswer = 'ok' | 'busy' | 'failed';
 
@@ -275,7 +276,7 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
     started(method, params) {
       if (!method.startsWith('shell.')) running++;
       const s: Started = { method, writes, at: nextRank(), params, own: isSelfSaving(params), near: nearGesture(gesture) };
-      pending.set(method, [...(pending.get(method) ?? []), s]);
+      pushTo(pending, method, s);
     },
     ended(method, params, ok, batch) {
       if (!method.startsWith('shell.')) running--;
@@ -291,7 +292,7 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
       if (!ok) return;
       if (sends(method) && !COPIES.test(method)) net.settled();
       if (batch === undefined) landedIn(from);
-      else held.set(batch, [...(held.get(batch) ?? []), from]);
+      else pushTo(held, batch, from);
     },
   });
   off.push(() => watchCalls(null));

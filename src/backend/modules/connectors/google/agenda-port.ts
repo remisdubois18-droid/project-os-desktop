@@ -13,7 +13,7 @@
  * https://developers.google.com/calendar/api/v3/reference/calendarList/list et
  * https://developers.google.com/workspace/calendar/api/guides/version-resources.
  */
-import { AgendaConflictError, AgendaExistsError, AgendaUnknownOutcomeError, AgendaUnreadError, UNREAD_NO_ID, type AgendaCalendar, type AgendaDraft, type AgendaEvent, type AgendaPort, type AgendaWritten } from '../../../../core/connectors/agenda/port';
+import { AgendaConflictError, AgendaExistsError, AgendaRefusedError, AgendaUnknownOutcomeError, AgendaUnreadError, UNREAD_NO_ID, type AgendaCalendar, type AgendaDraft, type AgendaEvent, type AgendaPort, type AgendaWritten } from '../../../../core/connectors/agenda/port';
 import { GOOGLE_KEY_PROPERTY, googleEventBody, googleUnread, readGoogleCalendar, readGoogleEvent, touches, type GoogleEventRead } from '../../../../core/connectors/google/events';
 import { PosError } from '../../../../core/contracts/errors';
 import { addDays } from '../../../../core/domain/dates';
@@ -37,7 +37,7 @@ async function readPages(accounts: GoogleAccountService, id: string, path: strin
   let pageToken: string | null = null;
   for (let page = 0; page < MAX_PAGES; page++) {
     const res = await accounts.request(id, { method: 'GET', target: `${path}?${new URLSearchParams({ ...query, ...(pageToken ? { pageToken } : {}) }).toString()}` });
-    if (res.status !== 200) throw accounts.problem(id, res, what);
+    if (res.status !== 200) throw AgendaRefusedError.of(accounts.problem(id, res, what));
     const body = googleJson(res);
     // Google rend toujours `kind` ; `items` manque quand la page est vide.
     if (typeof body.kind !== 'string' || (body.items !== undefined && !Array.isArray(body.items))) throw new PosError('CONFLICT', `${what} : réponse inattendue de Google. Rien n’a été lu.`);
@@ -46,7 +46,7 @@ async function readPages(accounts: GoogleAccountService, id: string, path: strin
     if (typeof body.nextPageToken !== 'string' || !body.nextPageToken) return { items, head };
     pageToken = body.nextPageToken;
   }
-  throw new PosError('VALIDATION', `${what} : la liste est trop longue. Réduisez la période.`);
+  throw new AgendaRefusedError('VALIDATION', `${what} : la liste est trop longue. Réduisez la période.`);
 }
 
 /** Événements bruts et lus d'une période, avec le fuseau de l'agenda : port et relevé partagent cette lecture. */
@@ -96,7 +96,7 @@ export function googleAgendaPort(session: WorkspaceSession, secrets: SecretStore
   const fetchRaw = async (calendarId: string, id: string): Promise<Record<string, unknown> | null> => {
     const res = await accounts.request(accountId, { method: 'GET', target: `${eventsPath(calendarId)}/${encodeURIComponent(id)}` });
     if (res.status === 404 || res.status === 410) return null;
-    if (res.status !== 200) throw accounts.problem(accountId, res, 'Lecture d’un événement');
+    if (res.status !== 200) throw AgendaRefusedError.of(accounts.problem(accountId, res, 'Lecture d’un événement'));
     const raw = googleJson(res);
     return raw.status === 'cancelled' ? null : raw;
   };

@@ -7,12 +7,13 @@
  * PROJECT_OS_REQUIRE_MPP=1 fait de cette absence un échec. Les refus « composant absent » et « Java absent » s'éprouvent
  * toujours (ils n'ont besoin d'aucun composant).
  */
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, type TestContext } from 'vitest';
 import { PosError } from '../../src/core/contracts/errors';
 import { MPP_FALLBACK, mppStatus, readMpp } from '../../src/backend/modules/imports/mpp';
+import { mppTaskTable } from '../../src/core/imports/mpp';
 
 const component = resolve('build/mpp');
 const samples = resolve('build/mpp-echantillons');
@@ -22,6 +23,8 @@ function requireMpp(context: TestContext): void {
   if (process.env.PROJECT_OS_REQUIRE_MPP === '1') throw new Error(`PROJECT_OS_REQUIRE_MPP=1 : ${why}.`);
   context.skip(`${why} : essai .mpp réel non exécuté, rien n’est prouvé`);
 }
+/** Le planning protégé de MPXJ, repéré parmi les fichiers d'essai. */
+const locked = () => readdirSync(samples).find((name) => name.includes('protected'))!;
 const sample = (name: string) => new Uint8Array(readFileSync(join(samples, name)));
 async function refused(promise: Promise<unknown>): Promise<PosError> {
   try { await promise; } catch (e) { if (e instanceof PosError) return e; throw e; }
@@ -87,6 +90,18 @@ describe('lecteur .mpp réel (MPXJ 16.11.0, processus Java séparé)', () => {
     expect(result.resources.map((r) => [r.name, r.initials])).toEqual([['First Resource', 'FR'], ['Second Resource', 'SR']]);
   });
 
+  it('tâche interrompue et affectations : les périodes travaillées et les unités viennent du fichier (D-1525, D-1526)', async () => {
+    const split = mppTaskTable((await readMpp(sample('mpp14splittask.mpp'), 5001)).result);
+    // Mêmes arrêts que le XML enregistré par Microsoft Project pour ce planning.
+    expect((split.planningMarks ?? []).map((m) => m?.interrupted)).toEqual([
+      { days: 10, stops: [{ from: '2006-09-27', to: '2006-09-29' }] },
+      { days: 15, stops: [{ from: '2006-09-26', to: '2006-09-27' }, { from: '2006-10-05', to: '2006-10-09' }] },
+    ]);
+    const shared = mppTaskTable((await readMpp(sample('mpp14resource.mpp'), 5001)).result);
+    expect(shared.headers[shared.planningPeople!.column]).toBe('Noms des ressources');
+    expect(shared.planningPeople!.tasks.map((t) => t?.people.map((p) => p.weight))).toEqual([[24, 24, 24], [40], [16]]);
+  });
+
   it('borne de lignes : au plus maxRows tâches, le surplus est dit', async () => {
     const { result } = await readMpp(sample('sample98.mpp'), 3);
     expect(result.tasks).toHaveLength(3);
@@ -94,7 +109,7 @@ describe('lecteur .mpp réel (MPXJ 16.11.0, processus Java séparé)', () => {
   });
 
   it('fichier protégé par mot de passe : refusé, jamais contourné', async () => {
-    const e = await refused(readMpp(sample('password-protected-mpp9.mpp'), 5001));
+    const e = await refused(readMpp(sample(locked()), 5001));
     expect(e.code).toBe('VALIDATION');
     expect(e.details).toEqual({ reason: 'PASSWORD_PROTECTED' });
     expect(e.message).toContain('protégé par un mot de passe');

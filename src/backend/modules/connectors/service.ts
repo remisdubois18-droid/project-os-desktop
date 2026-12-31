@@ -729,7 +729,7 @@ export class ConnectorService extends ConnectorSettings {
         origin: { kind: 'connector', connectionId: conn.id, syncId, sourceLabel: `connexion « ${label} », ${op.sourceLabel}`, tool: this.isSource(conn) ? this.sourceLabel(conn) : label, ...(externalKey ? { externalKey } : {}) },
         correlationId: syncId,
       });
-      for (const to of op.path) item = this.s.items.transition({ id: item.id, rev: item.rev, to, comment: `Synchronisation confirmée de « ${label} » : statut repris de « ${fileName} »`, correlationId: syncId });
+      for (const to of op.path) item = this.s.items.transition({ id: item.id, rev: item.rev, to, comment: `Synchronisation confirmée de « ${label} » : statut repris de « ${fileName} »`, correlationId: syncId, takenOver: true });
       created.set(row.id, item);
     } else if (op.kind === 'update') {
       let item = this.s.items.get(op.itemId);
@@ -743,7 +743,7 @@ export class ConnectorService extends ConnectorSettings {
           ...(op.phase !== undefined ? { phase: op.phase } : {}),
         });
       } else requireRev(item.rev, op.rev);
-      for (const to of op.path) item = this.s.items.transition({ id: item.id, rev: item.rev, to, comment: `Synchronisation confirmée de « ${label} » : statut repris de « ${fileName} »`, correlationId: syncId });
+      for (const to of op.path) item = this.s.items.transition({ id: item.id, rev: item.rev, to, comment: `Synchronisation confirmée de « ${label} » : statut repris de « ${fileName} »`, correlationId: syncId, takenOver: true });
     } else {
       this.s.items.delete({ id: op.itemId, rev: op.rev, correlationId: syncId });
     }

@@ -153,7 +153,7 @@ test('une journée de travail, de l’ajout au temps passé', async () => {
   await expect(own).toHaveClass(/is-done/);
   const two = today.locator('.cockpit-entry', { hasText: 'Relire les textes' });
   await two.getByRole('button', { name: /^Actions pour/ }).click();
-  await page.getByRole('menuitem', { name: 'Reporter l’échéance à demain' }).click();
+  await page.getByRole('menuitem', { name: /^Reporter l’échéance (à demain|au prochain jour de travail)$/ }).click();
   await expect(today.locator('.my-work-later-list')).toContainText('Relire les textes');
   await today.locator('.cockpit-entry', { hasText: 'Répondre au comité' }).getByRole('checkbox').click();
   await expect(today.locator('.cockpit-entry', { hasText: 'Répondre au comité' })).toHaveCount(0);

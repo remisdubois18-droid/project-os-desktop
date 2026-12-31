@@ -12,14 +12,14 @@ import { useRunner } from '../use-runner';
 import type { SendInput } from './consent';
 import { ExactPreview } from './ExactPreview';
 import { loadSendRoutes, routesNotice } from './routes';
-import { eachKey, previewEach, SEND_EACH_MAX, sendEach, targetsOf, type EachPerson, type EachPreview, type EachResult } from './send-each';
+import { allTold, eachKey, nextBatch, previewEach, SEND_EACH_MAX, sendEach, targetsOf, type EachPerson, type EachPreview, type EachResult, type ListedPerson } from './send-each';
 import './send-by-mail.css';
 
 export interface SendEachProps {
   projectId: string;
   title: string;
-  /** `note` : déjà prévenue (« convoquée le 12/03/2027 ») ; la personne n'est alors pas cochée d'avance. */
-  people: readonly (EachPerson & { note?: string | null })[];
+  /** Une personne déjà prévenue, ou sans adresse, n'est pas cochée d'avance. */
+  people: readonly ListedPerson[];
   subject: string;
   body: string;
   /** Moment à mettre dans l'agenda de chaque personne ; `null` : l'horaire ne se lit pas. */
@@ -48,7 +48,15 @@ export function SendEach(props: SendEachProps) {
   const uid = useId();
   const routes = useQuery(() => loadSendRoutes(props.projectId), [props.projectId], routesNotice);
   const [chosen, setChosen] = useState('');
-  const [off, setOff] = useState<ReadonlySet<string>>(() => new Set(props.people.filter((p) => p.note).map((p) => p.id)));
+  const [on, setOn] = useState<ReadonlySet<string>>(() => nextBatch(props.people, new Map(), false));
+  /** Personnes servies dans cette fenêtre, et ce qui s'en dit. */
+  const [done, setDone] = useState<ReadonlyMap<string, string>>(new Map());
+  /** Tout le monde était déjà prévenu : seulement alors, un bouton coche de nouveau ces personnes. */
+  const [again] = useState(() => allTold(props.people));
+  /** Décochées exprès : ni l'envoi suivant ni une adresse corrigée ne les cochent de nouveau. */
+  const [refused, setRefused] = useState<ReadonlySet<string>>(new Set());
+  /** Sans adresse à l'ouverture : à part, sans changer de place pendant la frappe. */
+  const [without] = useState<ReadonlySet<string>>(() => new Set(props.people.filter((p) => !isAddress(p.email.trim())).map((p) => p.id)));
   const [emails, setEmails] = useState<Readonly<Record<string, string>>>({});
   const [subject, setSubject] = useState(props.subject);
   const [body, setBody] = useState(props.body);
@@ -63,9 +71,24 @@ export function SendEach(props: SendEachProps) {
   const list = routes.data?.routes ?? null;
   const route = list?.find((r) => keyOf(r) === chosen) ?? list?.[0] ?? null;
   const emailOf = (p: EachPerson) => emails[p.id] ?? p.email;
-  const picked = props.people.filter((p) => !off.has(p.id)).map((p) => ({ ...p, email: emailOf(p).trim() }));
+  const people = props.people.map((p) => ({ ...p, email: emailOf(p).trim() }));
+  const picked = people.filter((p) => on.has(p.id));
   const bad = picked.filter((p) => !isAddress(p.email));
   const targets = targetsOf(picked.filter((p) => isAddress(p.email)));
+  const able = people.filter((p) => !done.has(p.id) && isAddress(p.email));
+  const pool = able.filter((p) => (again || !p.note) && !refused.has(p.id));
+  const batch = nextBatch(people, done, again, refused);
+  const waiting = pool.filter((p) => !on.has(p.id)).length;
+  const tick = (id: string, yes: boolean) => {
+    const marked = (set: ReadonlySet<string>, add: boolean) => new Set(add ? [...set, id] : [...set].filter((x) => x !== id));
+    setOn((o) => marked(o, yes));
+    setRefused((r) => marked(r, !yes));
+  };
+  const write = (p: ListedPerson, email: string) => {
+    // Écrire l'adresse d'une personne qui n'en avait pas, c'est vouloir la prévenir.
+    if (without.has(p.id) && !p.note && !refused.has(p.id) && !isAddress(emailOf(p).trim()) && isAddress(email.trim())) tick(p.id, true);
+    setEmails((m) => ({ ...m, [p.id]: email }));
+  };
   const withEvent = agenda && props.event !== null && route?.kind === 'smtp';
   const parts = targets.map((target) => {
     // La fiche de la personne : effacée, elle emporte la trace de l'envoi ; renvoyé, le même rendez-vous est mis à jour dans son agenda.
@@ -86,11 +109,13 @@ export function SendEach(props: SendEachProps) {
   }, [key]);
   const block =
     picked.length === 0
-      ? 'Cochez au moins une personne.'
+      ? able.length === 0 && done.size === 0
+        ? 'Écrivez l’adresse d’au moins une personne.'
+        : 'Cochez au moins une personne.'
       : bad.length > 0
         ? `Adresse à saisir ou à corriger : ${listed(bad.map((p) => p.name))}.`
         : targets.length > SEND_EACH_MAX
-          ? `${SEND_EACH_MAX} personnes au plus par envoi : décochez-en quelques-unes.`
+          ? `${SEND_EACH_MAX} personnes au plus par envoi : décochez-en ${targets.length - SEND_EACH_MAX}.`
           : sendBlock({ subject, body, pending: [] }, targets.slice(0, 1).map((t) => t.email));
 
   const look = () =>
@@ -111,10 +136,23 @@ export function SendEach(props: SendEachProps) {
       setPreview(null);
       setConsent(false);
       setResult(r);
-      const done = new Set([...r.sent, ...r.unsure].flatMap((t) => t.ids));
-      setOff((o) => new Set([...o, ...done]));
+      const served = new Map([...r.sent.flatMap((t) => t.ids.map((id) => [id, 'envoyé'] as const)), ...r.unsure.flatMap((t) => t.ids.map((id) => [id, 'peut-être parti'] as const))]);
+      setDone((d) => new Map([...d, ...served]));
+      setOn((o) => new Set([...o].filter((id) => !served.has(id))));
     });
 
+  const line = (p: ListedPerson) => {
+    const note = done.get(p.id) ?? p.note;
+    return (
+      <li key={p.id} data-send-each={p.id}>
+        <label className="checkbox">
+          <input type="checkbox" checked={on.has(p.id)} onChange={(e) => tick(p.id, e.target.checked)} /> {p.name}
+          {note && <span className="small muted"> ({note})</span>}
+        </label>
+        <input type="email" autoComplete="off" aria-label={`Adresse de ${p.name}`} placeholder="adresse de courriel" value={emailOf(p)} onChange={(e) => write(p, e.target.value)} />
+      </li>
+    );
+  };
   const content = () => {
     if (routes.loading && !list) return <Spinner label="Lecture des messageries reliées…" />;
     if (routes.error && !list) return <ErrorBanner error={routes.error} title="Les messageries reliées n’ont pas pu être lues." />;
@@ -124,29 +162,30 @@ export function SendEach(props: SendEachProps) {
         <p className="small">Chaque personne reçoit son propre message et ne voit pas les autres adresses. Rien ne part sans l’aperçu et votre accord.</p>
         <fieldset className="send-each-people" disabled={busy}>
           <legend>Personnes ({picked.length} sur {props.people.length})</legend>
-          <ul>
-            {props.people.map((p) => (
-              <li key={p.id} data-send-each={p.id}>
-                <label className="checkbox">
-                  <input
-                    type="checkbox"
-                    checked={!off.has(p.id)}
-                    onChange={(e) =>
-                      setOff((o) => {
-                        const next = new Set(o);
-                        if (e.target.checked) next.delete(p.id);
-                        else next.add(p.id);
-                        return next;
-                      })
-                    }
-                  />{' '}
-                  {p.name}
-                  {p.note && <span className="small muted"> ({p.note})</span>}
-                </label>
-                <input type="email" autoComplete="off" aria-label={`Adresse de ${p.name}`} placeholder="adresse de courriel" value={emailOf(p)} onChange={(e) => setEmails((m) => ({ ...m, [p.id]: e.target.value }))} />
-              </li>
-            ))}
-          </ul>
+          {props.people.length > 1 && (
+            <div className="send-each-tools">
+              {batch.size > 0 && (
+                <Button size="sm" onClick={() => setOn(batch)}>
+                  {batch.size === able.length ? 'Tout cocher' : `Cocher ${plural(batch.size, 'personne', 'personnes')}`}
+                </Button>
+              )}
+              <Button size="sm" variant="ghost" disabled={on.size === 0} onClick={() => setOn(new Set())}>
+                Tout décocher
+              </Button>
+              <span className="small muted" role="status" data-send-each-waiting="">
+                {waiting > 0 && (targetsOf(pool).length > SEND_EACH_MAX || done.size > 0) && `${plural(waiting, 'personne reste', 'personnes restent')} pour l’envoi suivant (${SEND_EACH_MAX} au plus à la fois).`}
+              </span>
+            </div>
+          )}
+          {without.size < props.people.length && <ul>{props.people.filter((p) => !without.has(p.id)).map(line)}</ul>}
+          {without.size > 0 && (
+            <>
+              <p className="small" id={`${uid}-without`}>
+                <strong>Sans adresse de courriel ({without.size})</strong> : une personne se coche dès que son adresse est écrite.
+              </p>
+              <ul aria-labelledby={`${uid}-without`}>{props.people.filter((p) => without.has(p.id)).map(line)}</ul>
+            </>
+          )}
           <p className="small muted">{props.addressNote}</p>
         </fieldset>
         {list!.length > 1 ? (

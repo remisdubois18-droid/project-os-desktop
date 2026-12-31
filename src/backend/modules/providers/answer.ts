@@ -12,6 +12,8 @@
  */
 import { CONTROL_CHARS } from '../../../core/domain/text';
 import { AssistantError, extractJsonObject } from '../../../core/providers';
+import { withoutCutLabel } from '../../../core/providers/anonymize';
+import { ANSWER_FIELD, openString } from '../../../core/providers/reply-text';
 import type { ContextEntry } from './contexts/types';
 
 export const ANSWER_MAX_CHARS = 20000;
@@ -53,6 +55,8 @@ export interface ReadAnswerOptions {
   assistant?: 'project' | 'administration' | 'meeting-summary' | 'portfolio';
   /** La limite de longueur a arrêté la réponse avant sa fin. */
   truncated?: boolean;
+  /** Réponse remise en forme par `mendedReply`. */
+  mended?: Pick<MendedReply, 'open'> | null;
 }
 
 export interface ReadAnswer {
@@ -90,6 +94,37 @@ const asRef = (v: unknown): string | null => {
 
 const refsInProse = (text: string): string[] => [...text.matchAll(REF_IN_PROSE)].flatMap((m) => m[1]!.split(/[,;]/).map((r) => r.trim()));
 
+export interface MendedReply {
+  /** La réponse, au format attendu : `answer`, et les références de `sources` qui se lisent. */
+  text: string;
+  /** Le texte n'a pas de fin : il a été coupé. */
+  open: boolean;
+}
+
+/** Référence nue, comme un modèle les écrit parfois dans `sources`. */
+const BARE_REF = /[A-Za-z][A-Za-z0-9]{0,40}-\d+/g;
+
+/**
+ * Réponse au format demandé, mais coupée ou mal écrite (D-1489) : la personne garde le texte qu'elle a lu pendant son arrivée. À appeler
+ * avant de remettre les vraies valeurs : un nom qui porte un guillemet casserait la lecture. `null` : rien à reprendre, ou deux réponses
+ * dans le même texte, entre lesquelles Project OS ne choisit pas. Des changements proposés mal écrits ne sont jamais repris.
+ */
+export function mendedReply(raw: string): MendedReply | null {
+  const json = extractJsonObject(raw);
+  if (json && typeof json === 'object') return null;
+  const field = ANSWER_FIELD.exec(raw);
+  if (!field) return null;
+  const { text, end } = openString(raw, field.index + field[0].length);
+  const rest = `${raw.slice(0, field.index)}\n${end === null ? '' : raw.slice(end + 1)}`;
+  if (/"answer"\s*:/.test(rest)) return null;
+  const listed = /"sources"\s*:/.exec(rest);
+  const after = listed ? rest.slice(listed.index + listed[0].length) : '';
+  const list = after.split(/"\w+"\s*:/, 1)[0]!;
+  // Une référence coupée (« A-1 » pour « A-12 ») désignerait un autre élément.
+  const sources = [...list.matchAll(BARE_REF)].filter((m) => m.index + m[0].length < after.length).map((m) => m[0]);
+  return { text: JSON.stringify({ answer: end === null ? withoutCutLabel(text) : text, sources }), open: end === null };
+}
+
 const prefixOf = (ref: string): string => ref.slice(0, ref.lastIndexOf('-'));
 
 export function readAnswer(raw: string, options: ReadAnswerOptions): ReadAnswerResult {
@@ -115,6 +150,7 @@ export function readAnswer(raw: string, options: ReadAnswerOptions): ReadAnswerR
     text = plain(o.answer).trim();
     // Les références du texte comptent aussi : une source oubliée est vérifiée, une référence inventée est montrée comme telle (D-848).
     refs = [...(Array.isArray(o.sources) ? o.sources : []).map(asRef).filter((r): r is string => r !== null), ...refsInProse(text)];
+    if (options.mended && !options.truncated) warnings.push(WARNING_OFF_FORMAT, ...(options.mended.open ? [WARNING_MAYBE_CUT] : []));
   } else {
     text = plain(raw).trim();
     warnings.push(WARNING_OFF_FORMAT);

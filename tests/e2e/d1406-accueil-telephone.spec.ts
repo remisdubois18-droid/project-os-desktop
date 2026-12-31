@@ -104,7 +104,7 @@ test('accueil au téléphone : cocher, compter, ajouter une personne, puis repre
         // Tout effacer se confirme en deux touches ; le fichier, repris, ramène les arrivées.
         await tel.getByRole('button', { name: 'Continuer l’accueil' }).click();
         await tel.getByLabel('Cacher les personnes arrivées').uncheck();
-        await tel.getByText('Reprendre ou effacer').click();
+        await tel.getByText('Reprendre ou effacer', { exact: true }).click();
         await tel.getByRole('button', { name: 'Tout effacer' }).click();
         await expect(tel.locator('#total')).toHaveText('Arrivées : 6 sur 7 personnes');
         await tel.getByRole('button', { name: 'Toucher encore pour tout effacer' }).click();
@@ -124,6 +124,9 @@ test('accueil au téléphone : cocher, compter, ajouter une personne, puis repre
       await lisibleClairEtSombre(page, 'Relire les arrivées');
       await dialog.getByRole('button', { name: 'Noter ces arrivées' }).click();
       await expect(dialog.getByRole('status')).toContainText('2 arrivées notées, 1 invité ajouté');
+      // D-1522 : supprimer le fichier laisserait la saisie dans le navigateur du téléphone.
+      await expect(dialog).toContainText('touchez « Tout effacer », puis supprimez les fichiers');
+      await shot(page, 'd1406-note');
       await dialog.getByRole('button', { name: 'Terminer' }).click();
       await expect(page.getByRole('tab', { name: 'Accueil (6 sur 7)' })).toBeVisible();
       expect((await appelPont<Item>(page, 'items.get', { id: alix.id })).fields).toMatchObject({ arrivee: true, accompagnants: 2 });

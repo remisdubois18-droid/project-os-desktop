@@ -189,7 +189,7 @@ temporaires de SQLite sont gardées en mémoire (`temp_store = MEMORY`) : aucun 
 Un mot de passe choisi (création, protection d'un espace antérieur, changement) fait au moins 12 caractères et n'est pas
 un mot de passe courant (`src/core/domain/workspace-password.ts` : petite liste écrite à la main, suites du clavier,
 motifs répétés, variantes à chiffres ajoutés ou lettres remplacées). Un mot de passe déjà choisi, plus court, ouvre
-toujours son espace. Après trois essais manqués (ouverture, mot de passe actuel demandé par le Coffre à mots de passe),
+toujours son espace. Après trois essais manqués (ouverture, mot de passe actuel demandé par « Protection et mots de passe »),
 chaque échec impose une attente avant l'essai suivant (1 s, 2 s, 4 s… 30 s), pendant laquelle l'essai est refusé sans
 calcul (`retryAfterMs`). Le compte suit l'espace (identifiant du manifeste), pas le chemin : passer par un autre chemin
 du même dossier ne le remet pas à zéro.

@@ -17,11 +17,13 @@ import { resolveQualityConfig } from '../../../core/quality/config';
 import { decisionPlace, FOLLOWED_KIND, followedFrom, RESERVES_DECISION_LABEL } from '../../../core/quality/reserve-follow';
 import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
 import { fieldHint } from '../../../core/domain/sample-options';
+import { amountFieldText, type Vat } from '../../../core/vat';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { clearDependents } from '../../../core/domain/field-rules';
 import { useShownFields } from '../../components/use-shown-fields';
 import { toIsoDate } from '../../../core/domain/dates';
 import { futureDecisionText } from '../../../core/decisions/future-date';
+import { sheetDoubts } from '../../../core/sitelog/doubts';
 import { findState, findType, findWorkflow, formSections } from '../../../core/domain/method-model';
 import { referenceChoices } from '../../../core/domain/reference-choices';
 import { evaluateRules } from '../../../core/domain/rules';
@@ -89,7 +91,7 @@ import { publishCardCreated } from './views/rules-events';
 import { NavigationContext } from '../../shell/navigation';
 import { useLook } from '../../shell/looks';
 import type { SheetSteps } from './sheet-order';
-import { SheetTools, useOpenMark } from './SheetTools';
+import { SheetTools, shownPlace, useOpenMark } from './SheetTools';
 import { Avatar } from '../../components/Avatar';
 import { overdueIds } from '../../components/overdue';
 import { ItemBlockedBox, ItemLabels, ItemLabelsDialog, ItemStateAdvice, ItemTitleField, LateDays, useItemLabels } from './ItemSheetParts';
@@ -302,6 +304,7 @@ export function ItemEditor({
   teamRights,
   steps,
   placeable = false,
+  vat = null,
 }: {
   target: EditorTarget;
   method: MethodVersionRecord;
@@ -329,6 +332,8 @@ export function ItemEditor({
   steps?: SheetSteps | null;
   /** La personne peut poser la fiche à côté de la page : jamais par-dessus une autre fenêtre. */
   placeable?: boolean;
+  /** TVA du projet, quand il la gère : chaque montant dit s'il s'écrit en HT ou en TTC (D-1459). */
+  vat?: Vat | null;
 }) {
   const aside = useLook('item') === 'side' && placeable && target.mode === 'edit';
   const toast = useToast();
@@ -419,6 +424,7 @@ export function ItemEditor({
   const shown = useShownFields(type?.fields ?? [], currentValues, { title: currentTitle, state: itemState }, item?.id ?? `new:${typeKey}`);
   const ruleCheck = type ? evaluateRules(type, { title: currentTitle, state: itemState, fields: currentValues }) : { errors: [], warnings: [] };
   const futureDecision = type ? futureDecisionText(method.definition, { typeKey: type.key, state: itemState, fields: currentValues }, toIsoDate(new Date())) : null;
+  const dayDoubts = type ? sheetDoubts(method.definition, type.key, currentValues, toIsoDate(new Date())) : [];
   // Fiche existante : une erreur se lit une fois le champ quitté, pas pendant la frappe (`auto.held`) ; s'y ajoute ce que l'élément
   // enregistré ne respecte déjà pas.
   const ruleErrors = item && type ? evaluateRules(type, { title: item.title, state: item.state, fields: item.fields }).errors : ruleCheck.errors;
@@ -788,9 +794,10 @@ export function ItemEditor({
     const tile = all === tileFields;
     const loadUnit = !readOnly && !item?.deletedAt ? loadUnitOf(method.definition, type.key, f) : null;
     const person = tile && f.type === 'person' && f.key === type.roles?.assignee && typeof currentValues[f.key] === 'string' ? String(currentValues[f.key]) : '';
+    const told = amountFieldText(method.definition, vat, { typeKey: type.key, fields: { ...item?.fields, ...currentValues } }, items, f);
     return (
     <div key={f.key} className={tile ? `item-tile${person ? ' has-avatar' : ''}` : isLong(f) ? 'span-2' : ''} {...frame(`fields.${f.key}`)}>
-      <FormField label={f.label} htmlFor={`item-f-${f.key}`} required={f.required} hint={fieldHint(f)} error={issues.get(`fields.${f.key}`)}>
+      <FormField label={told.label} htmlFor={`item-f-${f.key}`} required={f.required} hint={fieldHint(told)} error={issues.get(`fields.${f.key}`)}>
         {type.roles?.description === f.key && f.type === 'longtext' && !f.formula ? (
           <DescriptionField
             key={item?.id ?? 'new'}
@@ -891,6 +898,7 @@ export function ItemEditor({
       aside={aside}
       tools={tools}
       onStep={step}
+      returnTo={target.mode === 'edit' ? (from) => shownPlace(from, target.itemId, item?.ref) : undefined}
       startOnWindow={target.mode === 'edit'}
       footer={
         <>
@@ -1061,7 +1069,7 @@ export function ItemEditor({
           )}
           {/* D-386 (FUN-N28) : projet clôturé ou archivé, champs figés ; les gestes de lecture (aide, pièces, liens) restent actifs. */}
           <fieldset className="item-read-only-frame" disabled={!writable}>
-          {(looseRules.length > 0 || ruleCheck.warnings.length > 0 || futureDecision) && (
+          {(looseRules.length > 0 || ruleCheck.warnings.length > 0 || futureDecision || dayDoubts.length > 0) && (
             <div className="rule-panel" role="status" aria-live="polite">
               {looseRules.map((e) => (
                 <div key={e.path} className="rule rule-error">
@@ -1078,6 +1086,11 @@ export function ItemEditor({
                   <strong>À vérifier :</strong> {futureDecision}
                 </div>
               )}
+              {dayDoubts.map((text) => (
+                <div key={text} className="rule rule-warning">
+                  <strong>À vérifier :</strong> {text}
+                </div>
+              ))}
             </div>
           )}
           {/* NOV-10 point 3, ERG-03 (audit du 21/12) : responsable et échéance en tête (rôles de la méthode) ; puis les autres informations courtes. */}

@@ -6,8 +6,8 @@ import { useMemo, useRef, useState } from 'react';
 import { deliverableMove } from '../../../core/deliverables/follow-up';
 import { toIsoDate } from '../../../core/domain/dates';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
-import { itemWritable } from '../../../core/domain/project-writable';
-import { foldText } from '../../../core/domain/text';
+import { findsName } from '../../../core/domain/person-name';
+import { itemRightNote, itemWritable } from '../../../core/domain/project-writable';
 import { declinedStateOf, DOOR_NOTES, expectedAt, GUEST_STATUS_LABELS, guestFigures, guestsOverview, inOrder, isAtDoor, programmeOverview, resolveGuestsConfig, toInvite, type GuestRow, type GuestsPart, type GuestStatus } from '../../../core/guests';
 import { call } from '../../api/client';
 import { formatDate } from '../../components/dates';
@@ -17,6 +17,7 @@ import { PageActions } from '../../components/page-actions';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { SpaceCard } from '../../components/SpaceCard';
 import { plural } from '../../components/text';
+import { TwinCardsNotice } from '../../components/TwinCardsNotice';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Tabs } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
 import type { ProjectContext } from '../types';
@@ -37,8 +38,8 @@ function useOverview(ctx: ProjectContext) {
   return { state, today, programme, guests };
 }
 
-/** Texte cherché dans le nom ou l'organisation. */
-const finds = (g: GuestRow, text: string) => foldText(`${g.name} ${g.organisation ?? ''}`).includes(foldText(text.trim()));
+/** Texte cherché dans le nom ou l'organisation, mots dans n'importe quel ordre (D-1500). */
+const finds = (g: GuestRow, text: string) => findsName(`${g.name} ${g.organisation ?? ''}`, text);
 
 function Guests({ ctx, config, rows, momentTitles, may }: { ctx: ProjectContext; config: GuestsPart; rows: readonly GuestRow[]; momentTitles: ReadonlyMap<string, string>; may: boolean }) {
   const def = ctx.method.definition;
@@ -263,23 +264,25 @@ export function GuestsTab({ ctx }: { ctx: ProjectContext }) {
     );
   };
   const guestFirst = tab !== 'programme';
+  // UXE-20 : le bouton plein est toujours le premier, celui de l'affichage ouvert.
+  const addGuests = mayGuest && (
+    <Button key="guests" variant={guestFirst ? 'primary' : 'secondary'} data-shortcut={guestFirst ? 'new' : undefined} onClick={() => setOpen('add')}>
+      Ajouter des invités…
+    </Button>
+  );
+  const addMoment = mayMoment && (
+    <Button key="moment" variant={guestFirst ? 'secondary' : 'primary'} data-shortcut={guestFirst ? undefined : 'new'} onClick={() => ctx.createItem(config.programme!.typeKey)}>
+      + {findType(def, config.programme!.typeKey)!.label}
+    </Button>
+  );
   return (
     <section className="guests-tab" aria-labelledby="guests-title">
       <h2 id="guests-title" className="sr-only">
         Invités et programme
       </h2>
       <PageActions>
-        {mayGuest && (
-          <Button variant={guestFirst ? 'primary' : 'secondary'} data-shortcut={guestFirst ? 'new' : undefined} onClick={() => setOpen('add')}>
-            Ajouter des invités…
-          </Button>
-        )}
-        {mayMoment && (
-          <Button variant={guestFirst ? 'secondary' : 'primary'} data-shortcut={guestFirst ? undefined : 'new'} onClick={() => ctx.createItem(config.programme!.typeKey)}>
-            + {findType(def, config.programme!.typeKey)!.label}
-          </Button>
-        )}
-        {mayGuest && guests && toInvite(guests, null).length > 0 && <Button onClick={() => setOpen('invite')}>Inviter…</Button>}
+        {guestFirst ? [addGuests, addMoment] : [addMoment, addGuests]}
+        {mayGuest && guests && toInvite(guests, null).length > 0 && <Button onClick={() => setOpen('invite')}>Envoyer les invitations…</Button>}
         {(programme?.moments.length ?? 0) + (guests?.counts.guests ?? 0) > 0 && <RegisterExportButton register="guests" project={ctx.project} />}
       </PageActions>
       <MoreHelp lead="Le programme se lit par salle, et chaque invité garde sa réponse.">
@@ -288,6 +291,17 @@ export function GuestsTab({ ctx }: { ctx: ProjectContext }) {
         </p>
       </MoreHelp>
       {guests && guests.counts.guests > 0 && <KeyFigures figures={guestFigures(guests)} label="Invités en bref" testId="invites" />}
+      {mayGuest && guests && (
+        <TwinCardsNotice
+          module="guests"
+          project={ctx.project}
+          items={ctx.items}
+          nameOf={(i) => String(i.fields[part!.nameField] || i.title)}
+          lead={(n) => plural(n, 'personne est notée deux fois', 'personnes sont notées deux fois')}
+          whyNot={(i) => itemRightNote(ctx.project, def, i.typeKey, 'delete')}
+          openItem={ctx.openItem}
+        />
+      )}
       {tabs.length > 1 ? (
         <Tabs tabs={tabs} active={tab} onChange={setTab} label="Programme, invités ou accueil">
           {body()}

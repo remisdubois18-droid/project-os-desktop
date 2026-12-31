@@ -1,6 +1,6 @@
 /** Fiche du registre (D-1433) → paquet Word, avec les styles de départ d'une page du produit. Passages à compléter surlignés. Fonction pure. */
 import { blankPageParts } from '../documents/page-docx';
-import { MAIN_PART_NAME, NATIVE_RUN_PROPS, NATIVE_SPACING, spacingProps, tableXml, textRuns } from '../documents/wordml-build';
+import { MAIN_PART_NAME, NATIVE_RUN_PROPS, NATIVE_SPACING, outlineProps, spacingProps, tableXml, textRuns } from '../documents/wordml-build';
 import { blanksOf, type RegisterBlock } from './register';
 
 const HIGHLIGHT = '<w:highlight w:val="yellow"/>';
@@ -13,9 +13,9 @@ const para = (inner: string, pPr = '') => `<w:p>${pPr ? `<w:pPr>${pPr}</w:pPr>` 
 function blockXml(b: RegisterBlock): string {
   switch (b.kind) {
     case 'title':
-      return para(textRuns(b.text, NATIVE_RUN_PROPS.title), spacingProps(NATIVE_SPACING.title));
+      return para(textRuns(b.text, NATIVE_RUN_PROPS.title), spacingProps(NATIVE_SPACING.title) + outlineProps('title'));
     case 'heading':
-      return para(textRuns(b.text, NATIVE_RUN_PROPS.heading), `<w:keepNext/>${spacingProps(NATIVE_SPACING.heading)}`);
+      return para(textRuns(b.text, NATIVE_RUN_PROPS.heading), `<w:keepNext/>${spacingProps(NATIVE_SPACING.heading)}${outlineProps('heading')}`);
     case 'field':
       return para(textRuns(`${b.label} : `, NATIVE_RUN_PROPS.label) + runs(b.text));
     case 'bullet':

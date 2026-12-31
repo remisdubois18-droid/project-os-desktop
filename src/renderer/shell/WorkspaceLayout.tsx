@@ -60,6 +60,7 @@ import { ProjectChoicePage } from './ProjectChoicePage';
 import { keepMenuShown, menuShown, onWindowSize, windowSize } from './menu-fold';
 import { appShortcut, newButton, projectSpaceButton, saveButton } from './shortcuts';
 import './espaces.css';
+import './menu-edges.css';
 import './titres-fixes.css';
 import { useBeside } from './beside/use-beside';
 import { TrailButtons, useTrail } from './TrailButtons';
@@ -78,7 +79,7 @@ import { SearchWindow } from './SearchWindow';
 import { PORTFOLIO_VIEWS, portfolioChoices } from '../features/portfolio/views';
 import type { FrameAct } from '../features/search/gestures';
 import { seeEntry, startNewMarks, useNewEntries } from './new-marks';
-import { NewDot } from '../components/new-dot';
+import { NewDot, newTitle } from '../components/new-dot';
 import { readProjectFavorite, useProjectFavorites } from './menu/project-favorites';
 import { otherDialogOpen, shortcutOpensSearch } from '../features/search/use-search';
 import { lazyScreen, preloadLazyScreens, preloadScreen } from '../components/lazy-screen';
@@ -425,7 +426,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   if (activeKey !== SHELL_KEYS.help) lastEntryBeforeHelp.current = activeKey;
   // Un favori n'est jamais marqué « page affichée » : sa place habituelle, dans les groupes, l'est déjà.
   const entryButton = (key: string, label: string, favorite = false, project?: string) => (
-    <button type="button" className={!favorite && markedKey === key ? 'nav-item active' : 'nav-item'} aria-current={!favorite && markedKey === key ? 'page' : undefined} onClick={() => openEntry(key)}>
+    <button type="button" className={!favorite && markedKey === key ? 'nav-item active' : 'nav-item'} aria-current={!favorite && markedKey === key ? 'page' : undefined} title={favorite ? undefined : newTitle(newOnes.get(key))} onClick={() => openEntry(key)}>
       <MenuIcon entryKey={project ? 'partie:projet' : key} />
       <span className="nav-label">
         {label}
@@ -585,14 +586,16 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
                 <div className="project-menu-head">
                   <span className="sidebar-ws-label">Projet ouvert</span>
                   <strong className="project-menu-name" title={screenName}>{screenName ?? '…'}</strong>
-                  <button type="button" className="sidebar-link" title="Ouvrir un autre projet" onClick={() => go({ kind: 'project-choice' })}>
-                    Autre projet
-                  </button>
-                  {beside.offered && (
-                    <button type="button" className="sidebar-link" aria-label="Regarder un autre projet à côté" title="Regarder un autre projet à côté, dans une seconde fenêtre" onClick={beside.show}>
-                      <Sign kind="beside" />
+                  <span className="project-menu-acts">
+                    <button type="button" className="sidebar-link" title="Ouvrir un autre projet" onClick={() => go({ kind: 'project-choice' })}>
+                      Autre projet
                     </button>
-                  )}
+                    {beside.offered && (
+                      <button type="button" className="sidebar-link" aria-label="Regarder un autre projet à côté" title="Regarder un autre projet à côté, dans une seconde fenêtre" onClick={beside.show}>
+                        <Sign kind="beside" />
+                      </button>
+                    )}
+                  </span>
                 </div>
               )}
               {/* Place vide, réservée au portail du menu du projet : React n'y rend rien lui-même. */}

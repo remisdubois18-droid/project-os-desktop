@@ -209,6 +209,58 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
 };
 
 /**
+ * De même que `authored`, depuis l'édition 4 des règles (D-1483) : qui a créé, archivé, retiré, placé ou décidé. « Modifié par » n'y est pas (D-858), ni
+ * l'auteur d'un lien, qui revient avec le nom de qui l'avait posé.
+ */
+const LATER_AUTHORED: Readonly<Record<string, readonly string[]>> = {
+  projects: ['created_by'],
+  progress_reports: ['created_by', 'deleted_by'],
+  analyses: ['created_by', 'archived_by'],
+  communications: ['created_by'],
+  survey_defs: ['created_by', 'deleted_by'],
+  survey_responses: ['created_by'],
+  form_defs: ['created_by'],
+  plan_studies: ['created_by'],
+  runsheets: ['created_by'],
+  runsheet_steps: ['created_by'],
+  proposals: ['created_by', 'decided_by'],
+  card_comments: ['deleted_by'],
+  checklist_lists: ['created_by'],
+  checklist_items: ['created_by'],
+  label_assignments: ['created_by'],
+  labels: ['created_by'],
+  board_columns: ['created_by'],
+  board_archived_columns: ['archived_by'],
+  board_limits: ['created_by'],
+  board_display: ['created_by'],
+  board_intake: ['set_by'],
+  board_status_choice: ['set_by'],
+  board_placements: ['created_by'],
+  board_views: ['created_by'],
+  board_extra: ['created_by'],
+  board_done: ['created_by'],
+  board_archived_cards: ['archived_by'],
+  board_card_templates: ['created_by', 'archived_by'],
+  automation_buttons: ['created_by', 'archived_by'],
+  automation_card_repeats: ['created_by', 'archived_by'],
+  automation_rules: ['created_by', 'archived_by'],
+  automation_due_repeats: ['created_by', 'archived_by'],
+  automation_due_occurrences: ['created_by'],
+  automation_runs: ['started_by', 'undone_by'],
+  rule_runs: ['started_by'],
+  flows: ['created_by'],
+  meeting_agenda: ['created_by'],
+  document_details: ['created_by', 'archived_by'],
+  document_versions: ['created_by'],
+  document_folders: ['created_by'],
+  document_shelves: ['placed_by'],
+  import_batches: ['created_by', 'reverted_by'],
+  import_mappings: ['created_by'],
+};
+/** Colonnes qui, écrites, ne portent jamais le nom d'un autre membre. */
+export const authoredColumns = (table: string, edition: number): readonly string[] => [...(PROJECT_TABLE_RULES[table]?.authored ?? []), ...(edition >= 4 && Object.hasOwn(LATER_AUTHORED, table) ? LATER_AUTHORED[table]! : [])];
+
+/**
  * Ce qui agit plus tard, chez un autre. `does` : la colonne qui dit quoi faire. `setting` : le réglage, toujours écrit entier ; la colonne `back`,
  * qui remet la ligne en service, l'emporte avec elle. Deux saisies faites en même temps ne se mélangent donc pas en un réglage que personne n'a fait.
  */
@@ -237,7 +289,7 @@ export type TeamTableWho =
   | 'choice'
   /** Annuaire des fournisseurs : administrateur, ou qui en a reçu le droit de l'un d'eux (D-1207). */
   | 'procurement'
-  /** Tenir la liste des personnes : administrateur, responsable d'un projet, ou Modification sur toutes les rubriques d'éléments d'un projet. */
+  /** Jours de travail d'une personne : elle-même, ou un administrateur (D-136, D-1482). */
   | 'people'
   /** Fiche d'un membre : lui-même (`ownPerson`), sauf son nom, ou un administrateur. Elle ne se retire pas. */
   | 'card';
@@ -365,7 +417,7 @@ export const readersWrite = (table: string): boolean => Object.hasOwn(PROJECT_TA
 /** Colonnes qu'une règle lit dans le lot : toujours écrites entières et en clair, pour qu'un texte mis à part n'y cache rien. */
 export const PLAIN_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = Object.fromEntries([
   ...Object.entries(PROJECT_TABLE_RULES).map(([table, rule]) => {
-    return [table, new Set([...rule.key, ...FIXED_COLUMNS[table]!, ...(rule.settled ?? []), ...(rule.hides ?? []), ...(rule.ownerColumns ?? []), ...(rule.signer ? [rule.signer] : []), ...(rule.signs ? [rule.signs] : []), ...(rule.authored ?? []), ...(READ_COLUMNS[table] ?? [])])] as const;
+    return [table, new Set([...rule.key, ...FIXED_COLUMNS[table]!, ...(rule.settled ?? []), ...(rule.hides ?? []), ...(rule.ownerColumns ?? []), ...(rule.signer ? [rule.signer] : []), ...(rule.signs ? [rule.signs] : []), ...authoredColumns(table, 4), ...(READ_COLUMNS[table] ?? [])])] as const;
   }),
   ...Object.entries(TEAM_TABLE_RULES).map(([table, rule]) => [table, new Set([...rule.key, ...(rule.ownName ? [rule.ownName] : []), ...(rule.addressee ? [rule.addressee] : []), ...(table === 'people' ? ['name'] : [])])] as const),
   ...Object.entries(ADMIN_TABLE_RULES).map(([table, rule]) => [table, new Set([...rule.key, ...(rule.signer ? [rule.signer] : []), ...(rule.settled ?? []), ...(table === 'portfolio_requests' ? ['status', 'project_id'] : [])])] as const),

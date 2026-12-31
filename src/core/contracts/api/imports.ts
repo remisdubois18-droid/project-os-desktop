@@ -9,9 +9,12 @@
  */
 import { z } from 'zod';
 import { CONSTRAINT_TYPES } from '../../domain/task-constraint';
+import { PAUSES_MAX } from '../../domain/task-pauses';
 import { IMPORT_MAX_ROWS } from '../../imports/limits';
+import { ASSIGNMENT_PARTS_MAX } from '../../resources';
 import type { FieldType } from '../method';
 import { idSchema, type ModuleApi } from './common';
+import { importsBoardParams, type BoardImportPreview, type ImportedBoard } from './imports-board';
 
 /** Encodages reconnus ; `auto` = BOM, sinon UTF-8 s'il est valide, sinon Windows-1252. */
 export const IMPORT_ENCODINGS = ['auto', 'utf-8', 'windows-1252'] as const;
@@ -165,6 +168,8 @@ const importSchedulingSchema = z.strictObject({
   constraint: z.strictObject({ type: z.enum(CONSTRAINT_TYPES), date: isoDay.nullable() }).nullable(),
   deadline: isoDay.nullable(),
   halves: z.strictObject({ start: z.boolean(), end: z.boolean() }).optional(),
+  /** Arrêts (D-1555). */
+  pauses: z.array(z.strictObject({ from: isoDay, to: isoDay })).max(PAUSES_MAX).optional(),
 });
 export type ImportScheduling = z.infer<typeof importSchedulingSchema>;
 
@@ -198,6 +203,8 @@ const applyRowSchema = z.strictObject({
       scheduling: importSchedulingSchema.optional(),
       /** D-1236 : type de l'élément créé, s'il n'est pas celui de l'import (jalon d'un planning). */
       typeKey: z.string().min(1).max(80).optional(),
+      /** D-1525 : parts des autres personnes de la tâche, écrites après les lignes ; absent : inchangées. */
+      shares: z.array(z.strictObject({ name: z.string().min(1).max(2000), percent: z.number().gt(0).max(100) })).max(ASSIGNMENT_PARTS_MAX).optional(),
     })
     .optional(),
 });
@@ -272,8 +279,9 @@ export const importsParams = {
   /**
    * Annulation d'un lot (proposition du chantier) : possible tant que les objets créés ou mis à jour n'ont pas été
    * modifiés depuis l'import et qu'aucun statut n'a été changé par une mise à jour ; refus expliqué sinon.
+   * `added` : ce que la personne a vu partir avec les éléments créés (`revertible.added`, D-1442) ; `CONFLICT` si ce n'est plus cela.
    */
-  'imports.revert': z.strictObject({ id: idSchema, reason: z.string().trim().min(1).max(2000) }),
+  'imports.revert': z.strictObject({ id: idSchema, reason: z.string().trim().min(1).max(2000), added: z.array(z.string().max(200)).max(50).optional(), detached: z.number().int().min(0).optional() }),
   /**
    * Écrit le compte rendu d'un lot en CSV (UTF-8 avec BOM, séparateur `;`) à l'emplacement choisi, hors de l'espace ;
    * un fichier existant n'est remplacé que si la personne l'a confirmé dans la fenêtre d'enregistrement (`overwrite`,
@@ -320,6 +328,7 @@ export const importsParams = {
   /** Enregistre sous un nom (remplace la correspondance du même nom pour ce projet et ce type). */
   'imports.mappings.save': savedMappingParams,
   'imports.mappings.delete': z.strictObject({ projectId: idSchema, id: idSchema }),
+  ...importsBoardParams,
 } as const;
 
 /* ------------------------------------------------------------------ Résultats */
@@ -434,6 +443,8 @@ export interface ImportRowPreview {
   reference?: { start: string; end: string };
   /** D-1236 : nom du type de l'élément, s'il n'est pas celui de l'import (jalon d'un planning). */
   typeLabel?: string;
+  /** D-1525 : partage de la charge qui sera écrit, le responsable en premier avec ce qui lui revient ; absent : aucun, ou inchangé. */
+  shares?: { name: string; percent: number }[];
 }
 
 export type TypedImportSourceKind = 'null' | 'text' | 'integer' | 'decimal' | 'float' | 'boolean' | 'local-datetime' | 'unsupported' | 'excluded';
@@ -605,8 +616,14 @@ export interface ImportBatch {
   revertedAt: string | null;
   revertedBy: string | null;
   revertReason: string | null;
-  /** Annulation possible, sinon motifs du refus. `kept` : ce qu'une annulation possible ne rendra pourtant pas ; absent : elle rend tout. */
-  revertible: { ok: boolean; reasons: string[]; kept?: string[] };
+  /**
+   * Annulation possible, sinon motifs du refus. `kept` : ce qu'une annulation possible ne rendra pourtant pas ; absent : elle rend tout.
+   * `added` : travail ajouté depuis sur les éléments créés, qui part à la corbeille avec eux (« 3 commentaires ») ; `detached` : nombre de leurs
+   * sous-éléments créés depuis, qui restent sans élément parent (D-1442). Absents : rien.
+   */
+  revertible: { ok: boolean; reasons: string[]; kept?: string[]; added?: string[]; detached?: number };
+  /** D-1530 : tableau repris de Trello ou de Planner par ce lot ; absent : import ordinaire. */
+  board?: ImportedBoard;
 }
 
 export interface ImportBatchDetail extends ImportBatch {
@@ -694,6 +711,8 @@ export interface ImportsResults {
   'imports.mappings.list': ImportSavedMapping[];
   'imports.mappings.save': ImportSavedMapping;
   'imports.mappings.delete': { id: string };
+  'imports.previewBoard': BoardImportPreview;
+  'imports.executeBoard': ImportBatchDetail;
 }
 
 export type ImportsApi = ModuleApi<typeof importsParams, ImportsResults>;

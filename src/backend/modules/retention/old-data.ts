@@ -4,8 +4,8 @@
  * ses droits et ses refus. La trace d'un envoi n'avait pas de geste : elle part ici, avec ce que le Journal en dit (`TrashPort.eraseRows`).
  *
  * Ne sont jamais proposés : un projet clos (sa propre durée), prêté, supprimé ou gelé, réponses de l'assistant comprises ; un événement dont un temps
- * n'a pas de date ; une fiche de formulaire pas terminée, ou qui est un invité ou un inscrit (« Vient » est un état terminé) ; un envoi pour une
- * réunion, un événement ou une session à venir ; un envoi d'un projet partagé, dont le Journal est aussi chez les autres.
+ * n'a pas de date ; une fiche qui en porte d'autres ; une fiche de formulaire pas terminée, ou qui est un invité ou un inscrit (« Vient » est un état
+ * terminé) ; un envoi pour une réunion, un événement ou une session à venir ; un envoi d'un projet partagé, dont le Journal est aussi chez les autres.
  */
 import type { OldDataEntry, OldDataErased, OldDataList, OldDataState } from '../../../core/contracts/api/retention';
 import type { FieldValues, Item } from '../../../core/contracts/entities';
@@ -16,6 +16,7 @@ import { displayValue } from '../../../core/domain/fields';
 import { lastDay } from '../../../core/domain/last-day';
 import { linkedIds } from '../../../core/domain/link-fields';
 import { stateCategory } from '../../../core/domain/method-model';
+import { pushTo } from '../../../core/domain/grouping';
 import { resolveGuestsConfig } from '../../../core/guests/config';
 import { meetingDate } from '../../../core/meetings/preparation';
 import { countWords, isOld, monthsBefore, OLD_DATA_KINDS, type OldDataKind, type OldDataMonths } from '../../../core/retention/old-data';
@@ -180,7 +181,10 @@ export class OldData {
       const last = guests ? this.programmeEnd(projectId, def) : null;
       if (!guests || !isOld(last, cutoff)) return [];
       const shared = this.shared(projectId);
+      // Un invité qui porte d'autres fiches reste, comme une fiche de formulaire : l'effacer les détacherait sans le dire (D-1443).
+      const carriers = new Set(this.s.db.all<{ id: string }>('SELECT DISTINCT parent_id AS id FROM items WHERE project_id = ? AND parent_id IS NOT NULL AND deleted_at IS NULL', projectId).map((c) => c.id));
       return this.itemsOf(projectId, guests.typeKey).flatMap((g): Found[] => {
+        if (carriers.has(g.id)) return [];
         // Ajouté après le programme : sans doute pour une prochaine fois. Sa durée part de son ajout.
         const added = localDay(g.created_at);
         const on = added > last ? added : last;
@@ -200,11 +204,12 @@ export class OldData {
         const on = localDay(r.closed_at);
         return project && isOld(on, cutoff) ? [{ id: r.id, label: r.name, detail: `Sondage « ${r.title} »`, projectId: r.project_id, projectName: project.name, on, shared: this.shared(r.project_id), via: 'response' }] : [];
       });
-    // Une fiche née de deux réponses n'est citée qu'une fois, à la plus récente. Une fiche qui en porte d'autres reste.
+    // Une fiche née de deux réponses n'est citée qu'une fois, à la plus récente. Une fiche qui en porte d'autres reste. Le projet est dit dans la
+    // sous-question : sans lui, l'index des sous-éléments ne sert pas et tous les éléments de l'espace sont relus pour chaque fiche.
     const filed = this.s.db
       .all<{ id: string; ref: string; title: string; type_key: string; state: string | null; project_id: string; at: string }>(
         `SELECT i.id, i.ref, i.title, i.type_key, i.state, i.project_id, MAX(r.at) AS at FROM form_receipts r JOIN items i ON i.id = r.item
-         WHERE i.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM items c WHERE c.parent_id = i.id AND c.deleted_at IS NULL) GROUP BY i.id`,
+         WHERE i.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM items c WHERE c.project_id = i.project_id AND c.parent_id = i.id AND c.deleted_at IS NULL) GROUP BY i.id`,
       )
       .flatMap((r): Found[] => {
         const project = open.get(r.project_id);
@@ -266,6 +271,6 @@ export class OldData {
 /** Par projet : l'effacement définitif se fait projet par projet. */
 function byProject(entries: readonly Found[]): Map<string, Found[]> {
   const out = new Map<string, Found[]>();
-  for (const e of entries) out.set(e.projectId!, [...(out.get(e.projectId!) ?? []), e]);
+  for (const e of entries) pushTo(out, e.projectId!, e);
   return out;
 }

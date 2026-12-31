@@ -11,6 +11,7 @@ import { dayNumber, formatDateFr, isIsoDate } from '../domain/dates';
 import { displayValue, TEXT_MAX } from '../domain/fields';
 import { findState, findType, findWorkflow, roleDate, stateCategory } from '../domain/method-model';
 import { plural } from '../domain/text';
+import { pushTo } from '../domain/grouping';
 import { formatMoney, roundAmount } from '../finance/format';
 import { incomeOverview } from '../income/compute';
 import { resolveIncomeConfig } from '../income/config';
@@ -141,7 +142,7 @@ export function followupProposals(def: MethodDefinition, config: FollowupsConfig
   // Garanties : une ligne par date de fin, un lot de matériel se suit d'un seul rappel.
   const warranties = new Map<string, Item[]>();
   const guard = (item: Item | undefined, date: unknown) => {
-    if (item && !covered.has(item.id) && typeof date === 'string' && isIsoDate(date) && ahead(date) && stateCategory(def, item.typeKey, item.state) !== 'cancelled' && !warranties.get(date)?.includes(item)) warranties.set(date, [...(warranties.get(date) ?? []), item]);
+    if (item && !covered.has(item.id) && typeof date === 'string' && isIsoDate(date) && ahead(date) && stateCategory(def, item.typeKey, item.state) !== 'cancelled' && !warranties.get(date)?.includes(item)) pushTo(warranties, date, item);
   };
   const buying = resolveProcurementConfig(def);
   const p = buying.config ? computeProcurement(def, buying, live, today, undefined, vat) : null;

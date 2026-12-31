@@ -46,7 +46,11 @@
  *   ordinaire n'en est pas une (relance 3) : pluriel, liste numérotée après un point, nombre décimal, « Montant : 1 200 ».
  */
 import { foldText, normalizeLabel } from '../domain/text';
-import { looksSecret, saidHits, shapeHits, type SaidValue } from './anonymize-shapes';
+import { givenNamesOf, lettersCount, NAME_PARTICLES, surnamesOf } from './anonymize-names';
+import { nameLinks, type UnclearName } from './anonymize-question';
+import { pushTo } from '../domain/grouping';
+import { healthHits, secretHits } from './anonymize-secrets';
+import { saidHits, shapeHits, type SaidValue } from './anonymize-shapes';
 import { GAP, readSigns } from './anonymize-signs';
 import { extractJsonObject } from './assistants';
 
@@ -87,6 +91,8 @@ export interface MaskOptions {
   from?: number;
   /** Portée des échanges rappelés (texte composé) : toute valeur de `said` y est masquée, même un mot ordinaire ou un montant (D-845). */
   recalled?: readonly [number, number] | null;
+  /** Début de la question de la personne (texte composé) : un nom seul y reçoit l'étiquette de la seule personne qu'il désigne (D-1487). */
+  question?: number | undefined;
 }
 
 /** Une étiquette posée, dans l'ordre du texte, avec l'écriture exacte qu'elle remplace (jamais gardée ni envoyée). */
@@ -111,6 +117,8 @@ export interface TextMask {
   spans: readonly MaskSpan[];
   /** Nombre d'étiquettes distinctes posées, par genre. */
   counts: Record<MaskKind, number>;
+  /** Noms seuls de la question que rien ne relie à une seule personne (D-1487), tels qu'écrits. */
+  unclear: readonly UnclearName[];
 }
 
 const PREFIX: Readonly<Record<MaskKind, string>> = { person: 'Personne', email: 'Courriel', phone: 'Téléphone', amount: 'Montant', address: 'Adresse', iban: 'IBAN', identifier: 'Identifiant', health: 'Santé', secret: 'Secret', word: 'Masqué' };
@@ -238,126 +246,6 @@ interface Hit {
 interface Span {
   start: number;
   end: number;
-}
-
-
-/* ------------------------------------------------------------------ Santé et secrets (constat FDP-06, audit du 21/12/2026) */
-
-/**
- * Expression tolérante aux accents et à la casse : « arret maladie », « dépression » ou « DEPRESSION » sont reconnus comme
- * « arrêt maladie », « dépression ». Les espaces d'une expression admettent un tiret et les espaces insécables.
- */
-function tolerant(term: string): string {
-  // Une espace admet le pluriel du mot qui la précède (« arrêts maladie », « congés de maladie »).
-  const VARIANTS: Readonly<Record<string, string>> = { a: '[aàâä]', e: '[eéèêë]', i: '[iîï]', o: '[oôö]', u: '[uùûü]', c: '[cç]', ' ': '(?:es?|s|x)?[ \u00A0\u202F-]+', '-': '[ \u00A0\u202F-]?', "'": "['’]" };
-  return [...term].map((ch) => VARIANTS[ch] ?? ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('');
-}
-
-/**
- * Mentions de santé courantes dans un compte rendu (donnée sensible, RGPD art. 9) : expressions écrites sans accent, au
- * singulier ou au pluriel, au masculin ou au féminin (« e », « es », « s », « x » facultatifs en fin de mot). Masquées par « Santé n » : l'IA ne lit pas
- * la nature de l'absence ou de la situation. Un mot seul trop large (« santé », « hôpital », « médecin ») n'est pas pris :
- * « le service santé », « l'hôpital de jour » restent ; seules les expressions qui disent l'état d'une personne le sont.
- */
-const HEALTH_TERMS: readonly string[] = [
-  'arret maladie', 'arret de travail', 'arret medical', 'conge maladie', 'conge de maladie', 'conge de longue maladie', 'conge longue maladie',
-  'conge de longue duree', 'conge longue duree', 'conge de grave maladie', 'conge pathologique', 'conge maternite', 'maladie professionnelle',
-  'maladie', 'malade', 'accident du travail', 'accident de service', 'accident de trajet', 'mi-temps therapeutique', 'temps partiel therapeutique',
-  'invalidite', 'inaptitude', 'inapte', 'handicap', 'handicape', 'situation de handicap', 'travailleur handicape', 'rqth', 'hospitalisation',
-  'hospitalise', 'chirurgie', 'operation chirurgicale', 'depression', 'depressif', 'depressive', 'burn-out', 'burnout', 'epuisement professionnel',
-  'cancer', 'chimiotherapie', 'diabete', 'vih', 'sida', 'grossesse', 'est enceinte', 'fausse couche', 'certificat medical', 'dossier medical',
-  'suivi medical', 'traitement medical', 'raison medicale', 'raisons medicales', 'motif medical', 'motifs medicaux', 'raison de sante',
-  'raisons de sante', 'probleme de sante', 'problemes de sante', 'souci de sante', 'soucis de sante', 'etat de sante', 'suivi psychologique',
-  'psychiatrique', 'psychiatre', 'addiction', 'alcoolisme', 'allergie', 'pathologie', 'troubles musculo-squelettiques', 'convalescence',
-];
-/** Le plus long d'abord : « congé de longue maladie » avant « maladie ». */
-const HEALTH = new RegExp(
-  String.raw`(?<![\p{L}\p{N}])(?:${[...HEALTH_TERMS].sort((a, b) => b.length - a.length).map((t) => `${tolerant(t)}(?:es?|s|x)?`).join('|')})(?![\p{L}\p{N}])`,
-  'giu',
-);
-
-/**
- * Secret annoncé (mot de passe, clé, jeton) : la **valeur** qui suit l'annonce est masquée (« Secret n »), l'annonce reste
- * (« mot de passe : Secret 1 »). Après « : », « = » ou entre guillemets, toute valeur de trois signes et plus est prise ;
- * sans signe d'affectation (« le mot de passe est Soleil2026! »), seulement une valeur qui ne ressemble pas à un mot
- * ordinaire (chiffre, signe, ou capitale après la première lettre) : « mot de passe oublié » reste lisible.
- */
-/** Code d'une porte ou d'une alarme : seulement une valeur qui porte un chiffre (« Revue de code du portail : terminée » reste, D-1265). */
-const DOOR_CODE = String.raw`codes?[ \u00A0\u202F]+(?:de l['’]|d['’]|(?:de la|du|de|des)[ \u00A0\u202F]+)?(?:alarme|portail|porte|coffre|entr[ée]e|immeuble)`;
-const DOOR_CODE_SAID = new RegExp(`^${DOOR_CODE}`, 'iu');
-const SECRET_INTRO = [
-  'mots? de passe', 'mdp', 'passwords?', 'passwd', 'pwd', 'passphrase', 'phrases? de passe', "codes? d['’]acc[eè]s", 'codes? pin',
-  String.raw`(?:codes?|cl[ée]s?)[ \u00A0\u202F]+(?:d['’]|de l['’]|(?:de la|du|de|des)[ \u00A0\u202F]+)?(?:wi-?fi|wpa2?)`, DOOR_CODE, 'digicodes?',
-  'codes? confidentiels?', "cl[ée]s? d['’]api", 'cl[ée]s? api', 'api[ _-]?keys?', "jetons?(?: d['’]acc[eè]s)?", 'tokens?', 'secrets?(?: client)?',
-  'client[ _-]?secrets?', "cl[ée]s? (?:secr[eè]tes?|priv[ée]es?|de chiffrement|d['’]activation|de licence)",
-].join('|');
-/** Espace sur la ligne (espace, tabulation, espaces insécables), jamais un saut de ligne. */
-const HS = String.raw`[^\S\r\n]`;
-/** Jusqu'à quatre mots entre l'annonce et l'affectation (« mot de passe du compte admin : … », « mot de passe Wi-Fi invité = … »). */
-const SECRET_WORDS = String.raw`(?:${HS}+[^\s:=]+){0,4}?`;
-/**
- * Trois formes, chacune ancrée sur un signe fixe (durée proportionnelle à la taille, SEC-N19) : affectation « : » ou « = »
- * (la valeur peut suivre à la ligne) ; « est » ou « vaut » après quelques mots ; valeur juste après l'annonce.
- */
-const SECRET_HEAD = String.raw`(?<![\p{L}\p{N}])(?:${SECRET_INTRO})`;
-const SECRET_TAIL = String.raw`(?<quote>["«“'‘]${HS}*)?(?<value>\S+)`;
-const SECRET_SAID: readonly RegExp[] = [
-  String.raw`${SECRET_HEAD}${SECRET_WORDS}\s*(?<assign>[:=])\s*${SECRET_TAIL}`,
-  String.raw`${SECRET_HEAD}${SECRET_WORDS}${HS}+(?:est|vaut|is)${HS}+${SECRET_TAIL}`,
-  String.raw`${SECRET_HEAD}${HS}+${SECRET_TAIL}`,
-].map((source) => new RegExp(source, 'giu'));
-/** Formes connues de clés et de jetons, reconnues même sans annonce (clés d'API courantes, jeton JWT, clé privée PEM). */
-const SECRET_SHAPES = new RegExp(
-  [
-    String.raw`(?<![\w-])sk-(?:ant-|proj-)?[A-Za-z0-9_-]{16,}`,
-    String.raw`(?<![\w-])gh[pousr]_[A-Za-z0-9]{20,}`,
-    String.raw`(?<![\w-])github_pat_[A-Za-z0-9_]{20,}`,
-    String.raw`(?<![\w-])xox[abprs]-[A-Za-z0-9-]{10,}`,
-    String.raw`(?<![\w-])AKIA[0-9A-Z]{16}(?![\w])`,
-    String.raw`(?<![\w-])AIza[0-9A-Za-z_-]{35}`,
-    String.raw`(?<![\w-])eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}`,
-    String.raw`-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----[\s\S]{0,10000}?-----END [A-Z ]{0,40}PRIVATE KEY-----`,
-    // Clé coupée avant sa fin (D-1265) : l'annonce et les blocs de lettres et de chiffres qui la suivent.
-    String.raw`-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----(?:(?:\s|\\[nr])*(?:Proc-Type|DEK-Info):[^\n\\]{0,100}){0,3}(?:(?:\s|\\[nr])*[A-Za-z0-9+/=]{16,}(?:(?:\s|\\[nr])+[A-Za-z0-9+/=]{16,})*(?:(?:\s|\\[nr])+[A-Za-z0-9+/]{1,64}={1,2})?)?`,
-  ].join('|'),
-  'g',
-);
-/** Longueur maximale d'une valeur entre guillemets. */
-const SECRET_QUOTED_MAX = 200;
-/** Signes de ponctuation qui ferment une phrase ou une parenthèse après la valeur : pas dans le secret. */
-const SECRET_TRAIL = /[.,;:)\]»”"'’]+$/u;
-
-function healthHits(text: string): Hit[] {
-  return [...text.matchAll(HEALTH)].map((m) => ({ start: m.index, end: m.index + m[0].length, kind: 'health', key: normalizeLabel(m[0]).replace(/(?:es?|s|x)$/u, '') }));
-}
-
-function secretHits(text: string): Hit[] {
-  const hits: Hit[] = [];
-  // Les trois formes, dans l'ordre : une annonce déjà prise par une forme plus précise (« mot de passe Wi-Fi : … ») ne l'est
-  // pas une seconde fois par la suivante (« Wi-Fi » n'est pas la valeur).
-  const announced = new Set<number>();
-  for (const m of SECRET_SAID.flatMap((re) => [...text.matchAll(re)])) {
-    if (announced.has(m.index)) continue;
-    const g = m.groups!;
-    const assigned = g.assign !== undefined || g.quote !== undefined;
-    const start = m.index + m[0].length - g.value!.length;
-    let value = g.value!;
-    if (g.quote !== undefined) {
-      // Valeur entre guillemets : jusqu'au guillemet fermant, sur la même ligne (espaces compris, « "Soleil 2026" »).
-      const close = /["»”'’]|\r|\n/u.exec(text.slice(start, start + SECRET_QUOTED_MAX));
-      value = text.slice(start, start + (close ? close.index : Math.min(SECRET_QUOTED_MAX, text.length - start))).replace(/[ \u00A0\u202F]+$/u, '');
-    } else value = value.replace(SECRET_TRAIL, '');
-    // Un « ! » ou un « ? » final fait souvent partie d'un mot de passe (« Admin2026! ») : gardé dans la valeur, mais pas compté
-    // pour juger si elle ressemble à un mot ordinaire (« mot de passe oublié ? » reste lisible).
-    const core = value.replace(/[!?]+$/u, '');
-    if (core.length < 3) continue;
-    if (!assigned && !looksSecret(core)) continue;
-    if (DOOR_CODE_SAID.test(m[0]) && !/\d/.test(value)) continue;
-    hits.push({ start, end: start + value.length, kind: 'secret', key: value });
-    announced.add(m.index);
-  }
-  for (const m of text.matchAll(SECRET_SHAPES)) hits.push({ start: m.index, end: m.index + m[0].length, kind: 'secret', key: m[0] });
-  return hits;
 }
 
 /** Premier rang d'un tableau trié dont la valeur atteint `value` (recherche dichotomique). */
@@ -539,51 +427,6 @@ function outsideGuards(text: string, h: Hit, guarded: readonly [number, number][
   return out;
 }
 
-const lettersCount = (s: string) => (s.match(/\p{L}/gu) ?? []).length;
-
-/**
- * Nom de famille d'une écriture connue de plusieurs mots (décision de l'orchestrateur, relance 3) : la partie avant la
- * virgule (« Martin, Jean ») ; sinon les mots tout en capitales (« MARTIN Jean ») ; sinon — aucune autre supposition —
- * ce qui suit le premier mot (« de La Tour ») et le dernier mot (« Tour »). « Martin Jean » écrit sans marque fait donc
- * prendre « Jean » pour le nom de famille (limite écrite au guide). Une écriture d'un seul mot n'a pas de nom de
- * famille distinct.
- */
-function surnamesOf(name: string): string[] {
-  const trimmed = name.trim();
-  const comma = trimmed.indexOf(',');
-  if (comma > 0 && trimmed.slice(comma + 1).trim()) return [trimmed.slice(0, comma)];
-  const words = trimmed.split(/\s+/).filter(Boolean);
-  if (words.length < 2) return [];
-  const upper = words.filter((w) => lettersCount(w) >= 2 && w === w.toUpperCase() && w !== w.toLowerCase());
-  if (upper.length > 0 && upper.length < words.length) return [upper.join(' ')];
-  return [words.slice(1).join(' '), words[words.length - 1]!];
-}
-
-/** Particules d'un nom, jamais masquées seules (« de », « van », « della »…). */
-const NAME_PARTICLES = new Set(['de', 'du', 'des', 'd', 'l', 'la', 'le', 'les', 'van', 'von', 'der', 'den', 'ten', 'ter', 'da', 'di', 'do', 'dos', 'das', 'del', 'della', 'dello', 'degli', 'el', 'al', 'ben', 'bin', 'bint', 'ibn', 'mac', 'mc', 'o', 'y', 'e', 'et']);
-
-/**
- * Prénom d'une écriture connue de plusieurs mots (D-344, constat SEC-08 de l'audit) : ce qui n'est pas le nom de
- * famille de `surnamesOf`. Écriture marquée (virgule, capitales) : les autres mots ; sinon le **premier mot** (« Jean »
- * de « Jean Martin », « Marie-Claire » de « Marie-Claire de La Tour », et « Martin » de « Martin Jean » écrit nom avant
- * prénom sans marque : ainsi les deux mots d'un nom connu sont masqués seuls, quel que soit l'ordre). Chaque partie
- * d'un prénom composé compte aussi (« Claire » de « Marie-Claire »).
- */
-function givenNamesOf(name: string): string[] {
-  const trimmed = name.trim();
-  const comma = trimmed.indexOf(',');
-  let given: string[];
-  if (comma > 0 && trimmed.slice(comma + 1).trim()) given = trimmed.slice(comma + 1).trim().split(/\s+/);
-  else {
-    const words = trimmed.split(/\s+/).filter(Boolean);
-    if (words.length < 2) return [];
-    const upper = words.filter((w) => lettersCount(w) >= 2 && w === w.toUpperCase() && w !== w.toLowerCase());
-    given = upper.length > 0 && upper.length < words.length ? words.filter((w) => !upper.includes(w)) : [words[0]!];
-  }
-  const parts = given.flatMap((w) => [w, ...w.split(/[-'’]/)]);
-  return [...new Set([given.join(' '), ...parts])];
-}
-
 /**
  * Civilités qui annoncent un nom (D-344) : « M. Dupont », « Mme Durand », « madame Sophie Bernard », « MME DURAND »,
  * « M.Dupont », « Mme. Durand », « Dr Petit », « Me Garnier », « M. J. Dupont », « M. le Directeur Jean Dupont »,
@@ -680,7 +523,7 @@ function personHits(text: string, people: KnownData['people'], discoveredFrom = 
   const addWhole = (words: string[], candidate: Omit<Candidate, 'words'>) => {
     const sized = bySize.get(words.length) ?? new Map<string, Candidate[]>();
     const sorted = [...words].sort().join(' ');
-    sized.set(sorted, [...(sized.get(sorted) ?? []), { words, ...candidate }]);
+    pushTo(sized, sorted, { words, ...candidate });
     bySize.set(words.length, sized);
   };
   const wordsOf = (name: string): string[] | null => {
@@ -1151,12 +994,15 @@ export function maskText(raw: string, known: KnownData, options: MaskOptions = {
     ...[...hidden, ...patterns, ...named, ...said].filter((h) => h.start >= from && h.start < h.end).flatMap((h) => outsideGuards(text, h, guarded, guardEnds)),
   ]
     .sort((a, b) => a.start - b.start || b.end - a.end);
+  const asked = options.question === undefined ? null : nameLinks(text, signs.read(options.question), recalled, hits, people, known.people.length, known.wholeNames ?? []);
 
   const table = new Map<string, string>();
   const labels = new Map<string, string>();
   const counts = zeroCounts();
   const rank: Record<MaskKind, number> = { ...highest };
   const spans: MaskSpan[] = [];
+  /** Noms seuls de la question déjà reliés : leur autre étiquette se dit une fois. */
+  const linked = new Set<string>();
   let out = '';
   let at = 0;
   /** Fin, dans le texte composé, de ce qui est déjà écrit dans `out`. */
@@ -1171,6 +1017,10 @@ export function maskText(raw: string, known: KnownData, options: MaskOptions = {
       for (let k = n + 1; h && k < hits.length && hits[k]!.start <= h.start; k += 1) if (hits[k]!.start >= at && hits[k]!.end >= h.end) h = null;
     }
     if (!h) continue;
+    const link = asked?.at(h) ?? null;
+    const also = link?.same && !linked.has(h.key) ? labels.get(`person|${h.key}`) : undefined;
+    if (link) linked.add(h.key);
+    if (link) h = { ...h, key: link.key, original: link.original };
     const id = `${h.kind}|${h.key}`;
     let label = labels.get(id);
     if (!label) {
@@ -1183,11 +1033,12 @@ export function maskText(raw: string, known: KnownData, options: MaskOptions = {
     const start = signs.start(h.start);
     const end = signs.end(h.end);
     spans.push({ label, original: composed.slice(start, end), start, end });
-    out += composed.slice(sent, start) + label;
+    // Le même mot est masqué à part dans les données : l'IA doit savoir que les deux étiquettes parlent de la même personne.
+    out += composed.slice(sent, start) + label + (also && also !== label ? ` (écrit aussi ${also})` : '');
     sent = end;
     at = h.end;
   }
-  return { text: out + composed.slice(sent), table, literals, nearLiterals: new Set(nearLabels(text, straddles(patterns)).map((n) => n.key)), spans, counts };
+  return { text: out + composed.slice(sent), table, literals, nearLiterals: new Set(nearLabels(text, straddles(patterns)).map((n) => n.key)), spans, counts, unclear: asked?.unclear(spans.map((x) => ({ start: signs.read(x.start), end: signs.read(x.end) }))) ?? [] };
 }
 
 /**

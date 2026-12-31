@@ -28,6 +28,8 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 
 test('fournisseur local simulé : test, activation consentie, assistant, propositions validées par un humain, relance', async () => {
   const server = await startSimulatedAssistantServer();
+  /** Ce qui part vers le modèle ; le lieu du modèle est redemandé avant chaque envoi, sans texte de la personne (D-1485). */
+  const envois = () => server.requests.filter((r) => r.method === 'POST' && !r.path.endsWith('/api/show')).length;
   const s = sandbox();
   try {
     let { app, page } = await launch(s);
@@ -102,7 +104,7 @@ test('fournisseur local simulé : test, activation consentie, assistant, proposi
     await expect(row).toContainText('ce poste');
     await row.getByRole('button', { name: 'Activer…' }).click();
     const consent = page.getByRole('dialog');
-    await expect(consent).toContainText('le texte du compte rendu que vous saisissez ou collez');
+    await expect(consent).toContainText('le texte que vous saisissez, collez ou reprenez d’un fichier (compte rendu, courriel, document)');
     // Accord par assistant (ap-T4) : aucune case cochée d'avance ; activer sans case est refusé, sans appel.
     await expect(consent.getByLabel('Réunion — actions', { exact: true })).not.toBeChecked();
     await consent.getByRole('button', { name: 'Activer', exact: true }).click();
@@ -116,17 +118,17 @@ test('fournisseur local simulé : test, activation consentie, assistant, proposi
     await rubrique(page, 'Projets');
     await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Assistant IA', { exact: true });
-    await page.getByLabel('Compte rendu (texte envoyé)').fill('Comité du lundi : Alice envoie le compte rendu avant le 5 octobre.');
+    await page.getByLabel('Texte à lire par l’IA').fill('Comité du lundi : Alice envoie le compte rendu avant le 5 octobre.');
     await page.getByRole('button', { name: 'Voir les données envoyées' }).click();
     const preview = page.getByLabel('Données envoyées');
     await expect(preview).toContainText('ce poste (127.0.0.1');
     await preview.getByText('Contenu exact de la requête').click();
     await expect(preview.locator('pre')).toContainText('Alice envoie le compte rendu avant le 5 octobre.');
-    const sent = server.requests.length;
+    const sent = envois();
     await shot(page, 'm02-apercu');
     await preview.getByRole('button', { name: 'Envoyer à Ollama (local)' }).click();
     await expect(page.getByRole('status').filter({ hasText: '2 propositions à valider.' })).toContainText('Aucun élément n’a été créé.');
-    expect(server.requests.length).toBe(sent + 1);
+    expect(envois()).toBe(sent + 1);
     const items = await api<{ title: string }[]>(page, 'items.list', { projectId: project.id });
     expect(items.map((i) => i.title)).not.toContain('Envoyer le compte rendu aux participants');
 

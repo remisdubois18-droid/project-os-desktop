@@ -259,40 +259,42 @@ export function ProvidersPage() {
       <section className="card" aria-labelledby="providers-assistants">
         <h2 id="providers-assistants">Assistants</h2>
         <p className="muted small">Leurs réponses sont des propositions à valider : rien n’est créé sans vous.</p>
-        <table aria-label="Assistants" className="table providers-table providers-catalogue">
-          <thead>
-            <tr>
-              <th>Fournisseur</th>
-              <th>Exécution</th>
-              <th>Lieu du traitement</th>
-              <th>État</th>
-              <th>
-                <span className="sr-only">Gestes</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {assistants.map((p) => (
-              <tr key={p.id} data-provider={p.id}>
-                <td>
-                  <strong>{p.label}</strong>
-                </td>
-                <td>{p.runsLocally ? 'sur ce poste (adresse locale)' : 'hors du poste'}</td>
-                <td>
-                  <ProcessingPlaceShort provider={p.id} sendsOutside={!p.runsLocally} />
-                </td>
-                <td>
-                  <StatusBadge status={p.status} label={p.statusLabel} />
-                </td>
-                <td>
-                  <Button size="sm" disabled={!p.activatable} title={p.notActivatableReason ? splitTechnical(p.notActivatableReason).visible : undefined} onClick={() => setEditing({ descriptor: p, config: null })}>
-                    Configurer…
-                  </Button>
-                </td>
+        <div className="providers-scroll">
+          <table aria-label="Assistants" className="table providers-table providers-catalogue">
+            <thead>
+              <tr>
+                <th>Fournisseur</th>
+                <th>Exécution</th>
+                <th>Lieu du traitement</th>
+                <th>État</th>
+                <th>
+                  <span className="sr-only">Gestes</span>
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {assistants.map((p) => (
+                <tr key={p.id} data-provider={p.id}>
+                  <td>
+                    <strong>{p.label}</strong>
+                  </td>
+                  <td>{p.runsLocally ? 'sur ce poste (adresse locale)' : 'hors du poste'}</td>
+                  <td>
+                    <ProcessingPlaceShort provider={p.id} sendsOutside={!p.runsLocally} />
+                  </td>
+                  <td>
+                    <StatusBadge status={p.status} label={p.statusLabel} />
+                  </td>
+                  <td>
+                    <Button size="sm" disabled={!p.activatable} title={p.notActivatableReason ? splitTechnical(p.notActivatableReason).visible : undefined} onClick={() => setEditing({ descriptor: p, config: null })}>
+                      Configurer…
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         <TechnicalDetails items={assistants.map(techItem)} />
       </section>
 
@@ -306,46 +308,48 @@ export function ProvidersPage() {
         <MoreHelp lead="Le moteur inclus transcrit sur ce poste, sans envoi réseau.">
           <p>
             Il se prépare tout seul au premier clic sur « Transcrire » dans la réunion ; vous pouvez aussi le configurer ici puis lancer « Vérifier le moteur ».
-            Sa qualité en français et ses performances restent à vérifier sur votre matériel. Chaque envoi à un fournisseur externe exige votre accord pour cet envoi (rubrique « Enregistrements »).
+            Sa qualité en français et ses performances restent à vérifier sur votre matériel. Chaque envoi à un fournisseur externe exige votre accord pour cet envoi (Portefeuille, Réunions, affichage « Enregistrements »).
           </p>
         </MoreHelp>
-        <table aria-label="Transcription" className="table providers-table providers-catalogue">
-          <thead>
-            <tr>
-              <th>Fournisseur</th>
-              <th>Exécution</th>
-              <th>Lieu du traitement</th>
-              <th>État</th>
-              <th>
-                <span className="sr-only">Gestes</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {transcription.map((p) => (
-              <tr key={p.id} data-provider={p.id}>
-                <td>
-                  <strong>{p.label}</strong>
-                  {!p.activatable && <div className="small muted">{splitTechnical(p.notActivatableReason ?? '').visible}</div>}
-                </td>
-                <td>{p.runsLocally ? 'sur ce poste' : 'hors du poste'}</td>
-                <td>
-                  <ProcessingPlaceShort provider={p.id} sendsOutside={!p.runsLocally} />
-                </td>
-                <td>
-                  <StatusBadge status={p.status} label={p.statusLabel} />
-                </td>
-                <td>
-                  {p.activatable && (
-                    <Button size="sm" onClick={() => setEditing({ descriptor: p, config: null })}>
-                      Configurer…
-                    </Button>
-                  )}
-                </td>
+        <div className="providers-scroll">
+          <table aria-label="Transcription" className="table providers-table providers-catalogue">
+            <thead>
+              <tr>
+                <th>Fournisseur</th>
+                <th>Exécution</th>
+                <th>Lieu du traitement</th>
+                <th>État</th>
+                <th>
+                  <span className="sr-only">Gestes</span>
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {transcription.map((p) => (
+                <tr key={p.id} data-provider={p.id}>
+                  <td>
+                    <strong>{p.label}</strong>
+                    {!p.activatable && <div className="small muted">{splitTechnical(p.notActivatableReason ?? '').visible}</div>}
+                  </td>
+                  <td>{p.runsLocally ? 'sur ce poste' : 'hors du poste'}</td>
+                  <td>
+                    <ProcessingPlaceShort provider={p.id} sendsOutside={!p.runsLocally} />
+                  </td>
+                  <td>
+                    <StatusBadge status={p.status} label={p.statusLabel} />
+                  </td>
+                  <td>
+                    {p.activatable && (
+                      <Button size="sm" onClick={() => setEditing({ descriptor: p, config: null })}>
+                        Configurer…
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         <TechnicalDetails items={transcription.map(techItem)} />
       </section>
 

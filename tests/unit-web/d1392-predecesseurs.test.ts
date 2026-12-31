@@ -51,7 +51,10 @@ describe('lire la saisie', () => {
     expect(read('12XX')).toBe(predsErrors.format('12XX'));
     expect(read('12,14')).toBe(predsErrors.comma('12,14'));
     expect(read('12FD+400')).toBe(predsErrors.lag('12FD+400'));
-    expect(read('12FD+1,5')).toBe(predsErrors.comma('12FD+1,5'));
+    // La virgule est dans le décalage : c'est lui qui ne va pas (PN-10).
+    for (const t of ['12FD+1,5', '12FD+0,5 j', '12-1,5']) expect(read(t)).toBe(predsErrors.commaLag(t));
+    expect(predsErrors.commaLag('9FD+0,5')).toBe('« 9FD+0,5 » : le décalage est un nombre entier de jours de travail, de −365 à 365. Pour deux tâches, séparez-les par un point-virgule.');
+    for (const t of ['12FD+1,14FD', 'A-12,14']) expect(read(t)).toBe(predsErrors.comma(t));
     expect(read('1')).toBe(predsErrors.self('1'));
     expect(read('12;A-12DD')).toBe(predsErrors.twice('A-12DD', 'A-12'));
     expect(read('99;12XX')).toBe(`${predsErrors.unknown('99', '99')} ${predsErrors.format('12XX')}`);

@@ -11,7 +11,9 @@ export interface NavEntry {
   key: string;
   label: string;
   aliases?: string;
-  views?: readonly { key: string }[];
+  views?: readonly { key: string; label?: string }[];
+  /** Vue du travail courant : sa forme et le type qu'on y ajoute (`workViews`, D-1506). */
+  work?: { view: string; typeKey: string };
 }
 
 export interface CurrentProjectNav {
@@ -29,6 +31,8 @@ export interface CurrentProjectNav {
   raidMissing?: readonly RaidPart[] | undefined;
   /** Ouvre « Ajouter une rubrique », `space` déjà cochée (D-812) ; absent quand la personne ne peut pas changer la méthode du projet. */
   addSpace?: ((space?: string) => void) | undefined;
+  /** Ouvre la fenêtre d'ajout d'un élément de ce type (D-1506) ; absent quand rien ne s'ajoute à ce projet. */
+  add?: ((typeKey: string) => void) | undefined;
 }
 
 /** Clés que `openTab` sait montrer, dans l'ordre du menu : une rubrique à plusieurs affichages compte par affichage. */
@@ -38,19 +42,28 @@ let current: CurrentProjectNav | null = null;
 let signature = '';
 let latestOpen: ((tab: string) => void) | null = null;
 let latestAdd: CurrentProjectNav['addSpace'];
+let latestItem: CurrentProjectNav['add'];
 const listeners = new Set<() => void>();
 
 /**
  * Publie le projet affiché (la page publie à chaque rendu). La valeur lue reste la même tant que le projet et son menu ne changent
- * pas (instantané stable pour `useSyncExternalStore`) ; son `openTab` et son `addSpace` appellent toujours la fonction la plus récente.
+ * pas (instantané stable pour `useSyncExternalStore`) ; son `openTab`, son `addSpace` et son `add` appellent toujours la fonction la plus récente.
  */
 export function publishProjectNav(value: CurrentProjectNav | null): void {
   latestOpen = value ? value.openTab : null;
   latestAdd = value?.addSpace;
-  const next = value ? JSON.stringify([value.projectId, value.projectName, value.groups, value.activeKey ?? null, value.activeLabel ?? null, value.raidMissing ?? [], !!value.addSpace]) : '';
+  latestItem = value?.add;
+  const next = value ? JSON.stringify([value.projectId, value.projectName, value.groups, value.activeKey ?? null, value.activeLabel ?? null, value.raidMissing ?? [], !!value.addSpace, !!value.add]) : '';
   if (next === signature) return;
   signature = next;
-  current = value ? { ...value, openTab: (tab) => latestOpen?.(tab), ...(value.addSpace ? { addSpace: (space?: string) => latestAdd?.(space) } : {}) } : null;
+  current = value
+    ? {
+        ...value,
+        openTab: (tab) => latestOpen?.(tab),
+        ...(value.addSpace ? { addSpace: (space?: string) => latestAdd?.(space) } : {}),
+        ...(value.add ? { add: (typeKey: string) => latestItem?.(typeKey) } : {}),
+      }
+    : null;
   for (const l of listeners) l();
 }
 
@@ -60,15 +73,21 @@ export function subscribeProjectNav(listener: () => void): () => void {
   return () => void listeners.delete(listener);
 }
 
-/** Ouvre « Ajouter une rubrique » dans un projet qu'on vient d'ouvrir (D-1415), dès que sa page est là ; une autre page ouverte l'annule. */
-export function askAddSpace(projectId: string, space: string): void {
+/** Agit dans un projet qu'on vient d'ouvrir, dès que sa page est là ; une autre page ouverte l'annule. */
+function whenShown(projectId: string, run: (nav: CurrentProjectNav) => void): void {
   const giveUp = Date.now() + 10_000;
   const stop = subscribeProjectNav(() => {
     if (!current && Date.now() < giveUp) return;
     stop();
-    if (current?.projectId === projectId) setTimeout(() => currentProjectNav()?.addSpace?.(space));
+    if (current?.projectId === projectId) setTimeout(() => current?.projectId === projectId && run(current));
   });
 }
+
+/** Ouvre « Ajouter une rubrique » dans un projet qu'on vient d'ouvrir (D-1415). */
+export const askAddSpace = (projectId: string, space: string): void => whenShown(projectId, (nav) => nav.addSpace?.(space));
+
+/** Ouvre la fenêtre d'ajout d'un élément dans un projet qu'on vient d'ouvrir (D-1506). */
+export const askAddItem = (projectId: string, typeKey: string): void => whenShown(projectId, (nav) => nav.add?.(typeKey));
 
 /** Projet affiché et ses espaces ; `null` hors d'un projet. */
 export function currentProjectNav(): CurrentProjectNav | null {

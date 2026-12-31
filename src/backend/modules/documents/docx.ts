@@ -5,6 +5,7 @@
  */
 import type { ContentReview } from '../../../core/contracts/api/documents';
 import { extractText, inspectPart, paragraphTexts, readControls, Renderer, summarizeInspection, type PartInspection, type ReadControl, type RenderModel, type RenderReport } from '../../../core/documents/wordml';
+import { wordReadingText } from '../../../core/documents/wordml-reading';
 import { styleSizes, USUAL_SIZE, type StyleSizes } from '../../../core/documents/column-widths';
 import { serializeXml, type XmlDocument } from '../../../core/documents/xml';
 import { libraryDocumentXml, type LibraryTemplate } from '../../../core/documents/library';
@@ -13,7 +14,7 @@ import { reviewContent } from '../../../core/documents/content-review';
 import { minimalPackageParts } from '../../../core/documents/wordml-build';
 import { DOCUMENTS_FORMATS } from '../../../core/formats/documents';
 import type { DocumentFormatAdapter } from './adapters';
-import { anonymizedCopy, checkMainType, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, packageParts, packageRemarks, replaceInPart, unreadableParts, parsePart as parseEntry, readEntries as readPackage, writeEntries as writePackage, type Entry } from './package';
+import { anonymizedCopy, checkMainType, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, packageParts, packageRemarks, replaceInPart, unreadableParts, workbooksInside, parsePart as parseEntry, readEntries as readPackage, writeEntries as writePackage, type Entry } from './package';
 
 const CONTENT_TYPES = '[Content_Types].xml';
 const MAIN_PART = 'word/document.xml';
@@ -145,6 +146,11 @@ function wordAdapter(v: WordVariant): DocumentFormatAdapter {
       return { controls, text: texts.join('\n') };
     },
 
+    readingText(file) {
+      const main = readEntries(file).find((e) => e.name === MAIN_PART);
+      return main ? wordReadingText(parsePart(main)) : '';
+    },
+
     anonymizedCopy(source, out) {
       const entries = readEntries(source);
       return anonymizedCopy(source, out, entries, writeEntries, undefined, ooxmlMetadataParts(entries));
@@ -181,7 +187,7 @@ export const docmAdapter = wordAdapter({
 
 /** Contenu actif du paquet : le texte des seules parties de relations et de types est lu. */
 function activeContentOf(entries: Entry[]): string[] {
-  return findActiveContent(packageParts(entries, /\.rels$|^\[Content_Types\]\.xml$/i));
+  return findActiveContent(packageParts(entries, /\.rels$|^\[Content_Types\]\.xml$/i), workbooksInside(entries));
 }
 
 /** Écrit le paquet DOCX d'un modèle de la bibliothèque générique (sans aucune métadonnée). */

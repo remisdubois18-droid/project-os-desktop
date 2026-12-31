@@ -1,10 +1,10 @@
 /** Aides pures des écrans Marchés et achats (BAO-10, relance 1) : pièces hors marché, somme arrondie, ratio affiché, brouillon du Studio. */
 import type { Issue } from '../contracts/errors';
 import type { MethodDefinition } from '../contracts/method';
-import type { DeliveryStatus, EquipmentStatus, ProcurementAlert, ProcurementContractRow, ProcurementPieceRow, ProcurementSummary } from '../contracts/api/procurement';
+import type { DeliveryStatus, EquipmentStatus, ProcurementAlert, ProcurementContractRow, ProcurementInvoiceFollowUp, ProcurementPieceRow, ProcurementSummary } from '../contracts/api/procurement';
 import { formatDateFr } from '../domain/dates';
 import { validateMethodDefinition } from '../domain/method-validation';
-import { roundAmount } from '../finance/format';
+import { formatMoney, roundAmount } from '../finance/format';
 import { PROCUREMENT_MODULE_ID, resolveProcurementConfig, validateProcurementConfig } from './config';
 
 /** Pièces non annulées dont le marché est absent, supprimé ou illisible pour le compte (le lien est alors vide). */
@@ -63,8 +63,8 @@ export interface ProcurementCockpitFigures {
   consumed: number;
   invoiced: number;
   currency: string;
-  /** Factures à payer (ni payées, ni annulées) d'une méthode qui suit leur échéance ; `null` sinon. */
-  toPay: { count: number; amount: number; /** TVA gérée : toujours en TTC. */ currency?: string } | null;
+  /** Factures à payer, comme dans l'onglet « Factures » (D-1457) : leur nombre, ce qui en reste à payer, et à part celles encore à vérifier. `null` : la méthode ne suit pas leur échéance. */
+  toPay: { count: number; amount: number; toCheck: number; /** TVA gérée : toujours en TTC. */ currency?: string } | null;
   /** Commandes passées dont la livraison n'est pas complète ; `null` sans ligne de commande. */
   toReceive: number | null;
   /** Alertes, « danger » d'abord, ordre du calcul gardé sinon. */
@@ -74,13 +74,26 @@ export interface ProcurementCockpitFigures {
   tone: 'danger' | 'warning' | null;
 }
 
+/** Où en est une facture : à vérifier avant son « bon à payer », à payer, payée ou annulée. Une seule règle pour l'onglet, le tableau de bord et son export. */
+export const invoiceStage = (p: Pick<ProcurementPieceRow, 'excluded'> | undefined, f: Pick<ProcurementInvoiceFollowUp, 'paid' | 'approved'>): 'cancelled' | 'paid' | 'check' | 'pay' => (p?.excluded ? 'cancelled' : f.paid ? 'paid' : f.approved === false ? 'check' : 'pay');
+
+/** « 2 (1 500,00 € ; 1 à vérifier) ». */
+export function toPayText(t: NonNullable<ProcurementCockpitFigures['toPay']>, currency: string): string {
+  const more = [...(t.count > 0 ? [`${formatMoney(t.amount)} ${t.currency ?? currency}`] : []), ...(t.toCheck > 0 ? [`${t.toCheck} à vérifier`] : [])];
+  return `${t.count}${more.length > 0 ? ` (${more.join(' ; ')})` : ''}`;
+}
+
+/** Ce qu'une facture ajoute au total à payer : un acompte plus grand qu'elle ne baisse pas ce qui est dû aux autres, un avoir oui (D-1462). */
+export const dueOf = (p: Pick<ProcurementPieceRow, 'credit'> | undefined, left: number | null): number => (p?.credit ? (left ?? 0) : Math.max(0, left ?? 0));
+
 export function procurementCockpitFigures(s: Pick<ProcurementSummary, 'contracts' | 'alerts' | 'currency' | 'pieces' | 'orders' | 'invoices' | 'payCurrency'>): ProcurementCockpitFigures {
   const alerts = [...s.alerts.filter((a) => a.level === 'danger'), ...s.alerts.filter((a) => a.level !== 'danger')];
   const pieces = new Map(s.pieces.map((p) => [p.id, p]));
-  const due = s.invoices.filter((f) => !f.paid && !pieces.get(f.id)?.excluded);
+  const at = (stage: ReturnType<typeof invoiceStage>) => s.invoices.filter((f) => invoiceStage(pieces.get(f.id), f) === stage);
+  const due = at('pay');
   const followed = s.orders.filter((o) => o.delivery !== null);
   return {
-    toPay: s.invoices.some((f) => f.due !== null || f.approved !== null) ? { count: due.length, amount: roundAmount(due.reduce((a, f) => a + ((f.pay ?? f).toPay ?? 0), 0)), ...(s.payCurrency ? { currency: s.payCurrency } : {}) } : null,
+    toPay: s.invoices.some((f) => f.due !== null || f.approved !== null) ? { count: due.length, amount: roundAmount(due.reduce((a, f) => a + dueOf(pieces.get(f.id), (f.pay ?? f).left), 0)), toCheck: at('check').length, ...(s.payCurrency ? { currency: s.payCurrency } : {}) } : null,
     toReceive: followed.length === 0 ? null : followed.filter((o) => (o.delivery === 'waiting' || o.delivery === 'partial') && !pieces.get(o.id)?.pending && !pieces.get(o.id)?.excluded).length,
     openContracts: s.contracts.filter((c) => c.open).length,
     consumed: openContractsTotal(s.contracts, 'consumed'),

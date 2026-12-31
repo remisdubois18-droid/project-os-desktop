@@ -31,7 +31,7 @@ function Group({ title, hint, list, text, gesture, onOpen }: { title: string; hi
       <p className="muted small">{hint}</p>
       <ul className="reminders-list">
         {list.map((c) => (
-          <li key={`${c.family}:${c.id}`}>
+          <li key={`${c.family}:${c.id}`} data-notice>
             <button type="button" className="reminders-line" onClick={() => onOpen({ kind: 'project', projectId: c.projectId, tab: 'connectors' })}>
               {c.label}
               <span className="reminders-meta">

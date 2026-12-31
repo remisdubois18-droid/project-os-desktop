@@ -16,6 +16,13 @@ travail en équipe sont facultatifs.
 **Pourquoi cette alerte ?** Windows avertit pour tout programme qui n’est pas signé par un éditeur reconnu, comme celui-ci.
 Installez seulement un fichier remis par une personne de confiance.
 
+**Windows bloque le fichier sans proposer de continuer ?** C’est sans doute le **Contrôle intelligent des applications** de Windows 11.
+Il refuse les programmes non signés, sans exception possible pour un seul. Pour savoir s’il est activé, ouvrez **Sécurité Windows**,
+puis **Contrôle des applications et du navigateur**. Le désactiver retire une protection à tout l’ordinateur : au travail, demandez à
+votre service informatique.
+
+**Il faut** Windows 10 ou 11, en version 64 bits, et environ 1,6 Go libres le temps de l’installation.
+
 **Votre fichier est en plusieurs morceaux ?** Rangez dans un même dossier les morceaux (`.part1`, `.part2`…) et le fichier
 `assembler-installateur.cmd`. Double-cliquez sur ce fichier : il reconstitue l’installateur et vérifie qu’il est intact.
 
@@ -25,6 +32,8 @@ Installez seulement un fichier remis par une personne de confiance.
 2. Quittez Project OS : menu **Fichier**, puis **Quitter**. La croix ne suffit pas (voir [Fermer Project OS](#fermer-project-os)).
 3. Lancez le nouvel installateur et acceptez de continuer. Il remplace l’installation et garde vos données.
 4. Relancez Project OS : il rouvre le dernier Espace de travail utilisé, et le met à jour si besoin.
+
+Si l’installation est interrompue, l’ancienne version reste en place : relancez l’installateur.
 
 **À savoir :**
 
@@ -142,7 +151,7 @@ L’application est rangée en **cinq parties**. Chacune a ses rubriques, toujou
 Au départ, trois groupes de **Portefeuille** sont fermés. Cliquez sur leur nom pour les ouvrir :
 
 - **Suivi commun** : **Registre des décisions**, **Risques et problèmes**, **Fournisseurs et marchés**.
-- **Planifier et décider** : huit vues, décrites au [chapitre 7](07-portefeuille.md).
+- **Planifier et décider** : neuf vues, décrites au [chapitre 7](07-portefeuille.md).
 - **Personnes et moyens** : **Liste des personnes**, **Matériel et salles**, **Équipe**.
 
 Dans **Paramètres**, **Services branchés** et **Avancé** s’ouvrent de même.
@@ -199,7 +208,7 @@ Le menu du projet est décrit au [chapitre 4](04-projets-vues.md).
 
 | Groupe | Rubriques | Pour en savoir plus |
 |---|---|---|
-| **Application** | **Sauvegarde et restauration**, **Apparence**, **Mes jours de travail**, **Raccourci d’ajout**, **Coffre à mots de passe**, **Mises à jour** | [2](02-espace-sauvegarde.md), [13](13-jours-de-travail.md), [21](21-ma-journee-rappels.md#ajouter-une-tâche-depuis-un-autre-logiciel) |
+| **Application** | **Sauvegarde et restauration**, **Apparence**, **Mes jours de travail**, **Raccourci d’ajout**, **Protection et mots de passe**, **Mises à jour** | [2](02-espace-sauvegarde.md), [13](13-jours-de-travail.md), [21](21-ma-journee-rappels.md#ajouter-une-tâche-depuis-un-autre-logiciel) |
 | **Services branchés** | **Services d’IA**, **Lecture par une IA**, **Connecteurs**, **Import** | [12](12-connecteurs-assistants.md), [10](10-import.md) |
 | **Avancé** | **Extensions**, **Partage de projets**, **Dossier des documents**, **Dossiers à autoriser**, **Types de fichiers lus**, **Durées de conservation**, **Journal** | [11](11-extensions.md), [16](16-partage-de-projet.md), [8](08-documents-modeles.md) |
 
@@ -257,7 +266,7 @@ Si vous changez d’écran avec une saisie non enregistrée, l’application vou
 - **Quitter sans enregistrer** abandonne la saisie.
 - **Enregistrer et quitter** l’enregistre, puis vous emmène. Si quelque chose empêche d’enregistrer, vous restez sur l’écran, qui dit pourquoi.
 
-Le troisième bouton n’est là que si l’écran sait enregistrer d’un coup, comme la **Fiche projet** ou la rubrique **Temps**.
+Le troisième bouton n’est là que si l’écran sait enregistrer d’un coup, comme la rubrique **Temps**.
 
 ### Thème et taille du texte
 
@@ -303,10 +312,11 @@ Sauf dans **Complet**, des rubriques qui se ressemblent n’en font plus qu’un
 | **Réunions**, dans **Portefeuille** | **Réunions** ou **Enregistrements** |
 | **Changements**, dans un projet | **À décider et effets** (le suivi des changements) ou **Liste complète** |
 | **Livrables**, dans un projet | **À valider et à produire** (le suivi des livrables) ou **Liste complète** |
+| **Charge**, dans un projet | **Charge** ou **Lissage** |
 
-Dans un projet, cela vaut quand sa méthode a une liste nommée **Changements** ou **Livrables** qui montre tout. Une liste d’un autre nom, comme **Carnet de produit**, garde sa rubrique.
+Pour **Changements** et **Livrables**, cela vaut quand la méthode du projet a une liste nommée **Changements** ou **Livrables** qui montre tout. Une liste d’un autre nom, comme **Carnet de produit**, garde sa rubrique.
 
-Un point bleu à côté d’une rubrique signale une fonction nouvelle. Il part quand vous ouvrez cette rubrique. La case sous **Fonctions nouvelles**, dans **Apparence**, le coupe.
+Un point bleu à côté d’une rubrique signale une fonction de la dernière version. Posez la souris sur la ligne pour lire son nom. Le point part quand vous ouvrez cette rubrique. La case sous **Fonctions nouvelles**, dans **Apparence**, le coupe.
 
 La plupart des images de ce guide montrent le menu **Complet**. Le [Départ rapide](00-depart-rapide.md) montre **Groupes à ouvrir**. Avec **Groupes à ouvrir**, une rubrique que vous ne voyez pas est dans un groupe fermé. **Rechercher ou demander** l’ouvre aussi.
 
@@ -349,7 +359,7 @@ Au clavier : **Alt + ←** et **Alt + →**. Les boutons de côté de la souris 
 
 ### Ce que la fenêtre propose
 
-- **Aller à** : les écrans et les gestes qui répondent à vos mots, six au plus. Chaque ligne dit où elle mène.
+- **Aller à** : les écrans et les gestes qui répondent à vos mots, six au plus, sans compter ceux de la page ouverte. Chaque ligne dit où elle mène.
   Si rien ne répond à tous vos mots, la fenêtre propose les gestes les plus proches et le dit.
   Si une rubrique manque dans le projet ouvert, elle propose de l’ajouter.
   Ouvrez d’abord un projet pour y trouver ses gestes, comme « ajouter une tâche » ou « budget ».
@@ -359,7 +369,7 @@ Au clavier : **Alt + ←** et **Alt + →**. Les boutons de côté de la souris 
 - **Demander à l’assistant** : ce choix paraît quand un service d’IA est branché. Vous relisez votre question avant de l’envoyer.
 - **Les contenus trouvés**, rangés par famille. Un élément montre son statut, sa date, son responsable et ce qui le bloque.
 
-![Recherche « budget » : un geste, un écran, l’aide, puis les éléments](images/img-recherche.webp)
+![Recherche « budget » : des gestes, un écran, puis les éléments](images/img-recherche.webp)
 
 ### Ce qui est cherché
 
@@ -374,6 +384,7 @@ Au clavier : **Alt + ←** et **Alt + →**. Les boutons de côté de la souris 
 | **Réservations** | Le motif écrit en réservant |
 | **Déroulés** | Le nom, les notes, les étapes, leurs consignes et leur responsable |
 | **Formulaires** | Le nom, le texte d’accueil et les questions |
+| **Sondages** | Le titre, le texte d’accueil et les questions, jamais les réponses |
 | **Vos rappels** | Le texte de vos propres rappels |
 | **Modèles de projet** | Le nom, la méthode, la description et les éléments posés |
 | **Commentaires** | Le texte du commentaire |
@@ -395,7 +406,7 @@ Un élément est tout ce qui a une fiche : une action, une décision, un risque,
 - Un clic sur une salle ou un matériel montre ses réservations de la semaine.
 - Le texte d’un PDF scanné ou d’une photo de document se cherche aussi. Project OS le reconnaît sur votre ordinateur, peu à peu, pendant que
   vous travaillez : comptez une seconde par page. Il lit le français imprimé, 30 pages au plus par fichier, et peut se tromper sur un mot.
-- Les enregistrements, leurs transcriptions et les étiquettes ne sont pas cherchés.
+- Un enregistrement se retrouve par ce qui s’y dit, une fois transcrit, pas par son nom. Les étiquettes ne sont pas cherchées.
 - Les demandes reçues se cherchent dans **Portefeuille**, rubrique **Demandes**.
 
 ### Filtrer et trier
@@ -439,7 +450,7 @@ Quatre **Recherches prêtes** sont déjà là : **Ce qui est bloqué**, **Mes é
 5. Cliquez **Créer le projet**.
 
 Le projet s’ouvre sur son **Tableau de bord**. Un cadre **Commencez par** propose trois gestes : ajouter un
-élément, planifier une réunion, compléter la fiche du projet. Chaque geste fait est coché. **Masquer** ferme le cadre.
+élément, planifier une réunion, compléter la fiche du projet. Un geste fait est coché, et le cadre dit alors ce qu’**il reste à** faire. **Masquer** ferme le cadre.
 
 Pour regarder avant de commencer, cliquez **Ouvrir un projet d’exemple** dans **Mon travail**, tant que vous n’avez aucun projet.
 Ensuite, il reste dans **Projets**, sous **Autres façons de créer**.
@@ -470,8 +481,8 @@ montre ce qu’elle contient.
 - **Compléter le cadrage maintenant (facultatif)** contient la **Description**, l’objectif et le contexte. Vous pouvez les remplir plus tard
   dans la **Fiche projet**.
 - **Paramètres avancés** contient le **Code du projet** et la **Version de la méthode**.
-- **Autres façons de créer**, dans la rubrique **Projets**, propose un tableau seul, un modèle, la copie d’un projet ou le dossier
-  d’un projet.
+- **Autres façons de créer**, dans la rubrique **Projets**, propose un tableau seul, un modèle, la copie d’un projet, le dossier
+  d’un projet ou l’import d’un fichier Excel ou MS Project ([chapitre 10](10-import.md)).
 - Le projet garde la même version de sa méthode tant que vous n’acceptez pas un changement de version.
 
 La suite : [projets, actions et vues](04-projets-vues.md).

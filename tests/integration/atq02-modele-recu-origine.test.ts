@@ -97,7 +97,9 @@ describe('ATQ-02 — la zone d’un modèle reçu passe aux documents produits',
     const v2 = await app.call('documents.importTemplateVersion', { templateId: t.id, sourcePath: fichier('texte/note.dotm', 'recu-v2.dotm'), acceptActiveContent: true });
     const draft = v2.versions.find((v) => v.version === 2)!;
     expect(db().get<{ zone_id: number }>('SELECT zone_id FROM template_origin_marks WHERE template_version_id = ?', draft.id)?.zone_id).toBe(3);
+    await app.call('ui.keepDraft', { kind: 'template', subjectId: draft.id, baseVersion: 1, content: '{}', open: true });
     await app.call('documents.discardTemplateDraft', { versionId: draft.id });
+    expect(db().get('SELECT 1 AS x FROM ui_drafts WHERE subject_id = ?', draft.id)).toBeUndefined(); // D-1524
     expect(db().get('SELECT 1 AS x FROM template_origin_marks WHERE template_version_id = ?', draft.id)).toBeUndefined();
   });
 

@@ -33,6 +33,11 @@ export function peopleNames(s: WorkspaceSession): PersonResolver {
   return personResolver(s.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory());
 }
 
+/** Noms des personnes de la liste. */
+export function listedNames(s: WorkspaceSession): string[] {
+  return registryOf(s).directory().people.map((p) => p.name);
+}
+
 /** Valeurs à écrire, champs « personne » réglés ; nouvelles fiches inscrites. Doit être appelée dans la transaction de l'écriture. */
 export function settlePersonFields(s: WorkspaceSession, defs: readonly FieldDef[], before: FieldValues, after: FieldValues): FieldValues {
   if (!defs.some(isPersonField)) return after;

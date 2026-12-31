@@ -23,6 +23,7 @@ import { effectivePlacements, layoutFromBoard } from '../../../../core/domain/bo
 import type { CopyList } from '../../../../core/domain/card-copy';
 import { schedulingOf } from '../../../../core/domain/task-constraint';
 import { writeScheduling } from './card-copy-run';
+import { saidBy } from './run-failure';
 
 export type BoardCopyCall = (method: string, params: unknown) => Promise<unknown>;
 
@@ -83,15 +84,7 @@ export interface BoardCopyOptions {
 
 class Stop extends Error {}
 
-function failureOf(stage: BoardCopyStage, e: unknown): BoardCopyFailure {
-  const err = e as { message?: unknown; code?: unknown; details?: { reason?: unknown } | null };
-  return {
-    stage,
-    message: typeof err?.message === 'string' ? err.message : 'Échec inattendu.',
-    code: typeof err?.code === 'string' ? err.code : null,
-    reason: typeof err?.details?.reason === 'string' ? err.details.reason : null,
-  };
-}
+const failureOf = (stage: BoardCopyStage, e: unknown): BoardCopyFailure => ({ stage, ...saidBy(e) });
 
 /** Copie un plan vers un projet neuf. Ne lève jamais. */
 export async function runBoardCopy(call: BoardCopyCall, target: BoardCopyTarget, plan: BoardCopyPlan, options: BoardCopyOptions = {}): Promise<BoardCopyResult> {
@@ -256,7 +249,8 @@ export async function readBoardSource(call: BoardCopyCall, input: { projectId: s
     columns: board.columns,
     // Là où la personne voit chaque carte : le rangement brut d'une carte à statut peut dater.
     placements: layout?.follows ? effectivePlacements(items, board.placements, layout) : board.placements,
-    limits: (board.limits ?? []).map((l) => ({ columnKey: l.columnKey, limit: l.limit })),
+    // Une limite prise dans la fiche du projet (D-1497) n'est pas écrite sur la colonne : elle ne se copie pas.
+    limits: (board.limits ?? []).filter((l) => !l.fromProject).map((l) => ({ columnKey: l.columnKey, limit: l.limit })),
     archivedColumnIds,
     archivedCardIds: new Set(archive.cards.map((c) => c.itemId)),
     intakeId: archive.intakeColumnId,

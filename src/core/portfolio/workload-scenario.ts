@@ -55,6 +55,7 @@ import { shiftTree } from '../domain/parent-links';
 import { planSuccessorShift, type ShiftLink } from '../domain/successor-shift';
 import { plannedFinish } from '../domain/wbs-rollup';
 import type { WorkCalendar } from '../domain/workdays';
+import { pushTo } from '../domain/grouping';
 import { formatAmount, periodOf, roundAmount, usableDate, workloadDateKeys, workloadDaysResolver, type WorkloadDaysParam } from '../finance';
 import { levelExclusion, levelTasksOf, type LevelTask } from '../leveling/leveling';
 import { EXCLUSION_WORDS } from '../leveling/messages';
@@ -236,7 +237,7 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
       if (!w.touched.has(itemId)) order.push({ w, itemId });
       w.touched.add(itemId);
     };
-    const addMove = (projectId: string, m: WorkloadScenarioMove) => moves.set(projectId, [...(moves.get(projectId) ?? []), m]);
+    const addMove = (projectId: string, m: WorkloadScenarioMove) => pushTo(moves, projectId, m);
     const addAffected = (projectId: string, a: WorkloadScenarioProject['affected'][number]) => {
       const list = affected.get(projectId) ?? [];
       if (!list.some((x) => x.itemId === a.itemId)) list.push(a);

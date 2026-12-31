@@ -46,10 +46,14 @@ Gardez les lignes qui vous concernent.
 | Contacts des fournisseurs | Nom, téléphone, courriel, adresse, notes |
 | Invités à un événement | Nom, organisation, courriel, accompagnants, réponse et venue |
 | Personnes inscrites à une formation | Nom, session, présence, [courriel de convocation] |
+| Personnes citées dans un journal de chantier | [Incidents notés, dont les accidents et les vols, et photos] |
+| Demandeurs et commanditaires du portefeuille | Nom, service, demande et suite donnée |
 | Personnes qui répondent à un formulaire ou à un sondage | Nom s’il est demandé, réponses, fichiers joints |
 | Personnes qui utilisent Project OS | Nom, et ce qu’elles ont fait et quand, dans le Journal |
 
 **Données sensibles** : aucune n’est demandée. Un texte libre peut en contenir, sur la santé par exemple : demandez à chacun de ne pas en écrire.
+
+Une exception : le journal de chantier demande les incidents. Un accident touche à la santé, un vol à une infraction. Notez le fait et la suite donnée, sans le nom ni la blessure d’une personne.
 
 ### Qui peut lire les données
 
@@ -70,9 +74,16 @@ Gardez les lignes qui vous concernent.
 | Son des réunions | [durée réglée dans **Enregistrements**, par exemple 6 mois après le compte rendu, ou après l’ajout de l’enregistrement s’il n’y a pas de compte rendu] |
 | Transcriptions | [même durée que le son, ou celle réglée dans **Enregistrements**] |
 | Projets clos | [durée réglée dans **Durées de conservation**, et si l’effacement à l’échéance est activé] |
+| Invités d’un événement | [durée choisie dans **Durées de conservation**, après le dernier jour du programme] |
+| Réponses aux sondages et aux formulaires | [durée choisie dans **Durées de conservation**, après la clôture du sondage ou la réponse au formulaire] |
+| Courriels et invitations envoyés | [durée choisie dans **Durées de conservation**, après l’envoi] |
+| Questions à l’assistant IA | [durée choisie dans **Durées de conservation**, après la question] |
 | Copie de sécurité faite avant un effacement à l’échéance | 30 jours |
 | Sauvegardes | [nombre de sauvegardes gardées, et leur lieu] |
 | Fichiers remis à la main | [règle de votre organisation : Project OS ne peut pas les effacer] |
+
+Pour les invités, les réponses, les envois et les questions à l’assistant, aucune durée n’est choisie au départ. Une fois la durée choisie, Project OS
+montre ce qui la dépasse. Rien ne s’efface tout seul : une personne coche, puis efface.
 
 **À savoir pour répondre à une demande d’effacement :**
 
@@ -89,6 +100,7 @@ Gardez les lignes qui vous concernent.
 - Rien n’est envoyé à un serveur sans un réglage de votre part.
 - Avant l’envoi à une IA en ligne, les noms, coordonnées, mentions de santé et mots de passe reconnus sont masqués. Vous voyez le texte exact avant l’envoi.
 - La lecture par Claude ou ChatGPT est coupée au départ. Elle est masquée aussi, mais sans aperçu.
+- Le lieu de la prise de vue est retiré des photos jointes, sauf réglage contraire.
 - Un enregistrement demande un accord, gardé avec sa date.
 - Chaque changement est inscrit au Journal.
 
@@ -146,7 +158,7 @@ répondez oui à deux de ces questions :
 Project OS vous propose cette information dans la réunion, sous **Prévenir les participants** : voir le
 [chapitre 9](09-reunions-enregistrements.md#prévenir-les-participants-et-donner-laccord). Ce texte plus court se lit au début de la réunion ou se joint à l’invitation.
 
-> Cette réunion est enregistrée par [service, organisation] pour [rédiger le compte rendu]. Base légale : [votre accord].
+> Cette réunion est enregistrée par [service, organisation] pour [rédiger le compte rendu]. Base légale : [mission d’intérêt public, intérêt légitime ou votre accord].
 >
 > Le son [et sa transcription] est lu par [animateur, membres du projet]. Il est gardé, chiffré, sur l’ordinateur de [fonction], [durée, par exemple 6 mois après le compte rendu, ou après la réunion s’il n’y en a pas], puis effacé. [Il est envoyé à [service, pays] pour être transcrit.]
 >
@@ -154,9 +166,12 @@ Project OS vous propose cette information dans la réunion, sous **Prévenir les
 >
 > Vous pouvez consulter ce qui vous concerne, en recevoir une copie, le faire corriger ou effacer, en limiter l’usage ou vous y opposer. Écrivez à [contact du délégué]. Vous pouvez aussi adresser une réclamation à la CNIL (cnil.fr).
 
+La base légale se choisit avec le délégué. Entre une personne et son employeur ou son administration, l’accord est fragile : il doit pouvoir être refusé sans conséquence. Project OS demande l’accord avant chaque enregistrement, quelle que soit la base choisie.
+
 ## Répondre à une personne
 
-- **Elle demande ses données** : ouvrez la liste des personnes, puis **Tout ce qui la concerne**. Voir le
+- **Elle demande ses données** : ouvrez la liste des personnes, puis le menu **…** de la personne, **Tout ce qui la concerne**. Elle n’est pas dans la
+  liste ? Cliquez sur **Répondre à une personne qui n’est pas dans la liste…**. Voir le
   [chapitre 6](06-risques-budget.md#répondre-à-une-demande-daccès).
 - **Elle demande l’effacement d’un enregistrement** : voir le
   [chapitre 9](09-reunions-enregistrements.md#supprimer-un-enregistrement-ou-en-garder-une-copie).

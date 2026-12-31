@@ -6,7 +6,7 @@
 
 ## Étapes
 
-1. Dans le projet, ouvrez le volet **Fiche projet**, puis la rubrique **Fiche projet**. Trouvez le cadre **Version de la méthode**.
+1. Dans le projet, ouvrez le volet **Fiche projet**, puis la rubrique **Fiche projet**. En haut, à côté de « Aller à », cliquez sur **Version de la méthode**.
 2. Cliquez sur **Examiner le passage à la version 1.1.0**. Rien n’est encore modifié.
 3. Lisez ce qui change : nouveaux champs, statuts à faire correspondre, valeurs retirées.
 4. Répondez aux choix demandés, décrits plus bas.

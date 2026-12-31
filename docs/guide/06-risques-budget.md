@@ -181,6 +181,7 @@ La rubrique **RAID** ne contient pas que les risques. Elle réunit six sections 
 
 - **Sélection** montre les éléments ouverts, ou tous. À côté du titre d’une section, « 3 sur 4 » veut dire : trois montrés sur quatre.
 - **Tri** range par niveau de risque, par date ou par référence. Par niveau, les autres sections suivent la date.
+  Un clic sur un titre de colonne range ce seul tableau.
 - Un élément ne paraît que dans une seule section.
 - Une section sans aucun élément ne montre que son titre et son bouton.
 
@@ -206,7 +207,7 @@ Si le problème vient d’un risque, la colonne **Traitement** cite ce risque.
 
 Une dépendance est **bloquante** quand un élément ouvert en attend un autre, pas encore terminé. Au départ, la section ne montre que celles-là.
 
-**Gérer les dépendances** ouvre la rubrique **Dépendances** du volet **Planning**. C’est là que vous les ajoutez ou les retirez : voir le
+**Gérer les dépendances** ouvre la rubrique **Dépendances** du volet **Planning** (au besoin, sous **Voir … de plus**). C’est là que vous les ajoutez ou les retirez : voir le
 [chapitre 7](07-portefeuille.md).
 
 ### Décisions dans RAID
@@ -284,6 +285,30 @@ Le contenu de l’ancienne ne change pas.
 
 Pour voir les décisions de **tous vos projets**, ouvrez la partie **Portefeuille**, groupe **Suivi commun**, puis
 **Registre des décisions**. Un filtre **Projet** s’ajoute.
+
+## Trier un tableau et agir sur ses lignes
+
+Les tableaux des risques, du RAID, des décisions, du budget et des personnes se rangent par leurs titres. Ceux du
+[portefeuille](07-portefeuille.md) aussi : vue d’ensemble, risques, demandes, priorités, mises en production et dépendances.
+
+- Cliquez sur un titre pour trier. Un montant ou un niveau commence par le plus grand.
+- Un deuxième clic inverse l’ordre. Un troisième rend l’ordre de départ.
+- **Maj** et un clic sur un autre titre ajoutent un tri, trois au plus : par responsable, puis par échéance.
+- Une ligne sans valeur reste à la fin.
+
+Un **clic droit** sur une ligne ouvre le menu de ses gestes, comme dans les listes ([chapitre 4](04-projets-vues.md)). Au clavier :
+**Maj + F10**.
+
+Pour changer plusieurs lignes à la fois, dans le budget, les risques, le RAID ou les décisions d’un projet :
+
+1. Passez la souris sur une ligne et cochez la case qui paraît à gauche.
+2. Cochez les autres lignes. **Maj** et un clic prennent toute une suite.
+3. Choisissez un geste dans la barre qui s’ouvre : statut, responsable, échéance, autre information ou corbeille.
+
+**Annuler** ou **Ctrl + Z** reprend tout le geste d’un coup.
+
+**À savoir :** le tri reste en place tant que Project OS est ouvert. Dans les risques de tous les projets, les lignes choisies ensemble sont
+d’un même projet. Un jalon ou un visa du registre des décisions n’a pas de case : il se change dans sa rubrique.
 
 ## Exporter un registre ou une liste
 
@@ -408,7 +433,8 @@ de gérer l’appellent **Enveloppe budgétaire**. S’il n’est pas visible da
 Méthode par phases, dépliez **Cadrage** dans la fiche.
 
 Viennent ensuite les alertes, les dépassements, les lignes, puis les virements. Une alerte sur une ligne propose **Ouvrir la fiche**. Le tableau
-des lignes est large : faites-le défiler vers la droite pour voir toutes ses colonnes.
+des lignes est large : faites-le défiler vers la droite pour voir toutes ses colonnes. Une colonne où aucune ligne n’a rien à montrer ne
+s’affiche pas.
 
 | Alerte | Quand elle paraît |
 |---|---|
@@ -581,6 +607,7 @@ Une dépense suit une autre règle ? Ouvrez sa fiche, puis **Changer la TVA de c
 **À savoir :**
 
 - Les montants écrits dans les fiches ne changent jamais. Seul l’affichage est converti.
+- Dans une fiche, le nom de chaque montant dit comment l’écrire : **(€ HT)** ou **(€ TTC)**.
 - Un article reprend la TVA de sa commande, un avenant celle de son marché.
 - Une facture se paie toujours en TTC, même dans un projet suivi en HT. Un accord porte aussi sur le TTC.
 - Chaque montant converti est arrondi au centime. Un écart qui vient de cet arrondi n’ouvre aucune alerte.
@@ -597,7 +624,9 @@ Dans la Méthode par phases, une commande ou une facture a un champ **Ligne budg
 Une facture sans date de paiement n’est pas comptée comme payée. Un devis n’est jamais compté. Les pièces annulées non plus.
 
 Une facture sans ligne prend celle de sa commande. Si sa commande n’en a pas non plus, le budget l’écrit dans ses alertes, avec la somme qui manque et un lien vers la facture.
-Ouvrez-la, puis choisissez sa **Ligne budgétaire**.
+Ouvrez-la, puis choisissez sa **Ligne budgétaire**. Une commande ou une facture encore à payer, sans ligne, est rappelée sous les alertes.
+
+Annuler une ligne ou une facture déjà payée retire sa somme du payé. Un message le dit avant le changement de statut, puis une alerte reste dans le budget.
 
 Sous la ligne, une phrase donne le nombre de commandes, le montant facturé et la part payée.
 
@@ -660,10 +689,9 @@ Une [demande de changement](05-phases-jalons.md) approuvée peut ajouter sa prop
 
 ### Exporter le budget
 
-1. En haut de la rubrique, cochez **Inclure les risques** si vous voulez joindre le registre des risques.
-2. Cliquez sur **Exporter…**.
-3. Choisissez **PDF** ou **Excel (.xlsx)**, puis **Exporter**.
-4. Choisissez l’emplacement du fichier.
+1. Cliquez sur **Exporter…**.
+2. Choisissez **PDF** ou **Excel (.xlsx)**. Cochez **Inclure les risques** pour joindre le registre des risques.
+3. Cliquez sur **Exporter**, puis choisissez l’emplacement du fichier.
 
 Le fichier contient les chiffres, la prévision, les alertes, les tableaux, les lignes, les virements et les dépassements passés. Chaque calcul
 y est expliqué. Dans Excel, les montants sont des nombres et les dates de vraies dates : vous pouvez les additionner et les trier.
@@ -804,15 +832,16 @@ Quand les chiffres manquent, une phrase dit pourquoi :
 ## Charge et capacité
 
 La rubrique **Charge** montre le travail prévu de chaque personne, semaine par semaine ou mois par mois. Elle signale les personnes qui en ont
-trop. Elle est dans le volet **Planning** du projet, avec **Ressources** et **Lissage**.
+trop. Elle est dans le volet **Planning** du projet, avec **Ressources**. Son autre affichage, **Lissage**, propose de repousser des tâches.
+Vous ne voyez pas ces rubriques ? Cliquez sur **Voir … de plus**, sous celles du volet.
 
-Ces trois rubriques paraissent quand la méthode du projet suit la charge. Sinon, voir « Suivre la charge avec votre méthode », plus bas.
+Ces rubriques paraissent quand la méthode du projet suit la charge. Sinon, voir « Suivre la charge avec votre méthode », plus bas.
 
 ### Voir qui a trop de travail
 
 1. Sur chaque élément, renseignez la charge, le responsable, le début et l’échéance. Pour ne pas deviner la charge, voyez
    [Abaques : estimer une charge](08-documents-modeles.md#abaques--estimer-une-charge).
-2. Ouvrez **Charge**. Le tableau a une ligne par personne et une colonne par semaine ou par mois.
+2. Ouvrez **Charge** (au besoin, sous **Voir … de plus**). Le tableau a une ligne par personne et une colonne par semaine ou par mois.
 3. Saisissez la **capacité** de la personne : ce qu’elle peut faire en une période, par exemple 5 j par semaine. Cliquez sur **Enregistrer**.
 
 Une charge plus grande que la capacité est marquée **surcharge**. La liste **Surcharges**, en haut, donne le calcul : « Camille Martin — Semaine
@@ -863,12 +892,13 @@ En bas de la rubrique, **Comment la charge est calculée** rappelle ces règles 
 
 ### Lisser la charge
 
-La rubrique **Lissage** cherche des éléments à repousser pour faire disparaître les surcharges. Elle propose, vous décidez.
+Le lissage cherche des éléments à repousser pour faire disparaître les surcharges. Il propose, vous décidez.
 
-1. Cliquez sur **Proposer un lissage**.
-2. Lisez chaque ligne : l’élément, ses dates **Avant** et **Après**, la **Raison** et la **Marge** employée.
-3. Cochez ce que vous acceptez, puis cliquez sur **Appliquer les propositions cochées**. La rubrique **Charge** est recalculée.
-4. Un seul **Annuler** remet toutes les dates. Il reste proposé tant que vous ne fermez pas l’application.
+1. Dans la rubrique **Charge**, choisissez l’affichage **Lissage**, en haut de la page. Avec le menu **Complet**, c’est une rubrique à part.
+2. Cliquez sur **Proposer un lissage**.
+3. Lisez chaque ligne : l’élément, ses dates **Avant** et **Après**, la **Raison** et la **Marge** employée.
+4. Cochez ce que vous acceptez, puis cliquez sur **Appliquer les propositions cochées**. La rubrique **Charge** est recalculée.
+5. Un seul **Annuler** remet toutes les dates. Il reste proposé tant que vous ne fermez pas l’application.
 
 La marge est le retard qu’une tâche peut prendre sans gêner la suite ([chapitre 20](20-planning-calendrier.md)).
 
@@ -919,7 +949,7 @@ Publiez la méthode, puis passez-y votre projet ([chapitre 3](03-methodes-studio
 
 ## Ressources : taux, affectations et coût
 
-La rubrique **Ressources** (volet **Planning**) dit qui porte quelle part d’un élément, et ce que ce travail coûte. Elle ne note ni ne classe
+La rubrique **Ressources** (volet **Planning**, au besoin sous **Voir … de plus**) dit qui porte quelle part d’un élément, et ce que ce travail coûte. Elle ne note ni ne classe
 personne.
 
 ### Partager un élément entre plusieurs personnes
@@ -934,6 +964,7 @@ Le total ne dépasse pas 100 %. Le reste va au responsable de l’élément, sin
 **À savoir :**
 
 - Les personnes proposées viennent de la **Liste des personnes**. Inscrivez-y d’abord un prestataire.
+- Un import qui nomme plusieurs personnes remplit ces parts (voir le [chapitre 10](10-import.md)).
 - Le champ **Responsable** de l’élément ne change pas. Sans affectation, toute la charge est à cette personne.
 - Dupliquer un élément ou un projet ne copie pas ses affectations.
 - Dans un projet clos, les affectations se lisent sans se modifier.
@@ -1021,6 +1052,7 @@ Le menu **…**, au bout de la ligne d’une personne, contient d’autres geste
 - **Retirer de la liste…** enlève la personne, après confirmation. Si elle est encore choisie quelque part, le retrait est refusé et l’écran dit où.
   Il dit aussi sous quel nom, si c’est un ancien. Un projet que vous avez rendu n’empêche pas le retrait.
   Le Journal note le retrait, sans le nom.
+- **C’est un profil à pourvoir** marque un poste sans personne encore. **C’est une personne, pas un profil** revient en arrière.
 - **Tout ce qui la concerne** cherche une personne dans tout l’Espace de travail (voir plus bas).
 
 **À savoir :**
@@ -1117,6 +1149,7 @@ Dépliez **Répondre à une personne qui n’est pas dans la liste…**, écrive
 
 - La fiche entière, avec son courriel ou son téléphone, quand la fiche décrit cette personne : invité, inscrit, partie prenante, fournisseur.
 - Tout ce qu’elle a dit dans une transcription, si son nom est donné à sa voix.
+- Les autres messages d’un échange de commentaires où elle est nommée : une réponse parle souvent d’elle sans la nommer.
 - Ailleurs, le passage qui cite son nom, son courriel ou son téléphone.
 
 **Courriels et téléphones.** Project OS cherche aussi ceux qu’il lit dans les fiches de la personne. Ils sont écrits au-dessus des résultats.
@@ -1146,7 +1179,7 @@ Ces écrans paraissent quand la méthode du projet suit la charge (« Charge et 
 | Vous voulez | Où aller |
 |---|---|
 | Noter ou mesurer votre temps sur une tâche | La fiche de la tâche, partie **Temps passé** |
-| Remplir la semaine d’un projet, pour vous ou pour une autre personne | Le projet, volet **Tâches**, rubrique **Temps** |
+| Remplir la semaine d’un projet, pour vous ou pour une autre personne | Le projet, volet **Tâches**, rubrique **Temps**, au besoin sous **Voir … de plus** |
 | Comparer le prévu et le passé, replanifier, viser les temps | La même rubrique **Temps** |
 | Remplir votre semaine pour tous vos projets | **Ma journée**, écran **Mon travail**, en bas |
 
@@ -1249,7 +1282,8 @@ Sous la feuille, le tableau **Prévu, réalisé, reste à faire et écart par é
 cliquez sur **Réestimer**. Votre chiffre remplace le calcul. **Revenir au calcul** le retire. Un élément terminé ou annulé ne se réestime pas.
 
 **Avancement noté.** Le tableau mesure le reste d’après les temps notés. La rubrique **Charge** et les dates proposées sous **À replanifier**
-regardent aussi le **% achevé**. Des deux restes, elles prennent le plus petit. Votre chiffre réestimé passe toujours avant.
+regardent aussi le **% achevé**. Des deux restes, elles prennent le plus petit. Si le temps prévu est épuisé avant la fin, elles comptent la part
+qui n’est pas faite : 10 jours prévus, 10 jours passés et 50 % achevés laissent 5 jours. Votre chiffre réestimé passe toujours avant.
 
 **Élément partagé.** Chaque personne a sa part du prévu, d’après les affectations de la rubrique **Ressources**. Exemple : 10 jours, Camille
 Martin à 60 % et Hugo Bernard à 40 %, donnent 6 jours et 4 jours. La part non affectée revient au responsable de l’élément.
@@ -1293,7 +1327,7 @@ celle de la rubrique **Charge**.
 ### Replanifier un élément en retard
 
 Un élément est à replanifier quand sa fin est passée et qu’il lui reste du travail, même sans aucun temps noté. La section **À replanifier**
-paraît alors en haut de la rubrique **Temps**.
+paraît alors en haut de la rubrique **Temps**, repliée, avec le nombre d’éléments. Cliquez dessus pour l’ouvrir.
 
 Pour chaque élément, l’application calcule deux nouvelles dates de fin, sans assistant d’IA. Le détail du calcul est écrit à côté.
 
@@ -1368,7 +1402,8 @@ Les heures et les jours ne sont jamais additionnés entre eux. Le total se lit p
 - **Cases non enregistrées.** Enregistrez avant de changer de semaine, de quitter **Mon travail** ou de fermer l’application. Sinon, elles sont
   perdues.
 - **Enregistrement.** Chaque projet s’enregistre à part. Si l’un d’eux est refusé, l’écran dit lequel et pourquoi, et garde votre saisie affichée.
-- **Vos temps seulement.** Pour une autre personne, une note ou un visa, ouvrez la rubrique **Temps** du projet.
+- **Vos temps seulement.** Pour une autre personne, une note ou un visa, ouvrez la rubrique **Temps** du projet, dans le volet **Tâches**
+  (au besoin, sous **Voir … de plus**).
 - **Notes.** Une case avec une note porte le signe ✎. Vider la case retire aussi la note : l’écran le dit avant d’enregistrer.
 - **Visas.** Un jour visé est verrouillé. Une période refusée montre son motif.
 - **Projets absents.** Les projets clos ou archivés n’y sont pas. Ceux qui ne suivent pas la charge sont seulement comptés.
@@ -1398,7 +1433,7 @@ Le tableau de bord du projet résume les risques, le budget et les marchés. Vou
 |---|---|---|
 | **Risques principaux** | Le nombre de risques ouverts et les cinq plus critiques, avec la personne en charge | **Voir la matrice et le registre** |
 | **Budget** | Le prévu, le commandé, le payé, l’enveloppe et les quatre premières alertes | **Voir le budget détaillé** |
-| **Marchés et achats** | Le nombre de marchés ouverts, leur consommé, leur facturé et quatre alertes au plus | **Voir les marchés et achats** |
+| **Marchés et achats** | Le nombre de marchés ouverts, leur consommé, leur facturé, ce qui reste à payer et quatre alertes au plus. Aussi les commandes à recevoir, s’il y en a | **Voir les marchés et achats** |
 
 La place de ces encarts dépend de la méthode :
 
@@ -1410,6 +1445,7 @@ La place de ces encarts dépend de la méthode :
 - Un encart paraît seulement si la méthode du projet suit ce sujet.
 - L’encart des risques ne compte pas les opportunités. Il dit aussi combien de risques n’ont pas de cotation complète.
 - Dans l’encart des marchés, le **consommé** est le plus grand des deux montants : commandé ou facturé.
+- **Factures à payer** compte celles qui ont leur bon à payer, et ce qu’il reste à payer dessus. Celles à vérifier sont comptées à part.
 - **Exporter…** met toutes les alertes dans le fichier, même celles que l’encart n’affiche pas.
 - Dans ce fichier, une ligne payée au-delà de sa commande est notée « Dépassement à expliquer » ou « Dépassement du commandé ».
   La première demande une cause, la seconde non.
@@ -1476,6 +1512,8 @@ Chaque offre est un devis du projet. Il en faut au moins deux.
 3. Cliquez sur **Demander l’accord**. La personne qui décide clique ensuite sur **Donner l’accord**.
 4. Une fois la commande envoyée au fournisseur, cliquez sur **Passer la commande**.
 5. À chaque livraison, cliquez sur **Recevoir une livraison…**. **Tout est arrivé** remplit les quantités ; corrigez-les si besoin.
+   Finissez par **Enregistrer la réception**.
+6. Vous n’attendez plus rien de cette commande ? Ouvrez-la et cliquez sur **Clore**.
 
 **À savoir :**
 
@@ -1507,6 +1545,12 @@ Vous payez en plusieurs fois ? Écrivez la somme payée ce jour-là. La facture 
 montre alors ses paiements et ce qui reste.
 
 La date d’un paiement ne peut pas être à venir. Écrite d’avance dans la fiche, elle ouvre une alerte : la somme compte déjà dans le payé.
+
+**Le montant augmente après le paiement ?** La facture redevient à payer, pour la différence seulement. Redonnez l’accord si l’application le demande, puis cliquez sur **Payer le reste…** :
+le premier paiement garde sa date et sa somme.
+
+**Deux factures ont le même numéro et le même fournisseur ?** Chacune nomme l’autre, et la fenêtre de paiement le rappelle. Annulez celle qui est en trop, ou cliquez sur
+**Ce n’est pas un doublon**.
 
 Si un montant change après l’accord, l’application le signale. Cliquez sur **Redonner l’accord…** si le nouveau montant vous convient.
 
@@ -1565,6 +1609,7 @@ Chaque chiffre a son explication juste dessous.
 | **Montant actuel** | Montant initial + avenants signés |
 | **Part des avenants** | Total des avenants signés, en % du montant initial |
 | **Commandé** et **Facturé** | Total des commandes passées et total des factures du marché, payées ou non |
+| **Commandes pas encore passées** | Total des commandes en préparation ou en attente d’accord. Il ne compte pas dans **Commandé** et ne paraît que s’il y en a |
 | **Reste sous le plafond** | Plafond − le plus grand des deux : commandé ou facturé |
 | **Devis non suivis** | Nombre de devis qu’aucune commande n’a repris |
 
@@ -1588,6 +1633,9 @@ En haut du suivi, la liste **Alertes** réunit celles de tous les marchés. **Ou
 | **Attention** | Une commande est passée ou une facture est reçue alors que le marché n’est pas encore signé |
 | **Attention** | La date de paiement d’une facture est écrite, mais son statut n’a pas suivi, ou cette date est à venir |
 | **Alerte** | L’échéance de paiement d’une facture est passée |
+| **Attention** | Le montant d’une facture a augmenté après son paiement, ou son numéro sert deux fois chez le même fournisseur |
+| **Attention** | Une facture payée est annulée, ou sa commande l’est |
+| **Attention** | L’acompte ou les pénalités dépassent la facture |
 | **Attention** | Une livraison est en retard, une retenue est à rendre, un ancien matériel n’est pas repris, ou un numéro de série sert deux fois |
 | **Attention**, si la méthode le règle | Le plafond ou le préavis approche, le montant ou la part des avenants atteint la limite fixée |
 
@@ -1651,7 +1699,7 @@ condition ». La Méthode par phases l’a déjà.
 ## Analyses du projet
 
 Les analyses vous aident à réfléchir avant de décider : comparer des options, chercher les causes d’un problème, chiffrer un projet. Ouvrez le
-volet **Tableau de bord**, rubrique **Analyses**.
+volet **Tableau de bord**, rubrique **Analyses** (au besoin, sous **Voir … de plus**).
 
 | Analyse | La question à laquelle elle répond |
 |---|---|

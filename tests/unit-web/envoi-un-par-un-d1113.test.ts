@@ -1,7 +1,7 @@
 /** D-1113 : le même message à plusieurs personnes, une par une, contre un pont simulé : adresses séparées, arrêt après deux refus, envoi noté seulement s'il est parti. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { sendEachResult } from '../../src/renderer/components/send-by-mail/SendEach';
-import { previewEach, sendEach, targetsOf, type EachPreview } from '../../src/renderer/components/send-by-mail/send-each';
+import { allTold, nextBatch, previewEach, SEND_EACH_MAX, sendEach, targetsOf, type EachPreview } from '../../src/renderer/components/send-by-mail/send-each';
 
 const world = { sent: [] as string[][], calls: [] as string[], refuse: new Set<string>(), unsure: new Set<string>(), twist: (_to: string): Record<string, unknown> => ({}) };
 /** Message de la forme rendue par le serveur : le texte en base64, seul relu par l'écran. */
@@ -78,5 +78,25 @@ describe('envoi une personne à la fois', () => {
     world.twist = (to) => (to.startsWith('b') ? { to: ['b@exemple.test', 'z@exemple.test'] } : {});
     await expect(prepare('a', 'b')).rejects.toThrow('ne lui est pas adressé');
     expect(world.sent).toEqual([]);
+  });
+  it('les premières personnes qui ont une adresse, au plus cent à la fois, puis les suivantes (D-1501)', () => {
+    const people = [person('sans', ''), { ...person('deja'), note: 'invitation du 12/03/2027' }, ...Array.from({ length: 130 }, (_, i) => person(`p${i}`)), person('meme', 'p0@exemple.test')];
+    const first = nextBatch(people, new Map(), false);
+    // Une adresse commune ne compte qu'une fois.
+    expect(first.size).toBe(SEND_EACH_MAX + 1);
+    expect([first.has('sans'), first.has('deja'), first.has('meme'), first.has('p99'), first.has('p100')]).toEqual([false, false, true, true, false]);
+    const sent = new Map([...first].map((id) => [id, 'envoyé']));
+    const second = nextBatch(people, sent, allTold(people));
+    expect([second.size, second.has('p100'), second.has('deja')]).toEqual([30, true, false]);
+    // Tout le monde est servi : une personne prévenue un autre jour n'est pas proposée pour autant.
+    const all = new Map([...sent, ...[...second].map((id) => [id, 'envoyé'] as const)]);
+    expect([...nextBatch(people, all, allTold(people))]).toEqual([]);
+    // Elle l'est quand la fenêtre s'ouvre sur des personnes déjà prévenues, toutes : c'est une relance.
+    const told = people.filter((p) => 'note' in p);
+    expect([allTold(told), [...nextBatch(told, new Map(), allTold(told))]]).toEqual([true, ['deja']]);
+    // Une personne sans adresse reste à prévenir : compléter la sienne ne relance pas les autres.
+    expect(allTold(people.filter((p) => 'note' in p || p.id === 'sans'))).toBe(false);
+    // Décochées exprès, elles ne reviennent pas à l'envoi suivant.
+    expect(nextBatch(people, sent, false, new Set(['p100', 'p101'])).size).toBe(28);
   });
 });

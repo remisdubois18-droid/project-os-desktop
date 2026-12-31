@@ -1,19 +1,22 @@
 /** Éléments communs de l'interface du portefeuille : liens vers le projet source, table des dépendances. */
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { codedRef, lineRef } from '../../../core/domain/qualified-ref';
 import type { DependencyEdge, DependencyEnd } from '../../../core/contracts/api/portfolio';
 import { REPLACEMENT_END_LABEL } from '../../../core/portfolio/dependencies';
+import type { SortColumns } from '../../../core/domain/table-sort';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { useNavigation } from '../../shell/navigation';
 import { Sign } from '../../components/icons';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
+import { useRowMenu, type RowMenu } from '../../components/RowMenu';
 import { MoreButton, useSlices } from '../../components/slices';
 
 export const todayIso = (): string => toIsoDate(new Date());
 
 /** Ouvre le projet source sur l'onglet indiqué (`cockpit`, `phases`, `history`, `tab:<clé>`…). */
-export function useOpenProject(): (projectId: string, tab: string) => void {
+export function useOpenProject(): (projectId: string, tab: string, anchor?: string) => void {
   const nav = useNavigation();
-  return (projectId, tab) => nav.navigate({ kind: 'project', projectId, tab });
+  return (projectId, tab, anchor) => nav.navigate({ kind: 'project', projectId, tab, ...(anchor ? { anchor } : {}) });
 }
 
 /** Nom d'un projet dans une vue du portefeuille : le code en gris, puis le nom. Le tiret, caché à l'œil, reste lu : « INTRA — Refonte… ». */
@@ -32,10 +35,10 @@ export function ProjectName({ code, name }: { code: string | null; name: string 
 }
 
 /** Valeur cliquable qui remonte au projet source. */
-export function SourceLink({ projectId, tab, label, title, children, testId }: { projectId: string; tab: string; label: string; title?: string | undefined; children: ReactNode; testId?: string }) {
+export function SourceLink({ projectId, tab, anchor, label, title, children, testId }: { projectId: string; tab: string; /** Endroit à montrer dans la rubrique. */ anchor?: string; label: string; title?: string | undefined; children: ReactNode; testId?: string }) {
   const open = useOpenProject();
   return (
-    <button type="button" className="link-button portfolio-link" aria-label={label} title={title ?? label} data-portfolio-link={testId} onClick={() => open(projectId, tab)}>
+    <button type="button" className="link-button portfolio-link" aria-label={label} title={title ?? label} data-portfolio-link={testId} onClick={() => open(projectId, tab, anchor)}>
       {children}
     </button>
   );
@@ -66,8 +69,9 @@ export function endRefAlone(end: Pick<DependencyEnd, 'ref' | 'projectId' | 'proj
   return end.projectId === currentProjectId ? end.ref : lineRef(end, end.ref);
 }
 
-function EndCell({ end, currentProjectId, onItem }: { end: DependencyEnd; currentProjectId: string | null; onItem?: ((id: string) => void) | undefined }) {
+function EndCell({ end, currentProjectId, onItem, menu }: { end: DependencyEnd; menu: RowMenu; currentProjectId: string | null; onItem?: ((id: string) => void) | undefined }) {
   const open = useOpenProject();
+  const nav = useNavigation();
   // Extrémité de remplacement : l'objet lié n'est pas dans cet espace (projet reçu par fichier, lien vers un autre projet) —
   // référence, titre, état, « supprimé » affichés, **non ouvrable** ; jamais de nom ni de statut de projet, de type ni de dates.
   if (end.nature === 'replacement') {
@@ -85,9 +89,19 @@ function EndCell({ end, currentProjectId, onItem }: { end: DependencyEnd; curren
     );
   }
   const here = end.projectId === currentProjectId;
-  const dates = [end.start ? `début ${formatDateFr(end.start)}` : null, end.due ? `échéance ${formatDateFr(end.due)}` : null].filter(Boolean).join(', ');
+  const dates = [end.start ? `début ${formatDateFr(end.start)}` : null, end.due ? `${end.fromSubItems ? 'fin' : 'échéance'} ${formatDateFr(end.due)}` : null].filter(Boolean).join(', ');
+  // Élément du projet ouvert : le menu commun, posé par l'onglet. Celui d'un autre projet s'ouvre et se copie seulement.
+  const carrier = here
+    ? { 'data-item-id': end.itemId }
+    : {
+        onContextMenu: menu.on(end.ref, (copyLink) => [
+          ...(end.deleted ? [] : [{ key: 'open', label: 'Ouvrir la fiche', onSelect: () => nav.navigate({ kind: 'project', projectId: end.projectId, itemId: end.itemId }) }]),
+          ...(copyLink && !end.deleted ? [{ key: 'link', label: 'Copier le lien', onSelect: () => copyLink(end.projectId, end.itemId, end.ref) }] : []),
+          { key: 'project', label: 'Ouvrir les dépendances de son projet', onSelect: () => open(end.projectId, 'tab:dependencies') },
+        ]),
+      };
   return (
-    <div className="portfolio-end">
+    <div className="portfolio-end" {...carrier}>
       <button
         type="button"
         className="link-button"
@@ -108,6 +122,13 @@ function EndCell({ end, currentProjectId, onItem }: { end: DependencyEnd; curren
   );
 }
 
+/** Rangés comme ils sont écrits. « Conflits » : une ligne sans conflit reste à la fin. */
+const dependencySorts = (currentProjectId: string | null): SortColumns<DependencyEdge> => ({
+  waiting: { value: (e) => endRef(e.downstream, currentProjectId) },
+  awaited: { value: (e) => endRef(e.upstream, currentProjectId) },
+  conflicts: { value: (e) => e.conflicts.length || null, first: -1 },
+});
+
 /** Table des dépendances : aval « dépend de » amont, avec les conflits expliqués. */
 export function DependencyTable({
   edges,
@@ -126,16 +147,21 @@ export function DependencyTable({
 }) {
   // Des milliers de dépendances bloquaient l'écran : elles s'affichent par tranches, comme les autres longues listes.
   const slices = useSlices();
-  const shown = edges.slice(0, slices.limitOf(testId));
+  const columns = useMemo(() => dependencySorts(currentProjectId), [currentProjectId]);
+  const sort = useTableSort(`dependencies ${testId} ${currentProjectId ?? ''}`, edges, columns);
+  const menu = useRowMenu();
+  const shown = sort.rows.slice(0, slices.limitOf(testId));
   return (
-    <div className="table-wrap">
+    <>
+    {menu.menu}
+    <div className="table-wrap" data-item-menu="">
       <table className="table portfolio-deps" data-portfolio={testId}>
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr>
-            <th scope="col">Élément qui attend</th>
-            <th scope="col">Élément attendu</th>
-            <th scope="col">Conflits</th>
+            <SortTh by={sort} id="waiting">Élément qui attend</SortTh>
+            <SortTh by={sort} id="awaited">Élément attendu</SortTh>
+            <SortTh by={sort} id="conflicts">Conflits</SortTh>
             {actions && <th scope="col">Actions</th>}
           </tr>
         </thead>
@@ -143,10 +169,10 @@ export function DependencyTable({
           {shown.map((e) => (
             <tr key={e.linkId} data-link={e.linkId} data-dependency={`${e.downstream.ref}->${e.upstream.ref}`} className={e.conflicts.length ? 'portfolio-conflict-row' : ''}>
               <td>
-                <EndCell end={e.downstream} currentProjectId={currentProjectId} onItem={onItem} />
+                <EndCell end={e.downstream} currentProjectId={currentProjectId} onItem={onItem} menu={menu} />
               </td>
               <td>
-                <EndCell end={e.upstream} currentProjectId={currentProjectId} onItem={onItem} />
+                <EndCell end={e.upstream} currentProjectId={currentProjectId} onItem={onItem} menu={menu} />
                 {e.crossProject && <span className="portfolio-flag">entre projets</span>}
               </td>
               <td>
@@ -176,6 +202,7 @@ export function DependencyTable({
         </tbody>
       </table>
     </div>
+    </>
   );
 }
 

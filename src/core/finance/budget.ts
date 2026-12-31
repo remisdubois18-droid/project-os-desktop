@@ -12,6 +12,7 @@ import type {
   BudgetGroup,
   BudgetLine,
   BudgetMeasure,
+  BudgetRemark,
   BudgetSummary,
   BudgetTransfers,
   BudgetTypeConfig,
@@ -64,6 +65,15 @@ function looseText(loose: readonly { amount: number }[]): string {
   if (credits === 0) return plural(bills, 'facture payée n’est rattachée', 'factures payées ne sont rattachées');
   if (bills === 0) return plural(credits, 'avoir réglé n’est rattaché', 'avoirs réglés ne sont rattachés');
   return `${plural(bills, 'facture payée', 'factures payées')} et ${plural(credits, 'avoir réglé', 'avoirs réglés')} ne sont rattachés`;
+}
+
+/** D-1460 : commandes passées et factures à payer que le budget ne voit pas. */
+function openText(open: readonly { kind: 'order' | 'invoice'; amount: number }[], money: (n: number) => string): string {
+  const orders = open.filter((x) => x.kind === 'order').length;
+  const bills = open.length - orders;
+  const sum = money(open.reduce((n, x) => roundAmount(n + x.amount), 0));
+  const who = [...(orders > 0 ? [plural(orders, 'commande', 'commandes')] : []), ...(bills > 0 ? [plural(bills, 'facture à payer', 'factures à payer')] : [])].join(' et ');
+  return `${who} ${open.length === 1 ? 'n’est rattachée' : 'ne sont rattachées'} à aucune ligne du budget : il y reste ${sum} à payer.`;
 }
 
 function emptySummary(state: FinanceConfigState, config: BudgetConfig | undefined): BudgetSummary {
@@ -451,18 +461,28 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
     const paidKind = paidOverrunAlertKind(l.paidOverrun);
     if (l.paidOverrun && paidKind) alerts.push({ level: 'warning', itemId: l.id, kind: paidKind, message: paidOverrunMessage(l, l.paidOverrun, money) });
   }
-  // D-1219 : de l'argent payé qui manque au budget se voit ici, pas seulement en comparant avec les achats.
-  const loose = counted.length > 0 ? (extra?.unattachedPaid ?? []) : [];
-  if (loose.length > 0) {
-    const sum = loose.reduce((n, x) => roundAmount(n + x.amount), 0);
-    alerts.push({
-      level: 'warning',
-      itemId: null,
-      kind: 'unattached',
-      itemIds: loose.map((x) => x.itemId),
-      message: `${looseText(loose)} à aucune ligne du budget : ${money(sum)} ne comptent pas dans le payé.`,
-    });
+  // D-1219, D-1456 : de l'argent payé qui manque au budget se voit ici, pas seulement en comparant avec les achats.
+  const outside: BudgetAlert[] = [];
+  const left = (kind: BudgetAlert['kind'], itemId: string | null, rows: readonly { itemId: string; amount: number }[], what: string) => {
+    const sum = rows.reduce((n, x) => roundAmount(n + x.amount), 0);
+    if (rows.length > 0) outside.push({ level: 'warning', itemId, kind, itemIds: [...new Set(rows.map((x) => x.itemId))], message: `${what} : ${money(sum)} ne comptent pas dans le payé.` });
+  };
+  for (const l of lines) {
+    // Un montant saisi sur la ligne s'annule avec elle ; une facture payée, elle, a bien été payée.
+    if (!l.excluded || !l.linked?.counted?.paid || cents(l.actual) === 0) continue;
+    const paid = l.linked.sources.filter((x) => x.kind === 'invoice' && x.paidDate).map((x) => ({ itemId: x.itemId, amount: x.amount ?? 0 }));
+    left('paid_line_cancelled', l.id, paid, `${l.ref} « ${l.title} » est annulée, mais ${plural(new Set(paid.map((x) => x.itemId)).size, 'facture liée est payée', 'factures liées sont payées')}`);
   }
+  const loose = extra?.unattachedPaid ?? [];
+  const cancelled = loose.filter((x) => x.cancelled);
+  const apart = loose.filter((x) => !x.cancelled);
+  left('unattached', null, apart, `${looseText(apart)} à aucune ligne du budget`);
+  left('paid_cancelled', null, cancelled, plural(cancelled.length, 'facture annulée a déjà un paiement', 'factures annulées ont déjà des paiements'));
+  // Un budget sans ligne ni enveloppe ne sert pas encore : la même phrase s'y lit, sans alerte.
+  const used = lines.length > 0 || (envelope?.value ?? null) !== null;
+  if (used) alerts.push(...outside);
+  const open = extra?.unattachedOpen ?? [];
+  const remarks: BudgetRemark[] = used ? (open.length > 0 ? [{ message: openText(open, money), itemIds: open.map((x) => x.itemId) }] : []) : outside.map((a) => ({ message: a.message, itemIds: a.itemIds! }));
 
   /* Réserve pour imprévus (D-571). */
   const reserveLines = counted.filter((l) => l.reserve);
@@ -536,6 +556,7 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
     byCategory,
     byState,
     alerts,
+    ...(remarks.length > 0 ? { remarks } : {}),
     explanations,
     types: cfgs.map((c) => ({ typeKey: c.typeKey, label: findType(def, c.typeKey)!.label })),
     ...(transfers ? { transfers } : {}),

@@ -5,15 +5,16 @@
 // V1 sans travail en équipe, D-313.) Écrit ensuite `dist/THIRD_PARTY_NOTICES.txt`, les avis de licence des paquets regroupés (revue Q23-4).
 import { build } from 'esbuild';
 import { build as viteBuild } from 'vite';
-import { copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createBundleNet } from './bundle-net.mjs';
 import { COMPONENTS_FILE, NOTICES_FILE, SCAN_FILES, componentsList, nativeNotices } from './composants-livres.mjs';
+import { undeclaredContents } from './contenus-paquets.mjs';
 import { noticesText, shippedClosure } from './licences-lib.mjs';
 import { oneManifestPins } from './one-manifest-pins.mjs';
 import { PINS_FILE, sourcePins } from './empreintes-composants.mjs';
 import { prepareSheetjs } from './sheetjs/prepare.mjs';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { buildStamp, stampDefines } from './build-stamp.mjs';
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
@@ -126,6 +127,13 @@ await build({ ...common, entryPoints: ['src/main/node-entry.ts'], outfile: 'dist
 await viteBuild({ configFile: 'vite.config.mts', logLevel: 'warn', plugins: [net.vitePlugin] });
 // Petite fenêtre d'ajout, à part : assemblée avec l'interface, elle en changerait l'ordre des feuilles de style (D-327).
 await viteBuild({ configFile: 'vite.config.mts', mode: 'quick-add', logLevel: 'warn', plugins: [net.vitePlugin] });
+// Logiciels contenus dans un paquet déjà assemblé (D-1520) : lus dans les cartes de sources, que l'installateur n'emporte pas.
+const sourcesOf = (map) => JSON.parse(readFileSync(map, 'utf8')).sources.map((source) => ({ source, map }));
+const written = readdirSync('dist', { recursive: true }).map(String).filter((f) => f.endsWith('.map')).flatMap((f) => sourcesOf(resolve('dist', f)));
+// La carte d'un fichier de paquet, quand le paquet la livre, dit ce qu'il contient déjà.
+const inPackages = new Set(written.filter((x) => x.source.includes('node_modules/')).map((x) => `${resolve(dirname(x.map), x.source)}.map`));
+const sources = [...written, ...[...inPackages].filter((f) => existsSync(f)).flatMap(sourcesOf)].map((x) => x.source);
+for (const mark of undeclaredContents(sources, [...net.bundled.values()].map((e) => e.name))) net.problems.add(`logiciel contenu dans un paquet, sans licence déclarée (scripts/contenus-paquets.mjs) : ${mark}`);
 if (net.problems.size) {
   rmSync('dist', { recursive: true, force: true });
   console.error(`Contrôle après regroupement : ${net.problems.size} écart(s)\n- ${[...net.problems].join('\n- ')}`);

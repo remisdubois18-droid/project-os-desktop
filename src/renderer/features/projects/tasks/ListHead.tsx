@@ -9,6 +9,7 @@ import { moveTo } from '../../../../core/ui/drag-order';
 import { clickSort, type ColumnSort } from '../../../../core/domain/list-levels';
 import { useSortDrag, type SortItem } from '../../../components/sort/use-sort-drag';
 import { Sign } from '../../../components/icons';
+import '../../../components/table-sort/table-sort.css';
 import './list-head.css';
 
 type Widths = Readonly<Record<string, number>>;
@@ -140,7 +141,7 @@ export function useListHead({ columns, sorts, onSort, onColumns, widths, onWidth
             const sorted = sorts[rank];
             const handle = onColumns ? drag.handle(itemOf(key)) : null;
             return (
-              <th key={key} scope="col" aria-sort={rank === 0 ? (sorted!.dir === 1 ? 'ascending' : 'descending') : 'none'} {...(onColumns ? drag.itemProps(key) : {})}>
+              <th key={key} scope="col" className={key === 'title' && !fixed ? 'col-title' : undefined} aria-sort={rank === 0 ? (sorted!.dir === 1 ? 'ascending' : 'descending') : 'none'} {...(onColumns ? drag.itemProps(key) : {})}>
                 {at === 0 && lead}
                 <button
                   type="button"

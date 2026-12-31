@@ -82,11 +82,15 @@ describe('Langue notée par Word : le paragraphe reste modifiable', () => {
   it('titre, intertitre et champ : langue réécrite après la mise en forme (ordre du schéma)', () => {
     const title = `<w:p><w:pPr><w:spacing w:after="240"/><w:rPr>${EN}</w:rPr></w:pPr>${run('Kick-off', `<w:b/><w:sz w:val="32"/>${EN}`)}</w:p>`;
     expect(kinds(title)).toEqual(['title']);
-    expect(save(title, [{ kind: 'title', text: 'Kick-off', from: 0 }])).toBe(title);
-    expect(save(title, [{ kind: 'title', text: 'Kick-off meeting', from: 0 }])).toBe(title.replace('Kick-off', 'Kick-off meeting'));
+    // D-1515 : la réécriture pose le niveau de plan du titre, entre l'espacement et la marque de paragraphe ; ensuite rien ne bouge plus.
+    const real = (xml: string, level: number) => xml.replace(/(<w:spacing[^>]*\/>)/, `$1<w:outlineLvl w:val="${level}"/>`);
+    expect(save(title, [{ kind: 'title', text: 'Kick-off', from: 0 }])).toBe(real(title, 0));
+    expect(kinds(real(title, 0))).toEqual(['title']);
+    expect(save(real(title, 0), [{ kind: 'title', text: 'Kick-off', from: 0 }])).toBe(real(title, 0));
+    expect(save(title, [{ kind: 'title', text: 'Kick-off meeting', from: 0 }])).toBe(real(title, 0).replace('Kick-off', 'Kick-off meeting'));
     const heading = `<w:p><w:pPr><w:spacing w:before="240" w:after="120"/></w:pPr>${run('Risks', `<w:b/><w:sz w:val="26"/>${EN}`)}</w:p>`;
     expect(kinds(heading)).toEqual(['heading']);
-    expect(save(heading, [{ kind: 'heading', text: 'Main risks', from: 0 }])).toBe(heading.replace('Risks', 'Main risks'));
+    expect(save(heading, [{ kind: 'heading', text: 'Main risks', from: 0 }])).toBe(real(heading, 1).replace('Risks', 'Main risks'));
     const field = `<w:p>${run('Owner : ', `<w:b/>${EN}`)}${run('Claire', EN)}</w:p>`;
     expect(nativeApiBlocks(read(field).body)[0]).toMatchObject({ kind: 'field', label: 'Owner', text: 'Claire' });
     expect(save(field, [{ kind: 'field', label: 'Owner', text: 'Marie Martin', from: 0 }])).toBe(field.replace('Claire', 'Marie Martin'));

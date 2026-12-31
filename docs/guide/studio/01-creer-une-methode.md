@@ -21,7 +21,7 @@ Rien n’est publié à ce stade. La fenêtre d’essai est décrite à la page 
 
 | Page | Ce que vous y mettez |
 |---|---|
-| **Nom de la méthode** | Le nom et, si vous voulez, les projets auxquels elle s’applique. |
+| **Nom de la méthode** | Le nom, ce que vos projets suivent en plus des actions (risques, réunions, budget…) et, si vous voulez, les projets auxquels elle s’applique. |
 | **Les étapes** | Vos étapes dans l’ordre, une par ligne. Un aperçu les montre. |
 | **Les validations** | Les étapes qui se terminent par une décision. Cochez-les : un nom est proposé pour la décision. |
 | **Les documents attendus** | Chaque document, son étape et la case **Obligatoire**. |

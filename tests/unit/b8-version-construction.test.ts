@@ -146,6 +146,11 @@ describe('état du dépôt', () => {
     expect(hasChangelogEntry(readFileSync(resolve(CHANGELOG), 'utf8'), pkg.version)).toBe(true);
     expect(DISTRIBUTED_VERSIONS).not.toContain(pkg.version);
   });
+  it('chaque version d’avant est déclarée remise : son numéro ne sert pas deux fois (D-1454)', () => {
+    const titles = [...readFileSync(resolve(CHANGELOG), 'utf8').matchAll(/^## (\d+\.\d+\.\d+)/gm)].map((m) => m[1]!);
+    expect(titles[0]).toBe(pkg.version);
+    expect(titles.slice(1).filter((v) => !DISTRIBUTED_VERSIONS.includes(v)), 'à ajouter à scripts/distributed-versions.mjs').toEqual([]);
+  });
   it('dist:win et dist:win:complet : contrôle avant, étiquette après une construction acceptée', () => {
     for (const s of ['dist:win', 'dist:win:complet']) {
       const steps = (pkg.scripts[s] ?? '').split(' && ');

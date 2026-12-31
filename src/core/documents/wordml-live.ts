@@ -6,7 +6,7 @@
  */
 import { shareWidths } from './column-widths';
 import { LIVE_LIMITS, liveSourceSchema, type LiveBody, type LiveChart, type LiveData, type LiveSource } from '../contracts/api/documents-live';
-import { dimLabel } from '../contracts/report-widget';
+import { placeLabel } from '../contracts/report-widget';
 import { unitText } from '../portfolio/chart-look';
 import { liveChartSize, liveChartXml, readLiveChart } from './live-chart';
 import { textRuns } from './wordml-build';
@@ -76,7 +76,7 @@ const STAMP = /^Données du projet au (\d\d)\/(\d\d)\/(\d{4}) à (\d\d) h (\d\d)
 export function liveChartTable(c: LiveChart): { columns: string[]; rows: string[][] } {
   return { columns: [c.header, ...c.series.map((s) => s.label)], rows: c.names.map((n, i) => [n, ...c.series.map((s) => unitText(s.values[i], c.unit, c.currency))]) };
 }
-export const liveChartHeader = (source: LiveSource | null): string => (source?.kind === 'chart' && source.chart.group ? dimLabel(source.chart.group, source.chart.fields) : 'Valeur');
+export const liveChartHeader = (source: LiveSource | null): string => (source?.kind === 'chart' && source.chart.group ? placeLabel(source.chart.group, source.chart) : 'Valeur');
 
 /* ------------------------------------------------------------------ Écriture */
 

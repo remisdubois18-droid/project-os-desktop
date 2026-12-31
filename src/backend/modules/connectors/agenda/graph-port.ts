@@ -13,7 +13,7 @@
  */
 import { PosError } from '../../../../core/contracts/errors';
 import { civilOf, isDay, momentInstant, touches } from '../../../../core/connectors/agenda/moments';
-import { AgendaConflictError, AgendaExistsError, AgendaUnknownOutcomeError, AgendaUnreadError, UNREAD_DATES, UNREAD_NO_ID, type AgendaCalendar, type AgendaDraft, type AgendaEvent, type AgendaMoment, type AgendaPort, type AgendaWritten } from '../../../../core/connectors/agenda/port';
+import { AgendaConflictError, AgendaExistsError, AgendaRefusedError, AgendaUnknownOutcomeError, AgendaUnreadError, UNREAD_DATES, UNREAD_NO_ID, type AgendaCalendar, type AgendaDraft, type AgendaEvent, type AgendaMoment, type AgendaPort, type AgendaWritten } from '../../../../core/connectors/agenda/port';
 import { isKnownTimeZone } from '../../../../core/connectors/ics';
 import { ianaZone } from '../../../../core/connectors/agenda/ics-resource';
 import { addDays } from '../../../../core/domain/dates';
@@ -45,14 +45,14 @@ export function graphAgendaPort(p: { exchange: GraphExchange; stationZone: strin
       throw e;
     }
     if (missing && (r.status === 404 || r.status === 410)) return null;
-    if (r.status !== 200) throw graphProblem(r.res, what, r.secrets);
+    if (r.status !== 200) throw AgendaRefusedError.of(graphProblem(r.res, what, r.secrets));
     return graphJson(r.res);
   };
   const readAll = async (first: string, what: string): Promise<unknown[]> => {
     const out: unknown[] = [];
     let target: string | null = first;
     for (let page = 0; target; page++) {
-      if (page >= MAX_PAGES) throw new PosError('VALIDATION', 'Trop d’événements dans cette période : réduisez-la dans les réglages de la connexion. Rien n’a été modifié.');
+      if (page >= MAX_PAGES) throw new AgendaRefusedError('VALIDATION', 'Trop d’événements dans cette période : réduisez-la dans les réglages de la connexion. Rien n’a été modifié.');
       const body: Record<string, unknown> = (await read(target, what))!;
       if (!Array.isArray(body.value)) throw new PosError('CONFLICT', `${what} : réponse inattendue de Microsoft Graph. Rien n’a été modifié.`);
       out.push(...body.value);

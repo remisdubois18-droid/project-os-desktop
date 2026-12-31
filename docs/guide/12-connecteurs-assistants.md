@@ -22,8 +22,8 @@ Un fichier et un outil sont décrits ci-dessous, les autres plus loin dans ce ch
 
 ![Page Connecteurs : ce qu’on peut relier, et le début d’un nouvel agenda](images/img-connecteurs.webp)
 
-Une fois un projet relié à un fichier, à un outil ou à un agenda, ouvrez son volet **Fiche projet**, rubrique **Connecteurs**. Vous y
-lancez un échange et y lisez son historique.
+Une fois un projet relié à un fichier, à un outil ou à un agenda, ouvrez son volet **Fiche projet**, rubrique **Connecteurs**,
+au besoin sous **Voir … de plus**. Vous y lancez un échange et y lisez son historique.
 
 Microsoft Project Server, Notion, ClickUp et monday n’ont pas de connexion directe. Exportez un fichier depuis ces outils, puis
 importez-le (voir le [chapitre 10](10-import.md)).
@@ -122,6 +122,8 @@ Le tableau s’ouvre seul quand une connexion demande un geste.
 - **Connexions à reconnecter**, dans **Rappels** : le mot de passe ou le jeton est refusé. Project OS ne le redonne plus tout seul, pour
   ne pas bloquer votre compte. Saisissez le nouveau : la surveillance reprend, et ce qui a changé entre-temps est annoncé. **Ne plus surveiller**
   écarte l’avis.
+- **Un agenda surveillé qui ne se lit plus** est annoncé au même endroit, avec ce qu’il faut faire. Il a pu être supprimé, ne plus être
+  partagé, ou contenir trop d’événements. Project OS continue d’essayer : l’avis disparaît dès que l’agenda se lit de nouveau.
 
 Quand un élément ne peut pas être lu, il est nommé avec la raison et les autres sont lus quand même.
 
@@ -464,6 +466,8 @@ Si la requête est refusée, vérifiez ces règles :
 
 Reprenez les cartes d’un tableau Trello.
 
+Pour reprendre une seule fois un tableau entier, sans clé ni jeton, un fichier suffit : voir le [chapitre 10](10-import.md).
+
 - **Votre clé et votre jeton** : ils se créent sur la page d’administration de vos « Power-Ups » Trello. Un jeton en lecture suffit.
 - **Adresse** : `https://api.trello.com`.
 - **Tableau** : l’identifiant qui figure dans son adresse, `https://trello.com/b/IDENTIFIANT/nom-du-tableau`.
@@ -566,13 +570,13 @@ Vous envoyez un compte rendu publié depuis l’écran de la réunion, par la me
 3. Allez à **Envoyer le compte rendu (messagerie du projet)**. Si le projet a plusieurs comptes, choisissez le bon dans **Envoyer par**.
 4. Cliquez sur **Ajouter les participants**. Les adresses connues s’ajoutent aux destinataires, et l’écran nomme les participants
    sans adresse.
-5. Vérifiez l’**Objet**, le **Texte**, le **Compte rendu à joindre** et le **Format de la pièce jointe** (Word ou page web).
+5. Vérifiez l’**Objet**, le **Texte**, le **Compte rendu à joindre** et le **Format de la pièce jointe** (Word, PDF ou page web).
 6. Cliquez sur **Voir le message exact**, cochez l’accord, puis **Envoyer**.
 
 **À savoir :**
 
 - Ce cadre paraît si une messagerie du projet a un serveur d’envoi et, s’il en faut un, son mot de passe.
-- La pièce jointe pèse 2 Mo au plus. Le PDF n’est pas proposé.
+- La pièce jointe pèse 2 Mo au plus.
 - Si vous venez de publier une version, cliquez sur **Relire les versions publiées**.
 - Si le compte rendu est publié de nouveau après l’aperçu, l’envoi est refusé : refaites l’aperçu.
 - Une réunion annulée ne propose aucun envoi de compte rendu.
@@ -798,8 +802,9 @@ Une IA installée sur votre poste est gratuite et garde vos données chez vous. 
 - La mesure envoie un texte inventé, pas votre projet. Fermez les gros logiciels avant : un poste occupé fausse le résultat.
 - Si l’écran dit que le **contexte** est trop petit, agrandissez-le dans le logiciel. C’est la longueur de texte que l’IA lit d’un coup.
 - Un petit modèle convient aux questions simples. Relisez ses réponses de près.
-- Un modèle d’Ollama dont le nom finit par « cloud » s’exécute sur les serveurs d’Ollama. L’écran le traite comme une IA en ligne : il le dit,
-  redemande votre accord et masque les noms.
+- Certains modèles d’Ollama s’exécutent sur ses serveurs, même enregistrés chez vous sous un autre nom. L’écran les traite comme une IA en
+  ligne : il le dit, redemande votre accord et masque les noms.
+- Un autre logiciel de votre poste peut aussi envoyer vos textes ailleurs sans le dire. Dans le doute, demandez à votre service informatique.
 
 ### Choisir ce qui peut partir et activer
 
@@ -844,7 +849,7 @@ redemande aussi.
 
 ### Protéger un projet sensible
 
-Ouvrez la **Fiche projet**, puis la carte **Ce que l’IA peut recevoir**. Chaque choix est enregistré aussitôt.
+Ouvrez la **Fiche projet**. En bas, dépliez **Autres réglages du projet**, puis allez à la carte **Ce que l’IA peut recevoir**. Chaque choix est enregistré aussitôt.
 
 - **Interdire ce projet aux IA en ligne** : l’assistant, la transcription en ligne, Claude et ChatGPT n’en reçoivent plus rien.
   Une IA installée sur ce poste reste possible. Ce qui est déjà parti n’est pas rappelé.
@@ -970,18 +975,32 @@ Votre projet ne change pas.
 - 50 changements au plus par jour et par projet.
 - Claude lit mais dit qu’il ne peut pas proposer, relier ou remplir un champ : enregistrez de nouveau le fichier pour Claude et réinstallez-le.
 
-## Assistant « Réunion — actions »
+## Tirer des actions d’un texte, d’un fichier Word ou PDF
 
-Cet assistant lit un compte rendu et propose les actions à créer. Il relève aussi les décisions, les réserves et les questions ouvertes.
-Il se trouve dans la rubrique **Assistant IA** du projet, volet **Fiche projet**. Cette rubrique paraît quand un assistant est activé.
+L’assistant « Réunion — actions » lit un texte et propose les actions à créer. Il relève aussi les décisions, les réserves et les questions
+ouvertes. Tout texte convient : compte rendu, courriel, courrier, notes de visite.
+Il se trouve dans la rubrique **Assistant IA** du projet, volet **Fiche projet**, sous **Tirer des actions d’un texte**, au besoin sous **Voir … de plus**. Cette rubrique existe quand un
+assistant est activé.
 
 1. Au besoin, choisissez une **Réunion source (facultatif)** : ses notes générales remplissent le texte s’il est vide.
-2. Collez ou relisez le **Compte rendu (texte envoyé)**.
+2. Dans **Texte à lire par l’IA**, collez un texte. Ou glissez-y un fichier Word, PDF ou un courriel : son texte remplit la case.
+   Le lien **choisissez-le sur l’ordinateur…** fait la même chose sans glisser. Relisez, et retirez ce qui ne doit pas partir.
 3. Cliquez sur **Voir les données envoyées** : l’aperçu montre la destination et le contenu exact.
 4. Cliquez sur **Envoyer à …**. La réponse devient des propositions, et rien n’est encore créé.
 5. Sur chaque proposition, choisissez **Accepter** ou **Rejeter**. S’il manque un champ obligatoire, remplissez-le d’abord sur la carte.
 
 ![Propositions tirées d’un compte rendu, à accepter ou à rejeter](images/img-ia-propositions.webp)
+
+**À savoir, pour un fichier :**
+
+- Reprendre un fichier n’envoie rien et ne le range pas dans le projet. Seul le texte de la case part, après votre accord.
+- Formats lus : Word (.docx), PDF, LibreOffice (.odt), .rtf, PowerPoint, texte simple et courriel (.eml, .msg). Un ancien fichier Word (.doc)
+  s’enregistre d’abord en .docx. Un classeur Excel ne se lit pas ici.
+- Un PDF scanné est une image : il n’y a pas de texte à reprendre. Un fichier protégé par un mot de passe ne se lit pas non plus.
+- D’un Word, seul le corps est repris : ni en-tête, ni pied de page, ni note, ni commentaire. Une ligne de tableau reste sur une
+  ligne, sauf si une de ses cases en contient plusieurs.
+- Un seul fichier à la fois. S’il remplace un texte, **Remettre le texte d’avant** le rend.
+- Au-delà de 200 000 caractères (20 000 pour un courriel), seul le début est repris, et l’écran le dit.
 
 **À savoir :**
 
@@ -1004,9 +1023,9 @@ Chaque assistant a son usage et son propre accord. Tous sont facultatifs.
 
 | Assistant | Ce qu’il fait | Où le trouver |
 |---|---|---|
-| **Projet — questions et point** | Répond sur un projet, propose des changements | Rubrique **Assistant IA** du projet, dans le volet **Fiche projet** |
+| **Projet — questions et point** | Répond sur un projet, propose des changements | Rubrique **Assistant IA** du projet, dans le volet **Fiche projet**, au besoin sous **Voir … de plus** |
 | **Tous les projets — questions** | Répond sur l’ensemble de vos projets en cours | **Assistant IA**, dans **Ma journée**, choix **Tous mes projets** |
-| **Réunion — actions** | Tire les actions d’un compte rendu | Rubrique **Assistant IA** du projet |
+| **Réunion — actions** | Tire les actions d’un texte, d’un fichier Word ou PDF | Rubrique **Assistant IA** du projet |
 | **Réunion — résumé** | Rédige un résumé de la transcription | Compte rendu d’une réunion |
 | **Administration — configuration** | Répond sur vos méthodes publiées, propose une formule | **Services d’IA**, et l’éditeur de méthode |
 
@@ -1221,6 +1240,8 @@ Pour « Administration » et « Réunion — actions », lisez **Contenu exact d
 - Ce que ce poste ne reconnaît pas part tel quel. Le remplacement réduit ce qui part, sans garantir qu’aucun nom ne parte.
 - Un nom est reconnu en entier, ou par un seul de ses mots si ce mot a quatre lettres ou plus.
 - Le nom entier d’une personne garde la même étiquette, avec toutes ses écritures de la **Liste des personnes**. Un mot seul a la sienne.
+- Dans votre question, un prénom ou un nom seul désigne la personne connue qui le porte, si elle est seule à le porter. Écrivez-le avec sa
+  majuscule. Dans tous les autres cas, l’aperçu et la réponse le disent : écrivez le nom entier.
 - Un mot courant qui est aussi un nom connu peut être remplacé, comme « Petit ». Il revient tel qu’il était écrit.
 - Les références, comme « A-12 », et les dates ordinaires partent telles quelles.
 - Le lien entre étiquettes et vrais noms reste en mémoire le temps de la demande. Il n’est ni envoyé, ni enregistré.
@@ -1315,6 +1336,7 @@ Dans un brouillon de méthode, l’assistant écrit la formule d’un champ calc
 - **OpenAI**, par clé ou par compte ChatGPT : la demande porte le paramètre « store: false », dont l’effet est non vérifié.
   Il ne change pas la conservation ordinaire du service et n’est pas une garantie.
 - **Anthropic** : la conservation se règle avec le fournisseur, pour toute l’organisation. Aucun réglage ne part avec la demande.
+- **xAI** : n’envoyez pas de données personnelles sans l’option « zéro conservation » de ce service. La page **Services d’IA** le rappelle.
 - **Les autres services** : aucune demande de ce genre ne part, et l’aperçu le dit.
 
 Un service en ligne peut donc garder vos textes : lisez ses conditions avant de le choisir.
@@ -1533,7 +1555,7 @@ Un canal peut annoncer tout seul les changements de vos éléments. C’est coup
 
 1. Dans **Connecteurs**, sur la carte du canal, cliquez sur **Prévenir automatiquement…**.
 2. Choisissez les changements à annoncer et les éléments à suivre.
-3. Relisez la destination, les informations envoyées et l’exemple.
+3. Cliquez sur **Voir un exemple**, puis relisez la destination, les informations envoyées et l’exemple.
 4. Cochez votre accord, puis cliquez sur **Activer les avis**.
 
 Les changements sont réunis. Un message part 2 minutes après votre dernier geste, 10 minutes au plus après le premier.
@@ -1546,6 +1568,8 @@ Les changements sont réunis. Un message part 2 minutes après votre dernier ges
 - **Geste annulé.** S’il est annulé avant l’envoi, il n’est pas annoncé.
 - **Non annoncés.** Un titre modifié, et la case « Terminé » d’une carte sans statut.
 - **Outil en panne.** Project OS réessaie, de moins en moins souvent. Si l’outil refuse l’adresse, les avis s’arrêtent et **Rappels** le dit.
+- **Avis à vérifier.** Un outil en panne peut avoir publié un message sans le confirmer. Project OS n’insiste pas, pour ne pas le publier dix
+  fois. **Rappels** compte les changements concernés, jusqu’à **J’ai vu**. Regardez le canal.
 - **Accord à redonner.** Après une nouvelle adresse, ou dans un Espace de travail copié. Une sauvegarde restaurée peut aussi le demander.
 
 Ces liaisons n’ont pas encore été essayées avec de vrais outils : commencez par un canal d’essai.
@@ -1727,6 +1751,6 @@ Ne répondez que si vous reconnaissez le réseau. Certains proxys ne savent rece
 demande alors votre accord.
 
 **Mot de passe changé ?** Le proxy le refuse, et Project OS ne le renvoie pas, pour ne pas bloquer votre compte. Donnez le nouveau dans
-Paramètres, « Coffre à mots de passe », carte « Proxy de votre réseau ». Cette carte permet aussi d’essayer de nouveau ou d’oublier votre choix.
+Paramètres, « Protection et mots de passe », carte « Proxy de votre réseau ». Cette carte permet aussi d’essayer de nouveau ou d’oublier votre choix.
 
 Les extensions et le serveur d’équipe ne passent pas par le proxy.

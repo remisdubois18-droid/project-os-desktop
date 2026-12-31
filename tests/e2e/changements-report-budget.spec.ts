@@ -117,9 +117,9 @@ test('report d’une demande approuvée au budget : aperçu, ligne créée, budg
 
   // Reportée de nouveau ; l'onglet « Budget » montre la ligne.
   await section.getByRole('button', { name: 'Aperçu du report au budget de C-1' }).click();
-  await expect(preview.locator('[data-budget-enveloppe]')).toHaveText('Enveloppe : 10\u00a0000,00 € → 11\u00a0000,00 €');
+  await expect(preview.locator('[data-budget-enveloppe]')).toHaveText('Enveloppe : 10\u00a0000,00\u00a0€ → 11\u00a0000,00\u00a0€');
   await preview.getByRole('button', { name: 'Confirmer le report au budget' }).click();
-  await expect(message).toContainText('Ligne budgétaire créée : prévu 1\u00a0000,00 € ; enveloppe relevée à 11\u00a0000,00 €.');
+  await expect(message).toContainText('Ligne budgétaire créée : prévu 1\u00a0000,00\u00a0€ ; enveloppe relevée à 11\u00a0000,00\u00a0€.');
   expect((await api<Budget>(page, 'finance.budget', { projectId })).envelope?.value).toBe(11000);
   await ongletProjet(page, 'Budget', { exact: true });
   await expect(page.getByText('Changement C-1 : Mobilier en plus').first()).toBeVisible();

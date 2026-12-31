@@ -7,7 +7,9 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { controlerEssai } from '../../scripts/ci/controle-essai.mjs';
 import { problemesEtiquette } from '../../scripts/ci/controle-etiquette.mjs';
+import { PARCOURS, SECURITE, VERIFICATIONS } from '../../scripts/ci/passages.mjs';
 
 const wf = readFileSync('.github/workflows/fabrication-installateur.yml', 'utf8');
 /** Sans les lignes de commentaire (elles nomment `npm run dist:win` pour dire qu'il n'est pas appelé). */
@@ -20,7 +22,7 @@ const bloc = (nom: string) => {
 
 describe('flux de fabrication de l’installateur (EFC-01)', () => {
   it('déclenché par une étiquette v<version> ou à la demande ; jamais par une fusion ni un passage programmé', () => {
-    expect(wf).toMatch(/^on:\n {2}push:\n {4}tags: \['v\*'\]\n {2}workflow_dispatch:\n\n/m);
+    expect(wf).toMatch(/^on:\n {2}push:\n {4}tags: \['v\*'\]\n {2}workflow_dispatch:\n {4}inputs:\n {6}quand_meme:\n/m);
     expect(wf).not.toMatch(/^\s+(pull_request|schedule|release|merge_group|branches):/m);
   });
   it('contrôle d’abord l’étiquette (ou main et version-2 pour un essai), puis fabrique ; ne remet ni ne publie rien', () => {
@@ -87,14 +89,75 @@ describe('flux de fabrication de l’installateur (EFC-01)', () => {
   });
 });
 
+describe('installateur d’essai : seulement d’un commit vert (D-1448)', () => {
+  const commit = 'a'.repeat(40);
+  const jouer = (etats: Record<string, { status?: string; conclusion: string | null; head_sha?: string; event?: string }[]>, quandMeme = false) =>
+    controlerEssai(
+      {
+        fetchJson: async (url) => {
+          const flux = /workflows\/([^/]+)\/runs\?head_sha=a{40}&/.exec(url)![1]!;
+          return { ok: true, status: 200, json: { workflow_runs: (etats[flux] ?? []).map((r) => ({ status: 'completed', event: flux === PARCOURS ? 'workflow_dispatch' : 'push', head_sha: commit, html_url: `https://exemple/${flux}`, ...r })) } };
+        },
+      },
+      commit,
+      quandMeme,
+    );
+  const vert = [{ conclusion: 'success' }];
+  const tout = { [VERIFICATIONS]: vert, [SECURITE]: vert, [PARCOURS]: vert };
+
+  it('tout est vert, y compris après une relance : fabriqué', async () => {
+    expect((await jouer(tout)).code).toBe(0);
+    expect((await jouer({ ...tout, [PARCOURS]: [{ conclusion: 'failure' }, ...vert] })).code).toBe(0);
+  });
+  it('rouge, en cours, jamais joué ou d’un autre commit : refusé, et chaque manque est nommé', async () => {
+    for (const flux of [VERIFICATIONS, SECURITE, PARCOURS]) expect((await jouer({ ...tout, [flux]: [{ conclusion: 'failure' }] })).code, flux).toBe(1);
+    const r = await jouer({ [VERIFICATIONS]: [{ status: 'in_progress', conclusion: null }, { conclusion: 'cancelled' }], [SECURITE]: [{ conclusion: 'success', head_sha: 'b'.repeat(40) }], [PARCOURS]: [{ conclusion: 'failure' }] });
+    expect(r.code).toBe(1);
+    expect(r.lignes.slice(1, 4)).toEqual([
+      '- Vérifications automatiques sur aaaaaaaaa : en cours (https://exemple/verifications.yml)',
+      '- Sécurité du code sur aaaaaaaaa : aucun passage',
+      "- Parcours d'écran sur aaaaaaaaa : failure (https://exemple/parcours-ecran.yml)",
+    ]);
+  });
+  it('un vert qui n’a pas tout joué, ou pas ce code-là, ne compte pas', async () => {
+    // Lancé à la main, « Vérifications » laisse de côté les essais d'intégration ; une demande de fusion joue le code réuni avec sa cible.
+    for (const [flux, event] of [[VERIFICATIONS, 'workflow_dispatch'], [VERIFICATIONS, 'pull_request'], [SECURITE, 'pull_request'], [PARCOURS, 'pull_request']] as const) {
+      expect((await jouer({ ...tout, [flux]: [{ conclusion: 'success', event }, { conclusion: 'failure' }] })).code, `${flux} ${event}`).toBe(1);
+      expect((await jouer({ ...tout, [flux]: [{ conclusion: 'success', event }] })).code, `${flux} ${event}, seul`).toBe(1);
+    }
+  });
+  it('état illisible : refusé, jamais pris pour vert', async () => {
+    const r = await controlerEssai({ fetchJson: async () => ({ ok: false, status: 403 }) }, commit, false);
+    expect(r).toMatchObject({ code: 1 });
+    expect(r.lignes[1]).toContain('état illisible (réponse 403)');
+  });
+  it('« Fabriquer quand même » : fabriqué, et ce qui manque est écrit', async () => {
+    const r = await jouer({ ...tout, [PARCOURS]: [] }, true);
+    expect(r.code).toBe(0);
+    expect(r.lignes.join('\n')).toContain("Tout n’est pas vert sur ce commit :\n- Parcours d'écran sur aaaaaaaaa : aucun passage");
+  });
+  it('le flux le joue pour tout essai, avec le seul droit de lire les passages, et rien ne se fabrique sans lui', () => {
+    const controle = bloc('controle');
+    expect(controle).toMatch(/if: \$\{\{ !startsWith\(github\.ref, 'refs\/tags\/v'\) \}\}\n {8}env:\n {10}GH_TOKEN: \$\{\{ github\.token \}\}\n {10}QUAND_MEME: \$\{\{ inputs\.quand_meme \}\}\n {8}run: node scripts\/ci\/controle-essai\.mjs "\$GITHUB_SHA"/);
+    expect(/\n {4}permissions:\n((?: {6}.*\n)+)/.exec(controle)![1]!.split('\n').filter((l) => /^ {6}[a-z-]+:/.test(l)).map((l) => l.trim())).toEqual(['contents: read', 'actions: read']);
+    expect(wf).toMatch(/quand_meme:\n(?: {8}.*\n)*? {8}default: false\n/);
+    expect(bloc('composant-one')).toContain('needs: controle');
+  });
+  it('les flux exigés existent, et se jouent sur main et version-2', () => {
+    for (const flux of [VERIFICATIONS, SECURITE]) expect(readFileSync(`.github/workflows/${flux}`, 'utf8'), flux).toMatch(/\n {2}push:\n {4}branches: \[main, version-2\]\n/);
+    expect(readFileSync(`.github/workflows/${PARCOURS}`, 'utf8')).toMatch(/\n {2}workflow_dispatch:\n/);
+  });
+});
+
 describe('contrôle de l’étiquette d’une remise (P2)', () => {
-  const ok = { tag: 'v0.9.1', version: '0.9.1', changelog: '# Nouveautés\n\n## 0.9.1 — en préparation\n', inMain: true };
+  // Un numéro qui ne sera jamais remis : la 0.9.1, prise jusque-là, l'a été (D-1454).
+  const ok = { tag: 'v99.0.1', version: '99.0.1', changelog: '# Nouveautés\n\n## 99.0.1 — en préparation\n', inMain: true };
   it('étiquette conforme : rien à redire', () => {
     expect(problemesEtiquette(ok)).toEqual([]);
   });
   it('refus nommés : étiquette autre que la version, nouveautés sans entrée, version déjà remise, commit hors de main', () => {
-    expect(problemesEtiquette({ ...ok, tag: 'v0.9.2' })).toEqual(['Étiquette « v0.9.2 » différente de la version de package.json (v0.9.1) : rien n\'est fabriqué.']);
-    expect(problemesEtiquette({ ...ok, changelog: '## 0.9.0\n' })[0]).toContain('n\'a pas d\'entrée « ## 0.9.1 »');
+    expect(problemesEtiquette({ ...ok, tag: 'v99.0.2' })).toEqual(['Étiquette « v99.0.2 » différente de la version de package.json (v99.0.1) : rien n\'est fabriqué.']);
+    expect(problemesEtiquette({ ...ok, changelog: '## 0.9.0\n' })[0]).toContain('n\'a pas d\'entrée « ## 99.0.1 »');
     expect(problemesEtiquette({ ...ok, tag: 'v0.9.0', version: '0.9.0', changelog: '## 0.9.0\n' })).toEqual(['Version 0.9.0 déjà remise : montez la version avant d\'étiqueter.']);
     expect(problemesEtiquette({ ...ok, inMain: false })).toEqual(['Le commit étiqueté n\'est pas dans main : un installateur remis se fabrique depuis main.']);
     expect(problemesEtiquette({ ...ok, version: 'x' })[0]).toContain('Version de package.json invalide');

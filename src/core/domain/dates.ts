@@ -43,6 +43,14 @@ export function localDay(at: string): string {
   return isIsoDate(at) || Number.isNaN(when.getTime()) ? start : toIsoDate(when);
 }
 
+/** « 22/12/2026 14:05 » d'un moment enregistré en heure universelle, à l'heure de cet ordinateur ; vide s'il est illisible. Seule écriture d'un moment, à l'écran comme dans un message. */
+export function formatDateTime(at: string): string {
+  const d = new Date(at);
+  return Number.isNaN(d.getTime()) ? '' : `${formatDateFr(toIsoDate(d))} ${localClock(d)}`;
+}
+
+const localClock = (d: Date): string => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+
 /** Date civile → nombre de jours depuis l'époque (calculs de planning sans fuseau). */
 export function dayNumber(iso: string): number {
   const known = KNOWN_DAYS.get(iso);

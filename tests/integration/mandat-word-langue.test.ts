@@ -64,7 +64,7 @@ describe('DOCX dont Word a noté la langue : modifiable dans Project OS, langue 
     const saved = await app.call('documents.saveNativeVersion', { documentId, baseVersion: 1, blocks: edits, note: 'Compte rendu complété' });
     const v2 = saved.versions[1]!;
     const xml = readPart(v2.absolutePath);
-    expect(xml).toContain(`<w:p><w:pPr><w:spacing w:after="240"/><w:rPr>${EN}</w:rPr></w:pPr>${run('Steering committee — 3 November', `<w:b/><w:sz w:val="32"/>${EN}`)}</w:p>`);
+    expect(xml).toContain(`<w:p><w:pPr><w:spacing w:after="240"/><w:outlineLvl w:val="0"/><w:rPr>${EN}</w:rPr></w:pPr>${run('Steering committee — 3 November', `<w:b/><w:sz w:val="32"/>${EN}`)}</w:p>`);
     expect(xml).toContain(`<w:p>${mark}${run('Owner : ', `<w:b/>${EN}`)}${run('Marie Martin', EN)}</w:p>`);
     expect(xml).toContain(`<w:p>${mark}${run('The budget is ', EN)}${run('approved', `<w:b/>${EN}`)}${run(' by the board.', EN)}</w:p>`);
     expect(xml).toContain(`<w:p>${mark}${run('Next meeting in February.', EN)}</w:p>`);

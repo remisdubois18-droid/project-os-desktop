@@ -8,7 +8,7 @@ supprimer une ligne depuis l’application. Seule une suppression définitive ef
 | Vous cherchez | Ouvrez |
 |---|---|
 | Ce qui a changé sur un élément | Sa fiche, cadre **Historique** |
-| Ce qui s’est passé dans un projet | Le projet, volet **Fiche projet**, rubrique **Historique** |
+| Ce qui s’est passé dans un projet | Le projet, volet **Fiche projet**, rubrique **Historique**, au besoin sous **Voir … de plus** |
 | Ce qui s’est passé partout : tous les projets, sauvegardes, méthodes, réglages | **Paramètres**, groupe **Avancé**, rubrique **Journal** |
 
 ## L’historique d’un projet
@@ -65,7 +65,7 @@ extensions, jours de travail.
 Cet export range une copie du Journal, ou une partie, dans un fichier chiffré.
 
 1. Posez vos filtres : seules les lignes trouvées seront exportées.
-2. Cliquez sur **Exporter en CSV…**, puis saisissez deux fois un mot de passe.
+2. Cliquez sur **Exporter…**, puis saisissez deux fois un mot de passe.
 3. Cliquez sur **Exporter** et choisissez où ranger le fichier.
 
 **À savoir :**
@@ -97,7 +97,7 @@ Pour une preuve à garder, notez l’**empreinte** du Journal : une suite de 16 
 
 ## Le nom affiché
 
-L’auteur est votre nom, écrit en bas du menu de gauche. Pour le corriger, cliquez sur **Modifier**, à côté. Le nouveau nom vaut pour les
+L’auteur est votre nom, écrit en bas du menu de gauche. Pour le corriger, cliquez sur **Modifier mon nom**, à côté. Le nouveau nom vaut pour les
 prochains changements : les lignes déjà écrites gardent l’ancien. Après un premier partage de projet par fichier, le nom ne se change qu’une
 seule fois ([chapitre 16](16-partage-de-projet.md#mon-nom)).
 

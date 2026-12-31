@@ -89,7 +89,7 @@ export function portfolioPrintDocument({ overview, rows, footer, weather }: Port
   const tables: PrintTable[] = [
     {
       heading: 'Priorités par projet',
-      columns: ['Projet', 'Statut', 'Avancement', 'En retard', 'Bloqués', 'Décisions attendues', 'Dépendances en conflit', 'Prochain jalon'],
+      columns: ['Projet', 'Statut', 'Avancement', 'En retard', 'Bloqués', 'Décisions à prendre', 'Dépendances en conflit', 'Prochain jalon'],
       rows: rows.map(priorityRow),
     },
     {

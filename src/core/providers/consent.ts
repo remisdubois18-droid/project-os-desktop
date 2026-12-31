@@ -30,7 +30,7 @@ export type DataKind = (typeof DATA_KINDS)[number];
 
 /** Libellés lisibles des genres (retouchables sans nouvel accord : le sens reste celui de la clé). */
 export const DATA_KIND_LABELS: Readonly<Record<DataKind, string>> = {
-  'meeting.text': 'le texte du compte rendu que vous saisissez ou collez',
+  'meeting.text': 'le texte que vous saisissez, collez ou reprenez d’un fichier (compte rendu, courriel, document)',
   'meeting.transcription': 'la transcription d’une réunion que vous choisissez',
   'instructions.fixed': 'des consignes fixes de Project OS, montrées avant l’envoi',
   'project.summary': 'le nom du projet et son étape en cours',
@@ -53,6 +53,8 @@ export const LEGACY_CONSENT_LABELS: Readonly<Record<string, readonly DataKind[]>
   'le texte du compte rendu que vous saisissez ou collez': Object.freeze(['meeting.text'] as const),
   // Libellé depuis 11fc8be1 : texte saisi ou collé, ou transcription choisie.
   'le texte du compte rendu que vous saisissez ou collez, ou la transcription que vous choisissez': Object.freeze(['meeting.text', 'meeting.transcription'] as const),
+  // Libellé depuis D-1570 : le texte peut venir d'un fichier, repris dans la même case et relu avant l'envoi.
+  'le texte que vous saisissez, collez ou reprenez d’un fichier (compte rendu, courriel, document), ou la transcription que vous choisissez': Object.freeze(['meeting.text', 'meeting.transcription'] as const),
   'des consignes fixes (ci-dessous), sans aucune autre donnée du projet': Object.freeze(['instructions.fixed'] as const),
   // Date jointe au compte rendu (ajoutée le 2026-12-24) : un accord qui ne porte pas ce libellé ne la couvre pas.
   'la date de la réunion choisie, sinon la date du jour': Object.freeze(['meeting.date'] as const),

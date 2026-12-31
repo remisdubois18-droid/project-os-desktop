@@ -39,7 +39,7 @@ export const readOnlySentence = (copy: boolean): string => (copy ? READONLY_COPY
 export const LINKS_UNREAD = 'Aucune flèche n’est dessinée, les marges ignorent les dépendances et déplacer un élément ne repousse pas les suivants.';
 
 export const CALENDAR_UNREAD =
-  'Les jours de travail de l’équipe ne sont pas lus : aucune marge ni chemin critique n’est affiché, et les flèches du clavier déplacent d’un jour du calendrier.';
+  'Les jours de travail ne sont pas lus : aucune marge ni chemin critique n’est affiché, et les flèches du clavier déplacent d’un jour du calendrier.';
 export const CALENDAR_SENTENCE =
   'Marges et chemin critique comptés en jours de travail de la personne en charge de chaque élément (sinon de l’équipe), dits dans la colonne « Jours comptés » ; jours non travaillés de l’équipe hachurés.';
 export const RULE_SENTENCE =
@@ -174,7 +174,7 @@ export const shiftedSentence = (steps: readonly { ref: string; days: number }[])
 /** Au-delà, une phrase ne se lit plus : les premiers sont nommés, les autres comptés (D-1366). */
 const NAMED_MAX = 20;
 export const firstNamed = (names: readonly string[]): string => names.slice(0, NAMED_MAX).join(', ') + (names.length > NAMED_MAX ? ` et ${plural(names.length - NAMED_MAX, 'autre', 'autres')}` : '');
-export type KeptWhy = 'moved' | 'parent' | 'started' | 'done' | 'cancelled' | 'no_dates' | 'outside_view' | 'other_project' | 'absent' | 'out_of_range' | 'constraint';
+export type KeptWhy = 'moved' | 'parent' | 'started' | 'done' | 'cancelled' | 'no_dates' | 'outside_view' | 'other_project' | 'absent' | 'below_done' | 'out_of_range' | 'constraint';
 const KEPT_WORDS: Record<KeptWhy, string> = {
   moved: 'a bougé avec les autres (un de ses liens n’est plus tenu)',
   parent: 'suit ses sous-éléments (lien non tenu)',
@@ -185,6 +185,7 @@ const KEPT_WORDS: Record<KeptWhy, string> = {
   outside_view: 'est hors de cette vue',
   other_project: 'est dans un autre projet',
   absent: `est ${ABSENT}`,
+  below_done: 'n’a plus de sous-élément à repousser',
   out_of_range: 'sortirait de 2000 à 2999',
   constraint: 'est tenu par sa contrainte de date',
 };

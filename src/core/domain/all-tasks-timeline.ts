@@ -1,12 +1,13 @@
 /**
  * Planning commun à tous les projets (D-616) : lignes d'un projet, fenêtre de dates, repli au départ. Fonctions pures ; le jour est donné.
- * La période d'un élément reste la règle unique du noyau (`planningSpan`), l'échelle celle du Planning d'un projet (`planScale`).
+ * La période d'un élément reste la règle unique du noyau (`planningSpan`, et `projectSpans` pour un élément découpé), l'échelle celle du Planning d'un projet (`planScale`).
  */
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import type { CommonColumn } from './all-tasks';
 import { addDays, dayNumber } from './dates';
 import { planScale, scaleAvailable, type ScalePlan, type TimelineScale } from './timeline-scale';
+import type { ShownSpans } from './wbs-rollup';
 import { planningSpan } from './workday-spans';
 
 /** Jours dessinés au plus de part et d'autre d'aujourd'hui : une année mal tapée n'écrase pas la frise de tous les projets, et « Par mois » tient toujours. */
@@ -38,11 +39,12 @@ export interface ProjectPlan<T> {
 const refs = new Intl.Collator('fr', { numeric: true });
 const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-export function planProject<T extends { item: Item; column: CommonColumn }>(def: MethodDefinition, tasks: readonly T[], today: string, showDone: boolean): ProjectPlan<T> {
+/** `spans` : périodes montrées du projet entier (un élément découpé a les dates de ses sous-éléments, même ceux qu'un filtre cache) ; absent : dates propres. */
+export function planProject<T extends { item: Item; column: CommonColumn }>(def: MethodDefinition, tasks: readonly T[], today: string, showDone: boolean, spans?: ShownSpans): ProjectPlan<T> {
   const plan: ProjectPlan<T> = { rows: [], undated: 0, far: 0, doneHidden: 0, period: null };
   const [min, max] = [addDays(today, -FAR_DAYS), addDays(today, FAR_DAYS)];
   for (const task of tasks) {
-    const span = planningSpan(def, task.item);
+    const span = spans ? spans.of(task.item) : planningSpan(def, task.item);
     if (task.column === 'done' && !showDone) plan.doneHidden += span ? 1 : 0;
     else if (!span) plan.undated += 1;
     else if (span.start < min || span.end > max) plan.far += 1;

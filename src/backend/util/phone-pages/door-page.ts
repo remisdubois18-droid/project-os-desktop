@@ -17,8 +17,8 @@ const number = (what: string, value: number, label: string, off = false): string
 export function doorPage(s: DoorSheet, pageId: string): string {
   const { asks } = s;
   const row = (g: Guest): string => {
-    const about = [g.organisation, g.note].filter(Boolean).join(' · ');
-    return `<li class="guest" data-id="${esc(g.id)}" data-was="${g.companions}"${g.expected ? ' data-expected' : ''}${g.present ? ' data-already' : ''}><label class="who"><input type="checkbox"${g.present ? ' checked disabled' : ''}><span class="text"><strong>${esc(g.name)}</strong>${about ? `<span class="small">${esc(about)}</span>` : ''}</span></label>${asks.companions ? number('class="count"', g.companions, `Accompagnants : ${g.name}`, g.present) : ''}</li>`;
+    const about = [g.organisation && `<span class="about">${esc(g.organisation)}</span>`, g.note && esc(g.note)].filter(Boolean).join(' · ');
+    return `<li class="guest" data-id="${esc(g.id)}" data-was="${g.companions}"${g.expected ? ' data-expected' : ''}${g.present ? ' data-already' : ''}><label class="who"><input type="checkbox"${g.present ? ' checked disabled' : ''}><span class="text"><strong>${esc(g.name)}</strong>${about ? `<span class="small">${about}</span>` : ''}</span></label>${asks.companions ? number('class="count"', g.companions, `Accompagnants : ${g.name}`, g.present) : ''}</li>`;
   };
   const [here, others] = [s.guests.filter((g) => g.expected), s.guests.filter((g) => !g.expected)];
   const list = (id: string, title: string, rows: Guest[]): string => `<section class="group" id="${id}" aria-labelledby="${id}-title"${rows.length === 0 ? ' hidden' : ''}><h2 id="${id}-title">${title}</h2><ul class="guests">${rows.map(row).join('\n')}</ul></section>`;
@@ -69,10 +69,10 @@ ${asks.companions ? `<div class="field"><label class="label" for="new-count">Per
 <p>Les arrivées sont dans ce fichier, rangé avec les téléchargements du téléphone :</p>
 <p class="file" id="file-name"></p>
 <p>Copiez-le sur votre ordinateur, par câble ou par message. Dans Project OS, ouvrez «&nbsp;Invités et programme&nbsp;», «&nbsp;Accueil&nbsp;», puis «&nbsp;Accueil au téléphone…&nbsp;».</p>
-<p class="help">Cette page porte les noms des invités. Une fois les arrivées reprises, touchez «&nbsp;Tout effacer&nbsp;» et supprimez le fichier du téléphone.</p>
+<p class="help">Cette page porte les noms des invités. Une fois les arrivées reprises, revenez à l’accueil et ouvrez «&nbsp;Reprendre ou effacer&nbsp;»&nbsp;: touchez «&nbsp;Tout effacer&nbsp;», puis supprimez les fichiers du téléphone.</p>
 <p class="actions"><button type="button" class="primary" id="share" hidden>Envoyer le fichier</button> <button type="button" id="again">Enregistrer à nouveau</button> <button type="button" id="back">Continuer l’accueil</button></p>
 </section>
-<template id="guest"><li class="guest"><span class="who"><span class="text"><strong></strong><span class="small"></span></span></span>${asks.companions ? number('class="count"', 0, 'Accompagnants') : ''}<button type="button" class="quiet remove" data-armed="Toucher encore">Retirer</button></li></template>
+<template id="guest"><li class="guest"><span class="who"><span class="text"><strong></strong><span class="small about"></span></span></span>${asks.companions ? number('class="count"', 0, 'Accompagnants') : ''}<button type="button" class="quiet remove" data-armed="Toucher encore">Retirer</button></li></template>
 </main>
 <script>${DOOR_SCRIPT}</script>
 </body>

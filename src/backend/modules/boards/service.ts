@@ -12,6 +12,7 @@ import {
   compareFreeColumns,
   missingStatusColumns,
   validateColumnLabel,
+  BOARD_MAX_COLUMNS,
   validateNewColumns,
   type BoardModeInfo,
   type FreeColumn,
@@ -22,8 +23,11 @@ import { limitUnderMin } from '../../../core/domain/board-look';
 import { limitClearedSummary, limitProblem, limitSetSummary } from '../../../core/domain/board-limits';
 import { cardHasDoneBox, DONE_DELETED, DONE_NOT_ON_BOARD, DONE_ON_STEPS, doneSummary } from '../../../core/domain/board-done';
 import { findType } from '../../../core/domain/method-model';
+import { rankBetween } from '../../../core/domain/rank';
+import { foldText } from '../../../core/domain/text';
 import type { WorkspaceSession } from '../../workspace/session';
 import { startColumnId } from './migrations';
+import { upsertPlacement } from './placements';
 import { readStatusChoice, statusLayout } from './status-choice';
 
 /** Date et auteur des colonnes de départ : copie des constantes de la migration `boards.0004` (figée, non modifiée), pour que le crochet et la migration écrivent les mêmes lignes. */
@@ -109,15 +113,25 @@ export class BoardService {
     // l3-6 (D-293) : choix du projet et colonnes-statuts, seulement pour un tableau à statuts communs.
     const status = b.info.mode === 'fixed' ? statusLayout(this.s, b.project, b.view, b.def) : null;
     const follow = status ? { statusChoice: status.choice, statusColumns: status.all } : {};
-    return { ...base, mode: 'free', columns, placements, display: [], limits: this.limits(b, columns.map((c) => c.id)), ...follow };
+    return { ...base, mode: 'free', columns, placements, display: [], limits: this.limits(b, columns.map((c) => c.id), status?.all ?? []), ...follow };
   }
 
-  /** Limites des colonnes du tableau seulement : celles des anciennes clés d'étape restent stockées, ignorées. `keys` : les colonnes. */
-  private limits(b: Board, keys: readonly string[]): BoardLimitRecord[] {
-    return this.s.db
+  /**
+   * Limites des colonnes du tableau seulement : celles des anciennes clés d'étape restent stockées, ignorées. `keys` : les colonnes. La colonne
+   * d'un statut qui prend sa limite dans la fiche du projet (D-1497) la montre tant qu'aucune n'est écrite sur la colonne.
+   */
+  private limits(b: Board, keys: readonly string[], statusColumns: readonly { columnId: string; stateKey: string }[]): BoardLimitRecord[] {
+    const own: BoardLimitRecord[] = this.s.db
       .all<LimitRow>('SELECT column_key, max_cards FROM board_limits WHERE project_id = ? AND view_key = ? ORDER BY column_key', b.project.id, b.view.key)
       .filter((r) => keys.includes(r.column_key))
       .map((r) => ({ columnKey: r.column_key, limit: Number(r.max_cards) }));
+    const states = b.info.mode === 'fixed' ? b.info.workflow.states : [];
+    const fromSheet = statusColumns.flatMap(({ columnId, stateKey }): BoardLimitRecord[] => {
+      const field = b.def.projectFields.find((f) => f.key === states.find((s) => s.key === stateKey)?.limitField);
+      const limit = field && b.project.fields[field.key];
+      return field && keys.includes(columnId) && limitProblem(limit) === null && !own.some((l) => l.columnKey === columnId) ? [{ columnKey: columnId, limit: limit as number, fromProject: field.label }] : [];
+    });
+    return [...own, ...fromSheet].sort((x, y) => (x.columnKey < y.columnKey ? -1 : 1));
   }
 
   /** T4b : une colonne archivée ne se renomme, ne se déplace, ne reçoit ni carte ni limite (restaurez-la d'abord). */
@@ -229,6 +243,48 @@ export class BoardService {
     });
   }
 
+  /** Noms des colonnes en service, dans l'ordre, et colonnes que le tableau peut encore recevoir (les archivées comptent). */
+  columnRoom(projectId: string, viewKey: string): { names: string[]; free: number } {
+    const rows = this.s.db.all<{ label: string; archived: number }>(
+      `SELECT c.label, EXISTS (SELECT 1 FROM board_archived_columns a WHERE a.project_id = c.project_id AND a.view_key = c.view_key AND a.column_id = c.id) AS archived
+       FROM board_columns c WHERE c.project_id = ? AND c.view_key = ? ORDER BY c.rank, c.id`, projectId, viewKey);
+    return { names: rows.filter((r) => !Number(r.archived)).map((r) => r.label), free: Math.max(0, BOARD_MAX_COLUMNS - rows.length) };
+  }
+
+  /**
+   * Colonnes d'un tableau repris d'un autre outil (D-1530), aux noms d'origine et dans l'ordre ; une colonne du même nom est reprise. Avec `stateKey`, la
+   * colonne est celle de ce statut : y déplacer une carte change son statut. Rend la colonne de chaque entrée.
+   */
+  takeColumns(p: { projectId: string; viewKey: string; columns: readonly { label: string; stateKey: string | null }[] }): string[] {
+    return this.s.tx(() => {
+      const b = this.board(p.projectId, p.viewKey, true);
+      this.requireBoard(b);
+      const known = this.columnRows(b.project.id, b.view.key).sort((x, y) => compareFreeColumns(toFree(x), toFree(y)));
+      const archived = new Set(this.s.db.all<{ column_id: string }>('SELECT column_id FROM board_archived_columns WHERE project_id = ? AND view_key = ?', b.project.id, b.view.key).map((r) => r.column_id));
+      const before = known.filter((k) => !archived.has(k.id));
+      const now = this.s.now();
+      const who = this.s.actor.name;
+      const added: string[] = [];
+      let last = known.at(-1)?.rank ?? null;
+      const ids = p.columns.map((c) => {
+        const check = validateColumnLabel(c.label);
+        if (!check.ok) throw new PosError('VALIDATION', check.message);
+        const same = before.find((k) => foldText(k.label) === foldText(check.label));
+        if (same) return same.id;
+        const message = validateNewColumns(known.length, 1);
+        if (message) throw new PosError('VALIDATION', message);
+        const statusId = b.info.mode === 'fixed' && c.stateKey !== null ? startColumnId(b.project.id, b.view.key, c.stateKey) : null;
+        last = rankBetween(last, null);
+        const id = this.insertColumn(b, check.label, last, now, who, statusId !== null && !known.some((k) => k.id === statusId) ? statusId : undefined);
+        known.push({ id, project_id: b.project.id, view_key: b.view.key, label: check.label, rank: last });
+        added.push(check.label);
+        return id;
+      });
+      if (added.length) this.recordAdded(b, added);
+      return ids;
+    });
+  }
+
   updateColumn(p: { projectId: string; id: string; label?: string | undefined; rank?: string | undefined }): BoardState {
     return this.s.tx(() => {
       const row = this.column(p.projectId, p.id);
@@ -259,14 +315,6 @@ export class BoardService {
     throw new PosError('VALIDATION', REMOVE_GONE);
   }
 
-  private upsertPlacement(projectId: string, viewKey: string, itemId: string, columnId: string, now: string, who: string): void {
-    this.s.db.run(
-      `INSERT INTO board_placements (item_id, view_key, project_id, column_id, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT (item_id, view_key) DO UPDATE SET project_id = excluded.project_id, column_id = excluded.column_id, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
-      itemId, viewKey, projectId, columnId, now, who, now, who,
-    );
-  }
-
   /* ----------------------------------------------------------------------------------- Ranger une carte */
 
   /**
@@ -288,7 +336,7 @@ export class BoardService {
       this.assertNotArchived(column.id);
       const placed = this.s.db.get<PlacementRow>('SELECT item_id, column_id FROM board_placements WHERE item_id = ? AND view_key = ?', item.id, p.viewKey);
       if (placed?.column_id !== column.id) {
-        this.upsertPlacement(item.projectId, p.viewKey, item.id, column.id, this.s.now(), this.s.actor.name);
+        upsertPlacement(this.s.db, item.projectId, p.viewKey, item.id, column.id, this.s.now(), this.s.actor.name);
         this.record(b, item.id, 'cardPlaced', `${item.ref} placée dans « ${column.label} »`, { ref: item.ref, title: item.title });
       }
       if (p.rank !== undefined) this.s.items.reorder({ id: item.id, rank: p.rank });

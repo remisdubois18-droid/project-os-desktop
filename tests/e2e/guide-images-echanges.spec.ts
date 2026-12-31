@@ -249,7 +249,7 @@ test('images du guide : tableur partagé, agenda, messagerie, canal, envoi à l�
     for (const title of ['Maquette', 'Contenus', 'Photos', 'Hébergement']) await pont('meetings.addAgendaPoint', { meetingId: comite.id, title });
     await pont('meetings.updateNotes', { meetingId: comite.id, generalNotes: COMPTE_RENDU });
     await page.getByLabel('Réunion source (facultatif)').selectOption({ label: `${comite.ref} — Comité de suivi` });
-    await expect(page.getByLabel('Compte rendu (texte envoyé)')).toHaveValue(COMPTE_RENDU);
+    await expect(page.getByLabel('Texte à lire par l’IA')).toHaveValue(COMPTE_RENDU);
     await page.getByRole('button', { name: 'Voir les données envoyées' }).click();
     await page.getByLabel('Données envoyées').getByRole('button', { name: 'Envoyer à Ollama' }).click();
     await expect(page.locator('[data-proposal]')).toHaveCount(4);

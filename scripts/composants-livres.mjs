@@ -15,6 +15,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CHROMIUM_WINDOWS_PARTS } from './chromium-parties.mjs';
+import { PACKAGE_CONTENTS, contentsOf } from './contenus-paquets.mjs';
 import { MODEL_FILES, SHERPA_WINDOWS, VAD_FILE, VOICE_PRINT, VOICE_TURNS } from './fetch-local-stt.mjs';
 import { ONE_MPL_EXCEPTION } from './licences-lib.mjs';
 import { JAVA_RUNTIME_VERSION } from './prepare-java.mjs';
@@ -214,6 +215,7 @@ export function npmComponents(bundled, root = ROOT) {
       purl,
       ...(locked.integrity?.startsWith('sha512-') ? { sha512: Buffer.from(locked.integrity.slice(7), 'base64').toString('hex') } : {}),
       chemins: RUNTIME_PACKAGES[e.name] ?? [],
+      parts: contentsOf(e.name, locked.version).map(({ mark: _mark, notice: _notice, ...p }) => ({ type: 'library', ...p })),
     });
   }
   return [...out.values()].sort((a, b) => (a.purl < b.purl ? -1 : 1));
@@ -304,6 +306,8 @@ export function nativeNotices({ complet = false, root = ROOT } = {}) {
   const parts = SHERPA_PARTS.map((p) => (p.notice ? p : { ...p, sameAs: 'sherpa-onnx' }));
   // koffi (D-749) : seul son module natif est livré, sans son dossier npm ni sa licence.
   const koffi = { name: 'koffi', version: JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8')).packages['node_modules/koffi'].version, license: 'MIT', notice: 'koffi.txt' };
-  const blocks = [koffi, ...direct.filter((c) => c.notice || c.sameAs), ...parts].map((c) => `${c.name} ${c.version} — ${c.license ?? c.licenseName}\n${c.source?.url ? `Sources : ${c.source.url}\n` : ''}\n${c.notice ? [c.notice].flat().map(read).join('\n\n') : `Texte de la licence : le même que pour ${c.sameAs}, ci-dessus.`}`);
+  // Logiciels contenus dans un paquet npm (D-1520) : le paquet ne joint pas leur avis.
+  const contained = Object.values(PACKAGE_CONTENTS).flatMap((p) => p.parts);
+  const blocks = [koffi, ...direct.filter((c) => c.notice || c.sameAs), ...parts, ...contained].map((c) => `${c.name} ${c.version} — ${c.license ?? c.licenseName}\n${c.source?.url ? `Sources : ${c.source.url}\n` : ''}\n${c.notice ? [c.notice].flat().map(read).join('\n\n') : `Texte de la licence : le même que pour ${c.sameAs}, ci-dessus.`}`);
   return `${RULE}\n\nComposants natifs livrés hors du regroupement\n\nLes autres composants ont leurs textes dans leur dossier (resources\\java\\legal, resources\\mpp, resources\\access,\nresources\\one, resources\\sheetjs, resources\\dictionaries). Liste complète : ${COMPONENTS_FILE}.\n\n${RULE}\n\n${blocks.join(`\n\n${RULE}\n\n`)}\n`;
 }

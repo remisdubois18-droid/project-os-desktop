@@ -39,7 +39,8 @@ test('noter en visite sur un téléphone, puis emporter sa journée', async () =
     const dialog = page.getByRole('dialog');
 
     await test.step('la page s’enregistre', async () => {
-      await page.getByRole('button', { name: 'Noter avec un téléphone…' }).click();
+      await page.getByTestId('visits-other-ways').click();
+      await page.getByRole('menuitem', { name: 'Noter avec un téléphone…' }).click();
       await dialog.getByLabel('Visite', { exact: true }).selectOption(visite.id);
       await shot(page, 'd1131-preparer');
       await lisibleClairEtSombre(page, 'Noter avec un téléphone');
@@ -97,7 +98,7 @@ test('noter en visite sur un téléphone, puis emporter sa journée', async () =
 
         // Tout effacer, puis reprendre le fichier.
         await tel.getByRole('button', { name: 'Continuer mes notes' }).click();
-        await tel.getByText('Reprendre ou effacer').click();
+        await tel.getByText('Reprendre ou effacer', { exact: true }).click();
         await tel.getByRole('button', { name: 'Tout effacer' }).click();
         await tel.getByRole('button', { name: 'Toucher encore pour tout effacer' }).click();
         await expect(tel.getByRole('group', { name: 'Réserve 1' })).toHaveCount(0);
@@ -112,6 +113,15 @@ test('noter en visite sur un téléphone, puis emporter sa journée', async () =
         await expect(une.getByLabel('Ce qui ne va pas')).toHaveValue('Porte cassée');
         await tel.getByRole('button', { name: 'Remplacer mes notes par celles du fichier' }).click();
         await expect(une.getByLabel('Ce qui ne va pas')).toHaveValue('Porte voilée');
+
+        // Une photo des constats illisible dans le fichier repris est dite, puis le bon fichier se reprend.
+        const abime = JSON.parse(readFileSync(notes, 'utf8')) as { photos: unknown[] };
+        abime.photos = [{ id: 'f'.repeat(32), data: '!' }];
+        for (const [fichier, dit] of [[{ name: 'abime.posvisite', mimeType: 'text/plain', buffer: Buffer.from(JSON.stringify(abime)) }, 'n’a pas pu être reprise'], [notes, '']] as const) {
+          await tel.getByLabel('Reprendre un fichier').setInputFiles(fichier);
+          await tel.getByRole('button', { name: 'Remplacer mes notes par celles du fichier' }).click();
+          await expect(tel.locator('#summary')).toContainText(dit);
+        }
 
         // Le navigateur refuse d'écrire : c'est dit sous les yeux, puis tout est gardé de nouveau dès que la place revient.
         await tel.evaluate('window.vrai = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function () { throw new Error("plein"); }');
@@ -185,6 +195,7 @@ test('noter en visite sur un téléphone, puis emporter sa journée', async () =
       await expect(dialog).toContainText('2 réserves créées');
       await expect(dialog).toContainText('1 photo ajoutée');
       await expect(dialog.locator('[data-visit-done]')).toContainText('est encore « Prévue »');
+      await expect(dialog).toContainText('touchez « Tout effacer », puis supprimez les fichiers');
       await shot(page, 'd1131-ajoute');
       await dialog.getByRole('button', { name: 'Marquer la visite comme faite' }).click();
       await expect(dialog).toContainText('La visite est marquée comme faite.');
@@ -195,7 +206,8 @@ test('noter en visite sur un téléphone, puis emporter sa journée', async () =
       expect(String((await appelPont<Item>(page, 'items.get', { id: visite.id })).fields.constats)).toMatch(/Temps sec\.[\s\S]*Non conforme : Issues dégagées[\s\S]*Porte d’entrée rayée\./);
       await expect(page.locator(`[data-reserve="${porte.ref}"] .visits-photo img`)).toBeVisible();
 
-      await page.getByRole('button', { name: 'Noter avec un téléphone…' }).click();
+      await page.getByTestId('visits-other-ways').click();
+      await page.getByRole('menuitem', { name: 'Noter avec un téléphone…' }).click();
       await dialog.getByRole('button', { name: 'Reprendre les notes…' }).click();
       await expect(dialog).toContainText('Ces notes sont déjà dans le projet');
       await expect(dialog.getByRole('button', { name: 'Ajouter au projet' })).toBeDisabled();

@@ -38,7 +38,7 @@ const bitOf = (format: TextFormatType): number => TEXT_TYPE_TO_FORMAT[format] ??
 const ALLOWED_BITS = (): number => RICH_FORMATS.reduce((bits, [f]) => bits | bitOf(f), 0);
 
 /** Le texte brut qu'apporte un événement ; jamais un autre type. */
-function plainTextOf(event: unknown): string {
+export function plainTextOf(event: unknown): string {
   const e = event as { clipboardData?: DataTransfer | null; dataTransfer?: DataTransfer | null; data?: string | null } | null;
   const transfer = e?.clipboardData ?? e?.dataTransfer ?? null;
   if (transfer) return transfer.getData('text/plain');

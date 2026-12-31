@@ -11,7 +11,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { assetNames, releaseTag, SOURCES_REPO } from '../../scripts/publier-sources-tierces.mjs';
-import { etiqueter, PARCOURS, RECETTE_WINDOWS, verifierEnLigne } from '../../scripts/version-remise.mjs';
+import { PARCOURS, RECETTE_WINDOWS, SECURITE, VERIFICATIONS } from '../../scripts/ci/passages.mjs';
+import { etiqueter, verifierEnLigne } from '../../scripts/version-remise.mjs';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -53,13 +54,14 @@ function api(opts: { release?: Json | null | 'panne'; runs?: Record<string, Json
       return release ? { ok: true, status: 200, json: release } : { ok: false, status: 404 };
     }
     const wf = /\/actions\/workflows\/([^/]+)\/runs\?head_sha=([0-9a-f]+)/.exec(url);
-    if (wf) return { ok: true, status: 200, json: { workflow_runs: (opts.runs?.[wf[1]!] ?? []).map((r: Json) => ({ head_sha: wf[2], status: 'completed', html_url: `https://exemple/${wf[1]}`, ...r })) } };
+    if (wf) return { ok: true, status: 200, json: { workflow_runs: (opts.runs?.[wf[1]!] ?? []).map((r: Json) => ({ head_sha: wf[2], event: wf[1] === PARCOURS ? 'workflow_dispatch' : 'push', status: 'completed', html_url: `https://exemple/${wf[1]}`, ...r })) } };
     return { ok: false, status: 404 };
   };
   return { fetchJson, calls };
 }
 
-const vert = { [PARCOURS]: [{ conclusion: 'success' }], [RECETTE_WINDOWS]: [{ conclusion: 'failure' }] };
+const verts = { [VERIFICATIONS]: [{ conclusion: 'success' }], [SECURITE]: [{ conclusion: 'success' }] };
+const vert = { ...verts, [PARCOURS]: [{ conclusion: 'success' }], [RECETTE_WINDOWS]: [{ conclusion: 'failure' }] };
 
 describe('contrôles en ligne de la remise (OPS-R01)', () => {
   it('tout est en ordre : aucun problème, sources et parcours annoncés, état de la recette Windows montré', async () => {
@@ -72,7 +74,7 @@ describe('contrôles en ligne de la remise (OPS-R01)', () => {
     expect(r.infos.join('\n')).toContain(`Parcours d'écran sur ${commit().slice(0, 9)} : vert`);
     expect(r.infos.join('\n')).toContain('Recette Windows sur');
     expect(calls).toContain(`https://api.github.com/repos/${SOURCES_REPO}/releases/tags/${releaseTag()}`);
-    expect(calls).toContain(`https://api.github.com/repos/${SOURCES_REPO}/actions/workflows/${PARCOURS}/runs?head_sha=${commit()}&per_page=30`);
+    expect(calls).toContain(`https://api.github.com/repos/${SOURCES_REPO}/actions/workflows/${PARCOURS}/runs?head_sha=${commit()}&per_page=30&event=workflow_dispatch`);
   });
 
   it('commit hors de main : refus', async () => {
@@ -119,17 +121,26 @@ describe('contrôles en ligne de la remise (OPS-R01)', () => {
   it('parcours d’écran absents ou rouges : confirmation demandée ; POS_REMISE_SANS_PARCOURS=1 la remplace par un avertissement', async () => {
     const { d, g } = setup();
     const read = (p: string) => readFileSync(join(d, p), 'utf8');
-    const sans = await verifierEnLigne({ git: g, readFile: read, env: {}, fetchJson: api({ runs: {} }).fetchJson });
+    const sans = await verifierEnLigne({ git: g, readFile: read, env: {}, fetchJson: api({ runs: verts }).fetchJson });
     expect(sans.problems).toEqual([]);
     expect(sans.aConfirmer).toMatch(/Parcours d'écran sur [0-9a-f]{9} : aucun passage ; lancez « Parcours d’écran » sur main .* Remettre quand même cet installateur \?$/);
-    const rouge = await verifierEnLigne({ git: g, readFile: read, env: {}, fetchJson: api({ runs: { [PARCOURS]: [{ conclusion: 'failure' }] } }).fetchJson });
+    const rouge = await verifierEnLigne({ git: g, readFile: read, env: {}, fetchJson: api({ runs: { ...verts, [PARCOURS]: [{ conclusion: 'failure' }] } }).fetchJson });
     expect(rouge.aConfirmer).toContain('failure (https://exemple/parcours-ecran.yml)');
     // Un passage vert parmi plusieurs suffit (relance après un échec).
-    const relance = await verifierEnLigne({ git: g, readFile: read, env: {}, fetchJson: api({ runs: { [PARCOURS]: [{ conclusion: 'failure' }, { conclusion: 'success' }] } }).fetchJson });
+    const relance = await verifierEnLigne({ git: g, readFile: read, env: {}, fetchJson: api({ runs: { ...verts, [PARCOURS]: [{ conclusion: 'failure' }, { conclusion: 'success' }] } }).fetchJson });
     expect(relance.aConfirmer).toBeNull();
-    const force = await verifierEnLigne({ git: g, readFile: read, env: { POS_REMISE_SANS_PARCOURS: '1' }, fetchJson: api({ runs: {} }).fetchJson });
+    const force = await verifierEnLigne({ git: g, readFile: read, env: { POS_REMISE_SANS_PARCOURS: '1' }, fetchJson: api({ runs: verts }).fetchJson });
     expect(force.aConfirmer).toBeNull();
     expect(force.warnings.join('\n')).toContain('Remise acceptée sans passage vert (POS_REMISE_SANS_PARCOURS=1)');
+  });
+
+  it('D-1448 : vérifications rouges ou sécurité encore en cours, même avec des parcours verts : confirmation demandée', async () => {
+    const { d, g } = setup();
+    const runs = { ...vert, [VERIFICATIONS]: [{ conclusion: 'failure' }], [SECURITE]: [{ status: 'in_progress', conclusion: null }] };
+    const r = await verifierEnLigne({ git: g, readFile: (p) => readFileSync(join(d, p), 'utf8'), env: {}, fetchJson: api({ runs }).fetchJson });
+    expect(r.aConfirmer).toMatch(/^Vérifications automatiques sur [0-9a-f]{9} : failure \(https:\/\/exemple\/verifications\.yml\) ; Sécurité du code sur [0-9a-f]{9} : en cours \(/);
+    expect(r.aConfirmer).not.toContain('Parcours d\'écran sur');
+    expect(r.infos.join('\n')).toContain("Parcours d'écran sur");
   });
 
   it('paquet de recette (jamais remis) : aucun contrôle en ligne', async () => {

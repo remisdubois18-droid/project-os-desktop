@@ -13,18 +13,10 @@ import { SupplierDirectory, supplierKey } from '../suppliers';
 import { bareCurrency, convert, fineAmount, ITEM_VAT, type Vat, type VatBasis } from '../vat';
 import type { CreditNoteInput } from './credit-notes';
 import { values } from './gestures';
+import { invoiceNumberField } from './same-number';
 
 const EINVOICE_TITLES = { invoice: 'Facture', deposit: 'Facture d’acompte', corrected: 'Facture rectificative', credit: 'Avoir' } as const;
 export const eInvoiceTitle = (inv: Pick<EInvoice, 'kind' | 'number'>): string => `${EINVOICE_TITLES[inv.kind]} ${inv.number}`;
-
-/**
- * Champ du numéro de facture : la configuration des achats n'en désigne pas. Celui de l'exemple et des méthodes fournies, sinon un champ de texte de
- * ce nom. Le titre de la facture porte toujours le numéro.
- */
-export function invoiceNumberField(def: MethodDefinition, typeKey: string): string | undefined {
-  const texts = (findType(def, typeKey)?.fields ?? []).filter((f) => f.type === 'text' && !f.formula);
-  return (texts.find((f) => f.key === 'numero_facture') ?? texts.find((f) => /^(numero|n°) de (la )?facture$/.test(searchFold(f.label).trim())))?.key;
-}
 
 /* ------------------------------------------------------------------ Rapprochements */
 

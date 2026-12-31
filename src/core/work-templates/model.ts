@@ -9,7 +9,8 @@
 import { z } from 'zod';
 import { NATIVE_LIMITS, nativeEditBlockSchema, nativePicturesSchema, type NativeEditBlock } from '../contracts/api/documents-native';
 import type { LiveSource } from '../contracts/api/documents-live';
-import { dimLabel, measureLabel, REPORT_SOURCE_DEFS, reportDefinitionSchema, type ReportDim, type ReportField, type ReportFilter, type ReportWidget, type ReportWidgetKind } from '../contracts/api/portfolio-reports';
+import { dimLabel, placeLabel, measureLabel, REPORT_SOURCE_DEFS, reportDefinitionSchema, type ReportDim, type ReportField, type ReportFilter, type ReportWidget, type ReportWidgetKind } from '../contracts/api/portfolio-reports';
+import { budgetYearLabel } from '../portfolio/budget-years';
 import { PosError } from '../contracts/errors';
 import { inspectWhiteboardImage, whiteboardImageBytes } from '../diagrams/whiteboard-image';
 import { addedBoardId } from '../domain/project-boards';
@@ -163,14 +164,14 @@ const lower = (s: string) => s.charAt(0).toLocaleLowerCase('fr') + s.slice(1);
 const WIDGET_KINDS: Record<ReportWidgetKind, string> = { number: 'un nombre', bar: 'des barres', line: 'une courbe', table: 'un tableau' };
 const VALUES: Partial<Record<ReportDim, Record<string, string>>> = { category: REPORT_CATEGORY_LABELS, situation: REPORT_SITUATION_LABELS };
 const YES_NO: Record<string, string> = { true: 'oui', false: 'non' };
-const filterText = (f: ReportFilter, fields: readonly ReportField[] | undefined): string => `${lower(dimLabel(f.dim, fields))} = ${f.keys.map((k) => (f.dim.startsWith('field:boolean:') ? YES_NO[k] : VALUES[f.dim]?.[k]) ?? (k || 'non renseigné')).join(' ou ')}`;
+const filterText = (f: ReportFilter, fields: readonly ReportField[] | undefined): string => `${lower(dimLabel(f.dim, fields))} = ${f.keys.map((k) => (f.dim.startsWith('field:boolean:') ? YES_NO[k] : VALUES[f.dim]?.[k]) ?? (f.dim === 'budget_year' ? budgetYearLabel(k).toLocaleLowerCase('fr') : k || 'non renseigné')).join(' ou ')}`;
 function widgetLine(w: ReportWidget): string {
   const size = w.size ? `largeur ${w.size.w}${w.size.h ? `, hauteur ${w.size.h}` : ''}` : w.wide ? 'toute la largeur' : '';
   return [
     `${widgetTitle(w)} : ${WIDGET_KINDS[w.kind]}`,
     `${lower(REPORT_SOURCE_DEFS[w.source].label)}, ${w.measures.map((m) => lower(measureLabel(m, w.fields))).join(' et ')}`,
-    w.group && `par ${lower(dimLabel(w.group, w.fields))}`,
-    w.split && `détail par ${lower(dimLabel(w.split, w.fields))}`,
+    w.group && `par ${lower(placeLabel(w.group, w))}`,
+    w.split && `détail par ${lower(placeLabel(w.split, w))}`,
     w.filters.length > 0 && `filtre ${w.filters.map((f) => filterText(f, w.fields)).join(' et ')}`,
     size,
   ]

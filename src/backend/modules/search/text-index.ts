@@ -38,12 +38,12 @@ import { projectFoldersOf } from '../../workspace/project-folders';
 import { fieldTexts, itemSkip, parseFields } from './field-text';
 import type { SheetRow, StepRow } from '../../../core/runsheets/rows';
 import { sheetTexts, supplierTexts, thingTexts, type FieldText, type SupplierRow, type ThingRow } from './shared-rows';
-import { bookingTexts, formTexts, modelTexts, reminderTexts } from './placed-rows';
+import { bookingTexts, formTexts, modelTexts, reminderTexts, surveyTexts } from './placed-rows';
 import { SQL } from './sources';
 import { spokenText } from './spoken-rows';
 
 /** Familles de sources de l'index (une version de document est une source à part entière). */
-export type IndexKind = 'project' | 'item' | 'comment' | 'case' | 'version' | 'cardfile' | 'meetingfile' | 'supplier' | 'thing' | 'runsheet' | 'spoken' | 'booking' | 'form' | 'reminder' | 'model';
+export type IndexKind = 'project' | 'item' | 'comment' | 'case' | 'version' | 'cardfile' | 'meetingfile' | 'supplier' | 'thing' | 'runsheet' | 'spoken' | 'booking' | 'form' | 'reminder' | 'model' | 'survey';
 
 /** « Projet » des sources de l'Espace de travail (fournisseurs, salles et matériel, modèles de projet, et ce qui n'a pas de projet ici). */
 export const NO_PROJECT_ID = '';
@@ -97,6 +97,7 @@ const TRIGGERS: readonly TriggerSpec[] = [
   { table: 'bookings_slots', marks: [mark('booking', 'R.id')] },
   { table: 'projects', only: ['INSERT', 'DELETE'], marks: ["INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'booking', id FROM main.bookings_slots WHERE project_id = R.id;"] },
   { table: 'form_defs', marks: [mark('form', 'R.id')] },
+  { table: 'survey_defs', marks: [mark('survey', 'R.id')] },
   { table: 'personal_reminders', marks: [mark('reminder', 'R.id')] },
   { table: 'project_templates', marks: [mark('model', 'R.id')] },
   // Une version nouvelle, ou supprimée, change celle qui est cherchée : toutes celles de l'enregistrement sont relues.
@@ -136,6 +137,7 @@ const FULL: readonly { kind: IndexKind; sql: string; table: string }[] = [
   { kind: 'spoken', table: 'recording_transcripts', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'spoken', id FROM main.recording_transcripts WHERE deleted_at IS NULL" },
   { kind: 'booking', table: 'bookings_slots', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'booking', id FROM main.bookings_slots WHERE label <> ''" },
   { kind: 'form', table: 'form_defs', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'form', id FROM main.form_defs WHERE removed_at IS NULL" },
+  { kind: 'survey', table: 'survey_defs', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'survey', id FROM main.survey_defs WHERE deleted_at IS NULL" },
   { kind: 'reminder', table: 'personal_reminders', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'reminder', id FROM main.personal_reminders WHERE note <> ''" },
   { kind: 'model', table: 'project_templates', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'model', id FROM main.project_templates" },
 ];
@@ -425,6 +427,10 @@ export class SearchTextIndex {
       case 'form': {
         const r = this.db.get<{ project_id: string | null; title: string; definition: string }>('SELECT project_id, title, definition FROM main.form_defs WHERE id = ? AND removed_at IS NULL', id);
         return r ? { projectId: r.project_id ?? NO_PROJECT_ID, text: bodyOf(formTexts(r)) } : null;
+      }
+      case 'survey': {
+        const r = this.db.get<{ project_id: string; title: string; intro: string; questions: string }>('SELECT project_id, title, intro, questions FROM main.survey_defs WHERE id = ? AND deleted_at IS NULL', id);
+        return r ? { projectId: r.project_id, text: bodyOf(surveyTexts(r)) } : null;
       }
       case 'reminder': {
         const r = this.db.get<{ project_id: string | null; note: string }>("SELECT project_id, note FROM main.personal_reminders WHERE id = ? AND note <> ''", id);

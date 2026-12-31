@@ -12,6 +12,7 @@
  */
 import type { WorkcalOrigin } from '../../../../core/contracts/api/workcal';
 import type { DueDaysOf } from '../../../../core/domain/automation-steps';
+import { withPauses, type TaskPause } from '../../../../core/domain/task-pauses';
 import type { WorkCalendar } from '../../../../core/domain/workdays';
 import { originWords } from '../views/automation-run';
 import { teamFallback } from './gantt-messages';
@@ -24,6 +25,9 @@ export interface RowDays {
   /** Repli sur l'équipe faute de lire les jours de la personne : la phrase à montrer sur la ligne. */
   mention: string | null;
 }
+
+/** Les mêmes jours pour une tâche arrêtée à ces dates (D-1555). */
+export const pausedDays = (days: RowDays, pauses: readonly TaskPause[] | undefined): RowDays => (days.calendar && pauses?.length ? { ...days, calendar: withPauses(days.calendar, pauses) } : days);
 
 export function rowDaysOf(assignee: string | null, dueDays: DueDaysOf | null, team: { calendar: WorkCalendar; origin: WorkcalOrigin } | null): RowDays {
   if (!team) return { calendar: null, origin: '', mention: null };

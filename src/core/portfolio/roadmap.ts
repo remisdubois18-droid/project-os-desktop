@@ -1,7 +1,7 @@
 /**
  * Feuille de route du portefeuille (BAO-17, D-259 ; UC-21) — calcul pur, lecture seule. Une ligne par projet vu :
- * - période : plus petit début et plus grande fin des périodes `planningSpan` des éléments donnés (la règle de la
- *   frise) ; aucun élément daté : `span` nul (« Aucune date »), jamais une barre inventée ; aucune date n'est réécrite ;
+ * - période : plus petit début et plus grande fin des périodes montrées au Gantt (`projectSpans`, D-1466 : un élément
+ *   découpé a les dates de ses sous-éléments) ; aucun élément daté : `span` nul (« Aucune date »), jamais une barre inventée ; aucune date n'est réécrite ;
  * - jalons datés : éléments de trait `milestone` avec une date (rôles `date`, `due`, `start`, même ordre que le
  *   prochain jalon du tableau du portefeuille) ; un jalon sans date n'est jamais placé ;
  * - étapes, fins prévues et jalons de sortie : seulement pour un projet dont la vue des étapes est donnée ; sinon
@@ -14,7 +14,7 @@ import type { Item, Project } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { findType, roleDate, stateCategory } from '../domain/method-model';
 import { phaseMilestoneLabel } from '../domain/phases';
-import { planningSpan } from '../domain/workday-spans';
+import { projectSpans } from '../domain/wbs-rollup';
 import type { PortfolioPhasesView } from './indicators';
 
 /** Raison affichée quand la vue des étapes n'est pas donnée. */
@@ -31,7 +31,7 @@ export interface RoadmapProjectInput {
 }
 
 export const ROADMAP_RULES: readonly string[] = [
-  'Période d’un projet : du plus petit début à la plus grande fin de ses éléments datés (même règle que la frise du planning). Un projet sans élément daté n’a pas de barre : « Aucune date ».',
+  'Période d’un projet : du plus petit début à la plus grande fin de ses éléments datés (même règle que le planning : un élément découpé a les dates de ses sous-éléments). Un projet sans élément daté n’a pas de barre : « Aucune date ».',
   'Jalons : éléments de type jalon qui ont une date. Un jalon sans date n’est pas placé.',
   'Un élément ou un jalon annulé ne compte plus : ni dans la période, ni parmi les jalons.',
   'Étapes et fins prévues : celles de chaque projet ; « Étapes non lues » si elles n’ont pas pu être lues. Une fin prévue dépassée de l’étape en cours d’un projet actif est signalée.',
@@ -67,10 +67,11 @@ export function computeRoadmapRow(input: RoadmapProjectInput, today: string): Po
   let end: string | null = null;
   let datedItems = 0;
   const milestones: PortfolioRoadmapMilestone[] = [];
+  const spans = projectSpans(input.def, input.items);
   for (const it of input.items) {
     // Annulé : ni jalon, ni date du projet, comme au tableau de bord.
     if (it.deletedAt || stateCategory(input.def, it.typeKey, it.state) === 'cancelled') continue;
-    const span = planningSpan(input.def, it);
+    const span = spans.of(it);
     if (span) {
       datedItems += 1;
       if (start === null || span.start < start) start = span.start;

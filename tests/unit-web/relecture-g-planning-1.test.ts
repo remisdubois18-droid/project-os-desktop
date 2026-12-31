@@ -1,7 +1,7 @@
 /** Défaut G-planning-1 : ce que la fenêtre « Annuler l'import » promet est ce que l'annulation fait (`tests/integration/relecture-g-planning-1.test.ts`). */
 import { expect, it } from 'vitest';
 import type { ImportBatch } from '../../src/core/contracts/api/imports';
-import { revertText } from '../../src/renderer/features/imports/BatchReport';
+import { addedSentence, revertText } from '../../src/renderer/features/imports/BatchReport';
 
 const text = (created: number, updated: number, kept?: string[]) => revertText({ kind: 'items', counts: { created, updated }, revertible: { ok: true, reasons: [], ...(kept ? { kept } : {}) } } as unknown as ImportBatch);
 
@@ -23,4 +23,13 @@ it('un lot trop ancien pour rendre l’avancement : la fenêtre le dit au lieu d
 it('ne parle pas de ce que le lot n’a pas fait', () => {
   expect(text(0, 2).join(' ')).not.toMatch(/supprimé/);
   expect(text(3, 0).join(' ')).not.toMatch(/mis à jour/);
+});
+
+it('D-1442 : dit le travail ajouté depuis, qui part avec les éléments créés, et les sous-éléments qui restent', () => {
+  const batch = { kind: 'items', counts: { created: 2, updated: 0 }, revertible: { ok: true, reasons: [], added: ['3 commentaires', '2,5 h de temps passé'], detached: 1 } } as unknown as ImportBatch;
+  expect(addedSentence(batch)).toBe('Du travail a été ajouté depuis sur ces éléments et partira avec eux : 3 commentaires, 2,5 h de temps passé.');
+  expect(revertText(batch).join(' ')).toContain('1 sous-élément ajouté depuis restera, sans son élément parent.');
+  // « reste tel quel » ne vaut que pour un élément mis à jour : ici, tout est créé par le lot.
+  expect(revertText(batch).join(' ')).not.toContain('reste tel quel');
+  expect(addedSentence({ revertible: { ok: true, reasons: [] } })).toBeNull();
 });

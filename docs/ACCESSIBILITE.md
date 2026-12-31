@@ -1,6 +1,6 @@
 # Accessibilité de Project OS Desktop
 
-État au 30/12/2026. Ce document prépare le contrôle par une personne (constat DSA-08 de l'audit du 21/12/2026).
+État au 31/12/2026. Ce document prépare le contrôle par une personne (constat DSA-08 de l'audit du 21/12/2026).
 
 **Project OS n'est pas déclaré conforme.** Aucun contrôle complet selon le RGAA (référentiel général d'amélioration de
 l'accessibilité) n'a été mené par une personne. Un premier essai avec un vrai lecteur d'écran a été fait le 30/12/2026, avec
@@ -16,9 +16,12 @@ Chaque ligne est un parcours joué dans l'application assemblée.
 | Contraste, noms lus, rôles | Aucun défaut grave relevé par axe (WCAG 2.1, A et AA), en clair et en sombre ; aucun titre sauté, aucun en-tête de tableau vide | `tests/e2e/acc-ecrans-principaux.spec.ts` |
 | Écrans remplis, menus et fenêtres ouverts | Même mesure sur un espace peuplé | `tests/e2e/acc-donnees-realistes.spec.ts` |
 | Place du clavier après un geste | Le clavier reste où il était après un changement de statut ou une vérification | `tests/e2e/acc-focus-apres-geste.spec.ts` |
-| Zoom de 150, 200 et 400 % | Rien ne dépasse de côté ; la première carte est visible à 200 % ; cibles d'au moins 24 px à 200 et 400 % | `tests/e2e/audit2112-accessibilite.spec.ts` |
+| Zoom de 150, 200 et 400 % | Rien ne dépasse de côté, dans un projet et dans les cinq parties ; la première carte est visible à 200 % ; cibles d'au moins 24 px à 200 et 400 % | `tests/e2e/audit2112-accessibilite.spec.ts` |
 | Repères, titres, couleurs forcées, taille du texte | Rubrique ouverte visible sans la couleur, titre de fenêtre par rubrique, barres et retards visibles en contraste élevé | `tests/e2e/audit2112-accessibilite.spec.ts` |
 | Clavier et annonces | L'écran ouvert ou la fiche ouverte prend le clavier sur son titre ; les flèches passent d'une carte à l'autre ; une demande de confirmation lit aussi son explication ; une erreur est reliée à son champ et dite une seule fois | `tests/e2e/d1313-clavier-et-lecture.spec.ts` |
+| Clavier et annonces, suite | L'ajout rapide dit ce qui est créé ; un bouton qui se grise pendant son travail garde le clavier ; fermer une fiche par « Tableur » ou « À côté » rend le clavier à sa ligne ; une longue fenêtre de suppression lit la phrase qui dit ce qui sera perdu | `tests/e2e/d1518-clavier-et-lecture.spec.ts`, `tests/e2e/d1385-fiche-suivante-a-cote.spec.ts` |
+| PDF produits | Le fichier est balisé, dans sa langue, avec ses titres et ses signets | `tests/e2e/print-port.spec.ts` |
+| Word produits | Compte rendu, procès-verbal et fiche du registre ont de vrais titres ; chaque fichier dit sa langue | `tests/unit/d1515-fichiers-titres-langue.test.ts` |
 | Clavier | Ordre de la barre du haut, un arrêt par colonne de cartes, diagramme nommé, raccourcis | `tests/e2e/audit2112-accessibilite.spec.ts` |
 
 ## Limites connues
@@ -28,7 +31,8 @@ Chaque ligne est un parcours joué dans l'application assemblée.
 - Champ de date : le format affiché (« jj/mm/aaaa ») dépend de Windows et reste à vérifier sur un vrai poste.
 - Diagramme de Gantt : le dessin se fait défiler au clavier, mais les éléments se déplacent depuis la liste placée dessous.
 - Un schéma dessiné et une carte de tableau blanc se lisent par leur plan en texte.
-- Documents produits (Word, Excel, PDF) : leur accessibilité n'est pas mesurée ici.
+- Documents produits : le balisage des PDF, les titres et la langue des Word sont vérifiés, pas leur lecture par un lecteur d'écran. Aucun PDF n'est déclaré PDF/UA.
+  Les fichiers Excel et PowerPoint ne sont pas mesurés.
 
 ## Grille de contrôle RGAA sur dix écrans
 

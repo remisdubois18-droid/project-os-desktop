@@ -64,7 +64,7 @@ par le chantier de cet écran ; « poste » reste le mot de l'ordinateur (tablea
 | disposition (du menu) | réglages d'affichage | menu, aide | validé (provisoire) |
 | Connecté localement | Vous êtes | pied du menu | validé (provisoire) |
 | Fournisseurs (rubrique) | Services d’IA | menu, messages qui citent la rubrique (D-340) | proposé |
-| Coffre des secrets | Coffre à mots de passe | menu, accueil, messages (D-340) | proposé |
+| Coffre des secrets, puis Coffre à mots de passe (rubrique) | Protection et mots de passe | menu, messages qui citent la rubrique (D-340, D-1510) ; « coffre à mots de passe » reste le nom de l’endroit protégé | proposé |
 | Formats pris en charge | Types de fichiers lus | menu, messages (D-340) | proposé |
 | Disques montés dans un dossier | Dossiers à autoriser | menu, messages (D-340) | proposé |
 | Plus (groupe du menu) | Réglages et outils | menu « Personne seule » (D-340) ; sans objet depuis les cinq parties (D-348) | proposé |

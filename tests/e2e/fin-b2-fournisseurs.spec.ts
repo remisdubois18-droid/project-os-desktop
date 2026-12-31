@@ -19,6 +19,8 @@ const TEXT = 'Comité du lundi : Alice envoie le compte rendu avant le 5 octobre
 test('UC-40, UC-41 : essentiel intact sans fournisseur ; aucun appel sans test, accord, activation ni assistant accordé', async () => {
   test.setTimeout(180_000);
   const server = await startSimulatedAssistantServer();
+  /** Ce qui part vers le modèle ; le lieu du modèle est redemandé avant chaque envoi, sans texte de la personne (D-1485). */
+  const envois = () => server.requests.filter((r) => r.method === 'POST' && !r.path.endsWith('/api/show')).length;
   const s = sandbox();
   let { app, page } = await launch(s);
   try {
@@ -62,6 +64,7 @@ test('UC-40, UC-41 : essentiel intact sans fournisseur ; aucun appel sans test, 
     // (c) Le test de connexion est le seul appel (demandé explicitement) ; l'accord n'est jamais implicite.
     await ok(page, 'providers.test', { id: edited.id });
     const afterTest = server.requests.length;
+    const sent = envois();
     expect(afterTest).toBeGreaterThan(0);
     expect(server.requests.every((r) => r.method === 'GET' || r.body.includes('Test de connexion'))).toBe(true);
     const tested = await ok<Config>(page, 'providers.get', { id: edited.id });
@@ -88,7 +91,7 @@ test('UC-40, UC-41 : essentiel intact sans fournisseur ; aucun appel sans test, 
     expect(server.requests).toHaveLength(afterTest);
     const run = await call<{ proposals?: unknown[] }>(page, 'providers.run', { ...input, fingerprint: preview.fingerprint });
     expect(run.ok, run.message).toBe(true);
-    expect(server.requests).toHaveLength(afterTest + 1);
+    expect(envois()).toBe(sent + 1);
     // Une proposition seulement : aucun objet n'est créé par l'assistant.
     expect((await ok<{ title: string }[]>(page, 'items.list', { projectId: project.id })).map((i) => i.title).sort()).toEqual(['Action sans IA', 'Comité']);
 
@@ -100,7 +103,7 @@ test('UC-40, UC-41 : essentiel intact sans fournisseur ; aucun appel sans test, 
     await refused(page, 'providers.preview', input);
     const retest = await ok<Config>(page, 'providers.get', { id: changed.id });
     await refused(page, 'providers.enable', { id: retest.id, rev: retest.rev, consent: true });
-    expect(server.requests).toHaveLength(afterTest + 1);
+    expect(envois()).toBe(sent + 1);
 
     // (f) Désactivation et retrait : plus aucun envoi ; les données du projet restent, l'essentiel continue.
     await ok(page, 'providers.test', { id: retest.id });

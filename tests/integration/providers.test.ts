@@ -177,9 +177,11 @@ describe('assistant « Réunion — actions »', () => {
     expect(JSON.stringify(preview.request.headers)).not.toContain(KEY);
     expect(preview.costs).toMatch(/inconnu/);
     expect(preview.dataSent.join(' ')).toMatch(/compte rendu/);
-    const sentBefore = server.requests.length;
+    // La demande de lieu du modèle (D-1485) ne porte aucune donnée.
+    const asked = () => server.requests.filter((q) => !q.path.endsWith('/api/version')).length;
+    const sentBefore = asked();
     const r = await app.call('providers.run', { ...input(c.id), fingerprint: preview.fingerprint });
-    expect(server.requests.length).toBe(sentBefore + 1);
+    expect(asked()).toBe(sentBefore + 1);
     expect(server.requests.at(-1)!.body).toBe(preview.request.body);
     expect(r.run).toMatchObject({ outcome: 'proposed', sentChars: preview.size, usage: { inputTokens: 12, outputTokens: 34 } });
     expect(r.proposals).toHaveLength(2);

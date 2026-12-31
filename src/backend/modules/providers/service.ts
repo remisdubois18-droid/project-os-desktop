@@ -21,7 +21,7 @@ import { newId } from '../../../core/domain/ids';
 import { toIsoDate } from '../../../core/domain/dates';
 import { findType } from '../../../core/domain/method-model';
 import { meetingDate } from '../../../core/meetings/preparation';
-import { ASK_ASSISTANTS, ASSISTANTS, AssistantError, assistantConsentKinds, checkConsent, checkPreviewConsent, CONSENT_ASSISTANTS, DATA_KIND_LABELS, DATA_KINDS, LEGACY_CONSENT_ASSISTANT, MODEL_CAPABILITY_LABELS, PROVIDER_CATALOG, PROVIDER_STATUS_LABELS, buildChatRequest, buildModelsRequest, checkEndpoint, destinationLabel, findProvider, meetingActionsRequest, meetingReference, MEETING_DATE_SENT, consentKinds, assistantHeader, natureTypes, pointOf, codedWarningText, GENERIC_WARNING, keptWarningTexts, mergeActions, padWarningCodes, splitForAssistant, LOCAL_STT_DESTINATION, LOCAL_STT_MAX_WAV_BYTES, LOCAL_STT_MODEL_ID, LOCAL_STT_MODEL_LABEL, LOCAL_STT_PROTOCOL, LOCAL_TESTED_LABEL, buildTranscriptionRequest, refusesTimes, replyAskedOf, uploadLimit, parseTranscriptionResponse, notActivatableReason, parseChatResponse, parseMeetingActions, parseModelsResponse, redactHeaders, scrubSecrets, bindSecret, originOf, rawSecret, readBoundSecret, SECRET_OTHER_ADDRESS, withAssistantNote, type BoundSecret, type CodedWarning, type HttpRequestSpec, type StoredConsent, type AssistantDefinition, type AssistantErrorKind, type AssistantKind, type AssistantUsage, type TranscriptionResult, type ModelInfo, type ProviderDescriptor } from '../../../core/providers';
+import { ASK_ASSISTANTS, ASSISTANTS, AssistantError, assistantConsentKinds, checkConsent, checkPreviewConsent, CONSENT_ASSISTANTS, DATA_KIND_LABELS, DATA_KINDS, LEGACY_CONSENT_ASSISTANT, MODEL_CAPABILITY_LABELS, PROVIDER_CATALOG, PROVIDER_STATUS_LABELS, buildChatRequest, buildModelsRequest, checkEndpoint, destinationLabel, endpointOf, findProvider, meetingActionsRequest, meetingReference, MEETING_DATE_SENT, consentKinds, assistantHeader, natureTypes, pointOf, codedWarningText, GENERIC_WARNING, keptWarningTexts, mergeActions, padWarningCodes, splitForAssistant, LOCAL_STT_DESTINATION, LOCAL_STT_MAX_WAV_BYTES, LOCAL_STT_MODEL_ID, LOCAL_STT_MODEL_LABEL, LOCAL_STT_PROTOCOL, LOCAL_TESTED_LABEL, buildTranscriptionRequest, refusesTimes, replyAskedOf, uploadLimit, parseTranscriptionResponse, notActivatableReason, parseChatResponse, parseMeetingActions, parseModelsResponse, redactHeaders, scrubSecrets, bindSecret, originOf, rawSecret, readBoundSecret, SECRET_OTHER_ADDRESS, withAssistantNote, type BoundSecret, type CodedWarning, type HttpRequestSpec, type StoredConsent, type AssistantDefinition, type AssistantErrorKind, type AssistantKind, type AssistantUsage, type TranscriptionResult, type ModelInfo, type ProviderDescriptor } from '../../../core/providers';
 import { isVaultLockedError, type SecretStore } from '../../app/secrets';
 import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
@@ -29,10 +29,13 @@ import { retentionNotice } from '../../../core/providers/retention';
 import { ONLINE_FORBIDDEN, READING_FORBIDDEN, sentSoundName } from '../../../core/providers/project-rules';
 import { assertRulesUnchanged, isOnlineForbidden, rulesInForce } from './project-rules';
 import { PreviewMemory } from './preview-memory';
+import { insertRun, listRuns, readRun } from './run-store';
 import { citedOnOriginal, maskIfOutside, withoutUnknownLabels, type AnonymizeCall, type MaskedForSend } from './anonymize';
 import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from '../core/errors';
 import { sendHttp } from './http';
+import { assertOnStation, assertStillThere, keepPlace, newPlaceOf, placeStep } from './model-place';
+import { assertFixedAddress, FIXED_ADDRESS_CHANGED, fixedBaseUrlOf } from './fixed-address';
 import { UNSHARED_RECORDING_MENTION } from '../../../core/contracts/api/recordings';
 import { closeSync, openSync, readFileSync, readSync, realpathSync, statSync } from '../../util/fs';
 import { keptContentsOf } from '../../workspace/kept-contents';
@@ -51,28 +54,11 @@ import { lastVerification, runVerification, verifiedProviders } from './verifica
 import { CHATGPT_CONNECTION_LABEL, CHATGPT_HOST_SLOT, CHATGPT_NOT_CONNECTED, CHATGPT_PROVIDER_ID, CHATGPT_RECONNECT, ChatGptAccounts, chatGptEndpoints, chatGptSecretsOf, readChatGptRecord } from './chatgpt-account';
 import { claudeCodeStatus, runClaudeCode } from './claude-code-runner';
 import { CLAUDE_CODE_CONNECTION_LABEL, CLAUDE_CODE_MODELS, CLAUDE_CODE_PROVIDER_ID, CLAUDE_CODE_TIMEOUT_SECONDS, claudeCodeAuthLabel } from '../../../core/providers/claude-code';
-import { assertPlaceAgreed, type AssistantInput, CAPABILITY_SOURCE_LABELS, CONSENT_LOST, type ConfigRow, type FailedRunBase, type FailedRunRecord, type LedgerRunRow, PROVIDER_ENTITY, PROVIDER_RUN_ENTITY, type Prepared, RUN_TASKS, type RunLedger, type RunRow, TEST_PROMPT, type TestRow, addUsage, catalogEntry, costsOf, mergeModels, scopeOf } from './service-support';
+import { assertPlaceAgreed, type AssistantInput, CAPABILITY_SOURCE_LABELS, CONSENT_LOST, type ConfigRow, type FailedRunBase, type FailedRunRecord, PROVIDER_ENTITY, PROVIDER_RUN_ENTITY, type Prepared, RUN_TASKS, type RunLedger, TEST_PROMPT, type TestRow, addUsage, catalogEntry, costsOf, mergeModels, scopeOf } from './service-support';
 
 const secretKey = (id: string) => `providers/${id}`;
 /** Envoi sans aperçu fait, ou avec un aperçu déjà utilisé ou expiré (D-344). */
 const NOT_PREVIEWED = 'Aucun aperçu en cours pour cet envoi (jamais fait, déjà confirmé ou vieux de plus de 15 minutes) : rien n’a été envoyé. Revoyez l’aperçu puis confirmez.';
-
-const FIXED_ADDRESS_CHANGED = 'L’adresse de cette connexion par compte a été modifiée : rien n’est envoyé. Supprimez la connexion puis rebranchez votre compte.';
-
-/**
- * Adresse imposée (D-430) : une connexion par compte n'envoie qu'au service de ce compte (API ChatGPT ; Claude Code, qui
- * choisit seul sa destination), jamais à une adresse gardée dans l'espace, qui peut venir d'ailleurs.
- */
-function fixedBaseUrlOf(d: ProviderDescriptor): string | null {
-  if (d.id === CHATGPT_PROVIDER_ID) return chatGptEndpoints().api;
-  if (d.protocol === 'claude-code') return d.defaultBaseUrl;
-  return null;
-}
-
-function assertFixedAddress(r: { base_url: string | null }, d: ProviderDescriptor): void {
-  const fixed = fixedBaseUrlOf(d);
-  if (fixed && r.base_url !== fixed) throw new PosError('VALIDATION', FIXED_ADDRESS_CHANGED);
-}
 
 export class ProviderService {
   /**
@@ -220,7 +206,7 @@ export class ProviderService {
     const d = this.descriptor(r);
     const o = this.options(r);
     const embedded = d.transcriptionProtocol === LOCAL_STT_PROTOCOL;
-    const endpoint = r.base_url ? checkEndpoint(r.base_url, o.allowInsecure ?? false, r.model) : null;
+    const endpoint = r.base_url ? endpointOf(r, o) : null;
     const lastTest = this.lastTest(r);
     // Une seule lecture déchiffrée du coffre par réglage affiché (R2-M-7).
     const key = this.#keyOf(r);
@@ -288,7 +274,7 @@ export class ProviderService {
     if (!d) throw new PosError('NOT_FOUND', `Fournisseur inconnu : ${p.providerId}`);
     const reason = notActivatableReason(d.label, d.status);
     if (reason) throw new PosError('VALIDATION', reason);
-    const options = p.options ?? {};
+    const { runsAt: _told, ...options } = p.options ?? {};
     const local = d.transcriptionProtocol === LOCAL_STT_PROTOCOL;
     const baseUrl = local ? null : p.baseUrl?.trim() || fixedBaseUrlOf(d) || d.defaultBaseUrl;
     this.checkSettings(d, baseUrl, options);
@@ -324,12 +310,12 @@ export class ProviderService {
       if (r.archived_at) throw new PosError('IMMUTABLE', 'Cette connexion est retirée : elle ne se modifie plus.');
       const d = this.descriptor(r);
       const before = this.options(r);
-      const options = { ...(p.options ?? before) };
+      const options = { ...(p.options ?? before), runsAt: before.runsAt };
       const local = d.transcriptionProtocol === LOCAL_STT_PROTOCOL;
       const baseUrl = local ? r.base_url : p.baseUrl !== undefined ? p.baseUrl.trim() || null : r.base_url;
       const model = local ? r.model : p.model !== undefined ? p.model.trim() || null : r.model;
-      // Une autre adresse ou un autre modèle rend peut-être les heures : elles sont redemandées (D-1255).
-      if (baseUrl !== r.base_url || model !== r.model) delete options.untimedModel;
+      // Une autre adresse ou un autre modèle rend peut-être les heures (D-1255), et s'exécute peut-être ailleurs (D-1485) : redemandé.
+      if (baseUrl !== r.base_url || model !== r.model) Object.assign(options, { untimedModel: undefined, runsAt: undefined });
       this.checkSettings(d, baseUrl, options);
       const label = p.label?.trim() ?? r.label;
       const scopeChanged = scopeOf(r, before) !== scopeOf({ base_url: baseUrl, model }, options);
@@ -463,6 +449,7 @@ export class ProviderService {
       return runClaudeCode(spec.body ?? '', timeoutMs, signal);
     }
     if (d.auth !== 'account') {
+      if (spec.method === 'POST') await this.#assertPlace(r, timeoutMs, spec.headers['authorization'], signal);
       justBefore();
       return sendHttp(spec, timeoutMs, undefined, signal, onChunk);
     }
@@ -482,11 +469,16 @@ export class ProviderService {
     return sendHttp(withToken(await access(token)), timeoutMs, undefined, signal, onChunk);
   }
 
+  /** Avant chaque envoi (D-1485) : un modèle de ce poste qui s'exécute en fait ailleurs ne reçoit rien ; son texte n'était pas masqué. */
+  async #assertPlace(r: ConfigRow, timeoutMs: number, authorization?: string, signal?: AbortSignal): Promise<void> {
+    await assertOnStation(this.s, r, this.options(r), { timeoutMs, authorization, signal }, (summary) => this.record(r.id, 'updated', summary));
+  }
+
   async test(id: string): Promise<ProviderTestResult> {
     const r = this.row(id);
     if (r.archived_at) throw new PosError('IMMUTABLE', 'Cette connexion est retirée.');
     const d = this.descriptor(r);
-    const o = this.options(r);
+    let o = this.options(r);
     const started = Date.now();
     // `kept` : texte gardé de l'étape quand il diffère du texte montré (message du fournisseur, sonde P10).
     const steps: (ProviderTestResult['steps'][number] & { kept?: string })[] = [];
@@ -524,7 +516,7 @@ export class ProviderService {
         }
         if (!listProtocol) throw new AssistantError('bad_request', `« ${d.label} » n’a pas encore d’adaptateur.`);
         if (!r.base_url) throw new AssistantError('bad_request', 'Saisissez l’adresse du point d’accès.');
-        const endpoint = checkEndpoint(r.base_url, o.allowInsecure ?? false, r.model);
+        const endpoint = endpointOf(r, o);
         steps.push({ label: 'Adresse', ok: endpoint.ok, detail: endpoint.ok ? destinationLabel(endpoint) : endpoint.problems.join(' ') });
         if (!endpoint.ok) throw new AssistantError('bad_request', endpoint.problems.join(' '));
         let secret: string | null = null;
@@ -561,6 +553,12 @@ export class ProviderService {
         if (!r.model) {
           steps.push({ label: 'Requête de test', ok: false, detail: 'Choisissez un modèle, puis relancez le test.' });
           throw new AssistantError('bad_request', 'Choisissez un modèle, puis relancez le test.');
+        }
+        const place = d.auth === 'account' ? undefined : await newPlaceOf(r, o, { timeoutMs, authorization: modelsReq?.headers['authorization'] });
+        if (place !== undefined) {
+          keepPlace(this.s, id, place, (summary) => this.record(id, 'updated', summary));
+          o = this.options(this.row(id));
+          steps.push({ label: 'Lieu du modèle', ok: true, detail: placeStep(r.model, place) });
         }
         if (!d.protocol) {
           // Transcription : le test n'envoie aucun audio ; la transcription se vérifie au premier envoi, après accord.
@@ -630,7 +628,7 @@ export class ProviderService {
     if (!d.protocol) throw new PosError('UNSUPPORTED', 'La vérification complète concerne les connexions d’assistant ; une connexion de transcription se contrôle par son test.');
     if (!r.model) throw new PosError('VALIDATION', 'Choisissez un modèle, puis lancez la vérification.');
     const o = this.options(r);
-    const endpoint = r.base_url ? checkEndpoint(r.base_url, o.allowInsecure ?? false, r.model) : null;
+    const endpoint = r.base_url ? endpointOf(r, o) : null;
     const scope = scopeOf(r, o);
     return runVerification({
       session: this.s,
@@ -664,7 +662,7 @@ export class ProviderService {
     const r = this.row(id);
     const d = this.descriptor(r);
     const o = this.options(r);
-    const endpoint = checkEndpoint(r.base_url ?? '', o.allowInsecure ?? false, r.model);
+    const endpoint = endpointOf(r, o);
     if (!d.protocol || !endpoint.ok || !r.model) throw new AssistantError('bad_request', 'Réglage de la connexion incomplet.');
     const spec = buildChatRequest(d.protocol, endpointSettings(d, { url: endpoint.url!, model: r.model, apiVersion: o.apiVersion, sendsOutside: !endpoint.loopback }), this.#secretFor(r, d), request);
     const res = await this.#send(r.id, spec, (o.timeoutSeconds ?? defaultLimits(d).timeoutSeconds) * 1000);
@@ -865,7 +863,7 @@ export class ProviderService {
     if (r.archived_at || r.enabled !== 1) throw new PosError('VALIDATION', `La connexion « ${r.label} » n’est pas activée : activez-la dans « Services d’IA » (données envoyées acceptées) avant tout envoi.`);
     if (d.capability !== 'assistant') throw new PosError('VALIDATION', `« ${r.label} » n’est pas un assistant.`);
     if (!d.protocol || !r.base_url || !r.model) throw new PosError('VALIDATION', 'Réglage incomplet : adresse et modèle sont nécessaires.');
-    const endpoint = checkEndpoint(r.base_url, o.allowInsecure ?? false, r.model);
+    const endpoint = endpointOf(r, o);
     if (!endpoint.ok) throw new PosError('VALIDATION', 'Adresse du point d’accès refusée.', endpoint.problems.map((message) => ({ message })));
     assertFixedAddress(r, d);
     if (endpoint.relayed) assertPlaceAgreed(r);
@@ -1026,7 +1024,7 @@ export class ProviderService {
         sentParts++;
         sentChars += (request.body ?? '').length;
         sentBodies.push(request.body ?? '');
-        const res = await this.#send(preview.config.id, request, prepared.timeoutMs, undefined, preview.config.sendsOutside ? () => assertRulesUnchanged(this.s, rules) : undefined);
+        const res = await this.#send(preview.config.id, request, prepared.timeoutMs, undefined, () => (assertStillThere(this.row(preview.config.id), preview.config, request.url), preview.config.sendsOutside && assertRulesUnchanged(this.s, rules)));
         const answer = parseChatResponse(descriptor.protocol!, res.status, res.text, preview.config.model);
         responses.push(answer.text);
         if (answer.truncated) cutParts.push(i + 1);
@@ -1060,7 +1058,7 @@ export class ProviderService {
     // Écriture extraite dans `recordFailedRun` (registre des envois, tranche T0), partagée avec le moteur des questions.
     const fail = (raw: AssistantError, warnings: string[] = []) => {
       const { shown } = this.recordFailedRun({ ...base, labels: { assistant: preview.assistant.label, config: preview.config.label } }, raw, warnings);
-      return { run: { ...this.getRun(runId), error: shown }, proposals: [] };
+      return { run: { ...readRun(this.s.db, runId), error: shown }, proposals: [] };
     };
     // Échec d'écriture des propositions ou des brouillons : le détail peut citer des valeurs de la réponse de
     // l'assistant (tirées du texte envoyé) ; seul le code d'erreur est gardé, le détail est rendu à l'appelant.
@@ -1187,7 +1185,7 @@ export class ProviderService {
         };
         if (refused && refused === pointed.length) both('Aucune proposition n’a pu être créée.');
         if (!pointed.length) both('L’assistant n’a proposé aucune action.');
-        this.insertRun({ ...base, at: this.s.now(), outcome: 'proposed', error: null, error_kind: null, proposal_ids: JSON.stringify(proposals.map((x) => x.id)), warnings: JSON.stringify(keptWarnings) });
+        insertRun(this.s.db, { ...base, at: this.s.now(), outcome: 'proposed', error: null, error_kind: null, proposal_ids: JSON.stringify(proposals.map((x) => x.id)), warnings: JSON.stringify(keptWarnings) });
         this.s.record({
           projectId: p.projectId,
           entityKind: PROVIDER_RUN_ENTITY,
@@ -1205,7 +1203,7 @@ export class ProviderService {
       return fail(notSaved(e, 'Les propositions n’ont pas pu être enregistrées', 'Aucune proposition créée.'));
     }
     // Réponse de l'appel seulement (rien n'est stocké) : avertissements complets, avec titres et détails.
-    return { run: { ...this.getRun(runId), warnings }, proposals };
+    return { run: { ...readRun(this.s.db, runId), warnings }, proposals };
   }
 
   /* ------------------------------------------------------------------------------- Transcription */
@@ -1225,7 +1223,7 @@ export class ProviderService {
     if (d.transcriptionProtocol === LOCAL_STT_PROTOCOL) return this.transcribeLocal(p, r, d, o);
     if (p.localWavPath !== undefined) throw new PosError('VALIDATION', 'Un WAV décodé ne se remet qu’au moteur embarqué : rien n’a été envoyé.');
     if (!r.base_url || !r.model) throw new PosError('VALIDATION', 'Réglage incomplet : adresse et modèle sont nécessaires.');
-    const endpoint = checkEndpoint(r.base_url, o.allowInsecure ?? false);
+    const endpoint = endpointOf(r, o);
     if (!endpoint.ok) throw new PosError('VALIDATION', 'Adresse du point d’accès refusée.', endpoint.problems.map((message) => ({ message })));
     const secret = this.#secretFor(r, d);
     if (d.auth === 'api-key' && !secret) throw new PosError('VALIDATION', 'Aucune clé enregistrée dans le coffre du poste pour cette connexion.');
@@ -1240,10 +1238,12 @@ export class ProviderService {
     if (sha256(bytes) !== audio.sha256) throw new PosError('CONFLICT', 'L’audio a changé depuis son import : rien n’a été envoyé.');
     try {
       const asked = { baseUrl: endpoint.url!, model: r.model, untimedModel: o.untimedModel };
+      const timeoutMs = (o.timeoutSeconds ?? defaultLimits(d).timeoutSeconds) * 1000;
       const spec = buildTranscriptionRequest(asked, secret, bytes, endpoint.loopback ? audio : { ...audio, fileName: sentSoundName(audio.fileName) });
+      await this.#assertPlace(r, timeoutMs, spec.headers['authorization']);
       // Relu sans attente juste avant l'envoi (D-1010).
       if (!endpoint.loopback && audio.projectId && isOnlineForbidden(this.s, audio.projectId)) throw new AssistantError('bad_request', ONLINE_FORBIDDEN);
-      const res = await sendHttp(spec, (o.timeoutSeconds ?? defaultLimits(d).timeoutSeconds) * 1000);
+      const res = await sendHttp(spec, timeoutMs);
       if (replyAskedOf(asked) === 'detailed' && refusesTimes(res.status, res.text)) {
         this.rememberUntimed(r.id, r.model);
         throw new PosError('CONFLICT', 'Ce service rend le texte sans les heures des passages. Rien n’a été gardé. Recommencez : le texte seul lui sera demandé.', { kind: 'untimed_only' });
@@ -1345,30 +1345,6 @@ export class ProviderService {
 
   /* ------------------------------------------------------------------- Registre des envois (RunLedger) */
 
-  private insertRun(r: LedgerRunRow): void {
-    this.s.db.run(
-      `INSERT INTO provider_runs (id, config_id, project_id, assistant, task, at, by_name, destination, model, sent_chars, sent_sha256, outcome, error, error_kind, proposal_ids, warnings, usage)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      r.id,
-      r.config_id,
-      r.project_id,
-      r.assistant,
-      r.task,
-      r.at,
-      r.by_name,
-      r.destination,
-      r.model,
-      r.sent_chars,
-      r.sent_sha256,
-      r.outcome,
-      r.error,
-      r.error_kind,
-      r.proposal_ids,
-      r.warnings,
-      r.usage,
-    );
-  }
-
   /**
    * Trace d'échec (extraite de la fermeture `fail` de `run()`, comportement inchangé) : la trace (`provider_runs`) et
    * l'historique ne reçoivent que le texte gardé (`kept`), sans message du fournisseur, qui peut recopier une partie du
@@ -1380,7 +1356,7 @@ export class ProviderService {
     const kept = this.#scrub(row.config_id, raw.kept);
     const shown = this.#scrub(row.config_id, raw.message);
     this.s.tx(() => {
-      this.insertRun({ ...row, at: this.s.now(), outcome: 'failed', error: kept, error_kind: raw.kind, proposal_ids: '[]', warnings: JSON.stringify(warnings) });
+      insertRun(this.s.db, { ...row, at: this.s.now(), outcome: 'failed', error: kept, error_kind: raw.kind, proposal_ids: '[]', warnings: JSON.stringify(warnings) });
       this.s.record({
         projectId: row.project_id,
         entityKind: PROVIDER_RUN_ENTITY,
@@ -1441,7 +1417,7 @@ export class ProviderService {
         if (!origin || origin !== originOf(stored.base_url)) throw new AssistantError('bad_request', 'L’adresse de la requête n’est pas celle de la connexion : rien n’a été envoyé.');
         const protocol = this.descriptor(stored).protocol;
         if (!protocol) throw new AssistantError('bad_request', 'Cette connexion n’a pas d’adaptateur d’assistant : rien n’a été envoyé.');
-        const res = await this.#send(conn.configId, spec, conn.timeoutMs, signal, justBefore, onChunk);
+        const res = await this.#send(conn.configId, spec, conn.timeoutMs, signal, () => (assertStillThere(this.row(conn.configId), conn, spec.url), justBefore?.()), onChunk);
         return parseChatResponse(protocol, res.status, res.text, conn.model);
       },
       unchanged: (conn) => {
@@ -1449,49 +1425,13 @@ export class ProviderService {
         return !!now && now.enabled === 1 && !now.archived_at && now.base_url === conn.baseUrl && now.model === conn.model;
       },
       scrub: (configId, text) => this.#scrub(configId, text),
-      insertRun: (row) => this.insertRun(row),
+      insertRun: (row) => insertRun(this.s.db, row),
       recordFailedRun: (base, raw, warnings) => this.recordFailedRun(base, raw, warnings),
     };
   }
 
-  private toRun(r: RunRow): AssistantRun {
-    const label = this.s.db.get<{ label: string }>('SELECT label FROM provider_configs WHERE id = ?', r.config_id)?.label ?? r.config_id;
-    return {
-      id: r.id,
-      configId: r.config_id,
-      configLabel: label,
-      projectId: r.project_id,
-      assistant: r.assistant as AssistantKind,
-      at: r.at,
-      by: r.by_name,
-      destination: r.destination,
-      model: r.model,
-      sentChars: Number(r.sent_chars),
-      outcome: r.outcome,
-      error: r.error,
-      errorKind: (r.error_kind as AssistantErrorKind | null) ?? null,
-      proposalIds: parseJson(r.proposal_ids, []),
-      warnings: parseJson(r.warnings, []),
-      usage: parseJson(r.usage ?? 'null', null),
-    };
-  }
-
-  private getRun(id: string): AssistantRun {
-    return this.toRun(this.s.db.get<RunRow>('SELECT * FROM provider_runs WHERE id = ?', id)!);
-  }
-
   runs(p: { projectId?: string | undefined; configId?: string | undefined } = {}): AssistantRun[] {
     if (p.projectId) this.s.projects.get(p.projectId);
-    return this.s.db
-      .all<RunRow>(
-        // Envois de `providers.run` seulement : les demandes de `providers.ask` (tâche non nulle) n'y figurent jamais
-        // (elles sont listées par `providers.askRuns`, sans contenu).
-        'SELECT * FROM provider_runs WHERE task IS NULL AND (? IS NULL OR project_id = ?) AND (? IS NULL OR config_id = ?) ORDER BY at DESC, rowid DESC',
-        p.projectId ?? null,
-        p.projectId ?? null,
-        p.configId ?? null,
-        p.configId ?? null,
-      )
-      .map((r) => this.toRun(r));
+    return listRuns(this.s.db, p);
   }
 }

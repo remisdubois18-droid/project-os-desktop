@@ -44,6 +44,7 @@ import { effectiveTiming, lagged, lastWorkdayAtOrBefore, linkCalendar, linkGap, 
 import { constraintBreach, heldDate, isCeiling, type TaskConstraint } from './task-constraint';
 import { workdayGap } from './workday-spans';
 import { countWorkdays, isWorkday, MAX_DATE, MIN_DATE, type WorkCalendar } from './workdays';
+import { pushTo } from './grouping';
 
 export interface RescheduleTask {
   id: string;
@@ -276,7 +277,7 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
     if (d) own.set(id, d);
   }
   const datedBelow = new Map<string, TimedTask[]>();
-  for (const [id, d] of own) for (const anc of ancestors.get(id)!) datedBelow.set(anc, [...(datedBelow.get(anc) ?? []), d]);
+  for (const [id, d] of own) for (const anc of ancestors.get(id)!) pushTo(datedBelow, anc, d);
   for (const [id, t] of byId) {
     if (t.category === 'cancelled') continue;
     const d = own.get(id) ?? rollup(team, datedBelow.get(id) ?? []);
@@ -289,7 +290,7 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
   const kids = new Map<string, string[]>();
   for (const id of order) {
     const p = ancestors.get(id)!.find((x) => dates.has(x));
-    if (p !== undefined) kids.set(p, [...(kids.get(p) ?? []), id]);
+    if (p !== undefined) pushTo(kids, p, id);
   }
   const related = (a: string, b: string): boolean => (ancestors.get(a) ?? []).includes(b) || (ancestors.get(b) ?? []).includes(a);
 
@@ -313,11 +314,11 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
 
   // Contraintes de chaque tâche : ses liens entrants, plus les liens « fin → début » et « début → début » posés sur chacun de ses parents (D-329 (2)).
   const incoming = new Map<string, Edge[]>();
-  for (const e of edges) incoming.set(e.succ, [...(incoming.get(e.succ) ?? []), e]);
+  for (const e of edges) pushTo(incoming, e.succ, e);
   const inherited = (id: string): Edge[] => (ancestors.get(id) ?? []).flatMap((a) => (incoming.get(a) ?? []).filter((e) => e.type === 'fs' || e.type === 'ss'));
   // Ordre de calcul : chaque contrainte (propre ou héritée) après son prédécesseur, chaque parent après ses sous-tâches (sa barre en dépend).
   const succ = new Map<string, string[]>();
-  const order2 = (from: string, to: string) => succ.set(from, [...(succ.get(from) ?? []), to]);
+  const order2 = (from: string, to: string) => pushTo(succ, from, to);
   for (const e of edges) order2(e.pred, e.succ);
   for (const id of order) {
     for (const e of inherited(id)) order2(e.pred, id);

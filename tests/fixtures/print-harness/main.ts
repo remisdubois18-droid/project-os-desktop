@@ -35,7 +35,7 @@ app.on('web-contents-created', (_e, wc) => {
 
 const A4 = { orientation: 'landscape', pageSize: 'A4' } as const;
 const SIMPLE =
-  '<!doctype html><html><head><meta charset="utf-8"><style>body{font-family:sans-serif}</style></head>' +
+  '<!doctype html><html lang="fr"><head><meta charset="utf-8"><style>body{font-family:sans-serif}</style></head>' +
   '<body><h1>Planning de démonstration</h1><table><tr><th>Tâche</th><th>Début</th></tr><tr><td>Préparer</td><td>01/10/2026</td></tr></table></body></html>';
 
 /** Document hostile **sans** politique de contenu propre : le port doit tenir seul (MC86-L-8). */
@@ -68,6 +68,11 @@ async function outcome<T>(p: Promise<T>): Promise<{ ok: true; value: T } | { ok:
     return { ok: false, code: (e as { code?: string }).code ?? 'ERREUR', message: e instanceof Error ? e.message : String(e) };
   }
 }
+/** D-1515 : marques d'un PDF que lit un lecteur d'écran (structure, langue) et signets de ses titres. */
+function marks(pdf: Uint8Array): { tagged: boolean; tree: boolean; french: boolean; outline: boolean } {
+  const text = Buffer.from(pdf).toString('latin1');
+  return { tagged: /\/MarkInfo\s*<<[^>]*\/Marked\s+true/.test(text), tree: text.includes('/StructTreeRoot'), french: /\/Lang\s*\(fr\)/.test(text), outline: /\/Outlines\s+\d+/.test(text) };
+}
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function main(): Promise<Record<string, unknown>> {
@@ -90,7 +95,7 @@ async function main(): Promise<Record<string, unknown>> {
 
   // 1. Document simple.
   const simple = await outcome(printer.htmlToPdf(SIMPLE, A4));
-  report.simple = simple.ok ? { ok: true, head: head(simple.value), eof: hasEof(simple.value), size: simple.value.byteLength } : simple;
+  report.simple = simple.ok ? { ok: true, head: head(simple.value), eof: hasEof(simple.value), size: simple.value.byteLength, marks: marks(simple.value) } : simple;
 
   // 2. Document hostile : PDF produit, rien ne sort.
   const hostilePdf = await outcome(printer.htmlToPdf(hostile(base), { orientation: 'portrait', pageSize: 'A4' }));

@@ -14,6 +14,7 @@ export const ACTION_LABELS: Record<string, string> = {
   // Corbeille commune (D-326) : suppression définitive depuis la corbeille (événement du projet).
   purged: 'Suppression définitive',
   // D-379 (DATA-N07) : effacement définitif d'un projet supprimé (événement de l'espace, sans nom de projet).
+  purge_failed: 'Suppression définitive en attente',
   project_purged: 'Projet effacé définitivement',
   accepted: 'Proposition acceptée',
   policy_applied: 'Proposition appliquée par une politique',
@@ -130,6 +131,8 @@ export const ACTION_LABELS: Record<string, string> = {
   password_set: 'Mot de passe de l’Espace de travail choisi',
   password_changed: 'Mot de passe de l’Espace de travail changé',
   // D-396 (SEC-N09) : changement du mot de passe avec renouvellement de la clé des données ; reprise d'un renouvellement interrompu.
+  key_remembered: 'Clé de l’Espace de travail gardée sur ce poste',
+  key_forgotten: 'Clé de l’Espace de travail oubliée par ce poste',
   key_renewed: 'Mot de passe changé et clé de l’Espace de travail renouvelée',
   key_renewal_completed: 'Renouvellement de la clé de l’Espace de travail terminé',
   // D-485 : clé de secours à imprimer (repère de la feuille dans le résumé, jamais ses mots).
@@ -162,6 +165,7 @@ export const ACTION_LABELS: Record<string, string> = {
   auto_enabled: 'Application automatique activée',
   auto_disabled: 'Application automatique désactivée',
   auto_failed: 'Application automatique non faite',
+  auto_announced: 'Effacement automatique annoncé',
   discarded: 'Non conservé',
   // Enregistrements : accords, notice, captures du micro, transcriptions (revue LM4-6 ; le détail est dans le résumé).
   recording_granted: 'Accord d’enregistrement donné',
@@ -301,6 +305,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'forms.exported': 'Formulaire enregistré pour être envoyé',
   'forms.answered': 'Réponse à un formulaire classée',
   'visits.notes_imported': 'Notes de visite importées',
+  'sitelog.notes_imported': 'Journal de chantier rempli sur un téléphone',
   'guests.arrival_noted': 'Arrivée notée sur un téléphone',
   'flows.undone': 'Annulation de ce qu’un automatisme avait fait',
   'automation.button_added': 'Bouton ajouté',
@@ -463,7 +468,17 @@ export const MODULE_ACTION_LABELS: Record<string, string> = {
   survey: 'Sondage',
   runsheet: 'Déroulé heure par heure',
   study: 'Étude du planning',
+  // D-1513, D-1517 : ces familles s'affichaient par leur code.
+  booking: 'Réservation',
+  shared_thing: 'Matériel ou salle',
+  supplier: 'Fournisseur',
+  project_template: 'Modèle de projet',
+  work_template: 'Modèle',
+  docReview: 'Circuit de visa',
 };
+
+/** Action que cette version ne connaît pas (écrite par une version plus récente) : le Journal ne montre pas son code (D-1517). L'export l'a, dans sa colonne. */
+export const UNKNOWN_ACTION_LABEL = 'Autre changement';
 
 /**
  * Libellé d'une action au Journal : libellé propre au genre d'élément s'il existe, puis actions connues, sinon nom du
@@ -476,7 +491,7 @@ export function journalActionText(action: string, entityKind?: string, changes?:
     if (after === 'retiré') return 'Exigence de code retirée sur ce poste';
     if (after === 'exigé') return 'Exigence de code remise sur ce poste';
   }
-  return (entityKind ? KIND_ACTION_LABELS[entityKind]?.[action] : undefined) ?? ACTION_LABELS[action] ?? MODULE_ACTION_LABELS[action.split('.')[0]!] ?? action;
+  return (entityKind ? KIND_ACTION_LABELS[entityKind]?.[action] : undefined) ?? ACTION_LABELS[action] ?? MODULE_ACTION_LABELS[action.split('.')[0]!] ?? UNKNOWN_ACTION_LABEL;
 }
 
 /** Nom de l'automatisme (D-603) que porte un événement `flows.*` ; `null` : sans nom, ou contenu effacé. */

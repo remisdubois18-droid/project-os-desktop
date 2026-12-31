@@ -91,7 +91,7 @@ export function useLostDays(only?: string): { check(before: WorkcalState, after:
   };
 
   const node = (
-    <div role="status" data-testid="workdays-lost">
+    <div role="status" className="workdays-lost" data-testid="workdays-lost">
       {searching && <p className="muted">{SEARCHING}</p>}
       {error && <p className="workdays-problem">{error}</p>}
       {!searching && found && (

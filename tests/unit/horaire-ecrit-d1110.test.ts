@@ -66,6 +66,26 @@ describe('cas relevés à la relecture', () => {
     ['9h/12h, 14h/17h', { start: 540, end: 1020, slots: [{ start: 540, end: 720 }, { start: 840, end: 1020 }] }],
   ])('entre deux heures seules, la barre dit « à » : %s', (text, out) => expect(readHours(text)).toEqual(out));
   it.each([
+    ['20h-minuit', { start: 1200, end: 1440 }],
+    ['9h-midi', { start: 540, end: 720 }],
+    ['14h00 à 16h00 (2h)', { start: 840, end: 960 }],
+    ['9 h – 12 h 30 (3 h 30)', { start: 540, end: 750 }],
+    ['14h - après-midi libre', { start: 840, end: null }],
+    ['14h, après midi', { start: 840, end: null }],
+    ['10h (accueil 9h30)', { start: 600, end: null }],
+    ['14:00-16:00 (2h)', { start: 840, end: 960 }],
+    ['9:00-10:30 (1h30)', { start: 540, end: 630 }],
+    ['14h-16h (soit 2h)', { start: 840, end: 960 }],
+    ['14h-16h (2h environ)', { start: 840, end: 960 }],
+    ['22h-1h (3h)', { start: 1320, end: 1500 }],
+    ['9-12 h (180 min)', { start: 540, end: 720 }],
+    ['18h (19h)', { start: 1080, end: 1140 }],
+    ['9h-17h, pause-midi comprise', { start: 540, end: 1020 }],
+    ['9h - 11h avant-midi', { start: 540, end: 660 }],
+    ['9h30-midi', { start: 570, end: 720 }],
+    ['9 heures-midi', { start: 540, end: 720 }],
+  ])('« minuit » et « midi » après un tiret, une durée entre parenthèses : %s (D-1500)', (text, out) => expect(readHours(text)).toEqual(out));
+  it.each([
     ['"Martin, Claire" <claire@exemple.test>', 'Martin, Claire'],
     ['"Martin, Claire"<claire@exemple.test>', 'Martin, Claire'],
     ["'Alix Martin' <alix@exemple.test>", 'Alix Martin'],

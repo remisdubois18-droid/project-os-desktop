@@ -4,6 +4,7 @@
  * Deux lectures du même flux : `PartialReply` suit le texte pendant qu'il arrive, pour l'écran seulement ; à la fin,
  * `completionOfStream` rend la même forme qu'une réponse reçue d'un bloc, et c'est elle qui est lue, vérifiée et gardée.
  */
+import { ANSWER_FIELD, openString, withoutThinking } from './reply-text';
 
 const asObject = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
@@ -143,40 +144,13 @@ export class PartialReply {
   }
 }
 
-const ESCAPES: Readonly<Record<string, string>> = { n: '\n', t: '\t', r: '', b: '', f: '' };
-
-/** Début d'un texte JSON encore ouvert, jusqu'à son guillemet de fin ou à ce qui est arrivé. */
-function openString(s: string): string {
-  let out = '';
-  for (let i = 0; i < s.length && s[i] !== '"'; i++) {
-    if (s[i] !== '\\') {
-      out += s[i];
-      continue;
-    }
-    const e = s[++i];
-    if (e === undefined) break;
-    if (e !== 'u') {
-      out += ESCAPES[e] ?? e;
-      continue;
-    }
-    const code = s.slice(i + 1, i + 5);
-    if (!/^[0-9a-fA-F]{4}$/.test(code)) break;
-    out += String.fromCharCode(parseInt(code, 16));
-    i += 4;
-  }
-  // Moitié d'un signe sur deux : l'autre moitié n'est pas encore arrivée.
-  return out.replace(/[\uD800-\uDBFF]$/, '');
-}
-
 /**
  * Ce qui se lit déjà d'une réponse en cours : le champ `answer` du format demandé, sans ses signes de mise en forme. Un texte écrit
- * hors du format ne se lit qu'à la fin : rien ne le distingue encore de la réflexion du modèle, qui ne se montre jamais.
+ * hors du format, même un début de phrase avant lui, ne se lit qu'à la fin : rien ne le distingue encore de la réflexion du modèle, qui
+ * ne se montre jamais.
  */
 export function partialAnswer(raw: string): string {
-  // Certains modèles n'écrivent que la balise de fin de leur réflexion.
-  const end = raw.search(/<\/think>/i);
-  if (end < 0 && /^\s*<think>/i.test(raw)) return '';
-  const text = end < 0 ? raw : raw.slice(end + '</think>'.length);
-  const field = /"answer"\s*:\s*"/.exec(text);
-  return field ? openString(text.slice(field.index + field[0].length)).trim() : '';
+  const text = withoutThinking(raw);
+  const field = /^\s*(?:```|\{)/.test(text) ? ANSWER_FIELD.exec(text) : null;
+  return field ? openString(text, field.index + field[0].length).text.trim() : '';
 }

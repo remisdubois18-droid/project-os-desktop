@@ -6,6 +6,7 @@ import type { RecoverySheet, RecoveryStatus } from '../../domain/recovery-key';
 import { z } from 'zod';
 import { isIsoDate } from '../../domain/dates';
 import { CONSTRAINT_TYPES } from '../../domain/task-constraint';
+import { PAUSE_TOO_MANY, PAUSES_MAX } from '../../domain/task-pauses';
 import { workspacePasswordProblem } from '../../domain/workspace-password';
 import type {
   Actor,
@@ -781,7 +782,7 @@ export const coreParams = {
     actualEnd: actualDate.nullable(),
   }),
   /**
-   * Contrainte de date, date limite (D-555 ; `null` : aucune) et demi-journées (D-1368) d'un élément ; un paramètre absent reste comme il est. Ni `rev`,
+   * Contrainte de date, date limite (D-555 ; `null` : aucune), demi-journées (D-1368) et arrêts (D-1555) d'un élément ; un paramètre absent reste comme il est. Ni `rev`,
    * ni dates, ni auteur de la fiche, comme `items.setProgress` ; aucune date de la tâche ne change. Règles : `task-constraint.ts`, `day-halves.ts`.
    */
   'items.setScheduling': z.strictObject({
@@ -790,6 +791,8 @@ export const coreParams = {
     deadline: actualDate.nullable().optional(),
     /** Commence l'après-midi (`start`), finit à midi (`end`). */
     halves: z.strictObject({ start: z.boolean(), end: z.boolean() }).optional(),
+    /** Arrêts (D-1555) : premier et dernier jour sans travail ; liste vide : aucun. */
+    pauses: z.array(z.strictObject({ from: actualDate, to: actualDate })).max(PAUSES_MAX, PAUSE_TOO_MANY).optional(),
   }),
   'items.delete': z.strictObject({ id: idSchema, rev: revSchema }),
   'items.restore': z.strictObject({ id: idSchema, rev: revSchema }),

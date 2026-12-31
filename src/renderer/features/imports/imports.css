@@ -57,6 +57,13 @@
 .imports-decisions-confirm { display: flex; gap: 8px; align-items: flex-start; }
 .imports-decisions-confirm input { margin-top: 4px; }
 
+/* Reprise d'un tableau entier (D-1530). */
+.board-import-lead { margin: 0; }
+.board-import select { width: auto; max-width: 100%; }
+.board-import-checks { display: grid; gap: 6px; }
+.board-import-checks label { display: flex; gap: 8px; align-items: baseline; }
+.board-import .banner ul { margin: 0; padding-left: 18px; }
+
 /* Barre des correspondances enregistrées (P4a). */
 .imports-saved { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; display: grid; gap: 8px; }
 .imports-saved h3 { margin: 0; }

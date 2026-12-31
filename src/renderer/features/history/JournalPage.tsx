@@ -2,6 +2,7 @@
  * Écran « Journal » (UC-37) : tous les événements de l'espace, filtres, pagination, détail avant/après,
  * export CSV. Lecture seule : l'historique n'est modifiable par personne depuis l'application.
  */
+import { PageExport } from '../../components/page-actions';
 import { ListFilters } from '../../components/ListFilters';
 import { MoreHelp } from '../../components/MoreHelp';
 import { Fragment, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -145,9 +146,11 @@ export function JournalPage() {
           <h1>Journal</h1>
           <p className="muted">Tous les événements de l’Espace de travail : qui a changé quoi, quand, avec les valeurs avant et après. Lecture seule.</p>
         </div>
-        <Button onClick={() => setExportForm((v) => !v)} aria-expanded={exportForm}>
-          Exporter en CSV…
-        </Button>
+        <PageExport>
+          <Button onClick={() => setExportForm((v) => !v)} aria-expanded={exportForm}>
+            Exporter…
+          </Button>
+        </PageExport>
       </header>
 
       {exportForm && (

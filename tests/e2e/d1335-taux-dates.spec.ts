@@ -63,12 +63,12 @@ test('un nouveau taux garde le passé ; corriger le début prévient avant de re
   await expect(cost).toContainText(/1\s500,00\s€/);
 
   // Corriger le taux du début : 2 j notés seraient recomptés.
-  await card.getByRole('button', { name: /^Corriger 500 € par j/ }).click();
+  await card.getByRole('button', { name: /^Corriger 500\s€ par j/ }).click();
   await expect(card.getByLabel('À partir du', { exact: true })).toHaveCount(0);
   await card.getByLabel('Taux (montant)').fill('550');
   await card.getByRole('button', { name: 'Enregistrer le taux' }).click();
   const warning = card.locator('[data-resources="taux-effet"]');
-  await expect(warning).toContainText(/2 j déjà notés seront recomptés : 1\s000,00 € aujourd’hui, 1\s100,00 € ensuite\./);
+  await expect(warning).toContainText(/2 j déjà notés seront recomptés : 1\s000,00\s€ aujourd’hui, 1\s100,00\s€ ensuite\./);
   await shot(page, 'd1335-taux-dates');
   await warning.getByRole('button', { name: 'Revenir à la saisie' }).click();
   await expect(warning).toHaveCount(0);
@@ -90,7 +90,7 @@ test('un nouveau taux garde le passé ; corriger le début prévient avant de re
   await expect(card.getByText('Un autre taux commence déjà ce jour-là')).toBeVisible();
 
   // Retirer le taux daté : le précédent se prolonge.
-  await card.getByRole('button', { name: /^Retirer 600 € par j/ }).click();
-  await expect(periods).toHaveText([/550 € par j, depuis le début/]);
+  await card.getByRole('button', { name: /^Retirer 600\s€ par j/ }).click();
+  await expect(periods).toHaveText([/550\s€ par j, depuis le début/]);
   await app.close();
 });

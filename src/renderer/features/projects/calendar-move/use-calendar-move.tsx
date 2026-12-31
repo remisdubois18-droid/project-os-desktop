@@ -30,7 +30,7 @@ import { isCopy } from '../copy-text';
 import { shiftDays } from '../gantt/gantt-dates';
 import * as G from '../gantt/gantt-messages';
 import { buildGanttModel } from '../gantt/gantt-model';
-import { rowDaysOf, type RowDays } from '../gantt/gantt-row-days';
+import { pausedDays, rowDaysOf, type RowDays } from '../gantt/gantt-row-days';
 import { dueDaysRefresh, successorWrites, workspaceChanged, type ShiftContext } from '../gantt/gantt-shift';
 import { createItem, revertGesture, writeDates, writeShift, type Atomic, type DatesUndo, type GanttCall, type GanttUndo } from '../gantt/gantt-write';
 import { limitWarnings } from '../scheduling-text';
@@ -161,7 +161,7 @@ export function useCalendarMove(ctx: CalendarMoveContext, typeKeys: readonly str
   const atomic = withBatch as unknown as Atomic<GanttCall>;
 
   const teamDays = team.data ? { calendar: team.data.calendar, origin: team.data.origin } : null;
-  const daysOf = (item: Item): RowDays => rowDaysOf(dueDays.data ? assigneeOf(def, item) : null, dueDays.data?.of ?? null, teamDays);
+  const daysOf = (item: Item): RowDays => pausedDays(rowDaysOf(dueDays.data ? assigneeOf(def, item) : null, dueDays.data?.of ?? null, teamDays), item.pauses);
 
   /** Entrée du plan des successeurs, lue au moment du geste : tous les éléments du projet et leurs liens de dépendance. */
   const shiftCtx = (): ShiftContext => {

@@ -1,4 +1,4 @@
-/** Module d'interface « network » (D-749, D-750) : bandeau du proxy qui attend une identification. Sa carte est dans « Coffre à mots de passe ». */
+/** Module d'interface « network » (D-749, D-750) : bandeau du proxy qui attend une identification. Sa carte est dans « Protection et mots de passe ». */
 import type { FeatureModule } from '../types';
 import { ProxyBanner } from '../../components/proxy-login';
 

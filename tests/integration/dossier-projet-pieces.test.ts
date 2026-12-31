@@ -5,6 +5,7 @@ import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { docxAdapter } from '../../src/backend/modules/documents/docx';
+import { addDays, localDay } from '../../src/core/domain/dates';
 import { minutesFile, olderMinutesFiles } from '../../src/backend/modules/meetings/minutes-export';
 import { COPY_HOOKS } from '../../src/backend/shared/files-io';
 import { PROBE_HOOKS } from '../../src/backend/shared/folder-probe';
@@ -504,6 +505,17 @@ describe('comptes rendus validés', () => {
     expect(readFileSync(join(folder, 'Comptes rendus', name))).toEqual(older);
     await back();
     expect(minutes()).toEqual([]);
+  });
+
+  it('publié la veille ou le lendemain selon le fuseau, ou daté en temps universel par une version précédente (D-1503) : reconnu', async () => {
+    await publish('un');
+    const session = app.currentSession!;
+    const version = (await app.call('meetings.get', { meetingId: meeting })).minutesVersions[0]!;
+    const written = [-1, 0, 1].map((n) => minutesFile(session, { ...version, publishedAt: addDays(localDay(version.publishedAt), n) }));
+    expect(written[1]).toEqual(minutesFile(session, version));
+    expect(written[0]).not.toEqual(written[1]);
+    const known = olderMinutesFiles(session, version);
+    expect(written.map((w) => known.some((k) => k.equals(w)))).toEqual([true, true, true]);
   });
 
   it('résumé d’une IA (D-1249) : écrit avec sa marque ; le même fichier d’avant la marque est reconnu, pas écrit deux fois', async () => {

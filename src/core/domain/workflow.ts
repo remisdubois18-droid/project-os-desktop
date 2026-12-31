@@ -3,7 +3,7 @@
  * (ou si le workflow est libre) et si toutes ses conditions sont vraies. Sinon, les raisons
  * du blocage sont retournées pour être présentées à l'utilisateur.
  */
-import type { FieldDef, TransitionDef, WorkflowDef } from '../contracts/method';
+import type { FieldDef, TransitionDef, TransitionEffect, WorkflowDef } from '../contracts/method';
 import type { FieldValues, TransitionOption } from '../contracts/entities';
 import { canonicalJson } from './canonical';
 import { conditionFields, evaluateAll, type ConditionSubject, type LinkedResolver } from './conditions';
@@ -147,8 +147,15 @@ export interface EffectContext {
   due?: { key: string | undefined; on: (day: string, values: FieldValues) => string } | undefined;
 }
 
+/** Les mises à jour du passage, puis celles qui suivent le statut (D-1497), sauf sur un champ que le passage écrit déjà. */
+export function withEffects(transition: TransitionDef | null, also: readonly TransitionEffect[] = []): Pick<TransitionDef, 'set'> | null {
+  const own = transition?.set ?? [];
+  const more = also.filter((e) => !own.some((o) => o.field === e.field));
+  return more.length ? { set: [...own, ...more] } : transition;
+}
+
 /** Valeurs après les mises à jour automatiques du passage (D-596) ; un champ absent du type est ignoré (statuts communs à plusieurs types). */
-export function applyTransitionEffects(fields: readonly FieldDef[], transition: TransitionDef | null, values: FieldValues, who: EffectContext): FieldValues {
+export function applyTransitionEffects(fields: readonly FieldDef[], transition: Pick<TransitionDef, 'set'> | null, values: FieldValues, who: EffectContext): FieldValues {
   const patch: Record<string, unknown> = {};
   for (const e of transition?.set ?? []) {
     if (!fields.some((f) => f.key === e.field && !f.formula)) continue;

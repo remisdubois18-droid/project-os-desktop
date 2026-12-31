@@ -24,6 +24,7 @@ import { pushTo } from '../../../../core/domain/grouping';
 import { isLinkField, linkedIds, mapLinked } from '../../../../core/domain/link-fields';
 import { compareItemsByRank } from '../../../../core/domain/rank';
 import { hasScheduling, schedulingOf, type TaskScheduling } from '../../../../core/domain/task-constraint';
+import { saidBy, type SaidFailure } from './run-failure';
 
 /** Appel d'une méthode de l'API (le `call` du renderer, ou celui d'un poste d'essai). */
 export type CopyCall = (method: string, params: unknown) => Promise<unknown>;
@@ -79,14 +80,14 @@ export function isRefusalOn(path: string, e: unknown): boolean {
 
 /**
  * Écrit la contrainte de date et la date limite (D-555) d'un élément qui vient d'être recopié ; rien à écrire : aucun appel. Un automatisme (D-603) a
- * pu lui donner un sous-élément dès sa création : sa contrainte, qui n'aurait aucun effet, est refusée ; seule la date limite est alors écrite.
+ * pu lui donner un sous-élément dès sa création : sa contrainte ou son arrêt, qui n'aurait aucun effet, est refusé ; seule la date limite est alors écrite.
  */
 export async function writeScheduling(call: CopyCall, id: string, s: TaskScheduling): Promise<void> {
   if (!hasScheduling(s)) return;
   try {
     await call('items.setScheduling', { id, ...s });
   } catch (e) {
-    if (s.constraint === null || !isRefusalOn('constraint', e)) throw e;
+    if ((s.constraint === null && !s.pauses) || !(isRefusalOn('constraint', e) || isRefusalOn('pauses', e))) throw e;
     await writeScheduling(call, id, { constraint: null, deadline: s.deadline });
   }
 }
@@ -99,15 +100,10 @@ export function refusalOf(e: unknown): string {
   return refusalText({ message: typeof err?.message === 'string' ? err.message : 'Échec inattendu.', issues });
 }
 
-function failureOf(stage: CopyStage, e: unknown): CopyFailure {
-  const err = e as { code?: unknown; details?: { reason?: unknown } | null };
-  return {
-    stage,
-    message: refusalOf(e),
-    code: typeof err?.code === 'string' ? err.code : null,
-    reason: typeof err?.details?.reason === 'string' ? err.details.reason : null,
-  };
-}
+/** Même lecture, avec toutes les raisons dans le message. */
+export const refusalSaid = (e: unknown): SaidFailure => ({ ...saidBy(e), message: refusalOf(e) });
+
+const failureOf = (stage: CopyStage, e: unknown): CopyFailure => ({ stage, ...refusalSaid(e) });
 
 /** Lit les noms (et identifiants) d'étiquettes et les textes de cases de la carte. */
 export async function readCopySource(call: CopyCall, item: Item, type: ObjectTypeDef): Promise<{ labels: { id: string; name: string }[]; entries: string[]; lists: CopyList[] }> {

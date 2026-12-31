@@ -36,7 +36,7 @@ export function TaskLine({ item, def, onOpen, onCheck, children }: { item: Item;
         <span className="task-line-name">{name}</span>
       )}
       {state && <StateBadge workflow={findWorkflow(def, item.typeKey)} state={item.state} />}
-      {due && <span className={late ? 'badge badge-late' : 'task-line-due'}>{late ? <LateWords due={due} who={person || null} projectId={item.projectId} /> : nearDay(due)}</span>}
+      {due && <span className={late ? 'badge badge-late' : 'task-line-due'}>{late ? <LateWords due={due} who={person || null} projectId={item.projectId} short /> : nearDay(due)}</span>}
       {person && (
         <span className="task-line-person" title={person}>
           <Avatar name={person} />

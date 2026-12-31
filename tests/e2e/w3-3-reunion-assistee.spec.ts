@@ -246,6 +246,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await expect(panneau.getByRole('button', { name: 'Démarrer l’enregistrement' })).toBeDisabled();
     await expect(panneau).toContainText('À compléter avant d’enregistrer');
     await panneau.getByLabel('Finalité').fill('Rédiger le compte rendu de la réunion.');
+    await panneau.getByRole('button', { name: 'Intérêt légitime' }).click();
     await pickPerson(panneau.getByLabel('Responsable'), 'Direction de projet');
     await panneau.getByLabel('À qui s’adresser').fill('Camille Test');
     await ecran(page, 'notice aux participants');

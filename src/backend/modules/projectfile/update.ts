@@ -31,6 +31,7 @@ import { purgeableFile, withProtectionsLifted } from '../trash/purge';
 import { dropItemData } from '../trash/purge-project';
 import { asideContent, asideEvents, asidePlace, eventContent, FILE_TABLES, keepFileAside, keepRowAside, keepValueAside, liveEvent, moveAside, purgeAside, returnFiles, returnRows } from '../../workspace/aside-events';
 import { keptDocument, originalContents } from '../../workspace/document-contents';
+import { forgetDrafts } from '../../workspace/drafts';
 import { commonStateOf, isKeptState } from './common-state';
 import { fileError } from './read';
 import { ownerColumns } from './references';
@@ -571,6 +572,7 @@ function dropErased({ session, modules, plan, projectId }: WriteInput): void {
   const roots = plan.erasedRoots.map((r) => r.id);
   const items = plan.erasedRoots.filter((r) => r.table === 'items').map((r) => r.id);
   for (const id of roots) for (const table of BALLOTS) db.run(`DELETE FROM ${table} WHERE survey_id = ?`, id);
+  forgetDrafts(db, roots);
   const foreignLinks = items.flatMap((id) => db.all<{ id: string }>('SELECT id FROM links WHERE to_id = ?1 OR from_id = ?1', id)).map((l) => l.id);
   const owned = items.length === 0 ? [] : dropItemData(session, modules, projectId, newId(), items);
   const kinds = new Set(stationDataOf(modules).eventKinds);

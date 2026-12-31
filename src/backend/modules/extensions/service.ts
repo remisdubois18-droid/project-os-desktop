@@ -55,6 +55,7 @@ import { parseGrantHosts } from './grant-hosts';
 import { codeRuleFor } from './code-rule';
 import { type CallRow, EXTENSION_ENTITY, EXTENSION_PATH_EXAMPLE, type ExtensionRow, type GrantRow, type PanelEntry, type RunRow, addMinutes, message, safeRunMessage, storedSignature, technicalDetail } from './service-support';
 import { ExtensionInstall } from './service-install';
+import { scheduleBoundHere } from './schedule-places';
 import { placeOf } from './station';
 import { removeWhatCan, temporaryFolder } from '../../util/private-dir';
 
@@ -121,8 +122,9 @@ export class ExtensionService extends ExtensionInstall {
         if (!sched) continue;
         const due = g.next_due_at ?? addMinutes(g.granted_at, sched.everyMinutes);
         if (now < due) continue;
-        // Accordée ailleurs : son échéance n'est pas consommée ici ; une seule trace par accord, pour qui chercherait pourquoi rien ne part.
-        if (g.node !== this.station) {
+        // Accordée ailleurs, ou non liée à ce poste hors base (D-1476 : un accord d'une base reçue dont le poste a été recopié) :
+        // son échéance n'est pas consommée ici ; une seule trace par accord, pour qui chercherait pourquoi rien ne part.
+        if (g.node !== this.station || !scheduleBoundHere(this.app.settings, this.s.info.id, g)) {
           if (this.row(g.extension_id)?.state === 'active') this.skipForGood(g, out.skipped, 'planification non accordée sur ce poste : redonnez-la pour qu’elle s’exécute ici', 'elsewhere');
           continue;
         }

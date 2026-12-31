@@ -3,7 +3,7 @@
  * ou ce qu'on cherche. En tête, « Aller à » : les gestes et les pages qui répondent, trouvés sans IA (`findGestures`), y compris
  * les rubriques du projet affiché ; puis les éléments trouvés, rangés par famille ; enfin « Demander à l'assistant », qui recopie
  * la question dans l'assistant (rien ne part sans la relire). Critères sous le champ (type, statut, responsable, date ; D-600), les autres
- * repliés. Entrée ou un clic ouvre l'élément et ferme la fenêtre ; Échap ferme sans rien faire et rend le focus au déclencheur.
+ * repliés. Entrée (la première réponse, ou celle qu'on a choisie) ou un clic ouvre l'élément et ferme la fenêtre ; Échap ferme sans rien faire et rend le focus au déclencheur.
  * Monté une seule fois par `WorkspaceLayout`, **démonté à la fermeture** : la fenêtre se rouvre vide, avec les recherches prêtes et celles
  * que la personne a enregistrées (D-600) ; rien d'autre n'est conservé.
  */
@@ -15,7 +15,7 @@ import { routeOf } from '../../shell/menu/model';
 import { requestAssistantQuestion } from '../../shell/menu/assistant-request';
 import { requestGuideSearch, requestHelpFunctions, requestHelpNews, requestHelpTopic } from '../../shell/menu/help-request';
 import { requestReminders, requestReminderSettings } from '../../shell/menu/reminders-request';
-import { currentProjectNav, subscribeProjectNav } from '../projects/current-project-nav';
+import { askAddItem, currentProjectNav, subscribeProjectNav } from '../projects/current-project-nav';
 import { usePeople } from '../../components/people-context';
 import { useToast } from '../../components/toast';
 import { useQuery } from '../../api/hooks';
@@ -32,12 +32,14 @@ import { SearchResults } from './SearchResults';
 import {
   SEARCH_ARCHIVED_LABEL,
   SEARCH_BUTTON,
+  SEARCH_BUTTON_SHORT,
   SEARCH_CAPPED,
   SEARCH_REQUESTS_NOTE,
   SEARCH_DRAFT_REFUSAL,
   SEARCH_LOADING,
   SEARCH_MORE,
   SEARCH_NOT_KEPT,
+  SEARCH_ENTER_HINT,
   SEARCH_PLACEHOLDER_HINT,
   SEARCH_SORT_LABEL,
   SEARCH_TITLE,
@@ -57,7 +59,7 @@ import {
   gesturesCountText,
   resultCountText,
 } from './search-messages';
-import { groupedHits, hasChoices, hasUnsavedDraft, requestOpening, searchedNames, useSearch } from './use-search';
+import { answerOfEnter, groupedHits, hasChoices, hasUnsavedDraft, requestOpening, searchedNames, useSearch } from './use-search';
 import { askShownMeetings } from '../../shell/menu/meeting-request';
 import type { SavedSearch } from '../../../core/domain/saved-searches';
 import type { SearchHit } from '../../../core/contracts/api/search';
@@ -66,12 +68,13 @@ import { Sign } from '../../components/icons';
 import './search.css';
 import './search-s8.css';
 import './search-criteres.css';
+import './search-entree.css';
 
 /** Bouton « Rechercher ou demander » de la barre du haut (S8, D-444 ; avant : petit bouton de la barre de gauche). */
 export function SearchButton({ onOpen }: { onOpen(): void }) {
   return (
     <button type="button" className="search-open search-open-top" onClick={onOpen} aria-haspopup="dialog" aria-keyshortcuts="Control+K" title="Ctrl + K">
-      <Sign kind="search" /> <span className="search-open-label">{SEARCH_BUTTON}</span>
+      <Sign kind="search" /> <span className="search-open-label">{SEARCH_BUTTON_SHORT}<span className="search-open-more">{SEARCH_BUTTON.slice(SEARCH_BUTTON_SHORT.length)}</span></span>
       <kbd className="search-open-kbd" aria-hidden="true">Ctrl K</kbd>
     </button>
   );
@@ -140,6 +143,7 @@ export function SearchDialog({
   const total = gestures.length + hits.length;
   const activeIndex = Math.min(active, total - 1);
   const question = state.query.trim();
+  const firstIndex = activeIndex >= 0 ? -1 : answerOfEnter(state, gestures, hits.length);
   // « Demander » seulement quand un assistant est branché (connexion activée) : sinon la question n'aurait personne à qui aller.
   const [assistantReady, setAssistantReady] = useState(false);
   useEffect(() => {
@@ -188,7 +192,17 @@ export function SearchDialog({
         return;
       }
       onClose();
-      if (g.action.kind === 'news' || g.action.kind === 'functions') {
+      if (g.action.kind === 'add-item') {
+        const { projectId, typeKey } = g.action;
+        const here = currentProjectNav();
+        if (here?.projectId === projectId && g.route.kind === 'project' && g.route.tab) {
+          here.openTab(g.route.tab);
+          here.add?.(typeKey);
+        } else {
+          navigate(g.route);
+          askAddItem(projectId, typeKey);
+        }
+      } else if (g.action.kind === 'news' || g.action.kind === 'functions') {
         if (g.action.kind === 'news') requestHelpNews();
         else requestHelpFunctions();
         navigate(g.route);
@@ -267,6 +281,7 @@ export function SearchDialog({
       e.preventDefault();
       if (link) openGesture(found[0]!);
       else if (activeIndex >= 0 && activeIndex < total) openAt(activeIndex);
+      else if (firstIndex >= 0) openAt(firstIndex);
       else controller.submit();
       return true;
     }
@@ -321,7 +336,7 @@ export function SearchDialog({
           onKeyDown={move}
         />
         <p id={`${listId}-hint`} className="small muted">
-          {SEARCH_INTRO} {SEARCH_PLACEHOLDER_HINT} {SEARCH_NOT_KEPT}
+          {SEARCH_INTRO} {SEARCH_PLACEHOLDER_HINT} {SEARCH_ENTER_HINT} {SEARCH_NOT_KEPT}
         </p>
         <SearchCriteriaBar
           choices={choices}
@@ -362,6 +377,7 @@ export function SearchDialog({
               hits={hits}
               listId={listId}
               activeIndex={activeIndex}
+              firstIndex={firstIndex}
               labelledBy={headId}
               onActive={setActive}
               onOpen={open}

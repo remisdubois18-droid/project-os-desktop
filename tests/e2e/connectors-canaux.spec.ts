@@ -74,6 +74,24 @@ test('canal : relié, message montré, accepté puis envoyé', async () => {
     await card.getByRole('button', { name: 'Envoyer maintenant' }).click();
     await expect.poll(() => sim.received.length).toBe(1);
     expect(sim.received[0]!.raw).toContain('Commander le matériel');
+    // Panne sans réponse sûre : comptée sur la carte et dans « Rappels », jusqu'à « J'ai vu » (D-1488).
+    sim.next = { status: 502 };
+    await page.evaluate(async () => {
+      const bridge = (globalThis as unknown as { projectOs: { invoke: (m: string, p: unknown) => Promise<{ data?: { id: string }[] } & { id: string }[]> } }).projectOs;
+      const listed = await bridge.invoke('projects.list', {});
+      await bridge.invoke('items.create', { projectId: (listed.data ?? listed)[0]!.id, typeKey: 'action', title: 'Réserver la salle' });
+    });
+    await card.getByRole('button', { name: 'Envoyer maintenant' }).click();
+    await expect(card).toContainText('1 élément changé n’a peut-être pas été annoncé : regardez le canal.');
+    await shot(page, 'd1488-carte');
+    await page.getByRole('button', { name: /^Rappels/ }).first().click();
+    const unsure = page.getByTestId('reminders-auto-unsure');
+    await expect(unsure).toContainText('Avis automatiques à vérifier (1)');
+    await shot(page, 'd1488-rappels');
+    await unsure.getByRole('button', { name: 'J’ai vu : Équipe projet' }).click();
+    await expect(unsure).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(card).not.toContainText('peut-être pas été annoncé');
     // L'outil refuse : les avis s'arrêtent, et « Rappels » le dit.
     sim.next = { status: 404 };
     await page.evaluate(async () => {

@@ -4,7 +4,7 @@
  * personne confirme, « 2 éléments repoussés » ; un seul « Annuler » remet les dates et retire la trace ; reporté de nouveau, la trace survit à la
  * relance et le second report est refusé. Le cas du compte « Planificateur » sans `links.delete` a été retiré avec le travail en équipe (D-313). Le réglage des impacts dans le Studio est couvert par `changements.spec.ts` (ici : par l'API).
  *
- * Valeurs comptées à la main, jours de l'équipe du lundi au vendredi (octobre 2031 : 13 lu, 17 ve, 20 lu, 24 ve ; aucun jour férié).
+ * Valeurs comptées à la main, jours de l'équipe du lundi au vendredi (octobre 2031 : 13 lu, 17 ve, 20 lu, 24 ve ; décembre : 1 lu, 5 ve ; aucun jour férié).
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -117,6 +117,31 @@ test('report d’une demande approuvée au planning : aperçu, confirmation, ann
     await expect(again.locator('[data-report-done]')).toContainText('Déjà reportée (A-1, A-2)');
     await expect(again.getByRole('button', { name: 'Aperçu du report de C-1' })).toHaveCount(0);
     expect(await dates(a.id)).toEqual(['2031-10-16', '2031-10-22']);
+
+    await test.step('demande sur un élément découpé : son sous-élément et la suite reculent, ses dates propres non (D-1465)', async () => {
+      const make = (title: string, debut: string, echeance: string, parentId?: string) =>
+        api<{ id: string; ref: string }>(page, 'items.create', { projectId: project.id, typeKey: 'action', title, fields: { debut, echeance }, ...(parentId ? { parentId } : {}) });
+      const lot = await make('Toiture', '2031-12-01', '2031-12-02');
+      const pose = await make('Poser les tuiles', '2031-12-01', '2031-12-05', lot.id);
+      const suite = await make('Isoler', '2031-12-08', '2031-12-10');
+      await api(page, 'links.create', { projectId: project.id, fromId: suite.id, toId: lot.id, kind: 'depends_on' });
+      const demande = await api<{ id: string; rev: number }>(page, 'items.create', { projectId: project.id, typeKey: 'changement', title: 'Tuiles en retard', fields: { impact_delai: 5, justification: 'Fournisseur' } });
+      const instruite = await api<{ rev: number }>(page, 'items.transition', { id: demande.id, rev: demande.rev, to: 'en_instruction' });
+      await api(page, 'items.transition', { id: demande.id, rev: instruite.rev, to: 'approuvee', comment: 'Accord du comité' });
+      const tardive = page.locator('tr[data-change-ref="C-2"]');
+      await tardive.getByLabel('Élément concerné par C-2').selectOption({ label: `${lot.ref} — Toiture` });
+      await tardive.getByRole('button', { name: 'Lier à C-2' }).click();
+      await expect(tardive.locator(`[data-affected="${lot.ref}"]`)).toBeVisible(); // l'aperçu se calcule au clic, sur ce que l'écran sait
+      const report = page.locator('[data-changes="report"]');
+      await report.getByRole('button', { name: 'Aperçu du report de C-2' }).click();
+      const steps = report.locator('[data-changes="report-apercu"] [data-report-step]');
+      await expect(steps).toHaveCount(2);
+      await expect(steps.nth(0)).toContainText(`sous-élément de ${lot.ref}, concerné par la demande`);
+      await shot(page, 'd1465-report-element-decoupe');
+      await report.getByRole('button', { name: 'Confirmer le report' }).click();
+      await expect(report.locator('[data-changes="report-message"]')).toContainText('2 éléments repoussés.');
+      expect([await dates(lot.id), await dates(pose.id), await dates(suite.id)]).toEqual([['2031-12-01', '2031-12-02'], ['2031-12-08', '2031-12-12'], ['2031-12-15', '2031-12-17']]);
+    });
   } finally {
     await app.close();
   }

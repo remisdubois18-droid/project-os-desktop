@@ -164,7 +164,7 @@ export function SprintPlanner({ ctx, config, summary, onBack }: { ctx: ProjectCo
               </>
             )}
             <label className="sr-only" htmlFor="agile-plan-search">Rechercher</label>
-            <input id="agile-plan-search" type="search" placeholder="Titre ou référence" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input id="agile-plan-search" type="search" placeholder="Rechercher" title="Par titre ou par référence" value={query} onChange={(e) => setQuery(e.target.value)} />
             <label className="sr-only" htmlFor="agile-plan-sort">Trier par</label>
             <select id="agile-plan-sort" value={sort} onChange={(e) => setSort(e.target.value as PlanSort)}>
               <option value="rank">Ordre des cartes</option>

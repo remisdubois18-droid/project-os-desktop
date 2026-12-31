@@ -111,7 +111,7 @@ test('accord par assistant : cases non cochées, refus sans case, « Projet » s
     await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Assistant IA', { exact: true });
     await expect(page.getByText('Aucune connexion activée n’est accordée à « Réunion — actions »')).toBeVisible();
-    await expect(page.getByLabel('Compte rendu (texte envoyé)')).toHaveCount(0);
+    await expect(page.getByLabel('Texte à lire par l’IA')).toHaveCount(0);
     await shot(page, 'ap-t4-03-onglet-projet-seul');
 
     // 4. Désactiver puis activer avec les deux cases : accord complet ; l'onglet propose l'envoi.
@@ -134,8 +134,8 @@ test('accord par assistant : cases non cochées, refus sans case, « Projet » s
     await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Assistant IA', { exact: true });
     // Deux panneaux (« Projet » et « Réunion — actions ») portent des boutons de même nom : on borne au second.
-    const meetingPanel = page.locator('section.card', { has: page.getByRole('heading', { name: 'Assistant « Réunion — actions »' }) });
-    await page.getByLabel('Compte rendu (texte envoyé)').fill('Comité du lundi : Alice envoie le compte rendu avant le 5 octobre.');
+    const meetingPanel = page.locator('section.card', { has: page.getByRole('heading', { name: 'Tirer des actions d’un texte' }) });
+    await page.getByLabel('Texte à lire par l’IA').fill('Comité du lundi : Alice envoie le compte rendu avant le 5 octobre.');
     await meetingPanel.getByRole('button', { name: 'Voir les données envoyées' }).click();
     await meetingPanel.getByLabel('Données envoyées').getByRole('button', { name: 'Envoyer à Ollama (local)' }).click();
     await expect(page.getByRole('status').filter({ hasText: '2 propositions à valider.' })).toBeVisible();

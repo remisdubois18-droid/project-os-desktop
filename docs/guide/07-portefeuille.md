@@ -21,12 +21,13 @@ Le portefeuille réunit tous vos projets. Il montre ce qui bloque, ce qui attend
 Une rubrique manque dans votre menu ? Elle est dans un groupe fermé. **Suivi commun** contient les décisions, les risques et les
 fournisseurs. **Personnes et moyens** contient les personnes, le matériel et les salles, et l’équipe.
 
-Le groupe **Planifier et décider** du menu réunit huit écrans. **Autres vues**, à droite de la **Vue d’ensemble**, les ouvre aussi.
+Le groupe **Planifier et décider** du menu réunit neuf écrans. **Autres vues**, à droite de la **Vue d’ensemble**, les ouvre aussi.
 
 | Vue | La question à laquelle elle répond |
 |---|---|
 | **Dépendances** | Quel projet en attend un autre ? |
 | **Charge partagée** | Qui a trop de travail ? |
+| **Budget par année** | Combien prévoir, payer et recevoir chaque année ? |
 | **Feuille de route** | Quand chaque projet commence-t-il et finit-il ? |
 | **Mises en production** | Qu’est-ce qui part bientôt, et qu’est-ce qui se gêne ? |
 | **Priorités** | Quel projet passe en premier ? |
@@ -39,7 +40,7 @@ Les autres rubriques ont leur chapitre :
 - **Projets** : [chapitre 4](04-projets-vues.md).
 - **Registre des décisions** et **Liste des personnes** : [chapitre 6](06-risques-budget.md).
 - **Équipe** : [chapitre 17](17-equipe.md).
-- **Réunions** et **Enregistrements** : [chapitre 9](09-reunions-enregistrements.md).
+- **Réunions**, avec son affichage **Enregistrements** : [chapitre 9](09-reunions-enregistrements.md).
 
 ## Projets à surveiller
 
@@ -49,7 +50,8 @@ en tête, puis ceux qui ont le plus de retards.
 ![Quatre projets : un blocage, deux retards et les prochains jalons](images/img-portefeuille.webp)
 
 Chaque ligne donne le projet et son étape, son avancement, ses blocages, ses retards et son prochain jalon. **Cliquez sur une valeur** pour
-ouvrir le projet au bon endroit.
+ouvrir le projet au bon endroit. Un clic sur un titre de colonne trie le tableau, et un clic droit sur une ligne mène au budget, aux risques ou
+aux dépendances du projet ([chapitre 6](06-risques-budget.md)).
 
 ### Trouver un projet
 
@@ -72,6 +74,7 @@ surveiller ou en difficulté.
 | **Avancement par projet, en graphique** | La part terminée de chaque projet, en barres. Un clic sur une barre ouvre le projet. |
 | **Détails par projet** | Treize colonnes : météo, méthode, étape, jalon, risques, budget, dépendances, dernière activité… |
 | **Synthèses du portefeuille** | Les totaux : retards, blocages, risques, budget… « Comment est-ce calculé ? » donne chaque règle. |
+| **Règles de calcul** | Comment la météo et les chiffres du tableau sont calculés. |
 
 **À savoir :**
 
@@ -107,6 +110,8 @@ En haut à droite, choisissez l’affichage :
 | Voir où en est chaque tâche et changer son statut | **Kanban** |
 | Voir ce qui tombe tel jour et changer une date | **Calendrier** |
 | Comparer les périodes, projet par projet | **Planning** |
+
+**+ Action** ajoute une tâche sans quitter la page : choisissez son projet, le dernier ouvert est proposé.
 
 Partout, vous lisez le code du projet, ou son nom s’il n’a pas de code. Un clic sur un élément ouvre sa fiche dans son projet.
 Fermez la fiche pour revenir ici.
@@ -223,7 +228,9 @@ Cette rubrique réunit les risques et les problèmes ouverts de tous vos projets
 
 - Filtrez par nature, projet, responsable ou échéance. **Montrer les terminés** ajoute ce qui est clos.
 - Cliquez sur un titre pour ouvrir la fiche. En la fermant, vous revenez à la liste.
-- **Exporter…** enregistre les lignes affichées en PDF ou en Excel.
+- Cliquez sur un titre de colonne pour trier. Cochez des lignes d’un même projet pour les changer ensemble
+  ([chapitre 6](06-risques-budget.md)).
+- **Exporter…** enregistre les lignes affichées en PDF ou en Excel, dans l’ordre de l’écran.
 - Chaque niveau est celui que règle la méthode du projet. Deux projets peuvent donc avoir des niveaux différents.
 
 ## Fournisseurs et marchés
@@ -232,6 +239,7 @@ Cette rubrique réunit les marchés de tous vos projets actifs, et les coordonn�
 
 ### Marchés
 
+- Le nom du projet est écrit sous chaque marché.
 - Chaque ligne montre le montant actuel, le commandé, le facturé et le reste, comme dans **Marchés et achats** du projet.
 - Filtrez par projet ou par fournisseur, cherchez un mot, ou cochez **Avec une alerte**. Les totaux du haut suivent vos filtres.
 - Cliquez sur un marché pour ouvrir sa fiche. En la fermant, vous revenez à la liste.
@@ -334,7 +342,7 @@ Les projets qui utilisent cette version de la méthode ont alors :
 - Un projet clôturé ou supprimé garde ses salles. Cliquez sa réservation, puis **Annuler la réservation…** pour les libérer.
 - Dans une équipe, tout le monde voit les réservations et leur motif, même sans avoir le projet. Son nom n’est pas montré.
 - **Journal…**, en haut de la page **Matériel et salles**, dit qui a réservé, déplacé ou annulé, et quand.
-- Ce que vous aviez réservé avant d’entrer dans l’équipe reste sur votre ordinateur. Réservez-le de nouveau pour que les autres le voient.
+- Ce que vous aviez réservé avant d’entrer dans l’équipe ne se voit pas tout seul : cliquez sur **Montrer à l’équipe…**, comme plus haut.
 
 ## Demandes
 
@@ -378,8 +386,8 @@ La personne qui a répondu devient le demandeur. Le même formulaire peut servir
 - Un classeur se renvoie au format Excel (`.xlsx`). LibreOffice sait l’enregistrer ainsi.
 - Ces formulaires restent sur votre ordinateur. Une équipe ne les partage pas.
 
-Un projet a la même chose pour ses risques, ses actions et ses autres éléments : rubrique **Formulaires**
-([chapitre 9](09-reunions-enregistrements.md)).
+Un projet a la même chose pour ses risques, ses actions et ses autres éléments : rubrique **Formulaires** du volet
+**Réunions et communication**, au besoin sous **Voir … de plus** ([chapitre 9](09-reunions-enregistrements.md)).
 
 ### Suivre les demandes
 
@@ -400,6 +408,8 @@ Pour trouver une demande :
 - **Afficher**, dans la liste, choisit « À traiter », « Réponses en retard », « Toutes » ou un statut. « Toutes » montre aussi les
   demandes terminées.
 - **Trier** met en tête ce qui est à traiter, le meilleur score, le coût le plus élevé ou les dernières reçues.
+  Dans la liste, un clic sur un titre de colonne trie aussi.
+- Un clic droit sur une demande l’ouvre, la met en qualification ou mène à la décision.
 - **Rechercher une demande** lit aussi les personnes, la direction et le besoin.
 
 Une ligne donne le total des coûts, par devise, et des jours. **Exporter…** enregistre les demandes affichées en PDF ou en Excel.
@@ -599,7 +609,16 @@ Pour compter avec vos propres champs :
 
 - **Ranger par** propose aussi les champs de vos projets, sous les choix habituels : par exemple **Service** ou **Lot**.
 - **Compter un champ…** donne la somme ou la moyenne d’un nombre, par exemple **Montant prévu**.
+- **Détailler par** partage chaque barre ou chaque ligne selon un second choix, par exemple le statut.
+- **Ne garder qu’une partie** compte seulement ce qui répond à votre choix.
 - **Temps passé** paraît si la méthode d’un projet suit le temps. Il ne se range pas par personne.
+
+Pour compter par période :
+
+- **Période** paraît quand vous rangez par mois. Choisissez **Mois par mois**, **Par trimestre** ou **Par année**. **Automatique** montre les
+  mois, puis les années quand la période dépasse deux ans.
+- **Année du budget** range le prévu, le commandé et le payé de vos projets, comme le tableau **Par année** de leur budget.
+- **Détailler par**, dans un tableau, ajoute le total de chaque ligne et de chaque colonne.
 
 Exemples : les tickets par service, le temps passé par catégorie, le total du budget par lot.
 
@@ -622,13 +641,60 @@ Après **Modifier**, d’autres réglages paraissent :
 - « Non renseigné » réunit les éléments dont le champ est vide.
 - « Le champ … n’existe plus » : la méthode a changé. Ouvrez **Régler…** et choisissez un autre champ.
 
+### Déposer un rapport tout seul
+
+Project OS peut écrire un rapport dans un dossier de votre choix, chaque semaine ou chaque mois.
+
+1. Ouvrez le rapport, puis cliquez **Exporter…**.
+2. Cliquez **Le déposer tout seul dans un dossier, chaque semaine ou chaque mois…**.
+3. Choisissez le format, PDF ou Excel, puis le dossier.
+4. Choisissez le jour et l’heure, par exemple chaque lundi à 8 h. Cliquez **Enregistrer**.
+
+Une ligne sous le titre dit ensuite quand se fait le prochain dépôt. **Déposer maintenant** écrit le fichier tout de suite.
+**Régler le dépôt…** change le jour ou le dossier, et permet d’**Arrêter le dépôt**.
+
+**À savoir :**
+
+- Toute personne qui ouvre ce dossier peut lire le rapport, sans mot de passe. Il part sans être relu.
+- Project OS doit être ouvert et déverrouillé. Sinon, le dépôt se fait à la prochaine ouverture, une seule fois.
+- Chaque dépôt est un nouveau fichier, avec sa date. Rien n’est remplacé ni effacé : pensez à ranger ce dossier.
+- Les filtres posés à l’écran n’y sont pas. Pour les y mettre : **Modifier**, puis **Garder ces filtres dans le rapport**.
+- Si le dossier ne répond pas, **Rappels** le dit, et Project OS réessaie tout seul.
+- Le réglage ne vaut que sur cet ordinateur. Un rapport mis de côté n’est plus déposé.
+
+## Budget par année
+
+Cette vue additionne les budgets de tous vos projets, une ligne par année. Elle se lit seulement.
+
+![Trois années de budget ; l’année 2027 est dépliée sur ses projets](images/img-budget-par-annee.webp)
+
+| Colonne | Ce qu’elle compte |
+|---|---|
+| **Prévu**, **Commandé**, **Payé** | Les montants du tableau **Par année** du budget de chaque projet ([chapitre 6](06-risques-budget.md)) |
+| **Argent reçu** | Ce qui est arrivé cette année-là |
+| **Argent attendu** | Ce qui est accordé et pas encore reçu ([chapitre 23](23-argent-a-recevoir.md)) |
+| **Reste à financer** | Le prévu, moins l’argent reçu et attendu de la même année |
+
+- Cliquez sur une année pour voir ses projets. Un clic sur un projet ouvre son budget.
+- La liste **Tous les programmes** garde les projets d’un seul programme.
+- **Exporter…** enregistre le tableau et le détail par projet, en PDF ou en Excel.
+
+**À savoir :**
+
+- Les trois dernières colonnes paraissent si un projet suit l’argent à recevoir.
+- « Sans année » : rien ne dit quand la dépense ou la somme tombe. « Non réparti » : la ligne couvre plusieurs années et son montant n’est pas
+  partagé entre elles.
+- Un financement demandé mais pas encore accordé ne compte pas.
+- Un reste négatif veut dire que l’argent dépasse les dépenses de cette année.
+- Des devises différentes, ou des montants HT et TTC, ne s’additionnent pas : une liste paraît pour choisir.
+
 ## Feuille de route
 
 Cette vue place tous vos projets sur une même échelle de temps. Elle se lit seulement.
 
 | Signe | Ce qu’il veut dire |
 |---|---|
-| Barre | Du premier début à la dernière fin des éléments datés |
+| Barre | Du premier début à la dernière fin des éléments datés, comme au Gantt du projet |
 | **▲** | La fin prévue d’une étape |
 | **▲!** | L’étape en cours a dépassé sa fin prévue |
 | **◆** | Un jalon daté |
@@ -672,7 +738,7 @@ Pour noter une période où rien ne doit être mis en production :
 Une dépendance dit qu’un élément en attend un autre, dans le même projet ou ailleurs. L’écran nomme toujours
 l’**élément qui attend** et l’**élément attendu**.
 
-1. Ouvrez le projet qui attend, volet **Planning**, rubrique **Dépendances**.
+1. Ouvrez le projet qui attend, volet **Planning**, rubrique **Dépendances** (au besoin, sous **Voir … de plus**).
 2. Choisissez l’**Élément du projet qui attend**.
 3. Recherchez l’élément attendu par sa référence, son titre ou son projet.
 4. Choisissez-le dans **Élément attendu**, puis cliquez **Ajouter la dépendance**.
@@ -686,6 +752,7 @@ de tous les projets.
 
 - « Conflit » s’affiche avec sa raison : l’élément attendu finit trop tard, il est en retard, ou il est annulé ou supprimé.
 - L’élément qui attend commence au plus tôt le jour de travail après la fin de l’autre. Le même jour, l’écran compte « 1 jour de travail de retard ».
+- Un élément découpé compte avec les dates de ses sous-éléments, comme au Gantt.
 - Les jours comptés sont ceux du responsable de l’élément attendu, sinon ceux de l’équipe. Un projet que l’on vous a prêté compte avec les jours
   portés par le prêt.
 - Un lien d’un autre type, ou avec un décalage, se vérifie dans le Gantt du projet ([chapitre 20](20-planning-calendrier.md)).
@@ -697,7 +764,7 @@ de tous les projets.
 
 Avant de repousser un élément, regardez ce qu’il entraîne dans les autres projets.
 
-1. Ouvrez le projet attendu, volet **Planning**, rubrique **Dépendances**.
+1. Ouvrez le projet attendu, volet **Planning**, rubrique **Dépendances** (au besoin, sous **Voir … de plus**).
 2. Sous **Bloque (autres projets)**, cliquez **Simuler un glissement** sur la ligne voulue.
 3. Donnez le nombre de jours de travail, de 1 à 130, puis cliquez **Simuler**.
 
@@ -706,7 +773,7 @@ charge de chaque personne, avant et après. Les fins prévues des étapes ne bou
 
 ### Exporter le graphe des dépendances
 
-**Exporter le graphe (.vsdx)…** enregistre un dessin pour Visio, depuis la rubrique d’un projet ou la vue du portefeuille. Chaque élément
+**Exporter…**, au bout du titre, enregistre un dessin pour Visio (.vsdx), depuis la rubrique d’un projet ou la vue du portefeuille. Chaque élément
 est une forme ; une flèche va de l’élément attendu vers celui qui attend. Rangez le fichier hors du dossier de l’Espace de travail.
 
 ## Charge partagée
@@ -736,7 +803,9 @@ retard. L’écran dit « 1 j disponible sur le plan » et « 2 j à replanifier
 **À savoir :**
 
 - L’écran dit quels jours ont compté : ceux de la personne, « jours de l’équipe » ou « lundi à vendredi hors fériés, jours de départ ».
-- « homonymie possible » : le même nom est dans plusieurs projets. Vérifiez qu’il s’agit bien d’une seule personne.
+- **N noms à vérifier** : cette ligne, au-dessus du tableau, ne paraît qu’en cas de doute. Cliquez dessus pour lire les noms concernés.
+- « homonymie possible » : ce nom est dans plusieurs projets, mais pas dans la **Liste des personnes**. Vérifiez qu’il s’agit bien d’une
+  seule personne. Ajoutez-la à la liste : la remarque disparaît.
 - « écriture voisine » : deux noms se ressemblent. Réunissez-les dans la **Liste des personnes** ([chapitre 6](06-risques-budget.md)).
 - Sans capacité saisie, l’écran ne calcule ni place libre ni surcharge.
 

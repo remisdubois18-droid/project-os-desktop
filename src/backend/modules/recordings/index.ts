@@ -10,12 +10,14 @@ import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers } from '../types';
 import { recordingsMigrations } from './migrations';
 import { RECORDING_CAPTURE_ENTITY, RECORDING_CONSENT_ENTITY, RECORDING_ENTITY, RECORDING_RETENTION_ENTITY, RECORDING_TRANSCRIPT_ENTITY, endMicrophoneTest } from './service-support';
+import { RECORDING_NOTICES_PORT, type RecordingNotices } from '../../../core/recordings/retention-notice';
+import { StationNotices } from './retention-notices';
 import { RecordingService } from './service';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
 type Call = ConstructorParameters<typeof RecordingService>[1];
 type Media = ConstructorParameters<typeof RecordingService>[2];
-const service = (s: WorkspaceSession, call: Call, media: Media) => s.service('recordings', (x) => new RecordingService(x, call, media));
+const service = (s: WorkspaceSession, call: Call, media: Media, notices: StationNotices) => s.service('recordings', (x) => new RecordingService(x, call, media, notices));
 /**
  * Accès au micro reçu par `createHandlers` (une application par processus) : à l'ouverture d'un espace, l'armement d'une
  * capture restée ouverte par la session précédente est retiré aussitôt (M3-M-3), sans attendre son expiration.
@@ -51,6 +53,21 @@ export const RECORDINGS_STATION_EVENT_KINDS = [
   RECORDING_CAPTURE_ENTITY,
 ] as const;
 
+/** Conservation à l'ouverture : un échec est tracé, il n'arrête rien. */
+function traced(session: WorkspaceSession, work: () => void): void {
+  try {
+    work();
+  } catch (e) {
+    try {
+      session.tx(() =>
+        session.record({ projectId: null, entityKind: 'recording_retention', entityId: 'auto', action: 'auto_failed', data: { ref: 'Enregistrement', summary: `Conservation automatique non appliquée : ${e instanceof Error ? e.message : String(e)}` } }),
+      );
+    } catch {
+      /* espace illisible : l'ouverture elle-même le signalera */
+    }
+  }
+}
+
 export const recordingsModule: BackendModule = {
   id: 'recordings',
   /** Enregistrement en cours ou en pause (les captures d'une session précédente sont « interrompues » dès l'ouverture). */
@@ -82,13 +99,12 @@ export const recordingsModule: BackendModule = {
     stationFileDirs: ['recordings'],
     stationEventKinds: RECORDINGS_STATION_EVENT_KINDS,
   },
+  onRestored: (settingsDir, space) => new StationNotices(settingsDir).set(space, null),
   hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM recordings WHERE project_id = ? LIMIT 1', projectId),
-  // Conservation automatique (R-31) : seulement les règles activées par le responsable ; une erreur n'empêche jamais
-  // l'ouverture de l'espace (elle est tracée). Service à part, sans appel imbriqué (aucun envoi ici).
+  // Une erreur n'empêche jamais l'ouverture de l'espace (elle est tracée). Service à part, sans appel imbriqué (aucun envoi ici).
   onSessionOpen: (session) => {
     const svc = new RecordingService(session, () => Promise.reject(new Error('Aucun appel imbriqué à l’ouverture.')), openingMedia);
-    // Deux étapes indépendantes (LM3-7) : un échec des captures n'empêche pas la conservation automatique, et
-    // inversement ; chacun est tracé sous son entité.
+    // Étapes indépendantes (LM3-7) : un échec des captures n'empêche pas les autres ; chacune est tracée sous son entité.
     try {
       svc.markInterruptedCaptures();
     } catch (e) {
@@ -112,24 +128,25 @@ export const recordingsModule: BackendModule = {
         /* espace illisible : l'ouverture elle-même le signalera */
       }
     }
-    try {
-      svc.retryAudioPurges();
-      svc.applyAutomaticRetention();
-    } catch (e) {
-      try {
-        session.tx(() =>
-          session.record({ projectId: null, entityKind: 'recording_retention', entityId: 'auto', action: 'auto_failed', data: { ref: 'Enregistrement', summary: `Conservation automatique non appliquée : ${e instanceof Error ? e.message : String(e)}` } }),
-        );
-      } catch {
-        /* espace illisible : l'ouverture elle-même le signalera */
-      }
-    }
+    traced(session, () => svc.retryAudioPurges());
   },
   createHandlers: (ctx): Handlers<keyof RecordingsApi & string> => {
     // Appels imbriqués par le dispatcher (contrôles compris) : jamais le service d'un autre module (D2-6, D2-7).
     const call: Call = (method, params) => (ctx.app.call as (m: string, p: unknown) => Promise<never>)(method, params);
     openingMedia = ctx.media;
-    const svc = () => service(ctx.requireSession(), call, ctx.media);
+    const notices = new StationNotices(ctx.app.opts.settingsDir);
+    const serviceOf = (s: WorkspaceSession) => service(s, call, ctx.media, notices);
+    const svc = () => serviceOf(ctx.requireSession());
+    // Conservation automatique (R-31) : seulement les règles activées par le responsable et ce qui a été annoncé (D-1441). Une fois par
+    // ouverture, quand tous les modules sont prêts : le gel d'un projet (D-1440) vient d'un autre.
+    const opened = new WeakSet<WorkspaceSession>();
+    ctx.app.onWorkspaceChanged(() => {
+      const s = ctx.app.currentSession;
+      if (!s || opened.has(s)) return;
+      opened.add(s);
+      s.service<RecordingNotices>(RECORDING_NOTICES_PORT, () => ({ restart: () => serviceOf(s).restartNotices() }));
+      traced(s, () => void serviceOf(s).applyAutomaticRetention());
+    });
     return {
       'recordings.settings': () => svc().settings(),
       'recordings.setNotice': (p) => svc().setNotice(p.notice),
@@ -138,6 +155,8 @@ export const recordingsModule: BackendModule = {
       'recordings.setAutoRetention': (p) => svc().setAutoRetention(p),
       'recordings.previewRetention': (p) => svc().previewRetention(p.kind),
       'recordings.applyRetention': (p) => svc().applyRetention(p),
+      'recordings.retentionNotice': () => svc().retentionNotice(),
+      'recordings.retentionNoticeShown': () => svc().retentionNoticeShown(),
       'recordings.meeting': (p) => svc().meeting(p.meetingId),
       'recordings.recordConsent': (p) => svc().recordConsent(p),
       'recordings.importAudio': (p) => svc().importAudio(p),

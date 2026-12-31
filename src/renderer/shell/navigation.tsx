@@ -10,7 +10,7 @@ export type Route =
   /** `itemId` : fiche d'un objet à ouvrir à l'arrivée (panneaux des modules, P3-7), si l'objet appartient au projet.
    * `returnTo` (mandat D-288, suites-v2, S33 ; ajout de la coordination) : écran où revenir à la fermeture de la fiche ouverte.
    * `anchor` (D-332) : repère de la ligne à montrer dans l'onglet `tab` à l'arrivée (paramètre d'ouverture de l'onglet, `TabOpening`). */
-  | { kind: 'project'; projectId: string; tab?: string | undefined; itemId?: string | undefined; returnTo?: 'my-work' | 'all-tasks' | 'all-risks' | 'suppliers' | 'decisions' | 'team-review' | undefined; anchor?: string | undefined }
+  | { kind: 'project'; projectId: string; tab?: string | undefined; itemId?: string | undefined; returnTo?: 'my-work' | 'all-tasks' | 'all-risks' | 'suppliers' | 'decisions' | 'portfolio-releases' | 'team-review' | undefined; anchor?: string | undefined }
   /** `anchor` (D-332) : repère de la ligne à montrer à l'arrivée dans la rubrique (`useSectionAnchor`) ; sans lui, la rubrique s'ouvre en tête. */
   | { kind: 'section'; key: string; anchor?: string | undefined }
   /** Entrées propres au cadre de l'espace (chantier U, lot U3 ; ajouts) : « Mon travail », « Réunions », « Aide ». */
@@ -72,6 +72,10 @@ export const methodAnchor = (m: { key: string; version: string }, mode: 'view' |
 /** Repère d'un fournisseur de l'annuaire dans « Fournisseurs et marchés » (D-831) ; un repère nu y désigne un marché, au retour de sa fiche. */
 export const supplierAnchor = (id: string): string => `fournisseur-${id}`;
 export const readSupplierAnchor = (anchor: string | null): string | null => (anchor?.startsWith('fournisseur-') ? anchor.slice('fournisseur-'.length) : null);
+
+/** Repère d'un rapport dans « Rapports » (D-1545). */
+export const reportAnchor = (id: string): string => `rapport-${id}`;
+export const readReportAnchor = (anchor: string | null): string | null => (anchor?.startsWith('rapport-') ? anchor.slice('rapport-'.length) : null);
 
 /** Repère de « Ouvrir un export chiffré » (rubrique Sauvegarde), où le Journal conduit aussi. */
 export const ENCRYPTED_EXPORT_ANCHOR = 'backup-export-open';

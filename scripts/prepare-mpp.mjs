@@ -41,6 +41,8 @@ export const MPP_SAMPLES = [
   { file: 'mpp9relations.mpp', from: 'junit/data/mpp9relations.mpp', sha256: '758c6f1e613b4bfde5c67839d9b5847f0c7d80534c5d231f17f5a786909da9fb' },
   { file: 'mpp12relations.mpp', from: 'junit/data/mpp12relations.mpp', sha256: 'e73f7686da477d24a2eac39ff7e0834521b43e7433c5d15b6d8405eeb977684d' },
   { file: 'mpp14relations.mpp', from: 'junit/data/mpp14relations.mpp', sha256: '8f33cdb774aa090b664d90145879acc8a289057ca45a6575884eb0da9fd91f30' },
+  { file: 'mpp14splittask.mpp', from: 'junit/data/mpp14splittask.mpp', sha256: '75fbd3626845ea2912cc2d7a1ce1e0b647e1b7dbcb33f7c78f45624eee8d6d31' },
+  { file: 'mpp14resource.mpp', from: 'junit/data/mpp14resource.mpp', sha256: '3fc8d51a7e1270c897c0c933abaad05d1df1683b6c1b476b54880708268f6e79' },
   { file: 'sample98.mpp', from: 'junit/data/legacy/sample98.mpp', sha256: 'a87d2c82b5ffcd242c042bc64b72b8768ae7102bbe71d5e263206281ac2b49b2' },
   { file: 'password-protected-mpp9.mpp', from: 'junit/data/password-protected-mpp9.mpp', sha256: '0b534537dfc93b1fac08b0fbc321980031e7cea3d9ec552b51a91283dc2a08db' },
 ];
@@ -295,7 +297,34 @@ public final class ProjectOsMpp {
         if (k++ > 0) b.append(',');
         str(b, clip(r.getName(), 1000));
       }
-      b.append("]}");
+      b.append("],\"assignments\":[");
+      k = 0;
+      for (ResourceAssignment a : t.getResourceAssignments()) {
+        Resource r = a.getResource();
+        if (r == null || r.getName() == null) continue;
+        if (k++ > 0) b.append(',');
+        Duration w = a.getWork();
+        b.append("{\"name\":"); str(b, clip(r.getName(), 1000));
+        b.append(",\"thing\":").append(r.getType() != null && r.getType() != ResourceType.WORK);
+        b.append(",\"units\":").append(a.getUnits() == null ? "null" : num(a.getUnits().doubleValue()));
+        b.append(",\"work\":").append(w == null ? "null" : num(w.convertUnits(TimeUnit.HOURS, pp).getDuration()));
+        b.append('}');
+      }
+      b.append(']');
+      List<LocalDateTimeRange> worked = t.getSummary() || t.getMilestone() ? null : t.getWorkSplits();
+      if (worked != null && worked.size() > 1) {
+        b.append(",\"worked\":[");
+        k = 0;
+        for (LocalDateTimeRange x : worked) {
+          if (x.getStart() == null || x.getEnd() == null) continue;
+          if (k++ > 0) b.append(',');
+          b.append("{\"from\":"); str(b, clip(x.getStart().toString(), 16));
+          b.append(",\"to\":"); str(b, clip(x.getEnd().toString(), 16));
+          b.append('}');
+        }
+        b.append(']');
+      }
+      b.append('}');
       if (b.length() > MAX_OUTPUT_BYTES) throw new Refusal("TOO_LARGE", TOO_LARGE); // arrêt tôt : un caractère vaut au moins un octet
     }
     b.append("],\"resources\":[");

@@ -63,7 +63,7 @@ Elle peut donc empêcher de choisir **Validé**.
 Ces éléments sont listés sous **Éléments ouverts restés dans une étape passée**. Vous avez deux choix :
 
 - les terminer ou les annuler ;
-- les confier à l’étape suivante, avec **Reporter les N éléments ouverts à l’étape « … »…**, puis confirmer.
+- les confier à l’étape suivante, avec **Reporter à l’étape « … » les N éléments exigés par le jalon…**, puis confirmer.
 
 **À savoir :** le report concerne tous les éléments encore ouverts que ce jalon compte, ceux de l’étape en cours compris.
 Leur statut ne change pas.
@@ -505,7 +505,7 @@ Le tableau montre chaque option comme si elle était approuvée :
 **À savoir :**
 
 - La comparaison ne change rien au projet. Vos deux choix ne sont pas gardés quand vous quittez la page.
-- La **Matrice RACI** se remplit dans **Réunions et communication**, **Parties prenantes**. Voir [Communications](15-communications.md),
+- La **Matrice RACI** se remplit dans le volet **Réunions et communication**, rubrique **Parties prenantes** (au besoin, sous **Voir … de plus**). Voir [Communications](15-communications.md),
   aussi pour ajouter une matrice à une méthode qui n’en a pas.
 - Tant que rien n’est décidé, les deux options comptent dans les demandes en attente.
 
@@ -526,6 +526,7 @@ Le calcul suit les [jours de travail](13-jours-de-travail.md) de la personne en 
 
 - L’impact sur le délai doit être un nombre entier de jours, supérieur à zéro. Le report ne rapproche jamais une date.
 - Les éléments terminés, annulés ou sans date ne bougent pas. Les jalons d’étape et les références non plus.
+- Un élément découpé en sous-éléments : ce sont ceux qui restent à faire qui reculent, puis ce qui le suit.
 - Un report va jusqu’à 200 éléments. Il est enregistré en entier ou pas du tout.
 - **Annuler** est proposé tant que vous restez sur la page. Un élément modifié entre-temps garde ses dates.
 - Une demande ne se reporte qu’une fois au planning.
@@ -608,7 +609,7 @@ Les choix du champ d’urgence doivent aller du plus faible au plus fort : le su
 
 Une référence est une photo du projet à une date : périmètre, dates, statuts, jalons et budget. Elle sert à mesurer les écarts par la suite.
 
-1. Dans **Planning**, ouvrez **Références du planning**.
+1. Dans le volet **Planning**, ouvrez **Références du planning** (au besoin, sous **Voir … de plus**).
 2. Cliquez sur **Créer une référence…**.
 3. Sous **Demande de changement approuvée**, gardez la demande proposée, ou choisissez « Aucune ».
 4. Relisez le **Libellé**, ou écrivez-le s’il est vide. Cliquez sur **Enregistrer la référence**.
@@ -684,6 +685,7 @@ Plus bas, **Anomalies ouvertes** les compte par gravité. Cliquez sur un nombre 
 - **En échec** demande le résultat obtenu. **Rejouer** remet l’exécution à faire.
 - **Annuler**, dans la fenêtre des tests, défait le dernier résultat pendant dix minutes, avec l’anomalie créée.
 - Vous pouvez fermer la fenêtre et revenir plus tard : le bouton s’appelle alors **Reprendre les tests**.
+  Quand tous sont joués, il s’appelle **Revoir les tests**.
 - Une anomalie déjà ouverte sur le même test est montrée. **En échec** n’en crée une seconde que si vous cochez la case.
 - Une pièce jointe ou un abandon se note dans la fiche de l’exécution : **Ouvrir la fiche** y mène.
 - Il faut une méthode qui a des campagnes, comme la **Méthode par phases** ou le **Cycle en V**.
@@ -767,6 +769,7 @@ Elle signale aussi les exigences sans cas de test et les cas de test sans exigen
 - Une campagne sans date passe après toutes les autres : son résultat peut rester caché. Donnez une date à chaque campagne.
 - Votre méthode peut relier les anomalies au cas de test, et non à l’exécution. Une anomalie compte alors dans chaque campagne qui a ce cas.
   La colonne le dit : « Anomalies ouvertes sur ses cas de test (toutes campagnes) ».
+- Dans le **Cycle en V**, une anomalie créée depuis un test en échec garde son **Exécution**. Elle compte dans cette campagne seulement, aussi dans le procès-verbal.
 
 ## Suivre les livrables
 

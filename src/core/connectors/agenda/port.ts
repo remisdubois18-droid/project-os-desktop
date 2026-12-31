@@ -103,6 +103,16 @@ export class AgendaUnreadError extends PosError {
   }
 }
 
+/**
+ * Lecture refusée par l'agenda lui-même (D-1486) : supprimé, fermé, trop plein. Elle parle de la connexion, quel que soit son code, à la
+ * différence d'un refus de Project OS (autre profil, coffre, saisie).
+ */
+export class AgendaRefusedError extends PosError {
+  static of(e: PosError): AgendaRefusedError {
+    return new AgendaRefusedError(e.code, e.message, e.details);
+  }
+}
+
 /** L'événement a changé, ou a disparu, depuis sa lecture : rien n'a été écrit. */
 export class AgendaConflictError extends Error {
   constructor(message = 'L’événement a changé dans l’agenda depuis sa lecture. Rien n’a été écrit.') {

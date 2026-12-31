@@ -90,6 +90,21 @@ test('S18 : invitation Teams d’un partenaire importée, plateforme et message 
     await expect(dialog.getByLabel('Heure de fin')).toHaveValue('');
     await expect(dialog.locator('[data-invitation-hours]')).toContainText('ne donne pas d’heure de fin');
     await expect(dialog.locator('[data-platform]')).toHaveCount(0);
+    // Un lieu et un lien : le lieu entre dans le champ « Lieu » de la réunion (D-1502). Un lien écrit sans « https:// » est accepté.
+    await dialog.locator('[data-invitation-file]').setInputFiles({
+      name: 'lieu.ics',
+      mimeType: 'text/calendar',
+      buffer: Buffer.from(readFileSync(join(FIX, 'teams.ics'), 'utf8').replace('COPIL du partenaire\\, lot 2', 'Visite du lot 2').replace(/^LOCATION.*$/m, 'LOCATION:Salle B\\, 2e étage\\; Réunion Microsoft Teams')),
+    });
+    await expect(dialog.getByLabel('Lieu', { exact: true })).toHaveValue('Salle B, 2e étage');
+    await expect(dialog.getByLabel('Modalité')).toHaveValue('hybrid');
+    await dialog.getByLabel('Lien d’accès').fill('visio.exemple.test/salle-b');
+    await shot(page, 'ti-invitation-03-lieu');
+    await dialog.getByRole('button', { name: 'Planifier' }).click();
+    await expect(dialog).toBeHidden();
+    const visite = (await api<{ item: { id: string; title: string; fields: Record<string, unknown> } }[]>(page, 'meetings.list', { projectId: project.id })).find((x) => x.item.title === 'Visite du lot 2')!.item;
+    expect(await api(page, 'meetings.get', { meetingId: visite.id })).toMatchObject({ modality: 'hybrid', accessLink: 'https://visio.exemple.test/salle-b', meeting: { fields: { lieu: 'Salle B, 2e étage' } } });
+    await page.getByRole('button', { name: 'Planifier une réunion' }).click();
     // Retour à l'invitation Teams, puis Planifier.
     await dialog.locator('[data-invitation-file]').setInputFiles(join(FIX, 'teams.ics'));
     await expect(dialog.getByLabel('Modalité')).toHaveValue('remote');

@@ -28,4 +28,11 @@
   margin-bottom: var(--space-2);
   font-weight: var(--weight-medium);
 }
+/* « Personnaliser cette page » (UXE-26, D-1505) : deux parties comme la page, flèches sur une même colonne. */
+.my-work-customize-parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px 40px; }
+.my-work-customize-parts > fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.my-work-customize-parts legend { margin-bottom: 4px; padding: 0; color: var(--text-2); font-size: var(--size-small); font-weight: var(--weight-medium); }
+.my-work-customize-parts li { display: flex; align-items: center; min-height: 28px; }
+.my-work-customize-moves { display: inline-flex; margin-left: auto; }
+@media (min-width: 1101px) { .my-work-customize-parts .my-work-customize-row { max-width: 380px; } }
 }

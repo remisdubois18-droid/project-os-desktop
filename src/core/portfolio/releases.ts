@@ -12,6 +12,7 @@ import { resolveAgileConfig } from '../agile/config';
 import { findType, stateCategory } from '../domain/method-model';
 import { foldText } from '../domain/text';
 import { heldSpan } from '../domain/last-day';
+import { pushTo } from '../domain/grouping';
 
 /** Déroulé préparé pour un élément, pas terminé. */
 export interface ReleaseRunsheet {
@@ -83,7 +84,7 @@ function meet(a: PortfolioRelease, b: PortfolioRelease): { hours: boolean } | nu
 export function computeReleases(sources: readonly ReleaseSource[], runsheets: readonly ReleaseRunsheet[], freezes: readonly PortfolioFreeze[], chosen: ReadonlyMap<string, boolean>, today: string, only?: string): PortfolioReleases {
   const active = sources.filter((s) => s.project.status === 'active');
   const sheets = new Map<string, ReleaseRunsheet[]>();
-  for (const r of runsheets) sheets.set(r.itemId, [...(sheets.get(r.itemId) ?? []), r]);
+  for (const r of runsheets) pushTo(sheets, r.itemId, r);
   const releases: PortfolioRelease[] = [];
   let undated = 0;
   for (const { project, def, items } of active) {

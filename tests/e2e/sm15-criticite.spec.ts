@@ -12,6 +12,7 @@ import { launch, sandbox } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { enregistrerFicheProjet } from './helpers/fiche';
 
 type Json = Record<string, any>;
 
@@ -119,8 +120,7 @@ test('criticité du projet : choisie, renommée, publiée, retirée — au clavi
   const question = page.getByLabel('Niveau d’importance');
   await expect(question.locator('option')).toContainText(['Courant', 'Sensible', 'Vital']);
   await question.selectOption({ label: 'Vital' });
-  await page.getByRole('button', { name: 'Enregistrer la fiche' }).click();
-  await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
+  await enregistrerFicheProjet(page);
   const projet = ((await api<Json[]>(page, 'projects.list')) as Json[]).find((p) => p.name === 'Projet à criticité')!;
   expect((await api(page, 'projects.get', { id: projet.id })).project.fields.importance_projet).toBe('n_3');
 

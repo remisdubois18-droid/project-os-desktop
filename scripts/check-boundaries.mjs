@@ -25,12 +25,22 @@ const CORE_FORBIDDEN_GLOBALS = [/\bprocess\./, /\bwindow\./, /\bdocument\./, /\b
 // un fichier absent, qui ne sert plus à aucun import ou dont un nom n'est plus importé fait échouer le contrôle
 // (ARCH-N03, D-426) : la liste ne garde que des passages réellement empruntés.
 const DECLARED_EXCEPTIONS = [
+  // D-1530 : un tableau repris de Trello ou de Planner s'écrit par les services des tableaux, des étiquettes, des listes à cocher et des
+  // commentaires, dans la même transaction que ses éléments. Aucune de leurs règles n'est recopiée.
+  { from: 'backend/modules/imports/board-write.ts', to: 'backend/modules/boards/service.ts', names: ['BoardService'] },
+  { from: 'backend/modules/imports/board-write.ts', to: 'backend/modules/boards/archive.ts', names: ['BoardArchiveService'] },
+  { from: 'backend/modules/imports/board-write.ts', to: 'backend/modules/boards/extra.ts', names: ['ProjectBoardService'] },
+  { from: 'backend/modules/imports/board-write.ts', to: 'backend/modules/labels/service.ts', names: ['LabelService'] },
+  { from: 'backend/modules/imports/board-write.ts', to: 'backend/modules/checklists/service.ts', names: ['ChecklistService'] },
+  { from: 'backend/modules/imports/board-write.ts', to: 'backend/modules/comments/service.ts', names: ['CommentService'] },
   // D-704 : la demande née d'une réponse à un formulaire se crée comme une demande saisie, avec le même numéro et la même trace, dans la même transaction.
   { from: 'backend/modules/forms/service.ts', to: 'backend/modules/portfolio/demand.ts', names: ['createRequest'] },
   // D-322 (audit FUN-09) : le texte d'une pièce jointe, pour la recherche plein texte, est lu par les lecteurs du module des
   // documents (une seule lecture de chaque format, jamais recopiée).
   { from: 'backend/modules/search/attachment-text.ts', to: 'backend/modules/documents/readers.ts', names: ['readerFor'] },
   { from: 'backend/modules/search/attachment-text.ts', to: 'backend/modules/documents/adapters.ts', names: ['adapterFor'] },
+  // D-1570 : le texte d'un fichier donné à l'assistant se lit par les mêmes lecteurs de formats.
+  { from: 'backend/modules/drops/file-text.ts', to: 'backend/modules/documents/adapters.ts', names: ['adapterFor'] },
   // D-42 (SCR-E5b) : le module des réunions dérive le PDF d'une pièce jointe par le convertisseur facultatif du module des documents.
   { from: 'backend/modules/meetings/index.ts', to: 'backend/modules/documents/conversions.ts', names: ['PreviewStore', 'deriveSlideDeckPdf'] },
   // Mandat D-288, B-4 (L2bis-D4, D10) : une pièce PDF ou image jointe à la réunion est projetée avec le contrôle unique de la visionneuse des

@@ -142,10 +142,10 @@ describe('nom entier seulement', () => {
     expect(preview.notices.join(' ')).toContain('participants et les intervenants des réunions');
   });
 
-  it('participant déjà connu comme personne : une seule étiquette, et ses mots seuls sont remplacés comme avant', async () => {
+  it('participant déjà connu comme personne : une seule étiquette, aussi pour son nom seul dans la question (D-1487)', async () => {
     await app.call('people.add', { name: GUEST });
     const id = await connect(['project']);
     const text = messageOf((await app.call('providers.askPreview', { configId: id, assistant: 'project', task: 'project.question', projectId, perimeter: { typeKeys: ['action'] }, question: `${GUEST} ou LEFEBVRE Marc : que fait Lefebvre ?` })).request.body);
-    expect(text).toContain('Question : Personne 1 ou Personne 1 : que fait Personne 2 ?');
+    expect(text).toContain('Question : Personne 1 ou Personne 1 : que fait Personne 1 ?');
   });
 });

@@ -67,7 +67,7 @@ export function styleSizes(doc: XmlDocument): StyleSizes {
  * d'une date varient peu d'une police à l'autre : ils comptent plus. */
 function measure(text: string, size: number, bold: boolean): number {
   let units = 0;
-  for (const c of text) units += /[iljI.,:;'’|! ]/.test(c) ? 0.28 : /[frt()"-]/.test(c) ? 0.36 : /[mwMW@%…]/.test(c) ? 0.88 : /[A-ZÀ-Þ]/.test(c) ? 0.68 : /[\d/]/.test(c) ? 0.56 : 0.53;
+  for (const c of text) units += /[iljI.,:;'’|! \u00a0\u202f]/.test(c) ? 0.28 : /[frt()"-]/.test(c) ? 0.36 : /[mwMW@%…]/.test(c) ? 0.88 : /[A-ZÀ-Þ]/.test(c) ? 0.68 : /[\d/]/.test(c) ? 0.56 : 0.53;
   return units * size * 10 * (bold ? 1.06 : 1);
 }
 
@@ -91,7 +91,8 @@ function cellSize(cell: XmlElement, usual: number): CellSize | null {
   });
   if (!plain) return null;
   const widest = (all: readonly string[], most: number) => all.reduce((n, t) => Math.max(n, measure(t.slice(0, most), size || usual, bold)), 0);
-  return { word: widest(lines.flatMap((l) => l.split(/[\s-]+/)), LONGEST_WORD), text: widest(lines, LONGEST_TEXT) };
+  // Un nombre et son unité ne se coupent pas : seuls l'espace ordinaire et le trait d'union passent à la ligne (D-1491).
+  return { word: widest(lines.flatMap((l) => l.split(/(?:[^\S\u00a0\u202f]|-)+/)), LONGEST_WORD), text: widest(lines, LONGEST_TEXT) };
 }
 
 /** Largeurs égales écrites dans le fichier ; `null` : quelqu'un les a choisies, ou elles se mesurent autrement. */

@@ -8,12 +8,16 @@ import { PageActions } from '../../components/page-actions';
 import type { ProjectContext } from '../types';
 import { BatchEntry } from './BatchReport';
 import { DocumentsImport } from './DocumentsImport';
+import { BoardImport } from './BoardImport';
+import { useNavigation } from '../../shell/navigation';
 import { ImportWizard } from './ImportWizard';
 import { everyTypeWritable, readOnlyNote } from '../../../core/domain/project-writable';
 import { teamTabNote } from '../../../core/domain/team-tabs';
 
 export function ImportsTab({ ctx }: { ctx: ProjectContext }) {
-  const [mode, setMode] = useState<'list' | 'file' | 'documents'>('list');
+  const [mode, setMode] = useState<'list' | 'file' | 'documents' | 'board'>('list');
+  const [boardPath, setBoardPath] = useState('');
+  const nav = useNavigation();
   const batches = useQuery(
     () => call('imports.list', { projectId: ctx.project.id }),
     [ctx.project.id],
@@ -22,7 +26,15 @@ export function ImportsTab({ ctx }: { ctx: ProjectContext }) {
   const writable = everyTypeWritable(ctx.project);
   const hasDocuments = typesWithTrait(ctx.method.definition, 'document').length > 0;
 
-  if (mode === 'file') return <ImportWizard fixedProjectId={ctx.project.id} onFinished={() => setMode('list')} />;
+  const openBoard = (path: string) => {
+    setBoardPath(path);
+    setMode('board');
+  };
+
+  if (mode === 'file') return <ImportWizard fixedProjectId={ctx.project.id} onFinished={() => setMode('list')} onBoard={openBoard} />;
+  if (mode === 'board') {
+    return <BoardImport fixedProjectId={ctx.project.id} initialPath={boardPath} onFinished={() => setMode('list')} onOpenBoard={(projectId, viewKey) => nav.navigate({ kind: 'project', projectId, ...(viewKey ? { tab: `view:${viewKey}` } : {}) })} />;
+  }
   if (mode === 'documents') return <DocumentsImport ctx={ctx} onFinished={() => setMode('list')} />;
 
   return (
@@ -37,6 +49,8 @@ export function ImportsTab({ ctx }: { ctx: ProjectContext }) {
             {hasDocuments && <Button onClick={() => setMode('documents')}>Importer des documents…</Button>}
           </PageActions>
         )}
+        {/* Sous le titre : à côté des deux autres, il faisait passer le geste principal sous la ligne du titre. */}
+        {writable && <Button onClick={() => openBoard('')}>Reprendre un tableau Planner ou Trello…</Button>}
       </div>
       {!writable && <p className="muted">{readOnlyNote(ctx.project) ?? teamTabNote(ctx.project, ctx.method.definition, 'tab:imports') ?? 'Projet clôturé ou archivé : l’import n’est plus possible ; les lots restent consultables.'}</p>}
       {batches.error && <ErrorBanner error={batches.error} />}

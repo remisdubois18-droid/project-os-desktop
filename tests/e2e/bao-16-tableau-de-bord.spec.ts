@@ -131,14 +131,14 @@ test('tableau de bord : « Exporter… » en PDF réel et en Excel ; aucun refus
   const text = await pdfText(pdf);
   expect(Math.round(text.width)).toBe(595);
   expect(Math.round(text.height)).toBe(842);
-  for (const w of ['Tableau de bord', 'Refonte intranet', 'En retard', 'Recenser les besoins', '10/01/2001', 'Comité de pilotage', 'Décisions attendues', 'Budget', 'Montant prévu', 'Météo du projet', 'À surveiller', 'Recette décalée.', 'Marchés et achats', 'Marchés ouverts', 'Produit par Project OS']) expect(text.text, w).toContain(w);
+  for (const w of ['Tableau de bord', 'Refonte intranet', 'En retard', 'Recenser les besoins', '10/01/2001', 'Comité de pilotage', 'Décisions à prendre', 'Budget', 'Montant prévu', 'Météo du projet', 'À surveiller', 'Recette décalée.', 'Marchés et achats', 'Marchés ouverts', 'Produit par Project OS']) expect(text.text, w).toContain(w);
   expect(text.text).not.toContain('Encarts non repris');
   // Étape E5 : tous les encarts, puis la figure du graphique du budget et son tableau de valeurs.
   for (const w of ['Risques principaux', 'Documents à examiner', 'Graphique du budget']) expect(text.text, w).toContain(w);
   expect(text.text.indexOf('Graphique du budget')).toBeGreaterThan(text.text.indexOf('Marchés et achats'));
   // « 1 500 € » : tableau « Budget », valeur dessinée au-dessus de la barre, tableau équivalent du graphique.
   const after = text.text.slice(text.text.indexOf('Graphique du budget'));
-  expect(after.match(/1\s500,00 €/g)?.length ?? 0).toBe(2);
+  expect(after.match(/1\s500,00\s€/g)?.length ?? 0).toBe(2);
   expect(after.match(/Montant prévu/g)?.length ?? 0).toBe(2);
   // La barre « Montant prévu » est dessinée dans la couleur de la palette du noyau (`--chart-planned`, #3a4bd8).
   expect(await pdfFillColors(pdf)).toContain('#3a4bd8');
@@ -155,7 +155,7 @@ test('tableau de bord : « Exporter… » en PDF réel et en Excel ; aucun refus
   const rows = xlsxRows(xlsx);
   expect(rows[0]![0]).toBe('Tableau de bord — Refonte intranet');
   expect(rows.some((r) => r.includes('Recenser les besoins'))).toBe(true);
-  expect(rows.some((r) => r[0] === 'Montant prévu' && /^1\s500,00 €$/.test(r[1]!))).toBe(true);
+  expect(rows.some((r) => r[0] === 'Montant prévu' && /^1\s500,00\s€$/.test(r[1]!))).toBe(true);
   expect(rows).toContainEqual(['⛅ À surveiller']);
   expect(rows).toContainEqual(['Recette décalée.']);
   expect(rows).toContainEqual(['Marchés ouverts', '1']);
@@ -218,13 +218,13 @@ test('tableau de bord : le fichier suit la disposition choisie (encart masqué, 
   await ongletProjet(page, 'Tableau de bord');
   await expect(open).toBeVisible();
 
-  // Personnaliser à la souris : « Prochaine action » masquée, « Décisions attendues » glissée au-dessus de « Blocages ».
+  // Personnaliser à la souris : « Prochaine action » masquée, « Décisions à prendre » glissée au-dessus de « Blocages ».
   await page.getByRole('button', { name: 'Personnaliser le tableau de bord' }).click();
   const customize = page.getByTestId('dashboard-customize');
   await expect(customize).toBeVisible();
   await gesteEncart(page, 'Prochaine action', 'Retirer');
-  // Disposition par défaut (D-513) : Blocages, En retard, À venir, Décisions attendues.
-  await glisserEncart(page, 'Décisions attendues', 'Blocages', 'avant');
+  // Disposition par défaut (D-513) : Blocages, En retard, À venir, Décisions à prendre.
+  await glisserEncart(page, 'Décisions à prendre', 'Blocages', 'avant');
   await page.getByRole('button', { name: 'Enregistrer le tableau de bord' }).click();
   await expect(page.locator('[data-personal="true"]')).toBeVisible();
   await expect(page.locator('[data-cockpit="prochaine-action"]')).toHaveCount(0);
@@ -235,19 +235,19 @@ test('tableau de bord : le fichier suit la disposition choisie (encart masqué, 
   await open.click();
   const intro = (await dialog.locator('p.muted').first().textContent()) ?? '';
   expect(intro).not.toContain('Prochaine action');
-  expect(intro.indexOf('Décisions attendues')).toBeLessThan(intro.indexOf('Blocages'));
+  expect(intro.indexOf('Décisions à prendre')).toBeLessThan(intro.indexOf('Blocages'));
   await shot(page, 'bao16-e1-01-exporter-disposition');
   await dialog.getByRole('button', { name: 'Annuler' }).click();
 
   const rows = await exportXlsx('disposition.xlsx');
   expect(rows).not.toContain('Prochaine action');
   const at = (heading: string) => rows.findIndex((r) => r.startsWith(heading));
-  expect(at('Décisions attendues (1)')).toBeGreaterThan(0);
-  expect(at('Décisions attendues')).toBeLessThan(at('Blocages'));
+  expect(at('Décisions à prendre (1)')).toBeGreaterThan(0);
+  expect(at('Décisions à prendre')).toBeLessThan(at('Blocages'));
   expect(at('En retard (1)')).toBeGreaterThan(0);
   expect(at('En retard')).toBeLessThan(at('Avancement'));
   // Ordre des tableaux du classeur = ordre des encarts de l'écran (encarts repris).
-  const titles: Record<string, string> = { 'builtin:avancement': 'Avancement', 'builtin:prochaine-reunion': 'Prochaine réunion', 'builtin:prochain-jalon': 'Prochain jalon', 'builtin:retards': 'En retard', 'builtin:a-venir': 'À venir', 'builtin:blocages': 'Blocages', 'builtin:decisions': 'Décisions attendues', 'builtin:alertes': 'À vérifier', 'builtin:propositions': 'Propositions à valider', 'builtin:activite': 'Dernières modifications' };
+  const titles: Record<string, string> = { 'builtin:avancement': 'Avancement', 'builtin:prochaine-reunion': 'Prochaine réunion', 'builtin:prochain-jalon': 'Prochain jalon', 'builtin:retards': 'En retard', 'builtin:a-venir': 'À venir', 'builtin:blocages': 'Blocages', 'builtin:decisions': 'Décisions à prendre', 'builtin:alertes': 'À vérifier', 'builtin:propositions': 'Propositions à valider', 'builtin:activite': 'Dernières modifications' };
   const expected = screenOrder.filter((id) => id && titles[id]).map((id) => titles[id!]!);
   // Une ligne d'un autre tableau peut porter le même mot (« En retard », dans les suites du projet) : le titre est le premier.
   const found = rows.filter((r) => Object.values(titles).some((t) => r === t || r.startsWith(`${t} (`))).map((r) => r.replace(/ \(\d+\)$/, ''));

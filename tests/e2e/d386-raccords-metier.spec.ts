@@ -11,6 +11,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
+import { enregistrerFicheProjet } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -49,13 +50,13 @@ test('D-386 — dates de la fiche contrôlées, rappel de ce qui reste ouvert à
     await fiche.getByLabel('Date de début', { exact: true }).fill('2027-03-01');
     await fiche.getByLabel('Date de fin prévue', { exact: true }).fill('2027-01-31');
     await expect(fiche.getByTestId('sheet-rules')).toContainText('La date de fin prévue ne peut pas précéder la date de début.');
-    await fiche.getByRole('button', { name: 'Enregistrer la fiche' }).click();
-    await expect(fiche.getByRole('alert')).toContainText('La date de fin prévue ne peut pas précéder la date de début.');
+    // UXE-16 : rien ne part tant que la règle n'est pas respectée, et la fiche le dit.
+    await fiche.getByLabel('Date de fin prévue', { exact: true }).blur();
+    await expect(fiche.getByTestId('sheet-save-state')).toHaveText('Non enregistré : corrigez d’abord ce qui est signalé en haut de la fiche.');
     expect(((await api<{ project: { fields: Record<string, unknown> } }>(page, 'projects.get', { id: projet.id })).project.fields).date_fin ?? null).toBeNull();
     await fiche.getByLabel('Date de fin prévue', { exact: true }).fill('2027-06-30');
     await expect(fiche.getByTestId('sheet-rules')).toHaveCount(0);
-    await fiche.getByRole('button', { name: 'Enregistrer la fiche' }).click();
-    await expect(page.getByText('Fiche projet enregistrée')).toBeVisible();
+    await enregistrerFicheProjet(page);
 
     const panneau = page.locator('.closure-panel');
     await panneau.getByRole('button', { name: 'Clôturer le projet…' }).click();

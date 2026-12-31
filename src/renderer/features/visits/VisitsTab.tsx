@@ -8,17 +8,18 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { deliverableMove } from '../../../core/deliverables/follow-up';
 import { isCoverImage } from '../../../core/domain/board-look';
 import { toIsoDate } from '../../../core/domain/dates';
-import { lateText } from '../../../core/domain/late-days';
 import { fileLinkId, fileLinkName } from '../../../core/domain/link-fields';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
-import { itemWritable } from '../../../core/domain/project-writable';
+import { itemRightNote, itemWritable } from '../../../core/domain/project-writable';
 import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
-import { countPoints, readGrid, groupReserves, isPending, RESERVE_STATUS_WORDS, resolveVisitsConfig, visitReport, visitsFigures, visitsOverview, type ReserveGrouping, type ReserveLine, type VisitLine, type VisitsConfig, type VisitsOverview } from '../../../core/visits';
+import { gridWords, readGrid, groupReserves, isPending, RESERVE_STATUS_TONES, RESERVE_STATUS_WORDS, resolveVisitsConfig, visitReport, visitsFigures, visitsOverview, type ReserveGrouping, type ReserveLine, type VisitLine, type VisitsConfig, type VisitsOverview } from '../../../core/visits';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { LateNote } from '../../components/overdue';
 import { CoverImage } from '../../components/CoverImage';
 import { formatDate } from '../../components/dates';
 import { rowGestureFocus } from '../../components/gesture-focus';
+import { MenuButton, type MenuEntry } from '../../components/Menu';
 import { KeyFigures } from '../../components/KeyFigures';
 import { useLateCount } from '../../components/late-days';
 import { MoreHelp } from '../../components/MoreHelp';
@@ -27,6 +28,7 @@ import { RegisterExportButton } from '../../components/print/RegisterExportButto
 import { MoreCards, MoreRow, useSliced } from '../../components/slice-row';
 import { SpaceCard } from '../../components/SpaceCard';
 import { plural } from '../../components/text';
+import { TwinCardsNotice } from '../../components/TwinCardsNotice';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Tabs } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { useRunner } from '../../components/use-runner';
@@ -38,7 +40,6 @@ import { PlanDialog } from './PlanDialog';
 import { attachPhotos, PHOTO_FILTER } from './visit-photos';
 import { VisitReportButton } from './VisitReportButton';
 
-const RESERVE_TONES: Record<ReserveLine['status'], string> = { open: 'warning', blocked: 'danger', lifted: 'success', cancelled: 'neutral' };
 const VISIT_TONES: Record<VisitLine['status'], string> = { planned: 'info', done: 'success', dropped: 'neutral' };
 /** Photos montrées dans une ligne ; les autres sont dans la fiche. */
 const THUMBS = 3;
@@ -167,7 +168,7 @@ function Reserves({ ctx, rows, config, overview, by, today, onAsk }: { ctx: Proj
                   </td>
                   <td>
                     {x.due ? formatDate(x.due) : <span className="muted">—</span>}
-                    {x.late && <div className="small visits-late">{lateText(countLate(x.due!, today, x.owner))}</div>}
+                    {x.late && <LateNote late={countLate(x.due!, today, x.owner)} />}
                     {x.action && (
                       <button type="button" className="link-button visits-note" onClick={() => ctx.openItem(x.action!.id)}>
                         D’après {x.action.ref}
@@ -175,7 +176,7 @@ function Reserves({ ctx, rows, config, overview, by, today, onAsk }: { ctx: Proj
                     )}
                   </td>
                   <td>
-                    <Badge tone={RESERVE_TONES[x.status]}>{RESERVE_STATUS_WORDS[x.status]}</Badge>
+                    <Badge tone={RESERVE_STATUS_TONES[x.status]}>{RESERVE_STATUS_WORDS[x.status]}</Badge>
                     {x.lifted && <div className="visits-note">le {formatDate(x.lifted)}</div>}
                   </td>
                   {(writable || r.planField) && (
@@ -281,8 +282,7 @@ function Visits({ ctx, config, overview, onAsk }: { ctx: ProjectContext; config:
                   {v.reserveIds.length > 0 && <div className="visits-note">{v.open > 0 ? `dont ${v.open} à lever` : 'toutes levées'}</div>}
                   {points.length > 0 && (
                     <div className="visits-note" data-points>
-                      {plural(points.length, 'point contrôlé', 'points contrôlés')}, {plural(countPoints(points, 'ko'), 'non conforme', 'non conformes', 'aucun non conforme')}
-                      {countPoints(points, 'todo') > 0 && `, ${countPoints(points, 'todo')} à contrôler`}
+                      {gridWords(points)}
                     </div>
                   )}
                 </td>
@@ -381,6 +381,11 @@ export function VisitsTab({ ctx }: { ctx: ProjectContext }) {
       {rows.length === 0 ? <p className="muted">{o.reserves.length === 0 ? 'Aucune réserve notée.' : show === 'late' ? 'Aucune réserve en retard.' : 'Toutes les réserves sont levées.'}</p> : <Reserves ctx={ctx} rows={rows} config={config} overview={o} by={grouping} today={today} onAsk={setAsked} />}
     </>
   );
+  /** Autres façons de noter une réserve : sous un seul bouton, pour garder les gestes principaux sur la ligne du titre (UXE-20). */
+  const others: MenuEntry[] = [];
+  const askFrom = (kind: 'spots' | 'phone') => () => setAsked({ kind, end: rowGestureFocus(document.activeElement as HTMLElement) });
+  if (newReserve && r.planField) others.push({ key: 'plan', label: 'Noter sur le plan…', onSelect: askFrom('spots') });
+  if (newReserve && newVisit && r.visitField) others.push({ key: 'phone', label: 'Noter avec un téléphone…', onSelect: askFrom('phone') });
   return (
     <section className="visits-tab" aria-labelledby="visits-title">
       <h2 id="visits-title" className="sr-only">
@@ -392,15 +397,12 @@ export function VisitsTab({ ctx }: { ctx: ProjectContext }) {
             + {name(r.typeKey)}
           </Button>
         )}
-        {newReserve && r.planField && (
-          <Button onClick={(e) => setAsked({ kind: 'spots', end: rowGestureFocus(e.currentTarget) })}>Noter sur le plan…</Button>
-        )}
         {newVisit && (
           <Button variant={newReserve ? 'secondary' : 'primary'} onClick={() => ctx.createItem(v.typeKey)}>
             + {name(v.typeKey)}
           </Button>
         )}
-        {newReserve && newVisit && r.visitField && <Button onClick={(e) => setAsked({ kind: 'phone', end: rowGestureFocus(e.currentTarget) })}>Noter avec un téléphone…</Button>}
+        {others.length > 1 ? <MenuButton label="Noter autrement" entries={others} testId="visits-other-ways" /> : others.map((o) => <Button key={o.key} onClick={o.onSelect}>{o.label}</Button>)}
         {total > 0 && <RegisterExportButton register="visits" project={ctx.project} />}
       </PageActions>
       <MoreHelp lead="Chaque réserve dit qui doit la lever, où elle est et pour quand.">
@@ -409,6 +411,17 @@ export function VisitsTab({ ctx }: { ctx: ProjectContext }) {
           écrit une visite, avec ses réserves et leurs photos.
         </p>
       </MoreHelp>
+      {newReserve && (
+        <TwinCardsNotice
+          module="visits"
+          project={ctx.project}
+          items={ctx.items}
+          nameOf={(i) => i.title}
+          lead={(n) => plural(n, 'réserve ou visite est notée deux fois', 'réserves ou visites sont notées deux fois')}
+          whyNot={(i) => itemRightNote(ctx.project, def, i.typeKey, 'delete')}
+          openItem={ctx.openItem}
+        />
+      )}
       {total === 0 ? (
         <EmptyState title={v ? 'Aucune réserve ni visite dans ce projet.' : 'Aucune réserve dans ce projet.'}>Notez ce qui reste à corriger, et qui doit le faire.</EmptyState>
       ) : (
@@ -469,7 +482,7 @@ export function VisitsCard({ ctx }: { ctx: ProjectContext }) {
   const who = (r: ReserveLine) => r.company ?? r.owner;
   const lines = o
     ? [
-        ...o.reserves.filter((r) => r.late).map((r) => ({ id: r.id, text: `${r.title} : en retard${who(r) ? `, ${who(r)}` : ''} (${formatDate(r.due!)})`, danger: true })),
+        ...o.reserves.filter((r) => r.late).map((r) => ({ id: r.id, text: `${r.title} : en retard${who(r) ? `, ${who(r)}` : ''} (${formatDate(r.due!)})` })),
         ...o.reserves.filter((r) => !r.late && r.status === 'blocked').map((r) => ({ id: r.id, text: `${r.title} : bloquante${who(r) ? `, ${who(r)}` : ''}`, danger: true })),
       ]
     : [];

@@ -96,7 +96,7 @@ function samples(): string[] {
     out.push(renderToStaticMarkup(h(MeasureView, { measures: { enabled: true, rows: [{ ...mrow, outcome, errorKind: outcome === 'ok' ? null : 'crashed' }], medianRatio: 0.4, station: { system: 'x', cores: 1, memoryMb: 1 } }, busy: false, copied: 'Résumé copié', error: null, onToggle: noop, onCopy: noop, onClear: noop } as never)));
   }
   out.push(renderToStaticMarkup(h(NoticeStepView, { notice: null, consentInForce: false, informed: false, onInformed: noop, form: null })));
-  out.push(renderToStaticMarkup(h(NoticeStepView, { notice: { ...DEFAULT_NOTICE, purpose: 'a', controller: 'b', contact: 'c' }, consentInForce: false, informed: false, onInformed: noop, form: null })));
+  out.push(renderToStaticMarkup(h(NoticeStepView, { notice: { ...DEFAULT_NOTICE, legalBasis: 'd', purpose: 'a', controller: 'b', contact: 'c' }, consentInForce: false, informed: false, onInformed: noop, form: null })));
   return out;
 }
 

@@ -59,7 +59,7 @@ test('objectif et gain, périodes interdites, fin prévue d’une version', asyn
   await goal.getByLabel('Gain obtenu (€)').fill('12000');
   await goal.getByLabel('Remarque sur le gain').fill('Courrier évité');
   await goal.getByRole('button', { name: 'Enregistrer le gain' }).click();
-  await expect(goal.locator('.goal-gain-now')).toHaveText(/12\s000 € obtenus sur 40\s000 € prévus/);
+  await expect(goal.locator('.goal-gain-now')).toHaveText(/12\s000\s€ obtenus sur 40\s000\s€ prévus/);
   await shot(page, 'd1061-gain');
   await goal.getByRole('button', { name: 'Fermer' }).last().click();
   await expect(line).toContainText('obtenus sur');

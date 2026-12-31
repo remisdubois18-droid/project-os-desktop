@@ -10,6 +10,7 @@ import { logTech } from '../backend/app/tech-log';
 import type { DesktopReminderSkip, ReminderCounts, ReminderSettings } from '../core/contracts/api/shell';
 import { plural } from '../core/domain/text';
 import { remindersNow } from '../core/reminders/personal';
+import { LATE_MAX, tasksNowText } from '../core/domain/day-notices';
 import { stepsSoonText } from '../core/runsheets/upcoming';
 import { LOCKED_REMINDER_TEXT, lockedReminderDue, lockedReminderSettled, type LockedReminderState } from './background';
 
@@ -89,6 +90,7 @@ export interface DesktopRemindersDeps {
 
 export const PERSONAL_INVITE = 'Un rappel que vous avez demandé est arrivé. Ouvrez l’Espace de travail pour le voir.';
 export const STEP_INVITE = 'Une étape de déroulé approche. Ouvrez l’Espace de travail pour la voir.';
+export const TASK_INVITE = 'Une tâche de votre journée est prévue maintenant. Ouvrez l’Espace de travail pour la voir.';
 /** Une invitation ou un rappel du jour refusé par le système est refait, une fois par minute, sans insister au-delà. */
 export const INVITE_TRIES = 3;
 
@@ -121,9 +123,10 @@ interface LockedNow {
 
 export class DesktopReminders {
   private readonly refusedToday = new RefusedReminder<ReminderCounts>();
-  /** Heures attendues Espace de travail verrouillé : rappel posé par la personne, étape de déroulé. */
+  /** Heures attendues Espace de travail verrouillé : rappel posé par la personne, étape de déroulé, tâche du plan. */
   private readonly personal = { at: null as string | null, tries: 0, body: PERSONAL_INVITE };
   private readonly step = { at: null as string | null, tries: 0, body: STEP_INVITE };
+  private readonly task = { at: null as string | null, tries: 0, body: TASK_INVITE };
   /** Jour de la dernière invitation de 9 h (D-316), ou jour où elle n'a plus lieu d'être ; en mémoire du processus. */
   private lockedDay: string | null = null;
   private lockedTries = { day: '', count: 0 };
@@ -137,6 +140,8 @@ export class DesktopReminders {
   }
 
   setSettings(patch: Partial<ReminderSettings>): ReminderSettings {
+    // Éteint, il ne reste aucune heure attendue.
+    if (patch.taskHours === false) this.expectTask(null);
     return this.deps.write(patch);
   }
 
@@ -197,6 +202,11 @@ export class DesktopReminders {
     return this.show(stepsSoonText(count));
   }
 
+  /** Tâches du plan dont l'heure est venue (D-1566) : un nombre, jamais leur titre. */
+  notifyTasks(count: number): { shown: boolean; reason?: DesktopReminderSkip } {
+    return this.show(tasksNowText(count));
+  }
+
   /** Heure du prochain rappel posé, donnée par l'écran tant que l'Espace de travail est ouvert (D-602). En mémoire seulement. */
   expectPersonal(at: string | null): { at: string | null } {
     Object.assign(this.personal, { at, tries: 0 });
@@ -206,6 +216,12 @@ export class DesktopReminders {
   /** Heure où la prochaine étape de déroulé s'annoncera (D-832), comme `expectPersonal`. */
   expectStep(at: string | null): { at: string | null } {
     Object.assign(this.step, { at, tries: 0 });
+    return { at };
+  }
+
+  /** Heure de la prochaine tâche du plan (D-1566), comme `expectPersonal`. */
+  expectTask(at: string | null): { at: string | null } {
+    Object.assign(this.task, { at, tries: 0 });
     return { at };
   }
 
@@ -220,6 +236,13 @@ export class DesktopReminders {
   /** De même pour une étape de déroulé qui approche (D-832). */
   inviteStep(s: LockedNow): boolean {
     return this.inviteAt(this.step, s);
+  }
+
+  /** De même pour une tâche du plan (D-1566). « Maintenant » serait faux après une longue veille : passée depuis une heure, elle est oubliée. */
+  inviteTask(s: LockedNow): boolean {
+    const { at } = this.task;
+    if (at !== null && (!this.deps.read().taskHours || s.now.getTime() - Date.parse(at) >= LATE_MAX)) this.task.at = null;
+    return this.inviteAt(this.task, s);
   }
 
   private inviteAt(slot: { at: string | null; tries: number; body: string }, s: LockedNow): boolean {

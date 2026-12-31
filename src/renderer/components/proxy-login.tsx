@@ -170,7 +170,7 @@ function ProxyRow({ proxy }: { proxy: ProxyEntry }) {
   );
 }
 
-/** Carte de « Coffre à mots de passe » : absente tant qu'aucun proxy n'a rien demandé. */
+/** Carte de « Protection et mots de passe » : absente tant qu'aucun proxy n'a rien demandé. */
 export function ProxyCard({ vault }: { vault?: string | undefined }) {
   const proxies = useProxies(vault);
   if (!proxies.length) return null;

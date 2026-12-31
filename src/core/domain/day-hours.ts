@@ -10,6 +10,9 @@ export const NOMINAL = 30;
 /** Pause du midi ajoutée à la durée d'une journée, tant que la personne n'a pas écrit ses heures. */
 const BREAK = 60;
 const OPENS = 9 * 60;
+const NOON = 12 * 60;
+/** Pause gardée libre par « Placer mes tâches », au plus : au-delà, ce sont des heures ouvertes que la personne a écrites larges. */
+const BREAK_MAX = 120;
 
 /** Minute de la journée, à lire : « 14 h 05 ». */
 export const hourText = (minute: number): string => `${String(Math.floor(minute / 60)).padStart(2, '0')} h ${String(minute % 60).padStart(2, '0')}`;
@@ -83,4 +86,37 @@ export function shownHours(work: Span, blocks: readonly Span[]): Span {
   const from = Math.min(work.from - 60, ...blocks.map((b) => b.from));
   const to = Math.max(work.to + 60, ...blocks.map((b) => Math.max(b.to, b.from + SNAP)));
   return { from: Math.max(0, Math.floor(from / 60) * 60), to: Math.min(DAY_END, Math.ceil(to / 60) * 60) };
+}
+
+/**
+ * Heures où « Placer mes tâches » peut poser (D-1565) : de maintenant à la fin de la journée de travail, sans la demi-journée non travaillée, et sans la
+ * pause de midi, que l'on déduit de l'écart entre les heures et la durée de la journée.
+ */
+export function openHours(work: Span, minutes: number, off: 'day' | 'am' | 'pm' | null, now: number): Span[] {
+  const from = Math.max(now, off === 'am' ? Math.max(work.from, NOON) : work.from);
+  const to = off === 'pm' ? Math.min(work.to, NOON) : work.to;
+  const pause = off === 'am' || off === 'pm' ? 0 : Math.min(BREAK_MAX, work.to - work.from - minutes);
+  const parts = pause > 0 && work.from < NOON && NOON + pause < work.to ? [{ from, to: Math.min(to, NOON) }, { from: Math.max(from, NOON + pause), to }] : [{ from, to }];
+  return parts.filter((p) => p.to > p.from);
+}
+
+/**
+ * Pose chaque tâche, dans l'ordre donné, au premier quart d'heure où elle tient en entier. Rien de ce qui est déjà posé (`taken`) ne bouge, et une tâche
+ * n'est jamais coupée en deux. Une tâche absente du résultat ne tient pas.
+ */
+export function placeAll(tasks: readonly { id: string; minutes: number | null }[], taken: readonly Span[], open: readonly Span[]): Map<string, number> {
+  const busy: Span[] = [...taken];
+  const out = new Map<string, number>();
+  for (const { id, minutes } of tasks) {
+    const length = minutes ?? NOMINAL;
+    for (const part of open) {
+      let at = Math.ceil(part.from / SNAP) * SNAP;
+      for (let hit; (hit = busy.find((b) => b.from < at + length && b.to > at)); ) at = Math.ceil(hit.to / SNAP) * SNAP;
+      if (at + length > part.to) continue;
+      busy.push({ from: at, to: at + length });
+      out.set(id, at);
+      break;
+    }
+  }
+  return out;
 }

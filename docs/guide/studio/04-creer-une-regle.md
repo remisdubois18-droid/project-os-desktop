@@ -59,7 +59,7 @@ Pour une deuxième condition, cliquez sur **Ajouter une condition**. Choisissez 
 - **Décision d’un point** ne cherche aucune question : il prend le premier point de validation de la méthode qu’aucune règle n’ajoute ni ne retire.
 - Si deux règles se contredisent, « obligatoire » l’emporte sur « facultatif », et « ajouté » sur « retiré ». L’écran le dit.
 - Tant que le projet n’a pas répondu à un nombre ou à une date, la comparaison reste sans effet.
-- « Est ajouté » retire l’élément du départ : le projet ne le demande que quand la règle joue. Sur la fiche de l’élément, **Dans le projet** affiche alors « Seulement si une règle l’ajoute ».
+- « Est ajouté » retire l’élément du départ : le projet ne le demande que quand la règle joue. Dans la méthode, le réglage **Dans le projet** de cet élément passe alors sur « Seulement si une règle l’ajoute ».
 - Une règle ne change jamais l’étape du projet, ni une décision déjà prise.
 - **Dupliquer** copie une règle. **Retirer** l’enlève.
 

@@ -7,7 +7,7 @@
  */
 import type { FieldValues } from '../contracts/entities';
 import type { Issue } from '../contracts/errors';
-import type { ObjectTypeDef, WorkflowDef } from '../contracts/method';
+import type { ObjectTypeDef, TransitionEffect, WorkflowDef } from '../contracts/method';
 import type { LinkedResolver } from './conditions';
 import { outOfLimits, settleComputed, valuesForRules } from './computed-limits';
 import { isEmpty } from './empty';
@@ -16,7 +16,7 @@ import { dependentIssues, missingRequired } from './field-rules';
 import { applyFieldPatch, initialFieldValues } from './fields';
 import { evaluateRules } from './rules';
 import type { PassageWho } from './passage-who';
-import { applyTransitionEffects, checkTransition, matchingTransitions, newlyRequired, transitionAsks, type EffectContext } from './workflow';
+import { applyTransitionEffects, checkTransition, matchingTransitions, newlyRequired, transitionAsks, withEffects, type EffectContext } from './workflow';
 
 /** Refuse la saisie directe d'un champ calculé. */
 export function rejectComputedFields(type: ObjectTypeDef, patch: Record<string, unknown> | undefined): Issue[] {
@@ -92,6 +92,8 @@ export interface TransitionInput {
   me?: string | undefined;
   /** Échéance posée par le passage : elle attend un jour de travail (D-1424). */
   due?: EffectContext['due'];
+  /** Mises à jour qui suivent le statut quel que soit le passage (D-1497) ; celles du passage gardent la main sur leur champ. */
+  also?: readonly TransitionEffect[] | undefined;
   /** Qui fait le changement (D-631) ; absent : aucun passage n'est jugé réservé. */
   who?: PassageWho | undefined;
 }
@@ -140,7 +142,7 @@ export function decideTransition(input: TransitionInput): TransitionDecision {
   if ((check.transition?.set ?? []).some((e) => (e.to === 'today' && !input.today) || (e.to === 'me' && !input.me))) {
     return refuse(['Ce changement de statut met à jour l’élément : faites-le depuis l’application.']);
   }
-  const updated = applyTransitionEffects(type.fields, check.transition, item.fields, input);
+  const updated = applyTransitionEffects(type.fields, withEffects(check.transition, input.also), item.fields, input);
   // Un passage qui ne touche à aucun champ n'en recalcule aucun.
   const settled = updated === input.item.fields ? { values: updated, issues: [] } : settleComputed(type.fields, input.item, applyFormulas(type.fields, updated, item.title));
   if (settled.issues.length) return refuse(settled.issues.map((i) => i.message));

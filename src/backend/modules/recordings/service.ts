@@ -19,6 +19,7 @@ import { extname, join } from 'node:path';
 import type { AssistantRunResult } from '../../../core/contracts/api/providers';
 import { RECORDING_MAX_BYTES, type ExtractionPreview, type RecordingAudioData, type RecordingRemoval, type RecordingRemoved, type RecordingSummary, type RedeemedSend, type SendPreview, type TranscriptDetail } from '../../../core/contracts/api/recordings';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
+import { formatDateTime } from '../../../core/domain/dates';
 import { plural } from '../../../core/domain/text';
 import { newId } from '../../../core/domain/ids';
 import { ONLINE_FORBIDDEN, sentSoundName } from '../../../core/providers/project-rules';
@@ -27,7 +28,6 @@ import { LOCAL_STT_MAX_WAV_BYTES, localWavProblem } from '../../../core/provider
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from '../../util/fs';
 import { checksumOf, sha256 } from '../../util/hash';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
-import { RETENTION_HOLDS_PORT, type RetentionHolds } from '../../../core/retention/port';
 import { parseJson } from '../../util/json';
 import { isSameSound, soundPath } from '../../workspace/sound-file';
 import { audioPurgePending } from './purge';
@@ -254,6 +254,8 @@ export class RecordingService extends RecordingCapture {
       // Aucun propos reconnu (texte vide) : ce n'est pas une transcription réussie ; le son est gardé pour recommencer
       // (autre langue, autre moteur). Règle « vide » de `transcription-measure.ts`.
       this.s.tx(() => this.record(r.project_id, RECORDING_ENTITY, r.id, 'audio_kept', 'Son gardé : aucun propos reconnu', { meetingId: r.meeting_id }));
+    } else if (p.dropAudio && this.holdOf(r.project_id) !== null) {
+      this.s.tx(() => this.record(r.project_id, RECORDING_ENTITY, r.id, 'audio_kept', 'Son gardé : le projet est gelé', { meetingId: r.meeting_id }));
     } else if (p.dropAudio) {
       const at = this.s.now();
       const dropped = this.s.tx(() => {
@@ -308,7 +310,7 @@ export class RecordingService extends RecordingCapture {
     const after = this.row(recordingId);
     const audioDeletedAt = after.audio_deleted_at;
     return audioDeletedAt
-      ? { cause: goneBy(after).cause, message: `L’audio a été supprimé ${goneBy(after).words} le ${audioDeletedAt.slice(0, 16).replace('T', ' ')} pendant sa transcription.` }
+      ? { cause: goneBy(after).cause, message: `L’audio a été supprimé ${goneBy(after).words} le ${formatDateTime(audioDeletedAt)} pendant sa transcription.` }
       : (this.sendRefusal(meetingId) ?? this.withdrawnSince(meetingId, consentId));
   }
 
@@ -454,9 +456,8 @@ export class RecordingService extends RecordingCapture {
    */
   remove(p: { recordingIds: string[]; what: RecordingRemoval }): RecordingRemoved {
     const rows = [...new Set(p.recordingIds)].map((id) => this.row(id));
-    const holds = this.s.service<RetentionHolds>(RETENTION_HOLDS_PORT, () => ({ reason: () => null }));
     for (const r of rows) {
-      const held = holds.reason(r.project_id);
+      const held = this.holdOf(r.project_id);
       if (held !== null) throw new PosError('FORBIDDEN', `Ce projet est gelé (motif : ${held}) : dégelez-le dans « Durées de conservation » avant de supprimer un enregistrement. Rien n’a été supprimé.`);
       if (readTranscriptionRun(r.id) || [...this.transcribing].some((x) => x.recordingId === r.id)) throw new PosError('CONFLICT', `Une transcription de « ${r.file_name} » est en cours : annulez-la, ou attendez sa fin, puis recommencez. Rien n’a été supprimé.`);
     }
@@ -492,7 +493,7 @@ export class RecordingService extends RecordingCapture {
     const refused = () =>
       new PosError(
         'VALIDATION',
-        'Aucun accord d’envoi valable pour cet enregistrement et ce moteur (accord absent, déjà utilisé ou expiré) : rien n’est envoyé. L’envoi se demande depuis la rubrique « Enregistrements » ou l’écran de la réunion, après l’aperçu et votre accord.',
+        'Aucun accord d’envoi valable pour cet enregistrement et ce moteur (accord absent, déjà utilisé ou expiré) : rien n’est envoyé. L’envoi se demande depuis l’écran de la réunion ou Portefeuille, Réunions, affichage « Enregistrements », après l’aperçu et votre accord.',
         { cause: 'accord d’envoi non valable' },
       );
     const tokenSha = tokenHash(p.consentToken, this.s.actor.id);
@@ -510,7 +511,7 @@ export class RecordingService extends RecordingCapture {
       this.assertHasSound(r, true);
       // Audio supprimé entre l'émission du jeton et sa remise : cause exacte, comme la trace (M2R4-M-1).
       if (r.audio_deleted_at && audioPurgePending(this.s, r.id)) throw new PosError('VALIDATION', 'L’audio est inaccessible : sa suppression physique est encore en attente sur ce poste.', { cause: goneBy(r).cause });
-      if (r.audio_deleted_at) throw new PosError('VALIDATION', `L’audio a été supprimé ${goneBy(r).words} le ${r.audio_deleted_at.slice(0, 16).replace('T', ' ')} : rien n’est envoyé.`, { cause: goneBy(r).cause });
+      if (r.audio_deleted_at) throw new PosError('VALIDATION', `L’audio a été supprimé ${goneBy(r).words} le ${formatDateTime(r.audio_deleted_at)} : rien n’est envoyé.`, { cause: goneBy(r).cause });
       this.requireRecordingConsent(r.meeting_id);
       // Jeton émis avant un retrait : caduc, même si l'accord a été redonné depuis (M2R1-M-6, M2R2-M-2).
       const since = this.withdrawnSince(r.meeting_id, c.id);
@@ -656,7 +657,7 @@ export class RecordingService extends RecordingCapture {
     const consentAtStart = this.currentRecordingConsent(t.meeting_id)!;
     const previous = this.toTranscriptSummary(t).extractions;
     if (previous.length && p.confirmRepeat !== true) {
-      throw new PosError('VALIDATION', `Des actions ont déjà été extraites de cette version de la transcription (${previous.map((x) => `${x.at.slice(0, 16).replace('T', ' ')} par ${x.by}, ${plural(x.proposals, 'proposition', 'propositions')}`).join(' ; ')}) : confirmez pour recommencer (risque de doublons).`);
+      throw new PosError('VALIDATION', `Des actions ont déjà été extraites de cette version de la transcription (${previous.map((x) => `${formatDateTime(x.at)} par ${x.by}, ${plural(x.proposals, 'proposition', 'propositions')}`).join(' ; ')}) : confirmez pour recommencer (risque de doublons).`);
     }
     const result = await this.call('providers.run', { ...this.extractionInput(t, p), fingerprint: p.fingerprint, recordingGuard: { transcriptId: t.id, consentId: consentAtStart.id } });
     if (result.run.outcome === 'proposed') {

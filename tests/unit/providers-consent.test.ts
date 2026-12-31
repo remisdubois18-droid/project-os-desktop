@@ -57,6 +57,8 @@ describe('table figée des libellés des accords anciens', () => {
     expect(LEGACY_CONSENT_LABELS).toEqual({
       [OLD_LABEL]: ['meeting.text'],
       [CURRENT_LABEL]: ['meeting.text', 'meeting.transcription'],
+      // D-1570 : libellé écrit depuis que le texte peut venir d’un fichier.
+      [ASSISTANTS[0]!.dataSent[0]!]: ['meeting.text', 'meeting.transcription'],
       [FIXED_LABEL]: ['instructions.fixed'],
       [DATE_LABEL]: ['meeting.date'],
     });

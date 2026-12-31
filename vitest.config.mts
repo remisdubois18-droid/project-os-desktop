@@ -15,4 +15,7 @@ const rejeu = process.env.POS_TEST_REJEU_ELECTRON;
 if (rejeu !== undefined && rejeu !== '' && rejeu !== '1') throw new Error(`POS_TEST_REJEU_ELECTRON vaut « 1 » ou est absente (reçu « ${rejeu} »).`);
 const setupFiles = (fichiers: string | string[] | undefined): string[] => (fichiers === undefined ? [] : Array.isArray(fichiers) ? fichiers : [fichiers]);
 
-export default defineConfig(rejeu === '1' ? { ...config, test: { ...config.test, setupFiles: [...setupFiles(config.test?.setupFiles), 'tests/setup-rejeu-electron.ts'] } } : config);
+// Essais joués à un autre jour (`npm run test:plus-tard`, D-1445) : `POS_DANS_JOURS` ajoute `tests/setup-plus-tard.ts`. Variable absente : rien ne change.
+const montages = [...(rejeu === '1' ? ['tests/setup-rejeu-electron.ts'] : []), ...(process.env.POS_DANS_JOURS ? ['tests/setup-plus-tard.ts'] : [])];
+
+export default defineConfig(montages.length > 0 ? { ...config, test: { ...config.test, setupFiles: [...setupFiles(config.test?.setupFiles), ...montages] } } : config);

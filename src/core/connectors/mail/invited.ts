@@ -6,6 +6,7 @@
  * porte le même identifiant et une révision plus grande.
  */
 import { OUTCOME_UNKNOWN } from '../send-choice';
+import { pushTo } from '../../domain/grouping';
 
 export interface InvitationTrace {
   /** Plus ancien d'abord ; seulement les envois aboutis ou d'issue inconnue. */
@@ -70,7 +71,7 @@ export function openInvitations(sends: readonly AccountSend[]): { meetingId: str
   for (const s of [...sends].reverse()) {
     const unknown = s.outcome === 'failed' && (s.error ?? '').startsWith(OUTCOME_UNKNOWN);
     if (s.kind !== 'invitation' || !s.meetingId || (s.outcome === 'failed' && !unknown)) continue;
-    traces.set(s.meetingId, [...(traces.get(s.meetingId) ?? []), { at: s.at, recipients: s.recipients, cancel: s.cancel === true, unknown }]);
+    pushTo(traces, s.meetingId, { at: s.at, recipients: s.recipients, cancel: s.cancel === true, unknown });
   }
   return [...traces].map(([meetingId, t]) => ({ meetingId, invited: invitedState(t).invited.length })).filter((x) => x.invited > 0);
 }

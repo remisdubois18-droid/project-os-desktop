@@ -178,7 +178,7 @@ function writeMerge(atomic: Atomic<CopyCall>, { projectId, plan, keep, drop, fil
     }
     if (plan.scheduling) {
       await inBatch('items.setScheduling', { id: itemId, ...plan.scheduling });
-      did('items.setScheduling', { id: itemId, ...schedulingOf(keep.item), ...(plan.scheduling.halves ? { halves: halvesOf(keep.item) ?? WHOLE_DAYS } : {}) });
+      did('items.setScheduling', { id: itemId, ...schedulingOf(keep.item), ...(plan.scheduling.halves ? { halves: halvesOf(keep.item) ?? WHOLE_DAYS } : {}), ...(plan.scheduling.pauses ? { pauses: keep.item.pauses ?? [] } : {}) });
     }
     for (const labelId of plan.labelIds) {
       await inBatch('label.attach', { itemId, labelId });

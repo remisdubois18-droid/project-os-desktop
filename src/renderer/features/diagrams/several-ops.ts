@@ -4,6 +4,7 @@
  */
 import { DEFAULT_NODE_SIZE, DIAGRAM_KIND_LABELS, displayLabel, isTreeKind, laneBands, nodeBox, SHAPE_NAMES, shapeOf, type Box, type DiagramColor, type DiagramModel, type DiagramNode, type DiagramShape } from '../../../core/diagrams';
 import { foldText, plural } from '../../../core/domain/text';
+import { pushTo } from '../../../core/domain/grouping';
 import { ALIGN_LABELS, alignShifts, distributeShifts, isStill, type AlignSide, type Shift } from './arrange';
 import { cleanLabel, finish, freeId, GAP_X, GAP_Y, newLink, refuse, SHAPE_LABELS, without, type OpResult } from './model-ops';
 
@@ -74,7 +75,7 @@ export function withBranches(model: DiagramModel, ids: readonly string[]): Reado
   const all = new Set(chosenIn(model, ids).map((n) => n.id));
   if (model.kind !== 'mindmap') return all;
   const under = new Map<string, string[]>();
-  for (const n of model.nodes) if (n.parent !== undefined) under.set(n.parent, [...(under.get(n.parent) ?? []), n.id]);
+  for (const n of model.nodes) if (n.parent !== undefined) pushTo(under, n.parent, n.id);
   for (const at of all) for (const child of under.get(at) ?? []) all.add(child);
   return all;
 }

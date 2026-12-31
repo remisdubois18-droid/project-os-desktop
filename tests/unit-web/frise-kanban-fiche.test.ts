@@ -53,7 +53,7 @@ describe('blocage et retard dans le Planning et le Calendrier', () => {
     expect([...blockedWords(def, [it1('A-1', 'bloquee'), it1('A-2', 'terminee'), it1('A-3', 'a_faire')])]).toEqual([['A-1', 'Bloquée']]);
   });
   it('le nombre de jours se voit, « En retard » reste lu ; sans retard compté, « En retard » se voit', () => {
-    expect(renderToStaticMarkup(createElement(LateWords, { due: '2026-12-10', today: '2026-12-23' }))).toBe('<span aria-hidden="true">13 jours de retard</span><span class="sr-only">En retard</span>');
+    expect(renderToStaticMarkup(createElement(LateWords, { due: '2026-12-10', today: '2026-12-23' }))).toBe('<span aria-hidden="true">13 jours de retard</span><span class="sr-only">En retard de 13 jours</span>');
     expect(renderToStaticMarkup(createElement(LateWords, {}))).toBe('<span>En retard</span>');
   });
 });

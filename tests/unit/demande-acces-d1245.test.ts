@@ -47,6 +47,21 @@ describe('texte qui désigne la personne', () => {
     for (const text of ['Paul Martin', 'Mme Martin', 'Martin, direction']) expect(marie.designates(text), text).toBe(false);
     expect(nameMatcher(['…']).designates('…')).toBe(false);
   });
+
+  it('une phrase la nomme, sauf quand un autre mot de nom touche le sien (D-1524)', () => {
+    const marie = nameMatcher(['Marie Martin', 'Mimi']);
+    for (const text of [
+      'Vu avec Marie Martin, à mi-temps.', 'Merci Marie Martin', 'Mme Marie Martin arrive', 'M.Marie Martin', 'À Marie Martin de voir', 'C’est l’avis de MARTIN Marie.', '- Marie Martin', 'Paul et Marie Martin (accueil)',
+      'Marie Martin', 'marie martin', 'Marie Martin\nReprise le 12 mars', 'Présents : Paul\r\nMarie Martin', 'Vu avec Paul. Marie Martin revient', 'Absence Marie Martin', 'VU AVEC MARIE MARTIN', 'Marie Martin le 12 mars', 'vu avec marie martin',
+    ])
+      expect(marie.named(text), text).toBe(true);
+    // Au doute, le passage seul est montré, et la ligne dit d'aller lire l'échange.
+    for (const text of [
+      'Vu avec Anne-Marie Martin', 'Anne Marie Martin arrive', 'A. Marie Martin', 'anne marie martin', 'Vu avec Marie Martin-Dupuis', 'Vu avec Marie Martin Dupuis', 'Marie Martin de La Tour', 'Marie Martin d’Aubigny', 'Marie Martin le Goff',
+      'marie martin dupuis', 'écrire à anne.marie.martin@exemple.test', 'Vu avec Mimi', 'Vu avec Marie', '',
+    ])
+      expect(marie.named(text), text).toBe(false);
+  });
 });
 
 describe('ce que la personne a dit', () => {

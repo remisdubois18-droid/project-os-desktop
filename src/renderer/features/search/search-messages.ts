@@ -11,6 +11,8 @@ import { plural } from '../../components/text';
 
 /** S8 (D-444) : une seule entrée pour chercher, aller à un geste ou demander à l'assistant. */
 export const SEARCH_BUTTON = 'Rechercher ou demander';
+/** Ce qui reste affiché du bouton dans une petite fenêtre ; le nom lu ne change pas (D-1512). */
+export const SEARCH_BUTTON_SHORT = 'Rechercher';
 export const SEARCH_TITLE = 'Rechercher ou demander';
 /** NOV-16 (audit du 21/12/2026) : exemples dans les mots d'une personne qui débute. */
 export const SEARCH_INTRO = 'Écrivez ce que vous voulez faire (« ajouter une tâche », « budget », « aide ») ou ce que vous cherchez.';
@@ -61,6 +63,7 @@ export const SEARCH_MORE = 'Voir la suite';
 export const SEARCH_DRAFT_REFUSAL = 'Terminez ou annulez ce que vous écrivez avant d’ouvrir un résultat.';
 export const SEARCH_ALSO = 'Vous pouvez aussi chercher dans les archives, les projets clôturés et la corbeille.';
 export const SEARCH_PLACEHOLDER_HINT = 'Tapez au moins deux lettres.';
+export const SEARCH_ENTER_HINT = 'Entrée ouvre la première réponse.';
 
 export const STATE_LABEL: Record<Exclude<SearchState, null>, string> = { archived: 'Archivée', trash: 'Dans la corbeille' };
 /** Une salle ou un matériel ne s'archive pas : il se retire de sa liste. */
@@ -70,13 +73,13 @@ export const PROJECT_STATE_LABEL: Record<SearchProjectState, string> = { closed:
 /**
  * « Documents » (mandat D-288, X-S) : versions des documents, ajoutées en fin ; jamais proposées dans un espace d'équipe.
  * « Pièces jointes » (audit FUN-09, D-322) : pièces des cartes et des réunions, ajoutées en fin.
- * « Fournisseurs », « Salles et matériel », « Déroulés » (D-830), « Réservations », « Formulaires », « Vos rappels » et « Modèles de projet » (D-1380) :
+ * « Fournisseurs », « Salles et matériel », « Déroulés » (D-830), « Réservations », « Formulaires », « Vos rappels » et « Modèles de projet » (D-1380), « Sondages » (D-1499) :
  * après les réunions, avant ce qui se trouve dans un texte.
  */
 /** D-422 (UX-N14) : la famille « card » s'appelle « Éléments » (actions, marchés, décisions… et cartes du tableau). */
-export const KIND_LABEL: Record<SearchKind, string> = { project: 'Projets', card: 'Éléments', meeting: 'Réunions', comment: 'Commentaires', case: 'Cases à cocher', document: 'Documents', file: 'Pièces jointes', supplier: 'Fournisseurs', thing: 'Salles et matériel', runsheet: 'Déroulés', spoken: 'Dit en réunion', booking: 'Réservations', form: 'Formulaires', reminder: 'Vos rappels', model: 'Modèles de projet' };
+export const KIND_LABEL: Record<SearchKind, string> = { project: 'Projets', card: 'Éléments', meeting: 'Réunions', comment: 'Commentaires', case: 'Cases à cocher', document: 'Documents', file: 'Pièces jointes', supplier: 'Fournisseurs', thing: 'Salles et matériel', runsheet: 'Déroulés', spoken: 'Dit en réunion', booking: 'Réservations', form: 'Formulaires', reminder: 'Vos rappels', model: 'Modèles de projet', survey: 'Sondages' };
 /** Ordre des familles à l'écran. */
-export const KIND_ORDER: readonly SearchKind[] = ['project', 'card', 'meeting', 'spoken', 'supplier', 'thing', 'booking', 'runsheet', 'form', 'reminder', 'model', 'comment', 'case', 'document', 'file'];
+export const KIND_ORDER: readonly SearchKind[] = ['project', 'card', 'meeting', 'spoken', 'supplier', 'thing', 'booking', 'runsheet', 'form', 'survey', 'reminder', 'model', 'comment', 'case', 'document', 'file'];
 
 export const SORT_LABEL: Record<SearchSort, string> = {
   relevance: 'Les plus utiles d’abord',

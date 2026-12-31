@@ -15,17 +15,20 @@ import { dueKeyOf, startKeyOf } from '../domain/automation-dates';
 import { isIsoDate } from '../domain/dates';
 import { isMilestoneType } from '../domain/link-timing';
 import { findType } from '../domain/method-model';
+import type { TaskPause } from '../domain/task-pauses';
 import { computeWbsRollups } from '../domain/wbs-rollup';
 import { buildWbsTree } from '../domain/wbs-tree';
 import { planningSpan } from '../domain/workday-spans';
+import { pushTo } from '../domain/grouping';
 import { normalizeLabel } from './convert';
 
-/** Champs « Texte 1 » à « Texte 4 » des tâches (`PjCustomField` : pjCustomTaskText1 à pjCustomTaskText4). Relus par leur alias, jamais par leur numéro seul. */
+/** Champs « Texte 1 » à « Texte 5 » des tâches (`PjCustomField` : pjCustomTaskText1 à pjCustomTaskText5). Relus par leur alias, jamais par leur numéro seul. */
 export const PROJECT_OS_FIELDS = {
   ref: { fieldId: '188743731', name: 'Text1', alias: 'Référence Project OS' },
   id: { fieldId: '188743734', name: 'Text2', alias: 'Identifiant Project OS' },
   filledActuals: { fieldId: '188743737', name: 'Text3', alias: 'Dates réelles remplies par Project OS' },
   heldStart: { fieldId: '188743740', name: 'Text4', alias: 'Début posé par Project OS' },
+  pauses: { fieldId: '188743743', name: 'Text5', alias: 'Interruptions Project OS' },
 } as const;
 
 /** Élément de Project OS d'où vient une tâche du fichier. */
@@ -36,6 +39,8 @@ export interface PlanningItemOrigin {
   filledActuals?: string;
   /** Début que l'export a posé en « Ne pas commencer avant » ; absent : l'élément porte sa propre contrainte, ou est un parent. */
   heldStart?: string;
+  /** Interruptions de la tâche (D-1557) ; absent : aucune. */
+  pauses?: TaskPause[];
 }
 
 /** Colonnes de la table des tâches (`MSPDI_TASK_HEADERS`) qui portent la période et la personne d'une tâche. */
@@ -81,7 +86,7 @@ export function planningReturn(origins: readonly (PlanningItemOrigin | null)[] |
   const byId = new Map(existing.filter((i) => !i.deletedAt).map((i) => [i.id, i]));
   const rowsOf = new Map<string, number[]>();
   (origins ?? []).forEach((o, row) => {
-    if (o) rowsOf.set(o.id, [...(rowsOf.get(o.id) ?? []), row]);
+    if (o) pushTo(rowsOf, o.id, row);
   });
   const items: (Item | null)[] = (origins ?? []).map(() => null);
   const notes = new Map<number, string>();

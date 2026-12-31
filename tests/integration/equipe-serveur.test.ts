@@ -1,9 +1,10 @@
 /** Petit serveur d'équipe (D-541) : dépôt, lecture, contenus, arrêts, et qui a le droit de quoi. Les vrais Espaces de travail sont dans `equipe-serveur-postes`. */
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, truncateSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs';
 import { createServer, request } from 'node:https';
 import type { AddressInfo } from 'node:net';
 import { connect } from 'node:net';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FolderTransport } from '../../src/backend/modules/team/transport/folder/transport';
@@ -20,6 +21,16 @@ const empreinteDe = (b: Uint8Array) => createHash('sha256').update(b).digest('he
 const TEMPS = { ...SERVER_TIMES };
 const ECOUTE = { ...SERVER_WATCH };
 const REGLES = { ...STORE_RULES };
+/** L'heure du disque : le serveur date le dernier signe de chacun par celle d'un fichier. */
+const heureDuDisque = (): number => {
+  const dossier = mkdtempSync(join(tmpdir(), 'pos-heure-'));
+  try {
+    writeFileSync(join(dossier, 'maintenant'), '');
+    return statSync(join(dossier, 'maintenant')).mtimeMs;
+  } finally {
+    rmSync(dossier, { recursive: true, force: true });
+  }
+};
 const projet = `project.${randomUUID()}.${randomUUID()}`;
 let serveur: ServeurEssai;
 let teamId: string;
@@ -171,7 +182,7 @@ describe('contenus et signes', () => {
     await serveur.redemarre();
     const [signe] = await ana.transport.signs(jamais);
     expect(signe).toMatchObject({ deviceId: bo.deviceId, received: {} });
-    expect(Date.now() - Date.parse(signe!.at)).toBeLessThan(60_000);
+    expect(heureDuDisque() - Date.parse(signe!.at)).toBeLessThan(60_000);
   });
 
   it('réveille les autres tout de suite, pas celui qui a écrit, et après une panne', async () => {

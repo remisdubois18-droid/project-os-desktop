@@ -10,12 +10,15 @@
  */
 import { effectiveTiming, isDefaultTiming, isValidLag, type DependencyType } from '../../../../core/domain/link-timing';
 import { withParentLinks } from '../../../../core/domain/parent-links';
+import { pushTo } from '../../../../core/domain/grouping';
 import type { Timing } from '../gantt/gantt-write';
 
 const CODES: Record<string, DependencyType> = { FD: 'fs', DD: 'ss', FF: 'ff', DF: 'sf', FS: 'fs', SS: 'ss', SF: 'sf' };
 const SHOWN: Record<DependencyType, string> = { fs: 'FD', ss: 'DD', ff: 'FF', sf: 'DF' };
 const TYPED = new RegExp(`^(.+?)\\s*(${Object.keys(CODES).join('|')})\\s*([+-].*)?$`, 'i');
 const LAGGED = /^(.*\d)\s*([+-].*)$/;
+/** « 9FD+0,5 » : la virgule est dans le décalage, pas entre deux tâches. */
+const COMMA_LAG = new RegExp(`(?:${Object.keys(CODES).join('|')}|\\d)\\s*[+-]\\s*\\d+,\\d+\\s*(?:j|jours?|d|days?)?$`, 'i');
 const LAG = /^([+-])\s*(\d+)\s*(?:j|jours?|d|days?)?$/i;
 
 export const PREDS_EXAMPLE = '14FD+3;15DD';
@@ -44,6 +47,7 @@ const quoted = (token: string): string => `« ${token} »`;
 export const predsErrors = {
   format: (t: string) => `${quoted(t)} ne se lit pas. Écrivez par exemple ${PREDS_EXAMPLE}.`,
   comma: (t: string) => `${quoted(t)} : séparez les tâches par un point-virgule.`,
+  commaLag: (t: string) => `${predsErrors.lag(t)} Pour deux tâches, séparez-les par un point-virgule.`,
   unknown: (t: string, who: string) => `${quoted(t)} : aucune tâche ${who} dans ce projet.`,
   several: (t: string, refs: readonly string[]) => `${quoted(t)} peut être ${refs.join(' ou ')}. Écrivez la référence entière.`,
   self: (t: string) => `${quoted(t)} : une tâche ne peut pas s’attendre elle-même.`,
@@ -81,7 +85,7 @@ export function parsePreds(text: string, row: { id: string; ref: string }, items
   const links: (PredLink & { token: string })[] = [];
   const errors: string[] = [];
   const read = (token: string): string | null => {
-    if (token.includes(',')) return predsErrors.comma(token);
+    if (token.includes(',')) return COMMA_LAG.test(token) ? predsErrors.commaLag(token) : predsErrors.comma(token);
     // Une référence passe d'abord : « SF-3 » est une session, pas une tâche « SF » avec trois jours d'avance.
     const typed = TYPED.exec(token);
     const lagged = LAGGED.exec(token);
@@ -142,7 +146,7 @@ export const isUnchanged = (c: PredsChange): boolean => c.remove.length + c.chan
 export function loopingPred(row: string, change: PredsChange, links: readonly { id: string; pred: string; succ: string }[]): string | null {
   const gone = new Set(change.remove.map((l) => l.id));
   const next = new Map<string, string[]>();
-  for (const l of links) if (!gone.has(l.id)) next.set(l.succ, [...(next.get(l.succ) ?? []), l.pred]);
+  for (const l of links) if (!gone.has(l.id)) pushTo(next, l.succ, l.pred);
   const waits = (from: string): boolean => {
     const seen = new Set<string>();
     const todo = [from];

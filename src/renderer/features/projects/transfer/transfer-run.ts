@@ -5,6 +5,8 @@
  */
 import type { AssignmentPart } from '../../../../core/contracts/api/resources';
 import type { MethodDefinition } from '../../../../core/contracts/method';
+import { isEmpty } from '../../../../core/domain/empty';
+import { happenedFields } from '../../../../core/domain/happened-fields';
 import { typesWithTools } from '../../../../core/domain/tool-fields';
 import { parentsIn, withOwnVat } from '../../../../core/vat';
 import type { BoardDoneState } from '../../../../core/contracts/api/boards';
@@ -117,6 +119,21 @@ const isItemRefusal = (e: unknown): boolean => {
   return code !== undefined && ITEM_REFUSALS.has(code) && !(details && !Array.isArray(details) && details.batch);
 };
 
+/**
+ * Un statut repris de l'autre projet n'est pas passé aujourd'hui (D-1497) : ce que les passages viennent d'écrire dans un champ vide de l'original
+ * (« Fin », « Levée le », « validé par ») repart vide. Refusé par une règle de la méthode : la valeur reste, l'élément ne tiendrait pas sans elle.
+ */
+async function leaveUndated(call: CopyCall, def: MethodDefinition, placed: Item): Promise<void> {
+  const now = (await call('items.get', { id: placed.id })) as Item;
+  const filled = [...happenedFields(def, now.typeKey)].filter((k) => isEmpty(placed.fields[k]) && !isEmpty(now.fields[k]));
+  if (filled.length === 0) return;
+  try {
+    await call('items.update', { id: now.id, rev: now.rev, fields: Object.fromEntries(filled.map((k) => [k, null])) });
+  } catch (e) {
+    if (!isItemRefusal(e)) throw e;
+  }
+}
+
 /** Relit les deux projets, puis écrit. Lève un `Error` au message lisible si rien n'a été écrit. */
 export async function performTransfer(call: CopyCall, atomic: Atomic<CopyCall>, projectId: string, targetId: string, request: TransferRequest): Promise<TransferDone> {
   const source = await readTransferSource(call, projectId);
@@ -147,7 +164,9 @@ export async function performTransfer(call: CopyCall, atomic: Atomic<CopyCall>, 
     if (request.mode === 'move') {
       // Les sous-éléments d'abord : un parent se termine souvent après eux.
       for (const id of last) {
-        for (const to of transfer.paths.get(id) ?? []) {
+        const path = transfer.paths.get(id) ?? [];
+        const placed = path.length ? ((await inBatch('items.get', { id: newIds.get(id)! })) as Item) : null;
+        for (const to of path) {
           const now = (await inBatch('items.get', { id: newIds.get(id)! })) as Item;
           if (now.state === to) continue;
           try {
@@ -158,6 +177,7 @@ export async function performTransfer(call: CopyCall, atomic: Atomic<CopyCall>, 
             break;
           }
         }
+        if (placed) await leaveUndated(inBatch, def, placed);
       }
       for (const id of transfer.ticked) await inBatch('board.setDone', { itemId: newIds.get(id)!, done: true });
       for (const [viewKey, ids] of transfer.archived) await inBatch('board.archiveCards', { projectId: targetId, viewKey, itemIds: ids.map((id) => newIds.get(id)!) });

@@ -7,7 +7,7 @@
  * affiché (« N projets affichés sur M ») et le périmètre des synthèses sont explicites. Chaque valeur ouvre le
  * projet source sur l'onglet pertinent ; « Non applicable » n'est jamais présenté comme 0.
  */
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import type { Indicator, PortfolioItemRef, PortfolioOverview, PortfolioProjectRow } from '../../../core/contracts/api/portfolio';
 import { formatDateFr } from '../../../core/domain/dates';
 import { searchFold } from '../../../core/domain/search-text';
@@ -15,8 +15,11 @@ import { paidOverrunAlertLabel } from '../../../core/finance/budget-export';
 import { qualifiedRef } from '../../../core/domain/qualified-ref';
 import { formatMoney } from '../../../core/finance/format';
 import { ListFilters } from '../../components/ListFilters';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
+import { useRowMenu } from '../../components/RowMenu';
 import { Button, EmptyState, formatDateTime } from '../../components/ui';
 import { useCreateProject } from '../projects/use-create-project';
+import { detailSorts, projectEntries, SYNTHESIS_SORTS } from './project-lines';
 import { NotApplicable, ProjectName, Rules, SourceLink, useOpenProject } from './shared';
 import { plural } from '../../components/text';
 import { FoldAlerts } from '../../components/fold-alerts';
@@ -96,11 +99,11 @@ export function bySeverity(rows: readonly PortfolioProjectRow[]): PortfolioProje
 }
 
 /** Ligne de la synthèse : projet et étape, avancement, blocages, retards, prochain jalon. */
-function PriorityRow({ row }: { row: PortfolioProjectRow }) {
+function PriorityRow({ row, onMenu }: { row: PortfolioProjectRow; onMenu: (e: MouseEvent<HTMLElement>) => void }) {
   const open = useOpenProject();
   const decisions = row.pendingDecisions.applicable ? row.pendingDecisions.value : [];
   return (
-    <tr data-synthese={row.name}>
+    <tr data-synthese={row.name} onContextMenu={onMenu}>
       <th scope="row">
         <button type="button" className="link-button" onClick={() => open(row.projectId, 'cockpit')}>
           <ProjectName code={row.code} name={row.name} />
@@ -178,11 +181,11 @@ function PriorityRow({ row }: { row: PortfolioProjectRow }) {
 
 /* ------------------------------------------------------------------ Détails par projet (second niveau) */
 
-function DetailRow({ row, weather }: { row: PortfolioProjectRow; weather: PortfolioWeatherData | undefined }) {
+function DetailRow({ row, weather, onMenu }: { row: PortfolioProjectRow; onMenu: (e: MouseEvent<HTMLElement>) => void; weather: PortfolioWeatherData | undefined }) {
   const open = useOpenProject();
   const money = (n: number | null, c: string) => (n === null ? '—' : `${formatMoney(n)} ${c}`);
   return (
-    <tr data-project={row.name}>
+    <tr data-project={row.name} onContextMenu={onMenu}>
       <th scope="row">
         <button type="button" className="link-button" onClick={() => open(row.projectId, 'cockpit')}>
           <ProjectName code={row.code} name={row.name} />
@@ -354,12 +357,17 @@ export function IndicatorsPanel({
   const directionChoices = groupTotals(data.rows, 'direction');
   const shown = bySeverity(filterProjects(data.rows, query, filters).filter((r) => matchesGroups(r, { program, direction })));
   // BAO-16 (ajout) : la page lit les projets affichés par ce rappel ; la clé ne change que si la liste change.
-  const shownKey = shown.map((r) => r.projectId).join(',');
+  const priorities = useTableSort('portfolio-priorities', shown, SYNTHESIS_SORTS);
+  const shownKey = priorities.rows.map((r) => r.projectId).join(',');
   useEffect(() => {
     onShownChange?.(shownKey ? shownKey.split(',') : []);
   }, [shownKey, onShownChange]);
   // BAO-7, étape 3 (CH-259, ajout) : météo des projets affichés, lue par `call`.
   const weather = usePortfolioWeather(shown.map((r) => r.projectId));
+  const detailColumns = useMemo(() => detailSorts(weather), [weather]);
+  const details = useTableSort('portfolio-details', shown, detailColumns);
+  const menu = useRowMenu();
+  const menuOf = (r: PortfolioProjectRow) => menu.on(r.name, () => projectEntries(r, open));
   const weatherAlerts = weatherAlertsOf(shown.map((r) => r.projectId), weather);
   const filtering = query.trim() !== '' || filters.size > 0 || program !== undefined || direction !== undefined;
   const nameOf = (id: string) => data.rows.find((r) => r.projectId === id)?.name ?? id;
@@ -382,6 +390,7 @@ export function IndicatorsPanel({
   return (
     <div className="portfolio-panel">
       {create.dialog}
+      {menu.menu}
       <div className="view-toolbar" role="group" aria-label="Recherche et filtres du portefeuille">
         <label className="sr-only" htmlFor="portfolio-search">
           Rechercher un projet par nom ou code
@@ -452,16 +461,16 @@ export function IndicatorsPanel({
               <caption className="sr-only">Priorités par projet : avancement, retards, blocages et prochain jalon</caption>
               <thead>
                 <tr>
-                  <th scope="col">Projet</th>
-                  <th scope="col">Avancement</th>
-                  <th scope="col" className="portfolio-num">Blocages</th>
-                  <th scope="col" className="portfolio-num">En retard</th>
-                  <th scope="col">Prochain jalon</th>
+                  <SortTh by={priorities} id="project">Projet</SortTh>
+                  <SortTh by={priorities} id="progress">Avancement</SortTh>
+                  <SortTh by={priorities} id="blocked" className="portfolio-num">Blocages</SortTh>
+                  <SortTh by={priorities} id="overdue" className="portfolio-num">En retard</SortTh>
+                  <SortTh by={priorities} id="milestone">Prochain jalon</SortTh>
                 </tr>
               </thead>
               <tbody>
-                {shown.map((r) => (
-                  <PriorityRow key={r.projectId} row={r} />
+                {priorities.rows.map((r) => (
+                  <PriorityRow key={r.projectId} row={r} onMenu={menuOf(r)} />
                 ))}
               </tbody>
             </table>
@@ -488,24 +497,24 @@ export function IndicatorsPanel({
               <caption className="sr-only">Indicateurs détaillés par projet</caption>
               <thead>
                 <tr>
-                  <th scope="col">Projet</th>
-                  <th scope="col">Météo</th>
-                  <th scope="col">Méthode</th>
-                  <th scope="col">Étape</th>
-                  <th scope="col">Prochain jalon</th>
-                  <th scope="col">Avancement</th>
-                  <th scope="col" className="portfolio-num">En retard</th>
-                  <th scope="col" className="portfolio-num">Bloqués</th>
-                  <th scope="col">Décisions à prendre</th>
-                  <th scope="col">Risques</th>
-                  <th scope="col">Budget</th>
-                  <th scope="col">Dépendances en conflit</th>
-                  <th scope="col">Dernière activité</th>
+                  <SortTh by={details} id="project">Projet</SortTh>
+                  <SortTh by={details} id="weather">Météo</SortTh>
+                  <SortTh by={details} id="method">Méthode</SortTh>
+                  <SortTh by={details} id="phase">Étape</SortTh>
+                  <SortTh by={details} id="milestone">Prochain jalon</SortTh>
+                  <SortTh by={details} id="progress">Avancement</SortTh>
+                  <SortTh by={details} id="overdue" className="portfolio-num">En retard</SortTh>
+                  <SortTh by={details} id="blocked" className="portfolio-num">Bloqués</SortTh>
+                  <SortTh by={details} id="decisions">Décisions à prendre</SortTh>
+                  <SortTh by={details} id="risks">Risques</SortTh>
+                  <SortTh by={details} id="budget">Budget</SortTh>
+                  <SortTh by={details} id="conflicts">Dépendances en conflit</SortTh>
+                  <SortTh by={details} id="activity">Dernière activité</SortTh>
                 </tr>
               </thead>
               <tbody>
-                {shown.map((r) => (
-                  <DetailRow key={r.projectId} row={r} weather={weather} />
+                {details.rows.map((r) => (
+                  <DetailRow key={r.projectId} row={r} onMenu={menuOf(r)} weather={weather} />
                 ))}
               </tbody>
             </table>

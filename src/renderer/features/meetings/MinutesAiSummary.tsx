@@ -8,6 +8,7 @@
 import { useState } from 'react';
 import type { MeetingDetail, MinutesSourceInfo } from '../../../core/contracts/api/meetings';
 import type { AskPreview, AskResult, ProviderConfig } from '../../../core/contracts/api/providers';
+import { formatDateFr, localDay } from '../../../core/domain/dates';
 import { AI_SUMMARY_SECTION_KEY } from '../../../core/meetings/spoken';
 import { consentCovers } from '../../../core/providers/consent';
 import { call } from '../../api/client';
@@ -38,14 +39,9 @@ export function aiUnavailableReason(a: { connections: number; hasTranscript: boo
   return null;
 }
 
-const day = (iso: string) => {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
-};
-
 /** Ligne de provenance écrite sous le résumé repris : assistant, modèle, destination, relecteur, date. */
 export function provenanceLine(p: { model: string; destination: string; by: string; at: string }): string {
-  return `${SUMMARY_LABEL}. Assistant : Réunion — résumé ; modèle : ${p.model} ; destination : ${p.destination} ; repris par ${p.by} le ${day(p.at)}.`;
+  return `${SUMMARY_LABEL}. Assistant : Réunion — résumé ; modèle : ${p.model} ; destination : ${p.destination} ; repris par ${p.by} le ${formatDateFr(localDay(p.at))}.`;
 }
 
 /** Texte de la section réservée après la reprise : le résumé, puis sa provenance. */

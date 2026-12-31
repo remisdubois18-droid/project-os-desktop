@@ -1,7 +1,7 @@
 /** Gestes de l'éditeur de page (D-590) : changer la forme d'un bloc, l'insérer, le déplacer, le dupliquer, le retirer. Dans une mise à jour de Lexical. */
 import { $createNodeSelection, $createTextNode, $getRoot, $getSelection, $isElementNode, $isNodeSelection, $isRangeSelection, $isRootNode, $isTextNode, $setSelection, type LexicalNode } from 'lexical';
 import { NATIVE_DEPTH_MAX, NATIVE_LIMITS, type NativeAlign, type NativeBlock } from '../../../../core/contracts/api/documents';
-import { imageText, numberMark, paintOf, type Paint } from '../../../../core/documents/native-spans';
+import { imageText, linkedSpans, numberMark, paintOf, type Paint } from '../../../../core/documents/native-spans';
 import { flatLive } from '../../../../core/documents/live-flat';
 import { $wholeSlots, $writtenText } from '../SlotNode';
 import { $createPageLinkNode, $createRichLinkNode, $isRichLinkNode } from '../RichLinkNode';
@@ -211,7 +211,7 @@ export function copyOf(block: NativeBlock, from: number | null, like: number | n
   const origin = { from: null, like: from ?? like };
   if (block.kind === 'divider' || block.kind === 'image') return { block, from: null, like: null };
   if (block.kind === 'table') return { block: { ...block, rows: block.rows.map((r) => ({ cells: r.cells, links: r.cells.map(() => []) })) }, from: null, like: null };
-  return { block: block.kind === 'text' && block.links.length ? { ...block, links: [], spans: block.text ? [{ kind: 'text', text: block.text }] : [] } : { ...block, links: [] }, ...origin };
+  return { block: block.kind === 'text' && block.links.length ? { ...block, links: [], spans: linkedSpans(block.text, block.links) ?? (block.text ? [{ kind: 'text', text: block.text }] : []) } : { ...block, links: [] }, ...origin };
 }
 
 export function $duplicate(node: PageNode): PageNode | null {

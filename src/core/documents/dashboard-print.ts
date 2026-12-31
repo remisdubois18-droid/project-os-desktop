@@ -29,8 +29,8 @@ import { documentReviewCell } from './columns';
 import { applyOverlay, composedCardIds, ownChartId } from '../ui/dashboard';
 import type { DashboardOverlay } from '../ui/layout';
 import { formatMoney } from '../finance/format';
-import { paidOverrunAlertLabel } from '../finance/budget-export';
-import { procurementCockpitFigures } from '../procurement/screen';
+import { budgetAlertLabel, paidOverrunAlertLabel } from '../finance/budget-export';
+import { procurementCockpitFigures, toPayText } from '../procurement/screen';
 import { complianceFigures, complianceOverview } from '../compliance/compute';
 import { resolveComplianceConfig } from '../compliance/config';
 import { followupsFigures, followupsOverview } from '../followups/compute';
@@ -218,6 +218,10 @@ function milestoneTable(input: DashboardPrintInput): PrintTable {
   return entries('Prochain jalon', cockpit.nextMilestone ? [cockpit.nextMilestone] : [], 'Date');
 }
 
+/** De l’argent payé sur une fiche annulée n’est pas un seuil atteint (D-1456). */
+const alertLabel = (a: BudgetSummary['alerts'][number]): string =>
+  a.kind === 'paid_line_cancelled' || a.kind === 'paid_cancelled' ? budgetAlertLabel(a) : (paidOverrunAlertLabel(a.kind) ?? (a.level === 'danger' ? 'Dépassement' : 'Seuil d’alerte'));
+
 function budgetTables(b: BudgetSummary): PrintTable[] {
   if (!b.configured) return [note('Budget', b.explanations[0]?.text ?? 'Le budget n’est pas configuré pour ce projet.')];
   const amount = (v: number) => `${formatMoney(v)} ${b.currency}`;
@@ -226,7 +230,7 @@ function budgetTables(b: BudgetSummary): PrintTable[] {
   const alerts = [...b.alerts].sort((x, y) => (x.level === y.level ? 0 : x.level === 'danger' ? -1 : 1));
   return [
     { heading: 'Budget', columns: ['Mesure', 'Montant'], rows },
-    { heading: counted('Alertes du budget', alerts.length), columns: ['Niveau', 'Message'], rows: alerts.map((a) => [paidOverrunAlertLabel(a.kind) ?? (a.level === 'danger' ? 'Dépassement' : 'Seuil d’alerte'), a.message]) },
+    { heading: counted('Alertes du budget', alerts.length), columns: ['Niveau', 'Message'], rows: alerts.map((a) => [alertLabel(a), a.message]) },
   ];
 }
 
@@ -345,7 +349,7 @@ function builtinTables(key: DashboardBuiltinCard, input: DashboardPrintInput): P
     case 'blocages':
       return [entries(counted('Blocages', c.blocked.length), c.blocked, 'Échéance')];
     case 'decisions':
-      return [entries(counted('Décisions attendues', c.pendingDecisions.length), c.pendingDecisions, 'Date')];
+      return [entries(counted('Décisions à prendre', c.pendingDecisions.length), c.pendingDecisions, 'Date')];
     case 'alertes':
       return [warningsTable(c)];
     case 'propositions':
@@ -398,7 +402,7 @@ function procurementTables(s: ProcurementSummary | undefined): PrintTable[] {
         ['Marchés ouverts', String(f.openContracts)],
         ['Consommé (marchés ouverts)', amount(f.consumed)],
         ['Facturé (marchés ouverts)', amount(f.invoiced)],
-        ...(f.toPay ? [['Factures non payées', `${f.toPay.count} (${amount(f.toPay.amount)})`]] : []),
+        ...(f.toPay ? [['Factures à payer', toPayText(f.toPay, f.currency)]] : []),
         ...(f.toReceive !== null ? [['Commandes à recevoir', String(f.toReceive)]] : []),
       ],
     },

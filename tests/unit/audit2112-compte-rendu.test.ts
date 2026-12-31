@@ -46,7 +46,7 @@ describe('NOV-07 — points de l’ordre du jour repris dans le brouillon', () =
   it('point incertain : toujours rangé dans « Points incertains », pas dans les faits', () => {
     const sections = buildMinutes(input([point(1, 'Budget'), point(2, 'À confirmer', '', true)]));
     expect(sections.find((s) => s.kind === 'facts')!.body).toBe('1. Budget');
-    expect(sections.find((s) => s.kind === 'uncertain')!.body).toBe('- À confirmer');
+    expect(sections.find((s) => s.kind === 'uncertain')!.body).toBe('- 2. À confirmer');
   });
 
   it('sans ordre du jour : la section garde « Aucun élément. » (format inchangé)', () => {

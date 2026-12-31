@@ -830,7 +830,7 @@ export class BackendApp {
   /** Nouveau mot de passe d'un espace que la feuille de secours vient d'ouvrir : l'ancien n'est pas demandé, une seule fois. */
   setPasswordAfterRecovery(password: string): { passwordSet: true; remembered: boolean; protection: 'os' | 'none' } {
     const session = this.requireSession();
-    if (!session.openedWithRecovery) throw new PosError('FORBIDDEN', 'Cet Espace de travail n’a pas été ouvert avec sa clé de secours : changez son mot de passe dans le Coffre à mots de passe.');
+    if (!session.openedWithRecovery) throw new PosError('FORBIDDEN', 'Cet Espace de travail n’a pas été ouvert avec sa clé de secours : changez son mot de passe dans « Protection et mots de passe ».');
     const changed = this.changePassword(undefined, password, false, true);
     session.openedWithRecovery = null;
     return changed;

@@ -39,7 +39,7 @@ test('D-705 à D-707 : un message se prépare à l’heure dite, « sinon » agi
     const fen = page.getByRole('dialog', { name: 'Nouvel automatisme' });
 
     // « Sinon », sur un élément : une condition d'abord.
-    await page.getByRole('button', { name: 'Nouvel automatisme' }).click();
+    await page.getByRole('button', { name: '+ Automatisme' }).click();
     await expect(fen.getByRole('heading', { name: 'Sinon' })).toHaveCount(0);
     await fen.getByRole('button', { name: 'Ajouter une condition' }).click();
     await fen.getByLabel('Condition 1', { exact: true }).selectOption({ label: 'un champ rempli ou vide' });
@@ -59,7 +59,7 @@ test('D-705 à D-707 : un message se prépare à l’heure dite, « sinon » agi
     expect(rappels.map((r) => r.note)).toEqual(['Personne sur Relire']);
 
     // À heure fixe : la minute qui vient, ou la suivante si elle est trop proche pour finir la saisie.
-    await page.getByRole('button', { name: 'Nouvel automatisme' }).click();
+    await page.getByRole('button', { name: '+ Automatisme' }).click();
     await fen.getByLabel('Ce qui le lance').selectOption({ label: 'une heure fixe arrive' });
     await expect(fen.getByLabel('Type d’élément')).toHaveCount(0);
     for (const jour of ['mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche']) await fen.getByLabel(jour).check();

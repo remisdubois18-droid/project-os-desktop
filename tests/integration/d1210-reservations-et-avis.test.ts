@@ -2,22 +2,24 @@
 import { describe, expect, it } from 'vitest';
 import { teamChangesOf } from '../../src/backend/modules/team/changes/service';
 import { admet, ana, equipeAssemblee, membre, ordinateur, profil, projetPartage, tour, type Ordinateur } from '../helpers/equipe-assemblee';
+import { dansJours } from '../helpers/jours-a-venir';
 import { regles } from '../helpers/postes';
 
 equipeAssemblee();
+const [UN, DEUX, TROIS] = [dansJours(30), dansJours(31), dansJours(32)] as const;
 const salle = { kind: 'room' as const, place: '', count: 1, notes: '' };
-const resa = (thingId: string, jour: string, label: string) => ({ thingId, quantity: 1, label, projectId: null, itemId: null, startAt: `2027-04-${jour}T09:00`, endAt: `2027-04-${jour}T10:00` });
+const resa = (thingId: string, jour: string, label: string) => ({ thingId, quantity: 1, label, projectId: null, itemId: null, startAt: `${jour}T09:00`, endAt: `${jour}T10:00` });
 const reserve = async (o: Ordinateur, thingId: string, jour: string, label: string, anyway = false) => (await o.call('bookings.save', { ...resa(thingId, jour, label), anyway })).saved!;
 const lues = async (o: Ordinateur) => (await o.call('bookings.list', {})).map((b) => [b.label, b.createdBy, b.mine]);
 const avis = async (o: Ordinateur) => (await o.call('bookings.cancelledForMe', {})).map((a) => [a.title, a.byName]);
-const remet = (o: Ordinateur, b: Awaited<ReturnType<typeof reserve>>) => o.call('bookings.save', { ...resa(b.thingId, b.startAt.slice(8, 10), b.label), restoring: true, seriesId: null, cancelledId: b.id });
+const remet = (o: Ordinateur, b: Awaited<ReturnType<typeof reserve>>) => o.call('bookings.save', { ...resa(b.thingId, b.startAt.slice(0, 10), b.label), restoring: true, seriesId: null, cancelledId: b.id });
 
 /** Bo a sa salle et ses réservations, puis entre dans l'équipe avec un projet où il écrit. */
 async function boArrive(): Promise<{ bo: Ordinateur; id: string }> {
   const bo = await ordinateur('Bo');
   const { id } = await bo.call('bookings.addThing', { ...salle, name: 'Salle de Bo' });
-  await reserve(bo, id, '07', 'Entretien annuel');
-  await reserve(bo, id, '08', 'Point avec Zoé');
+  await reserve(bo, id, UN, 'Entretien annuel');
+  await reserve(bo, id, DEUX, 'Point avec Zoé');
   await admet(ana, bo);
   const projet = (await ana.call('projects.create', { name: 'Site public', code: 'SITE', methodKey: 'builtin.simple' })).id;
   await ana.call('team.shareProject', { projectId: projet, access: [{ memberId: (await membre(bo)).id, access: { kind: 'profile', profileId: (await profil('Modification')).id } }] });
@@ -30,7 +32,7 @@ describe('réservations d’avant l’équipe', () => {
     const { bo, id } = await boArrive();
     expect(bo.s.db.all('SELECT DISTINCT created_by_member AS m FROM bookings_slots')).toEqual([{ m: null }]);
     expect(await lues(bo)).toEqual([['Entretien annuel', 'Bo', true], ['Point avec Zoé', 'Bo', true]]);
-    await reserve(bo, id, '07', 'Prise deux fois', true);
+    await reserve(bo, id, UN, 'Prise deux fois', true);
     expect((await bo.call('bookings.conflicts', {})).length).toBe(2);
   }, 90_000);
 
@@ -44,7 +46,7 @@ describe('réservations d’avant l’équipe', () => {
     const { bo, id } = await boArrive();
     // La salle n'est encore qu'à Bo : rien à montrer.
     expect(await bo.call('bookings.hiddenFromTeam', {})).toEqual([]);
-    await reserve(bo, id, '09', 'Dans l’équipe');
+    await reserve(bo, id, TROIS, 'Dans l’équipe');
     await tour(bo, ana);
     expect(await lues(ana)).toEqual([['Dans l’équipe', 'Bo', false]]);
     expect((await bo.call('bookings.hiddenFromTeam', {})).map((b) => b.label)).toEqual(['Entretien annuel', 'Point avec Zoé']);
@@ -53,7 +55,7 @@ describe('réservations d’avant l’équipe', () => {
     expect(await lues(ana)).toEqual([['Occupé', 'Bo', false], ['Occupé', 'Bo', false], ['Dans l’équipe', 'Bo', false]]);
     expect(await bo.call('bookings.hiddenFromTeam', {})).toEqual([]);
     // Ana voit la salle prise, et l'annulation de Bo se dit à Bo.
-    expect((await ana.call('bookings.save', resa(id, '07', 'Réunion d’Ana'))).saved).toBeNull();
+    expect((await ana.call('bookings.save', resa(id, UN, 'Réunion d’Ana'))).saved).toBeNull();
     const [premiere] = await ana.call('bookings.list', {});
     await ana.call('bookings.cancel', { id: premiere!.id });
     await tour(ana, bo);
@@ -62,7 +64,7 @@ describe('réservations d’avant l’équipe', () => {
 
   it('avec leur motif, si la personne le choisit', async () => {
     const { bo, id } = await boArrive();
-    await reserve(bo, id, '09', 'Dans l’équipe');
+    await reserve(bo, id, TROIS, 'Dans l’équipe');
     await bo.call('bookings.showToTeam', { busy: false });
     await tour(bo, ana);
     expect((await lues(ana)).map(([label]) => label)).toEqual(['Entretien annuel', 'Point avec Zoé', 'Dans l’équipe']);
@@ -73,7 +75,7 @@ describe('avis d’annulation', () => {
   async function anaReserve() {
     const { bo } = await projetPartage();
     const { id } = await ana.call('bookings.addThing', { ...salle, name: 'Salle bleue' });
-    const b = await reserve(ana, id, '07', 'Comité');
+    const b = await reserve(ana, id, UN, 'Comité');
     await tour(ana, bo);
     return { bo, id, b };
   }
@@ -109,8 +111,8 @@ describe('un avis dit ce qui s’est passé', () => {
   it('se lit d’après la réservation annulée, et ne s’efface que par la personne prévenue', async () => {
     const { bo } = await projetPartage();
     const { id } = await ana.call('bookings.addThing', { ...salle, name: 'Salle bleue' });
-    const garde = await reserve(ana, id, '07', 'Comité');
-    const annulee = await reserve(ana, id, '08', 'Atelier');
+    const garde = await reserve(ana, id, UN, 'Comité');
+    const annulee = await reserve(ana, id, DEUX, 'Atelier');
     await tour(ana, bo);
     const deAna = (await membre(ana)).id;
     // Un avis pour une réservation toujours là ne se montre pas.

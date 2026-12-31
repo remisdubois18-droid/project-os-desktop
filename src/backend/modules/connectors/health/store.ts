@@ -3,7 +3,8 @@
  * propre au poste. Une écriture ici ne fait jamais échouer la lecture qu'elle raconte.
  */
 import type { ConnectionFamily } from '../../../../core/contracts/api/connectors-sante';
-import { newMarks, speaksOfConnection } from '../../../../core/connectors/health';
+import { AgendaRefusedError } from '../../../../core/connectors/agenda/port';
+import { lostAgenda, newMarks, speaksOfConnection } from '../../../../core/connectors/health';
 import { loginRefused } from '../../../../core/connectors/http-refusal';
 import { PosError, errorMessages } from '../../../../core/contracts/errors';
 import { isVaultLockedError, vaultLockedError } from '../../../app/secrets';
@@ -89,8 +90,8 @@ export function noteThrown(s: WorkspaceSession, family: ConnectionFamily, id: st
   if (!isVaultLockedError(e) && !isRefusal(e) && speaksOfConnection(message)) noteFailure(s, family, id, message);
 }
 
-/** Refus de Project OS, pas une panne : droit, élément introuvable, saisie, autre opération en cours. */
-const isRefusal = (e: unknown) => PosError.is(e) && (['FORBIDDEN', 'NOT_FOUND', 'IMMUTABLE', 'VALIDATION', 'WORKSPACE_NOT_OPEN'].includes(e.code) || (e.code === 'CONFLICT' && /en cours/.test(e.message)));
+/** Refus de Project OS, pas une panne : droit, élément introuvable, saisie, autre opération en cours. Celui de l'agenda en est une (D-1486). */
+const isRefusal = (e: unknown) => PosError.is(e) && !(e instanceof AgendaRefusedError) && (['FORBIDDEN', 'NOT_FOUND', 'IMMUTABLE', 'VALIDATION', 'WORKSPACE_NOT_OPEN'].includes(e.code) || (e.code === 'CONFLICT' && /en cours/.test(e.message)));
 
 /** Erreur levée par une lecture ; rend faux si ce n'est pas une panne de la connexion (elle n'est alors pas gardée). */
 export function noteReadError(s: WorkspaceSession, family: ConnectionFamily, id: string, e: unknown): boolean {
@@ -151,9 +152,24 @@ export function noteSeen(s: WorkspaceSession, family: ConnectionFamily, id: stri
   });
 }
 
+/** Ajoute au compte à voir d'une connexion que Project OS ne relit pas (avis d'un canal, D-1488). */
+export function countChanges(s: WorkspaceSession, family: ConnectionFamily, id: string, count: number): void {
+  write(s, family, id, () => {
+    s.db.run('UPDATE connector_checks SET changed_at = ?, changed_count = COALESCE(changed_count, 0) + ? WHERE family = ? AND target_id = ?', s.now(), count, family, id);
+    return { tell: true };
+  });
+}
+
 /** « J'ai vu », sans relire l'outil. Rend vrai s'il y avait un avis. */
 export function dismissChange(s: WorkspaceSession, family: ConnectionFamily, id: string): boolean {
   const r = checkRow(s, family, id);
+  if (family === 'channel' && r?.changed_at) {
+    write(s, family, id, () => {
+      s.db.run('UPDATE connector_checks SET changed_at = NULL, changed_count = NULL WHERE family = ? AND target_id = ?', family, id);
+      return { tell: true };
+    });
+    return true;
+  }
   if (!r || r.fresh === null) return false;
   noteSeen(s, family, id, [...parseJson<string[]>(r.seen ?? '[]', []), ...parseJson<string[]>(r.fresh, [])]);
   return true;
@@ -173,6 +189,9 @@ export function restartWatch(s: WorkspaceSession, family: ConnectionFamily, id: 
  * après un nouveau mot de passe (`resumeWatch`), des réglages changés, ou une lecture réussie de la personne.
  */
 export const stoppedByRefusal = (r: CheckRow): boolean => !!r.watch && r.looked_at !== null && failing(r) && loginRefused(r.last_error ?? '');
+
+/** Agenda surveillé qui ne se lit plus, avec le geste à faire (D-1486) ; `null` : rien à dire. Il reste relu : un partage retiré peut être rendu. */
+export const lostWatch = (r: CheckRow): string | null => (r.family === 'agenda' && r.watch && r.looked_at !== null && failing(r) ? lostAgenda(r.last_error ?? '') : null);
 
 /** Envoi réussi : il ne dit rien d'une lecture refusée, qui passe par un autre serveur. La surveillance reste arrêtée. */
 export function noteSent(s: WorkspaceSession, family: ConnectionFamily, id: string): void {

@@ -3,6 +3,7 @@
  * est retiré. Le résultat ne dépend que des visas acceptés, jamais de leur ordre d'arrivée.
  */
 import type { Row, UniqueRule } from './catalog';
+import { pushTo } from '../../../../core/domain/grouping';
 
 interface Period {
   key: string;
@@ -17,7 +18,7 @@ export function keepApart<E extends Period>(rule: Extract<UniqueRule, { kind: 'a
   for (const e of entries.values()) {
     if (!e.show) continue;
     const of = JSON.stringify(rule.per.map((c) => e.show![c]));
-    groups.set(of, [...(groups.get(of) ?? []), e]);
+    pushTo(groups, of, e);
   }
   for (const group of groups.values()) {
     for (const key of there(group[0]!.show!)) if (!entries.has(key)) enlist(key);

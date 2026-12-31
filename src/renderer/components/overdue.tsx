@@ -7,10 +7,11 @@ import type { Item } from '../../core/contracts/entities';
 import type { MethodDefinition } from '../../core/contracts/method';
 import { computeCockpit } from '../../core/domain/cockpit';
 import { toIsoDate } from '../../core/domain/dates';
-import { lateShort, lateText } from '../../core/domain/late-days';
+import { lateBy, lateShort, lateText, type Late } from '../../core/domain/late-days';
 import { findState, findWorkflow } from '../../core/domain/method-model';
 import { Sign } from './icons';
 import { useLateCount } from './late-days';
+import './late-note.css';
 
 /** Identifiants des éléments en retard au jour donné (aujourd'hui par défaut), selon la règle du noyau. */
 export function overdueIds(def: MethodDefinition, items: Item[], today: string = toIsoDate(new Date())): ReadonlySet<string> {
@@ -41,16 +42,27 @@ interface LateProps {
   projectId?: string | undefined;
 }
 
-/** Pastille « En retard », à placer à côté du statut ou du titre. Avec l'échéance (`due`), l'œil lit le nombre de jours ; « En retard » reste lu. `short` : « 4 j », pour une colonne où le nom doit rester lisible. */
-export function OverdueTag({ compact = false, ...late }: LateProps & { compact?: boolean; short?: boolean }) {
+/** Pastille « En retard », à placer à côté du statut ou du titre. Avec l'échéance (`due`), l'œil lit « 12 j de retard », jamais la phrase entière : elle prenait la place du titre (D-1509) ; elle est au survol et dite au lecteur d'écran. */
+export function OverdueTag({ compact = false, ...late }: LateProps & { compact?: boolean }) {
   return (
     <span className={compact ? 'badge badge-late overdue-tag overdue-tag-compact' : 'badge badge-late overdue-tag'} data-overdue="true">
-      <LateWords {...late} />
+      <LateWords {...late} short />
     </span>
   );
 }
 
-/** « 12 jours de retard » pour l'œil, « En retard » pour la lecture ; sans échéance passée, « En retard » pour les deux. `short` : « 12 j de retard », la phrase au survol (case du calendrier). */
+/** Retard écrit sous une date, dans un tableau : « 12 j de retard », en ambre sur tous les écrans (D-1509) ; la phrase entière au survol et à la lecture. */
+export function LateNote({ late }: { late: Late }) {
+  const { days, word } = lateShort(late);
+  return (
+    <div className="small late-note" title={lateText(late)}>
+      <span aria-hidden="true">{late.days > 0 ? `${days} ${word}` : lateText(late)}</span>
+      <span className="sr-only">{lateBy('En retard', late)}</span>
+    </div>
+  );
+}
+
+/** « 12 jours de retard » pour l'œil, « En retard de 12 jours » pour la lecture ; sans échéance passée, « En retard » pour les deux. `short` : « 12 j de retard », la phrase au survol. */
 export function LateWords({ due, who, projectId, today = toIsoDate(new Date()), short = false }: LateProps & { today?: string; short?: boolean }) {
   const count = useLateCount();
   const late = due ? count(due, today, who, projectId) : null;
@@ -64,7 +76,7 @@ export function LateWords({ due, who, projectId, today = toIsoDate(new Date()), 
           {lateShort(late).days} <span className="late-short-word">{lateShort(late).word}</span>
         </span>
       )}
-      <span className={days > 0 ? 'sr-only' : undefined}>En retard</span>
+      <span className={days > 0 ? 'sr-only' : undefined}>{late ? lateBy('En retard', late) : 'En retard'}</span>
     </>
   );
 }

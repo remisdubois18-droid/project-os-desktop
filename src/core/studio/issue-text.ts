@@ -11,6 +11,7 @@ import type { Issue } from '../contracts/errors';
 import type { MethodDefinition } from '../contracts/method';
 import type { SimulationFinding } from './simulation';
 import { plural } from '../domain/text';
+import { pushTo } from '../domain/grouping';
 
 export type ProblemSeverity = 'blocking' | 'check';
 /** Ce que le problème désigne : le bouton « Aller à … » en dépend. */
@@ -128,7 +129,7 @@ function rankOf(raw: string | undefined): string | null {
  */
 export function locateProblems(problems: Problem[]): string[] {
   const groups = new Map<string, number[]>();
-  problems.forEach((p, i) => groups.set(p.message, [...(groups.get(p.message) ?? []), i]));
+  problems.forEach((p, i) => pushTo(groups, p.message, i));
   const out = problems.map(() => '');
   for (const idx of groups.values()) {
     if (idx.length < 2) continue;

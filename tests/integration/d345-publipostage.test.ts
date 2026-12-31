@@ -115,6 +115,30 @@ describe('lecture de la liste', () => {
     expect(fromOds.plan.matches).toHaveLength(4);
   });
 
+  it('D-1490 : chaque case s’écrit comme le tableur l’affiche, dans la fenêtre, le courrier et l’aperçu du classeur', async () => {
+    const path = join(env.root, 'invites.xlsx');
+    writeXlsx(path, [
+      {
+        name: 'Invités',
+        rows: [
+          ['Nom', 'Adresse', 'Code postal', 'Ville', 'objet'],
+          ['Zoé Martin', { value: 46421, code: 14 }, { value: 1000, code: '00000' }, { value: 0.3958333333333333, code: 20 }, { value: 1234.5, code: '#,##0.00\\ "€"' }],
+        ],
+      },
+    ]);
+    const list = await app.call('documents.readMergeList', { projectId, templateId, sourcePath: path });
+    const plain = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ');
+    const shown = ['Zoé Martin', '03/02/2027', '01000', '09:30', '1 234,50 €'];
+    expect(list.rows[0]!.cells.map(plain)).toEqual(shown);
+    const made = await generateAll(list);
+    expect(made.ok).toBe(true);
+    const preview = await app.call('documents.previewFile', { documentId: made.ids[0]! });
+    expect(preview.paragraphs.map(plain).join('\n')).toContain('01000 09:30');
+    const imported = await app.call('documents.importFile', { projectId, typeKey: 'note', title: 'Liste', sourcePath: path });
+    const text = await app.call('documents.previewFile', { documentId: imported.item.id });
+    expect(plain(text.paragraphs.at(-1)!)).toBe(shown.join(' '));
+  });
+
   it('refus : format non lu, liste trop longue, liste sans ligne, feuille inconnue', async () => {
     const xls = join(env.root, 'ancien.xls');
     writeFileSync(xls, 'x');

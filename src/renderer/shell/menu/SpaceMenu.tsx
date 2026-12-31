@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { SpaceKey, SpaceMenuGroup } from '../../../core/ui/spaces';
 import { Sign } from '../../components/icons';
-import { NewDot } from '../../components/new-dot';
+import { NewDot, newTitle } from '../../components/new-dot';
 
 export interface MenuEntry {
   key: string;
@@ -76,7 +76,7 @@ export function SpaceMenu({
         return (
           <li key={g.key} className={foldable ? 'sidebar-group sidebar-group-fold' : 'sidebar-group'}>
             {foldable ? (
-              <button type="button" className={!shown && g.key === home ? 'nav-item sidebar-group-toggle active' : 'nav-item sidebar-group-toggle'} aria-current={g.key === home ? 'true' : undefined} id={labelId} aria-expanded={shown} aria-controls={shown ? `menu-entries-${g.key}` : undefined} onClick={() => setOpen(shown ? null : g.key)}>
+              <button type="button" className={!shown && g.key === home ? 'nav-item sidebar-group-toggle active' : 'nav-item sidebar-group-toggle'} aria-current={g.key === home ? 'true' : undefined} id={labelId} aria-expanded={shown} aria-controls={shown ? `menu-entries-${g.key}` : undefined} title={shown ? undefined : newTitle(g.entries.flatMap((e) => fresh?.get(e.key) ?? []))} onClick={() => setOpen(shown ? null : g.key)}>
                 <span className="nav-label">{g.label}</span>
                 {!shown && <NewDot of={g.entries.flatMap((e) => fresh?.get(e.key) ?? [])} />}
                 <Sign kind="open" />

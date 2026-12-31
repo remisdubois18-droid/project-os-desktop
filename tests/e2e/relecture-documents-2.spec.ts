@@ -113,8 +113,12 @@ test('procédure : couloir en double refusé, couloir vide dessiné, tout reste 
   await expect
     .poll(async () => {
       const frame = (await canvas.boundingBox())!;
-      const heads = await Promise.all((await canvas.locator('.diagram-lane__header').all()).map(async (h) => ({ nom: await h.innerText(), b: await h.boundingBox() })));
-      const dehors = heads.filter(({ b }) => b === null || b.x < frame.x || b.y < frame.y || b.y + b.height > frame.y + frame.height);
+      // Lus d'un seul coup : la disposition peut retirer une bande entre deux lectures, et mesurer une bande partie attendrait sans fin.
+      const heads = await canvas.locator('.diagram-lane__header').evaluateAll((all) => all.map((h) => {
+        const { x, y, height } = h.getBoundingClientRect();
+        return { nom: h.textContent ?? '', b: { x, y, height } };
+      }));
+      const dehors = heads.filter(({ b }) => b.height === 0 || b.x < frame.x || b.y < frame.y || b.y + b.height > frame.y + frame.height);
       return { acteurs: new Set(heads.map((h) => h.nom)).size, dehors: dehors.map((d) => JSON.stringify({ ...d, frame })) };
     })
     .toEqual({ acteurs: 3, dehors: [] });

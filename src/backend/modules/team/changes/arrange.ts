@@ -11,6 +11,7 @@ import type { ChangeNotice, EntityKind } from '../../../../core/contracts/entiti
 import { jsonEqual } from '../../../../core/domain/canonical';
 import { scrubPurgedJson, type PurgedEventData } from '../../../../core/trash';
 import { newId } from '../../../../core/domain/ids';
+import { pushTo } from '../../../../core/domain/grouping';
 import { rowWithoutProjects } from '../../../../core/portfolio/shared-rows';
 import type { TrashPort } from '../../../../core/trash/port';
 import { quoteIdent as q, SqliteDb, type Db } from '../../../db/sqlite';
@@ -573,7 +574,7 @@ class Pass {
     const claims = new Map<string, Entry[]>();
     for (const e of entries.values()) {
       const claim = e.show && claimOf(e.show);
-      if (claim) claims.set(claim, [...(claims.get(claim) ?? []), e]);
+      if (claim) pushTo(claims, claim, e);
     }
     const claimed = (e: Entry): string => (rule.kind === 'number' ? e.view.since.get(rule.number) : rule.kind === 'text' ? e.view.since.get(rule.text) : undefined) ?? e.view.born;
     const older = (a: Entry, b: Entry): number => (claimed(a) < claimed(b) ? -1 : claimed(a) > claimed(b) ? 1 : a.key < b.key ? -1 : 1);
@@ -624,7 +625,7 @@ class Pass {
     for (const e of entries.values()) {
       if (!e.show) continue;
       const of = JSON.stringify(per.map((c) => e.show![c]));
-      groups.set(of, [...(groups.get(of) ?? []), e]);
+      pushTo(groups, of, e);
     }
     const listed = this.todo.get(table.name)!;
     const moved = new Set(this.asidesOf(table.name).flatMap((a) => (a.reason === 'number' ? [a.key] : [])));
@@ -703,7 +704,7 @@ class Pass {
     const listed = this.todo.get(table.name)!;
     const group = (side: 'from' | 'to'): Map<string, Edge[]> => {
       const out = new Map<string, Edge[]>();
-      for (const e of mine) out.set(e[side], [...(out.get(e[side]) ?? []), e]);
+      for (const e of mine) pushTo(out, e[side], e);
       return out;
     };
     const ways = { from: group('from'), to: group('to') };
@@ -752,7 +753,7 @@ class Pass {
         }
         const entry = entries.get(e.key);
         if (seen.has(e.from) && entry) this.hide(entry, 'cycle', null);
-        else kept.set(e.from, [...(kept.get(e.from) ?? []), e.to]);
+        else pushTo(kept, e.from, e.to);
       }
     }
   }
@@ -965,7 +966,8 @@ class Pass {
     const projectId = this.projects.get(e.scope) ?? null;
     // Les écrans relisent la liste des personnes quand l'Espace de travail change.
     const kind = e.table.name === 'events' ? String(row.entity_kind) : isCardTable(e.table.name) || e.table.name === CITED || e.table.scope === 'admins' ? 'workspace' : 'project';
-    const notice: ChangeNotice = e.table.name === 'events' ? { entityKind: kind as EntityKind, entityId: String(row.entity_id), projectId, action: String(row.action) } : { entityKind: kind as EntityKind, entityId: projectId ?? 'team', projectId, action: 'updated' };
+    const days = workdaysNotice(e.table.name, row, projectId);
+    const notice: ChangeNotice = days ?? (e.table.name === 'events' ? { entityKind: kind as EntityKind, entityId: String(row.entity_id), projectId, action: String(row.action) } : { entityKind: kind as EntityKind, entityId: projectId ?? 'team', projectId, action: 'updated' });
     const text = JSON.stringify(notice);
     if (this.told.has(text)) return;
     this.told.add(text);
@@ -1019,6 +1021,15 @@ interface Aside {
   by_key: string | null;
   wanted: string;
 }
+
+/** Des jours de travail arrivés s'annoncent comme ceux d'ici : les écrans qui comptent avec eux se relisent (D-1480). */
+function workdaysNotice(table: string, row: Row, projectId: string | null): ChangeNotice | null {
+  if (table.startsWith('workcal_team')) return { entityKind: 'workcal_team', entityId: 'workcal_team', projectId, action: 'workcal.team_set' };
+  if (table === 'workcal_project_days') return { entityKind: 'workcal_project', entityId: String(row.project_id), projectId, action: 'workcal.project_set' };
+  if (table === 'workcal_people' || table.startsWith('workcal_person_')) return { entityKind: 'workcal_person', entityId: String(row.person ?? row.id), projectId, action: 'workcal.person_set' };
+  return null;
+}
+
 const DISPUTED: ReadonlySet<string> = new Set(['number', 'text', 'twin']);
 /** La ligne attend un parent, ou a vidé l'une de ces colonnes faute de lui. */
 const citesIn = (a: Aside, columns: readonly string[]): boolean => a.reason === 'parent' || columns.some((c) => a.wanted.includes(`"${c}":`));

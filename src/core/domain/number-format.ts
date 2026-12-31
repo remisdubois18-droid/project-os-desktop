@@ -5,6 +5,8 @@
 import { fifteenDigits, roundDecimal } from './decimal';
 import { NUMBER_FORMATS, TEXT_FORMATS, type Expression, type FieldDef, type FieldFormat, type FieldType } from '../contracts/method';
 
+/** Entre un nombre et son unité : ils restent sur la même ligne (D-1491). */
+const NO_BREAK = '\u00a0';
 export const RATING_MAX = 5;
 /** Note la plus haute qu'une méthode puisse choisir : au-delà, un nombre se lit mieux qu'une rangée d'étoiles. */
 export const RATING_LIMIT = 10;
@@ -65,20 +67,27 @@ function readable(def: Pick<FieldDef, 'decimals' | 'formula'>, value: number): n
   return size > 0 && size < 0.01 ? Number(value.toPrecision(2)) : roundDecimal(value, Math.max(2, ...places));
 }
 
+/** Unité de monnaie, seule ou suivie d'une précision : « € », « € HT », « €/jour ». « k€ » n'en est pas une : « 1,5 k€ » n'a pas de centimes. */
+const MONEY_UNIT = /^(?:[€$£]|(?:eur|euros?|chf|usd|gbp)(?![\p{L}\d]))/iu;
+
+/** Le nombre s'écrit-il en argent, sans décimales ou avec ses centimes ? Une présentation « Montant », ou une unité de monnaie (D-1492). */
+export const isMoney = (def: Pick<FieldDef, 'format' | 'unit' | 'decimals'>): boolean =>
+  def.decimals === undefined && (def.format === 'amount' || (def.format === undefined && MONEY_UNIT.test(def.unit?.trim() ?? '')));
+
 /** « 1 250,50 € », « 40 % », « 3 sur 5 », « 12 jours ». Sans nombre de décimales choisi, aucune n'est perdue (montant : 0 ou 2). */
 export function formatNumber(def: Pick<FieldDef, 'format' | 'unit' | 'decimals' | 'max' | 'formula'>, exact: number): string {
   const value = readable(def, exact);
   const amount = def.format === 'amount' && def.decimals === undefined;
-  const cents = amount && !Number.isInteger(value) ? 2 : 0;
+  const cents = isMoney(def) && !Number.isInteger(value) ? 2 : 0;
   const text = new Intl.NumberFormat('fr-FR', {
     minimumFractionDigits: def.decimals ?? cents,
     maximumFractionDigits: def.decimals ?? (amount ? Math.max(cents, 2) : 6),
   }).format(value);
   const unit = unitOf(def);
-  return unit ? `${text} ${unit}` : text;
+  return unit ? `${text}${NO_BREAK}${unit}` : text;
 }
 
-/** Nombre écrit dans un document ou un compte rendu : sa présentation ; sans présentation, le nombre exact avec une virgule. */
+/** Nombre d'un texte calculé ou proposé : sa présentation ; sans présentation, le nombre exact avec une virgule. */
 export function writtenNumber(def: Pick<FieldDef, 'type' | 'format' | 'unit' | 'decimals' | 'max' | 'formula'>, value: number): string {
   return isFormattedNumber(def) ? formatNumber(def, value) : String(readable(def, value)).replace('.', ',');
 }

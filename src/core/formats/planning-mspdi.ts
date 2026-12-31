@@ -13,14 +13,16 @@
  *   aucune durée (Microsoft Project la déduit du début et de la fin) ;
  * - tâche annulée : écrite inactive (`Active` 0) ; un parent n'a ni pourcentage ni réel propres (Microsoft Project les calcule) ;
  * - référence et identifiant de l'élément : champs texte personnalisés, pour le retrouver au retour (D-559, `imports/planning-return.ts`) ;
- * - ressource : la personne en charge (rôle « responsable ») ; le numéro hiérarchique est recalculé dans l'ordre du Gantt.
+ * - ressources : la personne en charge (rôle « responsable »), puis celles qui ont une part de la charge, chacune avec sa part (D-1527) ;
+ * - le numéro hiérarchique est recalculé dans l'ordre du Gantt ;
  * - calendrier de l'équipe : ses jours fériés et ses fermetures, pour que Microsoft Project compte les mêmes jours (D-1239) ; sans calendrier lu, aucun.
- * Non écrit : absences des personnes, charge, coûts, liens vers un autre projet (comptés), notes.
+ * Non écrit : absences des personnes, charge en jours, coûts, liens vers un autre projet (comptés), notes.
  */
+import { withPauses } from '../domain/task-pauses';
 import type { Item, Link } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { isMilestoneType } from '../domain/link-timing';
-import { stateCategory } from '../domain/method-model';
+import { findType, stateCategory } from '../domain/method-model';
 import type { ReferenceSpan } from '../domain/reference-spans';
 import { countedHalves, halvesOf, WHOLE_DAYS, workDuration, type DayHalves } from '../domain/day-halves';
 import { hasScheduling, schedulingOf, storedScheduling } from '../domain/task-constraint';
@@ -28,8 +30,11 @@ import { computeWbsRollups } from '../domain/wbs-rollup';
 import { comparePlanOrder } from '../domain/rank';
 import { buildWbsTree, type WbsNode } from '../domain/wbs-tree';
 import type { WorkCalendar } from '../domain/workdays';
+import { pushTo } from '../domain/grouping';
 import { DEPENDENCY_KIND } from '../portfolio/dependencies';
 import { assigneeOf } from '../reminders/work';
+import { resolveFinanceConfig } from '../finance';
+import { fullShares } from '../imports/several-people';
 import type { MspdiResource } from '../imports/mspdi';
 import { exportedPeriod, exportedProgress } from '../imports/planning-return';
 import { mspdiCalendar, type MspdiCalendar } from './mspdi-calendar';
@@ -48,6 +53,8 @@ export interface PlanningExportInput {
   reference: ReadonlyMap<string, ReferenceSpan> | null;
   /** Jour du poste : aucune date réelle écrite n'est après lui. */
   today: string;
+  /** Parts de la charge par élément (D-1527) ; absent : aucune. Une personne retirée de la liste n'y a pas de nom. */
+  parts?: ReadonlyMap<string, readonly { name: string | null; percent: number }[]>;
 }
 
 export interface PlanningExport {
@@ -112,9 +119,11 @@ export function planningToMspdi(a: PlanningExportInput): PlanningExport {
     }
     seen.add(key);
     links += 1;
-    preds.set(l.fromId, [...(preds.get(l.fromId) ?? []), { uid: pred, type: (l.dependencyType ?? 'fs').toUpperCase(), ...(l.lagDays ? { lagDays: l.lagDays } : {}) }]);
+    pushTo(preds, l.fromId, { uid: pred, type: (l.dependencyType ?? 'fs').toUpperCase(), ...(l.lagDays ? { lagDays: l.lagDays } : {}) });
   }
 
+  /** Champ de la personne à qui revient le reste de la charge, par type. */
+  const sharedBy = new Map((resolveFinanceConfig(a.def).config?.workload?.types ?? []).map((t) => [t.typeKey, t.resourceField ?? findType(a.def, t.typeKey)?.roles?.assignee]));
   const resources: MspdiResource[] = [];
   const resourceOf = new Map<string, string>();
   let withReference = 0;
@@ -122,25 +131,33 @@ export function planningToMspdi(a: PlanningExportInput): PlanningExport {
     const item = r.item;
     const cancelled = stateCategory(a.def, item.typeKey, item.state) === 'cancelled';
     // Durée en heures de travail (8 h par jour ouvré du calendrier du projet) ; jalon : 0 ; sans calendrier lisible : non écrite.
-    const hoursOf = (start: string, end: string, halves?: DayHalves): number | null => {
+    const pauses = r.summary || r.milestone ? undefined : item.pauses;
+    const hoursOf = (start: string, end: string, cal = a.calendar, halves?: DayHalves): number | null => {
       if (r.milestone) return 0;
-      if (!a.calendar) return null;
+      if (!cal) return null;
       try {
-        return Math.max(halves ? 0.5 : 1, workDuration(a.calendar, { start, end, halves })) * 8;
+        return Math.max(halves ? 0.5 : 1, workDuration(cal, { start, end, halves })) * 8;
       } catch {
         return null;
       }
     };
     // Demi-journées qui comptent dans le calendrier écrit (D-1368) ; sans lui, des journées entières.
-    const counted = r.summary || !a.calendar ? undefined : countedHalves(a.calendar, { start: r.start, end: r.end, milestone: r.milestone, halves: halvesOf(item) });
+    const own = a.calendar && withPauses(a.calendar, pauses);
+    const counted = r.summary || !own ? undefined : countedHalves(own, { start: r.start, end: r.end, milestone: r.milestone, halves: halvesOf(item) });
     const halves = counted && (counted.start || counted.end) ? counted : undefined;
-    const imposed = storedScheduling({ ...schedulingOf(item), constraint: r.summary ? null : schedulingOf(item).constraint, halves: halves ?? WHOLE_DAYS });
-    const durationHours = hoursOf(r.start, r.end, halves);
+    const imposed = storedScheduling({ ...schedulingOf(item), constraint: r.summary ? null : schedulingOf(item).constraint, halves: halves ?? WHOLE_DAYS, pauses: pauses ?? [] });
+    const durationHours = hoursOf(r.start, r.end, own, halves);
     const assignee = r.summary ? null : assigneeOf(a.def, item);
-    if (assignee && !resourceOf.has(assignee)) {
+    // La part du responsable est ce que les autres laissent ; sans partage, elle ne s'écrit pas.
+    const parts = r.summary || sharedBy.get(item.typeKey) !== findType(a.def, item.typeKey)?.roles?.assignee ? [] : (a.parts?.get(item.id) ?? []);
+    const shares = parts.length ? fullShares(assignee, parts.flatMap((p) => (p.name ? [{ name: p.name, percent: p.percent }] : []))) : [];
+    if (assignee && shares[0]) shares[0].percent = Math.round((shares[0].percent - parts.reduce((n, p) => n + (p.name ? 0 : p.percent), 0)) * 100) / 100;
+    const people = parts.length ? shares.map((p) => p.name) : assignee ? [assignee] : [];
+    for (const name of people) {
+      if (resourceOf.has(name)) continue;
       const uid = String(resources.length + 1);
-      resourceOf.set(assignee, uid);
-      resources.push({ uid, id: uid, name: assignee, initials: '', group: '', email: '' });
+      resourceOf.set(name, uid);
+      resources.push({ uid, id: uid, name, initials: '', group: '', email: '' });
     }
     const ref = a.reference?.get(item.id);
     const span = ref && ref !== 'absent' ? ref : null;
@@ -164,7 +181,8 @@ export function planningToMspdi(a: PlanningExportInput): PlanningExport {
       percentComplete: progress?.percentComplete ?? null,
       notes: '',
       predecessors: preds.get(item.id) ?? [],
-      resourceNames: assignee ? [assignee] : [],
+      resourceNames: people,
+      ...(shares.length ? { assignments: shares.map((p) => ({ name: p.name, thing: false, units: p.percent / 100, work: null })) } : {}),
       actualStart: progress?.actualStart ?? null,
       actualFinish: progress?.actualEnd ?? null,
       baselineStart: span ? (r.milestone ? span.end : span.start) : null,

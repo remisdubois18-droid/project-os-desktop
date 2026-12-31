@@ -76,13 +76,15 @@ export interface ReserveRow {
 }
 
 /**
- * Portée des anomalies comptées par campagne, lue dans le champ de lien déclaré (`anomalies.linkField`) :
- * - `campaign` : le lien vise une exécution ; une anomalie compte dans la campagne de cette exécution seulement ;
+ * Portée des anomalies comptées par campagne :
+ * - `campaign` : chaque anomalie dit son exécution ; elle compte dans la campagne de cette exécution seulement ;
+ * - `mixed` : le lien déclaré vise le cas de test, mais l'anomalie a aussi un champ « exécution » (D-1496). Celles qui le portent comptent
+ *   dans leur campagne ; les autres, au moins une, dans chaque campagne qui exécute leur cas de test ;
  * - `tests` : le lien vise le cas de test ; on ne sait pas dans quelle campagne l'anomalie a été ouverte : elle compte dans
  *   chaque campagne qui exécute ce cas de test (« toutes campagnes », dit à l'écran) ;
  * - `null` : pas d'anomalies déclarées.
  */
-export type AnomalyScope = 'campaign' | 'tests' | null;
+export type AnomalyScope = 'campaign' | 'mixed' | 'tests' | null;
 
 export interface QualityOverview {
   campaigns: CampaignSummary[];
@@ -113,7 +115,10 @@ export interface CampaignMembers {
   executions: Item[];
   /** Cas de test visés par ces exécutions (`executions.testField`), s'ils sont vivants. */
   tests: Item[];
-  /** Anomalies de la campagne selon la portée déclarée (`AnomalyScope`) : reliées à ses exécutions, ou à ses cas de test. */
+  /**
+   * Anomalies de la campagne : nées de ses exécutions ; sans exécution connue, celles de ses cas de test (`AnomalyScope`) ; et, pour un test en échec
+   * qui n'a pas d'anomalie à lui, celles que ce test a reçues dans une autre campagne.
+   */
   anomalies: Item[];
   /** Réserves dont `reserves.campaignField` vise la campagne ; aucune si ce champ n'est pas déclaré. */
   reserves: Item[];
@@ -132,17 +137,27 @@ export function campaignMembership(def: MethodDefinition, config: QualityConfig,
   const tests = config.tests ? ofType(config.tests.typeKey) : [];
   const anomalies = ofType(config.anomalies?.typeKey);
   const reserves = ofType(config.reserves?.typeKey);
-  const scope = anomalyScopeOf(def, config);
   const linkField = config.anomalies?.linkField;
+  const originOf = anomalyOrigin(def, config, live);
+  // Un lien vers une exécution ne dit pas le cas de test : il ne se compare jamais à lui.
+  const saysTest = linkField !== undefined && executionField(def, config) !== linkField;
   return (campaignId) => {
     const own = exec ? executions.filter((e) => ref(e, exec.campaignField) === campaignId) : [];
     const testIds = new Set(own.map((e) => ref(e, exec?.testField)).filter((x): x is string => x !== null));
-    // Portée lue dans la méthode (type visé par le champ de lien), jamais devinée d'après l'élément visé.
-    const targets = scope === 'campaign' ? new Set(own.map((e) => e.id)) : testIds;
+    const ownIds = new Set(own.map((e) => e.id));
+    const bornHere = new Set(anomalies.map(originOf).filter((o): o is string => typeof o === 'string' && ownIds.has(o)));
+    // Un test qui échoue ici sans anomalie à lui : la fenêtre a montré celle d'une autre campagne, elle explique aussi cet échec.
+    const unexplained = new Set(own.filter((e) => exec && outcomeOf(def, exec, e) === 'failed' && !bornHere.has(e.id)).map((e) => ref(e, exec?.testField)));
+    const counts = (a: Item): boolean => {
+      const origin = originOf(a);
+      const link = ref(a, linkField);
+      if (origin === undefined) return testIds.has(link ?? '');
+      return origin !== null && (ownIds.has(origin) || (saysTest && link !== null && unexplained.has(link)));
+    };
     return {
       executions: own,
       tests: tests.filter((t) => testIds.has(t.id)),
-      anomalies: anomalies.filter((a) => targets.has(ref(a, linkField) ?? '')),
+      anomalies: anomalies.filter(counts),
       reserves: config.reserves?.campaignField ? reserves.filter((r) => ref(r, config.reserves?.campaignField) === campaignId) : [],
     };
   };
@@ -245,7 +260,7 @@ export function qualityOverview(def: MethodDefinition, config: QualityConfig, it
 
   const exec = config.executions;
   const campaignType = config.campaigns ? findType(def, config.campaigns.typeKey) : undefined;
-  const anomalyScope = anomalyScopeOf(def, config);
+  const anomalyScope = anomalyScopeOf(def, config, live);
   const membersOf = campaignMembership(def, config, live);
   const campaigns: CampaignSummary[] = ofType(config.campaigns?.typeKey).map((c) => {
     const members = membersOf(c.id);
@@ -267,12 +282,41 @@ export function qualityOverview(def: MethodDefinition, config: QualityConfig, it
   return { campaigns, anomalyScope, anomalies: countAnomalies(def, config, anomalies), openAnomalies: openAnomaliesOf(def, config, anomalies), reserves, reserveCounts: countReserves(reserves) };
 }
 
-/** Portée des anomalies par campagne, lue dans le type visé par le champ de lien déclaré (voir `AnomalyScope`). */
-export function anomalyScopeOf(def: MethodDefinition, config: QualityConfig): AnomalyScope {
+/** Champ de l'anomalie qui dit son exécution : le lien déclaré s'il en vise une, sinon le seul champ de lien vers une exécution (D-1496). */
+function executionField(def: MethodDefinition, config: QualityConfig): string | undefined {
+  const part = config.anomalies;
+  const exec = config.executions;
+  if (!part || !exec) return undefined;
+  const to = (findType(def, part.typeKey)?.fields ?? []).filter((f) => f.type === 'reference' && !f.formula && f.refType === exec.typeKey);
+  return (to.find((f) => f.key === part.linkField) ?? (to.length === 1 ? to[0] : undefined))?.key;
+}
+
+/**
+ * Exécution d'où vient une anomalie. `undefined` : on ne la connaît pas, l'anomalie suit son cas de test ; c'est aussi le cas quand
+ * l'exécution notée n'est plus dans le projet, ou quand sa campagne manque. `null` : le lien déclaré vise une exécution, et il est vide.
+ * `items` : les éléments vivants du projet.
+ */
+function anomalyOrigin(def: MethodDefinition, config: QualityConfig, items: readonly Item[]): (anomaly: Item) => string | null | undefined {
+  const field = executionField(def, config);
+  if (field !== undefined && field === config.anomalies?.linkField) return (a) => ref(a, field);
+  const campaigns = new Set(items.filter((i) => i.typeKey === config.campaigns?.typeKey).map((i) => i.id));
+  const known = new Set(items.filter((i) => i.typeKey === config.executions?.typeKey && campaigns.has(ref(i, config.executions?.campaignField) ?? '')).map((e) => e.id));
+  return (a) => {
+    const id = ref(a, field);
+    return id !== null && known.has(id) ? id : undefined;
+  };
+}
+
+/** Portée des anomalies par campagne (voir `AnomalyScope`) ; `items` : les éléments vivants du projet. */
+function anomalyScopeOf(def: MethodDefinition, config: QualityConfig, items: readonly Item[]): AnomalyScope {
   const part = config.anomalies;
   if (!part) return null;
-  const field = findType(def, part.typeKey)?.fields.find((f) => f.key === part.linkField);
-  return config.executions && field?.refType === config.executions.typeKey ? 'campaign' : 'tests';
+  const field = executionField(def, config);
+  if (field === undefined) return 'tests';
+  if (field === part.linkField) return 'campaign';
+  const originOf = anomalyOrigin(def, config, items);
+  // Seules les anomalies ouvertes sont comptées à l'écran : une anomalie close sans exécution n'y change rien.
+  return items.some((i) => i.typeKey === part.typeKey && isOpen(def, i) && originOf(i) === undefined) ? 'mixed' : 'campaign';
 }
 
 export interface CampaignOrder {

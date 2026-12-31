@@ -4,7 +4,7 @@
  * - **Coupés d'office.** L'accord vaut pour un canal, une adresse, des types et des changements nommés, vus avec un exemple. Une adresse
  *   remplacée, un canal retiré ou un Espace de travail changé de dossier le font tomber.
  * - **Jamais deux fois.** Ce qui va partir est marqué comme dit avant l'envoi, et repris seulement si l'outil n'a rien publié. Une issue
- *   inconnue n'est pas rejouée.
+ *   inconnue n'est pas rejouée, sauf un service indisponible, trois fois au plus ; ce qui reste sans réponse sûre est compté et dit (D-1488).
  * - **Jamais depuis une copie.** Un jeton, au coffre avec l'adresse et en base, change à chaque message : une sauvegarde restaurée, une copie
  *   de l'espace ou une adresse changée ailleurs ne l'a plus, et les avis s'arrêtent.
  * - Outil injoignable : nouvel essai de plus en plus espacé. Refus de l'outil : les avis s'arrêtent et la personne est prévenue.
@@ -23,7 +23,7 @@ import { checksumOf } from '../../../util/hash';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { noteFailure, noteOk } from '../health/store';
 import { LIVE_PROJECT } from '../trashed';
-import { autoPlace, autoRow, ELSEWHERE, gesturesOf, revokeAuto, specOf, type AutoRow, type WaitingRow } from './auto-store';
+import { autoPlace, autoRow, dropWaiting, ELSEWHERE, gesturesOf, noteUnsure, revokeAuto, specOf, type AutoRow, type WaitingRow } from './auto-store';
 import { postToChannel, type PostOutcome } from './post';
 import { NO_ADDRESS, type ChannelRow, type ChannelService } from './service';
 
@@ -203,7 +203,9 @@ export class ChannelAutoService {
     const token = newId();
     if (rendered) this.channels.setAutoToken(row, token);
     this.s.tx(() => {
-      for (const id of over) this.s.db.run('DELETE FROM connector_channel_waiting WHERE channel_id = ? AND item_id = ?', row.id, id);
+      for (const id of over) dropWaiting(this.s, row.id, id);
+      // Plus rien à réessayer : la carte ne le promet plus.
+      if (over.length === waiting.length) this.s.db.run('UPDATE connector_channel_autos SET failures = 0, retry_at = NULL, last_error = NULL WHERE channel_id = ? AND failures > 0', row.id);
       if (rendered) for (const w of taken) this.s.db.run("UPDATE connector_channel_waiting SET created = 0, before = '{}', after = '{}' WHERE channel_id = ? AND item_id = ?", row.id, w.item_id);
       if (rendered) this.s.db.run('UPDATE connector_channel_autos SET token = ? WHERE channel_id = ?', token, row.id);
       if (over.length > 0) this.changed(row);
@@ -234,23 +236,31 @@ export class ChannelAutoService {
     }
   }
 
+  /** Essais d'affilée du même message que l'outil a peut-être publiés, d'après la trace. */
+  private unsureTries(r: ChannelRow, failures: number): number {
+    const last = this.s.db.all<{ outcome: string }>("SELECT outcome FROM connector_channel_sends WHERE channel_id = ? AND kind = 'auto' ORDER BY at DESC, rowid DESC LIMIT 10", r.id);
+    const sure = last.findIndex((x) => x.outcome !== 'unknown');
+    return Math.min(failures, sure < 0 ? last.length : sure);
+  }
+
   private settle({ row: r, auto, body, taken }: Batch, result: PostOutcome): void {
     const error = result.outcome === 'sent' ? null : result.error;
     this.s.tx(() => {
       const current = autoRow(this.s, r.id);
       // Arrêté ou réglé de nouveau pendant l'envoi : la trace seule compte encore.
       const same = !!current?.active && current.since === auto.since;
-      const again = result.outcome === 'failed';
-      if (again && same) {
+      const again = same && (result.outcome === 'failed' || (result.outcome === 'unknown' && this.unsureTries(r, current.failures) < (result.tries ?? 0)));
+      if (again) {
         for (const w of taken) {
           const since = this.s.db.get<WaitingRow>('SELECT * FROM connector_channel_waiting WHERE channel_id = ? AND item_id = ?', r.id, w.item_id);
           if (!since) continue; // effacé pendant l'envoi
           const all = autoMerge(gesturesOf(w), gesturesOf(since));
           this.s.db.run('UPDATE connector_channel_waiting SET created = ?, before = ?, after = ? WHERE channel_id = ? AND item_id = ?', all.created ? 1 : 0, JSON.stringify(all.before), JSON.stringify(all.after), r.id, w.item_id);
         }
-        if (result.lasting) {
+        if (result.outcome === 'failed' && result.lasting) {
           const lost = Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM connector_channel_waiting WHERE channel_id = ?', r.id)!.n);
-          revokeAuto(this.s, r.id, `${error} ${lost > 1 ? `${lost} éléments changés n’ont pas été annoncés.` : 'Un élément changé n’a pas été annoncé.'}`);
+          const sure = lost - dropWaiting(this.s, r.id);
+          revokeAuto(this.s, r.id, [error, sure > 1 ? `${sure} éléments changés n’ont pas été annoncés.` : sure === 1 ? 'Un élément changé n’a pas été annoncé.' : ''].filter(Boolean).join(' '));
           this.channels.record(r, 'auto_stopped', `Avis automatiques du canal « ${r.label} » arrêtés par Project OS : ${error}`);
         } else {
           const wait = AUTO_TIMES.retryMs[Math.min(current.failures, AUTO_TIMES.retryMs.length - 1)]!;
@@ -260,8 +270,9 @@ export class ChannelAutoService {
         for (const w of taken) this.s.db.run('DELETE FROM connector_channel_waiting WHERE channel_id = ? AND item_id = ? AND gestures = ?', r.id, w.item_id, w.gestures);
         this.s.db.run('UPDATE connector_channel_autos SET failures = 0, retry_at = NULL, last_error = ? WHERE channel_id = ?', error, r.id);
       }
-      // D'une suite d'essais manqués, la trace ne garde que le premier.
-      if (!again || !same || result.lasting || current.failures === 0) {
+      if (result.outcome === 'unknown' && !again) noteUnsure(this.s, r.id, taken.length);
+      // D'une suite d'essais manqués, la trace ne garde que le premier ; un essai peut-être publié y est toujours.
+      if (result.outcome !== 'failed' || !same || result.lasting || current.failures === 0) {
         this.s.db.run(
           'INSERT INTO connector_channel_sends (id, channel_id, project_id, at, by_name, kind, item_id, size, content_sha256, outcome, error) VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)',
           newId(), r.id, r.project_id, this.s.now(), auto.owner_name, 'auto', Buffer.byteLength(body, 'utf8'), checksumOf({ kind: 'channel', channel: r.id, body }), result.outcome, error,

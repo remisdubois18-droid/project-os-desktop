@@ -8,6 +8,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
+import { addDays, isIsoDate, localDay } from '../../../core/domain/dates';
 import { printHtml } from '../../../core/documents/print-html';
 import { chosenMinutes } from '../../../core/meetings/chosen-minutes';
 import { minutesDocxParts } from '../../../core/meetings/minutes-docx';
@@ -56,12 +57,17 @@ function plainMinutesFile(session: WorkspaceSession, version: MinutesVersion, ol
 }
 
 /**
- * Même version telle qu'elle a pu être écrite avant : sans la marque du texte d'une IA (D-1249), ou avec la tête d'avant (sans projet, jour ni
- * heures). Un fichier déjà écrit ainsi se reconnaît, il n'est pas écrit deux fois.
+ * Même version telle qu'elle a pu être écrite avant, ou par un autre ordinateur : sans la marque du texte d'une IA (D-1249), avec la tête d'avant
+ * (sans projet, jour ni heures), ou publiée la veille ou le lendemain selon le fuseau (D-1503). Un fichier déjà écrit ainsi se reconnaît, il n'est
+ * pas écrit deux fois. Le premier rendu porte le jour de cet ordinateur.
  */
 export const olderMinutesFiles = (session: WorkspaceSession, version: MinutesVersion): Buffer[] => {
-  const plain = plainMinutesFile(session, version);
-  return [plain, markedPackage(plain) ?? plain, plainMinutesFile(session, version, true)];
+  const day = localDay(version.publishedAt);
+  const days = isIsoDate(day) ? [day, addDays(day, -1), addDays(day, 1)] : [version.publishedAt];
+  return days.flatMap((publishedAt) => {
+    const plain = plainMinutesFile(session, { ...version, publishedAt });
+    return [plain, markedPackage(plain) ?? plain, plainMinutesFile(session, { ...version, publishedAt }, true)];
+  });
 };
 
 /** Réunion telle qu'elle est au moment de l'export ; un fuseau autre que celui du poste est nommé, comme à l'écran. */

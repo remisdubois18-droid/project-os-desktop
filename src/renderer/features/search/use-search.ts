@@ -312,6 +312,7 @@ export function routeOfHit(hit: Pick<SearchHit, 'kind' | 'id' | 'projectId' | 'i
   if (hit.kind === 'booking') return { route: { kind: 'section', key: 'bookings', anchor: bookingAnchor(hit.id, hit.day ?? '') }, meetingId: null };
   if (hit.kind === 'model') return { route: { kind: 'section', key: 'project-templates', anchor: `modele-${hit.id}` }, meetingId: null };
   if (hit.kind === 'form') return { route: hit.projectId === null ? { kind: 'section', key: 'requests', anchor: formAnchor(hit.id) } : { kind: 'project', projectId: hit.projectId, tab: 'tab:forms', anchor: hit.id }, meetingId: null };
+  if (hit.kind === 'survey' && hit.projectId !== null) return { route: { kind: 'project', projectId: hit.projectId, tab: 'tab:surveys', anchor: hit.id }, meetingId: null };
   // À aucun projet (D-830) : la rubrique s'ouvre sur sa ligne.
   if (hit.projectId === null) return { route: hit.kind === 'supplier' ? { kind: 'section', key: 'suppliers', anchor: supplierAnchor(hit.id) } : { kind: 'section', key: 'bookings', anchor: hit.id }, meetingId: null };
   if (hit.kind === 'runsheet') return { route: { kind: 'project', projectId: hit.projectId, tab: 'tab:runsheets', anchor: hit.id }, meetingId: null };
@@ -336,6 +337,15 @@ export function requestOpening(hit: Pick<SearchHit, 'kind' | 'id' | 'projectId' 
   if (meetingId && hit.spoken) requestPassage(meetingId, hit.spoken.recordingId, { ...hit.spoken, last: hit.spoken.first });
   if (document) requestDocument(hit.projectId, document.documentId, document.versionId);
   return route;
+}
+
+/**
+ * Réponse qu'ouvre la touche Entrée quand la personne n'en a choisi aucune (D-1507) : la première. -1 quand rien ne répond vraiment : gestes
+ * seulement « au plus proche », ou résultats d'une saisie précédente (la recherche est alors lancée tout de suite).
+ */
+export function answerOfEnter(state: Pick<SearchState, 'status' | 'answered' | 'query'>, gestures: readonly { close?: boolean }[], hits: number): number {
+  if (gestures.length > 0) return gestures[0]!.close ? -1 : 0;
+  return hits > 0 && state.status === 'ready' && state.answered.trim() === state.query.trim() ? 0 : -1;
 }
 
 /** Résultats rangés par famille (`KIND_ORDER`), l'ordre du classement gardé dans chaque famille. */
