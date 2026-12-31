@@ -30,6 +30,10 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Tapez une date comme elle vous vient : 15/1/27, 15/01/2027 ou 2027-01-15. L’année ne peut plus partir en l’an 27.
 - Le guide dit où trouver une rubrique absente de votre projet, et comment l’ajouter sans changer de méthode.
 - La liste des raccourcis est complète : F11 pour le plein écran, l’arobase pour citer une fiche ou une personne, et les touches du planning d’un modèle.
+- Deux flèches, à côté du bouton « Menu », ouvrent la page précédente et la suivante (Alt + ← ou →).
+- Regardez un second projet à côté du premier, en lecture, depuis le menu du projet.
+- Clic droit sur une tâche : le même menu dans la liste, l’arbre, le planning et le calendrier.
+- Le projet d’exemple reste proposé dans « Projets », parmi les autres façons de créer.
 
 ### Tâches et suivi
 
@@ -43,6 +47,17 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Formations : une personne inscrite à deux sessions au même moment est signalée.
 - Page de suivi d’un déploiement : elle montre les vagues et les sites, à venir, en cours ou terminés.
 - Recette : avant de terminer une campagne, Project OS dit combien de tests sont en échec ou à faire. Un test abandonné n’est plus proposé.
+- Fiche : deux flèches ouvrent la précédente et la suivante, dans l’ordre de votre écran. Un bouton garde la fiche à côté de la liste, qui reste utilisable.
+- Listes : glissez un titre de colonne pour la déplacer, tirez son bord pour l’élargir. Maj et un clic ajoutent un tri.
+- Listes : « Affichage… » regroupe sur trois niveaux, et un champ à choix multiple peut regrouper.
+- Arbre : glissez un titre pour ranger une ligne ou la mettre sous une autre.
+- Répondez à un commentaire : la réponse se range dessous, et son auteur la retrouve dans « Pour vous ».
+- « Réglé » replie un commentaire et ses réponses en une ligne. « Rouvrir » les remontre.
+- Une adresse écrite dans un commentaire s’ouvre d’un clic, après confirmation.
+- Le champ « Ajouter une tâche » comprend l’heure : écrivez demain à 14 h. Il comprend aussi vendredi prochain, début mars, tous les trimestres et le 1er lundi du mois.
+- Votre plan du jour se montre aussi en heures : posez vos tâches entre vos réunions.
+- Rapports et tableaux de bord : rangez par vos propres champs, par exemple les tickets par service.
+- Un encart peut compter le temps passé, ou le total d’un champ, comme le budget par lot.
 
 ### Planning
 
@@ -51,6 +66,10 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - La charge tient compte de l’avancement : une tâche presque finie ne pèse plus son poids entier.
 - Déplacer une tâche qui en entraîne plus de 200 est possible : Project OS demande, puis fait tout d’un coup. « Annuler » remet tout.
 - Import et export Microsoft Project : les demi-journées sont gardées.
+- Calendrier : prenez une barre par n’importe quel jour, tirez ses bords, ou glissez sur des jours vides pour ajouter un élément.
+- Toutes les tâches : ajoutez un élément depuis le calendrier, en choisissant le projet.
+- Gantt : tapez les liens dans la colonne « Prédécesseurs », par exemple 14FD+3.
+- « Jalons qui glissent » fonctionne sans référence.
 
 ### Budget et achats
 
