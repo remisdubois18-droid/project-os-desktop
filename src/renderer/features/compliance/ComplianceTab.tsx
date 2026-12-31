@@ -23,10 +23,10 @@ import {
 import type { Item } from '../../../core/contracts/entities';
 import { deliverableMove } from '../../../core/deliverables/follow-up';
 import { toIsoDate } from '../../../core/domain/dates';
-import { lateText } from '../../../core/domain/late-days';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { itemWritable } from '../../../core/domain/project-writable';
 import { call } from '../../api/client';
+import { LateNote } from '../../components/overdue';
 import { formatDate } from '../../components/dates';
 import { rowGestureFocus } from '../../components/gesture-focus';
 import { KeyFigures } from '../../components/KeyFigures';
@@ -43,7 +43,7 @@ import { CheckDialog } from './CheckDialog';
 
 const PROOF_TONES: Record<ProofStatus, string> = { valid: 'success', soon: 'warning', expired: 'danger', awaited: 'info', later: 'info', replaced: 'neutral', dropped: 'neutral' };
 const COVER_TONES: Record<CoverStatus, string> = { covered: 'success', soon: 'warning', partial: 'warning', expired: 'danger', none: 'warning', dropped: 'neutral' };
-const CHECK_TONES: Record<CheckStatus, string> = { none: 'neutral', ok: 'success', soon: 'warning', late: 'danger' };
+const CHECK_TONES: Record<CheckStatus, string> = { none: 'neutral', ok: 'success', soon: 'warning', late: 'late' };
 
 const daysText = (n: number) => (n === 0 ? 'dernier jour' : `encore ${plural(n, 'jour', 'jours')}`);
 const needsWork = (r: RequirementRow) => r.cover !== 'dropped' && (r.cover !== 'covered' || r.check === 'soon' || r.check === 'late');
@@ -120,7 +120,7 @@ function Requirements({ ctx, rows, config, items, onCheck }: { ctx: ProjectConte
                     <>
                       <Badge tone={CHECK_TONES[r.check]}>{CHECK_LABELS[r.check]}</Badge>
                       <span className="compliance-date">le {formatDate(r.nextCheck!)}</span>
-                      {r.check === 'late' && <div className="small compliance-late">{lateText(countLate(r.nextCheck!, today, r.owner))}</div>}
+                      {r.check === 'late' && <LateNote late={countLate(r.nextCheck!, today, r.owner)} />}
                     </>
                   )}
                   {r.lastCheck && <div className="small muted">Dernier : {formatDate(r.lastCheck)}</div>}

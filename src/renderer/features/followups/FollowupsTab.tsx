@@ -5,10 +5,10 @@
 import { useMemo, useState } from 'react';
 import type { Item } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
-import { lateText } from '../../../core/domain/late-days';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { FOLLOWUP_STATUS_LABELS, followupsFigures, followupsOverview, followupWritable, resolveFollowupsConfig, type FollowupLine, type FollowupStatus } from '../../../core/followups';
 import { call } from '../../api/client';
+import { LateNote } from '../../components/overdue';
 import { formatDate } from '../../components/dates';
 import { rowGestureFocus } from '../../components/gesture-focus';
 import { KeyFigures } from '../../components/KeyFigures';
@@ -98,7 +98,7 @@ export function FollowupsTab({ ctx }: { ctx: ProjectContext }) {
                 <td>{l.owner ?? <span className="muted">Personne</span>}</td>
                 <td>
                   {l.due ? formatDate(l.due) : <span className="muted">—</span>}
-                  {l.status === 'late' && <div className="small followups-late">{lateText(countLate(l.due!, today, l.owner))}</div>}
+                  {l.status === 'late' && <LateNote late={countLate(l.due!, today, l.owner)} />}
                   {l.status === 'soon' && <div className="followups-note">{l.daysLeft === 0 ? 'aujourd’hui' : `dans ${plural(l.daysLeft!, 'jour', 'jours')}`}</div>}
                 </td>
                 <td>
