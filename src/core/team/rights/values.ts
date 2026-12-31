@@ -112,7 +112,8 @@ const LATER_CHECKS: ReadonlyMap<number, typeof CHECKS> = new Map<number, typeof 
     workcal_team: { rhythm: isDaysSetting('rhythm'), alsace_moselle: isSwitch },
     workcal_team_days: dayRow,
     workcal_team_rhythms: rhythmRow,
-    workcal_people: { name: isPersonName, rhythm: isDaysSetting('rhythm') },
+    // Le nom n'est pas jugé ici : il peut venir d'un tableur, sur deux lignes ou très long, et la saisie l'accepte.
+    workcal_people: { rhythm: isDaysSetting('rhythm') },
     workcal_person_days: dayRow,
     workcal_person_rhythms: rhythmRow,
   }],

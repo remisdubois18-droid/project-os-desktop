@@ -204,7 +204,6 @@ export function GuestsTab({ ctx }: { ctx: ProjectContext }) {
   const mayMoment = !!config.programme && itemWritable(ctx.project, def, config.programme.typeKey);
   const moments = programme ? inOrder(programme) : [];
   const titles = new Map(moments.map((m) => [m.id, m.title]));
-  const names = new Map((guests?.guests ?? []).map((g) => [g.id, g.name]));
   const rows = (guests?.guests ?? []).filter((g) => (show === '' || g.status === show) && finds(g, text));
   // Une personne qui n'avait pas répondu se présente quand même : la recherche la trouve parmi tous les invités (D-1260).
   const atDoor = (guests?.guests ?? []).filter((g) => (isAtDoor(g) || text.trim() !== '') && finds(g, text)).sort((a, b) => Number(isAtDoor(b)) - Number(isAtDoor(a)));
@@ -295,7 +294,7 @@ export function GuestsTab({ ctx }: { ctx: ProjectContext }) {
           module="guests"
           project={ctx.project}
           items={ctx.items}
-          nameOf={(i) => names.get(i.id) ?? i.title}
+          nameOf={(i) => String(i.fields[part!.nameField] || i.title)}
           lead={(n) => plural(n, 'personne est notée deux fois', 'personnes sont notées deux fois')}
           whyNot={(i) => itemRightNote(ctx.project, def, i.typeKey, 'delete')}
           openItem={ctx.openItem}

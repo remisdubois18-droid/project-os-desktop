@@ -62,12 +62,12 @@ export function daysNews(writes: readonly TeamWrite[], people: ReadonlySet<strin
     if (w.mine) found.delete(id);
     else if (!isSeen(w)) found.set(id, { table: w.table, before: found.has(id) ? found.get(id)!.before : before, after, by: w.by, at: w.at, late: w.late });
   }
-  // Renommée, la personne garde ses jours : la même absence, recopiée sous son nouveau nom, n'est pas un changement.
+  // Renommée, la personne garde ses jours : la même absence, recopiée une première fois sous son nouveau nom, n'est pas un changement.
   const elsewhere = (id: string, text: string): boolean => [...kept].some(([other, row]) => personOf(other) !== personOf(id) && said(other.slice(0, other.indexOf(' ')), row) === text);
   const news = new Map<string, WorkcalNews>();
   for (const [id, f] of found) {
     const [was, now] = [said(f.table, f.before), said(f.table, f.after)];
-    if (was === now || (was === null && now !== null && elsewhere(id, now))) continue;
+    if (was === now || (f.before === null && now !== null && elsewhere(id, now))) continue;
     const one = news.get(f.by) ?? { by: f.by, at: f.at, late: false, added: [], removed: [] };
     if (now !== null) one.added.push(now);
     if (was !== null) one.removed.push(was);

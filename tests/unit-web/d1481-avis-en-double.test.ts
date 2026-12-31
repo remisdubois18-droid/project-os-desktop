@@ -13,7 +13,7 @@ vi.mock('react', async (orig) => {
   const either = <K extends 'useState' | 'useRef' | 'useMemo' | 'useEffect'>(name: K) => ((...args: unknown[]) => (fake.on ? (fake[name] as (...a: unknown[]) => unknown)(...args) : (real[name] as (...a: unknown[]) => unknown)(...args))) as never;
   return { ...real, useState: either('useState'), useRef: either('useRef'), useMemo: either('useMemo'), useEffect: either('useEffect') };
 });
-vi.mock('../../src/renderer/api/client', () => ({ call: async (method: string, params: unknown) => { world.sent.push([method, params]); return { removed: 1 }; }, onAppEvent: () => () => undefined, toApiError: (e: unknown) => e }));
+vi.mock('../../src/renderer/api/client', () => ({ call: async (method: string, params: unknown) => { world.sent.push([method, params]); return { removed: 1, restored: 0 }; }, onAppEvent: () => () => undefined, toApiError: (e: unknown) => e }));
 vi.mock('../../src/renderer/api/hooks', async (orig) => ({ ...(await orig<object>()), useQuery: () => ({ data: world.twins, error: null, loading: false, reload: () => undefined }) }));
 vi.mock('../../src/renderer/components/use-runner', () => ({ useRunner: () => ({ run: (fn: () => Promise<unknown>) => fn(), error: null, busy: false }) }));
 vi.mock('../../src/renderer/components/confirm-dialog', () => ({ askConfirm: async (r: { title: string; message: string }) => { world.asked.push(r); return true; } }));
@@ -50,10 +50,22 @@ describe('avis', () => {
     expect(world.asked).toMatchObject([{ title: 'Garder I2 ?', message: expect.stringContaining('I1 ira à la corbeille') }]);
     expect(world.sent).toEqual([['guests.keepTwins', { projectId: 'p1', keep: [{ id: 'i2', over: ['i1'] }] }]]);
   });
+  it('chacun a gardé une autre fiche : l’avis le dit, et celle qu’on garde revient', async () => {
+    const jetees = items.slice(0, 2).map((i) => ({ ...i, deletedAt: '2031-02-01' }));
+    const croise = (id: string) => (id === 'i1' ? 'i2' : 'i1');
+    world.twins = twinCards(born, jetees, () => false, croise);
+    const vue = montre([]);
+    expect(texte(vue)).toContain('Eli : I1 par Ana et I2 par Bo. Chacun en a gardé une autre : elles sont toutes à la corbeille.');
+    (find(vue, 'aria-label', 'Garder I1, Eli').props.onClick as () => void)();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(world.asked).toMatchObject([{ message: 'I1 revient dans le projet. I2 reste à la corbeille.' }]);
+    // Une seule a été écartée pour l'autre, l'autre retirée exprès : rien à dire.
+    expect(twinCards(born, jetees, () => false, (id) => (id === 'i2' ? 'i1' : null))).toEqual([]);
+  });
   it('sans le droit de supprimer : l’avis reste, avec la raison, sans bouton', () => {
     world.twins = twinCards(born, items, () => false);
     const vue = montre(items, 'Demandez à la personne responsable du projet.');
-    expect(texte(vue)).toContain('Demandez à la personne responsable du projet.');
+    expect(texte(vue)).toContain('Pour n’en garder qu’une : demandez à la personne responsable du projet.');
     expect(elements(vue).filter((e) => String(e.props['aria-label'] ?? '').startsWith('Garder'))).toEqual([]);
   });
 });

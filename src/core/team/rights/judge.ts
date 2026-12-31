@@ -9,6 +9,7 @@
 import type { TeamCell, TeamProjectScope, TeamRow, TeamScope, TeamValue } from '../../contracts/team';
 import { teamScopeKey } from '../../contracts/team';
 import { UUID_PATTERN } from '../../domain/ids';
+import { PROJECT_DAYS_UNREADABLE } from '../../domain/workcal-project';
 import { addedBoardId } from '../../domain/project-boards';
 import { memberNameKey } from '../names';
 import { TEAM_RIGHT_LABELS, TEAM_RUBRIC_LABELS, TEAM_RUBRICS, teamProfileRight, teamRightAtLeast, type TeamCellRight, type TeamProfileCells, type TeamRight, type TeamRubric } from '../profiles';
@@ -786,6 +787,8 @@ export const writesOthersDays = (author: LotAuthor): boolean => (author.edition 
  * l'équipe, ou celui de sa fiche.
  */
 function areOwnDays(row: TeamRow, author: LotAuthor, lot: LotReader, facts: RightsFacts): boolean {
+  // Aucun écran n'écrit plus de compte ; il ferait compter ces jours pour quelqu'un d'autre.
+  if ((valueOf(row, 'account') ?? null) !== null) return false;
   const id = String(row.key[0]);
   const person = id.split('|')[0]!;
   if (row.table !== 'workcal_people' && lot.birth(row.table, ['id'], row.key, 'person') !== person) return false;
@@ -958,6 +961,8 @@ export function refusalMessage(refusal: Refusal, scope: TeamScope['kind'] = 'pro
     case 'cardName':
       return 'Votre nom dans l’équipe se change par un administrateur : demandez-lui.';
     case 'value':
+      if (refusal.table === 'workcal_project_days') return PROJECT_DAYS_UNREADABLE;
+      if (refusal.table.startsWith('workcal_')) return 'Des jours de travail ne se lisent pas, ou finissent avant de commencer : rien n’a été enregistré. Réglez-les de nouveau dans Paramètres, « Mes jours de travail ».';
       return 'Une valeur de cette saisie ne convient pas : un nom, une date ou une quantité. Rien n’a été enregistré.';
     case 'notYours':
       return 'Seule la personne qui a écrit ce texte peut le changer.';

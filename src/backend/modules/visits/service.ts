@@ -237,13 +237,13 @@ export class VisitNotesService {
     const rows = config ? this.imported(projectId, null) : [];
     if (!config || rows.length === 0) return [];
     const born = rows.flatMap(({ visit, marks }) => [[`visite ${marks.notes}`, visit] as const, ...Object.entries(marks.entries ?? {})]);
-    return importTwins(this.s, this.s.items.listReadable({ projectId, typeKeys: [config.reserves.typeKey, ...(config.visits ? [config.visits.typeKey] : [])] }), born);
+    return importTwins(this.s, this.s.items.listReadable({ projectId, typeKeys: [config.reserves.typeKey, ...(config.visits ? [config.visits.typeKey] : [])], includeDeleted: true }), born);
   }
 
   keepTwins({ projectId, keep }: ApiParsedParams<'visits.keepTwins'>): ApiResult<'visits.keepTwins'> {
     return this.s.tx(() => {
       this.s.projects.assertWritable(this.s.projects.get(projectId));
-      return { removed: keepOneOfTwins(this.s, projectId, this.twins(projectId), keep) };
+      return keepOneOfTwins(this.s, projectId, this.twins(projectId), keep);
     });
   }
 

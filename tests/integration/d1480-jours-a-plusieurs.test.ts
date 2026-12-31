@@ -33,6 +33,20 @@ describe('les jours d’une personne', () => {
     for (const o of [ana, bo]) expect(await absences(o, 'Bo')).toEqual(['2027-06-08', '2027-06-10']);
   }, 90_000);
 
+  it('la même absence changée des deux côtés : celle de la personne qui enregistre, une seule fois', async () => {
+    const du = (from: string, to: string, part: 'day' | 'am' | 'pm' = 'day') => ({ from, to, part });
+    const page = { rhythms: [], off: [du('2027-07-05', '2027-07-16'), le('2027-06-07')], worked: [] };
+    await noter(ana, 'Ana', page);
+    await noter(ana, 'Ana', { ...page, off: [du('2027-07-05', '2027-07-09'), du('2027-06-07', '2027-06-07', 'am'), le('2027-08-02')] });
+    await noter(ana, 'Ana', { ...page, off: [du('2027-07-05', '2027-07-20'), du('2027-06-07', '2027-06-07', 'pm')], seen: page });
+    expect((await personne(ana, 'Ana')).off).toEqual([du('2027-06-07', '2027-06-07', 'pm'), du('2027-07-05', '2027-07-20'), le('2027-08-02')]);
+    // Retirée par la personne, raccourcie par l'autre : ce que l'autre vient de noter reste.
+    const apres = await personne(ana, 'Ana');
+    await noter(ana, 'Ana', { ...page, off: [du('2027-07-05', '2027-07-12')] });
+    await noter(ana, 'Ana', { ...page, off: [], seen: apres });
+    expect((await personne(ana, 'Ana')).off).toEqual([du('2027-07-05', '2027-07-12')]);
+  });
+
   it('sans ce qui a été lu, un programme d’avant garde ses valeurs complètes', async () => {
     await noter(ana, 'Ana', { rhythms: [], off: [le('2027-06-07')], worked: [] });
     await noter(ana, 'Ana', { rhythms: [], off: [le('2027-06-08')], worked: [] });
