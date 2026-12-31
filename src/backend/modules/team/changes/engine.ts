@@ -146,7 +146,7 @@ export const schemaOf = (db: WorkspaceSession['db']): string => sha256(JSON.stri
 export class TeamChanges {
   readonly register: Register;
   private readonly capture: Capture;
-  private readonly arranger: Arranger;
+  readonly arranger: Arranger;
   private readonly schema: string;
   private law: TeamLaw | null = null;
   /** Cet ordinateur est retiré de l'équipe : ce que l'équipe avait en commun redevient le sien, et ne se relève plus. */
@@ -317,9 +317,9 @@ export class TeamChanges {
     const closed = this.s.db.all<{ scope: string }>('SELECT s.scope FROM team_scopes s WHERE s.closed_at IS NOT NULL AND EXISTS (SELECT 1 FROM team_ops o WHERE o.scope = s.scope AND o.device_id = ?)', deviceId);
     return closed.flatMap(({ scope }) => this.setAside(scope, kept(scope))).filter((op) => op.reason !== null);
   }
-  /** Les lots de cet ordinateur, ou tous, se jugent de nouveau : son identité est remplacée, ou l'application a changé (`catchUp`). `also` : lignes à relire. */
-  judgeAgain(deviceId: string | null, also: readonly Place[] = []): void {
-    this.s.tx(() => this.unsettled.push(...also, ...this.rejudge(this.register.scopes().flatMap(({ key }) => (deviceId === null ? [...this.register.heads(key).keys()] : [deviceId]).map((id) => ({ scope: key, deviceId: id, from: 1 }))))));
+  /** Les lots de cet ordinateur, ou tous, se jugent de nouveau : son identité est remplacée, ou l'application a changé (`catchUp`). `also` : lignes à relire. `only` : dans ces portées. */
+  judgeAgain(deviceId: string | null, also: readonly Place[] = [], only?: ReadonlySet<string>): void {
+    this.s.tx(() => this.unsettled.push(...also, ...this.rejudge(this.register.scopes().filter(({ key }) => only?.has(key) ?? true).flatMap(({ key }) => (deviceId === null ? [...this.register.heads(key).keys()] : [deviceId]).map((id) => ({ scope: key, deviceId: id, from: 1 }))))));
   }
   /** Récrit un geste mis de côté, sous l'identité d'ici. Lève si les droits de la personne ne le permettent pas. */
   giveAgain({ scope, gestureId, rows, files, ...as }: AsideOp): void {

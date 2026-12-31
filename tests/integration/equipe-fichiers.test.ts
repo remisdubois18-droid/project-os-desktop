@@ -14,6 +14,7 @@ import { newId } from '../../src/core/domain/ids';
 import { TEST_SERVERS } from '../../src/backend/shared/location';
 import { attachmentFiles, inspectFilesOnDisk, requiredFiles } from '../../src/backend/workspace/integrity';
 import { writeDocx } from '../fixtures/documents/docx-builder';
+import { fiches } from '../helpers/equipe-lots';
 import { admet, ana, dossier, membre, passage, profil, soi, env, equipeAssemblee, ordinateur, portee, projetPartage, tour, type Ordinateur } from '../helpers/equipe-assemblee';
 
 equipeAssemblee();
@@ -37,7 +38,7 @@ const a = (o: Ordinateur, sha: string) => keptContentsOf(o.s.db)!.holds(sha);
 /** Ce que l'écran dit du fichier de la version qui a ce contenu. */
 const etat = (o: Ordinateur, sha: string) => awaitedState(o.s.db, sha, { source: 'document_versions', owner: o.s.db.get<{ id: string }>('SELECT id FROM document_versions WHERE sha256 = ?', sha)!.id });
 /** Contenus déposés par tous les ordinateurs dans le dossier partagé. */
-const deposes = (racine = dossier): string[] => readdirSync(racine, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && f.parentPath.endsWith('contenus')).map((f) => join(f.parentPath, f.name));
+const deposes = (racine = dossier): string[] => readdirSync(racine, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && f.parentPath.endsWith('contenus') && ![...fiches()].some((nom) => f.name.includes(nom))).map((f) => join(f.parentPath, f.name));
 const deposesPar = (o: Ordinateur) => deposes().filter((f) => f.includes(join('.project-os-equipe', soi(o).device_id)));
 /** Dépose, avec les clés de cet ordinateur mais à la main, un contenu quelconque sous le nom d'un autre. */
 async function deposeFaux(o: Ordinateur, vrai: Uint8Array, faux: Uint8Array, morceau = { n: 0, of: 1 }): Promise<void> {
@@ -372,6 +373,7 @@ describe('Fichiers d’un projet partagé', () => {
     const id = await cite(bo, fiche, secret);
     if (place !== 'à sa place') {
       bo.marque();
+      bo.triche = true;
       bo.s.tx(() => bo.s.db.run('UPDATE card_files SET relative_path = ? WHERE id = ?', `files/cards/${carte}/${mienne.id}-prive.pdf`, id));
     }
     await tour(bo, ana);
@@ -518,6 +520,7 @@ describe('Fichiers d’un projet partagé', () => {
     const { files } = await ana.call('cardfile.add', { itemId: fiche, sourcePath: fichier('plan.pdf', contenu) });
     await tour(ana, bo);
     bo.marque();
+    bo.triche = true;
     bo.s.tx(() => bo.s.db.run('UPDATE card_files SET size = 12, sha256 = ? WHERE id = ?', empreinte(octets(12, 47)), files[0]!.id));
     await tour(bo, ana);
     expect(ana.s.db.get('SELECT size, sha256 FROM card_files WHERE id = ?', files[0]!.id)).toEqual({ size: 3000, sha256: empreinte(contenu) });

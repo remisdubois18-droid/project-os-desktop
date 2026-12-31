@@ -65,6 +65,7 @@ export function triche(o: Ordinateur, projet: string, ...rows: TeamRow[]): void 
   const changes = teamChangesOf(o.s) as unknown as { law: unknown; register: { scopes(): { key: string; scope: { kind: string; id?: string } }[] }; writeAll(x: unknown): void };
   const { law } = changes;
   changes.law = regles();
+  o.triche = true;
   try {
     o.s.tx(() => changes.writeAll([{ scope: changes.register.scopes().find((x) => x.scope.kind === 'time' && x.scope.id === projet)!.key, rows, files: [] }]));
   } finally {

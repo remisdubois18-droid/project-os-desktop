@@ -8,6 +8,7 @@
  */
 import type { TeamFilesLeft } from '../../../../core/contracts/api/team';
 import type { TeamHead, TeamSeen, TeamTransport } from '../../../../core/contracts/team';
+import type { SameView } from '../changes/same-view';
 import type { TeamHeld } from './held';
 import type { Incoming } from './incoming';
 
@@ -120,6 +121,8 @@ export interface TeamLedger {
   gone?(): string | null;
   /** La personne demande un échange : le prochain passage relit ces mots, sans attendre leur heure. */
   lookAgain?(): void;
+  /** Ce que les ordinateurs montrent, comparé, et la version de chacun (D-1360, D-1361). */
+  readonly same?: Pick<SameView, 'seen' | 'readAgain'>;
   /** Après un passage : contenus reçus à prendre, demandes d'entrée, instantanés, ménage (`housekeeping.ts`). Mêmes règles. */
   tend?(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<void>;
 }

@@ -131,7 +131,7 @@ export const ROW_WORDS: Readonly<Record<string, string>> = {
   workcal_team_days: 'Jours de travail de l’équipe',
   workcal_team_rhythms: 'Rythme de l’équipe',
 };
-export const rowWord = (table: string): string => ROW_WORDS[table] ?? 'Ligne du projet';
+export const rowWord = (table: string): string => (Object.hasOwn(ROW_WORDS, table) ? ROW_WORDS[table]! : 'Ligne du projet');
 
 /** Colonnes d'une table, puis colonnes communes. */
 const TABLE_COLUMN_WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {

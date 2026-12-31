@@ -100,6 +100,12 @@ export class Arranger {
     return this.pass(false).peek(scope);
   }
 
+  /** Dit d'une ligne mise de côté ici ce qu'un ordinateur qui la montre y lit (D-1360). À reprendre dès que la base a pu changer. */
+  teller(): (table: ExchangedTable, scope: string, key: string) => Row | null {
+    const pass = this.pass(false);
+    return (table, scope, key) => pass.said(table, scope, key);
+  }
+
   /**
    * Remet en accord les lignes données, et toutes celles que cela touche. À appeler dans une transaction, relevé vidé. `everything` : avec tout ce qui
    * est mis de côté ; faux : avec ce qui peut en changer (`widen`).
@@ -245,6 +251,17 @@ class Pass {
   peek(scope: string): { table: ExchangedTable; key: string; row: Row }[] {
     for (const r of this.db.all<{ tbl: string; key: string }>('SELECT DISTINCT tbl, key FROM team_rows WHERE scope = ?', scope)) this.add(r.tbl, r.key, scope);
     return this.catalog.tables.flatMap((table) => (this.todo.has(table.name) ? [...this.evaluate(table).values()].flatMap((e) => (e.show && e.scope === scope ? [{ table, key: e.key, row: e.show }] : [])) : []));
+  }
+
+  /** Ce que dit la ligne, avec ses valeurs calculées ; ce que l'application n'en sait pas lire y reste. */
+  said(table: ExchangedTable, scope: string, key: string): Row | null {
+    const e = this.entryOf(table, scope, key);
+    if (!e.want || e.readable) return e.want;
+    e.show = { ...e.want };
+    this.keepReadableKeys(e);
+    if (!e.show || e.aside) return e.want;
+    this.compute(e);
+    return e.show;
   }
 
   private rowAt(table: ExchangedTable, key: string): Row | undefined {
