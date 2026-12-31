@@ -39,6 +39,9 @@ export function joinReasons(reasons: readonly string[]): string {
   return reasons.map((r, i) => (i < reasons.length - 1 ? r.trim().replace(/(?<!\.)\.$/, '') : r.trim())).join(' ; ');
 }
 
+/** Nombre avec sa virgule : « 0,5 ». */
+export const decimalText = (n: number): string => String(n).replace('.', ',');
+
 /**
  * Accord d'un nombre pour les textes rendus par le noyau (U-8, LIV-20261005-1430-R) : « 1 projet », « 3 projets » ;
  * `zero` (facultatif) pour 0. Même règle que `plural()` de l'interface (`src/renderer/components/text.ts`, que le
@@ -46,7 +49,7 @@ export function joinReasons(reasons: readonly string[]): string {
  */
 export function plural(n: number, one: string, many: string, zero?: string): string {
   if (n === 0 && zero !== undefined) return zero;
-  return `${n} ${n > 1 ? many : one}`;
+  return `${decimalText(n)} ${Math.abs(n) >= 2 ? many : one}`;
 }
 
 /**

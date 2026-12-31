@@ -139,7 +139,7 @@ test('(a) RD-3c : source exacte d’une proposition faite pendant la projection,
       await r.getByRole('button', { name: 'Diapositive suivante' }).click();
       await expect(slides.locator('[data-slide-number]')).toHaveText('Diapositive 2 sur 3');
       await page.waitForTimeout(2_000); // attente voulue : temps d'enregistrement sur la diapositive 2
-      await r.locator('li.meetings-point').nth(0).getByRole('button', { name: /Proposer une action ou une décision/ }).click();
+      await r.locator('li.meetings-point').nth(0).getByRole('button', { name: /^Proposer une action/ }).click();
       const dialog = page.getByRole('dialog');
       await dialog.getByLabel('Nature de l’élément proposé').selectOption('action');
       await dialog.getByLabel('Intitulé').fill('Réviser le budget');

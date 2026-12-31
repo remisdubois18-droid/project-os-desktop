@@ -9,6 +9,9 @@
  * lire n'écrit rien, effacer passe par la transaction de la session, qui relit le verrou de l'espace. La même personne, sur un autre poste (ordinateur changé ou renommé), peut la reprendre d'un geste.
  * Une saisie gardée avant cette règle n'a pas d'auteur : elle reste rendue à tous, pour ne pas être perdue.
  *
+ * D-1400 : une saisie est aussi gardée pendant l'écriture (`running`), refaite toutes les quelques secondes sous le même identifiant, et
+ * retirée dès qu'il n'y a plus rien à perdre. Celle qu'on trouve à l'ouverture dit donc que l'application s'est arrêtée brutalement.
+ *
  * V-13 : elle garde aussi l'identifiant de la fiche où elle était en cours. Référence, titre et suppression sont relus à chaque lecture :
  * rien n'en est recopié ici, un élément renommé porte son nouveau nom.
  */
@@ -26,6 +29,7 @@ interface Row {
   kept_by: string | null;
   about_kind: UnsavedAboutRef['kind'] | null;
   about_id: string | null;
+  running: number;
 }
 
 function aboutOf(s: WorkspaceSession, kind: UnsavedAboutRef['kind'], id: string): UnsavedAbout {
@@ -42,12 +46,16 @@ function aboutOf(s: WorkspaceSession, kind: UnsavedAboutRef['kind'], id: string)
 export function keepUnsaved(
   s: WorkspaceSession,
   station: string,
-  p: { place: string; route: Record<string, string> | null; projectId: string | null; about?: UnsavedAboutRef | null | undefined; fields: UnsavedField[] },
+  p: { id?: string | undefined; running?: boolean | undefined; place: string; route: Record<string, string> | null; projectId: string | null; about?: UnsavedAboutRef | null | undefined; fields: UnsavedField[] },
 ): UiResults['ui.keepUnsaved'] {
-  const id = newId();
-  s.tx(() =>
+  const id = p.id ?? newId();
+  s.tx(() => {
+    const known = p.id === undefined ? undefined : s.db.get<{ kept_by: string | null; station_id: string | null }>('SELECT kept_by, station_id FROM ui_unsaved_copies WHERE id = ?', id);
+    if (known && (known.kept_by !== s.actor.id || known.station_id !== station)) throw new PosError('FORBIDDEN', 'Cette copie appartient à une autre écriture : rien n’a été changé.');
     s.db.run(
-      'INSERT INTO ui_unsaved_copies (id, project_id, place, route, fields, created_at, kept_by, kept_by_name, station_id, about_kind, about_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      `INSERT INTO ui_unsaved_copies (id, project_id, place, route, fields, created_at, kept_by, kept_by_name, station_id, about_kind, about_id, running) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (id) DO UPDATE SET project_id = excluded.project_id, place = excluded.place, route = excluded.route, fields = excluded.fields, created_at = excluded.created_at,
+         about_kind = excluded.about_kind, about_id = excluded.about_id, running = excluded.running`,
       id,
       p.projectId,
       p.place,
@@ -59,12 +67,13 @@ export function keepUnsaved(
       station,
       p.about?.kind ?? null,
       p.about?.id ?? null,
-    ),
-  );
+      p.running ? 1 : 0,
+    );
+  });
   return { id };
 }
 
-const COLUMNS = 'id, place, route, fields, created_at, kept_by, about_kind, about_id';
+const COLUMNS = 'id, place, route, fields, created_at, kept_by, about_kind, about_id, running';
 
 const copyOf = (s: WorkspaceSession, r: Row): UnsavedCopy => ({
   id: r.id,
@@ -74,6 +83,7 @@ const copyOf = (s: WorkspaceSession, r: Row): UnsavedCopy => ({
   fields: JSON.parse(r.fields) as UnsavedField[],
   at: r.created_at,
   authorKnown: r.kept_by !== null,
+  running: r.running === 1,
 });
 
 /** Saisies à proposer ici : celles de cette personne sur ce poste, et celles d'avant V-08, sans auteur. */

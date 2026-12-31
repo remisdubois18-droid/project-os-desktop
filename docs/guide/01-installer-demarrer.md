@@ -211,7 +211,7 @@ Le menu du projet est décrit au [chapitre 4](04-projets-vues.md).
 |---|---|
 | **Pour commencer** | Les cinq parties et le menu du projet, en quelques lignes |
 | **Comment faire…** | Les gestes courants, pas à pas |
-| **Les fonctions principales** | Où se trouve chaque fonction, avec un bouton **Y aller** |
+| **Toutes les fonctions** | Tout ce que fait Project OS, rangé par besoin, avec un lien pour y aller |
 | **Comprendre les champs** | Le sens des mots et des champs |
 | **Raccourcis** | Tous les raccourcis clavier |
 | **Guide complet** | Ce guide |
@@ -285,6 +285,7 @@ Certains écrans ont plusieurs présentations. Choisissez la vôtre dans **Param
 | Commentaires sur un PDF ou une image | **À côté de la page** ou **En bulle, sur la page** |
 | Page d’un formulaire à remplir | **Feuille**, **Cartes** ou **Deux colonnes** |
 | Fiche d’un élément | **Au centre** ou **À côté de la page** |
+| Lignes des listes | **Normales** ou **Serrées**, pour voir plus de lignes sans faire défiler |
 
 Pour le menu de gauche :
 
@@ -304,6 +305,8 @@ Sauf dans **Complet**, des rubriques qui se ressemblent n’en font plus qu’un
 | **Livrables**, dans un projet | **À valider et à produire** (le suivi des livrables) ou **Liste complète** |
 
 Dans un projet, cela vaut quand sa méthode a une liste nommée **Changements** ou **Livrables** qui montre tout. Une liste d’un autre nom, comme **Carnet de produit**, garde sa rubrique.
+
+Un point bleu à côté d’une rubrique signale une fonction nouvelle. Il part quand vous ouvrez cette rubrique. La case sous **Fonctions nouvelles**, dans **Apparence**, le coupe.
 
 La plupart des images de ce guide montrent le menu **Complet**. Le [Départ rapide](00-depart-rapide.md) montre **Groupes à ouvrir**. Avec **Groupes à ouvrir**, une rubrique que vous ne voyez pas est dans un groupe fermé. **Rechercher ou demander** l’ouvre aussi.
 
@@ -350,6 +353,7 @@ Au clavier : **Alt + ←** et **Alt + →**. Les boutons de côté de la souris 
   Si rien ne répond à tous vos mots, la fenêtre propose les gestes les plus proches et le dit.
   Si une rubrique manque dans le projet ouvert, elle propose de l’ajouter.
   Ouvrez d’abord un projet pour y trouver ses gestes, comme « ajouter une tâche » ou « budget ».
+  Les gestes de la page ouverte passent devant, avec la mention **Sur cette page** : écrivez « exporter », « imprimer » ou « filtrer ».
 - **Aide** : les fiches pas à pas, sous la forme « Aide : … ».
 - **Rechercher dans le guide** : vos mots, cherchés dans le guide de l’Aide.
 - **Demander à l’assistant** : ce choix paraît quand un service d’IA est branché. Vous relisez votre question avant de l’envoyer.
@@ -367,7 +371,11 @@ Au clavier : **Alt + ←** et **Alt + →**. Les boutons de côté de la souris 
 | **Dit en réunion** | Le texte parlé des enregistrements, avec le nom de la personne qui parle s’il est connu |
 | **Fournisseurs** | Le nom et ses autres écritures, la personne à joindre, le téléphone, le courriel, l’adresse et les notes |
 | **Salles et matériel** | Le nom, le lieu et les notes |
+| **Réservations** | Le motif écrit en réservant |
 | **Déroulés** | Le nom, les notes, les étapes, leurs consignes et leur responsable |
+| **Formulaires** | Le nom, le texte d’accueil et les questions |
+| **Vos rappels** | Le texte de vos propres rappels |
+| **Modèles de projet** | Le nom, la méthode, la description et les éléments posés |
 | **Commentaires** | Le texte du commentaire |
 | **Cases à cocher** | Le texte de chaque case, cochée ou non |
 | **Documents** | Le texte de chaque version, pas seulement de la dernière |
@@ -381,6 +389,8 @@ Un élément est tout ce qui a une fiche : une action, une décision, un risque,
 - Un document trouvé montre sa version et ses visas, par exemple « Version 1 · 1 visa sur 1 ».
 - Un clic sur un commentaire, une case ou une pièce jointe ouvre l’élément ou la réunion où il se trouve.
 - Un clic sur une ligne **Dit en réunion** ouvre la réunion sur le passage trouvé.
+- Un clic sur une réservation ouvre le calendrier des salles à sa date. Si elle se répète, une seule ligne montre la prochaine date.
+- En équipe, le motif d’une réservation faite pour un projet que vous n’avez pas ne se cherche pas.
 - Le téléphone et le courriel d’un fournisseur se lisent sur sa ligne. Un clic ouvre sa fiche.
 - Un clic sur une salle ou un matériel montre ses réservations de la semaine.
 - Le texte d’un PDF scanné ou d’une photo de document se cherche aussi. Project OS le reconnaît sur votre ordinateur, peu à peu, pendant que

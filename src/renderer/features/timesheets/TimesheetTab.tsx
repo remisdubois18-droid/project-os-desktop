@@ -15,6 +15,7 @@ import { projectWritable, readOnlyNote } from '../../../core/domain/project-writ
 import type { WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import { formatAmount } from '../../../core/finance/format';
 import { NOTE_NEEDS_TIME, NOTE_ONE_LINE, NOTE_READERS, nonWorkedText, notReviewedText, type ReviewMode, type ReviewPeriod, otherUnitEstimatesText, otherUnitText, lateItemsText, remainingSourceText, TIME_DAY_MAX, TIME_DAY_MIN } from '../../../core/timesheets';
+import { timeDoubts } from '../../../core/timesheets/doubts';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
@@ -41,6 +42,7 @@ import {
   closedGroupOpenByDefault,
   DAY_SHORT,
   dayTotal,
+  enteredDays,
   draftChanges,
   entryAccess,
   FOOTER_WORDS,
@@ -118,6 +120,7 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
   const calendar = useMemo(() => calendarOf(data.calendars, week), [data.calendars, week]);
   const offDays = new Set(week.days.filter((d) => nonWorkedText(calendar, d, person.name) !== null));
   // Signalement, jamais un refus : cases remplies (enregistrées ou en cours de saisie) un jour non travaillé de la personne.
+  const doubts = timeDoubts(enteredDays([{ unit, rows: week.rows, draft, entries: changes.entries }]), toIsoDate(new Date()));
   const offNotes = week.days.filter((d) => offDays.has(d) && week.rows.some((r) => (parseQuantity(cellText(r, d, draft)) || 0) !== 0)).map((d) => nonWorkedText(calendar, d, person.name)!);
 
   const typeNote = (itemId: string, day: string, text: string) =>
@@ -352,6 +355,11 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
             <li key={n}>{n}</li>
           ))}
         </ul>
+      )}
+      {doubts && (
+        <p className="timesheets-note" role="status" data-timesheets="a-verifier">
+          {doubts}
+        </p>
       )}
       {otherUnitGridText(week.otherUnitEntries, unit) && (
         <p className="timesheets-note" role="note" data-timesheets="autre-unite">

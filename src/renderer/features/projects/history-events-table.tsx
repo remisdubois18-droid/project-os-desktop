@@ -1,8 +1,10 @@
 /** Table des événements d'historique d'un projet (colonnes et mise en texte communes). */
 import type { HistoryEvent, Item, MethodVersionRecord } from '../../../core/contracts/entities';
+import { findType } from '../../../core/domain/method-model';
 import { formatDateTime } from '../../components/ui';
 import { historySeries } from './history-groups';
 import { SeriesDetail, seriesDate, seriesText } from './item-history-list';
+import { PastTextButtons } from './PastTextButtons';
 import { actionLabel, describeProjectEvent, isDerogation, linkEventDetail, withFlowNames } from './history-text';
 
 /** Détail qui ne répète pas l'action : « créé » deux fois sur la même ligne n'apprend rien (D-1294). */
@@ -16,6 +18,7 @@ export function HistoryEventsTable({
   projectName,
   projectId,
   openItem,
+  canTake,
 }: {
   events: HistoryEvent[];
   method: MethodVersionRecord;
@@ -23,8 +26,14 @@ export function HistoryEventsTable({
   projectName: ReadonlyMap<string, string>;
   projectId: string;
   openItem?: ((id: string) => void) | undefined;
+  /** Un texte de cet élément peut-il être repris (D-1362) ? Absent : jamais. */
+  canTake?: ((item: Item) => boolean) | undefined;
 }) {
   const detailOf = withFlowNames(events, (e) => describeProjectEvent(e, method, byId).detail);
+  const takeBack = (ev: HistoryEvent) => {
+    const item = byId.get(ev.entityId);
+    return item && canTake?.(item) ? <PastTextButtons ev={ev} type={findType(method.definition, item.typeKey)} /> : null;
+  };
   const isIncoming = (ev: HistoryEvent) => ev.entityKind === 'link' && ev.projectId !== projectId;
   return (
     <div className="table-wrap">
@@ -79,7 +88,8 @@ export function HistoryEventsTable({
               <td>{isDerogation(ev) ? 'exception justifiée' : actionLabel(ev)}</td>
               <td>
                 {beyond(actionLabel(ev), seriesText(series, detailOf))}
-                <SeriesDetail series={series} describe={detailOf} />
+                {takeBack(ev)}
+                <SeriesDetail series={series} describe={detailOf} actions={takeBack} />
               </td>
             </tr>
           );

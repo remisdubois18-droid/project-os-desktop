@@ -3,6 +3,7 @@
  * les cases d'un lissage, et les changements d'une variante repris un par un. L'écart d'un lien est celui du Gantt (`dependencyGap`).
  */
 import { dependencyGap, type DependencyType, type TimedTask } from './link-timing';
+import { plural } from './text';
 import type { WorkCalendar } from './workdays';
 
 export interface UnheldLink {
@@ -17,7 +18,7 @@ const NAMED_MAX = 5;
 
 /** « T-2, qui attend T-1 : il manque 3 jours de travail » pour chaque lien. */
 export function unheldText(links: readonly UnheldLink[], refOf: (id: string) => string): string {
-  const named = links.slice(0, NAMED_MAX).map((l) => `${refOf(l.succ)}, qui attend ${refOf(l.pred)} : il manque ${l.days} ${l.days > 1 ? 'jours' : 'jour'} de travail`);
+  const named = links.slice(0, NAMED_MAX).map((l) => `${refOf(l.succ)}, qui attend ${refOf(l.pred)} : il manque ${plural(l.days, 'jour de travail', 'jours de travail')}`);
   const more = links.length - named.length;
   return `${named.join(' ; ')}${more > 0 ? ` ; et ${more} ${more > 1 ? 'autres' : 'autre'}` : ''}.`;
 }

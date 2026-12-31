@@ -114,10 +114,12 @@ Le tableau s’ouvre seul quand une connexion demande un geste.
 - **Fin du jeton** garde la date de fin du jeton ou du mot de passe : Project OS vous prévient quatorze jours avant.
 - **Me prévenir d’un changement** relit la connexion à l’ouverture de Project OS, puis environ toutes les trente minutes, coffre
   déverrouillé. Si elle a changé, un avis s’affiche dans **Rappels**. Rien n’est appliqué : c’est vous qui comparez, ou cliquez **J’ai vu**.
+- **Me prévenir d’un nouveau message**, pour une messagerie, compte de la même façon les messages arrivés et pas encore lus. L’avis donne leur
+  nombre dans **Rappels**, sous **Nouveaux messages**. Un message lu ailleurs ne compte plus. Rien n’est ouvert ni marqué comme lu.
 - **Pas encore enregistrée sur cet ordinateur** : Project OS ne contacte un fichier ou un serveur que si vous l’avez choisi sur ce poste. C’est le
   cas d’un Espace de travail venu d’un autre ordinateur, et de vos connexions d’avant la version 0.10.11. Cliquez **Modifier**, vérifiez que
   l’adresse est bien la vôtre, puis **Enregistrer la connexion**.
-- **Agendas et outils à reconnecter**, dans **Rappels** : le mot de passe ou le jeton est refusé. Project OS ne le redonne plus tout seul, pour
+- **Connexions à reconnecter**, dans **Rappels** : le mot de passe ou le jeton est refusé. Project OS ne le redonne plus tout seul, pour
   ne pas bloquer votre compte. Saisissez le nouveau : la surveillance reprend, et ce qui a changé entre-temps est annoncé. **Ne plus surveiller**
   écarte l’avis.
 
@@ -516,10 +518,14 @@ Vous pouvez aussi vous connecter avec un compte Google ou Microsoft, sans mot de
 ### Lire les messages et en tirer une action
 
 1. Sur la carte du compte, cliquez sur **Lire les derniers messages** : les 30 derniers s’affichent, avec le début du texte.
-2. Sur un message, cliquez sur **Proposer une action**.
+2. Sur un message, cliquez sur **Proposer une action**. Son texte rejoint la description de l’action. Pour ne garder que l’objet, décochez
+   d’abord **Reprendre le texte du courriel dans la description de l’action proposée**.
 3. Dans le projet, ouvrez la rubrique **Propositions** du volet **Tableau de bord**. Choisissez **Accepter** ou **Rejeter**.
 
 ![Boîte du projet : derniers messages, dont un déjà proposé](images/img-messagerie.webp)
+
+Dans **Propositions**, un texte long est replié : **Tout lire** le montre en entier avant votre choix. 20 000 caractères au plus sont repris ;
+si le texte n’est pas complet, la description le dit.
 
 La boîte est ouverte en lecture seule : aucun message n’est marqué lu, déplacé ni supprimé. Le texte des messages n’est pas gardé,
 sauf dans l’action proposée. **Changer de dossier…** et **Pièces jointes** sont expliqués plus loin, avec le compte Google ou Microsoft.
@@ -772,10 +778,28 @@ Avec une clé gratuite, Google peut réutiliser vos textes.
 
 **IA du poste.** Choisissez le **Logiciel**, démarrez-le, puis cliquez sur **Détecter**. Le premier essai peut prendre quelques minutes, le
 temps que le modèle se charge. Si l’écran dit « Trop de texte pour ce modèle », choisissez moins de types d’éléments, ou agrandissez le
-contexte du modèle dans Ollama ou LM Studio.
+contexte du modèle dans Ollama ou LM Studio. La section « Choisir une IA pour votre poste » aide à trouver le bon modèle.
 
 Les clés et l’accès ChatGPT restent dans le coffre de ce poste. Project OS ne voit jamais vos identifiants Claude.
 Ne donnez jamais une clé ou un mot de passe à quelqu’un, ni dans une conversation.
+
+### Choisir une IA pour votre poste
+
+Une IA installée sur votre poste est gratuite et garde vos données chez vous. Sa vitesse dépend de l’ordinateur.
+
+1. Cliquez sur **Quel modèle choisir ?**. L’écran lit la mémoire de votre poste et conseille un modèle à télécharger.
+2. Téléchargez ce modèle dans Ollama ou LM Studio, puis cliquez sur **Détecter** et activez l’assistant.
+3. Cliquez sur **Mesurer cette IA**. Le résultat dit quand vient le premier mot, et quand la réponse est entière, pour un de vos projets.
+
+![Conseil de modèle et temps de réponse mesuré sur ce poste](images/img-choisir-ia-poste.webp)
+
+**À savoir :**
+
+- La mesure envoie un texte inventé, pas votre projet. Fermez les gros logiciels avant : un poste occupé fausse le résultat.
+- Si l’écran dit que le **contexte** est trop petit, agrandissez-le dans le logiciel. C’est la longueur de texte que l’IA lit d’un coup.
+- Un petit modèle convient aux questions simples. Relisez ses réponses de près.
+- Un modèle d’Ollama dont le nom finit par « cloud » s’exécute sur les serveurs d’Ollama. L’écran le traite comme une IA en ligne : il le dit,
+  redemande votre accord et masque les noms.
 
 ### Choisir ce qui peut partir et activer
 
@@ -794,6 +818,12 @@ Si vous changez de modèle, l’accord est redemandé. **Désactiver l’assista
 2. Écrivez dans **Votre question**, puis cliquez sur **Envoyer** ou tapez Ctrl + Entrée. Vous pouvez aussi cliquer sur une question
    toute prête : elle est prise aussitôt.
 3. À la première question, relisez l’aperçu exact de ce qui part, puis cliquez sur **Envoyer à …**.
+
+Une IA de votre poste, ou un compte ChatGPT, écrit sa réponse sous vos yeux, avec la mention « pas encore vérifiée ». Quand elle est finie,
+Project OS la contrôle et montre la réponse vérifiée à la place. Les autres services donnent leur réponse d’un coup.
+
+Pour « combien », Project OS compte lui-même les éléments, par état, par retard et par responsable, et donne ces nombres à l’IA. Elle n’a
+plus à compter.
 
 Les questions toutes prêtes dépendent de votre choix. Pour un projet : **Faire le point sur le projet**, **Actions en retard**,
 **Préparer la prochaine réunion** et d’autres. Pour tous : **Ce qui est en retard**, **Préparer mon point hebdomadaire** et d’autres.
@@ -1315,6 +1345,9 @@ votre accord. Rien ne part tout seul.
 | **Un serveur CalDAV (Nextcloud et autres)** | L’adresse, l’identifiant et un mot de passe d’application, ou un jeton |
 | **Outlook (compte Microsoft 365)** | Un compte Microsoft 365 connecté, créé avec l’usage **Agenda dans les deux sens** |
 | **Google Agenda (compte Google)** | Un compte Google connecté, créé avec **Lire mon agenda et y écrire** |
+
+**Où créer ce mot de passe ?**, sous le champ, dit où trouver le mot de passe d’application dans Nextcloud. Il ne sert qu’à Project OS, et
+vous pouvez le révoquer sans changer votre mot de passe habituel.
 
 Votre service informatique connaît l’adresse du serveur. Pour Outlook, il doit d’abord donner son accord
 ([ce qu’il doit fournir](../exploitation/microsoft-365-dsi.md)). Le compte Google est expliqué dans la section suivante.

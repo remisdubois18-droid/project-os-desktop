@@ -6,8 +6,9 @@ import type { Issue } from '../contracts/errors';
 import { RESERVED_FIELD_KEYS, type FieldDef, type FormLayoutDef, type MethodDefinition, type MilestoneDef, type ObjectTypeDef, type TransitionDef } from '../contracts/method';
 import type { MethodRuleCondition } from '../contracts/method-v2';
 import { conditionFields } from './conditions';
+import { expressionConditions } from './expression-value';
 import { COMPUTABLE_TYPES, expressionFields, formulaOrder } from './expressions';
-import { normalizeFieldValue } from './fields';
+import { normalizeFieldValue, startValue } from './fields';
 import { isEmpty } from './empty';
 import { FORMAT_LABELS, formatsFor, RATING_LIMIT, RATING_MAX } from './number-format';
 import { autoCreateProblem } from './auto-create';
@@ -326,7 +327,7 @@ function checkFields(fields: FieldDef[], path: string, typeKeys: Set<string>, is
       issues.push({ path: p, message: `Le champ « ${f.label} » a un minimum supérieur au maximum.` });
     }
     if (f.defaultValue !== undefined && f.defaultValue !== null) {
-      const r = normalizeFieldValue(f, f.defaultValue);
+      const r = normalizeFieldValue(f, startValue(f));
       if (r.issue) issues.push({ path: `${p}.defaultValue`, message: `Valeur par défaut invalide : ${r.issue}` });
     }
     // Une pièce se joint à un élément qui existe déjà : exigée d'office, elle rendrait la création impossible. Un passage de statut peut la demander.
@@ -362,6 +363,13 @@ function lookups(expr: Expression): Extract<Expression, { op: 'lookup' }>[] {
   }
 }
 
+/** Conditions portées par les calculs qu'une condition compare (D-1421), à tous les niveaux. */
+function comparedIn(c: Condition): Condition[] {
+  if (c.op === 'all' || c.op === 'any') return c.conditions.flatMap(comparedIn);
+  if (c.op === 'not') return comparedIn(c.condition);
+  return c.op === 'compare' ? [c.left, c.right].flatMap(expressionConditions) : [];
+}
+
 /** Conditions `linked` d'une condition (en descendant dans all / any / not). */
 function linkedIn(c: Condition): LinkedCondition[] {
   switch (c.op) {
@@ -372,27 +380,10 @@ function linkedIn(c: Condition): LinkedCondition[] {
       return c.conditions.flatMap(linkedIn);
     case 'not':
       return linkedIn(c.condition);
+    case 'compare':
+      return [...expressionConditions(c.left), ...expressionConditions(c.right)].flatMap(linkedIn);
     default:
       return [];
-  }
-}
-
-/** Conditions portées par une expression (`if`), à n'importe quelle profondeur. */
-function expressionConditions(e: Expression): Condition[] {
-  if ('value' in e || !('op' in e)) return [];
-  switch (e.op) {
-    case 'round':
-      return expressionConditions(e.arg);
-    case 'days_between':
-      return [...expressionConditions(e.from), ...expressionConditions(e.to)];
-    case 'add_days':
-      return [...expressionConditions(e.date), ...expressionConditions(e.days)];
-    case 'if':
-      return [e.condition, ...expressionConditions(e.then), ...expressionConditions(e.else)];
-    case 'lookup':
-      return [];
-    default:
-      return e.args.flatMap(expressionConditions);
   }
 }
 
@@ -546,6 +537,7 @@ function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] 
   const roleKeys = new Set(projectRoles.map((r) => r.key));
   def.phases.forEach((ph, i) => {
     if (ph.ownerRole && !roleKeys.has(ph.ownerRole)) issues.push({ path: `phases[${i}].ownerRole`, message: `L’étape « ${ph.label} » cite un rôle de projet inconnu : ${ph.ownerRole}.` });
+    if (ph.endField && !def.projectFields.some((f) => f.key === ph.endField && f.type === 'date')) issues.push({ path: `phases[${i}].endField`, message: `L’étape « ${ph.label} » reprend une date que la fiche du projet n’a pas : ${ph.endField}.` });
     const decider = ph.exit?.deciderRole;
     if (decider && !roleKeys.has(decider)) issues.push({ path: `phases[${i}].exit.deciderRole`, message: `Le jalon de « ${ph.label} » cite un rôle de projet inconnu : ${decider}.` });
     if (ph.exit) approvalIssues(ph.exit, `phases[${i}].exit`, `Le jalon de « ${ph.label} »`, roleKeys, issues);
@@ -603,6 +595,7 @@ function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] 
       const knownFields = new Set(['title', 'state', 'category', ...scope.flatMap((u) => u.fields.map((f) => f.key))]);
       for (const c of t.conditions ?? []) {
         if (!options.skipLinkedCitations) for (const l of linkedIn(c)) checkLinked(l, def, `${tp}.conditions`, issues);
+        forbidLinked(comparedIn(c), 'un calcul comparé', `${tp}.conditions`, issues);
         for (const field of conditionFields(c)) {
           if (!knownFields.has(field)) issues.push({ path: `${tp}.conditions`, message: `La condition utilise un champ inconnu : ${field}.` });
         }

@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { fileLinkId, fileLinkName } from '../../../core/domain/link-fields';
 import type { VisitLine } from '../../../core/visits';
+import { photoPlaceRemoved } from '../../../core/documents/photo-place';
 import { call } from '../../api/client';
 import { CoverImage } from '../../components/CoverImage';
 import { plural } from '../../components/text';
@@ -9,7 +10,7 @@ import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
 import { reservesFromPhotos, type PhotoReserves } from './visit-photos';
 
-export function PhotosDialog({ visit, links, failed, unshown, reserves, onClose }: { visit: VisitLine; links: readonly string[]; failed: readonly string[]; unshown: string | null; /** `null` : la méthode ne garde pas de photo sur une réserve, ou elle ne se crée pas ici. */ reserves: PhotoReserves | null; onClose: (saved: boolean) => void }) {
+export function PhotosDialog({ visit, links, failed, unshown, placesRemoved, reserves, onClose }: { visit: VisitLine; links: readonly string[]; failed: readonly string[]; unshown: string | null; placesRemoved: number; /** `null` : la méthode ne garde pas de photo sur une réserve, ou elle ne se crée pas ici. */ reserves: PhotoReserves | null; onClose: (saved: boolean) => void }) {
   const [titles, setTitles] = useState<Record<string, string>>({});
   const [left, setLeft] = useState(links);
   const { run, error, busy } = useRunner({ once: true });
@@ -62,7 +63,7 @@ export function PhotosDialog({ visit, links, failed, unshown, reserves, onClose 
       )}
       {links.length > 0 && !unshown && (
         <p role="status">
-          {plural(links.length, 'photo est ajoutée', 'photos sont ajoutées')} à la visite.{reserves && ' Donnez un titre à celles qui montrent un défaut : chacune devient une réserve.'}
+          {plural(links.length, 'photo est ajoutée', 'photos sont ajoutées')} à la visite.{reserves && ' Donnez un titre à celles qui montrent un défaut : chacune devient une réserve.'}{photoPlaceRemoved(placesRemoved)}
         </p>
       )}
       <ul className="visits-lot">

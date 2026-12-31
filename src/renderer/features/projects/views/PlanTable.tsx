@@ -12,7 +12,9 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type D
 import { LateWords } from '../../../components/overdue';
 import { Sign } from '../../../components/icons';
 import { formatDateFr } from '../../../../core/domain/dates';
-import { pickLabel } from '../gantt/gantt-messages';
+import type { DayHalves } from '../../../../core/domain/day-halves';
+import { decimalText } from '../../../../core/domain/text';
+import { ENDS_NOON, pickLabel, STARTS_AFTERNOON } from '../gantt/gantt-messages';
 import { chosenPlanColumns, columnsFor, EDIT_COLUMNS, NAME_MIN, type PlanColumn } from './plan-columns';
 import type { RowSide } from './plan-rows';
 import { KanbanCardPerson } from './KanbanCardPerson';
@@ -50,6 +52,8 @@ export interface PlanTableRow {
   done: boolean;
   start: string;
   end: string;
+  /** Commence l'après-midi, finit à midi (D-1368). */
+  halves?: DayHalves | undefined;
   days: number | null;
   percent: number | null;
   person: string | null;
@@ -351,9 +355,9 @@ function cell(key: string, r: PlanTableRow, p: PlanTableProps, onClosed: () => v
   if (key === 'person') return <KanbanCardPerson itemRef={r.ref} name={r.person} onChoose={r.personEditable ? (n) => p.onPerson(r.id, n) : undefined} />;
   const shared = { fixed: r.fixed, busy: p.busy, onClosed, onStale: () => p.onStale(r.id) };
   if (key === 'preds') return r.preds && <PlanPredsCell label={planCell('Prédécesseurs', r.ref)} cell={r.preds} busy={p.busy} onClosed={onClosed} onStale={shared.onStale} onCommit={(v) => p.onPreds(r.id, v)} />;
-  if (key === 'start') return r.milestone ? null : <EditCell {...shared} label={planCell('Début', r.ref)} text={formatDateFr(r.start)} value={r.start} type="date" onCommit={(v) => p.onStart(r.id, v)} />;
-  if (key === 'end') return <EditCell {...shared} label={planCell('Fin', r.ref)} text={formatDateFr(r.end)} value={r.end} type="date" onCommit={(v) => p.onEnd(r.id, v)} />;
-  if (key === 'days') return r.milestone ? 'jalon' : r.days === null ? '—' : <EditCell {...shared} label={planCell('Durée', r.ref)} text={`${r.days} j`} value={String(r.days)} type="text" onCommit={(v) => p.onDuration(r.id, v)} />;
+  if (key === 'start') return r.milestone ? null : <EditCell {...shared} label={planCell('Début', r.ref)} text={formatDateFr(r.start)} note={r.halves?.start ? STARTS_AFTERNOON : undefined} value={r.start} type="date" onCommit={(v) => p.onStart(r.id, v)} />;
+  if (key === 'end') return <EditCell {...shared} label={planCell('Fin', r.ref)} text={formatDateFr(r.end)} note={r.halves?.end ? ENDS_NOON : undefined} value={r.end} type="date" onCommit={(v) => p.onEnd(r.id, v)} />;
+  if (key === 'days') return r.milestone ? 'jalon' : r.days === null ? '—' : <EditCell {...shared} label={planCell('Durée', r.ref)} text={`${decimalText(r.days)} j`} value={decimalText(r.days)} type="text" onCommit={(v) => p.onDuration(r.id, v)} />;
   if (key !== 'percent') return null;
   return r.percent === null ? '—' : <EditCell {...shared} label={planCell('Avancement', r.ref)} text={`${r.percent} %`} value={String(r.percent)} type="text" onCommit={(v) => p.onPercent(r.id, v)} />;
 }
@@ -361,6 +365,8 @@ function cell(key: string, r: PlanTableRow, p: PlanTableProps, onClosed: () => v
 interface EditCellProps {
   label: string;
   text: string;
+  /** Précision dite au survol et au lecteur d'écran. */
+  note?: string | undefined;
   value: string;
   type: 'date' | 'text';
   fixed: boolean;
@@ -372,7 +378,7 @@ interface EditCellProps {
 }
 
 /** Une valeur qui se lit, et qui se change d'un clic (ou Entrée) : Entrée ou la sortie du champ enregistre, Échap abandonne. */
-function EditCell({ label, text, value, type, fixed, busy, onClosed, onStale, onCommit }: EditCellProps) {
+function EditCell({ label, text, note, value, type, fixed, busy, onClosed, onStale, onCommit }: EditCellProps) {
   /** Saisie en cours, et la valeur de départ : laissée telle quelle, elle n'est pas réécrite ; changée ailleurs entre-temps, l'autre valeur n'est pas remplacée. */
   const [draft, setDraft] = useState<{ from: string; text: string } | null>(null);
   const open = draft !== null;
@@ -381,7 +387,7 @@ function EditCell({ label, text, value, type, fixed, busy, onClosed, onStale, on
   useLayoutEffect(() => {
     if (!open) closed.current();
   }, [open]);
-  if (fixed) return <>{text}</>;
+  if (fixed) return note ? <span title={note}>{text}</span> : <>{text}</>;
   const close = (commit: boolean) => {
     if (!draft) return;
     setDraft(null);
@@ -395,7 +401,8 @@ function EditCell({ label, text, value, type, fixed, busy, onClosed, onStale, on
       <button
         type="button"
         className="plan-table-value"
-        aria-label={`${label} : ${text}. Changer`}
+        aria-label={`${label} : ${text}${note ? ` (${note.toLowerCase()})` : ''}. Changer`}
+        title={note}
         // Jamais `disabled` : le navigateur retirerait le focus à la case pendant l'écriture.
         aria-disabled={busy || undefined}
         onClick={() => !busy && setDraft({ from: value, text: value })}
@@ -409,7 +416,7 @@ function EditCell({ label, text, value, type, fixed, busy, onClosed, onStale, on
     <input
       className="plan-table-input"
       type={type}
-      {...(type === 'date' ? { min: '2000-01-01', max: '2999-12-31' } : { inputMode: 'numeric' as const, maxLength: 12 })}
+      {...(type === 'date' ? { min: '2000-01-01', max: '2999-12-31' } : { inputMode: 'numeric' as const, maxLength: 24 })}
       aria-label={label}
       value={draft.text}
       autoFocus

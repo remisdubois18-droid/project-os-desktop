@@ -8,10 +8,12 @@
  */
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
+import { halvesChange, halvesOf, sameHalves } from '../../../core/domain/day-halves';
 import type { LevelProposal } from '../../../core/leveling/leveling';
 import { planningSpan } from '../../../core/domain/workday-spans';
 import type { WorkCalendar } from '../../../core/domain/workdays';
-import { shiftPlan } from '../projects/gantt/gantt-shift';
+import { planSpan } from '../projects/gantt/gantt-model';
+import { shiftPlan, writtenSpan } from '../projects/gantt/gantt-shift';
 import type { ShiftWrite } from '../projects/gantt/gantt-write';
 import { changedSince, STALE } from './leveling-messages';
 
@@ -34,10 +36,13 @@ export function levelingWrites(
       const item = currentItem(m.id);
       const now = item ? planningSpan(def, item) : null;
       if (!item || !now || now.start !== m.before.start || now.end !== m.before.end) return { ok: false, why: changedSince(m.ref) };
-      const plan = shiftPlan(def, item, calendarOf(item), m.days);
+      if (!sameHalves(halvesOf(item), m.before.halves)) return { ok: false, why: changedSince(m.ref) };
+      // Une suivante comptée en demi-journées va à sa place exacte ; les autres se décalent de leurs jours, comme au planning.
+      const cal = calendarOf(item);
+      const plan = m.after.halves ? planSpan(def, item, writtenSpan(def, item, cal, m.after)) : shiftPlan(def, item, cal, m.days);
       if (!plan.ok) return { ok: false, why: plan.why };
       if (plan.start !== m.after.start || plan.end !== m.after.end) return { ok: false, why: STALE };
-      writes.push({ item, fields: plan.fields, before: plan.before, ref: m.ref });
+      writes.push({ item, fields: plan.fields, before: plan.before, ...halvesChange(item, m.after.halves), ref: m.ref });
     }
   }
   return { ok: true, writes };

@@ -76,7 +76,8 @@ import { runsheetsFeature } from './runsheets';
 // Ajouter une tâche depuis n'importe quel logiciel (D-747).
 import { quickAddFeature } from './my-work/quick-window';
 import type { ReactNode } from 'react';
-import type { AnalysisRenderer, CockpitCard, DocumentGenerator, FeatureModule, ItemFieldMarks, MeetingPanel, MeetingRoomGesture, MeetingTranscriber, ModulePanel, ModulePanelPlacement, OpenedByContext, ProjectSheetPanel, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
+import type { Project } from '../../core/contracts/entities';
+import type { AnalysisRenderer, CockpitCard, DocumentGenerator, FeatureModule, ItemFieldMarks, MeetingPanel, MeetingRoomGesture, MeetingTranscriber, ModulePanel, ModulePanelPlacement, OpenedByContext, ProjectDaysProps, ProjectSheetPanel, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
   studioHomeFeature,
@@ -173,6 +174,11 @@ export function viewActions(): ViewAction[] {
   return FEATURES.flatMap((f) => f.viewActions ?? []).sort((a, b) => a.order - b.order);
 }
 
+/** Partage d'un projet, dans l'en-tête de sa page (D-1363) ; rien si aucun module ne le montre. */
+export function projectSharing(project: Project): ReactNode {
+  return FEATURES.find((f) => f.projectSharing)?.projectSharing?.(project) ?? null;
+}
+
 /** Qui d'autre a ouvert cet élément (D-1205) ; rien quand aucun module ne le sait. */
 export function openedBy(ctx: OpenedByContext): ReactNode {
   return FEATURES.find((f) => f.openedBy)?.openedBy?.(ctx) ?? null;
@@ -206,6 +212,11 @@ export function useEquipmentGesture(): ReturnType<NonNullable<FeatureModule['equ
 /** Salle réservée dès la planification d'une réunion (D-1070). */
 export function meetingRoomGesture(): MeetingRoomGesture | null {
   return FEATURES.find((f) => f.meetingRoom)?.meetingRoom ?? null;
+}
+
+/** Fenêtre des jours de travail propres à un projet (D-1367). */
+export function projectDaysWindow(props: ProjectDaysProps): ReactNode {
+  return FEATURES.find((f) => f.projectDays)?.projectDays?.(props) ?? null;
 }
 
 /** Éditeur de modèle de page du module des documents (D-736). */

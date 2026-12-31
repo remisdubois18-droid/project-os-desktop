@@ -26,7 +26,6 @@ import type { MspdiProject, MspdiResource, MspdiTask } from '../imports/mspdi';
  * (`Active` 0, une tâche annulée de Project OS) facultative.
  */
 export type MspdiWriteTask = MspdiTask & { constraintStart?: string | null; inactive?: boolean; baselineDurationHours?: number | null };
-import type { TaskScheduling } from '../domain/task-constraint';
 import { PROJECT_OS_FIELDS } from '../imports/planning-return';
 import { constraintCode } from '../imports/scheduling';
 import { escapeXml } from '../documents/xml';
@@ -59,11 +58,17 @@ function numericUids(uids: readonly string[]): { byIndex: string[]; first: Map<s
   return { byIndex, first };
 }
 
+/** Heure du début (13:00 l'après-midi) et de la fin (12:00 à midi) d'une tâche en demi-journées (D-1368). */
+const startTime = (t: MspdiWriteTask): string => (t.scheduling?.halves?.start && !t.milestone ? '13:00:00' : '08:00:00');
+const finishTime = (t: MspdiWriteTask): string => (t.scheduling?.halves?.end ? '12:00:00' : '17:00:00');
+
 /** Contrainte choisie (D-559), sinon celle qui garde la tâche à sa date ; une contrainte sur la fin vaut jusqu'à 17:00. */
-function constraintXml(s: TaskScheduling | undefined, keep: string | null | undefined): string {
-  const c = s?.constraint ?? (keep ? { type: 'snet' as const, date: keep } : null);
+function constraintXml(t: MspdiWriteTask): string {
+  const keep = t.constraintStart;
+  const c = t.scheduling?.constraint ?? (keep ? { type: 'snet' as const, date: keep } : null);
   if (!c) return '';
-  const time = c.type === 'fnet' || c.type === 'fnlt' || c.type === 'mfo' ? '17:00:00' : '08:00:00';
+  const onEnd = c.type === 'fnet' || c.type === 'fnlt' || c.type === 'mfo';
+  const time = onEnd ? (c.date === t.finish && c.type !== 'fnlt' ? finishTime(t) : '17:00:00') : c.date === t.start ? startTime(t) : '08:00:00';
   return `<ConstraintType>${constraintCode(c.type)}</ConstraintType>${c.date ? `<ConstraintDate>${c.date}T${time}</ConstraintDate>` : ''}`;
 }
 
@@ -95,8 +100,8 @@ export function mspdiXml(p: Pick<MspdiProject, 'name' | 'title' | 'resources'> &
   });
   const el = (name: string, value: string | number | null | undefined) => (value === null || value === undefined || value === '' ? '' : `<${name}>${escapeXml(String(value))}</${name}>`);
   const at = (iso: string | null | undefined, time: string) => (iso ? `${iso}T${time}` : null);
-  // Durée en jours de 8 h : format « jours » (7), comme la saisie d'une durée en jours dans Microsoft Project.
-  const inDays = (h: number | null) => h !== null && Number.isInteger(Math.round(h * 1000) / 8000);
+  // Durée en jours de 8 h, ou en demi-journées : format « jours » (7), comme la saisie d'une durée en jours dans Microsoft Project.
+  const inDays = (h: number | null) => h !== null && Number.isInteger(Math.round(h * 1000) / 4000);
   const tasks = p.tasks.map((t, k) => {
     const links = t.predecessors
       .filter((l) => taskUid.first.has(l.uid))
@@ -122,11 +127,11 @@ export function mspdiXml(p: Pick<MspdiProject, 'name' | 'title' | 'resources'> &
     return (
       '<Task>' +
       el('UID', taskUidAt(k)) + el('ID', t.id) + el('Name', t.name) + (t.inactive ? '<Active>0</Active>' : '') + el('WBS', t.wbs) + el('OutlineNumber', t.outlineNumber) + el('OutlineLevel', t.outlineLevel) +
-      el('Start', at(t.start, '08:00:00')) + el('Finish', at(t.finish, '17:00:00')) +
+      el('Start', at(t.start, startTime(t))) + el('Finish', at(t.finish, finishTime(t))) +
       el('Duration', t.durationHours === null ? null : hours(t.durationHours)) + (inDays(t.durationHours) ? '<DurationFormat>7</DurationFormat>' : '') +
       el('Milestone', t.milestone ? 1 : 0) + el('Summary', t.summary ? 1 : 0) + el('PercentComplete', t.percentComplete) +
-      el('ActualStart', at(t.actualStart, '08:00:00')) + el('ActualFinish', at(t.actualFinish, '17:00:00')) +
-      constraintXml(t.scheduling, t.constraintStart) + el('Deadline', at(t.scheduling?.deadline, '17:00:00')) +
+      el('ActualStart', at(t.actualStart, t.actualStart === t.start ? startTime(t) : '08:00:00')) + el('ActualFinish', at(t.actualFinish, t.actualFinish === t.finish ? finishTime(t) : '17:00:00')) +
+      constraintXml(t) + el('Deadline', at(t.scheduling?.deadline, '17:00:00')) +
       el('Notes', t.notes) +
       links + origin + baseline + '</Task>'
     );

@@ -7,6 +7,7 @@ import { viewColumn } from '../../../../core/domain/view-table';
 import type { ListDisplay } from '../../../../core/ui/layout';
 import { Sign } from '../../../components/icons';
 import { Button, FormField, Modal } from '../../../components/ui';
+import { setLook, useLook } from '../../../shell/looks';
 import { viewNamed } from './list-views';
 import type { ListDisplayState } from './use-list-display';
 import './list-head.css';
@@ -32,6 +33,8 @@ export interface ListDisplayDialogProps {
   onChange: (display: ListDisplay) => void;
   onReset: () => void;
   onClose: () => void;
+  /** Faux : l'affichage n'a pas de lignes (galerie). */
+  lines?: boolean;
 }
 
 /** Plusieurs niveaux d'un même choix, l'un sous l'autre. */
@@ -42,10 +45,11 @@ const Levels = ({ legend, children }: { legend: string; children: ReactNode }) =
   </fieldset>
 );
 
-export function ListDisplayDialog({ choices, columns, display, stored, state, onChange, onReset, onClose }: ListDisplayDialogProps) {
+export function ListDisplayDialog({ choices, columns, display, stored, state, onChange, onReset, onClose, lines = true }: ListDisplayDialogProps) {
   const [name, setName] = useState('');
   const [full, setFull] = useState(false);
   const running = useRef(false);
+  const rows = useLook('rows');
   const nameField = useRef<HTMLInputElement>(null);
   const taken = viewNamed(state.saved, name);
   const warning = taken ? `Une vue « ${taken.name} » existe déjà : elle sera remplacée.` : '';
@@ -187,6 +191,12 @@ export function ListDisplayDialog({ choices, columns, display, stored, state, on
           </Button>
         )}
       </fieldset>
+      {lines && (
+        <label className="checkbox list-tight">
+          <input type="checkbox" checked={rows === 'tight'} onChange={(e) => setLook('rows', e.target.checked ? 'tight' : 'normal')} />
+          Lignes serrées, dans toutes les listes de ce poste
+        </label>
+      )}
       <form className="list-saved" onSubmit={(e) => void save(e)}>
         <FormField label="Enregistrer cette vue sous le nom" htmlFor="list-save-name" hint={warning || 'Colonnes, regroupement, tri, éléments masqués et filtre en cours.'} error={full && !taken ? 'Vous avez déjà 20 vues pour cette liste. Supprimez-en une d’abord.' : undefined}>
           <input ref={nameField} id="list-save-name" type="text" maxLength={60} value={name} disabled={!state.keeps} onChange={(e) => setName(e.target.value)} />

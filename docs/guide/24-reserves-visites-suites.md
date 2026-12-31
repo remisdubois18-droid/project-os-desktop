@@ -56,6 +56,8 @@ Un repère vaut pour la version du plan où il a été posé. Si le plan change,
 2. Cliquez à l’endroit du défaut, écrivez son titre, puis faites **Entrée**.
 3. Recommencez pour le défaut suivant. À la fin, cliquez sur **Terminer**.
 
+Un plan détaillé se lit mal en petit ? Cliquez sur **Agrandir**, jusqu’à 400 %, puis faites défiler le plan. **Réduire** revient en arrière.
+
 **Remplir toute la fiche…** ouvre la fiche complète, avec l’endroit déjà placé. Depuis une visite, chaque réserve lui est reliée.
 
 ### Contrôler une liste de points
@@ -76,6 +78,7 @@ Les points s’écrivent dans les constats de la visite. Le compte rendu les mon
 3. Cliquez sur le bouton qui crée les réserves, ou sur **Garder comme photos de la visite**.
 
 **À savoir :** 20 photos au plus par visite, en JPEG, PNG, WebP ou GIF. Une photo au format HEIC d’un iPhone est à convertir d’abord.
+Le lieu écrit par le téléphone est retiré de la copie jointe. Pour le garder, voyez [Photos jointes](02-espace-sauvegarde.md#photos-jointes).
 
 ### Noter avec un téléphone
 
@@ -95,6 +98,7 @@ Vous partez avec une page à remplir sur place, même sans réseau, puis vous ra
 **À savoir :**
 
 - Reprendre deux fois le même fichier n’ajoute rien en double.
+- Si une réserve ressemble à une autre encore à lever, au même endroit, la relecture vous le dit. Décochez-la si c’est la même, par exemple notée par deux téléphones.
 - Gardez une seule page ouverte. Si elle l’est deux fois, celle qui n’a pas les dernières notes vous laisse choisir lesquelles garder.
 - Une entreprise ou un lieu que le projet ne connaît pas n’est pas créé. La relecture vous le dit, et vous le choisissez dans la fiche.
 - La page et le fichier de notes ne sont pas protégés : toute personne qui les a peut les lire.
@@ -114,7 +118,9 @@ Si votre méthode réserve ce geste à une personne, la fiche s’ouvre à la pl
 2. Choisissez **PDF**, avec ou sans les photos, ou **Excel**.
 3. Cliquez sur le bouton d’export et choisissez où ranger le fichier.
 
-Le compte rendu donne les réserves vues ce jour-là, puis les autres réserves à lever.
+Le compte rendu donne les réserves vues ce jour-là, puis les autres réserves à lever. Les photos se suivent par trois, sous leur réserve.
+
+Pour écrire une phrase sous une photo, ouvrez **Légendes des photos** avant l’export. Sans cela, un nom de fichier parlant sert de légende, par exemple « joint du quai.jpg ».
 
 **À savoir :**
 
@@ -148,7 +154,7 @@ Les photos s’ajoutent ensuite dans la fiche de la journée : cliquez sur sa da
 
 ## Suites du projet
 
-Une **suite** est une chose à regarder après la fin du projet : une garantie, un contrat, une réserve, un résultat à mesurer. Ouvrez le volet
+Une **suite** est une chose à regarder après la fin du projet : une garantie, un contrat, une facture à payer, un résultat à mesurer. Ouvrez le volet
 **Fiche projet**, puis **Suites du projet**.
 
 ### Garder des suites à la clôture
@@ -158,8 +164,13 @@ Une **suite** est une chose à regarder après la fin du projet : une garantie, 
 3. Pour regarder plus tard si le projet a atteint son but, cochez **Un résultat à mesurer plus tard**.
 4. Choisissez la **Personne qui suit**, écrivez le bilan, puis cliquez sur **Enregistrer la décision**.
 
-La fenêtre propose ce que le projet contient encore : garanties, contrats ouverts, retenues à rendre, réserves à lever, preuves à renouveler. Une ligne
-décochée ne crée rien. Une ligne sans date reste dans la liste, sans rappel.
+La fenêtre propose ce que le projet contient encore :
+
+- garanties, contrats ouverts, réserves à lever, preuves à renouveler ;
+- factures à payer, avoirs à régler, retenues à rendre ;
+- sommes à recevoir, avec leur justificatif à remettre s’il y en a un, sauf si le financement n’est pas encore accordé.
+
+Une ligne décochée ne crée rien. Une ligne sans date reste dans la liste, sans rappel.
 
 ### Suivre les suites
 
@@ -176,7 +187,7 @@ Dans un projet clôturé ou archivé, les suites sont la seule liste qui se modi
 - Les [Rappels](21-ma-journee-rappels.md) montrent chaque suite 30 jours avant sa date, puis tant qu’elle est en retard. Ce délai se règle dans le Studio.
 - **Mon travail** ne montre pas les suites d’un projet clôturé.
 - Joindre un fichier, commenter ou supprimer une suite demande de rouvrir le projet.
-- Terminer une suite ne lève pas la réserve et ne ferme pas le contrat d’origine.
+- Terminer une suite ne lève pas la réserve, ne ferme pas le contrat et ne note pas le paiement. Pour le faire, rouvrez le projet.
 
 ## Exporter
 

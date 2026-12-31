@@ -3,11 +3,12 @@
  * (aucune saisie de code), diagnostics immédiats situés sur chaque élément, aperçu du résultat sur des
  * valeurs d'exemple calculé par le moteur du noyau. Entièrement utilisable au clavier.
  */
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { FieldValue, FieldValues } from '../../../core/contracts/entities';
 import type { Condition, Expression, FieldDef, Scalar } from '../../../core/contracts/method';
 import {
-  EXPRESSION_KINDS,
+  CALC_SLOTS,
+  EXPRESSION_GROUPS,
   EXPRESSION_KIND_HELP,
   EXPRESSION_KIND_LABELS,
   VALUE_KIND_LABELS,
@@ -16,6 +17,7 @@ import {
   expectedKind,
   expressionKind,
   previewFormula,
+  resultKind,
   skeleton,
   type ExpressionContext,
   type ExpressionIssue,
@@ -128,9 +130,11 @@ function ExpressionNode({ expr, onChange, ctx, name, path, expected, issues, idB
       case 'div':
       case 'min':
       case 'max':
+      case 'count_filled':
       case 'concat':
       case 'coalesce': {
-        const argKind: ValueKind = expr.op === 'concat' ? 'any' : expr.op === 'coalesce' ? expected : 'number';
+        const dates = (expr.op === 'min' || expr.op === 'max') && resultKind(expr, ctx.fields) === 'date';
+        const argKind: ValueKind = expr.op === 'concat' || expr.op === 'count_filled' ? 'any' : expr.op === 'coalesce' ? expected : dates ? 'date' : 'number';
         body = (
           <>
             <ol className="studio-expr-args">
@@ -148,6 +152,39 @@ function ExpressionNode({ expr, onChange, ctx, name, path, expected, issues, idB
             <Button size="sm" aria-label={`Ajouter une valeur — ${name}`} onClick={() => onChange({ ...expr, args: [...expr.args, defaultOperand(argKind, ctx, expr.args.length)] })}>
               Ajouter une valeur
             </Button>
+          </>
+        );
+        break;
+      }
+      case 'abs':
+      case 'floor':
+      case 'round_up':
+      case 'pow':
+      case 'year':
+      case 'month':
+      case 'left':
+      case 'if_error':
+      case 'workdays': {
+        const slots = CALC_SLOTS[expr.op];
+        const same = expr.op === 'if_error';
+        const holidays = expr.op === 'workdays' && (expr.args[2] === undefined || 'value' in expr.args[2]) ? expr.args.slice(0, 2) : null;
+        body = (
+          <>
+            {(holidays ?? expr.args).map((a, i) => {
+              const slot = slots[i]!;
+              const set = (next: Expression) => onChange({ ...expr, args: expr.args.map((x, j) => (j === i ? next : x)) });
+              return <Fragment key={i}>{child(a, `args[${i}]`, slot.name, same ? expected : slot.kind, set)}</Fragment>;
+            })}
+            {holidays && (
+              <label className="checkbox">
+                <input
+                  type="checkbox"
+                  checked={expr.args[2] !== undefined && 'value' in expr.args[2] && expr.args[2].value === true}
+                  onChange={(e) => onChange({ ...expr, args: e.target.checked ? [...holidays, { value: true }] : holidays })}
+                />
+                Compter aussi les jours fériés
+              </label>
+            )}
           </>
         );
         break;
@@ -297,10 +334,14 @@ function ExpressionNode({ expr, onChange, ctx, name, path, expected, issues, idB
           onChange={(e) => onChange(skeleton(e.target.value as ExpressionKind, ctx, expr))}
           aria-describedby={id('help')}
         >
-          {EXPRESSION_KINDS.map((k) => (
-            <option key={k} value={k}>
-              {EXPRESSION_KIND_LABELS[k]}
-            </option>
+          {EXPRESSION_GROUPS.map((g) => (
+            <optgroup key={g.label} label={g.label}>
+              {g.kinds.map((k) => (
+                <option key={k} value={k}>
+                  {EXPRESSION_KIND_LABELS[k]}
+                </option>
+              ))}
+            </optgroup>
           ))}
         </select>
       </div>

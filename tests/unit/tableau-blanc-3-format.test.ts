@@ -46,7 +46,8 @@ describe('TB-3 — carte d’idées et procédure : rien ne change, à l’octet
   });
 
   it('dessins SVG : empreinte de TB-2 (relevée avant tout passage sur `svg-writer.ts`)', () => {
-    const all = [diagramSvg(sampleMindmap(), { title: 'Carte du projet' }), diagramSvg(sampleProcedure()), diagramSvg(hostileMindmap())].map((d) => d.svg).join('\n');
+    // Seule la description a changé de mots depuis (D-1424) : « 5 formes, 4 liens » au lieu de « 5 nœud(s), 4 lien(s) ».
+    const all = [diagramSvg(sampleMindmap(), { title: 'Carte du projet' }), diagramSvg(sampleProcedure()), diagramSvg(hostileMindmap())].map((d) => d.svg).join('\n').replace(/ : (\d+) formes?, (\d+) liens?\./g, ' : $1 nœud(s), $2 lien(s).');
     expect(all).toHaveLength(9685);
     expect(sha(all)).toBe('72668c2b93a0826d4406a4bbb9fd3f0ad02330ab41b23c46f98ae2cba96b6028');
   });
@@ -100,7 +101,7 @@ describe('TB-3 — tableau blanc par les portes communes', () => {
     expect(svg).toContain('<desc>Tableau blanc : 5 éléments, 2 flèches, 2 tracés à main levée.</desc>');
     expect(svg).toContain('<polyline ');
     expect(svg).not.toContain('Procédure');
-    expect(svg).not.toContain('nœud(s)');
+    expect(svg).not.toContain('formes, ');
   });
 
   it('mis en plan par `outlineEntries` et `diagramOutline` : le plan du tableau blanc, sans numéro d’étape ni tiret', () => {

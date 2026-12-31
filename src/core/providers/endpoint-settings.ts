@@ -43,6 +43,8 @@ export function endpointSettings(d: ProviderDescriptor, p: { url: string; model:
     apiVersion: p.apiVersion ?? null,
     noRetention: d.protocol !== null && retentionPlan({ providerId: d.id, protocol: d.protocol, sendsOutside: p.sendsOutside }).noRetention,
     completionTokens: usesCompletionTokens(d, p.apiVersion),
+    // Une IA de ce poste écrit lentement : sa réponse se lit pendant qu'elle arrive (D-1395).
+    stream: d.runsLocally || !p.sendsOutside,
   };
 }
 

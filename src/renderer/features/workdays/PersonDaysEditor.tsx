@@ -20,7 +20,7 @@ import {
 const replace = <T,>(list: T[], i: number, value: T): T[] => list.map((x, j) => (j === i ? value : x));
 const without = <T,>(list: T[], i: number): T[] => list.filter((_, j) => j !== i);
 
-function SpanRows({ title, hint, list, onChange, disabled, id }: { title: string; hint: string; list: SpanDraft[]; onChange: (next: SpanDraft[]) => void; disabled: boolean; id: string }) {
+export function SpanRows({ title, hint, list, onChange, disabled, id }: { title: string; hint: string; list: SpanDraft[]; onChange: (next: SpanDraft[]) => void; disabled: boolean; id: string }) {
   return (
     <section className="workdays-block" aria-labelledby={`${id}-h`} data-testid={id}>
       <h3 id={`${id}-h`} aria-level={2}>{title}</h3>
@@ -92,21 +92,27 @@ function RhythmRow({ index, r, onChange, onRemove, disabled }: { index: number; 
           Retirer
         </Button>
       </div>
-      {!r.sameAsTeam && (
-        <>
-          <label>
-            <input type="checkbox" aria-label={`Rythme ${n} : deux semaines`} checked={r.two} disabled={disabled} onChange={(e) => onChange({ ...r, two: e.target.checked })} /> <span>Rythme de deux semaines</span>
-          </label>
-          {r.two && (
-            <label>
-              <span>Lundi de la première semaine</span> <input type="date" aria-label={`Rythme ${n} : lundi de la première semaine`} value={r.anchor} disabled={disabled} onChange={(e) => onChange({ ...r, anchor: e.target.value })} />
-            </label>
-          )}
-          <WeekRow index={index} kinds={r.weeks[0]} label={r.two ? 'Première semaine' : 'Semaine'} disabled={disabled} onChange={(w) => onChange({ ...r, weeks: [w, r.weeks[1]] })} />
-          {r.two && <WeekRow index={index} kinds={r.weeks[1]} label="Deuxième semaine" disabled={disabled} onChange={(w) => onChange({ ...r, weeks: [r.weeks[0], w] })} />}
-        </>
-      )}
+      {!r.sameAsTeam && <RhythmWeeks index={index} r={r} disabled={disabled} onChange={onChange} />}
     </li>
+  );
+}
+
+/** Jours travaillés d'une semaine, ou de deux qui alternent. */
+export function RhythmWeeks({ index, r, onChange, disabled }: { index: number; r: RhythmDraft; onChange: (next: RhythmDraft) => void; disabled: boolean }) {
+  const n = index + 1;
+  return (
+    <>
+      <label>
+        <input type="checkbox" aria-label={`Rythme ${n} : deux semaines`} checked={r.two} disabled={disabled} onChange={(e) => onChange({ ...r, two: e.target.checked })} /> <span>Rythme de deux semaines</span>
+      </label>
+      {r.two && (
+        <label>
+          <span>Lundi de la première semaine</span> <input type="date" aria-label={`Rythme ${n} : lundi de la première semaine`} value={r.anchor} disabled={disabled} onChange={(e) => onChange({ ...r, anchor: e.target.value })} />
+        </label>
+      )}
+      <WeekRow index={index} kinds={r.weeks[0]} label={r.two ? 'Première semaine' : 'Semaine'} disabled={disabled} onChange={(w) => onChange({ ...r, weeks: [w, r.weeks[1]] })} />
+      {r.two && <WeekRow index={index} kinds={r.weeks[1]} label="Deuxième semaine" disabled={disabled} onChange={(w) => onChange({ ...r, weeks: [r.weeks[0], w] })} />}
+    </>
   );
 }
 

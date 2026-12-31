@@ -160,8 +160,12 @@ const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 /** D-337 : avancement réel repris d'un planning (mêmes valeurs que `items.setProgress`). */
 const importProgressSchema = z.strictObject({ percentComplete: z.number().int().min(0).max(100), actualStart: isoDay.nullable(), actualEnd: isoDay.nullable() });
 export type ImportProgress = z.infer<typeof importProgressSchema>;
-/** D-559 : contrainte et date limite reprises d'un planning (mêmes valeurs que `items.setScheduling`). */
-const importSchedulingSchema = z.strictObject({ constraint: z.strictObject({ type: z.enum(CONSTRAINT_TYPES), date: isoDay.nullable() }).nullable(), deadline: isoDay.nullable() });
+/** D-559 : contrainte, date limite et demi-journées (D-1368) reprises d'un planning (mêmes valeurs que `items.setScheduling`). */
+const importSchedulingSchema = z.strictObject({
+  constraint: z.strictObject({ type: z.enum(CONSTRAINT_TYPES), date: isoDay.nullable() }).nullable(),
+  deadline: isoDay.nullable(),
+  halves: z.strictObject({ start: z.boolean(), end: z.boolean() }).optional(),
+});
 export type ImportScheduling = z.infer<typeof importSchedulingSchema>;
 
 const applyRowSchema = z.strictObject({

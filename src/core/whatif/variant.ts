@@ -4,6 +4,7 @@
  */
 import type { DependencyType, Item, Link } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
+import { halvesChange, halvesOf, sameHalves, WHOLE_DAYS, withHalves, type DayHalves, type HalvesChange } from '../domain/day-halves';
 import { findType } from '../domain/method-model';
 import { effectiveTiming } from '../domain/link-timing';
 import { planningSpan } from '../domain/workday-spans';
@@ -26,7 +27,7 @@ export function isPlanDate(def: MethodDefinition, item: Item, key: string): bool
 /** L'élément avec les dates de la variante ; le même objet s'il n'y est pas changé. */
 export function overlayItem(item: Item, content: VariantContent): Item {
   const own = content.items[item.id];
-  return own ? { ...item, fields: { ...item.fields, ...own.dates } } : item;
+  return own ? withHalves({ ...item, fields: { ...item.fields, ...own.dates } }, own.halves) : item;
 }
 
 export function overlayLinks(real: readonly Link[], content: VariantContent, projectId: string): Link[] {
@@ -65,8 +66,19 @@ export function setDates(content: VariantContent, item: Item, fields: Dates): Va
       dates[key] = value;
     }
   }
-  const { [item.id]: _own, ...others } = content.items;
-  return { ...content, items: Object.keys(dates).length > 0 ? { ...others, [item.id]: { dates, was } } : others };
+  return withItem(content, item.id, { ...content.items[item.id], dates, was });
+}
+
+/** Variante où `item` porte ces demi-journées (D-1368) ; revenues à celles du projet, elles ne sont plus un changement. */
+export function setHalves(content: VariantContent, item: Item, halves: DayHalves): VariantContent {
+  const { halves: _halves, halvesWas, dates = {}, was = {} } = content.items[item.id] ?? {};
+  const now = halvesOf(item) ?? WHOLE_DAYS;
+  return withItem(content, item.id, { dates, was, ...(sameHalves(now, halves) ? {} : { halves, halvesWas: halvesWas ?? now }) });
+}
+
+function withItem(content: VariantContent, id: string, own: VariantContent['items'][string]): VariantContent {
+  const { [id]: _own, ...others } = content.items;
+  return { ...content, items: Object.keys(own.dates).length > 0 || own.halves ? { ...others, [id]: own } : others };
 }
 
 export function addLink(content: VariantContent, real: readonly Link[], a: VariantContent['added'][number]): VariantContent {
@@ -96,7 +108,7 @@ export interface Span {
   end: string;
 }
 export type VariantChange =
-  | { key: string; kind: 'dates'; itemId: string; from: Span | null; to: Span | null; now: Dates; fields: Dates; /** Dates changées dans le projet depuis l'essai. */ stale: boolean }
+  | { key: string; kind: 'dates'; itemId: string; from: Span | null; to: Span | null; now: Dates; fields: Dates; /** Demi-journées changées (D-1368). */ halves?: HalvesChange; /** Dates changées dans le projet depuis l'essai. */ stale: boolean }
   | { key: string; kind: 'link-added'; pred: string; succ: string; to: { type: DependencyType; lag: number } }
   | { key: string; kind: 'link-removed'; linkId: string; pred: string; succ: string; from: { type: DependencyType; lag: number } }
   | { key: string; kind: 'link-changed'; linkId: string; pred: string; succ: string; from: { type: DependencyType; lag: number }; to: { type: DependencyType; lag: number } };
@@ -108,10 +120,11 @@ export function variantChanges(def: MethodDefinition, items: readonly Item[], li
     const own = content.items[item.id];
     if (!own) continue;
     const fields = Object.fromEntries(Object.entries(own.dates).filter(([k, v]) => v !== dateOf(item, k)));
-    if (Object.keys(fields).length === 0) continue;
+    const { halves } = own.halves ? halvesChange(item, own.halves) : {};
+    if (Object.keys(fields).length === 0 && !halves) continue;
     const now = Object.fromEntries(Object.keys(fields).map((k) => [k, dateOf(item, k)]));
-    const stale = Object.keys(fields).some((k) => (own.was[k] ?? null) !== now[k]);
-    out.push({ key: `d:${item.id}`, kind: 'dates', itemId: item.id, from: planningSpan(def, item), to: planningSpan(def, overlayItem(item, content)), now, fields, stale });
+    const stale = Object.keys(fields).some((k) => (own.was[k] ?? null) !== now[k]) || (halves !== undefined && !sameHalves(own.halvesWas, halves.before));
+    out.push({ key: `d:${item.id}`, kind: 'dates', itemId: item.id, from: planningSpan(def, item), to: planningSpan(def, overlayItem(item, content)), now, fields, ...(halves ? { halves } : {}), stale });
   }
   out.sort((a, b) => (a.kind === 'dates' && b.kind === 'dates' ? (a.to?.start ?? '').localeCompare(b.to?.start ?? '') : 0));
   const present = new Set(items.map((i) => i.id));
@@ -157,7 +170,10 @@ export function withChanges(content: VariantContent, back: readonly VariantChang
   const added = [...content.added];
   const removed = new Set(content.removed);
   for (const t of back) {
-    if (t.kind === 'dates') items[t.itemId] = { dates: { ...t.fields, ...items[t.itemId]?.dates }, was: { ...items[t.itemId]?.was, ...t.now } };
+    if (t.kind === 'dates') {
+      const own = items[t.itemId];
+      items[t.itemId] = { dates: { ...t.fields, ...own?.dates }, was: { ...own?.was, ...t.now }, ...(t.halves ? { halves: own?.halves ?? t.halves.after, halvesWas: t.halves.before } : own?.halves ? { halves: own.halves, halvesWas: own.halvesWas } : {}) };
+    }
     else if (t.kind === 'link-removed') removed.add(relinked.get(t.linkId) ?? t.linkId);
     else if (t.kind === 'link-changed') {
       if (!removed.has(t.linkId)) changed[t.linkId] ??= { dependencyType: t.to.type, lagDays: t.to.lag };

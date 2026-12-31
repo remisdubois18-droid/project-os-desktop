@@ -619,6 +619,14 @@ export const coreMigrations: Migration[] = [
       db.exec('ALTER TABLE items ADD COLUMN plan_rank TEXT;');
     },
   },
+  {
+    id: 'core.0028_item_halves',
+    description:
+      'Demi-journées du planning (D-1368) : colonnes facultatives `items.start_half` (1 : commence l’après-midi) et `items.end_half` (1 : finit à midi) ; nulles : journées entières ; aucune ligne réécrite',
+    up(db) {
+      db.exec('ALTER TABLE items ADD COLUMN start_half INTEGER; ALTER TABLE items ADD COLUMN end_half INTEGER;');
+    },
+  },
 ];
 
 /** Clé de départ de `core.0012_item_rank` : entier en base 62 sur 8 signes (même résultat que `rankFromIndex`, copie voulue). */

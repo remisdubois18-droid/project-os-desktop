@@ -32,6 +32,8 @@ import type { ChangeNotice, Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { criticalPath, type ScheduledTask } from '../../../../core/domain/critical-path';
 import { formatDateFr, toIsoDate } from '../../../../core/domain/dates';
+import { halvesOf, type DayHalves } from '../../../../core/domain/day-halves';
+import { decimalText } from '../../../../core/domain/text';
 import { itemNames } from '../../../../core/domain/fields';
 import { planningSpan } from '../../../../core/domain/workday-spans';
 import { shownSpans } from '../../../../core/domain/wbs-rollup';
@@ -69,7 +71,7 @@ import { GanttNotes } from './GanttNotes';
 import { GanttReferenceForm } from './GanttReferenceForm';
 import { GanttScaleSelect } from './GanttScaleSelect';
 import { buildGanttModel, isPhaseRow, planResizeEnd, planResizeStart, type DatePlan, type GanttLinkView, type GanttRow } from './gantt-model';
-import { createItem, createLink, deleteLink, revertGesture, updateLink, writeDates, writeProgress, writeShift, type Atomic, type GanttCall, type GanttUndo, type Outcome, type ShiftUndo, type Timing } from './gantt-write';
+import { createItem, createLink, deleteLink, revertGesture, updateLink, writeDates, writeProgress, writeShift, type Atomic, type GanttCall, type GanttUndo, type Outcome, type ShiftUndo, type ShiftWrite, type Timing } from './gantt-write';
 import { proposeReschedule, sameProposal, type RescheduleMode } from './gantt-reschedule';
 import { GanttRecalcPanel, type GanttRecalc } from './GanttRecalcPanel';
 import { GanttBarText, PickedRows } from './GanttBar';
@@ -87,13 +89,14 @@ import { constraintText, limitWarnings } from '../scheduling-text';
 import { DEADLINE_MISSED, PlanQuickAdd, PlanTable, TABLE_DEFAULT, TABLE_MAX, type PlanTableRow } from '../views/PlanTable';
 import { PlanColumnsDialog, PLAN_COLUMNS_OPEN } from '../views/PlanColumnsDialog';
 import { chosenPlanColumns, columnsFor, EDIT_COLUMNS, fieldColumns, READ_COLUMNS, widthOf } from '../views/plan-columns';
-import { planPreds, predsCell, writePreds, type PlanPredsInput } from '../views/plan-preds-write';
+import { planPreds, pushedBy, predsCell, writePreds, type PlanPredsInput } from '../views/plan-preds-write';
 import type { PredsAnswer } from '../views/PlanPredsCell';
 import { planTexts } from '../views/plan-texts';
 import { usePlanColumns } from '../views/use-plan-columns';
 import { PlanPicked } from '../views/PlanPicked';
 import { usePlanRows } from '../views/use-plan-rows';
 import { GANTT_PRINT_OPEN } from '../views/GanttPrintDialog';
+import { agreesBigMove, askBigMove, isBigMove } from '../views/plan-big-move';
 import { PlanLinkForm } from '../views/PlanLinkForm';
 import { PlanLoad } from '../views/PlanLoad';
 import { bySuccessor } from '../views/plan-row-links';
@@ -116,7 +119,7 @@ registerMondayWeek();
 const PlanNetwork = lazy(() => import('../network/PlanNetwork'));
 
 /** `load`, `analysis` (D-1290) : ce que « Analyser » demande. `desk` (D-1050) : les gestes vont dans une variante, pas dans le projet. `drawing` : les barres, ou le réseau des tâches (D-744) à leur place ; outils, calcul, écritures et liste sont les mêmes. */
-export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, analysis = null, onAnalysed }: { view: ViewDef; ctx: ProjectContext; drawing?: 'bars' | 'network'; desk?: PlanDesk | undefined; load?: boolean; analysis?: 'check' | 'chance' | null; onAnalysed?: () => void }) {
+export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, analysis = null, onAnalysed, onProjectDays }: { view: ViewDef; ctx: ProjectContext; drawing?: 'bars' | 'network'; desk?: PlanDesk | undefined; load?: boolean; analysis?: 'check' | 'chance' | null; onAnalysed?: () => void; onProjectDays?: (() => void) | undefined }) {
   const isNetwork = drawing === 'network';
   const def = ctx.method.definition;
   const projectId = ctx.project.id;
@@ -289,10 +292,10 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
    * Un arrêt en cours dit ce qui n'est pas écrit et garde l'annulation de la partie écrite.
    */
   const writeComposite = async (
-    first: { item: Item; fields: Record<string, string>; before: Record<string, string | null> } | null,
+    first: (ShiftWrite & { item: Item }) | null,
     w: Extract<ReturnType<typeof successorWrites>, { ok: true }>,
   ): Promise<{ undo: ShiftUndo; written: { ref: string; days: number }[]; stopped: string | null; failedWhy: string | null }> => {
-    const writes = [...(first ? [{ item: first.item, fields: first.fields, before: first.before }] : []), ...w.writes];
+    const writes = [...(first ? [first] : []), ...w.writes];
     const r = await writeShift(gcall, writes, keep, atomic);
     const offset = first ? 1 : 0;
     const written = w.writes.slice(0, Math.max(0, r.steps.length - offset)).map((x) => ({ ref: x.ref, days: x.days }));
@@ -308,18 +311,22 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
   };
 
   /** Applique un plan de dates (souris ou clavier), puis repousse les successeurs. */
-  const applyPlan = (row: GanttRow, plan: DatePlan, kind: 'move' | 'resize') => {
+  const applyPlan = (row: GanttRow, plan: DatePlan, kind: 'move' | 'resize', asked?: { rev: number }) => {
     if (!plan.ok) return say(plan.why);
     const item = currentItem(row.id);
     const blocked = gestureBlocked(busyRef.current, !!item);
     if (blocked || !item) return say(blocked ?? M.ITEM_GONE);
-    const w = successorWrites(shiftCtx(), { id: row.id, start: plan.start, end: plan.end });
+    // Le plan date d'avant la question : l'élément a changé pendant ce temps, ses nouvelles valeurs ne sont pas écrasées.
+    if (asked && asked.rev !== item.rev) return say(M.announceFailed(M.CHANGED_SINCE));
+    const w = successorWrites(shiftCtx(), { id: row.id, start: plan.start, end: plan.end, halves: plan.halves?.after });
     if (!w.ok) return say(w.why);
-    const moved = (row.milestone ? M.announceMilestone(row.ref, plan.end) : kind === 'move' ? M.announceMoved(row.ref, plan.start, plan.end) : M.announceResized(row.ref, plan.start, plan.end));
+    if (isBigMove(1 + w.writes.length) && !asked) return askBigMove(1 + w.writes.length, say, () => live.current.applyPlan(row, plan, kind, { rev: item.rev }));
+    const halves = plan.halves?.after ?? halvesOf(item);
+    const moved = (row.milestone ? M.announceMilestone(row.ref, plan.end) : kind === 'move' ? M.announceMoved(row.ref, plan.start, plan.end, halves) : M.announceResized(row.ref, plan.start, plan.end, halves));
     const base = [moved, ...limitWarnings(row.ref, schedulingOf(item), { start: plan.start, end: plan.end }, calOf(row.id))].join(' ');
     void run(
       async () => {
-        const r = await writeComposite({ item, fields: plan.fields, before: plan.before }, w);
+        const r = await writeComposite({ item, fields: plan.fields, before: plan.before, ...(plan.halves ? { halves: plan.halves } : {}) }, w);
         // Rien d'écrit (la tâche du geste refusée) : échec, l'annulation précédente reste offerte.
         if (r.undo.steps.length === 0) return { ok: false as const, why: r.failedWhy ?? '' };
         return { ok: true as const, value: r };
@@ -348,12 +355,14 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
     const within = withDescendants(viewItems, shownRows.map((r) => r.id));
     return viewItems.filter((i) => picked.has(i.id) && within.has(i.id) && !model.parentIds.has(i.id)).map((i) => i.id);
   }, [picked, viewItems, shownRows, model.parentIds]);
-  const moveGroup = (n: number) => {
+  const moveGroup = (n: number, agreed = false) => {
     if (busyRef.current) return say(M.BUSY);
     if (n === 0) return say(M.GROUP_NOTHING);
     const plan = planGroup({ ...shiftCtx(), parentIds: model.parentIds }, targets, n, rightNote);
     if (!plan.ok) return say(plan.why);
     const { after } = plan;
+    const total = plan.writes.length + after.writes.length;
+    if (isBigMove(total) && !agreed) return askBigMove(total, say, () => live.current.moveGroup(n, true));
     const text = shiftText([M.announceGroup(plan.moved, n, calendar !== null), ...plan.warnings].join(' '), { ...after, kept: [...plan.left, ...after.kept] }, after.writes);
     void run(
       async () => {
@@ -397,16 +406,18 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
   };
 
   /** Période d'un élément relue sur l'élément le plus récent (relance 1 : jamais la ligne du modèle, peut-être périmée). */
-  const freshSpan = (id: string): { start: string; end: string } | null => {
+  const freshSpan = (id: string): { start: string; end: string; halves: DayHalves | undefined } | null => {
     const it = currentItem(id);
-    // Un parent va du premier au dernier jour de ses sous-éléments, comme sa barre.
-    return it ? shownSpans(def, ctx.items.map((i) => currentItem(i.id) ?? i), view.typeKeys).of(it) : null;
+    // Un parent va du premier au dernier jour de ses sous-éléments, comme sa barre, demi-journées comprises.
+    const shown = it && shownSpans(def, ctx.items.map((i) => currentItem(i.id) ?? i), view.typeKeys);
+    const span = shown?.of(it!);
+    return span ? { ...span, halves: shown!.halves(it!) } : null;
   };
   /** Successeurs à repousser après un lien ajouté ou changé : seul ce lien est suivi depuis le prédécesseur, à ses dates actuelles. */
   const linkShift = (pred: string, succ: string, timing: Timing): ReturnType<typeof successorWrites> => {
     const p = freshSpan(pred);
     if (!p) return { ok: true, writes: [], kept: [], note: null };
-    return successorWrites(shiftCtx(), { id: pred, start: p.start, end: p.end }, withLink(model.cpmLinks, pred, succ, timing), { pred, succ });
+    return successorWrites(shiftCtx(), { id: pred, ...p }, withLink(model.cpmLinks, pred, succ, timing), { pred, succ });
   };
 
   // Recalcul du planning (D-323) : proposé d'abord, écrit en un seul lot sur « Appliquer », un seul « Annuler ».
@@ -471,10 +482,12 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
   );
   /** Prédécesseurs tapés dans le tableau (D-1392) : lus, vérifiés et écrits d'un bloc par `views/plan-preds-write.ts`. */
   const predsInput: PlanPredsInput = { projectId, items: ctx.items, typeKeys: view.typeKeys, shown: shownIds, links: writtenLinks, writtenOf, unseenOf, externalOf, refOf, canEditRow, rightNote, freshSpan, shiftCtx };
-  const typePreds = (id: string, text: string): PredsAnswer => {
+  const typePreds = (id: string, text: string, agreed = false): PredsAnswer => {
     const gesture = busyRef.current ? M.BUSY : planPreds(predsInput, id, text);
     if (typeof gesture === 'string') say(gesture);
     if (gesture === null || typeof gesture === 'string') return gesture;
+    const pushed = agreed ? 0 : pushedBy(gesture);
+    if (isBigMove(pushed)) return agreesBigMove(pushed, say).then((yes) => (yes ? live.current.typePreds(id, text, true) : M.BIG_MOVE_LEFT));
     let refused: string | null = null;
     const write = async () => {
       const r = await writePreds(atomic, { projectId, succ: id, gesture, onSaved: keep });
@@ -483,9 +496,16 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
     };
     return run(write, (v) => v).then(() => refused);
   };
-  const addLink = (pred: string, succ: string, timing: Timing = { type: 'fs', lag: 0 }) => {
+  /** Un lien qui repousserait un grand nombre de tâches se confirme avant d'être écrit (D-1366). */
+  const bigLink = (pred: string, succ: string, timing: Timing): number => {
+    const w = linkShift(pred, succ, timing);
+    return w.ok ? w.writes.length : 0;
+  };
+  const addLink = (pred: string, succ: string, timing: Timing = { type: 'fs', lag: 0 }, agreed = false) => {
     const denied = rightNote(pred) ?? rightNote(succ);
     if (denied) return say(denied);
+    const pushed = agreed ? 0 : bigLink(pred, succ, timing);
+    if (isBigMove(pushed)) return askBigMove(pushed, say, () => live.current.addLink(pred, succ, timing, true));
     void run(
       async () => {
         const c = await createLink(gcall, { projectId, pred, succ, existing: writtenLinks, timing });
@@ -500,7 +520,9 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
       (v) => v,
     );
   };
-  const changeLink = (linkId: string, pred: string, succ: string, before: Timing, after: Timing) => {
+  const changeLink = (linkId: string, pred: string, succ: string, before: Timing, after: Timing, agreed = false) => {
+    const pushed = agreed ? 0 : bigLink(pred, succ, after);
+    if (isBigMove(pushed)) return askBigMove(pushed, say, () => live.current.changeLink(linkId, pred, succ, before, after, true));
     void run(
       async () => {
         const u = await updateLink(gcall, { projectId, linkId, before, after });
@@ -591,7 +613,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
 
   // Gestes de SVAR interceptés : la vue écrit elle-même, puis les données relues redessinent le diagramme (rien n'est appliqué par SVAR).
   const busy0 = () => busyRef.current;
-  const handles = { model, canEdit, readOnlySentence, currentItem, calOf, applyPlan, say, refusal, addLink, removeLink, ctx, busy: busy0, inGroup, targets, moveGroup, pick, clearPicked };
+  const handles = { model, canEdit, readOnlySentence, currentItem, calOf, applyPlan, say, refusal, addLink, changeLink, typePreds, removeLink, ctx, busy: busy0, inGroup, targets, moveGroup, pick, clearPicked };
   const live = useRef(handles);
   live.current = handles;
   // SVAR dessine le quadrillage d'après la couleur de bordure lue au montage : le remonter quand le thème change.
@@ -816,6 +838,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
       done: r.category === 'done',
       start: r.start,
       end: r.end,
+      halves: r.halves,
       days: scheduled.get(r.id)?.duration ?? null,
       percent: progress.get(r.id)?.percent ?? null,
       person: r.assignee,
@@ -1025,6 +1048,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
     ...(!desk && isNetwork && links.data && canKeepNetwork(ctx) ? [{ key: 'keep', label: <span title={N.KEEP_HINT}>{N.KEEP}</span>, testId: 'network-keep', onSelect: whenFree(() => void keepAsDiagram()) }] : []),
     ...(!isNetwork && !copy && shownRows.length > 0 ? [{ key: 'print', label: GANTT_PRINT_OPEN, testId: 'gantt-print', onSelect: () => setPrinting(true) }] : []),
     ...(desk ? [] : [{ key: 'msp', label: <span title={M.EXPORT_MSP_HINT}>{M.EXPORT_MSP}</span>, testId: 'gantt-export-msp', onSelect: whenFree(() => void exportMsp()) }]),
+    ...(!desk && onProjectDays ? [{ key: 'days', label: M.PROJECT_DAYS_OPEN, testId: 'gantt-project-days', onSelect: whenFree(onProjectDays) }] : []),
     ...(!desk && !copy && everyTypeWritable(ctx.project) ? [{ key: 'msp-import', label: M.IMPORT_MSP, onSelect: whenFree(() => ctx.showTab('imports')) }] : []),
   ];
 
@@ -1306,9 +1330,9 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
                     )}
                     {r.outOfFilter && <span className="muted small"> ({M.OUT_OF_FILTER})</span>}
                   </th>
-                  <td>{formatDateFr(r.start)}</td>
+                  <td>{formatDateFr(r.start)}{r.halves?.start ? ', après-midi' : ''}</td>
                   <td>
-                    {formatDateFr(r.end)}
+                    {formatDateFr(r.end)}{r.halves?.end ? ', midi' : ''}
                     {r.hasChildren && (
                       <span className="muted small gantt-parent-dates" data-testid="gantt-parent-dates">
                         {' '}
@@ -1317,7 +1341,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
                       </span>
                     )}
                   </td>
-                  <td>{r.phase || model.cancelled.has(r.id) || !s ? '—' : String(s.duration)}</td>
+                  <td>{r.phase || model.cancelled.has(r.id) || !s ? '—' : decimalText(s.duration)}</td>
                   <td data-testid="gantt-total-float">{marginOf(r, s, 'totalFloat')}</td>
                   <td>{marginOf(r, s, 'freeFloat')}</td>
                   <td data-testid="gantt-critical">{s?.critical ? <strong>{M.YES}</strong> : M.NO}</td>

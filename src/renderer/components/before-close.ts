@@ -13,16 +13,24 @@ interface FlushBridge {
 }
 
 const flushers = new Set<Flusher>();
+/** Ce qui arrête un travail de la personne (enregistrement au micro) : fait seulement quand la fenêtre se ferme pour de bon. */
+const stoppers = new Set<Flusher>();
 let listening = false;
 
 /** Lance toutes les écritures inscrites et attend qu'elles soient terminées (réussies ou non). */
 export async function runBeforeClose(): Promise<void> {
-  await Promise.allSettled([...flushers].map((f) => Promise.resolve().then(f)));
+  await settleAll([...flushers, ...stoppers]);
+}
+/** Les écritures seules : la fenêtre peut encore rester ouverte, rien de ce que fait la personne n'est arrêté. */
+export const runWrites = (): Promise<void> => settleAll([...flushers]);
+
+async function settleAll(all: readonly Flusher[]): Promise<void> {
+  await Promise.allSettled(all.map((f) => Promise.resolve().then(f)));
 }
 
 /** Inscrit une écriture à terminer avant la fermeture ; rend sa fonction de retrait. */
-export function registerBeforeClose(flusher: Flusher): () => void {
-  flushers.add(flusher);
+export function registerBeforeClose(flusher: Flusher, set: Set<Flusher> = flushers): () => void {
+  set.add(flusher);
   if (!listening) {
     const bridge = (globalThis as { projectOsClose?: FlushBridge }).projectOsClose;
     if (bridge?.onFlush) {
@@ -31,9 +39,12 @@ export function registerBeforeClose(flusher: Flusher): () => void {
     }
   }
   return () => {
-    flushers.delete(flusher);
+    set.delete(flusher);
   };
 }
+
+/** Inscrit un arrêt à faire à la fermeture réelle seulement (`runWrites` ne le fait pas) ; rend sa fonction de retrait. */
+export const registerStopOnClose = (stop: Flusher): (() => void) => registerBeforeClose(stop, stoppers);
 
 /** Questions à poser avant de changer d'Espace de travail (enregistrement au micro en cours) ; `false` : la personne reste. */
 const spaceExits = new Set<() => boolean | Promise<boolean>>();

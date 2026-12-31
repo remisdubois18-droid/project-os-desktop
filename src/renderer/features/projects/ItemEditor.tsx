@@ -20,6 +20,8 @@ import { fieldHint } from '../../../core/domain/sample-options';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { clearDependents } from '../../../core/domain/field-rules';
 import { useShownFields } from '../../components/use-shown-fields';
+import { toIsoDate } from '../../../core/domain/dates';
+import { futureDecisionText } from '../../../core/decisions/future-date';
 import { findState, findType, findWorkflow, formSections } from '../../../core/domain/method-model';
 import { referenceChoices } from '../../../core/domain/reference-choices';
 import { evaluateRules } from '../../../core/domain/rules';
@@ -41,6 +43,7 @@ import { ItemSaveBar } from './ItemSaveBar';
 import { saveState } from './item-save-text';
 import { useToast } from '../../components/toast';
 import { ItemHistoryList } from './item-history-list';
+import { PastTextButtons, type OpenSheet } from './PastTextButtons';
 import { describeItemEvent, PROPOSAL_SOURCE_LABELS } from './history-text';
 import { CopyItemView } from './copy';
 import './item-read-only.css';
@@ -67,6 +70,7 @@ import { ItemSchedulingSection } from './ItemSchedulingSection';
 import { ItemRollups } from './ItemRollups';
 import { ItemLinksSection } from './tasks/ItemLinksSection';
 import { ItemTimeSection } from './time/ItemTimeSection';
+import { BookingNotice } from './BookingNotice';
 import { RepeatNotice } from './status-repeat/RepeatNotice';
 import { TimerNotice } from './time/StopTimer';
 import { Sign } from '../../components/icons';
@@ -90,7 +94,7 @@ import { Avatar } from '../../components/Avatar';
 import { overdueIds } from '../../components/overdue';
 import { ItemBlockedBox, ItemLabels, ItemLabelsDialog, ItemStateAdvice, ItemTitleField, LateDays, useItemLabels } from './ItemSheetParts';
 import { isEmpty } from '../../../core/domain/empty';
-import { isWideField } from '../../../core/domain/fields';
+import { isWideField, startValue } from '../../../core/domain/fields';
 import { filledLater } from '../../../core/domain/filled-later';
 import './item-editor-lead.css';
 import './item-sheet.css';
@@ -383,7 +387,7 @@ export function ItemEditor({
     if (item) return item.fields;
     const preset = target.mode === 'create' ? target.preset?.fields ?? {} : {};
     const defaults: Record<string, FieldValue> = {};
-    for (const f of type?.fields ?? []) if (f.defaultValue !== undefined) defaults[f.key] = f.defaultValue as FieldValue;
+    for (const f of type?.fields ?? []) if (f.defaultValue !== undefined) defaults[f.key] = startValue(f) as FieldValue;
     return { ...defaults, ...(preset as Record<string, FieldValue>) };
   }, [item, type, target]);
   // Saisie gardée telle quelle : jamais remplacée sous les doigts de la personne.
@@ -414,6 +418,7 @@ export function ItemEditor({
   // Champs montrés et obligatoires dans la situation du moment (D-595).
   const shown = useShownFields(type?.fields ?? [], currentValues, { title: currentTitle, state: itemState }, item?.id ?? `new:${typeKey}`);
   const ruleCheck = type ? evaluateRules(type, { title: currentTitle, state: itemState, fields: currentValues }) : { errors: [], warnings: [] };
+  const futureDecision = type ? futureDecisionText(method.definition, { typeKey: type.key, state: itemState, fields: currentValues }, toIsoDate(new Date())) : null;
   // Fiche existante : une erreur se lit une fois le champ quitté, pas pendant la frappe (`auto.held`) ; s'y ajoute ce que l'élément
   // enregistré ne respecte déjà pas.
   const ruleErrors = item && type ? evaluateRules(type, { title: item.title, state: item.state, fields: item.fields }).errors : ruleCheck.errors;
@@ -484,7 +489,7 @@ export function ItemEditor({
   const saveAndClose = async () => (engine ? engine.flush() : (await create()) !== null);
   // Fiche existante : seule une saisie que quelque chose empêche d'enregistrer est « à perdre » ; le reste part tout seul. Au verrouillage
   // de l'espace (D-481) : le champ quitté s'enregistre, et ce qui ne peut pas l'être va dans la copie proposée à la réouverture.
-  useDirtyGuard(engine ? () => engine.blocked() : dirty, canSave ? saveAndClose : undefined, 'copy', true);
+  useDirtyGuard(engine ? () => engine.blocked() : dirty, canSave ? saveAndClose : undefined, 'copy', undefined, true);
   // Saisies qu'une section garde jusqu'à son propre bouton (« Dates imposées », commentaire ; planning-11). Ouvertes après la fiche, dans
   // son cadre : celles de l'écran du dessous, ou de la page à côté, n'en font pas partie.
   const openedAt = useRef(0);
@@ -863,6 +868,8 @@ export function ItemEditor({
 
   // Champs et gestes d'écriture inactifs : projet en lecture, ou élément supprimé (rien ne s'y enregistre).
   const writable = !readOnly && !item?.deletedAt;
+  // Un texte repris de l'Historique (D-1362) passe par la fiche : elle l'enregistre comme une frappe.
+  const sheetTexts: OpenSheet = { textOf: (key) => (typeof currentValues[key] === 'string' ? (currentValues[key] as string) : ''), isUnsaved: (key) => auto.unsaved.has(`fields.${key}`), take: (key, text) => change(`fields.${key}`, text, type.fields.find((f) => f.key === key) ?? null) };
 
   /** Sections à demander avant de sortir ; « Enregistrer et fermer » s'il y a quelque chose que ce bouton enregistre. */
   const waiting = confirmExit ? sectionDrafts() : [];
@@ -1054,7 +1061,7 @@ export function ItemEditor({
           )}
           {/* D-386 (FUN-N28) : projet clôturé ou archivé, champs figés ; les gestes de lecture (aide, pièces, liens) restent actifs. */}
           <fieldset className="item-read-only-frame" disabled={!writable}>
-          {(looseRules.length > 0 || ruleCheck.warnings.length > 0) && (
+          {(looseRules.length > 0 || ruleCheck.warnings.length > 0 || futureDecision) && (
             <div className="rule-panel" role="status" aria-live="polite">
               {looseRules.map((e) => (
                 <div key={e.path} className="rule rule-error">
@@ -1066,6 +1073,11 @@ export function ItemEditor({
                   <strong>À vérifier :</strong> {w.message}
                 </div>
               ))}
+              {futureDecision && (
+                <div className="rule rule-warning" data-testid="future-decision">
+                  <strong>À vérifier :</strong> {futureDecision}
+                </div>
+              )}
             </div>
           )}
           {/* NOV-10 point 3, ERG-03 (audit du 21/12) : responsable et échéance en tête (rôles de la méthode) ; puis les autres informations courtes. */}
@@ -1136,7 +1148,7 @@ export function ItemEditor({
               <h3>Historique</h3>
               {history.error && <ReadFailed what="l’historique de l’élément" error={history.error} onRetry={history.reload} stale={!!history.data} testId="historique-non-lu" />}
               {/* ACC-N08 (lot G4) : liste qui défile, atteignable au clavier pour être lue en entier. */}
-              <ItemHistoryList events={history.data ?? []} describe={(ev) => describeItemEvent(ev, type, method, type.key, itemsById)} />
+              <ItemHistoryList events={history.data ?? []} describe={(ev) => describeItemEvent(ev, type, method, type.key, itemsById)} actions={writable ? (ev) => <PastTextButtons ev={ev} type={type} sheet={sheetTexts} /> : undefined} />
             </section>
             <ItemDoneSection item={item} def={method.definition} projectId={projectId} />
             <ItemArchiveSection
@@ -1226,6 +1238,7 @@ export function ItemEditor({
       <ConfirmDialog request={{ title: 'Supprimer cet élément ?', message: removing, confirmLabel: 'Supprimer l’élément', cancelLabel: 'Garder l’élément' }} onConfirm={() => void remove()} onCancel={() => setRemoving(null)}>
         <TimerNotice scope={{ itemIds: [item.id] }} once="l’élément supprimé" />
         <RepeatNotice projectId={projectId} itemIds={[item.id]} />
+        <BookingNotice projectId={projectId} itemIds={[item.id]} />
       </ConfirmDialog>
     )}
     {confirmExit && (

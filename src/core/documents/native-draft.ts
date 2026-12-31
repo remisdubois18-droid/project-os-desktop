@@ -61,7 +61,7 @@ export function contentOf(b: NativeBlock): string {
     case 'text':
       return JSON.stringify([b.kind, b.text, b.role ?? '', b.depth ?? 0, b.links.length ? [] : flowSpans(b.spans).map((s) => [s.kind, s.text, s.plus ?? [], s.href ?? '', s.color ?? '', s.fill ?? '', ...(s.size ? [s.size] : [])]), b.align ?? '']);
     case 'table':
-      return JSON.stringify([b.kind, b.columns, b.rows.map((r) => r.cells), ...(b.look && Object.keys(b.look).length ? [b.look.fill ?? '', b.look.lines ?? '', !!b.look.plain, b.look.widths ?? []] : [])]);
+      return JSON.stringify([b.kind, b.columns, b.rows.map((r) => r.cells), ...(b.look && Object.keys(b.look).length ? [b.look.fill ?? '', b.look.lines ?? '', !!b.look.plain, b.look.widths ?? [], ...(b.look.even ? [true] : [])] : [])]);
     case 'divider':
       return JSON.stringify([b.kind, !!b.page]);
     case 'image':

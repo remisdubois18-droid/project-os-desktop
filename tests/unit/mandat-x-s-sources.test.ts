@@ -46,7 +46,7 @@ describe('X-S — sources de la famille « Documents »', () => {
 
   it('famille ajoutée en fin, poids du texte d’une version égal à celui d’une note', () => {
     // D-322 : les pièces jointes (`file`) sont ajoutées après, en fin elles aussi.
-    expect(SEARCH_KINDS).toEqual(['project', 'card', 'meeting', 'comment', 'case', 'document', 'file', 'supplier', 'thing', 'runsheet', 'spoken']);
+    expect(SEARCH_KINDS).toEqual(['project', 'card', 'meeting', 'comment', 'case', 'document', 'file', 'supplier', 'thing', 'runsheet', 'spoken', 'booking', 'form', 'reminder', 'model']);
     expect(FIELD_WEIGHT.content).toBe(10);
     expect(FIELD_WEIGHT.content).toBe(FIELD_WEIGHT.note);
   });

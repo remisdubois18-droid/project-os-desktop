@@ -6,13 +6,13 @@ import { createWorkCalendar } from '../../src/core/domain/workdays';
 
 (globalThis as unknown as { window: object }).window = {};
 
-const { NO_REPEAT, RepeatFields, repeatToSend } = await import('../../src/renderer/features/meetings/RepeatFields');
+const { NO_REPEAT, RepeatFields, repeatToSend, withNumbers } = await import('../../src/renderer/features/meetings/RepeatFields');
 const { HoursFields } = await import('../../src/renderer/features/meetings/BeforeSession');
 
 const calendar = createWorkCalendar({ weekdays: [1, 2, 3, 4, 5], closed: [{ from: '2027-02-10', to: '2027-02-10' }] });
 const read = { calendar, failed: false };
 const render = (rhythm: string, date: string, workdays: { calendar: typeof calendar | null; failed: boolean } = read, count = '6') =>
-  renderToStaticMarkup(h(RepeatFields, { idPrefix: 'essai', date, choice: { ...NO_REPEAT, rhythm, count }, onChange: () => {}, workdays }));
+  renderToStaticMarkup(h(RepeatFields, { idPrefix: 'essai', title: 'Réunion', date, choice: { ...NO_REPEAT, rhythm, count }, onChange: () => {}, workdays }));
 const summary = (html: string) => /data-repeat-summary="true">(.*?)<\/p>/s.exec(html)?.[1];
 
 describe('« Chaque jour de travail »', () => {
@@ -48,13 +48,13 @@ describe('autres rythmes', () => {
     const choice = { ...NO_REPEAT, rhythm: 'week-1', count: '3', offDays: 'next' as const };
     expect(repeatToSend(choice, '2027-02-03', null, calendar)).toEqual({ unit: 'week', interval: 1, count: 3, offDays: 'next' });
     expect(repeatToSend(choice, '2027-02-04', null, calendar)).toEqual({ unit: 'week', interval: 1, count: 3 });
-    const html = renderToStaticMarkup(h(RepeatFields, { idPrefix: 'essai', date: '2027-02-03', choice, onChange: () => {}, workdays: read }));
+    const html = renderToStaticMarkup(h(RepeatFields, { idPrefix: 'essai', title: 'Réunion', date: '2027-02-03', choice, onChange: () => {}, workdays: read }));
     expect(summary(html)).toBe('3 réunions, du 03/02/2027 au 17/02/2027.');
   });
   it('« Ne pas créer » qui ne laisse rien le dit, et le choix reste affiché', () => {
     const choice = { ...NO_REPEAT, rhythm: 'week-1', count: '3', offDays: 'skip' as const };
     expect(repeatToSend(choice, '2027-02-06', null, calendar)).toBeUndefined();
-    const html = renderToStaticMarkup(h(RepeatFields, { idPrefix: 'essai', date: '2027-02-06', choice, onChange: () => {}, workdays: read }));
+    const html = renderToStaticMarkup(h(RepeatFields, { idPrefix: 'essai', title: 'Réunion', date: '2027-02-06', choice, onChange: () => {}, workdays: read }));
     expect(summary(html)).toContain('aucune ne serait créée');
     expect(html).toContain('Ne pas créer la réunion');
   });
@@ -69,7 +69,7 @@ it('reunions-16 : heure de fin et fin de la série ont chacune leur identifiant 
       Fragment,
       null,
       h(HoursFields, { idPrefix: 'essai', start: '10:00', end: '11:00', onStart: () => {}, onEnd: () => {}, problem: null }),
-      h(RepeatFields, { idPrefix: 'essai', date: '2027-02-04', choice: { ...NO_REPEAT, rhythm: 'week-1' }, onChange: () => {}, workdays: read }),
+      h(RepeatFields, { idPrefix: 'essai', title: 'Réunion', date: '2027-02-04', choice: { ...NO_REPEAT, rhythm: 'week-1' }, onChange: () => {}, workdays: read }),
     ),
   );
   const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]!);
@@ -77,4 +77,20 @@ it('reunions-16 : heure de fin et fin de la série ont chacune leur identifiant 
   expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
   const target = /<label for="([^"]+)">Fin de la série<\/label>/.exec(html)![1]!;
   expect(html).toContain(`<select id="${target}"`);
+});
+
+describe('numéro du titre (D-1407)', () => {
+  const read = { calendar: null, failed: false };
+  const html = (title: string, rhythm = 'week-1') => renderToStaticMarkup(h(RepeatFields, { idPrefix: 'essai', title, date: '2027-02-04', choice: { ...NO_REPEAT, rhythm }, onChange: () => {}, workdays: read }));
+  it('la case n’apparaît que pour une réunion répétée dont le titre porte un numéro, et montre le titre suivant', () => {
+    expect(html('Réunion de chantier n°1')).toContain('« Réunion de chantier n°2 »');
+    expect(html('Réunion de chantier n°1', '')).not.toContain('Numéroter');
+    expect(html('Bilan 2027')).not.toContain('Numéroter');
+  });
+  it('rien n’est envoyé si la case est décochée ou si le titre n’a pas de numéro', () => {
+    const repeat = { unit: 'week' as const, interval: 1, count: 3 };
+    expect(withNumbers(repeat, NO_REPEAT, 'Point n°1')).toEqual({ ...repeat, numbered: true });
+    expect(withNumbers(repeat, { ...NO_REPEAT, numbered: false }, 'Lot n°1')).toBe(repeat);
+    expect(withNumbers(repeat, NO_REPEAT, 'Point')).toBe(repeat);
+  });
 });

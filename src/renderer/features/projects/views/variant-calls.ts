@@ -3,9 +3,10 @@
  * vers le projet.
  */
 import type { Item, Link } from '../../../../core/contracts/entities';
+import type { DayHalves } from '../../../../core/domain/day-halves';
 import { effectiveTiming } from '../../../../core/domain/link-timing';
 import type { VariantContent } from '../../../../core/whatif/model';
-import { addLink, overlayLinks, removeLink, setDates, setTiming } from '../../../../core/whatif/variant';
+import { addLink, overlayLinks, removeLink, setDates, setHalves, setTiming } from '../../../../core/whatif/variant';
 import type { Atomic, GanttCall } from '../gantt/gantt-write';
 
 export const ONLY_DATES = 'une variante essaie des dates et des dépendances seulement ; pour le reste, revenez au planning du projet.';
@@ -64,6 +65,13 @@ export function variantCalls(projectId: string, store: VariantDeskStore): Pick<P
       const real = item(p.id);
       if (Object.keys(p.fields).some((key) => !store.isDate(real, key))) refuse(ONLY_DATES);
       await commit(setDates(store.content, real, p.fields as Record<string, string | null>));
+      store.bump(p.id);
+      return store.shown(real);
+    },
+    'items.setScheduling': async (p: { id: string; halves: DayHalves }) => {
+      if (Object.keys(p).some((key) => key !== 'id' && key !== 'halves')) refuse(ONLY_DATES);
+      const real = item(p.id);
+      await commit(setHalves(store.content, real, p.halves));
       store.bump(p.id);
       return store.shown(real);
     },

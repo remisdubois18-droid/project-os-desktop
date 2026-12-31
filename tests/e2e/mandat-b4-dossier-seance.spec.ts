@@ -234,7 +234,7 @@ test('mandat-b4 : dossier de séance depuis le point d’avancement et la réuni
 
   // Proposition faite pendant la projection, par la boîte « Proposer… » de la Tenue (retouche de la coordination à l'intégration,
   // relecture B-4 R1 option (a)) : la pièce et la diapositive projetées sont transmises et gardées.
-  await r2.locator('li.meetings-point').nth(0).getByRole('button', { name: /Proposer une action ou une décision/ }).click();
+  await r2.locator('li.meetings-point').nth(0).getByRole('button', { name: /^Proposer une action/ }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Nature de l’élément proposé').selectOption('action');
   await dialog.getByLabel('Intitulé').fill('Faire le test hors ligne');

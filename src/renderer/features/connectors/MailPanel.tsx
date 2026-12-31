@@ -238,6 +238,7 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
   usePendingRefresh(login?.state ?? 'connected', onChanged);
   const [test, setTest] = useState<ConnectorRemoteTest | null>(null);
   const [listing, setListing] = useState<MailListing | null>(null);
+  const [withText, setWithText] = useState(true);
   const [to, setTo] = useState('');
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
@@ -382,6 +383,11 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
               {notice}
             </p>
           )}
+          {listing && listing.messages.length > 0 && !!actionTypes[0]?.roles?.description && (
+            <label className="checkbox-row small">
+              <input type="checkbox" checked={withText} onChange={(e) => setWithText(e.target.checked)} /> Reprendre le texte du courriel dans la description de l’action proposée
+            </label>
+          )}
           {listing && (
             <table className="table connectors-rows" aria-label={`Messages de « ${listing.mailbox} »`}>
               <thead>
@@ -412,7 +418,7 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
                           disabled={busy || !actionTypes.length}
                           onClick={() =>
                             void run(async () => {
-                              await call('connectors.mailPropose', { id: a.id, key: m.key, targetTypeKey: actionTypes[0]!.key });
+                              await call('connectors.mailPropose', { id: a.id, key: m.key, targetTypeKey: actionTypes[0]!.key, withText });
                               setNotice(`« ${m.subject || '(sans objet)'} » proposé comme ${actionTypes[0]!.label.toLowerCase()} : à valider dans la rubrique « Propositions » du projet.`);
                               setListing(await call('connectors.mailMessages', { id: a.id }));
                             })

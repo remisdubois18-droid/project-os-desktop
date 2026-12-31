@@ -5,7 +5,7 @@
 import { advisedDays } from '../domain/state-stay';
 import type { FieldValue } from '../contracts/entities';
 import type { FieldDef, FieldType, MethodDefinition, RoleKey, RollupDef, StateCategory, TransitionEffect, ViewDef, ViewKind, WorkflowStateDef } from '../contracts/method';
-import { displayValue } from '../domain/fields';
+import { displayValue, startsToday } from '../domain/fields';
 import { plural } from '../domain/text';
 import { FORMAT_LABELS } from '../domain/number-format';
 import { rollupWords } from '../domain/rollups';
@@ -97,7 +97,8 @@ export function fieldDetails(f: FieldDef, def: MethodDefinition, siblings: Field
   if (f.min !== undefined) parts.push(`minimum ${f.min}`);
   if (f.max !== undefined) parts.push(`maximum ${f.max}`);
   if (f.refType) parts.push(`référence vers ${def.objectTypes.find((t) => t.key === f.refType)?.label ?? f.refType}`);
-  if (f.defaultValue !== undefined && f.defaultValue !== null) parts.push(`par défaut : ${displayValue(f, f.defaultValue as never)}`);
+  if (startsToday(f)) parts.push('par défaut : le jour de la création');
+  else if (f.defaultValue !== undefined && f.defaultValue !== null) parts.push(`par défaut : ${displayValue(f, f.defaultValue as never)}`);
   if (f.description) parts.push(f.description);
   return parts.join(' ; ');
 }

@@ -34,6 +34,7 @@ import { AlertList } from './AlertList';
 import { AssistantExcerpt, RequiredFields, useRequiredAnswers } from './proposal-parts';
 import { publishStatusReached } from './status-repeat/status-events';
 import { isLinkField, linkedIds } from '../../../core/domain/link-fields';
+import './proposals.css';
 
 /**
  * Ce qu'il faut savoir du projet pour montrer et valider une proposition : l'onglet « Propositions » passe le contexte du
@@ -67,6 +68,19 @@ function fieldText(ctx: ProposalScope, def: FieldDef | undefined, v: FieldValue 
       .join(', ');
   }
   return displayValue(def, v) || '(vide)';
+}
+
+/** Texte long (celui d'un courriel, D-1398) : son début, le reste à la demande. */
+const LONG_VALUE = 300;
+function Value({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  if (text.length <= LONG_VALUE) return <>{text}</>;
+  return (
+    <details className="proposal-long" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>{open ? <span className="proposal-long-act">Replier le texte</span> : <>{text.slice(0, 160).trimEnd()}… <span className="proposal-long-act">Tout lire</span></>}</summary>
+      <p>{text}</p>
+    </details>
+  );
 }
 
 function Details({ p, ctx, target }: { p: Proposal; ctx: ProposalScope; target: Item | undefined }) {
@@ -134,7 +148,7 @@ function Details({ p, ctx, target }: { p: Proposal; ctx: ProposalScope; target: 
         <ul className="small">
           {fields.map(([k, v]) => (
             <li key={k}>
-              {label(k)} : {fieldText(ctx, def(k), v)}
+              {label(k)} : <Value text={fieldText(ctx, def(k), v)} />
             </li>
           ))}
         </ul>

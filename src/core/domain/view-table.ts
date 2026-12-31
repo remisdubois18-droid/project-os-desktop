@@ -11,6 +11,7 @@ import { shownField } from './amount-fields';
 import { displayValue, exactNumber, exactValue, itemNames, linkedText, type ItemNames } from './fields';
 import { findType, findWorkflow, stateCategory } from './method-model';
 import { chosenColumns } from './list-display';
+import { isIsoDate } from './dates';
 import { sortsOf, type ColumnSort } from './list-levels';
 import { isRollupColumn } from './rollups';
 import { roleCellText, roleColumnKeys, roleColumnLabel } from './view-role-columns';
@@ -47,11 +48,16 @@ export interface ViewTableColumn {
   description?: string;
 }
 
+/** Valeur d'une case, pour un tableur (D-1402) : un nombre s'additionne, une date `AAAA-MM-JJ` se trie. */
+export type ViewCellValue = { kind: 'number'; value: number } | { kind: 'date'; value: string };
+
 export interface ViewTableRow {
   itemId: string;
   ref: string;
   /** Textes des cellules, dans l'ordre des colonnes. */
   cells: string[];
+  /** Fichier de tableur : à la même place, la valeur d'une case qui est un nombre ou une date ; `null` : un texte. */
+  values?: (ViewCellValue | null)[];
 }
 
 export interface ViewTable {
@@ -197,6 +203,23 @@ export function exactCellText(def: MethodDefinition, item: Item, key: string, ce
   return field?.type === 'number' ? exactValue(field, item.fields[key]) : viewCellText(def, item, key, cells, names);
 }
 
+const FRENCH_DATE = /^(\d{2})\/(\d{2})\/(\d{4})$/;
+const asDate = (value: unknown): ViewCellValue | null => (isIsoDate(value) ? { kind: 'date', value } : null);
+const asNumber = (value: unknown): ViewCellValue | null => (typeof value === 'number' && Number.isFinite(value) ? { kind: 'number', value } : null);
+
+/** Valeur d'une case de tableur, `text` étant ce qu'elle montre ; jamais devinée : un titre « 12 » ou « 01/02/2026 » reste un texte. */
+function exactCell(def: MethodDefinition, item: Item, key: string, cells: ModuleColumnValues | null | undefined, text: string): ViewCellValue | null {
+  if (roleColumnLabel(key)) return asDate(text.replace(FRENCH_DATE, '$3-$2-$1'));
+  if (isModuleColumn(key)) {
+    // Une colonne calculée est un nombre ou une date si c'est bien ce qu'elle montre, et pas seulement son rang de tri.
+    const sort = cells?.[key]?.[item.id]?.sort;
+    if (typeof sort === 'number') return text === exactNumber(sort) ? asNumber(sort) : null;
+    return typeof sort === 'string' && text.replace(FRENCH_DATE, '$3-$2-$1') === sort ? asDate(sort) : null;
+  }
+  const field = fieldAt(def, item, key);
+  return field?.type === 'number' ? asNumber(item.fields[key]) : field?.type === 'date' ? asDate(item.fields[key]) : null;
+}
+
 export interface ViewTableExport {
   /** Ordre des lignes à l'écran (regroupement). */
   arrange?: (rows: Item[]) => Item[];
@@ -214,6 +237,9 @@ export function viewTable(def: MethodDefinition, view: ViewDef, items: readonly 
   const text = exact ? exactCellText : viewCellText;
   return {
     columns: keys.map((k) => viewColumn(def, view, k)),
-    rows: arrange(viewRows(def, view, items, options, cells, names)).map((i) => ({ itemId: i.id, ref: i.ref, cells: keys.map((k) => roleCellText(def, i, k, spans) ?? text(def, i, k, cells, names)) })),
+    rows: arrange(viewRows(def, view, items, options, cells, names)).map((i) => {
+      const shown = keys.map((k) => roleCellText(def, i, k, spans) ?? text(def, i, k, cells, names));
+      return { itemId: i.id, ref: i.ref, cells: shown, ...(exact ? { values: keys.map((k, at) => exactCell(def, i, k, cells, shown[at]!)) } : {}) };
+    }),
   };
 }

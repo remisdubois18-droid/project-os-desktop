@@ -40,8 +40,12 @@ import {
 import { computeCockpit, type CockpitEntry, type TypeProgress } from '../domain/cockpit';
 import { decideCreation, decideTransition } from '../domain/item-decisions';
 import { findType, findWorkflow } from '../domain/method-model';
+import { holidayDates } from '../domain/public-holidays';
+import { dueKey } from '../domain/work-due';
+import { createWorkCalendar, workdayFrom } from '../domain/workdays';
 import { interpretMethod, type MethodModel, type PointModel } from '../domain/method-reader';
 import { applyFormulas } from '../domain/expressions';
+import { readsLinked } from '../domain/conditions';
 import { initialFieldValues } from '../domain/fields';
 import { deliverableObligations, effectivePoint, meetingObligations, resolveRules, type Checkpoint } from '../domain/obligations';
 import { transitionOptions } from '../domain/workflow';
@@ -76,6 +80,9 @@ export interface TrialProject {
   next: number;
 }
 
+/** L'essai n'a pas d'espace de travail : une échéance y attend un jour du lundi au vendredi, hors jours fériés (D-1424). */
+const USUAL_DAYS = createWorkCalendar({ weekdays: [1, 2, 3, 4, 5], holidays: holidayDates });
+
 export function newTrialProject(def: MethodDefinition): TrialProject {
   return { def, cards: [], counters: {}, columns: {}, placements: {}, next: 1 };
 }
@@ -84,12 +91,7 @@ export type TrialFailure = { ok: false; message: string; issues?: Issue[]; reaso
 
 /** Vrai si l'une des conditions (à tous les niveaux) porte sur les objets liés, que l'essai ne peut pas juger. */
 function hasLinked(conditions: readonly Condition[] | undefined): boolean {
-  return (conditions ?? []).some((c) => {
-    if (c.op === 'linked') return true;
-    if (c.op === 'all' || c.op === 'any') return hasLinked(c.conditions);
-    if (c.op === 'not') return hasLinked([c.condition]);
-    return false;
-  });
+  return (conditions ?? []).some(readsLinked);
 }
 
 function linkedOnTransition(workflow: WorkflowDef, type: ObjectTypeDef, from: string | null, to: string): boolean {
@@ -164,7 +166,7 @@ export function moveTrialCard(
   const workflow = type ? findWorkflow(p.def, type.key) : undefined;
   if (!type || !workflow) return refused('Ce type d’élément n’a pas de statuts : une carte se place dans une colonne.');
   const linkedNotTried = linkedOnTransition(workflow, type, card.state, to);
-  const decision = decideTransition({ workflow, type, item: card, to, comment: opts.comment, derogation: opts.derogation, fields: opts.fields, today: opts.today ?? TRIAL_TODAY, me: opts.me ?? 'Vous' });
+  const decision = decideTransition({ workflow, type, item: card, to, comment: opts.comment, derogation: opts.derogation, fields: opts.fields, today: opts.today ?? TRIAL_TODAY, me: opts.me ?? 'Vous', due: { key: dueKey(p.def, type.key), on: (day) => workdayFrom(USUAL_DAYS, day) } });
   if (!decision.allowed) return { ok: false, message: decision.message, reasons: decision.reasons, derogable: decision.derogable, linkedNotTried };
   const moved: TrialCard = { ...card, state: to, fields: decision.values ?? card.fields };
   return {

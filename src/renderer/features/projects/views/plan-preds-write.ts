@@ -3,6 +3,7 @@
  * changés, ajoutés, et suivantes repoussées), par les appels que la vue donne : dans une variante, rien ne part vers le projet.
  */
 import type { Item } from '../../../../core/contracts/entities';
+import type { DayHalves } from '../../../../core/domain/day-halves';
 import { effectiveTiming } from '../../../../core/domain/link-timing';
 import { stateCategory } from '../../../../core/domain/method-model';
 import * as M from '../gantt/gantt-messages';
@@ -33,7 +34,7 @@ export interface PlanPredsInput {
   refOf: (id: string) => string;
   canEditRow: (id: string) => boolean;
   rightNote: (id: string) => string | null;
-  freshSpan: (id: string) => { start: string; end: string } | null;
+  freshSpan: (id: string) => { start: string; end: string; halves?: DayHalves | undefined } | null;
   shiftCtx: () => ShiftContext;
 }
 
@@ -105,6 +106,9 @@ export function planPreds(a: PlanPredsInput, id: string, text: string): PredsGes
   return { change, shift, said: parsed.links.length === 0 && rest ? `${done} ${keptSentence(rest)}` : done };
 }
 
+/** Tâches que la saisie repousse : au-delà d'un grand geste, la personne le confirme (D-1366). */
+export const pushedBy = (g: PredsGesture): number => (g.shift.ok ? g.shift.writes.length : 0);
+
 /** Écrit le tout, ou rien : un lien que le service refuse (une boucle posée d'ailleurs) laisse la ligne comme elle était. Un seul « Annuler ». */
 export async function writePreds(atomic: Atomic<GanttCall>, a: { projectId: string; succ: string; gesture: PredsGesture; onSaved: (item: Item) => void }): Promise<Outcome<{ text: string; undo: GanttUndo }>> {
   const { projectId, succ } = a;
@@ -130,7 +134,7 @@ export async function writePreds(atomic: Atomic<GanttCall>, a: { projectId: stri
         links.push({ kind: 'link-created', linkId, pair: { projectId, pred, succ } });
       }
       const steps: DatesUndo[] = [];
-      for (const w of writes) steps.push(must(await writeDates(call, w.item, w.fields, w.before, (i) => saved.push(i))));
+      for (const w of writes) steps.push(must(await writeDates(call, w.item, w.fields, w.before, (i) => saved.push(i), w.halves)));
       return { links, steps };
     });
     for (const i of saved) a.onSaved(i);

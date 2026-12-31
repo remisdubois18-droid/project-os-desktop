@@ -16,8 +16,9 @@
  * - dépendances en boucle : refus (règle de GANTT-LIENS) ; jours de l'équipe non lus : aucun repoussement ;
  * - les jalons d'étape (`phases.overview`) ne sont pas des éléments : jamais déplacés (question 3 au propriétaire).
  */
+import type { DayHalves } from '../domain/day-halves';
 import { shifted } from '../domain/link-timing';
-import { planSuccessorShift, SHIFT_MAX, type KeptReason, type ShiftLink, type ShiftTask } from '../domain/successor-shift';
+import { planSuccessorShift, SHIFT_MAX, type KeptReason, type MovedTask, type ShiftLink, type ShiftTask } from '../domain/successor-shift';
 import type { FieldValue } from '../contracts/entities';
 import { countWorkdays, type WorkCalendar } from '../domain/workdays';
 import type { ChangeStatus, ImpactValue } from './impacts';
@@ -54,6 +55,8 @@ export interface ReportStep {
   mention: string | null;
   /** Élément concerné par la demande (sinon : successeur repoussé). */
   direct: boolean;
+  /** Ses demi-journées après le report (D-1368) ; absent : aucune à changer. */
+  halves?: DayHalves | undefined;
 }
 
 export type ReportRefusal = 'not_approved' | 'unset' | 'unrated' | 'zero' | 'negative' | 'not_integer' | 'no_affected';
@@ -84,10 +87,10 @@ export function reportDays(approved: boolean, delay: ImpactValue): { ok: true; d
  * Dates d'un élément concerné repoussé de `n` jours de travail de `cal` (jalon : d'un bloc, à sa date) ; `null` hors de 2000 à 2999. Le décalage est
  * `shifted` (`link-timing.ts`, aide commune, CH-12, BAO-15 demande 5) ; seule la remise en ordre de deux dates inversées est ici.
  */
-function pushed(cal: WorkCalendar, t: ShiftTask & { start: string; end: string }, n: number): { start: string; end: string } | null {
+function pushed(cal: WorkCalendar, t: ShiftTask & { start: string; end: string }, n: number): { start: string; end: string; halves?: DayHalves } | null {
   const [s, e] = t.start <= t.end ? [t.start, t.end] : [t.end, t.start];
-  const next = shifted(cal, { start: s, end: e, milestone: t.milestone }, n);
-  return next === null ? null : { start: next.start, end: next.end };
+  const next = shifted(cal, { start: s, end: e, milestone: t.milestone, halves: t.halves }, n);
+  return next === null ? null : { start: next.start, end: next.end, ...(next.halves ? { halves: next.halves } : {}) };
 }
 
 const dated = (t: ShiftTask): t is ShiftTask & { start: string; end: string } => typeof t.start === 'string' && typeof t.end === 'string';
@@ -115,7 +118,7 @@ export function planChangeReport(a: ReportInput): ReportPlan {
   };
 
   // 1. Les éléments concernés, chacun de n jours de travail de son calendrier.
-  const moved: { id: string; start: string; end: string }[] = [];
+  const moved: MovedTask[] = [];
   for (const id of affected) {
     const t = byId.get(id);
     if (!t) {
@@ -136,7 +139,7 @@ export function planChangeReport(a: ReportInput): ReportPlan {
       continue;
     }
     moved.push({ id, ...next });
-    take({ id, days: n.days, start: next.start, end: next.end, mention: t.mention ?? null, direct: true });
+    take({ id, days: n.days, ...next, mention: t.mention ?? null, direct: true });
   }
 
   // 2. Leurs successeurs : le plan de GANTT-LIENS, en boucle sur chaque élément concerné repoussé ; le plus grand repoussement l'emporte.

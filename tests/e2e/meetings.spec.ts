@@ -129,7 +129,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await previous.click();
   await previous.click();
   await expect(point1).toBeVisible();
-  await point1.getByRole('button', { name: /Proposer une action ou une décision/ }).click();
+  await point1.getByRole('button', { name: /^Proposer une action/ }).click();
   await dialog.getByLabel('Nature de l’élément proposé').selectOption('action');
   await dialog.getByLabel('Intitulé').fill('Recenser les besoins');
   await expect(dialog.locator('[data-alert="duplicate_item"]')).toContainText('A-1');
@@ -144,7 +144,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
 
   await next.click();
   await expect(point2).toBeVisible();
-  await point2.getByRole('button', { name: /Proposer une action ou une décision/ }).click();
+  await point2.getByRole('button', { name: /^Proposer une action/ }).click();
   await dialog.getByLabel('Nature de l’élément proposé').selectOption('decision');
   await dialog.getByLabel('Intitulé').fill('Héberger l’intranet en interne');
   await dialog.getByRole('button', { name: 'Enregistrer la proposition' }).click();
@@ -323,7 +323,7 @@ test('réunion : alertes, correction publiée, reprise après fermeture, réunio
   // Deux propositions proches : « doublon possible », jamais un conflit affirmé.
   const point = r1.locator('li.meetings-point').first();
   for (const title of ['Rédiger le cahier des charges', 'Rédiger un cahier des charges']) {
-    await point.getByRole('button', { name: /Proposer une action ou une décision/ }).click();
+    await point.getByRole('button', { name: /^Proposer une action/ }).click();
     await dialog.getByLabel('Intitulé').fill(title);
     await dialog.getByRole('button', { name: 'Enregistrer la proposition' }).click();
     await expect(dialog).toBeHidden();

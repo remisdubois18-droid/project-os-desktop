@@ -12,6 +12,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { startSimulatedMail, type SimulatedMail } from '../helpers/simulated/mail-server';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
+import { MAIL_TEXT_CUT, MAIL_TEXT_MISSING } from '../../src/core/documents/dropped';
 import { createServer, type AddressInfo } from 'node:net';
 import { IMAP_MAX_RESPONSE_BYTES, MAIL_MAX_BYTES, imapClientOptions, imapList, imapProbe, smtpProbe } from '../../src/backend/modules/connectors/mail-wire';
 
@@ -155,6 +156,77 @@ describe('messagerie IMAP/SMTP', () => {
     await app.call('proposals.accept', { id: r.proposalId });
     expect((await app.call('items.list', { projectId })).map((i) => i.title)).toEqual(['Relance du prestataire']);
     expect(mail.imapLog.filter((l) => MODIFYING.test(l))).toEqual([]);
+  });
+
+  const descriptionField = async () => (await app.call('projects.get', { id: projectId })).method.definition.objectTypes.find((t) => t.key === 'action')!.roles!.description!;
+
+  it('D-1398 : texte du courriel repris dans la description, décodé, sans que rien ne soit téléchargé des pièces ni modifié dans la boîte', async () => {
+    const field = await descriptionField();
+    const a = await account();
+    const proposed = async (key: string, withText?: boolean) => {
+      const r = await app.call('connectors.mailPropose', { id: a.id, key, targetTypeKey: 'action', ...(withText === undefined ? {} : { withText }) });
+      return (await app.call('proposals.list', { projectId, status: ['pending'] })).find((x) => x.id === r.proposalId)!.payload;
+    };
+    const quoted = await proposed('7/12', true);
+    expect(quoted).toMatchObject({ title: 'Décision du comité', fields: { [field]: 'Courriel de Béatrice <beatrice@exemple.test>, envoyé le 29/09/2026\nObjet : Décision du comité\n\nLe comité retient l’option B pour le budget révisé. Fin.' } });
+    // Sans la case : le titre seul, comme avant.
+    expect((await proposed('7/11')).fields).not.toHaveProperty(field);
+    expect((await proposed('7/13', true)).fields[field]).toContain('Réunion ');
+    expect(mail.imapLog.filter((l) => MODIFYING.test(l))).toEqual([]);
+    expect(mail.imapLog.filter((l) => /BODY\.PEEK\[\]/.test(l))).toHaveLength(2);
+  });
+
+  it('D-1398 : message sans texte, ou lien caché sous un autre texte : la proposition reste lisible', async () => {
+    mail.inbox.push(
+      { uid: 20, headers: 'From: alice@exemple.test\r\nSubject: Vide\r\nContent-Type: text/plain; charset=utf-8', body: '  \r\n' },
+      { uid: 21, headers: 'From: alice@exemple.test\r\nSubject: Lien\r\nContent-Type: text/plain; charset=utf-8', body: 'Voir [https://sur.exemple](https://autre.exemple)\r\n' },
+      { uid: 22, headers: 'From: alice@exemple.test\r\nSubject: Long\r\nContent-Type: text/plain; charset=utf-8', body: `${'mot '.repeat(150_000)}\r\n` },
+    );
+    const field = await descriptionField();
+    const a = await account();
+    const text = async (key: string) => {
+      const r = await app.call('connectors.mailPropose', { id: a.id, key, targetTypeKey: 'action', withText: true });
+      return (await app.call('proposals.list', { projectId, status: ['pending'] })).find((x) => x.id === r.proposalId)!.payload.fields?.[field] as string | undefined;
+    };
+    expect(await text('7/20')).toBeUndefined();
+    expect(await text('7/21')).toContain('Voir [https://sur.exemple] (https://autre.exemple)');
+    const long = (await text('7/22'))!;
+    expect(long.endsWith(MAIL_TEXT_CUT)).toBe(true);
+    expect(long.length).toBeLessThan(21_000);
+  });
+
+  it('D-1398 : texte incomplet ou introuvable dans le début du message : c’est dit, sans montrer le contenu d’une image', async () => {
+    const image = 'iVBORw0KGgo'.repeat(60_000);
+    const page = (body: string) => ({ headers: 'From: alice@exemple.test\r\nSubject: Page\r\nContent-Type: text/html; charset=utf-8', body });
+    const mixed = (...parts: string[]) => ({ headers: 'From: alice@exemple.test\r\nSubject: Mixte\r\nContent-Type: multipart/mixed; boundary="b"', body: `${parts.map((p) => `--b\r\n${p}\r\n`).join('')}--b--\r\n` });
+    const note = (body: string) => `Content-Type: text/plain; charset=utf-8\r\n\r\n${body}`;
+    const file = (body: string) => `Content-Type: application/pdf\r\nContent-Disposition: attachment; filename="plan.pdf"\r\nContent-Transfer-Encoding: base64\r\n\r\n${body}`;
+    mail.inbox.push(
+      { uid: 30, ...page(`<p>Avant l’image.</p><img alt="a<b" src="data:image/png;base64,${image}"><p>Après.</p>`) },
+      { uid: 31, ...mixed(file(image), note('Texte après la pièce.')) },
+      { uid: 32, ...mixed(note('Début.'), file('QUJD'), note('Suite.')) },
+      { uid: 33, ...mixed(note('Tout est là.'), file(image)) },
+      { uid: 34, ...mixed(note('Tout est là.'), file('QUJD'), note(' \r\n')) },
+    );
+    const field = await descriptionField();
+    const a = await account();
+    const text = async (key: string) => {
+      const r = await app.call('connectors.mailPropose', { id: a.id, key, targetTypeKey: 'action', withText: true });
+      return String((await app.call('proposals.list', { projectId, status: ['pending'] })).find((x) => x.id === r.proposalId)!.payload.fields?.[field]).split('\n\n').slice(1);
+    };
+    expect(await text('7/30')).toEqual(['Avant l’image.', MAIL_TEXT_CUT]);
+    expect(await text('7/31')).toEqual([]);
+    expect((await app.call('proposals.list', { projectId, status: ['pending'] })).map((x) => x.payload.fields?.[field])).toContain(MAIL_TEXT_MISSING);
+    expect(await text('7/32')).toEqual(['Début.', MAIL_TEXT_CUT]);
+    expect(await text('7/33')).toEqual(['Tout est là.']);
+    expect(await text('7/34')).toEqual(['Tout est là.']);
+  });
+
+  it('D-1398 : deux demandes en même temps pour le même message : une seule proposition', async () => {
+    const a = await account();
+    const ask = () => app.call('connectors.mailPropose', { id: a.id, key: '7/11', targetTypeKey: 'action', withText: true }).then(() => 'faite', (e: { code: string }) => e.code);
+    expect((await Promise.all([ask(), ask()])).sort()).toEqual(['CONFLICT', 'faite']);
+    expect(await app.call('proposals.list', { projectId, status: ['pending'] })).toHaveLength(1);
   });
 
   it('envoi : aperçu exact, empreinte exigée, message reçu tel quel ; trace sans le texte', async () => {

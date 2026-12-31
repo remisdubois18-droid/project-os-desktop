@@ -19,6 +19,7 @@ import { assigneeOf } from '../../../core/reminders/work';
 import { localDay } from '../../../core/reminders/personal';
 import { boardMarks } from '../../workspace/board-marks';
 import type { WorkspaceSession } from '../../workspace/session';
+import { dueOfPassage } from '../core/passage-who';
 import { ownPersonName } from '../core/person-names';
 import { changedKeys, type Effect } from './undo';
 
@@ -116,7 +117,7 @@ function asIfHappened(s: WorkspaceSession, def: MethodDefinition, spec: FlowSpec
   if (when.kind !== 'state' || when.to === null || item.state === when.to || !type || !workflow) return item;
   const passage = matchingTransitions(workflow, item.state, when.to, type.key)[0] ?? null;
   for (const { field } of transitionAsks(passage, item, when.to, type.fields)) asked.add(type.fields.find((f) => f.key === field)?.label ?? field);
-  const written = applyTransitionEffects(type.fields, passage, item.fields, { today: s.today(), me });
+  const written = applyTransitionEffects(type.fields, passage, item.fields, { today: s.today(), me, due: dueOfPassage(s, def, item.projectId, type.key) });
   const fields = written === item.fields ? written : applyFormulas(type.fields, written, item.title);
   s.db.run('UPDATE items SET state = ?, fields = ? WHERE id = ?', when.to, JSON.stringify(fields), item.id);
   return { ...item, state: when.to, fields };

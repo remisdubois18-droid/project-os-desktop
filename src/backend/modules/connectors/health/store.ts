@@ -174,6 +174,12 @@ export function restartWatch(s: WorkspaceSession, family: ConnectionFamily, id: 
  */
 export const stoppedByRefusal = (r: CheckRow): boolean => !!r.watch && r.looked_at !== null && failing(r) && loginRefused(r.last_error ?? '');
 
+/** Envoi réussi : il ne dit rien d'une lecture refusée, qui passe par un autre serveur. La surveillance reste arrêtée. */
+export function noteSent(s: WorkspaceSession, family: ConnectionFamily, id: string): void {
+  const r = checkRow(s, family, id);
+  if (!r || !stoppedByRefusal(r)) noteOk(s, family, id);
+}
+
 /** Nouveau mot de passe, ou reconnexion : relue au prochain passage, sans oublier ce qui était déjà vu. */
 export function resumeWatch(s: WorkspaceSession, family: ConnectionFamily, id: string): void {
   if (s.isClosed || !checkRow(s, family, id)?.watch) return;

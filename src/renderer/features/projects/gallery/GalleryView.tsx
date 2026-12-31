@@ -169,7 +169,7 @@ export function GalleryView({ view, ctx }: { view: ViewDef; ctx: ProjectContext 
       <ArchiveMention count={filter.archived} withExport={true} exportRule="choice" />
       {computed.error && <ErrorBanner error={computed.error} />}
       {attached.failed && <ReadFailed what="les images jointes" error={attached.error!} onRetry={attached.reload} stale={!!attached.data} />}
-      {dialog && <ListDisplayDialog choices={listChoices(def, view, (labels.state?.labels ?? []).length > 0)} columns={columns} display={display} stored={stored} state={saved} onChange={show} onReset={resetDisplay} onClose={() => setDialog(false)} />}
+      {dialog && <ListDisplayDialog lines={false} choices={listChoices(def, view, (labels.state?.labels ?? []).length > 0)} columns={columns} display={display} stored={stored} state={saved} onChange={show} onReset={resetDisplay} onClose={() => setDialog(false)} />}
       {rows.length === 0 ? (
         filter.viewEmpties() ? (
           <ViewHidesAll text={query.trim() || hideClosed ? VIEW_EMPTY_FOUND : VIEW_EMPTY_LIST} condition={filter.barProps.condition} />

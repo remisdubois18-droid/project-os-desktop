@@ -3,6 +3,7 @@
  * et retours à la ligne dans les champs), fins de ligne Windows, Unix ou Mac, lignes vides ignorées et comptées.
  * Chaque enregistrement garde le numéro de sa première ligne physique, pour des erreurs localisables.
  */
+import type { DayHalves } from '../domain/day-halves';
 import type { TaskScheduling } from '../domain/task-constraint';
 import type { PlanningTaskLinks } from './planning-links';
 import type { PlanningMark } from './planning-marks';
@@ -281,12 +282,20 @@ export function isBlankRecord(r: CsvRecord): boolean {
   return r.cells.every((c) => c.trim() === '');
 }
 
+/** Première ligne « sep=; » : elle dit le séparateur à Excel, et n'est pas une ligne du tableau (D-1404). */
+const SEPARATOR_LINE = /^"?sep=([^\r\n"])"?[;,\t ]*(?:\r\n?|\n|$)/i;
+/** Vrai pour cette ligne, quel que soit le séparateur avec lequel elle a été lue (« sep=; » lu avec « ; » : « sep= » puis des cases vides). */
+export const isSeparatorLine = (r: CsvRecord): boolean => r.line === 1 && /^sep=[^\s]?$/i.test(r.cells[0]!.trim()) && r.cells.slice(1).every((c) => c.trim() === '');
+
 /**
- * Détecte le séparateur sur les premiers enregistrements : celui qui donne le plus souvent le même nombre de
+ * Détecte le séparateur, celui que la première ligne « sep=; » annonce, sinon sur les premiers enregistrements : celui qui donne le plus souvent le même nombre de
  * colonnes (au moins deux). À égalité : point-virgule, puis tabulation, puis virgule (usage français).
  */
 export function detectDelimiter(text: string): { delimiter: ImportDelimiter; confident: boolean } {
-  const sample = text.slice(0, 64 * 1024);
+  const said = SEPARATOR_LINE.exec(text);
+  if (said && said[1]! in DELIMITER_LABELS) return { delimiter: said[1] as ImportDelimiter, confident: true };
+  const start = said?.[0].length ?? 0;
+  const sample = text.slice(start, start + 64 * 1024);
   let best: { delimiter: ImportDelimiter; score: number; width: number } | null = null;
   for (const d of [';', '\t', ','] as ImportDelimiter[]) {
     const recs = parseCsv(sample, d).records.filter((r) => !isBlankRecord(r)).slice(0, 30);
@@ -320,6 +329,8 @@ export interface CsvTable {
   planningOrigins?: (PlanningItemOrigin | null)[];
   /** D-1236 : jalon, tâche désactivée ou demi-journées de chaque ligne, dans l'ordre de `rows` (planning seulement) ; absent : rien à dire. */
   planningMarks?: (PlanningMark | null)[];
+  /** D-1368 : demi-journées que disent les heures de chaque ligne, dans l'ordre de `rows` ; `null` : le fichier ne les donne pas. */
+  planningHalves?: (DayHalves | null)[];
   /** D-424 (relecture) : phrase dite dans le bilan des liens quand la table n'en porte aucun (MPX sans colonne de prédécesseurs). */
   planningLinksNote?: string;
   /** Fichier CSV : un nombre y est un texte, dont le séparateur peut être un décimal ou un séparateur de milliers (D-656). */
@@ -361,6 +372,7 @@ export function tableFromRecords(parsed: CsvParseResult): CsvTable {
       emptyLines++;
       continue;
     }
+    if (isSeparatorLine(r)) continue;
     if (!header) {
       header = r;
       continue;

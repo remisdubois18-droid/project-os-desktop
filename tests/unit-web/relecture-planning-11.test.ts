@@ -163,14 +163,14 @@ afterEach(() => {
 /** « Dates imposées et date limite » d'une tâche, avec les gestes de l'essai. */
 function section(item = task()) {
   const m = open(() => ItemSchedulingSection({ item, def, items: [item] }));
-  const inputs = () => findAll(m.draw(), (e) => e.type === 'input' || e.type === 'select');
+  const inputs = () => findAll(m.draw(), (e) => (e.type === 'input' && e.props.type !== 'checkbox') || e.type === 'select');
   return {
     ...m,
     edit: () => {
       byTestId(m.draw(), 'item-scheduling-open').props.onClick();
       m.draw();
     },
-    /** Dernier champ : la date limite ; premier : la contrainte. */
+    /** Dernier champ, hors cases « Demi-journées » : la date limite ; premier : la contrainte. */
     set: (at: 'first' | 'last', value: string) => {
       inputs().at(at === 'first' ? 0 : -1)!.props.onChange({ target: { value } });
       m.draw();
@@ -197,7 +197,7 @@ describe('planning-11 : « Dates imposées et date limite » déclare sa saisie'
     expect(others).toEqual([]);
     expect(guard!.onLock).toBe('copy');
     expect(await guard!.save!()).toBe(true);
-    expect(saved()).toEqual([{ id: 'i5', constraint: null, deadline: '2027-01-08' }]);
+    expect(saved()).toEqual([{ id: 'i5', constraint: null, deadline: '2027-01-08', halves: { start: false, end: false } }]);
     s.draw();
     expect(dirtyGuards()).toHaveLength(0);
   });
@@ -296,12 +296,13 @@ describe('D-1030 : le commentaire commencé est gardé en cas d’arrêt', () =>
     const lock = guardsForLock().find((g) => g.onLock === 'save')!;
     expect(await lock.save!()).toBe(true);
     expect(drafts()).toEqual([{ text: 'Prévoir deux salles', topic: null, place: null, edit: null }]);
-    expect(dirtyGuards()).toEqual([]);
+    const toCopy = () => guardsForLock().filter((g) => g.onLock === 'copy');
+    expect(toCopy()).toEqual([]);
     fake.handlers['ui.keepDraft'] = () => Promise.reject(new Error('disque plein'));
     c.act().setDraft('Prévoir trois salles');
     c.draw();
     expect(await lock.save!()).toBe(true);
-    expect(dirtyGuards()).toHaveLength(1);
+    expect(toCopy()).toHaveLength(1);
   });
 
   it('repris : l’endroit et la mention suivent le texte, rien n’est publié d’office ; publié, la copie part', async () => {
@@ -367,7 +368,7 @@ describe('planning-11 : la fiche demande avant de se fermer', () => {
     expect(ask!.props.message).toBeUndefined();
     ask!.props.onSave();
     await settle();
-    expect(saved()).toEqual([{ id: 'i5', constraint: null, deadline: '2027-01-08' }]);
+    expect(saved()).toEqual([{ id: 'i5', constraint: null, deadline: '2027-01-08', halves: { start: false, end: false } }]);
     expect(e.onClose).toHaveBeenCalledTimes(1);
   });
 

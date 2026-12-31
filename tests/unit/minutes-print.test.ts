@@ -1,7 +1,7 @@
 /** SCR-A5 (UC-32) : document imprimable d'une version publiée du compte rendu. */
 import { describe, expect, it } from 'vitest';
 import { printHtml } from '../../src/core/documents/print-html';
-import { minutesPrintDocument } from '../../src/core/meetings/minutes-print';
+import { minutesPdfDocument, minutesPrintDocument } from '../../src/core/meetings/minutes-print';
 
 const version = { version: 2, publishedAt: '2026-10-25T09:30:00.000Z', publishedBy: 'Alex', reason: 'Date corrigée' };
 const head = { title: 'R-1 — Revue', project: 'Refonte', date: '2026-10-17', hours: '14 h 00 – 15 h 30' };
@@ -34,5 +34,30 @@ describe('minutesPrintDocument', () => {
     expect(html).toContain('P &lt;y&gt;');
     expect(html).toContain('Content-Security-Policy');
     expect(html).not.toContain('correction');
+  });
+});
+
+describe('minutesPdfDocument (D-1405)', () => {
+  it('texte courant et listes, sans tableau, avec le numéro de page au pied', () => {
+    const doc = minutesPdfDocument(head, version, [{ key: 'd', kind: 'items' as const, title: 'Décisions', body: '- D-1 Retenir la solution A\n• Suite\nTexte -5 degrés' }, ...sections]);
+    expect(doc.title).toBe('Compte rendu — R-1 — Revue');
+    expect(doc.tables).toEqual([]);
+    expect(doc.body!.map((b) => (b.kind === 'heading' ? `# ${b.text}` : b.kind === 'item' || b.kind === 'paragraph' ? `${b.kind === 'item' ? '* ' : ''}${b.spans[0]!.text}` : b.kind))).toEqual([
+      '# Décisions',
+      '* D-1 Retenir la solution A',
+      '* Suite',
+      'Texte -5 degrés',
+      '# Notes',
+      'Première ligne',
+      'Seconde <b>ligne</b> & "fin"',
+      '# Vide',
+      'Aucun élément.',
+    ]);
+    const html = printHtml(doc);
+    expect(html).toContain('counter(page)');
+    expect(html).not.toContain('<table');
+    expect(html).not.toContain('<b>ligne</b>');
+    // La charte écrit déjà son pied de page : pas un second numéro.
+    expect(printHtml(minutesPdfDocument(head, version, sections, false))).not.toContain('counter(page)');
   });
 });

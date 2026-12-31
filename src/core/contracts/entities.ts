@@ -360,6 +360,8 @@ export interface MigrationPlan {
   dataLoss: { itemId: Id | null; ref: string; field: string; value: unknown; shown?: string }[];
   /** D-1091 : retour à la version d'avant ; valeurs, statuts et étapes que l'élément retrouve. Absent : passage ordinaire. */
   givenBack?: { ref: string; label: string; shown: string }[];
+  /** D-1424 : au même retour, choix d'avant laissés de côté parce que celui dont ils dépendent a changé ; `why` : la raison. */
+  leftAside?: { ref: string; label: string; shown: string; why?: string }[];
   /** Motifs empêchant la migration. */
   blocking: string[];
   /**
@@ -555,6 +557,12 @@ export interface Item {
   constraintType?: ConstraintType;
   constraintDate?: string;
   deadline?: string;
+  /**
+   * Demi-journées (D-1368) : commence l'après-midi de son premier jour, finit à midi de son dernier. Absents : journées entières. Écrits par
+   * `items.setScheduling` seulement ; règles : `day-halves.ts`.
+   */
+  startHalf?: true;
+  endHalf?: true;
   /** Rendu d'une copie partielle (voir `Project.copy`) — jamais une ligne réelle. */
   copy?: true;
 }

@@ -122,7 +122,7 @@ export function mppTaskTable(r: MppResult, limits: Readonly<PlanningLimits> = PL
       return { ...l, lagDays: src.lag === 0 ? 0 : mppLagDays(src.lag, src.lagUnit), raw: `${l.raw}${src.lag === 0 ? '' : mppLag(src.lag, src.lagUnit).replace(/ /g, '')}` };
     }) };
   });
-  return { headers: [...base.headers, ...MPP_LINK_HEADERS], headerLine: 0, rows, emptyLines: 0, issues, cut: project.cut, ...(planningLinks ? { planningLinks } : {}), ...(base.planningMarks ? { planningMarks: base.planningMarks } : {}) };
+  return { headers: [...base.headers, ...MPP_LINK_HEADERS], headerLine: 0, rows, emptyLines: 0, issues, cut: project.cut, ...(planningLinks ? { planningLinks } : {}), ...(base.planningMarks ? { planningMarks: base.planningMarks } : {}), ...(base.planningHalves ? { planningHalves: base.planningHalves } : {}) };
 }
 
 /** Table des ressources (celle du XML de projet). */

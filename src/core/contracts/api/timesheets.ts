@@ -131,6 +131,8 @@ export interface TimesheetSummaryRow {
   actual: number;
   remaining: number | null;
   remainingSource: RemainingSource;
+  /** D-1365 : pourcentage achevé et travail qu'il laisse, quand il en laisse moins que `remaining` : la charge et « À replanifier » comptent `left`. */
+  progress?: { percent: number; left: number };
   estimate: { remaining: number; estimatedAt: string; estimatedBy: string } | null;
   variance: number | null;
   /** Part du réalisé de la personne du poste (`TimesheetWeek.self`). */

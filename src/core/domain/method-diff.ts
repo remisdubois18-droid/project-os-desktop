@@ -150,6 +150,7 @@ export function diffMethods(before: MethodDefinition, after: MethodDefinition): 
       if ((a.description ?? '') !== (b.description ?? '')) d.push('description modifiée');
       if (a.suggestedDurationDays !== b.suggestedDurationDays) d.push(`durée indicative : ${days(a.suggestedDurationDays)} → ${days(b.suggestedDurationDays)}`);
       if (a.ownerRole !== b.ownerRole) d.push(`rôle responsable : ${nb.role(a.ownerRole)} → ${na.role(b.ownerRole)}`);
+      if (a.endField !== b.endField) d.push('date reprise de la fiche du projet modifiée');
       if (!same((a as { color?: unknown }).color, (b as { color?: unknown }).color)) d.push('couleur modifiée');
       if (!same(a.deliverableTypes, b.deliverableTypes)) d.push('types d’éléments attendus modifiés');
       return d;

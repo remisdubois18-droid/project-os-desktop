@@ -65,6 +65,7 @@ test('de la visite à la clôture : réserve placée, levée, compte rendu, suit
   await api(page, 'items.update', { id: joint.id, rev: (await get(joint.id)).rev, fields: { photos: [fileLink(piece.id, 'joint.png')] } });
   const porte = await make('reserve', 'Porte voilée', { echeance: addDays(today, 20) });
   await make('marche', 'Entretien des portes', { date_fin: addDays(today, 200) });
+  await make('facture', 'Reprise du mur', { montant: 900, date_echeance: addDays(today, 30) });
 
   await ouvrirProjet(page, 'Rénover la salle');
   await ongletProjet(page, 'Réserves et visites', { exact: true });
@@ -153,7 +154,9 @@ test('de la visite à la clôture : réserve placée, levée, compte rendu, suit
     await ongletProjet(page, 'Fiche projet');
     await page.locator('.closure-panel').getByRole('button', { name: 'Clôturer le projet…' }).click();
     const picker = dialog.getByTestId('closure-followups');
-    await expect(picker.locator('[data-followup]')).toHaveCount(3);
+    await expect(picker.locator('[data-followup]')).toHaveCount(4);
+    // Une facture encore à payer se garde aussi, à son échéance (D-1411).
+    await expect(picker.getByLabel('Échéance : Facture à payer : Reprise du mur')).toHaveValue(addDays(today, 30));
     await picker.locator('[data-followup="reserve"]').filter({ hasText: 'Peinture' }).getByRole('checkbox').uncheck();
     await picker.getByLabel('Un résultat à mesurer plus tard').check();
     await picker.getByLabel('Échéance du résultat à mesurer').fill(addDays(today, 180));
@@ -163,7 +166,8 @@ test('de la visite à la clôture : réserve placée, levée, compte rendu, suit
     await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
     await expect(dialog).toBeHidden();
     const suites = await api<Item[]>(page, 'items.list', { projectId, typeKeys: ['suite'] });
-    expect(suites).toHaveLength(3);
+    expect(suites).toHaveLength(4);
+    expect(suites.find((i) => i.title === 'Facture à payer : Reprise du mur')!.fields.detail).toMatch(/Reste à payer : 900,00 €\.$/);
     const links = await api<Link[]>(page, 'links.list', { projectId, kind: 'relates' });
     expect(links.some((l) => l.toId === porte.id && suites.some((x) => x.id === l.fromId))).toBe(true);
   });

@@ -37,6 +37,7 @@ import { criticalPath } from '../domain/critical-path';
 import { isIsoDate } from '../domain/dates';
 import { unheldLinks } from '../domain/link-holds';
 import { shifted, type TimedTask } from '../domain/link-timing';
+import { halvesOf, type DayHalves } from '../domain/day-halves';
 import { barSpan, shiftTree, withParentLinks } from '../domain/parent-links';
 import { planSuccessorShift, type ShiftLink } from '../domain/successor-shift';
 import type { WorkCalendar } from '../domain/workdays';
@@ -79,6 +80,14 @@ export interface LevelTask {
   constraint?: TaskConstraint | null;
   /** Date limite (D-555) : comptée dans la marge. */
   deadline?: string | null;
+  /** Commence l'après-midi, finit à midi (D-1368). */
+  halves?: DayHalves | undefined;
+}
+/** Période d'un élément pendant le lissage. */
+interface LevelSpan {
+  start: string;
+  end: string;
+  halves?: DayHalves | undefined;
 }
 
 export interface LevelingInput {
@@ -108,8 +117,8 @@ export interface LevelMove {
   title: string;
   /** Jours de travail de l'élément dont il est repoussé (> 0). */
   days: number;
-  before: { start: string; end: string };
-  after: { start: string; end: string };
+  before: LevelSpan;
+  after: LevelSpan;
 }
 
 export interface LevelProposal extends LevelMove {
@@ -190,6 +199,7 @@ export function levelTasksOf(
       calendar: calendarOf(i),
       ...(i.constraintType ? { constraint: schedulingOf(i).constraint } : {}),
       ...(i.deadline ? { deadline: i.deadline } : {}),
+      halves: halvesOf(i),
     };
   });
 }
@@ -235,7 +245,7 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
   // Tâches (première occurrence d'un identifiant), dates en cours de la simulation.
   const taskById = new Map<string, LevelTask>();
   for (const t of a.tasks) if (!taskById.has(t.id)) taskById.set(t.id, t);
-  const dates = new Map<string, { start: string; end: string }>();
+  const dates = new Map<string, LevelSpan>();
   for (const t of taskById.values()) {
     const d = datedOf(t);
     if (d) dates.set(t.id, d);
@@ -303,7 +313,7 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
     tasks: [...taskById.values()].flatMap((t) => {
       if (t.category === 'cancelled') return [];
       const bar = barSpan(tree.bars.get(t.id), (id) => dates.get(id));
-      return [{ id: t.id, start: bar?.start ?? t.start, end: bar?.end ?? t.end, milestone: t.milestone && !bar, calendar: t.calendar, deadline: t.deadline ?? null, constraint: t.parent || t.category === 'done' ? null : (t.constraint ?? null) }];
+      return [{ id: t.id, start: bar?.start ?? t.start, end: bar?.end ?? t.end, milestone: t.milestone && !bar, calendar: t.calendar, deadline: t.deadline ?? null, constraint: t.parent || t.category === 'done' ? null : (t.constraint ?? null), halves: bar ? bar.halves : t.halves }];
     }),
     links: withParentLinks(tree.parentOf, a.links, tree.computed, (id) => dates.get(id)?.start ?? null),
     calendar: team,
@@ -322,8 +332,8 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
   };
 
   /** Nouvelles parts d'un élément à de nouvelles dates (chaque part avec le calendrier de sa ressource, comme la charge). */
-  const sharesAt = (id: string, d: { start: string; end: string }): Part[] =>
-    (parts.get(id) ?? []).map((p) => ({ resource: p.resource, load: p.load, shares: distributeLoadDetailed(kind, p.load, d.start, d.end, a.days(p.resource).calendar).shares }));
+  const sharesAt = (id: string, d: LevelSpan): Part[] =>
+    (parts.get(id) ?? []).map((p) => ({ resource: p.resource, load: p.load, shares: distributeLoadDetailed(kind, p.load, d.start, d.end, a.days(p.resource).calendar, d.halves).shares }));
 
   interface Trial {
     lead: LevelMove;
@@ -335,7 +345,7 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
     resolves: boolean;
   }
 
-  const moveOf = (id: string, days: number, after: { start: string; end: string }): LevelMove => {
+  const moveOf = (id: string, days: number, after: LevelSpan): LevelMove => {
     const t = taskById.get(id)!;
     return { id, ref: t.ref, title: t.title, days, before: { ...dates.get(id)! }, after };
   };
@@ -347,9 +357,10 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
     const next = shifted(cal, { ...cur, milestone: taskById.get(id)!.milestone }, k);
     if (next === null) return 'stop';
     const { start, end } = next;
+    const after: LevelSpan = { start, end, halves: next.halves };
     if (constraintBreach(taskById.get(id)?.constraint ?? null, { start, end }, cal) === 'late') return 'stop';
     const plan = planSuccessorShift({
-      moved: { id, start, end },
+      moved: { id, ...after },
       tasks: [...taskById.values()].map((t) => ({
         id: t.id,
         start: dates.get(t.id)?.start ?? null,
@@ -359,6 +370,7 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
         started: t.started ?? false,
         calendar: t.calendar,
         constraint: t.constraint ?? null,
+        halves: dates.get(t.id)?.halves,
       })),
       links: tree.links,
       bars: tree.bars,
@@ -374,7 +386,7 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
       // Une suivante qui ne peut pas bouger (jalon, déjà proposée, parent, charge sur d'autres dates, commencée) : refusé.
       if (!t || t.milestone || moved.has(s.id) || t.parent || (!t.loadDates && parts.has(s.id))) return 'stop';
       if (started.has(s.id)) return 'stop';
-      followers.push(moveOf(s.id, s.days, { start: s.start, end: s.end }));
+      followers.push(moveOf(s.id, s.days, { start: s.start, end: s.end, halves: s.halves }));
     }
     const endOf = (one: string): string | null => (a.finishOf ? a.finishOf(one) : finish);
     const pastEnd = [{ id, end }, ...followers.map((f) => ({ id: f.id, end: f.after.end }))].some((x) => (endOf(x.id) ?? x.end) < x.end);
@@ -387,7 +399,7 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
     const newParts = new Map<string, Part[]>();
     const delta = new Map<string, number>();
     const add = (res: string | null, period: string, v: number) => delta.set(cellKey(res, period), (delta.get(cellKey(res, period)) ?? 0) + v);
-    for (const m of [{ id, after: { start, end } }, ...followers.map((f) => ({ id: f.id, after: f.after }))]) {
+    for (const m of [{ id, after }, ...followers.map((f) => ({ id: f.id, after: f.after }))]) {
       for (const p of parts.get(m.id) ?? []) for (const [period, v] of p.shares) add(p.resource, period, -v);
       const next = sharesAt(m.id, m.after);
       newParts.set(m.id, next);
@@ -412,7 +424,7 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
       if (isOver && (!wasOver || roundAmount(now) > roundAmount(old) + EPS)) return null;
     }
     if (gain <= 0) return null;
-    return { lead: moveOf(id, k, { start, end }), followers, margin, newParts, delta, gain, resolves };
+    return { lead: moveOf(id, k, after), followers, margin, newParts, delta, gain, resolves };
   };
 
   /** Le meilleur repoussement d'un candidat : le plus petit qui résout la surcharge, sinon celui qui la réduit le plus (le plus petit à égalité). */
@@ -508,8 +520,8 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
   return { status: 'ok', before, proposals: ordered, initial: initialChoice(a, ordered), remaining, bounded };
 }
 
-const datedOf = (t: Pick<LevelTask, 'start' | 'end'>): { start: string; end: string } | null =>
-  !isIsoDate(t.start) || !isIsoDate(t.end) ? null : t.start <= t.end ? { start: t.start, end: t.end } : { start: t.end, end: t.start };
+const datedOf = (t: Pick<LevelTask, 'start' | 'end' | 'halves'>): LevelSpan | null =>
+  !isIsoDate(t.start) || !isIsoDate(t.end) ? null : { ...(t.start <= t.end ? { start: t.start, end: t.end } : { start: t.end, end: t.start }), ...(t.halves ? { halves: t.halves } : {}) };
 
 /** Liens et barres du Gantt (`shiftTree`) pour les éléments du lissage : les annulés sont hors du calcul. */
 function treeOf(tasks: readonly LevelTask[], links: readonly ShiftLink[]) {

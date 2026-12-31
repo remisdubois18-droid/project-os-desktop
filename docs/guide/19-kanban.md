@@ -861,6 +861,8 @@ L’application garde une copie : votre fichier d’origine n’est ni déplacé
 **À savoir :**
 
 - Un fichier fait 128 Mo au plus. Une carte en garde 20 au plus.
+- Une photo est jointe sans le lieu de la prise de vue, que les téléphones y écrivent. Un message vous le dit. Pour le garder, voyez
+  [Photos jointes](02-espace-sauvegarde.md#photos-jointes).
 - Les programmes, les scripts et les raccourcis sont refusés.
 - Un document qui contient des macros demande une confirmation avant de s’ouvrir. Un type de fichier peu courant est montré dans son dossier.
 - Si le fichier a été modifié sur votre poste depuis son ajout, la fiche le dit.

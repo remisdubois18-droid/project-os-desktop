@@ -13,11 +13,12 @@ export function GanttBarText({ data }: { data: ITask }) {
   const percent = typeof data.posPercent === 'number' ? data.posPercent : 0;
   const ref = data.posRef as { left: number; width: number } | undefined;
   const limit = data.posLimit as { left: number; missed: boolean; day: string } | undefined;
+  const half = data.posHalf as { start: number; end: number } | undefined;
   const limitMark = limit && <span className={`pos-gantt-limit${limit.missed ? ' is-missed' : ''}`} style={{ left: `${limit.left}px` }} aria-hidden="true" title={M.limitTitle(limit.day, limit.missed)} data-testid="gantt-limit" />;
   return (
     <>
       {data.posColor && <span className="pos-gantt-tint" data-item-color={String(data.posColor)} aria-hidden="true" />}
-      <span className={cls} data-pos-critical={data.posCritical ? 'true' : 'false'} {...(data.posParent ? { 'data-pos-parent': 'true' } : {})} title={String(data.text ?? '')}>
+      <span className={cls} data-pos-critical={data.posCritical ? 'true' : 'false'} {...(data.posParent ? { 'data-pos-parent': 'true' } : {})} title={String(data.text ?? '')} style={half?.start ? { paddingLeft: `${half.start + 4}px` } : undefined}>
         {data.type === 'milestone' ? '' : String(data.text ?? '')}
       </span>
       {/* D-329 : marge totale après la barre, référence sous la barre ; décoratifs (la liste sous le diagramme dit les mêmes valeurs). Jalon (D-333) :
@@ -38,6 +39,8 @@ export function GanttBarText({ data }: { data: ITask }) {
           {limitMark}
         </>
       )}
+      {half && half.start > 0 && <span className="pos-gantt-half is-start" style={{ width: `${half.start}px` }} aria-hidden="true" title={M.STARTS_AFTERNOON} data-testid="gantt-half" />}
+      {half && half.end > 0 && <span className="pos-gantt-half is-end" style={{ width: `${half.end}px` }} aria-hidden="true" title={M.ENDS_NOON} data-testid="gantt-half" />}
       {/* D-333 : part achevée, trait sombre dans la barre (la colonne « % achevé » de la liste dit la même valeur). */}
       {percent > 0 && data.type !== 'milestone' && <span className="pos-gantt-done" style={{ width: `${percent}%` }} aria-hidden="true" data-testid="gantt-done" />}
     </>

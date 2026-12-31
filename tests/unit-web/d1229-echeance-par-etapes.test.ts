@@ -62,6 +62,7 @@ const KEPT: Record<string, [number, string]> = {
   'core/raid/decisions.ts': [2, 'date d’une réunion ou d’un jalon'],
   'core/raid/overview.ts': [2, 'risque, problème ou décision'],
   'core/reminders/compute.ts': [1, 'réunions et jalons'],
+  'core/reports/follow-page.ts': [1, 'page de suivi : la fin d’un site, jamais sa prochaine étape'],
   'core/rollout/compute.ts': [1, 'fin d’une vague'],
   'core/rollout/waves.ts': [1, 'fin d’une vague'],
   'core/stakeholders/plan.ts': [1, 'action de communication'],

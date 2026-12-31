@@ -19,7 +19,7 @@ import type { WorkloadConfig } from '../contracts/api/finance';
 import type { MethodDefinition } from '../contracts/method';
 import { formatDateFr, localDay } from '../domain/dates';
 import { stateCategory } from '../domain/method-model';
-import { roundAmount } from '../finance/format';
+import { formatAmount, roundAmount } from '../finance/format';
 
 /** Un temps saisi : élément, personne de la liste, jour, quantité dans l'unité de la méthode au moment de la saisie. */
 export interface TimeEntry {
@@ -44,7 +44,7 @@ export type SummaryStatus = 'open' | 'done' | 'cancelled';
 export type RemainingSource = 'computed' | 'reestimated' | 'done' | 'cancelled' | 'none';
 
 /** Ce que l'aide lit d'un élément. */
-export type SummaryItem = Pick<Item, 'id' | 'typeKey' | 'ref' | 'title' | 'state' | 'fields' | 'deletedAt'>;
+export type SummaryItem = Pick<Item, 'id' | 'typeKey' | 'ref' | 'title' | 'state' | 'fields' | 'deletedAt' | 'percentComplete'>;
 
 export interface ItemSummary {
   itemId: string;
@@ -61,6 +61,12 @@ export interface ItemSummary {
   /** Reste à faire ; `null` : élément annulé, ou sans prévu ni réestimation. */
   remaining: number | null;
   remainingSource: RemainingSource;
+  /**
+   * D-1365 : pourcentage achevé noté et travail qu'il laisse (prévu × part non faite), quand il en laisse moins que `remaining` et que personne n'a
+   * réestimé le reste. La charge et « À replanifier » comptent alors `left` (`leftToDo`) ; le tableau, ses totaux et ses écarts gardent `remaining`,
+   * qui se mesure aux temps notés.
+   */
+  progress?: { percent: number; left: number };
   /** La réestimation **appliquée** (élément ouvert, même unité) ; `null` sinon. */
   estimate: { remaining: number; estimatedAt: string; estimatedBy: string } | null;
   /** réalisé + reste à faire − prévu ; `null` sans prévu ou sans reste. */
@@ -91,6 +97,16 @@ export interface TimesheetSummaryCore {
   otherUnitEstimates: number;
 }
 
+/** Travail laissé par un pourcentage achevé ; `null` : rien de noté, ou pas moins que le reste calculé. */
+function leftByProgress(planned: number, remaining: number, percent: number | undefined): { percent: number; left: number } | null {
+  if (percent === undefined || !(percent > 0)) return null;
+  const left = roundAmount((planned * (100 - Math.min(100, percent))) / 100);
+  return left < remaining ? { percent, left } : null;
+}
+
+/** Travail qui reste vraiment sur un élément, pour la charge et les propositions de date : d'après l'avancement s'il en dit moins, sinon le reste du tableau. */
+export const leftToDo = (row: Pick<ItemSummary, 'remaining' | 'progress'>): number | null => row.progress?.left ?? row.remaining;
+
 const sum = (values: readonly number[]): number => roundAmount(values.reduce((a, b) => a + b, 0));
 
 /**
@@ -111,6 +127,8 @@ export function summarize(
   items: readonly SummaryItem[],
   entries: readonly TimeEntry[],
   estimates: readonly RemainingEstimate[],
+  /** Éléments qui ont des sous-éléments : leur avancement vient d'eux, celui noté avant ne dit rien de leur propre charge (D-1365). */
+  parents: ReadonlySet<string> = new Set(),
 ): TimesheetSummaryCore {
   const types = new Map(workload.types.map((t, i) => [t.typeKey, { cfg: t, order: i }]));
   const byItem = new Map<string, TimeEntry[]>();
@@ -142,6 +160,7 @@ export function summarize(
     else if (applied) [remaining, remainingSource] = [roundAmount(applied.remaining), 'reestimated'];
     else if (planned !== null) [remaining, remainingSource] = [roundAmount(Math.max(planned - actual, 0)), 'computed'];
     else [remaining, remainingSource] = [null, 'none'];
+    const progress = remainingSource === 'computed' && !parents.has(it.id) ? leftByProgress(planned!, remaining!, it.percentComplete) : null;
     rows.push({
       itemId: it.id,
       typeKey: it.typeKey,
@@ -153,6 +172,7 @@ export function summarize(
       actual,
       remaining,
       remainingSource,
+      ...(progress ? { progress } : {}),
       estimate: applied ? { remaining: roundAmount(applied.remaining), estimatedAt: applied.estimatedAt, estimatedBy: applied.estimatedBy } : null,
       variance: planned !== null && remaining !== null ? roundAmount(actual + remaining - planned) : null,
       byPerson: [...people.entries()].map(([personId, q]) => ({ personId, actual: sum(q) })).sort((a, b) => (a.personId < b.personId ? -1 : 1)),
@@ -173,11 +193,11 @@ export function summarize(
   };
 }
 
-/** Source du reste à faire, dite à l'écran : « calculé », « réestimé par Paul le 17/11/2026 », « élément terminé », « élément annulé ». */
-export function remainingSourceText(row: Pick<ItemSummary, 'remainingSource' | 'estimate'>): string {
+/** Source du reste à faire, dite à l'écran : « calculé » (et ce que l'avancement noté en laisse dans la charge, D-1365), « réestimé par Paul le 17/11/2026 », « élément terminé », « élément annulé ». */
+export function remainingSourceText(row: Pick<ItemSummary, 'remainingSource' | 'estimate' | 'progress'>): string {
   switch (row.remainingSource) {
     case 'computed':
-      return 'calculé';
+      return row.progress ? `calculé ; ${formatAmount(row.progress.left)} dans la charge (${row.progress.percent} % fait)` : 'calculé';
     case 'reestimated':
       return row.estimate ? `réestimé par ${row.estimate.estimatedBy} le ${formatDateFr(localDay(row.estimate.estimatedAt))}` : 'réestimé';
     case 'done':

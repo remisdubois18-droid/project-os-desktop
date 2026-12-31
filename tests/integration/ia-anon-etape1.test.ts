@@ -221,7 +221,7 @@ describe('connexion en ligne : rien de nominatif ne part', () => {
 
   it('étiquettes déterministes : deux aperçus donnent le même texte (au jeton du délimiteur près)', async () => {
     const c = await connect(onlineBase());
-    const strip = (body: string) => body.replace(/donnees-[0-9a-f]+/g, 'donnees-X');
+    const strip = (body: string) => body.replace(/(donnees|comptages)-[0-9a-f]+/g, '$1-X');
     const a = await app.call('providers.askPreview', input(c.id));
     const b = await app.call('providers.askPreview', input(c.id));
     expect(strip(a.request.body)).toBe(strip(b.request.body));
@@ -271,9 +271,12 @@ describe('assistant « Administration » : sans donnée personnelle dans la ques
     const local = await connect(server.base.openai);
     const a = await app.call('providers.askPreview', admin(online.id) as never);
     const b = await app.call('providers.askPreview', admin(local.id) as never);
-    // Seule différence permise : le paramètre « store: false » de l’étape 2 (service OpenAI en ligne).
-    const strip = (body: string) => body.replace(/donnees-[0-9a-f]+/g, 'donnees-X').replace(',"store":false}', '}');
+    // Seules différences permises : le paramètre « store: false » de l’étape 2 (service OpenAI en ligne), et la réponse au fur et à mesure
+    // d’une IA de ce poste (D-1395).
+    const strip = (body: string) => body.replace(/donnees-[0-9a-f]+/g, 'donnees-X').replace(',"store":false}', '}').replace(',"stream":true,"stream_options":{"include_usage":true}}', '}');
     expect(a.request.body).toContain(',"store":false}');
+    expect(a.request.body).not.toContain('"stream"');
+    expect(b.request.body).toContain('"stream":true');
     expect(strip(a.request.body)).toBe(strip(b.request.body));
     expect(a.notices.join(' ')).toContain('Masquage avant l’envoi : aucun nom connu');
   });

@@ -103,6 +103,7 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   project_migrations: ['suivi', 'Changement de méthode'],
   analyses: ['suivi', 'Analyse'],
   plan_studies: ['suivi', 'Étude du planning'],
+  workcal_project_days: ['suivi', 'Jours de travail du projet'],
   runsheets: ['suivi', 'Déroulé heure par heure'],
   runsheet_steps: ['suivi', 'Étape d’un déroulé'],
   survey_defs: ['suivi', 'Sondage'],

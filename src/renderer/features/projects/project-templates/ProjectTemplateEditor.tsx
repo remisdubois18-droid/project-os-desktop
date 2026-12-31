@@ -6,7 +6,7 @@ import { useDeferredValue, useMemo, useState } from 'react';
 import type { ProjectTemplate } from '../../../../core/contracts/api/projecttemplates';
 import { createWorkCalendar } from '../../../../core/domain/workdays';
 import { changeField } from '../../../../core/domain/field-rules';
-import { nameRoles, planFromTemplate, setPhaseEnd, type ProjectTemplateContent, type TemplateLosses } from '../../../../core/project-templates';
+import { fitTemplate, nameRoles, planFromTemplate, setPhaseEnd, type ProjectTemplateContent, type TemplateLosses } from '../../../../core/project-templates';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { projectSheetFields } from '../../../../core/vat';
 import { call } from '../../../api/client';
@@ -82,7 +82,7 @@ function PhaseEnd({ id, label, day, onChange }: { id: string; label: string; day
   );
 }
 
-function Editor({ template, def, content: first, lost, onClose, onCopied, onRestored }: {
+function Editor({ template, def, content: first, lost: lostBefore, onClose, onCopied, onRestored }: {
   template: Omit<ProjectTemplate, 'content'>;
   def: MethodDefinition;
   content: ProjectTemplateContent;
@@ -91,7 +91,9 @@ function Editor({ template, def, content: first, lost, onClose, onCopied, onRest
   onCopied: (id: string) => void;
   onRestored: () => void;
 }) {
+  const [lost, setLost] = useState(lostBefore);
   const draft = useTemplateDraft<ProjectTemplateContent>({
+    family: 'project',
     template,
     content: first,
     // Un rôle sans nom ni usage ne se garde pas ; deux rôles du même nom n'en font qu'un.
@@ -99,6 +101,11 @@ function Editor({ template, def, content: first, lost, onClose, onCopied, onRest
       if (hasNameless(c)) return { problem: NAMELESS_ROLE };
       const clean = nameRoles(c, new Map());
       return { template: { family: 'project', content: clean }, clean };
+    },
+    refit: (c) => {
+      const fitted = fitTemplate(c, def);
+      setLost(fitted.lost);
+      return { ...fitted.content, methodVersion: first.methodVersion, methodName: first.methodName };
     },
     onClose,
     onCopied,

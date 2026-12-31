@@ -3,9 +3,11 @@
  * combinées par « et » ou « ou », message d'explication facultatif.
  */
 import { useState } from 'react';
-import type { Condition, FieldDef, Scalar, WorkflowStateDef } from '../../../core/contracts/method';
+import type { CompareOp, Condition, Expression, FieldDef, Scalar, WorkflowStateDef } from '../../../core/contracts/method';
 import {
+  COMPARE_OPS,
   OPERATOR_LABELS,
+  calcRow,
   defaultRowFor,
   describeConditions,
   fromBuilder,
@@ -15,10 +17,13 @@ import {
   type BuilderRow,
   type ConditionBuilder,
 } from '../../../core/studio/condition-builder';
+import { calcCondition, calcRefusal } from '../../../core/studio/formula-text';
 import { Button } from '../../components/ui';
+import { CalcInput } from './CalcInput';
 import { fid } from './paths';
 
-const COMPARE_OPS: BuilderOperator[] = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte'];
+/** Choix « Un calcul… » des deux listes : une clé de champ ne contient pas de signe égal. */
+const CALC = '=calcul';
 
 type FieldChoice = { key: string; label: string; def: FieldDef | 'title' | 'state' | undefined };
 
@@ -205,35 +210,45 @@ export function ConditionsEditor({
         {builder.rows.map((row, i) => {
           const n = i + 1;
           const choice = choices.find((c) => c.key === row.field);
-          const ops = operatorsFor(choice?.def);
+          const calc = row.calc;
+          const ops = calc ? COMPARE_OPS : operatorsFor(choice?.def);
           const rowId = (s: string) => fid(...idBase, i, s);
+          const setCalc = (a: Expression, b: Expression) => {
+            const { left, right } = calcCondition(a, 'eq', b, fields);
+            setRow(i, { ...row, calc: { left, right } });
+          };
+          const odd = calc ? calcRefusal(calcCondition(calc.left, row.op as CompareOp, calc.right, fields), fields) : null;
           return (
             <li key={i} className="studio-condition">
               {i > 0 && <span className="studio-combinator">{builder.combinator === 'and' ? 'et' : 'ou'}</span>}
               <select
                 id={rowId('field')}
                 aria-label={`Champ de la condition ${n}`}
-                value={row.field}
+                value={calc ? CALC : row.field}
                 onChange={(e) => {
+                  if (e.target.value === CALC) return setRow(i, calcRow(row, fields));
                   const c = choices.find((x) => x.key === e.target.value);
                   const def = c?.def === 'title' || c?.def === 'state' ? undefined : c?.def;
                   const op = operatorsFor(c?.def)[0] ?? 'filled';
                   setRow(i, { ...defaultRowFor(e.target.value, def, op, states.map((s) => s.key)), ...(row.message ? { message: row.message } : {}) });
                 }}
               >
-                {!choice && <option value={row.field}>{row.field} (inconnu)</option>}
+                {!choice && !calc && <option value={row.field}>{row.field} (inconnu)</option>}
                 {choices.map((c) => (
                   <option key={c.key} value={c.key}>
                     {c.label}
                   </option>
                 ))}
+                {(calc || fields.some((f) => f.type === 'number' || f.type === 'date')) && <option value={CALC}>Un calcul…</option>}
               </select>
+              {calc && <CalcInput id={rowId('left')} label={`Calcul de la condition ${n}`} value={calc.left} fields={fields} onChange={(left) => setCalc(left, calc.right)} />}
               <select
                 id={rowId('op')}
                 aria-label={`Opérateur de la condition ${n}`}
                 value={row.op}
                 onChange={(e) => {
                   const op = e.target.value as BuilderOperator;
+                  if (calc) return setRow(i, { ...row, op });
                   const def = choice?.def === 'title' || choice?.def === 'state' ? undefined : choice?.def;
                   setRow(i, { ...defaultRowFor(row.field, def, op, states.map((s) => s.key)), ...(row.message ? { message: row.message } : {}) });
                 }}
@@ -244,12 +259,14 @@ export function ConditionsEditor({
                   </option>
                 ))}
               </select>
-              {COMPARE_OPS.includes(row.op) && row.field !== 'state' && (
+              {calc && <CalcInput id={rowId('right')} label={`Valeur ou calcul comparé de la condition ${n}`} value={calc.right} fields={fields} onChange={(right) => setCalc(calc.left, right)} />}
+              {!calc && COMPARE_OPS.includes(row.op) && row.field !== 'state' && (
                 <select
                   id={rowId('otherField')}
                   aria-label={`Comparer la condition ${n} à`}
                   value={row.otherField ?? ''}
                   onChange={(e) => {
+                    if (e.target.value === CALC) return setRow(i, calcRow(row, fields));
                     const { otherField: _o, value: _v, ...rest } = row;
                     setRow(i, e.target.value ? { ...rest, otherField: e.target.value } : { ...rest, value: defaultRowFor(row.field, choice?.def === 'title' || choice?.def === 'state' ? undefined : choice?.def, row.op).value ?? null });
                   }}
@@ -262,10 +279,16 @@ export function ConditionsEditor({
                         le champ {c.label}
                       </option>
                     ))}
+                  {choice && choice.def !== 'title' && choice.def !== 'state' && (choice.def?.type === 'number' || choice.def?.type === 'date') && <option value={CALC}>un calcul…</option>}
                 </select>
               )}
-              {!row.otherField && (
+              {!calc && !row.otherField && (
                 <ValueInput row={row} choice={choice} states={states} id={rowId('value')} label={`Valeur de la condition ${n}`} onChange={(r) => setRow(i, r)} />
+              )}
+              {odd && (
+                <span role="status" className="formula-error">
+                  {odd}
+                </span>
               )}
               {withMessage && <input
                 id={rowId('message')}

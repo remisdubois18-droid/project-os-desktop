@@ -50,8 +50,10 @@ const VALIDES: [string, string, RegExp][] = [
 const EXCEPTIONS: Record<string, string[]> = {
   // D-348 : « Studio » est le nom de la partie de la barre du haut, choisi par le propriétaire (2026-12-15) ; l'aide le cite.
   'src/renderer/features/help/HelpPage.tsx': ['Studio'],
-  // D-359 : « Les fonctions principales » situent les rubriques dans leur partie, dont « Studio ».
+  // D-359 : « Toutes les fonctions » situe les rubriques dans leur partie, dont « Studio ».
   'src/renderer/features/help/functions-help.tsx': ['Studio'],
+  // D-1415 : « studio » n'y est que la clé interne de cette partie, jamais un texte affiché.
+  'src/renderer/shell/menu/all-functions.ts': ['Studio'],
 };
 
 /** Lignes du tableau « Mots remplacés à l'écran » du glossaire dont le statut commence par « validé ». */

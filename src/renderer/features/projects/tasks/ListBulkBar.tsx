@@ -1,12 +1,14 @@
 /** Gestes sur les lignes choisies d'une liste (D-561, UC-16) : une barre, une fenêtre par geste, un seul « Annuler ». */
 import { useState, type FormEvent } from 'react';
 import type { FieldValue, Item } from '../../../../core/contracts/entities';
-import type { MethodDefinition } from '../../../../core/contracts/method';
+import type { FieldDef, MethodDefinition } from '../../../../core/contracts/method';
+import { namesIn } from '../../../../core/domain/fields';
 import type { LabelRecord } from '../../../../core/domain/labels';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
 import { referenceChoices } from '../../../../core/domain/reference-choices';
 import { useQuery } from '../../../api/hooks';
 import { conflictsAfterDeletion } from '../removal-conflicts';
+import { BookingNotice } from '../BookingNotice';
 import { RepeatNotice } from '../status-repeat/RepeatNotice';
 import { TimerNotice } from '../time/StopTimer';
 import { deleteChildrenText } from '../wbs/wbs-messages';
@@ -15,7 +17,7 @@ import { MenuButton, type MenuEntry } from '../../../components/Menu';
 import { plural } from '../../../components/text';
 import { publishBarHeight } from '../../../components/bar-height';
 import { Button, FormField, Modal } from '../../../components/ui';
-import { dueShifted, fieldPatch, roleKey, rolePatch, sharedFields, shiftDue } from './list-edit';
+import { addPatch, dueShifted, fieldPatch, holdsMany, roleKey, rolePatch, sameField, sharedFields, shiftDue } from './list-edit';
 import { mergeableType } from '../../../../core/merge/item-merge';
 import { MERGE_ENTRY, MergeDialog } from '../merge/MergeDialog';
 import { TRANSFER_ENTRY, TransferDialog } from '../transfer/TransferDialog';
@@ -90,12 +92,14 @@ export function ListBulkBar(p: ListBulkBarProps) {
 /** `named` : le geste vient d'un seul élément, nommé au lieu d'être compté (clic droit, D-1389). */
 export function BulkDialog({ kind, named = false, def, items, all, labels, gestures, onClear, onClose }: ListBulkBarProps & { kind: BulkKind; named?: boolean; onClose: () => void }) {
   const [value, setValue] = useState<FieldValue>(null);
-  const [mode, setMode] = useState<'set' | 'shift' | 'remove'>('set');
   const [days, setDays] = useState('1');
   const fields = sharedFields(def, items);
   const roles = (role: 'assignee' | 'due') => new Set(items.map((i) => roleKey(def, i.typeKey, role)));
   const others = fields.filter((f) => !roles('assignee').has(f.key) && !roles('due').has(f.key));
   const [fieldKey, setFieldKey] = useState(others[0]?.key ?? '');
+  // Une liste se complète d'office : remplacer celle de chaque ligne se demande (D-1382).
+  const startMode = (f: FieldDef | undefined) => (f && holdsMany(f) ? 'add' : 'set');
+  const [mode, setMode] = useState<'add' | 'set' | 'shift' | 'remove'>(() => (kind === 'field' ? startMode(others[0]) : 'set'));
   const field = kind === 'field' ? others.find((f) => f.key === fieldKey) : kind === 'assignee' ? fields.find((f) => roles('assignee').has(f.key)) : kind === 'due' ? fields.find((f) => roles('due').has(f.key)) : undefined;
   const states = [...new Set([...new Set(items.map((i) => i.typeKey))].flatMap((k) => findWorkflow(def, k)?.states.map((s) => s.label) ?? []))];
   const chosen = new Set(items.map((i) => i.id));
@@ -118,7 +122,7 @@ export function BulkDialog({ kind, named = false, def, items, all, labels, gestu
   const takesField = kind === 'assignee' || kind === 'due' || kind === 'field';
   // Effacer se demande : une valeur vide ne s'écrit jamais par oubli.
   const written: FieldValue = mode === 'remove' ? null : value;
-  const ready = kind === 'state' || kind === 'label' ? text !== '' : kind === 'due' && mode === 'shift' ? Number.isInteger(shift) && shift !== 0 && Math.abs(shift) <= 3650 : takesField ? !!field && (mode === 'remove' || (value !== null && value !== '')) : true;
+  const ready = kind === 'state' || kind === 'label' ? text !== '' : kind === 'due' && mode === 'shift' ? Number.isInteger(shift) && shift !== 0 && Math.abs(shift) <= 3650 : takesField ? !!field && (mode === 'remove' || !sameField(value, null)) : true;
 
   const run = async (): Promise<boolean> => {
     if (kind === 'state') return gestures.status(items, text);
@@ -131,6 +135,7 @@ export function BulkDialog({ kind, named = false, def, items, all, labels, gestu
     if (kind === 'phase') return gestures.values(items, () => ({ phase: text || null }), 'étape changée');
     if (kind === 'parent') return gestures.parent(items, byId.get(text) ?? null);
     if (kind === 'delete') return gestures.remove(items);
+    if (field && mode === 'add') return gestures.values(items, addPatch(def, field.key, namesIn(value)), `« ${field.label} » complété`);
     return !!field && gestures.values(items, fieldPatch(def, field.key, written), `« ${field.label} » ${written === null ? 'effacé' : 'changé'}`);
   };
   const submit = (e: FormEvent) => {
@@ -175,6 +180,7 @@ export function BulkDialog({ kind, named = false, def, items, all, labels, gestu
     >
       {kind === 'delete' && <TimerNotice scope={{ itemIds: items.map((i) => i.id) }} once="ces éléments supprimés" />}
       {kind === 'delete' && projectId && <RepeatNotice projectId={projectId} itemIds={items.map((i) => i.id)} />}
+      {kind === 'delete' && projectId && <BookingNotice projectId={projectId} itemIds={items.map((i) => i.id)} />}
       <form id="list-bulk-form" className="list-bulk-form" onSubmit={submit}>
         <p className="muted">
           {named ? `${items[0]!.ref} « ${items[0]!.title} »` : `${plural(items.length, 'ligne choisie', 'lignes choisies')} : ${items.slice(0, 5).map((i) => i.ref).join(', ')}${items.length > 5 ? '…' : '.'}`}
@@ -205,6 +211,7 @@ export function BulkDialog({ kind, named = false, def, items, all, labels, gestu
               onChange={(e) => {
                 setFieldKey(e.target.value);
                 setValue(null);
+                if (mode !== 'remove') setMode(startMode(others.find((f) => f.key === e.target.value)));
               }}
             >
               {others.map((f) => (
@@ -217,12 +224,13 @@ export function BulkDialog({ kind, named = false, def, items, all, labels, gestu
         )}
         {takesField && (
           <div className="list-bulk-modes">
-            {choice('set', 'Nouvelle valeur')}
+            {field && holdsMany(field) && choice('add', 'Ajouter à la liste')}
+            {choice('set', field && holdsMany(field) ? 'Remplacer la liste' : 'Nouvelle valeur')}
             {kind === 'due' && choice('shift', 'Décaler')}
             {choice('remove', 'Effacer')}
           </div>
         )}
-        {field && mode === 'set' && (
+        {field && (mode === 'set' || mode === 'add') && (
           <FormField label={field.label} htmlFor="list-bulk-value">
             <FieldInput id="list-bulk-value" def={{ ...field, required: false }} value={value} onChange={setValue} referenceOptions={referenceChoices(all, field.refType)} />
           </FormField>

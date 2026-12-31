@@ -143,6 +143,8 @@ export function newlyRequired(fields: readonly FieldDef[], before: ConditionSubj
 export interface EffectContext {
   today?: string | undefined;
   me?: string | undefined;
+  /** Échéance du type, et le jour où elle tombe : le jour demandé, ou le jour de travail suivant du responsable (D-1424). Absent : le jour demandé. */
+  due?: { key: string | undefined; on: (day: string, values: FieldValues) => string } | undefined;
 }
 
 /** Valeurs après les mises à jour automatiques du passage (D-596) ; un champ absent du type est ignoré (statuts communs à plusieurs types). */
@@ -152,6 +154,11 @@ export function applyTransitionEffects(fields: readonly FieldDef[], transition: 
     if (!fields.some((f) => f.key === e.field && !f.formula)) continue;
     if (e.onlyIfEmpty && !isEmpty(values[e.field])) continue;
     patch[e.field] = e.to === 'today' ? addDays(who.today!, e.days ?? 0) : e.to === 'me' ? who.me! : e.to === 'clear' ? null : e.value;
+  }
+  // Une échéance « dans n jours » attend un jour de travail, comme celle d'un automatisme (D-868) ; le responsable a pu être posé juste au-dessus.
+  const due = who.due?.key;
+  if (due !== undefined && typeof patch[due] === 'string' && (transition?.set ?? []).findLast((e) => e.field === due && (!e.onlyIfEmpty || isEmpty(values[due])))?.days) {
+    patch[due] = who.due!.on(patch[due], { ...values, ...(patch as FieldValues) });
   }
   // Une valeur que le champ refuserait est écartée par `applyFieldPatch` : la validation de la méthode l'a déjà interdite.
   return Object.keys(patch).length ? applyFieldPatch([...fields], values, patch).values : values;

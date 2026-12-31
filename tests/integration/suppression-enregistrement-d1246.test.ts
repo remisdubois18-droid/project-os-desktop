@@ -97,14 +97,16 @@ describe('supprimer un enregistrement à la main', () => {
 
   it('le son seul : le texte reste ; les transcriptions seules : le son reste et se transcrit encore', async () => {
     const { rec, second } = await transcribed();
-    const other = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const elsewhere = (await app.call('meetings.schedule', { projectId, title: 'Autre réunion', date: '2026-10-02' })).meeting.id;
+    await app.call('recordings.recordConsent', { meetingId: elsewhere, decision: 'granted', participantsInformed: true });
+    const other = await app.call('recordings.importAudio', { meetingId: elsewhere, sourcePath: audio });
     await app.call('recordings.remove', { recordingIds: [rec.id], what: 'audio' });
     expect((await app.call('recordings.transcript', { id: second.id })).text).toContain('(relu)');
-    // Le même fichier importé deux fois n'est gardé qu'une fois : l'autre enregistrement garde le sien.
+    // Le même fichier importé dans deux réunions n'est gardé qu'une fois : l'autre enregistrement garde le sien.
     expect((await app.call('recordings.audioData', { recordingId: other.id })).data.byteLength).toBe(readFileSync(audio).byteLength);
     await app.call('recordings.remove', { recordingIds: [rec.id], what: 'transcripts' });
     expect(wordsLeft()).toEqual(['[]', '[]']);
-    expect((await list()).find((r) => r.id === other.id)).toMatchObject({ audioDeletedAt: null });
+    expect((await app.call('recordings.list', { meetingId: elsewhere })).find((r) => r.id === other.id)).toMatchObject({ audioDeletedAt: null });
   });
 
   it('après un retrait d’accord et dans un projet clôturé : permis ; projet gelé : refusé, rien ne part', async () => {

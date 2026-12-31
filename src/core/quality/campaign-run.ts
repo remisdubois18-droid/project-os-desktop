@@ -4,10 +4,11 @@
  * `modules.quality` de la méthode (`config.ts`).
  */
 import type { FieldValue, FieldValues, Item, TransitionOption } from '../contracts/entities';
-import type { Condition, FieldDef, MethodDefinition } from '../contracts/method';
+import type { FieldDef, MethodDefinition } from '../contracts/method';
 import { isRequiredNow, missingRequired, shownFields } from '../domain/field-rules';
 import { displayValue, initialFieldValues, isEmpty, LONGTEXT_MAX, TEXT_MAX } from '../domain/fields';
 import { applyFormulas } from '../domain/expressions';
+import { readsLinked } from '../domain/conditions';
 import { decideTransition } from '../domain/item-decisions';
 import { findType, findWorkflow, roleField } from '../domain/method-model';
 import { matchingTransitions, transitionOptions } from '../domain/workflow';
@@ -52,7 +53,6 @@ export function verdictOptions(def: MethodDefinition, config: QualityConfig, exe
   return { ...(passed ? { passed } : {}), ...(failed ? { failed } : {}), ...(todo ? { todo } : {}) };
 }
 
-const hasLinked = (c: Condition): boolean => c.op === 'linked' || ((c.op === 'all' || c.op === 'any') && c.conditions.some(hasLinked)) || (c.op === 'not' && hasLinked(c.condition));
 
 /**
  * Raisons pour lesquelles ce résultat serait refusé avec ces valeurs, dites avant d'écrire. Un passage qui dépend d'éléments liés, ou réservé
@@ -61,7 +61,7 @@ const hasLinked = (c: Condition): boolean => c.op === 'linked' || ((c.op === 'al
 export function verdictRefusals(def: MethodDefinition, execution: Item, to: string, values: FieldValues, comment: string, today: string): string[] {
   const workflow = findWorkflow(def, execution.typeKey);
   const type = findType(def, execution.typeKey);
-  if (!workflow || !type || matchingTransitions(workflow, execution.state, to, type.key).some((t) => t.conditions?.some(hasLinked))) return [];
+  if (!workflow || !type || matchingTransitions(workflow, execution.state, to, type.key).some((t) => t.conditions?.some(readsLinked))) return [];
   const decision = decideTransition({ workflow, type, item: { ...execution, fields: applyFormulas(type.fields, values, execution.title) }, to, comment, today, me: '—' });
   return decision.allowed ? [] : decision.reasons;
 }

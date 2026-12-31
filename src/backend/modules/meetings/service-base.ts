@@ -35,6 +35,8 @@ export abstract class MeetingServiceBase {
   protected deps: {
     files: FilesPort;
     call: (params: AttachmentRefCall) => Promise<Attachment>;
+    /** Réglage de ce poste (D-1430). */
+    keepsPhotoPlace: () => boolean;
   } | null = null;
   attachDeps(deps: NonNullable<MeetingServiceBase['deps']>): void {
     this.deps = deps;
@@ -349,8 +351,8 @@ export abstract class MeetingServiceBase {
   }
 
   protected choiceRow(meetingId: string) {
-    return this.s.db.get<{ mode: MinutesMode | null; recording_id: string | null; is_default: number; drafted_mode: MinutesMode | null; drafted_spoken: number | null }>(
-      'SELECT mode, recording_id, is_default, drafted_mode, drafted_spoken FROM meeting_minutes_choice WHERE meeting_id = ?',
+    return this.s.db.get<{ mode: MinutesMode | null; recording_id: string | null; is_default: number; drafted_mode: MinutesMode | null; drafted_spoken: number | null; joined_ids: string | null }>(
+      'SELECT mode, recording_id, is_default, drafted_mode, drafted_spoken, joined_ids FROM meeting_minutes_choice WHERE meeting_id = ?',
       meetingId,
     );
   }

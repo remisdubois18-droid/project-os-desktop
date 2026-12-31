@@ -27,7 +27,7 @@ Var posHandle
 Var posAnnounced  ; mode déjà annoncé dans l'assistant
 Var posProposed   ; dossier proposé par l'installateur, sans /D=
 Var posOther      ; installation pour tous : dossier de la version du compte, à remplacer aussi
-Var posKeepLinks  ; mise à jour : "1" si la personne avait enlevé le raccourci du Bureau, puis celui du menu Démarrer
+Var posKeepLinks  ; "1" si la personne avait enlevé le raccourci du Bureau de la version en place, puis celui du menu Démarrer
 Var posKeepMenu
 
 ; ----- Fins sans installation -----------------------------------------------------------------------------------------------
@@ -562,10 +562,11 @@ Function posPrepare
   ${ElseIf} $posFolder != $INSTDIR
     Call posStopChecked
   ${EndIf}
-  ; Mise à jour : un raccourci enlevé par la personne ne revient pas.
+  ; Un raccourci enlevé par la personne ne revient pas (D-1426) ; la dernière page de l'assistant propose de remettre celui du Bureau.
   StrCpy $posKeepLinks "0"
   StrCpy $posKeepMenu "0"
-  ${If} ${isUpdated}
+  ReadRegStr $0 SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" DisplayVersion ; vide après une installation interrompue, avant ses raccourcis
+  ${If} $0 != ""
   ${AndIf} ${FileExists} "$posFolder\${APP_EXECUTABLE_FILENAME}"
     ${IfNot} ${FileExists} "$DESKTOP\${SHORTCUT_NAME}.lnk"
       StrCpy $posKeepLinks "1"
@@ -731,6 +732,20 @@ Function posInstallPre
   ${IfNot} ${isUpdated}
     StrCpy $INSTDIR $posFolder
   ${EndIf}
+FunctionEnd
+
+; Dernière page, case « Remettre le raccourci sur le Bureau » : montrée seulement s'il manque parce que la personne l'avait enlevé.
+Function posFinishShow
+  ${If} $posKeepLinks != "1"
+    ShowWindow $mui.FinishPage.ShowReadme ${SW_HIDE}
+  ${EndIf}
+FunctionEnd
+
+Function posRestoreLink
+  CreateShortCut "$newDesktopLink" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" 0 "" "" "${APP_DESCRIPTION}"
+  WinShell::SetLnkAUMI "$newDesktopLink" "${APP_ID}"
+  System::Call 'Shell32::SHChangeNotify(i 0x8000000, i 0, i 0, i 0)'
+  ClearErrors
 FunctionEnd
 
 ; ----- Après la copie --------------------------------------------------------------------------------------------------------------

@@ -18,6 +18,7 @@ function createWorkcalHandlers(ctx: ModuleContext): Handlers<keyof WorkcalApi & 
     'workcal.people': () => svc().people(),
     'workcal.setTeam': (p) => svc().setTeam(p),
     'workcal.setPerson': async (p) => (await guard()).setPerson(p),
+    'workcal.setProject': (p) => svc().setProject(p),
   };
 }
 
@@ -38,7 +39,7 @@ export const workcalModule: BackendModule = {
    * refuse l'opération qui la porte et ne rejoint pas l'équipe tant qu'il n'est pas mis à jour (comme CAL-b).
    */
   replication: {
-    replicatedTables: [...TABLES],
+    replicatedTables: [...TABLES, 'workcal_project_days'],
     unservedTables: ['workcal_project_copies'],
   },
   tableScopes: {
@@ -47,5 +48,7 @@ export const workcalModule: BackendModule = {
     // jamais dans `replicatedTables` (la concordance du poste d'origine différerait) ; condition I1 : `unservedTables` (jamais servie
     // par le point, vidée dans toute copie de préparation, reportée au réalignement).
     workcal_project_copies: { kind: 'project' as const, project: { column: 'project_id' } },
+    // D-1367 : les jours propres à un projet voyagent avec lui (fichier, prêt, équipe).
+    workcal_project_days: { kind: 'project' as const, project: { column: 'project_id' } },
   },
 };

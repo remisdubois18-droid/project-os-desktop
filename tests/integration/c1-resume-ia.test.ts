@@ -85,6 +85,25 @@ describe('accord par assistant', () => {
 });
 
 describe('aperçu et envoi', () => {
+  it('enregistrements réunis : leurs textes partent ensemble, dans leur ordre ; un texte dont l’envoi n’est plus permis arrête tout (D-1409)', async () => {
+    const { rec } = await transcribed();
+    const vtt = join(root, 'sources', 'suite.vtt');
+    writeFileSync(vtt, 'WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nSuite de la réunion.\n');
+    const suite = await app.call('recordings.importTranscript', { meetingId, sourcePath: vtt, platform: 'Teams', authorizedBy: 'Hôte' });
+    const c = await config('openai', ['meeting-summary']);
+    const alone = await app.call('providers.askPreview', input(c.id));
+    expect(alone.request.body).toContain('Suite de la réunion.');
+    expect(alone.request.body).not.toContain('Bonjour à tous');
+    await app.call('meetings.setMinutesMode', { meetingId, mode: 'ia', joined: [rec.id, suite.id] });
+    const both = await app.call('providers.askPreview', input(c.id));
+    expect(both.request.body).toMatch(/Bonjour à tous[\s\S]*Suite de la réunion\./);
+    expect(both.notices).toContain('Les transcriptions de 2 enregistrements sont envoyées en entier, en une seule demande.');
+    const before = chats();
+    app.currentSession!.db.run('UPDATE recording_transcripts SET deleted_at = ? WHERE recording_id = ?', '2026-10-02T00:00:00Z', rec.id);
+    await expect(app.call('providers.ask', { ...input(c.id), fingerprint: both.fingerprint })).rejects.toBeTruthy();
+    expect(chats()).toBe(before);
+  });
+
   it('aperçu exact (destination, taille, corps avec le délimiteur une seule fois, texte retenu : la version corrigée la plus récente), envoi en une seule demande', async () => {
     const { transcript } = await transcribed();
     const c = await config('openai', ['meeting-summary']);

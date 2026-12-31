@@ -1,18 +1,21 @@
 /** Saisies retrouvées après un verrouillage, et message d'un verrouillage qui n'a pas pu se faire (FDP-04, D-465). */
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import type { UnsavedAbout, UnsavedCopy, UnsavedWaiting } from '../../../core/contracts/api/ui';
+import { newFormProject, type DraftKind, type UnsavedAbout, type UnsavedCopy, type UnsavedWaiting, type WaitingDraft } from '../../../core/contracts/api/ui';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
 import { afterLeaveGuards, confirmLeaveScreen } from '../../components/leave-guard';
 import { onOldNoteRemoved, removeOldNote, takeOldNotes, type OldNote } from '../../components/old-meeting-notes';
 import { confirmDropDraft, dropWaitingDraft, useWaitingDrafts } from '../../components/draft-copy';
+import { keptCommentText, readKeptComment } from '../../components/kept-comment';
 import { useToast } from '../../components/toast';
+import { heldByNet } from '../../components/typing-net';
 import { installTypingShelter, lockNotice, onCopyLeft, type TypingPlace } from '../../components/typing-shelter';
+import { CopyButton } from '../../components/CopyButton';
 import { Button } from '../../components/ui';
 import { requestDocument, takeRequestedDocument } from '../../shell/menu/document-request';
 import { requestMeeting, takeRequestedMeeting } from '../../shell/menu/meeting-request';
-import { NavigationContext, type Route } from '../../shell/navigation';
+import { FORMS_ANCHOR, NavigationContext, type Route } from '../../shell/navigation';
 import { formatDateTime } from '../../components/dates';
 import './locking.css';
 
@@ -129,9 +132,11 @@ function Recovered({ copy, person, old, onGone }: { copy: UnsavedCopy; person?: 
           ? `${old.at ? 'Jamais enregistrée. ' : ''}${old.why}`
           : person
             ? `Écrit le ${formatDateTime(copy.at)}, jamais enregistré. Il attend toujours cette personne sur son poste, sauf si vous le supprimez.`
-            : copy.authorKnown
-              ? `Vous étiez en train d’écrire quand l’Espace de travail s’est verrouillé, le ${formatDateTime(copy.at)}. Rien n’a été enregistré à votre place : recopiez ce que vous voulez garder.`
-              : `Quelqu’un était en train d’écrire quand l’Espace de travail s’est verrouillé, le ${formatDateTime(copy.at)}. La version d’alors ne notait pas qui : si ce texte n’est pas à vous, laissez-le.`}
+            : copy.running
+              ? `L’application s’est arrêtée pendant que vous écriviez, le ${formatDateTime(copy.at)}. Rien n’a été enregistré à votre place : recopiez ce que vous voulez garder.`
+              : copy.authorKnown
+                ? `Vous étiez en train d’écrire quand l’Espace de travail s’est verrouillé, le ${formatDateTime(copy.at)}. Rien n’a été enregistré à votre place : recopiez ce que vous voulez garder.`
+                : `Quelqu’un était en train d’écrire quand l’Espace de travail s’est verrouillé, le ${formatDateTime(copy.at)}. La version d’alors ne notait pas qui : si ce texte n’est pas à vous, laissez-le.`}
       </p>
       <details className="unsaved-copy-fields" open={copy.fields.length <= 3}>
         <summary>{copy.fields.length > 1 ? `Voir les ${copy.fields.length} champs` : 'Voir le texte'}</summary>
@@ -321,7 +326,7 @@ function OldNotes() {
           <Recovered
             key={n.key}
             old={n}
-            copy={{ id: n.key, place: `Ancienne note de réunion${n.at ? `, écrite le ${formatDateTime(n.at)}` : ''}`, route: null, about: null, fields: n.fields, at: n.at ?? '', authorKnown: true }}
+            copy={{ id: n.key, place: `Ancienne note de réunion${n.at ? `, écrite le ${formatDateTime(n.at)}` : ''}`, route: null, about: null, fields: n.fields, at: n.at ?? '', authorKnown: true, running: false }}
             onGone={() => gone(n.key)}
           />
         ))}
@@ -329,9 +334,29 @@ function OldNotes() {
   );
 }
 
+const DRAFT_TABS = { form: 'tab:forms', survey: 'tab:surveys', analysis: 'tab:analyses' } as const;
+const OPEN_LABELS: Partial<Record<DraftKind, string>> = { document: 'Ouvrir le document', comment: 'Ouvrir la fiche', method: 'Ouvrir la méthode', form: 'Voir les formulaires', survey: 'Ouvrir le sondage', analysis: 'Ouvrir l’analyse' };
+const titled = (d: Pick<WaitingDraft, 'ref' | 'title'>): string => [d.ref, d.title].filter(Boolean).join(' ');
+/** Ce qui s'écrivait, dit avec son nom (D-1401). */
+const HELD_NAMES: Partial<Record<DraftKind, string>> = { form: 'le formulaire', survey: 'le sondage', analysis: 'l’analyse', 'project-template': 'le modèle de projet', 'work-template': 'le modèle' };
+
+/** Texte d'un commentaire dont l'élément a été supprimé depuis : aucune fiche où le reprendre, il se lit et se copie ici. */
+function LostComment({ id }: { id: string }) {
+  const kept = useQuery(() => call('ui.readDraft', { id }), [id], () => false);
+  if (!kept.data) return null;
+  const text = keptCommentText(readKeptComment(kept.data.content));
+  return (
+    <p className="unsaved-copy-lost">
+      <span className="unsaved-copy-value">{text}</span>
+      <CopyButton text={text} label="Copier" name="Copier : votre commentaire" />
+    </p>
+  );
+}
+
 /**
  * Documents dont l'écriture a été coupée par un arrêt de l'application : dits à la réouverture. La reprise elle-même se fait dans le
- * document, où la personne voit ce qu'elle reprend. Un brouillon de méthode se retrouve en ouvrant la méthode dans le Studio, un commentaire dans la fiche.
+ * document, où la personne voit ce qu'elle reprend. Un brouillon de méthode se retrouve en ouvrant la méthode dans le Studio, un commentaire
+ * dans la fiche, un formulaire dans la liste des formulaires.
  */
 function InterruptedDrafts() {
   const nav = useContext(NavigationContext);
@@ -352,8 +377,20 @@ function InterruptedDrafts() {
         nav?.navigate({ kind: 'section', key: 'diagram-templates', anchor: `modele-${d.subjectId}` });
         return;
       }
+      if (d.kind === 'project-template' || d.kind === 'work-template') {
+        nav?.navigate({ kind: 'section', key: `${d.kind}s`, anchor: `modele-${d.subjectId}` });
+        return;
+      }
+      if (d.kind === 'form' && d.projectId === null) {
+        nav?.navigate({ kind: 'section', key: 'requests', anchor: FORMS_ANCHOR });
+        return;
+      }
       if (d.projectId === null) {
         nav?.navigate({ kind: 'section', key: 'studio', anchor: d.subjectId });
+        return;
+      }
+      if (d.kind === 'form' || d.kind === 'survey' || d.kind === 'analysis') {
+        nav?.navigate({ kind: 'project', projectId: d.projectId, tab: DRAFT_TABS[d.kind], anchor: d.subjectId });
         return;
       }
       if (d.kind === 'comment') {
@@ -367,17 +404,24 @@ function InterruptedDrafts() {
     if (!(await confirmDropDraft(d))) return;
     await dropWaitingDraft(d.id).catch((e: unknown) => toast.error('Suppression impossible', [String((e as Error).message)]));
   };
+  const said = (d: (typeof shown)[number]) => {
+    if (d.kind === 'comment') return { what: `Vous étiez en train d’écrire un commentaire sur « ${titled(d)} ».`, rest: 'est gardé, il n’est pas publié.' };
+    // Gardé aussi quand l'Espace de travail se verrouille : la phrase vaut pour les deux.
+    if (d.kind in HELD_NAMES) return { what: `Vous étiez en train d’écrire ${newFormProject(d.subjectId) === undefined ? `${HELD_NAMES[d.kind]} « ${d.title} »` : 'un nouveau formulaire'}.`, rest: 'est gardé, il n’est pas enregistré.' };
+    return { what: `L’application s’est arrêtée pendant que vous écriviez « ${titled(d)} ».`, rest: 'est gardé.' };
+  };
   return (
     <>
       {shown.map((d) => (
-        <section key={d.id} className="banner banner-info unsaved-copy" aria-label={`Brouillon de ${d.ref} ${d.title}`} data-interrupted-draft={d.subjectId}>
+        <section key={d.id} className="banner banner-info unsaved-copy" aria-label={`Brouillon de ${titled(d)}`} data-interrupted-draft={d.subjectId}>
           <p>
-            <strong>{d.kind === 'comment' ? `Vous étiez en train d’écrire un commentaire sur « ${d.ref} ${d.title} ».` : `L’application s’est arrêtée pendant que vous écriviez « ${d.ref} ${d.title} ».`}</strong> Votre texte du {formatDateTime(d.at)} est gardé{d.kind === 'comment' && ', il n’est pas publié'}.
+            <strong>{said(d).what}</strong> {d.gone && `${REMOVED.item} Vous pouvez encore copier votre texte. `}Votre texte du {formatDateTime(d.at)} {said(d).rest}
           </p>
+          {d.gone && <LostComment id={d.id} />}
           <p className="unsaved-copy-actions">
-            {nav && (
+            {nav && !d.gone && (
               <Button size="sm" onClick={() => open(d)}>
-                {d.kind === 'comment' ? 'Ouvrir la fiche' : d.kind === 'method' ? 'Ouvrir la méthode' : d.kind === 'template' || d.kind === 'message' || d.kind === 'diagram' ? 'Ouvrir le modèle' : 'Ouvrir le document'}
+                {OPEN_LABELS[d.kind] ?? 'Ouvrir le modèle'}
               </Button>
             )}
             <Button
@@ -428,7 +472,7 @@ export function LockingBanner() {
           </Button>
         </div>
       )}
-      {(copies.data ?? []).map((c) => (
+      {(copies.data ?? []).filter((c) => !heldByNet(c.id)).map((c) => (
         <Recovered key={c.id} copy={c} onGone={copies.reload} />
       ))}
       <InterruptedDrafts />

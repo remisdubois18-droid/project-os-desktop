@@ -96,8 +96,8 @@ export function sendBlock(draft: MailDraft, recipients: readonly string[]): stri
 
 /** Formats du compte rendu joint (ceux du contrat, `M365_MINUTES_FORMATS`) : libellé du choix, nom dans une phrase. */
 export type MinutesFormat = (typeof M365_MINUTES_FORMATS)[number];
-export const MINUTES_FORMAT_LABELS: Record<MinutesFormat, string> = { docx: 'Document Word (.docx)', html: 'Page web (.html)' };
-export const MINUTES_FORMAT_NAMES: Record<MinutesFormat, string> = { docx: 'document Word', html: 'page web' };
+export const MINUTES_FORMAT_LABELS: Record<MinutesFormat, string> = { docx: 'Document Word (.docx)', pdf: 'Document PDF (.pdf)', html: 'Page web (.html)' };
+export const MINUTES_FORMAT_NAMES: Record<MinutesFormat, string> = { docx: 'document Word', pdf: 'document PDF', html: 'page web' };
 
 /** Réunion citée par la communication, avec la dernière version publiée de son compte rendu. */
 export interface CitedMinutes {

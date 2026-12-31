@@ -1,6 +1,6 @@
 /** « Inscrire des personnes » (D-802) : choisies dans la liste ou collées, dans une session ou en attente d'une place. Rien n'est écrit avant « Inscrire ». */
 import { useMemo, useState } from 'react';
-import { enroll, namesFrom, peopleFrom, planRegistrations, type CourseRow, type TrainingConfig, type TrainingOverview } from '../../../core/training';
+import { busyElsewhere, enroll, namesFrom, peopleFrom, planRegistrations, type CourseRow, type TrainingConfig, type TrainingOverview } from '../../../core/training';
 import { withBatch } from '../../api/client';
 import { formatDate } from '../../components/dates';
 import { PeopleInput } from '../../components/PeopleInput';
@@ -28,6 +28,7 @@ export function EnrollDialog({ ctx, config, overview, course, session, onClose }
   const plan = { ...planRegistrations(overview, course.id, sessionId || null, names), emails: read.emails };
   const registered = plan.place.length + plan.create.filter((p) => p.placed).length;
   const waiting = plan.create.filter((p) => !p.placed).length;
+  const busyNames = sessionId ? busyElsewhere(overview, sessionId, names.filter((n) => !plan.skipped.includes(n))) : [];
   const tooMany = names.length > ENROLL_MAX;
   const say = [
     ...(registered > 0 ? [`${plural(registered, 'personne inscrite', 'personnes inscrites')} à la session`] : []),
@@ -77,6 +78,11 @@ export function EnrollDialog({ ctx, config, overview, course, session, onClose }
       <p className="small" role="status" data-training-plan="">
         {say && `${say.charAt(0).toUpperCase()}${say.slice(1)}.`}
       </p>
+      {busyNames.length > 0 && (
+        <p className="small" role="status" data-training-busy="">
+          <strong>À vérifier :</strong> {busyNames.map((b) => (b.leads ? `${b.person} forme dans cette session` : `${b.person} a déjà ${b.ref} ${b.sure ? 'en même temps' : 'le même jour'}`)).join(', ')}. L’inscription reste possible.
+        </p>
+      )}
       <ErrorBanner error={error} title="Personne n’a été inscrit." />
     </Modal>
   );

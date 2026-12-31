@@ -10,6 +10,7 @@
  * `assistants-projet-admin`) : trois gestionnaires branchés sur le moteur des questions (`ask-service.ts`), qui passe par
  * le registre des envois de `ProviderService` (`runLedger()`).
  */
+import { totalmem } from 'node:os';
 import type { AssistantFillApi, AssistantProposeApi, AssistantReadingApi, AssistantSettingsApi, ProvidersApi } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import type { SecretStore } from '../../app/secrets';
@@ -196,7 +197,10 @@ export const providersModule: BackendModule = {
       'providers.dictate': (p) => dictate(p.wav, keptContentsOf(ctx.requireSession().db)!.privateDir()),
       'providers.askPreview': (p) => ask().askPreview(p),
       'providers.ask': (p) => ask().ask(p),
+      'providers.askPartial': (p) => ask().askPartial(p),
       'providers.cancelAsk': (p) => ask().cancelAsk(p),
+      'providers.measure': (p) => ask().measure(p),
+      'providers.stationMemory': () => ({ gigabytes: Math.round(totalmem() / 1024 ** 3) }),
       'providers.usage': () => providerUsage(ctx.requireSession()),
       'providers.askRuns': (p) => ask().askRuns(p ?? {}),
       'providers.answers': (p) => answers().list(p ?? {}),

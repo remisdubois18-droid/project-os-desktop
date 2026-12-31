@@ -6,7 +6,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { guestReplies, invitedState } from '../../../../core/connectors/mail/invited';
 import type { MailFile, MailInvitation, MailReplies } from '../../../../core/contracts/api/connectors-canaux';
-import type { MailAccount } from '../../../../core/contracts/api/connectors';
+import type { MailAccount, MailListing } from '../../../../core/contracts/api/connectors';
 import type { DocumentDetail } from '../../../../core/contracts/api/documents';
 import { PosError } from '../../../../core/contracts/errors';
 import { removeWorkDirectory } from '../../../util/files';
@@ -15,11 +15,29 @@ import { temporaryFolder } from '../../../util/private-dir';
 import { INTERNET_ZONE, writeZoneMark } from '../../../util/zone-mark';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { MailService } from '../mail-service';
-import { imapFolders, imapPart, imapParts, imapReplies, type MailFolder } from './read';
+import { imapFolders, imapNews, imapPart, imapParts, imapReplies, type MailFolder } from './read';
 
 export interface InboxPorts {
   /** Import d'un fichier comme document du projet (`documents.importFile`) : ses contrôles valent ici. */
   importDocument(p: { projectId: string; typeKey: string; sourcePath: string; title: string }): Promise<DocumentDetail>;
+}
+
+/** Boîte d'une marque, en empreinte : ni le nom du dossier ni l'objet d'un message ne sont gardés. */
+const boxTag = (mailbox: string, uidValidity: string): string => sha256(new TextEncoder().encode(`${uidValidity}\n${mailbox}`)).slice(0, 12);
+
+/** Dernier message vu dans cette boîte ; `0` : elle était vide ; `null` : les marques parlent d'une autre boîte, recréée ou changée. */
+function lastSeen(seen: readonly string[], tag: string): number | null {
+  if (seen.length === 0) return 0;
+  const uids = seen.filter((m) => m.startsWith(`${tag}/`)).map((m) => Number(m.slice(tag.length + 1)));
+  return uids.length ? Math.max(...uids) : null;
+}
+
+/** Marque de la liste que la personne vient de lire : tout ce qui précède son dernier message est vu. */
+export function listingMarks(list: MailListing): string[] {
+  const uids = list.messages.map((m) => /^(\d+)\/(\d+)/.exec(m.key)).filter((m) => m !== null);
+  if (uids.length === 0) return [];
+  const last = Math.max(...uids.map((m) => Number(m[2])));
+  return [`${boxTag(list.mailbox, uids[0]![1]!)}/${last}`];
 }
 
 export class MailInbox {
@@ -31,6 +49,19 @@ export class MailInbox {
 
   folders(id: string): Promise<MailFolder[]> {
     return this.mail.reading(id, ({ imap, auth }) => imapFolders(imap, auth));
+  }
+
+  /**
+   * Relevé d'une boîte surveillée (D-1399). `seen` : marques déjà vues, `null` la première fois. Rend les marques d'après : la première est
+   * le dernier message déjà vu, les suivantes sont les nouveaux, non lus.
+   */
+  news(id: string, seen: readonly string[] | null): Promise<string[]> {
+    return this.mail.reading(id, async ({ imap, auth }) => {
+      const n = await imapNews(imap, auth, imap.mailbox, (validity) => (seen === null ? null : lastSeen(seen, boxTag(imap.mailbox, validity))));
+      const tag = boxTag(imap.mailbox, n.uidValidity);
+      const from = seen === null ? null : lastSeen(seen, tag);
+      return [`${tag}/${from ?? n.last}`, ...n.uids.map((u) => `${tag}/${u}`)];
+    });
   }
 
   setFolder(p: { id: string; rev: number; mailbox: string }): Promise<MailAccount> {

@@ -6,6 +6,7 @@ import type { Item, ProjectDetail } from '../../../core/contracts/entities';
 import { isIsoDate } from '../../../core/domain/dates';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { searchFacts } from '../../../core/domain/search-filters';
+import { isSetAside, type BoardMarks } from '../../../core/domain/work-due';
 import { checkClaims, type ClaimFacts } from '../../../core/providers/check-claims';
 import { moneyValues } from '../../../core/providers/known-fields';
 import { vatOf } from '../../../core/vat/convert';
@@ -23,7 +24,7 @@ interface CitedSource {
 }
 
 export async function gapsOf(s: WorkspaceSession, call: ContextCall, text: string, sources: readonly CitedSource[], today: string): Promise<Map<string, string[]>> {
-  const projects = new Map<string, { detail: ProjectDetail; done: ReadonlySet<string>; items: readonly Item[] } | null>();
+  const projects = new Map<string, { detail: ProjectDetail; marks: BoardMarks; items: readonly Item[] } | null>();
   const facts: ClaimFacts[] = [];
   for (const source of sources) {
     if (!source.verified || source.itemId === null) continue;
@@ -35,7 +36,7 @@ export async function gapsOf(s: WorkspaceSession, call: ContextCall, text: strin
         const detail = (await call('projects.get', { id: item.projectId })) as ProjectDetail;
         // TVA gérée (D-1151) : le taux d'une pièce peut venir d'une autre fiche du projet.
         const items = vatOf(detail.project.fields) ? s.items.list({ projectId: item.projectId }) : [];
-        projects.set(item.projectId, { detail, done: boardMarks(s, detail.project).done, items });
+        projects.set(item.projectId, { detail, marks: boardMarks(s, detail.project), items });
       }
       const project = projects.get(item.projectId);
       if (project) facts.push(factsOf(source.ref, item, project, today));
@@ -50,12 +51,12 @@ export async function gapsOf(s: WorkspaceSession, call: ContextCall, text: strin
   }
 }
 
-function factsOf(ref: string, item: Item, { detail, done: marked, items }: { detail: ProjectDetail; done: ReadonlySet<string>; items: readonly Item[] }, today: string): ClaimFacts {
+function factsOf(ref: string, item: Item, { detail, marks, items }: { detail: ProjectDetail; marks: BoardMarks; items: readonly Item[] }, today: string): ClaimFacts {
   const method = detail.method.definition;
   const type = findType(method, item.typeKey);
   const workflow = findWorkflow(method, item.typeKey);
   const state = findState(workflow, item.state);
-  const facts = searchFacts(method, item, today, marked.has(item.id));
+  const facts = searchFacts(method, item, today, isSetAside(method, item, marks));
   const { dates, late } = itemDates(datedMethod(method), item, today);
   const roles = new Set(['échéance', 'à décider avant le']);
   const values = Object.values(item.fields);

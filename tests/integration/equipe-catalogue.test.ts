@@ -28,7 +28,7 @@ const ECHANGEES = [
   'portfolio_request_scores', 'portfolio_requests', 'portfolio_selections', 'progress_reports', 'project_baselines', 'project_migrations', 'project_phases', 'project_templates',
   'projects', 'proposals', 'provider_project_rules', 'resources_assignments', 'resources_capacities', 'rule_fired', 'rule_runs', 'rule_settings', 'runsheet_steps', 'runsheets', 'sealed_keys', 'sealed_notes', 'sealed_rates', 'suppliers_cards', 'survey_defs', 'survey_responses', 'timesheets_entries',
   'timesheets_remaining', 'timesheets_review_settings', 'timesheets_visas', 'trash_purges', 'work_templates', 'workcal_people',
-  'workcal_person_days', 'workcal_person_rhythms', 'workcal_team', 'workcal_team_days', 'workcal_team_rhythms',
+  'workcal_person_days', 'workcal_person_rhythms', 'workcal_project_days', 'workcal_team', 'workcal_team_days', 'workcal_team_rhythms',
 ];
 
 /** Contenu de chaque `CHECK (…)` d'une table, parenthèses comprises. */

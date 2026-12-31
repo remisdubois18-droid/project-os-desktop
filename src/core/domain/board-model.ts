@@ -85,7 +85,10 @@ const isTextList = (v: unknown, max: number, itemMax: number): v is string[] => 
 /** Contrainte et date limite lisibles : mêmes règles que `items.setScheduling`. */
 function isScheduling(v: unknown): boolean {
   const dateOrNull = (d: unknown): boolean => d === null || typeof d === 'string';
-  if (!isObject(v) || !onlyKeys(v, ['constraint', 'deadline']) || !dateOrNull(v.deadline)) return false;
+  if (!isObject(v)) return false;
+  const { halves: h, ...dates } = v;
+  if (h !== undefined && !(isObject(h) && onlyKeys(h, ['start', 'end']) && typeof h.start === 'boolean' && typeof h.end === 'boolean')) return false;
+  if (!onlyKeys(dates, ['constraint', 'deadline']) || !dateOrNull(v.deadline)) return false;
   const c = v.constraint;
   if (c !== null && !(isObject(c) && onlyKeys(c, ['type', 'date']) && (CONSTRAINT_TYPES as readonly unknown[]).includes(c.type) && dateOrNull(c.date))) return false;
   return checkScheduling(v as unknown as TaskScheduling).ok;

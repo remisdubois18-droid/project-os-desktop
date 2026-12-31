@@ -15,6 +15,7 @@ const invalid = (issues: readonly Issue[]): string => `Ce questionnaire n’est 
 export function SurveyTemplateEditor({ template, content, onClose, onCopied, onRestored }: WorkTemplateEditorProps<WorkTemplateOf<'survey'>>) {
   const id = useId();
   const draft = useTemplateDraft<Questionnaire>({
+    family: 'work',
     template,
     content: content.questionnaire,
     ready: (q) => {

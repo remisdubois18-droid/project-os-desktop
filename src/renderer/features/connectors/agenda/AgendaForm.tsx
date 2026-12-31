@@ -7,6 +7,7 @@ import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { Button, ErrorBanner, FormField } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
+import { AppPasswordHelp } from './AppPasswordHelp';
 import { AGENDA_SOURCES } from './sources';
 
 interface Settings {
@@ -133,28 +134,31 @@ export function AgendaCreate({ projectId, onDone, onCancel }: { projectId?: stri
           </FormField>
         )
       ) : (
-        <div className="connectors-grid">
-          <FormField label="Adresse du serveur ou de l’agenda" htmlFor={`${uid}-u`} hint="Votre service informatique la connaît.">
-            <input id={`${uid}-u`} value={url} onChange={(e) => changed(setUrl)(e.target.value)} placeholder="https://agenda.exemple.fr/dav/" />
-          </FormField>
-          <FormField label="Identification" htmlFor={`${uid}-m`}>
-            <select id={`${uid}-m`} value={auth} onChange={(e) => changed(setAuth)(e.target.value as AgendaServer['auth'])}>
-              <option value="basic">Identifiant et mot de passe</option>
-              <option value="bearer">Jeton</option>
-              <option value="none">Aucune</option>
-            </select>
-          </FormField>
-          {auth === 'basic' && (
-            <FormField label="Identifiant" htmlFor={`${uid}-n`}>
-              <input id={`${uid}-n`} value={username} onChange={(e) => changed(setUsername)(e.target.value)} autoComplete="off" />
+        <>
+          <div className="connectors-grid">
+            <FormField label="Adresse du serveur ou de l’agenda" htmlFor={`${uid}-u`} hint="Votre service informatique la connaît.">
+              <input id={`${uid}-u`} value={url} onChange={(e) => changed(setUrl)(e.target.value)} placeholder="https://agenda.exemple.fr/dav/" />
             </FormField>
-          )}
-          {auth !== 'none' && (
-            <FormField label={auth === 'basic' ? 'Mot de passe d’application' : 'Jeton'} htmlFor={`${uid}-w`} hint="Gardé dans le coffre de ce poste seulement.">
-              <input id={`${uid}-w`} type="password" value={secret} onChange={(e) => changed(setSecret)(e.target.value)} autoComplete="off" />
+            <FormField label="Identification" htmlFor={`${uid}-m`}>
+              <select id={`${uid}-m`} value={auth} onChange={(e) => changed(setAuth)(e.target.value as AgendaServer['auth'])}>
+                <option value="basic">Identifiant et mot de passe</option>
+                <option value="bearer">Jeton</option>
+                <option value="none">Aucune</option>
+              </select>
             </FormField>
-          )}
-        </div>
+            {auth === 'basic' && (
+              <FormField label="Identifiant" htmlFor={`${uid}-n`}>
+                <input id={`${uid}-n`} value={username} onChange={(e) => changed(setUsername)(e.target.value)} autoComplete="off" />
+              </FormField>
+            )}
+            {auth !== 'none' && (
+              <FormField label={auth === 'basic' ? 'Mot de passe d’application' : 'Jeton'} htmlFor={`${uid}-w`} hint="Gardé dans le coffre de ce poste seulement.">
+                <input id={`${uid}-w`} type="password" value={secret} onChange={(e) => changed(setSecret)(e.target.value)} autoComplete="off" />
+              </FormField>
+            )}
+          </div>
+          {auth === 'basic' && <AppPasswordHelp />}
+        </>
       )}
       {calendars && (
         <>

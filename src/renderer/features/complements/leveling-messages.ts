@@ -2,6 +2,8 @@
  * Phrases de l'onglet « Lissage » (BAO-26, étape 4). Les règles viennent du noyau (`core/leveling/messages.ts`) ; ici, l'écran seul.
  */
 import { formatDateFr } from '../../../core/domain/dates';
+import { halvesAfterDates, type DayHalves } from '../../../core/domain/day-halves';
+import { plural } from '../../../core/domain/text';
 
 export const TITLE = 'Lisser la charge';
 export const INTRO =
@@ -27,9 +29,13 @@ export const addMissing = (refs: readonly string[]): string => `Cocher aussi ${r
 export const UNHELD_REFUSED = 'Rien n’est écrit : ces cases, seules, ne tiennent plus toutes les dépendances. Lisez le message au-dessus du bouton.';
 export const AFTER_APPLY = 'La charge est recalculée dans la rubrique « Charge ».';
 
-export const span = (s: { start: string; end: string }): string => (s.start === s.end ? `le ${formatDateFr(s.start)}` : `du ${formatDateFr(s.start)} au ${formatDateFr(s.end)}`);
-export const workdays = (n: number): string => `${n} ${n > 1 ? 'jours' : 'jour'} de travail`;
-export const followersText = (list: readonly { ref: string; after: { start: string; end: string } }[]): string =>
+type Span = { start: string; end: string; halves?: DayHalves | undefined };
+export function span(s: Span): string {
+  const [first, last] = halvesAfterDates(s, s.halves);
+  return s.start === s.end ? `le ${formatDateFr(s.start)}${first}` : `du ${formatDateFr(s.start)}${first} au ${formatDateFr(s.end)}${last}`;
+}
+export const workdays = (n: number): string => plural(n, 'jour de travail', 'jours de travail');
+export const followersText = (list: readonly { ref: string; after: Span }[]): string =>
   `Repousse aussi : ${list.map((f) => `${f.ref} (${span(f.after)})`).join(', ')}.`;
 export const checkLabel = (ref: string): string => `Appliquer la proposition pour ${ref}`;
 export const applied = (refs: readonly string[]): string =>

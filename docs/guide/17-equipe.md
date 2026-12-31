@@ -148,14 +148,15 @@ vraiment le même ? Cliquez sur **Garder ce nom quand même**.
 
 Vous choisissez qui ouvre le projet, et ce que chaque personne peut y faire. Chaque membre peut partager ses projets.
 
-1. Dans **Équipe**, onglet **Projets partagés**, cliquez sur **Partager un projet…**.
-2. Choisissez le **Projet**.
-3. Sous **Qui peut l’ouvrir ?**, choisissez un accès pour chaque personne. **Toute l’équipe** règle toutes les lignes d’un coup.
-4. Cliquez sur **Partager ce projet**. Vous en devenez responsable.
+1. Ouvrez le projet. Sous son nom, cliquez sur **Partager avec l’équipe…**.
+2. Sous **Qui peut l’ouvrir ?**, choisissez un accès pour chaque personne. **Toute l’équipe** règle toutes les lignes d’un coup.
+3. Cliquez sur **Partager ce projet**. Vous en devenez responsable.
 
 ![Le projet choisi et l’accès de chaque personne](images/eq-05-partager.webp)
 
-Le même geste est dans la **Fiche projet**, carte **Partage avec l’équipe**.
+Une fois le projet partagé, **Partagé** prend la place du bouton. Cliquez dessus pour voir qui a accès, et pour changer un accès.
+
+Le même geste est dans **Équipe**, onglet **Projets partagés**, et dans la **Fiche projet**, carte **Partage avec l’équipe**.
 
 | Accès | Ce que la personne peut faire |
 |---|---|
@@ -377,7 +378,24 @@ Ailleurs dans l’application, un bandeau paraît seulement si l’équipe a bes
 - une de vos saisies à vérifier ;
 - deux ordinateurs à départager (voir **Un ordinateur perdu ou volé**) ;
 - un changement fait par un collègue et qui vous concerne ;
+- un ordinateur qui ne montre pas la même chose que le vôtre ([que faire](#deux-ordinateurs-ne-montrent-pas-la-même-chose)) ;
 - un échange à régler. Un dossier ou un serveur injoignable n’est annoncé qu’après une journée.
+
+### Deux ordinateurs ne montrent pas la même chose
+
+Les ordinateurs de l’équipe se comparent tout seuls, toutes les dix minutes et à chaque **Échanger maintenant**. Deux ordinateurs qui ont reçu
+les mêmes envois doivent montrer la même chose. Sinon, la page **Équipe** nomme l’autre ordinateur, le projet et ce qui diffère.
+
+1. Cliquez sur **Relire les envois**. Votre ordinateur relit tout ce qu’il a reçu, puis compare de nouveau.
+2. L’écran dit que la comparaison attend ? L’autre ordinateur n’a pas encore tout reçu. Elle se refera toute seule.
+3. L’écart est toujours là ? Faites la même chose sur l’autre ordinateur.
+4. Il reste encore ? Modifiez l’élément en cause sur l’un des deux : cette saisie vaudra pour tous.
+
+**À savoir :**
+
+- Rien n’est perdu : la relecture ne supprime aucun envoi. Sur un gros projet, elle prend quelques secondes.
+- Seuls deux ordinateurs qui ont la même version de Project OS se comparent.
+- Les ordinateurs n’échangent pour cela que des empreintes. Elles ne disent rien du contenu.
 
 ### Être prévenu de ce qui change pour vous
 
@@ -584,9 +602,11 @@ Un administrateur déplie **État du dossier partagé**, en bas de la page **Éq
 | Un envoi est abîmé | Demandez à la personne nommée d’ouvrir Project OS sur cet ordinateur, ou d’y cliquer sur **Échanger maintenant** |
 | Un ordinateur ne donne plus signe | S’il ne sert plus, retirez-le dans **Membres** |
 | Des fichiers sont attendus | Demandez à la personne qui les a ajoutés d’ouvrir Project OS |
-| Un envoi vient d’une autre version de Project OS | Mettez les deux ordinateurs à la même version |
+| « Bo doit mettre à jour Project OS » | Demandez-le-lui. D’ici là, certains de ses changements peuvent être refusés |
+| Project OS est à mettre à jour ici | Installez la dernière version sur votre ordinateur |
+| Un ordinateur ne montre pas la même chose qu’ici | Voyez [ce qu’il faut faire](#deux-ordinateurs-ne-montrent-pas-la-même-chose) |
 
-La liste dit aussi la place que prend chaque ordinateur. **Vérifier maintenant** relit tous les envois du dossier et refait le calcul. Sur un
+La liste dit aussi la version de Project OS de chaque ordinateur, et la place qu’il prend. **Vérifier maintenant** relit tous les envois du dossier et refait le calcul. Sur un
 gros dossier, cela peut durer plusieurs minutes : vous pouvez continuer à travailler.
 
 Chaque ordinateur relit aussi ses propres envois au moins une fois par jour, quand Project OS est ouvert. Il remet tout seul ceux qui sont abîmés.

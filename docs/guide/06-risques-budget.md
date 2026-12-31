@@ -240,6 +240,9 @@ Il réunit plusieurs origines :
 
 **Abandonner** et **Rouvrir** demandent un commentaire.
 
+Une décision prise ne peut pas dater de demain : si sa **Date de décision** est à venir, sa fiche et le registre le disent. Corrigez la date ou
+le statut.
+
 Pendant une réunion, une décision s’enregistre depuis l’ordre du jour : voir le [chapitre 9](09-reunions-enregistrements.md).
 
 ### Voir ce qui presse
@@ -312,8 +315,8 @@ Un registre s’exporte en PDF ou en Excel, pour un comité ou pour vos archives
 **À savoir :**
 
 - Le fichier contient tout le registre, même si l’écran est filtré. Les risques clos y sont donc aussi.
-- Dans le fichier Excel des risques, décisions, changements, livrables et parties prenantes, les montants et les dates sont écrits en texte.
-  Dans les autres, ce sont de vrais nombres et de vraies dates.
+- Dans le fichier Excel, les montants, les nombres et les dates sont de vraies valeurs : ils s’additionnent et se trient. Un retard a sa
+  propre colonne.
 - Une rubrique paraît seulement si la méthode du projet la suit. Voir le [chapitre 5](05-phases-jalons.md).
 
 ## Régler les risques et le RAID dans le Studio
@@ -635,8 +638,12 @@ Une commande liée compte à l’année de sa date, une facture à l’année de
 | Facture de 2 000 € payée le 10/01/2027 | 2027, payé 2 000 € |
 | Facture de 1 000 € non payée | Aucune année |
 
-**À savoir :** l’outil ne partage jamais un montant à parts égales entre les années. Pour une ligne sur plusieurs années, le coût final estimé
-et les restes sont dans « Année non connue ».
+**À savoir :**
+
+- L’outil ne partage jamais un montant à parts égales entre les années.
+- Pour une ligne sur plusieurs années, le coût final estimé et les restes sont dans « Année non connue ».
+- Le payé d’une année peut donc dépasser son coût final. Sous le montant, l’outil dit alors d’où vient l’écart : « dont 8 000 € pour des lignes
+  de 2027 ».
 
 ### Comprendre pourquoi le budget a bougé
 
@@ -842,8 +849,8 @@ Les jours employés sont ceux de la personne, sinon ceux de l’équipe, sinon l
 - **Aucune date.** L’élément est listé sous **Charge non planifiée (sans date)**.
 - **Aucun responsable.** La charge est sur la ligne **Sans ressource**.
 - **Élément en retard.** Il est listé sous **En retard, à replanifier**. Le bouton mène à la rubrique **Temps**, qui propose des dates.
-- **Élément commencé.** S’il a des temps passés ou un reste réestimé, seul son reste à faire compte, à partir d’aujourd’hui (voir « Temps
-  passés », plus loin).
+- **Élément commencé.** S’il a des temps passés, un reste réestimé ou un **% achevé**, seul son reste à faire compte, à partir d’aujourd’hui
+  (voir « Temps passés », plus loin). Exemple : une tâche de 10 jours faite à 80 % compte pour 2 jours.
 - **Élément terminé ou annulé.** Il ne compte pas.
 
 En bas de la rubrique, **Comment la charge est calculée** rappelle ces règles et nomme les champs que votre méthode emploie.
@@ -1110,7 +1117,11 @@ Dépliez **Répondre à une personne qui n’est pas dans la liste…**, écrive
 
 - La fiche entière, avec son courriel ou son téléphone, quand la fiche décrit cette personne : invité, inscrit, partie prenante, fournisseur.
 - Tout ce qu’elle a dit dans une transcription, si son nom est donné à sa voix.
-- Ailleurs, le passage qui cite son nom.
+- Ailleurs, le passage qui cite son nom, son courriel ou son téléphone.
+
+**Courriels et téléphones.** Project OS cherche aussi ceux qu’il lit dans les fiches de la personne. Ils sont écrits au-dessus des résultats.
+Pour en ajouter ou en retirer, cliquez sur **Changer les courriels et téléphones…**, puis sur **Chercher de nouveau**. S’il n’y en a pas, le
+bouton est **Chercher aussi un courriel ou un téléphone…** : utile quand la personne vous a écrit.
 
 **À savoir :**
 
@@ -1118,6 +1129,8 @@ Dépliez **Répondre à une personne qui n’est pas dans la liste…**, écrive
   Un homonyme peut l’être à tort.
 - Un nom plus long peut être celui d’une autre personne : « Anne-Marie Martin » pour « Marie Martin ». Seul le passage est montré. Si c’est
   bien elle, ouvrez la fiche pour voir le reste.
+- Deux personnes peuvent partager une adresse ou un numéro : là aussi, seul le passage est montré. L’adresse d’un service, comme
+  « accueil@… », ou un contact écrit aussi sur la fiche d’une autre personne n’est cherché que si vous l’ajoutez. La fenêtre dit lesquels.
 - Le son et les images ne sont pas cherchés. La fenêtre nomme les pièces jointes qu’elle n’a pas pu lire.
 - Les sauvegardes, les fichiers déjà exportés et les documents rangés ailleurs ne sont pas cherchés non plus.
 - Vos notes privées ne vont pas dans l’export. L’écran dit combien de passages n’y sont pas : relisez-les à l’écran.
@@ -1144,6 +1157,7 @@ Ces écrans paraissent quand la méthode du projet suit la charge (« Charge et 
 - Vos temps vont sur votre fiche de la **Liste des personnes**. Le bouton **C’est moi** dit laquelle ; sinon, c’est celle qui porte le nom de
   votre profil. Si vous n’avez pas de fiche, l’écran vous demande d’abord de vous inscrire.
 - Le Journal dit qui a saisi des temps, et pour qui. Il ne dit ni le jour, ni la durée.
+- Plus d’une journée le même jour, ou un jour à venir ? L’écran affiche **À vérifier**. Vous pouvez enregistrer quand même.
 - Un projet envoyé par fichier part sans ses temps ([chapitre 16](16-partage-de-projet.md)).
 - Un export anonymisé garde les temps des autres personnes, sous un numéro au lieu de leur nom ([chapitre 2](02-espace-sauvegarde.md)).
   Relisez-le avant de le remettre : leur travail peut suffire à les reconnaître.
@@ -1228,11 +1242,14 @@ Sous la feuille, le tableau **Prévu, réalisé, reste à faire et écart par é
 | **Réalisé** | Les temps de toutes les personnes. Dépliez « par personne » pour le détail |
 | **Dont mes temps** | Vos temps, et votre part du prévu : « 1 sur 6 prévus pour moi » |
 | **Reste à faire** | Prévu moins réalisé, jamais négatif |
-| **Origine du reste** | « calculé », ou bien qui l’a réestimé et quand |
+| **Origine du reste** | « calculé », ou bien qui l’a réestimé et quand. Avec un **% achevé**, ce que la charge en compte |
 | **Écart** | Réalisé + reste à faire − prévu, avec « au-delà du prévu » ou « en deçà du prévu » |
 
 **Corriger le reste à faire.** Le calcul ne sait pas si la tâche avance bien. Écrivez votre estimation sous **Réestimer le reste à faire**, puis
 cliquez sur **Réestimer**. Votre chiffre remplace le calcul. **Revenir au calcul** le retire. Un élément terminé ou annulé ne se réestime pas.
+
+**Avancement noté.** Le tableau mesure le reste d’après les temps notés. La rubrique **Charge** et les dates proposées sous **À replanifier**
+regardent aussi le **% achevé**. Des deux restes, elles prennent le plus petit. Votre chiffre réestimé passe toujours avant.
 
 **Élément partagé.** Chaque personne a sa part du prévu, d’après les affectations de la rubrique **Ressources**. Exemple : 10 jours, Camille
 Martin à 60 % et Hugo Bernard à 40 %, donnent 6 jours et 4 jours. La part non affectée revient au responsable de l’élément.
@@ -1454,7 +1471,7 @@ Chaque offre est un devis du projet. Il en faut au moins deux.
 
 ### Passer une commande et recevoir les livraisons
 
-1. Dans **Commandes et réceptions**, cliquez sur **+ Commande**. Donnez son titre et son montant.
+1. Dans **Commandes et réceptions**, cliquez sur **+ Commande**. Donnez son titre, et son montant si vous le connaissez.
 2. Cliquez sur **Ajouter des articles…** : article, quantité, prix unitaire et date de livraison attendue.
 3. Cliquez sur **Demander l’accord**. La personne qui décide clique ensuite sur **Donner l’accord**.
 4. Une fois la commande envoyée au fournisseur, cliquez sur **Passer la commande**.
@@ -1463,6 +1480,8 @@ Chaque offre est un devis du projet. Il en faut au moins deux.
 **À savoir :**
 
 - Une commande pas encore passée ne compte pas dans le commandé, ni dans le budget.
+- Pour une commande sans montant, cliquez sur **Prendre ce total comme montant** : elle reçoit le total de ses articles. Le bouton paraît quand
+  chaque article a un prix et une quantité.
 - Un article refusé reste à livrer. Exemple : 10 commandés, 8 livrés dont 1 refusé, il en reste 3 à livrer.
 - Un article reçu en entier passe à « Soldée ». Si vous n’attendez plus le reste, ouvrez l’article et cliquez sur **Solder**.
 - Vous pouvez joindre le bon de livraison à la réception.

@@ -19,7 +19,8 @@ import { afterRefusal, screenOwner } from '../../components/undo/last-gestures';
 import { CopyButton } from '../../components/CopyButton';
 import { CommentText } from './CommentText';
 import { MentionReach } from './MentionReach';
-import { useDraftCopy, WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
+import { ownCopy, useDraftCopy, WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
+import { readKeptComment, type KeptComment } from '../../components/kept-comment';
 import {
   COMMENT_CANCEL,
   COMMENT_DELETE,
@@ -85,16 +86,6 @@ export function commentWithTopic(topic: string | null, text: string): string {
 
 const NO_TOPICS: readonly string[] = [];
 
-/** Commentaire commencé, tel que gardé en cas d'arrêt (D-1030) : le nouveau texte, sa mention, son endroit, et le commentaire repris. */
-interface KeptComment {
-  text: string;
-  topic: string | null;
-  place: CommentPlace | null;
-  edit: { id: string; text: string } | null;
-  /** Réponse commencée. */
-  reply?: Reply;
-}
-
 /** Réponse en cours d'écriture ; `to` : le commentaire qui commence le fil. */
 interface Reply {
   to: string;
@@ -140,6 +131,8 @@ export interface CommentsModel {
   unsaved?: boolean;
   /** Dernière copie de secours refusée : un arrêt perdrait le texte. */
   notKept?: boolean;
+  /** Marque des cadres où l'on écrit : le brouillon du commentaire les garde déjà. */
+  ownCopy?: ReturnType<typeof ownCopy>;
   /** Un commentaire repris vise l'endroit choisi avant l'arrêt. */
   heldPlace?: boolean;
   /** Montre l'endroit d'un commentaire (page d'un document) ; absent : l'endroit se lit seulement. */
@@ -232,13 +225,8 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
   const stamp = JSON.stringify(kept);
   const copy = useDraftCopy({ kind: 'comment', subjectId: itemId, baseVersion: 0, dirty: unsaved, stamp, read: () => stamp });
   // Verrouillage de l'espace : la copie suffit, et se reprend dans le fil ; celle des champs ne vaut plus que si elle a été refusée.
-  const sheltered = useRef(false);
-  sheltered.current = false;
-  useDirtyGuard(() => unsaved && !sheltered.current);
-  useLockSave(unsaved, async () => {
-    sheltered.current = await copy.keepNow();
-    return true;
-  });
+  useDirtyGuard(unsaved, undefined, 'copy', { isSheltered: copy.isSheltered });
+  useLockSave(unsaved, () => copy.keepNow().then(() => true));
   const leaving = (losing: boolean, go: () => void): void => {
     if (!losing) return go();
     void askLeaveForm().then((ok) => {
@@ -305,6 +293,7 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
     fieldRef,
     unsaved,
     notKept: copy.failed,
+    ownCopy: ownCopy(copy),
     heldPlace: heldPlace !== null,
     ...(topics.length ? { topics, topic } : {}),
     ...(idScope ? { idScope } : {}),
@@ -358,7 +347,7 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
         });
       },
       resume: (keptCopy) => {
-        const k = JSON.parse(keptCopy.content) as KeptComment;
+        const k = readKeptComment(keptCopy.content);
         const known = k.edit && thread.data?.comments.find((c) => c.id === k.edit!.id && c.mine && !c.deletedAt);
         // Mention que ce fil ne propose pas (fiche du document) : écrite en tête, comme elle l'aurait été.
         const offered = k.topic === null || topics.includes(k.topic);
@@ -481,7 +470,7 @@ function CommentBody({ model, comment: c, place, more }: { model: CommentsModel;
       </div>
       {place}
       {isEditing ? (
-        <div className="card-comment-edit">
+        <div className="card-comment-edit" {...model.ownCopy}>
           <label className="small" htmlFor={`comment-edit-${scope}${c.id}`}>
             {COMMENT_EDIT_FIELD}
           </label>
@@ -648,7 +637,7 @@ export function CommentWriting({ model, extra }: { model: CommentsModel; extra?:
         </p>
       )}
       {canWrite && (
-        <form className="card-comment-form" onSubmit={submit}>
+        <form className="card-comment-form" onSubmit={submit} {...model.ownCopy}>
           {model.topics && model.topics.length > 0 && actions.setTopic && (
             <div className="card-comment-topic">
               <label className="small" htmlFor={`${fieldId}-topic`}>
