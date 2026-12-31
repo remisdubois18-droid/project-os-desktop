@@ -149,26 +149,30 @@ const askLeaveGuards = (canSave: boolean): Promise<boolean> => askLeaveForm(canS
  * la suite part de ce qui était affiché avant l'enregistrement (reprendre une ancienne version, retirer) ; le service la refuserait,
  * « Enregistrer et quitter » n'est pas proposé.
  */
-export function confirmLeaveGuards(canSave = true): Promise<boolean> {
+export const confirmLeaveGuards = (canSave = true): Promise<boolean> => askPage(canSave).then(dropPageCopies);
+
+function askPage(canSave: boolean): Promise<boolean> {
   if (pageGuards().length === 0) return Promise.resolve(true);
   const sending = sendsDone();
-  const answer = sending ? sending.then(() => pageGuards().length === 0 || askLeaveGuards(canSave)) : askLeaveGuards(canSave);
-  return answer.then((leaves) => {
-    if (leaves) for (const g of pageGuards()) g.kept?.drop?.();
-    return leaves;
-  });
+  return sending ? sending.then(() => pageGuards().length === 0 || askLeaveGuards(canSave)) : askLeaveGuards(canSave);
+}
+/** Sortie acceptée : les copies gardées des saisies de la page partent avec elles. */
+function dropPageCopies(leaves: boolean): boolean {
+  if (leaves) for (const g of pageGuards()) g.kept?.drop?.();
+  return leaves;
 }
 
 let leavingScreen: Promise<boolean> | null = null;
 /**
  * Confirmation avant de quitter l'écran, ou de remplacer la fiche ouverte : les saisies de la page, puis celles de la fiche, qui pose elle-même la
- * question de « Fermer ». Une saisie n'est demandée qu'une fois ; une demande de plus pendant la question reçoit la même réponse.
+ * question de « Fermer ». Une saisie n'est demandée qu'une fois ; une demande de plus pendant la question reçoit la même réponse. Les copies de la page
+ * ne partent qu'une fois toute la sortie acceptée.
  */
 export function confirmLeaveScreen(): Promise<boolean> {
-  leavingScreen ??= confirmLeaveGuards()
+  leavingScreen ??= askPage(true)
     .then(async (ok) => {
       for (const sheet of ok ? sheets.toReversed() : []) if (!(await leaveSheet(sheet))) return false;
-      return ok;
+      return dropPageCopies(ok);
     })
     .finally(() => {
       leavingScreen = null;
