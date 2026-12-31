@@ -63,7 +63,7 @@ test('QA-04 : réunion source choisie dans « Assistants » → notes reprises, 
     await ouvrirProjet(page, 'Réunion assistée');
     await ongletProjet(page, 'Assistant IA', { exact: true });
     await page.getByLabel('Réunion source (facultatif)').selectOption({ label: 'R-1 — Comité du lundi' });
-    await expect(page.getByLabel('Compte rendu (texte envoyé)')).toHaveValue(NOTES);
+    await expect(page.getByLabel('Texte à lire par l’IA')).toHaveValue(NOTES);
     await page.getByRole('button', { name: 'Voir les données envoyées' }).click();
     await page.getByLabel('Données envoyées').getByRole('button', { name: 'Envoyer à Ollama (local)' }).click();
     await expect(page.getByRole('status').filter({ hasText: '2 propositions à valider.' })).toBeVisible();

@@ -5,6 +5,7 @@
  */
 import type { ContentReview } from '../../../core/contracts/api/documents';
 import { extractText, inspectPart, paragraphTexts, readControls, Renderer, summarizeInspection, type PartInspection, type ReadControl, type RenderModel, type RenderReport } from '../../../core/documents/wordml';
+import { wordReadingText } from '../../../core/documents/wordml-reading';
 import { styleSizes, USUAL_SIZE, type StyleSizes } from '../../../core/documents/column-widths';
 import { serializeXml, type XmlDocument } from '../../../core/documents/xml';
 import { libraryDocumentXml, type LibraryTemplate } from '../../../core/documents/library';
@@ -143,6 +144,11 @@ function wordAdapter(v: WordVariant): DocumentFormatAdapter {
         if (t) texts.push(t);
       }
       return { controls, text: texts.join('\n') };
+    },
+
+    readingText(file) {
+      const main = readEntries(file).find((e) => e.name === MAIN_PART);
+      return main ? wordReadingText(parsePart(main)) : '';
     },
 
     anonymizedCopy(source, out) {
