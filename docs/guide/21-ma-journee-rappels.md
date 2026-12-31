@@ -137,15 +137,15 @@ Si un de vos projets suit les temps passés, le bas de l’écran montre **Mes t
 ### Personnaliser la page
 
 1. Cliquez sur **Personnaliser**.
-2. Décochez une liste pour la retirer. Changez l’ordre avec **↑** et **↓**.
+2. Décochez une liste pour la retirer. **↑** et **↓** rangent les listes d’à côté, comme **Décisions à prendre** ou **Mes projets**.
 3. Cliquez sur **Enregistrer la disposition**.
 
 **Revenir au modèle** remet la page comme au départ.
 
 **À savoir :**
 
-- **À faire aujourd’hui** se règle sur deux lignes : une pour ce qui est bloqué ou en retard, une pour la semaine.
-- **Mon plan du jour** et **Mes temps de la semaine** se retirent comme les autres. Ils gardent leur place : ils ne se déplacent pas.
+- **À faire aujourd’hui** se règle sur deux lignes : **Bloqué et en retard**, puis **Aujourd’hui et cette semaine**.
+- Ces deux lignes, **Mon plan du jour** et **Mes temps de la semaine** se retirent comme les autres. Ils gardent leur place dans la page.
 - Une liste retirée n’est plus comptée dans les cases des sept jours.
 
 ## À faire cette semaine

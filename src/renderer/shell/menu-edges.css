@@ -1,0 +1,34 @@
+/*
+ * Bords du menu de gauche qui défile (UXE-27, D-1512) : en bas, la dernière ligne s'estompe tant qu'il en reste, au lieu d'être coupée net ;
+ * en haut, un trait sépare le nom du projet des rubriques qui passent dessous. Le menu qui tient en entier n'a ni l'un ni l'autre.
+ */
+@layer apparence {
+@property --menu-fade { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@supports (animation-timeline: scroll()) {
+  @media (min-width: 1200px) and (min-height: 700px) and (forced-colors: none) {
+    .layout:not(.nav-hidden) .sidebar > :is(.sidebar-project, .sidebar-nav:not(.sidebar-bottom)) {
+      scroll-padding-block: 40px 28px;
+      mask-image: linear-gradient(to bottom, #000 calc(100% - var(--menu-fade)), transparent);
+      /* Propriétés séparées : réunies en une, la construction y rangerait `scroll()`, que le navigateur refuse à cette place. */
+      animation-name: menu-fade;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: scroll(self);
+    }
+    .sidebar-project > .project-menu-head {
+      animation-name: menu-edge;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: scroll(nearest);
+    }
+  }
+  @keyframes menu-fade {
+    0%, 92% { --menu-fade: 32px; }
+    100% { --menu-fade: 0px; }
+  }
+  @keyframes menu-edge {
+    0% { box-shadow: none; }
+    4%, 100% { box-shadow: 0 1px 0 var(--sidebar-border); }
+  }
+}
+}

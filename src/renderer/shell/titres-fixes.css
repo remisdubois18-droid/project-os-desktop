@@ -14,6 +14,20 @@
 .modal { --barre-choix: 0px; --recording-banner: 0px; }
 }
 
+/*
+ * Un seul défilement (UXE-27, D-1511) : un tableau qui tient en largeur descend avec la page. Trop large, il garde un cadre moins haut que
+ * la fenêtre, pour que sa barre du bas reste à portée. `--cadre-max` : la hauteur qu'un écran a choisie pour ses tableaux.
+ */
+@layer ecrans {
+@supports (animation-timeline: scroll()) {
+  @media screen {
+    :where(.table-wrap) { max-height: none; }
+  }
+}
+:is(.project-history, .history-audit, .selection) .table-wrap { --cadre-max: none; }
+.report-card .table-wrap { --cadre-max: 420px; }
+}
+
 @layer apparence {
 @media screen {
   .table-wrap, .timeline-scroll, .team-plan, .kanban, .calendar-wrap {
@@ -26,6 +40,12 @@
     animation-fill-mode: forwards;
     animation-timeline: view(block);
     animation-range: exit-crossing calc(100% - 220px) exit-crossing 100%;
+  }
+  .table-wrap {
+    animation-name: bas-du-cadre, garder-la-barre;
+    animation-fill-mode: forwards, both;
+    animation-timeline: view(block), scroll(self inline);
+    animation-range: exit-crossing calc(100% - 220px) exit-crossing 100%, normal;
   }
   .table-wrap thead:not(table table > thead), .timeline-scroll > .timeline-grid > .timeline-header, .team-plan > .team-head, .kanban > .kanban-col > .kanban-col-header, .calendar-wrap thead {
     animation-name: suivre-la-page;
@@ -43,4 +63,5 @@
 }
 @keyframes suivre-la-page { to { transform: translateY(1000000px); } }
 @keyframes bas-du-cadre { from, to { overflow-y: hidden; } }
+@keyframes garder-la-barre { from, to { max-height: var(--cadre-max, 78vh); } }
 }

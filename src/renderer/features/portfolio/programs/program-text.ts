@@ -4,7 +4,7 @@ import { formatDateFr } from '../../../../core/domain/dates';
 import { parseNumber } from '../../../../core/domain/values';
 import { formatMoney } from '../../../../core/finance/format';
 
-export const money = (value: number | null, currency: string): string => (value === null ? '—' : `${formatMoney(value)} ${currency}`);
+export const money = (value: number | null, currency: string): string => (value === null ? '—' : `${formatMoney(value)}\u00a0${currency}`);
 
 /** « Du 01/01/2031 au 31/12/2031 », « Jusqu’au 31/12/2031 » ; vide sans date. */
 export function periodText(p: Pick<PortfolioProgram, 'startsOn' | 'endsOn'>): string {

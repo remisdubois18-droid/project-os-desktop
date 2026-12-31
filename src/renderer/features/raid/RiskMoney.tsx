@@ -43,7 +43,7 @@ type BudgetReserveState = ReturnType<typeof useBudgetReserve>;
 export function riskFigures(p: { register: RiskRegister; exposure: RiskExposure; reviews: RiskReviews | null; budget: BudgetReserveState }): KeyFigure[] {
   const open = p.register.rows.filter((r) => r.category !== 'done' && r.category !== 'cancelled');
   if (open.length === 0) return [];
-  const money = (n: number) => `${formatMoney(n)} ${p.budget.currency}`;
+  const money = (n: number) => `${formatMoney(n)}\u00a0${p.budget.currency}`;
   const top = p.register.legend.at(-1);
   const high = top ? open.filter((r) => r.level?.key === top.key).length : 0;
   const gains = open.filter((r) => r.opportunity).length;
@@ -78,7 +78,7 @@ const SPREAD: readonly [keyof CostSpread, string][] = [
 /** Détail replié : répartition du coût, puis une ligne par risque chiffré. */
 export function RiskExposureDetails({ ctx, exposure, budget, writable }: { ctx: ProjectContext; exposure: RiskExposure; budget: BudgetReserveState; writable: boolean }) {
   if (!exposure.configured || exposure.lines.length + exposure.missing.length === 0) return null;
-  const money = (n: number) => `${formatMoney(n)} ${budget.currency}`;
+  const money = (n: number) => `${formatMoney(n)}\u00a0${budget.currency}`;
   const cfg = resolveFinanceConfig(ctx.method.definition).config?.budget;
   const reserveKey = cfg?.reserveCategories?.[0];
   const lineType = cfg?.types.find((t) => t.plannedField && t.categoryField);
