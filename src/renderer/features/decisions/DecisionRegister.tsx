@@ -5,12 +5,17 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { qualifiedRef } from '../../../core/domain/qualified-ref';
 import { DECISION_OUTCOMES, DECISION_OUTCOME_LABELS, decisionCounts, decisionSources, filterDecisions, type DecisionCounts, type DecisionEntry, type DecisionOutcome, type DecisionRegister } from '../../../core/decisions';
+import type { SortColumns } from '../../../core/domain/table-sort';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { filterWord } from '../../components/ListFilters';
 import { KeyFigures, type KeyFigure } from '../../components/KeyFigures';
 import { DecisionDetails, DecisionSigns, type DecisionProject } from './DecisionFollow';
+import { ItemMenu, type ItemMenuOwner } from '../projects/item-menu/ItemMenu';
+import { useItemChoice } from '../projects/item-menu/use-item-choice';
 import { call } from '../../api/client';
 import { ScreenExportButton } from '../../components/print/ScreenExportDialog';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
+import { useRowMenu } from '../../components/RowMenu';
 import { plural } from '../../components/text';
 import { MoreButton, useSlices } from '../../components/slices';
 import { PageExport } from '../../components/page-actions';
@@ -38,6 +43,8 @@ export interface DecisionRegisterProps {
   /** D-572 : ouvre la fiche d'une décision ou d'une action citée ; `project` : projet modifiable, pour les gestes. */
   onOpenItem(id: string, entry: DecisionEntry): void;
   project?: DecisionProject | null;
+  /** Registre d'un projet : de quoi agir sur ses lignes, au clic droit et par leurs cases (D-1541, D-1542). */
+  owner?: ItemMenuOwner;
   /** Élément dont la fiche vient d'être fermée : sa ligne reprend le clavier, puis `onBack`. */
   back?: string | null;
   onBack?(): void;
@@ -62,7 +69,21 @@ function decisionFigures(c: DecisionCounts): KeyFigure[] {
   ];
 }
 
-export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProject, actions, onOpenItem, project = null, back = null, onBack }: DecisionRegisterProps) {
+/** Élément qui porte la décision ; un jalon ou un visa n'en est pas une, même s'il cite un élément. */
+const itemOf = (e: DecisionEntry): string | null => (e.source === 'item' && e.target?.kind === 'item' ? e.target.itemId : null);
+const NO_OWNER: readonly ItemMenuOwner[] = [];
+
+/** « Date » : celle qui est écrite, prise ou attendue. */
+const decisionSorts = (names: ReadonlyMap<string, string>): SortColumns<DecisionEntry> => ({
+  date: { value: (e) => (e.outcome === 'pending' ? (e.followUp?.due ?? e.date) : e.date), first: -1 },
+  project: { value: (e) => e.projectIds.map((id) => names.get(id) ?? '').join(', ') },
+  source: { value: (e) => e.sourceLabel },
+  title: { value: (e) => e.title },
+  outcome: { value: (e) => DECISION_OUTCOMES.indexOf(e.outcome) },
+  person: { value: (e) => e.decidedBy },
+});
+
+export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProject, actions, onOpenItem, project = null, owner, back = null, onBack }: DecisionRegisterProps) {
   const today = toIsoDate(new Date());
   const counts = useMemo(() => decisionCounts(register.entries, today), [register.entries, today]);
   const [alert, setAlert] = useState<'' | 'late' | 'review'>('');
@@ -83,7 +104,7 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
     const project = workspace && e.projectIds.length === 1 && e.target?.kind !== 'section' ? codes.get(e.projectIds[0]!) : undefined;
     return project ? qualifiedRef(project, ref) : ref;
   };
-  const shown = useMemo(
+  const chosen = useMemo(
     () =>
       filterDecisions(register.entries, {
         text,
@@ -98,12 +119,28 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
       }),
     [register.entries, text, source, outcome, projectId, from, to, inMeeting, alert, today],
   );
+  const columns = useMemo(() => decisionSorts(names), [names]);
+  const sort = useTableSort(`decisions ${owner?.project.id ?? ''}`, chosen, columns);
+  const shown = sort.rows;
   // Affichage par tranches ; le compte, le tri et les filtres portent sur toute la liste.
   const slices = useSlices();
   const backAt = back === null ? -1 : shown.findIndex((e) => e.target?.kind === 'item' && e.target.itemId === back);
   // La ligne reprise reste dessinée après le retour : elle porte le focus.
   const [reached] = useState(backAt + 1);
   const rows = shown.slice(0, Math.max(slices.limitOf('decisions'), reached));
+  const ids = shown.flatMap((e) => itemOf(e) ?? []);
+  const choice = useItemChoice(owner ? [owner] : NO_OWNER, ids);
+  const menu = useRowMenu();
+  const menuOf = (e: DecisionEntry) =>
+    menu.on(e.ref ?? e.title, (copyLink) => {
+      const t = e.target;
+      const projectId = e.projectIds[0];
+      return [
+        ...(t ? [{ key: 'open', label: 'Ouvrir', onSelect: () => onOpen(e) }] : []),
+        ...(copyLink && projectId && t?.kind === 'item' ? [{ key: 'link', label: 'Copier le lien', onSelect: () => copyLink(projectId, t.itemId, e.ref ?? e.title) }] : []),
+        ...(onOpenProject && projectId ? [{ key: 'project', label: 'Ouvrir le projet', onSelect: () => onOpenProject(projectId) }] : []),
+      ];
+    });
   const table = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (back === null) return;
@@ -219,29 +256,40 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
           </>
         )}
       </p>
+      {choice.bar}
       {register.entries.length === 0 ? (
         <EmptyState title="Aucune décision pour l’instant">Les décisions, les jalons prononcés et les visas de documents apparaîtront ici.</EmptyState>
       ) : shown.length === 0 ? (
         <p className="muted">Aucune décision ne correspond à ces filtres.</p>
       ) : (
+        <>
+        {menu.menu}
         <div className="table-wrap">
-          <table aria-label="Registre des décisions" className="table decision-register-table">
+          <table aria-label="Registre des décisions" {...choice.table} className={`table decision-register-table ${choice.table.className ?? ''}`.trim()}>
             <thead>
               <tr>
-                <th scope="col">Date</th>
-                {workspace && <th scope="col">Projet</th>}
-                <th scope="col">Origine</th>
-                <th scope="col" className="col-title">Décision</th>
-                <th scope="col">Issue</th>
-                <th scope="col">Décideur</th>
+                <SortTh by={sort} id="date" lead={choice.all(ids)}>Date</SortTh>
+                {workspace && <SortTh by={sort} id="project">Projet</SortTh>}
+                <SortTh by={sort} id="source">Origine</SortTh>
+                <SortTh by={sort} id="title" className="col-title">Décision</SortTh>
+                <SortTh by={sort} id="outcome">Issue</SortTh>
+                <SortTh by={sort} id="person">Décideur</SortTh>
                 <th scope="col">Pourquoi</th>
                 <th scope="col">Réunion</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((e) => (
-                <tr key={e.key} data-decision={e.key} data-decision-source={e.source} data-item-ref={e.ref ?? undefined}>
-                  <td>{e.date && e.outcome !== 'pending' ? formatDateFr(e.date) : <span className="muted">{undecidedDate(e)}</span>}{takenLater(e, today) && <> <Badge tone="warning">Date à venir</Badge></>}</td>
+              {rows.map((e) => {
+                const own = owner && itemOf(e);
+                return (
+                <tr
+                  key={e.key}
+                  data-decision={e.key}
+                  data-decision-source={e.source}
+                  data-item-ref={e.ref ?? undefined}
+                  {...(own ? { 'data-item-menu': '', 'data-item-id': own, className: choice.chosen(own) ? 'is-chosen' : undefined } : { onContextMenu: menuOf(e) })}
+                >
+                  <td>{own && choice.one(own, ids)}{e.date && e.outcome !== 'pending' ? formatDateFr(e.date) : <span className="muted">{undecidedDate(e)}</span>}{takenLater(e, today) && <> <Badge tone="warning">Date à venir</Badge></>}</td>
                   {workspace && (
                     <td>
                       {e.projectIds.length === 0 ? (
@@ -295,7 +343,8 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
                   </td>
                   <td>{e.meetings.length === 0 ? <span className="muted">—</span> : e.meetings.map((m) => `${refIn(e, m.ref)} ${m.title}`).join(', ')}</td>
                 </tr>
-              ))}
+                );
+              })}
               {shown.length > rows.length && (
                 <tr>
                   <td colSpan={workspace ? 8 : 7}>
@@ -306,7 +355,9 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
             </tbody>
           </table>
         </div>
+        </>
       )}
+      {owner && <ItemMenu owners={[owner]} onOpen={(i) => onOpen(shown.find((e) => itemOf(e) === i.id)!)} />}
     </div>
   );
 }

@@ -58,6 +58,9 @@ beforeEach(() => {
   state.links = { data: undefined, error: null, loading: false };
 });
 
+/** Titre de colonne, qui trie ou non (D-1540). */
+const titre = (label: string) => new RegExp(`<th scope="col"[^>]*>(<button[^>]*>)?${label}</`);
+
 describe('onglet RAID', () => {
   it('quatre sections, nombres « affichés sur total », un élément une fois', () => {
     state.query.data = unconfigured;
@@ -92,8 +95,8 @@ describe('onglet RAID', () => {
     state.query.data = { status: 'ready', register: { configured: true, issues: [], types: [], typeKey: null, scope: 'all', rows: [], matrix: null, legend: [], explanations: [], treatmentColumns: [], ownerLabel: null, scoreLabel: 'Criticité' }, rows: new Map(), scoreLabel: 'Criticité', scores: new Map([['id-RQ-1', 9]]), levels: new Map([['id-RQ-1', { key: 'eleve', label: 'Élevé', color: '#ea580c' }]]) };
     const h = html();
     // ERG-12 : la criticité est dite avec le niveau tant que sa colonne n'est pas affichée ; elle reste au choix.
-    expect(h).not.toContain('<th scope="col">Criticité</th>');
-    expect(h).toContain('<th scope="col">Niveau</th>');
+    expect(h).not.toMatch(titre('Criticité'));
+    expect(h).toMatch(titre('Niveau'));
     expect(h).toContain('data-level="eleve"');
     expect(h).not.toContain('Impossible de lire');
   });
@@ -117,7 +120,7 @@ describe('onglet RAID', () => {
     expect(h).toContain('data-count="1"');
     // ERG-12 : cinq colonnes à l'ouverture ; la probabilité et les mesures se cochent (et se lisent dans la fiche du risque).
     expect(h).toMatch(/Colonnes affichées \(5 sur \d+\)/);
-    expect(h).not.toContain('<th scope="col">Probabilité</th>');
+    expect(h).not.toMatch(titre('Probabilité'));
     for (const label of ['Probabilité', 'Mesures']) expect(h).toMatch(new RegExp(`<label><input type="checkbox"/> ${label}</label>`));
     expect(h).toContain('La matrice et la liste portent sur les mêmes risques');
     // Colonne « Mesures » choisie sur ce poste : sa valeur est lue dans le tableau.
@@ -125,8 +128,8 @@ describe('onglet RAID', () => {
     vi.stubGlobal('window', { localStorage: { getItem: () => JSON.stringify({ 'field:mesures': true, probability: true }) } });
     const chosen = html();
     vi.unstubAllGlobals();
-    expect(chosen).toContain('<th scope="col">Probabilité</th>');
-    expect(chosen).toContain('<th scope="col">Mesures</th>');
+    expect(chosen).toMatch(titre('Probabilité'));
+    expect(chosen).toMatch(titre('Mesures'));
     expect(chosen).toContain('Relance hebdomadaire');
   });
 

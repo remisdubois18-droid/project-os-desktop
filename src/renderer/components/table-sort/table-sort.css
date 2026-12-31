@@ -1,0 +1,10 @@
+@layer apparence {
+/* Registres (D-1540, D-1541) : un titre qui trie garde la place et l'alignement d'un titre ordinaire. */
+.table thead th > .th-sort { text-align: inherit; letter-spacing: inherit; }
+.table thead th > .th-sort:hover { color: var(--text); }
+.th-rank { display: inline-grid; place-content: center; min-width: 16px; height: 16px; margin-left: 2px; padding: 0 4px; border-radius: 8px; background: var(--surface-2); color: var(--text-2); font-size: var(--size-small); line-height: 1; vertical-align: middle; }
+/* Lignes choisies : la case reste sur la ligne de la référence. */
+.table-wrap .table[data-choice] tbody tr.is-chosen { background: var(--row-hover); }
+.table thead tr:has(.th-sort) > th { vertical-align: baseline; }
+.table[data-choice] :is(thead th:has(> .list-choose), .ref) { white-space: nowrap; }
+}

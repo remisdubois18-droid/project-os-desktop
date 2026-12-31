@@ -49,7 +49,8 @@ en tête, puis ceux qui ont le plus de retards.
 ![Quatre projets : un blocage, deux retards et les prochains jalons](images/img-portefeuille.webp)
 
 Chaque ligne donne le projet et son étape, son avancement, ses blocages, ses retards et son prochain jalon. **Cliquez sur une valeur** pour
-ouvrir le projet au bon endroit.
+ouvrir le projet au bon endroit. Un clic sur un titre de colonne trie le tableau, et un clic droit sur une ligne mène au budget, aux risques ou
+aux dépendances du projet ([chapitre 6](06-risques-budget.md)).
 
 ### Trouver un projet
 
@@ -223,7 +224,9 @@ Cette rubrique réunit les risques et les problèmes ouverts de tous vos projets
 
 - Filtrez par nature, projet, responsable ou échéance. **Montrer les terminés** ajoute ce qui est clos.
 - Cliquez sur un titre pour ouvrir la fiche. En la fermant, vous revenez à la liste.
-- **Exporter…** enregistre les lignes affichées en PDF ou en Excel.
+- Cliquez sur un titre de colonne pour trier. Cochez des lignes d’un même projet pour les changer ensemble
+  ([chapitre 6](06-risques-budget.md)).
+- **Exporter…** enregistre les lignes affichées en PDF ou en Excel, dans l’ordre de l’écran.
 - Chaque niveau est celui que règle la méthode du projet. Deux projets peuvent donc avoir des niveaux différents.
 
 ## Fournisseurs et marchés
@@ -400,6 +403,8 @@ Pour trouver une demande :
 - **Afficher**, dans la liste, choisit « À traiter », « Réponses en retard », « Toutes » ou un statut. « Toutes » montre aussi les
   demandes terminées.
 - **Trier** met en tête ce qui est à traiter, le meilleur score, le coût le plus élevé ou les dernières reçues.
+  Dans la liste, un clic sur un titre de colonne trie aussi.
+- Un clic droit sur une demande l’ouvre, la met en qualification ou mène à la décision.
 - **Rechercher une demande** lit aussi les personnes, la direction et le besoin.
 
 Une ligne donne le total des coûts, par devise, et des jours. **Exporter…** enregistre les demandes affichées en PDF ou en Excel.

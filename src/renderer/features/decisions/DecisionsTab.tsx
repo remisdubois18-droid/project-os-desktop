@@ -45,6 +45,7 @@ export function DecisionsTab({ ctx }: { ctx: ProjectContext }) {
           onOpen={open}
           onOpenItem={ctx.openItem}
           project={writable ? { id: projectId, method: ctx.method.definition, teamRights: ctx.project.teamRights } : null}
+          owner={{ project: ctx.project, def: ctx.method.definition, items: ctx.items }}
           actions={
             <>
               {reg.data.entries.length > 0 && <RegisterExportButton register="decisions" project={ctx.project} />}
