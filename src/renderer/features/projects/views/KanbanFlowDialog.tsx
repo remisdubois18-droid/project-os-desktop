@@ -1,7 +1,8 @@
 /** Fenêtre « Mesures du tableau » (D-553) : ce qui est terminé, en combien de temps, et ce qui n'avance plus. Des cartes, jamais des personnes. */
 import { useMemo, useState } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
-import { FLOW_PERIODS, flowReport, STILL_DAYS, stillCards, type FlowCard, type FlowPeriod, type FlowState, type Spread } from '../../../../core/domain/board-flow';
+import { FLOW_PERIODS, flowReport, monthlyFlow, STILL_DAYS, stillCards, type FlowCard, type FlowPeriod, type FlowState, type Spread } from '../../../../core/domain/board-flow';
+import { monthlyChartModel } from '../../../components/chart/monthly';
 import { Chart } from '../../../components/chart/Chart';
 import type { ChartModel, ChartTone } from '../../../components/chart/model';
 import { shortDay } from '../../../components/dates';
@@ -36,6 +37,7 @@ export function KanbanFlowDialog({ cards, failed, states, items, today, onOpen, 
     whole: true,
     manyCategories: true,
   };
+  const months = useMemo(() => (cards ? monthlyFlow(cards, (key) => states.find((s) => s.key === key)?.category ?? null, today) : null), [cards, states, today]);
   const step = report ? Math.ceil(report.days.length / POINTS) : 1;
   const points = report ? report.days.map((_, day) => day).filter((day) => (report.days.length - 1 - day) % step === 0) : [];
   const flow: ChartModel | null = report && {
@@ -109,6 +111,10 @@ export function KanbanFlowDialog({ cards, failed, states, items, today, onOpen, 
             <section>
               <h3>{weeks!.title}</h3>
               <Chart model={weeks!} name="kanban-weeks" height={200} />
+            </section>
+            <section>
+              <h3>Cartes créées et terminées par mois</h3>
+              <Chart model={monthlyChartModel(months!, 'Cartes créées et terminées par mois', CARDS, true)} name="kanban-months" height={220} />
             </section>
             <section>
               <h3>{flow!.title}</h3>
