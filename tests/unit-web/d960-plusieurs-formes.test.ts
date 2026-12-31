@@ -113,7 +113,7 @@ describe('D-961 — suite, palette, de haut en bas', () => {
   });
 
   it('disposer de haut en bas : chaque étape sous la précédente', () => {
-    const ys = layoutDiagram(proc(), true).nodes.map((n) => n.y);
+    const ys = layoutDiagram(proc(), 'down').nodes.map((n) => n.y);
     expect(ys[0]! < ys[1]! && ys[1]! < ys[2]!).toBe(true);
     const xs = layoutDiagram(proc()).nodes.map((n) => n.x);
     expect(xs[0]! < xs[1]! && xs[1]! < xs[2]!).toBe(true);

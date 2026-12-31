@@ -9,7 +9,7 @@
  *
  * `.vsdx` : `diagramVsdxParts` dessine la page comme l'écran (D-884) ; l'archive est composée en mémoire (`packageBytes`) et écrite par l'aide R-41.
  *
- * PDF : même chaîne que `timeline-pdf.ts` — `printHtml`, port d'impression `ctx.print.htmlToPdf` (A4 paysage), contrôle `%PDF-` avant
+ * PDF : même chaîne que `timeline-pdf.ts` — `printHtml`, port d'impression `ctx.print.htmlToPdf` (A4 paysage, A3 ou plusieurs pages au choix, D-1423), contrôle `%PDF-` avant
  * écriture. La figure est donnée à `printHtml` sous forme de **modèle** (celui relu ici), jamais de SVG : `printHtml` le revalide et le
  * dessine lui-même ; le plan textuel suit la figure. Aucun nom de projet n'est lu (aucun appel de plus, aucun droit de plus).
  * PNG : seule exception à « produit par le service » — l'image est dessinée dans la fenêtre depuis le SVG du noyau et envoyée en
@@ -82,15 +82,17 @@ export async function exportDiagram(ctx: ModuleContext, p: ApiParams<'documents.
     const parts = diagramVsdxParts(stored.model, stored.title);
     content = packageBytes(parts.map((part) => ({ name: part.name, data: Buffer.from(part.data, 'utf8') })), [FIRST_PART]);
   } else {
+    const paper = p.sheet === 'a3' ? 'A3' : 'A4';
     const html = printHtml({
       title: stored.title,
       subtitle: `${stored.ref} · ${KIND_LABEL[stored.model.kind]} · version ${stored.version}`,
       tables: [],
-      figures: [{ model: stored.model, ...(p.plan === false ? { plan: false } : {}) }],
+      figures: [{ model: stored.model, ...(p.plan === false ? { plan: false } : {}), ...(p.sheet === 'a4-several' ? { several: true } : {}) }],
+      ...(paper === 'A3' ? { paper } : {}),
       footer: printedBy(new Date()),
       orientation: 'landscape',
     });
-    const pdf = Buffer.from(await ctx.print.htmlToPdf(charterPrint(session, html, projectOfDocument(session, p.documentId)), { orientation: 'landscape', pageSize: 'A4' }));
+    const pdf = Buffer.from(await ctx.print.htmlToPdf(charterPrint(session, html, projectOfDocument(session, p.documentId)), { orientation: 'landscape', pageSize: paper }));
     if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', 'L’impression n’a pas produit un PDF ; rien n’a été écrit.');
     content = pdf;
   }

@@ -5,6 +5,7 @@
  */
 import type { ContentReview } from '../../../core/contracts/api/documents';
 import { extractText, inspectPart, paragraphTexts, readControls, Renderer, summarizeInspection, type PartInspection, type ReadControl, type RenderModel, type RenderReport } from '../../../core/documents/wordml';
+import { styleSizes, USUAL_SIZE, type StyleSizes } from '../../../core/documents/column-widths';
 import { serializeXml, type XmlDocument } from '../../../core/documents/xml';
 import { libraryDocumentXml, type LibraryTemplate } from '../../../core/documents/library';
 import { findActiveContent } from '../../../core/documents/active-content';
@@ -16,6 +17,7 @@ import { anonymizedCopy, checkMainType, ooxmlMetadataParts, encodeLike, identify
 
 const CONTENT_TYPES = '[Content_Types].xml';
 const MAIN_PART = 'word/document.xml';
+const STYLES_PART = 'word/styles.xml';
 const TEXT_PART_RE = /^word\/(document|header\d*|footer\d*|footnotes|endnotes)\.xml$/;
 const TEMPLATE_MAIN = 'application/vnd.openxmlformats-officedocument.wordprocessingml.template.main+xml';
 const DOCUMENT_MAIN = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml';
@@ -59,9 +61,23 @@ function wordAdapter(v: WordVariant): DocumentFormatAdapter {
   };
   const parsePart = (e: Entry): XmlDocument => parseEntry(e, invalid);
 
+  /** Tailles des styles, lues au premier tableau qui en a besoin ; une feuille de styles illisible ne bloque pas le document. */
+  const sizesIn = (entries: Entry[]): StyleSizes | undefined => {
+    const styles = entries.find((e) => e.name === STYLES_PART);
+    if (!styles) return undefined;
+    let read: StyleSizes | undefined;
+    return (style) => {
+      try {
+        return (read ??= styleSizes(parsePart(styles)))(style);
+      } catch {
+        return USUAL_SIZE;
+      }
+    };
+  };
+
   const renderEntries = (template: string, model: RenderModel): { entries: Entry[]; report: RenderReport; docs: Map<string, XmlDocument> } => {
     const entries = readEntries(template);
-    const renderer = new Renderer(model);
+    const renderer = new Renderer(model, undefined, sizesIn(entries));
     const docs = new Map<string, XmlDocument>();
     // Le corps d'abord : ses parties cachées disent quelles notes ne servent plus (D-599). L'ordre du paquet ne change pas.
     for (const e of textParts(entries)) {

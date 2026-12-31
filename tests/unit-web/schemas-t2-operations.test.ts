@@ -99,7 +99,7 @@ describe('SCHEMAS T2 — carte d’idées', () => {
     const r = ok(linkNodes(sampleMindmap(), 'n3', 'n2', 'voir aussi'));
     expect(r.model.edges.at(-1)).toEqual({ from: 'n3', to: 'n2', label: 'voir aussi' });
     expect(r.message).toBe('« Technique » relié à « Contenus ».');
-    expect(refused(linkNodes(sampleMindmap(), 'n2', 'n2'))).toMatch(/lui-même/);
+    expect(refused(linkNodes(sampleMindmap(), 'n2', 'n2'))).toMatch(/elle-même/);
     expect(refused(linkNodes(sampleMindmap(), 'n2', 'n4'))).toMatch(/déjà reliés/);
     expect(refused(linkNodes(sampleMindmap(), 'n2', 'fantome'))).toMatch(/introuvable/);
   });

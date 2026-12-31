@@ -16,7 +16,8 @@ import { LABEL_COLORS, type LabelColorKey } from '../domain/labels';
 import { TINTS, type LegendLine, type RowTints } from './tints';
 import { FIT_STYLE, fitCell, fitTable, PLAIN_FIT, PRINT_WIDTH, tableTag } from './print-fit';
 // SCHEMAS (ajout) : la figure d'un schéma est dessinée ici, par l'écrivain du noyau, depuis un modèle revalidé.
-import { checkDiagram, diagramSvg, outlineEntries, type AnyDiagramModel } from '../diagrams';
+import { checkDiagram, diagramSvg, outlineEntries, type AnyDiagramModel, type DiagramSvg } from '../diagrams';
+import { diagramTiles, SHEET_ROOM } from './diagram-sheets';
 // BAO-16 (E5, ajout) : la figure d'un graphique est dessinée par l'écrivain du noyau, depuis un modèle revalidé.
 import { uncitedSpans } from './citations';
 import { liveAsBlocks, livePrintChart } from './live-flat';
@@ -58,6 +59,8 @@ export interface PrintDocument {
   /** Par exemple « Produit par Project OS le 6 octobre 2026 à 14:52 ». */
   footer: string;
   orientation?: 'portrait' | 'landscape';
+  /** Feuille (D-1423) ; absent : A4. */
+  paper?: 'A3';
   /**
    * SCHEMAS (ajout) : figures placées après les tables. Chaque figure est un **modèle de schéma** (`AnyDiagramModel` : carte
    * d'idées, procédure ou, TABLEAU-BLANC TB-3, tableau blanc), jamais
@@ -203,6 +206,8 @@ export interface PrintDiagramFigure {
   model: AnyDiagramModel;
   /** `false` : le dessin seul, sans le plan écrit qui le suit. */
   plan?: boolean;
+  /** Le dessin en grand sur plusieurs pages, après une vue d'ensemble (D-1423). */
+  several?: boolean;
 }
 export interface PrintChartFigure {
   kind: 'chart';
@@ -230,8 +235,8 @@ export const PRINT_CSP = "default-src 'none'; style-src 'unsafe-inline'; script-
  */
 export const PRINT_CSP_IMAGES = "default-src 'none'; style-src 'unsafe-inline'; script-src 'none'; img-src data:; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'";
 
-const STYLE = (orientation: 'portrait' | 'landscape') => `
-@page { size: A4 ${orientation}; margin: 14mm 12mm; }
+const STYLE = (orientation: 'portrait' | 'landscape', paper: 'A4' | 'A3') => `
+@page { size: ${paper} ${orientation}; margin: 14mm 12mm; }
 * { box-sizing: border-box; }
 body { font-family: "Segoe UI", "Liberation Sans", Arial, sans-serif; font-size: 9.5pt; color: #111; margin: 0; overflow-wrap: break-word; }
 h1 { font-size: 15pt; margin: 0 0 2mm; }
@@ -252,6 +257,36 @@ function lookStyle(doc: PrintDocument): string {
   const tints = LABEL_COLORS.filter((c) => used.has(c.key)).map(({ key }) => `tr.tint-${key} td, li.tint-${key} { background: #${TINTS[key].fill}; }\ntr.tint-${key} td:first-child, li.tint-${key} { border-left: 2.5pt solid #${TINTS[key].line}; }\n`);
   const list = tints.length > 0 ? 'ul.tints { margin: 0 0 4mm; padding: 0; list-style: none; }\nul.tints li { margin: 0 0 1mm; padding: 0.6mm 2mm; }\n' : '';
   return `${list}${tints.join('')}${doc.tables.some((t) => t.foot) ? 'tr.totals td { border-top: 1.2pt solid #333; font-weight: 600; }\n' : ''}`;
+}
+
+/**
+ * Grand schéma sur plusieurs pages A4 (D-1423) : la vue d'ensemble, où chaque page est numérotée, puis un morceau par page, à une taille qui
+ * se lit. Les noms des acteurs sont rappelés à gauche.
+ */
+function severalPages(model: AnyDiagramModel, drawn: DiagramSvg, id: string): { whole: string; pages: string[] } | null {
+  const { tiles, mm, over } = diagramTiles(model, drawn);
+  if (tiles.length < 2) return null;
+  const n = (v: number) => String(Math.round(v * 100) / 100);
+  // Le dessin n'est écrit qu'une fois : chaque morceau montre le même, à un autre endroit.
+  const inside = drawn.svg.slice(drawn.svg.indexOf('>') + 1, drawn.svg.lastIndexOf('</svg>'));
+  // Numéro lisible sur la vue réduite.
+  const size = Math.max(16, drawn.width / 45);
+  const cuts = tiles
+    .map((t, k) => {
+      const x = t.x + (t.x > 0 ? over.w / 2 : 0);
+      const y = t.y + (t.y > 0 ? over.h / 2 : 0);
+      return `<rect x="${n(x)}" y="${n(y)}" width="${n(t.x + t.w - x)}" height="${n(t.y + t.h - y)}" fill="none" stroke="#8a5a00" stroke-width="${n(size / 10)}" stroke-dasharray="${n(size / 2)} ${n(size / 3)}"/><text x="${n(t.x + t.w - size)}" y="${n(t.y + t.h - size / 2)}" text-anchor="end" font-size="${n(size)}" font-weight="700" fill="#8a5a00" font-family="sans-serif">${k + 1}</text>`;
+    })
+    .join('');
+  const piece = (x: number, y: number, w: number, h: number) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(x)} ${n(y)} ${n(w)} ${n(h)}" style="width: ${n(w * mm)}mm; height: ${n(h * mm)}mm; display: block;"><use href="#${id}"/></svg>`;
+  return {
+    whole: `${drawn.svg.slice(0, drawn.svg.indexOf('>') + 1)}<g id="${id}">${inside}</g>${cuts}</svg>`,
+    pages: tiles.map(
+      (t, k) =>
+        `<div style="break-before: page; break-inside: avoid;"><p style="margin: 0 0 1mm; font-size: 8pt; color: #444;">Partie ${k + 1} sur ${tiles.length}</p><div style="display: flex;">${t.header > 0 ? piece(0, t.y, t.header, t.h) : ''}${piece(t.x, t.y, t.w, t.h)}</div></div>`,
+    ),
+  };
 }
 
 /** Document HTML autonome ; refus expliqué au-delà des bornes (cellules, taille d'une cellule, taille totale). */
@@ -315,7 +350,7 @@ export function printHtml(doc: PrintDocument): string {
   let figureWithImage = false;
   push(`<meta http-equiv="Content-Security-Policy" content="${escapeXml(PRINT_CSP)}">`);
   // D-288 (Doc-I, ajout) : en-tête et pied répétés par page, après la règle `@page` de base (même spécificité : elle la complète).
-  push(`<title>${cell(doc.title)}</title><style>${STYLE(orientation)}${lookStyle(doc)}${runningStyle(doc.running)}</style></head>`);
+  push(`<title>${cell(doc.title)}</title><style>${STYLE(orientation, doc.paper === 'A3' ? 'A3' : 'A4')}${lookStyle(doc)}${runningStyle(doc.running)}</style></head>`);
   push(`<body><h1${doc.titleAlign ? ` style="${alignCss(doc.titleAlign)}"` : ''}>${cell(doc.title)}</h1>${doc.subtitle ? `<p class="sub">${cell(doc.subtitle)}</p>` : ''}`);
   if (doc.legend?.length) push(`<ul class="tints">${doc.legend.map((l) => `<li class="tint-${l.color}">${cell(l.text)}</li>`).join('')}</ul>`);
   // D-288 (Doc-A, ajout) : corps rédigé, dans l'ordre ; tout texte échappé, mise en forme en liste blanche.
@@ -369,8 +404,8 @@ export function printHtml(doc: PrintDocument): string {
       throw new PosError('VALIDATION', `Impression impossible : plus de ${PRINT_MAX_FIGURES} figures. Réduisez le contenu, puis recommencez.`, { maxFigures: PRINT_MAX_FIGURES });
     }
     // Hauteur au plus : le dessin tient sur la première page, sous le titre (SD-16).
-    const figureHeight = doc.orientation === 'portrait' ? 215 : 130;
-    for (const figure of doc.figures) {
+    const figureHeight = doc.orientation === 'portrait' ? 215 : SHEET_ROOM[doc.paper === 'A3' ? 'a3' : 'a4'].h;
+    for (const [rank, figure] of doc.figures.entries()) {
       // BAO-16 (E5, ajout) : figure « graphique » — modèle revalidé ici, SVG du noyau en ligne, puis tableau équivalent.
       if (typeof figure === 'object' && figure !== null && figure.kind === 'chart') {
         const extra = Object.keys(figure).filter((k) => k !== 'kind' && k !== 'heading' && k !== 'chart');
@@ -383,14 +418,16 @@ export function printHtml(doc: PrintDocument): string {
         pushTable(equivalent.columns, equivalent.rows);
         continue;
       }
-      const unknown = typeof figure === 'object' && figure !== null ? Object.keys(figure).filter((k) => k !== 'heading' && k !== 'model' && k !== 'plan') : [''];
+      const unknown = typeof figure === 'object' && figure !== null ? Object.keys(figure).filter((k) => k !== 'heading' && k !== 'model' && k !== 'plan' && k !== 'several') : [''];
       if (unknown.length > 0) throw new PosError('VALIDATION', `Figure : champ inconnu « ${unknown.join(' », « ')} » (une figure est un modèle de schéma, jamais une image fournie).`);
       // Le modèle est revalidé ici, quel que soit l'appelant ; le SVG vient du noyau et de lui seul.
       const model = checkDiagram(figure.model);
       if (model.kind === 'whiteboard' && (model.images?.length ?? 0) > 0) figureWithImage = true;
       if (figure.heading !== undefined) push(`<h2>${cell(String(figure.heading))}</h2>`);
       const drawn = diagramSvg(model, figure.heading !== undefined ? { title: String(figure.heading) } : {});
-      push(`<div style="break-inside: avoid; margin: 2mm 0 4mm; text-align: center;">${drawn.svg.replace('<svg ', `<svg style="max-width: 100%; max-height: ${figureHeight}mm; height: auto;" `)}</div>`);
+      const pages = figure.several === true ? severalPages(model, drawn, `dessin-${rank}`) : null;
+      push(`<div style="break-inside: avoid; margin: 2mm 0 4mm; text-align: center;">${(pages?.whole ?? drawn.svg).replace('<svg ', `<svg style="max-width: 100%; max-height: ${figureHeight}mm; height: auto;" `)}</div>`);
+      for (const page of pages?.pages ?? []) push(page);
       if (figure.plan === false) continue;
       for (const entry of outlineEntries(model)) {
         push(`<p style="margin: 0 0 1mm ${Math.min(entry.depth, 40) * 5}mm;">${cell(entry.text)}</p>`);

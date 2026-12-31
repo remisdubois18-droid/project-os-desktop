@@ -134,7 +134,8 @@ export type Scalar = string | number | boolean | null;
  * `field` désigne une clé de champ, ou `title` / `state`.
  * `message` remplace le message d'explication par défaut en cas d'échec.
  */
-export type CompareOp = 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte';
+export const COMPARE_OPS = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte'] as const;
+export type CompareOp = (typeof COMPARE_OPS)[number];
 
 export type Condition =
   | { op: 'all'; conditions: Condition[]; message?: string }
@@ -145,8 +146,12 @@ export type Condition =
   /** Comparaison entre deux champs (ex. échéance ≥ début). Faux si l'un des deux est vide. */
   | { op: CompareOp; field: string; otherField: string; message?: string }
   | { op: 'in'; field: string; values: Scalar[]; message?: string }
+  /** Comparaison d'un calcul (D-1421) : « quantité × prix > 1 000 ». Faux si l'un des deux côtés ne donne rien. */
+  | CalcCondition
   /** Objets liés à l'objet évalué (transitions seulement) : voir `LinkedCondition`. */
   | LinkedCondition;
+
+export type CalcCondition = { op: 'compare'; left: Expression; sign: CompareOp; right: Expression; message?: string };
 
 /**
  * Condition sur les objets liés à l'objet évalué (UC-10, fiche SCR-A1) : on compte les objets non supprimés de type
@@ -216,21 +221,47 @@ export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
     ConditionCompareValueSchema,
     ConditionCompareFieldsSchema,
     ConditionInSchema,
+    z.strictObject({ op: z.literal('compare'), left: ExpressionSchema, sign: z.enum(COMPARE_OPS), right: ExpressionSchema, message: z.string().optional() }),
     ...linkedSchemas(),
   ]),
 );
 
 /* ------------------------------------------------------------- Expressions */
 
+/** Calculs de D-1420 : leurs valeurs se suivent dans `args`, dans l'ordre où elles s'écrivent ; ici, combien il en faut au moins et au plus. */
+export const CALC_ARGS = {
+  /** Valeur absolue. */
+  abs: [1, 1],
+  /** Entier immédiatement inférieur : 2,7 donne 2 et −2,1 donne −3. */
+  floor: [1, 1],
+  /** Arrondi en s'éloignant de zéro : nombre, puis décimales (0 si absent). */
+  round_up: [1, 2],
+  /** Nombre, puis exposant. */
+  pow: [2, 2],
+  year: [1, 1],
+  month: [1, 1],
+  /** Texte, puis nombre de signes gardés au début (1 si absent). */
+  left: [1, 2],
+  /** Combien de ces valeurs sont remplies. */
+  count_filled: [1, 100],
+  /** Calcul, puis valeur prise quand il ne donne rien. */
+  if_error: [2, 2],
+  /** Jours du lundi au vendredi : début, fin (compris tous deux), puis « compter aussi les jours fériés » (non si absent). */
+  workdays: [2, 3],
+} as const satisfies Record<string, readonly [number, number]>;
+export type CalcOp = keyof typeof CALC_ARGS;
+export const CALC_OPS = Object.keys(CALC_ARGS) as [CalcOp, ...CalcOp[]];
+export const isCalcOp = (op: string): op is CalcOp => Object.hasOwn(CALC_ARGS, op);
+
 /**
  * Expression de calcul déclarative (UC-11) : aucune exécution de code, aucun accès à l'heure courante,
  * donc un résultat reproductible pour les mêmes données. Une valeur vide en entrée donne un résultat vide,
- * sauf pour `coalesce` et `if`.
+ * sauf pour `coalesce`, `if`, `if_error` et `count_filled`.
  */
 export type Expression =
   | { value: Scalar }
   | { field: string }
-  | { op: 'add' | 'sub' | 'mul' | 'div' | 'min' | 'max' | 'concat' | 'coalesce'; args: Expression[] }
+  | { op: 'add' | 'sub' | 'mul' | 'div' | 'min' | 'max' | 'concat' | 'coalesce' | CalcOp; args: Expression[] }
   | { op: 'round'; arg: Expression; digits?: number }
   | { op: 'days_between'; from: Expression; to: Expression }
   | { op: 'add_days'; date: Expression; days: Expression }
@@ -246,6 +277,9 @@ export const ExpressionSchema: z.ZodType<Expression> = z.lazy(() =>
       op: z.enum(['add', 'sub', 'mul', 'div', 'min', 'max', 'concat', 'coalesce']),
       args: z.array(ExpressionSchema).min(1),
     }),
+    z
+      .strictObject({ op: z.enum(CALC_OPS), args: z.array(ExpressionSchema) })
+      .refine((e) => e.args.length >= CALC_ARGS[e.op][0] && e.args.length <= CALC_ARGS[e.op][1], 'Ce calcul n’a pas le bon nombre de valeurs.'),
     z.strictObject({ op: z.literal('round'), arg: ExpressionSchema, digits: z.number().int().min(0).max(6).optional() }),
     z.strictObject({ op: z.literal('days_between'), from: ExpressionSchema, to: ExpressionSchema }),
     z.strictObject({ op: z.literal('add_days'), date: ExpressionSchema, days: ExpressionSchema }),

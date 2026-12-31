@@ -4,14 +4,7 @@
  */
 import type { Issue } from '../../../core/contracts/errors';
 import type { Condition, ObjectTypeDef } from '../../../core/contracts/method';
-
-/** Champs cités par une condition, dans l'ordre ; ceux d'éléments reliés (`linked`) n'appartiennent pas à la fiche. */
-function fieldsOf(c: Condition): string[] {
-  if (c.op === 'linked') return [];
-  if (c.op === 'all' || c.op === 'any') return c.conditions.flatMap(fieldsOf);
-  if (c.op === 'not') return fieldsOf(c.condition);
-  return 'otherField' in c ? [c.field, c.otherField] : [c.field];
-}
+import { conditionFields } from '../../../core/domain/conditions';
 
 /** Champ le plus tardif d'une comparaison entre deux champs (« fin ≥ début » → fin) : celui que l'on corrige d'ordinaire. */
 function laterField(c: Condition): string | null {
@@ -23,7 +16,7 @@ function laterField(c: Condition): string | null {
 /** Chemins des champs de la fiche (`title`, `fields.<clé>`) que cite une règle ; vide si la règle n'existe pas. */
 export function citedFields(type: ObjectTypeDef, ruleKey: string): string[] {
   const rule = type.rules?.find((r) => r.key === ruleKey);
-  return rule ? fieldsOf(rule.condition).map((k) => (k === 'title' ? k : `fields.${k}`)) : [];
+  return rule ? conditionFields(rule.condition).map((k) => (k === 'title' ? k : `fields.${k}`)) : [];
 }
 
 /**
@@ -33,7 +26,7 @@ export function citedFields(type: ObjectTypeDef, ruleKey: string): string[] {
 export function ruleField(type: ObjectTypeDef, ruleKey: string): string | null {
   const rule = type.rules?.find((r) => r.key === ruleKey);
   if (!rule) return null;
-  const keys = fieldsOf(rule.condition).filter((k) => k === 'title' || type.fields.some((f) => f.key === k && !f.formula));
+  const keys = conditionFields(rule.condition).filter((k) => k === 'title' || type.fields.some((f) => f.key === k && !f.formula));
   const due = type.roles?.due;
   const later = laterField(rule.condition);
   return [due, later].find((k): k is string => !!k && keys.includes(k)) ?? keys[0] ?? null;

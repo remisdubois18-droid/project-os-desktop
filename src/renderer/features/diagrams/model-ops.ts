@@ -37,7 +37,7 @@ export function finish(next: DiagramModel, selected: string | null, message: str
   try {
     const checked = checkDiagram({ ...next, schemaVersion: diagramVersionOf(next) });
     // TABLEAU-BLANC (TB-3) : ces opérations ne valent que pour la carte et la procédure ; un tableau blanc n'y entre jamais.
-    if (checked.kind === 'whiteboard') return refuse('Opération réservée aux schémas à nœuds.');
+    if (checked.kind === 'whiteboard') return refuse('Opération réservée aux cartes, procédures et organigrammes.');
     return { ok: true, model: checked, selected, message };
   } catch (e) {
     return refuse(PosError.is(e) ? e.message.replace(/^Schéma refusé : /, '') : 'Ce changement n’est pas possible.');
@@ -127,7 +127,7 @@ export function addFree(model: DiagramModel, label: string): OpResult {
 
 export function renameNode(model: DiagramModel, id: string, label: string): OpResult {
   const node = find(model, id);
-  if (!node) return refuse('Nœud introuvable.');
+  if (!node) return refuse('Forme introuvable.');
   const text = cleanLabel(label);
   if (text === node.label) return refuse('Libellé inchangé.');
   return finish(withNode(model, id, (n) => ({ ...n, label: text })), id, `${q(node.label)} renommé en ${q(text)}.`);
@@ -136,7 +136,7 @@ export function renameNode(model: DiagramModel, id: string, label: string): OpRe
 /** Supprime un nœud ; dans une carte d'idées, ses sous-branches partent avec lui. Les liens qui les touchent sont retirés. */
 export function removeNode(model: DiagramModel, id: string): OpResult {
   const node = find(model, id);
-  if (!node) return refuse('Nœud introuvable.');
+  if (!node) return refuse('Forme introuvable.');
   const gone = new Set([id]);
   if (model.kind === 'mindmap') {
     // Descendants : passes successives sur la liste (bornées par le nombre de nœuds), sans récursion.
@@ -162,37 +162,42 @@ export function removeNode(model: DiagramModel, id: string): OpResult {
 export function linkNodes(model: DiagramModel, from: string, to: string, label?: string): OpResult {
   const a = find(model, from);
   const b = find(model, to);
-  if (!a || !b) return refuse('Nœud introuvable.');
-  if (from === to) return refuse('Un nœud ne se relie pas à lui-même.');
+  if (!a || !b) return refuse('Forme introuvable.');
+  if (from === to) return refuse('Une forme ne se relie pas à elle-même.');
   if (model.edges.some((e) => e.from === from && e.to === to)) return refuse(`${q(a.label)} et ${q(b.label)} sont déjà reliés.`);
   const text = label === undefined ? '' : cleanLabel(label);
   return finish({ ...model, edges: [...model.edges, newLink(model, from, to, text)] }, from, `${q(a.label)} relié à ${q(b.label)}.`);
 }
 
 export function unlinkNodes(model: DiagramModel, from: string, to: string): OpResult {
-  if (!model.edges.some((e) => e.from === from && e.to === to)) return refuse('Aucun lien entre ces deux nœuds.');
+  if (!model.edges.some((e) => e.from === from && e.to === to)) return refuse('Aucun lien entre ces deux formes.');
   const a = find(model, from);
   const b = find(model, to);
   return finish({ ...model, edges: model.edges.filter((e) => !(e.from === from && e.to === to)) }, from, `Lien retiré entre ${q(a?.label ?? '')} et ${q(b?.label ?? '')}.`);
 }
 
 export function setLinkLabel(model: DiagramModel, from: string, to: string, label: string): OpResult {
-  if (!model.edges.some((e) => e.from === from && e.to === to)) return refuse('Aucun lien entre ces deux nœuds.');
+  if (!model.edges.some((e) => e.from === from && e.to === to)) return refuse('Aucun lien entre ces deux formes.');
   const text = cleanLabel(label);
   return finish({ ...model, edges: model.edges.map((e) => (e.from === from && e.to === to ? (text ? { ...e, label: text } : without(e, 'label')) : e)) }, from, text ? `Libellé du lien : ${q(text)}.` : 'Libellé du lien retiré.');
 }
 
+/** Sens de la disposition : une rangée, de haut en bas (D-961), ou plusieurs rangées quand une seule serait trop longue (D-1423). */
+export type LayoutWay = 'across' | 'down' | 'rows';
+
 /** Schéma disposé automatiquement ; les flèches passées à angle droit pour contourner une étape sont annoncées (D-1276). */
-export function arranged(before: DiagramModel, model: DiagramModel, down: boolean, selection: readonly string[]): OpResult {
+export function arranged(before: DiagramModel, { model, rows: count }: { model: DiagramModel; rows: number }, way: LayoutWay, selection: readonly string[]): OpResult {
   const bent = model.edges.filter((e) => e.route === 'elbow').length - before.edges.filter((e) => e.route === 'elbow').length;
-  const around = bent > 0 ? ` ${bent > 1 ? `${bent} flèches passent` : 'Une flèche passe'} à angle droit pour contourner une étape.` : '';
-  return { ok: true, model, selected: null, selection, message: `Schéma disposé automatiquement, ${down || before.kind === 'orgchart' ? 'de haut en bas' : 'de gauche à droite'}.${around}` };
+  const rows = count > 1;
+  const around = bent > 0 ? ` ${bent > 1 ? `${bent} flèches passent` : 'Une flèche passe'} à angle droit pour ${rows ? 'changer de rangée ou ' : ''}contourner une étape.` : '';
+  const words = way === 'down' || before.kind === 'orgchart' ? 'de haut en bas' : rows ? 'sur plusieurs rangées qui se lisent de gauche à droite' : way === 'rows' ? 'de gauche à droite : une seule rangée suffit' : 'de gauche à droite';
+  return { ok: true, model, selected: null, selection, message: `Schéma disposé automatiquement, ${words}.${around}` };
 }
 
 const routed = (e: DiagramEdge, elbow: boolean): DiagramEdge => (elbow ? { ...e, route: 'elbow' } : without(e, 'route'));
 /** Tracé d'une flèche : à angle droit, ou droit (D-1175). La flèche reste choisie. */
 export function setLinkRoute(model: DiagramModel, from: string, to: string, elbow: boolean): OpResult {
-  if (!model.edges.some((e) => e.from === from && e.to === to)) return refuse('Aucun lien entre ces deux nœuds.');
+  if (!model.edges.some((e) => e.from === from && e.to === to)) return refuse('Aucun lien entre ces deux formes.');
   return finish({ ...model, edges: model.edges.map((e) => (e.from === from && e.to === to ? routed(e, elbow) : e)) }, null, elbow ? 'Flèche à angle droit.' : 'Flèche droite.');
 }
 
@@ -208,7 +213,7 @@ const clamp = (v: number) => Math.max(-DIAGRAM_LIMITS.coord, Math.min(DIAGRAM_LI
 /** Pose un nœud à une position (fin d'un glisser, disposition) : bornée aux limites du modèle. */
 export function placeNode(model: DiagramModel, id: string, x: number, y: number): OpResult {
   const node = find(model, id);
-  if (!node) return refuse('Nœud introuvable.');
+  if (!node) return refuse('Forme introuvable.');
   if (!Number.isFinite(x) || !Number.isFinite(y)) return refuse('Position non valide.');
   return finish(withNode(model, id, (n) => ({ ...n, x: clamp(x), y: clamp(y) })), id, `${q(node.label)} déplacé.`);
 }
@@ -216,7 +221,7 @@ export function placeNode(model: DiagramModel, id: string, x: number, y: number)
 /** Déplace un nœud d'un pas (clavier). */
 export function moveNode(model: DiagramModel, id: string, dx: number, dy: number): OpResult {
   const node = find(model, id);
-  if (!node) return refuse('Nœud introuvable.');
+  if (!node) return refuse('Forme introuvable.');
   const where = dx > 0 ? 'vers la droite' : dx < 0 ? 'vers la gauche' : dy > 0 ? 'vers le bas' : 'vers le haut';
   const r = placeNode(model, id, node.x + dx, node.y + dy);
   return r.ok ? { ...r, message: `${q(node.label)} déplacé ${where}.` } : r;
@@ -224,7 +229,7 @@ export function moveNode(model: DiagramModel, id: string, dx: number, dy: number
 
 export function setNodeColor(model: DiagramModel, id: string, color: DiagramColor | null): OpResult {
   const node = find(model, id);
-  if (!node) return refuse('Nœud introuvable.');
+  if (!node) return refuse('Forme introuvable.');
   if (color !== null && !(DIAGRAM_COLORS as readonly string[]).includes(color)) return refuse('Couleur inconnue.');
   return finish(withNode(model, id, (n) => (color === null ? without(n, 'color') : { ...n, color })), id, `Couleur de ${q(node.label)} changée.`);
 }
@@ -233,7 +238,7 @@ export const SHAPE_LABELS = SHAPE_NAMES;
 
 export function setNodeShape(model: DiagramModel, id: string, shape: DiagramShape): OpResult {
   const node = find(model, id);
-  if (!node) return refuse('Nœud introuvable.');
+  if (!node) return refuse('Forme introuvable.');
   if (model.kind !== 'procedure') return refuse('Les formes (début, étape, décision, document…) sont réservées à la procédure.');
   // La taille reprise d'un fichier Visio vaut pour sa forme d'origine.
   return finish(withNode(model, id, (n) => ({ ...without(without(n, 'w'), 'h'), shape })), id, `${q(node.label)} : ${SHAPE_LABELS[shape].toLowerCase()}.`);
@@ -242,7 +247,7 @@ export function setNodeShape(model: DiagramModel, id: string, shape: DiagramShap
 /** Organigramme : fonction d'une personne. */
 export function setNodeDetail(model: DiagramModel, id: string, detail: string): OpResult {
   const node = find(model, id);
-  if (!node) return refuse('Nœud introuvable.');
+  if (!node) return refuse('Forme introuvable.');
   const text = cleanLabel(detail);
   return finish(withNode(model, id, (n) => (text === '' ? without(n, 'detail') : { ...n, detail: text })), id, text === '' ? `Fonction de ${q(node.label)} retirée.` : `Fonction de ${q(node.label)} : ${q(text)}.`);
 }
@@ -251,7 +256,7 @@ export function setNodeDetail(model: DiagramModel, id: string, detail: string): 
 export function setNodeParent(model: DiagramModel, id: string, parentId: string | null): OpResult {
   const node = find(model, id);
   const parent = parentId === null ? null : find(model, parentId);
-  if (!node || parent === undefined) return refuse('Nœud introuvable.');
+  if (!node || parent === undefined) return refuse('Forme introuvable.');
   if (model.kind !== 'orgchart') return refuse('Le responsable se choisit dans un organigramme.');
   return finish(withNode(model, id, (n) => (parent === null ? without(n, 'parent') : { ...n, parent: parent.id })), id, parent ? `${q(node.label)} dépend maintenant de ${q(parent.label)}.` : `${q(node.label)} est en haut de l’organigramme.`);
 }
@@ -270,7 +275,7 @@ export function setShownData(model: DiagramModel, key: DiagramShownData, on: boo
 
 export function setNodeLane(model: DiagramModel, id: string, laneId: string | null): OpResult {
   const node = find(model, id);
-  if (!node) return refuse('Nœud introuvable.');
+  if (!node) return refuse('Forme introuvable.');
   if (laneId !== null && !(model.lanes ?? []).some((l) => l.id === laneId)) return refuse('Couloir introuvable.');
   const lane = (model.lanes ?? []).find((l) => l.id === laneId);
   return finish(withNode(model, id, (n) => (laneId === null ? without(n, 'lane') : { ...n, lane: laneId })), id, lane ? `${q(node.label)} placé dans le couloir ${q(lane.label)}.` : `${q(node.label)} sorti de son couloir.`);
@@ -279,7 +284,7 @@ export function setNodeLane(model: DiagramModel, id: string, laneId: string | nu
 /** Relie la branche à une tâche existante (seul l'identifiant est rangé), ou la délie (`null`). */
 export function setNodeItem(model: DiagramModel, id: string, itemId: string | null): OpResult {
   const node = find(model, id);
-  if (!node) return refuse('Nœud introuvable.');
+  if (!node) return refuse('Forme introuvable.');
   const r = finish(withNode(model, id, (n) => (itemId === null ? without(n, 'itemId') : { ...n, itemId })), id, itemId === null ? `${q(node.label)} n’est plus relié à une tâche.` : `${q(node.label)} relié à une tâche.`);
   return r.ok ? r : refuse('Cette tâche ne peut pas être reliée (identifiant de tâche non valide).');
 }

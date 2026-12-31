@@ -81,7 +81,7 @@ describe('D-1175 : le détour', () => {
         const [a, b] = [r(n), r(n)];
         if (a !== b) pairs.add(`${a} ${b}`);
       }
-      const m = layoutDiagram({ schemaVersion: 3, kind: 'procedure', nodes: Array.from({ length: n }, (_, k) => ({ id: `n${k}`, label: 'x', x: 0, y: 0, shape: (['step', 'decision', 'database'] as const)[r(3)]! })), edges: [...pairs].map((p) => ({ from: `n${p.split(' ')[0]}`, to: `n${p.split(' ')[1]}`, route: 'elbow' as const })) }, i % 2 === 0);
+      const m = layoutDiagram({ schemaVersion: 3, kind: 'procedure', nodes: Array.from({ length: n }, (_, k) => ({ id: `n${k}`, label: 'x', x: 0, y: 0, shape: (['step', 'decision', 'database'] as const)[r(3)]! })), edges: [...pairs].map((p) => ({ from: `n${p.split(' ')[0]}`, to: `n${p.split(' ')[1]}`, route: 'elbow' as const })) }, i % 2 === 0 ? 'down' : 'across');
       detours += linkDetours(m).filter(Boolean).length;
       expect(crossings(m)).toBe(0);
     }

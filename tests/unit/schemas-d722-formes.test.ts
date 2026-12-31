@@ -112,7 +112,7 @@ describe('D-724 — organigramme', () => {
     expect(diagramOutline(model)).toBe('- Alix Morel, Direction\n  - Sacha Petit, Études\n    - Lou Fabre, Développement\n  - Noa Girard');
     const svg = diagramSvg(model).svg;
     expect(svg).toContain('Développement');
-    expect(svg).toContain('Organigramme : 4 nœud(s)');
+    expect(svg).toContain('Organigramme : 4 formes');
   });
 
   it('refuse une boucle, à la création comme au changement de responsable', () => {

@@ -46,7 +46,8 @@ Vous avez travaillé dans le projet depuis ? Le bouton devient **Revenir à la v
 1. Cliquez dessus. La fenêtre montre ce qui change et, sous **Ce qui est rendu**, les valeurs et statuts retirés qui reviennent.
 2. Répondez aux choix demandés, puis confirmez.
 
-Une valeur écrite depuis le changement n’est jamais remplacée. Ce retour peut lui-même s’annuler.
+Une valeur écrite depuis le changement n’est jamais remplacée. Un ancien choix qui ne va plus avec elle reste de côté : la fenêtre le nomme
+sous **Choix laissés de côté**, avec la raison. Ce retour peut lui-même s’annuler.
 Pour revenir plus loin, dépliez **Détails techniques : revenir à une version antérieure**, dans le même cadre.
 Il s’examine comme un passage à une nouvelle version, sans rendre les valeurs retirées.
 

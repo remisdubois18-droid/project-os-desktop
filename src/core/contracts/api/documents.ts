@@ -21,6 +21,7 @@ import { fieldValuesSchema, idSchema, revSchema, type ModuleApi } from './common
 import type { OnePreviewMetadata, OneReaderStatus } from '../../documents/one';
 import { CONTROL_CHARS, PRINT_MAX_COLUMNS, PRINT_MAX_IDS, PRINT_MAX_IDS_PER_COLUMN } from '../../domain/board-print';
 import { TIMELINE_PRINT_MAX_GROUPS, TIMELINE_PRINT_MAX_IDS, TIMELINE_PRINT_MAX_IDS_PER_GROUP } from '../../documents/timeline-print';
+import { DIAGRAM_SHEETS } from '../../documents/diagram-sheets';
 import { DIAGRAM_EXPORT_FORMATS, DIAGRAM_PNG_LIMITS, DIAGRAM_TEMPLATE_TITLE_MAX, diagramModelSchema, type AnyDiagramKind, type AnyDiagramModel, type DiagramExportFormat, type DiagramModel, VISIO_MAX_PAGES } from '../../diagrams';
 import { documentsExportsParams, type DocumentsExportsResults } from './documents-exports';
 import { documentsOpenParams, type DocumentsOpenResults } from './documents-open';
@@ -545,6 +546,8 @@ export const documentsParams = {
     format: z.enum(DIAGRAM_EXPORT_FORMATS),
     /** PDF : `false` pour le dessin seul, sans le plan écrit. */
     plan: z.boolean().optional(),
+    /** PDF : feuille (D-1423) ; absent : une page A4. */
+    sheet: z.enum(DIAGRAM_SHEETS).optional(),
     targetPath: pathParam,
     overwrite: z.boolean().optional(),
   }),
