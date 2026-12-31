@@ -259,10 +259,11 @@ test('exports d’un tableau blanc : SVG, PNG et PDF relus, .vsdx refusé, grand
   const pngMs = Date.now() - t2;
   let worstOutcome: string;
   if (existsSync(worstPngPath)) {
+    // Lu avant l'image : la décoder prend plus de temps, sur un ordinateur lent, que le message n'en passe à l'écran.
+    await expect(page.getByText(/il a été réduit pour tenir dans 16\s384 points de côté/)).toBeVisible();
     const worstPng = readPng(worstPngPath);
     const worstSize = pngSize(worstDrawing, worstScale);
     expect([worstPng.width, worstPng.height]).toEqual([worstSize.width, worstSize.height]);
-    await expect(page.getByText(/il a été réduit pour tenir dans 16\s384 points de côté/)).toBeVisible();
     worstOutcome = `PNG réduit relu ${worstPng.width} × ${worstPng.height}, ${statSync(worstPngPath).size} octets, ${worstPng.colors} valeurs d'octets vues`;
   } else {
     worstOutcome = `refus dit : ${await refusal.first().innerText()}`;
