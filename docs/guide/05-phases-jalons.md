@@ -767,6 +767,7 @@ Elle signale aussi les exigences sans cas de test et les cas de test sans exigen
 - Une campagne sans date passe après toutes les autres : son résultat peut rester caché. Donnez une date à chaque campagne.
 - Votre méthode peut relier les anomalies au cas de test, et non à l’exécution. Une anomalie compte alors dans chaque campagne qui a ce cas.
   La colonne le dit : « Anomalies ouvertes sur ses cas de test (toutes campagnes) ».
+- Dans le **Cycle en V**, une anomalie créée depuis un test en échec garde son **Exécution**. Elle compte dans cette campagne seulement, aussi dans le procès-verbal.
 
 ## Suivre les livrables
 

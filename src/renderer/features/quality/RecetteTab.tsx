@@ -60,6 +60,8 @@ export const LIFT_HINT = 'Une réserve se lève dans sa fiche, par une personne,
 export const ANOMALIES_ALL_CAMPAIGNS = 'Anomalies ouvertes sur ses cas de test (toutes campagnes)';
 export const ANOMALIES_SCOPE_HINT =
   'La méthode relie une anomalie au cas de test, pas à une exécution : on ne sait pas dans quelle campagne elle a été ouverte. Une anomalie ouverte compte donc dans chaque campagne qui exécute son cas de test ; le total des anomalies ouvertes du projet, plus bas, la compte une seule fois.';
+/** Certaines anomalies disent leur exécution, d'autres non (D-1496). */
+export const ANOMALIES_MIXED_HINT = 'Une anomalie sans exécution compte dans chaque campagne qui exécute son cas de test. Pour la compter dans une seule campagne, choisissez l’exécution dans sa fiche.';
 
 export const PV_BUTTON = 'Procès-verbal';
 export const PV_READ_ERROR = 'Les modèles de documents n’ont pas pu être lus : la fenêtre de génération ne s’ouvre pas.';
@@ -301,9 +303,9 @@ function CampaignsTable(p: { ctx: Pick<ProjectContext, 'openItem' | 'items'>; de
           <MoreRow slice={rows} what="campagnes" span={9} />
         </tbody>
       </table>
-      {overview.anomalyScope === 'tests' && (
+      {(overview.anomalyScope === 'tests' || overview.anomalyScope === 'mixed') && (
         <p className="small muted" data-quality="portee-anomalies">
-          {ANOMALIES_SCOPE_HINT}
+          {overview.anomalyScope === 'tests' ? ANOMALIES_SCOPE_HINT : ANOMALIES_MIXED_HINT}
         </p>
       )}
     </div>

@@ -150,7 +150,7 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
                 {w.states.map((s) => (
                   <li key={s.key}>
                     {s.label} <span className="muted small">({CATEGORY_LABELS[s.category]}{s.key === w.initial ? ', statut initial' : ''}{s.blocked ? ', signale un blocage' : ''})</span>
-                    {stateAdvice(s).length > 0 && <div className="small">{stateAdvice(s).join(' ')}</div>}
+                    {stateAdvice(s, def.projectFields).length > 0 && <div className="small">{stateAdvice(s, def.projectFields).join(' ')}</div>}
                   </li>
                 ))}
               </ol>

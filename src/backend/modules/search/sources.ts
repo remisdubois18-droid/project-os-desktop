@@ -148,6 +148,8 @@ export const SQL = {
     'FROM bookings_slots b JOIN bookings_things t ON t.id = b.thing_id LEFT JOIN projects p ON p.id = b.project_id ' +
     "WHERE b.label <> '' AND (b.project_id IS NULL OR p.id IS NOT NULL) AND IFNULL(p.id, '') = ? ORDER BY b.start_at, b.id",
   forms: "SELECT id, title, definition, updated_at FROM form_defs WHERE removed_at IS NULL AND IFNULL(project_id, '') = ? ORDER BY id",
+  /** Sondages (D-1499) : ni leurs réponses, ni leurs résultats. */
+  surveys: 'SELECT id, title, intro, questions, state, updated_at FROM survey_defs WHERE project_id = ? AND deleted_at IS NULL ORDER BY id',
   reminders:
     'SELECT r.id AS id, r.item_id AS item_id, r.note AS note, r.remind_at AS remind_at, r.days_before AS days_before, r.time_of_day AS time_of_day, r.updated_at AS updated_at, i.title AS item_title ' +
     "FROM personal_reminders r LEFT JOIN items i ON i.id = r.item_id AND i.deleted_at IS NULL WHERE r.note <> '' AND IFNULL(r.project_id, '') = ? AND (r.item_id IS NULL OR i.id IS NOT NULL) ORDER BY r.id",
@@ -172,6 +174,7 @@ export const SQL_CANDIDATES = {
   runsheets: SQL.runsheets.replace('ORDER BY', 'AND id IN (SELECT value FROM json_each(?)) ORDER BY'),
   bookings: SQL.bookings.replace('ORDER BY', 'AND b.id IN (SELECT value FROM json_each(?)) ORDER BY'),
   forms: SQL.forms.replace('ORDER BY', 'AND id IN (SELECT value FROM json_each(?)) ORDER BY'),
+  surveys: SQL.surveys.replace('ORDER BY', 'AND id IN (SELECT value FROM json_each(?)) ORDER BY'),
   reminders: SQL.reminders.replace('ORDER BY', 'AND r.id IN (SELECT value FROM json_each(?)) ORDER BY'),
   models: SQL.models.replace('ORDER BY', 'WHERE id IN (SELECT value FROM json_each(?)) ORDER BY'),
 } as const;

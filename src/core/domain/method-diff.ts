@@ -193,7 +193,8 @@ export function diffMethods(before: MethodDefinition, after: MethodDefinition): 
       if (x.category !== y.category) d.push('catégorie modifiée');
       if (x.description !== y.description) d.push('consigne modifiée');
       if (x.maxDays !== y.maxDays) d.push(`durée conseillée : ${x.maxDays ? plural(x.maxDays, 'jour', 'jours') : 'aucune'} → ${y.maxDays ? plural(y.maxDays, 'jour', 'jours') : 'aucune'}`);
-      const others = ({ at: _at, ...s }: typeof x) => ({ ...s, label: '', category: '', description: '', maxDays: 0 });
+      if (x.limitField !== y.limitField) d.push('limite de sa colonne, prise dans la fiche du projet, modifiée');
+      const others = ({ at: _at, limitField: _limit, ...s }: typeof x) => ({ ...s, label: '', category: '', description: '', maxDays: 0 });
       if (!same(others(x), others(y))) d.push('autres réglages modifiés');
       return d;
     }, `statuts de ${q(b.label)}`);

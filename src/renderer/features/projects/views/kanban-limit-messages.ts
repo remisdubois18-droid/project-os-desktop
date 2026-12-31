@@ -13,6 +13,9 @@ export const LIMIT_CREATE_FIRST = 'Créez d’abord une colonne';
 export const limitDialogTitle = (column: string): string => `Limite de cartes de la colonne « ${column} »`;
 export const LIMIT_FIELD = 'Nombre maximum de cartes (laissez vide pour ne pas limiter)';
 export const LIMIT_NOTE = 'Une limite n’empêche rien : elle vous prévient quand elle est atteinte ou dépassée.';
+/** Limite prise dans la fiche du projet (D-1497). */
+export const limitFromSheet = (field: string): string => `Cette limite vient de « ${field} », dans la fiche du projet. Un nombre écrit ici la remplace pour cette colonne.`;
+export const limitClearInSheet = (field: string): string => `Pour ne plus limiter cette colonne, videz « ${field} » dans la fiche du projet.`;
 export const LIMIT_SAVE = 'Enregistrer';
 export const LIMIT_REMOVE = 'Retirer la limite';
 export const LIMIT_CANCEL = 'Annuler';

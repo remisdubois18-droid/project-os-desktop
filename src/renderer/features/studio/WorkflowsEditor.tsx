@@ -349,10 +349,10 @@ function TransitionCard({
   );
 }
 
-/** Un statut qui clôt l'élément n'a plus de durée conseillée (D-632). */
+/** Un statut qui clôt l'élément n'a plus de durée conseillée (D-632) ni de limite : ce qui est fini ne compte pas. */
 function withCategory(s: WorkflowStateDef, category: StateCategory): WorkflowStateDef {
-  const { maxDays, ...rest } = s;
-  return { ...rest, category, ...(maxDays && category !== 'done' && category !== 'cancelled' ? { maxDays } : {}) };
+  const { maxDays, limitField, ...rest } = s;
+  return category === 'done' || category === 'cancelled' ? { ...rest, category } : { ...rest, category, ...(maxDays ? { maxDays } : {}), ...(limitField ? { limitField } : {}) };
 }
 
 /** À qui ce passage est réservé (D-631). */
@@ -597,7 +597,7 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
           Ajouter le statut
         </Button>
       </form>
-      <StateAdviceEditor workflow={workflow} idBase={[...base]} onChange={setWf} />
+      <StateAdviceEditor workflow={workflow} projectFields={def.projectFields} idBase={[...base]} onChange={setWf} />
       <p className="muted small">
         La catégorie est la seule signification connue du logiciel : « Terminé » et « Annulé » closent l’élément dans les vues et le tableau de bord.
       </p>

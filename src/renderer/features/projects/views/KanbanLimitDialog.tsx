@@ -8,7 +8,7 @@ import { limitProblem } from '../../../../core/domain/board-limits';
 import { call, toApiError } from '../../../api/client';
 import { Button, FormField, Modal } from '../../../components/ui';
 import './kanban-limit.css';
-import { CONFIRM_CANCEL, CONFIRM_PLACE, CONFIRM_TITLE, LIMIT_CANCEL, LIMIT_FIELD, LIMIT_NOTE, LIMIT_REMOVE, LIMIT_SAVE, alreadyContains, limitDialogTitle } from './kanban-limit-messages';
+import { CONFIRM_CANCEL, CONFIRM_PLACE, CONFIRM_TITLE, LIMIT_CANCEL, LIMIT_FIELD, LIMIT_NOTE, LIMIT_REMOVE, LIMIT_SAVE, alreadyContains, limitClearInSheet, limitDialogTitle, limitFromSheet } from './kanban-limit-messages';
 
 export interface KanbanLimitDialogProps {
   projectId: string;
@@ -19,6 +19,8 @@ export interface KanbanLimitDialogProps {
   label: string;
   /** Limite en place ; `null` : aucune. */
   current: number | null;
+  /** Champ de la fiche du projet d'où vient la limite en place (D-1497) ; absent : elle est écrite sur la colonne. */
+  from?: string | undefined;
   /** Cartes de la colonne (filtre ignoré). */
   cards: number;
   /** Cartes terminées de la colonne, qui ne comptent pas dans la limite (D3) : la phrase le dit quand il y en a. */
@@ -28,7 +30,7 @@ export interface KanbanLimitDialogProps {
   onState: (state: BoardState) => void;
 }
 
-export function KanbanLimitDialog({ projectId, viewKey, columnKey, label, current, cards, notCounted, onClose, onState }: KanbanLimitDialogProps) {
+export function KanbanLimitDialog({ projectId, viewKey, columnKey, label, current, from, cards, notCounted, onClose, onState }: KanbanLimitDialogProps) {
   const [value, setValue] = useState(current === null ? '' : String(current));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -43,7 +45,11 @@ export function KanbanLimitDialog({ projectId, viewKey, columnKey, label, curren
         setError(problem);
         return;
       }
+    } else if (from !== undefined) {
+      setError(limitClearInSheet(from));
+      return;
     }
+    if (from !== undefined && limit === current) return onClose();
     setBusy(true);
     setError('');
     try {
@@ -67,7 +73,7 @@ export function KanbanLimitDialog({ projectId, viewKey, columnKey, label, curren
       onClose={onClose}
       footer={
         <>
-          {current !== null && (
+          {current !== null && from === undefined && (
             <Button variant="danger" disabled={busy} data-testid="kanban-limit-remove" onClick={() => void save(null)}>
               {LIMIT_REMOVE}
             </Button>
@@ -84,6 +90,7 @@ export function KanbanLimitDialog({ projectId, viewKey, columnKey, label, curren
           <input id="kanban-limit-field" type="number" inputMode="numeric" min={1} max={999} step={1} value={value} autoComplete="off" onChange={(e) => setValue(e.target.value)} />
         </FormField>
         <p className="small muted">{LIMIT_NOTE}</p>
+        {from !== undefined && <p className="small">{limitFromSheet(from)}</p>}
         {note && (
           <p className="small" data-testid="kanban-limit-already">
             {note}

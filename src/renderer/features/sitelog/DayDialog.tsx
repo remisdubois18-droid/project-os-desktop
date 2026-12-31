@@ -5,7 +5,7 @@
 import { useId, useRef, useState } from 'react';
 import type { FieldValues, Item } from '../../../core/contracts/entities';
 import type { FieldDef, ObjectTypeDef } from '../../../core/contracts/method';
-import { CREW_COMPANY_CHARS, CREW_LINES_MAX, crewFrom, readCrew, companyKey, siteDayTitle, writeCrew, type CrewDraft, type SiteDay, type SitelogConfig, type SitelogField } from '../../../core/sitelog';
+import { CREW_COMPANY_CHARS, CREW_LINES_MAX, DAY_TO_COME, LOW_ABOVE_HIGH, crewFrom, readCrew, companyKey, siteDayTitle, writeCrew, type CrewDraft, type SiteDay, type SitelogConfig, type SitelogField } from '../../../core/sitelog';
 import { isIsoDate } from '../../../core/domain/dates';
 import { startValue } from '../../../core/domain/fields';
 import { MIN_DATE } from '../../../core/domain/workdays';
@@ -70,8 +70,8 @@ export function DayDialog({ projectId, type, config, item, date, days, companies
   const crewChanged = JSON.stringify(filled(rows)) !== JSON.stringify(first.rows);
   const otherChanged = [...WEATHER, ...TEXTS].some((key) => values[key] !== first.values[key]);
   const changed = crewChanged || otherChanged || day !== first.values.dateField;
-  const dateProblem = !isIsoDate(day) ? 'Indiquez la date.' : day < MIN_DATE ? 'Vérifiez l’année.' : day > today && day !== first.values.dateField ? 'Le journal note ce qui s’est passé : choisissez aujourd’hui ou un jour passé.' : already ? `Cette journée est déjà notée (${already.ref}).` : undefined;
-  const problem = wrong ? `${def(wrong)!.label} : écrivez un nombre.` : typeof low === 'number' && typeof high === 'number' && low > high ? 'La température la plus basse dépasse la plus haute.' : crewChanged ? crew.problem : null;
+  const dateProblem = !isIsoDate(day) ? 'Indiquez la date.' : day < MIN_DATE ? 'Vérifiez l’année.' : day > today && day !== first.values.dateField ? DAY_TO_COME : already ? `Cette journée est déjà notée (${already.ref}).` : undefined;
+  const problem = wrong ? `${def(wrong)!.label} : écrivez un nombre.` : typeof low === 'number' && typeof high === 'number' && low > high ? LOW_ABOVE_HIGH : crewChanged ? crew.problem : null;
   // La journée d'avant, pour ses entreprises : les nombres sont à compter de nouveau.
   const before = days.find((d) => d.date !== null && d.date < day && d.crew.length > 0);
 

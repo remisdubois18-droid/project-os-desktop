@@ -110,6 +110,8 @@ Vous partez avec une page à remplir sur place, même sans réseau, puis vous ra
 
 Une date plus ancienne que la visite où la réserve a été vue est signalée. Vous pouvez la garder.
 
+Vous pouvez aussi passer la réserve à **Levée** depuis sa fiche ou une liste : elle prend la date du jour. Si vous la reprenez, la date s’efface.
+
 Si votre méthode réserve ce geste à une personne, la fiche s’ouvre à la place de la fenêtre.
 
 ### Écrire le compte rendu d’une visite
@@ -147,7 +149,9 @@ Les photos s’ajoutent ensuite dans la fiche de la journée : cliquez sur sa da
 - **Montrer** choisit un mois. Les chiffres du haut suivent ce choix.
 - **Jours travaillés sans journal** montre les jours oubliés des 30 derniers jours, ou du mois choisi. Cliquez sur une date pour la noter.
 - **Modifier…** rouvre une journée. L’historique de sa fiche garde qui l’a changée.
-- **Suivre…**, à côté d’un incident, prépare un problème ou une action à son nom.
+- **Suivre…**, à côté d’un incident, prépare un problème ou une action à son nom. Vous pouvez ensuite changer ce nom : l’incident garde son lien
+  tant que la phrase de la description reste.
+- Une date à venir ou une température basse au-dessus de la haute, écrite dans la fiche d’une journée, porte **À vérifier**.
 - Une réception notée dans **Marchés et achats** à la même date s’affiche dans la colonne des livraisons.
 
 **Exporter…** écrit le journal en PDF ou en Excel, pour toutes les journées ou pour un mois.

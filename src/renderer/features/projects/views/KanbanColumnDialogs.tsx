@@ -68,6 +68,7 @@ export function KanbanColumnDialogs({ project, scope, open, show, work, sort, ge
           columnKey={limited.key}
           label={limited.label}
           current={limited.limit ?? null}
+          from={limited.limitFrom}
           cards={countedIn(limited)}
           notCounted={doneIn(limited)}
           onClose={() => show({ limitFor: null })}
