@@ -27,7 +27,7 @@ describe('prendre le total des articles', () => {
     expect(run({}, [{ quantite: 300, prix_unitaire: 1.234 }, { quantite: 1000, prix_unitaire: 0.085 }])).toEqual({ taken: { montant: 455.2 }, total: 455.2, read: 455.2 });
   });
   it('rien n’est proposé si un article n’a pas de prix ou de quantité, sans article, ou à zéro', () => {
-    const cases: FieldValues[][] = [[], [{ quantite: 2, prix_unitaire: 5 }, { quantite: 1 }], [{ prix_unitaire: 5 }], [{ quantite: 3, prix_unitaire: 0 }]];
+    const cases: FieldValues[][] = [[], [{ quantite: 2, prix_unitaire: 5 }, { quantite: 1 }], [{ quantite: 2, prix_unitaire: 5 }, { prix_unitaire: 5 }], [{ prix_unitaire: 5 }], [{ quantite: 3, prix_unitaire: 0 }]];
     for (const lines of cases) expect(run({}, lines).taken).toBeNull();
   });
   it('TVA gérée : le total s’écrit dans la saisie de la commande, sans centime d’arrondi en trop', () => {

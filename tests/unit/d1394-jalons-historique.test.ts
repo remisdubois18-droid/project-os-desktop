@@ -61,6 +61,11 @@ describe('dates d’un jalon relues dans l’historique', () => {
     expect(one(jalon('a', '2031-10-13', '2031-01-05'), lot)).toMatchObject({ slip: 0, reports: 0, changedOn: null });
   });
 
+  it('une même opération qui change la date deux fois sans revenir au départ compte', () => {
+    const lot = [change('a', '2031-02-02', '2031-10-13', '2031-12-01', { correlationId: 'lot' }), change('a', '2031-02-09', '2031-12-01', '2031-11-03', { correlationId: 'lot' })];
+    expect(one(jalon('a', '2031-11-03', '2031-01-05'), lot)).toMatchObject({ slip: 21, reports: 1, changedOn: '2031-02-02' });
+  });
+
   it('ni les jalons supprimés, ni les autres éléments ; une étape seulement si sa date a changé', () => {
     const phases = [{ key: 'cadrage', label: 'Cadrage', plannedEnd: '2031-05-10' }, { key: 'autre', label: 'Autre', plannedEnd: '2031-06-01' }] as PhaseState[];
     const plan = (day: string, before: string | null, after: string): TrendEvent => ({ seq: ++seq, at: at(day), action: 'milestone_planned', entityId: 'p', changes: [{ field: 'phases.cadrage.plannedEnd', before, after }], correlationId: null });

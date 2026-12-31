@@ -47,7 +47,7 @@ export const hasDates = (type: ObjectTypeDef | undefined): boolean => startKeyOf
 /** Période montrée de chaque élément : celle de ses sous-éléments s'il en a, comme dans le Gantt. */
 export function shownSpans(content: ProjectTemplateContent, def: MethodDefinition): Map<string, TemplateSpan> {
   const children = new Map<string, ProjectTemplateItem[]>();
-  for (const i of content.items) if (i.parent !== undefined) children.set(i.parent, [...(children.get(i.parent) ?? []), i]);
+  for (const i of content.items) if (i.parent !== undefined) pushTo(children, i.parent, i);
   const out = new Map<string, TemplateSpan>();
   const visit = (i: ProjectTemplateItem): TemplateSpan | null => {
     const below = (children.get(i.key) ?? []).flatMap((c) => visit(c) ?? []);
@@ -95,7 +95,7 @@ function movedBy(content: ProjectTemplateContent, key: string): Set<string> {
 /** Ce que déplace chaque début (`s`) et chaque fin (`e`). */
 function effects(content: ProjectTemplateContent): Map<string, string[]> {
   const next = new Map<string, string[]>();
-  const edge = (from: string, to: string): void => void next.set(from, [...(next.get(from) ?? []), to]);
+  const edge = (from: string, to: string): void => pushTo(next, from, to);
   for (const i of content.items) {
     edge(`s ${i.key}`, `e ${i.key}`);
     if (i.parent !== undefined) {

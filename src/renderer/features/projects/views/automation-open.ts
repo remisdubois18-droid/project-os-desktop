@@ -19,7 +19,7 @@ import { serializeEffects, type EffectCard } from '../../../../core/domain/autom
 import { findType } from '../../../../core/domain/method-model';
 import { isWorkday } from '../../../../core/domain/workdays';
 import { LENT_REASON, TEAM_RIGHT, assigneeOf, boardLabelIn, type ButtonContext } from './automation-run';
-import { refusalOf, runTemplateCard, type CopyCall } from './card-copy-run';
+import { refusalSaid, runTemplateCard, type CopyCall } from './card-copy-run';
 import { leftFieldNames } from './kanban-template-messages';
 import { BLOCK_LENT, BLOCK_PAUSED, BLOCK_READ_ONLY, cardNotMade, REPEAT_NA_CHANGED, REPEAT_NA_COLUMN, REPEAT_NA_MODEL, unreadDaysCard } from './automation-repeat-messages';
 
@@ -67,11 +67,6 @@ export interface OpenResult {
   /** Confirmation de prêt retirée, ou refus d'une écriture de garde : l'ouverture s'arrête au premier refus au lieu de le répéter. */
   stopped: boolean;
 }
-
-const errOf = (e: unknown): { message: string; reason: string | null; code: string | null } => {
-  const err = e as { code?: unknown; details?: { reason?: unknown } | null };
-  return { message: refusalOf(e), reason: typeof err?.details?.reason === 'string' ? err.details.reason : null, code: typeof err?.code === 'string' ? err.code : null };
-};
 
 const emptyResult = (): OpenResult => ({ created: [], missed: [], notApplicable: [], over: 0, failures: [], stopped: false });
 
@@ -171,7 +166,7 @@ async function createOccurrence(
   try {
     run = (await call('automation.beginRun', { projectId: ctx.projectId, sourceKind: 'repeat', sourceId: p.repeat.id, occurrenceOn: date, today: a.today, station: a.station })) as RunRecord;
   } catch (e) {
-    const f = errOf(e);
+    const f = refusalSaid(e);
     // Une date déjà faite (par ce poste, ou par un autre qui a envoyé sa ligne) n'est ni une erreur ni une seconde carte : rien à dire.
     if (f.code !== 'CONFLICT') fail(f.message, f.reason);
     return null;
@@ -202,7 +197,7 @@ async function createOccurrence(
         due = out.due;
         dueDays = { origin: out.origin, nonWorkday: out.nonWorkday };
       } catch (e) {
-        const f = errOf(e);
+        const f = refusalSaid(e);
         problems.push(f.message);
         if (f.reason === LENT_REASON) fail(f.message, f.reason);
       }
@@ -213,7 +208,7 @@ async function createOccurrence(
   try {
     finished = (await call('automation.finishRun', { projectId: ctx.projectId, runId: run.id, status, effects: serializeEffects({ cards: card ? [card] : [] }) })) as RunRecord;
   } catch (e) {
-    const f = errOf(e);
+    const f = refusalSaid(e);
     fail(f.message, f.reason);
   }
   if (!item) {

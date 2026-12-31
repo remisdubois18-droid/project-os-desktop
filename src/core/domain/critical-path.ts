@@ -30,6 +30,7 @@ import { dependencyGap, effectiveTiming, lastWorkdayAtOrBefore, linkCalendar, pr
 import { heldDate, type TaskConstraint } from './task-constraint';
 import { workdayGap } from './workday-spans';
 import { MAX_DATE, MIN_DATE, countWorkdays, type WorkCalendar } from './workdays';
+import { pushTo } from './grouping';
 
 export interface CriticalPathTask {
   id: string;
@@ -234,7 +235,7 @@ export function criticalPath(a: CriticalPathInput): CriticalPathResult {
     candidate.push({ pred: link.pred, succ: link.succ, ...timing, ...(link.inherited ? { inherited: true } : {}) });
   }
   const succAll = new Map<string, string[]>();
-  for (const e of candidate) succAll.set(e.pred, [...(succAll.get(e.pred) ?? []), e.succ]);
+  for (const e of candidate) pushTo(succAll, e.pred, e.succ);
   const inCycle = cycleMembers(order, succAll);
   for (const id of order) if (inCycle.has(id)) excludedTasks.push({ id, reason: 'cycle' });
   for (const e of candidate) {
@@ -256,7 +257,7 @@ export function criticalPath(a: CriticalPathInput): CriticalPathResult {
   const out = new Map<string, Edge[]>();
   const indeg = new Map<string, number>(ids.map((id) => [id, 0]));
   for (const e of edges) {
-    out.set(e.pred, [...(out.get(e.pred) ?? []), e]);
+    pushTo(out, e.pred, e);
     indeg.set(e.succ, indeg.get(e.succ)! + 1);
   }
   const queue = ids.filter((id) => indeg.get(id) === 0);

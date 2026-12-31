@@ -26,6 +26,7 @@ import { LENT_REASON, type ButtonContext } from './automation-run';
 import { undoRun, type UndoResult } from './automation-undo';
 import { planCopyPlacements, runCardCopy, type CopyCall, type CopyResult } from './card-copy-run';
 import { dueSkipped, DUE_NO_DATE, DUE_NOT_ON_BOARD, DUE_UNDO_NEWER } from './automation-due-messages';
+import { saidBy } from './run-failure';
 
 export type DueCall = CopyCall;
 
@@ -54,11 +55,6 @@ export interface DueRunResult {
   failures: DueFailure[];
   effects: RunEffects;
 }
-
-const errOf = (e: unknown): { message: string; reason: string | null } => {
-  const err = e as { message?: unknown; details?: { reason?: unknown } | null };
-  return { message: typeof err?.message === 'string' ? err.message : 'Échec inattendu.', reason: typeof err?.details?.reason === 'string' ? err.details.reason : null };
-};
 
 const empty = (refusal: string | null): DueRunResult => ({ started: false, refusal, run: null, status: null, next: null, nextDue: null, skipped: 0, archived: false, failures: [], effects: { cards: [] } });
 
@@ -125,7 +121,7 @@ export async function runDueRepeat(call: DueCall, a: DueArgs): Promise<DueRunRes
   try {
     run = (await call('automation.beginRun', { projectId: ctx.projectId, sourceKind: 'due', sourceId: a.series, cardId: item.id, occurrenceOn: oldDue, today: a.today, station: a.station })) as StartedRun;
   } catch (e) {
-    const f = errOf(e);
+    const f = saidBy(e);
     return { ...empty(f.message), failures: [{ stage: 'begin', message: f.message, reason: f.reason }] };
   }
   result.started = true;
@@ -157,7 +153,7 @@ export async function runDueRepeat(call: DueCall, a: DueArgs): Promise<DueRunRes
     );
     placement = plans.byOriginal.get(item.id) ?? null;
   } catch (e) {
-    const f = errOf(e);
+    const f = saidBy(e);
     result.failures.push({ stage: 'place', message: f.message, reason: f.reason });
   }
   if (run.returned) result.reused = true;
@@ -170,7 +166,7 @@ export async function runDueRepeat(call: DueCall, a: DueArgs): Promise<DueRunRes
       const why = await repeatShare(call, ctx.def, item, copy.item);
       if (why) result.failures.push({ stage: 'copy', message: why, reason: null });
     } catch (e) {
-      const f = errOf(e);
+      const f = saidBy(e);
       result.failures.push({ stage: 'copy', message: f.message, reason: f.reason });
     }
   }
@@ -188,7 +184,7 @@ export async function runDueRepeat(call: DueCall, a: DueArgs): Promise<DueRunRes
       result.archived = true;
       cards.push({ id: item.id, changes: [{ kind: 'archive', before: false, after: true }] });
     } catch (e) {
-      const f = errOf(e);
+      const f = saidBy(e);
       result.failures.push({ stage: 'archive', message: f.message, reason: f.reason });
     }
   }
@@ -206,7 +202,7 @@ export async function runDueRepeat(call: DueCall, a: DueArgs): Promise<DueRunRes
       ...(copy.item ? { nextCard: copy.item.id } : {}),
     })) as RunRecord;
   } catch (e) {
-    const f = errOf(e);
+    const f = saidBy(e);
     result.failures.push({ stage: 'finish', message: f.message, reason: f.reason });
     result.status = null;
   }

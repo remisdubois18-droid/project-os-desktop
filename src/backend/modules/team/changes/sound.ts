@@ -5,6 +5,7 @@
 import { spanProblem } from '../../../../core/bookings';
 import { isBaselineSnapshot } from '../../../../core/domain/baselines';
 import { validateMethodDefinition } from '../../../../core/domain/method-validation';
+import { pushTo } from '../../../../core/domain/grouping';
 import { parseFormDefinition } from '../../../../core/forms';
 import { validateQuestionnaire } from '../../../../core/surveys';
 import { checksumOf } from '../../../util/hash';
@@ -114,7 +115,7 @@ export function withoutUnreadable(table: ExchangedTable, writes: readonly Write[
     const by = new Map<string, Write['cells'][number][]>();
     for (const c of w.cells) {
       const id = table.together.get(c.column)?.join() ?? c.column;
-      by.set(id, [...(by.get(id) ?? []), c]);
+      pushTo(by, id, c);
     }
     return [...by.values()].map((cells) => ({ ...w, cells }));
   };

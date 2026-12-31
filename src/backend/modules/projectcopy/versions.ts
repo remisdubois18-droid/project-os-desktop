@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { isProjectVersionName, PROJECT_VERSION_SUFFIX, type ProjectCopyState } from '../../../core/contracts/project-copy';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
+import { pushTo } from '../../../core/domain/grouping';
 import type { Db } from '../../db/sqlite';
 import { existsSync } from '../../util/fs';
 import { ASIDE_TABLE, FILES_ASIDE_TABLE } from '../../workspace/aside-events';
@@ -680,7 +681,7 @@ export async function withdrawFormerVersions(s: WorkspaceSession, access: Folder
     const { mine, folderId, keyId } = await ownedVersion(dir, name, target);
     // Illisible ou pas encore entier : on ne sait pas quelle clé l'ouvre.
     if (folderId === null) unknown ||= mine;
-    else if (mine && folderId !== target.folder_id) former.set(folderId, [...(former.get(folderId) ?? []), { name, keyId }]);
+    else if (mine && folderId !== target.folder_id) pushTo(former, folderId, { name, keyId });
   }
   const contents = keptContentsOf(s.db);
   const wanted = wantedOf(s.db, target.project_id);

@@ -3,6 +3,7 @@
  * dans les envois acceptés de l'équipe, signés de leur auteur : rien de plus ne s'échange, et personne n'y écrit au nom d'un autre.
  */
 import type { TeamCell, TeamValue } from '../contracts/team';
+import { pushTo } from '../domain/grouping';
 
 /** Inscrit par le module `team`. */
 export const TEAM_HISTORY_SERVICE = 'team.history';
@@ -149,7 +150,7 @@ export function sharedHistory(writes: readonly TeamWrite[], local: readonly Loca
     return text === null ? [] : [{ id: `${s.write.gesture} ${i}`, entityId, at, by, mine, text, ...(late ? { late: true as const } : {}), place }];
   });
   const own = new Map<string, number[]>();
-  for (const w of writes) if (w.mine) own.set(w.id, [...(own.get(w.id) ?? []), Date.parse(w.at)]);
+  for (const w of writes) if (w.mine) pushTo(own, w.id, Date.parse(w.at));
   const alone = local.filter((l) => !own.get(l.entityId)?.some((at) => Math.abs(at - Date.parse(l.at)) <= SAME_GESTURE_MS)).map((l) => ({ ...l, mine: false, place: Date.parse(l.at) }));
   const all = [...lines, ...alone].map(({ place, ...line }, i) => ({ line, place, i })).sort((a, b) => b.place - a.place || b.i - a.i).map((x) => x.line);
   return { lines: all.slice(0, HISTORY_SHOWN_MAX), more: all.length > HISTORY_SHOWN_MAX };

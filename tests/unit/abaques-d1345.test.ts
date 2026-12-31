@@ -78,7 +78,7 @@ describe('saisie de la grille', () => {
     const big: Abacus = { ...abacus, loads: [[12_345.5, 1], [1, 1]] };
     expect(readDraft(draftOf(big))).toEqual({ ok: true, abacus: big });
   });
-  it.each([['1,5', 1.5], ['1.5', 1.5], [' 12 ', 12], ['', null], ['0', undefined], ['-1', undefined], ['1e3', undefined], ['un', undefined], ['1,234', undefined], ['100001', undefined]])('« %s » se lit %s', (text, read) => {
+  it.each([['1,5', 1.5], ['1.5', 1.5], [' 12 ', 12], ['', null], ['0', undefined], ['-1', undefined], ['1e3', undefined], ['un', undefined], ['1,234', undefined], ['100000', 100_000], ['100001', undefined]])('« %s » se lit %s', (text, read) => {
     expect(readLoad(text)).toBe(read);
   });
   it('dit quelle case ou quel nom corriger', () => {

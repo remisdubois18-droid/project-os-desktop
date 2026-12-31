@@ -27,6 +27,7 @@ import { barSpan, shiftTree } from '../domain/parent-links';
 import { schedulingOf } from '../domain/task-constraint';
 import { planSuccessorShift, SHIFT_MAX, type KeptReason, type ShiftLink, type ShiftTask } from '../domain/successor-shift';
 import type { WorkCalendar } from '../domain/workdays';
+import { pushTo } from '../domain/grouping';
 import { formatAmount, roundAmount } from '../finance';
 import { REPLACEMENT_END_LABEL, timedTaskOf } from './dependencies';
 import { SCENARIO_UNKNOWN_ITEM, projectEnd, workloadPersonOf, writeSpan } from './workload-scenario';
@@ -247,7 +248,7 @@ export function simulateDependencySlip(input: SlipInput): SlipResult {
   const after = new Map<string, TimedTask>([[startItem.id, startAfter]]);
   const moves = new Map<string, SlipMove[]>();
   const kept = new Map<string, SlipKept[]>();
-  const addMove = (projectId: string, m: SlipMove) => moves.set(projectId, [...(moves.get(projectId) ?? []), m]);
+  const addMove = (projectId: string, m: SlipMove) => pushTo(moves, projectId, m);
   const addKept = (projectId: string, k: SlipKept) => {
     const list = kept.get(projectId) ?? [];
     if (!list.some((x) => x.itemId === k.itemId)) list.push(k);

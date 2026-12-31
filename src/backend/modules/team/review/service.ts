@@ -27,6 +27,7 @@ import { NO_TIMESHEETS_NOTE, TIME_ENTRIES_MAX, TIMESHEETS_NOTE_SERVICE, type Tim
 import { formatAmount, roundAmount } from '../../../../core/finance/format';
 import { formatDateFr } from '../../../../core/domain/dates';
 import { STRICT_ROLE_NOTE, strictRoles } from '../../../../core/domain/decider-who';
+import { pushTo } from '../../../../core/domain/grouping';
 import { decisionPlace } from '../../../../core/quality/reserve-follow';
 import { dbStamp, quoteIdent as q } from '../../../db/sqlite';
 import { sha256 } from '../../../util/hash';
@@ -227,7 +228,7 @@ export class TeamReview {
     for (const c of this.s.db.all<ConflictLine>("SELECT scope, tbl, key, cell, shown, others FROM team_conflicts WHERE cell <> '' ORDER BY scope, tbl, key, cell")) {
       if (!scopes.has(c.scope)) continue;
       const id = idOf(['cell', c.scope, c.tbl, c.key, this.groupOf(this.table(c.tbl), c.cell)[0]!]);
-      groups.set(id, [...(groups.get(id) ?? []), c]);
+      pushTo(groups, id, c);
     }
     const settling = new Set<string>();
     const all = [...groups.values()];

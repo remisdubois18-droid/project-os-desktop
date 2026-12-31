@@ -25,6 +25,7 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { projectWriteRefusal } from '../../../core/domain/project-trash';
 import { findType, stateCategory } from '../../../core/domain/method-model';
 import { normalizeName } from '../../../core/domain/workcal-resolve';
+import { pushTo } from '../../../core/domain/grouping';
 import { formatAmount, resolveFinanceConfig, roundAmount } from '../../../core/finance';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, keeperOf, personResolver, type PeopleDirectory, type PeopleDirectorySource } from '../../../core/people';
 import { NO_TEAM_PEOPLE, TEAM_PEOPLE_SERVICE, type TeamPeople } from '../../../core/people/team';
@@ -184,7 +185,7 @@ export class ResourcesService {
   private partsOf(projectId: string, resolve: (id: string) => string | null): Map<string, { personId: string | null; percent: number }[]> {
     const byItem = new Map<string, StoredPart[]>();
     for (const r of this.s.db.all<AssignmentRow>('SELECT project_id, item_id, person_id, percent FROM resources_assignments WHERE project_id = ? ORDER BY item_id, percent DESC, person_id', projectId)) {
-      byItem.set(r.item_id, [...(byItem.get(r.item_id) ?? []), { personId: r.person_id, percent: r.percent }]);
+      pushTo(byItem, r.item_id, { personId: r.person_id, percent: r.percent });
     }
     return new Map([...byItem].map(([itemId, parts]) => [itemId, resolveParts(parts, resolve)]));
   }
@@ -453,7 +454,7 @@ export class ResourcesService {
     const sources = new Map<string, string[]>();
     for (const r of db.all<{ person_id: string }>('SELECT person_id FROM resources_rates')) {
       const kept = resolve(r.person_id);
-      if (kept !== null) sources.set(kept, [...(sources.get(kept) ?? []), r.person_id]);
+      if (kept !== null) pushTo(sources, kept, r.person_id);
     }
     for (const [kept, ids] of sources) if (ids.length === 1 && ids[0] !== kept) db.run('UPDATE resources_rates SET person_id = ? WHERE person_id = ?', kept, ids[0]!);
     for (const c of db.all<CapacityRow>('SELECT * FROM resources_capacities ORDER BY person_id, unit, period')) {

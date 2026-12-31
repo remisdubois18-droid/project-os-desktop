@@ -19,6 +19,7 @@ import { applyFormulas } from '../../../core/domain/expressions';
 import { applyFieldPatch, missingRequired, type ItemNames } from '../../../core/domain/fields';
 import { dependentIssues } from '../../../core/domain/field-rules';
 import { evaluateRules } from '../../../core/domain/rules';
+import { pushTo } from '../../../core/domain/grouping';
 import { ApiError, toApiError } from '../../api/client';
 import { citedFields } from './item-issues';
 import { conflictOf, fieldKeyOf, inConflict, keyLabel, normalValue, sameValue, savedValue, type EditConflict, type ItemContent, type ItemKey } from './item-merge';
@@ -593,7 +594,7 @@ export class ItemAutosave {
       return;
     }
     const own = new Map<ItemKey, Issue[]>();
-    for (const issue of error.issues) for (const key of culprits(type, issue, sent.keys())) own.set(key, [...(own.get(key) ?? []), issue]);
+    for (const issue of error.issues) for (const key of culprits(type, issue, sent.keys())) pushTo(own, key, issue);
     for (const [key, value] of sent) {
       const d = this.drafts.get(key);
       if (!d || d.value !== value) continue;

@@ -24,6 +24,7 @@ import { pushTo } from '../../../../core/domain/grouping';
 import { isLinkField, linkedIds, mapLinked } from '../../../../core/domain/link-fields';
 import { compareItemsByRank } from '../../../../core/domain/rank';
 import { hasScheduling, schedulingOf, type TaskScheduling } from '../../../../core/domain/task-constraint';
+import { saidBy, type SaidFailure } from './run-failure';
 
 /** Appel d'une méthode de l'API (le `call` du renderer, ou celui d'un poste d'essai). */
 export type CopyCall = (method: string, params: unknown) => Promise<unknown>;
@@ -99,15 +100,10 @@ export function refusalOf(e: unknown): string {
   return refusalText({ message: typeof err?.message === 'string' ? err.message : 'Échec inattendu.', issues });
 }
 
-function failureOf(stage: CopyStage, e: unknown): CopyFailure {
-  const err = e as { code?: unknown; details?: { reason?: unknown } | null };
-  return {
-    stage,
-    message: refusalOf(e),
-    code: typeof err?.code === 'string' ? err.code : null,
-    reason: typeof err?.details?.reason === 'string' ? err.details.reason : null,
-  };
-}
+/** Même lecture, avec toutes les raisons dans le message. */
+export const refusalSaid = (e: unknown): SaidFailure => ({ ...saidBy(e), message: refusalOf(e) });
+
+const failureOf = (stage: CopyStage, e: unknown): CopyFailure => ({ stage, ...refusalSaid(e) });
 
 /** Lit les noms (et identifiants) d'étiquettes et les textes de cases de la carte. */
 export async function readCopySource(call: CopyCall, item: Item, type: ObjectTypeDef): Promise<{ labels: { id: string; name: string }[]; entries: string[]; lists: CopyList[] }> {

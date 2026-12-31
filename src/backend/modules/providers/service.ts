@@ -29,6 +29,7 @@ import { retentionNotice } from '../../../core/providers/retention';
 import { ONLINE_FORBIDDEN, READING_FORBIDDEN, sentSoundName } from '../../../core/providers/project-rules';
 import { assertRulesUnchanged, isOnlineForbidden, rulesInForce } from './project-rules';
 import { PreviewMemory } from './preview-memory';
+import { insertRun, listRuns, readRun } from './run-store';
 import { citedOnOriginal, maskIfOutside, withoutUnknownLabels, type AnonymizeCall, type MaskedForSend } from './anonymize';
 import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from '../core/errors';
@@ -51,7 +52,7 @@ import { lastVerification, runVerification, verifiedProviders } from './verifica
 import { CHATGPT_CONNECTION_LABEL, CHATGPT_HOST_SLOT, CHATGPT_NOT_CONNECTED, CHATGPT_PROVIDER_ID, CHATGPT_RECONNECT, ChatGptAccounts, chatGptEndpoints, chatGptSecretsOf, readChatGptRecord } from './chatgpt-account';
 import { claudeCodeStatus, runClaudeCode } from './claude-code-runner';
 import { CLAUDE_CODE_CONNECTION_LABEL, CLAUDE_CODE_MODELS, CLAUDE_CODE_PROVIDER_ID, CLAUDE_CODE_TIMEOUT_SECONDS, claudeCodeAuthLabel } from '../../../core/providers/claude-code';
-import { assertPlaceAgreed, type AssistantInput, CAPABILITY_SOURCE_LABELS, CONSENT_LOST, type ConfigRow, type FailedRunBase, type FailedRunRecord, type LedgerRunRow, PROVIDER_ENTITY, PROVIDER_RUN_ENTITY, type Prepared, RUN_TASKS, type RunLedger, type RunRow, TEST_PROMPT, type TestRow, addUsage, catalogEntry, costsOf, mergeModels, scopeOf } from './service-support';
+import { assertPlaceAgreed, type AssistantInput, CAPABILITY_SOURCE_LABELS, CONSENT_LOST, type ConfigRow, type FailedRunBase, type FailedRunRecord, PROVIDER_ENTITY, PROVIDER_RUN_ENTITY, type Prepared, RUN_TASKS, type RunLedger, TEST_PROMPT, type TestRow, addUsage, catalogEntry, costsOf, mergeModels, scopeOf } from './service-support';
 
 const secretKey = (id: string) => `providers/${id}`;
 /** Envoi sans aperçu fait, ou avec un aperçu déjà utilisé ou expiré (D-344). */
@@ -1060,7 +1061,7 @@ export class ProviderService {
     // Écriture extraite dans `recordFailedRun` (registre des envois, tranche T0), partagée avec le moteur des questions.
     const fail = (raw: AssistantError, warnings: string[] = []) => {
       const { shown } = this.recordFailedRun({ ...base, labels: { assistant: preview.assistant.label, config: preview.config.label } }, raw, warnings);
-      return { run: { ...this.getRun(runId), error: shown }, proposals: [] };
+      return { run: { ...readRun(this.s.db, runId), error: shown }, proposals: [] };
     };
     // Échec d'écriture des propositions ou des brouillons : le détail peut citer des valeurs de la réponse de
     // l'assistant (tirées du texte envoyé) ; seul le code d'erreur est gardé, le détail est rendu à l'appelant.
@@ -1187,7 +1188,7 @@ export class ProviderService {
         };
         if (refused && refused === pointed.length) both('Aucune proposition n’a pu être créée.');
         if (!pointed.length) both('L’assistant n’a proposé aucune action.');
-        this.insertRun({ ...base, at: this.s.now(), outcome: 'proposed', error: null, error_kind: null, proposal_ids: JSON.stringify(proposals.map((x) => x.id)), warnings: JSON.stringify(keptWarnings) });
+        insertRun(this.s.db, { ...base, at: this.s.now(), outcome: 'proposed', error: null, error_kind: null, proposal_ids: JSON.stringify(proposals.map((x) => x.id)), warnings: JSON.stringify(keptWarnings) });
         this.s.record({
           projectId: p.projectId,
           entityKind: PROVIDER_RUN_ENTITY,
@@ -1205,7 +1206,7 @@ export class ProviderService {
       return fail(notSaved(e, 'Les propositions n’ont pas pu être enregistrées', 'Aucune proposition créée.'));
     }
     // Réponse de l'appel seulement (rien n'est stocké) : avertissements complets, avec titres et détails.
-    return { run: { ...this.getRun(runId), warnings }, proposals };
+    return { run: { ...readRun(this.s.db, runId), warnings }, proposals };
   }
 
   /* ------------------------------------------------------------------------------- Transcription */
@@ -1345,30 +1346,6 @@ export class ProviderService {
 
   /* ------------------------------------------------------------------- Registre des envois (RunLedger) */
 
-  private insertRun(r: LedgerRunRow): void {
-    this.s.db.run(
-      `INSERT INTO provider_runs (id, config_id, project_id, assistant, task, at, by_name, destination, model, sent_chars, sent_sha256, outcome, error, error_kind, proposal_ids, warnings, usage)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      r.id,
-      r.config_id,
-      r.project_id,
-      r.assistant,
-      r.task,
-      r.at,
-      r.by_name,
-      r.destination,
-      r.model,
-      r.sent_chars,
-      r.sent_sha256,
-      r.outcome,
-      r.error,
-      r.error_kind,
-      r.proposal_ids,
-      r.warnings,
-      r.usage,
-    );
-  }
-
   /**
    * Trace d'échec (extraite de la fermeture `fail` de `run()`, comportement inchangé) : la trace (`provider_runs`) et
    * l'historique ne reçoivent que le texte gardé (`kept`), sans message du fournisseur, qui peut recopier une partie du
@@ -1380,7 +1357,7 @@ export class ProviderService {
     const kept = this.#scrub(row.config_id, raw.kept);
     const shown = this.#scrub(row.config_id, raw.message);
     this.s.tx(() => {
-      this.insertRun({ ...row, at: this.s.now(), outcome: 'failed', error: kept, error_kind: raw.kind, proposal_ids: '[]', warnings: JSON.stringify(warnings) });
+      insertRun(this.s.db, { ...row, at: this.s.now(), outcome: 'failed', error: kept, error_kind: raw.kind, proposal_ids: '[]', warnings: JSON.stringify(warnings) });
       this.s.record({
         projectId: row.project_id,
         entityKind: PROVIDER_RUN_ENTITY,
@@ -1449,49 +1426,13 @@ export class ProviderService {
         return !!now && now.enabled === 1 && !now.archived_at && now.base_url === conn.baseUrl && now.model === conn.model;
       },
       scrub: (configId, text) => this.#scrub(configId, text),
-      insertRun: (row) => this.insertRun(row),
+      insertRun: (row) => insertRun(this.s.db, row),
       recordFailedRun: (base, raw, warnings) => this.recordFailedRun(base, raw, warnings),
     };
   }
 
-  private toRun(r: RunRow): AssistantRun {
-    const label = this.s.db.get<{ label: string }>('SELECT label FROM provider_configs WHERE id = ?', r.config_id)?.label ?? r.config_id;
-    return {
-      id: r.id,
-      configId: r.config_id,
-      configLabel: label,
-      projectId: r.project_id,
-      assistant: r.assistant as AssistantKind,
-      at: r.at,
-      by: r.by_name,
-      destination: r.destination,
-      model: r.model,
-      sentChars: Number(r.sent_chars),
-      outcome: r.outcome,
-      error: r.error,
-      errorKind: (r.error_kind as AssistantErrorKind | null) ?? null,
-      proposalIds: parseJson(r.proposal_ids, []),
-      warnings: parseJson(r.warnings, []),
-      usage: parseJson(r.usage ?? 'null', null),
-    };
-  }
-
-  private getRun(id: string): AssistantRun {
-    return this.toRun(this.s.db.get<RunRow>('SELECT * FROM provider_runs WHERE id = ?', id)!);
-  }
-
   runs(p: { projectId?: string | undefined; configId?: string | undefined } = {}): AssistantRun[] {
     if (p.projectId) this.s.projects.get(p.projectId);
-    return this.s.db
-      .all<RunRow>(
-        // Envois de `providers.run` seulement : les demandes de `providers.ask` (tâche non nulle) n'y figurent jamais
-        // (elles sont listées par `providers.askRuns`, sans contenu).
-        'SELECT * FROM provider_runs WHERE task IS NULL AND (? IS NULL OR project_id = ?) AND (? IS NULL OR config_id = ?) ORDER BY at DESC, rowid DESC',
-        p.projectId ?? null,
-        p.projectId ?? null,
-        p.configId ?? null,
-        p.configId ?? null,
-      )
-      .map((r) => this.toRun(r));
+    return listRuns(this.s.db, p);
   }
 }

@@ -9,6 +9,7 @@ import type { GestureArgs, GestureName, GestureResult } from '../../shared/gestu
 import type { ProjectFilesDir } from '../../workspace/project-folders';
 import { freeName, isVariant, nameKey } from './names';
 import type { TrackedFile } from './tracked';
+import { pushTo } from '../../../core/domain/grouping';
 
 export interface BoundFile {
   rel: string;
@@ -52,7 +53,7 @@ export async function bindFiles(ask: Ask, folder: string, files: readonly Tracke
     }
     const left = () => mine.filter((f) => !names.has(f.rel));
     const groups = new Map<string, TrackedFile[]>();
-    for (const f of left()) groups.set(nameKey(f.wanted), [...(groups.get(nameKey(f.wanted)) ?? []), f]);
+    for (const f of left()) pushTo(groups, nameKey(f.wanted), f);
     for (const group of groups.values()) {
       const variants = () => [...free.values()].filter((n) => isVariant(n, group[0]!.wanted));
       // Un seul document de ce nom, un seul fichier : c'est lui, même s'il a été modifié depuis.

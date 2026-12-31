@@ -6,6 +6,7 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ArchivedDraft, MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
 import { compareSemver } from '../../../core/domain/semver';
+import { pushTo } from '../../../core/domain/grouping';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, formatDateTime, Spinner } from '../../components/ui';
@@ -257,7 +258,7 @@ export function StudioPage() {
 
   const groups = useMemo(() => {
     const byKey = new Map<string, MethodVersionSummary[]>();
-    for (const m of methods.data ?? []) byKey.set(m.key, [...(byKey.get(m.key) ?? []), m]);
+    for (const m of methods.data ?? []) pushTo(byKey, m.key, m);
     return [...byKey.values()]
       .map((versions) => versions.sort((a, b) => compareSemver(b.version, a.version)))
       .sort((a, b) => ORIGIN_ORDER[a[0]!.origin] - ORIGIN_ORDER[b[0]!.origin] || a[0]!.name.localeCompare(b[0]!.name, 'fr'));

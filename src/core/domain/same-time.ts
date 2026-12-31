@@ -63,8 +63,19 @@ function namesIn(text: string): { name: string; rank: number; alone: boolean; fu
  * Une même personne dans les deux champs. Après une virgule vient un autre nom ou un service (« Alix Noir, Service Achats ») : le même
  * morceau n'y compte que s'il est en tête d'un des deux champs. Un mot seul en tête des deux (« Noir, Alix » et « Noir, Bruno ») ne suffit pas.
  */
-export function sharePerson(a: string, b: string): boolean {
-  if (foldText(a) === foldText(b)) return true;
-  const other = namesIn(b);
-  return namesIn(a).some((x) => other.some((y) => x.name === y.name && (x.rank === 0 || y.rank === 0) && ((x.full && y.full) || x.alone || y.alone || x.rank !== y.rank)));
+export const sharePerson = (a: string, b: string): boolean => personSharer()(a, b);
+
+/** `sharePerson` pour comparer beaucoup de champs entre eux : chacun ne se lit qu'une fois (D-1447). Ce qui est lu part avec la fonction rendue. */
+export function personSharer(): (a: string, b: string) => boolean {
+  const known = new Map<string, { whole: string; names: ReturnType<typeof namesIn> }>();
+  const read = (text: string) => {
+    let one = known.get(text);
+    if (!one) known.set(text, (one = { whole: foldText(text), names: namesIn(text) }));
+    return one;
+  };
+  return (a, b) => {
+    const [one, two] = [read(a), read(b)];
+    if (one.whole === two.whole) return true;
+    return one.names.some((x) => two.names.some((y) => x.name === y.name && (x.rank === 0 || y.rank === 0) && ((x.full && y.full) || x.alone || y.alone || x.rank !== y.rank)));
+  };
 }
