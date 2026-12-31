@@ -375,7 +375,8 @@ test('recette de l’équipe sur deux Windows séparés', async () => {
       }).toPass({ timeout: MINUTE });
       page.setDefaultTimeout(30_000);
       const motDePasse = page.locator('input[type="password"]').first();
-      const verrouille = await motDePasse.isVisible();
+      // Un verrouillage que la veille n'a pas laissé finir est repris au réveil, à la surveillance suivante (15 s) : le laisser venir.
+      const verrouille = A_BLANC ? await motDePasse.isVisible() : await motDePasse.waitFor({ timeout: MINUTE }).then(() => true, () => false);
       if (verrouille) {
         await motDePasse.fill(MOT_DE_PASSE);
         await motDePasse.press('Enter');
