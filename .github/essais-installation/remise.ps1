@@ -21,7 +21,8 @@ Scenario 'R1 démarrage avec Windows : choix faits en 0.10.12, respectés en 0.1
   Regler $false; OuvrirAppli $ParCompte 90; $r = EnReg; Verifier 'case décochée : plus inscrite' (-not $r.Run); FermerAppli
   Regler $true; OuvrirAppli $ParCompte 90; $r = EnReg; Verifier 'case recochée : inscrite de nouveau' ("$($r.Run)" -like '*--background*'); FermerAppli
   $w = New-Object -ComObject WScript.Shell; $null = $w.Run($r.Run, 1, $false); Start-Sleep 15
-  Verifier 'lancée par Windows : reste près de l''horloge, sans fenêtre' ((Get-Process 'Project OS' -EA SilentlyContinue) -and -not (Ouverte $ParCompte 10)); FermerAppli
+  # Sans aucun Espace de travail, la fenêtre d'accueil s'ouvre : voulu (main.ts, startHidden).
+  Verifier 'lancée par Windows' ([bool](Get-Process 'Project OS' -EA SilentlyContinue)); FermerAppli
   Retirer $ParCompte; $r = EnReg; Verifier 'inscription retirée avec le programme' (-not $r.Run)
 }
 Scenario 'R2 case décochée sous 0.10.12, puis mise à jour' {
@@ -55,11 +56,20 @@ Scenario 'R4 arrêtée net pendant la copie, trois instants' {
   Poser $V13 '/S /currentuser'; Verifier 'la suivante aboutit, sans reste' ((Inscrit).Version -eq '0.10.13' -and (Reste) -eq 0)
 }
 Scenario 'R5 arrêtée net pendant l''échange : la suivante répare' {
-  foreach ($d in 0, 60, 200) {
-    TableRase; Poser $V12 '/S /currentuser'
+  foreach ($d in 250, 450, 700, 1000, 1400) {
+    TableRase; Poser $V12 '/S /currentuser'; $empreinte = Empreinte $ParCompte
     $p = Start-Process $V13 -ArgumentList '/S /currentuser' -PassThru; $null = $p.Handle
     $null = Jusqu { Test-Path -LiteralPath $Range } $p; Start-Sleep -Milliseconds $d; $p | Stop-Process -Force; Start-Sleep 1
     Dire "  arrêt $d ms après le début de l'échange : programme $(Test-Path -LiteralPath $Exe), à part $(@(Get-ChildItem -LiteralPath $Range -Recurse -File -EA SilentlyContinue).Count), restes $(Reste)"
+    if ((Test-Path -LiteralPath $Range) -and -not (Test-Path -LiteralPath (Join-Path $ParCompte '~pos-fini'))) {
+      # Relance arrêtée à son tour pendant sa copie : l'ancienne version est déjà revenue.
+      $p = Start-Process $V13 -ArgumentList '/S /currentuser' -PassThru; $null = $p.Handle
+      $null = Jusqu { -not (Test-Path -LiteralPath $Range) } $p; $null = Jusqu { Test-Path -LiteralPath "$Neuf\resources" } $p; $p | Stop-Process -Force; Start-Sleep 1
+      $m = (SansNeuf (Empreinte $ParCompte)).Split("`n"); $o = $empreinte.Split("`n")
+      Verifier "ancienne version revenue ($d ms)" (-not ($o | Where-Object { $_ -notin $m })) "$(@($o | Where-Object { $_ -notin $m }).Count) fichiers manquants"
+      Dire "  fichiers en plus : $(@($m | Where-Object { $_ -notin $o }).Count)"
+      OuvrirAppli $ParCompte 90; Verifier "elle s'ouvre ($d ms)" (Ouverte $ParCompte 5); FermerAppli
+    }
     Poser $V13 '/S /currentuser'; Verifier "réparée ($d ms)" ((Inscrit).Version -eq '0.10.13' -and (Reste) -eq 0)
     OuvrirAppli $ParCompte 90; Verifier "s'ouvre ($d ms)" (Ouverte $ParCompte 5); FermerAppli
   }
@@ -86,5 +96,18 @@ Scenario 'R7 pour tous : le démarrage suit, puis retrait avec l''option refusé
   Verifier 'version du compte partie' (-not (Test-Path -LiteralPath $ParCompte) -and -not (Inscrit))
   OuvrirAppli $Tous 90; $r = EnReg; Verifier 'toujours désactivée après ouverture' ($r.Ok -and $r.Ok[0] -eq 3); FermerAppli
   $null = Desinstaller $Tous '/S --delete-app-data'; Verifier 'réglages gardés' (Test-Path -LiteralPath $Reglages); Etat 'retirée' @($Tous)
+}
+Scenario 'R8 un dossier du programme déplacé par un lien de Windows' {
+  $g = 'C:\Gros'; Remove-Item $g -Recurse -Force -EA SilentlyContinue; New-Item -ItemType Directory $g | Out-Null
+  Poser $V12 '/S /currentuser'; $r = Join-Path $ParCompte 'resources'
+  Move-Item -LiteralPath $r "$g\resources"; New-Item -ItemType Junction -Path $r -Target "$g\resources" | Out-Null
+  Poser $V13 '/S /currentuser'
+  Verifier 'lien gardé, programme entier' ((Get-Item -LiteralPath $r).LinkType -eq 'Junction' -and (Test-Path -LiteralPath "$g\resources\app.asar") -and (Reste) -eq 0)
+  OuvrirAppli $ParCompte 90; Verifier 's''ouvre' (Ouverte $ParCompte 5); FermerAppli; Retirer $ParCompte
+  Verifier 'retirée, rien ne reste au bout du lien' (-not (Test-Path -LiteralPath $ParCompte) -and @(Get-ChildItem $g -Recurse -File).Count -eq 0) "$(@(Get-ChildItem $g -Recurse -File -EA SilentlyContinue).Count) fichiers"
+  Poser $V12 '/S /allusers'; Remove-Item $g -Recurse -Force; New-Item -ItemType Directory $g | Out-Null
+  Move-Item -LiteralPath $Tous "$g\Project OS"; New-Item -ItemType Junction -Path $Tous -Target "$g\Project OS" | Out-Null
+  Poser $V13 '/S /allusers' 3; Verifier 'refusée, version en place gardée' ((Inscrit 'HKLM').Version -eq '0.10.12' -and (Test-Path -LiteralPath "$Tous\Project OS.exe"))
+  (Get-Item -LiteralPath $Tous).Delete(); Move-Item "$g\Project OS" $Tous; Poser $V13 '/S /allusers'; Verifier 'sans lien : posée' ((Inscrit 'HKLM').Version -eq '0.10.13'); $null = Desinstaller $Tous
 }
 Bilan
