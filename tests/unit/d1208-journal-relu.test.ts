@@ -32,6 +32,7 @@ const JUGEES: Readonly<Record<string, { n: number; lit: readonly (readonly [stri
   'modules/runsheets/service.ts': { n: 1, lit: [['runsheet', 'runsheet.moved']] },
   'modules/guests/service.ts': { n: 1, lit: [['item', 'guests.arrival_noted']] },
   'modules/visits/service.ts': { n: 1, lit: [['item', 'visits.notes_imported']] },
+  'workspace/import-twins.ts': { n: 1, lit: [['item', 'deleted']] },
   'modules/backup/schedule.ts': { n: 1, lit: [['workspace', 'backup.created']] },
   'modules/backup/erased-copies.ts': { n: 1, lit: [['workspace', 'backup.created']] },
   'workspace/aside-events.ts': { n: 3, lit: [['project', 'purged'], ['item', 'created']] },

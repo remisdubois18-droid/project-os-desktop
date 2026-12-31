@@ -984,8 +984,8 @@ export class ItemService {
     });
   }
 
-  /** `correlationId` : option de service, hors API publique (voir `update`). */
-  delete(params: { id: string; rev: number; correlationId?: string | undefined }): Item {
+  /** `correlationId` : option de service, hors API publique (voir `update`). `kept` : fiche en double gardée à la place de celle-ci (D-1481). */
+  delete(params: { id: string; rev: number; correlationId?: string | undefined; kept?: string | undefined }): Item {
     return this.s.tx(() => {
       const current = this.get(params.id);
       requireRev(current.rev, params.rev);
@@ -997,7 +997,7 @@ export class ItemService {
         entityKind: 'item',
         entityId: current.id,
         action: 'deleted',
-        data: { ref: current.ref, title: current.title },
+        data: { ref: current.ref, title: current.title, ...(params.kept === undefined ? {} : { kept: params.kept }) },
         correlationId: params.correlationId ?? null,
       });
       return this.get(current.id);

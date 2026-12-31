@@ -410,22 +410,22 @@ export function VisitsTab({ ctx }: { ctx: ProjectContext }) {
           écrit une visite, avec ses réserves et leurs photos.
         </p>
       </MoreHelp>
+      {newReserve && (
+        <TwinCardsNotice
+          module="visits"
+          project={ctx.project}
+          items={ctx.items}
+          nameOf={(i) => i.title}
+          lead={(n) => plural(n, 'réserve ou visite est notée deux fois', 'réserves ou visites sont notées deux fois')}
+          whyNot={(i) => itemRightNote(ctx.project, def, i.typeKey, 'delete')}
+          openItem={ctx.openItem}
+        />
+      )}
       {total === 0 ? (
         <EmptyState title={v ? 'Aucune réserve ni visite dans ce projet.' : 'Aucune réserve dans ce projet.'}>Notez ce qui reste à corriger, et qui doit le faire.</EmptyState>
       ) : (
         <>
           <KeyFigures figures={visitsFigures(o)} label="Réserves en bref" testId="reserves" />
-          {newReserve && (
-            <TwinCardsNotice
-              module="visits"
-              project={ctx.project}
-              items={ctx.items}
-              nameOf={(i) => i.title}
-              lead={(n) => plural(n, 'réserve ou visite est notée deux fois', 'réserves ou visites sont notées deux fois')}
-              whyNot={(i) => itemRightNote(ctx.project, def, i.typeKey, 'delete')}
-              openItem={ctx.openItem}
-            />
-          )}
           {v ? (
             <Tabs
               tabs={[

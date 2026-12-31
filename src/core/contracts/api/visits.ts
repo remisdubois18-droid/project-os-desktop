@@ -45,7 +45,7 @@ export interface VisitsResults {
   'visits.readNotes': FieldNotesPreview;
   'visits.importNotes': FieldNotesImported;
   'visits.twins': TwinCards[];
-  'visits.keepTwins': { removed: number };
+  'visits.keepTwins': { removed: number; restored: number };
 }
 
 export type VisitsApi = ModuleApi<typeof visitsParams, VisitsResults>;

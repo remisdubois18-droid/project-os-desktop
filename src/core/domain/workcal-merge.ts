@@ -26,7 +26,15 @@ export function mergeLists<T>(seen: readonly T[], mine: readonly T[], now: reado
     ...now.filter((row) => !here.has(keyOf(row)) && !before.has(keyOf(row))),
   ];
 }
-export const mergeSpans = <T extends WorkcalSpan>(seen: readonly T[], mine: readonly T[], now: readonly T[]): T[] => mergeLists(seen, mine, now, spanKey);
+const touches = (a: WorkcalSpan, b: WorkcalSpan): boolean => a.from <= b.to && b.from <= a.to;
+/** Une période que les deux ont changée, chacun à sa façon, garde la saisie de la personne : sans cela elle compterait deux fois, avec des dates différentes. */
+export function mergeSpans<T extends WorkcalSpan>(seen: readonly T[], mine: readonly T[], now: readonly T[]): T[] {
+  const [before, here, kept] = [seen, mine, now].map((list) => new Set(list.map(spanKey))) as [Set<string>, Set<string>, Set<string>];
+  const added = mine.filter((m) => !before.has(spanKey(m)));
+  const changedByBoth = seen.filter((s) => !here.has(spanKey(s)) && !kept.has(spanKey(s)) && added.some((m) => touches(m, s)));
+  const theirs = now.filter((n) => before.has(spanKey(n)) || here.has(spanKey(n)) || !changedByBoth.some((s) => touches(s, n)));
+  return mergeLists(seen, mine, theirs, spanKey);
+}
 export const mergePeriods = <T extends { from: string }>(seen: readonly T[], mine: readonly T[], now: readonly T[]): T[] => mergeLists(seen, mine, now, fromKey);
 export const mergeHolidays = (seen: readonly WorkcalHolidayOff[], mine: readonly WorkcalHolidayOff[], now: readonly WorkcalHolidayOff[]): WorkcalHolidayOff[] => mergeLists(seen, mine, now, holidayKey);
 

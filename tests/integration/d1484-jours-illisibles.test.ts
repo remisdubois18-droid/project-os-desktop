@@ -37,6 +37,18 @@ describe('dans un projet partagé', () => {
   }, 120_000);
 });
 
+describe('au moment de partager', () => {
+  equipeAssemblee();
+  it('un projet dont les jours sont déjà abîmés dit où les régler, puis se partage', async () => {
+    const projet = (await ana.call('projects.create', { name: 'Site', code: 'SITE', methodKey: 'builtin.simple' })).id;
+    await ana.call('workcal.setProject', { projectId: projet, ...NO_PROJECT_DAYS, closed: [{ from: '2027-05-07', to: '2027-05-07', part: 'day' }] });
+    ana.s.db.run("UPDATE workcal_project_days SET closed = 'demain' WHERE project_id = ?", projet);
+    await expect(ana.call('team.shareProject', { projectId: projet, access: [] })).rejects.toThrow(PROJECT_DAYS_UNREADABLE);
+    await ana.call('workcal.setProject', { projectId: projet, ...NO_PROJECT_DAYS });
+    await ana.call('team.shareProject', { projectId: projet, access: [] });
+  }, 60_000);
+});
+
 describe('avec une équipe d’avant', () => {
   equipeAssemblee(() => {
     RULES.edition = 3;

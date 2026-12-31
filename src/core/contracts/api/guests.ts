@@ -38,7 +38,7 @@ export interface GuestsResults {
   'guests.readArrivals': ArrivalsPreview;
   'guests.importArrivals': { arrived: number; corrected: number; added: string[] };
   'guests.twins': TwinCards[];
-  'guests.keepTwins': { removed: number };
+  'guests.keepTwins': { removed: number; restored: number };
 }
 
 export type GuestsApi = ModuleApi<typeof guestsParams, GuestsResults>;

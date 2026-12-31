@@ -1,10 +1,14 @@
 /** D-1482 : chacun note ses jours, un administrateur ceux des autres (D-136), et la personne apprend ce qui a changé, par qui. */
 import { afterEach, describe, expect, it } from 'vitest';
 import { DAYS_SEEN_META } from '../../src/backend/modules/workcal/service';
+import { calendarFor, calendarsOf } from '../../src/core/domain/workcal-resolve';
+import { workdaysPersonId } from '../../src/backend/util/workdays-id';
 import { JUDGED_BY_META } from '../../src/backend/modules/team/changes/catch-up';
 import { teamChangesOf } from '../../src/backend/modules/team/changes/service';
 import { RULES } from '../../src/core/team/editions';
-import { admet, ana, equipeAssemblee, membre, ordinateur, profil, tour, type Ordinateur } from '../helpers/equipe-assemblee';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { admet, ana, env, equipeAssemblee, membre, ordinateur, profil, tour, type Ordinateur } from '../helpers/equipe-assemblee';
 import { regles } from '../helpers/postes';
 
 const COURANTE = RULES.edition;
@@ -58,6 +62,36 @@ describe('qui note les jours de qui', () => {
     for (const o of [ana, bo]) expect(await absences(o, 'Bo')).toEqual(['2027-06-07']);
     expect(await avis(bo)).toEqual([]);
   }, 120_000);
+
+  it('ses propres jours ne se rattachent pas à quelqu’un d’autre', async () => {
+    const { bo, cleo } = await trois();
+    await noter(bo, 'Bo', '2027-06-07');
+    await noter(cleo, 'Cleo', '2027-06-14');
+    await tour(bo, cleo, ana, bo, cleo);
+    const deBo = async (o: Ordinateur) => calendarFor('Bo', calendarsOf(await o.call('workcal.get'))).calendar.closed;
+    const avant = await deBo(ana);
+    expect(avant.length).toBeGreaterThan(0);
+    cleo.triche = true;
+    cleo.marque();
+    teamChangesOf(cleo.s).useLaw(regles());
+    cleo.s.tx(() => cleo.s.db.run('UPDATE workcal_people SET account = ? WHERE id = ?', 'Bo', workdaysPersonId('Cleo')));
+    await tour(cleo, ana, bo);
+    for (const o of [ana, bo]) expect(await deBo(o)).toEqual(avant);
+  }, 120_000);
+
+  it('un nom venu d’un tableur, sur deux lignes ou très long, n’empêche pas une équipe de commencer', async () => {
+    const zoe = await ordinateur('Zoe');
+    const noms = ['Dupont\nJean', `Prestataires : ${'x'.repeat(300)}`];
+    for (const nom of noms) await noter(zoe, nom, '2027-06-07');
+    const dossier = join(env.root, 'autre-partage');
+    mkdirSync(dossier);
+    await zoe.call('team.create', { name: 'Autre', memberName: 'Zoe', personId: null, deviceLabel: 'Poste', folderPath: dossier });
+    const yan = await ordinateur('Yan');
+    await admet(zoe, yan, false, null, dossier);
+    const lus = (await yan.call('workcal.people')).people.map((p) => p.off.length);
+    expect(lus).toEqual([1, 1]);
+    await noter(zoe, noms[0]!);
+  }, 120_000);
 });
 
 describe('la personne apprend ce qui a changé', () => {
@@ -85,6 +119,22 @@ describe('la personne apprend ce qui a changé', () => {
     await bo.call('workspace.close');
     await bo.demarre(false);
     expect(await avis(bo)).toEqual([]);
+  }, 120_000);
+
+  it('sous son nouveau nom : l’absence recopiée ne se dit pas, celle qu’un autre remet se dit', async () => {
+    const { bo } = await trois();
+    await noter(bo, 'Bo', '2027-06-07', '2027-06-14');
+    await tour(bo, ana);
+    await ana.call('team.rename', { target: { kind: 'member', id: (await membre(bo)).id }, name: 'Bo Martin' });
+    await tour(ana, bo, ana, bo);
+    await noter(ana, 'Bo Martin', '2027-06-07', '2027-06-14', '2027-06-21');
+    await tour(ana, bo);
+    expect(await avis(bo)).toEqual([{ by: 'Ana', added: ['absence du 21/06/2027'], removed: [] }]);
+    await noter(bo, 'Bo Martin', '2027-06-07');
+    await tour(bo, ana);
+    await noter(ana, 'Bo Martin', '2027-06-07', '2027-06-14');
+    await tour(ana, bo);
+    expect(await avis(bo)).toEqual([{ by: 'Ana', added: ['absence du 14/06/2027'], removed: [] }]);
   }, 120_000);
 
   it('une mise à jour ne redit pas ce qui était déjà là', async () => {

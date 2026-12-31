@@ -82,13 +82,13 @@ export class DoorService {
   twins(projectId: string): TwinCards[] {
     const type = resolveGuestsConfig(this.s.projects.methodOf(this.s.projects.get(projectId))).config?.guests?.typeKey;
     const marks = type === undefined ? [] : this.marks(projectId);
-    return marks.length === 0 ? [] : importTwins(this.s, this.s.items.listReadable({ projectId, typeKeys: [type!] }), marks);
+    return marks.length === 0 ? [] : importTwins(this.s, this.s.items.listReadable({ projectId, typeKeys: [type!], includeDeleted: true }), marks);
   }
 
   keepTwins({ projectId, keep }: ApiParsedParams<'guests.keepTwins'>): ApiResult<'guests.keepTwins'> {
     return this.s.tx(() => {
       this.s.projects.assertWritable(this.s.projects.get(projectId));
-      return { removed: keepOneOfTwins(this.s, projectId, this.twins(projectId), keep) };
+      return keepOneOfTwins(this.s, projectId, this.twins(projectId), keep);
     });
   }
 
