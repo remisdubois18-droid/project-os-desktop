@@ -3,6 +3,7 @@
  */
 import { statSync } from 'node:fs';
 import { basename, extname } from 'node:path';
+import { parseTrelloText } from '../../../core/imports/board-trello';
 import type { ImportDelimiter, ImportLinksSummary, ImportPreview, ImportSettings, ImportSource, ImportTarget } from '../../../core/contracts/api/imports';
 import { IMPORT_APPLY_LIMITS, IMPORT_LINK_DETAILS_MAX, IMPORT_MAX_BYTES, IMPORT_MAX_LINKS, IMPORT_MAX_ROWS, IMPORT_MAX_XLSX_PART_BYTES } from '../../../core/contracts/api/imports';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
@@ -198,7 +199,14 @@ export abstract class ImportSources extends ImportServiceBase {
     const head = text.slice(0, 4096).trimStart();
     const format: 'vcf' | 'mpx' | 'mspdi' | 'ics' | null =
       ext === '.ics' || /^BEGIN:VCALENDAR/i.test(head) ? 'ics' : ext === '.vcf' || ext === '.vcard' || /^BEGIN:VCARD/i.test(head) ? 'vcf' : ext === '.mpx' || isMpx(text) ? 'mpx' : isMspdi(text) ? 'mspdi' : null;
-    if (!format) return null;
+    if (!format) {
+      // MC-13 : un JSON lu comme un tableur donnait un tableau vide, sans un mot.
+      if (parseTrelloText(text)) {
+        throw new PosError('VALIDATION', 'Ce fichier est un tableau Trello entier : il se reprend avec « Reprendre un tableau Planner ou Trello », avec ses colonnes, étiquettes, cases, personnes et commentaires.', { board: 'trello' });
+      }
+      if (ext === '.json') throw new PosError('VALIDATION', 'Ce fichier JSON ne peut pas être importé ici. Seul l’export JSON d’un tableau Trello se reprend ; pour un autre outil, exportez en CSV ou en classeur Excel.');
+      return null;
+    }
     const problems: string[] = [];
     if (decoded.text.includes('\uFFFD')) problems.push('Des caractères sont illisibles avec l’encodage choisi (UTF-8) : essayez « Windows-1252 ».');
     if (settings.delimiter && settings.delimiter !== 'auto') problems.push('Le choix d’un séparateur ne s’applique qu’à un fichier CSV.');

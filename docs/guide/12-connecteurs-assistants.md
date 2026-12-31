@@ -464,6 +464,8 @@ Si la requête est refusée, vérifiez ces règles :
 
 Reprenez les cartes d’un tableau Trello.
 
+Pour reprendre une seule fois un tableau entier, sans clé ni jeton, un fichier suffit : voir le [chapitre 10](10-import.md).
+
 - **Votre clé et votre jeton** : ils se créent sur la page d’administration de vos « Power-Ups » Trello. Un jeton en lecture suffit.
 - **Adresse** : `https://api.trello.com`.
 - **Tableau** : l’identifiant qui figure dans son adresse, `https://trello.com/b/IDENTIFIANT/nom-du-tableau`.

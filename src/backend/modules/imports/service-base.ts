@@ -17,6 +17,7 @@ import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { toolNameOf } from '../../../core/imports/plan';
 import type { ImportApplyParams } from '../../../core/contracts/api/imports';
+import { importedBoardOf } from './board-write';
 import type { Analysis, Applied, BatchRow, BeforeSnapshot, RowRecord } from './service-support';
 
 /** Socle commun des couches du service des imports (voir `service.ts`). */
@@ -330,6 +331,7 @@ export abstract class ImportServiceBase {
   protected toBatch(b: BatchRow, rows: RowRecord[]): ImportBatch {
     const reasons = this.revertBlockers(b, rows);
     const kept = reasons.length === 0 ? this.keptOnRevert(b) : [];
+    const board = importedBoardOf(b.settings);
     return {
       id: b.id,
       projectId: b.project_id,
@@ -349,6 +351,8 @@ export abstract class ImportServiceBase {
       revertedBy: b.reverted_by,
       revertReason: b.revert_reason,
       revertible: { ok: reasons.length === 0, reasons, ...(kept.length > 0 ? { kept } : {}) },
+      // Tableau repris (D-1530) : gardé dans les réglages du lot, rendu à part.
+      ...(board ? { board } : {}),
     };
   }
 
@@ -373,9 +377,10 @@ export abstract class ImportServiceBase {
   get(id: string): ImportBatchDetail {
     const b = this.batchRow(id);
     const rows = this.rowRecords(id);
+    const { board: _board, ...settings } = parseJson<ImportSettings & { board?: unknown }>(b.settings, {});
     return {
       ...this.toBatch(b, rows),
-      settings: parseJson<ImportSettings>(b.settings, {}),
+      settings,
       decisionConfirmation: parseJson<ImportBatchDetail['decisionConfirmation']>(b.decision_confirmation ?? 'null', null),
       // D-424 : bilan des liens du lot (sans les identifiants créés, propres à l'annulation).
       ...((): Pick<ImportBatchDetail, 'links'> => {

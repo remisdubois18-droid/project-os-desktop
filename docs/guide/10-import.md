@@ -13,6 +13,8 @@ Vous vérifiez d’abord un aperçu : rien n’est enregistré avant votre accor
 | Vous avez | Format | Ce qui est repris |
 |---|---|---|
 | Un tableau de suivi, l’export d’un outil | Excel `.xlsx` ou CSV | Un élément par ligne |
+| Un tableau Trello | L’export `.json` | Le tableau entier (voir plus bas) |
+| Un plan Planner | L’export Excel `.xlsx` | Le tableau entier (voir plus bas) |
 | Un planning Microsoft Project | `.xml`, `.mpp` ou `.mpx` | Les tâches, ou les ressources |
 | Des contacts | `.vcf` | Un élément par contact |
 | Un agenda | `.ics` | Les événements, si aucun ne se répète |
@@ -90,6 +92,40 @@ Ouvrez la fiche d’un élément créé par l’import. À droite, sous l’hist
 
 Le projet donne ses propres références, par exemple « A-1 ». Celle du fichier est gardée dans la provenance.
 Un exemplaire du fichier est gardé dans l’Espace de travail.
+
+## Reprendre un tableau Planner ou Trello
+
+Le tableau arrive entier : colonnes, cartes, étiquettes, cases à cocher, personnes, dates et, pour Trello, commentaires.
+Un compte gratuit suffit. Rien n’est modifié dans Trello ni dans Planner.
+
+### Obtenir le fichier
+
+- **Trello** : menu du tableau, « Imprimer, exporter et partager », puis « Exporter en JSON ».
+- **Planner** : menu « … » du plan, puis « Exporter le plan vers Excel ».
+
+### Reprendre le tableau
+
+1. Ouvrez **Paramètres**, groupe **Services branchés**, puis **Import**, ou la rubrique **Imports** d’un projet. Cliquez sur **Reprendre un tableau Planner ou Trello…**.
+2. Choisissez le fichier avec **Parcourir…**. Depuis **Paramètres**, choisissez aussi un nouveau projet ou un projet existant.
+3. Cliquez sur **Lire le tableau**. Un bilan dit ce qui sera créé. Rien n’est encore enregistré.
+4. Vérifiez le statut proposé pour chaque colonne (Trello) ou pour chaque avancement (Planner). Changez-le au besoin.
+5. Ouvrez la liste des personnes si le bilan signale un nom à vérifier : est-ce quelqu’un que vous avez déjà ?
+6. Cliquez sur **Reprendre N cartes**, puis sur **Ouvrir le tableau**.
+
+**À savoir :**
+
+- **Dates de Planner.** « 02/05/2027 » peut dire 2 mai ou 5 février. Le bilan montre comment il lit un exemple : changez **Ordre des dates dans le fichier** si c’est l’inverse.
+- **Cartes archivées de Trello.** Elles ne sont reprises que si vous cochez la case. Elles vont alors dans les archives du tableau.
+  Dans un projet partagé, ce choix demande le droit **Suppression**.
+- **Rien ne se perd en silence.** Ce qui n’a pas de place dans une fiche est écrit dans un commentaire « Repris de Trello » ou « Repris de Planner » :
+  deuxième responsable, adresse d’une pièce jointe, champ personnalisé.
+- **Ce que le fichier ne contient pas.** Planner n’exporte ni les commentaires, ni les pièces jointes, ni quelles cases sont cochées quand elles ne le sont pas toutes.
+  Trello n’exporte que ses 1 000 dernières actions : des commentaires anciens peuvent manquer, et le bilan le dit.
+- **Projet qui a déjà des tâches.** Une étiquette au nom du tableau garde les cartes reprises à part, dans leur propre tableau.
+- **Seconde reprise.** Un nouvel export du même tableau n’ajoute que les cartes nouvelles. Les cartes déjà reprises ne changent pas.
+- **Taille.** 10 Mo et 2 000 cartes au plus en une fois.
+
+La reprise s’annule comme un import (voir plus bas). Le tableau et ses étiquettes partent aussi, sauf ce qui sert encore ailleurs.
 
 ## Importer des décisions déjà prises
 

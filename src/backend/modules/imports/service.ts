@@ -39,6 +39,7 @@ import { parseJson } from '../../util/json';
 import type { ImportApplyParams } from '../../../core/contracts/api/imports';
 import { type Analysis, type Applied, type BeforeSnapshot, IMPORT_ENTITY, OUTCOME_OF_STATUS, type PreparedDatabase, type RowRecord, keyOfRow, planKeysOf, referenceLabel, referenceOf, safeFileName, withLeftoverNotice } from './service-support';
 import { ImportSources } from './service-sources';
+import { removeImportedBoard } from './board-write';
 import { linksText, writeImportLinks, type ImportLinksWritten } from './links';
 
 
@@ -399,6 +400,8 @@ export class ImportService extends ImportSources {
         if (progress && !progressRefused && jsonEqual(progressOf(now), progress.after)) this.s.items.setProgress({ id: itemId, ...progress.before, correlationId: id });
       }
       const reference = this.s.baselines.removeImported({ projectId: b.project_id, label: referenceLabel(b.file_name), capturedAt: b.created_at });
+      // D-1530 : le tableau repris quitte le menu, ses étiquettes partent si plus rien ne les porte.
+      const board = removeImportedBoard(this.s, b.project_id, id, b.settings);
       this.s.db.run('UPDATE import_batches SET reverted_at = ?, reverted_by = ?, revert_reason = ? WHERE id = ?', at, this.s.actor.name, reason.trim(), id);
       this.s.record({
         projectId: b.project_id,
@@ -409,7 +412,7 @@ export class ImportService extends ImportSources {
           ref: 'Import',
           title: b.file_name,
           summary:
-            `Import de « ${b.file_name} » annulé : ${plural(deleted, 'élément supprimé', 'éléments supprimés')}, ${plural(restored, 'élément remis à ses valeurs d’avant', 'éléments remis à leurs valeurs d’avant')}${unlinked ? `, ${plural(unlinked, 'lien retiré', 'liens retirés')}` : ''}${reference ? `, référence n° ${reference.number} « ${reference.label} » retirée` : ''} — motif : « ${reason.trim()} »`,
+            `Import de « ${b.file_name} » annulé : ${plural(deleted, 'élément supprimé', 'éléments supprimés')}, ${plural(restored, 'élément remis à ses valeurs d’avant', 'éléments remis à leurs valeurs d’avant')}${unlinked ? `, ${plural(unlinked, 'lien retiré', 'liens retirés')}` : ''}${reference ? `, référence n° ${reference.number} « ${reference.label} » retirée` : ''}${board.board ? `, tableau « ${board.board} » retiré du menu` : ''}${board.labels ? `, ${plural(board.labels, 'étiquette retirée', 'étiquettes retirées')}` : ''} — motif : « ${reason.trim()} »`,
           reason: reason.trim(),
         },
         correlationId: id,
