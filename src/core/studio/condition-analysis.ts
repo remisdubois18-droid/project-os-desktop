@@ -7,8 +7,11 @@
  * Une condition signalée « possible » peut malgré tout échouer à l'exécution.
  */
 import type { Condition, FieldDef, Scalar, WorkflowStateDef } from '../contracts/method';
+import { conditionFields, plainCondition } from '../domain/conditions';
 import { isListField } from '../domain/fields';
 import { joinReasons } from '../domain/text';
+import { expressionConditions } from '../domain/expression-value';
+import { calcRefusal } from './formula-text';
 
 export interface ConditionScope {
   /** Libellé du type analysé (messages). */
@@ -105,6 +108,8 @@ function valueProblem(field: string, value: Scalar, scope: ConditionScope, order
 /** Conditions simples d'une condition, dans l'ordre d'écriture. */
 function leaves(c: Condition): Condition[] {
   if (c.op === 'all' || c.op === 'any') return c.conditions.flatMap(leaves);
+  // Un calcul comparé peut contenir des « Si… » : leurs conditions citent aussi des choix.
+  if (c.op === 'compare') return [c.left, c.right].flatMap(expressionConditions).flatMap(leaves);
   return c.op === 'not' ? leaves(c.condition) : [c];
 }
 
@@ -130,7 +135,7 @@ export function goneValues(condition: Condition, scope: Pick<ConditionScope, 'fi
 /** Champs cités et absents de la liste donnée. */
 export function unknownFields(condition: Condition, fields: readonly FieldDef[]): string[] {
   const known = (key: string) => key === 'title' || key === 'state' || fields.some((f) => f.key === key);
-  return leaves(condition).flatMap((c) => (c.op === 'linked' || !('field' in c) ? [] : [c.field, ...('otherField' in c ? [c.otherField] : [])])).filter((k) => !known(k));
+  return conditionFields(condition).filter((k) => !known(k));
 }
 
 function cmp(a: number | string, b: number | string): number {
@@ -254,6 +259,15 @@ export function impossibleReasons(conditions: Condition[] | undefined, scope: Co
           else if (inner.field === 'state' && scope.fromState !== null) reasons.push('Le statut est toujours renseigné lors d’une transition.');
           else get(inner.field).empty = true;
         }
+        return;
+      }
+      case 'compare': {
+        const plain = plainCondition(cond);
+        if (plain) return visit(plain);
+        // La valeur d'un calcul n'est pas jugée d'avance : seulement les champs qu'il lit et la sorte de ce qu'il compare.
+        const gone = conditionFields(cond).find((f) => !known(f));
+        const refused = gone === undefined ? calcRefusal(cond, scope.fields) : `Le champ « ${gone} » n’existe pas pour le type « ${scope.typeLabel} » : la comparaison est toujours fausse.`;
+        if (refused) reasons.push(refused);
         return;
       }
       case 'filled':

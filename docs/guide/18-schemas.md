@@ -111,12 +111,12 @@ reliées ni les votes. Relisez ses textes : ils serviront à d’autres projets.
 - **À droite, le plan.** C’est le même schéma, écrit en liste. Il se lit avec un lecteur d’écran.
 - **Sous le plan, ce que vous avez choisi.** Vous y changez le texte, la couleur, la tâche reliée et les liens.
 
-L’écran appelle « nœud » une idée ou une étape, et « libellé » le texte qu’elle porte.
+L’écran appelle « forme » une étape, « idée » une branche d’une carte, et « libellé » le texte que l’une ou l’autre porte.
 
 En bas à gauche du dessin, trois boutons servent à **Agrandir**, **Réduire** et **Tout afficher**.
 Dans une fenêtre étroite, le plan passe sous le dessin.
 
-**Supprimer le nœud** ou **Supprimer l’élément**, à droite, retire ce que vous avez choisi. La touche Suppr fait de même.
+**Supprimer la forme**, **Supprimer l’idée** ou **Supprimer l’élément**, à droite, retire ce que vous avez choisi. La touche Suppr fait de même.
 Dans un organigramme, le bouton est **Retirer la personne**.
 
 **Agir sur plusieurs formes** d’une carte, d’une procédure ou d’un organigramme : tenez **Maj** et tirez un cadre, ou tenez **Ctrl** et cliquez sur
@@ -143,7 +143,7 @@ Vous pouvez aussi :
 - déplacer une idée à la souris ;
 - poser une idée sans attache, avec **Ajouter une idée libre** ;
 - relier deux idées : tirez un trait du point de droite de l’une au point de gauche de l’autre ;
-- écrire un mot sur ce lien, ou le **Retirer**, sous « Liens qui partent de ce nœud ».
+- écrire un mot sur ce lien, ou le **Retirer**, sous « Liens qui partent de cette idée ».
 
 **À savoir :** supprimer une branche supprime aussi ses sous-branches. L’application vous le demande d’abord.
 
@@ -167,7 +167,7 @@ La procédure s’ouvre avec une étape « Début ». Elle se lit dans le sens d
 
 **Des flèches à angle droit :** au-dessus du dessin, cliquez sur **Flèches à angle droit**. Toutes les flèches changent, et les suivantes
 feront de même. Un second clic les remet droites. Pour une seule flèche, cliquez dessus, puis choisissez son **Tracé** à droite.
-Ce choix est aussi sous « Liens qui partent de ce nœud ».
+Ce choix est aussi sous « Liens qui partent de cette forme ».
 Les exports gardent ce choix.
 
 Une décision se dessine en losange, une étape en rectangle. Le début et la fin sont arrondis, et la fin a un trait épais.
@@ -192,6 +192,8 @@ Un couloir réunit les étapes d’un même acteur : une personne, un service, u
 1. Sous **Couloirs**, écrivez le nom de l’acteur dans **Nouveau couloir**, puis cliquez sur **Ajouter**.
 2. Choisissez une étape, puis son **Couloir (acteur)**.
 3. Cliquez sur **Disposer automatiquement** : chaque couloir devient une bande.
+4. La procédure est longue ? À côté de ce bouton, choisissez **Disposer sur plusieurs rangées**. Le dessin continue dessous, comme un
+   texte va à la ligne, et le nom de l’acteur est répété à chaque rangée.
 
 Une étape ajoutée prend le couloir de l’étape choisie. Pour renommer un couloir, changez son nom dans la liste.
 Retirer un couloir garde ses étapes.
@@ -441,7 +443,7 @@ du fichier.
 |---|---|
 | **Exporter en SVG…** | Une image nette à toutes les tailles. |
 | **Exporter en PNG…** | Une image sur fond blanc, facile à joindre à un message. |
-| **Exporter en PDF…** | Le dessin puis le plan écrit, en A4 paysage, avec la référence, la version et la date. |
+| **Exporter en PDF…** | Le dessin puis le plan écrit, en paysage, avec la référence, la version et la date. |
 | **Exporter en PDF, dessin seul…** | Le même PDF, sans le plan écrit. |
 | **Exporter pour Visio (.vsdx)…** | Un dessin à continuer dans Visio : mêmes formes, places, couleurs et couloirs. Ce choix n’existe pas pour un tableau blanc. |
 
@@ -449,7 +451,9 @@ du fichier.
 
 - Dans Visio, les traits restent accrochés : déplacez une forme, ses liens suivent. Le fichier se reprend aussi dans Project OS.
 - L’export Visio ne dit pas à quelle tâche une étape est reliée.
-- Un très grand dessin est réduit pour tenir dans l’image PNG, et l’application le dit. Dans le PDF, il est réduit pour tenir sur la première page.
+- Un très grand dessin est réduit pour tenir dans l’image PNG, et l’application le dit.
+- Pour un PDF, si le texte devait être trop petit sur une page A4, l’application propose une page A3, ou plusieurs pages A4 après une vue
+  d’ensemble. La taille du texte est écrite pour chaque choix.
 - Si le PNG ou le PDF est refusé car trop grand, choisissez le SVG : il garde tout le détail.
 - Un texte trop long pour sa forme est coupé dans le dessin exporté. Le plan le garde en entier.
 

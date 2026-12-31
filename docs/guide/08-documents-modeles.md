@@ -427,6 +427,9 @@ Pour une liste du projet, comme les risques, ouvrez-la à gauche, cochez ses col
 - Une donnée s’affiche par son nom, entre « ‹ » et « › ». Dans le document produit, sa valeur la remplace.
 - L’aperçu a besoin de LibreOffice ou d’Office pour montrer les pages. Sans eux, il montre le texte rempli.
 - Une longue liste continue sur les diapositives suivantes, avec son en-tête. Chaque diapositive porte son numéro.
+- Dans Word, un tableau rempli par une liste donne à chaque colonne la place de son contenu. Si les mots ne tiennent pas, son texte se
+  réduit un peu, jusqu’à 7,5 points. Une largeur, une taille ou un style choisis restent. Pour des colonnes égales, choisissez le tableau et décochez
+  **Adapter les colonnes et la taille du texte au contenu d’une liste**.
 - Dans Word et Excel, les titres d’un long tableau reviennent en haut de chaque page imprimée. Un classeur tient dans la largeur de la page.
 - Un modèle Word, Excel ou PowerPoint importé se modifie aussi ici : son texte et ses cases, pas toute sa mise en page.
 

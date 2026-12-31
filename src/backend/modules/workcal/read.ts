@@ -10,6 +10,7 @@ import type { WorkcalCarried, WorkcalPart, WorkcalPerson, WorkcalProjectCalendar
 import { parseLentCopy, type LentCopyRow } from '../../../core/domain/workcal-lent';
 import { followsTeam, PROJECT_DAYS_UNREADABLE, readProjectDays, withProjectDays } from '../../../core/domain/workcal-project';
 import { HOLIDAYS_ARE_HYPOTHESIS } from '../../../core/domain/public-holidays';
+import { workdayFrom } from '../../../core/domain/workdays';
 import { calendarFor, calendarsOf, followPeople, type CalendarOptions, type ResolvedCalendar, type WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import { personResolver } from '../../../core/people';
 import { readJson } from '../../util/json';
@@ -308,4 +309,13 @@ export function readCalendars(db: Db, options: ReadOptions = {}): WorkcalCalenda
 export function readCalendarOf(db: Db, name: string | null | undefined, options: CalendarOptions & ReadOptions = {}): ResolvedCalendar {
   const { projectId, ...calendarOptions } = options;
   return calendarFor(name, readCalendars(db, { projectId }), calendarOptions);
+}
+
+/** Échéance posée « dans n jours » par un automatisme (D-868) ou un passage de statut (D-1424) : ce jour, ou le premier jour de travail qui suit. */
+export function dueOnWorkday(db: Db, projectId: string, person: unknown, day: string): string {
+  try {
+    return workdayFrom(readCalendarOf(db, typeof person === 'string' ? person : null, { projectId }).calendar, day);
+  } catch {
+    return day; // jours de travail illisibles, ou plus aucun jour de travail
+  }
 }

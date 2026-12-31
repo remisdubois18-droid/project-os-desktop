@@ -6,30 +6,22 @@
  */
 import type { FieldValue, FieldValues } from '../contracts/entities';
 import type { Issue } from '../contracts/errors';
-import type { Expression, FieldDef, Scalar } from '../contracts/method';
+import { isCalcOp, type CalcOp, type Expression, type FieldDef, type Scalar } from '../contracts/method';
 import { conditionFields } from '../domain/conditions';
 import { isIsoDate } from '../domain/dates';
 import { COMPUTABLE_TYPES, applyFormulas, evaluateExpression, expressionFields } from '../domain/expressions';
 import { displayValue, isEmpty } from '../domain/fields';
 
-export const EXPRESSION_KINDS = [
-  'value',
-  'field',
-  'add',
-  'sub',
-  'mul',
-  'div',
-  'min',
-  'max',
-  'round',
-  'days_between',
-  'add_days',
-  'concat',
-  'coalesce',
-  'if',
-  'lookup',
+/** Calculs proposés, rangés par famille : c'est aussi l'ordre de la liste à l'écran. */
+export const EXPRESSION_GROUPS = [
+  { label: 'Valeurs', kinds: ['value', 'field'] },
+  { label: 'Nombres', kinds: ['add', 'sub', 'mul', 'div', 'min', 'max', 'round', 'round_up', 'floor', 'abs', 'pow', 'count_filled'] },
+  { label: 'Dates', kinds: ['days_between', 'workdays', 'add_days', 'year', 'month'] },
+  { label: 'Textes', kinds: ['concat', 'left'] },
+  { label: 'Choix', kinds: ['if', 'lookup', 'coalesce', 'if_error'] },
 ] as const;
-export type ExpressionKind = (typeof EXPRESSION_KINDS)[number];
+export type ExpressionKind = (typeof EXPRESSION_GROUPS)[number]['kinds'][number];
+export const EXPRESSION_KINDS: readonly ExpressionKind[] = EXPRESSION_GROUPS.flatMap((g): ExpressionKind[] => [...g.kinds]);
 
 export const EXPRESSION_KIND_LABELS: Record<ExpressionKind, string> = {
   value: 'Valeur fixe',
@@ -47,6 +39,16 @@ export const EXPRESSION_KIND_LABELS: Record<ExpressionKind, string> = {
   coalesce: 'Première valeur renseignée',
   if: 'Si… alors… sinon',
   lookup: 'Correspondance d’une option',
+  abs: 'Valeur absolue',
+  floor: 'Partie entière',
+  round_up: 'Arrondi supérieur',
+  pow: 'Puissance',
+  year: 'Année d’une date',
+  month: 'Mois d’une date',
+  left: 'Début d’un texte',
+  count_filled: 'Nombre de cases remplies',
+  if_error: 'Remplacer un calcul sans résultat',
+  workdays: 'Jours de travail entre deux dates',
 };
 
 export const EXPRESSION_KIND_HELP: Record<ExpressionKind, string> = {
@@ -56,8 +58,8 @@ export const EXPRESSION_KIND_HELP: Record<ExpressionKind, string> = {
   sub: 'La valeur 1 moins les suivantes (nombres).',
   mul: 'Produit des valeurs (nombres).',
   div: 'La valeur 1 divisée par les suivantes ; une division par zéro donne un résultat vide.',
-  min: 'Plus petite des valeurs (nombres).',
-  max: 'Plus grande des valeurs (nombres).',
+  min: 'Plus petite des valeurs, ou première des dates. Vide si une valeur est vide.',
+  max: 'Plus grande des valeurs, ou dernière des dates. Vide si une valeur est vide.',
   round: 'Arrondi à un nombre de décimales.',
   days_between: 'Nombre de jours de la première date à la seconde (négatif si la seconde est antérieure).',
   add_days: 'Une date à laquelle on ajoute un nombre de jours (négatif pour reculer).',
@@ -65,6 +67,16 @@ export const EXPRESSION_KIND_HELP: Record<ExpressionKind, string> = {
   coalesce: 'La première valeur non vide, dans l’ordre.',
   if: 'Une valeur si la condition est remplie, une autre sinon.',
   lookup: 'Une valeur associée à chaque option d’un champ liste (ex. « Forte » → 3).',
+  abs: 'Le nombre sans son signe : −5 donne 5.',
+  floor: 'L’entier juste en dessous : 2,7 donne 2.',
+  round_up: 'Arrondi à la valeur au-dessus : 2,1 donne 3.',
+  pow: 'Un nombre multiplié par lui-même plusieurs fois : 3 puissance 2 donne 9.',
+  year: 'L’année d’une date, en nombre.',
+  month: 'Le mois d’une date, de 1 à 12.',
+  left: 'Les premiers signes d’un texte, ou du nom d’un choix.',
+  count_filled: 'Combien de ces valeurs sont remplies.',
+  if_error: 'La valeur calculée ; à sa place, une autre si elle est vide ou impossible (division par zéro).',
+  workdays: 'Du lundi au vendredi, sans les jours fériés de France ; le premier et le dernier jour comptent. Les congés de l’équipe ne sont pas retirés.',
 };
 
 export function expressionKind(e: Expression): ExpressionKind {
@@ -82,6 +94,39 @@ export const VALUE_KIND_LABELS: Record<ValueKind, string> = {
   date: 'une date',
   boolean: 'oui/non',
   any: 'une valeur',
+};
+
+/** Une valeur d'un calcul de D-1420 : son nom à l'écran, son type. `optional` : peut rester de côté. */
+export interface CalcSlot {
+  name: string;
+  /** Sujet du message quand la valeur n'est pas du bon type. */
+  what: string;
+  kind: ValueKind;
+  optional?: true;
+}
+const oneNumber: CalcSlot[] = [{ name: 'nombre', what: 'La valeur', kind: 'number' }];
+const oneDate: CalcSlot[] = [{ name: 'date', what: 'La valeur', kind: 'date' }];
+/** Valeurs attendues, dans l'ordre ; `count_filled` et `if_error` acceptent toute sorte de valeur. */
+export const CALC_SLOTS: Record<Exclude<CalcOp, 'count_filled'>, readonly CalcSlot[]> = {
+  abs: oneNumber,
+  floor: oneNumber,
+  round_up: [...oneNumber, { name: 'décimales', what: 'Le nombre de décimales', kind: 'number', optional: true }],
+  pow: [...oneNumber, { name: 'puissance', what: 'La puissance', kind: 'number' }],
+  year: oneDate,
+  month: oneDate,
+  left: [
+    { name: 'texte', what: 'Le texte', kind: 'any' },
+    { name: 'nombre de signes', what: 'Le nombre de signes', kind: 'number', optional: true },
+  ],
+  if_error: [
+    { name: 'calcul', what: 'Le calcul', kind: 'any' },
+    { name: 'à la place', what: 'La valeur de remplacement', kind: 'any' },
+  ],
+  workdays: [
+    { name: 'date de début', what: 'La date de début', kind: 'date' },
+    { name: 'date de fin', what: 'La date de fin', kind: 'date' },
+    { name: 'compter les jours fériés', what: '« Compter les jours fériés »', kind: 'boolean', optional: true },
+  ],
 };
 
 export interface ExpressionContext {
@@ -137,6 +182,9 @@ function common(kinds: ValueKind[]): ValueKind {
   return 'any';
 }
 
+/** « Minimum » et « Maximum » portent sur des dates dès que l'une de leurs valeurs en est une. */
+const comparesDates = (args: readonly Expression[], fields: readonly FieldDef[]): boolean => args.some((a) => resultKind(a, fields) === 'date');
+
 /** Type de résultat d'une expression (inférence statique, prudente). */
 export function resultKind(e: Expression, fields: readonly FieldDef[]): ValueKind {
   if ('value' in e) return scalarKind(e.value);
@@ -146,16 +194,27 @@ export function resultKind(e: Expression, fields: readonly FieldDef[]): ValueKin
     case 'sub':
     case 'mul':
     case 'div':
-    case 'min':
-    case 'max':
     case 'round':
     case 'days_between':
+    case 'abs':
+    case 'floor':
+    case 'round_up':
+    case 'pow':
+    case 'year':
+    case 'month':
+    case 'count_filled':
+    case 'workdays':
       return 'number';
+    case 'min':
+    case 'max':
+      return comparesDates(e.args, fields) ? 'date' : 'number';
     case 'add_days':
       return 'date';
     case 'concat':
+    case 'left':
       return 'text';
     case 'coalesce':
+    case 'if_error':
       return common(e.args.map((a) => resultKind(a, fields)));
     case 'if':
       return common([resultKind(e.then, fields), resultKind(e.else, fields)]);
@@ -222,8 +281,10 @@ export function skeleton(kind: ExpressionKind, ctx: ExpressionContext, previous?
     case 'mul':
     case 'div':
     case 'min':
-    case 'max':
-      return { op: kind, args: [arg(0, 'number'), arg(1, 'number')] };
+    case 'max': {
+      const operand: ValueKind = (kind === 'min' || kind === 'max') && expectedKind(ctx.self) === 'date' ? 'date' : 'number';
+      return { op: kind, args: [arg(0, operand), arg(1, operand)] };
+    }
     case 'round':
       return { op: 'round', arg: arg(0, 'number'), digits: 0 };
     case 'days_between':
@@ -249,6 +310,20 @@ export function skeleton(kind: ExpressionKind, ctx: ExpressionContext, previous?
       for (const o of enumField?.options ?? []) table[o.key] = expectedKind(ctx.self) === 'number' ? 0 : o.label;
       return { op: 'lookup', field: enumField?.key ?? '', table };
     }
+    case 'count_filled':
+      return { op: kind, args: [arg(0, 'any'), arg(1, 'any')] };
+    case 'pow':
+      return { op: kind, args: [arg(0, 'number'), prevArgs[1] ? arg(1, 'number') : { value: 2 }] };
+    case 'round_up':
+      return { op: kind, args: [arg(0, 'number'), { value: 0 }] };
+    case 'left':
+      return { op: kind, args: [previous ? arg(0, 'any') : defaultOperand('text', ctx), { value: 3 }] };
+    case 'if_error':
+      return { op: kind, args: [arg(0, 'any'), constantFor(expectedKind(ctx.self))] };
+    case 'workdays':
+      return { op: kind, args: [arg(0, 'date'), arg(1, 'date')] };
+    default:
+      return { op: kind, args: [arg(0, CALC_SLOTS[kind][0]!.kind)] };
   }
 }
 
@@ -302,6 +377,8 @@ export function checkExpression(formula: Expression, ctx: ExpressionContext): Ex
     }
   };
 
+  // Combien de SIERREUR entourent l'endroit lu.
+  let planned = 0;
   const visit = (e: Expression, path: string) => {
     const at = (p: string) => (path ? `${path}.${p}` : p);
     if ('value' in e) return;
@@ -311,6 +388,18 @@ export function checkExpression(formula: Expression, ctx: ExpressionContext): Ex
       return;
     }
     const name = EXPRESSION_KIND_LABELS[e.op];
+    if (isCalcOp(e.op) && 'args' in e) {
+      const slots = e.op === 'count_filled' ? [] : CALC_SLOTS[e.op];
+      e.args.forEach((a, i) => {
+        if (slots[i]) expectOperand(a, slots[i].kind, at(`args[${i}]`), `${slots[i].what} de « ${name} »`);
+        // SIERREUR dit quoi mettre quand son calcul est impossible : une division par zéro y est prévue.
+        const covered = e.op === 'if_error' && i === 0;
+        if (covered) planned += 1;
+        visit(a, at(`args[${i}]`));
+        if (covered) planned -= 1;
+      });
+      return;
+    }
     switch (e.op) {
       case 'add':
       case 'sub':
@@ -321,9 +410,12 @@ export function checkExpression(formula: Expression, ctx: ExpressionContext): Ex
         if (e.args.length < 2 && e.op !== 'min' && e.op !== 'max') {
           issues.push({ severity: 'warning', path, message: `« ${name} » n’a qu’une valeur : ajoutez-en une seconde.` });
         }
+        const operand: ValueKind = (e.op === 'min' || e.op === 'max') && comparesDates(e.args, fields) ? 'date' : 'number';
         e.args.forEach((a, i) => {
-          expectOperand(a, 'number', at(`args[${i}]`), `La valeur ${i + 1} de « ${name} »`);
-          if (e.op === 'div' && i > 0 && 'value' in a && a.value === 0) {
+          expectOperand(a, operand, at(`args[${i}]`), `La valeur ${i + 1} de « ${name} »`);
+          if (planned > 0) {
+            // Rien à signaler.
+          } else if (e.op === 'div' && i > 0 && 'value' in a && a.value === 0) {
             issues.push({ severity: 'error', path: at(`args[${i}]`), message: 'Division par zéro : le résultat serait toujours vide.' });
           } else if (e.op === 'div' && i > 0 && !('value' in a)) {
             // Chantier G : un diviseur variable peut valoir 0 ; signalé sans bloquer (résultat vide dans ce cas).
@@ -409,7 +501,7 @@ export function checkExpression(formula: Expression, ctx: ExpressionContext): Ex
           collect(e.then);
           collect(e.else);
         } else if ('op' in e && e.op === 'lookup') constants.push(...Object.values(e.table), ...(e.default !== undefined ? [e.default] : []));
-        else if ('op' in e && e.op === 'coalesce') e.args.forEach(collect);
+        else if ('op' in e && (e.op === 'coalesce' || e.op === 'if_error')) e.args.forEach(collect);
       };
       collect(formula);
       for (const c of constants) {

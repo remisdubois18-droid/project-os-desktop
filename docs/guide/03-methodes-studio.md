@@ -328,6 +328,11 @@ L’éditeur propose les champs et les fonctions pendant que vous tapez. Il sign
 - **Fonctions** montre celles qui existent, avec un exemple. Les noms français et anglais sont compris : `SI` ou `IF`, `SOMME` ou `SUM`.
 - Les valeurs se séparent par un point-virgule. Les décimales s’écrivent avec une virgule ou un point.
 - `VIDE` ne met rien, par exemple `=SI([Charge]>0; [Prix]; VIDE)`.
+- Un nombre s’écrit aussi avec des espaces : `1 000`. `MIN` et `MAX` comparent des nombres ou des dates.
+- `NB.JOURS.OUVRES([Début]; [Échéance])` compte du lundi au vendredi, sans les jours fériés de France. Il ne suit pas les fermetures de votre
+  espace.
+- `SIERREUR([Coût] / [Quantité]; 0)` met 0 quand le calcul est impossible.
+- Une version de méthode publiée avec un de ces calculs récents demande la version 0.10.12 de Project OS, ou une suivante.
 - **Construire avec des listes** compose la même formule sans rien écrire.
 
 ![Charge multipliée par le prix d’une journée, et l’aperçu du résultat](images/img-studio-calcul.webp)
@@ -342,6 +347,9 @@ Vous adaptez la fiche à ce que la personne a déjà répondu.
 
 Une condition lit un autre champ, le titre ou le statut. Vous pouvez en poser plusieurs, puis choisir **Toutes les conditions (et)**
 ou **Au moins une condition (ou)**.
+
+**Comparer un calcul :** dans la liste des champs, choisissez **Un calcul…** et écrivez-le comme une formule. Exemple :
+`[Quantité]*[Prix]` est supérieur à `1 000`. Le choix **un calcul…** existe aussi à droite, pour la valeur comparée.
 
 **À savoir :**
 
@@ -737,6 +745,8 @@ et la date de fin se remplit.
 - La saisie s’ouvre partout où le statut change : fiche, liste, Kanban, **Mon travail**, réunion.
 - Le statut, les réponses et les mises à jour s’enregistrent ensemble, ou pas du tout.
 - Un champ que le nouveau statut rend obligatoire est demandé tout seul, sans réglage ici.
+- Tant qu’une réponse obligatoire manque, la fenêtre dit laquelle à côté de **Confirmer**.
+- « prend la date du jour, plus 10 jours » : si une échéance tombe un jour non travaillé, elle passe au jour de travail suivant.
 - Une condition du passage peut porter sur un champ demandé : elle est jugée avec la réponse.
 - Une exception justifiée ne dispense pas d’une réponse obligatoire.
 - Un champ est soit demandé, soit mis à jour, jamais les deux. Un champ calculé ne peut être ni l’un ni l’autre.

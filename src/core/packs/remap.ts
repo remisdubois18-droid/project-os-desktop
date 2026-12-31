@@ -35,6 +35,8 @@ export function remapCondition(c: Condition, map: KeyMap): Condition {
       return { ...c, condition: remapCondition(c.condition, map) };
     case 'linked':
       return c; // clés du type lié, pas de l'objet remappé
+    case 'compare':
+      return { ...c, left: remapExpression(c.left, map), right: remapExpression(c.right, map) };
     default:
       return 'otherField' in c ? { ...c, field: mapKey(c.field, map), otherField: mapKey(c.otherField, map) } : { ...c, field: mapKey(c.field, map) };
   }

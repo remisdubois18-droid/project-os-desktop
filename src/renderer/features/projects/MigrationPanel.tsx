@@ -163,17 +163,25 @@ export function MigrationStops({ stops }: { stops: readonly MigrationStop[] }) {
   );
 }
 
-/** Ce que le retour à la version d'avant rend (D-1091) : les premières lignes, puis le reste replié. */
-export function GivenBackLines({ lines }: { lines: NonNullable<MigrationPlan['givenBack']> }) {
+/**
+ * Ce que le retour à la version d'avant rend (D-1091), et les choix qu'il laisse de côté parce que celui dont ils dépendent a changé (D-1424) :
+ * les premières lignes, puis le reste replié.
+ */
+export function GivenBackLines({ lines, aside = false }: { lines: NonNullable<MigrationPlan['leftAside']>; aside?: boolean }) {
   if (lines.length === 0) return null;
   const row = (l: (typeof lines)[number], i: number) => (
     <li key={i}>
       {l.ref} — {l.label} : {l.shown}
+      {l.why ? `. ${l.why}` : ''}
     </li>
   );
+  const id = aside ? 'migration-aside-title' : 'migration-given-title';
   return (
-    <section data-migration="rendu" aria-labelledby="migration-given-title">
-      <h3 id="migration-given-title">Ce qui est rendu ({lines.length})</h3>
+    <section data-migration={aside ? 'de-cote' : 'rendu'} aria-labelledby={id}>
+      <h3 id={id}>
+        {aside ? 'Choix laissés de côté' : 'Ce qui est rendu'} ({lines.length})
+      </h3>
+      {aside && <p className="muted small">Ils ne vont plus avec un choix fait depuis. Ils restent lisibles dans l’historique.</p>}
       <ul className="reasons">{lines.slice(0, 8).map(row)}</ul>
       {lines.length > 8 && (
         <details>
@@ -310,6 +318,7 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
           )}
           <MigrationBlocking blocking={p.blocking} />
           <GivenBackLines lines={p.givenBack ?? []} />
+          <GivenBackLines lines={p.leftAside ?? []} aside />
           {changes.data && (
             <section className="studio-changes" data-migration="ce-qui-change" aria-labelledby="migration-changes-title">
               <h3 id="migration-changes-title">{CHANGES.title}</h3>
