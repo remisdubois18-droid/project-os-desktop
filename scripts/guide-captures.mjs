@@ -48,7 +48,8 @@ const lancer = (args, env = {}) => spawnSync('node', args, { cwd: racine, stdio:
 const jouer = (fichier, sortie) =>
   new Promise((fini) => {
     const debut = Date.now();
-    const p = spawn('node', ['scripts/run-e2e.mjs', `tests/e2e/${fichier}`, '--trace', 'off', '--output', join(sortie, fichier)], { cwd: racine, stdio: ['ignore', 'pipe', 'pipe'] });
+    // `LANGUAGE` : une date vide s'écrit « jj/mm/aaaa », comme sur un Windows français.
+    const p = spawn('node', ['scripts/run-e2e.mjs', `tests/e2e/${fichier}`, '--trace', 'off', '--output', join(sortie, fichier)], { cwd: racine, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, LANGUAGE: 'fr' } });
     let dit = '';
     for (const flux of [p.stdout, p.stderr]) flux.on('data', (d) => (dit += d));
     p.on('close', (code) => {
