@@ -314,7 +314,8 @@ export class TypingLedger {
     for (const [key, e] of this.entries) {
       const saving = e.field.saving();
       // Fenêtre refermée : la personne a enregistré ou abandonné.
-      if (saving === null || saving === 'saved' || e.kept === 'copy' || !e.field.present() || apart(e)) continue;
+      if (saving === null || saving === 'saved' || e.kept === 'copy' || !e.field.present()) continue;
+      if (apart(e)) continue;
       const connected = e.field.connected();
       if (saving === 'unreadable') {
         if (connected && !net) add(key, e, [{ label: e.label, value: INCOMPLETE_INPUT }]);

@@ -163,7 +163,7 @@ describe('L2bis-A1 : depuis le point d’avancement', () => {
       { title: 'Note vide', reason: 'document sans version' },
       { title: 'Comite.pptx', reason: 'déjà jointe à la réunion' },
     ]);
-    expect(log.filter(([m]) => m === 'meetings.addAttachment').map(([, p]) => p)).toEqual([{ meetingId: 'm1', sourcePath: '/espace/doc-a/v2.pdf' }]);
+    expect(log.filter(([m]) => m === 'meetings.addAttachment').map(([, p]) => p)).toEqual([{ meetingId: 'm1', sourcePath: '/espace/doc-a/v2.pdf', asIs: true }]);
     expect(log.find(([m]) => m === 'meetings.addAgendaPoint')?.[1]).toEqual({ meetingId: 'm1', itemId: 'd1' });
   });
 
@@ -183,7 +183,7 @@ describe('L2bis-A1 : depuis le point d’avancement', () => {
     const point = { frozen: { pendingDecisions: [], pieces: [{ id: 'x', ref: 'X', title: 'Note', version: 2, versionId: seen.id }] } } as unknown as ProgressReport;
     const ask = fakeAsk({ 'documents.get': () => ({ versions: [other, seen] }), 'meetings.addAttachment': () => ({ id: 'a', fileName: 'v3.pdf', sha256: seen.sha256 }) }, log);
     await prep.prefillFromReport('m1', point, { agenda: [], attachments: [] }, ask as never);
-    expect(log.find(([m]) => m === 'meetings.addAttachment')?.[1]).toEqual({ meetingId: 'm1', sourcePath: seen.absolutePath });
+    expect(log.find(([m]) => m === 'meetings.addAttachment')?.[1]).toEqual({ meetingId: 'm1', sourcePath: seen.absolutePath, asIs: true });
   });
 
   it('dossier prérempli : document illisible pour le compte → dit, les autres pièces jointes quand même', async () => {

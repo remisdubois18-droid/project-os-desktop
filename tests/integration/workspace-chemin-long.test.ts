@@ -64,7 +64,7 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
     expect(err).not.toBeNull();
     expect(err?.code).not.toBe('INTERNAL');
     expect(err?.code).toBe('WORKSPACE_LOCKED');
-    expect(err?.message).toContain('Le verrou de cet Espace de travail est incomplet ou illisible.');
+    expect(err?.message).toContain('Le dossier « .project-os.lock » de cet Espace de travail contient un fichier qui ne vient pas de Project OS (« occupe »)');
     app2.dispose();
   });
 

@@ -121,6 +121,8 @@ test('images du guide : l’Espace de travail', async () => {
   mkdirSync(copies);
   const CLE_USB = [copies, 'E:\\Sauvegardes\\'] as const;
   try {
+    // L'horloge reculée donne à l'espace six jours d'âge : sans cela, le point des fonctions nouvelles (D-1415) serait sur les images.
+    await page.evaluate(() => localStorage.setItem('projectos.ui.new', JSON.stringify({ base: '99.0.0', seen: [] })));
     // L'accueil, prêt à créer : le dossier se lit sous « Changer l'emplacement ».
     await page.getByLabel('Nom de l’Espace de travail').fill('Mes projets');
     await page.getByLabel('Votre nom').fill(CAMILLE);

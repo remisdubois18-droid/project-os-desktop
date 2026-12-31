@@ -54,7 +54,7 @@ export function FavoritesDialog({
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
-  const projects = useQuery(() => call('projects.list', {}), [], neverChanges).data;
+  const projects = useQuery(() => call('projects.list', {}), [], (n) => n.some((x) => x.entityKind === 'project')).data;
   const [wanted, setWanted] = useState(projectId);
   const open = projects?.filter((p) => p.status !== 'archived');
   // Un projet archivé, ouvert derrière la fenêtre, n'a pas de favori : le dernier projet ouvert est proposé.

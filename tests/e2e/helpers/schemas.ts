@@ -12,3 +12,9 @@ export async function menuExporter(portee: Page | Locator): Promise<Locator> {
 export async function exporterSchema(portee: Page | Locator, format: 'svg' | 'pdf' | 'png' | 'vsdx'): Promise<void> {
   await (await menuExporter(portee)).getByTestId(`diagram-export-${format}`).click();
 }
+
+/** Grand dessin (D-1423) : après « PDF », la feuille se choisit ; ici, une page A4 quand même. */
+export async function pdfSurUnePageA4(page: Page): Promise<void> {
+  await page.getByTestId('diagram-sheet-a4').check();
+  await page.getByTestId('diagram-sheet-export').click();
+}

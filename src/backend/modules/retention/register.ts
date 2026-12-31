@@ -15,13 +15,13 @@ import { parseJson } from '../../util/json';
 import { ZipWriter } from '../../util/zip';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { ModuleContext } from '../types';
+import { hasAbsence } from '../workcal/read';
 
 /** Présence d'une donnée, projets clos compris : la fiche dit ce qui est gardé. */
 const PRESENT: Partial<Record<RegisterData, string>> = {
   times: 'SELECT 1 FROM timesheets_entries',
   skills: 'SELECT 1 FROM people_skills',
   rates: 'SELECT 1 FROM resources_rates UNION ALL SELECT 1 FROM resources_project_rates UNION ALL SELECT 1 FROM sealed_rates',
-  absences: "SELECT 1 FROM workcal_person_days WHERE removed_at IS NULL AND kind = 'off'",
   participants: 'SELECT 1 FROM meeting_participants',
   recordings: 'SELECT 1 FROM recordings',
   suppliers: 'SELECT 1 FROM suppliers_cards',
@@ -51,7 +51,7 @@ function dataOf(s: WorkspaceSession): Record<RegisterData, boolean> {
   }
   const present = (k: RegisterData) => found.has(k) || (PRESENT[k] !== undefined && has(PRESENT[k]));
   return {
-    times: present('times'), skills: present('skills'), rates: present('rates'), absences: present('absences'), participants: present('participants'), recordings: present('recordings'),
+    times: present('times'), skills: present('skills'), rates: present('rates'), absences: hasAbsence(s.db), participants: present('participants'), recordings: present('recordings'),
     stakeholders: present('stakeholders'), suppliers: present('suppliers'), guests: present('guests'), trainees: present('trainees'), answers: present('answers'), sends: present('sends'), assistant: present('assistant'),
   };
 }
