@@ -17,7 +17,6 @@ const GARDEES: { debut: string; pourquoi: string }[] = [
   { debut: 'SELECT i.id, i.type_key, i.state FROM automation_due_occurrences o', pourquoi: 'une seule échéance d’une seule série' },
   { debut: 'SELECT folder_id, folder, real_folder FROM project_copy_folders c', pourquoi: 'quelques dossiers par projet' },
   { debut: 'DELETE FROM project_files_aside AS f', pourquoi: 'un fichier par import, quelques dizaines par espace' },
-  { debut: 'SELECT i.id, i.ref, i.title, i.type_key, i.state, i.project_id, MAX(r.at) AS at FROM form_receipts r', pourquoi: 'VIT-25, corrigé par le chantier des données : ligne à retirer une fois réuni' },
 ];
 
 interface Node {

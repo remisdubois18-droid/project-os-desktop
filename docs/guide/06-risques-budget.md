@@ -1433,7 +1433,7 @@ Le tableau de bord du projet résume les risques, le budget et les marchés. Vou
 |---|---|---|
 | **Risques principaux** | Le nombre de risques ouverts et les cinq plus critiques, avec la personne en charge | **Voir la matrice et le registre** |
 | **Budget** | Le prévu, le commandé, le payé, l’enveloppe et les quatre premières alertes | **Voir le budget détaillé** |
-| **Marchés et achats** | Le nombre de marchés ouverts, leur consommé, leur facturé, ce qui reste à payer et quatre alertes au plus. Aussi les commandes à recevoir et les factures non payées, s’il y en a | **Voir les marchés et achats** |
+| **Marchés et achats** | Le nombre de marchés ouverts, leur consommé, leur facturé, ce qui reste à payer et quatre alertes au plus. Aussi les commandes à recevoir, s’il y en a | **Voir les marchés et achats** |
 
 La place de ces encarts dépend de la méthode :
 

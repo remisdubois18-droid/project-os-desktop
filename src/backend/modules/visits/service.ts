@@ -4,7 +4,7 @@
  * et celle qui échoue est nommée. Le même fichier importé de nouveau n'ajoute que ce qui manque.
  */
 import { randomBytes } from 'node:crypto';
-import type { ApiParsedParams } from '../../../core/contracts/api';
+import type { ApiParsedParams, ApiResult } from '../../../core/contracts/api';
 import type { FieldNotesImported, FieldNotesPreview } from '../../../core/contracts/api/visits';
 import type { Item, Project } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';

@@ -81,6 +81,6 @@ describe('avis dans « Rappels »', () => {
   it('compte dans le nombre du bouton, et le détail le dit', () => {
     const vides = { groups: [], counts: {}, total: 0 } as unknown as Reminders;
     expect(buttonTotal(vides, 0, 0, 0, 0, 0, 0, 1)).toBe(1);
-    expect(totalBreakdown(vides, 0, 0, false, 0, 0, 0, 0, 1)).toContain('avis sur vos jours de travail');
+    expect(totalBreakdown(vides, 0, 0, false, 0, 0, 0, 0, 0, 1)).toContain('avis sur vos jours de travail');
   });
 });

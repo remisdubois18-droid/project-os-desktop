@@ -32,6 +32,15 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Un rapport rangé par mois se lit aussi par trimestre ou par année. Un tableau détaillé montre ses totaux.
 - Dépôt automatique : ouvrez « Rapports », puis « Exporter… ». Si un dépôt manque, « Rappels » le dit et Project OS réessaie.
 
+### Factures et achats
+
+- Une facture augmentée après son paiement redevient à payer, pour la différence seulement.
+- Annuler une ligne ou une facture déjà payée prévient, et le budget garde une alerte.
+- Deux factures du même fournisseur avec le même numéro se signalent avant de payer.
+- Chaque montant d’une fiche dit s’il s’écrit en HT ou en TTC.
+- Le tableau de bord montre ce qui reste à payer.
+- Le texte d’une facture électronique garde ses références et ses dates.
+
 ### Suivi des projets
 
 - Suivi des sprints : une courbe montre, pour chaque version, le travail fait et le travail prévu au fil des jours.
@@ -51,6 +60,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - L’export vers Microsoft Project écrit toutes les personnes d’une tâche partagée, avec leur part.
 - Un planning exporté vers Microsoft Project puis repris garde les décalages après ses jalons.
 - Un export de Trello n’est plus lu comme un tableau vide : l’import le reconnaît et vous mène à la reprise.
+- Annuler un import dit d’abord ce que vous avez ajouté depuis et qui partirait avec : commentaires, pièces jointes, temps passé.
 
 ### Réunions, visites et invités
 
@@ -101,17 +111,28 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Un fichier protégé par un mot de passe est annoncé comme tel, et non plus comme abîmé.
 - Un modèle PowerPoint avec un graphique ordinaire ne demande plus de confirmation.
 
+### Travailler en équipe
+
+- Mettez tous les ordinateurs de l’équipe en 0.10.13 avant de noter un paiement : la version d’avant ne lit pas la nouvelle écriture.
+- Deux personnes notent des jours de travail en même temps : les deux saisies sont gardées.
+- Un administrateur change vos jours de travail ? « Rappels » vous dit qui, et quoi. Un responsable de projet ne peut plus les changer.
+- Avec un accès « Lecture », vous pouvez noter vos propres absences.
+- Le même fichier de téléphone importé par deux personnes : un avis montre les doublons, et vous choisissez la fiche à garder.
+
 ### Données personnelles
 
 - Notice d’enregistrement : choisissez la base légale parmi trois phrases prêtes. Rien n’est choisi à votre place.
 - La fiche du registre dit aussi le journal de chantier, les demandeurs, les fournisseurs d’un projet et ce qui est à la corbeille.
 - « Tout ce qui la concerne » montre les réponses aux commentaires qui nomment la personne.
 - Un sondage supprimé définitivement emporte aussi son brouillon.
+- Avant d’effacer un son ou une transcription arrivés au bout de leur durée, Project OS vous prévient, au moins 7 jours avant.
+- Geler un projet garde aussi ses sons, ses transcriptions et sa corbeille. Un projet en cours peut être gelé, dans « Durées de conservation ».
 - Notes de visite, journal et accueil au téléphone : l’écran dit comment tout effacer du téléphone.
 
 ### Vitesse
 
 - La page des formations s’ouvre sans attendre, même avec plus de mille sessions.
+- Choisir une durée pour les anciennes réponses aux formulaires ne ralentit plus l’application.
 - En équipe, l’échange de milliers de pièces jointes ne fige plus l’application.
 
 ## 0.10.12
