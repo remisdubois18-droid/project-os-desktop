@@ -1,6 +1,8 @@
 @layer ecrans {
 /* Module Fournisseurs — classes préfixées « providers- » (ne pas modifier styles.css). */
-.providers .card, .providers-tab .card { margin-top: 14px; display: grid; gap: 10px; }
+.providers .card, .providers-tab .card { margin-top: 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+/* Très grand zoom : un tableau plus large que l'écran défile dans son cadre, la page non (D-1516). */
+.providers-scroll { overflow-x: auto; }
 .providers h2, .providers-tab h2 { font-size: var(--size-lead); margin: 0; }
 .providers-table td { vertical-align: top; }
 .providers-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

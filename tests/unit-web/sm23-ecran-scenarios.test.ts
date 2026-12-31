@@ -168,7 +168,7 @@ describe('tranche l3-2 — rôle qui décide et indicateurs de ce projet, à l�
 });
 
 describe('tranche l3-2, relecture R2 — « non applicable » vaut pour le portefeuille ; sur le tableau de bord, l’encart reste vide ou à 0', () => {
-  // Le tableau de bord du projet (`CockpitView.tsx`) affiche toujours « En retard », « Blocages », « Décisions attendues » avec leur
+  // Le tableau de bord du projet (`CockpitView.tsx`) affiche toujours « En retard », « Blocages », « Décisions à prendre » avec leur
   // compteur : l'essai ne doit pas dire que l'encart sera « non applicable », ni que le tableau de bord ne compte jamais zéro.
   const d: Souple = atelier('user.sans_echeance_r2');
   for (const t of d.objectTypes) if (t.roles) delete t.roles.due;

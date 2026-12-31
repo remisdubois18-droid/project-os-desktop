@@ -651,7 +651,7 @@ export function ReminderCenter() {
         {/* D-336 (WCAG 2.5.3, RGAA 11.9) : le nom lu commence par le mot affiché « Rappels » ; la suite du nom est un texte
             réservé aux lecteurs d'écran (et non un `aria-label` qui remplaçait le mot visible), les compteurs restent masqués. */}
         <MenuIcon entryKey="partie:rappels" />
-        {VISIBLE_WORD}
+        <span className="reminders-word">{VISIBLE_WORD}</span>
         <span className="sr-only">{readNameRest(withActivityName(boardBadgeName(total, boardAll), forYou))}</span>
         {total !== null && (
           <span className="reminders-count" aria-hidden="true">

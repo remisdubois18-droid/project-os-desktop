@@ -464,7 +464,15 @@ export const MODULE_ACTION_LABELS: Record<string, string> = {
   survey: 'Sondage',
   runsheet: 'Déroulé heure par heure',
   study: 'Étude du planning',
+  // D-1517 : le Journal montrait le code de ces quatre-là.
+  shared_thing: 'Matériel ou salle',
+  booking: 'Réservation',
+  project_template: 'Modèle de projet',
+  work_template: 'Modèle',
 };
+
+/** Action que cette version ne connaît pas (écrite par une version plus récente) : le Journal ne montre pas son code (D-1517). L'export l'a, dans sa colonne. */
+export const UNKNOWN_ACTION_LABEL = 'Autre changement';
 
 /**
  * Libellé d'une action au Journal : libellé propre au genre d'élément s'il existe, puis actions connues, sinon nom du
@@ -477,7 +485,7 @@ export function journalActionText(action: string, entityKind?: string, changes?:
     if (after === 'retiré') return 'Exigence de code retirée sur ce poste';
     if (after === 'exigé') return 'Exigence de code remise sur ce poste';
   }
-  return (entityKind ? KIND_ACTION_LABELS[entityKind]?.[action] : undefined) ?? ACTION_LABELS[action] ?? MODULE_ACTION_LABELS[action.split('.')[0]!] ?? action;
+  return (entityKind ? KIND_ACTION_LABELS[entityKind]?.[action] : undefined) ?? ACTION_LABELS[action] ?? MODULE_ACTION_LABELS[action.split('.')[0]!] ?? UNKNOWN_ACTION_LABEL;
 }
 
 /** Nom de l'automatisme (D-603) que porte un événement `flows.*` ; `null` : sans nom, ou contenu effacé. */

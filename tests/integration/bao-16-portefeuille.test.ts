@@ -107,7 +107,7 @@ describe('indicateurs du portefeuille exportés', () => {
     expect(zipEntries(r.path).find((e) => e.name === 'xl/workbook.xml')!.data.toString('utf8')).toContain('name="Portefeuille"');
     const rows = xlsxRows(r.path);
     expect(rows[0]).toEqual(['Indicateurs du portefeuille']);
-    expect(rows).toContainEqual(['Projet', 'Statut', 'Avancement', 'En retard', 'Bloqués', 'Décisions attendues', 'Dépendances en conflit', 'Prochain jalon']);
+    expect(rows).toContainEqual(['Projet', 'Statut', 'Avancement', 'En retard', 'Bloqués', 'Décisions à prendre', 'Dépendances en conflit', 'Prochain jalon']);
     expect(rows.find((x) => x[0] === 'EUR1 — Refonte intranet')![3]).toBe('1');
     expect(JSON.stringify(rows)).not.toContain('Filiale américaine');
   });

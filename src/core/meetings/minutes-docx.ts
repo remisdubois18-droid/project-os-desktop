@@ -4,7 +4,7 @@
  * sections `items` (SCR-A3) deviennent un tableau d'une ligne par objet ; les autres, un paragraphe par ligne.
  */
 import type { MinutesSection, MinutesVersion } from '../contracts/api/meetings';
-import { W_NS, minimalPackageParts } from '../documents/wordml-build';
+import { W_NS, minimalPackageParts, outlineProps } from '../documents/wordml-build';
 import { escapeXml } from '../documents/xml';
 import { EMPTY_SECTION } from './minutes';
 import { minutesPrintDocument, type MinutesHead } from './minutes-print';
@@ -34,7 +34,7 @@ function listTable(header: string, rows: string[]): string {
 }
 
 function sectionXml(s: MinutesSection): string {
-  const heading = para(run(s.title, '<w:b/><w:sz w:val="26"/>'), '<w:keepNext/><w:spacing w:before="240" w:after="120"/>');
+  const heading = para(run(s.title, '<w:b/><w:sz w:val="26"/>'), `<w:keepNext/><w:spacing w:before="240" w:after="120"/>${outlineProps('heading')}`);
   const body = s.kind === 'items' && s.body.trim() !== '' ? listTable('Éléments', lines(s.body)) : lines(s.body).map((l) => para(run(l))).join('');
   return heading + body;
 }
@@ -42,7 +42,7 @@ function sectionXml(s: MinutesSection): string {
 export function minutesDocumentXml(head: MinutesHead, version: Version, sections: MinutesSection[]): string {
   const doc = minutesPrintDocument(head, version, sections);
   const body =
-    para(run(doc.title, '<w:b/><w:sz w:val="32"/>'), '<w:spacing w:after="120"/>') +
+    para(run(doc.title, '<w:b/><w:sz w:val="32"/>'), `<w:spacing w:after="120"/>${outlineProps('title')}`) +
     para(run(doc.subtitle ?? '', '<w:i/>'), '<w:spacing w:after="240"/>') +
     sections.map(sectionXml).join('') +
     para(run(doc.footer, '<w:i/><w:sz w:val="18"/>'), '<w:spacing w:before="360"/>');

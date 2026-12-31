@@ -349,7 +349,7 @@ Au clavier : **Alt + ←** et **Alt + →**. Les boutons de côté de la souris 
 
 ### Ce que la fenêtre propose
 
-- **Aller à** : les écrans et les gestes qui répondent à vos mots, six au plus. Chaque ligne dit où elle mène.
+- **Aller à** : les écrans et les gestes qui répondent à vos mots, six au plus, sans compter ceux de la page ouverte. Chaque ligne dit où elle mène.
   Si rien ne répond à tous vos mots, la fenêtre propose les gestes les plus proches et le dit.
   Si une rubrique manque dans le projet ouvert, elle propose de l’ajouter.
   Ouvrez d’abord un projet pour y trouver ses gestes, comme « ajouter une tâche » ou « budget ».
@@ -396,7 +396,7 @@ Un élément est tout ce qui a une fiche : une action, une décision, un risque,
 - Un clic sur une salle ou un matériel montre ses réservations de la semaine.
 - Le texte d’un PDF scanné ou d’une photo de document se cherche aussi. Project OS le reconnaît sur votre ordinateur, peu à peu, pendant que
   vous travaillez : comptez une seconde par page. Il lit le français imprimé, 30 pages au plus par fichier, et peut se tromper sur un mot.
-- Les enregistrements, leurs transcriptions et les étiquettes ne sont pas cherchés.
+- Un enregistrement se retrouve par ce qui s’y dit, une fois transcrit, pas par son nom. Les étiquettes ne sont pas cherchées.
 - Les demandes reçues se cherchent dans **Portefeuille**, rubrique **Demandes**.
 
 ### Filtrer et trier

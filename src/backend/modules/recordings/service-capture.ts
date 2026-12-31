@@ -589,7 +589,7 @@ export abstract class RecordingCapture extends RecordingServiceBase {
     this.assertProjectWritable(m.projectId);
     const notice = this.notice();
     if (p.decision === 'granted') {
-      if (!notice) throw new PosError('VALIDATION', 'Renseignez d’abord la notice aux participants (rubrique « Enregistrements », réglages, ou panneau « Transcription » de la réunion) : elle est affichée avant tout accord.');
+      if (!notice) throw new PosError('VALIDATION', 'Renseignez d’abord la notice aux participants (Portefeuille, Réunions, affichage « Enregistrements », ou panneau « Transcription » de la réunion) : elle est affichée avant tout accord.');
       if (!p.participantsInformed) throw new PosError('VALIDATION', 'Confirmez que les participants ont reçu l’information (notice) avant d’accorder l’enregistrement.');
     }
     const id = newId();

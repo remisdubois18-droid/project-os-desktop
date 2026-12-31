@@ -225,6 +225,29 @@ main.content,
   }
 }
 
+/* D-1516 : à 400 %, « Rappels » se réduit à son icône et à son nombre (le mot reste lu) ; un nom de partie long tient alors à côté. */
+@media (max-width: 480px) {
+  .spaces-bar {
+    padding-right: 98px;
+  }
+  .layout .reminders .reminders-button > .icon-menu {
+    display: inline-block;
+  }
+  .reminders-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  /* Un bouton au texte long passe à la ligne : la page ne défile jamais de côté pour lui. */
+  main.content .btn {
+    max-width: 100%;
+    white-space: normal;
+  }
+}
+
 /* ---------- DSA-02 : étapes et outils repliés en petite fenêtre seulement ---------- */
 .small-group,
 .small-group-body {

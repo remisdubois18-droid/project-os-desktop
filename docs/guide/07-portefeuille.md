@@ -39,7 +39,7 @@ Les autres rubriques ont leur chapitre :
 - **Projets** : [chapitre 4](04-projets-vues.md).
 - **Registre des décisions** et **Liste des personnes** : [chapitre 6](06-risques-budget.md).
 - **Équipe** : [chapitre 17](17-equipe.md).
-- **Réunions** et **Enregistrements** : [chapitre 9](09-reunions-enregistrements.md).
+- **Réunions**, avec son affichage **Enregistrements** : [chapitre 9](09-reunions-enregistrements.md).
 
 ## Projets à surveiller
 
@@ -72,6 +72,7 @@ surveiller ou en difficulté.
 | **Avancement par projet, en graphique** | La part terminée de chaque projet, en barres. Un clic sur une barre ouvre le projet. |
 | **Détails par projet** | Treize colonnes : météo, méthode, étape, jalon, risques, budget, dépendances, dernière activité… |
 | **Synthèses du portefeuille** | Les totaux : retards, blocages, risques, budget… « Comment est-ce calculé ? » donne chaque règle. |
+| **Règles de calcul** | Comment la météo et les chiffres du tableau sont calculés. |
 
 **À savoir :**
 
@@ -334,7 +335,7 @@ Les projets qui utilisent cette version de la méthode ont alors :
 - Un projet clôturé ou supprimé garde ses salles. Cliquez sa réservation, puis **Annuler la réservation…** pour les libérer.
 - Dans une équipe, tout le monde voit les réservations et leur motif, même sans avoir le projet. Son nom n’est pas montré.
 - **Journal…**, en haut de la page **Matériel et salles**, dit qui a réservé, déplacé ou annulé, et quand.
-- Ce que vous aviez réservé avant d’entrer dans l’équipe reste sur votre ordinateur. Réservez-le de nouveau pour que les autres le voient.
+- Ce que vous aviez réservé avant d’entrer dans l’équipe ne se voit pas tout seul : cliquez sur **Montrer à l’équipe…**, comme plus haut.
 
 ## Demandes
 
@@ -378,8 +379,8 @@ La personne qui a répondu devient le demandeur. Le même formulaire peut servir
 - Un classeur se renvoie au format Excel (`.xlsx`). LibreOffice sait l’enregistrer ainsi.
 - Ces formulaires restent sur votre ordinateur. Une équipe ne les partage pas.
 
-Un projet a la même chose pour ses risques, ses actions et ses autres éléments : rubrique **Formulaires**
-([chapitre 9](09-reunions-enregistrements.md)).
+Un projet a la même chose pour ses risques, ses actions et ses autres éléments : rubrique **Formulaires** du volet
+**Réunions et communication**, au besoin sous **Voir … de plus** ([chapitre 9](09-reunions-enregistrements.md)).
 
 ### Suivre les demandes
 
@@ -599,6 +600,8 @@ Pour compter avec vos propres champs :
 
 - **Ranger par** propose aussi les champs de vos projets, sous les choix habituels : par exemple **Service** ou **Lot**.
 - **Compter un champ…** donne la somme ou la moyenne d’un nombre, par exemple **Montant prévu**.
+- **Détailler par** partage chaque barre ou chaque ligne selon un second choix, par exemple le statut.
+- **Ne garder qu’une partie** compte seulement ce qui répond à votre choix.
 - **Temps passé** paraît si la méthode d’un projet suit le temps. Il ne se range pas par personne.
 
 Exemples : les tickets par service, le temps passé par catégorie, le total du budget par lot.
@@ -693,7 +696,7 @@ Pour noter une période où rien ne doit être mis en production :
 Une dépendance dit qu’un élément en attend un autre, dans le même projet ou ailleurs. L’écran nomme toujours
 l’**élément qui attend** et l’**élément attendu**.
 
-1. Ouvrez le projet qui attend, volet **Planning**, rubrique **Dépendances**.
+1. Ouvrez le projet qui attend, volet **Planning**, rubrique **Dépendances** (au besoin, sous **Voir … de plus**).
 2. Choisissez l’**Élément du projet qui attend**.
 3. Recherchez l’élément attendu par sa référence, son titre ou son projet.
 4. Choisissez-le dans **Élément attendu**, puis cliquez **Ajouter la dépendance**.
@@ -718,7 +721,7 @@ de tous les projets.
 
 Avant de repousser un élément, regardez ce qu’il entraîne dans les autres projets.
 
-1. Ouvrez le projet attendu, volet **Planning**, rubrique **Dépendances**.
+1. Ouvrez le projet attendu, volet **Planning**, rubrique **Dépendances** (au besoin, sous **Voir … de plus**).
 2. Sous **Bloque (autres projets)**, cliquez **Simuler un glissement** sur la ligne voulue.
 3. Donnez le nombre de jours de travail, de 1 à 130, puis cliquez **Simuler**.
 

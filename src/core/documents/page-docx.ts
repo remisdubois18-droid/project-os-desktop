@@ -3,22 +3,15 @@
  * et points de départ proposés à la création. Logique pure.
  */
 import type { NativeEditBlock } from '../contracts/api/documents-native';
-import { MAIN_RELS_NAME, minimalPackageParts, W_NS } from './wordml-build';
+import { minimalPackageParts, W_NS } from './wordml-build';
 
 const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
-const STYLES_PART = 'word/styles.xml';
 /** Texte en 11 points, un peu d'air après chaque paragraphe : réglages de tout le document, modifiables dans Word. */
 const STYLES = `${HEAD}<w:styles xmlns:w="${W_NS}"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="fr-FR"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style></w:styles>`;
-const STYLES_RELATION = '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>';
 const BLANK = `${HEAD}<w:document xmlns:w="${W_NS}"><w:body><w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1417" w:bottom="1417" w:left="1417" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`;
 
 /** Parties d'une page vide. */
-export function blankPageParts(): { name: string; text: string }[] {
-  const override = `<Override PartName="/${STYLES_PART}" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>`;
-  const added = (name: string, text: string) =>
-    name === '[Content_Types].xml' ? text.replace('</Types>', `${override}</Types>`) : name === MAIN_RELS_NAME ? text.replace('</Relationships>', `${STYLES_RELATION}</Relationships>`) : text;
-  return [...minimalPackageParts(BLANK).map((p) => ({ name: p.name, text: added(p.name, p.text) })), { name: STYLES_PART, text: STYLES }];
-}
+export const blankPageParts = (): { name: string; text: string }[] => minimalPackageParts(BLANK, STYLES);
 
 export interface PageStarter {
   key: string;

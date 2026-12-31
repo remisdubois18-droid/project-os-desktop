@@ -271,7 +271,7 @@ Pour changer ces touches ou couper le raccourci, ouvrez **Paramètres**, groupe 
 
 ### Voir sa journée en heures
 
-Au-dessus de votre plan, cliquez sur **Heures**. Vos tâches se placent dans la journée, à côté de vos réunions et de vos étapes de déroulé.
+Dès que votre plan contient une ligne, cliquez sur **Heures**, au-dessus. Vos tâches se placent dans la journée, à côté de vos réunions et de vos étapes de déroulé.
 **Liste** ramène l’affichage de départ. Votre choix est gardé.
 
 - **Tout placer d’un clic** : sous **Sans heure**, cliquez sur **Placer mes tâches**. Elles vont dans vos moments libres, dans l’ordre du plan.
@@ -343,15 +343,20 @@ Cliquez sur **Rappels**. Le panneau **Rappels du jour** range les éléments par
 | Groupe | Ce qu’il contient |
 |---|---|
 | **Vos rappels** | Ceux que vous avez posés vous-même ([Me le rappeler](#me-le-rappeler)) |
+| **Visas attendus de vous** | Les documents qui attendent votre visa ([chapitre 8](08-documents-modeles.md)) |
 | **Réservations en conflit** | Vos réservations de salles ou de matériel prises en même temps qu’une autre ([chapitre 7](07-portefeuille.md#être-prévenu-dun-conflit)) |
 | **Fiches de fournisseurs changées** | Dans une équipe, ce qu’une autre personne a changé dans l’annuaire, si vous suivez des achats. **J’ai vu ce changement** retire la ligne ([chapitre 7](07-portefeuille.md#fournisseurs)) |
 | **Vos étapes de déroulé** | Vos étapes d’aujourd’hui et de demain ([chapitre 20](20-planning-calendrier.md#le-déroulé-heure-par-heure)) |
+| **Connexions à reconnecter** | Une connexion surveillée ne répond plus : ses changements ne sont plus annoncés |
+| **Agendas et outils qui ont changé** | Ce qui a changé dans un agenda ou un outil surveillé. Rien n’est appliqué dans vos projets |
+| **Nouveaux messages** | Les messages arrivés dans une messagerie surveillée |
+| **Avis automatiques arrêtés** | Les avis d’un canal que Project OS a arrêtés lui-même, et pourquoi ([chapitre 12](12-connecteurs-assistants.md)) |
 | **En retard** | Les éléments ouverts dont l’échéance est passée |
 | **Jalons** | Les jalons et la fin de l’étape en cours, s’ils sont proches ou dépassés |
 | **Réunions** | Les réunions d’aujourd’hui et du prochain jour de travail, sauf si elles sont tenues ou annulées |
 | **Échéances proches** | Ce qui est à rendre aujourd’hui ou dans les trois jours de travail suivants |
 | **Décisions à prendre** | Les décisions encore ouvertes |
-| **À revoir dans vos projets** | Les revues de risques, les décisions à relire et les préavis de marchés ([chapitre 6](06-risques-budget.md)). Les preuves, les contrôles et les formations ([chapitre 22](22-exigences-formations.md)). Les sommes en retard et les justificatifs à remettre ([chapitre 23](23-argent-a-recevoir.md)) |
+| **À revoir dans vos projets** | Les revues de risques, les décisions à relire et les préavis de marchés ([chapitre 6](06-risques-budget.md)). Les preuves, les contrôles et les formations ([chapitre 22](22-exigences-formations.md)). Les sommes en retard et les justificatifs à remettre ([chapitre 23](23-argent-a-recevoir.md)). Les livrables à accepter, les invités d’un événement et les suites d’un projet clos |
 
 - Un clic sur une ligne ouvre l’élément. **Échap** ferme le panneau.
 - À partir d’**En retard**, un élément paraît une seule fois, dans le premier groupe qui le concerne.
@@ -435,7 +440,8 @@ Posez un rappel pour qu’un élément, ou une simple note, revienne devant vous
 
 1. Cliquez sur **Me le rappeler**.
 2. Choisissez **Dans 1 heure**, **Demain à 9 h** ou **Lundi à 9 h**. Le rappel est posé aussitôt.
-3. L’élément a une échéance ? Vous pouvez aussi prendre **La veille de l’échéance à 9 h** ou **Le jour de l’échéance à 9 h**.
+3. L’élément a une échéance ? Vous pouvez aussi prendre **La veille de l’échéance à 9 h** ou **Le jour de l’échéance à 9 h**,
+   si ce moment n’est pas déjà passé.
    Pour un site ou une ligne à déployer, c’est la date prévue de la prochaine étape à faire.
 4. Pour un autre moment, ou pour ajouter une note, prenez **Choisir la date et l’heure…**, puis **Poser le rappel**.
 
