@@ -3,8 +3,8 @@
  * Le fichier se lit sans Project OS. Un passage que Project OS garde sans savoir le lire est remplacé par son texte ; `openFormatLosses`
  * dit chaque perte. Logique pure : aucun fichier, aucun réseau.
  */
-import type { NativeAlign, NativeBlock, NativeDocument, NativeFormat, NativePictures, NativeSpan } from '../contracts/api/documents-native';
-import { alignCss, blockMark, imageText, listNumbers, paintCss, paintOf, oneLineText, spanFormats } from './native-spans';
+import type { NativeAlign, NativeBlock, NativeDocument, NativeFormat, NativeLink, NativePictures, NativeSpan } from '../contracts/api/documents-native';
+import { alignCss, blockMark, imageText, linkedSpans, listNumbers, paintCss, paintOf, oneLineText, spanFormats } from './native-spans';
 import { uncitedSpans } from './citations';
 import { flatLive } from './live-flat';
 import { escapeXml, xmlLineText } from './xml';
@@ -24,6 +24,8 @@ type Locked = Extract<NativeBlock, { kind: 'locked' }>;
 type Heading = Extract<NativeBlock, { kind: 'title' | 'heading' }>;
 const isHeading = (b: NativeBlock): b is Heading => b.kind === 'title' || b.kind === 'heading';
 
+const linksIn = (b: NativeBlock): readonly NativeLink[] => (b.kind === 'table' ? b.rows.flatMap((r) => r.links.flat()) : 'links' in b ? b.links : []);
+
 /** Ce que l'export laisse de côté, en phrases ; vide : rien n'est perdu. */
 export function openFormatLosses(doc: Pick<NativeDocument, 'blocks' | 'comments' | 'revisions' | 'header' | 'footer'>, format: OpenFormat): string[] {
   const locked = doc.blocks.filter((b) => b.kind === 'locked').length;
@@ -38,7 +40,7 @@ export function openFormatLosses(doc: Pick<NativeDocument, 'blocks' | 'comments'
     ...(doc.comments?.length || doc.revisions?.length ? ['les commentaires et les marques de révision ne sont pas repris'] : []),
     ...(doc.header || doc.footer ? ['l’en-tête et le pied de page ne sont pas repris'] : []),
     ...(plain && doc.blocks.some((b) => b.kind === 'divider' && b.page) ? ['les sauts de page deviennent un simple trait'] : []),
-    ...(format === 'txt' && doc.blocks.some((b) => b.kind === 'text' && b.spans.some((s) => spanFormats(s).length > 0)) ? ['le gras, l’italique et les autres mises en forme ne sont pas repris'] : []),
+    ...(format === 'txt' && doc.blocks.some((b) => (b.kind === 'text' && b.spans.some((s) => spanFormats(s).length > 0)) || linksIn(b).some((l) => l.spans)) ? ['le gras, l’italique et les autres mises en forme ne sont pas repris'] : []),
   ];
 }
 
@@ -54,7 +56,12 @@ function split(title: string, page: readonly NativeBlock[]): { title: string; re
   return { title: own ? first.text : title, rest: blocks.slice(own ? 1 : 0).filter((b): b is PlainBlock => b.kind !== 'live' && !isEmpty(b)) };
 }
 /** Une fiche citée n'a pas d'adresse hors de Project OS : elle s'écrit en texte. */
-const spansOf = (b: TextBlock): readonly NativeSpan[] => (b.spans.length ? uncitedSpans(b.spans) : b.text ? [{ kind: 'text', text: b.text }] : []);
+const spansOf = (b: TextBlock): readonly NativeSpan[] => (b.spans.length ? (linkedSpans(b.text, b.links) ?? uncitedSpans(b.spans)) : b.text ? [{ kind: 'text', text: b.text }] : []);
+/** Texte d'un champ ou d'une case : ses passages si une valeur reliée est mise en forme (D-1493), sinon le texte seul. */
+const dressed = (text: string, links: readonly NativeLink[] | undefined, plain: (text: string) => string, spans: (spans: readonly NativeSpan[]) => string): string => {
+  const found = linkedSpans(text, links ?? []);
+  return found ? spans(found) : plain(text);
+};
 type ItemBlock = TextBlock & { role: 'bullet' | 'number' | 'todo' | 'done' };
 const isItem = (b: NativeBlock | undefined): b is ItemBlock => b?.kind === 'text' && (b.role === 'bullet' || b.role === 'number' || b.role === 'todo' || b.role === 'done');
 const lockedText = (b: Locked) => `[${b.reason}] ${b.preview}`.trim();
@@ -141,13 +148,13 @@ export function pageMarkdown(documentTitle: string, blocks: readonly NativeBlock
     out += isItem(b) && isItem(before) ? '' : '\n';
     if (!isItem(b)) places = [];
     if (isHeading(b)) out += `${'#'.repeat((b.level ?? 1) + 1)} ${headingText(b.text)}\n`;
-    else if (b.kind === 'field') out += `**${oneLine(b.label)} :** ${mdLines(mdEscape(b.text))}\n`;
+    else if (b.kind === 'field') out += `**${oneLine(b.label)} :** ${mdLines(dressed(b.text, b.links, mdEscape, mdSpans))}\n`;
     else if (b.kind === 'divider') out += '---\n';
     else if (b.kind === 'locked') out += `> ${mdLines(mdEscape(lockedText(b)), '> ')}\n`;
     else if (b.kind === 'image') out += `${mdEscape(imageText(b.alt))}\n`;
     else if (b.kind === 'table') {
-      const row = (cells: readonly string[]) => `| ${b.columns.map((_, c) => mdEscape(cells[c] ?? '').replaceAll('\n', '<br>')).join(' | ')} |\n`;
-      out += `${row(b.columns)}|${b.columns.map(() => ' --- |').join('')}\n${b.rows.map((r) => row(r.cells)).join('')}`;
+      const row = (cells: readonly string[], links?: readonly NativeLink[][]) => `| ${b.columns.map((_, c) => dressed(cells[c] ?? '', links?.[c], mdEscape, mdSpans).replaceAll('\n', '<br>')).join(' | ')} |\n`;
+      out += `${row(b.columns)}|${b.columns.map(() => ' --- |').join('')}\n${b.rows.map((r) => row(r.cells, r.links)).join('')}`;
     } else if (b.role === 'code') {
       const text = plainSpans(spansOf(b));
       const fence = '`'.repeat(Math.max(3, ...[...text.matchAll(/`+/g)].map((m) => m[0].length + 1)));
@@ -229,7 +236,7 @@ export function pageHtml(documentTitle: string, blocks: readonly NativeBlock[], 
     }
     closeTo(0);
     if (isHeading(b)) out.push(`<h${(b.level ?? 1) + 1}${placed(b.align)}>${escapeXml(b.text)}</h${(b.level ?? 1) + 1}>\n`);
-    else if (b.kind === 'field') out.push(`<p><strong>${escapeXml(b.label)} :</strong> ${htmlText(b.text)}</p>\n`);
+    else if (b.kind === 'field') out.push(`<p><strong>${escapeXml(b.label)} :</strong> ${dressed(b.text, b.links, htmlText, htmlSpans)}</p>\n`);
     else if (b.kind === 'divider') out.push(b.page ? '<hr style="break-after: page">\n' : '<hr>\n');
     else if (b.kind === 'locked') out.push(`<blockquote>${htmlText(lockedText(b))}</blockquote>\n`);
     else if (b.kind === 'image') {
@@ -237,8 +244,8 @@ export function pageHtml(documentTitle: string, blocks: readonly NativeBlock[], 
       out.push(`<p${placed(b.align)}>${url ? `<img src="${url}" alt="${escapeXml(oneLineText(b.alt))}" style="width: ${b.width}mm">` : escapeXml(imageText(b.alt))}</p>\n`);
     }
     else if (b.kind === 'table') {
-      const row = (cells: readonly string[], tag: 'th' | 'td') => `<tr>${b.columns.map((_, c) => `<${tag}>${htmlText(cells[c] ?? '')}</${tag}>`).join('')}</tr>\n`;
-      out.push(`<table>\n<thead>\n${row(b.columns, 'th')}</thead>\n<tbody>\n${b.rows.map((r) => row(r.cells, 'td')).join('')}</tbody>\n</table>\n`);
+      const row = (cells: readonly string[], tag: 'th' | 'td', links?: readonly NativeLink[][]) => `<tr>${b.columns.map((_, c) => `<${tag}>${dressed(cells[c] ?? '', links?.[c], htmlText, htmlSpans)}</${tag}>`).join('')}</tr>\n`;
+      out.push(`<table>\n<thead>\n${row(b.columns, 'th')}</thead>\n<tbody>\n${b.rows.map((r) => row(r.cells, 'td', r.links)).join('')}</tbody>\n</table>\n`);
     } else {
       const tag = b.role === 'quote' ? 'blockquote' : b.role === 'callout' ? 'aside' : b.role === 'code' ? 'pre' : 'p';
       out.push(`<${tag}${placed(b.align)}>${htmlSpans(spansOf(b))}</${tag}>\n`);
@@ -337,13 +344,13 @@ export function pageOdtParts(documentTitle: string, blocks: readonly NativeBlock
   let tables = 0;
   const body = rest.map((b, i): string => {
     if (isHeading(b)) return `<text:h text:style-name="${aligned(`Heading_20_${b.level ?? 1}`, b.align)}" text:outline-level="${b.level ?? 1}">${odfText(b.text)}</text:h>`;
-    if (b.kind === 'field') return p('Standard', `<text:span text:style-name="T_strong">${odfText(`${b.label} :`)}</text:span> ${odfText(b.text)}`);
+    if (b.kind === 'field') return p('Standard', `<text:span text:style-name="T_strong">${odfText(`${b.label} :`)}</text:span> ${dressed(b.text, b.links, odfText, (x) => odfSpans(x, own))}`);
     if (b.kind === 'divider') return p(b.page ? 'Saut' : 'Horizontal_20_Line', '');
     if (b.kind === 'locked') return p('Quotations', odfText(lockedText(b)));
     if (b.kind === 'image') return p('Standard', frame(b, i + 1), b.align);
     if (b.kind === 'table') {
-      const row = (cells: readonly string[], style: string) => `<table:table-row>${b.columns.map((_, c) => `<table:table-cell table:style-name="Cellule" office:value-type="string">${p(style, odfText(cells[c] ?? ''))}</table:table-cell>`).join('')}</table:table-row>`;
-      return `<table:table table:name="Tableau${++tables}"><table:table-column table:number-columns-repeated="${b.columns.length}"/><table:table-header-rows>${row(b.columns, 'Table_20_Heading')}</table:table-header-rows>${b.rows.map((r) => row(r.cells, 'Table_20_Contents')).join('')}</table:table>${p('Standard', '')}`;
+      const row = (cells: readonly string[], style: string, links?: readonly NativeLink[][]) => `<table:table-row>${b.columns.map((_, c) => `<table:table-cell table:style-name="Cellule" office:value-type="string">${p(style, dressed(cells[c] ?? '', links?.[c], odfText, (x) => odfSpans(x, own)))}</table:table-cell>`).join('')}</table:table-row>`;
+      return `<table:table table:name="Tableau${++tables}"><table:table-column table:number-columns-repeated="${b.columns.length}"/><table:table-header-rows>${row(b.columns, 'Table_20_Heading')}</table:table-header-rows>${b.rows.map((r) => row(r.cells, 'Table_20_Contents', r.links)).join('')}</table:table>${p('Standard', '')}`;
     }
     const inner = odfSpans(spansOf(b), own);
     const d = depth[i]!;

@@ -7,7 +7,7 @@ import type { ApiParams } from '../../../core/contracts/api';
 import type { DocumentDetail } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
 import { checkMainType, encodeLike, invalidPackage, packageBytes, parsePart as parsePackagePart, readEntries as readPackageEntries, type Entry, type InvalidPackage } from './package';
-import { applyNativeEdits, nativeApiBlocks, nativeDocumentXml, NativeParts, readNativeBody, type NativeBody } from '../../../core/documents/wordml';
+import { applyNativeEdits, nativeApiBlocks, nativeDocumentXml, NativeParts, readNativeBody, type LinkedData, type NativeBody } from '../../../core/documents/wordml';
 import type { LiveWrite } from '../../../core/documents/wordml-native';
 import type { LiveSource } from '../../../core/contracts/api/documents-live';
 import { lockedFullText } from '../../../core/documents/wordml-native';
@@ -37,6 +37,7 @@ import { restoreLive } from '../../../core/documents/wordml-live';
 import type { VersionRow } from './service-support';
 import { DocumentSync } from './service-sync';
 import { DocumentShelving } from './shelves';
+import { isPasswordRefusal } from '../../util/file-password';
 import { removeWhatCan, temporaryFolder } from '../../util/private-dir';
 import { markAiFile } from '../../workspace/ai-mark';
 
@@ -81,7 +82,7 @@ export abstract class DocumentNative extends DocumentSync {
       return { file, package: found, refusal: null };
     } catch (e) {
       if (!PosError.is(e)) throw e;
-      return { file, refusal: `Ce fichier ne peut pas être lu en blocs : ${e.message}` };
+      return { file, refusal: isPasswordRefusal(e) ? e.message : `Ce fichier ne peut pas être lu en blocs : ${e.message}` };
     }
   }
 
@@ -180,7 +181,7 @@ export abstract class DocumentNative extends DocumentSync {
       return { file, kind, entries: kind === 'pptx' ? nativePresentationEntries(v.path) : nativeWorkbookEntries(v.path), refusal: null };
     } catch (e) {
       if (!PosError.is(e)) throw e;
-      return { file, kind, refusal: `Ce fichier ne peut pas être modifié dans Project OS : ${e.message} Utilisez « Ouvrir pour modifier ».` };
+      return { file, kind, refusal: isPasswordRefusal(e) ? e.message : `Ce fichier ne peut pas être modifié dans Project OS : ${e.message} Utilisez « Ouvrir pour modifier ».` };
     }
   }
 
@@ -342,7 +343,7 @@ export abstract class DocumentNative extends DocumentSync {
           if (!src.package) throw new PosError('VALIDATION', `${src.refusal ?? 'Cette version ne se modifie pas dans Project OS.'} Rien n’a été enregistré.`);
           const { doc, body } = src.package;
           const offered = offerPictures(body.parts, p.blocks, p.pictures ?? [], () => this.otherPackages(c.item.id, sourceRow.id));
-          content = markAiFile(this.s, this.nativePackage(src.package, nativeDocumentXml(doc, body, applyNativeEdits(body, p.blocks, live)), offered));
+          content = markAiFile(this.s, this.nativePackage(src.package, nativeDocumentXml(doc, body, applyNativeEdits(body, p.blocks, live, this.linkedData(p.documentId, sourceRow.id))), offered));
           if (offered.length > 0) assertPageSize(content);
         } else {
           // D-288 (Doc-G) : paquet de la version de départ dont seules les parties touchées sont réécrites (adaptateur).
@@ -375,6 +376,9 @@ export abstract class DocumentNative extends DocumentSync {
       throw e;
     }
   }
+
+  /** Valeurs que les données du projet écriraient aujourd'hui dans une version, lues à la première demande (`DocumentReuse`). */
+  protected abstract linkedData(documentId: string, versionId: string): LinkedData;
 
   /** D-717 : ce que la page enregistrée tiendra à jour, blocs gardés de la version de départ compris. */
   liveSources(p: ApiParams<'documents.saveNativeVersion'>): { projectId: string; sources: LiveSource[] } {

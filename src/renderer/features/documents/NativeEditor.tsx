@@ -465,7 +465,8 @@ function NativeEditorBody({ doc, projectId, definition, title, writable, onClose
         if (!blk.text.includes(link.text)) return null;
         n++;
         const text = blk.text.replace(link.text, () => value);
-        const links = [{ ...link, text: value }];
+        // La mise en forme de la donnée nouvelle est posée à l'enregistrement (D-1493).
+        const links = [{ ...link, text: value, spans: undefined }];
         return blk.kind === 'text' ? { ...blk, text, links, spans: text ? [{ kind: 'text', text }] : [] } : { ...blk, text, links };
       }
       if (blk.kind !== 'table') return null;

@@ -45,7 +45,7 @@ import {
 import { emptyText, readValue, sheetMissingMarker } from '../documents/missing-marker';
 import { columnLetters, editSheetXml, type XlsxCellEdit, type XlsxSheetEdits } from '../connectors/xlsx-sheet';
 import { PosError } from '../contracts/errors';
-import { readSheet } from '../imports/xlsx';
+import { readSheet, type CellWriter } from '../imports/xlsx';
 import { MAX_CELL_CHARS } from './ods';
 import { copiedDown, fileText, readFileCalc, type CalcNode } from './calc';
 import { withResults } from './calc-results';
@@ -256,13 +256,13 @@ function sheetFacts(sheetXml: string): SheetFacts {
   return facts;
 }
 
-/** Lecture des feuilles d'un modèle (cellules en texte), pour l'inspection, l'aperçu et la relecture. */
-export function readTemplateSheets(sheets: TemplateSheet[], ctx: SheetContext, maxCells = TEMPLATE_MAX_CELLS): { sheet: TemplateSheet; parsed: CsvParseResult }[] {
+/** Lecture des feuilles d'un modèle (cellules en texte), pour l'inspection, l'aperçu (`show` : comme le tableur les affiche) et la relecture. */
+export function readTemplateSheets(sheets: TemplateSheet[], ctx: SheetContext, maxCells = TEMPLATE_MAX_CELLS, show?: CellWriter): { sheet: TemplateSheet; parsed: CsvParseResult }[] {
   let total = 0;
   let chars = 0;
   return sheets.map((sheet) => {
     // Borne de la lecture commune (`readSheet`, coordination) par feuille, puis borne du classeur entier.
-    const parsed = readSheet(sheet.xml, ctx.strings, ctx.dates, ctx.date1904, { maxCells });
+    const parsed = readSheet(sheet.xml, ctx.strings, ctx.dates, ctx.date1904, { maxCells, ...(show ? { show } : {}) });
     for (const r of parsed.records) {
       total += r.cells.length;
       for (const c of r.cells) {

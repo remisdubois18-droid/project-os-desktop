@@ -37,6 +37,7 @@ export {
   summarizeInspection,
 } from './wordml-inspect';
 export {
+  cellSpans,
   type RenderCell,
   type RenderModel,
   MAX_RENDERED_CHARS,
@@ -61,6 +62,7 @@ export {
   commentParagraphTexts,
 } from './wordml-render';
 export {
+  type LinkedData,
   type NativeParsed,
   type NativeBodyBlock,
   type NativeBody,

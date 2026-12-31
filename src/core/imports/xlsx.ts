@@ -434,6 +434,12 @@ export function sheetRowsBefore(xml: string, line: number): number {
   return safe && found ? n : line - 1;
 }
 
+/** Écriture d'une case pour une personne (`core/spreadsheets/shown-cell.ts`) : nombre d'après son aspect, date enregistrée en ISO. */
+export interface CellWriter {
+  number(value: number, style: number): string;
+  isoDate(day: string, time: string | null): string;
+}
+
 const hasValue = (row: XmlElement): boolean => children(row, 'c').some((c) => ['v', 'is', 'f'].some((n) => children(c, n).length > 0));
 
 /**
@@ -448,13 +454,15 @@ const hasValue = (row: XmlElement): boolean => children(row, 'c').some((c) => ['
  * par cellule rendue : `<c>`, sa valeur, un enfant de plus — formule, texte en ligne), jamais moins de 100 000 (marge
  * des éléments de la feuille hors lignes : vues, colonnes, mise en page, extensions) et jamais plus de
  * `MAX_XML_ELEMENTS` (borne des parties XML du noyau). Dépassement : refus `VALIDATION`, aucun élément construit.
+ * `show` (D-1490) : nombres et dates écrits comme le tableur les affiche, pour un texte lu par une personne ; absent, la valeur
+ * interne, seule bonne pour ranger une donnée.
  */
 export function readSheet(
   sheetXml: string,
   strings: string[],
   dates: Set<number>,
   date1904: boolean,
-  opts: { maxCells?: number; maxRows?: number; maxElements?: number } = {},
+  opts: { maxCells?: number; maxRows?: number; maxElements?: number; show?: CellWriter } = {},
 ): CsvParseResult {
   const maxCells = opts.maxCells ?? MAX_SHEET_CELLS;
   const maxElements = opts.maxElements ?? Math.min(Math.max(3 * maxCells, 100_000), MAX_XML_ELEMENTS);
@@ -523,12 +531,14 @@ export function readSheet(
         text = is ? decodeXstring(descendants(is, 't', ['rPh']).map((t) => innerText(t)).join('')) : '';
       } else if (type === 'b') {
         text = raw === '1' ? 'VRAI' : raw === '0' ? 'FAUX' : raw;
+      } else if (opts.show && type === 'n' && raw !== '' && Number.isFinite(Number(raw))) {
+        text = opts.show.number(Number(raw), Number(attrLocal(c, 's') ?? 0));
       } else if (type === 'n' && raw !== '' && dates.has(Number(attrLocal(c, 's') ?? 0)) && Number.isFinite(Number(raw))) {
         text = serialToIso(Number(raw), date1904);
       } else if (type === 'd') {
         // Date ISO 8601 enregistrée telle quelle (`t="d"`) : minuit rendu comme une date seule (revue NOUVEAU-D-11).
         const m = /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2}:\d{2})(?:\.\d+)?Z?)?$/.exec(raw);
-        text = m ? (m[2] && m[2] !== '00:00:00' ? `${m[1]} ${m[2]}` : m[1]!) : raw;
+        text = !m ? raw : opts.show ? opts.show.isoDate(m[1]!, m[2] ?? null) : m[2] && m[2] !== '00:00:00' ? `${m[1]} ${m[2]}` : m[1]!;
       } else if (type === 'str') {
         text = decodeXstring(raw);
       } else {

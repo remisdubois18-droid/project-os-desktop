@@ -118,6 +118,8 @@ export interface NativeSegment {
   id?: string;
   /** Langue notée dans les propriétés du contrôle (`w:sdtPr/w:rPr/w:lang`, sérialisée), recopiée telle quelle (tranche word-langue). */
   controlLang?: string;
+  /** Valeur reliée mise en forme (D-1493) : ses passages, dont la suite donne `text`. */
+  spans?: NativeRun[];
 }
 
 /** Passage d'un paragraphe libre mis en forme (D-590 : `plus`, autres mises en forme du même passage ; `href`, adresse d'un lien). */
@@ -183,8 +185,10 @@ export function nativeSegmentsXml(segments: readonly NativeSegment[], rPr: strin
       if (s.tag === null) return s.text ? textRuns(s.text, rPr + l) : '';
       const props = (s.marker && !isDashMarker(s.text) ? withHighlight(rPr) : rPr) + l;
       const ctl = rPr + (s.controlLang ?? '');
+      // Dans un titre, un intertitre ou un en-tête, la valeur a la mise en forme de tout le paragraphe.
+      const runs = s.spans && rPr === '' ? s.spans.map((r) => textRuns(r.text, RUN_FORMAT[r.kind] + l)).join('') : textRuns(s.text, props);
       const sdtPr = `${ctl ? `<w:rPr>${ctl}</w:rPr>` : ''}${s.alias !== null ? `<w:alias w:val="${escapeXml(s.alias.slice(0, 250))}"/>` : ''}<w:tag w:val="${escapeXml(s.tag)}"/>${s.id !== undefined ? `<w:id w:val="${escapeXml(s.id)}"/>` : ''}`;
-      return `<w:sdt><w:sdtPr>${sdtPr}</w:sdtPr><w:sdtContent>${textRuns(s.text, props)}</w:sdtContent></w:sdt>`;
+      return `<w:sdt><w:sdtPr>${sdtPr}</w:sdtPr><w:sdtContent>${runs}</w:sdtContent></w:sdt>`;
     })
     .join('');
 }
