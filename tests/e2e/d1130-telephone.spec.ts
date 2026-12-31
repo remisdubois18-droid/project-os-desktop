@@ -113,6 +113,15 @@ test('noter en visite sur un téléphone, puis emporter sa journée', async () =
         await tel.getByRole('button', { name: 'Remplacer mes notes par celles du fichier' }).click();
         await expect(une.getByLabel('Ce qui ne va pas')).toHaveValue('Porte voilée');
 
+        // Une photo des constats illisible dans le fichier repris est dite, puis le bon fichier se reprend.
+        const abime = JSON.parse(readFileSync(notes, 'utf8')) as { photos: unknown[] };
+        abime.photos = [{ id: 'f'.repeat(32), data: '!' }];
+        for (const [fichier, dit] of [[{ name: 'abime.posvisite', mimeType: 'text/plain', buffer: Buffer.from(JSON.stringify(abime)) }, 'n’a pas pu être reprise'], [notes, '']] as const) {
+          await tel.getByLabel('Reprendre un fichier').setInputFiles(fichier);
+          await tel.getByRole('button', { name: 'Remplacer mes notes par celles du fichier' }).click();
+          await expect(tel.locator('#summary')).toContainText(dit);
+        }
+
         // Le navigateur refuse d'écrire : c'est dit sous les yeux, puis tout est gardé de nouveau dès que la place revient.
         await tel.evaluate('window.vrai = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function () { throw new Error("plein"); }');
         await une.getByLabel('Ce qui ne va pas').fill('Porte cassée');

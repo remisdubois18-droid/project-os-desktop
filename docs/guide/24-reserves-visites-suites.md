@@ -142,6 +142,25 @@ projet, puis **Journal de chantier**.
 
 Les photos s’ajoutent ensuite dans la fiche de la journée : cliquez sur sa date.
 
+### Noter avec un téléphone
+
+Une page se remplit sur place, photos comprises, même sans réseau. Elle sert plusieurs jours de suite.
+
+1. Cliquez sur **Noter avec un téléphone…**, puis sur **Enregistrer la page**. Copiez le fichier sur le téléphone, par câble ou par message.
+2. Ouvrez-le : sur Android avec Chrome, sur iPhone avec Microsoft Edge (gratuit). Safari ne sait pas l’ouvrir.
+3. Touchez **Noter aujourd’hui**, puis remplissez la journée. **Reprendre les entreprises de la dernière fois** recopie les noms, pas les nombres.
+4. Touchez **Enregistrer les notes**, puis copiez le fichier obtenu sur votre ordinateur.
+5. Dans Project OS, cliquez de nouveau sur **Noter avec un téléphone…**, puis sur **Reprendre les notes…**. Relisez, décochez ce que vous ne voulez pas, puis cliquez sur **Ajouter au projet**.
+
+Le lendemain, continuez sur la même page : seul ce qui est nouveau s’ajoute.
+
+**À savoir :**
+
+- Une journée déjà notée dans Project OS est complétée, jamais remplacée. Si le téléphone et le projet se contredisent, le projet ne change pas et la différence s’affiche.
+- Un texte effacé ou corrigé sur le téléphone après une reprise n’est pas effacé dans le projet : la nouvelle ligne s’ajoute à l’ancienne.
+- Une page tient 31 journées et 60 photos. Une fois tout importé, touchez **Tout effacer** sur le téléphone.
+- La page n’est pas protégée. Elle montre le nom du projet et ceux des entreprises.
+
 ### Relire et compléter
 
 - **Montrer** choisit un mois. Les chiffres du haut suivent ce choix.
