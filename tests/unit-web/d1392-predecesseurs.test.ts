@@ -8,6 +8,14 @@ import { loopingByParent, loopingPred, parsePreds, predNotation, predsChange, pr
 import { ganttItem, ganttLink, ganttScreen } from './vue-gantt';
 
 vi.mock('@svar-ui/react-gantt', () => ({ registerScaleUnit: () => undefined, Gantt: () => null }));
+const question = vi.hoisted(() => ({ asked: [] as string[], answer: true }));
+vi.mock('../../src/renderer/components/confirm-dialog', async (original) => ({
+  ...(await original<object>()),
+  askConfirm: ({ title }: { title: string }) => {
+    question.asked.push(title);
+    return Promise.resolve(question.answer);
+  },
+}));
 vi.mock('../../src/renderer/features/projects/views/use-plan-columns', () => ({ usePlanColumns: () => [['preds'], () => undefined] }));
 
 const known = (...refs: string[]): PredItem[] => refs.map((ref) => ({ id: ref, ref, planned: !ref.startsWith('R-') }));
@@ -265,6 +273,29 @@ describe('la case du tableau', () => {
     await person.key('Enter');
     await finishAll();
     expect([linksOf(3), field(), screen.here()]).toEqual([['i1 fs 0', 'i2 ss 2', 'i4 fs 0', 'i5 fs 0'], undefined, expect.stringContaining('Prédécesseurs')]);
+  });
+
+  it('la tâche attendue finit à midi (D-1368) : la suivante commence l’après-midi, et « Annuler » rend ses jours entiers', async () => {
+    await screen.leave();
+    await screen.open([ganttItem(1, 'Poncer', '2027-02-01', '2027-02-02', { endHalf: true }), ganttItem(2, 'Peindre', '2027-02-01', '2027-02-02')]);
+    await write(2, '1');
+    const marks = () => screen.items.filter((i) => i.id === 'i2').map((i) => [i.startHalf, i.endHalf]);
+    expect([dates(2), marks()]).toEqual(['02-02 02-04', [[true, true]]]);
+    await undo();
+    expect([dates(2), marks(), linksOf(2)]).toEqual(['02-01 02-02', [[undefined, undefined]], []]);
+  });
+
+  it('plus de 200 tâches repoussées (D-1366) : la saisie se confirme d’abord ; refusée, elle reste dans la case', async () => {
+    await screen.leave();
+    const many = Array.from({ length: 202 }, (_, i) => ganttItem(i + 1, `Tâche ${i + 1}`, '2027-02-01', '2027-02-01'));
+    await screen.open(many, many.slice(2).map((_, i) => ganttLink(i + 3, 2)));
+    question.answer = false;
+    await write(2, '1');
+    expect([question.asked, screen.written, field()!.getAttribute('title')]).toEqual([['Déplacer 201 tâches ?'], [], expect.stringContaining('Rien n’a changé.')]);
+    question.answer = true;
+    await person.key('Enter');
+    await screen.calm();
+    expect([question.asked.length, sent()]).toEqual([2, ['links.create']]);
   });
 
   it('Échap pendant l’écriture ferme le champ : un refus qui arrive ensuite ne le rouvre pas', async () => {

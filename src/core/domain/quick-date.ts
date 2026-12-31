@@ -115,13 +115,19 @@ const ITS = phrase('le|la|les|l|mon|ma|mes|notre|nos|votre|vos|son|sa|ses|leur|l
 const SET_TIME = /^(?:heures?|horaires?|creneaux?|dates?|reunions?|rdv|rendez|points?|seances?|visios?|comites?|ateliers?)$/;
 /** Place du verbe qui change quelque chose, quel que soit son objet ; -1 : aucun. */
 export const changesAt = (words: readonly Word[]): number => words.findIndex((_, i) => firstOf(CHANGES, words, i) > 0);
-/** Place du verbe qui déplace un moment ; -1 : aucun. Ce qui suit est le nouveau moment, pas celui de la tâche. */
-export const movesAt = (words: readonly Word[]): number =>
+/** « Modifier les horaires du site demain », « passer un rendez-vous chez le dentiste lundi » : le jour est celui de la tâche. */
+const COMPLEMENT = /^(?:de|du|des|d|chez|avec|dans)$/;
+const UPDATES = phrase('mettre|mettez|mets|mettons a jour');
+/** Place du verbe qui déplace un moment ; -1 : aucun. Ce qui suit est le nouveau moment, pas celui de la tâche. `day` : le moment qui suit est un jour. */
+export const movesAt = (words: readonly Word[], day = false): number =>
   words.findIndex((w, i) => {
     if (MOVES.test(w.t)) return true;
     const to = firstOf(CHANGES, words, i);
     const object = to < 0 || !follows(words[to]) ? to : ITS(words, to);
-    return to > 0 && follows(words[object]) && SET_TIME.test(words[object].t);
+    if (to < 0 || !follows(words[object]) || !SET_TIME.test(words[object].t)) return false;
+    // « rendez-vous » s'écrit en deux mots.
+    const after = words[object + (/^rendez$/.test(words[object].t) && words[object + 1]?.t === 'vous' ? 2 : 1)];
+    return !day || (UPDATES(words, i) < 0 && !(follows(after) && COMPLEMENT.test(after.t)));
   });
 /** « Préparer la semaine prochaine » : la semaine est l'objet du travail, pas son échéance. « 30 jours fin de mois » est un délai de paiement. */
 const PREPARES = /^(?:(?:prepar|organis|planifi|anticip)(?:er|ez|e|ons)|prevoir|prevoyez)$/;
@@ -295,7 +301,7 @@ function readerOf(words: readonly Word[], text: string, today: string) {
 
   // « ne pas livrer avant lundi » : lundi n'est pas une échéance ; « ne pas oublier de payer avant lundi », si.
   const refusal = refusalAt(words);
-  const move = movesAt(words);
+  const move = movesAt(words, true);
   const between = words.findIndex((w) => w.t === 'entre');
   const max = addMonths(today, 120);
 

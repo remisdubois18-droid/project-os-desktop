@@ -84,7 +84,8 @@ test('D-478 : chaque champ s’enregistre seul, se corrige, s’annule et reste 
     await page.keyboard.press('Shift+Tab');
     await expect(fiche.locator('.modal-footer').getByRole('button', { name: 'Fermer' })).toBeFocused();
     await page.keyboard.press('Tab');
-    await expect(fiche.locator('.modal-close')).toBeFocused();
+    // Le premier bouton de l'en-tête : les outils de la fiche (D-1385), puis la croix.
+    await expect(fiche.locator('.modal-header button:not([disabled])').first()).toBeFocused();
     await titre.focus();
     await page.keyboard.press('Tab');
     await expect(phraseFiche(fiche)).toHaveAttribute('data-save-state', 'idle');

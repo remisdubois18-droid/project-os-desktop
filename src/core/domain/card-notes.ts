@@ -13,6 +13,8 @@ import { isProgramFile, normalizedExtension } from '../documents/program-files';
 export const COMMENT_TEXT_MAX = 2000;
 /** Nombre maximal de commentaires d'une carte : borne contre une entrée fabriquée, très au-delà de l'usage réel. */
 export const COMMENT_MAX_PER_ITEM = 500;
+/** Commentaires d'un fil lus à la fois : les supprimés comptent, et une équipe en écrit de plusieurs ordinateurs, au-delà du nombre permis à chacun. */
+export const THREAD_READ_MAX = 10_000;
 
 export const COMMENT_EMPTY_MESSAGE = 'Le commentaire est vide : écrivez quelques mots avant de le publier.';
 export const COMMENT_DELETED_MESSAGE = 'Ce commentaire a été supprimé : il ne peut plus être modifié.';

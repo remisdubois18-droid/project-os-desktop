@@ -95,6 +95,13 @@ describe('D-1391 — l’heure', () => {
     expect(read('Changer les filtres demain à 9h')).toBe('Changer les filtres | 2026-12-25 | 2026-12-25 09:00');
     expect(read('Mettre à jour le site demain')).toBe('Mettre à jour le site | 2026-12-25');
     expect(read('Rentrer tard à 23h')).toBe('Rentrer tard | 2026-12-24 23:00');
+    // Le mot qui dit un moment a son complément : le jour est celui de la tâche.
+    expect(read('Passer un rendez-vous chez le dentiste demain')).toBe('Passer un rendez-vous chez le dentiste | 2026-12-25');
+    expect(read('Modifier les horaires du site demain')).toBe('Modifier les horaires du site | 2026-12-25');
+    expect(read('Mettre à jour les dates demain')).toBe('Mettre à jour les dates | 2026-12-25');
+    expect(read('Passer la réunion du 12 au 15 janvier')).toBe('Passer la réunion du 12 au 15 janvier');
+    expect(read('Changer la date demain')).toBe('Changer la date demain');
+    expect(read('Passer le rendez-vous à demain')).toBe('Passer le rendez-vous à demain');
   });
 
   it('« 3 h » et « 2h » restent une durée', () => {

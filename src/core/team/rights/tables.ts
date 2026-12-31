@@ -68,6 +68,8 @@ export interface ProjectTableRule {
   derived?: true | { from: readonly string[]; id: (...values: string[]) => string };
   /** Une ligne déjà connue ne se recrée pas, même retirée depuis. Vaut aussi, sans l'écrire, pour `hides`, `frozen` et `addAnywhere`. */
   once?: true;
+  /** Créée et refusée, la ligne n'a rien fixé : la création suivante se juge comme une première. */
+  retried?: true;
   /** Colonnes écrites à la création seulement, que `FIXED_COLUMNS` ne garde pas après une suppression définitive. */
   settled?: readonly string[];
   /** Lignes citées à la création, qui doivent être du même projet : colonne → table. */
@@ -123,7 +125,7 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   proposals: { key: byId, place: { at: 'type', column: 'target_type_key' }, remove: 'delete' },
   card_comments: { key: byId, place: at.item, remove: 'delete', readers: true, own: true, once: true, parents: { ...ofItem, version_id: 'document_versions', parent_id: 'card_comments' }, settled: ['place_page', 'place_x', 'place_y'], signer: 'created_by' },
   // Fil réglé ou rouvert (D-1390) : par toute personne qui commente, sous son nom, et sur l'élément du commentaire.
-  card_comment_threads: { key: ['comment_id'], place: at.item, remove: 'edit', readers: true, parents: { ...ofItem, comment_id: 'card_comments' }, repeats: { comment_id: 'item_id' }, signs: 'updated_by' },
+  card_comment_threads: { key: ['comment_id'], place: at.item, remove: 'edit', readers: true, parents: { ...ofItem, comment_id: 'card_comments' }, repeats: { comment_id: 'item_id' }, signs: 'updated_by', retried: true },
   card_files: { key: byId, place: at.item, remove: 'delete', parents: ofItem, authored: ['added_by'] },
   checklist_lists: { key: byId, derived: { from: ['item_id'], id: defaultListId }, place: at.item, remove: 'edit', parents: ofItem },
   checklist_items: { key: byId, place: at.item, remove: 'edit', parents: ofItem, authored: ['done_by'] },
