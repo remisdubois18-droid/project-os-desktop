@@ -5,6 +5,7 @@
  */
 import { z } from 'zod';
 import { DROPPED_FILE_MAX_BYTES, DROPPED_TOO_BIG, type DroppedFile } from '../../documents/dropped';
+import type { FileText } from '../../documents/file-text';
 import { RECEIVED_FILES_MAX } from '../../connectors/mail/received';
 import { idSchema, type ModuleApi } from './common';
 
@@ -19,6 +20,8 @@ export const dropParams = {
   'drop.read': z.strictObject(file),
   /** Courriel joint à ce courriel, à lire à son tour (D-1398). N'écrit rien. */
   'drop.inside': z.strictObject({ ...file, piece: z.number().int().min(0).max(RECEIVED_FILES_MAX - 1) }),
+  /** Texte d'un fichier Word, PDF, courriel… (`FILE_TEXT_EXTENSIONS`), à relire avant de le confier à un assistant (D-1570). N'écrit ni n'envoie rien. */
+  'drop.text': z.strictObject(file),
   /** Fait entrer le fichier, ou la pièce `piece` de ce courriel : nouveau document, pièce d'un élément ou pièce d'une réunion. */
   'drop.place': z.strictObject({
     ...file,
@@ -42,6 +45,7 @@ export interface DropPlaced {
 export interface DropResults {
   'drop.read': DroppedFile;
   'drop.inside': { fileName: string; bytes: Uint8Array };
+  'drop.text': FileText;
   'drop.place': DropPlaced;
 }
 

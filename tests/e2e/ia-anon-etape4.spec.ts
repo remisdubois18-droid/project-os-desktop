@@ -86,7 +86,7 @@ test('Réunion — actions en ligne : aperçu masqué, corps reçu = aperçu, pr
     await rubrique(nav, 'Projets');
     await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Assistant IA', { exact: true });
-    await page.getByLabel('Compte rendu (texte envoyé)').fill(NOTES);
+    await page.getByLabel('Texte à lire par l’IA').fill(NOTES);
     await page.getByRole('button', { name: 'Voir les données envoyées' }).first().click();
     const preview = page.getByLabel('Données envoyées').first();
     await expect(preview).toContainText('remplacé par des étiquettes');

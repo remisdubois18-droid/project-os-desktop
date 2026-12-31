@@ -102,7 +102,7 @@ test('fournisseur local simulé : test, activation consentie, assistant, proposi
     await expect(row).toContainText('ce poste');
     await row.getByRole('button', { name: 'Activer…' }).click();
     const consent = page.getByRole('dialog');
-    await expect(consent).toContainText('le texte du compte rendu que vous saisissez ou collez');
+    await expect(consent).toContainText('le texte que vous saisissez, collez ou reprenez d’un fichier (compte rendu, courriel, document)');
     // Accord par assistant (ap-T4) : aucune case cochée d'avance ; activer sans case est refusé, sans appel.
     await expect(consent.getByLabel('Réunion — actions', { exact: true })).not.toBeChecked();
     await consent.getByRole('button', { name: 'Activer', exact: true }).click();
@@ -116,7 +116,7 @@ test('fournisseur local simulé : test, activation consentie, assistant, proposi
     await rubrique(page, 'Projets');
     await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Assistant IA', { exact: true });
-    await page.getByLabel('Compte rendu (texte envoyé)').fill('Comité du lundi : Alice envoie le compte rendu avant le 5 octobre.');
+    await page.getByLabel('Texte à lire par l’IA').fill('Comité du lundi : Alice envoie le compte rendu avant le 5 octobre.');
     await page.getByRole('button', { name: 'Voir les données envoyées' }).click();
     const preview = page.getByLabel('Données envoyées');
     await expect(preview).toContainText('ce poste (127.0.0.1');

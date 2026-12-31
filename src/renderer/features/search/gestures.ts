@@ -204,7 +204,7 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Montrer un document dans tous les projets', words: 'document commun partager tous projets', tab: hasTab('tab:documents'), space: 'documents' },
   { label: 'Préparer une page de suivi pour quelqu’un sans Project OS', words: 'page suivi partager externe exterieur client direction html consulter', tab: hasTab('tab:reports') },
   { label: 'Interdire ce projet aux IA en ligne', words: 'interdire ia sensible confidentiel claude chatgpt assistant bloquer', tab: hasTab('sheet') },
-  { label: 'Tirer des actions d’un compte rendu collé (IA)', words: 'ia assistant claude chatgpt proposition coller compte rendu action', tab: hasTab('tab:assistants'), before: 'providers' },
+  { label: 'Tirer des actions d’un texte ou d’un fichier Word ou PDF (IA)', words: 'ia assistant claude chatgpt proposition extraire coller compte rendu courriel courrier document docx action tache', tab: hasTab('tab:assistants'), before: 'providers' },
   { label: 'Relier ce projet à un autre outil', words: 'connecteur connexion relier synchroniser glpi planner sharepoint agenda outil', tab: hasTab('tab:connectors'), before: 'connectors' },
   // Fonctions de la 0.10.11.
   { label: 'Lire une facture électronique (Factur-X)', words: 'facture electronique factur x zugferd xml pdf lire avoir fournisseur', tab: hasTab('tab:procurement'), space: 'procurement', since: '0.10.11' },

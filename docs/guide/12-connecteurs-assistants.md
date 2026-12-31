@@ -970,18 +970,31 @@ Votre projet ne change pas.
 - 50 changements au plus par jour et par projet.
 - Claude lit mais dit qu’il ne peut pas proposer, relier ou remplir un champ : enregistrez de nouveau le fichier pour Claude et réinstallez-le.
 
-## Assistant « Réunion — actions »
+## Tirer des actions d’un texte, d’un fichier Word ou PDF
 
-Cet assistant lit un compte rendu et propose les actions à créer. Il relève aussi les décisions, les réserves et les questions ouvertes.
-Il se trouve dans la rubrique **Assistant IA** du projet, volet **Fiche projet**. Cette rubrique paraît quand un assistant est activé.
+L’assistant « Réunion — actions » lit un texte et propose les actions à créer. Il relève aussi les décisions, les réserves et les questions
+ouvertes. Tout texte convient : compte rendu, courriel, courrier, notes de visite.
+Il se trouve dans la rubrique **Assistant IA** du projet, volet **Fiche projet**, sous **Tirer des actions d’un texte**. Cette rubrique paraît quand un assistant est activé.
 
 1. Au besoin, choisissez une **Réunion source (facultatif)** : ses notes générales remplissent le texte s’il est vide.
-2. Collez ou relisez le **Compte rendu (texte envoyé)**.
+2. Dans **Texte à lire par l’IA**, collez un texte. Ou glissez-y un fichier Word, PDF ou un courriel : son texte remplit la case.
+   Le lien **choisissez-le sur l’ordinateur…** fait la même chose sans glisser. Relisez, et retirez ce qui ne doit pas partir.
 3. Cliquez sur **Voir les données envoyées** : l’aperçu montre la destination et le contenu exact.
 4. Cliquez sur **Envoyer à …**. La réponse devient des propositions, et rien n’est encore créé.
 5. Sur chaque proposition, choisissez **Accepter** ou **Rejeter**. S’il manque un champ obligatoire, remplissez-le d’abord sur la carte.
 
 ![Propositions tirées d’un compte rendu, à accepter ou à rejeter](images/img-ia-propositions.webp)
+
+**À savoir, pour un fichier :**
+
+- Reprendre un fichier n’envoie rien et ne le range pas dans le projet. Seul le texte de la case part, après votre accord.
+- Formats lus : Word (.docx), PDF, LibreOffice (.odt), .rtf, PowerPoint, texte simple et courriel (.eml, .msg). Un ancien fichier Word (.doc)
+  s’enregistre d’abord en .docx. Un classeur Excel ne se lit pas ici.
+- Un PDF scanné est une image : il n’y a pas de texte à reprendre. Un fichier protégé par un mot de passe ne se lit pas non plus.
+- D’un Word, seul le corps est repris : ni en-tête, ni pied de page, ni note, ni commentaire. Une ligne de tableau reste sur une
+  ligne, sauf si une de ses cases en contient plusieurs.
+- Un seul fichier à la fois. S’il remplace un texte, **Remettre le texte d’avant** le rend.
+- Au-delà de 200 000 caractères (20 000 pour un courriel), seul le début est repris, et l’écran le dit.
 
 **À savoir :**
 
@@ -1006,7 +1019,7 @@ Chaque assistant a son usage et son propre accord. Tous sont facultatifs.
 |---|---|---|
 | **Projet — questions et point** | Répond sur un projet, propose des changements | Rubrique **Assistant IA** du projet, dans le volet **Fiche projet** |
 | **Tous les projets — questions** | Répond sur l’ensemble de vos projets en cours | **Assistant IA**, dans **Ma journée**, choix **Tous mes projets** |
-| **Réunion — actions** | Tire les actions d’un compte rendu | Rubrique **Assistant IA** du projet |
+| **Réunion — actions** | Tire les actions d’un texte, d’un fichier Word ou PDF | Rubrique **Assistant IA** du projet |
 | **Réunion — résumé** | Rédige un résumé de la transcription | Compte rendu d’une réunion |
 | **Administration — configuration** | Répond sur vos méthodes publiées, propose une formule | **Services d’IA**, et l’éditeur de méthode |
 

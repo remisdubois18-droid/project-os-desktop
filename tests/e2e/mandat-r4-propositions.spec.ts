@@ -100,7 +100,7 @@ test('r4-propositions : propositions par point, refus d’une réponse mal form�
     await ouvrirProjet(page, 'Déploiement des tablettes');
     await ongletProjet(page, 'Assistant IA', { exact: true });
     await page.getByLabel('Réunion source (facultatif)').selectOption({ label: 'R-1 — Comité tablettes' });
-    await expect(page.getByLabel('Compte rendu (texte envoyé)')).toHaveValue(CR);
+    await expect(page.getByLabel('Texte à lire par l’IA')).toHaveValue(CR);
 
     // Panne : réponse mal formée (nature inconnue) → refusée en le disant, rien d'écrit.
     await page.getByRole('button', { name: 'Voir les données envoyées' }).click();
