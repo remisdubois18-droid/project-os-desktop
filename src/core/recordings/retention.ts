@@ -9,6 +9,7 @@
  * effacé tant que la personne ne l'a pas validée.
  */
 import type { RetentionDue, RetentionKind, RetentionRule, RetentionStart } from '../contracts/api/recordings';
+import { RECORDING_NOTICE_DAYS } from './retention-notice';
 
 export const RETENTION_LABELS: Record<RetentionKind, string> = {
   audio: 'Audio des enregistrements',
@@ -41,14 +42,18 @@ export const RETENTION_DEFAULT_LABEL = retentionSpan(RETENTION_DEFAULT_DAYS, 'mi
  * garde a toujours une fin. Le texte part avec le son : son départ est celui de l'enregistrement, pas celui de sa dernière version. Une
  * exception : un son transcrit alors que cette durée est déjà passée (`firstTextAt`, première version encore gardée). Sa durée part alors de
  * la transcription : un texte ne naît jamais échu, ce qui l'effacerait à l'ouverture suivante.
+ *
+ * `knownAt` : la création de la réunion, que l'enregistrement suit toujours. Un départ antérieur vient d'un ordinateur dont la date retardait
+ * (D-1441) : la durée part alors de `knownAt`, plus tard, jamais plus tôt.
  */
 export function retentionStartOf(
   rule: { from: RetentionStart; days: number | null },
-  item: { createdAt: string; recordedAt: string; minutesAt: string | null; firstTextAt?: string | null },
+  item: { createdAt: string; recordedAt: string; minutesAt: string | null; firstTextAt?: string | null; knownAt?: string | null },
 ): { at: string; since: RetentionDue['since'] } {
-  if (rule.from === 'created') return { at: item.createdAt, since: 'created' };
+  const notBefore = (at: string) => (item.knownAt && Date.parse(item.knownAt) > Date.parse(at) ? item.knownAt : at);
+  if (rule.from === 'created') return { at: notBefore(item.createdAt), since: 'created' };
   const published = item.minutesAt !== null && Date.parse(item.minutesAt) >= Date.parse(item.recordedAt);
-  const at = published ? item.minutesAt! : item.recordedAt;
+  const at = notBefore(published ? item.minutesAt! : item.recordedAt);
   const due = retentionDueAt(at, rule.days);
   if (item.firstTextAt && due !== null && Date.parse(item.firstTextAt) >= Date.parse(due)) return { at: item.firstTextAt, since: 'created' };
   return { at, since: published ? 'minutes' : item.minutesAt === null ? 'no_minutes' : 'created' };
@@ -65,7 +70,7 @@ export function retentionChoicePending(retention: Record<RetentionKind, Pick<Ret
 /**
  * Échéance d'un élément (D-421) : instant à partir duquel la règle le supprime (départ + durée) ; `null` sans durée. Un élément
  * est supprimé par la première application de la règle **après** cet instant (à l'ouverture de l'espace si l'application
- * automatique est activée, sinon quand la règle est appliquée à la main).
+ * automatique est activée et que l'effacement a été annoncé, D-1441 ; sinon quand la règle est appliquée à la main).
  */
 export function retentionDueAt(startAt: string, days: number | null): string | null {
   if (days === null) return null;
@@ -80,6 +85,7 @@ export function dayFr(iso: string): string {
 
 /** Phrase de l'échéance d'un son ou d'une transcription (D-421), sans majuscule initiale : « effacement prévu le … ». */
 export function retentionDueSentence(due: RetentionDue, now: Date): string {
+  if (due.held) return 'pas d’effacement tant que le projet est gelé (rubrique « Durées de conservation »).';
   const day = dayFr(due.dueAt);
   const past = Date.parse(due.dueAt) <= now.getTime();
   // Sans compte rendu, la phrase le dit : le publier repousse la date (D-1251).
@@ -87,8 +93,8 @@ export function retentionDueSentence(due: RetentionDue, now: Date): string {
   const late = `durée de conservation dépassée depuis le ${day}${why ? ` (${why})` : ''}`;
   if (due.automatic) {
     return past
-      ? `${late} : effacement à la prochaine ouverture de l’Espace de travail.`
-      : `effacement prévu le ${day} (${why ?? `conservation de ${due.days} jours`}), à la première ouverture de l’Espace de travail après cette date.`;
+      ? `${late} : effacement annoncé à l’écran, puis fait ${RECORDING_NOTICE_DAYS} jours plus tard au moins.`
+      : `effacement prévu à partir du ${day} (${why ?? `conservation de ${due.days} jours`}), annoncé à l’écran au moins ${RECORDING_NOTICE_DAYS} jours avant.`;
   }
   const manual = 'effacement quand la règle sera appliquée (rubrique « Enregistrements » ; l’effacement automatique n’est pas activé).';
   return past ? `${late} : ${manual}` : `durée de conservation atteinte le ${day} (${why ?? `${due.days} jours`}) : ${manual}`;
@@ -136,7 +142,7 @@ export function retentionRuleProblems(days: number | null, justification: string
 export const RECORDING_NOTES = [
   'À la mise en route des enregistrements, une durée de conservation de 6 mois après le compte rendu est proposée. Sans compte rendu publié, elle part du jour où l’enregistrement est ajouté. Vous pouvez choisir une autre durée, ou aucune limite. Rien n’est réglé ni supprimé tant que vous n’avez pas validé. Sans règle, rien n’est supprimé. Project OS n’applique aucun « minimum légal » : la durée se fixe selon la finalité, par le responsable de l’Espace de travail.',
   'Appliquer une règle de conservation supprime les éléments de l’Espace de travail ; une sauvegarde déjà faite n’est pas modifiée. Le texte d’une transcription est effacé de la base (effacement sécurisé). Un fichier audio est supprimé par le système de fichiers, sans écrasement de ses octets sur le disque.',
-  'L’application automatique d’une règle n’est jamais activée sans votre accord. À la mise en route, sa case est proposée décochée. Cochée, elle s’active à la validation si rien ne dépasse déjà la durée. Sinon, le responsable l’active après avoir vu l’aperçu. Elle s’applique ensuite à chaque ouverture de l’Espace de travail, tracée dans l’historique. Modifier la règle la désactive.',
+  'L’application automatique d’une règle n’est jamais activée sans votre accord. À la mise en route, sa case est proposée décochée. Cochée, elle s’active à la validation si rien ne dépasse déjà la durée. Sinon, le responsable l’active après avoir vu l’aperçu. Elle s’applique ensuite à chaque ouverture de l’Espace de travail, tracée dans l’historique. Ce qui va être effacé est annoncé à l’écran au moins 7 jours avant. Rien n’est effacé dans un projet gelé. Modifier la règle la désactive.',
   'Si l’accord d’enregistrement d’une réunion est retiré ou refusé, son audio et sa transcription ne peuvent pas être envoyés. Un accord d’envoi n’y change rien. Les enregistrements déjà faits restent sur ce poste : l’écran propose de les supprimer.',
   'L’application aide au paramétrage, sans prétendre garantir seule la conformité ; l’accord de l’utilisateur ne remplace pas les obligations envers les personnes enregistrées.',
   'Les accords d’enregistrement, la notice, les originaux audio, les transcriptions et leurs règles de conservation restent propres à ce poste. Ils ne sont pas synchronisés automatiquement. Les clés des moteurs restent dans le coffre de chaque poste.',

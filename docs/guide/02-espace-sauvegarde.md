@@ -887,12 +887,16 @@ Le tableau **Vos projets clos** donne la date de clôture de chaque projet et ce
 | Geste | Effet |
 |---|---|
 | **Ouvrir pour exporter** | Ouvre le projet. Dans **Fiche projet**, enregistrez son [archive](#exporter-une-archive-du-projet-à-lire). |
-| **Geler…** | Le projet n’est plus ni annoncé ni effacé. Indiquez un motif, par exemple un contentieux : il est noté au Journal. |
+| **Geler…** | Le projet, ses sons et ses transcriptions ne sont plus ni annoncés ni effacés. Indiquez un motif, par exemple un contentieux : il est noté au Journal. |
 | **Effacer maintenant…** | Efface le projet sans attendre. Tapez le nom du projet pour confirmer. |
 
 **Effacer maintenant…** paraît dès que la durée est dépassée, même si vous n’avez pas activé l’effacement à l’échéance.
 
-Un projet gelé ne peut pas être effacé, même à la main. **Dégeler** lui applique de nouveau la durée, et les 30 jours d’annonce repartent.
+Un projet gelé ne peut pas être effacé, même à la main. Ses enregistrements et sa corbeille non plus. **Dégeler** lui applique de nouveau la durée, et
+les 30 jours d’annonce repartent.
+
+**Projet en cours :** cliquez sur **Geler un projet en cours…**, sous le tableau, et choisissez-le. Vous continuez à y travailler, mais plus rien ne s’y
+efface pour de bon.
 
 **Projet partagé avec votre équipe :** le gel ne vaut que sur votre ordinateur. Un responsable du projet peut encore l’effacer chez tout le monde.
 Pour garder votre copie, faites d’abord arrêter le partage.
@@ -931,7 +935,7 @@ Si la copie échoue, rien n’est effacé et l’écran dit pourquoi. Elle a bes
 - La rubrique vous prévient si vos sauvegardes programmées sont gardées plus longtemps que la durée choisie.
 - Dans une sauvegarde restaurée, la durée s’applique de nouveau, avec un délai entier de 30 jours.
 
-Le son et les transcriptions ont leur propre durée ([chapitre 9](09-reunions-enregistrements.md)).
+Le son et les transcriptions ont leur propre durée ([chapitre 9](09-reunions-enregistrements.md)). Le gel d’un projet les garde aussi.
 
 ### Données personnelles d’un projet qui dure
 
@@ -956,6 +960,7 @@ Rien ne s’efface tout seul, et rien n’est coché d’avance.
 - un projet clos, gelé ou prêté ;
 - les invités d’un événement dont le programme n’a pas de date, ou pas pour tous ses temps ;
 - la fiche d’un formulaire tant qu’elle n’est pas terminée ;
+- une fiche qui en porte d’autres ;
 - l’invitation à une réunion, à un événement ou à une formation à venir ;
 - les courriels d’un projet partagé avec votre équipe.
 

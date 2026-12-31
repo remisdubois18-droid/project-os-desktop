@@ -1043,7 +1043,12 @@ describe('conservation automatique (mission 3, R-31) : jamais par défaut, activ
     await app.call('workspace.close');
     await app.call('workspace.open', { directory: wsDir });
     expect((await app.call('recordings.meeting', { meetingId })).recordings[0]!.audioDeletedAt).toBeNull();
-    // Réouverture après l'échéance : application automatique, tracée, transcription gardée (règle distincte).
+    // Après l'échéance : annoncé à l'écran d'abord (D-1441), puis application automatique, tracée, transcription gardée (règle distincte).
+    now = new Date('2026-11-08T09:00:00Z');
+    await app.call('workspace.close');
+    await app.call('workspace.open', { directory: wsDir });
+    expect((await app.call('recordings.meeting', { meetingId })).recordings[0]!.audioDeletedAt).toBeNull();
+    expect(await app.call('recordings.retentionNoticeShown')).toEqual({ sounds: 1, transcripts: 0, meetings: 1, eraseOn: '2026-11-15' });
     now = new Date('2026-11-15T09:00:00Z');
     await app.call('workspace.close');
     await app.call('workspace.open', { directory: wsDir });
@@ -1565,6 +1570,8 @@ describe('capture du micro (mission 3, point 1 ; R-31, D3-6)', () => {
     await app.call('recordings.setRetention', { kind: 'audio', days: 30, justification: 'Le temps de valider le compte rendu' });
     const pv = await app.call('recordings.previewRetention', { kind: 'audio' });
     await app.call('recordings.setAutoRetention', { kind: 'audio', enabled: true, fingerprint: pv.fingerprint });
+    now = new Date('2026-11-08T09:00:00Z');
+    await app.call('recordings.retentionNoticeShown');
     now = new Date('2026-11-15T09:00:00Z');
     const orig = RecordingService.prototype.markInterruptedCaptures;
     RecordingService.prototype.markInterruptedCaptures = () => {

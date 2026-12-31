@@ -23,6 +23,7 @@ import { SHA256_HEX } from '../../../core/contracts/capture';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
 import { isProjectTrashed } from '../../../core/domain/project-trash';
+import { RETENTION_HOLDS_PORT, type RetentionHolds } from '../../../core/retention/port';
 import { TRASH_KINDS, type PurgedEventData, type TrashEntry, type TrashKind, type TrashPurgeResult, type TrashTarget } from '../../../core/trash';
 import type { Db } from '../../db/sqlite';
 import { pruneDamagedFiles } from '../../workspace/file-checks';
@@ -163,6 +164,8 @@ export function purgeTrash(s: WorkspaceSession, modules: readonly BackendModule[
   // D-379 (DATA-N07) : la corbeille d'un projet supprimé (resté actif) peut se vider ; clôturé, archivé ou prêté : refus inchangé.
   if (isProjectTrashed(project) && project.status === 'active') s.projects.assertLentConfirmed(project);
   else s.projects.assertWritable(project);
+  const held = s.service<RetentionHolds>(RETENTION_HOLDS_PORT, () => ({ reason: () => null })).reason(projectId);
+  if (held !== null) throw new PosError('FORBIDDEN', `Ce projet est gelé (motif : ${held}) : dégelez-le dans « Durées de conservation » avant de vider sa corbeille. Rien n’a été effacé.`);
   // Dans un lot, la transaction n'est qu'un point de reprise : un lot annulé rendrait les lignes sans leurs fichiers déjà effacés.
   if (s.inBatch) throw new PosError('CONFLICT', TRASH_IN_BATCH_MESSAGE);
   const sources = sourcesOf(modules);

@@ -153,6 +153,10 @@ export const recordingsParams = {
   'recordings.previewRetention': z.strictObject({ kind: z.enum(RETENTION_KINDS) }),
   /** Application explicite de la règle (empreinte de l'aperçu montré), tracée. */
   'recordings.applyRetention': z.strictObject({ kind: z.enum(RETENTION_KINDS), fingerprint: z.string().min(1).max(128) }),
+  /** Ce que l'application automatique va effacer et qui n'a pas encore été annoncé (D-1441) ; `null` : rien à annoncer. Lecture seule. */
+  'recordings.retentionNotice': noParams,
+  /** L'annonce vient d'être **montrée** : son délai commence, sans elle rien ne s'efface tout seul. Rend ce qui est annoncé. */
+  'recordings.retentionNoticeShown': noParams,
   /** État d'une réunion : notice, participants, accords, enregistrements, transcriptions, extractions. */
   'recordings.meeting': z.strictObject({ meetingId: idSchema }),
   /** Accord (ou refus, ou retrait) d'enregistrement pour une réunion, après affichage de la notice. */
@@ -365,6 +369,18 @@ export interface RetentionDue {
   days: number;
   since: RetentionStart | 'no_minutes';
   automatic: boolean;
+  /** Le projet est gelé (D-1440) : rien n'y est effacé. Absent sinon. */
+  held?: true;
+}
+
+/** Annonce avant l'effacement automatique (D-1441). */
+export interface RetentionNoticeToShow {
+  sounds: number;
+  transcripts: number;
+  /** Réunions concernées. */
+  meetings: number;
+  /** Premier jour où quelque chose peut partir. */
+  eraseOn: string;
 }
 
 /** Résultat de la mise en route de la conservation (D-421). */
@@ -613,6 +629,8 @@ export interface RetentionPreview {
   rule: RetentionRule;
   /** Éléments qui seraient supprimés maintenant. */
   candidates: { id: string; meetingTitle: string; label: string; createdAt: string }[];
+  /** Éléments qui dépassent la durée, gardés parce que leur projet est gelé (D-1440). */
+  held: number;
   fingerprint: string;
 }
 
@@ -684,6 +702,8 @@ export interface RecordingsResults {
   'recordings.setAutoRetention': RecordingSettings;
   'recordings.previewRetention': RetentionPreview;
   'recordings.applyRetention': RetentionRun;
+  'recordings.retentionNotice': RetentionNoticeToShow | null;
+  'recordings.retentionNoticeShown': RetentionNoticeToShow | null;
   'recordings.meeting': MeetingRecordingState;
   'recordings.recordConsent': MeetingRecordingState;
   'recordings.importAudio': RecordingSummary;

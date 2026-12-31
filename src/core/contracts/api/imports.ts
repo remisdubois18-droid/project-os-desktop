@@ -272,8 +272,9 @@ export const importsParams = {
   /**
    * Annulation d'un lot (proposition du chantier) : possible tant que les objets créés ou mis à jour n'ont pas été
    * modifiés depuis l'import et qu'aucun statut n'a été changé par une mise à jour ; refus expliqué sinon.
+   * `added` : ce que la personne a vu partir avec les éléments créés (`revertible.added`, D-1442) ; `CONFLICT` si ce n'est plus cela.
    */
-  'imports.revert': z.strictObject({ id: idSchema, reason: z.string().trim().min(1).max(2000) }),
+  'imports.revert': z.strictObject({ id: idSchema, reason: z.string().trim().min(1).max(2000), added: z.array(z.string().max(200)).max(50).optional() }),
   /**
    * Écrit le compte rendu d'un lot en CSV (UTF-8 avec BOM, séparateur `;`) à l'emplacement choisi, hors de l'espace ;
    * un fichier existant n'est remplacé que si la personne l'a confirmé dans la fenêtre d'enregistrement (`overwrite`,
@@ -605,8 +606,12 @@ export interface ImportBatch {
   revertedAt: string | null;
   revertedBy: string | null;
   revertReason: string | null;
-  /** Annulation possible, sinon motifs du refus. `kept` : ce qu'une annulation possible ne rendra pourtant pas ; absent : elle rend tout. */
-  revertible: { ok: boolean; reasons: string[]; kept?: string[] };
+  /**
+   * Annulation possible, sinon motifs du refus. `kept` : ce qu'une annulation possible ne rendra pourtant pas ; absent : elle rend tout.
+   * `added` : travail ajouté depuis sur les éléments créés, qui part à la corbeille avec eux (« 3 commentaires ») ; `detached` : nombre de leurs
+   * sous-éléments créés depuis, qui restent sans élément parent (D-1442). Absents : rien.
+   */
+  revertible: { ok: boolean; reasons: string[]; kept?: string[]; added?: string[]; detached?: number };
 }
 
 export interface ImportBatchDetail extends ImportBatch {

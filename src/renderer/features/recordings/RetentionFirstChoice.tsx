@@ -7,6 +7,7 @@
 import { useId, useState } from 'react';
 import type { RecordingSettings, RetentionSetup } from '../../../core/contracts/api/recordings';
 import { RETENTION_DEFAULT_DAYS, RETENTION_DEFAULT_JUSTIFICATION, RETENTION_DEFAULT_LABEL, RETENTION_LABELS, RETENTION_WITHOUT_MINUTES, retentionChoicePending, retentionSpan } from '../../../core/recordings/retention';
+import { RECORDING_NOTICE_DAYS } from '../../../core/recordings/retention-notice';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { MoreHelp } from '../../components/MoreHelp';
@@ -19,7 +20,7 @@ type Choice = 'default' | 'other' | 'none';
 export function setupDoneSentence(r: Pick<RetentionSetup, 'autoEnabled' | 'overdue'>, days: number | null): string {
   if (days === null) return 'Choix enregistré : sans limite de durée, rien n’est effacé. Vous pouvez le changer dans la rubrique « Enregistrements ».';
   const base = `Choix enregistré : ${retentionSpan(days, 'minutes')}, pour le son et pour les transcriptions.`;
-  const auto = r.autoEnabled.length > 0 ? ' Ce qui dépasse cette durée sera effacé à l’ouverture de l’Espace de travail ; chaque enregistrement dit sa date d’effacement.' : ' L’effacement se fera quand vous appliquerez la règle (rubrique « Enregistrements ») ; chaque enregistrement dit sa date.';
+  const auto = r.autoEnabled.length > 0 ? ` Ce qui dépasse cette durée sera effacé à l’ouverture de l’Espace de travail, après une annonce à l’écran au moins ${RECORDING_NOTICE_DAYS} jours avant ; chaque enregistrement dit sa date.` : ' L’effacement se fera quand vous appliquerez la règle (rubrique « Enregistrements ») ; chaque enregistrement dit sa date.';
   const late = r.overdue.length > 0
     ? ` ${r.overdue.map((o) => `${RETENTION_LABELS[o.kind]} : ${plural(o.count, 'élément dépasse', 'éléments dépassent')} déjà cette durée`).join(' ; ')} — rien n’a été effacé ; revoyez l’aperçu dans la rubrique « Enregistrements » avant d’activer l’effacement automatique.`
     : '';

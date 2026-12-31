@@ -27,6 +27,7 @@ import { DATA_KIND_LABELS, type DataKind } from '../../../core/providers/consent
 import { gapSentences } from '../../../core/recordings/collection-gaps';
 import { formatDateFr } from '../../../core/domain/dates';
 import { NOTICE_FIELD_LABELS, noticeToReview } from '../../../core/recordings/notice-default';
+import { RECORDING_NOTICE_DAYS } from '../../../core/recordings/retention-notice';
 import { RECORDING_NOTES, RETENTION_DEFAULT_DAYS, RETENTION_WITHOUT_MINUTES, noticeDurationSentence, retentionChoicePending, retentionDueSentence } from '../../../core/recordings/retention';
 import { ErasedCopiesNotice } from '../../components/erased-copies';
 import { RetentionFirstChoice } from './RetentionFirstChoice';
@@ -140,6 +141,11 @@ function RetentionBlock({ kind, rule, onSaved }: { kind: RetentionKind; rule: Re
       </div>
       {preview && (
         <div className="recordings-preview" aria-label={`Aperçu de la conservation : ${RETENTION_TITLES[kind]}`}>
+          {preview.held > 0 && (
+            <p className="small" data-retention-held>
+              {plural(preview.held, 'élément dépasse la durée et reste gardé', 'éléments dépassent la durée et restent gardés')} : le projet est gelé (rubrique « Durées de conservation »).
+            </p>
+          )}
           {preview.candidates.length === 0 ? (
             <>
               <p className="small">Rien ne serait supprimé maintenant. Les suppressions physiques déjà demandées et en attente peuvent être réessayées.</p>
@@ -190,7 +196,7 @@ function RetentionBlock({ kind, rule, onSaved }: { kind: RetentionKind; rule: Re
         {rule.auto ? (
           <>
             <p className="small">
-              Application automatique <strong>activée</strong> par {rule.auto.enabledBy} le {formatDateTime(rule.auto.enabledAt)} : la règle s’applique à chaque ouverture de l’Espace de travail.
+              Application automatique <strong>activée</strong> par {rule.auto.enabledBy} le {formatDateTime(rule.auto.enabledAt)} : la règle s’applique à chaque ouverture de l’Espace de travail, après une annonce à l’écran au moins {RECORDING_NOTICE_DAYS} jours avant.
               {rule.lastAutoRun ? ` Dernière application : ${formatDateTime(rule.lastAutoRun.at)}, ${plural(rule.lastAutoRun.deleted, 'élément supprimé', 'éléments supprimés')}.` : ''}
             </p>
             <Button size="sm" disabled={busy} onClick={() => run(async () => void (await call('recordings.setAutoRetention', { kind, enabled: false }), onSaved()))}>

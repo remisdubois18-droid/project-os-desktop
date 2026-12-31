@@ -111,7 +111,7 @@ export class RetentionService {
     return places && (places.open.some((d) => d.deviceId === places.here) ? 'shared' : 'no_access');
   }
 
-  /** Les projets clôturés ou archivés (et un projet rouvert encore gelé, que rien ne rend « à échéance ») sous une règle de `n` années (`null` : aucune), avec leur annonce telle qu'elle est notée. */
+  /** Les projets clôturés ou archivés (et un projet en cours gelé, que rien ne rend « à échéance ») sous une règle de `n` années (`null` : aucune), avec leur annonce telle qu'elle est notée. */
   private projects(n: number | null): Reviewed[] {
     const today = this.s.today();
     return this.s.db.all<ProjectRow>(projectsSql(this.s.db)).map((r) => {
@@ -286,7 +286,7 @@ export class RetentionService {
     this.refuseInBatch();
     s.tx(() => {
       const project = this.target(projectId);
-      if (project.status === 'active') throw new PosError('VALIDATION', 'Un projet en cours n’est jamais concerné par la durée de conservation : il n’a pas besoin d’être gelé.');
+      // Un projet en cours se gèle aussi (D-1440) : ses enregistrements, eux, ont une durée.
       s.db.run(
         'INSERT INTO retention_holds (project_id, reason, held_at, held_by) VALUES (?, ?, ?, ?) ON CONFLICT (project_id) DO UPDATE SET reason = excluded.reason, held_at = excluded.held_at, held_by = excluded.held_by',
         projectId,
@@ -296,7 +296,7 @@ export class RetentionService {
       );
       s.db.run('DELETE FROM retention_announcements WHERE project_id = ?', projectId);
       // `projectId` dans les données : ce texte part avec le projet s'il est un jour effacé (D-379).
-      this.trace('retention.held', `Projet « ${project.name} » gelé : il ne sera pas effacé à l’échéance. Motif : ${reason}`, { projectId });
+      this.trace('retention.held', `Projet « ${project.name} » gelé : ni lui ni ses enregistrements ne seront effacés à l’échéance. Motif : ${reason}`, { projectId });
     });
     return this.state();
   }
