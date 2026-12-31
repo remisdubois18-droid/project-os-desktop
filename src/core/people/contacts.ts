@@ -27,7 +27,7 @@ const SERVICE_WORDS = new Set(
   (
     'accueil achat achats admin administratif administration agence assistance atelier bibliotheque bonjour boutique cabinet cantine centre club collectif comite commande commandes commercial communication ' +
     'compta comptabilite conseil contact contacts courrier creche culture devis dg dgs direction dpo drh dsi ecole equipe etat etatcivil facturation facture factures formation formations hello help helpdesk hr info ' +
-    'informatique infos inscription inscriptions juridique logistique mairie maintenance marches mediatheque newsletter no noreply nepasrepondre office paie participation planning plateforme police postmaster presidence presse prevention ' +
+    'informatique infos inscription inscriptions juridique logistique maintenance marches mediatheque newsletter no noreply nepasrepondre office paie participation planning plateforme police postmaster presidence presse prevention ' +
     'production projet projets qualite reception reclamation reclamations recrutement relation relations reservation reservations rgpd rh sales sante sav scolaire secretariat securite service services siege social sport sports ' +
     'standard support team technique technical travaux tresorerie urbanisme vente ventes voirie webmaster'
   ).split(' '),
