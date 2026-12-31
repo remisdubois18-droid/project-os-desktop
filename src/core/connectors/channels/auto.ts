@@ -22,6 +22,9 @@ export const AUTO_EVENT_LABELS: Readonly<Record<AutoEvent, string>> = {
   assignee: 'Son responsable change',
 };
 
+/** Éléments partis sans réponse sûre de l'outil (D-1488). */
+export const autoUnsureText = (n: number): string => `${plural(n, 'élément changé n’a peut-être pas été annoncé', 'éléments changés n’ont peut-être pas été annoncés')} : regardez le canal.`;
+
 /** Accord donné d'avance : ces types et ces changements, rien d'autre. */
 export interface AutoSpec {
   types: string[];

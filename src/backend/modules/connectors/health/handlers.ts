@@ -6,14 +6,14 @@
  */
 import type { ConnectorAnalysis, ConnectorSummary } from '../../../../core/contracts/api/connectors';
 import type { ConnectionChange, ConnectionFamily, ConnectionHealth } from '../../../../core/contracts/api/connectors-sante';
-import { healthOf, healthRank } from '../../../../core/connectors/health';
+import { healthOf, healthRank, lostAgenda } from '../../../../core/connectors/health';
 import { PosError } from '../../../../core/contracts/errors';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { ModuleContext } from '../../types';
 import { connectorChosenHere, type ConnectorContact } from '../places';
 import { listingMarks } from '../mail/inbox';
 import { lookAt, noteAnalysis, ownAgendas, seenAgenda, seenAnalysis, vaultLocked, type BaseHandlers, type ConnectorHandlers } from './look';
-import { checkRow, checkRows, dismissChange, noteFailure, noteOk, noteReadError, noteSeen, noteSent, noteThrown, restartWatch, resumeWatch, setEnd, setWatch, stoppedByRefusal, type CheckRow } from './store';
+import { checkRow, checkRows, dismissChange, lostWatch, noteFailure, noteOk, noteReadError, noteSeen, noteSent, noteThrown, restartWatch, resumeWatch, setEnd, setWatch, stoppedByRefusal, type CheckRow } from './store';
 
 type Method = keyof BaseHandlers;
 type Result<M extends Method> = Awaited<ReturnType<BaseHandlers[M]>>;
@@ -195,7 +195,8 @@ export function withHealth(ctx: ModuleContext, base: BaseHandlers): ConnectorHan
     const lastError = r?.last_error_at ? { at: r.last_error_at, message: r.last_error ?? '' } : null;
     const endsOn = r?.ends_on ?? null;
     const { blocked, locked, watchable: canWatch, ...rest } = e;
-    const health = healthOf({ blocked, locked, lastOkAt, lastError, endsAt: e.endsAt, endsOn, now: ctx.requireSession().clockNow() });
+    const lost = lastError && e.family === 'agenda' ? lostAgenda(lastError.message) : null;
+    const health = healthOf({ blocked, locked, lastOkAt, lastError, lost, endsAt: e.endsAt, endsOn, now: ctx.requireSession().clockNow() });
     return {
       ...rest,
       ...health,
@@ -214,7 +215,7 @@ export function withHealth(ctx: ModuleContext, base: BaseHandlers): ConnectorHan
     if (!r?.watch || e.locked || (e.projectId && ctx.requireSession().projects.get(e.projectId).status !== 'active')) return null;
     // Une boîte ouverte par un compte n'a pas de mot de passe à saisir.
     const again = e.family === 'mail' && !e.canEnd ? 'Accès refusé : reconnectez le compte.' : 'Mot de passe ou jeton refusé : saisissez le nouveau.';
-    return e.blocked ?? (stoppedByRefusal(r) ? again : null);
+    return e.blocked ?? (stoppedByRefusal(r) ? again : lostWatch(r));
   }
 
   async function list(projectId?: string): Promise<ConnectionHealth[]> {

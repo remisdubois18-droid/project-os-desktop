@@ -220,7 +220,7 @@ export const catalogEntry = (d: ProviderDescriptor): ProviderCatalogEntry => ({
 
 
 /** Champs dont le changement désactive la connexion (destination ou modèle : nouvel accord). */
-export const scopeOf = (r: Pick<ConfigRow, 'base_url' | 'model'>, o: ProviderOptions) => JSON.stringify([r.base_url, r.model, o.apiVersion ?? null, o.allowInsecure ?? false]);
+export const scopeOf = (r: Pick<ConfigRow, 'base_url' | 'model'>, o: ProviderOptions) => JSON.stringify([r.base_url, r.model, o.apiVersion ?? null, o.allowInsecure ?? false, ...(o.runsAt ? [o.runsAt] : [])]);
 
 /** Modèle exécuté chez Ollama (D-1397) : un accord donné quand la connexion se disait « ce poste » ne vaut pas pour lui. */
 export function assertPlaceAgreed(r: ConfigRow): void {

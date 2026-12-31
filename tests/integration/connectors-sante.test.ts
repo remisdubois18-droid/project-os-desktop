@@ -361,14 +361,15 @@ describe('avis de changement (D-1023)', () => {
   it('D-1271 : droits retirés ou trop d’essais : la cause est distincte, et la surveillance continue', async () => {
     const c = await agenda();
     await app.call('connectors.healthWatch', { family: 'agenda', id: c.id, watch: true });
-    for (const [status, cause] of [[403, /accès refusé par le serveur \(403\)\. Vérifiez que cet agenda vous est ouvert\. Votre réseau peut aussi bloquer cette adresse\./], [429, /trop d’essais ou de demandes en peu de temps \(429\)\. Attendez une demi-heure/]] as const) {
+    for (const [status, cause, told] of [[403, /accès refusé par le serveur \(403\)\. Vérifiez que cet agenda vous est ouvert\. Votre réseau peut aussi bloquer cette adresse\./, ['Lecture refusée : demandez à nouveau l’accès à cet agenda.']], [429, /trop d’essais ou de demandes en peu de temps \(429\)\. Attendez une demi-heure/, []]] as const) {
       dav.options.status = status;
       const before = dav.log.length;
       await look();
       expect((await health(c.id)).lastError?.message).toMatch(cause);
       await look();
       expect(dav.log.length - before).toBe(2);
-      expect(await changes()).toEqual([]);
+      // Un accès retiré se dit dans « Rappels » (D-1486) ; trop d'essais passe tout seul.
+      expect((await changes()).map((x) => x.stopped)).toEqual(told);
     }
   });
 

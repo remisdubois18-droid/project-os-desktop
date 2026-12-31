@@ -7,12 +7,18 @@ import { TransportError, boundedFetch } from '../../../../core/providers/transpo
 import { isLinkRefusal, linkCause } from '../../../util/link-refusal';
 import { outboundFetch } from '../../../util/outbound';
 
-/** `lasting` : l'outil refuse et refusera encore (adresse retirée, message rejeté) ; sinon, un nouvel essai peut réussir. */
-export type PostOutcome = { outcome: 'sent' } | { outcome: 'failed' | 'unknown'; error: string; lasting?: boolean };
+/**
+ * `lasting` : l'outil refuse et refusera encore (adresse retirée, message rejeté) ; sinon, un nouvel essai peut réussir. `tries` : nouveaux essais
+ * permis à un avis automatique, quand le message n'est sans doute pas publié sans que ce soit sûr (D-1488).
+ */
+export type PostOutcome = { outcome: 'sent' } | { outcome: 'failed'; error: string; lasting?: boolean } | { outcome: 'unknown'; error: string; tries?: number };
 
 const LIMITS = { timeoutMs: 20_000, maxBytes: 256 * 1024 };
 /** Échecs survenus avant que le corps ne parte : rien n'a pu être publié. */
 const NEVER_LEFT = /^(ECONNREFUSED|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH|UND_ERR_CONNECT_TIMEOUT|.*CERT.*|.*SELF_SIGNED.*|UNABLE_TO_.*|ERR_TLS.*)$/;
+
+/** Un message publié en double gêne peu ; au-delà, l'outil le publie peut-être à chaque fois. « Autre outil » : jamais, un doublon relancerait un traitement. */
+const UNSURE_TRIES = 3;
 
 /** Codes que Slack documente, dits en mots. */
 const SLACK_CODES: Readonly<Record<string, string>> = {
@@ -33,6 +39,7 @@ const SLACK_CODES: Readonly<Record<string, string>> = {
 function refusal(status: number): string {
   if (status === 401 || status === 403) return 'accès refusé : l’adresse n’est plus valable ou un administrateur l’a bloquée';
   if (status === 404 || status === 410) return 'webhook introuvable : il a été supprimé, ou l’adresse est incomplète';
+  if (status === 408) return 'demande jugée trop lente';
   if (status === 413) return 'message trop long';
   if (status === 429) return 'trop de messages en peu de temps : réessayez dans une minute';
   if (status >= 300 && status < 400) return 'le serveur renvoie vers une autre adresse, jamais suivie : copiez de nouveau l’adresse';
@@ -59,9 +66,13 @@ export async function postToChannel(tool: ChannelTool, url: string, body: string
     const slack = tool === 'slack' ? SLACK_CODES[text] : undefined;
     // Un outil générique peut avoir traité la demande, puis répondre par une redirection.
     if (tool === 'webhook' && res.status >= 300 && res.status < 400) return { outcome: 'unknown', error: `Issue inconnue : ${name} répond par une redirection (${res.status}), jamais suivie. Regardez dans l’outil si le message est arrivé.` };
+    // Service qui se dit indisponible (503), ou qui n'a pas attendu la fin de la demande (408) : sans doute rien de publié.
+    if (res.status === 503 || res.status === 408) {
+      return { outcome: 'unknown', error: `Issue inconnue : ${name}, ${refusal(res.status)} (${res.status}). Le message n’a sans doute pas été publié : regardez le canal avant de recommencer.`, ...(tool === 'webhook' ? {} : { tries: UNSURE_TRIES }) };
+    }
     // Panne du service (5xx) : le message a pu être pris avant.
     if (res.status >= 500) return { outcome: 'unknown', error: `Issue inconnue : ${name}, ${refusal(res.status)} (${res.status}). Regardez le canal avant de recommencer.` };
-    return { outcome: 'failed', error: `${name} : ${slack ?? refusal(res.status)} (${res.status}). Rien n’a été publié.`, lasting: res.status !== 408 && res.status !== 429 };
+    return { outcome: 'failed', error: `${name} : ${slack ?? refusal(res.status)} (${res.status}). Rien n’a été publié.`, lasting: res.status !== 429 };
   }
   // Refus dit dans une réponse 200 : Teams (« Microsoft Teams endpoint returned HTTP error 429 »), Rocket.Chat (`success: false`).
   if (tool === 'teams' && /endpoint returned HTTP error/i.test(text)) {

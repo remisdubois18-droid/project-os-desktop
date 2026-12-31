@@ -12,6 +12,7 @@ import type { PersonNameHolder, ProjectFilter } from '../../../../core/people/fi
 import { checksumOf } from '../../../util/hash';
 import { parseJson } from '../../../util/json';
 import type { WorkspaceSession } from '../../../workspace/session';
+import { checkRow, countChanges } from '../health/store';
 
 export interface AutoRow {
   channel_id: string;
@@ -75,10 +76,15 @@ export function autoSummary(s: WorkspaceSession, channelId: string, token: strin
     mine: r.owner_id === s.actor.id,
     stopped: moved ? ELSEWHERE : r.stopped,
     waiting: Number(waiting),
+    unsure: unsureOf(s, channelId),
     problem: r.active && !moved && r.last_error ? { text: r.last_error, again: r.failures > 0 } : null,
     typeLabels: spec.types.flatMap((t) => findType(def, t)?.pluralLabel ?? []),
   };
 }
+
+/** Éléments partis sans réponse sûre de l'outil, comptés jusqu'à « J'ai vu » (D-1488), avec l'état de la connexion. */
+export const noteUnsure = (s: WorkspaceSession, channelId: string, count: number): void => countChanges(s, 'channel', channelId, count);
+export const unsureOf = (s: WorkspaceSession, channelId: string): number => Number(checkRow(s, 'channel', channelId)?.changed_count ?? 0);
 
 /** Retire l'accord ; `reason` : dit à la personne, `null` si c'est elle qui arrête. Rend vrai s'il y en avait un. */
 export function revokeAuto(s: WorkspaceSession, channelId: string, reason: string | null): boolean {

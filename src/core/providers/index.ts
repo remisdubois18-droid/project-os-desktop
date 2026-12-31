@@ -1,6 +1,7 @@
 /** Fournisseurs remplaçables (UC-40, UC-41) : états, catalogue, contrats de capacités, adaptateurs par protocole. */
 export * from './status';
 export * from './endpoint';
+export * from './model-place';
 export * from './catalog';
 export * from './protocols';
 export * from './stream';
