@@ -11,6 +11,14 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Après une mise à jour faite depuis Project OS, un message dit la version en place et mène aux nouveautés.
 - « Quitter » puis « Abandonner les modifications » arrête bien Project OS, même quand il reste près de l’horloge.
 
+### Sauvegarde et reprise
+
+- Coupure de courant ou panne : ce que vous écriviez est gardé, dans tous les écrans. Project OS vous le propose à la réouverture.
+- Un formulaire, un sondage, une analyse ou un modèle interrompu se reprend là où vous en étiez.
+- Votre Espace de travail ne s’ouvre plus et vous n’avez pas de sauvegarde ? L’accueil propose de récupérer ce qui se lit encore, et dit ce qui manque.
+- Dans Excel, les montants, les nombres et les dates exportés s’additionnent et se trient.
+- Un CSV qui commence par « sep=; » s’importe sans réglage.
+
 ### Écrans et gestes communs
 
 - Un point bleu signale les fonctions nouvelles dans les menus, jusqu’à ce que vous ouvriez leur rubrique.

@@ -64,9 +64,7 @@ export function TranscriptImportView(p: TranscriptImportViewProps) {
         title="Transcription importée"
         onClose={p.onCancel}
         footer={
-          <Button variant="primary" onClick={p.onCancel}>
-            Fermer
-          </Button>
+          <Button onClick={p.onCancel}>Fermer</Button>
         }
       >
         <p role="status" data-import-remark>
