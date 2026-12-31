@@ -86,7 +86,8 @@ test('D-705 à D-707 : un message se prépare à l’heure dite, « sinon » agi
     await expect(avis).toBeVisible({ timeout: 90_000 });
     await expect(ecran.locator('[data-flow-run="done"]', { hasText: 'Pour tout le projet' })).toHaveCount(1);
     await capture('avis');
-    await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
+    // Le rappel de « sinon » peut arriver au même moment, avec son propre « Ouvrir ».
+    await page.locator('.toast', { hasText: 'Un message est prêt' }).getByRole('button', { name: 'Ouvrir', exact: true }).click();
     const objet = page.getByLabel('Objet', { exact: true });
     await expect(objet).toHaveValue(/^Point du \d{2}\/\d{2}\/\d{4}$/);
     await expect(page.getByLabel('Titre', { exact: true })).toHaveValue(/^Point du jour · /);
