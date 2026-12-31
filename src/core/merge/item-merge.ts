@@ -337,14 +337,16 @@ export function planMerge(input: MergeInput): { ok: true; plan: MergePlan } | { 
   const datedBy = (key: string | null) => (key !== null && key in fields ? theirs : mine).halves;
   const halves = { start: !!datedBy(startKeyOf(findType(def, keep.item.typeKey)))?.start, end: !!datedBy(dueKeyOf(findType(def, keep.item.typeKey)))?.end };
   const halved = !sameHalves(halves, mine.halves);
-  // Un arrêt tient à ses dates : ceux de l'élément gardé restent, sinon ceux de l'autre.
-  const pauses = mine.pauses ?? theirs.pauses;
+  // Les interruptions suivent la fin retenue, qui les compte ; un parent n'en reçoit pas.
+  const parent = input.items.some((i) => i.parentId === keep.item.id && !i.deletedAt);
+  const dueKey = dueKeyOf(findType(def, keep.item.typeKey));
+  const pauses = !parent && dueKey !== null && dueKey in fields ? theirs.pauses : mine.pauses;
   const repaused = !samePauses(pauses, mine.pauses);
-  const scheduling: TaskScheduling = { constraint: mine.constraint ?? theirs.constraint, deadline: mine.deadline ?? theirs.deadline, ...(halved ? { halves } : {}), ...(repaused ? { pauses } : {}) };
+  const scheduling: TaskScheduling = { constraint: mine.constraint ?? theirs.constraint, deadline: mine.deadline ?? theirs.deadline, ...(halved ? { halves } : {}), ...(repaused ? { pauses: pauses ?? [] } : {}) };
   if (theirs.constraint && (theirs.constraint.type !== scheduling.constraint!.type || theirs.constraint.date !== scheduling.constraint!.date)) other.push('contrainte de date');
   if (theirs.deadline && theirs.deadline !== scheduling.deadline) other.push(`date limite du ${formatDateFr(theirs.deadline)}`);
   if (theirs.halves && !sameHalves(theirs.halves, halves)) other.push('demi-journée de début ou de fin');
-  if (theirs.pauses && !samePauses(theirs.pauses, pauses)) other.push('interruptions de la tâche');
+  if ([mine, theirs].some((s) => s.pauses && !samePauses(s.pauses, pauses))) other.push('interruptions de la tâche');
   // Le contenu recopié est celui qui a été enregistré : un fichier modifié à la main ne se recopie pas sans le dire.
   const usable = drop.files.filter((f) => f.contentHere && !f.program && f.state === 'available');
   const links = mergeLinks(input.links, keep.item, drop.item);

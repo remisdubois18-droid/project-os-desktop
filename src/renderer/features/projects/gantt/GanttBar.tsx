@@ -14,11 +14,12 @@ export function GanttBarText({ data }: { data: ITask }) {
   const ref = data.posRef as { left: number; width: number } | undefined;
   const limit = data.posLimit as { left: number; missed: boolean; day: string } | undefined;
   const half = data.posHalf as { start: number; end: number } | undefined;
+  const room = data.posRoom as { left: number; right: number } | undefined;
   const limitMark = limit && <span className={`pos-gantt-limit${limit.missed ? ' is-missed' : ''}`} style={{ left: `${limit.left}px` }} aria-hidden="true" title={M.limitTitle(limit.day, limit.missed)} data-testid="gantt-limit" />;
   return (
     <>
       {data.posColor && <span className="pos-gantt-tint" data-item-color={String(data.posColor)} aria-hidden="true" />}
-      <span className={cls} data-pos-critical={data.posCritical ? 'true' : 'false'} {...(data.posParent ? { 'data-pos-parent': 'true' } : {})} title={String(data.text ?? '')} style={half?.start ? { paddingLeft: `${half.start + 4}px` } : undefined}>
+      <span className={cls} data-pos-critical={data.posCritical ? 'true' : 'false'} {...(data.posParent ? { 'data-pos-parent': 'true' } : {})} title={String(data.text ?? '')} style={room ? { paddingLeft: `${room.left + 4}px`, paddingRight: `${room.right + 4}px` } : half?.start ? { paddingLeft: `${half.start + 4}px` } : undefined}>
         {data.type === 'milestone' ? '' : String(data.text ?? '')}
       </span>
       {/* D-329 : marge totale après la barre, référence sous la barre ; décoratifs (la liste sous le diagramme dit les mêmes valeurs). Jalon (D-333) :

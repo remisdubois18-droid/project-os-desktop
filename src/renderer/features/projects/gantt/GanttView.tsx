@@ -1419,7 +1419,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
                           onSubmit={(value) => saveProgress(r.id, value)}
                           onClose={() => setProgressEdit(null)}
                         />
-                        {!desk && <PauseTask def={def} item={currentItem(r.id)} calendar={calOf(r.id)} busy={busy} onPlan={(plan) => (setProgressEdit(null), applyPlan(r, plan, 'resize'))} />}
+                        {!desk && <PauseTask def={def} item={currentItem(r.id)} calendar={calOf(r.id)} busy={busy} onPlan={(plan) => applyPlan(r, plan, 'resize')} />}
                       </FocusBack>
                     )}
                   </td>

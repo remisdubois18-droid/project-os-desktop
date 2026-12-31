@@ -41,7 +41,7 @@ export function planPauses(def: MethodDefinition, item: Item, cal: WorkCalendar 
 export function planTyped(def: MethodDefinition, item: Item, cal: WorkCalendar | null, stop: string, resume: string, edited: TaskPause | null): DatePlan {
   const read = pauseFrom(stop, resume);
   if (!read.ok) return { ok: false, why: read.message };
-  return planPauses(def, item, cal, [...(item.pauses ?? []).filter((p) => p !== edited), read.pause], read.pause);
+  return planPauses(def, item, cal, [...(item.pauses ?? []).filter((p) => !(edited && p.from === edited.from && p.to === edited.to)), read.pause], read.pause);
 }
 
 /** « T-3 : interrompue du 05/01/2027 au 08/01/2027. Du 04/01/2027 au 15/01/2027. » */

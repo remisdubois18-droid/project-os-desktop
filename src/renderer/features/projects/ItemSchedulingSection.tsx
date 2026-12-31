@@ -14,7 +14,7 @@ import { effectiveTiming, isMilestoneType, timingLong, type TimedTask } from '..
 import { stateCategory } from '../../../core/domain/method-model';
 import { codedRef, withProjectCode } from '../../../core/domain/qualified-ref';
 import { checkScheduling, CONSTRAINT_LABELS, CONSTRAINT_TYPES, hasScheduling, needsDate, NO_CONSTRAINT_LABEL, schedulingOf, storedScheduling, type ConstraintType, type TaskScheduling } from '../../../core/domain/task-constraint';
-import { pausesText } from '../../../core/domain/task-pauses';
+import { leafPauses, pausesIn, pausesText } from '../../../core/domain/task-pauses';
 import { plural } from '../../../core/domain/text';
 import { planningSpan } from '../../../core/domain/workday-spans';
 import type { WorkCalendar } from '../../../core/domain/workdays';
@@ -154,6 +154,7 @@ export async function readWhy(item: Item, def: MethodDefinition, projectItems: r
   // Les liens « fin → début » et « début → début » d'un parent valent pour ses sous-éléments (D-329).
   const parents: Item[] = [];
   for (let p = item.parentId ? byId.get(item.parentId) : undefined; p && !parents.includes(p); p = p.parentId ? byId.get(p.parentId) : undefined) parents.push(p);
+  const pausesOf = leafPauses(items);
   const s = schedulingOf(item);
   const preds = await Promise.all(
     links.flatMap((l) => {
@@ -161,7 +162,7 @@ export async function readWhy(item: Item, def: MethodDefinition, projectItems: r
       const timing = effectiveTiming({ type: l.dependencyType, lag: l.lagDays });
       if ((l.fromId !== item.id && !via) || (via && timing.type !== 'fs' && timing.type !== 'ss')) return [];
       const pred = byId.get(l.toId);
-      const read = pred ? Promise.resolve<Predecessor>({ ref: pred.ref, title: pred.title, ...placeOf(pred, def, spanOf(pred), projectDays) }) : readElsewhere(l, item.projectId);
+      const read = pred ? Promise.resolve<Predecessor>({ ref: pred.ref, title: pred.title, ...placeOf({ ...pred, pauses: pausesOf(pred.id) }, def, spanOf(pred), projectDays) }) : readElsewhere(l, item.projectId);
       return [read.then((p): DriverLink => ({ ...p, ...timing, ...(via ? { via: via.ref } : {}) }))];
     }),
   );
@@ -231,8 +232,18 @@ export function ItemSchedulingSection({ item, def, items, readOnly = false }: { 
     <section ref={section} data-testid="item-scheduling" aria-label={SCHEDULING_TITLE}>
       <h3>{SCHEDULING_TITLE}</h3>
       <p className="small" data-testid="item-scheduling-value">
-        {schedulingSummary(now)}
+        {schedulingSummary({ ...now, pauses: parent || !span ? [] : pausesIn(span, now.pauses) })}
       </p>
+      {parent && now.pauses && (
+        <p className="small">
+          Son interruption n’agit plus : les dates suivent les sous-éléments.{' '}
+          {!readOnly && (
+            <button type="button" className="btn btn-link btn-sm" disabled={busy} onClick={() => void act(async () => void (await call('items.setScheduling', { id: item.id, pauses: [] })))}>
+              Retirer l’interruption
+            </button>
+          )}
+        </p>
+      )}
       {parent && now.constraint && (
         <p className="small">
           {SCHEDULING_IDLE}{' '}
@@ -243,6 +254,7 @@ export function ItemSchedulingSection({ item, def, items, readOnly = false }: { 
           )}
         </p>
       )}
+      {!parent && !readOnly && <ItemPause item={item} def={def} readDays={() => readDays(item.projectId)} />}
       {draft === null || readOnly ? (
         <p className="item-scheduling-actions">
           {!item.deletedAt && !readOnly && (
@@ -255,7 +267,6 @@ export function ItemSchedulingSection({ item, def, items, readOnly = false }: { 
               {SCHEDULING_WHY}
             </button>
           )}
-          {!parent && !readOnly && <ItemPause item={item} def={def} readDays={() => readDays(item.projectId)} />}
         </p>
       ) : (
         <form
