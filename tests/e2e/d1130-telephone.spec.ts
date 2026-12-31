@@ -39,7 +39,8 @@ test('noter en visite sur un téléphone, puis emporter sa journée', async () =
     const dialog = page.getByRole('dialog');
 
     await test.step('la page s’enregistre', async () => {
-      await page.getByRole('button', { name: 'Noter avec un téléphone…' }).click();
+      await page.getByTestId('visits-other-ways').click();
+      await page.getByRole('menuitem', { name: 'Noter avec un téléphone…' }).click();
       await dialog.getByLabel('Visite', { exact: true }).selectOption(visite.id);
       await shot(page, 'd1131-preparer');
       await lisibleClairEtSombre(page, 'Noter avec un téléphone');
@@ -195,7 +196,8 @@ test('noter en visite sur un téléphone, puis emporter sa journée', async () =
       expect(String((await appelPont<Item>(page, 'items.get', { id: visite.id })).fields.constats)).toMatch(/Temps sec\.[\s\S]*Non conforme : Issues dégagées[\s\S]*Porte d’entrée rayée\./);
       await expect(page.locator(`[data-reserve="${porte.ref}"] .visits-photo img`)).toBeVisible();
 
-      await page.getByRole('button', { name: 'Noter avec un téléphone…' }).click();
+      await page.getByTestId('visits-other-ways').click();
+      await page.getByRole('menuitem', { name: 'Noter avec un téléphone…' }).click();
       await dialog.getByRole('button', { name: 'Reprendre les notes…' }).click();
       await expect(dialog).toContainText('Ces notes sont déjà dans le projet');
       await expect(dialog.getByRole('button', { name: 'Ajouter au projet' })).toBeDisabled();

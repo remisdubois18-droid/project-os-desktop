@@ -1,5 +1,5 @@
 /**
- * Action « Exporter le graphe (.vsdx)… » des écrans « Dépendances » (onglet de projet et Portefeuille ; L-13 (2)) :
+ * Action « Exporter… » (dessin Visio, .vsdx) des écrans « Dépendances » (onglet de projet et Portefeuille ; L-13 (2)) :
  * emplacement choisi par la fenêtre du système (`shell.chooseSaveTarget`), remplacement d'un fichier existant seulement
  * s'il a été confirmé (R-41) ; diagramme Visio écrit par Project OS, jamais dans le dossier de l'espace.
  */
@@ -49,7 +49,7 @@ export function ExportDependenciesAction({ today, projectId, includeClosed, file
         data-portfolio="export-vsdx"
         title={disabled ? 'Aucune dépendance à exporter' : 'Diagramme Visio (.vsdx) des dépendances affichées, écrit par Project OS : une forme par élément, une flèche de l’élément attendu vers celui qui attend'}
       >
-        Exporter le graphe (.vsdx)…
+        Exporter…
       </Button>
       </PageExport>
     </div>

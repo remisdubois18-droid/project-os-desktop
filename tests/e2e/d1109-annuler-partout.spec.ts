@@ -16,7 +16,7 @@ test('un geste de trop se défait partout où l’on compose', async () => {
   const dialog = page.getByRole('dialog');
 
   await test.step('sondage : une question retirée revient, même après l’enregistrement', async () => {
-    await page.getByRole('button', { name: 'Nouveau sondage' }).click();
+    await page.getByRole('button', { name: '+ Sondage' }).click();
     await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
     const editeur = page.locator('[data-survey="editeur"]');
     const questions = editeur.locator('[data-survey-edit]');

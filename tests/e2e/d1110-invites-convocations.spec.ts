@@ -91,7 +91,7 @@ test('événement : programme par salle, invités collés, invitation à chacun,
     await expect(dialog).toBeHidden();
 
     // Inviter à un temps du programme : une personne sans adresse est écartée, rien ne part sans l'accord.
-    await page.getByRole('button', { name: 'Inviter…' }).click();
+    await page.getByRole('button', { name: 'Envoyer les invitations…' }).click();
     await dialog.getByLabel('Inviter à').selectOption({ label: `Visite guidée, ${day.split('-').reverse().join('/')}` });
     await dialog.getByRole('button', { name: 'Préparer l’invitation' }).click();
     await expect(dialog.locator('[data-send-mail-block]')).toContainText('Adresse à saisir ou à corriger : Cam Petit');

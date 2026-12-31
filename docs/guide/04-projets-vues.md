@@ -862,7 +862,7 @@ Un automatisme fait à votre place un geste répété. Par exemple, il donne une
 ### Créer un automatisme
 
 1. Dans le projet, ouvrez le volet **Fiche projet**, puis la rubrique **Automatismes**.
-2. Cliquez sur un des **Modèles prêts**, ou sur **Nouvel automatisme**.
+2. Cliquez sur un des **Modèles prêts**, ou sur **+ Automatisme**.
 3. Réglez les parties ci-dessous.
 4. Relisez la phrase écrite en bas de la fenêtre. Au besoin, donnez un nom à l’automatisme.
 5. Cliquez sur **Essayer sans rien changer** pour voir ce qu’il ferait.

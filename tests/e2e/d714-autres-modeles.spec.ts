@@ -155,7 +155,7 @@ test('D-714 à D-716 : garder ce qui est fait, le reprendre dans un autre projet
   await expect(page.getByTestId('native-editor').getByRole('img', { name: 'Plan des volets' })).toBeVisible();
   await page.keyboard.press('Escape');
   await ongletProjet(page, 'Sondages');
-  await page.getByRole('button', { name: 'Nouveau sondage' }).click();
+  await page.getByRole('button', { name: '+ Sondage' }).click();
   await fenetre('Nouveau sondage').getByRole('radio', { name: /^Avis sur l’accueil/ }).check();
   await shot(page, 'd715-06-nouveau-sondage');
   await fenetre('Nouveau sondage').getByRole('button', { name: 'Créer le brouillon' }).click();

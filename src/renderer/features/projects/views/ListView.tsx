@@ -261,7 +261,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
             <label className="sr-only" htmlFor={`search-${view.key}`}>
               Rechercher
             </label>
-            <input id={`search-${view.key}`} type="search" placeholder="Titre ou référence" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input id={`search-${view.key}`} type="search" placeholder="Rechercher" title="Par titre ou par référence" value={query} onChange={(e) => setQuery(e.target.value)} />
             <label className="checkbox" title="Masquer les éléments terminés ou annulés">
               <input type="checkbox" checked={hideClosed} onChange={(e) => setHideClosed(e.target.checked)} />
               Masquer les terminés

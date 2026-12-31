@@ -798,7 +798,7 @@ Un nom, une date ou un montant écrit dans un texte y reste. Relisez avant de ga
 
 - **Page** : **Ajouter**, **Écrire une page**, puis choisissez votre modèle comme point de départ.
 - **Rapport** : **Nouveau rapport**, puis cliquez sur votre modèle.
-- **Sondage** : **Nouveau sondage**, puis choisissez votre modèle.
+- **Sondage** : **+ Sondage**, puis choisissez votre modèle.
 - **Tâche** : **Autre élément…**, puis **Depuis un modèle…**. Donnez la **Date de début** et qui tient chaque rôle.
 
 La tâche arrive avec ses sous-tâches, leurs dates et leur ordre. Si quelque chose bloque, rien n’est créé.

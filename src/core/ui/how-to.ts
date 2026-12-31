@@ -397,7 +397,7 @@ export const HOW_TO: readonly HowTo[] = [
     entry: 'shell:projects',
     steps: [
       'Ouvrez le projet, volet « Fiche projet », rubrique « Automatismes ».',
-      'Choisissez une phrase sous « Modèles prêts », ou cliquez « Nouvel automatisme ».',
+      'Choisissez une phrase sous « Modèles prêts », ou cliquez « + Automatisme ».',
       'Dites quand il agit et ce qu’il fait, puis enregistrez.',
       'Chaque passage est écrit dans la rubrique et dans l’historique de l’élément. Annuler votre geste défait aussi ce que l’automatisme avait fait.',
       '« Mettre les automatismes en pause » les arrête tous dans ce projet.',

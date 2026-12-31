@@ -50,7 +50,7 @@ test('D-603 : composer un automatisme, le voir agir, l’arrêter', async () => 
     await expect(ecran.locator('.flow-recipe')).toHaveCount(6);
 
     // Composé à la main : une ligne incomplète est refusée, puis acceptée.
-    await page.getByRole('button', { name: 'Nouvel automatisme' }).click();
+    await page.getByRole('button', { name: '+ Automatisme' }).click();
     await fen.getByLabel('Ce qui arrive').selectOption({ label: 'son statut change' });
     await fen.getByLabel('Action 1').selectOption({ label: 'créer un élément' });
     await fen.getByRole('button', { name: 'Ajouter une condition' }).click();
@@ -119,7 +119,7 @@ test('D-603 : composer un automatisme, le voir agir, l’arrêter', async () => 
     await premier.getByRole('button', { name: /^Supprimer/ }).click();
     await expect(ecran.locator('[data-flow]')).toHaveCount(1);
     // Le bouton de création est dans l'en-tête du projet (D-646) : le focus l'y rejoint.
-    await expect(page.getByRole('button', { name: 'Nouvel automatisme' })).toBeFocused();
+    await expect(page.getByRole('button', { name: '+ Automatisme' })).toBeFocused();
     await page.getByRole('button', { name: 'Annuler' }).click();
     await expect(ecran.locator('[data-flow]')).toHaveCount(2);
 

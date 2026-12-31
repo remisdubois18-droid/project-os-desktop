@@ -268,7 +268,7 @@ function lastRect(selector: string): DOMRect | null {
  * Tient la zone des notifications à côté du dialogue ouvert, sinon au-dessus de son pied, tant qu'une notification est affichée : recalcul à
  * l'ouverture ou à la fermeture d'un dialogue, quand son contenu change et quand la fenêtre change de taille.
  */
-function useClearOfDialog(zone: { current: HTMLDivElement | null }, toasts: readonly Toast[]): void {
+function useClearOfDialog(zone: { current: HTMLDivElement | null }, toasts: readonly Toast[]): boolean {
   const active = toasts.length > 0;
   const [bottom, setBottom] = useState<number | null>(null);
   const [beside, setBeside] = useState<number | null>(null);
@@ -325,8 +325,8 @@ function useClearOfDialog(zone: { current: HTMLDivElement | null }, toasts: read
     el.style.bottom = bottom === null ? '' : `${bottom}px`;
     el.style.maxHeight = bottom === null ? '' : `max(80px, calc(100vh - ${bottom + TOASTS_GAP}px))`;
     el.style.right = right === null ? '' : `${right}px`;
-    el.classList.toggle('is-above-dialog', above);
-  }, [bottom, beside, right, above, zone]);
+  }, [bottom, beside, right, zone]);
+  return above;
 }
 
 /**
@@ -338,7 +338,7 @@ export function ToastList({ toasts, onClose, onClear }: { toasts: Toast[]; onClo
   const hiddenErrors = new Set(errors.slice(0, Math.max(0, errors.length - MAX_SHOWN_ERRORS)).map((t) => t.id));
   const shown = toasts.filter((t) => !hiddenErrors.has(t.id));
   const zone = useRef<HTMLDivElement | null>(null);
-  useClearOfDialog(zone, toasts);
+  const above = useClearOfDialog(zone, toasts);
   // F8 mène au dernier avis ; le geste fait au clavier rend le focus à l'endroit d'avant, l'avis partant avec son bouton.
   const origin = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
@@ -366,7 +366,7 @@ export function ToastList({ toasts, onClose, onClear }: { toasts: Toast[]; onClo
   };
   return (
     <div
-      className="toasts"
+      className={above ? 'toasts is-above-dialog' : 'toasts'}
       aria-live="polite"
       ref={zone}
       onFocus={(e) => {

@@ -151,7 +151,7 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
                 </Button>
               )}
               <Button variant="primary" id={newButtonId} data-shortcut="new" aria-keyshortcuts="Control+N" onClick={create}>
-                Nouvel automatisme
+                + Automatisme
               </Button>
             </PageActions>
           )}

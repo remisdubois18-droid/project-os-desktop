@@ -32,7 +32,7 @@ test('Journal : export en cours, puis annulé', async () => {
       return real(event, payload);
     });
   });
-  await page.getByRole('button', { name: 'Exporter en CSV…' }).click();
+  await page.getByRole('button', { name: 'Exporter…' }).click();
   await page.getByLabel('Mot de passe de l’export', { exact: true }).fill('essai-chiffrement');
   await page.getByLabel('Confirmation', { exact: true }).fill('essai-chiffrement');
   const send = page.getByRole('button', { name: 'Exporter', exact: true });

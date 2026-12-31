@@ -525,7 +525,7 @@ export function PreparePanel(p: { projectId: string; config: QualityConfig; camp
             ))}
           </fieldset>
           {!!p.abandoned && <p className="muted small">{plural(p.abandoned, 'cas de test abandonné n’est pas proposé', 'cas de test abandonnés ne sont pas proposés')}.</p>}
-          <Button variant="primary" disabled={busy || !campaign || toCreate.length === 0} onClick={() => void prepare()}>
+          <Button disabled={busy || !campaign || toCreate.length === 0} onClick={() => void prepare()}>
             Préparer {plural(toCreate.length, 'exécution', 'exécutions', 'les exécutions')}
           </Button>
         </>
