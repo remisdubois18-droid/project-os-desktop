@@ -36,9 +36,9 @@ Scenario 'E2 options de la mise à jour, application ouverte : 0.10.11, 0.10.12,
   Verifier 'raccourci effacé par la personne resté effacé' (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Project OS.lnk')))
   Verifier 'contenu du programme' ((VersionDe $ParCompte) -like '0.10.12*') (VersionDe $ParCompte)
 }
-Scenario 'E3 programme et données dans Documents\Project OS : 0.10.11, 0.10.12, 0.10.13, désinstallation' {
+Scenario 'E3 programme et données dans Documents\Project OS : 0.10.10, 0.10.12, 0.10.13, désinstallation' {
   $d = "$Docs\Project OS"
-  Poser $V10 "/S /currentuser /D=$d"
+  Poser $V9 "/S /currentuser /D=$d"
   PoserDonnees "$d\Mon Espace de travail"; Set-Content "$d\note.txt" 'à moi'
   foreach ($v in $V11, $V12) {
     Poser $v '/S --updated /currentuser'

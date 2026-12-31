@@ -6,6 +6,8 @@ $ProgressPreference = 'SilentlyContinue'
 $env:PSModulePath = [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine')
 function Dire([string]$t) { Write-Host "[essai] $t" }
 function Installateur([string]$motif) { (Get-ChildItem $env:ESSAI_DOSSIER -Recurse -Filter $motif -EA SilentlyContinue | Select-Object -First 1).FullName }
+# La 0.10.11 refuse déjà Documents : ces départs se font avec la 0.10.10, qui l'acceptait.
+$V9 = Installateur 'Project-OS-Setup-0.10.10.exe'
 $V10 = Installateur 'Project-OS-Setup-0.10.11.exe'; $V10C = Installateur 'Project-OS-Setup-0.10.11-complet.exe'
 $V11 = Installateur 'Project-OS-Setup-0.10.12.exe'; $V12 = Installateur 'Project-OS-Setup-0.10.13.exe'
 $Tous = Join-Path $env:ProgramFiles 'Project OS'
