@@ -92,6 +92,9 @@ const span = (r: { from_day: string; to_day: string; part: WorkcalPart }): Workc
 const order = (a: WorkcalSpan, b: WorkcalSpan): number => (a.from < b.from ? -1 : a.from > b.from ? 1 : a.to < b.to ? -1 : a.to > b.to ? 1 : a.part < b.part ? -1 : a.part > b.part ? 1 : 0);
 
 /** Lignes de l'équipe (actives et retirées). */
+/** Une absence au moins est gardée (fiche « Durées de conservation »). */
+export const hasAbsence = (db: Db): boolean => db.get("SELECT 1 AS x FROM workcal_person_days WHERE removed_at IS NULL AND kind = 'off' LIMIT 1") !== undefined;
+
 export function readTeamRows(db: Db): { team: TeamRow | undefined; days: TeamDayRow[]; rhythms: TeamRhythmRow[] } {
   return {
     rhythms: db.all<TeamRhythmRow>('SELECT id, from_day, rhythm, removed_at, removed_by FROM workcal_team_rhythms ORDER BY from_day'),
