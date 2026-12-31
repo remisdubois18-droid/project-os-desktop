@@ -242,9 +242,16 @@ describe('rubrique et droit d’une ligne', () => {
       expect(suivant(false)).toEqual({ code: 'unexpected', table: 'card_comment_threads' });
     });
     it('une création refusée ne dispense la suivante d’aucun contrôle', () => {
-      const deja: RightsFacts = { ...facts, onlyRefused: () => true, known: () => true, made: () => false };
-      expect(judgeLot({ scope: { kind: 'project', id: P, by: BY }, rows: [newItem('n', 'task')] }, edits, deja)).toEqual({ code: 'unexpected', table: 'items' });
-      expect(judgeLot({ scope: { kind: 'project', id: P, by: BY }, rows: [newItem('n', 'task')] }, edits, { ...deja, made: () => true })).toBeNull();
+      const deja: RightsFacts = { ...facts, onlyRefused: () => true, known: () => true, made: () => false, value: (t, k, c) => (k[0] === 'n' ? null : facts.value(t, k, c)) };
+      const pose = () => row('insert', 'checklist_items', ['n'], { id: 'n', project_id: P, item_id: 't1', label: 'Vu' });
+      const suivant = (qui: LotAuthor, faits: RightsFacts, ...rows: TeamRow[]) => judgeLot({ scope: { kind: 'project', id: P, by: BY }, rows }, qui, faits);
+      const [redige, avant] = [author({ taches: 'delete' }), author({ taches: 'delete' }, { edition: 2 })];
+      expect(suivant(redige, deja, pose())).toEqual({ code: 'unexpected', table: 'checklist_items' });
+      expect(suivant(redige, { ...deja, made: () => true }, pose())).toBeNull();
+      // La règle d'avant reste celle de ce qui a été jugé avec elle.
+      expect(suivant(avant, deja, pose())).toBeNull();
+      // Ce qui était livré garde sa règle : un élément refusé ne se recrée pas sous le même identifiant.
+      expect(suivant(edits, { ...deja, made: () => true }, newItem('n', 'task'))).toEqual({ code: 'unexpected', table: 'items' });
     });
     it('ne laisse rien passer d’autre avec lui', () => {
       expect(judge(lit, ecrit(), trace(), row('update', 'items', ['t1'], { title: 'x' }))).toMatchObject({ code: 'right' });

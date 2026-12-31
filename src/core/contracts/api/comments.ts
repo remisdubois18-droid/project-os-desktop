@@ -17,7 +17,7 @@
  * - chaque méthode d'écriture rend le fil à jour de la carte ; `comment.counts` rend le décompte par carte d'un projet.
  */
 import { z } from 'zod';
-import { COMMENT_MAX_PER_ITEM, COMMENT_PLACE_PAGE_MAX, COMMENT_PLACE_SCALE } from '../../domain/card-notes';
+import { COMMENT_PLACE_PAGE_MAX, COMMENT_PLACE_SCALE, THREAD_READ_MAX } from '../../domain/card-notes';
 import type { Timestamp } from '../entities';
 import { idSchema, type ModuleApi } from './common';
 
@@ -85,7 +85,7 @@ export const commentParams = {
   'comment.edit': z.strictObject({ id: idSchema, text }),
   'comment.remove': z.strictObject({ id: idSchema }),
   /** Marque réglé (ou rouvre) le fil d'un commentaire ou d'une de ses réponses. `from` : le fil tel que la personne le lisait (`threadView`) ; changé depuis, refus. */
-  'comment.settle': z.strictObject({ id: idSchema, settled: z.boolean(), from: z.strictObject({ settledAt: z.string().max(40).nullable(), ids: z.array(idSchema).max(COMMENT_MAX_PER_ITEM) }).optional() }),
+  'comment.settle': z.strictObject({ id: idSchema, settled: z.boolean(), from: z.strictObject({ settledAt: z.string().max(40).nullable(), ids: z.array(idSchema).max(THREAD_READ_MAX) }).optional() }),
   'comment.counts': z.strictObject({ projectId: idSchema }),
 };
 

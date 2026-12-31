@@ -5,6 +5,7 @@
 import { createElement } from 'react';
 import type { Item, Link } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
+import { withHalves, type DayHalves } from '../../src/core/domain/day-halves';
 import { gestures, installPetitDocument, PetitEvent, settle, type PetitElement } from '../helpers/petit-dom';
 
 export const ganttDef = {
@@ -20,7 +21,7 @@ export const ganttLink = (succ: number, pred: number, more: Partial<Link> = {}):
   ({ id: `l${succ}-${pred}`, projectId: 'p', fromId: `i${succ}`, toId: `i${pred}`, kind: 'depends_on', createdAt: '', createdBy: '', ...more }) as unknown as Link;
 
 type Params = Record<string, unknown>;
-const WRITES = new Set(['items.create', 'items.delete', 'items.restore', 'items.update', 'items.setProgress', 'items.setPlanPlace', 'links.create', 'links.update', 'links.delete']);
+const WRITES = new Set(['items.create', 'items.delete', 'items.restore', 'items.update', 'items.setProgress', 'items.setPlanPlace', 'items.setScheduling', 'links.create', 'links.update', 'links.delete']);
 
 export async function ganttScreen() {
   const doc = installPetitDocument();
@@ -49,6 +50,10 @@ export async function ganttScreen() {
     if (method === 'items.update' || method === 'items.setProgress') {
       const change = (i: Item) => (method === 'items.update' ? { fields: { ...i.fields, ...(params.fields as object) } } : params);
       screen.items = screen.items.map((i) => (i.id === id ? ({ ...i, ...change(i), rev: i.rev + 1 } as Item) : i));
+      return screen.items.find((i) => i.id === id);
+    }
+    if (method === 'items.setScheduling') {
+      screen.items = screen.items.map((i) => (i.id === id ? { ...withHalves(i, params.halves as DayHalves), rev: i.rev + 1 } : i));
       return screen.items.find((i) => i.id === id);
     }
     if (method === 'items.setPlanPlace') {

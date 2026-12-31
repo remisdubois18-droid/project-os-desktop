@@ -71,7 +71,7 @@ export interface MethodFacts {
 export interface RightsFacts {
   /** Une ligne de cette clé a existé, même retirée ou supprimée définitivement depuis. */
   known(table: string, key: RowKey): boolean;
-  /** L'équipe n'a retenu aucune création de cette ligne, et rien ne la rattache à l'ordinateur qui l'a tentée : la suivante ne lui doit rien. */
+  /** L'équipe n'a retenu aucune création de cette ligne. */
   onlyRefused(table: string, key: RowKey): boolean;
   /** Identifiant fait par l'ordinateur de l'auteur, ou lot de celui qui a partagé le projet avec ce qu'il contenait déjà. */
   made(id: string): boolean;
@@ -323,7 +323,9 @@ class ProjectJudge {
     // Le nom affiché se fixe à la création.
     if (row.kind === 'update' && rule.signer && row.cells.some((c) => c.column === rule.signer)) return unexpected;
     if (row.kind === 'insert') {
-      if (!this.right.owner && !this.facts.known(row.table, row.key) && !this.isMade(row, rule)) return unexpected;
+      // Depuis l'édition 3 des règles (D-1206), l'identifiant se contrôle à chaque création, tant que l'équipe n'en a retenu aucune.
+      const isFirst = !this.facts.known(row.table, row.key) || (this.author.edition >= 3 && this.facts.onlyRefused(row.table, row.key));
+      if (!this.right.owner && isFirst && !this.isMade(row, rule)) return unexpected;
       // La clé écrite deux fois doit dire la même chose, et une ligne déjà connue ne change pas de naissance.
       for (const [i, column] of rule.key.entries()) {
         const cell = valueOf(row, column);
@@ -372,10 +374,9 @@ class ProjectJudge {
     return project === this.scope.id ? null : unexpected;
   }
 
-  /** Déjà créée. Une création refusée n'a rien fixé : la suivante se juge comme une première, contrôle de l'identifiant compris. */
+  /** Déjà créée. */
   private wasBorn(row: TeamRow, rule: ProjectTableRule): boolean {
-    if (!this.facts.known(row.table, row.key)) return false;
-    return !this.facts.onlyRefused(row.table, row.key) || (!this.right.owner && !this.isMade(row, rule));
+    return this.facts.known(row.table, row.key) && !(rule.retried && this.facts.onlyRefused(row.table, row.key));
   }
 
   /** Une ligne que l'auteur dit nouvelle a un identifiant de son ordinateur : sinon il recréerait, à sa façon, celle d'un autre. */

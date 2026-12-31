@@ -9,7 +9,7 @@ import { canonicalJson } from '../../../../core/domain/canonical';
 import { UUID_PATTERN } from '../../../../core/domain/ids';
 import { knewOp, type OpRef } from '../../../../core/team/merge';
 import { eraseLines } from '../../../../core/team/rights/erased';
-import { ADMIN_TABLE_RULES, hasOwnId } from '../../../../core/team/rights/tables';
+import { ADMIN_TABLE_RULES, PROJECT_TABLE_RULES } from '../../../../core/team/rights/tables';
 import { memberNameKey } from '../../../../core/team/names';
 import type { Db } from '../../../db/sqlite';
 import { sha256 } from '../../../util/hash';
@@ -362,8 +362,8 @@ export class Register {
   /**
    * Identifiants de naissance d'une ligne, et l'ordinateur qui l'a créée, parmi les lots que voyait l'auteur de `at`, refusés compris. D'abord une
    * création de l'ordinateur dont l'identifiant porte la marque ; sinon de celui qui a partagé (`by`) ; sinon la première acceptée ; sinon la première.
-   * La clé d'une ligne qui en complète une autre porte la marque de l'autre : une création acceptée y passe d'abord.
-   * Un lot mal formé ne crée rien, ni un lot écarté (`mayBear`). `onlyRefused` : la naissance rendue ne vaut que faute d'une création acceptée.
+   * Là où une création refusée ne fixe rien (`retried`), une création acceptée passe avant toutes.
+   * Un lot mal formé ne crée rien, ni un lot écarté (`mayBear`). `onlyRefused` : aucune création acceptée.
    */
   birth(scope: string, table: string, key: string, at: OpRef & { seen: TeamSeen; stamp: string }, mayBear: (ref: OpRef) => boolean, by: string | null): (OpRef & { row: Row; onlyRefused: boolean }) | null {
     const all = this.db
@@ -378,9 +378,9 @@ export class Register {
     const own = keyValues(key).length === 1 ? String(keyValues(key)[0]) : '';
     const maker = (from: typeof all) => from.find((r) => isMadeBy(own, r.device_id)) ?? from.find((r) => r.device_id === by);
     const accepted = all.filter((r) => r.state === 'accepted');
-    const sure = hasOwnId(table) ? (maker(all) ?? accepted[0]) : (maker(accepted) ?? accepted[0]);
-    const first = sure ?? maker(all) ?? all[0];
-    return first ? { row: birthFacts(JSON.parse(first.cells) as TeamCell[]), deviceId: first.device_id, seq: first.seq, onlyRefused: sure === undefined } : null;
+    const isRetried = Object.hasOwn(PROJECT_TABLE_RULES, table) && PROJECT_TABLE_RULES[table]!.retried;
+    const first = (isRetried ? (maker(accepted) ?? accepted[0]) : undefined) ?? maker(all) ?? accepted[0] ?? all[0];
+    return first ? { row: birthFacts(JSON.parse(first.cells) as TeamCell[]), deviceId: first.device_id, seq: first.seq, onlyRefused: accepted.length === 0 } : null;
   }
 }
 
