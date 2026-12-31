@@ -13,7 +13,7 @@ import { fileLinkId, fileLinkName } from '../../../core/domain/link-fields';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { itemWritable } from '../../../core/domain/project-writable';
 import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
-import { countPoints, readGrid, groupReserves, isPending, RESERVE_STATUS_WORDS, resolveVisitsConfig, visitReport, visitsFigures, visitsOverview, type ReserveGrouping, type ReserveLine, type VisitLine, type VisitsConfig, type VisitsOverview } from '../../../core/visits';
+import { gridWords, readGrid, groupReserves, isPending, RESERVE_STATUS_WORDS, resolveVisitsConfig, visitReport, visitsFigures, visitsOverview, type ReserveGrouping, type ReserveLine, type VisitLine, type VisitsConfig, type VisitsOverview } from '../../../core/visits';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { CoverImage } from '../../components/CoverImage';
@@ -281,8 +281,7 @@ function Visits({ ctx, config, overview, onAsk }: { ctx: ProjectContext; config:
                   {v.reserveIds.length > 0 && <div className="visits-note">{v.open > 0 ? `dont ${v.open} à lever` : 'toutes levées'}</div>}
                   {points.length > 0 && (
                     <div className="visits-note" data-points>
-                      {plural(points.length, 'point contrôlé', 'points contrôlés')}, {plural(countPoints(points, 'ko'), 'non conforme', 'non conformes', 'aucun non conforme')}
-                      {countPoints(points, 'todo') > 0 && `, ${countPoints(points, 'todo')} à contrôler`}
+                      {gridWords(points)}
                     </div>
                   )}
                 </td>

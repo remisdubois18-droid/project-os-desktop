@@ -236,7 +236,7 @@ test('visite : réserves notées sur le plan, points contrôlés, lot de photos'
       await lisibleClairEtSombre(page, 'Points à contrôler');
       await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click();
       await expect(dialog).toHaveCount(0);
-      await expect(ligne.locator('[data-points]')).toHaveText('2 points contrôlés, 1 non conforme');
+      await expect(ligne.locator('[data-points]')).toHaveText('2 points contrôlés, dont 1 non conforme');
       expect((await appelPont<Item>(page, 'items.get', { id: visite.id })).fields.constats).toBe('Temps sec.\n\n## Points contrôlés\n- Conforme : Extincteurs accessibles\n- Non conforme : Issue de secours dégagée');
       expect((await reserves()).map((r) => r.title)).toContain('Issue de secours dégagée');
     });

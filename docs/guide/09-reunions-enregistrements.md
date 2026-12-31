@@ -87,16 +87,18 @@ l’onglet **Préparation**, bloc **Horaire et lieu**. Pour en faire une série,
 
 ### Partir de l’invitation d’un partenaire
 
-Une invitation Teams, Zoom, Meet ou autre remplit l’objet, la date et le lien à votre place.
+Une invitation Teams, Zoom, Meet ou autre remplit l’objet, la date, le lieu et le lien à votre place.
 
 1. Depuis votre messagerie, enregistrez l’invitation : c’est un fichier `.ics`.
 2. Dans **Planifier une réunion**, cliquez sur **Importer une invitation (.ics)…** et choisissez ce fichier.
-3. Vérifiez l’objet, la date, la modalité et le lien repris. La plateforme reconnue d’après le lien est écrite dessous.
+3. Vérifiez l’objet, la date, le lieu, la modalité et le lien repris. La plateforme reconnue d’après le lien est écrite dessous.
 4. Vérifiez aussi **Heure de début** et **Heure de fin**, remplies d’après l’invitation.
 5. Cliquez sur **Planifier**.
 
 **À savoir :**
 
+- Le lieu est repris si vos réunions ont un champ **Lieu**. Sinon, il est écrit sous l’invitation, à recopier où vous voulez.
+  Un code d’accès écrit dans le lieu n’est pas repris.
 - Une invitation venue d’un autre fuseau horaire est convertie à votre heure.
 - Une invitation qui se répète donne sa première date. Choisissez ensuite une **Répétition**.
 - Une annulation, un fichier de plusieurs réunions ou un fichier de plus de 512 Kio sont refusés.
@@ -124,7 +126,7 @@ Une série crée toutes les réunions d’un coup. Chacune a son ordre du jour, 
 3. Dans **Fin de la série**, donnez un nombre de réunions ou une dernière date possible.
 4. Si l’une des dates tombe un jour férié ou fermé, choisissez quoi faire dans **Si le jour n’est pas travaillé**.
 5. Si le titre porte un numéro, comme « Point d’équipe n°1 », la case **Numéroter à la suite** le fait avancer d’une réunion à l’autre.
-   Décochez-la si ce numéro désigne autre chose, un lot par exemple.
+   Elle est déjà cochée quand ce numéro semble être celui de la réunion. Avec « Chantier n°1 – lot n°2 », à vous de choisir.
 6. Lisez le nombre de réunions et les dates annoncés, puis cliquez sur **Planifier**.
 
 Pour changer la série ensuite, ouvrez l’une de ses réunions. Dans l’onglet **Préparation**, dépliez le bloc **Répétition**. Les boutons

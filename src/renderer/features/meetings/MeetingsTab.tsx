@@ -14,10 +14,11 @@ import type { FieldValue } from '../../../core/contracts/entities';
 import type { MethodDefinition, StarterItemDef } from '../../../core/contracts/method';
 import { dayNumber, toIsoDate, formatDateFr } from '../../../core/domain/dates';
 import { dayInWords, shortDay } from '../../components/dates';
-import { isEmpty } from '../../../core/domain/fields';
+import { isEmpty, TEXT_MAX } from '../../../core/domain/fields';
 import { foldText } from '../../../core/domain/text';
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { compareMeetingStart, meetingIsOver } from '../../../core/meetings/order';
+import { meetingPlaceField } from '../../../core/meetings/place';
 import { findStarterMeeting, isStarterMeeting, plannedStarterMeetings, starterFieldsToAsk, starterItems, starterRequest } from '../../../core/studio/starter-items';
 import { atomicWhy, call } from '../../api/client';
 import { FieldInput } from '../../components/FieldInput';
@@ -269,7 +270,7 @@ function plannedPhaseLabel(def: MethodDefinition, item: StarterItemDef): string 
 
 export const INVITATION_TEXTS = {
   button: 'Importer une invitation (.ics)…',
-  hint: 'Invitation reçue d’un partenaire (Teams, Zoom, Meet ou autre) : titre, date, heures et lien qu’elle donne sont repris ci-dessus, à vérifier avant de planifier. Rien n’est écrit chez le partenaire.',
+  hint: 'Invitation reçue d’un partenaire (Teams, Zoom, Meet ou autre) : titre, date, heures, lieu et lien qu’elle donne sont repris ci-dessus, à vérifier avant de planifier. Rien n’est écrit chez le partenaire.',
 } as const;
 
 /** Résumé d'une invitation lue, dit dans le dialogue. */
@@ -299,7 +300,8 @@ export async function readInvitationFile(file: Pick<File, 'size' | 'text'>): Pro
   return readInvitation(text, file.size);
 }
 
-function InvitationImport({ onRead, invitation, refusal }: { onRead: (file: File) => void; invitation: MeetingInvitation | null; refusal: string | null }) {
+/** `lostPlace` : lieu de l'invitation que cette réunion ne reprend pas, et pourquoi. */
+function InvitationImport({ onRead, invitation, refusal, lostPlace }: { onRead: (file: File) => void; invitation: MeetingInvitation | null; refusal: string | null; lostPlace: string | null }) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <div className="meetings-invitation" data-invitation>
@@ -331,6 +333,11 @@ function InvitationImport({ onRead, invitation, refusal }: { onRead: (file: File
           {invitationHoursSentence(invitation) && (
             <p className="small" data-invitation-hours>
               {invitationHoursSentence(invitation)}
+            </p>
+          )}
+          {lostPlace && (
+            <p className="small" data-invitation-place>
+              {lostPlace}
             </p>
           )}
           {invitation.problems.map((p) => (
@@ -388,6 +395,7 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
   const [room, setRoom] = useState<PickedRoom | null>(null);
   /** Mandat D-288, ti-invitation (TI-0) : invitation lue (titre, date, heure, lien, plateforme), ou refus dit. */
   const [invitation, setInvitation] = useState<MeetingInvitation | null>(null);
+  const [place, setPlace] = useState('');
   const [invitationRefusal, setInvitationRefusal] = useState<string | null>(null);
   const [missing, setMissing] = useState<Set<string>>(new Set());
   /** Envoi en cours, lu sans attendre le rendu suivant : un second clic dans le même instant ne relance rien. */
@@ -445,13 +453,20 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
     setStartTime(inv.hours?.start ?? '');
     setEndTime(inv.hours?.end ?? '');
     // Sans lien permis, ni lien ni modalité d'une invitation précédente ne restent.
-    setModality(inv.accessLink ? 'remote' : '');
+    setModality(inv.accessLink ? (inv.place ? 'hybrid' : 'remote') : '');
     setAccessLink(inv.accessLink ?? '');
+    setPlace(inv.place ?? '');
   };
   // Heure de l'invitation gardée dans la description, si le type en a une, seulement quand les deux champs d'heure ne la portent pas.
   const descriptionKey = objectType?.roles?.description;
   const timeSentence = invitation && !hours ? invitationTimeSentence(invitation) : null;
-  const invitationFields = !starter && descriptionKey && timeSentence ? { fields: { [descriptionKey]: timeSentence } } : {};
+  // Le lieu de l'invitation va dans le champ « Lieu » du type choisi (D-1502) ; sans ce champ, l'écran le dit.
+  const placeKey = meetingPlaceField(objectType);
+  const mayPlace = !starter && placeKey !== null && !objectType?.fields.find((f) => f.key === placeKey)?.formula;
+  const fromInvitation = {
+    ...(!starter && descriptionKey && timeSentence ? { [descriptionKey]: timeSentence } : {}),
+    ...(invitation?.place && mayPlace && place.trim() ? { [placeKey]: place.trim() } : {}),
+  };
 
   // La réunion existe déjà : une salle manquée se dit, et se reprend dans la réunion.
   const bookRoom = async (created: readonly { id: string; date: string | null }[], picked: PickedRoom) => {
@@ -477,7 +492,7 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
             ...access,
             ...(hours ? { hours } : {}),
             ...(repeat ? { repeat: withNumbers(repeat, repetition, title) } : {}),
-            ...invitationFields,
+            ...(Object.keys(fromInvitation).length > 0 ? { fields: fromInvitation } : {}),
           }),
         (d) => (d.series ? `${plural(d.series.meetings.length, 'réunion planifiée', 'réunions planifiées')}, à partir de ${d.meeting.ref}` : `Réunion planifiée : ${d.meeting.ref}`),
       );
@@ -570,6 +585,11 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
           </FormField>
         )}
         {!starter && objectType?.roles?.date && <HoursFields idPrefix="meetings-schedule" start={startTime} end={endTime} onStart={setStartTime} onEnd={setEndTime} problem={hoursRefusal} />}
+        {invitation?.place && mayPlace && (
+          <FormField label="Lieu" htmlFor="meetings-schedule-place">
+            <input id="meetings-schedule-place" value={place} maxLength={TEXT_MAX} onChange={(e) => setPlace(e.target.value)} />
+          </FormField>
+        )}
         {!starter && offersRoom && objectType?.roles?.date && (
           <roomGesture.Choice id="meetings-schedule-room" dates={repeat ? seriesDates(date, repeat, null, workdays.calendar) : [date]} hours={hours ?? null} value={room} onChange={setRoom} disabled={busy} />
         )}
@@ -595,7 +615,7 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
         ))}
       </form>
       {/* UX-07 (D-642) : l'objet d'abord ; reprendre une invitation reçue est l'exception. */}
-      <InvitationImport onRead={(f) => void importInvitation(f)} invitation={invitation} refusal={invitationRefusal} />
+      <InvitationImport onRead={(f) => void importInvitation(f)} invitation={invitation} refusal={invitationRefusal} lostPlace={mayPlace || !invitation?.place ? null : `Lieu non repris : « ${invitation.place} ». ${starter ? 'Une réunion prévue par la méthode garde le sien : écrivez-le dans sa fiche.' : 'Cette réunion n’a pas de champ « Lieu ».'}`} />
     </Modal>
   );
 }

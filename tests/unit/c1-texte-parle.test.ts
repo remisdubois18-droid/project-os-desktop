@@ -173,7 +173,7 @@ describe('buildMinutes avec texte parlé', () => {
     expect(body(s, 'facts')).toContain('1. Budget\n   tenu\n   Texte parlé :\n      Le budget est tenu.');
     expect(body(s, 'facts')).toContain('Texte parlé non classé\n   Intro.');
     expect(body(s, 'facts')).not.toContain('Un risque existe.');
-    expect(body(s, 'uncertain')).toContain('- Risque\n   Texte parlé :\n      Un risque existe.');
+    expect(body(s, 'uncertain')).toContain('- 2. Risque\n   Texte parlé :\n      Un risque existe.');
   });
   it('type de réunion sans section « faits » : section réservée _texte_parle à la fin', () => {
     const s = buildMinutes(full({ mode: 'transcription', spoken: spokenSrc() }, ['validated', 'pending']));

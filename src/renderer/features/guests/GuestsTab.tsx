@@ -6,8 +6,8 @@ import { useMemo, useRef, useState } from 'react';
 import { deliverableMove } from '../../../core/deliverables/follow-up';
 import { toIsoDate } from '../../../core/domain/dates';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
+import { findsName } from '../../../core/domain/person-name';
 import { itemWritable } from '../../../core/domain/project-writable';
-import { foldText } from '../../../core/domain/text';
 import { declinedStateOf, DOOR_NOTES, expectedAt, GUEST_STATUS_LABELS, guestFigures, guestsOverview, inOrder, isAtDoor, programmeOverview, resolveGuestsConfig, toInvite, type GuestRow, type GuestsPart, type GuestStatus } from '../../../core/guests';
 import { call } from '../../api/client';
 import { formatDate } from '../../components/dates';
@@ -37,8 +37,8 @@ function useOverview(ctx: ProjectContext) {
   return { state, today, programme, guests };
 }
 
-/** Texte cherché dans le nom ou l'organisation. */
-const finds = (g: GuestRow, text: string) => foldText(`${g.name} ${g.organisation ?? ''}`).includes(foldText(text.trim()));
+/** Texte cherché dans le nom ou l'organisation, mots dans n'importe quel ordre (D-1500). */
+const finds = (g: GuestRow, text: string) => findsName(`${g.name} ${g.organisation ?? ''}`, text);
 
 function Guests({ ctx, config, rows, momentTitles, may }: { ctx: ProjectContext; config: GuestsPart; rows: readonly GuestRow[]; momentTitles: ReadonlyMap<string, string>; may: boolean }) {
   const def = ctx.method.definition;

@@ -353,7 +353,7 @@ function sectionBody(section: MinutesSectionConfig, input: MinutesInput): string
       const spoken = spokenClassification(input);
       const points = agenda
         .filter((p) => p.uncertain)
-        .map((p) => `- ${p.title}${p.notes.trim() ? `\n${indent(readableNote(p.notes))}` : ''}${spoken?.byPoint.has(p.id) ? `\n${indent(spokenBlock(spoken.byPoint.get(p.id)!))}` : ''}`);
+        .map((p) => `- ${pointHeading(input, p)}${p.notes.trim() ? `\n${indent(readableNote(p.notes))}` : ''}${spoken?.byPoint.has(p.id) ? `\n${indent(spokenBlock(spoken.byPoint.get(p.id)!))}` : ''}`);
       const proposed = input.proposals.filter(toConfirm).map((p) => `- [${labelOf(p, typeLabel)}] ${p.payload.title}${keyFacts(method, p.targetTypeKey, p.payload.fields)}${confirmMention(p)} — ${ASSISTANT_MENTION}`);
       return [...points, ...proposed].join('\n');
     }

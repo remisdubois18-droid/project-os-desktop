@@ -121,8 +121,8 @@ Ouvrez le volet **Réunions et communication** du projet, puis **Invités et pro
 | **Accueil** | Les personnes attendues, à cocher quand elles arrivent |
 
 1. Cliquez sur **Ajouter : temps fort** pour chaque moment, avec sa date, son horaire (par exemple « 9 h à 10 h 30 ») et sa salle.
-2. Cliquez sur **Ajouter des invités…** et collez une liste, une personne par ligne : « Nom ; organisation ; courriel ». Le
-   point-virgule sépare les trois. Seul le nom est obligatoire.
+2. Cliquez sur **Ajouter des invités…** et collez une liste, une personne par ligne : « Nom ; organisation ; courriel ». Un tableau
+   copié d’Excel, avec ou sans ses titres, convient aussi. Seul le nom est obligatoire. Relisez l’aperçu avant d’ajouter.
 3. Cliquez sur **Inviter…**. L’envoi se passe comme pour une convocation : un message par personne, un aperçu, votre accord.
 4. À chaque réponse reçue, cliquez sur **Vient** ou **Ne vient pas**.
 
@@ -144,6 +144,12 @@ effacez-la du téléphone après l’événement.
 
 **À savoir :**
 
+- Dans un tableau collé, un prénom et un nom rangés dans deux colonnes sont réunis. Sans titres, vérifiez la case **La deuxième colonne
+  est le prénom**. L’aperçu nomme les colonnes qui ne sont pas reprises.
+- « Durand Marie » et « Marie Durand » sont la même personne, avec ou sans « Mme » : elle n’est pas ajoutée deux fois. La recherche
+  la trouve dans les deux sens, à l’écran comme sur le téléphone.
+- Un envoi va à 100 personnes au plus. Au-delà, les 100 premières sont cochées, puis la fenêtre propose les suivantes. Celles qui
+  n’ont pas d’adresse sont à part, sans gêner l’envoi aux autres.
 - Deux moments qui se croisent dans une même salle, ou pour la même personne qui anime, sont signalés au-dessus de la grille et dans leur case.
 - Un moment peut passer minuit, par exemple « 22 h à 1 h ». Il est comparé à ceux du lendemain.
 - **Liste d’accueil…**, dans l’onglet **Accueil**, met les personnes attendues dans un fichier à imprimer, avec une case à cocher et sans

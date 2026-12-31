@@ -248,7 +248,7 @@ describe('génération du compte rendu (UC-32)', () => {
       method: simpleMethod,
       meetingType: { ...DEFAULT_MEETING_TYPE, sections: [...DEFAULT_MEETING_TYPE.sections, { key: 'rej', kind: 'rejected', title: 'Rejets' }, { key: 'odj', kind: 'agenda', title: 'Ordre du jour' }, { key: 'libre', kind: 'free', title: 'Divers' }] },
       meeting,
-      agenda: [point('Budget', { notes: 'Budget tenu.' }), point('Planning', { notes: 'Date de livraison à confirmer', uncertain: true })],
+      agenda: [point('Budget', { notes: 'Budget tenu.' }), point('Planning', { notes: 'Date de livraison à confirmer', uncertain: true, outcome: 'postponed' })],
       participants: [person('Alex', 'present'), person('Dominique', 'excused'), person('Sam', 'absent'), person('Lou', 'unknown')],
       generalNotes: 'Séance cordiale.',
       proposals,
@@ -262,9 +262,9 @@ describe('génération du compte rendu (UC-32)', () => {
     expect(body.faits).toContain('Notes générales\n   Séance cordiale.');
     expect(body.valide).toBe(`- ${accepted.ref} [Action] Rédiger la note (Responsable : Alex, Échéance : 15/11/2026) — validation : Camille`);
     expect(body.en_attente).toBe('- [Décision] Retenir le prestataire\n  Extrait : « On part sur le prestataire B. »');
-    expect(body.incertain).toBe('- Planning\n   Date de livraison à confirmer');
+    expect(body.incertain).toBe('- 2. Planning — point reporté\n   Date de livraison à confirmer');
     expect(body.rej).toBe('- [Décision] Abandonner le lot 2 — motif : Hors périmètre');
-    expect(body.odj).toBe('1. Budget\n2. Planning');
+    expect(body.odj).toBe('1. Budget\n2. Planning — point reporté');
     expect(body.libre).toBe('');
   });
 

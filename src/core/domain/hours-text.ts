@@ -21,12 +21,22 @@ const BARE_START = /(?<![\d:h]|[h:]\s)\b([01]?\d|2[0-3])(\s*(?:-|–|—|à|\/)\
 const BARE_END = /(h\s*(?:[0-5]\d)?\s*(?:-|–|—|à)\s*)([01]?\d|2[0-4])(?=\s*(?:$|[,;)/]))/gi;
 /** « entre 12 h et 14 h » : une seule plage. */
 const BETWEEN = /(?<![a-zà-ÿ])entre\s+(\d{1,2}(?:\s*h(?:eures?)?(?:\s*[0-5]\d(?!\d))?|:[0-5]\d)?)\s+et\s+(?=\d)/gi;
-/** Une durée n'est pas une heure ; « midi » et « minuit » en sont une, pas « après-midi ». */
+/** « (2h) », « (soit 2 h 30) », « (1h environ) » : une durée, si une plage entière est déjà écrite devant et qu'aucune heure n'y est plus petite. */
+const DURATION = /^\s*(?:(?:soit|environ|env\.?|~|≈)\s*)?\d+(?:[.,]\d+)?\s*(?:h(?:eures?)?|min(?:utes?)?)\s*(?:\d{1,2}\s*(?:min(?:utes?)?)?)?\s*(?:environ|env\.?|max\.?)?\s*$/i;
+const RANGE_BEFORE = /(?:\d|midi|minuit)\s*(?:h(?:eures?)?\s*\d{0,2}|:\d\d)?\s*(?:-|–|—|à|\/)\s*(?:\d|midi|minuit)/i;
+function isDuration(inner: string, before: string): boolean {
+  if (!DURATION.test(inner) || !RANGE_BEFORE.test(before)) return false;
+  if (!/\d\s*h/i.test(inner)) return true;
+  // « 9h-12h (13h30) » continue la journée : c'est une heure.
+  const hours = [...before.replace(/(h(?:eures?)?\s*|:)\d\d/gi, '$1').replace(/midi/gi, '12 h').replace(/minuit/gi, '24 h').matchAll(/\d+/g)].map(Number);
+  return Number(/\d+/.exec(inner)![0]) <= Math.max(...hours);
+}
+/** Une durée n'est pas une heure ; « midi » et « minuit » en sont une, même après le tiret d'une plage (« 9h-midi »), pas « après-midi » ni « pause-midi ». */
 const plain = (text: string) =>
   text
     .replace(/[(,;]?\s*\b(?:dur[ée]e|pendant)(?![a-zà-ÿ]).*$/i, '')
-    .replace(/(?<![a-zà-ÿ-])midi\b/gi, '12 h')
-    .replace(/(?<![a-zà-ÿ-])minuit\b/gi, '24 h')
+    .replace(/\(([^()]*)\)/g, (said, inner: string, at: number, all: string) => (isDuration(inner, all.slice(0, at)) ? ' ' : said))
+    .replace(/(?:(?<![a-zà-ÿ‐‑-]|apr[èe]s\s+)|(?<=\d\s*(?:h(?:eures?)?)?\s*[‐‑-]))(midi|minuit)\b/gi, (word) => (word.toLowerCase() === 'midi' ? '12 h' : '24 h'))
     .replace(BETWEEN, '$1 - ')
     .replace(BARE_START, '$1 h$2')
     .replace(BARE_END, '$1$2 h');

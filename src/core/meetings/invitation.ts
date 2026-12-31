@@ -18,6 +18,8 @@ import { civilOf, zonedInstant } from '../connectors/agenda/moments';
 import { ICS_MAX_LINE, parseIcs, type ParsedEvent } from '../connectors/ics';
 import { meetingAccessLink } from '../contracts/api/meetings';
 import { addDays, formatDateFr } from '../domain/dates';
+import { TEXT_MAX } from '../domain/fields';
+import { normalizeLabel, receivedTitle } from '../domain/text';
 
 /* ------------------------------------------------------------------ Plateforme */
 
@@ -102,6 +104,7 @@ export const INVITATION_REFUSALS = {
   cancelled: 'Cette invitation annule la réunion : rien n’est repris.',
   several: (n: number) => `Ce fichier contient ${n} réunions : importez l’invitation d’une seule réunion. Rien n’est repris.`,
   linkDropped: 'Un lien de l’invitation a été écarté : seules les adresses https:// et http:// sont gardées.',
+  codeDropped: 'Un code écrit dans le lieu n’est pas repris : un lieu s’imprime.',
   titleCut: `Titre de l’invitation raccourci à ${INVITATION_TITLE_MAX} caractères.`,
   recurring: 'Réunion récurrente : seule la première date est reprise.',
 } as const;
@@ -136,6 +139,8 @@ export interface MeetingInvitation {
   hours: InvitationHours | null;
   /** Une des `INVITATION_HOURS_NOTES` quand une heure manque, sinon `null`. */
   hoursNote: string | null;
+  /** Lieu écrit dans l'invitation (D-1502), sans les liens ni le nom d'une plateforme ; `null` : aucun. */
+  place: string | null;
   /** Lien d'accès gardé (forme normalisée de la règle unique), `null` sans lien permis. */
   accessLink: string | null;
   platform: MeetingPlatform | null;
@@ -147,6 +152,8 @@ export type InvitationRead = { ok: true; invitation: MeetingInvitation } | { ok:
 
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g;
 const URL_IN_TEXT = /https?:\/\/[^\s<>"]+/i;
+/** « meet.google.com/abc-defg-hij », copié sans son début. */
+const BARE_IN_TEXT = /(?<![\p{L}\p{N}._-])(?:[a-z0-9-]+\.)+[a-z]{2,}\/[^\s<>"]+/giu;
 
 const trimPunctuation = (u: string) => u.replace(/[.,;:!?)\]}'’»]+$/, '');
 const recognized = (link: string) => {
@@ -161,11 +168,37 @@ const recognized = (link: string) => {
  */
 function candidates(e: ParsedEvent): string[] {
   // Ponctuation de fin retirée (« https://…/123, Salle B ») : elle appartient à la phrase, pas au lien.
-  const fromLocation = e.location ? URL_IN_TEXT.exec(e.location)?.[0] : undefined;
+  const bare = (text: string) => [...text.slice(0, PLACE_READ_MAX).matchAll(BARE_IN_TEXT)].map((m) => trimPunctuation(m[0])).find(recognized);
+  const fromLocation = e.location ? (URL_IN_TEXT.exec(e.location)?.[0] ?? bare(e.location)) : undefined;
   const fromDescription = [...e.description.matchAll(new RegExp(URL_IN_TEXT.source, 'gi'))].map((m) => trimPunctuation(m[0])).filter(recognized);
   return [e.teamsMeetingUrl, ...(e.conference ?? []), e.googleConference, e.url, fromLocation && trimPunctuation(fromLocation), ...fromDescription].filter(
     (x): x is string => !!x && x.trim() !== '',
   );
+}
+
+/** « Réunion Microsoft Teams », « En visio », « Zoom Meeting » : un outil, pas un lieu. */
+const TOOL_WORDS = new Set('reunion reunions visioconference visio video videoconference teleconference conference en par via sur a distance distanciel ligne online remote virtual virtuel virtuelle microsoft ms teams zoom google meet webex cisco skype meeting lien link'.split(' '));
+const isTool = (part: string): boolean => normalizeLabel(part).split(' ').every((w) => TOOL_WORDS.has(w));
+/** Un lien, avec ou sans « https:// » : tout ce qui est collé à lui part avec. Un nom comme « Bât.Nord/Salle 12 » n'en est pas un. */
+const LINK_IN_PLACE = /\(?(?<![\p{L}\p{N}._-])(?:[a-z][a-z0-9+.-]*:\/|(?:javascript|data|file|mailto|sip|tel):|\d{1,3}(?:\.\d{1,3}){3}[/:?]|(?:[a-z0-9-]+\.)+(?:com|org|net|fr|eu|us|io|be|ch|lu|ca|de|uk|app|info|biz|me|tv|test|cloud|microsoft)(?=[/:?#])|\S*[?&][\w-]+=)[^\s<>"]*/giu;
+/** « meet.exemple.si/Salle » : tout en minuscules, un nom de domaine suivi d'un chemin est un lien. */
+const LOWER_LINK_IN_PLACE = /\(?(?<![\p{L}\p{N}._-])(?:[a-z0-9-]+\.)+[a-z]{2,}[/:?#][^\s<>"]*/gu;
+/** « Code secret : … », « ID de réunion : … », « PIN 4521 », et un numéro d'appel suivi de son code (« +33 1 …,,123# ») : ils ouvrent la réunion. */
+const CODES_IN_PLACE = [
+  /(?<!\p{L})(?:id(?:entifiant)? de (?:la )?r[ée]union|meeting id|code (?:secret|de (?:la )?r[ée]union)|code d.acc[èe]s|mot de passe|passcode|password|conference id|id de conf[ée]rence)(?!\p{L})[^;,)\n]*/giu,
+  /(?<!\p{L})(?:code|pin|mdp)\s*:?\s*(?=[^\s;,)]*\d)[^\s;,)]+/giu,
+  /\+?\d(?:[\s().,;*-]*\d){7,}[\s,;*]*#[\d\s,;*#]*/g,
+];
+const PLACE_READ_MAX = 4_000;
+const withoutLinks = (location: string): string => location.slice(0, PLACE_READ_MAX).replace(LINK_IN_PLACE, ' ').replace(LOWER_LINK_IN_PLACE, ' ');
+const withoutCodes = (text: string): string => CODES_IN_PLACE.reduce((left, code) => left.replace(code, ' '), text);
+/** Lieu à reprendre : ce que `LOCATION` dit une fois les liens et les codes retirés. Ils ouvrent la réunion, et un lieu s'imprime. */
+function placeOf(location: string | undefined): string | null {
+  const said = receivedTitle(withoutCodes(withoutLinks(location ?? '')))
+    .split(';')
+    .map((part) => part.replace(/<\s*>|\(\s*\)|\((?=[^()]*$)/g, ' ').replace(/\s*,(?:\s*,)+/g, ',').replace(/\s+/g, ' ').replace(/^[\s,.:–-]+|[\s,:–-]+$/g, ''))
+    .filter((part) => /[\p{L}\p{N}]/u.test(part) && !isTool(part));
+  return said.join(' ; ').slice(0, TEXT_MAX).trim() || null;
 }
 
 /**
@@ -233,13 +266,15 @@ export function readInvitation(text: string, byteLength?: number, options: { tim
   }
   const accessLink = accepted.find(recognized) ?? accepted[0] ?? null;
   if (dropped && !accessLink) problems.push(INVITATION_REFUSALS.linkDropped);
+  const place = withoutLinks(e.location ?? '');
+  if (withoutCodes(place) !== place) problems.push(INVITATION_REFUSALS.codeDropped);
   if (e.recurring) problems.push(INVITATION_REFUSALS.recurring);
   const fromUtc = e.timeZone === 'UTC' && e.time !== null;
   const { hours, hoursNote } = stationHours(e, options.timeZone ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'));
   const when = fromUtc && hours ? { date: hours.date, time: hours.start } : { date: e.date, time: e.time ? e.time.slice(0, 5) : null };
   return {
     ok: true,
-    invitation: { title, date: when.date, time: when.time, timeZone: fromUtc ? null : e.timeZone, fromUtc, hours, hoursNote, accessLink, platform: meetingPlatform(accessLink), problems },
+    invitation: { title, date: when.date, time: when.time, timeZone: fromUtc ? null : e.timeZone, fromUtc, hours, hoursNote, place: placeOf(e.location), accessLink, platform: meetingPlatform(accessLink), problems },
   };
 }
 

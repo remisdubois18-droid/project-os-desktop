@@ -4,6 +4,7 @@
  */
 import { dayNumber } from './dates';
 import type { HoursSpan } from './hours-text';
+import { CIVILITIES, nameKey } from './person-name';
 import { foldText } from './text';
 
 const DAY = 24 * 60;
@@ -36,21 +37,26 @@ export function together(a: Held, b: Held): 'time' | 'day' | null {
 }
 
 /** Une civilité seule (« M. et Mme Roux ») n'est pas un nom. */
-const CIVILITY = /^(?:m|mm|mr|mme|mmes|mlle|dr|pr|me)\.?$/;
-/** Ce qui est écrit dans un champ, morceau par morceau : « Alix Noir, Bruno », « Alix et Bruno ». `rank` : nombre de virgules ou de barres avant. */
-function namesIn(text: string): { name: string; rank: number; alone: boolean }[] {
+const isCivility = (text: string): boolean => CIVILITIES.has(foldText(text).replace(/\.$/, ''));
+/**
+ * Ce qui est écrit dans un champ, morceau par morceau : « Alix Noir, Bruno », « Alix et Bruno ». `rank` : nombre de virgules ou de barres avant. Le
+ * même nom a la même clé dans un sens ou dans l'autre, avec ou sans « M. » (D-1500).
+ */
+function namesIn(text: string): { name: string; rank: number; alone: boolean; full: boolean }[] {
   return text
     .replace(/\([^)]*\)/g, ' ')
     .split(';')
     .flatMap((part) => {
-      const said = part.split(/[,/]/).filter((p) => p.trim());
+      const said = part.split(/[,/]/).flatMap((p) => p.replace(/\s+/g, ' ').trim() || []);
       // « Alix Noir, chargée de mission » : sans majuscule, ce qui suit la virgule dit un métier.
-      return said.flatMap((piece, rank) =>
+      const names = said.flatMap((piece, rank) =>
         piece
           .split(/[&+]|\s(?:et|avec)\s/i)
-          .map((p) => p.replace(/\s+/g, ' ').trim())
-          .flatMap((p) => (p && !CIVILITY.test(foldText(p)) && (rank === 0 || /^\p{Lu}/u.test(p)) ? [{ name: foldText(p), rank, alone: said.length === 1 }] : [])),
+          .map((p) => p.trim())
+          .flatMap((p) => (p && !isCivility(p) && (rank === 0 || /^\p{Lu}/u.test(p)) ? [{ name: nameKey(p), rank, alone: said.length === 1, full: p.includes(' ') }] : [])),
       );
+      // « Noir, Alix » : peut-être une seule personne, le nom devant.
+      return said.length === 2 && /^\p{Lu}\S*$/u.test(said[1]!) ? [...names, { name: nameKey(said.join(' ')), rank: 0, alone: true, full: true }] : names;
     });
 }
 /**
@@ -60,5 +66,5 @@ function namesIn(text: string): { name: string; rank: number; alone: boolean }[]
 export function sharePerson(a: string, b: string): boolean {
   if (foldText(a) === foldText(b)) return true;
   const other = namesIn(b);
-  return namesIn(a).some((x) => other.some((y) => x.name === y.name && (x.rank === 0 || y.rank === 0) && (x.name.includes(' ') || x.alone || y.alone || x.rank !== y.rank)));
+  return namesIn(a).some((x) => other.some((y) => x.name === y.name && (x.rank === 0 || y.rank === 0) && ((x.full && y.full) || x.alone || y.alone || x.rank !== y.rank)));
 }
