@@ -71,7 +71,7 @@ import { plural } from '../../components/text';
 import { followupReadOnlyReason } from '../../../core/followups/config';
 import { closedNote, hasItemRight, isBeside, isShared, itemReadOnlyReason, itemRightNote, projectWritable } from '../../../core/domain/project-writable';
 import { teamTabNote } from '../../../core/domain/team-tabs';
-import { absorbingModule } from '../../../core/ui/register-views';
+import { absorbingModule, sameRowsModule } from '../../../core/ui/register-views';
 import { groupedCreateTypes, primaryCreateType } from './create-menu';
 import { FROM_TASK_TEMPLATE_ENTRY, TaskFromTemplateDialog } from './task-templates/TaskFromTemplateDialog';
 
@@ -437,6 +437,9 @@ export function ProjectPage({
   const def = ctx.method.definition;
   const { project } = ctx;
   const activeView = active?.startsWith('view:') ? def.views.find((v) => `view:${v.key}` === active) : undefined;
+  // UXE-23 : cette liste et la rubrique d'un module montrent les mêmes éléments ; dit une fois, avec le chemin de l'autre.
+  const sameRows = activeView && !menuTab?.views ? sameRowsModule(def, activeView) : null;
+  const sibling = sameRows ? moduleTabs.find((t) => t.key === sameRows) : undefined;
   // Créé depuis une vue réglée pour n'en montrer qu'une partie (D-597) : l'élément reçoit de quoi y rester.
   const createFromView = (typeKey: string) => {
     const fields = activeView ? viewStartFields(ctx, activeView, typeKey) : {};
@@ -543,6 +546,14 @@ export function ProjectPage({
       <PageActionsSlot value={actionsSlot}>
       <PageExportSlot value={exportSlot}>
       {menuTab?.views && <ViewChoice className="twin-choice" label={`Affichage de « ${menuTab.label} »`} options={menuTab.views} value={active!} onChange={(k) => afterLeaveGuards(() => goTab(k))} />}
+      {sibling && (
+        <p className="muted small" data-testid="same-rows">
+          Les mêmes éléments que « {sibling.label} », en tableau à trier et à filtrer.{' '}
+          <button type="button" className="link-button" onClick={() => afterLeaveGuards(() => goTab(`tab:${sibling.key}`))}>
+            Ouvrir « {sibling.label} »
+          </button>
+        </p>
+      )}
       <div className="tab-panel" data-project-panel={active ?? ''}>
         {/* V-10 : la panne d'un onglet reste dans l'onglet ; le menu du projet et l'en-tête restent là. Autre onglet : incident effacé. */}
         <ErrorBoundary level="screen" resetKey={`${active}\u0000${opening?.seq ?? 0}`} onFail={tabFailed}>

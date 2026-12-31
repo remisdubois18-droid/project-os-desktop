@@ -103,8 +103,8 @@ describe('le guide et l’Aide', () => {
     const lignes = readFileSync(join(DOCS, 'guide/04-projets-vues.md'), 'utf8').split('\n').filter((l) => /^\| \*\*/.test(l)).slice(0, 8);
     const dites = new Map(lignes.map((l) => l.split('|').map((c) => c.trim())).map((c) => [c[1]!.replace(/\*/g, ''), c[3]!.split(', ')]));
     expect([...dites.keys()]).toEqual([...MENU.volets.keys()]);
-    // Les listes propres à une méthode ont le nom qu'elle leur donne ; ces deux rubriques-là sont dites sous le tableau.
-    const communes = new Set(projectTabs().map((t) => t.label).filter((l) => l !== 'Suivi des changements' && l !== 'Suivi des livrables'));
+    // Les listes propres à une méthode ont le nom qu'elle leur donne ; ces trois rubriques-là, réunies à une autre, sont dites sous le tableau.
+    const communes = new Set(projectTabs().map((t) => t.label).filter((l) => !['Suivi des changements', 'Suivi des livrables', 'Lissage'].includes(l)));
     const oubliees = [...communes].filter((r) => ![...dites.values()].some((rubriques) => rubriques.includes(r)));
     const malRangees = [...dites].flatMap(([volet, rubriques]) => rubriques.filter((r) => communes.has(r) && !MENU.volets.get(volet)!.has(r)).map((r) => `${volet} : ${r}`));
     expect({ oubliees, malRangees }).toEqual({ oubliees: [], malRangees: [] });

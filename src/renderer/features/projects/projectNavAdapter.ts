@@ -20,7 +20,7 @@
  */
 import { useState } from 'react';
 import { isDecisionListView } from '../../../core/decisions';
-import { registerHolderOf, TWIN_SCREENS, twinViewOf } from '../../../core/ui/register-views';
+import { PART_SCREENS, registerHolderOf, TWIN_SCREENS, twinViewOf } from '../../../core/ui/register-views';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition, ViewDef } from '../../../core/contracts/method';
 import { quickType } from '../../../core/domain/day-plan';
@@ -282,6 +282,8 @@ export function projectNavGroups(input: ProjectNavInput): NavGroup[] {
     const key = `tab:${twin.module}`;
     return [{ module: module.key, list, tab: { key, label: twin.label, aliases: module.label, views: [{ key, label: twin.first }, { key: `view:${list.key}`, label: 'Liste complète' }] } }];
   });
+  // UXE-23 : « Lissage » n'a qu'un bouton ; hors du menu complet, c'est un affichage de « Charge ».
+  const parts = new Set(input.merged ? Object.entries(PART_SCREENS).flatMap(([main, part]) => (moduleKeys.has(main) && moduleKeys.has(part) ? [part] : [])) : []);
   const work = workViews(def);
   const pushViews = (space: ProjectSpace, only: (v: ViewDef) => boolean = () => true) => {
     for (const v of views) {
@@ -292,9 +294,12 @@ export function projectNavGroups(input: ProjectNavInput): NavGroup[] {
   };
   const pushModules = (space: ProjectSpace) => {
     for (const [k, s] of MODULE_SPACES) {
-      if (s !== space || twins.some((x) => x.module === k)) continue;
+      if (s !== space || twins.some((x) => x.module === k) || parts.has(k)) continue;
       const t = modules.find((m) => m.key === k);
-      if (t) push(space, { key: `tab:${t.key}`, label: t.label });
+      if (!t) continue;
+      const part = parts.size > 0 ? modules.find((m) => m.key === PART_SCREENS[k]) : undefined;
+      const key = `tab:${t.key}`;
+      push(space, { key, label: t.label, ...(part ? { aliases: part.label, views: [{ key, label: t.label }, { key: `tab:${part.key}`, label: part.label }] } : {}) });
     }
   };
 
