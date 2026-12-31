@@ -628,7 +628,7 @@ Cette vue place tous vos projets sur une même échelle de temps. Elle se lit se
 
 | Signe | Ce qu’il veut dire |
 |---|---|
-| Barre | Du premier début à la dernière fin des éléments datés |
+| Barre | Du premier début à la dernière fin des éléments datés, comme au Gantt du projet |
 | **▲** | La fin prévue d’une étape |
 | **▲!** | L’étape en cours a dépassé sa fin prévue |
 | **◆** | Un jalon daté |
@@ -686,6 +686,7 @@ de tous les projets.
 
 - « Conflit » s’affiche avec sa raison : l’élément attendu finit trop tard, il est en retard, ou il est annulé ou supprimé.
 - L’élément qui attend commence au plus tôt le jour de travail après la fin de l’autre. Le même jour, l’écran compte « 1 jour de travail de retard ».
+- Un élément découpé compte avec les dates de ses sous-éléments, comme au Gantt.
 - Les jours comptés sont ceux du responsable de l’élément attendu, sinon ceux de l’équipe. Un projet que l’on vous a prêté compte avec les jours
   portés par le prêt.
 - Un lien d’un autre type, ou avec un décalage, se vérifie dans le Gantt du projet ([chapitre 20](20-planning-calendrier.md)).

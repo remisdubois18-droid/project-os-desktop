@@ -382,6 +382,8 @@ function EditCell({ label, text, note, value, type, fixed, busy, onClosed, onSta
   /** Saisie en cours, et la valeur de départ : laissée telle quelle, elle n'est pas réécrite ; changée ailleurs entre-temps, l'autre valeur n'est pas remplacée. */
   const [draft, setDraft] = useState<{ from: string; text: string } | null>(null);
   const open = draft !== null;
+  /** Entrée ferme le champ, qui perd alors le focus : la même saisie ne s'enregistre qu'une fois, et Échap n'enregistre rien. */
+  const settled = useRef(false);
   const closed = useRef(onClosed);
   closed.current = onClosed;
   useLayoutEffect(() => {
@@ -389,7 +391,8 @@ function EditCell({ label, text, note, value, type, fixed, busy, onClosed, onSta
   }, [open]);
   if (fixed) return note ? <span title={note}>{text}</span> : <>{text}</>;
   const close = (commit: boolean) => {
-    if (!draft) return;
+    if (!draft || settled.current) return;
+    settled.current = true;
     setDraft(null);
     const typed = draft.text.trim();
     if (!commit || typed === '' || typed === draft.from || typed === value) return;
@@ -405,7 +408,11 @@ function EditCell({ label, text, note, value, type, fixed, busy, onClosed, onSta
         title={note}
         // Jamais `disabled` : le navigateur retirerait le focus à la case pendant l'écriture.
         aria-disabled={busy || undefined}
-        onClick={() => !busy && setDraft({ from: value, text: value })}
+        onClick={() => {
+          if (busy) return;
+          settled.current = false;
+          setDraft({ from: value, text: value });
+        }}
         // Entrée tenue enfoncée ne rouvre pas la case qu'elle vient de fermer.
         onKeyDown={(e: KeyboardEvent) => e.key === 'Enter' && e.repeat && e.preventDefault()}
       >

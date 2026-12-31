@@ -1249,7 +1249,8 @@ Sous la feuille, le tableau **Prévu, réalisé, reste à faire et écart par é
 cliquez sur **Réestimer**. Votre chiffre remplace le calcul. **Revenir au calcul** le retire. Un élément terminé ou annulé ne se réestime pas.
 
 **Avancement noté.** Le tableau mesure le reste d’après les temps notés. La rubrique **Charge** et les dates proposées sous **À replanifier**
-regardent aussi le **% achevé**. Des deux restes, elles prennent le plus petit. Votre chiffre réestimé passe toujours avant.
+regardent aussi le **% achevé**. Des deux restes, elles prennent le plus petit. Si le temps prévu est épuisé avant la fin, elles comptent la part
+qui n’est pas faite : 10 jours prévus, 10 jours passés et 50 % achevés laissent 5 jours. Votre chiffre réestimé passe toujours avant.
 
 **Élément partagé.** Chaque personne a sa part du prévu, d’après les affectations de la rubrique **Ressources**. Exemple : 10 jours, Camille
 Martin à 60 % et Hugo Bernard à 40 %, donnent 6 jours et 4 jours. La part non affectée revient au responsable de l’élément.

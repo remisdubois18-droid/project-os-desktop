@@ -58,9 +58,14 @@ function numericUids(uids: readonly string[]): { byIndex: string[]; first: Map<s
   return { byIndex, first };
 }
 
+/**
+ * Un jalon sans durée n'a qu'un instant : le soir de sa date, comme dans Project OS (D-1468), sinon Microsoft Project placerait la tâche suivante un jour
+ * trop tôt. Celui d'un fichier relu garde son heure : au matin, sa suivante commence le jour même.
+ */
+const instantOf = (t: MspdiWriteTask): string | null => (!t.milestone || t.durationHours ? null : t.scheduling?.halves?.end ? '12:00:00' : `${t.finishTime ?? t.startTime ?? '17:00'}:00`);
 /** Heure du début (13:00 l'après-midi) et de la fin (12:00 à midi) d'une tâche en demi-journées (D-1368). */
-const startTime = (t: MspdiWriteTask): string => (t.scheduling?.halves?.start && !t.milestone ? '13:00:00' : '08:00:00');
-const finishTime = (t: MspdiWriteTask): string => (t.scheduling?.halves?.end ? '12:00:00' : '17:00:00');
+const startTime = (t: MspdiWriteTask): string => instantOf(t) ?? (t.scheduling?.halves?.start && !t.milestone ? '13:00:00' : '08:00:00');
+const finishTime = (t: MspdiWriteTask): string => instantOf(t) ?? (t.scheduling?.halves?.end ? '12:00:00' : '17:00:00');
 
 /** Contrainte choisie (D-559), sinon celle qui garde la tâche à sa date ; une contrainte sur la fin vaut jusqu'à 17:00. */
 function constraintXml(t: MspdiWriteTask): string {
@@ -114,7 +119,7 @@ export function mspdiXml(p: Pick<MspdiProject, 'name' | 'title' | 'resources'> &
       .join('');
     const baseline =
       t.baselineStart || t.baselineFinish
-        ? `<Baseline><Number>0</Number>${el('Start', at(t.baselineStart, '08:00:00'))}${el('Finish', at(t.baselineFinish, '17:00:00'))}` +
+        ? `<Baseline><Number>0</Number>${el('Start', at(t.baselineStart, instantOf(t) ? '17:00:00' : '08:00:00'))}${el('Finish', at(t.baselineFinish, '17:00:00'))}` +
           (t.baselineDurationHours === null || t.baselineDurationHours === undefined ? '' : `<Duration>${hours(t.baselineDurationHours)}</Duration>${inDays(t.baselineDurationHours) ? '<DurationFormat>7</DurationFormat>' : ''}`) +
           '</Baseline>'
         : '';
@@ -130,7 +135,7 @@ export function mspdiXml(p: Pick<MspdiProject, 'name' | 'title' | 'resources'> &
       el('Start', at(t.start, startTime(t))) + el('Finish', at(t.finish, finishTime(t))) +
       el('Duration', t.durationHours === null ? null : hours(t.durationHours)) + (inDays(t.durationHours) ? '<DurationFormat>7</DurationFormat>' : '') +
       el('Milestone', t.milestone ? 1 : 0) + el('Summary', t.summary ? 1 : 0) + el('PercentComplete', t.percentComplete) +
-      el('ActualStart', at(t.actualStart, t.actualStart === t.start ? startTime(t) : '08:00:00')) + el('ActualFinish', at(t.actualFinish, t.actualFinish === t.finish ? finishTime(t) : '17:00:00')) +
+      el('ActualStart', at(t.actualStart, t.actualStart === t.start ? startTime(t) : instantOf(t) ? '17:00:00' : '08:00:00')) + el('ActualFinish', at(t.actualFinish, t.actualFinish === t.finish ? finishTime(t) : '17:00:00')) +
       constraintXml(t) + el('Deadline', at(t.scheduling?.deadline, '17:00:00')) +
       el('Notes', t.notes) +
       links + origin + baseline + '</Task>'

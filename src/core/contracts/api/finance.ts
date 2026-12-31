@@ -511,6 +511,8 @@ export interface WorkloadContribution {
   ref: string;
   title: string;
   load: number;
+  /** Part non arrondie d'une période, absente si `load` est juste : le lissage l'additionne, pour annoncer la charge que l'onglet recalculera (PN-13). */
+  exact?: number;
   /**
    * Mandat D-288, tranche suites-v2 (EXT-C-a ; ajout) : l'élément est un reste **en retard** (fin, ou seule date, passée au jour du serveur ; même
    * règle que `WorkloadResource.late`). Posé **seulement** dans `WorkloadSummary.unscheduled`, jamais dans les contributions d'une période ;

@@ -223,14 +223,17 @@ export function warnWholeDays(rows: readonly MarkedRow[], table: CsvTable, withL
 /**
  * Lien qui part d'un jalon tombé le matin (jalon de démarrage), ou suivi le jour même : Project OS le place au soir de sa date, la tâche suivante
  * commencerait un jour trop tard. Ces liens reçoivent un jour de moins (`planImportLinks`). `from` : index de la ligne qui suit ; `to` : celle du jalon.
+ * Suivi le jour même avec un décalage déjà négatif, le jalon est au soir dans le fichier aussi, comme dans celui que Project OS écrit : rien à retirer,
+ * sinon le lien perdrait un jour à chaque aller et retour (D-1468).
  */
-export function followsThatDay(rows: readonly MarkedRow[], table: CsvTable): (from: number, to: number, type: string) => boolean {
+export function followsThatDay(rows: readonly MarkedRow[], table: CsvTable): (from: number, to: number, type: string, lagDays?: number) => boolean {
   const [startAt, endAt] = [table.headers.indexOf(PLANNING_START_HEADER), table.headers.indexOf(PLANNING_END_HEADER)];
-  return (from, to, type) => {
+  return (from, to, type, lagDays = 0) => {
     const mark = table.planningMarks?.[to];
     // Jalon repris à midi (D-1368) : la tâche qui le suit commence l'après-midi, sans rien retirer.
     if (!mark?.milestone || !rows[to]?.point || rows[from]?.point || rows[to]?.halves?.end) return false;
     if (mark.morning) return true;
+    if (lagDays < 0) return false;
     const day = endAt < 0 ? '' : (table.rows[to]?.cells[endAt] ?? '').trim();
     return (type === 'fs' || type === 'ss') && day !== '' && startAt >= 0 && (table.rows[from]?.cells[startAt] ?? '').trim() === day;
   };
