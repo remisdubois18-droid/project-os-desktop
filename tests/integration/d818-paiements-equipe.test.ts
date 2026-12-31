@@ -130,3 +130,22 @@ it('« À vérifier » : la date et la somme du collègue se choisissent chacune
     expect(await lire(ana, id)).toMatchObject({ payee: true, somme: 2100 });
   }
 }, 90_000);
+
+it('même facture ajoutée par deux personnes : signalée chez les deux dès l’échange, puis écartée pour les deux', async () => {
+  const { bo, projet } = await projetPartage('builtin.phases');
+  const ajouter = (o: Ordinateur, numero_facture: string) => o.call('items.create', { projectId: projet, typeKey: 'facture', title: 'Écrans', fields: { montant: 1000, numero_facture } });
+  const [un, deux] = [await ajouter(ana, 'F-118'), await ajouter(bo, 'n° f 118')];
+  const echange = async () => {
+    for (const [a, b] of [[ana, bo], [bo, ana], [ana, bo]] as const) await tour(a, b);
+  };
+  const doubles = async (o: Ordinateur) => {
+    const s = await o.call('procurement.summary', { projectId: projet });
+    return { memes: Object.fromEntries(s.invoices.map((f) => [f.id, f.sameNumber ?? []])), alertes: s.alerts.filter((a) => a.kind === 'same_number').length };
+  };
+  await echange();
+  for (const o of [ana, bo]) expect((await doubles(o)).memes).toEqual({ [un.id]: [deux.id], [deux.id]: [un.id] });
+  const vue = await bo.call('items.get', { id: un.id });
+  await bo.call('items.update', { id: un.id, rev: vue.rev, fields: { outil_numero_accepte: 'F-118' } });
+  await echange();
+  for (const o of [ana, bo]) expect(await doubles(o)).toEqual({ memes: { [un.id]: [], [deux.id]: [] }, alertes: 0 });
+}, 90_000);
