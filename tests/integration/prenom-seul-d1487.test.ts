@@ -41,7 +41,14 @@ it('le comptage de la personne et la question portent la même étiquette ; un d
   const next = await ask('Et Vauquelin en janvier ?', [{ question: 'Combien Léopoldine a-t-elle d’actions en retard ?', answer: first.r.answer!.text }]);
   const label = /Responsable : (Personne \d+)/.exec(next.sent.split('\n').find((l) => l.startsWith('[A-1]'))!)![1]!;
   expect(next.sent).toContain(`Question : Et ${label} en janvier ?`);
+  // La question rappelée la désigne par la même étiquette, sinon « Et en janvier ? » n'aurait plus de sens.
+  expect(next.sent).toContain(`Combien ${label} a-t-elle`);
   for (const v of ['Léopoldine', 'Vauquelin']) expect(next.sent).not.toContain(v);
+
+  // Un homonyme inconnu n'est pas pris pour elle.
+  const other = await ask('Combien Paul Vauquelin a-t-il d’actions en retard ?');
+  expect(other.sent).not.toContain(`Paul ${label}`);
+  expect(other.r.warnings).toEqual(unclearNotices([{ written: 'Paul Vauquelin', why: 'other' }]));
 
   await app.call('people.add', { name: 'Léopoldine Marchand' });
   const said = unclearNotices([{ written: 'Léopoldine', why: 'several' }])[0]!;

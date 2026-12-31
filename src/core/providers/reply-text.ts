@@ -3,9 +3,10 @@
  * jusqu'où il va. Fonctions pures, communes à la réponse en cours et à la réponse entière.
  */
 
+/** Réponse entière au format JSON, bloc de code compris. */
 function wholeJson(text: string): boolean {
   try {
-    JSON.parse(text);
+    JSON.parse(text.replace(/^\s*```\w*\s*\n/, '').replace(/\n\s*```\s*$/, ''));
     return true;
   } catch {
     return false;
@@ -14,12 +15,14 @@ function wholeJson(text: string): boolean {
 
 /** Réponse sans la réflexion du modèle, qui ne se montre jamais ; vide si elle n'est pas finie. Certains modèles n'en écrivent que la balise de fin. */
 export function withoutThinking(raw: string): string {
-  const end = /<\/think>/i.exec(raw);
-  const opened = /^\s*<think>/i.test(raw);
-  if (!end) return opened ? '' : raw;
-  // La balise peut être citée dans la réponse elle-même.
-  if (!opened && wholeJson(raw)) return raw;
-  return withoutThinking(raw.slice(end.index + end[0].length));
+  for (let text = raw; ; ) {
+    const end = /<\/think>/i.exec(text);
+    const opened = /^\s*<think>/i.test(text);
+    if (!end) return opened ? '' : text;
+    // La balise peut être citée dans la réponse elle-même.
+    if (!opened && wholeJson(text)) return text;
+    text = text.slice(end.index + end[0].length);
+  }
 }
 
 const ESCAPES: Readonly<Record<string, string>> = { n: '\n', t: '\t', r: '', b: '', f: '' };

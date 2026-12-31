@@ -25,7 +25,7 @@ beforeEach(async () => {
   await app.call('items.create', { projectId, typeKey: 'action', title: 'Relancer Zoé Vasseur-Lemaitre', fields: { responsable: 'Zoé Vasseur-Lemaitre' } });
 });
 afterEach(() => {
-  server.set({ ollama: undefined });
+  server.set({ ollama: undefined, during: undefined, mimics: undefined });
   env.cleanup();
 });
 
@@ -96,6 +96,45 @@ describe('modèle exécuté ailleurs, quel que soit son nom', () => {
     expect(await get(c.id)).toMatchObject({ enabled: false, consent: null, destination: expect.stringMatching(/^hors du poste : ia\.exemple\.test:8080, par 127/), lastTest: { current: true } });
   });
 
+  it('connexion coupée pendant que le lieu est demandé : rien ne part', async () => {
+    server.set({ ollama: { [MODEL]: null } });
+    const c = await connect();
+    const from = server.requests.length;
+    server.set({ during: async (path) => void (path.endsWith('/api/show') && (await app.call('providers.disable', { id: c.id, rev: (await get(c.id)).rev }))) });
+    expect((await ask(c.id)).error).toMatch(/rien n’a été envoyé/);
+    expect(received(from)).toEqual([]);
+  });
+
+  it('accord sur les personnes retiré pendant que le lieu est demandé : rien ne part', async () => {
+    server.set({ ollama: { [MODEL]: null } });
+    const c = await connect();
+    const from = server.requests.length;
+    server.set({ during: async (path) => void (path.endsWith('/api/show') && (await app.call('assistantSettings.setDataClasses', { classes: [] }))) });
+    expect((await ask(c.id)).error).toMatch(/rien n’a été envoyé/);
+    expect(received(from)).toEqual([]);
+  });
+
+  it('parti du poste entre deux parties d’un compte rendu, vu par un test : la seconde partie ne part pas', async () => {
+    server.set({ ollama: { [MODEL]: null } });
+    const { id } = await app.call('providers.create', { providerId: 'ollama', baseUrl: server.base.openai, model: MODEL });
+    await app.call('providers.test', { id });
+    await app.call('providers.enable', { id, rev: (await get(id)).rev, consent: true });
+    const input = { configId: id, projectId, assistant: 'meeting-actions' as const, targetTypeKey: 'action', text: 'Zoé Vasseur-Lemaitre relance le fournisseur avant lundi.\n\n'.repeat(1500) };
+    const { fingerprint } = await app.call('providers.preview', input);
+    const from = server.requests.length;
+    let parts = 0;
+    server.set({
+      during: async (path) => {
+        if (!path.endsWith('/chat/completions') || parts++ > 0) return;
+        server.set({ ollama: { [MODEL]: AWAY } });
+        await app.call('providers.test', { id });
+      },
+    });
+    const r = await app.call('providers.run', { ...input, fingerprint });
+    expect(r.run.error).toMatch(/rien n’a été envoyé/);
+    expect(received(from).filter((b) => b.includes('Vasseur'))).toHaveLength(1);
+  });
+
   it('l’écran ne peut ni l’effacer ni l’inventer ; un autre modèle repart de zéro', async () => {
     server.set({ ollama: { [MODEL]: AWAY, autre: null } });
     const c = await connect();
@@ -122,6 +161,22 @@ describe('quand le lieu n’est pas dit', () => {
     expect((await ask(c.id)).error).toMatch(/ne connaît pas le modèle/);
     expect(received(from)).toEqual([]);
     expect((await get(c.id)).enabled).toBe(true);
+  });
+
+  it('un modèle du poste dont le nom finit par « cloud » reste traité comme en ligne, sans se contredire', async () => {
+    server.set({ ollama: { 'equipe-cloud': null }, models: [MODEL, 'autre', 'equipe-cloud'] });
+    const { id } = await app.call('providers.create', { providerId: 'ollama', baseUrl: server.base.openai, model: 'equipe-cloud' });
+    const test = await app.call('providers.test', { id });
+    expect(test).toMatchObject({ ok: true });
+    expect(test.steps.map((s) => s.label)).not.toContain('Lieu du modèle');
+    expect((await get(id)).sendsOutside).toBe(true);
+  });
+
+  it.each(['half', 'cuts'] as const)('un logiciel du poste qui imite Ollama à moitié (%s) fonctionne', async (mimics) => {
+    server.set({ mimics });
+    const c = await connect();
+    expect(c.sendsOutside).toBe(false);
+    expect((await ask(c.id)).run.outcome).toBe('answered');
   });
 
   it('un autre logiciel du poste garde la règle de l’adresse', async () => {

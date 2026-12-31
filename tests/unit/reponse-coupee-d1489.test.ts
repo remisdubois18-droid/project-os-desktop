@@ -20,6 +20,8 @@ describe('réflexion écrite dans la réponse', () => {
     ['avec un brouillon en bloc de code', `<think>\`\`\`json\n{"answer":"BROUILLON"}\n\`\`\`</think>${J}`, J],
     ['balise de fin seule', `Format {"answer": "..."}. Je réponds.</think>${J}`, J],
     ['en deux fois', `<think>Un.</think>\n<think>Deux.</think>${J}`, J],
+    ['balise citée dans un bloc de code', '```json\n{"answer":"La balise </think> ferme."}\n```', '```json\n{"answer":"La balise </think> ferme."}\n```'],
+    ['répétée sans fin', '<think></think>'.repeat(50_000) + J, J],
     ['pas finie', '<think>Je réfléchis au cas de la personne', ''],
     ['aucune', J, J],
     ['balise citée dans la réponse', '{"answer":"La balise </think> ferme."}', '{"answer":"La balise </think> ferme."}'],

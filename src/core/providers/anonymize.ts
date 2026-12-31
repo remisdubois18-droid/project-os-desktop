@@ -1112,7 +1112,7 @@ export function maskText(raw: string, known: KnownData, options: MaskOptions = {
     ...[...hidden, ...patterns, ...named, ...said].filter((h) => h.start >= from && h.start < h.end).flatMap((h) => outsideGuards(text, h, guarded, guardEnds)),
   ]
     .sort((a, b) => a.start - b.start || b.end - a.end);
-  const asked = options.question === undefined ? null : nameLinks(text, signs.read(options.question), hits, people, known.people.length, known.wholeNames ?? []);
+  const asked = options.question === undefined ? null : nameLinks(text, signs.read(options.question), recalled, hits, people, known.people.length, known.wholeNames ?? []);
 
   const table = new Map<string, string>();
   const labels = new Map<string, string>();
@@ -1136,9 +1136,9 @@ export function maskText(raw: string, known: KnownData, options: MaskOptions = {
     }
     if (!h) continue;
     const link = asked?.at(h) ?? null;
-    const also = link && !linked.has(h.key) ? labels.get(`person|${h.key}`) : undefined;
+    const also = link?.same && !linked.has(h.key) ? labels.get(`person|${h.key}`) : undefined;
     if (link) linked.add(h.key);
-    if (link) h = { ...h, ...link };
+    if (link) h = { ...h, key: link.key, original: link.original };
     const id = `${h.kind}|${h.key}`;
     let label = labels.get(id);
     if (!label) {

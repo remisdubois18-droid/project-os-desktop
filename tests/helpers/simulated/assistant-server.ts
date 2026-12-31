@@ -40,6 +40,10 @@ export interface SimulatedAssistantOptions {
   loaded?: Record<string, number>;
   /** Répond comme Ollama à `/api/version` et `/api/show` (D-1485) : hôte qui exécute le modèle, `null` sur le poste, `muet` sans fiche lisible. */
   ollama?: Record<string, string | null>;
+  /** Appelé à la réception de chaque demande, avant d'y répondre. */
+  during?: ((path: string) => Promise<void>) | undefined;
+  /** Autre logiciel du poste qui imite Ollama à moitié : version sans fiche (`half`), ou liaison coupée sur une adresse inconnue (`cuts`). */
+  mimics?: 'half' | 'cuts' | undefined;
   /** Répond d'un bloc malgré `stream: true` (protocole OpenAI). */
   whole?: boolean;
   /** Réponse au fur et à mesure (protocole OpenAI, `stream: true`) : attend entre les deux moitiés du texte. */
@@ -161,6 +165,9 @@ export async function startSimulatedAssistantServer(initial: Partial<SimulatedAs
     slowBodyMs = opts.mode === 'slow-body' ? opts.delayMs : 0;
     if (opts.mode === 'redirect') return send(res, 302, '', { location: 'http://127.0.0.1:9/ailleurs' });
 
+    await opts.during?.(path);
+    if (opts.mimics === 'cuts' && path.endsWith('/api/version')) return void req.socket.destroy();
+    if (opts.mimics && path.endsWith('/api/version')) return send(res, 200, { version: '1.0' });
     if (path === '/api/ps' && opts.loaded) return send(res, 200, { models: Object.entries(opts.loaded).map(([name, context_length]) => ({ name, model: name, context_length })) });
 
     if (opts.ollama && path.endsWith('/api/version')) return send(res, 200, { version: '0.40.26' });

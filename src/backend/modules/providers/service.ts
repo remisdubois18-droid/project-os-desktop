@@ -33,7 +33,7 @@ import { citedOnOriginal, maskIfOutside, withoutUnknownLabels, type AnonymizeCal
 import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from '../core/errors';
 import { sendHttp } from './http';
-import { assertOnStation, keepPlace, newPlaceOf, placeStep } from './model-place';
+import { assertOnStation, assertStillThere, keepPlace, newPlaceOf, placeStep } from './model-place';
 import { assertFixedAddress, FIXED_ADDRESS_CHANGED, fixedBaseUrlOf } from './fixed-address';
 import { UNSHARED_RECORDING_MENTION } from '../../../core/contracts/api/recordings';
 import { closeSync, openSync, readFileSync, readSync, realpathSync, statSync } from '../../util/fs';
@@ -1023,7 +1023,7 @@ export class ProviderService {
         sentParts++;
         sentChars += (request.body ?? '').length;
         sentBodies.push(request.body ?? '');
-        const res = await this.#send(preview.config.id, request, prepared.timeoutMs, undefined, preview.config.sendsOutside ? () => assertRulesUnchanged(this.s, rules) : undefined);
+        const res = await this.#send(preview.config.id, request, prepared.timeoutMs, undefined, () => (assertStillThere(this.row(preview.config.id), preview.config, request.url), preview.config.sendsOutside && assertRulesUnchanged(this.s, rules)));
         const answer = parseChatResponse(descriptor.protocol!, res.status, res.text, preview.config.model);
         responses.push(answer.text);
         if (answer.truncated) cutParts.push(i + 1);
@@ -1440,7 +1440,7 @@ export class ProviderService {
         if (!origin || origin !== originOf(stored.base_url)) throw new AssistantError('bad_request', 'L’adresse de la requête n’est pas celle de la connexion : rien n’a été envoyé.');
         const protocol = this.descriptor(stored).protocol;
         if (!protocol) throw new AssistantError('bad_request', 'Cette connexion n’a pas d’adaptateur d’assistant : rien n’a été envoyé.');
-        const res = await this.#send(conn.configId, spec, conn.timeoutMs, signal, justBefore, onChunk);
+        const res = await this.#send(conn.configId, spec, conn.timeoutMs, signal, () => (assertStillThere(this.row(conn.configId), conn, spec.url), justBefore?.()), onChunk);
         return parseChatResponse(protocol, res.status, res.text, conn.model);
       },
       unchanged: (conn) => {

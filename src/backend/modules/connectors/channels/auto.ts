@@ -23,7 +23,7 @@ import { checksumOf } from '../../../util/hash';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { noteFailure, noteOk } from '../health/store';
 import { LIVE_PROJECT } from '../trashed';
-import { autoPlace, autoRow, ELSEWHERE, gesturesOf, noteUnsure, revokeAuto, specOf, type AutoRow, type WaitingRow } from './auto-store';
+import { autoPlace, autoRow, dropWaiting, ELSEWHERE, gesturesOf, noteUnsure, revokeAuto, specOf, type AutoRow, type WaitingRow } from './auto-store';
 import { postToChannel, type PostOutcome } from './post';
 import { NO_ADDRESS, type ChannelRow, type ChannelService } from './service';
 
@@ -203,7 +203,9 @@ export class ChannelAutoService {
     const token = newId();
     if (rendered) this.channels.setAutoToken(row, token);
     this.s.tx(() => {
-      for (const id of over) this.s.db.run('DELETE FROM connector_channel_waiting WHERE channel_id = ? AND item_id = ?', row.id, id);
+      for (const id of over) dropWaiting(this.s, row.id, id);
+      // Plus rien à réessayer : la carte ne le promet plus.
+      if (over.length === waiting.length) this.s.db.run('UPDATE connector_channel_autos SET failures = 0, retry_at = NULL, last_error = NULL WHERE channel_id = ? AND failures > 0', row.id);
       if (rendered) for (const w of taken) this.s.db.run("UPDATE connector_channel_waiting SET created = 0, before = '{}', after = '{}' WHERE channel_id = ? AND item_id = ?", row.id, w.item_id);
       if (rendered) this.s.db.run('UPDATE connector_channel_autos SET token = ? WHERE channel_id = ?', token, row.id);
       if (over.length > 0) this.changed(row);
@@ -257,7 +259,8 @@ export class ChannelAutoService {
         }
         if (result.outcome === 'failed' && result.lasting) {
           const lost = Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM connector_channel_waiting WHERE channel_id = ?', r.id)!.n);
-          revokeAuto(this.s, r.id, `${error} ${lost > 1 ? `${lost} éléments changés n’ont pas été annoncés.` : 'Un élément changé n’a pas été annoncé.'}`);
+          const sure = lost - dropWaiting(this.s, r.id);
+          revokeAuto(this.s, r.id, [error, sure > 1 ? `${sure} éléments changés n’ont pas été annoncés.` : sure === 1 ? 'Un élément changé n’a pas été annoncé.' : ''].filter(Boolean).join(' '));
           this.channels.record(r, 'auto_stopped', `Avis automatiques du canal « ${r.label} » arrêtés par Project OS : ${error}`);
         } else {
           const wait = AUTO_TIMES.retryMs[Math.min(current.failures, AUTO_TIMES.retryMs.length - 1)]!;

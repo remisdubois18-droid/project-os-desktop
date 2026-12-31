@@ -33,6 +33,12 @@ function objectOf(status: number, text: string): Record<string, unknown> | null 
 
 export const isOllama = (status: number, text: string): boolean => typeof objectOf(status, text)?.['version'] === 'string';
 
+/** « model 'x' not found » : Ollama connaît la demande, pas le modèle. */
+export function lacksModel(text: string): boolean {
+  const said = objectOf(200, text)?.['error'];
+  return typeof said === 'string' && /model\b.*not found/is.test(said);
+}
+
 /** Hôte lisible, borné : il se montre à l'écran et se garde avec la connexion. */
 function hostName(raw: string): string {
   try {
