@@ -123,7 +123,9 @@ interface AppGesture extends Asked {
   since?: string;
 }
 
-const hasTab = (key: string) => (groups: CurrentProjectNav['groups']) => (groups.some((g) => g.tabs.some((t) => t.key === key)) ? key : undefined);
+/** Rubrique d'un module, ou affichage d'une autre rubrique (« Lissage » dans « Charge », D-1510). */
+const hasTab = (key: string) => (groups: CurrentProjectNav['groups']) =>
+  groups.some((g) => g.tabs.some((t) => t.key === key || (key.startsWith('tab:') && t.views?.some((v) => v.key === key)))) ? key : undefined;
 const firstOf = (...keys: string[]) => (groups: CurrentProjectNav['groups']) => keys.map((k) => hasTab(k)(groups)).find((k) => k !== undefined);
 /** Première vue de la méthode rangée dans un espace (frise et Gantt : espace « Planning »). */
 const viewIn = (space: string) => (groups: CurrentProjectNav['groups']) => groups.find((g) => g.key === space)?.tabs.find((t: ProjectTabs[number]) => t.key.startsWith('view:'))?.key;
@@ -394,7 +396,9 @@ interface ProjectPlace {
 
 /** Où se trouve chaque rubrique d'un projet, et la route qui y mène. */
 function placesOf(nav: CurrentProjectNav): ProjectPlace {
-  const spaces = new Map(nav.groups.flatMap((g) => g.tabs.map((t) => [t.key, { space: g.label, tab: t.label }] as const)));
+  const spaces = new Map(
+    nav.groups.flatMap((g) => g.tabs.flatMap((t) => [...(t.views ?? []).map((v) => [v.key, { space: g.label, tab: `${t.label} › ${v.label}` }] as const), [t.key, { space: g.label, tab: t.label }] as const])),
+  );
   return {
     nav,
     has: (tab) => spaces.has(tab),

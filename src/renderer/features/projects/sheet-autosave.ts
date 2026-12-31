@@ -8,7 +8,7 @@ import type { ApiError } from '../../api/client';
 import { toApiError } from '../../api/client';
 import { fieldDiffers } from '../../components/leave-guard';
 import { SAVE_IDLE, SAVE_SENDING, SAVE_TYPING, clockText, type SaveState } from './item-save-text';
-import { sheetValues, type SheetValues } from './sheet-rebase';
+import { sheetValues, type SheetDone, type SheetValues } from './sheet-rebase';
 
 export interface SheetPatch {
   id: string;
@@ -43,9 +43,8 @@ export class SheetAutosave {
   private state: SheetSnapshot;
   private running: Promise<boolean> | null = null;
   private refused: string | null = null;
-  /** Valeurs parties en dernier, et la version qu'elles ont donnée. */
-  private sent: SheetValues | null = null;
-  private answered: Project | null = null;
+  /** Dernier enregistrement confirmé par une réponse, et la version qu'il a donnée. */
+  private done: (SheetDone & { rev: number }) | null = null;
 
   constructor(
     project: Project,
@@ -66,24 +65,25 @@ export class SheetAutosave {
     this.changed(this.state);
   }
 
-  /** Le projet affiché a changé (autre écran, autre ordinateur) : la version la plus récente fait foi. Pendant un rendu : ne prévient personne. */
+  /**
+   * Le projet affiché a changé (autre écran, autre ordinateur) : la version la plus récente fait foi. Pendant un envoi, elle attend la réponse : on ne
+   * sait pas encore si elle vient de lui. Pendant un rendu : ne prévient personne.
+   */
   learn(project: Project): Project {
-    if (project.rev > this.state.known.rev) this.state = { ...this.state, known: project };
+    if (!this.state.sending && project.rev > this.state.known.rev) this.state = { ...this.state, known: project };
     return this.state.known;
   }
 
-  /** Valeurs enregistrées que l'écran n'a pas encore reprises : ce n'est pas une saisie à garder (`rebaseSheet`). Lues une fois. */
-  takeSent(): SheetValues | null {
-    const { sent } = this;
-    this.sent = null;
-    return sent;
+  /** Enregistrement confirmé que l'écran, resté à la version `rev`, n'a pas encore repris : ce n'est pas une saisie à garder (`rebaseSheet`). */
+  doneSince(rev: number): SheetDone | null {
+    return this.done && this.done.rev > rev ? this.done : null;
   }
 
   /** Clés dont la valeur diffère de ce qui est enregistré. */
   keys(v: SheetValues): string[] {
     const saved = sheetValues(this.state.known);
     // Le service range la valeur (espaces retirés) : ce qui vient d'être enregistré n'est plus une modification, même avant l'affichage de sa réponse.
-    const done = this.answered === this.state.known ? this.sent : null;
+    const done = this.done?.rev === this.state.known.rev ? this.done.typed : null;
     const same = (from: SheetValues, k: string) => !fieldDiffers(sheetValue(from, k), sheetValue(v, k));
     return ['name', 'code', 'description', ...this.defs().map((f) => `fields.${f.key}`)].filter((k) => !same(saved, k) && !(done && same(done, k)));
   }
@@ -117,7 +117,6 @@ export class SheetAutosave {
   }
 
   private async write(known: Project, v: SheetValues, keys: string[], attempt: string): Promise<boolean> {
-    this.sent = v;
     this.set({ sending: true, held: null });
     const fields: Record<string, FieldValue> = {};
     for (const k of keys) if (k.startsWith('fields.')) fields[k.slice('fields.'.length)] = sheetValue(v, k) ?? null;
@@ -131,15 +130,21 @@ export class SheetAutosave {
         ...(Object.keys(fields).length > 0 ? { fields } : {}),
       });
       this.refused = null;
-      this.answered = saved;
-      this.set({ known: saved.rev > this.state.known.rev ? saved : this.state.known, sending: false, failure: null, savedAt: this.now(), undo: { before: sheetValues(known), after: sheetValues(saved), keys } });
+      this.done = { typed: v, saved: sheetValues(saved), rev: saved.rev };
+      // Même version rendue : rien n'avait changé une fois la saisie rangée (espace au bout, champ resté vide). Le retour en arrière garde sa cible.
+      const same = saved.rev === known.rev;
+      this.set({ known: saved, sending: false, failure: null, savedAt: this.now(), ...(same ? {} : { undo: { before: sheetValues(known), after: sheetValues(saved), keys } }) });
       return true;
     } catch (err) {
-      this.sent = null;
       this.refused = attempt;
       this.set({ sending: false, failure: toApiError(err) });
       return false;
     }
+  }
+
+  /** Attend l'envoi en cours, s'il y en a un. */
+  async settled(): Promise<void> {
+    while (this.running) await this.running;
   }
 
   /** Valeurs d'avant le dernier enregistrement, posées sur la saisie du moment ; un champ changé ailleurs depuis garde sa valeur. */

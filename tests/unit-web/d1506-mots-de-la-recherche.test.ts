@@ -57,6 +57,15 @@ describe('UXE-25 : mots de la recherche', () => {
     expect(found?.close).toBeUndefined();
   });
 
+  it('menu de départ : « lisser » mène à l’affichage « Lissage » de « Charge » (D-1510)', () => {
+    for (const merged of [false, true]) {
+      const nav = { ...project, groups: projectNavGroups({ def, items: [], moduleTabs: projectTabs(), baselines: true, proposals: false, copy: false, merged }) };
+      const found = findGestures('lisser', { entries, project: nav, routeOf, acts: [] })[0];
+      expect([found?.label, found?.route]).toEqual(['Lisser la charge des personnes', { kind: 'project', projectId: 'p', tab: 'tab:leveling' }]);
+      expect(found?.where).toContain('Lissage');
+    }
+  });
+
   it('un mot seul doit être toute la saisie, une phrase peut en faire partie', () => {
     expect(isAsked('version', 'version')).toBe(true);
     expect(isAsked('version methode', 'version')).toBe(false);

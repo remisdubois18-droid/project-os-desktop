@@ -27,9 +27,18 @@ import { projectWritable } from '../../../core/domain/project-writable';
 /** Encart de l'équipe (module team) : il reste visible sous la fiche (D-1188). */
 const TEAM_PANEL = 'team';
 
+/** Clé d'un champ (`name`, `fields.<clé>`) d'après l'identifiant de sa case. */
+const sheetKeyOf = (id: string): string => (id === 'ps-desc' ? 'description' : id.replace(/^ps-f-/, 'fields.').replace(/^ps-/, ''));
+
 /** Choix d'un champ « Référence à un élément » : éléments du projet du type visé, libellé « référence — titre » (comme ItemEditor). */
 export function projectReferenceOptions(items: ProjectContext['items'], refType: string | undefined) {
   return items.filter((i) => i.typeKey === refType).map((i) => ({ id: i.id, label: `${i.ref} — ${i.title}` }));
+}
+
+/** Champ de la fiche où l'on écrit encore, par sa clé. */
+function writingIn(form: HTMLFormElement | null): string | null {
+  const at = document.activeElement;
+  return at && form?.contains(at) && at.id.startsWith('ps-') ? sheetKeyOf(at.id) : null;
 }
 
 export function ProjectSheet({ project, method, ctx, onAddField }: { project: Project; method: MethodVersionRecord; ctx: ProjectContext; /** Ajoute un champ à la fiche du projet (D-915). */ onAddField?: (() => void) | undefined }) {
@@ -58,10 +67,11 @@ export function ProjectSheet({ project, method, ctx, onAddField }: { project: Pr
   const auto = autosave.snapshot();
   const error = auto.failure;
   // Le projet a changé pendant la saisie : champs non touchés repris, frappe gardée (la fiche ne se recrée plus à chaque version).
+  const form = useRef<HTMLFormElement>(null);
   const [base, setBase] = useState(project);
   const [clash, setClash] = useState<string[]>([]);
   if (base !== current && base.rev !== current.rev) {
-    const next = rebaseSheet({ name, code, description, fields }, sheetValues(base), sheetValues(current), autosave.takeSent());
+    const next = rebaseSheet({ name, code, description, fields }, sheetValues(base), sheetValues(current), autosave.doneSince(base.rev), writingIn(form.current));
     setBase(current);
     setName(next.values.name);
     setCode(next.values.code);
@@ -81,12 +91,12 @@ export function ProjectSheet({ project, method, ctx, onAddField }: { project: Pr
   const dirty = touched.length > 0;
   /** Champs changés ici et ailleurs, à des valeurs différentes : la personne choisit, rien n'est écrasé tout seul. */
   const clashing = clash.filter((k) => touched.includes(k));
-  const form = useRef<HTMLFormElement>(null);
+  if (clashing.length < clash.length) setClash(clashing); // l'autre valeur retapée ici : le choix est fait, il ne revient pas à la frappe suivante
   /** Ce qui empêche d'enregistrer, en mots ; relu au moment d'envoyer. */
   const gate = (): string | null => {
     if (clashing.length > 0) return 'choisissez la valeur à garder, en haut de la fiche.';
     const wrong = form.current?.querySelector(':is(input, select, textarea):invalid');
-    if (wrong) return `${wrong.id ? `« ${labelOf(wrong.id.replace(/^ps-f-/, 'fields.').replace(/^ps-/, ''))} »` : 'un champ'}, à corriger.`;
+    if (wrong) return `${wrong.id ? `« ${labelOf(sheetKeyOf(wrong.id))} »` : 'un champ'}, à corriger.`;
     return ruleCheck.errors.length > 0 ? 'corrigez d’abord ce qui est signalé en haut de la fiche.' : null;
   };
   const live = useRef({ values, gate });
@@ -114,10 +124,11 @@ export function ProjectSheet({ project, method, ctx, onAddField }: { project: Pr
     return () => void (shownNow.current = false);
   }, []);
   // Valeur posée hors du champ (liste ouverte par-dessus la fiche), ou projet relu après un refus : enregistrée tout de suite, sauf si l'on écrit encore.
-  useEffect(() => {
-    if (readOnly || !dirty || auto.sending || form.current?.contains(document.activeElement)) return;
-    void commit();
-  }, [name, code, description, fields, current.rev, auto.sending, clashing.length]);
+  const settle = useRef(() => {});
+  settle.current = () => {
+    if (!readOnly && dirty && !auto.sending && !form.current?.contains(document.activeElement)) void commit();
+  };
+  useEffect(() => settle.current(), [name, code, description, fields, current.rev, auto.sending, clashing.length]);
   const keep = (mine: boolean) => {
     const saved = sheetValues(current);
     const next = mine ? values : clashing.reduce((v, k) => withSheetValue(v, k, sheetValue(saved, k)), values);
@@ -127,8 +138,12 @@ export function ProjectSheet({ project, method, ctx, onAddField }: { project: Pr
     setFields(next.fields);
     setClash([]);
   };
-  const undo = () => {
-    const next = autosave.undone(values);
+  const undo = async () => {
+    await autosave.settled(); // un champ quitté pour cliquer ici vient de partir : c'est lui, la dernière modification
+    const typed = live.current.values;
+    const kept = autosave.keys(typed); // saisie refusée ou empêchée : c'est elle qu'on retire, pas l'enregistrement d'avant
+    const saved = sheetValues(autosave.snapshot().known);
+    const next = kept.length > 0 ? kept.reduce((v, k) => withSheetValue(v, k, sheetValue(saved, k)), typed) : autosave.undone(typed);
     if (!next) return;
     setName(next.name);
     setCode(next.code);
@@ -236,7 +251,7 @@ export function ProjectSheet({ project, method, ctx, onAddField }: { project: Pr
       <p className="muted small">
         Méthode : {method.name}, version {project.methodVersion} · créé par {project.createdBy} le {formatDateTime(project.createdAt)} · révision {current.rev}
       </p>
-      {!readOnly && <SheetSaveBar state={sheetSaveState(auto, dirty)} canUndo={auto.undo !== null && !auto.sending} onRetry={() => void commit(true)} onUndo={undo} />}
+      {!readOnly && <SheetSaveBar state={sheetSaveState(auto, dirty)} canUndo={auto.undo !== null} onRetry={() => void commit(true)} onUndo={() => void undo()} />}
     </form>
     {panels(true)}
     <ClosurePanel ctx={ctx} project={project} />

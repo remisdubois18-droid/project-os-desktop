@@ -14,13 +14,25 @@ export interface SheetValues {
 
 export const sheetValues = (p: Project): SheetValues => ({ name: p.name, code: p.code ?? '', description: p.description, fields: p.fields });
 
-/** `base` : fiche d'où part la saisie ; `sent` : valeurs que la personne vient d'enregistrer. `clash` : champs changés des deux côtés, à des valeurs différentes. */
-export function rebaseSheet(mine: SheetValues, base: SheetValues, now: SheetValues, sent: SheetValues | null): { values: SheetValues; clash: string[] } {
+/** Enregistrement confirmé : la saisie partie (`typed`), et ce que le service en a gardé (`saved`), par exemple sans espace au bout. */
+export interface SheetDone {
+  typed: SheetValues;
+  saved: SheetValues;
+}
+
+/**
+ * `base` : fiche d'où part la saisie ; `done` : enregistrement confirmé depuis. `clash` : champs changés ailleurs et ici, à des valeurs différentes ;
+ * jamais ce que cet écran vient d'enregistrer lui-même. `held` : champ où l'on écrit encore, qui garde l'espace au bout que le service a retirée.
+ */
+export function rebaseSheet(mine: SheetValues, base: SheetValues, now: SheetValues, done: SheetDone | null, held: string | null = null): { values: SheetValues; clash: string[] } {
   const clash: string[] = [];
+  const from = done?.typed ?? base;
+  const seen = done?.saved ?? base;
   const pick = <T extends FieldValue | undefined>(key: string, of: (v: SheetValues) => T): T => {
-    const [m, b, n] = [of(mine), of(base), of(now)];
-    if (!fieldDiffers(b, m) || (sent && !fieldDiffers(of(sent), m)) || !fieldDiffers(n, m)) return n;
-    if (fieldDiffers(b, n)) clash.push(key);
+    const [m, n] = [of(mine), of(now)];
+    if (!fieldDiffers(n, m) || (key === held && typeof m === 'string' && m.trim() === n)) return m;
+    if (!fieldDiffers(of(from), m)) return n;
+    if (fieldDiffers(of(seen), n)) clash.push(key);
     return m;
   };
   const fields: Record<string, FieldValue> = {};
