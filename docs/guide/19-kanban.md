@@ -1513,6 +1513,7 @@ Choisissez ensuite une période : 30, 90 ou 180 jours.
 | **De la création à la fin** | Le temps mis par une carte sur deux, puis par huit cartes sur dix |
 | **Du début du travail à la fin** | Le même temps, sans l’attente avant de commencer |
 | **Cartes qui n’avancent plus** | Dix cartes au plus, à faire ou en cours, au même statut depuis sept jours ou plus. Un clic ouvre la carte |
+| **Cartes créées et terminées par mois** | Ce qui entre et ce qui sort, sur douze mois au plus, quelle que soit la période choisie |
 | **Cartes à faire, en cours et terminées, au fil des jours** | La courbe du travail restant et du travail fait |
 | **Temps moyen passé dans chaque statut** | Le statut où les cartes attendent le plus |
 
