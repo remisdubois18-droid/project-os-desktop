@@ -10,6 +10,8 @@
 import { Avatar } from '../../components/Avatar';
 import { Sign } from '../../components/icons';
 import { MenuButton, type MenuEntry } from '../../components/Menu';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
+import { useRowMenu, type RowMenu } from '../../components/RowMenu';
 import { MoreHelp } from '../../components/MoreHelp';
 import { OtherActions } from '../../components/OtherActions';
 import { useMemo, useState, type FormEvent } from 'react';
@@ -20,6 +22,7 @@ import { capacityText, PersonCapacityEditor } from '../../components/PersonCapac
 import { FillProfileDialog } from '../../components/FillProfile';
 import { FILL, fillLabel, PROFILE_BADGE, PROFILE_CHECK } from '../../components/profile-text';
 import { skillKey, skillsIn } from '../../../core/people/profiles';
+import type { SortColumns } from '../../../core/domain/table-sort';
 import { directoryOf, mergeProposals, PERSON_NAME_MAX, type MergeProposal } from '../../../core/people';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -50,6 +53,15 @@ import './people.css';
 /** En dessous, la liste se lit d'un coup d'œil : pas de recherche. */
 const SEARCH_FROM = 5;
 
+/** « Capacité » : deux unités ou deux périodes ne se comparent pas, elles se suivent. */
+function personSorts(capacities: readonly PersonCapacity[]): SortColumns<PersonRecord> {
+  return {
+    name: { value: (p) => p.name },
+    skills: { value: (p) => p.skills?.join(', ') },
+    capacity: { value: (p) => capacities.filter((c) => c.personId === p.id).flatMap((c) => [`${c.unit} ${c.period}`, c.capacity]).slice(0, 2), first: -1 },
+  };
+}
+
 function PersonRow({
   p,
   busy,
@@ -57,7 +69,9 @@ function PersonRow({
   capacities,
   member,
   knownMe,
+  menu,
 }: {
+  menu: RowMenu;
   p: PersonRecord;
   /** Fiche d'un membre de l'équipe : elle reste dans la liste, et « moi » ne se choisit pas. `rename` : un administrateur la renomme. */
   member: { rename: boolean } | null;
@@ -111,8 +125,14 @@ function PersonRow({
     { key: 'tout', label: 'Tout ce qui la concerne', testId: 'people-tout', ...wait, onSelect: () => setEverything(true) },
     ...(member ? [] : [{ key: 'retirer', label: 'Retirer de la liste…', testId: 'people-retirer', separatorBefore: true, ...wait, onSelect: () => void remove() }]),
   ];
+  // Clic droit (D-1541) : les boutons de la ligne, puis les gestes de son menu.
+  const rowEntries: MenuEntry[] = [
+    ...(p.profile ? [{ key: 'confier', label: FILL, ...wait, onSelect: () => setFilling(true) }] : []),
+    ...((!member || member.rename) && renaming === null ? [{ key: 'renommer', label: 'Renommer', ...wait, onSelect: () => setRenaming(p.name) }] : []),
+    ...entries,
+  ];
   return (
-    <tr data-person={p.name} data-person-me={p.me ? 'oui' : undefined}>
+    <tr data-person={p.name} data-person-me={p.me ? 'oui' : undefined} onContextMenu={menu.on(p.name, () => rowEntries)}>
       <th scope="row">
         {renaming === null ? (
           <span className="people-who">
@@ -290,6 +310,9 @@ export function PeopleList() {
   // Un nom, une autre écriture ou une compétence ; ni casse ni accents.
   const wanted = skillKey(search);
   const shown = wanted === '' ? people : people.filter((p) => [p.name, ...p.aliases.map((a) => a.name), ...(p.skills ?? [])].some((x) => skillKey(x).includes(wanted)));
+  const columns = useMemo(() => personSorts(caps.data ?? []), [caps.data]);
+  const sort = useTableSort('people', shown, columns);
+  const menu = useRowMenu();
   const known = useMemo(() => people.map((p) => p.name), [people]);
   const proposals: MergeProposal[] = useMemo(
     // RES-PERS2 : `directoryOf`, seule fabrique de la liste lue par un calcul — les paires refusées ne sont plus proposées.
@@ -372,21 +395,23 @@ export function PeopleList() {
             ) : shown.length === 0 ? (
               <p className="muted" role="status">Personne dans la liste ne correspond à cette recherche.</p>
             ) : (
+              <>
+              {menu.menu}
               <div className="table-wrap">
                 <table aria-label="Personnes" className="table">
                   <thead>
                     <tr>
-                      <th scope="col">Personne</th>
-                      <th scope="col">Compétences</th>
+                      <SortTh by={sort} id="name">Personne</SortTh>
+                      <SortTh by={sort} id="skills">Compétences</SortTh>
                       <th scope="col">Autres façons d’écrire le nom</th>
-                      <th scope="col">Capacité (tous les projets)</th>
+                      <SortTh by={sort} id="capacity">Capacité (tous les projets)</SortTh>
                       <th scope="col">
                         <span className="sr-only">Modifier</span>
                       </th>
                     </tr>
                   </thead>
                   <tbody>
-                    {shown.map((p) => (
+                    {sort.rows.map((p) => (
                       <PersonRow
                         key={p.id}
                         p={p}
@@ -394,12 +419,14 @@ export function PeopleList() {
                         knownMe={team?.kind === 'active' && team.members.some((m) => m.me && m.personId !== null)}
                         busy={busy}
                         run={run}
+                        menu={menu}
                         capacities={caps.data ? caps.data.filter((c) => c.personId === p.id) : null}
                       />
                     ))}
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </section>
           <section aria-label="Fusionner deux écritures d’une même personne" data-people="fusions">

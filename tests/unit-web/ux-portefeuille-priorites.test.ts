@@ -90,12 +90,12 @@ describe('synthèse « Priorités par projet » en premier', () => {
   it('cinq colonnes de synthèse ; détails (méthode, phase, décisions, risques, budget, dépendances, activité) dans un repli', () => {
     const html = render(overview([row('Alpha'), row('Beta')]));
     const table = html.slice(html.indexOf('data-portfolio="priorites"'));
-    for (const h of ['Projet', 'Avancement', 'En retard', 'Blocages', 'Prochain jalon']) expect(table).toMatch(new RegExp(`<th scope="col"[^>]*>${h}</th>`));
+    for (const h of ['Projet', 'Avancement', 'En retard', 'Blocages', 'Prochain jalon']) expect(table).toMatch(new RegExp(`<th scope="col"[^>]*><button[^>]*>${h}</button>`));
     // Le tableau détaillé reste, replié à la demande (« ou » du cahier : second niveau dans un repli ouvert).
     const titres = [...html.matchAll(/<summary>(.*?)<\/summary>/g)].map((m) => withoutTags(m[1]!));
     expect(titres).toContain('Détails par projet — météo et date du dernier point, méthode, étape, décisions, risques, budget, dépendances, activité');
     expect(html).toContain('data-portfolio="projets"');
-    for (const h of ['Méthode', 'Étape', 'Décisions à prendre', 'Risques', 'Budget', 'Dernière activité']) expect(html).toContain(`<th scope="col">${h}</th>`);
+    for (const h of ['Méthode', 'Étape', 'Décisions à prendre', 'Risques', 'Budget', 'Dernière activité']) expect(html).toMatch(new RegExp(`<th scope="col"[^>]*><button[^>]*>${h}</button>`));
     // La synthèse précède les détails dans le rendu.
     expect(html.indexOf('data-portfolio="priorites"')).toBeLessThan(html.indexOf('data-portfolio="projets"'));
   });

@@ -2,14 +2,17 @@
  * Vue « Mises en production » du Portefeuille (D-1062 à D-1064 ; UC-21) : ce qui part bientôt dans tous les projets, ce qui se gêne, et les
  * périodes où l'on ne met rien en production. Tout se signale, rien n'est interdit : la date se change dans la fiche, par une personne.
  */
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { PortfolioFreeze, PortfolioRelease, PortfolioReleases, ReleaseType } from '../../../../core/contracts/api/portfolio-releases';
+import type { SortColumns } from '../../../../core/domain/table-sort';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { askConfirm } from '../../../components/confirm-dialog';
 import { Sign } from '../../../components/icons';
 import { OtherActions } from '../../../components/OtherActions';
 import { MoreButton, useSlices } from '../../../components/slices';
+import { SortTh, useTableSort } from '../../../components/table-sort/TableSort';
+import { useRowMenu } from '../../../components/RowMenu';
 import { plural } from '../../../components/text';
 import { Button, ErrorBanner, Spinner } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
@@ -32,30 +35,52 @@ export function releaseWarnings(r: PortfolioRelease, d: Pick<PortfolioReleases, 
   ];
 }
 
+const releaseSorts = (d: PortfolioReleases): SortColumns<PortfolioRelease> => ({
+  when: { value: (r) => [r.start, r.from ?? '', r.end] },
+  title: { value: (r) => r.title },
+  project: { value: (r) => r.projectName },
+  // Une ligne sans rien à signaler reste à la fin.
+  warnings: { value: (r) => releaseWarnings(r, d).length || null, first: -1 },
+});
+
 function ReleaseTable({ data }: { data: PortfolioReleases }) {
   const nav = useNavigation();
   const slices = useSlices();
   const limit = slices.limitOf('releases');
-  const shown = data.releases.slice(0, limit);
+  const columns = useMemo(() => releaseSorts(data), [data]);
+  const sort = useTableSort('releases', data.releases, columns);
+  const menu = useRowMenu();
+  const shown = sort.rows.slice(0, limit);
+  const open = (r: PortfolioRelease) => nav.navigate({ kind: 'project', projectId: r.projectId, itemId: r.itemId });
   return (
+      <>
+      {menu.menu}
       <div className="table-wrap">
         <table className="table" aria-label="Mises en production à venir">
           <thead>
             <tr>
-              <th scope="col">Quand</th>
-              <th scope="col">Mise en production</th>
-              <th scope="col">Projet</th>
-              <th scope="col">À regarder</th>
+              <SortTh by={sort} id="when">Quand</SortTh>
+              <SortTh by={sort} id="title">Mise en production</SortTh>
+              <SortTh by={sort} id="project">Projet</SortTh>
+              <SortTh by={sort} id="warnings">À regarder</SortTh>
             </tr>
           </thead>
           <tbody>
             {shown.map((r) => {
               const warnings = releaseWarnings(r, data);
               return (
-                <tr key={r.itemId} data-mise-en-production={r.ref}>
+                <tr
+                  key={r.itemId}
+                  data-mise-en-production={r.ref}
+                  onContextMenu={menu.on(r.ref, (copyLink) => [
+                    { key: 'open', label: 'Ouvrir la fiche', onSelect: () => open(r) },
+                    ...(copyLink ? [{ key: 'link', label: 'Copier le lien', onSelect: () => copyLink(r.projectId, r.itemId, r.ref) }] : []),
+                    { key: 'project', label: 'Ouvrir le projet', onSelect: () => nav.navigate({ kind: 'project', projectId: r.projectId }) },
+                  ])}
+                >
                   <td className="release-when">{releaseWhen(r)}</td>
                   <th scope="row">
-                    <button type="button" className="link-button" onClick={() => nav.navigate({ kind: 'project', projectId: r.projectId, itemId: r.itemId })}>
+                    <button type="button" className="link-button" onClick={() => open(r)}>
                       {r.title}
                     </button>
                     <span className="demand-from">{`${r.ref} · ${r.typeLabel}`}</span>
@@ -89,6 +114,7 @@ function ReleaseTable({ data }: { data: PortfolioReleases }) {
           </tbody>
         </table>
       </div>
+      </>
   );
 }
 
