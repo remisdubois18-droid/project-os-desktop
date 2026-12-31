@@ -8,7 +8,7 @@
   @media (min-width: 1200px) and (min-height: 700px) and (forced-colors: none) {
     .layout:not(.nav-hidden) .sidebar > :is(.sidebar-project, .sidebar-nav:not(.sidebar-bottom)) {
       scroll-padding-block: 40px 28px;
-      mask-image: linear-gradient(to bottom, #000 calc(100% - var(--menu-fade)), transparent);
+      mask-image: linear-gradient(to bottom, var(--text) calc(100% - var(--menu-fade)), transparent);
       /* Propriétés séparées : réunies en une, la construction y rangerait `scroll()`, que le navigateur refuse à cette place. */
       animation-name: menu-fade;
       animation-timing-function: linear;
