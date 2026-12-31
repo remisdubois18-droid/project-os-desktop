@@ -2,7 +2,7 @@
  * Où s'exécute un modèle joint à une adresse de ce poste (D-1485) : demandé à Ollama au test et avant chaque envoi. Les autres
  * logiciels ne le disent pas : ils gardent la règle de l'adresse et du nom (`core/providers/endpoint.ts`).
  */
-import { AssistantError, endpointOf, isLoopbackHost, isOllama, modelPlace, ollamaModelRequest, ollamaVersionRequest, placeName, type HttpRequestSpec } from '../../../core/providers';
+import { AssistantError, endpointOf, isLoopbackHost, isOllama, lacksModel, modelPlace, ollamaModelRequest, ollamaVersionRequest, originOf, placeName, runsElsewhere, type HttpRequestSpec } from '../../../core/providers';
 import type { ProviderOptions } from '../../../core/contracts/api/providers';
 import type { WorkspaceSession } from '../../workspace/session';
 import { parseJson } from '../../util/json';
@@ -19,13 +19,13 @@ interface Asking {
 
 const ask = (spec: HttpRequestSpec, a: Asking) => sendHttp(spec, a.timeoutMs, undefined, a.signal);
 
-/** Vrai pour un logiciel qui répond comme Ollama. Une réponse étrange n'en est pas une ; une panne remonte, l'envoi l'aurait eue aussi. */
+/** Vrai pour un logiciel qui répond comme Ollama. Une réponse étrange n'en est pas une, ni une liaison coupée : certains logiciels coupent sur une adresse inconnue. */
 async function speaksOllama(baseUrl: string, a: Asking): Promise<boolean> {
   try {
     const res = await ask(ollamaVersionRequest(baseUrl, a.authorization), a);
     return isOllama(res.status, res.text);
   } catch (e) {
-    if (e instanceof AssistantError && e.kind === 'too_large') return false;
+    if (e instanceof AssistantError && (e.kind === 'too_large' || e.kind === 'network')) return false;
     throw e;
   }
 }
@@ -38,9 +38,13 @@ export async function newPlaceOf(r: Pick<ConfigRow, 'base_url' | 'model'>, o: Pr
   if (!r.base_url || !r.model || !isLoopbackHost(new URL(r.base_url).hostname)) return undefined;
   if (!(await speaksOllama(r.base_url, a))) return undefined;
   const res = await ask(ollamaModelRequest(r.base_url, r.model, a.authorization), a);
+  // Un logiciel qui imite Ollama sans connaître cette demande ne dit rien du lieu.
+  if (res.status === 404 && !lacksModel(res.text)) return undefined;
   if (res.status === 404) throw new AssistantError('bad_request', `Ollama ne connaît pas le modèle « ${r.model} » : vérifiez son nom, ou téléchargez-le. Rien n’a été envoyé.`);
   const place = modelPlace(res.status, res.text);
   if (!place) throw new AssistantError('invalid_response', `Ollama ne dit pas où s’exécute le modèle « ${r.model} » : rien n’a été envoyé. Mettez Ollama à jour, puis recommencez.`);
+  // Le nom « cloud » suffit à traiter un modèle comme en ligne : la fiche n'y change rien.
+  if (place.host === null && runsElsewhere(r.model) && !o.runsAt) return undefined;
   return place.host === (endpointOf(r, o).relayed ?? null) ? undefined : place.host;
 }
 
@@ -72,4 +76,15 @@ export async function assertOnStation(s: WorkspaceSession, r: ConfigRow, o: Prov
   if (!host) return;
   keepPlace(s, r.id, host, record);
   throw new AssistantError('bad_request', `Le modèle « ${r.model} » s’exécute hors de ce poste (${placeName(host)}) : rien n’a été envoyé. La connexion est désactivée. Testez-la puis redonnez votre accord, ou choisissez un modèle téléchargé.`);
+}
+
+export const CONNECTION_MOVED = 'La connexion a été modifiée, désactivée, ou son modèle a quitté ce poste avant l’envoi : rien n’a été envoyé.';
+
+/**
+ * À appeler sans attente juste avant chaque départ (D-1485) : la connexion est encore en marche, à la même adresse, et un texte préparé
+ * pour ce poste, donc non masqué, n'en sort pas. Demander le lieu du modèle a pris du temps : tout a pu changer.
+ */
+export function assertStillThere(now: ConfigRow, was: { model: string; sendsOutside: boolean }, url: string): void {
+  const place = endpointOf(now, parseJson<ProviderOptions>(now.options, {}));
+  if (now.enabled !== 1 || now.archived_at || now.model !== was.model || originOf(now.base_url) !== originOf(url) || (!was.sendsOutside && !place.loopback)) throw new AssistantError('bad_request', CONNECTION_MOVED);
 }

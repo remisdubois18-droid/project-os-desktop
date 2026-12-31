@@ -388,6 +388,28 @@ describe('avis automatiques (D-1350)', () => {
     expect(await app.call('connectors.healthSeen', { family: 'channel', id: c.id })).toEqual({ seen: false });
   });
 
+  it.each([
+    ['arrêt des avis', (id: string) => app.call('connectors.channelAutoStop', { id })],
+    ['autre adresse', (id: string) => app.call('connectors.channelSetAddress', { id, address: sim.address('slack') })],
+    ['geste annulé ou élément supprimé', async (_: string, item: string) => app.call('items.delete', { id: item, rev: (await app.call('items.get', { id: item })).rev })],
+    ['adresse refusée ensuite', async () => void (sim.next = { status: 404 })],
+  ] as [string, (id: string, item: string) => Promise<unknown>][])('un essai peut-être publié puis abandonné est compté : %s', async (_, end) => {
+    const c = await channel();
+    await start(c.id);
+    const item = await create('Première');
+    sim.next = { status: 503 };
+    await settle();
+    sim.next = null;
+    expect(await auto(c.id)).toMatchObject({ waiting: 1, unsure: 0 });
+    await end(c.id, item.id);
+    later(Math.max(...AUTO_TIMES.retryMs));
+    await runDue();
+    const after = (await auto(c.id))!;
+    expect(after).toMatchObject({ waiting: 0, unsure: 1, problem: null });
+    // Rien n'affirme que cet élément n'a pas été annoncé.
+    expect(after.stopped ?? '').not.toContain('n’a pas été annoncé');
+  });
+
   it('un outil injoignable longtemps ne mange pas les essais permis après un 503', async () => {
     const c = await channel();
     await start(c.id);

@@ -61,6 +61,42 @@ describe('nom seul dans une question (D-1487)', () => {
     expect(ask('Et Léo ? Et Vauquelin ?', { people: [['Léopoldine Vauquelin', 'Léo', 'Vauquelin'], ['Oscar Lemaitre']] })).toMatchObject({ asked: 'Et Personne 1 ? Et Personne 1 ?', said: [] });
   });
 
+  it.each([
+    ['un autre prénom', 'Combien Paul Vauquelin a-t-il d’actions ?', 'Paul Vauquelin', 'Combien Paul Personne 3 a-t-il'],
+    ['un autre nom', 'Que fait Léopoldine Durand ?', 'Léopoldine Durand', 'Que fait Personne 3 Durand ?'],
+    ['une autre initiale', 'Que fait P. Vauquelin ?', 'P. Vauquelin', 'Que fait P. Personne 3 ?'],
+    ['un nom composé', 'Que fait Vauquelin-Durand ?', 'Vauquelin Durand', 'Que fait Personne 3-Durand ?'],
+    ['un nom en capitales', 'Que fait DURAND Léopoldine ?', 'DURAND Léopoldine', 'Que fait DURAND Personne 3 ?'],
+    ['un prénom après le nom', 'Et Mme Vauquelin (Sophie) ?', 'Vauquelin Sophie', 'Et Mme Personne 3 (Sophie) ?'],
+  ])('%s : ce n’est pas la personne connue, et c’est dit', (_, question, written, asked) => {
+    const r = ask(question);
+    expect(r.asked).toContain(asked);
+    expect(r.said).toEqual([{ written, why: 'other' }]);
+    expect(unclearNotices(r.said)[0]).toContain(`« ${written} » ne correspond à aucune personne connue`);
+  });
+
+  it.each(['Combien Vauquelin a-t-elle d’actions ?', 'Appeler Léopoldine ?', 'Que fait L. Vauquelin ?', 'Et Mme Vauquelin ?', 'Relance Vauquelin lundi.', 'Que fait Vauquelin Lundi ?', 'Est-ce qu’Oscar suit Vauquelin ?'])('« %s » : la personne connue', (question) => {
+    const r = ask(question);
+    expect(r.asked).toMatch(/Personne [12]/);
+    expect(r.asked).not.toContain('Personne 3');
+    expect(r.said).toEqual([]);
+  });
+
+  it('un homonyme dans les données n’est jamais dit être la même personne', () => {
+    const r = ask('Que fait Vauquelin ?', {}, `${DATA}\n[A-3] Voir avec Paul Vauquelin`);
+    expect(r.asked).toBe('Que fait Personne 1 ?');
+    expect(r.said).toEqual([{ written: 'Vauquelin', why: 'data' }]);
+  });
+
+  it('dans les échanges rappelés : la même étiquette, sans rien redire', () => {
+    const head = `${DATA}\n`;
+    const past = 'Combien Léopoldine a-t-elle d’actions ? Et léopoldine ? Et Paul Vauquelin ?';
+    const text = `${head}${past}\nQuestion : Lesquelles ?`;
+    const mask = maskText(text, { people: PEOPLE, amounts: [] }, { question: text.length - 'Lesquelles ?'.length, recalled: [head.length, head.length + past.length] });
+    expect(mask.text).toContain('Combien Personne 1 a-t-elle d’actions ? Et Personne 3 ? Et Paul Personne 4 ?');
+    expect(mask.unclear).toEqual([]);
+  });
+
   it('sans majuscule, ou trop court : rien n’est relié, et c’est dit ; un mot ordinaire ne dit rien', () => {
     expect(ask('combien léopoldine a d’actions ?')).toMatchObject({ asked: 'combien Personne 3 a d’actions ?', said: [{ written: 'léopoldine', why: 'lower' }] });
     const people = [...PEOPLE, ['Léa Roy']];

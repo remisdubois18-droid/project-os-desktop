@@ -390,16 +390,18 @@ export class AskService {
     };
 
     // Relecture juste avant l'envoi (T15, relance 1) : le réglage a été lu au début de la préparation, puis le contexte a
-    // attendu des lectures. Connexion, accord général, réglage et accord par classe sont relus ici, sans aucune attente
-    // jusqu'à l'appel du registre : un réglage qui n'est plus celui du contexte (classe décochée, ou cochée en plus), ou
-    // un accord qui ne le couvre plus, et rien ne part.
-    if (usesClasses(p.assistant)) {
+    // attendu des lectures. Connexion, accord général, réglage et accord par classe sont relus ici, puis sans aucune attente
+    // au départ (le lieu du modèle vient d'être demandé, D-1485) : un réglage qui n'est plus celui du contexte (classe décochée,
+    // ou cochée en plus), ou un accord qui ne le couvre plus, et rien ne part.
+    const assertAgreed = () => {
+      if (!usesClasses(p.assistant)) return;
       const fresh = this.ledger.connection(conn.configId);
       checkConsent(fresh.consent, { assistant: p.assistant, task: p.task });
       const sentClasses = context.classes ?? [];
       if (!this.ledger.unchanged(conn) || !sameClasses(classesFor(p.assistant, this.dataClasses.setting().classes), sentClasses)) throw new PosError('CONFLICT', CHANGED_SINCE_PREVIEW);
       this.dataClasses.check(accordTarget(fresh), sentClasses);
-    }
+    };
+    assertAgreed();
 
     // Interdiction posée ou mot ajouté pendant la préparation (D-1010, D-1012) : relus sans attente avant l'envoi.
     if (conn.sendsOutside) {
@@ -416,7 +418,14 @@ export class AskService {
     const arriving = context.sendGuard ? null : new PartialReply();
     if (arriving) this.#arriving.set(conn.configId, { prepared, asked: p, reply: arriving });
     try {
-      reply = await this.ledger.send(conn, built.spec, signal, conn.sendsOutside ? () => assertRulesUnchanged(this.session, prepared.rules) : undefined, arriving ? (chunk) => arriving.push(chunk) : undefined);
+      reply = await this.ledger.send(conn, built.spec, signal, () => {
+        try {
+          assertAgreed();
+        } catch (e) {
+          throw new AssistantError('bad_request', errorMessages(e).join(' '));
+        }
+        if (conn.sendsOutside) assertRulesUnchanged(this.session, prepared.rules);
+      }, arriving ? (chunk) => arriving.push(chunk) : undefined);
     } catch (e) {
       // Une erreur que le registre ne classe pas : seul un texte fixe est gardé (jamais son message).
       return fail(e instanceof AssistantError ? e : new AssistantError('network', errorMessages(e).join(' '), null, keptFailureText(e)));
