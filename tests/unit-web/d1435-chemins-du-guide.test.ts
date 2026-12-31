@@ -1,4 +1,7 @@
-/** D-1435 : chaque chemin donné par le guide ou par l'Aide se suit dans le menu de départ. Le menu vient de l'application, jamais recopié. */
+/**
+ * D-1435 : chaque chemin donné par le guide ou par l'Aide se suit dans le menu de départ. Le menu vient de l'application, jamais recopié.
+ * D-1519 : une rubrique repliée sous « Voir … de plus » et un cadre replié sous « Autres réglages du projet » disent où cliquer.
+ */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -9,13 +12,25 @@ import { METHOD_LIBRARY } from '../../src/core/methods/library';
 import { HOW_TO } from '../../src/core/ui/how-to';
 import { SPACES, spaceMenu, TWIN_ENTRIES } from '../../src/core/ui/spaces';
 import { projectNavGroups } from '../../src/renderer/features/projects/projectNavAdapter';
-import { projectTabs, workspaceSections } from '../../src/renderer/features/registry';
+import { AI_RULES_TITLE } from '../../src/renderer/features/providers/ProjectAiRulesCard';
+import { CARD_TITLE } from '../../src/renderer/features/projectfolder/texts';
+import { DELETE_SECTION_TITLE } from '../../src/renderer/features/projects/project-trash-model';
+import { projectSheetPanels, projectTabs, workspaceSections } from '../../src/renderer/features/registry';
 import { SHELL_ENTRIES } from '../../src/renderer/shell/menu/model';
-import { ecartsDeChemin, phrasesDuGuide, type MenuDeDepart } from '../helpers/chemins-du-guide';
+import { ecartsDeChemin, phrasesDuGuide, replisTus, type EndroitsReplies, type MenuDeDepart } from '../helpers/chemins-du-guide';
 
 const DOCS = join(__dirname, '../../docs');
 
-function menuDeDepart(): MenuDeDepart {
+/** Cadres d'un module dans la Fiche projet : leur titre, puis les boutons que le guide cite sans lui. L'encart d'équipe reste hors du repli. */
+const CADRES: Readonly<Record<string, readonly string[]>> = {
+  team: [],
+  'project-folder': [CARD_TITLE],
+  'provider-project-rules': [AI_RULES_TITLE],
+  'project-template-keep': ['Modèle de projet', 'Garder comme modèle…'],
+  'backup-dossier-shortcut': ['Archive du projet'],
+};
+
+function menuDeDepart(): MenuDeDepart & { replis: EndroitsReplies } {
   const entrees = [...SHELL_ENTRIES.map(({ key, label }) => ({ key, label })), ...workspaceSections().map(({ key, label }) => ({ key, label }))];
   const nom = new Map(entrees.map((e) => [e.key, e.label]));
   const parties = new Map(
@@ -31,13 +46,21 @@ function menuDeDepart(): MenuDeDepart {
   const dernieres = new Map<string, MethodDefinition>();
   for (const d of [...BUILTIN_METHODS, ...METHOD_LIBRARY.map((m) => m.definition)]) if (compareSemver(d.version, dernieres.get(d.key)?.version ?? '0.0.0') > 0) dernieres.set(d.key, d);
   const volets = new Map<string, Set<string>>();
+  const repliees = new Set<string>();
   for (const def of dernieres.values())
     for (const g of projectNavGroups({ def, items: [], moduleTabs: projectTabs(), baselines: true, proposals: true, copy: false, merged: true })) {
       const rubriques = volets.get(g.label) ?? new Set<string>();
-      for (const t of g.tabs) rubriques.add(t.label);
+      for (const t of g.tabs) {
+        rubriques.add(t.label);
+        // Une liste de la méthode ne se replie que vide ; la corbeille du projet a aussi son bouton, sous le menu.
+        if (t.rare && !t.key.startsWith('view:') && t.key !== 'tab:trash') repliees.add(t.label);
+      }
       volets.set(g.label, rubriques);
     }
-  return { parties, affichages, volets };
+  const ailleurs = new Set([...entrees.map((e) => e.label), ...[...affichages.values()].flat()]);
+  const homonymes = new Set([...repliees].filter((r) => ailleurs.has(r)));
+  const cadres = new Set(['Version de la méthode', DELETE_SECTION_TITLE, 'Supprimer le projet…', ...Object.values(CADRES).flat()]);
+  return { parties, affichages, volets, replis: { rubriques: repliees, homonymes, cadres } };
 }
 const MENU = menuDeDepart();
 /** Les fiches de l'Aide écrivent les noms entre guillemets, et parfois la partie sans rien : « Dans Paramètres, « Apparence » ». */
@@ -85,7 +108,33 @@ describe('lecture d’un chemin', () => {
   });
 });
 
+describe('ce qui est replié', () => {
+  it('les endroits repliés sont ceux de l’application', () => {
+    expect([...MENU.replis.rubriques]).toEqual(expect.arrayContaining(['Dépendances', 'Charge', 'Schémas', 'Imports', 'Historique', 'Sondages']));
+    expect(MENU.replis.rubriques.has('Kanban')).toBe(false);
+    // Un cadre nouveau de la Fiche projet se range ici, avec le nom que le guide lui donne.
+    expect(projectSheetPanels().map((p) => p.key).sort()).toEqual(Object.keys(CADRES).sort());
+  });
+  it.each([
+    ['Ouvrez le projet, volet **Planning**, rubrique **Dépendances**.', 1],
+    ['Ouvrez le volet **Planning**, rubrique **Dépendances** (au besoin, sous **Voir … de plus**).', 0],
+    ['Vous ne la voyez pas ? Cliquez sur **Voir … de plus**.\n\n1. Ouvrez la rubrique **Charge**.', 0],
+    ['Cliquez sur **Voir … de plus**.\n\n## Plus loin\n\n1. Ouvrez la rubrique **Charge**.', 1],
+    ['La rubrique **Charge** compte le travail qui reste.', 0],
+    ['Ouvrez **Connecteurs**.', 0],
+    ['Ouvrez la **Fiche projet**, carte **Dossier du projet**.', 1],
+    ['Ouvrez la **Fiche projet**, dépliez **Autres réglages du projet**, puis la carte **Dossier du projet**.', 0],
+    ['Dans la **Fiche projet**, à côté de « Aller à », cliquez sur **Version de la méthode**.', 0],
+  ])('%s', (texte, combien) => {
+    expect(replisTus(texte, MENU.replis)).toHaveLength(combien);
+  });
+});
+
 describe('le guide et l’Aide', () => {
+  it('D-1519 : une rubrique ou un cadre replié dit où cliquer', () => {
+    expect(PAGES.flatMap((f) => replisTus(readFileSync(join(DOCS, f), 'utf8'), MENU.replis).map((e) => `${f}:${e}`))).toEqual([]);
+    expect(HOW_TO.flatMap((h) => replisTus(h.steps.map((s) => `- ${enGras(s)}`).join('\n'), MENU.replis).map((e) => `${h.id} : ${e}`))).toEqual([]);
+  });
   it('chaque chemin du guide se suit dans le menu de départ', () => {
     let chemins = 0;
     const faux = PAGES.flatMap((f) =>

@@ -463,6 +463,11 @@ export const MODULE_ACTION_LABELS: Record<string, string> = {
   survey: 'Sondage',
   runsheet: 'Déroulé heure par heure',
   study: 'Étude du planning',
+  // D-1517 : le Journal montrait le code de ces quatre-là.
+  shared_thing: 'Matériel ou salle',
+  booking: 'Réservation',
+  project_template: 'Modèle de projet',
+  work_template: 'Modèle',
 };
 
 /**

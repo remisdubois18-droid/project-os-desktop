@@ -37,6 +37,13 @@ export const NATIVE_RUN_PROPS = { title: '<w:b/><w:sz w:val="32"/>', heading: '<
 /** Espacement de paragraphe de chaque genre ; absent pour un champ et un paragraphe. */
 export const NATIVE_SPACING = { title: { after: '240' }, heading: { before: '240', after: '120' } } as const;
 
+/**
+ * Niveau de plan du titre et des intertitres (D-1515) : c'est lui qui fait un vrai titre dans Word (volet de navigation, lecteur
+ * d'écran), sans feuille de styles. Écrit après l'espacement et l'alignement, avant la marque de paragraphe (ordre du format).
+ */
+export const NATIVE_OUTLINE = { title: '0', heading: '1' } as const;
+export const outlineProps = (kind: keyof typeof NATIVE_OUTLINE): string => `<w:outlineLvl w:val="${NATIVE_OUTLINE[kind]}"/>`;
+
 export const spacingProps = (s: { before?: string; after?: string }) => `<w:spacing${s.before ? ` w:before="${s.before}"` : ''}${s.after ? ` w:after="${s.after}"` : ''}/>`;
 
 /**
@@ -58,9 +65,9 @@ export function tableXml(columnCount: number, rows: readonly (readonly string[])
 function block(b: LibraryBlock): string {
   switch (b.kind) {
     case 'title':
-      return para(run(b.text, NATIVE_RUN_PROPS.title), spacingProps(NATIVE_SPACING.title));
+      return para(run(b.text, NATIVE_RUN_PROPS.title), spacingProps(NATIVE_SPACING.title) + outlineProps('title'));
     case 'heading':
-      return para(run(b.text, NATIVE_RUN_PROPS.heading), spacingProps(NATIVE_SPACING.heading));
+      return para(run(b.text, NATIVE_RUN_PROPS.heading), spacingProps(NATIVE_SPACING.heading) + outlineProps('heading'));
     case 'field':
       return para(run(`${b.label} : `, NATIVE_RUN_PROPS.label) + run(b.text, NATIVE_RUN_PROPS.plain));
     case 'text':
@@ -78,12 +85,19 @@ export function documentXmlOf(blocks: LibraryBlock[]): string {
   );
 }
 
-/** Parties minimales d'un paquet DOCX valide (sans `docProps` : aucune métadonnée d'auteur ni d'organisation). */
-export function minimalPackageParts(documentXml: string): { name: string; text: string }[] {
+const XML_HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+/** Styles du document réduits à sa langue (D-1515) : un lecteur d'écran lit le texte en français, l'aspect ne change pas. */
+const LANGUAGE_ONLY = `${XML_HEAD}<w:styles xmlns:w="${W_NS}"><w:docDefaults><w:rPrDefault><w:rPr><w:lang w:val="fr-FR"/></w:rPr></w:rPrDefault></w:docDefaults></w:styles>`;
+
+/**
+ * Parties minimales d'un paquet DOCX valide (sans `docProps` : aucune métadonnée d'auteur ni d'organisation). `styles` : styles du
+ * document, la langue seule par défaut.
+ */
+export function minimalPackageParts(documentXml: string, styles: string = LANGUAGE_ONLY): { name: string; text: string }[] {
   return [
     {
       name: '[Content_Types].xml',
-      text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/${MAIN_PART_NAME}" ContentType="${MAIN_CONTENT_TYPE}"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/></Types>`,
+      text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/${MAIN_PART_NAME}" ContentType="${MAIN_CONTENT_TYPE}"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`,
     },
     {
       name: '_rels/.rels',
@@ -92,13 +106,14 @@ export function minimalPackageParts(documentXml: string): { name: string; text: 
     { name: MAIN_PART_NAME, text: documentXml },
     {
       name: MAIN_RELS_NAME,
-      text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdReglages" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/></Relationships>`,
+      text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdReglages" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
     },
     // Sans ce réglage, Word prend le fichier pour un document de 2007 et l'ouvre en « Mode de compatibilité ».
     {
       name: 'word/settings.xml',
       text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:settings xmlns:w="${W_NS}"><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`,
     },
+    { name: 'word/styles.xml', text: styles },
   ];
 }
 
@@ -190,8 +205,8 @@ export function nativeSegmentsXml(segments: readonly NativeSegment[], rPr: strin
 }
 
 /** Propriétés d'un paragraphe : espacement éventuel, puis langue de la marque de paragraphe (ordre du schéma) ; rien si aucune. */
-const paragraphProps = (spacing: { before?: string; after?: string } | null, lang: NativeLang | undefined, jc?: string, style?: string) => {
-  const inner = `${style ? `<w:pStyle w:val="${style}"/>` : ''}${spacing ? spacingProps(spacing) : ''}${jc ? `<w:jc w:val="${jc}"/>` : ''}${lang?.mark ? `<w:rPr>${lang.mark}</w:rPr>` : ''}`;
+const paragraphProps = (spacing: { before?: string; after?: string } | null, lang: NativeLang | undefined, jc?: string, style?: string, outline?: keyof typeof NATIVE_OUTLINE) => {
+  const inner = `${style ? `<w:pStyle w:val="${style}"/>` : ''}${spacing ? spacingProps(spacing) : ''}${jc ? `<w:jc w:val="${jc}"/>` : ''}${outline ? outlineProps(outline) : ''}${lang?.mark ? `<w:rPr>${lang.mark}</w:rPr>` : ''}`;
   return inner ? `<w:pPr>${inner}</w:pPr>` : '';
 };
 
@@ -209,9 +224,9 @@ export function nativeBlockXml(b: NativeWriteBlock): string {
   const l = lang ?? '';
   switch (b.kind) {
     case 'title':
-      return `<w:p>${paragraphProps(NATIVE_SPACING.title, b.lang, b.jc, b.style)}${nativeSegmentsXml(b.segments, NATIVE_RUN_PROPS.title, lang)}</w:p>`;
+      return `<w:p>${paragraphProps(NATIVE_SPACING.title, b.lang, b.jc, b.style, 'title')}${nativeSegmentsXml(b.segments, NATIVE_RUN_PROPS.title, lang)}</w:p>`;
     case 'heading':
-      return `<w:p>${paragraphProps(NATIVE_SPACING.heading, b.lang, b.jc)}${nativeSegmentsXml(b.segments, NATIVE_RUN_PROPS.heading, lang)}</w:p>`;
+      return `<w:p>${paragraphProps(NATIVE_SPACING.heading, b.lang, b.jc, undefined, 'heading')}${nativeSegmentsXml(b.segments, NATIVE_RUN_PROPS.heading, lang)}</w:p>`;
     case 'field':
       return `<w:p>${paragraphProps(null, b.lang, b.jc)}${textRuns(`${b.label} : `, NATIVE_RUN_PROPS.label + l)}${b.segments.length ? nativeSegmentsXml(b.segments, NATIVE_RUN_PROPS.plain, lang) : textRuns('', l)}</w:p>`;
     case 'text':

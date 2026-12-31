@@ -48,9 +48,10 @@ test('fiche : précédente et suivante dans l’ordre de l’écran, puis à cô
     await suivante(page).click();
     await expect(titre(page)).toHaveValue('Commander les postes');
     await expect.poll(async () => (await api<{ title: string }>(page, 'items.get', { id: b.id })).title).toBe('Brancher tout le réseau');
-    // Fermer rend le clavier à la ligne d'où l'on est parti.
+    // Fermer rend le clavier à la ligne de la fiche affichée, pas à celle d'où l'on est parti (D-1518).
     await page.keyboard.press('Escape');
     await expect(fiche(page)).toHaveCount(0);
+    await expect(ligne('A-3').getByRole('button', { name: 'Commander les postes' })).toBeFocused();
   });
   await test.step('un commentaire commencé se demande une seule fois, comme avec « Fermer »', async () => {
     await ligne('A-2').getByRole('button', { name: 'Appeler le fournisseur' }).click();
@@ -80,6 +81,15 @@ test('fiche : précédente et suivante dans l’ordre de l’écran, puis à cô
     await expect(ligne('A-2')).not.toHaveAttribute('data-sheet-open', '');
     await expect(rang(page)).toContainText('Fiche 3 sur 3');
     await lisibleClairEtSombre(page, 'fiche à côté de la liste');
+    // Fiche suivante puis Échap : le clavier va à la ligne de la fiche affichée.
+    await precedente(page).click();
+    await expect(titre(page)).toHaveValue('Brancher tout le réseau');
+    await titre(page).focus();
+    await page.keyboard.press('Escape');
+    await expect(fiche(page)).toHaveCount(0);
+    await expect(ligne('A-1').getByRole('button', { name: 'Brancher tout le réseau' })).toBeFocused();
+    await ligne('A-3').getByRole('button', { name: 'Commander les postes' }).click();
+    await expect(titre(page)).toHaveValue('Commander les postes');
   });
   await test.step('modifier une case de la liste ne ferme pas la fiche ; Échap dans la liste non plus', async () => {
     await ligne('A-2').locator('[data-cell$=" echeance"]').click();

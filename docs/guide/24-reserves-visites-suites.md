@@ -12,7 +12,9 @@ Ce chapitre vous aide à faire lever chaque réserve, à écrire un compte rendu
 | Noter la météo, les effectifs et les livraisons du jour | « Journal de chantier » |
 | Être prévenu d’une fin de garantie après la clôture | « Garder des suites à la clôture » |
 
-**Avant de commencer.** La **Méthode par phases** a ces deux rubriques. **Travaux et aménagement** les a aussi, avec le **Journal de chantier**. La **Méthode simple** et les autres méthodes par type de projet ont **Suites du projet**. Dans un projet déjà commencé, cliquez sur **Ajouter une rubrique…**, sous son menu : voir le [chapitre 4](04-projets-vues.md#ajouter-une-rubrique). Pour les ajouter à une autre méthode :
+**Vous ne voyez pas la rubrique ?** Cliquez d’abord sur **Voir … de plus**, sous les rubriques du volet.
+
+**Avant de commencer.** La **Méthode par phases** a **Réserves et visites** et **Suites du projet**. **Travaux et aménagement** a en plus le **Journal de chantier**. La **Méthode simple** et les autres méthodes par type de projet ont **Suites du projet**. Dans un projet déjà commencé, cliquez sur **Ajouter une rubrique…**, sous son menu : voir le [chapitre 4](04-projets-vues.md#ajouter-une-rubrique). Pour les ajouter à une autre méthode :
 
 1. Dans le Studio, ouvrez votre méthode, puis **Réglages avancés** et l’onglet **Types d’éléments**.
 2. Dépliez **Ajouts prêts à l’emploi et réglages des modules**, puis **Réserves et visites**, **Journal de chantier** ou **Suites du projet**.
@@ -155,7 +157,7 @@ Les photos s’ajoutent ensuite dans la fiche de la journée : cliquez sur sa da
 ## Suites du projet
 
 Une **suite** est une chose à regarder après la fin du projet : une garantie, un contrat, une facture à payer, un résultat à mesurer. Ouvrez le volet
-**Fiche projet**, puis **Suites du projet**.
+**Fiche projet**, puis **Suites du projet** (au besoin, sous **Voir … de plus**).
 
 ### Garder des suites à la clôture
 
@@ -191,4 +193,5 @@ Dans un projet clôturé ou archivé, les suites sont la seule liste qui se modi
 
 ## Exporter
 
-**Exporter…** met chaque rubrique dans un fichier PDF ou Excel. Le fichier contient tout, même si l’écran est filtré.
+**Exporter…** met chaque rubrique dans un fichier PDF ou Excel. Le fichier contient tout, même si l’écran est filtré. Le journal de chantier fait
+exception : il suit le mois affiché. Videz **Un seul mois** pour avoir toutes les journées.

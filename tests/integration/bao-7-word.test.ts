@@ -47,7 +47,7 @@ describe('BAO-7 — rapport en Word', () => {
     expect(text).toContain(`• ${w.late.ref} — Relancer le fournisseur`);
     expect(text).toContain('Décision confidentielle');
     const names = ZipReader.open(r.written.path).entries.map((e) => e.name).sort();
-    expect(names).toEqual(['[Content_Types].xml', '_rels/.rels', 'word/_rels/document.xml.rels', 'word/document.xml', 'word/settings.xml']);
+    expect(names).toEqual(['[Content_Types].xml', '_rels/.rels', 'word/_rels/document.xml.rels', 'word/document.xml', 'word/settings.xml', 'word/styles.xml']);
   });
 
   it('copie du projet du texte fourni : c’est elle qui est rendue', async () => {

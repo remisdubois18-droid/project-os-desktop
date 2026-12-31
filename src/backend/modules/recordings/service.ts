@@ -492,7 +492,7 @@ export class RecordingService extends RecordingCapture {
     const refused = () =>
       new PosError(
         'VALIDATION',
-        'Aucun accord d’envoi valable pour cet enregistrement et ce moteur (accord absent, déjà utilisé ou expiré) : rien n’est envoyé. L’envoi se demande depuis la rubrique « Enregistrements » ou l’écran de la réunion, après l’aperçu et votre accord.',
+        'Aucun accord d’envoi valable pour cet enregistrement et ce moteur (accord absent, déjà utilisé ou expiré) : rien n’est envoyé. L’envoi se demande depuis l’écran de la réunion ou Portefeuille, Réunions, affichage « Enregistrements », après l’aperçu et votre accord.',
         { cause: 'accord d’envoi non valable' },
       );
     const tokenSha = tokenHash(p.consentToken, this.s.actor.id);

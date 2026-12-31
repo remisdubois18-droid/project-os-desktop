@@ -8,6 +8,9 @@ import { CreateMethodWizard, type CreatedMethod } from './CreateMethodWizard';
 
 const itemsText = (items: readonly WizardItem[]) => items.map((i) => `${i.label}${i.required ? ' (obligatoire)' : ''}`).join(', ');
 
+/** Un point porte d'office le nom « Validation : Étude » : le mot n'est pas répété devant lui (GA-32). */
+const pointText = (point: string) => (/^validation\s*:/i.test(point) ? point : `Validation : ${point}`);
+
 export function MethodProposalView({ answers }: { answers: WizardAnswers }) {
   const levels = wizardLevels(answers);
   const at = (items: readonly WizardItem[], step: number) => items.filter((i) => i.step === step);
@@ -25,7 +28,7 @@ export function MethodProposalView({ answers }: { answers: WizardAnswers }) {
             <li key={label}>
               <h4>{n + 1}. {label}</h4>
               <ul>
-                {point && <li>Validation : {point}</li>}
+                {point && <li>{pointText(point)}</li>}
                 {documents.length > 0 && <li>Documents : {itemsText(documents)}</li>}
                 {meetings.length > 0 && <li>Réunions : {itemsText(meetings)}</li>}
                 {!point && documents.length + meetings.length === 0 && <li className="muted">Rien de demandé</li>}

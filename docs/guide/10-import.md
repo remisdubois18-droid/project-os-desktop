@@ -5,7 +5,7 @@
 L’import reprend ce que vous suivez déjà ailleurs : un tableau Excel, un planning, l’export d’un autre outil, des documents.
 Vous vérifiez d’abord un aperçu : rien n’est enregistré avant votre accord. Un import peut ensuite s’annuler.
 
-- **Dans un projet** : volet **Documents**, rubrique **Imports**, bouton **Importer un fichier…**.
+- **Dans un projet** : volet **Documents**, rubrique **Imports** (au besoin sous **Voir … de plus**), bouton **Importer un fichier…**.
 - **Avec un nouveau projet** : **Paramètres**, groupe **Services branchés**, puis **Import**.
 
 ## Ce que vous pouvez importer
@@ -102,14 +102,15 @@ Avant d’importer, cochez la case qui confirme ces décisions. Votre confirmati
 
 Chaque import forme un lot, qui s’annule en entier.
 
-1. Ouvrez le volet **Documents**, rubrique **Imports** : chaque lot y figure avec sa date et son auteur.
+1. Ouvrez le volet **Documents**, rubrique **Imports**, au besoin sous **Voir … de plus**. Chaque lot y figure avec sa date et son auteur.
 2. Cliquez sur **Voir le détail** pour relire ce qui a été importé.
 3. Cliquez sur **Annuler ce lot…**, donnez le motif, puis cliquez sur **Annuler le lot**.
 
 Ce que fait l’annulation :
 
-- Les éléments créés vont dans **Éléments supprimés**, volet **Fiche projet**. Les liens créés sont retirés.
+- Les éléments créés vont dans **Éléments supprimés**, volet **Fiche projet**, au besoin sous **Voir … de plus**. Les liens créés sont retirés.
 - Les éléments mis à jour retrouvent leur titre, leurs champs, leur étape et leurs dates imposées.
+- Un avancement, une date imposée ou un lien que quelqu’un a changé depuis l’import reste tel quel.
 - Un projet créé par l’import reste. Vous pouvez le supprimer à part (voir le [chapitre 4](04-projets-vues.md)).
 
 L’annulation est refusée dans ces cas :
@@ -278,7 +279,7 @@ Gardez le même nom de fichier : chaque tâche est retrouvée, même renommée, 
 
 Vous reprenez d’un coup les fichiers d’un dossier de votre poste.
 
-1. Dans le volet **Documents**, rubrique **Imports**, cliquez sur **Importer des documents…**.
+1. Dans le volet **Documents**, rubrique **Imports** (au besoin sous **Voir … de plus**), cliquez sur **Importer des documents…**.
 2. Choisissez le **Dossier** avec **Parcourir…** : ses fichiers s’affichent. Si vous tapez son chemin, cliquez sur **Lister les fichiers**.
 3. Choisissez le **Type de document**, si la méthode en a plusieurs.
 4. Cochez les fichiers à reprendre. Chaque document prend le nom de son fichier : changez-le ensuite dans sa fiche, si besoin.

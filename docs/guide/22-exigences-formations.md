@@ -119,7 +119,7 @@ Ouvrez le volet **Réunions et communication** du projet, puis **Invités et pro
 | **Invités** | Chaque personne, son invitation et sa réponse |
 | **Accueil** | Les personnes attendues, à cocher quand elles arrivent |
 
-1. Cliquez sur **Ajouter : temps fort** pour chaque moment, avec sa date, son horaire (par exemple « 9 h à 10 h 30 ») et sa salle.
+1. Cliquez sur **+ Temps fort** pour chaque moment, avec sa date, son horaire (par exemple « 9 h à 10 h 30 ») et sa salle.
 2. Cliquez sur **Ajouter des invités…** et collez une liste, une personne par ligne : « Nom ; organisation ; courriel ». Le
    point-virgule sépare les trois. Seul le nom est obligatoire.
 3. Cliquez sur **Inviter…**. L’envoi se passe comme pour une convocation : un message par personne, un aperçu, votre accord.

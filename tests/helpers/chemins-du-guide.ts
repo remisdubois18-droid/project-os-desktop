@@ -119,3 +119,44 @@ export function ecartsDeChemin(phrase: string, menu: MenuDeDepart): { ecarts: st
   });
   return { ecarts, chemins };
 }
+
+/** Endroits d'un projet qui ne se voient qu'après un clic de plus (D-1519). */
+export interface EndroitsReplies {
+  /** Rubriques sous « Voir … de plus », au menu de départ (D-1185). */
+  rubriques: ReadonlySet<string>;
+  /** Celles d'entre elles dont le nom est aussi, ailleurs, celui d'une rubrique visible : « Ouvrez **Connecteurs** » peut parler de l'autre. */
+  homonymes: ReadonlySet<string>;
+  /** Cadres et boutons de la Fiche projet sous « Autres réglages du projet » (D-1188). */
+  cadres: ReadonlySet<string>;
+}
+
+const VOIR_PLUS = '**Voir … de plus**';
+/** Le repli lui-même, ou le lien « Aller à » du haut de la fiche, qui l'ouvre. */
+const VERS_LE_REPLI = /\*\*Autres réglages du projet\*\*|« Aller à »|\*\*Aller à\*\*/;
+
+/**
+ * Passages qui mènent à un endroit replié sans dire où cliquer. Le clic peut être dit une fois pour toute la partie, entre deux titres : la
+ * personne y arrive souvent par la recherche ou par un lien, sans avoir lu le chapitre 4. Citer une rubrique (« la rubrique **Charge** compte… »)
+ * n'est pas y mener.
+ */
+export function replisTus(texte: string, replis: EndroitsReplies): string[] {
+  const out: string[] = [];
+  let partie: { ligne: number; texte: string }[] = [];
+  const relire = () => {
+    const tout = partie.map((p) => p.texte).join('\n');
+    for (const { ligne, texte: t } of partie) {
+      const noms = nomsDe(t).noms;
+      const ouvre = ({ nom, avant }: Nom) => /[Oo]uvrez (?:la rubrique )?$/.test(avant) && !replis.homonymes.has(nom);
+      const dansUnVolet = /volets? \*\*/i.test(t);
+      if (!tout.includes(VOIR_PLUS)) for (const n of noms) if (replis.rubriques.has(n.nom) && (dansUnVolet || ouvre(n))) out.push(`${ligne} « ${n.nom} » est sous « Voir … de plus »`);
+      if (noms.some((n) => n.nom === 'Fiche projet') && !VERS_LE_REPLI.test(tout)) for (const n of noms) if (replis.cadres.has(n.nom)) out.push(`${ligne} « ${n.nom} » est sous « Autres réglages du projet »`);
+    }
+    partie = [];
+  };
+  for (const p of phrasesDuGuide(texte)) {
+    if (/^#{1,6} /.test(p.texte)) relire();
+    partie.push(p);
+  }
+  relire();
+  return out;
+}

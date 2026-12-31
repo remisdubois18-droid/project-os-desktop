@@ -39,15 +39,29 @@ export function SheetTools({ steps, placeable }: { steps: SheetSteps | null | un
   );
 }
 
+/** Lignes et cartes de cet élément, là où la page les montre. */
+const placesOf = (id: string, ref: string | undefined): string => `[data-project-panel] :is([data-item-id="${CSS.escape(id)}"]${ref ? `, [data-item-ref="${CSS.escape(ref)}"]` : ''})`;
+/** Ce qui ouvre la fiche dans une ligne ou une carte ; sert aussi au retour vers « Toutes les tâches ». */
+export const OPENERS = ':is(.kanban-card-open, .calendar-chip, .calendar-list button, .link-button)';
+
+/**
+ * Où rendre le clavier quand la fiche se ferme (D-1518). Après « Fiche suivante », il va à la ligne de la fiche affichée, pas à celle d'où l'on
+ * était parti. `null` : la fiche vient de sa propre ligne, ou d'ailleurs que d'une ligne.
+ */
+export function shownPlace(from: Element | null, id: string, ref: string | undefined): HTMLElement | null {
+  const start = from?.closest('[data-item-id], [data-item-ref]');
+  if (!start || start.matches(placesOf(id, ref))) return null;
+  return document.querySelector<HTMLElement>(`${placesOf(id, ref)} ${OPENERS}`);
+}
+
 /** Marque, dans la page, les lignes et les cartes de la fiche posée à côté. L'attribut n'est pas à React : il est remis sur ce que la page redessine. */
 export function useOpenMark(ref: string | undefined, id: string | null, aside: boolean): void {
   useEffect(() => {
     if (!aside || !id) return;
-    const own = `:is([data-item-id="${CSS.escape(id)}"]${ref ? `, [data-item-ref="${CSS.escape(ref)}"]` : ''})`;
     let frame = 0;
     const mark = () => {
       frame = 0;
-      for (const el of document.querySelectorAll<HTMLElement>(`[data-project-panel] ${own}:not([data-sheet-open])`)) el.dataset.sheetOpen = '';
+      for (const el of document.querySelectorAll<HTMLElement>(`${placesOf(id, ref)}:not([data-sheet-open])`)) el.dataset.sheetOpen = '';
     };
     mark();
     const seen = new MutationObserver(() => {

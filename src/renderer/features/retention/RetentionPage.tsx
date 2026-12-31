@@ -352,7 +352,7 @@ export function RetentionPage() {
         )}
         <ul>
           <li>Les sauvegardes déjà faites ne sont jamais modifiées : elles gardent les projets effacés. Une sauvegarde restaurée applique de nouveau la durée, avec un délai de prévenance entier.</li>
-          <li>Le son et les transcriptions ont leur propre durée, dans « Enregistrements ».</li>
+          <li>Le son et les transcriptions ont leur propre durée, dans Portefeuille, Réunions, affichage « Enregistrements ».</li>
           <li>Les fichiers que vous avez exportés ou rangés hors de Project OS ne sont pas suivis.</li>
         </ul>
         <div className="input-row">

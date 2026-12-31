@@ -357,20 +357,20 @@ describe('tranche l3-2 (L3.5-c) — indicateurs calculables : la règle du porte
       ['En retard', 'overdue', true],
       ['À venir', 'overdue', true],
       ['Blocages', 'blocked', true],
-      ['Décisions attendues', 'pendingDecisions', true],
+      ['Décisions à prendre', 'pendingDecisions', true],
       ['Prochain jalon', 'nextMilestone', true],
       ['Risques principaux', 'risks', true],
       ['Budget', 'budget', true],
       ['Dernières modifications', null, true],
     ]);
   });
-  it('méthode sans type de décision mais avec un état « bloqué » : « Blocages » calculable, « Décisions attendues » non applicable', () => {
+  it('méthode sans type de décision mais avec un état « bloqué » : « Blocages » calculable, « Décisions à prendre » non applicable', () => {
     const d: Souple = atelier('user.sans_decision_l32');
     d.objectTypes = d.objectTypes.filter((t: Souple) => !t.traits.includes('decision'));
     d.dashboard = { cards: [{ kind: 'builtin', key: 'blocages' }, { kind: 'builtin', key: 'decisions' }] };
     expect(scenarioIndicators(d as MethodDefinition, S1).dashboard).toEqual([
       { label: 'Blocages', indicator: 'blocked', calculable: true, reason: null },
-      { label: 'Décisions attendues', indicator: 'pendingDecisions', calculable: false, reason: 'Sans objet : la méthode n’a pas de type de décision.' },
+      { label: 'Décisions à prendre', indicator: 'pendingDecisions', calculable: false, reason: 'Sans objet : la méthode n’a pas de type de décision.' },
     ]);
   });
   it('méthode sans étape ni type jalon : « Prochain jalon » non applicable (et l’encart le dit)', () => {

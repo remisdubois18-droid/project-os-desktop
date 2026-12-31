@@ -10,10 +10,11 @@ import { REPLACEMENT_END_LABEL } from '../../../core/portfolio/dependencies';
 // BAO-8, relance 1 de 4a (D-271, CH-218) : données de l'outil d'une ligne budgétaire, nommées par leur libellé.
 import { historyValue, toolFieldDef, toolFields } from '../../../core/domain/tool-fields';
 import { KIND_LABELS } from '../../../core/journal/kind-labels';
-import { ACTION_LABELS as JOURNAL_ACTION_LABELS, KIND_ACTION_LABELS, flowNameOf, journalActionText } from './action-labels';
+import { ACTION_LABELS as JOURNAL_ACTION_LABELS, KIND_ACTION_LABELS, MODULE_ACTION_LABELS, flowNameOf, journalActionText } from './action-labels';
 import { parentChangeText, parentRefsOf } from './wbs/wbs-history';
 import { isPurgedEventData, PURGED_EVENT_LABEL } from '../../../core/trash';
 import { isLinkField, linkedIds } from '../../../core/domain/link-fields';
+import { projectSheetFields } from '../../../core/vat';
 
 export const ACTION_LABELS: Record<string, string> = {
   created: 'création',
@@ -41,38 +42,24 @@ export const ACTION_LABELS: Record<string, string> = {
   unarchived: 'sortie des archives',
 };
 
-/**
- * Libellé d'action : actions du noyau, sinon libellé du Journal en minuscule initiale (une seule table des actions à
- * libeller, MC26-COORD-7), sinon nom du module (`meetings.agenda_added` → « réunion »).
- */
-const MODULE_LABELS: Record<string, string> = {
-  meetings: 'réunion',
-  backup: 'sauvegarde',
-  studio: 'méthode',
-  data: 'données',
-  documents: 'document',
-  risks: 'risques',
-  finance: 'budget et charge',
-  portfolio: 'portefeuille',
-  imports: 'import',
-  access: 'comptes et droits',
-  providers: 'fournisseurs',
-  sync: 'point de synchronisation',
-  recordings: 'enregistrements',
-};
-
 /** Origine d'une proposition (`sourceKind`) : table unique du noyau (Demande BAO-16-R5), réexportée pour les écrans. */
 export { PROPOSAL_SOURCE_LABELS } from '../../../core/journal/proposal-sources';
 
+const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+
+/**
+ * Libellé d'action : actions du noyau, sinon libellé du Journal en minuscule initiale (une seule table des actions à libeller, MC26-COORD-7),
+ * sinon nom du module, de la même table que le Journal (D-1517 : `survey.answered` → « sondage »). Une action inconnue ne montre jamais son code.
+ */
 export function actionLabel(ev: HistoryEvent): string {
   // Libellé propre au genre d'élément d'abord (partage des transcriptions, demande M-17).
   const byKind = KIND_ACTION_LABELS[ev.entityKind]?.[ev.action];
-  if (byKind) return byKind.charAt(0).toLowerCase() + byKind.slice(1);
+  if (byKind) return lowerFirst(byKind);
   if (ACTION_LABELS[ev.action]) return ACTION_LABELS[ev.action]!;
   const journal = ev.action === 'access.station_policy_set' ? journalActionText(ev.action, ev.entityKind, ev.changes) : JOURNAL_ACTION_LABELS[ruleSkipped(ev) ? 'rules.skipped' : ev.action];
-  if (journal) return journal.charAt(0).toLowerCase() + journal.slice(1);
-  const module = ev.action.includes('.') ? ev.action.split('.')[0]! : '';
-  return MODULE_LABELS[module] ?? ev.action;
+  if (journal) return lowerFirst(journal);
+  const module = ev.action.includes('.') ? MODULE_ACTION_LABELS[ev.action.split('.')[0]!] : undefined;
+  return module ? lowerFirst(module) : 'autre changement';
 }
 
 /** Ligne d'une règle qui n'a pas pu agir. Les anciennes ont été écrites sous « appliquée » : leur résumé fait foi, le Journal ne se réécrit pas. */
@@ -236,9 +223,25 @@ export function describeItemEvent(ev: HistoryEvent, type: ObjectTypeDef | undefi
       const what = ev.changes.map((c) => `${label(c.field)} : ${value(c.field, c.before)} → ${value(c.field, c.after)}`).join(' ; ');
       return `${ev.action === 'migrated' ? `Changement de version ${d?.fromVersion ?? ''} → ${d?.toVersion ?? ''}` : 'Annulation du changement de version'}${what ? ` (${what})` : ''}`;
     }
-    default:
-      return ev.action;
+    default: {
+      const label = actionLabel(ev);
+      return label.charAt(0).toUpperCase() + label.slice(1);
+    }
   }
+}
+
+const PROJECT_LABELS: Record<string, string> = { name: 'Nom', code: 'Code', description: 'Description', status: 'Statut', currentPhase: 'Étape' };
+/** Ce qui a changé dans un projet, par son libellé (D-1517) : un champ que la méthode n'a plus se dit « autre information », jamais son code. */
+function projectChanges(ev: HistoryEvent, def: MethodDefinition): string {
+  const sheet = projectSheetFields(def);
+  const labelOf = (field: string): string => {
+    const phase = /^phases\.(.+)\.plannedEnd$/.exec(field)?.[1];
+    if (phase) return `Fin prévue de l’étape « ${def.phases.find((p) => p.key === phase)?.label ?? 'supprimée'} »`;
+    const role = /^roles\.([^.]+)/.exec(field)?.[1];
+    if (role) return `Rôle « ${def.projectRoles?.find((r) => r.key === role)?.label ?? 'supprimé'} »`;
+    return PROJECT_LABELS[field] ?? sheet.find((f) => `fields.${f.key}` === field)?.label ?? 'Autre information';
+  };
+  return [...new Set(ev.changes.map((c) => labelOf(c.field)))].join(', ');
 }
 
 export function describeProjectEvent(ev: HistoryEvent, method: MethodVersionRecord, itemsById: ReadonlyMap<string, Pick<Item, 'id' | 'ref' | 'title' | 'typeKey'>>): { subject: string; detail: string } {
@@ -250,7 +253,7 @@ export function describeProjectEvent(ev: HistoryEvent, method: MethodVersionReco
       const c = ev.changes.find((x) => x.field === 'methodVersion');
       return { subject: 'Projet', detail: `Version de méthode ${String(c?.before)} → ${String(c?.after)}` };
     }
-    return { subject: 'Projet', detail: ev.action === 'created' ? 'Création du projet' : ev.changes.map((c) => c.field).join(', ') };
+    return { subject: 'Projet', detail: ev.action === 'created' ? 'Création du projet' : ev.changes.length > 0 ? projectChanges(ev, def) : actionLabel(ev) };
   }
   const data = (ev.data ?? {}) as { ref?: string; title?: string; comment?: string; derogation?: { reason: string; unmetConditions?: string[] }; reserved?: string; fromId?: string; toId?: string; kind?: string; toEnd?: { ref?: string; title?: string } };
   const item = itemsById.get(ev.entityId);

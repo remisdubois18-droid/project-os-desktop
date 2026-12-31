@@ -19,6 +19,7 @@ import { ScreenExportButton } from '../../components/print/ScreenExportDialog';
 import { exportColors } from '../../components/print/export-looks';
 import { plural } from '../../components/text';
 import { Button, EmptyState, ErrorBanner, Modal, Spinner } from '../../components/ui';
+import { OPENERS } from '../projects/SheetTools';
 import { useCreateProject } from '../projects/use-create-project';
 import { sectionAnchorOf, useNavigation } from '../../shell/navigation';
 import '../projects/gantt/gantt-switch.css';
@@ -89,7 +90,7 @@ export function AllTasksPage() {
     // Un geste fait pendant la lecture passe avant : le focus n'est rendu que si personne ne l'a.
     if (!focusLost()) return;
     const find = (selector: string) => document.querySelector<HTMLElement>(`.all-tasks ${selector}`);
-    const trigger = find(`[data-item-id="${CSS.escape(back)}"] :is(.kanban-card-open, .calendar-chip, .calendar-list button, .link-button)`) ?? (openedFrom ? find(openedFrom) : null);
+    const trigger = find(`[data-item-id="${CSS.escape(back)}"] ${OPENERS}`) ?? (openedFrom ? find(openedFrom) : null);
     trigger?.scrollIntoView({ block: 'center', inline: 'nearest' });
     (trigger ?? heading.current)?.focus({ preventScroll: true });
   }, [all, back]);

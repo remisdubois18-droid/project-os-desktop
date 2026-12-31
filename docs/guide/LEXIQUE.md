@@ -132,12 +132,13 @@ et [chapitre 5](05-phases-jalons.md) pour la recette.
 |---|---|
 | **Livrable** | Un résultat que le projet doit remettre, puis faire valider. |
 | **Modèle de document** | Un fichier Word, tableur ou présentation que Project OS remplit avec les données du projet. |
+| **Abaque** | Une grille qui donne la charge d’un travail d’après sa taille et sa complexité. |
 | **Brouillon** | Une version que vous pouvez encore modifier. Elle n’est pas publiée. |
 | **Publier** | Rendre une version utilisable et la figer. Pour la modifier ensuite, on crée une nouvelle version. |
 | **Visa** | L’avis daté d’un relecteur sur un document. Un visa sert aussi à valider les temps passés. |
 | **Recette** | Les essais qui vérifient que ce qui est livré fonctionne. |
 | **Mise en production** | Le jour où ce qui est livré commence à servir vraiment. |
-| **Schéma** | Un dessin rangé avec les documents du projet : carte d’idées, procédure ou tableau blanc. |
+| **Schéma** | Un dessin rangé avec les documents du projet : carte d’idées, procédure, organigramme ou tableau blanc. |
 | **Tableau blanc** | Une page libre où poser des notes, des formes, des flèches et des images. |
 
 ## Les réunions et le suivi

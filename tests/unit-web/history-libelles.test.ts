@@ -81,6 +81,32 @@ describe('libellés d’historique (MC18-R-3)', () => {
     const missing = [...actions].filter(([a]) => !JOURNAL_LABELS[a] || actionLabel(event(a)) === a).map(([a, f]) => `${a} (${f})`);
     expect(missing).toEqual([]);
   });
+  it('D-1517 : une action d’un module (« survey.… ») a un libellé, au Journal comme dans l’historique du projet, jamais son code', () => {
+    const actions = new Map<string, string>();
+    for (const [file, text] of Object.entries(sources)) {
+      for (const m of text.matchAll(/\brecord\(\{[^;]*?\baction: (?:'([a-zA-Z_]+\.[a-zA-Z_.]+)'|`([a-zA-Z_]+)\.)/g)) actions.set(m[1] ?? `${m[2]}.x`, file);
+    }
+    expect(actions.size).toBeGreaterThan(40);
+    for (const a of ['survey.x', 'communications.sent', 'resources.updated', 'runsheet.x']) expect([...actions.keys()].some((k) => k.split('.')[0] === a.split('.')[0]), a).toBe(true);
+    // Un module dont chaque action a son libellé n'a pas besoin d'un nom de module : l'action composée (« .x ») y est couverte par eux.
+    const known = (a: string) => (a.endsWith('.x') ? Object.keys(JOURNAL_LABELS).some((k) => k.startsWith(a.slice(0, -1))) : false) || journalActionText(a) !== a;
+    expect([...actions].filter(([a]) => !known(a)).map(([a, f]) => `${a} (${f})`)).toEqual([]);
+    expect(actionLabel(event('survey.answered'))).toBe('sondage');
+    expect(actionLabel(event('extensions.x'))).toBe('extension');
+    expect(actionLabel(event('module_inconnu.fait'))).toBe('autre changement');
+    expect(actionLabel(event('inconnue'))).toBe('autre changement');
+  });
+
+  it('D-1517 : la fiche projet dit ce qui a changé par son libellé, jamais par son code', () => {
+    const definition = { phases: [{ key: 'etude', label: 'Étude' }], projectRoles: [{ key: 'chef', label: 'Chef de projet' }], projectFields: [{ key: 'budget', label: 'Budget prévu', type: 'number' }], objectTypes: [], workflows: [] };
+    const detail = (action: string, fields: string[]) =>
+      describeProjectEvent({ entityKind: 'project', entityId: 'p', action, changes: fields.map((field) => ({ field, before: null, after: 'x' })), data: null } as unknown as HistoryEvent, { definition } as never, new Map()).detail;
+    expect(detail('updated', ['name', 'fields.budget', 'fields.retire', 'fields.autre'])).toBe('Nom, Budget prévu, Autre information');
+    expect(detail('milestone_planned', ['phases.etude.plannedEnd', 'phases.partie.plannedEnd'])).toBe('Fin prévue de l’étape « Étude », Fin prévue de l’étape « supprimée »');
+    expect(detail('role_assigned', ['roles.chef', 'roles.chef.accountId'])).toBe('Rôle « Chef de projet »');
+    expect(detail('closed', [])).toBe('clôture');
+  });
+
   it('gestes d’équipe (D-548) : l’historique du projet montre la phrase entière et un libellé propre', () => {
     const ev = { entityKind: 'team', entityId: 't', action: 'access_remove', changes: [], data: { summary: 'Ana a retiré l’accès de Cléo à « Site public »', lot: 'x 1' } } as unknown as HistoryEvent;
     expect(describeProjectEvent(ev, { definition: {} } as never, new Map())).toEqual({ subject: 'Équipe', detail: 'Ana a retiré l’accès de Cléo à « Site public »' });
