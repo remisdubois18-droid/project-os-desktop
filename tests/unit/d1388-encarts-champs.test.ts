@@ -62,9 +62,9 @@ function lines(sides: readonly Side[]): { facts: ReportFact[]; ctx: ReportFields
   return { facts, ctx: fieldsContext(known) };
 }
 const w = (over: Partial<ReportWidget> = {}): ReportWidget => reportWidgetSchema.parse({ id: 'a', title: '', kind: 'bar', source: 'items', measures: ['count'], group: 'field:enum:service', split: null, filters: [], wide: false, fields: [F.service], ...over });
-const run = (sides: Side[], widget: ReportWidget, reading: Parameters<typeof runReport>[2] = []) => {
+const run = (sides: Side[], widget: ReportWidget, reading: Parameters<typeof runReport>[2] = [], elsewhere?: ReportFieldsContext['elsewhere']) => {
   const { facts, ctx } = lines(sides);
-  return runReport(facts, emptyReport('€', [widget]), reading, () => null, ctx).widgets[0]!;
+  return runReport(facts, emptyReport('€', [widget]), reading, () => null, { ...ctx, ...(elsewhere ? { elsewhere } : {}) }).widgets[0]!;
 };
 const table = (r: ReturnType<typeof run>) => r.groups.map((g) => [g.label, ...g.values]);
 
@@ -125,6 +125,25 @@ describe('compter un champ ou le temps passé', () => {
     expect(seriesText(20, sum.series[0]!, '€')).toMatch(/^20\skm$/);
     const mean = run([assistance()], w({ kind: 'number', group: null, measures: ['avg:satisfaction'], fields: [F.note] }));
     expect([mean.totals, mean.series[0]!.own!.text, mean.title]).toEqual([[3.5], 'sur 5', 'Satisfaction (moyenne)']);
+  });
+
+  it('graphique à deux champs : celui qui est encore vide n’impose pas son unité à l’autre, dans les deux ordres', () => {
+    const retour = { key: 'retour', type: 'number', label: 'Retour', unit: 'km' } as const;
+    const side = (fields: FieldValues[]): Side => {
+      const def = assistanceMethod();
+      return { name: 'Nord', def: { ...def, objectTypes: def.objectTypes.map((t) => (t.key === 'action' ? { ...t, fields: [...t.fields, { key: 'retour', label: 'Retour', type: 'number' as const, unit: 'km' }] } : t)) }, items: fields.map((f) => item('action', 'T', f)) };
+    };
+    const both = (order: ReportWidget['measures'], over: Partial<ReportWidget> = {}) => run([side([{ retour: 12 }, { retour: 8 }])], w({ measures: order, fields: [F.trajet, retour, F.service], ...over }));
+    const km = { unit: 'other', text: 'km' };
+    const r = both(['sum:trajet', 'sum:retour']);
+    expect([r.totals, r.series.map((s) => s.own)]).toEqual([[null, 20], [km, km]]);
+    expect(r.notes.join(' ')).not.toContain('hors de');
+    expect(both(['sum:retour', 'sum:trajet']).totals).toEqual([20, null]);
+    expect(both(['sum:trajet', 'sum:retour'], { kind: 'table' }).totals).toEqual([null, 20]);
+    // Les lignes d'une barre portent la même valeur.
+    const { facts, ctx } = lines([side([{ retour: 12 }])]);
+    const rows = reportRows(facts, emptyReport('€', [w({ measures: ['sum:trajet', 'sum:retour'], fields: [F.trajet, retour, F.service] })]), [], 'a', undefined, undefined, ctx)!;
+    expect(rows.rows.map((x) => x.values)).toEqual([[null, 12]]);
   });
 
   it('un montant se compte dans la base suivie par le projet, comme les totaux d’une liste', () => {
@@ -192,6 +211,18 @@ describe('plusieurs méthodes', () => {
     const r = run([assistance()], w({ group: 'field:enum:ancien', fields: [gone] }));
     expect([r.groups, r.notes, r.title]).toEqual([[], ['Le champ « Ancien service » n’existe plus dans la méthode : choisissez-en un autre dans « Régler… ».'], 'Éléments par ancien service']);
     expect(run([assistance()], w({ measures: ['sum:ancien'], fields: [F.service, { ...gone, type: 'number' }] })).totals).toEqual([null]);
+  });
+
+  it('sans projet compté, ou quand un projet laissé de côté l’a encore : le champ n’est pas dit disparu', () => {
+    expect(run([], w()).notes).toEqual([]);
+    const seen: unknown[] = [];
+    const closed = (...field: unknown[]) => seen.push(field) > 0;
+    expect(run([plain()], w(), [], closed).notes).toEqual(['1 projet n’a pas le champ « Service » : rien n’y est compté.']);
+    expect(seen).toEqual([['items', 'service', 'enum']]);
+    // Un champ que les projets comptés ont ne se cherche pas ailleurs.
+    run([assistance()], w(), [], closed);
+    expect(seen).toHaveLength(1);
+    expect(run([plain()], w(), [], () => false).notes[0]).toContain('n’existe plus dans la méthode');
   });
 
   it('un champ renommé depuis se dit sous son nom d’aujourd’hui', () => {

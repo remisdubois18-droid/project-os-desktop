@@ -4,7 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { afterRevert, type PlanHistory } from '../../src/renderer/features/projects/views/plan-undo-stack';
-import { loopingPred, parsePreds, predNotation, predsChange, predsErrors, type PredItem, type WrittenPred } from '../../src/renderer/features/projects/views/plan-preds';
+import { loopingByParent, loopingPred, parsePreds, predNotation, predsChange, predsErrors, relatedPred, type PredItem, type PredsChange, type WrittenPred } from '../../src/renderer/features/projects/views/plan-preds';
 import { ganttItem, ganttLink, ganttScreen } from './vue-gantt';
 
 vi.mock('@svar-ui/react-gantt', () => ({ registerScaleUnit: () => undefined, Gantt: () => null }));
@@ -68,6 +68,36 @@ describe('ce qui change', () => {
     expect(loopingPred('a', { remove: [], change: [], add }, links)).toBe('c');
     expect(loopingPred('c', { remove: [], change: [], add: [{ ...add[0]!, pred: 'a' }] }, links)).toBeNull();
     expect(loopingPred('b', { remove: [was('a', { id: '1' })], change: [], add: [{ ...add[0]!, pred: 'x' }] }, links)).toBeNull();
+  });
+  const added = (...preds: string[]): PredsChange => ({ remove: [], change: [], add: preds.map((pred) => ({ pred, type: 'fs', lag: 0 })) });
+  it('un parent ou un sous-élément de la ligne, à toute profondeur, ne s’attend pas ; un lien déjà là se garde', () => {
+    // g contient p, qui contient e.
+    const parentOf = new Map([['g', null], ['p', 'g'], ['e', 'p'], ['x', null]]);
+    expect([relatedPred('e', added('x', 'p'), parentOf), relatedPred('e', added('g'), parentOf)]).toEqual([{ pred: 'p', is: 'parent' }, { pred: 'g', is: 'parent' }]);
+    expect(relatedPred('g', added('e'), parentOf)).toEqual({ pred: 'e', is: 'child' });
+    expect([relatedPred('e', added('x'), parentOf), relatedPred('e', { ...added(), remove: [was('p')] }, parentOf)]).toEqual([null, null]);
+    expect(relatedPred('e', { ...added(), change: [{ link: was('p'), after: { type: 'ss', lag: 0 } }] }, parentOf)).toEqual({ pred: 'p', is: 'parent' });
+    // Des parents en boucle, venus d'un échange, n'arrêtent pas la lecture.
+    expect(relatedPred('a', added('x'), new Map([['a', 'b'], ['b', 'a']]))).toBeNull();
+  });
+  it('une boucle par un parent se lit sur les liens seuls ; une tâche annulée ne compte pas, un lien déjà en boucle non plus', () => {
+    // c est dans p ; p attend a : a ne peut pas attendre c.
+    const parentOf = new Map([['a', null], ['p', null], ['c', 'p']]);
+    const links = [{ id: '1', pred: 'a', succ: 'p' }];
+    const all = new Set(['a', 'p', 'c']);
+    expect(loopingByParent('a', added('c'), links, parentOf, all)).toBe('c');
+    expect(loopingByParent('a', added('c'), links, parentOf, new Set(['a', 'p']))).toBeNull();
+    expect(loopingByParent('a', added('c'), [], parentOf, all)).toBeNull();
+    // b attend p, donc c : c ne peut pas attendre b. Retiré par la même saisie, le lien ne compte plus.
+    const waits = [{ id: '2', pred: 'p', succ: 'b' }];
+    expect(loopingByParent('c', added('b'), waits, parentOf, new Set([...all, 'b']))).toBe('b');
+    expect(loopingByParent('b', { ...added('c'), remove: [was('p', { id: '2' })] }, waits, parentOf, new Set([...all, 'b']))).toBeNull();
+    // a → p « fin → fin » ne vaut que pour p ; en « fin → début », il vaut pour c, que a attend.
+    const kept = [{ id: '3', pred: 'a', succ: 'p', type: 'ff' as const }, { id: '4', pred: 'c', succ: 'a' }];
+    const change = (type: 'fs' | 'ss') => ({ ...added(), change: [{ link: was('a', { id: '3', type: 'ff' }), after: { type, lag: 0 } }] });
+    expect(loopingByParent('p', change('fs'), kept, parentOf, all)).toBe('a');
+    const already = [{ ...kept[0]!, type: 'fs' as const }, kept[1]!];
+    expect(loopingByParent('p', { ...added(), change: [{ link: was('a', { id: '3' }), after: { type: 'ss', lag: 0 } }] }, already, parentOf, all)).toBeNull();
   });
   it('plusieurs liens remis d’un coup : les gestes plus anciens suivent leurs nouveaux identifiants', () => {
     const older = { kind: 'shift' as const, steps: [], links: ['l1', 'l2'].map((linkId) => ({ kind: 'link-created' as const, linkId, pair: { projectId: 'p', pred: 'a', succ: linkId } })) };
@@ -176,8 +206,43 @@ describe('la case du tableau', () => {
       [ganttLink(6, 2)],
     );
     await write(2, '4');
-    expect([screen.written, screen.said()]).toEqual([[], expect.stringContaining('Dépendances en boucle')]);
+    expect([screen.written, screen.said()]).toEqual([[], expect.stringContaining(predsErrors.loopByParent('4', 'A-4', 'A-2'))]);
     expect(field()!.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('la même boucle est refusée quand la tâche attendue et son parent n’ont pas de dates', async () => {
+    await screen.open([ganttItem(2, 'Peindre', '2027-02-03', '2027-02-04'), ganttItem(6, 'Fin de lot', '', ''), ganttItem(4, 'Livrer', '', '', { parentId: 'i6' })], [ganttLink(6, 2)]);
+    await write(2, '4');
+    expect([screen.written, screen.said()]).toEqual([[], expect.stringContaining(predsErrors.loopByParent('4', 'A-4', 'A-2'))]);
+  });
+
+  it('une tâche n’attend ni son parent, ni un de ses sous-éléments ; un tel lien d’avant se garde et se retire', async () => {
+    const items = [ganttItem(2, 'Peindre', '2027-02-03', '2027-02-04'), ganttItem(6, 'Fin de lot', '2027-02-08', '2027-02-08'), ganttItem(4, 'Livrer', '2027-02-08', '2027-02-08', { parentId: 'i6' })];
+    await screen.open(items);
+    await write(4, '6');
+    expect([screen.written, screen.said(), linksOf(4)]).toEqual([[], expect.stringContaining('« 6 » : A-4 est dans A-6. Une tâche ne peut pas attendre celle qui la contient.'), []]);
+    await person.key('Escape');
+    await write(6, '2;4');
+    expect([screen.written, screen.said()]).toEqual([[], expect.stringContaining('« 4 » : A-4 est dans A-6. Une tâche ne peut pas attendre ce qu’elle contient.')]);
+    // Un ancien projet peut porter ce lien : il n'empêche pas d'en ajouter un autre, et s'en va si on l'efface.
+    await screen.open(items, [ganttLink(4, 6)]);
+    expect(value(4).textContent).toBe('A-6');
+    await write(4, '6;2');
+    expect(linksOf(4)).toEqual(['i2 fs 0', 'i6 fs 0']);
+    await write(4, '2');
+    expect(linksOf(4)).toEqual(['i2 fs 0']);
+  });
+
+  it('Entrée relance une saisie refusée : la raison a pu disparaître ; la sortie du champ ne la redit pas', async () => {
+    await write(1, '3');
+    expect(screen.said()).toContain(predsErrors.loop('3', 'A-3', 'A-1'));
+    // Le lien de A-3 vers A-1 est retiré ailleurs.
+    screen.links = screen.links.filter((l) => l.id !== 'l3-1');
+    await screen.draw();
+    expect(field()!.getAttribute('aria-invalid')).toBe('true');
+    await person.key('Enter');
+    await finishAll();
+    expect([linksOf(1), field()]).toEqual([['i3 fs 0'], undefined]);
   });
 
   it('un lien refusé par le service en cours de route : la ligne le dit', async () => {
@@ -187,10 +252,33 @@ describe('la case du tableau', () => {
     await person.type('1;2DD+2;4');
     await person.key('Enter');
     await screen.calm();
+    // Pendant l'écriture, le champ se lit seulement.
+    expect([field()!.getAttribute('aria-busy'), (field() as unknown as { value: string }).value]).toEqual(['true', '1;2DD+2;4']);
     await screen.finish('Dépendance circulaire.');
     await finishAll();
     expect([linksOf(3), sent()]).toEqual([['i1 fs 0', 'i2 ss 2', 'i5 fs 0'], ['links.create']]);
     expect(screen.said()).toContain('Dépendance circulaire.');
     expect(part('gantt-undo')).toBeNull();
+    // La saisie est encore là, avec la raison ; Entrée la renvoie.
+    expect([field()!.getAttribute('aria-invalid'), field()!.getAttribute('aria-busy'), (field() as unknown as { value: string }).value]).toEqual(['true', null, '1;2DD+2;4']);
+    expect(field()!.getAttribute('title')).toContain('Dépendance circulaire.');
+    await person.key('Enter');
+    await finishAll();
+    expect([linksOf(3), field(), screen.here()]).toEqual([['i1 fs 0', 'i2 ss 2', 'i4 fs 0', 'i5 fs 0'], undefined, expect.stringContaining('Prédécesseurs')]);
+  });
+
+  it('Échap pendant l’écriture ferme le champ : un refus qui arrive ensuite ne le rouvre pas', async () => {
+    value(3).focus();
+    await person.key('Enter');
+    await screen.calm();
+    await person.type('1;2DD+2;4');
+    await person.key('Enter');
+    await screen.calm();
+    await person.key('Escape');
+    await screen.calm();
+    expect(field()).toBeUndefined();
+    await screen.finish('Dépendance circulaire.');
+    await finishAll();
+    expect([field(), screen.said()]).toEqual([undefined, expect.stringContaining('Dépendance circulaire.')]);
   });
 });

@@ -321,31 +321,31 @@ interface OwnMeasure {
 
 /**
  * Mesures d'un cadre lues dans la méthode. Deux unités ne s'additionnent jamais (D-1167) : la plus fréquente l'emporte, le reste est dit. Dans un graphique, toutes
- * les mesures partagent un axe, donc l'unité de la première.
+ * les mesures partagent un axe, donc l'unité de la première qui a un nombre : un champ encore vide n'en a pas à imposer.
  */
 function ownMeasures(w: Pick<ReportWidget, 'kind' | 'measures'>, mine: readonly ReportFact[]): Map<ReportMeasure, OwnMeasure> {
-  const out = new Map<ReportMeasure, OwnMeasure>();
-  let axis: string | null = null;
-  for (const m of w.measures) {
+  const found = w.measures.flatMap((m) => {
     const read = numberOf(m);
-    if (!read) continue;
+    if (!read) return [];
     const numbers = new Map(mine.flatMap((f): [ReportFact, ReportNumber][] => ((n) => (n ? [[f, n]] : []))(read(f))));
     const uses = new Map<string, number>();
     for (const n of numbers.values()) uses.set(n.text, (uses.get(n.text) ?? 0) + 1);
-    const text: string = w.kind !== 'table' && axis !== null ? axis : ([...uses].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? '');
-    axis ??= text;
-    const unit = [...numbers.values()].find((n) => n.text === text)?.unit ?? 'count';
-    const mean = fieldOfMeasure(m)?.total === 'avg';
-    out.set(m, {
-      own: { unit, text },
-      value: (list) => {
-        const known = list.flatMap((f) => ((n) => (n && n.text === text ? n.value : []))(numbers.get(f)));
+    const text = [...uses].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0];
+    const own: OwnUnit | null = text === undefined ? null : { text, unit: [...numbers.values()].find((n) => n.text === text)!.unit };
+    return [{ m, numbers, own }];
+  });
+  const axis = w.kind === 'table' ? null : (found.find((x) => x.own)?.own ?? null);
+  return new Map(
+    found.map(({ m, numbers, own: mostUsed }): [ReportMeasure, OwnMeasure] => {
+      const own = axis ?? mostUsed ?? { unit: 'count', text: '' };
+      const mean = fieldOfMeasure(m)?.total === 'avg';
+      const value = (list: readonly ReportFact[]) => {
+        const known = list.flatMap((f) => ((n) => (n && n.text === own.text ? n.value : []))(numbers.get(f)));
         return known.length === 0 ? null : mean ? sumAmounts(known) / known.length : sumAmounts(known);
-      },
-      other: [...numbers.values()].filter((n) => n.text !== text).length,
-    });
-  }
-  return out;
+      };
+      return [m, { own, value, other: [...numbers.values()].filter((n) => n.text !== own.text).length }];
+    }),
+  );
 }
 
 /** Nombre de types cités au plus dans une remarque. */
@@ -362,7 +362,8 @@ function fieldNotes(facts: readonly ReportFact[], def: ReportDefinition, w: Repo
   const alone = ctx.projects.size === 1;
   for (const f of cited) {
     const lacking = projects.filter((p) => !p.has(w.source, f.key, f.type)).length;
-    const gone = ![...ctx.projects.values()].some((p) => p.has(w.source, f.key, f.type));
+    // Sans projet compté, ou si un projet laissé de côté l'a encore, rien ne dit que le champ a disparu.
+    const gone = ctx.projects.size > 0 && ![...ctx.projects.values()].some((p) => p.has(w.source, f.key, f.type)) && !ctx.elsewhere?.(w.source, f.key, f.type);
     if (gone) notes.push(`Le champ « ${f.label} » n’existe plus dans ${alone ? 'la méthode' : 'les méthodes de vos projets'} : choisissez-en un autre dans « Régler… ».`);
     else if (lacking > 0) notes.push(`${plural(lacking, 'projet n’a pas', 'projets n’ont pas')} le champ « ${f.label} » : rien n’y est compté.`);
   }

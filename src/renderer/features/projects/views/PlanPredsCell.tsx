@@ -1,6 +1,7 @@
 /**
  * Case « Prédécesseurs » du tableau du planning (D-1392) : elle se lit, et se tape comme dans Microsoft Project. Entrée ou la sortie du champ enregistre,
- * Échap abandonne, une case vidée retire les liens montrés. Une saisie refusée reste dans le champ, avec la raison : rien n'a été écrit.
+ * Échap abandonne, une case vidée retire les liens montrés. Une saisie refusée, ici ou par le service, reste dans le champ avec la raison : rien n'a été
+ * écrit. Entrée la relance : la raison a pu disparaître entre-temps.
  */
 import { useLayoutEffect, useRef, useState } from 'react';
 import { PREDS_EXAMPLE, PREDS_MAX } from './plan-preds';
@@ -14,12 +15,21 @@ interface PlanPredsCellProps {
   onClosed: () => void;
   /** Liens changés ailleurs pendant la saisie. */
   onStale: () => void;
-  /** Rend pourquoi la saisie est refusée, ou `null`. */
-  onCommit: (text: string) => string | null;
+  /** Rend pourquoi la saisie est refusée, ou `null` ; une promesse : la saisie s'écrit, et le service peut encore la refuser. */
+  onCommit: (text: string) => PredsAnswer;
+}
+export type PredsAnswer = string | null | Promise<string | null>;
+
+interface Draft {
+  from: string;
+  text: string;
+  refused: string | null;
+  /** Écriture en cours : le champ se lit seulement. */
+  sending?: true;
 }
 
 export function PlanPredsCell({ label, cell: { text, rest, editable }, busy, onClosed, onStale, onCommit }: PlanPredsCellProps) {
-  const [draft, setDraft] = useState<{ from: string; text: string; refused: string | null } | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
   const open = draft !== null;
   const closed = useRef(onClosed);
   closed.current = onClosed;
@@ -48,16 +58,23 @@ export function PlanPredsCell({ label, cell: { text, rest, editable }, busy, onC
         {shown}
       </button>
     );
-  const commit = () => {
+  const commit = (again: boolean) => {
+    if (draft.sending) return;
     const typed = draft.text.trim();
     if (typed === draft.from || typed === text) return setDraft(null);
     if (text !== draft.from) {
       setDraft(null);
       return onStale();
     }
-    // Une saisie déjà refusée ne redit pas sa faute à la sortie du champ.
-    const refused = draft.refused ?? onCommit(typed);
-    setDraft(refused === null ? null : { ...draft, refused });
+    // Une saisie déjà refusée ne redit pas sa faute à la sortie du champ ; Entrée la relance.
+    if (draft.refused !== null && !again) return;
+    const answer = onCommit(typed);
+    const after = (refused: string | null): Draft | null => (refused === null ? null : { ...draft, refused });
+    if (!(answer instanceof Promise)) return setDraft(after(answer));
+    const sent: Draft = { ...draft, refused: null, sending: true };
+    setDraft(sent);
+    // Échap pendant l'écriture a fermé le champ : la réponse ne le rouvre pas.
+    void answer.then((refused) => setDraft((now) => (now === sent ? after(refused) : now)));
   };
   return (
     <input
@@ -67,6 +84,8 @@ export function PlanPredsCell({ label, cell: { text, rest, editable }, busy, onC
       placeholder={PREDS_EXAMPLE}
       aria-label={label}
       aria-invalid={draft.refused !== null || undefined}
+      aria-busy={draft.sending}
+      readOnly={draft.sending}
       title={draft.refused ?? (rest ? `Reste tel quel : ${rest}` : undefined)}
       value={draft.text}
       autoFocus
@@ -74,12 +93,12 @@ export function PlanPredsCell({ label, cell: { text, rest, editable }, busy, onC
       spellCheck={false}
       onFocus={(e) => e.currentTarget.select()}
       onChange={(e) => setDraft({ ...draft, text: e.target.value, refused: null })}
-      onBlur={commit}
+      onBlur={() => commit(false)}
       onKeyDown={(e) => {
         if (e.key === 'Enter') {
           // Sans quoi la même touche presserait aussi le bouton revenu à la place du champ.
           e.preventDefault();
-          if (!e.repeat) commit();
+          if (!e.repeat) commit(true);
         } else if (e.key === 'Escape') {
           e.stopPropagation();
           setDraft(null);

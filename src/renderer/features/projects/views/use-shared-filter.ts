@@ -230,6 +230,13 @@ export interface ViewFilter {
   colors: ItemColors;
 }
 
+/** Le même tableau tant qu'il a les mêmes éléments dans le même ordre : ce que la vue en calcule (tri, groupes) ne se refait pas à chaque rendu. */
+function useSameRows(rows: Item[]): Item[] {
+  const held = useRef(rows);
+  if (held.current.length !== rows.length || rows.some((i, at) => i !== held.current[at])) held.current = rows;
+  return held.current;
+}
+
 /**
  * Le filtre commun dans la Liste, le Calendrier et le Planning (TL3). Il ne fait que cacher des éléments sur cet écran : aucune
  * écriture, aucun événement, aucun nombre du projet. `items` : les éléments de la vue, avant tout filtre.
@@ -267,7 +274,7 @@ export function useViewFilter(ctx: ProjectContext, view: ViewDef, items: readonl
   const { frameProps, keys } = useFilterKeys(shared.active, 'éléments');
   if (condition.onlyIf) env.onlyIf = condition.onlyIf;
   env.holds = rules.holds;
-  const kept = applyToItems(unarchived, shared.filter, env);
+  const kept = useSameRows(applyToItems(unarchived, shared.filter, env));
   const hidden = hiddenCount(unarchived, shared.filter, env);
   const allowed = condition.onlyIf ? unarchived.filter(condition.onlyIf) : unarchived;
   const boxes = reads.done ? unarchived.filter((i) => cardHasDoneBox(def, i.typeKey)).length : 0;

@@ -6,7 +6,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { Item } from '../../src/core/contracts/entities';
-import { countWorkdays, createWorkCalendar } from '../../src/core/domain/workdays';
+import { countWorkdays, createWorkCalendar, isWorkday } from '../../src/core/domain/workdays';
 import { simpleMethod } from '../../src/core/methods/builtin/simple';
 import { withGesture } from '../../src/renderer/features/all-tasks/AllTasksCalendar';
 import { MILESTONE_ONE_DAY, OUT_OF_RANGE } from '../../src/renderer/features/projects/calendar-move/calendar-move-messages';
@@ -50,10 +50,42 @@ describe('prendre une barre par n’importe quel jour', () => {
     expect(moved(week, '2027-03-12', '2027-03-13')).toEqual(['2027-03-08', '2027-03-13']);
     expect(moved(week, '2027-03-09', '2027-03-09')).toBeNull();
   });
-  it('prise un jour de week-end qu’elle traverse, ou jours non lus : décalée d’autant', () => {
+  it('prise un jour de week-end qu’elle traverse, elle passe par le jour visé ; jours non lus : décalée d’autant', () => {
     const long = action('2027-03-04', '2027-03-09');
+    expect(moved(long, '2027-03-06', '2027-03-08')).toEqual(['2027-03-05', '2027-03-10']);
+    expect(moved(long, '2027-03-06', '2027-03-05')).toEqual(['2027-03-03', '2027-03-08']);
     expect(moved(long, '2027-03-06', '2027-03-07')).toEqual(['2027-03-05', '2027-03-10']);
     expect(moved(week, '2027-03-09', '2027-03-13', null)).toEqual(['2027-03-12', '2027-03-16']);
+  });
+  it('une barre qui finit un samedi ou un dimanche suit la souris aussi, et finit un jour de travail', () => {
+    expect(moved(action('2027-03-04', '2027-03-07'), '2027-03-04', '2027-03-08')).toEqual(['2027-03-08', '2027-03-09']);
+    // Prise au premier jour, puis au troisième.
+    const toSaturday = action('2027-03-01', '2027-03-06');
+    expect(moved(toSaturday, '2027-03-01', '2027-03-08')).toEqual(['2027-03-08', '2027-03-12']);
+    expect(moved(toSaturday, '2027-03-03', '2027-03-10')).toEqual(['2027-03-08', '2027-03-12']);
+    expect(moved(toSaturday, '2027-03-01', '2027-02-22')).toEqual(['2027-02-22', '2027-02-26']);
+  });
+  it('quels que soient la barre, le jour pris et le jour visé : même durée, et le jour pris est sous la souris', () => {
+    const iso = (n: number) => `2027-03-${String(n).padStart(2, '0')}`;
+    const wrong: string[] = [];
+    for (let first = 1; first <= 14; first += 1)
+      for (let last = first; last <= first + 9; last += 1) {
+        const work = countWorkdays(cal, iso(first), iso(last));
+        if (work === 0) continue;
+        for (let day = first; day < last; day += 1)
+          for (let target = 1; target <= 31; target += 1) {
+            if (target === day || !isWorkday(cal, iso(target))) continue;
+            const to = moved(action(iso(first), iso(last)), iso(day), iso(target));
+            // Barre qui commence un samedi, prise par lui, posée sur son premier jour de travail : elle y est déjà.
+            if (to === null && countWorkdays(cal, iso(first), iso(day)) === 0 && countWorkdays(cal, iso(first), iso(target)) === 1) continue;
+            const [start, end] = Array.isArray(to) ? (to as [string, string]) : ['', ''];
+            const same = start !== '' && countWorkdays(cal, start, end) === work && start <= iso(target) && iso(target) <= end;
+            // Un jour de travail garde son rang dans la barre.
+            const rank = !isWorkday(cal, iso(day)) || (same && countWorkdays(cal, start, iso(target)) === countWorkdays(cal, iso(first), iso(day)));
+            if (!same || !rank) wrong.push(`${first}-${last}, pris le ${day}, posé le ${target} : ${String(to)}`);
+          }
+      }
+    expect(wrong).toEqual([]);
   });
   it('dates changées ailleurs pendant le voyage : la barre se pose là où la personne la voyait aller', () => {
     expect(moved(action('2027-03-22', '2027-03-26'), '2027-03-09', '2027-03-10', cal, held('2027-03-09'))).toEqual(['2027-03-09', '2027-03-15']);

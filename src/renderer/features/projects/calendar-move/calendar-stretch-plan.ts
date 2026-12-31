@@ -3,7 +3,7 @@
  * créer un élément sur plusieurs jours. Le déplacement lui-même reste celui de `calendar-move-plan.ts`.
  *
  * - Le jour pris suit la souris : pris au 2e jour et posé un jour plus loin, l'élément se décale d'un jour. Entre le jour pris et la fin, les jours de
- *   travail restent les mêmes. Un jour visé que l'on ne travaille pas mène au jour de travail suivant, dans le sens du geste, comme au Gantt. Pris
+ *   travail restent les mêmes, même si la barre finit un samedi ou se prend par un dimanche. Un jour visé que l'on ne travaille pas mène au jour de travail suivant, dans le sens du geste, comme au Gantt. Pris
  *   par son dernier jour, l'élément finit exactement au jour visé, comme avant (D-557).
  * - Un bord tiré prend exactement le jour visé, même un jour non travaillé (D-136) ; l'autre bord ne bouge pas.
  * - Un type sans début ne s'allonge pas ; un jalon tient en un jour, sauf s'il a déjà un dernier jour (une bascule de week-end, D-1226).
@@ -31,15 +31,27 @@ export type CalendarEdge = 'start' | 'end';
 
 const inRange = (iso: string): boolean => isIsoDate(iso) && iso >= MIN_DATE && iso <= MAX_DATE;
 
+/**
+ * Jour de travail de la barre que la souris emporte : le jour tenu. Tenu un jour chômé, c'est le jour de travail voisin dans la barre, celui d'où vient le
+ * geste : la barre avance ou recule toujours, et passe par le jour visé. `null` : la barre n'a aucun jour de travail.
+ */
+function carriedDay(cal: WorkCalendar, held: HeldBar, diff: number): string | null {
+  const near = (step: 1 | -1): string | null => {
+    for (let day = held.day; day >= held.start && day <= held.end; day = shiftDays(day, step)) if (isWorkday(cal, day)) return day;
+    return null;
+  };
+  return diff > 0 ? (near(-1) ?? near(1)) : (near(1) ?? near(-1));
+}
+
 /** Dernier jour de la barre quand le jour tenu est posé sur `target`. Jours non lus : jours du calendrier. */
 export function carriedEnd(def: MethodDefinition, item: Item, held: HeldBar, target: string, cal: WorkCalendar | null): string {
   const diff = dayNumber(target) - dayNumber(held.day);
   const exact = shiftDays(held.end, diff);
-  if (diff === 0 || held.day === held.end || cal === null || !inRange(held.day) || !inRange(held.end) || holdsOffDay(def, item, cal)) return exact;
-  // Jour chômé tenu, ou barre qui finit un jour chômé : elle se décale d'autant, et finit un jour de travail.
-  if (!isWorkday(cal, held.day) || !isWorkday(cal, held.end)) return dropDay(cal, held.end, diff) ?? exact;
+  if (diff === 0 || held.day === held.end || cal === null || !inRange(held.start) || !inRange(held.day) || !inRange(held.end) || holdsOffDay(def, item, cal)) return exact;
+  const day = carriedDay(cal, held, diff);
+  if (day === null) return dropDay(cal, held.end, diff) ?? exact;
   const landing = dropDay(cal, held.day, diff);
-  return (landing && shiftWorkdays(cal, landing, countWorkdays(cal, held.day, held.end) - 1)) ?? exact;
+  return (landing && shiftWorkdays(cal, landing, countWorkdays(cal, day, held.end) - 1)) ?? exact;
 }
 
 /** Champs du premier et du dernier jour d'un élément créé sur plusieurs jours ; `null` : ce type n'a pas les deux. */

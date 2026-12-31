@@ -250,7 +250,10 @@ function lookupOf(s: WorkspaceSession, svc: PortfolioService, today: string, inc
 export function computeReport(s: WorkspaceSession, svc: PortfolioService, p: { today: string; definition: ReportDefinition; reading: ReportReading[] }): ReportRun {
   const { includeClosed } = p.definition;
   const { facts, fields } = reportLines(s, svc, p.today, includeClosed);
-  const run = runReport(facts, p.definition, p.reading, lookupOf(s, svc, p.today, includeClosed), fields);
+  // Un champ qu'aucun projet compté n'a vit peut-être encore chez un projet clôturé (D-1388).
+  const all = once(() => [...reportLines(s, svc, p.today, true).fields.projects.values()]);
+  const elsewhere: ReportFieldsContext['elsewhere'] = includeClosed ? undefined : (...field) => all().some((x) => x.has(...field));
+  const run = runReport(facts, p.definition, p.reading, lookupOf(s, svc, p.today, includeClosed), { ...fields, ...(elsewhere ? { elsewhere } : {}) });
   const { unreadable } = svc.overview(p.today, includeClosed);
   return unreadable && p.definition.widgets.some((w) => w.source !== 'requests') ? { ...run, unreadable } : run;
 }

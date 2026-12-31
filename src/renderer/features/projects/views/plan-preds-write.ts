@@ -4,11 +4,12 @@
  */
 import type { Item } from '../../../../core/contracts/entities';
 import { effectiveTiming } from '../../../../core/domain/link-timing';
+import { stateCategory } from '../../../../core/domain/method-model';
 import * as M from '../gantt/gantt-messages';
 import type { GanttLinkView, GanttModel } from '../gantt/gantt-model';
 import { shiftText, successorWrites, withLink, type ShiftContext, type SuccessorWrites } from '../gantt/gantt-shift';
 import { createLink, deleteLink, updateLink, writeDates, type Atomic, type DatesUndo, type GanttCall, type GanttUndo, type LinkUndo, type Outcome, type ShiftWrite } from '../gantt/gantt-write';
-import { isUnchanged, keptSentence, loopingPred, parsePreds, predNotation, predsChange, predsErrors, predsSentence, type PredsChange, type WrittenPred } from './plan-preds';
+import { isUnchanged, keptSentence, loopingByParent, loopingPred, parsePreds, predNotation, predsChange, predsErrors, predsSentence, relatedPred, type PredsChange, type WrittenPred } from './plan-preds';
 
 /** Case « Prédécesseurs » d'une ligne. */
 export interface PredsCellText {
@@ -72,13 +73,20 @@ export function planPreds(a: PlanPredsInput, id: string, text: string): PredsGes
   const touched = [...change.remove, ...change.change.map((c) => ({ pred: c.link.pred, ...c.after })), ...change.add];
   const denied = [id, ...touched.map((l) => l.pred)].map(a.rightNote).find((n) => n !== null);
   if (denied) return denied;
+  const ctx = a.shiftCtx();
+  const said = (pred: string, why: (token: string, pred: string, succ: string) => string) => why(parsed.links.find((l) => l.pred === pred)!.token, a.refOf(pred), ref);
+  const live = a.items.filter((i) => !i.deletedAt).map((i) => ctx.currentItem(i.id) ?? i);
+  const parentOf = new Map(live.map((i) => [i.id, i.parentId ?? null]));
+  const related = relatedPred(id, change, parentOf);
+  if (related) return said(related.pred, predsErrors[related.is]);
   const looping = loopingPred(id, change, a.links);
-  if (looping) return predsErrors.loop(parsed.links.find((l) => l.pred === looping)!.token, a.refOf(looping), ref);
+  if (looping) return said(looping, predsErrors.loop);
+  const byParent = loopingByParent(id, change, a.links, parentOf, new Set(live.filter((i) => stateCategory(ctx.def, i.typeKey, i.state) !== 'cancelled').map((i) => i.id)));
+  if (byParent) return said(byParent, predsErrors.loopByParent);
 
   // Seuls les liens ajoutés ou changés repoussent la ligne et ses suivantes ; un lien retiré n'avance rien.
   const pushing = touched.slice(change.remove.length);
   const gone = new Set(change.remove.map((l) => l.pred));
-  const ctx = a.shiftCtx();
   const links = pushing.reduce((all, l) => withLink(all, l.pred, id, l), ctx.model.cpmLinks.filter((l) => l.succ !== id || l.external || !gone.has(l.pred)));
   const moved = pushing.flatMap(({ pred }) => {
     const span = a.freshSpan(pred);
@@ -86,17 +94,15 @@ export function planPreds(a: PlanPredsInput, id: string, text: string): PredsGes
   });
   const via = { pred: moved[0]?.id ?? id, succ: id };
   const shift: SuccessorWrites = moved.length === 0 ? { ok: true, writes: [], kept: [], note: null } : successorWrites(ctx, moved, links, via);
-  // Boucle par un parent et ses sous-éléments, que le service ne voit pas : refusée si c'est la saisie qui la ferme.
-  if (!shift.ok && shift.why === M.SHIFT_CYCLE && successorWrites(ctx, moved, ctx.model.cpmLinks, via).ok) return shift.why;
 
   const only = touched.length === 1 ? touched[0]! : null;
   const { rest } = predsCell(a, id);
-  const said = !only
+  const done = !only
     ? predsSentence(ref, parsed.links.map((l) => predNotation(a.refOf(l.pred), l)))
     : change.remove.length > 0
       ? M.announceUnlinked(ref, a.refOf(only.pred))
       : (change.add.length > 0 ? M.announceLinkedTimed : M.announceLinkChanged)(ref, a.refOf(only.pred), only.type, only.lag);
-  return { change, shift, said: parsed.links.length === 0 && rest ? `${said} ${keptSentence(rest)}` : said };
+  return { change, shift, said: parsed.links.length === 0 && rest ? `${done} ${keptSentence(rest)}` : done };
 }
 
 /** Écrit le tout, ou rien : un lien que le service refuse (une boucle posée d'ailleurs) laisse la ligne comme elle était. Un seul « Annuler ». */

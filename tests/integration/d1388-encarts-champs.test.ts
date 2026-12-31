@@ -142,6 +142,17 @@ describe('tous les projets', () => {
     expect(await app.call('worktemplate.read', { id: kept.id })).toMatchObject({ content: { kind: 'report', definition } });
   });
 
+  it('un champ que seuls des projets clôturés ont encore n’est pas dit disparu', async () => {
+    const { app, help, relations } = await world();
+    for (const id of [help, relations]) {
+      const { project } = await app.call('projects.get', { id });
+      await app.call('projects.close', { id, rev: project.rev, kind: 'approved', comment: 'Fini' });
+    }
+    const notes = async (includeClosed: boolean) => (await app.call('portfolio.runReport', { today: TODAY, definition: { ...emptyReport('€', [wide(TICKETS)]), includeClosed }, reading: [] })).widgets[0]!.notes;
+    expect(await notes(false)).toEqual(['1 projet n’a pas le champ « Service » : rien n’y est compté.']);
+    expect(await notes(true)).toEqual(['1 projet n’a pas le champ « Service » : rien n’y est compté.', 'Type compté : Action.']);
+  });
+
   it('un champ que plus aucune méthode n’a : l’encart reste, vide, et le dit', async () => {
     const { app, help, relations } = await world();
     for (const id of [help, relations]) {
