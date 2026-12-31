@@ -85,7 +85,7 @@ test('rappels et cartes du tableau en jours de travail : fermeture de l’équip
   // Cartes du tableau : « Me prévenir » au clavier seul. Délai de 3 jours de travail : les deux cartes. 1 jour avant : seule celle de J+3 (1 jour de travail après aujourd'hui).
   const section = page.getByTestId('board-cards-section');
   await expect(section.getByRole('heading', { name: 'Cartes du tableau (2)' })).toBeVisible();
-  const lead = page.getByLabel('Me prévenir');
+  const lead = page.getByLabel('Me prévenir', { exact: true });
   await tabUntilFocused(page, lead);
   await page.keyboard.press('ArrowUp'); // 1 jour avant
   await expect(lead).toHaveValue('1');
