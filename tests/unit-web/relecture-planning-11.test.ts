@@ -447,7 +447,7 @@ describe('D-1385 : la fiche quittée autrement que par « Fermer » pose la mêm
     afterLeaveSheet(next);
     e.asked()[0]!.props.onSave();
     await settle();
-    expect(saved()).toEqual([{ id: 'i5', constraint: null, deadline: '2027-01-08' }]);
+    expect(saved()).toEqual([{ id: 'i5', constraint: null, deadline: '2027-01-08', halves: { start: false, end: false } }]);
     expect(next).toHaveBeenCalledTimes(1);
   });
 

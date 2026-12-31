@@ -20,7 +20,15 @@ const annuler = (page: Page) => page.getByTestId('calendar-move').getByRole('but
 /** Le geste d'avant est écrit et la grille relue : le suivant peut partir. */
 const pret = async (page: Page) => {
   await expect(annuler(page)).toBeEnabled();
-  await page.waitForTimeout(300);
+  const grille = page.locator('table:has(td[data-date])');
+  let avant = '';
+  await expect
+    .poll(async () => {
+      const [vue, precedente] = [await grille.innerHTML(), avant];
+      avant = vue;
+      return vue === precedente;
+    }, { intervals: [150] })
+    .toBe(true);
 };
 
 /** Un point d'une case : à la hauteur de sa première barre, sinon dans le vide du bas. */
