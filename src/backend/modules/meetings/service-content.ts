@@ -23,6 +23,7 @@ import { proposalNatures } from '../../../core/meetings/proposable';
 import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, type PeopleRegistry } from '../../../core/people/fields';
 import { assertPathId, copyFailureReason, ioCode } from '../../util/managed-file';
 import { removeQuietly } from '../../util/files';
+import { withoutPlace } from '../../util/photo-place';
 import { readRefusal } from '../../util/temp-files';
 import { placeNow } from '../../workspace/integrity';
 import { dropRefused, withRealFile } from '../../workspace/kept-contents';
@@ -671,7 +672,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
    * Pièce jointe, en deux temps : `sourcePath` (fichier de ce poste) dépose le contenu au magasin de l'espace, puis rappelle la
    * méthode avec `fileRef` et `projectId`, qui écrit la ligne et pose le fichier à son chemin. Jamais le chemin d'origine en base.
    */
-  async addAttachment(p: { meetingId: string; sourcePath?: string; fileRef?: FileRef; projectId?: string }): Promise<Attachment> {
+  async addAttachment(p: { meetingId: string; sourcePath?: string; fileRef?: FileRef; projectId?: string; asIs?: true }): Promise<Attachment> {
     if ((p.sourcePath === undefined) === (p.fileRef === undefined)) {
       throw new PosError('VALIDATION', 'Donnez soit le fichier de ce poste (« sourcePath »), soit sa référence déjà déposée (« fileRef » et « projectId »).');
     }
@@ -685,6 +686,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
       }
       // La version d'un document, jointe à la réunion, peut n'être que dans le magasin (D-500).
       let added = false;
+      let placeRemoved = false;
       const ref = await withRealFile(this.s.db, placeNow(this.s.db, this.s.info.directory, p.sourcePath), async (source) => {
         let size: number;
         try {
@@ -698,9 +700,13 @@ export abstract class MeetingContent extends MeetingMinutesInput {
           throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${MAX_ATTACHMENT_BYTES / 1024 / 1024} Mo.`);
         }
         // Dépôt dans le magasin : jamais une opération (empreinte calculée pendant la copie, borne confirmée).
-        return deps.files.stage(source, { maxBytes: MAX_ATTACHMENT_BYTES, onAdded: () => (added = true) });
+        return withoutPlace(source, { keep: p.asIs === true || deps.keepsPhotoPlace(), maxBytes: MAX_ATTACHMENT_BYTES }, (path, removed) => {
+          placeRemoved = removed;
+          return deps.files.stage(path, { maxBytes: MAX_ATTACHMENT_BYTES, onAdded: () => (added = true) });
+        });
       });
-      return await dropRefused(this.s.db, { sha256: ref.sha256, added }, () => this.s.outsideOperation(() => deps.call({ meetingId: p.meetingId, fileRef: ref, projectId: c.project.id })));
+      const attachment = await dropRefused(this.s.db, { sha256: ref.sha256, added }, () => this.s.outsideOperation(() => deps.call({ meetingId: p.meetingId, fileRef: ref, projectId: c.project.id })));
+      return placeRemoved ? { ...attachment, placeRemoved } : attachment;
     }
     const ref = p.fileRef!;
     if (p.projectId !== c.project.id) {

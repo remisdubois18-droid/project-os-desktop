@@ -497,8 +497,10 @@ attaquable juridiquement »).
   stipulation contraire de la licence de Project OS (`LICENSE`, D-1252), qui y renvoie.
 - **À faire au moment de publier** : une adresse de contact de l'éditeur visible là où Project OS est publié (l'offre
   écrite y renvoie).
-- **Points ouverts** : autres parties de Chromium sous LGPL ou MPL compilées dans `Project OS.exe` (pointeur vers les
-  sources d'Electron et de Chromium dans l'avis, sans copie) : à auditer ; paquet Linux : avis non livré (pas de diffusion
+- **Parties de Chromium sous LGPL ou MPL** (D-1434) : nommées dans l'avis et sous « Chromium » dans la liste des composants, avec
+  l'adresse de leurs sources, sans copie. Tri entre version Windows et autres systèmes : `scripts/chromium-parties.mjs`, à relire
+  à chaque montée d'Electron (l'essai `chromium-parties-d1434` le demande).
+- **Points ouverts** : paquet Linux : avis non livré (pas de diffusion
   Linux prévue) ; texte à faire relire par un professionnel du droit avec la licence de Project OS.
 
 ## Liste des composants et avis de licence livrés — audit du 21/12/2026 (EFC-06, EFC-13)

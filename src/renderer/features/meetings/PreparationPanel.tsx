@@ -74,7 +74,7 @@ export async function attachDocumentVersion(
   ask: typeof call = call,
 ): Promise<Attachment | null> {
   if (!version.intact) return null;
-  const a = await ask('meetings.addAttachment', { meetingId, sourcePath: version.absolutePath });
+  const a = await ask('meetings.addAttachment', { meetingId, sourcePath: version.absolutePath, asIs: true });
   if (a.sha256 === version.sha256) return a;
   await ask('meetings.removeAttachment', { id: a.id, unwanted: true });
   throw new ApiError('VALIDATION', `Le fichier de la version ${version.version} a été altéré ou remplacé depuis l’affichage de la liste : il n’a pas été joint. Rechargez le document et choisissez une version intacte.`);

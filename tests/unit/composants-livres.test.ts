@@ -106,7 +106,7 @@ describe('liste CycloneDX des composants livrés', () => {
 
   it('signale un composant sans version ni licence, et un repère en double', () => {
     const l = list();
-    const { version: _version, licenses: _licenses, ...bare } = l.components[0]!;
+    const { version: _version, licenses: _licenses, components: _parts, ...bare } = l.components[0]!;
     expect(componentsListProblems({ ...l, components: [bare, bare] })).toEqual([
       'composants.cdx.json : Chromium sans version ou sans licence.',
       'composants.cdx.json : Chromium sans version ou sans licence.',

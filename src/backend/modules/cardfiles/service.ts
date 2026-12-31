@@ -43,6 +43,7 @@ import { UUID_PATTERN } from '../../../core/domain/ids';
 import { findType } from '../../../core/domain/method-model';
 import { cardFileFollowers } from '../../util/card-file-removed';
 import { removeQuietly } from '../../util/files';
+import { withoutPlace } from '../../util/photo-place';
 import { rethrowSilence } from '../../util/temp-files';
 import { dropRefused } from '../../workspace/kept-contents';
 import { absentAttachment, isUnproven } from '../../workspace/awaited-contents';
@@ -79,7 +80,7 @@ const CARD_FILE_CONTENT_ABSENT_MESSAGE = 'Le contenu de la pièce jointe n’est
 export class CardFileService {
   constructor(private readonly s: WorkspaceSession) {}
 
-  private deps: { files: FilesPort; call: (params: CardFileRefCall) => Promise<CardFileList> } | null = null;
+  private deps: { files: FilesPort; call: (params: CardFileRefCall) => Promise<CardFileList>; /** Réglage de ce poste (D-1430). */ keepsPhotoPlace: () => boolean } | null = null;
   attachDeps(deps: NonNullable<CardFileService['deps']>): void {
     this.deps = deps;
   }
@@ -264,10 +265,15 @@ export class CardFileService {
     }
     if (size > CARD_FILE_MAX_BYTES) throw new PosError('VALIDATION', cardFileTooBigMessage());
     let added = false;
-    const staged = await deps.files.stage(sourcePath, { maxBytes: CARD_FILE_MAX_BYTES, onAdded: () => (added = true) });
+    let placeRemoved = false;
+    const staged = await withoutPlace(sourcePath, { keep: deps.keepsPhotoPlace(), maxBytes: CARD_FILE_MAX_BYTES }, (path, removed) => {
+      placeRemoved = removed;
+      return deps.files.stage(path, { maxBytes: CARD_FILE_MAX_BYTES, onAdded: () => (added = true) });
+    });
     // Le nom rangé est portable : un nom que la référence refuserait (espace de bord, nom réservé, point final) est renommé.
     const ref: FileRef = { ...staged, fileName: cardFileName(staged.fileName) };
-    return await dropRefused(this.s.db, { sha256: ref.sha256, added }, () => this.s.outsideOperation(() => deps.call({ itemId: c.item.id, fileRef: ref, projectId: c.project.id })));
+    const list = await dropRefused(this.s.db, { sha256: ref.sha256, added }, () => this.s.outsideOperation(() => deps.call({ itemId: c.item.id, fileRef: ref, projectId: c.project.id })));
+    return placeRemoved ? { ...list, placeRemoved } : list;
   }
 
   private async addFromRef(c: { item: Item; project: Project }, ref: FileRef, projectId: string | undefined): Promise<CardFileList> {

@@ -34,4 +34,10 @@ export interface TrashPort {
   /** Ce que les modules gardent pour ces objets, dont les données propres au poste. Protections levées (`lift`) exigées. */
   dropReceived(kind: 'item' | 'survey', projectId: string, purgeId: string, ids: readonly string[]): void;
   removeNotedFiles(): void;
+  /**
+   * Lignes en ajout seul d'un projet en cours, retirées à la demande (D-1431) : `remove` s'exécute protections levées, et le Journal perd le
+   * contenu des lignes qui citent `ids`. `summary`, sans rien de l'effacé, est la trace du projet. Une transaction : tout ou rien. Refusé hors
+   * d'un projet modifiable.
+   */
+  eraseRows(projectId: string, ids: readonly string[], summary: string, remove: () => void): void;
 }

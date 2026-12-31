@@ -11,6 +11,8 @@ import { RETENTION_HOLDS_PORT, type RetentionHolds } from '../../../core/retenti
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { retentionMigrations } from './migrations';
+import { OldData } from './old-data';
+import { exportRegister } from './register';
 import { RetentionService } from './service';
 import { StationMarks } from './station-mark';
 
@@ -26,6 +28,8 @@ function createRetentionHandlers(ctx: ModuleContext): Handlers<keyof RetentionAp
   const marks = new StationMarks(ctx.app.opts.settingsDir);
   const of = (s: WorkspaceSession) => s.service('retention', () => new RetentionService(s, marks));
   const svc = () => of(ctx.requireSession());
+  const months = () => ctx.app.settings.get().oldDataMonths ?? {};
+  const old = () => ctx.requireSession().service('retention.old', (s) => new OldData(s, months, ctx.app.call.bind(ctx.app)));
 
   ticks.set(ctx.app, async () => {
     const s = ctx.app.currentSession;
@@ -62,6 +66,17 @@ function createRetentionHandlers(ctx: ModuleContext): Handlers<keyof RetentionAp
     'retention.reminderShown': () => svc().reminderShown(),
     'retention.eraseNow': (p) => svc().eraseNow(p.projectId, p.confirmName),
     'retention.reportSeen': () => svc().reportSeen(),
+    'retention.oldData': () => old().state(),
+    'retention.setOldData': (p) => {
+      ctx.app.settings.update((draft) => {
+        const { [p.kind]: _was, ...others } = draft.oldDataMonths ?? {};
+        draft.oldDataMonths = p.months === null ? others : { ...others, [p.kind]: p.months };
+      });
+      return old().state();
+    },
+    'retention.oldDataList': (p) => old().list(p.kind),
+    'retention.eraseOldData': (p) => old().erase(p.kind, p.ids),
+    'retention.exportRegister': (p) => exportRegister(ctx, p),
   };
 }
 

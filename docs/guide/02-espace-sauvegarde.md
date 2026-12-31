@@ -804,14 +804,15 @@ Relisez un export `.posexport` : les données, le Journal ou « Tout ce qui la c
 
 ## Durées de conservation des projets clos
 
-Cette rubrique règle combien d’années garder un projet après sa clôture. Elle est dans **Paramètres**, groupe **Avancé**, rubrique
+Cette rubrique règle combien d’années garder un projet après sa clôture, et combien de mois garder certaines données d’un
+[projet qui dure](#données-personnelles-dun-projet-qui-dure). Elle est dans **Paramètres**, groupe **Avancé**, rubrique
 **Durées de conservation**.
 
 **Au départ, aucune durée n’est choisie : rien n’est signalé, rien n’est effacé.** Project OS n’en conseille aucune. Demandez-la à votre délégué à
 la protection des données ou au service des archives.
 
 **Ouvrir les modèles RGPD** mène à trois textes à compléter : la fiche du registre, l’analyse d’impact et l’information des participants. Ils sont
-aussi [dans ce guide](MODELES-RGPD.md).
+aussi [dans ce guide](MODELES-RGPD.md). **Enregistrer la fiche du registre remplie…** écrit la première en Word, d’après vos réglages.
 
 ### Choisir une durée
 
@@ -895,3 +896,50 @@ Si la copie échoue, rien n’est effacé et l’écran dit pourquoi. Elle a bes
 - Dans une sauvegarde restaurée, la durée s’applique de nouveau, avec un délai entier de 30 jours.
 
 Le son et les transcriptions ont leur propre durée ([chapitre 9](09-reunions-enregistrements.md)).
+
+### Données personnelles d’un projet qui dure
+
+Un projet peut durer des années, pas les données de ses invités. Dans **Durées de conservation**, la carte **Dans un projet qui dure** donne une
+durée à quatre sortes de données, de 1 mois à 3 ans :
+
+| Données | La durée part |
+|---|---|
+| **Invités d’un événement** | du dernier jour du programme, ou du jour où l’invité a été ajouté s’il est plus tardif |
+| **Réponses aux sondages et aux formulaires** | de la clôture du sondage, ou de la réponse si la fiche créée est terminée |
+| **Courriels et invitations envoyés** | de l’envoi |
+| **Questions à l’assistant et ses réponses** | de la question |
+
+1. Ouvrez **Choisir les durées** et choisissez une durée. Au départ, il n’y en a aucune.
+2. Cliquez sur **Revoir…** pour lire ce qui la dépasse. **Mon travail** vous le signale aussi.
+3. Cochez ce qui ne sert plus, puis cliquez sur **Effacer définitivement**.
+
+Rien ne s’efface tout seul, et rien n’est coché d’avance.
+
+**Ne sont jamais proposés :**
+
+- un projet clos, gelé ou prêté ;
+- les invités d’un événement dont le programme n’a pas de date, ou pas pour tous ses temps ;
+- la fiche d’un formulaire tant qu’elle n’est pas terminée ;
+- l’invitation à une réunion, à un événement ou à une formation à venir ;
+- les courriels d’un projet partagé avec votre équipe.
+
+**À savoir :**
+
+- L’effacement est définitif : il ne passe pas par la corbeille. Vos sauvegardes gardent ce qu’elles contenaient déjà.
+- Effacer un envoi retire ses destinataires et son objet de Project OS. Le message reste dans votre messagerie.
+- Dans un projet partagé, ce que vous effacez l’est chez tous ceux qui y ont accès.
+- Ces durées valent sur cet ordinateur.
+
+### Photos jointes
+
+Un téléphone écrit dans chaque photo l’endroit où elle a été prise. Quand vous joignez une photo à un élément, à une réunion ou à une visite,
+Project OS retire ce lieu de la copie qu’il garde. Votre fichier d’origine n’est pas touché.
+
+Pour garder le lieu, cochez **Garder le lieu de la prise de vue (sur cet ordinateur)**, dans **Durées de conservation**.
+
+**À savoir :**
+
+- L’image, sa date et le nom de l’appareil ne changent pas.
+- Les photos déjà jointes gardent leur lieu. Pour l’enlever, retirez la photo et joignez-la de nouveau.
+- Une photo ajoutée dans la rubrique **Documents** reste identique à votre fichier, lieu compris.
+- Une vidéo garde son lieu. Un lieu écrit à la main dans une légende reste aussi.

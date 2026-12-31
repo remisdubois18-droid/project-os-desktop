@@ -37,13 +37,13 @@ export const NATIVE_RUN_PROPS = { title: '<w:b/><w:sz w:val="32"/>', heading: '<
 /** Espacement de paragraphe de chaque genre ; absent pour un champ et un paragraphe. */
 export const NATIVE_SPACING = { title: { after: '240' }, heading: { before: '240', after: '120' } } as const;
 
-const spacingProps = (s: { before?: string; after?: string }) => `<w:spacing${s.before ? ` w:before="${s.before}"` : ''}${s.after ? ` w:after="${s.after}"` : ''}/>`;
+export const spacingProps = (s: { before?: string; after?: string }) => `<w:spacing${s.before ? ` w:before="${s.before}"` : ''}${s.after ? ` w:after="${s.after}"` : ''}/>`;
 
 /**
  * Tableau à bordures fines, largeur répartie, suivi d'un paragraphe vide (règle commune aux deux écrivains) : `rows[0]` est la
  * ligne d'en-tête ; chaque cellule est son paragraphe déjà écrit.
  */
-function tableXml(columnCount: number, rows: readonly (readonly string[])[]): string {
+export function tableXml(columnCount: number, rows: readonly (readonly string[])[]): string {
   const width = Math.floor(9000 / Math.max(1, columnCount));
   const borders = `<w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(border).join('')}</w:tblBorders>`;
   return (

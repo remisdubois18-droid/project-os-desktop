@@ -46,6 +46,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'boardmodel.list',
   'cardfile.counts', 'cardfile.image', 'board.getLook', 'board.getFlow', 'board.getImages',
   'cardfile.list',
+  'cardfile.photoPlace',
   'checklist.counts',
   'checklist.list',
   'comment.counts',
