@@ -32,6 +32,7 @@ import type { ChangeNotice, Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { criticalPath, type ScheduledTask } from '../../../../core/domain/critical-path';
 import { formatDateFr, toIsoDate } from '../../../../core/domain/dates';
+import { pausesText } from '../../../../core/domain/task-pauses';
 import { halvesOf, type DayHalves } from '../../../../core/domain/day-halves';
 import { decimalText } from '../../../../core/domain/text';
 import { itemNames } from '../../../../core/domain/fields';
@@ -58,7 +59,7 @@ import { useViewFilter } from '../views/use-shared-filter';
 import { FilterHidesAll, ViewHidesAll, filterEmptiesPlanning } from '../views/FilterHidesAll';
 import { viewStartFields } from '../views/use-view-condition';
 import { FILTER_EMPTY_PLANNING, VIEW_EMPTY_DATED } from '../views/kanban-filter-messages';
-import { rowDaysOf, type RowDays } from './gantt-row-days';
+import { pausedDays, rowDaysOf, type RowDays } from './gantt-row-days';
 import { dropDay, isoOf, localDate, stepper, svarEnd } from './gantt-dates';
 import * as M from './gantt-messages';
 import { columnHoldsToday, ganttScaleAvailable, ganttScalePlan, registerMondayWeek, shownRange, spanDays } from './gantt-scale';
@@ -96,6 +97,8 @@ import { usePlanColumns } from '../views/use-plan-columns';
 import { PlanPicked } from '../views/PlanPicked';
 import { usePlanRows } from '../views/use-plan-rows';
 import { GANTT_PRINT_OPEN } from '../views/GanttPrintDialog';
+import { pausesSaid } from '../views/pause-plan';
+import { PauseTask } from '../views/PauseTask';
 import { agreesBigMove, askBigMove, isBigMove } from '../views/plan-big-move';
 import { PlanLinkForm } from '../views/PlanLinkForm';
 import { PlanLoad } from '../views/PlanLoad';
@@ -179,7 +182,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
   const rowDays = useMemo(() => {
     const t = team.data ? { calendar: team.data.calendar, origin: team.data.origin } : null;
     const read = dueDays.data?.of;
-    return new Map<string, RowDays>(model.cpmTasks.map((x) => [x.id, read === undefined ? rowDaysOf(null, null, t) : rowDaysOf(x.assignee, read, t)]));
+    return new Map<string, RowDays>(model.cpmTasks.map((x) => [x.id, pausedDays(read === undefined ? rowDaysOf(null, null, t) : rowDaysOf(x.assignee, read, t), x.pauses)]));
   }, [model, team.data, dueDays.data]);
   const typeOf = (id: string) => findType(def, itemById.get(id)?.typeKey ?? '');
   const calOf = (id: string): WorkCalendar | null => rowDays.get(id)?.calendar ?? calendar;
@@ -322,11 +325,11 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
     if (!w.ok) return say(w.why);
     if (isBigMove(1 + w.writes.length) && !asked) return askBigMove(1 + w.writes.length, say, () => live.current.applyPlan(row, plan, kind, { rev: item.rev }));
     const halves = plan.halves?.after ?? halvesOf(item);
-    const moved = (row.milestone ? M.announceMilestone(row.ref, plan.end) : kind === 'move' ? M.announceMoved(row.ref, plan.start, plan.end, halves) : M.announceResized(row.ref, plan.start, plan.end, halves));
+    const moved = plan.pauses ? pausesSaid(row.ref, plan.pauses.after, plan) : (row.milestone ? M.announceMilestone(row.ref, plan.end) : kind === 'move' ? M.announceMoved(row.ref, plan.start, plan.end, halves) : M.announceResized(row.ref, plan.start, plan.end, halves));
     const base = [moved, ...limitWarnings(row.ref, schedulingOf(item), { start: plan.start, end: plan.end }, calOf(row.id))].join(' ');
     void run(
       async () => {
-        const r = await writeComposite({ item, fields: plan.fields, before: plan.before, ...(plan.halves ? { halves: plan.halves } : {}) }, w);
+        const r = await writeComposite({ item, fields: plan.fields, before: plan.before, ...(plan.halves ? { halves: plan.halves } : {}), ...(plan.pauses ? { pauses: plan.pauses } : {}) }, w);
         // Rien d'écrit (la tâche du geste refusée) : échec, l'annulation précédente reste offerte.
         if (r.undo.steps.length === 0) return { ok: false as const, why: r.failedWhy ?? '' };
         return { ok: true as const, value: r };
@@ -1339,6 +1342,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
                   <td>{formatDateFr(r.start)}{r.halves?.start ? ', après-midi' : ''}</td>
                   <td>
                     {formatDateFr(r.end)}{r.halves?.end ? ', midi' : ''}
+                    {r.pauses && <span className="muted small" data-testid="gantt-paused"> ({pausesText(r.pauses)})</span>}
                     {r.hasChildren && (
                       <span className="muted small gantt-parent-dates" data-testid="gantt-parent-dates">
                         {' '}
@@ -1415,6 +1419,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
                           onSubmit={(value) => saveProgress(r.id, value)}
                           onClose={() => setProgressEdit(null)}
                         />
+                        {!desk && <PauseTask def={def} item={currentItem(r.id)} calendar={calOf(r.id)} busy={busy} onPlan={(plan) => applyPlan(r, plan, 'resize')} />}
                       </FocusBack>
                     )}
                   </td>

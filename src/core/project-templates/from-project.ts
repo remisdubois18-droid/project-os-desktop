@@ -14,6 +14,7 @@ import { dueKeyOf, startKeyOf } from '../domain/automation-dates';
 import { isIsoDate } from '../domain/dates';
 import { compareRank } from '../domain/rank';
 import { isPersonField, namesIn } from '../domain/fields';
+import { resumeDay } from '../domain/task-pauses';
 import { firstPlannedDate, planProjectCopy, type PlanSkipped, type ProjectCopyInput } from '../domain/project-copy';
 import { normalizeName } from '../domain/workcal-resolve';
 import { isCreditNote } from '../procurement/credit-notes';
@@ -206,7 +207,12 @@ export function templateFromProject(a: FromProjectInput): FromProjectResult {
       const constraint = c && (c.date === null || at !== null) ? { type: c.type, day: at } : null;
       const deadline = i.scheduling.deadline === null ? null : toDay(i.scheduling.deadline, 'end');
       const { halves } = i.scheduling;
-      if (constraint || deadline !== null || halves) item.scheduling = { constraint, deadline, ...(halves ? { halves } : {}) };
+      // Arrêts (D-1555) : jours comptés aussi ; un arrêt hors de portée, ou tombé à rien, n'est pas gardé.
+      const pauses = (i.scheduling.pauses ?? []).flatMap((p) => {
+        const [stop, resume] = [toDay(p.from, 'start'), toDay(resumeDay(p), 'start')];
+        return stop !== null && resume !== null && resume > stop ? [{ stop, resume }] : [];
+      });
+      if (constraint || deadline !== null || halves || pauses.length > 0) item.scheduling = { constraint, deadline, ...(halves ? { halves } : {}), ...(pauses.length > 0 ? { pauses } : {}) };
     }
     item.lists = i.lists.map((l) => ({
       title: l.title,

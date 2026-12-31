@@ -36,6 +36,7 @@ import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { dayNumber, formatDateFr, fromDayNumber, isIsoDate } from '../domain/dates';
 import { freeHalves, halvesOf, type DayHalves } from '../domain/day-halves';
 import { findType, stateCategory } from '../domain/method-model';
+import { leafPauses, withPauses } from '../domain/task-pauses';
 import { plural } from '../domain/text';
 import { DEPARTURE_DAYS } from '../domain/workday-words';
 import { calendarFor, sameName, type WorkcalCalendars } from '../domain/workcal-resolve';
@@ -432,6 +433,9 @@ export function workloadLateRemainingText(count: number, asOf: string): string |
     : `${count} éléments gardent un reste à faire alors que leur fin (ou leur seule date) est avant le ${formatDateFr(asOf)} : ce reste est compté « non planifié », il n’est reporté sur aucune date. Voir la rubrique « Temps », section « À replanifier ».`;
 }
 
+/** La charge suit les dates du planning : ses demi-journées et ses interruptions y comptent alors aussi. */
+export const followsPlan = (type: ObjectTypeDef | undefined, keys: { start: string | undefined; end: string | undefined } | undefined): boolean => keys?.start === type?.roles?.start && keys?.end === type?.roles?.due;
+
 /**
  * Clés des champs de dates de la charge, par type du bloc `workload` (BAO-4, R-a) : le champ dit par le bloc, sinon le rôle du type (début,
  * échéance). Une seule règle pour la charge et pour les propositions de date de l'onglet « Temps » (R-d). Type absent de la méthode : écarté.
@@ -529,6 +533,7 @@ export function computeWorkloadDetailed(
   // BAO-4 : jour du serveur, d'où part le reste à faire, ce jour compris (R-a) ; `null` : aucun reste appliqué (paramètre absent, jour illisible).
   const asOf = remaining ? usableDate(remaining.asOf) : null;
   let lateRemaining = 0;
+  const pausesOf = leafPauses(items);
   for (const it of items) {
     const r = byType.get(it.typeKey);
     if (!r || it.deletedAt) continue;
@@ -551,7 +556,13 @@ export function computeWorkloadDetailed(
     let end = usableDate(rawEnd);
     if ((rawStart !== null && start === null) || (rawEnd !== null && end === null)) unusableDates++;
     // Demi-journées du planning (D-1368) : seulement si la charge suit les dates du planning, et tant que le début n'est pas ramené à aujourd'hui.
-    let halves = r.startKey === r.type.roles?.start && r.endKey === r.type.roles?.due ? halvesOf(it) : undefined;
+    const follows = followsPlan(r.type, { start: r.startKey, end: r.endKey });
+    let halves = follows ? halvesOf(it) : undefined;
+    /** Jours de la personne sans ceux où la tâche est arrêtée (D-1555), sous la même condition. */
+    const workedBy = (who: string | null): WorkCalendar | null => {
+      const cal = days === null ? null : daysOf(who).calendar;
+      return cal && follows ? withPauses(cal, pausesOf(it.id)) : cal;
+    };
     let late = false;
     if (asOf !== null) {
       // Le reste part d'aujourd'hui, ce jour compris : une fin (ou une seule date) avant aujourd'hui ne le place nulle part ; un début passé est ramené à aujourd'hui.
@@ -581,14 +592,14 @@ export function computeWorkloadDetailed(
       let fallback = false;
       for (const [who, percent] of byResource) {
         const partLoad = roundAmount((load * percent) / 100);
-        const partSpread = distributeLoadDetailed(kind, partLoad, start, end, days === null ? null : daysOf(who).calendar, halves);
+        const partSpread = distributeLoadDetailed(kind, partLoad, start, end, workedBy(who), halves);
         if (partSpread.fallback) fallback = true;
         entries.push({ resource: who, contribution: { itemId: it.id, ref: it.ref, title: it.title, load: partLoad }, shares: partSpread.shares, late });
       }
       if (fallback) calendarFallback++;
       continue;
     }
-    const spread = distributeLoadDetailed(kind, load, start, end, days === null ? null : daysOf(resource).calendar, halves);
+    const spread = distributeLoadDetailed(kind, load, start, end, workedBy(resource), halves);
     if (spread.fallback) calendarFallback++;
     entries.push({ resource, contribution: { itemId: it.id, ref: it.ref, title: it.title, load }, shares: spread.shares, late });
   }

@@ -14,6 +14,7 @@ import { effectiveTiming, isMilestoneType, timingLong, type TimedTask } from '..
 import { stateCategory } from '../../../core/domain/method-model';
 import { codedRef, withProjectCode } from '../../../core/domain/qualified-ref';
 import { checkScheduling, CONSTRAINT_LABELS, CONSTRAINT_TYPES, hasScheduling, needsDate, NO_CONSTRAINT_LABEL, schedulingOf, storedScheduling, type ConstraintType, type TaskScheduling } from '../../../core/domain/task-constraint';
+import { leafPauses, pausesIn, pausesText } from '../../../core/domain/task-pauses';
 import { plural } from '../../../core/domain/text';
 import { planningSpan } from '../../../core/domain/workday-spans';
 import type { WorkCalendar } from '../../../core/domain/workdays';
@@ -24,7 +25,8 @@ import { useDirtyGuard } from '../../components/leave-guard';
 import { OTHER_PROJECT_END } from './gantt/gantt-messages';
 import { buildGanttModel } from './gantt/gantt-model';
 import { proposeReschedule } from './gantt/gantt-reschedule';
-import { rowDaysOf, type RowDays } from './gantt/gantt-row-days';
+import { pausedDays, rowDaysOf, type RowDays } from './gantt/gantt-row-days';
+import { ItemPause } from './ItemPause';
 import { constraintText } from './scheduling-text';
 import { loadDueDays } from './views/use-automations';
 import { loadTeamCalendar } from './views/use-plan-days';
@@ -42,7 +44,8 @@ const SCHEDULING_PARENT = 'Ses dates suivent ses sous-éléments : seule une dat
 export function schedulingSummary(s: TaskScheduling): string {
   if (!hasScheduling(s)) return SCHEDULING_NONE;
   const halves = s.halves && halvesText(s.halves);
-  return [s.constraint ? `${constraintText(s.constraint)}.` : null, s.deadline ? `Date limite : ${formatDateFr(s.deadline)}.` : null, halves ? `${halves[0]!.toUpperCase()}${halves.slice(1)}.` : null].filter(Boolean).join(' ');
+  const paused = s.pauses?.length ? pausesText(s.pauses) : '';
+  return [s.constraint ? `${constraintText(s.constraint)}.` : null, s.deadline ? `Date limite : ${formatDateFr(s.deadline)}.` : null, halves ? `${halves[0]!.toUpperCase()}${halves.slice(1)}.` : null, paused ? `${paused[0]!.toUpperCase()}${paused.slice(1)}.` : null].filter(Boolean).join(' ');
 }
 
 export const showsScheduling = (def: MethodDefinition, item: Item): boolean => planningSpan(def, item) !== null || hasScheduling(schedulingOf(item));
@@ -106,7 +109,7 @@ async function readElsewhere(link: Link, projectId: string): Promise<Predecessor
 
 /** Période d'un prédécesseur et ses jours de travail ; annulé, il est hors du planning, comme pour le recalcul. */
 const placeOf = (item: Item, def: MethodDefinition, span: TimedTask | null, d: ProjectDays): Pick<Predecessor, 'span' | 'out' | 'calendar'> =>
-  stateCategory(def, item.typeKey, item.state) === 'cancelled' ? { span: null, out: 'cancelled' } : { span, calendar: d.row(assigneeOf(def, item)).calendar };
+  stateCategory(def, item.typeKey, item.state) === 'cancelled' ? { span: null, out: 'cancelled' } : { span, calendar: pausedDays(d.row(assigneeOf(def, item)), item.pauses).calendar };
 
 /** Place d'une tâche « le plus tard possible » : celle que « Recalculer le planning… » proposerait maintenant, par le même calcul. */
 function latestPlace(item: Item, def: MethodDefinition, items: readonly Item[], links: readonly Link[], d: ProjectDays, now: TimedTask): LatestPlace {
@@ -151,6 +154,7 @@ export async function readWhy(item: Item, def: MethodDefinition, projectItems: r
   // Les liens « fin → début » et « début → début » d'un parent valent pour ses sous-éléments (D-329).
   const parents: Item[] = [];
   for (let p = item.parentId ? byId.get(item.parentId) : undefined; p && !parents.includes(p); p = p.parentId ? byId.get(p.parentId) : undefined) parents.push(p);
+  const pausesOf = leafPauses(items);
   const s = schedulingOf(item);
   const preds = await Promise.all(
     links.flatMap((l) => {
@@ -158,12 +162,12 @@ export async function readWhy(item: Item, def: MethodDefinition, projectItems: r
       const timing = effectiveTiming({ type: l.dependencyType, lag: l.lagDays });
       if ((l.fromId !== item.id && !via) || (via && timing.type !== 'fs' && timing.type !== 'ss')) return [];
       const pred = byId.get(l.toId);
-      const read = pred ? Promise.resolve<Predecessor>({ ref: pred.ref, title: pred.title, ...placeOf(pred, def, spanOf(pred), projectDays) }) : readElsewhere(l, item.projectId);
+      const read = pred ? Promise.resolve<Predecessor>({ ref: pred.ref, title: pred.title, ...placeOf({ ...pred, pauses: pausesOf(pred.id) }, def, spanOf(pred), projectDays) }) : readElsewhere(l, item.projectId);
       return [read.then((p): DriverLink => ({ ...p, ...timing, ...(via ? { via: via.ref } : {}) }))];
     }),
   );
   const latest = s.constraint?.type === 'alap' ? latestPlace(item, def, items, links, projectDays, span) : 'unknown';
-  return whyLines(dateDrivers({ span, scheduling: s, links: preds, calendar: projectDays.row(assigneeOf(def, item)).calendar, latest }), s);
+  return whyLines(dateDrivers({ span, scheduling: s, links: preds, calendar: pausedDays(projectDays.row(assigneeOf(def, item)), item.pauses).calendar, latest }), s);
 }
 
 interface Draft {
@@ -218,7 +222,7 @@ export function ItemSchedulingSection({ item, def, items, readOnly = false }: { 
     });
   };
   // Cette section ne s'enregistre pas toute seule, contrairement au reste de la fiche : sa saisie se garde comme celle d'un formulaire (planning-11).
-  useDirtyGuard(() => draft !== null && !readOnly && (JSON.stringify(storedScheduling(schedulingIn(draft))) !== JSON.stringify(now) || form.current?.checkValidity() === false), save);
+  useDirtyGuard(() => draft !== null && !readOnly && (JSON.stringify(storedScheduling(schedulingIn(draft))) !== JSON.stringify({ ...now, pauses: undefined }) || form.current?.checkValidity() === false), save);
   if (!showsScheduling(def, item)) return null;
   const parent = items.some((i) => i.parentId === item.id && !i.deletedAt);
   const milestone = isMilestoneType(def, item.typeKey);
@@ -228,8 +232,18 @@ export function ItemSchedulingSection({ item, def, items, readOnly = false }: { 
     <section ref={section} data-testid="item-scheduling" aria-label={SCHEDULING_TITLE}>
       <h3>{SCHEDULING_TITLE}</h3>
       <p className="small" data-testid="item-scheduling-value">
-        {schedulingSummary(now)}
+        {schedulingSummary({ ...now, pauses: parent || !span ? [] : pausesIn(span, now.pauses) })}
       </p>
+      {parent && now.pauses && (
+        <p className="small">
+          Son interruption n’agit plus : les dates suivent les sous-éléments.{' '}
+          {!readOnly && (
+            <button type="button" className="btn btn-link btn-sm" disabled={busy} onClick={() => void act(async () => void (await call('items.setScheduling', { id: item.id, pauses: [] })))}>
+              Retirer l’interruption
+            </button>
+          )}
+        </p>
+      )}
       {parent && now.constraint && (
         <p className="small">
           {SCHEDULING_IDLE}{' '}
@@ -240,6 +254,7 @@ export function ItemSchedulingSection({ item, def, items, readOnly = false }: { 
           )}
         </p>
       )}
+      {!parent && !readOnly && <ItemPause item={item} def={def} readDays={() => readDays(item.projectId)} />}
       {draft === null || readOnly ? (
         <p className="item-scheduling-actions">
           {!item.deletedAt && !readOnly && (

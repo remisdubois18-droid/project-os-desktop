@@ -26,6 +26,7 @@ import { meetingTypeOf, resolveMeetingsConfig } from '../meetings/config';
 import { dueKeyOf, startKeyOf } from '../domain/automation-dates';
 import { planProjectCopy, type ProjectCopyPlan, type SourceItem } from '../domain/project-copy';
 import type { TaskScheduling } from '../domain/task-constraint';
+import { pauseFrom } from '../domain/task-pauses';
 import type { DetailedCopyList } from '../domain/card-copy';
 import type { WorkCalendar } from '../domain/workdays';
 import { localInstant } from '../reminders/personal';
@@ -272,8 +273,13 @@ export function planFromTemplate(a: FromTemplateInput): FromTemplateResult {
     }
     return out;
   };
+  const paused = (pauses: { stop: number; resume: number }[] | undefined) =>
+    (pauses ?? []).flatMap((p) => {
+      const read = pauseFrom(on(p.stop), on(p.resume));
+      return read.ok ? [read.pause] : [];
+    });
   const scheduling = (s: ProjectTemplateItem['scheduling']): TaskScheduling | undefined =>
-    s && { constraint: s.constraint && { type: s.constraint.type, date: s.constraint.day === null ? null : on(s.constraint.day) }, deadline: s.deadline === null ? null : on(s.deadline), ...(s.halves ? { halves: s.halves } : {}) };
+    s && { constraint: s.constraint && { type: s.constraint.type, date: s.constraint.day === null ? null : on(s.constraint.day) }, deadline: s.deadline === null ? null : on(s.deadline), ...(s.halves ? { halves: s.halves } : {}), ...(s.pauses ? { pauses: paused(s.pauses) } : {}) };
 
   const objectTypes = typesForCopy(def);
   const typeOf = new Map(objectTypes.map((t) => [t.key, t]));

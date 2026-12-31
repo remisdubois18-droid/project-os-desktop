@@ -24,13 +24,14 @@ import { PosError } from '../../../core/contracts/errors';
 import { toIsoDate } from '../../../core/domain/dates';
 import { assigneeOf } from '../../../core/reminders/work';
 import type { ConstraintType } from '../../../core/domain/task-constraint';
+import { withPauses } from '../../../core/domain/task-pauses';
 import { calendarFor, type WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import type { WorkCalendar } from '../../../core/domain/workdays';
 import { planPhaseRows } from '../../../core/domain/phase-rows';
 import { phaseMilestoneLabel } from '../../../core/domain/phases';
 import { foldText } from '../../../core/domain/text';
 import { toEvent } from '../core/history';
-import { fieldIssues, isFieldValue, ORIGIN_KINDS } from '../core/items';
+import { fieldIssues, isFieldValue, ORIGIN_KINDS, pausesRead } from '../core/items';
 // GANTT-LIENS (relance 1) : même lecture des liens que `links.list`, type et décalage compris (CH-12 : plus de copie locale).
 import { toLink, type LinkRow } from '../core/links';
 import { toLinkEnd, type LinkEndRow } from '../core/link-end';
@@ -125,6 +126,7 @@ interface ItemRow {
   deadline?: string | null;
   start_half?: number | null;
   end_half?: number | null;
+  pauses?: string | null;
 }
 
 /** Même construction que `toItem` du noyau (`items.list`) : lecture groupée seulement, aucune règle nouvelle. */
@@ -152,6 +154,7 @@ const toCachedItem = (r: ItemRow): Item => ({
   ...(r.deadline ? { deadline: r.deadline } : {}),
   ...(r.start_half ? { startHalf: true as const } : {}),
   ...(r.end_half ? { endHalf: true as const } : {}),
+  ...pausesRead(r.pauses),
 });
 
 /** Méthode d'un projet : sa version (`clé@version`) et sa définition, `null` si elle manque (les calculs du projet le disent). */
@@ -231,7 +234,7 @@ export class ItemSnapshot {
                       + IFNULL(length(phase), 0) + IFNULL(length(deleted_at), 0) + IFNULL(length(method_element), 0) + length(updated_by)
                       + length(created_by) + length(created_at)) || ':' ||
                   IFNULL(GROUP_CONCAT(id || constraint_type || IFNULL(constraint_date, ''), ','), '') || ':' || IFNULL(GROUP_CONCAT(id || deadline, ','), '') || ':' ||
-                  IFNULL(GROUP_CONCAT(CASE WHEN start_half + 0 > 0 OR end_half + 0 > 0 THEN id || IFNULL(start_half, 0) || IFNULL(end_half, 0) END, ','), '') AS sig
+                  IFNULL(GROUP_CONCAT(CASE WHEN start_half + 0 > 0 OR end_half + 0 > 0 THEN id || IFNULL(start_half, 0) || IFNULL(end_half, 0) END, ','), '') || ':' || IFNULL(GROUP_CONCAT(id || pauses, ','), '') AS sig
            FROM items GROUP BY project_id`,
         )
         .map((r) => [r.project_id, r.sig]),
@@ -784,7 +787,10 @@ export class PortfolioService {
           }
           resolved.set(key, cal);
         }
-        return resolved.get(key)!;
+        const days = resolved.get(key)!;
+        // Arrêts de la tâche (D-1555) ; ceux d'un parent n'agissent plus.
+        const parent = days !== null && item.pauses !== undefined && this.s.db.get('SELECT 1 FROM items WHERE parent_id = ? AND deleted_at IS NULL LIMIT 1', item.id) !== undefined;
+        return days === null || parent ? days : withPauses(days, item.pauses);
       },
     };
   }

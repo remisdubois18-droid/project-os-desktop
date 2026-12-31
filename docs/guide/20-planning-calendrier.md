@@ -290,6 +290,27 @@ Une tâche qui attend une matinée de travail commence alors l’après-midi du 
 - Le décalage d’un lien reste en jours entiers.
 - La charge compte la demi-journée. Le budget, la frise et les références restent en jours.
 
+### Interrompre une tâche, puis la reprendre
+
+Une tâche s’arrête parfois quelques jours : une livraison qui manque, une équipe appelée ailleurs. Vous n’avez pas à la couper en deux.
+
+1. Sous le diagramme, sur la ligne de la tâche, choisissez **Avancement**, puis **Interrompre la tâche…**.
+   Dans la fiche, le même bouton est sous **Dates imposées**.
+2. Donnez le jour de l’arrêt (**Arrêt le**) et le jour de la reprise (**Reprise le**). Le premier n’est plus travaillé, le second l’est de nouveau.
+3. Lisez la nouvelle fin, écrite sous les dates, puis choisissez **Interrompre**.
+
+La quantité de travail reste la même : la fin recule d’autant de jours de travail. Les tâches qui suivent sont repoussées si elles ne tiennent plus.
+**Annuler** remet tout comme avant.
+
+- Sur le diagramme, la barre est interrompue pendant l’arrêt. Sous le diagramme, les dates de l’arrêt sont écrites à côté de la fin.
+- La charge ne compte rien pendant l’arrêt : le travail se répartit sur les autres jours.
+- L’interruption garde ses dates. Si vous déplacez la tâche au-delà, elle n’a plus d’effet. Si vous revenez, elle compte de nouveau.
+- Pour changer les dates ou retirer l’interruption, choisissez **Interruption…** au même endroit. Retirée, la fin revient.
+- Une interruption se compte en journées entières. Une tâche en accepte dix au plus.
+- Vous ne savez pas encore quand la tâche reprendra ? Donnez une date probable, puis changez-la.
+- Une tâche qui a des sous-tâches ne s’interrompt pas : interrompez la sous-tâche concernée.
+- La frise, le calendrier, le plan de l’équipe et le Gantt imprimé montrent la barre d’un seul tenant.
+
 ### Déplacer une barre
 
 - **À la souris** : glissez la barre pour la déplacer. Tirez son bord droit pour l’allonger ou la raccourcir.
@@ -673,6 +694,7 @@ Vous pouvez envoyer le planning à une personne qui utilise Microsoft Project, p
 | Les liens, avec leur type et leur décalage | Les liens vers un autre projet |
 | La personne en charge | Les absences et la charge de chacun |
 | Les tâches qui commencent l’après-midi ou finissent à midi | Les heures exactes |
+| Les interruptions posées dans Project OS | Une tâche fractionnée dans Microsoft Project : elle revient d’un seul tenant |
 | Les jours fériés, les fermetures et les jours de travail de l’équipe | Les jours travaillés à moitié : comptés entiers |
 | L’avancement réel, les contraintes et les dates limites | Les coûts |
 | Les dates de la référence choisie | Les autres références |

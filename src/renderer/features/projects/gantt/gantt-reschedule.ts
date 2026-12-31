@@ -16,6 +16,7 @@ import type { Item } from '../../../../core/contracts/entities';
 import { reschedule, type FixedReason, type RescheduleTask } from '../../../../core/domain/reschedule';
 import { halvesChange, halvesOf, halvesText, sameHalves, WHOLE_DAYS, type HalvesChange } from '../../../../core/domain/day-halves';
 import { withParentLinks } from '../../../../core/domain/parent-links';
+import { withPauses } from '../../../../core/domain/task-pauses';
 import { planningSpan } from '../../../../core/domain/workday-spans';
 import { schedulingOf } from '../../../../core/domain/task-constraint';
 import * as M from './gantt-messages';
@@ -85,6 +86,7 @@ export function proposeReschedule(ctx: ShiftContext & { parentIds: ReadonlySet<s
     const span = item ? planningSpan(ctx.def, item) : { start: t.start, end: t.end };
     const start = span?.start ?? null;
     const end = span?.end ?? null;
+    const days = ctx.rowDays.get(t.id)?.calendar ?? ctx.team!;
     const writable = !!item && start !== null && end !== null && planSpan(ctx.def, item, { start, end }).ok;
     return {
       id: t.id,
@@ -92,7 +94,7 @@ export function proposeReschedule(ctx: ShiftContext & { parentIds: ReadonlySet<s
       end,
       milestone: t.milestone,
       category: t.category,
-      calendar: ctx.rowDays.get(t.id)?.calendar ?? null,
+      calendar: ctx.parentIds.has(t.id) ? days : withPauses(days, item?.pauses),
       hasChildren: ctx.parentIds.has(t.id),
       parentId: parentOf(item),
       locked: !writable,
