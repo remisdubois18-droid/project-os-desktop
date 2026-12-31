@@ -5,6 +5,9 @@
  */
 export { plural } from '../../core/domain/text';
 
+/** « Ana, Bo et Cléo ». */
+export const andList = (words: readonly string[]): string => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} et ${words.at(-1)}`);
+
 /** « de Camille », « d’Inès », « d’Yves », « de Yann » (le h, muet ou non, garde « de »). */
 export const ofPerson = (name: string): string => (/^(?:[aeiouœæ]|y(?![aeiou]))/iu.test(name.normalize('NFD').replace(/\p{M}/gu, '')) ? `d’${name}` : `de ${name}`);
 

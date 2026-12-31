@@ -266,7 +266,7 @@ export class RetentionService {
       // Les lignes du Journal du projet restent, sans contenu : leur jeton mène à la trace de l'effacement, qui nomme la copie.
       const erased = s.db.get<{ copy: string }>(
         `SELECT json_extract(t.data, '$.copy') AS copy FROM events t
-         WHERE t.action = 'project_purged' AND json_extract(t.data, '$.copy') IS NOT NULL
+         WHERE t.entity_kind = 'workspace' AND t.action = 'project_purged' AND json_extract(t.data, '$.copy') IS NOT NULL
            AND json_extract(t.data, '$.purgeId') = (SELECT json_extract(e.data, '$.purged') FROM events e WHERE e.project_id = ? ORDER BY e.seq DESC LIMIT 1)`,
         projectId,
       );

@@ -115,13 +115,13 @@ MODULE_DIR.form = 'src/backend/modules/forms';
 BY_SERVICE.form = ['form.save', 'form.remove', 'form.restore', 'form.exportFile', 'form.acceptResponse'];
 // D-1131 (ajout seul) : import des notes d'une visite — `visits/service.ts` passe par `assertWritable` avant toute écriture.
 MODULE_DIR.visits = 'src/backend/modules/visits';
-BY_SERVICE.visits = ['visits.importNotes'];
+BY_SERVICE.visits = ['visits.importNotes', 'visits.keepTwins'];
 // D-1561 (ajout seul) : import du journal rempli sur un téléphone — `sitelog/service.ts` passe par `assertWritable` avant toute écriture.
 MODULE_DIR.sitelog = 'src/backend/modules/sitelog';
 BY_SERVICE.sitelog = ['sitelog.importNotes'];
 // D-1406 (ajout seul) : import des arrivées d'un événement — `guests/service.ts` passe par `assertWritable` avant toute écriture.
 MODULE_DIR.guests = 'src/backend/modules/guests';
-BY_SERVICE.guests = ['guests.importArrivals'];
+BY_SERVICE.guests = ['guests.importArrivals', 'guests.keepTwins'];
 // SONDAGES (ajout seul) : sondages d'un projet — chaque écriture du service (`surveys/service.ts`) passe par `assertWritable`
 // (`writableProject`), bulletin anonyme compris (classé « propre au poste », donc sauté ici ; essai propre du projet prêté).
 MODULE_DIR.survey = 'src/backend/modules/surveys';
@@ -206,6 +206,7 @@ const EXCEPTIONS: Record<string, string> = {
   'techlog.note': 'journal technique du poste (hors de l’espace) : aucune ligne de l’espace ni de projet',
   'workcal.setTeam': 'jours de travail de l’équipe (espace), pas d’une ligne de projet',
   'workcal.setPerson': 'jours de travail d’une personne (espace), pas d’une ligne de projet',
+  'workcal.newsSeen': 'avis lu sur cet ordinateur (réglage de l’espace), aucune ligne de projet',
   // BAO-27 (D-259) : demandes d'absence, propres au poste.
   'documents.importTemplate': 'modèles de documents de l’espace (bibliothèque), pas d’un projet',
   'documents.updateTemplate': 'modèles de documents de l’espace (bibliothèque), pas d’un projet',

@@ -11,12 +11,14 @@ import type { TeamAct, TeamCut } from '../contracts/team';
 import type { TeamProfileCells } from './profiles';
 
 /** Édition de cette version. 2 (D-1207, D-1208) : annuaire des fournisseurs donné par un administrateur, lignes du Journal jugées sur le geste qu'elles racontent.
- * 3 : une création se juge comme une première tant que l'équipe n'en a retenu aucune. */
-export const RULES = { edition: 3 };
+ * 3 : une création se juge comme une première tant que l'équipe n'en a retenu aucune. 4 (D-1482, D-1483, D-1484) : les jours d'une personne écrits par elle ou un
+ * administrateur, tout nom d'auteur contrôlé, jours d'un projet et demi-journées lisibles. */
+export const RULES = { edition: 4 };
 
 const STARTS: ReadonlyMap<number, string> = new Map([
   [2, '0ed17000-0000-4000-8000-000000000002'],
   [3, '0ed17000-0000-4000-8000-000000000003'],
+  [4, '0ed17000-0000-4000-8000-000000000004'],
 ]);
 const RESERVED: ReadonlySet<string> = new Set(STARTS.values());
 

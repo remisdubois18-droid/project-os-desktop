@@ -20,7 +20,10 @@ function createSuppliersHandlers(ctx: ModuleContext): Handlers<keyof SuppliersAp
     'suppliers.history': () => readSharedHistory(ctx.requireSession(), ['suppliers_cards'], ['supplier'], supplierTeller),
     'suppliers.list': () => svc().list(),
     'suppliers.changes': () => svc().changes(),
-    'suppliers.changesSeen': (p) => svc().changesSeen(p.to),
+    'suppliers.changesSeen': ({ to }) => {
+      svc().news.markSeen(to);
+      return { ok: true };
+    },
     'suppliers.add': (p) => svc().add(p),
     'suppliers.update': (p) => svc().update(p),
     'suppliers.addNames': (p) => svc().addNames(p.names),
@@ -33,7 +36,7 @@ function createSuppliersHandlers(ctx: ModuleContext): Handlers<keyof SuppliersAp
 export const suppliersModule: BackendModule = {
   id: 'suppliers',
   migrations: suppliersMigrations,
-  onWorkspaceReady: (session) => serviceOf(session).startSeen(),
+  onWorkspaceReady: (session) => serviceOf(session).news.start(),
   createHandlers: createSuppliersHandlers,
   tableScopes: { suppliers_cards: { kind: 'workspace' } },
 };

@@ -6,7 +6,8 @@
  * mois » (dont celles réglées avant la mise à jour, tant qu'on ne change pas leur façon de compter), phrase affichée : `TEAM_PHRASE` (CAL-l ; la transition est close).
  */
 import { MoreHelp } from '../../components/MoreHelp';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { WorkcalTeam } from '../../../core/contracts/api/workcal';
 import { toApiError, type ApiError } from '../../api/client';
 import { saveTeamDays, useWorkcal, type WorkcalView } from '../../api/workcal';
 import { useLostDays } from './LostDays';
@@ -15,7 +16,7 @@ import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import { toIsoDate } from '../../../core/domain/dates';
 import { frenchHolidays } from '../../../core/domain/public-holidays';
 import { formatDate } from '../../components/dates';
-import { PART_LABELS, WEEKDAY_LABELS } from './people-workdays-messages';
+import { JOINED_NOTE, PART_LABELS, WEEKDAY_LABELS } from './people-workdays-messages';
 import {
   RHYTHM_FROM_LABEL,
   RHYTHM_HINT,
@@ -28,6 +29,7 @@ import {
   RHYTHM_SECTION_ID,
   RHYTHM_TITLE,
   pastNote,
+  rebaseTeamDraft,
   removeRhythm,
   removedRhythms,
   removedStartedNote,
@@ -61,6 +63,7 @@ import {
   emptyClosed,
   holidayKept,
   paramsOfTeamDraft,
+  seenOfTeam,
   teamDirty,
   teamProblem,
   toggleHoliday,
@@ -77,6 +80,8 @@ export interface WorkDaysViewProps {
   error: { message: string } | ApiError | null;
   problem: string | null;
   saved: boolean;
+  /** Quelqu'un d'autre vient de changer ces jours pendant la saisie. */
+  joined?: boolean;
   onDraft(next: TeamDraft): void;
   onYear(year: number): void;
   onSave(): void;
@@ -212,6 +217,11 @@ export function WorkDaysView(p: WorkDaysViewProps) {
         </ul>
       </section>
 
+      {p.joined && (
+        <p role="status" className="muted" data-testid="workdays-team-joined">
+          {JOINED_NOTE}
+        </p>
+      )}
       <ErrorBanner error={p.error} />
       {p.problem !== null && (
         <p role="alert" className="workdays-problem" data-testid="workdays-team-problem">
@@ -309,9 +319,19 @@ export function WorkDaysPage() {
   const view = q.data;
   const stamp = view ? JSON.stringify(view.state.team) : '';
 
-  // Le brouillon repart de l'état lu (chargement, enregistrement, écriture d'un autre poste).
+  /** Ce que le brouillon avait lu. */
+  const base = useRef<WorkcalTeam | null>(null);
+  const [joined, setJoined] = useState(false);
+
+  // Le brouillon repart de l'état lu ; changé ailleurs pendant une saisie, il garde ce que la personne était en train de régler (D-1480).
   useEffect(() => {
-    if (view) setDraft((old) => draftOfTeam(view.state.team, old?.from || today));
+    if (!view) return;
+    const was = base.current;
+    const now = view.state.team;
+    base.current = now;
+    const kept = was !== null && draft !== null && teamDirty(draft, was);
+    setJoined(kept);
+    setDraft(kept ? rebaseTeamDraft(draft, was, now) : draftOfTeam(now, draft?.from || today));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stamp]);
   useDirtyGuard(view && draft ? teamDirty(draft, view.state.team) : false, undefined, 'refuse');
@@ -327,7 +347,9 @@ export function WorkDaysPage() {
     setBusy(true);
     setError(null);
     try {
-      const after = await saveTeamDays(paramsOfTeamDraft(draft));
+      const after = await saveTeamDays({ ...paramsOfTeamDraft(draft), ...(base.current ? { seen: seenOfTeam(base.current) } : {}) });
+      base.current = after.team;
+      setJoined(false);
       setDraft(draftOfTeam(after.team, draft.from));
       setSaved(true);
       q.reload();
@@ -349,6 +371,7 @@ export function WorkDaysPage() {
       error={error}
       problem={problem}
       saved={saved}
+      joined={joined}
       onDraft={(d) => {
         setDraft(d);
         setSaved(false);

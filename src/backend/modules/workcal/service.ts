@@ -8,9 +8,11 @@
  */
 import { formatDateFr } from '../../../core/domain/dates';
 import { PosError } from '../../../core/contracts/errors';
-import type { WorkcalPart, WorkcalProjectDays, WorkcalRhythm, WorkcalRhythmPeriod, WorkcalSelf, WorkcalSpan, WorkcalState } from '../../../core/contracts/api/workcal';
+import type { WorkcalInTeam, WorkcalPart, WorkcalProjectDays, WorkcalRhythm, WorkcalRhythmPeriod, WorkcalSelf, WorkcalSpan, WorkcalState } from '../../../core/contracts/api/workcal';
+import { DAYS_TABLES, daysNews, lastDaysChanges, WORKDAYS_RIGHT_SERVICE, type WorkdaysRightOf } from '../../../core/domain/workcal-news';
 import { frenchHolidays } from '../../../core/domain/public-holidays';
 import { canonicalProjectDays, followsTeam, NO_PROJECT_DAYS, projectDayLines } from '../../../core/domain/workcal-project';
+import { mergePersonDays, mergeProjectDays, mergeTeamDays, type PersonDays, type TeamDays } from '../../../core/domain/workcal-merge';
 import { canonicalSpans, normalizeName, normalizeRhythm, sameName } from '../../../core/domain/workcal-resolve';
 import { createWorkCalendar } from '../../../core/domain/workdays';
 import { PART_TEXT, rhythmSummary } from '../../../core/journal/rhythm-text';
@@ -18,7 +20,8 @@ import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, personResolver, selfEntryOf
 import type { Db } from '../../db/sqlite';
 import type { WorkspaceSession } from '../../workspace/session';
 import { parseRhythm, projectDaysOf, readPeople, readPersonRows, readTeamRows, readWorkcal, TEAM_ID, type PeopleView, type TeamDayRow, type TeamRhythmRow } from './read';
-import { sha256 } from '../../util/hash';
+import { workdaysPersonId as nameKey } from '../../util/workdays-id';
+import { TeamNews } from '../../workspace/team-news';
 
 export interface SetTeamInput {
   /** Rythme de base (CAL-k : celui d'avant la première date). */
@@ -29,6 +32,8 @@ export interface SetTeamInput {
   worked: WorkcalSpan[];
   alsaceMoselle: boolean;
   holidaysOff: { year: number; key: string }[];
+  /** Ce que la page avait lu (D-1480) : seul ce que la personne en a changé s'applique. */
+  seen?: TeamDays | undefined;
 }
 
 interface Wanted {
@@ -52,12 +57,18 @@ export interface SetPersonInput {
   rhythms: WorkcalRhythmPeriod[];
   off: WorkcalSpan[];
   worked: WorkcalSpan[];
+  /** Ce que la page avait lu (D-1480) : seul ce que la personne en a changé s'applique. */
+  seen?: PersonDays | undefined;
 }
 
-const nameKey = (name: string): string => `n:${sha256(name).slice(0, 16)}`;
+/** Dernier lot de chaque ordinateur dont les changements de jours ont été vus ici (D-1482). */
+export const DAYS_SEEN_META = 'jours_vus';
 
 export class WorkcalService {
-  constructor(private readonly s: WorkspaceSession) {}
+  readonly news: TeamNews;
+  constructor(private readonly s: WorkspaceSession) {
+    this.news = new TeamNews(s, DAYS_SEEN_META);
+  }
 
   /**
    * Qui appelle, et ce qu'il lit des jours des personnes (D-136 Q2). V1 sans équipe (D-313) : la seule personne du poste lit et écrit tout.
@@ -90,8 +101,21 @@ export class WorkcalService {
     return readPeople(this.s.db);
   }
 
+  /** Ce que l'équipe sait des jours des personnes : lu dans les envois signés, jamais dans un nom écrit sur la ligne (D-1482). */
+  inTeam(): WorkcalInTeam {
+    const right = this.s.service<WorkdaysRightOf>(WORKDAYS_RIGHT_SERVICE, () => () => null)();
+    if (!right) return { news: [], to: '', last: [], mayWriteOthers: true, admins: [] };
+    const writes = this.news.history.writes(DAYS_TABLES);
+    const self = this.self();
+    const mine = new Set([self.name, ...(self.otherNames ?? [])].map(nameKey));
+    const { names } = readPersonRows(this.s.db);
+    const last = [...lastDaysChanges(writes)].flatMap(([id, change]) => (names.has(id) ? [{ name: names.get(id)!, ...change }] : []));
+    return { news: daysNews(writes, mine, this.news.seen()), to: this.news.mark(), last, ...right };
+  }
+
   /** Jours de l'équipe : l'état complet voulu (valeurs absolues). Administrateur seul (Q8). */
-  setTeam(input: SetTeamInput): WorkcalState {
+  setTeam(asked: SetTeamInput): WorkcalState {
+    const input = this.withTeamNow(asked);
     const wanted = this.validate(input);
     const periods = input.rhythms === undefined ? null : this.validateTeamPeriods(input.rhythms);
     const rhythm = normalizeRhythm(input.rhythm);
@@ -199,11 +223,6 @@ export class WorkcalService {
     const noted = known.people.some((p) => p.id === nameKey(name!) && p.removed_at === null && !known.outdated.has(p.id));
     const shown = noted ? name! : personResolver(this.directory()).canonical(name!);
     const personId = nameKey(shown);
-    const periods = this.validatePeriods(input).map((r) => ({ ...r, id: `${personId}|r:${r.from}` }));
-    const wantedDays = [
-      ...canonicalSpans(input.off).map((c) => ({ id: `${personId}|off:${c.from}:${c.to}:${c.part}`, kind: 'off' as const, ...c })),
-      ...canonicalSpans(input.worked).map((c) => ({ id: `${personId}|worked:${c.from}:${c.to}:${c.part}`, kind: 'worked' as const, ...c })),
-    ];
     return this.s.tx(() => {
       const now = this.s.now();
       const who = this.s.actor.name;
@@ -217,6 +236,14 @@ export class WorkcalService {
         new Map(list.filter((x) => x.person === source).map((x) => ({ ...x, id: `${personId}${x.id.slice(source.length)}` })).map((x) => [x.id, x]));
       const dayById = own(rows.days);
       const rhythmById = own(rows.rhythms);
+      const spansNow = (kind: 'off' | 'worked'): WorkcalSpan[] => [...dayById.values()].filter((d) => d.kind === kind && d.removed_at === null).map((d) => ({ from: d.from_day, to: d.to_day, part: d.part }));
+      const kept: PersonDays = { rhythms: [...rhythmById.values()].filter((r) => r.removed_at === null).map((r) => ({ from: r.from_day, rhythm: parseRhythm(r.rhythm) })), off: spansNow('off'), worked: spansNow('worked') };
+      const days = input.seen ? mergePersonDays(input.seen, input, kept) : input;
+      const periods = this.validatePeriods(days).map((r) => ({ ...r, id: `${personId}|r:${r.from}` }));
+      const wantedDays = [
+        ...canonicalSpans(days.off).map((c) => ({ id: `${personId}|off:${c.from}:${c.to}:${c.part}`, kind: 'off' as const, ...c })),
+        ...canonicalSpans(days.worked).map((c) => ({ id: `${personId}|worked:${c.from}:${c.to}:${c.part}`, kind: 'worked' as const, ...c })),
+      ];
       const wantedDayIds = new Set(wantedDays.map((d) => d.id));
       const wantedRhythmIds = new Set(periods.map((r) => r.id));
       const dayAdded = wantedDays.filter((d) => !dayById.has(d.id));
@@ -254,18 +281,31 @@ export class WorkcalService {
     });
   }
 
+  /** Ce que la personne a changé, posé sur les jours de l'équipe gardés à présent (D-1480). */
+  private withTeamNow({ seen, ...asked }: SetTeamInput): SetTeamInput {
+    if (!seen) return asked;
+    const merged = mergeTeamDays(seen, asked, readWorkcal(this.s.db).team);
+    // Un férié d'Alsace-Moselle retiré n'a plus de sens si la case vient d'être décochée.
+    const known = (h: { year: number; key: string }): boolean => merged.alsaceMoselle || !frenchHolidays(h.year, { alsaceMoselle: true }).some((x) => x.key === h.key && x.zone === 'alsace-moselle');
+    return { ...merged, holidaysOff: merged.holidaysOff.filter(known) };
+  }
+
   /** Jours propres à un projet (D-1367), valeurs absolues ; tout vide : il suit de nouveau l'équipe. La ligne reste, pour que deux postes ne se croisent pas. */
-  setProject({ projectId, ...input }: { projectId: string } & WorkcalProjectDays): WorkcalState {
-    let next: WorkcalProjectDays;
-    try {
-      next = canonicalProjectDays(input);
-    } catch (e) {
-      if (e instanceof RangeError) throw new PosError('VALIDATION', `${e.message}.`.replace(/\.\.$/, '.'));
-      throw e;
-    }
+  setProject({ projectId, seen, ...input }: { projectId: string; seen?: WorkcalProjectDays | undefined } & WorkcalProjectDays): WorkcalState {
+    const canonical = (days: WorkcalProjectDays): WorkcalProjectDays => {
+      try {
+        return canonicalProjectDays(days);
+      } catch (e) {
+        if (e instanceof RangeError) throw new PosError('VALIDATION', `${e.message}.`.replace(/\.\.$/, '.'));
+        throw e;
+      }
+    };
+    canonical(input);
     return this.s.tx(() => {
       this.s.projects.assertWritable(this.s.projects.get(projectId));
       const was = projectDaysOf(this.s.db, projectId);
+      // Jours illisibles : rien à garder, ceux qu'on enregistre les remplacent (D-1480).
+      const next = canonical(seen && was !== null ? mergeProjectDays(seen, input, was ?? NO_PROJECT_DAYS) : input);
       if (was !== null && JSON.stringify(was ?? NO_PROJECT_DAYS) === JSON.stringify(next)) return this.get();
       const text = [next.rhythm === null ? null : JSON.stringify(next.rhythm), JSON.stringify(next.closed), JSON.stringify(next.worked), next.openOnClosures ? 1 : 0, next.openOnHolidays ? 1 : 0, next.everyone ? 1 : 0];
       this.s.db.run(
@@ -284,7 +324,7 @@ export class WorkcalService {
   }
 
   /** Rythmes datés voulus, rangés, chacun sous sa forme canonique ; refuse en entier une date hors bornes, une date répétée, un rythme impossible. */
-  private validatePeriods(input: SetPersonInput): { from: string; text: string | null }[] {
+  private validatePeriods(input: PersonDays): { from: string; text: string | null }[] {
     const refuse = (message: string): never => {
       throw new PosError('VALIDATION', message, [{ path: 'rhythms', message }]);
     };

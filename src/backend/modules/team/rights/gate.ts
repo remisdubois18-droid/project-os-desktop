@@ -2,12 +2,13 @@
 import type { ProjectTeamRights } from '../../../../core/contracts/entities';
 import type { TeamProjectScope } from '../../../../core/contracts/team';
 import { teamScopeKey } from '../../../../core/contracts/team';
+import type { WorkdaysRight } from '../../../../core/domain/workcal-news';
 import type { SuppliersRight } from '../../../../core/suppliers/right';
 import { UP_TO_DATE_MS, type TeamPlaces } from '../../../../core/team/places';
 import { TEAM_RUBRICS, teamRightAtLeast } from '../../../../core/team/profiles';
 import type { TeamState } from '../../../../core/team/acts';
 import { lotAuthor } from '../../../../core/team/rights/author';
-import { contributes, followsProcurement, handlesProcurement, projectKey, projectRight, rightOn, type ProjectRight } from '../../../../core/team/rights/judge';
+import { contributes, followsProcurement, handlesProcurement, projectKey, projectRight, rightOn, writesOthersDays, type ProjectRight } from '../../../../core/team/rights/judge';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { ProjectTeamNames } from '../../types';
 import { teamChangesOf } from '../changes/service';
@@ -66,10 +67,20 @@ export function suppliersRight(session: WorkspaceSession): SuppliersRight | null
   const here = teamHere(session);
   if (!here) return null;
   const verdict = lotAuthor(here.state, here.nextRef({ kind: 'team' }));
-  const present = presentMembers(here.state);
-  const admins = here.state.listMembers().filter((m) => m.admin && !m.removed && present.has(m.id)).map((m) => m.name);
-  return { mayWrite: verdict.ok && handlesProcurement(verdict.author), follows: verdict.ok && followsProcurement(verdict.author), admins: admins.sort((a, b) => a.localeCompare(b, 'fr')) };
+  return { mayWrite: verdict.ok && handlesProcurement(verdict.author), follows: verdict.ok && followsProcurement(verdict.author), admins: adminNames(here.state) };
 }
+
+/** Droit de la personne d'ici sur les jours de travail des autres (D-1482) : la même règle que pour juger son prochain lot. `null` : pas d'équipe. */
+export function workdaysRight(session: WorkspaceSession): WorkdaysRight | null {
+  const here = teamHere(session);
+  if (!here) return null;
+  const verdict = lotAuthor(here.state, here.nextRef({ kind: 'team' }));
+  return { mayWriteOthers: verdict.ok && writesOthersDays(verdict.author), admins: adminNames(here.state) };
+}
+const adminNames = (state: TeamState): string[] => {
+  const present = presentMembers(state);
+  return state.listMembers().filter((m) => m.admin && !m.removed && present.has(m.id)).map((m) => m.name).sort((a, b) => a.localeCompare(b, 'fr'));
+};
 
 /** Nomme et retire un responsable, et arrête le partage. Mêmes règles que `readAccess` de l'état de l'équipe. */
 export function namesOwners(here: Me, scope: TeamProjectScope): boolean {

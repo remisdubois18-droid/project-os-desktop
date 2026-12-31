@@ -3,12 +3,15 @@
  * UC couvert par ce lot). Migrations : identifiants `workcal.NNNN_nom`. Méthodes d'API : `workcal.*` (contrat : src/core/contracts/api/workcal.ts).
  */
 import type { WorkcalApi } from '../../../core/contracts/api';
+import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { workcalMigrations } from './migrations';
 import { WorkcalService } from './service';
 
+const serviceOf = (session: WorkspaceSession): WorkcalService => session.service('workcal', (s) => new WorkcalService(s));
+
 function createWorkcalHandlers(ctx: ModuleContext): Handlers<keyof WorkcalApi & string> {
-  const svc = () => ctx.requireSession().service('workcal', (s) => new WorkcalService(s));
+  const svc = () => serviceOf(ctx.requireSession());
   /** Service des jours de travail (V1 sans comptes, D-312 : aucun garde de compte). */
   const guard = async (): Promise<WorkcalService> => {
     return svc();
@@ -16,6 +19,11 @@ function createWorkcalHandlers(ctx: ModuleContext): Handlers<keyof WorkcalApi & 
   return {
     'workcal.get': async () => (await guard()).get(),
     'workcal.people': () => svc().people(),
+    'workcal.inTeam': () => svc().inTeam(),
+    'workcal.newsSeen': ({ to }) => {
+      svc().news.markSeen(to);
+      return { ok: true };
+    },
     'workcal.setTeam': (p) => svc().setTeam(p),
     'workcal.setPerson': async (p) => (await guard()).setPerson(p),
     'workcal.setProject': (p) => svc().setProject(p),
@@ -27,6 +35,7 @@ const TABLES = ['workcal_team', 'workcal_team_days', 'workcal_people', 'workcal_
 export const workcalModule: BackendModule = {
   id: 'workcal',
   migrations: workcalMigrations,
+  onWorkspaceReady: (session) => serviceOf(session).news.start(),
   createHandlers: createWorkcalHandlers,
   /**
    * Réplication (D-136 Q2 et Q8) : les jours de l'équipe et ceux des personnes sont du contenu de l'espace, copiés sur tous les postes (exception

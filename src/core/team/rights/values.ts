@@ -7,7 +7,10 @@ import { isSupplierName, SUPPLIER_ADDRESS_MAX, SUPPLIER_CONTACT_MAX, SUPPLIER_EM
 import { BOOKING_LABEL_MAX, isMoment, THING_COUNT_MAX, THING_KINDS, THING_NAME_MAX, THING_NOTES_MAX, THING_PLACE_MAX } from '../../bookings';
 import { isIsoDate } from '../../domain/dates';
 import { roundAmount } from '../../finance/format';
+import { NO_PROJECT_DAYS, readProjectDays } from '../../domain/workcal-project';
 import { normalizeName } from '../../domain/workcal-resolve';
+import { MAX_DATE, MIN_DATE } from '../../domain/workdays';
+import type { WorkcalProjectDays } from '../../contracts/api/workcal';
 import { RUNSHEET_DURATION_MAX, RUNSHEET_OFFSET_MAX } from '../../runsheets/bounds';
 import { PERSON_NAME_MAX } from '../../people';
 import { arbitrationRef, requestRef } from '../../portfolio/shared-rows';
@@ -85,22 +88,58 @@ const CHECKS: Readonly<Record<string, Readonly<Record<string, Check>>>> = {
 /** Une heure du calendrier, comme l'application les écrit. */
 const isInstant: Check = (v) => typeof v === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/.test(v) && Number.isFinite(Date.parse(v));
 const isMinutes = (max: number): Check => (v) => Number.isInteger(v) && from(0, max)(v);
-/** Depuis l'édition 2 des règles (D-1206, D-1212). */
-const LATER_CHECKS: typeof CHECKS = {
-  runsheets: { start_at: isInstant, started_at: isInstant, back_at: isInstant, ended_at: isInstant },
-  runsheet_steps: { offset_min: isMinutes(RUNSHEET_OFFSET_MAX), duration_min: isMinutes(RUNSHEET_DURATION_MAX), started_at: isInstant, ended_at: isInstant },
+const isSwitch: Check = (v) => v === 0 || v === 1;
+/** Un réglage des jours de travail, en JSON, comme l'écran l'écrit : le reste ne se compterait plus (D-1484). */
+const isDaysSetting = (key: keyof WorkcalProjectDays): Check => (v) => {
+  try {
+    return typeof v === 'string' && readProjectDays({ ...NO_PROJECT_DAYS, [key]: JSON.parse(v) }) !== null;
+  } catch {
+    return false;
+  }
 };
+const isWorkDay: Check = (v) => isIsoDate(v) && v >= MIN_DATE && v <= MAX_DATE;
+const dayRow = { from_day: isWorkDay, to_day: isWorkDay };
+const rhythmRow = { from_day: isWorkDay, rhythm: isDaysSetting('rhythm') };
+/** Vérifications ajoutées depuis, avec l'édition des règles où chacune commence (D-1206, D-1212, D-1484). */
+const LATER_CHECKS: ReadonlyMap<number, typeof CHECKS> = new Map<number, typeof CHECKS>([
+  [2, {
+    runsheets: { start_at: isInstant, started_at: isInstant, back_at: isInstant, ended_at: isInstant },
+    runsheet_steps: { offset_min: isMinutes(RUNSHEET_OFFSET_MAX), duration_min: isMinutes(RUNSHEET_DURATION_MAX), started_at: isInstant, ended_at: isInstant },
+  }],
+  [4, {
+    items: { start_half: isSwitch, end_half: isSwitch },
+    workcal_project_days: { rhythm: isDaysSetting('rhythm'), closed: isDaysSetting('closed'), worked: isDaysSetting('worked'), open_on_closures: isSwitch, open_on_holidays: isSwitch, everyone: isSwitch },
+    workcal_team: { rhythm: isDaysSetting('rhythm'), alsace_moselle: isSwitch },
+    workcal_team_days: dayRow,
+    workcal_team_rhythms: rhythmRow,
+    // Le nom n'est pas jugé ici : il peut venir d'un tableur, sur deux lignes ou très long, et la saisie l'accepte.
+    workcal_people: { rhythm: isDaysSetting('rhythm') },
+    workcal_person_days: dayRow,
+    workcal_person_rhythms: rhythmRow,
+  }],
+]);
+/** Une absence ou une fermeture ne finit pas avant de commencer ; ses deux dates s'écrivent ensemble. */
+function endsBeforeItStarts(row: TeamRow): boolean {
+  const cell = (column: string): TeamCell | undefined => row.cells.find((c) => c.column === column);
+  const [a, b] = [cell('from_day'), cell('to_day')];
+  if (row.table !== 'workcal_team_days' && row.table !== 'workcal_person_days') return false;
+  if (row.kind === 'update' && (a === undefined) !== (b === undefined)) return true;
+  return a !== undefined && b !== undefined && 'value' in a && 'value' in b && typeof a.value === 'string' && typeof b.value === 'string' && a.value > b.value;
+}
 
 /** Une valeur absente ou vidée par le ménage n'est pas jugée : la base refuse d'elle-même de montrer une ligne incomplète. */
 export function hasSoundValues(row: TeamRow, keyColumns: readonly string[], edition = 1): boolean {
-  if (edition >= 2 && Object.hasOwn(LATER_CHECKS, row.table) && (row.kind === 'insert' || row.kind === 'update') && !row.cells.every((c) => isSound(LATER_CHECKS[row.table]![c.column], c))) return false;
-  const checks = Object.hasOwn(CHECKS, row.table) ? CHECKS[row.table]! : null;
-  if (!checks || (row.kind !== 'insert' && row.kind !== 'update')) return true;
+  if (row.kind !== 'insert' && row.kind !== 'update') return true;
+  for (const [since, all] of LATER_CHECKS) if (edition >= since && !row.cells.every((c) => isSound(checksOf(all, row.table)?.[c.column], c))) return false;
+  if (edition >= 4 && endsBeforeItStarts(row)) return false;
+  const checks = checksOf(CHECKS, row.table);
+  if (!checks) return true;
   if (!keyColumns.every((column, i) => checks[column]?.(row.key[i] ?? null) ?? true)) return false;
-  return row.cells.every((c) => isSoundCell(row.table, c));
+  return row.cells.every((c) => isSound(checks[c.column], c));
 }
+const checksOf = (all: typeof CHECKS, table: string): Readonly<Record<string, Check>> | null => (Object.hasOwn(all, table) ? all[table]! : null);
 export function isSoundCell(table: string, c: TeamCell): boolean {
-  return [CHECKS, LATER_CHECKS].every((all) => isSound(Object.hasOwn(all, table) ? all[table]![c.column] : undefined, c));
+  return [CHECKS, ...LATER_CHECKS.values()].every((all) => isSound(checksOf(all, table)?.[c.column], c));
 }
 function isSound(check: Check | undefined, c: TeamCell): boolean {
   if (!check || (!('large' in c) && c.value === null)) return true;

@@ -1111,6 +1111,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
       {links.error && <ReadFailed what="les dépendances" error={{ message: links.data ? links.error.message : M.LINKS_UNREAD }} onRetry={links.reload} stale={!!links.data} testId="gantt-links-unread" />}
       {team.data === null && (
         <p className="muted small" role="note" data-testid="gantt-calendar-unread">
+          {team.error && `${team.error.message} `}
           {M.CALENDAR_UNREAD}
         </p>
       )}
