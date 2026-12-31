@@ -17,6 +17,7 @@ import { resolveQualityConfig } from '../../../core/quality/config';
 import { decisionPlace, FOLLOWED_KIND, followedFrom, RESERVES_DECISION_LABEL } from '../../../core/quality/reserve-follow';
 import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
 import { fieldHint } from '../../../core/domain/sample-options';
+import { amountFieldText, type Vat } from '../../../core/vat';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { clearDependents } from '../../../core/domain/field-rules';
 import { useShownFields } from '../../components/use-shown-fields';
@@ -303,6 +304,7 @@ export function ItemEditor({
   teamRights,
   steps,
   placeable = false,
+  vat = null,
 }: {
   target: EditorTarget;
   method: MethodVersionRecord;
@@ -330,6 +332,8 @@ export function ItemEditor({
   steps?: SheetSteps | null;
   /** La personne peut poser la fiche à côté de la page : jamais par-dessus une autre fenêtre. */
   placeable?: boolean;
+  /** TVA du projet, quand il la gère : chaque montant dit s'il s'écrit en HT ou en TTC (D-1459). */
+  vat?: Vat | null;
 }) {
   const aside = useLook('item') === 'side' && placeable && target.mode === 'edit';
   const toast = useToast();
@@ -790,9 +794,10 @@ export function ItemEditor({
     const tile = all === tileFields;
     const loadUnit = !readOnly && !item?.deletedAt ? loadUnitOf(method.definition, type.key, f) : null;
     const person = tile && f.type === 'person' && f.key === type.roles?.assignee && typeof currentValues[f.key] === 'string' ? String(currentValues[f.key]) : '';
+    const told = amountFieldText(method.definition, vat, { typeKey: type.key, fields: { ...item?.fields, ...currentValues } }, items, f);
     return (
     <div key={f.key} className={tile ? `item-tile${person ? ' has-avatar' : ''}` : isLong(f) ? 'span-2' : ''} {...frame(`fields.${f.key}`)}>
-      <FormField label={f.label} htmlFor={`item-f-${f.key}`} required={f.required} hint={fieldHint(f)} error={issues.get(`fields.${f.key}`)}>
+      <FormField label={told.label} htmlFor={`item-f-${f.key}`} required={f.required} hint={fieldHint(told)} error={issues.get(`fields.${f.key}`)}>
         {type.roles?.description === f.key && f.type === 'longtext' && !f.formula ? (
           <DescriptionField
             key={item?.id ?? 'new'}

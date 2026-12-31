@@ -93,11 +93,14 @@ describe('procurementBudgetFeed', () => {
         },
         [l2.id]: { committed: 0, actual: 0, paid: 0, paidUnknownCount: 0, explanation: feed.lines[1]!.explanation, sources: [{ itemId: faVide.id, kind: 'invoice', amount: 0, date: null, paidDate: null }] },
       },
+      // D-1460 : la commande sans ligne se dit, sans entrer dans les totaux.
+      unattachedOpen: feed.unattachedOpen,
     });
+    expect(feed.unattachedOpen.length).toBeGreaterThan(0);
   });
 
   it('non configuré : vide', () => {
-    expect(procurementBudgetFeed(simpleMethod, resolveProcurementConfig(simpleMethod), items)).toEqual({ configured: false, lines: [], unattached: [], unattachedPaid: [] });
+    expect(procurementBudgetFeed(simpleMethod, resolveProcurementConfig(simpleMethod), items)).toEqual({ configured: false, lines: [], unattached: [], unattachedPaid: [], unattachedOpen: [] });
   });
 });
 
