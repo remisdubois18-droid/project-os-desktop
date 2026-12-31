@@ -26,9 +26,10 @@ import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { Item, Link, MilestoneDecision, Project } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { formatDateFr } from '../../../core/domain/dates';
-import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
+import { typesWithTrait } from '../../../core/domain/method-model';
 import { itemRightNote, itemWritable, readOnlyNote, typesWritable } from '../../../core/domain/project-writable';
-import { qualityOverview, testsToPlan, type AnomalyCounts, type CampaignSummary, type QualityOverview, type ReserveRow, type ReserveStatus } from '../../../core/quality/campaigns';
+import { qualityOverview, testsToPlan, type AnomalyCounts, type CampaignSummary, type QualityOverview, type ReserveCounts, type ReserveRow, type ReserveStatus } from '../../../core/quality/campaigns';
+import { RESERVE_STATUS_TONES, RESERVE_STATUS_WORDS } from '../../../core/visits/compute';
 import { campaignListsLeftToFill } from '../../../core/documents/library-deliverables';
 import { matrixShown } from '../../../core/quality/traceability';
 import { resolveQualityConfig, type QualityConfig } from '../../../core/quality/config';
@@ -41,11 +42,10 @@ import { RegisterExportButton } from '../../components/print/RegisterExportButto
 import type { LinkedCall } from '../../components/linked-create';
 import { useReserveFollow } from '../../components/reserve-follow';
 import { plural } from '../../components/text';
-import { Button, EmptyState } from '../../components/ui';
+import { Badge, Button, EmptyState } from '../../components/ui';
 import { MoreRow, useSliced } from '../../components/slice-row';
 import { isCopy } from '../projects/copy-text';
 import { MethodUpdateNote } from '../projects/MethodUpdateNote';
-import { StateBadge } from '../projects/StateBadge';
 import type { GenerateDocumentRequest, PreparedTemplate, ProjectContext } from '../types';
 import { CampaignRun, runLabel, type RunRequest } from './CampaignRun';
 import { FailedExecutions } from './FailedExecutions';
@@ -53,7 +53,15 @@ import { OpenAnomalies } from './OpenAnomalies';
 import { TraceabilityMatrix } from './TraceabilityMatrix';
 import { ALREADY_PREPARED, preparedTestIds, prepareCampaign, undoPreparation, type PrepareResult, type QualityCall, type UndoResult } from './prepare';
 
-export const RESERVE_STATUS_LABELS: Record<ReserveStatus, string> = { open: 'Ouvertes', blocked: 'Bloquantes', lifted: 'Levées', cancelled: 'Annulées' };
+/** Comptes des réserves, dits comme dans « Réserves et visites » : une réserve bloquante est aussi à lever (D-1513). */
+export function reserveFigures(c: ReserveCounts): { key: ReserveStatus; label: string; value: number }[] {
+  return [
+    { key: 'open', label: 'À lever', value: c.open + c.blocked },
+    { key: 'blocked', label: 'Dont bloquantes', value: c.blocked },
+    { key: 'lifted', label: 'Levées', value: c.lifted },
+    ...(c.cancelled > 0 ? [{ key: 'cancelled' as const, label: 'Annulées', value: c.cancelled }] : []),
+  ];
+}
 export const READ_ONLY_TEXT = 'Ce projet est en lecture : la rubrique montre la recette sans rien modifier.';
 export const PARTIAL_TEXT = 'Copie partielle : les compteurs ne portent que sur les éléments de cette copie.';
 export const LIFT_HINT = 'Une réserve se lève dans sa fiche, par une personne, selon les statuts de la méthode.';
@@ -310,7 +318,7 @@ function CampaignsTable(p: { ctx: Pick<ProjectContext, 'openItem' | 'items'>; de
   );
 }
 
-function ReservesTable({ ctx, rows, byId, def }: { ctx: Pick<ProjectContext, 'openItem'>; rows: ReserveRow[]; byId: Map<string, Item>; def: MethodDefinition }) {
+function ReservesTable({ ctx, rows, byId }: { ctx: Pick<ProjectContext, 'openItem'>; rows: ReserveRow[]; byId: Map<string, Item> }) {
   const cut = useSliced()(rows);
   if (rows.length === 0) return <p className="muted">Aucune réserve visible.</p>;
   return (
@@ -333,7 +341,7 @@ function ReservesTable({ ctx, rows, byId, def }: { ctx: Pick<ProjectContext, 'op
                 <th scope="row">
                   <ItemLink ctx={ctx} item={item} id={r.id} />
                 </th>
-                <td>{item ? <StateBadge workflow={findWorkflow(def, item.typeKey)} state={item.state} /> : r.stateLabel}</td>
+                <td><Badge tone={RESERVE_STATUS_TONES[r.status]} title={`Statut de la fiche : ${r.stateLabel}`}>{RESERVE_STATUS_WORDS[r.status]}</Badge></td>
                 <td>{r.createdBy}</td>
                 <td>
                   {r.campaignId && (
@@ -613,19 +621,14 @@ export function RecetteView(p: {
         <section className="quality-block" aria-labelledby="quality-reserves-title" data-quality="bloc-reserves">
           <h2 id="quality-reserves-title">Réserves</h2>
           <ul className="quality-inline" aria-label="Réserves par état">
-            {(['open', 'blocked', 'lifted'] as const).map((s) => (
-              <li key={s} data-reserves={s}>
-                {RESERVE_STATUS_LABELS[s]} : <strong>{overview.reserveCounts[s]}</strong>
+            {reserveFigures(rc).map((f) => (
+              <li key={f.key} data-reserves={f.key}>
+                {f.label} : <strong>{f.value}</strong>
               </li>
             ))}
-            {overview.reserveCounts.cancelled > 0 && (
-              <li data-reserves="cancelled">
-                {RESERVE_STATUS_LABELS.cancelled} : <strong>{overview.reserveCounts.cancelled}</strong>
-              </li>
-            )}
           </ul>
           <p className="small muted">{LIFT_HINT}</p>
-          <ReservesTable ctx={ctx} rows={overview.reserves} byId={byId} def={def} />
+          <ReservesTable ctx={ctx} rows={overview.reserves} byId={byId} />
         </section>
       )}
       <MilestoneReserves decisions={p.decisions} follow={p.follow} reason={p.followReason} writable={writable} />

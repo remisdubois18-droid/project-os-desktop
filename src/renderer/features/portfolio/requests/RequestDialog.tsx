@@ -18,6 +18,7 @@ import { Sign } from '../../../components/icons';
 import { Button, ErrorBanner, FormField, Modal, formatDateTime } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
 import { closeForm } from '../../../components/close-form';
+import { useNavigation } from '../../../shell/navigation';
 import { todayIso, useOpenProject } from '../shared';
 import { AnswerTag, costLabel, scoreLabel } from './request-text';
 import { RequestFormDialog } from './RequestForm';
@@ -65,6 +66,7 @@ export function RequestDialog({
     if (deciding) decision.current?.scrollIntoView({ block: 'center' });
   }, [deciding]);
   const openProject = useOpenProject();
+  const { navigate } = useNavigation();
   const editable = OPEN_TO_DECISION.has(r.status);
   const active = criteria.filter((c) => c.archivedAt === null);
   const program = programs?.programs.find((p) => p.id === r.programId) ?? null;
@@ -144,7 +146,12 @@ export function RequestDialog({
         <section className="portfolio-block" aria-label="Qualification">
           <h2>Qualification</h2>
           {active.length === 0 ? (
-            <p className="muted">Aucun critère de priorité : ajoutez-en dans le Portefeuille, sous « Autres vues », « Priorités ». Les demandes se notent sur les mêmes critères que les projets.</p>
+            <p className="muted">
+              Aucun critère de priorité. Les demandes se notent sur les mêmes critères que les projets.{' '}
+              <button type="button" className="link-button" onClick={() => navigate({ kind: 'section', key: 'portfolio-priorities' })}>
+                Ajouter des critères dans « Priorités »
+              </button>
+            </p>
           ) : (
             <table className="table demand-scores" aria-label="Notes de la demande">
               <thead>

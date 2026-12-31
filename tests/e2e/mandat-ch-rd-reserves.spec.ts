@@ -136,7 +136,7 @@ test('(a)(d)(f) validé avec réserves → fenêtre d’office → deux réserve
   await expect(history).toContainText('Réserves suivies : RS-1 (ouverte), RS-2 (ouverte)');
   await expect(history.getByRole('button', { name: 'Suivre ces réserves…' })).toBeVisible();
 
-  // Recette : réserves ouvertes, chacune avec son action reliée.
+  // Recette : réserves à lever, chacune avec son action reliée.
   await ongletProjet(page, 'Recette', { exact: true });
   const tab = page.locator('[data-quality="onglet"]');
   await expect(tab.locator('[data-reserves="open"]')).toContainText('2');

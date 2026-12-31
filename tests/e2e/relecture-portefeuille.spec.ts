@@ -186,8 +186,7 @@ test('programme et objectif changés ailleurs ; champ quitté au clavier ; nombr
   await direction.fill('d'.repeat(130));
   await direction.press('Enter');
   await expect(direction).toHaveValue('d'.repeat(130));
-  await page.getByTestId('portfolio-other-views').click();
-  await page.getByRole('menuitem', { name: 'Projets à surveiller', exact: true }).click();
+  await rubrique(page, 'Vue d’ensemble');
   await question(page).getByRole('button', { name: 'Continuer la saisie' }).click();
   await direction.fill('Support');
 
@@ -206,8 +205,7 @@ test('programme et objectif changés ailleurs ; champ quitté au clavier ; nombr
   await expect.poll(saved).toEqual([['Essai 1', 3000]]);
   // « Quitter sans enregistrer » ne touche pas ce qui est enregistré.
   await budget.fill('12abc');
-  await page.getByTestId('portfolio-other-views').click();
-  await page.getByRole('menuitem', { name: 'Projets à surveiller', exact: true }).click();
+  await rubrique(page, 'Vue d’ensemble');
   await question(page).getByRole('button', { name: 'Quitter sans enregistrer' }).click();
   await expect(page.locator('#portfolio-view-title')).toHaveText('Projets à surveiller');
   expect(await saved()).toEqual([['Essai 1', 3000]]);

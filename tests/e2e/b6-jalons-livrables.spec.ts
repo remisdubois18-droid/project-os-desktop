@@ -5,7 +5,7 @@
  *    « Note de cadrage » est créé dans « Livrables » et relié au document ; le document passé à « Terminé » valide le livrable, et le
  *    jalon du cadrage est validé sans autre saisie.
  * 2. En réalisation : l'écran cite les deux actions restées ouvertes dans le cadrage, le prérequis des actions est « Non rempli » et
- *    « Validé » n'est pas proposé ; « Reporter les 2 éléments ouverts à l'étape « Clôture »… » les reporte, et le jalon peut être validé.
+ *    « Validé » n'est pas proposé ; « Reporter à l'étape « Clôture » les 2 éléments exigés par le jalon… » les reporte, et le jalon peut être validé.
  * Données fictives ; aucune requête hors du poste.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -98,7 +98,7 @@ test('Note de cadrage = livrable validé avec son document ; actions du cadrage 
     await expect(dialog).toBeHidden();
 
     // Report explicite à l'étape suivante, en un geste : le jalon de réalisation peut être validé.
-    await page.getByRole('button', { name: 'Reporter les 2 éléments ouverts à l’étape « Clôture »…' }).click();
+    await page.getByRole('button', { name: 'Reporter à l’étape « Clôture » les 2 éléments exigés par le jalon…' }).click();
     await dialog.getByRole('button', { name: 'Reporter à l’étape « Clôture »' }).click();
     await expect(page.getByText('2 éléments reportés à l’étape « Clôture ».')).toBeVisible();
     await expect(reste).toHaveCount(0);

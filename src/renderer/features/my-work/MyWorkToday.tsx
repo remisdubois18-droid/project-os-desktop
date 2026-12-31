@@ -28,6 +28,7 @@ type Line = { kind: 'overdue' | 'week'; row: MyWorkRow };
 
 export function TodaySection({
   today,
+  offAhead,
   overdue: allOverdue,
   week: allWeek,
   hasBlocked = false,
@@ -40,6 +41,8 @@ export function TodaySection({
 }: {
   /** Jour du chargement (AAAA-MM-JJ). */
   today: string | undefined;
+  /** Jours non travaillés à venir (`MyWork.offAhead`). */
+  offAhead?: readonly string[] | undefined;
   overdue: MyWorkRow[];
   /** Éléments à échéance d'aujourd'hui à dans six jours, par date. */
   week: MyWorkRow[];
@@ -87,7 +90,7 @@ export function TodaySection({
       )}
       {kind === 'week' && row.e.date && <strong className="my-work-when">{row.e.date === today ? 'Aujourd’hui' : weekdayOf(row.e.date)}</strong>}
       <span className="small muted my-work-meta">{rowMeta(kind, row)}</span>
-      {today && <RowMenu row={row} today={today} />}
+      {today && <RowMenu row={row} today={today} off={offAhead} />}
     </li>
     );
   };
@@ -105,7 +108,7 @@ export function TodaySection({
         À faire aujourd’hui
         <span className="cockpit-count">{now.length}</span>
         {dueToday.length > 0 && lateRows.length > 0 && <span className="small muted my-work-now-late">dont {lateRows.length} en retard</span>}
-        {today && <PostponeLate rows={lateRows} today={today} />}
+        {today && <PostponeLate rows={lateRows} today={today} off={offAhead} />}
       </h2>
       {now.length === 0 ? (
         <p className="muted small">
