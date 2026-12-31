@@ -175,6 +175,9 @@ test('S33-a — au clavier seul depuis « Mon travail » : décisions, objet blo
   const fichePrestataire = page.getByRole('dialog', { name: /Choisir le prestataire/ });
   await expect(fichePrestataire).toBeVisible();
   await clavier(page, fichePrestataire.getByRole('button', { name: 'Enregistrer la décision' }));
+  // Date de décision à venir : la fiche le dit et demande une confirmation, atteinte au clavier elle aussi.
+  await expect(fichePrestataire).toContainText('La date de cette décision est à venir');
+  await clavier(page, fichePrestataire.getByRole('button', { name: 'Confirmer', exact: true }));
   await expect.poll(async () => (await api<{ state: string }>(page, 'items.get', { id: prestataire.id })).state).toBe('prise');
   await page.keyboard.press('Escape');
   await expect(fichePrestataire).toBeHidden();

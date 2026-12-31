@@ -188,17 +188,14 @@ test('grande procédure : plusieurs rangées, PDF en A3 et sur plusieurs pages',
     const boxes = await canvas.locator('[data-diagram-node]').evaluateAll((all) => all.map((e) => (e as unknown as { getBoundingClientRect(): { x: number; y: number; width: number; height: number } }).getBoundingClientRect()).map((r) => ({ x: r.x, y: r.y, r: r.x + r.width, b: r.y + r.height })));
     return (Math.max(...boxes.map((b) => b.r)) - Math.min(...boxes.map((b) => b.x))) / (Math.max(...boxes.map((b) => b.b)) - Math.min(...boxes.map((b) => b.y)));
   };
-  await page.waitForTimeout(800);
+  await expect.poll(etendue).toBeLessThan(3);
   await shot(page, 'd1423-rangees');
-  expect(await etendue()).toBeLessThan(3);
 
   await page.getByTestId('diagram-layout').click();
   await expect.poll(etendue).toBeGreaterThan(5);
-  await page.waitForTimeout(600);
   await shot(page, 'd1423-une-rangee');
   await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
-  await expect(page.getByTestId('diagram-export')).toBeEnabled();
-  await page.waitForTimeout(500);
+  await expect(page.getByRole('button', { name: 'Enregistrer', exact: true })).toBeDisabled();
 
   // Une seule rangée : illisible en A4, la feuille se choisit.
   const several = join(s.root, 'parties.pdf');
@@ -217,9 +214,9 @@ test('grande procédure : plusieurs rangées, PDF en A3 et sur plusieurs pages',
   const a3 = join(s.root, 'a3.pdf');
   await saveDialogTo(app, a3);
   await page.getByTestId('diagram-layout-rows').click();
-  await page.waitForTimeout(600);
+  await expect.poll(etendue).toBeLessThan(3);
   await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
-  await page.waitForTimeout(500);
+  await expect(page.getByRole('button', { name: 'Enregistrer', exact: true })).toBeDisabled();
   await exporterSchema(page, 'pdf');
   await page.getByTestId('diagram-sheet-a3').check();
   await shot(page, 'd1423-feuille-rangees');
