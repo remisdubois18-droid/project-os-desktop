@@ -42,10 +42,10 @@ export function invoiceNumber(def: MethodDefinition, invoice: { typeKey: string;
   return typeof own === 'string' && own.trim() !== '' ? own.trim() : (TITLED.exec(invoice.title.trim())?.[1] ?? '');
 }
 
-/** Numéro tel qu'il se compare : « N° F-77 » et « f77 » sont le même. Sans chiffre (« ? », « à venir »), ce n'est pas un numéro. */
+/** Numéro tel qu'il se compare : « N° F-77 » et « f77 » sont le même, « 2026-1-12 » et « 2026-11-2 » non. Sans chiffre (« ? », « à venir »), ce n'est pas un numéro. */
 export function numberKey(v: unknown): string {
   if (typeof v !== 'string' || !/\d/.test(v)) return '';
-  return searchFold(v).trim().replace(/^(?:n\s*[°ºo]\s*[.:]?|numero|facture)(?=[\s\d:.-]|$)/, '').replace(/[^\p{L}\p{N}]/gu, '');
+  return searchFold(v).trim().replace(/^(?:n\s*[°ºo]\s*[.:]?|numero|facture)(?=[\s\d:.-]|$)/, '').replace(/(?<=\d)[^\p{L}\p{N}]+(?=\d)/gu, '-').replace(/[^\p{L}\p{N}-]|(?<!\d)-|-(?!\d)/gu, '');
 }
 
 /** Ce qui s'écrit quand la personne dit que cette facture n'est pas un doublon ; rien sans numéro. */

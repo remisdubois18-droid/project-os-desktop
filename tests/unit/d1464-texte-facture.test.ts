@@ -80,6 +80,18 @@ describe('aucun compte ne reste', () => {
       expect(withoutBankAccount(`RIB : ${cut(x, [3, 6, 9, 14], ' ')}`)).toBe('RIB : ');
     }
   });
+  it('un compte écrit avec ses libellés, sur une ligne ou dans un tableau', () => {
+    const [bank, desk, account, key] = ['20041', '01005', '0500013M026', '06'];
+    for (const [text, kept] of [
+      [`Banque ${bank} Guichet ${desk} Compte ${account} Clé ${key}. Merci`, 'Banque . Merci'],
+      [`Code banque : ${bank}\nCode guichet : ${desk}\nN° de compte : 05000 13M02 6\nClé RIB : ${key}`, 'Code banque : '],
+      [`ETABLISSEMENT ${bank} | AGENCE ${desk} | COMPTE ${account} | CLE ${key}`, 'ETABLISSEMENT '],
+      [`Compte ${account} clé RIB ${key}, guichet ${desk}`, `, guichet ${desk}`],
+      [`VIREMENTFR 14${bank}${desk}${account}${key}`, 'VIREMENT'],
+    ] as const) expect(withoutBankAccount(text)).toBe(kept);
+    const said = 'Compte client 4512, commande 20041 du 12/03/2027, clé 3 mm, banque d’accueil 2 m, guichet 01005';
+    expect(withoutBankAccount(said)).toBe(said);
+  });
   it('la lettre du compte à part, un mot de banque un peu avant, un pays coupé à sa façon', () => {
     const spaced = '20041 01005 0500013 M 026 06';
     for (const before of ['Virement : ', 'RIB n° ', 'Compte n° ', 'Compte bancaire : ', 'Lumen ']) expect(withoutBankAccount(`${before}${spaced}`)).toBe(before);
