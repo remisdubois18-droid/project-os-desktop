@@ -62,8 +62,8 @@ const PHRASES: Readonly<Record<string, string>> = {
 /** La phrase de la charge à faire porte une date et un nombre d'éléments : seuls ces morceaux changent, la date et le nombre restent. */
 const MORCEAUX: readonly (readonly [string, string])[] = [
   [' : éléments terminés et annulés exclus : l’onglet montre', '. Éléments terminés et annulés exclus : la rubrique montre'],
-  ['réestimé (rubrique « Temps ») compte pour son reste à faire, réparti à partir du ', 'réestimé compte pour son reste à faire. Ce reste (rubrique « Temps ») est réparti à partir du '],
-  [' inclus jusqu’à sa fin ; les autres éléments', ' inclus jusqu’à la fin de l’élément. Les autres éléments'],
+  ['a des temps passés ou un reste à faire réestimé (rubrique « Temps ») compte pour son reste à faire, réparti à partir du ', 'a des temps passés, un reste à faire réestimé ou un « % achevé » compte pour son reste à faire. Ce reste (rubrique « Temps ») est réparti à partir du '],
+  [' inclus jusqu’à sa fin ; les autres éléments', ' inclus jusqu’à la fin de l’élément. Le « % achevé » retire la part déjà faite : 10 jours faits à 80 % comptent pour 2, sauf reste réestimé dans la rubrique « Temps ». Les autres éléments'],
 ];
 /** La phrase d'un compte de risques porte son nombre : il doit rester le même. */
 const redite = (phrase: string): string | undefined => {
