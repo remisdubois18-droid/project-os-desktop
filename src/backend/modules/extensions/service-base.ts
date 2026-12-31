@@ -17,6 +17,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { codeRuleFor } from './code-rule';
 import { extensionHostFor } from './host-port';
 import { stationOf } from './station';
+import { scheduleBoundHere } from './schedule-places';
 import { type ActiveRun, type ContributionRow, EXTENSION_ENTITY, type ExtensionRow, type GrantRow, type PanelEntry, type VersionRow, sameGrant, storedForm, storedSignature } from './service-support';
 
 /** Socle commun des couches du service des extensions (voir `service.ts`). */
@@ -202,9 +203,16 @@ export abstract class ExtensionServiceBase {
     return stationOf(this.app);
   }
 
-  /** Accord en vigueur ici : non retiré et donné sur ce poste ; une planification ne vaut en plus que sous le profil qui l'a accordée. */
+  /**
+   * Accord en vigueur ici : non retiré et donné sur ce poste ; une planification ne vaut en plus que sous le profil qui l'a
+   * accordée ET si elle est liée à ce poste hors base (D-1476), pour qu'un accord d'une base reçue ne s'exécute pas tout seul.
+   */
   protected grantHere(g: GrantRow): boolean {
-    return g.revoked_at === null && g.node === this.station && (g.permission !== 'schedule' || (g.granted_by_id !== null && g.granted_by_id === this.s.actor.id));
+    return (
+      g.revoked_at === null &&
+      g.node === this.station &&
+      (g.permission !== 'schedule' || (g.granted_by_id !== null && g.granted_by_id === this.s.actor.id && scheduleBoundHere(this.app.settings, this.s.info.id, g)))
+    );
   }
 
   /**

@@ -40,8 +40,12 @@ export const connectorsModule: BackendModule = {
   onWorkspaceReady: (session, ctx) => {
     keepForgettingSecrets(session, ctx.secrets);
     startWatch(session, ctx);
-    // Une connexion effacée ou retirée ne garde aucune trace « choisie sur ce poste » (D-1200).
-    const live = new Set(session.db.all<{ id: string }>('SELECT id FROM connector_connections WHERE archived_at IS NULL').map((r) => r.id));
+    // Une connexion effacée ou retirée ne garde aucune trace « choisie sur ce poste » (D-1200). Les agendas CalDAV
+    // portent la même garde (D-1475) et leurs identifiants sont donc gardés vivants ici aussi.
+    const live = new Set([
+      ...session.db.all<{ id: string }>('SELECT id FROM connector_connections WHERE archived_at IS NULL').map((r) => r.id),
+      ...session.db.all<{ id: string }>('SELECT id FROM connector_agenda_connections WHERE archived_at IS NULL').map((r) => r.id),
+    ]);
     pruneConnectorPlaces(ctx.app.settings, session.info.id, live);
     startAutoSender(session, () => autosOf(ctx));
   },

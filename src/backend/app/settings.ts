@@ -147,6 +147,13 @@ const SettingsSchema = z.object({
    * (ni par la surveillance, ni par une lecture, un essai ou une écriture). Illisible = aucune.
    */
   connectorPlaces: z.record(z.string(), z.record(z.string(), z.object({ origin: z.string(), at: z.string() }))).catch({}),
+  /**
+   * Accords d'exécution planifiée d'extension donnés sur CE poste (D-1476) : clé d'espace, puis identifiant d'accord → moment de
+   * l'accord. Réglage de ce poste, hors base, jamais synchronisé ni sauvegardé. Une planification ne s'exécute que si elle figure
+   * ici (en plus du poste inscrit dans l'accord) : un accord d'une base reçue d'une autre personne, absent d'ici, ne lance rien.
+   * `.catch` : une valeur illisible ne fait perdre ni le profil ni les espaces récents (les planifications sont alors à redonner).
+   */
+  extensionSchedulePlaces: z.record(z.string(), z.record(z.string(), z.object({ at: z.string() }))).catch({}),
   /** Dossier marqué pour une équipe neuve, tant que sa création n'a pas abouti (D-532) : le même geste la reprend, sinon ce dossier serait celui d'une autre. */
   teamStarting: z.record(z.string(), z.object({ teamId: z.string(), folder: z.string() })).catch({}),
   /**
@@ -183,7 +190,7 @@ const SettingsSchema = z.object({
 });
 export type AppSettings = z.infer<typeof SettingsSchema>;
 
-const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null, desktopReminders: true, reminderFrequency: 'daily', reminderHour: 9, backgroundMode: true, backgroundNoticeShown: false, lockAfterMinutes: LOCK_AFTER_DEFAULT, reminderDays: {}, boardReminderDays: {}, documentsFolders: {}, projectFolders: {}, teamPlaces: {}, teamStarting: {}, followPages: {}, connectorPlaces: {}, assistantReading: {}, teamPresence: true, profileNameLock: null, nameHistory: [], endNoticesClosed: {}, mountPermits: {} };
+const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null, desktopReminders: true, reminderFrequency: 'daily', reminderHour: 9, backgroundMode: true, backgroundNoticeShown: false, lockAfterMinutes: LOCK_AFTER_DEFAULT, reminderDays: {}, boardReminderDays: {}, documentsFolders: {}, projectFolders: {}, teamPlaces: {}, teamStarting: {}, followPages: {}, connectorPlaces: {}, extensionSchedulePlaces: {}, assistantReading: {}, teamPresence: true, profileNameLock: null, nameHistory: [], endNoticesClosed: {}, mountPermits: {} };
 export const MAX_RECENT = 10;
 /** FSE-09 (audit du 21/12/2026) : copie de secours des réglages, réécrite après chaque enregistrement réussi. */
 export const SETTINGS_COPY_FILE = 'settings.copie.json';
