@@ -125,6 +125,7 @@ describe('script de l’installateur', () => {
     inOrder(body('posSwap'), ['Call posMoveIn', 'CreateDirectory "$INSTDIR\\${POS_DONE}"', 'Call posVerifyFiles', 'RMDir "$INSTDIR\\${POS_DONE}"', 'Call posTakeOut', 'Call posPutBackAll']);
     // Ce qui est rangé porte le numéro de sa version. Une liste illisible : rien n'est créé.
     inOrder(body('posSetAside'), ['${If} $posUnlisted == ""', '!insertmacro posMark', 'CreateDirectory "$1"', 'Call posMoveOut']);
+    inOrder(body('posTidyAside'), ['${If} $posBroken == ""', '!insertmacro posMark', 'RMDir "$1"', '${EndIf}', 'RMDir "$posAside"']);
     inOrder(body('posRestoreCut'), ['${POS_DONE}', '!insertmacro posMark', '${IfNot} ${FileExists} "$1\\*.*"', 'Return', 'Call posMoveIn']);
     // Changement de dossier : l'ancien est connu avant d'être quitté, et vidé même si une coupure s'en est mêlée.
     inOrder(body('posSwap'), ['"${POS_FORMER}" $posPlace', 'InstallLocation "$INSTDIR"', 'Call posDropAside', 'Call posDropFormer']);

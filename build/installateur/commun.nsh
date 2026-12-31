@@ -306,6 +306,7 @@ Function ${POS_UN}posDropFormer
     ${If} $0 != $1 ; sinon le programme y est encore, ou y est revenu
       StrCpy $posFolder $0
       ${If} ${FileExists} "$posFolder\${POS_OLD}\*.*"
+      ${OrIf} ${FileExists} "$posFolder\${POS_DONE}\*.*"
         CreateDirectory "$posFolder\${POS_DONE}"
         Call ${POS_UN}posDropWork
         File "/oname=$PLUGINSDIR\fichiers.txt" "${BUILD_RESOURCES_DIR}\installateur-genere\fichiers.txt"
@@ -323,7 +324,7 @@ Function ${POS_UN}posDropFormer
       RMDir "$posFolder"
     ${EndIf}
     ${If} $0 == $1
-    ${OrIfNot} ${FileExists} "$0\${POS_OLD}\*.*"
+    ${OrIfNot} ${FileExists} "$0\${POS_DONE}\*.*" ; retiré par posDropWork quand plus rien ne reste
       DeleteRegValue SHELL_CONTEXT "${INSTALL_REGISTRY_KEY}" "${POS_FORMER}"
     ${EndIf}
   ${EndIf}
