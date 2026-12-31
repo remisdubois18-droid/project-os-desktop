@@ -89,6 +89,12 @@ export function TemplateItemDialog({ content, def, single, itemKey, onApply, onR
   const lagWrong = after.some((k) => !isValidLag(readLag(lags[k])));
   const canApply = title.trim() !== '' && type !== undefined && !lagWrong && !dayWrong && !lengthWrong && !otherWrong;
 
+  /** Sans ses interruptions, l'élément garde sa quantité de travail : sa durée raccourcit d'autant. */
+  const dropImposed = () => {
+    const off = from === null || lasts === null ? 0 : (scheduling?.pauses ?? []).filter((p) => p.stop > from && p.stop < from + lasts).reduce((n, p) => n + p.resume - p.stop, 0);
+    if (off > 0) setLength(String(Math.max(1, lasts! - off)));
+    setScheduling(undefined);
+  };
   const apply = (addAnother: boolean) => {
     if (!canApply || !type) return;
     const added = item ? { content, key: item.key } : addItem(content, type, title.trim(), phase || null);
@@ -211,7 +217,7 @@ export function TemplateItemDialog({ content, def, single, itemKey, onApply, onR
           <div className="span-2">
             <p className="project-template-imposed">
               {[scheduling.constraint && `${CONSTRAINT_LABELS[scheduling.constraint.type]}${scheduling.constraint.day === null ? '' : ` : ${dayLabel(scheduling.constraint.day)}`}`, scheduling.deadline !== null && `Date limite : ${dayLabel(scheduling.deadline)}`, scheduling.halves && `Demi-journées : ${halvesText(scheduling.halves)}`, ...(scheduling.pauses ?? []).map((p) => `Interruption : ${dayLabel(p.stop)}, reprise : ${dayLabel(p.resume)}`)].filter(Boolean).join('. ')}.
-              <Button size="sm" onClick={() => setScheduling(undefined)}>{scheduling.constraint || scheduling.deadline !== null || scheduling.pauses ? 'Retirer ces dates imposées' : 'Compter des journées entières'}</Button>
+              <Button size="sm" onClick={dropImposed}>{scheduling.constraint || scheduling.deadline !== null || scheduling.pauses ? 'Retirer ces dates imposées' : 'Compter des journées entières'}</Button>
             </p>
             <p className="small muted">Elles se décalent avec l’élément.</p>
           </div>

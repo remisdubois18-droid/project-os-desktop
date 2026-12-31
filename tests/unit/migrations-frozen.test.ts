@@ -525,6 +525,8 @@ const INTEGRATED: Record<string, string> = {
   'core.0027_item_plan_rank': 'fd3535de171051c2b285a42aae6b27cf5dc4009b19972235c328db5315259bb7',
   // D-1368 : demi-journées d'une tâche ; deux colonnes facultatives, aucune ligne réécrite.
   'core.0028_item_halves': 'd6cc674d12c850b268081da22f83cf4ed577459d7c44a0af94e273981e84ce27',
+  // D-1555 : interruptions d'une tâche ; une colonne facultative, aucune ligne réécrite.
+  'core.0029_item_pauses': 'ac2926e6ba2138e734f84bca25763ac0fa734529f1b30a0b256ded609b8edeac',
   // D-1367 : jours de travail propres à un projet ; table neuve, créée vide.
   'workcal.0007_project_days': 'dc89c98b354449863cff98c749d895431ee36576277c768c29a7c4772f9988aa',
   // D-1050 : études du planning ; table neuve.

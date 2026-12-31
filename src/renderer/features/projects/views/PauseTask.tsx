@@ -2,12 +2,12 @@
  * « Interrompre la tâche… » (FN-11, D-1555) : le jour de l'arrêt, le jour de la reprise, et la fin qui en découle, dite avant d'enregistrer. Le même
  * formulaire sous « Avancement » du planning et dans la fiche ; l'écriture est faite par l'écran qui le montre.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { formatDateFr } from '../../../../core/domain/dates';
 import { schedulingOf } from '../../../../core/domain/task-constraint';
-import { pausesIn, pauseText, resumeDay, type TaskPause } from '../../../../core/domain/task-pauses';
+import { pausesCode, pausesIn, pauseText, resumeDay, type TaskPause } from '../../../../core/domain/task-pauses';
 import { planningSpan } from '../../../../core/domain/workday-spans';
 import type { WorkCalendar } from '../../../../core/domain/workdays';
 import { askLeaveForm, useDirtyGuard } from '../../../components/leave-guard';
@@ -25,11 +25,13 @@ export interface PauseTaskProps {
   busy: boolean;
   /** Lit les jours de travail avant d'ouvrir (la fiche ne les a pas). */
   onOpen?: () => void;
+  /** Le formulaire reste ouvert, saisie gardée, tant que rien n'est écrit ; il se vide dès que les interruptions de la tâche changent. */
   onPlan: (plan: PausePlanned) => void;
 }
 
 export function PauseTask({ def, item, calendar, busy, onOpen, onPlan }: PauseTaskProps) {
   const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
   if (!canPause(def, item)) return null;
   if (!open)
     return (
@@ -37,7 +39,7 @@ export function PauseTask({ def, item, calendar, busy, onOpen, onPlan }: PauseTa
         {item.pauses ? PAUSE_OPEN_AGAIN : PAUSE_OPEN}
       </button>
     );
-  return <PauseForm {...{ def, item, calendar, busy }} onPlan={(plan) => (setOpen(false), onPlan(plan))} onClose={() => setOpen(false)} />;
+  return <PauseForm {...{ def, item, calendar, busy, onPlan }} onClose={close} />;
 }
 
 function PauseForm({ def, item, calendar, busy, onPlan, onClose }: Omit<PauseTaskProps, 'item' | 'onOpen'> & { item: Item; onClose: () => void }) {
@@ -47,6 +49,11 @@ function PauseForm({ def, item, calendar, busy, onPlan, onClose }: Omit<PauseTas
   const [error, setError] = useState('');
   const first = useRef<HTMLInputElement>(null);
   useEffect(() => first.current?.focus(), [edited]);
+  const written = pausesCode(item.pauses ?? []);
+  const shown = useRef(written);
+  useEffect(() => {
+    if (shown.current !== written) onClose();
+  }, [written, onClose]);
   const [from, to] = edited ? [edited.from, resumeDay(edited)] : ['', ''];
   const typed = stop !== from || resume !== to;
   useDirtyGuard(typed);
