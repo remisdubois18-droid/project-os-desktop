@@ -578,7 +578,7 @@ test('(vii) clavier seul : chaque sorte d’action de la vue simple, focus rendu
 
   // « Ajouter … à l’espace ».
   await activer(page, bouton(page, 'Ajouter à l’Espace de travail la méthode « Kanban : flux continu »'));
-  await expect(bouton(page, 'Utiliser la version 2.6.0 de « Kanban : flux continu »')).toBeVisible();
+  await expect(bouton(page, 'Utiliser la version 2.7.0 de « Kanban : flux continu »')).toBeVisible();
 
   // Liste « Versions » : « Restaurer », « Ouvrir la version », « Ouvrir le brouillon ».
   await publierVersion(page, 'user.clavier', '1.0.0', '1.1.0');

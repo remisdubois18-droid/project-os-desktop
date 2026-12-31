@@ -25,6 +25,9 @@ describe('D-1380 — ouvrir ce qui est trouvé', () => {
     expect(readFormAnchor(anchorOf(h))).toBe('x1');
     expect(readFormAnchor('x1')).toBeNull();
   });
+  it('un sondage : l’onglet des sondages de son projet, sur lui (D-1499)', () => {
+    expect(requestOpening(hit('survey', { projectId: 'P' }))).toEqual({ kind: 'project', projectId: 'P', tab: 'tab:surveys', anchor: 'x1' });
+  });
   it('un modèle : la page des modèles de projet ; un rappel : la fiche de son élément', () => {
     expect(requestOpening(hit('model'))).toMatchObject({ kind: 'section', key: 'project-templates', anchor: 'modele-x1' });
     expect(requestOpening(hit('reminder', { projectId: 'P', itemId: 'i1' }))).toMatchObject({ kind: 'project', projectId: 'P' });

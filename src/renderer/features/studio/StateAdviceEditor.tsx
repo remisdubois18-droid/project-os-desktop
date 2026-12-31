@@ -1,5 +1,5 @@
-/** Consigne, durée conseillée et couleur de chaque statut (D-632). Rien n'y est obligatoire : le bloc reste replié. */
-import type { WorkflowDef, WorkflowStateDef } from '../../../core/contracts/method';
+/** Consigne, durée conseillée, limite de cartes et couleur de chaque statut (D-632, D-1497). Rien n'y est obligatoire : le bloc reste replié. */
+import type { FieldDef, WorkflowDef, WorkflowStateDef } from '../../../core/contracts/method';
 import { Button } from '../../components/ui';
 import { plural } from '../../components/text';
 import { Fold } from './Fold';
@@ -8,8 +8,8 @@ import { fid } from './paths';
 
 const START_COLOR = '#3a4bd8';
 
-export function StateAdviceEditor({ workflow, idBase, onChange }: { workflow: WorkflowDef; idBase: (string | number)[]; onChange: (w: WorkflowDef) => void }) {
-  const set = (i: number, key: 'description' | 'maxDays' | 'color', value: string | number | undefined) =>
+export function StateAdviceEditor({ workflow, projectFields, idBase, onChange }: { workflow: WorkflowDef; projectFields: readonly FieldDef[]; idBase: (string | number)[]; onChange: (w: WorkflowDef) => void }) {
+  const set = (i: number, key: 'description' | 'maxDays' | 'limitField' | 'color', value: string | number | undefined) =>
     onChange({
       ...workflow,
       states: workflow.states.map((s, j) => {
@@ -23,6 +23,7 @@ export function StateAdviceEditor({ workflow, idBase, onChange }: { workflow: Wo
     set(i, 'color', color);
     setTimeout(() => focusFirst([fid(...idBase, 'states', i, 'color')]), 0);
   };
+  const numbers = projectFields.filter((f) => f.type === 'number');
   const told = workflow.states.filter((s) => s.description || s.maxDays).length;
   return (
     <Fold title="Consignes, durées conseillées et couleurs" detail={told ? plural(told, 'statut expliqué', 'statuts expliqués') : 'facultatif'}>
@@ -44,6 +45,20 @@ export function StateAdviceEditor({ workflow, idBase, onChange }: { workflow: Wo
               <div className="studio-label">
                 <label htmlFor={id('maxDays')}>Durée conseillée (jours)</label>
                 <input id={id('maxDays')} type="number" min={1} max={3650} step={1} value={s.maxDays ?? ''} onChange={(e) => set(i, 'maxDays', e.target.value === '' ? undefined : Math.min(3650, Math.max(1, Math.floor(Number(e.target.value)) || 1)))} />
+              </div>
+            )}
+            {(s.limitField || (numbers.length > 0 && s.category !== 'done' && s.category !== 'cancelled')) && (
+              <div className="studio-label">
+                <label htmlFor={id('limitField')}>Limite de cartes au tableau, prise dans la fiche du projet</label>
+                <select id={id('limitField')} value={s.limitField ?? ''} onChange={(e) => set(i, 'limitField', e.target.value)}>
+                  <option value="">— Aucune —</option>
+                  {s.limitField && !numbers.some((f) => f.key === s.limitField) && <option value={s.limitField}>Champ retiré de la fiche</option>}
+                  {numbers.map((f) => (
+                    <option key={f.key} value={f.key}>
+                      {f.label}
+                    </option>
+                  ))}
+                </select>
               </div>
             )}
             <div className="studio-label">

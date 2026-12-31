@@ -1,5 +1,5 @@
 /**
- * Réservations trouvées par leur motif, formulaires, rappels de la personne et modèles de projet (D-1380) : textes cherchés et lignes rendues.
+ * Réservations trouvées par leur motif, formulaires, rappels de la personne et modèles de projet (D-1380), sondages d'un projet (D-1499) : textes cherchés et lignes rendues.
  * L'index (`text-index.ts`) et le service lisent les mêmes champs. Une réservation, un formulaire ou un rappel suit son projet ; sans projet, il est à
  * l'Espace de travail, comme un modèle de projet.
  */
@@ -9,6 +9,7 @@ import { spanText } from '../../../core/bookings/words';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { plural } from '../../../core/domain/text';
 import { localTime } from '../../../core/reminders/personal';
+import { SURVEY_STATE_LABELS, type SurveyState } from '../../../core/surveys/model';
 import { found, joined, type FieldText } from './shared-rows';
 
 export interface BookingRow {
@@ -24,6 +25,14 @@ export interface FormRow {
   id: string;
   title: string;
   definition: string;
+  updated_at: string;
+}
+export interface SurveyRow {
+  id: string;
+  title: string;
+  intro: string;
+  questions: string;
+  state: SurveyState;
   updated_at: string;
 }
 export interface ReminderRow {
@@ -65,6 +74,13 @@ export function formTexts(r: Pick<FormRow, 'title' | 'definition'>): FieldText[]
   const asked = readJson(r.definition).questionnaire as Record<string, unknown> | undefined;
   return [['title', r.title], ['type', 'Formulaire'], ['note', textIn(asked?.intro)], ...listIn(asked?.questions).map((q): FieldText => ['field', textIn(q.label)])];
 }
+/** Le titre et ce qui est demandé ; jamais une réponse : elle peut dire ce qu'une personne a écrit. */
+export const surveyTexts = (r: Pick<SurveyRow, 'title' | 'intro' | 'questions'>): FieldText[] => [
+  ['title', r.title],
+  ['type', 'Sondage'],
+  ['note', r.intro],
+  ...listIn(readJson(r.questions)).map((q): FieldText => ['field', textIn((q.field as Record<string, unknown> | undefined)?.label)]),
+];
 export function modelTexts(r: Pick<ModelRow, 'title' | 'method_name' | 'content'>): FieldText[] {
   const content = readJson(r.content);
   return [['title', r.title], ['type', 'Modèle de projet'], ['field', r.method_name], ['description', textIn(content.description)], ...listIn(content.items).map((i): FieldText => ['agenda', textIn(i.title)])];
@@ -99,6 +115,11 @@ export function bookingHits(rows: readonly BookingRow[], words: readonly string[
 export function formHit(r: FormRow, words: readonly string[]): Hit | null {
   const fields = found(formTexts(r), words);
   return fields && { kind: 'form', id: r.id, itemId: null, title: r.title, ref: '', typeLabel: '', updatedAt: r.updated_at, fields };
+}
+
+export function surveyHit(r: SurveyRow, words: readonly string[]): Hit | null {
+  const fields = found(surveyTexts(r), words);
+  return fields && { kind: 'survey', id: r.id, itemId: null, title: r.title, ref: '', typeLabel: SURVEY_STATE_LABELS[r.state], updatedAt: r.updated_at, fields };
 }
 
 function reminderWhen(r: ReminderRow): string {

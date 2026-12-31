@@ -110,6 +110,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { border-color
 .kanban-col { padding: 10px; }
 .kanban-col-header { padding: 0 0 0 6px; font-size: var(--size-lead); }
 .kanban-col-header .count { background: transparent; padding: 0; color: var(--muted); font-size: var(--size-body); font-weight: var(--weight-normal); }
+/* Limite atteinte ou dépassée, souvent sur deux lignes : le texte ne touche pas le contour. */
+.kanban-col-header .count:is([data-limit-state='reached'], [data-limit-state='exceeded']) { padding: 1px 8px; border-radius: 10px; }
 .kanban-col.is-blocking .kanban-col-header > span:first-child { color: var(--danger); }
 .kanban-cards { gap: 8px; grid-template-columns: minmax(0, 1fr); }
 .kanban-card { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 12px 13px; border-radius: 11px; border-color: var(--card-border); box-shadow: var(--card-shadow); cursor: pointer; }

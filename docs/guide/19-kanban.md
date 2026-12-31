@@ -259,6 +259,15 @@ Si la colonne est déjà pleine, une fenêtre demande avant d’ajouter une cart
 - Rien n’est demandé quand la carte arrive depuis une fiche, un import ou une réunion. Le haut de la colonne montre le résultat.
 - La limite reste en place si vous renommez, déplacez ou archivez la colonne.
 
+### Avec la méthode « Kanban : flux continu »
+
+- La **Limite de travail en cours (cartes)** de la fiche du projet est celle de la colonne **En cours**. Une limite écrite sur la colonne la remplace.
+- Une carte garde le jour où elle commence, dans **Commencée le**, et celui où elle se termine, dans **Fin**. La **Durée de traversée (jours)** se calcule
+  entre les deux. Corrigez ces dates dans la fiche si le travail a commencé ou fini un autre jour.
+- Une carte rouverte perd sa **Fin** et garde son départ.
+
+Un projet créé avant la version 2.7.0 de cette méthode prend ces règles quand vous le [passez à la nouvelle version](03-methodes-studio.md#passer-un-projet-à-une-nouvelle-version).
+
 ### Couleur, consigne et minimum d’une colonne
 
 Dites en un coup d’œil à quoi sert une colonne. Dans son menu, choisissez **Couleur, consigne et minimum…**, puis réglez :

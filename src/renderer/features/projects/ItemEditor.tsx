@@ -22,6 +22,7 @@ import { clearDependents } from '../../../core/domain/field-rules';
 import { useShownFields } from '../../components/use-shown-fields';
 import { toIsoDate } from '../../../core/domain/dates';
 import { futureDecisionText } from '../../../core/decisions/future-date';
+import { sheetDoubts } from '../../../core/sitelog/doubts';
 import { findState, findType, findWorkflow, formSections } from '../../../core/domain/method-model';
 import { referenceChoices } from '../../../core/domain/reference-choices';
 import { evaluateRules } from '../../../core/domain/rules';
@@ -419,6 +420,7 @@ export function ItemEditor({
   const shown = useShownFields(type?.fields ?? [], currentValues, { title: currentTitle, state: itemState }, item?.id ?? `new:${typeKey}`);
   const ruleCheck = type ? evaluateRules(type, { title: currentTitle, state: itemState, fields: currentValues }) : { errors: [], warnings: [] };
   const futureDecision = type ? futureDecisionText(method.definition, { typeKey: type.key, state: itemState, fields: currentValues }, toIsoDate(new Date())) : null;
+  const dayDoubts = type ? sheetDoubts(method.definition, type.key, currentValues, toIsoDate(new Date())) : [];
   // Fiche existante : une erreur se lit une fois le champ quitté, pas pendant la frappe (`auto.held`) ; s'y ajoute ce que l'élément
   // enregistré ne respecte déjà pas.
   const ruleErrors = item && type ? evaluateRules(type, { title: item.title, state: item.state, fields: item.fields }).errors : ruleCheck.errors;
@@ -1061,7 +1063,7 @@ export function ItemEditor({
           )}
           {/* D-386 (FUN-N28) : projet clôturé ou archivé, champs figés ; les gestes de lecture (aide, pièces, liens) restent actifs. */}
           <fieldset className="item-read-only-frame" disabled={!writable}>
-          {(looseRules.length > 0 || ruleCheck.warnings.length > 0 || futureDecision) && (
+          {(looseRules.length > 0 || ruleCheck.warnings.length > 0 || futureDecision || dayDoubts.length > 0) && (
             <div className="rule-panel" role="status" aria-live="polite">
               {looseRules.map((e) => (
                 <div key={e.path} className="rule rule-error">
@@ -1078,6 +1080,11 @@ export function ItemEditor({
                   <strong>À vérifier :</strong> {futureDecision}
                 </div>
               )}
+              {dayDoubts.map((text) => (
+                <div key={text} className="rule rule-warning">
+                  <strong>À vérifier :</strong> {text}
+                </div>
+              ))}
             </div>
           )}
           {/* NOV-10 point 3, ERG-03 (audit du 21/12) : responsable et échéance en tête (rôles de la méthode) ; puis les autres informations courtes. */}

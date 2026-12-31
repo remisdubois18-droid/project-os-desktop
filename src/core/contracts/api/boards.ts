@@ -130,6 +130,8 @@ export interface BoardDisplayRecord {
 export interface BoardLimitRecord {
   columnKey: string;
   limit: number;
+  /** Prise dans la fiche du projet (D-1497) : aucune limite n'est écrite sur la colonne ; celle qu'on y écrit la remplace. */
+  fromProject?: string;
 }
 
 /** État à jour d'un tableau : seules les données de son mode sont rendues (les réglages de l'autre mode restent stockés, ignorés). */

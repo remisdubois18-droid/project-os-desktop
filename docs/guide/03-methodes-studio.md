@@ -659,6 +659,7 @@ Réglez ensuite chaque statut :
 
 - la **Consigne** dit quoi faire dans ce statut. Elle se lit dans la fiche de l’élément ;
 - la **Durée conseillée (jours)** signale un élément resté trop longtemps, dans sa fiche et sur sa carte du Kanban. Elle ne bloque rien ;
+- la **Limite de cartes au tableau** se prend dans un nombre de la fiche du projet, si elle en a un. Elle prévient sans bloquer ;
 - la **Couleur** marque le statut dans les listes et les fiches.
 
 Le **Statut initial** est celui d’un élément neuf. **Ajouter le statut** complète la liste, **Retirer** enlève un statut.

@@ -580,6 +580,9 @@ function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] 
     const states = new Set(w.states.map((s) => s.key));
     for (const d of duplicates(w.states.map((s) => s.key))) issues.push({ path: `${p}.states`, message: `Statut en double : ${d}.` });
     if (!states.has(w.initial)) issues.push({ path: `${p}.initial`, message: `Le statut initial « ${w.initial} » n’existe pas.` });
+    w.states.forEach((s, j) => {
+      if (s.limitField && !def.projectFields.some((f) => f.key === s.limitField && f.type === 'number')) issues.push({ path: `${p}.states[${j}].limitField`, message: `Le statut « ${s.label} » prend sa limite dans un nombre que la fiche du projet n’a pas : ${s.limitField}.` });
+    });
     const users = def.objectTypes.filter((t) => t.workflow === w.key);
     (w.transitions ?? []).forEach((t, j) => {
       const tp = `${p}.transitions[${j}]`;
