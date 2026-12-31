@@ -8,7 +8,7 @@ $Exe = Join-Path $ParCompte 'Project OS.exe'; $Neuf = Join-Path $ParCompte '~pos
 function EnReg { $r = (Get-ItemProperty $CleRun -EA SilentlyContinue).'Project OS'; $a = (Get-ItemProperty $CleOk -EA SilentlyContinue).'Project OS'; Dire "  Run = [$r] ; approbation = [$(if ($a) { ($a | ForEach-Object { '{0:X2}' -f $_ }) -join ' ' })]"; [pscustomobject]@{ Run = $r; Ok = $a } }
 function Regler([bool]$v) { $s = if (Test-Path $Reglages) { Get-Content $Reglages -Raw | ConvertFrom-Json -AsHashtable } else { @{ version = 1 } }; $s['backgroundMode'] = $v; [IO.File]::WriteAllText($Reglages, ($s | ConvertTo-Json -Depth 20)) }
 function Desactiver { if (-not (Test-Path $CleOk)) { New-Item $CleOk -Force | Out-Null }; New-ItemProperty $CleOk -Name 'Project OS' -PropertyType Binary -Force -Value ([byte[]](3, 0, 0, 0) + [BitConverter]::GetBytes([DateTime]::UtcNow.ToFileTimeUtc())) | Out-Null }
-function Reste { @(Get-ChildItem -LiteralPath $ParCompte -Directory -Filter '~pos-*' -EA SilentlyContinue).Count }
+function Reste([string]$d = $ParCompte) { @(Get-ChildItem -LiteralPath $d -Directory -Filter '~pos-*' -EA SilentlyContinue).Count }
 function SansNeuf([string]$e) { ($e.Split("`n") | Where-Object { $_ -notlike '\~pos-neuf\*' }) -join "`n" }
 function Jusqu([scriptblock]$c, $p, [int]$sec = 200) { $t = [Diagnostics.Stopwatch]::StartNew(); while (-not (& $c) -and -not $p.HasExited -and $t.Elapsed.TotalSeconds -lt $sec) { Start-Sleep -Milliseconds 5 }; $t.Elapsed.TotalSeconds }
 
@@ -108,6 +108,10 @@ Scenario 'R8 un dossier du programme déplacé par un lien de Windows' {
   Poser $V12 '/S /allusers'; Remove-Item $g -Recurse -Force; New-Item -ItemType Directory $g | Out-Null
   Move-Item -LiteralPath $Tous "$g\Project OS"; New-Item -ItemType Junction -Path $Tous -Target "$g\Project OS" | Out-Null
   Poser $V13 '/S /allusers' 3; Verifier 'refusée, version en place gardée' ((Inscrit 'HKLM').Version -eq '0.10.12' -and (Test-Path -LiteralPath "$Tous\Project OS.exe"))
-  (Get-Item -LiteralPath $Tous).Delete(); Move-Item "$g\Project OS" $Tous; Poser $V13 '/S /allusers'; Verifier 'sans lien : posée' ((Inscrit 'HKLM').Version -eq '0.10.13'); $null = Desinstaller $Tous
+  (Get-Item -LiteralPath $Tous).Delete(); Move-Item "$g\Project OS" $Tous; Poser $V13 '/S /allusers'; Verifier 'sans lien : posée' ((Inscrit 'HKLM').Version -eq '0.10.13')
+  $r = Join-Path $Tous 'resources'; Move-Item -LiteralPath $r "$g\resources"; New-Item -ItemType Junction -Path $r -Target "$g\resources" | Out-Null
+  $n = @(Get-ChildItem $g -Recurse -File).Count; Poser $V13 '/S /allusers' 3
+  Verifier 'un de ses dossiers est un lien : refusée, rien ne manque' (@(Get-ChildItem $g -Recurse -File).Count -eq $n -and (Test-Path -LiteralPath "$Tous\Project OS.exe") -and (Reste $Tous) -eq 0)
+  (Get-Item -LiteralPath $r).Delete(); Move-Item "$g\resources" $r; $null = Desinstaller $Tous
 }
 Bilan
