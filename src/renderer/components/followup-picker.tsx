@@ -1,6 +1,6 @@
 /**
- * « À garder après la clôture » (D-793), dans la fenêtre « Clôturer le projet » : garanties, contrats, réserves et sommes encore en cours, à
- * cocher. Une ligne cochée devient une suite, reliée à son élément d'origine, écrite avec la clôture. Une ligne décochée n'écrit rien.
+ * « À garder après la clôture » (D-793, D-1411), dans la fenêtre « Clôturer le projet » : garanties, contrats, réserves et sommes encore en
+ * cours, à cocher. Une ligne cochée devient une suite, reliée à son élément d'origine, écrite avec la clôture. Une ligne décochée n'écrit rien.
  */
 import { vatOf } from '../../core/vat';
 import { useId, useMemo, useState, type ReactNode } from 'react';
@@ -77,7 +77,7 @@ export function useFollowupPicker(project: Project, def: MethodDefinition | unde
         </label>
       )}
       {!links.data && !links.error && <Spinner />}
-      {links.data && proposals.length === 0 && <p className="small muted">Aucune garantie, aucun contrat ni aucune réserve à suivre.</p>}
+      {links.data && proposals.length === 0 && <p className="small muted">Aucune garantie, aucun contrat, aucune somme ni aucune réserve à suivre.</p>}
       {proposals.length > 0 && (
         <ul>
           {proposals.map((p, i) => (

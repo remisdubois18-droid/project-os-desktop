@@ -14,6 +14,7 @@
 .finance-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
 .finance-workload-name { min-width: 200px; }
 .finance-num { text-align: right !important; white-space: nowrap; }
+.finance-elsewhere { white-space: normal; min-width: 9em; }
 .finance-negative { color: var(--danger); font-weight: var(--weight-strong); }
 .finance-excluded td { color: var(--muted); }
 .finance-flag { display: inline-block; font-size: var(--size-small); font-weight: var(--weight-strong); border-radius: 999px; padding: 0 8px; border: 1px solid; margin-left: 6px; }

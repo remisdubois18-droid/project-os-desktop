@@ -630,8 +630,12 @@ Une commande liée compte à l’année de sa date, une facture à l’année de
 | Facture de 2 000 € payée le 10/01/2027 | 2027, payé 2 000 € |
 | Facture de 1 000 € non payée | Aucune année |
 
-**À savoir :** l’outil ne partage jamais un montant à parts égales entre les années. Pour une ligne sur plusieurs années, le coût final estimé
-et les restes sont dans « Année non connue ».
+**À savoir :**
+
+- L’outil ne partage jamais un montant à parts égales entre les années.
+- Pour une ligne sur plusieurs années, le coût final estimé et les restes sont dans « Année non connue ».
+- Le payé d’une année peut donc dépasser son coût final. Sous le montant, l’outil dit alors d’où vient l’écart : « dont 8 000 € pour des lignes
+  de 2027 ».
 
 ### Comprendre pourquoi le budget a bougé
 
@@ -1449,7 +1453,7 @@ Chaque offre est un devis du projet. Il en faut au moins deux.
 
 ### Passer une commande et recevoir les livraisons
 
-1. Dans **Commandes et réceptions**, cliquez sur **+ Commande**. Donnez son titre et son montant.
+1. Dans **Commandes et réceptions**, cliquez sur **+ Commande**. Donnez son titre, et son montant si vous le connaissez.
 2. Cliquez sur **Ajouter des articles…** : article, quantité, prix unitaire et date de livraison attendue.
 3. Cliquez sur **Demander l’accord**. La personne qui décide clique ensuite sur **Donner l’accord**.
 4. Une fois la commande envoyée au fournisseur, cliquez sur **Passer la commande**.
@@ -1458,6 +1462,8 @@ Chaque offre est un devis du projet. Il en faut au moins deux.
 **À savoir :**
 
 - Une commande pas encore passée ne compte pas dans le commandé, ni dans le budget.
+- Pour une commande sans montant, cliquez sur **Prendre ce total comme montant** : elle reçoit le total de ses articles. Le bouton paraît quand
+  chaque article a un prix et une quantité.
 - Un article refusé reste à livrer. Exemple : 10 commandés, 8 livrés dont 1 refusé, il en reste 3 à livrer.
 - Un article reçu en entier passe à « Soldée ». Si vous n’attendez plus le reste, ouvrez l’article et cliquez sur **Solder**.
 - Vous pouvez joindre le bon de livraison à la réception.

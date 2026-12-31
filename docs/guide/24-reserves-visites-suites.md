@@ -142,7 +142,7 @@ Les photos s’ajoutent ensuite dans la fiche de la journée : cliquez sur sa da
 
 ## Suites du projet
 
-Une **suite** est une chose à regarder après la fin du projet : une garantie, un contrat, une réserve, un résultat à mesurer. Ouvrez le volet
+Une **suite** est une chose à regarder après la fin du projet : une garantie, un contrat, une facture à payer, un résultat à mesurer. Ouvrez le volet
 **Fiche projet**, puis **Suites du projet**.
 
 ### Garder des suites à la clôture
@@ -152,8 +152,13 @@ Une **suite** est une chose à regarder après la fin du projet : une garantie, 
 3. Pour regarder plus tard si le projet a atteint son but, cochez **Un résultat à mesurer plus tard**.
 4. Choisissez la **Personne qui suit**, écrivez le bilan, puis cliquez sur **Enregistrer la décision**.
 
-La fenêtre propose ce que le projet contient encore : garanties, contrats ouverts, retenues à rendre, réserves à lever, preuves à renouveler. Une ligne
-décochée ne crée rien. Une ligne sans date reste dans la liste, sans rappel.
+La fenêtre propose ce que le projet contient encore :
+
+- garanties, contrats ouverts, réserves à lever, preuves à renouveler ;
+- factures à payer, avoirs à régler, retenues à rendre ;
+- sommes à recevoir, avec leur justificatif à remettre s’il y en a un, sauf si le financement n’est pas encore accordé.
+
+Une ligne décochée ne crée rien. Une ligne sans date reste dans la liste, sans rappel.
 
 ### Suivre les suites
 
@@ -170,7 +175,7 @@ Dans un projet clôturé ou archivé, les suites sont la seule liste qui se modi
 - Les [Rappels](21-ma-journee-rappels.md) montrent chaque suite 30 jours avant sa date, puis tant qu’elle est en retard. Ce délai se règle dans le Studio.
 - **Mon travail** ne montre pas les suites d’un projet clôturé.
 - Joindre un fichier, commenter ou supprimer une suite demande de rouvrir le projet.
-- Terminer une suite ne lève pas la réserve et ne ferme pas le contrat d’origine.
+- Terminer une suite ne lève pas la réserve, ne ferme pas le contrat et ne note pas le paiement. Pour le faire, rouvrez le projet.
 
 ## Exporter
 
