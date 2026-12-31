@@ -122,6 +122,7 @@ test('Studio : créer, publier et utiliser ses modèles', async () => {
   await page.getByLabel('Objet', { exact: true }).fill('Point : ');
   await page.getByRole('button', { name: 'Placer : Projet', exact: true }).click();
   await expect(page.getByLabel('Objet', { exact: true })).toHaveValue('Point : {{projet}}');
+  await expect(page.getByLabel('Objet', { exact: true })).toBeFocused(); // le curseur y revient après la valeur placée ; écrire avant irait au mauvais endroit
   await page.getByLabel('Message', { exact: true }).fill('Bonjour');
   await expect(page.getByTestId('message-preview')).toContainText('Point : Projet d’exemple');
   await page.getByRole('button', { name: 'Enregistrer et terminer' }).click();
