@@ -15,7 +15,7 @@
  * L'appelant contrôle **avant** d'appeler ici ce qui ne demande aucune lecture (compte, adresses, objet, réunion du
  * projet attendu).
  */
-import { readFileSync, statSync } from 'node:fs';
+import { closeSync, fstatSync, openSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { M365_ATTACHMENT_MAX_BYTES, type M365MailAttachment, type MinutesPieceFormat } from '../../../core/contracts/api/connectors';
 import type { MeetingDetail, MinutesExport } from '../../../core/contracts/api/meetings';
@@ -62,10 +62,16 @@ export async function minutesPiece(ports: MinutesPiecePorts, meetingId: string |
     const out = await ports.exportMinutes({ meetingId, version: want.version, ...(want.minutesId ? { minutesId: want.minutesId } : {}), format: want.format, targetPath: join(dir, `compte-rendu.${want.format}`) });
     // Seul un fichier écrit dans le dossier de travail créé ici est lu (jamais un chemin rendu d'ailleurs).
     if (!out.written || !isWithinDirectory(dir, out.written.path)) throw new PosError('CONFLICT', 'Le compte rendu n’a pas pu être préparé pour l’envoi. Rien n’a été envoyé.');
-    // Taille lue sur le fichier lui-même, avant de le charger.
-    const onDisk = statSync(out.written.path).size;
-    if (onDisk > M365_ATTACHMENT_MAX_BYTES) throw tooBig(onDisk);
-    const content = readFileSync(out.written.path);
+    // Taille lue avant de charger le fichier, ouvert une seule fois : c'est bien lui qui est lu ensuite.
+    const fd = openSync(out.written.path, 'r');
+    let content: Buffer;
+    try {
+      const onDisk = fstatSync(fd).size;
+      if (onDisk > M365_ATTACHMENT_MAX_BYTES) throw tooBig(onDisk);
+      content = readFileSync(fd);
+    } finally {
+      closeSync(fd);
+    }
     if (content.length > M365_ATTACHMENT_MAX_BYTES) throw tooBig(content.length);
     return { content, info: { fileName: out.fileName, format: want.format, version: want.version, latestVersion: Math.max(...versions), size: content.length, sha256: sha256(content) } };
   } finally {
