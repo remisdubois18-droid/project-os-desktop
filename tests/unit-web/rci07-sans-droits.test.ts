@@ -37,6 +37,7 @@ const OTHER_SYSTEMS_ENGINE: { file: string; text: RegExp }[] = [
   { file: 'backend/modules/providers/chatgpt-account.ts', text: /votre compte ChatGPT/i },
   { file: 'backend/modules/providers/claude-code-runner.ts', text: /votre compte Claude/ },
   { file: 'backend/modules/providers/service.ts', text: /connexion par compte|ChatGPT|avec votre compte, jamais par une clé|votre compte Claude/ },
+  { file: 'backend/modules/providers/fixed-address.ts', text: /connexion par compte/ },
   { file: 'core/providers/claude-code.ts', text: /votre compte Claude/ },
   { file: 'core/providers/status.ts', text: /^à essayer avec votre compte$/ },
   { file: 'core/providers/protocols.ts', text: /votre compte Claude/ },
