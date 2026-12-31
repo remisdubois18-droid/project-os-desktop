@@ -1001,16 +1001,19 @@ quand. Les deux sont dans le volet **Fiche projet** du menu du projet.
 
 1. Ouvrez le volet **Fiche projet**, puis la rubrique **Fiche projet**.
 2. Remplissez les informations. Si une section est repliée, cliquez sur son nom.
-3. Cliquez sur **Enregistrer la fiche**, ou tapez Ctrl + S.
+3. Passez au champ suivant : celui que vous quittez est déjà enregistré.
 
-Contrairement à la fiche d’une tâche, celle-ci ne s’enregistre pas toute seule. Si vous la quittez trop tôt, l’application vous prévient.
+La fiche s’enregistre toute seule, comme celle d’une tâche. La phrase du bas le confirme : **Enregistré à 14 h 32**. **Annuler la dernière
+modification** remet la valeur d’avant.
 
-![La Fiche projet remplie, avec le bouton Enregistrer la fiche](images/img-fiche-projet.webp)
+![La Fiche projet remplie, avec la phrase d’enregistrement en bas](images/img-fiche-projet.webp)
 
 **À savoir :**
 
 - Le code est facultatif. Deux projets ne peuvent pas avoir le même.
-- **À corriger**, en haut de la fiche, signale une information contraire à une règle de la méthode. **À vérifier** est un simple avertissement.
+- **À corriger**, en haut de la fiche, signale une information contraire à une règle de la méthode : rien n’est enregistré tant qu’elle reste.
+  **À vérifier** est un simple avertissement.
+- Si le même champ a changé ailleurs pendant que vous écriviez, la fiche vous demande quelle valeur garder.
 - La fiche d’un projet clôturé ou archivé se lit, mais ne se modifie plus.
 
 Plus bas, la même page réunit les gestes qui touchent tout le projet. Le partage et la clôture sont visibles. Cliquez sur **Autres réglages du

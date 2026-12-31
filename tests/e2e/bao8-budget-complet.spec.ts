@@ -23,6 +23,7 @@ import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
 import { deplierDetailBudget, deplierDetailTableauDeBord } from './helpers/blocs-replies';
+import { enregistrerFicheProjet } from './helpers/fiche';
 
 /** Montant tel qu'affiché (séparateur de milliers : espace insécable). */
 const eur = (s: string) => new RegExp(s.replace(' ', '\\s') + (s.includes(',') ? '' : ',00') + '\\s€');
@@ -109,7 +110,7 @@ test('prévision du budget : champs choisis au Studio, coût final estimé, rest
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await ongletProjet(page, 'Fiche projet');
   await page.getByLabel('Enveloppe budgétaire').fill('10000');
-  await page.getByRole('button', { name: 'Enregistrer la fiche' }).click();
+  await enregistrerFicheProjet(page);
   await ongletProjet(page, 'Budget', { exact: true });
   const dialog = page.getByRole('dialog');
   const createLine = async (title: string, l: { planned?: string; committed?: string; actual?: string; date?: string; nature?: string; quote?: string }) => {

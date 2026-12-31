@@ -17,6 +17,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { enregistrerFicheProjet } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -108,8 +109,7 @@ test('audit du 21/12, navigation : réunion, compte rendu, budget, planning, ris
     await resume.getByRole('button', { name: 'Le saisir (Fiche projet › Cadrage)' }).click();
     await page.locator('details.form-section[data-section="cadrage"] > summary').click();
     await page.getByLabel('Budget envisagé').fill('30000');
-    await page.getByRole('button', { name: 'Enregistrer la fiche' }).click();
-    await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
+    await enregistrerFicheProjet(page);
     // --- NOV-18 : méthode à jour (même fiche projet).
     await expect(page.locator('[data-migration="a-jour"]')).toHaveText('Votre méthode est à jour.');
     const older = page.locator('[data-migration="anterieures"]');

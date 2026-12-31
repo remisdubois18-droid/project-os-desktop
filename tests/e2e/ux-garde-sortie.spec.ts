@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { launch, sandbox } from './app';
 import { espaceProjet, ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
-import { fermerFiche, phraseFiche } from './helpers/fiche';
+import { enregistrerFicheProjet, fermerFiche, phraseFiche } from './helpers/fiche';
 
 const CONFIRM = (page: Page) => page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' });
 const WIZARD = (page: Page) => page.getByRole('dialog', { name: /Nouveau projet/ });
@@ -181,26 +181,35 @@ test('saisie non enregistrée : dialogue de sortie dans les formulaires du proje
   // ---------------------------------------------------------------- Fiche projet : changement de contexte
   await ongletProjet(page, 'Fiche projet');
   const sheetName = page.getByLabel('Nom du projet');
-  await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
+  const phrase = page.getByTestId('sheet-save-state');
+  await expect(phrase).toHaveText('Chaque champ s’enregistre quand vous le quittez.');
   await sheetName.fill('Projet gardé');
-  await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
-  // Autre onglet refusé : on reste, saisie gardée ; accepté : on part, rien n'est enregistré.
+  await expect(phrase).toHaveText('Votre saisie s’enregistre en quittant le champ.');
+  // UXE-16 : partir enregistre le champ en cours, sans question.
+  await espaceProjet(page, 'Tâches').click();
+  await expect(rubriqueProjet(page, 'Actions')).toHaveAttribute('aria-current', 'page');
+  await expect(CONFIRM(page)).toHaveCount(0);
+  await ongletProjet(page, 'Fiche projet');
+  await expect(page.getByLabel('Nom du projet')).toHaveValue('Projet gardé');
+  // Saisie qui ne peut pas être enregistrée (nom vide) : la question vient ; refusée, on reste ; acceptée, la valeur enregistrée revient.
+  await page.getByLabel('Nom du projet').fill('');
   await espaceProjet(page, 'Tâches').click();
   await fenetre('Continuer la saisie');
   expect(seen).toHaveLength(1);
+  await expect(phrase).toHaveText('Non enregistré : « Nom du projet », à corriger.');
   await expect(rubriqueProjet(page, 'Fiche projet')).toHaveAttribute('aria-current', 'page');
-  await expect(sheetName).toHaveValue('Projet gardé');
   await espaceProjet(page, 'Tâches').click();
   await fenetre('Quitter sans enregistrer');
   expect(seen).toHaveLength(2);
   await expect(rubriqueProjet(page, 'Actions')).toHaveAttribute('aria-current', 'page');
-  // La saisie n'a pas été enregistrée au passage (jamais d'enregistrement automatique).
   await ongletProjet(page, 'Fiche projet');
-  await expect(page.getByLabel('Nom du projet')).toHaveValue('Projet garde');
-  // Enregistrée : départ direct, sans dialogue.
-  await page.getByLabel('Nom du projet').fill('Projet gardé');
-  await page.getByRole('button', { name: 'Enregistrer la fiche' }).click();
-  await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
+  await expect(page.getByLabel('Nom du projet')).toHaveValue('Projet gardé');
+  // Retour en arrière : la valeur d'avant le dernier enregistrement.
+  await page.getByLabel('Nom du projet').fill('Projet essai');
+  await enregistrerFicheProjet(page);
+  await page.getByRole('button', { name: 'Annuler la dernière modification' }).click();
+  await expect(page.getByLabel('Nom du projet')).toHaveValue('Projet gardé');
+  await enregistrerFicheProjet(page);
   await ongletProjet(page, 'Actions');
   await expect(rubriqueProjet(page, 'Actions')).toHaveAttribute('aria-current', 'page');
   await expect(CONFIRM(page)).toHaveCount(0);

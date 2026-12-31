@@ -363,6 +363,9 @@ export function answerClose(close: boolean): void {
   closeBridge()?.answer(close);
 }
 
+/** Attente d'un enregistrement en cours à la fermeture : sous le délai de 3 s du processus principal. */
+const CLOSE_WAIT_MS = 1_500;
+
 /** Traitement d'une demande de fermeture (exporté pour l'essai). */
 export function handleCloseRequest(): void {
   // Aucun écran à protéger, aucun formulaire déclaré (`guards`) ni fenêtre où l'on a tapé : réponse tout de suite. Le champ où est le curseur
@@ -376,7 +379,10 @@ export function handleCloseRequest(): void {
   type Active = { blur?: () => void; focus?: () => void; isConnected?: boolean };
   const active = (globalThis as { document?: { activeElement?: Active | null } }).document?.activeElement ?? null;
   active?.blur?.();
-  setTimeout(() => {
+  setTimeout(async () => {
+    // Une fiche qui s'enregistre seule vient d'envoyer le champ quitté : on lui laisse le temps de finir au lieu de poser la question.
+    const sending = dirtyGuards().length > 0 ? sendsDone() : null;
+    if (sending) await Promise.race([sending, new Promise((r) => setTimeout(r, CLOSE_WAIT_MS))]);
     // L'écran propre d'abord (brouillon du Studio) ; sinon toute saisie gardée par `dirtyGuards()` (V2-6, D-9 d'AUD-8).
     const own = presenter && presenter.dirty() ? presenter : null;
     const ask = own ? () => own.ask() : general && (dirtyGuards().length > 0 || windowTyping()) ? general : null;
