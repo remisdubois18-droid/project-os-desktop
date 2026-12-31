@@ -274,7 +274,7 @@ export const importsParams = {
    * modifiés depuis l'import et qu'aucun statut n'a été changé par une mise à jour ; refus expliqué sinon.
    * `added` : ce que la personne a vu partir avec les éléments créés (`revertible.added`, D-1442) ; `CONFLICT` si ce n'est plus cela.
    */
-  'imports.revert': z.strictObject({ id: idSchema, reason: z.string().trim().min(1).max(2000), added: z.array(z.string().max(200)).max(50).optional() }),
+  'imports.revert': z.strictObject({ id: idSchema, reason: z.string().trim().min(1).max(2000), added: z.array(z.string().max(200)).max(50).optional(), detached: z.number().int().min(0).optional() }),
   /**
    * Écrit le compte rendu d'un lot en CSV (UTF-8 avec BOM, séparateur `;`) à l'emplacement choisi, hors de l'espace ;
    * un fichier existant n'est remplacé que si la personne l'a confirmé dans la fenêtre d'enregistrement (`overwrite`,

@@ -490,6 +490,11 @@ export abstract class RecordingCapture extends RecordingServiceBase {
       if (p.keep) this.assertProjectWritable(c.project_id); // supprimer la partie reste permis : rien n'est écrit
       this.media?.disarmMicrophone(c.id);
       if (!p.keep) {
+        // Projet gelé (D-1440) : le son capté reste, sauf si l'accord a été retiré.
+        const hold = this.holdOf(c.project_id);
+        if (hold !== null && this.consentStillHolds(c) && this.partialBytes(c)) {
+          throw new PosError('FORBIDDEN', `Ce projet est gelé (motif : ${hold}) : gardez la partie captée, ou dégelez-le d’abord dans « Durées de conservation ». Rien n’a été supprimé.`);
+        };
         rmSync(this.partialPath(c), { force: true });
         this.s.tx(() => {
           this.s.db.run("UPDATE recording_captures SET status = 'discarded', active_since = NULL, ended_at = ?, note = ? WHERE id = ?", this.s.now(), 'capture interrompue supprimée', c.id);

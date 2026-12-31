@@ -213,7 +213,7 @@ function RevertDialog({ batch: listed, onClose, onDone }: { batch: ImportBatch; 
     setBusy(true);
     setError(null);
     try {
-      const d = await call('imports.revert', { id: batch.id, reason, ...(batch.revertible.added ? { added: batch.revertible.added } : {}) });
+      const d = await call('imports.revert', { id: batch.id, reason, ...(batch.revertible.added ? { added: batch.revertible.added } : {}), ...(batch.revertible.detached ? { detached: batch.revertible.detached } : {}) });
       toast.success('Lot d’import annulé.');
       onDone(d);
     } catch (e) {

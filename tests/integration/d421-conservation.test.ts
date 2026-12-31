@@ -74,7 +74,9 @@ const reopen = async () => {
 const reopenAnnounced = async () => {
   await reopen();
   expect(await app.call('recordings.retentionNoticeShown')).not.toBeNull();
-  now = new Date(now.getTime() + 7 * DAY);
+  now = new Date(now.getTime() + 6 * DAY);
+  await reopen();
+  now = new Date(now.getTime() + DAY);
   await reopen();
 };
 

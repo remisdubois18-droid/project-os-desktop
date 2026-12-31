@@ -10,6 +10,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers } from '../types';
 import { recordingsMigrations } from './migrations';
 import { RECORDING_CAPTURE_ENTITY, RECORDING_CONSENT_ENTITY, RECORDING_ENTITY, RECORDING_RETENTION_ENTITY, RECORDING_TRANSCRIPT_ENTITY, endMicrophoneTest } from './service-support';
+import { RECORDING_NOTICES_PORT, type RecordingNotices } from '../../../core/recordings/retention-notice';
 import { StationNotices } from './retention-notices';
 import { RecordingService } from './service';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
@@ -98,6 +99,7 @@ export const recordingsModule: BackendModule = {
     stationFileDirs: ['recordings'],
     stationEventKinds: RECORDINGS_STATION_EVENT_KINDS,
   },
+  onRestored: (settingsDir, space) => new StationNotices(settingsDir).set(space, null),
   hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM recordings WHERE project_id = ? LIMIT 1', projectId),
   // Une erreur n'empêche jamais l'ouverture de l'espace (elle est tracée). Service à part, sans appel imbriqué (aucun envoi ici).
   onSessionOpen: (session) => {
@@ -142,6 +144,7 @@ export const recordingsModule: BackendModule = {
       const s = ctx.app.currentSession;
       if (!s || opened.has(s)) return;
       opened.add(s);
+      s.service<RecordingNotices>(RECORDING_NOTICES_PORT, () => ({ restart: () => of(s).restartNotices() }));
       traced(s, () => void of(s).applyAutomaticRetention());
     });
     return {

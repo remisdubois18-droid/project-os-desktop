@@ -7,10 +7,26 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { erasedCopiesFallback, erasedCopiesSentences } from '../../src/core/backup/erased-copies';
 import { RETENTION_DEFAULT_DAYS, RETENTION_DEFAULT_JUSTIFICATION, dayFr, retentionChoicePending, retentionDueAt, retentionDueSentence, retentionLength, retentionStartOf } from '../../src/core/recordings/retention';
+import { recordingNoticeSentence } from '../../src/core/recordings/retention-notice';
+import { stillClosed } from '../../src/renderer/features/recordings/RetentionNoticeBanner';
 import { RetentionFirstChoiceView, setupDoneSentence } from '../../src/renderer/features/recordings/RetentionFirstChoice';
 
 const never = { setAt: null };
 const chosen = { setAt: '2026-12-01T10:00:00Z' };
+
+describe('bandeau « Effacement annoncé » (D-1441)', () => {
+  const notice = { sounds: 1, transcripts: 0, meetings: 1, eraseOn: '2027-01-21', lastOn: '2027-01-21', noted: true };
+  it('fermé, il ne revient pas pour la même annonce ; une annonce nouvelle, si', () => {
+    expect(stillClosed(null, notice)).toBe(false);
+    const closed = recordingNoticeSentence(notice);
+    expect(stillClosed(closed, notice)).toBe(true);
+    // Un gel depuis : moins d'éléments, toujours la même annonce.
+    expect(stillClosed(closed, { ...notice, transcripts: 1 })).toBe(true);
+    expect(stillClosed(closed, { ...notice, sounds: 2, noted: false })).toBe(false);
+    // Pas pu être notée : fermée, elle ne revient pas en boucle.
+    expect(stillClosed(closed, { ...notice, noted: false })).toBe(true);
+  });
+});
 
 describe('durée proposée : 6 mois après le compte rendu, jamais imposée', () => {
   it('180 jours ; mise en route proposée seulement tant que rien n’est choisi', () => {
