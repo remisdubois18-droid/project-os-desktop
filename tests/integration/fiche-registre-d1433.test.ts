@@ -24,7 +24,7 @@ const write = async (name: string) => {
   const zip = ZipReader.open(r.path);
   try {
     const xml = zip.read(zip.entries.find((e) => e.name === 'word/document.xml')!).toString('utf8');
-    return { ...r, text: xml.replace(/<\/w:p>/g, '\n').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&') };
+    return { ...r, text: xml.replace(/<\/w:p>/g, '\n').split(/<[^>]+>/).join('').replace(/&amp;/g, '&') };
   } finally {
     zip.close();
   }
