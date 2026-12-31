@@ -43,10 +43,11 @@ export const slipText = (days: number): string => (days === 0 ? 'tenu' : `${days
 export function trendModel(rows: readonly TrendRow[], columns: readonly string[], by: 'reference' | 'day' = 'reference'): ChartModel {
   return {
     title: 'Glissement des jalons, en jours',
-    ...(by === 'day' ? { categoryHeader: 'Jour', categoryNoun: ['jour', 'jours'] } : { categoryHeader: 'Référence', categoryNoun: ['référence', 'références'] }),
+    ...(by === 'day' ? { categoryHeader: 'Jour', categoryNoun: ['jour', 'jours'] } : { categoryHeader: 'Référence', /* « Aujourd’hui » est une colonne, pas une référence. */ categoryNoun: ['date', 'dates'] }),
     categories: [...columns],
     series: rows.slice(0, LINES.length).map((r, i) => ({ key: r.key, label: r.label, shape: 'line', values: r.slips, ...LINES[i]! })),
     unit: { kind: 'count', label: 'jours', one: 'jour' },
+    whole: true,
     legendLines: 2,
   };
 }

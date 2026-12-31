@@ -526,6 +526,7 @@ Le calcul suit les [jours de travail](13-jours-de-travail.md) de la personne en 
 
 - L’impact sur le délai doit être un nombre entier de jours, supérieur à zéro. Le report ne rapproche jamais une date.
 - Les éléments terminés, annulés ou sans date ne bougent pas. Les jalons d’étape et les références non plus.
+- Un élément découpé en sous-éléments : ce sont ceux qui restent à faire qui reculent, puis ce qui le suit.
 - Un report va jusqu’à 200 éléments. Il est enregistré en entier ou pas du tout.
 - **Annuler** est proposé tant que vous restez sur la page. Un élément modifié entre-temps garde ses dates.
 - Une demande ne se reporte qu’une fois au planning.

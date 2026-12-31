@@ -265,9 +265,11 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
   for (const r of w.resources) {
     entered.set(r.resource, r.capacity);
     for (const c of r.cells) {
-      load.set(cellKey(r.resource, c.period), c.load);
       if (c.capacity !== undefined) cellCapacity.set(cellKey(r.resource, c.period), c.capacity);
+      let sum = 0;
       for (const x of c.contributions) {
+        const share = x.exact ?? x.load;
+        sum += share;
         const list = parts.get(x.itemId) ?? [];
         let part = list.find((p) => p.resource === r.resource);
         if (!part) {
@@ -275,11 +277,13 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
           list.push(part);
           parts.set(x.itemId, list);
         }
-        part.shares.set(c.period, (part.shares.get(c.period) ?? 0) + x.load);
+        part.shares.set(c.period, (part.shares.get(c.period) ?? 0) + share);
       }
+      // La somme des parts non arrondies, comme l'onglet « Charge » : arrondies, elles inventaient ou cachaient une surcharge d'un centième (PN-13).
+      load.set(cellKey(r.resource, c.period), roundAmount(sum) === c.load ? sum : c.load);
     }
   }
-  for (const list of parts.values()) for (const p of list) p.load = roundAmount([...p.shares.values()].reduce((s, v) => s + v, 0));
+  for (const list of parts.values()) for (const p of list) p.load = Math.round([...p.shares.values()].reduce((s, v) => s + v, 0) * 1e6) / 1e6;
 
   const periodOfKey = (key: string): WorkloadPeriod => periodOf(kind, periodStartOf(kind, key));
   const labelOf = (key: string): string => periodLabels.get(key) ?? periodOfKey(key).label;
@@ -447,7 +451,7 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
   const commit = (t: Trial, target: { resource: string; period: string }) => {
     const old = loadOf(target.resource, target.period);
     const cap = capacityOf(target.resource, target.period)!;
-    for (const [k2, d] of t.delta) load.set(k2, roundAmount((load.get(k2) ?? 0) + d));
+    for (const [k2, d] of t.delta) load.set(k2, (load.get(k2) ?? 0) + d);
     for (const m of [t.lead, ...t.followers]) {
       dates.set(m.id, { ...m.after });
       parts.set(m.id, t.newParts.get(m.id) ?? []);

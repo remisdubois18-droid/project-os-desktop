@@ -73,6 +73,21 @@ describe('D-1365 — l’avancement compte dans la charge', () => {
     expect(remainingSourceText(more)).toBe('calculé');
   });
 
+  it('temps prévu épuisé sans être fini (D-1467) : il reste la part non faite, pas rien ; l’écart du tableau ne bouge pas', () => {
+    const half = action(FIELDS, { percentComplete: 50, actualStart: '2026-10-05' });
+    expect(total(half, [time(half.id, 10)])).toBe(5);
+    expect(total(half, [time(half.id, 14)])).toBe(5);
+    const row = summarize(def, workload, [half], [time(half.id, 14)], []).rows[0]!;
+    expect(row).toMatchObject({ remaining: 0, variance: 4, progress: { percent: 50, left: 5, spent: true } });
+    expect(remainingSourceText(row)).toBe('calculé ; 5 dans la charge (50 % fait, temps prévu épuisé)');
+    expect(lateItems([{ ...row, start: '2026-09-28', end: '2026-10-02' }], TODAY)).toHaveLength(1);
+    // Le reste réestimé passe avant ; fini à 100 %, sans avancement, ou devenu parent : rien de plus que le reste calculé.
+    expect(total(half, [time(half.id, 14)], [estimate(half.id, 2)])).toBe(2);
+    expect(total(action(FIELDS, { id: 'full', percentComplete: 100, actualStart: '2026-10-05' }), [time('full', 14)])).toBe(0);
+    expect(total(action(FIELDS, { id: 'none' }), [time('none', 14)])).toBe(0);
+    expect(leftToDo(summarize(def, workload, [half], [time(half.id, 14)], [], new Set([half.id])).rows[0]!)).toBe(0);
+  });
+
   it('« À replanifier » : une tâche finie à 100 %, fin passée, n’est plus à replanifier ; à 80 %, elle l’est', () => {
     const late = { start: '2026-09-28', end: '2026-10-02' };
     const row = (percentComplete: number) => ({ ...summarize(def, workload, [action(FIELDS, { percentComplete })], [], []).rows[0]!, ...late });

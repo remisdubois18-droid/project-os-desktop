@@ -184,8 +184,8 @@ const fmt = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: 2 
 export function planImportLinks(
   rows: readonly { index: number; line: number; status: string }[],
   links: readonly PlanningTaskLinks[],
-  /** D-1236 : la ligne `from` suit, le jour même, un jalon que Project OS place le soir ; son lien reçoit un jour de moins. */
-  followsThatDay: (from: number, to: number, type: DependencyType) => boolean = () => false,
+  /** D-1236 : la ligne `from` suit, le jour même, un jalon que Project OS place le soir ; son lien reçoit un jour de moins. `lagDays` : décalage lu. */
+  followsThatDay: (from: number, to: number, type: DependencyType, lagDays: number) => boolean = () => false,
 ): ImportLinksPlan {
   const candidates: ImportLinkCandidate[] = [];
   const ignored: string[] = [];
@@ -246,7 +246,7 @@ export function planImportLinks(
           if (whole !== p.lagDays) adjusted = `${at} : décalage de ${fmt(p.lagDays)} j arrondi à ${fmt(lagDays)} j (jours entiers seulement).`;
         }
       }
-      if (followsThatDay(i, j, p.type) && lagDays > LAG_MIN) {
+      if (followsThatDay(i, j, p.type, lagDays) && lagDays > LAG_MIN) {
         lagDays -= 1;
         adjusted = [adjusted, `${at} : le jalon de la ligne ${target.line} tombe en cours de journée dans le fichier, Project OS le place le soir ; un jour est retiré au décalage pour garder les dates.`].filter(Boolean).join(' ');
       }

@@ -616,7 +616,11 @@ export function computeWorkloadDetailed(
         // Une part nulle (période sans jour de travail de l'élément) n'est pas une contribution.
         const contributions = mine
           .filter((e) => (e.shares.get(p.key) ?? 0) > 0)
-          .map((e) => ({ ...e.contribution, load: roundAmount(e.shares.get(p.key)!) }));
+          .map((e) => {
+            const exact = e.shares.get(p.key)!;
+            const load = roundAmount(exact);
+            return { ...e.contribution, load, ...(Math.abs(exact - load) > 1e-9 ? { exact } : {}) };
+          });
         const load = roundAmount(mine.reduce((acc, e) => acc + (e.shares.get(p.key) ?? 0), 0));
         // Capacité de la période : la capacité saisie réduite des jours non travaillés ; absente de la cellule tant que la période est pleine.
         // Une ressource sans aucun élément (capacité saisie seule) n'a que sa capacité saisie : ni capacité de période ni origine des jours (Q2 (1), D-60 (14), D-114).

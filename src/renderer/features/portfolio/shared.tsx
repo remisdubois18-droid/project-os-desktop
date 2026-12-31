@@ -85,7 +85,7 @@ function EndCell({ end, currentProjectId, onItem }: { end: DependencyEnd; curren
     );
   }
   const here = end.projectId === currentProjectId;
-  const dates = [end.start ? `début ${formatDateFr(end.start)}` : null, end.due ? `échéance ${formatDateFr(end.due)}` : null].filter(Boolean).join(', ');
+  const dates = [end.start ? `début ${formatDateFr(end.start)}` : null, end.due ? `${end.fromSubItems ? 'fin' : 'échéance'} ${formatDateFr(end.due)}` : null].filter(Boolean).join(', ');
   return (
     <div className="portfolio-end">
       <button

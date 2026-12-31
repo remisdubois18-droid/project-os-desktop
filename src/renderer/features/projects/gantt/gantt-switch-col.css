@@ -14,6 +14,8 @@
   float: none;
   margin: 0;
 }
+/* L'avis d'après un changement de jours commence sous ces boutons, jamais derrière. La zone vide, elle, ne prend pas de place. */
+.gantt-switch-col ~ .workdays-lost > * { clear: both; }
 /* Les gestes de la vue à la même hauteur que la bascule. */
 .gantt-switch-col ~ .view .kanban-filter-row { min-height: 36px; }
 @media (max-width: 1199px) {
