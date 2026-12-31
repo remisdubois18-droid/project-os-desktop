@@ -530,6 +530,16 @@ describe('téléchargement figé, annulé, disque plein, mise à jour qui n’ab
     expect(h.reopened('0.9.0').state().installProblem).toBeNull();
   });
 
+  it('version attendue là au lancement suivant : dite une fois, jamais après un échec ni sans mise à jour (D-1427)', async () => {
+    const h = urlHarness(whole);
+    expect(h.u.state().justUpdated).toBe(false);
+    await h.u.install('1.0.0');
+    h.u.launchPendingAtQuit();
+    expect(h.reopened('0.9.0').state().justUpdated).toBe(false);
+    expect(h.reopened('1.0.0').state()).toMatchObject({ justUpdated: true, currentVersion: '1.0.0' });
+    expect(h.reopened('1.0.0').state().justUpdated).toBe(false);
+  });
+
   it('première donnée lente (proxy qui lit le fichier entier) : attendue trois fois plus longtemps que les suivantes', async () => {
     const slow = async function* () {
       await new Promise((r) => setTimeout(r, 250));

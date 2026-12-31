@@ -56,18 +56,18 @@ const SHELTER_REQUEST_CHANNEL = 'pos:workspace-shelter-request';
 const SHELTER_ANSWER_CHANNEL = 'pos:workspace-shelter-answer';
 const LOCK_REFUSED_CHANNEL = 'pos:workspace-lock-refused';
 const LOCK_NOW_CHANNEL = 'pos:workspace-lock-now';
-const shelterListeners = new Set<(id: number) => void>();
+const shelterListeners = new Set<(id: number, closing: boolean) => void>();
 const refusedListeners = new Set<(why: 'busy' | 'failed' | 'later') => void>();
-ipcRenderer.on(SHELTER_REQUEST_CHANNEL, (_event, id: number) => {
+ipcRenderer.on(SHELTER_REQUEST_CHANNEL, (_event, id: number, closing: boolean) => {
   // Aucun écran d'espace affiché (pas encore dessiné, ou tombé en erreur) : aucune saisie à mettre à l'abri.
   if (shelterListeners.size === 0) ipcRenderer.send(SHELTER_ANSWER_CHANNEL, id, 'ok');
-  shelterListeners.forEach((l) => l(id));
+  shelterListeners.forEach((l) => l(id, closing === true));
 });
 ipcRenderer.on(LOCK_REFUSED_CHANNEL, (_event, why: 'busy' | 'failed' | 'later') => {
   refusedListeners.forEach((l) => l(why));
 });
 contextBridge.exposeInMainWorld('projectOsLock', {
-  onShelter(listener: (id: number) => void): () => void {
+  onShelter(listener: (id: number, closing: boolean) => void): () => void {
     shelterListeners.add(listener);
     return () => void shelterListeners.delete(listener);
   },

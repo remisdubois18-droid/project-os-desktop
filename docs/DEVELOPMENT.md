@@ -98,6 +98,8 @@ ne voit que les étiquettes du clone : lancer `git fetch --tags` avant de constr
   vrai partage réseau que l'on coupe. `e2e_parts: equipe` la joue seule.
   Une autre joue le passage de la version principale à celle-ci (`tests/e2e/mise-a-jour-version.spec.ts`) : les deux installateurs l'un par-dessus
   l'autre, puis le retour en arrière. `e2e_parts: mise-a-jour` la joue seule ; ailleurs que sous Windows, deux dossiers construits suffisent (voir l'essai).
+  Une troisième essaie l'installateur lui-même (`scripts/windows/essais-installation.ps1`, D-1428) : un compte, tous les comptes, un autre dossier, les
+  options de la mise à jour, l'assistant, les raccourcis, le registre et ce qui reste après. `e2e_parts: installation` la joue seule, en une heure environ.
 - Essai sur un vrai dossier partagé (à la main seulement) : `.github/workflows/essai-dossier-partage.yml` et `tests/reseau/` ; constats et règles dans `docs/conception/DOSSIER_RESEAU_ESSAIS.md`.
   Sa partie `deux-ordinateurs` joue la recette de l'équipe sur deux Windows 11 séparés (`tests/deux-ordinateurs/`, `docs/qualite/RECETTE_EQUIPE.md`).
 - **Navigation dans les e2e** (D-260, D-261, mise à jour pour les cinq parties D-348) : un essai (e2e, aide de
