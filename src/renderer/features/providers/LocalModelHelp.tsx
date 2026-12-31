@@ -45,7 +45,7 @@ export function LocalModelAdvice({ engine }: { engine: Engine }) {
         Réglez aussi le contexte, c’est-à-dire la longueur de texte que l’IA lit d’un coup : {count(ADVISED_CONTEXT)} jetons pour questionner un grand projet. Le réglage de départ est souvent
         bien plus petit. {CONTEXT_SETTING[engine]}
       </p>
-      {engine === 'ollama' && <p>Un modèle dont le nom finit par « cloud » s’exécute sur les serveurs d’Ollama : vos données quittent le poste.</p>}
+      {engine === 'ollama' && <p>Un modèle « cloud » s’exécute sur les serveurs d’Ollama, même sous un autre nom : vos données quittent le poste.</p>}
     </MoreHelp>
   );
 }
