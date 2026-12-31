@@ -160,6 +160,8 @@ const toolFieldOf = (field: string) => (field.startsWith('fields.') ? toolFieldD
 /** Avancement réel d'un élément (D-333) : changements inscrits par `items.setProgress`. */
 const ACTUAL_LABELS: Record<string, string> = { percentComplete: '% achevé', actualStart: 'Début réel', actualEnd: 'Fin réelle', constraintType: 'Contrainte de date', constraintDate: 'Date de la contrainte', deadline: 'Date limite', startHalf: 'Commence l’après-midi', endHalf: 'Finit à midi' };
 
+const CORE_LABELS: Record<string, string> = { title: 'Titre', phase: 'Étape', state: 'Statut' };
+
 type ItemNames = ReadonlyMap<string, Pick<Item, 'ref' | 'title'>>;
 
 /** Champ « lien » : chaque élément nommé, jamais son identifiant, pour pouvoir retrouver un ancien choix (D-478) ; `null` : autre sorte de champ. */
@@ -174,15 +176,13 @@ function referenceText(def: FieldDef | undefined, v: unknown, itemsById: ItemNam
 }
 const phaseLabel = (def: MethodDefinition, v: unknown) => def.phases.find((p) => p.key === v)?.label ?? String(v);
 
-/** Détail d'un événement de la fiche d'un objet (historique local ou réponse du point, copies comprises). */
-export function describeItemEvent(ev: HistoryEvent, type: ObjectTypeDef | undefined, method: MethodVersionRecord, typeKey: string, itemsById?: ItemNames): string {
-  const summary = moduleSummary(ev);
-  if (summary) return summary;
-  const wf = findWorkflow(method.definition, typeKey);
-  const defs = [...(type?.fields ?? []), ...toolFields(method.definition, typeKey)];
+/** Nom et valeur d'un champ changé, pareils dans la fiche et dans l'historique du projet : jamais le code d'un champ (D-1517). */
+function fieldReader(def: MethodDefinition, type: ObjectTypeDef | undefined, typeKey: string, itemsById: ItemNames | undefined) {
+  const wf = findWorkflow(def, typeKey);
+  const defs = [...(type?.fields ?? []), ...toolFields(def, typeKey)];
   // BAO-8, relance 2 de 4a (CH-232) : repli sur la liste unique des clés de l'outil (type qui n'est plus budgétaire).
   const fieldOf = (field: string) => defs.find((f) => `fields.${f.key}` === field) ?? toolFieldOf(field);
-  const label = (field: string) => (field === 'title' ? 'Titre' : field === 'phase' ? 'Étape' : ACTUAL_LABELS[field] ?? fieldOf(field)?.label ?? field);
+  const label = (field: string) => (CORE_LABELS[field] ?? ACTUAL_LABELS[field] ?? fieldOf(field)?.label ?? 'Autre information');
   const value = (field: string, v: unknown) => {
     if (field === 'startHalf' || field === 'endHalf') return v ? 'oui' : 'non';
     if (v === null || v === undefined || v === '') return field === 'percentComplete' ? '0 %' : '(vide)';
@@ -191,10 +191,18 @@ export function describeItemEvent(ev: HistoryEvent, type: ObjectTypeDef | undefi
     if (field === 'constraintType') return CONSTRAINT_LABELS[v as ConstraintType] ?? String(v);
     if (field === 'actualStart' || field === 'actualEnd' || field === 'constraintDate' || field === 'deadline') return formatDateFr(String(v)) || String(v);
     if (field === 'state') return findState(wf, String(v))?.label ?? String(v);
-    if (field === 'phase') return phaseLabel(method.definition, v);
-    const def = fieldOf(field);
-    return referenceText(def, v, itemsById) ?? (historyValue(def, v as FieldValue) || String(v));
+    if (field === 'phase') return phaseLabel(def, v);
+    const known = fieldOf(field);
+    return referenceText(known, v, itemsById) ?? (historyValue(known, v as FieldValue) || String(v));
   };
+  return { label, value };
+}
+
+/** Détail d'un événement de la fiche d'un objet (historique local ou réponse du point, copies comprises). */
+export function describeItemEvent(ev: HistoryEvent, type: ObjectTypeDef | undefined, method: MethodVersionRecord, typeKey: string, itemsById?: ItemNames): string {
+  const summary = moduleSummary(ev);
+  if (summary) return summary;
+  const { label, value } = fieldReader(method.definition, type, typeKey, itemsById);
   switch (ev.action) {
     case 'created':
       return 'Création';
@@ -283,12 +291,8 @@ export function describeProjectEvent(ev: HistoryEvent, method: MethodVersionReco
   const subject = `${item?.ref ?? data.ref ?? KIND_LABELS[ev.entityKind] ?? ev.entityKind}${item ? ` « ${item.title} »` : data.title ? ` « ${data.title} »` : ''}`;
   const summary = moduleSummary(ev);
   if (summary) return { subject, detail: summary };
-  const changeText = (c: HistoryEvent['changes'][number]) => {
-    const f = [...(type?.fields ?? []), ...(item ? toolFields(def, item.typeKey) : [])].find((x) => `fields.${x.key}` === c.field) ?? (item ? toolFieldOf(c.field) : undefined);
-    const label = c.field === 'title' ? 'Titre' : c.field === 'phase' ? 'Étape' : f?.label ?? c.field;
-    const show = (v: unknown) => (v === null || v === undefined ? '(vide)' : c.field === 'phase' ? phaseLabel(def, v) : referenceText(f, v, itemsById) ?? (historyValue(f, v as FieldValue) || String(v)));
-    return `${label} : ${show(c.before)} → ${show(c.after)}`;
-  };
+  const { label: nameOf, value } = fieldReader(def, type, item?.typeKey ?? '', itemsById);
+  const changeText = (c: HistoryEvent['changes'][number]) => `${nameOf(c.field)} : ${value(c.field, c.before)} → ${value(c.field, c.after)}`;
   if (ev.action === 'transitioned' && item) {
     const wf = findWorkflow(def, item.typeKey);
     const c = ev.changes[0];
