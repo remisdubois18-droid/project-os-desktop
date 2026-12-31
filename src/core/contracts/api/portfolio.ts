@@ -192,6 +192,8 @@ export interface DependencyEnd {
   /** Dates utiles lues par les rôles du type : début (`start`) et échéance (`due`, à défaut `date`). */
   start: string | null;
   due: string | null;
+  /** Découpé : `start` et `due` sont le premier début et la dernière fin de ses sous-éléments, comme au Gantt (D-1466). Absent : ses propres dates. */
+  fromSubItems?: true;
   projectId: Id;
   projectName: string;
   /** Code du projet, absent s'il n'en a pas (RCD-19). */
@@ -576,7 +578,7 @@ export interface PortfolioRoadmapRow {
   code: string | null;
   name: string;
   status: ProjectStatus;
-  /** Période du projet : plus petit début et plus grande fin des éléments datés lus ; null : « Aucune date ». */
+  /** Période du projet : plus petit début et plus grande fin des éléments datés lus, un élément découpé ayant les dates de ses sous-éléments ; null : « Aucune date ». */
   span: { start: string; end: string } | null;
   /** Éléments lus qui ont une période (dénominateur de `span`). */
   datedItems: number;

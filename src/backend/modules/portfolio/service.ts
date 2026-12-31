@@ -16,26 +16,25 @@ import type {
   SharedWorkload,
   WorkloadScenarioRequest,
 } from '../../../core/contracts/api/portfolio';
-import type { FieldValues, HistoryEvent, Item, Link, LinkEnd, Project, ProjectStatus, ProjectSummary, Provenance, UnreadableCount } from '../../../core/contracts/entities';
+import type { HistoryEvent, Item, Link, LinkEnd, Project, ProjectStatus, ProjectSummary, UnreadableCount } from '../../../core/contracts/entities';
 import type { ObjectTypeDef, WorkflowStateDef } from '../../../core/contracts/method';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import type { PhaseStatus } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { toIsoDate } from '../../../core/domain/dates';
 import { assigneeOf } from '../../../core/reminders/work';
-import type { ConstraintType } from '../../../core/domain/task-constraint';
 import { withPauses } from '../../../core/domain/task-pauses';
 import { calendarFor, type WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import type { WorkCalendar } from '../../../core/domain/workdays';
 import { planPhaseRows } from '../../../core/domain/phase-rows';
 import { phaseMilestoneLabel } from '../../../core/domain/phases';
 import { foldText } from '../../../core/domain/text';
+import { projectSpans, type ShownSpans } from '../../../core/domain/wbs-rollup';
 import { toEvent } from '../core/history';
-import { fieldIssues, isFieldValue, ORIGIN_KINDS, pausesRead } from '../core/items';
+import { fieldIssues, toItem, type ItemRow } from '../core/items';
 // GANTT-LIENS (relance 1) : même lecture des liens que `links.list`, type et décalage compris (CH-12 : plus de copie locale).
 import { toLink, type LinkRow } from '../core/links';
 import { toLinkEnd, type LinkEndRow } from '../core/link-end';
-import { parseJson } from '../../util/json';
 import { buildEdges, type EdgeContext, computeProjectRow, computeSharedWorkload, computeTotals, DEPENDENCY_KIND, DEPENDENCY_RULES, portfolioRules, REPLACEMENT_END_LABEL, type PortfolioPhasesView } from '../../../core/portfolio';
 import { reportEditionsOf } from '../../../core/reports/edition-port';
 import { editionsOutOfProgress } from '../../../core/reports/edition-progress';
@@ -102,61 +101,6 @@ interface LazyTargets {
 /** Même ordre que `localeCompare(…, 'fr')`, collateur créé une fois (PERF-N03). */
 const NAME_ORDER = new Intl.Collator('fr');
 
-/** Ligne `items` (mêmes colonnes que `ItemService`, recopiées pour la lecture groupée EC-19). */
-interface ItemRow {
-  id: string;
-  project_id: string;
-  type_key: string;
-  ref: string;
-  seq: number;
-  title: string;
-  state: string | null;
-  fields: string;
-  origin: string;
-  created_at: string;
-  created_by: string;
-  updated_at: string;
-  updated_by: string;
-  rev: number;
-  deleted_at: string | null;
-  phase: string | null;
-  method_element?: string | null;
-  constraint_type?: string | null;
-  constraint_date?: string | null;
-  deadline?: string | null;
-  start_half?: number | null;
-  end_half?: number | null;
-  pauses?: string | null;
-}
-
-/** Même construction que `toItem` du noyau (`items.list`) : lecture groupée seulement, aucune règle nouvelle. */
-const toCachedItem = (r: ItemRow): Item => ({
-  id: r.id,
-  projectId: r.project_id,
-  typeKey: r.type_key,
-  ref: r.ref,
-  title: r.title,
-  state: r.state,
-  fields: parseJson<FieldValues>(r.fields, {}),
-  phase: r.phase ?? null,
-  origin: parseJson<Provenance>(r.origin, { kind: 'manual' }),
-  createdAt: r.created_at,
-  createdBy: r.created_by,
-  updatedAt: r.updated_at,
-  updatedBy: r.updated_by,
-  rev: Number(r.rev),
-  deletedAt: r.deleted_at,
-  // Tranche l3-5c : document attendu porté (`isCarrier`), lu par `editionsOutOfProgress` — comme `toItem`, une édition porteuse compte.
-  ...(r.method_element ? { methodElement: r.method_element } : {}),
-  // D-555 : contrainte et date limite, lues par les retards entre projets et les scénarios de charge.
-  ...(r.constraint_type ? { constraintType: r.constraint_type as ConstraintType } : {}),
-  ...(r.constraint_type && r.constraint_date ? { constraintDate: r.constraint_date } : {}),
-  ...(r.deadline ? { deadline: r.deadline } : {}),
-  ...(r.start_half ? { startHalf: true as const } : {}),
-  ...(r.end_half ? { endHalf: true as const } : {}),
-  ...pausesRead(r.pauses),
-});
-
 /** Méthode d'un projet : sa version (`clé@version`) et sa définition, `null` si elle manque (les calculs du projet le disent). */
 interface ProjectMethod {
   key: string;
@@ -169,12 +113,11 @@ interface DamagedItem {
   deleted: boolean;
 }
 
-/** Élément lu, ou `null` s'il ne se lit pas : mêmes règles que `items.get`, jugées une seule fois, à la lecture de la ligne. */
+/** Élément lu, ou `null` s'il ne se lit pas : la lecture d'`items.get` (`toItem`, plus de copie locale : D-1466), jugée une seule fois, à la lecture de la ligne. */
 function soundItem(r: ItemRow, def: MethodDefinition | null): Item | null {
   try {
-    const item = toCachedItem(r);
-    const shaped = Object.values(item.fields).every(isFieldValue) && ORIGIN_KINDS.includes(item.origin.kind);
-    return shaped && (!def || fieldIssues(def, item.typeKey, item.fields)?.length === 0) ? item : null;
+    const item = toItem(r);
+    return !def || fieldIssues(def, item.typeKey, item.fields)?.length === 0 ? item : null;
   } catch (e) {
     if (!PosError.is(e) || e.code !== 'WORKSPACE_INVALID') throw e;
     return null;
@@ -206,7 +149,8 @@ const marks = (n: number): string => new Array<number>(n).fill(0).map(() => '?')
  * Éléments déjà lus, projet par projet, gardés d'un appel du portefeuille à l'autre (PERF-N03, audit du 2026-12-16). Après une
  * écriture de ce poste, seuls les projets dont les éléments ont changé sont relus : une empreinte par projet (nombre de lignes,
  * plus grand numéro de ligne, somme des révisions, dernière mise à jour, dernière création, somme de contrôle des
- * identifiants, longueur totale des colonnes lues), calculée par une
+ * identifiants, longueur totale des colonnes lues, et ce qui s'écrit sans changer la révision : contraintes, demi-journées, parent,
+ * avancement réel ; les rangs, qu'aucun calcul d'ici ne lit, n'y sont pas), calculée par une
  * seule requête sans rien décoder, dit lesquels. Une écriture d'une autre connexion (`PRAGMA data_version`) fait tout relire.
  * Les éléments gardés ne sont jamais modifiés par leurs lecteurs (calculs purs) ; un essai le vérifie en les gelant.
  */
@@ -234,7 +178,10 @@ export class ItemSnapshot {
                       + IFNULL(length(phase), 0) + IFNULL(length(deleted_at), 0) + IFNULL(length(method_element), 0) + length(updated_by)
                       + length(created_by) + length(created_at)) || ':' ||
                   IFNULL(GROUP_CONCAT(id || constraint_type || IFNULL(constraint_date, ''), ','), '') || ':' || IFNULL(GROUP_CONCAT(id || deadline, ','), '') || ':' ||
-                  IFNULL(GROUP_CONCAT(CASE WHEN start_half + 0 > 0 OR end_half + 0 > 0 THEN id || IFNULL(start_half, 0) || IFNULL(end_half, 0) END, ','), '') || ':' || IFNULL(GROUP_CONCAT(id || pauses, ','), '') AS sig
+                  IFNULL(GROUP_CONCAT(CASE WHEN start_half + 0 > 0 OR end_half + 0 > 0 THEN id || IFNULL(start_half, 0) || IFNULL(end_half, 0) END, ','), '') || ':' || IFNULL(GROUP_CONCAT(id || pauses, ','), '') || ':' ||
+                  IFNULL(GROUP_CONCAT(substr(id, -12) || parent_id, ','), '') || ':' ||
+                  IFNULL(GROUP_CONCAT(CASE WHEN percent_complete + 0 > 0 OR actual_start IS NOT NULL OR actual_end IS NOT NULL
+                                      THEN id || IFNULL(percent_complete, 0) || IFNULL(actual_start, '') || '/' || IFNULL(actual_end, '') END, ','), '') AS sig
            FROM items GROUP BY project_id`,
         )
         .map((r) => [r.project_id, r.sig]),
@@ -393,6 +340,20 @@ class ReadCache {
   allItems(projectId: string): Item[] {
     if (!this.itemsByProject.has(projectId)) this.preloadItems([projectId]);
     return this.itemsByProject.get(projectId)!;
+  }
+
+  private readonly spansByProject = new Map<string, ShownSpans>();
+  private parentIds: Set<string> | undefined;
+  /**
+   * Périodes montrées du projet d'un élément découpé (D-1466) : il a les dates de ses sous-éléments, qu'aucun lien ne désigne. `null` pour tout autre
+   * élément : son projet n'est pas relu pour lui.
+   */
+  spansOf(item: Item, project: Project): ShownSpans | null {
+    this.parentIds ??= new Set(this.s.db.all<{ id: string }>('SELECT DISTINCT parent_id AS id FROM items WHERE parent_id IS NOT NULL').map((r) => r.id));
+    if (!this.parentIds.has(item.id)) return null;
+    let spans = this.spansByProject.get(project.id);
+    if (!spans) this.spansByProject.set(project.id, (spans = projectSpans(this.def(project), this.liveItems(project.id))));
+    return spans;
   }
 
   liveItems(projectId: string): Item[] {
@@ -774,6 +735,7 @@ export class PortfolioService {
     };
     return {
       item: (id) => cache.item(id),
+      spansOf: ({ item, project }) => cache.spansOf(item, project),
       calendarOf: ({ item, def, project }) => {
         const name = assigneeOf(def, item);
         const key = `${project.id}\u0000${name ?? ''}`;
@@ -963,8 +925,10 @@ export class PortfolioService {
     const moved = new Map(shifted.items.map((i) => [i.id, i]));
     const links = this.ownedLinks(this.selected(cache, includeClosed).map((p) => p.id));
     cache.ensureItems(links.flatMap((l) => [l.fromId, l.toId]));
+    const triedSpans = projectSpans(input.def, shifted.items);
     const tried: EdgeContext = {
       ...ctx,
+      spansOf: (found) => (found.project.id === projectId ? triedSpans : ctx.spansOf!(found)),
       item: (id) => {
         const found = ctx.item(id);
         const copy = moved.get(id);

@@ -38,7 +38,7 @@ export interface ReplanCandidate {
   title: string;
   status: SummaryStatus;
   remaining: number | null;
-  /** Avancement noté qui laisse moins de travail que `remaining` (D-1365) : c'est lui que la charge et les propositions comptent. */
+  /** Travail que laisse l'avancement noté, quand il dit autre chose que `remaining` (D-1365, D-1467) : c'est lui que la charge et les propositions comptent. */
   progress?: ItemSummary['progress'];
   start: string | null;
   end: string | null;

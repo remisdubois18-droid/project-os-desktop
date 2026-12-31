@@ -85,7 +85,11 @@ export function checkPlan(a: PlanCheckInput): PlanFinding[] {
 
   for (const x of a.cpm.excludedTasks) if (x.reason === 'cycle' && open.has(x.id)) add('cycle', x.id);
   for (const l of a.cpm.lateLinks) if (open.has(l.succ)) add('broken_link', l.succ, `${days(l.days)} trop tôt après ${a.refOf(l.pred)}`);
-  for (const l of a.links) if ((l.lag ?? 0) < 0 && open.has(l.succ)) add('negative_lag', l.succ, `${days(l.lag!)} après ${a.refOf(l.pred)}`);
+  // Un jour de moins après un jalon, tenu au soir de sa date, fait commencer la tâche le jour même du jalon : rien ne se chevauche (D-1236). Un jalon à midi, si.
+  const milestones = new Set(a.tasks.flatMap((t) => (t.milestone ? [t.id] : [])));
+  const atNoon = new Set(a.items.flatMap((i) => (i.endHalf ? [i.id] : [])));
+  const sameDay = (l: CriticalPathLink): boolean => l.lag === -1 && milestones.has(l.pred) && !atNoon.has(l.pred) && !milestones.has(l.succ) && (l.type ?? 'fs') !== 'ff' && l.type !== 'sf';
+  for (const l of a.links) if ((l.lag ?? 0) < 0 && !sameDay(l) && open.has(l.succ)) add('negative_lag', l.succ, `${days(l.lag!)} après ${a.refOf(l.pred)}`);
 
   for (const [id, item] of open) {
     const parent = a.parentIds.has(id);
