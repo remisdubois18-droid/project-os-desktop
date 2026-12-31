@@ -14,7 +14,7 @@ import { useNavigation, type Route } from '../../shell/navigation';
 import { routeOf } from '../../shell/menu/model';
 import { requestAssistantQuestion } from '../../shell/menu/assistant-request';
 import { requestGuideSearch, requestHelpFunctions, requestHelpNews, requestHelpTopic } from '../../shell/menu/help-request';
-import { requestReminderSettings } from '../../shell/menu/reminders-request';
+import { requestReminders, requestReminderSettings } from '../../shell/menu/reminders-request';
 import { currentProjectNav, subscribeProjectNav } from '../projects/current-project-nav';
 import { usePeople } from '../../components/people-context';
 import { useToast } from '../../components/toast';
@@ -237,6 +237,12 @@ export function SearchDialog({
     // Un brouillon non enregistré n'est jamais perdu : l'ouverture est refusée avec une phrase.
     if (hasUnsavedDraft()) {
       setRefusal(SEARCH_DRAFT_REFUSAL);
+      return;
+    }
+    // Rappel qui n'est posé sur aucun élément (D-1380) : le panneau « Rappels », sans changer d'écran.
+    if (hit.kind === 'reminder' && hit.itemId === null) {
+      onClose();
+      requestReminders();
       return;
     }
     // Demande de la réunion ou de la version d'un document (X-S) déposée pour l'onglet du projet ; rien n'est restauré ni désarchivé.

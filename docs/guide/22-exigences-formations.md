@@ -76,6 +76,8 @@ Ouvrez le volet **Réunions et communication** du projet, puis **Formations**. U
 - Vous pouvez inscrire des personnes avant de connaître la session. Elles sont alors **À placer**.
 - Quand la session est complète, les personnes suivantes attendent aussi une place.
 - Personne n’est inscrit deux fois. La fenêtre dit qui ne change pas.
+- Si une personne a deux sessions au même moment, la ligne de la session le dit : **En même temps que…**. Cela vaut aussi pour qui forme. Rien
+  n’est bloqué. Écrivez l’horaire avec une heure de début et de fin (« 9 h – 12 h »), sinon le logiciel dit seulement « le même jour ».
 - Un nom nouveau entre dans la [liste des personnes](06-risques-budget.md#liste-des-personnes).
 - L’onglet **Par personne** montre où en est chacun. Choisissez **Pas encore à jour** pour voir qui reste à former.
 

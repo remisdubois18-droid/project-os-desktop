@@ -24,7 +24,7 @@ import { FormulaEditor } from './ExpressionEditor';
 import { FIELD_TYPE_LABELS } from './labels';
 import { fid } from './paths';
 import { MOTS } from './mots-methodes';
-import { isListField } from '../../../core/domain/fields';
+import { isListField, startsToday, TODAY } from '../../../core/domain/fields';
 import { isLinkField } from '../../../core/domain/link-fields';
 
 function numberOrUndefined(text: string): number | undefined {
@@ -271,9 +271,16 @@ function FieldCard({
             <FieldInput
               def={{ ...field, key: `${field.key}_defaut`, required: false }}
               id={id('defaultValue')}
-              value={field.defaultValue as FieldValue | undefined}
+              value={startsToday(field) ? null : (field.defaultValue as FieldValue | undefined)}
+              disabled={startsToday(field)}
               onChange={(v) => set('defaultValue', v === null || v === '' || v === false ? undefined : v)}
             />
+            {field.type === 'date' && (
+              <label className="checkbox">
+                <input type="checkbox" id={id('defaultToday')} checked={startsToday(field)} onChange={(e) => set('defaultValue', e.target.checked ? TODAY : undefined)} />
+                Le jour de la création
+              </label>
+            )}
           </div>
         )}
       </div>

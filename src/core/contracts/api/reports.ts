@@ -505,7 +505,7 @@ export type ReportRecordParams = z.infer<typeof reportRecordSchema>;
 
 /* ------------------------------------------------------------------ Page de suivi (D-1082) */
 
-export const FOLLOW_PARTS = ['weather', 'note', 'progress', 'milestones', 'deliverables', 'actions'] as const;
+export const FOLLOW_PARTS = ['weather', 'note', 'rollout', 'progress', 'milestones', 'deliverables', 'actions'] as const;
 export type FollowPart = (typeof FOLLOW_PARTS)[number];
 /** Lignes d'une liste au plus : une page de suivi se lit d'un trait. Le reste est compté et dit. */
 export const FOLLOW_LINES_MAX = 200;
@@ -527,6 +527,8 @@ export interface FollowLine {
   until?: string;
   category: StateCategory | null;
   state: string;
+  /** Avancement en nombres d'une vague ou d'un site (D-1378) : « 3 terminés sur 12 ». */
+  detail?: string;
   hidden: boolean;
 }
 export interface FollowContent {
@@ -534,12 +536,15 @@ export interface FollowContent {
   message: string;
   weather: { level: WeatherLevel; date: string; note: string } | null;
   progress: number | null;
-  lists: { part: FollowPart; label: string; lines: FollowLine[]; more: number }[];
+  /** `summary` : total de la liste, lignes écartées comprises. */
+  lists: { part: FollowPart; label: string; summary?: string; lines: FollowLine[]; more: number }[];
 }
 export interface FollowPage {
   /** Fichier de la page, tel que cet ordinateur le connaît ; `null` : aucune page. */
   place: { path: string; writtenAt: Timestamp } | null;
   options: FollowOptions;
+  /** Parties que ce projet peut montrer : « Déploiement » seulement s'il en suit un. */
+  parts: FollowPart[];
   content: FollowContent;
   /** Lignes de cette page que la dernière ne portait pas, ou pas sous ce titre ; vide sans page. */
   added: string[];

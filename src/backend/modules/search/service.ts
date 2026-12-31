@@ -8,7 +8,8 @@
  * de la méthode** — jamais en parcourant toutes les valeurs) ; réunion (titre, référence, type, notes générales et points de
  * l'ordre du jour) ; commentaire (texte non supprimé) ; case d'une liste à cocher (texte de la case, aidé du titre de sa liste) ;
  * version d'un document (texte de **chaque** version, aidé du titre du document ; mandat D-288, X-S ; jamais en espace d'équipe) ;
- * fournisseur, salle ou matériel, déroulé et ses étapes (D-830, `shared-rows.ts`) ; ce qui s'est dit en réunion (D-1074, `spoken-rows.ts`). Un élément est carte ou réunion, jamais les deux. Cède la main entre deux pages et deux projets (`setImmediate`) : le moteur SQLite
+ * fournisseur, salle ou matériel, déroulé et ses étapes (D-830, `shared-rows.ts`) ; ce qui s'est dit en réunion (D-1074, `spoken-rows.ts`) ; motif d'une
+ * réservation, formulaire, rappel de la personne, modèle de projet (D-1380, `placed-rows.ts`). Un élément est carte ou réunion, jamais les deux. Cède la main entre deux pages et deux projets (`setImmediate`) : le moteur SQLite
  * est synchrone.
  */
 import { withProjectCode } from '../../../core/domain/qualified-ref';
@@ -29,8 +30,10 @@ import { HIDDEN_CARDS_SERVICE, type HiddenCards } from '../../../core/domain/boa
 import type { WorkspaceSession } from '../../workspace/session';
 import { DOCUMENT_PAGE_SIZE, PAGE_SIZE, SQL, SQL_CANDIDATES } from './sources';
 import { NO_PROJECT_ID, SearchTextIndex, type Candidates, type IndexKind } from './text-index';
+import { localDay, localTime } from '../../../core/reminders/personal';
 import type { SheetRow, StepRow } from '../../../core/runsheets/rows';
-import { sheetHit, supplierHit, thingHit, type SupplierRow, type ThingRow } from './shared-rows';
+import { NO_PROJECT, sheetHit, supplierHit, thingHit, type SupplierRow, type ThingRow } from './shared-rows';
+import { bookingHits, formHit, modelHit, reminderHit, type BookingRow, type FormRow, type ModelRow, type ReminderRow } from './placed-rows';
 import { spokenHit, type SpokenRow } from './spoken-rows';
 import { AttachmentTexts, type AttachmentSpace } from './attachment-text';
 import { ScanTexts } from './scan-texts';
@@ -262,6 +265,13 @@ export class SearchService {
     if (p.projectId === undefined && named.length === 0) {
       if (wants('supplier')) this.sharedRows<SupplierRow>('suppliers', ids(NO_PROJECT_ID, 'supplier'), (r) => supplierHit(r, words), add);
       if (wants('thing')) this.sharedRows<ThingRow>('things', ids(NO_PROJECT_ID, 'thing'), (r) => thingHit(r, words), add);
+      if (wants('model')) {
+        this.sharedRows<ModelRow>('models', ids(NO_PROJECT_ID, 'model'), (r) => {
+          const hit = modelHit(r, words);
+          return hit && { ...NO_PROJECT, ...hit };
+        }, add);
+      }
+      this.placedRows(null, false, words, wants, add, (kind) => ids(NO_PROJECT_ID, kind));
     }
     for (const row of projects) {
       if (full) break;
@@ -272,6 +282,7 @@ export class SearchService {
       if (projectDeleted && !p.includeTrash) continue;
       if (activeOnly && row.status !== 'active') continue;
       if (wants('project') && ids(row.id, 'project')?.length !== 0) this.projectRow(row, projectDeleted, words, add, this.definitionOf(row));
+      this.placedRows(row, projectDeleted, words, wants, add, (kind) => ids(row.id, kind));
       if (wants('card') || wants('meeting') || wants('comment') || wants('case') || documents || wants('file') || wants('runsheet') || wants('spoken')) {
         let def: MethodDefinition | null = null;
         try {
@@ -298,12 +309,30 @@ export class SearchService {
   }
 
   /** Fournisseurs, ou salles et matériel : une table courte, lue d'un coup. */
-  private sharedRows<T>(table: 'suppliers' | 'things', only: Ids, hit: (row: T) => SearchRawRow | null, add: (r: SearchRawRow) => boolean): void {
+  private sharedRows<T>(table: 'suppliers' | 'things' | 'models', only: Ids, hit: (row: T) => SearchRawRow | null, add: (r: SearchRawRow) => boolean): void {
     if (only?.length === 0) return;
     for (const r of only === null ? this.s.db.all<T>(SQL[table]) : this.s.db.all<T>(SQL_CANDIDATES[table], JSON.stringify(only))) {
       const row = hit(r);
       if (row && !add(row)) return;
     }
+  }
+
+  /** Réservations, formulaires et rappels d'un projet, ou de l'Espace de travail (`null`) ; l'état suit celui du projet (D-1380). */
+  private placedRows(project: ProjectRow | null, projectDeleted: boolean, words: readonly string[], wants: (k: SearchKind) => boolean, add: (r: SearchRawRow) => boolean, only: (kind: IndexKind) => Ids): void {
+    const read = <T>(table: 'bookings' | 'forms' | 'reminders', kind: 'booking' | 'form' | 'reminder'): T[] => {
+      const ids = wants(kind) ? only(kind) : [];
+      if (ids?.length === 0) return [];
+      return ids === null ? this.s.db.all<T>(SQL[table], project?.id ?? NO_PROJECT_ID) : this.s.db.all<T>(SQL_CANDIDATES[table], project?.id ?? NO_PROJECT_ID, JSON.stringify(ids));
+    };
+    const at = new Date(this.s.now());
+    const now = `${localDay(at)}T${localTime(at)}`;
+    const hits = [
+      ...bookingHits(read<BookingRow>('bookings', 'booking'), words, now),
+      ...read<FormRow>('forms', 'form').map((r) => formHit(r, words)),
+      ...read<ReminderRow>('reminders', 'reminder').map((r) => reminderHit(r, words)),
+    ];
+    const place = project === null ? NO_PROJECT : { projectId: project.id, projectName: project.name, ...withProjectCode(project), projectDeleted };
+    for (const hit of hits) if (hit && !add({ ...place, state: projectDeleted ? 'trash' : null, ...hit })) return;
   }
 
   /** Déroulés d'un projet (200 au plus) ; l'état suit celui du projet : un déroulé n'a pas de corbeille. */

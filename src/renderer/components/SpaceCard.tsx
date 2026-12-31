@@ -39,7 +39,7 @@ export function SpaceCard({ title, testId, figures, lines, empty, nothing = fals
             max={4}
             what="lignes"
             line={(l) => (
-              <li key={l.id} className={`cockpit-entry ${l.danger ? 'text-danger' : ''}`}>
+              <li key={`${l.id} ${l.text}`} className={`cockpit-entry ${l.danger ? 'text-danger' : ''}`}>
                 <button type="button" className="link-button" onClick={() => onOpen(l.id)}>
                   {l.text}
                 </button>
