@@ -56,6 +56,8 @@ import { originOf } from '../../../../core/providers/endpoint';
 import { SECRET_OTHER_ADDRESS, bindSecret, rawSecret, readBoundSecret } from '../../../../core/providers/secret-binding';
 import { scrubSecrets } from '../../../../core/providers/transport';
 import { isVaultLockedError, type SecretStore } from '../../../app/secrets';
+import type { AppSettingsStore } from '../../../app/settings';
+import { connectorChosenHere, forgetConnectorPlace, otherStationRefusal, recordConnectorPlace, type ConnectorContact } from '../places';
 import { checksumOf } from '../../../util/hash';
 import { parseJson } from '../../../util/json';
 import { meetingHoursOf } from '../../../workspace/meeting-hours';
@@ -179,7 +181,31 @@ export class AgendaService {
     private readonly s: WorkspaceSession,
     private readonly secrets: SecretStore,
     private readonly meetings: AgendaMeetings,
+    private readonly settings: AppSettingsStore,
   ) {}
+
+  /**
+   * Un agenda relié par l'adresse d'un serveur (CalDAV) n'est contacté que s'il a été choisi sur CE poste (SEC-N11 étendu aux
+   * connecteurs, D-1200 ; étendu aux agendas, D-1475), comme les connexions de `connector_connections`. L'origine retenue est
+   * l'adresse du serveur, rangée hors base dans les réglages du poste (`connectorPlaces`). Un agenda relié par un compte Google
+   * ou Microsoft 365 passe déjà par un secret du coffre de ce poste avant tout contact et n'a pas besoin de cette garde.
+   */
+  private serverContact(r: Pick<ConnectionRow, 'provider' | 'server'>): ConnectorContact | null {
+    if (r.provider !== 'caldav') return null;
+    return { transport: 'webdav', file_path: '', remote: JSON.stringify({ url: this.serverOf(r)?.url ?? '' }) };
+  }
+
+  /** Refuse, sans rien contacter, un agenda CalDAV d'une base reçue qui n'a pas été choisi sur ce poste. */
+  private assertChosenHere(r: ConnectionRow): void {
+    const contact = this.serverContact(r);
+    if (contact && !connectorChosenHere(this.settings, this.s.info.id, r.id, contact)) throw otherStationRefusal();
+  }
+
+  /** Note qu'un agenda CalDAV vient d'être choisi sur ce poste (création, modification, saisie du mot de passe). */
+  private recordChosenHere(r: Pick<ConnectionRow, 'id' | 'provider' | 'server'>): void {
+    const contact = this.serverContact(r);
+    if (contact) recordConnectorPlace(this.settings, this.s.info.id, r.id, contact, this.s.now());
+  }
 
   /* ---------------------------------------------------------------------------------------- Liaisons */
 
@@ -350,6 +376,7 @@ export class AgendaService {
       // Dans la transaction : un coffre qui refuse annule la liaison.
       if (needsSecret) this.secrets.set(secretKey(id), bindSecret(p.secret!, originOf(server.url) ?? '', accountOf(server)));
     });
+    this.recordChosenHere(this.row(id));
     return this.toConnection(this.row(id));
   }
 
@@ -396,6 +423,8 @@ export class AgendaService {
       const account = accountId && r.provider !== 'caldav' ? accountNamed(this.s.db, r.provider, accountId) : null;
       this.record(this.row(r.id), 'updated', `Réglages de l’agenda « ${p.label.trim()} » modifiés${account ? ` : relié maintenant par le compte « ${account.label} », liens gardés` : ''}`);
     });
+    // Hors de la transaction (comme à la création) : un agenda adopté sur ce poste (réglages enregistrés ici) y est désormais utilisable.
+    this.recordChosenHere(this.row(p.id));
     return this.toConnection(this.row(p.id));
   }
 
@@ -405,6 +434,7 @@ export class AgendaService {
     if (!server || server.auth === 'none') throw new PosError('VALIDATION', 'Cet agenda ne demande pas de mot de passe ici.');
     this.secrets.set(secretKey(r.id), bindSecret(p.secret, originOf(server.url) ?? '', accountOf(server)));
     this.s.tx(() => this.record(r, 'secret_set', `Mot de passe de l’agenda « ${r.label} » enregistré dans le coffre du poste (jamais dans l’Espace de travail)`));
+    this.recordChosenHere(r);
     return this.toConnection(r);
   }
 
@@ -421,6 +451,8 @@ export class AgendaService {
     } catch {
       /* coffre verrouillé ou illisible : l'agenda reste détaché, le mot de passe ne sert plus */
     }
+    // Un agenda détaché ne garde aucune trace « choisi sur ce poste » (D-1200).
+    forgetConnectorPlace(this.settings, this.s.info.id, p.id);
     return { id: p.id };
   }
 
@@ -481,6 +513,7 @@ export class AgendaService {
 
   private async prepare(id: string): Promise<Prepared> {
     const row = this.mine(id);
+    this.assertChosenHere(row);
     try {
       const include = parseJson<AgendaInclude>(row.include, { actions: false, meetings: false, milestones: false });
       const port = this.portOf({ provider: row.provider, accountId: row.account_id ?? undefined, server: this.serverOf(row) ?? undefined, secret: this.secretOf(row) ?? undefined });

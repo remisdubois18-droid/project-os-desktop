@@ -12,10 +12,15 @@ export function agendaHandlers(ctx: ModuleContext): Handlers<keyof ConnectorsAge
     return s.service(
       'connectors.agenda',
       (x) =>
-        new AgendaService(x, ctx.secrets, {
-          schedule: async (p) => (await ctx.app.call('meetings.schedule', p)).meeting.id,
-          setHours: async (meetingId, hours) => void (await ctx.app.call('meetings.setAccess', { meetingId, hours })),
-        }),
+        new AgendaService(
+          x,
+          ctx.secrets,
+          {
+            schedule: async (p) => (await ctx.app.call('meetings.schedule', p)).meeting.id,
+            setHours: async (meetingId, hours) => void (await ctx.app.call('meetings.setAccess', { meetingId, hours })),
+          },
+          ctx.app.settings,
+        ),
     );
   };
   return {
