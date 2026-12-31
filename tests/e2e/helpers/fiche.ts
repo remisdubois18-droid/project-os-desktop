@@ -2,7 +2,7 @@
  * Fiche d'un élément existant (D-478) : plus de bouton « Enregistrer », chaque champ s'enregistre quand on le quitte.
  * Aucune attente fixe : ces aides attendent la phrase « Enregistré à … » du pied de la fiche.
  */
-import { expect, type Locator } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /** Phrase unique d'enregistrement de la fiche ouverte dans ce dialogue. */
 export const phraseFiche = (fiche: Locator): Locator => fiche.getByTestId('item-save-state');
@@ -28,4 +28,10 @@ export async function fermerFiche(fiche: Locator): Promise<void> {
 export async function enregistrerEtFermer(fiche: Locator): Promise<void> {
   await attendreEnregistre(fiche);
   await fermerFiche(fiche);
+}
+
+/** Fiche projet (UXE-16) : quitte le champ en cours et attend « Enregistré à … ». Remplace l'ancien clic sur « Enregistrer la fiche ». */
+export async function enregistrerFicheProjet(page: Page): Promise<void> {
+  await page.evaluate('document.activeElement && document.activeElement.blur()');
+  await expect(page.getByTestId('sheet-save-state')).toHaveText(/^Enregistré à \d{1,2} h \d{2}$/);
 }

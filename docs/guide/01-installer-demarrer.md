@@ -257,7 +257,7 @@ Si vous changez d’écran avec une saisie non enregistrée, l’application vou
 - **Quitter sans enregistrer** abandonne la saisie.
 - **Enregistrer et quitter** l’enregistre, puis vous emmène. Si quelque chose empêche d’enregistrer, vous restez sur l’écran, qui dit pourquoi.
 
-Le troisième bouton n’est là que si l’écran sait enregistrer d’un coup, comme la **Fiche projet** ou la rubrique **Temps**.
+Le troisième bouton n’est là que si l’écran sait enregistrer d’un coup, comme la rubrique **Temps**.
 
 ### Thème et taille du texte
 
