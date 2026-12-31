@@ -47,7 +47,7 @@ describe('D-1509 : les colonnes vides du budget', () => {
     current = computeBudget(def, resolveFinanceConfig(def), items, {});
     const ctx = { project: { id: 'p', name: 'P', status: 'active', fields: {} }, method: { definition: def }, items, moduleData: {}, boards: [], openItem: () => undefined, createItem: () => undefined, showTab: () => undefined } as never;
     const table = renderToStaticMarkup(createElement(BudgetTab, { ctx })).split('aria-label="Lignes du budget"')[1]!.split('</table>')[0]!;
-    const columns = [...table.split('</thead>')[0]!.matchAll(/<th [^>]*>(.*?)<\/th>/g)].map((m) => m[1]!);
+    const columns = [...table.split('</thead>')[0]!.matchAll(/<th [^>]*>(.*?)<\/th>/g)].map((m) => />([^<>]+)<|^([^<>]+)$/.exec(m[1]!)?.slice(1).join('') ?? '');
     const cells = table.split('<tbody>')[1]!.split('</tr>')[0]!.match(/<td/g)!.length;
     expect(cells, 'autant de cases que de titres').toBe(columns.length);
     return columns;
