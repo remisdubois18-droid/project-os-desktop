@@ -23,7 +23,7 @@ import { worstCaseSvgWhiteboard } from '../fixtures/tableau-blanc/models';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
-import { exporterSchema, menuExporter } from './helpers/schemas';
+import { exporterSchema, pdfSurUnePageA4, menuExporter } from './helpers/schemas';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -253,16 +253,20 @@ test('exports d’un tableau blanc : SVG, PNG et PDF relus, .vsdx refusé, grand
   const worstPngPath = join(s.root, 'lourd.png');
   await saveDialogTo(app, worstPngPath);
   const t2 = Date.now();
+  // Guetté dès maintenant : sur un ordinateur lent, le message peut venir bien après le fichier, ou passer pendant qu'on le lit.
+  const message = page.getByText(/il a été réduit pour tenir dans 16\s384 points de côté/);
+  await expect(message).toHaveCount(0);
+  const reduit = message.waitFor({ timeout: 300_000 }).then(() => true, () => false);
   await exporterSchema(page, 'png');
   const refusal = page.getByRole('alert').filter({ hasText: /PNG|image/ });
   await expect.poll(async () => existsSync(worstPngPath) || (await refusal.count()) > 0, { timeout: 300_000, intervals: [1_000] }).toBe(true);
   const pngMs = Date.now() - t2;
   let worstOutcome: string;
   if (existsSync(worstPngPath)) {
+    expect(await reduit, 'le message dit que l’image est réduite').toBe(true);
     const worstPng = readPng(worstPngPath);
     const worstSize = pngSize(worstDrawing, worstScale);
     expect([worstPng.width, worstPng.height]).toEqual([worstSize.width, worstSize.height]);
-    await expect(page.getByText(/il a été réduit pour tenir dans 16\s384 points de côté/)).toBeVisible();
     worstOutcome = `PNG réduit relu ${worstPng.width} × ${worstPng.height}, ${statSync(worstPngPath).size} octets, ${worstPng.colors} valeurs d'octets vues`;
   } else {
     worstOutcome = `refus dit : ${await refusal.first().innerText()}`;
@@ -274,6 +278,7 @@ test('exports d’un tableau blanc : SVG, PNG et PDF relus, .vsdx refusé, grand
   await saveDialogTo(app, worstPdfPath);
   const t3 = Date.now();
   await exporterSchema(page, 'pdf');
+  await pdfSurUnePageA4(page);
   await expect(page.getByRole('alert').filter({ hasText: 'Impression impossible : le document dépasse 20 Mio. Réduisez le contenu, puis recommencez.' })).toBeVisible({ timeout: 120_000 });
   const pdfMs = Date.now() - t3;
   expect(existsSync(worstPdfPath)).toBe(false);

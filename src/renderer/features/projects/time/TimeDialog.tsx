@@ -7,6 +7,7 @@ import { formatAmount, roundAmount } from '../../../../core/finance/format';
 import { isIsoDate, toIsoDate } from '../../../../core/domain/dates';
 import { readDuration, readMinutes, TOO_LONG } from '../../../../core/domain/quick-add';
 import { DAY_HOURS_DEFAULT, quantityOf, unitKind } from '../../../../core/timesheets/convert';
+import { timeDoubts } from '../../../../core/timesheets/doubts';
 import { call, toApiError } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { useToast } from '../../../components/toast';
@@ -44,6 +45,8 @@ export function TimeDialog({ target, minutes, day: firstDay, timer = false, onSa
   const validHours = kind !== 'days' || (dayHours >= 1 && dayHours <= 24);
   const added = unit === null || !validHours ? null : kind ? (read === null ? null : quantityOf(read, unit, dayHours)) : typed > 0 ? roundAmount(typed) : null;
   const known = data?.rows.find((r) => r.itemId === target.itemId)?.cells.find((c) => c.day === day)?.quantity ?? 0;
+  const dayTotal = (data?.rows ?? []).reduce((n, r) => n + (r.cells.find((c) => c.day === day)?.quantity ?? 0), added ?? 0);
+  const doubts = unit !== null && added !== null && added > 0 ? timeDoubts([{ day, totals: [{ unit, total: roundAmount(dayTotal) }] }], toIsoDate(new Date())) : null;
   const person = data?.person ?? null;
   const unreadable = !kind ? 'Écrivez un nombre plus grand que zéro.' : readDuration(text) === null ? 'Durée illisible.' : TOO_LONG;
   const blocked = !data ? null : !data.configured ? 'Ce projet ne suit pas les temps passés : sa méthode ne le prévoit pas.' : !person || data.self?.id !== person.id ? 'Dites d’abord qui vous êtes dans la liste des personnes : le temps est noté à votre nom.' : null;
@@ -113,6 +116,11 @@ export function TimeDialog({ target, minutes, day: firstDay, timer = false, onSa
             {added !== null && unit && (
               <p className="muted small" role="status" data-testid="time-result">
                 {added <= 0 ? 'C’est trop court pour être compté dans ce projet.' : `Compté ${formatAmount(added)} ${unit}${known > 0 ? `, en plus des ${formatAmount(known)} ${unit} déjà saisis ce jour-là` : ''}.`}
+              </p>
+            )}
+            {doubts && (
+              <p className="banner banner-warning" role="status" data-testid="time-doubts">
+                {doubts}
               </p>
             )}
           </>

@@ -6,6 +6,7 @@
 import type { FieldValues } from '../contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { MEETING_MODALITY_LABELS, type MeetingModality, type MinutesSection } from '../contracts/api/meetings';
+import { halvesText } from '../domain/day-halves';
 import { formatDateFr } from '../domain/dates';
 import { displayValue } from '../domain/fields';
 import { findState, findType, findWorkflow } from '../domain/method-model';
@@ -104,6 +105,7 @@ export function dossierElements(input: DossierElementsInput): DossierElements {
       { label: 'Fin réelle', value: (i) => day(i.actual_end) },
       { label: 'Contrainte de date', value: constraint },
       { label: 'Date limite', value: (i) => day(i.deadline) },
+      { label: 'Demi-journées', value: (i) => halvesText({ start: !!i.start_half, end: !!i.end_half }) },
       { label: 'Fait partie de', value: (i) => name(str(i.parent_id)) },
     ];
     const cells = rows.map((r) => columns.map((c) => c.value(r)));

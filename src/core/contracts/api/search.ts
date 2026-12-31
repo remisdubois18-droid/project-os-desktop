@@ -35,8 +35,10 @@ import type { ModuleApi } from './common';
  * premiers sont à l'Espace de travail : `projectId` est `null`. `typeLabel` dit les coordonnées, le lieu, ou l'état et le début prévu.
  * `spoken` (D-1074, ajout en fin) : ce qui s'est dit en réunion, une ligne par enregistrement dont le texte porte tous les mots. `id` est
  * la version du texte, `itemId` la réunion, `spoken` le premier passage qui convient, `typeLabel` qui l'a dit et à quel moment.
+ * `booking`, `form`, `reminder`, `model` (D-1380, ajout en fin) : réservation trouvée par son motif (`day` : son premier jour ; une seule ligne si elle
+ * se répète), formulaire à remplir, rappel posé par la personne (`itemId` : son élément, s'il en a un), modèle de projet. `projectId` est `null` hors d'un projet.
  */
-export const SEARCH_KINDS = ['project', 'card', 'meeting', 'comment', 'case', 'document', 'file', 'supplier', 'thing', 'runsheet', 'spoken'] as const;
+export const SEARCH_KINDS = ['project', 'card', 'meeting', 'comment', 'case', 'document', 'file', 'supplier', 'thing', 'runsheet', 'spoken', 'booking', 'form', 'reminder', 'model'] as const;
 export type SearchKind = (typeof SEARCH_KINDS)[number];
 export type SearchState = 'archived' | 'trash' | null;
 /** Projet qui n'est plus actif : écrit sur chaque ligne qui en vient ; absent pour un projet actif. */
@@ -114,6 +116,8 @@ export interface SearchRawRow {
   parent?: 'card' | 'meeting';
   /** Ce qui s'est dit (`spoken`) seulement. */
   spoken?: SpokenPlace;
+  /** Réservation (`booking`) seulement : son premier jour, où ouvrir le calendrier. */
+  day?: string;
   /** Élément ou réunion seulement : statut, responsable, échéance (D-600). */
   facts?: SearchFacts;
 }
@@ -151,6 +155,8 @@ export interface SearchHit {
   parent?: 'card' | 'meeting';
   /** Ce qui s'est dit (`spoken`) seulement. */
   spoken?: SpokenPlace;
+  /** Réservation (`booking`) seulement : son premier jour, où ouvrir le calendrier. */
+  day?: string;
   /** Élément ou réunion seulement (D-600). */
   facts?: SearchFacts;
 }

@@ -308,7 +308,7 @@ describe('RD-3a — la chaîne d’un clic', () => {
     expect(calls.map((c) => c.method)).not.toContain('meetings.setMinutesMode');
     expect(end).toEqual({ phase: 'done', at: T('15:00:00'), note: otherRetainedNote('capture-matin.webm', 'capture-apres-midi.webm') });
     const v = processingView(base({ chain: end, transcript: { version: 1 }, draft: { generatedAt: T('15:00:00'), spoken: true } }));
-    expect(v.note).toBe('Brouillon préparé avec « capture-matin.webm », l’enregistrement retenu ; « capture-apres-midi.webm » est transcrit : changez l’enregistrement retenu dans « Compte rendu » si besoin.');
+    expect(v.note).toBe('Brouillon préparé avec « capture-matin.webm », l’enregistrement retenu ; « capture-apres-midi.webm » est transcrit : changez l’enregistrement retenu dans « Compte rendu » si besoin, ou réunissez-les.');
   });
 
   it('brouillon ancien, choix « Mes notes » : rien n’est écrit, ni le choix ni le brouillon (relance 2, R1)', async () => {

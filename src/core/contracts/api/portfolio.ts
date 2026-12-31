@@ -15,6 +15,7 @@
  *   de chaque méthode ; la capacité d'une personne est celle de sa fiche (D-328, `resources.setCapacity`), la même que dans chaque projet.
  */
 import { z } from 'zod';
+import type { HalvesChange } from '../../domain/day-halves';
 import type { Id, ProjectStatus, Timestamp, UnreadableCount } from '../entities';
 import type { StateCategory } from '../method';
 import type { VatRoundings, WorkloadDays, WorkloadPeriod, WorkloadPeriodKind } from './finance';
@@ -497,6 +498,8 @@ export interface WorkloadScenarioWrite {
   rev: number;
   fields: Record<string, string>;
   before: Record<string, string | null>;
+  /** Demi-journées à changer avec les dates (D-1368), ou seules. */
+  halves?: HalvesChange;
   parts?: { before: WorkloadScenarioPart[]; after: WorkloadScenarioPart[] };
 }
 

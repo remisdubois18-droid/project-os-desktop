@@ -160,6 +160,7 @@ export function PlanDialog({ ctx, config, rows, reserve, rev, preset, onClose }:
             presentation={false}
             alt={`Plan ${plans.find((p) => p.id === planId)?.label ?? ''}`}
             jump={jump}
+            zoomable
             onError={setBroken}
             layer={(page) => (
               <PlaceLayer

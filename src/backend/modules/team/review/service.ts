@@ -21,7 +21,7 @@ import { TEAM_RUBRICS, teamProfileRight, teamRightAtLeast, type TeamCellRight, t
 import { isByItself, isSealedTable } from '../../../../core/team/sealed';
 import { rowWord } from './words';
 import { rubricOfTraits } from '../../../../core/team/rights/rubrics';
-import { PROJECT_TABLE_RULES } from '../../../../core/team/rights/tables';
+import { hasOwnId, PROJECT_TABLE_RULES } from '../../../../core/team/rights/tables';
 import { hasSoundValues } from '../../../../core/team/rights/values';
 import { NO_TIMESHEETS_NOTE, TIME_ENTRIES_MAX, TIMESHEETS_NOTE_SERVICE, type TimesheetsNotePort } from '../../../../core/timesheets';
 import { formatAmount, roundAmount } from '../../../../core/finance/format';
@@ -1171,13 +1171,16 @@ function renamed(rows: readonly TeamRow[], names: ReadonlyMap<string, string>): 
   };
   return JSON.parse(JSON.stringify(rows).replace(ANY_UUID, last)) as TeamRow[];
 }
-/** Une création refusée garde son identifiant au registre, où il ne sert plus : la même chose repart sous des identifiants neufs, ajoutés à `names`. */
+/**
+ * Une création refusée garde son identifiant au registre, où il ne sert plus : la même chose repart sous des identifiants neufs, ajoutés à `names`.
+ * Une ligne qui en complète une autre, comme un fil réglé, garde l'identifiant de l'autre, ou la suit.
+ */
 function reborn(rows: readonly TeamRow[], names: Map<string, string>): TeamRow[] {
   const derivedOf = (r: TeamRow) => {
     const derived = PROJECT_TABLE_RULES[r.table]?.derived;
     return typeof derived === 'object' ? derived : null;
   };
-  const births = rows.filter((r) => r.kind === 'insert' && r.key.length === 1 && UUID_PATTERN.test(String(r.key[0])));
+  const births = rows.filter((r) => r.kind === 'insert' && hasOwnId(r.table) && r.key.length === 1 && UUID_PATTERN.test(String(r.key[0])));
   for (const r of births) if (!derivedOf(r)) names.set(String(r.key[0]), newId());
   // Identifiant calculé d'après la fiche citée : le même calcul, sur ce qu'elle est devenue.
   for (const r of births) {

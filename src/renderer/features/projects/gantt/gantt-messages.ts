@@ -4,7 +4,8 @@
  */
 import { formatDateFr, localDay } from '../../../../core/domain/dates';
 import { DEPENDENCY_TYPE_LABELS, effectiveTiming, isDefaultTiming, lagShort, timingLong, timingShort, type DependencyType } from '../../../../core/domain/link-timing';
-import { plural } from '../../../../core/domain/text';
+import { halvesAfterDates, type DayHalves } from '../../../../core/domain/day-halves';
+import { decimalText, plural } from '../../../../core/domain/text';
 import { REPLACEMENT_END_LABEL } from '../../../../core/portfolio/dependencies';
 
 export const SWITCH_LABEL = 'Affichage du planning';
@@ -82,11 +83,15 @@ export const CHOOSE = '— choisir —';
 export const UNDO = 'Annuler';
 export const WORKING = 'Enregistrement…';
 
-export const days = (n: number): string => `${n} ${Math.abs(n) > 1 ? 'jours' : 'jour'}`;
+export const days = (n: number): string => `${decimalText(n)} ${Math.abs(n) >= 2 ? 'jours' : 'jour'}`;
 export const floatText = (n: number | null): string => (n === null ? NOT_COMPUTED : n < 0 ? `${days(n)} (retard)` : days(n));
 
-export const announceMoved = (ref: string, start: string, end: string) => `${ref} déplacé : du ${formatDateFr(start)} au ${formatDateFr(end)}.`;
-export const announceResized = (ref: string, start: string, end: string) => `${ref} : du ${formatDateFr(start)} au ${formatDateFr(end)}.`;
+export const STARTS_AFTERNOON = 'Commence l’après-midi';
+export const ENDS_NOON = 'Finit à midi';
+/** « du 04/01/2027 (après-midi) au 05/01/2027 (midi) » : les demi-journées (D-1368) se disent avec la date qu'elles coupent. */
+export const halvedDates = (start: string, end: string, halves?: DayHalves): string => `du ${formatDateFr(start)}${halves?.start ? ' (après-midi)' : ''} au ${formatDateFr(end)}${halves?.end ? ' (midi)' : ''}`;
+export const announceMoved = (ref: string, start: string, end: string, halves?: DayHalves) => `${ref} déplacé : ${halvedDates(start, end, halves)}.`;
+export const announceResized = (ref: string, start: string, end: string, halves?: DayHalves) => `${ref} : ${halvedDates(start, end, halves)}.`;
 export const announceMilestone = (ref: string, date: string) => `${ref} déplacé au ${formatDateFr(date)}.`;
 export const announceLinked = (succ: string, pred: string) => `Lien ajouté : ${succ} dépend de ${pred}.`;
 export const announceUnlinked = (succ: string, pred: string) => `Lien retiré : ${succ} ne dépend plus de ${pred}.`;
@@ -165,7 +170,10 @@ export const announceLinkChanged = (succ: string, pred: string, type: Dependency
 
 /** « 3 éléments repoussés : R-13 (+ 2 j), R-15 (+ 1 j), R-16 (+ 1 j). » */
 export const shiftedSentence = (steps: readonly { ref: string; days: number }[]): string =>
-  steps.length === 0 ? '' : `${plural(steps.length, 'élément repoussé', 'éléments repoussés')} : ${steps.map((x) => `${x.ref} (${lagShort(x.days)})`).join(', ')}.`;
+  steps.length === 0 ? '' : `${plural(steps.length, 'élément repoussé', 'éléments repoussés')} : ${firstNamed(steps.map((x) => `${x.ref} (${lagShort(x.days)})`))}.`;
+/** Au-delà, une phrase ne se lit plus : les premiers sont nommés, les autres comptés (D-1366). */
+const NAMED_MAX = 20;
+export const firstNamed = (names: readonly string[]): string => names.slice(0, NAMED_MAX).join(', ') + (names.length > NAMED_MAX ? ` et ${plural(names.length - NAMED_MAX, 'autre', 'autres')}` : '');
 export type KeptWhy = 'moved' | 'parent' | 'started' | 'done' | 'cancelled' | 'no_dates' | 'outside_view' | 'other_project' | 'absent' | 'out_of_range' | 'constraint';
 const KEPT_WORDS: Record<KeptWhy, string> = {
   moved: 'a bougé avec les autres (un de ses liens n’est plus tenu)',
@@ -186,7 +194,15 @@ export const keptSentence = (kept: readonly { ref: string; why: KeptWhy | { text
     ? ''
     : `${plural(kept.length, 'élément non déplacé', 'éléments non déplacés')} : ${kept.map((k) => `${k.ref} ${typeof k.why === 'string' ? KEPT_WORDS[k.why] : `(${k.why.text})`}`).join(', ')}.`;
 export const SHIFT_CYCLE = 'Dépendances en boucle entre les successeurs : rien n’est écrit. Retirez un lien de la boucle, puis recommencez.';
-export const SHIFT_TOO_MANY = (max: number) => `Trop d’éléments à repousser (plus de ${max}) : rien n’est écrit. Déplacez une tâche plus proche de la fin.`;
+/** D-1366 : un geste qui déplace plus de `SHIFT_MAX` tâches se confirme, il n'est plus refusé. */
+export const bigMoveQuestion = (n: number): { title: string; message: string; confirmLabel: string; cancelLabel: string; danger: false } => ({
+  title: `Déplacer ${n.toLocaleString('fr-FR')} tâches ?`,
+  message: `Ce geste change les dates de ${n.toLocaleString('fr-FR')} tâches, avec celles que leurs liens repoussent. Tout est enregistré ensemble, et « Annuler » remet toutes les dates.`,
+  confirmLabel: `Déplacer les ${n.toLocaleString('fr-FR')} tâches`,
+  cancelLabel: 'Ne rien changer',
+  danger: false,
+});
+export const BIG_MOVE_LEFT = 'Rien n’a changé.';
 export const SHIFT_NO_CALENDAR = 'Jours de l’équipe non lus : aucun successeur n’est repoussé.';
 /** Arrêt en cours d'écriture : ce qui est écrit, ce qui ne l'est pas, et pourquoi ; « Annuler » reste offert pour la partie écrite. */
 export const shiftStopped = (failed: string, why: string, notWritten: readonly string[]) =>
@@ -204,6 +220,7 @@ export const undoReport = (restored: number, kept: readonly { ref: string; why: 
 };
 export const CHANGED_BY_HAND = 'changé à la main depuis';
 export const LINK_CHANGED_SINCE = 'le lien a été changé depuis';
+export const LINKS_CHANGED_SINCE = 'les prédécesseurs ont été changés depuis';
 
 /* Suites de la relecture de BAO-3 (point 4). */
 export const BUSY = 'Un changement est en cours : réessayez dans un instant.';
@@ -241,7 +258,10 @@ export const RESCHEDULE_COL_TASK = 'Tâche';
 export const RESCHEDULE_COL_BEFORE = 'Avant';
 export const RESCHEDULE_COL_AFTER = 'Après';
 export const RESCHEDULE_COL_SHIFT = 'Écart';
-export const rescheduleSpan = (s: { start: string; end: string }) => (s.start === s.end ? formatDateFr(s.start) : `${formatDateFr(s.start)} → ${formatDateFr(s.end)}`);
+export const rescheduleSpan = (s: { start: string; end: string }, halves?: DayHalves) => {
+  const [first, last] = halvesAfterDates(s, halves);
+  return s.start === s.end ? `${formatDateFr(s.start)}${first}` : `${formatDateFr(s.start)}${first} → ${formatDateFr(s.end)}${last}`;
+};
 export const rescheduleShift = (n: number) => (n > 0 ? `+ ${days(n)} de travail` : n < 0 ? `− ${days(-n)} de travail` : 'durée recalée');
 export const rescheduleCount = (n: number) => `${n} ${n > 1 ? 'tâches à déplacer' : 'tâche à déplacer'}.`;
 export const rescheduleFinish = (before: string | null, after: string | null) =>
@@ -330,11 +350,14 @@ export const LATE_MOVE = 'travail en retard reporté';
 export const CONSTRAINED_MOVE = 'placé par sa contrainte de date';
 /** D-814 : mène à la rubrique « Imports » du projet, où le fichier se choisit. */
 export const IMPORT_MSP = 'Importer depuis MS Project…';
+/** Jours de travail propres au projet (D-1367) : l'entrée du menu, puis le rappel quand il en a. */
+export const PROJECT_DAYS_OPEN = 'Jours de travail du projet…';
+export const PROJECT_DAYS = 'Jours propres au projet';
 export const EXPORT_MSP = 'Exporter vers MS Project…';
 export const EXPORT_MSP_TITLE = 'Exporter le planning en XML de projet (Microsoft Project)';
 export const EXPORT_MSP_HINT =
   'Fichier XML de projet que Microsoft Project ouvre (Fichier > Ouvrir, type « Format XML ») : tâches, sous-tâches, liens, avancement réel et, si une référence est montrée, ses dates.';
-export function exportMspDone(r: { tasks: number; unplanned: number; links: number; withReference: number; replaced: boolean; path: string }, referenceNumber: number | null): string {
+export function exportMspDone(r: { tasks: number; unplanned: number; links: number; withReference: number; replaced: boolean; path: string; withoutWorkdays?: true }, referenceNumber: number | null): string {
   const parts = [
     `${r.tasks} ${r.tasks > 1 ? 'tâches exportées' : 'tâche exportée'} vers Microsoft Project`,
     `${r.links} ${r.links > 1 ? 'liens' : 'lien'}`,
@@ -342,7 +365,7 @@ export function exportMspDone(r: { tasks: number; unplanned: number; links: numb
     r.unplanned > 0 ? `${r.unplanned} sans date non ${r.unplanned > 1 ? 'exportées' : 'exportée'}` : null,
     r.replaced ? 'fichier existant remplacé' : null,
   ].filter((x): x is string => x !== null);
-  return `${parts.join(', ')} — ${r.path}`;
+  return `${parts.join(', ')} — ${r.path}${r.withoutWorkdays ? '. Les jours de travail ne se lisent pas : les durées ne sont pas dans le fichier.' : ''}`;
 }
 
 /** F1 (UX-R01) : l'aide du planning (calcul des marges, gestes du Gantt, légendes) reste repliée derrière ce bouton. */
@@ -379,7 +402,6 @@ export const GROUP_HINT = 'Ctrl + clic sur une barre, ou la case devant son nom,
 export const GROUP_REGION = 'Tâches choisies';
 export const GROUP_NOTHING = 'Aucune des tâches choisies ne peut être déplacée.';
 export const GROUP_ZERO = 'Décalage : un nombre entier de jours de travail, sans zéro, de −365 à 365.';
-export const groupTooMany = (max: number): string => `Trop de tâches à déplacer d’un coup (plus de ${max}) : rien n’est écrit.`;
 export const groupCount = (n: number): string => plural(n, 'tâche choisie', 'tâches choisies');
 /** « 5 tâches déplacées de 3 jours de travail, plus tard. » */
 export const announceGroup = (count: number, n: number, worked: boolean): string =>

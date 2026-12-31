@@ -122,7 +122,7 @@ export function AnswerView({ text, sources, notices, warnings, knownItemIds, onO
               return (
                 <li key={s.ref} data-source={s.ref}>
                   {s.ref}
-                  {verified && s.itemId !== null && titleOf?.(s.itemId) ? ` · ${titleOf(s.itemId)}` : ''} — {sourceWord(s, verified)}
+                  {verified && ((s.itemId !== null && titleOf?.(s.itemId)) || s.label) ? ` · ${(s.itemId !== null && titleOf?.(s.itemId)) || s.label}` : ''} — {sourceWord(s, verified)}
                   {verified && s.itemId !== null && (
                     <>
                       {' '}

@@ -3,6 +3,7 @@
  * Section d'espace « Extensions » : installation en deux temps (inspection puis confirmation), gestion sans retrait
  * automatique, origine des contributions, création d'une extension à partager.
  */
+import { besideBridge } from '../../api/beside';
 import type { FeatureModule } from '../types';
 import { ExtensionPanels } from './ExtensionPanels';
 import { lazyScreen } from '../../components/lazy-screen';
@@ -14,5 +15,5 @@ export const extensionsFeature: FeatureModule = {
   sections: [{ key: 'extensions', label: 'Extensions', order: 15, render: () => <ExtensionsPage /> }],
   projectTabs: [],
   // Panneaux `ui.panel` (mission 3, ADR-N8) dans les emplacements du pré-câblage P3-7.
-  modulePanels: [{ key: 'extensions', order: 100, placements: ['project', 'workspace'], render: (ctx) => <ExtensionPanels ctx={ctx} /> }],
+  modulePanels: [{ key: 'extensions', order: 100, placements: ['project', 'workspace'], render: (ctx) => (besideBridge() ? null : <ExtensionPanels ctx={ctx} />) }],
 };

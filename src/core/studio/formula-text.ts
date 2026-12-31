@@ -3,10 +3,11 @@
  * il devient l'expression du contrat (`Expression`), seule enregistrée et seule calculée. Aucun code n'est exécuté. `formulaText` fait le chemin
  * inverse ; les deux s'accordent (relire un texte écrit ici rend le même calcul).
  */
-import type { Condition, Expression, FieldDef, Scalar } from '../contracts/method';
+import { CALC_ARGS, type CalcCondition, type CalcOp, type CompareOp, type Condition, type Expression, type FieldDef, type Scalar } from '../contracts/method';
+import { conditionFields, plainCondition } from '../domain/conditions';
 import { isIsoDate } from '../domain/dates';
 import { foldText } from '../domain/text';
-import { resultKind, type ExpressionContext } from './expression-editing';
+import { resultKind, VALUE_KIND_LABELS, type ExpressionContext } from './expression-editing';
 
 export const FORMULA_TEXT_MAX = 4000;
 const DEPTH_MAX = 40;
@@ -23,14 +24,24 @@ export const FORMULA_FUNCTIONS: readonly FormulaFunction[] = [
   { name: 'SOMME', usage: 'SOMME(valeur; valeur…)', help: 'Additionne. Vide si une valeur est vide.' },
   { name: 'MOYENNE', usage: 'MOYENNE(valeur; valeur…)', help: 'Moyenne des valeurs. Vide si une valeur est vide.' },
   { name: 'PRODUIT', usage: 'PRODUIT(valeur; valeur…)', help: 'Multiplie les valeurs.' },
-  { name: 'MIN', usage: 'MIN(valeur; valeur…)', help: 'La plus petite valeur.' },
-  { name: 'MAX', usage: 'MAX(valeur; valeur…)', help: 'La plus grande valeur.' },
+  { name: 'MIN', usage: 'MIN(valeur; valeur…)', help: 'La plus petite valeur, ou la première date.' },
+  { name: 'MAX', usage: 'MAX(valeur; valeur…)', help: 'La plus grande valeur, ou la dernière date.' },
   { name: 'ARRONDI', usage: 'ARRONDI(nombre; décimales)', help: 'Arrondit, de 0 à 6 décimales.' },
+  { name: 'ARRONDI.SUP', usage: 'ARRONDI.SUP(nombre; décimales)', help: 'Arrondit à la valeur au-dessus, de 0 à 6 décimales.' },
+  { name: 'ENT', usage: 'ENT(nombre)', help: 'L’entier juste en dessous : 2,7 donne 2.' },
+  { name: 'ABS', usage: 'ABS(nombre)', help: 'Le nombre sans son signe.' },
+  { name: 'PUISSANCE', usage: 'PUISSANCE(nombre; puissance)', help: 'Comme le signe ^ : 3^2 donne 9.' },
   { name: 'JOURS', usage: 'JOURS(date de fin; date de début)', help: 'Nombre de jours entre deux dates.' },
+  { name: 'NB.JOURS.OUVRES', usage: 'NB.JOURS.OUVRES(date de début; date de fin)', help: 'Jours du lundi au vendredi, premier et dernier compris, sans les jours fériés de France. Ajoutez ; VRAI pour les compter aussi.' },
   { name: 'DATE', usage: 'DATE(année; mois; jour)', help: 'Une date fixe.' },
+  { name: 'ANNEE', usage: 'ANNEE(date)', help: 'L’année d’une date.' },
+  { name: 'MOIS', usage: 'MOIS(date)', help: 'Le mois d’une date, de 1 à 12.' },
   { name: 'SI.MULTIPLE', usage: 'SI.MULTIPLE([Champ]; "Choix"; valeur; "Choix"; valeur; valeur sinon)', help: 'Une valeur pour chaque choix d’une liste.' },
   { name: 'SIVIDE', usage: 'SIVIDE(valeur; valeur de remplacement)', help: 'La première valeur qui n’est pas vide.' },
+  { name: 'SIERREUR', usage: 'SIERREUR(calcul; valeur à la place)', help: 'La valeur à la place si le calcul est vide ou impossible, comme une division par zéro.' },
+  { name: 'NBVAL', usage: 'NBVAL([Champ]; [Champ]…)', help: 'Combien de ces champs sont remplis.' },
   { name: 'CONCAT', usage: 'CONCAT(texte; texte…)', help: 'Met des textes bout à bout, comme le signe &.' },
+  { name: 'GAUCHE', usage: 'GAUCHE(texte; nombre de signes)', help: 'Le début d’un texte ou du nom d’un choix.' },
   { name: 'ESTVIDE', usage: 'ESTVIDE([Champ])', help: 'Dans une condition : le champ est vide.' },
   { name: 'ET', usage: 'ET(condition; condition…)', help: 'Toutes les conditions sont remplies.' },
   { name: 'OU', usage: 'OU(condition; condition…)', help: 'Une condition au moins est remplie.' },
@@ -92,9 +103,10 @@ function tokens(text: string): Token[] {
       i += 1;
       continue;
     }
-    const n = /^\d+(?:[.,]\d+)?/.exec(rest);
+    // « 1 000 » et « 1 000,50 » : les espaces d'un nombre bien rangé par milliers ne séparent rien.
+    const n = /^\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?!\d)(?:[.,]\d+)?/.exec(rest) ?? /^\d+(?:[.,]\d+)?/.exec(rest);
     if (n) {
-      out.push({ t: 'num', v: Number(n[0].replace(',', '.')), at, comma: n[0].includes(',') });
+      out.push({ t: 'num', v: Number(n[0].replace(/[ \u00a0\u202f]/g, '').replace(',', '.')), at, comma: n[0].includes(',') });
       i += n[0].length;
       continue;
     }
@@ -132,7 +144,7 @@ function tokens(text: string): Token[] {
       i += w[0].length;
       continue;
     }
-    const s = /^(?:<>|<=|>=|[-+*/&()=<>;,%≤≥≠×÷−])/.exec(rest);
+    const s = /^(?:<>|<=|>=|[-+*/^&()=<>;,%≤≥≠×÷−])/.exec(rest);
     if (!s) throw new Refusal(`Le signe « ${c} » n’est pas compris.`, at);
     if (s[0] === ',') throw new Refusal(COMMA, at);
     const known: Record<string, string> = { '≤': '<=', '≥': '>=', '≠': '<>', '×': '*', '÷': '/', '−': '-' };
@@ -144,12 +156,13 @@ function tokens(text: string): Token[] {
 }
 
 type Node = { kind: 'value'; e: Expression; at: number; /** Entre parenthèses : jamais fondu dans le calcul qui l'entoure. */ closed?: boolean } | { kind: 'condition'; c: Condition; at: number };
-type Compare = Extract<Condition, { op: 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte' }>['op'];
 
-const COMPARE: Record<string, Compare> = { '=': 'eq', '<>': 'neq', '>': 'gt', '>=': 'gte', '<': 'lt', '<=': 'lte' };
-const FLIP: Record<Compare, Compare> = { eq: 'eq', neq: 'neq', gt: 'lt', gte: 'lte', lt: 'gt', lte: 'gte' };
-const ALIASES: Record<string, string> = { IF: 'SI', SUM: 'SOMME', AVERAGE: 'MOYENNE', PRODUCT: 'PRODUIT', ROUND: 'ARRONDI', DAYS: 'JOURS', SWITCH: 'SI.MULTIPLE', AND: 'ET', OR: 'OU', NOT: 'NON', ISBLANK: 'ESTVIDE', 'EST.VIDE': 'ESTVIDE', CONCATENER: 'CONCAT', TRUE: 'VRAI', FALSE: 'FAUX' };
-const SEVERAL: ReadonlySet<string> = new Set(['SOMME', 'MOYENNE', 'PRODUIT', 'MIN', 'MAX', 'ARRONDI']);
+const COMPARE: Record<string, CompareOp> = { '=': 'eq', '<>': 'neq', '>': 'gt', '>=': 'gte', '<': 'lt', '<=': 'lte' };
+const FLIP: Record<CompareOp, CompareOp> = { eq: 'eq', neq: 'neq', gt: 'lt', gte: 'lte', lt: 'gt', lte: 'gte' };
+const ALIASES: Record<string, string> = { IF: 'SI', SUM: 'SOMME', AVERAGE: 'MOYENNE', PRODUCT: 'PRODUIT', ROUND: 'ARRONDI', DAYS: 'JOURS', SWITCH: 'SI.MULTIPLE', AND: 'ET', OR: 'OU', NOT: 'NON', ISBLANK: 'ESTVIDE', 'EST.VIDE': 'ESTVIDE', CONCATENER: 'CONCAT', TRUE: 'VRAI', FALSE: 'FAUX', INT: 'ENT', ROUNDUP: 'ARRONDI.SUP', POWER: 'PUISSANCE', YEAR: 'ANNEE', MONTH: 'MOIS', LEFT: 'GAUCHE', COUNTA: 'NBVAL', IFERROR: 'SIERREUR', NETWORKDAYS: 'NB.JOURS.OUVRES' };
+/** Fonctions dont les valeurs se rangent telles quelles dans le calcul (D-1420). */
+const CALCS: Record<string, CalcOp> = { ABS: 'abs', ENT: 'floor', 'ARRONDI.SUP': 'round_up', PUISSANCE: 'pow', ANNEE: 'year', MOIS: 'month', GAUCHE: 'left', NBVAL: 'count_filled', SIERREUR: 'if_error', 'NB.JOURS.OUVRES': 'workdays' };
+const SEVERAL: ReadonlySet<string> = new Set(['SOMME', 'MOYENNE', 'PRODUIT', 'MIN', 'MAX', 'ARRONDI', 'ARRONDI.SUP', 'PUISSANCE']);
 type FieldRef = Exclude<Expression, { op: string } | { value: Scalar }>;
 const isField = (e: Expression): e is FieldRef => 'field' in e && !('op' in e);
 const isValue = (e: Expression): e is { value: Scalar } => 'value' in e;
@@ -215,14 +228,21 @@ class Reader {
     const right = this.joined();
     if (this.now.t === 'sign' && this.now.v in COMPARE) throw new Refusal('Une seule comparaison à la fois : réunissez-en deux avec ET( … ; … ).', this.now.at);
     const [a, b] = [this.value(left), this.value(right)];
-    if (isField(a)) return { kind: 'condition', c: this.compare(a.field, op, b, at), at: left.at };
-    if (isField(b)) return { kind: 'condition', c: this.compare(b.field, FLIP[op], a, at), at: left.at };
-    throw new Refusal('Une condition compare un champ à une valeur ou à un autre champ. Mettez d’abord le calcul dans un champ calculé, puis comparez ce champ.', at);
+    if (isField(a) && (isField(b) || isValue(b))) return { kind: 'condition', c: this.compare(a.field, op, b, at), at: left.at };
+    if (isField(b) && isValue(a)) return { kind: 'condition', c: this.compare(b.field, FLIP[op], a, at), at: left.at };
+    return { kind: 'condition', c: this.calc(a, op, b, at), at: left.at };
   }
 
-  private compare(field: string, op: Compare, other: Expression, at: number): Condition {
-    if (isField(other)) return { op, field, otherField: other.field };
-    if (!isValue(other)) throw new Refusal('Une condition compare un champ à une valeur ou à un autre champ. Mettez d’abord le calcul dans un champ calculé, puis comparez ce champ.', at);
+  /** Un calcul d'un côté au moins (D-1421). */
+  private calc(a: Expression, sign: CompareOp, b: Expression, at: number): Condition {
+    const c = calcCondition(a, sign, b, this.ctx.fields);
+    const refused = calcRefusal(c, this.ctx.fields);
+    if (refused) throw new Refusal(refused, at);
+    return c;
+  }
+
+  private compare(field: string, op: CompareOp, other: { field: string } | { value: Scalar }, at: number): Condition {
+    if ('field' in other) return { op, field, otherField: other.field };
     let { value } = other;
     if (value === '' || value === null) {
       if (op === 'eq') return { op: 'not', condition: { op: 'filled', field } };
@@ -259,15 +279,44 @@ class Reader {
     return resultKind(e, this.ctx.fields);
   }
 
+  /** Une valeur d'un calcul : un texte, un choix ou un « Oui ou Non » ne s'y met pas, le résultat serait toujours vide. */
+  private operand(n: Node, dates = false): Expression {
+    const e = this.value(n);
+    const kind = n.kind === 'condition' ? 'boolean' : this.kind(e);
+    if (kind === 'number' || kind === 'any' || (dates && kind === 'date')) return e;
+    const def = isField(e) ? this.ctx.fields.find((f) => f.key === e.field) : undefined;
+    const what = isField(e) ? `« ${def?.label ?? TITLE} »` : isValue(e) && typeof e.value === 'string' && kind === 'text' ? `« ${e.value} »` : 'Cette valeur';
+    if (kind === 'date') throw new Refusal(`${what} est une date, ce calcul demande un nombre. Pour compter des jours, utilisez JOURS(date de fin; date de début).`, n.at);
+    if (kind === 'boolean') throw new Refusal(`${what} est vrai ou faux, pas un nombre : écrivez SI(condition; 1; 0) pour le compter.`, n.at);
+    if (def?.type === 'enum') throw new Refusal(`${what} est une liste, pas un nombre : donnez un nombre à chaque choix avec SI.MULTIPLE.`, n.at);
+    throw new Refusal(`${what} est un texte, pas un nombre. Pour réunir des textes, utilisez le signe &.`, n.at);
+  }
+
+  /** Valeurs d'une fonction qui calcule sur des nombres ; `dates` : elle compare aussi des dates, jamais les deux ensemble. */
+  private numbers(args: Node[], dates = false): Expression[] {
+    // En face d'une date, un texte comme "31/12/2026" est lu comme une date, ici comme dans une condition.
+    const withDate = dates && args.some((a) => a.kind === 'value' && this.kind(a.e) === 'date');
+    const out = args.map((a) => {
+      const day = withDate && a.kind === 'value' && isValue(a.e) && typeof a.e.value === 'string' ? frenchDate(a.e.value) : null;
+      return day ? { value: day } : this.operand(a, dates);
+    });
+    const kinds = out.map((e) => this.kind(e));
+    if (kinds.includes('date') && kinds.includes('number')) throw new Refusal('Des dates et des nombres ne se comparent pas entre eux.', args[kinds.indexOf('number')]!.at);
+    return out;
+  }
+
   private sum(): Node {
     let left = this.product();
     for (;;) {
       const minus = this.now.v === '-' && this.now.t === 'sign';
       if (!minus && !this.take('+')) return left;
+      const sign = this.now.at;
       if (minus) this.i += 1;
       const right = this.product();
-      const [a, b] = [this.value(left), this.value(right)];
+      const [a, b] = [this.operand(left, true), this.operand(right, true)];
       const dates = [this.kind(a) === 'date', this.kind(b) === 'date'];
+      if (dates[0] && dates[1] && !minus) throw new Refusal('Deux dates ne s’additionnent pas : ajoutez un nombre de jours à une date.', right.at);
+      if (dates[1] && !dates[0] && minus && this.kind(a) === 'number') throw new Refusal('Une date ne se retire pas d’un nombre : écrivez la date d’abord.', sign);
       const e: Expression =
         dates[0] && dates[1] && minus
           ? { op: 'days_between', from: b, to: a }
@@ -281,22 +330,32 @@ class Reader {
   }
 
   private product(): Node {
-    let left = this.unary();
+    let left = this.power();
     for (;;) {
       const times = this.take('*');
       if (!times && !this.take('/')) return left;
-      const right = this.unary();
-      left = { kind: 'value', e: chain(times ? 'mul' : 'div', left, this.value(left), this.value(right)), at: left.at };
+      const right = this.power();
+      left = { kind: 'value', e: chain(times ? 'mul' : 'div', left, this.operand(left), this.operand(right)), at: left.at };
     }
+  }
+
+  /** Comme dans un tableur : 2^3^2 se lit (2^3)^2, et -2^2 donne 4. */
+  private power(): Node {
+    let left = this.unary();
+    while (this.take('^')) {
+      const right = this.unary();
+      left = { kind: 'value', e: { op: 'pow', args: [this.operand(left), this.operand(right)] }, at: left.at };
+    }
+    return left;
   }
 
   private unary(): Node {
     const { at } = this.now;
-    if (this.take('-')) return this.nested(() => ({ kind: 'value', e: opposite(this.value(this.unary())), at, closed: true }));
+    if (this.take('-')) return this.nested(() => ({ kind: 'value', e: opposite(this.operand(this.unary())), at, closed: true }));
     if (this.take('+')) return this.nested(() => this.unary());
     const n = this.atom();
     if (!this.take('%')) return n;
-    const e = this.value(n);
+    const e = this.operand(n);
     return { kind: 'value', e: isValue(e) && typeof e.value === 'number' ? { value: Number((e.value / 100).toPrecision(15)) } : { op: 'div', args: [e, { value: 100 }] }, at, closed: true };
   }
 
@@ -356,35 +415,67 @@ class Reader {
     const count = (min: number, max = Infinity) => {
       if (args.length < min || args.length > max) throw wrong();
     };
+    const asked = (op: CalcOp) => count(CALC_ARGS[op][0], CALC_ARGS[op][1]);
     const values = () => args.map((a) => this.value(a));
     const value = (e: Expression): Node => ({ kind: 'value', e, at, closed: true });
+    // « "" » à côté d'un nombre ou d'une date veut dire « rien », pas un texte.
+    const nothing = (e: Expression, other: Expression): Expression => (isValue(e) && e.value === '' && !['text', 'any'].includes(this.kind(other)) ? { value: null } : e);
     switch (name) {
       case 'SI': {
         count(2, 3);
         const [yes, no] = [this.value(args[1]!), args[2] ? this.value(args[2]) : { value: null }];
-        // « "" » à côté d'un nombre ou d'une date veut dire « rien », pas un texte.
-        const nothing = (e: Expression, other: Expression): Expression => (isValue(e) && e.value === '' && !['text', 'any'].includes(this.kind(other)) ? { value: null } : e);
         return value({ op: 'if', condition: this.condition(args[0]!), then: nothing(yes, no), else: nothing(no, yes) });
       }
       case 'SOMME':
         count(1);
-        return value({ op: 'add', args: values() });
+        return value({ op: 'add', args: this.numbers(args) });
       case 'MOYENNE':
         count(1);
-        return value({ op: 'div', args: [{ op: 'add', args: values() }, { value: args.length }] });
+        return value({ op: 'div', args: [{ op: 'add', args: this.numbers(args) }, { value: args.length }] });
       case 'PRODUIT':
         count(1);
-        return value({ op: 'mul', args: values() });
+        return value({ op: 'mul', args: this.numbers(args) });
       case 'MIN':
       case 'MAX':
         count(1);
-        return value({ op: name === 'MIN' ? 'min' : 'max', args: values() });
-      case 'ARRONDI': {
+        return value({ op: name === 'MIN' ? 'min' : 'max', args: this.numbers(args, true) });
+      case 'ARRONDI':
+      case 'ARRONDI.SUP': {
         count(1, 2);
-        const [arg, digits] = values();
+        const arg = this.operand(args[0]!);
+        const digits = args[1] ? this.value(args[1]) : null;
         const n = digits ? (isValue(digits) ? digits.value : null) : 0;
-        if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n > 6) throw new Refusal('Le nombre de décimales d’ARRONDI va de 0 à 6.', args[1]!.at);
-        return value({ op: 'round', arg: arg!, digits: n });
+        if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n > 6) throw new Refusal(`Le nombre de décimales d’${name} va de 0 à 6.`, args[1]!.at);
+        return value(name === 'ARRONDI' ? { op: 'round', arg, digits: n } : { op: 'round_up', args: [arg, { value: n }] });
+      }
+      case 'ABS':
+      case 'ENT':
+      case 'PUISSANCE':
+        asked(CALCS[name]!);
+        return value({ op: CALCS[name]!, args: this.numbers(args) });
+      case 'ANNEE':
+      case 'MOIS':
+      case 'NB.JOURS.OUVRES': {
+        asked(CALCS[name]!);
+        const read = values();
+        read.slice(0, name === 'NB.JOURS.OUVRES' ? 2 : 1).forEach((e, i) => {
+          if (!['date', 'any'].includes(this.kind(e))) throw new Refusal(`${name} demande une date ici. ${name} s’écrit : ${usage}.`, args[i]!.at);
+        });
+        if (read[2] && !['boolean', 'any'].includes(args[2]!.kind === 'condition' ? 'boolean' : this.kind(read[2]))) throw new Refusal(`La troisième valeur de ${name} est VRAI pour compter aussi les jours fériés, ou FAUX.`, args[2]!.at);
+        return value({ op: CALCS[name]!, args: read });
+      }
+      case 'GAUCHE': {
+        count(1, 2);
+        const size = args[1] ? [this.operand(args[1])] : [];
+        return value({ op: 'left', args: [this.value(args[0]!), ...size] });
+      }
+      case 'NBVAL':
+        asked('count_filled');
+        return value({ op: 'count_filled', args: values() });
+      case 'SIERREUR': {
+        count(2, 2);
+        const [calc, instead] = values();
+        return value({ op: 'if_error', args: [calc!, nothing(instead!, calc!)] });
       }
       case 'JOURS': {
         count(2, 2);
@@ -446,6 +537,49 @@ function chain(op: 'add' | 'sub' | 'mul' | 'div', left: Node, a: Expression, b: 
   return left.kind === 'value' && !left.closed && 'op' in a && a.op === op ? { op, args: [...a.args, b] } : { op, args: [a, b] };
 }
 
+/** Champ dont la valeur enregistrée n'est pas le texte qui se lit : le nom interne d'un choix, l'identifiant d'un élément. */
+function hiddenValue(e: Expression, fields: readonly FieldDef[]): FieldDef | undefined {
+  if (isValue(e)) return undefined;
+  if (isField(e)) return fields.find((f) => f.key === e.field && ['enum', 'multienum', 'people', 'reference', 'references', 'file'].includes(f.type));
+  const read = e.op === 'if' ? [e.then, e.else] : e.op === 'left' ? [e.args[0]!] : e.op === 'concat' || e.op === 'coalesce' || e.op === 'if_error' ? e.args : [];
+  return read.map((x) => hiddenValue(x, fields)).find((f) => f !== undefined);
+}
+
+/** Un texte assemblé garde la valeur enregistrée d'une date, d'un nombre ou d'une case : « 2026-05-04 », pas « 04/05/2026 ». */
+function rewritten(e: Expression, fields: readonly FieldDef[]): boolean {
+  if (isValue(e) || isField(e)) return false;
+  if (e.op === 'concat' || e.op === 'left') {
+    const parts = e.op === 'left' ? e.args.slice(0, 1) : e.args;
+    return parts.some((x) => (!isValue(x) && ['date', 'number', 'boolean'].includes(resultKind(x, fields))) || rewritten(x, fields));
+  }
+  if (e.op === 'if') return rewritten(e.then, fields) || rewritten(e.else, fields);
+  return (e.op === 'coalesce' || e.op === 'if_error') && e.args.some((x) => rewritten(x, fields));
+}
+
+/** Compare deux calculs ; en face d'une date, un texte comme "31/12/2026" est lu comme une date. */
+export function calcCondition(a: Expression, sign: CompareOp, b: Expression, fields: readonly FieldDef[]): CalcCondition {
+  const day = (e: Expression, other: Expression): Expression => {
+    const value = isValue(e) && typeof e.value === 'string' && resultKind(other, fields) === 'date' ? frenchDate(e.value) : null;
+    return value ? { value } : e;
+  };
+  return { op: 'compare', left: day(a, b), sign, right: day(b, a) };
+}
+
+/** Pourquoi cette comparaison ne dirait rien d'utile ; `null` : elle convient. */
+export function calcRefusal(c: CalcCondition, fields: readonly FieldDef[]): string | null {
+  const { left: a, sign, right: b } = c;
+  if (conditionFields(c).length === 0) return 'Cette condition ne lit aucun champ : elle dirait toujours la même chose.';
+  if ([a, b].some((e) => isValue(e) && (e.value === null || e.value === ''))) return 'Un calcul ne se compare pas à « vide ». Donnez-lui une valeur quand il ne donne rien : SIERREUR(calcul; valeur à la place).';
+  const hidden = hiddenValue(a, fields) ?? hiddenValue(b, fields);
+  if (hidden) return `« ${hidden.label} » ne se compare que seul : écrivez [${hidden.label}]="…", ou donnez un nombre à chaque choix avec SI.MULTIPLE.`;
+  if (rewritten(a, fields) || rewritten(b, fields)) return 'Une date, un nombre ou une case à cocher placés dans un texte ne se comparent pas : comparez le champ lui-même, ou son ANNEE ou son MOIS.';
+  const [ka, kb] = [resultKind(a, fields), resultKind(b, fields)];
+  const text = [a, b].find((e, i) => isValue(e) && typeof e.value === 'string' && [kb, ka][i] === 'date' && !isIsoDate(e.value));
+  if (text && isValue(text)) return `« ${String(text.value)} » n’est pas une date : écrivez-la "31/12/2026".`;
+  if (ka !== 'any' && kb !== 'any' && ka !== kb) return `Cette condition compare ${VALUE_KIND_LABELS[ka]} à ${VALUE_KIND_LABELS[kb]} : elle ne serait jamais remplie.`;
+  return (ka === 'boolean' || kb === 'boolean') && sign !== 'eq' && sign !== 'neq' ? 'VRAI et FAUX se comparent avec = ou <>.' : null;
+}
+
 const opposite = (e: Expression): Expression => (isValue(e) && typeof e.value === 'number' ? { value: e.value === 0 ? 0 : -e.value } : { op: 'mul', args: [{ value: -1 }, e] });
 
 const isText = (def: FieldDef | undefined, key: string) => key === 'title' || def?.type === 'text' || def?.type === 'longtext';
@@ -460,7 +594,7 @@ function named(e: Expression, key: (v: string) => string | null): Expression {
   const one = (v: Scalar): Scalar => (typeof v === 'string' ? (key(v) ?? v) : v);
   if (!('op' in e)) return isValue(e) ? { value: one(e.value) } : e;
   if (e.op === 'if') return { ...e, then: named(e.then, key), else: named(e.else, key) };
-  if (e.op === 'coalesce') return { ...e, args: e.args.map((a) => named(a, key)) };
+  if (e.op === 'coalesce' || e.op === 'if_error') return { ...e, args: e.args.map((a) => named(a, key)) };
   if (e.op === 'lookup') return { ...e, table: Object.fromEntries(Object.entries(e.table).map(([k, v]) => [k, one(v)])), ...(e.default !== undefined && { default: one(e.default) }) };
   return e;
 }
@@ -488,7 +622,7 @@ export function readFormula(text: string, ctx: ExpressionContext): FormulaRead {
 class Unwritable extends Error {}
 
 const quote = (s: string) => `"${s.replaceAll('"', '""')}"`;
-const LEVEL = { join: 1, sum: 2, product: 3, atom: 4 } as const;
+const LEVEL = { join: 1, sum: 2, product: 3, power: 4, atom: 5 } as const;
 
 export function formulaText(formula: Expression, ctx: ExpressionContext): string | null {
   const { fields, self } = ctx;
@@ -509,6 +643,7 @@ export function formulaText(formula: Expression, ctx: ExpressionContext): string
     if (!own) return scalar(v);
     return quote(def!.options!.filter((o) => same(o.label, own.label)).length === 1 && !def!.options!.some((o) => o !== own && o.key === own.label) ? own.label : own.key);
   };
+  const signOf = (op: CompareOp): string => Object.keys(COMPARE).find((k) => COMPARE[k] === op)!;
   const condition = (c: Condition): string => {
     switch (c.op) {
       case 'all':
@@ -524,8 +659,14 @@ export function formulaText(formula: Expression, ctx: ExpressionContext): string
         return `OU(${c.values.map((value) => condition({ op: 'eq', field: c.field, value })).join('; ')})`;
       case 'linked':
         throw new Unwritable();
+      case 'compare': {
+        const simple = plainCondition(c);
+        if (simple) return condition(simple);
+        if (calcRefusal(c, fields)) throw new Unwritable();
+        return `${write(c.left, LEVEL.join)}${signOf(c.sign)}${write(c.right, LEVEL.join)}`;
+      }
       default: {
-        const sign = Object.keys(COMPARE).find((k) => COMPARE[k] === c.op)!;
+        const sign = signOf(c.op);
         if ('otherField' in c) return `${field(c.field)}${sign}${field(c.otherField)}`;
         // Comparer à « vide » n'est pas la même chose que « est vide » : laissé aux listes.
         const def = fields.find((f) => f.key === c.field);
@@ -561,6 +702,10 @@ export function formulaText(formula: Expression, ctx: ExpressionContext): string
         return `${e.op.toUpperCase()}(${each(e.args)})`;
       case 'round':
         return `ARRONDI(${write(e.arg, 0)}; ${e.digits ?? 0})`;
+      case 'pow':
+        return wrap(LEVEL.power, `${write(e.args[0]!, LEVEL.power)}^${write(e.args[1]!, LEVEL.atom)}`);
+      case 'if_error':
+        return `SIERREUR(${each(e.args, result)})`;
       case 'days_between':
         return `JOURS(${write(e.to, 0)}; ${write(e.from, 0)})`;
       case 'add_days': {
@@ -583,6 +728,8 @@ export function formulaText(formula: Expression, ctx: ExpressionContext): string
         const out = (v: Scalar) => (result && self.type === 'enum' ? option(self, v) : scalar(v));
         return `SI.MULTIPLE(${field(e.field)}; ${rows.map(([k, v]) => `${option(def, k)}; ${out(v)}`).join('; ')}${e.default === undefined ? '' : `; ${out(e.default)}`})`;
       }
+      default:
+        return `${Object.keys(CALCS).find((name) => CALCS[name] === e.op)!}(${each(e.args)})`;
     }
   };
   try {

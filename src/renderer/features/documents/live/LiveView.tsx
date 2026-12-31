@@ -2,6 +2,7 @@
 import { useContext, useMemo } from 'react';
 import type { LiveChart, LiveData } from '../../../../core/contracts/api/documents';
 import { liveStamp } from '../../../../core/documents/wordml-live';
+import { chartUnitOf } from '../../../../core/portfolio/chart-look';
 import { Chart } from '../../../components/chart/Chart';
 import type { ChartModel } from '../../../components/chart/model';
 import { Button } from '../../../components/ui';
@@ -15,7 +16,7 @@ function modelOf(title: string, c: LiveChart): ChartModel {
     categoryNoun: ['valeur', 'valeurs'],
     categories: c.names,
     series: c.series.map((s, i) => ({ key: String(i), label: s.label, tone: s.tone, values: s.values, shape: c.form })),
-    unit: c.unit === 'amount' ? { kind: 'amount', currency: c.currency } : c.unit === 'percent' ? { kind: 'percent' } : { kind: 'count', label: c.unit === 'days' ? 'j' : '' },
+    unit: chartUnitOf({ unit: c.unit, text: c.currency }),
     ...(c.across ? { horizontal: true } : {}),
     ...(c.stacked ? { stacked: true } : {}),
     ...(c.tones ? { categoryTones: c.tones } : {}),

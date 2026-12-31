@@ -7,7 +7,7 @@ import type { FollowContent, FollowLine, FollowOptions, FollowPage } from '../..
 import { PosError } from '../../../../core/contracts/errors';
 import { progressTotal, typeProgress } from '../../../../core/domain/cockpit';
 import { lastDay } from '../../../../core/domain/last-day';
-import { buildReportSnapshot, followContent, FOLLOW_DEFAULTS } from '../../../../core/reports';
+import { buildReportSnapshot, followContent, FOLLOW_DEFAULTS, followParts } from '../../../../core/reports';
 import { editionsOutOfProgress } from '../../../../core/reports/edition-progress';
 import type { BackendApp } from '../../../app/backend-app';
 import type { AppSettings, AppSettingsStore } from '../../../app/settings';
@@ -63,6 +63,7 @@ export class FollowPageService {
     return {
       place: stored && { path: stored.path, writtenAt: stored.writtenAt },
       options,
+      parts: followParts(this.s.projects.methodOf(this.s.projects.get(projectId))),
       content,
       added: stored ? linesOf(content).filter((l) => !l.hidden && !known.has(lineMark(l))).map((l) => l.id) : [],
       noteChanged: stored !== null && !!content.weather?.note && !known.has(noteMark(content)),
@@ -114,6 +115,8 @@ export class FollowPageService {
       projectName: project.name,
       snapshot: snap.snapshot,
       progress: progressTotal(typeProgress(def, items, editionsOutOfProgress(def, items, editionDocumentIdsOf(this.s, projectId)))).ratio,
+      items,
+      today: this.s.today(),
       latest: latest?.report ?? null,
       until: new Map(items.flatMap((i) => {
         const last = lastDay(def, i);

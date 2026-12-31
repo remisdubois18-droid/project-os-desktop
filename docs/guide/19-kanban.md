@@ -805,12 +805,33 @@ Vous pouvez modifier ou supprimer vos propres commentaires, pas ceux des autres.
 
 **À savoir :**
 
-- Un commentaire est du texte simple, de 2 000 signes au plus. Une adresse écrite n’est pas cliquable. Une carte en garde 500 au plus.
+- Un commentaire est du texte simple, de 2 000 signes au plus. Une carte en garde 500 au plus, réponses comprises.
 - Si l’application s’arrête pendant que vous écrivez, un bandeau vous le dit au retour. Ouvrez la fiche, puis **Reprendre ce commentaire**. Rien n’est
   publié sans vous.
 - Un commentaire supprimé laisse une ligne « Commentaire supprimé par… ». Son texte reste dans le Journal et dans les sauvegardes déjà faites.
 - Si vous fermez la fiche avant de publier, l’application vous demande **Continuer la saisie** ou **Quitter sans enregistrer**. Votre texte n’est perdu que dans le second cas.
 - Si vous travaillez seul et réinstallez l’application, vos anciens commentaires se lisent mais ne se modifient plus.
+
+### Répondre et marquer comme réglé
+
+- **Répondre** range votre texte sous le commentaire. Une réponse à une réponse va au même endroit.
+- **Réglé** replie le commentaire et ses réponses en une seule ligne. Un clic sur cette ligne montre tout, avec qui l’a réglé et quand.
+- **Rouvrir** remet le commentaire comme avant. Pour répondre à un commentaire réglé, rouvrez-le d’abord.
+- Une réponse que la personne n’avait pas lue en le réglant le rouvre toute seule. Rien ne reste caché.
+
+**À savoir :**
+
+- Toute personne qui peut commenter peut marquer comme réglé et rouvrir. Rien n’est supprimé.
+- **« Ce commentaire a changé entre-temps » ?** Une réponse vient d’arriver. Lisez-la, puis recommencez si besoin.
+- Le nombre affiché sur la carte compte tous les commentaires, avec les réponses et ceux qui sont réglés. Seuls les supprimés n’y sont pas.
+- Si un commentaire est supprimé, ses réponses restent, sous la ligne « Commentaire supprimé par… ».
+
+### Ouvrir une adresse écrite dans un commentaire
+
+1. Écrivez l’adresse en entier, avec « https:// ».
+2. Une fois le commentaire publié, cliquez dessus. L’application montre l’adresse réelle et demande avant d’ouvrir votre navigateur.
+
+Le lien d’une fiche, pris avec **Copier le lien**, devient **Ouvrir la fiche** : elle s’ouvre dans l’application.
 
 ### Citer une personne
 
@@ -840,6 +861,8 @@ L’application garde une copie : votre fichier d’origine n’est ni déplacé
 **À savoir :**
 
 - Un fichier fait 128 Mo au plus. Une carte en garde 20 au plus.
+- Une photo est jointe sans le lieu de la prise de vue, que les téléphones y écrivent. Un message vous le dit. Pour le garder, voyez
+  [Photos jointes](02-espace-sauvegarde.md#photos-jointes).
 - Les programmes, les scripts et les raccourcis sont refusés.
 - Un document qui contient des macros demande une confirmation avant de s’ouvrir. Un type de fichier peu courant est montré dans son dossier.
 - Si le fichier a été modifié sur votre poste depuis son ajout, la fiche le dit.

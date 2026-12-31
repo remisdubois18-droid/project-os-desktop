@@ -4,7 +4,10 @@ import type { FormRecord } from '../../../core/contracts/api/forms';
 import type { ObjectTypeDef } from '../../../core/contracts/method';
 import { FORM_MORE_PLACE, placeLabel, placesFor, slotsOf, starterForm, validateForm, type FormDefinition, type FormTarget } from '../../../core/forms';
 import { questionnaireIssueText, validateQuestionnaire, type SurveyQuestion } from '../../../core/surveys';
-import { call, toApiError } from '../../api/client';
+import { ApiError, call, toApiError } from '../../api/client';
+import { newFormSubject } from '../../../core/contracts/api/ui';
+import { DraftNotKept, ownCopy, useDraftCopy, type DraftCopy } from '../draft-copy';
+import { useLockSave } from '../leave-guard';
 import { Button, ErrorBanner, FormField, Modal } from '../ui';
 import { ProposalNotes } from '../ai-propose/ProposalNotes';
 import { typingSource } from '../undo/typing-source';
@@ -31,7 +34,21 @@ export function startOf(target: FormTarget, types: readonly ObjectTypeDef[]): Fo
   return slots && starterForm(target, slots);
 }
 
-export function FormEditor({ projectId, types, form, start, proposed, onSaved, onClose }: { projectId: string | null; types: readonly ObjectTypeDef[]; form: FormRecord | null; start: FormDefinition; /** Proposé par une IA (D-1015) : ce qui n'a pas été repris. Quitter sans enregistrer se confirme. */ proposed?: readonly string[] | undefined; onSaved: () => void; onClose: () => void }) {
+/** Brouillon repris après un arrêt (D-1401) : le formulaire tel qu'il était écrit, ou le refus de le reprendre. */
+export function keptForm(copy: DraftCopy, types: readonly ObjectTypeDef[]): FormDefinition {
+  let kept: Partial<FormDefinition> | null = null;
+  try {
+    kept = JSON.parse(copy.content) as Partial<FormDefinition> | null;
+  } catch {
+    /* Dit plus bas. */
+  }
+  if (!kept?.target || !kept.places || !Array.isArray(kept.questionnaire?.questions)) throw new ApiError('VALIDATION', 'Ce brouillon est abîmé. Les formulaires enregistrés n’ont pas changé.');
+  const def = kept as FormDefinition;
+  if (!slotsOf(def.target, types)) throw new ApiError('VALIDATION', 'La méthode du projet n’a plus ce que ce formulaire devait créer, ou vous ne pouvez plus le créer.');
+  return def;
+}
+
+export function FormEditor({ projectId, types, form, start, proposed, resumed, onSaved, onClose }: { projectId: string | null; types: readonly ObjectTypeDef[]; form: FormRecord | null; start: FormDefinition; /** Proposé par une IA (D-1015) : ce qui n'a pas été repris. Quitter sans enregistrer se confirme. */ proposed?: readonly string[] | undefined; /** Brouillon repris, et ce qu'il écrivait. */ resumed?: { id: string; subjectId: string } | undefined; onSaved: () => void; onClose: () => void }) {
   const id = useId();
   // La méthode a pu perdre un champ depuis : chaque question montre la place qui sera gardée.
   // `base` : le formulaire tel qu'il a été ouvert, ou refait pour un autre type ; ce qui s'en écarte est une saisie.
@@ -49,6 +66,14 @@ export function FormEditor({ projectId, types, form, start, proposed, onSaved, o
   const [problems, setProblems] = useState<string[]>([]);
   const [error, setError] = useState<{ message: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const unsaved = proposed !== undefined || resumed !== undefined || JSON.stringify(def) !== base;
+  const copy = useDraftCopy({ kind: 'form', subjectId: resumed?.subjectId ?? form?.id ?? newFormSubject(projectId), baseVersion: form?.rev ?? 0, dirty: unsaved, stamp: def, adopted: resumed?.id, dropOnExit: true, read: () => JSON.stringify(def) });
+  // Verrouillage : la copie rend tout, questions et choix compris. Refusée, les champs se recopient comme ailleurs.
+  useLockSave(unsaved, () => copy.keepNow().then(() => true));
+  const leave = (then: () => void) => {
+    copy.drop();
+    then();
+  };
   const slots = slotsOf(def.target, types);
   const q = def.questionnaire;
   const setQuestions = (questions: SurveyQuestion[]) => {
@@ -80,7 +105,7 @@ export function FormEditor({ projectId, types, form, start, proposed, onSaved, o
     setBusy(true);
     try {
       await call('form.save', { projectId, definition: checked.definition, ...(form ? { id: form.id, rev: form.rev } : {}) });
-      onSaved();
+      leave(onSaved);
     } catch (e) {
       setError(toApiError(e));
       setBusy(false);
@@ -91,8 +116,8 @@ export function FormEditor({ projectId, types, form, start, proposed, onSaved, o
     <Modal
       wide
       title={form ? 'Modifier le formulaire' : 'Nouveau formulaire'}
-      unsaved={proposed !== undefined || JSON.stringify(def) !== base}
-      onClose={onClose}
+      unsaved={unsaved}
+      onClose={() => leave(onClose)}
       footer={
         <>
           <UndoButtons
@@ -105,7 +130,7 @@ export function FormEditor({ projectId, types, form, start, proposed, onSaved, o
               setTrace((t) => trackStep(t, step));
             }}
           />
-          <Button onClick={onClose}>Annuler</Button>
+          <Button onClick={() => leave(onClose)}>Annuler</Button>
           <Button onClick={() => void preview()}>Voir la page</Button>
           <Button variant="primary" type="submit" form={`${id}-form`} disabled={busy} data-shortcut="save">
             Enregistrer le formulaire
@@ -116,6 +141,7 @@ export function FormEditor({ projectId, types, form, start, proposed, onSaved, o
       <form
         id={`${id}-form`}
         className="form-editor"
+        {...ownCopy(copy)}
         autoComplete="off"
         noValidate
         onSubmit={(e) => {
@@ -172,6 +198,7 @@ export function FormEditor({ projectId, types, form, start, proposed, onSaved, o
             </ul>
           </div>
         )}
+        <DraftNotKept copy={copy} />
         <ErrorBanner error={error} />
       </form>
     </Modal>

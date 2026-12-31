@@ -1,0 +1,27 @@
+/* Fiche à côté de la page, et fiche suivante (D-1385). */
+@layer apparence {
+.sheet-tools { display: flex; flex: none; align-items: center; gap: 12px; margin: -3px 0 0 auto; }
+.sheet-steps { display: inline-flex; align-items: center; gap: 2px; }
+.sheet-steps > span { margin-left: 6px; font-variant-numeric: tabular-nums; }
+
+/* À côté : ni voile, ni page arrêtée. La page se resserre pour rester entière à côté de la fiche. */
+.modal-backdrop.is-aside { --fiche: clamp(420px, 38vw, 620px); justify-content: flex-end; align-items: stretch; padding: 8px; background: none; pointer-events: none; overflow: visible; }
+.modal-backdrop.is-aside > .modal { max-width: var(--fiche); max-height: none; border: 1px solid var(--border); box-shadow: var(--shadow-pop); pointer-events: auto; }
+.is-aside > .modal > .modal-body { flex: 1 1 auto; }
+.is-aside .editor:has(> .editor-side) { grid-template-columns: minmax(0, 1fr); }
+.is-aside .editor-side { border-left: 0; border-top: 1px solid var(--border); }
+.is-aside .editor-main { padding: 18px 22px 22px; }
+.is-aside .item-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.is-aside > .modal > .modal-footer { padding: 10px 16px; }
+.is-aside .item-save-state { flex-basis: 100%; order: -1; }
+@media (min-width: 1101px) {
+  main.content:has(.modal-backdrop.is-aside) { padding-right: clamp(420px, 38vw, 620px); }
+}
+/* Petite fenêtre : la fiche passe sur la page, qui dépasse à gauche. */
+@media (max-width: 1100px) {
+  .modal-backdrop.is-aside > .modal { max-width: min(560px, calc(100vw - 24px)); }
+}
+[data-sheet-open] { box-shadow: inset 3px 0 0 var(--primary); }
+tr[data-sheet-open] > td { background: var(--primary-soft); }
+@media print { .modal-backdrop.is-aside { display: none; } }
+}

@@ -2,7 +2,7 @@
  * Onglet « Invités et programme » (D-1110 à D-1113 ; UC-16) : la grille du programme par salle, les invités et leur réponse, puis l'accueil du
  * jour. Ajouter, inviter, noter une réponse et une arrivée se font d'ici.
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { deliverableMove } from '../../../core/deliverables/follow-up';
 import { toIsoDate } from '../../../core/domain/dates';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
@@ -21,6 +21,7 @@ import { Badge, Button, EmptyState, ErrorBanner, FormField, Tabs } from '../../c
 import { useRunner } from '../../components/use-runner';
 import type { ProjectContext } from '../types';
 import { AddGuestsDialog } from './AddGuestsDialog';
+import { DoorDialog } from './DoorDialog';
 import { InviteDialog } from './InviteDialog';
 import { ProgrammeGrid } from './ProgrammeGrid';
 
@@ -111,12 +112,35 @@ function Guests({ ctx, config, rows, momentTitles, may }: { ctx: ProjectContext;
   );
 }
 
-function Arrivals({ ctx, field, rows, may }: { ctx: ProjectContext; field: string; rows: readonly GuestRow[]; may: boolean }) {
-  const { run, error, busy } = useRunner({ once: true });
+/** Accompagnants comptés à l'accueil : écrits en quittant la case, seulement s'ils changent. */
+function Companions({ guest, off, onSave }: { guest: GuestRow; off: boolean; onSave: (n: number) => void }) {
+  const [text, setText] = useState(String(guest.companions));
+  const leave = () => {
+    const n = Number(text);
+    if (text.trim() === '' || !Number.isInteger(n) || n < 0) setText(String(guest.companions));
+    else if (n !== guest.companions) onSave(n);
+  };
+  return <input type="number" className="guests-count" min={0} step={1} aria-label={`Accompagnants : ${guest.name}`} value={text} disabled={off} onChange={(e) => setText(e.target.value)} onBlur={leave} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />;
+}
+
+function Arrivals({ ctx, config, rows, may }: { ctx: ProjectContext; config: GuestsPart; rows: readonly GuestRow[]; may: boolean }) {
+  const { run, error } = useRunner();
   const items = useMemo(() => new Map(ctx.items.map((i) => [i.id, i])), [ctx.items]);
+  // L'un après l'autre : quitter la case du nombre en cochant l'arrivée fait deux écritures de la même fiche, aucune ne se perd.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const revs = useRef(new Map<string, number>());
+  const write = (g: GuestRow, fields: Record<string, unknown>) =>
+    run(() => {
+      const next = queue.current.then(async () => {
+        const saved = await call('items.update', { id: g.id, rev: Math.max(items.get(g.id)!.rev, revs.current.get(g.id) ?? 0), fields } as never);
+        revs.current.set(g.id, saved.rev);
+      });
+      queue.current = next.catch(() => undefined);
+      return next;
+    });
   return (
     <>
-      <ErrorBanner error={error} title="Arrivée non enregistrée." />
+      <ErrorBanner error={error} title="Accueil non enregistré." />
       <div className="table-wrap">
         <table className="table guests-table">
           <caption className="sr-only">Accueil des personnes attendues</caption>
@@ -135,11 +159,8 @@ function Arrivals({ ctx, field, rows, may }: { ctx: ProjectContext; field: strin
                     type="checkbox"
                     aria-label={`Arrivée : ${g.name}`}
                     checked={g.present}
-                    disabled={!may || busy}
-                    onChange={(e) => {
-                      const present = e.target.checked;
-                      void run(() => call('items.update', { id: g.id, rev: items.get(g.id)!.rev, fields: { [field]: present } }));
-                    }}
+                    disabled={!may}
+                    onChange={(e) => void write(g, { [config.presentField!]: e.target.checked })}
                   />
                 </td>
                 <th scope="row">
@@ -147,7 +168,7 @@ function Arrivals({ ctx, field, rows, may }: { ctx: ProjectContext; field: strin
                   {g.organisation && <div className="small muted">{g.organisation}</div>}
                   {DOOR_NOTES[g.status] && <div className="small muted">{DOOR_NOTES[g.status]}</div>}
                 </th>
-                <td>{g.companions || '—'}</td>
+                <td>{config.companionsField ? <Companions key={`${g.companions}-${error ? 1 : 0}`} guest={g} off={!may} onSave={(n) => void write(g, { [config.companionsField!]: n })} /> : '—'}</td>
               </tr>
             ))}
           </tbody>
@@ -162,7 +183,7 @@ export function GuestsTab({ ctx }: { ctx: ProjectContext }) {
   const [tab, setTab] = useState<View>(programme ? 'programme' : 'guests');
   const [show, setShow] = useState<'' | GuestStatus>('');
   const [text, setText] = useState('');
-  const [open, setOpen] = useState<'add' | 'invite' | null>(null);
+  const [open, setOpen] = useState<'add' | 'invite' | 'door' | null>(null);
   const config = state.config;
   if (!config) {
     return (
@@ -230,8 +251,14 @@ export function GuestsTab({ ctx }: { ctx: ProjectContext }) {
             <input id="guests-search" type="search" value={text} onChange={(e) => setText(e.target.value)} />
           </FormField>
           {guests.counts.atDoor > 0 && <RegisterExportButton register="guests" project={ctx.project} arrivals />}
+          {mayGuest && <Button onClick={() => setOpen('door')}>Accueil au téléphone…</Button>}
         </div>
-        {atDoor.length === 0 ? <p className="muted">{text.trim() ? 'Personne de ce nom parmi les invités.' : 'Personne n’a encore dit qu’il viendrait. Cherchez un nom pour noter son arrivée.'}</p> : <Arrivals ctx={ctx} field={part.presentField!} rows={atDoor} may={mayGuest} />}
+        {guests.counts.atDoor > 0 && (
+          <p className="small muted" role="status">
+            {plural(guests.counts.arrived, 'personne arrivée', 'personnes arrivées', 'Aucune arrivée')} sur {guests.counts.atDoor}, accompagnants compris.
+          </p>
+        )}
+        {atDoor.length === 0 ? <p className="muted">{text.trim() ? 'Personne de ce nom parmi les invités.' : 'Personne n’a encore dit qu’il viendrait. Cherchez un nom pour noter son arrivée.'}</p> : <Arrivals ctx={ctx} config={part} rows={atDoor} may={mayGuest} />}
       </>
     );
   };
@@ -269,6 +296,7 @@ export function GuestsTab({ ctx }: { ctx: ProjectContext }) {
         body()
       )}
       {open === 'add' && part && guests && <AddGuestsDialog ctx={ctx} config={part} overview={guests} moments={moments} onClose={() => setOpen(null)} />}
+      {open === 'door' && <DoorDialog projectId={ctx.project.id} projectName={ctx.project.name} onClose={() => setOpen(null)} />}
       {open === 'invite' && part && guests && <InviteDialog ctx={ctx} config={part} overview={guests} moments={moments} today={today} onClose={() => setOpen(null)} />}
     </section>
   );

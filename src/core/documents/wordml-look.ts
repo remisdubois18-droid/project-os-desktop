@@ -66,8 +66,8 @@ const PARAGRAPH_PROPS = new Set(
     'autoSpaceDE', 'autoSpaceDN', 'bidi', 'adjustRightInd', 'snapToGrid', 'spacing', 'ind', 'contextualSpacing', 'mirrorIndents', 'suppressOverlap', 'jc', 'textDirection', 'textAlignment', 'outlineLvl', 'cnfStyle', 'rPr'].map((n) => `w:${n}`),
 );
 /** Ordre des propriétés de caractère voulu par le schéma. */
-const RUN_ORDER = ['rStyle', 'rFonts', 'b', 'bCs', 'i', 'iCs', 'caps', 'smallCaps', 'strike', 'dstrike', 'outline', 'shadow', 'emboss', 'imprint', 'noProof', 'snapToGrid', 'vanish', 'webHidden', 'color', 'spacing', 'w',
-  'kern', 'position', 'sz', 'szCs', 'highlight', 'u', 'effect', 'bdr', 'shd', 'fitText', 'vertAlign', 'rtl', 'cs', 'em', 'lang', 'eastAsianLayout', 'specVanish', 'oMath'].map((n) => `w:${n}`);
+export const RUN_ORDER = ['rStyle', 'rFonts', 'b', 'bCs', 'i', 'iCs', 'caps', 'smallCaps', 'strike', 'dstrike', 'outline', 'shadow', 'emboss', 'imprint', 'noProof', 'snapToGrid', 'vanish', 'webHidden', 'color', 'spacing', 'w',
+  'kern', 'position', 'sz', 'szCs', 'highlight', 'u', 'effect', 'bdr', 'shd', 'fitText', 'vertAlign', 'rtl', 'cs', 'em', 'lang', 'eastAsianLayout', 'specVanish', 'oMath', 'rPrChange'].map((n) => `w:${n}`);
 const FORMAT_PROP: Record<NativeFormat, string> = { strong: 'w:b', em: 'w:i', u: 'w:u', s: 'w:strike' };
 const COMPLEX_PROP: Partial<Record<NativeFormat, string>> = { strong: 'w:bCs', em: 'w:iCs' };
 /** Repères sans texte, recopiés à leur place avant ou après le texte. */

@@ -14,6 +14,7 @@
  */
 import type { Item } from '../../../../core/contracts/entities';
 import { reschedule, type FixedReason, type RescheduleTask } from '../../../../core/domain/reschedule';
+import { halvesChange, halvesOf, halvesText, sameHalves, WHOLE_DAYS, type HalvesChange } from '../../../../core/domain/day-halves';
 import { withParentLinks } from '../../../../core/domain/parent-links';
 import { planningSpan } from '../../../../core/domain/workday-spans';
 import { schedulingOf } from '../../../../core/domain/task-constraint';
@@ -36,6 +37,8 @@ export interface RescheduleLine {
   late?: true;
   /** Placée par sa contrainte de date (D-555). */
   constrained?: true;
+  /** Demi-journées d'avant et d'après (D-1368) ; absent : des journées entières des deux côtés. */
+  halves?: HalvesChange;
 }
 
 export type RescheduleProposal =
@@ -115,8 +118,9 @@ export function proposeReschedule(ctx: ShiftContext & { parentIds: ReadonlySet<s
     const p = planSpan(ctx.def, item, writtenSpan(ctx.def, item, ctx.rowDays.get(m.id)?.calendar ?? ctx.team, { start: m.start, end: m.end }));
     // Vérifié avant le calcul : un refus ici serait une incohérence ; il est dit, jamais écrit à moitié.
     if (!p.ok) return { ok: false, why: `${ctx.refOf(m.id)} : ${p.why}` };
-    writes.push({ item, fields: p.fields, before: p.before, ref: ctx.refOf(m.id), days: m.days });
-    lines.push({ id: m.id, ref: ctx.refOf(m.id), days: m.days, before: m.before, after: { start: m.start, end: m.end }, ...(m.actual ? { actual: true as const } : {}), ...(m.late ? { late: true as const } : {}), ...(m.constrained ? { constrained: true as const } : {}) });
+    writes.push({ item, fields: p.fields, before: p.before, ref: ctx.refOf(m.id), days: m.days, ...halvesChange(item, m.halves) });
+    const [was, now] = [halvesOf(item) ?? WHOLE_DAYS, m.halves ?? WHOLE_DAYS];
+    lines.push({ id: m.id, ref: ctx.refOf(m.id), days: m.days, before: m.before, after: { start: m.start, end: m.end }, ...(halvesText(was) || halvesText(now) ? { halves: { before: was, after: now } } : {}), ...(m.actual ? { actual: true as const } : {}), ...(m.late ? { late: true as const } : {}), ...(m.constrained ? { constrained: true as const } : {}) });
   }
   const mentions = plan.moves.map((m) => ({ mention: ctx.rowDays.get(m.id)?.mention ?? null }));
   return { ok: true, mode, writes, lines, kept, ignoredLinks: plan.ignoredLinks, finishBefore: plan.finishBefore, finishAfter: plan.finishAfter, note: daysNote(mentions) };
@@ -125,5 +129,5 @@ export function proposeReschedule(ctx: ShiftContext & { parentIds: ReadonlySet<s
 /** Même proposition ? (mêmes tâches aux mêmes dates) : sinon le planning a changé depuis qu'elle a été montrée. */
 export const sameProposal = (a: RescheduleProposal, b: RescheduleProposal): boolean =>
   a.ok && b.ok
-    ? a.lines.length === b.lines.length && a.lines.every((l, i) => l.id === b.lines[i]!.id && l.after.start === b.lines[i]!.after.start && l.after.end === b.lines[i]!.after.end)
+    ? a.lines.length === b.lines.length && a.lines.every((l, i) => l.id === b.lines[i]!.id && l.after.start === b.lines[i]!.after.start && l.after.end === b.lines[i]!.after.end && sameHalves(l.halves?.after, b.lines[i]!.halves?.after))
     : !a.ok && !b.ok && a.why === b.why;

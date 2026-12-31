@@ -59,7 +59,7 @@ describe('effet des demandes de changement imprimé', () => {
   it('zéro n’a pas de signe ; une hausse et une baisse ont le leur', () => {
     const effet = (approved: number, pending: number): AxisEffect => ({ approved, pending, unrated: 0 }) as AxisEffect;
     const effect = { cost: effet(0, 1200), delay: effet(-3, 3) } as unknown as ChangeEffect;
-    const [table] = changesTables({ def: simpleMethod, rows: [], follow: new Map(), effect, envelope: null, currency: '€', today: '2027-01-04' });
+    const [table] = changesTables({ def: simpleMethod, rows: [], follow: new Map(), effect, envelope: null, currency: '€', today: '2027-01-04' }).tables;
     const net = (rows: readonly (readonly string[])[]) => rows.map((r) => r.map((c) => c.replace(/\s/g, ' ')));
     expect(net(table!.rows)[0]!.slice(1, 4)).toEqual([expect.stringMatching(/^0/), expect.stringMatching(/^\+1 200/), expect.stringMatching(/^\+1 200/)]);
     expect(net(table!.rows)[1]!.slice(1, 4)).toEqual(['−3 j', '+3 j', '0 j']);

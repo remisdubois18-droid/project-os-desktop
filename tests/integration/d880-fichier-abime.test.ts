@@ -109,10 +109,12 @@ describe('D-880 : un fichier abîmé ne devient pas la version en cours', () => 
 
   it('un fichier qui se lit de nouveau n’est jamais remplacé par « Rétablir »', async () => {
     const { d } = await abime();
-    writeFileSync(d.workingPath!, docx('Arrivé en entier'));
+    // Fabriqué une seule fois : le fichier porte son heure de fabrication.
+    const entier = docx('Arrivé en entier');
+    writeFileSync(d.workingPath!, entier);
     await expect(resume(d, 1)).rejects.toMatchObject({ code: 'CONFLICT' });
     expect(await versions(d)).toHaveLength(1);
-    expect(working(d)).toEqual(docx('Arrivé en entier'));
+    expect(working(d)).toEqual(entier);
   });
 
   it('ses valeurs ne se reprennent pas tant qu’il n’est pas rétabli', async () => {

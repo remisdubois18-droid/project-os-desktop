@@ -16,7 +16,7 @@ import { journalPlace, type JournalPlace } from './journal-lines';
 import { ELEMENT_RUBRICS, rubricOfTraits } from './rubrics';
 import { isErased } from './marks';
 import { hasSoundValues } from './values';
-import { ACTING_TABLES, ADMIN_TABLE_RULES, FIXED_COLUMNS, PLAIN_COLUMNS, PROJECT_TABLE_RULES, TEAM_TABLE_RULES, type ProjectTableRule, type RowPlace, readersWrite, writtenWith } from './tables';
+import { ACTING_TABLES, ADMIN_TABLE_RULES, FIXED_COLUMNS, PLAIN_COLUMNS, PROJECT_TABLE_RULES, TEAM_TABLE_RULES, type ProjectTableRule, type RowPlace, hasOwnId, readersWrite, writtenWith } from './tables';
 
 /** Origine d'une proposition tirée d'une réunion (`proposals.source_kind`) : la rubrique Réunions suffit pour la créer ou y répondre. */
 const FROM_MEETING = 'meeting';
@@ -71,6 +71,8 @@ export interface MethodFacts {
 export interface RightsFacts {
   /** Une ligne de cette clé a existé, même retirée ou supprimée définitivement depuis. */
   known(table: string, key: RowKey): boolean;
+  /** L'équipe n'a retenu aucune création de cette ligne. */
+  onlyRefused(table: string, key: RowKey): boolean;
   /** Identifiant fait par l'ordinateur de l'auteur, ou lot de celui qui a partagé le projet avec ce qu'il contenait déjà. */
   made(id: string): boolean;
   /** Identifiant fait par l'ordinateur d'un autre membre, que l'auteur connaissait. */
@@ -321,14 +323,17 @@ class ProjectJudge {
     // Le nom affiché se fixe à la création.
     if (row.kind === 'update' && rule.signer && row.cells.some((c) => c.column === rule.signer)) return unexpected;
     if (row.kind === 'insert') {
-      if (!this.right.owner && !this.facts.known(row.table, row.key) && !this.isMade(row, rule)) return unexpected;
+      // Depuis l'édition 3 des règles (D-1206), l'identifiant se contrôle à chaque création, tant que l'équipe n'en a retenu aucune.
+      const isFirst = !this.facts.known(row.table, row.key) || (this.author.edition >= 3 && this.facts.onlyRefused(row.table, row.key));
+      if (!this.right.owner && isFirst && !this.isMade(row, rule)) return unexpected;
       // La clé écrite deux fois doit dire la même chose, et une ligne déjà connue ne change pas de naissance.
       for (const [i, column] of rule.key.entries()) {
         const cell = valueOf(row, column);
         // Vidée : la ligne a été supprimée définitivement depuis.
         if (cell !== undefined && cell !== null && cell !== row.key[i]) return unexpected;
       }
-      for (const column of fixed) {
+      const wasBorn = this.wasBorn(row, rule);
+      for (const column of wasBorn ? fixed : []) {
         const known = this.facts.value(row.table, row.key, column);
         if (known !== null && known !== (valueOf(row, column) ?? null)) return unexpected;
       }
@@ -336,7 +341,7 @@ class ProjectJudge {
       if (cited) return cited;
       // Recréer une ligne connue la changerait sans passer par sa règle (sortir de la corbeille, réécrire une ligne figée). Seul un nouveau
       // partage du projet le fait.
-      if (!this.right.owner && (rule.once || rule.hides || rule.frozen || rule.addAnywhere) && this.facts.known(row.table, row.key)) return unexpected;
+      if (!this.right.owner && (rule.once || rule.hides || rule.frozen || rule.addAnywhere) && wasBorn) return unexpected;
     }
     if (row.kind === 'update' && !this.right.owner) {
       // Changer une ligne retirée la ferait revenir : aucun écran ne le permet. Une ligne dont la création a été refusée ne se montre pas, elle
@@ -369,9 +374,14 @@ class ProjectJudge {
     return project === this.scope.id ? null : unexpected;
   }
 
+  /** Déjà créée. */
+  private wasBorn(row: TeamRow, rule: ProjectTableRule): boolean {
+    return this.facts.known(row.table, row.key) && !(rule.retried && this.facts.onlyRefused(row.table, row.key));
+  }
+
   /** Une ligne que l'auteur dit nouvelle a un identifiant de son ordinateur : sinon il recréerait, à sa façon, celle d'un autre. */
   private isMade(row: TeamRow, rule: ProjectTableRule): boolean {
-    if (rule.key.length !== 1 || (rule.key[0] !== 'id' && rule.key[0] !== 'series') || rule.derived === true) return true;
+    if (!hasOwnId(row.table) || rule.derived === true) return true;
     const id = String(row.key[0]);
     if (this.facts.made(id)) return true;
     if (!rule.derived) return false;
@@ -380,13 +390,15 @@ class ProjectJudge {
     return from.includes(null) || (from.every((v) => typeof v === 'string') && rule.derived.id(...(from as string[])) === id);
   }
 
-  /** Les lignes citées à la création sont du même projet. Dans la portée des temps, l'élément n'est pas forcément connu : l'application le contrôle. */
+  /** Les lignes citées à la création sont du même projet, et disent la même chose que la nôtre. Dans la portée des temps, l'élément n'est pas forcément connu : l'application le contrôle. */
   private cited(row: TeamRow, rule: ProjectTableRule): Refusal | null {
     for (const [column, table] of Object.entries(rule.parents ?? {})) {
       const parent = this.lot.birth(row.table, rule.key, row.key, column);
       if (parent === null) continue;
       const project = this.lot.projectOf(table, [parent]);
       if (project !== this.scope.id) return { code: project === null ? 'unknown' : 'unexpected', table: row.table };
+      const same = rule.repeats?.[column];
+      if (same && this.lot.birth(table, PROJECT_TABLE_RULES[table]!.key, [parent], same) !== this.lot.birth(row.table, rule.key, row.key, same)) return { code: 'unexpected', table: row.table };
     }
     return null;
   }
@@ -532,7 +544,7 @@ class ProjectJudge {
     // Une avance par statut met à la corbeille la carte suivante quand on l'annule.
     if (row.table === 'items' && this.dueWithdrawn.has(String(row.key[0]))) return 'edit';
     // Remettre ce qui a été supprimé, c'est le faire revenir.
-    if (row.kind === 'insert' && rule.remove === 'delete' && this.facts.known(row.table, row.key)) return 'delete';
+    if (row.kind === 'insert' && rule.remove === 'delete' && this.wasBorn(row, rule)) return 'delete';
     return row.kind === 'update' && row.cells.some((c) => rule.hides?.includes(c.column)) ? 'delete' : 'edit';
   }
 

@@ -2,10 +2,12 @@
  * Lectures IMAP ajoutées par D-588 : dossiers, pièces jointes d'un message, réponses d'invités. Toujours en lecture seule :
  * `EXAMINE` et `BODY.PEEK` ; rien n'est marqué lu, déplacé ni supprimé. Politique de liaison et bornes : `mail-wire.ts`.
  */
-import type { ImapFlow } from 'imapflow';
+import type { ImapFlow, SearchObject } from 'imapflow';
 import type { ReplyMail } from '../../../../core/connectors/mail/invited';
+import { MAIL_NEWS_MAX } from '../../../../core/connectors/health-words';
 import { receivedParts, RECEIVED_FILE_MAX_BYTES, tooBigReceived, type PartNode, type ReceivedPart } from '../../../../core/connectors/mail/received';
 import { PosError } from '../../../../core/contracts/errors';
+import { readReceived, type DroppedMail } from '../../../../core/documents/dropped';
 import { checkReceived, decodeBytes, decodeTransfer, imapInputProblem, imapSession, MAIL_TIMEOUT_MS, receivedHeaders, type MailAuth, type MailServer } from '../mail-wire';
 
 type Step = (what: string) => void;
@@ -60,10 +62,55 @@ async function partsOf(c: ImapFlow, step: Step, ref: MessageRef): Promise<Receiv
   return receivedParts(m.bodyStructure as PartNode | undefined);
 }
 
+/** Messages non lus arrivés après `after`, et le dernier numéro donné par la boîte. */
+export interface MailNews {
+  uidValidity: string;
+  last: number;
+  /** Du plus ancien au plus récent, `MAIL_NEWS_MAX` au plus. */
+  uids: number[];
+}
+
+/**
+ * Nouveaux messages d'une boîte surveillée (D-1399) : `EXAMINE` et `UID SEARCH` seulement, aucun message n'est lu. `known` dit d'après
+ * l'identité de la boîte (`UIDVALIDITY`) le dernier numéro déjà vu ; `null` : rien à chercher, ce relevé sert de départ.
+ */
+export async function imapNews(s: MailServer, auth: MailAuth, mailbox: string, known: (uidValidity: string) => number | null): Promise<MailNews> {
+  imapInputProblem(s, auth, mailbox);
+  return imapSession(s, auth, async (c, step) => {
+    step(`Ouverture de la boîte « ${mailbox} »`);
+    const box = await c.mailboxOpen(mailbox, { readOnly: true });
+    step('Recherche des nouveaux messages');
+    const search = async (query: SearchObject) => ((await c.search(query, { uid: true })) || []).filter((n) => Number.isInteger(n) && n > 0).sort((a, b) => a - b);
+    // Annoncé par tout serveur récent ; sinon, le plus grand numéro présent.
+    const last = Number.isSafeInteger(box.uidNext) && box.uidNext > 0 ? box.uidNext - 1 : ((await search({ all: true })).at(-1) ?? 0);
+    const uidValidity = String(box.uidValidity ?? '0');
+    const after = known(uidValidity);
+    if (after === null || after >= last) return { uidValidity, last, uids: [] };
+    // `N:*` rend toujours le dernier message, même plus ancien que N.
+    const uids = (await search({ uid: `${after + 1}:*`, seen: false, deleted: false })).filter((n) => n > after);
+    return { uidValidity, last, uids: uids.slice(-MAIL_NEWS_MAX) };
+  });
+}
+
 /** Pièces d'un message, d'après sa structure : aucun contenu n'est téléchargé. */
 export async function imapParts(s: MailServer, auth: MailAuth, ref: MessageRef): Promise<ReceivedPart[]> {
   imapInputProblem(s, auth, ref.mailbox);
   return imapSession(s, auth, (c, step) => partsOf(c, step, ref));
+}
+
+/** Début du message téléchargé pour son texte (D-1398) : il y précède presque toujours les pièces. */
+const TEXT_MAX_BYTES = 512 * 1024;
+
+/** Texte d'un message, avec son expéditeur, sa date et son objet ; `null` : ce texte n'est pas dans le début lu, ou ne se lit pas. */
+export async function imapText(s: MailServer, auth: MailAuth, ref: MessageRef): Promise<DroppedMail | null> {
+  imapInputProblem(s, auth, ref.mailbox);
+  return imapSession(s, auth, async (c, step) => {
+    await openAt(c, step, ref.mailbox, ref.uidValidity);
+    step('Lecture du texte du message');
+    const m = await c.fetchOne(String(ref.uid), { uid: true, source: { start: 0, maxLength: TEXT_MAX_BYTES } }, { uid: true });
+    if (!m) throw new PosError('NOT_FOUND', GONE);
+    return m.source ? readReceived(m.source, m.source.length >= TEXT_MAX_BYTES) : null;
+  });
 }
 
 /** Octets d'une pièce, lus par morceaux et bornés. La structure est relue : le nom et le type ne viennent jamais de l'écran. */

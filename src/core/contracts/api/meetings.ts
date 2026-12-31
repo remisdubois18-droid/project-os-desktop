@@ -116,6 +116,8 @@ export interface MeetingRepeat {
   until?: string | undefined;
   /** Absent : `keep`. */
   offDays?: RepeatOffDays | undefined;
+  /** D-1407 : le numéro écrit dans le titre avance d'une réunion à l'autre (« n°1 », « n°2 »). Absent : même titre partout. */
+  numbered?: true | undefined;
 }
 
 /** D-566 : une réunion d'une série, telle que les autres la citent. */
@@ -207,6 +209,8 @@ export interface Attachment {
   addedBy: string;
   /** État du fichier sur ce poste, relevé à chaque lecture. */
   file: AttachmentFile;
+  /** D-1430 : photo ajoutée à l'instant, dont le lieu de la prise de vue a été retiré. Absent sinon. */
+  placeRemoved?: true;
 }
 
 export const ALERT_KINDS = ['duplicate_item', 'duplicate_proposal', 'already_decided'] as const;
@@ -603,6 +607,9 @@ export interface MinutesSourceRecording {
   hasTimings: boolean;
 }
 
+/** Nombre d'enregistrements réunis au plus dans un compte rendu (D-1409). */
+export const JOINED_RECORDINGS_MAX = 20;
+
 /**
  * Ce qui sert à préparer le compte rendu d'une réunion (lecture).
  * `effect` : caractères repris par point (ordre du jour) et non classés, pour l'enregistrement retenu et le mode « texte parlé ».
@@ -618,6 +625,8 @@ export interface MinutesSourceInfo {
   isDefault: boolean;
   recordings: MinutesSourceRecording[];
   selectedRecordingId: string | null;
+  /** Enregistrements réunis dans le compte rendu, dans leur ordre (D-1409) ; absent : un seul, le retenu. */
+  joinedRecordingIds?: string[];
   /**
    * Repères de point de l'enregistrement retenu. Mandat D-288, r2-seance (RD-2c), ajout : `origin` vaut `session` pour un
    * repère posé par la séance (journal de la console) ; absent ou `manual` : repère posé à la main (jamais remplacé).
@@ -683,7 +692,7 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format
 const agendaDuration = z.number().int().min(1).max(AGENDA_DURATION_MAX);
 /** D-566 : répétition ; un nombre de réunions ou une dernière date (au moins l'un des deux). */
 const repeatSchema = z
-  .strictObject({ unit: z.enum(REPEAT_UNITS), interval: z.number().int().min(1).max(12), count: z.number().int().min(2).max(60).optional(), until: isoDate.optional(), offDays: z.enum(REPEAT_OFF_DAYS).optional() })
+  .strictObject({ unit: z.enum(REPEAT_UNITS), interval: z.number().int().min(1).max(12), count: z.number().int().min(2).max(60).optional(), until: isoDate.optional(), offDays: z.enum(REPEAT_OFF_DAYS).optional(), numbered: z.literal(true).optional() })
   .refine((r) => r.count !== undefined || r.until !== undefined, 'Donnez un nombre de réunions ou une dernière date.');
 
 /** Copies de réunion déjà reçues par ce poste au temps de la synchronisation : liste, filtrable par dates, et lecture d'une copie. */
@@ -803,7 +812,10 @@ export const meetingsParams = {
   /** D-566 : reporte sur les réunions suivantes de la série, pas encore tenues, ce que porte celle-ci. */
   'meetings.updateFollowing': z.strictObject({
     meetingId: idSchema,
+    /** Une suivante qui a son propre numéro dans le titre le garde. */
     title: z.literal(true).optional(),
+    /** D-1407 : avec `title`, le numéro écrit dans le titre reprend à la suite de celui de cette réunion. */
+    numbered: z.literal(true).optional(),
     hours: z.literal(true).optional(),
     access: z.literal(true).optional(),
     participants: z.literal(true).optional(),
@@ -849,6 +861,8 @@ export const meetingsParams = {
     sourcePath: z.string().min(1).max(4096).optional(),
     fileRef: fileRefSchema.optional(),
     projectId: idSchema.optional(),
+    /** D-1430 : jointe octet pour octet, photo comprise (version d'un document, dont l'empreinte est comparée ensuite). */
+    asIs: z.literal(true).optional(),
   }),
   /** `unwanted` : pièce jointe à l'instant par l'application et refusée ; elle ne passe pas par la corbeille (D-1031). */
   'meetings.removeAttachment': z.strictObject({ id: idSchema, unwanted: z.literal(true).optional() }),
@@ -899,7 +913,7 @@ export const meetingsParams = {
    * Choix du compte rendu (C1, propre au poste, espace individuel seulement). `recordingId` : enregistrement retenu (texte
    * parlé) ; `asDefault` : « pour mes prochaines réunions » (refusé pour `ia`). Ne régénère rien.
    */
-  'meetings.setMinutesMode': z.strictObject({ meetingId: idSchema, mode: z.enum(MINUTES_MODES), recordingId: idSchema.optional(), asDefault: z.boolean().optional() }),
+  'meetings.setMinutesMode': z.strictObject({ meetingId: idSchema, mode: z.enum(MINUTES_MODES), recordingId: idSchema.optional(), joined: z.array(idSchema).max(JOINED_RECORDINGS_MAX).optional(), asDefault: z.boolean().optional() }),
   /** Début d'un point de l'ordre du jour dans un enregistrement (ms) ; `null` retire le repère. */
   'meetings.setSpokenMark': z.strictObject({ meetingId: idSchema, agendaId: idSchema, recordingId: idSchema, startMs: z.number().int().min(0).max(360_000_000).nullable() }),
   /** Ce qui sert à préparer le compte rendu : mode, enregistrements, repères, effet du classement. */
@@ -957,7 +971,7 @@ export const meetingsParams = {
    *
    * **Contrat v3 (CR-MODELE, D-282, CH-312)** — modèle de l'organisation, à côté des exports « sans modèle » (C-a) :
    * - sans `templateId` : `html` (défaut) ou `docx`, à l'identique d'avant (SCR-A5, SCR-A6, courriels BAO-9 et CONN-M365-2) ;
-   *   `odt` et `pdf` sont refusés sans modèle (D-259 : pas de PDF simple) ;
+   *   `pdf` est imprimé par l'application (D-1405) ; `odt` est refusé sans modèle ;
    * - avec `templateId` : `format` obligatoire, jamais `html` ; il doit être l'un de ceux que donne le format du modèle
    *   (`MINUTES_TEMPLATE_OUTPUTS` de `documents.ts` : modèle `docx` → `docx` ou `pdf`, modèle `odt` → `odt` ou `pdf`), sinon
    *   `VALIDATION` au module. Le modèle doit être un modèle de compte rendu (marque déduite de ses correspondances, C-d) avec
@@ -980,15 +994,15 @@ export const meetingsParams = {
       version: z.number().int().min(1),
       /** Le compte rendu que la personne a choisi : refus si ce numéro en désigne maintenant un autre (D-538). */
       minutesId: idSchema.optional(),
-      /** Format du fichier : `html` par défaut, `docx` (Word, SCR-A6 ; nom `CR-<référence>-v<n>.docx`) ; `odt`, `pdf` avec un modèle seulement. */
+      /** Format du fichier : `html` par défaut, `docx` (Word, SCR-A6 ; nom `CR-<référence>-v<n>.docx`), `pdf` (D-1405) ; `odt` avec un modèle seulement. */
       format: z.enum(MINUTES_EXPORT_FORMATS).optional(),
       /** Modèle de compte rendu de l'organisation (contrat v3) ; absent : export simple, inchangé. */
       templateId: idSchema.optional(),
       targetPath: z.string().min(1).max(4096).optional(),
       overwrite: z.boolean().optional(),
     })
-    .refine((p) => p.templateId !== undefined || (p.format !== 'odt' && p.format !== 'pdf'), {
-      message: 'Les formats ODT et PDF passent par un modèle de compte rendu : choisissez un modèle, ou exportez en Word ou en page web.',
+    .refine((p) => p.templateId !== undefined || p.format !== 'odt', {
+      message: 'Le format ODT passe par un modèle de compte rendu : choisissez un modèle, ou exportez en Word, en PDF ou en page web.',
       path: ['format'],
     })
     .refine((p) => p.templateId === undefined || (p.format !== undefined && p.format !== 'html'), {

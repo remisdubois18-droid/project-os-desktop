@@ -12,6 +12,8 @@ import type { Problem } from '../../src/core/studio/issue-text';
 import mainSource from '../../src/main/main.ts?raw';
 import { MethodDefinitionSchema } from '../../src/core/contracts/method';
 import preloadSource from '../../src/preload/preload.ts?raw';
+import besideSource from '../../src/preload/preload-beside.ts?raw';
+import bridgeSource from '../../src/preload/bridge.ts?raw';
 import draftEditorSource from '../../src/renderer/features/studio/DraftEditor.tsx?raw';
 import { withoutTags } from '../helpers/texte-html';
 
@@ -122,6 +124,13 @@ describe('fenêtre de publication (ARB-I-11)', () => {
   });
 });
 
+/** Noms que le préchargement donne à l'écran, dans leur ordre. */
+const exposed = (src: string): string[] => {
+  const names = [...src.matchAll(/exposeInMainWorld\('(\w+)', /g)].map((m) => m[1]!);
+  expect(names, 'chaque nom est écrit en clair').toHaveLength((src.match(/exposeInMainWorld/g) ?? []).length);
+  return names;
+};
+
 describe('garde de fermeture : rien d’autre qu’une notification et une réponse', () => {
   const CHANNEL_REQUEST = 'pos:window-close-request';
   const CHANNEL_ANSWER = 'pos:window-close-answer';
@@ -149,10 +158,38 @@ describe('garde de fermeture : rien d’autre qu’une notification et une répo
     expect(preloadSource).toMatch(/ipcRenderer\.on\(FLUSH_REQUEST_CHANNEL, \(\) =>/);
     expect(preloadSource).toMatch(/exposeInMainWorld\('projectOsClose'/);
     expect(preloadSource).toMatch(/exposeInMainWorld\('projectOsLock'/);
-    expect(preloadSource.match(/exposeInMainWorld\(/g)?.length).toBe(5);
+    expect(exposed(preloadSource)).toEqual(['projectOs', 'projectOsLock', 'projectOsClose', 'projectOsLaunch', 'projectOsQuickAdd', 'projectOsBeside']);
     // L'objet d'événement d'Electron n'est jamais transmis à l'écran.
     expect(preloadSource).toMatch(/ipcRenderer\.on\(CLOSE_REQUEST_CHANNEL, \(\) =>/);
     expect(preloadSource).toMatch(/send\(CLOSE_ANSWER_CHANNEL, close === true\)/);
+  });
+  it('la fenêtre « à côté » (D-1393) n’a que son pont, son projet et un envoi', () => {
+    expect(exposed(besideSource)).toEqual(['projectOs', 'projectOsBesideView']);
+    // Son propre canal d'appel, jamais celui de la fenêtre principale.
+    expect(besideSource).toMatch(/exposeInMainWorld\('projectOs', bridgeOver\('pos:beside-invoke'\)\)/);
+    expect(besideSource).not.toMatch(/IPC_INVOKE_CHANNEL|ipcRenderer\.invoke\(/);
+    expect(preloadSource).toMatch(/exposeInMainWorld\('projectOs', bridgeOver\(IPC_INVOKE_CHANNEL\)\)/);
+    // Un envoi : ouvrir un projet dans la fenêtre principale ; une écoute : le projet à montrer.
+    expect(besideSource.match(/ipcRenderer\.send\(/g)?.length).toBe(1);
+    expect(besideSource).toMatch(/ipcRenderer\.send\(TO_MAIN_CHANNEL, /);
+    expect(besideSource.match(/ipcRenderer\.on\(/g)?.length).toBe(1);
+    expect(besideSource).toMatch(/ipcRenderer\.on\(SHOW_CHANNEL, /);
+  });
+  it('le pont commun n’expose rien de lui-même : un appel, une écoute, aucun envoi', () => {
+    expect(exposed(bridgeSource)).toEqual([]);
+    expect(bridgeSource.match(/ipcRenderer\.\w+\(/g)).toEqual(['ipcRenderer.on(', 'ipcRenderer.invoke(']);
+    expect(bridgeSource).toMatch(/ipcRenderer\.on\(IPC_EVENT_CHANNEL, /);
+    expect(bridgeSource).toMatch(/ipcRenderer\.invoke\(channel, /);
+  });
+  it('aucun préchargement ne transmet l’objet d’événement d’Electron, ni `ipcRenderer` lui-même', () => {
+    for (const src of [preloadSource, besideSource, bridgeSource]) {
+      const listened = [...src.matchAll(/ipcRenderer\.on\(\w+, \(([^)]*)\) =>/g)].map((m) => m[1]!);
+      expect(listened).toHaveLength(src.match(/ipcRenderer\.on\(/g)!.length);
+      const received = listened.filter((params) => params !== '');
+      expect(received.filter((params) => !params.startsWith('_event, '))).toEqual([]);
+      expect(src.match(/_event/g) ?? [], 'nommé, jamais employé').toHaveLength(received.length);
+      expect(src.replace(/ipcRenderer\.(?:on|send|invoke)\(/g, '').match(/ipcRenderer/g)).toHaveLength(1);
+    }
   });
   it('la croix et « Fichier > Quitter » passent par la garde ; un arrêt de l’application (app.quit) ferme sans question', () => {
     // EP-14 : « Quitter » passe par `requestQuit`, qui ferme vraiment la fenêtre (garde comprise) au lieu de la cacher ; sans fenêtre, l'application s'arrête.

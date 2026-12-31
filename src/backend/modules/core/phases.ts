@@ -6,6 +6,7 @@ import { PosError } from '../../../core/contracts/errors';
 import type {
   CheckResult,
   ClosureOverview,
+  FieldValues,
   LeftBehindDecision,
   Item,
   MilestoneApprovalView,
@@ -52,6 +53,7 @@ import {
   type RuleVersionChange,
   type UnevaluableRule,
 } from '../../../core/domain/obligations';
+import { sheetDate } from '../../../core/domain/project-target';
 import { evaluateMilestone, evaluatePoint, missingRequiredPoints, phaseMilestoneLabel, pointState, suggestMilestoneDates, type CheckContext } from '../../../core/domain/phases';
 import { autoElements, type AutoElement } from '../../../core/domain/auto-create';
 import type { StepCounting } from '../../../core/domain/step-durations';
@@ -234,6 +236,25 @@ export class PhaseService {
       );
     });
     if (def.phases[0]) this.s.db.run('UPDATE projects SET current_phase = ? WHERE id = ?', def.phases[0].key, projectId);
+  }
+
+  /**
+   * Étapes dont la fin reprend une date de la fiche (D-1376) : posée à la création (`before` absent), puis à chaque changement de cette date. Une date
+   * choisie à la main pour le jalon, ou une étape déjà passée, ne bouge pas ; un jalon sans date se remplit.
+   */
+  followSheet(projectId: string, before: FieldValues | null): void {
+    const project = this.s.projects.get(projectId);
+    const following = this.s.projects.methodOf(project).phases.filter((p) => p.endField);
+    if (following.length === 0) return;
+    const rows = new Map(this.rows(projectId).map((r) => [r.phase_key, r]));
+    for (const { key, endField } of following) {
+      const next = sheetDate(endField, project.fields);
+      const row = rows.get(key);
+      const planned = row?.planned_end ?? null;
+      const was = before && sheetDate(endField, before);
+      if (row?.status === 'passed' || next === was || next === planned || (planned !== null && planned !== was)) continue;
+      this.plan({ projectId, phaseKey: key, plannedEnd: next, previousPlannedEnd: planned });
+    }
   }
 
   /**

@@ -1,0 +1,10 @@
+@layer ecrans {
+/* « Toutes les fonctions » (D-1415). */
+.functions-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 var(--space-4); max-width: 760px; }
+.help-fonctions > details { border-top: 1px solid var(--line); }
+.help-fonctions > details > summary { padding: 6px 0; font-weight: var(--weight-strong); }
+.help-fonctions > details > summary > .muted { font-weight: var(--weight-normal); }
+.functions-list { list-style: none; margin: var(--space-2) 0 var(--space-3); padding: 0; columns: 2 320px; column-gap: var(--space-5); }
+.functions-list > li { break-inside: avoid; padding: 4px 0; }
+.functions-list .link-button { min-height: 24px; text-align: left; white-space: normal; }
+}

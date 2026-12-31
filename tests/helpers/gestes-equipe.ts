@@ -56,6 +56,8 @@ export const GESTES_DU_PROJET: Gestes = [
   [2, 'colonne', (p, h, projet) => appel(p, 'board.createColumn', { projectId: projet, viewKey: 'kanban', label: `Colonne ${h.nombre(50)}`, rank: 'M' })],
   [4, 'placer', (p, h, projet) => appel(p, 'board.placeCard', { itemId: fiche(p, h, projet).id, viewKey: 'kanban', columnId: un<{ id: string }>(p, h, 'SELECT id FROM board_columns WHERE project_id = ? ORDER BY id', projet).id })],
   [2, 'renommer le projet', (p, h, projet) => appel(p, 'projects.update', { id: projet, rev: p.s.projects.get(projet).rev, name: `Projet ${h.nombre(100)}` })],
+  [4, 'répondre', (p, h, projet) => { const c = un<{ id: string; item_id: string }>(p, h, 'SELECT id, item_id FROM card_comments WHERE project_id = ? ORDER BY id', projet); return appel(p, 'comment.add', { itemId: c.item_id, text: `Réponse ${h.nombre(1000)}`, replyTo: c.id }); }],
+  [4, 'régler ou rouvrir un fil', (p, h, projet) => appel(p, 'comment.settle', { id: un<{ id: string }>(p, h, 'SELECT id FROM card_comments WHERE project_id = ? ORDER BY id', projet).id, settled: h.nombre(3) !== 0 })],
 ];
 
 /** D-539 : temps, visas et affectations, mêlés aux gestes d'au-dessus (éléments effacés pour de bon, projets renommés) dans une autre portée. */

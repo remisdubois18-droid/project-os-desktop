@@ -227,7 +227,7 @@ export const hasNext = (model: DiagramModel, node: DiagramNode, side: NextSide):
  */
 export function addNext(model: DiagramModel, fromId: string, where: NextSide | { x: number; y: number }, label: string, shape: DiagramShape = 'step'): OpResult {
   const from = model.nodes.find((n) => n.id === fromId);
-  if (!from) return refuse('Nœud introuvable.');
+  if (!from) return refuse('Forme introuvable.');
   const box = nodeBox(model, from);
   const size = sizeOf(model, shape);
   const spot =
@@ -240,7 +240,7 @@ export function addNext(model: DiagramModel, fromId: string, where: NextSide | {
   if (model.kind === 'procedure') {
     // Deux couloirs se chevauchent quand une étape a été glissée loin : la suite reste chez le même acteur tant qu'elle est dans sa bande.
     const middle = spot.y + size.h / 2;
-    const own = laneBands(model).find((b) => b.id === from.lane);
+    const own = laneBands(model).find((b) => b.id === from.lane && box.y >= b.y && box.y + box.h <= b.y + b.h);
     const stays = own !== undefined && typeof where !== 'object' && (where === 'right' || (middle >= own.y && middle <= own.y + own.h));
     const lane = stays ? from.lane : (laneAt(model, middle) ?? (typeof where === 'object' ? undefined : from.lane));
     return finish({ ...model, nodes: [...model.nodes, { ...base, shape, ...(lane !== undefined ? { lane } : {}) }], edges: [...model.edges, newLink(model, fromId, id)] }, id, said);

@@ -10,6 +10,8 @@ export interface DayLine {
   id: string;
   title: string;
   minutes: number | null;
+  /** Heure choisie (D-1391), « 14:00 ». */
+  start: string | null;
   dueOn: string | null;
   done: boolean;
   /** Jour pour lequel la ligne était prévue ; `null` : arrivée d'elle-même, à son échéance. */
@@ -22,9 +24,9 @@ const ofEntry = (e: DayEntry, tasks: ReadonlyMap<string, OwnTask>): DayLine | nu
   const own = e.kind === 'own' ? (tasks.get(e.id) ?? null) : null;
   const from = e.item ?? own;
   if (!from) return null;
-  return { kind: e.kind, id: e.id, title: from.title, minutes: e.minutes, dueOn: from.dueOn, done: e.item ? e.item.closed : own!.doneAt !== null, day: e.day, item: e.item ?? null, own };
+  return { kind: e.kind, id: e.id, title: from.title, minutes: e.minutes, start: e.start, dueOn: from.dueOn, done: e.item ? e.item.closed : own!.doneAt !== null, day: e.day, item: e.item ?? null, own };
 };
-const ofTask = (t: OwnTask): DayLine => ({ kind: 'own', id: t.id, title: t.title, minutes: t.minutes, dueOn: t.dueOn, done: t.doneAt !== null, day: null, item: null, own: t });
+const ofTask = (t: OwnTask): DayLine => ({ kind: 'own', id: t.id, title: t.title, minutes: t.minutes, start: t.start, dueOn: t.dueOn, done: t.doneAt !== null, day: null, item: null, own: t });
 
 export interface DayView {
   /** Le plan d'aujourd'hui : prévu ce jour, resté des jours passés, et tâches personnelles arrivées à échéance. */

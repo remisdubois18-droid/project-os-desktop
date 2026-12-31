@@ -86,6 +86,7 @@ export function RequestDialog({
         wide
         footer={
           <>
+            <Button onClick={close}>Fermer</Button>
             {editable && <Button onClick={() => setEditing(true)}>Modifier</Button>}
             {r.status === 'new' && (
               <Button disabled={busy} onClick={() => void run(async () => setFresh(await call('portfolio.startQualification', { id: r.id, rev: r.rev })))}>
@@ -97,17 +98,19 @@ export function RequestDialog({
                 Reprendre en qualification
               </Button>
             )}
-            {r.status === 'accepted' && (
+            {r.status === 'accepted' ? (
               <Button variant="primary" onClick={() => setConverting(true)}>
                 Créer le projet
               </Button>
+            ) : (
+              r.status === 'converted' &&
+              r.projectId &&
+              r.projectHere && (
+                <Button variant="primary" onClick={() => openProject(r.projectId!, 'cockpit')}>
+                  Ouvrir le projet
+                </Button>
+              )
             )}
-            {r.status === 'converted' && r.projectId && r.projectHere && (
-              <Button variant="primary" onClick={() => openProject(r.projectId!, 'cockpit')}>
-                Ouvrir le projet
-              </Button>
-            )}
-            <Button onClick={close}>Fermer</Button>
           </>
         }
       >

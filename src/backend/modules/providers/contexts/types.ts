@@ -7,6 +7,7 @@ import type { AskInput } from '../../../../core/contracts/api/providers';
 import type { AskAssistantKind, DataKind } from '../../../../core/providers';
 import type { DataClassKey } from '../../../../core/providers/data-classes';
 import type { MethodDefinition } from '../../../../core/contracts/method';
+import type { BoardMarks } from '../../../../core/domain/work-due';
 import type { AskPersonChoice } from '../../../../core/providers/ask-proposals';
 
 /** Lecture faite pour assembler le contexte, notée sans contenu. */
@@ -78,6 +79,14 @@ export interface AskContext {
 /** Appel imbriqué par le dispatcher. */
 export type ContextCall = (method: string, params: unknown) => Promise<unknown>;
 
+export interface BuildOptions {
+  token?: string;
+  classes?: readonly DataClassKey[];
+  today?: string;
+  without?: ReadonlySet<string>;
+  marksIn?: (projectId: string) => BoardMarks;
+}
+
 /** Constructeur de contexte d'un assistant. */
 export interface ContextBuilder {
   assistant: AskAssistantKind;
@@ -86,7 +95,8 @@ export interface ContextBuilder {
    * `options.classes` (T15) : classes de données cochées par l'administrateur et couvertes par l'accord de la connexion ;
    * absent : aucune (le minimum seul). Un constructeur qui ne lit pas de champs d'éléments l'ignore. `options.today` : jour
    * local du poste (AAAA-MM-JJ), écrit dans la demande des assistants « Projet » et « Tous les projets » (retards, jalons).
-   * `options.without` : projets que « Tous les projets » ne lit pas (interdits aux IA en ligne, D-1010).
+   * `options.without` : projets que « Tous les projets » ne lit pas (interdits aux IA en ligne, D-1010). `options.marksIn` : cartes
+   * d'un projet cochées « Terminé » ou archivées sur le tableau, qui n'attendent plus rien (`isSetAside`).
    */
-  build(input: AskInput, call: ContextCall, options?: { token?: string; classes?: readonly DataClassKey[]; today?: string; without?: ReadonlySet<string> }): Promise<AskContext>;
+  build(input: AskInput, call: ContextCall, options?: BuildOptions): Promise<AskContext>;
 }

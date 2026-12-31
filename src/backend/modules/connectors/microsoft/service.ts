@@ -34,6 +34,7 @@ import type {
   M365MailPreview,
   M365SendTrace,
   M365State,
+  MinutesPieceFormat,
 } from '../../../../core/contracts/api/connectors';
 import type { DocumentDetail } from '../../../../core/contracts/api/documents';
 import type { MeetingDetail, MinutesExport } from '../../../../core/contracts/api/meetings';
@@ -83,7 +84,7 @@ export interface MicrosoftPorts {
   /** Réunion et ses versions publiées (`meetings.get`). */
   meeting(meetingId: string): Promise<MeetingDetail>;
   /** Fichier d'une version publiée du compte rendu, écrit à `targetPath` (`meetings.exportMinutes`). */
-  exportMinutes(p: { meetingId: string; version: number; minutesId?: string | undefined; format: 'docx' | 'html'; targetPath: string }): Promise<MinutesExport>;
+  exportMinutes(p: { meetingId: string; version: number; minutesId?: string | undefined; format: MinutesPieceFormat; targetPath: string }): Promise<MinutesExport>;
   /** D-358 : document du projet et ses versions (`documents.get`), pour un dépôt OneDrive ou SharePoint. */
   document(documentId: string): Promise<DocumentDetail>;
   /**
@@ -93,7 +94,7 @@ export interface MicrosoftPorts {
   browser: OAuthBrowser | null;
 }
 
-const MINUTES_FORMAT_LABELS = { docx: 'document Word', html: 'page web' } as const;
+const MINUTES_FORMAT_LABELS = { docx: 'document Word', pdf: 'document PDF', html: 'page web' } as const;
 
 export interface AccountRow {
   id: string;
@@ -148,7 +149,7 @@ interface MailInput {
   to: string[];
   subject: string;
   body: string;
-  minutes?: { version: number; minutesId?: string | undefined; format: 'docx' | 'html' } | undefined;
+  minutes?: { version: number; minutesId?: string | undefined; format: MinutesPieceFormat } | undefined;
 }
 
 interface InviteInput extends Omit<InvitationInput, 'location'> {

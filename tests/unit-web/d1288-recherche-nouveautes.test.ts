@@ -26,7 +26,7 @@ const project: CurrentProjectNav = {
     { key: 'risques', label: 'Risques et décisions', tabs: [tab('tab:raid', 'RAID'), tab('tab:decisions', 'Registre des décisions')] },
     { key: 'budget', label: 'Budget et achats', tabs: [tab('tab:finance', 'Budget'), tab('tab:procurement', 'Marchés et achats')] },
     { key: 'documents', label: 'Documents', tabs: [tab('tab:documents', 'Documents'), tab('tab:diagrams', 'Schémas'), tab('tab:forms', 'Formulaires'), tab('tab:surveys', 'Sondages')] },
-    { key: 'fiche', label: 'Fiche projet', tabs: [tab('sheet', 'Fiche projet'), tab('tab:flows', 'Automatismes'), tab('tab:trash', 'Éléments supprimés')] },
+    { key: 'fiche', label: 'Fiche projet', tabs: [tab('sheet', 'Fiche projet'), tab('history', 'Historique'), tab('tab:flows', 'Automatismes'), tab('tab:trash', 'Éléments supprimés')] },
   ],
 };
 const entries = [...SHELL_ENTRIES, ...workspaceSections()].map((e) => ({ key: e.key, label: e.label }));
@@ -57,6 +57,9 @@ describe('D-1288 : la recherche connaît les nouveautés', () => {
     ['vue enregistrée', 'Garder une vue enregistrée de la liste'],
     ['projet d’exemple', 'Ouvrir un projet d’exemple'],
     ['emporter ma journée', 'Emporter ma journée sur un téléphone'],
+    ['reprendre ce texte', 'Reprendre un ancien texte'],
+    ['relire les envois', 'Vérifier que deux ordinateurs montrent la même chose'],
+    ['partager avec l’équipe', 'Partager un projet avec l’équipe'],
   ])('« %s » propose « %s » parmi les trois premiers', (words, label) => {
     expect(exact(words).slice(0, 3).map((g) => g.label)).toContain(label);
   });
@@ -77,7 +80,7 @@ describe('D-1288 : la recherche connaît les nouveautés', () => {
    * Garde : un nom écrit entre guillemets dans les nouveautés, depuis la 0.10.9, se trouve par la recherche. Une nouveauté sans geste :
    * ajouter son geste (ou ses mots) dans `gestures.ts`. Ici : boutons communs, valeurs et phrases citées, qui ne sont pas des fonctions à trouver.
    */
-  const NOT_A_FUNCTION = new Set(['Voir … de plus', 'Où garder une copie de cet Espace de travail ?', 'Rétablir', 'au moins une', '@', '+', 'Oui', 'Non', 'Planifier et décider', 'Travaux et aménagement', 'Mes temps de la semaine', 'Changer ce choix…']);
+  const NOT_A_FUNCTION = new Set(['Voir … de plus', 'Où garder une copie de cet Espace de travail ?', 'Rétablir', 'au moins une', '@', '+', 'Oui', 'Non', 'Planifier et décider', 'Travaux et aménagement', 'Mes temps de la semaine', 'Changer ce choix…', 'Abandonner les modifications', '0,5', '4 h', 'Prendre ce total comme montant', 'Par année', 'si erreur', 'Combien d’actions en retard ?', 'sep=;']);
   it('chaque nom cité dans les nouveautés depuis la 0.10.9 se trouve', () => {
     const recent = nouveautes.slice(0, nouveautes.indexOf('\n## 0.10.8'));
     const names = [...new Set([...recent.matchAll(/« ([^»]+) »/g)].map((m) => m[1]!.trim()))];

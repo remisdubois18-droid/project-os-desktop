@@ -14,7 +14,9 @@
  * (`data-rubrique`).
  */
 import { useEffect, useRef, useState } from 'react';
-import { MenuIcon } from '../../../components/icons';
+import { MenuIcon, Sign } from '../../../components/icons';
+import { NewDot } from '../../../components/new-dot';
+import { seeTab, useNewMarks, useNewTabs } from '../../../shell/new-marks';
 import { meaningInLabel } from '../../../../core/ui/lexique';
 import './project-menu.css';
 
@@ -55,6 +57,7 @@ export function ProjectMenu<K extends string>({
   onChange,
   onSpace,
   onAddSpace,
+  favorite,
 }: {
   groups: ProjectMenuGroup<K>[];
   active: K;
@@ -62,7 +65,17 @@ export function ProjectMenu<K extends string>({
   onSpace: (group: ProjectMenuGroup<K>) => void;
   /** D-783 : ouvre « Ajouter une rubrique » ; absent quand la personne ne peut pas changer la méthode du projet. */
   onAddSpace?: (() => void) | undefined;
+  /** Étoile de la rubrique ouverte (D-1417) ; absente quand cette rubrique ne peut pas être un favori. */
+  favorite?: { on: boolean; toggle(): void } | undefined;
 }) {
+  const fresh = useNewTabs(groups);
+  const marks = useNewMarks();
+  useEffect(() => seeTab(groups, active), [groups, active, marks]);
+  const star = favorite && (
+    <button type="button" className="project-menu-star" aria-pressed={favorite.on} aria-label="Rubrique favorite" title={favorite.on ? 'Retirer cette rubrique de vos favoris' : 'Mettre cette rubrique dans vos favoris'} onClick={favorite.toggle}>
+      <Sign kind={favorite.on ? 'starred' : 'star'} />
+    </button>
+  );
   // D-644 : l'espace ouvert qui la liste déjà la montre seul, le lien du bas ferait doublon.
   const [more, setMore] = useState(readMore);
   const toggleMore = (space: string) => {
@@ -111,7 +124,9 @@ export function ProjectMenu<K extends string>({
                 >
                   <MenuIcon entryKey={`projet:${g.key}`} />
                   <span className="nav-label">{g.label}</span>
+                  {(single || !open) && <NewDot of={g.tabs.flatMap((t) => fresh.get(t.key) ?? [])} />}
                 </button>
+                {open && single && star}
                 {open && !single && (
                   <ul className="project-space-tabs" id={`project-space-${g.key}`} aria-label={`Rubriques de « ${g.label} »`}>
                     {visibleTabs(g).map((t) => (
@@ -126,7 +141,9 @@ export function ProjectMenu<K extends string>({
                           onClick={() => onChange(t.key)}
                         >
                           <span className="nav-label">{t.label}</span>
+                          <NewDot of={fresh.get(t.key)} />
                         </button>
+                        {t.key === active && star}
                       </li>
                     ))}
                     {folded.length > 0 && (
@@ -140,6 +157,7 @@ export function ProjectMenu<K extends string>({
                           onClick={() => toggleMore(g.key)}
                         >
                           {more.includes(g.key) ? 'Voir moins' : `Voir ${folded.length} de plus`}
+                          {!more.includes(g.key) && <NewDot of={folded.flatMap((t) => fresh.get(t.key) ?? [])} />}
                         </button>
                       </li>
                     )}

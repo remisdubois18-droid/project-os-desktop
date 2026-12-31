@@ -4,9 +4,9 @@
  *
  * - **Question d'abord**, avec les mots de l'enregistrement : continuer arrête et garde ce qui est enregistré ; refuser laisse tout en place.
  * - **Fermeture sans question possible** (« Quitter » du système, mise à jour) : l'enregistrement est arrêté et gardé avant la fermeture
- *   (`registerBeforeClose`, 3 secondes au plus ; au-delà, l'Espace de travail le montre « interrompu », à garder ou à supprimer).
+ *   (`registerStopOnClose`, 3 secondes au plus ; au-delà, l'Espace de travail le montre « interrompu », à garder ou à supprimer).
  */
-import { registerBeforeClose, registerCover, registerSpaceExit } from '../../components/before-close';
+import { registerCover, registerSpaceExit, registerStopOnClose } from '../../components/before-close';
 import { askConfirm, type ConfirmRequest } from '../../components/confirm-dialog';
 import { handleCloseRequest, presenterRefusesLock, registerClosePresenter, type ClosePresenter } from '../../components/leave-guard';
 import { liveCapture, type LiveCapture } from './live-capture';
@@ -99,7 +99,7 @@ export function guardCaptureExits(capture: LiveCapture = liveCapture): () => voi
     release?.();
     release = null;
   };
-  const off = [capture.subscribe(follow), registerBeforeClose(() => (capture.isOpen() ? capture.finish(true) : undefined)), registerSpaceExit(() => endBeforeExit(capture)), registerCover(() => pauseBeforeCover(capture))];
+  const off = [capture.subscribe(follow), registerStopOnClose(() => (capture.isOpen() ? capture.finish(true) : undefined)), registerSpaceExit(() => endBeforeExit(capture)), registerCover(() => pauseBeforeCover(capture))];
   follow();
   return () => {
     for (const f of off) f();

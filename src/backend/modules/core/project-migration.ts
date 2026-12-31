@@ -157,14 +157,16 @@ export class ProjectMigrationService {
       );
     const mappings = parseJson<{ stateMappings?: StateMappings }>(done?.data ?? null, {}).stateMappings ?? {};
     const out = new Map<string, GivenBack>();
-    const fields = settle(projectSheetFields(left), fieldsGivenBack(projectSheetFields(left), projectSheetFields(now), snap.project.fields, project.fields, project.name, touched.get(project.id)));
-    if (Object.keys(fields).length > 0) out.set('', { fields });
+    const aside: FieldValues = {};
+    const fields = settle(projectSheetFields(left), fieldsGivenBack(projectSheetFields(left), projectSheetFields(now), snap.project.fields, project.fields, project.name, touched.get(project.id), aside));
+    const unfit = Object.keys(aside).length > 0;
+    if (Object.keys(fields).length > 0 || unfit) out.set('', { fields, ...(unfit && { aside }) });
     for (const kept of snap.items) {
       const item = byId.get(kept.id);
       const given = item && itemGivenBack({ left, now, item, kept, mappings, touched: touched.get(kept.id) });
       if (!given) continue;
       const settled = { ...given, fields: settle(findType(left, item.typeKey)?.fields ?? [], given.fields) };
-      if (Object.keys(settled.fields).length > 0 || settled.state !== undefined || settled.phase !== undefined) out.set(kept.id, settled);
+      if (Object.keys(settled.fields).length > 0 || settled.state !== undefined || settled.phase !== undefined || settled.aside) out.set(kept.id, settled);
     }
     return out;
   }
@@ -499,6 +501,11 @@ export class ProjectMigrationService {
         const saved = m.afterProjectMigrate!(this.s, { projectId: project.id, from, to, toVersion: params.toVersion, migrationId, now });
         if (saved !== undefined) snapshot.modules = { ...snapshot.modules, [id]: saved };
       }
+      // Méthode cible à phases : état des phases créé ou complété (phase courante inchangée si elle existe).
+      // Depuis une méthode sans étapes, la première étape entre au moment de la migration (jamais à la création du projet, D-160).
+      this.s.phases.sync(this.s.projects.get(project.id), to, from.phases.length === 0 ? now : undefined);
+      // Une étape qui reprend désormais une date de la fiche (D-1376) la reçoit, si son jalon n'en a pas ; avant l'événement « migré », comme ci-dessus.
+      this.s.phases.followSheet(project.id, null);
       const ev = this.s.record({
         projectId: project.id,
         entityKind: 'project',
@@ -520,9 +527,6 @@ export class ProjectMigrationService {
         },
         correlationId: migrationId,
       });
-      // Méthode cible à phases : état des phases créé ou complété (phase courante inchangée si elle existe).
-      // Depuis une méthode sans étapes, la première étape entre au moment de la migration (jamais à la création du projet, D-160).
-      this.s.phases.sync(this.s.projects.get(project.id), to, from.phases.length === 0 ? now : undefined);
       // R1 : tout était passé et une étape neuve se trouve à la suite ; « À compléter » la rend courante (avancer n'est pas rouvrir).
       if (this.s.projects.get(project.id).currentPhase === null) {
         const first = to.phases.find((p) => plan.leftBehind.some((i) => i.key === `phase:${p.key}` && i.decision === 'complete'));

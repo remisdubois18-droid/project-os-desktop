@@ -10,6 +10,7 @@ import { REPEAT_UNITS, validateRule, type RepeatRule } from '../../domain/automa
 import { isCleanText } from '../../domain/project-file';
 import { MINUTES_MAX, TOO_LONG } from '../../domain/quick-add';
 import { idSchema, noParams, type ModuleApi } from './common';
+import { MEETING_TIME_PATTERN } from './meetings';
 
 export const OWN_TASK_TITLE_MAX = 500;
 /** Une journée planifiée : très au-delà de l'usage, borne contre une entrée fabriquée. */
@@ -26,6 +27,8 @@ export interface OwnTask {
   dueOn: string | null;
   high: boolean;
   minutes: number | null;
+  /** Heure choisie dans la journée (D-1391), « 14:00 », à l'horloge du poste ; `null` : sans heure. */
+  start: string | null;
   /** Répétition (D-1107) : terminer la tâche crée la suivante. Toujours avec une échéance. */
   repeat: RepeatRule | null;
   doneAt: Timestamp | null;
@@ -50,7 +53,16 @@ export interface DayEntry {
   id: string;
   day: string;
   minutes: number | null;
+  /** Heure choisie (D-1391). Elle suit la ligne quand celle-ci change de jour. */
+  start: string | null;
   item?: PlannedItem;
+}
+
+/** Ce que le plan sait d'une ligne : jour, heure et durée prévue. */
+export interface DayPlace {
+  day: string | null;
+  start: string | null;
+  minutes: number | null;
 }
 
 /** Pourquoi le temps d'un minuteur ne s'enregistre plus : son élément est à la corbeille, son projet aussi, ou clôturé ou archivé. */
@@ -86,6 +98,7 @@ export interface MyDay {
 const day = z.string().refine(isIsoDate, 'Date attendue au format AAAA-MM-JJ.');
 const kind = z.enum(['item', 'own']);
 const minutes = z.number().int().min(1, 'La durée est d’au moins une minute.').max(MINUTES_MAX, TOO_LONG);
+const start = z.string().regex(MEETING_TIME_PATTERN, 'Heure attendue au format HH:MM.');
 const title = z.string().trim().min(1, 'Écrivez ce qu’il y a à faire.').max(OWN_TASK_TITLE_MAX, `Un titre a ${OWN_TASK_TITLE_MAX} signes au plus.`);
 /** Une répétition personnelle compte en jours du calendrier : les jours de travail sont ceux d'un projet. */
 const repeat = z
@@ -123,7 +136,7 @@ export type DayPageMeeting = z.infer<typeof pageMeeting>;
 export const mydayParams = {
   'myday.get': noParams,
   /** `day` : jour où la tâche est aussi placée dans le plan. */
-  'myday.addTask': z.strictObject({ title, dueOn: day.nullable(), high: z.boolean(), minutes: minutes.nullable(), day: day.nullable(), repeat: repeat.nullable().optional() }),
+  'myday.addTask': z.strictObject({ title, dueOn: day.nullable(), high: z.boolean(), minutes: minutes.nullable(), day: day.nullable(), start: start.nullable().optional(), repeat: repeat.nullable().optional() }),
   'myday.updateTask': z.strictObject({ id: idSchema, title: title.optional(), dueOn: day.nullable().optional(), high: z.boolean().optional(), repeat: repeat.nullable().optional() }),
   'myday.setTaskDone': z.strictObject({ id: idSchema, done: z.boolean() }),
   'myday.removeTask': z.strictObject({ id: idSchema }),
@@ -133,6 +146,11 @@ export const mydayParams = {
   /** Ordre voulu des lignes données ; les autres lignes ne bougent pas. */
   'myday.order': z.strictObject({ targets: z.array(target).min(1).max(DAY_ENTRIES_MAX) }),
   'myday.setMinutes': z.strictObject({ kind, id: idSchema, minutes: minutes.nullable() }),
+  /**
+   * Pose une ligne à son heure (D-1391), ou la lui retire (`start` vide). `minutes` absent : la durée connue reste. `from` : place que l'écran
+   * montrait ; si elle a changé depuis, rien n'est écrit. Rend la place d'avant, à renvoyer telle quelle pour annuler.
+   */
+  'myday.setTime': z.strictObject({ kind, id: idSchema, day: day.nullable(), start: start.nullable(), minutes: minutes.nullable().optional(), from: z.strictObject({ day: day.nullable(), start: start.nullable(), minutes: minutes.nullable() }).optional() }),
   'myday.startTimer': z.strictObject({ itemId: idSchema }),
   /** Arrête le minuteur de cet élément sans rien enregistrer d'autre. */
   'myday.clearTimer': z.strictObject({ itemId: idSchema }),
@@ -153,6 +171,7 @@ export interface MyDayResults {
   'myday.order': { moved: number };
   /** `was` : durée d'avant ; elle peut rester sans jour prévu, et ne se voit alors nulle part. */
   'myday.setMinutes': { minutes: number | null; was: number | null };
+  'myday.setTime': { now: DayPlace; was: DayPlace };
   'myday.startTimer': RunningTimer;
   'myday.clearTimer': { cleared: boolean };
   /** `was` : suivie jusqu'ici, même à la corbeille ou dans un projet clôturé, où `follows` ne la montre pas. */

@@ -18,6 +18,7 @@ import { useQuery } from '../../api/hooks';
 import { Button, EmptyState, ErrorBanner } from '../../components/ui';
 import type { HistoryEvent } from '../../../core/contracts/entities';
 import { HISTORY_PAGE, endState, mergeOlder, oldestSeq } from '../../../core/domain/history-page';
+import { itemWritable } from '../../../core/domain/project-writable';
 import type { ProjectContext } from '../types';
 import { COPY_HISTORY_NOTE, isCopy } from './copy-text';
 import { isDerogation } from './history-text';
@@ -154,7 +155,7 @@ export function ProjectHistory({ ctx }: { ctx: ProjectContext }) {
       {history.data && history.data.length === 0 && !commentsOnly && !onlyDerogations && <EmptyState title={copy ? 'Aucun événement visible dans votre périmètre.' : 'Aucun événement'} />}
       {commentsOnly && history.data && events.length === 0 && <EmptyState title={HISTORY_NO_COMMENT} />}
       {onlyDerogations && !history.loading && history.data && events.length === 0 && <EmptyState title={noDerogation(copy)} />}
-      <HistoryEventsTable events={events} method={ctx.method} byId={byId} projectName={projectName} projectId={ctx.project.id} openItem={ctx.openItem} />
+      <HistoryEventsTable events={events} method={ctx.method} byId={byId} projectName={projectName} projectId={ctx.project.id} openItem={ctx.openItem} canTake={(item) => !item.deletedAt && itemWritable(ctx.project, ctx.method.definition, item.typeKey)} />
       {canMore && (
         <Button size="sm" data-testid="history-more" disabled={busy} onClick={() => void loadMore()}>
           {HISTORY_MORE}

@@ -5,7 +5,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
 import { incomeList } from '../../src/core/documents/project-lists-print';
 import { blankMethod, simpleMethod } from '../../src/core/methods/builtin';
-import { incomeBalance, incomeDeadlines, incomeOverview, invoiceDays, leftOf, receiveMoney, resolveIncomeConfig, withRecommendedIncome, type IncomeConfig } from '../../src/core/income';
+import { incomeBalance, incomeDeadlines, incomeOverview, invoiceDays, leftOf, overOf, receiveMoney, resolveIncomeConfig, withRecommendedIncome, type IncomeConfig } from '../../src/core/income';
 import { computeReminders } from '../../src/core/reminders/compute';
 import type { GestureCall } from '../../src/core/procurement/gestures';
 
@@ -22,6 +22,10 @@ const sr = (f: Item | null, state: string, fields: FieldValues = {}) => make('so
 const read = (items: Item[]) => incomeOverview(def, config, items, TODAY);
 
 describe('calcul', () => {
+  it('dit ce qui est reçu en plus du montant attendu, avoir compris (D-1413)', () => {
+    expect([overOf(6000, 7000), overOf(6000, 6000), overOf(6000, 5999.99), overOf(0.1, 0.1 + 0.2)]).toEqual([1000, 0, 0, 0.2]);
+    expect([overOf(-500, -600), overOf(-500, -400), overOf(-500, 100)]).toEqual([100, 0, 0]);
+  });
   it('financement supprimé ou pas encore accordé : la somme n’est ni accordée, ni en retard', () => {
     const wanted = fi('demande', { montant: 1000 });
     const line = sr(wanted, 'prevue', { montant: 1000, attendue_le: '2026-12-01', deja_recu: 50 });

@@ -65,6 +65,8 @@ export interface NativeTableLook {
   plain?: true;
   /** Part de chaque colonne dans la largeur du tableau, en pour cent. */
   widths?: number[];
+  /** Colonnes gardées égales, même quand une liste remplit le tableau (D-1422) ; absent : chacune prend alors la place de son contenu. */
+  even?: true;
 }
 
 /** D-590 — mises en forme d'un passage, dans l'ordre où elles s'écrivent. */
@@ -362,6 +364,7 @@ const nativeTableLook = z.strictObject({
   lines: z.enum(NATIVE_TABLE_LINES).optional(),
   plain: z.literal(true).optional(),
   widths: z.array(z.number().min(1).max(100)).max(NATIVE_LIMITS.columns).optional(),
+  even: z.literal(true).optional(),
 });
 export const nativeEditBlockSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('keep'), from: nativeFrom }),

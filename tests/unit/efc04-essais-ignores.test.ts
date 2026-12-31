@@ -120,7 +120,7 @@ describe('parts de la suite complète (D-667)', () => {
   const durees = JSON.parse(readFileSync(DUREES, 'utf8')) as Record<string, unknown>;
 
   it('chaque fichier d’essais est joué : une part et une seule, la tâche des essais unitaires, ou la passerelle ODB', () => {
-    const joues = repartir(deLaSuite(tous), durees, 4).flatMap((p) => p.fichiers);
+    const joues = repartir(deLaSuite(tous), durees, 5).flatMap((p) => p.fichiers);
     expect(new Set(joues).size).toBe(joues.length);
     const parts = new Set(joues);
     const oublies = tous.filter((f) => !parts.has(f) && !AILLEURS.includes(f) && !/^tests\/unit(-web)?\//.test(f));
@@ -128,8 +128,8 @@ describe('parts de la suite complète (D-667)', () => {
     expect(joues.length).toBeGreaterThan(1000);
     const wf = readFileSync('.github/workflows/verifications.yml', 'utf8');
     expect(wf).toContain('npx vitest run tests/unit tests/unit-web --reporter=default');
-    expect(wf).toContain('node scripts/ci/repartir-essais.mjs ${{ matrix.part }}/4 > "$RUNNER_TEMP/part.txt"');
-    expect(wf).toMatch(/matrix:\n\s+part: \[1, 2, 3, 4\]/);
+    expect(wf).toContain('node scripts/ci/repartir-essais.mjs ${{ matrix.part }}/5 > "$RUNNER_TEMP/part.txt"');
+    expect(wf).toMatch(/matrix:\n\s+part: \[1, 2, 3, 4, 5\]/);
   });
 
   it('mêmes parts quel que soit l’ordre des fichiers ; un fichier sans durée est joué ; les plus longs sont séparés', () => {

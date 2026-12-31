@@ -85,6 +85,16 @@ describe('déplacer vers un autre projet', () => {
     expect(await remindersOf(item.id)).toEqual(TWO);
     expect(await app.call('reminder.list')).toHaveLength(2);
   });
+  it('l’heure choisie dans la journée suit aussi (D-1391)', async () => {
+    const item = await marked('Migration');
+    await inTheDay(item.id);
+    await app.call('myday.setTime', { kind: 'item', id: item.id, day: DAY, start: '14:00' });
+    const { done } = await send(item.id, 'builtin.phases');
+    const at = async (id: string) => (await app.call('myday.get', undefined)).entries.filter((e) => e.id === id).map((e) => [e.day, e.start, e.minutes]);
+    expect(await at(done.made[0]!.id)).toEqual([[DAY, '14:00', 45]]);
+    await undoTransfer(atomic, done);
+    expect([await at(done.made[0]!.id), await at(item.id)]).toEqual([[], [[DAY, '14:00', 45]]]);
+  });
   it('une copie garde le partage, pas les repères de la personne', async () => {
     const item = await marked('Migration');
     const { target, done } = await send(item.id, 'builtin.phases', 'copy');

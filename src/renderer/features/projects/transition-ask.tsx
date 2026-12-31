@@ -21,6 +21,8 @@ export interface TransitionAnswers {
   asks: NonNullable<TransitionOption['ask']>;
   /** Il manque une réponse exigée. */
   incomplete: boolean;
+  /** Champs exigés encore vides, par leur nom. */
+  missing: string[];
   /** Élément qui change de statut : un fichier demandé lui est joint (D-731). */
   itemId: string | null;
   /** À savoir avant de confirmer (D-864). */
@@ -36,6 +38,7 @@ export function useTransitionAnswers(workflow: WorkflowDef | undefined, type: Ob
   const values = { ...base, ...typed };
   // Une réponse peut en rendre une autre obligatoire : la liste suit la saisie.
   const asks = !option ? [] : workflow && type && item ? asksWithAnswers(workflow, type, item, option, typed) : (option.ask ?? []);
+  const missing = asks.filter((a) => a.required && isEmpty(values[a.field])).map((a) => type?.fields.find((f) => f.key === a.field)?.label ?? a.field);
   const changed = asks.filter((a) => JSON.stringify(values[a.field] ?? null) !== JSON.stringify(base[a.field] ?? null));
   return {
     warning: option?.warning,
@@ -46,7 +49,8 @@ export function useTransitionAnswers(workflow: WorkflowDef | undefined, type: Ob
       const next = changeField(type?.fields ?? [], values, key, value);
       setTyped({ ...typed, ...Object.fromEntries(Object.keys({ ...values, ...next }).filter((k) => next[k] !== values[k]).map((k) => [k, next[k] ?? null])) });
     },
-    incomplete: asks.some((a) => a.required && isEmpty(values[a.field])),
+    incomplete: missing.length > 0,
+    missing,
     fields: changed.length ? Object.fromEntries(changed.map((a) => [a.field, values[a.field] ?? null])) : undefined,
   };
 }
@@ -79,6 +83,11 @@ export function TransitionAskFields({
           </FormField>
         );
       })}
+      {answers.missing.length > 0 && (
+        <p className="muted small" data-testid="transition-missing">
+          Pour confirmer, remplissez {answers.missing.map((m) => `« ${m} »`).join(', ')}.
+        </p>
+      )}
     </FileOwnerContext>
   );
 }

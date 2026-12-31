@@ -16,6 +16,7 @@ it('D-1212', async () => {
   await ana.call('runsheet.create', { projectId: autre, title: 'Bascule d’Ana', startAt: debut, steps });
   const commun = await ana.call('runsheet.create', { projectId: projet, title: 'Bascule', startAt: debut, steps });
   await tour(ana, bo);
+  bo.triche = true;
   bo.marque();
   teamChangesOf(bo.s).useLaw(regles());
   bo.s.tx(() => bo.s.db.run("UPDATE runsheets SET start_at = '9999-99-99T99:99:99Z' WHERE id = ?", commun.id));
@@ -25,4 +26,5 @@ it('D-1212', async () => {
   // Déjà là, d'avant cette règle : le reste se montre, et le déroulé se corrige.
   ana.s.db.run("UPDATE runsheets SET start_at = 'demain' WHERE id = ?", commun.id);
   expect((await ana.call('runsheet.upcoming', jour)).map((s) => s.sheetTitle)).toEqual(['Bascule d’Ana']);
+  ana.s.db.run('UPDATE runsheets SET start_at = ? WHERE id = ?', debut, commun.id);
 }, 90_000);

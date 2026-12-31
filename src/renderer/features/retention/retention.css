@@ -10,6 +10,18 @@
   min-width: 0;
 }
 
+/* Données à revoir : une ligne par donnée, la liste défile dans la fenêtre. */
+.old-data-list {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  max-height: 45vh;
+  overflow: auto;
+}
+.old-data-list li {
+  padding-block: 0.25rem;
+}
+
 /* Bandeaux en tête d'écran, alignés sur ceux de la sauvegarde. */
 .retention-banner {
   margin: 16px 36px 12px;

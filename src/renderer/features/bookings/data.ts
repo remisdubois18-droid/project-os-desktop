@@ -1,19 +1,14 @@
 /** Lectures et gestes des réservations, partagés par la rubrique, l'onglet du projet, la fiche d'un élément et la réunion. */
 import type { Booking } from '../../../core/contracts/api/bookings';
 import { bookingFor, datesText, spanText, thingText } from '../../../core/bookings/words';
-import { toIsoDate } from '../../../core/domain/dates';
 import { plural } from '../../../core/domain/text';
-import { saveAgain } from '../../api/bookings';
+import { nowMoment, saveAgain } from '../../api/bookings';
 import { call, toApiError, withBatch } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { refusalText } from '../../api/refusal';
 import { useToast } from '../../components/toast';
 
-/** L'instant présent, écrit comme un moment de réservation. */
-export function nowMoment(): string {
-  const now = new Date();
-  return `${toIsoDate(now)}T${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-}
+export { nowMoment };
 
 export const useThings = () => useQuery(() => call('bookings.things', { includeRetired: true }), []);
 

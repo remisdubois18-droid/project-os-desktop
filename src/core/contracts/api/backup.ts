@@ -99,6 +99,17 @@ export const backupParams = {
     documentsFolderPath: z.string().min(1).max(1024).optional(),
   }),
   /**
+   * Récupère ce qui se lit encore d'un Espace de travail dont la base est abîmée (D-1403), dans un dossier vide ou inexistant ; n'ouvre rien.
+   * `path`, le dossier de cet Espace de travail, n'est jamais modifié. Ce qui manque est compté et nommé dans la réponse. `password` ou `passphrase` (clé de secours) seulement
+   * si la clé n'est pas gardée sur ce poste (`WORKSPACE_KEY_NEEDED`). Suivi et annulation : `backup.progress`, `backup.cancel`.
+   */
+  'backup.salvage': z.strictObject({
+    path: filePath,
+    directory: filePath,
+    password: z.string().min(1).max(1024).optional(),
+    passphrase: z.string().min(1).max(1024).optional(),
+  }),
+  /**
    * Export de toutes les données de l'espace ouvert (document JSON `project-os/export` v1), **au choix**
    * (REV-DE-2, chantier SAV) : **chiffré** (POSENC v1 `kind: 'export'`) avec `password`, ou **en clair** avec
    * `plain: true`, que l'interface ne propose qu'après un avertissement confirmé. Exactement l'un des deux :
@@ -847,10 +858,55 @@ export interface DirectoryCheck {
   deepFolder: string | null;
 }
 
+/** Projet ou fiche nommé dans le compte rendu d'une récupération (D-1403). `name` vide : l'historique ne donne pas son titre. */
+export interface SalvagedThing {
+  kind: 'project' | 'item';
+  name: string;
+  ref: string | null;
+  /** Projet de la fiche. */
+  project: string | null;
+}
+
+/** Réponse de `backup.salvage` (D-1403). Les listes de noms sont coupées à `SALVAGE_NAMES` ; les nombres disent le tout. */
+export interface SalvageResult {
+  directory: string;
+  workspace: { id: string; name: string };
+  /** Morceaux (pages) de la base, et ceux qui ne se lisent plus. */
+  pages: { total: number; damaged: number };
+  /** Ce que l'Espace de travail récupéré contient, corbeille comprise. */
+  summary: { projects: number; items: number };
+  /** Perdus dans la base, refaits d'après l'historique : à relire. */
+  rebuilt: { count: number; names: SalvagedThing[] };
+  /** Projets et fiches perdus. Un projet dont seules les fiches restent est ici aussi : elles sont dans un « Projet retrouvé ». */
+  lost: { count: number; names: SalvagedThing[] };
+  /** Autres informations perdues, par nature ; `count` `null` : nombre inconnu, peut-être aucune. */
+  others: { label: string; count: number | null }[];
+  /** Lignes lues dont la nature n'est pas sûre, laissées de côté. */
+  unplaced: number;
+  /** Liens retirés d'une ligne revenue : ils menaient à une ligne perdue. */
+  unlinked: number;
+  /** Des projets ont leur propre dossier : la copie y travaille aussi, comme l'original. */
+  projectFolders: boolean;
+  /** Projets dont la méthode est perdue, et celle qui la remplace. */
+  methods: { project: string; method: string; instead: string }[];
+  /** Fichiers qui ne se lisent plus ; ils sont dans « Fichiers à vérifier » de l'Espace de travail récupéré. */
+  files: { copied: number; unread: string[] };
+  /** La clé des fichiers gardés par l'application est perdue : aucun d'eux ne se lit plus. */
+  filesKeyLost: boolean;
+  /** L'Espace de travail était dans une équipe : la copie n'y est pas reliée. */
+  team: boolean;
+  /** Restes d'une restauration interrompue, à côté, qui n'ont pas pu être retirés. */
+  leftovers?: string[];
+}
+
+/** Au-delà, les noms ne sont plus cités un par un. */
+export const SALVAGE_NAMES = 200;
+
 export interface BackupResults {
   'backup.create': BackupInfo;
   'backup.inspect': BackupInspection;
   'backup.restore': RestoreResult;
+  'backup.salvage': SalvageResult;
   'backup.exportData': ExportResult;
   'backup.exportProjectDossier': ProjectDossierResult;
   'backup.verifyProjectDossier': ProjectDossierCheck;

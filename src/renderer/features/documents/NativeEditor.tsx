@@ -29,7 +29,7 @@ import { portableFileName } from '../../../core/domain/archive-paths';
 import { ApiError, call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
-import { DraftNotKept, useDraftCopy, type DraftCopy } from '../../components/draft-copy';
+import { DraftNotKept, ownCopy, useDraftCopy, type DraftCopy } from '../../components/draft-copy';
 import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { concernsDocuments, whileBusy } from './common';
@@ -665,7 +665,7 @@ function NativeEditorBody({ doc, projectId, definition, title, writable, onClose
       {!editing && doc.editable && (office ? <OfficeView doc={doc} slideDraft={{}} cellDraft={{}} editing={false} onSlide={() => undefined} onCell={() => undefined} /> : <PagePictures pictures={doc.pictures}><LiveContext.Provider value={liveNow}><NativeReadView blocks={doc.blocks} /></LiveContext.Provider></PagePictures>)}
 
       {editing && (
-        <div className="native-edit" data-testid="native-edit" inert={saving || joining}>
+        <div className="native-edit" data-testid="native-edit" inert={saving || joining} {...ownCopy(copy)}>
           {office && <OfficeView doc={doc} slideDraft={slideDraft} cellDraft={cellDraft} editing onSlide={(k, t) => setSlideDraft((x) => ({ ...x, [k]: t }))} onCell={(k, v) => setCellDraft((x) => ({ ...x, [k]: v }))} slideOrder={slideOrder} onSlideOrder={setSlideOrder} />}
           {!office && (
             <PagePictures pictures={pictures}>

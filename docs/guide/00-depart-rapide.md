@@ -5,7 +5,8 @@
 Deux parcours, geste par geste. Le premier met en route **votre premier projet**, seul. Le second fait entrer **une autre
 personne** pour travailler à deux. Comptez dix minutes pour chacun.
 
-Les images montrent le menu de gauche en entier. Chez vous, il est d’abord rangé en groupes : cliquez sur un groupe pour l’ouvrir.
+Les images de cette page montrent le menu de gauche tel qu’il est au départ, rangé en groupes. Cliquez sur un groupe pour l’ouvrir. Les
+autres chapitres montrent souvent le menu **Complet**, où tous les groupes sont ouverts.
 
 **Project OS n’est pas encore installé ?** Commencez par le chapitre [Installer et démarrer](01-installer-demarrer.md).
 

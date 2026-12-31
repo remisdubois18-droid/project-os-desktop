@@ -17,7 +17,7 @@ let env: TestEnv | undefined;
 afterEach(() => env?.cleanup());
 
 const bytes = (b: Buffer | string) => new Uint8Array(Buffer.from(b));
-type Method = 'drop.read' | 'drop.place';
+type Method = 'drop.read' | 'drop.place' | 'drop.inside';
 /** Par la porte de l'écran : contrôle des paramètres et des chemins compris. */
 async function screen<M extends Method>(app: BackendApp, method: M, params: ApiParams<M>): Promise<ApiResult<M>> {
   const r = await app.invoke(method, params);
@@ -39,6 +39,19 @@ async function setup() {
 const leftovers = () => readdirSync(tmpdir()).filter((n) => n.startsWith(`pos-depot-p${process.pid}-`));
 
 describe('lecture d’un courriel glissé', () => {
+  it('D-1398 : un courriel joint s’ouvre à son tour, sans espace ouvert et sans rien écrire ; une autre pièce ou un programme sont refusés comme avant', async () => {
+    env = testEnv();
+    const app = env.makeApp();
+    const eml = bytes(courrielGlisse());
+    const got = await screen(app, 'drop.inside', { name: 'Devis.eml', bytes: eml, piece: 4 });
+    expect(got.fileName).toBe('message-5.eml');
+    expect(readDropped(got.fileName, got.bytes).mail).not.toBeNull();
+    await expect(screen(app, 'drop.inside', { name: 'Devis.eml', bytes: eml, piece: 3 })).rejects.toThrow(PROGRAM_IMPORT_REFUSAL);
+    await expect(screen(app, 'drop.inside', { name: 'Devis.eml', bytes: eml, piece: 19 })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(screen(app, 'drop.inside', { name: 'note.txt', bytes: bytes('x'), piece: 0 })).rejects.toThrow(/n’est pas un courriel/);
+    expect(leftovers()).toEqual([]);
+  });
+
   it('objet, expéditeur, date, texte et pièces ; noms nettoyés, programme refusé, image du texte dite', () => {
     const read = readDropped('Devis.eml', bytes(courrielGlisse()));
     expect(read).toMatchObject({ fileName: 'Devis.eml', refusal: null, mailProblem: null, mail: { subject: 'Devis à valider', from: 'Camille Martin <camille@exemple.invalid>', sentAt: '2026-12-01T08:30:00.000Z', text: 'Bonjour,\n\nVoici le devis à valider.', cut: false, more: 0 } });

@@ -8,7 +8,7 @@ import { schedulingSummary, whyLines } from '../../src/renderer/features/project
 import { ganttTasks } from '../../src/renderer/features/projects/gantt/gantt-tasks';
 import type { GanttRow } from '../../src/renderer/features/projects/gantt/gantt-model';
 import { columnsFor, TABLE_DEFAULT, TABLE_MAX, TABLE_MIN } from '../../src/renderer/features/projects/views/PlanTable';
-import { firstDates, planDuration, planEndAt, planStartAt } from '../../src/renderer/features/projects/views/plan-table-edit';
+import { firstDates, HOURS_REFUSED, planDuration, planEndAt, planStartAt } from '../../src/renderer/features/projects/views/plan-table-edit';
 
 const week = createWorkCalendar({ weekdays: [1, 2, 3, 4, 5] });
 const def = { itemTypes: [], objectTypes: [], types: [] } as unknown as MethodDefinition;
@@ -40,8 +40,46 @@ describe('saisies', () => {
     expect(planEndAt(def, both, span, '2027-01-01', false)).toMatchObject({ ok: false });
     expect(planDuration(def, both, span, '7 j', week)).toMatchObject({ ok: true, fields: { echeance: '2027-01-12' } });
     expect(planDuration(def, both, span, '1', week)).toMatchObject({ ok: true, fields: { echeance: '2027-01-04' } });
-    for (const bad of ['0', '-2', 'deux', '2,5', '9999']) expect(planDuration(def, both, span, bad, week)).toMatchObject({ ok: false });
+    for (const bad of ['0', '-2', 'deux', '3 semaines', '9999']) expect(planDuration(def, both, span, bad, week)).toMatchObject({ ok: false });
     expect(planDuration(def, both, span, '3', null)).toMatchObject({ ok: false });
+  });
+  it('durée en demi-journées ou en heures (D-1368) : la fin ou le début prend la marque, et la durée entière l’ôte', () => {
+    const halves = (from: Item, at: typeof span, text: string) => {
+      const p = planDuration(def, from, at, text, week);
+      return p.ok ? [p.start, p.end, p.halves?.after ?? null] : p.why;
+    };
+    // Lundi matin et une durée : la fin tombe à midi du dernier jour.
+    expect(halves(both, span, '2,5')).toEqual(['2027-01-04', '2027-01-06', { start: false, end: true }]);
+    expect(halves(both, span, '4 h')).toEqual(['2027-01-04', '2027-01-04', { start: false, end: true }]);
+    expect(halves(both, span, '12 h')).toEqual(['2027-01-04', '2027-01-05', { start: false, end: true }]);
+    // Commencée l'après-midi : une journée finit le lendemain à midi ; un jour et demi, le lendemain soir.
+    const noon = { ...both, startHalf: true } as Item;
+    expect(halves(noon, span, '1')).toEqual(['2027-01-04', '2027-01-05', { start: true, end: true }]);
+    expect(halves(noon, span, '1,5')).toEqual(['2027-01-04', '2027-01-05', null]);
+    expect(halves({ ...both, endHalf: true } as Item, span, '3')).toEqual(['2027-01-04', '2027-01-06', { start: false, end: false }]);
+    // Échéance seule : la fin reste, le début prend la marque.
+    expect(halves(due, dueSpan, '1,5')).toEqual(['2027-01-07', '2027-01-08', { start: true, end: false }]);
+  });
+  it('durée d’une personne qui ne travaille que l’après-midi ou que le matin (D-1368)', () => {
+    const half = (part: 'am' | 'pm') => createWorkCalendar({ weeks: [[1, 2, 3, 4, 5].map((day) => ({ day, part }))] });
+    const typed = (from: Item, at: typeof span, text: string, cal: ReturnType<typeof half>) => {
+      const p = planDuration(def, from, at, text, cal);
+      return p.ok ? [p.start, p.end, p.halves?.after ?? null] : p.why;
+    };
+    expect(typed(both, span, '0,5', half('pm'))).toEqual(['2027-01-04', '2027-01-04', { start: true, end: false }]);
+    expect(typed(both, span, '1,5', half('pm'))).toEqual(['2027-01-04', '2027-01-05', { start: true, end: false }]);
+    // Déjà commencée l'après-midi : un jour entier reprend la journée.
+    expect(typed({ ...both, startHalf: true } as Item, span, '1', half('pm'))).toEqual(['2027-01-04', '2027-01-04', { start: false, end: false }]);
+    expect(typed(due, dueSpan, '1,5', half('am'))).toEqual(['2027-01-07', '2027-01-08', { start: false, end: true }]);
+    // Lundi matin puis mardi après-midi : un jour et demi depuis le lundi finirait hors de ses heures.
+    const odd = createWorkCalendar({ weeks: [[{ day: 1, part: 'am' }, { day: 2, part: 'pm' }]] });
+    expect(typed(both, span, '1,5', odd)).toBe(HOURS_REFUSED);
+  });
+  it('ramenée à un seul jour, une tâche à deux demi-journées le prend en entier', () => {
+    const two = { ...both, startHalf: true, endHalf: true } as Item;
+    expect(planEndAt(def, two, span, '2027-01-04', false)).toMatchObject({ ok: true, halves: { after: { start: false, end: false } } });
+    expect(planEndAt(def, two, span, '2027-01-05', false)).not.toHaveProperty('halves');
+    expect(planEndAt(def, { ...both, startHalf: true } as Item, span, '2027-01-04', false)).not.toHaveProperty('halves');
   });
   it('échéance seule : le début s’ajoute, la durée se compte en remontant', () => {
     expect(planStartAt(def, due, dueSpan, '2027-01-06', week)).toMatchObject({ ok: true, fields: { debut: '2027-01-06' }, end: '2027-01-08' });

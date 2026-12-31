@@ -52,29 +52,57 @@ export interface LaneBand {
   /** Bande horizontale : du haut du nœud le plus haut au bas du plus bas, marge comprise. */
   y: number;
   h: number;
+  /** Le même acteur revient plus bas (procédure sur plusieurs rangées, D-1423) : 1 pour sa deuxième bande, 2 pour la suivante… */
+  again?: number;
+}
+
+/**
+ * Bandes d'un couloir, du haut vers le bas : une seule, sauf si une étape qui n'est pas à lui tient tout entière entre deux des siennes. `others` :
+ * ces étapes, de haut en bas ; celle qui n'a pas d'acteur compte avec la marge d'une bande autour d'elle, sinon une bande la couvrirait quand même.
+ */
+function runs(own: readonly Box[], others: readonly Box[]): { top: number; bottom: number }[] {
+  const out: { top: number; bottom: number }[] = [];
+  let k = 0;
+  for (const b of own) {
+    const last = out.at(-1);
+    if (!last) {
+      out.push({ top: b.y, bottom: b.y + b.h });
+      continue;
+    }
+    while (k < others.length && others[k]!.y < last.bottom) k += 1;
+    let between = false;
+    for (let j = k; j < others.length && others[j]!.y < b.y && !between; j += 1) between = others[j]!.y + others[j]!.h <= b.y;
+    if (between) out.push({ top: b.y, bottom: b.y + b.h });
+    else last.bottom = Math.max(last.bottom, b.y + b.h);
+  }
+  return out;
 }
 
 /** Hauteur d'un couloir sans étape. */
 const EMPTY_LANE_HEIGHT = 80;
 
-/** Bandes des couloirs, dans leur ordre ; ceux qui n'ont aucune étape viennent après, sous le dessin. */
+/** Bandes des couloirs, dans leur ordre, chacun avec toutes les siennes ; ceux qui n'ont aucune étape viennent après, sous le dessin. */
 export function laneBands(model: DiagramModel): LaneBand[] {
   const out: LaneBand[] = [];
   const empty: { id: string; label: string }[] = [];
-  for (const lane of model.lanes ?? []) {
-    let top = Infinity;
-    let bottom = -Infinity;
-    for (const n of model.nodes) {
-      if (n.lane !== lane.id) continue;
-      const b = nodeBox(model, n);
-      top = Math.min(top, b.y);
-      bottom = Math.max(bottom, b.y + b.h);
-    }
-    if (top === Infinity) {
+  const lanes = model.lanes ?? [];
+  if (lanes.length === 0) return out;
+  const known = new Set(lanes.map((l) => l.id));
+  const placed = model.nodes
+    .map((n) => {
+      const box = nodeBox(model, n);
+      return n.lane !== undefined && known.has(n.lane) ? { lane: n.lane, box } : { lane: null, box: { ...box, y: box.y - LANE_PADDING, h: box.h + 2 * LANE_PADDING } };
+    })
+    .sort((a, b) => a.box.y - b.box.y);
+  for (const lane of lanes) {
+    const own = placed.filter((n) => n.lane === lane.id).map((n) => n.box);
+    if (own.length === 0) {
       empty.push(lane);
       continue;
     }
-    out.push({ id: lane.id, label: lane.label, y: top - LANE_PADDING, h: bottom - top + 2 * LANE_PADDING });
+    for (const [k, { top, bottom }] of runs(own, placed.filter((n) => n.lane !== lane.id).map((n) => n.box)).entries()) {
+      out.push({ id: lane.id, label: lane.label, y: top - LANE_PADDING, h: bottom - top + 2 * LANE_PADDING, ...(k > 0 ? { again: k } : {}) });
+    }
   }
   // Couloir sans étape : une bande vide sous le dessin, pour que l'acteur se voie. Un schéma sans aucune étape reste vide.
   if (empty.length > 0 && model.nodes.length > 0) {

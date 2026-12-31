@@ -1,15 +1,25 @@
 /**
- * « Fait depuis le dernier point » (UC-15) : comparaison pure de deux clichés, sans les éléments supprimés depuis.
+ * « Fait depuis le dernier point » (UC-15) : comparaison pure de deux clichés, sans les éléments supprimés depuis. Ceux qui ont quitté le projet
+ * entre les deux points sont comptés, jamais nommés (D-1383) : un élément supprimé n'est plus cité.
  * Un point ancien peut garder une portée limitée à des types : la comparaison ne porte que sur les types communs aux deux points.
  * Aucun type commun : `lines` vaut `null` (« à compléter »), jamais « Aucun changement ».
  */
 import type { ReportSnapshotItem } from '../contracts/api/reports';
 import { formatDateFr } from '../domain/dates';
+import { plural } from '../domain/text';
 
 export const FIRST_REPORT = 'Premier point : rien à comparer.';
 
 /** Types d’éléments pris dans un cliché ; `null` : tout le projet (toujours le cas d’un point neuf). */
 export type ReportScope = readonly string[] | null;
+
+export interface PreviousPoint {
+  reportDate: string;
+  snapshot: readonly ReportSnapshotItem[];
+  scope?: ReportScope;
+  /** Éléments de ce point absents du suivant : supprimés, fusionnés ou déplacés dans un autre projet. */
+  gone?: readonly Pick<ReportSnapshotItem, 'typeKey'>[];
+}
 
 export interface SinceResult {
   /** `null` : rien de comparable (aucune portée commune) ; la variable est alors « à compléter ». */
@@ -31,7 +41,7 @@ export function intersectScopes(...scopes: ReportScope[]): ReportScope {
 const sameScope = (a: ReportScope, b: ReportScope) => (a === null || b === null ? a === b : a.length === b.length && a.every((k) => b.includes(k)));
 
 export function sinceLastReport(
-  previous: { reportDate: string; snapshot: readonly ReportSnapshotItem[]; scope?: ReportScope } | null,
+  previous: PreviousPoint | null,
   current: readonly ReportSnapshotItem[],
   currentScope: ReportScope = null,
 ): SinceResult {
@@ -39,19 +49,23 @@ export function sinceLastReport(
   const prevScope = previous.scope ?? null;
   const common = intersectScopes(prevScope, currentScope);
   if (common !== null && common.length === 0) return { lines: null, empty: '' };
-  const inCommon = (s: ReportSnapshotItem) => common === null || common.includes(s.typeKey);
+  const inCommon = (s: Pick<ReportSnapshotItem, 'typeKey'>) => common === null || common.includes(s.typeKey);
   const before = new Map(previous.snapshot.filter(inCommon).map((s) => [s.id, s]));
   const done: string[] = [];
   const added: string[] = [];
+  const started: string[] = [];
+  const reopened: string[] = [];
   const cancelled: string[] = [];
   const moved: string[] = [];
   for (const c of current.filter(inCommon)) {
     const b = before.get(c.id);
     if (!b) {
-      added.push(`Nouveau : ${label(c)}${c.category === 'done' ? ' (terminé)' : c.category === 'cancelled' ? ' (annulé)' : ''}`);
+      added.push(`Nouveau : ${label(c)}${c.category === 'done' ? ' (terminé)' : c.category === 'cancelled' ? ' (annulé)' : c.category === 'active' ? ' (commencé)' : ''}`);
       continue;
     }
     if (c.category === 'done' && b.category !== 'done') done.push(`Terminé : ${label(c)}`);
+    if (c.category === 'active' && b.category === 'todo') started.push(`Commencé : ${label(c)}`);
+    if ((c.category === 'todo' || c.category === 'active') && (b.category === 'done' || b.category === 'cancelled')) reopened.push(`Rouvert : ${label(c)}`);
     if (c.category === 'cancelled' && b.category !== 'cancelled') cancelled.push(`Annulé : ${label(c)}`);
     if (b.due !== c.due) {
       if (b.due && c.due) moved.push(`Échéance déplacée : ${label(c)} (du ${formatDateFr(b.due)} au ${formatDateFr(c.due)})`);
@@ -60,7 +74,9 @@ export function sinceLastReport(
     }
   }
   const partial = !sameScope(prevScope, currentScope);
-  const lines = [...done, ...added, ...cancelled, ...moved];
+  const gone = (previous.gone ?? []).filter(inCommon).length;
+  const left = gone > 0 ? [`${plural(gone, 'élément n’est plus dans le projet : supprimé, fusionné ou déplacé', 'éléments ne sont plus dans le projet : supprimés, fusionnés ou déplacés')}.`] : [];
+  const lines = [...done, ...added, ...started, ...reopened, ...cancelled, ...moved, ...left];
   if (partial && lines.length > 0) lines.push(PARTIAL_NOTE);
   const day = formatDateFr(previous.reportDate);
   return {

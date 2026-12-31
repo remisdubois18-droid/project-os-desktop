@@ -18,7 +18,7 @@ const ECHANGEES = [
   'analyses', 'automation_buttons', 'automation_card_repeats', 'automation_due_occurrences', 'automation_due_repeats', 'automation_rules',
   'automation_runs', 'automation_settings', 'board_archived_cards', 'board_archived_columns', 'board_card_covers', 'board_card_template_entries',
   'board_card_template_labels', 'board_card_templates', 'board_column_looks', 'board_columns', 'board_display', 'board_done', 'board_extra', 'board_intake', 'board_limits',
-  'board_placements', 'board_status_choice', 'board_views', 'booking_cancel_notices', 'bookings_slots', 'bookings_things', 'card_comments', 'card_files', 'checklist_items', 'checklist_lists', 'communications',
+  'board_placements', 'board_status_choice', 'board_views', 'booking_cancel_notices', 'bookings_slots', 'bookings_things', 'card_comment_threads', 'card_comments', 'card_files', 'checklist_items', 'checklist_lists', 'communications',
   'diagram_templates', 'doc_review_circuits', 'doc_review_reviewers', 'document_charter', 'document_details', 'document_folders', 'document_shelves', 'document_template_links', 'document_template_versions', 'document_templates', 'document_versions', 'events', 'flow_due', 'flow_runs', 'flow_times', 'flows', 'form_defs', 'form_receipts',
   'import_batches', 'import_mappings', 'import_rows', 'items', 'label_assignments', 'labels', 'links', 'mailsend_phrases', 'meeting_agenda',
   'meeting_attachments', 'meeting_details', 'meeting_minutes', 'meeting_minutes_drafts', 'meeting_participants', 'meeting_proposals', 'message_templates', 'method_versions',
@@ -28,7 +28,7 @@ const ECHANGEES = [
   'portfolio_request_scores', 'portfolio_requests', 'portfolio_selections', 'progress_reports', 'project_baselines', 'project_migrations', 'project_phases', 'project_templates',
   'projects', 'proposals', 'provider_project_rules', 'resources_assignments', 'resources_capacities', 'rule_fired', 'rule_runs', 'rule_settings', 'runsheet_steps', 'runsheets', 'sealed_keys', 'sealed_notes', 'sealed_rates', 'suppliers_cards', 'survey_defs', 'survey_responses', 'timesheets_entries',
   'timesheets_remaining', 'timesheets_review_settings', 'timesheets_visas', 'trash_purges', 'work_templates', 'workcal_people',
-  'workcal_person_days', 'workcal_person_rhythms', 'workcal_team', 'workcal_team_days', 'workcal_team_rhythms',
+  'workcal_person_days', 'workcal_person_rhythms', 'workcal_project_days', 'workcal_team', 'workcal_team_days', 'workcal_team_rhythms',
 ];
 
 /** Contenu de chaque `CHECK (…)` d'une table, parenthèses comprises. */

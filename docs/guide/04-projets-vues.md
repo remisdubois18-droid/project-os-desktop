@@ -11,13 +11,13 @@ Le menu de gauche vous mène à chaque partie du projet. Il montre le nom du pro
 | Volet | À quoi il sert | Rubriques possibles |
 |---|---|---|
 | **Tableau de bord** | Voir ce qui demande votre attention. | Tableau de bord, Points d’avancement, Analyses, Propositions |
-| **Tâches** | Suivre le travail à faire. | Actions, Kanban, Calendrier, Livrables, Suivi des sprints, Réserves et visites, Temps |
-| **Planning** | Voir et ajuster les dates. | Planning, Étapes et jalons, Programme, Références du planning, Déploiement, Dépendances, Charge, Ressources, Lissage, Déroulés |
+| **Tâches** | Suivre le travail à faire. | Actions, Kanban, Calendrier, Livrables, Suivi des sprints, Réserves et visites, Journal de chantier, Temps |
+| **Planning** | Voir et ajuster les dates. | Planning, Étapes et jalons, Programme, Références du planning, Déploiement, Dépendances, Charge, Ressources, Lissage, Déroulés, Matériel et salles |
 | **Risques et décisions** | Suivre les risques et les décisions. | RAID, Registre des décisions, Changements, Exigences et preuves |
-| **Réunions et communication** | Préparer les réunions et informer. | Réunions, Parties prenantes, Communications, Sondages, Formulaires |
-| **Budget et achats** | Suivre l’argent. | Budget, Marchés et achats |
-| **Documents** | Ranger et produire les documents. | Documents, Schémas, Recette, Imports, Mises en production |
-| **Fiche projet** | Décrire le projet, le régler et retrouver son passé. | Fiche projet, Historique, Enseignements, Assistant IA, Connecteurs, Automatismes, Éléments supprimés |
+| **Réunions et communication** | Préparer les réunions et informer. | Réunions, Parties prenantes, Communications, Invités et programme, Formations, Sondages, Formulaires |
+| **Budget et achats** | Suivre l’argent. | Budget, Marchés et achats, Argent à recevoir |
+| **Documents** | Ranger et produire les documents. | Documents, Registre des documents, Schémas, Recette, Imports, Mises en production |
+| **Fiche projet** | Décrire le projet, le régler et retrouver son passé. | Fiche projet, Historique, Enseignements, Suites du projet, Assistant IA, Connecteurs, Automatismes, Éléments supprimés |
 
 - Cliquez un volet : ses rubriques paraissent sous son nom, et la dernière consultée s’affiche.
 - Cliquez une autre rubrique pour l’afficher à droite.
@@ -72,6 +72,24 @@ Une information manque à la fiche d’une action, d’un risque ou du projet ? 
 **À savoir :** le champ paraît dans toutes les fiches de ce type. La méthode du projet change comme pour une rubrique ajoutée, et le
 retour en arrière est le même. Un calcul ou une référence à un autre élément se règle dans le [Studio](03-methodes-studio.md).
 
+### Regarder deux projets côte à côte
+
+Pour comparer deux projets, ou lire l’un pendant que vous remplissez l’autre :
+
+1. Ouvrez le projet où vous travaillez.
+2. En haut de son menu, cliquez **Regarder un autre projet à côté**, le bouton aux deux colonnes.
+3. Dans la seconde fenêtre, choisissez le projet à regarder dans la liste, puis ses rubriques dans **Menu**.
+
+La seconde fenêtre sert à lire : rien ne s’y modifie. Elle se met à jour quand vous changez quelque chose dans la première.
+**Ouvrir dans la fenêtre principale** y ouvre ce projet, sur la même rubrique.
+
+**À savoir :**
+
+- Le bouton paraît dès que vous avez deux projets actifs.
+- L’écran se partage en deux. Fermez la seconde fenêtre, et la première reprend sa place.
+- Pour exporter, imprimer, copier un lien ou demander à l’assistant, passez par la fenêtre principale.
+- Le thème ou les colonnes que vous changez dans la seconde fenêtre ne sont pas gardés.
+
 ## Créer et modifier des actions
 
 Une action est un travail à faire, avec une personne et une échéance.
@@ -116,6 +134,23 @@ Cliquez un titre pour ouvrir la fiche. Changez une information directement dans 
 - **Archiver** retire l’élément du Kanban et des autres vues, mais le garde dans le projet (voir le [chapitre 19](19-kanban.md)).
 - Un champ peut citer plusieurs personnes, 50 au plus. Chacune retrouve l’action dans « Mon travail », mais une seule reste responsable.
 - Dans un projet clôturé, archivé ou en lecture seule, la fiche se lit sans se modifier. Elle en donne la raison.
+
+### Passer d’une fiche à l’autre
+
+Les deux flèches en haut de la fiche ouvrent la précédente ou la suivante. L’ordre est celui de l’écran d’où vous venez :
+la liste triée, une colonne du Kanban, le Gantt. Un nombre dit où vous en êtes, par exemple « 3 / 12 ».
+Au clavier : **Alt** et **Page suivante** ou **Page précédente**.
+
+Pour garder la liste sous les yeux, cliquez **Mettre la fiche à côté de la page**, en haut de la fiche. La page reste utilisable :
+
+- cliquez un autre titre pour voir sa fiche ; la ligne ouverte est marquée ;
+- cochez, triez ou filtrez, la fiche reste ;
+- **Échap** ferme la fiche quand le curseur est dedans.
+
+Si vous passez à une autre fiche avec un commentaire commencé, l’application vous demande quoi en faire, comme quand vous fermez.
+Si vous changez de rubrique, la fiche posée à côté reste, avec ce que vous écrivez.
+
+Le même bouton remet la fiche au centre. Votre choix vaut pour toutes les fiches, et se retrouve dans **Paramètres**, rubrique **Apparence**.
 
 ### Tout s’enregistre seul
 
@@ -190,6 +225,23 @@ L’aide s’ouvre par-dessus la fiche, sans toucher à votre saisie.
 
 **À savoir :** l’exemple chiffré est général et porte la mention « Exemple ». Il se lit aussi dans **Aide**, onglet **Comprendre les champs**.
 
+### Agir d’un clic droit
+
+Faites un clic droit sur une ligne, une carte de la galerie, une barre du planning ou un élément du calendrier. Le même menu s’ouvre partout :
+
+- **Ouvrir la fiche** et **Copier le lien** ;
+- **Terminer**, ou **Rouvrir** si l’élément est terminé ;
+- **Changer le statut…**, **Changer le responsable…**, **Changer l’échéance…** et **Ranger sous…** ;
+- **Mettre à la corbeille…**, après confirmation.
+
+Un geste qui ne vous est pas permis est grisé, et le menu dit pourquoi.
+
+Au clavier, placez-vous sur l’élément et faites **Maj + F10**, ou appuyez sur la touche **Menu**. **Échap** ferme le menu.
+Chaque changement s’annule par **Annuler** ou **Ctrl + Z**.
+
+**À savoir :** le menu ne propose que ce que la méthode permet. Dans un projet clôturé, il dit pourquoi un geste ne sert pas.
+Dans le Kanban d’un projet, la carte garde son propre menu ([chapitre 19](19-kanban.md)). Dans « Toutes les tâches », le menu vaut dans les quatre affichages.
+
 ## Sous-éléments et découpage du projet
 
 Un élément peut en contenir d’autres : un lot et ses tâches, une tâche et ses sous-tâches.
@@ -231,19 +283,27 @@ Si les dates du parent sont plus courtes que celles des sous-éléments, l’arb
 
 ![L’arbre : numéros, dates cumulées et avancement de chaque parent](images/img-arbre.webp)
 
+Pour ranger les lignes, glissez le titre d’une ligne :
+
+- **entre deux lignes** : elle prend cette place, au même niveau que la ligne visée ;
+- **sur une ligne** : elle passe dessous, avec ses propres sous-éléments.
+
+Le Gantt montre le même ordre : une ligne rangée ici l’est aussi là-bas, et l’inverse.
+
 Au clavier :
 
 - **↑** et **↓** changent de ligne, **Début** et **Fin** vont à la première et à la dernière. **Entrée** ouvre la fiche.
 - **→** déplie une ligne, puis descend dans ses sous-éléments. **←** la replie, puis remonte à son parent.
+- **Alt + ↑** et **Alt + ↓** montent ou descendent la ligne parmi celles du même niveau.
 - **Alt + Maj + →** range la ligne sous la précédente du même niveau. **Alt + Maj + ←** la remonte d’un niveau.
 
-Chaque déplacement est annoncé, avec un bouton **Annuler**.
+Chaque déplacement est annoncé, avec un bouton **Annuler**. **Ctrl + Z** l’annule aussi.
 
 **À savoir :**
 
 - Recherche, filtre et éléments masqués sont ceux de la liste. Un parent gardé pour situer ses enfants porte la mention « hors filtre ».
 - Un clic sur un en-tête trie les éléments d’un même parent entre eux. Le troisième clic retire ce tri.
-- Sans tri, l’ordre est celui des cartes du Kanban. Pour le changer, déplacez la carte dans le Kanban.
+- Tant qu’une colonne est triée, une ligne ne se glisse que sous une autre. Retirez le tri pour la poser entre deux lignes.
 - L’arbre montre les colonnes prévues par la méthode, pas celles de votre affichage. L’export se fait depuis **Liste**.
 - Le choix **Arbre** est gardé jusqu’à la fermeture de l’application.
 - Le Gantt montre aussi le découpage (voir le [chapitre 20](20-planning-calendrier.md)).
@@ -281,6 +341,8 @@ La liste se remplit et se corrige sans ouvrir de fiche.
   Collez plusieurs lignes pour créer plusieurs éléments, 200 au plus. **Annuler** les retire.
 - **Revenir en arrière** : **Ctrl + Z** annule le dernier geste, puis les précédents, dix au plus. Ils sont oubliés quand vous quittez la liste.
 - **Trier** : cliquez un en-tête de colonne. Un second clic inverse l’ordre. Les titres restent en haut quand vous descendez.
+  **Maj** et un clic sur un autre en-tête ajoutent un tri, trois au plus : par responsable, puis par échéance.
+- **Ranger les colonnes** : glissez un en-tête vers sa place. Tirez son bord droit pour élargir la colonne.
 - **Rechercher** : tapez un titre ou une référence. La case **Masquer les terminés** allège la liste : elle cache aussi les éléments annulés.
 - **Filtrer** : le bouton **Filtrer** est le même dans toutes les vues (voir le [chapitre 19](19-kanban.md)).
 
@@ -303,7 +365,9 @@ Avec deux lignes du même type, **Fusionner les deux…** en fait une seule (voi
 
 - Si une ligne ne peut pas changer, elle est laissée de côté. Le message donne sa référence et la raison.
 - Un seul **Annuler** défait tout le geste.
-- Un long texte, un choix multiple, un fichier, ou un champ à plusieurs personnes ou éléments se modifie dans la fiche.
+- Une case à plusieurs choix ou plusieurs personnes reste ouverte pendant que vous cochez. **Entrée** ou un clic ailleurs enregistre.
+- Sur plusieurs lignes, **Ajouter à la liste** garde ce que chaque ligne porte déjà. **Remplacer la liste** ne garde que votre choix.
+- Un long texte, un fichier, ou un champ à plusieurs éléments se modifie dans la fiche.
 - Au clavier, les flèches passent d’une case à l’autre depuis le titre.
 - Le changement de statut suit les règles de la méthode. Un motif peut vous être demandé.
 - Ces gestes demandent un projet que vous pouvez modifier.
@@ -337,18 +401,22 @@ Pour coller sans choisir de bloc, cliquez la première case à remplir, puis **C
 Le bouton **Affichage…** adapte la liste à votre façon de lire. Il ne change ni la méthode ni le projet.
 
 1. Dans **Regrouper par**, choisissez statut, échéance, responsable, priorité, étape, étiquette, élément relié ou un autre champ à liste.
-2. Cochez les colonnes à montrer. Les flèches changent leur ordre.
-3. Pour retrouver cet affichage plus tard, donnez-lui un nom, puis cliquez **Enregistrer la vue**.
+   **Puis, dans chaque groupe** range chaque groupe à son tour : par responsable, puis par statut.
+2. Dans **Trier par**, choisissez l’ordre des lignes. **Puis par** départage celles qui sont à égalité.
+3. Cochez les colonnes à montrer. Les flèches changent leur ordre.
+4. Pour retrouver cet affichage plus tard, donnez-lui un nom, puis cliquez **Enregistrer la vue**.
 
-La vue garde les colonnes, le regroupement, le tri, les éléments masqués et le filtre en cours. Son nom paraît au-dessus de la liste :
+La vue garde les colonnes et leur largeur, les regroupements, les tris, les éléments masqués et le filtre en cours. Son nom paraît au-dessus de la liste :
 cliquez-le pour la retrouver. **Supprimer**, dans la fenêtre **Affichage…**, l’enlève.
 **Revenir à l’affichage de départ** efface vos choix.
 
 **À savoir :**
 
 - Un clic sur le titre d’un groupe le replie. Si un groupe a un bouton **Ajouter**, la ligne créée y est déjà rangée.
-- Un élément qui a deux étiquettes, ou qui cite deux personnes ou deux éléments, paraît dans deux groupes.
-- Vos colonnes et votre regroupement restent d’une ouverture à l’autre. Pour garder aussi le tri et les éléments masqués, enregistrez la vue.
+- Un élément qui a deux étiquettes, ou qui cite deux personnes, deux éléments ou deux choix, paraît dans deux groupes.
+- Un double clic sur le bord d’un en-tête rend toutes les largeurs automatiques.
+- Au clavier, depuis un en-tête : **Alt** et une flèche déplacent la colonne. Avec **Maj** en plus, elle change de largeur.
+- Vos colonnes et vos regroupements restent d’une ouverture à l’autre. Pour garder aussi le tri et les éléments masqués, enregistrez la vue.
 - La colonne **Étiquettes** paraît dès qu’un élément en porte une. Elle ne va pas dans l’export.
 - Vous pouvez garder 20 affichages par liste.
 
@@ -431,7 +499,9 @@ La question de l’étape 2 paraît si un filtre ou la condition de la vue est a
 
 **À savoir :**
 
-- L’export ne change rien dans le projet. Les valeurs sont écrites en texte, sans formule.
+- L’export ne change rien dans le projet.
+- Dans un classeur, un nombre et une date sont de vraies valeurs : ils s’additionnent et se trient. Le reste est du texte, sans formule.
+  Un montant y est écrit sans sa devise.
 - Vos couleurs, leur sens et les totaux du pied de la liste sont dans le fichier, sauf en `.csv`. Les totaux de chaque groupe n’y sont pas.
   Un PDF qui dessine le Kanban ou le planning n’a pas les couleurs.
 - Un fichier existant n’est remplacé qu’après votre confirmation.
@@ -481,6 +551,9 @@ Les encarts se lisent de haut en bas, du plus urgent au moins urgent.
 
 **En retard** et **À venir** sont dessinés dans le temps. La barre va du début à l’échéance et le trait jaune montre le retard.
 Le trait vertical marque aujourd’hui.
+
+En haut, le tableau de bord rappelle la date visée du projet et le temps qui reste, par exemple « Date de l’événement : 12/03/2027, dans
+12 jours ». Elle vient de la **Fiche projet**. Rien ne paraît si la fiche n’a pas cette date.
 
 Tout en bas, **Voir le détail** ouvre le reste : météo, risques, budget, marchés, documents à examiner et dernières modifications.
 Si un de ces encarts contient une alerte, le titre le dit.
@@ -542,6 +615,7 @@ Au clavier, les flèches déplacent l’encart depuis sa poignée, ou l’étire
 1. Dans **Ajouter un encart**, prenez un graphique tout prêt, comme **Qui fait quoi**, ou **Nouveau graphique…**.
 2. **Régler…**, dans le menu de l’encart, change ce qu’il compte. Les réglages sont ceux des [Rapports](07-portefeuille.md).
 
+Un graphique range et compte aussi avec les champs du projet, comme le budget par lot.
 Un graphique ne compte que le projet ouvert. Cliquez sur une barre ou un nombre pour voir ses lignes.
 
 **À savoir :**
@@ -701,8 +775,8 @@ Chaque point a ses boutons :
 | **Diffuser…** | Enregistre le fichier et en garde une version dans le projet |
 
 Le rapport et le diaporama donnent les mêmes informations : météo, avancement, retards, blocages, écarts, risques, décisions,
-prochaines échéances et pièces. La partie « Fait depuis le dernier point » donne les éléments terminés, nouveaux ou annulés, et les
-échéances déplacées.
+prochaines échéances et pièces. La partie « Fait depuis le dernier point » donne les éléments terminés, nouveaux, commencés, rouverts
+ou annulés, et les échéances déplacées. Elle compte ce qui n’est plus dans le projet, sans nommer ce que vous avez supprimé.
 
 **À savoir :**
 
@@ -776,6 +850,8 @@ mettre à jour…** : rien de nouveau ne part sans que vous l’ayez vu.
 - Toute personne qui a le fichier peut le lire, sans mot de passe.
 - Le commentaire de la météo et les actions sont décochés au départ, car vous les écrivez pour votre équipe.
 - Si quelqu’un a changé le fichier, Project OS refuse de l’écraser.
+- Dans un déploiement, la partie **Déploiement** montre les vagues, puis chaque site : à venir, en cours ou terminé. Un blocage n’y est pas dit.
+  Si votre page existe déjà, cochez cette partie pour l’ajouter.
 
 ## Automatismes d’un projet
 
@@ -945,6 +1021,8 @@ projet** pour les autres :
 | **Version de la méthode** | Passer à une autre version, ou comparer avec un autre projet ([chapitre 3](03-methodes-studio.md)) |
 | **Partage avec l’équipe** | Voir vos droits et ouvrir le projet à des collègues, si vous êtes dans une équipe ([chapitre 17](17-equipe.md)) |
 | **Dossier du projet** | Donner au projet son propre dossier ([chapitre 8](08-documents-modeles.md)) |
+| **Ce que l’IA peut recevoir** | Interdire ce projet aux IA en ligne, ou choisir les mots toujours masqués ([chapitre 12](12-connecteurs-assistants.md)) |
+| **Modèle de projet** | Garder ses tâches et leur ordre pour en créer d’autres : voir « Partir d’un modèle de projet » plus bas |
 | **Archive du projet** | Enregistrer une archive à lire sans Project OS ([chapitre 2](02-espace-sauvegarde.md)) |
 | **Clôture du projet** | Clôturer, archiver ou rouvrir le projet ([chapitre 5](05-phases-jalons.md)) |
 | **Supprimer ce projet** | Retirer le projet de vos listes : voir « Supprimer un projet » plus bas |
@@ -1010,6 +1088,8 @@ Une tâche notée au mauvais endroit, ou qui change de projet, se déplace avec 
   Ce que vos collègues ont posé pour eux-mêmes reste avec l’élément d’origine.
 - **Ce qui reste** : les commentaires, les pièces jointes, le temps passé, l’historique et ses dates dans les variantes du planning.
   Après un déplacement, ils sont dans la corbeille du projet d’origine, avec l’élément.
+- **Après le geste**, un élément déplacé depuis sa fiche s’ouvre dans le projet d’arrivée. Sinon, vous restez où vous êtes : **Ouvrir**, dans le
+  message, y mène.
 - **Annuler**, dans le message, défait tout, tant que rien n’a changé dans l’autre projet.
 - Une réunion reste dans son projet.
 
@@ -1023,7 +1103,7 @@ La même tâche a été notée deux fois ? Gardez-en une, sans perdre ce que l�
 3. Quand les deux ne disent pas la même chose, choisissez la bonne valeur. Un long texte ou une liste de choix peut garder les deux.
 4. Lisez ce qui suit et ce qui ne suit pas, puis cliquez sur **Fusionner**.
 
-- **Ce qui suit** : les informations qui manquaient, les étiquettes, les cases à cocher, les commentaires avec leur auteur et leur date,
+- **Ce qui suit** : les informations qui manquaient, les étiquettes, les cases à cocher, les commentaires et leurs réponses avec leur auteur et leur date,
   les pièces jointes, les personnes affectées, les liens, les déroulés, les réservations et les sous-éléments.
   Aussi ce que vous y avez posé pour vous : **Suivre**, vos rappels et sa place dans votre journée.
 - **Ce qui reste** : l’historique, l’avancement, le reste à faire, la couverture, les points de réunion de l’élément retiré, ses dates
@@ -1198,6 +1278,9 @@ Supprimer un élément ne l’efface pas : il part dans la corbeille de son proj
 - **Plusieurs à la fois** : dans une liste, cochez les lignes. Sous **Autres gestes**, choisissez **Mettre à la corbeille…**, puis confirmez.
 
 Un message paraît en bas à droite, pendant au moins 10 secondes. Son bouton **Annuler** remet tout en place.
+
+Si l’élément a une réservation à venir, la fenêtre le dit : la salle ou le matériel **reste réservé**. Pour le libérer, annulez la réservation
+dans la rubrique **Matériel et salles**.
 
 ### Restaurer un élément
 

@@ -53,4 +53,14 @@ export const mydayMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'myday.0003_start_time',
+    description: 'Ma journée : heure choisie d’une ligne du plan, propre au poste',
+    up(db) {
+      db.exec(`
+        -- Heure choisie (D-1391), « 14:00 », à l'horloge du poste. Comme la durée, elle peut être connue avant le jour (day vide).
+        ALTER TABLE myday_plan ADD COLUMN start_time TEXT;
+      `);
+    },
+  },
 ];

@@ -6,7 +6,7 @@
 import type { FieldValue, FieldValues } from '../contracts/entities';
 import type { Issue } from '../contracts/errors';
 import type { FieldDef } from '../contracts/method';
-import { missingRequired, normalizeFieldValue } from '../domain/fields';
+import { missingRequired, normalizeFieldValue, startValue } from '../domain/fields';
 import { dependentIssues } from '../domain/field-rules';
 
 /** Phrase sous un champ obligatoire resté vide. */
@@ -44,7 +44,7 @@ export function generationStartValues(defs: readonly FieldDef[]): FieldValues {
   const values: FieldValues = {};
   for (const d of defs) {
     if (d.formula || d.defaultValue === undefined) continue;
-    const { value, issue } = normalizeFieldValue(d, d.defaultValue);
+    const { value, issue } = normalizeFieldValue(d, startValue(d));
     if (!issue && value !== null) values[d.key] = value;
   }
   return values;

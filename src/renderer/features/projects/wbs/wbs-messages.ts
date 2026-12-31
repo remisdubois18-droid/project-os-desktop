@@ -14,7 +14,8 @@ export const OUT_OF_FILTER = 'hors filtre';
 export const SEEN_ONLY = 'Cumuls des éléments que vous voyez dans cette vue ; rien n’est écrit dans les champs.';
 export const COPY_FLAT = 'Copie partielle : le découpage n’est pas transmis, l’arbre est à plat.';
 export const KEYS_HELP =
-  '↑ ↓ : ligne ; → déplier ; ← replier ; Entrée : ouvrir la fiche ; Alt + Maj + → : abaisser sous la ligne au-dessus ; Alt + Maj + ← : remonter d’un niveau.';
+  '↑ ↓ : ligne ; → déplier ; ← replier ; Entrée : ouvrir la fiche ; Alt + ↑ ou ↓ : ranger la ligne ; Alt + Maj + → : abaisser sous la ligne au-dessus ; Alt + Maj + ← : remonter d’un niveau. À la souris : glissez un titre.';
+export const SORTED_ROWS = 'Un tri range les lignes. Cliquez l’en-tête trié jusqu’à enlever le tri, puis rangez-les.';
 export const KEYS_HELP_READ = '↑ ↓ : ligne ; → déplier ; ← replier ; Entrée : ouvrir la fiche.';
 export const UNDO = 'Annuler';
 export const SECTION_TITLE = 'Découpage';

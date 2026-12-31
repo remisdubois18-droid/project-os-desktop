@@ -1,18 +1,20 @@
 /**
- * Brouillon d'un document (page Word, présentation, classeur, tableau blanc, schéma), d'une méthode du Studio ou d'un commentaire, gardé pendant l'écriture :
- * un arrêt brutal ne perd que les dernières secondes (`backend/modules/ui/drafts.ts`). Rien n'est repris d'office : `WaitingDrafts` le
- * propose à la personne à la réouverture du document.
+ * Brouillon d'un document (page Word, présentation, classeur, tableau blanc, schéma), d'une méthode du Studio, d'un commentaire, ou d'un autre
+ * objet dont le contenu se construit (formulaire, sondage, analyse, modèle : D-1401), gardé pendant l'écriture : un arrêt brutal ne perd que
+ * les dernières secondes (`backend/modules/ui/drafts.ts`). Rien n'est repris d'office : `WaitingDrafts` le propose à la personne à la
+ * réouverture. Les autres écrans sont tenus par le filet commun (`typing-net.ts`), qui laisse de côté un cadre marqué `ownCopy`.
  *
  * Une écriture tient une seule copie, la sienne : elle ne remplace jamais une copie qui attend une réponse. La copie part quand tout est
  * enregistré, ou quand la personne abandonne (`drop`). Un écran retiré avec un texte non enregistré la laisse : ce peut être une panne.
  */
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ApiResult } from '../../core/contracts/api';
 import type { DraftKind, WaitingDraft } from '../../core/contracts/api/ui';
 import { call, toApiError } from '../api/client';
 import { useQuery } from '../api/hooks';
 import { registerBeforeClose } from './before-close';
 import { askConfirm } from './confirm-dialog';
+import { closeAccepted, type KeptCopy } from './leave-guard';
 import { formatDateTime } from './dates';
 import { useToast } from './toast';
 import { Button } from './ui';
@@ -60,7 +62,8 @@ export class DraftKeeper {
   /** Il y a eu quelque chose à garder depuis la dernière suppression. */
   private had = false;
 
-  constructor(private source: DraftSource, private readonly onFailed: (failed: boolean) => void) {}
+  /** `dropOnExit` : la personne qui ferme l'application sans enregistrer abandonne sa saisie, la copie part avec elle. */
+  constructor(private source: DraftSource, private readonly onFailed: (failed: boolean) => void, private readonly dropOnExit = false) {}
 
   /** L'une après l'autre : la seconde copie connaît le repère de la première, et une suppression ne double jamais une écriture. */
   private queue(fn: () => Promise<unknown>): Promise<unknown> {
@@ -142,7 +145,10 @@ export class DraftKeeper {
 
   open(): () => void {
     this.live = true;
-    return registerBeforeClose(() => (this.timer === null ? this.tail : this.write(true)));
+    return registerBeforeClose(() => {
+      if (this.dropOnExit && closeAccepted()) this.drop();
+      return this.timer === null ? this.tail : this.write(true);
+    });
   }
 
   /** L'écran s'en va. Avec un texte non enregistré : dernière copie, qui attendra dans le document. */
@@ -158,7 +164,7 @@ export class DraftKeeper {
   }
 }
 
-export interface DraftCopyState {
+export interface DraftCopyState extends KeptCopy {
   /** Dernière copie refusée : l'écran dit que le texte n'est pas protégé. */
   failed: boolean;
   drop: () => void;
@@ -166,10 +172,14 @@ export interface DraftCopyState {
   keepNow: () => Promise<boolean>;
 }
 
-/** `stamp` change à chaque modification ; `adopted` : copie reprise dès l'ouverture. */
-export function useDraftCopy({ stamp, adopted, ...source }: DraftSource & { stamp: unknown; adopted?: string | undefined }): DraftCopyState {
+/** `stamp` change à chaque modification ; `adopted` : copie reprise dès l'ouverture ; `dropOnExit` : voir `DraftKeeper`. */
+export function useDraftCopy({ stamp, adopted, dropOnExit, ...source }: DraftSource & { stamp: unknown; adopted?: string | undefined; dropOnExit?: boolean }): DraftCopyState {
   const [failed, setFailed] = useState(false);
-  const [keeper] = useState(() => new DraftKeeper(source, setFailed));
+  const [, redraw] = useState(0);
+  const latest = useRef(stamp);
+  latest.current = stamp;
+  const sheltered = useRef<{ stamp: unknown } | null>(null);
+  const [keeper] = useState(() => new DraftKeeper(source, setFailed, dropOnExit));
   keeper.see(source);
   const { dirty, baseVersion } = source;
   useEffect(() => {
@@ -183,8 +193,22 @@ export function useDraftCopy({ stamp, adopted, ...source }: DraftSource & { stam
       keeper.leave();
     };
   }, [keeper]);
-  return { failed, drop: () => keeper.drop(), adopt: (id) => keeper.adopt(id), keepNow: () => keeper.keepNow() };
+  const keepNow = async () => {
+    const at = { stamp: latest.current };
+    const isKept = await keeper.keepNow();
+    sheltered.current = isKept ? at : null;
+    // La marque du cadre (`ownCopy`) le dit aux champs.
+    redraw((n) => n + 1);
+    return isKept;
+  };
+  return { failed, isSheltered: () => sheltered.current !== null && Object.is(sheltered.current.stamp, latest.current), drop: () => keeper.drop(), adopt: (id) => keeper.adopt(id), keepNow };
 }
+
+/**
+ * Marque du cadre d'un éditeur qui tient sa copie : le filet commun n'en fait pas une seconde, sauf si celle-ci est refusée. `sheltered` : elle
+ * vaut aussi pour le verrouillage.
+ */
+export const ownCopy = (copy: Pick<DraftCopyState, 'failed' | 'isSheltered'>): { 'data-own-copy'?: 'running' | 'sheltered' } => (copy.failed ? {} : { 'data-own-copy': copy.isSheltered() ? 'sheltered' : 'running' });
 
 /** Dit que le texte en cours n'est pas protégé d'un arrêt ; rien sinon. */
 export function DraftNotKept({ copy }: { copy: DraftCopyState }) {
@@ -203,8 +227,23 @@ export function useWaitingDrafts(of?: DraftSubject): { drafts: WaitingDraft[]; r
   return { drafts: (q.data ?? []).filter((d) => !held.has(d.id)), reload: q.reload };
 }
 
+/** Objets sans versions montrées (D-687, D-1401) : leur numéro interne ne se dit pas. `null` : un formulaire pas encore enregistré. */
+const UNVERSIONED: Partial<Record<DraftKind, { changed: string; stays: string }>> = {
+  diagram: { changed: 'Le modèle a changé depuis.', stays: 'Le modèle enregistré reste.' },
+  'project-template': { changed: 'Le modèle a changé depuis.', stays: 'Le modèle enregistré reste.' },
+  'work-template': { changed: 'Le modèle a changé depuis.', stays: 'Le modèle enregistré reste.' },
+  form: { changed: 'Le formulaire a changé depuis.', stays: 'Les formulaires enregistrés restent.' },
+  survey: { changed: 'Le sondage a changé depuis.', stays: 'Le sondage enregistré reste.' },
+  analysis: { changed: 'L’analyse a changé depuis.', stays: 'L’analyse enregistrée reste.' },
+};
+
 export const confirmDropDraft = (d: Pick<WaitingDraft, 'at' | 'kind'>): Promise<boolean> =>
-  askConfirm({ title: 'Supprimer ce brouillon ?', message: `Le texte écrit le ${formatDateTime(d.at)} sera effacé pour de bon. ${d.kind === 'diagram' ? 'Le modèle enregistré reste.' : d.kind === 'comment' ? 'Les commentaires publiés restent.' : 'Les versions enregistrées restent.'}`, confirmLabel: 'Supprimer', cancelLabel: 'Garder' });
+  askConfirm({
+    title: 'Supprimer ce brouillon ?',
+    message: `Le texte écrit le ${formatDateTime(d.at)} sera effacé pour de bon. ${UNVERSIONED[d.kind]?.stays ?? (d.kind === 'comment' ? 'Les commentaires publiés restent.' : 'Les versions enregistrées restent.')}`,
+    confirmLabel: 'Supprimer',
+    cancelLabel: 'Garder',
+  });
 
 /** Schéma ou tableau blanc : deux dessins ne se fusionnent pas. Si une version est arrivée depuis, la personne l'accepte avant de reprendre. */
 export const confirmOlderDraft = async (draft: Pick<DraftCopy, 'baseVersion'>, latest: number): Promise<boolean> =>
@@ -222,19 +261,27 @@ export async function dropWaitingDraft(id: string): Promise<void> {
   changed();
 }
 
-/** Un modèle de schéma n'a pas de versions (D-687) : son numéro interne ne se dit pas. */
 function waitingSince(kind: DraftSubject['kind'], base: number, latest: number | undefined): string {
   if (kind === 'comment') return 'Il n’est pas publié.';
   const isOlder = latest !== undefined && latest > base;
-  if (kind === 'diagram') return isOlder ? 'Le modèle a changé depuis.' : 'Il n’est pas dans le modèle.';
+  const plain = UNVERSIONED[kind];
+  if (plain) return isOlder ? plain.changed : kind === 'diagram' ? 'Il n’est pas dans le modèle.' : 'Reprenez-le pour continuer.';
   return isOlder ? `Il part de la version ${base} ; la version ${latest} est arrivée depuis.` : 'Il n’est dans aucune version.';
 }
+
+/** Rendu par `onResume` : le brouillon dit la même chose que ce qui est enregistré. */
+export const SAME_AS_SAVED = 'same-as-saved';
 
 /** « Un texte non enregistré du … » en tête du document : la personne reprend ou supprime. */
 export function WaitingDrafts({ kind, subjectId, latestVersion, resumeLabel = 'Reprendre ce texte', closed, onResume }: DraftSubject & { resumeLabel?: string; /** Pourquoi rien ne se reprend ici ; le brouillon reste gardé. */ closed?: string | undefined; /** Dernière version connue, pour dire qu'une autre est arrivée depuis. */ latestVersion?: number | undefined; onResume: (copy: DraftCopy) => unknown }) {
   const { drafts } = useWaitingDrafts({ kind, subjectId });
   const toast = useToast();
   const [busy, setBusy] = useState(false);
+  const resume = async (id: string) => {
+    if ((await onResume(await call('ui.readDraft', { id }))) !== SAME_AS_SAVED) return;
+    await dropWaitingDraft(id);
+    toast.info('Ce texte est déjà enregistré.');
+  };
   const act = (title: string, fn: () => Promise<void>) => {
     setBusy(true);
     fn()
@@ -253,7 +300,7 @@ export function WaitingDrafts({ kind, subjectId, latestVersion, resumeLabel = 'R
             {closed ? `${closed} Il reste gardé jusque-là.` : waitingSince(kind, d.baseVersion, latestVersion)}
           </p>
           <div className="documents-actions">
-            {!closed && <Button size="sm" disabled={busy} onClick={() => act('Reprise impossible', async () => void (await onResume(await call('ui.readDraft', { id: d.id }))))}>
+            {!closed && <Button size="sm" disabled={busy} onClick={() => act('Reprise impossible', () => resume(d.id))}>
               {resumeLabel}
             </Button>}
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => void confirmDropDraft(d).then((yes) => yes && act('Suppression impossible', () => dropWaitingDraft(d.id)))}>

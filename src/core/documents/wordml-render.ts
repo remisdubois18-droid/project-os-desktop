@@ -1,4 +1,5 @@
 /** WordprocessingML : rendu d'un modèle et relecture des emplacements d'un document rendu. Logique pure. */
+import { fitColumns, type StyleSizes } from './column-widths';
 import { PosError } from '../contracts/errors';
 import { attr, cloneNode, el, elements, firstElement, innerText, rootElement, type XmlDocument, type XmlElement, type XmlNode } from './xml';
 import type { EmptyChoice } from '../contracts/api/documents-sources';
@@ -264,6 +265,8 @@ export class Renderer {
   constructor(
     private readonly model: RenderModel,
     private readonly budget = new RenderBudget(),
+    /** Tailles des styles du fichier, pour les colonnes d'une liste (D-1422). */
+    private readonly sizeOf?: StyleSizes,
   ) {
     this.sections = new SectionPass(model, WORD_SECTIONS);
     this.plan = new RenderBudget(budget.maxChars, budget.maxNodes);
@@ -380,11 +383,15 @@ export class Renderer {
 
   private renderContainer(container: XmlElement): void {
     const out: XmlNode[] = [];
+    let listed = false;
     for (const c of container.children) {
       if (c.type === 'element' && c.name === 'w:tr') {
         const slots = rowListSlots(c);
         if (slots.length > 0) {
-          if (container.name === 'w:tbl') this.repeatHeader(container, c);
+          if (container.name === 'w:tbl') {
+            this.repeatHeader(container, c);
+            listed = true;
+          }
           out.push(...this.renderRow(c, slots[0]!));
           continue;
         }
@@ -399,6 +406,8 @@ export class Renderer {
       out.push(c);
     }
     container.children = out;
+    // Une fois les lignes écrites : la place de chaque colonne dépend de ce qu'elle contient (D-1422).
+    if (listed) fitColumns(container, this.sizeOf);
   }
 
   /** Remplit une partie (modifiée en place). */

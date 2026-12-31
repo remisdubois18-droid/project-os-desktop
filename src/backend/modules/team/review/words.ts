@@ -44,6 +44,7 @@ export const ROW_WORDS: Readonly<Record<string, string>> = {
   board_status_choice: 'Réglage du tableau',
   board_views: 'Affichage du tableau',
   card_comments: 'Commentaire',
+  card_comment_threads: 'Commentaire réglé',
   card_files: 'Pièce jointe',
   checklist_lists: 'Liste de contrôle',
   checklist_items: 'Case à cocher',
@@ -111,6 +112,7 @@ export const ROW_WORDS: Readonly<Record<string, string>> = {
   form_defs: 'Formulaire',
   form_receipts: 'Réponse classée d’un formulaire',
   plan_studies: 'Étude du planning',
+  workcal_project_days: 'Jours de travail du projet',
   runsheets: 'Déroulé heure par heure',
   runsheet_steps: 'Étape d’un déroulé',
   survey_defs: 'Sondage',
@@ -131,7 +133,7 @@ export const ROW_WORDS: Readonly<Record<string, string>> = {
   workcal_team_days: 'Jours de travail de l’équipe',
   workcal_team_rhythms: 'Rythme de l’équipe',
 };
-export const rowWord = (table: string): string => ROW_WORDS[table] ?? 'Ligne du projet';
+export const rowWord = (table: string): string => (Object.hasOwn(ROW_WORDS, table) ? ROW_WORDS[table]! : 'Ligne du projet');
 
 /** Colonnes d'une table, puis colonnes communes. */
 const TABLE_COLUMN_WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
@@ -142,7 +144,7 @@ const TABLE_COLUMN_WORDS: Readonly<Record<string, Readonly<Record<string, string
   board_column_looks: { note: 'Consigne', min_cards: 'Minimum de cartes' },
   board_extra: { type_keys: 'Fiches montrées', label_id: 'Étiquette montrée' },
   board_views: { config: 'Réglages de l’affichage' },
-  card_comments: { place_page: 'Endroit commenté', place_x: 'Endroit commenté', place_y: 'Endroit commenté' },
+  card_comments: { parent_id: 'Réponse à', place_page: 'Endroit commenté', place_x: 'Endroit commenté', place_y: 'Endroit commenté' },
   checklist_items: { list_id: 'Liste', done: 'Case cochée' },
   communications: { body: 'Message' },
   message_templates: { body: 'Message' },
@@ -188,6 +190,10 @@ const TABLE_COLUMN_WORDS: Readonly<Record<string, Readonly<Record<string, string
   proposals: { status: 'Réponse à la proposition', decision_note: 'Note de décision' },
   provider_project_rules: { online_forbidden: 'IA en ligne interdite', always_preview: 'Aperçu avant chaque envoi', words: 'Mots toujours masqués' },
   plan_studies: { content: 'Dates et dépendances essayées', kind: 'Sorte d’étude' },
+  workcal_project_days: {
+    rhythm: 'Semaine', closed: 'Fermetures', worked: 'Jours travaillés', open_on_closures: 'Travaille pendant les fermetures de l’équipe',
+    open_on_holidays: 'Travaille les jours fériés', everyone: 'Vaut pour tous',
+  },
   runsheets: { title: 'Nom', item_id: 'Élément lié', start_at: 'Début prévu', started_at: 'Lancé à', back_at: 'Retour en arrière décidé à', ended_at: 'Terminé à' },
   runsheet_steps: { title: 'Nom', details: 'Consignes', track: 'Partie du déroulé', offset_min: 'Heure prévue (minutes après le début)', started_at: 'Commencée à', ended_at: 'Finie à', skipped: 'Étape passée', decision: 'Décision' },
   survey_defs: { state: 'État du sondage', threshold: 'Seuil', results: 'Résultats' },
@@ -217,6 +223,8 @@ const COLUMN_WORDS: Readonly<Record<string, string>> = {
   actual_end: 'Fin réelle',
   constraint_type: 'Contrainte de date',
   constraint_date: 'Date de la contrainte',
+  start_half: 'Commence l’après-midi',
+  end_half: 'Finit à midi',
   method_key: 'Méthode',
   method_version: 'Version de la méthode',
   role_assignments: 'Rôles du projet',
@@ -301,6 +309,8 @@ export const columnWord = (table: string, column: string): string | null => TABL
 /** Valeurs rangées sous un code, quand la méthode ne les nomme pas. */
 const CODE_WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'items.constraint_type': CONSTRAINT_LABELS,
+  'items.start_half': { 1: 'Oui' },
+  'items.end_half': { 1: 'Oui' },
   'projects.status': { active: 'Actif', closed: 'Clôturé', archived: 'Archivé' },
   'project_phases.status': { pending: 'À venir', active: 'En cours', passed: 'Passée' },
   'method_versions.status': { draft: 'Brouillon', published: 'Publiée', deprecated: 'Abandonnée' },

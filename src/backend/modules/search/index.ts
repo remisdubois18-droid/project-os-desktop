@@ -57,7 +57,7 @@ export const searchModule: BackendModule = {
   createHandlers: createSearchHandlers,
   /** Index construit peu après l'ouverture, par lots qui cèdent la main : la première recherche n'attend pas sa construction. */
   onSessionOpen(session) {
-    session.service<SearchFiles>(SEARCH_FILES_PORT, (x) => ({ readAll: () => service(x).readAllFiles(), find: (query) => findFiles(x, query) }));
+    session.service<SearchFiles>(SEARCH_FILES_PORT, (x) => ({ readAll: () => service(x).readAllFiles(), find: (query) => findFiles(x, query), texts: () => service(x).fileTexts() }));
     setTimeout(() => {
       if (session.isClosed) return;
       const search = service(session);

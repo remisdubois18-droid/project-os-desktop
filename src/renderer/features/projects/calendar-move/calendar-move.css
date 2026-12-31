@@ -4,8 +4,48 @@
   outline: 2px dashed var(--primary);
   outline-offset: -2px;
 }
-.calendar-chip[draggable='true'] {
+.calendar-chip[draggable='true'],
+.calendar-tail[draggable='true'] {
   cursor: grab;
+}
+/* D-1387 : la grille se manie à la souris, aucun titre ne s'y sélectionne. Le titre d'une barre laisse passer la souris : elle prend le jour qu'elle voit. */
+.calendar-grid td {
+  user-select: none;
+}
+.calendar-tail > span {
+  pointer-events: none;
+}
+.calendar-items > li {
+  position: relative;
+}
+.calendar-edge {
+  position: absolute;
+  z-index: 2;
+  inset-block: 0;
+  width: 8px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.calendar-edge.is-start {
+  left: 0;
+}
+.calendar-edge.is-end {
+  right: 0;
+}
+.calendar-items > li:hover > .calendar-edge {
+  border: 0 solid var(--primary);
+}
+.calendar-items > li:hover > .calendar-edge.is-start {
+  border-left-width: 3px;
+}
+.calendar-items > li:hover > .calendar-edge.is-end {
+  border-right-width: 3px;
+}
+/* Au doigt, il n'y a pas de bord à tirer. */
+@media (hover: none) {
+  .calendar-edge {
+    display: none;
+  }
 }
 .calendar-move {
   display: flex;

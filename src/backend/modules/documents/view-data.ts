@@ -9,7 +9,8 @@ import { PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition, ViewDef } from '../../../core/contracts/method';
 import { toIsoDate } from '../../../core/domain/dates';
 import { itemNames } from '../../../core/domain/fields';
-import { groupList } from '../../../core/domain/list-display';
+import { groupLevels } from '../../../core/domain/list-display';
+import { groupsOf, sortsOf } from '../../../core/domain/list-levels';
 import { withProjectBoards } from '../../../core/domain/project-boards';
 import { isModuleColumn } from '../../../core/domain/view-columns';
 import { rollsDates } from '../../../core/domain/view-role-columns';
@@ -41,10 +42,10 @@ export async function readViewTable(ctx: ModuleContext, projectId: string, def: 
   const items = shown ? listed.filter((i) => shown.has(i.id)) : listed;
   if (shown && items.length === 0) throw new PosError('VALIDATION', 'Aucune ligne à exporter.');
   const columns = viewColumnKeys(def, view, options.columns);
-  const wanted = [...new Set([...columns, options.sort.key])];
+  const wanted = [...new Set([...columns, ...sortsOf(options).map((s) => s.key)])];
   // Un élément lié est souvent d'un autre type que la vue : son nom se lit dans tout le projet.
-  const by = options.groupBy ?? 'none';
-  const byLink = by.startsWith('field:') && isLinkColumn(def, view, by.slice('field:'.length));
+  const by = groupsOf({ groupBy: options.groupBy ?? 'none', groupThen: options.groupThen });
+  const byLink = by.some((g) => g.startsWith('field:') && isLinkColumn(def, view, g.slice('field:'.length)));
   const linkable = byLink || wanted.some((k) => isLinkColumn(def, view, k)) ? await ctx.app.call('items.list', { projectId }) : [];
   const names = itemNames(linkable);
   // Valeurs des colonnes calculées affichées, et de la colonne de tri si elle est calculée.
@@ -57,13 +58,13 @@ export async function readViewTable(ctx: ModuleContext, projectId: string, def: 
   const spanTypes = spanTypeKeys(def, view);
   const spans = rollsDates(view, columns) ? shownSpans(def, await ctx.app.call('items.list', { projectId, typeKeys: [...spanTypes] }), spanTypes) : undefined;
   // Regroupement de l'écran : même ordre de lignes, chaque élément une seule fois (il peut porter deux étiquettes).
-  const tags = by === 'label' ? await ctx.app.call('label.get', { projectId }) : null;
+  const tags = by.includes('label') ? await ctx.app.call('label.get', { projectId }) : null;
   const tagById = new Map((tags?.labels ?? []).map((l) => [l.id, l]));
   const today = toIsoDate(new Date());
   const labelsOf = (id: string) => (tags?.assignments ?? []).flatMap((a) => (a.itemId === id ? (tagById.get(a.labelId) ?? []) : []));
   const arrange = (sorted: Item[]): Item[] => {
-    const groups = groupList({ def, view, items: sorted, by, today, labels: tags?.labels ?? [], labelsOf, linkable });
-    return groups ? [...new Set(groups.flatMap((g) => g.items))] : sorted;
+    const groups = groupLevels({ def, view, items: sorted, by, today, labels: tags?.labels ?? [], labelsOf, linkable });
+    return groups ? [...new Set(groups.flatMap((g) => (g.leaf ? g.items : [])))] : sorted;
   };
   return viewTable(def, view, items, options, cells, { arrange, names, exact, spans });
 }

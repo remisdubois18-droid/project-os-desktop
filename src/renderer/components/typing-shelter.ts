@@ -5,13 +5,16 @@
  * cours, enregistrer ce qui sait s'enregistrer (`LockChoice`), écrire les copies de secours des réunions, puis garder tout le reste
  * dans la base chiffrée (`ui.keepUnsaved`), une copie par fiche (V-13). Une saisie connue qu'on ne sait pas garder : réponse `failed`, l'espace
  * reste ouvert et l'écran le dit. Rien n'est créé ni envoyé à la place de la personne.
+ *
+ * Le même registre nourrit le filet commun (`typing-net.ts`, D-1400) : une copie toutes les quelques secondes, pour un arrêt brutal.
  */
 import type { UnsavedAboutRef } from '../../core/contracts/api/ui';
 import { call, onAppEvent, watchCalls } from '../api/client';
-import { registerBeforeClose, runBeforeClose } from './before-close';
-import { askLeaveForm, guardsForLock, presenterRefusesLock, type DirtyGuard } from './leave-guard';
+import { registerBeforeClose, registerSpaceExit, runWrites } from './before-close';
+import { askLeaveForm, closeAccepted, guardsForLock, presenterRefusesLock, type DirtyGuard } from './leave-guard';
 import { fieldAt, fieldsAround, nearGesture, trackedField } from './typing-fields';
 import { isSelfSaving, nextRank, TypingLedger, type KeptField, type Sending, type Snapshot } from './typing-ledger';
+import { byRecord, recordKey, TypingNet, typingNet } from './typing-net';
 import { afterLeaveAnswer, leaveField, typingWatch } from './window-typing';
 
 export type ShelterAnswer = 'ok' | 'busy' | 'failed';
@@ -22,6 +25,8 @@ export const SHELTER_TIMEOUT_MS = 10_000;
 const VEIL_MAX_MS = 40_000;
 /** Attente au plus de la fin des appels en cours. */
 const QUIET_WAIT_MS = 5000;
+/** Au-delà de `SHELTER_TIMEOUT_MS`, pour retirer les copies devenues inutiles. */
+const DROP_WAIT_MS = 2000;
 
 /** Écran affiché, pour dire d'où vient la saisie et y revenir. */
 export interface TypingPlace {
@@ -56,23 +61,15 @@ export interface Sheltered {
 const saves = (g: DirtyGuard): boolean => g.onLock === 'save';
 const result = (answer: ShelterAnswer, copyIds: readonly string[] = [], onlyTrace = false, keys: readonly object[] = []): Sheltered => ({ answer, copyIds, onlyTrace, keys });
 
-/** Saisies rangées par fiche, dans l'ordre où elles ont été relevées. */
-function byRecord(all: readonly Snapshot[]): Snapshot[][] {
-  const groups = new Map<string, Snapshot[]>();
-  for (const x of all) {
-    const id = x.about ? `${x.about.kind}:${x.about.id}` : '';
-    groups.set(id, [...(groups.get(id) ?? []), x]);
-  }
-  return [...groups.values()];
+/** Rang du plus ancien formulaire modifié, parmi ceux dont les champs se copient ; `null` : aucun. */
+function oldestForm(guards: readonly DirtyGuard[]): number | null {
+  const since = guards.filter((g) => !saves(g)).map((g) => g.since ?? 0);
+  return since.length ? Math.min(...since) : null;
 }
 
 export async function shelterTyping(s: ShelterSteps): Promise<Sheltered> {
   if (s.refuses()) return result('failed');
-  const copied = (): DirtyGuard[] => s.guards().filter((g) => !saves(g));
-  const oldest = (): number | null => {
-    const since = copied().map((g) => g.since ?? 0);
-    return since.length ? Math.min(...since) : null;
-  };
+  const oldest = (): number | null => oldestForm(s.guards());
   const before = s.ledger.collect(oldest());
   s.leaveField();
   if (!(await s.quiet())) return result('busy');
@@ -84,7 +81,7 @@ export async function shelterTyping(s: ShelterSteps): Promise<Sheltered> {
   }
   await s.flush();
   if (!(await s.quiet())) return result('busy');
-  const rest = copied();
+  const rest = s.guards().filter((g) => !saves(g));
   // Un formulaire modifié sans aucun champ relevé : la modification vient d'ailleurs (bouton, glisser), une copie la perdrait.
   if (rest.some((g) => g.onLock === 'refuse' || !s.ledger.knows(g.since ?? 0))) return result('failed');
   const after = s.ledger.collect(oldest());
@@ -109,7 +106,8 @@ export async function shelterTyping(s: ShelterSteps): Promise<Sheltered> {
 /* ------------------------------------------------------------------ branchement à la page */
 
 interface LockBridge {
-  onShelter(listener: (id: number) => void): () => void;
+  /** `closing` : l'application va se fermer (D-1425), l'espace ne se verrouille pas. */
+  onShelter(listener: (id: number, closing: boolean) => void): () => void;
   answer(id: number, word: ShelterAnswer): void;
   onRefused(listener: (why: 'busy' | 'failed' | 'later') => void): () => void;
   now(): void;
@@ -152,16 +150,18 @@ const LEAVE_WAIT_MS = 1500;
 /** Lectures qui portent le texte saisi sans rien garder (doublons, aperçu, recherche) : elles ne comptent pas comme une écriture. */
 const READS = /\.(get|list|search|find|preview|check|similar|suggest|inspect|validate|estimate|compare|read)[A-Z]?/;
 /** Appels qui ne valent pas un envoi non plus : essai d'une connexion, copie faite pour un verrouillage qui peut être refusé. */
-const TRIES = /\.(test|verify|keepUnsaved)/;
+const TRIES = /\.(test|verify|keepUnsaved|discardUnsaved)/;
+/** Copies de saisie : jamais la preuve que la saisie est enregistrée. */
+const COPIES = /^ui\.(keep|discard)(Unsaved|Draft)$/;
 const sends = (method: string): boolean => !READS.test(method) && !TRIES.test(method);
 
 /** Voile posé pendant la mise à l'abri : plus aucune frappe ne peut arriver après le relevé. */
-function veil(): () => void {
+function veil(closing: boolean): () => void {
   const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const box = document.createElement('dialog');
   box.className = 'typing-veil';
-  box.setAttribute('aria-label', 'Verrouillage de l’Espace de travail');
-  box.textContent = 'Votre saisie est mise à l’abri avant le verrouillage de l’Espace de travail…';
+  box.setAttribute('aria-label', closing ? 'Fermeture de Project OS' : 'Verrouillage de l’Espace de travail');
+  box.textContent = `Votre saisie est mise à l’abri avant ${closing ? 'la fermeture de Project OS' : 'le verrouillage de l’Espace de travail'}…`;
   // Échap ne le ferme pas : ni le geste prévenu, ni l'insistance (Chromium ferme d'office une fenêtre après plusieurs appuis).
   box.setAttribute('closedby', 'none');
   box.addEventListener('cancel', (e) => e.preventDefault());
@@ -191,6 +191,20 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
   let turn = 0;
   let last: Sheltered | null = null;
 
+  const net = new TypingNet({
+    waiting: () => ledger.collect(oldestForm(guardsForLock()), 'net'),
+    keep: async (id, fields, about) => {
+      const at = place();
+      return (await call('ui.keepUnsaved', { ...(id ? { id } : {}), running: true, place: at.name, route: at.route, projectId: at.projectId, about, fields })).id;
+    },
+    discard: (id) => call('ui.discardUnsaved', { id }),
+    left: () => copyListeners.forEach((l) => l()),
+  });
+  typingNet.set(net);
+  off.push(() => typingNet.set(null));
+  // Changement d'Espace de travail accepté par la personne : ses copies partent avec sa saisie.
+  off.push(registerSpaceExit(() => net.forget().then(() => true)));
+
   const unveil = (): void => {
     lift?.();
     lift = null;
@@ -201,7 +215,10 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
   };
   const watched = new WeakSet<HTMLElement>();
   const redraws = new MutationObserver((records) => {
-    for (const el of new Set(records.map((r) => fieldAt(r.target instanceof HTMLElement ? r.target : r.target.parentElement)))) if (el) ledger.redrawn(el);
+    for (const el of new Set(records.map((r) => fieldAt(r.target instanceof HTMLElement ? r.target : r.target.parentElement)))) if (el) {
+      ledger.redrawn(el);
+      net.touched();
+    }
   });
   off.push(() => redraws.disconnect());
   /** Avant un geste : valeur de départ du champ et de ceux du même formulaire (un bouton peut les remplir). */
@@ -221,7 +238,9 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
   };
   const touch = (e: Event): void => {
     const el = fieldAt(e.target);
-    if (el) ledger.touch(el, () => trackedField(el));
+    if (!el) return;
+    ledger.touch(el, () => trackedField(el));
+    net.touched();
   };
   listen('focusin', visit);
   listen('pointerdown', visit);
@@ -246,6 +265,7 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
   const held = new Map<string, Started[]>();
   /** L'appel a abouti pour de bon. */
   const landedIn = (s: Started): void => {
+    if (COPIES.test(s.method)) return;
     if (sends(s.method)) ledger.passed(s);
     if (s.method === 'meetings.saveRecovery') ledger.saved(s.params, 'copy', s.at);
     // « Ma journée » écrit sans l'annoncer à l'écran.
@@ -269,6 +289,7 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
         if (ok && method === 'batch.commit') inside.forEach(landedIn);
       }
       if (!ok) return;
+      if (sends(method) && !COPIES.test(method)) net.settled();
       if (batch === undefined) landedIn(from);
       else held.set(batch, [...(held.get(batch) ?? []), from]);
     },
@@ -311,6 +332,9 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
     registerBeforeClose(async () => {
       leaveField();
       await landed();
+      // La personne a répondu à la question, ou rien n'était à perdre : ses copies partent. Sinon (arrêt demandé par l'application), elles
+      // l'attendent à la réouverture.
+      await (closeAccepted() ? net.forget() : net.now());
     }),
   );
 
@@ -326,18 +350,22 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
     copyListeners.forEach((l) => l());
   };
 
-  const run = async (): Promise<ShelterAnswer> => {
+  const run = async (closing: boolean): Promise<ShelterAnswer> => {
     const mine = ++turn;
     const at = place();
     unveil();
     last = null;
+    // Un seul délai pour tout : le processus principal n'attend pas plus (`SHELTER_ANSWER_TIMEOUT_MS`).
+    const end = performance.now() + SHELTER_TIMEOUT_MS;
+    const left = (more = 0): Promise<void> => pause(Math.max(0, end + more - performance.now()));
+    const held = await Promise.race([net.handOver(), pause(QUIET_WAIT_MS).then(() => new Map<string, string>())]);
     const steps: ShelterSteps = {
       ledger,
       guards: guardsForLock,
       refuses: presenterRefusesLock,
       leaveField: () => {
         // Relevé fait, plus aucune frappe ensuite ; le voile part de lui-même si aucune réponse ne vient.
-        const remove = veil();
+        const remove = veil(closing);
         const forgotten = setTimeout(unveil, VEIL_MAX_MS);
         lift = () => {
           clearTimeout(forgotten);
@@ -345,34 +373,45 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
         };
       },
       quiet,
-      flush: runBeforeClose,
-      keep: async (fields, about) => (await call('ui.keepUnsaved', { place: at.name, route: at.route, projectId: at.projectId, about, fields })).id,
+      flush: runWrites,
+      keep: async (fields, about) => {
+        // La copie faite pendant l'écriture devient celle du verrouillage.
+        const id = held.get(recordKey(about));
+        held.delete(recordKey(about));
+        return (await call('ui.keepUnsaved', { ...(id ? { id } : {}), place: at.name, route: at.route, projectId: at.projectId, about, fields })).id;
+      },
     };
+    /** Copies faites pendant l'écriture, sans objet désormais : tout est enregistré, ou la copie du verrouillage les remplace. */
+    const dropRest = (): Promise<unknown> => Promise.allSettled([...held.values()].map((id) => call('ui.discardUnsaved', { id })));
     const work = shelterTyping(steps).catch(() => result('failed'));
-    const done = await Promise.race([work, pause(SHELTER_TIMEOUT_MS).then(() => null)]);
+    const done = await Promise.race([work, left().then(() => null)]);
     if (turn !== mine) return 'busy';
+    await Promise.race([dropRest(), left(DROP_WAIT_MS)]);
     if (done?.answer === 'ok') {
       last = done;
       return 'ok';
     }
+    net.resume();
     // Refusé, ou trop long : une copie déjà faite, ou qui arriverait encore, ne sert plus.
     if (done) release(done);
     else void work.then(release);
     unveil();
     // Trop long ou écran occupé : à refaire ; le processus principal renonce après quelques essais et le fait dire.
     if (!done || done.answer === 'busy') return 'busy';
-    setNotice({ why: 'failed', at: at.name });
+    // Fermeture demandée : la question ordinaire vient ensuite, elle suffit.
+    if (!closing) setNotice({ why: 'failed', at: at.name });
     return 'failed';
   };
 
   const bridge = lockBridge();
   if (bridge) {
-    off.push(bridge.onShelter((id) => void run().then((answer) => bridge.answer(id, answer))));
+    off.push(bridge.onShelter((id, closing) => void run(closing).then((answer) => bridge.answer(id, answer))));
     off.push(
       bridge.onRefused((why) => {
         unveil();
         if (last) release(last);
         last = null;
+        net.resume();
         if (why === 'failed') setNotice(notice?.why === 'failed' ? notice : { why, at: place().name });
         if (why === 'later') setNotice({ why });
       }),
@@ -381,6 +420,7 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
 
   return () => {
     turn++;
+    net.stop();
     for (const f of off.splice(0)) f();
     unveil();
     ledger.clear();

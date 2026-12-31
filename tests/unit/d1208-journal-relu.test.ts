@@ -30,11 +30,14 @@ const JUGEES: Readonly<Record<string, { n: number; lit: readonly (readonly [stri
   'modules/projectcopy/deposit.ts': { n: 6, lit: [['project', 'purged']] },
   'modules/retention/service.ts': { n: 3, lit: [['project', 'closed']] },
   'modules/runsheets/service.ts': { n: 1, lit: [['runsheet', 'runsheet.moved']] },
+  'modules/guests/service.ts': { n: 1, lit: [['item', 'guests.arrival_noted']] },
   'modules/visits/service.ts': { n: 1, lit: [['item', 'visits.notes_imported']] },
   'modules/backup/schedule.ts': { n: 1, lit: [['workspace', 'backup.created']] },
   'modules/backup/erased-copies.ts': { n: 1, lit: [['workspace', 'backup.created']] },
   'workspace/aside-events.ts': { n: 3, lit: [['project', 'purged'], ['item', 'created']] },
   'workspace/document-contents.ts': { n: 1, lit: [['autre', 'documents.imported']] },
+  // Base abîmée (D-1403) : une fiche ou un projet perdu se refait d'après ses lignes ; les traces y sont écartées.
+  'modules/backup/salvage/repair.ts': { n: 3, lit: [['item', 'created'], ['item', 'updated'], ['item', 'transitioned'], ['item', 'deleted'], ['item', 'restored'], ['project', 'created'], ['project', 'updated'], ['project', 'closed']] },
   'modules/backup/last-copies.ts': { n: 1, lit: [['autre', 'documents.imported']] },
 };
 /** Le reste, et pourquoi une fausse ligne n'y change rien. */
@@ -59,7 +62,7 @@ const SANS_EFFET: Readonly<Record<string, number>> = {
   // Reprise d'un fichier de projet : la suite entière est comparée ou recopiée, sans croire une action.
   'modules/projectcopy/take-over.ts': 3, 'modules/projectfile/common-state.ts': 1, 'modules/projectfile/refresh.ts': 1, 'modules/projectfile/update.ts': 5, 'modules/projectfile/verify.ts': 2,
   // Échange de l'équipe lui-même, effacements, rangement des fichiers : la ligne sert de repère, pas de preuve.
-  'modules/team/changes/arrange.ts': 3, 'modules/team/changes/arrival.ts': 1, 'modules/team/changes/capture.ts': 1, 'modules/team/changes/engine.ts': 1, 'modules/team/changes/set-aside.ts': 1,
+  'modules/team/changes/arrange.ts': 3, 'modules/team/changes/arrival.ts': 1, 'modules/team/changes/capture.ts': 1, 'modules/team/changes/engine.ts': 1, 'modules/team/changes/same-view.ts': 1, 'modules/team/changes/set-aside.ts': 1,
   'modules/team/files/provenance.ts': 1, 'modules/team/rights/journal.ts': 1, 'modules/reports/migrations.ts': 1, 'modules/trash/files.ts': 1, 'modules/trash/purge-project.ts': 1, 'modules/trash/purge.ts': 1,
   'workspace/orphan-files.ts': 1, 'workspace/share-run.ts': 2,
 };

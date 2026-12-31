@@ -8,6 +8,7 @@
  * « Restaurer une sauvegarde » sur l'accueil (demande au coordinateur).
  */
 import type { FeatureModule } from '../types';
+import { besideBridge } from '../../api/beside';
 // Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
 const BackupPage = lazyScreen(() => import('./BackupPage'), 'BackupPage');
 import { BackupReminder } from './ReminderBanner';
@@ -22,6 +23,7 @@ import { EncryptedExportOpenButton } from './EncryptedExportOpen';
 import { lazyScreen } from '../../components/lazy-screen';
 
 export { RestoreBackupDialog } from './RestoreBackupDialog';
+export { SalvageDialog } from './SalvageDialog';
 
 export const backupFeature: FeatureModule = {
   id: 'backup',
@@ -31,7 +33,7 @@ export const backupFeature: FeatureModule = {
   // reste le premier du tableau (`d235-course-droits-chargements.test.ts` le lit à cette place).
   // Mandat D-288, s36a2 : raccourci « Exporter le dossier du projet… » dans la fiche du projet, et
   // « Ouvrir un dossier exporté… » sur l'accueil sans espace ouvert (poste neuf).
-  projectSheetPanels: [{ key: 'backup-dossier-shortcut', order: 50, render: (ctx) => <ProjectDossierShortcut project={ctx.project.project} opening={ctx.project.opening} /> }],
+  projectSheetPanels: [{ key: 'backup-dossier-shortcut', order: 50, render: (ctx) => (besideBridge() ? null : <ProjectDossierShortcut project={ctx.project.project} opening={ctx.project.opening} />) }],
   welcomeActions: [
     { key: 'backup-dossier-open', order: 50, render: () => <WelcomeDossierOpen /> },
     { key: 'backup-export-open', order: 51, render: () => <EncryptedExportOpenButton /> },

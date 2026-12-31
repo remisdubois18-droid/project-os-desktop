@@ -16,7 +16,7 @@ import { z } from 'zod';
 import type { AttachmentRefusal } from '../../domain/team-files';
 import type { Timestamp } from '../entities';
 import { fileRefSchema } from '../capture';
-import { idSchema, type ModuleApi } from './common';
+import { idSchema, noParams, type ModuleApi } from './common';
 import type { AwaitedState } from './documents-versions';
 
 /** État du fichier sur ce poste, relevé à chaque lecture (jamais stocké). */
@@ -44,6 +44,8 @@ export interface CardFile {
 export interface CardFileList {
   itemId: string;
   files: CardFile[];
+  /** D-1430 : la pièce qui vient d'être ajoutée est une photo dont le lieu de la prise de vue a été retiré. Absent sinon. */
+  placeRemoved?: true;
 }
 
 export interface CardFileCounts {
@@ -73,6 +75,9 @@ export const cardfileParams = {
   'cardfile.counts': z.strictObject({ projectId: idSchema }),
   /** D-552 : octets vérifiés d'une image jointe (PNG, JPEG, GIF ou WebP, 5 Mo au plus), pour la montrer en couverture. */
   'cardfile.image': z.strictObject({ id: idSchema }),
+  /** D-1430 : une photo jointe garde-t-elle le lieu de la prise de vue ? Réglage de ce poste, non par défaut. */
+  'cardfile.photoPlace': noParams,
+  'cardfile.setPhotoPlace': z.strictObject({ keep: z.boolean() }),
 };
 
 export interface CardFileResults {
@@ -81,6 +86,8 @@ export interface CardFileResults {
   'cardfile.remove': CardFileList;
   'cardfile.counts': CardFileCounts;
   'cardfile.image': CardFileImage;
+  'cardfile.photoPlace': { keep: boolean };
+  'cardfile.setPhotoPlace': { keep: boolean };
 }
 
 export type CardFileApi = ModuleApi<typeof cardfileParams, CardFileResults>;

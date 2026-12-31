@@ -128,6 +128,14 @@ export const uiMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'ui.0007_running_copies',
+    description: 'Décision D-1400 : saisie gardée pendant l’écriture, retrouvée après un arrêt brutal ; les saisies déjà gardées l’ont été par un verrouillage',
+    up(db) {
+      // 1 : gardée pendant l'écriture ; 0 : mise à l'abri par un verrouillage.
+      db.exec('ALTER TABLE ui_unsaved_copies ADD COLUMN running INTEGER NOT NULL DEFAULT 0;');
+    },
+  },
 ];
 
 export const uiModule: BackendModule = {

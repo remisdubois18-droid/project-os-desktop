@@ -13,6 +13,7 @@ import { resolveDeliverablesConfig } from '../../../core/deliverables/config';
 import { deliverableRows, RESERVE_LINK_KIND } from '../../../core/deliverables/follow-up';
 import { DELIVERABLE_LINK_KIND } from '../../../core/documents/deliverable-item';
 import { printedBy, type PrintDocument, type PrintTable } from '../../../core/documents/print-html';
+import { build, type ProjectList } from '../../../core/documents/project-lists-print';
 import { changesTables, decisionsTables, deliverablesSummary, deliverablesTables, plainRisksTable, REGISTER_TITLES, registerDocument, risksTables } from '../../../core/documents/register-print';
 import { typesWithTrait } from '../../../core/domain/method-model';
 import { plural } from '../../../core/domain/text';
@@ -47,7 +48,10 @@ const onlyPortfolio = (ctx: ModuleContext): string => `Ce registre n’a que vos
 
 const isList = (key: Params['register']): key is ProjectListKey => (PROJECT_LIST_KEYS as readonly string[]).includes(key);
 
+const listed = (list: ProjectList, currency = ''): Pick<Content, 'tables' | 'typed'> => ({ tables: list.tables, typed: { currency, tables: list.typed } });
+
 async function read(ctx: ModuleContext, p: Params): Promise<Content> {
+  const sheet = p.format === 'xlsx';
   const session = ctx.requireSession();
   const { projectId, today, register } = p;
   if (isList(register)) return readProjectList(ctx, register, p);
@@ -55,7 +59,7 @@ async function read(ctx: ModuleContext, p: Params): Promise<Content> {
     const { entries: all } = await ctx.app.call('decisions.register', { projectId });
     const shared = (session.teamRightsOf?.(session, projectId) ?? null) !== null;
     const entries = shared ? all.filter((e) => !FROM_PORTFOLIO.has(e.source)) : all;
-    return { rows: entries.length, summary: `${plural(entries.length, 'décision', 'décisions')}.`, tables: decisionsTables(entries, today, await lateCounterOf(ctx, today)), ...(entries.length < all.length ? { portfolio: true } : {}) };
+    return { rows: entries.length, summary: `${plural(entries.length, 'décision', 'décisions')}.`, ...listed(decisionsTables(entries, today, await lateCounterOf(ctx, today))), ...(entries.length < all.length ? { portfolio: true } : {}) };
   }
   const project = session.projects.get(projectId);
   const def = session.methods.get(project.methodKey, project.methodVersion).definition;
@@ -72,7 +76,7 @@ async function read(ctx: ModuleContext, p: Params): Promise<Content> {
       .map((type) => ({ type, items: session.items.list({ projectId, typeKeys: [type.key] }) }))
       .filter((x) => x.items.length > 0);
     const rows = kept.reduce((n, r) => n + r.rows.length, 0) + plain.reduce((n, x) => n + x.items.length, 0);
-    return { rows, summary: `${plural(rows, 'risque', 'risques')}.`, tables: [...risksTables(kept, currency), ...plain.map((x) => plainRisksTable(def, x.type, x.items))] };
+    return { rows, summary: `${plural(rows, 'risque', 'risques')}.`, ...listed(build([...risksTables(kept, currency), ...plain.map((x) => plainRisksTable(def, x.type, x.items))]), currency) };
   }
   const items = session.items.list({ projectId });
   const links = (...kinds: string[]) => kinds.flatMap((kind) => session.links.list({ projectId, kind }));
@@ -85,7 +89,7 @@ async function read(ctx: ModuleContext, p: Params): Promise<Content> {
     // Cible à la corbeille comprise : son type dit si la trace est celle d'une ligne du budget, comme à l'écran.
     const reported = links(REPORTED_LINK_KIND);
     const targets = reported.length > 0 ? session.items.list({ projectId, ids: reported.map((l) => l.toId), includeDeleted: true }) : [];
-    const tables = changesTables({
+    const all = changesTables({
       def,
       rows: sortChanges(impacts.rows, follow),
       follow,
@@ -94,11 +98,14 @@ async function read(ctx: ModuleContext, p: Params): Promise<Content> {
       currency,
       today,
       count: await lateCounterOf(ctx, today, projectId),
+      sheet,
     });
-    return { rows: impacts.rows.length, summary: `${plural(impacts.rows.length, 'demande', 'demandes')}, ${effect.pending} à décider.`, tables: config ? tables : tables.slice(-1) };
+    // Sans suivi réglé dans la méthode : la seule liste des demandes.
+    const from = config ? 0 : -1;
+    return { rows: impacts.rows.length, summary: `${plural(impacts.rows.length, 'demande', 'demandes')}, ${effect.pending} à décider.`, ...listed({ tables: all.tables.slice(from), typed: all.typed.slice(from) }, currency) };
   }
   const rows = deliverableRows(def, resolveDeliverablesConfig(def).config, items, links(DELIVERABLE_LINK_KIND, RESERVE_LINK_KIND), today);
-  return { rows: rows.length, summary: `${deliverablesSummary(rows)}.`, tables: deliverablesTables(rows, today, await lateCounterOf(ctx, today, projectId)) };
+  return { rows: rows.length, summary: `${deliverablesSummary(rows)}.`, ...listed(deliverablesTables(rows, today, await lateCounterOf(ctx, today, projectId), sheet)) };
 }
 
 export async function exportRegister(ctx: ModuleContext, p: Params): Promise<ApiResult<'documents.exportRegister'>> {

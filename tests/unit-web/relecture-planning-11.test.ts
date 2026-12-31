@@ -54,7 +54,9 @@ const fake = vi.hoisted(() => {
     },
     useLayoutEffect: (run: () => unknown, deps?: readonly unknown[]) => f.useEffect(run, deps),
     useSyncExternalStore: (_subscribe: unknown, read: () => unknown) => read(),
-    useContext: () => null,
+    /** Cadre de la fiche : les sections montées à part par l'essai y sont, comme à l'écran. */
+    sheet: null as unknown,
+    useContext: (context: unknown) => context === f.sheet || null,
     async call(method: string, params?: unknown): Promise<unknown> {
       f.calls.push({ method, params });
       const handler = f.handlers[method];
@@ -70,6 +72,9 @@ vi.mock('react', async (orig) => {
   type Hook = (...a: unknown[]) => unknown;
   return { ...real, ...Object.fromEntries(names.map((n) => [n, (...a: unknown[]) => ((fake.on ? fake[n] : real[n]) as Hook)(...a)])) };
 });
+/** Question de la page : comptée, et répondue par l'essai. */
+const page = vi.hoisted(() => ({ asked: 0, leaves: true }));
+vi.mock('../../src/renderer/components/confirm-dialog', async (orig) => ({ ...(await orig<object>()), askConfirm: () => (page.asked++, Promise.resolve(page.leaves)) }));
 vi.mock('../../src/renderer/components/toast', async (orig) => ({ ...(await orig<object>()), useToast: () => ({ success: () => undefined, error: () => undefined, info: () => undefined }) }));
 vi.mock('../../src/renderer/api/client', async (orig) => ({ ...(await orig<object>()), call: (m: string, p?: unknown) => fake.call(m, p), onAppEvent: () => () => undefined }));
 
@@ -77,7 +82,9 @@ const { ItemSchedulingSection } = await import('../../src/renderer/features/proj
 const { CommentsPanel, useCardComments } = await import('../../src/renderer/features/projects/CardComments');
 const { ItemEditor } = await import('../../src/renderer/features/projects/ItemEditor');
 const { ConfirmClose } = await import('../../src/renderer/components/ui');
-const { dirtyGuards, guardsForLock, registerDirtyGuard } = await import('../../src/renderer/components/leave-guard');
+const { afterLeaveSheet, confirmLeaveGuards, confirmLeaveScreen, dirtyGuards, guardsForLock, InSheet, registerDirtyGuard } = await import('../../src/renderer/components/leave-guard');
+const { afterLeaveAnswer, typingWatch } = await import('../../src/renderer/components/window-typing');
+fake.sheet = InSheet;
 const { nextRank } = await import('../../src/renderer/components/typing-ledger');
 
 type El = { type: unknown; props: Record<string, any> };
@@ -156,14 +163,14 @@ afterEach(() => {
 /** « Dates imposées et date limite » d'une tâche, avec les gestes de l'essai. */
 function section(item = task()) {
   const m = open(() => ItemSchedulingSection({ item, def, items: [item] }));
-  const inputs = () => findAll(m.draw(), (e) => e.type === 'input' || e.type === 'select');
+  const inputs = () => findAll(m.draw(), (e) => (e.type === 'input' && e.props.type !== 'checkbox') || e.type === 'select');
   return {
     ...m,
     edit: () => {
       byTestId(m.draw(), 'item-scheduling-open').props.onClick();
       m.draw();
     },
-    /** Dernier champ : la date limite ; premier : la contrainte. */
+    /** Dernier champ, hors cases « Demi-journées » : la date limite ; premier : la contrainte. */
     set: (at: 'first' | 'last', value: string) => {
       inputs().at(at === 'first' ? 0 : -1)!.props.onChange({ target: { value } });
       m.draw();
@@ -190,7 +197,7 @@ describe('planning-11 : « Dates imposées et date limite » déclare sa saisie'
     expect(others).toEqual([]);
     expect(guard!.onLock).toBe('copy');
     expect(await guard!.save!()).toBe(true);
-    expect(saved()).toEqual([{ id: 'i5', constraint: null, deadline: '2027-01-08' }]);
+    expect(saved()).toEqual([{ id: 'i5', constraint: null, deadline: '2027-01-08', halves: { start: false, end: false } }]);
     s.draw();
     expect(dirtyGuards()).toHaveLength(0);
   });
@@ -289,12 +296,13 @@ describe('D-1030 : le commentaire commencé est gardé en cas d’arrêt', () =>
     const lock = guardsForLock().find((g) => g.onLock === 'save')!;
     expect(await lock.save!()).toBe(true);
     expect(drafts()).toEqual([{ text: 'Prévoir deux salles', topic: null, place: null, edit: null }]);
-    expect(dirtyGuards()).toEqual([]);
+    const toCopy = () => guardsForLock().filter((g) => g.onLock === 'copy');
+    expect(toCopy()).toEqual([]);
     fake.handlers['ui.keepDraft'] = () => Promise.reject(new Error('disque plein'));
     c.act().setDraft('Prévoir trois salles');
     c.draw();
     expect(await lock.save!()).toBe(true);
-    expect(dirtyGuards()).toHaveLength(1);
+    expect(toCopy()).toHaveLength(1);
   });
 
   it('repris : l’endroit et la mention suivent le texte, rien n’est publié d’office ; publié, la copie part', async () => {
@@ -328,17 +336,17 @@ describe('D-1030 : le commentaire commencé est gardé en cas d’arrêt', () =>
   });
 });
 
-describe('planning-11 : la fiche demande avant de se fermer', () => {
-  const editor = async () => {
-    const onClose = vi.fn();
-    const m = open(() => ItemEditor({ target, method, items: [task()], projectId: 'p', onClose }));
-    await settle();
-    m.draw();
-    const sheet = () => one(m.draw(), (e) => typeof e.props.onClose === 'function' && e.props.title !== undefined && e.props.footer !== undefined);
-    return { ...m, onClose, close: () => sheet().props.onClose(), asked: () => findAll(m.draw(), (e) => e.type === ConfirmClose) };
-  };
-  const target = { mode: 'edit', itemId: 'i5' } as const;
+const target = { mode: 'edit', itemId: 'i5' } as const;
+const editor = async (of: Parameters<typeof ItemEditor>[0]['target'] = target) => {
+  const onClose = vi.fn();
+  const m = open(() => ItemEditor({ target: of, method, items: [task()], projectId: 'p', onClose }));
+  await settle();
+  m.draw();
+  const sheet = () => one(m.draw(), (e) => typeof e.props.onClose === 'function' && e.props.title !== undefined && e.props.footer !== undefined);
+  return { ...m, onClose, sheet, close: () => sheet().props.onClose(), asked: () => findAll(m.draw(), (e) => e.type === ConfirmClose) };
+};
 
+describe('planning-11 : la fiche demande avant de se fermer', () => {
   it('rien en attente : elle se ferme ; saisie d’un écran du dessous : elle n’est pas à elle', async () => {
     const release = registerDirtyGuard({ since: nextRank(), dirty: () => true });
     const e = await editor();
@@ -360,7 +368,7 @@ describe('planning-11 : la fiche demande avant de se fermer', () => {
     expect(ask!.props.message).toBeUndefined();
     ask!.props.onSave();
     await settle();
-    expect(saved()).toEqual([{ id: 'i5', constraint: null, deadline: '2027-01-08' }]);
+    expect(saved()).toEqual([{ id: 'i5', constraint: null, deadline: '2027-01-08', halves: { start: false, end: false } }]);
     expect(e.onClose).toHaveBeenCalledTimes(1);
   });
 
@@ -386,5 +394,134 @@ describe('planning-11 : la fiche demande avant de se fermer', () => {
     expect(e.asked()[0]!.props.onSave).toBeUndefined();
     e.asked()[0]!.props.onDiscard();
     expect(e.onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('D-1385 : la fiche quittée autrement que par « Fermer » pose la même question', () => {
+  beforeEach(() => void Object.assign(page, { asked: 0, leaves: true }));
+  const limit = () => {
+    const s = section();
+    s.edit();
+    s.set('last', '2027-01-08');
+    return s;
+  };
+
+  it('tout ce que la fiche affiche est dans son cadre', async () => {
+    const e = await editor();
+    expect(e.draw()).toMatchObject({ type: InSheet, props: { value: true } });
+  });
+
+  it('fiche suivante, rien en attente : elle s’ouvre sans question', async () => {
+    const e = await editor();
+    const next = vi.fn();
+    afterLeaveSheet(next);
+    await settle();
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(e.asked()).toHaveLength(0);
+    expect(e.onClose).not.toHaveBeenCalled();
+  });
+
+  it('saisie en attente : une seule question, même si la touche est répétée ; « Continuer » garde la fiche, « Abandonner » passe à la suivante', async () => {
+    const e = await editor();
+    limit();
+    const next = vi.fn();
+    afterLeaveSheet(next);
+    afterLeaveSheet(next);
+    expect(e.asked()).toHaveLength(1);
+    e.asked()[0]!.props.onContinue();
+    await settle();
+    expect(e.asked()).toHaveLength(0);
+    expect(next).not.toHaveBeenCalled();
+    afterLeaveSheet(next);
+    e.asked()[0]!.props.onDiscard();
+    await settle();
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(e.onClose).not.toHaveBeenCalled();
+    expect(page.asked).toBe(0);
+  });
+
+  it('« Enregistrer et fermer » écrit la saisie, puis passe à la fiche demandée', async () => {
+    const e = await editor();
+    limit();
+    const next = vi.fn();
+    afterLeaveSheet(next);
+    e.asked()[0]!.props.onSave();
+    await settle();
+    expect(saved()).toEqual([{ id: 'i5', constraint: null, deadline: '2027-01-08', halves: { start: false, end: false } }]);
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  it('texte tapé et pas envoyé : la question des textes commencés, une fois, sans celle des sections ensuite', async () => {
+    const e = await editor();
+    (one(e.draw(), (x) => (x.props.style as { display?: string } | undefined)?.display === 'contents').props.ref as { current: unknown }).current = {};
+    const c = comments();
+    c.act().setDraft('Prévoir deux salles');
+    c.draw();
+    let questions = 0;
+    let accepts = false;
+    typingWatch.set({
+      typedIn: () => true,
+      leave: async (stillLost, close) => {
+        questions++;
+        if (!stillLost() || accepts) afterLeaveAnswer(close);
+      },
+    });
+    const next = vi.fn();
+    afterLeaveSheet(next);
+    await settle();
+    expect(next).not.toHaveBeenCalled();
+    accepts = true;
+    afterLeaveSheet(next);
+    await settle();
+    typingWatch.set(null);
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(questions).toBe(2);
+    expect(e.asked()).toHaveLength(0);
+  });
+
+  it('écran quitté : la page demande pour elle, la fiche pour elle ; page refusée, la fiche ne demande rien', async () => {
+    const e = await editor();
+    limit();
+    const drop = vi.fn();
+    const release = registerDirtyGuard({ dirty: () => true, kept: { isSheltered: () => true, drop } });
+    page.leaves = false;
+    expect(await confirmLeaveScreen()).toBe(false);
+    expect(e.asked()).toHaveLength(0);
+    page.leaves = true;
+    // Quittée pour la page, gardée pour la fiche : la page reste, sa copie aussi.
+    const stays = confirmLeaveScreen();
+    await settle();
+    e.asked()[0]!.props.onContinue();
+    expect(await stays).toBe(false);
+    expect(drop).not.toHaveBeenCalled();
+    e.draw();
+    const left = confirmLeaveScreen();
+    await settle();
+    expect(page.asked).toBe(3);
+    e.asked()[0]!.props.onDiscard();
+    expect(await left).toBe(true);
+    expect(drop).toHaveBeenCalledTimes(1);
+    release();
+  });
+
+  it('rubrique changée : la fiche reste avec sa saisie, rien n’est demandé pour elle', async () => {
+    const e = await editor();
+    limit();
+    expect(await confirmLeaveGuards()).toBe(true);
+    expect(page.asked).toBe(0);
+    expect(e.asked()).toHaveLength(0);
+    expect(dirtyGuards()).toHaveLength(1);
+  });
+
+  it('création commencée, écran quitté : même question ; fiche retirée entre-temps, personne n’attend la réponse', async () => {
+    const e = await editor({ mode: 'create', typeKey: 'action' });
+    findAll(e.draw(), (x) => x.props.id === 'item-title')[0]!.props.onChange({ target: { value: 'Commander' } });
+    e.draw();
+    const left = confirmLeaveScreen();
+    await settle();
+    expect(page.asked).toBe(0);
+    expect(e.asked()).toHaveLength(1);
+    mounted.splice(0).forEach((m) => m.close());
+    expect(await left).toBe(false);
   });
 });

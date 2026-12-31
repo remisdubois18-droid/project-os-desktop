@@ -11,7 +11,7 @@ Ce chapitre vous aide à suivre l’argent que le projet attend : une subvention
 | Savoir ce qui est arrivé et ce qui tarde | « Noter une somme reçue » |
 | Ne pas oublier un justificatif | « Remettre un justificatif » |
 
-**Avant de commencer.** Cette rubrique paraît seulement si la méthode du projet la suit, comme **Événement**. Pour l’ajouter à une autre méthode :
+**Avant de commencer.** Cette rubrique paraît seulement si la méthode du projet la suit, comme **Événement**. Dans un projet déjà commencé, cliquez sur **Ajouter une rubrique…**, sous son menu : voir le [chapitre 4](04-projets-vues.md#ajouter-une-rubrique). Pour l’ajouter à une autre méthode :
 
 1. Dans le Studio, ouvrez votre méthode, puis **Réglages avancés** et l’onglet **Types d’éléments**.
 2. Dépliez **Ajouts prêts à l’emploi et réglages des modules**, puis **Argent à recevoir**.
@@ -56,7 +56,7 @@ si plusieurs clients paient au temps passé.
 2. Vérifiez la somme et la date, puis cliquez sur **Noter la somme**.
 
 Une somme peut arriver en plusieurs fois : chaque arrivée s’ajoute à la précédente. Quand le montant est atteint, la ligne est terminée.
-Si rien d’autre ne viendra, cochez la case qui le dit.
+Si rien d’autre ne viendra, cochez la case qui le dit. Si la somme dépasse le montant attendu, la fenêtre le dit et vous laisse la noter.
 
 ## Remettre un justificatif
 
@@ -72,4 +72,5 @@ justificatif à remettre dans les 30 jours. S’il y a les deux, le rappel dit l
 
 - Le logiciel n’encaisse rien et n’envoie aucune facture. Il ne remplace pas une comptabilité.
 - Il ne convertit pas les sommes à recevoir. Écrivez-les toutes avec taxes, ou toutes sans taxes, comme le budget du projet.
+- À la clôture du projet, les sommes encore attendues peuvent rester dans les [suites](24-reserves-visites-suites.md#suites-du-projet).
 - Seul le total reçu est gardé dans la fiche. Le détail de chaque arrivée se lit dans l’historique.

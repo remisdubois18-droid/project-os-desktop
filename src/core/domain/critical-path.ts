@@ -24,7 +24,9 @@
  * ailleurs (D-136). Calendrier de l'équipe absent : aucun calcul, aucun repli sur les jours du calendrier.
  */
 import { isIsoDate } from './dates';
-import { dependencyGap, effectiveTiming, lastWorkdayAtOrBefore, linkCalendar, predLateBound, shiftWorkdays, type DependencyType } from './link-timing';
+import type { DayHalves } from './day-halves';
+import { criticalPathInHalves } from './half-plan';
+import { dependencyGap, effectiveTiming, lastWorkdayAtOrBefore, linkCalendar, predLateBound, shiftWorkdays, workedMorning, type DependencyType } from './link-timing';
 import { heldDate, type TaskConstraint } from './task-constraint';
 import { workdayGap } from './workday-spans';
 import { MAX_DATE, MIN_DATE, countWorkdays, type WorkCalendar } from './workdays';
@@ -43,6 +45,10 @@ export interface CriticalPathTask {
   deadline?: string | null;
   /** Contrainte de date (D-555, D-1238) : « au plus tard » et « exactement » bornent la fin au plus tard comme une date limite ; sans effet sur les dates. */
   constraint?: TaskConstraint | null;
+  /** Commence l'après-midi, finit à midi (D-1368). */
+  halves?: DayHalves | undefined;
+  /** Calcul en demi-journées (`half-plan.ts`) : une tâche comptée en jours dure au moins ce nombre de places ; absent : 1. */
+  grain?: number;
 }
 
 /**
@@ -115,6 +121,7 @@ interface Node {
   calendar: WorkCalendar | null;
   deadline: string | null;
   constraint: TaskConstraint | null;
+  grain: number;
 }
 
 /** Composantes fortement connexes (Tarjan, itératif) : les nœuds d'un cycle (taille > 1, ou boucle sur soi). */
@@ -172,6 +179,8 @@ export function cycleMembers(ids: readonly string[], succ: ReadonlyMap<string, r
 
 export function criticalPath(a: CriticalPathInput): CriticalPathResult {
   if (a.calendar === null) return { status: 'no_calendar', tasks: [], excludedTasks: [], excludedLinks: [], lateLinks: [], finish: null };
+  const inHalves = criticalPathInHalves(a, criticalPath);
+  if (inHalves) return inHalves;
   const cal = a.calendar;
   const excludedTasks: CriticalPathResult['excludedTasks'] = [];
   const excludedLinks: CriticalPathResult['excludedLinks'] = [];
@@ -194,7 +203,7 @@ export function criticalPath(a: CriticalPathInput): CriticalPathResult {
       continue;
     }
     const [start, end] = s <= e ? [s, e] : [e, s];
-    nodes.set(task.id, { id: task.id, start: task.milestone ? end : start, end, milestone: task.milestone === true, calendar: task.calendar ?? null, deadline: isIsoDate(task.deadline) && inRange(task.deadline) ? task.deadline : null, constraint: task.constraint ?? null });
+    nodes.set(task.id, { id: task.id, start: task.milestone ? end : start, end, milestone: task.milestone === true, calendar: task.calendar ?? null, deadline: isIsoDate(task.deadline) && inRange(task.deadline) ? task.deadline : null, constraint: task.constraint ?? null, grain: task.grain ?? 1 });
     order.push(task.id);
   }
 
@@ -274,7 +283,8 @@ export function criticalPath(a: CriticalPathInput): CriticalPathResult {
   for (const id of [...topo].reverse()) {
     const n = nodes.get(id)!;
     const c = calOf(id);
-    const d = duration.get(id)!;
+    // Une tâche écrite sur des jours chômés se place comme une tâche d'un jour.
+    const d = n.milestone ? 0 : Math.max(n.grain, duration.get(id)!);
     let bound: string | null = projectFinish;
     const tighten = (b: string | null) => {
       bound = bound === null || b === null ? null : b < bound ? b : bound;
@@ -293,7 +303,7 @@ export function criticalPath(a: CriticalPathInput): CriticalPathResult {
     }
     let finish: string | null = bound === null ? null : lastWorkdayAtOrBefore(c, bound);
     for (const sb of startBounds) {
-      const lastStart = sb === null ? null : lastWorkdayAtOrBefore(c, sb);
+      const lastStart = sb === null ? null : lastWorkdayAtOrBefore(c, workedMorning(c, sb));
       const f = lastStart === null ? null : d <= 1 ? lastStart : shiftWorkdays(c, lastStart, d - 1);
       finish = finish === null || f === null ? null : f < finish ? f : finish;
     }

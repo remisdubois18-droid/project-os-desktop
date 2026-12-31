@@ -66,7 +66,7 @@ export const sheetTexts = (r: SheetRow, steps: readonly StepRow[]): FieldText[] 
 ];
 
 /** Champs qui portent un mot, ou `null` si tous les mots n'y sont pas. Le nom de la famille ne fait pas un extrait. */
-function found(texts: readonly FieldText[], words: readonly string[]): SearchRawField[] | null {
+export function found(texts: readonly FieldText[], words: readonly string[]): SearchRawField[] | null {
   const fields: SearchRawField[] = [];
   const seen = new Set<number>();
   for (const [field, text] of texts) {
@@ -79,8 +79,8 @@ function found(texts: readonly FieldText[], words: readonly string[]): SearchRaw
 }
 
 /** Ce qui n'est à aucun projet. */
-const NO_PROJECT = { projectId: null, itemId: null, projectName: '', projectDeleted: false, ref: '' } as const;
-const joined = (parts: readonly string[]): string => parts.filter((p) => p !== '').join(' · ');
+export const NO_PROJECT = { projectId: null, itemId: null, projectName: '', projectDeleted: false, ref: '' } as const;
+export const joined = (parts: readonly string[]): string => parts.filter((p) => p !== '').join(' · ');
 
 export function supplierHit(r: SupplierRow, words: readonly string[]): SearchRawRow | null {
   const fields = found(supplierTexts(r), words);

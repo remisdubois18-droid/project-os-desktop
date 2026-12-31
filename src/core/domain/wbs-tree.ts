@@ -99,8 +99,9 @@ export const compareWbsSiblings = (a: WbsTreeInput, b: WbsTreeInput): number => 
  */
 export function buildWbsTree<T extends WbsTreeInput>(
   items: readonly T[],
-  opts: { deletedIds?: ReadonlySet<string>; outsideIds?: ReadonlySet<string> } = {},
+  opts: { deletedIds?: ReadonlySet<string>; outsideIds?: ReadonlySet<string>; /** Ordre des frères ; absent : `compareWbsSiblings`. */ order?: (a: T, b: T) => number } = {},
 ): WbsTree<T> {
+  const order = opts.order ?? compareWbsSiblings;
   const byItemId = new Map(items.map((i) => [i.id, i]));
   const parentOf = new Map<string, string | null>();
   const detached = new Map<string, WbsDetachReason>();
@@ -124,7 +125,7 @@ export function buildWbsTree<T extends WbsTreeInput>(
   }
   // Boucles : un élément dont la remontée ne finit pas à une racine. On détache le premier de chaque boucle (ordre des frères).
   const settled = new Set<string>();
-  for (const start of [...items].sort(compareWbsSiblings)) {
+  for (const start of [...items].sort(order)) {
     if (settled.has(start.id)) continue;
     const path: string[] = [];
     const onPath = new Set<string>();
@@ -136,7 +137,7 @@ export function buildWbsTree<T extends WbsTreeInput>(
     }
     if (cur !== null && onPath.has(cur)) {
       const loop = path.slice(path.indexOf(cur)).map((id) => byItemId.get(id)!);
-      const first = loop.sort(compareWbsSiblings)[0]!;
+      const first = loop.sort(order)[0]!;
       parentOf.set(first.id, null);
       detached.set(first.id, 'cycle');
     }
@@ -151,7 +152,7 @@ export function buildWbsTree<T extends WbsTreeInput>(
   }
   const byId = new Map<string, WbsNode<T>>();
   const build = (parentKey: string | null, level: number, prefix: string): WbsNode<T>[] => {
-    const list = [...(childrenOf.get(parentKey) ?? [])].sort(compareWbsSiblings);
+    const list = [...(childrenOf.get(parentKey) ?? [])].sort(order);
     return list.map((item, k) => {
       const number = prefix ? `${prefix}.${k + 1}` : String(k + 1);
       const node: WbsNode<T> = { item, level, number, posInSet: k + 1, setSize: list.length, children: [] };

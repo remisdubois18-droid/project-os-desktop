@@ -6,6 +6,7 @@
  * `takeOldNotes` les reprend toutes à l'ouverture d'un espace. Celles que la base refuse (réunion annulée ou supprimée, projet clôturé,
  * autre espace) restent où elles sont et sont montrées à la personne (`features/locking/LockingBanner.tsx`) : elle seule les retire.
  */
+import { besideBridge } from '../api/beside';
 import { ApiError, call } from '../api/client';
 
 export interface LocalCopy {
@@ -96,9 +97,10 @@ const codeOf = (e: unknown): string => (e instanceof ApiError ? e.code : 'INTERN
 /**
  * Lit la copie de la base ; une copie laissée en clair est reprise à sa date dans la base chiffrée, puis retirée du poste, seulement une
  * fois la copie écrite (ou déjà là, identique). `refused` : elle reste en clair, et dit pourquoi (code du refus, ou un des deux d'ici).
- * Rien d'autre ne la retire que cette reprise et le geste de la personne.
+ * Rien d'autre ne la retire que cette reprise et le geste de la personne. La fenêtre « à côté » (D-1393) ne tape rien : aucune copie n'y est lue ni reprise.
  */
 export async function readAndAdopt(key: string): Promise<{ copy: LocalCopy | null; refused?: string }> {
+  if (besideBridge()) return { copy: null };
   const raw = rawNote(key);
   const old = parsed(raw);
   let stored: LocalCopy | null;

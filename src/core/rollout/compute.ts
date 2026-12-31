@@ -235,6 +235,9 @@ function curveDates(row: RolloutRow, stepKey: string | null): { planned: string 
   return { planned: cells[cells.length - 1]!.planned === null ? null : last(cells.map((c) => c.planned)), done: every ? last(cells.map((c) => c.done)) : null, finished: every || (stepKey === null && row.finished) };
 }
 
+/** Jour où une ligne doit être finie : le prévu de sa dernière étape, jamais celui d'une étape plus tôt ; `null` : pas encore prévu. */
+export const plannedEnd = (row: RolloutRow): string | null => curveDates(row, null)?.planned ?? null;
+
 const monday = (iso: string) => fromDayNumber(dayNumber(iso) - ((new Date(`${iso}T12:00:00Z`).getUTCDay() + 6) % 7));
 
 /** Cumul du prévu et du fait, par jour, par semaine ou par mois selon la durée. `null` : aucune date à dessiner. */

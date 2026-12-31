@@ -4,8 +4,8 @@ import { NATIVE_DEPTH_MAX, NATIVE_LIMITS, type NativeAlign, type NativeBlock } f
 import { imageText, numberMark, paintOf, type Paint } from '../../../../core/documents/native-spans';
 import { flatLive } from '../../../../core/documents/live-flat';
 import { $wholeSlots, $writtenText } from '../SlotNode';
-import { $createPageLinkNode, $createRichLinkNode } from '../RichLinkNode';
-import { citeAddress, citeText, type CiteChoice } from '../../../../core/documents/citations';
+import { $createPageLinkNode, $createRichLinkNode, $isRichLinkNode } from '../RichLinkNode';
+import { citeAddress, citedId, citeText, type CiteChoice } from '../../../../core/documents/citations';
 import { $blockOf, $nodeOf, inkStyle, isWritten, paintOfStyle, type Pick, type Placed } from './convert';
 import { $createPageTextNode, alignedAs, $isPageNode, $isPageTextNode, isListed, PLAIN, type PageNode, type PageTextNode, type TextShape } from './nodes';
 
@@ -576,6 +576,16 @@ export function $insertCite(cite: CiteChoice): void {
   const space = $createTextNode(' ');
   selection.insertNodes([link, space]);
   space.selectEnd();
+}
+
+/** Vrai si le curseur est juste après ce blanc : une espace tapée ne le double pas (D-1424). */
+export function $afterCiteSpace(): boolean {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection) || !selection.isCollapsed() || selection.anchor.offset !== 1) return false;
+  const node = selection.anchor.getNode();
+  if (!$isTextNode(node) || !node.getTextContent().startsWith(' ')) return false;
+  const before = node.getPreviousSibling();
+  return $isRichLinkNode(before) && citedId(before.getAddress()) !== null;
 }
 
 /** Garde de structure : la racine ne porte que des blocs de page, et la page n'est jamais vide. */

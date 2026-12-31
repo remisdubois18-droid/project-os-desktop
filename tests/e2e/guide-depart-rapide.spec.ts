@@ -2,13 +2,14 @@
  * « Départ rapide » du guide (`docs/guide/00-depart-rapide.md`), joué geste par geste, sans rien simuler. Seul : un Espace de travail, un
  * projet, des actions, le Kanban, une sauvegarde. À plusieurs, sur deux applications et un vrai dossier partagé : créer l'équipe, inviter,
  * comparer les mots, faire entrer, partager un projet, travailler à deux, départager deux saisies. Un geste de la page qui ne marche plus
- * fait échouer ce parcours. Prend les images `dr-*` et `eq-*` des chapitres « Départ rapide » et « Travailler en équipe ».
+ * fait échouer ce parcours. Le menu est celui d'un premier lancement, « Groupes à ouvrir » (D-1438) : c'est celui que la personne a sous les
+ * yeux. Prend les images `dr-*` et `eq-*` des chapitres « Départ rapide » et « Travailler en équipe ».
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { ensureTestVault, launch, sandbox, type Sandbox } from './app';
-import { nouveauProjet, rubrique } from './helpers/espaces';
+import { nouveauProjet, partie, rubrique } from './helpers/espaces';
 import { reposer } from './helpers/guide-exemple';
 import { cardIn, dragCardToColumn } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
@@ -37,7 +38,7 @@ async function creerEspace(page: Page): Promise<void> {
 }
 async function ouvrir(personne: string): Promise<Ordinateur> {
   const s = sandbox();
-  const { app, page } = await launch(s);
+  const { app, page } = await launch(s, { menuDeDepart: true });
   await remplirAccueil(page, personne);
   await creerEspace(page);
   // Les clés de l'équipe vivent au coffre : sans trousseau du système (Linux des essais), il s'ouvre avec un mot de passe.
@@ -60,12 +61,19 @@ async function ajouterAction(page: Page, titre: string, avant: () => Promise<voi
   await fiche.getByRole('button', { name: 'Créer', exact: true }).click();
   await expect(fiche).toBeHidden();
 }
+/** « Ouvrez Portefeuille, puis le groupe Personnes et moyens, puis Équipe » : le groupe est fermé au départ, puis reste ouvert. */
+async function ouvrirEquipe(page: Page): Promise<void> {
+  await partie(page, 'Portefeuille');
+  const groupe = page.locator('[data-space-menu]').getByRole('button', { name: 'Personnes et moyens', exact: true });
+  if ((await groupe.getAttribute('aria-expanded')) !== 'true') await groupe.click();
+  await rubrique(page, 'Équipe');
+}
 const ligne = (page: Page, titre: string) => page.getByRole('row').filter({ hasText: titre });
 
 test('départ rapide, seul : un Espace de travail, un projet, des actions, le Kanban, une sauvegarde', async () => {
   test.setTimeout(120_000);
   const s = sandbox();
-  const { app, page } = await launch(s);
+  const { app, page } = await launch(s, { menuDeDepart: true });
   try {
     await remplirAccueil(page, 'Camille Martin');
     await photoGuide(page, 'dr-01-espace');
@@ -126,7 +134,7 @@ test('départ rapide, à plusieurs : créer une équipe, inviter une collègue, 
     for (const titre of ACTIONS) await ajouterAction(c, titre);
 
     // 1. Créer l'équipe.
-    await rubrique(c, 'Équipe');
+    await ouvrirEquipe(c);
     await c.getByRole('button', { name: 'Créer une équipe…' }).click();
     const creer = c.getByRole('dialog', { name: 'Créer une équipe' });
     await creer.getByLabel('Nom de l’équipe').fill('Projets communs');
@@ -148,7 +156,7 @@ test('départ rapide, à plusieurs : créer une équipe, inviter une collègue, 
     await c.getByRole('dialog', { name: 'Code pour Nadia Leroy' }).getByRole('button', { name: 'J’ai donné le code' }).click();
 
     // 3. Chez Nadia : le code et le même dossier.
-    await rubrique(n, 'Équipe');
+    await ouvrirEquipe(n);
     await n.getByRole('button', { name: 'J’ai reçu un code…' }).click();
     const rejoindre = n.getByRole('dialog', { name: 'Rejoindre une équipe' });
     await rejoindre.getByLabel('Code reçu').fill(code);
@@ -189,7 +197,7 @@ test('départ rapide, à plusieurs : créer une équipe, inviter une collègue, 
     await ongletProjet(c, 'Actions', { exact: true });
     await expect(ligne(c, 'Relire la maquette')).toBeVisible(ATTENTE);
 
-    await rubrique(c, 'Équipe');
+    await ouvrirEquipe(c);
     await expect(c.getByTestId('team-exchange')).toContainText('Tout est à jour', ATTENTE);
     await expect(c.getByText('Là maintenant')).toBeVisible(ATTENTE);
     await photo(c, 'eq-06-equipe');

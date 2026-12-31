@@ -82,16 +82,15 @@ test('Arbre : bascule, niveaux, cumuls, abaisser au clavier, Annuler, fiche « D
   await page.keyboard.press('End');
   await expect(row(c)).toBeFocused();
   await page.keyboard.press('Alt+Shift+ArrowRight');
-  const live = page.getByTestId('wbs-live');
-  await expect(live).toContainText(`${c.ref} est maintenant sous ${lot.ref}.`);
+  await expect(page.getByText(`Ligne ${c.ref} mise sous ${lot.ref}.`).first()).toBeVisible();
   await expect.poll(async () => (await get(c)).parentId).toBe(lot.id);
   await expect(row(c)).toHaveAttribute('aria-level', '2');
   await expect(row(c)).toHaveAttribute('data-wbs-number', '1.3');
   await expect(row(lot)).toContainText('13/10/2031 → 28/10/2031');
   // « Annuler » atteint au clavier.
-  await page.getByTestId('wbs-undo').focus();
+  await page.keyboard.press('F8');
   await page.keyboard.press('Enter');
-  await expect(live).toContainText(`Annulé : ${c.ref} est revenu à sa place.`);
+  await expect(page.getByText(`C’est annulé : Ligne ${c.ref} mise sous ${lot.ref}.`).first()).toBeVisible();
   await expect.poll(async () => (await get(c)).parentId ?? null).toBeNull();
   await expect(row(c)).toHaveAttribute('aria-level', '1');
 

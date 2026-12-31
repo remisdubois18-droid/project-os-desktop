@@ -75,13 +75,14 @@ test('transcription, chemin court : import et micro, moteur préparé en un gest
   process.env.POS_STT_ENGINE_DIR = engine;
   process.env.POS_STT_WORKER = resolve('tests/helpers/stt-worker-stub.cjs');
   process.env.POS_STUB_DELAY_MS = '6000'; // le faux moteur émet ses phases puis quatre lignes d'avancement sur ces 6 s
-  const wav = (name: string) => {
+  // Un son par fichier : le même, importé deux fois, est reconnu et n'est pas ajouté.
+  const wav = (name: string, sound = 0) => {
     const p = join(s.root, name);
-    writeFileSync(p, Buffer.from(encodeWavPcm16Mono(new Float32Array(LOCAL_STT_SAMPLE_RATE * 2), LOCAL_STT_SAMPLE_RATE)));
+    writeFileSync(p, Buffer.from(encodeWavPcm16Mono(new Float32Array(LOCAL_STT_SAMPLE_RATE * 2).fill(sound), LOCAL_STT_SAMPLE_RATE)));
     return p;
   };
   const first = wav('comite.wav');
-  const second = wav('suite.wav');
+  const second = wav('suite.wav', 0.01);
 
   let clicks = 0;
   const click = async (l: Locator) => {

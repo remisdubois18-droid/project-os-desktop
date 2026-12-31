@@ -16,7 +16,8 @@ import { elements, firstElement, innerText, parseXml, rawDepthExceeds, rawElemen
 import { plural } from '../domain/text';
 import type { CsvIssue, CsvTable } from './csv';
 import { DEFAULT_WORK_TIME, dependencyTypeOf, validMinutesPerDay, type PlanningTaskLinks } from './planning-links';
-import { planningMark, type PlanningMark } from './planning-marks';
+import { fileHalves, planningMark, type PlanningMark } from './planning-marks';
+import type { DayHalves } from '../domain/day-halves';
 import type { TaskScheduling } from '../domain/task-constraint';
 import { constraintFromFile } from './scheduling';
 import { PLANNING_END_HEADER, PLANNING_PERSON_HEADER, PLANNING_START_HEADER, PROJECT_OS_FIELDS, type PlanningItemOrigin } from './planning-return';
@@ -328,6 +329,7 @@ export function mspdiTaskTable(p: MspdiProject, limits: Readonly<PlanningLimits>
   const planningScheduling: (TaskScheduling | null)[] = [];
   const planningOrigins: (PlanningItemOrigin | null)[] = [];
   const planningMarks: (PlanningMark | null)[] = [];
+  const planningHalves: (DayHalves | null)[] = [];
   const day = { start: p.dayStart, end: p.dayEnd, minutesPerDay: p.minutesPerDay };
   for (const [i, t] of p.tasks.entries()) {
     const line = i + 1;
@@ -370,6 +372,7 @@ export function mspdiTaskTable(p: MspdiProject, limits: Readonly<PlanningLimits>
     planningScheduling.push(t.scheduling ?? null);
     planningOrigins.push(t.origin ?? null);
     planningMarks.push(planningMark(t, day));
+    planningHalves.push(fileHalves(t, day));
     planningLinks.push({
       key: t.uid,
       predecessors: t.predecessors.map((l) => ({
@@ -380,7 +383,7 @@ export function mspdiTaskTable(p: MspdiProject, limits: Readonly<PlanningLimits>
       })),
     });
   }
-  return { headers: [...MSPDI_TASK_HEADERS], headerLine: 0, rows, emptyLines: 0, issues, planningLinks, ...(planningScheduling.some(Boolean) ? { planningScheduling } : {}), ...(planningOrigins.some(Boolean) ? { planningOrigins } : {}), ...(planningMarks.some(Boolean) ? { planningMarks } : {}) };
+  return { headers: [...MSPDI_TASK_HEADERS], headerLine: 0, rows, emptyLines: 0, issues, planningLinks, ...(planningScheduling.some(Boolean) ? { planningScheduling } : {}), ...(planningOrigins.some(Boolean) ? { planningOrigins } : {}), ...(planningMarks.some(Boolean) ? { planningMarks } : {}), ...(planningHalves.some(Boolean) ? { planningHalves } : {}) };
 }
 
 /** Tableau des ressources (une ressource = une ligne). */

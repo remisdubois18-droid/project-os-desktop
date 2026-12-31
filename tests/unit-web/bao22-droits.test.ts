@@ -25,8 +25,10 @@ vi.mock('../../src/renderer/api/client', async () =>
 /** Lectures de l'onglet servies sans attente : `useQuery` rend la vue préparée par l'essai. */
 const screen: { view: unknown } = { view: null };
 vi.mock('../../src/renderer/api/hooks', () => ({
-  useQuery: () => ({ data: screen.view, error: null, loading: false, reload: () => undefined }),
+  // Aucun brouillon n'attend (D-1401).
+  useQuery: (_read: unknown, deps: unknown[]) => ({ data: deps[0] === 'analysis' ? [] : screen.view, error: null, loading: false, reload: () => undefined }),
 }));
+vi.mock('../../src/renderer/components/toast', () => ({ useToast: () => ({ success: () => undefined, error: () => undefined, info: () => undefined }) }));
 
 const { loadAnalyses } = await import('../../src/renderer/features/analyses/data');
 const { AnalysesTab } = await import('../../src/renderer/features/analyses/AnalysesTab');

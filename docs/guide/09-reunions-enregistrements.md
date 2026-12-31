@@ -77,6 +77,7 @@ Inscrivez la réunion dans le projet : vous pourrez ensuite la préparer, la ten
 | **Type de réunion** | Choisir les sections du compte rendu et, selon la méthode, un premier ordre du jour. |
 | **Modalité** | **En salle**, **À distance** ou **Hybride**. |
 | **Lien d’accès** | Coller le lien de la visioconférence. Sans `https://` au début, Project OS l’ajoute. |
+| **Participants** | Choisir les personnes attendues. Vous pourrez en ajouter pendant la préparation. |
 
 **Choisir une réunion prévue par la méthode.** Si la méthode du projet en prévoit, la liste **Réunion prévue par la méthode** les
 propose. La réunion choisie est créée une seule fois, avec son titre, son type et son étape. Donnez-lui ensuite ses heures dans
@@ -122,7 +123,9 @@ Une série crée toutes les réunions d’un coup. Chacune a son ordre du jour, 
    Les choix suivent la date, par exemple « Chaque mois, le premier mardi ».
 3. Dans **Fin de la série**, donnez un nombre de réunions ou une dernière date possible.
 4. Si l’une des dates tombe un jour férié ou fermé, choisissez quoi faire dans **Si le jour n’est pas travaillé**.
-5. Lisez le nombre de réunions et les dates annoncés, puis cliquez sur **Planifier**.
+5. Si le titre porte un numéro, comme « Point d’équipe n°1 », la case **Numéroter à la suite** le fait avancer d’une réunion à l’autre.
+   Décochez-la si ce numéro désigne autre chose, un lot par exemple.
+6. Lisez le nombre de réunions et les dates annoncés, puis cliquez sur **Planifier**.
 
 Pour changer la série ensuite, ouvrez l’une de ses réunions. Dans l’onglet **Préparation**, dépliez le bloc **Répétition**. Les boutons
 datés mènent d’une réunion à l’autre. Les autres agissent à partir de la réunion ouverte :
@@ -151,6 +154,7 @@ datés mènent d’une réunion à l’autre. Les autres agissent à partir de l
 - Une réunion ajoutée par **Répéter** ou **Prolonger** reprend le titre, l’horaire, le lien, les participants et vos points libres.
 - Un point libre est un point que vous avez écrit. Un point relié à un élément du projet n’est pas repris.
 - L’horaire, la modalité, le lien et le titre cochés remplacent ceux des suivantes. Les personnes et les points libres s’y ajoutent.
+- Avec **Titre**, chaque réunion garde son propre numéro. Si elles portent toutes le même, cochez **Numéroter à la suite**.
 - Un décalage va jusqu’à 60 jours. Il est refusé s’il place une réunion suivante avant la réunion ouverte, ou le même jour.
 - Une réunion déjà tenue ou annulée ne change pas.
 - **Arrêter la série…** garde les réunions déjà travaillées : notes, pièce jointe, proposition, compte rendu ou enregistrement.
@@ -207,9 +211,10 @@ par celles en retard, les décisions à instruire et les propositions à examine
 
 ### L’horaire, le lieu et le lien
 
-Le bloc **Horaire et lieu** réunit les heures, la modalité et le lien d’accès.
+Le bloc **Horaire et lieu** réunit les heures, le lieu, la modalité et le lien d’accès.
 
 - Pour changer les heures, cliquez sur **Modifier l’horaire**, puis sur **Enregistrer**.
+- Pour changer le lieu, cliquez sur **Modifier le lieu**, puis sur **Enregistrer**.
 - Pour changer la modalité ou le lien, cliquez sur **Modifier la modalité et le lien**, puis sur **Enregistrer**.
 - **Ouvrir le lien** montre d’abord l’adresse exacte et vous demande de confirmer.
 - **Copier le lien** le garde une minute dans le presse-papiers : collez-le aussitôt.
@@ -353,7 +358,8 @@ Une pièce jointe reste avec la réunion et peut être projetée.
 1. Dans **Pièces jointes**, cliquez sur **Parcourir…** et choisissez le fichier, ou saisissez son chemin.
 2. Cliquez sur **Joindre**.
 
-Le fichier est copié dans l’Espace de travail et l’original ne bouge pas. **Ouvrir** l’affiche et **Retirer** l’enlève de la réunion.
+Le fichier est copié dans l’Espace de travail et l’original ne bouge pas. Une photo est copiée sans le lieu de la prise de vue
+([Photos jointes](02-espace-sauvegarde.md#photos-jointes)). **Ouvrir** affiche le fichier et **Retirer** l’enlève de la réunion.
 Il reste dans **Éléments supprimés**, sous le menu du projet, d’où vous pouvez le restaurer sur ce même ordinateur.
 
 Vous pouvez aussi glisser des fichiers ou un courriel sur la réunion, et en faire une tâche : voir
@@ -434,7 +440,7 @@ motif est obligatoire et reste dans l’historique.
 Une proposition garde une idée de la séance sans modifier le projet. Vous l’acceptez ou la rejetez plus tard.
 
 1. Sous un point, ou sous les notes générales, cliquez sur **Proposer…**.
-2. Choisissez la nature : action ou décision. Certaines méthodes ajoutent l’exigence.
+2. Choisissez la nature : action, décision ou risque. Selon la méthode, aussi une exigence ou une réserve.
 3. Donnez l’**Intitulé** et, au besoin, le **Responsable** et l’**Échéance**. L’extrait source reprend votre note.
 4. Cliquez sur **Enregistrer la proposition**.
 
@@ -659,12 +665,17 @@ L’écran les compte, par exemple « 4 points sur 4 ont un repère ». Vous pou
 - **Un point commence ici** : à côté d’un passage, choisissez le point qui commence là. Votre repère n’est jamais remplacé.
 - **Retirer le repère** : l’enlève. Un repère posé par la séance ne revient pas.
 - **Corriger** : change le texte d’un passage. **Enregistrer la correction** crée une nouvelle version, l’original est gardé.
-- **Enregistrement retenu** : choisit l’enregistrement s’il y en a plusieurs. Un compte rendu n’en utilise qu’un.
+- **Enregistrement retenu** : choisit l’enregistrement s’il y en a plusieurs. Au départ, un compte rendu n’en utilise qu’un.
+- **Réunir les enregistrements** : reprend tous les textes l’un après l’autre, quand la réunion a été coupée en deux.
 
 **À savoir :**
 
 - Chaque passage va au point dont le repère le précède. Si vous revenez plus tard à un point, la suite reste sous le point d’avant.
 - Le texte sans repère, ou placé avant le premier, va dans « Texte parlé non classé ».
+- Avec des enregistrements réunis, **Placer avant** change leur ordre et **Ne garder que…** revient à un seul. Le début
+  d’un enregistrement continue le dernier point du précédent, jusqu’à son premier repère. Le résumé par une IA les lit tous.
+- Les voix sans nom prennent alors des numéros à la suite : « Voix 1 » du second enregistrement devient « Voix 3 » si le premier en a
+  deux. Donnez les noms d’abord, le texte sera plus clair.
 - Pour un enregistrement importé, ou après une coupure dont l’heure est inconnue, posez les repères à la main. Un
   texte importé sans horaires ne peut pas être rangé par point.
 - Le texte d’un point incertain va avec les points à confirmer, si le compte rendu a cette section.
@@ -716,7 +727,8 @@ Si la connexion est déjà activée sans cette case, cliquez sur **Modifier l’
 
 ### Exporter un compte rendu publié
 
-Sous chaque version publiée, choisissez le **Format** : **Page web (HTML)** ou **Document Word (DOCX)**. Puis choisissez :
+Sous chaque version publiée, choisissez le **Format** : **Page web (HTML)**, **Document Word (DOCX)** ou **Document PDF**. Puis
+choisissez :
 
 - **Ranger dans la réunion** : une copie rejoint les pièces jointes, sous le nom `CR-<référence>-v<version>`. Refaire le même
   export n’ajoute pas de copie.
@@ -728,7 +740,8 @@ Pour la présentation de votre organisation, cochez **Avec un modèle de l’org
 **À savoir :**
 
 - Seules les versions publiées s’exportent, pas le brouillon.
-- Un modèle Word donne un fichier Word, un modèle ODT donne un fichier ODT. Le PDF demande Word ou LibreOffice sur ce poste.
+- Un modèle Word donne un fichier Word, un modèle ODT donne un fichier ODT. Avec un modèle, le PDF demande
+  Word ou LibreOffice sur ce poste. Sans modèle, il ne demande rien.
 - Avec un modèle, le nom du fichier porte aussi le nom et la version du modèle. Si le modèle ou une donnée change, une nouvelle
   copie s’ajoute et l’ancienne reste.
 - Dans une réunion en lecture seule, **Enregistrer sous…** reste possible.
@@ -756,7 +769,7 @@ Pour un courriel :
 
 - La phrase type se règle pour le projet dans la rubrique **Communications**, sous **Texte d’envoi des comptes rendus**. Pour tout
   l’Espace de travail, elle se règle dans la page **Connecteurs**.
-- Les courriels joignent le fichier simple, sans modèle de l’organisation.
+- Les courriels joignent le fichier simple, en page web, en Word ou en PDF, sans modèle de l’organisation.
 - Tout en bas, la liste **Envois** garde la trace des courriels et des invitations. **Reprendre ces destinataires** réutilise la
   même liste.
 - Aucun courriel ne part d’une réunion annulée.
@@ -904,6 +917,7 @@ Vous avez déjà le son de la réunion ? Ajoutez-le.
 **À savoir :**
 
 - Formats acceptés : .wav, .mp3, .m4a, .aac, .ogg, .oga, .opus, .webm, .flac et .mp4, 500 Mo au plus. Une vidéo est gardée entière, image comprise ; seul son son est transcrit.
+- Le même fichier n’entre pas deux fois dans une réunion : un message dit quand il a été ajouté.
 - Un service de transcription en ligne accepte 100 Mo au plus, et OpenAI moins de 25 Mo. Sur votre poste, seule la durée compte : 4 heures au plus.
 - Les vidéos .mp4 de Teams ou de Zoom s’importent telles quelles. Trop lourde pour un service en ligne, une vidéo se convertit d’abord en .mp3 avec un autre logiciel.
 
@@ -926,6 +940,7 @@ le texte se relit, se corrige et sert au compte rendu comme les autres.
 **À savoir :**
 
 - Le fichier pèse 10 Mio au plus. Les fichiers .vtt, .srt et .txt doivent être enregistrés en UTF-8, le codage habituel.
+- Un passage abîmé est écarté, le reste est importé. La fenêtre vous donne les lignes en cause.
 - Un fichier illisible est refusé et rien n’est ajouté. Le message dit pourquoi, avec le numéro de la ligne s’il est connu.
 - Seul le texte est gardé, avec ses repères de temps. Conservez vous-même le fichier d’origine si vous en avez besoin.
 - Le nom de la personne qui parle apparaît seulement si le fichier l’indique clairement. Project OS ne devine aucun nom.
@@ -940,12 +955,14 @@ Une fois le son transcrit, Project OS peut séparer les voix. Il ne devine aucun
 2. Cliquez sur **Reconnaître les voix**. Comptez quelques minutes pour une heure de réunion.
 3. En face de **Voix 1** et des suivantes, écrivez le nom. Les participants sont proposés, et un extrait aide à reconnaître la personne.
 4. Cliquez sur **Enregistrer les noms**.
+5. Si une personne entendue n’est pas encore notée présente, **Noter « présent »** le fait pour vous.
 
 **À savoir :**
 
 - Tout se fait sur ce poste. Rien n’est envoyé et aucune empreinte de voix n’est gardée.
 - Le même nom donné à deux voix les réunit.
-- Un passage porte une seule voix, celle qui y parle le plus. Relisez les échanges rapides.
+- Un passage porte une seule voix, celle qui y parle le plus. Il peut mêler deux personnes sous un seul nom, surtout dans un échange rapide.
+  Relisez avant de citer quelqu’un.
 - Chaque geste crée une nouvelle version du texte ; la précédente reste lisible.
 - Il faut le son, et un texte avec des repères de temps.
 
@@ -1081,7 +1098,7 @@ La ligne en haut du panneau **Transcription** dit si votre poste peut transcrire
 **Sans internet**, demandez les trois fichiers du modèle à la personne qui gère votre poste, par exemple sur une clé USB.
 Cliquez sur **Copier depuis un dossier…** et choisissez le dossier qui les contient.
 
-**Pour vérifier le moteur**, ouvrez **Services d’IA** (partie **Paramètres**). À côté de la transcription sur ce poste, cliquez
+**Pour vérifier le moteur**, ouvrez **Paramètres**, groupe **Services branchés**, puis **Services d’IA**. À côté de la transcription sur ce poste, cliquez
 sur **Régler**, ou sur **Configurer…** la première fois. Cliquez ensuite sur **Vérifier le moteur**.
 
 Sans transcription, vous pouvez toujours enregistrer vos réunions et importer une transcription.

@@ -61,7 +61,7 @@ export const projectTemplateItemSchema = z.strictObject({
   phase: methodKey.nullable(),
   methodElement: keySchema.max(64).optional(),
   parent: localKey.optional(),
-  scheduling: z.strictObject({ constraint: z.strictObject({ type: z.enum(CONSTRAINT_TYPES), day: day.nullable() }).nullable(), deadline: day.nullable() }).optional(),
+  scheduling: z.strictObject({ constraint: z.strictObject({ type: z.enum(CONSTRAINT_TYPES), day: day.nullable() }).nullable(), deadline: day.nullable(), halves: z.strictObject({ start: z.boolean(), end: z.boolean() }).optional() }).optional(),
   coverColor: z.string().regex(/^[a-z]{1,20}$/).optional(),
   labels: z.array(z.string().min(1).max(LABEL_NAME_MAX)).max(200),
   lists: z.array(z.strictObject({

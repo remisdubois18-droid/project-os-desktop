@@ -50,6 +50,16 @@ describe('atelier-exigence — proposer une exigence depuis une réunion', () =>
     }
   });
 
+  it('risque et réserve (D-1407) : proposés, acceptés, puis nommés dans le compte rendu', async () => {
+    const { meetingId, projectId } = await meetingIn(methodeRecette());
+    for (const [targetTypeKey, title] of [['risque', 'Livraison en retard'], ['reserve', 'Porte qui frotte']] as const) {
+      const p = await app.call('meetings.createProposal', { meetingId, targetTypeKey, title });
+      expect((await app.call('meetings.acceptProposal', { id: p.proposal.id })).item).toMatchObject({ typeKey: targetTypeKey, title, projectId });
+    }
+    const draft = (await app.call('meetings.generateMinutes', { meetingId })) as unknown;
+    expect(JSON.stringify(draft)).toMatch(/\[Risque\] Livraison en retard[\s\S]*\[Réserve[^\]]*\] Porte qui frotte/);
+  });
+
   it('sans rôle déclaré : l’exigence reste refusée (proposition et vérification), rien d’écrit', async () => {
     const { projectId, meetingId } = await meetingIn(cycleVCopie('test.sans_role'));
     await expect(app.call('meetings.createProposal', { meetingId, targetTypeKey: 'exigence', title: 'X' })).rejects.toMatchObject({ code: 'VALIDATION' });
@@ -57,11 +67,11 @@ describe('atelier-exigence — proposer une exigence depuis une réunion', () =>
     expect(await app.call('proposals.list', { projectId })).toEqual([]);
   });
 
-  it('un autre type (cas de test) reste refusé, avec un message qui nomme les trois natures', async () => {
+  it('un autre type (cas de test) reste refusé, avec un message qui nomme les natures', async () => {
     const { meetingId } = await meetingIn(methodeRecette());
     await expect(app.call('meetings.createProposal', { meetingId, targetTypeKey: 'cas_test', title: 'X' })).rejects.toMatchObject({
       code: 'VALIDATION',
-      message: expect.stringContaining('des actions, des décisions ou des exigences'),
+      message: expect.stringContaining('des actions, des décisions, des exigences, des risques ou des réserves'),
     });
   });
 });

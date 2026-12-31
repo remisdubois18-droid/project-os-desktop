@@ -31,7 +31,7 @@ describe('passage — garde du geste « Proposer » offert aux panneaux de la r�
 
   it('méthode sans aucun type proposable : rien', () => {
     const def = structuredClone(cycleV_2_2_0);
-    def.objectTypes = def.objectTypes.map((t) => ({ ...t, traits: t.traits.filter((x) => x !== 'action' && x !== 'decision') }));
+    def.objectTypes = def.objectTypes.map((t) => ({ ...t, traits: t.traits.filter((x) => !['action', 'decision', 'risk'].includes(x)) }));
     expect(meetingProposeOffered({ ...ok, def })).toBe(false);
   });
 

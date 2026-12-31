@@ -3,7 +3,7 @@
  * identifiants ; les valeurs sont relues ici, par les mêmes méthodes que l'écran. Une page de plus = une entrée dans `SHEETS`.
  */
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
-import { REPORT_DIM_LABELS } from '../../../core/contracts/api/portfolio-reports';
+import { dimLabel } from '../../../core/contracts/api/portfolio-reports';
 import type { ExportSheet, ScreenExportFormat } from '../../../core/contracts/api/documents-exports';
 import { PosError } from '../../../core/contracts/errors';
 import { printedBy, type PrintDocument } from '../../../core/documents/print-html';
@@ -88,7 +88,7 @@ const SHEETS: { [K in ExportSheet['kind']]: { stem: string; name: string; build:
       const run = await ctx.app.call('portfolio.runReport', { today, definition, reading: sheet.reading });
       if (run.widgets.length === 0) throw new PosError('VALIDATION', 'Ce rapport est vide : ajoutez-y un cadre avant de l’exporter.');
       // Les filtres sont dits avec le nom de leurs valeurs : un document sans eux ferait croire à l'ensemble des projets.
-      const filters = [...definition.filters, ...sheet.reading].map((f) => `${REPORT_DIM_LABELS[f.dim]} : ${f.keys.map((k) => filterLabel(run, f.dim, k)).join(', ')}`);
+      const filters = [...definition.filters, ...sheet.reading].map((f) => `${dimLabel(f.dim, run.fields)} : ${f.keys.map((k) => filterLabel(run, f.dim, k)).join(', ')}`);
       return { doc: withUncounted(reportPrintDocument({ name, definition, run, filters, today, footer: printedBy(new Date()) }), run.unreadable), count: run.widgets.length };
     },
   },
@@ -101,9 +101,10 @@ const SHEETS: { [K in ExportSheet['kind']]: { stem: string; name: string; build:
       const shown = [...new Set(sheet.keys)].flatMap((k) => byKey.get(k) ?? []);
       if (shown.length === 0) throw new PosError('VALIDATION', 'Aucune décision à exporter.');
       const names = new Map(projects.map((p) => [p.id, p.name]));
-      const tables = decisionsTables(shown, today, await lateCounterOf(ctx, today), (e) => (e.projectIds.length === 0 ? 'Portefeuille' : e.projectIds.map((id) => names.get(id) ?? 'Projet').join(', ')));
+      const { tables, typed } = decisionsTables(shown, today, await lateCounterOf(ctx, today), (e) => (e.projectIds.length === 0 ? 'Portefeuille' : e.projectIds.map((id) => names.get(id) ?? 'Projet').join(', ')));
       return {
         doc: { title: 'Décisions de tous les projets', subtitle: `Situation au ${formatDateFr(today)} — ${plural(shown.length, 'décision affichée', 'décisions affichées')} sur ${entries.length}`, orientation: 'landscape', footer: printedBy(new Date()), tables },
+        typed: { currency: '', tables: typed },
         count: shown.length,
       };
     },

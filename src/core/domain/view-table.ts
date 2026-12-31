@@ -11,6 +11,8 @@ import { shownField } from './amount-fields';
 import { displayValue, exactNumber, exactValue, itemNames, linkedText, type ItemNames } from './fields';
 import { findType, findWorkflow, stateCategory } from './method-model';
 import { chosenColumns } from './list-display';
+import { isIsoDate } from './dates';
+import { sortsOf, type ColumnSort } from './list-levels';
 import { isRollupColumn } from './rollups';
 import { roleCellText, roleColumnKeys, roleColumnLabel } from './view-role-columns';
 import { searchFold } from './search-text';
@@ -22,11 +24,15 @@ import { isLinkField, linkedIds } from './link-fields';
 export interface ViewTableOptions {
   query: string;
   hideClosed: boolean;
-  sort: { key: string; dir: 1 | -1 };
+  sort: ColumnSort;
+  /** Tris suivants (D-1386) : ils départagent ce que le premier laisse à égalité. */
+  sortThen?: ColumnSort[] | undefined;
   /** Colonnes choisies par la personne (D-561) ; absent : celles de la méthode. */
   columns?: string[] | undefined;
   /** Regroupement choisi (D-561) : l'export suit l'ordre des groupes. */
   groupBy?: string | undefined;
+  /** Regroupements suivants, chacun dans le précédent (D-1386). */
+  groupThen?: string[] | undefined;
 }
 
 export const DEFAULT_VIEW_TABLE_OPTIONS: ViewTableOptions = Object.freeze({
@@ -42,11 +48,16 @@ export interface ViewTableColumn {
   description?: string;
 }
 
+/** Valeur d'une case, pour un tableur (D-1402) : un nombre s'additionne, une date `AAAA-MM-JJ` se trie. */
+export type ViewCellValue = { kind: 'number'; value: number } | { kind: 'date'; value: string };
+
 export interface ViewTableRow {
   itemId: string;
   ref: string;
   /** Textes des cellules, dans l'ordre des colonnes. */
   cells: string[];
+  /** Fichier de tableur : à la même place, la valeur d'une case qui est un nombre ou une date ; `null` : un texte. */
+  values?: (ViewCellValue | null)[];
 }
 
 export interface ViewTable {
@@ -122,12 +133,17 @@ export function viewRows(def: MethodDefinition, view: ViewDef, items: readonly I
       const c = stateCategory(def, i.typeKey, i.state);
       return c !== 'done' && c !== 'cancelled';
     });
-  const { key, dir } = options.sort;
+  const orders = sortsOf(options).map((s) => compareBy(def, view, list, s, cells, () => names ?? itemNames(items)));
+  return [...list].sort((a, b) => orders.reduce((d, order) => d || order(a, b), 0) || refNumber(a.ref) - refNumber(b.ref));
+}
+
+/** Ordre de deux lignes selon une colonne ; zéro : à égalité, le tri suivant départage. */
+function compareBy(def: MethodDefinition, view: ViewDef, list: readonly Item[], { key, dir }: ColumnSort, cells: ModuleColumnValues | null | undefined, names: () => ItemNames): (a: Item, b: Item) => number {
   if (isModuleColumn(key) || isLinkColumn(def, view, key)) {
-    const byItem: Record<string, SortOnly> = isModuleColumn(key) ? (cells?.[key] ?? {}) : linkSorts(list, key, names ?? itemNames(items));
+    const byItem: Record<string, SortOnly> = isModuleColumn(key) ? (cells?.[key] ?? {}) : linkSorts(list, key, names());
     // Sans valeur : en dernier dans les deux sens.
     const without = (i: Item) => (byItem[i.id]?.sort ?? null) === null;
-    return [...list].sort((a, b) => Number(without(a)) - Number(without(b)) || compareCells(byItem[a.id], byItem[b.id]) * dir || refNumber(a.ref) - refNumber(b.ref));
+    return (a, b) => Number(without(a)) - Number(without(b)) || compareCells(byItem[a.id], byItem[b.id]) * dir;
   }
   // Une seule règle pour toutes les colonnes : sans valeur en dernier dans les deux sens, un choix par son rang dans la méthode, un texte en français.
   const value = (i: Item): string | number | null => {
@@ -144,10 +160,10 @@ export function viewRows(def: MethodDefinition, view: ViewDef, items: readonly I
     return field?.type === 'enum' ? (rank(field.options ?? [], v) ?? v) : v;
   };
   const values = new Map(list.map((i) => [i.id, value(i)]));
-  return [...list].sort((a, b) => {
+  return (a, b) => {
     const [va, vb] = [values.get(a.id)!, values.get(b.id)!];
-    return Number(va === null) - Number(vb === null) || (va === null ? 0 : compareValues(va, vb) * dir) || refNumber(a.ref) - refNumber(b.ref);
-  });
+    return Number(va === null) - Number(vb === null) || (va === null ? 0 : compareValues(va, vb) * dir);
+  };
 }
 
 const FRENCH = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
@@ -187,6 +203,23 @@ export function exactCellText(def: MethodDefinition, item: Item, key: string, ce
   return field?.type === 'number' ? exactValue(field, item.fields[key]) : viewCellText(def, item, key, cells, names);
 }
 
+const FRENCH_DATE = /^(\d{2})\/(\d{2})\/(\d{4})$/;
+const asDate = (value: unknown): ViewCellValue | null => (isIsoDate(value) ? { kind: 'date', value } : null);
+const asNumber = (value: unknown): ViewCellValue | null => (typeof value === 'number' && Number.isFinite(value) ? { kind: 'number', value } : null);
+
+/** Valeur d'une case de tableur, `text` étant ce qu'elle montre ; jamais devinée : un titre « 12 » ou « 01/02/2026 » reste un texte. */
+function exactCell(def: MethodDefinition, item: Item, key: string, cells: ModuleColumnValues | null | undefined, text: string): ViewCellValue | null {
+  if (roleColumnLabel(key)) return asDate(text.replace(FRENCH_DATE, '$3-$2-$1'));
+  if (isModuleColumn(key)) {
+    // Une colonne calculée est un nombre ou une date si c'est bien ce qu'elle montre, et pas seulement son rang de tri.
+    const sort = cells?.[key]?.[item.id]?.sort;
+    if (typeof sort === 'number') return text === exactNumber(sort) ? asNumber(sort) : null;
+    return typeof sort === 'string' && text.replace(FRENCH_DATE, '$3-$2-$1') === sort ? asDate(sort) : null;
+  }
+  const field = fieldAt(def, item, key);
+  return field?.type === 'number' ? asNumber(item.fields[key]) : field?.type === 'date' ? asDate(item.fields[key]) : null;
+}
+
 export interface ViewTableExport {
   /** Ordre des lignes à l'écran (regroupement). */
   arrange?: (rows: Item[]) => Item[];
@@ -204,6 +237,9 @@ export function viewTable(def: MethodDefinition, view: ViewDef, items: readonly 
   const text = exact ? exactCellText : viewCellText;
   return {
     columns: keys.map((k) => viewColumn(def, view, k)),
-    rows: arrange(viewRows(def, view, items, options, cells, names)).map((i) => ({ itemId: i.id, ref: i.ref, cells: keys.map((k) => roleCellText(def, i, k, spans) ?? text(def, i, k, cells, names)) })),
+    rows: arrange(viewRows(def, view, items, options, cells, names)).map((i) => {
+      const shown = keys.map((k) => roleCellText(def, i, k, spans) ?? text(def, i, k, cells, names));
+      return { itemId: i.id, ref: i.ref, cells: shown, ...(exact ? { values: keys.map((k, at) => exactCell(def, i, k, cells, shown[at]!)) } : {}) };
+    }),
   };
 }

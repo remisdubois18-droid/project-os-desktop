@@ -101,7 +101,9 @@ export function activityLineMeta(line: ActivityLine, when: string): string {
           ? `${by} ${line.receivedFrom ? `a inscrit le visa reçu ${ofName(line.receivedFrom)}` : 'a posé son visa'}${version}${verdict}`
           : line.kind === 'visa_changed'
             ? `${by} a changé ${line.receivedFrom ? `le visa reçu ${ofName(line.receivedFrom)}` : 'son visa'}${version}${verdict}`
-            : `${by} a commenté un élément qui vous désigne`;
+            : line.kind === 'reply'
+              ? `${by} a répondu à ${line.alsoReplied ? 'un commentaire auquel vous avez aussi répondu' : 'votre commentaire'}`
+              : `${by} a commenté un élément qui vous désigne`;
   return [what, ...(line.ref ? [] : [line.projectName]), when].join(' · ');
 }
 

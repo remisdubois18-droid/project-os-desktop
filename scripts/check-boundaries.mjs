@@ -45,6 +45,7 @@ const DECLARED_EXCEPTIONS = [
   { from: 'backend/modules/analyses/export-pdf.ts', to: 'backend/modules/documents/charter.ts', names: ['charterPrint'] },
   { from: 'backend/modules/finance/budget-export.ts', to: 'backend/modules/documents/charter.ts', names: ['charterPrint'] },
   { from: 'backend/modules/meetings/briefing-export.ts', to: 'backend/modules/documents/charter.ts', names: ['charterPrint'] },
+  { from: 'backend/modules/meetings/minutes-export.ts', to: 'backend/modules/documents/charter.ts', names: ['charterHeads', 'charterPrint'] },
   // D-1073 : séparation des voix, par le même moteur du poste (une seule tâche à la fois) ; aucun envoi.
   { from: 'backend/modules/recordings/service-voices.ts', to: 'backend/modules/providers/localEngine.ts', names: ['LocalSttError', 'runVoiceSeparation'] },
   { from: 'backend/modules/reports/service.ts', to: 'backend/modules/documents/charter.ts', names: ['charterDeck', 'charterPrint'] },
@@ -56,6 +57,8 @@ const DECLARED_EXCEPTIONS = [
   // D-379 (DATA-N07) : l'effacement définitif d'un projet supprimé trouve les lignes du projet par la même classification que le
   // fichier du projet (portées déclarées des modules), sans la recopier.
   { from: 'backend/modules/trash/purge-project.ts', to: 'backend/modules/projectfile/select.ts', names: ['projectRowQueries'] },
+  // D-1403 : le compte rendu d'une récupération nomme ce qui manque avec les mêmes mots que « Tout ce qui la concerne », sans les recopier.
+  { from: 'backend/modules/backup/salvage/salvage.ts', to: 'backend/modules/people/everything-labels.ts', names: ['TABLE_WORDS'] },
   // D-485 : le dossier choisi pour un projet est signalé s'il est synchronisé par un service en ligne, par la même détection que l'Espace de
   // travail et les sauvegardes, sans la recopier.
   { from: 'backend/modules/projectfolder/service.ts', to: 'backend/modules/backup/synced-folder.ts', names: ['detectSyncedFolder'] },
@@ -124,7 +127,9 @@ const DECLARED_EXCEPTIONS = [
   // serveur résout lui-même par le lecteur unique (`readCalendarOf`) ; jamais un calendrier de l'écran. Le changement de la façon de compter ne lit aucun calendrier.
   { from: 'backend/modules/automations/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendarOf'] },
   // D-868 : l'échéance écrite par un automatisme attend un jour de travail, compté avec le calendrier que le serveur lit lui-même.
-  { from: 'backend/modules/flows/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendarOf'] },
+  { from: 'backend/modules/flows/service.ts', to: 'backend/modules/workcal/read.ts', names: ['dueOnWorkday'] },
+  // Échéance posée par un changement de statut, au même jour que celle d'un automatisme (D-1424).
+  { from: 'backend/modules/core/passage-who.ts', to: 'backend/modules/workcal/read.ts', names: ['dueOnWorkday'] },
   // CAL-g (D-132 (2), D-136 Q1, D-170) : la charge du projet, la charge partagée et leur recalcul en lecture partielle comptent avec les jours de travail que le
   // serveur lit lui-même, par le lecteur unique ; jamais ceux de l'écran. Les trois lisent les mêmes calendriers. Passage accordé le 2026-11-08 par ORCH (P-6).
   { from: 'backend/modules/finance/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendars'] },
@@ -133,7 +138,8 @@ const DECLARED_EXCEPTIONS = [
   { from: 'backend/modules/resources/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendars'] },
   // CAL-l (D-183 (3), D-184 QL-5, D-185) : la charge partagée lit aussi l'état de la copie portée de chaque projet vu (`carriedStateOf`, sans date ni nom) et compte
   // un projet tenu par un prêt avec les jours portés, comme son onglet « Charge » ; la capacité reste celle de l'espace.
-  { from: 'backend/modules/portfolio/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendars', 'carriedStateOf'] },
+  { from: 'backend/modules/portfolio/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendars', 'carriedStateOf', 'hasOwnDays'] },
+  // D-1367 : un projet qui a ses propres jours de travail se lit à part, par la même règle.
   // CAL-h (D-136 Q1 et Q2 (1), D-175) : la lecture serveur du planning (`planning.workdays`) lit les calendriers par le lecteur unique des jours de travail,
   // jamais ceux de l'écran ; module neuf, car CAL-i tient le module des jours de travail pendant son lot. Passage accordé le 2026-11-08 par ORCH (P-6).
   { from: 'backend/modules/planning/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendars'] },
@@ -150,6 +156,8 @@ const DECLARED_EXCEPTIONS = [
   // Relecture des réunions (reunions-15) : une série « chaque jour de travail » compte ses dates avec le calendrier que le serveur lit lui-même
   // par le lecteur unique, comme les rythmes et les échéances ci-dessus ; jamais celui de l'écran.
   { from: 'backend/modules/meetings/service-series.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendarOf'] },
+  // D-1433 : la fiche du registre dit si des absences sont gardées, sans en lire une.
+  { from: 'backend/modules/retention/register.ts', to: 'backend/modules/workcal/read.ts', names: ['hasAbsence'] },
   // SM-35 (D-211, ADR-0030) : la signature facultative du fichier de méthode se sert de la clé du poste, de la signature et du jugement du
   // signataire du fichier de projet (F1B), sans les recopier : jamais un second mécanisme. Passage demandé à ORCH (P-6) ; le registre et
   // CTRL-5 sont archivés depuis le 2026-12-15 (US-023) : l'exception reste parce qu'elle est empruntée (contrôlé ci-dessous).

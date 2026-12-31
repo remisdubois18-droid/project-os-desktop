@@ -33,6 +33,7 @@ export function shapeSearch(raw: SearchRawResult, params: { includeArchived?: bo
     snippetField,
     ...(line.row.parent ? { parent: line.row.parent } : {}),
     ...(line.row.spoken ? { spoken: line.row.spoken } : {}),
+    ...(line.row.day ? { day: line.row.day } : {}),
     ...(line.row.facts ? { facts: line.row.facts } : {}),
   }));
   return { hits, total, more, capped: raw.capped === true && total > 0, types: raw.types };

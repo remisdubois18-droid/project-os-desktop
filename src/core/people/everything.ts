@@ -47,8 +47,26 @@ export interface NameMatcher {
    * d'une autre personne ; une écriture d'un seul mot ne désigne que si elle est seule.
    */
   designates(text: string): boolean;
+  /** Places du texte où l'une des écritures est citée. */
+  spans(text: string): Span[];
   /** Passages du texte autour de chaque citation (`around` signes de part et d'autre ; citations voisines réunies). */
   passages(text: string, around: number): string[];
+}
+
+/** Début et fin (exclue) d'une citation dans un texte. */
+export type Span = [number, number];
+
+/** Passages d'un texte autour de ses citations ; les citations voisines sont réunies. */
+export function passagesAt(text: string, spans: readonly Span[], around: number): string[] {
+  const cut: Span[] = [];
+  for (const [start, end] of [...spans].sort((a, b) => a[0] - b[0])) {
+    const from = Math.max(0, start - around);
+    const to = Math.min(text.length, end + around);
+    const last = cut.at(-1);
+    if (last && from <= last[1]) last[1] = Math.max(last[1], to);
+    else cut.push([from, to]);
+  }
+  return cut.map(([a, b]) => `${a > 0 ? '…' : ''}${text.slice(a, b).replace(/\s+/g, ' ').trim()}${b < text.length ? '…' : ''}`);
 }
 
 /** Cherche l'une des écritures d'une personne. Une écriture sans aucune lettre ni chiffre est ignorée. */
@@ -73,6 +91,21 @@ export function nameMatcher(names: readonly string[]): NameMatcher {
   const alone = source === null ? null : new RegExp(`^[^\\p{L}\\p{N}]*(?:${[...patterns].join('|')})[^\\p{L}\\p{N}]*$`, 'u');
   const whole = (text: string) => alone !== null && alone.test(fold(text));
   const full = complete.size === 0 ? null : new RegExp(`(?<!\\p{L})(?:${[...complete].join('|')})(?!\\p{L})`, 'gu');
+  const spans = (text: string): Span[] => {
+    if (source === null || !quick!.test(fold(text))) return [];
+    // Places dans le texte d'origine : le pli peut changer la longueur (accents décomposés, ligatures).
+    let folded = '';
+    const at: number[] = [];
+    let i = 0;
+    for (const ch of text) {
+      const f = fold(ch);
+      for (let k = 0; k < f.length; k++) at.push(i);
+      folded += f;
+      i += ch.length;
+    }
+    at.push(text.length);
+    return [...folded.matchAll(new RegExp(source, 'gu'))].map((m) => [at[m.index]!, at[m.index + m[0].length]!]);
+  };
   return {
     test: (text) => quick !== null && quick.test(fold(text)),
     whole,
@@ -89,29 +122,8 @@ export function nameMatcher(names: readonly string[]): NameMatcher {
       }
       return false;
     },
-    passages(text, around) {
-      if (source === null || !quick!.test(fold(text))) return [];
-      // Places dans le texte d'origine : le pli peut changer la longueur (accents décomposés, ligatures).
-      let folded = '';
-      const at: number[] = [];
-      let i = 0;
-      for (const ch of text) {
-        const f = fold(ch);
-        for (let k = 0; k < f.length; k++) at.push(i);
-        folded += f;
-        i += ch.length;
-      }
-      at.push(text.length);
-      const spans: [number, number][] = [];
-      for (const m of folded.matchAll(new RegExp(source, 'gu'))) {
-        const from = Math.max(0, at[m.index]! - around);
-        const to = Math.min(text.length, at[m.index + m[0].length]! + around);
-        const last = spans.at(-1);
-        if (last && from <= last[1]) last[1] = Math.max(last[1], to);
-        else spans.push([from, to]);
-      }
-      return spans.map(([a, b]) => `${a > 0 ? '…' : ''}${text.slice(a, b).replace(/\s+/g, ' ').trim()}${b < text.length ? '…' : ''}`);
-    },
+    spans,
+    passages: (text, around) => passagesAt(text, spans(text), around),
   };
 }
 
@@ -160,6 +172,8 @@ export interface PersonTraces {
   name: string;
   /** Écritures cherchées : le nom, puis les autres écritures de la fiche. */
   names: string[];
+  /** Courriels et téléphones cherchés (D-1432) : relevés dans les fiches qui la décrivent, ou donnés à la main. */
+  contacts: string[];
   at: string;
   total: number;
   groups: { key: PersonTraceGroup; label: string; total: number; entries: PersonTrace[] }[];
@@ -172,6 +186,7 @@ export interface PersonTraces {
 /** Limites de la recherche, dites à l'écran et dans l'export. */
 export const PERSON_TRACE_LIMITS: readonly string[] = [
   'La recherche se fait par le nom et ses autres écritures : un surnom, une faute de frappe, un prénom seul ou des initiales ne sont pas trouvés, et un homonyme peut l’être à tort.',
+  'Les courriels et les téléphones lus dans les fiches qui la décrivent sont cherchés aussi, sauf l’adresse d’un service (« accueil@… ») et ce qui figure aussi sur la fiche d’une autre personne. Une donnée trouvée ainsi peut encore être celle de quelqu’un d’autre : seul le passage est montré.',
   'Un nom plus long que le sien (« Anne-Marie Martin » pour « Marie Martin ») peut être celui d’une autre personne : seul le passage est montré. Vérifiez-le, et ouvrez la fiche si c’est bien elle.',
   'Une fiche qui décrit la personne (invité, inscription, partie prenante, contact d’un fournisseur, réponse à un formulaire) est montrée en entier, avec ses commentaires. Ailleurs, seul le passage qui la cite est montré. Ses paroles ne sont trouvées que si la transcription dit que c’est elle qui parle.',
   'Le contenu d’une pièce jointe n’est trouvé que si Project OS sait lire son texte ; celui d’une image ou d’un scan est reconnu avec des fautes possibles, et le son n’est pas cherché.',
@@ -186,6 +201,9 @@ export function privateNote(n: number): string | null {
     ? null
     : `${plural(n, 'passage trouvé dans des notes privées ou d’autres données propres à ce poste n’est pas écrit', 'passages trouvés dans des notes privées ou d’autres données propres à ce poste ne sont pas écrits')} dans l’export : relisez-${n > 1 ? 'les' : 'le'} à l’écran.`;
 }
+
+/** Phrase des courriels et téléphones cherchés, suivie d'une espace ; vide sans aucun. */
+export const contactsNote = (contacts: readonly string[]): string => (contacts.length === 0 ? '' : `Courriels et téléphones cherchés : ${contacts.join(' ; ')}. `);
 
 /** Range les données trouvées par famille ; `max` borne ce qui est rendu par famille, jamais les totaux. */
 export function groupTraces(traces: readonly PersonTrace[], max: number): PersonTraces['groups'] {
@@ -227,7 +245,7 @@ ${g.entries
 <style>body{font-family:system-ui,sans-serif;margin:2rem;color:#1a1a1a}table{border-collapse:collapse;width:100%;margin-bottom:1.5rem}th,td{border:1px solid #bbb;padding:.35rem .5rem;text-align:left;vertical-align:top;font-size:.9rem}th{background:#eee}.note{border:1px solid #b58900;padding:.5rem 1rem;margin-bottom:1rem}</style>
 </head><body>
 <h1>${e(`Données concernant ${r.name}`)}</h1>
-<p>${e(`Espace de travail « ${workspaceName} », recherche faite le ${traceDay(r.at)}. Écritures cherchées : ${r.names.join(' ; ')}. ${plural(r.total, 'donnée trouvée', 'données trouvées', 'Aucune donnée trouvée')}.`)}</p>
+<p>${e(`Espace de travail « ${workspaceName} », recherche faite le ${traceDay(r.at)}. Écritures cherchées : ${r.names.join(' ; ')}. ${contactsNote(r.contacts)}${plural(r.total, 'donnée trouvée', 'données trouvées', 'Aucune donnée trouvée')}.`)}</p>
 <div class="note"><p><strong>${e(PERSON_TRACE_REVIEW)}</strong></p><ul>${[...PERSON_TRACE_LIMITS, ...(note === null ? [] : [note]), ...r.missing].map((l) => `<li>${e(l)}</li>`).join('')}</ul></div>
 ${r.groups.map(section).join('\n')}
 </body></html>

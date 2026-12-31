@@ -9,6 +9,14 @@ stipulation contraire de la licence de Project OS ; la licence de Project OS ne 
 - Runtime Java : Eclipse Temurin 21.0.13+9 (OpenJDK), produit depuis le JDK officiel par jlink, sans modification du
   code source — GPLv2 avec l'exception « Classpath ». Textes : resources\java\legal.
 - FFmpeg, livré avec Electron dans ffmpeg.dll — LGPL-2.1 ou ultérieure.
+- Parties de Chromium, livrées avec Electron dans Project OS.exe, et dans resources.pak pour axe-core, sans modification
+  de notre part. Textes : LICENSES.chromium.html, à la racine du dossier de l'application.
+    WebKit (Blink), affichage des pages : LGPL-2.0 ou ultérieure et LGPL-2.1 ou ultérieure pour une partie des fichiers.
+    symphonia, lecture des sons : MPL-2.0.
+    hunspell, correcteur d'orthographe : MPL-1.1.
+    Eigen, calcul : MPL-2.0.
+    Code de Mozilla : NSPR et Mozilla Windows Cert code (MPL-2.0), url_parse et ISimpleDOM (MPL-1.1).
+    axe-core 4.12.1, contrôle d'accessibilité des outils de développement : MPL-2.0.
 - MPXJ 16.11.0 (lecteur des plannings .mpp) — LGPL-2.1 ou ultérieure. Texte : resources\mpp.
 - Lecteur OneNote (onenote_parser et ses dépendances sous MPL-2.0). Textes : resources\one\win32-x64\licenses.
 - Dictionnaire français du correcteur (Dicollecte) — MPL-2.0. Avis et texte de la licence : resources\dictionaries
@@ -20,7 +28,9 @@ stipulation contraire de la licence de Project OS ; la licence de Project OS ne 
 
 Electron et Chromium : licences et avis dans LICENSES.chromium.html et LICENSE.electron.txt, à la racine du dossier de
 l'application. Code source : https://github.com/electron/electron (version 44.13.3) et https://chromium.googlesource.com
-(Chromium 152.0.7977.169).
+(Chromium 152.0.7977.169). LICENSES.chromium.html décrit Chromium pour tous les systèmes : on y lit aussi
+d'autres logiciels sous LGPL ou MPL, faits pour un autre système ou que Chrome télécharge à part, qui ne sont pas dans
+la version Windows.
 Bibliothèques de l'interface et de l'application (React, pdf.js, Lexical, Apache ECharts, SVAR Gantt, React Flow, Zod et
 les autres), moteur de transcription (sherpa-onnx, ONNX Runtime, Silero VAD, modèles de séparation des voix) et base de
 données (SQLite3 Multiple Ciphers) : textes complets des licences dans resources\THIRD_PARTY_NOTICES.txt.
@@ -68,6 +78,11 @@ avec l'installateur, au même endroit. Les sources de MPXJ et du lecteur OneNote
 Les sources des deux modules du programme d'installation sont publiées par leurs auteurs :
   StdUtils 1.14 : https://github.com/lordmulder/stdutils/archive/refs/tags/1.14.tar.gz
   Nsis7z 19.00 : https://nsis.sourceforge.io/Nsis7z_plug-in
+Celles des parties de Chromium nommées plus haut sont publiées par leurs auteurs, à la version livrée :
+  Chromium : https://chromium.googlesource.com/chromium/src/+/refs/tags/152.0.7977.169
+  Correctifs ajoutés par Electron : https://github.com/electron/electron/tree/v44.13.3/patches
+  axe-core : https://github.com/dequelabs/axe-core/tree/v4.12.1
+L'adresse exacte de chaque partie est dans resources\composants.cdx.json.
 
 Que Project OS ait été reçu en ligne ou autrement (copie, clé USB, partage), toute personne peut aussi obtenir ces
 sources sur simple demande écrite à l'éditeur de Project OS, déposée à l'adresse :
@@ -77,7 +92,7 @@ dernière diffusion de cette version.
 
 4. Droits accordés pour les bibliothèques sous LGPL
 
-Pour chaque bibliothèque livrée sous la licence GNU LGPL (version 2.1 ou 3, notamment MPXJ, FFmpeg, StdUtils et Nsis7z), et par
+Pour chaque bibliothèque livrée sous la licence GNU LGPL (version 2, 2.1 ou 3, notamment MPXJ, FFmpeg, WebKit, StdUtils et Nsis7z), et par
 dérogation à toute stipulation contraire de la licence de Project OS, vous êtes autorisé à :
 - remplacer cette bibliothèque par une version modifiée, et modifier Project OS pour votre propre usage dans la mesure
   nécessaire pour qu'il emploie cette version modifiée ;

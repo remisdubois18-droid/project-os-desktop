@@ -70,6 +70,7 @@ export const ACTION_LABELS: Record<string, string> = {
   unarchived: 'Sortie des archives',
   'backup.created': 'Sauvegarde',
   'backup.restored_as_copy': 'Restauration comme copie',
+  'backup.salvaged': 'Récupération d’une base abîmée', // D-1403
   // Sauvegarde programmée (P8b) : le détail (dossier, rythme, fichier, cause de l'échec) est dans les données de l'événement.
   'backup.schedule_set': 'Sauvegarde programmée réglée',
   'backup.schedule_cleared': 'Sauvegarde programmée retirée',
@@ -86,6 +87,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'retention.rule_set': 'Durée de conservation des projets clos réglée',
   'retention.rule_cleared': 'Durée de conservation des projets clos retirée',
   'retention.held': 'Projet gelé (conservation)',
+  'retention.old_data_erased': 'Données personnelles anciennes effacées',
   'retention.released': 'Projet dégelé (conservation)',
   'retention.announced': 'Effacement à l’échéance annoncé',
   'retention.reminded': 'Effacement à l’échéance rappelé',
@@ -258,6 +260,8 @@ export const ACTION_LABELS: Record<string, string> = {
   'comment.added': 'Commentaire ajouté',
   'comment.edited': 'Commentaire modifié',
   'comment.removed': 'Commentaire supprimé',
+  'comment.settled': 'Commentaire réglé',
+  'comment.reopened': 'Commentaire rouvert',
   // Circuit de visa d'un document (BAO-21, étape 3) : le visa, le motif et la cause d'un changement sont dans le détail de l'événement.
   'docReview.opened': 'Circuit de visa ouvert',
   'docReview.visaGiven': 'Visa posé',
@@ -297,6 +301,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'forms.exported': 'Formulaire enregistré pour être envoyé',
   'forms.answered': 'Réponse à un formulaire classée',
   'visits.notes_imported': 'Notes de visite importées',
+  'guests.arrival_noted': 'Arrivée notée sur un téléphone',
   'flows.undone': 'Annulation de ce qu’un automatisme avait fait',
   'automation.button_added': 'Bouton ajouté',
   'automation.button_saved': 'Bouton modifié',

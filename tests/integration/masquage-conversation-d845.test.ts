@@ -60,7 +60,9 @@ it('le contact d’un fournisseur et un montant saisi dans un champ sont masqué
   await app.call('items.create', { projectId, typeKey: 'action', title: 'Relancer Solène Kerguelen au 555 0199 77 sur les 48513', fields: { description: 'Ferrand est d’accord.' } });
   const { recu } = await demander('Résume');
   expect(recu).toMatch(/Relancer Personne \d+ au Téléphone \d+ sur les Montant/);
-  for (const v of ['Kerguelen', 'Solène', '0199', '48513', 'Ferrand']) expect(recu, v).not.toContain(v);
+  // Sans l'empreinte des balises, tirée au hasard : « 0199 » peut s'y trouver.
+  const lu = recu.replace(/[0-9a-f]{32,}/g, '');
+  for (const v of ['Kerguelen', 'Solène', '0199', '48513', 'Ferrand']) expect(lu, v).not.toContain(v);
 });
 
 it('une référence inventée est dite ; un titre ne peut pas imiter l’état d’un élément', async () => {

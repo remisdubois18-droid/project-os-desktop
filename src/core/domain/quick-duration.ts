@@ -26,12 +26,12 @@ const FRACTIONS: [read: Phrase, minutes: number][] = [[phrase('une? demi|demie h
 const NOT_AFTER = new Set('a au aux de des du d l la les vers entre et ou avant apres pour dans sous ici chaque tous toutes toute sur par moins plus que premiere derniere cette quarante cinquante soixante vingt trente cent mille fois x'.split(' '));
 const NOT_BEFORE = /^(?:avant|apres|de|du|des|d|plus|moins|par|trop|chaque|et|ou)$/;
 /** « 2 h 30 pour relire » se lit deux heures trente ; « 2 h 30 pages », non. */
-const AFTER_MINUTES = /^(?:a|avec|chez|pour|sur|en|dans|le|la|les|l)$/;
+export const AFTER_MINUTES = /^(?:a|avec|chez|pour|sur|en|dans|le|la|les|l)$/;
 /** « prévoir 2h », « trouver une heure » : la durée est l'objet du travail. */
-const TAKES_TIME = /^(?:prevoir|bloquer|reserver|compter|attendre|passer|prendre|gagner|perdre|consacrer|ajouter|trouver|laisser|demander|proposer|choisir|rattraper)$/;
+export const TAKES_TIME = /^(?:prevoir|bloquer|reserver|compter|attendre|passer|prendre|gagner|perdre|consacrer|ajouter|trouver|laisser|demander|proposer|choisir|rattraper)$/;
 
 /** Minutes lues à cette place : `[place d'après, minutes, heures seules]`. */
-function lengthAt(words: readonly Word[], at: number, announced: boolean, starts: ReadonlySet<number>): [to: number, minutes: number, inHours: boolean] | null {
+export function lengthAt(words: readonly Word[], at: number, announced: boolean, starts: ReadonlySet<number>): [to: number, minutes: number, inHours: boolean] | null {
   for (const [read, minutes] of FRACTIONS) {
     const to = read(words, at);
     if (to > at) return [to, minutes, false];

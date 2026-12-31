@@ -8,9 +8,9 @@ import { findType } from '../../../../core/domain/method-model';
 import { isModuleColumn } from '../../../../core/domain/view-columns';
 import { viewColumn } from '../../../../core/domain/view-table';
 
-/** Colonnes que l'on corrige sur place ; les autres se lisent. */
+/** Colonnes que l'on corrige sur place ; les autres se lisent, sauf `preds`, qui se tape aussi (D-1392). */
 export type PlanEditColumn = 'person' | 'start' | 'end' | 'days' | 'percent';
-export type PlanReadColumn = 'state' | 'totalFloat' | 'freeFloat' | 'critical' | 'preds' | 'deadline' | 'constraint' | 'actualStart' | 'actualEnd' | 'refStart' | 'refEnd' | 'refGap';
+export type PlanReadColumn = 'state' | 'totalFloat' | 'freeFloat' | 'critical' | 'deadline' | 'constraint' | 'actualStart' | 'actualEnd' | 'refStart' | 'refEnd' | 'refGap';
 
 export interface PlanColumn {
   key: string;
@@ -29,12 +29,12 @@ export const EDIT_COLUMNS: readonly (PlanColumn & { key: PlanEditColumn })[] = [
   { key: 'days', label: 'Durée', title: 'Durée en jours de travail', px: 62, number: true },
   { key: 'percent', label: '%', title: 'Pourcentage achevé', px: 54, number: true },
 ];
-export const READ_COLUMNS: readonly (PlanColumn & { key: PlanReadColumn })[] = [
+export const READ_COLUMNS: readonly (PlanColumn & { key: PlanReadColumn | 'preds' })[] = [
   { key: 'state', label: 'Statut', title: 'Statut', px: 110 },
   { key: 'totalFloat', label: 'Marge', title: 'Marge totale, en jours de travail', px: 66, number: true },
   { key: 'freeFloat', label: 'M. libre', title: 'Marge libre, en jours de travail', px: 70, number: true },
   { key: 'critical', label: 'Critique', title: 'Sur le chemin critique', px: 66 },
-  { key: 'preds', label: 'Dépend de', title: 'Tâches attendues (prédécesseurs)', px: 130 },
+  { key: 'preds', label: 'Prédécesseurs', title: 'Prédécesseurs (tâches attendues)', px: 150 },
   { key: 'deadline', label: 'Date limite', title: 'Date limite', px: 94 },
   { key: 'constraint', label: 'Contrainte', title: 'Contrainte de date', px: 190 },
   { key: 'actualStart', label: 'Début réel', title: 'Début réel', px: 94 },

@@ -1,7 +1,7 @@
 /** Tableau collé depuis un tableur, lu pour devenir un schéma (D-724, D-963). Fichier interne : `index.ts` ne le réexporte pas. Fonctions pures. */
 import { PosError } from '../contracts/errors';
 import { foldText } from '../domain/text';
-import { detectDelimiter, isBlankRecord, parseCsv } from '../imports/csv';
+import { detectDelimiter, isBlankRecord, isSeparatorLine, parseCsv } from '../imports/csv';
 import { CONTROL, DIAGRAM_LIMITS } from './model-rules';
 
 const CONTROLS = new RegExp(CONTROL.source, 'g');
@@ -25,7 +25,7 @@ export function tableRows(text: string, delimiter?: '\t'): string[][] {
   if (parsed.truncated && !parsed.blankTail) throw new PosError('VALIDATION', `Ce tableau a plus de ${DIAGRAM_LIMITS.nodes.toLocaleString('fr-FR')} lignes. Collez-en une partie.`);
   const issue = parsed.issues[0];
   if (issue) throw new PosError('VALIDATION', `À la ligne ${issue.line}, un guillemet est ouvert et jamais refermé. Retirez-le, puis recommencez.`);
-  return parsed.records.filter((r) => !isBlankRecord(r)).map((r) => r.cells);
+  return parsed.records.filter((r) => !isBlankRecord(r) && !isSeparatorLine(r)).map((r) => r.cells);
 }
 
 /** Rang de la colonne dont le titre est l'un de ces mots (écrits sans accent) ; -1 : aucune. */

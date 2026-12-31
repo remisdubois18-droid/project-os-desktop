@@ -9,8 +9,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { MethodDefinition } from '../../src/core/contracts/method';
+import { phasesMethod_1_16_0 } from '../../src/core/methods/builtin';
 import { agilepm_1_3_0, cycleV_2_2_0, cycleV_2_3_0 } from '../../src/core/methods/library';
-import { naturesPhrase, offeredNatures, proposableTypes, proposalNatures, requirementTypeKey } from '../../src/core/meetings/proposable';
+import { naturesPhrase, offeredNatures, proposableTypes, proposalNatures, requirementTypeKey, reserveTypeKeys } from '../../src/core/meetings/proposable';
 import { cycleVCopie, methodeRecette } from '../fixtures/bao14/methode';
 
 const keys = (def: MethodDefinition, natures?: Parameters<typeof proposableTypes>[1]) => proposableTypes(def, natures).map((t) => t.key);
@@ -40,18 +41,18 @@ describe('atelier-exigence — type des exigences : rôle déclaré par la méth
 });
 
 describe('atelier-exigence — natures proposables', () => {
-  it('sans rôle déclaré : actions et décisions, comme avant', () => {
-    expect(keys(cycleVCopie()).sort()).toEqual(['action', 'decision']);
-    expect(keys(cycleV_2_2_0).sort()).toEqual(['action', 'decision']);
+  it('sans rôle déclaré : actions, décisions et risques (D-1407), jamais une exigence', () => {
+    expect(keys(cycleVCopie()).sort()).toEqual(['action', 'decision', 'risque']);
+    expect(keys(cycleV_2_2_0).sort()).toEqual(['action', 'decision', 'risque']);
   });
 
-  it('avec le rôle : l’exigence s’ajoute ; aucun autre type (cas de test, réserve, document…)', () => {
-    expect(keys(methodeRecette()).sort()).toEqual(['action', 'decision', 'exigence']);
+  it('avec les rôles : l’exigence et la réserve s’ajoutent ; aucun autre type (cas de test, document…)', () => {
+    expect(keys(methodeRecette()).sort()).toEqual(['action', 'decision', 'exigence', 'reserve', 'risque']);
   });
 
-  it('rangés par nature : action, décision, exigence (le type « Exigence » est pourtant le premier de la méthode)', () => {
+  it('rangés par nature : action, décision, exigence, risque, réserve (le type « Exigence » est pourtant le premier de la méthode)', () => {
     expect(cycleV_2_3_0.objectTypes[0]!.key).toBe('exigence');
-    expect(keys(cycleV_2_3_0)).toEqual(['action', 'decision', 'exigence']);
+    expect(keys(cycleV_2_3_0)).toEqual(['action', 'decision', 'exigence', 'risque', 'reserve']);
     expect(keys(cycleV_2_3_0, ['action', 'requirement'])).toEqual(['action', 'exigence']);
   });
 
@@ -92,5 +93,20 @@ describe('atelier-exigence — natures proposables', () => {
     expect(naturesPhrase(['requirement'])).toBe('une exigence');
     expect(naturesPhrase(['action', 'requirement'])).toBe('une action ou une exigence');
     expect(naturesPhrase(['action', 'decision', 'requirement'])).toBe('une action, une décision ou une exigence');
+  });
+});
+
+describe('D-1407 — risques et réserves proposés depuis une réunion', () => {
+  it('le risque vient du trait, la réserve des deux rôles déclarés (visites, recette), jamais du nom du type', () => {
+    expect(reserveTypeKeys(methodeRecette())).toEqual(['reserve']);
+    expect(reserveTypeKeys(cycleVCopie())).toEqual([]);
+    expect(proposalNatures(phasesMethod_1_16_0, type(phasesMethod_1_16_0, 'reserve'))).toEqual(['reserve']);
+    expect(naturesPhrase(offeredNatures(phasesMethod_1_16_0, ['decision', 'risk', 'reserve']))).toBe('une décision, un risque ou une réserve');
+  });
+
+  it('un type de réserve qui porte aussi une action reste offert depuis une synthèse de sondage', () => {
+    const def = methodeRecette();
+    def.objectTypes = def.objectTypes.map((t) => (t.key === 'reserve' ? { ...t, traits: ['action'] } : t));
+    expect(keys(def, ['action', 'requirement']).sort()).toEqual(['action', 'exigence', 'reserve']);
   });
 });

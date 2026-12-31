@@ -1,4 +1,6 @@
 @layer apparence {
+/* Date visée du projet (D-1376). */
+.cockpit-target { margin: 0; color: var(--text-2); }
 /* Premiers pas (D-1108) et projet d'exemple (D-1102). */
 /* Une seule ligne quand la largeur le permet : le contenu du tableau de bord reste en vue. */
 .cockpit-start { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding: 10px 18px; }

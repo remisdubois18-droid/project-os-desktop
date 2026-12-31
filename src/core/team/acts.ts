@@ -22,7 +22,7 @@
 import { teamScopeKey, type TeamAccess, type TeamAct, type TeamCut, type TeamDevice, type TeamHeads, type TeamProjectScope, type TeamScope, type TeamSeal, type TeamSeen } from '../contracts/team';
 import { jsonEqual } from '../domain/canonical';
 import { settleRemovals, type Grant, type Hold, type OpenDispute, type Removal, type Settlement, type TeamFacts } from './disputes';
-import { givesSuppliers, isRulesStart, RULES, startIdOf } from './editions';
+import { givesSuppliers, isRulesStart, RULES, startedEditions, startIdOf } from './editions';
 import { covers, seqsOf, type OpRef } from './merge';
 import { memberNameKey } from './names';
 import type { TeamProfileCells } from './profiles';
@@ -372,12 +372,12 @@ export class TeamState {
     const at = pair(project, this.devices.get(ref.deviceId)?.device.memberId ?? '');
     return [...(this.shares.get(project) ?? []), ...(this.accessChanges.get(at) ?? []), ...(this.lesserAccessChanges.get(at) ?? [])].some((c) => applies(c, ref) && starts.some((start) => knows(c.seen, start)));
   }
-  /** Portées dont aucun départ des règles du moment ne dit où elles en étaient. `isStarted` : au moins un est signé. */
-  scopesBeforeStart(): { isStarted: boolean; scopes: TeamScope[] } {
+  /** Portées dont aucun départ des règles du moment ne dit où elles en étaient. `isStarted` : au moins un est signé. `unstarted` : éditions que personne n'a fait partir. */
+  scopesBeforeStart(): { isStarted: boolean; unstarted: number[]; scopes: TeamScope[] } {
     const starts = this.startsOf(RULES.edition);
     const isKnown = (scope: TeamScope): boolean => starts.some((c) => c.cut[teamScopeKey(scope)]);
     const projects = this.listProjects().filter((project) => !this.shares.get(teamScopeKey(project))!.some((c) => c.value && starts.some((start) => knows(c.seen, start))));
-    return { isStarted: starts.length > 0, scopes: [{ kind: 'admins' as const }, ...projects.flatMap((project) => [project, { ...project, kind: 'time' as const }])].filter((scope) => !isKnown(scope)) };
+    return { isStarted: starts.length > 0, unstarted: startedEditions().filter((edition) => this.startsOf(edition).length === 0), scopes: [{ kind: 'admins' as const }, ...projects.flatMap((project) => [project, { ...project, kind: 'time' as const }])].filter((scope) => !isKnown(scope)) };
   }
 
   /** L'équipe telle qu'elle est après tous les actes reçus. */

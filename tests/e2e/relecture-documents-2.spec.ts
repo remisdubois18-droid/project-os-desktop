@@ -98,6 +98,8 @@ test('procédure : couloir en double refusé, couloir vide dessiné, tout reste 
   });
   await ouvrirSchema(page, 'Demande');
   const canvas = page.getByTestId('diagram-canvas');
+  // Des étapes qui alternent entre deux acteurs dessinent plusieurs bandes par acteur (D-1423) : les acteurs se comptent par leur nom.
+  const acteurs = async () => [...new Set(await canvas.locator('.diagram-lane__header').allInnerTexts())].length;
   await expect(canvas.locator('[data-diagram-node]')).toHaveCount(5);
   await page.locator('#diagrams-lane-new').fill('direction');
   await page.getByTestId('diagram-lane-add').click();
@@ -107,26 +109,27 @@ test('procédure : couloir en double refusé, couloir vide dessiné, tout reste 
   await page.getByTestId('diagram-lane-add').click();
   await expect(canvas.locator('.diagram-lane', { hasText: 'Service vide' })).toBeVisible();
   await page.getByTestId('diagram-layout').click();
-  // Le nom de chaque couloir tient dans le dessin.
+  // Le nom de chaque couloir tient dans le dessin. Un acteur peut avoir plusieurs bandes : toutes se lisent.
   await expect
     .poll(async () => {
       const frame = (await canvas.boundingBox())!;
-      const heads = await Promise.all((await canvas.locator('.diagram-lane__header').all()).map((h) => h.boundingBox()));
-      return heads.length === 3 && heads.every((b) => b !== null && b.x >= frame.x && b.y >= frame.y && b.y + b.height <= frame.y + frame.height);
+      const heads = await Promise.all((await canvas.locator('.diagram-lane__header').all()).map(async (h) => ({ nom: await h.innerText(), b: await h.boundingBox() })));
+      const dehors = heads.filter(({ b }) => b === null || b.x < frame.x || b.y < frame.y || b.y + b.height > frame.y + frame.height);
+      return { acteurs: new Set(heads.map((h) => h.nom)).size, dehors: dehors.map((d) => JSON.stringify({ ...d, frame })) };
     })
-    .toBe(true);
+    .toEqual({ acteurs: 3, dehors: [] });
   await shot(page, 'relecture-procedure-couloirs');
   // Annuler, rétablir ; au clavier aussi.
   await page.getByTestId('diagram-undo').click();
   await page.getByTestId('diagram-undo').click();
-  await expect(canvas.locator('.diagram-lane')).toHaveCount(2);
+  await expect.poll(acteurs).toBe(2);
   await page.getByTestId('diagram-redo').click();
-  await expect(canvas.locator('.diagram-lane')).toHaveCount(3);
+  await expect.poll(acteurs).toBe(3);
   await page.getByTestId('diagram-plan').focus();
   await page.keyboard.press('Control+Z');
-  await expect(canvas.locator('.diagram-lane')).toHaveCount(2);
+  await expect.poll(acteurs).toBe(2);
   await page.keyboard.press('Control+Y');
-  await expect(canvas.locator('.diagram-lane')).toHaveCount(3);
+  await expect.poll(acteurs).toBe(3);
   // Double clic sur une étape ; panneau en mots de la procédure ; la tâche s'ouvre.
   // Le dessin vient d'être recadré (50 ms après le changement) : le double clic se refait s'il est tombé à côté.
   await expect(async () => {

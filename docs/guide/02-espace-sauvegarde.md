@@ -136,6 +136,20 @@ gardés, chiffrés, dans l’Espace de travail. À la réouverture, un encadré 
 - Une autre personne voit seulement qu’un texte de votre part attend. Elle peut le lire, puis le supprimer, après une confirmation chaque fois.
   Le Journal note la suppression, sans le texte.
 
+### Après un arrêt brutal
+
+Coupure de courant, panne de Windows : ce que vous écriviez est gardé toutes les 5 secondes environ, chiffré, dans l’Espace de travail. À la
+réouverture, un encadré le propose :
+
+- pour un document, un schéma, une méthode, un commentaire, un formulaire, un sondage, une analyse ou un modèle, **Reprendre** remet tout en place ;
+- pour les autres écrans, **Saisie retrouvée** montre le texte à recopier.
+
+**À savoir :**
+
+- Rien n’est enregistré à votre place. Tant que vous n’avez pas répondu, la dernière version enregistrée reste la bonne.
+- Un mot de passe n’est jamais gardé, ni une réponse à un sondage anonyme.
+- Si vous quittez en choisissant de ne pas enregistrer, la copie est effacée aussi.
+
 ### Une seule personne à la fois
 
 Un Espace de travail s’ouvre sur un seul poste à la fois. S’il est resté ouvert sur un autre poste, l’accueil dit quel compte l’utilise et depuis
@@ -151,6 +165,9 @@ Project OS n’est ouverte, même dans une autre session Windows. Cochez la case
 peut-être encore ouvert** : vérifiez aussi les autres postes.
 
 Chaque reprise est inscrite au Journal.
+
+Si le message nomme un fichier qui ne vient pas de Project OS dans le dossier `.project-os.lock`, fermez Project OS sur tous vos ordinateurs. Sortez
+ensuite ce fichier de ce dossier, puis recommencez.
 
 ### Fichiers à vérifier
 
@@ -202,6 +219,25 @@ Pour un autre fichier, ou si cela échoue :
 
 1. Ne changez rien dans le dossier de l’Espace de travail, et faites-en une copie complète.
 2. À l’accueil, cliquez sur **Restaurer une sauvegarde…** et choisissez la plus récente : voir [Restaurer](#restaurer).
+
+### Récupérer une base abîmée
+
+Aucune sauvegarde, ou une sauvegarde trop ancienne ? Sous le message de l’accueil, cliquez sur **Récupérer ce qui se lit encore…**.
+
+1. Vérifiez le dossier proposé pour le nouvel Espace de travail.
+2. Cliquez sur **Récupérer**. Donnez votre mot de passe, ou votre clé de secours, s’ils sont demandés.
+3. Lisez ce qui manque, puis cliquez sur **Ouvrir l’Espace de travail récupéré**.
+
+L’application relit la base morceau par morceau. Un élément qui ne se lit plus est refait d’après son historique quand c’est possible.
+
+**À savoir :**
+
+- L’Espace de travail abîmé n’est jamais modifié. Gardez-le jusqu’à ce que vous ayez vérifié l’autre.
+- Le compte rendu nomme les projets et les éléments perdus ou refaits. Quand l’application ne peut pas savoir s’il manquait autre chose, elle le dit.
+- Une sauvegarde récente reste préférable : elle rend tout.
+- Les projets qui ont leur propre dossier y restent rangés. Ne vous servez plus de l’ancien Espace de travail.
+- En équipe, l’Espace de travail récupéré ne fait plus partie de l’équipe. Demandez un code d’invitation à un administrateur pour y revenir.
+- Si le tout début du fichier est détruit, rien ne se relit : seule une sauvegarde aide.
 
 ### Mise à jour de l’Espace de travail
 
@@ -804,14 +840,15 @@ Relisez un export `.posexport` : les données, le Journal ou « Tout ce qui la c
 
 ## Durées de conservation des projets clos
 
-Cette rubrique règle combien d’années garder un projet après sa clôture. Elle est dans **Paramètres**, groupe **Avancé**, rubrique
+Cette rubrique règle combien d’années garder un projet après sa clôture, et combien de mois garder certaines données d’un
+[projet qui dure](#données-personnelles-dun-projet-qui-dure). Elle est dans **Paramètres**, groupe **Avancé**, rubrique
 **Durées de conservation**.
 
 **Au départ, aucune durée n’est choisie : rien n’est signalé, rien n’est effacé.** Project OS n’en conseille aucune. Demandez-la à votre délégué à
 la protection des données ou au service des archives.
 
 **Ouvrir les modèles RGPD** mène à trois textes à compléter : la fiche du registre, l’analyse d’impact et l’information des participants. Ils sont
-aussi [dans ce guide](MODELES-RGPD.md).
+aussi [dans ce guide](MODELES-RGPD.md). **Enregistrer la fiche du registre remplie…** écrit la première en Word, d’après vos réglages.
 
 ### Choisir une durée
 
@@ -895,3 +932,50 @@ Si la copie échoue, rien n’est effacé et l’écran dit pourquoi. Elle a bes
 - Dans une sauvegarde restaurée, la durée s’applique de nouveau, avec un délai entier de 30 jours.
 
 Le son et les transcriptions ont leur propre durée ([chapitre 9](09-reunions-enregistrements.md)).
+
+### Données personnelles d’un projet qui dure
+
+Un projet peut durer des années, pas les données de ses invités. Dans **Durées de conservation**, la carte **Dans un projet qui dure** donne une
+durée à quatre sortes de données, de 1 mois à 3 ans :
+
+| Données | La durée part |
+|---|---|
+| **Invités d’un événement** | du dernier jour du programme, ou du jour où l’invité a été ajouté s’il est plus tardif |
+| **Réponses aux sondages et aux formulaires** | de la clôture du sondage, ou de la réponse si la fiche créée est terminée |
+| **Courriels et invitations envoyés** | de l’envoi |
+| **Questions à l’assistant et ses réponses** | de la question |
+
+1. Ouvrez **Choisir les durées** et choisissez une durée. Au départ, il n’y en a aucune.
+2. Cliquez sur **Revoir…** pour lire ce qui la dépasse. **Mon travail** vous le signale aussi.
+3. Cochez ce qui ne sert plus, puis cliquez sur **Effacer définitivement**.
+
+Rien ne s’efface tout seul, et rien n’est coché d’avance.
+
+**Ne sont jamais proposés :**
+
+- un projet clos, gelé ou prêté ;
+- les invités d’un événement dont le programme n’a pas de date, ou pas pour tous ses temps ;
+- la fiche d’un formulaire tant qu’elle n’est pas terminée ;
+- l’invitation à une réunion, à un événement ou à une formation à venir ;
+- les courriels d’un projet partagé avec votre équipe.
+
+**À savoir :**
+
+- L’effacement est définitif : il ne passe pas par la corbeille. Vos sauvegardes gardent ce qu’elles contenaient déjà.
+- Effacer un envoi retire ses destinataires et son objet de Project OS. Le message reste dans votre messagerie.
+- Dans un projet partagé, ce que vous effacez l’est chez tous ceux qui y ont accès.
+- Ces durées valent sur cet ordinateur.
+
+### Photos jointes
+
+Un téléphone écrit dans chaque photo l’endroit où elle a été prise. Quand vous joignez une photo à un élément, à une réunion ou à une visite,
+Project OS retire ce lieu de la copie qu’il garde. Votre fichier d’origine n’est pas touché.
+
+Pour garder le lieu, cochez **Garder le lieu de la prise de vue (sur cet ordinateur)**, dans **Durées de conservation**.
+
+**À savoir :**
+
+- L’image, sa date et le nom de l’appareil ne changent pas.
+- Les photos déjà jointes gardent leur lieu. Pour l’enlever, retirez la photo et joignez-la de nouveau.
+- Une photo ajoutée dans la rubrique **Documents** reste identique à votre fichier, lieu compris.
+- Une vidéo garde son lieu. Un lieu écrit à la main dans une légende reste aussi.

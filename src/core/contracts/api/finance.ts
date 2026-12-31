@@ -339,6 +339,11 @@ export interface BudgetOutlookGroup extends BudgetOutlookAmounts {
    * résumé d'avant 4c.
    */
   kind?: 'year' | 'unallocated' | 'unknown_year';
+  /**
+   * D-1412 : part du commandé ou du payé de la rangée qui vient de lignes comptées dans une autre rangée, donnée seulement quand ce montant
+   * dépasse le coût final estimé de la rangée. `in` : clé de cette autre rangée ; `null` : plusieurs.
+   */
+  elsewhere?: Partial<Record<'committed' | 'actual', { amount: number; in: string | null }>>;
 }
 
 /** BAO-8 : alerte de prévision, au niveau du projet seulement (jamais d'élément cité). */

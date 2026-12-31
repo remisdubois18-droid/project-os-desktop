@@ -33,9 +33,14 @@ export class LaunchRequests {
       this.deps.addTask();
       return true;
     }
+    this.show(request);
+    return true;
+  }
+
+  /** Demande déjà relue : venue de Windows, ou de la fenêtre « à côté » (D-1393). */
+  show(request: LaunchRequest): void {
     this.deps.showMainWindow();
     if (!this.deps.workspaceOpen() || !this.deps.tellHost(request)) this.waiting = { request, at: this.now() };
-    return true;
   }
 
   /** L'écran de l'Espace de travail est affiché. */

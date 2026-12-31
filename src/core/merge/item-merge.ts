@@ -11,12 +11,14 @@ import type { CommentRecord } from '../contracts/api/comments';
 import type { FieldValue, FieldValues, Item, Link } from '../contracts/entities';
 import type { FieldDef, MethodDefinition } from '../contracts/method';
 import { cardHasDoneBox } from '../domain/board-done';
-import { characterCount, COMMENT_TEXT_MAX } from '../domain/card-notes';
+import { characterCount, COMMENT_TEXT_MAX, commentGroups } from '../domain/card-notes';
 import { formatDateFr } from '../domain/dates';
 import { isEmpty } from '../domain/empty';
 import { clearDependents, dependentIssues } from '../domain/field-rules';
 import { displayValue, type ItemNames } from '../domain/fields';
 import { findType } from '../domain/method-model';
+import { dueKeyOf, startKeyOf } from '../domain/automation-dates';
+import { sameHalves } from '../domain/day-halves';
 import { schedulingOf, type TaskScheduling } from '../domain/task-constraint';
 import { foldText } from '../domain/text';
 import { FILES_IN_FIELD_MAX, isLinkField, linkedIds, mapLinked, REFERENCES_MAX } from '../domain/link-fields';
@@ -151,7 +153,7 @@ export interface MergePlan {
   scheduling: TaskScheduling | null;
   labelIds: string[];
   lists: MergeList[];
-  comments: string[];
+  comments: CopiedThread[];
   files: { id: string; name: string }[];
   parts: Share[];
   /** Repères personnels que l'élément gardé reçoit. */
@@ -209,6 +211,17 @@ export function copiedComment(c: Pick<CommentRecord, 'authorName' | 'createdAt' 
   const out: string[] = [];
   for (let i = 0; i < chars.length; i += room) out.push(head + chars.slice(i, i + room).join('').trim());
   return out;
+}
+
+/** Un fil recopié : le premier texte commence le fil, les autres s'y rangent en réponses ; réglé, il le reste (D-1390). */
+export interface CopiedThread {
+  texts: string[];
+  settled: boolean;
+}
+export function copiedThreads(comments: readonly CommentRecord[], ref: string, dayOf: (at: string) => string): CopiedThread[] {
+  return commentGroups(comments)
+    .map(({ root, replies }) => ({ texts: [root, ...replies].filter((c) => !c.deletedAt).flatMap((c) => copiedComment(c, ref, dayOf)), settled: root.settled !== undefined }))
+    .filter((t) => t.texts.length > 0);
 }
 
 /** Liens de `drop` refaits sur `keep` : ni vers lui-même, ni en double, ni en boucle. Le lien d'un autre projet lui appartient : il ne suit pas. */
@@ -319,9 +332,14 @@ export function planMerge(input: MergeInput): { ok: true; plan: MergePlan } | { 
   }
   const other: string[] = [];
   const [mine, theirs] = [schedulingOf(keep.item), schedulingOf(drop.item)];
-  const scheduling = { constraint: mine.constraint ?? theirs.constraint, deadline: mine.deadline ?? theirs.deadline };
+  // Chaque demi-journée suit la date retenue.
+  const datedBy = (key: string | null) => (key !== null && key in fields ? theirs : mine).halves;
+  const halves = { start: !!datedBy(startKeyOf(findType(def, keep.item.typeKey)))?.start, end: !!datedBy(dueKeyOf(findType(def, keep.item.typeKey)))?.end };
+  const halved = !sameHalves(halves, mine.halves);
+  const scheduling: TaskScheduling = { constraint: mine.constraint ?? theirs.constraint, deadline: mine.deadline ?? theirs.deadline, ...(halved ? { halves } : {}) };
   if (theirs.constraint && (theirs.constraint.type !== scheduling.constraint!.type || theirs.constraint.date !== scheduling.constraint!.date)) other.push('contrainte de date');
   if (theirs.deadline && theirs.deadline !== scheduling.deadline) other.push(`date limite du ${formatDateFr(theirs.deadline)}`);
+  if (theirs.halves && !sameHalves(theirs.halves, halves)) other.push('demi-journée de début ou de fin');
   // Le contenu recopié est celui qui a été enregistré : un fichier modifié à la main ne se recopie pas sans le dire.
   const usable = drop.files.filter((f) => f.contentHere && !f.program && f.state === 'available');
   const links = mergeLinks(input.links, keep.item, drop.item);
@@ -338,10 +356,10 @@ export function planMerge(input: MergeInput): { ok: true; plan: MergePlan } | { 
       title: picks[TITLE_KEY] === 'drop' && drop.item.title !== keep.item.title ? drop.item.title : null,
       fields,
       phase: drop.item.phase !== null && drop.item.phase !== keep.item.phase && (keep.item.phase === null || picks[PHASE_KEY] === 'drop') ? drop.item.phase : null,
-      scheduling: scheduling.constraint !== mine.constraint || scheduling.deadline !== mine.deadline ? scheduling : null,
+      scheduling: halved || scheduling.constraint !== mine.constraint || scheduling.deadline !== mine.deadline ? scheduling : null,
       labelIds: drop.labelIds.filter((id) => !keep.labelIds.includes(id)),
       lists,
-      comments: drop.comments.filter((c) => !c.deletedAt).flatMap((c) => copiedComment(c, drop.item.ref, input.dayOf)),
+      comments: copiedThreads(drop.comments, drop.item.ref, input.dayOf),
       files: usable.map((f) => ({ id: f.id, name: f.fileName })),
       parts,
       marks: marksToGive(keep.marks ?? NO_MARKS, drop.marks ?? NO_MARKS),

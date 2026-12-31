@@ -28,7 +28,9 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
       { keys: 'Ctrl + Maj + 1 à 8', does: 'Dans un projet : ouvrir un des huit volets de son menu, dans l’ordre.' },
       { keys: 'Ctrl + /', does: 'Voir tous les raccourcis. Sur un clavier français : Ctrl + Maj + : ou la touche / du pavé numérique.' },
       { keys: 'F8', does: 'Aller au dernier avis affiché, par exemple pour choisir « Annuler ».' },
-      { keys: 'Clic droit, Maj + F10', does: 'Dans un texte : couper, copier, coller, ou corriger un mot souligné en rouge.' },
+      { keys: 'Clic droit, Maj + F10', does: 'Dans un texte : couper, copier, coller, ou corriger un mot souligné en rouge. Sur une tâche : le menu de ses gestes.' },
+      { keys: 'Alt + Page suivante ou précédente', does: 'Dans la fiche d’un élément : passer à la fiche suivante ou précédente de l’écran.' },
+      { keys: 'Alt + flèche gauche ou droite', does: 'Revenir à la page précédente, ou aller à la suivante. Les boutons de côté de la souris font de même.' },
       { keys: 'Tab, Maj + Tab', does: 'Passer à la commande suivante ou précédente.' },
       { keys: 'Échap', does: 'Fermer la fenêtre ou le menu ouvert.' },
     ],
@@ -39,6 +41,7 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
       { keys: 'Ctrl et +', does: 'Agrandir toute la fenêtre.' },
       { keys: 'Ctrl et -', does: 'Réduire toute la fenêtre.' },
       { keys: 'Ctrl + 0', does: 'Revenir à la taille réelle.' },
+      { keys: 'F11', does: 'Passer en plein écran, ou en sortir.' },
     ],
   },
   {
@@ -70,6 +73,9 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
       { keys: 'Flèches', does: 'Passer d’une case à l’autre.' },
       { keys: 'Entrée', does: 'Ouvrir la case, puis garder ce qui est écrit.' },
       { keys: 'Échap', does: 'Quitter la case sans rien changer.' },
+      { keys: 'Maj + clic, Maj + Entrée', does: 'Sur le titre d’une colonne : ajouter un tri, qui départage les lignes à égalité.' },
+      { keys: 'Alt + flèche gauche ou droite', does: 'Sur le titre d’une colonne : la déplacer.' },
+      { keys: 'Alt + Maj + flèche gauche ou droite', does: 'Sur le titre d’une colonne : la rendre plus étroite ou plus large.' },
     ],
   },
   {
@@ -79,6 +85,7 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
       { keys: 'Flèche droite ou gauche', does: 'Déplier ou replier la ligne.' },
       { keys: 'Début, Fin', does: 'Aller à la première ou à la dernière ligne.' },
       { keys: 'Entrée', does: 'Ouvrir la fiche.' },
+      { keys: 'Alt + flèche haut ou bas', does: 'Monter ou descendre la ligne de l’élément.' },
       { keys: 'Alt + Maj + flèche droite', does: 'Ranger l’élément sous la ligne au-dessus : il devient son sous-élément.' },
       { keys: 'Alt + Maj + flèche gauche', does: 'Remonter l’élément d’un niveau.' },
     ],
@@ -100,10 +107,28 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
     ],
   },
   {
+    title: 'Planning d’un modèle de projet',
+    rows: [
+      { keys: 'Flèche gauche ou droite', does: 'Déplacer la barre d’un jour.' },
+      { keys: 'Maj + flèche gauche ou droite', does: 'Raccourcir ou allonger la barre d’un jour.' },
+      { keys: 'Entrée', does: 'Ouvrir l’élément.' },
+    ],
+  },
+  {
     title: 'Calendrier',
     rows: [
       { keys: 'Alt + flèche gauche ou droite', does: 'Déplacer l’élément d’un jour.' },
       { keys: 'Alt + flèche haut ou bas', does: 'Déplacer l’élément d’une semaine.' },
+      { keys: 'Alt + Maj + flèche gauche ou droite', does: 'Raccourcir ou allonger l’élément d’un jour.' },
+      { keys: 'Alt + Maj + flèche haut ou bas', does: 'Raccourcir ou allonger l’élément d’une semaine.' },
+    ],
+  },
+  {
+    title: 'Ma journée, affichage « Heures »',
+    rows: [
+      { keys: 'Flèche haut ou bas', does: 'Sur le titre d’une tâche : la placer un quart d’heure plus tôt ou plus tard.' },
+      { keys: 'Maj + flèche haut ou bas', does: 'Raccourcir ou allonger la tâche d’un quart d’heure.' },
+      { keys: 'Ctrl + Z', does: 'Annuler le dernier geste, puis les précédents.' },
     ],
   },
   {
@@ -144,6 +169,7 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
     title: 'Page d’un document',
     rows: [
       { keys: '/', does: 'Ajouter un titre, une liste, un tableau ou une image.' },
+      { keys: '@', does: 'Citer une fiche du projet : tapez ensuite sa référence ou le début de son titre.' },
       { keys: 'Alt + flèche haut ou bas', does: 'Déplacer le bloc.' },
       { keys: 'F8', does: 'Aller au dernier avis affiché, par exemple pour choisir « Annuler ».' },
       { keys: 'Tab, Maj + Tab', does: 'Décaler un élément de liste.' },
@@ -170,6 +196,7 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
       { keys: 'Ctrl + B, Ctrl + I, Ctrl + U', does: 'Gras, italique, souligné.' },
       { keys: 'Ctrl + K', does: 'Dans un texte : ajouter ou changer un lien.' },
       { keys: 'Ctrl + Entrée', does: 'Publier le commentaire, ou poser la question à l’assistant.' },
+      { keys: '@', does: 'Dans un commentaire : citer une personne.' },
     ],
   },
 ];

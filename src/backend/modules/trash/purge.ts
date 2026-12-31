@@ -231,6 +231,22 @@ export function purgeTrash(s: WorkspaceSession, modules: readonly BackendModule[
   return { purgeId, purged: counts, events, files: removed, filesLeft };
 }
 
+/** Voir `TrashPort.eraseRows`. */
+export function eraseRows(s: WorkspaceSession, projectId: string, ids: readonly string[], summary: string, remove: () => void): void {
+  s.projects.assertWritable(s.projects.get(projectId));
+  if (s.inBatch) throw new PosError('CONFLICT', TRASH_IN_BATCH_MESSAGE);
+  s.tx(() =>
+    withProtectionsLifted(s.db, () => {
+      remove();
+      const purgeId = newId();
+      const events = eraseEvents(s.db, purgeId, projectId, ids, ids);
+      forgetChainCheck(s.db);
+      // Sans cette trace, le contrôle du Journal prendrait les lignes vidées pour des lignes réécrites (D-397).
+      s.record({ projectId, entityKind: 'project', entityId: projectId, action: 'purged', data: { purgeId, events, summary } });
+    }),
+  );
+}
+
 const KIND_WORDS: Record<TrashKind, [string, string]> = {
   item: ['élément', 'éléments'],
   report: ['point d’avancement', 'points d’avancement'],

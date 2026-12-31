@@ -23,7 +23,8 @@ export function AnalysesTab({ ctx }: { ctx: ProjectContext }) {
     [project.id, project.status, project.copy, project.handedBack?.at, showArchived],
     (n) => n.some((x) => x.entityKind === 'analysis' || x.entityKind === 'workspace' || x.entityKind === 'project'),
   );
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Ouvert depuis l'annonce d'un brouillon qui attend (D-1401).
+  const [selectedId, setSelectedId] = useState<string | null>(ctx.opening?.anchor ?? null);
   const creatable = creatableKinds();
   const [kind, setKind] = useState<AnalysisKind>(creatable[0]!.kind);
   const [error, setError] = useState<ApiError | null>(null);

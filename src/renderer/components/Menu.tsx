@@ -45,6 +45,47 @@ export interface MenuButtonProps {
   defaultOpen?: boolean;
 }
 
+/** Flèches, Début et Fin dans une liste de choix ouverte. */
+export function moveInMenu(e: KeyboardEvent, buttons: readonly HTMLButtonElement[]): void {
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+  e.preventDefault();
+  if (buttons.length === 0) return;
+  const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
+  const next = e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length - 1 : e.key === 'ArrowDown' ? (i + 1) % buttons.length : (i - 1 + buttons.length) % buttons.length;
+  buttons[next]?.focus();
+}
+
+/** Les lignes d'un menu, celles d'un bouton comme celles d'un clic droit. */
+export function MenuEntries({ entries, listId, onPick }: { entries: readonly MenuEntry[]; listId: string; onPick: (entry: MenuEntry) => void }) {
+  return entries.map((entry, i) => {
+    // Une même raison sur des entrées qui se suivent ne s'écrit qu'une fois, sous la dernière ; chacune la lit.
+    let last = i;
+    while (entry.disabled && entries[last + 1]?.disabled === entry.disabled) last++;
+    const reasonId = `${listId}-${entries[last]!.key}-why`;
+    return (
+      <li key={entry.key} role="none">
+        {entry.separatorBefore && <hr role="separator" style={{ margin: '4px 0', border: 0, borderTop: '1px solid var(--border)' }} />}
+        <button
+          type="button"
+          role="menuitem"
+          {...(entry.testId ? { 'data-testid': entry.testId } : {})}
+          {...(entry.disabled ? { 'aria-disabled': 'true' as const, 'aria-describedby': reasonId, style: { color: 'var(--muted)', cursor: 'default' } } : {})}
+          onClick={() => {
+            if (!entry.disabled) onPick(entry);
+          }}
+        >
+          {entry.label}
+        </button>
+        {entry.disabled && last === i && (
+          <span id={reasonId} className="small muted" style={{ display: 'block', padding: '0 10px 6px' }}>
+            {entry.disabled}
+          </span>
+        )}
+      </li>
+    );
+  });
+}
+
 // Le rendu statique (essais) n'exécute aucun effet : pas d'avertissement de mise en page côté serveur.
 const useLayoutEffectSafe = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 const GAP = 4;
@@ -153,14 +194,7 @@ export function MenuButton({ label, ariaLabel, entries, testId, size, shortcut, 
       close();
       return;
     }
-    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
-    e.preventDefault();
-    const buttons = items();
-    if (buttons.length === 0) return;
-    const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
-    const next =
-      e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length - 1 : e.key === 'ArrowDown' ? (i + 1) % buttons.length : (i - 1 + buttons.length) % buttons.length;
-    buttons[next]?.focus();
+    moveInMenu(e, items());
   };
 
   return (
@@ -194,38 +228,17 @@ export function MenuButton({ label, ariaLabel, entries, testId, size, shortcut, 
           ref={list}
           {...(floating ? { style: { position: 'fixed', right: 'auto', top: 0, left: 0, margin: 0 } } : {})}
         >
-          {entries.map((entry, i) => {
-            // Une même raison sur des entrées qui se suivent ne s'écrit qu'une fois, sous la dernière ; chacune la lit.
-            let last = i;
-            while (entry.disabled && entries[last + 1]?.disabled === entry.disabled) last++;
-            const reasonId = `${listId}-${entries[last]!.key}-why`;
-            return (
-              <li key={entry.key} role="none">
-                {entry.separatorBefore && <hr role="separator" style={{ margin: '4px 0', border: 0, borderTop: '1px solid var(--border)' }} />}
-                <button
-                  type="button"
-                  role="menuitem"
-                  {...(entry.testId ? { 'data-testid': entry.testId } : {})}
-                  {...(entry.disabled ? { 'aria-disabled': 'true' as const, 'aria-describedby': reasonId, style: { color: 'var(--muted)', cursor: 'default' } } : {})}
-                  onClick={() => {
-                    if (entry.disabled) return;
-                    // Le focus revient d'abord au bouton : une fenêtre ouverte par le choix le lui rendra à sa fermeture.
-                    trigger.current?.focus();
-                    setOpen(false);
-                    onCloseRef.current?.();
-                    entry.onSelect();
-                  }}
-                >
-                  {entry.label}
-                </button>
-                {entry.disabled && last === i && (
-                  <span id={reasonId} className="small muted" style={{ display: 'block', padding: '0 10px 6px' }}>
-                    {entry.disabled}
-                  </span>
-                )}
-              </li>
-            );
-          })}
+          <MenuEntries
+            entries={entries}
+            listId={listId}
+            onPick={(entry) => {
+              // Le focus revient d'abord au bouton : une fenêtre ouverte par le choix le lui rendra à sa fermeture.
+              trigger.current?.focus();
+              setOpen(false);
+              onCloseRef.current?.();
+              entry.onSelect();
+            }}
+          />
         </ul>
       )}
     </div>

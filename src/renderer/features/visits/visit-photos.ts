@@ -9,9 +9,10 @@ const messageOf = (e: unknown): string => (e as { message?: string }).message ??
 export const baseName = (path: string): string => path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1);
 
 /** Joint ces fichiers à l'élément et les met dans son champ ; ce qui ne passe pas est nommé, le reste est gardé. `unshown` : jointes, mais le champ n'a pas pu les montrer. */
-export async function attachPhotos(call: Call, itemId: string, field: string, paths: readonly string[], onStep: (done: number) => void = () => undefined): Promise<{ links: string[]; failed: string[]; unshown: string | null }> {
+export async function attachPhotos(call: Call, itemId: string, field: string, paths: readonly string[], onStep: (done: number) => void = () => undefined): Promise<{ links: string[]; failed: string[]; unshown: string | null; /** Photos dont le lieu a été retiré (D-1430). */ placesRemoved: number }> {
   const links: string[] = [];
   const failed: string[] = [];
+  let placesRemoved = 0;
   const known = new Set((await call('cardfile.list', { itemId })).files.map((f) => f.id));
   const room = FILES_IN_FIELD_MAX - fileLinks((await call('items.get', { id: itemId })).fields[field]).length;
   for (const [n, sourcePath] of paths.entries()) {
@@ -21,7 +22,9 @@ export async function attachPhotos(call: Call, itemId: string, field: string, pa
       continue;
     }
     try {
-      for (const f of (await call('cardfile.add', { itemId, sourcePath })).files) {
+      const added = await call('cardfile.add', { itemId, sourcePath });
+      if (added.placeRemoved) placesRemoved += 1;
+      for (const f of added.files) {
         if (known.has(f.id)) continue;
         known.add(f.id);
         links.push(fileLink(f.id, f.fileName));
@@ -30,14 +33,14 @@ export async function attachPhotos(call: Call, itemId: string, field: string, pa
       failed.push(`${baseName(sourcePath)} : ${messageOf(e)}`);
     }
   }
-  if (links.length === 0) return { links, failed, unshown: null };
+  if (links.length === 0) return { links, failed, unshown: null, placesRemoved };
   const show = () => setLinks(call, itemId, field, (now) => [...now, ...links.filter((l) => !now.includes(l))]);
   try {
     // La fiche a pu changer entre la lecture et l'écriture : une seconde lecture suffit alors.
     await show().catch(show);
-    return { links, failed, unshown: null };
+    return { links, failed, unshown: null, placesRemoved };
   } catch (e) {
-    return { links, failed, unshown: messageOf(e) };
+    return { links, failed, unshown: messageOf(e), placesRemoved };
   }
 }
 

@@ -53,10 +53,10 @@ describe('flèches qui contournent les étapes (D-1276)', () => {
   it.each([0, 2, 3, 4])('procédures au hasard, %i couloirs : aucune flèche derrière une étape, droites ou à angle droit', (lanes) => {
     for (let seed = 1; seed <= 60; seed++)
       for (const elbow of [false, true])
-        for (const down of [false, true]) {
-          const m = layoutDiagram(procedure(seed, lanes, elbow), down);
+        for (const way of ['across', 'down', 'rows'] as const) {
+          const m = layoutDiagram(procedure(seed, lanes, elbow), way);
           expect(checkDiagram(m)).toEqual(m);
-          expect(hidden(m), `graine ${seed}, angle droit ${elbow}, de haut en bas ${down}`).toEqual([]);
+          expect(hidden(m), `graine ${seed}, angle droit ${elbow}, sens ${way}`).toEqual([]);
         }
   });
 
@@ -86,8 +86,8 @@ describe('flèches qui contournent les étapes (D-1276)', () => {
     const start = Array.from({ length: 40 }, (_, k) => procedure(k + 1, 0, false)).find((m) => layoutDiagram(m).edges.filter((e) => e.route).length === 1)!;
     const once = layoutDiagram(start);
     expect(layoutDiagram(once)).toEqual(once);
-    expect(arranged(start, once, false, []).message).toBe('Schéma disposé automatiquement, de gauche à droite. Une flèche passe à angle droit pour contourner une étape.');
-    expect(arranged(once, once, true, []).message).toBe('Schéma disposé automatiquement, de haut en bas.');
+    expect(arranged(start, { model: once, rows: 1 }, 'across', []).message).toBe('Schéma disposé automatiquement, de gauche à droite. Une flèche passe à angle droit pour contourner une étape.');
+    expect(arranged(once, { model: once, rows: 1 }, 'down', []).message).toBe('Schéma disposé automatiquement, de haut en bas.');
   });
 
   it('un schéma enregistré garde ses flèches droites tant que personne ne le dispose', () => {

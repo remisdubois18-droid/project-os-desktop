@@ -7,6 +7,8 @@ import { useRef, useState } from 'react';
 import { typingSource } from '../../components/undo/typing-source';
 import { emptyHistory, trackChange, trackStep, type History, type UndoStep } from '../../components/undo/undo-history';
 import { surveyDefinition, type Survey, type SurveyDefinition } from '../../../core/contracts/api/surveys';
+import { ApiError } from '../../api/client';
+import type { DraftCopy } from '../../components/draft-copy';
 
 export interface SurveyDraft {
   /** Version enregistrée d'où part la saisie. */
@@ -38,6 +40,17 @@ export function followSurvey(d: SurveyDraft, survey: Survey): SurveyDraft {
 
 /** La saisie gardée remplacera `other`. Les états d'avant partent : « Annuler » remettrait une version que personne n'a choisi de garder. */
 export const keptOver = (d: SurveyDraft, other: Survey): SurveyDraft => ({ ...d, base: other, seen: other, history: emptyHistory() });
+
+/** Brouillon gardé avant un arrêt (D-1401) : le sondage tel qu'il était écrit, ou le refus de le reprendre. */
+export function keptSurvey(copy: DraftCopy): SurveyDefinition {
+  try {
+    const kept = JSON.parse(copy.content) as Partial<SurveyDefinition> | null;
+    if (Array.isArray(kept?.questionnaire?.questions) && kept.mode) return kept as SurveyDefinition;
+  } catch {
+    /* Dit plus bas. */
+  }
+  throw new ApiError('VALIDATION', 'Ce brouillon est abîmé. Le sondage enregistré n’a pas changé.');
+}
 
 /** Ce que l'autre version change, en mots (« titre, questions »). */
 export function changedParts(base: Survey, other: Survey): string[] {
@@ -81,6 +94,8 @@ export function useSurveyDraft(survey: Survey) {
       }),
     /** Garder la saisie : elle remplacera l'autre version au prochain enregistrement. */
     keepMine: () => setStored((d) => keptOver(d, latest.current)),
+    /** Reprendre un brouillon gardé avant un arrêt (D-1401) : il reste à enregistrer, à la place de la version qui est là. */
+    resume: (values: SurveyDefinition) => setStored({ ...startDraft(latest.current), values }),
     /** Prendre la version enregistrée : la saisie est abandonnée. */
     takeSaved: () => setStored(startDraft(latest.current)),
     /** Enregistre par `send` ; ce qui est tapé pendant l'envoi reste à enregistrer. */

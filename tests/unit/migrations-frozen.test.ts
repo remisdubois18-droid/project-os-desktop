@@ -323,6 +323,8 @@ const INTEGRATED: Record<string, string> = {
   'comments.0001_init': 'f16d89328a5aeed1862ac8b4ee3d2b5d10423b7de014da6e27a3deb87bd49af0',
   // D-726 (2026-12-27) : endroit commenté d'un PDF ou d'une image, quatre colonnes facultatives (DDL seul, aucune lecture).
   'comments.0002_place': '2030a1fbac5ad74db8baebdf7b4ddd788e1dcc4d90b5b8988f7245f5e89303bb',
+  // D-1390 (2026-12-30) : réponse à un commentaire, une colonne facultative ; fil réglé et commentaires connus à ce moment, une table créée vide (DDL seul, aucune lecture).
+  'comments.0003_fils': '6871ecc7e4d289476278ad12960583c255f3ee241a5ef576756fef7cd1261681',
   // D2B (2026-10-28) : pièces jointes d'une carte, une table répliquée créée vide (DDL seul) ; figée dès l'intégration (règle 11).
   'cardfiles.0001_init': 'd07725fbbedc2a1982f95ad9435a1bd2f836a74e54a04dbb263c86df6595e3ad',
   // T11a (2026-11-02) : boutons du Kanban, interrupteur de pause, exécutions ; trois tables répliquées créées vides (DDL seul) ; figée dès l'intégration (règle 11).
@@ -383,6 +385,8 @@ const INTEGRATED: Record<string, string> = {
   'ui.0005_drop_team_tables': 'a2eb5890fdc1e45334dca0ad0ef206ff0bf57604dfb0e4ee2628c489757270bf',
   // Relecture d'ensemble de la version 2 : brouillon d'un document ou d'une méthode gardé pendant l'écriture, table propre au poste.
   'ui.0006_drafts': '6ab3f0c08d9ee555b582c522bcdf3f326b0417e399febde41d4af24cdc2d34fa',
+  // D-1400 : saisie gardée pendant l'écriture, pour un arrêt brutal (une colonne ajoutée, table propre au poste).
+  'ui.0007_running_copies': 'fd754c6e0b65a71d892ade07774298de227805ce36614839ae8595740bfbf46e',
   'people.0006_drop_account': '3e82d6c6fd186e0552fd2ee55c6b70f60f4b327e51232b446491af73df413a7e',
   // Mandat D-288, vague 9 (CH-370, rd-4g) : colonne `partial_until_ms` (ajout seul), recalée par la coordination à l'intégration.
   'recordings.0012_partial': 'd8251dea73394acba4c64580c4890c19c7c57ce6076b2e0ed599cfd9d51eccab',
@@ -480,6 +484,8 @@ const INTEGRATED: Record<string, string> = {
   'meetings.0014_agenda_plan': '3387c345396e4d1310d9e09b535aa37786f18f93afcdc54a2a2838b5840f4eb0',
   // D-1072 : texte de la page à lire avant la réunion.
   'meetings.0015_briefing': 'ee5f7b487e7adf39847fe9fe045f768ad145412b1c9b4dfeea993283e1976c48',
+  // D-1409 : enregistrements réunis dans un compte rendu.
+  'meetings.0016_joined_recordings': 'f934fdcabb5cf6a6e053f11a11f5f27b659f9bd610f801b695df09e1ac5f1082',
   // D-500 : déclencheurs des versions, des modèles et des fichiers d'origine des documents.
   'documents.0008_contents': '42546dd7a64336c0c7f32cf8568d59d298eba44d6b99222c7423d13fedcbbd3f',
   // D-591 : dossiers de documents et place de chaque document, tables neuves.
@@ -517,6 +523,10 @@ const INTEGRATED: Record<string, string> = {
   'core.0026_read_indexes': 'f57dd7e7f08d0b059f8b09bebcf2176e98e4140a245cc67dcb7a508046d204fb',
   // D-945 : ordre des lignes du planning ; colonne facultative, aucune ligne réécrite.
   'core.0027_item_plan_rank': 'fd3535de171051c2b285a42aae6b27cf5dc4009b19972235c328db5315259bb7',
+  // D-1368 : demi-journées d'une tâche ; deux colonnes facultatives, aucune ligne réécrite.
+  'core.0028_item_halves': 'd6cc674d12c850b268081da22f83cf4ed577459d7c44a0af94e273981e84ce27',
+  // D-1367 : jours de travail propres à un projet ; table neuve, créée vide.
+  'workcal.0007_project_days': 'dc89c98b354449863cff98c749d895431ee36576277c768c29a7c4772f9988aa',
   // D-1050 : études du planning ; table neuve.
   'whatif.0001_etudes': '7a9f10e15938b931ad978a0774690e58f776c8ccd6e570cba97fb84a05639d38',
   // D-485 : suite d'un projet gardée à part à sa reprise ; tables et colonne créées vides, aucune lecture.
@@ -599,6 +609,8 @@ const INTEGRATED: Record<string, string> = {
   'providers.0014_lecture_par_une_application': 'eef2b81ea01dbb51077d64b5afed7855a376b6bd966ea3f35624a34a7ab4279c',
   // D-1105 et D-1107 : tâche personnelle qui se répète, fiches suivies ; propre au poste.
   'myday.0002_repeat_follow': '642f7037e5e5383aadeab781513032b46932deb321ac595658b88662412ff45e',
+  // D-1391 : heure choisie d'une ligne du plan du jour ; colonne vide au départ, propre au poste, aucune lecture.
+  'myday.0003_start_time': '7f48c576144934ef3a93ddde9a529d5b9e56bdba60d3855a06e672c4299c904d',
   // D-1335 : changements datés d'un taux ; colonne remplie par sa valeur de départ, propre au poste, aucune lecture.
   'resources.0004_dated_rates': '0daf6cdaf4fcef3474a39b00b581ebe2e0bc3b248cbf5eb9ebf80e9f5ab47a11',
   // D-1031 : pièces jointes retirées, gardées dans la corbeille ; propre au poste.

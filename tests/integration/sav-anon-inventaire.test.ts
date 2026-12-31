@@ -37,7 +37,7 @@ const TABLES_FIGEES = [
   '_migrations',   'actors', 'automation_buttons', 'automation_card_repeats', 'automation_due_occurrences', 'automation_due_repeats', 'automation_rules',
   'automation_runs', 'automation_settings', 'board_archived_cards', 'board_archived_columns', 'board_card_covers', 'board_card_template_entries',
   'board_card_template_labels', 'board_card_templates', 'board_column_looks', 'board_columns', 'board_display', 'board_done', 'board_extra', 'board_intake', 'board_limits', 'board_models',
-  'board_placements', 'board_status_choice', 'board_views', 'booking_cancel_notices', 'bookings_slots', 'bookings_things', 'card_comments', 'card_files', 'checklist_items', 'checklist_lists', 'communications', 'connector_agenda_connections', 'connector_agenda_links', 'connector_agenda_runs', 'connector_connections', 'connector_google_accounts', 'connector_links',
+  'board_placements', 'board_status_choice', 'board_views', 'booking_cancel_notices', 'bookings_slots', 'bookings_things', 'card_comment_threads', 'card_comments', 'card_files', 'checklist_items', 'checklist_lists', 'communications', 'connector_agenda_connections', 'connector_agenda_links', 'connector_agenda_runs', 'connector_connections', 'connector_google_accounts', 'connector_links',
   'connector_m365_accounts', 'connector_m365_sends', 'connector_mail_accounts', 'connector_mail_files', 'connector_mail_proposals', 'connector_mail_sends', 'connector_storage_accounts', 'connector_syncs',
   'diagram_templates', 'document_charter', 'doc_review_circuits', 'doc_review_reviewers', 'document_details', 'document_folders', 'document_shelves', 'document_template_links', 'document_template_versions', 'document_templates', 'document_openings', 'document_origin_marks', 'document_versions', 'document_working_copies',
   'event_chain', 'events', 'extension_calls', 'extension_contributions', 'extension_grants', 'extension_policy', 'extension_runs', 'extension_schedule_state',
@@ -50,7 +50,7 @@ const TABLES_FIGEES = [
   'provider_runs', 'provider_tests', 'provider_verifications', 'recording_audio_purges', 'recording_captures', 'recording_consents', 'recording_excerpts',
   'recording_extractions', 'recording_retention_runs', 'recording_settings',   'recording_transcripts', 'recordings',
   'ref_counters', 'rule_fired', 'rule_runs', 'rule_settings',     'ui_preferences', 'ui_unsaved_copies', 'ui_drafts',
-  'workcal_people', 'workcal_person_days', 'workcal_person_rhythms', 'workcal_project_copies', 'workcal_team', 'workcal_team_days',
+  'workcal_people', 'workcal_person_days', 'workcal_person_rhythms', 'workcal_project_copies', 'workcal_project_days', 'workcal_team', 'workcal_team_days',
   'workcal_team_rhythms', 'workspace_meta',
   // D-588 : canaux de discussion (leur adresse reste au coffre du poste).
   'connector_channels', 'connector_channel_sends',
@@ -533,6 +533,17 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     content: technique('dates essayées, liens et identifiants (`variantContentSchema`, `chanceContentSchema`) ; aucun texte saisi'),
     rev: REV,
     created_at: DATE,
+    updated_at: DATE,
+  },
+  // D-1367 : jours de travail propres à un projet ; des dates et des jours de semaine, aucun texte saisi.
+  workcal_project_days: {
+    project_id: ID,
+    rhythm: technique('jours de la semaine (`projectDaysSchema`)'),
+    closed: technique('dates (`projectDaysSchema`)'),
+    worked: technique('dates (`projectDaysSchema`)'),
+    open_on_closures: ETAT,
+    open_on_holidays: ETAT,
+    everyone: ETAT,
     updated_at: DATE,
   },
   // D-789 : déroulés (`assignee` et `decided_by` : personnes, constantes de l'aide).

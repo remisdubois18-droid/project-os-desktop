@@ -1,8 +1,8 @@
 /**
  * Clavier de l'arbre (motif `treegrid` de WAI-ARIA, BAO-2) : touche → action, pur. Alt + Maj + flèches = « abaisser » et
- * « remonter » (même raccourci que MS Project) ; Alt + flèches seules ne sont pas reprises (prises par le Kanban et le Gantt).
+ * « remonter » (même raccourci que MS Project) ; Alt + flèche haut ou bas range la ligne, comme dans le Gantt (D-1389).
  */
-export type WbsKeyAction = 'up' | 'down' | 'first' | 'last' | 'expand' | 'collapse' | 'toChild' | 'toParent' | 'open' | 'indent' | 'outdent';
+export type WbsKeyAction = 'up' | 'down' | 'first' | 'last' | 'expand' | 'collapse' | 'toChild' | 'toParent' | 'open' | 'in' | 'out' | 'moveUp' | 'moveDown';
 
 export interface WbsKey {
   key: string;
@@ -16,10 +16,11 @@ export function wbsKeyAction(e: WbsKey, row: { hasChildren: boolean; expanded: b
   if (e.ctrlKey || e.metaKey) return null;
   if (e.altKey && e.shiftKey) {
     if (!canMove) return null;
-    if (e.key === 'ArrowRight') return 'indent';
-    if (e.key === 'ArrowLeft') return 'outdent';
+    if (e.key === 'ArrowRight') return 'in';
+    if (e.key === 'ArrowLeft') return 'out';
     return null;
   }
+  if (e.altKey && canMove && !e.shiftKey) return e.key === 'ArrowUp' ? 'moveUp' : e.key === 'ArrowDown' ? 'moveDown' : null;
   if (e.altKey || e.shiftKey) return null;
   switch (e.key) {
     case 'ArrowUp':

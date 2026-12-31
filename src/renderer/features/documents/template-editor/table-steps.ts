@@ -30,7 +30,11 @@ export function lookOf(b: TableBlock, change: { [K in keyof NativeTableLook]?: N
   const look = Object.fromEntries(Object.entries({ ...b.look, ...change }).filter(([, v]) => v !== undefined)) as NativeTableLook;
   return { ...b, look };
 }
-export const withWidths = (b: TableBlock, widths: readonly number[]): TableBlock => lookOf(b, { widths: evened(widths) });
+/** Des largeurs réglées à la main et finalement égales restent égales (D-1422). */
+export function withWidths(b: TableBlock, widths: readonly number[]): TableBlock {
+  const parts = evened(widths);
+  return lookOf(b, { widths: parts, even: parts ? undefined : true });
+}
 
 /** Donne à une colonne cette part de la largeur ; les autres se partagent le reste, dans leurs proportions. */
 export function columnWidth(b: TableBlock, col: number, part: number): TableBlock {

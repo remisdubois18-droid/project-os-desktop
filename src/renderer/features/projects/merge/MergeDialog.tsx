@@ -96,7 +96,7 @@ export function mergeGains(plan: MergePlan): string {
     ...many(Object.values(plan.fields).filter((v) => v !== null).length, 'information', 'informations'),
     ...many(plan.labelIds.length, 'étiquette', 'étiquettes'),
     ...many(cases, 'case à cocher', 'cases à cocher'),
-    ...many(plan.comments.length, 'commentaire', 'commentaires'),
+    ...many(plan.comments.reduce((n, t) => n + t.texts.length, 0), 'commentaire', 'commentaires'),
     ...many(plan.files.length, 'pièce jointe', 'pièces jointes'),
     ...many(plan.parts.length, 'personne affectée', 'personnes affectées'),
     ...many(plan.links.length, 'lien', 'liens'),

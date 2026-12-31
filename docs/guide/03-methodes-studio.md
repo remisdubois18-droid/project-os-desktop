@@ -51,6 +51,8 @@ déplier. **Retour aux méthodes** ramène à la galerie.
 - **Copier**, **Nouvelle version**, **Exporter…** et **Archiver la version…** font la même chose que sur la carte.
 - **Fiche à imprimer…** écrit tout le contenu en PDF ou en Excel, à lire sans Project OS. Les règles et les rôles de la méthode se lisent là,
   pas sur la page.
+- Le bloc **Documents attendus et leurs modèles** relie un modèle à chaque document, ou en crée un. Aucune nouvelle version n’est
+  nécessaire. Il paraît si la méthode demande des documents.
 - Le bloc **Versions** liste toutes les versions de la méthode. Il paraît dès qu’il y en a deux.
 - Le bloc **Projets** dit quels projets suivent la méthode, et dans quelle version. Il permet aussi de passer plusieurs projets
   ensemble à une nouvelle version.
@@ -199,6 +201,9 @@ Ces dix méthodes sont inspirées d’approches connues. Elles conviennent à to
 | **Équipes d’équipes agiles (inspirée de SAFe®)** | Plusieurs équipes qui livrent ensemble |
 | **Hybride : jalons et itérations** | Un début et une fin contrôlés par jalons, une réalisation par périodes courtes |
 
+Dans **Services et changements**, un incident dit quand il est signalé, avant quand le résoudre et quand il est résolu. Le temps passé et
+le délai tenu se calculent seuls. Quatre **Automatismes** proposés fixent le délai d’après la gravité ; changez leurs nombres de jours.
+
 Trois façons d’ajouter une méthode prête à l’emploi :
 
 - **Depuis la galerie** : les six premières de ce second tableau ont une carte. **Ajouter à l’Espace de travail** prend la version la plus récente.
@@ -281,6 +286,20 @@ fiche.
 - **Retirer** enlève un champ. **Retirer ce type** enlève un type entier, après une confirmation.
 - **Ne plus proposer** retire une option des nouvelles saisies. Les éléments qui la portent la gardent.
 - L’onglet **Champs du projet** règle de la même façon la fiche du projet.
+- Pour un champ **Date**, cochez **Le jour de la création** : il se remplit seul à la création. Un élément importé, ou repris par la
+  copie d’un projet, le laisse vide.
+
+### Donner une criticité aux projets
+
+La criticité dit l’importance d’un projet, par exemple « Faible », « Moyenne » ou « Forte ». Une règle peut ensuite demander plus aux projets
+importants.
+
+1. Dans l’onglet **Champs du projet**, ouvrez une question de type **Liste (un choix)**.
+2. Rangez ses choix du plus bas au plus haut.
+3. Cochez **Criticité du projet**. Dessous, l’écran montre les niveaux et ce que veut dire « au moins ».
+4. Écrivez la règle : voir « Règles de la méthode » plus bas.
+
+Une méthode n’a qu’une criticité. **Ne plus utiliser cette question comme criticité** l’enlève, et la question reste.
 
 ### Régler un type
 
@@ -289,6 +308,7 @@ Un nouveau type s’ouvre sur l’onglet **Identité et usages**. Vérifiez-y ce
 - Le **Libellé au pluriel**, proposé par le Studio (« Bureau » → « Bureaux »). Corrigez-le au besoin : il ne suit pas un changement
   de libellé.
 - Le préfixe des références : « A » donne par exemple A-12.
+- Le **Libellé du titre (facultatif)** : le mot écrit au-dessus du titre dans la fiche, par exemple « Objet ». Vide, c’est « Titre ».
 - Les **Statuts** que suivent ses éléments. Un type peut n’en avoir aucun.
 - Les **Rôles des champs**, qui disent aux vues quel champ lire, par exemple pour l’échéance.
 
@@ -323,6 +343,11 @@ L’éditeur propose les champs et les fonctions pendant que vous tapez. Il sign
 - **Fonctions** montre celles qui existent, avec un exemple. Les noms français et anglais sont compris : `SI` ou `IF`, `SOMME` ou `SUM`.
 - Les valeurs se séparent par un point-virgule. Les décimales s’écrivent avec une virgule ou un point.
 - `VIDE` ne met rien, par exemple `=SI([Charge]>0; [Prix]; VIDE)`.
+- Un nombre s’écrit aussi avec des espaces : `1 000`. `MIN` et `MAX` comparent des nombres ou des dates.
+- `NB.JOURS.OUVRES([Début]; [Échéance])` compte du lundi au vendredi, sans les jours fériés de France. Il ne suit pas les fermetures de votre
+  espace.
+- `SIERREUR([Coût] / [Quantité]; 0)` met 0 quand le calcul est impossible.
+- Une version de méthode publiée avec un de ces calculs récents demande la version 0.10.12 de Project OS, ou une suivante.
 - **Construire avec des listes** compose la même formule sans rien écrire.
 
 ![Charge multipliée par le prix d’une journée, et l’aperçu du résultat](images/img-studio-calcul.webp)
@@ -337,6 +362,9 @@ Vous adaptez la fiche à ce que la personne a déjà répondu.
 
 Une condition lit un autre champ, le titre ou le statut. Vous pouvez en poser plusieurs, puis choisir **Toutes les conditions (et)**
 ou **Au moins une condition (ou)**.
+
+**Comparer un calcul :** dans la liste des champs, choisissez **Un calcul…** et écrivez-le comme une formule. Exemple :
+`[Quantité]*[Prix]` est supérieur à `1 000`. Le choix **un calcul…** existe aussi à droite, pour la valeur comparée.
 
 **À savoir :**
 
@@ -537,11 +565,15 @@ Une étape peut demander des documents et des réunions. Le projet les affiche e
 - **Obligation** : tout est facultatif au départ. Choisissez « Obligatoire » pour que le jalon l’exige.
   Si l’étape n’a ni jalon de sortie réglé ni point de validation, c’est un simple rappel.
 - **Demandé pour** choisit où l’attente est contrôlée : à la sortie de l’étape ou à un point de validation.
+- **Création dans le projet** laisse une personne créer l’élément, ou le crée d’office au début de l’étape. Un élément facultatif peut aussi
+  l’être quand il devient obligatoire. Pour une réunion, **Date proposée** compte les jours de travail après sa création.
 - **Modèle de document** relie le document au modèle qui sert à le rédiger. **Créer son modèle** en ouvre un neuf, déjà relié. Vous l’écrivez, puis vous revenez à la méthode. À la publication, cochez-le pour le publier en même temps.
 
 ![Documents à fournir : un cahier des charges obligatoire, un dossier facultatif](images/img-studio-documents.webp)
 
-Ce que la fin du projet demande se règle dans le panneau de la dernière étape.
+Ce que la fin du projet demande se règle dans le panneau de la dernière étape. Ce qui y est créé d’office l’est au début de cette étape.
+
+Le bloc **Activités** du panneau se lit seulement. Il montre les types d’éléments attendus dans l’étape et les éléments proposés au départ.
 
 **À savoir :** au départ, une réunion ne se termine qu’avec les présences indiquées. Pour changer cela, décochez
 **Contrôler les présences à la fin d’une réunion**, dans le panneau de la première étape.
@@ -732,6 +764,8 @@ et la date de fin se remplit.
 - La saisie s’ouvre partout où le statut change : fiche, liste, Kanban, **Mon travail**, réunion.
 - Le statut, les réponses et les mises à jour s’enregistrent ensemble, ou pas du tout.
 - Un champ que le nouveau statut rend obligatoire est demandé tout seul, sans réglage ici.
+- Tant qu’une réponse obligatoire manque, la fenêtre dit laquelle à côté de **Confirmer**.
+- « prend la date du jour, plus 10 jours » : si une échéance tombe un jour non travaillé, elle passe au jour de travail suivant.
 - Une condition du passage peut porter sur un champ demandé : elle est jugée avec la réponse.
 - Une exception justifiée ne dispense pas d’une réponse obligatoire.
 - Un champ est soit demandé, soit mis à jour, jamais les deux. Un champ calculé ne peut être ni l’un ni l’autre.

@@ -7,6 +7,12 @@
 .project-space-tabs { margin: 2px 0 6px 12px; padding-left: 6px; border-left: 2px solid var(--sidebar-hover); }
 /* Audit du 21/12/2026 (NOV-19) : lien « Corbeille du projet » sous le menu du projet. */
 .project-menu-add, .project-menu-trash { display: block; margin: 8px 10px 0; font-size: var(--size-small); }
+/* Étoile de la rubrique ouverte (D-1417) : au bout de sa ligne. */
+.project-space:has(> .project-menu-star), .project-space-tabs > li { position: relative; }
+.project-menu-star { position: absolute; top: 50%; right: 4px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; transform: translateY(-50%); cursor: pointer; }
+.project-menu-star:hover { background: var(--sidebar-hover); }
+.nav-item:has(+ .project-menu-star) { padding-right: 32px; }
+.project-space-more { display: inline-flex; align-items: center; gap: 2px; }
 /* D-783 : fenêtre « Ajouter un espace ». */
 .add-space-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px 18px; }
 .add-space-list .checkbox { align-items: flex-start; }

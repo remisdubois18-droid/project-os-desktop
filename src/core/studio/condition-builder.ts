@@ -4,10 +4,12 @@
  * déclaratif du contrat de méthode. Toute condition du contrat reste lisible ; celles qui ne
  * tiennent pas dans la forme à plat (imbrications) sont signalées comme « avancées ».
  */
-import type { Condition, Expression, FieldDef, LinkedCondition, Scalar } from '../contracts/method';
+import type { CalcOp, Condition, Expression, FieldDef, LinkedCondition, Scalar } from '../contracts/method';
+import { formatDateFr, isIsoDate } from '../domain/dates';
 
 export const BUILDER_OPERATORS = ['filled', 'empty', 'eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'in'] as const;
 export type BuilderOperator = (typeof BUILDER_OPERATORS)[number];
+export const COMPARE_OPS: BuilderOperator[] = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte'];
 
 export const OPERATOR_LABELS: Record<BuilderOperator, string> = {
   filled: 'est renseigné',
@@ -28,6 +30,8 @@ export interface BuilderRow {
   value?: Scalar;
   /** Champ comparé (à la place de `value`) pour eq, neq, gt, gte, lt, lte. */
   otherField?: string;
+  /** Calcul (D-1421), à la place du champ (`left`) ou de la valeur (`right`) ; les deux sont donnés, `field` reste vide. */
+  calc?: { left: Expression; right: Expression };
   /** Valeurs pour `in`. */
   values?: Scalar[];
   /** Message d'explication personnalisé en cas d'échec. */
@@ -56,6 +60,8 @@ function rowFrom(c: Condition): BuilderRow | null {
       return withMessage('otherField' in c ? { field: c.field, op: c.op, otherField: c.otherField } : { field: c.field, op: c.op, value: c.value });
     case 'in':
       return withMessage({ field: c.field, op: 'in', values: [...c.values] });
+    case 'compare':
+      return withMessage({ field: '', op: c.sign, calc: { left: c.left, right: c.right } });
     default:
       return null;
   }
@@ -86,6 +92,7 @@ function conditionFrom(row: BuilderRow): Condition {
     case 'in':
       return { op: 'in', field: row.field, values: row.values ?? [], ...msg };
     default:
+      if (row.calc) return { op: 'compare', left: row.calc.left, sign: row.op, right: row.calc.right, ...msg };
       if (row.otherField) return { op: row.op, field: row.field, otherField: row.otherField, ...msg };
       return { op: row.op, field: row.field, value: row.value ?? null, ...msg };
   }
@@ -133,6 +140,23 @@ export function defaultRowFor(fieldKey: string, def: FieldDef | undefined, op: B
   return { field: fieldKey, op, value };
 }
 
+/**
+ * La ligne, changée en comparaison d'un calcul (D-1421). Ce qui est déjà choisi reste : son champ à gauche, sa valeur ou son autre champ à
+ * droite ; sans nombre ni date à gauche, le premier champ qui se calcule.
+ */
+export function calcRow(row: BuilderRow, fields: readonly FieldDef[]): BuilderRow {
+  const usable = fields.filter((f) => f.type === 'number' || f.type === 'date');
+  const own = usable.find((f) => f.key === row.field);
+  const start = own ?? usable[0];
+  const right: Expression = own && row.otherField ? { field: row.otherField } : { value: own && row.value != null ? row.value : start?.type === 'date' ? '2026-01-01' : 0 };
+  return {
+    field: '',
+    op: COMPARE_OPS.includes(row.op) ? row.op : 'gt',
+    calc: { left: { field: start?.key ?? 'title' }, right },
+    ...(row.message ? { message: row.message } : {}),
+  };
+}
+
 export interface DescribeContext {
   fields: FieldDef[];
   stateLabels?: Record<string, string>;
@@ -176,6 +200,8 @@ export function describeCondition(c: Condition, ctx: DescribeContext): string {
       return `${fieldName(c.field, ctx)} est renseigné`;
     case 'linked':
       return describeLinked(c, ctx);
+    case 'compare':
+      return `${describeExpression(c.left, ctx)} ${OPERATOR_LABELS[c.sign]} ${describeExpression(c.right, ctx)}`;
     case 'in':
       return `${fieldName(c.field, ctx)} fait partie de ${c.values.map((v) => valueText(c.field, v, ctx)).join(', ') || '(aucune valeur)'}`;
     default:
@@ -196,9 +222,22 @@ const EXPR_OPS: Record<string, string> = {
   div: ' ÷ ',
 };
 
+/** Calculs de D-1420, en mots. */
+const CALC_WORDS: Record<Exclude<CalcOp, 'if_error'>, string> = {
+  abs: 'valeur absolue',
+  floor: 'partie entière',
+  round_up: 'arrondi supérieur',
+  pow: 'puissance',
+  year: 'année',
+  month: 'mois',
+  left: 'début',
+  count_filled: 'cases remplies',
+  workdays: 'jours de travail',
+};
+
 /** Description lisible d'une formule de champ calculé (lecture seule dans le Studio). */
 export function describeExpression(e: Expression, ctx: DescribeContext): string {
-  if ('value' in e) return e.value === null ? 'vide' : typeof e.value === 'string' ? `« ${e.value} »` : String(e.value);
+  if ('value' in e) return e.value === null ? 'vide' : typeof e.value === 'boolean' ? (e.value ? 'oui' : 'non') : typeof e.value === 'number' ? String(e.value).replace('.', ',') : `« ${isIsoDate(e.value) ? formatDateFr(e.value) : e.value} »`;
   if (!('op' in e)) return fieldName(e.field, ctx);
   switch (e.op) {
     case 'add':
@@ -225,5 +264,9 @@ export function describeExpression(e: Expression, ctx: DescribeContext): string 
       return `correspondance de ${fieldName(e.field, ctx)} (${Object.entries(e.table)
         .map(([k, v]) => `${ctx.fields.find((f) => f.key === e.field)?.options?.find((o) => o.key === k)?.label ?? k} → ${String(v)}`)
         .join(', ')})`;
+    case 'if_error':
+      return `${describeExpression(e.args[0]!, ctx)}, ou ${describeExpression(e.args[1]!, ctx)} si le calcul ne donne rien`;
+    default:
+      return `${CALC_WORDS[e.op]}(${e.args.map((a) => describeExpression(a, ctx)).join(' ; ')})`;
   }
 }

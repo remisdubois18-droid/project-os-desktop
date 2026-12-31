@@ -26,7 +26,7 @@ const END_WORDS = ['fin', 'aucune', 'aucun', 'stop', '-', '–', '—'];
 const SHAPES: ReadonlyMap<string, DiagramShape> = new Map<string, DiagramShape>([
   ...PROCEDURE_SHAPES.map((s): [string, DiagramShape] => [foldText(SHAPE_NAMES[s]), s]),
   ['depart', 'start'], ['action', 'step'], ['tache', 'step'], ['activite', 'step'], ['choix', 'decision'], ['question', 'decision'], ['test', 'decision'],
-  ['arrivee', 'end'], ['donnee', 'data'], ['base', 'database'], ['sous processus', 'subprocess'], ['manuel', 'manual'], ['delai', 'delay'], ['note', 'note'],
+  ['arrivee', 'end'], ['donnee', 'data'], ['base', 'database'], ['sous processus', 'subprocess'], ['sous-procedure', 'subprocess'], ['sous procedure', 'subprocess'], ['manuel', 'manual'], ['manuelle', 'manual'], ['etape manuelle', 'manual'], ['tache manuelle', 'manual'], ['action manuelle', 'manual'], ['delai', 'delay'], ['note', 'note'],
 ]);
 
 export interface ProcedureTable {

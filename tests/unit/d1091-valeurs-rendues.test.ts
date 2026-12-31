@@ -1,8 +1,10 @@
 /** D-1091 : ce que le retour rend, fonction pure. */
 import { describe, expect, it } from 'vitest';
-import type { FieldDef } from '../../src/core/contracts/method';
-import { migrateFieldValues } from '../../src/core/domain/migration';
-import { fieldsGivenBack } from '../../src/core/domain/migration-back';
+import type { FieldValues, Item } from '../../src/core/contracts/entities';
+import type { FieldDef, MethodDefinition } from '../../src/core/contracts/method';
+import { migrateFieldValues, planMethodMigration } from '../../src/core/domain/migration';
+import { fieldsGivenBack, itemGivenBack } from '../../src/core/domain/migration-back';
+import { simpleMethod } from '../../src/core/methods/builtin';
 
 const pays: FieldDef = { key: 'pays', label: 'Pays', type: 'enum', options: [{ key: 'fr', label: 'France' }, { key: 'it', label: 'Italie' }] };
 const ville: FieldDef = { key: 'ville', label: 'Ville', type: 'enum', optionsFrom: 'pays', options: [{ key: 'paris', label: 'Paris', parents: ['fr'] }, { key: 'rome', label: 'Rome', parents: ['it'] }] };
@@ -12,6 +14,26 @@ describe('D-1091 : valeurs rendues', () => {
   it('un choix lié revient seulement s’il va encore avec le choix d’aujourd’hui', () => {
     expect(fieldsGivenBack([pays, ville], [pays], kept, { pays: 'fr' }, 'A')).toEqual({ ville: 'paris' });
     expect(fieldsGivenBack([pays, ville], [pays], kept, { pays: 'it' }, 'A', new Set(['fields.pays']))).toEqual({});
+  });
+  it('un choix laissé de côté est annoncé avec la raison, dans un sens comme dans l’autre (D-1424)', () => {
+    const aside: FieldValues = {};
+    fieldsGivenBack([pays, ville], [pays], kept, { pays: 'it' }, 'A', new Set(['fields.pays']), aside);
+    expect(aside).toEqual({ ville: 'paris' });
+    // Le pays d'avant reviendrait, mais la ville a changé depuis : c'est lui qui reste de côté.
+    const parent: FieldValues = {};
+    expect(fieldsGivenBack([pays, ville], [ville], kept, { ville: 'rome' }, 'A', new Set(['fields.ville']), parent)).toEqual({});
+    expect(parent).toEqual({ pays: 'fr' });
+
+    const method = (version: string, fields: FieldDef[]): MethodDefinition => ({ ...simpleMethod, version, objectTypes: simpleMethod.objectTypes.map((t) => (t.key === 'action' ? { ...t, fields: [...t.fields, ...fields] } : t)) });
+    const [left, now] = [method('1.0.0', [pays, ville]), method('1.1.0', [pays])];
+    const item = { id: 'i1', ref: 'ACT-1', typeKey: 'action', title: 'A', state: 'a_faire', phase: null, deletedAt: null, fields: { pays: 'it' } } as unknown as Item;
+    const given = itemGivenBack({ left, now, item, kept: { fields: kept, state: 'a_faire' }, mappings: {}, touched: new Set(['fields.pays']) })!;
+    expect(given).toEqual({ fields: {}, aside: { ville: 'paris' } });
+    const plan = planMethodMigration({ projectId: 'p', projectName: 'P', projectFields: {}, from: now, to: left, items: [item], given: new Map([['i1', given]]) });
+    expect(plan.givenBack).toEqual([]);
+    expect(plan.leftAside).toEqual([{ ref: 'ACT-1', label: 'Ville', shown: 'Paris', why: '« Paris » ne va pas avec « Italie ».' }]);
+    // Rien de côté : le plan ne le dit pas.
+    expect(planMethodMigration({ projectId: 'p', projectName: 'P', projectFields: {}, from: now, to: left, items: [item], given: new Map() })).not.toHaveProperty('leftAside');
   });
   it('une information écrite depuis n’est jamais rendue, même revenue à sa valeur du passage', () => {
     const note: FieldDef = { key: 'note', label: 'Note', type: 'text' };

@@ -82,7 +82,7 @@ describe('CAL-i : le chargeur des rappels', () => {
     const r = await loadR();
     expect(lineOf(r)).toBeDefined();
     expect(lineOf(r).work).toBeUndefined();
-    expect(skippedMessages(r.skipped)).toContain('Projet « Déménagement » : ses jours de travail portés ne se lisent pas ; ses rappels restent en jours du calendrier.');
+    expect(skippedMessages(r.skipped)).toContain('Projet « Déménagement » : ses jours de travail ne se lisent pas ; ses rappels restent en jours du calendrier.');
   });
 });
 

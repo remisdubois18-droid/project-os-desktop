@@ -28,7 +28,6 @@ import { hasItemRight, hasTeamRight, itemRightNote, teamRightNote, writesSomethi
 import { cutText } from '../../../core/domain/text';
 import { dueField, isClosedItem, isSetAside, dueOr } from '../../../core/domain/work-due';
 import { sameName } from '../../../core/domain/workcal-resolve';
-import { workdayFrom } from '../../../core/domain/workdays';
 import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, settlePersonName, type PeopleRegistry, type PersonNameHolder, type ProjectFilter } from '../../../core/people/fields';
 import { NO_TEAM_PLACES, placeInCharge, TEAM_PLACES_SERVICE, type TeamPlace, type TeamPlaces, type TeamPlacesOf } from '../../../core/team/places';
 import { localDay } from '../../../core/reminders/personal';
@@ -36,7 +35,7 @@ import { assigneeOf } from '../../../core/reminders/work';
 import { boardMarks, isMarkedDone } from '../../workspace/board-marks';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { UndoTarget } from '../types';
-import { readCalendarOf } from '../workcal/read';
+import { dueOnWorkday } from '../workcal/read';
 import { tryFlow, type Heard } from './trial';
 import { changedKeys, FlowMemory, pickFields, revert, STATE_KEY, type Effect, type Fired } from './undo';
 
@@ -681,12 +680,7 @@ export class FlowService {
   /** Échéance « dans n jours » : le jour même, ou le premier jour de travail qui suit (D-868). « Aujourd'hui » reste aujourd'hui. */
   private dueIn(projectId: string, today: string, days: number, person: unknown): string {
     const day = addDays(today, days);
-    if (days <= 0) return day;
-    try {
-      return workdayFrom(readCalendarOf(this.s.db, typeof person === 'string' ? person : null, { projectId }).calendar, day);
-    } catch {
-      return day; // jours de travail illisibles, ou plus aucun jour de travail
-    }
+    return days <= 0 ? day : dueOnWorkday(this.s.db, projectId, person, day);
   }
 
   /** Rend l'identifiant de la ligne écrite. */
