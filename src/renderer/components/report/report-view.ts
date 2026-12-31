@@ -1,12 +1,12 @@
 /** Passage d'un résultat de rapport au modèle neutre des graphiques, et mise en forme des valeurs (D-577). Fonctions pures. */
-import { dimLabel, isMonthDim, type ProjectChart, type ReportWidgetResult } from '../../../core/contracts/api/portfolio-reports';
+import { isMonthDim, placeLabel, type ProjectChart, type ReportWidgetResult } from '../../../core/contracts/api/portfolio-reports';
 import { chartUnitOf, groupTones, isAcross, isStacked, seriesTones, unitOfSeries } from '../../../core/portfolio/chart-look';
 import type { ChartModel } from '../chart/model';
 
 export function chartModel(w: ProjectChart, r: ReportWidgetResult, currency: string, narrow = true): ChartModel {
   const tones = seriesTones(r);
   const byGroup = groupTones(w, r);
-  const label = dimLabel(w.group!, r.fields);
+  const label = placeLabel(w.group!, { period: w.period, fields: r.fields });
   return {
     title: r.title,
     categoryHeader: label,
@@ -39,6 +39,6 @@ function legendLines(r: ReportWidgetResult, narrow: boolean): number {
 
 export function chartHeight(w: ProjectChart, r: ReportWidgetResult, narrow = true): number {
   const more = (legendLines(r, narrow) - 1) * 24;
-  if (w.kind === 'line' || isMonthDim(w.group)) return 240 + more;
+  if (w.kind === 'line' || isMonthDim(w.group) || w.group === 'budget_year') return 240 + more;
   return Math.max(160, Math.min(460, 60 + r.groups.length * (isStacked(w) ? 34 : 14 + 14 * r.series.length))) + more;
 }

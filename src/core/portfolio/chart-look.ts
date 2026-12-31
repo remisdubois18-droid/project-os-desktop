@@ -19,8 +19,8 @@ export const groupTones = (w: Pick<ProjectChart, 'group'>, r: Pick<ReportWidgetR
 
 /** Un détail additionne des parts : elles se mettent bout à bout, sauf une part en pour cent ou une moyenne. */
 export const isStacked = (w: ProjectChart): boolean => w.kind === 'bar' && w.split !== null && w.measures[0] !== 'done_share' && fieldOfMeasure(w.measures[0]!)?.total !== 'avg';
-/** Barres couchées, sauf le long des mois. */
-export const isAcross = (w: ProjectChart): boolean => w.kind === 'bar' && !isMonthDim(w.group);
+/** Barres couchées, sauf le long des mois et des années. */
+export const isAcross = (w: ProjectChart): boolean => w.kind === 'bar' && !isMonthDim(w.group) && w.group !== 'budget_year';
 
 /** `currency` : la devise d'un montant, ou l'unité d'un nombre de la méthode. */
 export function unitText(value: number | null | undefined, unit: ReportUnit, currency: string): string {

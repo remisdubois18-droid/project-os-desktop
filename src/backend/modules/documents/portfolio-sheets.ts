@@ -15,6 +15,7 @@ import { findWorkflow } from '../../../core/domain/method-model';
 import { plural } from '../../../core/domain/text';
 import { risksPrintDocument, type RisksPrintLine } from '../../../core/documents/risks-print';
 import { marketsPrintDocument, type MarketsPrintLine } from '../../../core/documents/markets-print';
+import { budgetYearsPrintDocument } from '../../../core/documents/budget-years-print';
 import { SupplierDirectory } from '../../../core/suppliers';
 import { projectMarkets } from '../../../core/suppliers/markets';
 import { riskLines } from '../../../core/raid';
@@ -90,6 +91,21 @@ const SHEETS: { [K in ExportSheet['kind']]: { stem: string; name: string; build:
       // Les filtres sont dits avec le nom de leurs valeurs : un document sans eux ferait croire à l'ensemble des projets.
       const filters = [...definition.filters, ...sheet.reading].map((f) => `${dimLabel(f.dim, run.fields)} : ${f.keys.map((k) => filterLabel(run, f.dim, k)).join(', ')}`);
       return { doc: withUncounted(reportPrintDocument({ name, definition, run, filters, today, footer: printedBy(new Date()) }), run.unreadable), count: run.widgets.length };
+    },
+  },
+  'budget-years': {
+    stem: 'budget-par-annee',
+    name: 'Budget par année',
+    async build(ctx, sheet, today) {
+      const { projects, unreadable } = await ctx.app.call('portfolio.budgetYears', { today, includeClosed: sheet.includeClosed });
+      const mine = sheet.programId === undefined ? projects : projects.filter((p) => p.program?.id === sheet.programId);
+      if (mine.every((p) => p.rows.length === 0)) throw new PosError('VALIDATION', 'Aucun montant à exporter.');
+      const { doc, typed } = budgetYearsPrintDocument({ projects: mine, program: sheet.programId === undefined ? null : mine[0]!.program!.name, includeClosed: sheet.includeClosed, today, footer: printedBy(new Date()) });
+      const shown = new Set(mine.map((p) => p.projectId));
+      const whole = withUncounted(doc, unreadable?.filter((u) => shown.has(u.projectId)));
+      // Les valeurs typées suivent leur tableau par son rang : la mention ajoutée en tête les décale.
+      const added = whole.tables.slice(doc.tables.length).map(() => []);
+      return { doc: whole, typed: { ...typed, tables: [...added, ...typed.tables] }, count: mine.filter((p) => p.rows.length > 0).length };
     },
   },
   decisions: {

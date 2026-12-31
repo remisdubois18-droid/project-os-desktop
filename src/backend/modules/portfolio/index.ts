@@ -3,7 +3,7 @@
  * Migrations : identifiants `portfolio.NNNN_nom`. Méthodes d'API : `portfolio.*` (contrat : src/core/contracts/api/portfolio.ts).
  * Indicateurs, dépendances et charge partagée sont recalculés à la lecture ; la capacité est celle de la fiche de chaque personne (D-328).
  */
-import type { PortfolioApi, PortfolioDemandApi, PortfolioGoalApi, PortfolioReleaseApi, PortfolioReportApi, PortfolioSelectionApi } from '../../../core/contracts/api';
+import type { PortfolioApi, PortfolioBudgetApi, PortfolioDemandApi, PortfolioGoalApi, PortfolioReleaseApi, PortfolioReportApi, PortfolioSelectionApi } from '../../../core/contracts/api';
 import { PERSON_NAME_HOLDERS_SERVICE, PersonNameHolders } from '../../../core/people/fields';
 import { NOT_SHARED, PORTFOLIO_SHARING_SERVICE, type PortfolioSharingOf } from '../../../core/portfolio/sharing';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
@@ -25,6 +25,7 @@ import {
 } from './demand';
 import { portfolioDecisions } from './decisions';
 import { reportDeposits, settleDeposits } from './deposits';
+import { portfolioBudgetYears } from './budget-years';
 import { exportDependenciesVsdx } from './export-vsdx';
 import { archiveGoal, listGoals, measureGoal, recordGain, saveGoal } from './goals';
 import { portfolioMigrations } from './migrations';
@@ -37,7 +38,7 @@ import { portfolioRoadmap } from './roadmap';
 import { archiveSelection, followRequest, frozenSelection, listSelections, saveSelection } from './selections';
 import { PortfolioService } from './service';
 
-function createPortfolioHandlers(ctx: ModuleContext): Handlers<(keyof PortfolioApi | keyof PortfolioDemandApi | keyof PortfolioGoalApi | keyof PortfolioReleaseApi | keyof PortfolioReportApi | keyof PortfolioSelectionApi) & string> {
+function createPortfolioHandlers(ctx: ModuleContext): Handlers<(keyof PortfolioApi | keyof PortfolioBudgetApi | keyof PortfolioDemandApi | keyof PortfolioGoalApi | keyof PortfolioReleaseApi | keyof PortfolioReportApi | keyof PortfolioSelectionApi) & string> {
   const svc = () => ctx.requireSession().service('portfolio', (s) => new PortfolioService(s));
   const deposits = reportDeposits(ctx);
   return {
@@ -94,6 +95,8 @@ function createPortfolioHandlers(ctx: ModuleContext): Handlers<(keyof PortfolioA
     'portfolio.selections': (p) => listSelections(ctx.requireSession(), svc(), p.today),
     'portfolio.saveSelection': (p) => saveSelection(ctx.requireSession(), p),
     'portfolio.archiveSelection': (p) => archiveSelection(ctx.requireSession(), p.id, p.archived),
+    // D-1535 : budget de tous les projets par année (lecture seule).
+    'portfolio.budgetYears': (p) => portfolioBudgetYears(svc(), p.today, p.includeClosed),
     // D-577 : rapports sur tous les projets (`reports.ts`).
     'portfolio.reports': () => listReports(ctx.requireSession()),
     'portfolio.runReport': (p) => computeReport(ctx.requireSession(), svc(), p),

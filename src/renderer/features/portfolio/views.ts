@@ -3,7 +3,7 @@
  * et les favoris (`src/core/ui/spaces.ts`), et reste sous « Autres vues » de la vue d'ensemble. Fichier sans écran : `index.tsx` le lit
  * sans charger les pages.
  */
-export type PortfolioViewKey = 'roadmap' | 'releases' | 'workload' | 'dependencies' | 'priorities' | 'programs' | 'selection' | 'arbitrations';
+export type PortfolioViewKey = 'roadmap' | 'releases' | 'workload' | 'budget' | 'dependencies' | 'priorities' | 'programs' | 'selection' | 'arbitrations';
 
 export interface PortfolioView {
   view: PortfolioViewKey;
@@ -23,6 +23,8 @@ export const PORTFOLIO_VIEWS: readonly PortfolioView[] = [
   // Mises en production et périodes interdites (D-1062 à D-1064) : sur les projets actifs.
   view('releases', 'Mises en production', 'Ce qui part en production dans tous vos projets, et les périodes à éviter.', false),
   view('workload', 'Charge partagée', 'Le travail de chaque personne, tous projets réunis.'),
+  // D-1535 : les budgets des projets, réunis année par année.
+  view('budget', 'Budget par année', 'L’argent prévu, commandé et payé dans tous vos projets, année par année.'),
   view('dependencies', 'Dépendances', 'Ce qu’un projet attend d’un autre.'),
   view('priorities', 'Priorités', 'Vos critères, et la note de chaque projet.'),
   // Programmes, objectifs et directions (FUN-03, D-578) : sur tous les projets d'un programme.
