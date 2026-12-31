@@ -86,7 +86,7 @@ describe('script de l’installateur', () => {
     );
     expect([...common.matchAll(/^!define POS_(?:NEW|OLD|DONE) "(.*?)"/gm)].map((m) => m[1])).toEqual(['~pos-neuf', '~pos-avant', '~pos-fini']);
     expect(setup).toMatch(/POS_ROOT_3 .*\|~pos-neuf\|~pos-avant\|~pos-fini\|"/);
-    expect(main).toMatch(/!macro customRemoveFiles\n[\s\S]*fichiers\.txt[\s\S]*un\.posMoveOut[\s\S]*un\.posDropWork[\s\S]*un\.posRemoveListed[\s\S]*!macroend/);
+    expect(main).toMatch(/!macro customRemoveFiles\n[\s\S]*fichiers\.txt[\s\S]*un\.posMoveOut[\s\S]*un\.posDropWork[\s\S]*un\.posRemoveListed[\s\S]*POS_OLD[\s\S]*un\.posDropFormer[\s\S]*tient encore ce fichier[\s\S]*!macroend/);
   });
 
   it('la version en place n’est touchée qu’une fois la nouvelle copiée à côté et contrôlée (D-1451)', () => {
@@ -118,6 +118,20 @@ describe('script de l’installateur', () => {
     expect(kinds('posPutBackAll')).toEqual(kinds('posSetAsideAll'));
     expect(kinds('posSwap').sort()).toEqual(['cible', 'compte', 'place']);
     expect(kinds('posPrepare')).toEqual(['compte', 'place', 'cible']);
+  });
+
+  it('coupure pendant l’échange : l’ancienne revient, sauf si la nouvelle est entière ou si une autre version est passée (D-1451)', () => {
+    // La marque « fini » suit le dernier fichier posé ; un contrôle qui échoue la retire avant de tout défaire.
+    inOrder(body('posSwap'), ['Call posMoveIn', 'CreateDirectory "$INSTDIR\\${POS_DONE}"', 'Call posVerifyFiles', 'RMDir "$INSTDIR\\${POS_DONE}"', 'Call posTakeOut', 'Call posPutBackAll']);
+    // Ce qui est rangé porte le numéro de sa version. Une liste illisible : rien n'est créé.
+    inOrder(body('posSetAside'), ['${If} $posUnlisted == ""', '!insertmacro posMark', 'CreateDirectory "$1"', 'Call posMoveOut']);
+    inOrder(body('posRestoreCut'), ['${POS_DONE}', '!insertmacro posMark', '${IfNot} ${FileExists} "$1\\*.*"', 'Return', 'Call posMoveIn']);
+    // Changement de dossier : l'ancien est connu avant d'être quitté, et vidé même si une coupure s'en est mêlée.
+    inOrder(body('posSwap'), ['"${POS_FORMER}" $posPlace', 'InstallLocation "$INSTDIR"', 'Call posDropAside', 'Call posDropFormer']);
+    inOrder(body('posPrepare'), ['Call posDropFormer', 'Call posRestoreCut', 'Call posDropWork', 'Call posCheckLeft', 'Call posDropWork', 'Call posCheckLeft']);
+    expect(body('posDropFormer')).toContain('${If} $0 != $1');
+    // Pour tous les comptes : dans un vrai dossier de Program Files seulement.
+    inOrder(body('posDropWork'), ['posInPrograms', 'posRealPlace', 'StrCpy $R0 "0"', '${If} $R0 == "1"', 'RMDir /r']);
   });
 
   it('l’ancien désinstallateur n’est jamais lancé', () => {

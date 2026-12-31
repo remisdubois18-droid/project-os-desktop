@@ -415,6 +415,14 @@ UninstPage custom un.posSettingsPage un.posSettingsLeave
   ${EndIf}
   Call un.posDropWork
   Call un.posRemoveListed
+  ${If} $posProblem == ""
+    ${If} ${FileExists} "$INSTDIR\${POS_OLD}\*.*"
+      StrCpy $posProblem "$INSTDIR\${POS_OLD}"
+    ${ElseIf} ${FileExists} "$INSTDIR\${POS_NEW}\*.*"
+      StrCpy $posProblem "$INSTDIR\${POS_NEW}"
+    ${EndIf}
+  ${EndIf}
+  Call un.posDropFormer
   ${If} $posProblem != "" ; Project OS n'est plus dans la liste de Windows : sans ce message, personne ne saurait qu'il en reste
     MessageBox MB_OK|MB_ICONEXCLAMATION "${PRODUCT_NAME} est retiré, mais un autre logiciel tient encore ce fichier :$\r$\n$posProblem$\r$\n$\r$\nFermez ce logiciel ou redémarrez l'ordinateur, puis effacez vous-même ce qui reste du programme dans ce dossier :$\r$\n$INSTDIR" /SD IDOK
   ${EndIf}
