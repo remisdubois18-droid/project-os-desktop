@@ -88,6 +88,7 @@ import { DEADLINE_MISSED, PlanQuickAdd, PlanTable, TABLE_DEFAULT, TABLE_MAX, typ
 import { PlanColumnsDialog, PLAN_COLUMNS_OPEN } from '../views/PlanColumnsDialog';
 import { chosenPlanColumns, columnsFor, EDIT_COLUMNS, fieldColumns, READ_COLUMNS, widthOf } from '../views/plan-columns';
 import { planPreds, predsCell, writePreds, type PlanPredsInput } from '../views/plan-preds-write';
+import type { PredsAnswer } from '../views/PlanPredsCell';
 import { planTexts } from '../views/plan-texts';
 import { usePlanColumns } from '../views/use-plan-columns';
 import { PlanPicked } from '../views/PlanPicked';
@@ -470,11 +471,17 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
   );
   /** Prédécesseurs tapés dans le tableau (D-1392) : lus, vérifiés et écrits d'un bloc par `views/plan-preds-write.ts`. */
   const predsInput: PlanPredsInput = { projectId, items: ctx.items, typeKeys: view.typeKeys, shown: shownIds, links: writtenLinks, writtenOf, unseenOf, externalOf, refOf, canEditRow, rightNote, freshSpan, shiftCtx };
-  const typePreds = (id: string, text: string): string | null => {
+  const typePreds = (id: string, text: string): PredsAnswer => {
     const gesture = busyRef.current ? M.BUSY : planPreds(predsInput, id, text);
     if (typeof gesture === 'string') say(gesture);
-    else if (gesture) void run(() => writePreds(atomic, { projectId, succ: id, gesture, onSaved: keep }), (v) => v);
-    return typeof gesture === 'string' ? gesture : null;
+    if (gesture === null || typeof gesture === 'string') return gesture;
+    let refused: string | null = null;
+    const write = async () => {
+      const r = await writePreds(atomic, { projectId, succ: id, gesture, onSaved: keep });
+      if (!r.ok) refused = M.announceFailed(r.why);
+      return r;
+    };
+    return run(write, (v) => v).then(() => refused);
   };
   const addLink = (pred: string, succ: string, timing: Timing = { type: 'fs', lag: 0 }) => {
     const denied = rightNote(pred) ?? rightNote(succ);

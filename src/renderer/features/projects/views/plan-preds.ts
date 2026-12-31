@@ -9,6 +9,7 @@
  * - Un lien vers une tâche qui n'a pas de ligne ici se lit à part et n'est jamais retiré par la case.
  */
 import { effectiveTiming, isDefaultTiming, isValidLag, type DependencyType } from '../../../../core/domain/link-timing';
+import { withParentLinks } from '../../../../core/domain/parent-links';
 import type { Timing } from '../gantt/gantt-write';
 
 const CODES: Record<string, DependencyType> = { FD: 'fs', DD: 'ss', FF: 'ff', DF: 'sf', FS: 'fs', SS: 'ss', SF: 'sf' };
@@ -49,6 +50,9 @@ export const predsErrors = {
   twice: (t: string, ref: string) => `${quoted(t)} : ${ref} est écrit deux fois.`,
   lag: (t: string) => `${quoted(t)} : le décalage est un nombre entier de jours de travail, de −365 à 365.`,
   loop: (t: string, pred: string, succ: string) => `${quoted(t)} : ${pred} attend déjà ${succ}, directement ou non. Ce lien formerait une boucle.`,
+  loopByParent: (t: string, pred: string, succ: string) => `${quoted(t)} : ${pred} attend déjà ${succ} par un parent ou un sous-élément. Ce lien formerait une boucle.`,
+  parent: (t: string, pred: string, succ: string) => `${quoted(t)} : ${succ} est dans ${pred}. Une tâche ne peut pas attendre celle qui la contient.`,
+  child: (t: string, pred: string, succ: string) => `${quoted(t)} : ${pred} est dans ${succ}. Une tâche ne peut pas attendre ce qu’elle contient.`,
 };
 
 const lettersOf = (ref: string): string => ref.slice(0, ref.lastIndexOf('-') + 1).toLowerCase();
@@ -152,6 +156,63 @@ export function loopingPred(row: string, change: PredsChange, links: readonly { 
     return false;
   };
   return change.add.find((l) => waits(l.pred))?.pred ?? null;
+}
+
+/** Parent de chaque élément du projet, qu'il ait des dates ou non. */
+export type ParentOf = ReadonlyMap<string, string | null>;
+
+function isInside(id: string, above: string, parentOf: ParentOf): boolean {
+  const seen = new Set<string>();
+  for (let p = parentOf.get(id) ?? null; p !== null && !seen.has(p); p = parentOf.get(p) ?? null) {
+    if (p === above) return true;
+    seen.add(p);
+  }
+  return false;
+}
+/** Premier lien demandé entre la ligne et un de ses parents (`parent`) ou un de ses sous-éléments (`child`) : le calcul des dates le saute, il ne servirait à rien. */
+export function relatedPred(row: string, change: PredsChange, parentOf: ParentOf): { pred: string; is: 'parent' | 'child' } | null {
+  for (const { pred } of [...change.change.map((c) => c.link), ...change.add]) {
+    if (isInside(row, pred, parentOf)) return { pred, is: 'parent' };
+    if (isInside(pred, row, parentOf)) return { pred, is: 'child' };
+  }
+  return null;
+}
+
+type AnyLink = { pred: string; succ: string; type?: DependencyType; lag?: number };
+/**
+ * Premier lien demandé qui ferme une boucle par un parent et ses sous-éléments, que le service ne voit pas : un lien posé sur un parent vaut pour ce qu'il
+ * contient (`withParentLinks`). Se lit sur les liens seuls : une tâche sans dates compte aussi. `counted` : les tâches que le calcul suit (non annulées).
+ */
+export function loopingByParent(row: string, change: PredsChange, links: readonly (AnyLink & { id: string })[], parentOf: ParentOf, counted: ReadonlySet<string>): string | null {
+  const touched = new Set([...change.remove, ...change.change.map((c) => c.link)].map((l) => l.id));
+  const kept = links.filter((l) => !touched.has(l.id));
+  const asked = (l: PredLink): AnyLink => ({ pred: l.pred, succ: row, type: l.type, lag: l.lag });
+  const [added, changed] = [change.add.map(asked), change.change.map((c) => ({ before: asked(c.link), after: asked({ pred: c.link.pred, ...c.after }) }))];
+  /** Tâches qui attendent chacune, tous ces liens posés. */
+  const waitersOf = (all: readonly AnyLink[]): ReadonlyMap<string, readonly string[]> => {
+    const next = new Map<string, string[]>();
+    for (const l of withParentLinks(parentOf, [...all], counted)) (next.get(l.pred) ?? next.set(l.pred, []).get(l.pred)!).push(l.succ);
+    return next;
+  };
+  /** Ce que vaut `link` revient-il à son point de départ ? */
+  const closes = (link: AnyLink, waiters: ReadonlyMap<string, readonly string[]>): boolean => {
+    const own = withParentLinks(parentOf, [link], counted);
+    const from = new Set(own.map((l) => l.pred));
+    const seen = new Set(own.map((l) => l.succ));
+    for (const id of seen) {
+      if (from.has(id)) return true;
+      for (const x of waiters.get(id) ?? []) seen.add(x);
+    }
+    return false;
+  };
+  const after = waitersOf([...kept, ...added, ...changed.map((c) => c.after)]);
+  const closing = added.find((l) => closes(l, after));
+  if (closing) return closing.pred;
+  const suspects = changed.filter((c) => closes(c.after, after));
+  if (suspects.length === 0) return null;
+  // Un lien déjà là n'est refusé que si c'est son nouveau type qui ferme la boucle.
+  const before = waitersOf(links);
+  return suspects.find((c) => !closes(c.before, before))?.after.pred ?? null;
 }
 
 /** Phrase d'une saisie qui change plusieurs liens ; un seul garde la phrase des gestes du Gantt. */
