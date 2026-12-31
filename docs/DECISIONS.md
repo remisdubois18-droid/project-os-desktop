@@ -477,6 +477,11 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-1447 | Les sessions de formation qui se croisent se cherchent jour par jour | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1447.md) |
 | D-1448 | Un installateur d'essai part d'un code dont les vérifications sont vertes | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1448.md) |
 | D-1449 | Les listes se rangent par groupe sans être recopiées, et les fichiers trop longs se découpent | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1449.md) |
+| D-1450 | Refuser le démarrage avec Windows retire vraiment l'inscription, et une désactivation faite dans Windows tient | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1450.md) |
+| D-1451 | La version en place reste entière jusqu'à ce que la nouvelle soit copiée et contrôlée | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1451.md) |
+| D-1452 | Windows 10 et 11 en 64 bits sont demandés, et l'installateur le dit avant toute question | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1452.md) |
+| D-1453 | La désinstallation n'efface les réglages et les clés du poste que par la case de l'assistant | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1453.md) |
+| D-1454 | Chaque version remise à quelqu'un est déclarée, et un essai le vérifie | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1454.md) |
 | D-1455 | Une facture augmentée après son paiement redevient à payer, pour la différence seulement | Audit du 31/12, corrections demandées par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1455.md) |
 | D-1456 | L’argent déjà payé ne sort plus du budget sans un mot | Audit du 31/12, corrections demandées par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1456.md) |
 | D-1457 | Au tableau de bord, « Factures à payer » donne ce qui reste à payer | Audit du 31/12, corrections demandées par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1457.md) |
