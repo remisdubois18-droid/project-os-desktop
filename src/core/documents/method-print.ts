@@ -103,7 +103,7 @@ export function methodPrintDocument(record: Pick<MethodVersionRecord, 'name' | '
     const flow = def.workflows.find((w) => w.key === t.workflow);
     add(`${t.pluralLabel} : champs`, FIELD_COLUMNS, fieldRows(def, t.fields));
     if (flow) {
-      const told = flow.states.some((s) => stateAdvice(s).length > 0);
+      const told = flow.states.some((s) => stateAdvice(s, def.projectFields).length > 0);
       const states = Object.fromEntries(flow.states.map((s) => [s.key, s.label]));
       add(
         `${t.pluralLabel} : statuts`,
@@ -111,7 +111,7 @@ export function methodPrintDocument(record: Pick<MethodVersionRecord, 'name' | '
         flow.states.map((s) => [
           s.key === flow.initial ? `${s.label} (au départ)` : s.label,
           CATEGORY_LABELS[s.category],
-          ...(told ? [stateAdvice(s).join(' ')] : []),
+          ...(told ? [stateAdvice(s, def.projectFields).join(' ')] : []),
           !flow.transitions
             ? 'Vers tout autre statut'
             : flow.transitions

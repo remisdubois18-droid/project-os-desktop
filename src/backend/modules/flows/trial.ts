@@ -14,7 +14,8 @@ import { actsOnce, dueActsOn, dueOf, FLOW_CAP } from '../../../core/domain/flows
 import { nextTime } from '../../../core/domain/flow-times';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { dueField, isClosedItem, isSetAside } from '../../../core/domain/work-due';
-import { applyTransitionEffects, matchingTransitions, transitionAsks } from '../../../core/domain/workflow';
+import { applyTransitionEffects, matchingTransitions, transitionAsks, withEffects } from '../../../core/domain/workflow';
+import { liftedEffects } from '../../../core/visits/lifted';
 import { assigneeOf } from '../../../core/reminders/work';
 import { localDay } from '../../../core/reminders/personal';
 import { boardMarks } from '../../workspace/board-marks';
@@ -117,7 +118,7 @@ function asIfHappened(s: WorkspaceSession, def: MethodDefinition, spec: FlowSpec
   if (when.kind !== 'state' || when.to === null || item.state === when.to || !type || !workflow) return item;
   const passage = matchingTransitions(workflow, item.state, when.to, type.key)[0] ?? null;
   for (const { field } of transitionAsks(passage, item, when.to, type.fields)) asked.add(type.fields.find((f) => f.key === field)?.label ?? field);
-  const written = applyTransitionEffects(type.fields, passage, item.fields, { today: s.today(), me, due: dueOfPassage(s, def, item.projectId, type.key) });
+  const written = applyTransitionEffects(type.fields, withEffects(passage, liftedEffects(def, type.key, item.state, when.to)), item.fields, { today: s.today(), me, due: dueOfPassage(s, def, item.projectId, type.key) });
   const fields = written === item.fields ? written : applyFormulas(type.fields, written, item.title);
   s.db.run('UPDATE items SET state = ?, fields = ? WHERE id = ?', when.to, JSON.stringify(fields), item.id);
   return { ...item, state: when.to, fields };

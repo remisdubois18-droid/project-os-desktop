@@ -374,6 +374,7 @@ Au clavier : **Alt + ←** et **Alt + →**. Les boutons de côté de la souris 
 | **Réservations** | Le motif écrit en réservant |
 | **Déroulés** | Le nom, les notes, les étapes, leurs consignes et leur responsable |
 | **Formulaires** | Le nom, le texte d’accueil et les questions |
+| **Sondages** | Le titre, le texte d’accueil et les questions, jamais les réponses |
 | **Vos rappels** | Le texte de vos propres rappels |
 | **Modèles de projet** | Le nom, la méthode, la description et les éléments posés |
 | **Commentaires** | Le texte du commentaire |

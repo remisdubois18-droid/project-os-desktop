@@ -97,6 +97,7 @@ import { accompagnement_1_1_0 } from './accompagnement-1.1.0';
 import { accompagnement_1_2_0 } from './accompagnement-1.2.0';
 import { cycleV_2_7_0 } from './cycle-v-2.7.0';
 import { flux_2_6_0 } from './flux-2.6.0';
+import { flux_2_7_0 } from './flux-2.7.0';
 import { cinqTemps_2_5_0 } from './cinq-temps-2.5.0';
 import { evenement_1_2_0 } from './evenement-1.2.0';
 import { services_2_7_0 } from './services-2.7.0';
@@ -223,6 +224,8 @@ export const METHOD_LIBRARY: readonly MethodLibraryEntry[] = [
   // Améliorations du 2026-12-30 (D-1376, D-1377) : date de l'événement reprise par son étape, incidents datés ; idée reprise de la source.
   { definition: evenement_1_2_0, projectType: true, idea: 'Une date qui ne bouge pas : temps forts, salles et matériel réservés, budget et recettes, déroulé du jour heure par heure.' },
   { definition: services_2_7_0, idea: 'Mise en service et vie d’un service : changements arbitrés, mise en œuvre planifiée, démarrage suivi ; documents et revues attendus.' },
+  // Audit du 2026-12-31 (D-1497) : cartes datées par leur statut, limite de la fiche sur le tableau ; idée reprise de la source.
+  { definition: flux_2_7_0, idea: 'Travail en flux continu sur un tableau ; on limite le travail en cours ; règles du flux écrites, cadences tenues à titre d’information.' },
 ];
 
 export {

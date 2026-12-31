@@ -131,10 +131,10 @@ export function sitelogTotals(days: readonly SiteDay[]): SitelogTotals {
 /** Sans mois choisi, seuls ces derniers jours sont regardés ; un chantier sans journée depuis plus longtemps est arrêté ou fini. */
 export const MISSING_DAYS = 30;
 
-/** Jours travaillés sans journal, entre la première journée notée et la veille ; `month` : ceux de ce mois seulement. Une date d'avant 2000 est une faute de frappe. */
+/** Jours travaillés sans journal, entre la première journée notée et la veille ; `month` : ceux de ce mois seulement. Une date d'avant 2000 ou à venir est une faute de frappe. */
 export function daysToNote(days: readonly SiteDay[], today: string, worked: (iso: string) => boolean, month = ''): string[] {
   const noted = new Set(days.flatMap((d) => (d.date ? [d.date] : [])));
-  const known = [...noted].filter((d) => d >= MIN_DATE).sort();
+  const known = [...noted].filter((d) => d >= MIN_DATE && d <= today).sort();
   const first = known[0];
   const recent = addDays(today, -MISSING_DAYS);
   if (!first || (!month && known.at(-1)! < recent)) return [];

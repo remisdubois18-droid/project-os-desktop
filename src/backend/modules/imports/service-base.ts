@@ -162,7 +162,7 @@ export abstract class ImportServiceBase {
       }
     }
     for (const to of w.steps) {
-      item = this.s.items.transition({ id: item.id, rev: item.rev, to, comment: `Import : statut repris de ${w.sourceLabel}`, correlationId: batchId });
+      item = this.s.items.transition({ id: item.id, rev: item.rev, to, comment: `Import : statut repris de ${w.sourceLabel}`, correlationId: batchId, takenOver: true });
     }
     // D-337 : avancement réel repris du planning, par la seule écriture du noyau (mêmes règles, même événement).
     if (w.progress) item = this.s.items.setProgress({ id: item.id, ...w.progress, correlationId: batchId });

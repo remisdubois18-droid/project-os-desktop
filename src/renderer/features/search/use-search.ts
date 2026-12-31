@@ -312,6 +312,7 @@ export function routeOfHit(hit: Pick<SearchHit, 'kind' | 'id' | 'projectId' | 'i
   if (hit.kind === 'booking') return { route: { kind: 'section', key: 'bookings', anchor: bookingAnchor(hit.id, hit.day ?? '') }, meetingId: null };
   if (hit.kind === 'model') return { route: { kind: 'section', key: 'project-templates', anchor: `modele-${hit.id}` }, meetingId: null };
   if (hit.kind === 'form') return { route: hit.projectId === null ? { kind: 'section', key: 'requests', anchor: formAnchor(hit.id) } : { kind: 'project', projectId: hit.projectId, tab: 'tab:forms', anchor: hit.id }, meetingId: null };
+  if (hit.kind === 'survey' && hit.projectId !== null) return { route: { kind: 'project', projectId: hit.projectId, tab: 'tab:surveys', anchor: hit.id }, meetingId: null };
   // À aucun projet (D-830) : la rubrique s'ouvre sur sa ligne.
   if (hit.projectId === null) return { route: hit.kind === 'supplier' ? { kind: 'section', key: 'suppliers', anchor: supplierAnchor(hit.id) } : { kind: 'section', key: 'bookings', anchor: hit.id }, meetingId: null };
   if (hit.kind === 'runsheet') return { route: { kind: 'project', projectId: hit.projectId, tab: 'tab:runsheets', anchor: hit.id }, meetingId: null };
