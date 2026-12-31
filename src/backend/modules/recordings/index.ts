@@ -135,8 +135,8 @@ export const recordingsModule: BackendModule = {
     const call: Call = (method, params) => (ctx.app.call as (m: string, p: unknown) => Promise<never>)(method, params);
     openingMedia = ctx.media;
     const notices = new StationNotices(ctx.app.opts.settingsDir);
-    const of = (s: WorkspaceSession) => service(s, call, ctx.media, notices);
-    const svc = () => of(ctx.requireSession());
+    const serviceOf = (s: WorkspaceSession) => service(s, call, ctx.media, notices);
+    const svc = () => serviceOf(ctx.requireSession());
     // Conservation automatique (R-31) : seulement les règles activées par le responsable et ce qui a été annoncé (D-1441). Une fois par
     // ouverture, quand tous les modules sont prêts : le gel d'un projet (D-1440) vient d'un autre.
     const opened = new WeakSet<WorkspaceSession>();
@@ -144,8 +144,8 @@ export const recordingsModule: BackendModule = {
       const s = ctx.app.currentSession;
       if (!s || opened.has(s)) return;
       opened.add(s);
-      s.service<RecordingNotices>(RECORDING_NOTICES_PORT, () => ({ restart: () => of(s).restartNotices() }));
-      traced(s, () => void of(s).applyAutomaticRetention());
+      s.service<RecordingNotices>(RECORDING_NOTICES_PORT, () => ({ restart: () => serviceOf(s).restartNotices() }));
+      traced(s, () => void serviceOf(s).applyAutomaticRetention());
     });
     return {
       'recordings.settings': () => svc().settings(),
