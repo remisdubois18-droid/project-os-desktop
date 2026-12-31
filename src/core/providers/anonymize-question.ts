@@ -4,6 +4,7 @@
  * seul écrit avec une majuscule reçoit donc l'étiquette de la seule personne connue qu'il désigne ; sinon, la personne est prévenue.
  * « Seul » se vérifie : « Paul Vauquelin » n'est pas Léopoldine. Fonctions pures.
  */
+import { pushTo } from '../domain/grouping';
 import { normalizeLabel } from '../domain/text';
 import { givenNamesOf, lettersCount, NAME_PARTICLES, surnamesOf } from './anonymize-names';
 
@@ -81,7 +82,7 @@ export function nameLinks(text: string, from: number, recalled: readonly [number
   ];
   /** Mot seul → noms connus de plusieurs mots qui le portent. */
   const byForm = new Map<string, Known[]>();
-  for (const k of known) for (const form of new Set(k.names.flatMap(shortForms))) byForm.set(form, [...(byForm.get(form) ?? []), k]);
+  for (const k of known) for (const form of new Set(k.names.flatMap(shortForms))) pushTo(byForm, form, k);
   /** Ce que les données envoyées avant la question portent déjà. */
   const sentHits = hits.filter((h) => h.kind === 'person' && !inTalk(h));
   const inData = new Set(sentHits.map((h) => h.key));

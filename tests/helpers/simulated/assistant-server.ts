@@ -161,7 +161,8 @@ export async function startSimulatedAssistantServer(initial: Partial<SimulatedAs
     const body = raw.toString('utf8');
     requests.push({ protocol, method: req.method ?? '', path: `${path}${url.search}`, headers: { ...req.headers }, body });
 
-    if (opts.mode === 'delay') await new Promise((r) => setTimeout(r, opts.delayMs));
+    // Le modèle est lent, pas la question « où s'exécute-t-il ? » (D-1485) : « pendant l'envoi » reste bien pendant l'envoi.
+    if (opts.mode === 'delay' && !/\/api\/(version|show)$/.test(path)) await new Promise((r) => setTimeout(r, opts.delayMs));
     slowBodyMs = opts.mode === 'slow-body' ? opts.delayMs : 0;
     if (opts.mode === 'redirect') return send(res, 302, '', { location: 'http://127.0.0.1:9/ailleurs' });
 
