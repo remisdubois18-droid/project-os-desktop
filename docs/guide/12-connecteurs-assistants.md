@@ -122,6 +122,8 @@ Le tableau s’ouvre seul quand une connexion demande un geste.
 - **Connexions à reconnecter**, dans **Rappels** : le mot de passe ou le jeton est refusé. Project OS ne le redonne plus tout seul, pour
   ne pas bloquer votre compte. Saisissez le nouveau : la surveillance reprend, et ce qui a changé entre-temps est annoncé. **Ne plus surveiller**
   écarte l’avis.
+- **Un agenda surveillé qui ne se lit plus** est annoncé au même endroit, avec ce qu’il faut faire. Il a pu être supprimé, ne plus être
+  partagé, ou contenir trop d’événements. Project OS continue d’essayer : l’avis disparaît dès que l’agenda se lit de nouveau.
 
 Quand un élément ne peut pas être lu, il est nommé avec la raison et les autres sont lus quand même.
 
@@ -800,8 +802,9 @@ Une IA installée sur votre poste est gratuite et garde vos données chez vous. 
 - La mesure envoie un texte inventé, pas votre projet. Fermez les gros logiciels avant : un poste occupé fausse le résultat.
 - Si l’écran dit que le **contexte** est trop petit, agrandissez-le dans le logiciel. C’est la longueur de texte que l’IA lit d’un coup.
 - Un petit modèle convient aux questions simples. Relisez ses réponses de près.
-- Un modèle d’Ollama dont le nom finit par « cloud » s’exécute sur les serveurs d’Ollama. L’écran le traite comme une IA en ligne : il le dit,
-  redemande votre accord et masque les noms.
+- Certains modèles d’Ollama s’exécutent sur ses serveurs, même enregistrés chez vous sous un autre nom. L’écran les traite comme une IA en
+  ligne : il le dit, redemande votre accord et masque les noms.
+- Un autre logiciel de votre poste peut aussi envoyer vos textes ailleurs sans le dire. Dans le doute, demandez à votre service informatique.
 
 ### Choisir ce qui peut partir et activer
 
@@ -1237,6 +1240,8 @@ Pour « Administration » et « Réunion — actions », lisez **Contenu exact d
 - Ce que ce poste ne reconnaît pas part tel quel. Le remplacement réduit ce qui part, sans garantir qu’aucun nom ne parte.
 - Un nom est reconnu en entier, ou par un seul de ses mots si ce mot a quatre lettres ou plus.
 - Le nom entier d’une personne garde la même étiquette, avec toutes ses écritures de la **Liste des personnes**. Un mot seul a la sienne.
+- Dans votre question, un prénom ou un nom seul désigne la personne connue qui le porte, si elle est seule à le porter. Écrivez-le avec sa
+  majuscule. Dans tous les autres cas, l’aperçu et la réponse le disent : écrivez le nom entier.
 - Un mot courant qui est aussi un nom connu peut être remplacé, comme « Petit ». Il revient tel qu’il était écrit.
 - Les références, comme « A-12 », et les dates ordinaires partent telles quelles.
 - Le lien entre étiquettes et vrais noms reste en mémoire le temps de la demande. Il n’est ni envoyé, ni enregistré.
@@ -1563,6 +1568,8 @@ Les changements sont réunis. Un message part 2 minutes après votre dernier ges
 - **Geste annulé.** S’il est annulé avant l’envoi, il n’est pas annoncé.
 - **Non annoncés.** Un titre modifié, et la case « Terminé » d’une carte sans statut.
 - **Outil en panne.** Project OS réessaie, de moins en moins souvent. Si l’outil refuse l’adresse, les avis s’arrêtent et **Rappels** le dit.
+- **Avis à vérifier.** Un outil en panne peut avoir publié un message sans le confirmer. Project OS n’insiste pas, pour ne pas le publier dix
+  fois. **Rappels** compte les changements concernés, jusqu’à **J’ai vu**. Regardez le canal.
 - **Accord à redonner.** Après une nouvelle adresse, ou dans un Espace de travail copié. Une sauvegarde restaurée peut aussi le demander.
 
 Ces liaisons n’ont pas encore été essayées avec de vrais outils : commencez par un canal d’essai.

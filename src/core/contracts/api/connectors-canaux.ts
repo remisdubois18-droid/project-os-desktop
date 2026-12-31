@@ -106,6 +106,8 @@ export interface ChannelAuto {
   waiting: number;
   /** Dernier envoi manqué ou d'issue inconnue ; `again` : il sera refait. */
   problem: { text: string; again: boolean } | null;
+  /** Éléments partis sans réponse sûre de l'outil, tant que la personne n'a pas dit « J'ai vu » (`connectors.healthSeen`). */
+  unsure: number;
   /** Noms des types suivis. */
   typeLabels: string[];
 }

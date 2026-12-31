@@ -15,7 +15,7 @@ import type { ProviderConfig, ProviderTestResult } from '../../../core/contracts
 import { CLAUDE_CODE_MODELS, CLAUDE_CODE_PROVIDER_ID } from '../../../core/providers/claude-code';
 import { assistantModels, isServiceAddress, KEY_SERVICE_IDS, keyService } from '../../../core/providers/key-services';
 import { CONSENT_ASSISTANTS, consentAssistants } from '../../../core/providers/consent';
-import { runsElsewhere } from '../../../core/providers/endpoint';
+import { endpointOf, placeName } from '../../../core/providers/endpoint';
 import { DATA_CLASS_KEYS, dataClass, sameClasses, type DataClassKey } from '../../../core/providers/data-classes';
 import { call, platform } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -422,6 +422,8 @@ export function LocalAiSetup({ configs, onChanged }: { configs: readonly Provide
   const existing = connectionFor(configs, LOCAL_PROVIDERS);
   const [engine, setEngine] = useState<(typeof LOCAL_PROVIDERS)[number]>((existing?.providerId as (typeof LOCAL_PROVIDERS)[number] | undefined) ?? 'ollama');
   const config = configs.find((c) => c.providerId === engine && !c.archivedAt) ?? null;
+  /** Lieu d'un modèle qui n'est pas sur ce poste, dit par son nom ou par Ollama. */
+  const place = config ? endpointOf({ base_url: config.baseUrl, model: config.model }, config.options).relayed : undefined;
   const [test, setTest] = useState<ProviderTestResult | null>(null);
   const shown = test ?? (config?.lastTest && !config.lastTest.ok ? config.lastTest : null);
   return (
@@ -456,9 +458,9 @@ export function LocalAiSetup({ configs, onChanged }: { configs: readonly Provide
         </Button>
       </div>
       {config && <ModelPicker config={config} busy={busy} run={run} onTest={setTest} hint="Modèles téléchargés dans ce logiciel. Changer de modèle demande de redonner votre accord." />}
-      {config?.model && config.sendsOutside && runsElsewhere(config.model) && (
+      {config?.model && place && (
         <p className="small text-warning" data-runs-elsewhere>
-          « {config.model} » s’exécute sur les serveurs d’Ollama : vos données quittent le poste. Il est traité comme un service en ligne. Pour tout garder ici, choisissez un modèle téléchargé.
+          « {config.model} » s’exécute hors de ce poste ({placeName(place)}) : vos données quittent le poste. Il est traité comme un service en ligne. Pour tout garder ici, choisissez un modèle téléchargé.
         </p>
       )}
       {shown && <TestSteps test={shown} />}

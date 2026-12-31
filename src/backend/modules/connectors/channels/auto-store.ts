@@ -12,6 +12,7 @@ import type { PersonNameHolder, ProjectFilter } from '../../../../core/people/fi
 import { checksumOf } from '../../../util/hash';
 import { parseJson } from '../../../util/json';
 import type { WorkspaceSession } from '../../../workspace/session';
+import { checkRow, countChanges } from '../health/store';
 
 export interface AutoRow {
   channel_id: string;
@@ -75,16 +76,35 @@ export function autoSummary(s: WorkspaceSession, channelId: string, token: strin
     mine: r.owner_id === s.actor.id,
     stopped: moved ? ELSEWHERE : r.stopped,
     waiting: Number(waiting),
+    unsure: unsureOf(s, channelId),
     problem: r.active && !moved && r.last_error ? { text: r.last_error, again: r.failures > 0 } : null,
     typeLabels: spec.types.flatMap((t) => findType(def, t)?.pluralLabel ?? []),
   };
 }
 
+/** Éléments partis sans réponse sûre de l'outil, comptés jusqu'à « J'ai vu » (D-1488), avec l'état de la connexion. */
+export const noteUnsure = (s: WorkspaceSession, channelId: string, count: number): void => countChanges(s, 'channel', channelId, count);
+export const unsureOf = (s: WorkspaceSession, channelId: string): number => Number(checkRow(s, 'channel', channelId)?.changed_count ?? 0);
+
+/**
+ * Éléments retirés de la file (`item` : celui-ci seulement) alors qu'un essai a peut-être déjà été publié : ils sont comptés, puisque rien ne
+ * le confirmera plus. Rend leur nombre.
+ */
+export function dropWaiting(s: WorkspaceSession, channelId: string, item?: string): number {
+  const last = s.db.get<{ outcome: string; at: string }>("SELECT outcome, at FROM connector_channel_sends WHERE channel_id = ? AND kind = 'auto' ORDER BY at DESC, rowid DESC LIMIT 1", channelId);
+  const tried = last?.outcome === 'unknown' && Number(autoRow(s, channelId)?.failures ?? 0) > 0 ? last.at : null;
+  const gone = s.db.all<{ item_id: string; first_at: string }>('SELECT item_id, first_at FROM connector_channel_waiting WHERE channel_id = ?', channelId).filter((w) => item === undefined || w.item_id === item);
+  const unsure = tried === null ? 0 : gone.filter((w) => w.first_at <= tried).length;
+  if (unsure > 0) noteUnsure(s, channelId, unsure);
+  for (const w of gone) s.db.run('DELETE FROM connector_channel_waiting WHERE channel_id = ? AND item_id = ?', channelId, w.item_id);
+  return unsure;
+}
+
 /** Retire l'accord ; `reason` : dit à la personne, `null` si c'est elle qui arrête. Rend vrai s'il y en avait un. */
 export function revokeAuto(s: WorkspaceSession, channelId: string, reason: string | null): boolean {
   const was = !!autoRow(s, channelId)?.active;
+  dropWaiting(s, channelId);
   s.db.run('UPDATE connector_channel_autos SET active = 0, stopped = ?, failures = 0, retry_at = NULL, last_error = NULL WHERE channel_id = ?', was ? reason : null, channelId);
-  s.db.run('DELETE FROM connector_channel_waiting WHERE channel_id = ?', channelId);
   return was;
 }
 

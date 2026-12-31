@@ -87,7 +87,8 @@ describe('ce qui se lit déjà d’une réponse en cours', () => {
   it.each([
     ['bloc de code', '```json\n{"answer": "Oui', 'Oui'],
     ['texte hors du format : lu à la fin seulement', 'Voici ma réponse', ''],
-    ['texte, puis le format', 'Voici : {"answer": "Oui', 'Oui'],
+    ['texte, puis le format : rien ne le distingue d’une réflexion (D-1489)', 'Voici : {"answer": "Oui', ''],
+    ['guillemets mal écrits', '{"answer": "Le lot "A", et le "B", sont en retard", "sources": ["A-1"]}', 'Le lot "A", et le "B", sont en retard'],
     ['format commencé, rien à lire', '{"sources": ["A-1"], "ans', ''],
     ['réflexion en cours', '<think>je compte les actions', ''],
     ['réflexion dont le début n’est pas balisé', 'Je compte les actions, puis', ''],

@@ -45,7 +45,7 @@ import {
   type AgendaRow,
   type AgendaRowSource,
 } from '../../../../core/connectors/agenda/plan';
-import { AgendaConflictError, AgendaExistsError, AgendaUnknownOutcomeError, AgendaUnreadError, type AgendaCalendar, type AgendaEvent, type AgendaPort, type AgendaProvider, type AgendaUnread } from '../../../../core/connectors/agenda/port';
+import { AgendaConflictError, AgendaExistsError, AgendaRefusedError, AgendaUnknownOutcomeError, AgendaUnreadError, type AgendaCalendar, type AgendaEvent, type AgendaPort, type AgendaProvider, type AgendaUnread } from '../../../../core/connectors/agenda/port';
 import { meetingPlaceField } from '../../../../core/meetings/place';
 import { addDays, toIsoDate } from '../../../../core/domain/dates';
 import { newId } from '../../../../core/domain/ids';
@@ -323,7 +323,8 @@ export class AgendaService {
 
   private readable(id: string | null, e: unknown, secret: string | null = null): unknown {
     if (isVaultLockedError(e) || !PosError.is(e)) return e;
-    return new PosError(e.code, this.scrub(id, e.message, secret), e.details);
+    const said = new PosError(e.code, this.scrub(id, e.message, secret), e.details);
+    return e instanceof AgendaRefusedError ? AgendaRefusedError.of(said) : said;
   }
 
   private assertSettings(p: Settings): void {
@@ -521,7 +522,7 @@ export class AgendaService {
       const today = toIsoDate(new Date(this.s.clockNow()));
       const [from, to] = [addDays(today, -Number(row.back_days)), addDays(today, Number(row.ahead_days) + 1)];
       const calendar = (await port.calendars()).find((c) => c.id === row.calendar_id);
-      if (!calendar) throw new PosError('NOT_FOUND', `L’agenda « ${row.calendar_label} » n’existe plus, ou ne vous est plus ouvert. Rien n’a été modifié.`);
+      if (!calendar) throw new AgendaRefusedError('NOT_FOUND', `L’agenda « ${row.calendar_label} » n’existe plus, ou ne vous est plus ouvert. Rien n’a été modifié.`);
       const unread: AgendaUnread[] = [];
       const events = await port.list({ calendarId: row.calendar_id, from, to, unread: (e) => unread.push(e) });
       const read = () => {

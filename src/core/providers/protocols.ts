@@ -6,6 +6,7 @@
  * Aucune version de modèle figée : le modèle est toujours un paramètre saisi ou choisi dans la liste lue.
  */
 import type { AssistantProtocol } from './catalog';
+import { withoutThinking } from './reply-text';
 import { completionOfStream, eventsOf, isEventStream } from './stream';
 
 /** Message d'une conversation avec un assistant. */
@@ -404,7 +405,9 @@ export function parseChatResponse(protocol: AssistantProtocol, status: number, b
     const choices = Array.isArray(j.choices) ? j.choices : [];
     const choice = obj(choices[0]);
     const message = obj(choice.message);
-    text = completionText(message.content);
+    // Réflexion écrite dans la réponse par certains serveurs : retirée ici, pour toutes les lectures (D-1489).
+    const written = completionText(message.content);
+    text = written === null ? null : withoutThinking(written);
     // Texte vide (la réflexion a tout consommé) : même suite qu'un texte absent, avec sa vraie cause.
     if (!text?.trim()) {
       if (typeof message.refusal === 'string' && message.refusal) throw new AssistantError('invalid_response', MODEL_REFUSAL);

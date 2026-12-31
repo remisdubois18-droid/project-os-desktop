@@ -11,7 +11,7 @@ import { ASK_ASSISTANTS, ASK_PERIMETER_TYPES_MAX, askTask, AssistantError, check
 import { checksumOf, sha256 } from '../../util/hash';
 import { boardMarks } from '../../workspace/board-marks';
 import type { WorkspaceSession } from '../../workspace/session';
-import { keptFailureText, readAnswer } from './answer';
+import { keptFailureText, mendedReply, readAnswer } from './answer';
 import { contextBuilder, type AskContext, type ContextCall } from './contexts';
 import { ADMIN_SYSTEM } from './contexts/admin';
 import { MEETING_SUMMARY_SYSTEM } from './contexts/meeting';
@@ -19,6 +19,7 @@ import { PORTFOLIO_SYSTEM } from './contexts/portfolio';
 import { PROJECT_SYSTEM } from './contexts/project';
 import type { FailedRunBase, LedgerConnection, LedgerRequest, RunLedger } from './service-support';
 import { AnswerStore, ANSWER_NOT_KEPT } from './answers';
+import { UNCLEAR_KEPT, unclearNotices } from '../../../core/providers/anonymize-question';
 import { maskIfOutside, type MaskedForSend } from './anonymize';
 import { CLAIMS_WARNING } from '../../../core/providers/check-claims';
 import { gapsOf } from './claims';
@@ -229,7 +230,7 @@ export class AskService {
       sent: context.sent,
       notSent: context.notSent,
       // Mentions d'IA-ANON : étiquettes posées (étape 1), puis ce que le corps porte sur la conservation (« store: false », effet non vérifié ; étape 2).
-      notices: [...(left ? [HISTORY_LEFT_NOTICE(left)] : []), ...context.notices, ...(masked ? masked.notices : []), ...(retention ? [retention] : [])],
+      notices: [...(left ? [HISTORY_LEFT_NOTICE(left)] : []), ...context.notices, ...(masked ? [...unclearNotices(masked.unclear), ...masked.notices] : []), ...(retention ? [retention] : [])],
       masked: masked ? masked.counts : null,
       mustShow: conn.sendsOutside && previewAlways(this.session, projectIds),
       request: built.shown,
@@ -389,16 +390,18 @@ export class AskService {
     };
 
     // Relecture juste avant l'envoi (T15, relance 1) : le réglage a été lu au début de la préparation, puis le contexte a
-    // attendu des lectures. Connexion, accord général, réglage et accord par classe sont relus ici, sans aucune attente
-    // jusqu'à l'appel du registre : un réglage qui n'est plus celui du contexte (classe décochée, ou cochée en plus), ou
-    // un accord qui ne le couvre plus, et rien ne part.
-    if (usesClasses(p.assistant)) {
+    // attendu des lectures. Connexion, accord général, réglage et accord par classe sont relus ici, puis sans aucune attente
+    // au départ (le lieu du modèle vient d'être demandé, D-1485) : un réglage qui n'est plus celui du contexte (classe décochée,
+    // ou cochée en plus), ou un accord qui ne le couvre plus, et rien ne part.
+    const assertAgreed = () => {
+      if (!usesClasses(p.assistant)) return;
       const fresh = this.ledger.connection(conn.configId);
       checkConsent(fresh.consent, { assistant: p.assistant, task: p.task });
       const sentClasses = context.classes ?? [];
       if (!this.ledger.unchanged(conn) || !sameClasses(classesFor(p.assistant, this.dataClasses.setting().classes), sentClasses)) throw new PosError('CONFLICT', CHANGED_SINCE_PREVIEW);
       this.dataClasses.check(accordTarget(fresh), sentClasses);
-    }
+    };
+    assertAgreed();
 
     // Interdiction posée ou mot ajouté pendant la préparation (D-1010, D-1012) : relus sans attente avant l'envoi.
     if (conn.sendsOutside) {
@@ -415,7 +418,14 @@ export class AskService {
     const arriving = context.sendGuard ? null : new PartialReply();
     if (arriving) this.#arriving.set(conn.configId, { prepared, asked: p, reply: arriving });
     try {
-      reply = await this.ledger.send(conn, built.spec, signal, conn.sendsOutside ? () => assertRulesUnchanged(this.session, prepared.rules) : undefined, arriving ? (chunk) => arriving.push(chunk) : undefined);
+      reply = await this.ledger.send(conn, built.spec, signal, () => {
+        try {
+          assertAgreed();
+        } catch (e) {
+          throw new AssistantError('bad_request', errorMessages(e).join(' '));
+        }
+        if (conn.sendsOutside) assertRulesUnchanged(this.session, prepared.rules);
+      }, arriving ? (chunk) => arriving.push(chunk) : undefined);
     } catch (e) {
       // Une erreur que le registre ne classe pas : seul un texte fixe est gardé (jamais son message).
       return fail(e instanceof AssistantError ? e : new AssistantError('network', errorMessages(e).join(' '), null, keptFailureText(e)));
@@ -446,14 +456,19 @@ export class AskService {
 
     const summary = p.assistant === 'meeting-summary';
     // Réponse retraduite sur le poste avant toute lecture (IA-ANON) : la réponse rendue et la réponse gardée portent les vraies valeurs.
-    const restored = masked ? masked.restore(reply.truncated ? withoutCutLabel(reply.text) : reply.text) : reply.text;
-    const read = readAnswer(restored, { entries: context.entries, partialNotice: context.partialNotice, assistant: p.assistant, ...(summary ? { plain: true } : {}), ...(reply.truncated ? { truncated: true } : {}) });
+    const mended = summary ? null : mendedReply(reply.text);
+    const written = mended?.text ?? (masked && reply.truncated ? withoutCutLabel(reply.text) : reply.text);
+    const restored = masked ? masked.restore(written) : written;
+    const read = readAnswer(restored, { entries: context.entries, partialNotice: context.partialNotice, assistant: p.assistant, mended, ...(summary ? { plain: true } : {}), ...(reply.truncated ? { truncated: true } : {}) });
     if (!read.ok) return fail(read.error, usage);
     const { answer } = read;
     // La réponse est relue contre les éléments qu'elle cite (D-1013) : lectures de ce poste, rien ne part.
     const gaps = summary ? new Map<string, string[]>() : await gapsOf(this.session, this.call as unknown as ContextCall, answer.text, answer.sources, this.session.today());
     const sources = answer.sources.map((s) => (gaps.has(s.ref) ? { ...s, gaps: gaps.get(s.ref)! } : s));
     if (gaps.size) answer.warnings.push(CLAIMS_WARNING([...gaps.values()].flat().length));
+    // Redit avec la réponse : l'aperçu ne revient pas à chaque question (D-1487).
+    const unclear = unclearNotices(masked?.unclear ?? []);
+    answer.warnings.push(...unclear);
     if (signal.aborted) return fail(new AssistantError('cancelled', REQUEST_STOPPED), usage);
     if (p.assistant === 'portfolio') this.#drawn(answer.text, [...projectIds, ...(p.history ?? []).flatMap((h) => this.#drawnFrom.get(sha256(h.answer)) ?? [UNKNOWN_SOURCE])]);
     // Changements proposés (D-324) : lus dans la même réponse retraduite, seulement quand les consignes sont parties.
@@ -488,7 +503,7 @@ export class AskService {
     // Avertissements des changements : complets pour l'appelant (ils citent titres et références tirés de la réponse),
     // sous une forme fixe et comptée dans la trace (jamais un contenu de la réponse, AP-FIN-C).
     const callerWarnings = [...warnings, ...changes.warnings];
-    const keptWarnings = [...warnings];
+    const keptWarnings = [...warnings.filter((w) => !unclear.includes(w)), ...(unclear.length ? [UNCLEAR_KEPT] : [])];
     const proposals: Proposal[] = [];
     try {
       // Trace et classes parties en une transaction (AP-FIN-B2) : pour l'assistant Projet, les clés des classes du
