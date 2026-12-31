@@ -482,12 +482,18 @@ export function GanttView({ view, ctx, drawing = 'bars', desk, load = false, ana
   );
   /** Prédécesseurs tapés dans le tableau (D-1392) : lus, vérifiés et écrits d'un bloc par `views/plan-preds-write.ts`. */
   const predsInput: PlanPredsInput = { projectId, items: ctx.items, typeKeys: view.typeKeys, shown: shownIds, links: writtenLinks, writtenOf, unseenOf, externalOf, refOf, canEditRow, rightNote, freshSpan, shiftCtx };
-  const typePreds = (id: string, text: string, agreed = false): PredsAnswer => {
+  const typePreds = (id: string, text: string, agreed?: { from: string }): PredsAnswer => {
+    const from = predsCell(predsInput, id).text;
+    // Des liens changés pendant la question ne sont pas retirés par une saisie d'avant.
+    if (agreed && agreed.from !== from) {
+      say(M.announceFailed(M.LINKS_CHANGED_SINCE));
+      return M.announceFailed(M.LINKS_CHANGED_SINCE);
+    }
     const gesture = busyRef.current ? M.BUSY : planPreds(predsInput, id, text);
     if (typeof gesture === 'string') say(gesture);
     if (gesture === null || typeof gesture === 'string') return gesture;
     const pushed = agreed ? 0 : pushedBy(gesture);
-    if (isBigMove(pushed)) return agreesBigMove(pushed, say).then((yes) => (yes ? live.current.typePreds(id, text, true) : M.BIG_MOVE_LEFT));
+    if (isBigMove(pushed)) return agreesBigMove(pushed, say).then((yes) => (yes ? live.current.typePreds(id, text, { from }) : M.BIG_MOVE_LEFT));
     let refused: string | null = null;
     const write = async () => {
       const r = await writePreds(atomic, { projectId, succ: id, gesture, onSaved: keep });

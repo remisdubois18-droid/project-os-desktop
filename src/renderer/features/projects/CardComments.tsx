@@ -553,7 +553,7 @@ function ReplyWriting({ model, reply }: { model: CommentsModel; reply: Reply }) 
   const { actions } = model;
   const fieldId = `comment-reply-${scopeOf(model)}${reply.to}`;
   return (
-    <div className="card-comment-edit" data-testid="comment-reply">
+    <div className="card-comment-edit" data-testid="comment-reply" {...model.ownCopy}>
       <label className="small" htmlFor={fieldId}>
         {COMMENT_REPLY_FIELD}
       </label>

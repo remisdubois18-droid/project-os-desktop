@@ -48,6 +48,11 @@ describe('fil', () => {
     expect(rendu(fil, { replying: { to: 'a', text: 'Attends' } })).toContain('>Attends</textarea>');
     expect(rendu(fil, { editing: { id: 'b', text: 'Le grand' } })).toContain('>Le grand</textarea>');
   });
+  it('un nouveau commentaire, une correction et une réponse gardent leur copie : le filet commun n’en garde pas une seconde', () => {
+    const own = { ownCopy: { 'data-own-copy': 'running' as const } };
+    const marques = (o: Partial<CommentsModel>) => rendu([c('a', 'Quel modèle ?')], { ...own, ...o }).match(/data-own-copy="running"/g)?.length;
+    expect([marques({}), marques({ editing: { id: 'a', text: 'x' } }), marques({ replying: { to: 'a', text: 'x' } })]).toEqual([1, 2, 2]);
+  });
   it('supprimé avec des réponses : sa ligne, puis elles ; on y répond encore. Supprimé seul : rien à faire', () => {
     const html = rendu([c('a', '', parti), c('b', 'Le petit', { replyTo: 'a' })]);
     expect(html).toMatch(/Commentaire supprimé par Camille.*Le petit/);

@@ -8,12 +8,13 @@ import { loopingByParent, loopingPred, parsePreds, predNotation, predsChange, pr
 import { ganttItem, ganttLink, ganttScreen } from './vue-gantt';
 
 vi.mock('@svar-ui/react-gantt', () => ({ registerScaleUnit: () => undefined, Gantt: () => null }));
-const question = vi.hoisted(() => ({ asked: [] as string[], answer: true }));
+const question = vi.hoisted(() => ({ asked: [] as string[], answer: true, meanwhile: null as (() => Promise<void>) | null }));
 vi.mock('../../src/renderer/components/confirm-dialog', async (original) => ({
   ...(await original<object>()),
-  askConfirm: ({ title }: { title: string }) => {
+  askConfirm: async ({ title }: { title: string }) => {
     question.asked.push(title);
-    return Promise.resolve(question.answer);
+    await question.meanwhile?.();
+    return question.answer;
   },
 }));
 vi.mock('../../src/renderer/features/projects/views/use-plan-columns', () => ({ usePlanColumns: () => [['preds'], () => undefined] }));
@@ -296,6 +297,22 @@ describe('la case du tableau', () => {
     await person.key('Enter');
     await screen.calm();
     expect([question.asked.length, sent()]).toEqual([2, ['links.create']]);
+  });
+
+  it('un collègue ajoute un lien pendant la question : la saisie d’avant ne le retire pas', async () => {
+    await screen.leave();
+    const many = Array.from({ length: 202 }, (_, i) => ganttItem(i + 1, `Tâche ${i + 1}`, '2027-02-01', '2027-02-01'));
+    await screen.open(many, many.slice(2).map((_, i) => ganttLink(i + 3, 2)));
+    question.meanwhile = async () => {
+      screen.links = [...screen.links, ganttLink(2, 1, { dependencyType: 'ss' })];
+      await screen.draw();
+    };
+    await write(2, '1');
+    question.meanwhile = null;
+    expect([screen.written, linksOf(2), screen.said()]).toEqual([[], ['i1 ss 0'], expect.stringContaining('les prédécesseurs ont été changés depuis')]);
+    await person.key('Enter');
+    await screen.calm();
+    expect([field(), screen.written]).toEqual([undefined, []]);
   });
 
   it('Échap pendant l’écriture ferme le champ : un refus qui arrive ensuite ne le rouvre pas', async () => {

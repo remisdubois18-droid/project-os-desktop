@@ -482,16 +482,25 @@ describe('D-1385 : la fiche quittée autrement que par « Fermer » pose la mêm
   it('écran quitté : la page demande pour elle, la fiche pour elle ; page refusée, la fiche ne demande rien', async () => {
     const e = await editor();
     limit();
-    const release = registerDirtyGuard({ dirty: () => true });
+    const drop = vi.fn();
+    const release = registerDirtyGuard({ dirty: () => true, kept: { isSheltered: () => true, drop } });
     page.leaves = false;
     expect(await confirmLeaveScreen()).toBe(false);
     expect(e.asked()).toHaveLength(0);
     page.leaves = true;
+    // Quittée pour la page, gardée pour la fiche : la page reste, sa copie aussi.
+    const stays = confirmLeaveScreen();
+    await settle();
+    e.asked()[0]!.props.onContinue();
+    expect(await stays).toBe(false);
+    expect(drop).not.toHaveBeenCalled();
+    e.draw();
     const left = confirmLeaveScreen();
     await settle();
-    expect(page.asked).toBe(2);
+    expect(page.asked).toBe(3);
     e.asked()[0]!.props.onDiscard();
     expect(await left).toBe(true);
+    expect(drop).toHaveBeenCalledTimes(1);
     release();
   });
 
