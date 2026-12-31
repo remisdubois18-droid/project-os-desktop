@@ -2,7 +2,7 @@
  * Extensions — inspection, installation, désactivation, désinstallation, politique et accords (US-053).
  */
 import { parseGrantScope } from './grant-scope';
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import type { ExtensionContributionDecl, ExtensionDetail, ExtensionFinding, ExtensionInspection, ExtensionGrant, ExtensionGrantHost, ExtensionScope, ExtensionManifest, ExtensionPermissionRequest, ExtensionPolicy, ExtensionSignatureInfo, InstalledContribution } from '../../../core/contracts/api/extensions';
 import type { PackPreview } from '../../../core/contracts/api/studio';
@@ -39,17 +39,30 @@ const GRANT_REPLACED = 'remplacé par l’accord donné sur ce poste';
 export abstract class ExtensionInstall extends ExtensionServiceBase {
   protected readArchive(path: string, tmp: string): { bytes: Buffer; checksum: string; entries: (ArchiveEntryFact & { data: Buffer | null })[]; manifestText: string } {
     const abs = requireAbsolute(path, EXTENSION_PATH_EXAMPLE);
-    if (!existsSync(abs) || !statSync(abs).isFile()) throw new PosError('NOT_FOUND', `Fichier introuvable : ${abs}`);
-    if (statSync(abs).size > EXTENSION_MAX_BYTES) {
-      throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale d’une extension (${EXTENSION_MAX_BYTES / 1024 / 1024} Mo).`);
+    const missing = () => new PosError('NOT_FOUND', `Fichier introuvable : ${abs}`);
+    // Ouvert une seule fois : le fichier contrôlé est celui qui est lu.
+    let fd: number;
+    try {
+      fd = openSync(abs, 'r');
+    } catch (e) {
+      if (['ENOENT', 'ENOTDIR', 'EISDIR'].includes((e as NodeJS.ErrnoException).code ?? '')) throw missing();
+      throw new PosError('INTERNAL', `Impossible de lire le fichier : ${message(e)}`);
     }
     let bytes: Buffer;
     try {
-      bytes = readFileSync(abs);
+      const facts = fstatSync(fd);
+      if (!facts.isFile()) throw missing();
+      if (facts.size > EXTENSION_MAX_BYTES) {
+        throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale d’une extension (${EXTENSION_MAX_BYTES / 1024 / 1024} Mo).`);
+      }
+      bytes = readFileSync(fd);
     } catch (e) {
+      if (e instanceof PosError) throw e;
       throw new PosError('INTERNAL', `Impossible de lire le fichier : ${message(e)}`);
+    } finally {
+      closeSync(fd);
     }
-    // Taille recontrôlée sur les octets lus : le fichier a pu grandir depuis `statSync` (C-I-10).
+    // Taille recontrôlée sur les octets lus : le fichier a pu grandir depuis l'ouverture (C-I-10).
     if (bytes.length > EXTENSION_MAX_BYTES) {
       throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale d’une extension (${EXTENSION_MAX_BYTES / 1024 / 1024} Mo).`);
     }

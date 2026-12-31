@@ -23,7 +23,8 @@ describe('D-1509 : le retard en court', () => {
   it('la pastille : « N j de retard » à l’œil, la phrase au survol et à la lecture', () => {
     const html = renderToStaticMarkup(createElement(OverdueTag, { due: '2026-12-01' }));
     expect(html).toMatch(/title="\d+ jours? (de travail )?de retard"/);
-    expect(html.replace(/<span class="sr-only">.*?<\/span>/, '').replace(/<[^>]+>/g, '')).toMatch(/^\d+ j de retard$/);
+    const seen = html.replace(/<span class="sr-only">.*?<\/span>/, '');
+    expect([...seen.matchAll(/(?:^|>)([^<]*)/g)].map((m) => m[1]).join('')).toMatch(/^\d+ j de retard$/);
     expect(html).toMatch(/<span class="sr-only">En retard de \d+ jours?/);
   });
   it('la note sous une date, avec et sans nombre à dire', () => {
