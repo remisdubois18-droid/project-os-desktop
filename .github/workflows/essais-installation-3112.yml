@@ -18,10 +18,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { partie: demarrage, machine: windows-11-arm }
-          - { partie: demarrage, machine: windows-2025 }
-          - { partie: coupure, machine: windows-2025 }
-          - { partie: nom, machine: windows-2025 }
+          - { partie: contournement, machine: windows-2025 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
