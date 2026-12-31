@@ -394,9 +394,6 @@ export function TrialPanel({
       footer={
         <>
           <Button onClick={onClose}>Continuer à modifier</Button>
-          <Button variant="primary" onClick={onPublish}>
-            Publier…
-          </Button>
           <Button
             variant="danger"
             onClick={() => {
@@ -406,6 +403,9 @@ export function TrialPanel({
             }}
           >
             {ABANDON_LABEL}
+          </Button>
+          <Button variant="primary" onClick={onPublish}>
+            Publier…
           </Button>
         </>
       }

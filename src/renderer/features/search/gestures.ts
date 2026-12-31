@@ -34,13 +34,15 @@ export interface Gesture {
   close?: true;
   /** Fenêtre ou panneau à ouvrir au lieu de suivre la route (D-812). */
   action?: GestureAction;
+  /** Version qui l'a apporté, quand elle est récente (D-1415). */
+  since?: string;
 }
 
 /** Gestes du cadre, sans page à eux : la fenêtre des favoris, le verrouillage, la fermeture de l'Espace de travail (D-1288). */
 export type FrameAct = 'favorites' | 'lock' | 'leave';
 
-/** « Ajouter une rubrique » du projet affiché, une rubrique déjà cochée ou non ; réglages du panneau « Rappels » ; nouveautés de l'Aide. */
-export type GestureAction = { kind: 'add-space'; space?: string } | { kind: 'reminder-settings' } | { kind: 'news' } | { kind: 'frame'; act: FrameAct };
+/** Bouton de la page ouverte (`page-acts.ts`) ; « Ajouter une rubrique » du projet affiché, une rubrique déjà cochée ou non ; réglages du panneau « Rappels » ; nouveautés de l'Aide. */
+export type GestureAction = { kind: 'add-space'; space?: string } | { kind: 'reminder-settings' } | { kind: 'news' } | { kind: 'functions' } | { kind: 'frame'; act: FrameAct } | { kind: 'page'; name: string };
 
 /** Clé de l'entrée « Aide » du menu. */
 const HELP_ENTRY = 'shell:help';
@@ -52,7 +54,7 @@ export interface GestureSources {
   entries: readonly { key: string; label: string }[];
   /** Projet affiché et ses espaces ; `null` hors d'un projet. */
   project: CurrentProjectNav | null;
-  /** Derniers projets ouverts, lus seulement hors d'un projet (`recent-projects.ts`). */
+  /** Derniers projets ouverts, lus seulement hors d'un projet (`features/projects/recent-projects.ts`). */
   recents?: readonly CurrentProjectNav[];
   /** Gestes du cadre possibles ici (« Verrouiller » demande un mot de passe). */
   acts?: readonly FrameAct[];
@@ -69,6 +71,10 @@ interface ProjectGesture {
   tab(groups: CurrentProjectNav['groups']): string | undefined;
   /** Rubrique à ajouter quand le projet ne l'a pas (clé de `PROJECT_SPACES`, `SPACE_NAMES` ci-dessous). */
   space?: keyof typeof SPACE_NAMES;
+  /** Rubrique de l'application où la fonction se prépare, tant qu'aucun projet ne la montre. */
+  before?: string;
+  /** Fonction nouvelle dans cette version : un point la signale dans le menu (D-1415). À donner aux seules fonctions qu'il faut voir. */
+  since?: string;
 }
 
 /** Noms des rubriques proposées à l'ajout (D-783) ; recopiés pour ne pas charger les méthodes fournies ici, un essai les compare au catalogue. */
@@ -103,6 +109,8 @@ interface AppGesture {
   words: string;
   /** Rubrique de l'application qui porte le geste. */
   entry: string;
+  /** Comme pour un geste de projet. */
+  since?: string;
 }
 
 const hasTab = (key: string) => (groups: CurrentProjectNav['groups']) => (groups.some((g) => g.tabs.some((t) => t.key === key)) ? key : undefined);
@@ -126,9 +134,12 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Décider un jalon, passer à l’étape suivante', words: 'jalon etape phase valider passage go', tab: hasTab('phases') },
   { label: 'Ajouter une dépendance', words: 'dependance lien predecesseur successeur', tab: hasTab('tab:dependencies') },
   { label: 'Voir la charge des personnes', words: 'charge surcharge disponibilite capacite ressource personne equipe plan surcharge qui trop travail', tab: firstOf('tab:workload', 'tab:resources'), space: 'workload' },
+  { label: 'Partager une tâche entre plusieurs personnes', words: 'affecter affectation ressource part pourcentage personne taux cout', tab: hasTab('tab:resources') },
+  { label: 'Lisser la charge des personnes', words: 'lissage lisser niveler surcharge decaler repartir', tab: hasTab('tab:leveling') },
   { label: 'Ajouter une action', words: 'action tache todo nouvelle creer faire travail ajouter', tab: firstIn('taches') },
   { label: 'Déplacer une carte du Kanban', words: 'kanban carte colonne tableau changer statut avancer bloque', tab: (groups) => groups.find((g) => g.key === 'taches')?.tabs.find((t) => searchFold(t.label).includes('kanban') || searchFold(t.label).includes('tableau'))?.key },
   { label: 'Préparer un point d’avancement', words: 'point avancement rapport meteo statut reporting flash', tab: hasTab('tab:reports') },
+  { label: 'Faire une analyse (SWOT, Pareto, Ishikawa…)', words: 'analyse swot force faiblesse pareto cause ishikawa matrice opportunite diagnostic', tab: hasTab('tab:analyses') },
   { label: 'Ajouter une ligne budgétaire', words: 'budget cout depense montant argent euros enveloppe noter prix', tab: hasTab('tab:finance'), space: 'budget' },
   { label: 'Suivre un marché, un devis ou une commande', words: 'marche achat commande devis facture fournisseur', tab: hasTab('tab:procurement'), space: 'procurement' },
   { label: 'Recevoir une livraison ou remettre du matériel', words: 'reception bon livraison materiel numero serie garantie stock', tab: hasTab('tab:procurement'), space: 'procurement' },
@@ -147,7 +158,7 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Inscrire des personnes à une formation', words: 'formation former session inscription inscrire place presence emargement personne formee convoquer convocation', tab: hasTab('tab:training'), space: 'training' },
   { label: 'Préparer le programme et inviter des personnes', words: 'programme evenement salle horaire grille invite invitation inviter reponse accueil arrivee convier ceremonie inauguration liste attente table badge', tab: hasTab('tab:guests'), space: 'guests' },
   { label: 'Noter ou lever une réserve', words: 'reserve lever levee defaut malfacon chantier travaux visite compte rendu photo plan entreprise liste point controle', tab: hasTab('tab:visits'), space: 'visits' },
-  { label: 'Noter la journée du chantier', words: 'journal chantier meteo intemperie effectif', tab: hasTab('tab:sitelog'), space: 'sitelog' },
+  { label: 'Noter la journée du chantier', words: 'journal chantier meteo intemperie effectif', tab: hasTab('tab:sitelog'), space: 'sitelog', since: '0.10.11' },
   { label: 'Suivre ce qui reste après la clôture', words: 'suite cloture garantie contrat preavis resultat mesurer apres', tab: hasTab('tab:followups'), space: 'followups' },
   { label: 'Préparer une mise en production', words: 'mise production bascule mep deploiement garantie', tab: (groups) => groups.flatMap((g) => g.tabs).find((t) => searchFold(t.label).includes('mise') && searchFold(t.label).includes('production'))?.key },
   { label: 'Dérouler une opération heure par heure', words: 'deroule heure bascule coupure evenement operation etape minute retour arriere repetition', tab: hasTab('tab:runsheets'), space: 'runsheets' },
@@ -187,13 +198,15 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Montrer un document dans tous les projets', words: 'document commun partager tous projets', tab: hasTab('tab:documents'), space: 'documents' },
   { label: 'Préparer une page de suivi pour quelqu’un sans Project OS', words: 'page suivi partager externe exterieur client direction html consulter', tab: hasTab('tab:reports') },
   { label: 'Interdire ce projet aux IA en ligne', words: 'interdire ia sensible confidentiel claude chatgpt assistant bloquer', tab: hasTab('sheet') },
+  { label: 'Tirer des actions d’un compte rendu collé (IA)', words: 'ia assistant claude chatgpt proposition coller compte rendu action', tab: hasTab('tab:assistants'), before: 'providers' },
+  { label: 'Relier ce projet à un autre outil', words: 'connecteur connexion relier synchroniser glpi planner sharepoint agenda outil', tab: hasTab('tab:connectors'), before: 'connectors' },
   // Fonctions de la 0.10.11.
-  { label: 'Lire une facture électronique (Factur-X)', words: 'facture electronique factur x zugferd xml pdf lire avoir fournisseur', tab: hasTab('tab:procurement'), space: 'procurement' },
+  { label: 'Lire une facture électronique (Factur-X)', words: 'facture electronique factur x zugferd xml pdf lire avoir fournisseur', tab: hasTab('tab:procurement'), space: 'procurement', since: '0.10.11' },
   { label: 'Ajouter un avoir sur une facture', words: 'avoir facture rembourser remboursement fournisseur rendre somme', tab: hasTab('tab:procurement'), space: 'procurement' },
-  { label: 'Estimer une charge avec un abaque', words: 'abaque estimer estimation charge taille complexite', tab: firstIn('taches') },
-  { label: 'Essayer un déplacement dans le planning', words: 'essayer deplacement simuler decaler date limite effet', tab: viewIn('planning') },
-  { label: 'Analyser le planning', words: 'analyser analyse verifier charge chance jalon planning', tab: viewIn('planning') },
-  { label: 'Disposer automatiquement un schéma', words: 'disposer automatiquement ranger aligner schema procedure fleche', tab: hasTab('tab:diagrams') },
+  { label: 'Estimer une charge avec un abaque', words: 'abaque estimer estimation charge taille complexite', tab: firstIn('taches'), since: '0.10.11' },
+  { label: 'Essayer un déplacement dans le planning', words: 'essayer deplacement simuler decaler date limite effet', tab: viewIn('planning'), since: '0.10.11' },
+  { label: 'Analyser le planning', words: 'analyser analyse verifier charge chance jalon planning', tab: viewIn('planning'), since: '0.10.11' },
+  { label: 'Disposer automatiquement un schéma', words: 'disposer automatiquement ranger aligner schema procedure fleche', tab: hasTab('tab:diagrams'), since: '0.10.11' },
   { label: 'Importer dans ce projet', words: 'importer import excel csv tableur fichier', tab: hasTab('tab:imports') },
 ];
 
@@ -202,13 +215,16 @@ const ADD_SPACE = { label: 'Ajouter une rubrique au projet', words: 'rubrique on
 
 /** Gestes du cadre (D-1288) : dans cet ordre, ceux que `acts` permet. */
 const FRAME_GESTURES: readonly { act: FrameAct; label: string; words: string; where: string }[] = [
-  { act: 'favorites', label: 'Choisir mes favoris', words: 'favori epingler etoile raccourci rubrique menu marque page', where: 'Menu de gauche' },
+  { act: 'favorites', label: 'Choisir mes favoris', words: 'favori epingler etoile raccourci rubrique menu marque page projet', where: 'Menu de gauche' },
   { act: 'lock', label: 'Verrouiller l’Espace de travail', words: 'verrouiller verrou bloquer mot passe absence session proteger', where: 'Menu de gauche' },
   { act: 'leave', label: 'Fermer ou changer d’Espace de travail', words: 'quitter fermer changer sortir deconnecter espace travail autre', where: 'Menu de gauche' },
 ];
 
 /** Nouveautés de la version, dans l'Aide. */
 const NEWS = { label: 'Voir les nouveautés', words: 'nouveaute nouveau neuf quoi version changement journal recent' };
+
+/** Tout ce que fait l'application, dans l'Aide (D-1415). */
+const FUNCTIONS = { label: 'Voir toutes les fonctions', words: 'fonction tout faire possible capable liste besoin decouvrir' };
 
 /** Réglages du panneau « Rappels », présent sur tout écran. */
 const REMINDER_SETTINGS = { label: 'Régler les rappels', words: 'rappel notification alerte prevenir heure frequence reglage bureau' };
@@ -220,6 +236,9 @@ export const APP_GESTURES: readonly AppGesture[] = [
   { label: 'Voir ce qui est en retard ou bloqué', words: 'retard tache bloque depasse urgent echeance aujourd hui', entry: 'shell:my-work' },
   { label: 'Chercher parmi les tâches de tous les projets', words: 'toute tache action tous projet kanban calendrier planning filtrer retard bloque', entry: 'all-tasks' },
   { label: 'Voir les risques de tous les projets', words: 'risque probleme tous projet', entry: 'all-risks' },
+  { label: 'Voir les décisions de tous les projets', words: 'decision registre arbitrage tous projet', entry: 'decisions' },
+  { label: 'Suivre les fournisseurs et marchés de tous les projets', words: 'fournisseur marche contrat entreprise prestataire tous projet', entry: 'suppliers' },
+  { label: 'Noter une demande avant qu’elle devienne un projet', words: 'demande besoin idee recevoir trier accepter refuser projet', entry: 'requests' },
   { label: 'Ajouter une personne', words: 'personne collegue contact membre annuaire nouvelle fiche competence', entry: 'people' },
   { label: 'Réserver une salle ou du matériel', words: 'reservation salle materiel vehicule pret emprunter', entry: 'bookings' },
   { label: 'Ajouter un champ à une fiche', words: 'champ methode colonne information personnaliser propriete', entry: 'studio' },
@@ -227,12 +246,14 @@ export const APP_GESTURES: readonly AppGesture[] = [
   { label: 'Brancher l’assistant IA', words: 'ia assistant claude chatgpt openai ollama cle brancher intelligence artificielle', entry: 'providers' },
   { label: 'Poser une question à l’assistant', words: 'assistant ia question demander claude chatgpt', entry: 'assistant-ia' },
   { label: 'Changer l’apparence (clair, sombre)', words: 'apparence theme sombre clair couleur police taille texte caractere police grand taille ecran mode nuit noir contraste', entry: 'apparence' },
+  { label: 'Serrer les lignes des listes', words: 'ligne serree serre dense compact tableau hauteur petite fenetre liste affichage', entry: 'apparence', since: '0.10.12' },
   { label: 'Changer le menu de gauche', words: 'menu presentation groupe complet liste courte deux colonne barre lateral navigation changer', entry: 'apparence' },
   { label: 'Changer le raccourci qui ajoute une tâche', words: 'raccourci clavier touches ajouter tache ajout rapide couper', entry: 'quick-add' },
   { label: 'Mes jours de travail et absences', words: 'jours travail conges vacances absence ferie temps partiel retard compter regler', entry: 'workdays' },
   { label: 'Créer ou modifier une méthode', words: 'methode statut workflow type champ studio ajouter colonne personnaliser', entry: 'studio' },
   { label: 'Créer ou retrouver un modèle', words: 'modele gabarit creer word excel powerpoint message mail projet tache page schema rapport sondage importer exporter version', entry: 'studio-home' },
   { label: 'Modèles de documents', words: 'modele document gabarit word note exemple fichier', entry: 'documents' },
+  { label: 'Donner la même allure à tous les documents (charte)', words: 'charte graphique logo couleur police entete pied page identite', entry: 'charter' },
   { label: 'Importer un fichier (Excel, MS Project)', words: 'importer import excel csv ms project mpp tableur', entry: 'imports' },
   { label: 'Travailler en équipe : créer ou rejoindre', words: 'equipe creer rejoindre inviter code recu membre collegue plusieurs travailler ensemble', entry: 'team' },
   { label: 'Partager un projet avec l’équipe', words: 'partager ouvrir acces collegue inviter ensemble', entry: 'team' },
@@ -267,9 +288,11 @@ export const APP_GESTURES: readonly AppGesture[] = [
   { label: 'Laisser Claude ou ChatGPT lire vos projets', words: 'claude chatgpt lire lecture proposer proposition changement mcp', entry: 'lecture-ia' },
   { label: 'Voir tous mes éléments ouverts', words: 'tous mes elements ouverts nom tache incident anomalie exigence', entry: 'shell:my-work' },
   { label: 'Exporter les données', words: 'exporter donnees extraction tout sortir json archive', entry: 'backup' },
+  { label: 'Choisir combien de temps garder les projets', words: 'duree conservation garder effacer rgpd cloture', entry: 'conservation' },
+  { label: 'Voir qui a changé quoi', words: 'journal trace historique audit modification qui quand', entry: 'journal' },
   { label: 'Tout ce qui concerne une personne', words: 'tout ce qui la concerne personne rgpd donnees droit acces', entry: 'people' },
   { label: 'Voir l’état des connexions', words: 'etat connexion enregistrer panne surveiller reconnecter agenda', entry: 'connectors' },
-  { label: 'Prévenir automatiquement un autre outil', words: 'prevenir automatiquement canal teams slack mattermost webhook avis message', entry: 'connectors' },
+  { label: 'Prévenir automatiquement un autre outil', words: 'prevenir automatiquement canal teams slack mattermost webhook avis message', entry: 'connectors', since: '0.10.11' },
   { label: 'Transcrire un enregistrement ou une vidéo', words: 'transcription transcrire voix son video enregistrement reunion audio', entry: 'recordings' },
 ];
 
@@ -295,6 +318,9 @@ function partial(words: readonly string[], label: string, extra: string): number
   const known = words.map((w) => (w.length < 3 ? 0 : inLabel.some((p) => p.startsWith(w)) ? 2 : around.some((p) => p.startsWith(w)) ? 1 : 0));
   return known.some((n, i) => n > 0 && !COMMON.has(words[i]!)) ? known.reduce<number>((sum, n) => sum + n, 0) : 0;
 }
+
+/** Pour les gestes de la page ouverte (D-1416) : la même règle. */
+export const matchScore = score;
 
 type Score = (words: readonly string[], label: string, extra: string) => number;
 
@@ -384,7 +410,13 @@ function gather(words: readonly string[], sources: GestureSources, score: Score)
     if (!entries.has(g.entry)) continue;
     add({ id: `appli:${g.label}`, label: g.label, where: appWhere(g.entry), route: sources.routeOf(g.entry) }, score(words, g.label, g.words));
   }
+  const near = project ? [project] : (sources.recents ?? []);
+  for (const g of PROJECT_GESTURES) {
+    if (!g.before || !entries.has(g.before) || near.some((nav) => tabOf(g, nav))) continue;
+    add({ id: `appli:${g.label}`, label: g.label, where: appWhere(g.before), route: sources.routeOf(g.before) }, score(words, g.label, g.words));
+  }
   if (entries.has(HELP_ENTRY)) add({ id: 'appli:nouveautes', label: NEWS.label, where: `${entries.get(HELP_ENTRY)} › Nouveautés`, route: sources.routeOf(HELP_ENTRY), action: { kind: 'news' } }, score(words, NEWS.label, NEWS.words));
+  if (entries.has(HELP_ENTRY)) add({ id: 'appli:fonctions', label: FUNCTIONS.label, where: `${entries.get(HELP_ENTRY)} › Toutes les fonctions`, route: sources.routeOf(HELP_ENTRY), action: { kind: 'functions' } }, score(words, FUNCTIONS.label, FUNCTIONS.words));
   for (const g of FRAME_GESTURES) {
     if (sources.acts?.includes(g.act)) add({ id: `cadre:${g.act}`, label: g.label, where: g.where, route: sources.routeOf('shell:my-work'), action: { kind: 'frame', act: g.act } }, score(words, g.label, g.words));
   }

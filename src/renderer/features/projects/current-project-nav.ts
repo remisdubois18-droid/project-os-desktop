@@ -6,11 +6,19 @@
 
 import type { RaidPart } from '../../../core/raid/config';
 
+/** Rubrique du menu d'un projet ; `views` : les affichages d'une rubrique réunie (D-815), le premier portant sa clé. */
+export interface NavEntry {
+  key: string;
+  label: string;
+  aliases?: string;
+  views?: readonly { key: string }[];
+}
+
 export interface CurrentProjectNav {
   projectId: string;
   projectName: string;
   /** Espaces du menu du projet (`projectNavGroups`), dans l'ordre. */
-  groups: readonly { key: string; label: string; tabs: readonly { key: string; label: string; aliases?: string }[] }[];
+  groups: readonly { key: string; label: string; tabs: readonly NavEntry[] }[];
   /** Nom de la rubrique affichée : titre de la fenêtre (DSA-05, audit du 21/12/2026). */
   activeLabel?: string | undefined;
   /** Ouvre une rubrique de ce projet sur l'écran déjà affiché (la route du projet peut déjà nommer cette rubrique). */
@@ -45,6 +53,16 @@ export function publishProjectNav(value: CurrentProjectNav | null): void {
 export function subscribeProjectNav(listener: () => void): () => void {
   listeners.add(listener);
   return () => void listeners.delete(listener);
+}
+
+/** Ouvre « Ajouter une rubrique » dans un projet qu'on vient d'ouvrir (D-1415), dès que sa page est là ; une autre page ouverte l'annule. */
+export function askAddSpace(projectId: string, space: string): void {
+  const giveUp = Date.now() + 10_000;
+  const stop = subscribeProjectNav(() => {
+    if (!current && Date.now() < giveUp) return;
+    stop();
+    if (current?.projectId === projectId) setTimeout(() => currentProjectNav()?.addSpace?.(space));
+  });
 }
 
 /** Projet affiché et ses espaces ; `null` hors d'un projet. */

@@ -1,0 +1,6 @@
+@layer apparence {
+/* `relative` : le texte lu seulement reste rogné avec le point. Le point fait 8 px, la zone à survoler 20 px. */
+.new-dot { position: relative; flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; margin: -2px 0 -2px auto; }
+.new-dot::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--sidebar-accent); }
+@media (forced-colors: active) { .new-dot::before { background: Highlight; forced-color-adjust: none; } }
+}

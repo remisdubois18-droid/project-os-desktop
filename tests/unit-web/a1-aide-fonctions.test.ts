@@ -1,5 +1,5 @@
 /**
- * Chantier A1-MENU-SIMPLE, étape 5 : l'Aide. Nouvel onglet « Les fonctions principales » : six sujets, chacun renvoie
+ * Chantier A1-MENU-SIMPLE, étape 5 : l'Aide. Onglet « Toutes les fonctions » (D-1415) : la liste entière, puis huit sujets, chacun renvoie
  * à une rubrique ou à un écran qui existe (libellé lu au registre, jamais recopié) ; « Pour commencer » ne parle plus
  * de synchronisation entre postes et cite les cinq parties (D-348). Texte de navigation sur la tête de départ : rien
  * n'est promis de ce que D1A, B1, C1 et C2 ajoutent.
@@ -17,7 +17,7 @@ const nav = { route: { kind: 'help' as const }, navigate: () => undefined };
 const render = (props: Parameters<typeof HelpPage>[0] = {}) =>
   renderToStaticMarkup(createElement(NavigationContext.Provider, { value: nav }, createElement(HelpPage, props)));
 
-describe('Aide : « Les fonctions principales »', () => {
+describe('Aide : « Toutes les fonctions »', () => {
   it('huit sujets, chacun avec une rubrique du registre ou un écran du cadre', () => {
     expect(FUNCTION_TOPICS).toHaveLength(8);
     const connues = new Set([...SHELL_ENTRIES.map((e) => e.key), ...workspaceSections().map((s) => s.key)]);
@@ -31,7 +31,7 @@ describe('Aide : « Les fonctions principales »', () => {
 
   it('l’onglet existe et rend les huit sujets avec « Y aller » et le libellé lu au registre', () => {
     const html = render({ initialPanel: 'fonctions' });
-    expect(html).toContain('Les fonctions principales');
+    expect(html).toContain('Toutes les fonctions');
     expect(html.match(/Y aller/g)?.length).toBeGreaterThanOrEqual(8);
     for (const t of FUNCTION_TOPICS) expect(html, t.id).toContain(labelOfEntry(t.entry)!.replace(/'/g, '&#x27;'));
   });

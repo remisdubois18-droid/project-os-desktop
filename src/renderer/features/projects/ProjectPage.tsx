@@ -30,6 +30,7 @@ import { ProjectMenu } from './project-menu/ProjectMenu';
 import { useLook } from '../../shell/looks';
 import { ViewChoice } from '../../components/view-choice';
 import { useProjectMenuSlot } from '../../shell/project-menu-slot';
+import { canBeFavorite, useFavoriteTab } from '../../shell/menu/project-favorites';
 import { publishProjectNav } from './current-project-nav';
 import { afterLeaveGuards } from '../../components/leave-guard';
 import { MenuButton } from '../../components/Menu';
@@ -40,6 +41,7 @@ import { BaselinesTab, hasChangeType } from './BaselinesTab';
 import { CockpitView } from './CockpitView';
 import { CopyBanner, CopyItemView, CopyItemsTable, CopyProjectSheet } from './copy';
 import { copyScopeCount, isCopy, methodHeaderLabel, methodHeaderTitle } from './copy-text';
+import { canAddSpaceTo } from './recent-projects';
 import { PhaseStepper, PhasesTab } from './PhasesTab';
 import { ItemEditor, type EditorTarget } from './ItemEditor';
 import { ModulePanels } from './module-panels';
@@ -65,7 +67,7 @@ import { createDeletedItemsLoader } from './deleted-items';
 import { useRecordRecent } from './use-record-recent';
 import { plural } from '../../components/text';
 import { followupReadOnlyReason } from '../../../core/followups/config';
-import { closedNote, hasItemRight, itemReadOnlyReason, itemRightNote, ownsProject, projectWritable } from '../../../core/domain/project-writable';
+import { closedNote, hasItemRight, itemReadOnlyReason, itemRightNote, projectWritable } from '../../../core/domain/project-writable';
 import { teamTabNote } from '../../../core/domain/team-tabs';
 import { absorbingModule } from '../../../core/ui/register-views';
 import { groupedCreateTypes, primaryCreateType } from './create-menu';
@@ -122,6 +124,7 @@ export function ProjectPage({
   const dropping = useRunner({ once: true });
   const toast = useToast();
   const menuSlot = useProjectMenuSlot();
+  const favorites = useFavoriteTab(projectId);
   const menuStyle = useLook('menu');
   // Changement d'espace : les lectures du projet repartent.
   const concerns = (n: ChangeNotice[]) =>
@@ -368,7 +371,7 @@ export function ProjectPage({
     setReopen(null);
     setEditor({ mode: 'edit', itemId: reopen.itemId });
   }, [reopen, followed]);
-  const canAddSpace = !!ctx && !isCopy(ctx.project) && projectWritable(ctx.project) && ownsProject(ctx.project);
+  const canAddSpace = !!ctx && canAddSpaceTo(ctx.project);
   // Publier coûte une affectation : refait à chaque nouveau contexte ou menu, sans comparer.
   useEffect(() => {
     if (ctx) publishProjectNav({ projectId: ctx.project.id, projectName: ctx.project.name, groups, activeLabel, raidMissing: missingRaidParts(ctx.method.definition), openTab: (tab) => openTabRef.current(tab), addSpace: canAddSpace ? (space) => setAddingSpace(space ? [space] : []) : undefined });
@@ -461,6 +464,7 @@ export function ProjectPage({
         });
       }}
       onAddSpace={canAddSpace ? () => afterLeaveGuards(() => setAddingSpace([])) : undefined}
+      favorite={favorites && menuTab && canBeFavorite(menuTab.key) ? { on: favorites.has(menuTab), toggle: () => void favorites.toggle(menuTab) } : undefined}
     />
   );
 
