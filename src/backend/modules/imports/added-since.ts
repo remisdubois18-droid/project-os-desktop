@@ -24,9 +24,10 @@ export function additionsOf(db: Db, projectId: string): (batchId: string, create
   let read: { comments: Counted[]; files: Counted[]; lines: Counted[]; sounds: Counted[]; texts: Counted[]; minutes: Counted[]; time: (Counted & { unit: string })[]; links: { id: string; a: string; b: string }[]; children: { id: string; parent: string }[] } | null = null;
   const load = () =>
     (read ??= {
-      comments: per('SELECT item_id AS id, COUNT(*) AS n FROM card_comments WHERE project_id = ? AND deleted_at IS NULL GROUP BY item_id'),
+      // Écrit au même instant que l'élément : repris du fichier par l'import lui-même, pas ajouté depuis.
+      comments: per('SELECT c.item_id AS id, COUNT(*) AS n FROM card_comments c JOIN items i ON i.id = c.item_id WHERE c.project_id = ? AND c.deleted_at IS NULL AND c.created_at <> i.created_at GROUP BY c.item_id'),
       files: db.all(
-        `SELECT item_id AS id, COUNT(*) AS n FROM card_files WHERE project_id = ? GROUP BY item_id
+        `SELECT f.item_id AS id, COUNT(*) AS n FROM card_files f JOIN items i ON i.id = f.item_id WHERE f.project_id = ? AND f.added_at <> i.created_at GROUP BY f.item_id
          UNION ALL SELECT a.meeting_id, COUNT(*) FROM meeting_attachments a JOIN items i ON i.id = a.meeting_id WHERE i.project_id = ? GROUP BY a.meeting_id`,
         projectId,
         projectId,
@@ -34,7 +35,7 @@ export function additionsOf(db: Db, projectId: string): (batchId: string, create
       sounds: per("SELECT meeting_id AS id, COUNT(*) AS n FROM recordings WHERE project_id = ? AND audio_deleted_at IS NULL AND (source_kind IS NULL OR source_kind <> 'transcript') GROUP BY meeting_id"),
       texts: per('SELECT meeting_id AS id, COUNT(DISTINCT recording_id) AS n FROM recording_transcripts WHERE project_id = ? AND deleted_at IS NULL GROUP BY meeting_id'),
       minutes: per('SELECT m.meeting_id AS id, 1 AS n FROM meeting_minutes m JOIN items i ON i.id = m.meeting_id WHERE i.project_id = ? GROUP BY m.meeting_id'),
-      lines: per('SELECT item_id AS id, COUNT(*) AS n FROM checklist_items WHERE project_id = ? GROUP BY item_id'),
+      lines: per('SELECT c.item_id AS id, COUNT(*) AS n FROM checklist_items c JOIN items i ON i.id = c.item_id WHERE c.project_id = ? AND c.created_at <> i.created_at GROUP BY c.item_id'),
       time: db.all('SELECT item_id AS id, unit, SUM(quantity) AS n FROM timesheets_entries WHERE project_id = ? GROUP BY item_id, unit', projectId),
       links: db.all('SELECT id, from_id AS a, to_id AS b FROM links WHERE project_id = ?', projectId),
       children: db.all('SELECT id, parent_id AS parent FROM items WHERE project_id = ? AND parent_id IS NOT NULL AND deleted_at IS NULL', projectId),

@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
+import { CommentService } from '../../src/backend/modules/comments/service';
 import type { ImportBatch } from '../../src/core/contracts/api/imports';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -84,6 +85,16 @@ it('un élément déplacé, ou un avancement saisi puis vidé : rien n’est per
   await app.call('items.setParent', { id: second.id, parentId: first.id });
   await app.call('items.setParent', { id: second.id, parentId: null });
   expect((await lot(id)).revertible).toEqual({ ok: true, reasons: [] });
+});
+
+it('commentaire et liste écrits par l’import lui-même, au même instant que l’élément : pas du travail ajouté depuis', async () => {
+  const id = await importRows('Neuf 1');
+  const { id: itemId, createdAt } = await item('Neuf 1');
+  app.requireSession().atInstant(createdAt, () => app.requireSession().service('comments', (s) => new CommentService(s)).add(itemId, 'Repris du fichier'));
+  expect((await app.call('comment.list', { itemId })).comments).toHaveLength(1);
+  expect((await lot(id)).revertible).toEqual({ ok: true, reasons: [] });
+  await app.call('comment.add', { itemId, text: 'Ajouté depuis' });
+  expect((await lot(id)).revertible.added).toEqual(['1 commentaire']);
 });
 
 it('une réunion importée : son, transcription, pièce et compte rendu ajoutés depuis sont nommés', async () => {
