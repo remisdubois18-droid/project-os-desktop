@@ -266,6 +266,11 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'portfolio.releaseAlerts',
   'portfolio.releases',
   'portfolio.reportRows',
+  // D-1545 : dépôt automatique d'un rapport, hors de l'Espace de travail ; le réglage reste dans ceux du poste.
+  'portfolio.reportDeposits',
+  'portfolio.setReportDeposit',
+  'portfolio.stopReportDeposit',
+  'portfolio.depositReport',
   'portfolio.reports',
   'portfolio.requests',
   'portfolio.runReport',

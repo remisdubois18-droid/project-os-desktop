@@ -10,6 +10,8 @@ import { isDiskFull } from '../util/errors';
 import { writePrivateFileDurable } from '../util/files';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { SCREEN_EXPORT_FORMATS } from '../../core/contracts/api/documents-exports';
+import { FlowRhythmSchema } from '../../core/contracts/api/flows';
 import { followOptionsSchema } from '../../core/contracts/api/reports';
 import { NAME_HISTORY_MAX } from '../../core/domain/session-name';
 import { OLD_DATA_KINDS, OLD_DATA_MONTHS } from '../../core/retention/old-data';
@@ -141,6 +143,20 @@ const SettingsSchema = z.object({
    */
   followPages: z.record(z.string(), z.record(z.string(), z.object({ path: z.string(), sha256: z.string(), writtenAt: z.string(), options: followOptionsSchema, shown: z.array(z.string()) }))).catch({}),
   /**
+   * Dépôt automatique d'un rapport (D-1545), par Espace de travail puis rapport. Jamais dans la base : un Espace de travail reçu d'une autre
+   * personne ne fait écrire nulle part. `since` : minute locale déjà couverte ; `setAt` reconnaît le réglage. Illisible = aucun dépôt.
+   */
+  reportDeposits: z.record(z.string(), z.record(z.string(), z.object({
+    folder: z.string(),
+    format: z.enum(SCREEN_EXPORT_FORMATS),
+    every: FlowRhythmSchema,
+    at: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+    setAt: z.string(),
+    since: z.string(),
+    last: z.object({ at: z.string(), path: z.string() }).nullable(),
+    problem: z.object({ at: z.string(), message: z.string(), streak: z.number().int().min(1) }).nullable(),
+  }))).catch({}),
+  /**
    * Connexions dont le fichier d'échange ou le serveur a été choisi sur ce poste (SEC-N11 étendu aux connecteurs, D-1200), par
    * Espace de travail puis connexion, avec l'origine retenue (chemin du fichier local, ou adresse du serveur) et l'heure du choix.
    * Jamais dans la base : une connexion écrite dans une base reçue d'une autre personne, absente d'ici, n'est jamais contactée
@@ -190,7 +206,7 @@ const SettingsSchema = z.object({
 });
 export type AppSettings = z.infer<typeof SettingsSchema>;
 
-const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null, desktopReminders: true, reminderFrequency: 'daily', reminderHour: 9, backgroundMode: true, backgroundNoticeShown: false, lockAfterMinutes: LOCK_AFTER_DEFAULT, reminderDays: {}, boardReminderDays: {}, documentsFolders: {}, projectFolders: {}, teamPlaces: {}, teamStarting: {}, followPages: {}, connectorPlaces: {}, extensionSchedulePlaces: {}, assistantReading: {}, teamPresence: true, profileNameLock: null, nameHistory: [], endNoticesClosed: {}, mountPermits: {} };
+const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null, desktopReminders: true, reminderFrequency: 'daily', reminderHour: 9, backgroundMode: true, backgroundNoticeShown: false, lockAfterMinutes: LOCK_AFTER_DEFAULT, reminderDays: {}, boardReminderDays: {}, documentsFolders: {}, projectFolders: {}, teamPlaces: {}, teamStarting: {}, followPages: {}, reportDeposits: {}, connectorPlaces: {}, extensionSchedulePlaces: {}, assistantReading: {}, teamPresence: true, profileNameLock: null, nameHistory: [], endNoticesClosed: {}, mountPermits: {} };
 export const MAX_RECENT = 10;
 /** FSE-09 (audit du 21/12/2026) : copie de secours des réglages, réécrite après chaque enregistrement réussi. */
 export const SETTINGS_COPY_FILE = 'settings.copie.json';

@@ -45,9 +45,11 @@ export interface ScreenExportProps {
   formatDetails?: Partial<Record<ScreenExportFormat, string>> | undefined;
   /** Choix propre à l'écran, sous le format (le mois des temps, D-636). */
   options?: ReactNode;
+  /** Autre façon d'exporter, sous la boîte ; la choisir la ferme (dépôt automatique d'un rapport, D-1545). */
+  other?: { label: string; onSelect: () => void } | undefined;
 }
 
-export function ScreenExportDialog({ title, intro, notes, fileStem, onExport, testId, formatDetails, options, onClose }: ScreenExportProps & { onClose: () => void }) {
+export function ScreenExportDialog({ title, intro, notes, fileStem, onExport, testId, formatDetails, options, other, onClose }: ScreenExportProps & { onClose: () => void }) {
   const [format, setFormat] = useState<ScreenExportFormat>('pdf');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
@@ -115,6 +117,21 @@ export function ScreenExportDialog({ title, intro, notes, fileStem, onExport, te
       {error && (
         <p className="banner banner-error" role="alert" data-export-error={testId}>
           {error}
+        </p>
+      )}
+      {other && (
+        <p className="small">
+          <button
+            type="button"
+            className="link-button"
+            disabled={busy}
+            onClick={() => {
+              onClose();
+              other.onSelect();
+            }}
+          >
+            {other.label}
+          </button>
         </p>
       )}
     </Modal>
