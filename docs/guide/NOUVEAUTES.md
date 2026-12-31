@@ -18,6 +18,9 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - La charge ne compte rien pendant l’interruption d’une tâche. L’échange avec Microsoft Project garde les interruptions posées ici.
 - Dans l’affichage « Heures » du plan du jour, « Placer mes tâches » donne une heure à celles qui n’en ont pas, autour de vos réunions.
 - Project OS peut prévenir à l’heure de chaque tâche du plan du jour. C’est éteint au départ, dans les réglages des rappels.
+- Reporter une demande de changement déplace aussi les sous-tâches d’une tâche découpée. Tous les écrans montrent les mêmes dates que le Gantt.
+- « Essayer un déplacement » laisse en place les tâches déjà commencées ou finies.
+- Une tâche qui a dépassé son temps prévu sans être finie reste dans la charge, pour la part qui n’est pas faite.
 
 ### Tableaux, budget et rapports
 
@@ -45,6 +48,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Une tâche confiée à deux personnes garde la première comme responsable et donne à l’autre sa part de la charge.
 - L’import d’un planning Microsoft Project prévient quand une tâche y était interrompue, avec les jours d’arrêt.
 - L’export vers Microsoft Project écrit toutes les personnes d’une tâche partagée, avec leur part.
+- Un planning exporté vers Microsoft Project puis repris garde les décalages après ses jalons.
 - Un export de Trello n’est plus lu comme un tableau vide : l’import le reconnaît et vous mène à la reprise.
 
 ### Réunions, visites et invités
@@ -70,6 +74,19 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Assistant IA : donnez-lui un fichier Word, un PDF ou un courriel, il en tire les actions à valider. Rien ne part sans votre accord.
 - Un agenda relié par l’adresse d’un serveur se confirme une fois sur chaque ordinateur, comme les autres connexions.
 - Une tâche automatique d’une extension se confirme aussi une fois sur chaque ordinateur.
+
+### Données personnelles
+
+- Notice d’enregistrement : choisissez la base légale parmi trois phrases prêtes. Rien n’est choisi à votre place.
+- La fiche du registre dit aussi le journal de chantier, les demandeurs, les fournisseurs d’un projet et ce qui est à la corbeille.
+- « Tout ce qui la concerne » montre les réponses aux commentaires qui nomment la personne.
+- Un sondage supprimé définitivement emporte aussi son brouillon.
+- Notes de visite, journal et accueil au téléphone : l’écran dit comment tout effacer du téléphone.
+
+### Vitesse
+
+- La page des formations s’ouvre sans attendre, même avec plus de mille sessions.
+- En équipe, l’échange de milliers de pièces jointes ne fige plus l’application.
 
 ## 0.10.12
 
