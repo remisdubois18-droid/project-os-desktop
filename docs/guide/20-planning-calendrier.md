@@ -882,6 +882,18 @@ Le tableau **Versions** compare la **Date visée** à la **Fin prévue**. La fin
 
 L’écran dit aussi ce qui a été ajouté ou retiré en cours de route, dans le sprint en cours et dans chaque version. **Comment c’est calculé** donne le détail.
 
+### Voir si une version avance assez vite
+
+Sous le tableau **Versions**, dépliez **Travail fait et prévu, au fil des jours**. Choisissez la version s’il y en a plusieurs.
+
+- **Prévu**, en pointillé, monte quand du travail est ajouté à la version. Il descend quand on en retire ou qu’on en annule.
+- **Fait** monte quand un élément est terminé. La version est finie quand les deux courbes se rejoignent.
+- Si **Prévu** monte aussi vite que **Fait**, la fin ne se rapproche pas : retirez du travail ou changez la date.
+
+![La courbe du travail fait et du travail prévu d’une version](images/d1550-courbe.webp)
+
+La courbe part de la création de la version. Elle compte les points d’aujourd’hui et laisse de côté les éléments sans points. Elle paraît le lendemain de la création.
+
 ### Clore un sprint
 
 1. Dans **Totaux par sprint**, cliquez **Clore…** sur la ligne du sprint.
@@ -943,6 +955,9 @@ Dépliez **Éléments de…** pour voir le détail. Livrer une version reste vot
 - **Burndown** : le travail qui reste, jour après jour. La **Ligne idéale**, en pointillé, descend régulièrement jusqu’à zéro.
   Si la courbe reste au-dessus, le sprint prend du retard.
 - **Vélocité** : les points faits dans chaque sprint terminé, et la moyenne des derniers. Elle aide à prévoir le sprint suivant.
+
+- **Créés et terminés par mois**, à déplier tout en bas : ce qui entre et ce qui sort, sur douze mois au plus.
+  **Éléments comptés** permet de ne regarder que les anomalies, par exemple. S’il s’en crée plus qu’il ne s’en termine, le retard grandit.
 
 Le sprint en cours est choisi au départ. **Sprint du burndown** permet d’en prendre un autre.
 

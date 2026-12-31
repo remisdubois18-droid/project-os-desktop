@@ -26,6 +26,7 @@ import type { ProjectContext } from '../types';
 import { Burndown } from './Burndown';
 import { CARRIED_NOTE, CARRIED_UNREAD, COPY_SCOPE_NOTE, SCOPE_NOTE, cancelledNote, pointsText, scopeText, sprintName, velocitySentence } from './agile-texts';
 import { CloseSprintDialog } from './CloseSprintDialog';
+import { ItemsPerMonth } from './ItemsPerMonth';
 import { SprintConflicts } from './SprintConflicts';
 import { SprintPlanner } from './SprintPlanner';
 import { VersionsSection } from './VersionsSection';
@@ -259,6 +260,7 @@ export function SprintsTab({ ctx }: { ctx: ProjectContext }) {
           />
         )}
       </section>
+      <ItemsPerMonth ctx={ctx} config={config} />
     </div>
   );
 }

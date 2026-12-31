@@ -2,8 +2,10 @@
  * Textes de l'onglet « Sprints » (BAO-19), écrits par le produit en français. Feuille sans dépendance d'écran.
  */
 import type { VersionForecast } from '../../../core/agile/forecast';
+import type { BurnupPoint } from '../../../core/agile/burnup';
 import type { ScopeChange } from '../../../core/agile/scope-changes';
 import { formatDateFr } from '../../../core/domain/dates';
+import type { MonthlyFlow } from '../../../core/domain/board-flow';
 import { lateDays, type Late } from '../../../core/domain/late-days';
 import { valueText } from '../../components/chart/model';
 import { plural } from '../../components/text';
@@ -106,4 +108,27 @@ export function burndownSentence(r: {
   parts.push(BURNDOWN_SCOPE);
   if (r.calendar === 'calendar') parts.push(BURNDOWN_CALENDAR_DAYS);
   return parts.join(' ');
+}
+
+export const CURVE_PARTIAL_COPY = 'Graphique indisponible : cette copie ne porte pas tout l’historique du projet.';
+export const CURVE_TOO_LONG = 'Graphique indisponible : l’historique du projet est trop long pour être relu ici.';
+
+/** Où en est la version au dernier jour de la courbe, et ce que le prévu est devenu depuis le premier jour où il y en avait (D-1550). */
+export function burnupSentence(points: readonly BurnupPoint[], withoutPoints: number, unit: string): string {
+  const last = points[points.length - 1]!;
+  const from = points.find((p) => p.planned > 0);
+  const skipped = withoutPoints > 0 ? ` ${plural(withoutPoints, 'élément sans points n’est pas compté', 'éléments sans points ne sont pas comptés')}.` : '';
+  if (!from) return `Rien à dessiner : aucun élément de cette version n’a de points.${skipped}`;
+  const rest = Math.round((last.planned - last.done) * 100) / 100;
+  const now = `Fait au ${formatDateFr(last.date)} : ${pointsText(last.done, unit)} sur ${pointsText(last.planned, unit)}. Reste : ${pointsText(rest, unit)}.`;
+  const moved = from.planned === last.planned ? '' : ` Le ${formatDateFr(from.date)}, le travail prévu était de ${pointsText(from.planned, unit)}.`;
+  const start = points.length === 1 ? ' La courbe paraîtra demain.' : '';
+  return now + moved + skipped + start;
+}
+
+/** Bilan des créations et des fins (D-1551). */
+export function monthlySentence(f: MonthlyFlow): string {
+  const period = f.months.length === 1 ? 'Ce mois-ci' : `Sur ${f.months.length} mois`;
+  const open = f.open === 0 ? 'Il ne reste rien à finir.' : `Il en reste ${f.open} à finir aujourd’hui.`;
+  return `${period} : ${plural(f.created, 'élément créé', 'éléments créés')}, ${plural(f.finished, 'terminé', 'terminés')}. ${open}`;
 }

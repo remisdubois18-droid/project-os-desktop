@@ -93,6 +93,15 @@ function spread(values: readonly number[]): Spread | null {
   return { median: round(percentile(sorted, 0.5)), most: round(percentile(sorted, 0.8)), count: sorted.length };
 }
 
+/** Début du dernier séjour ininterrompu dans les statuts de fin ; `null` si la carte n'y est pas aujourd'hui. */
+function lastFinish(stays: ReturnType<typeof staysOf>, isDone: (state: string) => boolean): number | null {
+  const done = (state: string | null) => state !== null && isDone(state);
+  let end = stays.length - 1;
+  if (!done(stays[end]!.state)) return null;
+  while (end > 0 && done(stays[end - 1]!.state)) end -= 1;
+  return end;
+}
+
 const mondayOf = (iso: string): string => {
   const day = new Date(`${iso}T00:00:00Z`).getUTCDay();
   return addDays(iso, day === 0 ? -6 : 1 - day);
@@ -125,11 +134,8 @@ export function flowReport(cards: readonly FlowCard[], states: readonly FlowStat
       const open = category.get(s.state) === 'todo' || category.get(s.state) === 'active';
       if (open && s.to !== null && localDay(s.to) >= first) stayed.set(s.state, [...(stayed.get(s.state) ?? []), (Date.parse(s.to) - Date.parse(s.from)) / DAY_MS]);
     }
-    const isDone = (state: string | null) => state !== null && category.get(state) === 'done';
-    if (!isDone(stays.at(-1)!.state)) continue;
-    // Début du dernier séjour ininterrompu dans les statuts de fin.
-    let end = stays.length - 1;
-    while (end > 0 && isDone(stays[end - 1]!.state)) end -= 1;
+    const end = lastFinish(stays, (state) => category.get(state) === 'done');
+    if (end === null) continue;
     const finishedAt = stays[end]!.from;
     const day = localDay(finishedAt);
     if (day < first || day > today) continue;
@@ -163,4 +169,49 @@ export function stillCards(cards: readonly FlowCard[], states: readonly FlowStat
     .filter((c) => c.days >= STILL_DAYS)
     .sort((a, b) => b.days - a.days || (a.itemId < b.itemId ? -1 : 1))
     .slice(0, max);
+}
+
+export interface MonthlyFlow {
+  /** Du plus ancien au mois en cours, sans mois sauté. */
+  months: { month: string; created: number; finished: number }[];
+  created: number;
+  finished: number;
+  /** Ni terminés ni annulés aujourd'hui. */
+  open: number;
+}
+
+/** Nombre de mois montrés, mois en cours compris. */
+export const FLOW_MONTHS = 12;
+
+/**
+ * Cartes créées et terminées par mois (D-1551), au plus sur douze mois et jamais avant la première carte. Une carte annulée aujourd'hui ne compte
+ * nulle part ; une carte rouverte ne compte que par sa dernière fin, comme dans `flowReport`.
+ */
+export function monthlyFlow<C extends FlowCard>(cards: readonly C[], categoryOf: (state: string, card: C) => StateCategory | null, today: string): MonthlyFlow {
+  const kept = cards.filter((c) => c.state === null || categoryOf(c.state, c) !== 'cancelled');
+  const current = Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7)) - 1;
+  const oldest = kept.reduce((min, c) => {
+    const day = localDay(c.createdAt);
+    return day < min ? day : min;
+  }, today);
+  const count = Math.min(FLOW_MONTHS, current - (Number(oldest.slice(0, 4)) * 12 + Number(oldest.slice(5, 7)) - 1) + 1);
+  const months = Array.from({ length: count }, (_, i) => {
+    const n = current - count + 1 + i;
+    return { month: `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, '0')}`, created: 0, finished: 0 };
+  });
+  const byMonth = new Map(months.map((m) => [m.month, m]));
+  let open = 0;
+  for (const card of kept) {
+    const born = byMonth.get(localDay(card.createdAt).slice(0, 7));
+    if (born) born.created += 1;
+    const stays = staysOf(card);
+    const end = lastFinish(stays, (state) => categoryOf(state, card) === 'done');
+    if (end === null) {
+      open += 1;
+      continue;
+    }
+    const ended = byMonth.get(localDay(stays[end]!.from).slice(0, 7));
+    if (ended) ended.finished += 1;
+  }
+  return { months, created: months.reduce((n, m) => n + m.created, 0), finished: months.reduce((n, m) => n + m.finished, 0), open };
 }
