@@ -23,7 +23,7 @@ import { fingerprintMinutesSource } from '../../../core/meetings/fingerprint';
 import { buildMinutes, spokenClassification, SURVEYS_SECTION_KEY, SURVEYS_SECTION_TITLE, type MinutesInput } from '../../../core/meetings/minutes';
 import { classifySpoken, spokenTooLong } from '../../../core/meetings/spoken';
 import { checksumOf, sha256 } from '../../util/hash';
-import { readSpokenTranscripts } from './spoken';
+import { joinedOf, readSpokenTranscripts } from './spoken';
 import { SESSION_LOG_MAX_ENTRIES, sameAsLast, type SessionLogEntry, type SessionLogKind } from '../../../core/meetings/session-log';
 import { type MeetingContext, type MinutesGenerateParams, type MinutesGenerateResolution, type MinutesRow, assertMinutesBounds, regenerationOf, toVersion, unionSpeakers, withRegeneration } from './service-support';
 import { MeetingAcrossSessions } from './service-series';
@@ -97,7 +97,7 @@ export class MeetingService extends MeetingAcrossSessions {
     const agenda = this.agenda(meetingId);
     let effect: MinutesSourceInfo['effect'] = null;
     if (st.selected && st.source) {
-      const cl = classifySpoken(st.source.segments, agenda, st.marks, st.source.gaps);
+      const cl = classifySpoken(st.source.segments, agenda, st.source.marks, st.source.gaps);
       effect = {
         perPoint: agenda.filter((p) => cl.byPoint.has(p.id)).map((p) => ({ agendaId: p.id, characters: cl.byPoint.get(p.id)!.length })),
         unclassified: cl.unclassified.length,
@@ -122,6 +122,7 @@ export class MeetingService extends MeetingAcrossSessions {
         hasTimings: t.segments.some((x) => x.endMs > x.startMs),
       })),
       selectedRecordingId: st.selected?.recordingId ?? null,
+      ...(st.joined.length ? { joinedRecordingIds: st.joined.map((t) => t.recordingId) } : {}),
       marks: st.marks,
       effect,
       draftBase: choice?.drafted_mode ? { mode: choice.drafted_mode, spokenIncluded: choice.drafted_spoken === 1 } : null,
@@ -130,7 +131,7 @@ export class MeetingService extends MeetingAcrossSessions {
   }
 
   /** Choisit comment préparer le compte rendu de cette réunion (propre au poste). */
-  setMinutesMode(p: { meetingId: string; mode: MinutesMode; recordingId?: string | undefined; asDefault?: boolean | undefined }): MinutesSourceInfo {
+  setMinutesMode(p: { meetingId: string; mode: MinutesMode; recordingId?: string | undefined; joined?: string[] | undefined; asDefault?: boolean | undefined }): MinutesSourceInfo {
     this.s.tx(() => {
       const c = this.context(p.meetingId);
       this.assertContentWritable(c);
@@ -138,6 +139,11 @@ export class MeetingService extends MeetingAcrossSessions {
       if (p.asDefault && p.mode === 'ia') throw new PosError('VALIDATION', 'Le résumé par une IA ne peut pas devenir votre choix habituel : il reste une demande de votre part, réunion par réunion.');
       if (p.recordingId && !readSpokenTranscripts(this.s.db, p.meetingId).some((t) => t.recordingId === p.recordingId)) {
         throw new PosError('VALIDATION', 'Cet enregistrement n’a pas de transcription pour cette réunion : rien n’a été changé.');
+      }
+      // Enregistrements réunis (D-1409) : tous transcrits, et de cette réunion ; moins de deux, un seul est de nouveau repris.
+      const ids = p.joined && [...new Set(p.joined)];
+      if (ids && ids.length > 1 && joinedOf(JSON.stringify(ids), readSpokenTranscripts(this.s.db, p.meetingId, false)).length < ids.length) {
+        throw new PosError('VALIDATION', 'Un de ces enregistrements n’a pas de transcription pour cette réunion : rien n’a été changé.');
       }
       const now = this.s.now();
       if (p.asDefault) this.s.db.run('UPDATE meeting_minutes_choice SET is_default = 0 WHERE meeting_id <> ?', p.meetingId);
@@ -151,6 +157,9 @@ export class MeetingService extends MeetingAcrossSessions {
         now,
         this.s.actor.name,
       );
+      // Un seul des enregistrements réunis a encore son texte : en choisir un autre défait la liste.
+      const undone = !ids && p.recordingId !== undefined && joinedOf(this.choiceRow(p.meetingId)?.joined_ids ?? null, readSpokenTranscripts(this.s.db, p.meetingId, false)).length < 2;
+      if (ids || undone) this.s.db.run('UPDATE meeting_minutes_choice SET joined_ids = ? WHERE meeting_id = ?', ids && ids.length > 1 ? JSON.stringify(ids) : null, p.meetingId);
     });
     return this.minutesSource(p.meetingId);
   }

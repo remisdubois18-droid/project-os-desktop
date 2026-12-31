@@ -10,7 +10,8 @@ import { missingRequired } from '../domain/field-rules';
 import { fileLinkName, fileLinks, FILES_IN_FIELD_MAX } from '../domain/link-fields';
 import { findType } from '../domain/method-model';
 import { isCleanText } from '../domain/project-file';
-import { isPending, visitsOverview } from './compute';
+import { SIMILARITY_THRESHOLD, similarity } from '../meetings/similarity';
+import { isPending, visitsOverview, type ReserveLine } from './compute';
 import type { VisitsConfig } from './config';
 import { GRID_POINT_CHARS, GRID_POINTS_MAX, pointKey, pointLabels, pointText, POINT_STATES, readGrid, writeGrid, type GridPoint, type PointState } from './grid';
 
@@ -179,6 +180,8 @@ export interface PlannedReserve {
   photos: number;
   /** Déjà importée : seules ses photos manquantes seront ajoutées. */
   known: { itemId: string; ref: string; gone: boolean; /** Son texte a changé sur le téléphone depuis : à reporter à la main. */ changed: boolean } | null;
+  /** Réserve à lever du projet qui dit presque la même chose, au même endroit : peut-être notée par un autre téléphone (D-1408). */
+  twin: { ref: string; title: string } | null;
 }
 export interface PlannedPoint {
   text: string;
@@ -211,6 +214,17 @@ function valueOf(field: FieldDef, words: string, items: readonly Item[]): string
   return found.length === 1 ? found[0]!.id : undefined;
 }
 
+/** Réserve à lever la plus proche de celle-ci par son titre, au même lieu ou sans lieu dit. Un rapprochement de mots : à vérifier par la personne. */
+function twinOf(open: readonly ReserveLine[], r: { title: string; place: string }): PlannedReserve['twin'] {
+  let best: { line: ReserveLine; score: number } | null = null;
+  for (const line of open) {
+    if (line.place && r.place && !same(line.place, r.place)) continue;
+    const score = same(line.title, r.title) ? 1 : similarity(line.title, r.title);
+    if (score >= SIMILARITY_THRESHOLD && score > (best?.score ?? 0)) best = { line, score };
+  }
+  return best && { ref: best.line.ref, title: best.line.title };
+}
+
 export function planFieldNotes(def: MethodDefinition, config: VisitsConfig, items: readonly Item[], file: FieldNotesFile, before: FieldNotesBefore, today: string): FieldNotesPlan {
   const { reserves: r, visits: v } = config;
   const problems: string[] = [];
@@ -220,7 +234,11 @@ export function planFieldNotes(def: MethodDefinition, config: VisitsConfig, item
   const visitId = file.visitId ?? before.visitId;
   const item = visitId === null ? undefined : byId.get(visitId);
   if (visitId !== null && (!item || item.deletedAt || item.typeKey !== v?.typeKey)) problems.push('La visite de ces notes n’est plus dans ce projet. Si elle est dans la corbeille, remettez-la, puis recommencez.');
-  const line = item && v ? visitsOverview(def, config, items, today).visits.find((x) => x.id === item.id) : undefined;
+  const overview = visitsOverview(def, config, items, today);
+  const line = item && v ? overview.visits.find((x) => x.id === item.id) : undefined;
+  // Ce que ces mêmes notes ont déjà créé n'est pas comparé : sur un seul téléphone, deux réserves semblables sont voulues.
+  const own = new Set(before.reserves.values());
+  const others = overview.reserves.filter((x) => isPending(x) && !own.has(x.id));
   const reserveFields = findType(def, r.typeKey)?.fields ?? [];
   const reserves = file.reserves.map((x): PlannedReserve => {
     const knownId = before.reserves.get(x.id);
@@ -245,6 +263,7 @@ export function planFieldNotes(def: MethodDefinition, config: VisitsConfig, item
       unmatched,
       photos: r.photosField ? x.photos.filter((p) => !before.photos.has(p.id) && !has.has(fieldPhotoName(p.id))).length : 0,
       known: knownId === undefined ? null : { itemId: knownId, ref: known?.ref ?? '', gone: !known || !!known.deletedAt, changed: before.texts.get(x.id) !== reserveText(x) },
+      twin: knownId === undefined ? twinOf(others, x) : null,
     };
   });
 

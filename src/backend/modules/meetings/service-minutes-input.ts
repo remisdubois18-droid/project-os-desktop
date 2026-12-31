@@ -12,11 +12,11 @@ import { unreadableNames } from '../../../core/domain/unreadable-items';
 import { fingerprintMinutesSource } from '../../../core/meetings/fingerprint';
 import { dayStateChanges, type AgendaLift, type MinutesInput } from '../../../core/meetings/minutes';
 import { notedParticipants } from '../../../core/meetings/noted-participants';
-import { effectiveMinutesMode, type EffectiveMode, type SpokenSource } from '../../../core/meetings/spoken';
+import { effectiveMinutesMode, joinSpoken, type EffectiveMode, type SpokenSource } from '../../../core/meetings/spoken';
 import { meetingDate } from '../../../core/meetings/preparation';
 import { sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
-import { readCaptureTiming, readSpokenTranscripts, type SpokenTranscript } from './spoken';
+import { joinedOf, readCaptureTiming, readSpokenTranscripts, type SpokenTranscript } from './spoken';
 import { partialSpokenSentence } from '../../../core/contracts/api/recordings';
 import { entriesForCapture, SESSION_LOG_MAX_ENTRIES, sessionMarks, type SessionCaptureTiming, type SessionLogEntry, type SessionLogKind } from '../../../core/meetings/session-log';
 import { AGENDA_LINK_KIND, ASSISTANT_SOURCE_KIND, type DayGap, MEETING_SOURCE_KIND, type MeetingContext, dayGapSentence, partialSource } from './service-support';
@@ -342,6 +342,7 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
     // Les passages ne sont lus que si le texte parlé est repris (mode effectif « transcription »).
     let state = this.spokenState(meetingId);
     if (state.effective.mode === 'transcription') state = this.spokenState(meetingId, true);
+    const partial = (state.joined.length ? state.joined : state.selected ? [state.selected] : []).flatMap((t) => (t.partialUntilMs === null || t.partialUntilMs === undefined ? [] : [`${state.joined.length ? `« ${t.fileName} » : ` : ''}${partialSpokenSentence(t.partialUntilMs)}`]));
     const resultItems = this.resultItemsOf(proposals);
     const lifts = this.agendaLifts(c);
     const decidedHere = this.decidedHereOf(c, resultItems);
@@ -369,9 +370,7 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
       spoken: state.effective.mode === 'transcription' ? (state.source ?? undefined) : undefined,
       // Mandat D-288, rd-4g (relance 2) : résumé par une IA d'une transcription partielle : le compte rendu le dit dans ses notes,
       // hors du texte transmis à l'IA (l'IA ne reçoit que la transcription).
-      ...(state.effective.mode === 'ia' && state.selected?.partialUntilMs !== null && state.selected?.partialUntilMs !== undefined
-        ? { generalNotes: [generalNotes.trim(), partialSpokenSentence(state.selected.partialUntilMs)].filter(Boolean).join('\n\n') }
-        : {}),
+      ...(state.effective.mode === 'ia' && partial.length ? { generalNotes: [generalNotes.trim(), ...partial].filter(Boolean).join('\n\n') } : {}),
       // Mandat D-288, ti-invitation (TI-5) : séance tenue dans l'outil d'un tiers → mention « sans source orale » sans texte parlé.
       ...(this.details(meetingId)?.modality === 'remote' ? { withoutSpokenSource: true } : {}),
       // Mandat D-288, suites-cr : levées pendant la réunion (Q7), état du jour gardé après la version 1 (Q8).
@@ -402,48 +401,56 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
     selected: SpokenTranscript | null;
     marks: { agendaId: string; startMs: number; origin?: 'session' }[];
     source: SpokenSource | null;
+    /** Enregistrements réunis dans le compte rendu, dans leur ordre ; vide : un seul, le retenu. */
+    joined: SpokenTranscript[];
     session: NonNullable<MinutesSourceInfo['session']> | null;
   } {
     const choice = this.choiceRow(meetingId);
     const chosen = choice?.mode ?? null;
     const defaultMode = this.defaultMode();
     const transcripts = readSpokenTranscripts(this.s.db, meetingId, withSegments);
-    const selected = transcripts.find((t) => t.recordingId === choice?.recording_id) ?? transcripts[transcripts.length - 1] ?? null;
-    const manual = selected
-      ? this.s.db
-          .all<{ agenda_id: string; start_ms: number }>('SELECT agenda_id, start_ms FROM meeting_spoken_marks WHERE meeting_id = ? AND recording_id = ?', meetingId, selected.recordingId)
-          .map((m) => ({ agendaId: m.agenda_id, startMs: Number(m.start_ms) }))
-      : [];
+    const wanted = joinedOf(choice?.joined_ids ?? null, transcripts);
+    const joined = wanted.length > 1 ? wanted : [];
+    const selected = (wanted.length === 1 ? wanted[0] : undefined) ?? transcripts.find((t) => t.recordingId === choice?.recording_id) ?? transcripts[transcripts.length - 1] ?? null;
+    const order = new Map(this.agenda(meetingId).map((p, i) => [p.id, i]));
+    const own = selected && this.spokenOf(meetingId, selected, order, withSegments);
+    // Aucun enregistrement retenu : la séance se lit quand même (journal vide), comme avant.
+    const session = own ? own.session : withSegments ? this.sessionOf(meetingId, null) : null;
+    const effective = effectiveMinutesMode({ chosen, defaultMode, hasTranscript: selected !== null });
+    const source = joined.length ? joinSpoken(joined.map((t) => (t === selected ? own! : this.spokenOf(meetingId, t, order, withSegments)).source)) : (own?.source ?? null);
+    return { chosen, defaultMode, effective, transcripts, selected, marks: own?.marks ?? [], source, session, joined };
+  }
+
+  /** Texte parlé d'un enregistrement, avec ses repères (posés à la main, puis par la séance) et ses intervalles. */
+  private spokenOf(meetingId: string, t: SpokenTranscript, order: ReadonlyMap<string, number>, withSegments: boolean) {
+    const manual = this.s.db
+      .all<{ agenda_id: string; start_ms: number }>('SELECT agenda_id, start_ms FROM meeting_spoken_marks WHERE meeting_id = ? AND recording_id = ?', meetingId, t.recordingId)
+      .map((m) => ({ agendaId: m.agenda_id, startMs: Number(m.start_ms) }));
     // Mandat D-288, r2-seance (RD-2c) : repères posés par la séance, calculés à la lecture (jamais écrits), pour les points
     // sans repère manuel ni repère retiré ; seulement quand les passages sont lus (borne de la fin du texte).
-    const session = !withSegments ? null : this.sessionOf(meetingId, selected?.recordingId ?? null);
-    const order = new Map(this.agenda(meetingId).map((p, i) => [p.id, i]));
-    const fromSession =
-      selected && session?.capture
-        ? sessionMarks(session.entries, session.capture, {
-            agendaIds: [...order.keys()],
-            endMs: selected.segments.reduce((m, x) => Math.max(m, x.endMs), 0),
-            manual: new Set(manual.map((m) => m.agendaId)),
-            manualMs: new Set(manual.map((m) => m.startMs)),
-            refused: new Set(session.refused),
-          }).map((m) => ({ agendaId: m.agendaId, startMs: m.startMs, origin: 'session' as const }))
-        : [];
-    const marks = [...manual, ...fromSession].sort((a, b) => a.startMs - b.startMs || (order.get(a.agendaId) ?? 0) - (order.get(b.agendaId) ?? 0));
-    const effective = effectiveMinutesMode({ chosen, defaultMode, hasTranscript: selected !== null });
-    const source: SpokenSource | null = selected
-      ? {
-          recordingId: selected.recordingId,
-          transcriptId: selected.transcriptId,
-          version: selected.version,
-          textSha256: selected.textSha256,
-          // Mandat D-288, rd-4g : un compte rendu préparé depuis une transcription partielle le dit, à la fin du texte reçu.
-          segments: partialSource(selected),
-          marks: marks.map((m) => ({ agendaId: m.agendaId, startMs: m.startMs })),
-          // Mandat D-288, r2-seance (RD-4f) : intervalles de la capture, seulement s'il y en a.
-          ...(session?.capture?.gaps?.length ? { gaps: session.capture.gaps } : {}),
-        }
-      : null;
-    return { chosen, defaultMode, effective, transcripts, selected, marks, source, session };
+    const session = withSegments ? this.sessionOf(meetingId, t.recordingId) : null;
+    const fromSession = session?.capture
+      ? sessionMarks(session.entries, session.capture, {
+          agendaIds: [...order.keys()],
+          endMs: t.segments.reduce((m, x) => Math.max(m, x.endMs), 0),
+          manual: new Set(manual.map((m) => m.agendaId)),
+          manualMs: new Set(manual.map((m) => m.startMs)),
+          refused: new Set(session.refused),
+        }).map((m) => ({ agendaId: m.agendaId, startMs: m.startMs, origin: 'session' as const }))
+      : [];
+    const marks: { agendaId: string; startMs: number; origin?: 'session' }[] = [...manual, ...fromSession].sort((a, b) => a.startMs - b.startMs || (order.get(a.agendaId) ?? 0) - (order.get(b.agendaId) ?? 0));
+    const source: SpokenSource = {
+      recordingId: t.recordingId,
+      transcriptId: t.transcriptId,
+      version: t.version,
+      textSha256: t.textSha256,
+      // Mandat D-288, rd-4g : un compte rendu préparé depuis une transcription partielle le dit, à la fin du texte reçu.
+      segments: partialSource(t),
+      marks: marks.map((m) => ({ agendaId: m.agendaId, startMs: m.startMs })),
+      // Mandat D-288, r2-seance (RD-4f) : intervalles de la capture, seulement s'il y en a.
+      ...(session?.capture?.gaps?.length ? { gaps: session.capture.gaps } : {}),
+    };
+    return { marks, source, session };
   }
 
   /* ------------------------------------------------------------ Journal de séance (mandat D-288, r2-seance) */
