@@ -1,5 +1,5 @@
 /** Temps libre du jour (D-1100) : réunions, ce qui reste de la journée, et la durée de cette journée, au choix de la personne. */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { workHours } from '../../../core/domain/day-hours';
 import type { DayLoad } from '../../../core/domain/day-load';
 import { clockText, minutesText, readMinutes } from '../../../core/domain/quick-add';
@@ -7,6 +7,7 @@ import { dayDocument, DAY_SCOPE, type DayPrefs } from '../../../core/ui/layout';
 import { toApiError } from '../../api/client';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
+import { requestReminderSettings } from '../../shell/menu/reminders-request';
 import { usePrefs, type Preferences } from '../../shell/menu/usePreferences';
 
 /** « 2 h de réunion · 1 h 30 libres ». */
@@ -58,12 +59,14 @@ export function DayLengthDialog({ day, onClose }: { day: DayPrefs; onClose: () =
     setChosen(true);
     setHours({ ...shown, ...next });
   };
-  const save = async () => {
+  const typed = useRef(false);
+  const save = async (then?: () => void) => {
     if (!valid || !prefs?.canSave || busy) return;
     setBusy(true);
     try {
       await saveDay(prefs, { ...prefs.day, minutes, hours: chosen ? hours : undefined });
       onClose();
+      then?.();
     } catch (e) {
       setError(toApiError(e));
       setBusy(false);
@@ -83,6 +86,7 @@ export function DayLengthDialog({ day, onClose }: { day: DayPrefs; onClose: () =
       }
     >
       <form
+        onChange={() => (typed.current = true)}
         onSubmit={(e) => {
           e.preventDefault();
           void save();
@@ -101,7 +105,21 @@ export function DayLengthDialog({ day, onClose }: { day: DayPrefs; onClose: () =
             <input id="day-to" type="time" value={shown.to} onChange={(e) => change({ to: e.target.value })} />
           </FormField>
         </div>
-        <p className="muted small">Le début et la fin servent à l’affichage « Heures ».</p>
+        <p className="muted small">
+          Le début et la fin servent à l’affichage « Heures ». Pour être prévenu à l’heure d’une tâche :{' '}
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => {
+              // Ce qui vient d'être changé ici est enregistré d'abord, jamais perdu en silence.
+              if (typed.current && prefs?.canSave) return void save(requestReminderSettings);
+              onClose();
+              requestReminderSettings();
+            }}
+          >
+            Régler les rappels
+          </button>
+        </p>
         {prefs?.cannotSaveReason && <p role="status">{prefs.cannotSaveReason}</p>}
         <button type="submit" hidden />
       </form>

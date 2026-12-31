@@ -9,16 +9,27 @@ type Place = { day: string | null; start: string | null; minutes: number | null 
 const base = new Map<string, Place>();
 let slow = Promise.resolve();
 let broken = false;
-vi.mock('../../src/renderer/api/client', async (original) => ({
-  ...(await original<typeof import('../../src/renderer/api/client')>()),
-  call: async (_method: string, { id, kind: _kind, from: _from, ...now }: Place & { id: string; kind: string; from: Place }) => {
+vi.mock('../../src/renderer/api/client', async (original) => {
+  const call = async (_method: string, { id, kind: _kind, from: _from, ...now }: Place & { id: string; kind: string; from: Place }) => {
     await slow;
     if (broken) throw new Error('refusé');
     const was = base.get(id)!;
     base.set(id, now);
     return { was, now };
-  },
-}));
+  };
+  /** Un lot : refusé, il ne laisse rien. */
+  const withBatch = async (fn: (c: typeof call) => Promise<unknown>) => {
+    const before = [...base];
+    try {
+      return await fn(call);
+    } catch (e) {
+      base.clear();
+      for (const [id, p] of before) base.set(id, p);
+      throw e;
+    }
+  };
+  return { ...(await original<typeof import('../../src/renderer/api/client')>()), call, withBatch };
+});
 vi.stubGlobal('window', globalThis);
 const { lastGestures } = await import('../../src/renderer/components/undo/last-gestures');
 const said: string[] = [];
@@ -48,7 +59,7 @@ function open() {
   };
   const screen = playScreen(Screen, {}, []);
   screen.render();
-  return { place: (l: DayLine, start: string, soon = false) => (placing.place(l, { start, minutes: 30 }, soon), screen.render()) };
+  return { placeAll: (moves: { line: DayLine; start: string }[], left = '') => (placing.placeAll(moves, left), screen.render()), shown: (l: DayLine) => placing.shown(l).start, place: (l: DayLine, start: string, soon = false) => (placing.place(l, { start, minutes: 30 }, soon), screen.render()) };
 }
 const starts = () => [...base].map(([id, p]) => `${id} ${p.start}`);
 
@@ -109,5 +120,31 @@ describe('D-1391 : Ctrl + Z après une flèche', () => {
     lastGestures.last();
     await wait();
     expect(starts()).toEqual(['A 10:15', 'B 14:00']);
+  });
+
+  it('« Placer mes tâches » : un seul geste, une seule annulation ; une ligne restée d’hier passe à aujourd’hui (D-1565)', async () => {
+    const [c, d]: DayLine[] = [{ ...line('C', ''), start: null }, { ...line('D', ''), start: null, day: '2026-12-29' }];
+    for (const l of [c!, d!]) base.set(l.id, { day: l.day, start: null, minutes: 30 });
+    const { placeAll, shown } = open();
+    placeAll([{ line: c!, start: '09:00' }, { line: d!, start: '09:30' }], '1 tâche ne tient pas et reste sans heure.');
+    expect([shown(c!), shown(d!)]).toEqual(['09:00', '09:30']);
+    await wait();
+    expect([base.get('C'), base.get('D')]).toEqual([{ day: DAY, start: '09:00', minutes: 30 }, { day: DAY, start: '09:30', minutes: 30 }]);
+    expect(said).toEqual(['2 tâches placées dans votre journée. 1 tâche ne tient pas et reste sans heure.']);
+    lastGestures.last();
+    await wait();
+    expect([base.get('C'), base.get('D')]).toEqual([{ day: DAY, start: null, minutes: 30 }, { day: '2026-12-29', start: null, minutes: 30 }]);
+    expect(said.at(-1)).toBe('C’est annulé : 2 tâches n’ont plus d’heure.');
+  });
+
+  it('« Placer mes tâches » refusé : rien n’est écrit, et l’écran rend les lignes', async () => {
+    const c = { ...line('C', ''), start: null };
+    base.set('C', { day: DAY, start: null, minutes: 30 });
+    const { placeAll } = open();
+    broken = true;
+    placeAll([{ line: c, start: '09:00' }]);
+    await wait();
+    expect(base.get('C')!.start).toBeNull();
+    expect(said).toEqual(['Vos tâches n’ont pas été placées']);
   });
 });

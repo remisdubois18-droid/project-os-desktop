@@ -13,6 +13,7 @@ import type { Reminders } from '../../../core/reminders/compute';
 import { call, onAppEvent, toApiError, type ApiError } from '../../api/client';
 import { MenuIcon } from '../../components/icons';
 import { useMovedRunsheets, useStepNotices } from './runsheet-notices';
+import { startTaskHours, TaskHourNotices } from './task-hours';
 import { stepHour, stepMeta, stepRoute, useRunsheetSteps } from '../../components/runsheet-steps';
 import type { UpcomingStep } from '../../../core/runsheets/upcoming';
 import { MeetingTime } from '../../components/MeetingTime';
@@ -31,6 +32,7 @@ import {
   SETTINGS_NOTE,
   BACKGROUND_LABEL,
   BACKGROUND_NOTE,
+  TASK_HOURS_LABEL,
   WORKDAYS_NOTE,
   SETTINGS_UNAVAILABLE,
   STATION_NOTE,
@@ -73,10 +75,12 @@ export interface SettingsView {
   hour: number;
   /** Arrière-plan : zone de notification et démarrage avec Windows (EP-14). */
   background: boolean;
+  /** Prévenir à l'heure des tâches du plan (D-1566). */
+  taskHours: boolean;
 }
 
-const UNAVAILABLE: SettingsView = { available: false, enabled: true, frequency: 'daily', hour: REMINDER_HOUR_DEFAULT, background: false };
-const viewOf = (s: ReminderSettings): SettingsView => ({ available: true, enabled: s.enabled, frequency: s.frequency, hour: s.hour, background: s.background });
+const UNAVAILABLE: SettingsView = { available: false, enabled: true, frequency: 'daily', hour: REMINDER_HOUR_DEFAULT, background: false, taskHours: false };
+const viewOf = (s: ReminderSettings): SettingsView => ({ available: true, enabled: s.enabled, frequency: s.frequency, hour: s.hour, background: s.background, taskHours: s.taskHours });
 /** Heures proposées pour le rappel quotidien. */
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 
@@ -331,6 +335,10 @@ export function ReminderPanel({
           <input type="checkbox" checked={settings.background} disabled={off} onChange={(e) => onSettings({ background: e.target.checked })} />
           {BACKGROUND_LABEL}
         </label>
+        <label className="reminders-choice">
+          <input type="checkbox" checked={settings.taskHours} disabled={off} onChange={(e) => onSettings({ taskHours: e.target.checked })} />
+          {TASK_HOURS_LABEL}
+        </label>
         {off && <p className="muted small reminders-note">{SETTINGS_UNAVAILABLE}</p>}
         <p className="muted small reminders-note">{settings.background && !off ? BACKGROUND_NOTE : SETTINGS_NOTE}</p>
         {/* Jours non lus : la phrase des lectures manquantes dit « jours du calendrier » ; jamais les deux phrases à la fois (D-163). */}
@@ -541,6 +549,7 @@ export function ReminderCenter() {
   const change = (patch: Partial<ReminderSettings>) => {
     setSettingsError(null);
     const mine = ++settingsTurn.current;
+    if (patch.taskHours) startTaskHours();
     setSettings((prev) => ({ ...prev, ...patch }));
     call('shell.setReminderSettings', patch).then(
       (s) => ifLast(settingsTurn, mine, () => setSettings(viewOf(s))),
@@ -597,6 +606,8 @@ export function ReminderCenter() {
   const steps = useRunsheetSteps(2);
   useStepNotices(steps, (route) => navigate(route));
   useMovedRunsheets((route) => navigate(route));
+  /** Réunions d'un jour : elles gardent leurs heures, même rangées dans le plan. */
+  const meetingsOf = (day: string) => new Set(view.reminders.groups.filter((g) => g.key === 'meetings').flatMap((g) => g.lines.flatMap((l) => (l.date === day && l.itemId) || [])));
   const total = totalKnown([{ data: data ?? undefined, failed: error !== null }, personal.read]) ? buttonTotal(view.reminders, personal.due.length, view.visas.length, steps.mine.length, clashCount, changeCount, supplierCount) : null;
   // Le panneau et sa phrase attendent le même moment que le nombre.
   const shown = total === null ? null : data;
@@ -619,6 +630,7 @@ export function ReminderCenter() {
         }
       }}
     >
+      {settings.taskHours && (data || error) && <TaskHourNotices meetings={meetingsOf} onOpen={(route) => navigate(route)} />}
       <button
         type="button"
         ref={button}

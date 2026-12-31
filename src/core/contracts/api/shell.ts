@@ -53,6 +53,8 @@ export interface ReminderSettings {
    * continuent) et l'application démarre, fenêtre cachée, à l'ouverture de la session Windows. Faux : fermer la fenêtre quitte.
    */
   background: boolean;
+  /** Prévenir à l'heure d'une tâche du plan du jour (D-1566) : éteint au départ. */
+  taskHours: boolean;
 }
 
 /** Avances proposées pour « Me prévenir » des cartes du tableau (TL1B) : liste fermée, aucune valeur hostile ne passe. */
@@ -207,6 +209,7 @@ export const shellParams = {
     frequency: z.enum(REMINDER_FREQUENCIES).optional(),
     hour: z.number().int().min(0).max(23).optional(),
     background: z.boolean().optional(),
+    taskHours: z.boolean().optional(),
   }),
   /** Réglages des rappels des cartes du tableau de ce poste (TL1B) : la notification, activée ou coupée, et l'avance « Me prévenir ». Jamais synchronisés. */
   'shell.getBoardReminderSettings': noParams,
@@ -236,10 +239,14 @@ export const shellParams = {
   'shell.notifyForYou': z.strictObject({ count: z.number().int().min(1).max(REMINDER_COUNT_MAX) }),
   /** Étapes de déroulé de la personne sur le point de commencer (D-832) : leur nombre seulement. Même interrupteur. */
   'shell.notifySteps': z.strictObject({ count: z.number().int().min(1).max(REMINDER_COUNT_MAX) }),
+  /** Tâches du plan dont l'heure est venue (D-1566) : leur nombre seulement. Même interrupteur. */
+  'shell.notifyTasks': z.strictObject({ count: z.number().int().min(1).max(REMINDER_COUNT_MAX) }),
   /** Heure du prochain rappel posé, sans rien d'autre : gardée en mémoire du poste pour inviter à ouvrir l'Espace de travail s'il est verrouillé à cette heure. */
   'shell.expectPersonal': z.strictObject({ at: z.iso.datetime().nullable() }),
   /** De même pour la prochaine étape de déroulé à annoncer (D-832). */
   'shell.expectStep': z.strictObject({ at: z.iso.datetime().nullable() }),
+  /** De même pour la prochaine tâche du plan qui a une heure (D-1566). */
+  'shell.expectTask': z.strictObject({ at: z.iso.datetime().nullable() }),
   /**
    * Ouvre le lien d'une description dans le navigateur ou la messagerie du poste (EDITEUR, EDITEUR-D1, CH-129). Le processus
    * principal rejuge l'adresse par la règle du noyau (`core/domain/rich-text-links.ts` : `https:`, `http:`, `mailto:` seulement),
@@ -319,6 +326,8 @@ export interface ShellResults {
   'shell.notifySteps': { shown: boolean; reason?: DesktopReminderSkip };
   'shell.expectPersonal': { at: string | null };
   'shell.expectStep': { at: string | null };
+  'shell.notifyTasks': { shown: boolean; reason?: DesktopReminderSkip };
+  'shell.expectTask': { at: string | null };
   /** `opened` faux : la personne a répondu « Ne pas ouvrir », ou une confirmation était déjà ouverte. */
   'shell.openExternal': { opened: boolean };
   'shell.getUpdateState': UpdateState;

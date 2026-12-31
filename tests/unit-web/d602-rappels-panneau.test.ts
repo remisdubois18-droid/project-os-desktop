@@ -112,7 +112,7 @@ describe('nombre du bouton « Rappels »', () => {
 
 it('rappels de la personne non lus : le panneau ne dit pas « Rien à signaler »', () => {
   const html = (personalUnread: boolean) =>
-    renderToStaticMarkup(createElement(ReminderPanel, { reminders: reminders([]), today: '2026-12-24', settings: { available: true, enabled: true, frequency: 'daily' as const, hour: 9, background: false }, skipped: { failed: 0, phases: 0 }, onOpen: () => undefined, onSettings: () => undefined, settingsError: null, personalUnread }));
+    renderToStaticMarkup(createElement(ReminderPanel, { reminders: reminders([]), today: '2026-12-24', settings: { available: true, enabled: true, frequency: 'daily' as const, hour: 9, background: false, taskHours: false }, skipped: { failed: 0, phases: 0 }, onOpen: () => undefined, onSettings: () => undefined, settingsError: null, personalUnread }));
   expect(html(true)).not.toContain('Rien à signaler');
   expect(html(false)).toContain('Rien à signaler');
 });
@@ -122,7 +122,7 @@ describe('une ligne dit le nom du projet une seule fois', () => {
   const panel = (code?: string) =>
     renderToStaticMarkup(
       createElement(ReminderPanel, {
-        reminders: reminders([line(code ? { projectCode: code } : {})]), today: '2026-12-24', settings: { available: true, enabled: true, frequency: 'daily' as const, hour: 9, background: false }, skipped: { failed: 0, phases: 0 },
+        reminders: reminders([line(code ? { projectCode: code } : {})]), today: '2026-12-24', settings: { available: true, enabled: true, frequency: 'daily' as const, hour: 9, background: false, taskHours: false }, skipped: { failed: 0, phases: 0 },
         onOpen: () => undefined, onSettings: () => undefined, settingsError: null,
         board: { groups: [{ key: 'overdue', lines: [line()] }, { key: 'soon', lines: [] }], counts: { overdue: 1, soon: 0 }, total: 1, skippedDone: 0 },
         cases: computeCaseReminders([{ id: 'p1', name: 'Refonte', cards: [{ id: 'c1', ref: 'C-1', title: 'Payer', dues: ['2026-11-01'] }] }], '2026-12-24'),
