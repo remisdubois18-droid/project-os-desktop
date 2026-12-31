@@ -156,6 +156,8 @@ const DECLARED_EXCEPTIONS = [
   // Relecture des réunions (reunions-15) : une série « chaque jour de travail » compte ses dates avec le calendrier que le serveur lit lui-même
   // par le lecteur unique, comme les rythmes et les échéances ci-dessus ; jamais celui de l'écran.
   { from: 'backend/modules/meetings/service-series.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendarOf'] },
+  // D-1433 : la fiche du registre dit si des absences sont gardées, sans en lire une.
+  { from: 'backend/modules/retention/register.ts', to: 'backend/modules/workcal/read.ts', names: ['hasAbsence'] },
   // SM-35 (D-211, ADR-0030) : la signature facultative du fichier de méthode se sert de la clé du poste, de la signature et du jugement du
   // signataire du fichier de projet (F1B), sans les recopier : jamais un second mécanisme. Passage demandé à ORCH (P-6) ; le registre et
   // CTRL-5 sont archivés depuis le 2026-12-15 (US-023) : l'exception reste parce qu'elle est empruntée (contrôlé ci-dessous).

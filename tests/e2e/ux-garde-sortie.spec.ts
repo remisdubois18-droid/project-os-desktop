@@ -110,6 +110,9 @@ test('saisie non enregistrée : dialogue de sortie dans les formulaires du proje
   const secondTab = entrees.nth(1);
   await expect(firstTab).toHaveAttribute('aria-current', 'page');
   await firstTab.focus();
+  // L'étoile de la rubrique ouverte est entre les deux (D-1417).
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Rubrique favorite' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(secondTab).toBeFocused();
   await expect(firstTab).toHaveAttribute('aria-current', 'page');

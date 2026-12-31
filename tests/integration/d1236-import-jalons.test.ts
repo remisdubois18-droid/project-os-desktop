@@ -5,6 +5,7 @@
  * - sans type choisi, les jalons restent des tâches d'un jour, et l'aperçu le dit ;
  * - une tâche désactivée n'est pas importée d'office, et peut l'être ; une tâche d'un midi à un midi est annoncée.
  */
+import { halvesOf } from '../../src/core/domain/day-halves';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -151,17 +152,18 @@ describe('ce que Project OS ne compte pas comme Microsoft Project', () => {
     expect((await preview(path, KEEP)).rows[1]!.warnings).toEqual([expect.not.stringContaining('Annulez cet élément')]);
   });
 
-  it('deux jours d’un midi à un midi : trois journées, dit ligne par ligne', async () => {
+  it('deux jours d’un midi à un midi : comptés en demi-journées, plus rien à signaler (D-1368)', async () => {
     const path = planning([
       { uid: 1, name: 'Peindre', start: '2027-03-01T13:00:00', finish: '2027-03-03T12:00:00', hours: 16 },
       { uid: 2, name: 'Sécher', start: '2027-03-03T13:00:00', finish: '2027-03-04T17:00:00', hours: 12, after: 1 },
       { uid: 3, name: 'Poser', start: '2027-03-05T08:00:00', finish: '2027-03-08T17:00:00', hours: 16, after: 2 },
     ]);
     const p = await preview(path, KEEP);
-    expect(p.rows.map((r) => r.warnings)).toEqual([
-      ['Dure 2 jours dans le fichier, du 01/03/2027 à 13 h au 03/03/2027 à 12 h. Project OS compte des jours entiers : elle en occupe 3.'],
-      [expect.stringContaining('le jour où finit « Peindre »')],
-      [],
-    ]);
+    expect(p.rows.map((r) => r.warnings)).toEqual([[], [], []]);
+    await run(path, KEEP);
+    const items = await itemsByTitle();
+    expect(halvesOf(items.get('Peindre')!)).toEqual({ start: true, end: true });
+    expect(halvesOf(items.get('Sécher')!)).toEqual({ start: true, end: false });
+    expect(halvesOf(items.get('Poser')!)).toBeUndefined();
   });
 });

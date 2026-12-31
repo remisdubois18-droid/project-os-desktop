@@ -23,7 +23,7 @@ import { worstCaseSvgWhiteboard } from '../fixtures/tableau-blanc/models';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
-import { exporterSchema, menuExporter } from './helpers/schemas';
+import { exporterSchema, pdfSurUnePageA4, menuExporter } from './helpers/schemas';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -274,6 +274,7 @@ test('exports d’un tableau blanc : SVG, PNG et PDF relus, .vsdx refusé, grand
   await saveDialogTo(app, worstPdfPath);
   const t3 = Date.now();
   await exporterSchema(page, 'pdf');
+  await pdfSurUnePageA4(page);
   await expect(page.getByRole('alert').filter({ hasText: 'Impression impossible : le document dépasse 20 Mio. Réduisez le contenu, puis recommencez.' })).toBeVisible({ timeout: 120_000 });
   const pdfMs = Date.now() - t3;
   expect(existsSync(worstPdfPath)).toBe(false);

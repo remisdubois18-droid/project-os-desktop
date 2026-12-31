@@ -420,7 +420,7 @@ export function endPassed(start: string | null, end: string | null, asOf: string
 }
 
 /** D-1365 : ce que l'avancement noté retire de la charge, dit par la charge du projet et par la charge partagée. */
-export const WORKLOAD_PROGRESS_TEXT = 'Le « % achevé » retire la part déjà faite : 10 jours faits à 80 % comptent pour 2, sauf si le reste a été réestimé dans la rubrique « Temps ».';
+export const WORKLOAD_PROGRESS_TEXT = 'Le « % achevé » retire la part déjà faite : 10 jours faits à 80 % comptent pour 2, sauf reste réestimé dans la rubrique « Temps ».';
 
 export type WorkloadRemainingParam = { asOf: string; byItem: ReadonlyMap<string, number> } | null | undefined;
 
