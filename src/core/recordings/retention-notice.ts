@@ -23,21 +23,30 @@ export interface NoticeItem {
 
 const dayOf = (iso: string): string => toIsoDate(new Date(iso));
 const later = (a: string, b: string): string => (a > b ? a : b);
-/** Jour de l'annonce, si elle compte encore. */
-const shownOn = (id: string, shown: ShownNotices, today: string): string | null => (Object.hasOwn(shown, id) && shown[id]! <= today ? shown[id]! : null);
+/**
+ * Jour de l'annonce, si elle compte encore. L'échéance a reculé plus loin que ce qu'une annonce réunit (durée allongée, compte rendu publié
+ * depuis) : ce n'est plus cet effacement-là qui a été annoncé, il le sera de nouveau.
+ */
+const shownOn = (item: NoticeItem, shown: ShownNotices, today: string): string | null => {
+  const day = Object.hasOwn(shown, item.id) ? shown[item.id]! : null;
+  return day !== null && day <= today && dayOf(item.dueAt) <= addDays(day, AHEAD_DAYS) ? day : null;
+};
 
 /** Premier jour où l'élément peut partir, annoncé ce jour-là s'il ne l'est pas encore. */
-export const eraseDay = (item: NoticeItem, shown: ShownNotices, today: string): string => later(dayOf(item.dueAt), addDays(shownOn(item.id, shown, today) ?? today, RECORDING_NOTICE_DAYS));
+export const eraseDay = (item: NoticeItem, shown: ShownNotices, today: string): string => later(dayOf(item.dueAt), addDays(shownOn(item, shown, today) ?? today, RECORDING_NOTICE_DAYS));
 
-/** Annoncé depuis assez longtemps pour partir aujourd'hui (sa durée est jugée à part). */
-export const noticeServed = (id: string, shown: ShownNotices, today: string): boolean => {
-  const day = shownOn(id, shown, today);
-  return day !== null && addDays(day, RECORDING_NOTICE_DAYS) <= today;
+/**
+ * Annoncé depuis assez longtemps pour partir à cette ouverture (sa durée est jugée à part). `before` : jour de l'ouverture précédente, un autre
+ * jour. Le délai doit déjà être presque passé ce jour-là : une date en retard, corrigée entre deux ouvertures, ne le fait pas disparaître.
+ */
+export const noticeServed = (item: NoticeItem, shown: ShownNotices, today: string, before: string | null): boolean => {
+  const day = shownOn(item, shown, today);
+  return day !== null && before !== null && before < today && addDays(day, RECORDING_NOTICE_DAYS - 1) <= before;
 };
 
 /** Ce que l'annonce du jour réunit : rien tant qu'aucun élément nouveau ne part dans la semaine. */
 export function toAnnounce<T extends NoticeItem>(items: readonly T[], shown: ShownNotices, today: string): T[] {
-  const fresh = items.filter((i) => shownOn(i.id, shown, today) === null);
+  const fresh = items.filter((i) => shownOn(i, shown, today) === null);
   const soon = addDays(today, RECORDING_NOTICE_DAYS);
   return fresh.some((i) => dayOf(i.dueAt) <= soon) ? fresh.filter((i) => dayOf(i.dueAt) <= addDays(today, AHEAD_DAYS)) : [];
 }
@@ -46,11 +55,30 @@ export function toAnnounce<T extends NoticeItem>(items: readonly T[], shown: Sho
 export const noticeCount = (n: Pick<RetentionNoticeToShow, 'sounds' | 'transcripts'>): string =>
   [...(n.sounds > 0 ? [plural(n.sounds, 'son', 'sons')] : []), ...(n.transcripts > 0 ? [plural(n.transcripts, 'transcription', 'transcriptions')] : [])].join(' et ');
 
+/** Quand : une date, ou la première et la dernière. */
+export const noticeDates = (n: Pick<RetentionNoticeToShow, 'eraseOn' | 'lastOn'>): string =>
+  n.lastOn === n.eraseOn ? `à partir du ${formatDateFr(n.eraseOn)}` : `le premier à partir du ${formatDateFr(n.eraseOn)}, le dernier à partir du ${formatDateFr(n.lastOn)}`;
+
 /** Phrase du bandeau. La date de l'ordinateur est nommée : c'est elle qui peut être fausse. */
 export const recordingNoticeSentence = (n: RetentionNoticeToShow): string =>
-  `À partir du ${formatDateFr(n.eraseOn)}, Project OS effacera ${noticeCount(n)} (${plural(n.meetings, 'réunion', 'réunions')}), selon la durée de conservation que vous avez choisie. Pour les garder, changez cette durée ou gelez le projet. Si cette date vous étonne, vérifiez celle de cet ordinateur.`;
+  `Project OS effacera ${noticeCount(n)} (${plural(n.meetings, 'réunion', 'réunions')}), ${noticeDates(n)}, selon la durée de conservation que vous avez choisie. Pour les garder, changez cette durée ou gelez le projet. Si cette date vous étonne, vérifiez celle de cet ordinateur.`;
 
-/** Annonces encore utiles : élément toujours là, date qui n'est pas dans le futur. */
+/** Annonces encore utiles : élément toujours là, date qui n'est pas dans le futur, échéance qui n'a pas reculé. */
 export function keptNotices(items: readonly NoticeItem[], shown: ShownNotices, today: string): ShownNotices {
-  return Object.fromEntries(items.flatMap((i) => (shownOn(i.id, shown, today) === null ? [] : [[i.id, shown[i.id]!]])));
+  return Object.fromEntries(
+    items.flatMap((i) => {
+      const day = shownOn(i, shown, today);
+      return day === null ? [] : [[i.id, day]];
+    }),
+  );
+}
+
+/**
+ * Port du module `recordings` pour le gel d'un projet (D-1440) : dégelé, tout ce qui dépasse sa durée est annoncé de nouveau, avec un délai
+ * entier. Service interne de la session, hors de l'API ; à appeler dans la transaction du dégel.
+ */
+export const RECORDING_NOTICES_PORT = 'recordings.notices';
+
+export interface RecordingNotices {
+  restart(): void;
 }

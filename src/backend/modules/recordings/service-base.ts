@@ -1,14 +1,14 @@
 /**
  * Enregistrements — socle du service : réglages, avis, conservation, consentement, résumés des enregistrements et des transcriptions (US-053).
  */
-import { formatDateFr, localDay } from '../../../core/domain/dates';
+import { localDay } from '../../../core/domain/dates';
 import { RECORDING_AUDIO_TYPES, type CaptureAudioSource, RECORDING_MAX_BYTES, type RecordingConsent, type RecordingConsentState, type RecordingNotice, type RecordingSettings, type RecordingSummary, type RetentionDue, type RetentionKind, type RetentionNoticeToShow, type RetentionPreview, type RetentionRule, type RetentionRun, type RetentionSetup, type RetentionStart, type TranscriptDetail, type TranscriptSummary } from '../../../core/contracts/api/recordings';
 import { PosError } from '../../../core/contracts/errors';
 import { plural } from '../../../core/domain/text';
 import { newId } from '../../../core/domain/ids';
 import { TRANSCRIPTION_MAX_UPLOAD_BYTES } from '../../../core/providers/transcription';
 import { RECORDING_NOTES, RETENTION_DEFAULT_DAYS, RETENTION_DEFAULT_LABEL, RETENTION_LABELS, noticeDurationSentence, retentionCandidates, retentionChoicePending, retentionDueAt, retentionRuleProblems, retentionStartOf } from '../../../core/recordings/retention';
-import { eraseDay, keptNotices, noticeCount, noticeServed, toAnnounce, type NoticeItem } from '../../../core/recordings/retention-notice';
+import { eraseDay, keptNotices, noticeCount, noticeDates, noticeServed, toAnnounce, type NoticeItem, type ShownNotices } from '../../../core/recordings/retention-notice';
 import { parseGaps } from '../../../core/recordings/collection-gaps';
 import { RETENTION_HOLDS_PORT, type RetentionHolds } from '../../../core/retention/port';
 import type { MediaGate } from '../../app/media-gate';
@@ -17,11 +17,14 @@ import { checksumOf } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { audioPurgePending, retryAudioPurges } from './purge';
-import type { StationNotices } from './retention-notices';
+import type { StationNotice, StationNotices } from './retention-notices';
 import type { TranscriptionMeasure } from '../../../core/contracts/api/recordings';
 import { MEASURE_MAX_ROWS, appendMeasure, buildMeasure, type MeasureInput } from '../../../core/recordings/transcription-measure';
 import { NOTICE_FIELD_LABELS, noticePlaceholders } from '../../../core/recordings/notice-default';
 import { type Call, type CaptureRow, type ConsentRow, NO_SOUND_MESSAGE, RECORDING_CONSENT_ENTITY, RECORDING_RETENTION_ENTITY, REMOVED_BY_HAND, type RecordingRow, type SendStop, type StoredRule, type TranscriptRow, isTranscriptSource, textGoneBy } from './service-support';
+
+/** Réglage qui porte la marque des annonces d'effacement montrées sur ce poste (D-1441). */
+const NOTICE_MARK = 'retention.notices';
 
 /** Socle commun des couches du service des enregistrements (voir `service.ts`). */
 export abstract class RecordingServiceBase {
@@ -34,6 +37,9 @@ export abstract class RecordingServiceBase {
    * fin de la capture. Pas gardée en base (aucune migration) : le journal la dit au démarrage et à la conservation.
    */
   protected readonly sources = new Map<string, CaptureAudioSource>();
+
+  /** Ce que le dernier bandeau de cette session a annoncé (D-1441). */
+  private justShown: ReadonlySet<string> = new Set();
 
   /** Armement d'une capture : le son du poste suit la source choisie au démarrage. */
   protected armOptions(captureId: string): { systemAudio: boolean } {
@@ -296,18 +302,44 @@ export abstract class RecordingServiceBase {
     });
   }
 
-  retentionNotice(): RetentionNoticeToShow | null {
-    return this.notices ? this.noticeOf(toAnnounce(this.automaticItems(), this.notices.get(this.s.info), this.s.today())) : null;
+  /** Annonces qui comptent encore : celles de ce poste, pour cet espace et non pour une copie (même marque des deux côtés). */
+  private announced(): ShownNotices {
+    const entry = this.notices?.get(this.s.info);
+    return entry && entry.mark === this.setting<{ mark: string }>(NOTICE_MARK)?.value.mark ? entry.shown : {};
   }
 
-  private noticeOf(items: readonly (NoticeItem & { kind: RetentionKind; meetingId: string })[]): RetentionNoticeToShow | null {
-    if (items.length === 0) return null;
+  /** Nouvelle marque : le poste d'abord, puis l'espace. Un arrêt entre les deux vaut « copie » : tout est annoncé de nouveau, rien ne part. */
+  private noteNotices(entry: Omit<StationNotice, 'mark'>): void {
+    const mark = newId();
+    this.notices!.set(this.s.info, { mark, ...entry });
+    this.s.tx(() => this.putSetting(NOTICE_MARK, { mark }));
+  }
+
+  /** Projet dégelé (`RECORDING_NOTICES_PORT`) : aucune annonce d'avant ne compte plus. */
+  restartNotices(): void {
+    this.s.db.run('DELETE FROM recording_settings WHERE key = ?', NOTICE_MARK);
+  }
+
+  /** À annoncer ; sinon, ce qui vient de l'être et attend encore (`noted`), tel qu'il est maintenant : un gel ou une durée changée l'en retire. */
+  retentionNotice(): RetentionNoticeToShow | null {
+    if (!this.notices) return null;
     const today = this.s.today();
+    const items = this.automaticItems();
+    const shown = this.announced();
+    const kept = keptNotices(items, shown, today);
+    return this.noticeOf(toAnnounce(items, shown, today), {}, false) ?? this.noticeOf(items.filter((i) => this.justShown.has(i.id) && Object.hasOwn(kept, i.id)), kept, true);
+  }
+
+  private noticeOf(items: readonly (NoticeItem & { kind: RetentionKind; meetingId: string })[], shown: ShownNotices, noted: boolean): RetentionNoticeToShow | null {
+    if (items.length === 0) return null;
+    const days = items.map((i) => eraseDay(i, shown, this.s.today())).sort();
     return {
       sounds: items.filter((i) => i.kind === 'audio').length,
       transcripts: items.filter((i) => i.kind === 'transcript').length,
       meetings: new Set(items.map((i) => i.meetingId)).size,
-      eraseOn: items.map((i) => eraseDay(i, {}, today)).sort()[0]!,
+      eraseOn: days[0]!,
+      lastOn: days.at(-1)!,
+      noted,
     };
   }
 
@@ -316,12 +348,14 @@ export abstract class RecordingServiceBase {
     if (!this.notices || this.s.inBatch) return null;
     const today = this.s.today();
     const items = this.automaticItems();
-    const shown = this.notices.get(this.s.info);
+    const shown = this.announced();
     const fresh = toAnnounce(items, shown, today);
-    const notice = this.noticeOf(fresh);
+    const notice = this.noticeOf(fresh, {}, true);
     if (!notice) return null;
-    this.notices.set(this.s.info, { ...keptNotices(items, shown, today), ...Object.fromEntries(fresh.map((i) => [i.id, today])) });
-    this.s.tx(() => this.record(null, RECORDING_RETENTION_ENTITY, 'auto', 'auto_announced', `Effacement automatique annoncé à l’écran : ${noticeCount(notice)}, à partir du ${formatDateFr(notice.eraseOn)}`, { sounds: notice.sounds, transcripts: notice.transcripts }));
+    const { last, before } = this.notices.get(this.s.info) ?? { last: today, before: null };
+    this.noteNotices({ last, before, shown: { ...keptNotices(items, shown, today), ...Object.fromEntries(fresh.map((i) => [i.id, today])) } });
+    this.justShown = new Set(fresh.map((i) => i.id));
+    this.s.tx(() => this.record(null, RECORDING_RETENTION_ENTITY, 'auto', 'auto_announced', `Effacement automatique annoncé à l’écran : ${noticeCount(notice)}, ${noticeDates(notice)}`, { sounds: notice.sounds, transcripts: notice.transcripts }));
     return notice;
   }
 
@@ -363,23 +397,22 @@ export abstract class RecordingServiceBase {
    * annoncé à l'écran depuis assez longtemps (D-1441).
    */
   applyAutomaticRetention(): RetentionRun[] {
-    if (!this.notices) return [];
+    const kinds = (['audio', 'transcript'] as const).filter((kind) => this.rule(kind).auto && this.rule(kind).days !== null);
+    if (!this.notices || kinds.length === 0) return [];
     const today = this.s.today();
-    const known = this.notices.get(this.s.info);
-    const shown = keptNotices(this.automaticItems(), known, today);
-    const runs: RetentionRun[] = [];
-    for (const kind of ['audio', 'transcript'] as const) {
-      const rule = this.rule(kind);
-      if (!rule.auto || rule.days === null) continue;
+    const items = this.automaticItems();
+    const shown = keptNotices(items, this.announced(), today);
+    const passed = this.notices.get(this.s.info);
+    const before = !passed || passed.last > today ? null : passed.last === today ? passed.before : passed.last;
+    // Noté avant d'effacer : si le poste ou l'espace refuse l'écriture, rien ne part.
+    this.noteNotices({ last: today, before, shown });
+    const served = new Set(items.filter((i) => noticeServed(i, shown, today, before)).map((i) => i.id));
+    return kinds.flatMap((kind) => {
       const preview = this.previewRetention(kind);
-      const candidates = preview.candidates.filter((c) => noticeServed(c.id, shown, today));
-      if (!candidates.length) continue;
-      runs.push(this.performRetention(kind, { ...preview, candidates }, `Conservation automatique (activée par ${rule.auto.enabledBy} le ${localDay(rule.auto.enabledAt)})`, true));
-    }
-    // Annonces devenues inutiles (élément effacé, projet gelé, date corrigée) : oubliées, l'élément sera annoncé de nouveau s'il le faut.
-    const left = keptNotices(this.automaticItems(), known, today);
-    if (Object.keys(left).length !== Object.keys(known).length) this.notices.set(this.s.info, left);
-    return runs;
+      const candidates = preview.candidates.filter((c) => served.has(c.id));
+      const auto = preview.rule.auto!;
+      return candidates.length > 0 ? [this.performRetention(kind, { ...preview, candidates }, `Conservation automatique (activée par ${auto.enabledBy} le ${localDay(auto.enabledAt)})`, true)] : [];
+    });
   }
 
   retryAudioPurges(): void {

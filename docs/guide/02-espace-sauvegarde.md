@@ -882,7 +882,7 @@ Pour chaque projet qui a dépassé la durée, voici la suite :
 
 ### Garder ou effacer un projet précis
 
-Le tableau **Vos projets clos** donne la date de clôture de chaque projet et ce qui l’attend. Trois gestes sont possibles :
+Le tableau **Vos projets clos ou gelés** donne la date de clôture de chaque projet et ce qui l’attend. Trois gestes sont possibles :
 
 | Geste | Effet |
 |---|---|
@@ -895,10 +895,11 @@ Le tableau **Vos projets clos** donne la date de clôture de chaque projet et ce
 Un projet gelé ne peut pas être effacé, même à la main. Ses enregistrements et sa corbeille non plus. **Dégeler** lui applique de nouveau la durée, et
 les 30 jours d’annonce repartent.
 
-**Projet en cours :** cliquez sur **Geler un projet en cours…**, sous le tableau, et choisissez-le. Vous continuez à y travailler, mais plus rien ne s’y
-efface pour de bon.
+**Projet en cours :** cliquez sur **Geler un projet en cours…**, sous le tableau, et choisissez-le. Vous continuez à y travailler, mais ses
+sons et ses transcriptions ne s’effacent plus, et sa corbeille ne se vide plus.
 
 **Projet partagé avec votre équipe :** le gel ne vaut que sur votre ordinateur. Un responsable du projet peut encore l’effacer chez tout le monde.
+Une réunion que quelqu’un supprime, puis retire de la corbeille, part aussi de votre ordinateur, avec ses sons.
 Pour garder votre copie, faites d’abord arrêter le partage.
 
 ### Ce qui part et ce qui reste

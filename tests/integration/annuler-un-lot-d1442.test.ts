@@ -53,7 +53,7 @@ it('le travail ajouté est nommé ; l’annulation attend qu’il ait été lu, 
   expect(revertible).toEqual({
     ok: true,
     reasons: [],
-    added: ['2 commentaires', '1 pièce jointe', '1 ligne de liste à cocher', '1 lien', '1 avancement ou date imposée saisis', expect.stringMatching(/^3,5 \S+ de temps passé$/)],
+    added: ['2 commentaires', '1 pièce jointe', '1 ligne de liste à cocher', '1 lien', '1 tâche avec un avancement ou une date imposée', expect.stringMatching(/^3,5 \S+ de temps passé$/)],
     detached: 1,
   });
 
@@ -63,14 +63,39 @@ it('le travail ajouté est nommé ; l’annulation attend qu’il ait été lu, 
   await expect(app.call('imports.revert', { id, reason: 'Mauvais fichier', added: revertible.added })).rejects.toMatchObject({ code: 'CONFLICT' });
   expect(await item('Neuf 1')).toBeDefined();
 
-  const seen = (await lot(id)).revertible.added!;
-  expect(seen[0]).toBe('3 commentaires');
-  await app.call('imports.revert', { id, reason: 'Mauvais fichier', added: seen });
+  const seen = (await lot(id)).revertible;
+  expect(seen.added![0]).toBe('3 commentaires');
+  // Une sous-tâche ajoutée entre la lecture et le geste : elle resterait seule, il faut l'avoir lu aussi.
+  await expect(app.call('imports.revert', { id, reason: 'Mauvais fichier', added: seen.added })).rejects.toMatchObject({ code: 'CONFLICT' });
+  await app.call('imports.revert', { id, reason: 'Mauvais fichier', added: seen.added, detached: seen.detached });
   expect(await item('Neuf 1')).toBeUndefined();
   expect((await item('Sous-tâche')).title).toBe('Sous-tâche');
   const gone = app.requireSession().items.get(first.id);
   await app.call('items.restore', { id: first.id, rev: gone.rev });
   expect((await app.call('comment.list', { itemId: first.id })).comments).toHaveLength(2);
+});
+
+it('un élément déplacé, ou un avancement saisi puis vidé : rien n’est perdu, rien n’est dit', async () => {
+  const id = await importRows('Neuf 1', 'Neuf 2');
+  const [first, second] = [await item('Neuf 1'), await item('Neuf 2')];
+  await app.call('items.setProgress', { id: second.id, percentComplete: 40, actualStart: '2026-01-05', actualEnd: null });
+  expect((await lot(id)).revertible.added).toEqual(['1 tâche avec un avancement ou une date imposée']);
+  await app.call('items.setProgress', { id: second.id, percentComplete: 0, actualStart: null, actualEnd: null });
+  await app.call('items.setParent', { id: second.id, parentId: first.id });
+  await app.call('items.setParent', { id: second.id, parentId: null });
+  expect((await lot(id)).revertible).toEqual({ ok: true, reasons: [] });
+});
+
+it('une réunion importée : son, transcription, pièce et compte rendu ajoutés depuis sont nommés', async () => {
+  const id = await importRows('Comité importé');
+  const { id: meetingId } = await item('Comité importé');
+  const at = '2026-01-06T09:00:00.000Z';
+  const { db } = app.currentSession!;
+  db.run("INSERT INTO recording_consents (id, project_id, meeting_id, kind, decision, participants_informed, data_sent, at, by_name) VALUES ('ac', ?, ?, 'recording', 'granted', 1, '[]', ?, 'Marie Martin')", projectId, meetingId, at);
+  for (const [rec, gone] of [['r1', null], ['r2', at]]) db.run("INSERT INTO recordings (id, project_id, meeting_id, file_name, mime_type, size, sha256, file_path, consent_id, created_at, created_by, audio_deleted_at) VALUES (?, ?, ?, 'son.wav', 'audio/wav', 1, 'x', ?, 'ac', ?, 'Marie Martin', ?)", rec, projectId, meetingId, `files/recordings/${rec}.wav`, at, gone);
+  db.run("INSERT INTO meeting_minutes (id, meeting_id, version, meeting_type, sections, published_at, published_by, checksum) VALUES ('cr', ?, 1, 'autre', '[]', ?, 'Marie Martin', 'x')", meetingId, at);
+  db.run("INSERT INTO meeting_attachments (id, meeting_id, file_name, relative_path, size, sha256, added_at, added_by) VALUES ('pj', ?, 'a.pdf', 'files/meetings/a.pdf', 1, 'x', ?, 'Marie Martin')", meetingId, at);
+  expect((await lot(id)).revertible.added).toEqual(['1 pièce jointe', '1 son', '1 compte rendu']);
 });
 
 it('un élément mis à jour garde ce qu’on y a ajouté : rien à dire', async () => {

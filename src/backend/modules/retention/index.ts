@@ -84,6 +84,7 @@ export const retentionModule: BackendModule = {
   id: 'retention',
   migrations: retentionMigrations,
   createHandlers: createRetentionHandlers,
+  onRestored: (settingsDir, space) => new StationMarks(settingsDir).set(space.id, space.directory, null),
   onSessionOpen(session) {
     session.service<RetentionHolds>(RETENTION_HOLDS_PORT, (s) => ({ reason: (id) => s.db.get<{ reason: string }>('SELECT reason FROM retention_holds WHERE project_id = ?', id)?.reason ?? null }));
   },

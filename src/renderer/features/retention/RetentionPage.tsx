@@ -131,6 +131,8 @@ function HoldDialog({ project, held, onClose, onDone }: { project: RetentionProj
   const active = useQuery(() => (project ? Promise.resolve([]) : call('projects.list', { status: ['active'] })), [project]);
   const choices = (active.data ?? []).filter((p) => !held.includes(p.id));
   const target = project ?? choices.find((p) => p.id === chosen) ?? null;
+  const team = useQuery(() => (chosen ? call('team.project', { projectId: chosen }) : Promise.resolve(null)), [chosen]).data;
+  const shared = project ? project.block === 'shared' : team?.projectId === chosen && team.shared;
   const [error, setError] = useState<ApiError | null>(null);
   return (
     <Modal
@@ -155,7 +157,7 @@ function HoldDialog({ project, held, onClose, onDone }: { project: RetentionProj
       }
     >
       <p>
-        {project ? 'Un projet gelé n’est ni annoncé ni effacé. Ses sons, ses transcriptions et sa corbeille non plus.' : 'Vous continuez à travailler dans ce projet, mais plus rien ne s’y efface pour de bon : ni un son, ni une transcription, ni la corbeille.'} Cela dure
+        {project ? 'Un projet gelé n’est ni annoncé ni effacé. Ses sons, ses transcriptions et sa corbeille non plus.' : 'Vous continuez à travailler dans ce projet, mais ses sons et ses transcriptions ne s’effacent plus, et sa corbeille ne se vide plus.'} Cela dure
         tant que vous ne le dégelez pas. Par exemple : un contentieux, une demande en cours.
       </p>
       {!project && (
@@ -171,7 +173,11 @@ function HoldDialog({ project, held, onClose, onDone }: { project: RetentionProj
           </select>
         </div>
       )}
-      {project?.block === 'shared' && <p>Ce projet est partagé : le gel ne vaut que sur cet ordinateur. Un responsable peut encore l’effacer chez tout le monde. Pour garder votre copie, faites d’abord arrêter le partage.</p>}
+      {shared && (
+        <p data-retention-shared>
+          Ce projet est partagé : le gel ne vaut que sur cet ordinateur. Un responsable peut encore l’effacer chez tout le monde. Une réunion que quelqu’un supprime puis retire de la corbeille part aussi d’ici, avec ses sons. Pour garder votre copie, faites d’abord arrêter le partage.
+        </p>
+      )}
       <div className="form-field">
         <label htmlFor={id}>Motif (obligatoire)</label>
         <input id={id} type="text" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
@@ -307,12 +313,12 @@ export function RetentionPage() {
       </section>
 
       <section className="card" aria-labelledby="retention-projects-title">
-        <h2 id="retention-projects-title">Vos projets clos</h2>
+        <h2 id="retention-projects-title">Vos projets clos ou gelés</h2>
         {data.projects.length === 0 ? (
           <EmptyState title="Aucun projet clôturé ou archivé" />
         ) : (
           <div className="table-scroll">
-            <table aria-label="Projets clôturés ou archivés" className="table">
+            <table aria-label="Projets clos ou gelés" className="table">
               <thead>
                 <tr>
                   <th scope="col">Projet</th>

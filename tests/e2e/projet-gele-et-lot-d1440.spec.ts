@@ -65,7 +65,7 @@ test('son annoncé avant d’être effacé, projet en cours gelé, import annul�
     await later(25);
     await expect(page.locator('[data-recording-retention-notice]')).toContainText(/Project OS effacera 1 son \(1 réunion\)/);
     await shot(page, 'd1440-01-effacement-annonce');
-    await expect.poll(() => api(page, 'recordings.retentionNotice')).toBeNull();
+    await expect.poll(() => api<{ noted: boolean }>(page, 'recordings.retentionNotice').then((n) => n.noted)).toBe(true);
     await page.locator('[data-recording-retention-notice]').getByRole('button', { name: 'Fermer' }).click();
     await expect(page.locator('[data-recording-retention-notice]')).toHaveCount(0);
 
@@ -84,7 +84,10 @@ test('son annoncé avant d’être effacé, projet en cours gelé, import annul�
     await expect(row).toContainText('Contentieux en cours');
     await row.scrollIntoViewIfNeeded();
     await shot(page, 'd1440-03-projet-gele');
+    // Ouvert deux jours de suite, délai et durée dépassés : sans le gel, le son partirait.
+    await later(59);
     await later(60);
+    await expect(page.locator('[data-recording-retention-notice]')).toHaveCount(0);
     await rubrique(page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' }), 'Enregistrements');
     await page.getByLabel('Projet', { exact: true }).selectOption({ label: 'Refonte intranet' });
     await page.getByLabel('Réunion', { exact: true }).selectOption({ index: 1 });
@@ -92,6 +95,11 @@ test('son annoncé avant d’être effacé, projet en cours gelé, import annul�
     await expect(due).toContainText('pas d’effacement tant que le projet est gelé');
     await due.scrollIntoViewIfNeeded();
     await shot(page, 'd1440-04-son-garde');
+
+    // Dégelé : annoncé de nouveau tout de suite, puis effacé une semaine plus tard au plus tôt.
+    await api(page, 'retention.release', { projectId: project.id });
+    await expect(page.locator('[data-recording-retention-notice]')).toContainText(/Project OS effacera 1 son/);
+    await expect(due).not.toContainText('gelé');
 
     // 3. Import annulé : le commentaire ajouté depuis est dit d'abord.
     const target = { target: { projectId: project.id }, sourcePath: csv, typeKey: 'action' };

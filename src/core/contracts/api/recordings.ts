@@ -153,7 +153,10 @@ export const recordingsParams = {
   'recordings.previewRetention': z.strictObject({ kind: z.enum(RETENTION_KINDS) }),
   /** Application explicite de la règle (empreinte de l'aperçu montré), tracée. */
   'recordings.applyRetention': z.strictObject({ kind: z.enum(RETENTION_KINDS), fingerprint: z.string().min(1).max(128) }),
-  /** Ce que l'application automatique va effacer et qui n'a pas encore été annoncé (D-1441) ; `null` : rien à annoncer. Lecture seule. */
+  /**
+   * Ce que l'application automatique va effacer et qui n'a pas encore été annoncé (D-1441) ; sinon ce que le bandeau de cette session vient
+   * d'annoncer (`noted`) ; `null` : rien. Lecture seule.
+   */
   'recordings.retentionNotice': noParams,
   /** L'annonce vient d'être **montrée** : son délai commence, sans elle rien ne s'efface tout seul. Rend ce qui est annoncé. */
   'recordings.retentionNoticeShown': noParams,
@@ -379,8 +382,11 @@ export interface RetentionNoticeToShow {
   transcripts: number;
   /** Réunions concernées. */
   meetings: number;
-  /** Premier jour où quelque chose peut partir. */
+  /** Premier jour où quelque chose peut partir, et le jour du dernier élément. */
   eraseOn: string;
+  lastOn: string;
+  /** Déjà notée : son délai court. */
+  noted: boolean;
 }
 
 /** Résultat de la mise en route de la conservation (D-421). */

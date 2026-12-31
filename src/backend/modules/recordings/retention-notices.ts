@@ -1,15 +1,21 @@
 /**
- * Annonces d'effacement montrées sur ce poste (D-1441), dans ses réglages et non dans l'espace : une copie restaurée ou un dossier apporté d'un
- * autre poste n'en a aucune, tout y est annoncé de nouveau. Fichier absent ou illisible : même effet, jamais un effacement de trop.
+ * Annonces d'effacement montrées sur ce poste (D-1441), dans ses réglages et non dans l'espace. Une marque tirée au sort, la même des deux côtés,
+ * change à chaque ouverture (comme `retention/station-mark.ts`) : une copie remise au même endroit ou un dossier apporté d'un autre poste n'a
+ * pas la bonne, tout y est annoncé de nouveau. Fichier absent ou illisible : même effet, jamais un effacement de trop.
  */
 import { mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
-import type { ShownNotices } from '../../../core/recordings/retention-notice';
 import { writePrivateFileDurable } from '../../util/files';
 import { sha256 } from '../../util/hash';
 
-const fileSchema = z.object({ version: z.literal(1), workspaces: z.record(z.string(), z.record(z.string(), z.iso.date())) });
+const day = z.iso.date();
+/** `last` : jour de la dernière ouverture ; `before` : celui d'avant, un autre jour ; `shown` : jour d'annonce de chaque élément. */
+const entrySchema = z.object({ mark: z.string(), last: day, before: day.nullable(), shown: z.record(z.string(), day) });
+const fileSchema = z.object({ version: z.literal(1), workspaces: z.record(z.string(), entrySchema) });
+
+export type StationNotice = z.infer<typeof entrySchema>;
+type Space = { id: string; directory: string };
 
 export class StationNotices {
   readonly file: string;
@@ -26,18 +32,19 @@ export class StationNotices {
   }
 
   /** L'espace sur ce poste : son identifiant et son dossier (chemin haché, jamais écrit en clair). */
-  private key(space: { id: string; directory: string }): string {
+  private key(space: Space): string {
     return sha256(`${space.id}\u0000${realpathSync(space.directory)}`);
   }
 
-  get(space: { id: string; directory: string }): ShownNotices {
-    return this.load().workspaces[this.key(space)] ?? {};
+  get(space: Space): StationNotice | null {
+    return this.load().workspaces[this.key(space)] ?? null;
   }
 
-  set(space: { id: string; directory: string }, shown: ShownNotices): void {
-    const all = this.load();
-    const { [this.key(space)]: _was, ...others } = all.workspaces;
+  /** `null` : ce poste oublie l'espace. */
+  set(space: Space, entry: StationNotice | null): void {
+    const { [this.key(space)]: was, ...others } = this.load().workspaces;
+    if (entry === null && was === undefined) return;
     mkdirSync(dirname(this.file), { recursive: true, mode: 0o700 });
-    writePrivateFileDurable(this.file, `${JSON.stringify({ version: 1, workspaces: Object.keys(shown).length === 0 ? others : { ...others, [this.key(space)]: shown } })}\n`);
+    writePrivateFileDurable(this.file, `${JSON.stringify({ version: 1, workspaces: entry === null ? others : { ...others, [this.key(space)]: entry } })}\n`);
   }
 }

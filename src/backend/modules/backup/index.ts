@@ -515,6 +515,14 @@ export const backupModule: BackendModule = {
           // protéger (`WORKSPACE_NOT_PROTECTED`).
           if (!restoredKey && plainDatabase(workspacePaths(r.directory).db)) ctx.app.keys.forgetProtected(r.workspace.id, r.directory);
           if (r.dbKey) keepRestoredKey(ctx, r.directory, r.dbKey, sheet);
+          for (const m of ctx.app.modules) {
+            try {
+              m.onRestored?.(ctx.app.opts.settingsDir, { id: r.workspace.id, directory: r.directory });
+            } catch (e) {
+              // Réglages du poste en lecture seule : l'ouverture, qui doit y écrire avant tout effacement, n'effacera rien non plus.
+              console.error('[backup] annonces d’avant la restauration', e instanceof Error ? e.message : e);
+            }
+          }
           if (offered !== null && rangesDocumentsInSharedFolder(r.directory, r.dbKey)) storeStationFolder(ctx.app.settings, r.workspace.id, offered);
           // Même PC (x-b4) : sauvegarde qui contient ses documents, restaurée à l'identique sur un poste qui a réglé un dossier
           // partagé pour cet espace ; l'ouverture y lira les pièces (`workspace/manager.ts`) : l'écran le dit.

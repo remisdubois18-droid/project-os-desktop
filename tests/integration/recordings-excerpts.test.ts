@@ -181,9 +181,11 @@ describe('citation : droit de lire la transcription, conservation, rendu (MC30-M
     now = new Date(Date.now() + 3 * 86_400_000);
     await a.call('workspace.open', { directory: dir });
     await a.call('recordings.retentionNoticeShown');
-    await a.call('workspace.close');
-    now = new Date(Date.now() + 10 * 86_400_000);
-    await a.call('workspace.open', { directory: dir });
+    for (const days of [9, 10]) {
+      await a.call('workspace.close');
+      now = new Date(Date.now() + days * 86_400_000);
+      await a.call('workspace.open', { directory: dir });
+    }
     expect(db().get<{ n: number }>("SELECT COUNT(*) AS n FROM recording_transcripts WHERE deleted_at IS NOT NULL")!.n).toBe(1);
     expect(db().get<{ n: number }>('SELECT COUNT(*) AS n FROM recording_excerpts')!.n).toBe(0);
     expect(tablesWith(a, CITATION)).toEqual([]);

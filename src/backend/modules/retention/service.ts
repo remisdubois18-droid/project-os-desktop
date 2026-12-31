@@ -11,6 +11,7 @@
  * et le refus dit où est la copie.
  */
 import type { RetentionPreview, RetentionProject, RetentionReport, RetentionState } from '../../../core/contracts/api/retention';
+import { RECORDING_NOTICES_PORT, type RecordingNotices } from '../../../core/recordings/retention-notice';
 import type { RetentionMode, RetentionNotice } from '../../../core/retention';
 import { announcedSentence, blockOf, dueOn, effectiveEraseOn, isDue, mayErase, nextNotice, reminderDue, RETENTION_RULES, ruleSentence, withReminder, years as yearsText } from '../../../core/retention';
 import { AUTO_BACKUP_DIR } from '../../../core/backup/format';
@@ -307,6 +308,7 @@ export class RetentionService {
     s.tx(() => {
       const project = this.target(projectId);
       if (s.db.run('DELETE FROM retention_holds WHERE project_id = ?', projectId).changes > 0) {
+        s.service<RecordingNotices>(RECORDING_NOTICES_PORT, () => ({ restart: () => undefined })).restart();
         this.trace('retention.released', `Projet « ${project.name} » dégelé : la durée de conservation s’applique de nouveau`, { projectId });
       }
     });
