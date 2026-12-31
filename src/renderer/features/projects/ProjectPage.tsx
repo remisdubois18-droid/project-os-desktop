@@ -391,7 +391,7 @@ export function ProjectPage({
   const canAddSpace = !!ctx && canAddSpaceTo(ctx.project);
   // Publier coûte une affectation : refait à chaque nouveau contexte ou menu, sans comparer.
   useEffect(() => {
-    if (ctx) publishProjectNav({ projectId: ctx.project.id, projectName: ctx.project.name, groups, activeKey: active ?? undefined, activeLabel, raidMissing: missingRaidParts(ctx.method.definition), openTab: (tab) => openTabRef.current(tab), addSpace: canAddSpace ? (space) => setAddingSpace(space ? [space] : []) : undefined });
+    if (ctx) publishProjectNav({ projectId: ctx.project.id, projectName: ctx.project.name, groups, activeKey: active ?? undefined, activeLabel, raidMissing: missingRaidParts(ctx.method.definition), openTab: (tab) => openTabRef.current(tab), addSpace: canAddSpace ? (space) => setAddingSpace(space ? [space] : []) : undefined, add: !copy && projectWritable(ctx.project) ? (typeKey) => ctx.createItem(typeKey) : undefined });
   });
   useEffect(() => () => publishProjectNav(null), []);
   // S6 (D-443) : la rubrique est aussi retenue pour son espace, rouverte quand on y revient.

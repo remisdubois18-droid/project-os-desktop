@@ -55,7 +55,7 @@ test('UI-09 — « Voir les N éléments » : dialogue complet, recherche, filtr
     await api(page, 'items.create', { projectId: sud.id, typeKey: 'action', title: `Point d’étape ${i}`, fields: { echeance: addDays(today, -i) } });
   for (let i = 1; i <= 14; i++) await api(page, 'items.create', { projectId: nord.id, typeKey: 'decision', title: `Arbitrage ${i}` });
 
-  // Liste « À faire aujourd’hui » (D-454), retards en tête : douze lignes affichées, le surplus s'ouvre par « Voir les 25 éléments ».
+  // Liste « À faire aujourd’hui » (D-454) : douze lignes affichées, le surplus s'ouvre par « Voir les 25 éléments ».
   const card = page.locator('[data-cockpit="my-work-today"]');
   await expect(card.locator('li[data-item-ref]')).toHaveCount(12);
   await card.getByRole('button', { name: 'Voir les 25 éléments' }).click();

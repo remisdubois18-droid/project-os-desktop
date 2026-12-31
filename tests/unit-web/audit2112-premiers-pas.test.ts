@@ -102,7 +102,7 @@ describe('NOV-16 — « Rechercher ou demander » hors d’un projet et avec un 
 
   it('dans un projet, le geste qui mène à l’écran passe avant la fiche d’aide', () => {
     const r = find('ajouter une tâche', true);
-    expect(r[0]).toMatchObject({ label: 'Ajouter une action', route: { kind: 'project', tab: 'view:actions' } });
+    expect(r[0]).toMatchObject({ label: 'Ajouter une tâche (une action)', route: { kind: 'project', tab: 'view:actions' } });
     expect(r.map((g) => g.helpTopic)).toContain('ajouter-tache');
     expect(find('note de cadrage', true)[0]!.label).toBe('Ajouter ou générer un document');
   });

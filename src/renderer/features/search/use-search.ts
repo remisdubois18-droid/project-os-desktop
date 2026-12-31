@@ -338,6 +338,15 @@ export function requestOpening(hit: Pick<SearchHit, 'kind' | 'id' | 'projectId' 
   return route;
 }
 
+/**
+ * Réponse qu'ouvre la touche Entrée quand la personne n'en a choisi aucune (D-1507) : la première. -1 quand rien ne répond vraiment : gestes
+ * seulement « au plus proche », ou résultats d'une saisie précédente (la recherche est alors lancée tout de suite).
+ */
+export function answerOfEnter(state: Pick<SearchState, 'status' | 'answered' | 'query'>, gestures: readonly { close?: boolean }[], hits: number): number {
+  if (gestures.length > 0) return gestures[0]!.close ? -1 : 0;
+  return hits > 0 && state.status === 'ready' && state.answered.trim() === state.query.trim() ? 0 : -1;
+}
+
 /** Résultats rangés par famille (`KIND_ORDER`), l'ordre du classement gardé dans chaque famille. */
 export function groupedHits(hits: readonly SearchHit[]): SearchHit[] {
   return KIND_ORDER.flatMap((k) => hits.filter((h) => h.kind === k));

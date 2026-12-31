@@ -68,7 +68,7 @@ describe('ERG-15 — « À faire aujourd’hui »', () => {
     expect(out.match(/Voir les 6 éléments/g)).toHaveLength(1);
     const full = html(many(13, 'r', '2026-12-20'), many(2, 'j', '2026-12-22'));
     expect(full).toContain('Voir les 13 éléments');
-    expect(full.match(/Voir les 2 éléments/g)).toHaveLength(1);
+    expect(full).not.toContain('Voir les 2 éléments'); // D-1505 : le jour même est montré en entier, avant les retards
   });
 });
 

@@ -16,7 +16,8 @@
 import { useState, type FormEvent } from 'react';
 import { codedRef } from '../../../core/domain/qualified-ref';
 import type { WorkloadPeriodKind } from '../../../core/contracts/api/finance';
-import type { SharedContribution, SharedResource, SharedWorkload, SharedWorkloadGroup } from '../../../core/contracts/api/portfolio';
+import type { SharedContribution, SharedNameWarning, SharedResource, SharedWorkload, SharedWorkloadGroup } from '../../../core/contracts/api/portfolio';
+import { plural } from '../../../core/domain/text';
 import { formatAmount } from '../../../core/finance/format';
 import { workloadCapacityLabel, workloadDaysLabel } from '../../../core/finance/workload';
 import { currentPeriodText, lateRemainingText } from '../../../core/portfolio/workload';
@@ -93,17 +94,23 @@ function CapacityInput({ r, unit, periodWord, disabled, onSave }: { r: SharedRes
   );
 }
 
+const warnedNames = (warnings: readonly SharedNameWarning[], unit: string, kind: SharedNameWarning['kind']): Set<string> => new Set(warnings.filter((n) => n.unit === unit && n.kind === kind).flatMap((n) => n.names));
+
 function GroupTable({
   g,
   period,
   warned,
+  doubtful,
   onSimulate,
   onHandover,
   taken,
 }: {
   g: SharedWorkloadGroup;
   period: WorkloadPeriodKind;
+  /** Noms écrits de plusieurs façons. */
   warned: Set<string>;
+  /** Noms absents de la liste des personnes, dans plusieurs projets (D-1508). */
+  doubtful: Set<string>;
   onSimulate: (resource: string, unit: string, catchUpLate?: boolean) => void;
   /** Mandat D-288, tranche l4-5 : relève de la personne de la ligne. */
   onHandover: (resource: string) => void;
@@ -146,7 +153,7 @@ function GroupTable({
                 <th scope="row">
                   <span className="portfolio-workload-name">{r.label}</span>
                   {r.overloadedPeriods > 0 && <span className="portfolio-flag portfolio-flag-danger">Surcharge</span>}
-                  {r.byProject.length > 1 && <span className="portfolio-flag portfolio-flag-warning">{r.byProject.length} projets : homonymie possible</span>}
+                  {r.byProject.length > 1 && (r.resource !== null && doubtful.has(r.resource) ? <span className="portfolio-flag portfolio-flag-warning">{r.byProject.length} projets : homonymie possible</span> : <span className="small muted">{r.byProject.length} projets</span>)}
                   {r.resource !== null && warned.has(r.resource) && <span className="portfolio-flag portfolio-flag-warning">écriture voisine</span>}
                   {/* Origine des jours de travail comptés (CAL-g, D-136 Q1) : le serveur compte, l'écran le dit. */}
                   {r.days && (
@@ -372,8 +379,8 @@ export function WorkloadPanel({ includeClosed }: { includeClosed: boolean }) {
             </ul>
           )}
           {w.nameWarnings.length > 0 && (
-            <section className="portfolio-block portfolio-block-warning" data-portfolio="noms" aria-labelledby="portfolio-names-title">
-              <h3 id="portfolio-names-title">Ressources identifiées par leur nom : à vérifier</h3>
+            <details className="portfolio-rules" data-portfolio="noms">
+              <summary>{plural(new Set(w.nameWarnings.flatMap((n) => n.names)).size, 'nom à vérifier', 'noms à vérifier')}</summary>
               <ul className="portfolio-alerts">
                 {w.nameWarnings.map((n) => (
                   <li key={`${n.unit}:${n.kind}:${n.names.join('|')}`}>
@@ -381,7 +388,7 @@ export function WorkloadPanel({ includeClosed }: { includeClosed: boolean }) {
                   </li>
                 ))}
               </ul>
-            </section>
+            </details>
           )}
           {/* RES-PERS : écritures voisines parmi les ressources — fusion proposée, jamais faite sans confirmation. */}
           <MergeProposals names={[...new Set(w.groups.flatMap((g) => g.resources.flatMap((r) => (r.resource === null ? [] : [r.resource]))))]} />
@@ -398,7 +405,8 @@ export function WorkloadPanel({ includeClosed }: { includeClosed: boolean }) {
                 key={g.unit}
                 g={g}
                 period={period}
-                warned={new Set(w.nameWarnings.filter((n) => n.unit === g.unit && n.kind === 'variants').flatMap((n) => n.names))}
+                warned={warnedNames(w.nameWarnings, g.unit, 'variants')}
+                doubtful={warnedNames(w.nameWarnings, g.unit, 'several_projects')}
                 onSimulate={(resource, unit, catchUpLate) => setSimulated({ resource, unit, catchUpLate: catchUpLate === true })}
                 onHandover={(person) => setHandover({ person })}
                 taken={taken}

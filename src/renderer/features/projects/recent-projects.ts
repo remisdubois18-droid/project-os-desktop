@@ -45,7 +45,7 @@ export async function navOf(projectId: string): Promise<CurrentProjectNav | null
     copy: !!detail.project.copy,
     merged: getLook('menu') !== 'full',
   });
-  return { projectId, projectName: detail.project.name, groups, raidMissing: missingRaidParts(method.definition), openTab: nothing, ...(canAddSpaceTo(detail.project) ? { addSpace: nothing } : {}) };
+  return { projectId, projectName: detail.project.name, groups, raidMissing: missingRaidParts(method.definition), openTab: nothing, ...(canAddSpaceTo(detail.project) ? { addSpace: nothing } : {}), ...(!detail.project.copy && projectWritable(detail.project) ? { add: nothing } : {}) };
 }
 
 export async function readRecentNavs(): Promise<CurrentProjectNav[]> {
