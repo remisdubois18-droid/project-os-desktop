@@ -7,9 +7,9 @@ import type { FieldValues, Item } from '../contracts/entities';
 import type { FieldDef, MethodDefinition } from '../contracts/method';
 import { isIsoDate } from '../domain/dates';
 import { missingRequired } from '../domain/field-rules';
-import { fileLinkName, fileLinks, FILES_IN_FIELD_MAX } from '../domain/link-fields';
+import { fileLinkName, fileLinks } from '../domain/link-fields';
 import { findType } from '../domain/method-model';
-import { isCleanText } from '../domain/project-file';
+import { FIELD_PHOTOS_MAX, FIELD_TEXT_MAX, fieldPhotoName, noteId, noteItemId, noteLine, noteMark, notePhotos, noteText, readNoteFile } from '../domain/phone-notes';
 import { SIMILARITY_THRESHOLD, similarity } from '../meetings/similarity';
 import { isPending, visitsOverview, type ReserveLine } from './compute';
 import type { VisitsConfig } from './config';
@@ -18,38 +18,24 @@ import { GRID_POINT_CHARS, GRID_POINTS_MAX, pointKey, pointLabels, pointText, PO
 export const FIELD_NOTES_FORMAT = 'project-os/notes-de-visite';
 export const FIELD_NOTES_VERSION = 1;
 export const FIELD_NOTES_EXTENSION = 'posvisite';
-export const FIELD_NOTES_MAX_BYTES = 80 * 1024 * 1024;
 export const FIELD_RESERVES_MAX = 100;
-/** Photos d'un fichier, toutes places comprises. */
-export const FIELD_PHOTOS_MAX = 60;
-export const FIELD_PHOTO_MAX_CHARS = 2_000_000;
 export const FIELD_TITLE_MAX = 500;
 export const FIELD_WORDS_MAX = 200;
-export const FIELD_TEXT_MAX = 20_000;
-
-/** Contrôles (sauf tabulation et saut de ligne) et marques de sens de lecture : invisibles, ils maquillent un texte. */
-const HIDDEN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g;
-const text = (max: number) => z.string().max(max).refine(isCleanText).transform((t) => t.replace(HIDDEN, ''));
-const line = (max: number) => text(max).transform((t) => t.replace(/\s+/g, ' ').trim());
-const mark = z.string().regex(/^[0-9a-f]{32}$/);
-const itemId = z.string().regex(/^[0-9a-f-]{16,64}$/);
-const photo = z.strictObject({ id: mark, data: z.string().min(8).max(FIELD_PHOTO_MAX_CHARS).regex(/^[A-Za-z0-9+/]+={0,2}$/) });
-const photos = z.array(photo).max(FILES_IN_FIELD_MAX);
 
 const FileSchema = z
   .strictObject({
     format: z.literal(FIELD_NOTES_FORMAT),
     version: z.literal(FIELD_NOTES_VERSION),
-    projectId: itemId,
+    projectId: noteItemId,
     /** `null` : visite commencée sur le téléphone, à créer. */
-    visitId: itemId.nullable(),
-    notesId: mark,
-    title: line(FIELD_TITLE_MAX),
+    visitId: noteItemId.nullable(),
+    notesId: noteId,
+    title: noteLine(FIELD_TITLE_MAX),
     date: z.string().refine(isIsoDate).nullable(),
-    notes: text(FIELD_TEXT_MAX),
-    points: z.array(z.strictObject({ text: line(GRID_POINT_CHARS).pipe(z.string().min(1)), state: z.enum(POINT_STATES) })).max(GRID_POINTS_MAX),
-    reserves: z.array(z.strictObject({ id: mark, title: line(FIELD_TITLE_MAX).pipe(z.string().min(1)), place: line(FIELD_WORDS_MAX), company: line(FIELD_WORDS_MAX), photos })).max(FIELD_RESERVES_MAX),
-    photos,
+    notes: noteText(FIELD_TEXT_MAX),
+    points: z.array(z.strictObject({ text: noteLine(GRID_POINT_CHARS).pipe(z.string().min(1)), state: z.enum(POINT_STATES) })).max(GRID_POINTS_MAX),
+    reserves: z.array(z.strictObject({ id: noteId, title: noteLine(FIELD_TITLE_MAX).pipe(z.string().min(1)), place: noteLine(FIELD_WORDS_MAX), company: noteLine(FIELD_WORDS_MAX), photos: notePhotos })).max(FIELD_RESERVES_MAX),
+    photos: notePhotos,
   })
   .refine((f) => {
     const all = [...f.photos, ...f.reserves.flatMap((r) => r.photos)].map((p) => p.id);
@@ -57,15 +43,7 @@ const FileSchema = z
   });
 export type FieldNotesFile = z.infer<typeof FileSchema>;
 
-/** `null` : ce n'est pas un fichier de notes. La forme est stricte : une clé inconnue, « __proto__ » compris, est refusée. */
-export function parseFieldNotes(content: string): FieldNotesFile | null {
-  try {
-    const read = FileSchema.safeParse(JSON.parse(content.charCodeAt(0) === 0xfeff ? content.slice(1) : content));
-    return read.success ? read.data : null;
-  } catch {
-    return null;
-  }
-}
+export const parseFieldNotes = (content: string): FieldNotesFile | null => readNoteFile(FileSchema, content);
 
 /* ------------------------------------------------------------------ La page à emporter */
 
@@ -132,22 +110,6 @@ export function fieldSheet(def: MethodDefinition, config: VisitsConfig, items: r
 }
 
 /* ------------------------------------------------------------------ Le retour */
-
-/** Nom de la pièce jointe : le même à chaque import, donc une photo déjà rangée ne l'est pas deux fois. */
-export const fieldPhotoName = (id: string): string => `photo-${id.slice(0, 16)}.jpg`;
-
-/** Empreinte courte d'un texte déjà importé : le Journal ne recopie pas ce que les notes disent. */
-export function noteMark(text: string): string {
-  let [a, b] = [0xdeadbeef, 0x41c6ce57];
-  for (let i = 0; i < text.length; i++) {
-    const c = text.charCodeAt(i);
-    a = Math.imul(a ^ c, 2654435761);
-    b = Math.imul(b ^ c, 1597334677);
-  }
-  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
-  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
-  return `${(b >>> 0).toString(16).padStart(8, '0')}${(a >>> 0).toString(16).padStart(8, '0')}`;
-}
 
 /** Ce que les imports précédents des mêmes notes ont déjà apporté. Ce qui a été corrigé ou retiré depuis dans le projet n'est pas défait. */
 export interface FieldNotesBefore {

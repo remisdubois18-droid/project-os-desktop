@@ -357,6 +357,7 @@ describe('export vers un serveur', () => {
         "report.exportPdf",
         "report.exportWord",
         "retention.exportRegister",
+        "sitelog.exportSheet",
         "survey.exportForm",
         "survey.exportResponses",
         "survey.exportResults",

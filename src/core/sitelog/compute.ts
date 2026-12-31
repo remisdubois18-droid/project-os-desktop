@@ -102,6 +102,13 @@ export function siteDays(def: MethodDefinition, config: SitelogConfig, items: re
     .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
 }
 
+/** Entreprises proposées pour les effectifs : celles des journées notées, puis les fournisseurs du projet. */
+export function crewCompanies(def: MethodDefinition, days: readonly SiteDay[], items: readonly Item[]): string[] {
+  const suppliers = new Set((resolveProcurementConfig(def).config?.suppliers ?? []).map((s) => s.typeKey));
+  const names = [...days.flatMap((d) => d.crew.map((c) => c.company)), ...items.filter((i) => !i.deletedAt && suppliers.has(i.typeKey)).map((i) => i.title)];
+  return [...new Map(names.map((n) => [companyKey(n), n])).values()].sort((a, b) => a.localeCompare(b, 'fr'));
+}
+
 /** Mois qui ont une journée, le plus récent d'abord : « 2027-01 ». */
 export const monthsOf = (days: readonly SiteDay[]): string[] => [...new Set(days.flatMap((d) => (d.date ? [d.date.slice(0, 7)] : [])))].sort().reverse();
 /** Journées d'un mois ; `''` : toutes. Une journée sans date se montre dans chaque mois, pour qu'elle soit complétée. */

@@ -4,31 +4,25 @@
  * et celle qui échoue est nommée. Le même fichier importé de nouveau n'ajoute que ce qui manque.
  */
 import { randomBytes } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import type { ApiParsedParams, ApiParams, ApiResult } from '../../../core/contracts/api';
+import type { ApiParsedParams } from '../../../core/contracts/api';
 import type { FieldNotesImported, FieldNotesPreview } from '../../../core/contracts/api/visits';
 import type { Item, Project } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { toIsoDate } from '../../../core/domain/dates';
-import { fileLink, fileLinks, FILES_IN_FIELD_MAX } from '../../../core/domain/link-fields';
-import { FIELD_NOTES_MAX_BYTES, fieldNotesProblem, fieldPhotoName, fieldSheet, parseFieldNotes, planFieldNotes, resolveVisitsConfig, type FieldNotesBefore, type FieldNotesFile, type FieldNotesPlan, type VisitsConfig } from '../../../core/visits';
-import { readBoundedFile } from '../../util/bounded-file';
+import { fieldNotesProblem, fieldSheet, parseFieldNotes, planFieldNotes, resolveVisitsConfig, type FieldNotesBefore, type FieldNotesFile, type FieldNotesPlan, type VisitsConfig } from '../../../core/visits';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { sha256 } from '../../util/hash';
+import { attachPhonePhotos, readNotesBytes, type Album, type CardFileCall } from '../../util/phone-pages/photos';
 import { visitPage } from '../../util/phone-pages/visit-page';
-import { removeWhatCan, temporaryFolder } from '../../util/private-dir';
 import type { WorkspaceSession } from '../../workspace/session';
 
 const IMPORTED = 'visits.notes_imported';
-const WHAT = 'Le fichier de notes';
 const NOT_NOTES = 'Ce fichier n’est pas un fichier de notes de visite. Choisissez celui que la page a enregistré sur le téléphone : il se termine par « .posvisite », ou « .txt » s’il a été partagé.';
 const OTHER_PROJECT = 'Ces notes sont celles d’un autre projet. Ouvrez ce projet, puis recommencez.';
 const CHANGED = 'Ce fichier a changé depuis que vous l’avez ouvert. Choisissez-le de nouveau.';
 const NO_BLOCK = 'Les réserves et les visites ne sont pas réglées dans la méthode de ce projet.';
 
-type Call = <M extends 'cardfile.list' | 'cardfile.add'>(method: M, params: ApiParams<M>) => Promise<ApiResult<M>>;
 type Photo = FieldNotesFile['photos'][number];
 interface Place {
   project: Project;
@@ -36,12 +30,7 @@ interface Place {
   config: VisitsConfig;
   items: Item[];
 }
-/** Où vont les photos d'un élément. */
-interface Album {
-  itemId: string;
-  ref: string;
-  field: string;
-  photos: Photo[];
+interface VisitAlbum extends Album {
   visit: { id: string; ref: string; title: string };
   notesId: string;
 }
@@ -57,7 +46,7 @@ interface Marks {
 export class VisitNotesService {
   constructor(
     private readonly s: WorkspaceSession,
-    private readonly call: Call,
+    private readonly call: CardFileCall,
   ) {}
 
   exportSheet(p: ApiParsedParams<'visits.exportSheet'>): { path: string; replaced: boolean } {
@@ -81,7 +70,7 @@ export class VisitNotesService {
     if (digest !== p.digest) throw new PosError('CONFLICT', CHANGED);
     const { result, albums } = this.s.tx(() => this.write(file, new Set(p.skip)));
     for (const album of albums) {
-      const { added, failed } = await this.attach(album);
+      const { added, failed } = await attachPhonePhotos(this.s, this.call, album, (projectId, photos) => this.record(projectId, album.visit, 'Photos de visite importées', album.notesId, { photos }));
       result.photos += added;
       result.failed.push(...failed);
     }
@@ -90,7 +79,7 @@ export class VisitNotesService {
 
   /* ------------------------------------------------------------------ Écriture */
 
-  private write(file: FieldNotesFile, skip: ReadonlySet<string>): { result: FieldNotesImported; albums: Album[] } {
+  private write(file: FieldNotesFile, skip: ReadonlySet<string>): { result: FieldNotesImported; albums: VisitAlbum[] } {
     const place = this.place(file.projectId);
     const { project, config, items } = place;
     this.s.projects.assertWritable(project);
@@ -109,7 +98,7 @@ export class VisitNotesService {
     const refs: string[] = [];
     const unmatched: string[] = [];
     const changed: string[] = [];
-    const albums: Album[] = [];
+    const albums: VisitAlbum[] = [];
     const album = (item: { id: string; ref: string }, field: string | undefined, all: Photo[]) => {
       const photos = all.filter((p) => !before.photos.has(p.id));
       if (field && photos.length > 0) albums.push({ itemId: item.id, ref: item.ref, field, photos, visit: home, notesId: file.notesId });
@@ -138,78 +127,14 @@ export class VisitNotesService {
     return { result: { visit: { id: visit.id, ref: visit.ref, created }, reserves: refs, unmatched, changed, photos: 0, failed: [] }, albums };
   }
 
-  /** Joint les photos qui manquent, puis les met dans le champ de la fiche. */
-  private async attach({ itemId, ref, field, photos, visit, notesId }: Album): Promise<{ added: number; failed: string[] }> {
-    const failed: string[] = [];
-    const links: string[] = [];
-    const entered: string[] = [];
-    const dir = temporaryFolder('pos-visite-');
-    try {
-      const before = (await this.call('cardfile.list', { itemId })).files;
-      const shown = new Set(fileLinks(this.s.items.get(itemId).fields[field]));
-      const here = new Map(before.map((f) => [f.fileName, fileLink(f.id, f.fileName)]));
-      for (const [n, photo] of photos.entries()) {
-        const name = fieldPhotoName(photo.id);
-        // Jointe par un import interrompu : il ne reste qu'à la montrer.
-        const link = here.get(name);
-        if (link && shown.has(link)) continue;
-        const what = `${ref}, photo ${n + 1}`;
-        if (shown.size + links.length >= FILES_IN_FIELD_MAX) {
-          failed.push(`${what} : ${FILES_IN_FIELD_MAX} photos au plus par fiche.`);
-          continue;
-        }
-        if (link) {
-          links.push(link);
-          entered.push(photo.id);
-          continue;
-        }
-        const bytes = Buffer.from(photo.data, 'base64');
-        if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) {
-          failed.push(`${what} : ce n’est pas une photo.`);
-          continue;
-        }
-        try {
-          const sourcePath = join(dir, name);
-          writeFileSync(sourcePath, bytes, { flag: 'wx', mode: 0o600 });
-          const old = new Set(before.map((f) => f.id));
-          const file = (await this.call('cardfile.add', { itemId, sourcePath })).files.find((f) => f.fileName === name && !old.has(f.id));
-          if (!file) throw new Error('pièce jointe absente de la réponse');
-          links.push(fileLink(file.id, name));
-          entered.push(photo.id);
-        } catch (e) {
-          failed.push(`${what} : ${messageOf(e)}`);
-        }
-      }
-      if (links.length > 0) {
-        this.s.tx(() => {
-          const item = this.s.items.get(itemId);
-          this.s.items.update({ id: itemId, rev: item.rev, fields: { [field]: [...fileLinks(item.fields[field]), ...links] } });
-          this.record(item.projectId, visit, 'Photos de visite importées', notesId, { photos: entered });
-        });
-      }
-      return { added: links.length, failed };
-    } catch (e) {
-      // Réserves et constats sont déjà écrits : l'échec se dit, il ne les cache pas.
-      return { added: 0, failed: [...failed, `Photos de ${ref} : ${messageOf(e)}`] };
-    } finally {
-      removeWhatCan(dir);
-    }
-  }
-
-  private record(projectId: string, visit: Album['visit'], summary: string, notes: string, marks: Marks): void {
+  private record(projectId: string, visit: VisitAlbum['visit'], summary: string, notes: string, marks: Marks): void {
     this.s.record({ projectId, entityKind: 'item', entityId: visit.id, action: IMPORTED, data: { summary, ref: visit.ref, title: visit.title, notes, ...marks } });
   }
 
   /* ------------------------------------------------------------------ Lectures */
 
   private read(filePath: string, projectId: string): { file: FieldNotesFile; digest: string } {
-    let bytes: Buffer;
-    try {
-      bytes = readBoundedFile(filePath, FIELD_NOTES_MAX_BYTES, WHAT);
-    } catch (e) {
-      if (PosError.is(e)) throw e;
-      throw new PosError('NOT_FOUND', 'Ce fichier n’a pas pu être lu.');
-    }
+    const bytes = readNotesBytes(filePath);
     const file = parseFieldNotes(bytes.toString('utf8'));
     if (!file) throw new PosError('VALIDATION', NOT_NOTES);
     if (file.projectId !== projectId) throw new PosError('VALIDATION', OTHER_PROJECT);
@@ -238,5 +163,3 @@ export class VisitNotesService {
     return { plan: planFieldNotes(def, config, items, file, before, toIsoDate(new Date())), before };
   }
 }
-
-const messageOf = (e: unknown): string => (PosError.is(e) ? e.message : 'elle n’a pas pu être enregistrée.');
