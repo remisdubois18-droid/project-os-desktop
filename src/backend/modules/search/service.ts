@@ -9,7 +9,7 @@
  * l'ordre du jour) ; commentaire (texte non supprimé) ; case d'une liste à cocher (texte de la case, aidé du titre de sa liste) ;
  * version d'un document (texte de **chaque** version, aidé du titre du document ; mandat D-288, X-S ; jamais en espace d'équipe) ;
  * fournisseur, salle ou matériel, déroulé et ses étapes (D-830, `shared-rows.ts`) ; ce qui s'est dit en réunion (D-1074, `spoken-rows.ts`) ; motif d'une
- * réservation, formulaire, rappel de la personne, modèle de projet (D-1380, `placed-rows.ts`). Un élément est carte ou réunion, jamais les deux. Cède la main entre deux pages et deux projets (`setImmediate`) : le moteur SQLite
+ * réservation, formulaire, rappel de la personne, modèle de projet (D-1380, `placed-rows.ts`), sondage (D-1499). Un élément est carte ou réunion, jamais les deux. Cède la main entre deux pages et deux projets (`setImmediate`) : le moteur SQLite
  * est synchrone.
  */
 import { withProjectCode } from '../../../core/domain/qualified-ref';
@@ -33,7 +33,7 @@ import { NO_PROJECT_ID, SearchTextIndex, type Candidates, type IndexKind } from 
 import { localDay, localTime } from '../../../core/reminders/personal';
 import type { SheetRow, StepRow } from '../../../core/runsheets/rows';
 import { NO_PROJECT, sheetHit, supplierHit, thingHit, type SupplierRow, type ThingRow } from './shared-rows';
-import { bookingHits, formHit, modelHit, reminderHit, type BookingRow, type FormRow, type ModelRow, type ReminderRow } from './placed-rows';
+import { bookingHits, formHit, modelHit, reminderHit, surveyHit, type BookingRow, type FormRow, type ModelRow, type ReminderRow, type SurveyRow } from './placed-rows';
 import { spokenHit, type SpokenRow } from './spoken-rows';
 import { AttachmentTexts, type AttachmentSpace } from './attachment-text';
 import { ScanTexts } from './scan-texts';
@@ -317,9 +317,9 @@ export class SearchService {
     }
   }
 
-  /** Réservations, formulaires et rappels d'un projet, ou de l'Espace de travail (`null`) ; l'état suit celui du projet (D-1380). */
+  /** Réservations, formulaires, sondages et rappels d'un projet, ou de l'Espace de travail (`null`) ; l'état suit celui du projet (D-1380). */
   private placedRows(project: ProjectRow | null, projectDeleted: boolean, words: readonly string[], wants: (k: SearchKind) => boolean, add: (r: SearchRawRow) => boolean, only: (kind: IndexKind) => Ids): void {
-    const read = <T>(table: 'bookings' | 'forms' | 'reminders', kind: 'booking' | 'form' | 'reminder'): T[] => {
+    const read = <T>(table: 'bookings' | 'forms' | 'surveys' | 'reminders', kind: 'booking' | 'form' | 'survey' | 'reminder'): T[] => {
       const ids = wants(kind) ? only(kind) : [];
       if (ids?.length === 0) return [];
       return ids === null ? this.s.db.all<T>(SQL[table], project?.id ?? NO_PROJECT_ID) : this.s.db.all<T>(SQL_CANDIDATES[table], project?.id ?? NO_PROJECT_ID, JSON.stringify(ids));
@@ -329,6 +329,7 @@ export class SearchService {
     const hits = [
       ...bookingHits(read<BookingRow>('bookings', 'booking'), words, now),
       ...read<FormRow>('forms', 'form').map((r) => formHit(r, words)),
+      ...read<SurveyRow>('surveys', 'survey').map((r) => surveyHit(r, words)),
       ...read<ReminderRow>('reminders', 'reminder').map((r) => reminderHit(r, words)),
     ];
     const place = project === null ? NO_PROJECT : { projectId: project.id, projectName: project.name, ...withProjectCode(project), projectDeleted };

@@ -112,15 +112,25 @@ export class BoardService {
     // l3-6 (D-293) : choix du projet et colonnes-statuts, seulement pour un tableau à statuts communs.
     const status = b.info.mode === 'fixed' ? statusLayout(this.s, b.project, b.view, b.def) : null;
     const follow = status ? { statusChoice: status.choice, statusColumns: status.all } : {};
-    return { ...base, mode: 'free', columns, placements, display: [], limits: this.limits(b, columns.map((c) => c.id)), ...follow };
+    return { ...base, mode: 'free', columns, placements, display: [], limits: this.limits(b, columns.map((c) => c.id), status?.all ?? []), ...follow };
   }
 
-  /** Limites des colonnes du tableau seulement : celles des anciennes clés d'étape restent stockées, ignorées. `keys` : les colonnes. */
-  private limits(b: Board, keys: readonly string[]): BoardLimitRecord[] {
-    return this.s.db
+  /**
+   * Limites des colonnes du tableau seulement : celles des anciennes clés d'étape restent stockées, ignorées. `keys` : les colonnes. La colonne
+   * d'un statut qui prend sa limite dans la fiche du projet (D-1497) la montre tant qu'aucune n'est écrite sur la colonne.
+   */
+  private limits(b: Board, keys: readonly string[], statusColumns: readonly { columnId: string; stateKey: string }[]): BoardLimitRecord[] {
+    const own: BoardLimitRecord[] = this.s.db
       .all<LimitRow>('SELECT column_key, max_cards FROM board_limits WHERE project_id = ? AND view_key = ? ORDER BY column_key', b.project.id, b.view.key)
       .filter((r) => keys.includes(r.column_key))
       .map((r) => ({ columnKey: r.column_key, limit: Number(r.max_cards) }));
+    const states = b.info.mode === 'fixed' ? b.info.workflow.states : [];
+    const fromSheet = statusColumns.flatMap(({ columnId, stateKey }): BoardLimitRecord[] => {
+      const field = b.def.projectFields.find((f) => f.key === states.find((s) => s.key === stateKey)?.limitField);
+      const limit = field && b.project.fields[field.key];
+      return field && keys.includes(columnId) && limitProblem(limit) === null && !own.some((l) => l.columnKey === columnId) ? [{ columnKey: columnId, limit: limit as number, fromProject: field.label }] : [];
+    });
+    return [...own, ...fromSheet].sort((x, y) => (x.columnKey < y.columnKey ? -1 : 1));
   }
 
   /** T4b : une colonne archivée ne se renomme, ne se déplace, ne reçoit ni carte ni limite (restaurez-la d'abord). */

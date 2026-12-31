@@ -4,7 +4,7 @@
   "anomalie": { "vide": [], "reste": ["cas_test","correcteur","description","estimation","execution","gravite","histoire","iteration","reproduction","sprint","version","version_constatee"] },
   "avenant": { "vide": [], "reste": ["date_avenant","marche","montant"] },
   "campagne": { "vide": [], "reste": ["debut","fin","perimetre"] },
-  "carte": { "vide": ["fin"], "reste": ["charge","classe_service","debut","description","duree_traversee","echeance","responsable"] },
+  "carte": { "vide": ["commence_le","fin"], "reste": ["charge","classe_service","debut","description","duree_traversee","echeance","responsable"] },
   "cas_de_test": { "vide": [], "reste": ["exigence","livrable","resultat_attendu","scenario"] },
   "cas_test": { "vide": ["resultat_obtenu"], "reste": ["exigence","niveau","resultat_attendu","scenario"] },
   "changement": { "vide": ["bilan"], "reste": ["categorie","date_prevue","decideur","demandeur","description","impact","impact_cout","impact_delai","impact_perimetre","impact_qualite","impact_risques","justification","origine","plan_retour","reponse_avant","responsable","urgence"] },

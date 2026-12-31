@@ -37,8 +37,9 @@ import type { ModuleApi } from './common';
  * la version du texte, `itemId` la réunion, `spoken` le premier passage qui convient, `typeLabel` qui l'a dit et à quel moment.
  * `booking`, `form`, `reminder`, `model` (D-1380, ajout en fin) : réservation trouvée par son motif (`day` : son premier jour ; une seule ligne si elle
  * se répète), formulaire à remplir, rappel posé par la personne (`itemId` : son élément, s'il en a un), modèle de projet. `projectId` est `null` hors d'un projet.
+ * `survey` (D-1499, ajout en fin) : sondage d'un projet, trouvé par son titre, son introduction ou ses questions ; jamais par une réponse.
  */
-export const SEARCH_KINDS = ['project', 'card', 'meeting', 'comment', 'case', 'document', 'file', 'supplier', 'thing', 'runsheet', 'spoken', 'booking', 'form', 'reminder', 'model'] as const;
+export const SEARCH_KINDS = ['project', 'card', 'meeting', 'comment', 'case', 'document', 'file', 'supplier', 'thing', 'runsheet', 'spoken', 'booking', 'form', 'reminder', 'model', 'survey'] as const;
 export type SearchKind = (typeof SEARCH_KINDS)[number];
 export type SearchState = 'archived' | 'trash' | null;
 /** Projet qui n'est plus actif : écrit sur chaque ligne qui en vient ; absent pour un projet actif. */

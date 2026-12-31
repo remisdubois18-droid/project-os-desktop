@@ -63,8 +63,12 @@ export const EFFECT_LABELS: Record<TransitionEffect['to'], string> = {
   clear: 'est vidé',
 };
 
-/** Consigne et durée conseillée d'un statut (D-632), en phrases. */
-export const stateAdvice = (s: Pick<WorkflowStateDef, 'category' | 'description' | 'maxDays'>): string[] => [...(s.description ? [s.description] : []), ...(advisedDays(s) ? [`Durée conseillée : ${plural(advisedDays(s)!, 'jour', 'jours')}.`] : [])];
+/** Consigne et durée conseillée d'un statut (D-632), limite de sa colonne prise dans la fiche du projet (D-1497), en phrases. */
+export const stateAdvice = (s: Pick<WorkflowStateDef, 'category' | 'description' | 'maxDays' | 'limitField'>, projectFields: readonly FieldDef[] = []): string[] => [
+  ...(s.description ? [s.description] : []),
+  ...(advisedDays(s) ? [`Durée conseillée : ${plural(advisedDays(s)!, 'jour', 'jours')}.`] : []),
+  ...(s.limitField ? [`Limite de sa colonne au tableau : « ${projectFields.find((f) => f.key === s.limitField)?.label ?? s.limitField} » de la fiche du projet.`] : []),
+];
 
 export function describeEffect(e: TransitionEffect, fields: readonly FieldDef[]): string {
   const f = fields.find((x) => x.key === e.field);

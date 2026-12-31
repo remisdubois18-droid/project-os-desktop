@@ -4,13 +4,12 @@
  */
 import { useMemo, useState } from 'react';
 import type { Item } from '../../../core/contracts/entities';
-import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
+import { toIsoDate } from '../../../core/domain/dates';
 import { findType } from '../../../core/domain/method-model';
 import { itemWritable } from '../../../core/domain/project-writable';
-import { cutText } from '../../../core/domain/text';
 import { formatAmount } from '../../../core/finance/format';
 import { resolveRaidConfig } from '../../../core/raid/config';
-import { crewCompanies, siteDayTitle, daysToNote, inMonth, monthsOf, resolveSitelogConfig, siteDays, sitelogFigures, sitelogTotals, weatherText, type SiteDay, type SitelogConfig } from '../../../core/sitelog';
+import { crewCompanies, siteDayTitle, dayDoubts, daysToNote, incidentFollower, incidentNote, incidentTitle, inMonth, monthsOf, resolveSitelogConfig, siteDays, sitelogFigures, sitelogTotals, weatherText, type SiteDay, type SitelogConfig } from '../../../core/sitelog';
 import { formatDate, monthInWords, weekdayOf } from '../../components/dates';
 import { rowGestureFocus } from '../../components/gesture-focus';
 import { KeyFigures } from '../../components/KeyFigures';
@@ -27,10 +26,6 @@ import { PhoneDialog } from './PhoneDialog';
 
 /** Jours sans journal montrés à la fois. */
 const MISSING_SHOWN = 5;
-/** Un titre d'élément tient 200 signes, date comprise. */
-const INCIDENT_CHARS = 185;
-/** La date distingue deux incidents décrits pareil. */
-const followTitle = (d: SiteDay, incident: string) => `${cutText(incident, INCIDENT_CHARS).trim()} (${d.date ? formatDate(d.date) : d.ref})`;
 
 function useDays(ctx: ProjectContext) {
   const def = ctx.method.definition;
@@ -54,11 +49,11 @@ interface Asked {
   typed?: DayTyped;
 }
 
-function Days({ ctx, config, days, month, writable, onEdit }: { ctx: ProjectContext; config: SitelogConfig; days: readonly SiteDay[]; month: string; writable: boolean; onEdit: (d: SiteDay, from: HTMLElement) => void }) {
+function Days({ ctx, config, days, today, month, writable, onEdit }: { ctx: ProjectContext; config: SitelogConfig; days: readonly SiteDay[]; today: string; month: string; writable: boolean; onEdit: (d: SiteDay, from: HTMLElement) => void }) {
   const rows = useSliced()(days, month);
   const follow = followType(ctx);
   const canFollow = follow !== null && itemWritable(ctx.project, ctx.method.definition, follow.key);
-  const followed = useMemo(() => new Map(ctx.items.filter((i) => !i.deletedAt && i.typeKey === follow?.key).map((i) => [i.title, i])), [ctx.items, follow]);
+  const followed = useMemo(() => incidentFollower(ctx.items, follow?.key, follow?.roles?.description), [ctx.items, follow]);
   // Une colonne que la méthode ne suit pas ne se montre pas.
   const has = {
     weather: !!(config.morningField ?? config.afternoonField ?? config.lowField ?? config.highField ?? config.lostHoursField),
@@ -92,6 +87,11 @@ function Days({ ctx, config, days, month, writable, onEdit }: { ctx: ProjectCont
                   {d.date ? `${weekdayOf(d.date)} ${formatDate(d.date)}` : `${d.ref}, sans date`}
                 </button>
                 {d.twice && <div className="sitelog-note">Notée deux fois ({d.ref})</div>}
+                {dayDoubts(d, today).map((text) => (
+                  <div key={text} className="sitelog-note">
+                    À vérifier : {text}
+                  </div>
+                ))}
                 {d.photos > 0 && <div className="sitelog-note">{plural(d.photos, 'photo', 'photos')}</div>}
               </td>
               {has.weather && (
@@ -139,8 +139,8 @@ function Days({ ctx, config, days, month, writable, onEdit }: { ctx: ProjectCont
                   ) : (
                     <ul>
                       {d.incidents.map((x, n) => {
-                        const title = followTitle(d, x);
-                        const known = followed.get(title);
+                        const title = incidentTitle(d, x);
+                        const known = followed(d, x);
                         return (
                           <li key={n}>
                             {x}{' '}
@@ -154,7 +154,7 @@ function Days({ ctx, config, days, month, writable, onEdit }: { ctx: ProjectCont
                                   size="sm"
                                   variant="ghost"
                                   aria-label={`Suivre l’incident : ${title}`}
-                                  onClick={() => ctx.createItem(follow.key, { title, ...(follow.roles?.description ? { fields: { [follow.roles.description]: `Incident noté dans le journal de chantier${d.date ? ` le ${formatDateFr(d.date)}` : ''} : ${x}` } } : {}) })}
+                                  onClick={() => ctx.createItem(follow.key, { title, ...(follow.roles?.description ? { fields: { [follow.roles.description]: incidentNote(d, x) } } : {}) })}
                                 >
                                   Suivre…
                                 </Button>
@@ -271,7 +271,7 @@ export function SitelogTab({ ctx }: { ctx: ProjectContext }) {
               {missing.length > MISSING_SHOWN && <span className="muted">et {plural(missing.length - MISSING_SHOWN, 'autre avant', 'autres avant')}</span>}
             </div>
           )}
-          <Days ctx={ctx} config={config} days={shown} month={month} writable={writable} onEdit={(d, from) => open(d.id, d.date ?? '', rowGestureFocus(from))} />
+          <Days ctx={ctx} config={config} days={shown} today={today} month={month} writable={writable} onEdit={(d, from) => open(d.id, d.date ?? '', rowGestureFocus(from))} />
         </>
       )}
       {phone && (
@@ -309,8 +309,9 @@ export function SitelogTab({ ctx }: { ctx: ProjectContext }) {
 
 /** Encart du tableau de bord : les chiffres du journal, puis les incidents de la dernière journée notée. */
 export function SitelogCard({ ctx }: { ctx: ProjectContext }) {
-  const { config, days } = useDays(ctx);
-  const last = days.find((d) => d.date !== null);
+  const { config, days, today } = useDays(ctx);
+  // Une date à venir est une faute de frappe, pas la dernière journée du chantier (D-1498).
+  const last = days.find((d) => d.date !== null && d.date <= today);
   return (
     <SpaceCard
       title="Journal de chantier"
@@ -318,7 +319,7 @@ export function SitelogCard({ ctx }: { ctx: ProjectContext }) {
       figures={config ? sitelogFigures(sitelogTotals(days), config) : []}
       lines={(last?.incidents ?? []).map((text) => ({ id: last!.id, text: `${formatDate(last!.date!)} : ${text}` }))}
       nothing={!!config && days.length === 0}
-      empty={!config ? 'Réglage de la méthode à corriger dans le Studio.' : last ? `Dernière journée notée : ${formatDate(last.date!)}.` : 'Aucune journée datée.'}
+      empty={!config ? 'Réglage de la méthode à corriger dans le Studio.' : last ? `Dernière journée notée : ${formatDate(last.date!)}.` : 'Aucune journée datée jusqu’à aujourd’hui.'}
       more="Voir le journal"
       onOpen={ctx.openItem}
       onMore={() => ctx.showTab('sitelog')}

@@ -17,6 +17,7 @@ import { findType, findWorkflow, stateCategory } from '../../../core/domain/meth
 import { futureDecisionWarning } from '../../../core/decisions/future-date';
 import { campaignWarning } from '../../../core/quality/campaigns';
 import { waveWarning } from '../../../core/rollout/waves';
+import { liftedEffects } from '../../../core/visits/lifted';
 import { linkedResolver, type LinkedResolver } from '../../../core/domain/conditions';
 import { fileLinkId, fileLinkName, linkedIds, mapLinked } from '../../../core/domain/link-fields';
 import { transitionOptions } from '../../../core/domain/workflow';
@@ -596,6 +597,8 @@ export class ItemService {
     rank?: string | undefined;
     undo?: boolean | undefined;
     correlationId?: string | undefined;
+    /** Hors API publique : le statut est repris d'un fichier ou d'un autre outil. La réserve n'a pas été levée aujourd'hui (D-1497). */
+    takenOver?: boolean | undefined;
   }): Item {
     return this.s.tx(() => {
       const current = this.target(params, { state: params.to });
@@ -618,6 +621,7 @@ export class ItemService {
         today: toIsoDate(new Date(this.s.now())),
         me: ownPersonName(this.s),
         due: dueOfPassage(this.s, def, project.id, type.key),
+        also: liftedEffects(def, type.key, current.state, params.to).filter((e) => !params.takenOver || e.to !== 'today'),
         who: passageWhoOf(this.s, def, project.id, () => this.lastStateAuthor(current)),
       });
       if (!decision.allowed) throw new PosError('TRANSITION_BLOCKED', decision.message, { reasons: decision.reasons, derogable: decision.derogable });

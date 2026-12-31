@@ -256,7 +256,8 @@ export async function readBoardSource(call: BoardCopyCall, input: { projectId: s
     columns: board.columns,
     // Là où la personne voit chaque carte : le rangement brut d'une carte à statut peut dater.
     placements: layout?.follows ? effectivePlacements(items, board.placements, layout) : board.placements,
-    limits: (board.limits ?? []).map((l) => ({ columnKey: l.columnKey, limit: l.limit })),
+    // Une limite prise dans la fiche du projet (D-1497) n'est pas écrite sur la colonne : elle ne se copie pas.
+    limits: (board.limits ?? []).filter((l) => !l.fromProject).map((l) => ({ columnKey: l.columnKey, limit: l.limit })),
     archivedColumnIds,
     archivedCardIds: new Set(archive.cards.map((c) => c.itemId)),
     intakeId: archive.intakeColumnId,

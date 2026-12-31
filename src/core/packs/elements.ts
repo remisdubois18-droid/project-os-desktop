@@ -16,9 +16,12 @@ export function workflowElement(def: MethodDefinition, workflowKey: string): Wor
   const source = def.workflows.find((w) => w.key === workflowKey);
   if (!source) throw new PosError('NOT_FOUND', `Statuts inconnus dans la méthode : ${workflowKey}.`);
   const workflow: WorkflowDef = structuredClone(source);
-  // La place des cases vaut pour le dessin de cette méthode seulement (D-686).
+  // La place des cases vaut pour le dessin de cette méthode seulement (D-686) ; la limite prise dans la fiche du projet, pour cette fiche (D-1497).
   delete workflow.anyAt;
-  for (const s of workflow.states) delete s.at;
+  for (const s of workflow.states) {
+    delete s.at;
+    delete s.limitField;
+  }
   if (workflow.transitions) {
     workflow.transitions = workflow.transitions.map((t): TransitionDef => {
       const { typeKeys: _scope, ...rest } = t;
