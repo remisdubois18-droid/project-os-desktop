@@ -84,6 +84,9 @@ test('écrans : analyser depuis la Frise, créer depuis Recette, listes en petit
     // L'application entière ne défile pas.
     expect(await page.evaluate('document.documentElement.scrollHeight - innerHeight')).toBe(0);
     await taille(app, 1264, 801);
+    // La page l'apprend un instant après : le menu revient alors seul, et un clic trop tôt le refermerait.
+    await expect(filtres.getByLabel('Responsable')).toBeVisible();
+    await expect(page.locator('.nav-toggle')).toHaveAttribute('aria-expanded', 'true');
   });
 
   await test.step('une vue du portefeuille s’ouvre par le menu, sous son nom', async () => {
