@@ -227,36 +227,6 @@ Function posPropose
   ${EndIf}
 FunctionEnd
 
-; $1 = "" si le dossier $0, ou le dernier de son chemin qui existe déjà, est bien à cette place ; sinon l'endroit où mène un lien.
-Function posRealPlace
-  Push $2
-  Push $3
-  StrCpy $2 $0
-  ${DoUntil} ${FileExists} "$2\*.*"
-    ${GetParent} "$2" $1
-    ${If} $1 == ""
-    ${OrIf} $1 == $2
-      ${ExitDo}
-    ${EndIf}
-    StrCpy $2 $1
-  ${Loop}
-  StrCpy $1 ""
-  System::Call 'kernel32::CreateFileW(w r2, i 0, i 7, p 0, i 3, i 0x02000000, p 0) p .r3' ; FILE_FLAG_BACKUP_SEMANTICS (liens suivis)
-  ${If} $3 P<> -1
-    System::Call 'kernel32::GetFinalPathNameByHandleW(p r3, w .r1, i ${NSIS_MAX_STRLEN}, i 0) i .n'
-    System::Call 'kernel32::CloseHandle(p r3)'
-    System::Call 'kernel32::GetLongPathNameW(w r2, w .r2, i ${NSIS_MAX_STRLEN}) i .n'
-    ${If} $1 == "\\?\$2"
-      StrCpy $1 ""
-    ${Else}
-      StrCpy $1 $1 "" 4
-    ${EndIf}
-  ${EndIf}
-  ClearErrors
-  Pop $3
-  Pop $2
-FunctionEnd
-
 ; Juge le dossier $0 : $posText = "" s'il convient, sinon la raison. L'emplacement déjà tenu par Project OS et celui que l'installateur
 ; propose conviennent même s'ils contiennent autre chose : on n'y touche qu'aux fichiers du programme.
 Function posJudgeFolder
@@ -613,6 +583,12 @@ Function posAsideOf
   ${EndIf}
 FunctionEnd
 
+; $1 = le dossier vide qui dit, dans $posAside, de quelle version viennent ses fichiers : celle qui est inscrite.
+!macro posMark
+  ReadRegStr $1 SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" DisplayVersion
+  StrCpy $1 "$posAside\~v$1"
+!macroend
+
 ; Range à part la version $0, sans lancer son désinstallateur : jusqu'à la 0.10.10, il vidait tout le dossier. $posProblem nomme un fichier
 ; retenu.
 Function posSetAside
@@ -621,6 +597,13 @@ Function posSetAside
   Call posAsideOf
   ${If} $posFolder != ""
     Call posListOld
+    ${If} $posUnlisted == ""
+      !insertmacro posMark
+      CreateDirectory "$1"
+      ${IfNot} ${FileExists} "$1\*.*"
+        StrCpy $posUnlisted "1"
+      ${EndIf}
+    ${EndIf}
     ${If} $posUnlisted == ""
       Call posMoveOut
     ${Else}
@@ -641,6 +624,8 @@ Function posTidyAside
     ${EndIf}
   ${Loop}
   FileClose $R9
+  !insertmacro posMark
+  RMDir "$1"
   RMDir "$posAside"
   ClearErrors
 FunctionEnd
@@ -690,13 +675,19 @@ Function posPutBackAll
 FunctionEnd
 
 ; Une installation précédente a été coupée net pendant l'échange : la version $0, encore rangée à part, revient à sa place avant toute autre
-; chose. Même si la suite échoue ou si la personne annule, elle marche. Ce qui occupe sa place vient de l'échange coupé.
+; chose. Même si la suite échoue ou si la personne annule, elle marche. Ce qui occupe sa place vient de l'échange coupé. Si une autre version a
+; été inscrite depuis (réparation avec un installateur plus ancien, qui ne connaît pas ce dossier), ce n'est plus qu'un reste.
 Function posRestoreCut
   Call posAsideOf
   ${If} $posFolder == ""
   ${OrIf} $posAside != "$posFolder\${POS_OLD}"
   ${OrIfNot} ${FileExists} "$posAside\*.*"
   ${OrIf} ${FileExists} "$posFolder\${POS_DONE}\*.*"
+    Return
+  ${EndIf}
+  !insertmacro posMark
+  ${IfNot} ${FileExists} "$1\*.*"
+    CreateDirectory "$posFolder\${POS_DONE}"
     Return
   ${EndIf}
   SetOutPath $TEMP ; un dossier courant ne peut pas être retiré
@@ -709,8 +700,10 @@ Function posRestoreCut
   !insertmacro posNote "#"
   FindFirst $R1 $R2 "$posAside\*.*"
   ${DoWhile} $R2 != ""
+    StrCpy $R3 $R2 2
     ${If} $R2 != "."
     ${AndIf} $R2 != ".."
+    ${AndIf} $R3 != "~v" ; posMark
       ${If} ${FileExists} "$posAside\$R2\*.*"
         Push $R2
         Call posListFolder
@@ -876,6 +869,16 @@ Function posRetarget
   ClearErrors
 FunctionEnd
 
+; Restes de $posFolder qui n'ont pas pu être effacés : l'échange n'y serait pas sûr.
+Function posCheckLeft
+  ${If} ${FileExists} "$posFolder\${POS_NEW}\*.*"
+  ${OrIf} ${FileExists} "$posFolder\${POS_DONE}\*.*"
+    StrCpy $posText "Une installation interrompue a laissé des fichiers qu'un autre logiciel tient, dans ce dossier :$\r$\n$posFolder$\r$\n$\r$\nRedémarrez l'ordinateur, puis relancez cet installateur."
+    StrCpy $posExitCode ${POS_EXIT_OLD}
+    Call posStop
+  ${EndIf}
+FunctionEnd
+
 ; Tout ce qui doit être vrai avant de copier. Rien de la version en place n'est touché.
 Function posPrepare
   InitPluginsDir
@@ -914,6 +917,7 @@ Function posPrepare
     Pop $posPlace
   ${EndIf}
   ; 3. Une installation précédente coupée net (courant, arrêt forcé) : la version en place redevient entière, les restes sont effacés.
+  Call posDropFormer
   StrCpy $0 "compte"
   Call posRestoreCut
   StrCpy $0 "place"
@@ -922,14 +926,12 @@ Function posPrepare
   Call posRestoreCut
   StrCpy $posFolder $posPlace
   Call posDropWork
+  ${If} $posSecure != "1" ; sinon, rien n'est rangé là (posAsideOf)
+    Call posCheckLeft
+  ${EndIf}
   StrCpy $posFolder $INSTDIR
   Call posDropWork
-  ${If} ${FileExists} "$INSTDIR\${POS_NEW}\*.*"
-  ${OrIf} ${FileExists} "$INSTDIR\${POS_DONE}\*.*"
-    StrCpy $posText "Une installation interrompue a laissé des fichiers qu'un autre logiciel tient, dans ce dossier :$\r$\n$INSTDIR$\r$\n$\r$\nRedémarrez l'ordinateur, puis relancez cet installateur."
-    StrCpy $posExitCode ${POS_EXIT_OLD}
-    Call posStop
-  ${EndIf}
+  Call posCheckLeft
   ; 4. La place, avant de fermer l'application.
   posSpaceAgain:
   Call posCheckSpace
@@ -1066,8 +1068,16 @@ Function posSwap
     ${If} $posBroken != ""
       Call posNoneLeft
     ${EndIf}
-    StrCpy $posText "La nouvelle version n'a pas été installée : sa place est prise par ce fichier ou ce dossier, qui n'est pas à ${PRODUCT_NAME}.$\r$\n$posProblem$\r$\n$\r$\nDéplacez-le, puis relancez cet installateur."
     StrCpy $posExitCode ${POS_EXIT_KEPT}
+    StrCpy $posText "La nouvelle version n'a pas été installée : sa place est prise par ce fichier ou ce dossier, qui n'est pas à ${PRODUCT_NAME}.$\r$\n$posProblem$\r$\n$\r$\nDéplacez-le, puis relancez cet installateur."
+    ${If} $posSecure == "1"
+      ${GetParent} "$posProblem" $0
+      Call posRealPlace
+      ${If} $1 != ""
+        StrCpy $posExitCode ${POS_EXIT_FOLDER}
+        StrCpy $posText "Un dossier de ${PRODUCT_NAME} est un lien vers un autre endroit :$\r$\n$0$\r$\n$\r$\nInstallé pour tous les comptes, il doit être un vrai dossier. Remettez-le en place, puis relancez cet installateur. Rien n'a été changé."
+      ${EndIf}
+    ${EndIf}
     Call posStop
   ${EndIf}
   StrCpy $posFolder $INSTDIR
@@ -1076,9 +1086,11 @@ Function posSwap
   Call posMoveIn
   StrCpy $posProblem $posBroken
   ${If} $posProblem == ""
+    CreateDirectory "$INSTDIR\${POS_DONE}" ; dès le dernier fichier : coupé après, rien de plus ancien ne doit revenir ici
     Call posVerifyFiles
   ${EndIf}
   ${If} $posProblem != ""
+    RMDir "$INSTDIR\${POS_DONE}"
     Push $posProblem
     Call posTakeOut
     StrCpy $posProblem ""
@@ -1092,8 +1104,11 @@ Function posSwap
   ; L'échange est fait. Le reste ne fait plus que ranger.
   StrCpy $posStep ""
   SetErrorLevel -1
-  RMDir /r "$INSTDIR\${POS_NEW}"
   ; Inscrite aussitôt à sa place : coupée ici, l'installation suivante et la désinstallation la trouvent. electron-builder écrit le reste.
+  ${If} $posPlace != $INSTDIR
+  ${AndIf} $posSecure != "1"
+    WriteRegStr SHELL_CONTEXT "${INSTALL_REGISTRY_KEY}" "${POS_FORMER}" $posPlace
+  ${EndIf}
   WriteRegStr SHELL_CONTEXT "${INSTALL_REGISTRY_KEY}" InstallLocation "$INSTDIR"
   StrCpy $0 "/currentuser"
   ${If} $installMode == "all"
@@ -1101,12 +1116,14 @@ Function posSwap
   ${EndIf}
   WriteRegStr SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" UninstallString '"$INSTDIR\${UNINSTALL_FILENAME}" $0'
   WriteRegStr SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" QuietUninstallString '"$INSTDIR\${UNINSTALL_FILENAME}" $0 /S'
+  RMDir /r "$INSTDIR\${POS_NEW}"
   StrCpy $0 "cible"
   Call posDropAside
   StrCpy $0 "place"
   Call posDropAside
   ${If} $posPlace != $INSTDIR
     Call posRetarget
+    Call posDropFormer
   ${EndIf}
   ${If} $posOther != ""
     StrCpy $posFolder $posOther

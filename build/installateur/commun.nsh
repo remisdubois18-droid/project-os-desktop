@@ -27,6 +27,7 @@ Var posHeldOk
 !define POS_NEW "~pos-neuf"   ; la nouvelle version, copiée et contrôlée avant de toucher à l'ancienne
 !define POS_OLD "~pos-avant"  ; l'ancienne, le temps de l'échange : s'il est encore là, l'échange n'a pas abouti, et elle est à remettre
 !define POS_DONE "~pos-fini"  ; dossier vide posé quand la nouvelle est en place et inscrite : ${POS_OLD} n'est plus qu'un reste à effacer
+!define POS_FORMER "AncienDossier" ; valeur du registre : l'ancien dossier, après un changement de dossier, tant qu'il n'est pas vidé
 !define POS_WORK_LONG 11      ; caractères de plus qu'ils ajoutent à un chemin, barre comprise
 
 ; Lit une ligne de $R9 : $R6 = F, D ou "" à la fin ; $R7 = taille ; $R8 = chemin.
@@ -232,15 +233,56 @@ Function ${POS_UN}posInPrograms
   StrCpy $R0 "1"
 FunctionEnd
 
+; $1 = "" si le dossier $0, ou le dernier de son chemin qui existe déjà, est bien à cette place ; sinon l'endroit où mène un lien, ou « ? ».
+Function ${POS_UN}posRealPlace
+  Push $2
+  Push $3
+  StrCpy $2 $0
+  ${DoUntil} ${FileExists} "$2\*.*"
+    ${GetParent} "$2" $1
+    ${If} $1 == ""
+    ${OrIf} $1 == $2
+      ${ExitDo}
+    ${EndIf}
+    StrCpy $2 $1
+  ${Loop}
+  StrCpy $1 "?"
+  System::Call 'kernel32::CreateFileW(w r2, i 0, i 7, p 0, i 3, i 0x02000000, p 0) p .r3' ; FILE_FLAG_BACKUP_SEMANTICS (liens suivis)
+  ${If} $3 P<> -1
+    System::Call 'kernel32::GetFinalPathNameByHandleW(p r3, w .r1, i ${NSIS_MAX_STRLEN}, i 0) i .n'
+    System::Call 'kernel32::CloseHandle(p r3)'
+    System::Call 'kernel32::GetLongPathNameW(w r2, w .r2, i ${NSIS_MAX_STRLEN}) i .n'
+    ${If} $1 == "\\?\$2"
+      StrCpy $1 ""
+    ${Else}
+      StrCpy $1 $1 "" 4
+      ${If} $1 == ""
+        StrCpy $1 "?"
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
+  ClearErrors
+  Pop $3
+  Pop $2
+FunctionEnd
+
 ; Efface dans $posFolder les restes d'une installation coupée net. Installation pour tous : seulement sous Program Files. L'installateur
 ; n'efface une ancienne version rangée à part que si ${POS_DONE} le permet : sinon posRestoreCut la remet. Le désinstallateur efface tout.
 Function ${POS_UN}posDropWork
-  Push $0
-  StrCpy $0 $posFolder
-  Call ${POS_UN}posInPrograms
-  Pop $0
-  ${If} $posSecure != "1"
-  ${OrIf} $R0 == "1"
+  StrCpy $R0 "1"
+  ${If} $posSecure == "1"
+    Push $0
+    Push $1
+    StrCpy $0 $posFolder
+    Call ${POS_UN}posInPrograms
+    Call ${POS_UN}posRealPlace
+    ${If} $1 != ""
+      StrCpy $R0 "0"
+    ${EndIf}
+    Pop $1
+    Pop $0
+  ${EndIf}
+  ${If} $R0 == "1"
     RMDir /r "$posFolder\${POS_NEW}"
     !ifndef BUILD_UNINSTALLER
       ${If} ${FileExists} "$posFolder\${POS_DONE}\*.*"
@@ -252,6 +294,38 @@ Function ${POS_UN}posDropWork
     !ifndef BUILD_UNINSTALLER
       ${EndIf}
     !endif
+  ${EndIf}
+  ClearErrors
+FunctionEnd
+
+; Changement de dossier : efface dans l'ancien ce qu'une coupure y a laissé. Son adresse reste inscrite jusque-là.
+Function ${POS_UN}posDropFormer
+  ReadRegStr $0 SHELL_CONTEXT "${INSTALL_REGISTRY_KEY}" "${POS_FORMER}"
+  ReadRegStr $1 SHELL_CONTEXT "${INSTALL_REGISTRY_KEY}" InstallLocation
+  ${If} $0 != ""
+    ${If} $0 != $1 ; sinon le programme y est encore, ou y est revenu
+      StrCpy $posFolder $0
+      ${If} ${FileExists} "$posFolder\${POS_OLD}\*.*"
+        CreateDirectory "$posFolder\${POS_DONE}"
+        Call ${POS_UN}posDropWork
+        File "/oname=$PLUGINSDIR\fichiers.txt" "${BUILD_RESOURCES_DIR}\installateur-genere\fichiers.txt"
+        FileOpen $R9 "$PLUGINSDIR\fichiers.txt" r
+        ${Do}
+          Call ${POS_UN}posNextLine
+          ${If} $R6 == ""
+            ${ExitDo}
+          ${ElseIf} $R6 == "D"
+            RMDir "$posFolder\$R8" ; vide, sinon il reste
+          ${EndIf}
+        ${Loop}
+        FileClose $R9
+      ${EndIf}
+      RMDir "$posFolder"
+    ${EndIf}
+    ${If} $0 == $1
+    ${OrIfNot} ${FileExists} "$0\${POS_OLD}\*.*"
+      DeleteRegValue SHELL_CONTEXT "${INSTALL_REGISTRY_KEY}" "${POS_FORMER}"
+    ${EndIf}
   ${EndIf}
   ClearErrors
 FunctionEnd
