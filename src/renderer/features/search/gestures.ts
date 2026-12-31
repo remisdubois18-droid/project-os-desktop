@@ -397,7 +397,7 @@ interface ProjectPlace {
 /** Où se trouve chaque rubrique d'un projet, et la route qui y mène. */
 function placesOf(nav: CurrentProjectNav): ProjectPlace {
   const spaces = new Map(
-    nav.groups.flatMap((g) => g.tabs.flatMap((t) => [...(t.views ?? []).map((v) => [v.key, { space: g.label, tab: `${t.label} › ${v.label}` }] as const), [t.key, { space: g.label, tab: t.label }] as const])),
+    nav.groups.flatMap((g) => g.tabs.flatMap((t) => [...(t.views ?? []).map((v) => [v.key, { space: g.label, tab: v.label ? `${t.label} › ${v.label}` : t.label }] as const), [t.key, { space: g.label, tab: t.label }] as const])),
   );
   return {
     nav,
