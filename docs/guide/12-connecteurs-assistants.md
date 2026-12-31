@@ -1225,7 +1225,7 @@ Pour « Administration » et « Réunion — actions », lisez **Contenu exact d
 - Un nom est reconnu en entier, ou par un seul de ses mots si ce mot a quatre lettres ou plus.
 - Le nom entier d’une personne garde la même étiquette, avec toutes ses écritures de la **Liste des personnes**. Un mot seul a la sienne.
 - Dans votre question, un prénom ou un nom seul désigne la personne connue qui le porte, si elle est seule à le porter. Écrivez-le avec sa
-  majuscule. Sinon, l’aperçu et la réponse le disent : écrivez le nom entier.
+  majuscule. Dans tous les autres cas, l’aperçu et la réponse le disent : écrivez le nom entier.
 - Un mot courant qui est aussi un nom connu peut être remplacé, comme « Petit ». Il revient tel qu’il était écrit.
 - Les références, comme « A-12 », et les dates ordinaires partent telles quelles.
 - Le lien entre étiquettes et vrais noms reste en mémoire le temps de la demande. Il n’est ni envoyé, ni enregistré.
