@@ -84,6 +84,24 @@ La première ligne remplie du tableau donne le nom des colonnes. Chaque ligne su
 - « 10/09/2026 » est toujours lu 10 septembre. Si l’export est américain, mettez ses dates en AAAA-MM-JJ.
 - L’aperçu signale les dates qui peuvent se lire des deux façons. Une date impossible, ou écrite autrement, met la ligne en erreur.
 
+### Importer un élément confié à plusieurs personnes
+
+Une case peut nommer plusieurs personnes, par exemple « Camille Martin ; Hugo Bernard ». Un élément n’a qu’un responsable :
+
+- **La première personne** devient responsable. À la mise à jour, le responsable actuel le reste si le fichier le cite encore.
+- **Les autres** reçoivent une part égale de la charge. L’aperçu écrit par exemple « charge partagée : Camille Martin 50 %, Hugo Bernard 50 % ».
+- **Un partage réglé à la main** reste, tant que le fichier cite les mêmes personnes.
+
+Les parts se lisent et se changent dans **Affectations des éléments** (voir le [chapitre 6](06-risques-budget.md)).
+
+**À savoir :**
+
+- Séparez les noms par un point-virgule ou un retour à la ligne : c’est le plus sûr. Une virgule est comprise entre deux noms complets.
+- « Martin, Camille » reste une seule personne. En cas de doute, l’aperçu prévient : lisez l’avertissement avant d’importer.
+- Pour un élément sans charge, comme un risque, seule la première personne est reprise. L’aperçu nomme les autres.
+- Si votre méthode a un champ « Plusieurs personnes », reliez-lui la colonne : il garde tous les noms.
+- La liste **Mon travail** montre l’élément au responsable seulement.
+
 ### Retrouver d’où vient un élément
 
 Ouvrez la fiche d’un élément créé par l’import. À droite, sous l’historique, le cadre **Provenance** donne le fichier et la ligne.
@@ -109,7 +127,7 @@ Chaque import forme un lot, qui s’annule en entier.
 Ce que fait l’annulation :
 
 - Les éléments créés vont dans **Éléments supprimés**, volet **Fiche projet**. Les liens créés sont retirés.
-- Les éléments mis à jour retrouvent leur titre, leurs champs, leur étape et leurs dates imposées.
+- Les éléments mis à jour retrouvent leur titre, leurs champs, leur étape, leurs dates imposées et le partage de leur charge.
 - Un projet créé par l’import reste. Vous pouvez le supprimer à part (voir le [chapitre 4](04-projets-vues.md)).
 
 L’annulation est refusée dans ces cas :
@@ -195,9 +213,13 @@ L’import reprend les tâches avec leur hiérarchie, leurs liens, leur avanceme
 | Contraintes et dates limites | Oui | Non | Non |
 | Jalons | Oui | Oui | Avec la colonne « Jalon » |
 | Tâches désactivées | Oui | Oui | Non |
+| Personnes affectées, avec leur part | Oui | Oui | Avec la colonne des ressources |
+| Tâches interrompues, signalées | Oui | Oui | Non |
 
 **À savoir :**
 
+- Une tâche confiée à plusieurs personnes garde un responsable : la première. Les autres reçoivent leur part du travail prévu dans le fichier.
+- Le matériel et les coûts affectés à une tâche ne sont pas repris comme des personnes. L’aperçu le dit.
 - Pour importer les ressources au lieu des tâches, choisissez « Ressources » dans **Table du fichier de planification**.
 - Les calendriers, les coûts, les champs personnalisés et les sous-projets ne sont pas repris.
 - Un `.mpp` protégé par un mot de passe est refusé. S’il ne peut pas être lu, enregistrez-le en XML.
@@ -248,6 +270,7 @@ L’aperçu prévient quand une tâche du fichier ne tombe pas juste :
 | Une tâche de 2 heures | Elle occupe une demi-journée. |
 | Deux tâches qui se suivent dans la même matinée | La seconde sera repoussée à l’après-midi par **Recalculer le planning…**. |
 | Une tâche marquée « Jalon » qui a une durée | Elle est reprise comme une tâche. |
+| Une tâche interrompue puis reprise | Elle est reprise d’un seul tenant, du premier au dernier jour. L’aperçu donne les jours d’arrêt, si le fichier les contient. |
 | Une tâche désactivée | Elle n’est pas importée. Choisissez **Créer** sur sa ligne pour la reprendre. |
 
 ### Recréer les liens entre les tâches

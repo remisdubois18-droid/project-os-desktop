@@ -15,6 +15,7 @@ import { checksumOf, sha256 } from '../../util/hash';
 import { icsTable } from '../../../core/imports/ics';
 import { isMpx, parseMpx, PLANNING_LIMITS } from '../../../core/imports/mpx';
 import { followsThatDay, mpxMarks } from '../../../core/imports/planning-marks';
+import { mpxPeople, nameKey } from '../../../core/imports/several-people';
 import { MPX_NO_PREDECESSORS, mpxTaskLinks, planImportLinks, workTimeOf } from '../../../core/imports/planning-links';
 import { type ImportLinksParams, pushDetail, writeImportLinks } from './links';
 import { isMspdi, mspdiResourceTable, mspdiTaskTable, parseMspdi } from '../../../core/imports/mspdi';
@@ -27,7 +28,7 @@ import { mppResourceTable, mppTaskTable, type MppResult } from '../../../core/im
 import { readMpp } from './mpp';
 import { type Analysis, CSV_MAX_RECORDS, type PreparedDatabase, RollbackSignal, fr, isLeftover, referenceRowsOf, withLeftoverNotice } from './service-support';
 import { ImportServiceBase } from './service-base';
-import { peopleNames } from '../core/person-names';
+import { listedNames, peopleNames } from '../core/person-names';
 
 /** Couche de la lecture et de l'analyse du service des imports (voir `service.ts`). */
 export abstract class ImportSources extends ImportServiceBase {
@@ -234,6 +235,8 @@ export abstract class ImportSources extends ImportServiceBase {
       table = { ...table, issues: project.issues, ...(planningLinks ? { planningLinks } : {}), ...(sheet !== 'Ressources' && !read ? { planningLinksNote: MPX_NO_PREDECESSORS } : {}) };
       const planningMarks = sheet === 'Ressources' ? undefined : mpxMarks(project.tasks);
       if (planningMarks?.some(Boolean)) table = { ...table, planningMarks };
+      const planningPeople = sheet === 'Ressources' ? undefined : mpxPeople(project.tasks, project.resources);
+      if (planningPeople) table = { ...table, planningPeople };
       if (table.headers.length === 0) problems.push(project.issues[0]?.message ?? 'Aucune table lisible dans ce fichier MPX.');
     } else {
       const project = parseMspdi(text, limits);
@@ -346,6 +349,8 @@ export abstract class ImportSources extends ImportServiceBase {
     const table = loaded.table;
     const fileName = basename(p.sourcePath);
     const existing = project ? this.s.items.list({ projectId: project.id }) : [];
+    const people = peopleNames(this.s);
+    const listed = new Set(listedNames(this.s).map(nameKey));
     const planInput: PlanInput = {
       table,
       def,
@@ -355,7 +360,9 @@ export abstract class ImportSources extends ImportServiceBase {
       settings,
       fileName,
       retainedKeys: project ? this.retainedKeys(project.id) : [],
-      people: peopleNames(this.s),
+      people,
+      listed: (name) => listed.has(nameKey(people.canonical(name))),
+      sharing: this.shareRules(def, project?.id ?? null),
       // D-337 : jour local du poste, auquel l'avancement repris est contrôlé (comme `items.setProgress`).
       ...(settings.keepProgress === true ? { today: toIsoDate(new Date(this.s.now())) } : {}),
     };

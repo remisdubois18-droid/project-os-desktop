@@ -36,6 +36,7 @@ import { milestoneChoice, sameRoleField, warnWholeDays, type MilestoneChoice } f
 import { assignProgress, SUMMARY_HEADER } from './progress';
 import { assignScheduling } from './scheduling';
 import { TOOL_PROFILES } from './profiles';
+import { assignShares, keepOwner, namesList, peopleReader, withoutUnits, type RowPeople, type ShareRules } from './several-people';
 
 /** Colonne de l'identifiant unique d'une tâche dans la table lue d'un planning (`mspdi.ts`, `mpx.ts`, `mpp.ts`). */
 export const PLANNING_UID_HEADER = 'Identificateur unique';
@@ -68,6 +69,10 @@ export interface PlanInput {
   today?: string;
   /** Liste des personnes : une autre écriture lue dans le fichier vaut le nom de la fiche, comme à l'écriture (D-319). */
   people?: PersonResolver | undefined;
+  /** D-1525 : vrai pour le nom d'une personne de la liste. */
+  listed?: ((name: string) => boolean) | undefined;
+  /** D-1525 : types qui portent une charge et parts d'aujourd'hui ; absent : rien ne se partage. */
+  sharing?: ShareRules | undefined;
 }
 
 /** Ligne planifiée : aperçu + ce que l'exécution doit écrire. */
@@ -92,6 +97,8 @@ export interface PlannedRow extends ImportRowPreview {
   typeKey?: string;
   /** D-1236 : élément placé au soir d'une seule date, comme un jalon. */
   point?: boolean;
+  /** D-1525 : personnes lues, par champ « personne ». */
+  people?: RowPeople;
 }
 
 export interface Plan {
@@ -354,6 +361,11 @@ export function buildPlan(input: PlanInput): Plan {
     return linkedIds(id).map((x) => input.existing.find((i) => i.id === x)?.ref ?? x).join(', ');
   };
 
+  const peopleAt = peopleReader(table, input.listed ?? (() => false), personName);
+  /** Dit une fois par fichier. */
+  const toldOnce = new Set<string>();
+  const doubted = new Set<number>();
+
   const dateMessages = ambiguousDateMessages(table, mapping, targetByKey);
   const numberMessages = ambiguousNumberMessages(table, mapping, targetByKey);
   const refSeen = new Map<string, number>(); // référence → première ligne
@@ -388,6 +400,23 @@ export function buildPlan(input: PlanInput): Plan {
     let stateKey: string | null | undefined;
     let phaseValue: string | null | undefined;
 
+    const people: RowPeople = new Map();
+    const once = (message: string) => {
+      if (!toldOnce.has(message)) warn('method_rule', message);
+      toldOnce.add(message);
+    };
+    /** Case de personnes (D-1525) : la première est rendue, toutes sont gardées sous le champ. */
+    const firstPerson = (ci: number, field: string | undefined): string => {
+      const read = peopleAt(index, ci);
+      if (read.things.length) once(`Le fichier affecte aussi ${namesList(read.things.map((x) => `« ${x} »`))} : c’est un matériel ou un coût, pas une personne. Il n’est pas repris.`);
+      if (read.doubt && !doubted.has(ci)) {
+        doubted.add(ci);
+        warn('method_rule', `« ${r.cells[ci]!.trim()} » est repris comme une seule personne, comme les autres cases écrites ainsi. S’il y en a plusieurs, séparez leurs noms par un point-virgule dans le fichier.`);
+      }
+      if (field && read.people.length) people.set(field, read.people);
+      return read.people[0]?.name ?? '';
+    };
+
     mapping.forEach((key, ci) => {
       if (!key) return;
       const t = targetByKey.get(key)!;
@@ -409,7 +438,11 @@ export function buildPlan(input: PlanInput): Plan {
         return;
       }
       // Lecture de la cellule : règle commune de l'import et des connecteurs (CH-31).
-      const read = readTargetCell(t, f, raw, { valueMap: settings.valueMappings?.[key], lookupRef, personName });
+      // Une case de personnes se découpe d'abord ; « Plusieurs personnes » les prend toutes.
+      const several = f?.type === 'people' && ci === table.planningPeople?.column;
+      const person = f?.type === 'person' || several ? firstPerson(ci, several || fromPeriod ? undefined : f.key) : null;
+      const value = several ? peopleAt(index, ci).people.map((p) => p.name).join('; ') : (person ?? (f?.type === 'people' ? withoutUnits(raw) : raw));
+      const read = readTargetCell(t, f, value, { valueMap: settings.valueMappings?.[key], lookupRef, personName });
       if (t.kind === 'title') {
         if (read.error) errors.push({ column: header, message: read.error });
         else if (read.value !== null) titleValue = read.value as string;
@@ -444,9 +477,10 @@ export function buildPlan(input: PlanInput): Plan {
     let match: ImportRowPreview['match'] = found ? { itemId: found.id, ref: found.ref, title: found.title, by: reached?.by ?? 'ref' } : null;
     if (updates || milestoneType) {
       const cell = (ci: number) => (ci < 0 ? null : r.cells[ci]!.trim() || null);
+      const person = personColumn < 0 ? null : firstPerson(personColumn, rowType.roles?.assignee) || null;
       const returned = updates
-        ? returnedFields(def, updates, { start: cell(startColumn), end: cell(endColumn), person: cell(personColumn), summary: cell(summaryColumn) === 'Oui', filledActuals: table.planningOrigins?.[index]?.filledActuals }, { hasChildren: parentIds.has(updates.id), computed: follows.get(updates.id) ?? null })
-        : { values: milestoneFields(milestoneType!, cell(endColumn) ?? cell(startColumn), cell(personColumn)), note: null };
+        ? returnedFields(def, updates, { start: cell(startColumn), end: cell(endColumn), person, summary: cell(summaryColumn) === 'Oui', filledActuals: table.planningOrigins?.[index]?.filledActuals }, { hasChildren: parentIds.has(updates.id), computed: follows.get(updates.id) ?? null })
+        : { values: milestoneFields(milestoneType!, cell(endColumn) ?? cell(startColumn), person), note: null };
       if (returned.note) warn('method_rule', returned.note);
       for (const [key, value] of Object.entries(returned.values)) {
         const f = rowType.fields.find((x) => x.key === key && !x.formula);
@@ -591,6 +625,7 @@ export function buildPlan(input: PlanInput): Plan {
     if (decision === 'update' && current) {
       // Rapprochement par titre : titres identiques après normalisation, le titre existant est conservé.
       if (match!.by === 'title') titleValue = null;
+      keepOwner(people, patch, current, input.sharing);
       if (titleValue !== null && titleValue !== current.title) changes.push({ label: 'Titre', before: current.title, after: titleValue });
       for (const [k, v] of Object.entries(patch)) {
         if (jsonEqual(current.fields[k] ?? null, v)) {
@@ -655,6 +690,7 @@ export function buildPlan(input: PlanInput): Plan {
       externalSource: !known && ek && (planningUid < 0 || uidTrusted) ? (toolSource ?? null) : null,
       ...(milestoneType && finalDecision === 'create' ? { typeKey: milestoneType.key } : {}),
       ...(mark && rowType !== type && finalDecision !== 'skip' ? { typeLabel: rowType.label } : {}),
+      ...(people.size ? { people } : {}),
       point: isMilestoneType(def, finalDecision === 'create' ? rowType.key : (current?.typeKey ?? rowType.key)),
     };
   });
@@ -662,8 +698,8 @@ export function buildPlan(input: PlanInput): Plan {
   // BAO-2 : hiérarchie gardée (réglage explicite seulement ; sans lui, rien ne change, ni le plan ni l'empreinte).
   assignHierarchy(rows, table, settings);
   // D-337 : avancement réel et référence (réglage explicite seulement ; sans lui, rien ne change, ni le plan ni l'empreinte).
+  const byId = new Map(input.existing.map((i) => [i.id, i]));
   if (settings.keepProgress === true && input.today) {
-    const byId = new Map(input.existing.map((i) => [i.id, i]));
     const hasChildren = (id: string) => parentIds.has(id);
     assignProgress(rows, table, (id) => byId.get(id), input.today, hasChildren);
     // Des demi-journées ne valent que pour les dates qui viennent du même fichier (D-1368).
@@ -672,6 +708,7 @@ export function buildPlan(input: PlanInput): Plan {
     assignScheduling(rows, table, (id) => byId.get(id), hasChildren, (i) => table.planningOrigins?.[i]?.heldStart ?? null, dated);
   }
 
+  assignShares(rows, def, type.key, input.sharing, (id) => byId.get(id), table.planningPeople !== undefined);
   warnWholeDays(rows, table, settings.keepLinks === true);
 
   return { columns, targets, valueChoices, rows, problems, milestones };
@@ -740,7 +777,7 @@ export function countStatuses(rows: { status: ImportRowPreview['status'] }[]): R
 
 /** Aperçu public d'une ligne planifiée (sans les données d'exécution). */
 export function toPreviewRow(r: PlannedRow): ImportRowPreview {
-  const { titleValue: _t, patch: _p, statePath: _s, phaseValue: _ph, sourceLabel: _l, externalKey: _k, externalSource: _o, parentIndex: _pi, typeKey: _t2, point: _pt, ...preview } = r;
+  const { titleValue: _t, patch: _p, statePath: _s, phaseValue: _ph, sourceLabel: _l, externalKey: _k, externalSource: _o, parentIndex: _pi, typeKey: _t2, point: _pt, people: _pp, ...preview } = r;
   return preview;
 }
 

@@ -10,6 +10,7 @@ import type { ActualProgress } from '../../../core/domain/actual-progress';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import type { TaskScheduling } from '../../../core/domain/task-constraint';
 import type { PlannedRow } from '../../../core/imports';
+import type { SharesChange } from '../../../core/resources';
 import type { AccessResult } from '../../../core/imports/access';
 import { WORK_DIRECTORY_LEFT } from './access';
 import type { OdbResult } from '../../../core/imports/odb';
@@ -70,6 +71,8 @@ export interface BeforeSnapshot {
   scheduling?: { before: TaskScheduling; after: TaskScheduling };
   /** Avancement réel changé par la ligne (G-planning-1) : même règle. Absent d'un lot plus ancien, même s'il en a changé un (`keptOnRevert`). */
   progress?: { before: ActualProgress; after: ActualProgress };
+  /** Partage de la charge changé par la ligne (D-1525) : même règle. */
+  shares?: SharesChange;
 }
 
 export type PreparedDatabase = {
@@ -100,6 +103,8 @@ export interface Applied {
   item: Item;
   before: BeforeSnapshot | null;
   warnings: string[];
+  /** Parts des autres personnes, à écrire après toutes les lignes (D-1525). */
+  shares?: { name: string; percent: number }[];
 }
 
 export class RollbackSignal extends Error {}

@@ -8,6 +8,7 @@ import type { TaskScheduling } from '../domain/task-constraint';
 import type { PlanningTaskLinks } from './planning-links';
 import type { PlanningMark } from './planning-marks';
 import type { PlanningItemOrigin } from './planning-return';
+import type { TaskPeople } from './several-people';
 import { plural } from '../domain/text';
 import type { ImportDelimiter } from '../contracts/api/imports';
 import { PosError } from '../contracts/errors';
@@ -331,6 +332,8 @@ export interface CsvTable {
   planningMarks?: (PlanningMark | null)[];
   /** D-1368 : demi-journées que disent les heures de chaque ligne, dans l'ordre de `rows` ; `null` : le fichier ne les donne pas. */
   planningHalves?: (DayHalves | null)[];
+  /** D-1525 : personnes de chaque ligne et leur part, dans l'ordre de `rows` ; `column` : la colonne des ressources (planning seulement). */
+  planningPeople?: { column: number; tasks: (TaskPeople | null)[] };
   /** D-424 (relecture) : phrase dite dans le bilan des liens quand la table n'en porte aucun (MPX sans colonne de prédécesseurs). */
   planningLinksNote?: string;
   /** Fichier CSV : un nombre y est un texte, dont le séparateur peut être un décimal ou un séparateur de milliers (D-656). */

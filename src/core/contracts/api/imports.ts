@@ -10,6 +10,7 @@
 import { z } from 'zod';
 import { CONSTRAINT_TYPES } from '../../domain/task-constraint';
 import { IMPORT_MAX_ROWS } from '../../imports/limits';
+import { ASSIGNMENT_PARTS_MAX } from '../../resources';
 import type { FieldType } from '../method';
 import { idSchema, type ModuleApi } from './common';
 
@@ -198,6 +199,8 @@ const applyRowSchema = z.strictObject({
       scheduling: importSchedulingSchema.optional(),
       /** D-1236 : type de l'élément créé, s'il n'est pas celui de l'import (jalon d'un planning). */
       typeKey: z.string().min(1).max(80).optional(),
+      /** D-1525 : parts des autres personnes de la tâche, écrites après les lignes ; absent : inchangées. */
+      shares: z.array(z.strictObject({ name: z.string().min(1).max(2000), percent: z.number().gt(0).max(100) })).max(ASSIGNMENT_PARTS_MAX).optional(),
     })
     .optional(),
 });
@@ -434,6 +437,8 @@ export interface ImportRowPreview {
   reference?: { start: string; end: string };
   /** D-1236 : nom du type de l'élément, s'il n'est pas celui de l'import (jalon d'un planning). */
   typeLabel?: string;
+  /** D-1525 : partage de la charge qui sera écrit, le responsable en premier avec ce qui lui revient ; absent : aucun, ou inchangé. */
+  shares?: { name: string; percent: number }[];
 }
 
 export type TypedImportSourceKind = 'null' | 'text' | 'integer' | 'decimal' | 'float' | 'boolean' | 'local-datetime' | 'unsupported' | 'excluded';
