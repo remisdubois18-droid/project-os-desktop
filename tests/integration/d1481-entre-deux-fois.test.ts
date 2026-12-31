@@ -14,14 +14,20 @@ equipeAssemblee();
 const mark = (n: number) => n.toString(16).padStart(32, '0');
 const PHOTO = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('photo')]).toString('base64');
 
-async function monte(def: MethodDefinition, profilBo = 'Modification') {
+async function monte(def: MethodDefinition, profilBo = 'Modification', autres: string[] = []) {
   const bo = await ordinateur('Bo');
   await admet(ana, bo);
+  const tiers: Ordinateur[] = [];
+  for (const nom of autres) {
+    tiers.push(await ordinateur(nom));
+    await admet(ana, tiers.at(-1)!);
+  }
+  const access = { kind: 'profile' as const, profileId: (await profil(profilBo)).id };
   await ana.call('methods.importDefinition', { definition: def });
   const projectId = (await ana.call('projects.create', { name: 'Fête', code: 'FET', methodKey: def.key })).id;
-  await ana.call('team.shareProject', { projectId, access: [{ memberId: (await membre(bo)).id, access: { kind: 'profile', profileId: (await profil(profilBo)).id } }] });
-  await tour(ana, bo);
-  return { bo, projectId };
+  await ana.call('team.shareProject', { projectId, access: await Promise.all([bo, ...tiers].map(async (o) => ({ memberId: (await membre(o)).id, access }))) });
+  await tour(ana, bo, ...tiers, ana, bo, ...tiers);
+  return { bo, tiers, projectId };
 }
 const fichier = (nom: string, contenu: object) => {
   const path = join(env.root, nom);
@@ -100,6 +106,28 @@ it('chacun garde une fiche différente avant d’échanger : l’avis le dit, et
   await ana.call('items.delete', { id: garde, rev: (await fiches(ana, projectId, 'invite')).find((i) => i.id === garde)!.rev });
   expect(await ana.call('guests.twins', { projectId })).toEqual([]);
 }, 120_000);
+
+it('à trois, chacun en garde une autre au même moment : tous voient la même chose, et un seul choix suffit', async () => {
+  const { bo, tiers, projectId } = await monte(EVENEMENT, 'Suppression', ['Cy']);
+  const tous = [ana, bo, ...tiers];
+  const filePath = fichier('a.posaccueil', { format: 'project-os/accueil', version: 1, projectId, arrived: [], added: [{ id: mark(1), name: 'Eli Roux', organisation: '', companions: 0 }] });
+  for (const o of tous) await arrivees(o, projectId, filePath);
+  await tour(...tous, ...tous);
+  const { ids } = (await ana.call('guests.twins', { projectId }))[0]!;
+  const garde = (id: string) => ({ projectId, keep: [{ id, over: ids.filter((x) => x !== id) }] });
+  for (const [n, o] of tous.entries()) await o.call('guests.keepTwins', garde(ids[n]!));
+  await tour(...tous, ...tous);
+  for (const o of tous) {
+    expect(await fiches(o, projectId, 'invite')).toEqual([]);
+    expect((await o.call('guests.twins', { projectId })).map((t) => [t.ids, t.lost?.length])).toEqual([[ids, 3]]);
+  }
+  expect(await tiers[0]!.call('guests.keepTwins', garde(ids[1]!))).toEqual({ removed: 0, restored: 1 });
+  await tour(...tiers, ana, bo);
+  for (const o of tous) {
+    expect((await fiches(o, projectId, 'invite')).map((i) => i.id)).toEqual([ids[1]]);
+    expect(await o.call('guests.twins', { projectId })).toEqual([]);
+  }
+}, 180_000);
 
 it('une visite et sa réserve créées deux fois : la réserve gardée désigne la visite gardée', async () => {
   const { bo, projectId } = await monte(VISITES);
