@@ -39,7 +39,7 @@ export const readOnlySentence = (copy: boolean): string => (copy ? READONLY_COPY
 export const LINKS_UNREAD = 'Aucune flèche n’est dessinée, les marges ignorent les dépendances et déplacer un élément ne repousse pas les suivants.';
 
 export const CALENDAR_UNREAD =
-  'Les jours de travail de l’équipe ne sont pas lus : aucune marge ni chemin critique n’est affiché, et les flèches du clavier déplacent d’un jour du calendrier.';
+  'Les jours de travail ne sont pas lus : aucune marge ni chemin critique n’est affiché, et les flèches du clavier déplacent d’un jour du calendrier.';
 export const CALENDAR_SENTENCE =
   'Marges et chemin critique comptés en jours de travail de la personne en charge de chaque élément (sinon de l’équipe), dits dans la colonne « Jours comptés » ; jours non travaillés de l’équipe hachurés.';
 export const RULE_SENTENCE =

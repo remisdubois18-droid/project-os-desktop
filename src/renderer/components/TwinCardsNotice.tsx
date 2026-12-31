@@ -20,7 +20,10 @@ interface Shown {
 }
 
 /** « par Ana et Bo » ; une même personne sur ses deux ordinateurs : son nom seul. */
-export const importedBy = (items: readonly Pick<Item, 'createdBy'>[]): string => `par ${andList([...new Set(items.map((i) => i.createdBy))])}`;
+export function importedBy(items: readonly Pick<Item, 'createdBy'>[]): string {
+  const names = [...new Set(items.map((i) => i.createdBy))];
+  return `par ${andList(names)} avant que ${names.length > 1 ? 'leurs' : 'ses'} ordinateurs échangent`;
+}
 /** Doubles réunis d'un geste : ceux qui disent la même chose. */
 export const oldestOf = (twins: readonly TwinCards[]): TwinChoice[] => twins.filter((t) => t.same).map(({ ids: [id, ...over] }) => ({ id: id!, over }));
 
@@ -92,8 +95,8 @@ export function TwinCardsNotice({ module, project, items, nameOf, lead, whyNot, 
     <div className="banner banner-warning twin-cards" role="status" data-testid="twin-cards">
       <ErrorBanner error={error} title="Rien n’a changé." />
       <p>
-        {lead(shown.length)} : le même fichier a été importé {importedBy(shown.flatMap((s) => s.items))} avant que leurs ordinateurs échangent.{' '}
-        {refusal && `${refusal} `}
+        {lead(shown.length)} : le même fichier a été importé {importedBy(shown.flatMap((s) => s.items))}.{' '}
+        {refusal && `Pour n’en garder qu’une : ${refusal[0]!.toLowerCase()}${refusal.slice(1)}`}
         {all.length > 1 && (
           <Button size="sm" disabled={busy} onClick={() => void keep(all, 'N’en garder qu’une de chaque ?', `La plus ancienne reste. L’autre va à la corbeille`, 'N’en garder qu’une')}>
             N’en garder qu’une de chaque…
