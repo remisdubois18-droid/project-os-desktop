@@ -106,7 +106,7 @@ Les jours fériés de métropole sont déjà comptés comme non travaillés.
 
 ## Donner ses propres jours à un projet
 
-Un projet suit les jours de l’équipe. S’il est différent, par exemple un chantier qui travaille le samedi ou pendant la fermeture d’août, réglez ses
+Un projet suit les jours de l’équipe. S’il est différent, par exemple des travaux qui avancent aussi le samedi ou pendant la fermeture d’août, réglez ses
 propres jours :
 
 1. Ouvrez la rubrique **Planning** du projet et choisissez **Gantt**.
