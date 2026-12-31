@@ -253,7 +253,7 @@ const TaskRow = memo(function TaskRow({ row, owner, frame, color, onOpen }: { ro
     <li className="timeline-row" data-item-id={item.id}>
       <div className="timeline-label-col">
         {blocked !== null && <BlockedTag label={blocked} />}
-        {late && <OverdueTag compact short due={task.due ?? end} who={assigneeOf(owner.def, item)} projectId={owner.project.id} />}
+        {late && <OverdueTag compact due={task.due ?? end} who={assigneeOf(owner.def, item)} projectId={owner.project.id} />}
         <button {...press} className="link-button">
           <span className="ref">{item.ref}</span> {item.title}
         </button>

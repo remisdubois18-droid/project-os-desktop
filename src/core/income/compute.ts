@@ -273,6 +273,6 @@ export function incomeFigures(o: IncomeOverview): IncomeFigure[] {
     ...(o.totals.toAsk > 0 ? [{ key: 'toAsk', label: 'Pas encore demandé', value: money(o.totals.toAsk) }] : []),
     { key: 'received', label: 'Reçu', value: money(o.totals.received) },
     { key: 'remaining', label: 'Reste à recevoir', value: money(o.totals.remaining) },
-    { key: 'late', label: 'En retard', value: o.counts.late === 0 ? 0 : money(o.totals.late), ...(o.counts.late > 0 ? { tone: 'danger' as const } : {}) },
+    { key: 'late', label: 'En retard', value: o.counts.late === 0 ? 0 : money(o.totals.late), ...(o.counts.late > 0 ? { tone: 'warning' as const } : {}) },
   ];
 }

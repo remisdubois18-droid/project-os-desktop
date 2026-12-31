@@ -13,13 +13,13 @@ import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model'
 import { hasItemRight, itemWritable, typesWritable } from '../../../core/domain/project-writable';
 import { call, withBatch } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { LateNote } from '../../components/overdue';
 import { formatDate, formatDateTime } from '../../components/dates';
 import { rowGestureFocus } from '../../components/gesture-focus';
 import { KeyFigures, type KeyFigure } from '../../components/KeyFigures';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { plural } from '../../components/text';
 import { useLateCount } from '../../components/late-days';
-import { lateText } from '../../../core/domain/late-days';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
 import { MethodUpdateNote } from '../projects/MethodUpdateNote';
@@ -264,7 +264,7 @@ export function DeliverablesTab({ ctx }: { ctx: ProjectContext }) {
                       </td>
                       <td>
                         {row.due ? formatDate(row.due) : <span className="muted">—</span>}
-                        {row.late > 0 && <div className="small deliverables-late">{lateText(countLate(row.due!, toIsoDate(new Date()), row.owner))}</div>}
+                        {row.late > 0 && <LateNote late={countLate(row.due!, toIsoDate(new Date()), row.owner)} />}
                       </td>
                       <td>
                         <Badge tone={TONES[row.status]}>{row.stateLabel}</Badge>

@@ -6,7 +6,6 @@ import { bareCurrency } from '../../../core/vat';
 import { useMemo, useState } from 'react';
 import type { Item } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
-import { lateText } from '../../../core/domain/late-days';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { itemWritable } from '../../../core/domain/project-writable';
 import { formatAmount } from '../../../core/finance/format';
@@ -27,6 +26,7 @@ import {
   type PaymentStatus,
 } from '../../../core/income';
 import { call } from '../../api/client';
+import { LateNote } from '../../components/overdue';
 import { formatDate } from '../../components/dates';
 import { rowGestureFocus } from '../../components/gesture-focus';
 import { KeyFigures } from '../../components/KeyFigures';
@@ -188,7 +188,7 @@ function PaymentTable({ ctx, o, config, rows, today, onAsk }: { ctx: ProjectCont
                 </td>
                 <td>
                   {p.expected ? formatDate(p.expected) : <span className="muted">—</span>}
-                  {p.late && <div className="small text-danger">{lateText(countLate(p.expected!, today, p.owner))}</div>}
+                  {p.late && <LateNote late={countLate(p.expected!, today, p.owner)} />}
                 </td>
                 <td>
                   <Badge tone={PAYMENT_TONES[p.status]}>{PAYMENT_STATUS_LABELS[p.status]}</Badge>
@@ -221,7 +221,7 @@ function PaymentTable({ ctx, o, config, rows, today, onAsk }: { ctx: ProjectCont
                     ) : p.proof === 'sent' ? (
                       `Remis le ${formatDate(p.proofSent!)}`
                     ) : (
-                      <span className={p.proof === 'late' ? 'text-danger' : p.proof === 'soon' ? 'income-warn' : undefined}>
+                      <span className={p.proof === 'late' || p.proof === 'soon' ? 'income-warn' : undefined}>
                         {p.proof === 'late' ? 'En retard, attendu le' : 'À remettre avant le'} {formatDate(p.proofDue!)}
                       </span>
                     )}
@@ -423,8 +423,8 @@ export function IncomeCard({ ctx }: { ctx: ProjectContext }) {
   const { overview: o } = useOverview(ctx);
   const lines = o
     ? [
-        ...o.payments.filter((p) => p.late).map((p) => ({ id: p.id, text: `${p.title} : attendue le ${formatDate(p.expected!)}`, danger: true })),
-        ...o.payments.filter((p) => p.proof === 'late' && !p.late).map((p) => ({ id: p.id, text: `${p.title} : justificatif en retard (${formatDate(p.proofDue!)})`, danger: true })),
+        ...o.payments.filter((p) => p.late).map((p) => ({ id: p.id, text: `${p.title} : attendue le ${formatDate(p.expected!)}` })),
+        ...o.payments.filter((p) => p.proof === 'late' && !p.late).map((p) => ({ id: p.id, text: `${p.title} : justificatif en retard (${formatDate(p.proofDue!)})` })),
         ...o.payments.filter((p) => p.proof === 'soon' && !p.late).map((p) => ({ id: p.id, text: `${p.title} : justificatif à remettre (${formatDate(p.proofDue!)})` })),
       ]
     : [];

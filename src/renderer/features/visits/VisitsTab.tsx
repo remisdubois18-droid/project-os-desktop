@@ -8,7 +8,6 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { deliverableMove } from '../../../core/deliverables/follow-up';
 import { isCoverImage } from '../../../core/domain/board-look';
 import { toIsoDate } from '../../../core/domain/dates';
-import { lateText } from '../../../core/domain/late-days';
 import { fileLinkId, fileLinkName } from '../../../core/domain/link-fields';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { itemWritable } from '../../../core/domain/project-writable';
@@ -16,6 +15,7 @@ import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
 import { countPoints, readGrid, groupReserves, isPending, RESERVE_STATUS_WORDS, resolveVisitsConfig, visitReport, visitsFigures, visitsOverview, type ReserveGrouping, type ReserveLine, type VisitLine, type VisitsConfig, type VisitsOverview } from '../../../core/visits';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { LateNote } from '../../components/overdue';
 import { CoverImage } from '../../components/CoverImage';
 import { formatDate } from '../../components/dates';
 import { rowGestureFocus } from '../../components/gesture-focus';
@@ -167,7 +167,7 @@ function Reserves({ ctx, rows, config, overview, by, today, onAsk }: { ctx: Proj
                   </td>
                   <td>
                     {x.due ? formatDate(x.due) : <span className="muted">—</span>}
-                    {x.late && <div className="small visits-late">{lateText(countLate(x.due!, today, x.owner))}</div>}
+                    {x.late && <LateNote late={countLate(x.due!, today, x.owner)} />}
                     {x.action && (
                       <button type="button" className="link-button visits-note" onClick={() => ctx.openItem(x.action!.id)}>
                         D’après {x.action.ref}
@@ -469,7 +469,7 @@ export function VisitsCard({ ctx }: { ctx: ProjectContext }) {
   const who = (r: ReserveLine) => r.company ?? r.owner;
   const lines = o
     ? [
-        ...o.reserves.filter((r) => r.late).map((r) => ({ id: r.id, text: `${r.title} : en retard${who(r) ? `, ${who(r)}` : ''} (${formatDate(r.due!)})`, danger: true })),
+        ...o.reserves.filter((r) => r.late).map((r) => ({ id: r.id, text: `${r.title} : en retard${who(r) ? `, ${who(r)}` : ''} (${formatDate(r.due!)})` })),
         ...o.reserves.filter((r) => !r.late && r.status === 'blocked').map((r) => ({ id: r.id, text: `${r.title} : bloquante${who(r) ? `, ${who(r)}` : ''}`, danger: true })),
       ]
     : [];

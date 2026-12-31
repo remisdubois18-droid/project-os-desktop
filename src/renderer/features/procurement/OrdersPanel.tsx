@@ -8,8 +8,8 @@ import type { ProcurementConfig, ProcurementOrderFollowUp, ProcurementPieceRow, 
 import { formatDateFr } from '../../../core/domain/dates';
 import { findWorkflow } from '../../../core/domain/method-model';
 import { itemWritable } from '../../../core/domain/project-writable';
-import { lateText } from '../../../core/domain/late-days';
 import { DELIVERY_STATUS_LABELS, deliveryTypes, quantityText } from '../../../core/procurement';
+import { LateNote } from '../../components/overdue';
 import { KeyFigures } from '../../components/KeyFigures';
 import { useLateCount } from '../../components/late-days';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
@@ -121,7 +121,7 @@ function OrderCard({ ctx, s, config, order, follow, open }: { ctx: ProjectContex
                     <td className="finance-num">{l.remaining === null ? '—' : quantityText(l.remaining)}</td>
                     <td>
                       {l.expected ? formatDateFr(l.expected) : <span className="muted">—</span>}
-                      {l.lateDays > 0 && <div className="small text-warning">{lateText(countLate(l.expected!, s.today, null))}</div>}
+                      {l.lateDays > 0 && <LateNote late={countLate(l.expected!, s.today, null)} />}
                     </td>
                     <td className="finance-num">
                       <Money value={l.amount} currency={s.currency} />
