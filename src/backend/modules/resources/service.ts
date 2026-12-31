@@ -108,9 +108,10 @@ export class ResourcesService {
     return this.s.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory();
   }
 
-  private resolver(dir: PeopleDirectory): (personId: string) => string | null {
+  /** `kept` : empreintes gardées ailleurs, par exemple dans un lot d'import à annuler. */
+  private resolver(dir: PeopleDirectory, kept: readonly KnownPerson[] = []): (personId: string) => string | null {
     const known = this.s.db.all<{ person_id: string; name_key: string }>('SELECT person_id, name_key FROM resources_known_people').map((k): KnownPerson => ({ personId: k.person_id, nameKey: k.name_key }));
-    return personIdResolver(dir, known, nameKeyOf);
+    return personIdResolver(dir, [...kept, ...known], nameKeyOf);
   }
 
   private rateRows(): RateRow[] {
@@ -727,7 +728,8 @@ export class ResourcesService {
 
   /** Annulation d'un import : parts d'avant remises, là où ce sont encore celles que l'import a écrites. */
   undoShares(projectId: string, changes: ReadonlyMap<string, SharesChange>, correlationId: string): void {
-    this.replaceShares(projectId, correlationId, (dir, resolve) => {
+    this.replaceShares(projectId, correlationId, (dir) => {
+      const resolve = this.resolver(dir, [...changes.values()].flatMap((c) => [...c.before, ...c.after]));
       // Une personne retirée de la liste depuis ne retrouve pas sa part : elle revient au responsable.
       const today = (parts: readonly StoredPart[]) => resolveParts(parts, resolve).flatMap((p) => (p.personId !== null && dir.people.some((x) => x.id === p.personId) ? [{ personId: p.personId, percent: p.percent }] : []));
       return new Map([...changes].map(([itemId, c]) => [itemId, { parts: today(c.before), only: today(c.after) }]));
@@ -737,21 +739,21 @@ export class ResourcesService {
   private replaceShares(
     projectId: string,
     correlationId: string,
-    wantedOf: (dir: PeopleDirectory, resolve: (personId: string) => string | null) => ReadonlyMap<string, { parts: StoredPart[]; only?: StoredPart[] }>,
+    wantedOf: (dir: PeopleDirectory) => ReadonlyMap<string, { parts: StoredPart[]; only?: StoredPart[] }>,
   ): Map<string, SharesChange> {
     const dir = this.directory();
     this.reconcile(dir);
     const names = new Map(dir.people.map((p) => [p.id, normalizeName(p.name)]));
-    const resolve = this.resolver(dir);
-    const current = this.partsOf(projectId, resolve);
+    const current = this.partsOf(projectId, this.resolver(dir));
+    const keep = (parts: readonly StoredPart[]) => parts.map((p) => ({ ...p, nameKey: nameKeyOf(names.get(p.personId) ?? '') }));
     const key = (parts: readonly { personId: string | null; percent: number }[]) => parts.map((p) => `${p.personId} ${p.percent}`).sort().join('|');
     const done = new Map<string, SharesChange>();
-    for (const [itemId, { parts, only }] of wantedOf(dir, resolve)) {
+    for (const [itemId, { parts, only }] of wantedOf(dir)) {
       const was = current.get(itemId) ?? [];
       if (only && key(only) !== key(was)) continue;
       const check = validateParts(parts, (id) => names.has(id));
       if (!check.ok) throw new PosError('VALIDATION', check.message);
-      if (this.writeParts(this.s.items.get(itemId), was, check.parts, names, correlationId)) done.set(itemId, { before: was.flatMap((p) => (p.personId !== null ? [{ personId: p.personId, percent: p.percent }] : [])), after: check.parts });
+      if (this.writeParts(this.s.items.get(itemId), was, check.parts, names, correlationId)) done.set(itemId, { before: keep(was.flatMap((p) => (p.personId !== null ? [{ personId: p.personId, percent: p.percent }] : []))), after: keep(check.parts) });
     }
     if (done.size) this.syncKnown(dir, this.resolver(dir));
     return done;

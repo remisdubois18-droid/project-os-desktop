@@ -109,6 +109,57 @@ describe('planning de Microsoft Project', () => {
     expect(await shares()).toEqual({ Peindre: ['Camille Martin', 'Inès Petit 10'] });
   });
 
+  it('l’annulation retrouve une personne dont la fiche a été fusionnée depuis', async () => {
+    const keep = (kept: string, absorb: string) => app.call('people.merge', { keep: kept, absorb, confirmed: true });
+    // La personne d'avant l'import, absorbée depuis.
+    await run(planning([{ name: 'Peindre', who: [[1], [3]] }, { name: 'Ranger', who: [[4], [1]] }, { name: 'Poser', who: [] }]));
+    const first = await run(planning([{ name: 'Peindre', who: [[1], [2]] }, { name: 'Ranger', who: [[4], [1]] }, { name: 'Poser', who: [[1]] }]));
+    await app.call('items.create', { projectId, typeKey: 'action', title: 'Autre', fields: { responsable: 'Inès Petit-Jean' } });
+    await keep('Inès Petit-Jean', 'Inès Petit');
+    await app.call('imports.revert', { id: first.id, reason: 'Essai' });
+    expect((await shares()).Peindre).toEqual(['Camille Martin', 'Inès Petit-Jean 50']);
+    // Deux personnes de l'import, réunies depuis.
+    const second = await run(planning([{ name: 'Peindre', who: [[1, 0.5], [2, 0.25], [3, 0.25]] }, { name: 'Ranger', who: [[4], [1]] }, { name: 'Poser', who: [] }]));
+    expect((await shares()).Peindre).toEqual(['Camille Martin', 'Inès Petit-Jean 25', 'Karim Haddad 25']);
+    await keep('Karim Haddad', 'Inès Petit-Jean');
+    expect((await shares()).Peindre).toEqual(['Camille Martin', 'Karim Haddad 50']);
+    await share('Peindre', [['Karim Haddad', 50]]);
+    await app.call('imports.revert', { id: second.id, reason: 'Essai' });
+    expect((await shares()).Peindre).toEqual(['Camille Martin', 'Karim Haddad 50']);
+  });
+
+  it('des parts égales écrites dans le fichier l’emportent sur un partage réglé à la main', async () => {
+    await run(planning([{ name: 'Peindre', who: [[1], [2]] }]));
+    await share('Peindre', [['Karim Haddad', 20]]);
+    expect((await preview(planning([{ name: 'Peindre', who: [[1, 1, 20], [2, 1, 20]] }]))).counts).toMatchObject({ unchanged: 1 });
+    const p = await preview(planning([{ name: 'Peindre', who: [[1, 0.5], [2, 0.5]] }]));
+    expect(p.rows[0]!.changes).toEqual([{ label: 'Partage de la charge', before: 'Camille Martin 80 %, Karim Haddad 20 %', after: 'Camille Martin 50 %, Karim Haddad 50 %' }]);
+  });
+
+  it('au-delà du nombre permis, l’aperçu dit pourquoi les derniers noms ne sont pas repris', async () => {
+    const names = Array.from({ length: 25 }, (_, i) => `Camille Martin ${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i]}`);
+    const p = await preview(csv(['Titre;Responsable', `Fête;"${names.join(';')}"`]));
+    expect(p.rows[0]!.shares).toHaveLength(21);
+    expect(p.rows[0]!.warnings).toEqual(['Le fichier cite aussi Camille Martin V, Camille Martin W, Camille Martin X et Camille Martin Y : ces noms ne sont pas repris. Une charge se partage entre 21 personnes au plus.']);
+  });
+
+  it('en équipe, sans le droit sur le temps : seul le responsable est repris, et l’annulation dit ce qui restera', async () => {
+    const rights = (temps: string) => {
+      (app.requireSession() as unknown as { teamRightsOf: unknown }).teamRightsOf = () => ({ owner: false, rights: { pilotage: 'edit', taches: 'edit', risques: 'edit', decisions: 'edit', budget: 'edit', temps, reunions: 'edit', documents: 'edit', autres: 'edit' } });
+    };
+    await run(planning([{ name: 'Peindre', who: [[1]] }]));
+    const path = planning([{ name: 'Peindre', who: [[1], [2]] }]);
+    rights('read');
+    const p = await preview(path);
+    expect(p.rows[0]).toMatchObject({ status: 'unchanged', warnings: [expect.stringContaining('Vous n’avez pas le droit de partager la charge')] });
+    rights('edit');
+    const batch = await run(path);
+    rights('read');
+    expect((await app.call('imports.list', { projectId })).find((b) => b.id === batch.id)!.revertible).toMatchObject({ ok: true, kept: [expect.stringContaining('partage de la charge')] });
+    await app.call('imports.revert', { id: batch.id, reason: 'Essai' });
+    expect(await shares()).toEqual({ Peindre: ['Camille Martin', 'Karim Haddad 50'] });
+  });
+
   it('le responsable change dans le fichier : le partage suit', async () => {
     await run(planning([{ name: 'Peindre', who: [[1], [2]] }]));
     const p = await preview(planning([{ name: 'Peindre', who: [[2], [3]] }]));
@@ -133,6 +184,20 @@ describe('tableau', () => {
     // Une seule phrase pour la colonne.
     expect(inverse.rows.map((r) => r.warnings.length)).toEqual([1, 0]);
     expect(inverse.rows[0]!.warnings[0]).toContain('point-virgule');
+  });
+
+  it('une personne de la liste reste entière ; un découpage deviné est dit une fois', async () => {
+    await run(csv(['Titre;Responsable', 'Peindre;"Le Goff, Anne Marie"', 'Poser;"Petit, Inès"']));
+    expect(await people()).toEqual(['Le Goff, Anne Marie', 'Petit, Inès']);
+    expect((await preview(csv(['Titre;Responsable', 'Peindre;"Le Goff, Anne Marie"']))).rows[0]).toMatchObject({ status: 'unchanged', warnings: [] });
+    const p = await preview(csv(['Titre;Responsable', 'Traiteur;"Camille Martin, Karim Haddad"', 'Salle;"Karim Haddad, Inès Petit"']));
+    expect(p.rows.map((r) => r.warnings)).toEqual([[expect.stringContaining('est lu comme 2 personnes')], []]);
+  });
+
+  it('un responsable donné par un tableau est posé, même si la personne avait déjà une part', async () => {
+    await run(csv(['Titre;Responsable', 'Ranger;', 'Poser;Karim Haddad']));
+    await share('Ranger', [['Karim Haddad', 40]]);
+    expect((await preview(csv(['Titre;Responsable', 'Ranger;Karim Haddad']))).rows[0]).toMatchObject({ status: 'update', changes: [{ label: 'Responsable', before: '', after: 'Karim Haddad' }] });
   });
 
   it('un type sans charge nomme les personnes qu’il ne garde pas', async () => {

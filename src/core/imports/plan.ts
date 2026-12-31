@@ -35,6 +35,7 @@ import { followedPeriods, PLANNING_END_HEADER, PLANNING_PERSON_HEADER, PLANNING_
 import { milestoneChoice, sameRoleField, warnWholeDays, type MilestoneChoice } from './planning-marks';
 import { assignProgress, SUMMARY_HEADER } from './progress';
 import { assignScheduling } from './scheduling';
+import { quoteShort } from './mpx';
 import { TOOL_PROFILES } from './profiles';
 import { assignShares, keepOwner, namesList, peopleReader, withoutUnits, type RowPeople, type ShareRules } from './several-people';
 
@@ -365,6 +366,7 @@ export function buildPlan(input: PlanInput): Plan {
   /** Dit une fois par fichier. */
   const toldOnce = new Set<string>();
   const doubted = new Set<number>();
+  const guessed = new Set<number>();
 
   const dateMessages = ambiguousDateMessages(table, mapping, targetByKey);
   const numberMessages = ambiguousNumberMessages(table, mapping, targetByKey);
@@ -411,7 +413,11 @@ export function buildPlan(input: PlanInput): Plan {
       if (read.things.length) once(`Le fichier affecte aussi ${namesList(read.things.map((x) => `« ${x} »`))} : c’est un matériel ou un coût, pas une personne. Il n’est pas repris.`);
       if (read.doubt && !doubted.has(ci)) {
         doubted.add(ci);
-        warn('method_rule', `« ${r.cells[ci]!.trim()} » est repris comme une seule personne, comme les autres cases écrites ainsi. S’il y en a plusieurs, séparez leurs noms par un point-virgule dans le fichier.`);
+        warn('method_rule', `« ${quoteShort(r.cells[ci]!.trim(), 200)} » est repris comme une seule personne, comme les autres cases écrites ainsi. S’il y en a plusieurs, séparez leurs noms par un point-virgule dans le fichier.`);
+      }
+      if (read.guess && !guessed.has(ci)) {
+        guessed.add(ci);
+        warn('method_rule', `« ${quoteShort(r.cells[ci]!.trim(), 200)} » est lu comme ${read.people.length} personnes, comme les autres cases écrites ainsi : ${namesList(read.people.map((x) => x.name))}. Si ce n’est pas juste, corrigez le fichier : un point-virgule entre deux personnes, jamais dans un nom.`);
       }
       if (field && read.people.length) people.set(field, read.people);
       return read.people[0]?.name ?? '';
@@ -441,8 +447,10 @@ export function buildPlan(input: PlanInput): Plan {
       // Une case de personnes se découpe d'abord ; « Plusieurs personnes » les prend toutes.
       const several = f?.type === 'people' && ci === table.planningPeople?.column;
       const person = f?.type === 'person' || several ? firstPerson(ci, several || fromPeriod ? undefined : f.key) : null;
-      const value = several ? peopleAt(index, ci).people.map((p) => p.name).join('; ') : (person ?? (f?.type === 'people' ? withoutUnits(raw) : raw));
-      const read = readTargetCell(t, f, value, { valueMap: settings.valueMappings?.[key], lookupRef, personName });
+      // Un planning donne ses personnes une par une : un nom qui contient une virgule reste entier.
+      const names = several ? peopleAt(index, ci).people.map((p) => p.name) : null;
+      const value = person ?? (f?.type === 'people' ? withoutUnits(raw) : raw);
+      const read = names ? { value: names.length ? names : null, display: names.join(', '), error: null, unknown: [] } : readTargetCell(t, f, value, { valueMap: settings.valueMappings?.[key], lookupRef, personName });
       if (t.kind === 'title') {
         if (read.error) errors.push({ column: header, message: read.error });
         else if (read.value !== null) titleValue = read.value as string;
@@ -625,7 +633,7 @@ export function buildPlan(input: PlanInput): Plan {
     if (decision === 'update' && current) {
       // Rapprochement par titre : titres identiques après normalisation, le titre existant est conservé.
       if (match!.by === 'title') titleValue = null;
-      keepOwner(people, patch, current, input.sharing);
+      keepOwner(people, patch, current, input.sharing, updates !== null);
       if (titleValue !== null && titleValue !== current.title) changes.push({ label: 'Titre', before: current.title, after: titleValue });
       for (const [k, v] of Object.entries(patch)) {
         if (jsonEqual(current.fields[k] ?? null, v)) {

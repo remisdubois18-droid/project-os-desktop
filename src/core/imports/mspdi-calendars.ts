@@ -142,6 +142,9 @@ export interface InterruptionTask {
   assignments: readonly XmlElement[];
 }
 
+/** Entre deux identifiants : le temps commun à deux calendriers. */
+const BOTH = '\n';
+
 /** Lecture des interruptions d'un fichier. `day` : horaire ordinaire du projet, en minutes. */
 export function interruptionReader(root: XmlElement, minutesPerDay: number, day: { opens: number; closes: number }): (t: InterruptionTask) => Interruption | null {
   const pause = day.opens < 720 && day.closes > 720 ? Math.max(0, day.closes - day.opens - minutesPerDay) : 0;
@@ -181,14 +184,22 @@ export function interruptionReader(root: XmlElement, minutesPerDay: number, day:
   };
 
   /** Journées d'un calendrier, déroulées une fois puis gardées. */
-  const unrolled = new Map<string, { chain: FileCalendar[]; days: Map<number, readonly Range[]> }>();
+  const unrolled = new Map<string, { chain: FileCalendar[]; other: string | undefined; days: Map<number, readonly Range[]> }>();
   const dayRanges = (uid: string, d: number): readonly Range[] => {
     let c = unrolled.get(uid);
-    if (!c) unrolled.set(uid, (c = { chain: chainOf(uid), days: new Map() }));
+    if (!c) {
+      const [one, other] = uid.split(BOTH);
+      unrolled.set(uid, (c = { chain: chainOf(one!), other, days: new Map() }));
+    }
     let r = c.days.get(d);
     if (!r) {
       steps += 1 + c.chain.reduce((n, x) => n + x.exceptions.length + x.weeks.length, 0);
-      c.days.set(d, (r = rangesFor(c.chain, d)));
+      r = rangesFor(c.chain, d);
+      if (c.other !== undefined) {
+        const theirs = dayRanges(c.other, d);
+        r = r.flatMap(([a, b]) => theirs.flatMap(([x, y]): Range[] => (Math.min(b, y) > Math.max(a, x) ? [[Math.max(a, x), Math.min(b, y)]] : [])));
+      }
+      c.days.set(d, r);
     }
     return r;
   };
@@ -244,7 +255,9 @@ export function interruptionReader(root: XmlElement, minutesPerDay: number, day:
     const own = calendars.has(t.calendar) ? t.calendar : projectCalendar;
     const enough = 0.95 * minutesPerDay;
     let least = Infinity;
-    const uids = [own, ...new Set(t.resourceCalendars.filter((u) => u !== own && calendars.has(u)))];
+    // Une tâche qui a son propre calendrier avance quand lui et la personne travaillent tous les deux.
+    const common = own === t.calendar ? `${own}${BOTH}` : '';
+    const uids = [own, ...new Set(t.resourceCalendars.filter((u) => u !== own && calendars.has(u)).map((u) => `${common}${u}`))];
     for (const uid of uids) {
       const spent = between(uid, a, b);
       if (spent === null) return null;
