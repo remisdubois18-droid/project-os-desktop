@@ -225,6 +225,18 @@ describe('action répétée (assistant-13)', () => {
   });
 });
 
+describe('texte d’un courriel dans une proposition (D-1398)', () => {
+  it('long : son début, le reste à la demande ; court : montré tel quel', () => {
+    const shown = (value: string) => renderToStaticMarkup(createElement(ProposalRow, { p: proposal({ sourceKind: 'mail', payload: { title: 'Devis', fields: { responsable: value } } }), ctx: ctx(), onDone: noop }));
+    expect(shown('Camille')).not.toContain('proposal-long');
+    const long = `Courriel de Camille\n\n${'Le devis révisé. '.repeat(40)}Fin.`;
+    const html = shown(long);
+    expect(html).toMatch(/<details class="proposal-long"><summary>Courriel de Camille[^<]*… <span class="proposal-long-act">Tout lire<\/span><\/summary>/);
+    expect(html).toContain('Le devis révisé. Fin.</p></details>');
+    expect(html).not.toContain('<details class="proposal-long" open');
+  });
+});
+
 describe('phrases d’une proposition (assistant-17, assistant-24, assistant-25, G-assistant-3)', () => {
   it('raisons d’un blocage : un point à la fin, jamais deux de suite', async () => {
     client.answer = () => [{ to: 'terminee', label: 'Terminer', allowed: false, reasons: ['Le champ « Date » est vide.', 'Il manque un accord.'] }];

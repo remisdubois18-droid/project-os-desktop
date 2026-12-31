@@ -8,8 +8,10 @@ import type { ConnectorsSanteResults } from '../../../../core/contracts/api/conn
 import { agendaMarks, enteredWindow } from '../../../../core/connectors/health';
 import { isVaultLockedError, type SecretStore } from '../../../app/secrets';
 import { checksumOf } from '../../../util/hash';
+import { parseJson } from '../../../util/json';
 import type { WorkspaceSession } from '../../../workspace/session';
-import type { Handlers } from '../../types';
+import type { Handlers, ModuleContext } from '../../types';
+import { mailInbox } from '../mail/handlers';
 import { isOtherStationRefusal } from '../places';
 import { checkRow, noteFailure, noteLook, noteLookedAt, noteOk, noteReadError, noteSeen, type CheckRow } from './store';
 
@@ -48,8 +50,9 @@ export function vaultLocked(secrets: SecretStore): boolean {
 export const ownAgendas = (s: WorkspaceSession): Set<string> => new Set(s.db.all<{ id: string }>('SELECT id FROM connector_agenda_connections WHERE owner_id = ?', s.actor.id).map((r) => r.id));
 
 /** Lit une connexion surveillée et note ce qui a changé ; rend vrai si elle a été lue. Une erreur est notée, jamais levée. */
-export async function lookAt(s: WorkspaceSession, base: BaseHandlers, secrets: SecretStore, r: Pick<CheckRow, 'family' | 'target_id' | 'project_id'>): Promise<boolean> {
+export async function lookAt(s: WorkspaceSession, base: BaseHandlers, ctx: ModuleContext, r: Pick<CheckRow, 'family' | 'target_id' | 'project_id'>): Promise<boolean> {
   const { family, target_id: id } = r;
+  const { secrets } = ctx;
   try {
     if (r.project_id && s.projects.get(r.project_id).status !== 'active') return false;
     if (family === 'agenda') {
@@ -64,6 +67,20 @@ export async function lookAt(s: WorkspaceSession, base: BaseHandlers, secrets: S
       noteOk(s, family, id);
       const known = checkRow(s, family, id)?.seen_to ?? null;
       noteLook(s, family, id, agendaMarks(a.rows, checksumOf), { counted: true, quiet: agendaMarks(enteredWindow(a.rows, known), checksumOf), to: a.to });
+      return true;
+    }
+    if (family === 'mail') {
+      if (vaultLocked(secrets)) return false;
+      const account = () => s.db.get<{ imap: string }>("SELECT imap FROM connector_mail_accounts WHERE id = ? AND archived_at IS NULL AND imap <> 'null'", id)?.imap;
+      const before = account();
+      if (!before) return false;
+      const seenNow = () => checkRow(s, family, id)?.seen ?? null;
+      const seen = seenNow();
+      const marks = await mailInbox(ctx).news(id, parseJson<string[] | null>(seen ?? 'null', null));
+      // Dossier changé, ou liste lue par la personne pendant ce relevé : il parle de l'état d'avant.
+      if (s.isClosed || account() !== before || seenNow() !== seen) return false;
+      noteOk(s, family, id);
+      noteLook(s, family, id, marks, { counted: true, quiet: marks.slice(0, 1) });
       return true;
     }
     const c = s.db.get<{ remote: string | null }>('SELECT remote FROM connector_connections WHERE id = ? AND archived_at IS NULL', id);

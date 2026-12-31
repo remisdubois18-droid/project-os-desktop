@@ -8,12 +8,17 @@ export interface EndpointCheck {
   /** Adresse normalisée (sans barre finale), `null` si invalide. */
   url: string | null;
   host: string | null;
-  /** Vrai si l'adresse désigne le poste lui-même (boucle locale) : aucune donnée ne quitte le poste. */
+  /** Vrai si l'adresse désigne le poste lui-même (boucle locale) et que le modèle y répond : aucune donnée ne quitte le poste. */
   loopback: boolean;
+  /** Adresse de ce poste, mais modèle exécuté chez Ollama (D-1397) : traité comme un service en ligne. */
+  relayed?: boolean | undefined;
   /** Vrai si la liaison n'est pas chiffrée (http). */
   insecure: boolean;
   problems: string[];
 }
+
+/** Modèle qu'Ollama exécute sur ses serveurs et non sur le poste : son nom finit par « cloud » (`gemma4:cloud`, `gpt-oss:120b-cloud`). */
+export const runsElsewhere = (model: string | null | undefined): boolean => /[:-]cloud$/i.test(model?.trim() ?? '');
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 
@@ -29,9 +34,10 @@ export function isLoopbackHost(host: string): boolean {
 /**
  * Contrôle d'une adresse de base : http ou https seulement, sans identifiant dans l'adresse (il irait en clair dans
  * l'historique), sans paramètre ni fragment. Une liaison http hors du poste exige l'accord explicite `allowInsecure`
- * (réseau local d'une équipe, par exemple), car une clé y circulerait en clair.
+ * (réseau local d'une équipe, par exemple), car une clé y circulerait en clair. `model` : modèle de la connexion, quand il compte
+ * pour dire où part le texte.
  */
-export function checkEndpoint(raw: string, allowInsecure = false): EndpointCheck {
+export function checkEndpoint(raw: string, allowInsecure = false, model?: string | null): EndpointCheck {
   const problems: string[] = [];
   let u: URL;
   try {
@@ -48,12 +54,14 @@ export function checkEndpoint(raw: string, allowInsecure = false): EndpointCheck
     problems.push('Liaison non chiffrée (http) vers un autre poste : les données et la clé y circuleraient en clair. Utilisez https, ou cochez explicitement « liaison non chiffrée acceptée ».');
   }
   const url = `${u.protocol}//${u.host}${u.pathname.replace(/\/+$/, '')}`;
-  return { ok: problems.length === 0, url, host: u.host, loopback, insecure, problems };
+  const relayed = loopback && runsElsewhere(model);
+  return { ok: problems.length === 0, url, host: u.host, loopback: loopback && !relayed, ...(relayed ? { relayed } : {}), insecure, problems };
 }
 
 /** Destination lisible d'un envoi. */
 export function destinationLabel(check: EndpointCheck): string {
   if (!check.host) return 'adresse invalide';
+  if (check.relayed) return `hors du poste : serveurs d’Ollama, par ${check.host}`;
   return check.loopback ? `ce poste (${check.host})` : `hors du poste : ${check.host}${check.insecure ? ' (liaison non chiffrée)' : ''}`;
 }
 

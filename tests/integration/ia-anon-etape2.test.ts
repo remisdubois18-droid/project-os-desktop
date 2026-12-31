@@ -69,19 +69,19 @@ describe('assistant « Projet »', () => {
     expect(preview.notices.join(' ')).toContain('n’est pas une garantie');
   });
 
-  it('même fournisseur à une adresse de ce poste : aucun paramètre, aucune mention', async () => {
+  it('même fournisseur à une adresse de ce poste : aucun paramètre de conservation, aucune mention', async () => {
     const c = await connect('openai', server.base.openai);
     const { preview, body } = await askAll(c.id);
     expect(body).toBe(preview.request.body);
-    expect(Object.keys(JSON.parse(body) as object)).toEqual(['model', 'messages', 'max_completion_tokens']);
+    expect(Object.keys(JSON.parse(body) as object)).toEqual(['model', 'messages', 'max_completion_tokens', 'stream', 'stream_options']);
     expect(preview.notices).not.toContain(RETENTION_REQUESTED);
     expect(preview.notices).not.toContain(RETENTION_NOT_SENT);
   });
 
-  it('Ollama saisi à une adresse hors du poste (même protocole) : aucun paramètre, et l’aperçu dit qu’aucune demande ne part', async () => {
+  it('Ollama saisi à une adresse hors du poste (même protocole) : aucun paramètre de conservation, et l’aperçu dit qu’aucune demande ne part', async () => {
     const c = await connect('ollama', online(server.base.openai));
     const { preview, body } = await askAll(c.id);
-    expect(Object.keys(JSON.parse(body) as object)).toEqual(['model', 'messages', 'max_tokens']);
+    expect(Object.keys(JSON.parse(body) as object)).toEqual(['model', 'messages', 'max_tokens', 'stream', 'stream_options']);
     expect(preview.notices).toContain(RETENTION_NOT_SENT);
   });
 
@@ -96,7 +96,7 @@ describe('assistant « Projet »', () => {
 describe('assistant « Réunion — actions »', () => {
   const input = (configId: string) => ({ configId, projectId, assistant: 'meeting-actions' as const, targetTypeKey: 'action', text: 'Préparer le budget révisé avant vendredi.' });
 
-  it('service OpenAI en ligne : « store: false » dans chaque corps, corps reçu = aperçu ; sur ce poste : corps d’avant', async () => {
+  it('service OpenAI en ligne : « store: false » dans chaque corps, corps reçu = aperçu ; sur ce poste : jamais ce paramètre', async () => {
     const c = await connect('openai', online(server.base.openai));
     server.set({ reply: () => JSON.stringify({ actions: [{ title: 'Préparer le budget révisé', assignee: null, due: null, excerpt: null }] }) });
     const preview = await app.call('providers.preview', input(c.id));
@@ -107,6 +107,6 @@ describe('assistant « Réunion — actions »', () => {
 
     const local = await connect('openai', server.base.openai);
     const localPreview = await app.call('providers.preview', input(local.id));
-    expect(Object.keys(JSON.parse(localPreview.request.body) as object)).toEqual(['model', 'messages', 'max_completion_tokens']);
+    expect(Object.keys(JSON.parse(localPreview.request.body) as object)).toEqual(['model', 'messages', 'max_completion_tokens', 'stream', 'stream_options']);
   });
 });

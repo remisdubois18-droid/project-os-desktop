@@ -1,7 +1,7 @@
 /** Ce que devient un dépôt (D-930 à D-932) : fichiers lus, choix proposés d'avance, description de la tâche, envoi pièce par pièce. Sans écran. */
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
-import { DROPPED_FILE_MAX_BYTES, DROPPED_FILES_MAX, DROPPED_TOO_BIG, type DroppedFile, type DroppedMail } from '../../../core/documents/dropped';
+import { DROPPED_FILE_MAX_BYTES, DROPPED_FILES_MAX, DROPPED_TOO_BIG, type DroppedFile } from '../../../core/documents/dropped';
 import { quickType } from '../../../core/domain/day-plan';
 import { missingRequired, initialFieldValues, LONGTEXT_MAX } from '../../../core/domain/fields';
 import { canLinkTypes, hasItemRight } from '../../../core/domain/project-writable';
@@ -9,7 +9,7 @@ import { receivedTitle } from '../../../core/domain/text';
 import { dueKey } from '../../../core/domain/work-due';
 import type { ProjectTeamRights } from '../../../core/contracts/entities';
 
-export type DropCall = <M extends 'drop.read' | 'drop.place'>(method: M, params: ApiParams<M>) => Promise<ApiResult<M>>;
+export type DropCall = <M extends 'drop.read' | 'drop.place' | 'drop.inside'>(method: M, params: ApiParams<M>) => Promise<ApiResult<M>>;
 
 /** Fichier déposé, ses octets gardés dès le dépôt : une messagerie retire le sien peu après. */
 export interface Dropped {
@@ -66,6 +66,13 @@ export async function readDrop(files: readonly { name: string; size: number; fol
   return out;
 }
 
+/** Courriel contenu dans un autre, relu comme s'il avait été déposé seul (D-1398). */
+export async function openInside(file: Dropped, piece: number, call: DropCall): Promise<Dropped[]> {
+  const inside = await call('drop.inside', { name: file.name, bytes: file.bytes!, piece });
+  const bytes = new Uint8Array(inside.bytes);
+  return readDrop([{ name: inside.fileName, size: bytes.length, folder: false, arrayBuffer: () => Promise.resolve(bytes.buffer) }], call);
+}
+
 export function partsOf(files: readonly Dropped[]): Part[] {
   return files.flatMap((f, file) => {
     if (!f.read || !f.bytes) return [];
@@ -86,12 +93,6 @@ export function titleOf(file: DroppedFile | null | undefined): string {
 
 /** Plusieurs longs courriels ensemble : la description reste sous la borne d'un texte long. */
 export const DROP_DESCRIPTION_MAX = LONGTEXT_MAX;
-export const TEXT_CUT = '[Texte coupé ici : le courriel entier est plus long.]';
-/** Texte du courriel pour une description, dont les marques de lien sont défaites : une adresse écrite par un inconnu reste lisible, jamais cachée sous un autre texte. */
-export function mailDescription(mail: DroppedMail, sent: string | null): string {
-  const head = [`Courriel de ${mail.from || 'expéditeur inconnu'}${sent ? `, envoyé le ${sent}` : ''}`, ...(mail.subject ? [`Objet : ${mail.subject}`] : [])];
-  return [...head, '', mail.text, ...(mail.cut ? ['', TEXT_CUT] : [])].join('\n').replace(/\](?=\()/g, '] ').trim();
-}
 
 /* ------------------------------------------------------------------------------------------------ Tâche */
 

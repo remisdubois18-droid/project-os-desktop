@@ -50,6 +50,11 @@ const TIMEOUT = 'délai dépassé';
 /** Taille maximale des réponses lues pendant un échange. */
 export const MAIL_MAX_BYTES = 8 * 1024 * 1024;
 
+/**
+ * Service arrêté, en défaut ou trop sollicité, boîte occupée (RFC 5530) : passager, à ne pas prendre pour un mot de passe refusé.
+ * `CONTACTADMIN` et `ALERT` n'en sont pas : un compte bloqué, ou un mot de passe d'application exigé, ne se réessaie pas tout seul.
+ */
+const PASSING = new Set(['UNAVAILABLE', 'INUSE', 'LIMIT', 'SERVERBUG', 'THROTTLED']);
 const LOOPBACK = new Set(['127.0.0.1', '::1', 'localhost', '[::1]']);
 
 /** Contrôles d'un serveur de messagerie (sans secret). */
@@ -347,6 +352,7 @@ export async function imapSession<T>(s: MailServer, password: MailAuth, fn: (c: 
       throw new PosError('CONFLICT', `Serveur IMAP « ${s.host} » : certificat du serveur non reconnu (${code}) : rien n’a été envoyé.`);
     }
     if (code === 'LiteralTooLarge' || code === 'ResponseTooLarge' || code === 'LineTooLarge') throw new PosError('VALIDATION', 'Réponse du serveur de messagerie trop volumineuse : échange arrêté.');
+    if (err.authenticationFailed && PASSING.has(err.serverResponseCode ?? '')) throw new PosError('CONFLICT', 'Identification : le serveur IMAP est momentanément indisponible. Réessayez plus tard.');
     if (err.authenticationFailed) {
       const wantsSecret = err.serverResponseCode === 'PRIVACYREQUIRED' || client.capabilities.has('LOGINDISABLED');
       // `AUTHENTICATIONFAILED` (RFC 5530) : l'identifiant ou le mot de passe, donc pas la liaison.
