@@ -2,6 +2,7 @@
 import { Fragment, useId, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { TeamActiveView, TeamMemberView, TeamProjectView } from '../../../core/contracts/api/team';
 import type { TeamAccess } from '../../../core/contracts/team';
+import { besideBridge } from '../../api/beside';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { TakeOverNotice } from '../../components/TakeOver';
@@ -204,7 +205,7 @@ export function ProjectAccess({ team, project, onApart }: { team: TeamActiveView
             {COPY_APART}
             {!open && ' Pour prendre celle de l’équipe, donnez-vous d’abord un accès.'}
           </p>
-          {open && (
+          {open && !besideBridge() && (
             <Button disabled={runner.busy} onClick={() => void takeTeamCopy()}>
               Prendre celle de l’équipe…
             </Button>

@@ -197,7 +197,8 @@ export function ProjectsPage() {
             {PROJECT_COPY_ENTRY}
           </Button>
           <Button onClick={() => askOpenFolder(true)}>{OPEN_FOLDER}</Button>
-          <OpenExampleButton today={toIsoDate(new Date())} existing={(everyone.data ?? []).find((p) => p.id === prefs?.start.example)?.id} />
+          {/* La liste complète dit si l'exemple est déjà là : avant, le bouton en créerait un second. */}
+          {everyone.data && <OpenExampleButton today={toIsoDate(new Date())} existing={everyone.data.find((p) => p.id === prefs?.start.example)?.id} />}
         </div>
       </OtherActions>
       {newBoard && (

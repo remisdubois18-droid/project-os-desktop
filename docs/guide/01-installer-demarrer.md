@@ -312,7 +312,7 @@ La plupart des images de ce guide montrent le menu **Complet**. Le [Départ rapi
 ### Revenir à la page précédente
 
 Dès la deuxième page ouverte, deux flèches paraissent à côté du bouton **Menu**. Cliquez **Page précédente** pour revenir d’où vous venez,
-**Page suivante** pour repartir. Un projet revient sur la rubrique que vous regardiez.
+**Page suivante** pour repartir. Un projet revient sur la rubrique que vous regardiez. Si elle n’existe plus, le retour passe à la page d’avant.
 
 Au clavier : **Alt + ←** et **Alt + →**. Les boutons de côté de la souris servent aussi. Sur une carte ou une date, ces touches la déplacent.
 

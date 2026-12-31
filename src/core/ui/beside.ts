@@ -5,7 +5,10 @@
  */
 export const BESIDE_REFUSAL = 'Cette fenêtre sert à regarder. Pour changer quelque chose, ouvrez le projet dans la fenêtre principale.';
 
-/** Ni fichier écrit, ni dossier ou adresse ouverts, ni service en ligne, ni secret, ni réglage du poste. */
+/**
+ * Ni fichier écrit, ni dossier ou adresse ouverts, ni service en ligne, ni secret, ni réglage du poste. La copie de secours d'une réunion n'y est pas : c'est
+ * la saisie en cours de la fenêtre principale, et la lire peut la retirer.
+ */
 export const BESIDE_METHODS: ReadonlySet<string> = new Set(
   Object.entries({
     app: 'info startup',
@@ -39,7 +42,7 @@ export const BESIDE_METHODS: ReadonlySet<string> = new Set(
     suppliers: 'changes list',
     resources: 'project capacities leftovers person',
     timesheets: 'reviewSettings summary week',
-    meetings: 'config get list hours names preparation followUps minutesSource privateNotes slideDeck getGuestCopy recovery',
+    meetings: 'config get list hours names preparation followUps minutesSource privateNotes slideDeck getGuestCopy',
     documents:
       'list get getFolder getCharter listDiagrams listTemplates getTemplate readDiagram readNative viewVersion liveData citing sources commons shelves divergences opened search versionChanges converterStatus',
     docReview: 'list pending',
@@ -56,8 +59,6 @@ export const BESIDE_METHODS: ReadonlySet<string> = new Set(
     // Noms et réglages des envois et des services d'IA, sans leurs clés : les écrans s'en servent pour dire ce qu'ils proposent.
     connectors: 'channels list syncs mailAccounts mailSends m365Accounts m365Sends',
     providers: 'list localEngine',
-    assistantSettings: 'projectRules',
-    assistantFill: 'marks',
     imports: 'get list',
     projectfile: 'relays',
     shell: 'getShortcutSettings',

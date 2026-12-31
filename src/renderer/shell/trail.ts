@@ -8,6 +8,8 @@ export interface Place {
   route: Route;
   /** Projet ouvert le temps d'une fiche, depuis « Toutes les tâches » par exemple : la fermer ramène d'où l'on vient, sans laisser de pas. */
   passing?: true;
+  /** La page du projet n'a pas encore dit quelle rubrique elle montre : celle-ci est seulement demandée, et n'existe peut-être plus. */
+  asked?: true;
 }
 export interface Trail {
   places: readonly Place[];
@@ -24,7 +26,7 @@ export const NO_TRAIL: Trail = { places: [], at: -1 };
 export function placeOf(route: Route, tab: string | undefined): Place {
   if (route.kind === 'project') {
     const shown = tab ?? route.tab;
-    return { route: { kind: 'project', projectId: route.projectId, ...(shown === undefined ? {} : { tab: shown }) }, ...(route.returnTo === undefined ? {} : { passing: true }) };
+    return { route: { kind: 'project', projectId: route.projectId, ...(shown === undefined ? {} : { tab: shown }) }, ...(route.returnTo === undefined ? {} : { passing: true }), ...(tab === undefined ? { asked: true } : {}) };
   }
   if (route.kind === 'section') return { route: { kind: 'section', key: route.key } };
   return { route: route.kind === 'my-work' ? { kind: 'my-work' } : route };
@@ -33,27 +35,44 @@ export function placeOf(route: Route, tab: string | undefined): Place {
 export const placeKey = ({ route: r }: Place): string => JSON.stringify([r.kind, r.kind === 'project' ? [r.projectId, r.tab] : r.kind === 'section' ? r.key : r.kind === 'projects' ? r.filter : null]);
 const same = (a: Place | undefined, b: Place): boolean => a !== undefined && placeKey(a) === placeKey(b);
 const projectOf = (p: Place | undefined): string | null => (p?.route.kind === 'project' ? p.route.projectId : null);
-/** Page d'un projet qui n'a pas encore dit sa rubrique. */
-const untold = (p: Place): boolean => p.route.kind === 'project' && p.route.tab === undefined;
 const put = (places: readonly Place[], at: number, place: Place): Place[] => places.map((p, i) => (i === at ? place : p));
+/** Deux pages voisines identiques n'en font qu'une : un pas montre toujours autre chose. */
+function joined(all: readonly Place[], at: number): Trail {
+  const places: Place[] = [];
+  let here = at;
+  all.forEach((p, i) => {
+    if (!same(places.at(-1), p)) places.push(p);
+    else if (i <= at) here -= 1;
+  });
+  return { places, at: here };
+}
 
 /** La page affichée a changé. */
 export function visit(trail: Trail, place: Place): Trail {
   const { places, at, wanted } = trail;
   const here = places[at];
-  if (same(here, place)) return trail;
+  if (same(here, place) && (!here?.asked || place.asked)) return trail;
   const target = wanted === undefined ? undefined : places[wanted];
   if (target && wanted !== undefined) {
-    if (same(target, place)) return { places, at: wanted };
+    if (same(target, place)) return { places: place.asked ? put(places, wanted, { ...target, asked: true }) : places, at: wanted };
     if (projectOf(target) !== null && projectOf(target) === projectOf(place) && projectOf(here) !== projectOf(place)) {
       // Le projet demandé s'affiche ; sa rubrique d'avant n'existe peut-être plus.
-      return untold(place) ? trail : { places: put(places, wanted, place), at: wanted };
+      return place.asked ? trail : joined(put(places, wanted, place), wanted);
     }
   }
-  if (here && untold(here) && projectOf(here) === projectOf(place)) return { places: put(places, at, { ...place, ...(here.passing ?? place.passing ? { passing: true } : {}) }), at };
+  // La page dit enfin sa rubrique : elle remplace celle qui était demandée.
+  if (here?.asked && projectOf(here) === projectOf(place)) return joined(put(places, at, { ...place, ...(here.passing ?? place.passing ? { passing: true } : {}) }), at);
   if (here?.passing && same(places[at - 1], place)) return { places: places.slice(0, at), at: at - 1 };
   const next = [...places.slice(0, at + 1), place].slice(-MAX);
   return { places: next, at: next.length - 1 };
+}
+
+/** Rubriques que ce projet n'a plus : à leur place, la page qu'il montre alors, la première de son menu. `tabs` : ses rubriques, dans l'ordre. */
+export function withoutGone(trail: Trail, projectId: string, tabs: readonly string[]): Trail {
+  const [first] = tabs;
+  const gone = ({ route: r }: Place) => r.kind === 'project' && r.projectId === projectId && r.tab !== undefined && !tabs.includes(r.tab);
+  if (first === undefined || !trail.places.some(gone)) return trail;
+  return joined(trail.places.map((p) => (gone(p) ? { ...p, route: { kind: 'project', projectId, tab: first } } : p)), trail.at);
 }
 
 /** Un pas en arrière (-1) ou en avant (1) ; `null` : aucune page de ce côté. */

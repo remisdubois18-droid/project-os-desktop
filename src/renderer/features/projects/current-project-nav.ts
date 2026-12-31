@@ -10,7 +10,7 @@ export interface CurrentProjectNav {
   projectId: string;
   projectName: string;
   /** Espaces du menu du projet (`projectNavGroups`), dans l'ordre. */
-  groups: readonly { key: string; label: string; tabs: readonly { key: string; label: string; aliases?: string }[] }[];
+  groups: readonly { key: string; label: string; tabs: readonly { key: string; label: string; aliases?: string; views?: readonly { key: string }[] }[] }[];
   /** Rubrique affichée, affichage compris (« Liste », « Kanban ») : retour à la page précédente (D-1393). */
   activeKey?: string | undefined;
   /** Nom de la rubrique affichée : titre de la fenêtre (DSA-05, audit du 21/12/2026). */
@@ -22,6 +22,9 @@ export interface CurrentProjectNav {
   /** Ouvre « Ajouter une rubrique », `space` déjà cochée (D-812) ; absent quand la personne ne peut pas changer la méthode du projet. */
   addSpace?: ((space?: string) => void) | undefined;
 }
+
+/** Clés que `openTab` sait montrer, dans l'ordre du menu : une rubrique à plusieurs affichages compte par affichage. */
+export const navTabKeys = ({ groups }: Pick<CurrentProjectNav, 'groups'>): string[] => groups.flatMap((g) => g.tabs.flatMap((t) => (t.views ? t.views.map((v) => v.key) : [t.key])));
 
 let current: CurrentProjectNav | null = null;
 let signature = '';

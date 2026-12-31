@@ -51,6 +51,21 @@ test('fiche : précédente et suivante dans l’ordre de l’écran, puis à cô
     await page.keyboard.press('Escape');
     await expect(fiche(page)).toHaveCount(0);
   });
+  await test.step('un commentaire commencé se demande une seule fois, comme avec « Fermer »', async () => {
+    await ligne('A-2').getByRole('button', { name: 'Appeler le fournisseur' }).click();
+    await fiche(page).getByLabel('Votre commentaire').fill('Rappeler lundi');
+    const question = page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' });
+    await suivante(page).click();
+    await question.getByRole('button', { name: 'Continuer la saisie' }).click();
+    await expect(titre(page)).toHaveValue('Appeler le fournisseur');
+    await expect(fiche(page).getByLabel('Votre commentaire')).toHaveValue('Rappeler lundi');
+    await suivante(page).click();
+    await question.getByRole('button', { name: 'Quitter sans enregistrer' }).click();
+    await expect(titre(page)).toHaveValue('Brancher tout le réseau');
+    await expect(question).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(fiche(page)).toHaveCount(0);
+  });
   await test.step('à côté de la page : la liste reste utilisable, un clic change la fiche', async () => {
     await ligne('A-2').getByRole('button', { name: 'Appeler le fournisseur' }).click();
     await fiche(page).getByRole('button', { name: 'Mettre la fiche à côté de la page' }).click();
