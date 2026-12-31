@@ -14,6 +14,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import type { ChangeNotice, Item } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
 import { projectWritable } from '../../../core/domain/project-writable';
+import { withPauses } from '../../../core/domain/task-pauses';
 import { calendarFor, type WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import type { WorkCalendar } from '../../../core/domain/workdays';
 import { resolveFinanceConfig } from '../../../core/finance/config';
@@ -100,7 +101,9 @@ export function LevelingTab({ ctx }: { ctx: ProjectContext }) {
   const resolver = useMemo(() => (days.data ? workloadDaysResolver({ calendars: days.data.calendars, asOf: today }) : null), [days.data, today]);
   const calendarOf = (item: Item): WorkCalendar | null => {
     const who = assigneeOf(def, item);
-    return who && resolver ? resolver(who).calendar : null;
+    const own = who && resolver ? resolver(who).calendar : null;
+    const base = own ?? days.data?.team;
+    return item.pauses && base ? withPauses(base, item.pauses) : own;
   };
 
   const propose = () => {

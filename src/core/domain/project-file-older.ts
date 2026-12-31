@@ -22,6 +22,7 @@ export const ADDED_SINCE: Readonly<Record<string, Readonly<Record<string, readon
   'core.0025_item_scheduling': { items: ['constraint_type', 'constraint_date', 'deadline'] },
   'core.0027_item_plan_rank': { items: ['plan_rank'] },
   'core.0028_item_halves': { items: ['start_half', 'end_half'] },
+  'core.0029_item_pauses': { items: ['pauses'] },
   'meetings.0014_agenda_plan': {
     meeting_agenda: ['duration_min', 'presenter', 'purpose', 'outcome', 'carried_from'],
     meeting_details: ['series_id', 'series_unit', 'series_interval', 'series_origin'],

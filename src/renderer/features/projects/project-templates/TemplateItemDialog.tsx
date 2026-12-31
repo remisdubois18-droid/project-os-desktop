@@ -210,8 +210,8 @@ export function TemplateItemDialog({ content, def, single, itemKey, onApply, onR
         {scheduling && (
           <div className="span-2">
             <p className="project-template-imposed">
-              {[scheduling.constraint && `${CONSTRAINT_LABELS[scheduling.constraint.type]}${scheduling.constraint.day === null ? '' : ` : ${dayLabel(scheduling.constraint.day)}`}`, scheduling.deadline !== null && `Date limite : ${dayLabel(scheduling.deadline)}`, scheduling.halves && `Demi-journées : ${halvesText(scheduling.halves)}`].filter(Boolean).join('. ')}.
-              <Button size="sm" onClick={() => setScheduling(undefined)}>{scheduling.constraint || scheduling.deadline !== null ? 'Retirer ces dates imposées' : 'Compter des journées entières'}</Button>
+              {[scheduling.constraint && `${CONSTRAINT_LABELS[scheduling.constraint.type]}${scheduling.constraint.day === null ? '' : ` : ${dayLabel(scheduling.constraint.day)}`}`, scheduling.deadline !== null && `Date limite : ${dayLabel(scheduling.deadline)}`, scheduling.halves && `Demi-journées : ${halvesText(scheduling.halves)}`, ...(scheduling.pauses ?? []).map((p) => `Interruption : ${dayLabel(p.stop)}, reprise : ${dayLabel(p.resume)}`)].filter(Boolean).join('. ')}.
+              <Button size="sm" onClick={() => setScheduling(undefined)}>{scheduling.constraint || scheduling.deadline !== null || scheduling.pauses ? 'Retirer ces dates imposées' : 'Compter des journées entières'}</Button>
             </p>
             <p className="small muted">Elles se décalent avec l’élément.</p>
           </div>

@@ -8,6 +8,7 @@
  * - toute écriture produit au moins un événement d'historique, dans la même transaction.
  */
 import type { ConstraintType } from '../domain/task-constraint';
+import type { TaskPause } from '../domain/task-pauses';
 import type { TeamRight, TeamRubric } from '../team/profiles';
 import type { MethodDefinition, MethodOrigin, MethodStatus, StateCategory, Trait } from './method';
 
@@ -563,6 +564,11 @@ export interface Item {
    */
   startHalf?: true;
   endHalf?: true;
+  /**
+   * Arrêts de la tâche (D-1555) : périodes sans travail entre son début et sa fin, dans l'ordre. Absents : aucun. Écrits par `items.setScheduling`
+   * seulement ; règles : `task-pauses.ts`.
+   */
+  pauses?: TaskPause[];
   /** Rendu d'une copie partielle (voir `Project.copy`) — jamais une ligne réelle. */
   copy?: true;
 }

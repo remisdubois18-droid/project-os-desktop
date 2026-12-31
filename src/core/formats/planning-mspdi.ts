@@ -17,6 +17,7 @@
  * - calendrier de l'équipe : ses jours fériés et ses fermetures, pour que Microsoft Project compte les mêmes jours (D-1239) ; sans calendrier lu, aucun.
  * Non écrit : absences des personnes, charge, coûts, liens vers un autre projet (comptés), notes.
  */
+import { withPauses } from '../domain/task-pauses';
 import type { Item, Link } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { isMilestoneType } from '../domain/link-timing';
@@ -122,20 +123,22 @@ export function planningToMspdi(a: PlanningExportInput): PlanningExport {
     const item = r.item;
     const cancelled = stateCategory(a.def, item.typeKey, item.state) === 'cancelled';
     // Durée en heures de travail (8 h par jour ouvré du calendrier du projet) ; jalon : 0 ; sans calendrier lisible : non écrite.
-    const hoursOf = (start: string, end: string, halves?: DayHalves): number | null => {
+    const pauses = r.summary || r.milestone ? undefined : item.pauses;
+    const hoursOf = (start: string, end: string, cal = a.calendar, halves?: DayHalves): number | null => {
       if (r.milestone) return 0;
-      if (!a.calendar) return null;
+      if (!cal) return null;
       try {
-        return Math.max(halves ? 0.5 : 1, workDuration(a.calendar, { start, end, halves })) * 8;
+        return Math.max(halves ? 0.5 : 1, workDuration(cal, { start, end, halves })) * 8;
       } catch {
         return null;
       }
     };
     // Demi-journées qui comptent dans le calendrier écrit (D-1368) ; sans lui, des journées entières.
-    const counted = r.summary || !a.calendar ? undefined : countedHalves(a.calendar, { start: r.start, end: r.end, milestone: r.milestone, halves: halvesOf(item) });
+    const own = a.calendar && withPauses(a.calendar, pauses);
+    const counted = r.summary || !own ? undefined : countedHalves(own, { start: r.start, end: r.end, milestone: r.milestone, halves: halvesOf(item) });
     const halves = counted && (counted.start || counted.end) ? counted : undefined;
-    const imposed = storedScheduling({ ...schedulingOf(item), constraint: r.summary ? null : schedulingOf(item).constraint, halves: halves ?? WHOLE_DAYS });
-    const durationHours = hoursOf(r.start, r.end, halves);
+    const imposed = storedScheduling({ ...schedulingOf(item), constraint: r.summary ? null : schedulingOf(item).constraint, halves: halves ?? WHOLE_DAYS, pauses: pauses ?? [] });
+    const durationHours = hoursOf(r.start, r.end, own, halves);
     const assignee = r.summary ? null : assigneeOf(a.def, item);
     if (assignee && !resourceOf.has(assignee)) {
       const uid = String(resources.length + 1);

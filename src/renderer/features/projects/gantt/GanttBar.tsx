@@ -41,6 +41,7 @@ export function GanttBarText({ data }: { data: ITask }) {
       )}
       {half && half.start > 0 && <span className="pos-gantt-half is-start" style={{ width: `${half.start}px` }} aria-hidden="true" title={M.STARTS_AFTERNOON} data-testid="gantt-half" />}
       {half && half.end > 0 && <span className="pos-gantt-half is-end" style={{ width: `${half.end}px` }} aria-hidden="true" title={M.ENDS_NOON} data-testid="gantt-half" />}
+      {(data.posPauses as { left: number; width: number; text: string }[] | undefined)?.map((p) => <span key={p.left} className="pos-gantt-pause" style={{ left: `${p.left}px`, width: `${p.width}px` }} aria-hidden="true" title={p.text} data-testid="gantt-pause" />)}
       {/* D-333 : part achevée, trait sombre dans la barre (la colonne « % achevé » de la liste dit la même valeur). */}
       {percent > 0 && data.type !== 'milestone' && <span className="pos-gantt-done" style={{ width: `${percent}%` }} aria-hidden="true" data-testid="gantt-done" />}
     </>
